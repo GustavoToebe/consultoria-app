@@ -36,7 +36,7 @@ export function CartaoDietaDoInicio({ estado, aoTentarDeNovo }: { estado: DietaN
     return (
       <View style={[estilos.cartao, estilos.aviso, moldura]}>
         <Utensils size={20} color={cores.textoSuave} aria-hidden />
-        <Texto variante="suave" style={estilos.textos}>Seu treinador ainda não publicou um plano alimentar.</Texto>
+        <Texto style={estilos.textos}>Seu treinador ainda não publicou um plano alimentar.</Texto>
       </View>
     );
   }

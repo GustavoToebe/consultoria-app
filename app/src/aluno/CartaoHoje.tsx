@@ -119,7 +119,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
           ]}>
           <Texto style={[estilos.botaoTexto, { color: textoDoBotao }]}>{rotuloDoBotao}</Texto>
         </Pressable>
-        {treino && !concluido && !andamento ? <Texto variante="pequeno" style={estilos.nota}>Consulte a lista antes de começar.</Texto> : null}
+        {treino && !concluido && !andamento ? <Texto style={estilos.nota}>Consulte a lista antes de começar.</Texto> : null}
         {andamento ? descarte : null}
       </View>
     </View>

@@ -212,7 +212,7 @@ export function escalarNaEdicao(emCurso: EscalaEmCurso | null, atual: ItemDieta,
 /** "120 g"; sem quantidade, "—". */
 export const quantidadeDoSubstituto = (s: Pick<SubstitutoDieta, 'quantidade' | 'unidade'>): string => (s.quantidade ? `${numeroParaTela(s.quantidade)} ${s.unidade}` : SEM_DADO);
 
-/** "Macarrão cozido · 120 g"; sem quantidade, "Macarrão cozido · —". Com `comKcal` (aluno, modo que mostra kcal) e a kcal gravada: "· 154 kcal". */
-export const textoDoSubstituto = (s: SubstitutoDieta, comKcal = false): string =>
-  `${s.nome.trim() || 'Alimento'} · ${quantidadeDoSubstituto(s)}${comKcal && s.kcal != null ? ` · ${numeroParaTela(s.kcal, 0)} kcal` : ''}`;
+/** "Macarrão cozido · 120 g"; sem quantidade, "Macarrão cozido · —". */
+export const textoDoSubstituto = (s: SubstitutoDieta): string =>
+  `${s.nome.trim() || 'Alimento'} · ${quantidadeDoSubstituto(s)}`;
 

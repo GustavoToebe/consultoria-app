@@ -318,7 +318,7 @@ export function LinhaDaSerie({
     return (
       <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
         <LinhaFechadaDaSerie titulo={`Série ${numero}`} tipo={selos.tipo} previa={previa} aoAbrir={aoAbrir} />
-        <ComecoDoRecado texto={textos.alvoExtra} />
+        <ComecoDoRecado texto={textos.alvoExtra} aoAbrir={aoAbrir} />
         {linhaDaSituacao}
         {registro?.situacao === 'FALHOU' ? <Texto numerico variante="pequeno" cor={cores.perigo}>Não enviado: {registro.motivo}</Texto> : null}
       </CartaoDaSerie>
@@ -337,17 +337,20 @@ export function LinhaDaSerie({
   return (
     <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={feita} ativa={aberta} editando={editando} compacto={resumida} rodape={avisoNaBase}>
       {resumida ? (
-        <View style={estilos.linhaFeita}>
-          {/* O corpo da linha toca para editar; quem usa leitor de tela ou teclado tem o lápis com o nome, então o corpo fica fora. */}
-          <Pressable accessible={false} tabIndex={-1} onPress={editar} style={estilos.corpoDaFeita}>
-            <View style={estilos.cabecalhoEsq}>
-              <CabecalhoDaSerie compacto numero={numero} tipo={selos.tipo} tecnica={selos.tecnica} recordes={recordes} registro={null} />
-            </View>
-            <Texto numerico style={estilos.resumo} cor={cores.texto} accessibilityLabel={`Série ${numero} feita: ${resumo}`}>{resumo}</Texto>
-          </Pressable>
-          <BotaoDaSerie compacto Icone={Pencil} rotuloAcessivel={`Editar série ${numero}`} aoTocar={editar} />
-          <MarcarSerie compacto estado="FEITA" numero={numero} ultimaDoExercicio={ultimaDoExercicio} aoTocar={marcar} />
-        </View>
+        <>
+          <View style={estilos.linhaFeita}>
+            {/* O corpo da linha toca para editar; quem usa leitor de tela ou teclado tem o lápis com o nome, então o corpo fica fora. */}
+            <Pressable accessible={false} tabIndex={-1} onPress={editar} style={estilos.corpoDaFeita}>
+              <View style={estilos.cabecalhoEsq}>
+                <CabecalhoDaSerie compacto numero={numero} tipo={selos.tipo} tecnica={selos.tecnica} recordes={recordes} registro={null} />
+              </View>
+              <Texto numerico style={estilos.resumo} cor={cores.texto} accessibilityLabel={`Série ${numero} feita: ${resumo}`}>{resumo}</Texto>
+            </Pressable>
+            <BotaoDaSerie compacto Icone={Pencil} rotuloAcessivel={`Editar série ${numero}`} aoTocar={editar} />
+            <MarcarSerie compacto estado="FEITA" numero={numero} ultimaDoExercicio={ultimaDoExercicio} aoTocar={marcar} />
+          </View>
+          <ComecoDoRecado texto={textos.alvoExtra} aoAbrir={editar} />
+        </>
       ) : (
         <>
           <AlvoDoFoco ref={alvoDoFoco} rotulo={editando ? `Editando a série ${numero}` : `Série ${numero} aberta`} />

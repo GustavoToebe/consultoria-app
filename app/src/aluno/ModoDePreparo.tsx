@@ -7,10 +7,11 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
+import { ComecoDoRecado } from './RecadoDoTreinador';
 
 /**
- * "Modo de preparo" da refeição na dieta do aluno: fechado por padrão (a refeição continua curta) e aberto ao tocar,
- * como o "Como fazer" do exercício. O texto aparece como o treinador escreveu, com as quebras de linha; sem texto, nada
+ * "Modo de preparo" da refeição na dieta do aluno: fechado por padrão (a refeição continua curta), com o começo do texto à
+ * vista (30/12: nada do treinador nasce escondido), e aberto ao tocar. O texto aparece como o treinador escreveu, com as quebras de linha; sem texto, nada
  * aparece. Só leitura: nada é calculado a partir dele.
  */
 export function ModoDePreparo({ texto }: { texto: string | null | undefined }) {
@@ -35,7 +36,7 @@ export function ModoDePreparo({ texto }: { texto: string | null | undefined }) {
         <View style={[estilos.texto, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
           <Texto numerico>{mostrar}</Texto>
         </View>
-      ) : null}
+      ) : <ComecoDoRecado texto={mostrar} aoAbrir={() => setAberto(true)} />}
     </View>
   );
 }

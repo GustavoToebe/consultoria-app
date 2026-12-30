@@ -127,7 +127,9 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, resumoF
             ) : null}
             {typeof resumo === 'string' ? <Texto style={[estilos.resumo, titulo && recolhivel ? estilos.resumoSobAlvo : null]}>{resumo}</Texto>
               : resumo ? <View style={titulo && recolhivel ? estilos.resumoSobAlvo : null}>{resumo}</View> : null}
-            {resumoFechado && fechado ? <View style={estilos.resumoSobAlvo}>{resumoFechado}</View> : null}
+            {/* Tocar no texto cortado abre: na web quem trata é o clique da faixa (`naFaixa`); no celular, este toque (fora do leitor de tela). */}
+            {!resumoFechado || !fechado ? null : naFaixa ? <View style={estilos.resumoSobAlvo}>{resumoFechado}</View>
+              : <Pressable accessible={false} onPress={alternar} style={estilos.resumoSobAlvo}>{resumoFechado}</Pressable>}
             {descricao && !fechado ? <Texto variante="suave" style={estilos.descricao}>{descricao}</Texto> : null}
           </View>
           {acoes ? <View style={estilos.acoes}>{acoes}</View> : null}

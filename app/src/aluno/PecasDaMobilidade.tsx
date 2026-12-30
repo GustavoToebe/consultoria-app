@@ -31,7 +31,7 @@ type Item = SecaoDaMobilidade['itens'][number];
  * do recém-marcado). O bloco completo vira uma linha com o ✓, que abre no toque (`aberto`, `aoAlternar`). A cor nunca fala
  * sozinha: o ✓ e a contagem dizem o mesmo em texto.
  */
-export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar, aoAbrirItem, aoMarcarTodos, aberto = true, aoAlternar }: {
+export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar, aoAbrirItem, aoMarcarTodos, aberto = true, aoAlternar, tituloDaObservacao }: {
   secao: SecaoDaMobilidade;
   aoVerVideo: (url: string, nome: string) => void;
   /** Itens feitos no dia aberto (só na mobilidade vigente, com dia para marcar). */
@@ -44,6 +44,8 @@ export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar, a
   /** Bloco completo: mostra os itens ou só a linha do bloco. */
   aberto?: boolean;
   aoAlternar?: () => void;
+  /** Na leitura do próprio treinador: "Do seu treinador" só vale para o aluno (e na prévia do que ele vê). */
+  tituloDaObservacao?: string;
 }) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -77,7 +79,7 @@ export function CartaoDaSecaoDaMobilidade({ secao, aoVerVideo, feitos, marcar, a
           {i.video ? <IconeBotao Icone={Play} rotulo={`Ver vídeo de ${i.nome}`} moldura aoTocar={() => aoVerVideo(i.video!, i.nome)} /> : null}
           {marcar?.(item, !!contagem && !feito && contagem.feitos === contagem.total - 1)}
         </View>
-        <RecadoDoTreinador texto={i.observacao} />
+        <RecadoDoTreinador texto={i.observacao} titulo={tituloDaObservacao} />
       </View>
     );
   };
@@ -104,7 +106,7 @@ export function CartaoDasOrientacoesDaMobilidade({ texto, aberta = true, aoAlter
   if (!texto?.trim()) return null;
   return (
     <Cartao cabecalho={<LinhaQueAbre titulo="Orientações do treinador" inicio={<MessageSquare size={20} color={cores.textoSuave} />} aberta={aberta} aoAlternar={aoAlternar} />}>
-      <View style={estilos.orientacoes}>{aberta ? <Texto numerico style={estilos.corrido}>{texto}</Texto> : <ComecoDoRecado texto={texto} />}</View>
+      <View style={estilos.orientacoes}>{aberta ? <Texto numerico style={estilos.corrido}>{texto}</Texto> : <ComecoDoRecado texto={texto} aoAbrir={aoAlternar} />}</View>
     </Cartao>
   );
 }

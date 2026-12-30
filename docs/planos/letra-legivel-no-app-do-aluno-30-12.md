@@ -24,7 +24,8 @@ passava despercebido, a troca de alimento saía errada e a observação não era
 - [x] 4. Mobilidade: lista, orientações e passo a passo — commit/run: —
 - [x] 5. Varredura das outras telas do aluno — commit/run: —
 - [x] 6. PDF, Ajuda, Novidades e regras — commit/run: —
-- [ ] 7. Typecheck, jest e e2e das telas mexidas, com as capturas "depois" (não rodaram em 30/12: a máquina ficou para o perfil de resistência) — commit/run: —
+- [x] 7. Achados da revisão, typecheck (0) e jest relacionado (7.903 casos; o único vermelho, do simulado do telefone, corrigido e verde sozinho); a spec nova falha no export antigo da `main` (19 de 20) — commit/run: —
+- [ ] 7b. E2e no código novo e capturas "depois" abertas e criticadas (a fila do PC não deu vaga em 30/12: CI do PR em rascunho) — commit/run: —
 - [ ] 8. CI, publicação e conferência com conta de teste — commit/run: —
 
 ## Fora do escopo
@@ -32,6 +33,5 @@ passava despercebido, a troca de alimento saía errada e a observação não era
 - Tamanho e cor das variantes de `ui/Texto` e as telas do treinador.
 
 ## O que ficou para trás
-- Depois de juntar a `main` (o perfil de resistência entra antes e mexe na série, na Ajuda e no PDF): rodar de novo `node scripts/guias/gerar-ajuda-do-assistente.mjs`, `node scripts/guias/gerar.mjs` (os PDFs dos guias ainda têm o texto antigo) e o gerador de Novidades.
-- Provar que o teste falha antes: `aluno-letra-legivel` contra `app/dist-e2e-8170` (export da `main` de 30/12, 13h04) com `E2E_BUILD_PRONTO=1` e sem `E2E_CAPTURAS`; só depois gerar o export novo.
+- Depois de juntar a `main` (o perfil de resistência entra antes e mexe na série, na Ajuda e no PDF): rodar de novo `node scripts/guias/gerar-ajuda-do-assistente.mjs`, `node scripts/guias/gerar.mjs` e `node scripts/novidades/gerar.mjs` (em `app/`). `FolhaMinhaAcademia` da `main`: tirar o cinza das quatro instruções.
 - Os textos pequenos de "Carga e ajustes" (`AparelhoDaSerie`, `FolhaDoAparelho`, `AjustesDaMaquina` e vizinhos) recebem a regra no PR do perfil de resistência.

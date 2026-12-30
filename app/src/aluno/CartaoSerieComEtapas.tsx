@@ -194,7 +194,7 @@ export function CartaoSerieComEtapas(p: Props) {
     return (
       <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
         <LinhaFechadaDaSerie titulo={`Série ${p.numero}`} tipo={selos.tipo} previa={previaDaFechada} aoAbrir={p.aoAbrir} />
-        <ComecoDoRecado texto={s.alvoExtra} />
+        <ComecoDoRecado texto={s.alvoExtra} aoAbrir={p.aoAbrir} />
         {linhaDaSituacao}
       </CartaoDaSerie>
     );

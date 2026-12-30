@@ -50,8 +50,12 @@ function SecaoRecolhivel({ titulo, texto, primeira }: { titulo: string; texto: s
         <Texto style={estilos.titulo}>{titulo}</Texto>
         <Seta size={18} color={cores.textoSuave} aria-hidden />
       </Pressable>
-      {/* Fechada, a primeira linha da seção continua à vista (30/12). */}
-      {texto ? <Texto numberOfLines={aberta ? undefined : 1} style={[estilos.corrido, estilos.texto]}>{texto}</Texto> : null}
+      {/* Fechada, a primeira linha da seção continua à vista (30/12) e tocar nela abre. */}
+      {!texto ? null : aberta ? <Texto style={[estilos.corrido, estilos.texto]}>{texto}</Texto> : (
+        <Pressable accessible={false} tabIndex={-1} onPress={() => setAberta(true)}>
+          <Texto numberOfLines={1} style={[estilos.corrido, estilos.texto]}>{texto}</Texto>
+        </Pressable>
+      )}
     </View>
   );
 }

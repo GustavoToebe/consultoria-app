@@ -107,7 +107,7 @@ export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFot
       {comFotos ? (
         <View style={estilos.secao}>
           <Texto variante="subtitulo" nivel={3}>Fotos</Texto>
-          <Texto variante="pequeno">Só quem cuida de você na consultoria vê. A localização é removida antes de enviar.</Texto>
+          <Texto>Só quem cuida de você na consultoria vê. A localização é removida antes de enviar.</Texto>
           {campos.fotos ? <MensagemErro texto={campos.fotos} /> : null}
           <EspacosDeFoto
             vistas={coleta.vistas}

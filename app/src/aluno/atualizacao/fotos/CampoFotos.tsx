@@ -192,7 +192,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
         <Alerta tom="perigo" texto={erroAqui.texto}>
           {erroAqui.motivo === 'seletor' ? <>
             <Botao rotulo="Escolher pelos arquivos" tipo="secundario" Icone={FolderOpen} aoTocar={() => void controle.anexar(p.id, 'arquivos', anexarAte)} />
-            {controle.semRascunho ? null : <Texto variante="pequeno">Se não abrir, feche o app e abra de novo. Suas respostas ficam salvas.</Texto>}
+            {controle.semRascunho ? null : <Texto>Se não abrir, feche o app e abra de novo. Suas respostas ficam salvas.</Texto>}
           </> : null}
         </Alerta>
       ) : null}

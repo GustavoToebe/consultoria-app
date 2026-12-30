@@ -84,7 +84,7 @@ html, body { background: #fff; color: #111; margin: 0; }
 
 /**
  * Regras do `.doc` (D11), as que também servem à prévia. `tema` é o id do modelo e `opcoes` as sobrescritas (`resolver`:
- * valor desconhecido = o do modelo, e modelo desconhecido = `CLASSICO`, o visual de sempre, sem mudar um caractere). O resto
+ * valor desconhecido = o do modelo, e modelo desconhecido = `CLASSICO`, o visual de sempre: de 16/11 para cá só entrou a regra `.recado`, 30/12). O resto
  * entra como regras no fim (`cssDasOpcoes`); nenhum texto do usuário entra no CSS.
  */
 export function cssDoDoc(cor: string, tema?: unknown, opcoes?: unknown): string {

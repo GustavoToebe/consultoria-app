@@ -70,6 +70,14 @@ describe('bloco', () => {
     expect(verVideo).toHaveBeenCalledWith('https://youtu.be/dQw4w9WgXcQ', 'Feito de antes');
     expect(temTexto(r, '2 itens')).toBe(true);
     expect([fundo(r, 'antes'), fundo(r, 'nao')]).toEqual(['transparent', 'transparent']);
+    expect(temTexto(r, 'Do seu treinador')).toBe(true); // é o que o aluno vê
+  });
+
+  it('na leitura do próprio treinador o título é "Observação", nunca "Do seu treinador"', () => {
+    const r = montar(<CartaoDaSecaoDaMobilidade secao={secao} aoVerVideo={() => {}} tituloDaObservacao="Observação" />);
+    expect(temTexto(r, 'Observação')).toBe(true);
+    expect(temTexto(r, 'Sem dor.')).toBe(true);
+    expect(temTexto(r, 'Do seu treinador')).toBe(false);
   });
 
   it('no aluno, o feito do dia é verde, também o que já estava feito ao abrir (28/12)', () => {

@@ -209,7 +209,7 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
     <CampoFotos pergunta={p} valor={valor} carregarDaEquipe={carregarFotoDaEquipe} rotulo={aoMudar ? rotulo : p.rotulo} respondendo={!!aoMudar} />{mensagemErro}
   </View>;
   if (!TIPOS_DE_PERGUNTA.includes(p.tipo)) return <View style={estilos.pergunta}>
-    <Texto variante="rotulo" cor={cores.texto}>{p.rotulo}</Texto><Texto variante="pequeno">{aoMudar ? 'Atualize o app para responder esta pergunta.' : 'Atualize o app para ver esta resposta.'}</Texto>
+    <Texto variante="rotulo" cor={cores.texto}>{p.rotulo}</Texto><Texto>{aoMudar ? 'Atualize o app para responder esta pergunta.' : 'Atualize o app para ver esta resposta.'}</Texto>
   </View>;
   // O rascunho guarda só os ids dos itens; o nome vem da lista.
   if (!aoMudar) return <Leitura p={p} valor={p.tipo === 'ITENS_DO_PLANO' ? comNomesDaLista(valor, lista) : valor} ajuda={ajudaTexto} />;
@@ -308,7 +308,7 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
   // Telefone e CPF só aceitam números e se formatam enquanto se digita ("(45) 99999-8888", "123.456.789-09"): o servidor aceita
   // exatamente essas formas. O telefone tem o país à esquerda (de fora: "+351 912345678").
   if (p.tipo === 'TELEFONE') return comAjuda(<CampoDeTelefone rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
-    autoComplete="tel" erro={erro} ajuda={[ajuda ? null : 'Brasil com DDD, ex.: (45) 99999-8888. De outro país, escolha a bandeira.', nota].filter(Boolean).join(' ') || undefined} />);
+    autoComplete="tel" erro={erro} ajuda={[ajuda ? null : 'Brasil com DDD, ex.: (45) 99999-8888. De outro país, escolha a bandeira.', nota].filter(Boolean).join(' ') || undefined} ajudaForaDoCampo={ajudaForaDoCampo} />);
   if (p.tipo === 'TEXTO' && p.destino === 'CPF') return comAjuda(<Campo rotulo={rotulo} valor={typeof valor === 'string' ? mascaraCpf(valor) : ''} aoMudar={(t) => aoMudar(mascaraCpf(t))}
     keyboardType="number-pad" inputMode="numeric" maxLength={14} erro={erro} ajuda={[ajuda ? null : 'Só números, ex.: 123.456.789-09.', nota].filter(Boolean).join(' ') || undefined} ajudaForaDoCampo={ajudaForaDoCampo} />);
   if (p.tipo === 'EMAIL') return comAjuda(<Campo rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}

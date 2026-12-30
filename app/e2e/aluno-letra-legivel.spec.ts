@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { ConteudoDieta, ConteudoMobilidadeApi, ItemDieta, VersaoDetalhe } from '../src/api/tipos';
+import type { Atualizacao, ConteudoDieta, ConteudoMobilidadeApi, ConteudoQuestionario, ItemDieta, VersaoDetalhe } from '../src/api/tipos';
 import { fixarHoje, sessaoComTopSetEBackOff, sessaoDeAluno, sessaoDeAlunoComTreino } from './aluno';
 import { focarPeloTecladoComAnel } from './anelDeFoco';
 import { ALUNO, simularApi } from './api-falsa';
+import { CODIGO, paginaPublica } from './inscricoes-falsas';
 
 /**
  * Letra apagada no app do aluno (30/12): o que o treinador escreveu e o que o aluno precisa ler nunca é cinza nem menor que
@@ -21,7 +22,7 @@ const DIETA: VersaoDetalhe<ConteudoDieta> = {
     orientacoes: [{ titulo: 'Preparo', texto: 'Pese os alimentos já cozidos.' }],
     observacoes: 'Beba água entre as refeições.\nNão pule o lanche da tarde.',
     refeicoes: [{
-      uid: 'almoco', nome: 'Almoço', horario: '12:00', observacao: 'Coma a salada antes do prato principal.',
+      uid: 'almoco', nome: 'Almoço', horario: '12:00', observacao: 'Coma a salada antes do prato principal.', modoDePreparo: 'Cozinhe o arroz por 15 minutos.\nSirva quente.',
       opcoes: [{ uid: 'a', rotulo: 'A', itens: [
         item('i1', 'Arroz fictício', 150, {
           observacao: 'Pese depois de cozido, sem óleo.',
@@ -105,7 +106,7 @@ for (const largura of [360, 390, 1366]) {
     test(`dieta: recados e trocas legíveis, e o começo do que está recolhido à vista (${sufixo})`, async ({ page }) => {
       await tela(page, largura, tema);
       const { errosDaPagina, naoTratadas } = await abrirDieta(page);
-      for (const texto of ['Coma a salada antes do prato principal.', 'Pese depois de cozido, sem óleo.', 'Tome junto com o café da manhã.', 'Tome com água.', 'Princípio fictício', 'Horário: 12:00', '08:00']) {
+      for (const texto of ['Coma a salada antes do prato principal.', 'Pese depois de cozido, sem óleo.', 'Tome junto com o café da manhã.', 'Tome com água.', 'Princípio fictício', 'Horário: 12:00', '08:00', 'Cozinhe o arroz por 15 minutos. Sirva quente.']) {
         await legivel(page, page.getByText(texto, { exact: true }).filter({ visible: true }).first());
       }
       // Refeição, alimento, suplemento e medicação; no computador as Observações também nascem abertas.
@@ -113,7 +114,12 @@ for (const largura of [360, 390, 1366]) {
       if (largura < 1000) {
         await expect(page.getByRole('button', { name: 'Observações, recolhido' })).toBeVisible();
         await legivel(page, page.getByText('Beba água entre as refeições. Não pule o lanche da tarde.', { exact: true }));
-        await legivel(page, page.getByText('Preparo: Pese os alimentos já cozidos.', { exact: true }));
+        const orientacao = page.getByText('Preparo: Pese os alimentos já cozidos.', { exact: true });
+        await legivel(page, orientacao);
+        // Tocar no texto do cartão fechado também abre.
+        await orientacao.click();
+        await expect(page.getByRole('button', { name: 'Orientações, expandido' })).toBeVisible();
+        await page.getByRole('button', { name: 'Orientações, expandido' }).click();
       }
 
       const trocar = page.getByRole('button', { name: 'Pode trocar por 3 opções: Arroz fictício', exact: true });
@@ -149,9 +155,69 @@ for (const largura of [360, 390, 1366]) {
       await expect(page.getByRole('button', { name: /^Série 1.*abrir para registrar$/ })).toBeVisible();
       await expect(page.getByTestId(/^serie-/).first().getByText('Segure 2 s embaixo', { exact: true })).toBeVisible();
       await capturar(page, `depois-serie-fechada-${sufixo}`);
+      // Tocar no recado abre a série; feita, ela fecha numa linha e o recado segue à vista.
+      const primeira = page.getByTestId(/^serie-/).first();
+      await primeira.getByText('Segure 2 s embaixo', { exact: true }).click();
+      await expect(primeira.getByText('Do seu treinador', { exact: true })).toBeVisible();
+      await primeira.getByRole('textbox').nth(0).fill('60');
+      await primeira.getByRole('textbox').nth(1).fill('5');
+      await primeira.getByRole('checkbox').or(primeira.getByRole('button', { name: /^Marcar série 1/ })).first().click();
+      await expect(primeira.getByRole('button', { name: 'Editar série 1' })).toBeVisible();
+      await legivel(page, primeira.getByText('Segure 2 s embaixo', { exact: true }));
+      await capturar(page, `depois-serie-feita-${sufixo}`);
       expect(errosDaPagina).toEqual([]);
     });
   }
+}
+
+/** A ajuda é escrita pelo treinador, no questionário do aluno e no formulário público de inscrição (as mesmas peças). */
+const AJUDAS = { TELEFONE: 'Ajuda do telefone.', NUMERO: 'Ajuda do número.', TEXTO_LONGO: 'Ajuda do texto.', NOTA: 'Ajuda da nota.' } as const;
+const QUESTIONARIO: ConteudoQuestionario = {
+  formato: 2, instrucoes: [],
+  secoes: [{ uid: 's1', titulo: 'Sua rotina', perguntas: [
+    { id: 'tel', tipo: 'TELEFONE', rotulo: 'Telefone de recado', obrigatoria: false, ajuda: AJUDAS.TELEFONE },
+    { id: 'num', tipo: 'NUMERO', rotulo: 'Horas de sono', obrigatoria: false, min: 0, max: 24, casas: 0, ajuda: AJUDAS.NUMERO },
+    { id: 'txt', tipo: 'TEXTO_LONGO', rotulo: 'Sua rotina de treino', obrigatoria: true, ajuda: AJUDAS.TEXTO_LONGO },
+    { id: 'nota', tipo: 'NOTA', rotulo: 'Disposição', obrigatoria: false, ajuda: AJUDAS.NOTA },
+  ] }],
+};
+/** A ajuda aparece legível e o campo aponta para ela (`aria-describedby`). */
+async function ajudasLegiveis(page: Page) {
+  for (const texto of Object.values(AJUDAS)) await legivel(page, page.getByText(texto, { exact: true }));
+  for (const [rotulo, texto] of [[/^Telefone de recado/, AJUDAS.TELEFONE], [/^Horas de sono/, AJUDAS.NUMERO], [/^Sua rotina de treino/, AJUDAS.TEXTO_LONGO]] as const) {
+    await expect(page.getByRole('textbox', { name: rotulo })).toHaveAccessibleDescription(new RegExp(texto));
+  }
+}
+
+for (const largura of [390, 1366]) {
+  test(`questionário do aluno: a ajuda do treinador (${largura}px)`, async ({ page }) => {
+    await tela(page, largura, 'CLARO');
+    const aberta: Atualizacao = {
+      id: null, pastaId: 'f0000000-0000-4000-8000-0000000000c1', alunoId: ALUNO.id, nomeAluno: null, dataAtualizacao: '2026-10-20', fase: 'ABERTA', diasParaData: 1, diasDeAtraso: 0,
+      atrasoAte: null, atrasoMotivo: null, questionarioVersaoNumero: 1, questionarioVersaoId: 'q0000000-0000-4000-8000-0000000000c1', questionarioNome: null, modelo: QUESTIONARIO,
+      respostas: null, enviadaEm: null, feedback: null, versao: null, resumo: { diasComTreino: 3, mediaDiasPorSemana: 1.5, pesoAnterior: 81 },
+    };
+    const { errosDaPagina } = await simularApi(page, { ...(await sessaoDeAlunoComTreino(page, null)), 'GET /aluno/atualizacao': { corpo: aberta } });
+    await page.goto('/aluno/atualizacao');
+    await ajudasLegiveis(page);
+    await capturar(page, `depois-questionario-aluno-${largura}`, true);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`inscrição pública: a ajuda do treinador nas perguntas dele (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    const { errosDaPagina } = await simularApi(page, {
+      [`GET /publico/inscricoes/${CODIGO}`]: { corpo: paginaPublica({ perguntas: { versaoId: 'v0000000-0000-4000-8000-000000000001', conteudo: QUESTIONARIO } }) },
+    });
+    await page.goto(`/inscricao/${CODIGO}`);
+    await page.getByLabel('Nome').fill('Pessoa Fictícia');
+    await page.getByLabel('WhatsApp com DDD').pressSequentially('11987654321');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('Sua rotina', { exact: true })).toBeVisible();
+    await ajudasLegiveis(page);
+    await capturar(page, `depois-inscricao-publica-${largura}`, true);
+    expect(errosDaPagina).toEqual([]);
+  });
 }
 
 test('letra extra em 360 px: dieta com a troca aberta sem vazar para o lado', async ({ page }) => {
