@@ -104,6 +104,12 @@
  z-index: 1;
 }
 
+/* Ficha do aluno: a peça que ainda pode trocar de coluna só aparece no lugar definitivo (`treinador/useColunasEquilibradas`). */
+[data-assentando] [data-peca-movel],
+[data-assentando] [data-embaixo-das-colunas] {
+ visibility: hidden;
+}
+
 /* Barra de rolagem fina em tudo o que rola na web (22/12; antes só onde havia `data-rolagem-fina`): sem as setas da barra nativa
    do Windows, nas cores do tema (polegar `bordaCampo`, 3:1, sobre trilho transparente). "claras" (`data-barras` na raiz, posto
    pelo `_layout`) é o tema escuro com "Barras de rolagem escuras" desligada: polegar `textoSuave` sobre trilho `texto`. Quem
