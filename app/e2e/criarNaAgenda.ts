@@ -10,6 +10,8 @@ export async function abrirLinha(folha: Locator, nome: string) {
 /** Abre todas as linhas fechadas. Na janela grande não há nenhuma. */
 export async function abrirLinhas(folha: Locator) {
   const fechadas = folha.locator('[data-linha]');
+  // `count()` não espera: antes de a folha desenhar ele diz zero e nada se abre.
+  await expect(folha.getByLabel('Data', { exact: true }).or(fechadas).first()).toBeVisible();
   for (let faltam = await fechadas.count(); faltam > 0; faltam -= 1) {
     await fechadas.first().click();
     await expect(fechadas).toHaveCount(faltam - 1);
