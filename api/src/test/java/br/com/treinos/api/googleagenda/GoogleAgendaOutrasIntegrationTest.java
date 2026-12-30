@@ -2,6 +2,7 @@ package br.com.treinos.api.googleagenda;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +64,8 @@ class GoogleAgendaOutrasIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate banco;
     @Autowired private GoogleAgendaSincronizacao job;
+    @Autowired private CacheDasOutrasAgendas memoria;
+    @Autowired private GoogleAgendaRepositorio repositorio;
     @MockitoBean private GoogleAgendaOutrasProperties lista;
 
     private final Set<UUID> liberadas = ConcurrentHashMap.newKeySet();
@@ -188,7 +192,178 @@ class GoogleAgendaOutrasIntegrationTest extends AbstractIntegrationTest {
         recusa(api.get(PERIODO, login, status), codigo);
     }
 
+    /** Cada compromisso de prova num dia, para não dar horário ocupado. */
+    private int diaDaProva = 10;
+
+    /** A conexão do Overtraining está como antes e um compromisso novo ainda chega à agenda dela no Google. */
+    private void idaEVoltaIntacta(JsonNode login, Map<String, Object> antes) throws Exception {
+        Map<String, Object> agora = conexao(login);
+        assertThat(agora.get("token_cifrado")).isEqualTo(antes.get("token_cifrado"));
+        assertThat(agora.get("agenda_id")).isEqualTo(antes.get("agenda_id"));
+        assertThat(api.get("/agenda/google", login, 200).path("situacao").asString()).isEqualTo("CONECTADA");
+
+        GOOGLE.escopo = GoogleCliente.ESCOPO;
+        UUID aluno = api.criarAluno(login, "Aluno fictício " + UUID.randomUUID());
+        String id = api.post("/agenda/compromissos", login, Map.of("alunoIds", List.of(aluno), "responsavelId",
+                usuarioId(login), "data", LocalDate.now(Fuso.BRASILIA).plusDays(diaDaProva++).toString(), "hora", "09:00",
+                "duracaoMinutos", 60, "tipo", "CONSULTA"), 200).path("id").asString();
+        job.rodar();
+        assertThat(GOOGLE.eventos).contains(agora.get("agenda_id") + "/" + id.replace("-", ""));
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).isEmpty();
+    }
+
+    private String estadoDasOutras(JsonNode login) throws Exception {
+        return estadoDe(autorizacao(login, "/agenda/google/outras/autorizacao"));
+    }
+
     // ---- testes ----
+
+    @Test
+    void recusarFecharOuDesmarcarMantemAConexaoEAOpcaoDesligada() throws Exception {
+        conectar(admin);
+        Map<String, Object> antes = conexao(admin);
+
+        // Fechou a tela do Google: nada volta.
+        estadoDasOutras(admin);
+        naoGuardaNada(admin);
+        idaEVoltaIntacta(admin, antes);
+
+        // Recusou.
+        estadoDasOutras(admin);
+        api.post("/agenda/google/recusa", admin, Map.of("motivo", "access_denied"), 200);
+        naoGuardaNada(admin);
+        idaEVoltaIntacta(admin, antes);
+
+        // Desmarcou um, o outro ou os dois: vale o "scope" que o Google devolve, não o que foi pedido.
+        for (String concedido : new String[]{GoogleCliente.ESCOPO + " " + GoogleCliente.ESCOPO_LISTA,
+                GoogleCliente.ESCOPO + " " + GoogleCliente.ESCOPO_EVENTOS_PROPRIOS, GoogleCliente.ESCOPO, ""}) {
+            String estado = estadoDasOutras(admin);
+            GOOGLE.escopo = concedido;
+            recusa(concluir(admin, estado, 422), "GOOGLE_AGENDA_OUTRAS_SEM_PERMISSAO");
+            naoGuardaNada(admin);
+            idaEVoltaIntacta(admin, antes);
+        }
+        assertThat(api.get("/agenda/google", admin, 200).path("outrasAgendas").path("ligadas").asBoolean(true)).isFalse();
+    }
+
+    @Test
+    void credencialQueFuncionaSoETrocadaDepoisQueANovaFunciona() throws Exception {
+        ligar(admin);
+        escolher(admin, idDe(admin, "Agenda principal"));
+        Map<String, Object> antes = conexao(admin);
+
+        // Religar sem conseguir ler com a nova: a anterior fica, com as escolhas.
+        String estado = estadoDasOutras(admin);
+        GOOGLE.escopo = CONCEDIDOS;
+        GOOGLE.listaFora = true;
+        recusa(concluir(admin, estado, 422), "GOOGLE_AGENDA_RECUSADO");
+        assertThat(conexao(admin).get("outras_token_cifrado")).isEqualTo(antes.get("outras_token_cifrado"));
+        assertThat(conexao(admin).get("outras_agendas")).isEqualTo(antes.get("outras_agendas"));
+        GOOGLE.listaFora = false;
+        idaEVoltaIntacta(admin, antes);
+
+        // Religar dando certo: só a de leitura muda.
+        estado = estadoDasOutras(admin);
+        GOOGLE.escopo = CONCEDIDOS;
+        concluir(admin, estado, 200);
+        assertThat(conexao(admin).get("outras_token_cifrado")).isNotEqualTo(antes.get("outras_token_cifrado"));
+        idaEVoltaIntacta(admin, antes);
+
+        // Uma leitura começada com a anterior, recusada pelo Google depois de religar, não apaga a nova.
+        UUID consultoria = consultoriaDe(admin);
+        UUID linha = (UUID) antes.get("id");
+        String nova = conexao(admin).get("outras_token_cifrado").toString();
+        assertThat(repositorio.apagarOutrasRecusadas(consultoria, linha, antes.get("outras_token_cifrado").toString()))
+                .isFalse();
+        assertThat(conexao(admin).get("outras_token_cifrado")).isEqualTo(nova);
+        assertThat(repositorio.apagarOutrasRecusadas(consultoria, linha, nova)).isTrue();
+        naoGuardaNada(admin);
+    }
+
+    @Test
+    void outraContaNaSegundaTelaNaoSeMistura() throws Exception {
+        ligar(admin);
+        Map<String, Object> antes = conexao(admin);
+
+        // A outra conta não enxerga a "Overtraining": o Google responde 404 ou, sem o escopo dela, 403.
+        for (int status : new int[]{404, 403}) {
+            String estado = estadoDasOutras(admin);
+            GOOGLE.escopo = GoogleCliente.ESCOPO_LISTA + " " + GoogleCliente.ESCOPO_EVENTOS_PROPRIOS;
+            GOOGLE.statusDaAgenda = status;
+            recusa(concluir(admin, estado, 422), "GOOGLE_AGENDA_OUTRAS_OUTRA_CONTA");
+            GOOGLE.statusDaAgenda = 200;
+            assertThat(conexao(admin).get("outras_token_cifrado")).isEqualTo(antes.get("outras_token_cifrado"));
+            idaEVoltaIntacta(admin, antes);
+        }
+    }
+
+    @Test
+    void desligarApagaAMemoriaInclusiveDeLeituraEmAndamento() throws Exception {
+        ligar(admin);
+        String principal = idDe(admin, "Agenda principal");
+        escolher(admin, principal);
+        Map<String, Object> antes = conexao(admin);
+        UUID conexao = (UUID) antes.get("id");
+        evento(PRINCIPAL, "e1", TITULO, Map.of("date", "2030-03-10"), Map.of("date", "2030-03-11"));
+
+        api.get(PERIODO, admin, 200);
+        assertThat(memoria.temAlgo(conexao)).isTrue();
+        api.delete("/agenda/google/outras", admin, 204);
+        assertThat(memoria.temAlgo(conexao)).isFalse();
+        naoGuardaNada(admin);
+        idaEVoltaIntacta(admin, antes);
+
+        String estado = estadoDasOutras(admin);
+        GOOGLE.escopo = CONCEDIDOS;
+        concluir(admin, estado, 200);
+        escolher(admin, principal);
+        GOOGLE.duranteALeitura = () -> {
+            try {
+                api.delete("/agenda/google/outras", admin, 204);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        JsonNode resposta = api.get(PERIODO, admin, 409);
+        recusa(resposta, "GOOGLE_AGENDA_OUTRAS_DESLIGADAS");
+        assertThat(resposta.toString()).doesNotContain(TITULO);
+        assertThat(memoria.temAlgo(conexao)).isFalse();
+        naoGuardaNada(admin);
+    }
+
+    @Test
+    void tituloLocalEConvidadosNuncaSaemEmLogAuditoriaAvisoOuErro(CapturedOutput saida) throws Exception {
+        ligar(admin);
+        escolher(admin, idDe(admin, "Agenda principal"));
+        String local = "Consultório fictício da rua inventada";
+        String convidado = "convidado.ficticio@exemplo.test";
+
+        // Resposta cortada no meio e data ilegível: o erro não repete o que veio.
+        String cortada = "{\"items\":[{\"summary\":\"" + TITULO + "\",\"location\":\"" + local + "\"";
+        String dataRuim = "{\"items\":[{\"summary\":\"" + TITULO + "\",\"location\":\"" + local + "\",\"start\":{\"date\":\""
+                + TITULO + "\"},\"end\":{\"date\":\"2030-03-11\"}}]}";
+        for (String corpo : new String[]{cortada, dataRuim}) {
+            GOOGLE.corpoDosEventos = corpo;
+            JsonNode resposta = api.get(PERIODO, admin, 200);
+            assertThat(resposta.path("incompleto").asBoolean()).isTrue();
+            assertThat(resposta.toString()).doesNotContain(TITULO, local);
+        }
+
+        // Mesmo que o Google mande local e convidados (não são pedidos), eles não passam.
+        ObjectNode e = json.createObjectNode().put("id", "e9").put("summary", TITULO).put("location", local);
+        e.set("start", json.valueToTree(Map.of("date", "2030-03-10")));
+        e.set("end", json.valueToTree(Map.of("date", "2030-03-11")));
+        e.set("attendees", json.valueToTree(List.of(Map.of("email", convidado))));
+        GOOGLE.noGoogle(PRINCIPAL, e, Instant.now());
+        assertThat(api.get(PERIODO, admin, 200).toString()).contains(TITULO).doesNotContain(local, convidado);
+
+        UUID consultoria = consultoriaDe(admin);
+        for (String tabela : new String[]{"auditoria", "notificacao", "google_agenda_erro", "google_agenda_conexao"}) {
+            assertThat(banco.queryForList("select * from " + tabela + " where consultoria_id = ?", consultoria).toString())
+                    .doesNotContain(TITULO, local, convidado);
+        }
+        assertThat(saida.getAll()).contains("RESPOSTA_INVALIDA").doesNotContain(TITULO, local, convidado);
+    }
 
     @Test
     void foraDaListaNaoApareceENadaNovoEPedidoAoGoogle() throws Exception {

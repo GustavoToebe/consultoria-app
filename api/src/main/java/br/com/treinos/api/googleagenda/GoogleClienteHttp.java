@@ -236,18 +236,14 @@ class GoogleClienteHttp implements GoogleCliente {
                     || "workingLocation".equals(n.path("eventType").asString(""))) {
                 return;
             }
-            try {
-                Temporal inicio = momento(n.path("start"));
-                Temporal fim = momento(n.path("end"));
-                if (inicio == null || fim == null) {
-                    return;
-                }
-                String link = textoOuNulo(n, "htmlLink");
-                lidos.add(new DeOutraAgenda(textoOuNulo(n, "summary"), inicio, fim,
-                        link != null && link.startsWith("https://") ? link : null));
-            } catch (java.time.DateTimeException e) {
-                throw new Falha("RESPOSTA_INVALIDA");
+            Temporal inicio = momento(n.path("start"));
+            Temporal fim = momento(n.path("end"));
+            if (inicio == null || fim == null) {
+                return;
             }
+            String link = textoOuNulo(n, "htmlLink");
+            lidos.add(new DeOutraAgenda(textoOuNulo(n, "summary"), inicio, fim,
+                    link != null && link.startsWith("https://") ? link : null));
         });
         return new Janela(lidos, sobrou);
     }
@@ -260,7 +256,12 @@ class GoogleClienteHttp implements GoogleCliente {
                     tokenDeAcesso).GET());
             exigir2xx(r, new Falha("HTTP_403"));
             JsonNode corpo = ler(r.body());
-            corpo.path("items").forEach(item);
+            try {
+                corpo.path("items").forEach(item);
+            } catch (RuntimeException e) {
+                // A mensagem de um erro de leitura traz o texto lido (título, data): sai só o motivo.
+                throw new Falha("RESPOSTA_INVALIDA");
+            }
             pagina = corpo.path("nextPageToken").asString("");
             if (pagina.isEmpty()) {
                 return false;

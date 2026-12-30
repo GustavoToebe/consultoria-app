@@ -47,6 +47,11 @@ class CacheDasOutrasAgendas {
         itens.keySet().removeIf(chave -> chave.conexaoId().equals(conexaoId));
     }
 
+    /** Há algo desta conexão em memória? Só para os testes. */
+    boolean temAlgo(UUID conexaoId) {
+        return itens.keySet().stream().anyMatch(chave -> chave.conexaoId().equals(conexaoId));
+    }
+
     @Scheduled(cron = "30 * * * * *")
     void limpar() {
         Instant agora = Instant.now();

@@ -171,6 +171,12 @@ public class GoogleAgendaService {
             throw erro(consultoriaId, usuarioId, HttpStatus.UNPROCESSABLE_CONTENT,
                     "Escolha no Google a mesma conta que já está conectada.", "GOOGLE_AGENDA_OUTRAS_OUTRA_CONTA");
         }
+        // A nova só substitui (ou passa a existir) depois de ler a lista de verdade.
+        try {
+            google.agendasProprias(concessao.tokenDeAcesso());
+        } catch (GoogleCliente.Falha e) {
+            throw recusado(consultoriaId, usuarioId);
+        }
         String cifrado = cifra.cifrar(consultoriaId, concessao.tokenDeRenovacao());
         boolean ligou = Boolean.TRUE.equals(transacao.execute(s -> {
             if (!repositorio.ligarOutras(consultoriaId, atual.id(), cifrado, atual.tokenCifrado())) {
@@ -281,7 +287,6 @@ public class GoogleAgendaService {
         if (c == null) {
             return;
         }
-        cache.esquecer(c.id());
         if (c.tokenCifrado() == null) {
             transacao.executeWithoutResult(s -> {
                 repositorio.destravarEventos(consultoriaId, usuarioId);
@@ -293,6 +298,7 @@ public class GoogleAgendaService {
             repositorio.pedirEncerramento(consultoriaId, c.id());
             auditoria.registrarEvento("GOOGLE_AGENDA_DESCONECTADA", "GOOGLE_AGENDA", c.id(), "Desconectou o Google Agenda.");
         });
+        cache.esquecer(c.id());
         encerrar(c);
     }
 
@@ -328,6 +334,11 @@ public class GoogleAgendaService {
 
     String decifrar(Conexao c) {
         return cifra.decifrar(c.consultoriaId(), c.tokenCifrado());
+    }
+
+    /** Para o job, depois de ele apagar do banco o que era das outras agendas. */
+    void esquecerDasOutras(UUID conexaoId) {
+        cache.esquecer(conexaoId);
     }
 
     String decifrarDasOutras(Conexao c) {

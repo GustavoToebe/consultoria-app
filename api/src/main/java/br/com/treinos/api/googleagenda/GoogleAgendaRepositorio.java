@@ -206,6 +206,12 @@ class GoogleAgendaRepositorio {
                 + "and outras_token_cifrado is not null", hashes, consultoriaId, id);
     }
 
+    /** Só se o token que o Google recusou ainda é o guardado: quem religou no meio da leitura não perde o novo. */
+    boolean apagarOutrasRecusadas(UUID consultoriaId, UUID id, String tokenRecusado) {
+        return jdbc.update("update google_agenda_conexao set outras_token_cifrado = null, outras_agendas = null "
+                + "where consultoria_id = ? and id = ? and outras_token_cifrado = ?", consultoriaId, id, tokenRecusado) == 1;
+    }
+
     /** Token, escolhas e o pedido em andamento da opção saem juntos; a ida e volta continua. */
     void desligarOutras(UUID consultoriaId, UUID id) {
         jdbc.update("update google_agenda_conexao set outras_token_cifrado = null, outras_agendas = null, "

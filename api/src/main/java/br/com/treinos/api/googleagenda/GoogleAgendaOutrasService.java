@@ -131,9 +131,10 @@ public class GoogleAgendaOutrasService {
             }
         }
         Eventos resposta = new Eventos(List.copyOf(eventos), incompleto);
-        exigirAindaLigada(c);
-        if (!incompleto) {
-            cache.guardar(c.id(), pedido, resposta);
+        if (incompleto) {
+            exigirAindaLigada(c);
+        } else {
+            guardar(c, pedido, resposta);
         }
         return resposta;
     }
@@ -148,10 +149,20 @@ public class GoogleAgendaOutrasService {
         return c;
     }
 
-    /** Depois da busca: se desligou no meio, nada é guardado nem devolvido. */
+    /**
+     * Guarda e só então confere: quem desliga grava no banco e depois limpa a memória, então um dos dois lados apaga o que uma
+     * leitura em andamento trouxe.
+     */
+    private void guardar(Conexao c, String pedido, Object valor) {
+        cache.guardar(c.id(), pedido, valor);
+        exigirAindaLigada(c);
+    }
+
+    /** Depois da busca: se desligou no meio, nada fica em memória nem é devolvido. */
     private void exigirAindaLigada(Conexao c) {
         if (repositorio.porId(c.consultoriaId(), c.id()).filter(Conexao::conectada)
                 .filter(a -> Objects.equals(a.outrasToken(), c.outrasToken())).isEmpty()) {
+            cache.esquecer(c.id());
             throw desligada();
         }
     }
@@ -170,8 +181,7 @@ public class GoogleAgendaOutrasService {
             LOG.warn("Google Agenda não listou as agendas ({}).", e.getMessage());
             throw semResposta();
         }
-        exigirAindaLigada(c);
-        cache.guardar(c.id(), pedido, new Lista(agendas));
+        guardar(c, pedido, new Lista(agendas));
         return agendas;
     }
 
@@ -179,7 +189,9 @@ public class GoogleAgendaOutrasService {
         try {
             return google.renovar(servico.decifrarDasOutras(c));
         } catch (GoogleCliente.Revogado e) {
-            repositorio.desligarOutras(c.consultoriaId(), c.id());
+            if (!repositorio.apagarOutrasRecusadas(c.consultoriaId(), c.id(), c.outrasToken())) {
+                throw semResposta();
+            }
             cache.esquecer(c.id());
             throw new GoogleAgendaException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "O acesso foi retirado no Google. Ligue a opção de novo.", "GOOGLE_AGENDA_OUTRAS_REVOGADO");
