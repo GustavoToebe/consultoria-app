@@ -11,7 +11,7 @@ import { Texto } from '../../ui/Texto';
 /**
  * Os dias da mobilidade (até 7) numa fileira só, sem rolagem: ✓ verde no dia com algo feito, o número nos outros e, embaixo,
  * o dia da semana. Com `aoAbrir` é um grupo de rádio e o dia aberto ganha a cor de ação; sem ele (o fim) só informa.
- * É só da mobilidade: a água continua em `DatasDaMobilidade`.
+ * É só da mobilidade: a aba Dieta usa os chips de `DatasDaMobilidade`.
  */
 export function FileiraDeDias({ datas, hoje, aberto, comAlgoFeito, aoAbrir }: {
   datas: readonly string[];

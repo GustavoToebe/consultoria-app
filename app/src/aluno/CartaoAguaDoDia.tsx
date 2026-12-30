@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, View, type TextStyle } from 'react-native';
 import type { MarcacaoDeAgua, PreferenciaDeAgua } from '../api/tipos';
 import { horaEmBrasilia } from '../dominio/agendaPresencial';
 import {
-  diasDaAgua,
   motivoParaNaoSomar,
   removerAgua,
   resumoDosRegistros,
@@ -33,7 +32,6 @@ import { LinkTexto } from '../ui/LinkTexto';
 import { comIcones, ListaComIcones } from '../ui/ListaComIcones';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
-import { DatasDaMobilidade } from './DatasDaMobilidade';
 import { useHojeEmBrasilia } from './useDiaDeHoje';
 
 /**
@@ -43,10 +41,10 @@ import { useHojeEmBrasilia } from './useDiaDeHoje';
  * vem recolhido ("5 registros · último às 15:54") e, aberto, tocar num registro o remove depois de uma confirmação curta na
  * própria linha. Grava no aparelho na hora e vai na mesma fila de envio das séries, inclusive sem internet. Aparece sempre: a meta
  * é a do treinador ("Água por dia" da dieta, com "Meta definida pelo seu treinador"), senão a do aluno; sem nenhuma, só o
- * que tomou, sem barra, e o convite para definir a meta. Hoje e os 6 dias anteriores, no "hoje" de Brasília (o do
- * servidor). A gota, a barra e o contorno e ícone do botão de somar usam a cor da água (`identificacao.AGUA`): categoria,
+ * que tomou, sem barra, e o convite para definir a meta. O dia é o `data` que a aba Dieta escolheu (um seletor só para a
+ * água e as refeições, `dieta/DiaDaDieta`); sem ele, o "hoje" de Brasília (o do servidor). A gota, a barra e o contorno e ícone do botão de somar usam a cor da água (`identificacao.AGUA`): categoria,
  * sem cor de alerta nem comemoração, o app não julga quanto o aluno tomou. `compacto` (o Início, onde o "Ver meu treino"
- * precisa caber na primeira tela do celular) mostra só hoje e o botão do recipiente; a aba Dieta tem o cartão inteiro.
+ * precisa caber na primeira tela do celular) é sempre de hoje, só com o botão do recipiente; a aba Dieta tem o cartão inteiro.
  */
 export function CartaoAguaDoDia(props: PropsDaAgua) {
   // "Ver como o aluno": o cartão de quem ainda não marcou nada, com os recipientes de fábrica e os botões desabilitados.
@@ -61,8 +59,8 @@ interface PropsDaAgua {
   compacto?: boolean;
   /** Sem efeito desde 19/12: o botão do recipiente é sempre de largura inteira. */
   botoesCheios?: boolean;
-  /** Apoio da Dieta no PC (28/11): os dias anteriores numa linha rolável e "Hoje" fixo à direita, em vez de várias linhas. */
-  diasNumaLinha?: boolean;
+  /** O dia escolhido na aba Dieta; sem ele (e no compacto), hoje. */
+  data?: string;
 }
 
 const SEM_AGUA: ReadonlyMap<string, DiaDeAguaDoAluno> = new Map();
@@ -76,7 +74,7 @@ function AguaDoAluno(props: PropsDaAgua) {
   return <CorpoDaAgua {...props} aguaPorDia={aguaPorDia} marcarAgua={marcarAgua} preferencia={preferenciaDeAgua} />;
 }
 
-function CorpoDaAgua({ metaLitros, compacto = false, diasNumaLinha = false, aguaPorDia, marcarAgua, preferencia }: PropsDaAgua & {
+function CorpoDaAgua({ metaLitros, compacto = false, data, aguaPorDia, marcarAgua, preferencia }: PropsDaAgua & {
   aguaPorDia: ReadonlyMap<string, DiaDeAguaDoAluno>;
   /** Nulo na prévia: os botões ficam desabilitados com o motivo. */
   marcarAgua: ((r: { data: string } & MudancaDaAgua) => Promise<unknown>) | null;
@@ -85,10 +83,8 @@ function CorpoDaAgua({ metaLitros, compacto = false, diasNumaLinha = false, agua
   const hoje = useHojeEmBrasilia();
   const { identificacao } = useTema();
   const agua = identificacao.AGUA.cor;
-  const [diaEscolhido, setDiaEscolhido] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
-  const dias = diasDaAgua(hoje);
-  const dia = !compacto && diaEscolhido && dias.includes(diaEscolhido) ? diaEscolhido : hoje;
+  const dia = compacto ? hoje : data ?? hoje;
   const doDia = aguaPorDia.get(dia);
   const ml = doDia?.aguaMl ?? 0;
   const meta = metaQueVale(metaLitros, preferencia.metaDoTreinadorMl, preferencia.metaMl);
@@ -134,18 +130,8 @@ function CorpoDaAgua({ metaLitros, compacto = false, diasNumaLinha = false, agua
       </View>
       {compacto ? null : (
         <>
-          <RegistrosDoDia dia={doDia} ehHoje={ehHoje} desabilitado={naPrevia || gravando} aoRemover={(id) => gravar(removerAgua(doDia, dia, id))} />
+          <RegistrosDoDia key={dia} dia={doDia} ehHoje={ehHoje} desabilitado={naPrevia || gravando} aoRemover={(id) => gravar(removerAgua(doDia, dia, id))} />
           <ListaComIcones itens={COMO_FUNCIONA} compacta />
-          <DatasDaMobilidade
-            datas={dias}
-            hoje={hoje}
-            atual={dia}
-            comAlgoFeito={(d) => aguaPorDia.has(d)}
-            aoAbrir={setDiaEscolhido}
-            assunto="Água"
-            textoDoMarcado="com registro"
-            arranjo={diasNumaLinha ? 'linha' : 'quebrar'}
-          />
         </>
       )}
     </Cartao>
@@ -215,7 +201,7 @@ function RegistrosDoDia({ dia, ehHoje, desabilitado, aoRemover }: {
   const lista = [...(dia?.registros ?? [])].sort((a, b) => b.hora.localeCompare(a.hora));
   const semDetalhe = dia ? dia.aguaMl - somaDeAgua(dia.registros) : 0;
   const titulo = ehHoje ? 'Registros de hoje' : 'Registros do dia';
-  const resumo = resumoDosRegistros(lista, semDetalhe > 0);
+  const resumo = resumoDosRegistros(lista, semDetalhe > 0, ehHoje);
   return (
     <View style={estilos.registros}>
       <Texto variante="secao" nivel={3}>{titulo}</Texto>
