@@ -169,6 +169,11 @@ treinos:
     envio-agendado: ${TREINOS_GOOGLE_AGENDA_ENVIO_AGENDADO:true}
     # De quanto em quanto tempo cada conexão é lida (a volta); mínimo 30 s.
     intervalo-de-leitura-segundos: ${TREINOS_GOOGLE_AGENDA_INTERVALO_SEGUNDOS:300}
+    # "Mostrar minhas outras agendas" (só leitura; docs/planos/google-outras-agendas.md). Pede a chave acima. Desligada: só as
+    # consultorias da lista (ids separados por vírgula; vazia = ninguém). Ligada: todas.
+    outras:
+      habilitado: ${TREINOS_GOOGLE_AGENDA_OUTRAS_HABILITADO:false}
+      consultorias: ${TREINOS_GOOGLE_AGENDA_OUTRAS_CONSULTORIAS:}
   # Avisos pelo WhatsApp oficial da Meta (lembrete de cobrança e compromisso, por modelo aprovado; o aluno autoriza). Desligado por
   # padrão: as rotas respondem 503 WHATSAPP_INDISPONIVEL, nada é enfileirado ou enviado e a API sobe sem nenhuma variável abaixo
   # (GET /eu traz whatsappHabilitado). Ligado, a subida exige as chaves de cifra do token de acesso de cada consultoria, o app

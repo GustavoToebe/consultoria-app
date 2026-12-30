@@ -122,6 +122,9 @@ public class GoogleAgendaSincronizacao {
             boolean cancelada = contas.direitos(c.consultoriaId()).map(d -> "CANCELADA".equals(d.situacao())).orElse(false);
             if (cancelada || !permissoesDe(c).contains("AGENDA_LER")) {
                 transacao.executeWithoutResult(s -> repositorio.pedirEncerramento(c.consultoriaId(), c.id()));
+            } else if (c.outrasToken() != null && !servico.outrasLiberadas(c.consultoriaId())) {
+                // Saiu da lista (ou a chave geral foi desligada): o token de leitura e as escolhas saem junto.
+                repositorio.desligarOutras(c.consultoriaId(), c.id());
             }
         } catch (RuntimeException e) {
             LOG.warn("Google Agenda não conferido ({}).", GoogleAgendaService.motivo(e));

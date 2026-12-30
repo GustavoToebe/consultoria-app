@@ -12,7 +12,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /** Com {@link GoogleAgendaProperties#habilitado()} falso, todo controller {@link ExigeGoogleAgenda} responde 503. */
 @Configuration
-@EnableConfigurationProperties(GoogleAgendaProperties.class)
+@EnableConfigurationProperties({GoogleAgendaProperties.class, GoogleAgendaOutrasProperties.class})
 public class GoogleAgendaConfiguracao implements WebMvcConfigurer {
 
     private final GoogleAgendaProperties propriedades;

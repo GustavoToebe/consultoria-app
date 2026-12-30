@@ -46,6 +46,10 @@ final class GoogleDeMentira {
     volatile boolean instanciasPelaMetade;
     /** Resposta de {@code /instances} quando não é 200. */
     volatile int statusDasInstancias;
+    /** O que {@code calendarList} devolve. */
+    final List<ObjectNode> agendas = new CopyOnWriteArrayList<>();
+    /** A leitura de eventos desta agenda responde 500. */
+    volatile String eventosForaDe;
     /** Itens por página da lista. */
     volatile int porPagina;
     /** O que o Google tem, como {@code agendaId/eventoId}, inclusive o cancelado. */
@@ -87,6 +91,8 @@ final class GoogleDeMentira {
         guardados.clear();
         mudadoEm.clear();
         instancias.clear();
+        agendas.clear();
+        eventosForaDe = null;
     }
 
     ObjectNode guardado(String agenda, String id) {
@@ -141,6 +147,10 @@ final class GoogleDeMentira {
             responder(troca, 200, "{}");
         } else if (caminho.equals("/calendar/v3/calendars")) {
             responder(troca, 200, "{\"id\":\"agenda-" + sequencia.incrementAndGet() + "@group.calendar.google.com\"}");
+        } else if (caminho.equals("/calendar/v3/users/me/calendarList")) {
+            ObjectNode pagina = json.createObjectNode();
+            agendas.forEach(pagina.putArray("items")::add);
+            responder(troca, 200, pagina.toString());
         } else {
             calendario(troca, metodo, caminho.substring("/calendar/v3/calendars/".length()), corpo);
         }
@@ -167,6 +177,8 @@ final class GoogleDeMentira {
             eventos.removeIf(evento -> evento.startsWith(partes[0] + "/"));
             guardados.keySet().removeIf(chave -> chave.startsWith(partes[0] + "/"));
             responder(troca, 204, "");
+        } else if (partes.length == 2 && metodo.equals("GET") && partes[0].equals(eventosForaDe)) {
+            responder(troca, 500, "{}");
         } else if (partes.length == 2 && metodo.equals("GET")) {
             listar(troca, partes[0]);
         } else if (partes.length == 2) {
