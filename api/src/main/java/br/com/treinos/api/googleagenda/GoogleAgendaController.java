@@ -1,5 +1,6 @@
 package br.com.treinos.api.googleagenda;
 
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.googleagenda.GoogleAgendaOutrasService.AgendaDaPessoa;
 import br.com.treinos.api.googleagenda.GoogleAgendaOutrasService.Eventos;
 import br.com.treinos.api.googleagenda.GoogleAgendaTelaService.ConexaoNaTela;
@@ -65,11 +66,14 @@ public class GoogleAgendaController {
     private final GoogleAgendaService servico;
     private final GoogleAgendaTelaService tela;
     private final GoogleAgendaOutrasService outras;
+    private final LimiteTentativas limites;
 
-    public GoogleAgendaController(GoogleAgendaService servico, GoogleAgendaTelaService tela, GoogleAgendaOutrasService outras) {
+    public GoogleAgendaController(GoogleAgendaService servico, GoogleAgendaTelaService tela, GoogleAgendaOutrasService outras,
+                                  LimiteTentativas limites) {
         this.servico = servico;
         this.tela = tela;
         this.outras = outras;
+        this.limites = limites;
     }
 
     @PreAuthorize(PERMISSAO)
@@ -133,6 +137,7 @@ public class GoogleAgendaController {
     @PreAuthorize(PERMISSAO)
     @PostMapping("/agenda/google/outras/autorizacao")
     public ResponseEntity<AutorizacaoResponse> autorizarOutras(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        limites.outrasAgendasDoGoogle(eu.usuarioId());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new AutorizacaoResponse(servico.autorizarOutras(eu.consultoriaId(), eu.usuarioId())));
     }
@@ -140,6 +145,7 @@ public class GoogleAgendaController {
     @PreAuthorize(PERMISSAO)
     @GetMapping("/agenda/google/outras/agendas")
     public ResponseEntity<List<AgendaDaPessoa>> agendas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        limites.outrasAgendasDoGoogle(eu.usuarioId());
         return semCache(outras.agendas(eu.consultoriaId(), eu.usuarioId()));
     }
 
@@ -147,6 +153,7 @@ public class GoogleAgendaController {
     @PutMapping("/agenda/google/outras/agendas")
     public ResponseEntity<List<AgendaDaPessoa>> escolher(@AuthenticationPrincipal UsuarioAutenticado eu,
                                                          @Valid @RequestBody EscolhaRequest r) {
+        limites.outrasAgendasDoGoogle(eu.usuarioId());
         return semCache(outras.escolher(eu.consultoriaId(), eu.usuarioId(), r.escolhidas()));
     }
 
@@ -155,6 +162,7 @@ public class GoogleAgendaController {
     public ResponseEntity<Eventos> eventos(@AuthenticationPrincipal UsuarioAutenticado eu,
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        limites.outrasAgendasDoGoogle(eu.usuarioId());
         return semCache(outras.eventos(eu.consultoriaId(), eu.usuarioId(), de, ate));
     }
 

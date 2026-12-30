@@ -194,10 +194,14 @@ class GoogleAgendaRepositorio {
                 usuarioId);
     }
 
-    /** Só com a ida e volta ainda na mesma conexão ({@code tokenPrincipal}): {@code false} = não ligou. */
+    /**
+     * Só com a ida e volta ainda na mesma conexão ({@code tokenPrincipal}) e sem a opção ter sido desligada depois do pedido
+     * ({@code estado_outras}): {@code false} = não ligou.
+     */
     boolean ligarOutras(UUID consultoriaId, UUID id, String tokenDasOutras, String tokenPrincipal) {
         return jdbc.update("update google_agenda_conexao set outras_token_cifrado = ?, outras_agendas = null "
-                + "where consultoria_id = ? and id = ? and token_cifrado = ? and encerrar_em is null", tokenDasOutras,
+                + "where consultoria_id = ? and id = ? and token_cifrado = ? and encerrar_em is null and estado_outras",
+                tokenDasOutras,
                 consultoriaId, id, tokenPrincipal) == 1;
     }
 
@@ -215,7 +219,7 @@ class GoogleAgendaRepositorio {
     /** Token, escolhas e o pedido em andamento da opção saem juntos; a ida e volta continua. */
     void desligarOutras(UUID consultoriaId, UUID id) {
         jdbc.update("update google_agenda_conexao set outras_token_cifrado = null, outras_agendas = null, "
-                + "estado_hash = case when estado_outras then null else estado_hash end "
+                + "estado_hash = case when estado_outras then null else estado_hash end, estado_outras = false "
                 + "where consultoria_id = ? and id = ?", consultoriaId, id);
     }
 

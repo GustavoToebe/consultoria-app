@@ -187,7 +187,10 @@ public class GoogleAgendaService {
             return true;
         }));
         if (!ligou) {
-            throw emUso(consultoriaId, usuarioId);
+            // Desligou ou desconectou enquanto o Google respondia: o que veio é descartado.
+            throw erro(consultoriaId, usuarioId, HttpStatus.CONFLICT,
+                    "A opção foi desligada enquanto o Google respondia. Ligue de novo se quiser.",
+                    "GOOGLE_AGENDA_OUTRAS_DESLIGADAS");
         }
         cache.esquecer(atual.id());
         return Situacao.CONECTADA;
@@ -311,11 +314,12 @@ public class GoogleAgendaService {
                 repositorio.apagarAgendaId(c.consultoriaId(), c.id(), c.tokenCifrado());
             }
             google.revogar(token);
-            repositorio.remover(c.consultoriaId(), c.id(), c.tokenCifrado());
-            // O de leitura é o da concessão combinada: ao desconectar tudo, revogá-lo garante que nenhum escopo fique.
+            // O de leitura também, neste caminho (nos outros não: docs/planos/google-outras-agendas.md). Antes de remover a
+            // linha: depois dela a pessoa já pode conectar de novo, e a revogação atingiria a conexão nova.
             if (c.outrasToken() != null) {
                 revogarSemFalhar(decifrarDasOutras(c));
             }
+            repositorio.remover(c.consultoriaId(), c.id(), c.tokenCifrado());
         } catch (GoogleCliente.Revogado e) {
             repositorio.remover(c.consultoriaId(), c.id(), c.tokenCifrado());
         } catch (RuntimeException e) {

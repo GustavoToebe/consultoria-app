@@ -40,6 +40,9 @@ class GoogleClienteHttp implements GoogleCliente {
     /** Nas outras agendas: nunca descrição, local, convidado, criador, organizador ou anexo. */
     private static final String CAMPOS_DE_OUTRA = "items(status,eventType,summary,start,end,htmlLink),nextPageToken";
     private static final int PAGINAS_DE_OUTRA = 4;
+    /** "Abrir no Google" só leva ao Google Agenda. */
+    private static final List<String> LINKS_DA_AGENDA = List.of("https://www.google.com/calendar/",
+            "https://calendar.google.com/");
 
     private final GoogleAgendaProperties propriedades;
     private final HttpClient http;
@@ -243,7 +246,7 @@ class GoogleClienteHttp implements GoogleCliente {
             }
             String link = textoOuNulo(n, "htmlLink");
             lidos.add(new DeOutraAgenda(textoOuNulo(n, "summary"), inicio, fim,
-                    link != null && link.startsWith("https://") ? link : null));
+                    link != null && LINKS_DA_AGENDA.stream().anyMatch(link::startsWith) ? link : null));
         });
         return new Janela(lidos, sobrou);
     }

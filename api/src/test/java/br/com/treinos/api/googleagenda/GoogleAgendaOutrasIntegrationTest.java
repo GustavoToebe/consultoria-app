@@ -2,6 +2,7 @@ package br.com.treinos.api.googleagenda;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -66,6 +68,7 @@ class GoogleAgendaOutrasIntegrationTest extends AbstractIntegrationTest {
     @Autowired private GoogleAgendaSincronizacao job;
     @Autowired private CacheDasOutrasAgendas memoria;
     @Autowired private GoogleAgendaRepositorio repositorio;
+    @Autowired private LimiteTentativas limites;
     @MockitoBean private GoogleAgendaOutrasProperties lista;
 
     private final Set<UUID> liberadas = ConcurrentHashMap.newKeySet();
@@ -516,10 +519,70 @@ class GoogleAgendaOutrasIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void desligarDuranteATrocaDoCodigoVenceOLigar() throws Exception {
+        conectar(admin);
+        Map<String, Object> antes = conexao(admin);
+        String estado = estadoDasOutras(admin);
+        GOOGLE.escopo = CONCEDIDOS;
+        GOOGLE.duranteATroca = () -> {
+            try {
+                api.delete("/agenda/google/outras", admin, 204);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+
+        recusa(concluir(admin, estado, 409), "GOOGLE_AGENDA_OUTRAS_DESLIGADAS");
+        naoGuardaNada(admin);
+        assertThat(conexao(admin).get("estado_outras")).isEqualTo(false);
+        idaEVoltaIntacta(admin, antes);
+    }
+
+    @Test
+    void limiteDePedidosValeAntesDeChamarOGoogle() throws Exception {
+        ligar(admin);
+        // O pedido de autorização do ligar já gastou 1 dos 600.
+        for (int i = 0; i < 599; i++) {
+            limites.outrasAgendasDoGoogle(UUID.fromString(usuarioId(admin)));
+        }
+        GOOGLE.chamadas.clear();
+
+        todasAsRotas(admin, 429, "LOGIN_LIMITADO");
+        assertThat(GOOGLE.chamadas).isEmpty();
+        // Desligar não gasta nem depende do limite.
+        api.delete("/agenda/google/outras", admin, 204);
+    }
+
+    @Test
+    void linkSoDoGoogleAgenda() throws Exception {
+        ligar(admin);
+        escolher(admin, idDe(admin, "Agenda principal"));
+        String[] links = {"https://www.google.com/calendar/event?eid=a", "https://calendar.google.com/calendar/event?eid=b",
+                "https://www.google.com/url?q=https://exemplo.test", "https://www.google.com.exemplo.test/calendar/c",
+                "http://www.google.com/calendar/d", "javascript:alert(1)"};
+        for (int i = 0; i < links.length; i++) {
+            ObjectNode e = json.createObjectNode().put("id", "l" + i).put("summary", "Item " + i).put("htmlLink", links[i]);
+            e.set("start", json.valueToTree(Map.of("date", "2030-03-10")));
+            e.set("end", json.valueToTree(Map.of("date", "2030-03-11")));
+            GOOGLE.noGoogle(PRINCIPAL, e, Instant.now());
+        }
+
+        List<String> voltaram = new ArrayList<>();
+        api.get(PERIODO, admin, 200).path("eventos")
+                .forEach(e -> voltaram.add(e.path("link").asString(null)));
+        assertThat(voltaram).containsExactly(links[0], links[1], null, null, null, null);
+    }
+
+    @Test
     void desconectarRevogaOsDoisTokens() throws Exception {
         ligar(admin);
+        // Os dois antes de a linha sair: depois dela já daria para conectar de novo.
+        List<Integer> linhasAoRevogar = new CopyOnWriteArrayList<>();
+        GOOGLE.duranteARevogacao = () -> linhasAoRevogar.add(banco.queryForObject(
+                "select count(*) from google_agenda_conexao where usuario_id = ?::uuid", Integer.class, usuarioId(admin)));
         api.delete("/agenda/google/conexao", admin, 204);
 
+        assertThat(linhasAoRevogar).containsExactly(1, 1);
         assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(2);
         assertThat(banco.queryForObject("select count(*) from google_agenda_conexao where usuario_id = ?::uuid",
                 Integer.class, usuarioId(admin))).isZero();

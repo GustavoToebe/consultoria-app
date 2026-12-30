@@ -58,6 +58,10 @@ final class GoogleDeMentira {
     volatile String corpoDosEventos;
     /** Roda no meio da leitura de eventos, antes da resposta. */
     volatile Runnable duranteALeitura;
+    /** Roda no meio da próxima troca do código ou renovação do token. */
+    volatile Runnable duranteATroca;
+    /** Roda em cada revogação. */
+    volatile Runnable duranteARevogacao;
     /** Itens por página da lista. */
     volatile int porPagina;
     /** O que o Google tem, como {@code agendaId/eventoId}, inclusive o cancelado. */
@@ -105,6 +109,8 @@ final class GoogleDeMentira {
         statusDaAgenda = 200;
         corpoDosEventos = null;
         duranteALeitura = null;
+        duranteATroca = null;
+        duranteARevogacao = null;
     }
 
     ObjectNode guardado(String agenda, String id) {
@@ -154,8 +160,16 @@ final class GoogleDeMentira {
         if (fora || (calendarioFora && caminho.startsWith("/calendar/"))) {
             responder(troca, 500, "{}");
         } else if (caminho.equals("/token")) {
+            Runnable meio = duranteATroca;
+            duranteATroca = null;
+            if (meio != null) {
+                meio.run();
+            }
             token(troca, corpo);
         } else if (caminho.equals("/revoke")) {
+            if (duranteARevogacao != null) {
+                duranteARevogacao.run();
+            }
             responder(troca, 200, "{}");
         } else if (caminho.equals("/calendar/v3/calendars")) {
             responder(troca, 200, "{\"id\":\"agenda-" + sequencia.incrementAndGet() + "@group.calendar.google.com\"}");
