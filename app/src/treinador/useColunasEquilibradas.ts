@@ -3,14 +3,23 @@ import { Platform, type View } from 'react-native';
 
 import { colunaUnica, comMoveisNoLugar, lugarQueEquilibra, PECAS_MOVEIS, type ColunaDaAbaDados, type LugarDasMoveis, type PecaMovel } from '../dominio/colunasDaFicha';
 
-/** De quanto em quanto tempo confere, quantas leituras iguais valem como "parou" e até quando espera um carregamento. */
-const INTERVALO_MS = 100;
-const LEITURAS_IGUAIS = 3;
-const LIMITE_MS = 4000;
+/**
+ * Quantos quadros iguais valem como "parou" e até quando espera um carregamento. Por quadro e não por tempo: com 100 ms entre
+ * as leituras a escolha saía ~400 ms depois de tudo na tela, e a tabela das lesões, embaixo, pulava à vista (30/12, lote 6).
+ */
+const QUADROS_IGUAIS = 2;
+const LIMITE_MS = 2500;
 const CARREGANDO = '[role="progressbar"]:not([aria-valuenow])';
 
 /** Marca a peça que pode trocar de coluna, para a medição achá-la (`data-peca-movel`, só na web). */
 export const marcaDaPecaMovel = (peca: PecaMovel) => ({ dataSet: { pecaMovel: peca } }) as object;
+
+/**
+ * Enquanto a coluna não foi escolhida, a peça móvel e o que fica embaixo das colunas ocupam o lugar mas não aparecem nem recebem
+ * toque (`global.css`): trocar de coluna remonta a peça, e quem já estivesse lendo ou tocando nela a perdia (30/12, lote 6).
+ */
+export const marcaDeAssentando = (aVista: boolean) => ({ dataSet: aVista ? {} : { assentando: '' } }) as object;
+export const MARCA_DO_QUE_FICA_EMBAIXO = { dataSet: { embaixoDasColunas: '' } } as object;
 
 /** A última escolha de cada ficha nesta visita: voltar para a aba já abre no lugar, sem o cartão trocar de lado à vista. */
 const lembradas = new Map<string, LugarDasMoveis>();
@@ -31,9 +40,13 @@ function medir(raiz: HTMLElement, colunas: number): { fins: number[]; moveis: Pa
  * só empurra o que está embaixo. `parado` (editando): mantém o que já foi escolhido, sem medir (as seções saem das colunas);
  * se o arranjo de sempre fica numa coluna só na edição (`colunaUnica`), vale ele. Só na web: no aplicativo, o arranjo de sempre.
  */
-export function useColunasEquilibradas(raiz: RefObject<View | null>, arranjo: ColunaDaAbaDados[] | null, { alunoId, largura, vao, parado }: {
+export function useColunasEquilibradas(raiz: RefObject<View | null>, arranjo: ColunaDaAbaDados[] | null, { alunoId, largura, vao, parado, medido, aoAssentar }: {
   alunoId: string; largura: number; vao: number; parado: boolean;
-}): ColunaDaAbaDados[] | null {
+  /** A aba já foi medida: separa o `arranjo` nulo de "ainda não sei" do de "é uma coluna só". */
+  medido: boolean;
+  /** Avisa quando nenhuma peça vai mais trocar de coluna (quem rola até um bloco espera por isto). */
+  aoAssentar?: (assentado: boolean) => void;
+}): { arranjo: ColunaDaAbaDados[] | null; aVista: boolean } {
   const quantas = arranjo?.length ?? 0;
   const chave = `${alunoId}|${quantas}|${Math.round(largura)}`;
   const [escolhido, setEscolhido] = useState<{ chave: string; colunas: number; lugar: LugarDasMoveis } | null>(null);
@@ -44,23 +57,32 @@ export function useColunasEquilibradas(raiz: RefObject<View | null>, arranjo: Co
     if (Platform.OS !== 'web' || parado || decidido || quantas < 2 || !arranjo) return;
     let antes = '';
     let iguais = 0;
-    let passou = 0;
-    const relogio = setInterval(() => {
+    let quadro = 0;
+    const limite = performance.now() + LIMITE_MS;
+    const conferir = () => {
       const no = raiz.current as unknown as HTMLElement | null;
-      const medida = no ? medir(no, quantas) : null;
+      const esperando = !no || (no.querySelector(CARREGANDO) && performance.now() < limite);
+      const medida = esperando ? null : medir(no, quantas);
       const agora = JSON.stringify(medida);
       iguais = medida && agora === antes ? iguais + 1 : 0;
       antes = agora;
-      passou += INTERVALO_MS;
-      if (!medida || iguais < LEITURAS_IGUAIS || (no?.querySelector(CARREGANDO) && passou < LIMITE_MS)) return;
-      clearInterval(relogio);
+      if (!medida || iguais < QUADROS_IGUAIS) {
+        quadro = requestAnimationFrame(conferir);
+        return;
+      }
       const novo = lugarQueEquilibra(arranjo, lugar, medida.fins, medida.moveis, vao);
       lembradas.set(chave, novo);
       setEscolhido({ chave, colunas: quantas, lugar: novo });
-    }, INTERVALO_MS);
-    return () => clearInterval(relogio);
+    };
+    quadro = requestAnimationFrame(conferir);
+    return () => cancelAnimationFrame(quadro);
     // `arranjo` e `lugar` são refeitos a cada desenho; o que muda neles está na `chave` e em `decidido`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parado, decidido, chave, quantas, vao, raiz]);
-  return arranjo ? comMoveisNoLugar(arranjo, parado && colunaUnica(arranjo, true) ? {} : lugar) : null;
+  const assentado = medido && (Platform.OS !== 'web' || parado || quantas < 2 || decidido);
+  // Ao sair da aba volta a `false`: a próxima visita não pode herdar o "assentado" da anterior.
+  useEffect(() => { aoAssentar?.(assentado); return () => aoAssentar?.(false); }, [assentado, aoAssentar]);
+  // Só a primeira escolha espera escondida: ao mudar a largura da janela, as peças já têm lugar e não piscam.
+  const aVista = assentado || escolhido?.colunas === quantas || lembradas.has(chave);
+  return { arranjo: arranjo ? comMoveisNoLugar(arranjo, parado && colunaUnica(arranjo, true) ? {} : lugar) : null, aVista };
 }

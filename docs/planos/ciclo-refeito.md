@@ -54,6 +54,22 @@ Escolhas da E1 onde o plano não dizia (a confirmar):
 - Com previsão e sem fase por duração fora de 21 a 45 dias, nenhuma frase explica (a E3 precisa do motivo no anel).
 - "Fase só no Ciclo natural" só fica garantida na E2, quando existir o momento.
 
+### E5, telas do treinador (29/12)
+
+Escolhas onde o plano não dizia (a confirmar):
+- Com Tudo, a linha da ficha mostra a previsão **e** os sintomas; na imagem os sintomas tomam o lugar da previsão.
+- Os dias projetados da menstruação, depois da janela, seguem sem cor (regra da E1). A imagem 3 os pinta como menstruação.
+- Durações só de ciclos registrados; a duração que ela informou não aparece como medida.
+- Revisão com "Só o momento e a fase" e data anterior ao momento atual: a linha não aparece, porque o histórico de momentos não veio.
+
+Conferido em captura, 390 e 1280: ficha, folha e pasta no claro e no escuro; editores, revisão, peso e erro só no claro. Areia, contraste alto e aparelho nativo não foram
+vistos. Capturas pelo `E2E_CAPTURAS` de `ciclo-do-treinador.spec.ts`.
+
+Depois que a E3 entrar:
+- Trocar `ROTULO_DA_SENSACAO` de `dominio/cicloDoTreinador.ts` pelos rótulos de energia, sono e humor de `cicloMenstrual.ts`.
+- Prévia "Como a aluna vê" dos Padrões do acompanhamento com o anel novo.
+- Gerar de novo a Ajuda do assistente, que as duas entregas mudam.
+
 ### Conferência antes da E2 (29/12, sobre `a90e1deef`)
 
 O que o plano diz e o código tinha de diferente:
@@ -370,7 +386,7 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
     sem fase; teclado; convite dispensado não volta; nada do ciclo no armazenamento do navegador; oito larguras, claro e escuro.
 - [ ] E4. **Resumo** (`ciclo-e4-resumo`): duração, barras e sintomas por fase — commit/run: —
   - Executor: `executor` (contagem), depois `executor-front`. Jest: menos de três ciclos, fase sem registro, momento sem fase. E2e: vazio e cheio.
-- [ ] E5. **Treinador** (`ciclo-e5-treinador`): ficha, folha, faixa das próximas semanas, gráfico e revisão — commit/run: —
+- [x] E5. **Treinador** (branch `ciclo-e5`): ficha, folha, faixa das próximas semanas, gráfico e revisão, sem mudança no servidor — commit/run: — (no worktree, aguarda o lote)
   - Executor: `executor-front`. Jest: textos por nível. E2e: cada nível em cada lugar da tabela; sem permissão; o plano não muda ao tocar na faixa.
 - [ ] E6. **Ligação com os cuidados** (`ciclo-e6-cuidados`), depois do cadastro da frente A — commit/run: —
   - Executor: `executor`. API: só cria com o sim; recusar não cria; apagar o ciclo não apaga o cuidado. E2e: as duas respostas.

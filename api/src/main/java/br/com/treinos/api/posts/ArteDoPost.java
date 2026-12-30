@@ -435,6 +435,7 @@ final class ArteDoPost {
             case Arte.Logo logo -> new Arte.Logo(novo, logo.alinhar());
             case Arte.Texto t -> new Arte.Texto(novo, t.texto(), t.fonte(), t.cor(), t.maximo(), t.minimo(), t.linhas(), t.alinhar(),
                     t.entrelinha(), t.brilho());
+            case Arte.Traco t -> new Arte.Traco(novo, t.pontos(), t.cor(), t.espessura(), t.cheio(), t.brilho());
         };
     }
 

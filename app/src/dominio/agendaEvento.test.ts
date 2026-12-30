@@ -447,7 +447,7 @@ describe('erros do calendário', () => {
   it('um texto em português por código da API', () => {
     const codigos = [
       'LIMITE_DE_AGENDAS', 'AGENDA_INVALIDA', 'COR_INVALIDA', 'LIMITE_DE_EVENTOS', 'REPETICAO_INVALIDA', 'EVENTO_INVALIDO',
-      'EVENTO_SEM_SERIE', 'OCORRENCIA_OBRIGATORIA', 'DATA_SO_NESTA_OCORRENCIA', 'AGENDA_SO_NA_SERIE_TODA', 'CONFLITO_EDICAO', 'PERIODO_INVALIDO', 'FILTRO_INVALIDO',
+      'EVENTO_SEM_SERIE', 'OCORRENCIA_OBRIGATORIA', 'DATA_SO_NESTA_OCORRENCIA', 'AGENDA_SO_NA_SERIE_TODA', 'CONFLITO_EDICAO', 'PERIODO_INVALIDO', 'FILTRO_INVALIDO', 'EVENTO_SO_NO_GOOGLE',
     ];
     for (const codigo of codigos) expect(textoDoErroDoCalendario({ codigo })).toEqual(expect.any(String));
   });

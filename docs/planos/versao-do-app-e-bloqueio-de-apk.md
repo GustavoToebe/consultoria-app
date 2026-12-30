@@ -9,13 +9,15 @@ Saber que versão cada pessoa usa e poder aposentar o APK antigo do Android sem 
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | D1 | Níveis | AVISO, BLOQUEIO e TOTAL; só o Gustavo liga | Gustavo, 28/12 |
-| D2 | Quem é atingido | Só Android nativo sem versão ou abaixo da mínima. Sem versão, exige user agent `okhttp/` ou `Dalvik/`; na dúvida, não atinge | Gustavo (regra), executor (critério) |
+| D2 | Quem é atingido | Só Android nativo sem versão ou abaixo da mínima. Sem cabeçalho, ou com cabeçalho ilegível no app nativo (D10), exige user agent `okhttp/` ou `Dalvik/`; na dúvida, não atinge | Gustavo (regra), executor (critério) |
 | D3 | Onde se configura | Variável de ambiente, como `TREINOS_DESKTOP_VERSAO_MINIMA`. Vazia ou inválida desliga e a API sobe | Executor (mecanismo já usado) |
 | D4 | Alcance | `TREINOS_ANDROID_BLOQUEIO_PARA`: vazio = ninguém, e-mail = uma conta, `todos` | Gustavo (testar em uma conta), executor (e-mail) |
 | D5 | Número que cresce | `AAAAMMDDHHmm` em UTC: na web, a hora do export; no celular, a data da atualização em execução (embutida ou pelo ar) | Executor |
 | D6 | Registro | Tabela `versao_do_app`, uma linha por usuário e tipo, no máximo uma gravação a cada 12 h por versão e instância; sai na anonimização e entra na exportação | Gustavo (sem gravar a cada chamada) |
 | D7 | Push do AVISO | Segunda chave, `TREINOS_ANDROID_AVISO_PUSH`; não sai sem o ok do Gustavo | Gustavo, 28/12 |
 | D8 | Linha "App" na ficha (`appDoAluno`) | Último app usado. Android sem versão: "antigo". Abaixo da mínima (vale com o nível desligado): "desatualizado desde". Na mínima ou acima, e a web: "atualizado". Sem mínima, iPhone, computador e aba web de antes da versão: sem linha | Pedido de 28/12; a régua é escolha do executor, a confirmar |
+| D9 | APK aposentado | Não há mais APK: todos os instalados param, inclusive os atualizados pelo ar; o uso é pelo `overtraining.app` no navegador. BLOQUEIO para todos desde 30/12 (mínima `202612301758`, sem push). Nenhuma atualização pelo ar (`eas update`) daqui em diante. TOTAL só quando o Gustavo mandar | Gustavo, 30/12 |
+| D10 | Cabeçalho ilegível | No app nativo vale o user agent (`okhttp/` ou `Dalvik/` = Android sem versão). Web, web na tela inicial, iPhone e computador seguem fora | Gustavo, 30/12 |
 
 ## Contrato
 - Cabeçalho `X-Treinos-Versao: tipo/AAAAMMDDHHmm[/runtime]` (`web`, `android`, `ios`). O computador já traz a versão no user agent. `X-Treinos-Cliente` não muda.
@@ -64,13 +66,14 @@ select count(distinct v.usuario_id) as pessoas, count(*) as aparelhos from versa
 ## Passos
 - [x] 1. API, app e testes — PR #587 (`d8adb13ac`)
 - [x] 1b. Linha "App" na ficha com a mensagem de WhatsApp e "Versão do app" em Aparência e preferências — commit/run: — (sem commit). Em 29/12, sobre `357474ad4`: Java da área 113, Jest relacionado 51 e e2e de ficha, Ajustes e barra de versão, sem falha; typecheck e lint ficam para o lote
-- [ ] 2. Testar na conta de teste com um APK antigo de verdade (Gustavo)
-- [ ] 3. Ok do Gustavo para o push do AVISO
-- [ ] 4. BLOQUEIO para todos
+- [ ] ~~2. Testar na conta de teste com um APK antigo de verdade~~ — sem uso: o BLOQUEIO saiu para todos (D9)
+- [ ] ~~3. Ok do Gustavo para o push do AVISO~~ — sem uso (D9)
+- [x] 4. BLOQUEIO para todos — 30/12, variáveis na VPS e API recriada (sem commit); 38 testes do bloqueio antes, log de partida e endereços públicos depois
 
 ## O que falta, com o Gustavo
 - Contagem por tipo e versão: este app não tem tela de dados da plataforma; o que existe é o painel da Central, que lê `GET /integracao/v1/instancias/{tenantId}/consumo`. Proposta: a contagem ir para lá. Até ele decidir, SQL (acima).
-- APK novo (PR 4 do pedido: OTA no momento seguro, tela de "versão antiga", OTA automática depois do deploy e endereço fixo do APK): fica para quando ele voltar a distribuir APK.
+- APK novo e atualização pelo ar: não haverá por enquanto (D9).
+- TOTAL: trocar `TREINOS_ANDROID_BLOQUEIO` para `TOTAL` e recriar a API, só com o "pode ligar o TOTAL".
 
 ## Fora do escopo
 - Tela de versões no painel: a contagem é por SQL.

@@ -6,9 +6,11 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.fotos.ArquivosDeComprovante;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.PagarRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.LancamentoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.LancamentoResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaLancamentos;
+import br.com.treinos.api.pagamentos.PagamentosDtos.VersaoRequest;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.FiltrosDeLista;
@@ -211,7 +213,8 @@ public class LancamentoService {
         if (serie != null && escopo == EscopoDoLancamento.ESTA_E_PROXIMAS) {
             if (l.situacaoEm(hoje()) == SituacaoDeLancamento.PAGO) {
                 throw new ConflictException("O que já foi pago não é excluído junto com as próximas. Para encerrar a repetição, "
-                        + "exclua a partir da próxima a pagar.", "LANCAMENTO_PAGO");
+                        + "exclua a partir da próxima a pagar: abra-a em Movimentações › A pagar, toque em Excluir e "
+                        + "escolha “Esta e as próximas”.", "LANCAMENTO_PAGO");
             }
             saem = lancamentos.findBySerieIdAndSerieNumeroGreaterThanEqualAndSituacao(serie.getId(), l.getSerieNumero(),
                     SituacaoDeLancamento.A_PAGAR);
@@ -223,6 +226,70 @@ public class LancamentoService {
                 saem.stream().map(LancamentoFinanceiro::getComprovanteId).filter(Objects::nonNull).toList());
         auditoria.registrarEvento("LANCAMENTO_FINANCEIRO_EXCLUIDO", "LANCAMENTO_FINANCEIRO", id,
                 "Excluiu um lançamento financeiro.");
+    }
+
+    /**
+     * "Marcar como paga": confirma data, valor e conta desta ocorrência (o modelo da repetição não muda) e traz a próxima. O
+     * mesmo pedido de novo devolve o que ficou gravado, sem gravar nem auditar; pago com outros dados é 409.
+     */
+    @Transactional
+    public LancamentoResponse pagar(UUID id, PagarRequest r) {
+        LocalDate hoje = hoje();
+        consultorias.travar(TenantContext.get());
+        LancamentoFinanceiro l = buscar(id);
+        if (l.situacaoEm(hoje) == SituacaoDeLancamento.PAGO) {
+            if (!r.data().equals(l.getData()) || r.valorCentavos() != l.getValorCentavos()
+                    || !Objects.equals(r.contaId(), l.getContaId())) {
+                throw new ConflictException("Este lançamento já foi pago. Recarregue para ver a versão atual.",
+                        "LANCAMENTO_PAGO");
+            }
+            return resposta(l, hoje);
+        }
+        conferirVersao(l, r.versao());
+        if (r.data().isAfter(hoje) || r.data().isBefore(hoje.minusYears(10))) {
+            throw invalido("data", "A data precisa estar entre os últimos 10 anos e hoje.");
+        }
+        SerieDeLancamento serie = serieTravada(l);
+        // Sem situação (legado) e com data futura: o vencimento é a própria data, para o "Desfazer" ter para onde voltar.
+        if (l.getVencimento() == null) {
+            l.aPagar(l.getData());
+        }
+        l.marcarPago(r.data(), r.valorCentavos(), contas.usar(r.contaId(), l.getContaId()));
+        lancamentos.flush();
+        if (serie != null) {
+            repeticoes.garantirProxima(serie, hoje);
+            lancamentos.flush();
+        }
+        auditoria.registrarEvento("LANCAMENTO_FINANCEIRO_ALTERADO", "LANCAMENTO_FINANCEIRO", id,
+                "Marcou um lançamento como pago.");
+        return Respostas.lancamento(l, serie, hoje);
+    }
+
+    /**
+     * Volta a "a pagar", no vencimento e com o valor previsto; a próxima da repetição, se já nasceu, fica. Quem já está a
+     * pagar volta como está. O que nasceu pago não tem vencimento para voltar (409).
+     */
+    @Transactional
+    public LancamentoResponse desfazerPagamento(UUID id, VersaoRequest r) {
+        LocalDate hoje = hoje();
+        consultorias.travar(TenantContext.get());
+        LancamentoFinanceiro l = buscar(id);
+        if (l.situacaoEm(hoje) == SituacaoDeLancamento.A_PAGAR) {
+            return resposta(l, hoje);
+        }
+        conferirVersao(l, r.versao());
+        if (l.getVencimento() == null) {
+            throw new ConflictException("Este lançamento foi registrado já pago. Para mudar, edite ou exclua.",
+                    "LANCAMENTO_SEM_VENCIMENTO");
+        }
+        l.desfazerPagamento();
+        if (contas.arquivada(l.getContaId())) {
+            l.tirarConta();
+        }
+        lancamentos.flush();
+        auditoria.registrarEvento("LANCAMENTO_FINANCEIRO_ALTERADO", "LANCAMENTO_FINANCEIRO", id,
+                "Desfez o pagamento de um lançamento.");
+        return resposta(l, hoje);
     }
 
     /** A janela da data só vale para data escolhida agora: a próxima de uma repetição anual pode passar dela. */

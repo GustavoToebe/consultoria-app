@@ -31,11 +31,11 @@ final class ArteDaLogo {
         NEON(true, NOITE, CLARO, "#FFFFFF", NOITE);
 
         /** O fundo do cartão que a pessoa escolheu é o escuro. */
-        private final boolean nasceEscuro;
-        private final String fundoEscuro;
-        private final String textoNoEscuro;
-        private final String fundoClaro;
-        private final String textoNoClaro;
+        final boolean nasceEscuro;
+        final String fundoEscuro;
+        final String textoNoEscuro;
+        final String fundoClaro;
+        final String textoNoClaro;
 
         Modelo(boolean nasceEscuro, String fundoEscuro, String textoNoEscuro, String fundoClaro, String textoNoClaro) {
             this.nasceEscuro = nasceEscuro;
@@ -59,6 +59,8 @@ final class ArteDaLogo {
     }
 
     static final int NOME_MAXIMO = 60;
+    /** O pedido acima disto nem é limpo: folga para os espaços repetidos de um nome que cabe. */
+    private static final int PEDIDO_MAXIMO = 200;
     private static final int LETRA_MINIMA = 20;
     private static final int LARGURA_DO_NOME = 780;
     private static final int CARTAO_LARGURA = 1020;
@@ -75,7 +77,7 @@ final class ArteDaLogo {
     }
 
     static Desenho montar(Modelo m, Variante v, String nome, String cor) {
-        String escrito = TextoDaArte.limpar(nome == null ? "" : nome);
+        String escrito = nome == null || nome.length() > PEDIDO_MAXIMO ? "" : TextoDaArte.limpar(nome);
         if (escrito.isEmpty() || escrito.length() > NOME_MAXIMO) {
             throw PostException.nomeDaLogo("Escreva o nome da logo, com até " + NOME_MAXIMO + " caracteres.");
         }
@@ -187,7 +189,7 @@ final class ArteDaLogo {
     }
 
     /** A cor da marca; a que some no fundo é levada em direção ao claro ou ao escuro até aparecer. */
-    private static String visivel(String cor, String fundo) {
+    static String visivel(String cor, String fundo) {
         String saida = cor;
         for (int q = 90; q >= 0 && contraste(saida, fundo) < 3; q -= 10) {
             saida = mistura(cor, textoSobre(fundo), q);

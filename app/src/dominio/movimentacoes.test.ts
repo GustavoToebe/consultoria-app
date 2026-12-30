@@ -1,8 +1,8 @@
-import type { Categoria, ContaFinanceira, Contas, LancamentoResponse } from '../api/financeiroTipos';
+import type { Categoria, ContaFinanceira, Contas, ItemDoExtrato, LancamentoResponse } from '../api/financeiroTipos';
 import {
-  categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
+  categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, criadosComAtraso, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
   errosDaTransferencia, errosDoLancamento, mexeNasProximas, origensParaEscolher, pedidoDoEnvio, podeFicarAPagar, repeticaoParaTela, saldoInicial,
-  situacaoParaTela, type FormularioDoLancamento,
+  situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
 } from './movimentacoes';
 
 const HOJE = '2026-12-29';
@@ -137,5 +137,71 @@ describe('movimentações', () => {
     expect(categoriaNova('  Limpeza   geral ', [{ nome: 'Aluguel' }])).toBe('Limpeza geral');
     expect(categoriaNova('alugúel', [{ nome: 'Aluguel' }])).toBeNull();
     expect(categoriaNova(' ', [])).toBeNull();
+  });
+});
+
+describe('extrato e a pagar', () => {
+  const item = (i: Partial<ItemDoExtrato>): ItemDoExtrato => ({
+    origem: 'LANCAMENTO', id: 'x', data: HOJE, tipo: 'SAIDA', valorCentavos: 398, contaId: null, destinoId: null, categoria: null, grupo: null,
+    descricao: 'Aluguel', alunoNome: null, cobranca: null, lancamento: null, transferencia: null, ...i,
+  });
+  const contas = [{ id: 'a', nome: 'Pay' }, { id: 'b', nome: 'Nubank' }];
+
+  it('diz o que é, de quem, em que conta e com que sinal', () => {
+    expect(textoDoItem(item({ origem: 'TAXA', descricao: 'Taxa do recebimento', alunoNome: 'Marina Fictícia' }))).toEqual({ titulo: 'Taxa do recebimento', detalhe: 'Marina Fictícia · automática' });
+    expect(textoDoItem(item({ lancamento: lancamento({ paraQuem: 'Imobiliária Exemplo', temComprovante: true, repeticao: null }) })).detalhe).toBe('Imobiliária Exemplo · com comprovante');
+    expect(textoDoItem(item({ origem: 'TRANSFERENCIA', descricao: null }))).toEqual({ titulo: 'Transferência', detalhe: 'Entre as suas contas' });
+    expect(contaDoItem(item({ origem: 'TRANSFERENCIA', contaId: 'a', destinoId: 'b' }), contas)).toBe('Pay → Nubank');
+    expect(contaDoItem(item({}), contas)).toBe('Sem conta');
+    expect(valorDoItem(item({}))).toMatch(/^−R\$\s3,98$/);
+    expect(valorDoItem(item({ tipo: 'ENTRADA' }))).toMatch(/^\+/);
+    expect(valorDoItem(item({ tipo: null }))).toMatch(/^R\$/);
+  });
+
+  it('separa em atrasadas, hoje, próximos 7 dias e depois, inclusive na virada do ano', () => {
+    const em = (data: string) => lancamento({ id: data, data });
+    expect(gruposAPagar([em('2026-12-27'), em(HOJE), em('2027-01-05'), em('2027-01-06')], HOJE).map((g) => [g.titulo, g.itens.length]))
+      .toEqual([['Atrasadas', 1], ['Hoje', 1], ['Próximos 7 dias', 1], ['Depois', 1]]);
+    expect(gruposAPagar([em(HOJE)], HOJE)).toHaveLength(1);
+    expect(quandoVence('2026-12-27', HOJE).texto).toBe('Venceu 27/12');
+    expect(quandoVence(HOJE, HOJE).texto).toBe('Vence hoje');
+    expect(quandoVence('2027-01-03', HOJE).texto).toBe('Vence 03/01/2027');
+  });
+
+  it('o cartão do Início só existe com atrasada ou de hoje; desfazer pede vencimento', () => {
+    const grupo = (quantidade: number) => ({ quantidade, valorCentavos: quantidade * 100 });
+    expect(urgentesAPagar({ atrasadas: grupo(0), hoje: grupo(0) })).toBeNull();
+    expect(urgentesAPagar(undefined)).toBeNull();
+    expect(urgentesAPagar({ atrasadas: grupo(1), hoje: grupo(2) })?.quantidade).toBe(3);
+    expect(podeDesfazerPagamento(lancamento({ situacao: 'PAGO' }))).toBe(true);
+    expect(podeDesfazerPagamento(lancamento({ situacao: 'PAGO', vencimento: null }))).toBe(false);
+    expect(podeDesfazerPagamento(lancamento())).toBe(false);
+  });
+});
+
+describe('criadosComAtraso (a mesma regra do garantirProxima da API)', () => {
+  const de = (data: string, repeticao: 'MENSAL' | 'ANUAL' | 'PARCELADO' | null, situacao: 'PAGO' | 'A_PAGAR' = 'A_PAGAR', parcelas: number | null = null) =>
+    criadosComAtraso({ data, repeticao, situacao, parcelas }, HOJE);
+
+  it('conta uma por mês até a primeira que não venceu, sempre da data de início', () => {
+    // 31/08, 30/09, 31/10 e 30/11 atrasadas; 31/12 ainda não venceu.
+    expect(de('2026-08-31', 'MENSAL')).toEqual({ total: 5, atrasados: 4 });
+    expect(de('2025-01-31', 'ANUAL')).toEqual({ total: 3, atrasados: 2 });
+  });
+
+  it('a primeira já paga não conta como atrasada', () => {
+    expect(de('2026-11-19', 'MENSAL', 'PAGO')).toEqual({ total: 3, atrasados: 1 });
+    expect(de(HOJE, 'MENSAL', 'PAGO')).toBeNull();
+    expect(de('2026-12-20', 'MENSAL', 'PAGO')).toBeNull();
+  });
+
+  it('o parcelado para no total, mesmo todo no passado', () => {
+    expect(de('2025-01-10', 'PARCELADO', 'A_PAGAR', 3)).toEqual({ total: 3, atrasados: 3 });
+    expect(de('2025-01-10', 'PARCELADO', 'PAGO', 3)).toEqual({ total: 3, atrasados: 2 });
+  });
+
+  it('sem repetição ou começando hoje, não há o que avisar', () => {
+    expect(de('2025-01-10', null)).toBeNull();
+    expect(de(HOJE, 'MENSAL')).toBeNull();
   });
 });
