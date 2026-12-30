@@ -33,6 +33,7 @@ import type {
   ItensSemConta,
   PagarRequest,
   PaginaDoExtrato,
+  ResultadoDoFinanceiro,
   DefinirContaRequest,
   EscopoDoLancamento,
   PadraoDoRecebimento,
@@ -3375,6 +3376,12 @@ export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
 export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
+/** Resultado por categoria de um mês (`AAAA-MM`; sem ele, o corrente), comparado com o anterior. */
+export const resultadoDoFinanceiro = (mes?: string) =>
+  requisicao<ResultadoDoFinanceiro>(`/financeiro/resultado${consultaFinanceiro({ mes })}`);
+/** O mesmo resultado em CSV, como texto. 429 depois de 30 por hora. */
+export const exportarResultadoDoFinanceiro = (mes?: string) =>
+  requisicao<string>(`/financeiro/exportacao/resultado${consultaFinanceiro({ mes })}`, { aceita: "text/csv" });
 export const pagarLancamento = (id: string, corpo: PagarRequest) =>
   requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/pagar`, { metodo: "POST", corpo });
 export const desfazerPagamentoDoLancamento = (id: string, versao: number) =>

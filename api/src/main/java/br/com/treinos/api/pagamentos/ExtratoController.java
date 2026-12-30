@@ -2,6 +2,7 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasAPagar;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PaginaDoExtrato;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.Resultado;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,15 +12,27 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Extrato e contas a pagar, com a permissão de leitura dos lançamentos; o extrato traz o nome do aluno e pede também ALUNO_LER. */
+/**
+ * Extrato, resultado e contas a pagar, com a permissão de leitura dos lançamentos; o extrato traz o nome do aluno e pede também
+ * ALUNO_LER.
+ */
 @RestController
 @ExigePagamentos
 public class ExtratoController {
 
     private final ExtratoService extrato;
+    private final ResultadoService resultado;
 
-    public ExtratoController(ExtratoService extrato) {
+    public ExtratoController(ExtratoService extrato, ResultadoService resultado) {
         this.extrato = extrato;
+        this.resultado = resultado;
+    }
+
+    /** {@code mes}: {@code AAAA-MM}; sem ele, o corrente. */
+    @PreAuthorize(LancamentoController.LER)
+    @GetMapping("/financeiro/resultado")
+    public Resultado resultado(@RequestParam(required = false) String mes) {
+        return resultado.doMes(mes);
     }
 
     /** {@code conta}: id da conta ou {@code SEM}. */

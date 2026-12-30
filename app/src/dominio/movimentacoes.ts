@@ -10,6 +10,7 @@ import type {
   LancamentoRequest,
   LancamentoResponse,
   OrigemDoRecebimento,
+  ResultadoDoFinanceiro,
   Repeticao,
   SituacaoDeLancamento,
   TipoDeConta,
@@ -284,3 +285,47 @@ export function categoriaNova(digitado: string, categorias: readonly Pick<Catego
   const igual = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   return !nome || nome.length > LIMITES.categoria || categorias.some((c) => igual(c.nome) === igual(nome)) ? null : nome;
 }
+
+// ---- Resultado do mês ----
+
+export const SEM_CATEGORIA = 'Sem categoria';
+
+export interface Comparacao {
+  /** Nulo = mês sem dado. */
+  valorCentavos: number | null;
+  anteriorCentavos: number | null;
+  /** Nula sem dado de um dos dois meses. */
+  diferencaCentavos: number | null;
+  /** Inteiro, com sinal. Só com base positiva: sobre zero, prejuízo ou sem dado não há percentual. */
+  percentual: number | null;
+}
+
+export function comparacao(valorCentavos: number | null, anteriorCentavos: number | null): Comparacao {
+  const diferencaCentavos = valorCentavos === null || anteriorCentavos === null ? null : valorCentavos - anteriorCentavos;
+  const percentual = diferencaCentavos === null || anteriorCentavos === null || anteriorCentavos <= 0
+    ? null
+    : Math.round((diferencaCentavos * 100) / anteriorCentavos);
+  return { valorCentavos, anteriorCentavos, diferencaCentavos, percentual };
+}
+
+/** O resultado pronto para a tela e o PDF: totais comparados e as categorias por grupo (grupo sem categoria não aparece). */
+export function resultadoParaTela(r: ResultadoDoFinanceiro) {
+  const antes = r.totaisAnteriores;
+  const grupos = (['RECEITA', 'DESPESA', 'RETIRADA'] as const).map((grupo) => {
+    const campo = ({ RECEITA: 'receitasCentavos', DESPESA: 'despesasCentavos', RETIRADA: 'retiradasCentavos' } as const)[grupo];
+    return {
+      grupo,
+      rotulo: ROTULO_DO_GRUPO[grupo],
+      total: comparacao(r.totais?.[campo] ?? null, antes?.[campo] ?? null),
+      categorias: r.categorias.filter((c) => c.grupo === grupo).map((c) => ({
+        categoriaId: c.categoriaId,
+        rotulo: c.categoria ?? SEM_CATEGORIA,
+        ...comparacao(c.valorCentavos, c.anteriorCentavos),
+      })),
+    };
+  }).filter((g) => g.categorias.length > 0);
+  return { resultado: comparacao(r.totais?.resultadoCentavos ?? null, antes?.resultadoCentavos ?? null), grupos };
+}
+
+/** `resultado-2026-12.csv`: o nome é montado aqui porque a requisição não expõe o cabeçalho da resposta. */
+export const nomeDoCsvDoResultado = (mes: string): string => `resultado-${mes}.csv`;

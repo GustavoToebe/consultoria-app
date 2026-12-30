@@ -32,6 +32,8 @@ public class ExportacaoFinanceiraService {
     /** Descrição da cobrança de saída no CSV (no lugar do nome do plano; nenhuma coluna nova). */
     static final String DESCRICAO_DA_SAIDA = "Cobrança de saída";
     private static final String CABECALHO = "registro;data;descricao;aluno;situacao;forma;pago_em;tipo;categoria;valor;historico_financeiro_parcial";
+    private static final String CABECALHO_DO_RESULTADO =
+            "mes;grupo;categoria;valor;valor_mes_anterior;historico_financeiro_parcial";
 
     /** Classe, não record: array em record compara por referência (Error Prone, ArrayRecordComponent). */
     public static final class Csv {
@@ -57,9 +59,12 @@ public class ExportacaoFinanceiraService {
     private final Auditoria auditoria;
     private final ConsultoriaRepository consultorias;
     private final CobrancaService lista;
+    private final ResultadoService resultado;
 
     public ExportacaoFinanceiraService(CobrancaAlunoRepository cobrancas, LancamentoFinanceiroRepository lancamentos,
-                                       Auditoria auditoria, ConsultoriaRepository consultorias, CobrancaService lista) {
+                                       Auditoria auditoria, ConsultoriaRepository consultorias, CobrancaService lista,
+                                       ResultadoService resultado) {
+        this.resultado = resultado;
         this.cobrancas = cobrancas;
         this.lancamentos = lancamentos;
         this.auditoria = auditoria;
@@ -123,6 +128,38 @@ public class ExportacaoFinanceiraService {
         auditoria.registrarEvento("FINANCEIRO_EXPORTADO", "FINANCEIRO", null, "Exportou o financeiro em CSV.");
         return new Csv("financeiro-selecionadas-" + LocalDate.now(Fuso.BRASILIA) + ".csv",
                 csv.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * O resultado do mês como na tela: uma linha por categoria e os quatro totais. Número do servidor vai direto na célula
+     * (o resultado negativo continua número na planilha); só o nome da categoria passa por {@link #celula}.
+     */
+    @Transactional
+    public Csv exportarResultado(String mes) {
+        MovimentacoesDtos.Resultado r = resultado.doMes(mes);
+        String parcial = String.valueOf(historicoParcial());
+        StringBuilder csv = new StringBuilder("\uFEFF").append(CABECALHO_DO_RESULTADO).append("\r\n");
+        r.categorias().forEach(c -> linhaDoResultado(csv, r.mes(), c.grupo().name(),
+                celula(c.categoria() == null ? "Sem categoria" : c.categoria()), c.valorCentavos(), c.anteriorCentavos(), parcial));
+        var atual = r.totais();
+        var antes = r.totaisAnteriores();
+        linhaDoResultado(csv, r.mes(), "TOTAL", "Receitas", atual == null ? null : atual.receitasCentavos(),
+                antes == null ? null : antes.receitasCentavos(), parcial);
+        linhaDoResultado(csv, r.mes(), "TOTAL", "Despesas", atual == null ? null : atual.despesasCentavos(),
+                antes == null ? null : antes.despesasCentavos(), parcial);
+        linhaDoResultado(csv, r.mes(), "TOTAL", "Resultado", atual == null ? null : atual.resultadoCentavos(),
+                antes == null ? null : antes.resultadoCentavos(), parcial);
+        linhaDoResultado(csv, r.mes(), "TOTAL", "Retiradas", atual == null ? null : atual.retiradasCentavos(),
+                antes == null ? null : antes.retiradasCentavos(), parcial);
+        auditoria.registrarEvento("FINANCEIRO_EXPORTADO", "FINANCEIRO", null, "Exportou o resultado do financeiro em CSV.");
+        return new Csv("resultado-" + r.mes() + ".csv", csv.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void linhaDoResultado(StringBuilder csv, String mes, String grupo, String categoriaSegura, Long valor,
+                                         Long anterior, String parcial) {
+        csv.append(String.join(";", mes, grupo, categoriaSegura, valor == null ? "" : reais(valor),
+                        anterior == null ? "" : reais(anterior), parcial))
+                .append("\r\n");
     }
 
     /** Na descrição: a de saída é fixa, a avulsa leva a do treinador, a parcela do acordo a fixa do servidor e a mensalidade, o nome do plano. */

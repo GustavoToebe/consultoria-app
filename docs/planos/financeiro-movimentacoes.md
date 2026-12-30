@@ -1,6 +1,6 @@
 # Financeiro: Movimentações (contas, categorias, lançamento, extrato e resultado)
 
-Situação: Em andamento (entregas 1 e 2 prontas; faltam o lote de integração e a entrega 3. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-2` · Atualizado: 29/12/2026 · Base: `13d14537b`
+Situação: Em andamento (entregas 1 e 2 prontas; entrega 3 só no servidor, sem tela nem PDF; falta o lote de integração. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-3` · Atualizado: 30/12/2026 · Base: `13d14537b`
 
 Fonte: pedido do Gustavo, "Parte E: Financeiro", e a imagem da entrega 1. Reabre a decisão de 17/11 que deixou o plano de contas de fora: entra um simples, com categorias prontas. Validade: até o Gustavo mudar o pedido.
 
@@ -45,6 +45,13 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 | E5 | Entrada a receber antiga | Não aparece: o extrato mostra o realizado e o A pagar só saídas | **A confirmar** |
 | E6 | Resultado do mês no Extrato | O cartão saiu do Extrato (os três totais tomam o lugar); segue na Visão geral | Executor, pela imagem |
 
+## Decisões de desenho (entrega 3)
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| R1 | Resultado | Receitas − despesas (taxas incluídas); a retirada vem à parte. Sai do mesmo recorte do extrato | Pedido ("total do extrato = resultado − retirada") |
+| R2 | Comparação | Mês anterior inteiro, também quando o corrente está parcial | **A confirmar** |
+| R3 | CSV | Só o resultado (categorias e totais), sem aluno; as linhas do extrato não saem | **A confirmar** |
+
 ## Passos
 ### Entrega 1
 - [x] 1.1 Correções: caixa até hoje (cartão e série), `pedidoId`, líquido — commit/run: `eca0e28f4`; 29/12: 389 testes Java da área (única falha era do teste novo, classe repetida verde) e jest relacionado 289/289; typecheck, lint e e2e não rodados
@@ -59,7 +66,7 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 
 ### Entrega 2 (extrato e a pagar) e 3 (resultado e exportação)
 - [x] 2. Extrato (junta pagas, lançamentos, transferências e taxas no servidor, paginado), A pagar, cartão no Início, "sem conta" item a item; 5 mil movimentações medidas — commit/run: sem commit; 29/12: Java `ExtratoIntegrationTest` 5, `MovimentacoesIntegrationTest` 17, `FlywayMigrationIntegrationTest` 4, `PapeisBancoIntegrationTest` 6 e `ArquiteturaTest` 32, sem falha; jest relacionado 304/304; e2e do financeiro, filtros, seletor de mês e `sem-faixa-vazia` de Movimentações verdes; rodada final (Java `TravaDosAlunosPropriosCoberturaTest`, `CatalogoPermissoesTest`, `SoAlunosPropriosIntegrationTest`, `PagamentosIntegrationTest`, `ClienteAntigoDoAppIntegrationTest` e `ExtratoIntegrationTest`: 90, sem falha; e2e folha no centro, filtros laterais, telas largas e financeiro: 223 passaram, 2 pulados); typecheck e lint dos arquivos mexidos limpos. Extrato com 5.999 movimentações (PC, resposta inteira da API, segunda chamada): página 1 em 92 ms, página 81 em 97 ms, mês com conta 96 ms, busca 161 ms. V611 é aditiva (coluna nula); o classificador de migration só roda depois do commit
-- [ ] 3. Resultado por categoria com comparação; exportar PDF e CSV — commit/run: —
+- [ ] 3. Resultado por categoria com comparação; exportar PDF e CSV — servidor, contrato e regra pura prontos (30/12, sem commit, sem migration); faltam a tela e o PDF (`app/src/pdf/`); Java: `ResultadoIntegrationTest` 3, `ExtratoIntegrationTest` 6, `ArquiteturaTest` 32 e as demais classes da exportação sem falha; `PagamentosIntegrationTest` 52 com 2 falhas que dependem da data (retomar trimestral quando hoje − 31 cai no dia 29 a 31; o código delas não foi mexido); jest `movimentacoes`, `permissoes` e `api` verdes; typecheck, lint e e2e não rodados
 
 ## Tela da entrega 1 (para o agente de tela)
 **A API e a tela publicam juntas**: a API desta entrega não sobe sozinha. A tela precisa mostrar a situação de cada lançamento e oferecer "Já paguei" (saída) e "Já recebi" (entrada). Com "só os próprios alunos" a aba Lançamentos/Movimentações não aparece, nem abrindo por `?aba=`.
