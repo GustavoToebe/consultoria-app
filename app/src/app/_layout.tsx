@@ -80,10 +80,22 @@ export default function Raiz() {
     // Sem o `abertura-inicial.js` (falhou ao carregar), a camada do HTML sairia nunca: tira na mão.
     if (window.__abertura) window.__abertura.pronto();
     else document.getElementById('abertura')?.remove();
-    // Desktop: a principal nasce escondida e só agora aparece (`inicio.rs`), depois de um respiro para pintar sem a camada
-    // acima. No navegador a ponte recusa sem efeito.
-    const aviso = setTimeout(() => void invocarComandoDesktop<void>('inicio_principal_pronta').catch(() => undefined), 100);
-    return () => clearTimeout(aviso);
+    // Desktop: a principal só aparece agora (`inicio.rs`), quando o quadro sem a camada acima chegou à tela (dois quadros).
+    // O prazo curto vale onde a janela escondida não desenha (macOS). No navegador a ponte recusa sem efeito.
+    let avisado = false;
+    const avisar = () => {
+      if (avisado) return;
+      avisado = true;
+      void invocarComandoDesktop<void>('inicio_principal_pronta').catch(() => undefined);
+    };
+    let quadro = requestAnimationFrame(() => {
+      quadro = requestAnimationFrame(avisar);
+    });
+    const reserva = setTimeout(avisar, 300);
+    return () => {
+      cancelAnimationFrame(quadro);
+      clearTimeout(reserva);
+    };
   }, [pronto]);
 
   const aoTerminarAbertura = useCallback(() => {

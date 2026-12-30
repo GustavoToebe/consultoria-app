@@ -26,16 +26,25 @@ compilação. Instalador 0.1.0 não se distribui.
 | 7 | Reversão | Código anterior republicado com número **maior**. Binário antigo diante de banco mais novo recusa abrir o banco sem alterar | Sessão |
 | 8 | macOS no piloto | Universal, assinatura **ad-hoc** (`APPLE_SIGNING_IDENTITY=-`), sem conta paga da Apple; `.app.tar.gz` assinado com a chave do atualizador; mesmo `latest.json` | Gustavo (29/12) |
 | 9 | macOS no estável | Vai junto: "promover" leva o Mac que passou pelo piloto, mesmo com assinatura ad-hoc (29/12/2026) | Gustavo |
-| 10 | Janela de início | Ao abrir o programa, uma janela pequena procura, baixa e **instala sem perguntar**; só depois a principal é criada, então não há conta, banco nem edição abertos. Nunca impede de usar: busca com prazo de 6 s, "Abrir agora" depois de 5 s de download | Gustavo (29/12); prazos, Sessão |
+| 10 | Janela de início | Ao abrir o programa, uma janela pequena procura, baixa e **instala sem perguntar**; a principal carrega **ao lado**, encoberta, e não renova a sessão, não chama a API e não abre o banco até a decisão (portão no Rust). Nunca impede de usar: a busca é esperada até a principal carregar (no máximo 6 s) e segue por trás; o download tem "Abrir agora" depois de 5 s | Gustavo (29/12 e 30/12); o meio, Sessão |
 | 11 | Versão que falhou | Fica guardada (`versaoQueFalhou` em `atualizacao.json`): a janela de início não a instala de novo sozinha. A pessoa pode, pela seta; versão maior volta a entrar sozinha | Sessão |
+| 13 | Primeiro quadro | No Windows, uma capa nativa com a marca (`capa.rs`, imagem de `desktop/scripts/gerar-capa.mjs`) entra antes de tudo e cobre a janelinha até a página desenhar (`inicio_primeiro_desenho`; seguro de 30 s). A principal é revelada já desenhada (`DWMWA_CLOAK`); só então a janelinha e a capa saem | Gustavo (30/12, "nunca preta" e abrir rápido); o meio, Sessão |
+| 14 | Carregamento da janelinha | Os 5 do navegador (copiados do `index.html`, sem as versões de festa), um por abertura sem repetir o anterior, pela regra do `abertura-inicial.js` com chave própria. No download, a barra | Gustavo (30/12) |
 | 12 | Aviso com o app aberto | Seta na barra de cima (baixando, pronta). A faixa do pé fica só para falha, alteração não salva, versão mínima e banco mais novo | Gustavo (29/12) |
 
 ## Contrato (Rust ↔ tela)
 
+**Ainda não está no código (30/12):** as linhas 10 (principal ao lado) e 13 (capa), o portão abaixo e `inicio_primeiro_desenho` no Rust.
+O patch, nunca compilado, está em `overtraining-desktop-abertura-rust-pendente.py`; hoje a principal ainda só nasce depois da busca.
+
+O portão do início segura `sessao_renovar`, `sessao_requisicao_api` e `banco_apagar_conta` (esperam) e `banco_abrir_conta` (recusa); o primeiro pedido
+segurado é o sinal de que a principal carregou. Antes da decisão ela também não entra na pergunta "salve antes de instalar".
+
 Comandos, só na janela principal: `atualizacao_estado`, `atualizacao_verificar`, `atualizacao_instalar_agora`, `atualizacao_adiar`,
 `atualizacao_instalar_ao_sair(ligado)`, `atualizacao_definir_canal(canal)`. Toda janela: `atualizacao_janela_pronta(pendencias)`.
 A permissão `updater:default` sai de `principal.json`: o JS não fala direto com o plugin. A janela `inicio` só lê
-(`atualizacao_estado`) e pede `inicio_abrir_agora`; a principal avisa que carregou com `inicio_principal_pronta`.
+(`atualizacao_estado`), pede `inicio_abrir_agora` e avisa que desenhou com `inicio_primeiro_desenho`; a principal avisa que
+carregou com `inicio_principal_pronta`.
 
 Evento `overtraining:atualizacao-estado` com `{ fase, versaoAtual, novaVersao?, notas?, progresso?: {baixado, total?}, canal,
 instalarAoSair, erro?: {codigo}, adiadaPor?: [título da janela], versaoMinima?, abrindo? (só a janela de início usa) }`; `fase` = `ociosa | verificando | baixando |
