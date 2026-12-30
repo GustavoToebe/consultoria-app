@@ -291,7 +291,10 @@ import type {
   SalvarRegraDoAluno,
   SalvarRegrasDeAtencao,
   PrescricaoDaAtualizacao,
-  SituacaoGoogleAgenda,
+  ConexaoGoogleAgenda,
+  ItensGoogleAgenda,
+  MudancaGoogleAgenda,
+  RecusaGoogleAgenda,
 } from "./tipos";
 
 /**
@@ -1648,6 +1651,9 @@ export const listarAlunosOcupados = (filtro: FiltroAlunosOcupados) => {
     `/agenda/compromissos/alunos-ocupados?${q.toString()}`,
   );
 };
+/** Um compromisso só (o cartão "Mudou no Google": o nome do aluno e a `versao` de quem aplica). */
+export const detalheDoCompromisso = (id: string) =>
+  requisicao<Compromisso>(`/agenda/compromissos/${seg(id)}`);
 /** Criado, remarcado, realizado, falta, cancelado e reaberto, do mais antigo ao mais novo. */
 export const historicoDoCompromisso = (id: string) =>
   requisicao<HistoricoDoCompromisso>(
@@ -1655,12 +1661,24 @@ export const historicoDoCompromisso = (id: string) =>
   );
 
 // ---- Google Agenda do próprio membro (AGENDA_LER; só com a chave ligada, senão 503) ----
-export const obterGoogleAgenda = () => requisicao<{ situacao: SituacaoGoogleAgenda }>("/agenda/google");
+export const obterGoogleAgenda = () => requisicao<ConexaoGoogleAgenda>("/agenda/google");
 /** Devolve o endereço da tela de consentimento do Google (com o `state` de uso único). */
 export const autorizarGoogleAgenda = () => requisicao<{ url: string }>("/agenda/google/autorizacao", { metodo: "POST" });
 export const conectarGoogleAgenda = (codigo: string, estado: string) =>
-  requisicao<{ situacao: SituacaoGoogleAgenda }>("/agenda/google/conexao", { metodo: "POST", corpo: { codigo, estado } });
+  requisicao<ConexaoGoogleAgenda>("/agenda/google/conexao", { metodo: "POST", corpo: { codigo, estado } });
 export const desconectarGoogleAgenda = () => requisicao<void>("/agenda/google/conexao", { metodo: "DELETE" });
+/** O `error` que o Google devolveu no retorno (ex.: `access_denied`): explica e gera o código de suporte. */
+export const registrarRecusaGoogleAgenda = (motivo: string) =>
+  requisicao<RecusaGoogleAgenda>("/agenda/google/recusa", { metodo: "POST", corpo: { motivo } });
+export const salvarPreferenciasGoogleAgenda = (mostrarTitulo: boolean) =>
+  requisicao<ConexaoGoogleAgenda>("/agenda/google/preferencias", { metodo: "PUT", corpo: { mostrarTitulo } });
+/** "Sincronizar agora" e ao abrir a Agenda; repetida em menos de 30 s não chama o Google. */
+export const sincronizarGoogleAgenda = () => requisicao<ConexaoGoogleAgenda>("/agenda/google/sincronizar", { metodo: "POST" });
+export const listarMudancasGoogleAgenda = () => requisicao<MudancaGoogleAgenda[]>("/agenda/google/mudancas");
+/** "Manter": o app volta a mandar o dele. "Aplicar no app" usa as rotas de sempre do compromisso ou retorno. */
+export const manterMudancaGoogleAgenda = (itemId: string) =>
+  requisicao<void>(`/agenda/google/mudancas/${seg(itemId)}/manter`, { metodo: "POST" });
+export const listarItensGoogleAgenda = () => requisicao<ItensGoogleAgenda>("/agenda/google/itens");
 
 // ---- Treinador: calendário (agendas pessoais e eventos sem aluno; AGENDA_LER / AGENDA_ALTERAR) ----
 

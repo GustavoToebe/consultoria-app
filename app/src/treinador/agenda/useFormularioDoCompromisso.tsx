@@ -46,7 +46,7 @@ const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoCompromisso>> = {
  * `EditorDaAgenda`. A observação é dado sensível: só se edita com `ALUNO_SENSIVEL_ALTERAR`.
  */
 export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAlunos, ativo, hoje, responsaveis, carregados }: Opcoes) {
-  const { pode, usuario } = useSessao();
+  const { pode, usuario, googleAgendaHabilitado } = useSessao();
   const comObservacao = pode('ALUNO_SENSIVEL_ALTERAR');
   const [form, setForm] = useState<FormularioDoCompromisso>(inicial);
   const [nomes, setNomes] = useState<Record<string, string>>(() => ({ ...nomesDosAlunos, ...Object.fromEntries((c?.participantes ?? []).map((p) => [p.id, p.nome ?? 'Aluno'])) }));
@@ -143,7 +143,7 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAl
   const texto = erro ? textoDoErroDaAgenda(erro, hoje, true) ?? textoDoErro(erro) : conferir ? 'Confira os campos destacados.' : null;
   const mensagem = texto ? <MensagemErro texto={texto} erro={erro ?? undefined} /> : null;
   const partes = (j: DaJanela) => partesDoCompromisso({
-    form, erros, errosDaRepeticao, mudar, mudarRepeticao, errosDosLembretes, mudarLembretes, nomes, responsaveis, comObservacao, hoje, avisos,
+    form, erros, errosDaRepeticao, mudar, mudarRepeticao, errosDosLembretes, mudarLembretes, nomes, responsaveis, comObservacao, hoje, avisos, noGoogle: googleAgendaHabilitado,
     nomeDoResponsavel: c?.responsavelNome ?? (form.responsavelId === usuario?.id ? usuario?.nome ?? null : null), responsavelEhVoce: form.responsavelId === usuario?.id,
     aoAdicionarAluno: adicionarAluno, aoRemoverAluno: removerAluno,
   }, j);

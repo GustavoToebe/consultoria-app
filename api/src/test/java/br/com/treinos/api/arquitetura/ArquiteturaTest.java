@@ -135,7 +135,8 @@ class ArquiteturaTest {
      * primeiro nome dele e o nome do exercício (nunca o texto da nota), apagado quando o envio sai, é cancelado, esgota as tentativas
      * ou vence e na anonimização; o nome do aluno é lido, com consultoria explícita, só para montar esse corpo e o do aviso de atenção);
      * {@code GoogleAgendaRepositorio} (V233, conexão e fila do Google Agenda: o job reserva e encerra de todas as consultorias, sem
-     * tenant; toda consulta e escrita leva {@code consultoria_id} explícito e do compromisso só lê horário, tipo, local e link).
+     * tenant; toda consulta e escrita leva {@code consultoria_id} explícito e do compromisso só lê horário, tipo, local e link; na
+     * ida e volta, V461, também o vínculo, o código de erro e o título do evento pessoal do próprio dono).
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             // Extrato de Movimentações: UNION das cobranças pagas, taxas, lançamentos e transferências, paginado; consultoria_id em cada ramo
