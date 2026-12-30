@@ -217,8 +217,9 @@ function anterioresDoPacote(v: unknown): boolean {
 
 /**
  * Aceita somente a estrutura atual (série com `carga`/`esforco`, `tipo` em código, grupos na sessão, combinações na
- * metodologia), tolerando só a forma da `carga` (ver `carga`). Pacote ilegível é descartado e baixado de novo, sem conversão
- * e sem apagar a fila; o repositório marca a recusa para a tela avisar o aluno.
+ * metodologia), tolerando só a forma da `carga` (ver `carga`). Pacote ilegível que chega não substitui o guardado; o
+ * guardado que o app já não lê é descartado. Sem conversão e sem apagar a fila; o repositório marca a recusa para a tela
+ * avisar o aluno.
  */
 export function pacoteNoFormatoAtual(v: unknown): v is PacoteSalvo {
   if (!objeto(v) || typeof v.salvoEm !== 'string' || !objeto(v.pacote)) return false;

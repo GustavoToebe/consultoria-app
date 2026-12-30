@@ -2748,7 +2748,8 @@ export const planosDaPastaAluno = (id: string) =>
 export const mobilidadeAluno = () =>
   requisicao<MobilidadeAtual>("/aluno/mobilidade");
 
-export const dietaAluno = () => requisicao<DietaAtual>("/aluno/dieta");
+export const dietaAluno = (opcoes?: { semRepetir?: boolean }) =>
+  requisicao<DietaAtual>("/aluno/dieta", opcoes);
 
 export const enviarRegistros = (registros: RegistroEnvio[]) =>
   requisicao<LoteResponse>("/aluno/execucoes/lote", {

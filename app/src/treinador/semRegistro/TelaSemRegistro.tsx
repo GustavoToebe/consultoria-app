@@ -88,7 +88,6 @@ export function TelaSemRegistro() {
   const [f, setF] = useState<FiltrosDoSemRegistro>({ ...FILTROS_VAZIOS, responsaveis: comecaEmMeus && !soAlunosProprios ? [MEUS] : [] });
   // Só "Meus alunos" (ou a trava da equipe) vai à API como `meus=true`, a mesma conta do Início e do selo do menu; o resto filtra aqui.
   const meus = soAlunosProprios || soOsMeus(f);
-  const carga = useCarregar(`sem-registro:${meus}:${dias}`, () => telaSemRegistro(meus, dias));
   // Os mesmos caches da lista de Alunos (só em memória, da conta).
   const responsaveis = useCarregarDaSessao(`responsaveis-da-lista:${usuario?.id}`, () => responsaveisEquipe().catch((): ResponsavelEquipe[] => []), { validade: 0 }).dados ?? [];
   const tags = useCarregarDaSessao(`tags-da-lista-de-alunos:${usuario?.id}`, () => listarTagsDeAlunos(), { validade: 0 });
@@ -98,6 +97,7 @@ export function TelaSemRegistro() {
   const [selecionando, setSelecionando] = useState(false);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   const [fila, setFila] = useState<AlunoSemRegistroCompleto[] | null>(null);
+  const carga = useCarregar(`sem-registro:${meus}:${dias}`, () => telaSemRegistro(meus, dias), { aoVoltar: !selecionando && !fila });
   const faixas = faixasDoSemRegistro(dias);
   const t = carga.dados && !carga.dadosDeOutraChave ? carga.dados : null;
   const lista = t ? itensDaTela(t.itens, f, { ordem, busca, usuarioId: usuario?.id }) : [];

@@ -461,8 +461,11 @@ export class RepositorioSqlite implements RepositorioLocal {
 
   salvarPacote(pacote: PainelAluno): Promise<void> {
     return this.emFila(undefined, async (b) => {
+      const salvo = { pacote, salvoEm: this.agora().toISOString() };
+      // Formato que este app não lê (o treinador usou algo mais novo): o plano guardado fica, só a marca entra.
+      if (!pacoteNoFormatoAtual(salvo)) return this.gravarDocumento(b, 'pacoteRecusado', true);
       await b.rodar('delete from kv where chave = ?', ['pacoteRecusado']);
-      await this.gravarDocumento(b, 'pacote', { pacote, salvoEm: this.agora().toISOString() });
+      await this.gravarDocumento(b, 'pacote', salvo);
     });
   }
 

@@ -41,7 +41,7 @@ export function TelaDeConquistas() {
   const { online } = useAluno();
   const { retornoHabilitado } = useSessao();
   const params = useLocalSearchParams<{ aba?: string }>();
-  const resumo = useCarregar(online && retornoHabilitado ? 'conquistas' : null, () => obterResumoDaGamificacao());
+  const resumo = useCarregar(online && retornoHabilitado ? 'conquistas' : null, () => obterResumoDaGamificacao(), { aoVoltar: true });
   const [escolhida, setAba] = useState<Aba>(params.aba === 'ranking' ? 'ranking' : 'emblemas');
   const [explicando, setExplicando] = useState(false);
   const [vendoElos, setVendoElos] = useState(false);
