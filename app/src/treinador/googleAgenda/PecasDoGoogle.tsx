@@ -24,10 +24,11 @@ export function IconeDoGoogle({ size = 16, color }: { size?: number; color: stri
   return <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden><Path d={G} fill={color} /></Svg>;
 }
 
-export function AbrirNoGoogle() {
+/** A página inicial do Google Agenda ou, com `endereco`, o evento. Em outra aba, sem token nem cookie nosso. */
+export function AbrirNoGoogle({ rotulo = 'Abrir no Google Agenda', endereco = ENDERECO_DO_GOOGLE_AGENDA }: { rotulo?: string; endereco?: string }) {
   const { avisar } = useAviso();
-  return <Botao rotulo="Abrir no Google Agenda" tipo="secundario" Icone={ExternalLink}
-    aoTocar={() => void abrirLinkExterno(ENDERECO_DO_GOOGLE_AGENDA).then((ok) => { if (!ok) avisar('Não foi possível abrir o Google Agenda.', 'perigo'); })} />;
+  return <Botao rotulo={rotulo} tipo="secundario" Icone={ExternalLink}
+    aoTocar={() => void abrirLinkExterno(endereco).then((ok) => { if (!ok) avisar('Não foi possível abrir o Google Agenda.', 'perigo'); })} />;
 }
 
 /**

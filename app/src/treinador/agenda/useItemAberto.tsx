@@ -4,12 +4,13 @@ import type { AgendaPessoal, Compromisso, EscopoDaSerie, EventoDetalhe, Particip
 import { alterarCancelamentoCompromisso, alterarSituacaoDoAluno, concluirRetorno, detalheDoEvento, excluirCompromisso, excluirEvento, listarAgendasPessoais, listarCompromissos } from '../../api/rotas';
 import { NOME_DA_AGENDA_PADRAO, alvoDoEvento, ehSerieDeEventos, escoposParaExcluirEvento, explicacaoDoEscopoDoEvento, textoDeExcluirEvento, textoDoErroDoCalendario } from '../../dominio/agendaEvento';
 import {
-  type CamposDoItem, quandoPorExtenso, type QuandoDoItem, textoDaRepeticaoNoBalao, textoDoQuando, textoDosLembretes,
+  type CamposDoItem, quandoPorExtenso, type QuandoDoItem, textoDaRepeticaoNoBalao, textoDoPeriodo, textoDoQuando, textoDosLembretes,
 } from '../../dominio/agendaItem';
 import {
   type AcaoDeSituacao, acaoDeCancelamento, escoposPermitidos, explicacaoDeExcluir, explicacaoDoEscopo, ROTULOS_DO_ESCOPO, textoDaOcorrencia, textoDoCancelamentoDoAluno,
   textoDaConfirmacao, textoDoCancelamentoInteiro, textoDoErroDaAgenda,
 } from '../../dominio/agendaPresencial';
+import { horasDoItemDoCalendario } from '../../dominio/agendaDoInicio';
 import { copiaDoCompromisso, copiaDoEvento, type RascunhoDaCriacao } from '../../dominio/agendaCriacao';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { codigoApi, textoDoErro } from '../../ui/erros';
@@ -56,6 +57,7 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
   const daLista = f?.origem === 'COMPROMISSO' ? f.compromisso : null;
   const c = daLista && local && local.id === daLista.id && local.versao >= daLista.versao ? local : daLista;
 
+  const google = item.origem !== 'ANIVERSARIO' && item.fonte.origem === 'GOOGLE' ? { item, evento: item.fonte.evento, horas: horasDoItemDoCalendario(item) } : null;
   const retorno = item.origem === 'RETORNO_INTERESSADO' && item.fonte.origem === 'RETORNO_INTERESSADO' ? item.fonte.retorno : null;
   const o = f?.origem === 'EVENTO' ? f.ocorrencia : null;
   const detalhe = useCarregar<EventoDetalhe>(o ?`evento:${o.eventoId}:${o.dataOriginal}` : null, () => detalheDoEvento(o?.eventoId ?? '', o?.dataOriginal));
@@ -74,10 +76,12 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
 
   const quando: QuandoDoItem = c ? { data: c.data, diaInteiro: false, hora: c.hora, horaFim: c.horaFim }
     : o ? { data: o.data, diaInteiro: o.diaInteiro, hora: o.hora, horaFim: o.horaFim }
-      : { data: item.data, diaInteiro: false };
+      : google ? { data: item.data, diaInteiro: google.evento.diaInteiro, ...google.horas }
+        : { data: item.data, diaInteiro: false };
   // O "quando" falado substitui o escrito no leitor de tela ("Hoje, 19/10, das 9h às 10h").
-  const quandoFalado = quandoPorExtenso(quando, hoje);
-  const quandoEscrito = textoDoQuando(quando, hoje);
+  const periodo = google ? textoDoPeriodo(google.item, hoje) : null;
+  const quandoFalado = periodo ?? quandoPorExtenso(quando, hoje);
+  const quandoEscrito = periodo ?? textoDoQuando(quando, hoje);
   const campos: CamposDoItem = c ? {
     quando: quandoEscrito,
     repeticao: textoDaOcorrencia(c),
@@ -99,6 +103,9 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     quando: quandoEscrito,
     responsavel: retorno.responsavelNome ?? (retorno.responsavelId ? 'Membro inativo' : 'Sem responsável'),
     descricao: retorno.descricao,
+  } : google ? {
+    quando: quandoEscrito,
+    agenda: google.evento.agenda,
   } : {
     // Atualização, aniversário e agenda extra: só o dia (o chip do cabeçalho já diz o que é).
     quando: quandoEscrito,
@@ -220,7 +227,7 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
 
   const mensagemDoErro = erro ? (o ? textoDoErroDoCalendario(erro, 'evento') : textoDoErroDaAgenda(erro, hoje)) ?? textoDoErro(erro) : null;
   return {
-    item, hoje, agora, comecou, compromisso: c, ocorrencia: o, evento: e, retorno, concluir, detalhe, agenda, campos, quandoFalado, podeAlterar, remover, excluir, copia, marcar, enviando,
+    item, hoje, google: google?.evento ?? null, agora, comecou, compromisso: c, ocorrencia: o, evento: e, retorno, concluir, detalhe, agenda, campos, quandoFalado, podeAlterar, remover, excluir, copia, marcar, enviando,
     erro, mensagemDoErro, aviso,
     pergunta, escopo, setEscopo, confirmar: () => { if (pergunta) void pergunta.executar(escopo); }, voltar: () => setPergunta(null),
   };

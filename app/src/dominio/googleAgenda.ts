@@ -1,8 +1,9 @@
 import type { Compromisso, CompromissoRequest } from '../api/agendaTipos';
-import type { HorarioGoogleAgenda, ItensGoogleAgenda, MudancaGoogleAgenda, SituacaoGoogleAgenda } from '../api/tipos';
+import type { ConexaoGoogleAgenda, HorarioGoogleAgenda, ItensGoogleAgenda, MudancaGoogleAgenda, SituacaoGoogleAgenda } from '../api/tipos';
 import type { ItemDoCalendario } from './agendaCalendario';
 import { quandoPorExtenso, type QuandoDoItem, textoDoQuando } from './agendaItem';
 import { horaDosMinutos, instanteDeBrasilia, minutosDaHora, pedidoNoHorario } from './agendaPresencial';
+import { segundosDoRetryAfter, textoDeTentarDeNovo } from './otpAluno';
 
 /** A página inicial do Google Agenda (o app não sabe qual conta está ligada, então não aponta para uma agenda). */
 export const ENDERECO_DO_GOOGLE_AGENDA = 'https://calendar.google.com/';
@@ -56,6 +57,54 @@ export function cartaoDaSituacao(situacao: SituacaoGoogleAgenda): {
     default:
       return { selo: 'Não conectada', tipo: 'neutro', texto: 'Ligue a sua conta para ver no Google seus compromissos, eventos pessoais e retornos de interessados.', acao: 'conectar', rotulo };
   }
+}
+
+// ---- "Ver meus outros compromissos" (as outras agendas, só leitura) ----
+
+/** A API aceita até 20 agendas escolhidas. */
+export const MAXIMO_DE_OUTRAS_AGENDAS = 20;
+
+/** A opção ligada, com a conta em pé: só então algo das outras agendas é pedido ou mostrado. */
+export const outrasLigadas = (c: Pick<ConexaoGoogleAgenda, 'situacao' | 'outrasAgendas'> | null | undefined): boolean =>
+  estaLigada(c?.situacao) && !!c?.outrasAgendas?.ligadas;
+
+/** Voltou do Google (ou fechou a janela dele) sem resposta. */
+export const VOLTOU_SEM_RESPOSTA = 'VOLTOU_SEM_RESPOSTA';
+
+const MUITAS_CONSULTAS = 'Muitas consultas às suas outras agendas em pouco tempo.';
+
+/** O limite de pedidos das outras agendas (429): o texto padrão desse código fala em "tentativas de acesso". Outro erro, `null`. */
+export const limiteDasOutras = (codigo: string | null | undefined, retryAfter: string | null): string | null => {
+  if (codigo !== 'LOGIN_LIMITADO') return null;
+  const segundos = segundosDoRetryAfter(retryAfter);
+  return `${MUITAS_CONSULTAS} ${segundos === null ? 'Espere um pouco e tente de novo.' : textoDeTentarDeNovo(segundos)}`;
+};
+
+const FALHAS_AO_LIGAR: Record<string, readonly [mensagem: string, oQueFazer: string]> = {
+  [VOLTOU_SEM_RESPOSTA]: ['A autorização no Google não foi concluída.', 'Para ver os outros compromissos, ligue de novo e siga até o fim.'],
+  access_denied: ['Você não autorizou no Google.', 'Para ver os outros compromissos, ligue de novo e autorize.'],
+  GOOGLE_AGENDA_OUTRAS_SEM_PERMISSAO: ['Faltou marcar uma permissão no Google.', 'Ligue de novo e deixe todas as permissões marcadas.'],
+  GOOGLE_AGENDA_OUTRAS_OUTRA_CONTA: ['Você escolheu outra conta do Google.', 'Ligue de novo e escolha a conta que já está conectada.'],
+  GOOGLE_AGENDA_OUTRAS_REVOGADO: ['O acesso às outras agendas foi retirado no Google.', 'Para voltar a ver os compromissos, ligue de novo.'],
+  GOOGLE_AGENDA_OUTRAS_SEM_RESPOSTA: ['O Google não respondeu.', 'Espere um pouco e ligue de novo.'],
+  GOOGLE_AGENDA_OUTRAS_DESLIGADAS: ['A opção foi desligada enquanto o Google respondia.', 'Para ver os outros compromissos, ligue de novo.'],
+  LOGIN_LIMITADO: [MUITAS_CONSULTAS, 'Espere um pouco e ligue de novo.'],
+  GOOGLE_AGENDA_RECUSADO: ['O Google não confirmou o acesso às outras agendas.', 'Espere um pouco e ligue de novo.'],
+  GOOGLE_AGENDA_PEDIDO_VENCIDO: ['O pedido ao Google venceu.', 'Ligue de novo e autorize em seguida.'],
+};
+
+/**
+ * O aviso quando a opção não ligou (ou parou), pelo código da API ou o motivo do Google. As mensagens da API falam em
+ * "Conectar de novo", e aqui a conta continua conectada. `aindaLigada`: já estava ligada (em outra aba, por exemplo) e a nova
+ * autorização falhou; o servidor manteve a anterior, então não há o que refazer.
+ */
+export function falhaDasOutras(motivo: string | null, aindaLigada = false): { mensagem: string; oQueFazer: string } {
+  const [mensagem, oQueFazer] = (motivo && Object.hasOwn(FALHAS_AO_LIGAR, motivo) ? FALHAS_AO_LIGAR[motivo] : null)
+    ?? ['Não deu para ligar a opção.', 'Tente de novo em alguns minutos.'];
+  if (aindaLigada) return { mensagem, oQueFazer: 'A opção continua ligada como estava e a agenda “Overtraining” continua conectada.' };
+  // Acesso retirado: no Google a permissão é uma só, então a outra conexão pode ter caído junto. O cartão da conta é quem diz.
+  const segue = motivo === 'GOOGLE_AGENDA_OUTRAS_REVOGADO' ? 'A opção foi desligada.' : 'A opção está desligada e a agenda “Overtraining” continua conectada.';
+  return { mensagem, oQueFazer: `${segue} ${oQueFazer}` };
 }
 
 type Parametro = string | string[] | undefined;

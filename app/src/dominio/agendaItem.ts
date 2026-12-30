@@ -54,6 +54,14 @@ export function textoDoQuando(q: QuandoDoItem, hoje: string): string {
   return `${dia} · ${textoDoIntervalo(q.hora, q.horaFim)}`;
 }
 
+/** "De 19/10 a 22/10 · Dia inteiro", "De 19/10, 22:00, a 21/10, 08:00": o que passa de um dia (24 h); senão, `null`. */
+export function textoDoPeriodo(i: { inicio: string; fim: string; diaInteiro: boolean; data: string; dataFim: string }, hoje: string): string | null {
+  if (Date.parse(i.fim) - Date.parse(i.inicio) <= 86_400_000) return null;
+  if (i.diaInteiro) return `De ${dataSemAnoCorrente(i.data, hoje)} a ${dataSemAnoCorrente(i.dataFim, hoje)} · Dia inteiro`;
+  const ponta = (instante: string) => `${dataSemAnoCorrente(dataEmBrasilia(instante), hoje)}, ${horaEmBrasilia(instante)}`;
+  return `De ${ponta(i.inicio)}, a ${ponta(i.fim)}`;
+}
+
 /** O "quando" para o leitor de tela, no lugar do escrito: "Amanhã, 01/12, das 2h às 3h", "Hoje, 30/11, dia inteiro". */
 export function quandoPorExtenso(q: QuandoDoItem, hoje: string): string {
   const dia = diaDoQuando(q, hoje);

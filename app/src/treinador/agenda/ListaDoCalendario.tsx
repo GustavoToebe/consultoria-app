@@ -74,7 +74,7 @@ export function CartaoDoDia({ dia, hoje, nomesDasAgendas, aoAbrir, escolhido = n
   const conta = (origem: ItemDoCalendario['origem']) => dia.itens.filter((i) => i.origem === origem).length;
   return (
     <Cartao style={estilos.noMeio}
-      cabecalho={<CabecalhoDeGrupo titulo={tituloDoDia(dia.data, hoje)} resumo={resumoDoDia(conta('COMPROMISSO'), conta('ATUALIZACAO'), conta('EVENTO'), conta('RETORNO_INTERESSADO'))} />}>
+      cabecalho={<CabecalhoDeGrupo titulo={tituloDoDia(dia.data, hoje)} resumo={resumoDoDia(conta('COMPROMISSO'), conta('ATUALIZACAO'), conta('EVENTO'), conta('RETORNO_INTERESSADO'), conta('GOOGLE'))} />}>
       <ListaDeLinhas>
         {dia.itens.map((item) => <Linha key={`${item.chave}@${dia.data}`} item={item} dia={dia.data} hoje={hoje}
           nomesDasAgendas={nomesDasAgendas} aoAbrir={aoAbrir} escolhido={item.chave === escolhido} />)}
@@ -143,6 +143,11 @@ function Linha({ item, dia, hoje, nomesDasAgendas, aoAbrir, escolhido }: {
   }
   if (f.origem === 'EXTRA') {
     return naCaixa(<LinhaDaLista titulo={item.titulo} metadados={nomeDoTipo(item)} inicio={marcador} marcado={escolhido}
+      aoTocarTextos={abrir}
+      acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={abrir} />} />);
+  }
+  if (f.origem === 'GOOGLE') {
+    return naCaixa(<LinhaDaLista titulo={`${horarioDoItemDoCalendario(item)} · ${item.titulo}`} metadados={`Do Google, só leitura · ${f.evento.agenda}`} inicio={marcador} marcado={escolhido}
       aoTocarTextos={abrir}
       acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={abrir} />} />);
   }

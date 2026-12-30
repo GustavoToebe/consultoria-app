@@ -2,7 +2,9 @@ import type { Compromisso } from '../api/agendaTipos';
 import type { MudancaGoogleAgenda } from '../api/tipos';
 import { podeArrastar } from './agendaArraste';
 import { itemDeCompromisso } from './agendaCalendario';
-import { aplicacaoDaMudanca, avisoAoAplicar, cartaoDaSituacao, linhasDaMudanca, marcarDoGoogle, retornoDoGoogle, situacaoNaAgenda, textoDasPendencias } from './googleAgenda';
+import {
+  aplicacaoDaMudanca, avisoAoAplicar, cartaoDaSituacao, falhaDasOutras, limiteDasOutras, linhasDaMudanca, marcarDoGoogle, outrasLigadas, retornoDoGoogle, situacaoNaAgenda, textoDasPendencias, VOLTOU_SEM_RESPOSTA,
+} from './googleAgenda';
 
 const HOJE = '2026-12-29';
 const AGORA = new Date('2026-12-29T12:00:00Z');
@@ -34,6 +36,56 @@ describe('cartaoDaSituacao', () => {
   it('desligando não oferece ação; com falha no envio avisa e deixa desconectar', () => {
     expect(cartaoDaSituacao('DESCONECTANDO')).toMatchObject({ acao: null, selo: 'Desconectando' });
     expect(cartaoDaSituacao('FALHA_NO_ENVIO')).toMatchObject({ acao: 'desconectar', tipo: 'atencao' });
+  });
+});
+
+describe('outras agendas (só leitura)', () => {
+  it('só está ligada com a conta em pé: ausente, desligada ou conta caída não pedem nada', () => {
+    expect(outrasLigadas({ situacao: 'CONECTADA', outrasAgendas: { ligadas: true } })).toBe(true);
+    expect(outrasLigadas({ situacao: 'FALHA_NO_ENVIO', outrasAgendas: { ligadas: true } })).toBe(true);
+    expect(outrasLigadas({ situacao: 'CONECTADA', outrasAgendas: { ligadas: false } })).toBe(false);
+    expect(outrasLigadas({ situacao: 'CONECTADA', outrasAgendas: null })).toBe(false);
+    expect(outrasLigadas({ situacao: 'CONECTADA' })).toBe(false);
+    expect(outrasLigadas({ situacao: 'REVOGADO', outrasAgendas: { ligadas: true } })).toBe(false);
+    expect(outrasLigadas(undefined)).toBe(false);
+  });
+
+  it.each([
+    [VOLTOU_SEM_RESPOSTA, 'A autorização no Google não foi concluída.'],
+    ['access_denied', 'Você não autorizou no Google.'],
+    ['GOOGLE_AGENDA_OUTRAS_SEM_PERMISSAO', 'Faltou marcar uma permissão no Google.'],
+    ['GOOGLE_AGENDA_OUTRAS_OUTRA_CONTA', 'Você escolheu outra conta do Google.'],
+    ['GOOGLE_AGENDA_OUTRAS_SEM_RESPOSTA', 'O Google não respondeu.'],
+    ['GOOGLE_AGENDA_OUTRAS_DESLIGADAS', 'A opção foi desligada enquanto o Google respondia.'],
+    ['LOGIN_LIMITADO', 'Muitas consultas às suas outras agendas em pouco tempo.'],
+    ['GOOGLE_AGENDA_RECUSADO', 'O Google não confirmou o acesso às outras agendas.'],
+    ['GOOGLE_AGENDA_PEDIDO_VENCIDO', 'O pedido ao Google venceu.'],
+    ['server_error', 'Não deu para ligar a opção.'],
+    ['toString', 'Não deu para ligar a opção.'],
+    [null, 'Não deu para ligar a opção.'],
+  ])('%s: diz o que houve, que a opção está desligada e que a conexão continua, sem mandar conectar de novo', (motivo, mensagem) => {
+    const f = falhaDasOutras(motivo);
+    expect(f.mensagem).toBe(mensagem);
+    expect(f.oQueFazer).toContain('A opção está desligada e a agenda “Overtraining” continua conectada.');
+    expect(`${f.mensagem} ${f.oQueFazer}`).not.toMatch(/conect\w+ de novo/i);
+  });
+
+  it('já estava ligada e a nova autorização falhou: diz que continua ligada, sem mandar ligar de novo', () => {
+    expect(falhaDasOutras('GOOGLE_AGENDA_RECUSADO', true)).toEqual({
+      mensagem: 'O Google não confirmou o acesso às outras agendas.', oQueFazer: 'A opção continua ligada como estava e a agenda “Overtraining” continua conectada.',
+    });
+  });
+
+  it('limite de pedidos: fala das agendas, não de "tentativas de acesso", e diz a espera quando a API manda', () => {
+    expect(limiteDasOutras('LOGIN_LIMITADO', '300')).toBe('Muitas consultas às suas outras agendas em pouco tempo. Tente de novo em 5 minutos.');
+    expect(limiteDasOutras('LOGIN_LIMITADO', null)).toBe('Muitas consultas às suas outras agendas em pouco tempo. Espere um pouco e tente de novo.');
+    expect(limiteDasOutras('ERRO_INTERNO', '300')).toBeNull();
+    expect(limiteDasOutras(undefined, null)).toBeNull();
+  });
+
+  it('acesso retirado no Google: não promete que a outra conexão continua', () => {
+    const f = falhaDasOutras('GOOGLE_AGENDA_OUTRAS_REVOGADO');
+    expect(f.oQueFazer).toBe('A opção foi desligada. Para voltar a ver os compromissos, ligue de novo.');
   });
 });
 

@@ -1,8 +1,9 @@
 import type { AgendaPessoal, Compromisso, CorDaAgenda, DiaDoResumo, OcorrenciaDeEvento } from '../api/agendaTipos';
 import type { RetornoPendente } from '../api/inscricoesTipos';
-import type { AtualizacaoDaLista } from '../api/tipos';
+import type { AtualizacaoDaLista, EventoDoGoogle } from '../api/tipos';
 import { agendaExtraDoTipo, chaveDoMembro, type ExtraDaAgenda } from './agendaExtras';
 import { COR_DA_AGENDA_PADRAO } from './agendaEvento';
+import { ehHex } from './corDaTag';
 import { faixaDaRegra } from './datasValidas';
 import { dataEmBrasilia, horaEmBrasilia, instanteDeBrasilia, situacaoDoCompromisso, nomesCompletos, nomesDosParticipantes } from './agendaPresencial';
 import { diaDaSemanaIso, domingoDaSemana, segundaDaSemana, somarDias } from './formatos';
@@ -433,7 +434,8 @@ export function agendasParaBuscar(pessoais: readonly AgendaPessoal[], ocultas: r
 
 // ---- Itens do calendário (a mescla das fontes) ----
 
-export type OrigemDoItem = 'COMPROMISSO' | 'EVENTO' | 'ATUALIZACAO' | 'RETORNO_INTERESSADO' | 'EXTRA';
+/** `GOOGLE`: das outras agendas do Google da pessoa, só leitura (o evento que nasceu na agenda "Overtraining" é `EVENTO`). */
+export type OrigemDoItem = 'COMPROMISSO' | 'EVENTO' | 'ATUALIZACAO' | 'RETORNO_INTERESSADO' | 'EXTRA' | 'GOOGLE';
 
 /** O dado original do item, para a tela abrir a folha ou a rota da fonte sem buscar de novo. */
 export type FonteDoItem =
@@ -441,7 +443,8 @@ export type FonteDoItem =
   | { origem: 'EVENTO'; ocorrencia: OcorrenciaDeEvento }
   | { origem: 'ATUALIZACAO'; atualizacao: AtualizacaoDaLista }
   | { origem: 'RETORNO_INTERESSADO'; retorno: RetornoPendente }
-  | { origem: 'EXTRA'; extra: ExtraDaAgenda };
+  | { origem: 'EXTRA'; extra: ExtraDaAgenda }
+  | { origem: 'GOOGLE'; evento: EventoDoGoogle };
 
 /**
  * Um item na agenda, qualquer que seja a fonte. `inicio`/`fim` são instantes ISO (o dia inteiro e a atualização ocupam o
@@ -547,6 +550,31 @@ export function itemExtra(e: ExtraDaAgenda, n = 0): ItemDoCalendario {
   };
 }
 
+/** O `agendaId` de tudo o que vem das outras agendas do Google (escolhidas na tela do Google, não no painel). */
+const AGENDA_DO_GOOGLE = 'google';
+
+/**
+ * Os compromissos das outras agendas do Google. A API não manda id: a chave sai do horário, com um número para os que caem no
+ * mesmo, e nunca leva o título nem o nome da agenda (ela vai para o DOM). O mesmo evento em duas janelas tem a mesma chave.
+ */
+export function itensDoGoogle(eventos: readonly EventoDoGoogle[]): ItemDoCalendario[] {
+  const noHorario = new Map<string, number>();
+  return eventos.map((e) => {
+    const horario = `${e.inicio}:${e.fim}`;
+    const n = noHorario.get(horario) ?? 0;
+    noHorario.set(horario, n + 1);
+    const inicio = e.diaInteiro ? instanteDeBrasilia(e.inicio, '00:00') : e.inicio;
+    const fim = e.diaInteiro ? instanteDeBrasilia(e.fim, '00:00') : e.fim;
+    const [data, ultimo] = [dataEmBrasilia(inicio), diaDoFim(fim)];
+    return {
+      chave: `google:${horario}:${n}`, origem: 'GOOGLE', refId: null, fonte: { origem: 'GOOGLE', evento: e }, ocorrencia: null, agendaId: AGENDA_DO_GOOGLE,
+      cor: e.cor && ehHex(e.cor) ? e.cor : 'ARDOSIA', titulo: e.titulo?.trim() || 'Sem título', local: null, inicio, fim,
+      // Evento sem duração (à 0h, o fim menos um instante seria a véspera): fica no dia dele.
+      diaInteiro: e.diaInteiro, data, dataFim: ultimo < data ? data : ultimo, recorrente: false, cancelado: false,
+    };
+  });
+}
+
 /** Por dia, dia inteiro primeiro, depois por horário (quem começou antes vem antes), fim, título e chave. */
 export function compararItensDoCalendario(a: ItemDoCalendario, b: ItemDoCalendario): number {
   return a.data.localeCompare(b.data) || Number(b.diaInteiro) - Number(a.diaInteiro) || Date.parse(a.inicio) - Date.parse(b.inicio)
@@ -566,6 +594,8 @@ interface Fontes {
   ocultas?: readonly string[];
   /** Só das agendas extras ligadas (quem chama escolhe). */
   extras?: readonly ExtraDaAgenda[];
+  /** Das outras agendas do Google, com a opção ligada. */
+  doGoogle?: readonly EventoDoGoogle[];
   /** Visão da equipe: a cor de cada responsável; quem está em `ocultas` como `membro:<id>` sai. */
   coresDosResponsaveis?: ReadonlyMap<string, CorDaAgenda> | null;
 }
@@ -582,6 +612,7 @@ export function mesclarItens(f: Fontes): ItemDoCalendario[] {
     ...(f.eventos ?? []).map((o) => itemDeEvento(o, f.agendas)),
     ...(f.atualizacoes ?? []).flatMap((a) => itemDeAtualizacao(a) ?? []),
     ...(f.retornos ?? []).map(itemDeRetorno),
+    ...itensDoGoogle(f.doGoogle ?? []),
   ];
   return filtrarAgendasOcultas(itens, f.ocultas ?? []).sort(compararItensDoCalendario);
 }
