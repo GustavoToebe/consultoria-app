@@ -3,6 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
+- [Financeiro: Novo lançamento e Categorias](financeiro-lancamento-categorias.md) · Em andamento (branch `financeiro-lancamento-categorias`). Conta nova no meio do lançamento, formulário que cabe na tela e categorias com o uso do mês. Contas fica para outro PR.
 - [Versão do app e bloqueio do APK antigo](versao-do-app-e-bloqueio-de-apk.md) · Em andamento (PR #587 no ar, desligado; ficha e Ajustes na branch `bloqueio-de-versao-resto`). Falta, com o Gustavo: testar num APK antigo, ligar, decidir onde vai a contagem por versão e quando voltar o APK.
 - [Produtividade de desenvolvimento](produtividade-23-12.md) · Em andamento (branch `produtividade-23-12`). Fila de lotes, um teste pesado por vez, export único e e2e mais rápido, back em grupos e regressão rápida com API real.
 - [Ranking, perfil e elos](ranking-perfil-elos.md) · Em andamento (branch `elo-ranking-perfil`; API, telas, Ajuda e docs prontos). "Patente" vira elo, ranking para todos com aviso e saída, tela Elos e perfil com três recordes em destaque. Texto do aviso de privacidade aplicado em 28/12 (vai ao ar no mesmo deploy do ranking); contrato vencido e período encerrado saem do ranking e ficam escondidos dos colegas (lista, perfil e foto); aviso completado na mesma versão (enquete, placar, cobranças e contrato guardados, usos da data de nascimento). Falta do B-09: bateria completa e revisão. B-10 (29/12, branch `elos-e-ranking`): cores novas do Ferro e da Prata. B-11 (29/12, branch `ranking-pre-temporada`): "Pré-temporada" e "Este mês" já agora, com o elo nas duas (substitui o "Este mês" sem o elo).
@@ -528,6 +529,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Agenda, teste instável (30/12/2026):** `agenda-calendario.spec.ts:815` falhou em 6 de 20 repetições (o pedido do mês chega antes do pedido do ano); não conferido na `main`. Origem: [financeiro-lancamento-categorias.md](financeiro-lancamento-categorias.md). Próximo: coordenador.
 - **Força do Over, teto da mensagem (29/12/2026):** o teto de 300 créditos por mensagem fica como está (decisão do Gustavo). Uma rodada de Opus no teto de 16.000 tokens custa 320 só de saída e pode passar dele; cobra-se o custo real, até o saldo. Origem: Parte 2 de `posts-29-12` (branch `posts-forca-do-over`). Próximo: Gustavo, se o uso mostrar que incomoda.
 - Posts, parte 1 (29/12, `posts-materiais-e-estilos.md`): conferir em produção se a busca dos temas rodou (`tema_do_dia`, log "Temas do dia"). Próximo: Gustavo.
 - **Próxima atualização, sobras da revisão (28/12/2026):** (a) depois de um ciclo novo, o casamento por sequência pode trocar as linhas de semana ao mover o período (o aviso de atraso e o rascunho do aparelho vão junto; respondida não se perde); pede teste próprio; (b) sem internet, abrir pelo cartão a próxima que não é a principal mostra "Conecte-se uma vez para baixar". Próximo: coordenador.

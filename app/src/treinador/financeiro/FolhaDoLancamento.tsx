@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { type TextInput, View } from 'react-native';
+import { type TextInput, useWindowDimensions, View } from 'react-native';
 
 import { corpoDosArquivos } from '../../api/exames';
 import type { Categoria, Contas, EscopoDoLancamento, FormaDoLancamento, LancamentoResponse, Repeticao, SituacaoDeLancamento, TipoDeLancamento } from '../../api/financeiroTipos';
@@ -13,7 +14,7 @@ import {
   PARCELAS_MAXIMO, PARCELAS_MINIMO, pedidoDoEnvio, podeDesfazerPagamento, podeFicarAPagar, repeticaoParaTela, ROTULO_DO_GRUPO, situacaoParaTela, type FormularioDoLancamento, type Pedido,
 } from '../../dominio/movimentacoes';
 import { novoUid } from '../../dominio/uid';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -25,12 +26,14 @@ import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { MensagemErro } from '../../ui/Estados';
 import { erroDeConexao, focarPrimeiroComErro, separarErros, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Texto } from '../../ui/Texto';
-import { CampoDaConta, ComRotulo } from './CampoDaConta';
+import { CampoDaConta, ComRotulo, SO_QUEM_ALTERA, useContaNova } from './CampoDaConta';
 import { CampoDoComprovante, type MudancaDoComprovante, VerComprovante } from './CampoDoComprovante';
 import { avisoDeConflito, CampoMoeda, ehConflito } from './comum';
+import { LinkNaFrase } from './LinkNaFrase';
 import { useTransferencia } from './FolhaDaTransferencia';
 import { rotuloDoTipo, useCoresDoTipo, valorComSinal } from './TipoDoLancamento';
 
@@ -65,6 +68,10 @@ const inicial = (l: LancamentoResponse | null, hoje: string): Digitado => ({
   repeticao: null, parcelas: '', paraQuem: l?.paraQuem ?? '', forma: l?.forma ?? null, observacao: l?.observacao ?? '',
 });
 
+/** O que é de um tipo só: guardado ao trocar e devolvido ao voltar para ele. */
+type DoTipo = Pick<Digitado, 'categoriaId' | 'categoria'> & Partial<Pick<Digitado, 'situacao' | 'data'>>;
+const NADA_GUARDADO: DoTipo = { categoriaId: null, categoria: null };
+
 interface Props {
   lancamento: LancamentoResponse | null;
   podeAlterar: boolean;
@@ -76,19 +83,22 @@ interface Props {
 
 /**
  * Novo lançamento (saída, entrada ou transferência) e a edição de um que já existe. Só o essencial fica à vista; para quem, forma,
- * observação e comprovante moram em "Mais detalhes". Num item que se repete, mexer no que as próximas também têm (ou excluir)
- * pergunta "Só esta" ou "Esta e as próximas". O mesmo conteúdo reenviado leva o mesmo `pedidoId`, então repetir não duplica.
+ * observação e comprovante moram em "Mais detalhes". O Tipo fica na faixa fixa da folha, então o foco abre em Descrição. Num item
+ * que se repete, mexer no que as próximas também têm (ou excluir) pergunta "Só esta" ou "Esta e as próximas". O mesmo conteúdo reenviado
+ * leva o mesmo `pedidoId`, então repetir não duplica.
  */
 export function FolhaDoLancamento(props: Props) {
   return props.podeAlterar || !props.lancamento ? <Formulario {...props} /> : <Leitura {...props} lancamento={props.lancamento} />;
 }
 
-function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props) {
+function Formulario({ lancamento, podeAlterar, contas, categorias, aoFechar, aoMudar }: Props) {
   const { avisar } = useAviso();
   const corDoTipo = useCoresDoTipo().marca;
   // O que está gravado: muda quando o lançamento é salvo e só o comprovante falha (a versão nova vale no próximo envio).
   const [gravado, setGravado] = useState(lancamento);
   const [transferindo, setTransferindo] = useState(false);
+  const [doOutroTipo, setDoOutroTipo] = useState(NADA_GUARDADO);
+  const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const hoje = useHojeEmBrasilia();
   const [f, setF] = useState(() => inicial(lancamento, hoje));
   const [comprovante, setComprovante] = useState<MudancaDoComprovante>(null);
@@ -114,12 +124,16 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
   const escolhido = useRef<MudancaDoComprovante>(null);
   useEffect(() => { escolhido.current = comprovante; }, [comprovante]);
   useEffect(() => () => { if (escolhido.current && escolhido.current !== 'REMOVER') void escolhido.current.descartar(); }, []);
-  const transferencia = useTransferencia({ contas: contas?.contas ?? [], original: null, aoMudar, aoFechar });
 
   // Num lançamento novo, só o que foi digitado conta como alteração: tipo, data, categoria e conta se refazem num toque.
-  // Os dois lados contam, à vista ou não: trocar para Transferência guarda o que já foi digitado no lançamento.
-  const alterado = transferencia.alterado || !!comprovante || (gravado ? JSON.stringify(f) !== JSON.stringify(inicial(gravado, hoje)) : [f.descricao, f.valor, f.paraQuem, f.observacao].some((t) => t.trim() !== ''));
-  const { fechar, aviso: perguntaDeSaida } = useFecharComAviso(true, alterado, aoFechar);
+  const alterado = !!comprovante || (gravado ? JSON.stringify(f) !== JSON.stringify(inicial(gravado, hoje)) : [f.descricao, f.valor, f.paraQuem, f.observacao].some((t) => t.trim() !== ''));
+  // "Use Cobranças" fecha a folha pelo mesmo caminho do X (pergunta antes, se há algo digitado) e só então troca de aba.
+  const irACobrancas = useRef(false);
+  const { fechar, aviso: perguntaDeSaida } = useFecharComAviso(true, alterado, () => {
+    aoFechar();
+    if (irACobrancas.current) depoisDeFecharAsFolhas(() => router.push({ pathname: '/treinador/financeiro', params: { aba: 'cobrancas' } }));
+  });
+  const sair = (paraCobrancas: boolean) => { irACobrancas.current = paraCobrancas; fechar(); };
 
   const saida = f.tipo === 'SAIDA';
   const repete = gravado ? repeticaoParaTela(gravado) : null;
@@ -131,6 +145,9 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
   const erros: Record<string, string | undefined> = { ...(tentou ? locais : null), ...daApi.campos };
 
   const mudar = (parte: Partial<Digitado>) => { setF((a) => ({ ...a, ...parte })); setErro(null); setRegistrado(null); };
+  const nova = useContaNova(contas?.contas, aoMudar);
+  const cadastrar = podeAlterar && contas ? nova.cadastrar : undefined;
+  const transferencia = useTransferencia({ contas: nova.contas, cadastrar, digitado: f, aoDigitar: mudar, original: null, aoMudar, aoFechar });
   const trocarSituacao = (situacao: SituacaoDeLancamento) => {
     const data = dataAoTrocarSituacao(situacao, dataDaTela(f.data) ?? null, hoje, gravado);
     mudar({ situacao, ...(data ? { data: dataParaTela(data) } : null) });
@@ -138,12 +155,11 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
   const trocarTipo = (tipo: TipoDaFolha) => {
     setTransferindo(tipo === 'TRANSFERENCIA');
     if (tipo === 'TRANSFERENCIA' || tipo === f.tipo) return;
-    // A categoria é de um grupo só: a de despesa não serve para entrada.
-    mudar({ tipo, categoriaId: null, categoria: null });
-    if (f.situacao === 'A_PAGAR' && !podeFicarAPagar(tipo, gravado)) {
-      const data = dataAoTrocarSituacao('PAGO', dataDaTela(f.data) ?? null, hoje, gravado);
-      mudar({ situacao: 'PAGO', ...(data ? { data: dataParaTela(data) } : null) });
-    }
+    const aPagar = f.situacao === 'A_PAGAR';
+    if (aPagar && !podeFicarAPagar(tipo, gravado)) trocarSituacao('PAGO');
+    // A categoria é de um grupo só: a de despesa não serve para entrada. Fica guardada, com o vencimento, para a volta.
+    setDoOutroTipo({ categoriaId: f.categoriaId, categoria: f.categoria, ...(aPagar ? { situacao: f.situacao, data: f.data } : null) });
+    mudar({ tipo, ...doOutroTipo });
   };
   const mudarComprovante = (m: MudancaDoComprovante) => {
     if (comprovante && comprovante !== 'REMOVER') void comprovante.descartar();
@@ -199,6 +215,7 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
         aoMudar();
         // Ficam tipo, situação, data, categoria e conta; o que é só deste sai.
         setF((a) => ({ ...a, descricao: '', valor: '', repeticao: null, parcelas: '', paraQuem: '', forma: null, observacao: '' }));
+        setDoOutroTipo(NADA_GUARDADO);
         setDetalhes(false);
         setTentou(false);
         refDescricao.current?.focus();
@@ -272,10 +289,12 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
   const parado = enviando !== null;
   const titulo = gravado ? 'Editar lançamento' : 'Novo lançamento';
   const jaPaga = gravado?.situacao === 'PAGO';
-  const temContas = (contas?.contas ?? []).some((c) => !c.arquivada);
 
   return (
-    <Folha visivel titulo={titulo} subtitulo={repete ?? undefined} aoFechar={fechar}
+    <Folha visivel titulo={titulo} subtitulo={repete ?? undefined} aoFechar={() => sair(false)}
+      faixa={repete ? undefined : (
+        <Escolha<TipoDaFolha> rotulo="Tipo" opcoes={gravado ? TIPOS.slice(0, 2) : TIPOS} valor={transferindo ? 'TRANSFERENCIA' : f.tipo} aoMudar={trocarTipo} segmentosIguais />
+      )}
       statusDoRodape={registrado && !transferindo ? <Texto variante="pequeno" accessibilityLiveRegion="polite">{registrado}</Texto> : undefined}
       rodape={transferindo ? transferencia.rodape : (
         <>
@@ -285,9 +304,6 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
         </>
       )}>
       <View style={{ gap: espaco(1.5) }}>
-        {repete ? null : (
-          <Escolha<TipoDaFolha> rotulo="Tipo" opcoes={gravado ? TIPOS.slice(0, 2) : TIPOS} valor={transferindo ? 'TRANSFERENCIA' : f.tipo} aoMudar={trocarTipo} segmentosIguais />
-        )}
         {transferindo ? transferencia.corpo : (
           <>
             <Campo ref={refDescricao} rotulo="Descrição" valor={f.descricao} aoMudar={(descricao) => mudar({ descricao })} maxLength={LIMITES.descricaoDoLancamento} erro={erros.descricao} />
@@ -304,17 +320,27 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
               {podeFicarAPagar(f.tipo, gravado) ? (
                 <Escolha<SituacaoDeLancamento> rotulo="Situação" valor={f.situacao} aoMudar={trocarSituacao} segmentosIguais
                   opcoes={(['PAGO', 'A_PAGAR'] as const).map((s) => ({ valor: s, rotulo: rotuloDaSituacao(f.tipo, s) }))} />
-              ) : <CampoLeitura rotulo="Situação" valor={rotuloDaSituacao(f.tipo, 'PAGO')} />}
+              ) : (
+                <View style={{ gap: espaco(0.5) }}>
+                  <Campo rotulo="Situação" valor={rotuloDaSituacao(f.tipo, 'PAGO')} aoMudar={() => undefined} editable={false} />
+                  {gravado ? null : (
+                    <Texto variante="pequeno">
+                      {'Vai receber de um aluno depois? '}
+                      <LinkNaFrase texto={'Use\u00a0Cobranças'} rotulo="Use Cobranças" href="/treinador/financeiro?aba=cobrancas" aoAbrir={() => sair(true)} />
+                    </Texto>
+                  )}
+                </View>
+              )}
               <CampoData ref={refData} rotulo={f.situacao === 'A_PAGAR' ? 'Vence em' : 'Data'} valor={f.data} aoMudar={(data) => mudar({ data })} erro={erros.data} />
             </CamposEmLinha>
             <CamposEmLinha minimo={210}>
-              <CampoDaConta ref={refConta} rotulo="Conta" contas={contas?.contas ?? []} valor={f.contaId} aoMudar={(contaId) => mudar({ contaId })} erro={erros.contaId}
-                ajuda={contas && !temContas ? 'Cadastre as contas em Movimentações › Contas.' : undefined} />
+              <CampoDaConta ref={refConta} rotulo="Conta" contas={nova.contas ?? []} valor={f.contaId} aoMudar={(contaId) => mudar({ contaId })} erro={erros.contaId}
+                ajuda={podeAlterar ? undefined : SO_QUEM_ALTERA} aoCadastrar={cadastrar && (() => cadastrar(refConta, (contaId) => mudar({ contaId })))} />
               {saida && !gravado ? (
                 <ComRotulo rotulo="Repetir">
                   <EscolhaSuspensa<Repeticao | null> rotulo="Repetir" rotuloFora semBusca valor={f.repeticao} opcoes={REPETICOES} aoMudar={(repeticao) => mudar({ repeticao })} />
                 </ComRotulo>
-              ) : null}
+              ) : celular ? null : <View />}
             </CamposEmLinha>
             {formulario.repeticao === 'PARCELADO' ? (
               <Campo ref={refParcelas} rotulo="Parcelas" valor={f.parcelas} aoMudar={(t) => mudar({ parcelas: t.replace(/\D/g, '') })} keyboardType="number-pad" inputMode="numeric" maxLength={2}
@@ -346,6 +372,7 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
         )}
       </View>
       {perguntaDeSaida}
+      {nova.folha}
       <PainelConfirmacao visivel={perguntando === 'salvar'} titulo="Salvar em quais?"
         mensagem={jaPaga ? 'Este já foi pago: em “Esta e as próximas” ele fica como está e só mudam as que faltam pagar.' : 'O que já foi pago não muda.'}
         rotuloConfirmar="Salvar" rotuloCancelar="Voltar" carregando={enviando === 'salvar'} aoConfirmar={() => enviar('salvar', escopo)} aoCancelar={() => setPerguntando(null)}>

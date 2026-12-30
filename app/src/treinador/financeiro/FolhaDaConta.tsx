@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import type { TextInput } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, useWindowDimensions, type TextInput } from 'react-native';
 
 import type { ContaFinanceira, TipoDeConta } from '../../api/financeiroTipos';
 import { alterarConta, criarConta } from '../../api/rotas';
@@ -7,6 +7,7 @@ import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { hojeEmBrasilia, LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { errosDaConta, ROTULO_DO_TIPO_DE_CONTA, saldoInicial } from '../../dominio/movimentacoes';
+import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
@@ -23,7 +24,12 @@ const TIPOS = (Object.keys(ROTULO_DO_TIPO_DE_CONTA) as TipoDeConta[]).map((valor
 const NA_TELA = ['nome', 'saldoInicialCentavos', 'dataInicial'] as const;
 
 /** Nova conta e edição: só o que o saldo registrado precisa. Nada de agência, número ou senha. */
-export function FolhaDaConta({ conta, aoMudar, aoFechar }: { conta: ContaFinanceira | null; aoMudar: () => void; aoFechar: () => void }) {
+export function FolhaDaConta({ conta, aoMudar, aoFechar }: {
+  conta: ContaFinanceira | null;
+  /** Algo mudou no servidor; com `salva`, a conta criada ou alterada. */
+  aoMudar: (salva?: ContaFinanceira) => void;
+  aoFechar: () => void;
+}) {
   const { avisar } = useAviso();
   const [nome, setNome] = useState(conta?.nome ?? '');
   const [tipo, setTipo] = useState<TipoDeConta>(conta?.tipo ?? 'BANCO');
@@ -38,6 +44,14 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: { conta: ContaFinance
   const refNome = useRef<TextInput>(null);
   const refSaldo = useRef<TextInput>(null);
   const refData = useRef<TextInput>(null);
+  // Aberta por cima de outra folha, a trava de foco do `Modal` de baixo tira o foco do Nome e o deixa no X: volta depois que ela solta.
+  const { width } = useWindowDimensions();
+  const [noPc] = useState(Platform.OS === 'web' && width >= LARGURA_MENU_LATERAL);
+  useEffect(() => {
+    if (!noPc) return;
+    const espera = setTimeout(() => refNome.current?.focus(), 0);
+    return () => clearTimeout(espera);
+  }, [noPc]);
 
   const formulario = { nome, saldo, negativo, dataInicial: dataDaTela(data) ?? null };
   const locais = errosDaConta(formulario, hoje);
@@ -53,7 +67,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: { conta: ContaFinance
     setEnviando(true);
     setErro(null);
     (conta ? alterarConta(conta.id, corpo) : criarConta(corpo)).then(
-      () => { avisar(conta ? 'Conta salva.' : 'Conta criada.', 'sucesso'); aoMudar(); aoFechar(); },
+      (salva) => { avisar(conta ? 'Conta salva.' : 'Conta criada.', 'sucesso'); aoMudar(salva); aoFechar(); },
       (e: unknown) => {
         ocupado.current = false;
         setEnviando(false);

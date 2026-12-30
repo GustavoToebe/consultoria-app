@@ -295,6 +295,7 @@ import type {
   ItensGoogleAgenda,
   MudancaGoogleAgenda,
   RecusaGoogleAgenda,
+  UsoDasCategorias,
 } from "./tipos";
 
 /**
@@ -3485,6 +3486,7 @@ export const alterarTransferencia = (id: string, corpo: TransferenciaRequest) =>
 export const excluirTransferencia = (id: string, versao: number) =>
   requisicao<void>(`/financeiro/transferencias/${seg(id)}${consultaFinanceiro({ versao })}`, { metodo: "DELETE" });
 export const categoriasDoFinanceiro = () => requisicao<Categoria[]>("/financeiro/categorias");
+export const usoDasCategorias = () => requisicao<UsoDasCategorias>("/financeiro/categorias/uso");
 export const criarCategoria = (corpo: CategoriaRequest) =>
   requisicao<Categoria>("/financeiro/categorias", { metodo: "POST", corpo });
 export const alterarCategoria = (id: string, corpo: CategoriaRequest) =>

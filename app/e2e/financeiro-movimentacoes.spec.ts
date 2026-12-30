@@ -163,7 +163,7 @@ for (const largura of [390, 1280]) {
     // Sem duas contas não há o que transferir: a folha diz o que falta.
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
     await page.getByRole('dialog').getByRole('radio', { name: 'Transferência' }).click();
-    await expect(page.getByRole('dialog').getByText('Faltam contas')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Transferência é entre duas contas suas. Você ainda não tem nenhuma.')).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }

@@ -128,6 +128,11 @@ public final class MovimentacoesDtos {
     public record CategoriaResponse(UUID id, String nome, GrupoDeCategoria grupo, String codigo, boolean arquivada,
                                     boolean usada, Long versao) { }
 
+    /** Realizado entre {@code de} e {@code ate}; zerada quando a categoria só tem movimento anterior. */
+    public record UsoDaCategoria(UUID categoriaId, long quantidade, long valorCentavos) { }
+
+    public record UsoDasCategorias(LocalDate de, LocalDate ate, List<UsoDaCategoria> categorias) { }
+
     /** Endereço de leitura curto, pedido no toque. */
     public record LinkDoComprovante(String url, Instant expiraEm) {
 
