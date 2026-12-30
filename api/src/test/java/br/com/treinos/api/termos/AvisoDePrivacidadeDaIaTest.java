@@ -11,8 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * exames e fotos, e o aviso ganhou o parágrafo da Google Agenda: novo aceite. Em 24/12 entrou o texto aprovado
  * ({@code docs/planos/aviso-privacidade-24-12.md}): fontes, "Treinando agora", reserva online e pontos de atenção; novo aceite. Em
  * 28/12 entraram comunidade e ranking ({@code docs/planos/ranking-perfil-elos.md}) e os dados do cardio; novo aceite.
- * Em 30/12 entram a página da consultoria (avaliação e antes e depois, {@code docs/planos/pagina-da-consultoria.md}) e o YouTube
- * dos Posts, num aceite só.
+ * Em 30/12 entram a página da consultoria (avaliação e antes e depois, {@code docs/planos/pagina-da-consultoria.md}), o YouTube
+ * dos Posts e as outras agendas do Google, num aceite só.
  */
 class AvisoDePrivacidadeDaIaTest {
 
@@ -70,8 +70,12 @@ class AvisoDePrivacidadeDaIaTest {
         assertThat(aviso().replaceAll("\\s+", " "))
                 .contains("Google Agenda (opcional, só a equipe)", "os eventos pessoais dela", "os retornos de interessados")
                 .contains("A plataforma não envia o nome do aluno ou do interessado", "uso limitado",
-                        "não consulta os eventos pessoais nem a agenda \"Overtraining\" do Google",
-                        "Ela não recebe a senha nem o e-mail da conta do Google")
+                        "não consulta os eventos pessoais nem a agenda \"Overtraining\" do Google, nem as outras agendas.",
+                        "Ela não recebe a senha nem guarda o e-mail da conta do Google. Com 'Ver meus outros compromissos' ligada, o Google informa o endereço da agenda principal, que é o e-mail da conta; ele é usado só durante a consulta.",
+                        "a ligação entre os itens dos dois lados, e, se a opção das outras agendas estiver ligada, a autorização de leitura e um código que identifica as agendas escolhidas, sem o nome nem os eventos delas.")
+                .contains("Se você ligar 'Ver meus outros compromissos', quando essa opção estiver liberada para a sua consultoria, lemos a lista das suas agendas do Google e os eventos das agendas suas que você escolher, só para mostrá-los a você na Agenda. Não criamos, mudamos nem apagamos nada nelas. A equipe e os alunos não veem, e esses dados não vão para inteligência artificial, propaganda nem venda. Desligar a opção ou desconectar a conta apaga esses dados do Overtraining. O uso segue a Política de Dados do Usuário dos Serviços de API do Google, inclusive os requisitos de Uso Limitado.",
+                        "salvo o que está no parágrafo seguinte a este. Quando for, ela passa a ler também a agenda \"Overtraining\".")
+                .doesNotContain("não são lidas", "somente ela")
                 .contains("Avisos pelo WhatsApp (opcional)", "Esse histórico", "o que ainda não saiu é cancelado");
     }
 
@@ -85,7 +89,8 @@ class AvisoDePrivacidadeDaIaTest {
         assertThat(emUmaLinha())
                 .contains("se informada, data de nascimento", "- **Comunidade:** apelido, foto de perfil",
                         "manter a comunidade, as conquistas e o ranking entre os alunos da consultoria",
-                        "Outros alunos da mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo",
+                        "Outros alunos da mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo, e, se você "
+                                + "permitir, na avaliação e nas fotos da página pública.",
                         "entram automaticamente", "Peso, medidas, dieta e saúde não aparecem para os colegas")
                 .contains("o seu voto em enquete", "quem também participa vê no placar o seu nome",
                         "o seu nome continua no que você publica ou comenta, nos votos em enquetes e no placar",
@@ -110,7 +115,8 @@ class AvisoDePrivacidadeDaIaTest {
                         "Você pode mudar ou retirar quando quiser, e ela sai da página na hora.",
                         "Só com a sua autorização, separada das demais, a consultoria pode mostrar na página pública imagens feitas com duas fotos suas e o intervalo entre elas, sem nome, data, peso ou medidas.",
                         "Você escolhe se o rosto pode aparecer. Ao retirar a autorização, as imagens são apagadas na hora. Quem já viu ou salvou uma imagem pode continuar com a cópia. Disponível apenas para maiores de 18 anos.",
-                        "Só quem tem 18 anos ou mais pode autorizar as fotos; usamos a data de nascimento do cadastro para conferir.");
+                        "Só quem tem 18 anos ou mais pode autorizar as fotos; usamos a data de nascimento do cadastro para conferir.",
+                        "Se o seu acesso ao aplicativo for desativado, a avaliação e as fotos que você autorizou continuam na página pública até você retirar. Enviamos ao seu e-mail de acesso um link para retirar uma ou as duas sem entrar no aplicativo. Ele vale por 7 dias, e você pode pedir outro na própria página pública da consultoria, em 'Retirar minha avaliação ou fotos'.");
     }
 
     @Test

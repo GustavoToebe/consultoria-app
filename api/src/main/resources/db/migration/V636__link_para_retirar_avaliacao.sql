@@ -1,7 +1,13 @@
--- Link enviado ao e-mail para retirar a avaliação sem entrar no app (acesso desativado). Uma linha de avaliação tem no máximo um link:
--- gerar outro troca o hash e apagar a avaliação leva o link junto. Só o SHA-256 do token fica no banco. Só colunas nulas e índice na
--- tabela criada em V632.
-ALTER TABLE avaliacao_da_consultoria
-    ADD COLUMN retirada_hash      varchar(64),
-    ADD COLUMN retirada_expira_em timestamptz;
-CREATE UNIQUE INDEX ux_avaliacao_da_consultoria_retirada ON avaliacao_da_consultoria (retirada_hash) WHERE retirada_hash IS NOT NULL;
+-- Link enviado ao e-mail para retirar a avaliação e/ou as fotos da página sem entrar no app (acesso desativado). Um por aluno (gerar
+-- outro troca o hash), gasto na confirmação e apagado com a anonimização. Só o SHA-256 do token fica no banco. Tabela nova, FK no fim.
+CREATE TABLE link_de_retirada (
+    consultoria_id uuid        NOT NULL,
+    aluno_id       uuid        NOT NULL,
+    hash           varchar(64) NOT NULL,
+    expira_em      timestamptz NOT NULL,
+    PRIMARY KEY (consultoria_id, aluno_id),
+    CONSTRAINT uq_link_de_retirada_hash UNIQUE (hash)
+);
+
+ALTER TABLE link_de_retirada ADD CONSTRAINT fk_link_de_retirada_aluno FOREIGN KEY (consultoria_id, aluno_id)
+    REFERENCES aluno (consultoria_id, id) ON DELETE CASCADE;

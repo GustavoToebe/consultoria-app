@@ -126,6 +126,16 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void pedidoDoLinkDeRetiradaDaPaginaExigeOToken() throws Exception {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("email", ApiDeTeste.emailUnico("retirada"));
+        assertThat(enviar("/publico/retirada-de-avaliacao/link", corpo, "198.51.100.61", 400).path("codigo").asString())
+                .isEqualTo("VERIFICACAO_HUMANA");
+        corpo.put("turnstileToken", SiteverifyFalso.OK);
+        enviar("/publico/retirada-de-avaliacao/link", corpo, "198.51.100.61", 202);
+    }
+
+    @Test
     void oCabecalhoDeClienteNativoNaoDispensaAVerificacao() throws Exception {
         // enviar() sempre manda X-Treinos-Cliente: nativo; sem token continua 400. E sem o cabeçalho (web) também.
         enviar("/auth/login", login("alguem@example.com", "qualquer-senha", null), "198.51.100.16", 400);

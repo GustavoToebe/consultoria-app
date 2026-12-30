@@ -264,9 +264,11 @@ public class ComparacaoDeFotosService {
         private final UUID antes;
         private final UUID depois;
         private final int intervaloDias;
+        private final LocalDate antesEm;
         private final byte[] jpeg;
 
-        private AntesEDepois(UUID antes, UUID depois, int intervaloDias, byte[] jpeg) {
+        private AntesEDepois(UUID antes, UUID depois, LocalDate antesEm, int intervaloDias, byte[] jpeg) {
+            this.antesEm = antesEm;
             this.antes = antes;
             this.depois = depois;
             this.intervaloDias = intervaloDias;
@@ -275,11 +277,12 @@ public class ComparacaoDeFotosService {
 
         public UUID antes() { return antes; }
         public UUID depois() { return depois; }
+        public LocalDate antesEm() { return antesEm; }
         public int intervaloDias() { return intervaloDias; }
         public byte[] jpeg() { return jpeg.clone(); }
     }
 
-    private record Par(ArmazenamentoDeFotos bucket, ObjetoDeFoto antes, ObjetoDeFoto depois, int intervaloDias) {
+    private record Par(ArmazenamentoDeFotos bucket, ObjetoDeFoto antes, ObjetoDeFoto depois, LocalDate antesEm, int intervaloDias) {
     }
 
     /**
@@ -317,10 +320,10 @@ public class ComparacaoDeFotosService {
                 throw FotoException.indisponivel();
             }
             int dias = Math.toIntExact(Math.abs(ChronoUnit.DAYS.between(a.data(), b.data())));
-            return new Par(bucket, antes == 0 ? primeira : segunda, antes == 0 ? segunda : primeira, dias);
+            return new Par(bucket, antes == 0 ? primeira : segunda, antes == 0 ? segunda : primeira, antes == 0 ? a.data() : b.data(), dias);
         });
         byte[] jpeg = VagaDeDesenho.comVaga(() -> ladoALado(par, pedidos));
-        return new AntesEDepois(par.antes().fotoId(), par.depois().fotoId(), par.intervaloDias(), jpeg);
+        return new AntesEDepois(par.antes().fotoId(), par.depois().fotoId(), par.antesEm(), par.intervaloDias(), jpeg);
     }
 
     /** As duas fotos ainda podem ir à página (404 se alguma saiu): para quem grava o resultado, na transação dele. */

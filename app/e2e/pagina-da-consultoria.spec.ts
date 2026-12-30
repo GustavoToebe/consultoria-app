@@ -7,6 +7,7 @@ import type { FotoDaLinha } from '../src/api/tipos';
 import { sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { turnstileQueAprova } from './otp-falso';
 
 /**
  * Vitrines públicas (`docs/planos/pagina-da-consultoria.md`): a aba Consultorias e a página, a avaliação e as fotos do aluno, e a edição
@@ -144,7 +145,8 @@ for (const largura of [390, 1280]) {
     });
     await expect(page.getByRole('heading', { level: 1, name: 'Equipe Aurora' })).toBeVisible();
     await expect(page.getByRole('heading', { name: /^(Avaliações|Antes e depois|Equipe)$/ })).toHaveCount(0);
-    await expect(page.getByText(/alunos|avaliaç/i)).toHaveCount(0);
+    // A única menção é a ação de retirar, que fica mesmo sem avaliação na página (pode haver só fotos, ou já ter saído).
+    await expect(page.getByText(/alunos|avaliaç/i)).toHaveText('Retirar minha avaliação ou fotos');
     await capturar(page, `publica-minima-claro-${largura}`);
   });
 }
@@ -248,34 +250,58 @@ test('aluno: quem ainda não pode avaliar é avisado, sem perder o que digitou',
   expect(pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
 });
 
+const CONSULTA = 'POST /publico/retirada-de-avaliacao/consulta';
+const confirmacoes = (pedidos: { caminho: string; corpo?: unknown }[]) => pedidos.filter((p) => p.caminho === '/publico/retirada-de-avaliacao').map((p) => p.corpo);
+
 for (const [largura, escuro] of [[390, false], [1280, true]] as const) {
-  test(`retirar pelo link: abrir não apaga, só o botão (${largura}px)`, async ({ page }) => {
+  const tema = `${escuro ? 'escuro' : 'claro'}-${largura}`;
+  test(`retirar pelo link: abrir não apaga, escolhe uma das duas e confirma (${largura}px)`, async ({ page }) => {
     const { pedidos, naoTratadas, errosDaPagina } = await abrirPublico(page, '/retirar-avaliacao#codigo=codigo-ficticio', {
-      largura, escuro, extra: { 'POST /publico/retirada-de-avaliacao': { status: 204 } },
+      largura, escuro, extra: { [CONSULTA]: { corpo: { avaliacao: true, fotos: true } }, 'POST /publico/retirada-de-avaliacao': { status: 204 } },
     });
-    const botao = page.getByRole('button', { name: 'Retirar a minha avaliação' });
-    await expect(botao).toBeVisible();
+    const botao = page.getByRole('button', { name: 'Retirar o que marquei' });
+    await expect(botao).toBeDisabled();
     await expect(page).toHaveURL(/\/retirar-avaliacao$/);
-    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.startsWith('/publico/'))).toEqual([]);
-    await capturar(page, `retirar-link-${escuro ? 'escuro' : 'claro'}-${largura}`);
+    const avaliacao = page.getByRole('checkbox', { name: 'A minha avaliação (nota e texto)' });
+    const fotos = page.getByRole('checkbox', { name: 'As minhas fotos de antes e depois (a autorização e as imagens)' });
+    await expect(avaliacao).not.toBeChecked();
+    await expect(fotos).not.toBeChecked();
+    await expect(page.getByText('Este link vale para uma confirmação.', { exact: false })).toBeVisible();
+    expect(confirmacoes(pedidos)).toEqual([]);
+    await capturar(page, `retirar-link-${tema}`);
+    await fotos.click();
     await botao.click();
-    await expect(page.getByText('Avaliação retirada. Ela saiu da página e foi apagada.')).toBeVisible();
-    expect(pedidos.filter((p) => p.caminho === '/publico/retirada-de-avaliacao').map((p) => p.corpo)).toEqual([{ codigo: 'codigo-ficticio' }]);
+    await expect(page.getByText('Fotos retiradas. Elas saíram da página e as imagens foram apagadas.')).toBeVisible();
+    expect(confirmacoes(pedidos)).toEqual([{ codigo: 'codigo-ficticio', avaliacao: false, fotos: true }]);
     expect(await semRolagemLateral(page)).toBe(true);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }
 
-test('retirar: link vencido pede outro, e a resposta não diz se o e-mail existe', async ({ page }) => {
-  const resposta = 'Se houver uma avaliação com este e-mail numa conta sem acesso ao app, enviamos o link para retirar.';
+test('retirar pelo link: quem só tem avaliação não vê escolha nem fala de fotos', async ({ page }) => {
+  const { pedidos } = await abrirPublico(page, '/retirar-avaliacao#codigo=codigo-ficticio', {
+    largura: 390, extra: { [CONSULTA]: { corpo: { avaliacao: true, fotos: false } }, 'POST /publico/retirada-de-avaliacao': { status: 204 } },
+  });
+  const botao = page.getByRole('button', { name: 'Retirar a minha avaliação' });
+  await expect(botao).toBeEnabled();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByText('imagem', { exact: false })).toHaveCount(0);
+  await botao.click();
+  await expect(page.getByText('Avaliação retirada. Ela saiu da página e foi apagada.')).toBeVisible();
+  expect(confirmacoes(pedidos)).toEqual([{ codigo: 'codigo-ficticio', avaliacao: true, fotos: false }]);
+});
+
+test('retirar: link vencido pede outro, com a verificação humana, e a resposta não diz se o e-mail existe', async ({ page }) => {
+  const resposta = 'Se houver avaliação ou fotos com este e-mail numa conta sem acesso ao app, enviamos o link para retirar.';
   const { pedidos } = await abrirPublico(page, '/retirar-avaliacao#codigo=vencido', {
     largura: 390, extra: {
-      'POST /publico/retirada-de-avaliacao': erroApi(404, 'Este link não vale mais. Peça outro nesta página.', 'NAO_ENCONTRADO'),
+      'GET /publico/configuracao': { corpo: { verificacaoHumana: true, siteKey: 'chave-ficticia-0000', cadastroAberto: false } },
+      [CONSULTA]: erroApi(404, 'Este link não vale mais. Peça outro nesta página.', 'NAO_ENCONTRADO'),
       'POST /publico/retirada-de-avaliacao/link': { status: 202, corpo: { mensagem: resposta } },
     },
   });
-  await page.getByRole('button', { name: 'Retirar a minha avaliação' }).click();
+  await turnstileQueAprova(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Este link não vale mais.' })).toBeVisible();
   await page.getByRole('button', { name: 'Pedir outro link' }).click();
   await page.getByRole('button', { name: 'Enviar link' }).click();
@@ -285,12 +311,15 @@ test('retirar: link vencido pede outro, e a resposta não diz se o e-mail existe
   await capturar(page, 'retirar-pedir-claro-390');
   await page.getByRole('button', { name: 'Enviar link' }).click();
   await expect(page.getByText(resposta)).toBeVisible();
-  expect(pedidos.filter((p) => p.caminho === '/publico/retirada-de-avaliacao/link').map((p) => p.corpo)).toEqual([{ email: 'aluno.ficticio@exemplo.com' }]);
+  expect(pedidos.filter((p) => p.caminho === '/publico/retirada-de-avaliacao/link').map((p) => p.corpo))
+    .toEqual([{ email: 'aluno.ficticio@exemplo.com', turnstileToken: 'token-ficticio-1' }]);
 });
 
-test('pública: a seção de avaliações leva à retirada sem login', async ({ page }) => {
-  await abrirPublico(page, `/consultorias/${CODIGO}`);
-  await page.getByRole('link', { name: 'Avaliou e não entra mais no app? Retire a sua avaliação' }).click();
+test('pública: a retirada sem login aparece mesmo só com fotos', async ({ page }) => {
+  await abrirPublico(page, `/consultorias/${CODIGO}`, {
+    largura: 390, extra: { 'GET /publico/consultorias/{codigo}': { corpo: { ...PAGINA, secoes: ['RESULTADOS'], notas: null, avaliacoes: [], totalDeTextos: 0 } } },
+  });
+  await page.getByRole('link', { name: 'Retirar minha avaliação ou fotos' }).click();
   await expect(page.getByRole('textbox', { name: 'E-mail de acesso' })).toBeVisible();
 });
 

@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.alunos.MotivoDoAcessoDesativado;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.comunidade.RegrasDoPerfil;
@@ -384,11 +385,14 @@ public class PaginaDaConsultoriaService {
         return gravacao.execute(s -> {
             Aluno aluno = exigirAutorizacao(alunos.buscarParaAlterar(alunoId), semRosto);
             comparacao.exigirNoAlcance(alunoId, List.of(imagem.antes(), imagem.depois()));
+            if (!RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), imagem.antesEm())) {
+                throw invalido("fotoIds", "A foto mais antiga é de antes dos 18 anos. Escolha fotos tiradas depois disso.");
+            }
             if (resultados.existsByAntesFotoIdAndDepoisFotoId(imagem.antes(), imagem.depois())) {
                 throw new ConflictException("Estas duas fotos já estão na página.", "RESULTADO_REPETIDO");
             }
             VitrineResultado novo = resultados.saveAndFlush(new VitrineResultado(alunoId, imagem.antes(), imagem.depois(),
-                    imagem.intervaloDias(), !semRosto, resultados.maiorOrdem() + 1, imagem.jpeg()));
+                    imagem.antesEm(), imagem.intervaloDias(), !semRosto, resultados.maiorOrdem() + 1, imagem.jpeg()));
             auditoria.registrarEvento("VITRINE_RESULTADO_CRIADO", "ALUNO", alunoId, "Pôs um antes e depois na página da consultoria.");
             return new ResultadoDaEquipe(novo.getId(), alunoId, aluno.getNome(), imagem.intervaloDias(), !semRosto);
         });
@@ -398,6 +402,14 @@ public class PaginaDaConsultoriaService {
         Aluno aluno = achado.orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         if (aluno.getFotosNaPaginaEm() == null) {
             throw new ConflictException("O aluno não autorizou as fotos na página.", "FOTOS_NA_PAGINA_NAO_AUTORIZADAS");
+        }
+        // O que já está na página fica; novo, só de quem está ativo e com acesso.
+        if (!aluno.isAtivo()) {
+            throw new ConflictException("Aluno inativo. Reative para pôr fotos na página.", "ALUNO_INATIVO");
+        }
+        if (aluno.getAcessoDesativadoMotivo() == MotivoDoAcessoDesativado.MANUAL) {
+            throw new ConflictException("O aluno está com o acesso desativado. Reative para pôr fotos novas na página.",
+                    "ACESSO_DESATIVADO");
         }
         if (!RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), FaixaDeData.hoje())) {
             throw new ConflictException("O aluno precisa ter 18 anos ou mais, com a data de nascimento no cadastro.",

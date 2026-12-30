@@ -11,6 +11,7 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.vitrine.AvaliacaoDaConsultoria.Exibicao;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AutorizacaoRequest;
 import br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.AvaliacaoExportada;
@@ -44,15 +45,20 @@ public class AvaliacaoDoAlunoService {
     static final int TEXTO_MAXIMO = 600;
     /** Contados do cadastro do aluno ({@code aluno.criado_em}), a mesma data do "Aluno há" da página. */
     static final int DIAS_DE_ACOMPANHAMENTO = 14;
+    /** O mesmo na retirada pelo link: o evento não diz se a pessoa avaliou. */
+    static final String RESUMO_FOTOS_RETIRADAS = "Retirou as fotos da página da consultoria.";
 
     private final AvaliacaoDaConsultoriaRepository avaliacoes;
     private final VitrineResultadoRepository resultados;
     private final VitrinePaginaRepository paginas;
     private final AlunoRepository alunos;
     private final Auditoria auditoria;
+    private final VitrinePublicaRepositorio links;
 
     public AvaliacaoDoAlunoService(AvaliacaoDaConsultoriaRepository avaliacoes, VitrineResultadoRepository resultados,
-                                   VitrinePaginaRepository paginas, AlunoRepository alunos, Auditoria auditoria) {
+                                   VitrinePaginaRepository paginas, AlunoRepository alunos, Auditoria auditoria,
+                                   VitrinePublicaRepositorio links) {
+        this.links = links;
         this.avaliacoes = avaliacoes;
         this.resultados = resultados;
         this.paginas = paginas;
@@ -134,7 +140,7 @@ public class AvaliacaoDoAlunoService {
                 resultados.apagarComRostoDoAluno(aluno.getId());
             }
             auditoria.registrarEvento(autorizar ? "FOTOS_NA_PAGINA_AUTORIZADAS" : "FOTOS_NA_PAGINA_REVOGADAS", "ALUNO", aluno.getId(),
-                    !autorizar ? "Retirou as fotos da página da consultoria."
+                    !autorizar ? RESUMO_FOTOS_RETIRADAS
                             : comRosto ? "Autorizou fotos na página da consultoria, com o rosto."
                             : "Autorizou fotos na página da consultoria, sem o rosto.");
         }
@@ -164,6 +170,7 @@ public class AvaliacaoDoAlunoService {
     public void apagarDoAluno(UUID alunoId) {
         avaliacoes.apagarDoAluno(alunoId);
         resultados.apagarDoAluno(alunoId);
+        links.revogarLink(TenantContext.get(), alunoId);
     }
 
     private Aluno travar(UsuarioAutenticado eu) {

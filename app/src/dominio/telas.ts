@@ -372,7 +372,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/redefinir-senha', 'Nova senha'],
   ['/inscricao', 'Inscrição'],
   ['/reservar', 'Agendamento'],
-  ['/retirar-avaliacao', 'Retirar avaliação'],
+  ['/retirar-avaliacao', 'Retirar avaliação ou fotos'],
   ['/loja', 'Loja'],
   ['/consultorias', NOME_DA_VITRINE_DE_CONSULTORIAS],
   ['/profissionais', 'Profissionais'],

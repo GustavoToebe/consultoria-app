@@ -15,7 +15,8 @@ import java.util.UUID;
 /**
  * Antes e depois da consultoria da sessão ({@code @TenantId}). Quem lê para mostrar passa por {@link #VISIVEL}: a autorização é conferida
  * de novo a cada leitura, além de o resultado ser apagado quando o aluno a tira. Menor de idade ou aluno sem data de nascimento nunca
- * aparece ({@code nascidoAte}, ver {@link #adultos}). As listas não carregam os bytes.
+ * aparece ({@code nascidoAte}, ver {@link #adultos}), nem foto tirada antes dos 18. Com o acesso desativado o que já está na página fica
+ * (quem não entra mais retira pelo link do e-mail). As listas não carregam os bytes.
  */
 public interface VitrineResultadoRepository extends JpaRepository<VitrineResultado, UUID> {
 
@@ -24,9 +25,9 @@ public interface VitrineResultadoRepository extends JpaRepository<VitrineResulta
 
     String VISIVEL = "from VitrineResultado r, Aluno al where al.id = r.alunoId and al.ativo = true and al.anonimizadoEm is null "
             + "and al.fotosNaPaginaEm is not null and al.dataNascimento <= :nascidoAte "
-            + "and (r.comRosto = false or al.rostoNaPagina = true) "
-            + "and (al.acessoDesativadoMotivo is null "
-            + "or al.acessoDesativadoMotivo <> br.com.treinos.api.alunos.MotivoDoAcessoDesativado.MANUAL)";
+            // Maior também no dia da foto mais antiga: a data de nascimento corrigida depois não republica.
+            + "and al.dataNascimento <= r.antesEm - 18 year "
+            + "and (r.comRosto = false or al.rostoNaPagina = true)";
     String LINHA = "select new br.com.treinos.api.vitrine.VitrineResultadoRepository$Linha(r.id, r.alunoId, r.intervaloDias, "
             + "r.comRosto, al.nome) ";
     String NA_ORDEM = " order by r.ordem, r.id";
@@ -81,7 +82,8 @@ public interface VitrineResultadoRepository extends JpaRepository<VitrineResulta
 
     @Query("select new br.com.treinos.api.vitrine.ConsultoriaPublicaDtos$AlunoAutorizado(al.id, al.nome, al.rostoNaPagina) "
             + "from Aluno al where al.fotosNaPaginaEm is not null and al.ativo = true and al.anonimizadoEm is null "
-            + "and al.dataNascimento <= :nascidoAte order by lower(al.nome), al.id")
+            + "and al.dataNascimento <= :nascidoAte and (al.acessoDesativadoMotivo is null "
+            + "or al.acessoDesativadoMotivo <> br.com.treinos.api.alunos.MotivoDoAcessoDesativado.MANUAL) order by lower(al.nome), al.id")
     List<ConsultoriaPublicaDtos.AlunoAutorizado> autorizados(LocalDate nascidoAte);
 
     /** Exportação do titular: o que existe dele, sem a imagem. */

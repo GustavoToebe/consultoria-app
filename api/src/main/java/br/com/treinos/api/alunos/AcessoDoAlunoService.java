@@ -127,6 +127,10 @@ public class AcessoDoAlunoService {
         if (novo.equals(anterior)) {
             return new Troca(alunoService.detalheDe(aluno), null);
         }
+        // O link de retirada vai ao e-mail de acesso: trocado sem o aluno poder entrar, ele perderia a avaliação e as fotos.
+        if (aluno.getAcessoDesativadoMotivo() == MotivoDoAcessoDesativado.MANUAL && retirada.temOQueRetirar(aluno)) {
+            throw new ConflictException("Reative o acesso antes.", "ACESSO_DESATIVADO");
+        }
         if (usuarios.existeEmailNaConsultoria(usuario.getConsultoriaId(), novo)) {
             throw emailEmUso();
         }
@@ -192,6 +196,7 @@ public class AcessoDoAlunoService {
         Usuario usuario = motivo == MotivoDoAcessoDesativado.MANUAL ? usuarioDe(aluno) : null;
         alunos.limparAcessoDesativado(aluno.getConsultoriaId(), aluno.getId());
         aluno.reativarAcesso();
+        retirada.revogar(aluno.getId()); // voltou a entrar: retira pelo app
         if (usuario != null) {
             usuario.alterarAtivo(true);
             usuarios.saveAndFlush(usuario);

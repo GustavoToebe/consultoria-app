@@ -11,10 +11,11 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.TenantId;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Um antes e depois na página da consultoria (V634): a imagem já desenhada, só de aluno que autorizou. Sem data nem medida; os bytes
+ * Um antes e depois na página da consultoria (V634): a imagem já desenhada, só de aluno que autorizou. Sem medida e sem data à mostra; os bytes
  * nunca vão a log nem a {@code toString}. Some de vez quando o aluno tira a autorização ou uma das fotos de origem é excluída.
  */
 @Entity
@@ -37,6 +38,10 @@ public class VitrineResultado {
 
     @Column(name = "depois_foto_id", nullable = false, updatable = false)
     private UUID depoisFotoId;
+
+    /** O dia da foto mais antiga: nunca vai à página; só aparece se o aluno já era maior nele. */
+    @Column(name = "antes_em", nullable = false, updatable = false)
+    private LocalDate antesEm;
 
     @Column(name = "intervalo_dias", nullable = false, updatable = false)
     private int intervaloDias;
@@ -61,7 +66,9 @@ public class VitrineResultado {
     protected VitrineResultado() {
     }
 
-    VitrineResultado(UUID alunoId, UUID antesFotoId, UUID depoisFotoId, int intervaloDias, boolean comRosto, int ordem, byte[] jpeg) {
+    VitrineResultado(UUID alunoId, UUID antesFotoId, UUID depoisFotoId, LocalDate antesEm, int intervaloDias, boolean comRosto,
+                     int ordem, byte[] jpeg) {
+        this.antesEm = antesEm;
         this.alunoId = alunoId;
         this.antesFotoId = antesFotoId;
         this.depoisFotoId = depoisFotoId;

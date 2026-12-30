@@ -170,11 +170,15 @@ export const queroConversarComAConsultoria = (codigo: string, corpo: {
 // ---- Aluno ----
 
 /** Sem login: o link vai ao e-mail e a resposta é a mesma exista a conta ou não. */
-export const pedirLinkDeRetirada = (email: string) =>
-  requisicao<{ mensagem: string }>('/publico/retirada-de-avaliacao/link', { metodo: 'POST', corpo: { email }, semRenovar: true });
-/** O token do link do e-mail, só no corpo. */
-export const retirarPeloLink = (codigo: string) =>
-  requisicao<void>('/publico/retirada-de-avaliacao', { metodo: 'POST', corpo: { codigo }, semRenovar: true });
+export const pedirLinkDeRetirada = (email: string, turnstileToken?: string) =>
+  requisicao<{ mensagem: string }>('/publico/retirada-de-avaliacao/link', { metodo: 'POST', corpo: { email, turnstileToken }, semRenovar: true });
+export interface OQueRetirar { avaliacao: boolean; fotos: boolean }
+/** Só lê o que há para retirar (o token do link do e-mail, só no corpo): não apaga nem gasta o link. */
+export const consultarLinkDeRetirada = (codigo: string) =>
+  requisicao<OQueRetirar>('/publico/retirada-de-avaliacao/consulta', { metodo: 'POST', corpo: { codigo }, semRenovar: true });
+/** O toque em confirmar: gasta o link. */
+export const retirarPeloLink = (codigo: string, escolha: OQueRetirar) =>
+  requisicao<void>('/publico/retirada-de-avaliacao', { metodo: 'POST', corpo: { codigo, ...escolha }, semRenovar: true });
 
 export const minhaAvaliacao = () => requisicao<AvaliacaoDoAluno>('/aluno/avaliacao');
 export const avaliarConsultoria = (corpo: { nota: number; texto: string; publicar: boolean; exibicao: Exibicao }) =>

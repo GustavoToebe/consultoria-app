@@ -67,6 +67,8 @@ export function PaginaPublicaDaConsultoria({ pagina: p, largo, compartilhar }: {
         </Cartao>
       ) : null}
       {secoesVisiveis(p).map((s) => <View key={s}>{secoes[s]()}</View>)}
+      {/* Fora das seções: quem só autorizou fotos, ou avaliou e a consultoria tirou a seção, também acha a saída. */}
+      <LinkTexto href="/retirar-avaliacao" texto="Retirar minha avaliação ou fotos" />
     </View>
   );
 }
@@ -167,7 +169,6 @@ function Avaliacoes({ pagina: p, notas, largo }: { pagina: PaginaDaConsultoria; 
           <Botao rotulo={falhou ? ROTULO_TENTAR_DE_NOVO : 'Ver mais avaliações'} tipo="secundario" carregando={carregando} aoTocar={carregar} />
         </LinhaDeAcoes>
       ) : null}
-      <LinkTexto href="/retirar-avaliacao" texto="Avaliou e não entra mais no app? Retire a sua avaliação" />
     </Cartao>
   );
 }

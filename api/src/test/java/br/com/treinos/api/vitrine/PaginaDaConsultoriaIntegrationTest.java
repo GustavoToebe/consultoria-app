@@ -60,7 +60,8 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
 
     private ApiDeTeste api;
-    private final String id = UUID.randomUUID().toString().substring(0, 8);
+    // Com letra no meio: um id só de números parece telefone e a página recusa a cidade.
+    private final String id = new StringBuilder(UUID.randomUUID().toString().substring(0, 8)).insert(4, 'x').toString();
     private final String cidade = "Vila Fictícia " + id;
 
     @BeforeEach
@@ -102,7 +103,19 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void retirarPeloLink(String codigoDoLink, int esperado) throws Exception {
-        api.post(RETIRADA, null, Map.of("codigo", codigoDoLink), esperado);
+        retirarPeloLink(codigoDoLink, true, true, esperado);
+    }
+
+    private void retirarPeloLink(String codigoDoLink, boolean avaliacao, boolean fotos, int esperado) throws Exception {
+        api.post(RETIRADA, null, Map.of("codigo", codigoDoLink, "avaliacao", avaliacao, "fotos", fotos), esperado);
+    }
+
+    private JsonNode consultar(String codigoDoLink, int esperado) throws Exception {
+        return api.post(RETIRADA + "/consulta", null, Map.of("codigo", codigoDoLink), esperado);
+    }
+
+    private int links(Conta c) {
+        return contar("link_de_retirada", c);
     }
 
     private JsonNode pedirLink(String email) throws Exception {
@@ -351,9 +364,9 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         api.post(resultados(c), outra.admin(), Map.of("fotoIds", fotos, "semRosto", true), 404);
         // Trinta escondidos (com rosto, que o aluno não liberou) não ocupam o teto: a equipe não teria como removê-los.
         jdbc.update("""
-                insert into vitrine_resultado (id, consultoria_id, aluno_id, antes_foto_id, depois_foto_id, intervalo_dias, com_rosto, ordem,
-                        jpeg, tamanho)
-                select gen_random_uuid(), ?, ?, gen_random_uuid(), gen_random_uuid(), 1, true, 0, decode('00', 'hex'), 1
+                insert into vitrine_resultado (id, consultoria_id, aluno_id, antes_foto_id, depois_foto_id, antes_em, intervalo_dias,
+                        com_rosto, ordem, jpeg, tamanho)
+                select gen_random_uuid(), ?, ?, gen_random_uuid(), gen_random_uuid(), current_date, 1, true, 0, decode('00', 'hex'), 1
                 from generate_series(1, 30)""", c.consultoria(), c.aluno());
         JsonNode criado = api.post(resultados(c), c.admin(), Map.of("fotoIds", fotos, "semRosto", true), 201);
         assertThat(criado.get("intervaloDias").asInt()).isEqualTo(112);
@@ -422,11 +435,26 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         assertThat(autorizar(c, true, true).get("podeAutorizarFotos").asBoolean()).isTrue();
         // Mudar só o rosto registra de novo, com resumo próprio.
         autorizar(c, true, false);
+        // Maior hoje, mas menor no dia das fotos: não vai à página. A mais antiga é de 122 dias atrás.
+        LocalDate dezoitoNoDiaDaFoto = LocalDate.now(Fuso.BRASILIA).minusDays(122).minusYears(18);
+        for (LocalDate data : new LocalDate[] {fazDezoitoHoje, dezoitoNoDiaDaFoto.plusDays(1)}) {
+            nascimento(c.aluno(), data);
+            JsonNode recusa = api.post(resultados(c), c.admin(), Map.of("fotoIds", fotos, "semRosto", true), 422);
+            assertThat(recusa.get("fieldErrors").get(0).get("field").asString()).isEqualTo("fotoIds");
+        }
+        nascimento(c.aluno(), dezoitoNoDiaDaFoto);
         String resultado = api.post(resultados(c), c.admin(), Map.of("fotoIds", fotos, "semRosto", true), 201).get("id").asString();
         String publico = LISTA + "/" + codigo + "/resultados/" + resultado;
         assertThat(imagem(publico, null)).isEqualTo(200);
 
-        // Data corrigida no cadastro: o que já estava no ar some, e a equipe não monta outro.
+        // Data corrigida: continua maior hoje, mas era menor na foto, e o que estava no ar não volta.
+        nascimento(c.aluno(), dezoitoNoDiaDaFoto.plusDays(1));
+        assertThat(imagem(publico, null)).isEqualTo(404);
+        assertThat(pagina(codigo).get("resultados")).isEmpty();
+        nascimento(c.aluno(), dezoitoNoDiaDaFoto);
+        assertThat(imagem(publico, null)).isEqualTo(200);
+
+        // Data corrigida no cadastro para menor hoje: some, e a equipe não monta outro.
         nascimento(c.aluno(), fazDezoitoHoje.plusDays(1));
         assertThat(imagem(publico, null)).isEqualTo(404);
         assertThat(pagina(codigo).get("resultados")).isEmpty();
@@ -529,12 +557,15 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         String email = emailDeAcesso(c);
 
         desativar(c);
+        // As fotos autorizadas continuam na página, como a avaliação.
+        assertThat(imagem(LISTA + "/" + codigo + "/resultados/" + resultado, null)).isEqualTo(200);
+        assertThat(pagina(codigo).get("resultados")).hasSize(1);
         String doAviso = aguardarLink(email, 1);
         var mensagem = EmailDeTeste.para(email).stream().filter(m -> m.texto().contains(doAviso)).findFirst().orElseThrow();
         assertThat(mensagem.responderPara()).isNull();
         assertThat(pagina(codigo).get("avaliacoes")).hasSize(1);
-        assertThat(jdbc.queryForObject("select retirada_hash from avaliacao_da_consultoria where aluno_id = ?", String.class,
-                c.aluno())).hasSize(64).isNotEqualTo(doAviso);
+        assertThat(jdbc.queryForObject("select hash from link_de_retirada where aluno_id = ?", String.class, c.aluno()))
+                .hasSize(64).isNotEqualTo(doAviso);
 
         // Abrir o endereço não apaga, e um token errado não diz nada.
         mvc.perform(get(RETIRADA).param("codigo", doAviso)).andExpect(status().is4xxClientError());
@@ -545,14 +576,23 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         assertThat(pedirLink(ApiDeTeste.emailUnico("ninguem"))).isEqualTo(pedirLink(email.toUpperCase(Locale.ROOT)));
         String pedido = aguardarLink(email, 2);
         retirarPeloLink(doAviso, 404);
-        jdbc.update("update avaliacao_da_consultoria set retirada_expira_em = now() - interval '1 minute' where aluno_id = ?",
-                c.aluno());
+        jdbc.update("update link_de_retirada set expira_em = now() - interval '1 minute' where aluno_id = ?", c.aluno());
+        consultar(pedido, 404);
         retirarPeloLink(pedido, 404);
         pedirLink(email);
         String valido = aguardarLink(email, 3);
 
+        // Consultar só lê: nada sai e o link continua valendo.
+        for (int i = 0; i < 2; i++) {
+            JsonNode tem = consultar(valido, 200);
+            assertThat(tem.get("avaliacao").asBoolean()).isTrue();
+            assertThat(tem.get("fotos").asBoolean()).isTrue();
+        }
+        assertThat(contar("avaliacao_da_consultoria", c)).isEqualTo(1);
+        assertThat(contar("vitrine_resultado", c)).isEqualTo(1);
         retirarPeloLink(valido, 204);
         retirarPeloLink(valido, 404);
+        consultar(valido, 404);
         assertThat(contar("avaliacao_da_consultoria", c)).isZero();
         assertThat(contar("vitrine_resultado", c)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from aluno where id = ? and fotos_na_pagina_em is not null", Integer.class,
@@ -561,7 +601,7 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         assertThat(imagem(LISTA + "/" + codigo + "/resultados/" + resultado, null)).isEqualTo(404);
         assertThat(contar("avaliacao_da_consultoria", outra)).isEqualTo(1);
         List<String> trilha = jdbc.queryForList("select resumo from auditoria where consultoria_id = ?", String.class, c.consultoria());
-        assertThat(trilha).contains("Retirou as fotos da página pelo link do e-mail.")
+        assertThat(trilha).contains("Retirou as fotos da página da consultoria.")
                 .noneMatch(r -> r.contains(email) || r.contains(valido));
     }
 
@@ -573,6 +613,7 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         desativar(c);
         String antigo = aguardarLink(email, 1);
         api.post("/alunos/" + c.aluno() + "/acesso/reativar", c.admin(), Map.of(), 200);
+        assertThat(links(c)).isZero();
         retirarPeloLink(antigo, 404);
         assertThat(contar("avaliacao_da_consultoria", c)).isEqualTo(1);
 
@@ -582,6 +623,121 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         api.post("/alunos/" + c.aluno() + "/anonimizar", c.admin(), Map.of("nomeConfirmado", "Ana de Souza Modelo"), 200);
         retirarPeloLink(novo, 404);
         assertThat(contar("avaliacao_da_consultoria", c)).isZero();
+    }
+
+    /** Autoriza as fotos e põe um antes e depois; devolve o id dele. */
+    private String comFotoNaPagina(Conta c) throws Exception {
+        autorizar(c, true, false);
+        return api.post(resultados(c), c.admin(), Map.of("fotoIds", duasFotos(c), "semRosto", true), 201).get("id").asString();
+    }
+
+    @Test
+    void quemSoTemFotosRecebeOLinkEEscolheOQueSai() throws Exception {
+        Conta c = conta();
+        String codigo = publicada(c);
+        String publico = LISTA + "/" + codigo + "/resultados/" + comFotoNaPagina(c);
+        String email = emailDeAcesso(c);
+        desativar(c);
+        String link = aguardarLink(email, 1);
+        assertThat(EmailDeTeste.para(email).getLast().texto()).contains("as fotos que você autorizou").doesNotContain("sua avaliação");
+        JsonNode tem = consultar(link, 200);
+        assertThat(tem.get("avaliacao").asBoolean()).isFalse();
+        assertThat(tem.get("fotos").asBoolean()).isTrue();
+        // Nada marcado, ou marcado o que não existe: recusa sem gastar o link.
+        retirarPeloLink(link, false, false, 422);
+        retirarPeloLink(link, true, false, 422);
+        api.post(RETIRADA, null, Map.of("codigo", link), 422);
+        assertThat(imagem(publico, null)).isEqualTo(200);
+        retirarPeloLink(link, false, true, 204);
+        assertThat(imagem(publico, null)).isEqualTo(404);
+        assertThat(links(c)).isZero();
+        retirarPeloLink(link, false, true, 404);
+
+        // Com as duas, sai só a escolhida; o link se gasta e o próximo oferece o que sobrou.
+        Conta duas = conta();
+        String outroCodigo = publicada(duas);
+        avaliar(duas, 5, "Texto.", "NOME", true);
+        String foto = LISTA + "/" + outroCodigo + "/resultados/" + comFotoNaPagina(duas);
+        String outroEmail = emailDeAcesso(duas);
+        desativar(duas);
+        String primeiro = aguardarLink(outroEmail, 1);
+        retirarPeloLink(primeiro, true, false, 204);
+        assertThat(contar("avaliacao_da_consultoria", duas)).isZero();
+        assertThat(imagem(foto, null)).isEqualTo(200);
+        retirarPeloLink(primeiro, false, true, 404);
+        pedirLink(outroEmail);
+        String segundo = aguardarLink(outroEmail, 2);
+        assertThat(consultar(segundo, 200).get("avaliacao").asBoolean()).isFalse();
+        retirarPeloLink(segundo, false, true, 204);
+        assertThat(imagem(foto, null)).isEqualTo(404);
+    }
+
+    @Test
+    void anonimizarQuemSoTemFotosApagaAsImagensEOLink() throws Exception {
+        Conta c = conta();
+        publicada(c);
+        comFotoNaPagina(c);
+        String email = emailDeAcesso(c);
+        desativar(c);
+        String link = aguardarLink(email, 1);
+        jdbc.update("update aluno set ativo = false where id = ?", c.aluno()); // anonimizar só vale para inativo
+        api.post("/alunos/" + c.aluno() + "/anonimizar", c.admin(), Map.of("nomeConfirmado", "Ana de Souza Modelo"), 200);
+        assertThat(contar("vitrine_resultado", c)).isZero();
+        assertThat(links(c)).isZero();
+        consultar(link, 404);
+    }
+
+    @Test
+    void semAcessoNemOEmailTrocaNemEntraFotoNova() throws Exception {
+        Conta c = conta();
+        String codigo = publicada(c);
+        String resultado = comFotoNaPagina(c);
+        Conta semNada = conta();
+        String novo = ApiDeTeste.emailUnico("novo");
+        desativar(c);
+        desativar(semNada);
+        JsonNode recusa = api.put("/alunos/" + c.aluno() + "/acesso/email", c.admin(), Map.of("email", novo), 409);
+        assertThat(recusa.get("codigo").asString()).isEqualTo("ACESSO_DESATIVADO");
+        assertThat(emailDeAcesso(c)).isNotEqualTo(novo);
+        api.put("/alunos/" + semNada.aluno() + "/acesso/email", semNada.admin(), Map.of("email", ApiDeTeste.emailUnico("troca")), 200);
+
+        // Nada novo, e o que já estava publicado continua para o público e para a equipe.
+        assertThat(api.get(PAGINA + "/autorizados", c.admin(), 200)).isEmpty();
+        List<UUID> fotos = duasFotos(c);
+        assertThat(api.post(resultados(c), c.admin(), Map.of("fotoIds", fotos, "semRosto", true), 409).get("codigo").asString())
+                .isEqualTo("ACESSO_DESATIVADO");
+        assertThat(api.get(PAGINA + "/resultados", c.admin(), 200)).hasSize(1);
+        assertThat(imagem(LISTA + "/" + codigo + "/resultados/" + resultado, null)).isEqualTo(200);
+
+        jdbc.update("update aluno set acesso_desativado_em = null, acesso_desativado_motivo = null, ativo = false where id = ?",
+                c.aluno());
+        assertThat(api.get(PAGINA + "/autorizados", c.admin(), 200)).isEmpty();
+        assertThat(api.post(resultados(c), c.admin(), Map.of("fotoIds", fotos, "semRosto", true), 409).get("codigo").asString())
+                .isEqualTo("ALUNO_INATIVO");
+    }
+
+    @Test
+    void pedidoTemTetoDiarioPorEmailEAFalhaNumaContaNaoCalaAsOutras() throws Exception {
+        Conta c = conta();
+        avaliar(c, 5, "Texto.", "NOME", true);
+        String email = emailDeAcesso(c);
+        Conta outra = conta();
+        avaliar(outra, 5, "Texto.", "NOME", true);
+        jdbc.update("update usuario set email = ? where aluno_id = ?", email, outra.aluno());
+        desativar(c);
+        desativar(outra);
+        aguardarLink(email, 2);
+
+        EmailDeTeste.FALHAR_UMA_VEZ.add(email);
+        pedirLink(email);
+        aguardarLink(email, 3); // a primeira conta falhou e a segunda recebeu
+        for (int i = 0; i < 4; i++) {
+            pedirLink(email);
+        }
+        aguardarLink(email, 11); // 2 da desativação, 1 do pedido com falha e 4 pedidos com as 2 contas
+        JsonNode aMais = pedirLink(email);
+        assertThat(aMais.get("mensagem").asString()).isEqualTo(RetiradaPorLinkController.PEDIDO);
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(5)).until(() -> linksRecebidos(email).size() == 11);
     }
 
     @Test

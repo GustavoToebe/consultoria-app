@@ -56,8 +56,8 @@ aceitar este aviso. Você pode retirar o consentimento, o que pode impedir o aco
 
 ## 5. Com quem compartilhamos
 Com o seu treinador e a equipe da consultoria que acompanham você, conforme as permissões de cada pessoa. Outros alunos da
-mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo. Os dados não são enviados a serviços de terceiros para
-propaganda.
+mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo, e, se você permitir, na avaliação e nas fotos da
+página pública. Os dados não são enviados a serviços de terceiros para propaganda.
 
 **Comunidade e ranking.** Os colegas veem o seu nome do jeito que você escolher, o que você publicar ou comentar e o seu voto
 em enquete (a opção e o horário). Nos desafios e campeonatos, quem também participa vê no placar o seu nome, a colocação e o
@@ -82,7 +82,9 @@ Privacidade.
 que apareça, a nota entra na média da página pública e o texto pode ser mostrado caso a consultoria o escolha. Você
 decide como aparecer: nome e inicial do sobrenome, só as iniciais ou anônimo. Anônimo vale para o público: a consultoria
 ainda pode saber que a avaliação é sua ao exportar os seus dados. Você pode mudar ou retirar quando quiser, e ela sai da
-página na hora.
+página na hora. Se o seu acesso ao aplicativo for desativado, a avaliação e as fotos que você autorizou continuam na página
+pública até você retirar. Enviamos ao seu e-mail de acesso um link para retirar uma ou as duas sem entrar no aplicativo. Ele
+vale por 7 dias, e você pode pedir outro na própria página pública da consultoria, em 'Retirar minha avaliação ou fotos'.
 
 **Antes e depois.** Só com a sua autorização, separada das demais, a consultoria pode mostrar na página pública imagens
 feitas com duas fotos suas e o intervalo entre elas, sem nome, data, peso ou medidas. Você escolhe se o rosto pode
@@ -166,17 +168,19 @@ eventos" e ela estiver ligada (vem ligada), o título escrito pela pessoa; sem e
 saúde nem cobranças; o que a pessoa digitar no local, no link ou no título vai como foi escrito.
 
 Enquanto a sincronização nos dois sentidos não for oferecida no aplicativo, a plataforma só envia e não lê nenhuma agenda do
-Google. Quando for, ela passa a ler também a agenda "Overtraining", e somente ela: as outras agendas da pessoa não são lidas.
+Google, salvo o que está no parágrafo seguinte a este. Quando for, ela passa a ler também a agenda "Overtraining".
 Um evento criado nessa agenda vira evento pessoal de quem conectou, com título, data, horário, dia inteiro, local e
 repetição, sem convidados, descrição nem anexos. Mudança ou exclusão de evento pessoal feita lá vale também na plataforma.
 Mudança ou exclusão de compromisso ou retorno feita lá não é aplicada sozinha nem avisa o aluno: a pessoa vê a diferença e
 escolhe aplicar, com os avisos normais de uma edição, ou manter, e aí o Google volta ao que está na plataforma. O assistente
-de inteligência artificial não consulta os eventos pessoais nem a agenda "Overtraining" do Google.
+de inteligência artificial não consulta os eventos pessoais nem a agenda "Overtraining" do Google, nem as outras agendas.
+
+Se você ligar 'Ver meus outros compromissos', quando essa opção estiver liberada para a sua consultoria, lemos a lista das suas agendas do Google e os eventos das agendas suas que você escolher, só para mostrá-los a você na Agenda. Não criamos, mudamos nem apagamos nada nelas. A equipe e os alunos não veem, e esses dados não vão para inteligência artificial, propaganda nem venda. Desligar a opção ou desconectar a conta apaga esses dados do Overtraining. O uso segue a Política de Dados do Usuário dos Serviços de API do Google, inclusive os requisitos de Uso Limitado.
 
 Desconectar apaga a agenda "Overtraining" no Google e revoga o acesso; o que está na plataforma continua nela. Se o Google não permitir apagar, por exemplo porque o acesso já foi retirado pela conta,
 a agenda pode continuar lá e a pessoa pode apagá-la por lá.
-Para a conexão funcionar, a plataforma guarda, de forma protegida, a autorização dada pela pessoa e a ligação entre os itens dos dois lados.
-Ela não recebe a senha nem o e-mail da conta do Google. O que vem do Google não é vendido, nem usado para propaganda ou para
+Para a conexão funcionar, a plataforma guarda, de forma protegida, a autorização dada pela pessoa e a ligação entre os itens dos dois lados, e, se a opção das outras agendas estiver ligada, a autorização de leitura e um código que identifica as agendas escolhidas, sem o nome nem os eventos delas.
+Ela não recebe a senha nem guarda o e-mail da conta do Google. Com 'Ver meus outros compromissos' ligada, o Google informa o endereço da agenda principal, que é o e-mail da conta; ele é usado só durante a consulta. O que vem do Google não é vendido, nem usado para propaganda ou para
 treinar modelos de inteligência artificial. O uso das informações recebidas das APIs do Google segue a Política de Dados do
 Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]
 

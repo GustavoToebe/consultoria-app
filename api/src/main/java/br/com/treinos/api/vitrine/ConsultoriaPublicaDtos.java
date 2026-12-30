@@ -110,15 +110,25 @@ public final class ConsultoriaPublicaDtos {
     public record AutorizacaoRequest(Boolean autorizadas, Boolean comRosto) { }
 
     /** Pedido público do link de retirada. */
-    public record LinkDeRetiradaRequest(@NotBlank @Size(max = 254) String email) {
+    public record LinkDeRetiradaRequest(@NotBlank @Size(max = 254) String email, @Size(max = 2048) String turnstileToken) {
         @Override
         public String toString() {
             return "LinkDeRetiradaRequest[...]";
         }
     }
 
-    /** O token do link do e-mail, só no corpo. */
-    public record RetiradaPorLinkRequest(@NotBlank @Size(max = 100) String codigo) {
+    /** O token do link do e-mail, só no corpo: só lê o que há para retirar. */
+    public record LinkRecebidoRequest(@NotBlank @Size(max = 100) String codigo) {
+        @Override
+        public String toString() {
+            return "LinkRecebidoRequest[...]";
+        }
+    }
+
+    public record OQueRetirar(boolean avaliacao, boolean fotos) { }
+
+    /** O toque em confirmar: o que retirar (ausente = não). */
+    public record RetiradaPorLinkRequest(@NotBlank @Size(max = 100) String codigo, Boolean avaliacao, Boolean fotos) {
         @Override
         public String toString() {
             return "RetiradaPorLinkRequest[...]";

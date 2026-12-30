@@ -1,6 +1,6 @@
 # Página da consultoria, avaliações e antes e depois
 
-Situação: Em andamento (servidor e telas prontos; falta o ok final dos textos) · Onde: branch vitrines-publicas · Atualizado: 29/12/2026
+Situação: Em andamento (servidor e telas prontos; falta o aceite dos textos completos) · Onde: branch vitrines-publicas · Atualizado: 29/12/2026
 
 ## Objetivo
 A vitrine ganha a aba Consultorias ao lado de Profissionais. Cada consultoria pode publicar uma página com capa, nota dos alunos,
@@ -14,11 +14,11 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 | 3 | Texto | Só aparece depois que a consultoria o escolhe; editar tira da página. A nota publicada conta sempre | agente, 29/12 |
 | 4 | Sem o "publicar" do aluno | Não entra na média nem aparece para a equipe | agente, 29/12 |
 | 5 | Fotos | "Sim" próprio do aluno, separado do uso de imagem; revogar o uso de imagem retira também o da página | agente, 29/12 |
-| 9 | Idade | Fotos só de maior de 18 com data de nascimento no cadastro; conferido ao autorizar, ao montar e em toda leitura da imagem | revisão, 29/12 |
+| 9 | Idade | Fotos só de maior de 18 com data de nascimento no cadastro; conferido ao autorizar, ao montar e em toda leitura da imagem. A foto mais antiga precisa ser de quando já tinha 18 | revisão, 29/12 |
 | 6 | Rosto | Sem a autorização do rosto, a equipe tem de afirmar `semRosto` (não há detecção de rosto) | agente, 29/12 |
 | 7 | Alunos ativos | Só com a chave ligada; de 10 em 10, para baixo (abaixo de 10, exato) | rascunho da nuvem |
 | 10 | Menor de idade | Avalia só como anônimo e não autoriza fotos | Gustavo, 29/12 |
-| 11 | Acesso desativado | A avaliação fica; o aluno retira por link seguro no e-mail. Excluir ou anonimizar o aluno tira a avaliação | Gustavo, 29/12 |
+| 11 | Acesso desativado | A avaliação e as fotos já publicadas ficam; o aluno retira uma ou as duas por link seguro no e-mail. Excluir ou anonimizar o aluno tira as duas. Resultado novo não entra e o e-mail de acesso não troca (com avaliação ou fotos) sem reativar | Gustavo, 29/12; revisão de segurança |
 | 12 | Cartão da equipe | Especialidades do perfil, sem campo novo; sem especialidade, nada | Gustavo, 29/12 |
 | 13 | Endereços | A aba fica em `/profissionais?aba=consultorias` e a página em `/consultorias/{codigo}`; `/consultorias` sozinho continua a lista de lojas | agente, 29/12 |
 | 14 | Ordem | Só com botões de subir e descer, sem arrastar | agente, 29/12 |
@@ -32,6 +32,7 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
   - Conferido em 29/12, sem commit: `e2e/pagina-da-consultoria.spec.ts` e os e2e vizinhos (262 testes), em 390 e 1280 px, claro e escuro, com captura. Claro areia, contraste alto e aparelho de verdade não foram vistos. Java: as três classes de `termos` (27 testes), `FerramentasDeAjudaTest` e `ValidadorDaRespostaTest`.
 - [ ] 5. Textos de termos e privacidade: escritos com `Termos.VERSAO` 2026-12-30, junto com os do YouTube; publicar só com o ok final do Gustavo
 - [x] 6. Servidor: regras das decisões 2, 10 e 11 (mínimo para avaliar, menor só anônimo, desativado não some e o link do e-mail), V636 e a página `/retirar-avaliacao`. Commit: —
+  - Depois do texto aprovado: fotos ficam com o acesso desativado, o link retira uma ou as duas (`/consulta` e confirmação), Turnstile e 5 pedidos por e-mail em 24 h, "Retirar minha avaliação ou fotos" na página e os 6 achados da revisão de segurança. Commit: —
 
 ## Contrato das rotas
 Erro de validação é 422 com `codigo` e `fieldErrors` (exceção: `POST .../interesse`, abaixo). Recurso de outra consultoria é 404. Imagens são JPEG com `no-store`; `largura` fora de 480, 800 e 1200 é 400 `LARGURA_INVALIDA`. Acima do limite por IP, as rotas públicas dão 429 com `Retry-After`.
@@ -70,8 +71,9 @@ Com o acesso pausado por atraso ou encerrado, ler (inclusive as imagens), apagar
 ### Retirada sem login (limite por IP; vale com as chaves desligadas)
 | Rota | Resposta |
 | --- | --- |
-| `POST /publico/retirada-de-avaliacao/link` `{email}` | 202 `{mensagem}`, sempre a mesma |
-| `POST /publico/retirada-de-avaliacao` `{codigo}` | 204; link errado, vencido, trocado, usado ou de quem voltou a ter acesso: 404 |
+| `POST /publico/retirada-de-avaliacao/link` `{email, turnstileToken}` | 202 `{mensagem}`, sempre a mesma (5 envios por e-mail em 24 h); 400 `VERIFICACAO_HUMANA` |
+| `POST /publico/retirada-de-avaliacao/consulta` `{codigo}` | `{avaliacao, fotos}`; só lê |
+| `POST /publico/retirada-de-avaliacao` `{codigo, avaliacao, fotos}` | 204 e o link se gasta; 422 `RETIRADA_SEM_ESCOLHA` sem gastar; link errado, vencido, trocado, usado ou de quem voltou a ter acesso: 404 |
 
 ### Equipe
 As mesmas chaves e os mesmos 503 valem aqui.
@@ -98,12 +100,12 @@ As fotos para escolher vêm da linha do tempo que a comparação de fotos já us
 - Aviso de privacidade, antes e depois: "Só com a sua autorização, separada das demais, a consultoria pode mostrar na página pública imagens feitas com duas fotos suas e o intervalo entre elas, sem nome, data, peso ou medidas. Você escolhe se o rosto pode aparecer. Ao retirar a autorização, as imagens são apagadas na hora. Quem já viu ou salvou uma imagem pode continuar com a cópia. Disponível apenas para maiores de 18 anos." e "Só quem tem 18 anos ou mais pode autorizar as fotos; usamos a data de nascimento do cadastro para conferir."
 - Tela de autorização: "Autorizo a minha consultoria a mostrar na página pública imagens de antes e depois feitas com as minhas fotos. Posso retirar quando quiser." e "Meu rosto pode aparecer."
 - Termo de uso, para a consultoria: "Publicar apenas o que o aluno autorizou, manter verdadeiras as informações da página, não criar avaliações em nome de alunos fictícios e não pôr contato ou documento nos textos."
+- Aviso de privacidade, acesso desativado (fim de "Avaliação da consultoria."): "Se o seu acesso ao aplicativo for desativado, a avaliação e as fotos que você autorizou continuam na página pública até você retirar. Enviamos ao seu e-mail de acesso um link para retirar uma ou as duas sem entrar no aplicativo. Ele vale por 7 dias, e você pode pedir outro na própria página pública da consultoria, em 'Retirar minha avaliação ou fotos'."
+- Aviso de privacidade, "Com quem compartilhamos": "Outros alunos da mesma consultoria veem só o que está em **Comunidade e ranking**, abaixo, e, se você permitir, na avaliação e nas fotos da página pública."
 
 ## Fora do escopo
 - A lista `/publico/lojas` e as rotas de `/publico/profissionais` não mudaram.
 
 ## O que ficou para trás
-- Aluno **inativo** (não só com o acesso desativado) segue fora dos textos e não recebe o link sozinho; pode pedi-lo na página. A decidir.
-- Quem só autorizou as fotos, sem avaliar, não tem link (as fotos já ficam escondidas sem acesso).
-- Aviso de privacidade (proposta, depende do ok do Gustavo; o texto não foi mudado): ao fim de "Avaliação da consultoria", "Se o seu acesso ao aplicativo for desativado, a avaliação continua valendo e enviamos ao seu e-mail de acesso um link para você retirá-la sem entrar; ele vale por 7 dias e você pode pedir outro."
+- Aluno **inativo** (o login cai junto, sem marcar acesso desativado): texto e fotos saem da página, a nota continua na média e nenhum e-mail sai sozinho; ele pode pedir o link na página e reativar traz o conteúdo de volta. A decidir.
 - Prévia da página antes de publicar, como a do perfil profissional: não foi pedida; hoje a equipe confere em "Ver página" depois de publicar.

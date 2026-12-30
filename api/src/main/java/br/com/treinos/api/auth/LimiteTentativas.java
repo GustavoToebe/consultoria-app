@@ -29,6 +29,8 @@ import java.util.HexFormat;
 @Component
 public class LimiteTentativas {
 
+    private static final int RETIRADAS_POR_EMAIL_DIA = 5;
+
     private final ContadorBanco contador;
     private final int leiturasPorHora;
     private final Limites limites;
@@ -137,10 +139,10 @@ public class LimiteTentativas {
         porIp("retirada-avaliacao-ip", ip, limites.conviteIp());
     }
 
-    /** Links de retirada por e-mail na hora: não lança, quem chama responde igual sem enviar. */
+    /** Pedidos do link de retirada por e-mail em 24 h: não lança, quem chama responde igual sem enviar. */
     public boolean retiradaPorEmailCabe(String emailNormalizado) {
-        return contador.tentar(chave("retirada-email-hora", emailNormalizado), clock.millis(), 3_600_000L).tentativas()
-                <= limites.otpEmailHora();
+        return contador.tentar(chave("retirada-email-dia", emailNormalizado), clock.millis(), 86_400_000L).tentativas()
+                <= RETIRADAS_POR_EMAIL_DIA;
     }
 
     /** Pedido de código de login do aluno por e-mail: por IP, 429 com {@code Retry-After}. */

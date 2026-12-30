@@ -43,14 +43,6 @@ public interface AvaliacaoDaConsultoriaRepository extends JpaRepository<Avaliaca
             + "or exists (select m.id from PlanoMobilidade m where m.alunoId = a.id and m.versaoPublicada > 0))")
     boolean temPlanoPublicado(UUID alunoId);
 
-    /** Grava ou (com nulos) revoga o link de retirada; 0 = o aluno não tem avaliação. Não mexe em {@code atualizadaEm}. */
-    @Modifying
-    @Query("update AvaliacaoDaConsultoria a set a.retiradaHash = :hash, a.retiradaExpiraEm = :expiraEm where a.alunoId = :alunoId")
-    int guardarLink(UUID alunoId, String hash, Instant expiraEm);
-
-    @Query("select a.alunoId from AvaliacaoDaConsultoria a where a.retiradaHash = :hash and a.retiradaExpiraEm > :agora")
-    Optional<UUID> alunoDoLink(String hash, Instant agora);
-
     /** Todas as publicadas pelo aluno contam, com o texto escolhido ou não: a escolha da equipe não muda a nota. */
     @Query("select new br.com.treinos.api.vitrine.AvaliacaoDaConsultoriaRepository$PorNota(a.nota, count(a)) "
             + "from AvaliacaoDaConsultoria a where a.publicar = true group by a.nota")

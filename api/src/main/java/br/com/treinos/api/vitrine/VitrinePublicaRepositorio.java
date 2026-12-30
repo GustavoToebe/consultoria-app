@@ -33,6 +33,7 @@ import java.util.UUID;
  *   <li>{@link #consultoriaPublicada} e {@link #consultorias}: a página da consultoria e a lista delas, só de quem publicou a
  *       página ({@code consultoria_publicada}, uma chave à parte da loja). Projeção fechada: marca, o que a consultoria escreveu,
  *       a média das notas publicadas, o total de alunos (só se ela mostra) e a data da capa. Nada de telefone nem e-mail.</li>
+ *   <li>{@code link_de_retirada}: o hash do link de retirada é procurado sem consultoria; o resto filtra {@code consultoria_id}.</li>
  * </ul>
  * Consultoria suspensa ({@link ContaLocalRepositorio#suspensaSql}, D15) some das duas: da lista e do link direto (decisão do Gustavo,
  * 22/12/2026), com o mesmo 404 da página desligada; reativada, volta sozinha com o mesmo link.
@@ -218,7 +219,29 @@ class VitrinePublicaRepositorio {
 
     /** O link de retirada é público: primeiro se descobre a consultoria, pelo hash. Suspensa também vale: retirar vale sempre. */
     Optional<UUID> consultoriaDaRetirada(String hash) {
-        return jdbc.query("select consultoria_id from avaliacao_da_consultoria where retirada_hash = ?",
+        return jdbc.query("select consultoria_id from link_de_retirada where hash = ?",
                 (rs, n) -> rs.getObject(1, UUID.class), hash).stream().findFirst();
+    }
+
+    /** Um por aluno: o link novo invalida o anterior. */
+    void guardarLink(UUID consultoriaId, UUID alunoId, String hash, Instant expiraEm) {
+        jdbc.update("insert into link_de_retirada (consultoria_id, aluno_id, hash, expira_em) values (?, ?, ?, ?) "
+                + "on conflict (consultoria_id, aluno_id) do update set hash = excluded.hash, expira_em = excluded.expira_em",
+                consultoriaId, alunoId, hash, Timestamp.from(expiraEm));
+    }
+
+    Optional<UUID> alunoDoLink(UUID consultoriaId, String hash, Instant agora) {
+        return jdbc.query("select aluno_id from link_de_retirada where consultoria_id = ? and hash = ? and expira_em > ?",
+                (rs, n) -> rs.getObject(1, UUID.class), consultoriaId, hash, Timestamp.from(agora)).stream().findFirst();
+    }
+
+    /** Uso único: 0 = já gasto, trocado ou vencido. Em paralelo, o segundo espera o primeiro e não acha mais a linha. */
+    int gastarLink(UUID consultoriaId, String hash, Instant agora) {
+        return jdbc.update("delete from link_de_retirada where consultoria_id = ? and hash = ? and expira_em > ?",
+                consultoriaId, hash, Timestamp.from(agora));
+    }
+
+    void revogarLink(UUID consultoriaId, UUID alunoId) {
+        jdbc.update("delete from link_de_retirada where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
     }
 }
