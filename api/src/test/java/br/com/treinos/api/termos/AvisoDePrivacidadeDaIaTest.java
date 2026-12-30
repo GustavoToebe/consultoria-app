@@ -74,7 +74,8 @@ class AvisoDePrivacidadeDaIaTest {
                         "Ela não recebe a senha nem guarda o e-mail da conta do Google. Com 'Ver meus outros compromissos' ligada, o Google informa o endereço da agenda principal, que é o e-mail da conta; ele é usado só durante a consulta.",
                         "a ligação entre os itens dos dois lados, e, se a opção das outras agendas estiver ligada, a autorização de leitura e um código que identifica as agendas escolhidas, sem o nome nem os eventos delas.")
                 .contains("Se você ligar 'Ver meus outros compromissos', quando essa opção estiver liberada para a sua consultoria, lemos a lista das suas agendas do Google e os eventos das agendas suas que você escolher, só para mostrá-los a você na Agenda. Não criamos, mudamos nem apagamos nada nelas. A equipe e os alunos não veem, e esses dados não vão para inteligência artificial, propaganda nem venda. Desligar a opção ou desconectar a conta apaga esses dados do Overtraining. O uso segue a Política de Dados do Usuário dos Serviços de API do Google, inclusive os requisitos de Uso Limitado.",
-                        "salvo o que está no parágrafo seguinte a este. Quando for, ela passa a ler também a agenda \"Overtraining\".")
+                        "salvo o que está no parágrafo seguinte a este. Quando for, ela passa a ler também a agenda \"Overtraining\".",
+                        "revoga o acesso; o restante do que está na plataforma continua nela.")
                 .doesNotContain("não são lidas", "somente ela")
                 .contains("Avisos pelo WhatsApp (opcional)", "Esse histórico", "o que ainda não saiu é cancelado");
     }

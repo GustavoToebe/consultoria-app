@@ -172,7 +172,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
-| Vitrines: página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V631 a V635) | [pagina-da-consultoria.md](pagina-da-consultoria.md) | branch `vitrines-publicas` | Em andamento: servidor e telas prontos; faltam as regras de idade, dos 14 dias e do link de retirada no servidor, e o ok final dos textos | 29/12 |
+| Vitrines: página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V631 a V635) | [pagina-da-consultoria.md](pagina-da-consultoria.md) | branch `vitrines-publicas` | Em andamento: servidor, telas e textos aprovados (30/12) prontos; falta publicar | 30/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador` | Em andamento | 28/12/2026 |
 | Mensagens: o WhatsApp do treinador dentro do app (conversas, conexão própria, conversas antigas), em 7 PRs, com a chave desligada | [whatsapp-conversas.md](whatsapp-conversas.md) | branch `mensagens-servidor` | PR 1 (servidor: chave, banco e conexão) escrito, testes da área verdes; falta revisão separada (migration, tenant, webhook) e a fila de lotes | 29/12/2026 |
@@ -521,7 +521,6 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
-- **Página da consultoria (29/12/2026):** no servidor, exigir plano publicado e 14 dias para avaliar, recusar nome e iniciais de menor de idade, manter a avaliação de quem teve o acesso desativado e criar o link seguro de retirada por e-mail; textos dos termos esperam o ok final do Gustavo. Origem: [pagina-da-consultoria.md](pagina-da-consultoria.md). Próximo: executor do servidor e Gustavo.
 - Posts, parte 1 (29/12, `posts-materiais-e-estilos.md`): conferir em produção se a busca dos temas rodou (`tema_do_dia`, log "Temas do dia"). Próximo: Gustavo.
 - **Próxima atualização, sobras da revisão (28/12/2026):** (a) depois de um ciclo novo, o casamento por sequência pode trocar as linhas de semana ao mover o período (o aviso de atraso e o rascunho do aparelho vão junto; respondida não se perde); pede teste próprio; (b) sem internet, abrir pelo cartão a próxima que não é a principal mostra "Conecte-se uma vez para baixar". Próximo: coordenador.
 - **Interessados: ordem de "Aceitos" (28/12/2026):** a lista segue a ordem da fila (entrada ou reabertura), não a data do aceite; o pedido não pede outra. Origem: [interessados-crm-v3.md](interessados-crm-v3.md). Próximo: coordenador, se o Saraiva pedir.

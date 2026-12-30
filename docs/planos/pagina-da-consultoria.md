@@ -1,6 +1,6 @@
 # Página da consultoria, avaliações e antes e depois
 
-Situação: Em andamento (servidor e telas prontos; falta o aceite dos textos completos) · Onde: branch vitrines-publicas · Atualizado: 29/12/2026
+Situação: Em andamento (servidor, telas e textos aprovados prontos; falta publicar) · Onde: branch vitrines-publicas · Atualizado: 30/12/2026
 
 ## Objetivo
 A vitrine ganha a aba Consultorias ao lado de Profissionais. Cada consultoria pode publicar uma página com capa, nota dos alunos,
@@ -30,7 +30,7 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 - [x] 3. Telas do aluno (avaliar e autorizar fotos): `/aluno/avaliacao`, pela Conta; a retirada também nas telas de acesso pausado e encerrado. Commit: —
 - [x] 4. Tela do treinador (o que aparece, ordem, capa, resultados): `/treinador/vitrine/pagina-da-consultoria`. Commit: —
   - Conferido em 29/12, sem commit: `e2e/pagina-da-consultoria.spec.ts` e os e2e vizinhos (262 testes), em 390 e 1280 px, claro e escuro, com captura. Claro areia, contraste alto e aparelho de verdade não foram vistos. Java: as três classes de `termos` (27 testes), `FerramentasDeAjudaTest` e `ValidadorDaRespostaTest`.
-- [ ] 5. Textos de termos e privacidade: escritos com `Termos.VERSAO` 2026-12-30, junto com os do YouTube; publicar só com o ok final do Gustavo
+- [x] 5. Textos de termos e privacidade: aprovados pelo Gustavo em 30/12, aplicados com `Termos.VERSAO` 2026-12-30, junto com os do YouTube e do Google. Commit: —
 - [x] 6. Servidor: regras das decisões 2, 10 e 11 (mínimo para avaliar, menor só anônimo, desativado não some e o link do e-mail), V636 e a página `/retirar-avaliacao`. Commit: —
   - Depois do texto aprovado: fotos ficam com o acesso desativado, o link retira uma ou as duas (`/consulta` e confirmação), Turnstile e 5 pedidos por e-mail em 24 h, "Retirar minha avaliação ou fotos" na página e os 6 achados da revisão de segurança. Commit: —
 
