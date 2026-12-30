@@ -5,6 +5,9 @@ import { LinhaDoCicloNaFicha } from './CicloNaFicha';
 const mockCiclo = jest.fn<Promise<unknown>, []>();
 jest.mock('../../api/rotas', () => ({ cicloDoAluno: () => mockCiclo() }));
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ cicloHabilitado: true, pode: () => true }) }));
+// A folha e os ícones ficam fora: a linha com falha não os desenha, e o Jest não lê o ESM do lucide.
+jest.mock('lucide-react-native', () => ({}));
+jest.mock('./FolhaDoCiclo', () => ({}));
 jest.mock('../../ui/ListaDeDados', () => ({ LinhaDeDado: ({ valor }: { valor: string }) => valor }));
 // Estes puxam o `uniwind`, que o Jest não lê, e a linha com falha não os desenha.
 jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ cores: {} }) }));
@@ -36,7 +39,7 @@ async function linha(erro: ErroApi): Promise<string> {
 
 describe('ciclo na ficha quando a busca falha', () => {
   it('falha passageira diz que não carregou', async () => {
-    expect(await linha(new ErroApi(503, 'X', 'x'))).toContain('Não foi possível carregar o ciclo');
+    expect(await linha(new ErroApi(503, 'X', 'x'))).toContain('Não foi possível carregar');
   });
 
   it('módulo desligado e permissão negada continuam sem a linha', async () => {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AgendaPessoal, Compromisso, DiaDoResumo, OcorrenciaDeEvento, SituacaoCompromisso } from '../../api/agendaTipos';
 import type { RetornoPendente } from '../../api/inscricoesTipos';
-import type { AtualizacaoDaLista } from '../../api/tipos';
+import type { AtualizacaoDaLista, ItensGoogleAgenda } from '../../api/tipos';
 import {
   extrasDaAgenda, listarAgendasPessoais, listarAtualizacoes, listarCompromissos, listarEventos, painelTreinador, responsaveisEquipe, resumoDaAgenda, retornosPendentes,
 } from '../../api/rotas';
@@ -13,6 +13,7 @@ import {
   atualizacoesDaBusca, atualizacoesSemData, contagemDoAno, contagemPorDia, type ContagemDoDia, itensDoPeriodo, type ItemDoCalendario, janelaDaBusca, janelaNaFaixa, janelasVizinhas, mesclarItens,
   periodoDoCalendario, type PeriodoDoCalendario, retornosDaBusca, type VisaoDoCalendario,
 } from '../../dominio/agendaCalendario';
+import { marcarDoGoogle } from '../../dominio/googleAgenda';
 import { buscarDaSessao, envelhecerDaSessao, esquecerDaSessao, lerNaVersao, preCarregar, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
 import { useCarregar } from '../../ui/useCarregar';
 
@@ -85,6 +86,8 @@ export interface FiltrosDoCalendario {
   diaDoAno?: string | null;
   /** O mês folheado no mini calendário (`AAAA-MM-DD`): o ano dele também fica carregado, para os pontinhos. */
   mesDoMini?: string | null;
+  /** Os itens que estão no Google (`useItensDoGoogle`), para o ícone e para não editar o que é de lá. */
+  doGoogle?: ItensGoogleAgenda;
   /** A leitura das preferências terminou: antes disso `ocultasGravadas` é o padrão e nada que dependa dele é pedido. */
   preferenciasLidas: boolean;
 }
@@ -213,8 +216,8 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
 
   // A janela buscada é maior que o Dia e a Semana: a tela recebe só o que toca o período aberto.
   const daJanela: ItemDoCalendario[] | undefined = useMemo(() => (listaCompromissos && listaEventos && listaAtualizacoes && listaRetornos
-    ? mesclarItens({ compromissos: listaCompromissos, eventos: listaEventos, atualizacoes: listaAtualizacoes, retornos: listaRetornos, extras: listaExtras, agendas: pessoais ?? [], ocultas, coresDosResponsaveis })
-    : undefined), [listaCompromissos, listaEventos, listaAtualizacoes, listaRetornos, listaExtras, pessoais, ocultas, coresDosResponsaveis]);
+    ? marcarDoGoogle(mesclarItens({ compromissos: listaCompromissos, eventos: listaEventos, atualizacoes: listaAtualizacoes, retornos: listaRetornos, extras: listaExtras, agendas: pessoais ?? [], ocultas, coresDosResponsaveis }), f.doGoogle)
+    : undefined), [listaCompromissos, listaEventos, listaAtualizacoes, listaRetornos, listaExtras, pessoais, ocultas, coresDosResponsaveis, f.doGoogle]);
   const itens = useMemo(() => (daJanela ? itensDoPeriodo(daJanela, de, ate) : undefined), [daJanela, de, ate]);
   const semData = useMemo(() => (listaAtualizacoes ? atualizacoesSemData(listaAtualizacoes) : NADA), [listaAtualizacoes]);
   const contagem: Map<string, ContagemDoDia> | undefined = ano && diasDoResumo && listaAtualizacoes && listaRetornos
@@ -255,9 +258,9 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const pronto = ano ? contagem !== undefined : itens !== undefined;
   // Com erro numa fonte, o que chegou das outras ainda aparece (a fonte que falhou fica vazia, com a mensagem acima).
   const comFalha = erros.length > 0;
-  const itensMostrados = itens ?? (comFalha || errosDoDia.length ? itensDoPeriodo(mesclarItens({
+  const itensMostrados = itens ?? (comFalha || errosDoDia.length ? itensDoPeriodo(marcarDoGoogle(mesclarItens({
     compromissos: listaCompromissos ?? [], eventos: listaEventos ?? [], atualizacoes: listaAtualizacoes ?? [], retornos: listaRetornos ?? [], extras: listaExtras, agendas: pessoais ?? [], ocultas, coresDosResponsaveis,
-  }), de, ate) : undefined);
+  }), f.doGoogle), de, ate) : undefined);
   const contagemMostrada = contagem ?? (ano && comFalha ? contagemDoAno(diasDoResumo ?? [], listaAtualizacoes ?? [], { ocultas, semEventos: escolha.semEventos }, listaExtras, listaRetornos) : undefined);
 
   // O que fica carregado por trás: a janela anterior e a próxima (as setas) e, fora do Ano, o ano da data (trocar para o Ano).
@@ -298,7 +301,7 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
           retornos: busca ? retornosDaBusca(retornosDoPeriodo, busca) : retornosDoPeriodo,
           extras: [...extrasDoPeriodo, ...(comFeriados && !busca ? feriadosDoPeriodo(j.de, j.ate) : [])] };
       },
-      juntar: (fontes) => itensDoPeriodo(mesclarItens({ ...fontes, agendas: pessoais ?? [], ocultas, coresDosResponsaveis }), periodo.de, periodo.ate),
+      juntar: (fontes) => itensDoPeriodo(marcarDoGoogle(mesclarItens({ ...fontes, agendas: pessoais ?? [], ocultas, coresDosResponsaveis }), f.doGoogle), periodo.de, periodo.ate),
     };
   };
 

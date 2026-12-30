@@ -356,9 +356,8 @@ test('lançamento de saída: o app envia centavos e o resultado do mês acompanh
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
-  // O "Resultado do mês" chega depois e entra acima do botão: um toque dado antes se perde.
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
-  await expect(page.getByText('Nenhum lançamento')).toBeVisible();
+  // Os totais chegam depois e entram acima da lista.
+  await expect(page.getByText('Nenhuma movimentação neste período')).toBeVisible();
   await page.getByRole('button', { name: 'Novo lançamento' }).click();
   const folha = page.getByRole('dialog');
   await folha.getByLabel('Descrição').fill('Aluguel da sala');
@@ -372,9 +371,9 @@ test('lançamento de saída: o app envia centavos e o resultado do mês acompanh
   expect(envio?.corpo).toEqual({
     ...LANCAMENTO_NO_PEDIDO, data: '2026-10-19', descricao: 'Aluguel da sala', valorCentavos: 35_000, tipo: 'SAIDA', categoriaId: CATEGORIAS_PRONTAS.find((c) => c.nome === 'Aluguel')?.id,
   });
-  // Saídas avulsas: 200,00 + 350,00; resultado: 450,00 + 50,00 - 550,00.
-  await expect(page.getByText('R$ 550,00', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('-R$ 50,00', { exact: true })).toBeVisible();
+  // Os totais do Extrato acompanham: saiu 350,00 no mês.
+  await expect(page.getByText('R$ 350,00', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('−R$ 350,00').first()).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -384,7 +383,7 @@ test('lançamento: "Salvar e incluir outro" mantém a Folha aberta com tipo, dat
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+  await expect(page.getByText('Nenhuma movimentação neste período')).toBeVisible();
   await page.getByRole('button', { name: 'Novo lançamento' }).click();
   const folha = page.getByRole('dialog');
   // Fora do padrão (Saída, hoje): o que ficar para o segundo lançamento tem de ser o que a pessoa escolheu.
@@ -405,8 +404,8 @@ test('lançamento: "Salvar e incluir outro" mantém a Folha aberta com tipo, dat
   await expect(folha.getByRole('radio', { name: 'Entrada', exact: true })).toBeChecked();
   // Folha limpa não mostra erro de campo vazio antes de a pessoa tentar de novo.
   await expect(folha.getByText('Descreva o lançamento.')).toHaveCount(0);
-  // A lista e o resultado do mês já foram recarregados por trás da Folha.
-  await expect.poll(() => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/financeiro/lancamentos').length).toBeGreaterThanOrEqual(2);
+  // O Extrato já foi recarregado por trás da Folha.
+  await expect.poll(() => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/financeiro/extrato').length).toBeGreaterThanOrEqual(2);
 
   // Digitar de novo apaga o recado.
   await folha.getByLabel('Descrição').fill('Venda de boné');
@@ -435,7 +434,6 @@ test('lançamento existente não oferece "continuar incluindo": só Salvar e Exc
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
   await page.getByText('Água').first().click();
   const folha = page.getByRole('dialog');
   await expect(folha.getByRole('button', { name: 'Salvar lançamento' })).toBeVisible();

@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
 import { useId, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, G, RadialGradient, Rect, Stop, Text as SvgTexto } from 'react-native-svg';
+import Svg, { Defs, G, Path, RadialGradient, Rect, Stop, Text as SvgTexto } from 'react-native-svg';
 
-import { ajustarTexto, DESFOQUE_DA_ARTE, SOMBRA_DO_DESFOQUE, type Arte, type BrilhoDaArte, type FonteDaArte, type Retangulo, type TextoDaArte } from '../dominio/arte';
+import { ajustarTexto, DESFOQUE_DA_ARTE, SOMBRA_DO_DESFOQUE, type Arte, type BrilhoDaArte, type ElementoDaArte, type FonteDaArte, type Retangulo, type TextoDaArte } from '../dominio/arte';
 import { FAMILIA_SERIFADA, useFamiliaCarregada } from '../tema/fontesDaMarca';
 import { fontes } from '../tema/tokens';
 import { FAMILIAS } from '../ui/MarcaTitulo';
@@ -83,6 +83,9 @@ export function PreviaDaArte({ arte, largura, nome, logoUrl, aoMedirLogo, foto, 
               style={[estilos.absoluto, naTela(e.lugar)]} />
           ) : null;
         }
+        if (e.tipo === 'traco') {
+          return <Traco key={i} traco={e} largura={largura} altura={altura} proporcao={`0 0 ${arte.largura} ${arte.altura}`} />;
+        }
         const texto = ajustarTexto(e);
         return (
           <LinhasDeTexto key={i} fonte={e.fonte} cor={e.cor} brilho={e.brilho} tamanho={texto.tamanho} linhas={texto.linhas} {...ancora(e)}
@@ -108,6 +111,23 @@ function Halo({ lugar, cor, opacidade, largura, altura, proporcao }: { lugar: Re
           </RadialGradient>
         </Defs>
         <Rect x={lugar.x} y={lugar.y} width={lugar.largura} height={lugar.altura} fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  );
+}
+
+/** O mesmo caminho do arquivo (`RenderizadorDeArte.tracar`): os contornos do brilho do mais largo ao mais fino e o traço por cima. */
+function Traco({ traco, largura, altura, proporcao }: { traco: Extract<ElementoDaArte, { tipo: 'traco' }>; largura: number; altura: number; proporcao: string }) {
+  const { lugar, pontos, cor, espessura, cheio, brilho } = traco;
+  const caminho = `${pontos.map((p, i) => `${i ? 'L' : 'M'}${lugar.x + p.x} ${lugar.y + p.y}`).join(' ')}${cheio ? ' Z' : ''}`;
+  const redondo = { strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
+  return (
+    <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+      <Svg width={largura} height={altura} viewBox={proporcao}>
+        {brilho ? Array.from({ length: brilho.camadas }, (_, i) => (
+          <Path key={i} d={caminho} fill="none" stroke={brilho.cor} strokeOpacity={brilho.opacidade / 100} strokeWidth={espessura + (2 * brilho.raio * (brilho.camadas - i)) / brilho.camadas} {...redondo} />
+        )) : null}
+        <Path d={caminho} fill={cheio ? cor : 'none'} stroke={cor} strokeWidth={espessura} {...redondo} />
       </Svg>
     </View>
   );

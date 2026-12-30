@@ -45,7 +45,7 @@ public class LogoDaMarcaService {
     public byte[] png(UsuarioAutenticado eu, ArteDaLogo.Modelo modelo, ArteDaLogo.Variante variante, String nome) {
         limite.exportacaoDePost(eu.usuarioId());
         ArteDaLogo.Desenho d = ArteDaLogo.montar(modelo, variante, nome, cor());
-        return VagaDeDesenho.comVaga(() -> RenderizadorDeArte.png(d.arte(), d.semFundo()));
+        return VagaDeDesenho.comVaga(() -> RenderizadorDeArte.png(d.arte(), d.semFundo(), null));
     }
 
     /** Clara, escura, fundo transparente e quadrada. */
@@ -61,7 +61,7 @@ public class LogoDaMarcaService {
                 String[] nomes = {"logo-clara.png", "logo-escura.png", "logo-fundo-transparente.png", "logo-quadrada.png"};
                 for (int i = 0; i < nomes.length; i++) {
                     zip.putNextEntry(new ZipEntry(nomes[i]));
-                    zip.write(RenderizadorDeArte.png(desenhos.get(i).arte(), desenhos.get(i).semFundo()));
+                    zip.write(RenderizadorDeArte.png(desenhos.get(i).arte(), desenhos.get(i).semFundo(), null));
                     zip.closeEntry();
                 }
             } catch (IOException e) {

@@ -54,6 +54,9 @@ public class LancamentoFinanceiro {
     @Enumerated(EnumType.STRING)
     private FormaDePagamento forma;
     private String observacao;
+    /** O valor de antes de "Marcar como paga" com outro valor; o "Desfazer" o devolve. */
+    @Column(name = "valor_previsto_centavos")
+    private Long valorPrevistoCentavos;
     @Column(name = "comprovante_id")
     private UUID comprovanteId;
     @Column(name = "comprovante_tipo")
@@ -97,6 +100,10 @@ public class LancamentoFinanceiro {
     void preencher(Conteudo c) {
         this.tipo = c.tipo();
         this.descricao = c.descricao();
+        // Valor digitado de novo vale por si: não há mais previsto a devolver.
+        if (c.valorCentavos() != this.valorCentavos) {
+            this.valorPrevistoCentavos = null;
+        }
         this.valorCentavos = c.valorCentavos();
         this.categoriaId = c.categoriaId();
         this.categoria = c.categoria();
@@ -116,6 +123,30 @@ public class LancamentoFinanceiro {
         this.situacao = SituacaoDeLancamento.A_PAGAR;
         this.data = vencimento;
         this.vencimento = vencimento;
+        // Voltou a "a pagar" por qualquer caminho: o valor que está aqui é o previsto.
+        this.valorPrevistoCentavos = null;
+    }
+
+    /** "Marcar como paga": a data, o valor e a conta confirmados, só nesta ocorrência. */
+    void marcarPago(LocalDate em, long valor, UUID conta) {
+        if (valor != valorCentavos) {
+            this.valorPrevistoCentavos = valorCentavos;
+            this.valorCentavos = valor;
+        }
+        this.contaId = conta;
+        pago(em);
+    }
+
+    void desfazerPagamento() {
+        if (valorPrevistoCentavos != null) {
+            this.valorCentavos = valorPrevistoCentavos;
+            this.valorPrevistoCentavos = null;
+        }
+        aPagar(vencimento);
+    }
+
+    void tirarConta() {
+        this.contaId = null;
     }
 
     void pedido(UUID pedidoId) {

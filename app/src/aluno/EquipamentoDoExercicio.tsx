@@ -19,7 +19,7 @@ export function useEscolherEquipamento() {
 /**
  * Com a academia cadastrada: o equipamento do exercício, que decide quais cargas dá para montar. Vem sugerido pelo campo
  * Equipamento da biblioteca e o aluno troca; sem sugestão (máquina, por exemplo) a linha pergunta, sem travar nada: até a
- * escolha, vale a sugestão de carga de sempre. A escolha fica neste aparelho, por exercício da biblioteca.
+ * escolha, vale a sugestão de carga de sempre. A escolha vai para a conta do aluno, por exercício da biblioteca.
  */
 export function EquipamentoDoExercicio({ exercicio }: { exercicio: ExercicioPlano }) {
   const { cores, preferencias } = useTema();

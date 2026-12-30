@@ -48,10 +48,23 @@ public interface LancamentoFinanceiroRepository extends JpaRepository<Lancamento
 
     Optional<LancamentoFinanceiro> findFirstByPedidoId(UUID pedidoId);
 
+    long countByIdIn(Collection<UUID> ids);
+
     boolean existsBySerieIdAndSerieNumeroAndSituacao(UUID serieId, Integer serieNumero, SituacaoDeLancamento situacao);
 
     List<LancamentoFinanceiro> findBySerieIdAndSerieNumeroGreaterThanEqualAndSituacao(UUID serieId, Integer serieNumero,
                                                                                     SituacaoDeLancamento situacao);
+
+    /** As saídas que faltam pagar (a sem situação com data futura também), da mais antiga à mais distante. */
+    @Query("select l from LancamentoFinanceiro l where l.tipo = br.com.treinos.api.pagamentos.TipoDeLancamento.SAIDA "
+            + "and (l.situacao = br.com.treinos.api.pagamentos.SituacaoDeLancamento.A_PAGAR "
+            + "or (l.situacao is null and l.data > :hoje)) order by l.data, l.criadoEm, l.id")
+    List<LancamentoFinanceiro> saidasAPagar(LocalDate hoje);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update LancamentoFinanceiro l set l.contaId = :contaId, l.versao = l.versao + 1 "
+            + "where l.consultoriaId = :consultoriaId and l.id in :ids and l.contaId is null and l.data <= :hoje and " + REALIZADO)
+    int definirContaNosItens(UUID consultoriaId, UUID contaId, Collection<UUID> ids, LocalDate hoje);
 
     /** As linhas sem conta que já saíram ou entraram. */
     @Query("select count(l) from LancamentoFinanceiro l where l.contaId is null and l.data <= :hoje and " + REALIZADO)

@@ -7,7 +7,7 @@ import { type FaixaDaGrade, faixaDoItem, itemNaFaixa, instantesDaFaixa, itensNoH
 import type { ItemDoCalendario } from '../../dominio/agendaCalendario';
 import { alvoDoEvento, ehSerieDeEventos, explicacaoDoEscopoDoEvento, formularioDoEvento, pedidoDoEvento, textoDoErroDoCalendario } from '../../dominio/agendaEvento';
 import {
-  conflitoNaLista, escoposPermitidos, explicacaoDoEscopo, formularioDoCompromisso, horaDosMinutos, nomesPorExtenso, pedidoDoFormulario, ROTULOS_DO_ESCOPO,
+  conflitoNaLista, escoposPermitidos, explicacaoDoEscopo, horaDosMinutos, nomesPorExtenso, pedidoNoHorario, ROTULOS_DO_ESCOPO,
   SALVAR_MESMO_ASSIM, textoDoErroDaAgenda,
 } from '../../dominio/agendaPresencial';
 import { escoposDaEdicao } from '../../dominio/agendaRepeticao';
@@ -55,9 +55,7 @@ export function useMudancaDeHorario({ itens, hoje, carregados, aoAlterado }: Opc
   const [pergunta, setPergunta] = useState<Pergunta | null>(null);
 
   const gravarCompromisso = (c: Compromisso, faixa: FaixaDaGrade, o: { escopo: EscopoDaSerie; avisarAluno: boolean; aceitarConflito: boolean }) => {
-    const { pedido } = pedidoDoFormulario({
-      ...formularioDoCompromisso(c), data: dataParaTela(faixa.data), hora: horaDosMinutos(faixa.inicio), duracao: String(faixa.fim - faixa.inicio),
-    }, comObservacao, c.versao, c.linkChamada ?? '');
+    const { pedido } = pedidoNoHorario(c, { data: faixa.data, hora: horaDosMinutos(faixa.inicio), duracaoMinutos: faixa.fim - faixa.inicio }, comObservacao);
     if (!pedido) return Promise.reject<Compromisso>(new Error(SO_PELO_EDITOR));
     return alterarCompromisso(c.id, { ...pedido, avisarAluno: o.avisarAluno, aceitarConflito: o.aceitarConflito }, o.escopo);
   };
