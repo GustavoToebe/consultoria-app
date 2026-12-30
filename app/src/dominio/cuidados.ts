@@ -103,9 +103,12 @@ export function textoDaRegiao(c: Pick<Cuidado, 'regiao' | 'regiaoTexto' | 'lado'
   return outra ? `${nome} (lado ${lado})` : `${nome} ${lado}`;
 }
 
-/** O título da linha: o que foi escrito; senão o alérgeno ou o grupo; senão o tipo (a região vai à parte, `textoDaRegiao`). */
-export const tituloDoCuidado = (c: Pick<Cuidado, 'tipo' | 'oQue' | 'codigo' | 'grupoDoAlimento'>): string =>
-  c.oQue ?? (c.codigo ? rotuloDoAlergeno(c.codigo) : c.grupoDoAlimento ?? rotuloDoTipo(c.tipo));
+/**
+ * O título da linha: o nome do alimento (sempre, com ou sem detalhe); senão o que foi escrito; senão o alérgeno ou o grupo; senão
+ * o tipo (a região vai à parte, `textoDaRegiao`).
+ */
+export const tituloDoCuidado = (c: Pick<Cuidado, 'tipo' | 'nomeDoAlimento' | 'oQue' | 'codigo' | 'grupoDoAlimento'>): string =>
+  c.nomeDoAlimento ?? c.oQue ?? (c.codigo ? rotuloDoAlergeno(c.codigo) : c.grupoDoAlimento ?? rotuloDoTipo(c.tipo));
 
 // ---- Selos, período e ordem ----
 
@@ -210,6 +213,7 @@ export function analisarLiberacao(data: string, validade: string, comArquivo: bo
 // ---- Formulário ----
 
 export const LIMITE_DO_QUE = 500;
+export const LIMITE_DO_NOME_DO_ALIMENTO = 160;
 export const LIMITE_DA_REGIAO = 80;
 export const LIMITE_DA_GRAVIDADE = 80;
 export const LIMITE_DA_ORIENTACAO = 1000;
@@ -222,6 +226,8 @@ export interface FormularioDeCuidado {
   alimentoId: string | null;
   catalogoAlimentoId: string | null;
   grupoDoAlimento: string | null;
+  /** Só o escrito à mão, para o alimento que não está na lista nem na biblioteca. */
+  nomeDoAlimento: string;
   oQue: string;
   regiao: RegiaoDoCorpo | null;
   regiaoTexto: string;
@@ -238,7 +244,7 @@ export interface FormularioDeCuidado {
 }
 
 export const CUIDADO_EM_BRANCO: FormularioDeCuidado = {
-  tipo: null, codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, oQue: '', regiao: null, regiaoTexto: '',
+  tipo: null, codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, nomeDoAlimento: '', oQue: '', regiao: null, regiaoTexto: '',
   lado: null, gravidadeInformada: '', intensidade: null, inicio: '', fim: '', situacao: 'CONFIRMADO', emRecuperacao: false, nivel: null,
   orientacao: '', anotacaoInterna: '',
 };
@@ -247,6 +253,7 @@ export function formularioDoCuidado(c: Cuidado | null): FormularioDeCuidado {
   if (!c) return CUIDADO_EM_BRANCO;
   return {
     tipo: c.tipo, codigo: c.codigo, alimentoId: c.alimentoId, catalogoAlimentoId: c.catalogoAlimentoId, grupoDoAlimento: c.grupoDoAlimento,
+    nomeDoAlimento: c.alimentoId || c.catalogoAlimentoId || c.codigo || c.grupoDoAlimento ? '' : c.nomeDoAlimento ?? '',
     oQue: c.oQue ?? '', regiao: c.regiao, regiaoTexto: c.regiaoTexto ?? '', lado: c.lado, gravidadeInformada: c.gravidadeInformada ?? '',
     intensidade: c.intensidade, inicio: dataParaTela(c.inicio), fim: dataParaTela(c.fim),
     situacao: c.situacao === 'RESOLVIDO' ? 'RESOLVIDO' : 'CONFIRMADO', emRecuperacao: c.emRecuperacao, nivel: c.nivel,
@@ -261,10 +268,9 @@ export const escolherRegiao = (f: FormularioDeCuidado, regiao: RegiaoDoCorpo): F
 export type AlvoAlimentar =
   { codigo: Alergeno } | { alimentoId: string } | { catalogoAlimentoId: string } | { grupoDoAlimento: string } | null;
 
-/** Um alvo só (lista, alimento ou grupo). Saindo de um alimento, sai junto o nome que a API tinha posto em "o que é". */
+/** Um alvo só (lista, alimento ou grupo). Trocar ou tirar não mexe no que a pessoa escreveu. */
 export function escolherAlvo(f: FormularioDeCuidado, alvo: AlvoAlimentar): FormularioDeCuidado {
-  const eraAlimento = f.alimentoId !== null || f.catalogoAlimentoId !== null;
-  return { ...f, codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, ...alvo, oQue: eraAlimento ? '' : f.oQue };
+  return { ...f, codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, ...alvo };
 }
 
 export const AVISO_FIM_ANTES_DO_INICIO = 'O fim não pode ser antes do início.';
@@ -289,10 +295,14 @@ export function analisarCuidado(f: FormularioDeCuidado): AnaliseDoCuidado {
     ? { codigo: f.codigo, alimentoId: f.alimentoId, catalogoAlimentoId: f.catalogoAlimentoId, grupoDoAlimento: f.grupoDoAlimento }
     : { codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null };
   const oQue = f.oQue.trim() || null;
-  const faltaOQue = !campos.regiao && f.tipo !== 'GESTACAO_E_POS_PARTO' && !oQue && Object.values(alvo).every((v) => v === null);
+  const semAlvo = Object.values(alvo).every((v) => v === null);
+  const nomeDoAlimento = campos.alimento && semAlvo ? f.nomeDoAlimento.trim() || null : null;
+  const faltaONome = f.tipo === 'ALERGIA_ALIMENTAR' && semAlvo && !nomeDoAlimento;
+  const faltaOQue = !campos.regiao && f.tipo !== 'GESTACAO_E_POS_PARTO' && !oQue && !nomeDoAlimento && semAlvo;
   const motivo = f.tipo === null ? 'Escolha o tipo'
     : campos.regiao && regiao === null ? 'Escolha a região do corpo'
     : regiao === 'OUTRA' && !regiaoTexto ? 'Escreva qual é a região'
+    : faltaONome ? 'Escolha na lista ou escreva o nome do alimento'
     : faltaOQue ? (campos.alimento ? 'Escolha na lista ou escreva o que é' : 'Escreva o que é')
     : inicio === undefined ? 'Corrija a data de início'
     : fim === undefined || fimAntes ? 'Corrija a data de fim'
@@ -302,6 +312,7 @@ export function analisarCuidado(f: FormularioDeCuidado): AnaliseDoCuidado {
     corpo: {
       tipo: f.tipo,
       ...alvo,
+      nomeDoAlimento,
       oQue,
       regiao,
       regiaoTexto,

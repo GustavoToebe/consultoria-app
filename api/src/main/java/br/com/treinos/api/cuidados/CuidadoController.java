@@ -86,7 +86,7 @@ public class CuidadoController {
         return liberacoes.listar(alunoId);
     }
 
-    /** Multipart: {@code data}, {@code validade} e {@code arquivo}, todos opcionais, mas data ou arquivo tem de vir. */
+    /** Multipart: {@code data}, {@code validade}, {@code arquivo} e {@code pedidoId}, todos opcionais, mas data ou arquivo tem de vir. */
     @PreAuthorize(ALTERAR)
     @PostMapping(value = "/alunos/{alunoId}/liberacoes-medicas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public LiberacaoResponse registrarLiberacao(
@@ -94,8 +94,9 @@ public class CuidadoController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate validade,
             @RequestPart(name = "arquivo", required = false) MultipartFile arquivo,
+            @RequestParam(required = false) UUID pedidoId,
             @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return liberacoes.registrar(alunoId, data, validade, bytes(arquivo), eu.usuarioId());
+        return liberacoes.registrar(alunoId, data, validade, bytes(arquivo), pedidoId, eu.usuarioId());
     }
 
     @PreAuthorize(LER)

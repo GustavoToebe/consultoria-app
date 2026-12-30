@@ -1,5 +1,5 @@
 import { Camera, FileText, FileUp, Trash2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
@@ -12,6 +12,7 @@ import { tamanhoParaTela } from '../dominio/assistenteDaImportacao';
 import { analisarLiberacao, seloDaLiberacao } from '../dominio/cuidados';
 import { ANEXO_DO_EXAME, type RegraDoAnexo } from '../dominio/exames';
 import { dataParaTela } from '../dominio/formatos';
+import { novoUid } from '../dominio/uid';
 import { baixarOriginal } from '../exames/baixarOriginal';
 import { candidatoDoFile, escolherArquivos, escolherFotosDoAparelho, prepararArquivo, type ArquivoEscolhido, type Candidato } from '../exames/escolherArquivoDoExame';
 import { useTema } from '../tema/TemaProvider';
@@ -26,7 +27,7 @@ import { Divisor } from '../ui/Divisor';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { IconeBotao } from '../ui/IconeBotao';
-import { separarErros, textoDoErro } from '../ui/erros';
+import { codigoApi, separarErros, textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { Selo } from '../ui/Selo';
@@ -116,7 +117,8 @@ export function LiberacoesMedicas({ alunoId, podeAlterar }: { alunoId: string; p
       ) : null}
       {registrando && dados ? (
         <FolhaDaLiberacao alunoId={alunoId} arquivoHabilitado={dados.arquivoHabilitado} aoFechar={() => setRegistrando(false)}
-          aoSalvar={() => { setRegistrando(false); avisar('Liberação registrada.', 'sucesso'); recarregar(); }} />
+          aoSalvar={() => { setRegistrando(false); avisar('Liberação registrada.', 'sucesso'); recarregar(); }}
+          aoRecarregar={() => { setRegistrando(false); recarregar(); }} />
       ) : null}
       <PainelConfirmacao visivel={excluir !== null} titulo="Excluir esta liberação?" perigo rotuloConfirmar="Excluir liberação"
         mensagem={excluir ? `${tituloDaLiberacao(excluir)}. ${excluir.arquivoTipo ? 'O registro e o anexo são apagados.' : 'O registro é apagado.'} Isso não tem volta.` : undefined}
@@ -126,10 +128,15 @@ export function LiberacoesMedicas({ alunoId, podeAlterar }: { alunoId: string; p
 }
 
 /** Registrar liberação: data, validade e um anexo (PDF ou foto, preparado no aparelho). Sem anexo ligado na instalação, só as datas. */
-function FolhaDaLiberacao({ alunoId, arquivoHabilitado, aoFechar, aoSalvar }: {
-  alunoId: string; arquivoHabilitado: boolean; aoFechar: () => void; aoSalvar: () => void;
+function FolhaDaLiberacao({ alunoId, arquivoHabilitado, aoFechar, aoSalvar, aoRecarregar }: {
+  alunoId: string; arquivoHabilitado: boolean; aoFechar: () => void; aoSalvar: () => void; aoRecarregar: () => void;
 }) {
   const { cores } = useTema();
+  // A chave do registro: a mesma enquanto a folha estiver aberta, para o reenvio não duplicar.
+  const [pedidoId] = useState(novoUid);
+  // O arquivo pode ficar pronto depois de a folha fechar: aí a cópia é descartada na chegada.
+  const montada = useRef(true);
+  useEffect(() => { montada.current = true; return () => { montada.current = false; }; }, []);
   const [data, setData] = useState('');
   const [validade, setValidade] = useState('');
   const [anexo, setAnexo] = useState<ArquivoEscolhido | null>(null);
@@ -151,6 +158,10 @@ function FolhaDaLiberacao({ alunoId, arquivoHabilitado, aoFechar, aoSalvar }: {
     setLendo(true);
     obter().then(([c]) => (c ? prepararArquivo(c, ANEXO_DA_LIBERACAO) : null)).then(
       (pronto) => {
+        if (!montada.current) {
+          if (pronto && !('erro' in pronto)) void pronto.descartar();
+          return;
+        }
         setLendo(false);
         if (!pronto) return;
         if ('erro' in pronto) setErroDoAnexo(pronto.erro);
@@ -169,6 +180,7 @@ function FolhaDaLiberacao({ alunoId, arquivoHabilitado, aoFechar, aoSalvar }: {
         // Só o que existe: `append` de nulo enviaria o texto "null".
         if (corpo.data) dados.append('data', corpo.data);
         if (corpo.validade) dados.append('validade', corpo.validade);
+        dados.append('pedidoId', pedidoId);
         return registrarLiberacao(alunoId, dados);
       })
       .then(() => { soltar(); aoSalvar(); }, (e: unknown) => { setSalvando(false); setErro(e); });
@@ -215,7 +227,8 @@ function FolhaDaLiberacao({ alunoId, arquivoHabilitado, aoFechar, aoSalvar }: {
           )}
         </ComRotulo>
       ) : <Texto variante="suave">O envio de anexo está desligado agora. Registre pela data.</Texto>}
-      {daApi.geral ? <MensagemErro texto={daApi.geral} /> : null}
+      {daApi.geral ? <MensagemErro texto={daApi.geral}
+        acao={codigoApi(erro) === 'PEDIDO_JA_USADO' ? { rotulo: 'Descartar e recarregar', aoTocar: () => { soltar(); aoRecarregar(); } } : undefined} /> : null}
       {aviso}
     </Folha>
   );

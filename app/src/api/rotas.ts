@@ -2200,7 +2200,7 @@ export const excluirCuidado = (alunoId: string, id: string) =>
 export const listarLiberacoes = (alunoId: string) =>
   requisicao<LiberacoesDoAluno>(`/alunos/${seg(alunoId)}/liberacoes-medicas`);
 
-/** Multipart com `data`, `validade` (ISO) e `arquivo` (PDF ou JPEG, até 10 MB); data ou arquivo tem de vir. */
+/** Multipart com `data`, `validade` (ISO), `arquivo` (PDF ou JPEG, até 10 MB) e `pedidoId`; data ou arquivo tem de vir. */
 export const registrarLiberacao = (alunoId: string, dados: FormData) =>
   requisicao<LiberacaoMedica>(`/alunos/${seg(alunoId)}/liberacoes-medicas`, {
     metodo: "POST",

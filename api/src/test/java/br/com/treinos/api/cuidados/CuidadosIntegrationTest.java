@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -269,6 +270,110 @@ class CuidadosIntegrationTest extends AbstractIntegrationTest {
         api.delete(liberacoes() + "/" + id, treinador, 204);
         assertThat(MinioDeTeste.existe(chaveDoAnexo(id))).isFalse();
         assertThat(api.get(liberacoes(), treinador, 200).path("liberacoes")).hasSize(1);
+    }
+
+    private UUID alimento(String nome) throws Exception {
+        return UUID.fromString(api.post("/alimentos", treinador, corpo("nome", nome, "baseQuantidade", 100, "baseUnidade", "g",
+                "proteina", 1, "carboidrato", 1, "gordura", 1), 200).path("id").asString());
+    }
+
+    private JsonNode doAluno(String id) throws Exception {
+        for (JsonNode c : api.get(cuidados(), treinador, 200)) {
+            if (c.path("id").asString().equals(id)) {
+                return c;
+            }
+        }
+        throw new AssertionError("Cuidado não listado.");
+    }
+
+    @Test
+    void oNomeDoAlimentoDaAlergiaNuncaSome() throws Exception {
+        UUID comDetalheId = alimento("Kiwi fictício");
+        UUID semDetalheId = alimento("Banana fictícia");
+        JsonNode comDetalhe = api.post(cuidados(), treinador,
+                corpo("tipo", "ALERGIA_ALIMENTAR", "alimentoId", comDetalheId, "oQue", "detalhe ficticio"), 200);
+        JsonNode semDetalhe = api.post(cuidados(), treinador, corpo("tipo", "ALERGIA_ALIMENTAR", "alimentoId", semDetalheId), 200);
+        JsonNode daLista = api.post(cuidados(), treinador, corpo("tipo", "ALERGIA_ALIMENTAR", "codigo", "OVOS", "oQue", "urticaria ficticia"), 200);
+        JsonNode escrito = api.post(cuidados(), treinador, corpo("tipo", "ALERGIA_ALIMENTAR", "nomeDoAlimento", "Fruta inventada"), 200);
+        assertThat(comDetalhe.path("nomeDoAlimento").asString()).isEqualTo("Kiwi fictício");
+        assertThat(comDetalhe.path("oQue").asString()).isEqualTo("detalhe ficticio");
+        assertThat(semDetalhe.path("nomeDoAlimento").asString()).isEqualTo("Banana fictícia");
+        assertThat(semDetalhe.path("oQue").isNull()).isTrue();
+        assertThat(daLista.path("nomeDoAlimento").asString()).isEqualTo("Ovos");
+        assertThat(escrito.path("nomeDoAlimento").asString()).isEqualTo("Fruta inventada");
+
+        // Renomeado na biblioteca: o cuidado fica com o nome que foi registrado, também depois de editar o detalhe.
+        api.put("/alimentos/" + comDetalheId, treinador, corpo("nome", "Outro nome fictício", "baseQuantidade", 100, "baseUnidade", "g",
+                "proteina", 1, "carboidrato", 1, "gordura", 1), 200);
+        String um = comDetalhe.path("id").asString();
+        JsonNode editado = api.put(cuidados() + "/" + um, treinador, corpo("tipo", "ALERGIA_ALIMENTAR", "alimentoId", comDetalheId,
+                "oQue", "detalhe novo", "versao", comDetalhe.path("versao").asLong()), 200);
+        assertThat(editado.path("nomeDoAlimento").asString()).isEqualTo("Kiwi fictício");
+
+        // Fora da biblioteca: inativado e, depois, apagado de vez (a chave zera o vínculo).
+        api.delete("/alimentos/" + semDetalheId, treinador, 204);
+        banco.update("delete from alimento where id = ?", comDetalheId);
+        assertThat(doAluno(um).path("alimentoId").isNull()).isTrue();
+        assertThat(doAluno(um).path("nomeDoAlimento").asString()).isEqualTo("Kiwi fictício");
+        assertThat(doAluno(semDetalhe.path("id").asString()).path("nomeDoAlimento").asString()).isEqualTo("Banana fictícia");
+        // A edição do item que perdeu o vínculo leva o nome que veio na leitura.
+        JsonNode semVinculo = api.put(cuidados() + "/" + um, treinador, corpo("tipo", "ALERGIA_ALIMENTAR", "nomeDoAlimento",
+                "Kiwi fictício", "oQue", "detalhe novo", "nivel", "NAO_USAR", "versao", editado.path("versao").asLong()), 200);
+        assertThat(semVinculo.path("nomeDoAlimento").asString()).isEqualTo("Kiwi fictício");
+
+        String exportado = api.get("/alunos/" + alunoId + "/exportacao", treinador, 200).path("cuidadosDeSaude").toString();
+        assertThat(exportado).contains("Kiwi fictício", "Banana fictícia", "Ovos", "Fruta inventada", "detalhe novo");
+    }
+
+    @Test
+    void alergiaAlimentarSemONomeDoAlimentoERecusadaNaApiENoBanco() throws Exception {
+        recusa(corpo("tipo", "ALERGIA_ALIMENTAR", "oQue", "texto-digitado"), "nomeDoAlimento");
+        recusa(corpo("tipo", "ALERGIA_ALIMENTAR", "nomeDoAlimento", "  "), "nomeDoAlimento");
+        UUID id = registrar(corpo("tipo", "ALERGIA_ALIMENTAR", "codigo", "OVOS"));
+        for (String vazio : new String[] {"null", "'  '"}) {
+            assertThatThrownBy(() -> banco.update("update cuidado_saude set nome_do_alimento = " + vazio + " where id = ?", id))
+                    .hasMessageContaining("ck_cuidado_saude_nome_do_alimento");
+        }
+    }
+
+    @Test
+    void resolverComOFimApagadoDeixaSemFim() throws Exception {
+        JsonNode criado = api.post(cuidados(), treinador, corpo("tipo", "OUTRA_RESTRICAO", "oQue", "restricao ficticia",
+                "fim", LocalDate.now(Fuso.BRASILIA).toString()), 200);
+        JsonNode resolvido = api.post(cuidados() + "/" + criado.path("id").asString() + "/resolver", treinador,
+                corpo("fim", null, "versao", criado.path("versao").asLong()), 200);
+        assertThat(resolvido.path("situacao").asString()).isEqualTo("RESOLVIDO");
+        assertThat(resolvido.path("fim").isNull()).isTrue();
+    }
+
+    @Test
+    void reenviarOCadastroNaoDuplica() throws Exception {
+        Map<String, Object> corpo = lesao();
+        corpo.put("pedidoId", UUID.randomUUID());
+        UUID um = registrar(corpo);
+        assertThat(registrar(corpo)).isEqualTo(um);
+        assertThat(contar("select count(*) from cuidado_saude where aluno_id = ?", alunoId)).isOne();
+        assertThat(contar("select count(*) from cuidado_evento where cuidado_id = ?", um)).isOne();
+        assertThat(contar("select count(*) from auditoria where acao = 'CUIDADO_REGISTRADO' and entidade_id = ?", um)).isOne();
+
+        corpo.put("oQue", "outro texto ficticio");
+        assertThat(api.post(cuidados(), treinador, corpo, 409).path("codigo").asString()).isEqualTo("PEDIDO_JA_USADO");
+        assertThat(contar("select count(*) from cuidado_saude where aluno_id = ?", alunoId)).isOne();
+    }
+
+    @Test
+    void reenviarALiberacaoNaoDuplica() throws Exception {
+        String pedido = UUID.randomUUID().toString();
+        Map<String, String> campos = Map.of("data", "2026-09-10", "pedidoId", pedido);
+        String um = json.readTree(enviar(treinador, PDF, campos, 200).getResponse().getContentAsString()).path("id").asString();
+        assertThat(json.readTree(enviar(treinador, PDF, campos, 200).getResponse().getContentAsString()).path("id").asString())
+                .isEqualTo(um);
+        assertThat(contar("select count(*) from liberacao_medica where aluno_id = ?", alunoId)).isOne();
+        assertThat(contar("select count(*) from auditoria where acao = 'LIBERACAO_MEDICA_REGISTRADA' and entidade_id = ?::uuid", um)).isOne();
+
+        enviar(treinador, null, campos, 409);
+        enviar(treinador, PDF, Map.of("data", "2026-09-11", "pedidoId", pedido), 409);
+        assertThat(contar("select count(*) from liberacao_medica where aluno_id = ?", alunoId)).isOne();
     }
 
     @Test

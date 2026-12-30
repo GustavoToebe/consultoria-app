@@ -25,7 +25,8 @@ public final class CuidadoDtos {
 
     /**
      * Cadastro e edição. {@code situacao} vazia = CONFIRMADO; a equipe só usa CONFIRMADO e RESOLVIDO. Campo que não é do tipo
-     * (região em alergia, alérgeno em lesão) é ignorado. {@code versao} só na edição.
+     * (região em alergia, alérgeno em lesão) é ignorado. {@code versao} só na edição e {@code pedidoId} só no cadastro.
+     * {@code nomeDoAlimento} só vale sem item escolhido (lista, biblioteca ou grupo); com item, o nome é o dele.
      */
     public record CuidadoRequest(
             @NotNull Tipo tipo,
@@ -33,6 +34,7 @@ public final class CuidadoDtos {
             UUID alimentoId,
             UUID catalogoAlimentoId,
             @Size(max = GrupoDoAlimento.MAXIMO) String grupoDoAlimento,
+            @Size(max = 160) String nomeDoAlimento,
             @Size(max = 500) String oQue,
             Regiao regiao,
             @Size(max = 80) String regiaoTexto,
@@ -46,7 +48,8 @@ public final class CuidadoDtos {
             Nivel nivel,
             @Size(max = 1000) String orientacao,
             @Size(max = 1000) String anotacaoInterna,
-            Long versao) {
+            Long versao,
+            UUID pedidoId) {
 
         @Override
         public String toString() {
@@ -54,11 +57,11 @@ public final class CuidadoDtos {
         }
     }
 
-    /** {@code fim} vazio mantém o que já havia: nada é inventado. */
+    /** {@code fim} é o que a pessoa deixou no campo: vazio deixa o cuidado sem fim. */
     public record ResolverRequest(LocalDate fim, @NotNull Long versao) { }
 
     public record CuidadoResponse(UUID id, Tipo tipo, Alergeno codigo, UUID alimentoId, UUID catalogoAlimentoId, String grupoDoAlimento,
-                                  String oQue, Regiao regiao, String regiaoTexto, Lado lado, String gravidadeInformada,
+                                  String nomeDoAlimento, String oQue, Regiao regiao, String regiaoTexto, Lado lado, String gravidadeInformada,
                                   Integer intensidade, LocalDate inicio, LocalDate fim, Situacao situacao, boolean emRecuperacao,
                                   Nivel nivel, String orientacao, String anotacaoInterna, Origem origem, String informadoPor,
                                   Instant informadoEm, Instant confirmadoEm, int revisao, long versao) {
@@ -66,7 +69,7 @@ public final class CuidadoDtos {
         static CuidadoResponse de(CuidadoSaude c, String informadoPor) {
             DadosDoCuidado d = c.getDados();
             return new CuidadoResponse(c.getId(), d.tipo(), d.codigo(), d.alimentoId(), d.catalogoAlimentoId(), d.grupoDoAlimento(),
-                    d.oQue(), d.regiao(), d.regiaoTexto(), d.lado(), d.gravidadeInformada(), d.intensidade(), d.inicio(), d.fim(),
+                    d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(), d.lado(), d.gravidadeInformada(), d.intensidade(), d.inicio(), d.fim(),
                     d.situacao(), d.emRecuperacao(), d.nivel(), d.orientacao(), d.anotacaoInterna(), c.getOrigem(), informadoPor,
                     c.getInformadoEm(), c.getConfirmadoEm(), c.getRevisao(), c.getVersao());
         }
@@ -80,7 +83,7 @@ public final class CuidadoDtos {
     public record EventoExportado(CuidadoEvento.Tipo tipo, Instant criadoEm) { }
 
     /** Sem a anotação interna: o arquivo da exportação é o que se entrega ao aluno; ela sai à parte, só para a equipe (decisão 7). */
-    public record CuidadoExportado(UUID id, Tipo tipo, Alergeno codigo, String grupoDoAlimento, String oQue, Regiao regiao,
+    public record CuidadoExportado(UUID id, Tipo tipo, Alergeno codigo, String grupoDoAlimento, String nomeDoAlimento, String oQue, Regiao regiao,
                                    String regiaoTexto, Lado lado, String gravidadeInformada, Integer intensidade, LocalDate inicio,
                                    LocalDate fim, Situacao situacao, boolean emRecuperacao, Nivel nivel, String orientacao,
                                    Origem origem, Instant informadoEm, Instant confirmadoEm, List<EventoExportado> eventos) {

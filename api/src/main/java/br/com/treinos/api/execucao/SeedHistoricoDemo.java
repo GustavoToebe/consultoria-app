@@ -318,10 +318,10 @@ public class SeedHistoricoDemo {
         }
         if (p.lesao() != null) {
             Lesao l = p.lesao();
-            cuidados.criar(aluno, new CuidadoRequest(CuidadoSaude.Tipo.LESAO, null, null, null, null, l.descricao(), l.regiao(), null,
+            cuidados.criar(aluno, new CuidadoRequest(CuidadoSaude.Tipo.LESAO, null, null, null, null, null, l.descricao(), l.regiao(), null,
                     l.lado(), null, null, hoje.minusDays(l.inicioHaDias()), l.fimHaDias() == null ? null : hoje.minusDays(l.fimHaDias()),
                     l.fimHaDias() == null ? CuidadoSaude.Situacao.CONFIRMADO : CuidadoSaude.Situacao.RESOLVIDO, l.emRecuperacao(), null,
-                    null, l.observacao(), null), treinador);
+                    null, l.observacao(), null, null), treinador);
         }
         NavigableMap<LocalDate, BigDecimal> pesos = pesoSemanal(idx, fins.get(0).minusDays(29), hoje, fins);
         int atualizacoes = fecharPastas(idx, p, aluno, pastasIds, fins, hoje, pesos, treinador, modeloAtualizacao);

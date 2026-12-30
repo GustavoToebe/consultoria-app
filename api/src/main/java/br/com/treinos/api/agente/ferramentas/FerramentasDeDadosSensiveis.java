@@ -269,6 +269,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
             ObjectNode o = Dados.objeto();
             o.put("tipo", c.tipo().name()).put("situacao", c.situacao().name())
                     .put("nivel", c.nivel() == null ? "NAO_DEFINIDO" : c.nivel().name());
+            if (c.nomeDoAlimento() != null) o.put("nomeDoAlimento", livre(c.nomeDoAlimento()));
             if (c.oQue() != null) o.put("oQue", livre(c.oQue()));
             if (c.codigo() != null) o.put("alergeno", c.codigo().name());
             if (c.grupoDoAlimento() != null) o.put("grupoDoAlimento", livre(c.grupoDoAlimento()));

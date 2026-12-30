@@ -24,8 +24,8 @@ import { CampoData } from '../ui/Campos';
 import { Cartao } from '../ui/Cartao';
 import { Divisor } from '../ui/Divisor';
 import { Esqueleto } from '../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../ui/Estados';
-import { textoDoErro } from '../ui/erros';
+import { MensagemErro } from '../ui/Estados';
+import { codigoApi, textoDoErro } from '../ui/erros';
 import { IconeBotao } from '../ui/IconeBotao';
 import { ValorEmTexto } from '../ui/ListaDeDados';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
@@ -88,15 +88,13 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
 
   return (
     <Cartao titulo="Cuidados de saúde" descricao={contagem ?? undefined} style={esticar ? estilos.esticar : undefined}
-      // No vazio, o Cadastrar é o do próprio estado: um só na tela.
-      acoes={podeAlterar && contagem ? <Botao {...cadastrar} rotuloAcessivel="Cadastrar cuidado de saúde" /> : undefined}>
+      // No vazio é o único "Cadastrar" do cartão e mantém o nome curto.
+      acoes={podeAlterar && dados ? <Botao {...cadastrar} rotuloAcessivel={contagem ? 'Cadastrar cuidado de saúde' : undefined} /> : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {erroExcluir ? <MensagemErro texto={textoDoErro(erroExcluir)} /> : null}
       {!dados && carregando ? <Esqueleto cartoes={1} texto="Carregando cuidados de saúde" /> : null}
-      {dados && !contagem ? (
-        <Vazio titulo="Nenhum cuidado cadastrado" Icone={HeartPulse} acao={podeAlterar ? cadastrar : undefined}
-          texto="Alergias, lesões, dores, medicamentos e outras restrições do aluno ficam aqui, só para a equipe." />
-      ) : null}
+      {/* Vazio em uma linha (30/12): o bloco alto desequilibrava as colunas da ficha. */}
+      {dados && !contagem ? <Texto variante="suave">Nenhum cuidado cadastrado</Texto> : null}
       {emAberto.length > 0 ? <TabelaDeCuidados rotulo="Cuidados de saúde" cuidados={emAberto} {...acoes} /> : null}
       {contagem && emAberto.length === 0 ? <Texto variante="suave">Nenhum cuidado ativo.</Texto> : null}
       {resolvidos.length > 0 ? (
@@ -111,7 +109,8 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
           aoRecarregar={() => { fechar(); recarregar(); }} aoSalvar={() => pronto(aberto.cuidado ? 'Cuidado salvo.' : 'Cuidado cadastrado.')} />
       ) : null}
       {aberto?.tipo === 'resolver' ? (
-        <PainelResolver alunoId={alunoId} cuidado={aberto.cuidado} aoFechar={fechar} aoResolver={() => pronto('Marcado como resolvido.')} />
+        <PainelResolver alunoId={alunoId} cuidado={aberto.cuidado} aoFechar={fechar} aoResolver={() => pronto('Marcado como resolvido.')}
+          aoRecarregar={() => { fechar(); recarregar(); }} />
       ) : null}
       <PainelConfirmacao visivel={aberto?.tipo === 'excluir'} titulo="Excluir este cuidado?" perigo rotuloConfirmar="Excluir cuidado"
         mensagem={aberto?.tipo === 'excluir' ? `${nomeCompleto(aberto.cuidado)}. O registro sai da ficha e não volta.${aberto.cuidado.situacao === 'RESOLVIDO' ? '' : ' Se já passou, use “Marcar como resolvido”.'}` : undefined}
@@ -125,11 +124,13 @@ function nomeCompleto(c: Cuidado): string {
   return [tituloDoCuidado(c), textoDaRegiao(c)].filter(Boolean).join(', ');
 }
 
-/** A linha suave embaixo do título: o tipo, a região, o alérgeno ou o grupo (quando o título é outro), a intensidade e a gravidade. */
+/** A linha suave embaixo do título: o tipo, a região, o alérgeno ou o grupo (quando o título é outro), o detalhe do alimento, a intensidade e a gravidade. */
 function detalheDoCuidado(c: Cuidado): string {
   const titulo = tituloDoCuidado(c);
   return [
     rotuloDoTipo(c.tipo), textoDaRegiao(c), c.codigo ? rotuloDoAlergeno(c.codigo) : c.grupoDoAlimento,
+    // Com o nome do alimento no título, o detalhe vem aqui.
+    c.nomeDoAlimento ? c.oQue : null,
     c.intensidade === null ? null : `intensidade ${c.intensidade} de 10`, c.gravidadeInformada ? `gravidade informada: ${c.gravidadeInformada}` : null,
   ].filter((t) => t && t !== titulo).join(' · ');
 }
@@ -233,7 +234,9 @@ function MaisAcoes({ cuidado, podeAlterar, aoEditar, aoResolver, aoExcluir }: { 
 }
 
 /** "Marcar como resolvido": só pergunta o fim (sugere o já gravado ou hoje; apagado, fica sem fim). O erro aparece aqui dentro. */
-function PainelResolver({ alunoId, cuidado, aoFechar, aoResolver }: { alunoId: string; cuidado: Cuidado; aoFechar: () => void; aoResolver: () => void }) {
+function PainelResolver({ alunoId, cuidado, aoFechar, aoResolver, aoRecarregar }: {
+  alunoId: string; cuidado: Cuidado; aoFechar: () => void; aoResolver: () => void; aoRecarregar: () => void;
+}) {
   const hoje = () => dataParaTela(hojeEmBrasilia());
   const [fim, setFim] = useState(() => dataParaTela(cuidado.fim) || hoje());
   const [enviando, setEnviando] = useState(false);
@@ -251,7 +254,8 @@ function PainelResolver({ alunoId, cuidado, aoFechar, aoResolver }: { alunoId: s
       carregando={enviando} desabilitado={lido === undefined || !!erroDoFim} motivo="Corrija a data de fim" aoConfirmar={resolver} aoCancelar={aoFechar}>
       <CampoData rotulo="Fim (opcional)" nome="Fim do cuidado" regra="REGISTRO" valor={fim} aoMudar={setFim} erro={erroDoFim}
         acaoExtra={<AtalhoDeData rotulo="Usar hoje" rotuloAcessivel="Usar hoje no Fim" aoTocar={() => setFim(hoje())} />} />
-      {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+      {erro ? <MensagemErro texto={textoDoErro(erro)}
+        acao={codigoApi(erro) === 'CONFLITO_EDICAO' ? { rotulo: 'Descartar e recarregar', aoTocar: aoRecarregar } : undefined} /> : null}
     </PainelConfirmacao>
   );
 }

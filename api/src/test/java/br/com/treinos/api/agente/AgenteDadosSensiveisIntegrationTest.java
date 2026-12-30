@@ -302,6 +302,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(dados.path("total").asInt()).isEqualTo(21);
         assertThat(dados.path("cuidados")).hasSize(20);
         assertThat(dados.path("cuidados").get(0).path("alergeno").asString()).isEqualTo("AMENDOIM");
+        assertThat(dados.path("cuidados").get(0).path("nomeDoAlimento").asString()).isEqualTo("Amendoim");
         assertThat(dados.path("cortado").asBoolean()).isTrue();
     }
 

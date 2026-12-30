@@ -4,7 +4,6 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
-import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -88,12 +87,22 @@ public class CuidadoService {
         return lidos;
     }
 
+    /** O reenvio do mesmo {@code pedidoId} devolve o já gravado; com outro conteúdo é 409, para nada se perder em silêncio. */
     @Transactional
-    @Auditar(acao = "CUIDADO_REGISTRADO", entidade = "CUIDADO", resumo = "Registrou um cuidado de saúde.")
     public CuidadoResponse criar(UUID alunoId, CuidadoRequest r, UUID usuarioId) {
-        exigirAlunoParaGravar(alunoId);
-        CuidadoSaude c = cuidados.saveAndFlush(new CuidadoSaude(alunoId, dados(r), usuarioId, Instant.now()));
+        exigirAlunoParaGravar(alunoId); // a trava do aluno põe os reenvios em fila
+        CuidadoSaude feito = r.pedidoId() == null ? null : cuidados.findByAlunoIdAndPedidoId(alunoId, r.pedidoId()).orElse(null);
+        DadosDoCuidado novos = dados(r, feito == null ? null : feito.getDados());
+        if (feito != null) {
+            if (!novos.equals(feito.getDados())) {
+                throw new ConflictException("Este cadastro já foi salvo com outros dados. Recarregue para ver o que ficou gravado.",
+                        "PEDIDO_JA_USADO");
+            }
+            return resposta(feito);
+        }
+        CuidadoSaude c = cuidados.saveAndFlush(new CuidadoSaude(alunoId, novos, usuarioId, Instant.now(), r.pedidoId()));
         eventos.save(new CuidadoEvento(c.getId(), CuidadoEvento.Tipo.INFORMADO, usuarioId));
+        auditoria.registrarEvento("CUIDADO_REGISTRADO", "CUIDADO", c.getId(), "Registrou um cuidado de saúde.");
         return resposta(c);
     }
 
@@ -102,7 +111,7 @@ public class CuidadoService {
         exigirAlunoParaGravar(alunoId);
         CuidadoSaude c = buscar(alunoId, id);
         exigirVersao(c, r.versao());
-        DadosDoCuidado novos = dados(r);
+        DadosDoCuidado novos = dados(r, c.getDados());
         if (novos.equals(c.getDados())) {
             return resposta(c);
         }
@@ -140,7 +149,7 @@ public class CuidadoService {
                         Collectors.mapping(e -> new EventoExportado(e.getTipo(), e.getCriadoEm()), Collectors.toList())));
         return doAluno.stream().map(c -> {
             DadosDoCuidado d = c.getDados();
-            return new CuidadoExportado(c.getId(), d.tipo(), d.codigo(), d.grupoDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(),
+            return new CuidadoExportado(c.getId(), d.tipo(), d.codigo(), d.grupoDoAlimento(), d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(),
                     d.lado(), d.gravidadeInformada(), d.intensidade(), d.inicio(), d.fim(), d.situacao(), d.emRecuperacao(), d.nivel(),
                     d.orientacao(), c.getOrigem(), c.getInformadoEm(), c.getConfirmadoEm(),
                     porCuidado.getOrDefault(c.getId(), List.of()));
@@ -156,7 +165,7 @@ public class CuidadoService {
                 .filter(c -> c.getDados().anotacaoInterna() != null && !c.getDados().anotacaoInterna().isBlank())
                 .map(c -> {
                     DadosDoCuidado d = c.getDados();
-                    String titulo = d.oQue() != null ? d.oQue() : d.codigo() != null ? d.codigo().rotulo()
+                    String titulo = d.nomeDoAlimento() != null ? d.nomeDoAlimento() : d.oQue() != null ? d.oQue() : d.codigo() != null ? d.codigo().rotulo()
                             : d.grupoDoAlimento() != null ? d.grupoDoAlimento() : d.tipo().rotulo();
                     return new AnotacaoInterna(c.getId(), d.tipo(), titulo, d.situacao(), d.anotacaoInterna());
                 }).toList();
@@ -178,7 +187,7 @@ public class CuidadoService {
     }
 
     /** O pedido limpo: o que não é do tipo sai, o que falta é recusado. A mensagem nunca repete o que foi digitado. */
-    private DadosDoCuidado dados(CuidadoRequest r) {
+    private DadosDoCuidado dados(CuidadoRequest r, DadosDoCuidado atual) {
         Tipo tipo = r.tipo();
         boolean alimentar = tipo == Tipo.ALERGIA_ALIMENTAR || tipo == Tipo.INTOLERANCIA;
         boolean noCorpo = tipo == Tipo.LESAO || tipo == Tipo.DOR;
@@ -204,26 +213,42 @@ public class CuidadoService {
         if (alvos > 1) {
             throw invalido("codigo", "Escolha um só: um item da lista, um alimento ou um grupo.");
         }
-        if (oQue == null && alvos == 0 && !noCorpo && tipo != Tipo.GESTACAO_E_POS_PARTO) {
+        // O nome do alimento fica no cuidado, à parte do detalhe: se o item sair da biblioteca, o registro continua legível.
+        String nome = !alimentar ? null : nomeDoAlimento(r, atual, codigo, alimentoId, catalogoId, grupo);
+        if (tipo == Tipo.ALERGIA_ALIMENTAR && nome == null) {
+            throw invalido("nomeDoAlimento", "Informe o nome do alimento.");
+        }
+        if (nome == null && oQue == null && alvos == 0 && !noCorpo && tipo != Tipo.GESTACAO_E_POS_PARTO) {
             throw invalido("oQue", "Escreva o que é.");
         }
-        // O nome do alimento fica no cuidado: se o item sair da biblioteca, o registro continua legível.
-        if (alimentoId != null) {
-            String nome = alimentos.findById(alimentoId).map(Alimento::getNome)
-                    .orElseThrow(() -> new NaoEncontradoException("Alimento não encontrado."));
-            oQue = oQue == null ? nome : oQue;
-        }
-        if (catalogoId != null) {
-            String nome = catalogo.findById(catalogoId).map(CatalogoAlimento::getNome)
-                    .orElseThrow(() -> new NaoEncontradoException("Alimento não encontrado."));
-            oQue = oQue == null ? nome : oQue;
-        }
-        DadosDoCuidado dados = new DadosDoCuidado(tipo, codigo, alimentoId, catalogoId, grupo, oQue, regiao, regiaoTexto, lado,
+        DadosDoCuidado dados = new DadosDoCuidado(tipo, codigo, alimentoId, catalogoId, grupo, nome, oQue, regiao, regiaoTexto, lado,
                 Buscas.opcional(r.gravidadeInformada()), tipo == Tipo.DOR ? r.intensidade() : null, r.inicio(), r.fim(), situacao,
                 tipo == Tipo.LESAO && situacao == Situacao.CONFIRMADO && Boolean.TRUE.equals(r.emRecuperacao()), r.nivel(), Buscas.opcional(r.orientacao()),
                 Buscas.opcional(r.anotacaoInterna()));
         exigirDatas(dados);
         return dados;
+    }
+
+    /**
+     * O nome do item escolhido; sem item, o escrito. Mantido o mesmo item, fica o nome já gravado (renomear na biblioteca não
+     * reescreve o registro).
+     */
+    private String nomeDoAlimento(CuidadoRequest r, DadosDoCuidado atual, CuidadoSaude.Alergeno codigo, UUID alimentoId,
+                                  UUID catalogoId, String grupo) {
+        if (alimentoId != null) {
+            return atual != null && alimentoId.equals(atual.alimentoId()) ? atual.nomeDoAlimento()
+                    : alimentos.findById(alimentoId).map(Alimento::getNome)
+                            .orElseThrow(() -> new NaoEncontradoException("Alimento não encontrado."));
+        }
+        if (catalogoId != null) {
+            return atual != null && catalogoId.equals(atual.catalogoAlimentoId()) ? atual.nomeDoAlimento()
+                    : catalogo.findById(catalogoId).map(CatalogoAlimento::getNome)
+                            .orElseThrow(() -> new NaoEncontradoException("Alimento não encontrado."));
+        }
+        if (codigo != null) {
+            return codigo.rotulo();
+        }
+        return grupo != null ? grupo : Buscas.opcional(r.nomeDoAlimento());
     }
 
     private static void exigirDatas(DadosDoCuidado d) {

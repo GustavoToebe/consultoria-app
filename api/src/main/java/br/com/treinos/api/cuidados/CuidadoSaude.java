@@ -104,11 +104,16 @@ public class CuidadoSaude {
     @Version
     private long versao;
 
+    /** A chave do cadastro, nascida no aparelho: o reenvio não duplica. */
+    @Column(name = "id_no_aparelho", updatable = false)
+    private UUID pedidoId;
+
     protected CuidadoSaude() {
     }
 
     /** Registrado pela equipe: já nasce confirmado por quem registrou. */
-    public CuidadoSaude(UUID alunoId, DadosDoCuidado dados, UUID usuarioId, Instant agora) {
+    public CuidadoSaude(UUID alunoId, DadosDoCuidado dados, UUID usuarioId, Instant agora, UUID pedidoId) {
+        this.pedidoId = pedidoId;
         this.alunoId = alunoId;
         this.dados = dados;
         this.origem = Origem.FICHA;

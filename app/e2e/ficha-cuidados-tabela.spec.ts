@@ -132,6 +132,39 @@ for (const largura of [390, 1280]) {
   });
 }
 
+test('alergia: o nome do alimento aparece com e sem detalhe', async ({ page }) => {
+  await abrirCuidados(page, {
+    largura: 390, cuidados: [
+      cuidado('a1', { tipo: 'ALERGIA_ALIMENTAR', regiao: null, nomeDoAlimento: 'Kiwi fictício', oQue: 'coceira na boca' }),
+      cuidado('a2', { tipo: 'ALERGIA_ALIMENTAR', regiao: null, nomeDoAlimento: 'Banana fictícia' }),
+    ],
+  });
+  await expect(page.getByText('Kiwi fictício', { exact: true })).toBeVisible();
+  await expect(page.getByText('Alergia alimentar · coceira na boca', { exact: true })).toBeVisible();
+  await expect(page.getByText('Banana fictícia', { exact: true })).toBeVisible();
+});
+
+test('marcar como resolvido: Fim apagado vai sem fim, e o 409 oferece descartar e recarregar', async ({ page }) => {
+  const { pedidos, errosDaPagina } = await abrirCuidados(page, {
+    largura: 1280, cuidados: [TENDINITE], rotas: {
+      [`POST /alunos/${ID}/cuidados/{id}/resolver`]: erroApi(409, 'Outra pessoa alterou este registro. Recarregue para ver a versão atual.', 'CONFLITO_EDICAO'),
+    },
+  });
+  await page.getByRole('button', { name: 'Mais ações: Tendinite, Ombro direito' }).click();
+  await page.getByRole('button', { name: 'Marcar como resolvido' }).click();
+  const resolver = page.getByRole('alertdialog', { name: 'Marcar como resolvido?' });
+  await resolver.getByLabel('Fim (opcional)').fill('');
+  await resolver.getByRole('button', { name: 'Marcar como resolvido' }).click();
+  await expect(resolver.getByText(/^Outra pessoa alterou este registro/)).toBeVisible();
+  expect(pedidos.filter((p) => p.caminho.endsWith('/resolver')).map((p) => p.corpo)).toEqual([{ fim: null, versao: 1 }]);
+  const leituras = () => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === `/alunos/${ID}/cuidados`).length;
+  const antes = leituras();
+  await resolver.getByRole('button', { name: 'Descartar e recarregar' }).click();
+  await expect(resolver).toHaveCount(0);
+  await expect.poll(leituras).toBeGreaterThan(antes);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('sem alterar dado sensível, e no aluno anonimizado: só leitura; "Definir nível" vira selo', async ({ page }) => {
   await abrirCuidados(page, { largura: 1280, cuidados: TODOS, permissoes: PERMISSOES_TREINADOR.filter((p) => p !== 'ALUNO_SENSIVEL_ALTERAR') });
   const soLeitura = async () => {

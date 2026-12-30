@@ -23,6 +23,7 @@ public record DadosDoCuidado(
         @Column(name = "alimento_id") UUID alimentoId,
         @Column(name = "catalogo_alimento_id") UUID catalogoAlimentoId,
         @Column(name = "grupo_do_alimento") String grupoDoAlimento,
+        @Column(name = "nome_do_alimento") String nomeDoAlimento,
         @Column(name = "o_que") String oQue,
         @Enumerated(EnumType.STRING) Regiao regiao,
         @Column(name = "regiao_texto") String regiaoTexto,
@@ -41,14 +42,14 @@ public record DadosDoCuidado(
     boolean mesmoAlerta(DadosDoCuidado o) {
         return tipo == o.tipo && codigo == o.codigo && Objects.equals(alimentoId, o.alimentoId)
                 && Objects.equals(catalogoAlimentoId, o.catalogoAlimentoId) && Objects.equals(grupoDoAlimento, o.grupoDoAlimento)
+                && Objects.equals(nomeDoAlimento, o.nomeDoAlimento)
                 && regiao == o.regiao && Objects.equals(regiaoTexto, o.regiaoTexto) && lado == o.lado && nivel == o.nivel
                 && situacao == o.situacao;
     }
 
     DadosDoCuidado resolvido(LocalDate novoFim) {
-        return new DadosDoCuidado(tipo, codigo, alimentoId, catalogoAlimentoId, grupoDoAlimento, oQue, regiao, regiaoTexto, lado,
-                gravidadeInformada, intensidade, inicio, novoFim != null ? novoFim : fim, Situacao.RESOLVIDO, false, nivel, orientacao,
-                anotacaoInterna);
+        return new DadosDoCuidado(tipo, codigo, alimentoId, catalogoAlimentoId, grupoDoAlimento, nomeDoAlimento, oQue, regiao, regiaoTexto,
+                lado, gravidadeInformada, intensidade, inicio, novoFim, Situacao.RESOLVIDO, false, nivel, orientacao, anotacaoInterna);
     }
 
     @Override

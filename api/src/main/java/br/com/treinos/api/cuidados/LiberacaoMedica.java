@@ -41,11 +41,16 @@ public class LiberacaoMedica {
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
 
+    /** A chave do registro, nascida no aparelho: o reenvio não duplica. */
+    @Column(name = "id_no_aparelho", updatable = false)
+    private UUID pedidoId;
+
     protected LiberacaoMedica() {
     }
 
     public LiberacaoMedica(UUID id, UUID alunoId, LocalDate data, LocalDate validade, String arquivoTipo, Integer arquivoTamanho,
-                           UUID registradoPor) {
+                           UUID registradoPor, UUID pedidoId) {
+        this.pedidoId = pedidoId;
         this.id = id;
         this.alunoId = alunoId;
         this.data = data;
@@ -70,6 +75,10 @@ public class LiberacaoMedica {
 
     public String getArquivoTipo() {
         return arquivoTipo;
+    }
+
+    public Integer getArquivoTamanho() {
+        return arquivoTamanho;
     }
 
     public UUID getRegistradoPor() {

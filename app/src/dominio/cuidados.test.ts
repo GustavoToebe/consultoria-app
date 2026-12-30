@@ -6,7 +6,7 @@ import {
 } from './cuidados';
 
 const cuidado = (id: string, c: Partial<Cuidado> = {}): Cuidado => ({
-  id, tipo: 'LESAO', codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, oQue: null, regiao: 'JOELHO',
+  id, tipo: 'LESAO', codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, oQue: null, nomeDoAlimento: null, regiao: 'JOELHO',
   regiaoTexto: null, lado: null, gravidadeInformada: null, intensidade: null, inicio: null, fim: null, situacao: 'CONFIRMADO',
   emRecuperacao: false, nivel: null, orientacao: null, anotacaoInterna: null, origem: 'FICHA', informadoPor: 'Pessoa fictícia',
   informadoEm: '2026-12-01T10:00:00Z', confirmadoEm: '2026-12-01T10:00:00Z', revisao: 1, versao: 0, ...c,
@@ -154,8 +154,18 @@ describe('formulário', () => {
     expect(escolherRegiao(lesao, 'LOMBAR').lado).toBeNull();
     expect(escolherRegiao(lesao, 'JOELHO').lado).toBe('DIREITO');
     const comAlimento = { ...CUIDADO_EM_BRANCO, alimentoId: 'a', oQue: 'Alimento fictício' };
-    expect(escolherAlvo(comAlimento, { codigo: 'SOJA' })).toMatchObject({ codigo: 'SOJA', alimentoId: null, oQue: '' });
+    // Regra do dono (30/12): trocar ou tirar o alimento não apaga o detalhe escrito.
+    expect(escolherAlvo(comAlimento, { codigo: 'SOJA' })).toMatchObject({ codigo: 'SOJA', alimentoId: null, oQue: 'Alimento fictício' });
     expect(escolherAlvo({ ...CUIDADO_EM_BRANCO, oQue: 'Escrito' }, { codigo: 'SOJA' }).oQue).toBe('Escrito');
+  });
+
+  it('o nome do alimento é o título, com o detalhe à parte, e alergia alimentar sem nome não salva', () => {
+    expect(tituloDoCuidado(cuidado('1', { tipo: 'ALERGIA_ALIMENTAR', nomeDoAlimento: 'Kiwi fictício', oQue: 'coceira' }))).toBe('Kiwi fictício');
+    const alergia = { ...CUIDADO_EM_BRANCO, tipo: 'ALERGIA_ALIMENTAR' as const, oQue: 'coceira' };
+    expect(analisarCuidado(alergia)).toMatchObject({ corpo: null, motivo: 'Escolha na lista ou escreva o nome do alimento' });
+    expect(analisarCuidado({ ...alergia, nomeDoAlimento: ' Kiwi fictício ' }).corpo).toMatchObject({ nomeDoAlimento: 'Kiwi fictício', oQue: 'coceira' });
+    // Com alvo, quem dá o nome é o servidor.
+    expect(analisarCuidado({ ...alergia, codigo: 'OVOS', nomeDoAlimento: 'sobra' }).corpo).toMatchObject({ nomeDoAlimento: null });
   });
 
   it('abre o gravado e sabe se mudou', () => {

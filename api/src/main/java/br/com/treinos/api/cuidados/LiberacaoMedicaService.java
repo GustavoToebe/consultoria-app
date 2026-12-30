@@ -1,6 +1,7 @@
 package br.com.treinos.api.cuidados;
 
 import br.com.plataforma.comum.web.ApiError;
+import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -21,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -64,14 +66,22 @@ public class LiberacaoMedicaService {
         return liberacoes.doAluno(alunoId).stream().map(this::resposta).toList();
     }
 
-    /** {@code arquivo} nulo = sem anexo, e então a data é obrigatória. */
-    public LiberacaoResponse registrar(UUID alunoId, LocalDate data, LocalDate validade, byte[] arquivo, UUID usuarioId) {
+    /**
+     * {@code arquivo} nulo = sem anexo, e então a data é obrigatória. O reenvio do mesmo {@code pedidoId} devolve a já registrada,
+     * sem gravar outro anexo.
+     */
+    public LiberacaoResponse registrar(UUID alunoId, LocalDate data, LocalDate validade, byte[] arquivo, UUID pedidoId, UUID usuarioId) {
         exigirDatas(data, validade, arquivo != null);
         UUID id = UUID.randomUUID();
         if (arquivo == null) {
             return transacao.execute(t -> {
                 exigirAlunoParaGravar(alunoId);
-                return gravar(new LiberacaoMedica(id, alunoId, data, validade, null, null, usuarioId));
+                LiberacaoResponse feita = jaFeita(alunoId, pedidoId, data, validade, null, null);
+                if (feita != null) {
+                    return feita;
+                }
+                exigirTeto(alunoId);
+                return gravar(new LiberacaoMedica(id, alunoId, data, validade, null, null, usuarioId, pedidoId));
             });
         }
         if (arquivo.length > RegrasDoExame.ARQUIVO_BYTES_MAXIMO) {
@@ -86,27 +96,59 @@ public class LiberacaoMedicaService {
             throw LiberacaoException.arquivoIndisponivel();
         }
         String extensao = RegrasDoExame.extensao(tipo);
-        UUID consultoriaId = transacao.execute(t -> {
+        UUID consultoriaId = TenantContext.get();
+        LiberacaoResponse anterior = transacao.execute(t -> {
             UUID consultoria = exigirAlunoParaGravar(alunoId);
-            arquivos.reservar(consultoria, id);
-            return consultoria;
+            LiberacaoResponse feita = jaFeita(alunoId, pedidoId, data, validade, tipo, bytes.length);
+            if (feita == null) {
+                exigirTeto(alunoId);
+                arquivos.reservar(consultoria, id);
+            }
+            return feita;
         });
+        if (anterior != null) {
+            return anterior;
+        }
         try {
             arquivos.gravar(consultoriaId, id, extensao, bytes);
         } catch (RuntimeException falha) {
             throw LiberacaoException.arquivoIndisponivel();
         }
         try {
-            return transacao.execute(t -> {
+            LiberacaoResponse resposta = transacao.execute(t -> {
                 exigirAlunoParaGravar(alunoId); // confere de novo: entre a reserva e aqui o aluno pode ter sido anonimizado
-                LiberacaoResponse feita = gravar(new LiberacaoMedica(id, alunoId, data, validade, tipo, bytes.length, usuarioId));
+                LiberacaoResponse outra = jaFeita(alunoId, pedidoId, data, validade, tipo, bytes.length);
+                if (outra != null) {
+                    return outra;
+                }
+                exigirTeto(alunoId);
+                LiberacaoResponse feita = gravar(new LiberacaoMedica(id, alunoId, data, validade, tipo, bytes.length, usuarioId, pedidoId));
                 arquivos.confirmar(consultoriaId, id);
                 return feita;
             });
+            if (!resposta.id().equals(id)) {
+                arquivos.apagarExtensao(consultoriaId, id, extensao); // outro envio do mesmo pedido chegou primeiro
+            }
+            return resposta;
         } catch (RuntimeException falha) {
             arquivos.apagarExtensao(consultoriaId, id, extensao);
             throw falha;
         }
+    }
+
+    /** A registrada por este pedido, ou {@code null}. O mesmo pedido com outro conteúdo é 409. */
+    private LiberacaoResponse jaFeita(UUID alunoId, UUID pedidoId, LocalDate data, LocalDate validade, String tipo, Integer tamanho) {
+        if (pedidoId == null) {
+            return null;
+        }
+        return liberacoes.findByAlunoIdAndPedidoId(alunoId, pedidoId).map(l -> {
+            if (!Objects.equals(l.getData(), data) || !Objects.equals(l.getValidade(), validade)
+                    || !Objects.equals(l.getArquivoTipo(), tipo) || !Objects.equals(l.getArquivoTamanho(), tamanho)) {
+                throw new ConflictException("Este registro já foi salvo com outros dados. Recarregue para ver o que ficou gravado.",
+                        "PEDIDO_JA_USADO");
+            }
+            return resposta(l);
+        }).orElse(null);
     }
 
     /** O anexo para baixar; 404 se a liberação não é deste aluno ou não tem anexo. */
@@ -184,14 +226,18 @@ public class LiberacaoMedicaService {
                 .orElseThrow(() -> new NaoEncontradoException("Liberação médica não encontrada."));
     }
 
-    /** Trava o aluno, confere o teto (o mesmo dos exames) e devolve a consultoria dele (sempre do banco). */
+    /** Trava o aluno e devolve a consultoria dele (sempre do banco). */
     private UUID exigirAlunoParaGravar(UUID alunoId) {
         var aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         AlunoService.exigirNaoAnonimizado(aluno);
+        return aluno.getConsultoriaId();
+    }
+
+    /** O mesmo teto dos exames. */
+    private void exigirTeto(UUID alunoId) {
         if (liberacoes.countByAlunoId(alunoId) >= RegrasDoExame.EXAMES_POR_ALUNO) {
             throw LiberacaoException.limite();
         }
-        return aluno.getConsultoriaId();
     }
 
     /** O anexo lido do bucket (classe, não record: o Error Prone recusa array em record). */

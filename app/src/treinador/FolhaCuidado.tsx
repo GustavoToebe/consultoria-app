@@ -8,11 +8,12 @@ import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group';
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import {
   alergenosDoTipo, analisarCuidado, camposDoTipo, colunasDaGrade, cuidadoAlterado, escolherAlvo, escolherRegiao, formularioDoCuidado, LADOS,
-  LIMITE_DA_ANOTACAO, LIMITE_DA_GRAVIDADE, LIMITE_DA_ORIENTACAO, LIMITE_DA_REGIAO, LIMITE_DO_QUE, NIVEIS, nivelEfetivo, REGIOES, temLado, TIPOS,
+  LIMITE_DA_ANOTACAO, LIMITE_DA_GRAVIDADE, LIMITE_DA_ORIENTACAO, LIMITE_DA_REGIAO, LIMITE_DO_NOME_DO_ALIMENTO, LIMITE_DO_QUE, NIVEIS, nivelEfetivo, REGIOES, temLado, TIPOS,
 } from '../dominio/cuidados';
 import { contagemDosGruposDeAlimento } from '../dominio/escolhaDoAlimento';
 import { dataParaTela } from '../dominio/formatos';
 import { ehDaTaco } from '../dominio/taco';
+import { novoUid } from '../dominio/uid';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -40,7 +41,7 @@ import { CHAVE_DOS_ALIMENTOS } from './plano/cacheDosPlanos';
 type SituacaoNaFolha = 'ATIVO' | 'EM_RECUPERACAO' | 'RESOLVIDO';
 
 /** Os campos com lugar para o erro que a API apontar; o de outro campo vai para o alerta no fim da folha. */
-const CAMPOS_COM_ERRO = ['oQue', 'regiaoTexto', 'inicio', 'fim'] as const;
+const CAMPOS_COM_ERRO = ['nomeDoAlimento', 'oQue', 'regiaoTexto', 'inicio', 'fim'] as const;
 
 const EXEMPLO: Partial<Record<TipoDeCuidado, string>> = {
   OUTRA_ALERGIA: 'Ex.: látex, picada de abelha', LESAO: 'Ex.: tendinite, entorse', DOR: 'Ex.: ao agachar', CONDICAO_DE_SAUDE: 'Ex.: pressão alta',
@@ -73,8 +74,10 @@ export function FolhaCuidado({ alunoId, cuidado, noNivel, aoFechar, aoSalvar, ao
   // O que a folha abriu: a referência do "Sair sem salvar?".
   const [aberto] = useState(() => formularioDoCuidado(cuidado));
   const [form, setForm] = useState(aberto);
-  // O nome do alimento escolhido (o formulário só guarda o id; ao editar, é o texto que a API gravou).
-  const [alimento, setAlimento] = useState(cuidado?.alimentoId || cuidado?.catalogoAlimentoId ? cuidado.oQue : null);
+  // A chave do cadastro: a mesma enquanto a folha estiver aberta, para o reenvio não duplicar.
+  const [pedidoId] = useState(novoUid);
+  // O nome do alimento escolhido (o formulário só guarda o id; ao editar, é o que a API gravou).
+  const [alimento, setAlimento] = useState(cuidado?.alimentoId || cuidado?.catalogoAlimentoId ? cuidado.nomeDoAlimento : null);
   const [procurando, setProcurando] = useState(false);
   // O foco vai ao "Qual região?" só quando a pessoa escolhe "Outra", não quando a edição já abre nela.
   const [focarOutra, setFocarOutra] = useState(false);
@@ -95,11 +98,15 @@ export function FolhaCuidado({ alunoId, cuidado, noNivel, aoFechar, aoSalvar, ao
   const { fechar, aviso } = useFecharComAviso(true, cuidadoAlterado(aberto, form), aoFechar);
   const mudar = (parte: Partial<typeof form>) => { setErro(null); setForm((f) => ({ ...f, ...parte })); };
   const hoje = () => dataParaTela(hojeEmBrasilia());
-  const conflito = codigoApi(erro) === 'CONFLITO_EDICAO';
+  const conflito = codigoApi(erro) === 'CONFLITO_EDICAO' || codigoApi(erro) === 'PEDIDO_JA_USADO';
   const daApi = erro ? separarErros(erro, CAMPOS_COM_ERRO) : { campos: {} as Record<string, string>, geral: null };
 
   const temAlimento = form.alimentoId !== null || form.catalogoAlimentoId !== null;
-  const oQueObrigatorio = !campos.regiao && form.tipo !== 'GESTACAO_E_POS_PARTO' && !form.codigo && !form.grupoDoAlimento && !temAlimento;
+  const semAlvo = !form.codigo && !form.grupoDoAlimento && !temAlimento;
+  const alergiaAlimentar = form.tipo === 'ALERGIA_ALIMENTAR';
+  // Alimento fora da lista e da biblioteca: sempre na alergia; na intolerância, só se já há um nome escrito.
+  const comNomeEscrito = campos.alimento && semAlvo && (alergiaAlimentar || !!aberto.nomeDoAlimento || !!form.nomeDoAlimento);
+  const oQueObrigatorio = !campos.regiao && form.tipo !== 'GESTACAO_E_POS_PARTO' && semAlvo && !alergiaAlimentar && !form.nomeDoAlimento.trim();
   const situacao: SituacaoNaFolha = form.situacao === 'RESOLVIDO' ? 'RESOLVIDO' : campos.emRecuperacao && form.emRecuperacao ? 'EM_RECUPERACAO' : 'ATIVO';
   const comFim = form.situacao === 'RESOLVIDO' || form.fim !== '';
 
@@ -133,7 +140,7 @@ export function FolhaCuidado({ alunoId, cuidado, noNivel, aoFechar, aoSalvar, ao
     if (!corpo) return;
     setSalvando(true);
     setErro(null);
-    (cuidado ? alterarCuidado(alunoId, cuidado.id, { ...corpo, versao: cuidado.versao }) : registrarCuidado(alunoId, corpo)).then(aoSalvar, (e: unknown) => {
+    (cuidado ? alterarCuidado(alunoId, cuidado.id, { ...corpo, versao: cuidado.versao }) : registrarCuidado(alunoId, { ...corpo, pedidoId })).then(aoSalvar, (e: unknown) => {
       setSalvando(false);
       setErro(e);
     });
@@ -183,6 +190,10 @@ export function FolhaCuidado({ alunoId, cuidado, noNivel, aoFechar, aoSalvar, ao
             </View>
           )
         ) : null}
+        {comNomeEscrito ? (
+          <Campo rotulo="Nome do alimento" valor={form.nomeDoAlimento} aoMudar={(nomeDoAlimento) => mudar({ nomeDoAlimento })}
+            maxLength={LIMITE_DO_NOME_DO_ALIMENTO} placeholder="Se não estiver na lista nem na biblioteca" erro={daApi.campos.nomeDoAlimento} />
+        ) : null}
         {campos.regiao ? (
           <>
             <GradeDoCuidado<RegiaoDoCorpo> rotulo="Região do corpo (obrigatória)" opcoes={REGIOES} valor={form.regiao} reserva={2} pendente={form.regiao === null}
@@ -207,7 +218,7 @@ export function FolhaCuidado({ alunoId, cuidado, noNivel, aoFechar, aoSalvar, ao
         {form.tipo ? (
           <>
             <View style={estilos.texto}>
-              <Campo rotulo={oQueObrigatorio ? 'O que é' : 'O que é (opcional)'} valor={form.oQue} aoMudar={(oQue) => mudar({ oQue })}
+              <Campo rotulo={alergiaAlimentar ? 'Detalhe (opcional)' : oQueObrigatorio ? 'O que é' : 'O que é (opcional)'} valor={form.oQue} aoMudar={(oQue) => mudar({ oQue })}
                 maxLength={LIMITE_DO_QUE} linhas={2} placeholder={EXEMPLO[form.tipo]} erro={daApi.campos.oQue} />
               <ContadorDeCaracteres usados={form.oQue.length} maximo={LIMITE_DO_QUE} />
             </View>

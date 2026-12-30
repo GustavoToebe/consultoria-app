@@ -16,4 +16,6 @@ public interface LiberacaoMedicaRepository extends JpaRepository<LiberacaoMedica
     long countByAlunoId(UUID alunoId);
 
     Optional<LiberacaoMedica> findByIdAndAlunoId(UUID id, UUID alunoId);
+
+    Optional<LiberacaoMedica> findByAlunoIdAndPedidoId(UUID alunoId, UUID pedidoId);
 }

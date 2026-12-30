@@ -16,7 +16,7 @@ export const FICHA_DOS_CUIDADOS: AlunoDetalhe = {
 
 /** Uma lesão confirmada, em aberto e sem nível; `p` troca o que a cena precisa. */
 export const cuidado = (id: string, p: Partial<Cuidado> = {}): Cuidado => ({
-  id, tipo: 'LESAO', codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, oQue: null, regiao: 'OUTRA', regiaoTexto: null,
+  id, tipo: 'LESAO', codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, nomeDoAlimento: null, oQue: null, regiao: 'OUTRA', regiaoTexto: null,
   lado: null, gravidadeInformada: null, intensidade: null, inicio: null, fim: null, situacao: 'CONFIRMADO', emRecuperacao: false, nivel: null,
   orientacao: null, anotacaoInterna: null, origem: 'FICHA', informadoPor: 'Treinador Exemplo', informadoEm: '2026-10-01T12:00:00Z',
   confirmadoEm: '2026-10-01T12:00:00Z', revisao: 1, versao: 1, ...p,
@@ -33,7 +33,7 @@ export const ENTORSE = cuidado('c-resolvido', {
 export const DOR_INFORMADA = cuidado('c-informado', {
   tipo: 'DOR', regiao: 'LOMBAR', intensidade: 6, situacao: 'INFORMADO', confirmadoEm: null, inicio: '2026-10-10',
 });
-export const ALERGIA = cuidado('c-alergia', { tipo: 'ALERGIA_ALIMENTAR', regiao: null, codigo: 'AMENDOIM', anotacaoInterna: 'Confirmar com o médico na próxima consulta.' });
+export const ALERGIA = cuidado('c-alergia', { tipo: 'ALERGIA_ALIMENTAR', regiao: null, codigo: 'AMENDOIM', nomeDoAlimento: 'Amendoim', anotacaoInterna: 'Confirmar com o médico na próxima consulta.' });
 
 export const liberacao = (id: string, p: Partial<LiberacaoMedica> = {}): LiberacaoMedica => ({
   id, data: '2026-10-01', validade: null, arquivoTipo: null, registradoPor: 'Treinador Exemplo', criadoEm: '2026-10-01T12:00:00Z', ...p,

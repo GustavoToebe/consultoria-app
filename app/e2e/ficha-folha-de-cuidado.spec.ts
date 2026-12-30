@@ -37,9 +37,11 @@ const editar = async (page: Page, nome: string, acao = 'Editar') => {
 };
 const envios = (pedidos: PedidoFalso[], metodo: 'POST' | 'PUT') => pedidos.filter((p) => p.metodo === metodo && p.caminho.includes('/cuidados')).map((p) => p.corpo);
 const caixa = async (l: Locator) => (await caixaParada(l))!;
+/** O cadastro leva a chave que a API usa para não duplicar no reenvio. */
+const NOVO = { pedidoId: expect.any(String) };
 const salvar = (folha: Locator) => folha.getByRole('button', { name: 'Salvar', exact: true });
 const VAZIO: DadosDoCuidado = {
-  tipo: 'LESAO', codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, oQue: null, regiao: null, regiaoTexto: null, lado: null,
+  tipo: 'LESAO', codigo: null, alimentoId: null, catalogoAlimentoId: null, grupoDoAlimento: null, nomeDoAlimento: null, oQue: null, regiao: null, regiaoTexto: null, lado: null,
   gravidadeInformada: null, intensidade: null, inicio: null, fim: null, situacao: 'CONFIRMADO', emRecuperacao: false, nivel: null, orientacao: null, anotacaoInterna: null,
 };
 /** No PC o motivo do Salvar apagado é a dica do botão (no foco); no celular a peça o escreve sob o botão. */
@@ -97,7 +99,7 @@ for (const largura of [390, 1280]) {
       await expect(folha).toHaveCount(0);
       await expect(page.getByText('Cuidado cadastrado.', { exact: true })).toBeVisible();
       expect(envios(pedidos, 'POST')).toEqual([{
-        ...VAZIO, regiao: 'JOELHO', lado: 'AMBOS', oQue: 'Tendinite', inicio: '2026-10-19', emRecuperacao: true, nivel: 'COM_CUIDADO',
+        ...VAZIO, ...NOVO, regiao: 'JOELHO', lado: 'AMBOS', oQue: 'Tendinite', inicio: '2026-10-19', emRecuperacao: true, nivel: 'COM_CUIDADO',
         orientacao: 'Evitar salto.', anotacaoInterna: 'Rever em novembro.',
       }]);
       expect(errosDaPagina).toEqual([]);
@@ -116,7 +118,7 @@ for (const largura of [390, 1280]) {
       if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/folha-dor-${largura}.png` });
       await salvar(folha).click();
       await expect(folha).toHaveCount(0);
-      expect(envios(pedidos, 'POST')).toEqual([{ ...VAZIO, tipo: 'DOR', regiao: 'OUTRA', regiaoTexto: 'Antebraço', intensidade: 7 }]);
+      expect(envios(pedidos, 'POST')).toEqual([{ ...VAZIO, ...NOVO, tipo: 'DOR', regiao: 'OUTRA', regiaoTexto: 'Antebraço', intensidade: 7 }]);
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -147,8 +149,48 @@ for (const largura of [390, 1280]) {
       if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/folha-alergia-${largura}.png` });
       await salvar(folha).click();
       await expect(folha).toHaveCount(0);
-      expect(envios(pedidos, 'POST')).toEqual([{ ...VAZIO, tipo: 'ALERGIA_ALIMENTAR', alimentoId: PASTA.id }]);
+      expect(envios(pedidos, 'POST')).toEqual([{ ...VAZIO, ...NOVO, tipo: 'ALERGIA_ALIMENTAR', alimentoId: PASTA.id }]);
       expect(errosDaPagina).toEqual([]);
+    });
+
+    test('alergia alimentar: o nome do alimento é obrigatório, e tirar ou trocar não apaga o detalhe', async ({ page }) => {
+      const { pedidos, errosDaPagina } = await abrir(page, largura);
+      const folha = await cadastrar(page);
+      await escolherTipo(page, folha, 'Alergia alimentar');
+      const detalhe = folha.getByLabel('Detalhe (opcional)');
+      await detalhe.fill('coceira na boca');
+      await motivoDoSalvar(page, folha, 'Escolha na lista ou escreva o nome do alimento');
+      const nome = folha.getByLabel('Nome do alimento');
+      await nome.fill('Fruta inventada');
+      await expect(salvar(folha)).toBeEnabled();
+      await folha.getByRole('button', { name: 'Escolher um alimento da biblioteca' }).click();
+      await page.getByRole('dialog', { name: 'Escolher alimento' }).getByRole('option', { name: /^Pasta fictícia de amendoim/ }).click();
+      await expect(nome).toHaveCount(0);
+      await expect(detalhe).toHaveValue('coceira na boca');
+      await folha.getByRole('button', { name: 'Tirar o alimento' }).click();
+      await expect(detalhe).toHaveValue('coceira na boca');
+      await nome.fill('Fruta inventada');
+      await salvar(folha).click();
+      await expect(folha).toHaveCount(0);
+      expect(envios(pedidos, 'POST')).toEqual([{ ...VAZIO, ...NOVO, tipo: 'ALERGIA_ALIMENTAR', nomeDoAlimento: 'Fruta inventada', oQue: 'coceira na boca' }]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('resposta perdida: salvar de novo manda a mesma chave', async ({ page }) => {
+      let tentativas = 0;
+      const { pedidos } = await abrir(page, largura, [], {
+        [`POST /alunos/${ID}/cuidados`]: (p, route) => (++tentativas === 1
+          ? json(route, erroApi(500, 'Falha fictícia.').corpo, 500) : json(route, cuidado('novo', p.corpo as DadosDoCuidado))),
+      });
+      const folha = await cadastrar(page);
+      await escolherTipo(page, folha, 'Medicamento');
+      await folha.getByLabel('O que é', { exact: true }).fill('Remédio fictício');
+      await salvar(folha).click();
+      await expect(folha.getByText('Falha fictícia.')).toBeVisible();
+      await salvar(folha).click();
+      await expect(folha).toHaveCount(0);
+      const chaves = envios(pedidos, 'POST').map((c) => (c as { pedidoId?: string }).pedidoId);
+      expect(chaves).toEqual([expect.any(String), chaves[0]]);
     });
 
     test('falta confirmar: abrir e salvar sem mudar nada confirma, com a versão lida', async ({ page }) => {

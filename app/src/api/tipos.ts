@@ -1733,6 +1733,9 @@ export interface DadosDoCuidado {
   alimentoId: string | null;
   catalogoAlimentoId: string | null;
   grupoDoAlimento: string | null;
+  /** Em alergia alimentar é obrigatório. Com item escolhido o servidor grava o nome dele; sem item, vale o que vai aqui. */
+  nomeDoAlimento: string | null;
+  /** O detalhe, à parte do nome do alimento. */
   oQue: string | null;
   regiao: RegiaoDoCorpo | null;
   regiaoTexto: string | null;
@@ -1748,9 +1751,11 @@ export interface DadosDoCuidado {
   orientacao: string | null;
   /** Só a equipe vê. */
   anotacaoInterna: string | null;
+  /** Só no cadastro: nasce ao abrir a folha e vai igual no reenvio, que não duplica. */
+  pedidoId?: string;
 }
 
-export interface Cuidado extends Omit<DadosDoCuidado, 'situacao'> {
+export interface Cuidado extends Omit<DadosDoCuidado, 'situacao' | 'pedidoId'> {
   id: string;
   situacao: SituacaoDoCuidado;
   origem: 'FICHA';

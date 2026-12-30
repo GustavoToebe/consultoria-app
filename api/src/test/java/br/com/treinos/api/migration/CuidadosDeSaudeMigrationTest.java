@@ -6,6 +6,8 @@ import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -53,16 +55,7 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
                 usuario(st, USUARIO_B, B);
 
                 List<String> esperadas = new ArrayList<>();
-                // Cada texto que o app montava (dominio/folhaDeLesao), com o lado em cada um dos que têm.
-                for (String regiao : List.of("Ombro", "Cotovelo", "Punho", "Quadril", "Joelho", "Tornozelo")) {
-                    String lista = regiao.toUpperCase(Locale.ROOT);
-                    lesao(st, A, ALUNO_A, USUARIO_A, regiao, "ATIVA", "null", "null");
-                    esperadas.add(linha(A, regiao, lista, "-", "-", "CONFIRMADO", false));
-                    for (var lado : Map.of(" direito", "DIREITO", " esquerdo", "ESQUERDO", " (ambos os lados)", "AMBOS").entrySet()) {
-                        lesao(st, A, ALUNO_A, USUARIO_A, regiao + lado.getKey(), "ATIVA", "null", "null");
-                        esperadas.add(linha(A, regiao + lado.getKey(), lista, "-", lado.getValue(), "CONFIRMADO", false));
-                    }
-                }
+                lesoesDeCadaTexto(st, esperadas);
                 lesao(st, B, ALUNO_B, USUARIO_B, "Cervical", "EM_RECUPERACAO", "'Descrição fictícia'", "null");
                 esperadas.add(linha(B, "Cervical", "CERVICAL", "-", "-", "CONFIRMADO", true));
                 lesao(st, B, ALUNO_B, USUARIO_B, "Lombar", "RECUPERADA", "null", "'2026-09-20'");
@@ -92,6 +85,99 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
         } finally {
             admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");
         }
+    }
+
+    /** Cada texto que o app montava (dominio/folhaDeLesao), com o lado em cada um dos que têm, na consultoria A. */
+    private static void lesoesDeCadaTexto(Statement st, List<String> esperadas) throws SQLException {
+        for (String regiao : List.of("Ombro", "Cotovelo", "Punho", "Quadril", "Joelho", "Tornozelo")) {
+            String lista = regiao.toUpperCase(Locale.ROOT);
+            lesao(st, A, ALUNO_A, USUARIO_A, regiao, "ATIVA", "null", "null");
+            esperadas.add(linha(A, regiao, lista, "-", "-", "CONFIRMADO", false));
+            for (var lado : Map.of(" direito", "DIREITO", " esquerdo", "ESQUERDO", " (ambos os lados)", "AMBOS").entrySet()) {
+                lesao(st, A, ALUNO_A, USUARIO_A, regiao + lado.getKey(), "ATIVA", "null", "null");
+                esperadas.add(linha(A, regiao + lado.getKey(), lista, "-", lado.getValue(), "CONFIRMADO", false));
+            }
+        }
+    }
+
+    /**
+     * Volta atrás (corrigir para a frente): o que a imagem antiga gravou em lesao_aluno depois da V612 vai para os cuidados. Duas
+     * vezes sem duplicar; o cuidado editado ou excluído no sistema novo fica como está.
+     */
+    @Test
+    void oAjusteDaVoltaCopiaAsLesoesDaImagemAntigaSemDuplicarNemDesfazer() throws Exception {
+        String banco = "v612_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String ajuste = Files.readString(Path.of("../scripts/manutencao/copiar-lesoes-para-cuidados.sql"));
+        try {
+            admin("postgres", "CREATE DATABASE " + banco);
+            flyway(banco).target("611?").load().migrate();
+            try (Connection c = DriverManager.getConnection(urlDe(banco), usuarioAdmin, senhaAdmin); Statement st = c.createStatement()) {
+                UUID anonimizado = UUID.randomUUID();
+                st.execute("insert into consultoria(id, nome, slug) values ('" + A + "', 'Consultoria fictícia A', 'v612-" + A + "')");
+                st.execute("insert into aluno(id, consultoria_id, nome) values ('" + ALUNO_A + "', '" + A + "', 'Aluno fictício A'), ('"
+                        + anonimizado + "', '" + A + "', 'Aluno fictício C')");
+                usuario(st, USUARIO_A, A);
+                lesao(st, A, ALUNO_A, USUARIO_A, "editada", "ATIVA", "'original'", "null");
+                lesao(st, A, ALUNO_A, USUARIO_A, "excluida", "ATIVA", "'original'", "null");
+                lesao(st, A, ALUNO_A, USUARIO_A, "mudada", "ATIVA", "'original'", "null");
+                lesao(st, A, anonimizado, USUARIO_A, "anonima", "ATIVA", "'original'", "null");
+                flyway(banco).target("612").load().migrate();
+
+                // Sistema novo: um cuidado é editado e outro é excluído (com a auditoria que a API grava); um aluno é anonimizado.
+                st.execute("update cuidado_saude set o_que = 'editado no novo', versao = 1 where anotacao_interna = 'obs editada'");
+                st.execute("insert into auditoria(id, consultoria_id, acao, entidade, entidade_id, resumo) select gen_random_uuid(), "
+                        + "consultoria_id, 'CUIDADO_REMOVIDO', 'CUIDADO', id, 'x' from cuidado_saude where anotacao_interna = 'obs excluida'");
+                st.execute("delete from cuidado_saude where anotacao_interna = 'obs excluida'");
+                st.execute("update aluno set anonimizado_em = now() where id = '" + anonimizado + "'");
+                st.execute("delete from cuidado_saude where aluno_id = '" + anonimizado + "'");
+                // Imagem antiga de volta: mexe nas lesões que já existiam e grava novas.
+                st.execute("update lesao_aluno set descricao = 'mexida na antiga' where observacao in ('obs editada', 'obs excluida')");
+                st.execute("update lesao_aluno set situacao = 'RECUPERADA', data_fim = '2026-09-30', descricao = 'mexida na antiga' "
+                        + "where observacao = 'obs mudada'");
+                List<String> novas = new ArrayList<>();
+                lesoesDeCadaTexto(st, novas);
+
+                assertThat(rodar(st, ajuste)).isEqualTo(novas.size() + "|1|1|0");
+                String depois = todosOsCuidados(c);
+                assertThat(rodar(st, ajuste)).isEqualTo("0|0|1|0");
+                assertThat(todosOsCuidados(c)).isEqualTo(depois);
+
+                assertThat(cuidados(c)).containsAll(novas).hasSize(novas.size() + 2);
+                assertThat(um(c, "select o_que || '|' || versao from cuidado_saude where anotacao_interna = 'obs editada'"))
+                        .isEqualTo("editado no novo|1");
+                assertThat(um(c, "select concat_ws('|', o_que, situacao, fim, versao) from cuidado_saude where anotacao_interna = 'obs mudada'"))
+                        .isEqualTo("mexida na antiga|RESOLVIDO|2026-09-30|0");
+                assertThat(um(c, "select count(*) from cuidado_saude where anotacao_interna = 'obs excluida' or aluno_id = '" + anonimizado + "'"))
+                        .isEqualTo("0");
+
+                // Lesão de aluno anonimizado que sobrou na tabela antiga não volta, e o dado dele nas tabelas novas é contado.
+                st.execute("insert into liberacao_medica(id, consultoria_id, aluno_id, data, registrado_por) values (gen_random_uuid(), '"
+                        + A + "', '" + anonimizado + "', '2026-09-01', '" + USUARIO_A + "')");
+                assertThat(rodar(st, ajuste)).isEqualTo("0|0|1|1");
+            }
+        } finally {
+            admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");
+        }
+    }
+
+    /** Roda o arquivo inteiro e devolve a linha de contagens: inseridas|atualizadas|mantidas|anonimizados com dado. */
+    private static String rodar(Statement st, String sql) throws SQLException {
+        String contagens = null;
+        boolean comLinhas = st.execute(sql);
+        while (comLinhas || st.getUpdateCount() != -1) {
+            if (comLinhas) {
+                try (ResultSet rs = st.getResultSet()) {
+                    rs.next();
+                    contagens = String.join("|", rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4));
+                }
+            }
+            comLinhas = st.getMoreResults();
+        }
+        return contagens;
+    }
+
+    private static String todosOsCuidados(Connection c) throws SQLException {
+        return um(c, "select string_agg(s::text, ';' order by s.id) from cuidado_saude s");
     }
 
     /** Alimento, exercício, confirmador e autor são sempre da consultoria da linha; apagar o item zera só a coluna dele. */

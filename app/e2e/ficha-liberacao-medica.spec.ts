@@ -101,6 +101,50 @@ test('anexo desligado: só a data, com o aviso; o erro da API fica na folha', as
   await expect(folha.getByLabel('Data', { exact: true })).toHaveValue('19/10/2026');
 });
 
+test('resposta perdida: salvar a liberação de novo manda a mesma chave; a seguinte, outra', async ({ page }) => {
+  const chaves: (string | undefined)[] = [];
+  await abrirCuidados(page, {
+    largura: 1280, rotas: {
+      [`POST /alunos/${ID}/liberacoes-medicas`]: (_p, route) => {
+        chaves.push(/name="pedidoId"\r\n\r\n([0-9a-f-]{36})/.exec(route.request().postDataBuffer()?.toString('latin1') ?? '')?.[1]);
+        return chaves.length === 1 ? json(route, erroApi(500, 'Falha fictícia.').corpo, 500) : json(route, liberacao('nova'));
+      },
+    },
+  });
+  let folha = await registrar(page);
+  await folha.getByRole('button', { name: 'Usar hoje na Data' }).click();
+  await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(folha.getByText('Falha fictícia.')).toBeVisible();
+  await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+  folha = await registrar(page);
+  await folha.getByRole('button', { name: 'Usar hoje na Data' }).click();
+  await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+  expect(chaves[0]).toBeDefined();
+  expect(chaves[1]).toBe(chaves[0]);
+  expect(chaves[2]).not.toBe(chaves[0]);
+});
+
+test('anexo: acima de 10 MB o app avisa antes de enviar; abaixo envia, e o 413 do proxy (sem corpo) vira mensagem clara', async ({ page }) => {
+  const pdf = (bytes: number) => { const b = Buffer.alloc(bytes, 0x20); b.write('%PDF-1.4\n'); return b; };
+  const limite = 10 * 1024 * 1024;
+  await abrirCuidados(page, { largura: 390, rotas: { [`POST /alunos/${ID}/liberacoes-medicas`]: (_p, route) => route.fulfill({ status: 413 }) } });
+  const folha = await registrar(page);
+  const escolher = async (nome: string, bytes: number) => {
+    const seletor = page.waitForEvent('filechooser');
+    await folha.getByRole('button', { name: 'Escolher arquivo' }).click();
+    await (await seletor).setFiles({ name: nome, mimeType: 'application/pdf', buffer: pdf(bytes) });
+  };
+  await escolher('grande.pdf', limite + 1);
+  await expect(folha.getByText('“grande.pdf” passa de 10 MB. Envie um PDF menor ou uma foto do documento.')).toBeVisible();
+  await expect(folha.getByText('enviado ao salvar')).toHaveCount(0);
+  await escolher('cabe.pdf', limite - 1);
+  await expect(folha.getByText('cabe.pdf')).toBeVisible();
+  await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(folha.getByText('O arquivo é grande demais. O limite é de 10 MB.')).toBeVisible();
+});
+
 test('erro só nas liberações: os cuidados seguem de pé e "Tentar de novo" recupera', async ({ page }) => {
   let falhar = true;
   await abrirCuidados(page, {

@@ -27,7 +27,7 @@ O app não diagnostica, não prescreve e não decide. Nível e orientação são
 | --- | --- | --- |
 | Exercício "só tem grupo muscular e equipamento" | Tem também modalidade, finalidade e vínculo com o catálogo | A classificação usa o vínculo que já existe |
 | Escolher mobilidade | O editor de mobilidade não tem seletor: o item é nome digitado, sem vínculo | Cria a biblioteca de mobilidade e o seletor (decisão 4) |
-| Suplemento no plano | É nome digitado, sem vínculo | Ganha vínculo opcional; o texto livre continua e fica "não informado" |
+| Suplemento no plano | É nome digitado, sem vínculo | Ganha vínculo opcional; o texto livre continua e fica "Não sei" |
 | "A receita soma os ingredientes" | Não há receita com ingredientes. "Receita" é o modelo do Planejamento; o preparo é texto | A soma vale para refeição, opção e modelo de refeição |
 | Alimento da biblioteca | A cópia do catálogo é feita por nome, sem guardar de onde veio | Guarda a chave do catálogo daqui em diante e recupera a das cópias atuais |
 | TACO | O plano pode apontar direto para o catálogo, sem cópia | O cruzamento aceita os dois casos |
@@ -46,7 +46,7 @@ O app não diagnostica, não prescreve e não decide. Nível e orientação são
 | D7 | Sem `ALUNO_SENSIVEL_LER` | Alerta sem motivo; o alerta nunca some | Gustavo, 24/12 |
 | D8 | Classificação do sistema | Arquivo versionado na API; a mudança do treinador fica à parte e nunca é sobrescrita | Proposta do plano |
 | D9 | Onde fica o resultado do cruzamento | Calculado na hora; nada é gravado dentro do plano publicado | Proposta do plano |
-| D10 | Vocabulário na tela | "Cuidados de saúde", "Falta confirmar", "Confira o rótulo", "Alérgenos não informados" | Gustavo, 24/12 |
+| D10 | Vocabulário na tela | "Cuidados de saúde", "Falta confirmar", "Confira o rótulo", "Alérgenos não informados" (só para quem tem a alergia ou intolerância) | Gustavo, 24/12 |
 
 ## Telas
 
@@ -92,16 +92,19 @@ token; aviso com ícone e texto, nunca só cor; toque de 44; sem `alert()`/`conf
   liberação vencida. Ações: Confirmar, Editar e Descartar com motivo.
 
 ### Biblioteca (A3)
-- Alimento e suplemento: **Contém** e **Conferir**, mais Glúten e Lactose separados. Glúten: sim, não, conferir ou não
-  informado. Lactose: os mesmos, mais "pouca".
+- Alimento e suplemento: cada alérgeno, com Glúten e Lactose separados, tem um de 4 valores: **Sim**, **Conferir**,
+  **Não** ou **Não sei**.
 - Exercício e mobilidade: **Regiões principais**, **Regiões de apoio** e as marcas Impacto, Acima da cabeça e Carga na
   coluna. A tela diz que é classificação técnica.
-- Item criado pelo treinador: o formulário pergunta e aceita ficar em branco.
+- Item criado pelo treinador: o formulário pergunta e aceita ficar em branco (vale "Não sei").
 - Selo de origem: "Do sistema" ou "Editado por você", com "Voltar ao do sistema".
 - Item do TACO: "Duplicar para editar", como já é.
 
 ### Alerta explicado (A5)
 Uma peça em `ui/`, usada em todo lugar.
+
+O alerta é por aluno: só aparece para quem tem aquela alergia ou intolerância nos cuidados, e para o treinador dele.
+Aluno sem alergia não vê aviso nenhum, nem "sem informação de alérgenos".
 
 - Linha: ícone e texto curto. "Contém leite: alergia informada", "Confira o rótulo: soja", "Joelho: com cuidado".
 - Toque abre: o que está registrado, quem informou e quando, por que apareceu, a orientação, **Ver substitutos** e
@@ -113,11 +116,11 @@ Uma peça em `ui/`, usada em todo lugar.
 | --- | --- | --- |
 | Forte | "Contém" ou região principal, com nível Não usar | `perigo`, entra na confirmação ao publicar |
 | Média | O mesmo, com nível Com cuidado | `atencao`, sem confirmação |
-| Leve | "Conferir", lactose "pouca" | "Confira o rótulo", sem confirmação |
+| Leve | "Conferir" | "Confira o rótulo", sem confirmação |
 | Discreta | Região de apoio | Só ícone e texto neutro na linha |
 
 ### Editores e publicação (A5)
-- Topo sempre visível: **Cuidados deste aluno (3)**. Toque abre a lista. Celular: uma linha; PC: na barra do editor.
+- Topo sempre visível quando o aluno tem cuidado: **Cuidados deste aluno (3)**. Toque abre a lista. Celular: uma linha; PC: na barra do editor.
 - O alerta aparece ao escolher alimento, exercício e mobilidade, nas linhas do editor, nos substitutos, na refeição e no
   modelo de refeição, ao aplicar modelo, copiar plano, renovar pasta e importar, na prévia do Over e no resumo antes de
   publicar.
@@ -188,9 +191,9 @@ provisórios (V400 em diante) e mudam no merge; as contagens de `FlywayMigration
 
 | Tabela | Entrega | Colunas principais |
 | --- | --- | --- |
-| `cuidado_saude` | A1 | `id`, `aluno_id`, `tipo`, `codigo` (da lista), `alimento_id`, `catalogo_alimento_id`, `grupo_do_alimento`, `o_que`, `regiao`, `regiao_texto`, `lado`, `gravidade_informada`, `intensidade`, `inicio`, `fim`, `situacao`, `em_recuperacao`, `nivel`, `orientacao`, `anotacao_interna`, `origem`, `informado_por`, `informado_em`, `confirmado_por`, `confirmado_em`, `revisao`, `versao`, `id_no_aparelho` |
+| `cuidado_saude` | A1 | `id`, `aluno_id`, `tipo`, `codigo` (da lista), `alimento_id`, `catalogo_alimento_id`, `grupo_do_alimento`, `nome_do_alimento` (obrigatório em alergia alimentar), `o_que`, `regiao`, `regiao_texto`, `lado`, `gravidade_informada`, `intensidade`, `inicio`, `fim`, `situacao`, `em_recuperacao`, `nivel`, `orientacao`, `anotacao_interna`, `origem`, `informado_por`, `informado_em`, `confirmado_por`, `confirmado_em`, `revisao`, `versao`, `id_no_aparelho` |
 | `cuidado_evento` | A1 | `cuidado_id`, `tipo` (informado, editado, confirmado, descartado, resolvido, dor relatada, correção pedida), `exercicio_id`, `intensidade`, `texto`, `autor_id`, `criado_em` |
-| `liberacao_medica` | A1 | `aluno_id`, `data`, `validade`, `arquivo` (opcional, na estrutura dos exames, sem o nome original), `registrado_por`, `criado_em` |
+| `liberacao_medica` | A1 | `aluno_id`, `data`, `validade`, `arquivo` (opcional, na estrutura dos exames, sem o nome original), `registrado_por`, `criado_em`, `id_no_aparelho` |
 | `classificacao_do_item` | A3 | `alimento_id` ou `exercicio_id` (exatamente um), `chave` do catálogo, `do_treinador` (jsonb, vazio = vale a do sistema), `alterado_por`, `alterado_em` |
 | `cuidado_dispensa` | A5 | `cuidado_id`, `cuidado_revisao`, `plano_tipo`, `plano_id`, `item_chave`, `motivo`, `autor_id`, `criado_em` |
 | `cuidado_sugestao_tratada` | A2 | `aluno_id`, `anamnese_id`, `pergunta_id`, `resultado`, `autor_id`, `criado_em` |
@@ -233,7 +236,7 @@ O mesmo `id` passa para `cuidado_saude`, com tipo LESAO e origem FICHA.
 - Vale a do treinador, se houver; senão a do sistema, pela chave: `taco:<código>` no alimento, o vínculo do catálogo ou o
   nome no exercício, o nome no suplemento e na mobilidade.
 - Versão nova chega sozinha a quem não editou. O que o treinador mudou fica como está.
-- Cópias atuais: a chave é recuperada pelo nome igual ao do catálogo. Sem nome igual, fica "não informado".
+- Cópias atuais: a chave é recuperada pelo nome igual ao do catálogo. Sem nome igual, fica "Não sei".
 - Renomear um alimento copiado pede para confirmar o "Contém".
 - Nunca se deduz alérgeno pelo nome.
 
@@ -265,7 +268,8 @@ morango, maçã ou kiwi)"; "Legumes (brócolis, abobrinha, chuchu, beterraba, va
 
 **Sem uso no arquivo:** macadâmia, pistache, pinoli, castanha portuguesa, látex, aipo e moluscos.
 
-Nada disso foi preenchido. Até a revisão, aparece "Alérgenos não informados" ou "Regiões não informadas".
+Nada disso foi preenchido. Até a revisão, o alérgeno vale "Não sei" ("Alérgenos não informados" só para quem tem a
+alergia ou intolerância) e a região aparece como "Regiões não informadas".
 
 ## Regra do cruzamento
 
@@ -276,12 +280,13 @@ e dispensas; devolve os alertas por item.
    fica só em "Falta confirmar".
 2. Nível: o do aluno; se vazio, o padrão da orientação; se vazio, o da decisão 2 para alergia e intolerância. Nos outros
    tipos sem nível, o item aparece como "Definir nível" e alerta como Com cuidado.
-3. "Contém" usa o nível. "Conferir" vira "Confira o rótulo". Lactose "pouca" é leve.
+3. "Contém" usa o nível. "Conferir" vira "Confira o rótulo".
 4. Alergia a leite cruza com leite; intolerância à lactose, com lactose. Trigo e glúten, do mesmo modo.
 5. Região principal usa o nível. Região de apoio é só aviso discreto. O lado aparece no texto, não filtra o exercício.
 6. Impacto, Acima da cabeça e Carga na coluna só alertam quando uma orientação mandar evitar.
 7. "Só informar" fica na lista do topo e não marca item.
-8. Refeição e opção somam os itens. Se algum não tem dado: "Alguns itens sem informação".
+8. Refeição e opção somam os itens. Se algum não tem dado: "Alguns itens sem informação". Só para o aluno com a alergia ou
+   intolerância; sem ela, nada aparece.
 9. Vários cuidados no mesmo item: vale o mais forte e todos aparecem na explicação.
 10. Dispensa vale para aquele cuidado, naquela revisão, naquele item e plano.
 
@@ -380,6 +385,10 @@ regra mudou.
     "Anotações internas (só equipe)", Ajuda, `docs/regras` e e2e. Guia do treinador em PDF regerado (em conflito no lote, gerar de novo).
   - Tabelas, migração das lesões, rotas, cartão e folha da ficha, liberação médica, `ver_cuidados_aluno`, fila "Para
     validar", importação completa.
+  - 30/12, correções antes de publicar (sem commit): nome do alimento em coluna própria na V612 e obrigatório em alergia
+    alimentar; reenvio sem duplicar (`pedidoId`); Fim apagado ao resolver fica sem fim; 409 do resolver com "Descartar e
+    recarregar"; cópia do anexo descartada se a folha fechar antes; vazio do cartão em uma linha; ajuste da volta atrás em
+    `scripts/manutencao/copiar-lesoes-para-cuidados.sql`.
   - Executores: `executor` (API e regra pura) e depois `executor-front` (ficha). Revisão separada: migration, permissão e
     LGPD.
   - Testes API: cada situação, região e lado da migração; texto fora do padrão; contagem igual, sem perda nem repetição;
@@ -393,6 +402,13 @@ regra mudou.
     dado é diferente de "nenhum da lista"; todo código do arquivo existe no catálogo.
   - Testes app: nunca aparece "seguro", "liberado" ou "não contém"; plano antigo de mobilidade e suplemento abre igual. E2e:
     editar "Contém" e regiões, voltar ao do sistema.
+  - 4 valores por alérgeno: Sim, Conferir, Não, Não sei. Planilha nova: `alergenos-para-o-nutricionista.xlsx`.
+  - Reaproveitar, reescrevendo neste desenho, o rascunho do ramo local `alergenos-rascunho-velho` (não juntar o ramo):
+    `LeitorPlanilhaAlergenos` (4 valores e abas), `ValidadorRevisaoHumana` (exige nome, registro e data de uma pessoa;
+    recusa IA) e os textos e testes da tela.
+  - "Batel Grill" não passa a lactose do restaurante para a comida de casa.
+  - Descartado do rascunho: tabelas `catalogo_alergeno` e `alimento_alergeno`, a V201 e a chave
+    `TREINOS_ALERGENOS_HABILITADO`. Vale uma classificação só, a dos cuidados.
 - [ ] A5. **Alerta explicado** (`cuidados-a5-alertas`), chave desligada — commit/run: —
   - Regra pura, rotas de aviso, conferência e dispensa, peça em `ui/`, editores, substitutos, modelos, cópia, renovação,
     importação, prévia do Over, publicação, sino e dieta do aluno.
@@ -403,6 +419,12 @@ regra mudou.
     nada aparece.
   - E2e: escolher item com alerta, explicar, manter, publicar; aluno sem poder escolher o substituto; os dois temas e as
     oito larguras.
+  - 4 valores (Sim, Conferir, Não, Não sei), da planilha `alergenos-para-o-nutricionista.xlsx`.
+  - Alerta por aluno: só para quem tem a alergia ou intolerância nos cuidados, e para o treinador dele; aluno sem alergia
+    não vê aviso nenhum, nem "sem informação de alérgenos". Vale também para o teste.
+  - Reaproveitar de `alergenos-rascunho-velho`, reescrevendo: o relatório de impacto (quantos alunos receberiam alerta,
+    antes de ligar), a regra do "Batel Grill" (a lactose do restaurante não passa para a comida de casa) e os textos e
+    testes da tela. Sem `catalogo_alergeno`, `alimento_alergeno`, V201 nem `TREINOS_ALERGENOS_HABILITADO`.
 - [ ] A2. **De onde vem** (`cuidados-a2-origens`) — commit/run: —
   - Tipo de pergunta, modelos de fábrica, atualização, Minha saúde, Senti dor, confirmação, bloco do Início e "A anamnese
     cita uma restrição".
@@ -413,7 +435,7 @@ regra mudou.
   - Tela no Planejamento, nível padrão, evitar e preferir, ajuste por aluno e entrada na regra.
   - Testes: o do aluno vence o padrão; "evitar impacto" alerta; nada vem preenchido; outra consultoria 404. E2e: criar,
     aplicar e ajustar em um aluno.
-- [ ] Ligar os alertas em produção, só com a classificação revisada enviada pelo Gustavo — commit/run: —
+- [ ] Ligar os alertas em produção, só com a classificação revisada enviada pelo Gustavo e depois do relatório de impacto — commit/run: —
 
 ## Fora do escopo
 - Renomear ou juntar exercícios do catálogo.
@@ -428,7 +450,9 @@ regra mudou.
 - Revisão humana da classificação, com os 259 itens sem dado e os textos vagos de suplemento.
 - Conferir a revisão da norma de alérgenos antes da A3.
 - Remoção de `lesao_aluno`, depois da conferência em produção.
-- Antes do merge da A1: o proxy da Central precisa liberar `/api/alunos/*/liberacoes-medicas` (anexo grande falha sem isso).
+- Antes do merge da A1: o proxy da Central precisa liberar, acima de 6 MiB, `/api/alunos/*/liberacoes-medicas`,
+  `/api/alunos/*/exames/*/arquivos` e `/api/aluno/exames/*/arquivos` (arquivo de até 10 MiB cada; anexo grande falha sem isso).
+- Comprovante do financeiro (`CampoDoComprovante`): a mesma cópia que sobra no aparelho quando a folha fecha durante o preparo.
 
 ## Decisões para o Gustavo
 
@@ -462,7 +486,8 @@ Respondidas pelo Gustavo em 29/12: 1 parada de cerca de 1 minuto (só nesta fren
     - **Recomendo sim.** Mostrar "Contém" sem alerta e sem revisão passa uma certeza que ainda não existe.
 11. **O que fazer com os 259 itens sem classificação?**
     - **Recomendo revisar todos antes de ligar os alertas**, começando pela tabela Batel (244). Se quiser ligar antes, eles
-      aparecem como "Alérgenos não informados".
+      aparecem como "Alérgenos não informados" para quem tem a
+      alergia ou intolerância.
 12. **Óleo de soja para quem tem alergia a soja?**
     - **Recomendo manter o alerta** e o treinador usar "Manter mesmo assim" com o motivo, no aluno liberado pelo médico. Sem
       regra especial no sistema.

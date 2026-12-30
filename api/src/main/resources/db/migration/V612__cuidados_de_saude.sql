@@ -15,6 +15,8 @@ CREATE TABLE cuidado_saude (
     alimento_id          uuid,
     catalogo_alimento_id uuid,
     grupo_do_alimento    varchar(60),
+    -- Cópia do nome no registro: não muda nem some quando o item da biblioteca é renomeado, inativado ou apagado.
+    nome_do_alimento     varchar(160),
     o_que                varchar(500),
     regiao               varchar(12),
     regiao_texto         varchar(80),
@@ -38,6 +40,8 @@ CREATE TABLE cuidado_saude (
     versao               bigint        NOT NULL DEFAULT 0,
     id_no_aparelho       uuid,
     CONSTRAINT uq_cuidado_saude_consultoria_id UNIQUE (consultoria_id, id),
+    CONSTRAINT ck_cuidado_saude_nome_do_alimento CHECK (tipo <> 'ALERGIA_ALIMENTAR'
+        OR (nome_do_alimento IS NOT NULL AND btrim(nome_do_alimento) <> '')),
     CONSTRAINT ck_cuidado_saude_tipo CHECK (tipo IN ('ALERGIA_ALIMENTAR', 'INTOLERANCIA', 'OUTRA_ALERGIA', 'LESAO', 'DOR',
         'CONDICAO_DE_SAUDE', 'CIRURGIA', 'MEDICAMENTO', 'GESTACAO_E_POS_PARTO', 'OUTRA_RESTRICAO')),
     CONSTRAINT ck_cuidado_saude_situacao CHECK (situacao IN ('INFORMADO', 'CONFIRMADO', 'RESOLVIDO', 'DESCARTADO')),
@@ -48,6 +52,8 @@ CREATE TABLE cuidado_saude (
     CONSTRAINT ck_cuidado_saude_intensidade CHECK (intensidade BETWEEN 0 AND 10)
 );
 CREATE INDEX ix_cuidado_saude_aluno ON cuidado_saude (consultoria_id, aluno_id);
+-- Reenviar o mesmo cadastro não duplica (o id nasce no aparelho).
+CREATE UNIQUE INDEX ux_cuidado_saude_pedido ON cuidado_saude (consultoria_id, aluno_id, id_no_aparelho) WHERE id_no_aparelho IS NOT NULL;
 CREATE INDEX ix_cuidado_saude_alimento ON cuidado_saude (alimento_id) WHERE alimento_id IS NOT NULL;
 
 CREATE TABLE cuidado_evento (
@@ -78,11 +84,13 @@ CREATE TABLE liberacao_medica (
     arquivo_tamanho integer,
     registrado_por  uuid        NOT NULL,
     criado_em       timestamptz NOT NULL DEFAULT now(),
+    id_no_aparelho  uuid,
     CONSTRAINT ck_liberacao_medica_data_ou_anexo CHECK (data IS NOT NULL OR arquivo_tipo IS NOT NULL),
     CONSTRAINT ck_liberacao_medica_arquivo CHECK ((arquivo_tipo IS NULL) = (arquivo_tamanho IS NULL)
         AND (arquivo_tipo IS NULL OR arquivo_tipo IN ('PDF', 'JPEG')))
 );
 CREATE INDEX ix_liberacao_medica_aluno ON liberacao_medica (consultoria_id, aluno_id);
+CREATE UNIQUE INDEX ux_liberacao_medica_pedido ON liberacao_medica (consultoria_id, aluno_id, id_no_aparelho) WHERE id_no_aparelho IS NOT NULL;
 
 -- Cópia das lesões, com o mesmo id. A região vira a da lista só quando é exatamente o texto que o app montava
 -- (dominio/folhaDeLesao); qualquer outro fica em OUTRA com o texto inteiro.

@@ -19,6 +19,8 @@ public interface CuidadoSaudeRepository extends JpaRepository<CuidadoSaude, UUID
 
     Optional<CuidadoSaude> findByIdAndAlunoId(UUID id, UUID alunoId);
 
+    Optional<CuidadoSaude> findByAlunoIdAndPedidoId(UUID alunoId, UUID pedidoId);
+
     /** Quais destes alunos têm um cuidado de algum destes tipos nesta situação. */
     @Query("select distinct c.alunoId from CuidadoSaude c where c.alunoId in :alunoIds and c.dados.situacao = :situacao "
             + "and c.dados.tipo in :tipos")
