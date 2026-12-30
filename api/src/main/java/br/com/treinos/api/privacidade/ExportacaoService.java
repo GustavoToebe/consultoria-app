@@ -16,6 +16,7 @@ import br.com.treinos.api.cuidados.CuidadoService;
 import br.com.treinos.api.cuidados.LiberacaoMedicaService;
 import br.com.treinos.api.mobilidade.PlanoMobilidadeService;
 import br.com.treinos.api.pastas.PastaRepository;
+import br.com.treinos.api.privacidade.PrivacidadeDtos.AnotacoesInternas;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.AtualizacaoExportada;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.Exportacao;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.PastaExportada;
@@ -171,6 +172,13 @@ public class ExportacaoService {
         this.ciclo = ciclo;
     }
 
+    /** Arquivo à parte, só para a equipe (decisão 7). Não é readOnly, como {@link #exportar}. */
+    @Transactional
+    @Auditar(acao = "ALUNO_EXPORTADO", entidade = "ALUNO", resumo = "Exportou as anotações internas de um aluno.")
+    public AnotacoesInternas exportarAnotacoesInternas(UUID alunoId) {
+        return new AnotacoesInternas(alunoId, Instant.now(), cuidados.anotacoesInternas(alunoId));
+    }
+
     // Não é readOnly: a auditoria grava na mesma transação.
     @Transactional
     @Auditar(acao = "ALUNO_EXPORTADO", entidade = "ALUNO", resumo = "Exportou os dados de um aluno.")
@@ -214,8 +222,8 @@ public class ExportacaoService {
                 () -> agua.completoDoAluno(alunoId));
         var peso = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "pesos", omitidas, () -> pesos.listar(alunoId));
         var cuidadosDeSaude = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "cuidadosDeSaude", omitidas, () -> cuidados.exportar(alunoId));
-        // A anotação interna não vai no arquivo, que é o que se entrega ao aluno (decisão 7 do plano em aberto).
-        if (cuidadosDeSaude != null) {
+        // A anotação interna não vai neste arquivo, que é o que se entrega ao aluno: sai à parte, só para a equipe (decisão 7).
+        if (cuidadosDeSaude != null && !cuidados.anotacoesInternas(alunoId).isEmpty()) {
             omitidas.add("cuidadosDeSaude.anotacaoInterna");
         }
         var liberacoesMedicas = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "liberacoesMedicas", omitidas,

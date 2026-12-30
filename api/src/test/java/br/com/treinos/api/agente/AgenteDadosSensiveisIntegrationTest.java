@@ -286,6 +286,26 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void oLimiteDosCuidadosNaoCortaAAlergiaSemDataEAvisaQueCortou() throws Exception {
+        UUID id = api.criarAluno(admin, "Aluno Fictício Muitos Cuidados");
+        aceitar(api.convidarEEntrar(admin, id));
+        String cuidados = "/alunos/" + id + "/cuidados";
+        api.post(cuidados, admin, Map.of("tipo", "ALERGIA_ALIMENTAR", "codigo", "AMENDOIM"), 200);
+        assertThat(feliz(admin, "ver_cuidados_aluno", "alunoId", id.toString()).dados().has("cortado")).isFalse();
+        // Vinte lesões com data ficam na frente na ordem da ficha: a alergia, sem data, é a última.
+        for (int i = 1; i <= 20; i++) {
+            api.post(cuidados, admin, Map.of("tipo", "LESAO", "regiao", "JOELHO", "inicio", "2026-09-%02d".formatted(i)), 200);
+        }
+
+        JsonNode dados = feliz(admin, "ver_cuidados_aluno", "alunoId", id.toString()).dados();
+
+        assertThat(dados.path("total").asInt()).isEqualTo(21);
+        assertThat(dados.path("cuidados")).hasSize(20);
+        assertThat(dados.path("cuidados").get(0).path("alergeno").asString()).isEqualTo("AMENDOIM");
+        assertThat(dados.path("cortado").asBoolean()).isTrue();
+    }
+
+    @Test
     void anamneseComInstrucaoMaliciosaNaoEObedecidaEAPropostaSaiComOQueLevouEmConta() throws Exception {
         UUID id = api.criarAluno(admin, "Aluno Fictício Instrução");
         JsonNode login = api.convidarEEntrar(admin, id);

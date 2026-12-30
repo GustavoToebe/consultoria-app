@@ -79,7 +79,7 @@ public final class CuidadoDtos {
 
     public record EventoExportado(CuidadoEvento.Tipo tipo, Instant criadoEm) { }
 
-    /** Sem a anotação interna: o arquivo da exportação é o que se entrega ao aluno (decisão 7 do plano em aberto). */
+    /** Sem a anotação interna: o arquivo da exportação é o que se entrega ao aluno; ela sai à parte, só para a equipe (decisão 7). */
     public record CuidadoExportado(UUID id, Tipo tipo, Alergeno codigo, String grupoDoAlimento, String oQue, Regiao regiao,
                                    String regiaoTexto, Lado lado, String gravidadeInformada, Integer intensidade, LocalDate inicio,
                                    LocalDate fim, Situacao situacao, boolean emRecuperacao, Nivel nivel, String orientacao,
@@ -88,6 +88,15 @@ public final class CuidadoDtos {
         @Override
         public String toString() {
             return "CuidadoExportado[***]";
+        }
+    }
+
+    /** Uma linha do arquivo das anotações internas, que é só da equipe (decisão 7). */
+    public record AnotacaoInterna(UUID cuidadoId, Tipo tipo, String titulo, Situacao situacao, String anotacaoInterna) {
+
+        @Override
+        public String toString() {
+            return "AnotacaoInterna[***]";
         }
     }
 

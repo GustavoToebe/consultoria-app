@@ -25,7 +25,8 @@ describe('campos por tipo', () => {
   it('lactose e glúten só em intolerância, e lá primeiro', () => {
     expect(alergenosDoTipo('INTOLERANCIA').slice(0, 2).map((a) => a.valor)).toEqual(['LACTOSE', 'GLUTEN']);
     expect(alergenosDoTipo('ALERGIA_ALIMENTAR').map((a) => a.valor)).not.toContain('LACTOSE');
-    expect(alergenosDoTipo('ALERGIA_ALIMENTAR')).toHaveLength(25);
+    expect(alergenosDoTipo('ALERGIA_ALIMENTAR')).toHaveLength(26);
+    expect(alergenosDoTipo('ALERGIA_ALIMENTAR')).toContainEqual({ valor: 'TRIGO_SARRACENO', rotulo: 'Trigo-sarraceno' });
     expect(alergenosDoTipo('LESAO')).toEqual([]);
   });
 });

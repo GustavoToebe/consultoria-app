@@ -16,7 +16,9 @@ import br.com.treinos.api.fotos.ComparacaoDeFotosService;
 import br.com.treinos.api.fotos.FotosProperties;
 import br.com.treinos.api.importacao.assistida.RedatorLgpdImportacao;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoResponse;
+import br.com.treinos.api.cuidados.CuidadoSaude.Nivel;
 import br.com.treinos.api.cuidados.CuidadoSaude.Situacao;
+import br.com.treinos.api.cuidados.CuidadoSaude.Tipo;
 import br.com.treinos.api.cuidados.CuidadoService;
 import br.com.treinos.api.pagamentos.CobrancaService;
 import br.com.treinos.api.pagamentos.CobrancaService.FiltroDeCobrancas;
@@ -62,6 +64,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private static final int CARACTERES_DAS_RESPOSTAS = 8_000;
     private static final int CARACTERES_DA_RESPOSTA = 800;
     private static final int CUIDADOS = 20;
+    private static final Set<Tipo> ALERGIAS_E_INTOLERANCIA = Set.of(Tipo.ALERGIA_ALIMENTAR, Tipo.OUTRA_ALERGIA, Tipo.INTOLERANCIA);
     private static final int ATUALIZACOES = 3;
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     /** Contato e documento não vão ao provedor; o resto da lista não é resposta. */
@@ -127,7 +130,8 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
                         this::podeFotos, this::verFotos),
                 new FerramentaDoAgente("ver_cuidados_aluno",
                         "Cuidados de saúde registrados na ficha do aluno (alergia, intolerância, lesão, dor, condição, cirurgia, medicamento, "
-                                + "gestação e outras restrições), com situação, nível e orientação do treinador. Dado de saúde.",
+                                + "gestação e outras restrições), com situação, nível e orientação do treinador. Alergia, intolerância e \"não usar\" vêm "
+                                + "primeiro; \"cortado\": true quer dizer que há mais na ficha do que veio. Dado de saúde.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
                         () -> AcessoAtual.pode("ALUNO_SENSIVEL_LER"), this::verCuidados),
@@ -250,7 +254,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         return respondidas;
     }
 
-    /** Sem a anotação interna, que não vai ao provedor (decisão 7 do plano dos cuidados de saúde). */
+    /** Sem a anotação interna, que nunca vai ao provedor (decisão 7 do plano dos cuidados de saúde). */
     private JsonNode verCuidados(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
         List<CuidadoResponse> todos = cuidados.listarParaOAssistente(alunoDaConversa(entrada));
@@ -258,12 +262,12 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         r.put("total", todos.size());
         ArrayNode lista = r.putArray("cuidados");
         int caracteres = 0;
-        // Os resolvidos por último, para o limite não cortar o que ainda vale.
-        for (CuidadoResponse c : todos.stream().sorted(Comparator.comparing((CuidadoResponse c) -> c.situacao() == Situacao.RESOLVIDO))
+        // Antes do limite: o resolvido por último e, do que vale, alergia, intolerância e "não usar" primeiro.
+        for (CuidadoResponse c : todos.stream().sorted(Comparator.comparing((CuidadoResponse c) -> c.situacao() == Situacao.RESOLVIDO)
+                .thenComparing(c -> c.nivel() != Nivel.NAO_USAR && !ALERGIAS_E_INTOLERANCIA.contains(c.tipo())))
                 .limit(CUIDADOS).toList()) {
             ObjectNode o = Dados.objeto();
-            o.put("fonte", ctx.fonte(c.inicio() == null ? "cuidado de saúde na ficha" : "cuidado de saúde de " + DIA.format(c.inicio())))
-                    .put("tipo", c.tipo().name()).put("situacao", c.situacao().name())
+            o.put("tipo", c.tipo().name()).put("situacao", c.situacao().name())
                     .put("nivel", c.nivel() == null ? "NAO_DEFINIDO" : c.nivel().name());
             if (c.oQue() != null) o.put("oQue", livre(c.oQue()));
             if (c.codigo() != null) o.put("alergeno", c.codigo().name());
@@ -278,8 +282,11 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
             if (c.orientacao() != null) o.put("orientacao", livre(c.orientacao()));
             caracteres += o.toString().length();
             if (caracteres > CARACTERES_DAS_RESPOSTAS) break;
+            // A fonte só de quem entrou na resposta.
+            o.put("fonte", ctx.fonte(c.inicio() == null ? "cuidado de saúde na ficha" : "cuidado de saúde de " + DIA.format(c.inicio())));
             lista.add(o);
         }
+        if (lista.size() < todos.size()) r.put("cortado", true);
         return r;
     }
 

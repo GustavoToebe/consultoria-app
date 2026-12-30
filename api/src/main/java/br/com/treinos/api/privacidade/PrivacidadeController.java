@@ -2,6 +2,7 @@ package br.com.treinos.api.privacidade;
 
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.AnonimizarRequest;
+import br.com.treinos.api.privacidade.PrivacidadeDtos.AnotacoesInternas;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.Exportacao;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -38,6 +39,18 @@ public class PrivacidadeController {
         Exportacao corpo = exportacao.exportar(alunoId);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("dados-do-aluno.json").build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(corpo);
+    }
+
+    /** A anotação interna dos cuidados de saúde sai só aqui, para a equipe, nunca no arquivo que vai ao aluno. */
+    @PreAuthorize("hasAuthority('PERM_ALUNO_EXPORTAR') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
+    @GetMapping("/exportacao/anotacoes-internas")
+    public ResponseEntity<AnotacoesInternas> anotacoesInternas(@PathVariable UUID alunoId) {
+        AnotacoesInternas corpo = exportacao.exportarAnotacoesInternas(alunoId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("anotacoes-internas.json").build().toString())
                 .cacheControl(CacheControl.noStore())
                 .body(corpo);
     }

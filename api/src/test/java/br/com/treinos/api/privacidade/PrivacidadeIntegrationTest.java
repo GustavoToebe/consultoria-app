@@ -116,7 +116,8 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         api.post("/alunos/" + alunoId + "/pesos", admin,
                 Map.of("data", hoje.minusDays(3), "pesoKg", "79.90", "observacao", "Obs de peso fictícia"), 200);
         api.post("/alunos/" + alunoId + "/cuidados", admin,
-                Map.of("tipo", "LESAO", "regiao", "OMBRO", "lado", "DIREITO", "oQue", "Dor fictícia", "inicio", "2026-03-01"), 200);
+                Map.of("tipo", "LESAO", "regiao", "OMBRO", "lado", "DIREITO", "oQue", "Dor fictícia", "inicio", "2026-03-01",
+                        "anotacaoInterna", "Nota interna fictícia"), 200);
 
         JsonNode atual = api.get("/aluno/atualizacao", loginDoAluno, 200);
         JsonNode enviada = api.post("/aluno/atualizacao/enviar", loginDoAluno, Map.of("pastaId", atual.get("pastaId").asString(),
@@ -213,6 +214,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         // A anotação interna da equipe nunca vai no arquivo entregue ao aluno.
         assertThat(dados.get("secoesOmitidas").valueStream().map(JsonNode::asString))
                 .containsExactly("cuidadosDeSaude.anotacaoInterna");
+        assertThat(dados.toString()).doesNotContain("Nota interna fictícia");
         assertThat(dados.get("cadastro").get("nome").asString()).isEqualTo(NOME);
         assertThat(dados.get("cadastro").get("objetivo").asString()).isEqualTo(OBJETIVO);
         assertThat(dados.get("pastas").get("itens")).hasSize(1);

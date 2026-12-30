@@ -120,15 +120,20 @@ BEGIN
     END IF;
 END $$;
 
--- As chaves ficam no fim, depois da cópia.
+-- As chaves ficam no fim, depois da cópia. Todas com consultoria_id: uma linha nunca aponta para outra consultoria.
+ALTER TABLE alimento ADD CONSTRAINT uq_alimento_consultoria_id UNIQUE (consultoria_id, id);
 ALTER TABLE cuidado_saude
     ADD CONSTRAINT fk_cuidado_saude_aluno FOREIGN KEY (consultoria_id, aluno_id) REFERENCES aluno (consultoria_id, id) ON DELETE CASCADE,
     ADD CONSTRAINT fk_cuidado_saude_informado_por FOREIGN KEY (consultoria_id, informado_por) REFERENCES usuario (consultoria_id, id),
-    ADD CONSTRAINT fk_cuidado_saude_alimento FOREIGN KEY (alimento_id) REFERENCES alimento (id) ON DELETE SET NULL;
+    ADD CONSTRAINT fk_cuidado_saude_confirmado_por FOREIGN KEY (consultoria_id, confirmado_por) REFERENCES usuario (consultoria_id, id),
+    ADD CONSTRAINT fk_cuidado_saude_alimento FOREIGN KEY (consultoria_id, alimento_id)
+        REFERENCES alimento (consultoria_id, id) ON DELETE SET NULL (alimento_id);
 ALTER TABLE cuidado_evento
     ADD CONSTRAINT fk_cuidado_evento_cuidado FOREIGN KEY (consultoria_id, cuidado_id)
         REFERENCES cuidado_saude (consultoria_id, id) ON DELETE CASCADE,
-    ADD CONSTRAINT fk_cuidado_evento_exercicio FOREIGN KEY (exercicio_id) REFERENCES exercicio (id) ON DELETE SET NULL;
+    ADD CONSTRAINT fk_cuidado_evento_autor FOREIGN KEY (consultoria_id, autor_id) REFERENCES usuario (consultoria_id, id),
+    ADD CONSTRAINT fk_cuidado_evento_exercicio FOREIGN KEY (consultoria_id, exercicio_id)
+        REFERENCES exercicio (consultoria_id, id) ON DELETE SET NULL (exercicio_id);
 ALTER TABLE liberacao_medica
     ADD CONSTRAINT fk_liberacao_medica_aluno FOREIGN KEY (consultoria_id, aluno_id) REFERENCES aluno (consultoria_id, id) ON DELETE CASCADE,
     ADD CONSTRAINT fk_liberacao_medica_registrado_por FOREIGN KEY (consultoria_id, registrado_por) REFERENCES usuario (consultoria_id, id);

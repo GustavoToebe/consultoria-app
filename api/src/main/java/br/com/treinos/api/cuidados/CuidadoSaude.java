@@ -20,9 +20,21 @@ import java.util.UUID;
 @Table(name = "cuidado_saude")
 public class CuidadoSaude {
 
+    /** Os rótulos (aqui e no alérgeno) são os de {@code dominio/cuidados.ts}, para o título que sai da API. */
     public enum Tipo {
-        ALERGIA_ALIMENTAR, INTOLERANCIA, OUTRA_ALERGIA, LESAO, DOR, CONDICAO_DE_SAUDE, CIRURGIA, MEDICAMENTO, GESTACAO_E_POS_PARTO,
-        OUTRA_RESTRICAO
+        ALERGIA_ALIMENTAR("Alergia alimentar"), INTOLERANCIA("Intolerância"), OUTRA_ALERGIA("Outra alergia"), LESAO("Lesão"),
+        DOR("Dor"), CONDICAO_DE_SAUDE("Condição de saúde"), CIRURGIA("Cirurgia"), MEDICAMENTO("Medicamento"),
+        GESTACAO_E_POS_PARTO("Gestação e pós-parto"), OUTRA_RESTRICAO("Outra restrição");
+
+        private final String rotulo;
+
+        Tipo(String rotulo) {
+            this.rotulo = rotulo;
+        }
+
+        String rotulo() {
+            return rotulo;
+        }
     }
 
     public enum Situacao { INFORMADO, CONFIRMADO, RESOLVIDO, DESCARTADO }
@@ -35,9 +47,22 @@ public class CuidadoSaude {
 
     /** RDC 727/2022 (Anexo III) sem o látex, mais os pedidos pelo Gustavo, e lactose e glúten, que são advertências próprias. */
     public enum Alergeno {
-        TRIGO, CENTEIO, CEVADA, AVEIA, CRUSTACEOS, OVOS, PEIXES, AMENDOIM, SOJA, LEITE, AMENDOA, AVELA, CASTANHA_DE_CAJU,
-        CASTANHA_DO_PARA, MACADAMIA, NOZES, PECA, PISTACHE, PINOLI, CASTANHA_PORTUGUESA, GERGELIM, TREMOCO, MOSTARDA, AIPO, MOLUSCOS,
-        LACTOSE, GLUTEN
+        TRIGO("Trigo"), CENTEIO("Centeio"), CEVADA("Cevada"), AVEIA("Aveia"), CRUSTACEOS("Crustáceos"), OVOS("Ovos"),
+        PEIXES("Peixes"), AMENDOIM("Amendoim"), SOJA("Soja"), LEITE("Leite"), AMENDOA("Amêndoa"), AVELA("Avelã"),
+        CASTANHA_DE_CAJU("Castanha-de-caju"), CASTANHA_DO_PARA("Castanha-do-pará"), MACADAMIA("Macadâmia"), NOZES("Nozes"),
+        PECA("Pecã"), PISTACHE("Pistache"), PINOLI("Pinoli"), CASTANHA_PORTUGUESA("Castanha-portuguesa"), GERGELIM("Gergelim"),
+        TREMOCO("Tremoço"), MOSTARDA("Mostarda"), AIPO("Aipo"), MOLUSCOS("Moluscos"), TRIGO_SARRACENO("Trigo-sarraceno"),
+        LACTOSE("Lactose"), GLUTEN("Glúten");
+
+        private final String rotulo;
+
+        Alergeno(String rotulo) {
+            this.rotulo = rotulo;
+        }
+
+        String rotulo() {
+            return rotulo;
+        }
     }
 
     /** As outras origens (aluno, anamnese, atualização, treino) são da entrega A2. */

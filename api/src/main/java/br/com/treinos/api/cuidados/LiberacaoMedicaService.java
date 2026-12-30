@@ -184,10 +184,13 @@ public class LiberacaoMedicaService {
                 .orElseThrow(() -> new NaoEncontradoException("Liberação médica não encontrada."));
     }
 
-    /** Trava o aluno e devolve a consultoria dele (sempre do banco). */
+    /** Trava o aluno, confere o teto (o mesmo dos exames) e devolve a consultoria dele (sempre do banco). */
     private UUID exigirAlunoParaGravar(UUID alunoId) {
         var aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         AlunoService.exigirNaoAnonimizado(aluno);
+        if (liberacoes.countByAlunoId(alunoId) >= RegrasDoExame.EXAMES_POR_ALUNO) {
+            throw LiberacaoException.limite();
+        }
         return aluno.getConsultoriaId();
     }
 

@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * V700: cada lesão vira um cuidado de saúde com o mesmo id, na mesma consultoria e no mesmo aluno; a região só vira a da lista quando
@@ -81,6 +82,7 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
                         + "and s.inicio is not distinct from l.data_inicio and s.fim is not distinct from l.data_fim "
                         + "and s.informado_por = l.registrado_por and s.informado_em = l.criado_em "
                         + "and s.confirmado_por = l.registrado_por and s.confirmado_em = l.criado_em")).isEqualTo(String.valueOf(esperadas.size()));
+                asChavesNaoAtravessamConsultoria(c, st);
                 // Apagar o aluno leva os cuidados dele.
                 st.execute("delete from lesao_aluno where aluno_id = '" + ALUNO_B + "'");
                 st.execute("delete from aluno where id = '" + ALUNO_B + "'");
@@ -89,6 +91,38 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
         } finally {
             admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");
         }
+    }
+
+    /** Alimento, exercício, confirmador e autor são sempre da consultoria da linha; apagar o item zera só a coluna dele. */
+    private static void asChavesNaoAtravessamConsultoria(Connection c, Statement st) throws SQLException {
+        UUID alimentoA = UUID.randomUUID();
+        UUID alimentoB = UUID.randomUUID();
+        UUID exercicioA = UUID.randomUUID();
+        UUID exercicioB = UUID.randomUUID();
+        st.execute("insert into alimento(id, consultoria_id, nome, kcal) values ('" + alimentoA + "', '" + A + "', 'Item fictício V700', 1), "
+                + "('" + alimentoB + "', '" + B + "', 'Item fictício V700', 1)");
+        st.execute("insert into exercicio(id, consultoria_id, nome) values ('" + exercicioA + "', '" + A + "', 'Exercício fictício V700'), "
+                + "('" + exercicioB + "', '" + B + "', 'Exercício fictício V700')");
+        String cuidado = um(c, "select id::text from cuidado_saude where consultoria_id = '" + A + "' limit 1");
+        String evento = "insert into cuidado_evento(id, consultoria_id, cuidado_id, tipo, autor_id, exercicio_id) values (gen_random_uuid(), '"
+                + A + "', '" + cuidado + "', 'EDITADO', '";
+        for (String deOutra : List.of(
+                "update cuidado_saude set alimento_id = '" + alimentoB + "' where id = '" + cuidado + "'",
+                "update cuidado_saude set confirmado_por = '" + USUARIO_B + "' where id = '" + cuidado + "'",
+                evento + USUARIO_B + "', null)",
+                evento + USUARIO_A + "', '" + exercicioB + "')")) {
+            assertThatThrownBy(() -> st.execute(deOutra)).isInstanceOf(SQLException.class).hasMessageContaining("fk_cuidado_");
+        }
+        st.execute("update cuidado_saude set alimento_id = '" + alimentoA + "' where id = '" + cuidado + "'");
+        st.execute(evento + USUARIO_A + "', '" + exercicioA + "')");
+
+        st.execute("delete from alimento where id = '" + alimentoA + "'");
+        st.execute("delete from exercicio where id = '" + exercicioA + "'");
+
+        assertThat(um(c, "select count(*) from cuidado_saude where id = '" + cuidado + "' and alimento_id is null and consultoria_id = '"
+                + A + "'")).isEqualTo("1");
+        assertThat(um(c, "select count(*) from cuidado_evento where cuidado_id = '" + cuidado + "' and exercicio_id is null "
+                + "and consultoria_id = '" + A + "'")).isEqualTo("1");
     }
 
     private static void usuario(Statement st, UUID id, UUID consultoria) throws SQLException {

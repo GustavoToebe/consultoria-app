@@ -3,6 +3,7 @@ package br.com.treinos.api.cuidados;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.MinioDeTeste;
+import br.com.treinos.api.exames.RegrasDoExame;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -286,6 +287,61 @@ class CuidadosIntegrationTest extends AbstractIntegrationTest {
                 String.class, alunoId));
         assertThat(auditoria).contains("CUIDADO_REGISTRADO", "LIBERACAO_MEDICA_REGISTRADA")
                 .doesNotContain(NOTA, "lesao ficticia", "orientacao ficticia", "OMBRO");
+    }
+
+    @Test
+    void anotacaoInternaSaiSoNoArquivoDaEquipe() throws Exception {
+        String rota = "/alunos/" + alunoId + "/exportacao/anotacoes-internas";
+        UUID semNota = registrar(corpo("tipo", "OUTRA_RESTRICAO", "oQue", "restricao ficticia"));
+        assertThat(api.get("/alunos/" + alunoId + "/exportacao", treinador, 200).path("secoesOmitidas").toString())
+                .doesNotContain("anotacaoInterna");
+        // Em branco, como a cópia das lesões pode ter deixado: não é anotação.
+        banco.update("update cuidado_saude set anotacao_interna = '   ' where id = ?", semNota);
+        assertThat(api.get(rota, treinador, 200).path("anotacoes")).isEmpty();
+        UUID alergia = registrar(corpo("tipo", "ALERGIA_ALIMENTAR", "codigo", "TRIGO_SARRACENO", "anotacaoInterna", NOTA));
+
+        var resposta = mvc.perform(get(rota).header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(resposta.getHeader("Cache-Control")).contains("no-store");
+        assertThat(resposta.getHeader("Content-Disposition")).isEqualTo("attachment; filename=\"anotacoes-internas.json\"");
+        JsonNode arquivo = json.readTree(resposta.getContentAsString(StandardCharsets.UTF_8));
+        assertThat(arquivo.path("alunoId").asString()).isEqualTo(alunoId.toString());
+        assertThat(arquivo.path("geradoEm").asString()).isNotBlank();
+        assertThat(arquivo.path("anotacoes")).hasSize(1);
+        JsonNode linha = arquivo.path("anotacoes").get(0);
+        assertThat(linha.path("cuidadoId").asString()).isEqualTo(alergia.toString());
+        assertThat(linha.path("tipo").asString()).isEqualTo("ALERGIA_ALIMENTAR");
+        assertThat(linha.path("titulo").asString()).isEqualTo("Trigo-sarraceno");
+        assertThat(linha.path("situacao").asString()).isEqualTo("CONFIRMADO");
+        assertThat(linha.path("anotacaoInterna").asString()).isEqualTo(NOTA);
+        assertThat(api.get("/alunos/" + alunoId + "/exportacao", treinador, 200).path("secoesOmitidas").toString())
+                .contains("cuidadosDeSaude.anotacaoInterna");
+        String auditoria = banco.queryForList("select row_to_json(a)::text from auditoria a where a.resumo = ? and a.consultoria_id = "
+                        + "(select consultoria_id from aluno where id = ?)", String.class,
+                "Exportou as anotações internas de um aluno.", alunoId).toString();
+        assertThat(auditoria).contains("ALUNO_EXPORTADO").doesNotContain(NOTA, "Trigo-sarraceno");
+
+        api.get(rota, api.novoTreinador(), 404);
+        api.get(rota, api.convidarEEntrar(treinador, alunoId), 403);
+        api.get(rota, membro(false, Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER")), 403);
+        api.get(rota, membro(true, Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR")), 404);
+        api.get(rota, membro(false, Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR")), 200);
+    }
+
+    @Test
+    void liberacoesParamNoTetoComESemAnexo() throws Exception {
+        enviar(treinador, null, Map.of("data", "2026-09-10"), 200);
+        banco.update("insert into liberacao_medica(id, consultoria_id, aluno_id, data, registrado_por) select gen_random_uuid(), "
+                + "consultoria_id, aluno_id, data, registrado_por from liberacao_medica, generate_series(2, ?) where aluno_id = ?",
+                RegrasDoExame.EXAMES_POR_ALUNO - 1, alunoId);
+        enviar(treinador, null, Map.of("data", "2026-09-10"), 200); // a última vaga
+
+        assertThat(api.ler(enviar(treinador, null, Map.of("data", "2026-09-10"), 422)).path("codigo").asString())
+                .isEqualTo("LIBERACAO_LIMITE");
+        assertThat(api.ler(enviar(treinador, PDF, Map.of(), 422)).path("codigo").asString()).isEqualTo("LIBERACAO_LIMITE");
+        assertThat(contar("select count(*) from liberacao_medica where aluno_id = ?", alunoId))
+                .isEqualTo(RegrasDoExame.EXAMES_POR_ALUNO);
     }
 
     @Test

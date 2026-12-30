@@ -13,5 +13,7 @@ public interface LiberacaoMedicaRepository extends JpaRepository<LiberacaoMedica
     @Query("select l from LiberacaoMedica l where l.alunoId = :alunoId order by l.data desc nulls last, l.criadoEm desc")
     List<LiberacaoMedica> doAluno(UUID alunoId);
 
+    long countByAlunoId(UUID alunoId);
+
     Optional<LiberacaoMedica> findByIdAndAlunoId(UUID id, UUID alunoId);
 }

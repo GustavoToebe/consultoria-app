@@ -39,6 +39,10 @@ public final class PrivacidadeDtos {
                                        /* Pontos de atenção do envio (V112): tipo, perguntaId, limiteVigente e valorObservado. */
                                        List<br.com.treinos.api.atencao.AvaliadorDeAtencao.Fato> atencao) { }
 
+    /** Arquivo à parte, só para a equipe: a anotação interna dos cuidados de saúde (decisão 7 do plano). */
+    public record AnotacoesInternas(UUID alunoId, Instant geradoEm,
+                                    List<br.com.treinos.api.cuidados.CuidadoDtos.AnotacaoInterna> anotacoes) { }
+
     /**
      * Tudo o que a consultoria guarda do aluno e que quem exporta pode ler. Seção que a pessoa não pode ler fica fora
      * ({@code null}) e vem listada em {@code secoesOmitidas}; rascunhos de plano não entram.

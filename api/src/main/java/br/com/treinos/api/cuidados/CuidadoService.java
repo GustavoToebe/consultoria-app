@@ -13,6 +13,7 @@ import br.com.treinos.api.biblioteca.AlimentoRepository;
 import br.com.treinos.api.biblioteca.CatalogoAlimento;
 import br.com.treinos.api.biblioteca.CatalogoAlimentoRepository;
 import br.com.treinos.api.biblioteca.GrupoDoAlimento;
+import br.com.treinos.api.cuidados.CuidadoDtos.AnotacaoInterna;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoExportado;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoRequest;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoResponse;
@@ -144,6 +145,21 @@ public class CuidadoService {
                     d.orientacao(), c.getOrigem(), c.getInformadoEm(), c.getConfirmadoEm(),
                     porCuidado.getOrDefault(c.getId(), List.of()));
         }).toList();
+    }
+
+    /** Só os cuidados com anotação interna (decisão 7). O título segue {@code tituloDoCuidado} do app. */
+    @Transactional(readOnly = true)
+    public List<AnotacaoInterna> anotacoesInternas(UUID alunoId) {
+        exigirAluno(alunoId);
+        return cuidados.doAluno(alunoId).stream()
+                // A cópia das lesões (V700) pode ter trazido observação em branco: não é anotação.
+                .filter(c -> c.getDados().anotacaoInterna() != null && !c.getDados().anotacaoInterna().isBlank())
+                .map(c -> {
+                    DadosDoCuidado d = c.getDados();
+                    String titulo = d.oQue() != null ? d.oQue() : d.codigo() != null ? d.codigo().rotulo()
+                            : d.grupoDoAlimento() != null ? d.grupoDoAlimento() : d.tipo().rotulo();
+                    return new AnotacaoInterna(c.getId(), d.tipo(), titulo, d.situacao(), d.anotacaoInterna());
+                }).toList();
     }
 
     /** Anonimização e "Excluir minha conta": some tudo do aluno (os eventos saem pelo cascade do banco). */

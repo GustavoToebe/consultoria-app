@@ -37,7 +37,7 @@ const ROTULO_DO_ALERGENO: Record<Alergeno, string> = {
   AMENDOIM: 'Amendoim', SOJA: 'Soja', LEITE: 'Leite', AMENDOA: 'Amêndoa', AVELA: 'Avelã', CASTANHA_DE_CAJU: 'Castanha-de-caju',
   CASTANHA_DO_PARA: 'Castanha-do-pará', MACADAMIA: 'Macadâmia', NOZES: 'Nozes', PECA: 'Pecã', PISTACHE: 'Pistache', PINOLI: 'Pinoli',
   CASTANHA_PORTUGUESA: 'Castanha-portuguesa', GERGELIM: 'Gergelim', TREMOCO: 'Tremoço', MOSTARDA: 'Mostarda', AIPO: 'Aipo',
-  MOLUSCOS: 'Moluscos', LACTOSE: 'Lactose', GLUTEN: 'Glúten',
+  MOLUSCOS: 'Moluscos', TRIGO_SARRACENO: 'Trigo-sarraceno', LACTOSE: 'Lactose', GLUTEN: 'Glúten',
 };
 export const rotuloDoAlergeno = (a: Alergeno): string => ROTULO_DO_ALERGENO[a];
 
