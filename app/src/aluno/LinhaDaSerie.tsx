@@ -424,6 +424,7 @@ export function LinhaDaSerie({
               carga={{
                 podeExtra: mostraExtra, valor: valores.carga, digitada: valores.carga != null && !valores.cargaEhSugestao,
                 pesoDaPlacaKg: emPlacasNaLinha ? pesoDaLinha : null, extra: extraAtual,
+                fixaKg: !emPlacasNaLinha && s.carga?.modo === 'CARGA_FIXA' ? s.carga.valorKg ?? null : null,
               }}
               aoMudar={({ montagem, carga: nova }) => {
                 if (!nova) return mudar({ montagem });

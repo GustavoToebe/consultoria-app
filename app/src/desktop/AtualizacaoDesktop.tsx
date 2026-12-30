@@ -1,5 +1,5 @@
 import { CircleArrowUp, TriangleAlert } from 'lucide-react-native';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { ehDesktop } from '../plataforma/ambiente';
@@ -7,14 +7,11 @@ import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO, VEU } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
-import { Folha } from '../ui/Folha';
 import { Texto } from '../ui/Texto';
-import { TextoFormatado } from '../ui/TextoFormatado';
 import {
   adiarAtualizacao,
   avisarSaidaImpedida,
   avisoDaFaixa,
-  definirInstalarAoSair,
   instalarAgora,
   procurarAtualizacao,
   temVersaoPronta,
@@ -26,7 +23,8 @@ import { emQuadro, ligarAtualizacao } from './prepararJanela';
 
 /**
  * Atualização do aplicativo desktop, na raiz de toda janela: responde ao pedido de preparo, bloqueia a edição enquanto a
- * versão nova entra e, na janela principal, mostra a faixa de aviso. Fora do desktop não desenha nada.
+ * versão nova entra e, na janela principal, mostra a faixa do que pede atenção (falha, alteração não salva, versão mínima e
+ * banco mais novo). Download e versão pronta são da seta da barra (`SetaAtualizacaoDesktop`). Fora do desktop não desenha nada.
  */
 export function AtualizacaoDesktop() {
   useEffect(() => ligarAtualizacao(), []);
@@ -48,22 +46,13 @@ function Atualizacao() {
 function Faixa({ retrato }: { retrato: RetratoAtualizacao }) {
   const { cores, bordas } = useTema();
   const { avisar } = useAviso();
-  const [notasAbertas, setNotasAbertas] = useState(false);
   const { estado, principal, procurando } = retrato;
   const aviso = avisoDaFaixa(retrato);
 
-  const instalarAoSair = () => {
-    void definirInstalarAoSair(true)
-      .then(() => {
-        void adiarAtualizacao();
-        avisar(`A versão ${estado?.novaVersao ?? 'nova'} entra quando você sair do Overtraining.`, 'sucesso');
-      })
-      .catch(() => avisar('Não deu para guardar a escolha neste computador. Tente de novo.', 'perigo'));
-  };
   const adiar = () => {
     if (retrato.saidaImpedida) return avisarSaidaImpedida(null);
     void adiarAtualizacao();
-    if (estado?.fase === 'pronta') avisar('Quando quiser instalar, abra Sobre o Overtraining Desktop.');
+    if (estado?.fase === 'pronta') avisar('Quando quiser instalar, use a seta de atualização na barra de cima.');
   };
 
   const Icone = aviso?.atencao ? TriangleAlert : CircleArrowUp;
@@ -72,58 +61,47 @@ function Faixa({ retrato }: { retrato: RetratoAtualizacao }) {
   const fase = principal ? estado?.fase : undefined;
   const pronta = daAtualizacao && temVersaoPronta(estado);
   const baixando = fase === 'baixando';
+  // Região viva sempre montada: o leitor de tela só anuncia o que muda dentro dela.
   return (
-    <>
-      {/* Região viva sempre montada: o leitor de tela só anuncia o que muda dentro dela. */}
-      <View role="status" aria-live="polite">
-        {aviso ? (
-          <View
-            testID="faixa-atualizacao-desktop"
-            style={[
-              estilos.faixa,
-              {
-                backgroundColor: aviso.atencao ? cores.atencaoSuave : cores.superficie,
-                borderTopColor: aviso.atencao ? cores.atencao : cores.divisor,
-                borderTopWidth: bordas.bloco,
-              },
-            ]}
-          >
-            {retrato.fechando ? (
-              <ActivityIndicator size="small" color={cores.textoSuave} />
-            ) : (
-              <Icone size={18} color={aviso.atencao ? cores.atencao : cores.textoSuave} strokeWidth={2} aria-hidden />
-            )}
-            <View style={estilos.textos}>
-              <Texto variante="pequeno" cor={cores.texto} style={estilos.principal}>{aviso.texto}</Texto>
-              {aviso.detalhe ? <Texto variante="pequeno" cor={cores.texto}>{aviso.detalhe}</Texto> : null}
-              {baixando && estado ? <Texto variante="pequeno" cor={cores.texto} aria-live="off">{textoDoDownload(estado)}</Texto> : null}
-            </View>
-            <View style={estilos.acoes}>
-              {pronta && estado?.notas ? (
-                <Botao rotulo="Ver novidades" tipo="fantasma" tamanho="pequeno" aoTocar={() => setNotasAbertas(true)} />
-              ) : null}
-              {aviso.rotuloAdiar ? <Botao rotulo={aviso.rotuloAdiar} tipo="fantasma" tamanho="pequeno" aoTocar={adiar} /> : null}
-              {pronta && !estado?.instalarAoSair ? (
-                <Botao rotulo="Instalar ao sair" tipo="secundario" tamanho="pequeno" aoTocar={instalarAoSair} />
-              ) : null}
-              {pronta ? (
-                <Botao rotulo="Reiniciar e atualizar" tamanho="pequeno" aoTocar={() => void instalarAgora()} testID="faixa-instalar" />
-              ) : daAtualizacao && !baixando ? (
-                <Botao
-                  rotulo="Procurar atualização"
-                  tamanho="pequeno"
-                  carregando={procurando || fase === 'verificando'}
-                  aoTocar={() => void procurarAtualizacao()}
-                />
-              ) : null}
-            </View>
+    <View role="status" aria-live="polite">
+      {aviso ? (
+        <View
+          testID="faixa-atualizacao-desktop"
+          style={[
+            estilos.faixa,
+            {
+              backgroundColor: aviso.atencao ? cores.atencaoSuave : cores.superficie,
+              borderTopColor: aviso.atencao ? cores.atencao : cores.divisor,
+              borderTopWidth: bordas.bloco,
+            },
+          ]}
+        >
+          {retrato.fechando ? (
+            <ActivityIndicator size="small" color={cores.textoSuave} />
+          ) : (
+            <Icone size={18} color={aviso.atencao ? cores.atencao : cores.textoSuave} strokeWidth={2} aria-hidden />
+          )}
+          <View style={estilos.textos}>
+            <Texto variante="pequeno" cor={cores.texto} style={estilos.principal}>{aviso.texto}</Texto>
+            {aviso.detalhe ? <Texto variante="pequeno" cor={cores.texto}>{aviso.detalhe}</Texto> : null}
+            {baixando && estado ? <Texto variante="pequeno" cor={cores.texto} aria-live="off">{textoDoDownload(estado)}</Texto> : null}
           </View>
-        ) : null}
-      </View>
-      <Folha visivel={notasAbertas} titulo={`Novidades da versão ${estado?.novaVersao ?? 'nova'}`} aoFechar={() => setNotasAbertas(false)}>
-        <TextoFormatado texto={estado?.notas} />
-      </Folha>
-    </>
+          <View style={estilos.acoes}>
+            {aviso.rotuloAdiar ? <Botao rotulo={aviso.rotuloAdiar} tipo="fantasma" tamanho="pequeno" aoTocar={adiar} /> : null}
+            {pronta ? (
+              <Botao rotulo="Reiniciar e atualizar" tamanho="pequeno" aoTocar={() => void instalarAgora()} testID="faixa-instalar" />
+            ) : daAtualizacao && !baixando ? (
+              <Botao
+                rotulo="Procurar atualização"
+                tamanho="pequeno"
+                carregando={procurando || fase === 'verificando'}
+                aoTocar={() => void procurarAtualizacao()}
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 

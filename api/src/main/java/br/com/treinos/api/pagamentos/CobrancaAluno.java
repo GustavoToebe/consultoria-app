@@ -113,8 +113,15 @@ public class CobrancaAluno {
     private final List<String> asaasOrfas = new ArrayList<>();
     @Column(name = "valor_liquido_centavos")
     private Long valorLiquidoCentavos;
+    /** A parte da plataforma (split) na cobrança criada no Asaas; vale só enquanto essa cobrança vale. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "retencao_centavos")
+    private Long retencaoCentavos;
     @Column(name = "pago_em")
     private LocalDate pagoEm;
+    /** A conta em que o pagamento entrou, gravada na baixa; nula = "Sem conta" (fora dos saldos). */
+    @Column(name = "conta_id")
+    private UUID contaId;
     @Column(name = "baixa_por")
     private UUID baixaPor;
     private String observacao;
@@ -300,6 +307,7 @@ public class CobrancaAluno {
         this.situacao = Situacao.ABERTA;
         this.forma = null;
         this.pagoEm = null;
+        this.contaId = null;
         this.baixaPor = null;
         this.observacao = null;
         this.motivo = motivo;
@@ -363,6 +371,7 @@ public class CobrancaAluno {
     }
 
     void orfanarAsaas() {
+        retencaoCentavos = null;
         if (asaasCobrancaId != null) {
             asaasOrfas.add(asaasCobrancaId);
             asaasCobrancaId = null;
@@ -374,6 +383,14 @@ public class CobrancaAluno {
         List<String> orfas = List.copyOf(asaasOrfas);
         asaasOrfas.clear();
         return orfas;
+    }
+
+    void entrouNaConta(UUID contaId) {
+        this.contaId = contaId;
+    }
+
+    void reter(Long retencaoCentavos) {
+        this.retencaoCentavos = retencaoCentavos;
     }
 
     void registrarValorLiquido(Long valorLiquidoCentavos) {
@@ -405,6 +422,7 @@ public class CobrancaAluno {
     public String getAsaasCobrancaId() { return asaasCobrancaId; }
     public Long getValorLiquidoCentavos() { return valorLiquidoCentavos; }
     public LocalDate getPagoEm() { return pagoEm; }
+    public UUID getContaId() { return contaId; }
     public UUID getBaixaPor() { return baixaPor; }
     public String getObservacao() { return observacao; }
     public String getMotivo() { return motivo; }

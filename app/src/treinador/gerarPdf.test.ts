@@ -63,10 +63,10 @@ describe('gerarPdfDoPlano: chamadas em paralelo', () => {
     expect(mockPesosDoAluno).not.toHaveBeenCalled();
   });
 
-  it('peso que falha não derruba o PDF da dieta', async () => {
+  it('peso que falha não derruba o PDF da dieta, e o aviso volta para a tela', async () => {
     mockConsultoria.mockResolvedValue({ marca });
     mockPesosDoAluno.mockRejectedValue(new Error('500'));
-    await expect(gerarPdfDoPlano('dieta', plano(3))).resolves.toBeUndefined();
+    await expect(gerarPdfDoPlano('dieta', plano(3))).resolves.toContain('sem o histórico de peso');
     expect(mockImprimir).toHaveBeenCalledTimes(1);
   });
 });

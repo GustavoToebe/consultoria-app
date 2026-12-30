@@ -42,10 +42,12 @@ public class ContratacaoService {
     private final GeradorDeCobrancas gerador;
     private final ContratoFechadoService fechados;
     private final Auditoria auditoria;
+    private final ContasDaBaixa contas;
 
     ContratacaoService(AlunoRepository alunos, PlanoComercialRepository planos, ContratacaoAlunoRepository contratacoes,
                        CobrancaAlunoRepository cobrancas, Travas travas, GeradorDeCobrancas gerador,
-                       ContratoFechadoService fechados, Auditoria auditoria) {
+                       ContratoFechadoService fechados, Auditoria auditoria, ContasDaBaixa contas) {
+        this.contas = contas;
         this.alunos = alunos;
         this.planos = planos;
         this.contratacoes = contratacoes;
@@ -120,6 +122,7 @@ public class ContratacaoService {
         if (Boolean.TRUE.equals(r.primeiroPeriodoPago())) {
             primeira.pagar(CobrancaAluno.MANUAL, FormaDePagamento.OUTRO, LocalDate.now(Fuso.BRASILIA), null,
                     "Período inicial já pago", null);
+            primeira.entrouNaConta(contas.resolver(null, CobrancaAluno.MANUAL, FormaDePagamento.OUTRO));
             cobrancas.save(primeira);
         }
         // Segue até o primeiro vencimento de hoje em diante (a rotina diária faria o mesmo no dia seguinte).

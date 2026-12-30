@@ -16,6 +16,13 @@
     #widget { width: 100%; max-width: 320px; min-height: 65px; }
     button { font: inherit; color: var(--texto); background: transparent; border: 1px solid var(--borda); border-radius: 8px; padding: 8px 16px; min-height: 40px; cursor: pointer; }
     button[hidden] { display: none; }
+    /* Sobre o cartão da tela de entrada (?modo=no-lugar): só o widget, na cor do cartão (--fundo vem por parâmetro).
+       A situação continua para o leitor de tela; o erro e o "Tentar de novo" são do aplicativo. */
+    :root[data-modo="no-lugar"] body { overflow: hidden; }
+    :root[data-modo="no-lugar"] main { padding: 0; }
+    :root[data-modo="no-lugar"] h1, :root[data-modo="no-lugar"] button { display: none; }
+    :root[data-modo="no-lugar"] p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :root[data-modo="no-lugar"] #widget { max-width: none; }
   </style>
 </head>
 <body>

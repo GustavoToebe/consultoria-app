@@ -146,7 +146,8 @@ export interface FonteDeExames {
   sugestoes?: () => Promise<SugestoesDoExame>;
 }
 
-async function corpoDosArquivos(arquivos: readonly ArquivoDoExame[]): Promise<FormData> {
+/** O multipart com o campo `arquivo` (o comprovante do Financeiro usa o mesmo). */
+export async function corpoDosArquivos(arquivos: readonly ArquivoDoExame[]): Promise<FormData> {
   const dados = new FormData();
   for (const arquivo of arquivos) {
     if (Platform.OS === 'web') {

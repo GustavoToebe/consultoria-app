@@ -67,7 +67,7 @@ function carregarScript(): Promise<TurnstileApi> {
   return promessa;
 }
 
-/** Na web do navegador, o widget na própria página; no Desktop, numa janela própria (`VerificacaoNaJanela`). */
+/** Na web do navegador, o widget na própria página; no Desktop, numa janela sem borda sobre o cartão (`VerificacaoNaJanela`). */
 export function VerificacaoHumana(props: PropsVerificacaoHumana) {
   return ehDesktop() ? <VerificacaoNaJanela {...props} /> : <WidgetNaPagina {...props} />;
 }

@@ -853,8 +853,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       const novo = pacoteParaGuardar({ salvo: salvo?.pacote ?? null, novo: recebido, andamento: { registros, inicios, conclusoes, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date() });
       await repositorio.salvarPacote(novo);
       if(novo.atualizacao)await atualizarAtualizacao(novo.atualizacao);
-      setPacote(await repositorio.lerPacote());
-      // A marca vem depois da leitura: `salvarPacote` a limpa e `lerPacote` a põe de novo se o pacote novo também for recusado.
+      // Pacote num formato que este app não lê não entra: aqui volta o anterior, e a marca diz para atualizar o app.
+      const guardado = await repositorio.lerPacote();
+      setPacote(guardado);
+      // A marca vem depois da leitura: `lerPacote` também a põe quando o guardado já não é legível.
       setPacoteRecusado(await repositorio.lerPacoteRecusado());
       setErroPacote(null);
       atualizarMarca(novo.marca);
@@ -864,7 +866,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       await baixarAgua();
       await baixarMarcacoes();
       await baixarCardios();
-      await carregarSemanaDoServidor(hojeIso(), true, desdeDoPlano(novo.treino?.inicio ?? null));
+      await carregarSemanaDoServidor(hojeIso(), true, desdeDoPlano(guardado?.pacote.treino?.inicio ?? null));
     } catch (erro) {
       // Falhou: a próxima volta ao app tenta de novo, sem esperar o intervalo.
       ultimoDownload.current = 0;
@@ -1663,16 +1665,20 @@ export function useAluno(): ValorAluno {
   return valor;
 }
 
-const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined };
+const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined, registros: [], rascunhos: {}, painel: null };
 
 /** A memória de aparelhos; fora do `AlunoProvider` ("ver como o aluno") fica vazia e nada é gravado. */
 export function useAparelhosDoAluno(): {
   aparelhos: AparelhoLocal[];
   alterar: ValorAluno['alterarAparelhos'];
   resolverConflito: ValorAluno['resolverConflitoDoAparelho'];
+  /** O que se sabe do que já foi feito: é o que diz se uma posição da alavanca pode sair (`posicoesUsadas`). */
+  registros: readonly RegistroLocal[];
+  rascunhos: RascunhosDeSerie;
+  painel: PacoteSalvo['pacote'] | null;
 } {
   const valor = useContext(Contexto);
-  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho } : SEM_APARELHOS;
+  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho, registros: valor.registros, rascunhos: valor.rascunhosDeSerie, painel: valor.pacote?.pacote ?? null } : SEM_APARELHOS;
 }
 
 /** Atalho da tela do exercício: a escolha de placas dele e como mudá-la (sem `exercicioId` não há preferência). */

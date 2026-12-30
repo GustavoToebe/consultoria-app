@@ -26,7 +26,7 @@ const semEsperar = (marca: MarcaDosPrimeirosPassos | 'DISPENSADO') => void marca
  * um guia, então o Próximo passo assume). Terminou agora: fica até a pessoa sair do Início e não volta na visita seguinte.
  * `ligado` falso (no teste grátis o cartão do teste é o guia): nada é lido nem gravado.
  */
-export function usePrimeirosPassos(ligado = true) {
+export function usePrimeirosPassos(ligado = true, aoVoltar = false) {
   const { usuario } = useSessao();
   const contexto = useContextoDosPassos();
   const { avisar } = useAviso();
@@ -35,7 +35,7 @@ export function usePrimeirosPassos(ligado = true) {
   const [conferindo, setConferindo] = useState(false);
   const tem = temPrimeirosPassos(contexto);
   const noInicio = ligado && tem && !!estado && (!estado.dispensado || terminouAgora);
-  const carregar = useCarregar(noInicio ? 'inicio:primeiros-passos' : null, primeirosPassos);
+  const carregar = useCarregar(noInicio ? 'inicio:primeiros-passos' : null, primeirosPassos, { aoVoltar });
   const recarregar = carregar.recarregar;
   const fonte = fonteDaConsulta(carregar);
   const dados = noInicio && fonte.situacao === 'pronta' && Array.isArray(fonte.dados.feitos) && (!fonte.dados.dispensado || terminouAgora) ? fonte.dados : null;

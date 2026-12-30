@@ -2,7 +2,7 @@ import { ChevronRight, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { arquivarAparelho, comCadastro, lembrarMontagem, mudancaDePosicao, type MontagemDoAparelho, type PerfilDeResistencia } from '../dominio/aparelho';
+import { arquivarAparelho, comCadastro, lembrarMontagem, mudancaDePosicao, totalDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia } from '../dominio/aparelho';
 import { cargaDigitada, leituraDaCarga, semAdicional, type MudancaDaCarga } from '../dominio/cargaDigitada';
 import { daUltimaVez, registroParaRepetir, resumoDaLinha } from '../dominio/cargaEAjustes';
 import type { TipoDeEquipamento } from '../dominio/cargasPossiveis';
@@ -26,7 +26,7 @@ export interface CargaEAjustesDoExercicio {
     exercicioId: string;
     /** Data do treino: a confirmação de uma data anterior não substitui a mais recente. */
     data: string;
-    /** A montagem desta série da última vez: é contra ela que a mudança de posição do seletor é sinalizada. */
+    /** A montagem desta série da última vez: é contra ela que a mudança de posição da alavanca é sinalizada. */
     daUltimaVez: MontagemDoAparelho | null;
   } | null;
 }
@@ -41,6 +41,8 @@ export interface CargaDaMontagem {
   /** Série em placas: o peso da placa que vale nela (sem anilhas dos lados); nulo = kg. */
   pesoDaPlacaKg: number | null;
   extra: CargaExtra | null;
+  /** A carga fixa do treinador, em kg (nulo em placas). */
+  fixaKg: number | null;
 }
 
 /**
@@ -82,6 +84,9 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
     : carga.digitada ? { montagem: guardada && { ...guardada, esquerdo: [], direito: [] }, valor: carga.valor, extra: null }
       : { montagem: guardada, valor: (emPlacas ? cartao?.mudanca?.placas : cartao?.mudanca?.carga) ?? carga.valor, extra: cartao?.mudanca?.cargaExtra ?? null };
 
+  // As anilhas já montadas partem da última vez inteira, mesmo com outro peso digitado: se der o mesmo peso, é ela que vale.
+  const ultima = { montagem: deAgora(anterior?.montagem ?? null), kg: anterior?.carga ?? (anterior?.montagem ? totalDaMontagem(anterior.montagem) : null) };
+
   const usar = (m: MontagemDoAparelho | null, nova: MudancaDaCarga | null, perfis?: PerfilDeResistencia[]) => {
     const instante = new Date().toISOString();
     if (m && aparelho) void alterar((atuais) => lembrarMontagem(atuais, aparelho.exercicioId, m, aparelho.data, instante, perfis));
@@ -122,7 +127,7 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
       )}
       {mudou ? <Texto numerico variante="pequeno">{mudou}</Texto> : null}
       {aberta ? (
-        <FolhaDoAparelho numero={numero} exercicioId={aparelho?.exercicioId ?? null} exercicio={exercicio} tipo={tipo} modalidade={modalidade} passoKg={passoKg} partida={partida} daSerie={montagem} carga={carga}
+        <FolhaDoAparelho numero={numero} exercicioId={aparelho?.exercicioId ?? null} exercicio={exercicio} tipo={tipo} modalidade={modalidade} passoKg={passoKg} partida={partida} ultima={ultima} daSerie={montagem} carga={carga}
           aoUsar={usar} aoTirar={gravada ? tirar : null} aoArquivar={(id) => void alterar((atuais) => arquivarAparelho(atuais, id))} aoFechar={() => setAberta(false)} />
       ) : null}
     </View>

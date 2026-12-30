@@ -154,7 +154,7 @@ export function melhoresSeries(entrada: EntradaDasMelhores): MelhorSerie[] {
 // exportar a base de `recordesPessoais` e usar aqui.
 function maiorCargaAntes({ recordesDoPacote, registros, versaoId, data }: EntradaDasMelhores, e: ExercicioPlano, perfilId?: string): number | null {
   if (!recordesDoPacote || !e.exercicioId) return null;
-  // Posições diferentes do seletor não se comparam: a base é a da posição do recorde (sem posição, a do exercício).
+  // Posições diferentes da alavanca não se comparam: a base é a da posição do recorde (sem posição, a do exercício).
   let maior = recordesDoPacote.exercicios[perfilId ? `${e.exercicioId}|${perfilId}` : e.exercicioId]?.maiorCarga ?? 0;
   for (const r of registros) {
     if (r.exercicioId !== e.exercicioId || r.data < recordesDoPacote.ate || r.data > data) continue;

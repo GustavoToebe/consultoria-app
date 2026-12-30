@@ -11,8 +11,8 @@ import { REGRAS_DA_TEMPORADA, TEMPORADA_ATUAL } from './regrasDaGamificacao';
 
 /**
  * As telas do aluno com as temporadas valendo (`modo: TEMPORADA`): Início, Conquistas, fim da temporada, ranking, "Como
- * funciona", perfil do colega e moldura. O `modo: PERMANENTE` é o dos outros specs da gamificação, que seguem iguais. Só dados
- * fictícios. Capturas com `E2E_CAPTURAS`.
+ * funciona", perfil do colega e moldura. O `modo: PERMANENTE` é o dos outros specs da gamificação; daqui, só o ranking da
+ * pré-temporada. Só dados fictícios. Capturas com `E2E_CAPTURAS`.
  */
 const BASE = process.env.E2E_CAPTURAS;
 const LARGURAS = [360, 390, 430, 1280, 1366, 1920, 2560, 3440];
@@ -207,7 +207,7 @@ test('fim da temporada: se a API falha, o Início segue normal e fica para a pr�
 for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
   test(`ranking da temporada: "Temporada" e "Este mês", sem as setas dos meses (${largura} px, ${tema})`, async ({ page }) => {
     await preparar(page, largura, tema);
-    const base: Omit<Ranking, 'periodo' | 'mes'> = { ativo: true, participa: true, podeParticipar: true, primeiros: [], voce: null };
+    const base: Omit<Ranking, 'periodo' | 'mes'> = { ativo: true, participa: true, podeParticipar: true, primeiros: [], voce: null, preTemporada: false };
     let falhar = false;
     const api = await naTemporada(page, {
       'GET /aluno/gamificacao/ranking': (p, route) => {
@@ -244,9 +244,9 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test(`"Este mês" da temporada: linha sem o elo e a frase do mês (${largura} px, ${tema})`, async ({ page }) => {
+  test(`"Este mês" da temporada: linha com o elo e a frase do mês (${largura} px, ${tema})`, async ({ page }) => {
     await preparar(page, largura, tema);
-    const base = { ativo: true, participa: true, podeParticipar: true, voce: null };
+    const base = { ativo: true, participa: true, podeParticipar: true, voce: null, preTemporada: false };
     const linhas: Ranking['primeiros'] = [{ posicao: 1, nome: 'Pessoa Um', xp: 95, ehVoce: false, autorId: 'c1', patente: PLATINA_III },
       { posicao: 2, nome: ALUNO.nome, xp: 80, ehVoce: true, autorId: ALUNO.id, patente: RESUMO.patente }];
     const api = await naTemporada(page, {
@@ -257,13 +257,57 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
     await expect(page.getByRole('button', { name: /^1º, Pessoa Um, Platina III, / })).toBeVisible();
     await page.getByRole('radio', { name: 'Este mês' }).click();
     await expect(page.getByRole('heading', { name: 'Quem mais ganhou XP no mês', exact: true })).toBeVisible();
-    await expect(page.getByText('Conta só outubro. O elo está em Temporada.')).toBeVisible();
+    await expect(page.getByText('Conta só o XP de outubro. O elo é o da temporada.')).toBeVisible();
     const lista = page.getByRole('list', { name: 'Posições' });
-    await expect(page.getByRole('button', { name: '1º, Pessoa Um, 95 XP', exact: true })).toBeVisible();
-    await expect(lista.getByText('Platina III')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '1º, Pessoa Um, Platina III, 95 XP', exact: true })).toBeVisible();
+    await expect(lista.getByText('Platina III')).toBeVisible();
     await capturar(page, `ranking-mes-${largura}`);
     await page.getByRole('radio', { name: 'Temporada' }).click();
     await expect(lista.getByText('Platina III')).toBeVisible();
+    await semRolagemLateral(page);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+for (const [largura, tema] of [[390, 'ESCURO'], [1280, 'CLARO']] as const) {
+  test(`pré-temporada: "Pré-temporada" e "Este mês", as duas com o elo e sem setas (${largura} px, ${tema})`, async ({ page }) => {
+    await preparar(page, largura, tema);
+    const base = { ativo: true, participa: true, podeParticipar: true, voce: null, preTemporada: true };
+    const linha = (xp: number) => [{ posicao: 1, nome: 'Pessoa Um', xp, ehVoce: false, autorId: 'c1', patente: PLATINA_III }];
+    let falhar = false;
+    const api = await naTemporada(page, {
+      'GET /aluno/gamificacao': { corpo: { ...RESUMO, modo: 'PERMANENTE', temporada: null } satisfies ResumoDaGamificacao },
+      'GET /aluno/gamificacao/ranking': (p, route) => {
+        if (p.busca.get('periodo') !== 'MES') return json(route, { ...base, primeiros: linha(1480), periodo: 'TEMPORADA', mes: null } satisfies Ranking);
+        return falhar ? json(route, erroApi(500, 'Falha fictícia.').corpo, 500)
+          : json(route, { ...base, primeiros: linha(625), periodo: 'MES', mes: '2026-12' } satisfies Ranking);
+      },
+    });
+    await page.goto('/aluno/conquistas?aba=ranking');
+    await expect(page.getByRole('heading', { name: 'Ranking da pré-temporada', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '1º, Pessoa Um, Platina III, 1.480 XP', exact: true })).toBeVisible();
+    const lista = page.getByRole('list', { name: 'Posições' });
+    await expect(lista.getByText('Platina III')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mês anterior' })).toHaveCount(0);
+    await capturar(page, `ranking-pre-${largura}`);
+
+    await page.getByRole('radio', { name: 'Este mês', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Quem mais ganhou XP no mês', exact: true })).toBeVisible();
+    await expect(page.getByText('Conta só o XP de dezembro. O elo é o da pré-temporada.')).toBeVisible();
+    await expect(page.getByRole('button', { name: '1º, Pessoa Um, Platina III, 625 XP', exact: true })).toBeVisible();
+    await expect(lista.getByText('Platina III')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Próximo mês' })).toHaveCount(0);
+    await capturar(page, `ranking-pre-mes-${largura}`);
+    expect(api.pedidos.filter((p) => p.caminho.endsWith('/ranking')).map((p) => p.busca.toString())).toEqual(['periodo=TEMPORADA', 'periodo=MES']);
+
+    // Falhou no mês: a opção continua "Pré-temporada", para voltar.
+    await page.getByRole('radio', { name: 'Pré-temporada', exact: true }).click();
+    await expect(page.getByRole('button', { name: /1.480 XP$/ })).toBeVisible();
+    falhar = true;
+    await page.getByRole('radio', { name: 'Este mês', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Pré-temporada', exact: true }).click();
+    await expect(page.getByRole('button', { name: /1.480 XP$/ })).toBeVisible();
     await semRolagemLateral(page);
     expect(api.errosDaPagina).toEqual([]);
   });

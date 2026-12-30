@@ -613,7 +613,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
       Lista no aparelho conta na hora (`contar`); lista do servidor pede a página 0 com o rascunho (`buscar`, o `total`) depois
       de 300 ms parado, descarta a resposta de um rascunho velho e, com o rascunho igual ao aplicado, usa o total da tela sem
       pedir. Sem número ainda (ou se a contagem falhar), "Mostrar importações". O Mostrar nunca espera a contagem.
-    - **Painéis na regra (28/11):** Importação, Auditoria, Alunos, Financeiro › Cobranças e Lançamentos, Interessados,
+    - **Painéis na regra (28/11):** Importação, Auditoria, Alunos, Financeiro › Cobranças e Movimentações, Interessados,
       Atualizações, Equipe › Membros, Questionários e Pastas da ficha (com "Mostrar N"; na Auditoria os seis atalhos da barra,
       Tudo · Sem logins · Alunos · Planos · Financeiro · Equipe, são chips de uma escolha com "Tudo" à vista, sem segmento, e
       Pessoa e Ação seguem na lista com busca, a exceção acima); Agenda (situações em chips, rodapé
@@ -844,7 +844,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
 - **Item arquivado sem opacidade:** o plano arquivado leva o selo neutro "Arquivado" e o valor em `textoSuave`; texto
   esmaecido por opacidade cai abaixo de 4,5:1 (WCAG 1.4.3), por isso nunca (4.3).
 - **Planos em tabela** (15/12, `docs/planos/planos-comerciais-redesenho-15-12.md`; substituiu a grade de cartões de `dominio/gradeDosPlanos`, apagada): uma linha por plano (Plano com os chips do que inclui, Valor e Equivalente mensal em algarismos tabulares da fonte do app, nunca a mono, Tempo mínimo, Inscrição, Link de pagamento, ⋯), a linha abre o modal de 900 px em duas colunas (formulário em seções com o ⓘ em lista com ícones; à direita, a prévia da inscrição e a seção Onde aparece numa coluna com a altura do conteúdo, que gruda no topo; a sobra fica no fim da coluna, fora dos cartões, e numa coluna só Onde aparece vem depois de Cobrança).
-  Cobranças, Planos e Lançamentos não têm teto de largura: o espaço extra vira coluna ou painel (4.10).
+  Cobranças, Planos e Movimentações não têm teto de largura: o espaço extra vira coluna ou painel (4.10).
 - **Matriz de permissões** (`treinador/equipe/EditorDePerfil`, folha de 900 px): uma linha por recurso e colunas Ver | Criar
   e editar | Publicar | Outras; resumo vivo, seções "N de M" e dependência travada com o motivo. O selo "Dado sensível" tem
   **uma posição só por arranjo** (`dominio/matrizDePermissoes.arranjoDaMatriz`): ao lado do nome do recurso no PC, abaixo do

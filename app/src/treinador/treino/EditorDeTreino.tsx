@@ -1033,7 +1033,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
         cabecalho={{ ...(modelo ? { ...doModelo, aoLadoDoTitulo: undefined } : doAluno), descricao: leitura.descricao }}
         visibilidade={modelo ? undefined : visibilidadeDoEstado(estado)}
         previa={modelo ? previaDoModelo : () => ({ tipo: 'treino', estado: { ...estado, conteudo: cheio } })}
-        pdf={modelo ? undefined : { versao: p.versaoPublicada, gerar: () => gerarPdfDoPlano('treino', p, cheio, undefined, unidade) }}
+        pdf={modelo ? undefined : { versao: p.versaoPublicada, gerar: async () => { await gerarPdfDoPlano('treino', p, cheio, undefined, unidade); } }}
         editar={leitura.editar}>
         {corpo}
       </TelaDaVisualizacao>

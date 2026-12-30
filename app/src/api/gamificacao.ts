@@ -15,9 +15,7 @@ export const obterTemporadas = () => requisicao<HistoricoDeTemporadas>('/aluno/g
 /** Logo antes de mostrar o fim da temporada: como a da patente, a API devolve uma vez só por aluno. */
 export const pedirFimDaTemporada = () => requisicao<{ fimDeTemporada: FimDeTemporada | null }>('/aluno/gamificacao/temporada/comemorada', { metodo: 'POST' });
 export const usarMolduraDaTemporada = (usar: boolean) => requisicao<void>('/aluno/gamificacao/moldura', { metodo: 'PUT', corpo: { usar } });
-/** `mes` em `AAAA-MM`; sem ele, o mês atual (Brasília). */
-export const obterRanking = ({ periodo, mes }: { periodo: PeriodoDoRanking; mes?: string | null }) =>
-  requisicao<Ranking>(`/aluno/gamificacao/ranking?periodo=${periodo}${mes ? `&mes=${encodeURIComponent(mes)}` : ''}`);
+export const obterRanking = (periodo: PeriodoDoRanking) => requisicao<Ranking>(`/aluno/gamificacao/ranking?periodo=${periodo}`);
 export const participarDoRanking = (participa: boolean) =>
   requisicao<void>('/aluno/gamificacao/ranking/participacao', { metodo: 'PUT', corpo: { participa } });
 /** A tela do aviso apareceu para o aluno (idempotente): é o único jeito de marcar como visto. */

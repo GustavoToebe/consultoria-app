@@ -41,6 +41,29 @@ public class LancamentoFinanceiro {
     @Column(nullable = false)
     private TipoDeLancamento tipo;
     private String categoria;
+    @Enumerated(EnumType.STRING)
+    private SituacaoDeLancamento situacao;
+    /** O vencimento de quem nasceu a pagar; continua depois de pago, quando {@link #data} vira a data do pagamento. */
+    private LocalDate vencimento;
+    @Column(name = "categoria_id")
+    private UUID categoriaId;
+    @Column(name = "conta_id")
+    private UUID contaId;
+    @Column(name = "para_quem")
+    private String paraQuem;
+    @Enumerated(EnumType.STRING)
+    private FormaDePagamento forma;
+    private String observacao;
+    @Column(name = "comprovante_id")
+    private UUID comprovanteId;
+    @Column(name = "comprovante_tipo")
+    private String comprovanteTipo;
+    @Column(name = "pedido_id", updatable = false)
+    private UUID pedidoId;
+    @Column(name = "serie_id")
+    private UUID serieId;
+    @Column(name = "serie_numero")
+    private Integer serieNumero;
     @Column(name = "criado_por", updatable = false)
     private UUID criadoPor;
     /** Do {@code default now()} da coluna; o Hibernate lê de volta no insert, para a resposta de criação já trazer. */
@@ -57,12 +80,64 @@ public class LancamentoFinanceiro {
         this.criadoPor = criadoPor;
     }
 
-    void preencher(LocalDate data, String descricao, long valorCentavos, TipoDeLancamento tipo, String categoria) {
+    /** O que descreve o lançamento, sem as datas: o mesmo que a série copia para a próxima. */
+    record Conteudo(TipoDeLancamento tipo, String descricao, long valorCentavos, UUID categoriaId, String categoria,
+                    UUID contaId, String paraQuem, FormaDePagamento forma, String observacao) {
+
+        Conteudo semConta() {
+            return new Conteudo(tipo, descricao, valorCentavos, categoriaId, categoria, null, paraQuem, forma, observacao);
+        }
+
+        @Override
+        public String toString() {
+            return "Conteudo[tipo=" + tipo + "]";
+        }
+    }
+
+    void preencher(Conteudo c) {
+        this.tipo = c.tipo();
+        this.descricao = c.descricao();
+        this.valorCentavos = c.valorCentavos();
+        this.categoriaId = c.categoriaId();
+        this.categoria = c.categoria();
+        this.contaId = c.contaId();
+        this.paraQuem = c.paraQuem();
+        this.forma = c.forma();
+        this.observacao = c.observacao();
+    }
+
+    /** Dinheiro que já saiu ou entrou em {@code data}. O vencimento anterior, se havia, fica guardado. */
+    void pago(LocalDate data) {
+        this.situacao = SituacaoDeLancamento.PAGO;
         this.data = data;
-        this.descricao = descricao;
-        this.valorCentavos = valorCentavos;
-        this.tipo = tipo;
-        this.categoria = categoria;
+    }
+
+    void aPagar(LocalDate vencimento) {
+        this.situacao = SituacaoDeLancamento.A_PAGAR;
+        this.data = vencimento;
+        this.vencimento = vencimento;
+    }
+
+    void pedido(UUID pedidoId) {
+        this.pedidoId = pedidoId;
+    }
+
+    void naSerie(UUID serieId, int numero) {
+        this.serieId = serieId;
+        this.serieNumero = numero;
+    }
+
+    void comprovante(UUID id, String tipo) {
+        this.comprovanteId = id;
+        this.comprovanteTipo = tipo;
+    }
+
+    /** A linha sem situação (anterior a esta frente) conta como paga quando a data não é futura, como as consultas. */
+    SituacaoDeLancamento situacaoEm(LocalDate hoje) {
+        if (situacao != null) {
+            return situacao;
+        }
+        return data.isAfter(hoje) ? SituacaoDeLancamento.A_PAGAR : SituacaoDeLancamento.PAGO;
     }
 
     public UUID getId() { return id; }
@@ -72,6 +147,16 @@ public class LancamentoFinanceiro {
     public long getValorCentavos() { return valorCentavos; }
     public TipoDeLancamento getTipo() { return tipo; }
     public String getCategoria() { return categoria; }
+    public LocalDate getVencimento() { return vencimento; }
+    public UUID getCategoriaId() { return categoriaId; }
+    public UUID getContaId() { return contaId; }
+    public String getParaQuem() { return paraQuem; }
+    public FormaDePagamento getForma() { return forma; }
+    public String getObservacao() { return observacao; }
+    public UUID getComprovanteId() { return comprovanteId; }
+    public String getComprovanteTipo() { return comprovanteTipo; }
+    public UUID getSerieId() { return serieId; }
+    public Integer getSerieNumero() { return serieNumero; }
     public UUID getCriadoPor() { return criadoPor; }
     public Instant getCriadoEm() { return criadoEm; }
     public Long getVersao() { return versao; }

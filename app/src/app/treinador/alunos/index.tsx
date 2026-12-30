@@ -112,7 +112,7 @@ export default function Alunos() {
   const termo = useAtrasado(busca.trim(), 300);
   // Cache da sessão (só em memória, da conta): voltar à lista mostra a página de antes na hora e a revalida por trás.
   const { dados, erro, carregando, recarregar, dadosDeOutraChave } = useCarregarDaSessao(`alunos:${usuario?.id}|${termo}|${chaveFiltros}|${pagina}`, () =>
-    listarAlunos({ busca: termo, pagina, filtros: pedidoDaApi(filtros, usuario?.id) }), { validade: 0 },
+    listarAlunos({ busca: termo, pagina, filtros: pedidoDaApi(filtros, usuario?.id) }), { validade: 0, aoVoltar: !selecionando },
   );
   const animar = usePrimeiraLista(!!dados, `${termo}|${chaveFiltros}|${pagina}`);
   const limparSelecao = () => { geracaoDaSelecao.current++; setPagina(0); setMarcados(new Set()); };

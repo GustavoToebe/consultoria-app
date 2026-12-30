@@ -7,7 +7,7 @@ import { capturar, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie } 
 
 /**
  * "Carga e ajustes" da série (`docs/planos/carga-e-ajustes.md`): nome, ajustes, anilhas dos lados com suportes, repetir num
- * toque, alternar entre duas máquinas, conflito e seletor. Só dados fictícios; relógio em 19/10/2026.
+ * toque, alternar entre duas máquinas, conflito e alavanca. Só dados fictícios; relógio em 19/10/2026.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>`.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -17,13 +17,13 @@ const ws = (uid: string): Serie => ({ uid, tipo: 'WORKING', repsMin: 6, repsMax:
 
 function plano(): Sessao[] {
   const s = sessaoFalsa('sa', 'Pernas', 1, 1);
-  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-sup', exercicioId: SUPINO, nome: 'Supino inclinado', modalidade: 'MAQUINA', alternativas: [], series: [ws('w1'), ws('w2'), ws('w3')] };
+  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-sup', exercicioId: SUPINO, nome: 'Supino inclinado', modalidade: 'MAQUINA', equipamento: 'Polia', alternativas: [], series: [ws('w1'), ws('w2'), ws('w3')] };
   return [s];
 }
 
 const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
-const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina), / });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste|Alavanca de resistência|Nome das posições), / });
 const anilha = (page: Page, kg: string, suporte: number, lado = 'de cada lado') =>
   folha(page).getByRole('button', { name: new RegExp(`^Adicionar anilha de ${kg} kg do suporte ${suporte}, ${lado}(, \\d+ agora)?$`) });
 const campo = (page: Page, nome: string) => folha(page).getByRole('textbox', { name: nome, exact: true });
@@ -33,6 +33,12 @@ const abrirFolha = (page: Page, n: number) => naSerie(page, n).getByRole('button
 const abrirAjustes = (page: Page) => folha(page).getByRole('button', { name: /^Ajustes da máquina:/ }).click();
 const pronto = (page: Page) => folha(page).getByRole('button', { name: 'Pronto', exact: true }).click();
 const salvarAjustes = (page: Page) => folha(page).getByRole('button', { name: 'Salvar ajustes', exact: true }).click();
+/** "Trocar" o equipamento e voltar à carga. */
+async function trocarPara(page: Page, equipamento: 'Máquina de pino' | 'Máquina com anilhas') {
+  await folha(page).getByRole('button', { name: /^Trocar o equipamento/ }).click();
+  await folha(page).getByRole('radio', { name: new RegExp(`^${equipamento}`) }).click();
+  await folha(page).getByRole('button', { name: 'Pronto', exact: true }).click();
+}
 /** Dá nome à máquina escolhida ("Renomear"). */
 async function renomear(page: Page, nome: string) {
   await folha(page).getByRole('button', { name: 'Renomear a máquina' }).click();
@@ -43,7 +49,7 @@ async function ajuste(page: Page, nome: 'Banco' | 'Encosto', posicao: number, to
   await folha(page).getByRole('button', { name: `Adicionar ajuste ${nome}`, exact: true }).click();
   for (let i = 0; i < posicao; i++) await folha(page).getByRole('button', { name: `Aumentar 1 posição em ${nome}`, exact: true }).click();
   if (!total) return;
-  await folha(page).getByRole('button', { name: `Editar ${nome}`, exact: true }).click();
+  await folha(page).getByRole('button', { name: `Mais opções de ${nome}`, exact: true }).click();
   await campo(page, `Total de posições de ${nome}`).fill(total);
 }
 
@@ -68,7 +74,7 @@ for (const largura of [390, 1280]) {
     await ajuste(page, 'Encosto', 2, '3');
     await pronto(page);
     await expect(folha(page).getByText('Banco 4/8 · Encosto 2/3')).toBeVisible();
-    await folha(page).getByRole('radio', { name: 'Anilhas dos lados' }).click();
+    await trocarPara(page, 'Máquina com anilhas');
     // Um lado só nunca vira o dobro: o total fica ausente.
     await folha(page).getByRole('switch', { name: 'Os dois lados iguais' }).click();
     await folha(page).getByRole('button', { name: 'Adicionar anilha de 20 kg do lado esquerdo', exact: true }).click();
@@ -195,7 +201,7 @@ for (const escolha of ['deste aparelho', 'do servidor'] as const) {
 }
 
 /**
- * Perfil de resistência (passo 5): as posições do seletor no cadastro do aparelho, a última sugerida e trocada por série, e
+ * Perfil de resistência (passo 5): as posições da alavanca no cadastro do aparelho, a última sugerida e trocada por série, e
  * o histórico separado por posição. Sem internet até o fim do registro.
  */
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
@@ -212,20 +218,21 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     const reps = (n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
     const posicao = (nome: string) => folha(page).getByRole('radio', { name: nome, exact: true });
 
-    const seletor = folha(page).getByRole('button', { name: 'Seletor de resistência' });
+    const abrirAlavanca = (agora: string) => folha(page).getByRole('button', { name: `Alavanca de resistência, ${agora}`, exact: true }).click();
+    const maisUma = folha(page).getByRole('button', { name: 'Aumentar 1 posição em Quantas posições ela tem' });
 
-    // Máquina sem seletor configurado: a seção vem recolhida.
+    // Máquina sem alavanca configurada: a linha diz "Não informada" e a tela explica para quem é.
     await abrirFolha(page, 1);
     await abrirAjustes(page);
-    await expect(seletor).toHaveAttribute('aria-expanded', 'false');
+    await abrirAlavanca('Não informada');
     await expect(folha(page).getByText('Só para máquina que tem essa alavanca')).toBeVisible();
-    await seletor.click();
     await expect(folha(page).getByRole('radiogroup', { name: 'Posição nesta série' })).toHaveCount(0);
-    for (let i = 0; i < 5; i++) await folha(page).getByRole('button', { name: 'Adicionar posição', exact: true }).click();
+    for (let i = 0; i < 5; i++) await maisUma.click();
     await posicao('5').click();
     await semRolagemHorizontal(page);
     await capturar(page, `perfil-folha-${largura}`);
     await context.setOffline(true);
+    await pronto(page);
     await pronto(page);
     await salvarAjustes(page);
     await carga(page, 1).fill('65');
@@ -237,9 +244,10 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await expect(naSerie(page, 2).getByText(/^65.kg · Perfil 5$/)).toBeVisible();
     await abrirFolha(page, 2);
     await abrirAjustes(page);
-    // Com posição guardada o seletor já vem aberto.
+    await abrirAlavanca('Posição 5');
     await expect(posicao('5')).toBeChecked();
     await posicao('3').click();
+    await pronto(page);
     await renomear(page, 'Inclinado A');
     await pronto(page);
     await salvarAjustes(page);
@@ -257,9 +265,12 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await abrirSerie(page, 3);
     await abrirFolha(page, 3);
     await abrirAjustes(page);
-    await folha(page).getByRole('button', { name: 'Editar posições' }).click();
+    await abrirAlavanca('Posição 3');
+    await folha(page).getByRole('button', { name: /^Dar nome às posições/ }).click();
     await campo(page, 'Nome da posição 5').fill('Alongado');
+    await pronto(page);
     await posicao('Alongado').click();
+    await pronto(page);
     await pronto(page);
     await salvarAjustes(page);
     await expect(naSerie(page, 3).getByText('Perfil Alongado', { exact: true })).toBeVisible();
@@ -276,7 +287,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     // A partir de 1920 o histórico já está aberto na coluna do apoio, sem botão.
     if (largura < 1920) await page.getByRole('button', { name: 'Histórico de Supino inclinado' }).click();
     await expect(page.getByText('Inclinado A · Perfil Alongado', { exact: true })).toBeVisible();
-    const posicoes = page.getByRole('radiogroup', { name: 'Posição do seletor' });
+    const posicoes = page.getByRole('radiogroup', { name: 'Posição da alavanca' });
     await expect(posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 5' })).toBeChecked();
     await expect(page.getByText(/^Último: 65 kg/)).toBeVisible();
     await posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 3' }).click();
@@ -297,9 +308,13 @@ test('perfil de resistência: avisa quando a posição difere da última vez', a
   await expect(naSerie(page, 1).getByText(/^65.kg · Perfil 5$/)).toBeVisible();
   await abrirFolha(page, 1);
   await abrirAjustes(page);
-  await folha(page).getByRole('button', { name: 'Adicionar posição', exact: true }).click();
+  await folha(page).getByRole('button', { name: 'Alavanca de resistência, Posição 5', exact: true }).click();
+  await folha(page).getByRole('button', { name: 'Aumentar 1 posição em Quantas posições ela tem' }).click();
+  await folha(page).getByRole('button', { name: /^Dar nome às posições/ }).click();
   await campo(page, 'Nome da posição 2').fill('3');
+  await pronto(page);
   await folha(page).getByRole('radio', { name: '3', exact: true }).click();
+  await pronto(page);
   await pronto(page);
   await salvarAjustes(page);
   await expect(page.getByText('Posição diferente da última vez (era Perfil 5).')).toBeVisible();

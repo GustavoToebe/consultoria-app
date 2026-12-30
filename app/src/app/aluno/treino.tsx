@@ -32,7 +32,7 @@ import { normalizarTreino } from '../../dominio/editorTreino';
 import { daSemana, quantasSemanas, rotuloDaSemana, semanaSugerida, semanaValida } from '../../dominio/semanasDoTreino';
 import { feitoNaSemana } from '../../dominio/feitoNaSemana';
 import { dataParaTela, diaDaSemana } from '../../dominio/formatos';
-import { detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO } from '../../dominio/inicioDoAluno';
+import { detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO, TEXTO_PLANO_NOVO_RECUSADO } from '../../dominio/inicioDoAluno';
 import { mobilidadeParaExibir, temAbaMobilidade } from '../../dominio/mobilidade';
 import { periodoCurto } from '../../dominio/periodoCurto';
 import { contagemDoExercicio, exercicioConcluido, sessoesDaSemana } from '../../dominio/semana';
@@ -195,6 +195,7 @@ function ConteudoDoTreino() {
       <Cabecalho titulo="Treino" descricao="As divisões da semana, do jeito que o treinador montou." acoes={colunas === 'pilha' ? undefined : <BotaoDoCardio />} />
       <FaixaCardioEmAndamento />
       {!pacote && pacoteRecusado ? <View testID="pacote-recusado"><Alerta tom="atencao" texto={TEXTO_PACOTE_RECUSADO} /></View> : null}
+      {pacote && pacoteRecusado ? <View testID="plano-novo-recusado"><Alerta tom="atencao" texto={TEXTO_PLANO_NOVO_RECUSADO} /></View> : null}
       {!pacote && !pacoteRecusado && carregando ? <Esqueleto texto="Carregando seu treino" cartoes={2} /> : null}
       {!pacote && !pacoteRecusado && !carregando && erroPacote ? (
         <MensagemErro texto={`${textoDoErro(erroPacote)} Conecte-se uma vez para baixar o treino; depois ele funciona sem internet.`} erro={erroPacote} tentarDeNovo={() => void tentarDeNovo()} />

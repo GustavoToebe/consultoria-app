@@ -48,6 +48,7 @@ import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
 import { ModoDePreparo } from './ModoDePreparo';
 import { ObservacoesDaDieta, OrientacaoDaDieta } from './OrientacoesEObservacoesDaDieta';
 import { useDiaDeHojeEmBrasilia } from './useDiaDeHoje';
+import type { DietaSalva } from './useDietaDoAluno';
 
 type Abertos = Record<'orientacoes' | 'observacoes', boolean>;
 
@@ -124,7 +125,7 @@ function DietaComMarcacao(props: PropsDaDieta) {
 
 interface PropsDaDieta {
   versao: VersaoDetalhe<ConteudoDieta>;
-  salva: boolean;
+  salva: DietaSalva;
   aguaNoCartao?: boolean;
   previa?: boolean;
   /** Abre a lista de compras no lugar da rota do aluno (o "Ver como o aluno"). */
@@ -188,7 +189,7 @@ function CorpoDaDieta({
   // O início é o do período (22/12, o da pasta), não a antiga data de início da dieta.
   const inicioEProfissional = [versao.inicio ? `Início: ${dataParaTela(versao.inicio)}` : null, c.profissional].filter(Boolean).join(' · ');
 
-  const selo = salva ? <Selo texto="Sem conexão — mostrando a última versão salva" tipo="neutro" /> : null;
+  const selo = salva ? <Selo texto={salva === 'servidorFora' ? 'Servidor indisponível — mostrando a última versão salva' : 'Sem conexão — mostrando a última versão salva'} tipo="neutro" /> : null;
   const agua = aguaNoCartao ? null : textoDaAgua(c.aguaLitros);
   const plano = c.objetivo || agua || inicioEProfissional ? (
     <Cartao>

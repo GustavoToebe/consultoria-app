@@ -27,6 +27,8 @@ public class LimiteDeUploadFilter extends OncePerRequestFilter {
     static final long LIMITE_PADRAO_BYTES = 1024L * 1024L;
     /** O original do exame ({@code .../exames/{exameId}/arquivos}) e a leitura do laudo ainda não salvo ({@code .../exames/leituras}). */
     private static final Pattern ORIGINAL_DO_EXAME = Pattern.compile(".*/exames/([^/]+/arquivos|leituras)");
+    /** Comprovante de um lançamento do financeiro (PDF ou JPEG de até 5 MB). */
+    private static final Pattern COMPROVANTE = Pattern.compile(".*/financeiro/lancamentos/[^/]+/comprovante");
     /** Fonte do assistente (PDF, Word, planilha ou imagem de até 10 MB), no envio e na previsão de créditos. */
     private static final Pattern FONTE_DO_ASSISTENTE = Pattern.compile(".*/agente/fontes(/previsao)?");
 
@@ -42,7 +44,8 @@ public class LimiteDeUploadFilter extends OncePerRequestFilter {
         String tipo = request.getContentType();
         boolean multipart = tipo != null && tipo.toLowerCase(Locale.ROOT).startsWith("multipart/");
         if (multipart && request.getContentLengthLong() > LIMITE_PADRAO_BYTES && !ORIGINAL_DO_EXAME.matcher(request.getRequestURI()).matches()
-                && !FONTE_DO_ASSISTENTE.matcher(request.getRequestURI()).matches()) {
+                && !FONTE_DO_ASSISTENTE.matcher(request.getRequestURI()).matches()
+                && !COMPROVANTE.matcher(request.getRequestURI()).matches()) {
             CorpoExcedidoException erro = new CorpoExcedidoException();
             RespostaDeErro.escrever(response, request, erro.getStatus(), erro.getMessage(), erro.getCodigo(), jsonMapper);
             return;

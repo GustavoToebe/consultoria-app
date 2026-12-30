@@ -41,7 +41,7 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
  * toda, recolhido (abrir não estica uma coluna só); cada cartão e tabela tem o ⓘ com a mesma definição.
  */
 export default function NumerosDoTreinador() {
-  const numeros = useCarregar('numeros', () => numerosDaConsultoria());
+  const numeros = useCarregar('numeros', () => numerosDaConsultoria(), { aoVoltar: true });
   const { recarregar } = numeros;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
   const [mesesVazios, setMesesVazios] = useState(false);

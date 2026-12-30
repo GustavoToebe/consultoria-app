@@ -91,6 +91,9 @@ const implementacoes: [string, () => Aparelho][] = [
   ],
 ];
 
+const pacoteLegivel = (nome: string) =>
+  ({ treino: null, marca: { nome }, configuracao: { tipoTrabalho: 'WS', arredondamentoKg: 0.5 } }) as unknown as Parameters<RepositorioLocal['salvarPacote']>[0];
+
 describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) => {
   let aparelho: Aparelho;
   beforeEach(() => {
@@ -120,7 +123,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
     await repo.salvarPacote({ aluno: { nome: 'Fictício' } } as never); // sem a configuração: fora do formato atual
     expect(await repo.lerPacote()).toBeNull();
     expect(await repo.lerPacoteRecusado()).toBe(true);
-    // A marca sobrevive a outra leitura (o pacote recusado já foi apagado) e ao uso normal do aparelho.
+    // A marca sobrevive a outra leitura (o pacote recusado nem entrou) e ao uso normal do aparelho.
     expect(await repo.lerPacote()).toBeNull();
     expect(await repo.lerPacoteRecusado()).toBe(true);
     expect(await repo.listar()).toHaveLength(1);
@@ -131,6 +134,19 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
     expect((await repo.lerPacote())?.pacote).toEqual(atual);
     expect(await repo.lerPacoteRecusado()).toBe(false);
     expect(await repo.listar()).toHaveLength(1);
+  });
+
+  it('pacote que o app não lê não substitui o que funcionava; o próximo legível limpa a marca e a fila fica', async () => {
+    const repo = aparelho('u1');
+    await repo.registrar(serie('fila'));
+    await repo.salvarPacote(pacoteLegivel('antes'));
+    await repo.salvarPacote({ ...pacoteLegivel('novo'), configuracao: undefined } as never);
+    expect((await repo.lerPacote())?.pacote).toEqual(pacoteLegivel('antes'));
+    expect(await repo.lerPacoteRecusado()).toBe(true);
+    expect((await repo.listar()).map((r) => r.serieUid)).toEqual(['fila']);
+    await repo.salvarPacote(pacoteLegivel('depois'));
+    expect((await repo.lerPacote())?.pacote).toEqual(pacoteLegivel('depois'));
+    expect(await repo.lerPacoteRecusado()).toBe(false);
   });
 
   it('a marca do pacote recusado é de cada aluno e sai junto com o resto ao sair da conta', async () => {
@@ -620,7 +636,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
           { id: recusada.id, situacao: 'RECUSADO', motivo: 'Versão inexistente.' },
         ],
       );
-      await repo.salvarPacote({ aluno: { nome: 'Fictício' } } as never);
+      await repo.salvarPacote(pacoteLegivel('Fictício'));
       await repo.salvarDieta({ id: 'd1' } as never);
       await repo.salvarMobilidade({ id: 'm1' } as never);
       await repo.salvarListaDeCompras({ versaoId: 'd1', periodo: 'semana', escolhas: {}, periodos: {} });
@@ -660,7 +676,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       await encher(repo);
       await repo.reterSoAFila();
       await repo.registrar(serie('tarde'));
-      await repo.salvarPacote({ aluno: { nome: 'Fictício' } } as never);
+      await repo.salvarPacote(pacoteLegivel('Fictício'));
       await repo.salvarCargaDeTrabalho('e1', '2026-10-07', 99);
       const depois = aparelho('u1');
       expect((await depois.listar()).map((r) => r.serieUid)).toEqual(['fila-1', 'fila-2', 'recusada']);
@@ -673,7 +689,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       await repo.registrar(serie('x'));
       const [x] = await repo.listar();
       await repo.aplicarResultados([x], [{ id: x.id, situacao: 'ACEITO', motivo: null }]);
-      await repo.salvarPacote({ aluno: { nome: 'Fictício' } } as never);
+      await repo.salvarPacote(pacoteLegivel('Fictício'));
       expect(await repo.reterSoAFila()).toBe(0);
       const depois = aparelho('u1');
       expect(await depois.listar()).toEqual([]);
@@ -2912,4 +2928,13 @@ describe('cardio no SQLite', () => {
     expect(await reaberto.listarCardios()).toHaveLength(1);
     expect(await reaberto.pendentes()).toHaveLength(1);
   });
+});
+
+it('pacote guardado que o app já não lê (outra versão do app o gravou) é apagado e marca a recusa', async () => {
+  const kv = emMemoria();
+  await kv.gravar('treinos:u1:pacote', JSON.stringify({ salvoEm: '2026-10-19T12:00:00Z', pacote: { treino: null } }));
+  const repo = new RepositorioChaveValor(kv, 'u1', novoId);
+  expect(await repo.lerPacote()).toBeNull();
+  expect(await kv.ler('treinos:u1:pacote')).toBeNull();
+  expect(await repo.lerPacoteRecusado()).toBe(true);
 });

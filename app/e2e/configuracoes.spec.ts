@@ -258,7 +258,7 @@ const PARTES: [titulo: string, id: string][] = [
   ['Planos comerciais', 'financeiro-planos'], ['Lembretes de cobrança', 'financeiro-lembretes'], ['Recebimento online', 'financeiro-recebimento'],
 ];
 /** Abas das telas inteiras de onde as partes saem: nenhuma pode aparecer dentro de Configurações. */
-const ABAS_DAS_TELAS_INTEIRAS = ['Membros', 'Perfis', 'Treino', 'Dieta', 'Atualização', 'Visão geral', 'Cobranças', 'Lançamentos'];
+const ABAS_DAS_TELAS_INTEIRAS = ['Membros', 'Perfis', 'Treino', 'Dieta', 'Atualização', 'Visão geral', 'Cobranças', 'Movimentações'];
 
 test('1280: os itens de Equipe e Financeiro abrem ao lado só a parte deles, com o título do item e sem as abas da tela inteira', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'QUESTIONARIO_LER'] });

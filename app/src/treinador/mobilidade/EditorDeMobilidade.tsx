@@ -136,7 +136,7 @@ export default function EditorDeMobilidade({ leitura }: {
     return (
       <TelaDaVisualizacao colunas cabecalho={{ ...doAluno, descricao: leitura.descricao }} visibilidade={visibilidadeDoEstado(estado)}
         previa={() => ({ tipo: 'mobilidade', conteudo: estado.conteudo })}
-        pdf={{ versao: p.versaoPublicada, gerar: () => gerarPdfDoPlano('mobilidade', p, estado.conteudo) }} editar={leitura.editar}>
+        pdf={{ versao: p.versaoPublicada, gerar: async () => { await gerarPdfDoPlano('mobilidade', p, estado.conteudo); } }} editar={leitura.editar}>
         <ConfiguracaoDoPlano editor={editor} leitura resumo={resumoDaMobilidade(estado.conteudo.orientacoes)}
           blocos={[{ titulo: 'Orientações', largo: true, conteudo: <CampoLeitura rotulo="Orientações" valor={estado.conteudo.orientacoes.trim()} /> }]} />
         <EditorDaMobilidade conteudo={estado.conteudo} leitura situacao={situacaoDoRascunho(p.versaoPublicada, p.rascunhoAlteradoDepoisDePublicar)} />

@@ -257,7 +257,7 @@ export interface PerfilDaComunidade {
   /** Semanas seguidas; só com a gamificação ligada. */
   semanasSeguidas?: number;
   /** XP e posição do ranking em vigor: só se o dono participa e quem olha também (ou é o próprio). `posicao` nula sem XP. */
-  ranking?: { periodo: PeriodoDoRanking; xp: number; posicao?: number | null };
+  ranking?: { periodo: PeriodoDoRanking; xp: number; posicao?: number | null; preTemporada?: boolean };
   /** Até 3: os escolhidos pelo dono, completados pelas maiores cargas. */
   maisFortes?: RecordeDoColega[];
   /** Os ranks das temporadas passadas, da mais nova para a mais antiga, sem XP; ausente sem nenhuma. */

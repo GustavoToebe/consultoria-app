@@ -7,7 +7,7 @@ import type { ArquivoDoExame, TipoDoArquivoDoExame } from '../api/exames';
 import { abrirNoNavegador } from '../aluno/atualizacao/fotos/abrirNoNavegador';
 import { apagarTemporaria } from '../aluno/atualizacao/fotos/fotosLocais';
 import { FotoRecusada, prepararFoto } from '../aluno/atualizacao/fotos/prepararFoto';
-import { erroDaFotoDoExame, LIMITES_DO_EXAME, MENSAGEM_DA_FOTO_GRANDE, tipoDoArquivoEscolhido } from '../dominio/exames';
+import { ANEXO_DO_EXAME, erroDaFotoDoExame, mensagemDaFotoGrande, tipoDoArquivoEscolhido, type RegraDoAnexo } from '../dominio/exames';
 import { MENSAGEM_FOTO_NAO_LIDA, selecaoDeFotos } from '../dominio/fotosAtualizacao';
 import { novoUid } from '../dominio/uid';
 
@@ -36,9 +36,9 @@ export interface Candidato { nome: string; uri: string; tamanho: number | null; 
 export const candidatoDoFile = (file: File): Candidato => ({ nome: file.name, uri: URL.createObjectURL(file), tamanho: file.size, largura: 0, altura: 0, file });
 
 /** O seletor de arquivos do sistema, com PDF e foto juntos. No navegador do celular ele já oferece câmera, galeria e arquivos. */
-export async function escolherArquivos(): Promise<Candidato[]> {
+export async function escolherArquivos(varios = true): Promise<Candidato[]> {
   const tipos = ['application/pdf', 'image/*'];
-  const r = await DocumentPicker.getDocumentAsync({ type: WEB ? [...tipos, '.heic', '.heif'] : tipos, multiple: true, copyToCacheDirectory: true });
+  const r = await DocumentPicker.getDocumentAsync({ type: WEB ? [...tipos, '.heic', '.heif'] : tipos, multiple: varios, copyToCacheDirectory: true });
   return r.canceled ? [] : r.assets.map((a) => ({ nome: a.name, uri: a.uri, tamanho: a.size ?? null, largura: 0, altura: 0, file: a.file }));
 }
 
@@ -76,10 +76,10 @@ async function medidas(c: Candidato): Promise<{ width: number; height: number }>
  * Confere e prepara um arquivo. PDF vai como veio; foto passa pelo mesmo caminho das outras (HEIC aberta no aparelho, girada, JPEG
  * novo sem EXIF nem GPS). Quem não entra devolve o erro com o nome do arquivo; os outros da mesma escolha seguem.
  */
-export async function prepararArquivo(c: Candidato): Promise<ArquivoEscolhido | { erro: string }> {
+export async function prepararArquivo(c: Candidato, regra: RegraDoAnexo = ANEXO_DO_EXAME): Promise<ArquivoEscolhido | { erro: string }> {
   const soltarOriginal = async () => { if (WEB) URL.revokeObjectURL(c.uri); else await apagarTemporaria(c.uri); };
   try {
-    const lido = tipoDoArquivoEscolhido({ nome: c.nome, tamanho: c.tamanho, inicio: await primeirosBytes(c) });
+    const lido = tipoDoArquivoEscolhido({ nome: c.nome, tamanho: c.tamanho, inicio: await primeirosBytes(c) }, regra);
     if ('erro' in lido) {
       await soltarOriginal();
       return lido;
@@ -87,19 +87,19 @@ export async function prepararArquivo(c: Candidato): Promise<ArquivoEscolhido | 
     if (lido.tipo === 'PDF') {
       return {
         chave: novoUid(), nome: c.nome, tamanho: c.tamanho, tipo: 'PDF', previa: null, descartar: soltarOriginal,
-        arquivo: { nome: 'exame.pdf', tipo: 'application/pdf', parte: c.file ?? { uri: c.uri } },
+        arquivo: { nome: `${regra.arquivo}.pdf`, tipo: 'application/pdf', parte: c.file ?? { uri: c.uri } },
         ler: async () => c.file ?? new Blob([await new ArquivoDoAparelho(c.uri).arrayBuffer()], { type: 'application/pdf' }),
       };
     }
     const aberta = await abrirNoNavegador({ uri: c.uri, ...(await medidas(c)), file: c.file }, LADOS[0]);
     try {
-      const pronta = await prepararFoto(aberta.uri, aberta.width, aberta.height, { lados: LADOS, bytesMaximo: LIMITES_DO_EXAME.arquivoBytes })
-        .catch((e: unknown) => { throw e instanceof FotoRecusada && e.motivo === 'grande' ? new FotoRecusada(MENSAGEM_DA_FOTO_GRANDE, 'grande') : e; });
+      const pronta = await prepararFoto(aberta.uri, aberta.width, aberta.height, { lados: LADOS, bytesMaximo: regra.bytes })
+        .catch((e: unknown) => { throw e instanceof FotoRecusada && e.motivo === 'grande' ? new FotoRecusada(mensagemDaFotoGrande(regra), 'grande') : e; });
       return {
         chave: novoUid(), nome: c.nome, tamanho: pronta.bytes, tipo: 'JPEG', previa: pronta.uri,
         descartar: async () => { if (!WEB) await apagarTemporaria(pronta.uri); },
         // Na web o JPEG já vem em memória (nunca `fetch` de `blob:`: a CSP recusa).
-        arquivo: { nome: 'exame.jpg', tipo: 'image/jpeg', parte: pronta.arquivo ?? { uri: pronta.uri } },
+        arquivo: { nome: `${regra.arquivo}.jpg`, tipo: 'image/jpeg', parte: pronta.arquivo ?? { uri: pronta.uri } },
         ler: async () => pronta.arquivo ?? (await fetch(pronta.uri)).blob(),
       };
     } finally {

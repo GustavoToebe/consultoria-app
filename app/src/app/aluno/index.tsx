@@ -34,7 +34,7 @@ import { normalizarTreino } from '../../dominio/editorTreino';
 import { daSemana, quantasSemanas, semanaSugerida } from '../../dominio/semanasDoTreino';
 import { textoDoHojeConcluido } from '../../dominio/conclusaoNaTela';
 import { diaDaSemana } from '../../dominio/formatos';
-import { dietaNoInicio, estadoDoHoje, proximoTreino } from '../../dominio/inicioDoAluno';
+import { dietaNoInicio, estadoDoHoje, proximoTreino, TEXTO_PLANO_NOVO_RECUSADO } from '../../dominio/inicioDoAluno';
 import { useAluno } from '../../offline/AlunoProvider';
 import { CartaoInstalarPwa } from '../../pwa/CartaoInstalarPwa';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -54,6 +54,7 @@ import { proximaAtualizacao } from '../../dominio/proximaAtualizacao';
 import { ColunasMedidas } from '../../aluno/inicio/ColunasMedidas';
 import { useArranjoDoInicio } from '../../aluno/inicio/useArranjoDoInicio';
 import { espaco } from '../../tema/tokens';
+import { Alerta } from '../../ui/Estados';
 import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
 
 /**
@@ -67,7 +68,7 @@ export default function InicioAluno() {
   const hoje = useHojeIso();
   const { pacote, carregando, erroPacote, pacoteRecusado, tentarDeNovo, sessaoConcluidaDe, atualizacao, online, pendentes, mobilidade } = useAluno();
   const { usuario, retornoHabilitado } = useSessao();
-  const dieta = useDietaDoAluno();
+  const dieta = useDietaDoAluno({ aoVoltar: true });
   const vitrine = useVitrineDoAluno().dados;
   const hojeDeBrasilia = useHojeEmBrasilia();
   // Aviso da atualização, lida da cópia do aparelho.
@@ -161,6 +162,7 @@ export default function InicioAluno() {
   return (
     <TelaDoAluno bordas={['top']}>
       <CabecalhoDoInicio nome={nome} hoje={hoje} />
+      {pacote && pacoteRecusado ? <View testID="plano-novo-recusado"><Alerta tom="atencao" texto={TEXTO_PLANO_NOVO_RECUSADO} /></View> : null}
       <AvisosDoInicio
         proxima={proxima}
         planoNovo={{ atuais: versoes, publicadoEm: { treino: treino?.publicadoEm, dieta: dieta.dados?.dieta?.publicadoEm } }}

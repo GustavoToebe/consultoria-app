@@ -1,5 +1,5 @@
 import { X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ANILHAS_POR_SUPORTE_MAXIMO, type AnilhaNoSuporte } from '../dominio/aparelho';
@@ -22,8 +22,10 @@ const PESOS_NA_GRADE = 9;
  * e o selo diz quantas; embaixo, um botão por peso posto tira uma por vez e "Limpar" tira todas. Os pesos são os da Minha
  * academia ou, sem ela, os comuns. `de` diz de onde são, só para o leitor de tela ("do lado esquerdo").
  */
-export function EscolhaDeAnilhas({ rotulo, de, anilhas, aoTocar, aoLimpar }: {
+export function EscolhaDeAnilhas({ rotulo, acao, de, anilhas, aoTocar, aoLimpar }: {
   rotulo: string;
+  /** À direita do rótulo ("Minhas anilhas"). */
+  acao?: ReactNode;
   de: string;
   anilhas: readonly AnilhaNoSuporte[];
   /** Mais uma (`1`) ou menos uma (`-1`) desse peso. */
@@ -42,7 +44,10 @@ export function EscolhaDeAnilhas({ rotulo, de, anilhas, aoTocar, aoLimpar }: {
   };
   return (
     <View role="group" aria-label={`${rotulo} ${de}`} style={estilos.bloco}>
-      <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
+      <View style={estilos.topo}>
+        <Texto variante="rotulo" cor={cores.texto} style={estilos.rotulo}>{rotulo}</Texto>
+        {acao}
+      </View>
       <View style={estilos.grade}>
         {pesos.map((kg) => {
           const quantidade = anilhas.find((a) => a.kg === kg)?.quantidade ?? 0;
@@ -92,6 +97,8 @@ export function EscolhaDeAnilhas({ rotulo, de, anilhas, aoTocar, aoLimpar }: {
 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(1) },
+  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
+  rotulo: { flexShrink: 1 },
   // Cinco por linha em qualquer largura: a célula é 20% e o vão é o recuo dela.
   grade: { flexDirection: 'row', flexWrap: 'wrap', margin: -espaco(0.5) },
   celula: { width: '20%', padding: espaco(0.5) },

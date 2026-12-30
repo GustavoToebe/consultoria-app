@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { CobrancaResponse, LancamentoResponse, PlanoResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
 import { simularApi, TREINADOR } from './api-falsa';
-import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { COBRANCA_ATRASADA, LANCAMENTO_SIMPLES, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -25,7 +25,7 @@ const plano = (n: number, parcial: Partial<PlanoResponse> = {}): PlanoResponse =
 
 const lancamento = (n: number): LancamentoResponse => ({
   id: `d0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, data: '2026-10-1' + (n % 9), descricao: `Lançamento ${n}`, valorCentavos: 5_000,
-  tipo: n % 2 ? 'ENTRADA' : 'SAIDA', categoria: 'Equipamentos', criadoEm: '2026-10-10T12:00:00Z', versao: 0,
+  tipo: n % 2 ? 'ENTRADA' : 'SAIDA', categoria: 'Equipamentos', criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
 });
 
 async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, aba: string, menuRecolhido = false) {

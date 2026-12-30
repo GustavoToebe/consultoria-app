@@ -131,13 +131,16 @@ public final class GamificacaoDtos {
 
     public enum Periodo { TEMPORADA, MES }
 
-    /** A lista só vai para quem participa. {@code voce} nulo = sem XP no período. {@code mes} nulo no da temporada. */
+    /**
+     * A lista só vai para quem participa. {@code voce} nulo = sem XP no período. {@code mes} nulo no da temporada.
+     * {@code preTemporada}: o período {@code TEMPORADA} é o da Pré-temporada (soma tudo até aqui).
+     */
     public record Ranking(String mes, boolean ativo, boolean participa, boolean podeParticipar, List<Posicao> primeiros, Posicao voce,
-                          Periodo periodo, ImpedimentoDoRanking impedimentoDoRanking) {
+                          Periodo periodo, ImpedimentoDoRanking impedimentoDoRanking, boolean preTemporada) {
     }
 
     /** O XP e a posição no perfil, no período em vigor; {@code posicao} nula sem XP nele. */
-    public record RankingNoPerfil(Periodo periodo, long xp, Integer posicao) {
+    public record RankingNoPerfil(Periodo periodo, long xp, Integer posicao, boolean preTemporada) {
     }
 
     public record Participacao(@NotNull Boolean participa) {

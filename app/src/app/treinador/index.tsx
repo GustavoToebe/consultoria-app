@@ -138,6 +138,9 @@ export default function InicioTreinador() {
   // rascunho: o bloco que volta busca o dado dele e o "Mostrar aniversários de" muda a lista na hora.
   const [rascunho, setRascunho] = useState<PainelDoInicioPreferido | null>(null);
   const editando = rascunho !== null;
+  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda; data?: string; copia?: RascunhoDaCriacao } | null>(null);
+  // Volta ao app: os blocos buscam de novo, calados (`ui/useCarregar`), menos com algo aberto para editar.
+  const aoVoltar = !editando && !editor;
   const painel = rascunho ?? pref;
   const meusDe = useCallback((id: BlocoDoPainelId) => painel.meus[id] ?? padraoMeus, [painel.meus, padraoMeus]);
   const dias = preferencias.diasSemRegistro;
@@ -160,7 +163,7 @@ export default function InicioTreinador() {
   const relogioDoTeste = useTesteDaConsultoria();
   const diasDoTeste = useDiasDoTeste(relogioDoTeste);
   const cartaoDoTeste = useCartaoDoTeste(diasDoTeste > 0);
-  const primeirosPassos = usePrimeirosPassos(diasDoTeste === 0);
+  const primeirosPassos = usePrimeirosPassos(diasDoTeste === 0, aoVoltar);
 
   // ---- Consultas: as dos blocos visíveis, o painel de Todos (Início sem alunos) e as do Próximo passo ----
   const painelTodos: ConsultaDoPainel = useMemo(() => ({ fonte: 'painel', meus: false, dias }), [dias]);
@@ -182,14 +185,14 @@ export default function InicioTreinador() {
     ...(verValidacao ? [CONSULTA_DA_VALIDACAO] : []),
     ...(semAlunosSabido || !preferenciasLidas ? [] : [...porBloco.values()].flat()),
   ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, verValidacao, porBloco, semAlunosSabido, preferenciasLidas]);
-  const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas);
+  const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas, aoVoltar);
 
   // ---- Aniversários: consulta própria (fora das vagas), só com o bloco na grade (ALUNO_LER e não oculto) e depois de ler
   // o aparelho (a janela e o Todos/Meus são do bloco: sem esperar, sairia um pedido com os de fábrica). Só nome e dia/mês.
   const meusDoAniversario = meusDe('aniversarios');
   const chaveDoAniversario = visiveis.includes('aniversarios') && preferenciasLidas && !semAlunosSabido
     ? `inicio:aniversarios:${diasDoAniversario}:${meusDoAniversario}` : null;
-  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario));
+  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario), { aoVoltar });
   const recarregarAniversarios = carregarAniversarios.recarregar;
   const fonteDoAniversario = chaveDoAniversario ? fonteDaConsulta(carregarAniversarios) : FONTE_CARREGANDO;
   const aniversariantes = useMemo(
@@ -201,7 +204,7 @@ export default function InicioTreinador() {
   const meusDoSemRegistro = meusDe('semRegistro');
   const chaveDoSemRegistro = visiveis.includes('semRegistro') && preferenciasLidas && !semAlunosSabido
     ? `inicio:sem-registro:${meusDoSemRegistro}:${dias}` : null;
-  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias));
+  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias), { aoVoltar });
   const recarregarSemRegistro = carregarSemRegistro.recarregar;
   const fonteDoSemRegistro = chaveDoSemRegistro ? fonteDaConsulta(carregarSemRegistro) : FONTE_CARREGANDO;
 
@@ -218,19 +221,18 @@ export default function InicioTreinador() {
   const meusDaAgenda = meusDe('agenda');
   const agendaDoInicio = useAgendaDoInicio({
     ligada: visiveis.includes('agenda') && preferenciasLidas && !semAlunosSabido,
-    hoje, meus: meusDaAgenda, usuarioId, verAniversarios: pode('ALUNO_LER'), ocultasGravadas: preferencias.agendasOcultas,
+    hoje, meus: meusDaAgenda, usuarioId, verAniversarios: pode('ALUNO_LER'), ocultasGravadas: preferencias.agendasOcultas, aoVoltar,
   });
   const recarregarAgenda = agendaDoInicio.recarregar;
   const fonteDaAgenda: Fonte<unknown> = agendaDoInicio.situacao === 'carregando' ? FONTE_CARREGANDO : { situacao: 'pronta', dados: null };
   const [filtroDaAgenda, setFiltroDaAgenda] = useState(false);
   const [itemAberto, setItemAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
-  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda; data?: string; copia?: RascunhoDaCriacao } | null>(null);
   const podeCriarNaAgenda = pode('AGENDA_ALTERAR');
   const abrirItemDaAgenda = (item: ItemDaAgenda, origem: HTMLElement | null) => setItemAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
   // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
   // Falha ou 503 escondem só estas pendências; o resto do Início segue.
   const verCobrancas = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER') && !semAlunosSabido;
-  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus));
+  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus), { aoVoltar });
   const recarregarCobrancas = carregarCobrancas.recarregar;
   const fonteCobrancas = verCobrancas ? fonteDaConsulta(carregarCobrancas) : FONTE_CARREGANDO;
   const itensDeCobranca = fonteCobrancas.situacao === 'pronta' && Array.isArray(fonteCobrancas.dados.itens) ? fonteCobrancas.dados.itens : null;

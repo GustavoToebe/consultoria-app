@@ -111,7 +111,7 @@ export default function HistoricoAluno() {
   const opcoesDoPeriodo = opcoesDePeriodo(pasta, anterior);
   const { de, ate } = intervaloDoPeriodo(periodo, hoje, pasta, anterior);
   const aguardandoPastas = pastas.carregando && !pastas.dados;
-  const historico = useCarregar(aguardandoPastas ? null : `hist:${de}:${ate}`, () => historicoAluno(de, ate));
+  const historico = useCarregar(aguardandoPastas ? null : `hist:${de}:${ate}`, () => historicoAluno(de, ate), { aoVoltar: true });
   const naoEnviados = registros.filter((r) => r.situacao !== 'ENVIADO' && r.concluida);
 
   // Nomes vêm do plano salvo (o registro guarda só os uids).
