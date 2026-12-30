@@ -10,6 +10,7 @@
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
  */
 import { pesoDoInventarioValido } from './cargasPossiveis';
+import { normalizarPesos, type PesosDaMaquina } from './pilhaDaMaquina';
 import { CARGA_MAXIMA_KG, textoDaCarga, unidadeColada, type UnidadeDeCarga } from './unidadeDeCarga';
 
 export interface AjusteDoAparelho {
@@ -351,6 +352,8 @@ export interface Aparelho {
   perfis?: PerfilDeResistencia[];
   /** Os ajustes da montagem mais recente, em qualquer exercício. */
   ajustes?: AjusteDoAparelho[];
+  /** As placas da pilha, na máquina de pino; ausente = o aluno não informou. */
+  pesos?: PesosDaMaquina;
   /** Última montagem confirmada por exercício da biblioteca. */
   ultimas: Record<string, UltimaMontagem>;
 }
@@ -402,6 +405,29 @@ export function aparelhosDoExercicio(aparelhos: readonly Aparelho[], exercicioId
   });
 }
 
+/** A máquina que vale para o exercício sem outra escolhida: a usada por último nele ou, sem nenhuma, a primeira dele. */
+export function maquinaDoExercicio(aparelhos: readonly Aparelho[], exercicioId: string): Aparelho | null {
+  return aparelhosDoExercicio(aparelhos, exercicioId).find((a) => a.ultimas[exercicioId])
+    ?? aparelhos.find((a) => !a.arquivado && a.id === `${PREFIXO_DA_PRIMEIRA_MAQUINA}${exercicioId}`) ?? null;
+}
+
+export const SEM_VAGA_DE_MAQUINA = `Você chegou ao limite de ${APARELHOS_MAXIMO} máquinas. Os pesos não foram salvos.`;
+export const semVagaDeMaquina = (aparelhos: readonly Aparelho[], id: string) => aparelhos.length >= APARELHOS_MAXIMO && !aparelhos.some((a) => a.id === id);
+
+/** Guarda as placas da máquina; a que ainda não existia entra na lista (cheia, não entra: o servidor recusaria). */
+export function comPesos(aparelhos: readonly Aparelho[], maquina: { id: string; apelido: string }, pesos: PesosDaMaquina): Aparelho[] {
+  if (aparelhos.some((a) => a.id === maquina.id)) return aparelhos.map((a) => (a.id === maquina.id ? { ...a, pesos, arquivado: false } : a));
+  return aparelhos.length >= APARELHOS_MAXIMO ? [...aparelhos]
+    : [...aparelhos, { id: maquina.id, apelido: maquina.apelido.slice(0, APELIDO_MAXIMO), arquivado: false, pesos, ultimas: {} }];
+}
+
+/** O nome na lista: o que o aluno deu ou, no automático ("Máquina 1"), o do exercício em que ela é usada. */
+export function nomeDaMaquinaNaLista(a: Pick<Aparelho, 'id' | 'apelido' | 'ultimas'>, nomesDosExercicios: ReadonlyMap<string, string>): string {
+  if (!/^Máquina \d+$/.test(a.apelido)) return a.apelido;
+  const ids = [...Object.keys(a.ultimas), ...(a.id.startsWith(PREFIXO_DA_PRIMEIRA_MAQUINA) ? [a.id.slice(PREFIXO_DA_PRIMEIRA_MAQUINA.length)] : [])];
+  return ids.map((id) => nomesDosExercicios.get(id)).find(Boolean) ?? a.apelido;
+}
+
 /** A última montagem confirmada do exercício (a do aparelho usado por último), com o apelido de agora. */
 export function ultimaMontagemDe(aparelhos: readonly Aparelho[], exercicioId: string): MontagemDoAparelho | null {
   const aparelho = aparelhosDoExercicio(aparelhos, exercicioId)[0];
@@ -436,7 +462,8 @@ export function normalizarAparelhos(valor: unknown): Aparelho[] {
     }
     const perfis = Array.isArray(o.perfis) ? o.perfis.slice(0, PERFIS_MAXIMO).map(lerPerfil).filter((p) => p !== null) : null;
     const ajustes = lista(o.ajustes, AJUSTES_MAXIMO, lerAjuste);
-    saida.push({ id: o.id, apelido: o.apelido, arquivado: o.arquivado === true, ...(perfis && { perfis }), ...(ajustes && { ajustes }), ultimas });
+    const pesos = normalizarPesos(o.pesos);
+    saida.push({ id: o.id, apelido: o.apelido, arquivado: o.arquivado === true, ...(perfis && { perfis }), ...(ajustes && { ajustes }), ...(pesos && { pesos }), ultimas });
   }
   return saida;
 }

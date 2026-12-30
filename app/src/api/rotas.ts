@@ -2263,6 +2263,11 @@ export const guardarPlacasDoAluno = (
     `/aluno/placas/${seg(exercicioId)}`,
     { metodo: "PUT", corpo },
   );
+/** Aluno: a academia da conta (anilhas, pesos soltos, halteres e o equipamento de cada exercício); `versao` 0 = nada ainda. */
+export const academiaDoAluno = () => requisicao<import("../dominio/academiaSincronizada").AcademiaNaConta>("/aluno/academia");
+/** Aluno: grava a academia sobre `versaoBase`. Reenviar o mesmo não sobe a versão; versão antiga e diferente volta `CONFLITO`. */
+export const enviarAcademiaDoAluno = (corpo: import("../dominio/academiaSincronizada").EnvioDaAcademia) =>
+  requisicao<import("../dominio/academiaSincronizada").RespostaDaAcademia>("/aluno/academia", { metodo: "POST", corpo });
 /** Aluno: os aparelhos dele, com a versão e a última montagem de cada exercício. */
 export const aparelhosDoAluno = () =>
   requisicao<import("../dominio/aparelhoSincronizado").AparelhoDoServidor[]>("/aluno/aparelhos");

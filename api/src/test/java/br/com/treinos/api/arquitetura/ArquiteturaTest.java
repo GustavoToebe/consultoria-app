@@ -326,6 +326,8 @@ class ArquiteturaTest {
                                 "AlunoMarcacaoDaDietaController",
                                 // Aparelhos do próprio aluno (hasRole ALUNO, sempre o da sessão); a exportação LGPD os lê com REGISTRO_LER.
                                 "AlunoAparelhosController",
+                                // Academia do próprio aluno (hasRole ALUNO, sempre o da sessão); a exportação LGPD a lê com REGISTRO_LER.
+                                "AlunoAcademiaController",
                                 // "Excluir minha conta" (hasRole ALUNO, sempre a conta da sessão, com a senha dela).
                                 "ExclusaoDeContaController",
                                 // Plano comercial e cobranças do próprio aluno (hasRole ALUNO, sempre o da sessão, só leitura).

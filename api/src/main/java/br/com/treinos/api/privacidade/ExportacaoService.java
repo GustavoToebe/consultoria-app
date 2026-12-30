@@ -78,6 +78,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
     private final br.com.treinos.api.aparelhos.AparelhoService aparelhos;
+    private final br.com.treinos.api.academia.AcademiaService academia;
     private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
     private final br.com.treinos.api.exames.ExameService exames;
     private final br.com.treinos.api.automacoes.AutomacoesService automacoes;
@@ -113,6 +114,7 @@ public class ExportacaoService {
                              br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
                              br.com.treinos.api.placas.PlacasDoExercicioService placas,
                              br.com.treinos.api.aparelhos.AparelhoService aparelhos,
+                             br.com.treinos.api.academia.AcademiaService academia,
                              br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                              br.com.treinos.api.exames.ExameService exames,
                              br.com.treinos.api.automacoes.AutomacoesService automacoes,
@@ -131,6 +133,7 @@ public class ExportacaoService {
         this.satisfacao = satisfacao;
         this.placas = placas;
         this.aparelhos = aparelhos;
+        this.academia = academia;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
         this.contratosDoAluno = contratosDoAluno;
@@ -198,6 +201,8 @@ public class ExportacaoService {
                 () -> placas.doAluno(alunoId));
         // Aparelhos (V270): apelido, ajustes, posições e anilhas da última vez; o que as séries já mostram, no cadastro do aluno.
         var aparelhosDoAluno = secao(AcessoAtual.pode("REGISTRO_LER"), "aparelhos", omitidas, () -> aparelhos.doAluno(alunoId));
+        // Academia do aluno (V611): anilhas, pesos soltos, halteres e equipamento por exercício; a permissão dos aparelhos.
+        var academiaDoAluno = secao(AcessoAtual.pode("REGISTRO_LER"), "academia", omitidas, () -> academia.paraExportar(alunoId));
         // Presença do "Treinando agora": quando ele treinou pela última vez com o app aberto, na permissão dos registros.
         var ultimoSinal = secao(AcessoAtual.pode("REGISTRO_LER"), "ultimoSinalDeTreino", omitidas, () -> aoVivo.findById(alunoId).stream()
                 .map(t -> new br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado(t.getData(), t.getPlanoVersaoId(),
@@ -309,7 +314,7 @@ public class ExportacaoService {
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, versoes, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios);
+                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, academiaDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

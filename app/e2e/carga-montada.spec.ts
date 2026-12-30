@@ -21,7 +21,7 @@ function plano({ fixaKg = null, equipamento = 'Máquina de placas' }: { fixaKg?:
   s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-leg', exercicioId: LEG, nome: 'Leg press', modalidade: 'MAQUINA', equipamento, alternativas: [], series: [serie('w1', fixaKg), serie('w2', fixaKg)] };
   return [s];
 }
-const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] };
+const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { auxiliaresKg: [] }, halteresKg: [] };
 /** Só na primeira carga: recarregar não apaga o que o aluno escolheu. */
 const comPreferencias = (page: Page, prefs: Record<string, unknown>) => page.addInitScript(([id, p]) => {
   const chave = `treinos:${id}:preferencias`;
