@@ -3,9 +3,11 @@ import { Platform, type View } from 'react-native';
 
 import { colunaUnica, comMoveisNoLugar, lugarQueEquilibra, PECAS_MOVEIS, type ColunaDaAbaDados, type LugarDasMoveis, type PecaMovel } from '../dominio/colunasDaFicha';
 
-/** De quanto em quanto tempo confere, quantas leituras iguais valem como "parou" e até quando espera um carregamento. */
-const INTERVALO_MS = 100;
-const LEITURAS_IGUAIS = 3;
+/**
+ * Quantos quadros iguais valem como "parou" e até quando espera um carregamento. Por quadro e não por tempo: com 100 ms entre
+ * as leituras a escolha saía ~400 ms depois de tudo na tela, e a tabela das lesões, embaixo, pulava à vista (30/12, lote 6).
+ */
+const QUADROS_IGUAIS = 2;
 const LIMITE_MS = 4000;
 const CARREGANDO = '[role="progressbar"]:not([aria-valuenow])';
 
@@ -44,21 +46,25 @@ export function useColunasEquilibradas(raiz: RefObject<View | null>, arranjo: Co
     if (Platform.OS !== 'web' || parado || decidido || quantas < 2 || !arranjo) return;
     let antes = '';
     let iguais = 0;
-    let passou = 0;
-    const relogio = setInterval(() => {
+    let quadro = 0;
+    const limite = performance.now() + LIMITE_MS;
+    const conferir = () => {
       const no = raiz.current as unknown as HTMLElement | null;
-      const medida = no ? medir(no, quantas) : null;
+      const esperando = !no || (no.querySelector(CARREGANDO) && performance.now() < limite);
+      const medida = esperando ? null : medir(no, quantas);
       const agora = JSON.stringify(medida);
       iguais = medida && agora === antes ? iguais + 1 : 0;
       antes = agora;
-      passou += INTERVALO_MS;
-      if (!medida || iguais < LEITURAS_IGUAIS || (no?.querySelector(CARREGANDO) && passou < LIMITE_MS)) return;
-      clearInterval(relogio);
+      if (!medida || iguais < QUADROS_IGUAIS) {
+        quadro = requestAnimationFrame(conferir);
+        return;
+      }
       const novo = lugarQueEquilibra(arranjo, lugar, medida.fins, medida.moveis, vao);
       lembradas.set(chave, novo);
       setEscolhido({ chave, colunas: quantas, lugar: novo });
-    }, INTERVALO_MS);
-    return () => clearInterval(relogio);
+    };
+    quadro = requestAnimationFrame(conferir);
+    return () => cancelAnimationFrame(quadro);
     // `arranjo` e `lugar` são refeitos a cada desenho; o que muda neles está na `chave` e em `decidido`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parado, decidido, chave, quantas, vao, raiz]);
