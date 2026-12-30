@@ -1,6 +1,8 @@
+import { Platform } from 'react-native';
+
 import { asyncStorage, type ChaveValor } from './armazenamento';
 import { abrirRepositorio } from './abrirRepositorio';
-import { apagarMidiasVencidas } from './arquivoDeMidia';
+import { apagarMidiasVencidas, apagarTodasAsMidiasLocais } from './arquivoDeMidia';
 import type { RepositorioLocal } from './repositorioLocal';
 import { novoUid } from '../dominio/uid';
 
@@ -57,7 +59,11 @@ export async function varrerFilasRetidas({ kv = asyncStorage, abrir, exceto }: D
     const repositorio = abrirDe(id);
     try {
       const situacao = await repositorio.descartarFilaRetidaVencida();
-      if (situacao === 'vencida') apagadas++;
+      if (situacao === 'vencida') {
+        apagadas++;
+        // Celular: os arquivos de foto e vídeo saem com a fila (na web vencem pela idade, abaixo).
+        if (Platform.OS !== 'web') await apagarTodasAsMidiasLocais(id);
+      }
       if (situacao === 'retida') seguem.push(id);
     } catch {
       seguem.push(id);

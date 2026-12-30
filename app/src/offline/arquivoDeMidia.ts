@@ -6,7 +6,7 @@ import { excluirDoBackup } from './excluirDoBackup';
 
 /**
  * Celular: foto e vídeo do treino ficam na pasta privada do app (nunca na galeria) até o servidor aceitá-los. Uma pasta
- * por usuário; sair da conta e a sessão recusada a apagam inteira (`limparDadosDoAluno`). O nome do arquivo é só um
+ * por usuário; conta excluída e fila vencida a apagam inteira. O nome do arquivo é só um
  * identificador sorteado. No iPhone a pasta `midias` fica fora do backup do iCloud (foto de corpo é dado sensível).
  */
 

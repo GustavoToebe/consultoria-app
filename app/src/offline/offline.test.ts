@@ -1006,7 +1006,7 @@ describe.each(implementacoes)('aparelhos do aluno na fila – %s', (_nome, criar
     expect(await aparelho('u1').lerAparelhos()).toEqual([]);
   });
 
-  it('recusado volta no "Tentar de novo"; a sessão recusada guarda só a fila e o conflito, sem as montagens', async () => {
+  it('recusado volta no "Tentar de novo"; o fim da sessão guarda o que não foi enviado, sem as montagens', async () => {
     const aparelho = criarAparelho();
     const repo = aparelho('u1');
     await usar(repo);
@@ -1020,9 +1020,9 @@ describe.each(implementacoes)('aparelhos do aluno na fila – %s', (_nome, criar
     expect(await repo.reenviarFalhas()).toBe(1);
     expect((await repo.lerAparelhos())[0]).toMatchObject({ id: 'f', situacao: 'LOCAL' });
     await repo.alterarAparelhos((a) => a.map((x) => (x.id === 'e' ? { ...x, id: 'r', situacao: 'FALHOU' } : x)));
-    expect(await repo.reterSoAFila()).toBe(2);
+    expect(await repo.reterSoAFila()).toBe(3);
     const guardados = await aparelho('u1').lerAparelhos();
-    expect(guardados.map((a) => [a.id, a.situacao, a.ultimas])).toEqual([['f', 'LOCAL', {}], ['c', 'CONFLITO', {}]]);
+    expect(guardados.map((a) => [a.id, a.situacao, a.ultimas])).toEqual([['f', 'LOCAL', {}], ['c', 'CONFLITO', {}], ['r', 'FALHOU', {}]]);
     expect(guardados[1]!.conflito!.ultimas).toEqual({});
   });
 });
@@ -1262,7 +1262,7 @@ describe.each(implementacoes)('mobilidade na fila de envio – %s', (_nome, cria
   });
 
   describe('sessão recusada pelo servidor', () => {
-    it('com só mobilidade na fila retém o que está LOCAL, apaga o resto e o mesmo usuário envia ao voltar', async () => {
+    it('com só mobilidade na fila retém o não enviado, apaga o resto e o mesmo usuário envia ao voltar', async () => {
       const repo = aparelho('u1');
       const fila1 = await repo.registrarMobilidade(item('fila-1'));
       const fila2 = await repo.registrarMobilidade(item('fila-2', { feito: false }));
@@ -1283,12 +1283,12 @@ describe.each(implementacoes)('mobilidade na fila de envio – %s', (_nome, cria
       await repo.aplicarResultados([s], [{ id: s.id, situacao: 'ACEITO', motivo: null }]);
       await repo.salvarMobilidade({ id: 'm1' } as never);
 
-      expect(await repo.reterSoAFila()).toBe(2);
+      expect(await repo.reterSoAFila()).toBe(3);
 
       const volta = aparelho('u1');
       expect(await volta.lerMobilidade()).toBeNull();
       expect(await volta.listar()).toEqual([]);
-      expect(await volta.listarMobilidade()).toEqual([fila1, fila2]);
+      expect(await volta.listarMobilidade()).toEqual([fila1, fila2, expect.objectContaining({ id: recusado.id, situacao: 'FALHOU' })]);
       expect(await volta.descartarFilaRetidaVencida()).toBe('retida');
       expect(await volta.retomarFilaRetida()).toBe(true);
 
@@ -1955,7 +1955,7 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
   });
 
   describe('sessão recusada pelo servidor', () => {
-    it('retém só as conclusões LOCAL, apaga o resto e o mesmo usuário envia ao voltar com os mesmos ids', async () => {
+    it('retém as conclusões não enviadas, apaga o resto e o mesmo usuário envia ao voltar com os mesmos ids', async () => {
       const repo = aparelho('u1');
       const fila1 = await repo.registrarSessaoConcluida(treino('fila-1'));
       const fila2 = await repo.registrarSessaoConcluida(treino('fila-2', reaberto));
@@ -1974,11 +1974,11 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
       const [s] = await repo.listar();
       await repo.aplicarResultados([s], [{ id: s.id, situacao: 'ACEITO', motivo: null }]);
 
-      expect(await repo.reterSoAFila()).toBe(2);
+      expect(await repo.reterSoAFila()).toBe(3);
 
       const volta = aparelho('u1');
       expect(await volta.listar()).toEqual([]);
-      expect(await volta.listarSessoesConcluidas()).toEqual([fila1, fila2]);
+      expect(await volta.listarSessoesConcluidas()).toEqual([fila1, fila2, expect.objectContaining({ id: recusada.id, situacao: 'FALHOU' })]);
       expect(await volta.descartarFilaRetidaVencida()).toBe('retida');
       expect(await volta.retomarFilaRetida()).toBe(true);
 

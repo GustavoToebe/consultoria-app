@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import type Svg from 'react-native-svg';
 
 import { ErroApi } from '../../../../api/cliente';
+import { doMesmoDono } from '../../../../api/dono';
 import { useDescansoCorrendo } from '../../../../aluno/BarraDescanso';
 import { CartaoDoTreino, inicioDosTextosNaFoto, type DadosDoCartao } from '../../../../aluno/CartaoDoTreino';
 import { CompartilharCartao } from '../../../../aluno/cartao/CompartilharCartao';
@@ -213,9 +214,10 @@ export default function TreinoConcluido() {
     setSaindo('publicar');
     let cartao: string | null = null;
     let cartaoId: string | null = null;
+    const meu = doMesmoDono();
     try {
       cartao = await pngDoCartao(svg.current, dimensoesDoCartao(proporcao));
-      if (!comFoto) cartaoId = await enviarImagemAoMural(cartao, 'aluno');
+      if (!comFoto) cartaoId = await enviarImagemAoMural(cartao, 'aluno', meu);
     } catch (erro) {
       // O motivo da API (ex.: o limite diário de fotos) diz por que tentar de novo não adianta.
       const motivo = erro instanceof ErroApi ? textoDoErro(erro) : textoDoErroDoCartao(erro);

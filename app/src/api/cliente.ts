@@ -33,6 +33,7 @@ import {
 } from '../plataforma/ponteDesktop';
 import { versaoDoCliente } from '../plataforma/versaoDoCliente';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
+import { CABECALHO_DO_DONO, CODIGO_DE_OUTRA_CONTA, donoDaChamada, informarSessao } from './dono';
 import {
   devoRepetir,
   entrarNaTroca,
@@ -144,6 +145,7 @@ let aoTesteEncerradoSessao: ((atraso: boolean) => void) | null = null;
 let bloqueioDaRenovacao: ErroApi | null = null;
 /** Quem está com a sessão aberta nesta aba; a renovação que devolve outra pessoa não é aceita. */
 let usuarioEsperado: string | null = null;
+informarSessao(() => usuarioEsperado);
 let recusaPorTroca = false;
 /** Só no desktop: por que a sessão acabou, quando o banco local deve sair junto; some ao abrir outra. */
 let fimDefinitivo: 'retirado' | 'saiu' | null = null;
@@ -293,7 +295,11 @@ export async function guardarSessao(resposta: LoginResponse): Promise<void> {
   bloqueioDaRenovacao = null;
   fimDefinitivo = null;
   // Outra pessoa (ou o login depois de anônimo): o que estava repetindo não sai com este token. A renovação do mesmo usuário não mexe.
-  if (resposta.usuario?.id && resposta.usuario.id !== usuarioEsperado) geracaoDaSessao += 1;
+  // O dono muda junto com o token (o `SessaoProvider` só confirma depois do `/eu`).
+  if (resposta.usuario?.id && resposta.usuario.id !== usuarioEsperado) {
+    geracaoDaSessao += 1;
+    usuarioEsperado = resposta.usuario.id;
+  }
   if (DESKTOP) {
     // No desktop, tokens ficam exclusivamente sob custódia do processo Rust (memória + cofre nativo do SO).
     accessToken = null;
@@ -423,13 +429,26 @@ export interface Opcoes {
   cabecalhos?: Record<string, string>;
 }
 
+const deOutraConta = () => new ErroApi(0, CODIGO_DE_OUTRA_CONTA, MENSAGEM_SEM_CONEXAO);
+
 export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
+  // Lidos no ato, antes de qualquer espera. Sem dono declarado, vale quem está com a sessão agora (rotas de sessão não têm).
+  const donoDoEnvio = donoDaChamada();
+  const dono = donoDoEnvio ?? (opcoes.semRenovar ? null : usuarioEsperado);
+  /** Trocou de conta: o pedido de um não sai, não renova e não é aceito com a sessão do outro. */
+  const exigirDono = () => {
+    if (dono !== null && dono !== usuarioEsperado) throw deOutraConta();
+  };
+  const comCabecalho = donoDoEnvio ? { ...opcoes, cabecalhos: { ...opcoes.cabecalhos, [CABECALHO_DO_DONO]: donoDoEnvio } } : opcoes;
   // Também sem access em memória: a sessão pode ter aberto sem internet e ter refresh guardado.
   try {
+    exigirDono();
     if (DESKTOP) {
-      return await requisicaoDesktop<T>(caminho, opcoes);
+      const doComputador = await requisicaoDesktop<T>(caminho, comCabecalho, donoDoEnvio, exigirDono);
+      exigirDono();
+      return doComputador;
     }
-    const resposta = await comRenovacao(() => enviar(caminho, opcoes), {
+    const resposta = await comRenovacao(() => enviar(caminho, comCabecalho, exigirDono), {
       deveRenovar: async (r) => {
         if (r.status !== 401 || opcoes.semRenovar) {
           return false;
@@ -437,11 +456,21 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
         const { codigo } = corpoDoErro(await lerCorpo(r.clone()), r.status);
         return deveRenovar({ status: r.status, codigo }, { codigosSemRenovar: CODIGOS_SEM_REPETICAO });
       },
-      renovar: async () => !semRenovacao && (await renovarSessao()) !== null,
+      renovar: async () => {
+        // Antes de renovar: o pedido de quem saiu não renova (nem encerra) a sessão de quem entrou.
+        exigirDono();
+        return !semRenovacao && (await renovarSessao()) !== null;
+      },
       aoEncerrar: () => aoEncerrarSessao?.(),
     });
-    return await tratar<T>(resposta, opcoes, caminho);
+    const resultado = await tratar<T>(resposta, opcoes, caminho);
+    exigirDono();
+    return resultado;
   } catch (erro) {
+    // Resposta que chega depois da troca não mexe no perfil de quem está agora (os avisos abaixo).
+    exigirDono();
+    // Recusa da API: sai como "sem conexão", para toda fila guardar o item e tentar quando o dono voltar.
+    if (erro instanceof ErroApi && erro.codigo === CODIGO_DE_OUTRA_CONTA) throw deOutraConta();
     if (ehCicloDesligado(erro)) {
       aoCicloDesligadoSessao?.();
     }
@@ -506,6 +535,11 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
   if (DESKTOP) {
     return fazerRefreshDesktop();
   }
+  // A resposta de uma renovação que começou antes de sair ou trocar de conta não vale mais: nem grava nem encerra.
+  const geracao = geracaoDaSessao;
+  const exigirMesmaSessao = () => {
+    if (geracao !== geracaoDaSessao) throw new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+  };
   let corpo: unknown;
   if (WEB_NAVEGADOR) {
     await garantirXsrf();
@@ -517,6 +551,7 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
     corpo = { refreshToken: refresh };
   }
   const resposta = await enviar('/auth/refresh', { metodo: 'POST', corpo, semRenovar: true });
+  exigirMesmaSessao();
   if (desfechoDoRefresh(resposta.status) === 'encerrar') {
     // Consultoria bloqueada (equipe e aluno no teste encerrado): guarda o porquê para a entrada, sem renovar de novo.
     if (resposta.status === 403) {
@@ -534,6 +569,7 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
     throw new ErroApi(0, erro.codigo, erro.message);
   }
   const sessao = await tratar<LoginResponse>(resposta);
+  exigirMesmaSessao();
   if (usuarioEsperado && sessao.usuario?.id && sessao.usuario.id !== usuarioEsperado) {
     recusaPorTroca = true;
     geracaoDaSessao += 1;
@@ -663,7 +699,7 @@ async function serializarCorpoDesktop(opcoes: Opcoes): Promise<{
   return {};
 }
 
-async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes): Promise<T> {
+async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes, donoDoEnvio: string | null, exigirDono: () => void): Promise<T> {
   const metodo = opcoes.metodo ?? 'GET';
   if (caminho === '/auth/logout' && metodo === 'POST') {
     await sair('sair');
@@ -676,6 +712,7 @@ async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes): Promise<T>
       ? `${opcoes.aceita}, application/json`
       : 'application/json';
   const corpo = await serializarCorpoDesktop(opcoes);
+  exigirDono();
 
   let resposta: RespostaApiDesktop;
   try {
@@ -690,6 +727,7 @@ async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes): Promise<T>
         semCache: opcoes.semCache ?? false,
         limiteMs: opcoes.limiteMs ?? TIMEOUT_MS,
         usuarioEsperado,
+        donoDoEnvio,
       },
     });
   } catch (erro) {
@@ -727,6 +765,8 @@ async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes): Promise<T>
   }
 
   if (resposta.sessaoEncerrada) {
+    // "Troca de usuário" num pedido de quem já saiu não encerra a sessão de quem entrou.
+    exigirDono();
     if (resposta.trocaDeUsuario) {
       recusaPorTroca = true;
     }
@@ -754,11 +794,12 @@ async function garantirXsrf(): Promise<void> {
  * Rotas de sessão (refresh, login, health, sair: `semRenovar` fora de `/publico/`) e `semRepetir` não repetem: o
  * refresh repetido pode contar como reuso, e a abertura do app sem a API segue offline na hora, como antes.
  */
-async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
+async function enviar(caminho: string, opcoes: Opcoes, exigirDono: () => void = () => undefined): Promise<Response> {
   const metodo = opcoes.metodo ?? 'GET';
   const chave = temChaveDeIdempotencia(opcoes.corpo);
   // O corpo é montado uma vez: toda tentativa leva exatamente o mesmo.
   const corpo = opcoes.corpoBruto ?? (opcoes.corpo !== undefined ? JSON.stringify(opcoes.corpo) : undefined);
+  exigirDono();
   if (opcoes.semRepetir || (opcoes.semRenovar && !caminho.startsWith('/publico/'))) return enviarUmaVez(caminho, opcoes, corpo);
   const geracao = geracaoDaSessao;
   const inicio = Date.now();
@@ -768,6 +809,7 @@ async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
     for (let tentativas = 1; ; tentativas++) {
       // A sessão mudou durante a espera ("Sair", outro usuário): desiste sem enviar.
       if (geracao !== geracaoDaSessao) throw new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+      exigirDono();
       let resposta: Response;
       try {
         resposta = await enviarUmaVez(caminho, opcoes, corpo);

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { renovarSessao } from '../api/cliente';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
+import type { MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
@@ -97,13 +98,14 @@ it('sem o AlunoProvider, "Sair" apaga os dados do aluno e guarda só a fila não
   expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBe('["aluno-1"]');
 });
 
-it('com o AlunoProvider montado quem limpa é ele: "Sair" apaga também a fila', async () => {
-  const limpar = jest.fn((id: string, motivo: 'sair' | 'recusada') => limparDadosDoAluno(id, motivo));
+it('com o AlunoProvider montado quem limpa é ele: "Sair" guarda só a fila por enviar', async () => {
+  const limpar = jest.fn((id: string, motivo: MotivoDoEncerramento) => limparDadosDoAluno(id, motivo));
   sessao().aoSair(limpar, true);
   await Renderer.act(async () => sessao().sair());
   expect(limpar).toHaveBeenCalledWith('aluno-1', 'sair');
-  expect(await AsyncStorage.getItem(`${CHAVE}registros`)).toBeNull();
-  expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBeNull();
+  expect(await AsyncStorage.getItem(`${CHAVE}pacote`)).toBeNull();
+  expect(JSON.parse((await AsyncStorage.getItem(`${CHAVE}registros`))!)).toEqual([{ id: 'r1', situacao: 'LOCAL' }]);
+  expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBe('["aluno-1"]');
 });
 
 describe('treinador na tela de bloqueio, sem o `LembretesDoTreinador` montado', () => {

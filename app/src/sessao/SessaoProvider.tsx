@@ -39,6 +39,7 @@ import { avisoNoCelularLigado } from '../aluno/push/avisoLigado';
 import { registrarPushDoAparelho, removerPushDoAparelho } from '../aluno/push/pushNativo';
 import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../treinador/push/pushDoTreinador';
 import { recebePushDaEquipe } from '../treinador/push/regraDoPushDoTreinador';
+import { apagarTodasAsMidiasLocais } from '../offline/arquivoDeMidia';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
@@ -467,8 +468,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       // Desktop: sessão recusada só pede novo login e não apara os dados do aluno: a fila e os rascunhos ficam no banco
       // cifrado; fotos e vídeos ficam no IndexedDB, fora dele.
       const guardar = ehDesktop() && motivo === 'recusada' && !compartilhado;
-      // O "Sair" sem `AlunoProvider` preserva a fila (abaixo), que no desktop mora no banco.
-      const apagar = apagarBanco || retirado || (motivo === 'sair' && !alunoSemProvedor);
+      // O "Sair" do aluno preserva a fila (abaixo), que no desktop mora no banco; no computador compartilhado não.
+      const apagar = apagarBanco || retirado || (motivo === 'sair' && (papel !== 'ALUNO' || (compartilhado && !alunoSemProvedor)));
       // Marcado antes de a credencial sair: se o app fechar no meio, a próxima abertura termina.
       if (ehDesktop() && apagar && conta) await marcarBancoAApagar(conta);
       try {
@@ -479,7 +480,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           removerPerfilSalvo: () => AsyncStorage.removeItem(CHAVE_PERFIL),
           limpezas: guardar ? [...limpezas.current].filter((limpeza) => !limpezasDoAluno.current.has(limpeza)) : limpezas.current,
         });
-        if (alunoSemProvedor && usuarioId && !guardar) await limparDadosDoAluno(usuarioId, retirado ? 'sair' : 'recusada').catch(() => undefined);
+        // Computador compartilhado: foto e vídeo do treino não sobram no disco, qualquer que seja o motivo.
+        if (compartilhado && papel === 'ALUNO' && usuarioId) await apagarTodasAsMidiasLocais(usuarioId).catch(() => undefined);
+        if (alunoSemProvedor && usuarioId && !guardar) await limparDadosDoAluno(usuarioId, retirado || motivo === 'excluida' ? 'excluida' : 'recusada').catch(() => undefined);
         // Na tela de bloqueio o `LembretesDoTreinador`, que registra esta limpeza, não está montado.
         if (papel === 'TREINADOR' && usuarioId) await encerrarLembretesDeCompromisso(usuarioId).catch(() => undefined);
         // PDFs e exportação LGPD gravados para o compartilhar: nada de dado de aluno sobrando no cache.
@@ -504,12 +507,13 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   }, []);
   const encerrarLocal = useCallback(
     (pedido: MotivoDoEncerramento, apagarBanco = false): Promise<void> => {
-      // Desktop: acesso retirado pela API, ou "Sair" em outra janela, vale como "Sair" nesta.
-      const motivo = ehDesktop() && fimDefinitivoDaSessao() ? 'sair' : pedido;
+      // Desktop: "Sair" em outra janela vale como "Sair" nesta; acesso retirado pela API não deixa nada.
+      const fim = ehDesktop() ? fimDefinitivoDaSessao() : null;
+      const motivo = pedido === 'excluida' || fim === 'retirado' ? 'excluida' : fim ? 'sair' : pedido;
       const andamento = encerrando.current;
       if (!andamento) return iniciarEncerramento(motivo, perfilAtual.current?.usuario.id, contaDoBanco(perfilAtual.current), apagarBanco);
-      if (motivo === 'sair' && andamento.motivo === 'recusada') {
-        return andamento.execucao.then(() => iniciarEncerramento('sair', andamento.usuarioId, andamento.conta, apagarBanco));
+      if ((motivo === 'sair' && andamento.motivo === 'recusada') || (motivo === 'excluida' && andamento.motivo !== 'excluida')) {
+        return andamento.execucao.then(() => iniciarEncerramento(motivo, andamento.usuarioId, andamento.conta, apagarBanco));
       }
       return andamento.execucao;
     },
@@ -547,7 +551,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
           const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
           const guardar = ehDesktop() && !retirado && !compartilhado;
-          if (dono?.papel === 'ALUNO' && !guardar) await limparDadosDoAluno(dono.id, retirado ? 'sair' : 'recusada').catch(() => undefined);
+          if (compartilhado && dono?.papel === 'ALUNO') await apagarTodasAsMidiasLocais(dono.id).catch(() => undefined);
+          if (dono?.papel === 'ALUNO' && !guardar) await limparDadosDoAluno(dono.id, retirado ? 'excluida' : 'recusada').catch(() => undefined);
           else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
           if (ehDesktop() && salvo) cacheImagensDesktop.limparTudo();
           if (!ativo) return;
@@ -882,7 +887,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       desativarMfa: async (senha, codigo) => abrir(await rotas.mfaDesativar(senha, codigo)),
       excluirConta: async (credencial, confirmacao) => {
         await rotas.excluirMinhaConta(credencial, confirmacao);
-        await encerrarLocal('sair', true);
+        await encerrarLocal('excluida', true);
       },
       atualizarMarca,
       suporte: perfil?.suporte ?? null,
@@ -897,9 +902,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           return;
         }
         // Desktop: a exclusão fica marcada antes de qualquer chamada, e antes de a credencial sair (`sairDaApi`). O aluno
-        // sem o `AlunoProvider` preserva o banco (mesma regra do encerramento).
+        // preserva o banco, menos no computador compartilhado com o `AlunoProvider` (mesma regra do encerramento).
         const conta = contaDoBanco(perfilAtual.current);
-        const preservaAFila = perfilAtual.current?.usuario.papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
+        const preservaAFila = perfilAtual.current?.usuario.papel === 'ALUNO'
+          && (limpezasDoAluno.current.size === 0 || !(await lerComputadorCompartilhadoDesktop()));
         if (ehDesktop() && conta && !preservaAFila) await marcarBancoAApagar(conta);
         // Aluno que ligou o aviso neste aparelho: apaga o token dele na API enquanto a sessão ainda vale, mesmo com a chave
         // da plataforma desligada depois. Quem não ligou nem toca no Expo. Falha ou demora não bloqueiam a saída (o token sem

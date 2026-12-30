@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as rotas from '../api/rotas';
 import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
 import { apagarDadosDaSessaoLocal } from '../dominio/encerrarSessaoLocal';
+import { apagarTodasAsMidiasLocais } from '../offline/arquivoDeMidia';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
@@ -107,6 +108,7 @@ jest.mock('../dominio/encerrarSessaoLocal', () => ({
   apagarDadosDaSessaoLocal: jest.fn(async () => undefined),
 }));
 jest.mock('../offline/filasRetidas', () => ({ varrerFilasRetidas: jest.fn(async () => undefined) }));
+jest.mock('../offline/arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn(async () => undefined) }));
 jest.mock('../offline/limparDadosDoAluno', () => ({ limparDadosDoAluno: jest.fn(async () => undefined) }));
 jest.mock('../offline/arquivosTemporarios', () => ({ apagarArquivosTemporarios: jest.fn() }));
 jest.mock('../pdf/logoEmMemoria', () => ({ limparLogosEmMemoria: jest.fn() }));
@@ -238,7 +240,7 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
     await recusarNoMeioDoUso();
 
     expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
-    expect(apagarDados).toHaveBeenLastCalledWith(expect.objectContaining({ motivo: 'sair' }));
+    expect(apagarDados).toHaveBeenLastCalledWith(expect.objectContaining({ motivo: fim === 'retirado' ? 'excluida' : 'sair' }));
     expect(sessao().situacao).toBe('anonimo');
   });
 
@@ -250,6 +252,15 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
 
     expect(mockFecharBanco).toHaveBeenCalledWith(false);
     expect(mockApagarBanco).not.toHaveBeenCalled();
+  });
+
+  it('computador compartilhado: fim da sessão do aluno não deixa foto nem vídeo no disco', async () => {
+    await AsyncStorage.setItem(CHAVE_COMPUTADOR_COMPARTILHADO, 'true');
+    await AsyncStorage.setItem('treinos:perfil', JSON.stringify({ usuario: { ...mockLogin.usuario, papel: 'ALUNO' }, marca: mockLogin.marca }));
+    mockRenovarSessao.mockResolvedValueOnce(null as never);
+    await montar();
+
+    expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('treinador-1');
   });
 
   const CHAVE_A_APAGAR = 'treinos:banco_a_apagar:consultoria-99:treinador-1';
