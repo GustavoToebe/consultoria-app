@@ -754,7 +754,7 @@ const TREINADOR: Guia = {
 /** Explicações do aluno que aparecem em mais de um lugar (primeiros passos, tutorial e passeio pelo menu): um texto só. */
 const TEXTO_TREINO_DE_HOJE = 'No Início, o cartão Hoje mostra a divisão do dia. Toque em "Ver meu treino" para abrir a lista de exercícios.';
 const TEXTO_ABA_TREINO = 'Na aba Treino estão as divisões da semana, as orientações do treinador e o PDF. Com um plano de mobilidade publicado, o cartão Mobilidade abre a lista do dia; no computador, a lista já aparece aqui.';
-const TEXTO_DIETA = 'Mostra as refeições publicadas pelo treinador e a água do dia, quando ele escreveu. Com a água, toque em + a cada copo de 250 ml que tomar (hoje ou nos 6 dias anteriores); vai para o treinador quando houver internet. O resto é só consulta. No início do app, o cartão Dieta leva até ela. O botão Lista de compras soma o que comprar em 7, 14 ou 30 dias.';
+const TEXTO_DIETA = 'Mostra as refeições publicadas pelo treinador e a água do dia, quando ele escreveu. Os dias no topo (hoje e os 6 anteriores) valem para a água e para marcar as refeições: escolha o dia antes de registrar o que ficou para trás. Toque em + a cada copo de água que tomar; vai para o treinador quando houver internet. No início do app, o cartão Dieta leva até ela. O botão Lista de compras soma o que comprar em 7, 14 ou 30 dias.';
 const TEXTO_ATUALIZACAO = 'Ao fim do período o treinador pede uma atualização. Um ponto aparece na aba Início quando houver algo a fazer, e o item fica em "Suas pendências": uma atualização ou uma anamnese para responder.';
 
 const ALUNO: Guia = {

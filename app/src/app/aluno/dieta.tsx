@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { CartaoAguaDoDia } from '../../aluno/CartaoAguaDoDia';
+import { SeletorDoDia, useDiaDaDieta } from '../../aluno/dieta/DiaDaDieta';
 import { DietaDoAluno } from '../../aluno/DietaDoAluno';
 import { SeletorPlano } from '../../aluno/SeletorPlano';
 import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
@@ -30,9 +31,9 @@ export default function DietaAluno() {
   // A água marcada é por dia, contra a meta da dieta em uso (a pasta escolhida para consulta não muda o registro); sem ela,
   // a meta do aluno (18/12). O cartão espera a dieta ser lida (do servidor ou a salva), para a meta não trocar na tela.
   const meta = dados?.dieta?.conteudo.aguaLitros ?? null;
-  // No apoio do computador os botões dividem a largura do cartão (como no Início) e os dias ficam numa linha rolável com
-  // "Hoje" à direita; no celular, os de sempre.
-  const agua = (noApoio: boolean) => (dados ? <CartaoAguaDoDia metaLitros={meta} botoesCheios={noApoio} diasNumaLinha={noApoio} /> : null);
+  // Um dia só para a tela inteira (água e refeições), escolhido no topo.
+  const dia = useDiaDaDieta();
+  const agua = (noApoio: boolean) => (dados ? <CartaoAguaDoDia metaLitros={meta} botoesCheios={noApoio} data={dia.data} /> : null);
   // Com a dieta na tela, a água vai com ela (`lado`: no apoio ao lado das refeições, ou no topo no celular); sem dieta, fica aqui.
   const temDieta = escolhida ? !!escolhida.planos.dieta : !!dados?.dieta;
 
@@ -46,10 +47,11 @@ export default function DietaAluno() {
       {!escolhida && dados?.dieta?.pastaAtual === false ? (
         <Alerta tom="atencao" texto="Esta é a dieta do plano anterior. O treinador ainda não publicou a dieta nova." />
       ) : null}
+      {dados || temDieta ? <SeletorDoDia {...dia} /> : null}
       {temDieta ? null : agua(false)}
       {escolhida ? (
         escolhida.planos.dieta ? (
-          <Dieta versao={escolhida.planos.dieta} salva={false} aguaNoCartao={!!dados?.dieta?.conteudo.aguaLitros && dados.dieta.id === escolhida.planos.dieta.id}
+          <Dieta data={dia.data} versao={escolhida.planos.dieta} salva={false} aguaNoCartao={!!dados?.dieta?.conteudo.aguaLitros && dados.dieta.id === escolhida.planos.dieta.id}
             lado={agua} />
         ) : (
           <Vazio titulo="Sem dieta neste plano" texto="Este plano só tem treino publicado." />
@@ -63,13 +65,13 @@ export default function DietaAluno() {
       ) : null}
       {escolhida ? null : !dados && carregando ? <Esqueleto /> : null}
       {escolhida ? null : dados && !dados.dieta ? <Vazio titulo="Sem plano de dieta" texto="Seu treinador ainda não publicou a dieta." /> : null}
-      {!escolhida && dados?.dieta ? <Dieta versao={dados.dieta} salva={dados.salva} aguaNoCartao={!!dados.dieta.conteudo.aguaLitros} lado={agua} /> : null}
+      {!escolhida && dados?.dieta ? <Dieta data={dia.data} versao={dados.dieta} salva={dados.salva} aguaNoCartao={!!dados.dieta.conteudo.aguaLitros} lado={agua} /> : null}
     </TelaDoAluno>
   );
 }
 
 /** A dieta do aluno com o PDF montado pelo pacote (marca e nome do aluno) e o peso dele, que só o servidor tem. */
-function Dieta({ versao, salva, aguaNoCartao, lado }: { versao: VersaoDetalhe<ConteudoDieta>; salva: DietaSalva; aguaNoCartao: boolean; lado: (noApoio: boolean) => ReactNode }) {
+function Dieta({ data, versao, salva, aguaNoCartao, lado }: { data: string; versao: VersaoDetalhe<ConteudoDieta>; salva: DietaSalva; aguaNoCartao: boolean; lado: (noApoio: boolean) => ReactNode }) {
   const { pacote } = useAluno();
   const contato = useContatoDoPdf();
   const { avisar } = useAviso();
@@ -99,5 +101,5 @@ function Dieta({ versao, salva, aguaNoCartao, lado }: { versao: VersaoDetalhe<Co
       }),
     );
   };
-  return <DietaDoAluno versao={versao} salva={salva} aguaNoCartao={aguaNoCartao} aoBaixarPdf={pdf} largo lado={lado} />;
+  return <DietaDoAluno data={data} versao={versao} salva={salva} aguaNoCartao={aguaNoCartao} aoBaixarPdf={pdf} largo lado={lado} />;
 }

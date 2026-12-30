@@ -74,15 +74,16 @@ for (const largura of [390, 1280]) {
     expect(new Set(enviados.map((r) => r.id)).size).toBe(1);
     expect(enviados[enviados.length - 1].data).toBe('2026-10-19');
 
-    // Outro dia: o chip do dia abre a água dele, que é outro registro.
-    await page.getByRole('radio', { name: 'Água, 18/10' }).click();
+    // Outro dia: o chip do topo abre a água dele, que é outro registro.
+    await page.getByRole('radio', { name: 'Dieta, 18/10' }).click();
     await expect(page.getByRole('heading', { name: 'Água em 18/10' })).toBeVisible();
     await page.getByRole('button', { name: COPO }).click();
     await expect(page.getByText('250 ml de 3,00 L')).toBeVisible();
     await expect.poll(() => enviados.some((r) => r.data === '2026-10-18'), { timeout: 15_000 }).toBe(true);
     expect(enviados.find((r) => r.data === '2026-10-18')?.id).not.toBe(enviados[0].id);
-    // O ✓ do chip diz que o dia tem registro.
-    await expect(page.getByRole('radio', { name: 'Água, 19/10, hoje, com registro' })).toBeVisible();
+    // O ✓ do chip diz que o dia tem água: 18/10 tem; hoje, com tudo removido, não.
+    await expect(page.getByRole('radio', { name: 'Dieta, 18/10, com registro' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Dieta, 19/10, hoje', exact: true })).toBeVisible();
 
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
@@ -98,7 +99,7 @@ test('Início: cartão compacto de hoje com o que já está no servidor', async 
   // Mesmo no Início os botões ficam embaixo dos números (nunca ao lado).
   await esperarEmpilhada(page);
   // Compacto: sem os outros dias, sem "Outro valor" e sem a lista do dia.
-  await expect(page.getByRole('radio', { name: /Água, 18\/10/ })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: /18\/10/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Outro valor' })).toHaveCount(0);
   // O botão do treino de hoje continua à vista na primeira tela do celular.
   expect(errosDaPagina).toEqual([]);

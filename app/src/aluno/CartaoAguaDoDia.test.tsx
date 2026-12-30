@@ -21,7 +21,6 @@ jest.mock('../ui/Campo', () => ({ Campo: () => null }));
 jest.mock('../ui/Escolha', () => ({ Escolha: () => null }));
 jest.mock('../ui/ListaComIcones', () => ({ ListaComIcones: () => null, comIcones: () => [] }));
 jest.mock('../ui/LinkTexto', () => ({ LinkTexto: ({ texto }: { texto: string }) => require('react').createElement('Link', { texto }) }));
-jest.mock('./DatasDaMobilidade', () => ({ DatasDaMobilidade: () => null }));
 jest.mock('../tema/TemaProvider', () => {
   const t = require('../tema/tokens');
   return { useTema: () => ({ cores: t.ESCURO, identificacao: { AGUA: t.corDaAgua(t.ESCURO, 'escuro') }, fatorTexto: 1 }) };
@@ -163,4 +162,16 @@ it('registros: singular, e dia sem registro diz que não há nenhum (sem botão 
   const vazio = montar(0, 3, [], false);
   expect(textos(vazio)).toContain('Nenhum registro neste dia.');
   expect(vazio.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityState?.expanded !== undefined)).toHaveLength(0);
+});
+
+it('dia passado (`data`): o título diz o dia, o resumo traz só a contagem e somar grava nele', async () => {
+  mockMarcar.mockClear();
+  mockAgua = new Map([['2026-10-18', { aguaMl: 1250, registros: REGISTROS }]]);
+  let r!: ReactTestRenderer;
+  act(() => { r = create(<CartaoAguaDoDia metaLitros={3} data="2026-10-18" />); });
+  expect(botao(r, 'Registros do dia: 5 registros')).toBeTruthy();
+  expect(textos(r).join(' ')).not.toMatch(/último às/);
+  const b = botao(r, 'Somar Copo, 250 ml');
+  await act(async () => { (b.props.onClick ?? b.props.onPress)(); });
+  expect(mockMarcar).toHaveBeenCalledWith(expect.objectContaining({ data: '2026-10-18' }));
 });
