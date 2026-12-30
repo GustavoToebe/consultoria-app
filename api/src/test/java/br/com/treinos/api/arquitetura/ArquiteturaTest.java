@@ -138,6 +138,8 @@ class ArquiteturaTest {
      * tenant; toda consulta e escrita leva {@code consultoria_id} explícito e do compromisso só lê horário, tipo, local e link).
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
+            // Extrato de Movimentações: UNION das cobranças pagas, taxas, lançamentos e transferências, paginado; consultoria_id em cada ramo
+            "br.com.treinos.api.pagamentos.ExtratoConsulta",
             "br.com.treinos.api.auth.ContadorBanco",
             // plataforma.refresh_token (sem tenant, só hash e sujeito): marca as sessões de quem perdeu o acesso e acha a marca pelo hash
             "br.com.treinos.api.auth.AcessoRetirado",

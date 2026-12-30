@@ -198,6 +198,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
+    // O cartão "Contas a pagar" do Início (quem vê o financeiro): sem nada a pagar, ele não aparece.
+    'GET /financeiro/a-pagar': { corpo: { itens: [], atrasadas: { valorCentavos: 0, quantidade: 0 }, hoje: { valorCentavos: 0, quantidade: 0 }, proximos7: { valorCentavos: 0, quantidade: 0 }, depois: { valorCentavos: 0, quantidade: 0 } } },
     'GET /notificacoes': { corpo: { itens: [], naoLidas: 0, novidades: null } },
     'PUT /alunos/{id}/tags': { corpo: [] },
     // Overtraining Pay do aluno: cartão pela página de pagamento do Asaas (nunca formulário no app); URL https fictícia.

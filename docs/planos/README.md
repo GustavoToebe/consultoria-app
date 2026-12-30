@@ -173,7 +173,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
-| Financeiro: aba "Movimentações" (contas, categorias, lançamento com repetição e comprovante; depois extrato, a pagar e resultado), em 3 entregas | [financeiro-movimentacoes.md](financeiro-movimentacoes.md) | branch `financeiro-movimentacoes-1` | Em andamento: entrega 1, servidor e tela prontos (publicam juntos); falta o PDF do guia e o lote | 29/12 |
+| Financeiro: aba "Movimentações" (contas, categorias, lançamento com repetição e comprovante; depois extrato, a pagar e resultado), em 3 entregas | [financeiro-movimentacoes.md](financeiro-movimentacoes.md) | branch `financeiro-movimentacoes-2` | Em andamento: entregas 1 e 2 prontas (extrato, a pagar, cartão no Início); faltam o lote de integração e a entrega 3 (resultado e exportação) | 29/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Cuidados de saúde, com alerta explicado ao montar treino, dieta e mobilidade (pedido do Gustavo, 24/12) | [cuidados-de-saude.md](cuidados-de-saude.md) | branch `planos-saude-e-ciclo` | Plano aprovado (pacote de 29/12); em andamento | 25/12 |
 | Ciclo menstrual refeito (pedido do Gustavo, 24/12) | [ciclo-refeito.md](ciclo-refeito.md) | branch `planos-saude-e-ciclo` | Plano aprovado (pacote de 29/12); em andamento | 25/12 |

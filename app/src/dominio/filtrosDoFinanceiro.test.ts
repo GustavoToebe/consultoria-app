@@ -1,7 +1,7 @@
 import {
-  chaveDosLancamentos, comOPeriodoDosLancamentos, escolhaDosLancamentos, limpoDosLancamentos, chipsDasCobrancas, chipsDosLancamentos, cobrancasParaApi, cobrancasParaEndereco, comOVencimento, descricaoDasCobrancas,
-  lancamentosParaEndereco, lerCobrancasDoEndereco, lerLancamentosDoEndereco, limpoDasCobrancas, SEM_FILTROS_DE_COBRANCAS, SEM_FILTROS_DE_LANCAMENTOS,
-  semOFiltroDeCobrancas, semOFiltroDeLancamentos, temFiltroDeLancamentos, vencimentoDaApi,
+  chipsDasCobrancas, chipsDoExtrato, cobrancasParaApi, cobrancasParaEndereco, comOPeriodoDoExtrato, comOVencimento, descricaoDasCobrancas, escolhaDoExtrato,
+  extratoParaApi, extratoParaEndereco, lerCobrancasDoEndereco, lerExtratoDoEndereco, limpoDasCobrancas, limpoDoExtrato, SEM_CONTA, SEM_FILTROS_DE_COBRANCAS,
+  semOFiltroDeCobrancas, semOFiltroDoExtrato, temFiltroDoExtrato, vencimentoDaApi,
 } from './filtrosDoFinanceiro';
 
 const HOJE = '2026-10-19';
@@ -97,29 +97,30 @@ describe('filtros das cobranças', () => {
   });
 });
 
-describe('filtros dos lançamentos', () => {
-  test('período, tipo e categorias no endereço, tipo e categorias nos chips; categoria com vírgula volta inteira', () => {
-    const f = lerLancamentosDoEndereco({ de: '2026-10-01', ate: '2026-10-31' });
-    expect(lancamentosParaEndereco(f)).toEqual({ de: '2026-10-01', ate: '2026-10-31' });
-    // O período é do seletor de mês do topo (22/12): não vira chip nem sai no "Limpar filtros".
-    expect(chipsDosLancamentos(f)).toEqual([]);
-    expect(temFiltroDeLancamentos(f)).toBe(false);
-    expect(limpoDosLancamentos({ ...f, tipo: 'SAIDA' })).toEqual(f);
-    expect(escolhaDosLancamentos(f)).toEqual({ mes: '2026-10' });
-    expect(escolhaDosLancamentos(lerLancamentosDoEndereco({ de: '2026-10-02', ate: '2026-10-31' }))).toEqual({ periodo: { de: '2026-10-02', ate: '2026-10-31' } });
-    expect(escolhaDosLancamentos(lerLancamentosDoEndereco({ de: 'x' }))).toBeNull();
-    expect(comOPeriodoDosLancamentos(f, { mes: '2028-02' }).periodo).toEqual({ de: '2028-02-01', ate: '2028-02-29' });
-    expect(comOPeriodoDosLancamentos(f, { periodo: { de: '2026-10-05', ate: '2026-10-06' } }).periodo).toEqual({ de: '2026-10-05', ate: '2026-10-06' });
-    expect(comOPeriodoDosLancamentos(f, null)).toEqual(SEM_FILTROS_DE_LANCAMENTOS);
-    const g = { periodo: { de: null, ate: null }, tipo: 'SAIDA' as const, categorias: ['Aluguel, luz e água', '100% Aulas ~1'] };
-    const endereco = lancamentosParaEndereco(g);
-    expect(endereco).toEqual({ tipo: 'SAIDA', categoria: 'Aluguel~1 luz e água,100% Aulas ~01' });
-    expect(lerLancamentosDoEndereco(endereco)).toEqual(g);
-    expect(lerLancamentosDoEndereco({ tipo: 'TRANSFERENCIA', categoria: ' , ' })).toEqual(SEM_FILTROS_DE_LANCAMENTOS);
-    expect(chipsDosLancamentos(g).map((c) => c.texto)).toEqual(['Tipo: Saídas', 'Categoria: Aluguel, luz e água, 100% Aulas ~1']);
-    expect(semOFiltroDeLancamentos(g, 'categoria').categorias).toEqual([]);
-    expect(semOFiltroDeLancamentos(g, 'tipo').tipo).toBeNull();
-    expect(temFiltroDeLancamentos(SEM_FILTROS_DE_LANCAMENTOS)).toBe(false);
-    expect(chaveDosLancamentos(g, 'luz')).not.toBe(chaveDosLancamentos(g));
+describe('filtros do extrato', () => {
+  const HOJE_DO_EXTRATO = '2026-10-19';
+  const CONTA = 'a0000000-0000-4000-8000-000000000001';
+
+  it('sem nada no endereço é o mês corrente; “todos” tira o corte e volta igual', () => {
+    const f = lerExtratoDoEndereco({}, HOJE_DO_EXTRATO);
+    expect(f).toEqual({ periodo: { de: '2026-10-01', ate: '2026-10-31' }, contaId: null, categoriaId: null, tipo: null, busca: '' });
+    expect(escolhaDoExtrato(f)).toEqual({ mes: '2026-10' });
+    const todos = comOPeriodoDoExtrato(f, null);
+    expect(extratoParaEndereco(todos)).toEqual({ mes: 'todos' });
+    expect(lerExtratoDoEndereco(extratoParaEndereco(todos), HOJE_DO_EXTRATO)).toEqual(todos);
+    expect(comOPeriodoDoExtrato(f, { mes: '2028-02' }).periodo).toEqual({ de: '2028-02-01', ate: '2028-02-29' });
+  });
+
+  it('conta, categoria e tipo vão e voltam pelo endereço, a busca nunca; valor estranho é ignorado', () => {
+    const f = { ...lerExtratoDoEndereco({ conta: SEM_CONTA }, HOJE_DO_EXTRATO), tipo: 'SAIDA' as const, categoriaId: CONTA, busca: 'luz' };
+    expect(extratoParaEndereco(f)).not.toHaveProperty('busca');
+    expect(lerExtratoDoEndereco(extratoParaEndereco(f), HOJE_DO_EXTRATO)).toEqual({ ...f, busca: '' });
+    expect(extratoParaApi(f)).toEqual({ de: '2026-10-01', ate: '2026-10-31', conta: SEM_CONTA, categoria: CONTA, tipo: 'SAIDA', busca: 'luz' });
+    expect(chipsDoExtrato(f, () => 'Aluguel').map((c) => c.texto)).toEqual(['Tipo: Saídas', 'Categoria: Aluguel']);
+    expect(semOFiltroDoExtrato(f, 'categoria').categoriaId).toBeNull();
+    expect(semOFiltroDoExtrato(f, 'tipo').tipo).toBeNull();
+    expect(temFiltroDoExtrato(limpoDoExtrato(f))).toBe(false);
+    expect(limpoDoExtrato(f).contaId).toBe(SEM_CONTA);
+    expect(lerExtratoDoEndereco({ conta: 'x', categoria: 'y', tipo: 'OUTRO' }, HOJE_DO_EXTRATO)).toMatchObject({ contaId: null, categoriaId: null, tipo: null });
   });
 });

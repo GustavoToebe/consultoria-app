@@ -32,7 +32,7 @@ const ABAS: { valor: Aba; rotulo: string }[] = [
   { valor: 'visao', rotulo: 'Visão geral' },
   { valor: 'cobrancas', rotulo: 'Cobranças' },
   { valor: 'planos', rotulo: 'Planos' },
-  // Extrato e Contas. O valor no endereço é o antigo: os links que já circulam continuam valendo.
+  // Extrato, A pagar e Contas. O valor no endereço é o antigo: os links que já circulam continuam valendo.
   { valor: 'lancamentos', rotulo: 'Movimentações' },
   { valor: 'lembretes', rotulo: 'Lembretes' },
   // Formas de recebimento (Pix, link próprio, Manual) e, com o módulo da InfinitePay ligado, a conta InfinitePay.
@@ -65,7 +65,7 @@ export default function FinanceiroDoTreinador() {
   const [escopo, setEscopo] = useState<Responsabilidade>(meus === 'true' ? 'meus' : 'todos');
   const [exportando, setExportando] = useState(false);
   const podeAlterar = pode('FINANCEIRO_ALTERAR');
-  // O painel do mês, uma busca por visita à tela: serve ao resultado do mês do Extrato (Movimentações) e à explicação da exportação
+  // O painel do mês, uma busca por visita à tela: serve à explicação da exportação
   // (`historicoFinanceiroParcial` só vem no `/financeiro/painel`). As abas não mostram mais a ressalva do histórico parcial nem
   // a frase dos registros disponíveis (25/11, pedido do Gustavo); o campo continua vindo da API. Falha aqui não esconde lista
   // nem bloqueia aba.
@@ -86,7 +86,7 @@ export default function FinanceiroDoTreinador() {
         {aba === 'visao' ? <VisaoGeral escopo={escopo} aoMudarEscopo={setEscopo} /> : null}
         {aba === 'cobrancas' ? <AbaCobrancas podeAlterar={podeAlterar} /> : null}
         {aba === 'planos' ? <AbaPlanos podeAlterar={podeAlterar} /> : null}
-        {aba === 'lancamentos' ? <AbaMovimentacoes podeAlterar={podeAlterar} resultado={painelDoMes} /> : null}
+        {aba === 'lancamentos' ? <AbaMovimentacoes podeAlterar={podeAlterar} /> : null}
         {aba === 'lembretes' ? <AbaLembretes podeAlterar={podeAlterar} /> : null}
         {aba === 'recebimento' ? <AbaRecebimentoOnline podeAlterar={podeAlterar} /> : null}
       </View>

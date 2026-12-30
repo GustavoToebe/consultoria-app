@@ -12,6 +12,7 @@ import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaResponse;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasDefinidas;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasResponse;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.DefinirContaRequest;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.ItensSemContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoDoRecebimento;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.SemConta;
@@ -177,6 +178,31 @@ public class ContaFinanceiraService {
         auditoria.registrarEvento("CONTA_FINANCEIRA_ALTERADA", "CONTA_FINANCEIRA", contaId,
                 "Definiu a conta de movimentações que estavam sem conta.");
         return new ContasDefinidas(pagamentos, semOrigem);
+    }
+
+    /**
+     * O "Sem conta" item a item: só as escolhidas, e só as que seguem sem conta (repetir não muda nada). Id que não é desta
+     * consultoria = 404, sem gravar nenhuma.
+     */
+    @Transactional
+    public ContasDefinidas definirSemContaNosItens(UUID contaId, ItensSemContaRequest r) {
+        Set<UUID> pagas = r.cobrancaIds() == null ? Set.of() : new HashSet<>(r.cobrancaIds());
+        Set<UUID> lancados = r.lancamentoIds() == null ? Set.of() : new HashSet<>(r.lancamentoIds());
+        if (pagas.isEmpty() && lancados.isEmpty()) {
+            throw new BadRequestException("Escolha ao menos um item.");
+        }
+        UUID conta = daBaixa.usar(contaId, null);
+        if ((!pagas.isEmpty() && cobrancas.countByIdIn(pagas) != pagas.size())
+                || (!lancados.isEmpty() && lancamentos.countByIdIn(lancados) != lancados.size())) {
+            throw new NaoEncontradoException("Item não encontrado.");
+        }
+        int pagamentos = pagas.isEmpty() ? 0 : cobrancas.definirContaNasEscolhidas(TenantContext.get(), conta,
+                CobrancaAluno.Situacao.PAGA, pagas);
+        int quantos = lancados.isEmpty() ? 0 : lancamentos.definirContaNosItens(TenantContext.get(), conta, lancados,
+                LocalDate.now(Fuso.BRASILIA));
+        auditoria.registrarEvento("CONTA_FINANCEIRA_ALTERADA", "CONTA_FINANCEIRA", contaId,
+                "Definiu a conta de movimentações que estavam sem conta.");
+        return new ContasDefinidas(pagamentos, quantos);
     }
 
     private ContaResponse resposta(UUID id) {

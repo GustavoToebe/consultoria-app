@@ -254,15 +254,15 @@ for (const largura of [390, 1280]) {
   test(`Financeiro ?aba=lancamentos&de=&ate= em ${largura}px: o mês inteiro vai ao pedido, mostra o mês no seletor (sem chip) e "Todos os meses" o tira`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, naoTratadas, errosDaPagina } = await abrirFinanceiro(page, '/treinador/financeiro?aba=lancamentos&de=2026-10-01&ate=2026-10-31');
-    const seletor = page.getByRole('button', { name: 'Mês do lançamento: Outubro 2026. Escolher.' });
+    const seletor = page.getByRole('button', { name: 'Mês do extrato: Outubro 2026. Escolher.' });
     await expect(seletor).toBeVisible();
     await expect(page.getByRole('button', { name: /^Tirar filtro/ })).toHaveCount(0);
-    const comPeriodo = pedidos.filter((p) => p.caminho === '/financeiro/lancamentos').at(-1);
+    const comPeriodo = pedidos.filter((p) => p.caminho === '/financeiro/extrato').at(-1);
     expect([comPeriodo?.busca.get('de'), comPeriodo?.busca.get('ate')]).toEqual(['2026-10-01', '2026-10-31']);
 
-    await escolherMes(page, 'Todos os meses', 'Mês do lançamento');
-    await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=lancamentos$/);
-    await expect.poll(() => pedidos.filter((p) => p.caminho === '/financeiro/lancamentos').at(-1)?.busca.get('de')).toBeNull();
+    await escolherMes(page, 'Todos os meses', 'Mês do extrato');
+    await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=lancamentos&mes=todos$/);
+    await expect.poll(() => pedidos.filter((p) => p.caminho === '/financeiro/extrato').at(-1)?.busca.get('de')).toBeNull();
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

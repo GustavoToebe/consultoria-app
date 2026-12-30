@@ -5,6 +5,7 @@ import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaResponse;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasDefinidas;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasResponse;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.DefinirContaRequest;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.ItensSemContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PaginaTransferencias;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.TransferenciaRequest;
@@ -90,6 +91,12 @@ public class ContaFinanceiraController {
     @PostMapping("/financeiro/contas/{id}/definir-sem-conta")
     public ContasDefinidas definirSemConta(@PathVariable UUID id, @Valid @RequestBody DefinirContaRequest r) {
         return contas.definirSemConta(id, r);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/financeiro/contas/{id}/definir-sem-conta-itens")
+    public ContasDefinidas definirSemContaNosItens(@PathVariable UUID id, @Valid @RequestBody ItensSemContaRequest r) {
+        return contas.definirSemContaNosItens(id, r);
     }
 
     @PreAuthorize(LER)

@@ -21,7 +21,6 @@ import type {
   ConferenciasDePagamento,
   FinanceiroDoAluno,
   FiltroDeSituacao,
-  TipoDeLancamento,
   LancamentoRequest,
   LancamentoResponse,
   Categoria,
@@ -29,6 +28,11 @@ import type {
   ContaFinanceira,
   ContaRequest,
   Contas,
+  ContasAPagar,
+  FiltroDoExtrato,
+  ItensSemConta,
+  PagarRequest,
+  PaginaDoExtrato,
   DefinirContaRequest,
   EscopoDoLancamento,
   PadraoDoRecebimento,
@@ -49,7 +53,6 @@ import type {
   DescontoRequest,
   DarDescontoRequest,
   PreviaDoDesconto,
-  PaginaLancamentos,
   CobrancaResponse,
   AlunosAtivosDoPlano,
   PlanoRequest,
@@ -3396,35 +3399,19 @@ export const exportarFinanceiro = (de: string, ate: string) =>
     { aceita: "text/csv" },
   );
 
-/** Lançamentos filtrados: período, `tipo`, `categoria` repetida (texto livre, cada uma num parâmetro) e `busca` na descrição. */
-export const listarLancamentos = (
-  filtro: {
-    de?: string;
-    ate?: string;
-    pagina?: number;
-    tipo?: TipoDeLancamento;
-    categorias?: readonly string[];
-    busca?: string;
-  } = {},
-) => {
+/** O extrato: pagamentos, lançamentos, transferências e taxas, paginado e somado pelo servidor. */
+export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   const q = new URLSearchParams();
-  const resto = {
-    de: filtro.de,
-    ate: filtro.ate,
-    tipo: filtro.tipo,
-    busca: filtro.busca?.trim(),
-  };
-  for (const [campo, valor] of Object.entries(resto))
-    if (valor) q.set(campo, valor);
-  (filtro.categorias ?? []).forEach((c) => q.append("categoria", c));
+  const resto = { de: filtro.de, ate: filtro.ate, conta: filtro.conta, categoria: filtro.categoria, tipo: filtro.tipo, busca: filtro.busca?.trim() };
+  for (const [campo, valor] of Object.entries(resto)) if (valor) q.set(campo, valor);
   q.set("pagina", String(filtro.pagina ?? 0));
-  return requisicao<PaginaLancamentos>(
-    `/financeiro/lancamentos?${q.toString()}`,
-  );
+  return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
-/** Categorias já usadas nos lançamentos (para o filtro). */
-export const categoriasDeLancamentos = () =>
-  requisicao<string[]>("/financeiro/lancamentos/categorias");
+export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
+export const pagarLancamento = (id: string, corpo: PagarRequest) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/pagar`, { metodo: "POST", corpo });
+export const desfazerPagamentoDoLancamento = (id: string, versao: number) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/desfazer-pagamento`, { metodo: "POST", corpo: { versao } });
 export const criarLancamento = (corpo: LancamentoRequest) =>
   requisicao<LancamentoResponse>("/financeiro/lancamentos", {
     metodo: "POST",
@@ -3464,6 +3451,8 @@ export const definirContaPadrao = (corpo: PadraoDoRecebimento) =>
   requisicao<void>("/financeiro/contas/padroes", { metodo: "PUT", corpo });
 export const definirContaDoQueEstaSemConta = (id: string, corpo: DefinirContaRequest) =>
   requisicao<{ pagamentos: number; lancamentos: number }>(`/financeiro/contas/${seg(id)}/definir-sem-conta`, { metodo: "POST", corpo });
+export const definirContaNosItens = (id: string, corpo: ItensSemConta) =>
+  requisicao<{ pagamentos: number; lancamentos: number }>(`/financeiro/contas/${seg(id)}/definir-sem-conta-itens`, { metodo: "POST", corpo });
 export const listarTransferencias = (pagina = 0) =>
   requisicao<PaginaTransferencias>(`/financeiro/transferencias${consultaFinanceiro({ pagina })}`);
 export const transferir = (corpo: TransferenciaRequest) =>

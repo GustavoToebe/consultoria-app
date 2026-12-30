@@ -89,6 +89,7 @@ import { ProximoPasso, type ProximoPassoDaTela } from '../../treinador/painel/Pr
 import { useAgendaDoInicio } from '../../treinador/painel/useAgendaDoInicio';
 import { useFontesDoPainel } from '../../treinador/painel/useFontesDoPainel';
 import { usePrimeirosPassos } from '../../treinador/painel/usePrimeirosPassos';
+import { CartaoContasAPagar } from '../../treinador/financeiro/CartaoContasAPagar';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -523,6 +524,7 @@ export default function InicioTreinador() {
             aoDispensar={passos.concluido ? primeirosPassos.dispensar : () => setConfirmarDispensa(true)} />
         ) : null}
         {!editando && proximo && !semProximoPasso ? <ProximoPasso passo={proximo} /> : null}
+        {!editando ? <CartaoContasAPagar /> : null}
         {/* Só na web, enquanto houver como instalar e sem o "Agora não" dos últimos 30 dias. */}
         {!editando ? <CartaoInstalarPwa onde="inicio" /> : null}
 
