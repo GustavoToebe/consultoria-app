@@ -11,6 +11,7 @@ import {
 } from '../../api/rotas';
 import { anexarFoto } from '../../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import type { FotoPronta } from '../../aluno/atualizacao/fotos/prepararFoto';
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import {
   cmParaTela, corpoDaAvaliacao, FAIXA_DA_UNIDADE, medidasVazias, OBSERVACAO_MAXIMA, OPCOES_DE_UNIDADE, problemasDaAvaliacao,
@@ -76,6 +77,7 @@ interface Props {
  * unidade não converte os números. Fotos por vista: na avaliação nova sobem depois de salvar; na existente, na hora.
  */
 export function FolhaAvaliacao({ alunoId, config, aoMudarFotos, avaliacao, avaliacoes, pesos, meta, aoPesoRegistrado, aoFechar, aoSalvar, aoConflito }: Props) {
+  const hoje = useHojeIso();
   const { fatorTexto, cores } = useTema();
   const { usuario } = useSessao();
   const { avisar } = useAviso();
@@ -105,12 +107,12 @@ export function FolhaAvaliacao({ alunoId, config, aoMudarFotos, avaliacao, avali
   const dataIso = dataDaTela(data);
   const corpo = corpoDaAvaliacao(dataIso ?? null, medidas, observacao, avaliacao ? avaliacao.versao : undefined,
     { unidade, ...(responsavel ? { responsavelId: responsavel } : null) });
-  const locais = problemasDaAvaliacao(corpo, hojeIso(), !!avaliacao && fotos.length > 0);
+  const locais = problemasDaAvaliacao(corpo, hoje, !!avaliacao && fotos.length > 0);
   if (dataIso === undefined) locais.data = 'Use o formato DD/MM/AAAA.';
   const daApi = errosPorCampo(erro);
   const campos: Record<string, string | undefined> = { ...(tentou ? locais : {}), ...daApi };
   // Data inválida enquanto a pessoa digita: o "anterior" segue a data gravada da avaliação (na edição) ou a de hoje.
-  const referencia = dataIso ?? avaliacao?.data ?? hojeIso();
+  const referencia = dataIso ?? avaliacao?.data ?? hoje;
   const quatro = largura === 0 || largura >= LARGURA_DAS_4_COLUNAS;
   const larguraDoCampo = escalar(LARGURA_DO_CAMPO, fatorTexto);
 

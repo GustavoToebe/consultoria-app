@@ -6,6 +6,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { desfazerAcordo } from '../../api/financeiroRenegociar';
 import type { CobrancaResponse, FormaDePagamento, LembretesDaCobranca, RecebimentoOnline } from '../../api/financeiroTipos';
 import {
@@ -172,6 +173,7 @@ const DUAS_COLUNAS = 560;
 export function DetalheDaCobranca({
   cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, querLink, recebimento, larguraDoCorpo, aoFechar, aoMudar,
 }: PropsDoDetalhe) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const { pode } = useSessao();
   const { cores } = useTema();
@@ -293,7 +295,6 @@ export function DetalheDaCobranca({
   const perguntar = (p: Exclude<Pergunta, null>) => { setMotivo(''); setErro(null); setUltimaPergunta(p); setPergunta(p); };
   const voltar = () => setPorCima(null);
 
-  const hoje = hojeEmBrasilia();
   const ajuste = ajusteNaFolha(cobranca, podeAlterar);
   const cpf = cpfMascarado(cobranca.alunoCpf);
   const nome = cobranca.alunoNome ?? '—';
@@ -573,13 +574,13 @@ export function DetalheDaCobranca({
 function FolhaDaBaixa({ cobranca, nome, aoVoltar, aoFechar, aoMudar }: {
   cobranca: CobrancaResponse; nome: string; aoVoltar: () => void; aoFechar: () => void; aoMudar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [data, setData] = useState(dataParaTela(hojeEmBrasilia()));
   const [forma, setForma] = useState<FormaDePagamento | null>('PIX_DIRETO');
   const [observacao, setObservacao] = useState('');
   const [tentou, setTentou] = useState(false);
   const { enviando, erro, concluir } = useConcluir(aoMudar, aoFechar);
   const conta = useContaDaBaixa(forma);
-  const hoje = hojeEmBrasilia();
   const iso = dataDaTela(data);
   const erroDaBaixa = validarBaixa({ data: iso ?? null, forma }, hoje);
   const dataInvalida = tentou && (!iso || iso > hoje) ? erroDaBaixa : null;

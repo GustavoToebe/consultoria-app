@@ -378,6 +378,8 @@ interface ValorAluno {
   falhasDeAparelhos: AparelhoLocal[];
   sincronizarAgora: () => Promise<void>;
   tentarDeNovo: () => Promise<void>;
+  /** Baixa o plano de novo, se o último download não for de agora. */
+  atualizarPlano: () => Promise<void>;
 }
 
 const Contexto = createContext<ValorAluno | null>(null);
@@ -400,6 +402,9 @@ export interface SerieSalva extends SerieDigitada {
  * aparelho na hora e vai para o servidor depois. Envia 2 s depois de gravar, quando a rede volta, quando o app volta
  * para a frente, a cada 60 s se houver pendência e no "Sincronizar agora". Falha de rede espera 5 s, 15 s, 60 s, 5 min.
  */
+/** Ao voltar para o app, o plano é baixado de novo no máximo uma vez neste intervalo. */
+export const INTERVALO_ENTRE_DOWNLOADS_MS = 60_000;
+
 export function AlunoProvider({ usuarioId, children }: { usuarioId: string; children: ReactNode }) {
   const sessao = useSessao();
   const { atualizarMarca, offline: sessaoOffline, retornoHabilitado, recarregarPerfil, contratoPendenteVencido } = sessao;
@@ -831,7 +836,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     }
   }, [repositorio]);
 
+  const ultimoDownload = useRef(0);
   const baixarPacote = useCallback(async () => {
+    ultimoDownload.current = Date.now();
     // As conclusões não dependem do pacote: começam juntas (o mapa do Início espera por elas) e nunca falham para fora.
     const conclusoes = baixarSessoesConcluidas();
     const ultimas = baixarUltimasNotas();
@@ -859,6 +866,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       await baixarCardios();
       await carregarSemanaDoServidor(hojeIso(), true, desdeDoPlano(novo.treino?.inicio ?? null));
     } catch (erro) {
+      // Falhou: a próxima volta ao app tenta de novo, sem esperar o intervalo.
+      ultimoDownload.current = 0;
       // A trava do contrato chegou antes do perfil: busca o /eu para a tela de assinar aparecer (sem esperar o `cliente`).
       if (ehContratoPendente(erro)) void recarregarPerfil().catch(() => undefined);
       // Sem conexão: segue com o pacote salvo. Sem pacote salvo, a tela explica.
@@ -915,6 +924,13 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       setMensagemEnvio(r.mensagem);
     }
   }, [sincronizador, repositorio, recarregarRegistros, baixarPacote, enviarMidias, enviarPlacas]);
+
+  /** O treinador pode ter publicado com o app aberto. Quem acabou de baixar (envio, abertura) não baixa de novo. */
+  const atualizarPlano = useCallback(async () => {
+    if (Date.now() - ultimoDownload.current >= INTERVALO_ENTRE_DOWNLOADS_MS) await baixarPacote();
+  }, [baixarPacote]);
+  /** App de volta à frente ou internet de volta: primeiro envia (o envio já baixa), depois baixa se ainda não baixou. */
+  const aoVoltar = useCallback(() => void sincronizar().finally(() => void atualizarPlano()), [sincronizar, atualizarPlano]);
 
   // Liga/desliga a chave. Na abertura quem baixa as conclusões é o `baixarPacote`; aqui só quando a chave vira `true`
   // depois (o /eu chegou com a sessão já aberta offline, ou voltou a ligar): baixa as conclusões do servidor e retoma o
@@ -992,25 +1008,29 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       setOnline(conectado);
       if (conectado && anterior === false) {
         falhasSeguidas.current = 0;
-        void sincronizar();
+        aoVoltar();
       }
       anterior = conectado;
     });
     const app = AppState.addEventListener('change', (estado) => {
-      if (estado === 'active') void sincronizar();
+      if (estado === 'active') aoVoltar();
     });
     return () => {
       cancelarRede();
       app.remove();
     };
-  }, [sincronizar]);
+  }, [aoVoltar]);
 
+  const estavaOffline = useRef(sessaoOffline);
   useEffect(() => {
-    if (!sessaoOffline) {
-      const relogio = setTimeout(() => void sincronizar(), 0);
+    if (sessaoOffline) estavaOffline.current = true;
+    else {
+      const voltou = estavaOffline.current;
+      estavaOffline.current = false;
+      const relogio = setTimeout(() => (voltou ? aoVoltar() : void sincronizar()), 0);
       return () => clearTimeout(relogio);
     }
-  }, [sessaoOffline, sincronizar]);
+  }, [sessaoOffline, sincronizar, aoVoltar]);
 
   // Chave desligada: as conclusões seguem no aparelho e na fila, mas ficam fora da conta (selo, Conta, "Sair", excluir conta).
   const { pendentes: pendentesDaFila, falhasDeConclusao, sessoesConcluidasNoAparelho } = useMemo(
@@ -1630,8 +1650,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       falhasDeAparelhos: aparelhos.filter((a) => a.situacao === 'FALHOU'),
       sincronizarAgora: sincronizar,
       tentarDeNovo,
+      atualizarPlano,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

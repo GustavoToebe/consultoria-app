@@ -5,7 +5,8 @@ import { corpoDosArquivos } from '../../api/exames';
 import type { Categoria, Contas, EscopoDoLancamento, FormaDoLancamento, LancamentoResponse, Repeticao, SituacaoDeLancamento, TipoDeLancamento } from '../../api/financeiroTipos';
 import { alterarLancamento, anexarComprovante, criarLancamento, excluirLancamento, removerComprovante } from '../../api/rotas';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
-import { hojeEmBrasilia, LIMITES } from '../../dominio/financeiro';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
+import { LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import {
   categoriaNova, categoriasDoTipo, corpoDoLancamento, dataAoTrocarSituacao, errosDoLancamento, FORMAS_DO_LANCAMENTO, mexeNasProximas, PARA_QUEM_MAXIMO,
@@ -58,8 +59,8 @@ const rotuloDaSituacao = (tipo: TipoDeLancamento, s: SituacaoDeLancamento) =>
 
 interface Digitado extends Omit<FormularioDoLancamento, 'data' | 'valorCentavos' | 'parcelas'> { data: string; valor: string; parcelas: string }
 
-const inicial = (l: LancamentoResponse | null): Digitado => ({
-  tipo: l?.tipo ?? 'SAIDA', situacao: l?.situacao ?? 'PAGO', data: dataParaTela(l?.data ?? hojeEmBrasilia()), descricao: l?.descricao ?? '',
+const inicial = (l: LancamentoResponse | null, hoje: string): Digitado => ({
+  tipo: l?.tipo ?? 'SAIDA', situacao: l?.situacao ?? 'PAGO', data: dataParaTela(l?.data ?? hoje), descricao: l?.descricao ?? '',
   valor: centavosParaCampo(l?.valorCentavos), categoriaId: l?.categoriaId ?? null, categoria: l?.categoria ?? null, contaId: l?.contaId ?? null,
   repeticao: null, parcelas: '', paraQuem: l?.paraQuem ?? '', forma: l?.forma ?? null, observacao: l?.observacao ?? '',
 });
@@ -88,7 +89,8 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
   // O que está gravado: muda quando o lançamento é salvo e só o comprovante falha (a versão nova vale no próximo envio).
   const [gravado, setGravado] = useState(lancamento);
   const [transferindo, setTransferindo] = useState(false);
-  const [f, setF] = useState(() => inicial(lancamento));
+  const hoje = useHojeEmBrasilia();
+  const [f, setF] = useState(() => inicial(lancamento, hoje));
   const [comprovante, setComprovante] = useState<MudancaDoComprovante>(null);
   const [detalhes, setDetalhes] = useState(false);
   const [tentou, setTentou] = useState(false);
@@ -114,10 +116,9 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
 
   // Num lançamento novo, só o que foi digitado conta como alteração: tipo, data, categoria e conta se refazem num toque.
   // Os dois lados contam, à vista ou não: trocar para Transferência guarda o que já foi digitado no lançamento.
-  const alterado = transferencia.alterado || !!comprovante || (gravado ? JSON.stringify(f) !== JSON.stringify(inicial(gravado)) : [f.descricao, f.valor, f.paraQuem, f.observacao].some((t) => t.trim() !== ''));
+  const alterado = transferencia.alterado || !!comprovante || (gravado ? JSON.stringify(f) !== JSON.stringify(inicial(gravado, hoje)) : [f.descricao, f.valor, f.paraQuem, f.observacao].some((t) => t.trim() !== ''));
   const { fechar, aviso: perguntaDeSaida } = useFecharComAviso(true, alterado, aoFechar);
 
-  const hoje = hojeEmBrasilia();
   const saida = f.tipo === 'SAIDA';
   const repete = gravado ? repeticaoParaTela(gravado) : null;
   const formulario: FormularioDoLancamento = {
@@ -337,6 +338,7 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
 
 /** Quem só lê o Financeiro: os mesmos dados, sem ação nenhuma além de ver o comprovante. */
 function Leitura({ lancamento: l, contas, aoFechar }: Props & { lancamento: LancamentoResponse }) {
+  const hoje = useHojeEmBrasilia();
   const conta = contas?.contas.find((c) => c.id === l.contaId)?.nome;
   return (
     <Folha visivel titulo="Lançamento" subtitulo={repeticaoParaTela(l) ?? undefined} aoFechar={aoFechar}>
@@ -344,7 +346,7 @@ function Leitura({ lancamento: l, contas, aoFechar }: Props & { lancamento: Lanc
       <CamposEmLinha>
         <CampoLeitura rotulo="Tipo" valor={rotuloDoTipo(l.tipo)} />
         <CampoLeitura rotulo="Valor" valor={valorComSinal(l)} numerico />
-        <CampoLeitura rotulo="Situação" valor={situacaoParaTela(l, hojeEmBrasilia()).texto} />
+        <CampoLeitura rotulo="Situação" valor={situacaoParaTela(l, hoje).texto} />
         <CampoLeitura rotulo={l.situacao === 'A_PAGAR' ? 'Vence em' : 'Data'} valor={dataParaTela(l.data)} numerico />
         <CampoLeitura rotulo="Categoria" valor={l.categoria} />
         <CampoLeitura rotulo="Conta" valor={l.contaId ? conta : 'Sem conta'} />

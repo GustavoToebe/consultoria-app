@@ -3,12 +3,12 @@ import { BellRing, CalendarClock, Download, Layers } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import { responsaveisEquipe } from '../../api/rotas';
 import { telaSemRegistro, type AlunoSemRegistroCompleto, type VoltouARegistrar } from '../../api/semRegistro';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import { chipsDosFiltros, MEUS, SEM_FILTROS, type FiltrosDeAlunos } from '../../dominio/filtrosDeAlunos';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataCurta, SEM_DADO } from '../../dominio/formatos';
 import { primeiroNome, ultimoRegistroDaLinha } from '../../dominio/gruposDeAlunos';
 import { textoDaSelecao } from '../../dominio/loteDeAlunos';
@@ -77,13 +77,13 @@ const paraAlunos = (f: FiltrosDoSemRegistro): FiltrosDeAlunos => ({ ...SEM_FILTR
  * a registrar" usa o mesmo cartão e a mesma linha. Guarda e API: `PAINEL_VER` + `REGISTRO_LER` + `ALUNO_LER`.
  */
 export function TelaSemRegistro() {
+  const hoje = useHojeEmBrasilia();
   const parametros = useLocalSearchParams<{ meus?: string }>();
   const { perfilEquipe, usuario, soAlunosProprios } = useSessao();
   const { preferencias } = useTema();
   const { avisar } = useAviso();
   const corDa = useCoresDasFaixas();
   const dias = preferencias.diasSemRegistro;
-  const hoje = hojeEmBrasilia();
   const comecaEmMeus = parametros.meus ? parametros.meus === 'true' : !perfilEquipe?.acessoTotal;
   const [f, setF] = useState<FiltrosDoSemRegistro>({ ...FILTROS_VAZIOS, responsaveis: comecaEmMeus && !soAlunosProprios ? [MEUS] : [] });
   // Só "Meus alunos" (ou a trava da equipe) vai à API como `meus=true`, a mesma conta do Início e do selo do menu; o resto filtra aqui.

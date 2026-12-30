@@ -3,6 +3,7 @@ import type { TextInput } from 'react-native';
 
 import type { ContaFinanceira, TipoDeConta } from '../../api/financeiroTipos';
 import { alterarConta, criarConta } from '../../api/rotas';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { hojeEmBrasilia, LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { errosDaConta, ROTULO_DO_TIPO_DE_CONTA, saldoInicial } from '../../dominio/movimentacoes';
@@ -28,6 +29,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: { conta: ContaFinance
   const [tipo, setTipo] = useState<TipoDeConta>(conta?.tipo ?? 'BANCO');
   const [saldo, setSaldo] = useState(conta?.saldoInicialCentavos ? centavosParaCampo(conta.saldoInicialCentavos) : '');
   const [negativo, setNegativo] = useState((conta?.saldoInicialCentavos ?? 0) < 0);
+  const hoje = useHojeEmBrasilia();
   const [data, setData] = useState(dataParaTela(conta?.dataInicial ?? hojeEmBrasilia()));
   const [tentou, setTentou] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -38,7 +40,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: { conta: ContaFinance
   const refData = useRef<TextInput>(null);
 
   const formulario = { nome, saldo, negativo, dataInicial: dataDaTela(data) ?? null };
-  const locais = errosDaConta(formulario, hojeEmBrasilia());
+  const locais = errosDaConta(formulario, hoje);
   const daApi = erro ? separarErros(erro, NA_TELA) : { campos: {} as Record<string, string>, geral: null };
   const erros: Record<string, string | undefined> = { ...(tentou ? locais : null), ...daApi.campos };
 

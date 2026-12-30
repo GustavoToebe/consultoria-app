@@ -17,6 +17,7 @@ import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { TelaDoAluno } from '../TelaDoAluno';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 import { alvoNovo, CAMINHO_DO_CARDIO, rotuloDoTipo } from './alvoDoCardio';
 import { ALTURA_DO_BOTAO } from './EtapaDaJanela';
 import { IconeDoCardio } from './IconeDoCardio';
@@ -36,11 +37,12 @@ export function TelaEscolherCardio() {
 }
 
 function Conteudo() {
+  const hoje = useHojeEmBrasilia();
   const { modo } = useLocalSearchParams<{ modo?: string }>();
   const { cardios } = useAluno();
   const acoes = useAcoesDoCardio({
     aoFechar: () => depoisDeFecharAsFolhas(() => router.dismissTo(CAMINHO_DO_CARDIO)),
-    inicial: modo === 'feito' ? alvoNovo(hojeEmBrasilia()) : undefined,
+    inicial: modo === 'feito' ? alvoNovo(hoje) : undefined,
   });
   // O cronômetro guardado chega do aparelho depois do primeiro desenho; abre uma vez só.
   const [conferido, setConferido] = useState(modo === 'feito');

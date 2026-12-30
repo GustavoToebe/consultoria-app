@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { hojeEmBrasilia } from '../../dominio/financeiro';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { ATALHOS_DOS_DIAS, exemploDoPrazo } from '../../dominio/padroesDoAcompanhamento';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -27,8 +27,9 @@ export function PrazoDaAtualizacao({ dias, aoMudar, aoValidade, legivel, erro }:
   legivel: boolean;
   erro: string | null;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [chave, setChave] = useState(0);
-  const exemplo = legivel ? exemploDoPrazo(hojeEmBrasilia(), dias) : null;
+  const exemplo = legivel ? exemploDoPrazo(hoje, dias) : null;
   const escolher = (n: number) => {
     aoMudar(n);
     aoValidade(true);

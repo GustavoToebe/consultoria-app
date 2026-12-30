@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { obterRanking, participarDoRanking } from '../../api/gamificacao';
 import type { ImpedimentoDoRanking, PeriodoDoRanking, PosicaoNoRanking } from '../../api/gamificacaoTipos';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { nomeDaPatente, rotuloDaPosicao, TEXTO_DO_IMPEDIMENTO, textoDoRankingDoMes, textoDoXp } from '../../dominio/gamificacao';
 import { FaixaDosElos } from '../../gamificacao/explicacao/FaixaDosElos';
 import { useTema } from '../../tema/TemaProvider';
@@ -22,6 +21,7 @@ import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { CHAVE_DO_MEU_PERFIL } from '../AvisoDoPerfil';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 
 /** O que resolve cada impedimento, na Conta; `MENOR` não tem o que fazer. */
 const SAIDA: Partial<Record<ImpedimentoDoRanking, { rotulo: string; Icone: LucideIcon; secao: string }>> = {
@@ -46,6 +46,7 @@ export function RankingDeXp({ aoAbrirPerfil }: Props) {
  * mandou. Duas listas, ambas com o elo: a da temporada (ou da pré-temporada, quando a API diz) e a do XP ganho no mês.
  */
 function Posicoes({ aoAbrirPerfil }: Props) {
+  const hoje = useHojeEmBrasilia();
   const [visao, setVisao] = useState<PeriodoDoRanking>('TEMPORADA');
   /** Da última resposta: a falha apaga os dados, e o rótulo das opções não pode mudar junto. */
   const [preTemporada, setPreTemporada] = useState<boolean | null>(null);
@@ -112,7 +113,7 @@ function Posicoes({ aoAbrirPerfil }: Props) {
   return (
     <Cartao titulo={titulo}>
       {opcoes}
-      {soDoMes ? <Texto variante="suave">{textoDoRankingDoMes(ranking.mes ?? hojeEmBrasilia().slice(0, 7), !!preTemporada)}</Texto> : null}
+      {soDoMes ? <Texto variante="suave">{textoDoRankingDoMes(ranking.mes ?? hoje.slice(0, 7), !!preTemporada)}</Texto> : null}
       {leitura.dadosDeOutraChave ? <Esqueleto texto="Carregando o ranking" cartoes={1} /> : ranking.primeiros.length ? (
         <View role="list" aria-label="Posições" style={estilos.lista}>
           {[...ranking.primeiros, ...(voce ? [voce] : [])].map((p, i) => (

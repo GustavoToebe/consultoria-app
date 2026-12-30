@@ -5,7 +5,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Categoria, Contas, LancamentoResponse, Painel, TipoDeLancamento } from '../../api/financeiroTipos';
 import { categoriasDeLancamentos, listarLancamentos } from '../../api/rotas';
 import { dataSemAnoCorrente } from '../../dominio/datasRelativas';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
   CHAVES_DE_LANCAMENTOS, chaveDosLancamentos, chipsDosLancamentos, comOPeriodoDosLancamentos, escolhaDosLancamentos, lancamentosParaEndereco,
@@ -70,7 +70,7 @@ export function Extrato({ podeAlterar, resultado, contas, categorias: cadastrada
     router.setParams(paraSetParams(CHAVES_DE_LANCAMENTOS, lancamentosParaEndereco(novos)));
   };
   const filtrado = temFiltroDeLancamentos(filtros) || !!busca;
-  const hoje = hojeEmBrasilia();
+  const hoje = useHojeEmBrasilia();
   const escolha = escolhaDosLancamentos(filtros);
   const verTodosOsMeses = { rotulo: 'Ver todos os meses', aoTocar: () => aplicar(comOPeriodoDosLancamentos(filtros, null)) };
   const dados = lista.dados;

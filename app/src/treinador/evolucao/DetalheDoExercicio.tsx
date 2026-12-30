@@ -2,10 +2,10 @@ import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { NotaDoExercicioParaTreinador, PlacasDoExercicio } from '../../api/tipos';
 import { escolhaDePlacasValeNaFicha, textoDoRegistro } from '../../dominio/cargaEmPlacas';
 import { formatadorDeDatas } from '../../dominio/comparacaoDeAvaliacoes';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import { escalaRedonda } from '../../dominio/grafico';
 import { escalar } from '../../dominio/preferencias';
@@ -59,10 +59,10 @@ export function DetalheDoExercicio({ alunoId, exercicio, largura, inteiro, pasta
   aoMudarPlacas: (p: PlacasDoExercicio) => void;
   aoFechar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { cores, fatorTexto, preferencias } = useTema();
   const { pode } = useSessao();
   const unidade = useUnidadeDeCarga();
-  const hoje = hojeEmBrasilia();
   const [posicao, setPosicao] = useState(exercicio.posicoes[0].valor);
   const e = naPosicao(exercicio, posicao);
   const daPosicao = e.posicoes.find((p) => p.valor === posicao) ?? e.posicoes[0];

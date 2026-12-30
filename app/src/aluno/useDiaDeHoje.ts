@@ -1,29 +1,56 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { hojeEmBrasilia } from '../dominio/financeiro';
+import { hojeIso } from '../dominio/formatos';
 import { diaDeHojeEmBrasilia } from '../dominio/variacoesDaDieta';
 
-/** De quanto em quanto tempo o dia é relido com a tela aberta (a virada da meia-noite de Brasília). */
+/**
+ * Relógio do dia, um só para o app todo (um timer e um ouvinte de volta ao app). Com o React Compiler, ler o relógio no desenho
+ * guarda a primeira resposta para sempre; por estes hooks a tela redesenha quando o que ela lê muda, e só então.
+ */
 const RELER_A_CADA_MS = 60_000;
 
-/** Relê o dia a cada minuto e quando o app volta para a frente (`AppState` `active`): a tela troca sozinha na virada do dia. */
-function useRelido<T>(ler: () => T): T {
-  const [valor, setValor] = useState(ler);
-  useEffect(() => {
-    const reler = () => setValor(ler());
+const ouvintes = new Set<() => void>();
+let desligar: (() => void) | null = null;
+
+function assinar(avisar: () => void): () => void {
+  ouvintes.add(avisar);
+  if (!desligar) {
+    const reler = () => ouvintes.forEach((o) => o());
     const intervalo = setInterval(reler, RELER_A_CADA_MS);
     const app = AppState.addEventListener('change', (s) => { if (s === 'active') reler(); });
-    return () => { clearInterval(intervalo); app.remove(); };
-  }, [ler]);
-  return valor;
+    desligar = () => { clearInterval(intervalo); app.remove(); };
+  }
+  return () => {
+    ouvintes.delete(avisar);
+    if (ouvintes.size) return;
+    desligar?.();
+    desligar = null;
+  };
 }
 
-const lerData = () => hojeEmBrasilia();
-const lerDia = () => diaDeHojeEmBrasilia();
+/**
+ * O que `ler` diz agora, relido a cada minuto e na volta ao app (`AppState` `active`). `ler` devolve um valor simples (texto,
+ * número ou booleano): a tela só redesenha quando ele muda.
+ */
+export function useRelogio<T extends string | number | boolean | null>(ler: () => T): T {
+  return useSyncExternalStore(assinar, ler, ler);
+}
 
-/** A data de hoje em Brasília (AAAA-MM-DD), para o cartão da atualização. */
-export const useHojeEmBrasilia = (): string => useRelido(lerData);
+const lerData = () => hojeIso();
+const lerDataEmBrasilia = () => hojeEmBrasilia();
+const lerDia = () => diaDeHojeEmBrasilia();
+const lerMinuto = () => Math.floor(Date.now() / 60_000) * 60_000;
+
+/** A data de hoje no fuso do aparelho (AAAA-MM-DD). */
+export const useHojeIso = (): string => useRelogio(lerData);
+
+/** A data de hoje em Brasília (AAAA-MM-DD). */
+export const useHojeEmBrasilia = (): string => useRelogio(lerDataEmBrasilia);
 
 /** Dia da semana de hoje (1 = segunda ... 7 = domingo) pela data de Brasília, para a dieta por dia. */
-export const useDiaDeHojeEmBrasilia = (): number => useRelido(lerDia);
+export const useDiaDeHojeEmBrasilia = (): number => useRelogio(lerDia);
+
+/** O começo do minuto de agora (ms), para quem compara com um instante. */
+export const useMinuto = (): number => useRelogio(lerMinuto);

@@ -4,6 +4,7 @@ import { type TextInput, View } from 'react-native';
 import type { ContaFinanceira, Transferencia } from '../../api/financeiroTipos';
 import { alterarTransferencia, excluirTransferencia, transferir } from '../../api/rotas';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { hojeEmBrasilia, LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { contasParaEscolher, errosDaTransferencia, pedidoDoEnvio, type Pedido } from '../../dominio/movimentacoes';
@@ -35,6 +36,7 @@ export function useTransferencia({ contas, original, aoMudar, aoFechar }: {
   const [origemId, setOrigem] = useState(original?.origemId ?? null);
   const [destinoId, setDestino] = useState(original?.destinoId ?? null);
   const [valor, setValor] = useState(centavosParaCampo(original?.valorCentavos));
+  const hoje = useHojeEmBrasilia();
   const [data, setData] = useState(dataParaTela(original?.data ?? hojeEmBrasilia()));
   const [descricao, setDescricao] = useState(original?.descricao ?? '');
   const [tentou, setTentou] = useState(false);
@@ -49,7 +51,7 @@ export function useTransferencia({ contas, original, aoMudar, aoFechar }: {
   const refData = useRef<TextInput>(null);
 
   const formulario = { origemId, destinoId, valorCentavos: centavosDaTela(valor), data: dataDaTela(data) ?? null };
-  const locais = errosDaTransferencia(formulario, hojeEmBrasilia());
+  const locais = errosDaTransferencia(formulario, hoje);
   const daApi = erro && !excluindo ? separarErros(erro, NA_TELA) : { campos: {} as Record<string, string>, geral: null };
   const erros: Record<string, string | undefined> = { ...(tentou ? locais : null), ...daApi.campos };
   const alterado = original

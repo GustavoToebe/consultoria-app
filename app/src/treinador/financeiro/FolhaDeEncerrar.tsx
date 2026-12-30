@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CobrancaDoEncerramento, ContratacaoResponse, OpcaoDeSaida } from '../../api/financeiroTipos';
 import { encerrarContratacao, previaDoEncerramento } from '../../api/rotas';
 import { NOTA_DA_MULTA, textoAoEncerrar } from '../../dominio/contratoFechado';
@@ -40,6 +41,7 @@ export function FolhaDeEncerrar({ contratacao, aoFechar, aoMudar }: {
   /** Recarrega o cartão (contratações e cobranças). */
   aoMudar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const previa = useCarregar(`previa-de-encerramento:${contratacao.id}`, () => previaDoEncerramento(contratacao.id));
   const [opcao, setOpcao] = useState<OpcaoDeSaida>(OPCAO_INICIAL_DO_ENCERRAR);
@@ -64,7 +66,7 @@ export function FolhaDeEncerrar({ contratacao, aoFechar, aoMudar }: {
   const opcaoIndisponivel = dados && motivoDaOpcaoEscolhidaIndisponivel(dados.opcoes, opcao) ? MENSAGEM_OPCAO_ESCOLHIDA_INDISPONIVEL : null;
   const daOpcao = opcoes.find((o) => o.opcao === escolhida);
   const entrada = { opcao: escolhida, valorTexto, vencimentoTexto };
-  const validacao = dados ? corpoDoEncerrar(dados, entrada, contratacao.versao, hojeEmBrasilia(), fechado) : null;
+  const validacao = dados ? corpoDoEncerrar(dados, entrada, contratacao.versao, hoje, fechado) : null;
   // Campo a campo: o servidor apaga o dele com `undefined` ao digitar, e espalhar o objeto apagaria o erro da tela junto.
   const locais: ErrosDoEncerrar = tentou && validacao && !validacao.ok ? validacao.erros : {};
   const erros: ErrosDoEncerrar = {
@@ -127,7 +129,7 @@ export function FolhaDeEncerrar({ contratacao, aoFechar, aoMudar }: {
   const linkVivo = dados && (escolhida === 'FALTAM' || fechado) && !opcaoIndisponivel ? avisoDeLinkVivo(dados.comLinkVivo) : null;
   const abertas = dados && !opcaoIndisponivel && !fechado ? fraseDasAbertasQueContinuam(dados, escolhida) : null;
   const saidaValida = cobra && validacao?.ok ? validacao.corpo.saida : null;
-  const multa = saidaValida?.valorCentavos ? { valorCentavos: saidaValida.valorCentavos, vencimento: saidaValida.vencimento ?? hojeEmBrasilia() } : null;
+  const multa = saidaValida?.valorCentavos ? { valorCentavos: saidaValida.valorCentavos, vencimento: saidaValida.vencimento ?? hoje } : null;
   const motivoDoBotao = !dados ? 'Carregando a conta do encerramento…' : atualizando ? 'Atualizando a conta…' : opcaoIndisponivel ?? undefined;
 
   return (

@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 
 import type { TipoDeRegistroDeCardio } from '../../api/tipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { rotuloDoRitmo } from '../../dominio/evolucaoDoCardio';
 import { TIPOS_DE_REGISTRO, unidadeDaDistancia } from '../../dominio/registroDeCardio';
 import type { RegistroCardioLocal } from '../../offline/repositorioLocal';
@@ -15,6 +14,7 @@ import { CampoData } from '../../ui/Campos';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 import { diaDoCardio, horaDoInstante, rotuloDoTipo, type AlvoDoCardio } from './alvoDoCardio';
 import { ALTURA_DO_BOTAO, EtapaDaJanela, useVoltarDaJanela } from './EtapaDaJanela';
 import { EsforcoDoCardio } from './EsforcoDoCardio';
@@ -36,6 +36,7 @@ const ROTULOS: Record<CampoComPasso, { nome: string; rotulo: string }> = {
  * cronômetro; com algo digitado, pergunta antes.
  */
 export function ComoFoi({ alvo, aoFechar, aoSalvo }: { alvo: AlvoDoCardio; aoFechar: () => void; aoSalvo: (registro: RegistroCardioLocal) => void }) {
+  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
   const form = useFormularioDoCardio(alvo, aoSalvo);
   const { fechar, aviso } = useFecharComAviso(true, form.alterado, aoFechar);
@@ -43,7 +44,7 @@ export function ComoFoi({ alvo, aoFechar, aoSalvo }: { alvo: AlvoDoCardio; aoFec
   useVoltarDaJanela(sair);
   // Já se sabe o que foi (cronômetro, bloco do plano com o tipo): só uma linha. Corrigindo ou sem tipo, dá para escolher.
   const escolherTipo = !!alvo.registro || !alvo.tipo;
-  const quando = `${diaDoCardio(alvo.data, hojeEmBrasilia())}${alvo.comecouEm != null ? `, ${horaDoInstante(alvo.comecouEm)}` : ''}`;
+  const quando = `${diaDoCardio(alvo.data, hoje)}${alvo.comecouEm != null ? `, ${horaDoInstante(alvo.comecouEm)}` : ''}`;
   const campos = form.campos.filter((c): c is CampoComPasso => c in ROTULOS);
   const ritmo = form.ritmo && form.tipo ? (
     <View key="ritmo" style={[estilos.ritmo, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
