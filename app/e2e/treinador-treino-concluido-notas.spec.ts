@@ -322,3 +322,13 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 }
+
+test('"Ver treino": o peso de cada ponto com o nome gravado no treino (390)', async ({ page }) => {
+  const lado = [{ nome: 'Alavanca 1', anilhas: [{ kg: 20, quantidade: 1 }] }, { nome: 'Alavanca 2', anilhas: [{ kg: 10, quantidade: 1 }] }];
+  const montagem = { aparelhoId: 'padrao-ex1', apelido: 'Máquina 1', ajustes: [], esquerdo: lado, direito: lado };
+  const dias: DiaDeTreino[] = [{ data: '2026-10-18', sessoes: [{ sessaoUid: 'sa', sessao: 'Treino A', planoVersaoId: VERSAO,
+    exercicios: [{ exercicioUid: 'e1', exercicioId: 'ex1', nome: 'Supino reto', grupoMuscular: 'Peito', series: [{ ...serie(1, 60), montagem }] }] }] }];
+  await abrirFicha(page, { largura: 390, tema: 'CLARO', aba: 'acompanhamento', rotas: { [`GET /alunos/${ID}/execucoes`]: { corpo: dias } } });
+  await page.getByRole('button', { name: 'Ver treino: Peito pesado · ontem' }).click();
+  await expect(page.getByRole('dialog', { name: 'Peito pesado' }).getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
+});

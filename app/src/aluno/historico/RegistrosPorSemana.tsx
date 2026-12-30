@@ -11,6 +11,7 @@ import {
   tituloDaSemana,
   treinosDaSemana,
 } from '../../dominio/historicoDoAluno';
+import { montagensDoAparelho } from '../../dominio/aparelho';
 import { podeRegistrarEm } from '../../dominio/semana';
 import { useTema } from '../../tema/TemaProvider';
 import { nomeDaSerieNoHistorico } from '../serieDoAluno';
@@ -20,6 +21,7 @@ import { Botao } from '../../ui/Botao';
 import { EntradaEmCascata, usePrimeiraLista } from '../../ui/EntradaEmCascata';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { TextoDoAparelho } from '../../ui/TextoDoAparelho';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 
@@ -117,10 +119,12 @@ function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar, metodolo
           {sessao.exercicios.map((e) => {
             // Mesmo nome que o histórico do exercício mostra (`nomeDaSerieNoHistorico`): o código da série nunca aparece.
             const series = seriesDoRegistro(e.series.map((s) => ({ ...s, tipo: nomeDaSerieNoHistorico(s, metodologia) })), unidade);
+            const aparelhos = montagensDoAparelho(e.series, unidade);
             return (
               <View key={e.exercicioUid} style={estilos.exercicio}>
                 <NomeCompactoDoExercicio nome={e.nome} forte />
                 {series.length ? series.map((s, i) => <Texto key={i} numerico variante="suave">{s}</Texto>) : <Texto variante="suave">—</Texto>}
+                {aparelhos ? <TextoDoAparelho numerico texto={aparelhos} /> : null}
               </View>
             );
           })}

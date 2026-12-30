@@ -104,7 +104,7 @@ final class TiposDaMetodologia {
         }
         return new ExercicioPlano(e.uid(), e.exercicioId(), e.nome(), e.modalidade(), e.videoUrl(), observacao,
                 e.progressao(), e.unidade(), series, e.cadencia(), e.isometriaSegundos(), e.grupoUid(), e.equipamento(),
-                e.alternativas());
+                e.alternativas(), e.perfilDeResistencia());
     }
 
     /** A série com a técnica completa e a carga de trabalho (a técnica mora na WS), ou {@code null} se não dá. */

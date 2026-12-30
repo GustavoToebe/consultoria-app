@@ -3,7 +3,7 @@ import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode }
 import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
-import { lerMontagem, maquinaDoExercicio, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
+import { maquinaDoExercicio, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
 import { kgDasPlacas } from '../dominio/pilhaDaMaquina';
 import { registroParaRepetir } from '../dominio/cargaEAjustes';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
@@ -12,6 +12,8 @@ import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { cargasPossiveisDoExercicio, tipoDoExercicio } from '../dominio/cargasPossiveis';
 
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
+import { pedidoParaOAluno, perfilDaSerie } from '../dominio/perfilDeResistencia';
+import { pesoPorPontoDaSerie, soNosPontos } from '../dominio/pesoPorPonto';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
 import { InterruptorDoAquecimento } from './InterruptorDoAquecimento';
 import { LinhaSomenteGuia } from './LinhaSomenteGuia';
@@ -233,9 +235,17 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   // Na máquina de pino valem as placas da máquina usada por último neste exercício.
   const daMaquina = e.exercicioId ? maquinaDoExercicio(aparelhos, e.exercicioId)?.pesos : null;
   const possiveis = p.previa ? null : cargasPossiveisDoExercicio(preferencias, e, emPlacas, kgDasPlacas(daMaquina, unidade));
+  // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; nas etapas
+  // e na prévia o pedido vai em texto.
+  const porPonto = e.series.map((s, i) => (p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma' || etapasDaSerie(s) ? null
+    : pesoPorPontoDaSerie({ exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia })));
+  // No back-off por ponto a sugestão é a soma dos pontos, para o ✓ gravar o mesmo número que a faixa mostra.
+  // "Repetir" copia a montagem de um registro anterior: ponto renomeado de lá para cá não entra no de hoje.
+  const nosPontosDeHoje = <T extends { montagem?: MontagemDoAparelho | null }>(r: T | null, i: number): T | null =>
+    r && { ...r, montagem: soNosPontos(r.montagem ?? null, porPonto[i]?.divisao) };
   const calculadas = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
     ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
-  });
+  }).map((c, i) => { const b = porPonto[i]?.backoff; return b ? { ...c, sugestao: b.totalKg } : c; });
   const progressaoDeHoje = !temCargaManual ? calculadas.find((c) => c.progressao === 'SUBIR_CARGA') : undefined;
   const feita = (uid: string) => !!p.registroDe(uid)?.concluida;
   const contagem = contagemDoExercicio(e, feita, p.config.metodologia);
@@ -280,7 +290,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     return {
       tipo: tipoDeEquipamento,
       anterior: anterior && !id ? { ...anterior, montagem: null } : anterior,
-      aparelho: id ? { exercicioId: id, data: p.data, daUltimaVez: lerMontagem(daUltimaVez?.montagem) } : null,
+      aparelho: id ? { exercicioId: id, data: p.data } : null,
     };
   };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
@@ -342,8 +352,9 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     />
   ) : null;
   const blocoNoTopo = perguntaACarga ? null : blocoDaCarga;
-  // Com a academia cadastrada, o equipamento que decide as cargas possíveis (some na prévia, em placas, em cardio e sem carga).
-  const equipamento = !p.previa && !semCarga && !cardio && !emPlacas ? <EquipamentoDoExercicio exercicio={e} /> : null;
+  // Com a academia cadastrada, o equipamento que decide as cargas possíveis (some na prévia, em placas, em cardio, sem carga e
+  // na máquina de três pontos, que já é de anilhas).
+  const equipamento = !p.previa && !semCarga && !cardio && !emPlacas && !porPonto.some(Boolean) ? <EquipamentoDoExercicio exercicio={e} /> : null;
   const contadas = seriesDaContagem(e, p.config.metodologia);
   const soTrabalhoNaContagem = contadas.every((serie) => {
     const papel = papelDe(p.config.metodologia, serie.tipo);
@@ -394,7 +405,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   });
   const cartoes = calculadas.map((c, i) =>
     soLeitura(c.serie) ? (
-      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia, preferencias).tipo} {...previaDoGuia(c)} />
+      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia, preferencias).tipo} pedido={pedidoParaOAluno(perfilDaSerie(e, c.serie))} {...previaDoGuia(c)} />
     ) : cardio ? (
       p.previa
         ? <CartaoSerieDeCardio key={c.serie.uid} {...propsDoBloco(c.serie, i)} />
@@ -407,6 +418,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         data={p.data}
         semCarga={semCarga || cargaIlegivel(c.serie)}
         cargaIlegivel={cargaIlegivel(c.serie)}
+        pedido={pedidoParaOAluno(perfilDaSerie(e, c.serie))}
         metodologia={p.config.metodologia}
         tipoTrabalho={p.config.tipoTrabalho}
         arredondamentoKg={p.config.arredondamentoKg}
@@ -444,19 +456,21 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         rascunho={p.rascunhoDe?.(c.serie.uid) ?? null}
         salvarRascunho={(m) => p.salvarRascunho?.(c.serie.uid, m)}
         online={p.online}
-        repetir={i > 0 && !guia(c.serie) ? repeticaoDaAnterior(e.series[i - 1], c.serie, p.registroDe(e.series[i - 1]!.uid), semCarga || cargaIlegivel(c.serie), unidade, emPlacas) : null}
+        repetir={i > 0 && !guia(c.serie) ? nosPontosDeHoje(repeticaoDaAnterior(e.series[i - 1], c.serie, p.registroDe(e.series[i - 1]!.uid), semCarga || cargaIlegivel(c.serie), unidade, emPlacas), i) : null}
         ultimaDoExercicio={faltaUma && !guia(c.serie)}
         recordes={p.recordes?.[c.serie.uid] ?? null}
         // Na guia, sem nada anotado na última vez não há o que dizer ("Sem registro anterior" soaria como pendência).
         anterior={guia(c.serie) && !anteriorDaSerie(ultima, e, i) ? null : anterior(i)}
         guia={guia(c.serie)}
-        repetirUltimaVez={guia(c.serie) ? repeticaoDaUltimaVez(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(c.serie), emPlacas ? pesoEfetivoDaPlaca(pesoDaPlacaKg) : null) : null}
+        repetirUltimaVez={guia(c.serie) ? nosPontosDeHoje(repeticaoDaUltimaVez(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(c.serie), emPlacas ? pesoEfetivoDaPlaca(pesoDaPlacaKg) : null), i) : null}
         arredondamentoKg={p.config.arredondamentoKg}
         emPlacas={emPlacas}
         pesoDaPlacaKg={pesoDaPlacaKg}
         ultimaDoExercicioAnterior={p.ultima}
         modalidade={e.modalidade}
         cargaEAjustes={cargaEAjustesDaSerie(i)}
+        perfil={perfilDaSerie(e, c.serie)}
+        porPonto={porPonto[i]!}
         exercicio={e.nome}
         aoRegistrar={(d) => {
           // Marcou a guia: abre a próxima guia por fazer, como nas outras séries; sem ela, volta à série de trabalho.

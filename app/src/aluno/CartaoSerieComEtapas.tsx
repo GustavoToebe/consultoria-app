@@ -51,6 +51,8 @@ interface Props {
   semCarga: boolean;
   /** A forma de carga da série é mais nova que o app: mostra o texto "atualize o app" no lugar da carga. */
   cargaIlegivel?: boolean;
+  /** O perfil de resistência pedido, em texto (`pedidoParaOAluno`): nas etapas não há peso por ponto. */
+  pedido?: readonly string[];
   metodologia?: Configuracao;
   /** Nome da série de trabalho da configuração ("WS") e as séries do exercício: só para a frase de onde saiu a carga. */
   tipoTrabalho?: string;
@@ -203,6 +205,7 @@ export function CartaoSerieComEtapas(p: Props) {
       <AlvoDoFoco ref={alvoDoFoco} rotulo={`Série ${p.numero} aberta`} />
       <CabecalhoDaSerie numero={p.numero} tipo={selos.tipo} tecnica={selos.tecnica} registro={seloDaSerieComEtapas(feita, etapas, quantas)} agora={agora} />
       <MetaDaSerie texto={estruturaDaSerie(s, p.metodologia)} />
+      {p.pedido?.map((t) => <Texto key={t} numerico variante="pequeno">{t}</Texto>)}
       {p.cargaIlegivel ? <Texto numerico variante="pequeno">{TEXTO_CARGA_ILEGIVEL}</Texto> : null}
       {p.anterior != null ? <LinhaDoUltimoRegistro texto={p.anterior} numero={p.numero} /> : null}
       {!p.semCarga && referenciaCongelada ? <Texto numerico variante="pequeno">{referenciaCongelada}</Texto> : null}

@@ -153,6 +153,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-peso-de-cada-ponto",
+    "data": "2026-12-29",
+    "titulo": "Lance o peso de cada ponto da máquina",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na máquina com três pontos de anilha, veja o que o treinador pediu em cada ponto, digite o peso de um lado e o app soma os dois. No back-off, o peso de cada ponto já vem sugerido.",
+    "corpo": "",
+    "prs": [
+      588
+    ]
+  },
+  {
     "id": "nov-2026-12-profissao-do-aluno",
     "data": "2026-12-29",
     "titulo": "Profissão na ficha e nos filtros",
@@ -342,6 +361,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "resumo": "A página tem capa, foto grande, o que o aluno recebe, planos, horários e os itens da sua página pública. No editor, a prévia acompanha o que você digita, uma lista mostra o que falta e um botão copia o link para divulgar.",
     "corpo": "A busca de profissionais também mudou: um campo só para cidade, objetivo ou nome, com os botões Todos, Online e Presencial.\n\nQuem abre a página toca em **Quero conversar**, autoriza o envio do contato e só então recebe o seu WhatsApp.\n\nSe o seu perfil já está publicado, ele continua no ar com o que você tinha preenchido. Vale abrir o editor e completar o que falta.",
     "prs": []
+  },
+  {
+    "id": "nov-2026-12-perfil-de-resistencia",
+    "data": "2026-12-28",
+    "titulo": "Diga quanto do peso vai em cada ponto da máquina",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na máquina com três pontos de anilha, peça a porcentagem em cima, no meio e embaixo, com um desenho e três atalhos. Os pontos podem ser renomeados. Dá para deixar um recado. O aluno lança o peso de cada ponto e o app soma.",
+    "corpo": "",
+    "prs": [
+      588
+    ]
   },
   {
     "id": "nov-2026-12-peso-desde-o-comeco",
