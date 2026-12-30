@@ -955,12 +955,10 @@ impl EstadoSessao {
 
     /// Quem a WebView diz que é o dono do pedido não é quem está com a sessão. Sem um dos dois, não há o que comparar.
     fn de_outra_conta(&self, entrada: &EntradaRequisicaoApi) -> bool {
-        let esperado = entrada.dono_do_envio.as_deref().or_else(|| {
-            if entrada.sem_renovar {
-                None
-            } else {
-                entrada.usuario_esperado.as_deref()
-            }
+        let esperado = entrada.dono_do_envio.as_deref().or(if entrada.sem_renovar {
+            None
+        } else {
+            entrada.usuario_esperado.as_deref()
         });
         let atual = self
             .metadados
