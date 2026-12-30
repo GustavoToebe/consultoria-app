@@ -923,6 +923,13 @@ describe('PDF de cargas', () => {
     emitidoEm: new Date('2026-10-14T12:00:00Z'),
   }).corpo;
 
+  it('o peso de cada ponto sai com o nome gravado no dia', () => {
+    const lado = [{ nome: 'Alavanca <1>', anilhas: [{ kg: 20, quantidade: 1 }] }, { nome: 'Alavanca 2', anilhas: [{ kg: 10, quantidade: 1 }] }];
+    const montagem = { aparelhoId: 'a', apelido: 'Máquina 1', ajustes: [], esquerdo: lado, direito: lado };
+    const corpo = pdfDe({ ...LINHA, montadas: [{ montagem } as never] });
+    expect(corpo.replace(/\s/g, ' ')).toContain('<strong>Cada lado:</strong> 20 kg alavanca &lt;1&gt; · 10 kg alavanca 2');
+  });
+
   it('série de trabalho feita sem carga: "Feito, sem carga" é a única exceção ao "—" (D4)', () => {
     const corpo = pdfDe({ ...LINHA, feitoSemCarga: true });
     expect(corpo).toContain('<td class="carga">Feito, sem carga</td>');

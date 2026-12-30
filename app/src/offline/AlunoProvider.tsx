@@ -1654,20 +1654,17 @@ export function useAluno(): ValorAluno {
   return valor;
 }
 
-const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined, registros: [], rascunhos: {}, painel: null };
+const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined, painel: null };
 
 /** A memória de aparelhos; fora do `AlunoProvider` ("ver como o aluno") fica vazia e nada é gravado. */
 export function useAparelhosDoAluno(): {
   aparelhos: AparelhoLocal[];
   alterar: ValorAluno['alterarAparelhos'];
   resolverConflito: ValorAluno['resolverConflitoDoAparelho'];
-  /** O que se sabe do que já foi feito: é o que diz se uma posição da alavanca pode sair (`posicoesUsadas`). */
-  registros: readonly RegistroLocal[];
-  rascunhos: RascunhosDeSerie;
   painel: PacoteSalvo['pacote'] | null;
 } {
   const valor = useContext(Contexto);
-  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho, registros: valor.registros, rascunhos: valor.rascunhosDeSerie, painel: valor.pacote?.pacote ?? null } : SEM_APARELHOS;
+  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho, painel: valor.pacote?.pacote ?? null } : SEM_APARELHOS;
 }
 
 /** Atalho da tela do exercício: a escolha de placas dele e como mudá-la (sem `exercicioId` não há preferência). */

@@ -1,5 +1,6 @@
 import type { AlternativaDeExercicio, ExercicioPlano } from '../api/tipos';
 import { MAXIMO_DE_ALTERNATIVAS } from './exercicioDoDia';
+import { semPerfilDoExercicio } from './perfilDeResistencia';
 
 /**
  * Alternativas de um exercício no editor de treino (Lote B, `docs/planos/trocar-exercicio.md`): as regras que a tela
@@ -44,7 +45,9 @@ export function removerAlternativa(principal: ExercicioPlano, indice: number): E
  * "Trocar" o exercício principal (pela biblioteca ou pelo nome): de ou para cardio as alternativas não servem mais
  * (outro tipo) e saem todas; senão sai só a que virou o principal (a API recusa a alternativa igual ao exercício).
  */
-export function alternativasDepoisDaTroca(novo: ExercicioPlano, modalidadeAntiga: string | null): ExercicioPlano {
+export function alternativasDepoisDaTroca(trocado: ExercicioPlano, modalidadeAntiga: string | null): ExercicioPlano {
+  // O perfil de resistência foi escrito para o aparelho do exercício que saiu.
+  const novo = semPerfilDoExercicio(trocado);
   if (!novo.alternativas?.length) return novo;
   if (deCardio(modalidadeAntiga) !== deCardio(novo.modalidade)) return comLista(novo, []);
   return comLista(novo, novo.alternativas.filter((a) => a.exercicioId !== novo.exercicioId));

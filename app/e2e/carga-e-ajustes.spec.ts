@@ -31,7 +31,7 @@ const comUltimaVez = async (page: Page, anterior: object, opcoes: Parameters<typ
 
 const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
-const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste|Alavanca de resistência|Nome das posições), / });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste), / });
 const botao = (page: Page, nome: string | RegExp) => folha(page).getByRole('button', { name: nome, ...(typeof nome === 'string' && { exact: true }) });
 const pino = (page: Page) => folha(page).getByRole('textbox', { name: 'Peso no pino da série 1, em quilos', exact: true });
 const equipamentoNaFolha = (page: Page, nome: string) => botao(page, `Trocar o equipamento: ${nome}`);
@@ -325,50 +325,6 @@ test('halteres: a folha é a de ajustes, e "Outro ajuste" volta para ela', async
   await expect(naSerie(page, 1).getByText('Inclinação do banco 3', { exact: true })).toBeVisible();
 });
 
-test('alavanca: tocar de novo tira, diminuir para na posição usada e apagar o nome não apaga a posição', async ({ page }) => {
-  const perfis = ['1', '2', '3', '4'].map((n) => ({ id: `p${n}`, rotulo: n }));
-  const api = await prepararAluno(page, { sessoes: plano(), eu: { retornoHabilitado: true }, rotas: () => ({
-    'GET /aluno/aparelhos': { corpo: [{ id: 'a1', apelido: 'Perto da janela', versao: 1, arquivado: false, ajustes: [], perfis, ultimas: {} }] },
-  }) });
-  // A 3 só aparece nos recordes (treino antigo); a 1 foi a da última vez.
-  Object.assign(api.f.painel!, {
-    recordes: { ate: '2026-10-19', exercicios: { [`${LEG}|a1|p3`]: { maiorCarga: 60, maiorVolume: 600, repeticoesPorCarga: [{ carga: 60, repeticoes: 10 }] } } },
-    anteriores: { ate: '2026-10-19', exercicios: { [LEG]: { data: '2026-10-12', series: [{ tipo: 'WORKING', ordem: 1, carga: 50, repeticoes: 8, etapas: null, montagem: maquina({ apelido: 'Perto da janela', ajustes: [], perfil: { id: 'p1', rotulo: '1' } }) }] } } },
-  });
-  await page.goto(DO_DIA);
-  await expect(naSerie(page, 1).getByText(/Perfil 1/)).toBeVisible();
-  await abrirFolha(page);
-  await botao(page, 'Ajustes da máquina: Perfil 1').click();
-  await botao(page, 'Alavanca de resistência, Posição 1').click();
-  const posicao = (nome: string) => folha(page).getByRole('radio', { name: nome, exact: true });
-  const menos = botao(page, 'Diminuir 1 posição em Quantas posições ela tem');
-  await expect(posicao('4')).toBeVisible();
-  await menos.click();
-  await expect(posicao('4')).toHaveCount(0);
-  await expect(menos).toBeDisabled();
-  await expect(folha(page).getByText('A posição 3 pode estar num treino já registrado, por isso não sai.')).toBeVisible();
-  await capturar(page, 'cea-alavanca-presa');
-  await posicao('1').click();
-  await expect(posicao('1')).not.toBeChecked();
-  await posicao('2').click();
-  await expect(posicao('2')).toBeChecked();
-  await botao(page, /^Dar nome às posições/).click();
-  await folha(page).getByRole('textbox', { name: 'Nome da posição 2' }).fill('Leve no começo');
-  await folha(page).getByRole('textbox', { name: 'Nome da posição 3' }).fill('');
-  await capturar(page, 'cea-alavanca-nomes');
-  await botao(page, 'Voltar para a alavanca').click();
-  await expect(posicao('Leve no começo')).toBeChecked();
-  await expect(posicao('3')).toBeVisible();
-  await botao(page, 'Pronto').click();
-  await botao(page, 'Pronto').click();
-  await botao(page, 'Salvar ajustes').click();
-  await reps(page, 1).fill('8');
-  await carga(page, 1).fill('50');
-  await abrirSerie(page, 2);
-  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ montagem: { aparelhoId: 'a1', perfil: { id: 'p2', rotulo: 'Leve no começo' } } });
-  expect(api.errosDaPagina).toEqual([]);
-});
-
 /** Todo botão da folha tem alvo de 44 px (o "pequeno" desenha 32 dentro dele). */
 async function alvosDe44(page: Page) {
   for (const b of await folha(page).getByRole('button').all()) {
@@ -427,24 +383,6 @@ for (const [largura, tema, fonte] of [[320, 'CLARO', false], [390, 'CLARO', fals
     await botao(page, 'Mais opções de Rolo do pé').click();
     await capturar(page, `${marca}-mais-opcoes`);
     await botao(page, 'Remover Rolo do pé').click();
-    await botao(page, 'Alavanca de resistência, Não informada').click();
-    await capturar(page, `${marca}-alavanca-vazia`);
-    // Tocar várias vezes no mesmo lugar: o + continua embaixo do dedo.
-    const mais = botao(page, 'Aumentar 1 posição em Quantas posições ela tem');
-    const antes = (await mais.boundingBox())!;
-    for (let i = 0; i < 3; i++) await mais.click();
-    const depois = (await mais.boundingBox())!;
-    expect(Math.abs(depois.y - antes.y)).toBeLessThan(antes.height / 2);
-    await folha(page).getByRole('radio', { name: '2', exact: true }).click();
-    await alvosDe44(page);
-    await semRolagemHorizontal(page);
-    await capturar(page, `${marca}-alavanca`);
-    await botao(page, /^Dar nome às posições/).click();
-    await semRolagemHorizontal(page);
-    await botao(page, 'Pronto').click();
-    await folha(page).getByRole('radio', { name: '2', exact: true }).click();
-    for (let i = 0; i < 3; i++) await botao(page, 'Diminuir 1 posição em Quantas posições ela tem').click();
-    await botao(page, 'Pronto').click();
     await botao(page, 'Pronto').click();
     await trocarPara(page, 'Máquina com anilhas');
     for (const kg of ['20', '20', '10', '5', '2,5']) await botao(page, new RegExp(`^Adicionar anilha de ${kg} kg de cada lado`)).click();
