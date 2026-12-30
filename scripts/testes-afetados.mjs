@@ -2,11 +2,12 @@
 //   node scripts/testes-afetados.mjs              a branch atual, com o que ainda não foi commitado
 //   node scripts/testes-afetados.mjs <branch> [base]   outra branch, contra a origin/main (ou a base dada)
 //   node scripts/testes-afetados.mjs --test-proprio   confere o próprio script
+//   node scripts/testes-afetados.mjs --e2e <ramo> <base>   o que o e2e.yml roda num PR em rascunho (formato GITHUB_OUTPUT)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url)).replaceAll('\\', '/').replace(/\/$/, '');
 // Mudou um destes: não dá para saber quem é afetado.
@@ -28,8 +29,8 @@ export function importacoes(arquivo, fonte, existe) {
   return alvos;
 }
 
-/** Os arquivos mudados e todos os que os usam, direta ou indiretamente. */
-export function afetados(mudados, fontes) {
+/** Quem importa cada arquivo. */
+export function quemUsa(mudados, fontes) {
   const usadoPor = new Map();
   const existe = (a) => fontes.has(a) || mudados.includes(a);
   for (const [arquivo, fonte] of fontes) {
@@ -38,6 +39,11 @@ export function afetados(mudados, fontes) {
       usadoPor.get(alvo).add(arquivo);
     }
   }
+  return usadoPor;
+}
+
+/** Os arquivos mudados e todos os que os usam, direta ou indiretamente. */
+export function afetados(mudados, fontes, usadoPor = quemUsa(mudados, fontes)) {
   // Em largura: o valor é o número de passos até o arquivo mudado.
   const vistos = new Map(mudados.map((a) => [a, 0]));
   for (const [a, passos] of vistos) {
@@ -65,14 +71,25 @@ export function citaRota(fonte, { partes, layout }) {
   return casa(partes) || (partes.length > 2 && partes.at(-1).startsWith('[') && casa(partes.slice(0, -1)));
 }
 
+const memoria = new WeakMap(); // o mesmo spec é consultado uma vez por arquivo mudado
+function lembrar(fontes, chave, calcular) {
+  if (!memoria.has(fontes)) memoria.set(fontes, new Map());
+  const prontos = memoria.get(fontes);
+  if (!prontos.has(chave)) prontos.set(chave, calcular());
+  return prontos.get(chave);
+}
+
 /** O spec junto dos auxiliares que ele importa: muitos abrem a tela por uma função, sem citar o endereço. */
-export function comAuxiliares(spec, fontes) {
+export const comAuxiliares = (spec, fontes) => lembrar(fontes, spec, () => {
   const vistos = new Set([spec]);
   for (const a of vistos) {
     for (const alvo of importacoes(a, fontes.get(a) ?? '', (x) => fontes.has(x))) if (alvo.startsWith('app/e2e/')) vistos.add(alvo);
   }
-  return [...vistos].map((a) => fontes.get(a)).join('\n');
-}
+  return [...vistos];
+});
+
+const alcanca = (spec, arquivoDaRota, fontes) => comAuxiliares(spec, fontes)
+  .some((a) => lembrar(fontes, `${a}>${arquivoDaRota}`, () => citaRota(fontes.get(a), rotaDe(arquivoDaRota))));
 
 // Palavras que estão em tudo e não dizem qual é a peça.
 const GENERICAS = new Set(['aluno', 'alunos', 'treinador', 'index', 'cartao', 'tela', 'folha', 'lista', 'spec', 'test', 'layout', 'painel']);
@@ -84,13 +101,12 @@ export const palavrasDe = (arquivo) => posix.basename(arquivo).replace(/\..*$/, 
  * Possível: chega à tela mudada por um caminho mais longo, ou só passa por ela. Os possíveis ficam para a CI.
  */
 export function separarTelas(specs, mudados, v, fontes) {
-  const rotas = [...v].map(([a, passos]) => ({ rota: rotaDe(a), passos })).filter((r) => r.rota);
+  const rotas = [...v].map(([arquivo, passos]) => ({ arquivo, passos })).filter((r) => rotaDe(r.arquivo));
   const palavras = new Set(mudados.flatMap(palavrasDe));
   const diretos = [];
   const possiveis = [];
   for (const s of specs) {
-    const texto = comAuxiliares(s, fontes);
-    const citadas = rotas.filter((r) => citaRota(texto, r.rota));
+    const citadas = rotas.filter((r) => alcanca(s, r.arquivo, fontes));
     if (v.get(s) <= 1 || (citadas.some((r) => r.passos <= 2) && palavrasDe(s).some((p) => palavras.has(p)))) diretos.push(s);
     else if (v.has(s) || citadas.length) possiveis.push(s);
   }
@@ -111,6 +127,78 @@ export function testesJava(mudados, principais, testes) {
   const pacotes = new Set(mudados.map((a) => posix.dirname(a).replace('src/main/', 'src/test/')));
   return [...testes].filter(([a, fonte]) => /Test\.java$/.test(a)
     && (mudados.includes(a) || pacotes.has(posix.dirname(a)) || nomes.some((n) => cita(fonte, n)) || enderecos.some((e) => fonte.includes(e)))).map(([a]) => a);
+}
+
+// Rodada reduzida do e2e (PR em rascunho). Falha fechada: o que não se sabe mapear roda a suíte inteira.
+const TUDO_NA_E2E = /^(\.github\/workflows\/e2e[^/]*\.yml|scripts\/testes-afetados\.mjs)$/;
+const SPEC = /^app\/e2e\/.*\.spec\.tsx?$/;
+const SO_JEST = /^app\/(jest\.[^/]+\.(js|ts)|src\/.*\.test\.tsx?)$/;
+const MAXIMO_DE_PARTES = 16;
+/** Arquivo só de tipos não muda o que a tela faz (o typecheck o cobre). */
+export const soTipos = (fonte) => /^export (type|interface)\b/m.test(fonte)
+  && !/^(import\s*['"]|export (?!type\b|interface\b)|(const|let|var|function|class|enum|async)\b)/m.test(fonte);
+
+export function escolherE2e(mudados, fontes, tempos = {}) {
+  const inteira = (motivo) => ({ modo: 'completa', motivo, partes: MAXIMO_DE_PARTES, specs: [] });
+  if (!mudados.length) return inteira('diff vazio');
+  const global = mudados.find((a) => (APP_INTEIRO.test(a) && !SO_JEST.test(a)) || TUDO_NA_E2E.test(a));
+  if (global) return inteira(global);
+  // Ficam de fora: texto, o jest (roda no "Testar e publicar"), o e2e-api (tem workflow próprio), spec apagado, tipos, os
+  // guias em PDF e as Novidades geradas (o e2e exporta com as fictícias).
+  const sementes = mudados.filter((a) => a.startsWith('app/') && !a.endsWith('.md') && !SO_JEST.test(a)
+    && !/^app\/(e2e-api\/|public\/guias\/|src\/novidades\/gerado\/)/.test(a) && !(SPEC.test(a) && !fontes.has(a)) && !soTipos(fontes.get(a) ?? ''));
+  const todos = [...fontes.keys()].filter((a) => SPEC.test(a));
+  const usadoPor = quemUsa(sementes, fontes);
+  const escolhidos = new Set();
+  for (const a of sementes) {
+    const { diretos, possiveis } = separarTelas(todos, [a], afetados([a], fontes, usadoPor), fontes);
+    if (!diretos.length && !possiveis.length) return inteira(`${a} não mapeado`);
+    for (const s of [...diretos, ...possiveis]) escolhidos.add(s);
+  }
+  if (escolhidos.size && escolhidos.size === todos.length) return inteira('a mudança alcança todos os specs');
+  const specs = [...escolhidos].map((a) => a.slice('app/'.length)).sort();
+  const segundos = specs.reduce((soma, a) => soma + (tempos[a] ?? 60), 0);
+  // Cerca de 10 min de teste por parte, com 2 workers.
+  const partes = specs.length ? Math.min(MAXIMO_DE_PARTES, Math.ceil(segundos / 1200) || 1) : 0;
+  return { modo: 'reduzida', motivo: `${specs.length} de ${todos.length} specs, cerca de ${Math.round(segundos)} s de teste em ${partes} partes`, partes, specs };
+}
+
+function proprioE2e() {
+  const fontes = new Map([
+    ['app/src/dominio/x.ts', 'export const x = 1;'],
+    ['app/src/api/tipos.ts', 'export type A = string;\nexport interface B { a: A }'],
+    ['app/src/solto.ts', 'export const y = 1;'],
+    ['app/src/app/_layout.tsx', "import '../global';"],
+    ['app/src/global.ts', 'registrar();'],
+    ['app/src/app/treinador/agenda.tsx', "import { x } from '../../dominio/x';"],
+    ['app/src/app/treinador/outra.tsx', ''],
+    ['app/e2e/agenda.spec.ts', "import './apoio';\ngoto('/treinador/agenda')"],
+    ['app/e2e/outra.spec.ts', "goto('/treinador/outra')"],
+    ['app/e2e/apoio.ts', ''],
+  ]);
+  const so = (...m) => escolherE2e(m, fontes);
+  assert.equal(so().modo, 'completa', 'diff vazio');
+  for (const global of ['app/package.json', 'app/package-lock.json', 'app/global.css', 'app/playwright.config.ts', '.github/workflows/e2e-suite.yml', 'scripts/testes-afetados.mjs']) {
+    assert.equal(so('app/src/app/treinador/agenda.tsx', global).modo, 'completa', global);
+  }
+  assert.equal(so('app/jest.setup.ts').partes, 0, 'configuração do jest');
+  for (const a of ['app/src/solto.ts', 'app/src/apagado.ts', 'app/assets/marca/logo.png', 'app/e2e/servidor.mjs', 'app/scripts/e2e-partes.mjs']) {
+    assert.equal(so('app/src/app/treinador/agenda.tsx', a).modo, 'completa', `${a}: não mapeado`);
+  }
+  assert.equal(so('app/src/global.ts').modo, 'completa', 'alcança todos');
+  const r = so('app/src/app/treinador/agenda.tsx');
+  assert.deepEqual([r.modo, r.specs, r.partes], ['reduzida', ['e2e/agenda.spec.ts'], 1], 'uma tela: só o spec dela');
+  assert.deepEqual(so('app/src/dominio/x.ts', 'app/src/api/tipos.ts', 'docs/a.md', 'api/pom.xml').specs, ['e2e/agenda.spec.ts']);
+  assert.deepEqual(so('app/e2e/apoio.ts').specs, ['e2e/agenda.spec.ts'], 'auxiliar: quem o importa');
+  assert.deepEqual(so('app/e2e/outra.spec.ts').specs, ['e2e/outra.spec.ts'], 'o próprio spec');
+  assert.equal(so('app/src/dominio/x.test.ts').partes, 0, 'só jest: nenhum spec');
+  assert.ok(!soTipos('export type A = 1;\nexport const b = 2;') && !soTipos("import './efeito';\nexport type A = 1;"));
+}
+
+/** Formato do GITHUB_OUTPUT; o motivo vai para o log. */
+function paraOWorkflow({ modo, motivo, partes, specs }) {
+  console.error(`e2e ${modo}: ${motivo}\n${specs.join('\n')}`);
+  console.log(`modo=${modo}\ntotal=${partes}\npartes=${JSON.stringify(Array.from({ length: partes }, (_, i) => i + 1))}\nspecs=${specs.join(' ')}`);
 }
 
 function proprio() {
@@ -136,12 +224,13 @@ function proprio() {
   assert.ok(!citaRota("page.goto('/treinador/alunos')", rotaDe('app/src/app/treinador/index.tsx')));
   assert.ok(citaRota("page.goto('/treinador/agenda')", rotaDe('app/src/app/treinador/_layout.tsx')), 'layout vale para baixo');
   const e2e = new Map([['app/e2e/a.spec.ts', "import { abrir } from './apoio';"], ['app/e2e/apoio.ts', "page.goto('/treinador/agenda')"]]);
-  assert.ok(citaRota(comAuxiliares('app/e2e/a.spec.ts', e2e), rotaDe('app/src/app/treinador/agenda.tsx')), 'endereço no auxiliar');
+  assert.ok(alcanca('app/e2e/a.spec.ts', 'app/src/app/treinador/agenda.tsx', e2e), 'endereço no auxiliar');
   const java = testesJava(['api/src/main/java/x/a/ContaService.java'],
     new Map([['api/src/main/java/x/a/ContaService.java', 'class ContaService {}'],
       ['api/src/main/java/x/b/ContaController.java', '@RequestMapping("/contas") class ContaController { ContaService s; }']]),
     new Map([['api/src/test/java/x/b/RotaIntegrationTest.java', 'get("/contas")'], ['api/src/test/java/x/c/OutroTest.java', 'nada']]));
   assert.deepEqual(java, ['api/src/test/java/x/b/RotaIntegrationTest.java']);
+  proprioE2e();
   console.log('ok');
 }
 
@@ -160,8 +249,8 @@ function lerDoGit(ramo, nomes) {
   return fontes;
 }
 
-function principal(ramo, base = 'origin/main') {
-  const git = (...a) => execFileSync('git', ['-C', RAIZ, ...a], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean);
+function principal(ramo, base = 'origin/main', soE2e = false) {
+  const git = (...a) => execFileSync('git', ['-C', RAIZ, '-c', 'core.quotepath=off', ...a], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean);
   const mudados = new Set(git('diff', '--name-only', '--no-renames', `${base}...${ramo ?? 'HEAD'}`));
   if (!ramo) for (const a of [...git('diff', '--name-only', '--no-renames', 'HEAD'), ...git('ls-files', '--others', '--exclude-standard')]) mudados.add(a);
   // Os arquivos da branch pedida vêm do próprio git, numa chamada só; os da atual, do disco.
@@ -173,13 +262,18 @@ function principal(ramo, base = 'origin/main') {
       try { return [[a, readFileSync(`${RAIZ}/${a}`, 'utf8')]]; } catch { return []; } // apagado e ainda não commitado
     }));
   };
+  const fontesDoApp = () => new Map([...ler('app/src', /\.[cm]?[jt]sx?$/), ...ler('app/e2e', /\.[cm]?[jt]sx?$/)]);
+  if (soE2e) {
+    const tempos = JSON.parse(readFileSync(`${RAIZ}/app/scripts/e2e-tempos.json`, 'utf8'));
+    return paraOWorkflow(escolherE2e([...mudados], fontesDoApp(), tempos));
+  }
   const lista = [...mudados].filter((a) => !a.endsWith('.md'));
   const doApp = lista.filter((a) => a.startsWith('app/'));
   const imprimir = (titulo, itens) => console.log(`\n== ${titulo}: ${itens.length}\n${itens.sort().join('\n')}`);
   console.log(`Arquivos mudados (sem .md): ${lista.length}`);
 
   if (doApp.length) {
-    const fontes = new Map([...ler('app/src', /\.[cm]?[jt]sx?$/), ...ler('app/e2e', /\.[cm]?[jt]sx?$/)]);
+    const fontes = fontesDoApp();
     const specs = [...fontes.keys()].filter((a) => a.startsWith('app/e2e/') && /\.spec\.tsx?$/.test(a));
     const unidades = [...fontes.keys()].filter((a) => a.startsWith('app/src/') && /\.test\.tsx?$/.test(a));
     const tudo = doApp.find((a) => APP_INTEIRO.test(a));
@@ -211,6 +305,10 @@ function principal(ramo, base = 'origin/main') {
   if (fora.length) console.log(`\n== Sem teste ligado automaticamente, confira à mão:\n${fora.join('\n')}`);
 }
 
-const [ramo, base] = process.argv.slice(2);
-if (ramo === '--test-proprio') proprio();
-else principal(ramo, base);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const argumentos = process.argv.slice(2);
+  const soE2e = argumentos[0] === '--e2e';
+  const [ramo, base] = soE2e ? argumentos.slice(1) : argumentos;
+  if (ramo === '--test-proprio') proprio();
+  else principal(ramo, base, soE2e);
+}

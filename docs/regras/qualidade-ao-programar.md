@@ -33,19 +33,20 @@ Regra do Gustavo (30/12). Vale para toda entrega, de qualquer pessoa ou agente. 
 ## 5. Script de afetados
 `node scripts/testes-afetados.mjs [branch]` compara com a `origin/main` e lista os testes de unidade, de tela e Java afetados. Na dúvida ele inclui; o que ele lista a mais se corta lendo, o que ele não listar e quebrar vira linha na tabela do item 9.
 
-As telas saem em duas listas. **Diretas** (rode no PC): o teste mudou, ou abre uma tela a até 2 passos da mudança e tem no nome uma palavra da peça. **Possíveis** (CI do PR em rascunho): o resto que chega à tela mudada. Um possível ainda pode quebrar: por isso o rascunho tem de ficar verde antes do lote.
+As telas saem em duas listas. **Diretas** (rode no PC): o teste mudou, ou abre uma tela a até 2 passos da mudança e tem no nome uma palavra da peça. **Possíveis** (CI do PR em rascunho): o resto que chega à tela mudada. Um possível ainda pode quebrar: por isso o rascunho tem de ficar verde antes do lote, e a suíte inteira roda no lote. O mesmo script escolhe o que a CI roda no rascunho (`--e2e`); na dúvida (arquivo global, arquivo de `app/` sem spec que o alcance, erro), é a suíte inteira.
 
 ## 6. Revisão
 Outro agente, que não fez, lê a mudança procurando erro antes de seguir. Obrigatória em dinheiro, permissão, dado de saúde, banco, login e envio do treino do aluno.
 
 ## 7. Teste sozinho no GitHub
-- Terminou, abre PR em **rascunho**: a CI inteira roda só nessa entrega, sem ocupar o PC.
+- Terminou, abre PR em **rascunho**: a CI roda só nessa entrega, sem ocupar o PC, com a e2e reduzida aos specs afetados.
 - Só entra no lote o que ficou verde sozinho.
 - Suba uma vez, com tudo pronto, e não a cada ajuste. Push novo cancela a rodada antiga.
+- Subiu, pegue o próximo item em worktree próprio; não fique esperando a CI.
 
 ## 8. Lote
-- No máximo **3 entregas**, e nunca duas que mexem na mesma tela.
-- Falhou: tira a entrega culpada e o resto segue. Não rode de novo sem saber a causa.
+- De **3 a 5 entregas**, e nunca duas que mexem na mesma tela. A suíte inteira roda uma vez, no lote, e só o check `suite-inteira` verde no commit a mesclar libera o merge.
+- Falhou: veja todas as falhas, corrija e rode só elas; a suíte inteira volta quando passarem (passos em `fluxo-de-entrega.md`). Culpa de uma entrega: tira do lote e o resto segue. Não rode de novo sem saber a causa.
 - Antes de mudar um teste, diga qual dos três é: **código errado** (corrige o código), **tela mudou de propósito** (atualiza o teste) ou **teste instável** (conserta o teste). Nunca mudar o teste só para passar.
 
 ## 9. Erro que escapou
