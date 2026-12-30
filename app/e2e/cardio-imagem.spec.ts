@@ -193,8 +193,8 @@ for (const largura of [390, 1280]) {
     await page.goto('/aluno/cardio/registrar?modo=feito');
     await expect(page).toHaveTitle(/^Outro cardio · /);
     await page.getByRole('button', { name: /^Tipo de cardio/ }).click();
-    // A última: a tela de baixo ("Outro cardio") também tem a Bike.
-    await page.getByRole('option', { name: 'Bike', exact: true }).or(page.getByRole('radio', { name: 'Bike', exact: true })).last().click();
+    // Só na lista aberta: a tela de baixo ("Outro cardio") também tem a Bike, e um clique preso nela fica coberto pela lista.
+    await page.getByRole('dialog', { name: 'Tipo de cardio' }).getByRole('option', { name: 'Bike', exact: true }).click();
     await page.getByLabel('Tempo', { exact: true }).fill('45');
     await page.getByRole('button', { name: 'Salvar cardio', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Seu primeiro na bike', level: 1 })).toBeVisible();
