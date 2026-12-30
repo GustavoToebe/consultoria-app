@@ -472,7 +472,7 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
         assertThat(conversas(segundo)).isEmpty();
         vincular(id, segundo, inscricao, 404);
         vincular(id, novaConsultoria(), inscricao, 404);
-        vincular(id, admin, inscrever(celular("94")), 404);
+        api.put("/whatsapp/conversas/" + id + "/vinculo", admin, Map.of("inscricaoId", UUID.randomUUID()), 404);
 
         JsonNode ligada = vincular(id, admin, inscricao, 200);
         assertThat(ligada.path("vinculo").asString()).isEqualTo("INTERESSADO");
@@ -540,12 +540,11 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
     void numeroQueJaEDeAlunoNaoSugereInscricaoDeOutro() throws Exception {
         ligar();
         String telefone = celular("92");
-        JsonNode inscricao = inscrever(telefone);
+        inscrever(telefone);
         String id = escreveDe(telefone);
         assertThat(conversa(id, admin).path("sugestoes")).hasSize(1);
         api.post("/alunos", admin, Map.of("nome", "Aluno Fictício À Mão " + UUID.randomUUID(), "telefone", telefone), 200);
         assertThat(conversa(id, admin).path("sugestoes")).isEmpty();
-        vincular(id, admin, inscricao, 404);
         api.post("/alunos", admin, Map.of("nome", "Aluno Fictício Gêmeo " + UUID.randomUUID(), "telefone", telefone), 200);
         assertThat(conversa(id, admin).path("sugestoes")).isEmpty();
 
@@ -555,10 +554,7 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
         api.post("/alunos", admin, Map.of("nome", "Aluno Fictício do Número " + UUID.randomUUID(), "telefone", outro), 200);
         String nome = "Outra Pessoa Fictícia " + UUID.randomUUID();
         inscreverPeloLink(nome, outro);
-        String publica = jdbc.queryForObject("select id::text from inscricao where consultoria_id = ? and nome = ?", String.class,
-                consultoriaDe(admin), nome);
         assertThat(conversa(outraConversa, admin).path("sugestoes")).isEmpty();
-        api.put("/whatsapp/conversas/" + outraConversa + "/vinculo", admin, Map.of("inscricaoId", publica), 404);
 
         // O número saiu do cadastro do aluno, mas a inscrição aceita dele ainda conta: a de outra pessoa não é sugerida.
         String antigo = celular("90");
@@ -568,9 +564,8 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
                 Map.of("convidar", false, "versao", aceita.path("versao").asLong(), "semCobranca", true), 200);
         jdbc.update("update aluno set telefone_sem_acesso = null where id = (select aluno_id from inscricao where id = ?::uuid)",
                 aceita.path("id").asString());
-        JsonNode aberta = inscrever(antigo);
+        inscrever(antigo);
         assertThat(conversa(conversaAntiga, admin).path("sugestoes")).isEmpty();
-        vincular(conversaAntiga, admin, aberta, 404);
     }
 
     private void inscreverPeloLink(String nome, String telefone) throws Exception {

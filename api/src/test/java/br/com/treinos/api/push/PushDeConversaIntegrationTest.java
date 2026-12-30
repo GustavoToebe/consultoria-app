@@ -78,6 +78,27 @@ class PushDeConversaIntegrationTest extends AbstractIntegrationTest {
                 .doesNotContain(SEGREDO).doesNotContain(NOME).doesNotContain(de.substring(4)));
     }
 
+    @Test
+    void conversaEscondidaNaoAvisaMais() throws Exception {
+        String de = "554598" + ThreadLocalRandom.current().nextInt(1_000_000, 9_999_999);
+        receber(de);
+        fila.rodar();
+        String conversa = jdbc.queryForObject("select id::text from whatsapp_conversa where consultoria_id = ?", String.class, consultoria);
+        api.put("/whatsapp/conversas/" + conversa + "/lida", admin, Map.of(), 204);
+        receber(de);
+        fila.rodar();
+        // Lida, a próxima avisa de novo: o silêncio de depois é do esconder.
+        assertThat(doDono()).hasSize(2);
+        api.put("/whatsapp/conversas/" + conversa + "/lida", admin, Map.of(), 204);
+        api.post("/whatsapp/conversas/" + conversa + "/esconder", admin, null, 204);
+        EXPO.zerar();
+
+        receber(de);
+        fila.rodar();
+
+        assertThat(doDono()).isEmpty();
+    }
+
     /** Conversa de aluno de outra pessoa: o dono com a trava "só os próprios alunos" não a vê, então não é avisado. */
     @Test
     void donoQueNaoVeAConversaNaoEAvisado() throws Exception {
@@ -87,7 +108,7 @@ class PushDeConversaIntegrationTest extends AbstractIntegrationTest {
                 "telefone", telefone), 200).path("id").asString());
         JsonNode colega = membro(Set.of("ALUNO_LER"), false);
         jdbc.update("update aluno set responsavel_id = ?::uuid where id = ?", colega.path("usuario").path("id").asString(), aluno);
-        String perfil = perfil(Set.of("WHATSAPP_CONVERSAS_VER"), true);
+        String perfil = perfil(Set.of("ALUNO_LER", "WHATSAPP_CONVERSAS_VER"), true);
         jdbc.update("update usuario set perfil_id = ?::uuid where id = ?::uuid", perfil, admin.path("usuario").path("id").asString());
 
         receber("55" + telefone.replaceAll("\\D", ""));

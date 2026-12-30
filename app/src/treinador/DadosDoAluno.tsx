@@ -39,6 +39,7 @@ import { LinhaDaInscricaoNaFicha } from './InscricaoNaFicha';
 import { copiarTexto } from './financeiro/comum';
 import { GrupoDoAlunoNaFicha } from './comunidade/GrupoDoAlunoNaFicha';
 import { ErroDepoisDosDados, FormAluno, TITULO_DAS_REDES } from './FormAluno';
+import { useAbrirNasMensagens } from './mensagens/abrirPeloCadastro';
 import { RedesDaFicha } from './RedesDaFicha';
 import type { CargaDosQuestionarios } from './questionarios/SeletorDeQuestionario';
 import { RegrasDoAlunoNaFicha } from './regras/RegrasDoAlunoNaFicha';
@@ -228,7 +229,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
             <Par rotulo="E-mail" valor={aluno.email} acoes={aluno.email?.trim() ? <BotoesDeContato tipo="email" valor={aluno.email} nome={aluno.nome} /> : undefined} />
             <Par rotulo="Telefone" valor={aluno.telefone} numerico
               nota={!aluno.temAcesso && !aluno.anonimizado ? NOTA_TELEFONE_SEM_ACESSO : undefined}
-              acoes={telefone ? <BotoesDeContato tipo="telefone" valor={telefone} nome={aluno.nome} comWhatsapp={!redes.whatsappNoCartao} /> : undefined} />
+              acoes={telefone ? <BotoesDeContato tipo="telefone" valor={telefone} nome={aluno.nome} comWhatsapp={!redes.whatsappNoCartao} alunoId={aluno.id} /> : undefined} />
             {sensivel ? <Par rotulo="Endereço" valor={enderecoParaLeitura(aluno.endereco)} /> : null}
             {aluno.anonimizado ? null : <LinhaDosAvisosNaFicha alunoId={aluno.id} />}
           </ListaDeDados>
@@ -236,7 +237,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
     ),
     redes: (estilo) => (
         <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={estilo}>
-          <RedesDaFicha linhas={redes.linhas} />
+          <RedesDaFicha linhas={redes.linhas} alunoId={aluno.id} />
         </Cartao>
     ),
     acompanhamento: (estilo) => (
@@ -344,12 +345,15 @@ function VerNoFinanceiro({ alunoId }: { alunoId: string }) {
  * outro país, `+595 981123456` abre `wa.me/595981123456`). Sem valor nada aparece; telefone
  * que não vira número de WhatsApp fica só com o copiar. Copiar avisa se o navegador recusou.
  */
-export function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {
+export function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true, alunoId }: {
   tipo: 'email' | 'telefone'; valor: string | null | undefined; nome: string;
   /** `false` com rede no cartão "Redes sociais": o WhatsApp mora numa linha dele. */
   comWhatsapp?: boolean;
+  /** Na ficha: com as Mensagens ligadas, o WhatsApp abre a conversa dentro do app. */
+  alunoId?: string;
 }) {
   const { avisar } = useAviso();
+  const nasMensagens = useAbrirNasMensagens();
   const texto = valor?.trim();
   if (!texto) return null;
   const oQue = tipo === 'email' ? 'E-mail' : 'Telefone';
@@ -357,12 +361,13 @@ export function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {
   const copiar = () => {
     void copiarTexto(texto).then((ok) => avisar(ok ? `${oQue} copiado.` : 'Não foi possível copiar. Selecione e copie à mão.', ok ? 'sucesso' : 'perigo'));
   };
+  const fora = () => { void abrirLinkExterno(whatsapp!).then((ok) => { if (!ok) avisar('Não foi possível abrir o WhatsApp. Copie o telefone e chame pelo aplicativo.', 'perigo'); }); };
   return (
     <View style={estilos.botoes}>
       <IconeBotao Icone={Copy} moldura compacto rotulo={`Copiar ${oQue.toLowerCase()} de ${nome}`} aoTocar={copiar} />
       {whatsapp ? (
         <IconeBotao Icone={IconeWhatsApp} moldura compacto rotulo={`Abrir WhatsApp de ${nome}`}
-          aoTocar={() => { void abrirLinkExterno(whatsapp).then((ok) => { if (!ok) avisar('Não foi possível abrir o WhatsApp. Copie o telefone e chame pelo aplicativo.', 'perigo'); }); }} />
+          aoTocar={alunoId && nasMensagens ? () => nasMensagens({ cadastro: { alunoId }, fora }) : fora} />
       ) : null}
     </View>
   );
