@@ -126,7 +126,8 @@ class AvisoDePrivacidadeDaIaTest {
                 .contains("Nosso servidor faz a busca com termos fixos, uma vez por dia, sem enviar dado seu nem dos seus alunos.",
                         "o que guardamos é apagado em até 7 dias",
                         "http://www.google.com/policies/privacy",
-                        "vai ao provedor de IA para ser lido e não é guardado. De uma notícia, o provedor recebe o endereço, sem os parâmetros, para buscá-la.");
+                        "vai ao provedor de IA para ser lido e não fica guardado no Overtraining. De uma notícia, o provedor recebe o endereço, sem os parâmetros, para buscá-la.",
+                        "**Seus posts.** Em \"Ensinar com os seus posts\", as legendas e os prints que você envia vão ao provedor de IA para serem lidos e não ficam guardados no Overtraining. Guardamos só o que você confirmar em \"Usar nos meus posts\".");
         assertThat(texto("TERMO_USO").replaceAll("\\s+", " "))
                 .contains("Publicar apenas o que o aluno autorizou, manter verdadeiras as informações da página, não criar avaliações em nome de alunos fictícios e não pôr contato ou documento nos textos.",
                         "Ao usar essa seção, você concorda com os Termos de Serviço do YouTube: https://www.youtube.com/t/terms");

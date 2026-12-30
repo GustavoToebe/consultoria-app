@@ -189,8 +189,11 @@ termos fixos, uma vez por dia, sem enviar dado seu nem dos seus alunos. O títul
 ao provedor de IA para escrevermos a análise, e o que guardamos é apagado em até 7 dias. Ao tocar em "Ver o original"
 você vai ao YouTube, onde vale a Política de Privacidade do Google: http://www.google.com/policies/privacy
 
-**Print e link de referência.** O print enviado em "Trazer um link ou print" vai ao provedor de IA para ser lido e não é
-guardado. De uma notícia, o provedor recebe o endereço, sem os parâmetros, para buscá-la.
+**Print e link de referência.** O print enviado em "Trazer um link ou print" vai ao provedor de IA para ser lido e não fica
+guardado no Overtraining. De uma notícia, o provedor recebe o endereço, sem os parâmetros, para buscá-la.
+
+**Seus posts.** Em "Ensinar com os seus posts", as legendas e os prints que você envia vão ao provedor de IA para serem
+lidos e não ficam guardados no Overtraining. Guardamos só o que você confirmar em "Usar nos meus posts".
 
 ## 6. Onde os dados ficam
 Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência internacional de dados, feita com as

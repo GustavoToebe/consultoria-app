@@ -23,6 +23,9 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
 - [ ] 7. "Em alta" e "Trazer um link ou print" — commit/run: —
 - [ ] 8. O Over aprende com os posts do treinador — commit/run: —
 
+**Aviso de privacidade (30/12/2026):** os textos das partes 7 ("Print e link de referência") e 8 ("Seus posts") só publicam juntos,
+quando o Gustavo aprovar o da parte 7. Os dois estão no aviso da branch `vitrines-publicas`, na versão 2026-12-30.
+
 ## Fora do escopo
 - "Conectar o Instagram" (parte 8): depende da liberação da Meta e não aparece na tela.
 

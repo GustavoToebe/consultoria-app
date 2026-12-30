@@ -172,7 +172,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
-| Vitrines: página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V631 a V635) | [pagina-da-consultoria.md](pagina-da-consultoria.md) | branch `vitrines-publicas` | Em andamento: servidor, telas e textos aprovados (30/12) prontos; falta publicar | 30/12 |
+| Vitrines: página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V631 a V635) | [pagina-da-consultoria.md](pagina-da-consultoria.md) | branch `vitrines-publicas` | Em andamento: servidor, telas e textos aprovados (30/12) prontos; publicar espera o Gustavo aprovar o texto da parte 7 dos Posts ([posts](posts-materiais-e-estilos.md)) | 30/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador` | Em andamento | 28/12/2026 |
 | Mensagens: o WhatsApp do treinador dentro do app (conversas, conexão própria, conversas antigas), em 7 PRs, com a chave desligada | [whatsapp-conversas.md](whatsapp-conversas.md) | branch `mensagens-servidor` | PR 1 (servidor: chave, banco e conexão) escrito, testes da área verdes; falta revisão separada (migration, tenant, webhook) e a fila de lotes | 29/12/2026 |
