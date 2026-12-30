@@ -921,6 +921,11 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         return api.get("/alunos/" + aluno + "/contratacoes", admin, 200).get(0);
     }
 
+    /** Início nos dias 29 a 31 cai no fim de fevereiro e muda o dia da grade: estes cenários são sobre pausar e retomar. */
+    private static LocalDate semCorteDeFimDeMes(LocalDate dia) {
+        return dia.getDayOfMonth() > 28 ? dia.withDayOfMonth(28) : dia;
+    }
+
     private LocalDate ancoraDe(JsonNode contratacao) {
         return jdbc.queryForObject("select ancora from contratacao_aluno where id = ?::uuid", LocalDate.class,
                 contratacao.get("id").asString());
@@ -930,7 +935,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
     void retomarTrimestralPagoPulaParaOFimDoPeriodoPagoSemDuplicarNemCobrarOsMesesPausados() throws Exception {
         UUID aluno = aluno();
         // O cenário do treinador: início em 1/10, paga a 1ª, pausa em 15/10 e retoma em 1/11 (aqui: início há 31 dias).
-        LocalDate inicio = hoje.minusDays(31);
+        LocalDate inicio = semCorteDeFimDeMes(hoje.minusDays(31));
         LocalDate seguinte = inicio.plusMonths(3);
         JsonNode contratacao = contratar(aluno, plano("Plano trimestral da retomada", 30000, "TRIMESTRAL"), inicio, 10);
         // A 1ª já venceu: contratar gera a seguinte (aberta), sem esperar o pagamento.
@@ -996,7 +1001,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
     @Test
     void retomarSemAbertaComACanceladaOcupandoOPisoGeraAProximaDaGrade() throws Exception {
         UUID aluno = aluno();
-        LocalDate inicio = hoje.minusDays(31);
+        LocalDate inicio = semCorteDeFimDeMes(hoje.minusDays(31));
         LocalDate pulada = inicio.plusMonths(3);
         LocalDate seguinte = inicio.plusMonths(6);
         JsonNode contratacao = contratar(aluno, plano("Plano trimestral cancelado pausado", 30000, "TRIMESTRAL"), inicio, 10);
