@@ -33,8 +33,10 @@ function medir(raiz: HTMLElement, colunas: number): { fins: number[]; moveis: Pa
  * só empurra o que está embaixo. `parado` (editando): mantém o que já foi escolhido, sem medir (as seções saem das colunas);
  * se o arranjo de sempre fica numa coluna só na edição (`colunaUnica`), vale ele. Só na web: no aplicativo, o arranjo de sempre.
  */
-export function useColunasEquilibradas(raiz: RefObject<View | null>, arranjo: ColunaDaAbaDados[] | null, { alunoId, largura, vao, parado, aoAssentar }: {
+export function useColunasEquilibradas(raiz: RefObject<View | null>, arranjo: ColunaDaAbaDados[] | null, { alunoId, largura, vao, parado, medido, aoAssentar }: {
   alunoId: string; largura: number; vao: number; parado: boolean;
+  /** A aba já foi medida: separa o `arranjo` nulo de "ainda não sei" do de "é uma coluna só". */
+  medido: boolean;
   /** Avisa quando nenhuma peça vai mais trocar de coluna (quem rola até um bloco espera por isto). */
   aoAssentar?: (assentado: boolean) => void;
 }): ColunaDaAbaDados[] | null {
@@ -70,7 +72,7 @@ export function useColunasEquilibradas(raiz: RefObject<View | null>, arranjo: Co
     // `arranjo` e `lugar` são refeitos a cada desenho; o que muda neles está na `chave` e em `decidido`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parado, decidido, chave, quantas, vao, raiz]);
-  const assentado = !!arranjo && (Platform.OS !== 'web' || parado || quantas < 2 || decidido);
+  const assentado = medido && (Platform.OS !== 'web' || parado || quantas < 2 || decidido);
   // Ao sair da aba volta a `false`: a próxima visita não pode herdar o "assentado" da anterior.
   useEffect(() => { aoAssentar?.(assentado); return () => aoAssentar?.(false); }, [assentado, aoAssentar]);
   return arranjo ? comMoveisNoLugar(arranjo, parado && colunaUnica(arranjo, true) ? {} : lugar) : null;

@@ -54,7 +54,7 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco, aoAss
   const tem = (b: BlocoDaFicha) => blocos.includes(b);
   const lesoes = useLesoes(tem('lesoes') ? alunoId : null);
   const raiz = useRef<View>(null);
-  const arranjo = useColunasEquilibradas(raiz, faixa ? colunasDaAbaDados(faixa, largura, VAO, blocos) : null, { alunoId, largura, vao: VAO, parado: editando, aoAssentar });
+  const arranjo = useColunasEquilibradas(raiz, faixa ? colunasDaAbaDados(faixa, largura, VAO, blocos) : null, { alunoId, largura, vao: VAO, parado: editando, medido: !!faixa, aoAssentar });
   // Sem a medida da `Tela`, espera: montar numa coluna e remontar em duas buscaria tudo de novo.
   if (!faixa) return null;
   const maximo = larguraMaximaDasColunas(arranjo, VAO, faixa);
