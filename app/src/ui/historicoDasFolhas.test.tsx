@@ -135,6 +135,22 @@ describe('Folha no histórico do navegador (web)', () => {
   });
 });
 
+describe('folha que abre junto com a tela', () => {
+  it('fica na tela nova, mesmo registrada antes de a rota entrar no histórico: o voltar não pula uma tela a mais', () => {
+    const { montar, navegador, passar } = carregar(10);
+    montar(1); // o efeito da Folha corre antes de o expo-router empilhar a rota
+    navegador.janela.history.pushState({ id: 'nova' });
+    passar(0);
+    expect(navegador.atual()).toEqual({ id: 'nova', folhaNivel: 1 });
+    montar(0);
+    passar(5_000);
+    expect(navegador.atual()).toEqual({ id: 'nova' });
+    navegador.janela.history.go(-1);
+    passar(5_000);
+    expect(navegador.atual()).toEqual({ id: 'tela' });
+  });
+});
+
 describe('depoisDeFecharAsFolhas (navegar com o resultado de uma escolha feita na Folha)', () => {
   it('com a Folha fechando, só roda depois que a entrada dela voltou', () => {
     const { historico, navegador, montar, passar } = carregar(50);

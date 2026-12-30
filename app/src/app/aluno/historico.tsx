@@ -25,7 +25,6 @@ import {
 import { pesoDaDivisao, pesoDaSemana } from '../../dominio/colunasDoHistorico';
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { dataParaTela } from '../../dominio/formatos';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { chipsDoPeriodoDoHistorico } from '../../dominio/filtrosDosCartoes';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import {
@@ -70,6 +69,7 @@ import { BarraDosRegistros } from '../../aluno/historico/BarraDosRegistros';
 import { ColunasDoHistorico } from '../../aluno/historico/ColunasDoHistorico';
 import { RegistrosPorSemana } from '../../aluno/historico/RegistrosPorSemana';
 import { CorpoDoHistorico } from '../../aluno/historico/CorpoDoHistorico';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { useCarregar } from '../../ui/useCarregar';
 import { todasAsSessoes } from '../../dominio/semanasDoTreino';
@@ -89,6 +89,7 @@ import { todasAsSessoes } from '../../dominio/semanasDoTreino';
  * Progresso, ficam em uma. O Corpo (28/11) é a `CorpoDoHistorico`: Peso | Fotos e, embaixo, a Avaliação na largura toda.
  */
 export default function HistoricoAluno() {
+  const hoje = useHojeEmBrasilia(); // D4: o dia de Brasília, não o do fuso do aparelho
   const { registros, pacote, escolhida, falhas, tentarDeNovo, online } = useAluno();
   const emAbas = historicoEmAbas(Platform.OS === 'web', useWindowDimensions().width);
   const aba = abaDoHistorico(useLocalSearchParams<{ aba?: string }>().aba);
@@ -101,7 +102,6 @@ export default function HistoricoAluno() {
   const contato = useContatoDoPdf();
   // `null` = o padrão: a pasta em uso, se tem período; senão os últimos 30 dias.
   const [escolhido, setEscolhido] = useState<PeriodoDoHistorico | null>(null);
-  const hoje = hojeEmBrasilia(); // D4: o dia de Brasília, não o do fuso do aparelho
   // Plano em uso (o escolhido para consulta ou o vigente), como no seletor de plano. A pasta anterior é a de antes dela
   // na lista do aluno; as datas vão para a mesma rota de sempre. A busca espera a lista de pastas para não consultar duas vezes.
   const pastas = useCarregar(`pastas-aluno:${pacote?.pacote.geradoEm ?? ''}`, () => pastasDoAluno());
@@ -111,7 +111,7 @@ export default function HistoricoAluno() {
   const opcoesDoPeriodo = opcoesDePeriodo(pasta, anterior);
   const { de, ate } = intervaloDoPeriodo(periodo, hoje, pasta, anterior);
   const aguardandoPastas = pastas.carregando && !pastas.dados;
-  const historico = useCarregar(aguardandoPastas ? null : `hist:${de}:${ate}`, () => historicoAluno(de, ate));
+  const historico = useCarregar(aguardandoPastas ? null : `hist:${de}:${ate}`, () => historicoAluno(de, ate), { aoVoltar: true });
   const naoEnviados = registros.filter((r) => r.situacao !== 'ENVIADO' && r.concluida);
 
   // Nomes vêm do plano salvo (o registro guarda só os uids).

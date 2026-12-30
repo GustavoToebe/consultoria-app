@@ -262,9 +262,9 @@ export function LinhaDaSerie({
   };
   const marcar = () => {
     const gravar = marcarSerie(entrada);
-    // O ✓ no back-off sugerido leva a divisão exata que a faixa mostra, na máquina que a série já tiver.
-    const exata = pontos?.backoff && valores.cargaEhSugestao && !(montagemAtual && temAnilhas(montagemAtual)) ? pontos.backoff.exata : null;
-    const montagem = exata && montagemAtual ? { ...montagemAtual, esquerdo: exata.esquerdo, direito: exata.direito } : exata ?? montagemAtual;
+    // O ✓ no back-off sugerido leva a divisão que a faixa mostra, na máquina que a série já tiver.
+    const doBackoff = pontos?.backoff && valores.cargaEhSugestao && !(montagemAtual && temAnilhas(montagemAtual)) ? pontos.backoff.montagem : null;
+    const montagem = doBackoff && montagemAtual ? { ...montagemAtual, esquerdo: doBackoff.esquerdo, direito: doBackoff.direito } : doBackoff ?? montagemAtual;
     const comMontagem = gravar && { ...gravar, ...(extraAtual && { cargaExtra: extraAtual }), ...(montagem && { montagem }) };
     if (comMontagem) aoRegistrar(emPlacasNaLinha ? comPlacas(comMontagem, pesoDaLinha) : comMontagem);
     // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.
@@ -439,6 +439,7 @@ export function LinhaDaSerie({
               carga={{
                 podeExtra: mostraExtra, valor: valores.carga, digitada: valores.carga != null && !valores.cargaEhSugestao,
                 pesoDaPlacaKg: emPlacasNaLinha ? pesoDaLinha : null, extra: extraAtual,
+                fixaKg: !emPlacasNaLinha && s.carga?.modo === 'CARGA_FIXA' ? s.carga.valorKg ?? null : null,
               }}
               aoMudar={({ montagem, carga: nova }) => {
                 if (!nova) return mudar({ montagem });

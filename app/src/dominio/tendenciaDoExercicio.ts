@@ -247,5 +247,4 @@ export const COMO_LEMOS_O_PROGRESSO = [
   'A tendência compara o último dia com o primeiro do período. Com a mesma carga, fazer menos repetições é queda.',
   'Diferença de até 2% entre cargas diferentes conta como estável.',
   'Sem carga (peso do corpo), valem as repetições.',
-  'Cada posição da alavanca do aparelho só se compara com ela mesma. A lista mostra a usada por último.',
 ] as const;

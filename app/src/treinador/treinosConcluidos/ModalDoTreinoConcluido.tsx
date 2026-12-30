@@ -31,6 +31,7 @@ import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { fundoPintado } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
+import { TextoDoAparelho } from '../../ui/TextoDoAparelho';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { SeloDaSerieNaTela } from './SeloDaSerieNaTela';
 import { pesosDasPlacas } from '../placasNaFicha';
@@ -309,7 +310,7 @@ function CartaoDoExercicio({ exercicio: e, recorde, corDoRecorde }: { exercicio:
       {selos.length ? <View style={estilos.selos}>{selos.map((s) => <SeloDaSerieNaTela key={s.chave} selo={s} />)}</View> : null}
       {pesos ? <Texto variante="pequeno" style={TABULAR}>Em placas: {pesos}</Texto> : null}
       {extras ? <Texto variante="pequeno" style={TABULAR}>Carga extra: {extras}</Texto> : null}
-      {aparelhos ? <Texto variante="pequeno" style={TABULAR}>Aparelho: {aparelhos}</Texto> : null}
+      {aparelhos ? <TextoDoAparelho style={TABULAR} texto={aparelhos} /> : null}
       {e.nota ? (
         e.nota.texto ? <BlocoDoAluno rotulo={ROTULO_DA_NOTA} texto={e.nota.texto} /> : (
           <View style={estilos.semTexto}>

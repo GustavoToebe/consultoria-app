@@ -28,6 +28,11 @@ const PLANOS: PlanoAssinavel[] = [
     funcionalidades: ['PDF', 'MOBILIDADE', 'EQUIPE'] },
 ];
 
+const RESUMO = { alunos: 8, equipe: 1, treinos: 14, dietas: 6 };
+const TITULO_DO_FIM = 'Seu teste acabou. Tudo que você montou está guardado.';
+/** Último dia do teste: 20/12. */
+const PRAZO_ZERADO = { terminaEm: '2026-12-21T03:00:00Z', servidorEm: '2026-12-22T12:00:00Z' };
+
 const ADMINISTRADOR = {
   perfil: { id: 'p-adm', nome: 'Administrador', acessoTotal: true }, permissoes: [...PERMISSOES_TREINADOR, 'CONTA_LER'], pagamentosHabilitados: true, overtrainingPayHabilitado: true,
 };
@@ -58,7 +63,7 @@ function contaEmTeste(cobrancas: MinhaConta['cobrancas'] = []): MinhaConta & { p
 
 /** Administrador com o teste encerrado: `/eu` com `bloqueio` enquanto `estado.bloqueado`; Minha conta 404 por padrão (sem contratação). */
 async function abrirBloqueado(page: Page, extras: RespostasApi = {}, estado = { bloqueado: true }) {
-  const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: false } });
+  const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, prazoTeste: PRAZO_ZERADO, bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: false } });
   const euBloqueado = (base['GET /eu'] as { corpo: Record<string, unknown> }).corpo;
   const euLivre = { ...euBloqueado };
   delete euLivre.bloqueio;
@@ -68,10 +73,141 @@ async function abrirBloqueado(page: Page, extras: RespostasApi = {}, estado = { 
     'GET /minha-conta': erroApi(404, 'Os dados da conta ainda não estão disponíveis.', 'CONTA_NAO_ENCONTRADA'),
     'GET /minha-conta/consumo': erroApi(404, 'Os dados da conta ainda não estão disponíveis.', 'CONTA_NAO_ENCONTRADA'),
     'GET /minha-conta/planos': { corpo: PLANOS },
+    'GET /minha-conta/resumo': { corpo: RESUMO },
     ...extras,
   });
   return api;
 }
+
+/** Os três planos, com o menor que comporta os 8 alunos já escolhido. */
+async function conferirPlanos(page: Page) {
+  for (const preco of ['R$ 59,90 por mês', 'R$ 79,90 por mês', 'R$ 189,90 por mês']) {
+    await expect(page.getByText(preco, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole('radio', { name: 'Starter' })).toBeChecked();
+  await expect(page.getByText('Atende os seus 8 alunos')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Contratar Starter pelo WhatsApp' })).toBeVisible();
+}
+
+async function guardarAbertos(page: Page) {
+  await page.addInitScript(() => {
+    (window as unknown as { __abertos: string[] }).__abertos = [];
+    window.open = ((url?: string | URL) => { (window as unknown as { __abertos: string[] }).__abertos.push(String(url)); return null; }) as typeof window.open;
+  });
+}
+
+/** O texto da mensagem do último WhatsApp aberto, com o espaço do "R$" normalizado. */
+async function mensagemAberta(page: Page) {
+  const abertos = await page.evaluate(() => (window as unknown as { __abertos: string[] }).__abertos);
+  return new URL(abertos.at(-1) ?? 'https://vazio.test').searchParams.get('text')?.replace(/\u00a0/g, ' ');
+}
+
+test('fim do teste: escolhe o plano pelo teclado e o WhatsApp sai com o plano e o prazo', async ({ page }) => {
+  test.skip(ONLINE);
+  await guardarAbertos(page);
+  const api = await abrirBloqueado(page);
+  await page.goto('/treinador/alunos');
+  await page.getByRole('radio', { name: 'Starter' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Premium' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Premium' })).toBeFocused();
+  // O selo continua no recomendado.
+  await expect(page.getByText('Atende os seus 8 alunos')).toBeVisible();
+  await page.getByRole('button', { name: 'Contratar Premium pelo WhatsApp' }).click();
+  await expect.poll(() => mensagemAberta(page))
+    .toMatch(/^Oi! Quero assinar o plano Premium \(R\$ 79,90 por mês\) para .+\. Meu teste terminou em 20\/12\.$/);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('teste em curso: a mensagem de Assinatura e faturas diz até quando vai', async ({ page }) => {
+  test.skip(ONLINE);
+  await guardarAbertos(page);
+  await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { ...ADMINISTRADOR, prazoTeste: { terminaEm: '2026-12-22T03:00:00Z', servidorEm: '2026-12-19T12:00:00Z' } })),
+    'GET /minha-conta': { corpo: contaEmTeste() },
+    'GET /minha-conta/consumo': erroApi(404, 'Sem consumo.', 'CONTA_NAO_ENCONTRADA'),
+    'GET /minha-conta/resumo': { corpo: RESUMO },
+  });
+  await page.goto('/treinador/minha-conta');
+  await page.getByRole('button', { name: 'Contratar Starter pelo WhatsApp' }).click();
+  await expect.poll(() => mensagemAberta(page)).toMatch(/Meu teste vai até 21\/12\.$/);
+});
+
+test('fim do teste: quem tem CONTA_LER sem ser administrador vê os números e os planos', async ({ page }) => {
+  test.skip(ONLINE);
+  const base = await sessao(page, TREINADOR, {
+    ...ADMINISTRADOR, perfil: { id: 'p-fin', nome: 'Financeiro', acessoTotal: false }, prazoTeste: PRAZO_ZERADO,
+    bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: false },
+  });
+  const api = await simularApi(page, { ...base, 'GET /minha-conta/resumo': { corpo: RESUMO } });
+  await page.goto('/treinador/alunos');
+  await expect(page.getByRole('heading', { level: 1, name: TITULO_DO_FIM })).toBeVisible();
+  await conferirPlanos(page);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+test('fim do teste: sem a contagem, a tela aparece sem números, selo nem plano escolhido', async ({ page }) => {
+  test.skip(ONLINE);
+  await abrirBloqueado(page, { 'GET /minha-conta/resumo': erroApi(500, 'Inesperado.') });
+  await page.goto('/treinador/alunos');
+  await expect(page.getByRole('heading', { level: 1, name: TITULO_DO_FIM })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Contratar pelo WhatsApp' })).toBeVisible();
+  await expect(page.getByLabel(/^(Alunos|Treinos|Dietas):/)).toHaveCount(0);
+  await expect(page.getByText(/^Atende /)).toHaveCount(0);
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+});
+
+/** Administrador em teste com o app aberto; `acabar()` faz o `/eu` passar a vir bloqueado. */
+async function abrirEmTeste(page: Page, restamSegundos: number, extras: RespostasApi = {}) {
+  const servidorEm = new Date(Date.parse('2026-12-22T03:00:00Z') - restamSegundos * 1000).toISOString();
+  const base = await sessao(page, TREINADOR, {
+    ...ADMINISTRADOR, permissoes: [...new Set([...ADMINISTRADOR.permissoes, 'ALUNO_LER', 'ALUNO_CRIAR'])],
+    prazoTeste: { terminaEm: '2026-12-22T03:00:00Z', servidorEm },
+  });
+  const eu = (base['GET /eu'] as { corpo: Record<string, unknown> }).corpo;
+  const estado = { acabou: false };
+  const api = await simularApi(page, {
+    ...base,
+    'GET /eu': (_p, route) => json(route, estado.acabou ? { ...eu, bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: false } } : eu),
+    'GET /alunos': { corpo: { itens: [], total: 0, pagina: 0, tamanho: 20 } },
+    ...extras,
+  });
+  return { api, acabar: () => { estado.acabou = true; } };
+}
+
+test('o prazo zera com um formulário aberto: o digitado fica até a pessoa continuar', async ({ page }) => {
+  const { acabar } = await abrirEmTeste(page, 6);
+  await page.goto('/treinador/alunos/novo');
+  const nome = page.getByLabel('Nome', { exact: false }).first();
+  await nome.fill('Aluno Fictício Digitando');
+  acabar();
+  const aviso = page.getByRole('alert').filter({ hasText: 'Seu teste acabou.' });
+  await expect(aviso).toBeVisible({ timeout: 20_000 });
+  await expect(nome).toHaveValue('Aluno Fictício Digitando');
+  await aviso.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: TITULO_DO_FIM })).toBeVisible();
+});
+
+test('o bloqueio chega numa resposta: avisa, mantém o digitado e a próxima navegação leva à tela do fim', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let acabar = () => {};
+  const mensagem = 'O período de teste terminou. Assine um plano em Minha conta para continuar.';
+  const aberto = await abrirEmTeste(page, 3 * 86_400, {
+    'GET /alunos': (pedido, route) => {
+      if (!pedido.busca.get('busca')) return json(route, { itens: [], total: 0, pagina: 0, tamanho: 20 });
+      acabar();
+      return json(route, erroApi(403, mensagem, 'ACESSO_BLOQUEADO', [{ field: 'TESTE_ENCERRADO', message: mensagem }]).corpo, 403);
+    },
+  });
+  acabar = aberto.acabar;
+  await page.goto('/treinador/alunos');
+  const busca = page.getByRole('textbox').first();
+  await busca.fill('texto digitado');
+  await expect(page.getByRole('alert').filter({ hasText: 'Seu teste acabou.' })).toBeVisible();
+  await expect(busca).toHaveValue('texto digitado');
+  await page.getByRole('link', { name: 'Início' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: TITULO_DO_FIM })).toBeVisible();
+});
 
 for (const largura of LARGURAS) {
   test(`teste já usado ${largura}px: a tela diz e oferece o WhatsApp da equipe com a mensagem pronta`, async ({ page }) => {
@@ -94,38 +230,42 @@ for (const largura of LARGURAS) {
 }
 
 for (const tema of TEMAS) {
-  for (const largura of LARGURAS) {
+  for (const largura of [...LARGURAS, 1440, 1920]) {
     test(`(a) ${tema} ${largura}px: Administrador com o teste encerrado vê a tela cheia e chega à assinatura`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 900 });
       await definirTema(page, tema);
       const api = await abrirBloqueado(page);
       await page.goto('/treinador/alunos');
 
-      await expect(page.getByRole('heading', { level: 1, name: 'Seu teste acabou' })).toBeVisible();
-      await expect(page.getByText('Seus alunos e dados continuam guardados.', { exact: false })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Escolher um plano' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: TITULO_DO_FIM })).toBeVisible();
+      await expect(page.getByText('Escolha um plano para voltar de onde parou.')).toBeVisible();
+      for (const numero of ['Alunos: 8', 'Treinos: 14', 'Dietas: 6']) await expect(page.getByLabel(numero)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Falar com o suporte' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
-      // Sem menu e sem valor nenhum na tela de bloqueio.
+      // Sem menu.
       await expect(page.getByRole('link', { name: 'Alunos' })).toHaveCount(0);
-      await expect(page.getByText(/R\$/)).toHaveCount(0);
+      if (ONLINE) {
+        await expect(page.getByRole('button', { name: 'Escolher um plano' })).toBeVisible();
+        await expect(page.getByText(/R\$/)).toHaveCount(0);
+      } else {
+        await conferirPlanos(page);
+      }
       await semRolagemHorizontal(page);
       await page.screenshot({ path: `${PASTA}/bloqueio-${tema.toLowerCase()}-${largura}.png`, fullPage: true });
 
-      await page.getByRole('button', { name: 'Escolher um plano' }).click();
+      if (ONLINE) await page.getByRole('button', { name: 'Escolher um plano' }).click();
+      else {
+        await page.getByRole('button', { name: 'Teste grátis terminou' }).click();
+        await page.getByRole('button', { name: 'Escolher plano', exact: true }).click();
+      }
       await expect(page).toHaveURL(/\/treinador\/minha-conta$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Assinatura e faturas' })).toBeVisible();
       if (ONLINE) {
         await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toBeVisible();
       } else {
         await expect(page.getByText('Free', { exact: true })).toBeVisible();
-        await expect(page.getByText('R$ 59,90 por mês', { exact: true })).toBeVisible();
-        await expect(page.getByText('R$ 79,90 por mês', { exact: true })).toBeVisible();
-        await expect(page.getByText('R$ 189,90 por mês', { exact: true })).toBeVisible();
-        await expect(page.getByText('Até 30 alunos · Até 2 pessoas na equipe', { exact: true })).toBeVisible();
-        await expect(page.getByText('Até 50 alunos · Até 5 pessoas na equipe', { exact: true })).toBeVisible();
-        await expect(page.getByText(/A cobrança por aluno ainda não é aplicada/)).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Contratar pelo WhatsApp' })).toBeVisible();
+        await conferirPlanos(page);
+        await expect(page.getByText('Hoje não há cobrança por aluno. Isso muda quando o Overtraining Pay ficar pronto.')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toHaveCount(0);
       }
       await semRolagemHorizontal(page);
@@ -133,7 +273,7 @@ for (const tema of TEMAS) {
 
       // O voltar da Minha conta leva de volta à tela de bloqueio.
       await page.getByRole('button', { name: 'Voltar' }).first().click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Seu teste acabou' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: TITULO_DO_FIM })).toBeVisible();
 
       // Só rotas da lista do teste encerrado: nada do menu (painel, interessados, novidades) foi chamado.
       const fora = api.pedidos.map((p) => p.caminho).filter((c) => !LIBERADAS.test(c));
@@ -232,7 +372,7 @@ for (const largura of LARGURAS) {
 
     // O `/eu` sem bloqueio devolve o app inteiro e avisa.
     await expect(page.getByText('O acesso da consultoria está liberado.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('heading', { level: 1, name: 'Seu teste acabou' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: TITULO_DO_FIM })).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
   });
 

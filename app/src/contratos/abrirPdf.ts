@@ -1,5 +1,6 @@
 import * as Sharing from 'expo-sharing';
 
+import { bytesDoBlob } from '../api/bytesDoBlob';
 import { novoArquivoTemporario } from '../offline/arquivosTemporarios';
 import { ErroDoPdf } from './erroDoPdf';
 
@@ -14,7 +15,7 @@ export const VERBO_DO_PDF = 'Abra';
 export async function abrirPdf(baixar: () => Promise<Blob>): Promise<void> {
   const blob = await baixar();
   const arquivo = novoArquivoTemporario('contrato.pdf');
-  arquivo.write(new Uint8Array(await blob.arrayBuffer()));
+  arquivo.write(new Uint8Array(await bytesDoBlob(blob)));
   if (!(await Sharing.isAvailableAsync())) throw new ErroDoPdf('Este aparelho não consegue abrir o PDF.');
   await Sharing.shareAsync(arquivo.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Contrato' });
 }

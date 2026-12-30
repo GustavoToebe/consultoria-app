@@ -8,7 +8,7 @@ publico: aluno
 area: Treino
 para: []
 status: publicado
-resumo: "Na máquina com três pontos de anilha, veja a divisão que o treinador pediu, ponha o peso de um lado e o app soma os dois. No back-off, o peso de cada ponto já vem calculado."
+resumo: "Na máquina com três pontos de anilha, veja o que o treinador pediu em cada ponto, digite o peso de um lado e o app soma os dois. No back-off, o peso de cada ponto já vem sugerido."
 link: /aluno
 prs: [588]
 ---

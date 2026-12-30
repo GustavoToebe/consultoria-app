@@ -18,6 +18,7 @@ import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
 import { Texto } from '../ui/Texto';
+import { TextoDoAparelho } from '../ui/TextoDoAparelho';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { BlocoDaDivisao } from './BlocoDaDivisao';
 
@@ -141,7 +142,7 @@ function SessaoNoDia({ sessao, nome, letra }: { sessao: SessaoDoDia; nome: strin
             <Texto numerico style={estilos.nomeDoExercicio}>{e.nome}</Texto>
             <Texto numerico variante="suave">{e.series.map((s) => textoDaSerieFeita(s, unidade)).join(' · ')}</Texto>
             {volume ? <Texto numerico variante="pequeno">{volume}</Texto> : null}
-            {aparelhos ? <Texto numerico variante="pequeno">Aparelho: {aparelhos}</Texto> : null}
+            {aparelhos ? <TextoDoAparelho numerico texto={aparelhos} /> : null}
           </View>
         );
       })}

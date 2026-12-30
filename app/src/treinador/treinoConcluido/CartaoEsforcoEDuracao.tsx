@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import { sessoesConcluidasDoAlunoParaTreinador } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { marcasDeMinutos } from '../../dominio/grafico';
 import { corDaLetra, letraDaDivisaoNoHistorico, letrasDasDivisoes } from '../../dominio/historicoDoAluno';
 import { buscarNoPeriodo, chaveDoPeriodo, dataNaTabela, periodoAnterior, type Periodo } from '../../dominio/periodoDaEvolucao';
@@ -48,10 +48,10 @@ export function CartaoEsforcoEDuracao({ alunoId, periodo, aoVerTudo, esticar }: 
   /** O último de uma pilha da Evolução da ficha cresce até a base da mais alta (09/12). */
   esticar?: boolean;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { preferencias, identificacao, cores, fatorTexto } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
   const [todas, setTodas] = useState(false);
-  const hoje = hojeEmBrasilia();
   const buscar = (p: Periodo) => buscarNoPeriodo(p, (de, ate) => sessoesConcluidasDoAlunoParaTreinador(alunoId, de, ate).then((r) => r.sessoes));
   const { dados, erro, recarregar } = useCarregarDaFicha(`esforco-duracao:${alunoId}:${chaveDoPeriodo(periodo)}`, () => buscar(periodo));
   // Só para a frase da comparação: sem ele (ou se falhar), a média fica sozinha.

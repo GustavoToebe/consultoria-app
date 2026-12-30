@@ -4,7 +4,7 @@ name: Desktop (testar e publicar)
 # - Pull request que mexe em desktop/: testes e clippy, sem nenhum segredo.
 # - Publicar (só manual, na main, com aprovação no environment `desktop-release`): compila, assina e aponta o canal piloto.
 #   O macOS (input `macos`) sai com assinatura ad-hoc, sem conta da Apple, e só no piloto.
-# - Promover (idem): copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar e sem o macOS.
+# - Promover (idem): copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar, com o macOS quando o piloto o levou.
 # - Testar a chave (idem): assina um arquivo de teste e confere com a chave pública; não compila nem publica.
 # Como publicar, segredos e redirecionamentos do proxy: desktop/README.md.
 on:

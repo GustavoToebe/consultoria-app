@@ -29,8 +29,8 @@ class FerramentasDeTreinoTest {
     private final ExercicioRepository exercicios = mock(ExercicioRepository.class);
     private final List<FerramentaDoAgente> ferramentas = new FerramentasDeTreino(previas, exercicios).ferramentas();
     private final ObjectNode raiz = (ObjectNode) JsonMapper.builder().build().readTree("""
-            {"sessoes":[{"uid":"s","exercicios":[{"uid":"e","modalidade":"MAQUINA","perfilDeResistencia":{"alavanca":"3"},
-              "series":[{"uid":"a","perfilDeResistencia":{"alavanca":"2"}}]}]}]}""");
+            {"sessoes":[{"uid":"s","exercicios":[{"uid":"e","modalidade":"MAQUINA","perfilDeResistencia":{"recado":"do exercício"},
+              "series":[{"uid":"a","perfilDeResistencia":{"recado":"da série"}}]}]}]}""");
 
     @BeforeEach
     void preparar() {
@@ -60,9 +60,9 @@ class FerramentasDeTreinoTest {
     void acrescentarSeriesMantemOPerfil() {
         executar("ajustar_series_exercicio", Dados.objeto().put("exercicioUid", "e").put("acrescentarSeries", 1));
 
-        assertThat(exercicio().path("perfilDeResistencia").path("alavanca").asString()).isEqualTo("3");
+        assertThat(exercicio().path("perfilDeResistencia").path("recado").asString()).isEqualTo("do exercício");
         assertThat(exercicio().path("series")).hasSize(2)
-                .allSatisfy(s -> assertThat(s.path("perfilDeResistencia").path("alavanca").asString()).isEqualTo("2"));
+                .allSatisfy(s -> assertThat(s.path("perfilDeResistencia").path("recado").asString()).isEqualTo("da série"));
     }
 
     @Test

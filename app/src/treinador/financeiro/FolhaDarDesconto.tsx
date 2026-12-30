@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CobrancaResponse, DescontoRequest, PreviaDoDesconto } from '../../api/financeiroTipos';
 import { darDesconto, previaDoDesconto } from '../../api/rotas';
 import {
   ATRASO_DA_PREVIA_MS, avisoDoDescontoDado, chaveDoDesconto, descontoDigitado, LIMITE_DO_MOTIVO_DO_AJUSTE, linhasDaPrevia, motivoParaEnvio,
   OPCOES_DO_MODO, textoDaPrevia, traduzirErroDoAjuste, type ErroDoAjuste, type ModoDoDesconto,
 } from '../../dominio/ajusteDeCobranca';
-import { hojeEmBrasilia, referenciaDaCobranca, resumoDaCobranca } from '../../dominio/financeiro';
+import { referenciaDaCobranca, resumoDaCobranca } from '../../dominio/financeiro';
 import { mascaraDeNumero } from '../../dominio/formatos';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -39,6 +40,7 @@ export function FolhaDarDesconto({ cobranca, aoCancelar, aoFechar, aoMudar }: {
   aoFechar: () => void;
   aoMudar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const [modo, setModo] = useState<ModoDoDesconto>('VALOR');
   const [texto, setTexto] = useState('');
@@ -56,7 +58,6 @@ export function FolhaDarDesconto({ cobranca, aoCancelar, aoFechar, aoMudar }: {
   const refMotivo = useRef<TextInput>(null);
   useEffect(() => () => { if (relogio.current) clearTimeout(relogio.current); }, []);
 
-  const hoje = hojeEmBrasilia();
   const digitado = descontoDigitado(modo, texto);
   const chave = digitado.corpo ? chaveDoDesconto(digitado.corpo) : null;
   const atual = resultado && resultado.chave === chave ? resultado : null;

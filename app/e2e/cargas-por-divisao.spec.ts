@@ -142,10 +142,10 @@ test('treinador vê no "Por divisão" e no "Por dia" o peso de cada ponto com o 
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=planos`);
   await page.getByText('Pasta de outubro').click();
   await page.getByRole('button', { name: 'Registros e cargas, recolhido' }).click();
-  const texto = page.getByText(/^Aparelho: Máquina 1 · 30.kg por lado \(Alavanca 1: 20.kg · Alavanca 2: 10.kg\) • 60.kg de anilhas$/);
+  const texto = page.getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/);
   await expect(texto).toBeVisible();
   expect(await texto.evaluate((n) => n.scrollWidth <= n.clientWidth + 1)).toBe(true);
   await page.getByRole('tab', { name: 'Por dia' }).click();
-  await expect(page.getByText(/^Aparelho: Máquina 1 · 30.kg por lado \(Alavanca 1: 20.kg · Alavanca 2: 10.kg\) • 60.kg de anilhas$/)).toBeVisible();
+  await expect(page.getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });

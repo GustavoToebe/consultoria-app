@@ -2,8 +2,8 @@ import { Cake, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type PointerEvent } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { LayoutDeEnvio } from '../../api/layouts';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { COR_DOS_ANIVERSARIOS, fundoDoBloco } from '../../dominio/agendaItem';
 import { limiteDoCartaoDeAniversarios, linkDeParabensNoWhatsApp, MOTIVO_SEM_TELEFONE_PARA_PARABENS, quandoDoAniversario } from '../../dominio/aniversariosDoInicio';
 import type { Aniversariante } from '../../dominio/aniversariosDosAlunos';
@@ -37,7 +37,7 @@ export type ItemDoAniversario = Aniversariante<{ alunoId: string; nome: string; 
  * antes da seta, abre só o WhatsApp com a mensagem pronta (sem telefone, desabilitado com o motivo). Nunca a idade nem o ano (D1 de
  * `docs/planos/aniversarios.md`). Sem ninguém na janela, uma linha diz isso. A altura é a do conteúdo (`BlocoDoPainel`).
  */
-export function BlocoAniversarios({ aniversariantes, tamanho, dias, aoAbrirFicha, hoje = hojeEmBrasilia(), consultoriaNome }: {
+export function BlocoAniversarios({ aniversariantes, tamanho, dias, aoAbrirFicha, hoje: hojeDado, consultoriaNome }: {
   aniversariantes: readonly ItemDoAniversario[];
   tamanho: TamanhoDoBloco;
   dias: number;
@@ -46,6 +46,8 @@ export function BlocoAniversarios({ aniversariantes, tamanho, dias, aoAbrirFicha
   hoje?: string;
   consultoriaNome?: string | null;
 }) {
+  const hojeDoRelogio = useHojeEmBrasilia();
+  const hoje = hojeDado ?? hojeDoRelogio;
   const [folhaAberta, setFolhaAberta] = useState(false);
   const { padrao: layoutPadrao, carregando = false } = useLayoutsAtivos('ANIVERSARIO', 'WHATSAPP', aniversariantes.length > 0);
   if (!aniversariantes.length) return <Texto variante="suave">{fraseSemAniversarios(dias)}</Texto>;

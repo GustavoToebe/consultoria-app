@@ -18,8 +18,20 @@ public final class AparelhoDtos {
     private AparelhoDtos() {
     }
 
-    /** O que se sincroniza e se compara: apelido, últimos ajustes, posições da alavanca e arquivamento. */
-    public record CadastroDoAparelho(String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis, boolean arquivado) {
+    /** Uma placa da pilha: o peso em kg e o número escrito nela, na unidade da máquina. */
+    public record PlacaDaPilha(Double kg, Double escrito) {
+    }
+
+    /** As placas da máquina de pino, de cima para baixo. {@code unidade}: a escrita nelas ({@code kg} ou {@code lb}). */
+    public record PesosDaMaquina(String unidade, List<PlacaDaPilha> placas) {
+    }
+
+    /**
+     * O que se sincroniza e se compara: apelido, últimos ajustes, posições do seletor, arquivamento e os pesos da pilha
+     * (nulos = a máquina não tem pesos informados).
+     */
+    public record CadastroDoAparelho(String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis, boolean arquivado,
+                                     PesosDaMaquina pesos) {
     }
 
     /** A montagem da série mais recente (pela data do treino, depois pelo horário do celular) de um exercício neste aparelho. */
@@ -28,12 +40,15 @@ public final class AparelhoDtos {
 
     /** {@code ultimas}: por exercício da biblioteca; vêm só no {@code GET} (na resposta do envio, vazias). */
     public record Aparelho(String id, int versao, String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis,
-                           boolean arquivado, Map<UUID, UltimaMontagem> ultimas) {
+                           boolean arquivado, PesosDaMaquina pesos, Map<UUID, UltimaMontagem> ultimas) {
     }
 
-    /** {@code versaoBase}: a versão do servidor sobre a qual o celular editou (0 = criado no celular). */
+    /**
+     * {@code versaoBase}: a versão do servidor sobre a qual o celular editou (0 = criado no celular). {@code pesos} ausente mantém
+     * os gravados: o app anterior não os conhece.
+     */
     public record EdicaoDoAparelho(String id, int versaoBase, String apelido, List<AjusteDoAparelho> ajustes,
-                                   List<PerfilDeResistencia> perfis, boolean arquivado) {
+                                   List<PerfilDeResistencia> perfis, boolean arquivado, PesosDaMaquina pesos) {
     }
 
     public record EdicoesDeAparelhos(@NotNull @Size(max = 100) List<@NotNull EdicaoDoAparelho> aparelhos) {

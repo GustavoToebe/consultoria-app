@@ -1,141 +1,143 @@
-import { useState } from 'react';
+import { Plus } from 'lucide-react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { configuracaoDaReserva, salvarDisponibilidade, type Disponibilidade } from '../../api/reserva';
-import {
-  DIAS_DA_SEMANA, excecaoDigitada, FUSOS_DO_BRASIL, janelasDosTextos, rotuloDoFuso, textoDaExcecao, textosDasJanelas,
-} from '../../dominio/reservaOnline';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { useAviso } from '../../ui/Aviso';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { Abas } from '../../ui/Abas';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
-import { Campo } from '../../ui/Campo';
-import { CampoData } from '../../ui/Campos';
-import { Cartao } from '../../ui/Cartao';
-import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
-import { codigoApi, textoDoErro } from '../../ui/erros';
+import { textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
-import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
+import { useRegistroDoRodapeFixo } from '../../ui/rodapeFixoDaPagina';
 import { Tela } from '../../ui/Tela';
-import { Texto } from '../../ui/Texto';
-import { useCarregar } from '../../ui/useCarregar';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { AcoesDeSalvar, CartaoDosHorarios, Resumo } from './CartaoDosHorarios';
+import { CartaoDosDiasSem } from './CartaoDosDiasSem';
 import { CartaoDosLinks } from './CartaoDosLinks';
+import { FolhaDeCopiar } from './FolhaDeCopiar';
+import { FolhaDoDia } from './FolhaDoDia';
+import { PassosDaReserva } from './PassosDaReserva';
+import { useReservaOnline } from './useReservaOnline';
+
+/** Pela largura que a tela tem (ao lado do menu, ou ao lado da lista em Configurações), não pela da janela. */
+const TRES_COLUNAS = 1360;
+const DUAS_COLUNAS = 900;
+/** O cartão dos horários com espaço para dois horários na linha do dia. */
+const HORARIOS_EM_LINHA = 600;
+
+type Aba = 'horarios' | 'links' | 'dias';
 
 /**
- * A reserva online do próprio membro (`/treinador/reserva-online`): em que horários atende e os links que divulga. Cada um
- * configura só a sua; sem `AGENDA_ALTERAR`, só leitura.
+ * A reserva online do próprio membro (`/treinador/reserva-online` e Configurações): em que horários atende, os dias sem
+ * atendimento e os links que divulga. Cada um configura só a sua; sem `AGENDA_ALTERAR`, só leitura.
  */
 export function TelaReservaOnline() {
   const { pode } = useSessao();
   const podeAlterar = pode('AGENDA_ALTERAR');
-  const dados = useCarregar('reserva-online', configuracaoDaReserva);
-  const config = dados.dados;
-  return (
-    <Tela bordas={['top']}>
-      <Cabecalho titulo="Reserva online" descricao="Links para a pessoa marcar um horário com você, sem precisar de conta." />
-      {dados.erro ? <MensagemErro texto={textoDoErro(dados.erro)} erro={dados.erro} tentarDeNovo={dados.recarregar} /> : null}
-      {!config && !dados.erro ? <Esqueleto texto="Carregando a reserva online" /> : null}
-      {config ? (
-        <>
-          {!config.envioDisponivel ? (
-            <Alerta tom="atencao" texto="O envio de e-mail não está disponível: sem ele ninguém consegue confirmar uma reserva." />
-          ) : null}
-          <Horarios disponibilidade={config.disponibilidade} podeAlterar={podeAlterar} recarregar={dados.recarregar}
-            aoGravar={(disponibilidade) => dados.definir({ ...config, disponibilidade })} />
-          <CartaoDosLinks links={config.links} podeAlterar={podeAlterar} semHorarios={config.disponibilidade.janelas.length === 0}
-            recarregar={dados.recarregar} />
-        </>
-      ) : null}
-    </Tela>
-  );
-}
+  const reserva = useReservaOnline();
+  const { config, erroDaCarga, recarregar, horarios, erros, mudou, salvar } = reserva;
+  const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const [aba, setAba] = useState<Aba>('horarios');
+  const [criando, setCriando] = useState(false);
+  const [diaAberto, setDiaAberto] = useState<number | null>(null);
+  const [copiando, setCopiando] = useState<number | null>(null);
+  const corpo = useRef<View>(null);
+  useGuardaDeSaida(mudou, salvar, { nome: 'horários de atendimento' });
 
-function Horarios({ disponibilidade, podeAlterar, aoGravar, recarregar }: {
-  disponibilidade: Disponibilidade;
-  podeAlterar: boolean;
-  aoGravar: (d: Disponibilidade) => void;
-  recarregar: () => void;
-}) {
-  const { avisar } = useAviso();
-  const [fuso, setFuso] = useState(disponibilidade.fuso);
-  const [textos, setTextos] = useState(() => textosDasJanelas(disponibilidade.janelas));
-  const [excecoes, setExcecoes] = useState(disponibilidade.excecoes);
-  const [de, setDe] = useState('');
-  const [ate, setAte] = useState('');
-  const [erros, setErros] = useState<(string | null)[]>([]);
-  const [erroDaData, setErroDaData] = useState<string | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [salvando, setSalvando] = useState(false);
+  const colunas = largura >= TRES_COLUNAS ? 3 : largura >= DUAS_COLUNAS ? 2 : 1;
+  const emLinha = Platform.OS === 'web' && !celular && largura >= HORARIOS_EM_LINHA;
+  const rodapeFora = celular && podeAlterar;
 
-  if (!podeAlterar) {
-    const atende = textosDasJanelas(disponibilidade.janelas);
-    return (
-      <Cartao titulo="Horários de atendimento" descricao={`Fuso de ${rotuloDoFuso(disponibilidade.fuso)}.`}>
-        {DIAS_DA_SEMANA.map((dia, i) => <Texto key={dia}>{`${dia}: ${atende[i] || 'não atende'}`}</Texto>)}
-      </Cartao>
+  const pedirSalvar = () => {
+    const comErro = horarios?.semana.findIndex((d) => d.ligado && d.trechos.some((t) => erros[t.id])) ?? -1;
+    void salvar();
+    if (comErro < 0) return;
+    // O primeiro erro à vista: na linha, o foco vai ao campo; na lista de dias, o dia abre.
+    if (!emLinha) setDiaAberto(comErro);
+    else setTimeout(() => (corpo.current as unknown as HTMLElement | null)?.querySelector<HTMLElement>('input[aria-invalid="true"]')?.focus(), 0);
+  };
+
+  let conteudo: ReactNode = null;
+  if (config && horarios && largura > 0) {
+    const { disponibilidade, links } = config;
+    const temHorarios = disponibilidade.janelas.length > 0;
+    const temLink = links.some((l) => !l.revogado);
+    const cartaoDosHorarios = <CartaoDosHorarios reserva={reserva} podeAlterar={podeAlterar} emLinha={emLinha} celular={celular}
+      aoSalvar={pedirSalvar} aoCopiar={setCopiando} aoAbrirDia={setDiaAberto} />;
+    const cartaoDosLinks = <CartaoDosLinks links={links} janelas={disponibilidade.janelas} podeAlterar={podeAlterar} criando={criando} aoCriar={setCriando}
+      celular={celular} recarregar={recarregar} />;
+    const cartaoDosDias = <CartaoDosDiasSem reserva={reserva} podeAlterar={podeAlterar} listaAoLado={colunas === 1} />;
+    conteudo = (
+      <>
+        {!config.envioDisponivel ? <Alerta tom="atencao" texto="O envio de e-mail não está disponível: sem ele ninguém consegue confirmar uma reserva." /> : null}
+        {podeAlterar && !(temHorarios && temLink) ? <PassosDaReserva temHorarios={temHorarios} temLink={temLink} compacto={largura < 600} /> : null}
+        {colunas === 1 ? (
+          <Abas ativa={aba} aoMudar={setAba} vao={espaco(2)}
+            abas={[{ valor: 'horarios', rotulo: 'Horários' }, { valor: 'links', rotulo: 'Links' }, { valor: 'dias', rotulo: 'Dias sem' }]}>
+            {aba === 'horarios' ? cartaoDosHorarios : aba === 'links' ? cartaoDosLinks : cartaoDosDias}
+          </Abas>
+        ) : (
+          // Três cartões acabam na mesma base (4.19, item 5); em duas colunas a diferença fica no fim da mais curta (`colunasLivres`).
+          <View style={[estilos.colunas, colunas === 2 ? estilos.livres : null]} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+            <View style={[estilos.coluna, colunas === 3 ? estilos.larga : estilos.principal]}>{cartaoDosHorarios}</View>
+            {colunas === 3 ? <><View style={[estilos.coluna, estilos.media]}>{cartaoDosLinks}</View><View style={estilos.coluna}>{cartaoDosDias}</View></>
+              : <View style={estilos.coluna}>{cartaoDosLinks}{cartaoDosDias}</View>}
+          </View>
+        )}
+      </>
     );
   }
 
-  const adicionar = () => {
-    const { excecao, erro: problema } = excecaoDigitada(de, ate);
-    setErroDaData(problema ?? null);
-    if (!excecao) return;
-    setExcecoes((atuais) => [...atuais, excecao]);
-    setDe('');
-    setAte('');
-  };
-
-  const salvar = async () => {
-    const { janelas, erros: dosDias } = janelasDosTextos(textos);
-    setErros(dosDias);
-    setErro(null);
-    if (dosDias.some(Boolean)) return;
-    setSalvando(true);
-    try {
-      aoGravar(await salvarDisponibilidade({ fuso, janelas, excecoes, versao: disponibilidade.versao }));
-      avisar('Horários salvos.', 'sucesso');
-    } catch (e) {
-      if (codigoApi(e) === 'CONFLITO_EDICAO') {
-        avisar(textoDoErro(e), 'neutro');
-        recarregar();
-      } else {
-        setErro(textoDoErro(e));
-      }
-    } finally {
-      setSalvando(false);
-    }
-  };
-
   return (
-    <Cartao titulo="Horários de atendimento"
-      descricao="Preencha só os dias em que atende, por exemplo 08:00-12:00, 14:00-18:00. Compromissos e eventos da sua agenda já saem dos horários livres.">
-      <EscolhaSuspensa rotulo="Fuso horário" semBusca valor={fuso} aoMudar={setFuso}
-        opcoes={FUSOS_DO_BRASIL.map((f) => ({ valor: f.valor, rotulo: f.rotulo }))} />
-      {DIAS_DA_SEMANA.map((dia, i) => (
-        <Campo key={dia} rotulo={dia} valor={textos[i]} placeholder="Não atende" erro={erros[i] ?? null} maxLength={120}
-          aoMudar={(v) => {
-            setTextos((atuais) => atuais.map((t, j) => (j === i ? v : t)));
-            setErros((atuais) => atuais.map((e, j) => (j === i ? null : e)));
-          }} />
-      ))}
-      <Texto variante="rotulo">Datas sem atendimento</Texto>
-      {excecoes.length === 0 ? <Texto variante="suave">Nenhuma.</Texto> : null}
-      {excecoes.map((e, i) => (
-        <LinhaDeAcoes key={`${i}-${e.de}-${e.ate}`}>
-          <Texto numerico>{textoDaExcecao(e)}</Texto>
-          <Botao rotulo="Remover" rotuloAcessivel={`Remover ${textoDaExcecao(e)}`} tipo="fantasma" tamanho="pequeno"
-            aoTocar={() => setExcecoes((atuais) => atuais.filter((_, j) => j !== i))} />
-        </LinhaDeAcoes>
-      ))}
-      <CampoData rotulo="De" valor={de} aoMudar={setDe} erro={erroDaData} />
-      <CampoData rotulo="Até (opcional)" valor={ate} aoMudar={setAte} />
-      <LinhaDeAcoes>
-        <Botao rotulo="Adicionar datas" tipo="secundario" aoTocar={adicionar} />
-      </LinhaDeAcoes>
-      {erro ? <MensagemErro texto={erro} /> : null}
-      <LinhaDeAcoes>
-        <Botao rotulo="Salvar horários" tipo="primario" carregando={salvando} aoTocar={() => void salvar()} />
-      </LinhaDeAcoes>
-    </Cartao>
+    <View style={estilos.raiz}>
+      <Tela bordas={['top']}>
+        <Cabecalho titulo="Reserva online" descricao="Links para a pessoa marcar um horário com você, sem precisar de conta. Compromissos e eventos da sua agenda já saem dos horários livres." />
+        {erroDaCarga ? <MensagemErro texto={textoDoErro(erroDaCarga)} erro={erroDaCarga} tentarDeNovo={recarregar} /> : null}
+        {!config && !erroDaCarga ? <Esqueleto texto="Carregando a reserva online" /> : null}
+        <View ref={corpo} onLayout={aoMedir} style={estilos.corpo}>{conteudo}</View>
+      </Tela>
+      {conteudo && rodapeFora && aba !== 'dias' ? (
+        <RodapeDaPagina>
+          {aba === 'links' ? <Botao rotulo="Novo link" Icone={Plus} cheio aoTocar={() => setCriando(true)} /> : (
+            <View style={estilos.salvar}><View style={estilos.resumo}><Resumo reserva={reserva} /></View><AcoesDeSalvar reserva={reserva} aoSalvar={pedirSalvar} cheio /></View>
+          )}
+        </RodapeDaPagina>
+      ) : null}
+      {diaAberto !== null ? <FolhaDoDia dia={diaAberto} reserva={reserva} aoCopiar={() => setCopiando(diaAberto)} aoFechar={() => setDiaAberto(null)} /> : null}
+      {copiando !== null && horarios ? <FolhaDeCopiar dia={copiando} horarios={horarios} editar={reserva.editar} aoFechar={() => setCopiando(null)} /> : null}
+    </View>
   );
 }
+
+/** Rodapé preso no pé da página no celular (o aviso rápido sobe acima dele). */
+function RodapeDaPagina({ children }: { children: ReactNode }) {
+  const { cores, bordas } = useTema();
+  const { bottom } = useSafeAreaInsets();
+  const { ref, onLayout } = useRegistroDoRodapeFixo();
+  return (
+    <View ref={ref} onLayout={onLayout} style={[estilos.rodape, { backgroundColor: cores.superficie, borderTopColor: cores.divisor, borderTopWidth: bordas.bloco, paddingBottom: espaco(1.5) + bottom }]}>
+      {children}
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  raiz: { flex: 1 },
+  corpo: { gap: espaco(3) },
+  colunas: { flexDirection: 'row', gap: espaco(3) },
+  livres: { alignItems: 'flex-start' },
+  coluna: { flex: 1, minWidth: 0, gap: espaco(3) },
+  principal: { flex: 1.85 },
+  larga: { flex: 1.5 },
+  media: { flex: 1.1 },
+  // `sticky` (web): é assim que o aviso rápido reconhece um rodapé e sobe acima dele (`ui/rodapeFixoDaPagina`).
+  rodape: { ...(Platform.OS === 'web' ? { position: 'sticky' as never, bottom: 0 } : null), paddingTop: espaco(1.5), paddingHorizontal: espaco(2) },
+  salvar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1) },
+  resumo: { flexGrow: 1, flexBasis: 110 },
+});

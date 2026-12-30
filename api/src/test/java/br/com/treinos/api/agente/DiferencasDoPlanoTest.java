@@ -79,10 +79,10 @@ class DiferencasDoPlanoTest {
         String treino = "{'sessoes':[{'uid':'s','nome':'A','exercicios':[{'uid':'e','nome':'Exercício fictício'%s}]}]}";
 
         var r = DiferencasDoPlano.treino(no(treino.formatted("")), no(treino.formatted(
-                ",'perfilDeResistencia':{'divisao':[{'nome':'Alongado','percentual':100}],'alavanca':'3','recado':'recado fictício'}")));
+                ",'perfilDeResistencia':{'divisao':[{'nome':'Alongado','percentual':100}],'recado':'recado fictício'}")));
 
         assertThat(r).hasSize(1);
         assertThat(r.getFirst().depois()).contains("Perfil de resistência", "Divisão do peso", "Percentual 100",
-                "Posição da alavanca 3", "Recado para o aluno recado fictício");
+                "Recado para o aluno recado fictício");
     }
 }

@@ -1044,20 +1044,17 @@ public record ConteudoTreino(
     }
 
     /**
-     * Perfil de resistência que o treinador prescreve (docs/planos/perfil-de-resistencia.md). Divisão do peso e posição
-     * da alavanca são independentes; nulo = "Não usar". Os pontos são uma lista (o app sugere os nomes iniciais; aqui vale
-     * qualquer nome curto). O ponto sem percentual ou com 0 é guardado e conta zero; o aluno não o vê. O app só faz a conta
-     * da % escrita. Espelho de {@code dominio/perfilDeResistencia.ts}. Não confundir com a posição que o aluno anota
-     * ({@code montagem.perfil}).
+     * Perfil de resistência que o treinador prescreve (docs/planos/perfil-de-resistencia.md): a divisão do peso e um
+     * recado; nulo = "Não usar". Os pontos são uma lista (o app sugere os nomes iniciais; aqui vale qualquer nome curto). O
+     * ponto sem percentual ou com 0 é guardado e conta zero. O app só faz a conta da % escrita. Espelho de
+     * {@code dominio/perfilDeResistencia.ts}.
      */
     public record PerfilPrescrito(
             @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = PerfilPrescrito.MAXIMO_DE_PONTOS) List<@Valid @NotNull PontoDaDivisao> divisao,
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = PerfilPrescrito.ALAVANCA_MAXIMA) String alavanca,
             @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = PerfilPrescrito.RECADO_MAXIMO) String recado) {
 
         public static final int MAXIMO_DE_PONTOS = 6;
         public static final int NOME_DO_PONTO_MAXIMO = 20;
-        public static final int ALAVANCA_MAXIMA = 20;
         public static final int RECADO_MAXIMO = 120;
 
         /** Problemas por campo (vazio = válido). Só a publicação e o modelo de séries conferem; o rascunho pode estar pela metade. */
@@ -1091,11 +1088,6 @@ public record ConteudoTreino(
                 if (soma != 100) {
                     p.put("divisao", "A divisão do peso precisa somar 100% (está em " + soma + "%).");
                 }
-            }
-            if (alavanca != null && alavanca.isBlank()) {
-                p.put("alavanca", "Informe a posição da alavanca ou desligue “Esta máquina tem alavanca”.");
-            } else if (alavanca != null && alavanca.length() > ALAVANCA_MAXIMA) {
-                p.put("alavanca", "Posição da alavanca com no máximo " + ALAVANCA_MAXIMA + " caracteres.");
             }
             if (recado != null && recado.length() > RECADO_MAXIMO) {
                 p.put("recado", "Recado com no máximo " + RECADO_MAXIMO + " caracteres.");
@@ -1174,6 +1166,12 @@ public record ConteudoTreino(
         return comSessoes(s -> new Sessao(s.uid(), s.nome(), s.diaSemana(), s.tipo(),
                 s.frequenciaSemanal(), s.observacao(), s.cardio(),
                 s.exercicios() == null ? null : s.exercicios().stream().map(f).toList(), s.grupos()));
+    }
+
+    /** Mesmo treino sem o perfil de resistência, no exercício e na série. */
+    public ConteudoTreino semPerfilDeResistencia() {
+        return comExercicios(e -> (e.series() == null ? e
+                : e.comSeries(e.uid(), e.series().stream().map(s -> s.comPerfil(null)).toList())).comPerfil(null));
     }
 
     /** Mesmo treino com outra metodologia (a cópia das regras que acompanha o plano). */

@@ -7,7 +7,7 @@ import { obterPerfilDaComunidade } from '../api/comunidade';
 import type { PerfilDaComunidade } from '../api/comunidadeTipos';
 import { CHAVE_DO_MEU_PERFIL } from '../aluno/AvisoDoPerfil';
 import { MapaDeTreinos } from '../aluno/MapaDeTreinos';
-import { hojeEmBrasilia } from '../dominio/financeiro';
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { nomeDaPatente } from '../dominio/gamificacao';
 import { corDoPerfil, molduraDoPerfil } from '../dominio/perfilDaComunidade';
 import { redesDoAluno } from '../dominio/redesSociais';
@@ -86,6 +86,7 @@ export function FolhaPerfilDoColega({ autorId, online, aoFechar }: { autorId: st
 }
 
 function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEditar: () => void }) {
+  const hojeDeAgora = useHojeEmBrasilia();
   const { cores, variante } = useTema();
   const reservadoParaMim = soONome(perfil);
   // Reservado para quem vê: nada da cor nem da moldura (a API nem manda); a faixa da capa fica neutra.
@@ -152,7 +153,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
           <Destaques destaques={perfil.destaques ?? []} tom={tom} />
           <Medalhas medalhas={perfil.medalhas ?? []} />
           {atividade ? (
-            <AtividadeRecente dias={atividade.diasTreinadosUltimos30} conquistas={atividade.ultimasConquistas} hoje={hojeEmBrasilia()} tom={tom} />
+            <AtividadeRecente dias={atividade.diasTreinadosUltimos30} conquistas={atividade.ultimasConquistas} hoje={hojeDeAgora} tom={tom} />
           ) : null}
           <Insignias conquistas={perfil.conquistas ?? []} />
         </>

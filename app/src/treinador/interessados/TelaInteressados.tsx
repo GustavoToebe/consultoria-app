@@ -3,9 +3,10 @@ import { UserPlus, UserRound } from 'lucide-react-native';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { EtapaAberta, InscricaoResumo, PerguntaDeDestaque } from '../../api/inscricoesTipos';
 import { contagensInscricoes, destaquesDaInscricao, listarInscricoes, profissoesDaFila, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
-import { dataEmBrasilia, hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { ROTULO_PASSO_PENDENTE, seloDosPrimeirosPassos, textoDeTentativas } from '../../dominio/atendimentoDoDia';
 import { instanteRelativo } from '../../dominio/datasRelativas';
 import { textoDoDestaque } from '../../dominio/destaquesDaInscricao';
@@ -116,6 +117,7 @@ export function TelaInteressados({ inscricaoInicial }: {
   /** Link direto `/treinador/interessados/:id`: a lista abre com o detalhe desta inscrição; fechar volta a `/treinador/interessados`. */
   inscricaoInicial?: string;
 } = {}) {
+  const hoje = useHojeEmBrasilia();
   const { pode, usuario } = useSessao();
   const { width } = useWindowDimensions();
   const abrirWhatsApp = useAbrirWhatsApp();
@@ -204,7 +206,6 @@ export function TelaInteressados({ inscricaoInicial }: {
     // O WhatsApp acabou de ser registrado: isso já conta como contato na fila e na última atividade.
     if (pedido?.tipo === 'como_foi') recarregar();
   };
-  const hoje = hojeEmBrasilia();
   const retornosDoFiltro = soRetornos && retornos.dados ? retornosAteHoje(retornos.dados, hoje) : undefined;
   // Limpar o filtro do endereço fica na mesma visão e mantém o responsável e a origem de agora.
   const manterEscopo = paraEnderecoSemSituacao(filtrosDaTela);

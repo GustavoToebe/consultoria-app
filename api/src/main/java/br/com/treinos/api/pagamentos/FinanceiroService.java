@@ -188,9 +188,27 @@ public class FinanceiroService {
         return new Painel(new Periodo(inicio, fim), meus, cartoes,
                 serie(primeiro, ultimo, atual, hoje, responsavelId, mesDaCriacao), inadimplencia, porForma, porPlano,
                 movimento(primeiro, ultimo, responsavelId), proximos(hoje, responsavelId),
-                resultadoDoMes(atual, hoje, responsavelId, mesDaCriacao), new Liquido(false,
-                        "O líquido precisa das taxas do provedor, que ainda não estão informadas.", recebidoTotal),
+                resultadoDoMes(atual, hoje, responsavelId, mesDaCriacao),
+                liquido(recebidoTotal, inicio, ateHoje, responsavelId),
                 consultoria.historicoParcial(), contratosTerminamNoMes(hoje, responsavelId));
+    }
+
+    /**
+     * "Líquido para você": só o que as cobranças pagas trazem gravado (o {@code netValue} do Asaas, menos a retenção da
+     * plataforma gravada na cobrança), com a contagem do resto. {@code disponivel} fica sempre falso: o app instalado mostraria
+     * o bruto como líquido; o atual decide por {@code liquidoCentavos}.
+     */
+    private Liquido liquido(Long recebidoTotal, LocalDate inicio, LocalDate ateHoje, UUID responsavelId) {
+        if (recebidoTotal == null) {
+            return new Liquido(false, "Período sem recebimentos ainda.", null, null, 0);
+        }
+        var linha = cobrancas.liquidoDasPagas(PAGA, inicio, ateHoje, responsavelId);
+        long com = ouZero(linha.getComLiquido());
+        long sem = ouZero(linha.getTotal()) - com;
+        String motivo = com + sem == 0 ? "Nenhum pagamento no período."
+                : sem == 0 ? null
+                : "Só o Overtraining Pay informa o líquido; nada é estimado.";
+        return new Liquido(false, motivo, recebidoTotal, com > 0 ? ouZero(linha.getLiquido()) : null, sem);
     }
 
     /** De hoje ao fim do mês corrente; o mensal fica fora (renova todo mês), pela mesma regra das renovações próximas. */
@@ -250,7 +268,8 @@ public class FinanceiroService {
         Map<YearMonth, Long> entradas = new HashMap<>();
         Map<YearMonth, Long> saidas = new HashMap<>();
         if (!meus) {
-            for (var linha : lancamentos.somaPorMes(inicio, fim)) {
+            // Regime de caixa: só o que já saiu ou entrou, até hoje (nada de data futura).
+            for (var linha : lancamentos.somaPorMes(inicio, fim.isBefore(hoje) ? fim : hoje)) {
                 var destino = linha.getTipo() == TipoDeLancamento.ENTRADA ? entradas : saidas;
                 destino.put(YearMonth.of(linha.getAno(), linha.getMes()), linha.getTotal());
             }
@@ -313,7 +332,7 @@ public class FinanceiroService {
         // da consultoria (D19), ficam nulos.
         Map<YearMonth, Long> totaisDeEntrada = new HashMap<>();
         Map<YearMonth, Long> totaisDeSaida = new HashMap<>();
-        for (var linha : lancamentos.somaPorMes(mes.atDay(1), mes.atEndOfMonth())) {
+        for (var linha : lancamentos.somaPorMes(mes.atDay(1), hoje)) {
             (linha.getTipo() == TipoDeLancamento.ENTRADA ? totaisDeEntrada : totaisDeSaida).put(mes, linha.getTotal());
         }
         Long entradas = avulsoDoMes(totaisDeEntrada, mes, mes, mesDaCriacao);

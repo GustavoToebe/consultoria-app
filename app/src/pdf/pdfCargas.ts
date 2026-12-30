@@ -1,5 +1,5 @@
 import type { Marca } from '../api/tipos';
-import { montagensDoAparelho } from '../dominio/aparelho';
+import { montagensDoAparelho, partesDosLados } from '../dominio/aparelho';
 import { dataParaTela } from '../dominio/formatos';
 import { textoDoVolume, totalDeRegistros, type DivisaoRelatorio, type LinhaCarga } from '../dominio/relatorio';
 import { textoDaCarga, type UnidadeDeCarga } from '../dominio/unidadeDeCarga';
@@ -51,7 +51,7 @@ function celulaDeDetalhe(l: LinhaCarga, unidade: UnidadeDeCarga): string {
   const aparelhos = l.montadas ? montagensDoAparelho(l.montadas, unidade) : null;
   const partes = [
     volume ? `<span class="suave">${esc(volume)}</span>` : '',
-    aparelhos ? `<span class="suave">Aparelho: ${esc(aparelhos)}</span>` : '',
+    aparelhos ? `<span class="suave">Aparelho: ${partesDosLados(aparelhos).map((p) => (p.destaque ? `<strong>${esc(p.texto)}</strong>` : esc(p.texto))).join('')}</span>` : '',
     l.observacoes.length ? `<span class="obs">${l.observacoes.map(esc).join(' · ')}</span>` : '',
   ].filter(Boolean);
   return partes.length ? partes.join('<br>') : '—';

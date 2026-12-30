@@ -26,6 +26,7 @@ public final class RegrasDeMontagem {
     static final int QUANTIDADE_MAXIMA = 20;
     static final int ROTULO_DO_PERFIL_MAXIMO = 20;
     static final int PERFIS_MAXIMO = 20;
+    static final int PLACAS_DA_PILHA_MAXIMO = 60;
     private static final BigDecimal ANILHA_MAXIMA = new BigDecimal("1000");
 
     private RegrasDeMontagem() {
@@ -69,6 +70,31 @@ public final class RegrasDeMontagem {
                 && ajustes.stream().allMatch(RegrasDeMontagem::ajusteValido)
                 && perfis.stream().allMatch(p -> texto(p.id(), 64) && texto(p.rotulo(), ROTULO_DO_PERFIL_MAXIMO))
                 && perfis.stream().map(PerfilDeResistencia::id).distinct().count() == perfis.size();
+    }
+
+    /**
+     * A pilha de uma máquina de pino (espelho de {@code app/src/dominio/pilhaDaMaquina.ts}): de 1 a 60 placas, de cima para
+     * baixo, com o peso em kg (até 1000) e o escrito na unidade da máquina (até 2500) sempre crescendo, com até 2 casas.
+     */
+    public static boolean pesosValidos(br.com.treinos.api.aparelhos.AparelhoDtos.PesosDaMaquina pesos) {
+        if (!("kg".equals(pesos.unidade()) || "lb".equals(pesos.unidade()))
+                || !cabe(pesos.placas(), PLACAS_DA_PILHA_MAXIMO) || pesos.placas().isEmpty()) {
+            return false;
+        }
+        double kg = 0;
+        double escrito = 0;
+        for (var p : pesos.placas()) {
+            if (!pesoDaPlaca(p.kg(), 1000) || !pesoDaPlaca(p.escrito(), 2500) || p.kg() <= kg || p.escrito() <= escrito) {
+                return false;
+            }
+            kg = p.kg();
+            escrito = p.escrito();
+        }
+        return true;
+    }
+
+    private static boolean pesoDaPlaca(Double valor, int maximo) {
+        return valor != null && valor > 0 && valor <= maximo && BigDecimal.valueOf(valor).stripTrailingZeros().scale() <= 2;
     }
 
     private static boolean texto(String valor, int maximo) {

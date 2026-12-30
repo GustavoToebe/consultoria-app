@@ -10,8 +10,7 @@ import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
 
 import { AlunoProvider, useAluno } from '../../offline/AlunoProvider';
 import { faseAtualizacao, temAcaoAtualizacao } from '../../dominio/atualizacao';
-import { pagamentoPendente, hojeEmBrasilia } from '../../dominio/financeiro';
-import { hojeIso } from '../../dominio/formatos';
+import { pagamentoPendente } from '../../dominio/financeiro';
 import { telasDaOrigem } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { ProvedorDaBarraAoRolar } from '../../ui/BarraAoRolar';
@@ -34,12 +33,14 @@ import { ContratosDoAlunoProvider, useContratosDoAluno } from '../../aluno/contr
 import { TelaDeContratoPendente } from '../../aluno/contratos/TelaDeContratoPendente';
 import { situacaoDaTrava } from '../../dominio/travaDoContrato';
 import { SincronizarPush } from '../../aluno/push/SincronizarPush';
+import { SincronizarAcademia } from '../../aluno/SincronizarAcademia';
 import { TreinoDeOutroDia } from '../../aluno/barra/TreinoDeOutroDia';
 import { BarraDoTreinoEmAndamento } from '../../aluno/barra/BarraDoTreinoEmAndamento';
 import { SinalDeOcupado } from '../../aluno/barra/SinalDeOcupado';
 import { SinalDoTreinoAoVivo } from '../../aluno/barra/SinalDoTreinoAoVivo';
 import { ehTelaDaExecucao, ProvedorDoTreinoEmAndamento } from '../../aluno/barra/TreinoEmAndamento';
 import { ProvedorDoTreinoForaDoApp } from '../../aluno/treinoForaDoApp/ProvedorDoTreinoForaDoApp';
+import { useHojeEmBrasilia, useHojeIso } from '../../aluno/useDiaDeHoje';
 import { ProvedorDoSino } from '../../notificacoes/ProvedorDoSino';
 import { useSinoDoPainel } from '../../notificacoes/sino';
 import { ehDesktop } from '../../plataforma/ambiente';
@@ -137,6 +138,7 @@ function LayoutAlunoCompleto() {
                     {/* Contratos para assinar: só em memória, com a chave ligada e online (Início, ponto e Conta). */}
                     <ContratosDoAlunoProvider>
                       <SincronizarPush usuarioId={usuario.id} />
+                      <SincronizarAcademia />
                       {/* A carga é kg em todo lugar; só a tela do aluno a mostra e a recebe em lb, se ele escolheu (Preferências). */}
                       <ProvedorDaUnidadeDeCarga>
                         <ProvedorDesktop papel="aluno">
@@ -162,6 +164,8 @@ function AreaTravada() {
 }
 
 function MenuAluno() {
+  const hoje = useHojeEmBrasilia();
+  const hojeDeAgora = useHojeIso();
   const { width } = useWindowDimensions();
   const lateral = width >= LARGURA_MENU_LATERAL;
   const caminho = usePathname();
@@ -175,8 +179,8 @@ function MenuAluno() {
   const contratoPendente=itemDoContrato(useContratosDoAluno().contratos)!==null;
   const anamnesePendente=anamnese.dados?.situacao==='PENDENTE';
   const financeiro=useFinanceiroDoAluno();
-  const pagamentoEmAberto=financeiro.habilitado&&pagamentoPendente(financeiro.dados?.abertas,hojeEmBrasilia()).length>0;
-  const ponto=contratoPendente || pagamentoEmAberto || anamnesePendente || avisoDeCompromisso || (!!atualizacao && temAcaoAtualizacao({...atualizacao,...faseAtualizacao(hojeIso(),atualizacao.dataAtualizacao,atualizacao.atrasoAte,atualizacao.fase)}));
+  const pagamentoEmAberto=financeiro.habilitado&&pagamentoPendente(financeiro.dados?.abertas,hoje).length>0;
+  const ponto=contratoPendente || pagamentoEmAberto || anamnesePendente || avisoDeCompromisso || (!!atualizacao && temAcaoAtualizacao({...atualizacao,...faseAtualizacao(hojeDeAgora,atualizacao.dataAtualizacao,atualizacao.atrasoAte,atualizacao.fase)}));
   // No celular a barra de baixo sai da frente ao rolar (R4, 29/11), menos na tela do exercício, que desenha a própria barra
   // de baixo, e enquanto há descanso correndo (o cronômetro fica à vista com a barra). O provedor fica sempre montado:
   // cruzar os 768 px não remonta a tela.

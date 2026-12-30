@@ -1,10 +1,9 @@
 import type { ExercicioPlano, PerfilPrescrito, PontoDaDivisao, Serie } from '../api/tipos';
 
 /**
- * Perfil de resistência que o treinador prescreve (`docs/planos/perfil-de-resistencia.md`): divisão do peso e posição da
- * alavanca, independentes (ausente = não pedido), por exercício ou por série (o da série vale no lugar do do exercício,
- * o objeto inteiro). O app só faz a conta da % escrita pelo treinador: não preenche nem recomenda valor. Espelho de
- * `ConteudoTreino.PerfilPrescrito`. Não confundir com a posição que o aluno anota (`montagem.perfil`, `dominio/aparelho`).
+ * Perfil de resistência que o treinador prescreve (`docs/planos/perfil-de-resistencia.md`): a divisão do peso e um recado, por
+ * exercício ou por série (o da série vale no lugar do do exercício, o objeto inteiro). O app só faz a conta da % escrita pelo
+ * treinador: não preenche nem recomenda valor. Espelho de `ConteudoTreino.PerfilPrescrito`.
  */
 
 /**
@@ -25,8 +24,6 @@ export const PERFIS_PRONTOS: readonly { nome: string; regiao: RegiaoDoMovimento 
 export const PASSO_DA_DIVISAO = 5;
 export const MAXIMO_DE_PONTOS = 6;
 export const NOME_DO_PONTO_MAXIMO = 20;
-/** O mesmo limite da posição que o aluno anota (`ROTULO_DO_PERFIL_MAXIMO`; sem importar, para não criar ciclo). */
-export const ALAVANCA_MAXIMA = 20;
 export const RECADO_MAXIMO = 120;
 export const SEM_PERFIL_NO_CARDIO = 'Cardio não tem perfil de resistência.';
 
@@ -62,36 +59,32 @@ export function pontosPedidos(divisao: readonly PontoDaDivisao[] | null | undefi
   return (divisao ?? []).flatMap((p) => (p.percentual ? [{ nome: p.nome, percentual: p.percentual }] : []));
 }
 
-/** "70% em cima · 30% embaixo · alavanca 3"; só a alavanca: "Alavanca 3"; nada preenchido: nulo. O recado vai à parte. */
+/** "70% em cima · 30% embaixo"; nada preenchido: nulo. O recado vai à parte. */
 export function textoDoPerfil(perfil: PerfilPrescrito | null | undefined): string | null {
-  const partes = pontosPedidos(perfil?.divisao).map((p) => `${p.percentual}% ${p.nome.trim().toLocaleLowerCase('pt-BR')}`);
-  const alavanca = perfil?.alavanca?.trim();
-  if (alavanca) partes.push(`${partes.length ? 'alavanca' : 'Alavanca'} ${alavanca}`);
-  return partes.join(' · ') || null;
+  return pontosPedidos(perfil?.divisao).map((p) => `${p.percentual}% ${p.nome.trim().toLocaleLowerCase('pt-BR')}`).join(' · ') || null;
 }
 
-/** O pedido por extenso: a divisão com a alavanca e o recado, cada um numa linha; o que falta não entra. */
+/** O pedido por extenso: a divisão e o recado, cada um numa linha; o que falta não entra. */
 export function linhasDoPerfil(perfil: PerfilPrescrito | null | undefined): string[] {
   const recado = perfil?.recado?.trim();
   return [textoDoPerfil(perfil), recado ? `Recado: ${recado}` : null].filter((t): t is string => t !== null);
 }
 
 /**
- * O pedido como o aluno lê na série. `porPonto`: a divisão já está nos pesos de cada ponto (`pesoPorPonto`) e sobram a alavanca e
- * o recado.
+ * O pedido como o aluno lê na série. `porPonto`: a divisão já está nos pesos de cada ponto (`pesoPorPonto`) e sobra o recado.
  */
 export function pedidoParaOAluno(perfil: PerfilPrescrito | null | undefined, porPonto = false): string[] {
-  const pedido = textoDoPerfil(porPonto ? { ...perfil, divisao: null } : perfil);
+  const pedido = porPonto ? null : textoDoPerfil(perfil);
   const recado = perfil?.recado?.trim();
-  return [pedido ? `Perfil de resistência: ${pedido.charAt(0).toLocaleLowerCase('pt-BR')}${pedido.slice(1)}` : null, recado ? `Recado do ajuste: ${recado}` : null].filter((t): t is string => t !== null);
+  return [pedido ? `Perfil de resistência: ${pedido}` : null, recado ? `Recado do ajuste: ${recado}` : null].filter((t): t is string => t !== null);
 }
 
-/** O pedido numa linha: sem divisão nem alavanca, o recado; nada preenchido, nulo. */
+/** O pedido numa linha: sem divisão, o recado; nada preenchido, nulo. */
 export const linhaDoPerfil = (perfil: PerfilPrescrito | null | undefined): string | null => linhasDoPerfil(perfil)[0] ?? null;
 
 /** Diz se dois pedidos são o mesmo (separa os grupos de séries em `agrupar`). */
 export const chaveDoPerfil = (p: PerfilPrescrito | null | undefined): string =>
-  p ? JSON.stringify([p.divisao?.map((x) => [x.nome, x.percentual ?? null]) ?? null, p.alavanca ?? null, p.recado ?? null]) : '';
+  p ? JSON.stringify([p.divisao?.map((x) => [x.nome, x.percentual ?? null]) ?? null, p.recado ?? null]) : '';
 
 /** Quanto falta (ou passou) para a soma fechar 100%; fechada, nulo. */
 export function faltaNaDivisao(soma: number): string | null {
@@ -131,7 +124,7 @@ export function linhaDoPerfilNaSerie(doExercicio: PerfilPrescrito | null | undef
 
 /**
  * Problemas por campo, os mesmos de `ConteudoTreino.PerfilPrescrito.problemas` (chaves relativas ao perfil). A soma só
- * pesa quando a divisão foi escolhida; alavanca escolhida e em branco é erro.
+ * pesa quando a divisão foi escolhida.
  */
 export function errosDoPerfil(perfil: PerfilPrescrito | null | undefined): Record<string, string> {
   const p: Record<string, string> = {};
@@ -155,21 +148,18 @@ export function errosDoPerfil(perfil: PerfilPrescrito | null | undefined): Recor
     });
     if (soma !== 100) p.divisao = `A divisão do peso precisa somar 100% (está em ${soma}%).`;
   }
-  if (perfil?.alavanca != null && !perfil.alavanca.trim()) p.alavanca = 'Informe a posição da alavanca ou desligue “Esta máquina tem alavanca”.';
-  else if ((perfil?.alavanca?.length ?? 0) > ALAVANCA_MAXIMA) p.alavanca = `Posição da alavanca com no máximo ${ALAVANCA_MAXIMA} caracteres.`;
   if ((perfil?.recado?.length ?? 0) > RECADO_MAXIMO) p.recado = `Recado com no máximo ${RECADO_MAXIMO} caracteres.`;
   return p;
 }
 
 /**
  * Tira o que não diz nada (divisão sem pontos, recado em branco) e devolve nulo quando não sobra nada. Divisão escolhida
- * sem número e alavanca `''` ficam: é o "escolhi e ainda não preenchi", que a publicação cobra.
+ * sem número fica: é o "escolhi e ainda não preenchi", que a publicação cobra.
  */
 export function limparPerfil(perfil: PerfilPrescrito | null | undefined): PerfilPrescrito | null {
   if (!perfil) return null;
   const limpo: PerfilPrescrito = {
     ...(perfil.divisao?.length ? { divisao: perfil.divisao.map((p) => ({ ...p })) } : {}),
-    ...(perfil.alavanca != null ? { alavanca: perfil.alavanca } : {}),
     ...(perfil.recado ? { recado: perfil.recado } : {}),
   };
   return Object.keys(limpo).length ? limpo : null;

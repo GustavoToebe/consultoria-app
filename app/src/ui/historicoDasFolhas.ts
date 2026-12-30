@@ -109,6 +109,9 @@ function acertar() {
   if (aguardando) return;
   const acerto = planejarAcerto(abertas.length, nivelDoEstado(window.history.state), voltaPendente);
   if (acerto.tipo === 'empilhar') {
+    // A Folha que abre junto com a tela se registra antes de o expo-router empilhar a rota: a tela dela é a de agora. Com a
+    // anterior, fechá-la contava uma entrada sobrando lá atrás, e o voltar pulava uma tela a mais.
+    for (const aberta of abertas.slice(-acerto.niveis.length)) aberta.tela = idDoEstado();
     for (const folhaNivel of acerto.niveis) window.history.pushState({ ...(window.history.state as object | null), folhaNivel }, '');
   } else if (acerto.tipo === 'voltar') {
     voltar(acerto.passos);

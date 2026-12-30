@@ -1,11 +1,11 @@
-import { Dumbbell, Scale, SlidersHorizontal, TrendingUp, Trophy } from 'lucide-react-native';
+import { Dumbbell, Scale, TrendingUp, Trophy } from 'lucide-react-native';
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import { execucoesDoAluno, listarExercicios, notasDeExercicioDoAlunoParaTreinador, placasDoAlunoParaTreinador } from '../../api/rotas';
 import type { PlacasDoExercicio } from '../../api/tipos';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { buscarNoPeriodo, chaveDoPeriodo, type Periodo } from '../../dominio/periodoDaEvolucao';
 import {
   COMO_LEMOS_O_PROGRESSO, exerciciosDaEvolucao, ordenarExercicios, ORDENS_DOS_EXERCICIOS, tendenciaFalada, textoDaMarca, textoDaTendencia,
@@ -55,6 +55,7 @@ export function ProgressoPorExercicio({ alunoId, periodo, aoVerTudo, pastas, est
   /** O último de uma pilha da Evolução cresce até a base da mais alta (09/12). */
   esticar?: boolean;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { pode } = useSessao();
   const { largura, aoMedir } = useFaixaDeLargura();
   const execucoes = (de: string, ate: string) => execucoesDoAluno(alunoId, de, ate);
@@ -72,7 +73,7 @@ export function ProgressoPorExercicio({ alunoId, periodo, aoVerTudo, pastas, est
   const [ordem, setOrdem] = useState<OrdemDosExercicios>('RECENTES');
   const [grupo, setGrupo] = useState(TODOS);
   const [busca, setBusca] = useState('');
-  const tudo: Periodo = { de: null, ate: hojeEmBrasilia() };
+  const tudo: Periodo = { de: null, ate: hoje };
   const historico = useCarregarDaFicha(aberto ? `exec-evolucao:${alunoId}:${chaveDoPeriodo(tudo)}` : null, () => buscarNoPeriodo(tudo, execucoes));
 
   const todos = exerciciosDaEvolucao(dias ?? []);
@@ -95,7 +96,7 @@ export function ProgressoPorExercicio({ alunoId, periodo, aoVerTudo, pastas, est
   return (
     <Cartao titulo="Progresso por exercício" recolhivel style={esticar ? estilos.esticar : undefined}
       aoLadoDoTitulo={<DicaDeTexto rotulo="Como lemos o progresso" titulo="Como lemos o progresso" texto={COMO_LEMOS_O_PROGRESSO.join(' ')}
-        itens={comIcones(COMO_LEMOS_O_PROGRESSO, [Trophy, TrendingUp, Scale, Dumbbell, SlidersHorizontal])} />}>
+        itens={comIcones(COMO_LEMOS_O_PROGRESSO, [Trophy, TrendingUp, Scale, Dumbbell])} />}>
       <View onLayout={aoMedir} style={estilos.corpo}>
         {!dias && erro ? (
           erro instanceof ErroApi && erro.semConexao
@@ -143,7 +144,7 @@ function ItemDoExercicio({ exercicio: e, aberto, aoTocar }: { exercicio: Exercic
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const melhor = textoDaMarca(e.registros[e.registros.length - 1].melhor, unidade);
-  // Com mais de uma posição da alavanca, o que se vê é só da última: o cartão diz qual.
+  // Com mais de uma máquina (ou posição, em registro antigo), o que se vê é só da última: o cartão diz qual.
   const posicao = e.posicoes.length > 1 ? e.posicoes[0].rotulo : null;
   const tendencia = e.tendencia ? textoDaTendencia(e.tendencia, unidade)
     : e.registros.length > 1 ? 'Sem comparação' : posicao ? 'Primeiro nesta posição' : 'Primeiro registro';

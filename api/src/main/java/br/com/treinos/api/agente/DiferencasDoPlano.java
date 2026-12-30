@@ -42,7 +42,7 @@ final class DiferencasDoPlano {
             Map.entry("titulo", "Título"), Map.entry("texto", "Texto"), Map.entry("modalidade", "Modalidade"), Map.entry("videoUrl", "Vídeo"),
             Map.entry("manual", "Item manual"),
             Map.entry("perfilDeResistencia", "Perfil de resistência"), Map.entry("divisao", "Divisão do peso"),
-            Map.entry("percentual", "Percentual"), Map.entry("alavanca", "Posição da alavanca"), Map.entry("recado", "Recado para o aluno"));
+            Map.entry("percentual", "Percentual"), Map.entry("recado", "Recado para o aluno"));
 
     private DiferencasDoPlano() {
     }

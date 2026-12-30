@@ -3,7 +3,7 @@ import type { ExercicioPlano, PerfilPrescrito } from '../../api/tipos';
 import { exercicio, serie } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { LinhaDoPerfilDaSerie, PerfilDoExercicio } from './PerfilDeResistencia';
 
-/** Perfil de resistência no editor: nada preenchido, os dois recursos independentes, o pedido do exercício em todas as séries e o "Mudar só nesta". */
+/** Perfil de resistência no editor: nada preenchido, só os três pontos (sem alavanca), o pedido do exercício em todas as séries e o "Mudar só nesta". */
 const marcador = (tipo: string) => (p: object) => require('react').createElement(require('react-native').View, { testID: tipo, props: p });
 const passa = (p: { children?: unknown }) => require('react').createElement(require('react-native').View, null, p.children);
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
@@ -23,7 +23,6 @@ const Renderer = require('react-test-renderer') as typeof import('react-test-ren
 type Props = { rotulo: string; valor: unknown; aoMudar: (v: unknown) => void; aoTocar: () => void; aoAjustar: () => void };
 
 const MAQUINA = 'Máquina com três pontos de anilha';
-const ALAVANCA = 'Esta máquina tem alavanca';
 const P: PerfilPrescrito = { divisao: [{ nome: 'Em cima', percentual: 70 }, { nome: 'Embaixo', percentual: 30 }] };
 const supino = (extra: Partial<ExercicioPlano> = {}) => exercicio('e', { series: [serie('s1'), serie('s2'), serie('s3')], ...extra });
 
@@ -43,17 +42,13 @@ function montar(inicial: ExercicioPlano, desenhar: (e: ExercicioPlano, mudar: (e
 const doExercicio = (e: ExercicioPlano, noSimples = false) => montar(e, (x, mudar) => <PerfilDoExercicio exercicio={x} noSimples={noSimples} aoMudar={mudar} />);
 
 describe('PerfilDoExercicio', () => {
-  it('nasce desligado, nada vem preenchido e um recurso não mexe no outro', () => {
+  it('nasce desligado, só com os três pontos e nada preenchido; desligar tira o pedido', () => {
     const t = doExercicio(supino());
-    expect(t.todos('interruptor').map((x) => [x.rotulo, x.valor])).toEqual([[MAQUINA, false], [ALAVANCA, false]]);
+    expect(t.todos('interruptor').map((x) => [x.rotulo, x.valor])).toEqual([[MAQUINA, false]]);
     expect(t.todos('campo')).toEqual([]);
     t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(true));
     expect(t.atual().perfilDeResistencia).toEqual({ divisao: ['Em cima', 'No meio', 'Embaixo'].map((nome) => ({ nome, percentual: null })) });
-    t.fazer('interruptor', ALAVANCA, (x) => x.aoMudar(true));
-    t.fazer('campo', 'Posição', (x) => x.aoMudar('3'));
     t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(false));
-    expect(t.atual().perfilDeResistencia).toEqual({ alavanca: '3' });
-    t.fazer('interruptor', ALAVANCA, (x) => x.aoMudar(false));
     expect(t.atual()).not.toHaveProperty('perfilDeResistencia');
   });
 
@@ -76,25 +71,25 @@ describe('PerfilDoExercicio', () => {
 
   it('o do exercício vale para todas as séries; a que tem o seu não muda, e o painel avisa', () => {
     const [a, b, c] = supino().series;
-    const t = doExercicio(supino({ series: [a, { ...b, perfilDeResistencia: { alavanca: '2' } }, c] }));
+    const t = doExercicio(supino({ series: [a, { ...b, perfilDeResistencia: P }, c] }));
     expect(t.textos()).toContain('1 série tem pedido próprio: o daqui não vale nela. Para mudar, abra a série.');
     t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(true));
     expect(t.atual().perfilDeResistencia?.divisao).toHaveLength(3);
-    expect(t.atual().series.map((s) => s.perfilDeResistencia)).toEqual([undefined, { alavanca: '2' }, undefined]);
+    expect(t.atual().series.map((s) => s.perfilDeResistencia)).toEqual([undefined, P, undefined]);
     expect(doExercicio(supino({ perfilDeResistencia: P })).textos()).toContain('Vale para todas as séries. Para mudar só numa, abra a série.');
     expect(doExercicio(supino({ perfilDeResistencia: P }), true).textos()).toContain('Vale para todas as séries. Para mudar só numa, abra o exercício no Avançado.');
   });
 });
 
-it('LinhaDoPerfilDaSerie: vale o do exercício até pedir outro; desligar os dois não fecha a linha', () => {
+it('LinhaDoPerfilDaSerie: vale o do exercício até pedir outro; desligar não fecha a linha', () => {
   const t = montar(supino({ perfilDeResistencia: P }), (e, mudar) => (
     <LinhaDoPerfilDaSerie series={[e.series[0]]} doExercicio={e.perfilDeResistencia} aoSoNuma={jest.fn()}
-      aoMudar={(p) => mudar({ ...e, series: [{ ...e.series[0], perfilDeResistencia: p?.divisao || p?.alavanca != null ? p : undefined }, ...e.series.slice(1)] })} />));
+      aoMudar={(p) => mudar({ ...e, series: [{ ...e.series[0], perfilDeResistencia: p?.divisao ? p : undefined }, ...e.series.slice(1)] })} />));
   expect(t.textos()).toContain('Vale o do exercício: 70% em cima · 30% embaixo');
   t.fazer('botao', 'Mudar só nesta', (x) => x.aoTocar());
   expect(t.atual().series[0].perfilDeResistencia).toEqual(P);
   t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(false));
-  expect(t.rotulos('interruptor')).toEqual([MAQUINA, ALAVANCA]);
+  expect(t.rotulos('interruptor')).toEqual([MAQUINA]);
   t.fazer('botao', 'Voltar ao do exercício', (x) => x.aoTocar());
   expect(t.rotulos('interruptor')).toEqual([]);
 });

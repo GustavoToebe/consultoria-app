@@ -49,8 +49,6 @@ export interface RetratoAtualizacao {
   procurando: boolean;
   /** A última verificação foi pedida pela pessoa (só então "sem internet" e "sem chave" aparecem). */
   procurou: boolean;
-  /** Versão cujo aviso a pessoa mandou para depois. */
-  dispensada: string | null;
   /** O banco local foi gravado por uma versão mais nova e não abriu. */
   bancoMaisNovo: boolean;
   /** Janelas que seguraram o "Sair" (ou o fechar) por alteração não salva; nulo sem nada a dizer. */
@@ -65,7 +63,6 @@ const INICIAL: RetratoAtualizacao = {
   bloqueada: false,
   procurando: false,
   procurou: false,
-  dispensada: null,
   bancoMaisNovo: false,
   saidaImpedida: null,
   fechando: false,
@@ -156,9 +153,8 @@ export async function instalarAgora(): Promise<void> {
   await comandar('atualizacao_instalar_agora').catch(() => undefined);
 }
 
-/** "Depois", "Dispensar" e "Adiar atualização": limpa o erro, solta as janelas e esconde o aviso desta versão. */
+/** "Depois", "Dispensar" e "Adiar atualização": limpa o erro e solta as janelas. */
 export async function adiarAtualizacao(): Promise<void> {
-  mudar({ dispensada: retrato.estado?.novaVersao ?? null });
   await comandar('atualizacao_adiar').catch(() => undefined);
 }
 
@@ -250,7 +246,7 @@ export function textoDaSituacao(r: RetratoAtualizacao): string {
   if (estado.fase === 'preparando' || estado.fase === 'instalando') return 'Instalando a atualização…';
   if (r.procurando || estado.fase === 'verificando') return 'Procurando atualizações…';
   if (r.procurou && !estado.erro) return `Nenhuma versão nova. Você está na ${estado.versaoAtual}.`;
-  return 'O Overtraining baixa as versões novas sozinho e só instala quando você pedir.';
+  return 'O Overtraining procura versões novas ao abrir e instala antes de começar. Com ele já aberto, só instala quando você pedir.';
 }
 
 export interface AvisoDaFaixa {
@@ -266,7 +262,10 @@ export function temVersaoPronta(estado: EstadoAtualizacao | null): boolean {
   return estado?.fase === 'pronta' || estado?.fase === 'preparando' || estado?.fase === 'instalando';
 }
 
-/** O que a faixa mostra agora, ou nulo. Falha de download ou de verificação em segundo plano fica só na tela Sobre. */
+/**
+ * O que a faixa mostra agora, ou nulo: só o que pede atenção. Download e versão pronta ficam na seta da barra de cima;
+ * falha de download ou de verificação em segundo plano, só na tela Sobre.
+ */
 export function avisoDaFaixa(r: RetratoAtualizacao): AvisoDaFaixa | null {
   const estado = r.principal ? r.estado : null;
   const falha = estado ? textoDaFalha(r) : null;
@@ -300,14 +299,6 @@ export function avisoDaFaixa(r: RetratoAtualizacao): AvisoDaFaixa | null {
   const pronta = temVersaoPronta(estado);
   if (falha && (pronta || estado.erro?.codigo === 'ATUALIZACAO_NAO_CONCLUIDA')) {
     return { atencao: true, texto: falha, detalhe: null, rotuloAdiar: pronta ? 'Depois' : 'Dispensar' };
-  }
-  if (pronta && r.dispensada !== (estado.novaVersao ?? null)) {
-    return {
-      atencao: false,
-      texto: `Versão ${estado.novaVersao ?? 'nova'} pronta para instalar.`,
-      detalhe: estado.instalarAoSair ? 'Entra quando você sair do Overtraining.' : null,
-      rotuloAdiar: 'Depois',
-    };
   }
   return null;
 }

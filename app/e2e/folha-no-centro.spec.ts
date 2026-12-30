@@ -142,34 +142,36 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
 
 /**
  * P4: o status do rodapé que aparece não move a ação. No PC a folha centralizada cresce só para cima (`ui/ancoraDoRodape`);
- * no celular a folha de baixo já cresce para cima. Novo lançamento ("Registrar e continuar incluindo" põe o recado no
- * rodapé e a folha fica aberta); a folha fica abaixo do teto de 90% para a conferência valer.
+ * no celular a folha de baixo já cresce para cima. Novo lançamento ("Salvar e incluir outro" põe o recado no
+ * rodapé e a folha fica aberta); a folha fica abaixo do teto de 90% para a conferência valer. Em 390×844 o formulário já chega ao
+ * teto (Movimentações, 29/12): a folha não tem como crescer, quem cede é o corpo que rola, e a ação também não anda.
  */
-for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
-  test(`status que aparece no rodapé não move a ação em ${largura}px`, async ({ page }) => {
+for (const [largura, altura, noTeto] of [[1280, 900, false], [390, 1400, false], [390, 844, true]] as const) {
+  test(`status que aparece no rodapé não move a ação em ${largura}×${altura}`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });
     await fixarHoje(page);
     const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro({ painel: PAINEL_COM_DADOS })) });
     await page.goto('/treinador/financeiro?aba=lancamentos');
-    // O cartão do resultado chega depois e empurra o botão: clicar antes dele cai no lugar errado.
-    await expect(page.getByText('Recebido das cobranças', { exact: true })).toBeVisible();
+    // Os totais do Extrato chegam depois e empurram a lista: esperar o estado dela.
+    await expect(page.getByText('Nenhuma movimentação neste período')).toBeVisible();
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
     const folha = page.getByRole('dialog', { name: 'Novo lançamento' });
     await folha.getByLabel('Descrição').fill('Venda de camiseta');
     await folha.getByLabel('Valor', { exact: true }).fill('350,00');
-    const acao = folha.getByRole('button', { name: 'Registrar lançamento', exact: true });
+    const acao = folha.getByRole('button', { name: 'Salvar lançamento', exact: true });
     const antes = await caixa(acao);
     const folhaAntes = await caixa(folha);
-    if (largura >= 768) expect(folhaAntes.height).toBeLessThan(altura * 0.9 - 40);
-    await folha.getByRole('button', { name: 'Registrar e continuar incluindo' }).click();
+    if (!noTeto) expect(folhaAntes.height).toBeLessThan(altura * 0.9 - 40);
+    await folha.getByRole('button', { name: 'Salvar e incluir outro' }).click();
     const recado = folha.getByText('Lançamento registrado: Venda de camiseta. Pode incluir o próximo.');
     await expect(recado).toBeVisible();
     const depois = await caixa(acao);
     expect(Math.abs(depois.y - antes.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(depois.x + depois.width - (antes.x + antes.width))).toBeLessThanOrEqual(1);
-    // A folha cresceu (o recado ocupa espaço) e continua inteira na janela.
+    // A folha cresceu (o recado ocupa espaço; no teto, fica igual) e continua inteira na janela.
     const f = await caixa(folha);
-    expect(f.height).toBeGreaterThan(folhaAntes.height);
+    if (noTeto) expect(f.height).toBeCloseTo(folhaAntes.height, 0);
+    else expect(f.height).toBeGreaterThan(folhaAntes.height);
     expect(f.y).toBeGreaterThanOrEqual(0);
     expect(f.y + f.height).toBeLessThanOrEqual(altura + 1);
     expect(errosDaPagina).toEqual([]);

@@ -3,8 +3,8 @@
  * conta, os rótulos, o "Da última vez" e a primeira máquina. O formato gravado é o de `aparelho` e `unidadeDeCarga`.
  */
 import {
-  aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
-  semAparelho, subtotalDoLado, temAnilhas, textoDoAjuste, textoDoPerfil, textoDosLados, totalDaMontagem,
+  AJUSTES_MAXIMO, aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
+  semAparelho, semPosicao, subtotalDoLado, temAnilhas, textoDoAjuste, textoDoPerfil, textoDosLados, totalDaMontagem,
   type AjusteDoAparelho, type Aparelho, type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from './aparelho';
 import { leituraDaCarga, textoDaComposicao, type CargaDigitada, type MudancaDaCarga } from './cargaDigitada';
@@ -17,49 +17,49 @@ import { lerCargaExtra, numeroDaCarga, textoDaCarga, textoDoComponente, unidadeC
 export type AbaDaCarga = 'pino' | 'anilhas';
 
 export interface PartesDaFolha {
-  /** "Pino da máquina": o campo do peso (ou das placas). */
-  pino: boolean;
-  /** "Anilhas dos lados". Com `pino` também verdadeiro aparecem as abas. */
-  anilhas: boolean;
-  /** A que abre; nulo = a folha só tem os ajustes. */
+  /** Onde fica o peso; nulo = a folha só tem os ajustes (halteres, peso do corpo). */
   aba: AbaDaCarga | null;
+  /** O da linha com "Trocar"; nulo = sem a linha. */
+  equipamento: TipoDeEquipamento | null;
+  /** Sem tipo conhecido: antes de tudo a folha pergunta "Onde fica o peso?". */
+  pergunta: boolean;
   /** "Anilhas em cima da pilha" (o adicional da carga extra). */
   anilhasNaPilha: boolean;
   /** A linha "Ajustes da máquina". */
   ajustes: boolean;
 }
 
+export interface PesoMontado { montagem: MontagemDoAparelho | null; extra: CargaExtra | null }
+
 /**
- * O que a folha mostra. `tipo` vem de `tipoDoExercicio`. O que já está salvo na série sempre aparece; `ultima` (a montagem
- * sugerida) só decide em qual aba abrir.
+ * O que a folha mostra. `tipo` vem de `tipoDoExercicio`. O que já está na série (`salva`) manda no equipamento; o da última vez
+ * (`ultima`) só responde quando não há tipo conhecido.
  */
-export function partesDaFolha({ tipo, modalidade, salva, extraSalva, ultima, temAparelho, emPlacas, semCampoDePeso, podeExtra, porPonto = false }: {
+export function partesDaFolha({ tipo, modalidade, salva, ultima, temAparelho, emPlacas, podeExtra, porPonto = false }: {
   tipo: TipoDeEquipamento | null;
   modalidade: string | null | undefined;
-  /** A montagem já gravada na série (ou no rascunho dela). */
-  salva: MontagemDoAparelho | null;
-  extraSalva: CargaExtra | null;
-  ultima: MontagemDoAparelho | null;
-  /** Exercício da biblioteca, fora da prévia: há memória de máquina (ajustes e anilhas dos lados). */
+  /** O que a série já tem (registro ou rascunho). */
+  salva: PesoMontado;
+  ultima: PesoMontado;
+  /** Exercício da biblioteca, fora da prévia: há memória de máquina e de equipamento. */
   temAparelho: boolean;
   emPlacas: boolean;
-  semCampoDePeso: boolean;
   /** `podeTerCargaExtra`. */
   podeExtra: boolean;
   /** O treinador dividiu o peso entre os pontos da máquina: a carga se lança só neles, sem o pino. */
   porPonto?: boolean;
 }): PartesDaFolha {
-  const ajustes = temAparelho;
-  if (porPonto) return { pino: false, anilhas: true, aba: 'anilhas', anilhasNaPilha: false, ajustes };
-  if (semCampoDePeso) return { pino: false, anilhas: false, aba: null, anilhasNaPilha: false, ajustes };
-  const salvaNosLados = !!salva && temAnilhas(salva);
-  const soAjustes = tipo === 'HALTER' || (tipo === null && modalidade === 'PESO_CORPORAL');
-  const soLados = tipo === 'BARRA' || tipo === 'PLACAS_POR_LADO';
-  // Em placas não há anilhas por lado: o campo é o número de placas.
-  const anilhas = temAparelho && !emPlacas && (salvaNosLados || !soAjustes);
-  const pino = emPlacas || extraSalva != null || (!soAjustes && !(soLados && anilhas));
-  const abreNosLados = anilhas && (salvaNosLados || (!extraSalva && (!pino || temAnilhas(salva ?? ultima ?? { aparelhoId: '', apelido: '', ajustes: [], esquerdo: [], direito: [] }))));
-  return { pino, anilhas, aba: abreNosLados ? 'anilhas' : pino ? 'pino' : null, anilhasNaPilha: pino && podeExtra, ajustes };
+  const comum = { anilhasNaPilha: podeExtra, ajustes: temAparelho, pergunta: false };
+  if (porPonto) return { ...comum, anilhasNaPilha: false, aba: 'anilhas', equipamento: null };
+  // Em placas o campo é o número de placas; sem memória não há o que trocar.
+  if (emPlacas || !temAparelho) return { ...comum, aba: 'pino', equipamento: null };
+  const de = ({ montagem, extra }: PesoMontado, atual: TipoDeEquipamento | null): TipoDeEquipamento | null => {
+    if (montagem && temAnilhas(montagem)) return atual === 'BARRA' ? atual : 'PLACAS_POR_LADO';
+    return extra && atual !== 'PILHA_COM_AUXILIARES' ? 'PILHA' : atual;
+  };
+  const equipamento = de(salva, tipo) ?? de(ultima, null);
+  if (!equipamento) return { ...comum, aba: null, equipamento, pergunta: modalidade !== 'PESO_CORPORAL' };
+  return { ...comum, equipamento, aba: equipamento === 'HALTER' ? null : equipamento === 'BARRA' || equipamento === 'PLACAS_POR_LADO' ? 'anilhas' : 'pino' };
 }
 
 // ---- Total e conta ----
@@ -86,7 +86,7 @@ const semTotal = { totalKg: null, numero: SEM_DADO, total: null };
 /** A parte da conta: só o número quando é da unidade da tela; com unidades misturadas, todas aparecem. */
 const parte = (c: ComponenteDeCarga, comUnidade: boolean) => (comUnidade ? textoDoComponente(c) : numeroParaTela(c.valor, 2));
 
-/** Aba "Pino da máquina". "50 no pino + 7,5 de anilhas"; em placas, "6 placas no pino + 2,5 kg de anilhas". */
+/** Máquina de pino. "50 no pino + 7,5 de anilhas"; em placas, "6 placas no pino + 2,5 kg de anilhas". */
 export function contaDoPino(carga: CargaDigitada, unidade: UnidadeDeCarga, pesoDaPlacaKg: number | null = null): ContaDaCarga {
   const { adicional, erro, faltaABase, mudanca } = leituraDaCarga(carga, pesoDaPlacaKg);
   if (erro || !mudanca || mudanca.carga == null) return { ...semTotal, conta: null, mudanca: null, erro, faltaABase };
@@ -103,7 +103,7 @@ export function contaDoPino(carga: CargaDigitada, unidade: UnidadeDeCarga, pesoD
   };
 }
 
-/** Aba "Anilhas dos lados". Um lado só nunca vira o dobro: sem total. */
+/** Anilhas dos lados. Um lado só nunca vira o dobro: sem total. */
 export function contaDosLados({ esquerdo, direito, unidade, tipo, atual }: {
   esquerdo: readonly SuporteDeAnilhas[];
   direito: readonly SuporteDeAnilhas[];
@@ -188,12 +188,13 @@ export const maquinasDoExercicio = (aparelhos: readonly Aparelho[], exercicioId:
 /**
  * Id e nome de uma máquina nova. A primeira do exercício leva o id `padrao-` (não separa o histórico, ver `grupoDaMontagem`); as
  * outras, `uid`. O nome é "Máquina N", contando as do exercício, arquivadas e ainda não enviadas inclusive.
+ * `criadas`: as que ganharam os pesos com a folha aberta e ainda não têm série.
  * `selecionada`: a máquina já escolhida na série (pode ter vindo do servidor e não estar na lista): aí a nova nunca é a primeira.
  * O servidor não exige nome único: quem usa não procura arquivada pelo nome automático, o id daqui já vale.
  */
-export function maquinaNova(aparelhos: readonly Aparelho[], exercicioId: string, uid: string, selecionada: string | null = null): { id: string; apelido: string } {
+export function maquinaNova(aparelhos: readonly Aparelho[], exercicioId: string, uid: string, selecionada: string | null = null, criadas: readonly string[] = []): { id: string; apelido: string } {
   const primeira = `${PREFIXO_DA_PRIMEIRA_MAQUINA}${exercicioId}`;
-  const doExercicio = aparelhos.filter((a) => a.ultimas[exercicioId] || a.id === primeira);
+  const doExercicio = aparelhos.filter((a) => a.ultimas[exercicioId] || a.id === primeira || criadas.includes(a.id));
   const quantas = doExercicio.length + (selecionada && !doExercicio.some((a) => a.id === selecionada) ? 1 : 0);
   let n = quantas + 1;
   while (doExercicio.some((a) => a.apelido.toLowerCase() === `máquina ${n}`)) n++;
@@ -202,6 +203,18 @@ export function maquinaNova(aparelhos: readonly Aparelho[], exercicioId: string,
 
 /** Os ajustes que a tela oferece prontos; "Outro ajuste" recebe o nome do aluno. */
 export const AJUSTES_COMUNS: readonly string[] = ['Banco', 'Encosto', 'Apoio do peito'];
+
+/** Os nomes que a tela "Outro ajuste" sugere; só preenchem o campo. */
+export const NOMES_SUGERIDOS: readonly string[] = ['Rolo do pé', 'Apoio da coxa', 'Altura da polia', 'Pegada'];
+
+export interface NovoAjuste { nome: string; posicao: number | null }
+
+/** O que falta para "Adicionar" em "Outro ajuste"; nulo = pode entrar. `quantos` = os que a máquina já tem. */
+export function erroDoNovoAjuste({ nome, posicao }: NovoAjuste, quantos: number): { campo: 'nome' | 'posicao'; erro: string } | null {
+  if (!nome.trim()) return { campo: 'nome', erro: 'Escreva o nome do ajuste ou toque numa sugestão.' };
+  if (posicao == null) return { campo: 'posicao', erro: 'Informe a posição com − e +.' };
+  return quantos >= AJUSTES_MAXIMO ? { campo: 'posicao', erro: `Cada máquina guarda até ${AJUSTES_MAXIMO} ajustes. Remova um antes.` } : null;
+}
 
 /** Ajuste oferecido pronto em que o aluno não chegou a pôr a posição: some ao gravar, sem virar erro. */
 export const semAjustesIntocados = (f: FormularioDaMontagem): FormularioDaMontagem => ({
@@ -306,7 +319,7 @@ export function registroParaRepetir({ hoje, mesmaPrescricao, ultima, guardada, a
     if (!r || r.etapas) return null;
     const montagem = lerMontagem(r.montagem);
     const arquivada = aparelhos.some((a) => a.arquivado && a.id === montagem?.aparelhoId);
-    return { montagem: arquivada ? null : montagem, cargaExtra: lerCargaExtra(r.cargaExtra), carga: r.carga, deHoje };
+    return { montagem: arquivada ? null : semPosicao(montagem), cargaExtra: lerCargaExtra(r.cargaExtra), carga: r.carga, deHoje };
   };
   const [daAnterior, daUltima] = [ler(hoje, true), ler(ultima, false)];
   const montado = [hoje?.concluida && mesmaPrescricao ? daAnterior : null, daUltima].find((r) => r && (r.montagem || r.cargaExtra));

@@ -3,7 +3,8 @@ import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode }
 import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
-import { lerMontagem, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
+import { maquinaDoExercicio, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
+import { kgDasPlacas } from '../dominio/pilhaDaMaquina';
 import { registroParaRepetir } from '../dominio/cargaEAjustes';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
 import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
@@ -231,7 +232,9 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const emPlacas = placasDisponiveis && !!p.placas?.emPlacas;
   const pesoDaPlacaKg = p.placas?.pesoDaPlacaKg ?? null;
   // A academia do aparelho (só do aluno: a prévia do treinador leria as preferências DELE) e nunca em placas.
-  const possiveis = p.previa ? null : cargasPossiveisDoExercicio(preferencias, e, emPlacas);
+  // Na máquina de pino valem as placas da máquina usada por último neste exercício.
+  const daMaquina = e.exercicioId ? maquinaDoExercicio(aparelhos, e.exercicioId)?.pesos : null;
+  const possiveis = p.previa ? null : cargasPossiveisDoExercicio(preferencias, e, emPlacas, kgDasPlacas(daMaquina, unidade));
   // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; nas etapas
   // e na prévia o pedido vai em texto.
   const porPonto = e.series.map((s, i) => (p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma' || etapasDaSerie(s) ? null
@@ -287,7 +290,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     return {
       tipo: tipoDeEquipamento,
       anterior: anterior && !id ? { ...anterior, montagem: null } : anterior,
-      aparelho: id ? { exercicioId: id, data: p.data, daUltimaVez: lerMontagem(daUltimaVez?.montagem) } : null,
+      aparelho: id ? { exercicioId: id, data: p.data } : null,
     };
   };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);

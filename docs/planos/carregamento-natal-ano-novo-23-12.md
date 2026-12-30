@@ -4,7 +4,7 @@ Situação: Em andamento · Onde: branch `carregamento-natal-ano-novo-23-12` · 
 
 ## Objetivo
 A abertura, o carregamento e as telas de entrada ganham o tema do Natal e do Ano Novo, e a abertura passa a nascer no claro ou
-no escuro da pessoa (antes era sempre escura). O ícone da aba do navegador acompanha a festa. Referência: canvas "Overtraining
+no escuro da pessoa (antes era sempre escura). O ícone da aba do navegador acompanha a festa só depois do login (desde 29/12: o Google lê o ícone das telas públicas, pede endereço estável e não aceita SVG). Referência: canvas "Overtraining
 — telas de carregamento", aprovado pelo Gustavo em 23/12.
 
 ## Decisões

@@ -322,7 +322,7 @@ describe('formato do pacote salvo no aparelho', () => {
       e.series[0].perfilDeResistencia = valor;
       return p;
     };
-    expect(pacoteNoFormatoAtual(com({ divisao: [{ nome: 'Em cima', percentual: 100 }], alavanca: '3', chaveNova: 1 }))).toBe(true);
+    expect(pacoteNoFormatoAtual(com({ divisao: [{ nome: 'Em cima', percentual: 100 }], chaveNova: 1 }))).toBe(true);
     expect(pacoteNoFormatoAtual(com(null))).toBe(true);
     expect(pacoteNoFormatoAtual(com('3'))).toBe(false);
   });

@@ -216,7 +216,7 @@ for (const largura of [390, 1280]) {
 }
 
 for (const [largura, tema] of [[390, 'ESCURO'], [1280, 'CLARO'], [3440, 'CLARO']] as const) {
-  test(`posição da alavanca: a lista e o detalhe mostram uma por vez, sem comparar cargas de posições diferentes (${largura}, ${tema})`, async ({ page }) => {
+  test(`alavanca de registro antigo: a lista e o detalhe mostram uma por vez, sem comparar cargas de posições diferentes (${largura}, ${tema})`, async ({ page }) => {
     const na = (id: string, carga: number, repeticoes = 10) => {
       const e = exercicio('sup', 'Supino inclinado', 'Peito', carga, repeticoes);
       return { ...e, series: e.series.map((s) => ({ ...s, montagem: { aparelhoId: 'a', apelido: 'Inclinado A', ajustes: [], esquerdo: [], direito: [], perfil: { id: `p${id}`, rotulo: id } } })) };
@@ -227,7 +227,7 @@ for (const [largura, tema] of [[390, 'ESCURO'], [1280, 'CLARO'], [3440, 'CLARO']
     // Misturado seria 80 → 65 (queda); na posição 5 é 60 → 65.
     await c.getByRole('button', { name: 'Supino inclinado, Peito. Inclinado A · Perfil 5. 65 kg × 10. subiu 5 kg' }).click();
     const detalhe = c.getByRole('region', { name: 'Progresso de Supino inclinado' });
-    const posicoes = detalhe.getByRole('radiogroup', { name: 'Posição da alavanca' });
+    const posicoes = detalhe.getByRole('radiogroup', { name: 'Máquina' });
     const linhas = detalhe.getByRole('table', { name: 'Registros de Supino inclinado' }).getByRole('row');
     await expect(posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 5' })).toBeChecked();
     await expect(detalhe.getByText('Primeiro: 60 kg × 10 em 05/10 · Último: 65 kg × 10 em 15/10')).toBeVisible();

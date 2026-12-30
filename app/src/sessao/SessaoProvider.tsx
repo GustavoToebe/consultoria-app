@@ -29,7 +29,6 @@ import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, R
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
 import { ancorarPrazoTeste, type RelogioDoTeste } from '../dominio/prazoTeste';
-import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { prazoVenceu } from '../dominio/prazoDeAcesso';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
 import type { CorpoDadosCobranca } from '../dominio/dadosCobrancaPendentes';
@@ -42,6 +41,7 @@ import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../trein
 import { recebePushDaEquipe } from '../treinador/push/regraDoPushDoTreinador';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
 import {
   abrirBancoContaDesktop,
@@ -105,6 +105,8 @@ interface ValorSessao {
   pagarNoAndroid: boolean;
   /** Ciclo menstrual ligado? Desligado ou desconhecido, o app esconde tudo dele e não o consulta. */
   cicloHabilitado: boolean;
+  /** Só do aluno: falso = o sexo do cadastro não é Feminino, e nada do ciclo aparece nem é consultado. */
+  cicloPeloSexo: boolean;
   /** "Concluir treino" ligado? Desligado ou desconhecido, o app esconde tudo e nunca consulta nem enfileira conclusões. */
   retornoHabilitado: boolean;
   /** Vitrine da consultoria ligada? Desligada ou desconhecida, o app esconde tudo dela e não a consulta. */
@@ -386,6 +388,7 @@ function recarregarSeTrocouDeConta() {
 }
 
 export function SessaoProvider({ children }: { children: ReactNode }) {
+  const hoje = useHojeEmBrasilia();
   const [situacao, setSituacao] = useState<Situacao>('carregando');
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [prazoTeste, setPrazoTeste] = useState<ValorSessao['prazoTeste']>(null);
@@ -815,6 +818,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       pagarNoIos:perfil?.pagarNoIos===true,
       pagarNoAndroid:perfil?.pagarNoAndroid===true,
       cicloHabilitado:perfil?.cicloHabilitado===true,
+      cicloPeloSexo:perfil?.cicloPeloSexo!==false,
       retornoHabilitado:perfil?.retornoHabilitado===true,
       vitrineHabilitada:perfil?.vitrineHabilitada===true,
       lojaHabilitada:perfil?.lojaHabilitada===true,
@@ -843,7 +847,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       modoDoEditorDaConta:perfil?.modoDoEditor??null,
       acessoPausado:perfil?.acessoPausado===true,
       // Pelo dia de Brasília também sem internet: o prazo salvo no aparelho fecha no dia certo.
-      acessoEncerrado:perfil?.acessoEncerrado===true||prazoVenceu(perfil?.acessoAte,hojeEmBrasilia())?perfil?.acessoOrigem??'LIBERACAO':null,
+      acessoEncerrado:perfil?.acessoEncerrado===true||prazoVenceu(perfil?.acessoAte,hoje)?perfil?.acessoOrigem??'LIBERACAO':null,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
       testeEncerrado:perfil?.testeEncerrado===true,
       testeJaUsado:perfil?.testeEncerrado===true&&perfil?.testeJaUsado===true,
@@ -921,7 +925,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         };
       },
     }),
-    [situacao, perfil, prazoTeste, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,concluirDadosCobranca,atualizarMarca],
+    [situacao, perfil, prazoTeste, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,concluirDadosCobranca,atualizarMarca,hoje],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

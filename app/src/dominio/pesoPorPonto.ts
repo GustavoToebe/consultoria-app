@@ -7,7 +7,7 @@
  */
 import type { ExercicioPlano, PontoDaDivisao, Serie } from '../api/tipos';
 import {
-  ANILHAS_POR_SUPORTE_MAXIMO, lerMontagem, pesoDoSuporte, QUANTIDADE_MAXIMA, temAnilhas, textoDosPontos, totalDaMontagem,
+  ANILHAS_POR_SUPORTE_MAXIMO, lerMontagem, pesoDoSuporte, QUANTIDADE_MAXIMA, semPosicao, temAnilhas, totalDaMontagem,
   type AnilhaNoSuporte, type MontagemDoAparelho, type SuporteDeAnilhas,
 } from './aparelho';
 import { ANILHAS_COMUNS, cargasPossiveis, pesoDoInventarioValido, type Academia } from './cargasPossiveis';
@@ -80,11 +80,12 @@ export const soNosPontos = (m: MontagemDoAparelho | null, divisao: readonly Pont
 export interface BackoffPorPonto {
   /** O percentual que vale em cada ponto (o mínimo da faixa, como na sugestão). */
   percentual: number;
-  /** A montagem da WS de hoje com o percentual aplicado: mesma máquina, ajustes e posição da alavanca. */
-  exata: MontagemDoAparelho;
+  /**
+   * A única sugestão: a montagem da WS de hoje com o percentual aplicado, ponto a ponto, na mesma máquina e ajustes. Com as anilhas
+   * cadastradas, a mais próxima que dá para montar (empate para baixo); sem elas, a conta exata.
+   */
+  montagem: MontagemDoAparelho;
   totalKg: number;
-  /** A mais próxima com as anilhas da academia, ponto a ponto (empate para baixo); nula quando a exata já dá ou sem academia. */
-  montavel: MontagemDoAparelho | null;
 }
 
 /**
@@ -99,23 +100,22 @@ export function backoffPorPonto({ serie, divisao, ws, academia }: {
   academia: Academia | null | undefined;
 }): BackoffPorPonto | null {
   const percentual = serie.carga?.modo === 'PERCENTUAL_WS' ? serie.carga.percentualMin ?? null : null;
-  const daWs = ws ? lerMontagem(ws.montagem) : null;
+  const daWs = ws ? semPosicao(lerMontagem(ws.montagem)) : null;
   if (percentual == null || !daWs || !temAnilhas(daWs) || totalDaMontagem(daWs) !== ws!.carga || !cabeNosPontos(daWs, divisao)) return null;
-  const pesos = anilhasDisponiveis(academia);
-  const comPesos = (peso: (kg: number) => number): MontagemDoAparelho => {
-    const lado = (l: readonly SuporteDeAnilhas[]) =>
-      l.map((s) => ({ nome: s.nome, anilhas: anilhasDoPeso(peso(pesoDoSuporte(s)), pesos) })).filter((s) => s.anilhas.length);
-    return { ...daWs, esquerdo: lado(daWs.esquerdo), direito: lado(daWs.direito) };
-  };
-  const exato = (kg: number) => Math.round(emCentesimos(kg) * percentual / 100) / 100;
-  const exata = comPesos(exato);
-  const totalKg = totalDaMontagem(exata);
-  if (totalKg == null) return null;
   // A conta da academia é dos dois lados somados; o ponto é de um lado só.
-  const possiveis = academia ? cargasPossiveis('PLACAS_POR_LADO', academia) : null;
-  const montavel = possiveis && comPesos((kg) => (possiveis.maisProxima(exato(kg) * 2) ?? exato(kg) * 2) / 2);
-  const igual = !montavel || (textoDosPontos(montavel.esquerdo) === textoDosPontos(exata.esquerdo) && textoDosPontos(montavel.direito) === textoDosPontos(exata.direito));
-  return { percentual, exata, totalKg, montavel: igual ? null : montavel };
+  const possiveis = academia?.anilhasKg.length ? cargasPossiveis('PLACAS_POR_LADO', academia) : null;
+  const peso = (kg: number) => {
+    const exato = Math.round(emCentesimos(kg) * percentual / 100) / 100;
+    const montavel = (possiveis?.maisProxima(exato * 2) ?? 0) / 2;
+    // Leve demais para a menor anilha (mais perto de zero que dela): a conta exata, sem sumir nem dobrar o peso do ponto.
+    return montavel > 0 && montavel <= exato * 2 ? montavel : exato;
+  };
+  const pesos = anilhasDisponiveis(academia);
+  const lado = (l: readonly SuporteDeAnilhas[]) =>
+    l.map((s) => ({ nome: s.nome, anilhas: anilhasDoPeso(peso(pesoDoSuporte(s)), pesos) })).filter((s) => s.anilhas.length);
+  const montagem = { ...daWs, esquerdo: lado(daWs.esquerdo), direito: lado(daWs.direito) };
+  const totalKg = totalDaMontagem(montagem);
+  return totalKg == null ? null : { percentual, montagem, totalKg };
 }
 
 export interface PesoPorPonto {

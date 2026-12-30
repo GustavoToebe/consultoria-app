@@ -6,6 +6,7 @@ import {
 import { BORDA_BLOCO, BORDA_ITEM, CODIGOS_DA_COR_DE_ACAO, contraste, misturar, type CorDeAcao, type Cores } from '../tema/tokens';
 import { normalizarPassoDoTutorial } from './tutorial';
 import { UNIDADES_DE_CARGA, type UnidadeDeCarga } from './unidadeDeCarga';
+import { lerAcademiaNaConta, type AcademiaNaConta } from './academiaSincronizada';
 import { normalizarAcademia, normalizarTiposDosExercicios, type Academia, type TipoDeEquipamento } from './cargasPossiveis';
 import {
   AVISOS_DO_DESCANSO, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_DO_TREINO_FORA_PADRAO as TREINO_FORA, type AvisoDoDescanso, type IntensidadeDaVibracao,
@@ -168,12 +169,14 @@ export interface Preferencias {
    */
   passoDoTutorial: number | null;
   /**
-   * Só aluno, só neste aparelho (`dominio/cargasPossiveis`): o que a academia dele tem (anilhas, pilha, halteres), tudo em kg. `null`
+   * Só aluno (`dominio/cargasPossiveis`): o que a academia dele tem (anilhas, pesos soltos, halteres), tudo em kg. Vai para a conta. `null`
    * = sem inventário: a sugestão de carga é a de sempre. Uma academia só, sem limite de quantidade de anilhas.
    */
   academia: Academia | null;
   /** Só aluno: o tipo de equipamento escolhido por exercício da biblioteca (vale mais que a sugestão do campo Equipamento). */
   tipoDeEquipamentoPorExercicio: Record<string, TipoDeEquipamento>;
+  /** Só aluno: a academia como o servidor a tinha na última vez; o que difere dela está por enviar (`academiaSincronizada`). */
+  academiaNaConta: AcademiaNaConta | null;
 }
 
 /** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 3 fixas cabem com folga). */
@@ -228,6 +231,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   passoDoTutorial: null,
   academia: null,
   tipoDeEquipamentoPorExercicio: {},
+  academiaNaConta: null,
 };
 
 const TEMAS: readonly TemaEscolhido[] = [
@@ -330,6 +334,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     passoDoTutorial: normalizarPassoDoTutorial(o.passoDoTutorial),
     academia: normalizarAcademia(o.academia),
     tipoDeEquipamentoPorExercicio: normalizarTiposDosExercicios(o.tipoDeEquipamentoPorExercicio),
+    academiaNaConta: lerAcademiaNaConta(o.academiaNaConta),
   };
 }
 

@@ -4,7 +4,7 @@
  *
  *   conferir  recusa o pedido antes de compilar ou de pedir aprovação (não grava nada)
  *   publicar  cria o release `desktop-vX.Y.Z` e aponta o canal piloto para ele
- *   promover  copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar e sem o macOS
+ *   promover  copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar, com o macOS quando o piloto o levou
  *
  * Lê do ambiente: MODO, VERSAO, CANAL, NOTAS, ARTEFATOS (pasta com os instaladores e os .sig), MACOS (`true` publica
  * também o macOS), GITHUB_REPOSITORY, GITHUB_SHA e GH_TOKEN (usado pelo `gh`).
@@ -167,9 +167,8 @@ export function promover(repositorio, { versao, alvo }, conf) {
   if (manifesto.version !== versao) {
     throw new Error(`O manifesto do release diz ${manifesto.version}, não ${versao}.`);
   }
-  // shortcut: o estável não leva macOS enquanto a assinatura for ad-hoc (sem conta da Apple); com a conta, tirar o filtro.
-  const platforms = Object.fromEntries(Object.entries(manifesto.platforms).filter(([nome]) => !nome.startsWith('darwin-')));
-  apontarCanal(repositorio, 'estavel', { ...manifesto, canal: 'estavel', platforms }, alvo);
+  // O Mac vai junto (decisão do Gustavo, 29/12/2026), mesmo com a assinatura ad-hoc, sem conta da Apple.
+  apontarCanal(repositorio, 'estavel', { ...manifesto, canal: 'estavel' }, alvo);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

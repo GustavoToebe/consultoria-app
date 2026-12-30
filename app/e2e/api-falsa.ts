@@ -89,7 +89,7 @@ export const PATENTE_BRONZE: ResumoDaGamificacao['patente'] = { codigo: 'BRONZE'
 export const PATENTE_FERRO = RESUMO_SEM_TREINO.patente;
 
 const SEM_TEMPORADAS: HistoricoDeTemporadas = { melhor: null, itens: [] };
-const RANKING_VAZIO: Ranking = { periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null, primeiros: [], voce: null };
+const RANKING_VAZIO: Ranking = { periodo: 'TEMPORADA', mes: null, preTemporada: true, ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null, primeiros: [], voce: null };
 
 export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const naoTratadas: string[] = [];
@@ -98,11 +98,17 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const errosDaPagina: string[] = [];
   page.on('pageerror', (erro) => errosDaPagina.push(erro.stack ?? erro.message));
   await vigiarConfirmacoes(page);
+  // A academia na conta guarda o que o aparelho enviou, como o servidor: um GET depois do envio não pode "esquecer".
+  let academiaNaConta: Record<string, unknown> = { versao: 0, academia: null, equipamentos: {} };
   const mapa: RespostasApi = {
     'GET /actuator/health': { corpo: { status: 'UP' } },
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
+    // Só contagens, na tela do fim do teste e nos planos; o `assinatura-teste-encerrado.spec.ts` troca.
+    'GET /minha-conta/resumo': { corpo: { alunos: 0, equipe: 1, treinos: 0, dietas: 0 } },
+    // Janela do fim do teste: nunca, para não cobrir as telas; o `cartao-do-teste.spec.ts` troca.
+    'POST /minha-conta/aviso-do-teste': { corpo: { mostrar: false } },
     'GET /aluno/cardios': { corpo: [] },
     'GET /aluno/execucoes': { corpo: [] },
     // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
@@ -138,7 +144,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
-    'GET /alunos/{id}/ciclo': { corpo: { ativo: false, registros: [], dias: [] } },
+    'GET /alunos/{id}/ciclo': { corpo: { situacao: 'INDISPONIVEL' } },
     // Ficha: a linha "Avisos pelo WhatsApp" (só com a chave ligada e `WHATSAPP_ALTERAR`).
     'GET /alunos/{id}/avisos-pelo-whatsapp': { corpo: { ligado: false, ultimoAviso: null } },
     // Ficha: o cartão "Prazo de acesso" (V245). Sem prazo nos testes que não conferem isso.
@@ -194,6 +200,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
+    // O cartão "Contas a pagar" do Início (quem vê o financeiro): sem nada a pagar, ele não aparece.
+    'GET /financeiro/a-pagar': { corpo: { itens: [], atrasadas: { valorCentavos: 0, quantidade: 0 }, hoje: { valorCentavos: 0, quantidade: 0 }, proximos7: { valorCentavos: 0, quantidade: 0 }, depois: { valorCentavos: 0, quantidade: 0 } } },
     'GET /notificacoes': { corpo: { itens: [], naoLidas: 0, novidades: null } },
     'PUT /alunos/{id}/tags': { corpo: [] },
     // Overtraining Pay do aluno: cartão pela página de pagamento do Asaas (nunca formulário no app); URL https fictícia.
@@ -228,6 +236,13 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/placas': { corpo: [] },
     // Aparelhos do aluno (V270): nada no servidor; o envio do cadastro é aceito como veio.
     'GET /aluno/aparelhos': { corpo: [] },
+    // A academia na conta: nada lá ainda; o que o aparelho enviar é aceito.
+    'GET /aluno/academia': (_pedido, route) => json(route, academiaNaConta),
+    'POST /aluno/academia': (pedido, route) => {
+      const { versaoBase, ...academia } = pedido.corpo as { versaoBase: number } & Record<string, unknown>;
+      academiaNaConta = { ...academia, versao: versaoBase + 1 };
+      return json(route, { situacao: 'ACEITO', academia: academiaNaConta });
+    },
     'POST /aluno/aparelhos': (pedido, route) => {
       const { aparelhos } = pedido.corpo as { aparelhos: ({ id: string; versaoBase: number } & Record<string, unknown>)[] };
       return json(route, {

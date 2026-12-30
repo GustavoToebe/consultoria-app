@@ -330,5 +330,5 @@ test('"Ver treino": o peso de cada ponto com o nome gravado no treino (390)', as
     exercicios: [{ exercicioUid: 'e1', exercicioId: 'ex1', nome: 'Supino reto', grupoMuscular: 'Peito', series: [{ ...serie(1, 60), montagem }] }] }] }];
   await abrirFicha(page, { largura: 390, tema: 'CLARO', aba: 'acompanhamento', rotas: { [`GET /alunos/${ID}/execucoes`]: { corpo: dias } } });
   await page.getByRole('button', { name: 'Ver treino: Peito pesado · ontem' }).click();
-  await expect(page.getByRole('dialog', { name: 'Peito pesado' }).getByText(/^Aparelho: Máquina 1 · 30.kg por lado \(Alavanca 1: 20.kg · Alavanca 2: 10.kg\) • 60.kg de anilhas$/)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Peito pesado' }).getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
 });

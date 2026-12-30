@@ -66,6 +66,7 @@ class BuscaSemAcentoIntegrationTest extends AbstractIntegrationTest {
         corpo.put("tipo", "SAIDA");
         corpo.put("categoria", null);
         corpo.put("versao", null);
+        corpo.put("pedidoId", UUID.randomUUID());
         api.post("/financeiro/lancamentos", quem, corpo, 200);
     }
 

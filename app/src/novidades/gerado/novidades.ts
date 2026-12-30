@@ -3,6 +3,25 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-agenda-google-ida-e-volta",
+    "data": "2026-12-29",
+    "titulo": "Google Agenda: agora nos dois sentidos",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_LER"
+    ],
+    "status": "rascunho",
+    "link": "/treinador/google-agenda",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que você criar ou mudar na agenda Overtraining do Google volta para o app. Compromisso com aluno mudado lá espera a sua decisão antes de mudar aqui.",
+    "corpo": "- **Criou no Google, apareceu aqui:** escolha a agenda Overtraining ao criar.\n- **Compromisso mudado no Google** não avisa o aluno sozinho: você vê o antes e o depois e escolhe Aplicar no app ou Manter.\n- **Mostrar o título dos meus eventos** vem ligado; desligue para o Google receber só \"Compromisso\".\n- **O ícone do Google** marca o que está nas duas agendas.\n- Nome de aluno, observação e dados de saúde não são enviados.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-agenda-janela-criar",
     "data": "2026-12-29",
     "titulo": "Agenda: criar compromisso e evento ficou mais rápido",
@@ -58,6 +77,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-extrato-e-contas-a-pagar",
+    "data": "2026-12-29",
+    "titulo": "Extrato completo e contas a pagar no Financeiro",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Movimentações, o Extrato junta pagamentos dos alunos, lançamentos, transferências e taxas, com o quanto entrou e saiu. Em A pagar, veja o que está atrasado e marque como paga; o Início avisa.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-interessados-aceitos",
     "data": "2026-12-29",
     "titulo": "Interessados aceitos à vista, com a ficha a um toque",
@@ -96,6 +134,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-movimentacoes-e-contas",
+    "data": "2026-12-29",
+    "titulo": "Contas, saídas a pagar e comprovante no Financeiro",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A aba Lançamentos agora é Movimentações. Cadastre suas contas e veja o saldo registrado de cada uma, transfira entre elas e diga onde cai cada recebimento. Nas saídas, marque o que está a pagar, repita todo mês ou em parcelas e guarde o comprovante.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-peso-de-cada-ponto",
     "data": "2026-12-29",
     "titulo": "Lance o peso de cada ponto da máquina",
@@ -108,7 +165,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/aluno",
     "video": null,
     "capitulos": [],
-    "resumo": "Na máquina com três pontos de anilha, veja a divisão que o treinador pediu, ponha o peso de um lado e o app soma os dois. No back-off, o peso de cada ponto já vem calculado.",
+    "resumo": "Na máquina com três pontos de anilha, veja o que o treinador pediu em cada ponto, digite o peso de um lado e o app soma os dois. No back-off, o peso de cada ponto já vem sugerido.",
     "corpo": "",
     "prs": [
       588
@@ -148,6 +205,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "No exercício de cardio, Usar receita de cardio traz 9 prontas (leve, HIIT, SIT, RST e mais) e as que você salvar, com o tempo total e o desenho de cada bloco. O editor também mostra o desenho do treino, e o bloco novo não aparece mais com erro antes de você preencher.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-reserva-online-telas",
+    "data": "2026-12-29",
+    "titulo": "Reserva online mais fácil de configurar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/reserva-online",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ligue os dias em que atende, escolha os horários e copie para os outros dias. Férias e feriados vão num calendário, cada link fica num cartão com Copiar e Ver página, e a Agenda ganhou o atalho Reserva online.",
     "corpo": "",
     "prs": []
   },
@@ -299,7 +375,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": null,
     "video": null,
     "capitulos": [],
-    "resumo": "Na máquina com três pontos de anilha, peça a porcentagem em cima, no meio e embaixo, com um desenho e três atalhos. Os pontos podem ser renomeados. Dá para pedir também a posição da alavanca e deixar um recado. O aluno lança o peso de cada ponto e o app soma.",
+    "resumo": "Na máquina com três pontos de anilha, peça a porcentagem em cima, no meio e embaixo, com um desenho e três atalhos. Os pontos podem ser renomeados. Dá para deixar um recado. O aluno lança o peso de cada ponto e o app soma.",
     "corpo": "",
     "prs": [
       588

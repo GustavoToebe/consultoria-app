@@ -93,11 +93,15 @@ public class AlunoAppService {
         this.atualizacoes = atualizacoes;
     }
 
+    /**
+     * O pacote do aluno. {@code comPerfil}: o app diz que conhece o perfil de resistência; sem isso o treino vai sem ele, porque o
+     * app publicado antes recusa o pacote inteiro com uma chave nova no exercício ou na série.
+     */
     @Transactional(readOnly = true)
-    public PainelAluno painel(UsuarioAutenticado eu) {
+    public PainelAluno painel(UsuarioAutenticado eu, boolean comPerfil) {
         UUID alunoId = alunoDaSessao(eu);
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
-        TreinoAtual treino = treinos.versaoAtiva(alunoId).map(AlunoAppService::treinoDe).orElse(null);
+        TreinoAtual treino = treinos.versaoAtiva(alunoId).map(a -> treinoDe(a, comPerfil)).orElse(null);
         // Última carga, recordes e anteriores leem o índice das versões executadas: o mesmo mapa vai a todos, cada versão é lida uma vez.
         Map<UUID, IndiceVersao> indicesLidos = new HashMap<>();
         HistoricoService.UltimasCargas cargas = treino == null ? new HistoricoService.UltimasCargas(Map.of(), Map.of())
@@ -186,7 +190,7 @@ public class AlunoAppService {
         PastaPlano pasta = pastas.findById(pastaId)
                 .filter(p -> !p.isArquivado() && alunoId.equals(p.getAlunoId()))
                 .orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."));
-        TreinoAtual treino = treinos.versaoLiberadaDaPasta(alunoId, pasta.getId()).map(AlunoAppService::treinoDe).orElse(null);
+        TreinoAtual treino = treinos.versaoLiberadaDaPasta(alunoId, pasta.getId()).map(a -> treinoDe(a, true)).orElse(null);
         VersaoDetalhe<br.com.treinos.api.dieta.ConteudoDieta> dieta =
                 dietas.versaoLiberadaDaPasta(alunoId, pasta.getId()).map(AlunoAppService::versaoDe).orElse(null);
         VersaoDetalhe<ConteudoMobilidade> mobilidade =
@@ -197,12 +201,13 @@ public class AlunoAppService {
         return new PlanosDaPasta(pasta.getId(), treino, dieta, mobilidade);
     }
 
-    private static TreinoAtual treinoDe(VersaoAtiva<? extends PlanoBase, ? extends VersaoBase, ConteudoTreino> a) {
+    private static TreinoAtual treinoDe(VersaoAtiva<? extends PlanoBase, ? extends VersaoBase, ConteudoTreino> a, boolean comPerfil) {
         return new TreinoAtual(a.plano().getId(), a.versao().getId(), a.versao().getNumero(), a.versao().getTitulo(),
-                a.versao().getInicio(), a.versao().getFim(), a.versao().getPublicadoEm(), paraOAluno(a.conteudo()));
+                a.versao().getInicio(), a.versao().getFim(), a.versao().getPublicadoEm(), paraOAluno(a.conteudo(), comPerfil));
     }
 
-    static ConteudoTreino paraOAluno(ConteudoTreino c) {
+    static ConteudoTreino paraOAluno(ConteudoTreino inteiro, boolean comPerfil) {
+        ConteudoTreino c = comPerfil ? inteiro : inteiro.semPerfilDeResistencia();
         ConteudoTreino.Metodologia m = c.metodologia();
         if (COR_DO_TIPO_NO_ALUNO || m == null || m.configuracao() == null) return c;
         return new ConteudoTreino(c.objetivo(), c.orientacoes(), c.sessoes(),

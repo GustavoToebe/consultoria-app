@@ -23,10 +23,11 @@ const divisao = (a: number | null, m: number | null, e: number | null): PerfilPr
   divisao: [{ nome: 'Em cima', percentual: a }, { nome: 'No meio', percentual: m }, { nome: 'Embaixo', percentual: e }],
 });
 const P = divisao(70, 0, 30);
+const Q = divisao(0, 100, 0);
 
 const semOPerfilDaSegunda = (e: ExercicioPlano): ExercicioPlano => ({ ...e, series: e.series.map((s, i) => (i === 1 ? comPerfil(s, null) : s)) });
 const comDois = (): ExercicioPlano => exercicio('e1', {
-  exercicioId: 'x1', perfilDeResistencia: P, series: [serie('s1'), serie('s2', { perfilDeResistencia: { alavanca: '2' } })],
+  exercicioId: 'x1', perfilDeResistencia: P, series: [serie('s1'), serie('s2', { perfilDeResistencia: Q })],
 });
 
 describe('perfil de resistência prescrito', () => {
@@ -48,10 +49,9 @@ describe('perfil de resistência prescrito', () => {
     expect(textoDoPerfil({ divisao: divisaoPronta('COMECO', meus) })).toBe('100% alto');
   });
 
-  it('resume a divisão sem o ponto em 0% e junta a alavanca', () => {
+  it('resume a divisão sem o ponto em 0%', () => {
     expect(textoDoPerfil(P)).toBe('70% em cima · 30% embaixo');
-    expect(textoDoPerfil({ ...P, alavanca: '3', recado: 'x' })).toBe('70% em cima · 30% embaixo · alavanca 3');
-    expect(textoDoPerfil({ alavanca: '3' })).toBe('Alavanca 3');
+    expect(textoDoPerfil({ ...P, recado: 'x' })).toBe('70% em cima · 30% embaixo');
     expect(textoDoPerfil({ recado: 'x' })).toBeNull();
   });
 
@@ -60,10 +60,10 @@ describe('perfil de resistência prescrito', () => {
     expect([temDesenho(d), temDesenho([...d].reverse()), temDesenho(d.slice(1)), temDesenho([{ nome: 'A' }, ...d.slice(1)])]).toEqual([true, true, false, true]);
   });
 
-  it('o que o aluno lê: tudo, ou só a alavanca e o recado quando a divisão já está nos pesos', () => {
-    const p = { ...P, alavanca: '3', recado: ' devagar ' };
-    expect(pedidoParaOAluno(p)).toEqual(['Perfil de resistência: 70% em cima · 30% embaixo · alavanca 3', 'Recado do ajuste: devagar']);
-    expect(pedidoParaOAluno(p, true)).toEqual(['Perfil de resistência: alavanca 3', 'Recado do ajuste: devagar']);
+  it('o que o aluno lê: tudo, ou só o recado quando a divisão já está nos pesos', () => {
+    const p = { ...P, recado: ' devagar ' };
+    expect(pedidoParaOAluno(p)).toEqual(['Perfil de resistência: 70% em cima · 30% embaixo', 'Recado do ajuste: devagar']);
+    expect(pedidoParaOAluno(p, true)).toEqual(['Recado do ajuste: devagar']);
     expect([pedidoParaOAluno(P, true), pedidoParaOAluno(null)]).toEqual([[], []]);
   });
 
@@ -75,8 +75,7 @@ describe('perfil de resistência prescrito', () => {
     expect(errosDoPerfil(divisao(110, -10, 0))).toHaveProperty(['divisao[0].percentual']);
     expect(errosDoPerfil({ divisao: [{ nome: 'Meio', percentual: 50 }, { nome: 'meio', percentual: 50 }] }))
       .toEqual({ 'divisao[1].nome': 'Nome de ponto repetido.' });
-    expect(Object.keys(errosDoPerfil({ alavanca: ' ' }))).toEqual(['alavanca']);
-    expect(Object.keys(errosDoPerfil({ alavanca: 'a'.repeat(21), recado: 'r'.repeat(121) }))).toEqual(['alavanca', 'recado']);
+    expect(Object.keys(errosDoPerfil({ recado: 'r'.repeat(121) }))).toEqual(['recado']);
     expect(errosDoPerfil({ divisao: [{ nome: 'n'.repeat(21), percentual: 100 }] })).toHaveProperty(['divisao[0].nome']);
     expect(errosDoPerfil({ divisao: [{ nome: 'Em\tcima', percentual: 100 }] })).toHaveProperty(['divisao[0].nome']);
     expect(Object.keys(errosDoPerfil({ divisao: Array.from({ length: 7 }, (_, i) => ({ nome: `p${i}`, percentual: 0 })) }))).toEqual(['divisao']);
@@ -86,11 +85,11 @@ describe('perfil de resistência prescrito', () => {
   it('o da série vence, o objeto inteiro', () => {
     const e = comDois();
     expect(perfilDaSerie(e, e.series[0])).toBe(P);
-    expect(perfilDaSerie(e, e.series[1])).toEqual({ alavanca: '2' });
+    expect(perfilDaSerie(e, e.series[1])).toEqual(Q);
     expect(resumoDoPerfilDoExercicio(e)).toBe('Perfil de resistência diferente por série');
     expect(resumoDoPerfilDoExercicio(comPerfil(semOPerfilDaSegunda(e), P))).toBe('70% em cima · 30% embaixo');
     expect(resumoDoPerfilDoExercicio(comPerfil(semOPerfilDaSegunda(e), null))).toBeNull();
-    expect(resumoDoPerfilDoExercicio(comPerfil(e, null))).toBe('Alavanca 2 (1 de 2 séries)');
+    expect(resumoDoPerfilDoExercicio(comPerfil(e, null))).toBe('100% no meio (1 de 2 séries)');
   });
 
   it('só com recado, a linha mostra o recado; sem nada, não aparece', () => {
@@ -99,7 +98,7 @@ describe('perfil de resistência prescrito', () => {
     expect(linhaDoPerfilDoExercicio(comPerfil(e, { recado: 'suporte de cima' }))).toBe('Recado: suporte de cima');
     expect(linhaDoPerfilDoExercicio(comPerfil(e, { ...P, recado: 'x' }))).toBe('70% em cima · 30% embaixo');
     const { series } = comDois();
-    expect(series.map((s) => linhaDoPerfilNaSerie(P, series, s))).toEqual(['70% em cima · 30% embaixo', 'Alavanca 2']);
+    expect(series.map((s) => linhaDoPerfilNaSerie(P, series, s))).toEqual(['70% em cima · 30% embaixo', '100% no meio']);
     expect(linhaDoPerfilNaSerie(P, e.series, e.series[0])).toBeNull();
   });
 
@@ -113,8 +112,8 @@ describe('perfil de resistência prescrito', () => {
 
   it('desligado tira a chave; escolhido e vazio fica para a publicação cobrar', () => {
     expect(comPerfil(comDois(), null)).not.toHaveProperty('perfilDeResistencia');
-    expect(limparPerfil({ divisao: [], alavanca: null, recado: '' })).toBeNull();
-    expect(limparPerfil({ alavanca: '' })).toEqual({ alavanca: '' });
+    expect(limparPerfil({ divisao: [], recado: '' })).toBeNull();
+    expect(limparPerfil({ divisao: divisaoVazia() })).toEqual({ divisao: divisaoVazia() });
     const sem = exercicio('e2');
     expect(semPerfilDoExercicio(sem)).toBe(sem);
   });
@@ -123,13 +122,13 @@ describe('perfil de resistência prescrito', () => {
     const c = normalizarTreino({ sessoes: [sessao('a', [comDois()])] });
     const [e] = c.sessoes[0].exercicios;
     expect(e.perfilDeResistencia).toEqual(P);
-    expect(e.series[1].perfilDeResistencia).toEqual({ alavanca: '2' });
+    expect(e.series[1].perfilDeResistencia).toEqual(Q);
     const [copia] = comUidsNovos(c).sessoes[0].exercicios;
     expect(copia.perfilDeResistencia).toEqual(P);
-    expect(copia.series[1].perfilDeResistencia).toEqual({ alavanca: '2' });
+    expect(copia.series[1].perfilDeResistencia).toEqual(Q);
     const mais = mudarQuantidade(e.series, { inicio: 1, series: [e.series[1]] }, 2, CONFIGURACAO_PADRAO);
-    expect(mais[2].perfilDeResistencia).toEqual({ alavanca: '2' });
-    expect(seriesParaReceita(e.series).series[1].perfilDeResistencia).toEqual({ alavanca: '2' });
+    expect(mais[2].perfilDeResistencia).toEqual(Q);
+    expect(seriesParaReceita(e.series).series[1].perfilDeResistencia).toEqual(Q);
     const antigo = normalizarTreino({ sessoes: [sessao('a', [exercicio('e', { series: [serie('s')] })])] });
     expect(JSON.stringify(antigo)).not.toContain('perfilDeResistencia');
   });
@@ -154,11 +153,11 @@ describe('perfil de resistência prescrito', () => {
   });
 
   it('PDF: o pedido do exercício nas observações, o da série nela, sem o ponto em 0% e com o recado', () => {
-    const e = exercicio('e', { observacao: null, progressao: true, perfilDeResistencia: { ...P, recado: 'o suporte de cima' }, series: [serie('s1'), serie('s2', { perfilDeResistencia: { alavanca: '2' } })] });
+    const e = exercicio('e', { observacao: null, progressao: true, perfilDeResistencia: { ...P, recado: 'o suporte de cima' }, series: [serie('s1'), serie('s2', { perfilDeResistencia: Q })] });
     expect(obsDoExercicio(e)).toEqual(['Perfil de resistência: 70% em cima · 30% embaixo', 'Recado: o suporte de cima']);
     const [doExercicio, daSerie] = seriesDoPdf(e, CONFIGURACAO_PADRAO);
     expect(doExercicio.detalhes).toEqual([]);
-    expect(daSerie.detalhes).toContain('Perfil desta série: Alavanca 2');
-    expect(obsDoExercicio({ ...e, perfilDeResistencia: null, series: e.series.map((s) => comPerfil(s, { alavanca: '1' })) })).toEqual([]);
+    expect(daSerie.detalhes).toContain('Perfil desta série: 100% no meio');
+    expect(obsDoExercicio({ ...e, perfilDeResistencia: null, series: e.series.map((s) => comPerfil(s, Q)) })).toEqual([]);
   });
 });

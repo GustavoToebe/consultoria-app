@@ -25,7 +25,7 @@ class PerfilDeResistenciaTest {
 
     private static PerfilPrescrito divisao(Integer alongado, Integer meio, Integer encurtado) {
         return new PerfilPrescrito(List.of(new PontoDaDivisao("Alongado", alongado), new PontoDaDivisao("Meio", meio),
-                new PontoDaDivisao("Encurtado", encurtado)), null, null);
+                new PontoDaDivisao("Encurtado", encurtado)), null);
     }
 
     private static Serie serie() {
@@ -58,31 +58,29 @@ class PerfilDeResistenciaTest {
 
     @Test
     void nomesLivresMasPreenchidosESemRepetir() {
-        var livre = new PerfilPrescrito(List.of(new PontoDaDivisao("Base", 50), new PontoDaDivisao("Topo", 50)), null, null);
+        var livre = new PerfilPrescrito(List.of(new PontoDaDivisao("Base", 50), new PontoDaDivisao("Topo", 50)), null);
         assertThat(livre.problemas()).isEmpty();
         var ruim = new PerfilPrescrito(List.of(new PontoDaDivisao(" ", 50), new PontoDaDivisao("Meio", 25),
-                new PontoDaDivisao("meio", 25)), null, null);
+                new PontoDaDivisao("meio", 25)), null);
         assertThat(ruim.problemas()).containsOnlyKeys("divisao[0].nome", "divisao[2].nome");
-        assertThat(new PerfilPrescrito(List.of(new PontoDaDivisao("Em\tcima", 100)), null, null).problemas())
+        assertThat(new PerfilPrescrito(List.of(new PontoDaDivisao("Em\tcima", 100)), null).problemas())
                 .containsOnlyKeys("divisao[0].nome");
     }
 
     @Test
     void limitesDeTamanhoValemSemBeanValidation() {
-        assertThat(new PerfilPrescrito(null, "a".repeat(21), "r".repeat(121)).problemas()).containsOnlyKeys("alavanca", "recado");
-        assertThat(new PerfilPrescrito(List.of(new PontoDaDivisao("n".repeat(21), 100)), null, null).problemas())
+        assertThat(new PerfilPrescrito(null, "r".repeat(121)).problemas()).containsOnlyKeys("recado");
+        assertThat(new PerfilPrescrito(List.of(new PontoDaDivisao("n".repeat(21), 100)), null).problemas())
                 .containsOnlyKeys("divisao[0].nome");
-        assertThat(new PerfilPrescrito(java.util.Collections.nCopies(7, new PontoDaDivisao("x", 0)), null, null).problemas())
+        assertThat(new PerfilPrescrito(java.util.Collections.nCopies(7, new PontoDaDivisao("x", 0)), null).problemas())
                 .containsOnlyKeys("divisao");
-        assertThat(new PerfilPrescrito(java.util.Arrays.asList(new PontoDaDivisao("x", 100), null), null, null).problemas())
+        assertThat(new PerfilPrescrito(java.util.Arrays.asList(new PontoDaDivisao("x", 100), null), null).problemas())
                 .containsOnlyKeys("divisao[1].nome");
     }
 
     @Test
-    void alavancaERecadoSaoIndependentesDaDivisao() {
-        assertThat(new PerfilPrescrito(null, "3", null).problemas()).isEmpty();
-        assertThat(new PerfilPrescrito(null, "3", "o suporte de cima é o alongado").problemas()).isEmpty();
-        assertThat(new PerfilPrescrito(null, "  ", null).problemas()).containsOnlyKeys("alavanca");
+    void recadoNaoDependeDaDivisao() {
+        assertThat(new PerfilPrescrito(null, "o suporte de cima é o alongado").problemas()).isEmpty();
     }
 
     @Test
@@ -97,7 +95,7 @@ class PerfilDeResistenciaTest {
 
     @Test
     void copiasEMudancasMantemOCampo() {
-        PerfilPrescrito daSerie = new PerfilPrescrito(null, "2", null);
+        PerfilPrescrito daSerie = new PerfilPrescrito(null, "devagar");
         Serie s = serie().comPerfil(daSerie);
         assertThat(List.of(s.comUid(UUID.randomUUID()), s.comTipo("X"), s.comReps(1, 2), s.comAmrap(true),
                 s.comCarga(null), s.comEsforco(null), s.comDescanso(30), s.comTecnica(null), s.comCardio(null),
@@ -124,7 +122,7 @@ class PerfilDeResistenciaTest {
         ConteudoTreino novo = antigo.comExercicios(e -> e.comPerfil(SETENTA_TRINTA));
         String comCampo = json.writeValueAsString(novo);
         assertThat(comCampo).contains("\"perfilDeResistencia\":{\"divisao\":[{\"nome\":\"Alongado\",\"percentual\":70}")
-                .doesNotContain("\"alavanca\"", "\"recado\"");
+                .doesNotContain("\"recado\"");
         assertThat(json.readValue(comCampo, ConteudoTreino.class)).isEqualTo(novo);
     }
 }

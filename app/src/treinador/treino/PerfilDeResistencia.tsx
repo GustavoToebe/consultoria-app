@@ -4,7 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ExercicioPlano, PerfilPrescrito, PontoDaDivisao, Serie } from '../../api/tipos';
 import {
-  ALAVANCA_MAXIMA, comPerfil, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, faltaNaDivisao, LEGENDA_DA_REGIAO, linhaDoPerfil,
+  comPerfil, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, faltaNaDivisao, LEGENDA_DA_REGIAO, linhaDoPerfil,
   NOME_DO_PONTO_MAXIMO, PASSO_DA_DIVISAO, PERFIS_PRONTOS, RECADO_MAXIMO, regiaoDaPosicao, somaDaDivisao, temDesenho, textoDoPerfil,
 } from '../../dominio/perfilDeResistencia';
 import { escalar } from '../../dominio/preferencias';
@@ -27,7 +27,7 @@ import { LinhaDoFormulario } from './LinhaDoFormulario';
  * moram em `dominio/perfilDeResistencia`; aqui nada é calculado nem recomendado; os atalhos põem 100% no ponto que o treinador escolheu.
  */
 
-export const O_QUE_E_O_PERFIL = 'Em máquina com três pontos de anilha, diga quanto do peso vai em cada um: em cima pesa mais no começo do movimento, no meio pesa mais no meio e embaixo pesa mais no final. O aluno lança o peso de cada ponto e o app soma. A posição da alavanca é para máquina com esse ajuste. Use um, outro ou os dois.';
+export const O_QUE_E_O_PERFIL = 'Em máquina com três pontos de anilha, diga quanto do peso vai em cada um: em cima pesa mais no começo do movimento, no meio pesa mais no meio e embaixo pesa mais no final. O aluno lança o peso de cada ponto e o app soma.';
 
 /** Os três pontos pela posição, para o campo do nome. */
 const POSICOES = ['de cima', 'do meio', 'de baixo'];
@@ -108,7 +108,7 @@ function PontosDaMaquina({ divisao, erros, aoMudar }: { divisao: PontoDaDivisao[
   </View>;
 }
 
-/** Os pontos da máquina e a alavanca (independentes, desligados por padrão) e, com um deles, o recado. */
+/** Os pontos da máquina (desligado por padrão) e, com eles, o recado. */
 function CamposDoPerfil({ perfil, aoMudar }: { perfil: PerfilPrescrito | null; aoMudar: (p: PerfilPrescrito) => void }) {
   const erros = errosDoPerfil(perfil);
   const divisao = perfil?.divisao;
@@ -116,12 +116,7 @@ function CamposDoPerfil({ perfil, aoMudar }: { perfil: PerfilPrescrito | null; a
   return <>
     <InterruptorComMotivo rotulo="Máquina com três pontos de anilha" ajuda="O aluno lança o peso de cada ponto." valor={!!divisao} aoMudar={(sim) => mudar({ divisao: sim ? divisaoVazia() : null })} />
     {divisao ? <PontosDaMaquina divisao={divisao} erros={erros} aoMudar={(d) => mudar({ divisao: d })} /> : null}
-    <InterruptorComMotivo rotulo="Esta máquina tem alavanca" ajuda="Para pedir em que posição deixar." valor={perfil?.alavanca != null} aoMudar={(sim) => mudar({ alavanca: sim ? '' : null })} />
-    {perfil?.alavanca != null ? <View style={estilos.alavanca}>
-      <Campo rotulo="Posição" rotuloAcessivel="Posição da alavanca pedida" valor={perfil.alavanca} aoMudar={(alavanca) => mudar({ alavanca })} maxLength={ALAVANCA_MAXIMA}
-        erro={erros.alavanca} ajuda="Número ou nome curto." />
-    </View> : null}
-    {divisao || perfil?.alavanca != null || perfil?.recado ? <View style={estilos.recado}>
+    {divisao || perfil?.recado ? <View style={estilos.recado}>
       <Campo rotulo="Recado sobre o ajuste (opcional)" valor={perfil?.recado ?? ''} aoMudar={(t) => mudar({ recado: t.replace(/\s*\n\s*/g, ' ') })} maxLength={RECADO_MAXIMO}
         placeholder="Ex.: comece com o braço em pé" erro={erros.recado} />
     </View> : null}
@@ -168,7 +163,7 @@ export function LinhaDoPerfilDaSerie({ series, doExercicio, aoMudar, aoSoNuma }:
   aoSoNuma: (uid: string) => void;
 }) {
   const proprio = series[0].perfilDeResistencia ?? null;
-  // Aberto à parte do dado: desligar os dois campos (nada pedido) não fecha a linha no meio da edição.
+  // Aberto à parte do dado: desligar os pontos (nada pedido) não fecha a linha no meio da edição.
   const [aberto, setAberto] = useState(!!proprio);
   const [escolhendo, setEscolhendo] = useState(false);
   const emBloco = series.length > 1;
@@ -208,7 +203,6 @@ const estilos = StyleSheet.create({
   doPonto: { gap: espaco(0.5) },
   blocoDaSoma: { gap: espaco(0.5) },
   soma: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, paddingHorizontal: espaco(1.5) },
-  alavanca: { maxWidth: 320, gap: espaco(1) },
   recado: { width: '100%', maxWidth: LARGURA_TEXTO_CORRIDO },
   acao: { flexDirection: 'row' },
   daSerie: { flex: 1, minWidth: 0, gap: espaco(1.5) },

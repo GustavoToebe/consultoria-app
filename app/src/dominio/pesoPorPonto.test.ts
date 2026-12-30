@@ -6,7 +6,7 @@ import { divisaoPronta } from './perfilDeResistencia';
 import { anilhasDisponiveis, anilhasDoPeso, backoffPorPonto, cabeNosPontos, dividirPelosPontos, ladoComPesos, ladoNosPontos, pesoPorPontoDaSerie, soNosPontos } from './pesoPorPonto';
 
 const DIVISAO = [{ nome: 'Em cima', percentual: 10 }, { nome: 'No meio', percentual: 90 }, { nome: 'Embaixo', percentual: 0 }];
-const academia = (...anilhasKg: number[]): Academia => ({ anilhasKg, pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] });
+const academia = (...anilhasKg: number[]): Academia => ({ anilhasKg, pilha: { auxiliaresKg: [] }, halteresKg: [] });
 const SIMPLES = academia(20, 10, 5, 2.5);
 const lado = (...pesos: number[]) => ladoComPesos(DIVISAO, pesos, [20, 10, 5, 2.5]).filter((s) => s.anilhas.length);
 const montagem = (esquerdo = lado(10, 90), direito = esquerdo, aparelhoId = 'padrao-x'): MontagemDoAparelho => ({ aparelhoId, apelido: 'Máquina 1', ajustes: [], esquerdo, direito });
@@ -36,9 +36,11 @@ describe('peso de cada ponto', () => {
   it('10 em cima e 90 no meio de cada lado = 200 kg', () => {
     const m = montagem();
     expect(totalDaMontagem(m)).toBe(200);
-    expect(textoDosPontos(m.esquerdo)).toBe('10 em cima · 90 no meio');
-    expect(textoDosLados(m)).toBe('100 kg por lado (10 em cima · 90 no meio)');
-    expect(textoDosLados(montagem(lado(10, 90), lado(90, 10)))).toBe('esquerdo 100 kg (10 em cima · 90 no meio), direito 100 kg (90 em cima · 10 no meio)');
+    expect(textoDosPontos(m.esquerdo)).toBe('10\u00a0kg em cima · 90\u00a0kg no meio');
+    expect(textoDosPontos(m.esquerdo, 'lb')).toBe('22\u00a0lb em cima · 198,4\u00a0lb no meio');
+    expect(textoDosLados(m)).toBe('Cada lado: 10\u00a0kg em cima · 90\u00a0kg no meio');
+    expect(textoDosLados(montagem(lado(10, 90), lado(90, 10)))).toBe('lado esquerdo: 10\u00a0kg em cima · 90\u00a0kg no meio, lado direito: 90\u00a0kg em cima · 10\u00a0kg no meio');
+    expect(textoDosLados(montagem(lado(10, 90), []))).toBe('só o lado esquerdo: 10\u00a0kg em cima · 90\u00a0kg no meio');
     expect(textoDosLados(montagem([{ nome: 'Suporte 1', anilhas: [{ kg: 20, quantidade: 1 }] }]))).toBe('20 kg por lado');
     // A carga gravada é o total: o servidor não tira as anilhas.
     expect(montagemDaSerie(m, { carga: 200 })).toEqual(m);
@@ -47,13 +49,13 @@ describe('peso de cada ponto', () => {
   it('histórico e "Ver treino": o peso de cada ponto com o nome gravado na série, mesmo renomeado depois', () => {
     const suporte = (nome: string, kg: number) => ({ nome, anilhas: [{ kg, quantidade: 1 }] });
     const doDia = montagem([suporte('Alavanca 1', 20), suporte('Alavanca 2', 10)]);
-    expect(montagensDoAparelho([{ montagem: doDia }])).toBe('Máquina 1 · 30\u00a0kg por lado (Alavanca 1: 20\u00a0kg · Alavanca 2: 10\u00a0kg) • 60\u00a0kg de anilhas');
+    expect(montagensDoAparelho([{ montagem: doDia }])).toBe('Máquina 1 · Cada lado: 20\u00a0kg alavanca 1 · 10\u00a0kg alavanca 2 • 60\u00a0kg de anilhas');
     expect(montagensDoAparelho([{ montagem: montagem([suporte('Alavanca 1', 20)], [suporte('Alavanca 2', 10)]) }]))
-      .toContain('esquerdo 20\u00a0kg (Alavanca 1: 20\u00a0kg), direito 10\u00a0kg (Alavanca 2: 10\u00a0kg)');
-    expect(montagensDoAparelho([{ montagem: doDia }], 'lb')).toContain('(Alavanca 1: 44,1\u00a0lb · Alavanca 2: 22\u00a0lb)');
+      .toContain('lado esquerdo: 20\u00a0kg alavanca 1, lado direito: 10\u00a0kg alavanca 2');
+    expect(montagensDoAparelho([{ montagem: doDia }], 'lb')).toContain('Cada lado: 44,1\u00a0lb alavanca 1 · 22\u00a0lb alavanca 2');
     // Um suporte só com o nome que o app deu não diz nada; dois, sim.
     expect(montagensDoAparelho([{ montagem: montagem([suporte('Suporte 1', 20)]) }])).toContain('20\u00a0kg por lado •');
-    expect(montagensDoAparelho([{ montagem: montagem([suporte('Suporte 1', 20), suporte('Suporte 2', 10)]) }])).toContain('(Suporte 1: 20\u00a0kg · Suporte 2: 10\u00a0kg)');
+    expect(montagensDoAparelho([{ montagem: montagem([suporte('Suporte 1', 20), suporte('Suporte 2', 10)]) }])).toContain('Cada lado: 20\u00a0kg suporte 1 · 10\u00a0kg suporte 2');
 
     // Copiar para hoje, com o ponto renomeado: ficam a máquina e os ajustes, sem as anilhas do nome antigo.
     expect(soNosPontos(doDia, DIVISAO)).toEqual(montagem([]));
@@ -62,7 +64,7 @@ describe('peso de cada ponto', () => {
     expect(soNosPontos(null, DIVISAO)).toBeNull();
   });
 
-  it('a divisão do peso não separa recorde; a máquina e a alavanca, sim', () => {
+  it('a divisão do peso não separa recorde; a máquina e a posição de um registro antigo, sim', () => {
     const chave = (m: MontagemDoAparelho) => chaveDoRecorde('x', m);
     expect(chave(montagem(lado(10, 90)))).toBe(chave(montagem(lado(90, 10))));
     expect(chave(montagem())).toBe('x');
@@ -82,24 +84,34 @@ describe('peso de cada ponto', () => {
 describe('back-off ponto a ponto', () => {
   const base = { serie: backoff(80), divisao: DIVISAO, ws: { carga: 200, montagem: montagem() } };
 
-  it('80% de 10 + 90 = 8 + 72 por lado, 160 kg; dá para montar 7,5 + 72,5', () => {
+  it('com as anilhas cadastradas, uma sugestão só: a que dá para montar, com a máquina da WS', () => {
     const r = backoffPorPonto({ ...base, academia: SIMPLES })!;
-    expect(textoDosPontos(r.exata.esquerdo)).toBe('8 em cima · 72 no meio');
-    expect([r.totalKg, r.percentual]).toEqual([160, 80]);
-    expect(textoDosPontos(r.montavel!.esquerdo)).toBe('7,5 em cima · 72,5 no meio');
-    expect(totalDaMontagem(r.montavel!)).toBe(160);
-    expect(r.exata).toMatchObject({ aparelhoId: 'padrao-x', apelido: 'Máquina 1' });
+    expect(textoDosPontos(r.montagem.esquerdo)).toBe('7,5\u00a0kg em cima · 72,5\u00a0kg no meio');
+    expect(r).toEqual({ percentual: 80, totalKg: 160, montagem: expect.objectContaining({ aparelhoId: 'padrao-x', apelido: 'Máquina 1' }) });
+    expect(totalDaMontagem(r.montagem)).toBe(160);
   });
 
-  it('sem academia, ou com a exata já montável, só a exata; na faixa vale o mínimo', () => {
-    expect(backoffPorPonto({ ...base, academia: null })!.montavel).toBeNull();
-    expect(backoffPorPonto({ ...base, academia: academia(20, 10, 5, 2, 1) })!.montavel).toBeNull();
+  it('sem anilhas cadastradas, a conta exata, mesmo com o resto da academia preenchido', () => {
+    for (const a of [null, academia()]) expect(textoDosPontos(backoffPorPonto({ ...base, academia: a })!.montagem.esquerdo)).toBe('8\u00a0kg em cima · 72\u00a0kg no meio');
+    expect(textoDosPontos(backoffPorPonto({ ...base, academia: academia(20, 10, 5, 2, 1) })!.montagem.esquerdo)).toBe('8\u00a0kg em cima · 72\u00a0kg no meio');
+    // Na faixa vale o mínimo.
     expect(backoffPorPonto({ ...base, serie: backoff(50, 60), academia: null })!.totalKg).toBe(100);
+  });
+
+  it('o total é o da sugestão montada, e ponto leve demais para as anilhas fica com a conta exata em vez de sumir', () => {
+    const r = backoffPorPonto({ ...base, ws: { carga: 164, montagem: montagem(lado(2, 80)) }, academia: academia(20, 5) })!;
+    expect(textoDosPontos(r.montagem.esquerdo)).toBe('1,6\u00a0kg em cima · 65\u00a0kg no meio');
+    expect(r.totalKg).toBe(133.2);
+  });
+
+  it('a posição da alavanca de uma WS antiga não vai para o back-off', () => {
+    const ws = { carga: 200, montagem: { ...montagem(), perfil: { id: 'p1', rotulo: '3' } } };
+    expect(backoffPorPonto({ ...base, ws, academia: null })!.montagem).not.toHaveProperty('perfil');
   });
 
   it('cada lado com a própria conta', () => {
     const r = backoffPorPonto({ ...base, ws: { carga: 190, montagem: montagem(lado(10, 90), lado(0, 90)) }, academia: null })!;
-    expect([r.totalKg, textoDosPontos(r.exata.direito)]).toEqual([152, '72 no meio']);
+    expect([r.totalKg, textoDosPontos(r.montagem.direito)]).toEqual([152, '72\u00a0kg no meio']);
   });
 
   it('sem a divisão da WS não inventa: só o total, outro ponto, um lado só ou outra forma de carga', () => {
@@ -125,7 +137,7 @@ describe('peso por ponto da série', () => {
   it('série com outro pedido não herda a divisão da WS; sem divisão, nada', () => {
     const outra = { ...bo, perfilDeResistencia: { divisao: divisaoPronta('FINAL') } };
     expect(pedir(exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, outra] }))).toEqual({ divisao: divisaoPronta('FINAL'), backoff: null });
-    expect(pedir(exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, { ...bo, perfilDeResistencia: { alavanca: '3' } }] }))).toBeNull();
+    expect(pedir(exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, { ...bo, perfilDeResistencia: { recado: 'devagar' } }] }))).toBeNull();
     expect(pedir(exercicio('e', { series: [ws, bo] }))).toBeNull();
   });
 });

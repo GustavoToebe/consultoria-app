@@ -59,10 +59,10 @@ async function semRolagemHorizontal(page: Page) {
   expect(sobra).toBeLessThanOrEqual(0);
 }
 
-test('lançamento: o valor ganha a máscara enquanto digita e a lista diz Entrada ou Saída em texto, com o sinal', async ({ page }) => {
+test('lançamento: o valor ganha a máscara enquanto digita e a lista mostra a saída com o sinal', async ({ page }) => {
   const { pedidos, errosDaPagina } = await abrir(page, estadoFinanceiro(), 'lancamentos');
-  // O "Resultado do mês" chega depois e entra acima do botão: um toque dado antes se perde.
-  await expect(page.getByText('Recebido das cobranças', { exact: true })).toBeVisible();
+  // Os totais do Extrato chegam depois e entram acima da lista.
+  await expect(page.getByText('Entrou', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Novo lançamento' }).click();
   const folha = page.getByRole('dialog');
   await folha.getByLabel('Descrição').fill('Aluguel da sala');
@@ -73,12 +73,12 @@ test('lançamento: o valor ganha a máscara enquanto digita e a lista diz Entrad
   await expect(valor).toHaveValue('R$\u00a035,00');
   await valor.pressSequentially('0');
   await folha.getByRole('radiogroup', { name: 'Tipo' }).getByRole('radio', { name: 'Saída', exact: true }).click();
-  await folha.getByRole('button', { name: 'Registrar lançamento' }).click();
+  await folha.getByRole('button', { name: 'Salvar lançamento' }).click();
 
   await expect(page.getByText('Lançamento registrado.')).toBeVisible();
   const envio = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/lancamentos');
   expect(envio?.corpo).toMatchObject({ valorCentavos: 35_000, tipo: 'SAIDA' });
-  await expect(page.getByText('Saída', { exact: true }).first()).toBeVisible();
+  // No Extrato a direção é o sinal (e o ícone); a palavra está no total "Saiu".
   await expect(page.getByText('−R$ 350,00').first()).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/lancamentos-1280.png`, fullPage: true });
   expect(errosDaPagina).toEqual([]);

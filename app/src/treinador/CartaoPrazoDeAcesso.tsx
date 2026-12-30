@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { acessoDoAlunoAte, definirPrazoDeAcesso } from '../api/rotas';
 import type { AcessoDoAluno, AlunoDetalhe, OrigemDoPrazo } from '../api/tipos';
-import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { dataDaTela, dataParaTela } from '../dominio/formatos';
 import { linhasDoAcesso, previaDoPrazo, textoDoBloqueio } from '../dominio/prazoDeAcesso';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -66,6 +66,7 @@ export function CartaoPrazoDeAcesso({ aluno }: { aluno: AlunoDetalhe }) {
 function FolhaDoPrazo({ alunoId, atual, aoFechar, aoSalvar }: {
   alunoId: string; atual: AcessoDoAluno; aoFechar: () => void; aoSalvar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const [data, setData] = useState(atual.ate ? dataParaTela(atual.ate) : '');
   const [origem, setOrigem] = useState<OrigemDoPrazo>(atual.origem ?? 'LIBERACAO');
@@ -95,7 +96,7 @@ function FolhaDoPrazo({ alunoId, atual, aoFechar, aoSalvar }: {
         <Escolha rotulo="Motivo do prazo" opcoes={ORIGENS} valor={origem} aoMudar={setOrigem} />
         {/* O que muda, antes de salvar (sem data digitada, o que "Tirar o prazo" faria). */}
         <Texto variante="suave" accessibilityLiveRegion="polite" aria-live="polite">
-          {previaDoPrazo(iso ?? null, hojeEmBrasilia(), atual)}
+          {previaDoPrazo(iso ?? null, hoje, atual)}
         </Texto>
         {erro ? <MensagemErro texto={erro} /> : null}
       </View>

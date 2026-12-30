@@ -481,7 +481,7 @@ export const PAINEL_FINANCEIRO: Painel = {
   movimentoDeAlunos: [{ mes: '2026-11', contratacoesNovas: 3, contratacoesEncerradas: 0 }],
   proximosRecebimentos: { fonte: 'VENCIMENTO', em7Dias: { valorCentavos: 48000, cobrancas: 1 }, em30Dias: { valorCentavos: 118000, cobrancas: 3 } },
   resultadoDoMes: { rotulo: 'entradas − saídas registradas', mes: '2026-11', recebidoCentavos: 247000, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: 247000 },
-  liquido: { disponivel: false, motivo: null, brutoCentavos: 247000 },
+  liquido: { disponivel: false, motivo: null, brutoCentavos: 247000, liquidoCentavos: null, cobrancasSemLiquido: 0 },
 };
 
 // =====================================================================================================================

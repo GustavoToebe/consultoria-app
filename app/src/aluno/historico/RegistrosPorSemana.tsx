@@ -21,6 +21,7 @@ import { Botao } from '../../ui/Botao';
 import { EntradaEmCascata, usePrimeiraLista } from '../../ui/EntradaEmCascata';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { TextoDoAparelho } from '../../ui/TextoDoAparelho';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 
@@ -123,7 +124,7 @@ function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar, metodolo
               <View key={e.exercicioUid} style={estilos.exercicio}>
                 <NomeCompactoDoExercicio nome={e.nome} forte />
                 {series.length ? series.map((s, i) => <Texto key={i} numerico variante="suave">{s}</Texto>) : <Texto variante="suave">—</Texto>}
-                {aparelhos ? <Texto numerico variante="pequeno">Aparelho: {aparelhos}</Texto> : null}
+                {aparelhos ? <TextoDoAparelho numerico texto={aparelhos} /> : null}
               </View>
             );
           })}

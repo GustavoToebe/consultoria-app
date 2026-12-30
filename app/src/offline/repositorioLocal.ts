@@ -363,11 +363,12 @@ export interface RepositorioLocal {
   salvarHistoricoSemana(historico: HistoricoSemanaSalvo): Promise<void>;
   readonly usuarioId: string;
   lerPacote(): Promise<PacoteSalvo | null>;
+  /** Pacote num formato que este app não lê não entra: o guardado fica e `lerPacoteRecusado` passa a dizer que sim. */
   salvarPacote(pacote: PainelAluno): Promise<void>;
   /**
-   * O último `lerPacote` recusou e apagou um pacote salvo cujo formato este app não lê (o treinador usou algo mais novo que
-   * o app instalado). Fica gravado para a tela explicar mesmo depois de reabrir sem internet; `salvarPacote` limpa a marca
-   * (o `lerPacote` seguinte a põe de novo se o novo também for recusado). Não toca na fila de envio nem nos registros.
+   * O último pacote que chegou (ou o guardado, lido por um app que já não o entende) tem um formato que este app não lê: o
+   * treinador usou algo mais novo que o app instalado. Fica gravado para a tela explicar mesmo depois de reabrir sem
+   * internet; um pacote legível salvo limpa a marca. Não toca na fila de envio nem nos registros.
    */
   lerPacoteRecusado(): Promise<boolean>;
   lerDieta(): Promise<DietaDoAluno | null>;
@@ -715,8 +716,11 @@ export class RepositorioChaveValor implements RepositorioLocal {
   salvarPacote(pacote: PainelAluno): Promise<void> {
     return this.emFila(async () => {
       if (this.encerrado) return;
+      const salvo = { pacote, salvoEm: this.agora().toISOString() };
+      // Formato que este app não lê (o treinador usou algo mais novo): o plano guardado fica, só a marca entra.
+      if (!pacoteNoFormatoAtual(salvo)) return this.gravarJson('pacoteRecusado', true);
       await this.kv.apagar([this.chave('pacoteRecusado')]);
-      await this.gravarJson('pacote', { pacote, salvoEm: this.agora().toISOString() });
+      await this.gravarJson('pacote', salvo);
     });
   }
 

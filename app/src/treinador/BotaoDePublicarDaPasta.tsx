@@ -2,6 +2,7 @@ import { CalendarClock, ChevronDown, Send, X, type LucideIcon } from 'lucide-rea
 import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { proximoItemDoMenu } from '../dominio/agendaCalendario';
 import { textoDaFaixa } from '../dominio/liberacaoDePlano';
 import { useTema } from '../tema/TemaProvider';
@@ -205,6 +206,7 @@ export function AgendarPublicacao({ ancora, valor, aoMudar, erro, refData, rotul
 }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
+  const hoje = useHojeEmBrasilia();
   const [altura, setAltura] = useState(0);
   // O campo já abre focado; o `autoFocus` sozinho perde para o foco que o `Modal` põe no painel ao abrir.
   useEffect(() => {
@@ -214,7 +216,7 @@ export function AgendarPublicacao({ ancora, valor, aoMudar, erro, refData, rotul
     <>
       <CampoData ref={refData} rotulo="Liberar em" valor={valor} erro={erro} aoMudar={aoMudar} />
       {/* Com erro, a mensagem do campo já diz a faixa: a ajuda não se repete (a regra da `EscolhaDaLiberacaoDoPlano`). */}
-      <Texto variante="pequeno">{erro ? 'Até lá, o aluno continua com o que já via.' : `${textoDaFaixa()} Até lá, o aluno continua com o que já via.`}</Texto>
+      <Texto variante="pequeno">{erro ? 'Até lá, o aluno continua com o que já via.' : `${textoDaFaixa(hoje)} Até lá, o aluno continua com o que já via.`}</Texto>
     </>
   );
   const botao = <Botao rotulo={rotulo} rotuloAcessivel={rotuloAcessivel} tipo={primario ? 'primario' : 'secundario'} Icone={CalendarClock} aoTocar={aoConfirmar} />;

@@ -4,7 +4,7 @@ import type { MembroEquipe, PerfilEquipe } from '../src/api/equipeTipos';
 import type { AlunoResumo, AtualizacaoDaLista } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
-import { estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { estadoFinanceiro, LANCAMENTO_SIMPLES, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { contagensFalsas, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
@@ -86,7 +86,7 @@ function membro(n: number, nome: string): MembroEquipe {
 }
 const lancamento = (n: number, descricao: string) => ({
   id: `l0000000-0000-4000-8000-00000000000${n}`, data: '2026-10-10', descricao, valorCentavos: 5_000, tipo: 'ENTRADA' as const,
-  categoria: 'Consultoria', criadoEm: '2026-10-10T12:00:00Z', versao: 0,
+  categoria: 'Consultoria', criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
 });
 
 const CASOS: Caso[] = [
@@ -110,20 +110,16 @@ const CASOS: Caso[] = [
     descartar: 'Fechar',
   },
   {
-    tela: 'lancamentos', caminho: '/treinador/financeiro?aba=lancamentos', painel: 'Filtros de lançamentos', api: '/financeiro/lancamentos', parametro: 'tipo',
+    tela: 'lancamentos', caminho: '/treinador/financeiro?aba=lancamentos', painel: 'Filtros do extrato', api: '/financeiro/extrato', parametro: 'tipo',
     pronto: (page) => page.getByText('Aluguel da sala', { exact: true }).first(),
     sessao: (page) => sessaoComFinanceiro(page, undefined, false),
-    rotas: () => ({
-      ...rotasDoFinanceiro(estadoFinanceiro({ lancamentos: [lancamento(1, 'Aluguel da sala'), lancamento(2, 'Halteres')] })),
-      'GET /financeiro/lancamentos': (p, route) => json(route, p.busca.get('tipo') === 'SAIDA' ? { itens: [], total: 0, pagina: 0 }
-        : p.busca.has('tipo') ? { itens: [lancamento(1, 'Aluguel da sala')], total: 1, pagina: 0 } : { itens: [lancamento(1, 'Aluguel da sala'), lancamento(2, 'Halteres')], total: 2, pagina: 0 }),
-    }),
+    // O extrato falso filtra pelo `tipo`: os dois lançamentos são entradas, então "Saídas" não acha nada.
+    rotas: () => rotasDoFinanceiro(estadoFinanceiro({ lancamentos: [lancamento(1, 'Aluguel da sala'), lancamento(2, 'Halteres')] })),
     ligar: async (_page, painel) => { await opcao(painel, 'Tipo', 'Saídas').click(); },
-    chip: 'Tirar filtro: Tipo: Saídas', vazio: /^Nenhum lançamento com esses filtros$/,
+    chip: 'Tirar filtro: Tipo: Saídas', vazio: /^Nada com esses filtros$/,
     comResultado: {
       ligar: async (_page, painel) => { await opcao(painel, 'Tipo', 'Entradas').click(); },
       chip: 'Tirar filtro: Tipo: Entradas', mostra: (page) => page.getByText('Aluguel da sala', { exact: true }).first(),
-      some: (page) => page.getByText('Halteres', { exact: true }),
     },
     largas: true,
   },

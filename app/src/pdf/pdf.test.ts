@@ -927,7 +927,7 @@ describe('PDF de cargas', () => {
     const lado = [{ nome: 'Alavanca <1>', anilhas: [{ kg: 20, quantidade: 1 }] }, { nome: 'Alavanca 2', anilhas: [{ kg: 10, quantidade: 1 }] }];
     const montagem = { aparelhoId: 'a', apelido: 'Máquina 1', ajustes: [], esquerdo: lado, direito: lado };
     const corpo = pdfDe({ ...LINHA, montadas: [{ montagem } as never] });
-    expect(corpo.replace(/\s/g, ' ')).toContain('Alavanca &lt;1&gt;: 20 kg · Alavanca 2: 10 kg');
+    expect(corpo.replace(/\s/g, ' ')).toContain('<strong>Cada lado:</strong> 20 kg alavanca &lt;1&gt; · 10 kg alavanca 2');
   });
 
   it('série de trabalho feita sem carga: "Feito, sem carga" é a única exceção ao "—" (D4)', () => {

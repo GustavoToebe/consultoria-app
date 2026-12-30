@@ -4,7 +4,7 @@ import type { MembroEquipe, PerfilEquipe } from '../src/api/equipeTipos';
 import type { AtualizacaoDaLista, QuestionarioResumo } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { fixarHoje } from './aluno';
-import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { CATEGORIAS_PRONTAS, COBRANCA_ATRASADA, estadoFinanceiro, LANCAMENTO_SIMPLES, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { contagensFalsas, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
@@ -316,9 +316,10 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await fixarHoje(page);
       const lancamento = (n: number, descricao: string, categoria: string | null) => ({
         id: `l0000000-0000-4000-8000-00000000000${n}`, data: '2026-10-10', descricao, valorCentavos: 5_000, tipo: 'SAIDA' as const,
-        categoria, criadoEm: '2026-10-10T12:00:00Z', versao: 0,
+        categoria, criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
       });
-      const estado = estadoFinanceiro({ lancamentos: [lancamento(1, 'Aluguel da sala', 'Aluguel, luz e água'), lancamento(2, 'Halteres', 'Equipamento')] });
+      const estado = estadoFinanceiro({ lancamentos: [lancamento(1, 'Aluguel da sala', 'Aluguel'), lancamento(2, 'Halteres', 'Equipamento')] });
+      const ALUGUEL = CATEGORIAS_PRONTAS.find((c) => c.nome === 'Aluguel')!;
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
         ...(await sessaoComFinanceiro(page, undefined, false)),
         ...rotasDoFinanceiro(estado),
@@ -328,24 +329,26 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(page.getByText('Aluguel da sala', { exact: true }).first()).toBeVisible();
 
       await page.getByRole('textbox', { name: 'Buscar' }).fill('halter');
-      await expect.poll(() => ultimo(pedidos, '/financeiro/lancamentos')?.get('busca')).toBe('halter');
+      await expect.poll(() => ultimo(pedidos, '/financeiro/extrato')?.get('busca')).toBe('halter');
       await page.getByRole('textbox', { name: 'Buscar' }).fill('');
 
-      const painel = await abrirPainelLateral(page, 'Filtros de lançamentos');
+      const painel = await abrirPainelLateral(page, 'Filtros do extrato');
       await opcao(painel, 'Tipo', 'Saídas').click();
-      await marcar(page, painel, 'Categoria', 'Todas', ['Aluguel, luz e água'], false);
+      // Com mais de oito categorias, a escolha é a folha com busca.
+      await painel.getByRole('button', { name: /^Categoria: Todas/ }).click();
+      await page.getByRole('radiogroup', { name: 'Categoria' }).getByRole('radio', { name: 'Aluguel', exact: true }).click();
       await expect(page).not.toHaveURL(/tipo=/);
       await aplicarFiltros(painel);
       await expect(page).toHaveURL(/tipo=SAIDA/);
-      await expect.poll(() => ultimo(pedidos, '/financeiro/lancamentos')?.getAll('categoria')).toEqual(['Aluguel, luz e água']);
-      expect(ultimo(pedidos, '/financeiro/lancamentos')?.get('tipo')).toBe('SAIDA');
-      await expect(page.getByRole('button', { name: 'Tirar filtro: Categoria: Aluguel, luz e água' })).toBeVisible();
+      await expect.poll(() => ultimo(pedidos, '/financeiro/extrato')?.get('categoria')).toBe(ALUGUEL.id);
+      expect(ultimo(pedidos, '/financeiro/extrato')?.get('tipo')).toBe('SAIDA');
+      await expect(page.getByRole('button', { name: 'Tirar filtro: Categoria: Aluguel' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Tirar filtro: Tipo: Saídas' })).toBeVisible();
 
-      // Recarregar a página lê a categoria do endereço inteira (a vírgula dela não separa).
+      // Recarregar a página lê o filtro do endereço.
       await page.reload();
-      await expect(page.getByRole('button', { name: 'Tirar filtro: Categoria: Aluguel, luz e água' })).toBeVisible();
-      await expect.poll(() => ultimo(pedidos, '/financeiro/lancamentos')?.getAll('categoria')).toEqual(['Aluguel, luz e água']);
+      await expect(page.getByRole('button', { name: 'Tirar filtro: Categoria: Aluguel' })).toBeVisible();
+      await expect.poll(() => ultimo(pedidos, '/financeiro/extrato')?.get('categoria')).toBe(ALUGUEL.id);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });

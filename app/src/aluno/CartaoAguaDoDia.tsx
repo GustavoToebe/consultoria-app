@@ -17,7 +17,6 @@ import {
   type DiaDeAguaDoAluno,
   type MudancaDaAgua,
 } from '../dominio/aguaDoDia';
-import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { dataCurta } from '../dominio/formatos';
 import { COMO_FUNCIONA_A_AGUA, metaQueVale, PREFERENCIA_DE_FABRICA, recipienteDaAgua, textoDaOrigemDaMeta } from '../dominio/preferenciaDeAgua';
 import { novoUid } from '../dominio/uid';
@@ -35,6 +34,7 @@ import { comIcones, ListaComIcones } from '../ui/ListaComIcones';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { DatasDaMobilidade } from './DatasDaMobilidade';
+import { useHojeEmBrasilia } from './useDiaDeHoje';
 
 /**
  * Água do dia (docs/planos/agua-do-aluno.md; recipientes, lista e meta em docs/planos/agua-recipientes-18-12.md): um botão
@@ -82,11 +82,11 @@ function CorpoDaAgua({ metaLitros, compacto = false, diasNumaLinha = false, agua
   marcarAgua: ((r: { data: string } & MudancaDaAgua) => Promise<unknown>) | null;
   preferencia: PreferenciaDeAgua;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { identificacao } = useTema();
   const agua = identificacao.AGUA.cor;
   const [diaEscolhido, setDiaEscolhido] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
-  const hoje = hojeDoCiclo();
   const dias = diasDaAgua(hoje);
   const dia = !compacto && diaEscolhido && dias.includes(diaEscolhido) ? diaEscolhido : hoje;
   const doDia = aguaPorDia.get(dia);

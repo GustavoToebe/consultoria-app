@@ -49,4 +49,13 @@ final class ChaveDeFoto {
     static List<String> deExameTodas(UUID consultoriaId, UUID arquivoId) {
         return List.of(deExame(consultoriaId, arquivoId, "pdf"), deExame(consultoriaId, arquivoId, "jpg"));
     }
+
+    /** Comprovante de um lançamento do financeiro (o id é do servidor). */
+    static String deComprovante(UUID consultoriaId, UUID id, String extensao) {
+        return prefixoDaConsultoria(consultoriaId) + "comprovantes/" + id + "." + extensao;
+    }
+
+    static List<String> deComprovanteTodas(UUID consultoriaId, UUID id) {
+        return List.of(deComprovante(consultoriaId, id, "pdf"), deComprovante(consultoriaId, id, "jpg"));
+    }
 }

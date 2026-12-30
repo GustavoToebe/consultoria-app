@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { CobrancaResponse, LancamentoResponse, PlanoResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
 import { simularApi, TREINADOR } from './api-falsa';
-import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { COBRANCA_ATRASADA, LANCAMENTO_SIMPLES, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -25,7 +25,7 @@ const plano = (n: number, parcial: Partial<PlanoResponse> = {}): PlanoResponse =
 
 const lancamento = (n: number): LancamentoResponse => ({
   id: `d0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, data: '2026-10-1' + (n % 9), descricao: `Lançamento ${n}`, valorCentavos: 5_000,
-  tipo: n % 2 ? 'ENTRADA' : 'SAIDA', categoria: 'Equipamentos', criadoEm: '2026-10-10T12:00:00Z', versao: 0,
+  tipo: n % 2 ? 'ENTRADA' : 'SAIDA', categoria: 'Equipamentos', criadoEm: '2026-10-10T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES,
 });
 
 async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, aba: string, menuRecolhido = false) {
@@ -61,17 +61,16 @@ for (const largura of [1920, 2560]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`${largura}px: Lançamentos sem teto e com as colunas distribuídas (Descrição 2, Data 1, Valor à direita)`, async ({ page }) => {
+  test(`${largura}px: Extrato sem teto e com as colunas distribuídas (Descrição 3, Data 1, Categoria e Conta iguais)`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, estadoFinanceiro({ lancamentos: [1, 2, 3].map(lancamento) }), 'lancamentos');
-    const tabela = page.getByRole('table', { name: 'Lançamentos avulsos' });
+    const tabela = page.getByRole('table', { name: 'Movimentações' });
     await expect(tabela).toBeVisible();
     const caixa = (await caixaParada(tabela))!;
     expect(caixa.x + caixa.width).toBeGreaterThan((await bordaDoConteudo(page)) - 48);
     const larguraDe = async (nome: string) => (await caixaParada(tabela.getByRole('columnheader', { name: nome })))!.width;
-    const [descricao, data, tipo, categoria] = await Promise.all(['Descrição', 'Data', 'Tipo', 'Categoria'].map(larguraDe));
-    expect(Math.abs(descricao / data - 2)).toBeLessThan(0.1);
-    expect(Math.abs(tipo - data)).toBeLessThan(2);
-    expect(Math.abs(categoria - data)).toBeLessThan(2);
+    const [descricao, data, categoria, conta] = await Promise.all(['Descrição', 'Data', 'Categoria', 'Conta'].map(larguraDe));
+    expect(Math.abs(descricao / data - 3)).toBeLessThan(0.2);
+    expect(Math.abs(categoria - conta)).toBeLessThan(2);
     expect(errosDaPagina).toEqual([]);
   });
 }

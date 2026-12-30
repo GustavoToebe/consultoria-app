@@ -29,7 +29,7 @@ export function TelaPublica({ titulo, subtitulo, marca, comFundo, largura = LARG
   marca?: Marca | null;
   /** Papel de parede das telas de entrada (Entrar, convites, esqueci/redefinir senha), com a cor da marca quando houver. */
   comFundo?: boolean;
-  /** Só as páginas dos termos (coluna de leitura de 720); as demais ficam nos 440 de sempre. */
+  /** Só as páginas dos termos (coluna de leitura de 720) e o fim do teste com os planos (880); as demais ficam nos 440. */
   largura?: number;
   children: ReactNode;
 }) {

@@ -645,8 +645,9 @@ public class AlunoService {
             throw new ValidacaoException("Confira os campos.", "ALUNO_INVALIDO",
                     List.of(new ApiError.FieldError("sexo", SEXO_INVALIDO)));
         }
+        Sexo anterior = aluno.getSexo();
         aluno.alterarSexo(Sexo.ler(informado));
-        ciclo.desligarSeDeixouDeSerFeminino(aluno);
+        ciclo.desligarSeTrocouDeSexo(aluno, anterior);
     }
 
     public static void exigirNaoAnonimizado(Aluno aluno) {

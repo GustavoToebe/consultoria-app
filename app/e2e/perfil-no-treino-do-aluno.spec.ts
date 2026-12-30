@@ -7,15 +7,15 @@ import { capturar, enviados, prepararAluno, semRolagemHorizontal, SUPINO, ultimo
 
 /**
  * Perfil de resistência no treino do aluno (`docs/planos/perfil-de-resistencia.md`): o peso de cada ponto de um lado, a soma dos
- * dois lados em kg, o back-off ponto a ponto com o montável, "Onde pesa mais" e o que continua igual sem pedido. 390 e 1280,
+ * dois lados em kg, a sugestão do back-off ponto a ponto, "Onde pesa mais" e o que continua igual sem pedido. 390 e 1366,
  * claro e escuro. Só dados fictícios; relógio em 19/10/2026. Capturas só com `E2E_CAPTURAS=<pasta fora do git>`.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const ENDERECO = '/aluno/sessao/sa/ex-des?data=2026-10-19';
 const DIVISAO = [{ nome: 'Em cima', percentual: 10 }, { nome: 'No meio', percentual: 90 }, { nome: 'Embaixo', percentual: 0 }];
-const PEDIDO = { divisao: DIVISAO, alavanca: '3', recado: 'comece com o braço em pé' };
-const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] };
+const PEDIDO = { divisao: DIVISAO, recado: 'comece com o braço em pé' };
+const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { auxiliaresKg: [] }, halteresKg: [] };
 
 const serie = (uid: string, tipo: string, percentual?: number): Serie => ({
   uid, tipo, repsMin: 6, repsMax: 8, esforco: null, descansoSegundos: null,
@@ -53,41 +53,42 @@ async function lancarAWs(page: Page) {
   await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
   await peso(page, 'em cima').fill('10');
   await peso(page, 'no meio').fill('90');
+  await expect(carga(page, 1)).toHaveValue('');
   await folha(page).getByRole('button', { name: /^Usar 200.kg na série 1$/ }).click();
   await reps(page, 1).fill('7');
 }
 
-for (const largura of [390, 1280]) {
+for (const largura of [390, 1366]) {
   for (const tema of ['CLARO', 'ESCURO']) {
     const marca = `${largura}-${tema.toLowerCase()}`;
     test(`10 em cima e 90 no meio viram 200 kg, e o back-off sai em cada ponto (${marca})`, async ({ page }) => {
       const api = await abrir(page, { largura, preferencias: { tema, academia: ACADEMIA } });
-      // O pedido em %, sem inventar peso; a alavanca e o recado em texto.
+      // O pedido em %, sem inventar peso; o recado em texto.
       await expect(faixa(page, 1).getByText('10% em cima · 90% no meio', { exact: true })).toBeVisible();
-      await expect(page.getByText('Perfil de resistência: alavanca 3', { exact: true })).toBeVisible();
       await expect(page.getByText('Recado do ajuste: comece com o braço em pé', { exact: true })).toBeVisible();
       await capturar(page, `aluno-pedido-${marca}`);
 
       await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
-      await expect(folha(page).getByText('Treinador: 90%', { exact: true })).toBeVisible();
-      // O ponto em 0% não está no resumo, mas aparece no lançamento: "Embaixo, 0 kg, Treinador: 0%".
+      await expect(folha(page).getByText('Treinador pediu 90%', { exact: true })).toBeVisible();
+      // O ponto em 0% não está no resumo, mas aparece no lançamento: "Embaixo, Treinador pediu 0%, 0 kg".
       const zerado = folha(page).getByRole('group', { name: 'Embaixo', exact: true });
-      await expect(zerado.getByText('Treinador: 0%', { exact: true })).toBeVisible();
+      await expect(zerado.getByText('Treinador pediu 0%', { exact: true })).toBeVisible();
       await expect(peso(page, 'embaixo')).toHaveAttribute('placeholder', '0');
       await expect(zerado.getByText('kg', { exact: true })).toBeVisible();
       await expect(folha(page).getByRole('radio', { name: 'Pino da máquina' })).toHaveCount(0);
       await expect(folha(page).getByRole('button', { name: 'Mais de um suporte por lado' })).toHaveCount(0);
       await capturar(page, `aluno-folha-vazia-${marca}`);
       await peso(page, 'em cima').fill('10');
-      // As anilhas do ponto aberto (o de maior porcentagem) somam no campo.
-      for (const kg of ['20', '20', '20', '20', '10']) await folha(page).getByRole('button', { name: new RegExp(`^Adicionar anilha de ${kg} kg no meio, de cada lado`) }).click();
-      await expect(peso(page, 'no meio')).toHaveValue('90');
+      // Só digitar: sem a grade de anilhas nem a seta de abrir o ponto.
+      await peso(page, 'no meio').fill('90');
+      await expect(folha(page).getByRole('button', { name: /^(Adicionar anilha|Anilhas )/ })).toHaveCount(0);
       await expect(folha(page).getByText('100 de cada lado, sem contar a máquina')).toBeVisible();
       await semRolagemHorizontal(page);
       await capturar(page, `aluno-folha-${marca}`);
 
       await folha(page).getByRole('button', { name: 'Onde pesa mais', exact: true }).click();
-      await expect(folha(page).getByRole('img', { name: 'Começo do movimento: o braço em cima está deitado' })).toBeVisible();
+      await expect(folha(page).getByRole('img', { name: 'Pesa no começo do movimento: o braço em cima está deitado' })).toBeVisible();
+      for (const parte of ['começo', 'meio', 'final']) await expect(folha(page).getByText(`Pesa no ${parte} do movimento`, { exact: true })).toBeVisible();
       await expect(folha(page).getByText('O braço deitado pesa mais.', { exact: true })).toBeVisible();
       await capturar(page, `aluno-onde-pesa-mais-${marca}`);
       await folha(page).getByRole('button', { name: 'Entendi', exact: true }).click();
@@ -95,7 +96,8 @@ for (const largura of [390, 1280]) {
       await folha(page).getByRole('button', { name: /^Usar 200.kg na série 1$/ }).click();
 
       await expect(carga(page, 1)).toHaveValue('200');
-      await expect(faixa(page, 1).getByText('10 em cima · 90 no meio', { exact: true })).toBeVisible();
+      await expect(faixa(page, 1).getByText('Cada lado', { exact: true })).toBeVisible();
+      await expect(faixa(page, 1).getByText('10 kg em cima · 90 kg no meio', { exact: true })).toBeVisible();
       await reps(page, 1).fill('7');
       await marcar(page, 1).click();
       await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.concluida).toBe(true);
@@ -104,17 +106,19 @@ for (const largura of [390, 1280]) {
       expect(ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 200, repeticoes: 7, montagem: { esquerdo: lado, direito: lado } });
 
       await abrirSerie(page, 2);
-      await expect(faixa(page, 2).getByText('80% da WS, cada lado', { exact: true })).toBeVisible();
-      await expect(faixa(page, 2).getByText('8 em cima · 72 no meio', { exact: true })).toBeVisible();
-      await expect(faixa(page, 2).getByText('7,5 em cima · 72,5 no meio', { exact: true })).toBeVisible();
+      // Uma sugestão só, a que dá para montar com as anilhas cadastradas.
+      await expect(faixa(page, 2).getByText('7,5 kg em cima · 72,5 kg no meio', { exact: true })).toBeVisible();
+      await expect(faixa(page, 2).getByText('80% da WS', { exact: true })).toBeVisible();
+      await expect(faixa(page, 2).getByText(/8 kg em cima/)).toHaveCount(0);
+      await expect(faixa(page, 2).getByText('Usar', { exact: true })).toHaveCount(1);
       await expect(carga(page, 2)).toHaveAttribute('placeholder', '160');
       await semRolagemHorizontal(page);
       await faixa(page, 2).scrollIntoViewIfNeeded();
       await capturar(page, `aluno-back-off-${marca}`);
 
-      await faixa(page, 2).getByRole('button', { name: 'Usar 7,5 em cima · 72,5 no meio na série 2', exact: true }).click();
+      await faixa(page, 2).getByRole('button', { name: /^Usar na série 2\. Cada lado: 7,5.kg em cima · 72,5.kg no meio$/ }).click();
       await expect(carga(page, 2)).toHaveValue('160');
-      await expect(faixa(page, 2).getByText('7,5 em cima · 72,5 no meio', { exact: true })).toBeVisible();
+      await expect(faixa(page, 2).getByText('7,5 kg em cima · 72,5 kg no meio', { exact: true })).toBeVisible();
       await expect(faixa(page, 2).getByText(/da WS/)).toHaveCount(0);
       await reps(page, 2).fill('9');
       await marcar(page, 2).click();
@@ -126,20 +130,21 @@ for (const largura of [390, 1280]) {
   }
 }
 
-test('back-off: o ✓ grava a conta exata, e sem academia não há sugestão de montagem', async ({ page }) => {
+test('back-off sem anilhas cadastradas: a sugestão é a conta exata, e o ✓ grava ela', async ({ page }) => {
   const api = await abrir(page);
   await lancarAWs(page);
   await marcar(page, 1).click();
   await abrirSerie(page, 2);
-  await expect(faixa(page, 2).getByText('8 em cima · 72 no meio', { exact: true })).toBeVisible();
-  await expect(faixa(page, 2).getByText('Dá para montar com as suas anilhas')).toHaveCount(0);
+  await expect(faixa(page, 2).getByText('8 kg em cima · 72 kg no meio', { exact: true })).toBeVisible();
+  await expect(faixa(page, 2).getByText('80% da WS', { exact: true })).toBeVisible();
+  await capturar(page, 'aluno-back-off-sem-academia-390-claro');
   // Peso digitado à mão manda: a conta sai da faixa, e volta quando o campo é apagado.
   await carga(page, 2).fill('150');
   await expect(faixa(page, 2).getByText(/da WS/)).toHaveCount(0);
   await expect(faixa(page, 2).getByText('10% em cima · 90% no meio', { exact: true })).toBeVisible();
   await carga(page, 2).fill('');
-  // "Mudar" abre a folha na conta exata.
-  await faixa(page, 2).getByRole('button', { name: 'Mudar o peso de cada ponto da série 2', exact: true }).click();
+  // Tocar no texto da sugestão abre a folha com ela.
+  await faixa(page, 2).getByRole('button', { name: /Mudar antes de usar na série 2$/ }).click();
   await expect(peso(page, 'no meio')).toHaveValue('72');
   await folha(page).getByRole('button', { name: 'Fechar', exact: true }).click();
   await reps(page, 2).fill('8');
@@ -167,22 +172,56 @@ test('o peso já digitado entra apagado, dividido pela porcentagem, e o aluno mu
   await capturar(page, 'aluno-folha-erro-390-claro');
   await folha(page).getByRole('button', { name: /^Usar .*na série 1$/ }).click();
   await expect(peso(page, 'em cima')).toBeFocused();
-  // Tocar numa anilha substitui o que estava escrito: o erro sai e o "Usar" volta.
-  await folha(page).getByRole('button', { name: 'Anilhas em cima, de cada lado. Treinador: 10%', exact: true }).click();
-  await folha(page).getByRole('button', { name: /^Adicionar anilha de 5 kg em cima, de cada lado/ }).click();
-  await expect(peso(page, 'em cima')).toHaveValue('5');
+  // Um peso possível no lugar: o erro sai e o "Usar" volta.
+  await peso(page, 'em cima').fill('20');
   await expect(folha(page).getByText(/^Use um peso de até/)).toHaveCount(0);
   // Lados diferentes: um campo por lado, e a faixa diz os dois.
-  await peso(page, 'em cima').fill('20');
   await folha(page).getByRole('switch', { name: 'Os dois lados iguais' }).click();
   await peso(page, 'em cima', 'do lado direito').fill('10');
   await capturar(page, 'aluno-folha-lados-390-claro');
   await folha(page).getByRole('button', { name: /^Usar 210.kg na série 1$/ }).click();
-  await expect(faixa(page, 1).getByText('Esquerdo: 20 em cima · 90 no meio', { exact: true })).toBeVisible();
-  await expect(faixa(page, 1).getByText('Direito: 10 em cima · 90 no meio', { exact: true })).toBeVisible();
+  await expect(faixa(page, 1).getByText('Lado esquerdo', { exact: true })).toBeVisible();
+  await expect(faixa(page, 1).getByText('20 kg em cima · 90 kg no meio', { exact: true })).toBeVisible();
+  await expect(faixa(page, 1).getByText('Lado direito', { exact: true })).toBeVisible();
+  await expect(faixa(page, 1).getByText('10 kg em cima · 90 kg no meio', { exact: true })).toBeVisible();
+  await capturar(page, 'aluno-faixa-lados-390-claro');
   await reps(page, 1).fill('6');
   await marcar(page, 1).click();
   await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.carga).toBe(210);
+});
+
+/** Os pesos de cada ponto do lado esquerdo no último registro enviado. */
+const pontosEnviados = (api: Awaited<ReturnType<typeof abrir>>, uid: string) =>
+  ultimoDaSerie(api.pedidos, uid)?.montagem?.esquerdo?.map((s) => [s.nome, Math.round(s.anilhas.reduce((t, a) => t + a.kg * a.quantidade, 0) * 100) / 100]);
+
+test('peso que não fecha com as anilhas cadastradas vale como foi digitado', async ({ page }) => {
+  const api = await abrir(page, { preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+  await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
+  await peso(page, 'em cima').fill('8,3');
+  await peso(page, 'no meio').fill('61,7');
+  await expect(peso(page, 'em cima')).toHaveValue('8,3');
+  await folha(page).getByRole('button', { name: /^Usar 140.kg na série 1$/ }).click();
+  await expect(faixa(page, 1).getByText('8,3 kg em cima · 61,7 kg no meio', { exact: true })).toBeVisible();
+  await reps(page, 1).fill('6');
+  await marcar(page, 1).click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.carga).toBe(140);
+  expect(pontosEnviados(api, 'w1')).toEqual([['Em cima', 8.3], ['No meio', 61.7]]);
+});
+
+test('em libra o campo, a faixa e o back-off dizem lb', async ({ page }) => {
+  const api = await abrir(page, { eu: { unidadeDeCargaHabilitada: true }, preferencias: { tema: 'CLARO', unidadeDeCarga: 'lb' } });
+  await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
+  const emLibras = (ponto: string) => folha(page).getByRole('textbox', { name: `Peso ${ponto}, de cada lado, em libras`, exact: true });
+  await emLibras('em cima').fill('10');
+  await emLibras('no meio').fill('90');
+  await folha(page).getByRole('button', { name: /^Usar 200.lb na série 1$/ }).click();
+  await expect(faixa(page, 1).getByText('10 lb em cima · 90 lb no meio', { exact: true })).toBeVisible();
+  await reps(page, 1).fill('7');
+  await marcar(page, 1).click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.concluida).toBe(true);
+  await abrirSerie(page, 2);
+  await expect(faixa(page, 2).getByText('8 lb em cima · 72 lb no meio', { exact: true })).toBeVisible();
+  await capturar(page, 'aluno-back-off-libra-390-claro');
 });
 
 test('sem internet o peso por ponto fica no aparelho e vai depois', async ({ page }) => {
@@ -198,27 +237,35 @@ test('sem internet o peso por ponto fica no aparelho e vai depois', async ({ pag
   await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.montagem?.esquerdo?.map((s) => s.nome), { timeout: 20_000 }).toEqual(['Em cima', 'No meio']);
 });
 
-for (const largura of [390, 1280]) {
+for (const largura of [390, 1366]) {
   test(`pontos renomeados: o desenho e "Onde pesa mais" seguem a posição (${largura})`, async ({ page }) => {
-    const divisao = [{ nome: 'Suporte mais de cima', percentual: 30 }, { nome: 'Centro', percentual: 70 }, { nome: 'Base', percentual: null }];
+    const divisao = [{ nome: 'Suporte mais de cima', percentual: 30 }, { nome: 'Centro', percentual: 70 }, { nome: 'Base do braço grande', percentual: null }];
     await abrir(page, { largura, sessoes: plano({ perfilDeResistencia: { divisao } }) });
     await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
-    const base = folha(page).getByRole('group', { name: 'Base', exact: true });
-    await expect(base.getByText('Treinador: 0%', { exact: true })).toBeVisible();
+    const base = folha(page).getByRole('group', { name: 'Base do braço grande', exact: true });
+    await expect(base.getByText('Treinador pediu 0%', { exact: true })).toBeVisible();
     await peso(page, 'centro').fill('70');
     await expect(folha(page).getByRole('img', { name: 'Desenho da máquina com o peso de cada ponto' })).toBeVisible();
     await semRolagemHorizontal(page);
     await capturar(page, `aluno-renomeado-${largura}-claro`);
     await folha(page).getByRole('button', { name: 'Onde pesa mais', exact: true }).click();
-    await expect(folha(page).getByRole('img', { name: 'Começo do movimento: o braço em cima está deitado' })).toBeVisible();
+    await expect(folha(page).getByRole('img', { name: 'Pesa no começo do movimento: o braço em cima está deitado' })).toBeVisible();
   });
 }
 
-test('sem o pedido a série e a folha são as de sempre; só a alavanca aparece em texto', async ({ page }) => {
-  await abrir(page, { sessoes: plano({ perfilDeResistencia: { alavanca: '3' } }) });
-  await expect(page.getByText('Perfil de resistência: alavanca 3', { exact: true })).toBeVisible();
+test('o app pede o perfil à API: quem está desatualizado não pede e segue treinando sem ele', async ({ page }) => {
+  const api = await abrir(page);
+  const pedidos = api.pedidos.filter((p) => p.caminho === '/aluno/painel');
+  expect(pedidos.length).toBeGreaterThan(0);
+  expect(pedidos.every((p) => p.busca.get('perfilDeResistencia') === 'true')).toBe(true);
+});
+
+test('sem os três pontos a série e a folha são as de sempre; só o recado aparece em texto', async ({ page }) => {
+  await abrir(page, { sessoes: plano({ perfilDeResistencia: { recado: 'comece com o braço em pé' } }) });
+  await expect(page.getByText('Recado do ajuste: comece com o braço em pé', { exact: true })).toBeVisible();
   await faixa(page, 1).getByRole('button', { name: 'Carga e ajustes da série 1', exact: true }).click();
-  await expect(folha(page).getByRole('radio', { name: 'Pino da máquina' })).toBeVisible();
+  await expect(folha(page).getByRole('button', { name: /^Trocar o equipamento/ })).toBeVisible();
+  await expect(folha(page).getByText(/^Treinador pediu/)).toHaveCount(0);
   await expect(folha(page).getByRole('button', { name: 'Onde pesa mais' })).toHaveCount(0);
 });
 
@@ -231,7 +278,7 @@ test('ponto renomeado depois do treino: o histórico mostra o nome daquele dia, 
   await expect(faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true })).toBeVisible();
   await expect(faixa(page, 1).getByText(/Alavanca/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Histórico de Desenvolvimento na máquina' }).click();
-  await expect(page.getByText(/^Aparelho: Máquina 1 · 30.kg por lado \(Alavanca 1: 20.kg · Alavanca 2: 10.kg\) • 60.kg de anilhas$/)).toBeVisible();
+  await expect(page.getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
   await semRolagemHorizontal(page);
   await capturar(page, 'aluno-historico-do-exercicio-por-ponto-390');
 });

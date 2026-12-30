@@ -615,6 +615,54 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void retencaoGravadaNaCobrancaSaiDoSaldoEDoLiquidoMesmoSemSplitHoje() throws Exception {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        split(1000);
+        String conta = api.post("/financeiro/contas", admin, Map.of("nome", "Recebimento fictício", "tipo", "RECEBIMENTO",
+                "saldoInicialCentavos", 0, "dataInicial", hoje.toString()), 200).get("id").asString();
+        api.put("/financeiro/contas/padroes", admin, Map.of("origem", "OVERTRAINING_PAY", "contaId", conta), 204);
+        UUID alunoId = api.criarAluno(admin, "Aluno Retenção");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID peloAsaas = criarCobrancaAvulsa(admin, alunoId, 20000L, hoje.plusDays(5));
+        UUID emDinheiro = criarCobrancaAvulsa(admin, alunoId, 30000L, hoje.plusDays(6));
+
+        String primeira = gerarPix(alunoLogin, peloAsaas);
+        assertThat(retencao(peloAsaas)).isEqualTo(2000L);
+        // Cobrança apagada lá: a nova, com outra taxa, troca o valor retido.
+        ASAAS.marcarStatus(primeira, "DELETED");
+        split(500);
+        String segunda = gerarPix(alunoLogin, peloAsaas);
+        assertThat(retencao(peloAsaas)).isEqualTo(1000L);
+        ASAAS.marcarPago(segunda);
+        enviarWebhook("PAYMENT_RECEIVED", segunda, peloAsaas.toString());
+        conciliador.processarPendentes();
+
+        // Baixa em dinheiro de quem tinha Pix gerado: a cobrança do Asaas morre e nada é retido.
+        gerarPix(alunoLogin, emDinheiro);
+        api.post("/cobrancas/" + emDinheiro + "/baixa-manual", admin, Map.of("data", hoje.toString(), "forma", "DINHEIRO",
+                "versao", versaoDaCobranca(emDinheiro), "contaId", conta), 200);
+        assertThat(retencao(emDinheiro)).isNull();
+
+        split(0);
+        long liquido = jdbc.queryForObject("select valor_liquido_centavos from cobranca_aluno where id = ?", Long.class, peloAsaas);
+        assertThat(api.get("/financeiro/contas", admin, 200).get("contas").get(0).get("saldoCentavos").asLong())
+                .isEqualTo(liquido - 1000 + 30000);
+        JsonNode cartao = api.get("/financeiro/painel", admin, 200).get("liquido");
+        assertThat(cartao.get("liquidoCentavos").asLong()).isEqualTo(liquido - 1000);
+        assertThat(cartao.get("cobrancasSemLiquido").asLong()).isEqualTo(1);
+    }
+
+    private void split(int bps) {
+        contasLocais.gravarDireitos(new DireitosLocais(consultoria, UUID.randomUUID(), System.nanoTime(), "ATIVA", true, null,
+                null, "PRO", "Pro", Map.of(), List.of(), Instant.now(), bps == 0 ? "ISENTO" : "TAXA_PLATAFORMA", bps, 0L,
+                19900L, null));
+    }
+
+    private Long retencao(UUID cobrancaId) {
+        return jdbc.queryForObject("select retencao_centavos from cobranca_aluno where id = ?", Long.class, cobrancaId);
+    }
+
+    @Test
     void cancelarERenegociarCancelamNoAsaasACobrancaDaOriginal() throws Exception {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         UUID alunoId = api.criarAluno(admin, "Aluno Cancela Asaas");

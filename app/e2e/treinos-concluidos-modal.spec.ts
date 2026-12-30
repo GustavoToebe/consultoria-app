@@ -303,6 +303,6 @@ test('modal: o peso de cada ponto com o nome gravado no treino (1280 px)', async
   const api = await treinador(page, { [`GET /alunos/${BIA}/execucoes`]: { corpo: dias } });
   await page.goto('/treinador/treinos-concluidos?meus=false');
   await linha(page, 'Bia Fictícia').click();
-  await expect(registro(page).getByText(/^Aparelho: Máquina 1 · 30.kg por lado \(Alavanca 1: 20.kg · Alavanca 2: 10.kg\) • 60.kg de anilhas$/)).toBeVisible();
+  await expect(registro(page).getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);
 });

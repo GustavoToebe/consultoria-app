@@ -47,6 +47,7 @@ import { gravarTags } from './tags/gravarTags';
 import { nomesDasTags } from './tags/textosDasTags';
 import { LinhaDosAvisosNaFicha } from './whatsapp/LinhaDosAvisosNaFicha';
 import { useCarregarDaFicha } from './cacheDaFicha';
+import { marcaDaPecaMovel } from './useColunasEquilibradas';
 
 const PADRAO = 'Padrão da consultoria';
 
@@ -252,8 +253,8 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
                 conteudo={tags.length ? <View style={estilos.tags}>{tags.map((t) => <ChipDeTag key={t.id} tag={t} />)}</View> : undefined} />
             ) : null}
             <RegrasDoAlunoNaFicha aluno={aluno} />
-            {/* Por último no grupo: some sozinha (acompanhamento desligado), e o fio só fica entre linhas que existem. */}
-            <LinhaDoCicloNaFicha alunoId={aluno.id} />
+            {/* Por último no grupo: some sozinha (outro sexo no cadastro, módulo desligado), e o fio só fica entre linhas que existem. */}
+            <LinhaDoCicloNaFicha alunoId={aluno.id} sexo={aluno.sexo} />
             {linhaDosPlanos ? <SubtituloDeDados>Plano</SubtituloDeDados> : null}
             {linhaDosPlanos ? <Par rotulo="Planos ativos" valor={linhaDosPlanos} acoes={comFinanceiro ? <VerNoFinanceiro alunoId={aluno.id} /> : undefined} /> : null}
             {comGrupo ? <SubtituloDeDados>Comunidade</SubtituloDeDados> : null}
@@ -292,7 +293,9 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
       return {
         proporcao: c.proporcao, teto: c.teto,
         conteudo: [
-          ...(editando ? [] : c.secoes.filter((s) => secoes[s]).map((s) => <Fragment key={s}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</Fragment>)),
+          ...(editando ? [] : c.secoes.filter((s) => secoes[s]).map((s) => (s === 'objetivo'
+            ? <View key={s} {...marcaDaPecaMovel(s)} style={s === estica ? estilos.esticar : undefined}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</View>
+            : <Fragment key={s}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</Fragment>))),
           ...c.blocos,
         ],
       };

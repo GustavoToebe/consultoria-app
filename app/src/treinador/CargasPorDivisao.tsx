@@ -13,6 +13,7 @@ import { espaco, fontes, RAIO } from '../tema/tokens';
 import { larguraDaData } from '../ui/larguraDaData';
 import { Tabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
+import { TextoDoAparelho } from '../ui/TextoDoAparelho';
 import { useSecoesAbertas } from '../ui/useSecoesAbertas';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { BlocoDaDivisao } from './BlocoDaDivisao';
@@ -96,7 +97,7 @@ function detalheDaLinha(l: LinhaCarga, corDaObservacao: string, unidade: Unidade
   return (
     <View style={estilos.detalhes}>
       {volume ? <Texto numerico variante="suave">{volume}</Texto> : null}
-      {aparelhos ? <Texto numerico variante="suave">Aparelho: {aparelhos}</Texto> : null}
+      {aparelhos ? <TextoDoAparelho numerico variante="suave" texto={aparelhos} /> : null}
       {l.observacoes.length ? (
         <View style={[estilos.obs, { borderLeftColor: corDaObservacao }]}>
           <Texto numerico variante="suave" style={estilos.obsTexto}>{l.observacoes.join(' · ')}</Texto>
