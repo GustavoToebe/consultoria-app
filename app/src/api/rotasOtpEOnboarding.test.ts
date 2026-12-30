@@ -25,9 +25,9 @@ describe('login por código, senha e exclusão', () => {
   });
   it('excluir a conta: senha (forma antiga), `{senha}` ou `{codigoOtp}`, sempre com a confirmação', async () => {
     await excluirMinhaConta('segredo', 'EXCLUIR');
-    expect(requisicao).toHaveBeenLastCalledWith('/aluno/conta/excluir', { metodo: 'POST', corpo: { senha: 'segredo', confirmacao: 'EXCLUIR' } });
+    expect(requisicao).toHaveBeenLastCalledWith('/aluno/conta/excluir', { metodo: 'POST', corpo: { senha: 'segredo', confirmacao: 'EXCLUIR' }, valeSemSessao: true });
     await excluirMinhaConta({ codigoOtp: '123456' }, 'EXCLUIR');
-    expect(requisicao).toHaveBeenLastCalledWith('/aluno/conta/excluir', { metodo: 'POST', corpo: { codigoOtp: '123456', confirmacao: 'EXCLUIR' } });
+    expect(requisicao).toHaveBeenLastCalledWith('/aluno/conta/excluir', { metodo: 'POST', corpo: { codigoOtp: '123456', confirmacao: 'EXCLUIR' }, valeSemSessao: true });
     await pedirCodigoParaExcluirConta();
     expect(requisicao).toHaveBeenLastCalledWith('/aluno/conta/excluir/codigo', { metodo: 'POST' });
   });

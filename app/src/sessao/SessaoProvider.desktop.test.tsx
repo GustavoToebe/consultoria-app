@@ -40,7 +40,10 @@ jest.mock('../plataforma/ambiente', () => ({
 jest.mock('../plataforma/ponteDesktop', () => ({
   invocarComandoDesktop: (...args: unknown[]) => mockInvocarComando(...args),
 }));
+const mockKv = new Map<string, string>();
+const mockChaves = jest.fn(async () => [...mockKv.keys()]);
 jest.mock('../offline/repositorioDesktop', () => ({
+  chaveValorDesktop: { chaves: () => mockChaves(), ler: async (c: string) => mockKv.get(c) ?? null },
   abrirBancoContaDesktop: (...args: unknown[]) => mockAbrirBanco(...args),
   fecharBancoContaDesktop: (...args: unknown[]) => mockFecharBanco(...args),
   apagarBancoContaDesktop: (...args: unknown[]) => mockApagarBanco(...args),
@@ -95,6 +98,7 @@ jest.mock('../api/rotas', () => ({
     termosVersao: '1',
   })),
   sairDaApi: jest.fn(async () => undefined),
+  entrar: jest.fn(),
 }));
 jest.mock('../aluno/push/pushNativo', () => ({
   registrarPushDoAparelho: jest.fn(async () => undefined),
@@ -107,7 +111,10 @@ jest.mock('../treinador/push/pushDoTreinador', () => ({
 jest.mock('../dominio/encerrarSessaoLocal', () => ({
   apagarDadosDaSessaoLocal: jest.fn(async () => undefined),
 }));
-jest.mock('../offline/filasRetidas', () => ({ varrerFilasRetidas: jest.fn(async () => undefined) }));
+jest.mock('../offline/filasRetidas', () => ({
+  varrerFilasRetidas: jest.fn(async () => undefined),
+  esquecerFilaRetida: jest.fn(async () => undefined),
+}));
 jest.mock('../offline/arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn(async () => undefined) }));
 jest.mock('../offline/limparDadosDoAluno', () => ({ limparDadosDoAluno: jest.fn(async () => undefined) }));
 jest.mock('../offline/arquivosTemporarios', () => ({ apagarArquivosTemporarios: jest.fn() }));
@@ -135,6 +142,7 @@ afterEach(async () => {
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.clearAllMocks();
+  mockKv.clear();
   await AsyncStorage.clear();
   mockEhDesktop = true;
   callbackAoEncerrar = null;
@@ -315,6 +323,7 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
   it('"Sair" do aluno sem o AlunoProvider preserva o banco, onde está a fila', async () => {
     mockLogin.usuario.papel = 'ALUNO';
     const sessao = await montar();
+    mockKv.set('treinos:treinador-1:registros', '[{"id":"r1"}]');
 
     await Renderer.act(async () => sessao().sair());
 
@@ -400,5 +409,143 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
 
     await Renderer.act(async () => sessao().sair());
     expect(mockFecharBanco).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () => {
+  const CHAVE_RETIDO = 'treinos:banco_retido:consultoria-99:treinador-1';
+  const prefixo = 'treinos:treinador-1:';
+  const diasAtras = (dias: number) => new Date(Date.now() - dias * 86_400_000).toISOString();
+  const comFila = (desde: string) => {
+    mockKv.set(`${prefixo}registros`, '[{"id":"r1"}]');
+    mockKv.set(`${prefixo}filaRetida`, JSON.stringify({ desde }));
+  };
+  const respirar = () => new Promise((ok) => setTimeout(ok, 20));
+
+  beforeEach(() => {
+    mockLogin.usuario.papel = 'ALUNO';
+  });
+
+  it('nada pendente: o banco é apagado na hora', async () => {
+    const sessao = await montar();
+    mockKv.set(`${prefixo}preferencias`, '{}');
+
+    await Renderer.act(async () => sessao().sair());
+
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
+  });
+
+  it('com envio pendente: o banco fica, anotado com a conta e a data da fila', async () => {
+    const sessao = await montar();
+    const desde = diasAtras(1);
+    comFila(desde);
+
+    await Renderer.act(async () => sessao().sair());
+
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBe(desde);
+  });
+
+  it('sem conseguir ler o banco, fica anotado e não é apagado', async () => {
+    const sessao = await montar();
+    mockChaves.mockRejectedValueOnce(new Error('banco fechado'));
+
+    await Renderer.act(async () => sessao().sair());
+
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).not.toBeNull();
+  });
+
+  it.each([
+    [29, 0],
+    [31, 1],
+  ])('guardado há %i dias, ao abrir o app: apagado %i vez', async (dias, vezes) => {
+    await AsyncStorage.setItem(CHAVE_RETIDO, diasAtras(dias));
+    mockRenovarSessao.mockResolvedValueOnce(null as never);
+
+    await montar();
+
+    expect(mockApagarBanco).toHaveBeenCalledTimes(vezes);
+    expect(apagarTodasAsMidiasLocais).toHaveBeenCalledTimes(vezes);
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toEqual(vezes ? null : expect.any(String));
+  });
+
+  it('o login do dono tira a marca', async () => {
+    await AsyncStorage.setItem(CHAVE_RETIDO, diasAtras(2));
+
+    await montar();
+
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+  });
+
+  it('outra conta entra antes de a saída responder: o "Sair" atrasado não marca o banco para apagar nem a desloga', async () => {
+    const sessao = await montar();
+    comFila(diasAtras(1));
+    let soltar!: () => void;
+    jest.mocked(rotas.sairDaApi).mockImplementationOnce(() => new Promise<void>((ok) => (soltar = ok)));
+    const original = mockLogin.usuario;
+    let saida!: Promise<void>;
+    await Renderer.act(async () => {
+      saida = sessao().sair();
+      await respirar();
+      callbackAoEncerrar?.();
+      await respirar();
+    });
+    // B entra: o banco aberto passa a ser o dele.
+    mockKv.clear();
+    mockLogin.usuario = { ...original, id: 'aluno-b' };
+    jest.mocked(rotas.entrar).mockResolvedValueOnce(mockLogin as never);
+    await Renderer.act(async () => {
+      await sessao().entrar('b@teste.com', 'senha');
+    });
+    await Renderer.act(async () => {
+      soltar();
+      await saida;
+    });
+    mockLogin.usuario = original;
+
+    expect(await AsyncStorage.getItem('treinos:banco_a_apagar:consultoria-99:treinador-1')).toBeNull();
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).not.toBeNull();
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+    expect(sessao().usuario?.id).toBe('aluno-b');
+  });
+
+  it('computador compartilhado: "Sair" do aluno não deixa banco, foto, vídeo nem prazo guardado', async () => {
+    await AsyncStorage.setItem(CHAVE_COMPUTADOR_COMPARTILHADO, 'true');
+    const sessao = await montar();
+    sessao().aoSair(jest.fn(async () => undefined), true);
+    comFila(diasAtras(1));
+
+    await Renderer.act(async () => sessao().sair());
+
+    expect(mockAbrirBanco).toHaveBeenCalledWith(expect.objectContaining({ computadorCompartilhado: true }));
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('treinador-1');
+    expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
+  });
+
+  it.each(['antes', 'depois'])('sessão recusada que termina %s da saída na API: "Sair" não apaga o banco com a fila', async (quando) => {
+    const sessao = await montar();
+    comFila(diasAtras(1));
+    // Depois da recusa o banco está fechado.
+    mockChaves.mockRejectedValue(new Error('banco fechado'));
+    let soltar!: () => void;
+    jest.mocked(rotas.sairDaApi).mockImplementationOnce(() => new Promise<void>((ok) => (soltar = ok)));
+    if (quando === 'depois') apagarDados.mockImplementationOnce(async () => void (await respirar()));
+
+    await Renderer.act(async () => {
+      const saida = sessao().sair();
+      await respirar();
+      callbackAoEncerrar?.();
+      if (quando === 'antes') await respirar();
+      soltar();
+      await saida;
+      await respirar();
+    });
+
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+    mockChaves.mockImplementation(async () => [...mockKv.keys()]);
   });
 });

@@ -45,7 +45,7 @@ export const arquivoEmMemoria = (_uri: string): Blob | null => null;
 export const guardarSoNaAba = (_uri: string, _arquivo: Blob): void => undefined;
 export const carregarMidiaLocal = async (_uri: string): Promise<void> => undefined;
 export const conciliarMidiasLocais = async (_usuarioId: string, _emUso: () => Promise<readonly string[]>): Promise<void> => undefined;
-export const apagarMidiasVencidas = async (): Promise<void> => undefined;
+export const apagarMidiasVencidas = async (_retidos?: readonly string[], _vencidos?: readonly string[]): Promise<void> => undefined;
 
 export function apagarMidiaLocal(uri: string): void {
   try {

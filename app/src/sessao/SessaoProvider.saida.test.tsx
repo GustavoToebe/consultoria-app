@@ -1,8 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { renovarSessao } from '../api/cliente';
+import { Platform } from 'react-native';
+
+import { aoEncerrar, fimDefinitivoDaSessao, renovarSessao } from '../api/cliente';
+import * as rotas from '../api/rotas';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import type { MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
+import { abrirRepositorio } from '../offline/abrirRepositorio';
+import { apagarTodasAsMidiasLocais } from '../offline/arquivoDeMidia';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
@@ -31,6 +36,7 @@ jest.mock('../api/cliente', () => ({
   definirSessaoSemRenovacao: jest.fn(),
   definirUsuarioDaSessao: jest.fn(),
   ErroApi: class ErroApi extends Error { semConexao = false; },
+  fimDefinitivoDaSessao: jest.fn(() => null),
   guardarSessao: jest.fn(async () => undefined),
   limparSessaoLocal: jest.fn(async () => undefined),
   recusadaPorTrocaDeUsuario: jest.fn(() => false),
@@ -39,6 +45,7 @@ jest.mock('../api/cliente', () => ({
 jest.mock('../api/rotas', () => ({
   eu: jest.fn(async () => ({ usuario: mockLogin.usuario, marca: { nome: 'Marca Fictícia' }, aluno: { acessoDesativadoMotivo: 'ATRASO' } })),
   sairDaApi: jest.fn(async () => undefined),
+  excluirMinhaConta: jest.fn(async () => undefined),
 }));
 jest.mock('../offline/abrirRepositorio', () => ({
   abrirRepositorio: (usuarioId: string) => {
@@ -106,6 +113,94 @@ it('com o AlunoProvider montado quem limpa é ele: "Sair" guarda só a fila por 
   expect(await AsyncStorage.getItem(`${CHAVE}pacote`)).toBeNull();
   expect(JSON.parse((await AsyncStorage.getItem(`${CHAVE}registros`))!)).toEqual([{ id: 'r1', situacao: 'LOCAL' }]);
   expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBe('["aluno-1"]');
+});
+
+/** O servidor derruba a sessão no meio do uso. */
+const recusar = () => jest.mocked(aoEncerrar).mock.calls.filter(([c]) => c).at(-1)![0]!();
+const chaves = async () => (await AsyncStorage.getAllKeys()).filter((c) => c.startsWith(CHAVE)).sort();
+const respirar = () => new Promise((ok) => setTimeout(ok, 20));
+
+/** A limpeza como a do `AlunoProvider`: sempre o mesmo repositório; `soltar` segura a primeira execução. */
+function comProvedor() {
+  const repositorio = abrirRepositorio('aluno-1', () => 'uid');
+  let soltar!: () => void;
+  let presa: Promise<void> | null = new Promise<void>((ok) => (soltar = ok));
+  sessao().aoSair(async (id, motivo) => {
+    const espera = presa;
+    presa = null;
+    await espera;
+    await limparDadosDoAluno(id, motivo, repositorio);
+  }, true);
+  return () => soltar();
+}
+
+it('acesso retirado no meio do uso apaga tudo também fora do desktop', async () => {
+  jest.mocked(apagarTodasAsMidiasLocais).mockClear();
+  jest.mocked(fimDefinitivoDaSessao).mockReturnValue('retirado');
+  await Renderer.act(async () => {
+    recusar();
+    await respirar();
+  });
+  expect(await chaves()).toEqual([]);
+  expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('aluno-1');
+  jest.mocked(fimDefinitivoDaSessao).mockReturnValue(null);
+});
+
+it('acesso retirado descoberto ao abrir o app apaga tudo também fora do desktop', async () => {
+  jest.mocked(renovarSessao).mockResolvedValueOnce(null);
+  jest.mocked(fimDefinitivoDaSessao).mockReturnValue('retirado');
+  let outra!: import('react-test-renderer').ReactTestRenderer;
+  await Renderer.act(async () => {
+    outra = Renderer.create(<SessaoProvider>{null}</SessaoProvider>);
+    await respirar();
+  });
+  expect(await chaves()).toEqual([]);
+  jest.mocked(fimDefinitivoDaSessao).mockReturnValue(null);
+  await Renderer.act(async () => outra.unmount());
+});
+
+it('na web, a retirada da conta que entrou em outra aba não apaga a fila desta', async () => {
+  const web = jest.replaceProperty(Platform, 'OS', 'web');
+  await AsyncStorage.setItem('treinos:perfil', JSON.stringify({ usuario: { id: 'aluno-2', papel: 'ALUNO' } }));
+  jest.mocked(fimDefinitivoDaSessao).mockReturnValue('retirado');
+  await Renderer.act(async () => {
+    recusar();
+    await respirar();
+  });
+  expect(await chaves()).toContain(`${CHAVE}registros`);
+  jest.mocked(fimDefinitivoDaSessao).mockReturnValue(null);
+  web.restore();
+});
+
+it('"Sair" pedido enquanto a sessão recusada ainda encerra não apaga a fila guardada', async () => {
+  const soltar = comProvedor();
+  await Renderer.act(async () => {
+    recusar();
+    const saida = sessao().sair();
+    await respirar();
+    soltar();
+    await saida;
+    await respirar();
+  });
+  expect(await chaves()).toEqual([`${CHAVE}filaRetida`, `${CHAVE}registros`]);
+});
+
+it.each(['durante', 'depois do'])('"Excluir minha conta" apaga tudo com a recusa chegando antes da resposta (%s encerramento)', async (quando) => {
+  jest.mocked(apagarTodasAsMidiasLocais).mockClear();
+  const soltar = comProvedor();
+  jest.mocked(rotas.excluirMinhaConta).mockImplementationOnce(async () => {
+    recusar();
+    if (quando === 'depois do') soltar();
+    await respirar();
+  });
+  await Renderer.act(async () => {
+    const exclusao = sessao().excluirConta('senha', 'EXCLUIR');
+    await respirar();
+    soltar();
+    await exclusao;
+  });
+  expect(await chaves()).toEqual([]);
+  expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('aluno-1');
 });
 
 describe('treinador na tela de bloqueio, sem o `LembretesDoTreinador` montado', () => {

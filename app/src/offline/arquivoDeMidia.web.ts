@@ -5,8 +5,8 @@ import { DIAS_FILA_RETIDA } from './repositorioLocal';
 /**
  * Web: a mídia do treino ainda não enviada fica no IndexedDB (banco `treinos-midias`), para sobreviver a recarregar a
  * página; a chave é o `blob:` que a fila guarda e cada registro leva o dono. A memória é a cópia da aba aberta. Sai
- * depois de enviada ou removida, no "Sair", na sessão recusada, quando sobra sem item na fila e, de qualquer usuário,
- * depois de `DIAS_FILA_RETIDA` dias. Sem IndexedDB ou sem espaço, vale só a memória (recarregar perde). É foto de corpo:
+ * depois de enviada ou removida, na exclusão da conta, no acesso retirado, quando sobra sem item na fila e, de qualquer
+ * usuário, depois de `DIAS_FILA_RETIDA` dias (com fila retida, quando ela vence). Sem IndexedDB ou sem espaço, vale só a memória (recarregar perde). É foto de corpo:
  * nada daqui vai a log nem a `localStorage`.
  */
 const BANCO = 'treinos-midias';
@@ -121,10 +121,13 @@ export async function conciliarMidiasLocais(usuarioId: string, emUso: () => Prom
   await apagarOnde((uri, guardada) => guardada.usuarioId === usuarioId && !usados.has(uri) && guardada.guardadaEm < limite);
 }
 
-/** Retenção, de qualquer usuário: quem não volta a abrir o app não deixa foto para sempre num computador compartilhado. */
-export async function apagarMidiasVencidas(): Promise<void> {
+/**
+ * Retenção, de qualquer usuário: quem não volta a abrir o app não deixa foto para sempre num computador compartilhado.
+ * Quem tem fila retida (`retidos`) segue o prazo dela, contado da saída; a de `vencidos` sai inteira.
+ */
+export async function apagarMidiasVencidas(retidos: readonly string[] = [], vencidos: readonly string[] = []): Promise<void> {
   const limite = Date.now() - DIAS_FILA_RETIDA * 86_400_000;
-  await apagarOnde((_, guardada) => guardada.guardadaEm <= limite);
+  await apagarOnde((_, { usuarioId, guardadaEm }) => vencidos.includes(usuarioId) || (!retidos.includes(usuarioId) && guardadaEm <= limite));
 }
 
 /** O mesmo PUT no endereço do bucket, sem cookie nem token (`credentials: 'omit'`). */

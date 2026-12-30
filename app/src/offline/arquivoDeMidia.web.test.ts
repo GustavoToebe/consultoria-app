@@ -140,3 +140,15 @@ describe('mídia do treino na web', () => {
     expect(semBanco.midiaLocalDisponivel('blob:2')).toBe(false);
   });
 });
+
+it('dono com fila retida segue o prazo da fila; fila vencida leva a mídia mesmo recente', async () => {
+  const pagina = carregarPagina();
+  await pagina.guardarMidiaLocal('ana', 'blob:a', 'FOTO', foto);
+  await pagina.guardarMidiaLocal('bia', 'blob:b', 'FOTO', foto);
+  await pagina.guardarMidiaLocal('caio', 'blob:c', 'FOTO', foto);
+  await pagina.apagarMidiasVencidas([], ['bia']);
+  expect([...banco.dados.keys()]).toEqual(['blob:a', 'blob:c']);
+  emDias(DIAS_FILA_RETIDA + 5);
+  await pagina.apagarMidiasVencidas(['ana'], []);
+  expect([...banco.dados.keys()]).toEqual(['blob:a']);
+});

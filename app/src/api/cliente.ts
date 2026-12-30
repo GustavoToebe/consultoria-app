@@ -147,7 +147,7 @@ let bloqueioDaRenovacao: ErroApi | null = null;
 let usuarioEsperado: string | null = null;
 informarSessao(() => usuarioEsperado);
 let recusaPorTroca = false;
-/** Só no desktop: por que a sessão acabou, quando o banco local deve sair junto; some ao abrir outra. */
+/** Por que a sessão acabou, quando o que está no aparelho deve sair junto (`saiu` só no desktop); some ao abrir outra. */
 let fimDefinitivo: 'retirado' | 'saiu' | null = null;
 /** Sessão de suporte da Central: sem refresh; o 401 encerra direto, sem tocar no cookie de renovação de quem usa o navegador. */
 let semRenovacao = false;
@@ -321,7 +321,7 @@ export async function guardarSessao(resposta: LoginResponse): Promise<void> {
   }
 }
 
-/** `retirado`: a API confirmou que o acesso saiu. `saiu`: a pessoa tocou em "Sair" em outra janela. Só no desktop. */
+/** `retirado`: a API confirmou que o acesso saiu. `saiu`: a pessoa tocou em "Sair" em outra janela (só no desktop). */
 export function fimDefinitivoDaSessao(): 'retirado' | 'saiu' | null {
   return fimDefinitivo;
 }
@@ -427,6 +427,8 @@ export interface Opcoes {
   aceita?: string;
   /** Cabeçalhos a mais (ex.: `Idempotency-Key`); os de credencial e de cliente continuam sendo do app. */
   cabecalhos?: Record<string, string>;
+  /** O sucesso vale mesmo que a sessão tenha acabado com o pedido no ar (exclusão da conta: o servidor já fez). */
+  valeSemSessao?: boolean;
 }
 
 const deOutraConta = () => new ErroApi(0, CODIGO_DE_OUTRA_CONTA, MENSAGEM_SEM_CONEXAO);
@@ -445,7 +447,7 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
     exigirDono();
     if (DESKTOP) {
       const doComputador = await requisicaoDesktop<T>(caminho, comCabecalho, donoDoEnvio, exigirDono);
-      exigirDono();
+      if (!opcoes.valeSemSessao) exigirDono();
       return doComputador;
     }
     const resposta = await comRenovacao(() => enviar(caminho, comCabecalho, exigirDono), {
@@ -464,7 +466,7 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
       aoEncerrar: () => aoEncerrarSessao?.(),
     });
     const resultado = await tratar<T>(resposta, opcoes, caminho);
-    exigirDono();
+    if (!opcoes.valeSemSessao) exigirDono();
     return resultado;
   } catch (erro) {
     // Resposta que chega depois da troca não mexe no perfil de quem está agora (os avisos abaixo).
@@ -553,10 +555,13 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
   const resposta = await enviar('/auth/refresh', { metodo: 'POST', corpo, semRenovar: true });
   exigirMesmaSessao();
   if (desfechoDoRefresh(resposta.status) === 'encerrar') {
+    const recusa = erroApiDaResposta(resposta.status, await lerCorpo(resposta));
+    exigirMesmaSessao();
     // Consultoria bloqueada (equipe e aluno no teste encerrado): guarda o porquê para a entrada, sem renovar de novo.
     if (resposta.status === 403) {
-      const recusa = erroApiDaResposta(resposta.status, await lerCorpo(resposta));
       bloqueioDaRenovacao = recusa.codigo === CODIGO_ACESSO_BLOQUEADO ? recusa : null;
+    } else if (recusa.codigo === 'ACESSO_RETIRADO') {
+      fimDefinitivo = 'retirado';
     }
     await limparSessaoLocal();
     return null;

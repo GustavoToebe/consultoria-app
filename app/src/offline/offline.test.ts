@@ -750,6 +750,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       const t0 = Date.parse('2026-10-07T12:00:00Z');
       const repo = aparelho('u1', instante(t0, 0));
       await encher(repo);
+      await repo.adicionarMidia({ sessaoConcluidaId: 's1', tipo: 'VIDEO', uriLocal: 'file:///v.mp4', tamanho: 10, duracaoSegundos: 3 });
       await repo.reterSoAFila();
 
       const quase = aparelho('u1', instante(t0, DIAS_FILA_RETIDA * DIA_MS - 1000));
@@ -759,6 +760,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       const vencida = aparelho('u1', instante(t0, DIAS_FILA_RETIDA * DIA_MS));
       expect(await vencida.descartarFilaRetidaVencida()).toBe('vencida');
       expect(await vencida.listar()).toEqual([]);
+      expect(await vencida.listarMidias()).toEqual([]);
       expect(await vencida.pendentes()).toEqual([]);
       expect(await vencida.descartarFilaRetidaVencida()).toBe('nenhuma');
       // Quem entra depois do prazo começa do zero e grava normalmente.

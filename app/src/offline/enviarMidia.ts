@@ -30,8 +30,17 @@ export async function enviarVideoCurto(video: Pick<MidiaPendente, 'uriLocal' | '
  */
 export async function enviarMidiaDoAparelho(midia: MidiaPendente, meu = doMesmoDono()): Promise<void> {
   await carregarMidiaLocal(midia.uriLocal);
-  if (!midiaLocalDisponivel(midia.uriLocal)) throw new ErroDeMidia(MOTIVO_SEM_ARQUIVO, true);
-  if (midia.tipo === 'FOTO') {
+  const confirmar = () => meu(() => confirmarVideoDaSessao(midia.sessaoConcluidaId, midia.id));
+  if (!midiaLocalDisponivel(midia.uriLocal)) {
+    if (midia.tipo === 'FOTO') throw new ErroDeMidia(MOTIVO_SEM_ARQUIVO, true);
+    // O envio anterior pode ter chegado sem a fila saber (saiu da conta com o vídeo subindo): confirma antes de falhar.
+    try {
+      await confirmar();
+    } catch (erro) {
+      const naoChegou = erro instanceof ErroApi && [404, 409, 422].includes(erro.status);
+      throw naoChegou ? new ErroDeMidia(MOTIVO_SEM_ARQUIVO, true) : erro;
+    }
+  } else if (midia.tipo === 'FOTO') {
     const dados = new FormData();
     await anexarFoto(dados, { uri: midia.uriLocal, arquivo: arquivoEmMemoria(midia.uriLocal) });
     await meu(() => enviarFotoDaSessao(midia.sessaoConcluidaId, midia.id, dados));
@@ -42,7 +51,7 @@ export async function enviarMidiaDoAparelho(midia: MidiaPendente, meu = doMesmoD
       // Já confirmado antes (a resposta se perdeu ou a página recarregou): `confirmar` devolve o mesmo resultado.
       if (!(erro instanceof ErroApi && erro.codigo === 'MIDIA_EM_USO')) throw erro;
     }
-    await meu(() => confirmarVideoDaSessao(midia.sessaoConcluidaId, midia.id));
+    await confirmar();
   }
   apagarMidiaLocal(midia.uriLocal);
 }

@@ -1540,6 +1540,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
 
   reterSoAFila(): Promise<number> {
     return this.emFila(async () => {
+      // Repositório encerrado lê vazio: limpar de novo levaria a fila que acabou de ser guardada.
+      if (this.encerrado) return 0;
       // A série recusada e o digitado ainda sem salvar também ficam (28/12): só existem aqui, e o aluno resolve ao voltar.
       const series = (await this.lerJson<RegistroLocal[]>('registros', [])).filter((r) => r.situacao !== 'ENVIADO');
       const digitado = podarRascunhos(await this.lerJson<unknown>('rascunhosDeSerie', {}), limiteGuardados(this.agora()));

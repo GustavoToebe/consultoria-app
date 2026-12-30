@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { ehDesktop } from '../plataforma/ambiente';
 import { asyncStorage, type ChaveValor } from './armazenamento';
 import { abrirRepositorio } from './abrirRepositorio';
 import { apagarMidiasVencidas, apagarTodasAsMidiasLocais } from './arquivoDeMidia';
@@ -41,15 +42,28 @@ export async function registrarFilaRetida(usuarioId: string, { kv = asyncStorage
   if (!ids.includes(usuarioId)) await gravar(kv, [...ids, usuarioId]);
 }
 
+/** O dono voltou, ou o que era dele já saiu do aparelho. */
+export async function esquecerFilaRetida(usuarioId: string, { kv = asyncStorage }: Dependencias = {}): Promise<void> {
+  const ids = await ler(kv);
+  if (ids.includes(usuarioId)) await gravar(kv, ids.filter((id) => id !== usuarioId));
+}
+
 /**
  * Confere o prazo de todas as filas retidas do aparelho e apaga as vencidas, de qualquer usuário. Nunca envia nada: o
  * envio é só do `Sincronizador` do usuário que está com sessão. Quem já não tem fila (vencida, retomada ou apagada)
- * sai da lista. Falha em um usuário não impede os outros. Devolve quantas filas apagou.
+ * sai da lista. Falha em um usuário não impede os outros. Devolve quantas filas apagou. No desktop o banco aberto é de uma
+ * conta só (a de outra pessoa leria vazio): nada é aberto, e o prazo de lá é do `SessaoProvider`.
  */
 export async function varrerFilasRetidas({ kv = asyncStorage, abrir, exceto }: Dependencias = {}): Promise<number> {
   const abrirDe = abrir ?? ((id: string) => abrirRepositorio(id, novoUid));
   const ids = await ler(kv);
-  let apagadas = 0;
+  // A mídia de quem acabou de entrar também não sai pela idade: a sobra dele é do `conciliarMidiasLocais`.
+  const comQuemEntrou = (retidos: string[]) => (exceto ? [...retidos, exceto] : retidos);
+  if (ehDesktop()) {
+    await apagarMidiasVencidas(comQuemEntrou(ids), []);
+    return 0;
+  }
+  const vencidas: string[] = [];
   const seguem: string[] = [];
   for (const id of ids) {
     if (id === exceto) {
@@ -60,8 +74,8 @@ export async function varrerFilasRetidas({ kv = asyncStorage, abrir, exceto }: D
     try {
       const situacao = await repositorio.descartarFilaRetidaVencida();
       if (situacao === 'vencida') {
-        apagadas++;
-        // Celular: os arquivos de foto e vídeo saem com a fila (na web vencem pela idade, abaixo).
+        vencidas.push(id);
+        // Celular: os arquivos de foto e vídeo saem com a fila (na web, abaixo).
         if (Platform.OS !== 'web') await apagarTodasAsMidiasLocais(id);
       }
       if (situacao === 'retida') seguem.push(id);
@@ -75,6 +89,6 @@ export async function varrerFilasRetidas({ kv = asyncStorage, abrir, exceto }: D
   const atuais = await ler(kv);
   const novos = atuais.filter((id) => !ids.includes(id) || seguem.includes(id));
   if (novos.length !== atuais.length) await gravar(kv, novos);
-  await apagarMidiasVencidas();
-  return apagadas;
+  await apagarMidiasVencidas(comQuemEntrou(novos), vencidas);
+  return vencidas.length;
 }

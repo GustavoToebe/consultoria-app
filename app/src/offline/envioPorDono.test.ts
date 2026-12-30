@@ -76,7 +76,7 @@ describe('envio por dono', () => {
     });
     await daA.registrarAgua({ data: '2026-12-30', aguaMl: 500, registros: [] });
     const sincronizador = m.envios.criarSincronizador(daA, 'aluno-a', { ligada: () => false });
-    return { ...m, daA, repositorio, sincronizador };
+    return { ...m, kv, daA, repositorio, sincronizador };
   }
 
   const ate = async (condicao: () => boolean) => {
@@ -108,7 +108,7 @@ describe('envio por dono', () => {
   });
 
   it('"Sair" com o envio no ar: a fila fica guardada e sai quando o dono volta', async () => {
-    const { cliente, daA, repositorio, envios, sincronizador } = await preparar();
+    const { cliente, daA, repositorio, envios, sincronizador, repos, kv } = await preparar();
     segurar.add('/aluno/execucoes/lote');
     const ciclo = sincronizador.sincronizar();
     await ate(() => pedidos.length === 1);
@@ -119,6 +119,11 @@ describe('envio por dono', () => {
     pedidos[0]!.responder(200, aceita(pedidos[0]!.corpo));
     await ciclo;
     expect(pedidos).toHaveLength(1);
+    // B, no mesmo aparelho, não vê nem envia nada de A.
+    const daB = new repos.RepositorioChaveValor(kv, 'aluno-b', () => 'id-b');
+    expect([await daB.listar(), await daB.pendentes(10), await daB.pendentesAgua(10)]).toEqual([[], [], []]);
+    await expect(envios.criarSincronizador(daB, 'aluno-b', { ligada: () => false }).sincronizar()).resolves.toEqual({ tipo: 'ok', enviados: 0 });
+    expect(pedidos).toHaveLength(1);
 
     segurar.clear();
     await trocarPara(cliente, 'aluno-a');
@@ -126,6 +131,9 @@ describe('envio por dono', () => {
     await expect(envios.criarSincronizador(deVolta, 'aluno-a', { ligada: () => false }).sincronizar()).resolves.toEqual({ tipo: 'ok', enviados: 2 });
     expect(pedidos.slice(1).map((p) => [p.token, p.dono])).toEqual([['Bearer token-aluno-a', 'aluno-a'], ['Bearer token-aluno-a', 'aluno-a']]);
     expect(await deVolta.pendentes(10)).toEqual([]);
+    // Uma vez só: o ciclo seguinte não reenvia.
+    await expect(envios.criarSincronizador(deVolta, 'aluno-a', { ligada: () => false }).sincronizar()).resolves.toEqual({ tipo: 'ok', enviados: 0 });
+    expect(pedidos).toHaveLength(3);
   });
 
   it('quando o dono entra de novo, o que ficou sai com o login dele', async () => {
