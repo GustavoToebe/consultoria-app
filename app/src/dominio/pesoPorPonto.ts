@@ -70,6 +70,13 @@ export function cabeNosPontos(m: Pick<MontagemDoAparelho, 'esquerdo' | 'direito'
   });
 }
 
+/**
+ * A montagem de um registro anterior copiada para uma série de hoje: com anilhas em ponto que hoje não existe (renomeado),
+ * ficam só a máquina e os ajustes, para o registro de hoje não sair com o nome antigo.
+ */
+export const soNosPontos = (m: MontagemDoAparelho | null, divisao: readonly PontoDaDivisao[] | null | undefined): MontagemDoAparelho | null =>
+  (m && divisao && !cabeNosPontos(m, divisao) ? { ...m, esquerdo: [], direito: [] } : m);
+
 export interface BackoffPorPonto {
   /** O percentual que vale em cada ponto (o mínimo da faixa, como na sugestão). */
   percentual: number;

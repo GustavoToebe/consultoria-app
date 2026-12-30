@@ -220,6 +220,8 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(serie.get("montagem").get("apelido").asString()).isEqualTo("Inclinado A");
         assertThat(serie.get("montagem").get("ajustes").get(0).get("posicao").asInt()).isEqualTo(4);
         assertThat(serie.get("montagem").get("direito").get(0).get("anilhas").get(1).get("kg").decimalValue()).isEqualByComparingTo("17.5");
+        // O nome do ponto daquele dia volta com a série: o histórico o mostra mesmo que o treinador renomeie depois.
+        assertThat(serie.get("montagem").get("direito").get(0).get("nome").asString()).isEqualTo("Superior");
 
         assertThat(situacoes(enviar(registro(id, ws, "60", quando.plusSeconds(5))))).containsExactly("ACEITO");
         assertThat(jdbc.queryForMap("select montagem from execucao_serie where id = ?", id).get("montagem")).isNull();

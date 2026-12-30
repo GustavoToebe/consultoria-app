@@ -7,7 +7,7 @@ import {
 
 /**
  * Perfil de resistência no editor do treinador (`docs/planos/perfil-de-resistencia.md`): os três pontos da máquina com os
- * atalhos, a soma e o desenho, os nomes dos pontos, a troca de exercício com "Desfazer", posição da alavanca, recado, "Vale para" e o pedido próprio de uma série, no Avançado e no Simples, em 390 e 1280, claro e escuro.
+ * atalhos, a soma e o desenho, os nomes dos pontos, a troca de exercício com "Desfazer", posição da alavanca, recado, o "Mudar só nesta" de uma série, no Avançado e no Simples, em 390 e 1280, claro e escuro.
  * Só dados fictícios. Capturas com `E2E_CAPTURAS`: `<pasta>/perfil-<onde>-<largura>-<tema>.png`.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -17,7 +17,7 @@ const DIVISAO = [{ nome: 'Em cima', percentual: 70 }, { nome: 'No meio', percent
 const SOMA_ERRADA = 'A divisão do peso precisa somar 100% (está em 70%).';
 
 const semana = () => conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples()]));
-const usar = (area: Locator, campo: string, opcao = 'Usar') => area.getByRole('radiogroup', { name: campo, exact: true }).getByRole('radio', { name: opcao, exact: true });
+const alavanca = (area: Locator) => area.getByRole('switch', { name: 'Esta máquina tem alavanca', exact: true });
 const tresPontos = (area: Locator) => area.getByRole('switch', { name: 'Máquina com três pontos de anilha', exact: true });
 const ponto = (area: Locator, nome: string) => area.getByRole('textbox', { name: `${nome}, em %`, exact: true });
 const painel = (page: Page) => page.getByTestId('perfil-de-resistencia');
@@ -43,7 +43,7 @@ const somaDosPontos = (area: Locator) => area.getByText('Soma dos três pontos',
 for (const largura of [390, 1280]) {
   for (const tema of ['CLARO', 'ESCURO'] as Tema[]) {
     const marca = `${largura}-${tema.toLowerCase()}`;
-    test(`Avançado: dividir o peso, alavanca, recado e só algumas séries (${marca})`, async ({ page }) => {
+    test(`Avançado: dividir o peso, alavanca, recado e "Mudar só numa delas" (${marca})`, async ({ page }) => {
       const { salvos } = await abrirModelo(page, { largura, tema, modo: 'avancado', conteudo: semana() });
       await abrirExercicio(page, 'Supino reto');
       const secao = page.getByRole('button', { name: 'Perfil de resistência', exact: true });
@@ -52,8 +52,8 @@ for (const largura of [390, 1280]) {
 
       // Nada escolhido e nada preenchido.
       await expect(tresPontos(area)).not.toBeChecked();
-      await expect(usar(area, 'Posição da alavanca', 'Não usar')).toBeChecked();
-      await expect(area.getByRole('radiogroup', { name: 'Vale para' })).toHaveCount(0);
+      await expect(alavanca(area)).not.toBeChecked();
+      await expect(area.getByRole('textbox', { name: 'Posição da alavanca pedida' })).toHaveCount(0);
 
       await tresPontos(area).click();
       for (const nome of ['Em cima', 'No meio', 'Embaixo']) await expect(ponto(area, nome)).toHaveValue('');
@@ -68,40 +68,44 @@ for (const largura of [390, 1280]) {
       await ponto(area, 'Em cima').fill('');
       await ponto(area, 'Embaixo').fill('');
       // A alavanca continua fora: os dois são independentes.
-      await expect(usar(area, 'Posição da alavanca', 'Não usar')).toBeChecked();
+      await expect(alavanca(area)).not.toBeChecked();
       await area.getByRole('button', { name: 'Aumentar 5% em Em cima', exact: true }).click();
       await expect(ponto(area, 'Em cima')).toHaveValue('5');
       await ponto(area, 'Em cima').fill('70');
       await expect(area.getByText(SOMA_ERRADA, { exact: true })).toBeVisible();
+      await expect(somaDosPontos(area)).toContainText('Faltam 30%');
       await dentroDaTela(page, area);
       await foto(page, `avancado-erro-${marca}`, area);
 
       await ponto(area, 'Embaixo').fill('30');
       await expect(somaDosPontos(area)).toContainText('100%');
-      await usar(area, 'Posição da alavanca').click();
+      await alavanca(area).click();
       await area.getByRole('textbox', { name: 'Posição da alavanca pedida' }).fill('3');
       await area.getByRole('textbox', { name: 'Recado sobre o ajuste (opcional)' }).fill('comece com o braço em pé');
-
-      // Só algumas: começa com todas marcadas; tirar duas deixa o pedido nas outras, em grupos separados na tabela.
-      await usar(area, 'Vale para', 'Só algumas').click();
-      const series = area.getByRole('group', { name: 'Séries com o pedido' });
-      await expect(series.getByRole('button', { pressed: true })).toHaveCount(4);
-      await series.getByRole('button', { name: '1ª · WS', exact: true }).click();
-      await series.getByRole('button', { name: '2ª · WS', exact: true }).click();
+      await expect(area.getByText('Vale para todas as séries. Para mudar só numa, abra a série.', { exact: true })).toBeVisible();
       await dentroDaTela(page, area);
       await foto(page, `avancado-${marca}`, area);
-      await expect(linhaDaSerie(page, new RegExp(`^Série 2 · WS.*2 séries.*${RESUMO} · alavanca 3`))).toBeVisible();
-
       await secao.click();
-      await expect(page.getByText(`${RESUMO} · alavanca 3 (2 de 4 séries)`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`${RESUMO} · alavanca 3`, { exact: true })).toBeVisible();
       await foto(page, `avancado-fechado-${marca}`, secao);
+
+      // O bloco das quatro WS iguais: só a 2ª muda e sai do bloco; as outras seguem o exercício.
+      await linhaDaSerie(page, /^Série 1 · WS/).click();
+      const serie = page.getByRole('region', { name: /^Editando série 1/ });
+      await serie.getByRole('button', { name: 'Mudar só numa delas', exact: true }).click();
+      await foto(page, `bloco-qual-${marca}`, serie.getByRole('group', { name: 'Mudar só em qual série do bloco' }));
+      await serie.getByRole('button', { name: 'Mudar só a 2ª série do bloco', exact: true }).click();
+      const aberta = page.getByRole('region', { name: /^Editando série 2/ });
+      await aberta.getByRole('textbox', { name: 'Posição da alavanca pedida' }).fill('2');
+      await dentroDaTela(page, aberta);
+      await foto(page, `bloco-so-uma-${marca}`, aberta.getByRole('group', { name: 'Perfil de resistência' }));
 
       await salvar(page);
       await expect.poll(() => salvos.length).toBe(1);
       const [supino, crucifixo] = salvos[0].sessoes[0].exercicios;
       const pedido = { divisao: DIVISAO, alavanca: '3', recado: 'comece com o braço em pé' };
-      expect(supino).not.toHaveProperty('perfilDeResistencia');
-      expect(supino.series.map((s) => s.perfilDeResistencia ?? null)).toEqual([null, null, pedido, pedido]);
+      expect(supino.perfilDeResistencia).toEqual(pedido);
+      expect(supino.series.map((s) => s.perfilDeResistencia ?? null)).toEqual([null, { ...pedido, alavanca: '2' }, null, null]);
       expect(JSON.stringify(crucifixo)).not.toContain('perfilDeResistencia');
     });
 
@@ -190,11 +194,13 @@ for (const largura of [390, 1280]) {
     await linhaDaSerie(page, /^Série 1 · WS/).click();
     const serie = page.getByRole('region', { name: /^Editando série 1/ });
     await expect(serie.getByText(`Vale o do exercício: ${RESUMO}`, { exact: true })).toBeVisible();
-    await serie.getByRole('button', { name: 'Usar outro nesta série', exact: true }).click();
+    // As 4 séries iguais abrem como um bloco: a mudança só numa delas separa a escolhida.
+    await serie.getByRole('button', { name: 'Mudar só numa delas', exact: true }).click();
+    await serie.getByRole('button', { name: 'Mudar só a 1ª série do bloco', exact: true }).click();
     await expect(ponto(serie, 'Em cima')).toHaveValue('70');
-    // Passar por "Não usar" nos dois não fecha a linha no meio da edição.
+    // Desligar os dois não fecha a linha no meio da edição.
     await tresPontos(serie).click();
-    await usar(serie, 'Posição da alavanca').click();
+    await alavanca(serie).click();
     await serie.getByRole('textbox', { name: 'Posição da alavanca pedida' }).fill('2');
     await dentroDaTela(page, serie);
     await foto(page, `serie-${largura}-claro`, serie.getByRole('group', { name: 'Perfil de resistência' }));
@@ -209,7 +215,7 @@ const avisoDaTroca = (page: Page, texto: RegExp) => page.getByRole('alert').filt
 /** Depois do "Desfazer" não sobra mudança: uma à parte libera o "Salvar modelo". */
 async function mudarAAlavanca(page: Page) {
   await page.getByRole('button', { name: 'Perfil de resistência', exact: true }).click();
-  await usar(painel(page), 'Posição da alavanca').click();
+  await alavanca(painel(page)).click();
   await painel(page).getByRole('textbox', { name: 'Posição da alavanca pedida' }).fill('2');
 }
 

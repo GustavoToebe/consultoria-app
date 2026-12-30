@@ -1,9 +1,9 @@
 import type { Serie } from '../api/tipos';
-import { chaveDoRecorde, montagemDaSerie, textoDosLados, textoDosPontos, totalDaMontagem, type MontagemDoAparelho } from './aparelho';
+import { chaveDoRecorde, montagemDaSerie, montagensDoAparelho, textoDosLados, textoDosPontos, totalDaMontagem, type MontagemDoAparelho } from './aparelho';
 import type { Academia } from './cargasPossiveis';
 import { exercicio, serie } from './exemplosDeTreino.apoioTeste';
 import { divisaoPronta } from './perfilDeResistencia';
-import { anilhasDisponiveis, anilhasDoPeso, backoffPorPonto, cabeNosPontos, dividirPelosPontos, ladoComPesos, ladoNosPontos, pesoPorPontoDaSerie } from './pesoPorPonto';
+import { anilhasDisponiveis, anilhasDoPeso, backoffPorPonto, cabeNosPontos, dividirPelosPontos, ladoComPesos, ladoNosPontos, pesoPorPontoDaSerie, soNosPontos } from './pesoPorPonto';
 
 const DIVISAO = [{ nome: 'Em cima', percentual: 10 }, { nome: 'No meio', percentual: 90 }, { nome: 'Embaixo', percentual: 0 }];
 const academia = (...anilhasKg: number[]): Academia => ({ anilhasKg, pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] });
@@ -42,6 +42,24 @@ describe('peso de cada ponto', () => {
     expect(textoDosLados(montagem([{ nome: 'Suporte 1', anilhas: [{ kg: 20, quantidade: 1 }] }]))).toBe('20 kg por lado');
     // A carga gravada é o total: o servidor não tira as anilhas.
     expect(montagemDaSerie(m, { carga: 200 })).toEqual(m);
+  });
+
+  it('histórico e "Ver treino": o peso de cada ponto com o nome gravado na série, mesmo renomeado depois', () => {
+    const suporte = (nome: string, kg: number) => ({ nome, anilhas: [{ kg, quantidade: 1 }] });
+    const doDia = montagem([suporte('Alavanca 1', 20), suporte('Alavanca 2', 10)]);
+    expect(montagensDoAparelho([{ montagem: doDia }])).toBe('Máquina 1 · 30\u00a0kg por lado (Alavanca 1: 20\u00a0kg · Alavanca 2: 10\u00a0kg) • 60\u00a0kg de anilhas');
+    expect(montagensDoAparelho([{ montagem: montagem([suporte('Alavanca 1', 20)], [suporte('Alavanca 2', 10)]) }]))
+      .toContain('esquerdo 20\u00a0kg (Alavanca 1: 20\u00a0kg), direito 10\u00a0kg (Alavanca 2: 10\u00a0kg)');
+    expect(montagensDoAparelho([{ montagem: doDia }], 'lb')).toContain('(Alavanca 1: 44,1\u00a0lb · Alavanca 2: 22\u00a0lb)');
+    // Um suporte só com o nome que o app deu não diz nada; dois, sim.
+    expect(montagensDoAparelho([{ montagem: montagem([suporte('Suporte 1', 20)]) }])).toContain('20\u00a0kg por lado •');
+    expect(montagensDoAparelho([{ montagem: montagem([suporte('Suporte 1', 20), suporte('Suporte 2', 10)]) }])).toContain('(Suporte 1: 20\u00a0kg · Suporte 2: 10\u00a0kg)');
+
+    // Copiar para hoje, com o ponto renomeado: ficam a máquina e os ajustes, sem as anilhas do nome antigo.
+    expect(soNosPontos(doDia, DIVISAO)).toEqual(montagem([]));
+    expect(soNosPontos(doDia, null)).toBe(doDia);
+    expect(soNosPontos(montagem(), DIVISAO)).toEqual(montagem());
+    expect(soNosPontos(null, DIVISAO)).toBeNull();
   });
 
   it('a divisão do peso não separa recorde; a máquina e a alavanca, sim', () => {

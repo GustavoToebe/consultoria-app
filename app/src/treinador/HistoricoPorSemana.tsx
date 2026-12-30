@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { DiaDeTreino } from '../api/tipos';
+import { montagensDoAparelho } from '../dominio/aparelho';
 import { dataParaTela } from '../dominio/formatos';
 import {
   corDaLetra,
@@ -134,11 +135,13 @@ function SessaoNoDia({ sessao, nome, letra }: { sessao: SessaoDoDia; nome: strin
     <BlocoDaDivisao letra={letra} titulo={titulo} dia={dia} resumo={`${n} ${n === 1 ? 'exercício' : 'exercícios'}`}>
       {sessao.exercicios.map((e, i) => {
         const volume = textoDoVolume(volumeDoExercicio(e.series), unidade);
+        const aparelhos = montagensDoAparelho(e.series, unidade);
         return (
           <View key={e.exercicioUid} style={[estilos.exercicio, i > 0 ? { borderTopWidth: 1, borderTopColor: cores.borda } : null]}>
             <Texto numerico style={estilos.nomeDoExercicio}>{e.nome}</Texto>
             <Texto numerico variante="suave">{e.series.map((s) => textoDaSerieFeita(s, unidade)).join(' · ')}</Texto>
             {volume ? <Texto numerico variante="pequeno">{volume}</Texto> : null}
+            {aparelhos ? <Texto numerico variante="pequeno">Aparelho: {aparelhos}</Texto> : null}
           </View>
         );
       })}

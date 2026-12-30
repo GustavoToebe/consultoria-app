@@ -72,7 +72,7 @@ interface PropsDoGrupo {
   perfilDoExercicio?: PerfilPrescrito | null;
   tipos: OpcaoDoTipo[]; podeMais: boolean; numero: number;
   porSerie: ReturnType<typeof problemasPorSerie>;
-  aoAlterar: (m: AlteracaoDeGrupo) => void; aoMudarSeries: (novas: Serie[]) => void;
+  aoAlterar: (m: AlteracaoDeGrupo) => void; aoMudarSeries: (novas: Serie[], so?: string) => void;
   aoQuantidade: (n: number) => void; aoRestPauseNaUltima: () => void; aoRemover: () => void;
   /** "Fechar edição": fecha o bloco e devolve o foco à linha da série (`TabelaDeBlocos`). */
   aoFechar: () => void;

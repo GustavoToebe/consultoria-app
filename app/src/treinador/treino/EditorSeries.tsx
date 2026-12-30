@@ -167,7 +167,7 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
     tipos={tipos} podeMais={!cheio} numero={iAberto + 1}
     porSerie={validacao.porSerieErros}
     aoAlterar={(m) => alterar(g, m)}
-    aoMudarSeries={(novas) => aoMudar(novas)}
+    aoMudarSeries={(novas, so) => aoMudar(novas, so, so ? { bloco: [so] } : undefined)}
     aoQuantidade={(n) => aoMudar(mudarQuantidade(series, g, n, cfg))}
     aoRestPauseNaUltima={() => aoMudar(restPauseNestaSerie(series, g, cfg), undefined, { sair: [g.series[g.series.length - 1].uid] })}
     aoRemover={() => aoMudar(removerGrupo(series, g))} /> : null;

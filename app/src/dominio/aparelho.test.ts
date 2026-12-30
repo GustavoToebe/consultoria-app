@@ -14,7 +14,7 @@ describe('montagem do aparelho', () => {
   it('soma cada lado e o total (20 + 20 + 17,5 = 57,5 por lado)', () => {
     expect(subtotalDoLado(LADO)).toBe(57.5);
     expect(totalDaMontagem(montagem())).toBe(115);
-    expect(textoDaMontagem(montagem())).toBe('Inclinado A · Banco 4/8 · Encosto 2/3 · 57,5\u00a0kg por lado • 115\u00a0kg de anilhas');
+    expect(textoDaMontagem(montagem())).toBe('Inclinado A · Banco 4/8 · Encosto 2/3 · 57,5\u00a0kg por lado (Superior: 20\u00a0kg · Central: 20\u00a0kg · Inferior: 17,5\u00a0kg) • 115\u00a0kg de anilhas');
   });
 
   it('um lado só: não infere o outro; lados diferentes aparecem os dois', () => {
@@ -23,7 +23,7 @@ describe('montagem do aparelho', () => {
     expect(textoDaMontagem(um)).toContain('só o lado esquerdo: 57,5\u00a0kg');
     const dois = montagem({ ajustes: [], direito: [suporte('Superior', 20, 2)] });
     expect(totalDaMontagem(dois)).toBe(97.5);
-    expect(textoDaMontagem(dois)).toBe('Inclinado A · esquerdo 57,5\u00a0kg, direito 40\u00a0kg • 97,5\u00a0kg de anilhas');
+    expect(textoDaMontagem(dois)).toBe('Inclinado A · esquerdo 57,5\u00a0kg (Superior: 20\u00a0kg · Central: 20\u00a0kg · Inferior: 17,5\u00a0kg), direito 40\u00a0kg (Superior: 40\u00a0kg) • 97,5\u00a0kg de anilhas');
   });
 
   it('sem anilhas (pino) não diz nada de lado', () => {

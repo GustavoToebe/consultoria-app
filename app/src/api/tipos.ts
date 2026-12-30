@@ -1117,7 +1117,7 @@ export interface PontoDaDivisao {
   percentual?: number | null;
 }
 
-/** O que o treinador pede de perfil de resistência (`dominio/perfilDeResistencia`). Cada campo ausente = "Não usar". */
+/** O que o treinador pede de perfil de resistência (`dominio/perfilDeResistencia`). Campo ausente = não pedido. */
 export interface PerfilPrescrito {
   divisao?: PontoDaDivisao[] | null;
   /** Posição da alavanca: número ou nome curto (até 20). */

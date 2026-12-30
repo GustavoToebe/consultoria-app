@@ -221,3 +221,17 @@ test('sem o pedido a série e a folha são as de sempre; só a alavanca aparece 
   await expect(folha(page).getByRole('radio', { name: 'Pino da máquina' })).toBeVisible();
   await expect(folha(page).getByRole('button', { name: 'Onde pesa mais' })).toHaveCount(0);
 });
+
+test('ponto renomeado depois do treino: o histórico mostra o nome daquele dia, e a série de hoje não copia o antigo', async ({ page }) => {
+  const lado = [suporte('Alavanca 1', [20, 1]), suporte('Alavanca 2', [10, 1])];
+  const montagem = { aparelhoId: `padrao-${SUPINO}`, apelido: 'Máquina 1', ajustes: [], esquerdo: lado, direito: lado };
+  const api = await prepararAluno(page, { sessoes: plano(), eu: { retornoHabilitado: true } });
+  Object.assign(api.f.painel!, { anteriores: { ate: '2026-10-19', exercicios: { [SUPINO]: { data: '2026-10-12', series: [{ tipo: 'WORKING', ordem: 1, carga: 60, repeticoes: 8, etapas: null, montagem }] } } } });
+  await page.goto(ENDERECO);
+  await expect(faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true })).toBeVisible();
+  await expect(faixa(page, 1).getByText(/Alavanca/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Histórico de Desenvolvimento na máquina' }).click();
+  await expect(page.getByText(/^Aparelho: Máquina 1 · 30.kg por lado \(Alavanca 1: 20.kg · Alavanca 2: 10.kg\) • 60.kg de anilhas$/)).toBeVisible();
+  await semRolagemHorizontal(page);
+  await capturar(page, 'aluno-historico-do-exercicio-por-ponto-390');
+});

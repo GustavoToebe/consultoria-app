@@ -2,7 +2,7 @@ import type { ExercicioPlano, PerfilPrescrito, PontoDaDivisao, Serie } from '../
 
 /**
  * Perfil de resistência que o treinador prescreve (`docs/planos/perfil-de-resistencia.md`): divisão do peso e posição da
- * alavanca, independentes (ausente = "Não usar"), por exercício ou por série (o da série vale no lugar do do exercício,
+ * alavanca, independentes (ausente = não pedido), por exercício ou por série (o da série vale no lugar do do exercício,
  * o objeto inteiro). O app só faz a conta da % escrita pelo treinador: não preenche nem recomenda valor. Espelho de
  * `ConteudoTreino.PerfilPrescrito`. Não confundir com a posição que o aluno anota (`montagem.perfil`, `dominio/aparelho`).
  */
@@ -62,7 +62,7 @@ export function pontosPedidos(divisao: readonly PontoDaDivisao[] | null | undefi
   return (divisao ?? []).flatMap((p) => (p.percentual ? [{ nome: p.nome, percentual: p.percentual }] : []));
 }
 
-/** "70% alongado · 30% encurtado · alavanca 3"; só a alavanca: "Alavanca 3"; nada preenchido: nulo. O recado vai à parte. */
+/** "70% em cima · 30% embaixo · alavanca 3"; só a alavanca: "Alavanca 3"; nada preenchido: nulo. O recado vai à parte. */
 export function textoDoPerfil(perfil: PerfilPrescrito | null | undefined): string | null {
   const partes = pontosPedidos(perfil?.divisao).map((p) => `${p.percentual}% ${p.nome.trim().toLocaleLowerCase('pt-BR')}`);
   const alavanca = perfil?.alavanca?.trim();
@@ -92,6 +92,13 @@ export const linhaDoPerfil = (perfil: PerfilPrescrito | null | undefined): strin
 /** Diz se dois pedidos são o mesmo (separa os grupos de séries em `agrupar`). */
 export const chaveDoPerfil = (p: PerfilPrescrito | null | undefined): string =>
   p ? JSON.stringify([p.divisao?.map((x) => [x.nome, x.percentual ?? null]) ?? null, p.alavanca ?? null, p.recado ?? null]) : '';
+
+/** Quanto falta (ou passou) para a soma fechar 100%; fechada, nulo. */
+export function faltaNaDivisao(soma: number): string | null {
+  const n = Math.abs(100 - soma);
+  if (!n) return null;
+  return soma > 100 ? `Passou ${n}%` : `${n === 1 ? 'Falta' : 'Faltam'} ${n}%`;
+}
 
 /** O percentual depois de um toque no − ou no +, sempre de 0 a 100; vazio parte do zero. */
 export function comUmPasso(percentual: number | null | undefined, sentido: 1 | -1): number {
@@ -123,22 +130,6 @@ export function linhaDoPerfilNaSerie(doExercicio: PerfilPrescrito | null | undef
 }
 
 /**
- * Para quem vale o pedido que o painel do exercício edita ("Vale para"): `uids` nulo = o do exercício, todas as séries;
- * senão, só as séries que o têm. `diferentes`: cada série tem o seu, então ele se edita na série. `proprias`: quantas
- * séries têm pedido próprio.
- */
-export function alcanceDoPerfil(e: ComPerfil & { series: readonly Serie[] }): { perfil: PerfilPrescrito | null; uids: string[] | null; diferentes: boolean; proprias: number } {
-  const com = e.series.filter((s) => s.perfilDeResistencia);
-  if (e.perfilDeResistencia || !com.length) return { perfil: e.perfilDeResistencia ?? null, uids: null, diferentes: false, proprias: com.length };
-  return {
-    perfil: com[0].perfilDeResistencia ?? null,
-    uids: com.map((s) => s.uid),
-    diferentes: new Set(com.map((s) => chaveDoPerfil(s.perfilDeResistencia))).size > 1,
-    proprias: com.length,
-  };
-}
-
-/**
  * Problemas por campo, os mesmos de `ConteudoTreino.PerfilPrescrito.problemas` (chaves relativas ao perfil). A soma só
  * pesa quando a divisão foi escolhida; alavanca escolhida e em branco é erro.
  */
@@ -164,7 +155,7 @@ export function errosDoPerfil(perfil: PerfilPrescrito | null | undefined): Recor
     });
     if (soma !== 100) p.divisao = `A divisão do peso precisa somar 100% (está em ${soma}%).`;
   }
-  if (perfil?.alavanca != null && !perfil.alavanca.trim()) p.alavanca = 'Informe a posição da alavanca ou escolha “Não usar”.';
+  if (perfil?.alavanca != null && !perfil.alavanca.trim()) p.alavanca = 'Informe a posição da alavanca ou desligue “Esta máquina tem alavanca”.';
   else if ((perfil?.alavanca?.length ?? 0) > ALAVANCA_MAXIMA) p.alavanca = `Posição da alavanca com no máximo ${ALAVANCA_MAXIMA} caracteres.`;
   if ((perfil?.recado?.length ?? 0) > RECADO_MAXIMO) p.recado = `Recado com no máximo ${RECADO_MAXIMO} caracteres.`;
   return p;
@@ -190,11 +181,6 @@ export function comPerfil<T extends ComPerfil>(item: T, perfil: PerfilPrescrito 
   if (!limpo && item.perfilDeResistencia === undefined) return item;
   const { perfilDeResistencia: _antigo, ...resto } = item;
   return (limpo ? { ...resto, perfilDeResistencia: limpo } : resto) as T;
-}
-
-/** Põe (ou, com nulo, tira) o perfil próprio das séries escolhidas. */
-export function comPerfilNasSeries(e: ExercicioPlano, uids: readonly string[], perfil: PerfilPrescrito | null): ExercicioPlano {
-  return { ...e, series: e.series.map((s) => (uids.includes(s.uid) ? comPerfil(s, perfil) : s)) };
 }
 
 /** O exercício sem perfil nenhum, nem nas séries (alternativa do dia, troca de exercício, cardio). O mesmo objeto se não há. */

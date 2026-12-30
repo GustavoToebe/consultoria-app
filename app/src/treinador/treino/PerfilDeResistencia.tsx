@@ -2,11 +2,10 @@ import { Check, Pencil } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { Configuracao, ExercicioPlano, PerfilPrescrito, PontoDaDivisao, Serie } from '../../api/tipos';
-import { nomeDoTipo } from '../../dominio/metodologia';
+import type { ExercicioPlano, PerfilPrescrito, PontoDaDivisao, Serie } from '../../api/tipos';
 import {
-  ALAVANCA_MAXIMA, alcanceDoPerfil, comPerfil, comPerfilNasSeries, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, LEGENDA_DA_REGIAO, linhaDoPerfil,
-  NOME_DO_PONTO_MAXIMO, PASSO_DA_DIVISAO, PERFIS_PRONTOS, RECADO_MAXIMO, regiaoDaPosicao, semPerfilDoExercicio, somaDaDivisao, temDesenho, textoDoPerfil,
+  ALAVANCA_MAXIMA, comPerfil, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, faltaNaDivisao, LEGENDA_DA_REGIAO, linhaDoPerfil,
+  NOME_DO_PONTO_MAXIMO, PASSO_DA_DIVISAO, PERFIS_PRONTOS, RECADO_MAXIMO, regiaoDaPosicao, somaDaDivisao, temDesenho, textoDoPerfil,
 } from '../../dominio/perfilDeResistencia';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
@@ -15,8 +14,6 @@ import { BotaoDePasso } from '../../ui/AjusteDeCarga';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
-import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
-import { Escolha } from '../../ui/Escolha';
 import { InterruptorComMotivo } from '../../ui/InterruptorComMotivo';
 import { Texto } from '../../ui/Texto';
 import { CURVA_DA_RESISTENCIA, CurvaDaResistencia, TresPontos } from '../../ui/TresPontos';
@@ -34,19 +31,20 @@ export const O_QUE_E_O_PERFIL = 'Em máquina com três pontos de anilha, diga qu
 
 /** Os três pontos pela posição, para o campo do nome. */
 const POSICOES = ['de cima', 'do meio', 'de baixo'];
-const USO = [{ valor: 'NAO', rotulo: 'Não usar' }, { valor: 'SIM', rotulo: 'Usar' }];
 const ALTURA_DO_PASSO = 52;
 
 /** Só o inteiro digitado: "33,5" vira 33 e o sinal cai. */
 const soInteiro = (t: string) => t.replace(/[,.].*$/, '').replace(/\D/g, '').slice(0, 3);
 
-/** "Soma dos três pontos ✓ 100%"; fora de 100, o erro logo abaixo diz quanto está. */
+/** "Soma dos três pontos ✓ 100%"; fora de 100, quanto falta (ou passou) e, logo abaixo, o erro. */
 function SomaDosPontos({ soma, quantos, erro }: { soma: number; quantos: number; erro?: string }) {
   const { cores } = useTema();
+  const falta = faltaNaDivisao(soma);
   return <View style={estilos.blocoDaSoma}>
     <View style={[estilos.soma, { backgroundColor: cores.superficie2, borderColor: erro ? cores.perigo : cores.divisor }]}>
       <Texto variante="suave" style={estilos.nome}>{quantos === 3 ? 'Soma dos três pontos' : 'Soma dos pontos'}</Texto>
       {erro ? null : <Check size={18} color={cores.sucesso} strokeWidth={2.5} />}
+      {falta ? <Texto numerico variante="suave">{falta}</Texto> : null}
       <Texto numerico cor={erro ? cores.texto : cores.sucesso} style={estilos.forte}>{`${soma}%`}</Texto>
     </View>
     <ErroDoCampo mensagem={erro} />
@@ -110,7 +108,7 @@ function PontosDaMaquina({ divisao, erros, aoMudar }: { divisao: PontoDaDivisao[
   </View>;
 }
 
-/** Os pontos da máquina e a "Posição da alavanca" (independentes, desligados por padrão) e, com um deles, o recado. */
+/** Os pontos da máquina e a alavanca (independentes, desligados por padrão) e, com um deles, o recado. */
 function CamposDoPerfil({ perfil, aoMudar }: { perfil: PerfilPrescrito | null; aoMudar: (p: PerfilPrescrito) => void }) {
   const erros = errosDoPerfil(perfil);
   const divisao = perfil?.divisao;
@@ -118,13 +116,11 @@ function CamposDoPerfil({ perfil, aoMudar }: { perfil: PerfilPrescrito | null; a
   return <>
     <InterruptorComMotivo rotulo="Máquina com três pontos de anilha" ajuda="O aluno lança o peso de cada ponto." valor={!!divisao} aoMudar={(sim) => mudar({ divisao: sim ? divisaoVazia() : null })} />
     {divisao ? <PontosDaMaquina divisao={divisao} erros={erros} aoMudar={(d) => mudar({ divisao: d })} /> : null}
-    <View style={estilos.alavanca}>
-      <Escolha rotulo="Posição da alavanca" opcoes={USO} valor={perfil?.alavanca != null ? 'SIM' : 'NAO'} aoMudar={(v) => mudar({ alavanca: v === 'SIM' ? '' : null })} />
-      {perfil?.alavanca != null ? (
-        <Campo rotulo="Posição" rotuloAcessivel="Posição da alavanca pedida" valor={perfil.alavanca} aoMudar={(alavanca) => mudar({ alavanca })} maxLength={ALAVANCA_MAXIMA}
-          erro={erros.alavanca} ajuda="Número ou nome curto." />
-      ) : null}
-    </View>
+    <InterruptorComMotivo rotulo="Esta máquina tem alavanca" ajuda="Para pedir em que posição deixar." valor={perfil?.alavanca != null} aoMudar={(sim) => mudar({ alavanca: sim ? '' : null })} />
+    {perfil?.alavanca != null ? <View style={estilos.alavanca}>
+      <Campo rotulo="Posição" rotuloAcessivel="Posição da alavanca pedida" valor={perfil.alavanca} aoMudar={(alavanca) => mudar({ alavanca })} maxLength={ALAVANCA_MAXIMA}
+        erro={erros.alavanca} ajuda="Número ou nome curto." />
+    </View> : null}
     {divisao || perfil?.alavanca != null || perfil?.recado ? <View style={estilos.recado}>
       <Campo rotulo="Recado sobre o ajuste (opcional)" valor={perfil?.recado ?? ''} aoMudar={(t) => mudar({ recado: t.replace(/\s*\n\s*/g, ' ') })} maxLength={RECADO_MAXIMO}
         placeholder="Ex.: comece com o braço em pé" erro={erros.recado} />
@@ -133,72 +129,64 @@ function CamposDoPerfil({ perfil, aoMudar }: { perfil: PerfilPrescrito | null; a
 }
 
 /**
- * O pedido do exercício. "Vale para" não guarda nada: todas as séries = o campo do exercício; só algumas = o mesmo pedido
- * nas séries marcadas (`alcanceDoPerfil`). No Simples não há escolha de séries: pedido por série é do Avançado.
+ * O pedido do exercício, que vale para todas as séries. Pedido diferente se faz na série (`LinhaDoPerfilDaSerie`); o painel só
+ * avisa quantas têm o seu. No Simples não há série aberta: isso é do Avançado.
  */
-export function PerfilDoExercicio({ exercicio: e, config, noSimples = false, semTitulo = false, aoMudar }: {
+export function PerfilDoExercicio({ exercicio: e, noSimples = false, semTitulo = false, aoMudar }: {
   exercicio: ExercicioPlano;
   /** Dentro da seção recolhível do Avançado, que já traz o título e o ⓘ. */
   semTitulo?: boolean;
-  /** Nomes dos tipos de série em "Vale para". */
-  config?: Configuracao | null;
   noSimples?: boolean;
   aoMudar: (e: ExercicioPlano) => void;
 }) {
   const [explicando, setExplicando] = useState(false);
   const idDoTitulo = useId();
-  const { perfil, uids, diferentes, proprias } = alcanceDoPerfil(e);
-  // Com pedido próprio numa série, "só algumas" espalharia o do exercício nas outras e o painel não teria mais um pedido só.
-  const motivo = !e.series.length ? 'Adicione as séries para escolher algumas.' : !uids && proprias ? 'Há série com pedido próprio: mude nela.' : undefined;
-  const valePara = (v: string) => aoMudar(v === 'TODAS' ? comPerfil(semPerfilDoExercicio(e), perfil)
-    : comPerfilNasSeries(semPerfilDoExercicio(e), e.series.map((s) => s.uid), perfil));
-  // Desmarcar a última apagaria o pedido: ela fica, e a frase embaixo diz por quê.
-  const marcar = (marcadas: string[]) => { if (marcadas.length) aoMudar(comPerfilNasSeries(semPerfilDoExercicio(e), marcadas, perfil)); };
+  const perfil = e.perfilDeResistencia ?? null;
+  const proprias = e.series.filter((s) => s.perfilDeResistencia).length;
+  const onde = noSimples ? 'abra o exercício no Avançado' : 'abra a série';
   return <View {...(semTitulo ? null : { role: 'group' as const, 'aria-labelledby': idDoTitulo })} style={estilos.bloco} testID="perfil-de-resistencia">
     {semTitulo ? null : <View style={estilos.titulo}>
       <Texto nativeID={idDoTitulo} variante="secao" nivel={4}>Perfil de resistência</Texto>
       <BotaoDeInfo rotulo="Sobre o perfil de resistência" aberto={explicando} aoAlternar={() => setExplicando(!explicando)} />
     </View>}
     {explicando ? <Explicacao texto={O_QUE_E_O_PERFIL} /> : null}
-    {diferentes ? <>
-      <Texto variante="suave">{`As séries têm pedidos diferentes. ${noSimples ? 'Abra o exercício no Avançado' : 'Abra cada série'} para mudar o dela.`}</Texto>
-      <View style={estilos.acao}><Botao rotulo="Tirar o perfil de todas as séries" tipo="secundario" aoTocar={() => aoMudar(semPerfilDoExercicio(e))} /></View>
-    </> : <>
-      <CamposDoPerfil perfil={perfil} aoMudar={(p) => aoMudar(uids ? comPerfilNasSeries(e, uids, p) : comPerfil(e, p))} />
-      {perfil && noSimples ? <Texto variante="pequeno">{uids ? 'Vale só para algumas séries. Para mudar quais, abra o exercício no Avançado.' : 'Vale para todas as séries. Para pedir só em algumas, abra o exercício no Avançado.'}</Texto> : null}
-      {perfil && !noSimples ? <>
-        <Escolha rotulo="Vale para" valor={uids ? 'ALGUMAS' : 'TODAS'} aoMudar={valePara}
-          opcoes={[{ valor: 'TODAS', rotulo: 'Todas as séries' }, { valor: 'ALGUMAS', rotulo: 'Só algumas', desabilitada: !!motivo, motivo }]} />
-        {uids ? <>
-          <ChipsMultiplos rotulo="Séries com o pedido" rotuloVisivel={false} marcados={uids} aoMudar={marcar}
-            opcoes={e.series.map((s, i) => ({ valor: s.uid, rotulo: [`${i + 1}ª`, nomeDoTipo(config, s.tipo)].filter(Boolean).join(' · ') }))} />
-          {uids.length === 1 ? <Texto variante="pequeno">Pelo menos uma série fica marcada.</Texto> : null}
-        </> : null}
-      </> : null}
-    </>}
+    <CamposDoPerfil perfil={perfil} aoMudar={(p) => aoMudar(comPerfil(e, p))} />
+    {proprias ? <Texto variante="pequeno">{`${proprias === 1 ? '1 série tem pedido próprio' : `${proprias} séries têm pedido próprio`}: o daqui não vale ${proprias === 1 ? 'nela' : 'nelas'}. Para mudar, ${onde}.`}</Texto>
+      : perfil ? <Texto variante="pequeno">{`Vale para todas as séries. Para mudar só numa, ${onde}.`}</Texto> : null}
   </View>;
 }
 
 /**
- * A linha "Perfil de resistência" da série aberta: o que vale para ela em texto e, a pedido, os campos do pedido próprio,
- * que vale no lugar do do exercício (o objeto inteiro). Muda todas as séries do grupo aberto.
+ * A linha "Perfil de resistência" da série aberta: o que vale para ela em texto e, discreto, o "Mudar só nesta" (o pedido
+ * próprio vale no lugar do do exercício, o objeto inteiro). Num bloco de séries iguais, pergunta qual e separa a escolhida
+ * (`aoSoNuma`). Com pedido próprio, muda todas as séries do bloco aberto.
  */
-export function LinhaDoPerfilDaSerie({ series, doExercicio, aoMudar }: { series: readonly Serie[]; doExercicio?: PerfilPrescrito | null; aoMudar: (p: PerfilPrescrito | null) => void }) {
+export function LinhaDoPerfilDaSerie({ series, doExercicio, aoMudar, aoSoNuma }: {
+  series: readonly Serie[];
+  doExercicio?: PerfilPrescrito | null;
+  aoMudar: (p: PerfilPrescrito | null) => void;
+  aoSoNuma: (uid: string) => void;
+}) {
   const proprio = series[0].perfilDeResistencia ?? null;
   // Aberto à parte do dado: desligar os dois campos (nada pedido) não fecha a linha no meio da edição.
   const [aberto, setAberto] = useState(!!proprio);
+  const [escolhendo, setEscolhendo] = useState(false);
+  const emBloco = series.length > 1;
   const herdado = linhaDoPerfil(doExercicio);
   const doTreino = herdado ? `Vale o do exercício: ${herdado}` : 'Não usa.';
   if (!aberto && !proprio) return <LinhaDoFormulario nome="Perfil de resistência">
     <Texto style={estilos.nome}>{doTreino}</Texto>
-    <Botao rotulo={herdado ? 'Usar outro nesta série' : 'Usar nesta série'} tipo="secundario" tamanho="pequeno" aoTocar={() => { setAberto(true); if (herdado) aoMudar(doExercicio ?? null); }} />
+    {emBloco && escolhendo ? <View role="group" aria-label="Mudar só em qual série do bloco" style={estilos.botoes}>
+      {series.map((s, i) => <Botao key={s.uid} rotulo={`${i + 1}ª`} rotuloAcessivel={`Mudar só a ${i + 1}ª série do bloco`} tipo="secundario" tamanho="pequeno" aoTocar={() => { if (herdado) setAberto(true); aoSoNuma(s.uid); }} />)}
+    </View> : <Botao rotulo={emBloco ? 'Mudar só numa delas' : 'Mudar só nesta'} tipo="fantasma" tamanho="pequeno"
+      aoTocar={() => { if (emBloco) return setEscolhendo(true); setAberto(true); if (herdado) aoMudar(doExercicio ?? null); }} />}
   </LinhaDoFormulario>;
   return <LinhaDoFormulario nome="Perfil de resistência">
     <View style={estilos.daSerie}>
       <CamposDoPerfil perfil={proprio} aoMudar={aoMudar} />
       {proprio || !herdado ? null : <Texto variante="pequeno">{doTreino}</Texto>}
       <View style={estilos.acao}>
-        <Botao rotulo={herdado ? 'Voltar ao do exercício' : 'Tirar desta série'} tipo="secundario" tamanho="pequeno" aoTocar={() => { setAberto(false); aoMudar(null); }} />
+        <Botao rotulo={herdado ? 'Voltar ao do exercício' : 'Tirar desta série'} tipo="secundario" tamanho="pequeno" aoTocar={() => { setAberto(false); setEscolhendo(false); aoMudar(null); }} />
       </View>
     </View>
   </LinhaDoFormulario>;

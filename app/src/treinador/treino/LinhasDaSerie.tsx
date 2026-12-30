@@ -192,7 +192,9 @@ export interface PropsDasLinhas {
   grupo: GrupoDeSeries; series: Serie[]; config: Configuracao; semCarga: boolean;
   tipos: readonly OpcaoDoTipo[];
   porSerie: readonly ProblemasDaSerie[];
-  aoAlterar: (m: AlteracaoDeGrupo) => void; aoMudarSeries: (novas: Serie[]) => void;
+  aoAlterar: (m: AlteracaoDeGrupo) => void;
+  /** `so`: a série que sai do bloco e passa a ser a aberta, sozinha. */
+  aoMudarSeries: (novas: Serie[], so?: string) => void;
   aoQuantidade: (n: number) => void; aoRestPauseNaUltima?: () => void;
   /**
    * As linhas da técnica (`CamposDaTecnica`/cluster), logo depois do Volume. No cluster elas tomam o lugar das
@@ -247,7 +249,8 @@ export function LinhasDaSerie({ grupo: g, series, config, semCarga, tipos, porSe
     {linhasDaTecnica}
     <CargaERirDaSerie grupo={g} series={series} config={config} porSerie={porSerie} semCarga={semCarga} semEsforco={!campos.esforco} aoMudar={aoMudarSeries} />
     <LinhaDoPerfilDaSerie series={g.series} doExercicio={perfilDoExercicio}
-      aoMudar={(perfil) => aoMudarSeries(series.map((x) => (g.series.some((y) => y.uid === x.uid) ? comPerfil(x, perfil) : x)))} />
+      aoMudar={(perfil) => aoMudarSeries(series.map((x) => (g.series.some((y) => y.uid === x.uid) ? comPerfil(x, perfil) : x)))}
+      aoSoNuma={(uid) => aoMudarSeries(perfilDoExercicio ? series.map((x) => (x.uid === uid ? comPerfil(x, perfilDoExercicio) : x)) : series, uid)} />
     <LinhaDaObservacao valor={s.alvoExtra ?? ''} erro={erros.alvoExtra} aoMudar={(alvoExtra) => aoAlterar({ alvoExtra })} />
   </View>;
 }

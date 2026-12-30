@@ -1093,7 +1093,7 @@ public record ConteudoTreino(
                 }
             }
             if (alavanca != null && alavanca.isBlank()) {
-                p.put("alavanca", "Informe a posição da alavanca ou escolha “Não usar”.");
+                p.put("alavanca", "Informe a posição da alavanca ou desligue “Esta máquina tem alavanca”.");
             } else if (alavanca != null && alavanca.length() > ALAVANCA_MAXIMA) {
                 p.put("alavanca", "Posição da alavanca com no máximo " + ALAVANCA_MAXIMA + " caracteres.");
             }

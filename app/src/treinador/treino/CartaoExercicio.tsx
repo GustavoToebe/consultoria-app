@@ -13,7 +13,7 @@ import type { DestinoDoMover } from '../../dominio/moverParaOutraSessao';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { EXERCICIO_SEM_NOME } from '../../dominio/validacaoDoTreino';
 import { erroDoVideo } from '../../dominio/video';
-import { errosDoPerfil, linhaDoPerfilDoExercicio, alcanceDoPerfil } from '../../dominio/perfilDeResistencia';
+import { errosDoPerfil, linhaDoPerfilDoExercicio } from '../../dominio/perfilDeResistencia';
 import { useTema } from '../../tema/TemaProvider';
 import { BORDA_BLOCO, espaco, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -134,9 +134,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   // com nome vazio (exercício recém-criado, o campo é obrigatório) e com erro dentro, para o "ir ao primeiro" cair num campo visível.
   const [escolhaDosExtras, setEscolhaDosExtras] = useState(false);
   const erroDaExecucao = comExecucao ? erroDaCadencia(e.cadencia) ?? erros.cadencia ?? erroDaIsometria(e.isometriaSegundos) ?? erros.isometriaSegundos : undefined;
-  const perfil = comExecucao ? alcanceDoPerfil(e) : null;
-  // Pedidos diferentes por série se corrigem na série, não aqui.
-  const perfilComErro = !!perfil && !perfil.diferentes && Object.keys(errosDoPerfil(perfil.perfil)).length > 0;
+  // Só o do exercício: o pedido de uma série se corrige nela.
+  const perfilComErro = comExecucao && Object.keys(errosDoPerfil(e.perfilDeResistencia)).length > 0;
   const linhaDoPerfil = comExecucao ? linhaDoPerfilDoExercicio(e) : null;
   // O nome vazio fica vermelho na hora, sem esperar o "Validar" (R1128-C16): o selo já conta esse problema.
   const erroDoNome = erros.nome ?? (e.nome.trim() ? undefined : EXERCICIO_SEM_NOME);
@@ -232,7 +231,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
       <Divisor />
       <SecaoRecolhivel titulo="Perfil de resistência" ajuda={O_QUE_E_O_PERFIL} aberta={perfilComErro || escolhaDoPerfil} aoMudar={setEscolhaDoPerfil}
         resumo={<Texto variante="suave" numerico>{linhaDoPerfil ?? 'Não usa'}</Texto>}>
-        <PerfilDoExercicio semTitulo exercicio={e} config={p.config} aoMudar={(novo) => { setEscolhaDoPerfil(true); p.aoMudar(novo); }} />
+        <PerfilDoExercicio semTitulo exercicio={e} aoMudar={(novo) => { setEscolhaDoPerfil(true); p.aoMudar(novo); }} />
       </SecaoRecolhivel>
     </> : null}
     {p.noGrupo && p.aoTirarDoGrupo ? (

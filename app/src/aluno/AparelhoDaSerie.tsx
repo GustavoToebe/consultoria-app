@@ -6,7 +6,7 @@ import { arquivarAparelho, comCadastro, lembrarMontagem, mudancaDePosicao, temAn
 import { cargaDigitada, leituraDaCarga, semAdicional, type MudancaDaCarga } from '../dominio/cargaDigitada';
 import { daUltimaVez, registroParaRepetir, resumoDaLinha } from '../dominio/cargaEAjustes';
 import type { TipoDeEquipamento } from '../dominio/cargasPossiveis';
-import { cabeNosPontos, type PesoPorPonto } from '../dominio/pesoPorPonto';
+import { soNosPontos, type PesoPorPonto } from '../dominio/pesoPorPonto';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
 import { useAparelhosDoAluno } from '../offline/AlunoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -84,7 +84,7 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
   // A folha abre no que a série mostra: o que está nela, o peso digitado (com a máquina da última vez, sem as anilhas dela) ou o cartão.
   const sugerida = repetir?.montagem ?? null;
   // Anilhas fora dos pontos do treinador ("Suporte 1") não têm onde aparecer: ficam a máquina e os ajustes.
-  const guardada = sugerida && porPonto && !cabeNosPontos(sugerida, porPonto.divisao) ? { ...sugerida, esquerdo: [], direito: [] } : sugerida;
+  const guardada = soNosPontos(sugerida, porPonto?.divisao);
   // Peso digitado à mão ou já montado: a conta do back-off sai da faixa e da folha.
   const doBackoff = porPonto?.backoff && !carga.digitada && !(montagem && temAnilhas(montagem)) ? porPonto.backoff : null;
   const partida: PartidaDaFolha = doBackoff ? { montagem: { ...doBackoff.exata, ...deAgora(montagem), esquerdo: doBackoff.exata.esquerdo, direito: doBackoff.exata.direito }, valor: doBackoff.totalKg, extra: null }

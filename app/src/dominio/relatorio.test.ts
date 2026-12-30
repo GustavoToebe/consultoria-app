@@ -358,3 +358,13 @@ describe('histórico: versões do plano e estado vazio (B6)', () => {
     expect(TEXTO_PERIODO_MISTURA_VERSOES).toBe('Este período tem registros de mais de uma versão do plano; as divisões podem ter mudado.');
   });
 });
+
+describe('cargas por divisão: o aparelho do dia', () => {
+  it('a linha leva as séries só quando alguma guardou a montagem', () => {
+    const linha = (...series: SerieFeita[]) =>
+      cargasPorDivisao([dia('2026-10-07', 'Peito', 'p', [{ exercicioUid: 'e', exercicioId: 'supino', nome: 'Supino', series }])])[0].exercicios[0].linhas[0];
+    const montada = serie({ montagem: { aparelhoId: 'a', apelido: 'Máquina 1', ajustes: [], esquerdo: [], direito: [] } });
+    expect(linha(montada, serie({})).montadas).toHaveLength(2);
+    expect(linha(serie({})).montadas).toBeUndefined();
+  });
+});

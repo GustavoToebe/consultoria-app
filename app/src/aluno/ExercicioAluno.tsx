@@ -12,7 +12,7 @@ import { cargasPossiveisDoExercicio, tipoDoExercicio } from '../dominio/cargasPo
 
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
 import { pedidoParaOAluno, perfilDaSerie } from '../dominio/perfilDeResistencia';
-import { pesoPorPontoDaSerie } from '../dominio/pesoPorPonto';
+import { pesoPorPontoDaSerie, soNosPontos } from '../dominio/pesoPorPonto';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
 import { InterruptorDoAquecimento } from './InterruptorDoAquecimento';
 import { LinhaSomenteGuia } from './LinhaSomenteGuia';
@@ -237,6 +237,9 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const porPonto = e.series.map((s, i) => (p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma' || etapasDaSerie(s) ? null
     : pesoPorPontoDaSerie({ exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia })));
   // No back-off por ponto a sugestão é a soma dos pontos, para o ✓ gravar o mesmo número que a faixa mostra.
+  // "Repetir" copia a montagem de um registro anterior: ponto renomeado de lá para cá não entra no de hoje.
+  const nosPontosDeHoje = <T extends { montagem?: MontagemDoAparelho | null }>(r: T | null, i: number): T | null =>
+    r && { ...r, montagem: soNosPontos(r.montagem ?? null, porPonto[i]?.divisao) };
   const calculadas = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
     ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
   }).map((c, i) => { const b = porPonto[i]?.backoff; return b ? { ...c, sugestao: b.totalKg } : c; });
@@ -449,13 +452,13 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         rascunho={p.rascunhoDe?.(c.serie.uid) ?? null}
         salvarRascunho={(m) => p.salvarRascunho?.(c.serie.uid, m)}
         online={p.online}
-        repetir={i > 0 && !guia(c.serie) ? repeticaoDaAnterior(e.series[i - 1], c.serie, p.registroDe(e.series[i - 1]!.uid), semCarga || cargaIlegivel(c.serie), unidade, emPlacas) : null}
+        repetir={i > 0 && !guia(c.serie) ? nosPontosDeHoje(repeticaoDaAnterior(e.series[i - 1], c.serie, p.registroDe(e.series[i - 1]!.uid), semCarga || cargaIlegivel(c.serie), unidade, emPlacas), i) : null}
         ultimaDoExercicio={faltaUma && !guia(c.serie)}
         recordes={p.recordes?.[c.serie.uid] ?? null}
         // Na guia, sem nada anotado na última vez não há o que dizer ("Sem registro anterior" soaria como pendência).
         anterior={guia(c.serie) && !anteriorDaSerie(ultima, e, i) ? null : anterior(i)}
         guia={guia(c.serie)}
-        repetirUltimaVez={guia(c.serie) ? repeticaoDaUltimaVez(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(c.serie), emPlacas ? pesoEfetivoDaPlaca(pesoDaPlacaKg) : null) : null}
+        repetirUltimaVez={guia(c.serie) ? nosPontosDeHoje(repeticaoDaUltimaVez(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(c.serie), emPlacas ? pesoEfetivoDaPlaca(pesoDaPlacaKg) : null), i) : null}
         arredondamentoKg={p.config.arredondamentoKg}
         emPlacas={emPlacas}
         pesoDaPlacaKg={pesoDaPlacaKg}

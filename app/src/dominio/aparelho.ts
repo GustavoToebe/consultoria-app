@@ -153,13 +153,28 @@ export function textoDosPontos(lado: readonly SuporteDeAnilhas[], unidade: Unida
   return partes.join(' · ') || null;
 }
 
-/** "57,5 kg por lado", os dois quando diferem, ou só o informado; `null` sem anilhas. Nos três pontos da máquina, com a divisão. */
-export function textoDosLados(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): string | null {
+/**
+ * O peso de cada suporte com o nome gravado na série, que é o que valia naquele treino (o treinador pode renomear o ponto
+ * depois): "Alavanca 1: 20 kg · Alavanca 2: 10 kg". Um suporte só, com o nome que o app deu ("Suporte 1"), não diz nada.
+ */
+function pesoPorNome(lado: readonly SuporteDeAnilhas[], unidade: UnidadeDeCarga): string | null {
+  const comPeso = lado.filter((s) => s.anilhas.length);
+  if (!comPeso.length || (comPeso.length === 1 && /^Suporte \d+$/.test(comPeso[0]!.nome))) return null;
+  return comPeso.map((s) => `${s.nome.trim()}: ${textoDaCarga(pesoDoSuporte(s), unidade)}`).join(' · ');
+}
+
+/**
+ * "57,5 kg por lado", os dois quando diferem, ou só o informado; `null` sem anilhas. `historico`: com o peso de cada suporte
+ * pelo nome; na série em andamento, só os três pontos com os nomes iniciais.
+ */
+export function textoDosLados(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg', historico = false): string | null {
   const e = subtotalDoLado(m.esquerdo);
   const d = subtotalDoLado(m.direito);
-  // "Suporte 1" não diz nada: só os nomes dos três pontos entram.
-  // shortcut: a montagem não guarda a posição, então com ponto renomeado este texto (série, histórico e "Ver treino") traz só o total do lado; guardar a posição no suporte se fizer falta.
-  const pontos = (lado: readonly SuporteDeAnilhas[]) => (lado.every((s) => NOMES_INICIAIS_DA_DIVISAO.some((n) => mesmoPonto(n, s.nome))) ? ` (${textoDosPontos(lado, unidade)})` : '');
+  const pontos = (lado: readonly SuporteDeAnilhas[]) => {
+    const texto = historico ? pesoPorNome(lado, unidade)
+      : lado.every((s) => NOMES_INICIAIS_DA_DIVISAO.some((n) => mesmoPonto(n, s.nome))) ? textoDosPontos(lado, unidade) : null;
+    return texto ? ` (${texto})` : '';
+  };
   if (e != null && d != null) {
     const [de, dd] = [pontos(m.esquerdo), pontos(m.direito)];
     return e === d && de === dd ? `${textoDaCarga(e, unidade)} por lado${de}` : `esquerdo ${textoDaCarga(e, unidade)}${de}, direito ${textoDaCarga(d, unidade)}${dd}`;
@@ -183,7 +198,7 @@ export interface ResumoDasAnilhas {
 
 /** O total a mostrar junto do botão de salvar e na série; `null` sem anilhas. */
 export function resumoDasAnilhas(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): ResumoDasAnilhas | null {
-  const lados = textoDosLados(m, unidade);
+  const lados = textoDosLados(m, unidade, true);
   if (lados == null) return null;
   const esquerdo = subtotalDoLado(m.esquerdo);
   const direito = subtotalDoLado(m.direito);
