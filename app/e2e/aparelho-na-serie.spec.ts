@@ -227,6 +227,8 @@ for (const largura of [390, 1366]) {
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('10');
     await marcar(page, 1).click();
     await context.setOffline(false);
+    // O Chromium emulado nem sempre avisa o NetInfo (que ouve `navigator.connection`) quando a rede volta.
+    await page.evaluate(() => (navigator as Navigator & { connection?: EventTarget }).connection?.dispatchEvent(new Event('change')));
     await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 65, repeticoes: 10, montagem: { aparelhoId: 'a1' } });
     expect(ultimoDaSerie(api.pedidos, 'w1')!.montagem).not.toHaveProperty('perfil');
 
