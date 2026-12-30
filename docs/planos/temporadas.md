@@ -65,7 +65,7 @@ O app nunca calcula temporada: usa `modo` e `temporada`.
 | `GET /aluno/gamificacao/novidades` | + `fimDeTemporada`: `{encerrada: temporadaDoHistorico, nova: temporada}` ou nulo |
 | `POST /aluno/gamificacao/temporada/comemorada` (nova) | Sem corpo. `{fimDeTemporada}` só para a chamada que marcou como vista (dois aparelhos: uma); as outras, nulo. Chamar logo antes de mostrar |
 | `PUT /aluno/gamificacao/moldura` (nova) | `{usar}`; 204; 422 `MOLDURA_INDISPONIVEL` sem temporada anterior fechada |
-| `GET /aluno/gamificacao/ranking?periodo=TEMPORADA\|MES&mes=` | + `periodo` na resposta. Sem `periodo` = `MES` (como hoje); `TEMPORADA` em modo permanente responde `MES` |
+| `GET /aluno/gamificacao/ranking?periodo=TEMPORADA\|MES&mes=` | + `periodo` na resposta. Sem `periodo` = `MES` (como hoje). Desde 29/12, `TEMPORADA` vale também na pré-temporada (soma todo o XP até aqui) e a resposta leva `preTemporada` |
 | `GET /aluno/gamificacao/extrato` | Em `TEMPORADA`, só a temporada atual |
 | `GET /aluno/gamificacao/emblemas` | Em `TEMPORADA`, `xp` = 0 (não mostrar "+XP") |
 | `GET /aluno/gamificacao/regras`, `GET /consultoria/gamificacao/regras` | + `modo`, `temporada`. `xp` em `TEMPORADA`: `treinosNaSemana` 70, `semanaCumprida` 20, `recorde` 5, `recordesPorSemana` 2, `maximoNaSemana` 100, `emblema` zerado e **sem** `treinoCompleto`, `treinoParcial` e `recordesPorDia` (no modo permanente é o contrário: os campos de temporada não vêm). Patentes, `total` e nomes pela temporada atual |

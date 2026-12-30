@@ -89,7 +89,7 @@ for (const largura of LARGURAS) {
     if (duas) {
       await conferirVaosEntreCartoes(page, 'css:[data-testid^="gamificacao-coluna-"] > [data-testid="cartao"]', 24);
     } else {
-      const titulos = ['O que o aluno vê', 'Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês'];
+      const titulos = ['O que o aluno vê', 'Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking da pré-temporada'];
       const topos = [];
       for (const t of titulos) topos.push((await caixaParada(page.getByRole('heading', { name: t, exact: true })))!.y);
       expect(topos).toEqual([...topos].sort((a, b) => a - b));
@@ -148,7 +148,7 @@ test('treinador: a tela mostra os valores do cálculo (patentes, XP, sequência,
   }
   await expect(page.getByTestId('xp-exemplo')).toContainText('4 treinos completos + semana cumprida + 1 recorde = 75 XP na semana');
   await expect(page.getByText('2 alunos participam hoje')).toBeVisible();
-  await expect(page.getByText('Conta o XP ganho no mês, inclusive o de emblema.')).toBeVisible();
+  await expect(page.getByText('Conta todo o XP até aqui, inclusive o de emblema. Em "Este mês", só o que foi ganho no mês.')).toBeVisible();
 
   // Fechadas, as famílias mostram só os desenhos; abertas, os 57 com como ganha, raridade e XP.
   expect(EMBLEMAS_DAS_REGRAS).toHaveLength(57);
@@ -418,7 +418,7 @@ for (const [largura, tema] of [[390, 'ESCURO'], [1920, 'ESCURO']] as const) {
     const alturas = async () => [(await caixaParada(patentes))!.height, (await caixaParada(ranking))!.height];
     const antes = await alturas();
     // Só o ranking: o outro exemplo continua aceso.
-    await page.getByRole('checkbox', { name: 'Ranking do mês' }).click();
+    await page.getByRole('checkbox', { name: 'Ranking da pré-temporada' }).click();
     await expect.poll(() => apagado('ranking')).toBe(true);
     expect(await apagado('patentes')).toBe(false);
     await page.getByRole('checkbox', { name: 'Elos e emblemas' }).click();
@@ -426,9 +426,9 @@ for (const [largura, tema] of [[390, 'ESCURO'], [1920, 'ESCURO']] as const) {
     expect(await apagado('ranking')).toBe(true);
     await expect(ranking.getByText('Ligue "Elos e emblemas" para usar o ranking.')).toBeVisible();
     expect(await alturas()).toEqual(antes);
-    await expect(page.getByRole('checkbox', { name: 'Ranking do mês' })).toBeDisabled();
+    await expect(page.getByRole('checkbox', { name: 'Ranking da pré-temporada' })).toBeDisabled();
     await expect(page.getByText('Desligou e religou? O que os alunos fizeram no período conta.')).toBeVisible();
-    for (const t of ['Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês']) {
+    for (const t of ['Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking da pré-temporada']) {
       await expect(page.getByRole('heading', { name: t, exact: true })).toBeVisible();
     }
     await expect(page.getByText('Desligado', { exact: true })).toBeVisible();
@@ -494,7 +494,7 @@ for (const [largura, tema] of [[360, 'CLARO'], [390, 'ESCURO'], [430, 'AREIA'], 
       await expect(folha.getByTestId(`patente-${p.codigo}`)).toContainText(xp(p.divisoes[0].xp));
       await expect(folha.getByTestId(`patente-${p.codigo}`)).toContainText(p.total === 1 ? '1 aluno' : `${p.total} alunos`);
     }
-    for (const t of ['Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Ranking do mês']) {
+    for (const t of ['Os elos', 'Como se ganha XP', 'Semana cumprida e sequência', 'Ranking da pré-temporada']) {
       await expect(folha.getByRole('heading', { name: t, exact: true })).toBeVisible();
     }
     await expect(folha.getByTestId('xp-exemplo')).toContainText('= 75 XP na semana');
@@ -515,7 +515,7 @@ test('aluno: com o ranking desligado a explicação não fala dele; com a gamifi
   await abrirDoAluno(page, 390, resumo);
   await page.getByRole('button', { name: 'Como funciona' }).click();
   await expect(page.getByRole('heading', { name: 'Como se ganha XP' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Ranking do mês' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Ranking da pré-temporada' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // Desligada depois de a tela abrir: a API responde sem patentes nem emblemas.

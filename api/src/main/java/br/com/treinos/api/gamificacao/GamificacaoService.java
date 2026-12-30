@@ -329,17 +329,16 @@ public class GamificacaoService {
         Instant agora = relogio.agora();
         LocalDate hoje = LeitorDeFatos.dia(agora);
         Temporada atual = relogio.atual(agora);
-        boolean daTemporada = periodo(pedido) == Periodo.TEMPORADA && !atual.ehPre();
+        Periodo periodo = periodo(pedido);
         YearMonth doMes = mes(mes, hoje);
-        String rotulo = daTemporada ? null : doMes.toString();
-        Periodo periodo = daTemporada ? Periodo.TEMPORADA : Periodo.MES;
+        String rotulo = periodo == Periodo.TEMPORADA ? null : doMes.toString();
         Consultoria consultoria = consultoria();
         boolean ativo = consultoria.isGamificacaoAtiva() && consultoria.isRankingAtivo();
         boolean pode = podeParticipar(aluno);
         boolean participa = participa(aluno);
         ImpedimentoDoRanking impedimento = impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado());
         if (!ativo || !participa) {
-            return new Ranking(rotulo, ativo, participa, pode, List.of(), null, periodo, impedimento);
+            return new Ranking(rotulo, ativo, participa, pode, List.of(), null, periodo, impedimento, atual.ehPre());
         }
         List<Colocado> classificados = classificacao(periodo, atual, doMes, alunoId);
         List<Colocado> mostrados = new ArrayList<>(classificados.subList(0, Math.min(PRIMEIROS, classificados.size())));
@@ -352,11 +351,11 @@ public class GamificacaoService {
                     p.alunoId().equals(alunoId), p.usuarioId(), new Rank(elo.codigo(), elo.nome(), elo.divisao()));
         }).toList();
         return new Ranking(rotulo, true, true, true, linhas.subList(0, Math.min(PRIMEIROS, linhas.size())),
-                linhas.stream().filter(Posicao::ehVoce).findFirst().orElse(null), periodo, null);
+                linhas.stream().filter(Posicao::ehVoce).findFirst().orElse(null), periodo, null, atual.ehPre());
     }
 
     /**
-     * O XP e a posição do dono do perfil no ranking em vigor (temporada, ou o mês corrente na regra permanente), pela mesma conta
+     * O XP e a posição do dono do perfil no ranking da temporada (ou da Pré-temporada), pela mesma conta
      * do ranking. Nulo com o ranking desligado, se o dono não participa ou se quem olha (e não é o dono) não participa; ao
      * colega, nulo também enquanto o dono não viu o aviso.
      */
@@ -369,11 +368,10 @@ public class GamificacaoService {
         }
         Instant agora = relogio.agora();
         Temporada atual = relogio.atual(agora);
-        Periodo periodo = atual.ehPre() ? Periodo.MES : Periodo.TEMPORADA;
-        return classificacao(periodo, atual, YearMonth.from(LeitorDeFatos.dia(agora)), quemOlhaId).stream()
+        return classificacao(Periodo.TEMPORADA, atual, YearMonth.from(LeitorDeFatos.dia(agora)), quemOlhaId).stream()
                 .filter(c -> c.aluno().alunoId().equals(donoId)).findFirst()
-                .map(c -> new RankingNoPerfil(periodo, c.aluno().pontos(), c.posicao()))
-                .orElse(new RankingNoPerfil(periodo, 0, null));
+                .map(c -> new RankingNoPerfil(Periodo.TEMPORADA, c.aluno().pontos(), c.posicao(), atual.ehPre()))
+                .orElse(new RankingNoPerfil(Periodo.TEMPORADA, 0, null, atual.ehPre()));
     }
 
     /** O aluno já viu o aviso do ranking: só então os colegas o veem no ranking e no perfil completo. */
@@ -400,7 +398,8 @@ public class GamificacaoService {
     /** Como {@code quemOlhaId} vê: os colegas que já viram o aviso e ele mesmo. O filtro vem antes da numeração, sem buraco. */
     private List<Colocado> classificacao(Periodo periodo, Temporada atual, YearMonth doMes, UUID quemOlhaId) {
         boolean daTemporada = periodo == Periodo.TEMPORADA;
-        LocalDate de = daTemporada ? atual.inicio() : doMes.atDay(1);
+        // A Pré-temporada não tem começo: soma tudo, como o elo.
+        LocalDate de = daTemporada ? atual.ehPre() ? LocalDate.EPOCH : atual.inicio() : doMes.atDay(1);
         LocalDate ate = daTemporada ? atual.fim() : doMes.atEndOfMonth();
         // No mês em que as temporadas começam não se somam as duas regras.
         if (!atual.ehPre() && de.isBefore(Temporada.INICIO) && !ate.isBefore(Temporada.INICIO)) {
