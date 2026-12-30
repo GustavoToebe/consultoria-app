@@ -60,7 +60,8 @@ fica o que é deste app.
 - **Peças de comportamento que já existem:** `ui/Esqueleto` (primeira carga), `ui/useMovimentoReduzido`,
   `focarPrimeiroComErro` (`ui/erros.ts`), `GuardaDeSaida` (sair com alteração pendente), `useAviso` (`ui/Aviso.tsx`).
 - **Peso:** lista que pode passar de algumas centenas de itens pagina (a API já pagina alunos, interessados e
-  auditoria); o pacote da web é um arquivo só, então tela do aluno não importa código pesado do treinador.
+  auditoria); o pacote da web é dividido por área, então tela do aluno não importa código do treinador (iria para o
+  pedaço comum, que todos baixam).
 - **e2e por papel e rótulo** (`getByRole`, `getByLabel`): o nome acessível da peça é contrato do teste. Mudou o
   rótulo, mude o teste junto.
 - **Mudança visual separada de mudança de comportamento** (6.1), para cada uma ser revisada pelo que é.

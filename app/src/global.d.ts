@@ -4,3 +4,12 @@ declare module '*.css';
 interface Window {
   __abertura?: { pronto: () => void };
 }
+
+/** `require.context` do Metro (usado por `src/roteador/`): os argumentos precisam ser literais. */
+interface NodeRequire {
+  context: (
+    pasta: string,
+    subpastas: boolean,
+    filtro: RegExp,
+  ) => ((arquivo: string) => { default: import('react').ComponentType<object> }) & { keys: () => string[] };
+}

@@ -1512,13 +1512,8 @@ Como garantimos:
 - Fontes carregadas só nos pesos usados.
 
 **Pontos de atenção medidos (30/10):**
-- **O pacote da web é um arquivo só de 7,3 MB (≈ 1,6 MB comprimido).** Não há divisão por rota: o aluno no celular
-  pela web baixa também o código do editor de treino, da importação, da agenda etc. É o maior ganho de rapidez
-  disponível. Ideias:
-  - carregar sob demanda as telas pesadas do treinador;
-  - conferir o que mais pesa (ícones, fontes decorativas, PDFs).
-
-  Precisa ser medido antes e depois.
+- **O pacote da web é dividido por área (30/12):** entrada, aluno, treinador e páginas públicas (`docs/regras/app-testes-e-build.md`). A entrada
+  baixa 1,3 MB (eram 4,7 MB). O que ainda pesa em todo mundo: `react-native-reanimated` inteiro e a Ajuda, no pedaço comum.
 - **Listas renderizadas inteiras** (`map` dentro de rolagem, sem virtualização). Funciona com o volume de hoje,
   mas a planilha da importação já precisou de páginas de 50 linhas. Lista que pode passar de algumas centenas de
   itens deve paginar ou virtualizar.

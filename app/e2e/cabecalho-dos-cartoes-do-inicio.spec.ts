@@ -35,7 +35,7 @@ const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'REGISTRO_LER', 'REGI
 /** De fábrica (os 13 blocos) e o arranjo do relato: a linha Atualizações, Interessados, Treinos, Pastas e Agenda no ultrawide. */
 const ARRANJOS: Record<string, BlocoDoPainelId[]> = { 'de fábrica': [], 'sem o bloco Sem registro': ['semRegistro'] };
 
-async function abrir(page: Page, largura: number, o: { escondidos?: BlocoDoPainelId[]; meus?: boolean; passos?: boolean } = {}) {
+async function abrir(page: Page, largura: number, o: { escondidos?: BlocoDoPainelId[]; meus?: boolean; passos?: boolean; fonteSegurada?: boolean } = {}) {
   await page.setViewportSize({ width: largura, height: ALTURA[largura] });
   await fixarHoje(page);
   await page.addInitScript(([uid, escondidos]) => {
@@ -58,7 +58,8 @@ async function abrir(page: Page, largura: number, o: { escondidos?: BlocoDoPaine
     'GET /financeiro/painel': { corpo: PAINEL_COM_DADOS },
     'GET /financeiro/inadimplentes/por-aluno': { corpo: INADIMPLENTES },
   });
-  await page.goto('/treinador');
+  // Com a fonte segurada, o `load` da página nunca viria: ela é pedida junto com a área, antes de ele disparar.
+  await page.goto('/treinador', { waitUntil: o.fonteSegurada ? 'commit' : 'load' });
   await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible({ timeout: 20_000 });
   return api;
 }
@@ -146,7 +147,7 @@ for (const largura of [1366, 3440]) {
     const segurada = new Promise<void>((pronto) => { soltar = pronto; });
     await page.route(/\.(ttf|otf|woff2?)(\?|$)/, async (rota) => { await segurada; await rota.continue(); });
     const fonteDoTitulo = () => page.evaluate(() => document.fonts.check('18px Geist_600SemiBold'));
-    await abrir(page, largura, { escondidos: ['semRegistro'] });
+    await abrir(page, largura, { escondidos: ['semRegistro'], fonteSegurada: true });
     // Sem isto a conferência passaria vazia: a tela tem de estar montada antes da fonte.
     expect(await fonteDoTitulo()).toBe(false);
     await conferir(page, `${largura} com a fonte do sistema`, 12);

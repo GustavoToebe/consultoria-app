@@ -147,4 +147,50 @@ describe('Infraestrutura PWA (manifesto, ícones, sw.js e pós-build)', () => {
       rmSync(dirTemp, { recursive: true, force: true });
     }
   });
+
+  /** Monta um export com as três áreas; `entrada` é o conteúdo do pacote inicial. */
+  function exportarComAreas(entrada: string): { html: string; sw: string } {
+    const dirTemp = mkdtempSync(join(tmpdir(), 'overtraining-pwa-areas-'));
+    try {
+      const js = join(dirTemp, '_expo', 'static', 'js', 'web');
+      mkdirSync(js, { recursive: true });
+      const nomes = ['__common-c0c0', 'entry-e0e0', 'aluno-a1a1', 'treinador-b2b2', 'publicas-d3d3'];
+      for (const nome of nomes) writeFileSync(join(js, `${nome}.js`), nome.startsWith('entry') ? entrada : '', 'utf8');
+      const html = `<html><head></head><body><div id="root"></div>
+  <script src="/_expo/static/js/web/__common-c0c0.js" defer></script>
+  <script src="/_expo/static/js/web/entry-e0e0.js" defer></script>
+</body></html>`;
+      writeFileSync(join(dirTemp, 'index.html'), html, 'utf8');
+      copyFileSync(join(PUBLIC_DIR, 'sw.js'), join(dirTemp, 'sw.js'));
+      execFileSync(process.execPath, [SCRIPT_POS_EXPORT, '--dist', dirTemp], { stdio: 'pipe' });
+      return { html: readFileSync(join(dirTemp, 'index.html'), 'utf8'), sw: readFileSync(join(dirTemp, 'sw.js'), 'utf8') };
+    } finally {
+      rmSync(dirTemp, { recursive: true, force: true });
+    }
+  }
+  const PEDACOS_CONHECIDOS = ['aluno-a1a1', 'treinador-b2b2', 'publicas-d3d3'].map((n) => `"/_expo/static/js/web/${n}.js"`).join(',');
+
+  it('tira o pedaço comum do HTML, guarda os endereços na meta e diz ao sw.js os arquivos das áreas', () => {
+    const { html, sw } = exportarComAreas(`[${PEDACOS_CONHECIDOS}]`);
+    expect(html).not.toContain('src="/_expo/static/js/web/__common-c0c0.js"');
+    expect(html).toContain('src="/_expo/static/js/web/entry-e0e0.js"');
+    const meta = html.match(/<meta name="overtraining-pedacos" content='([^']+)'/)?.[1];
+    expect(JSON.parse(meta!)).toEqual({
+      aluno: '/_expo/static/js/web/aluno-a1a1.js',
+      treinador: '/_expo/static/js/web/treinador-b2b2.js',
+      publicas: '/_expo/static/js/web/publicas-d3d3.js',
+      comum: '/_expo/static/js/web/__common-c0c0.js',
+    });
+    expect(JSON.parse(sw.match(/const AREAS = (\{[^}]*\});/)![1])).toEqual({
+      aluno: '/_expo/static/js/web/aluno-a1a1.js',
+      treinador: '/_expo/static/js/web/treinador-b2b2.js',
+      comum: '/_expo/static/js/web/__common-c0c0.js',
+    });
+  });
+
+  it('mantém o pedaço comum no HTML se o pacote inicial busca outro pedaço, que poderia depender dele', () => {
+    const { html } = exportarComAreas(`[${PEDACOS_CONHECIDOS},"/_expo/static/js/web/Outro-f4f4.js"]`);
+    expect(html).toContain('src="/_expo/static/js/web/__common-c0c0.js"');
+    expect(html).not.toContain('overtraining-pedacos');
+  });
 });
