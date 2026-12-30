@@ -618,7 +618,13 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         assertThat(contar("avaliacao_da_consultoria", c)).isEqualTo(1);
 
         desativar(c);
-        String novo = aguardarLink(email, 2);
+        aguardarLink(email, 2);
+        // Reativar o cadastro (sem reativar o acesso) também revoga o link.
+        jdbc.update("update aluno set ativo = false where id = ?", c.aluno());
+        api.patch("/alunos/" + c.aluno() + "/situacao", c.admin(), Map.of("ativo", true), 200);
+        assertThat(links(c)).isZero();
+        pedirLink(email);
+        String novo = aguardarLink(email, 3);
         jdbc.update("update aluno set ativo = false where id = ?", c.aluno());
         api.post("/alunos/" + c.aluno() + "/anonimizar", c.admin(), Map.of("nomeConfirmado", "Ana de Souza Modelo"), 200);
         retirarPeloLink(novo, 404);

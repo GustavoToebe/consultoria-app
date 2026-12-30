@@ -320,10 +320,23 @@ public class ComparacaoDeFotosService {
                 throw FotoException.indisponivel();
             }
             int dias = Math.toIntExact(Math.abs(ChronoUnit.DAYS.between(a.data(), b.data())));
-            return new Par(bucket, antes == 0 ? primeira : segunda, antes == 0 ? segunda : primeira, antes == 0 ? a.data() : b.data(), dias);
+            Item maisVelha = antes == 0 ? a : b;
+            Instant entrouEm = fotos.linhaDoTempo(alunoId).stream().filter(l -> l.fotoId().equals(maisVelha.fotoId()))
+                    .map(LinhaDaFoto::criadaEm).findFirst().orElse(null);
+            return new Par(bucket, antes == 0 ? primeira : segunda, antes == 0 ? segunda : primeira,
+                    dataParaAIdade(maisVelha.data(), entrouEm), dias);
         });
         byte[] jpeg = VagaDeDesenho.comVaga(() -> ladoALado(par, pedidos));
         return new AntesEDepois(par.antes().fotoId(), par.depois().fotoId(), par.antesEm(), par.intervaloDias(), jpeg);
+    }
+
+    /**
+     * A data da atualização é a agendada, e a foto pode ter entrado antes dela: para a trava de idade vale a menor das duas.
+     * Foto lançada pela equipe (histórico) só tem a data digitada.
+     */
+    static LocalDate dataParaAIdade(LocalDate data, Instant entrouEm) {
+        LocalDate envio = entrouEm == null ? data : entrouEm.atZone(Fuso.BRASILIA).toLocalDate();
+        return envio.isBefore(data) ? envio : data;
     }
 
     /** As duas fotos ainda podem ir à página (404 se alguma saiu): para quem grava o resultado, na transação dele. */
