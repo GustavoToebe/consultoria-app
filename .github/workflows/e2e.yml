@@ -12,7 +12,7 @@ name: Testes de tela (e2e)
 # Sem `specs`, roda a suíte inteira.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, prova-base-612]
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'app/**'
