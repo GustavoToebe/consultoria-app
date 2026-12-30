@@ -5,12 +5,12 @@ import type { EuResponse } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, TREINADOR, simularApi, type RespostasApi } from './api-falsa';
 import {
-  CATEGORIAS_PRONTAS, COBRANCA_ATRASADA, CONTA_BANCO, CONTA_CAIXA, estadoFinanceiro, INADIMPLENTE, LANCAMENTO_SIMPLES, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro,
+  CATEGORIAS_PRONTAS, COBRANCA_ATRASADA, CONTA_BANCO, CONTA_CAIXA, estadoFinanceiro, INADIMPLENTE, LANCAMENTO_SIMPLES, resultadoFalso, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro,
 } from './financeiro-falso';
 
 /**
  * Financeiro › Movimentações (`docs/planos/financeiro-movimentacoes.md`): o Extrato junto, com os totais do filtro; o A pagar, com
- * marcar como paga e desfazer; o cartão do Início; o "sem conta" item a item; as Contas, onde cai cada recebimento, o que está sem conta e a transferência; as categorias; "Entrou na conta" na
+ * marcar como paga e desfazer; o cartão do Início; o "sem conta" item a item; as Contas, onde cai cada recebimento, o que está sem conta e a transferência; as categorias; o Resultado; "Entrou na conta" na
  * baixa; quem só lê e a trava "só os próprios alunos". API simulada, só dados fictícios; relógio em 19/10/2026.
  * `E2E_CAPTURAS=<pasta>` grava as capturas.
  */
@@ -19,6 +19,7 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 const EXTRATO = '/treinador/financeiro?aba=lancamentos';
 const CONTAS = `${EXTRATO}&parte=contas`;
 const PAGAR = `${EXTRATO}&parte=pagar`;
+const RESULTADO = `${EXTRATO}&parte=resultado`;
 const COBRANCA_PAGA = { ...COBRANCA_ATRASADA, situacao: 'PAGA' as const, vencida: false, diasDeAtraso: null, forma: 'PIX_DIRETO' as const, provedor: 'MANUAL' as const, pagoEm: '2026-10-08' };
 const ALUGUEL = CATEGORIAS_PRONTAS.find((c) => c.nome === 'Aluguel')!;
 const NOME_LONGO = 'Conta de recebimento da consultoria com um nome comprido de sessenta';
@@ -472,7 +473,7 @@ test('"só os próprios alunos": a aba não existe nem pelo endereço, e nada de
   await page.getByRole('button', { name: /^Registrar pagamento/ }).click();
   await expect(page.getByRole('dialog', { name: 'Revisar pagamentos' })).toBeVisible();
   await expect(page.getByText('Entrou na conta')).toHaveCount(0);
-  expect(pedidos.filter((p) => /\/financeiro\/(contas|extrato|a-pagar|lancamentos|transferencias|categorias)/.test(p.caminho))).toEqual([]);
+  expect(pedidos.filter((p) => /\/financeiro\/(contas|extrato|a-pagar|lancamentos|transferencias|categorias|resultado)/.test(p.caminho))).toEqual([]);
 });
 
 test('Extrato: os filtros moram no endereço (menos a busca) e os totais são os do filtro', async ({ page }) => {
@@ -567,3 +568,145 @@ for (const [quem, opcoes] of [
     expect(pedidos.filter((p) => p.caminho === '/financeiro/a-pagar')).toEqual([]);
   });
 }
+
+// ---- Resultado (entrega 3) ----
+
+const categoria = (nome: string) => { const c = CATEGORIAS_PRONTAS.find((x) => x.nome === nome)!; return { categoria: c.nome, categoriaId: c.id }; };
+/** Outubro (até 19/10): receitas 150 + 350, despesas 300 + 80 sem categoria, retirada 100. Setembro: receitas 250, despesas 400. */
+const COM_RESULTADO = (extra: LancamentoResponse[] = []): Partial<EstadoFinanceiro> => ({
+  cobrancas: [{ ...COBRANCA_PAGA }],
+  lancamentos: [
+    lancamento(1, { ...categoria('Outras receitas'), descricao: 'Venda de camiseta', tipo: 'ENTRADA' }),
+    lancamento(2, { ...categoria('Aluguel'), descricao: 'Aluguel da sala', valorCentavos: 30_000 }),
+    lancamento(3, { descricao: 'Gasto sem categoria', valorCentavos: 8_000 }),
+    lancamento(4, { ...categoria('Retirada'), descricao: 'Retirada fictícia', valorCentavos: 10_000 }),
+    lancamento(5, { ...categoria('Outras receitas'), descricao: 'Venda de setembro', tipo: 'ENTRADA', data: '2026-09-10', valorCentavos: 25_000 }),
+    lancamento(6, { ...categoria('Aluguel'), descricao: 'Aluguel de setembro', data: '2026-09-10', valorCentavos: 40_000 }),
+    ...extra,
+  ],
+});
+
+for (const largura of [390, 1280]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`Resultado em ${largura}px, tema ${tema}: totais, mês em andamento, categorias ao lado do mês anterior e valores grandes inteiros`, async ({ page }) => {
+      const grande = lancamento(7, { ...categoria('Marketing'), descricao: 'Campanha fictícia', valorCentavos: 987_654_321 });
+      const { naoTratadas, errosDaPagina, pedidos } = await abrir(page, RESULTADO, { largura, tema, estado: COM_RESULTADO([grande]) });
+      await expect(page.getByRole('radio', { name: 'Resultado' })).toBeChecked();
+      await expect(page.getByText('Outubro de 2026 está em andamento: os valores vão até 19/10. A comparação é com setembro de 2026 inteiro.')).toBeVisible();
+      expect(pedidos.filter((p) => p.caminho === '/financeiro/resultado').at(-1)?.busca.get('mes')).toBe('2026-10');
+      const bloco = largura === 390 ? page.getByRole('list', { name: 'Resultado de outubro de 2026' }) : page.getByRole('table', { name: 'Resultado de outubro de 2026' });
+      for (const texto of ['Receitas', 'Despesas', 'Consultoria', 'Outras receitas', 'Aluguel', 'Sem categoria', 'Resultado (receitas menos despesas)', 'Retirada do dono (fora do resultado)']) {
+        await expect(bloco.getByText(texto, { exact: true })).toBeVisible();
+      }
+      // Receitas: 500 contra 250 em setembro.
+      await expect(bloco.getByText(/\+R\$\s250,00 \(\+100%\)/)).toBeVisible();
+      await expect(bloco.getByText(/^R\$\s9\.876\.543,21$/)).toBeVisible();
+      // Só a categoria cadastrada leva ao Extrato.
+      await expect(bloco.getByRole('link')).toHaveCount(5);
+      await expect(bloco.getByRole('link', { name: /Sem categoria/ })).toHaveCount(0);
+      // O CSV desta parte é o do resultado: o outro sai do topo.
+      await expect(page.getByRole('button', { name: 'Baixar CSV' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Exportar CSV' })).toHaveCount(0);
+      await semRolagemLateral(page);
+      await foto(page, `resultado-${largura}-${tema}`);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+
+  test(`Resultado em ${largura}px: a falha oferece tentar de novo; mês sem dado é "—", nunca zero; mês sem movimento diz isso`, async ({ page }) => {
+    let falhar = true;
+    const estado = estadoFinanceiro(COM_RESULTADO());
+    await abrir(page, RESULTADO, { largura, rotas: { 'GET /financeiro/resultado': (p, route) => (falhar ? json(route, erroApi(500, 'Falhou.', 'ERRO_INTERNO').corpo, 500) : json(route, resultadoFalso(estado, p))) } });
+    await expect(page.getByRole('alert')).toBeVisible();
+    await foto(page, `resultado-erro-${largura}`);
+    falhar = false;
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect(page.getByText('Por categoria', { exact: true })).toBeVisible();
+
+    await page.goto(`${RESULTADO}&de=2026-05-01&ate=2026-05-31`);
+    await expect(page.getByText('Sem dado deste mês', { exact: true })).toBeVisible();
+    await expect(page.getByText('—', { exact: true })).toHaveCount(3);
+    await expect(page.getByText(/^(R\$\s)?0,00$/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Baixar CSV' })).toHaveCount(0);
+    await semRolagemLateral(page);
+    await foto(page, `resultado-sem-dado-${largura}`);
+
+    await page.goto(`${RESULTADO}&de=2026-08-01&ate=2026-08-31`);
+    await expect(page.getByText('Nada entrou nem saiu', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^(R\$\s)?0,00$/).first()).toBeVisible();
+    await foto(page, `resultado-vazio-${largura}`);
+  });
+
+  test(`Resultado em ${largura}px: o mês vem do Extrato, mês futuro não se escolhe e a categoria abre o Extrato dela; voltar traz de volta`, async ({ page }) => {
+    const { pedidos } = await abrir(page, EXTRATO, { largura, estado: COM_RESULTADO() });
+    await page.getByRole('button', { name: 'Mês do extrato anterior' }).click();
+    await expect(page).toHaveURL(/de=2026-09-01/);
+    await page.getByRole('radio', { name: 'Resultado' }).click();
+    await expect(page.getByText('Comparado com agosto de 2026.')).toBeVisible();
+    await page.getByRole('button', { name: 'Mês do resultado seguinte' }).click();
+    await expect(page.getByText(/^Outubro de 2026 está em andamento/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mês do resultado seguinte' })).toHaveAttribute('aria-disabled', 'true');
+
+    await page.getByRole('button', { name: 'Mês do resultado: Outubro 2026. Escolher.' }).click();
+    const painel = page.getByRole('dialog', { name: 'Mês do resultado' });
+    await expect(painel.getByRole('button', { name: 'Este mês' })).toBeVisible();
+    await expect(painel.getByRole('button', { name: /Todos os meses|Escolher período/ })).toHaveCount(0);
+    await expect(painel.getByRole('button', { name: 'Novembro 2026' })).toBeDisabled();
+    await expect(painel.getByRole('button', { name: 'Próximo ano' })).toBeDisabled();
+    // Pelo teclado (no PC o foco abre na grade) o cursor também para no mês corrente.
+    if (largura === 1280) {
+      await expect(painel.getByRole('button', { name: /^Outubro 2026/ })).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await expect(painel.getByRole('button', { name: 'Setembro 2026' })).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(painel.getByRole('button', { name: /^Outubro 2026/ })).toBeFocused();
+    }
+    await foto(page, `resultado-meses-${largura}`);
+    await painel.getByRole('button', { name: 'Setembro 2026' }).click();
+    await expect(page.getByText('Comparado com agosto de 2026.')).toBeVisible();
+
+    await page.getByRole('link', { name: /^Aluguel/ }).click();
+    await expect(page).toHaveURL(new RegExp(`categoria=${ALUGUEL.id}`));
+    await expect(page.getByText('Aluguel de setembro', { exact: true })).toBeVisible();
+    await expect(page.getByText('Venda de setembro')).toHaveCount(0);
+    expect(Object.fromEntries(pedidos.filter((p) => p.caminho === '/financeiro/extrato').at(-1)!.busca)).toMatchObject({ de: '2026-09-01', ate: '2026-09-30', categoria: ALUGUEL.id });
+    await page.goBack();
+    await expect(page.getByText('Comparado com agosto de 2026.')).toBeVisible();
+  });
+}
+
+test('Resultado: baixa o CSV do mês, mostra o limite da API sem perder a tela e gera o PDF das mesmas linhas', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.print = () => { (window as unknown as { __pdf: string }).__pdf = document.getElementById('treinos-impressao')?.textContent ?? ''; };
+  });
+  let limite = false;
+  const { pedidos } = await abrir(page, RESULTADO, { estado: COM_RESULTADO(), permissoes: ['FINANCEIRO_LER'], rotas: {
+    'GET /financeiro/exportacao/resultado': (_p, route) => (limite ? json(route, erroApi(429, 'Muitas exportações. Tente de novo mais tarde.', 'MUITAS_TENTATIVAS').corpo, 429)
+      : route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: 'mes;grupo;categoria;valor\r\n' })),
+  } });
+  const baixado = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar CSV' }).click();
+  expect((await baixado).suggestedFilename()).toBe('resultado-2026-10.csv');
+  expect(pedidos.filter((p) => p.caminho === '/financeiro/exportacao/resultado').at(-1)?.busca.get('mes')).toBe('2026-10');
+  limite = true;
+  await page.getByRole('button', { name: 'Baixar CSV' }).click();
+  // O aviso "Arquivo gerado." do primeiro ainda pode estar à vista.
+  const falha = page.getByRole('alert').filter({ hasText: 'O arquivo não foi gerado. Muitas exportações.' });
+  await expect(falha).toBeVisible();
+  await expect(page.getByText('Por categoria', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Baixar PDF' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __pdf?: string }).__pdf ?? '')).toContain('Resultado (receitas menos despesas)');
+  const pdf = await page.evaluate(() => (window as unknown as { __pdf: string }).__pdf);
+  for (const texto of ['Resultado do mês', 'Outubro 2026', 'Setembro 2026', 'Sem categoria', 'está em andamento']) expect(pdf).toContain(texto);
+  await expect(falha).toHaveCount(0);
+});
+
+test('Resultado: sem a funcionalidade PDF no plano, só o CSV', async ({ page }) => {
+  const sessao = await sessaoComFinanceiro(page, undefined, false);
+  const eu = sessao['GET /eu'] as { corpo: EuResponse };
+  await abrir(page, RESULTADO, { estado: COM_RESULTADO(), rotas: { 'GET /eu': { corpo: { ...eu.corpo, funcionalidadesDoPlano: [] } } } });
+  await expect(page.getByRole('button', { name: 'Baixar CSV' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Baixar PDF' })).toHaveCount(0);
+});

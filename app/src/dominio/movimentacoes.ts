@@ -16,10 +16,11 @@ import type {
   TipoDeConta,
   TipoDeLancamento,
 } from '../api/financeiroTipos';
+import { nomeDoMes } from './agendaCalendario';
 import { dataSemAnoCorrente } from './datasRelativas';
 import type { RegraDoAnexo } from './exames';
 import { LIMITES, rotuloDaForma, validarValor } from './financeiro';
-import { centavosDaTela, centavosParaTela, somarDias } from './formatos';
+import { centavosDaTela, centavosParaTela, inteiroComMilhar, SEM_DADO, somarDias } from './formatos';
 import { somarMeses } from './saidaDoPlano';
 
 /** Regras puras das contas e categorias de Movimentações; o servidor confere tudo de novo. */
@@ -325,6 +326,52 @@ export function resultadoParaTela(r: ResultadoDoFinanceiro) {
     };
   }).filter((g) => g.categorias.length > 0);
   return { resultado: comparacao(r.totais?.resultadoCentavos ?? null, antes?.resultadoCentavos ?? null), grupos };
+}
+
+export interface LinhaDoResultado extends Comparacao {
+  tipo: 'grupo' | 'categoria' | 'resultado';
+  rotulo: string;
+  /** Só na linha de categoria cadastrada. */
+  categoriaId: string | null;
+}
+
+/** As linhas na ordem da conta, na tela e no PDF: receitas, despesas, o resultado e, fora dele, a retirada. */
+export function linhasDoResultado(r: ResultadoDoFinanceiro): LinhaDoResultado[] {
+  const { grupos, resultado } = resultadoParaTela(r);
+  const doGrupo = ({ grupo, rotulo, total, categorias }: (typeof grupos)[number]): LinhaDoResultado[] => [
+    { tipo: 'grupo', rotulo: grupo === 'RETIRADA' ? `${rotulo} (fora do resultado)` : rotulo, categoriaId: null, ...total },
+    ...categorias.map((c) => ({ tipo: 'categoria' as const, ...c })),
+  ];
+  if (grupos.length === 0) return [];
+  return [
+    ...grupos.filter((g) => g.grupo !== 'RETIRADA').flatMap(doGrupo),
+    { tipo: 'resultado', rotulo: 'Resultado (receitas menos despesas)', categoriaId: null, ...resultado },
+    ...grupos.filter((g) => g.grupo === 'RETIRADA').flatMap(doGrupo),
+  ];
+}
+
+/** "+R$ 500,00 (+50%)", "Igual" sem diferença e "—" sem dado de um dos meses; sem percentual, só o valor. */
+export function diferencaParaTela({ diferencaCentavos: d, percentual: p }: Comparacao): string {
+  if (d === null) return SEM_DADO;
+  if (d === 0) return 'Igual';
+  const sinal = d > 0 ? '+' : '';
+  return `${sinal}${centavosParaTela(d)}${p === null ? '' : ` (${sinal}${inteiroComMilhar(p)}%)`}`;
+}
+
+/** "setembro de 2026", do `AAAA-MM` (ou da data). */
+export const mesDoResultadoPorExtenso = (mes: string): string => `${nomeDoMes(Number(mes.slice(5, 7)))} de ${mes.slice(0, 4)}`;
+
+/** Com o que o mês se compara; no corrente, avisa que ele ainda não acabou e que o anterior é o mês inteiro. */
+export function textoDaComparacao(r: ResultadoDoFinanceiro): string {
+  const anterior = mesDoResultadoPorExtenso(r.periodoAnterior.de);
+  const semAnterior = r.totaisAnteriores === null;
+  if (r.parcial) {
+    const [, mes, dia] = r.periodo.ate.split('-');
+    const nome = mesDoResultadoPorExtenso(r.mes);
+    const comeco = `${nome.charAt(0).toUpperCase()}${nome.slice(1)} está em andamento: os valores vão até ${dia}/${mes}.`;
+    return `${comeco} ${semAnterior ? `Não há dado de ${anterior} para comparar.` : `A comparação é com ${anterior} inteiro.`}`;
+  }
+  return semAnterior ? `Não há dado de ${anterior} para comparar.` : `Comparado com ${anterior}.`;
 }
 
 /** `resultado-2026-12.csv`: o nome é montado aqui porque a requisição não expõe o cabeçalho da resposta. */

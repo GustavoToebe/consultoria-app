@@ -6,6 +6,8 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { LancamentoResponse } from '../../api/financeiroTipos';
 import { categoriasDoFinanceiro, contasDoFinanceiro } from '../../api/rotas';
 import { contasParaEscolher } from '../../dominio/movimentacoes';
+import { podeChamarApi } from '../../dominio/permissoes';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Escolha } from '../../ui/Escolha';
@@ -14,21 +16,25 @@ import { APagar } from './APagar';
 import { ContasDoFinanceiro } from './ContasDoFinanceiro';
 import { Extrato } from './Extrato';
 import { FolhaDeCategorias } from './FolhaDeCategorias';
+import { ResultadoPorCategoria } from './ResultadoPorCategoria';
 
-type Parte = 'extrato' | 'pagar' | 'contas';
+type Parte = 'extrato' | 'pagar' | 'contas' | 'resultado';
 const PARTES: { valor: Parte; rotulo: string }[] = [
   { valor: 'extrato', rotulo: 'Extrato' },
   { valor: 'pagar', rotulo: 'A pagar' },
   { valor: 'contas', rotulo: 'Contas' },
+  { valor: 'resultado', rotulo: 'Resultado' },
 ];
 
 /**
- * Movimentações (a aba que se chamava Lançamentos; o endereço continua `?aba=lancamentos`): o Extrato, o A pagar (`?parte=pagar`) e
- * as Contas (`?parte=contas`). Contas e categorias são buscadas uma vez aqui e servem às três. Fechada para "só os próprios alunos".
+ * Movimentações (a aba que se chamava Lançamentos; o endereço continua `?aba=lancamentos`): o Extrato, o A pagar (`?parte=pagar`),
+ * as Contas (`?parte=contas`) e o Resultado (`?parte=resultado`). Contas e categorias são buscadas uma vez aqui e servem às três primeiras. Fechada para "só os próprios alunos".
  */
 export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
   const { parte: pedida } = useLocalSearchParams<{ parte?: string }>();
-  const parte: Parte = PARTES.find((p) => p.valor === pedida)?.valor ?? 'extrato';
+  const { soAlunosProprios } = useSessao();
+  const partes = PARTES.filter((p) => p.valor !== 'resultado' || podeChamarApi('/financeiro/resultado', soAlunosProprios));
+  const parte: Parte = partes.find((p) => p.valor === pedida)?.valor ?? 'extrato';
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const contas = useCarregar('contas-do-financeiro', () => contasDoFinanceiro());
   const categorias = useCarregar('categorias-do-financeiro', () => categoriasDoFinanceiro());
@@ -46,8 +52,8 @@ export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
   return (
     <View style={estilos.coluna}>
       <View style={estilos.topo}>
-        <Escolha descricao="Parte de Movimentações" opcoes={PARTES} valor={parte} aoMudar={(p) => router.setParams({ parte: p === 'extrato' ? undefined : p })} />
-        {podeAlterar ? (
+        <Escolha descricao="Parte de Movimentações" opcoes={partes} valor={parte} aoMudar={(p) => router.setParams({ parte: p === 'extrato' ? undefined : p })} />
+        {podeAlterar && parte !== 'resultado' ? (
           <View style={[estilos.acoes, celular ? estilos.noCelular : null]}>
             {parte !== 'contas' ? (
               <>
@@ -66,6 +72,7 @@ export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
       {parte === 'contas' ? <ContasDoFinanceiro podeAlterar={podeAlterar} contas={contas} acao={acaoDeConta} aoMudarAcao={setAcaoDeConta} /> : null}
       {parte === 'extrato' ? <Extrato {...doLancamento} /> : null}
       {parte === 'pagar' ? <APagar {...doLancamento} /> : null}
+      {parte === 'resultado' ? <ResultadoPorCategoria /> : null}
       {vendoCategorias ? <FolhaDeCategorias categorias={categorias} aoFechar={() => setVendoCategorias(false)} /> : null}
     </View>
   );

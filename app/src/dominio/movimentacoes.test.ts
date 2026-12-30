@@ -2,7 +2,7 @@ import type { Categoria, ContaFinanceira, Contas, ItemDoExtrato, LancamentoRespo
 import {
   categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, criadosComAtraso, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
   errosDaTransferencia, errosDoLancamento, mexeNasProximas, origensParaEscolher, pedidoDoEnvio, podeFicarAPagar, repeticaoParaTela, saldoInicial,
-  comparacao, resultadoParaTela, situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
+  comparacao, diferencaParaTela, linhasDoResultado, resultadoParaTela, textoDaComparacao, situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
 } from './movimentacoes';
 
 const HOJE = '2026-12-29';
@@ -236,5 +236,37 @@ describe('resultado do mês', () => {
     const semMes = resultadoParaTela({ ...dados, totais: null, totaisAnteriores: totais, categorias: [] });
     expect(semMes.resultado).toEqual({ valorCentavos: null, anteriorCentavos: -500, diferencaCentavos: null, percentual: null });
     expect(semMes.grupos).toEqual([]);
+  });
+
+  it('põe as linhas na ordem da conta, com a retirada depois do resultado, e nada quando não há categoria', () => {
+    const totais = { receitasCentavos: 1000, despesasCentavos: 400, resultadoCentavos: 600, retiradasCentavos: 100 };
+    const c = (grupo: 'RECEITA' | 'DESPESA' | 'RETIRADA', categoria: string | null, valorCentavos: number) => ({ categoriaId: categoria, categoria, grupo, valorCentavos, anteriorCentavos: 0 });
+    const dados: ResultadoDoFinanceiro = {
+      mes: '2026-12', parcial: true, periodo: { de: '2026-12-01', ate: HOJE }, periodoAnterior: { de: '2026-11-01', ate: '2026-11-30' },
+      totais, totaisAnteriores: totais, categorias: [c('RECEITA', 'Consultoria', 1000), c('DESPESA', null, 400), c('RETIRADA', 'Retirada', 100)],
+    };
+    expect(linhasDoResultado(dados).map((l) => [l.tipo, l.rotulo, l.categoriaId, l.valorCentavos])).toEqual([
+      ['grupo', 'Receitas', null, 1000], ['categoria', 'Consultoria', 'Consultoria', 1000],
+      ['grupo', 'Despesas', null, 400], ['categoria', 'Sem categoria', null, 400],
+      ['resultado', 'Resultado (receitas menos despesas)', null, 600],
+      ['grupo', 'Retirada do dono (fora do resultado)', null, 100], ['categoria', 'Retirada', 'Retirada', 100],
+    ]);
+    expect(linhasDoResultado({ ...dados, totais: null, categorias: [] })).toEqual([]);
+
+    expect(textoDaComparacao(dados)).toBe('Dezembro de 2026 está em andamento: os valores vão até 29/12. A comparação é com novembro de 2026 inteiro.');
+    expect(textoDaComparacao({ ...dados, totaisAnteriores: null })).toContain('Não há dado de novembro de 2026 para comparar.');
+    expect(textoDaComparacao({ ...dados, parcial: false })).toBe('Comparado com novembro de 2026.');
+    expect(textoDaComparacao({ ...dados, parcial: false, totaisAnteriores: null })).toBe('Não há dado de novembro de 2026 para comparar.');
+  });
+
+  it('escreve a diferença com sinal e só mostra o percentual que existe', () => {
+    const texto = (v: number | null, a: number | null) => diferencaParaTela(comparacao(v, a)).replace(/\u00A0/g, ' ');
+    expect(texto(1500, 1000)).toBe('+R$ 5,00 (+50%)');
+    expect(texto(200, 300)).toBe('-R$ 1,00 (-33%)');
+    expect(texto(1_250_000, 1000)).toBe('+R$ 12.490,00 (+124.900%)');
+    expect(texto(200, 0)).toBe('+R$ 2,00');
+    expect(texto(300, 300)).toBe('Igual');
+    expect(texto(0, 0)).toBe('Igual');
+    expect(texto(200, null)).toBe('—');
   });
 });

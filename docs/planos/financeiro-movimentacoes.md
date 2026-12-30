@@ -1,6 +1,6 @@
 # Financeiro: Movimentações (contas, categorias, lançamento, extrato e resultado)
 
-Situação: Em andamento (entregas 1 e 2 prontas; entrega 3 só no servidor, sem tela nem PDF; falta o lote de integração. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-3` · Atualizado: 30/12/2026 · Base: `13d14537b`
+Situação: Em andamento (entregas 1, 2 e 3 prontas; falta o lote de integração. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-3` · Atualizado: 30/12/2026 · Base: `13d14537b`
 
 Fonte: pedido do Gustavo, "Parte E: Financeiro", e a imagem da entrega 1. Reabre a decisão de 17/11 que deixou o plano de contas de fora: entra um simples, com categorias prontas. Validade: até o Gustavo mudar o pedido.
 
@@ -50,6 +50,8 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 | --- | --- | --- | --- |
 | R1 | Resultado | Receitas − despesas (taxas incluídas); a retirada vem à parte. Sai do mesmo recorte do extrato | Pedido ("total do extrato = resultado − retirada") |
 | R2 | Comparação | Mês anterior inteiro, também quando o corrente está parcial | **A confirmar** |
+| R4 | Mês do Resultado | O mesmo do Extrato (mesmas chaves do endereço); período solto, "todos os meses" ou mês futuro no Extrato caem no corrente | Tela |
+| R5 | Retirada na tela | Fora dos três totais do topo; vem na tabela, depois da linha do resultado, com "(fora do resultado)" | Tela |
 | R3 | CSV | Só o resultado (categorias e totais), sem aluno; as linhas do extrato não saem | **A confirmar** |
 
 ## Passos
@@ -66,7 +68,7 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 
 ### Entrega 2 (extrato e a pagar) e 3 (resultado e exportação)
 - [x] 2. Extrato (junta pagas, lançamentos, transferências e taxas no servidor, paginado), A pagar, cartão no Início, "sem conta" item a item; 5 mil movimentações medidas — commit/run: sem commit; 29/12: Java `ExtratoIntegrationTest` 5, `MovimentacoesIntegrationTest` 17, `FlywayMigrationIntegrationTest` 4, `PapeisBancoIntegrationTest` 6 e `ArquiteturaTest` 32, sem falha; jest relacionado 304/304; e2e do financeiro, filtros, seletor de mês e `sem-faixa-vazia` de Movimentações verdes; rodada final (Java `TravaDosAlunosPropriosCoberturaTest`, `CatalogoPermissoesTest`, `SoAlunosPropriosIntegrationTest`, `PagamentosIntegrationTest`, `ClienteAntigoDoAppIntegrationTest` e `ExtratoIntegrationTest`: 90, sem falha; e2e folha no centro, filtros laterais, telas largas e financeiro: 223 passaram, 2 pulados); typecheck e lint dos arquivos mexidos limpos. Extrato com 5.999 movimentações (PC, resposta inteira da API, segunda chamada): página 1 em 92 ms, página 81 em 97 ms, mês com conta 96 ms, busca 161 ms. V611 é aditiva (coluna nula); o classificador de migration só roda depois do commit
-- [ ] 3. Resultado por categoria com comparação; exportar PDF e CSV — servidor, contrato e regra pura prontos (30/12, sem commit, sem migration); faltam a tela e o PDF (`app/src/pdf/`); Java: `ResultadoIntegrationTest` 3, `ExtratoIntegrationTest` 6, `ArquiteturaTest` 32 e as demais classes da exportação sem falha; `PagamentosIntegrationTest` 52 com 2 falhas que dependem da data (retomar trimestral quando hoje − 31 cai no dia 29 a 31; o código delas não foi mexido); jest `movimentacoes`, `permissoes` e `api` verdes; typecheck, lint e e2e não rodados
+- [x] 3. Resultado por categoria com comparação; exportar PDF e CSV — servidor, contrato e regra pura: `ae1e25900` (sem migration); tela (`ResultadoPorCategoria.tsx`), PDF (`pdf/pdfResultado.ts`), Ajuda, novidade e guia: 30/12, sem commit; e2e `financeiro-movimentacoes` 45 e `sem-faixa-vazia` de Movimentações 20, sem falha; jest relacionado 201/201; typecheck limpo e lint sem erro nas pastas mexidas; jest e e2e inteiros ficam para o lote. Servidor, antes da tela; Java: `ResultadoIntegrationTest` 3, `ExtratoIntegrationTest` 6, `ArquiteturaTest` 32 e as demais classes da exportação sem falha; `PagamentosIntegrationTest` 52 com 2 falhas que dependem da data (retomar trimestral quando hoje − 31 cai no dia 29 a 31; o código delas não foi mexido); jest `movimentacoes`, `permissoes` e `api` verdes
 
 ## Tela da entrega 1 (para o agente de tela)
 **A API e a tela publicam juntas**: a API desta entrega não sobe sozinha. A tela precisa mostrar a situação de cada lançamento e oferecer "Já paguei" (saída) e "Já recebi" (entrada). Com "só os próprios alunos" a aba Lançamentos/Movimentações não aparece, nem abrindo por `?aba=`.
