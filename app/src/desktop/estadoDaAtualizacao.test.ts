@@ -22,7 +22,6 @@ function retrato(estado: Partial<EstadoAtualizacao> | null, resto: Partial<Retra
     bloqueada: false,
     procurando: false,
     procurou: false,
-    dispensada: null,
     bancoMaisNovo: false,
     saidaImpedida: null,
     fechando: false,
@@ -31,21 +30,16 @@ function retrato(estado: Partial<EstadoAtualizacao> | null, resto: Partial<Retra
 }
 
 describe('desktop/estadoDaAtualizacao: o que a faixa e a tela Sobre dizem', () => {
-  it('nada enquanto baixa; aparece pronta; "Depois" some só para aquela versão', () => {
+  it('nada enquanto baixa nem pronta: quem avisa é a seta da barra de cima', () => {
     expect(avisoDaFaixa(retrato({ fase: 'baixando', novaVersao: '0.3.0' }))).toBeNull();
-    const pronta = { fase: 'pronta', novaVersao: '0.3.0' } as const;
-    expect(avisoDaFaixa(retrato(pronta))).toMatchObject({ atencao: false, rotuloAdiar: 'Depois' });
-    expect(avisoDaFaixa(retrato(pronta, { dispensada: '0.3.0' }))).toBeNull();
-    expect(avisoDaFaixa(retrato({ ...pronta, novaVersao: '0.4.0' }, { dispensada: '0.3.0' }))).not.toBeNull();
+    expect(avisoDaFaixa(retrato({ fase: 'pronta', novaVersao: '0.3.0' }))).toBeNull();
   });
 
-  it('falha ao instalar volta a aparecer mesmo depois do "Depois", com as janelas pelo nome', () => {
-    const adiada = retrato(
-      { fase: 'pronta', novaVersao: '0.3.0', adiadaPor: ['Overtraining', 'Overtraining — Dieta', 'Overtraining — Dieta'] },
-      { dispensada: '0.3.0' },
-    );
+  it('falha ao instalar aparece com as janelas pelo nome', () => {
+    const adiada = retrato({ fase: 'pronta', novaVersao: '0.3.0', adiadaPor: ['Overtraining', 'Overtraining — Dieta', 'Overtraining — Dieta'] });
     expect(avisoDaFaixa(adiada)).toMatchObject({
       atencao: true,
+      rotuloAdiar: 'Depois',
       texto: 'A atualização não começou. Salve ou feche o que está aberto em: janela principal e Dieta. Depois, tente de novo.',
     });
   });
@@ -71,7 +65,7 @@ describe('desktop/estadoDaAtualizacao: o que a faixa e a tela Sobre dizem', () =
   it('atualização não concluída, versão mínima e banco mais novo ficam na faixa; os dois últimos não se dispensam', () => {
     expect(avisoDaFaixa(retrato({ erro: { codigo: 'ATUALIZACAO_NAO_CONCLUIDA' } }))).toMatchObject({ rotuloAdiar: 'Dispensar' });
     const minima = { fase: 'pronta', novaVersao: '0.3.0', versaoMinima: '0.3.0' } as const;
-    expect(avisoDaFaixa(retrato(minima, { dispensada: '0.3.0' }))).toMatchObject({ atencao: true, rotuloAdiar: null });
+    expect(avisoDaFaixa(retrato(minima))).toMatchObject({ atencao: true, rotuloAdiar: null });
     expect(avisoDaFaixa(retrato(null, { principal: false, bancoMaisNovo: true }))).toMatchObject({
       detalhe: 'Atualize pela janela principal.',
       rotuloAdiar: null,
@@ -79,7 +73,7 @@ describe('desktop/estadoDaAtualizacao: o que a faixa e a tela Sobre dizem', () =
   });
 
   it('janela auxiliar recebe os eventos mas não mostra o aviso', () => {
-    expect(avisoDaFaixa(retrato({ fase: 'pronta', novaVersao: '0.3.0' }, { principal: false }))).toBeNull();
+    expect(avisoDaFaixa(retrato({ fase: 'pronta', novaVersao: '0.3.0', erro: { codigo: 'INSTALACAO_FALHOU' } }, { principal: false }))).toBeNull();
   });
 
   it('a resposta atrasada de um comando não passa por cima do evento mais novo ("Adiar" solta a principal)', async () => {

@@ -24,6 +24,7 @@ import { BarraJanelaPublicaDesktop } from '../desktop/BarraJanelaPublicaDesktop'
 import { ErrorBoundaryDesktop } from '../desktop/ErrorBoundaryDesktop';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
+import { invocarComandoDesktop } from '../plataforma/ponteDesktop';
 import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
 import { trocarIconeDaAba } from '../abertura/festas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
@@ -71,10 +72,14 @@ export default function Raiz() {
 
   // Web: o HTML acelera a animação (se ainda corre) e sai com fade assim que o app está pronto.
   useEffect(() => {
-    if (Platform.OS !== 'web' || !pronto) return;
+    if (Platform.OS !== 'web' || !pronto) return undefined;
     // Sem o `abertura-inicial.js` (falhou ao carregar), a camada do HTML sairia nunca: tira na mão.
     if (window.__abertura) window.__abertura.pronto();
     else document.getElementById('abertura')?.remove();
+    // Desktop: a principal nasce escondida e só agora aparece (`inicio.rs`), depois de um respiro para pintar sem a camada
+    // acima. No navegador a ponte recusa sem efeito.
+    const aviso = setTimeout(() => void invocarComandoDesktop<void>('inicio_principal_pronta').catch(() => undefined), 100);
+    return () => clearTimeout(aviso);
   }, [pronto]);
 
   const aoTerminarAbertura = useCallback(() => {

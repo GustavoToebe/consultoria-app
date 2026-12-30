@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "inicio",
+  "description": "Janela de início: só escuta o estado da atualização",
+  "windows": ["inicio"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

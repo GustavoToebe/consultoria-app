@@ -19,7 +19,7 @@ npm ci
 npm run build:windows
 ```
 
-Gera o instalador oficial `Overtraining_0.1.0_x64-setup.exe` (`identifier: app.overtraining.desktop`) apontando para `https://overtraining.app/api`.
+Gera o instalador oficial `Overtraining_0.2.0_x64-setup.exe` (`identifier: app.overtraining.desktop`) apontando para `https://overtraining.app/api`.
 
 ### Homologação / testes locais (`http://localhost:8088/api`)
 
@@ -66,7 +66,7 @@ Hoje o piloto do Mac sai pelo workflow, com assinatura ad-hoc e sem conta da App
 
    ./desktop/scripts/notarizar-macos.sh \
      desktop/src-tauri/target/release/bundle/macos/Overtraining.app \
-     desktop/src-tauri/target/release/bundle/dmg/Overtraining_0.1.0_aarch64.dmg
+     desktop/src-tauri/target/release/bundle/dmg/Overtraining_0.2.0_aarch64.dmg
    ```
 
 ## Publicação
