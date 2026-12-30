@@ -27,7 +27,8 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
   - [x] 6b. Medição do ffmpeg, sem código de vídeo (números em "Parte 6") — aguarda a decisão do Gustavo
   - [ ] 6c. Vídeo e papel de parede animado, ffmpeg em contêiner separado (decisão do Gustavo, 30/12; desenho em "Parte 6c")
     - [x] Servidor, contêiner `video/`, contrato no app e regra pura (branch `posts-video`) — commit/run: —
-    - [ ] Tela "Com a sua marca"; Central (contrato em "Parte 6c"); bases do dono; VPS e `deploy.yml` — commit/run: —
+    - [x] Tela "Com a sua marca" (`treinador/posts/FolhaDoVideo` e `useVideosDaMarca`; e2e `posts-video.spec.ts`) — commit/run: —
+    - [ ] Central (contrato em "Parte 6c"); bases do dono; VPS e `deploy.yml` — commit/run: —
 - [x] 7. "Em alta" e "Trazer um link ou print" (V563, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
 - [x] 8. O Over aprende com os posts do treinador — commit/run: —
   - [x] 8a. Servidor, contrato e regra pura (branch `posts-parte-8`, detalhes em "Parte 8") — commit/run: —
@@ -221,6 +222,8 @@ no meio viram falha. Não medido: a CPU da VPS e uma gravação de tela real.
 - O vídeo pronto fica no volume da VPS, fora do bucket e do backup, e expira em 30 dias (é só gerar de novo).
 - 3 pedidos na fila e 12 por hora por consultoria; parado há 60 min vira falha. Até 10 cenas e 60 s.
 - O papel animado não tem estilo, nome nem logo: só a base pintada com a cor.
+- Tela: sem base ou com a leitura falhando, nada aparece (nem erro). O estilo se escolhe pelo nome, sem miniatura: a API não tem prévia do
+  vídeo, e a dos posts usa outras cores. O cartão mostra a versão em preparo, senão a do último estilo pedido ou dos posts.
 - 5 MiB em 60 s dá perto de 0,7 Mbps: a base precisa ser curta ou bem comprimida.
 
 ## Parte 7: "Em alta" e "Trazer um link ou print"
