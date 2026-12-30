@@ -43,7 +43,13 @@ class BloqueioDoAndroidTest {
 
         assertThat(barra(nivel, pedido("nativo", "okhttp/4.12.0", "android/202612281000/abc123"))).as("na mínima").isFalse();
         assertThat(barra(nivel, pedido("nativo", "okhttp/4.12.0", "android/202612281200"))).as("acima").isFalse();
-        assertThat(barra(nivel, pedido("nativo", "okhttp/4.12.0", "android"))).as("Android novo que não leu a versão").isFalse();
+        assertThat(barra(nivel, pedido("nativo", "okhttp/4.12.0", "android"))).as("Android que não leu a própria versão").isEqualTo(esperado);
+        assertThat(barra(nivel, pedido("nativo", "Dalvik/2.1.0 (Linux; U; Android 14)", "lixo"))).as("Dalvik com cabeçalho ilegível").isEqualTo(esperado);
+        assertThat(barra(nivel, pedido("nativo", IPHONE, "ios"))).as("iPhone com cabeçalho ilegível").isFalse();
+        assertThat(barra(nivel, pedido("nativo", "OvertrainingDesktop/0.3.0", "lixo"))).as("computador com cabeçalho ilegível").isFalse();
+        assertThat(barra(nivel, pedido(null, CHROME, "android"))).as("Chrome no Android com cabeçalho ilegível").isFalse();
+        // A web instalada na tela inicial se identifica como o navegador.
+        assertThat(barra(nivel, pedido("web", CHROME, "lixo"))).as("web da tela inicial com cabeçalho ilegível").isFalse();
         assertThat(barra(nivel, pedido("nativo", IPHONE, null))).as("iPhone sem versão").isFalse();
         assertThat(barra(nivel, pedido("nativo", IPHONE, "ios/202001010000"))).as("iPhone velho").isFalse();
         assertThat(barra(nivel, pedido("nativo", "OvertrainingDesktop/0.3.0", null))).as("computador").isFalse();
@@ -59,7 +65,9 @@ class BloqueioDoAndroidTest {
         assertThat(ClienteDoApp.de(pedido("nativo", "okhttp/4", "android/202612281000/abc"))).contains(new ClienteDoApp(Tipo.ANDROID, "202612281000", "abc"));
         assertThat(ClienteDoApp.de(pedido(null, CHROME, "web/202612281000"))).contains(new ClienteDoApp(Tipo.WEB, "202612281000", null));
         assertThat(ClienteDoApp.de(pedido("nativo", "OvertrainingDesktop/0.3.0", "web/202612281000"))).contains(new ClienteDoApp(Tipo.COMPUTADOR, "0.3.0", null));
-        assertThat(ClienteDoApp.de(pedido("nativo", "okhttp/4", "web/202612281000"))).as("tipo que não casa com o cliente").isEmpty();
+        assertThat(ClienteDoApp.de(pedido("nativo", "okhttp/4", "web/202612281000"))).as("tipo que não casa: vale o user agent")
+                .contains(new ClienteDoApp(Tipo.ANDROID, null, null));
+        assertThat(ClienteDoApp.de(pedido("nativo", "curl/8", "lixo"))).as("nativo desconhecido").isEmpty();
         assertThat(ClienteDoApp.de(pedido(null, CHROME, "web/" + "9".repeat(500)))).isEmpty();
     }
 
