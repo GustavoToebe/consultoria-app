@@ -95,6 +95,9 @@ export function VerificacaoNaJanela({ onToken, chave, aoReconferir, aoFalhar }: 
       desistir();
     };
     document.addEventListener('keydown', aoTeclar, true);
+    // Recarregar a página não roda a limpeza abaixo: a janela fecha por aqui.
+    const aoSairDaPagina = () => mandar('verificacao_humana_cancelar');
+    window.addEventListener?.('pagehide', aoSairDaPagina);
 
     ouvirEventoDesktop(EVENTO_INTERACAO, () => {
       if (vivo) setInteracao(true);
@@ -130,6 +133,7 @@ export function VerificacaoNaJanela({ onToken, chave, aoReconferir, aoFalhar }: 
       vivo = false;
       pararDeOuvir();
       document.removeEventListener('keydown', aoTeclar, true);
+      window.removeEventListener?.('pagehide', aoSairDaPagina);
       // Ainda esperando (desmontou ou desistiu): a janela fecha.
       if (pedido) mandar('verificacao_humana_cancelar');
     };

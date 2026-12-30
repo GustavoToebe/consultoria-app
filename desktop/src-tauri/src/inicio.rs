@@ -9,6 +9,7 @@ use tauri::utils::config::Color;
 use tauri::{
     AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tokio::sync::Notify;
 
 use crate::atualizacao;
@@ -23,6 +24,9 @@ const ALTURA: f64 = 340.0;
 const FUNDO: Color = Color(0x0A, 0x0A, 0x0A, 0xFF);
 /// Passou disto sem a principal avisar que está pronta, ela aparece como estiver.
 const PRAZO_DA_PRINCIPAL: Duration = Duration::from_secs(10);
+/// Logo depois de uma atualização, o WebView2 antigo ainda pode estar fechando e a criação falha: tenta de novo.
+const TENTATIVAS_DA_PRINCIPAL: u32 = 5;
+const ENTRE_TENTATIVAS: Duration = Duration::from_secs(1);
 /// A principal pinta o primeiro quadro antes de a janelinha sair de cima.
 const TROCA: Duration = Duration::from_millis(200);
 /// A janelinha já fez a abertura: a principal pula a dela (`app/public/abertura-inicial.js`).
@@ -45,9 +49,22 @@ pub fn iniciar(app: &AppHandle) {
         if !atualizacao::preparar_abertura(&app).await {
             return;
         }
-        if criar_principal(&app).is_err() {
-            app.exit(1);
-            return;
+        let mut tentativa = 1;
+        while let Err(erro) = criar_principal(&app) {
+            if tentativa == TENTATIVAS_DA_PRINCIPAL {
+                // Nunca fechar sem dizer nada.
+                app.dialog()
+                    .message(format!(
+                        "Não foi possível abrir o Overtraining. Abra de novo ou reinicie o computador.\n\nDetalhe: {erro}"
+                    ))
+                    .title("Overtraining")
+                    .kind(MessageDialogKind::Error)
+                    .blocking_show();
+                app.exit(1);
+                return;
+            }
+            tentativa += 1;
+            tokio::time::sleep(ENTRE_TENTATIVAS).await;
         }
         let estado = app.state::<EstadoInicio>();
         let _ = tokio::time::timeout(PRAZO_DA_PRINCIPAL, estado.principal_pronta.notified()).await;
@@ -78,7 +95,10 @@ fn abrir_janelinha(app: &AppHandle) -> tauri::Result<()> {
     let app = app.clone();
     janela.on_window_event(move |evento| {
         if let WindowEvent::CloseRequested { api, .. } = evento {
-            if atualizacao::instalando(&app) {
+            // Com a principal já criada (escondida, renovando a sessão), fechar a janelinha não encerra o aplicativo.
+            if atualizacao::instalando(&app)
+                || app.get_webview_window(LABEL_JANELA_PRINCIPAL).is_some()
+            {
                 api.prevent_close();
                 return;
             }
