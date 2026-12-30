@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
+import { ErroApi } from '../../api/cliente';
 import { cicloDoAluno, consultoria, listarPastas } from '../../api/rotas';
 import type { DiaDeCicloApi } from '../../api/tipos';
 import {
@@ -9,6 +10,7 @@ import {
   ROTULO_DA_FASE, ROTULO_DO_FLUXO, ROTULO_DO_SINTOMA, textoDaContagem, textoDaLeitura, textoDaPrevisao, textoDoMomentoInformado,
   type FaixaDoGrafico,
 } from '../../dominio/cicloMenstrual';
+import { ehCicloDesligado } from '../../dominio/cicloDesligado';
 import { dataCurta, dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -33,7 +35,9 @@ export function useCicloDoTreinador(alunoId: string | null | undefined) {
   const resposta = ver && !carga.dadosDeOutraChave ? carga.dados : undefined;
   /** Só o que ela compartilha; o que o nível não libera não veio na resposta. */
   const dados = resposta?.situacao === 'COMPARTILHA' ? resposta : null;
-  return { dados, naoCompartilha: resposta?.situacao === 'NAO_COMPARTILHA' };
+  // Só a falha passageira (sem conexão ou servidor): permissão e módulo desligado continuam sumindo sem aviso.
+  const falhou = ver && carga.erro instanceof ErroApi && (carga.erro.semConexao || carga.erro.status >= 500) && !ehCicloDesligado(carga.erro);
+  return { dados, naoCompartilha: resposta?.situacao === 'NAO_COMPARTILHA', falhou, recarregar: carga.recarregar };
 }
 
 /**
@@ -43,6 +47,12 @@ export function useCicloDoTreinador(alunoId: string | null | undefined) {
 export function LinhaDoCicloNaFicha({ alunoId, sexo }: { alunoId: string; sexo?: string | null }) {
   const ciclo = useCicloDoTreinador(sexo === 'FEMININO' ? alunoId : null);
   const [aberto, setAberto] = useState(false);
+  if (ciclo.falhou && !ciclo.dados) {
+    return (
+      <LinhaDeDado rotulo="Ciclo menstrual" valor="Não foi possível carregar o ciclo"
+        acoes={<Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" aoTocar={ciclo.recarregar} />} />
+    );
+  }
   if (ciclo.naoCompartilha) return <LinhaDeDado rotulo="Ciclo menstrual" valor="A aluna não compartilha o ciclo" />;
   if (!ciclo.dados) return null;
   const { registros } = ciclo.dados;

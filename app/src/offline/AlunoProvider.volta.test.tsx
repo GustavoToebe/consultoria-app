@@ -142,6 +142,17 @@ describe('AlunoProvider: o plano publicado com o app aberto', () => {
     expect(ultimo.pacote?.pacote.marca.nome).toBe('Publicado');
   });
 
+  it('plano novo que o app não lê não apaga o anterior: ele continua e a tela é avisada', async () => {
+    mockPainel.mockResolvedValue(PAINEL);
+    await montar();
+    agora += INTERVALO_ENTRE_DOWNLOADS_MS;
+    mockPainel.mockResolvedValue({ ...PAINEL, treino: { versaoId: 'v2', inicio: null, conteudo: { sessoes: 'formato novo' } } });
+    await voltarAoApp();
+    expect(ultimo.pacote?.pacote.marca.nome).toBe('Teste');
+    expect(ultimo.pacote?.pacote.treino).toBeNull();
+    expect(ultimo.pacoteRecusado).toBe(true);
+  });
+
   it('publicado durante o treino: a mobilidade nova entra e o treino em andamento não troca', async () => {
     const plano = (v: string) => ({ ...PAINEL, treino: { versaoId: v, inicio: null, conteudo: { sessoes: [] } } });
     mockPainel.mockResolvedValue(plano('v1'));

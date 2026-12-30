@@ -257,7 +257,7 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
           versao={e.plano.versaoPublicada > 0 ? e.plano.versaoPublicada : null}
           aoBaixar={async (lista, variacaoUid) => {
             if (e.plano.versaoPublicada === 0 && escritaLiberada) await editor.salvar();
-            await gerarPdfDoPlano(tipo, e.plano, e.conteudo, lista, undefined, variacaoUid);
+            return gerarPdfDoPlano(tipo, e.plano, e.conteudo, lista, undefined, variacaoUid);
           }}
         />
       ) : null}
