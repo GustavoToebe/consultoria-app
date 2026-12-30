@@ -1722,7 +1722,7 @@ export type RegiaoDoCorpo =
   | 'OMBRO' | 'COTOVELO' | 'PUNHO' | 'CERVICAL' | 'TORACICA' | 'LOMBAR' | 'QUADRIL' | 'JOELHO' | 'TORNOZELO' | 'PE' | 'OUTRA';
 export type LadoDoCorpo = 'DIREITO' | 'ESQUERDO' | 'AMBOS';
 export type Alergeno =
-  | 'TRIGO' | 'CENTEIO' | 'CEVADA' | 'AVEIA' | 'CRUSTACEOS' | 'OVOS' | 'PEIXES' | 'AMENDOIM' | 'SOJA' | 'LEITE' | 'AMENDOA'
+  | 'TRIGO' | 'TRIGO_SARRACENO' | 'CENTEIO' | 'CEVADA' | 'AVEIA' | 'CRUSTACEOS' | 'OVOS' | 'PEIXES' | 'AMENDOIM' | 'SOJA' | 'LEITE' | 'AMENDOA'
   | 'AVELA' | 'CASTANHA_DE_CAJU' | 'CASTANHA_DO_PARA' | 'MACADAMIA' | 'NOZES' | 'PECA' | 'PISTACHE' | 'PINOLI'
   | 'CASTANHA_PORTUGUESA' | 'GERGELIM' | 'TREMOCO' | 'MOSTARDA' | 'AIPO' | 'MOLUSCOS' | 'LACTOSE' | 'GLUTEN';
 
@@ -1759,6 +1759,13 @@ export interface Cuidado extends Omit<DadosDoCuidado, 'situacao'> {
   confirmadoEm: string | null;
   revisao: number;
   versao: number;
+}
+
+/** `GET /alunos/{id}/exportacao/anotacoes-internas`: só a equipe; nunca entregue ao aluno. */
+export interface ExportacaoDasAnotacoes {
+  alunoId: string;
+  geradoEm: string;
+  anotacoes: { cuidadoId: string; tipo: TipoDeCuidado; titulo: string; situacao: SituacaoDoCuidado; anotacaoInterna: string }[];
 }
 
 export interface LiberacaoMedica {

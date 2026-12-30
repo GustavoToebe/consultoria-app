@@ -5,7 +5,7 @@ import type { BlocoDaFicha } from './fichaDoAluno';
  * Arranjo da aba Ficha do aluno › Dados em colunas independentes (24/11, `docs/planos/ficha-dados-colunas-independentes.md`).
  * A partir da faixa `normal` da `Tela` (4.10, `useFaixaDaTela`): duas pilhas verticais, cada uma com o mesmo vão entre os
  * cartões, sem alinhar os cartões de uma coluna com os da outra; a sobra de altura fica só no fim da mais curta. Uma
- * proporção para a página toda (3 à esquerda, 2 à direita), e o Histórico de lesões embaixo, na largura das duas (com a
+ * proporção para a página toda (3 à esquerda, 2 à direita), e os Cuidados de saúde embaixo, na largura das duas (com a
  * esquerda vazia, uma coluna só, `colunaUnica`). Abaixo da `normal`, uma coluna na ordem do celular (23/11).
  * Com largura medida para três colunas (2560 e 3440 com o menu aberto), três pilhas (`colunasDaAbaDados`, 24/11).
  */
@@ -14,7 +14,7 @@ import type { BlocoDaFicha } from './fichaDoAluno';
  * As seções dos Dados do aluno (as quatro de `SECOES_DO_ALUNO` e o cartão "Redes sociais", 26/11, logo abaixo do Contato e
  * sempre na coluna dele; postas pelo `DadosDoAluno`; desde 01/12 o das redes fica também sem rede, com "Nenhuma rede informada") e os blocos da aba.
  */
-export type PecaDaAbaDados = 'identificacao' | 'contato' | 'redes' | 'acompanhamento' | 'objetivo' | 'planoContratado' | 'acessoAoApp' | 'prazoDeAcesso' | 'anamnese' | 'lesoes';
+export type PecaDaAbaDados = 'identificacao' | 'contato' | 'redes' | 'acompanhamento' | 'objetivo' | 'planoContratado' | 'acessoAoApp' | 'prazoDeAcesso' | 'anamnese' | 'cuidados';
 export type SecaoDosDados = Extract<PecaDaAbaDados, 'identificacao' | 'contato' | 'redes' | 'acompanhamento' | 'objetivo'>;
 type BlocoDaAbaDados = Exclude<PecaDaAbaDados, SecaoDosDados>;
 
@@ -22,8 +22,8 @@ export const SECOES_DOS_DADOS: readonly SecaoDosDados[] = ['identificacao', 'con
 const ehSecao = (p: PecaDaAbaDados): p is SecaoDosDados => (SECOES_DOS_DADOS as readonly string[]).includes(p);
 
 /**
- * Duas colunas (faixas normal e larga): 3 para 2; a esquerda leva o plano, a direita os pares curtos. O Histórico de lesões
- * fica abaixo das duas, na largura delas somada (`ABAIXO_DAS_DUAS_COLUNAS`, Gustavo, 24/11): na coluna de 3/5 a tabela não
+ * Duas colunas (faixas normal e larga): 3 para 2; a esquerda leva o plano, a direita os pares curtos. Os Cuidados de saúde
+ * ficam abaixo das duas, na largura delas somada (`ABAIXO_DAS_DUAS_COLUNAS`, Gustavo, 24/11): na coluna de 3/5 a tabela não
  * cabia em 1280 e virava cartões.
  */
 export const COLUNAS_DA_FICHA: Readonly<Record<'esquerda' | 'direita', readonly PecaDaAbaDados[]>> = {
@@ -32,29 +32,29 @@ export const COLUNAS_DA_FICHA: Readonly<Record<'esquerda' | 'direita', readonly 
 };
 /**
  * Embaixo das colunas, na largura delas somada: a Anamnese (15/12: as ações dela pedem ~760 px e a coluna tinha de 390 a 650
- * entre 1280 e 2560) e, logo depois, o Histórico de lesões. Em três colunas as lesões ficam no meio e só a Anamnese desce.
+ * entre 1280 e 2560) e, logo depois, os Cuidados de saúde. Em três colunas eles ficam no meio e só a Anamnese desce.
  */
-export const ABAIXO_DAS_DUAS_COLUNAS: readonly BlocoDaAbaDados[] = ['anamnese', 'lesoes'];
+export const ABAIXO_DAS_DUAS_COLUNAS: readonly BlocoDaAbaDados[] = ['anamnese', 'cuidados'];
 export const ABAIXO_DAS_TRES_COLUNAS: readonly BlocoDaAbaDados[] = ['anamnese'];
 export const PROPORCAO_DAS_COLUNAS = { esquerda: 3, direita: 2 } as const;
 
 /**
  * Três colunas (tela larga, 24/11, decisão 1 de `docs/planos/tela-larga-revisao-2.md`): os dados pessoais, o financeiro e
- * a saúde, o acompanhamento e o app. A do meio é um pouco mais larga (1,2) para a tabela das lesões caber (760 px) já em
+ * a saúde, o acompanhamento e o app. A do meio é um pouco mais larga (1,2) para a tabela dos cuidados caber (760 px) já em
  * 2560 com o menu aberto; com terços iguais ela teria ~740 px e viraria cartões. Os contratos fecham a terceira (09/12, regra
- * "sem faixa vazia embaixo das colunas"): no meio, com o plano e as lesões, a coluna ficava ~330 px mais alta que as outras na
+ * "sem faixa vazia embaixo das colunas"): no meio, com o plano e os cuidados, a coluna ficava ~330 px mais alta que as outras na
  * leitura e ~740 px mais alta que a do acesso na edição (onde a das seções some). Em duas e numa coluna continuam logo
  * depois do plano (27/11).
  */
 export const TRES_COLUNAS_DA_FICHA: readonly (readonly PecaDaAbaDados[])[] = [
   ['identificacao', 'contato', 'redes', 'objetivo'],
-  ['planoContratado', 'lesoes'],
+  ['planoContratado', 'cuidados'],
   ['acompanhamento', 'acessoAoApp', 'prazoDeAcesso'],
 ];
 export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 
 /**
- * Três colunas sem o financeiro nem as lesões (a do meio das `TRES_COLUNAS_DA_FICHA` vazia; 08/12, regra "sem faixa vazia"):
+ * Três colunas sem o financeiro nem os cuidados (a do meio das `TRES_COLUNAS_DA_FICHA` vazia; 08/12, regra "sem faixa vazia"):
  * Identificação e Contato, depois o resto das seções (as Redes aqui desde 29/12: com os avisos pelo WhatsApp no Contato a primeira ficava alta demais) e a coluna da direita delas (`COLUNAS_DA_FICHA.direita`) dividida em duas, terços iguais. Antes a aba voltava às duas e,
  * na `ultralarga`, elas paravam no teto do editor de campos com mais da metade da tela vazia à direita.
  */
@@ -82,7 +82,7 @@ const coluna = (pecas: readonly PecaDaAbaDados[], blocos: readonly BlocoDaFicha[
  * As pilhas da aba Dados: `null` numa coluna (faixa `compacta`); três quando cabem três colunas de
  * `MINIMO_DA_COLUNA_DO_RESUMO` com o vão na largura MEDIDA da aba (a mesma régua do Resumo: abre em 2560 com o menu aberto,
  * ~2270 px, e não em 1920, ~1630; a faixa não serve porque 2560 com o menu aberto ainda é `larga`); senão as duas de 3:2.
- * Só os blocos que a aba mostra (`blocosDaAba`) e as seções quando a aba tem os Dados. Sem o financeiro nem as lesões (a do
+ * Só os blocos que a aba mostra (`blocosDaAba`) e as seções quando a aba tem os Dados. Sem o financeiro nem os cuidados (a do
  * meio vazia), as três de `TRES_COLUNAS_SEM_O_MEIO`; uma ainda vazia (sem os Dados na aba) volta às duas, como as pilhas do
  * Acompanhamento: nunca uma coluna oca ao lado das outras.
  */
@@ -144,17 +144,10 @@ export const formularioEmLinha = (colunas: readonly ColunaDaAbaDados[] | null, l
 export const abaixoDasColunas = (colunas: readonly ColunaDaAbaDados[] | null, blocos: readonly BlocoDaFicha[]): BlocoDaAbaDados[] =>
   (!colunas ? [] : (colunas.length === 2 ? ABAIXO_DAS_DUAS_COLUNAS : ABAIXO_DAS_TRES_COLUNAS).filter((b) => blocos.includes(b)));
 
-/** Numa coluna, depois dos Dados: as lesões ativas no topo e as recuperadas no fim (a ordem do celular, 23/11). */
-export type PecaNumaColuna = 'lesoesAtivas' | 'planoContratado' | 'acessoAoApp' | 'prazoDeAcesso' | 'anamnese' | 'lesoesRecuperadas';
+/** Numa coluna, depois dos Dados: os cuidados de saúde primeiro (a ordem do celular, 23/11; num cartão só desde a A1). */
+const ORDEM_NUMA_COLUNA: readonly BlocoDaAbaDados[] = ['cuidados', 'planoContratado', 'acessoAoApp', 'prazoDeAcesso', 'anamnese'];
 
-export function ordemNumaColuna(blocos: readonly BlocoDaFicha[]): PecaNumaColuna[] {
-  const lesoes = blocos.includes('lesoes');
-  return [
-    ...(lesoes ? ['lesoesAtivas' as const] : []),
-    ...(['planoContratado', 'acessoAoApp', 'prazoDeAcesso', 'anamnese'] as const).filter((b) => blocos.includes(b)),
-    ...(lesoes ? ['lesoesRecuperadas' as const] : []),
-  ];
-}
+export const ordemNumaColuna = (blocos: readonly BlocoDaFicha[]): BlocoDaAbaDados[] => ORDEM_NUMA_COLUNA.filter((b) => blocos.includes(b));
 
 /**
  * Teto da aba (revisão de tela larga, 24/11; D1 de `docs/planos/ajustes-da-tarde-25-11.md`, 25/11): em duas colunas, nas
@@ -162,7 +155,7 @@ export function ordemNumaColuna(blocos: readonly BlocoDaFicha[]): PecaNumaColuna
  * ("Largura do conteúdo" limitada, 1800); antes paravam em `LARGURA_EDITOR_DE_CAMPOS` e sobrava uma faixa vazia à direita
  * em 1920 (Gustavo). Na `ultralarga` o arranjo normal é o de três, cada coluna até `LARGURA_EDITOR_DE_CAMPOS` (o `maxWidth`
  * dela) e a aba na soma (o "Editar dados" fica na borda da 3ª); quando ele volta às duas (sem os Dados na aba e uma das três
- * vazia; sem o financeiro nem as lesões já são as `TRES_COLUNAS_SEM_O_MEIO`), as duas continuam no teto do editor de campos,
+ * vazia; sem o financeiro nem os cuidados já são as `TRES_COLUNAS_SEM_O_MEIO`), as duas continuam no teto do editor de campos,
  * para não esticarem por ~3150 px. Numa coluna (`compacta`), a largura toda. O formulário da
  * edição tem a largura da leitura (`DadosDoAluno`, D1 de 25/11): o teto do editor de campos só vale com a aba em três.
  */

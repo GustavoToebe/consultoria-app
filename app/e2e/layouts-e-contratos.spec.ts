@@ -399,7 +399,7 @@ async function abrirFichaComPdf(page: Page, largura: number, rotas: RespostasApi
     'GET /responsaveis': { corpo: [] },
     'GET /questionarios/opcoes': { corpo: [] },
     [`GET /alunos/${ID_ALUNO}/anamneses`]: { corpo: [] },
-    [`GET /alunos/${ID_ALUNO}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ID_ALUNO}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ID_ALUNO}/contratos`]: { corpo: [CONTRATO_PDF] },
     'GET /contratos/modelos': { corpo: [MODELO] },
     'GET /contratos/{id}': { corpo: detalheDoContrato(CONTRATO_PDF, 2) },

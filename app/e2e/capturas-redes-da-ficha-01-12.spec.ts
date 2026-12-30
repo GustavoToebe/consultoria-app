@@ -42,7 +42,7 @@ async function abrir(page: Page, largura: number, tema: 'CLARO' | 'ESCURO', fich
     [`GET /alunos/${ALUNO_ID}`]: { corpo: ficha },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/atividade-recente`]: { corpo: { itens: [] } },
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: SEM_ATUALIZACAO },

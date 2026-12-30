@@ -115,7 +115,7 @@ async function rotasDoTreinador(page: Page, aluno: () => AlunoDetalhe, permissoe
     'GET /alunos': (_p, route) => json(route, { itens: [resumoLista()], total: 1 }),
     [`GET /alunos/${ALUNO_ID}`]: (_p, route) => json(route, aluno()),
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: { status: 404, corpo: { status: 404, message: 'Sem foto.', codigo: 'NAO_ENCONTRADO' } },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/contratacao`]: { status: 204 },
     [`GET /alunos/${ALUNO_ID}/contratacoes`]: { corpo: [] },

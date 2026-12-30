@@ -367,7 +367,7 @@ test('Baixar comparativo gera o PDF sem erro, com o interruptor do gráfico liga
   // cairia no console e contaria como erro do PDF. Aqui elas existem vazias; o filtro do console continua o mesmo.
   const { errosDaPagina } = await fichaDoTreinador(page, TRES, {
     'GET /consultoria': { corpo: consultoria },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/anamneses`]: { corpo: [] },
   });
   await abrirComparar(page);
@@ -412,7 +412,7 @@ test('PDF: o gráfico (svg em <img>) decodifica, aparece na impressão em tema c
   const errosNoConsole: string[] = [];
   // Fora do cartão: o que a ficha busca para as outras abas (o pré-carregamento do texto D, 15/12, pede também as lesões e
   // as anamneses da aba Ficha do aluno), que esta API falsa não responde.
-  const foraDoCartao = /\/api\/alunos\/[^/]+\/(pastas|pesos|foto-perfil|lesoes|anamneses)$/;
+  const foraDoCartao = /\/api\/alunos\/[^/]+\/(pastas|pesos|foto-perfil|cuidados|liberacoes-medicas|anamneses)$/;
   page.on('console', (m) => {
     if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && foraDoCartao.test(m.location().url))) {
       errosNoConsole.push(`${m.text()} @ ${m.location().url}`);

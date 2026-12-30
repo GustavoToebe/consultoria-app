@@ -32,7 +32,7 @@ import { AtividadeRecente } from './AtividadeRecente';
 import type { useAcompanhamentoDoAluno } from './CartaoFrequencia';
 import { CartaoGamificacaoDoAluno } from './gamificacao/CartaoGamificacaoDoAluno';
 import { ICONE_DO_SELO } from './iconesDosSelos';
-import { AvisoDeLesoesNoResumo, UltimaMedicao } from './PesoELesoesNoResumo';
+import { AvisoDeCuidadosNoResumo, UltimaMedicao } from './PesoECuidadosNoResumo';
 import { usePlanosDaPasta, type CargaDosPlanos } from './usePlanosDaPasta';
 import { useCarregarDaFicha, useRevalidarAoVoltar } from './cacheDaFicha';
 
@@ -160,7 +160,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
         ) : null}
       </Cartao>
 
-      {tresColunas && sensivel ? <AvisoDeLesoesNoResumo alunoId={aluno.id} aoVerLesoes={() => aoAbrirAba('ficha')} /> : null}
+      {tresColunas && sensivel ? <AvisoDeCuidadosNoResumo alunoId={aluno.id} aoVerCuidados={() => aoAbrirAba('ficha')} /> : null}
 
       {/* Planejamento e medição lado a lado no PC; em ultralarga, Atividade recente entra como 3ª coluna. */}
       <View style={estilos.linha}>
@@ -207,7 +207,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
         {tresColunas ? <AtividadeRecente alunoId={aluno.id} aoAbrirPasta={(p) => confirmar(() => aoAbrirPasta(p))} style={estilos.bloco} emColuna /> : null}
       </View>
 
-      {!tresColunas && sensivel ? <AvisoDeLesoesNoResumo alunoId={aluno.id} aoVerLesoes={() => aoAbrirAba('ficha')} /> : null}
+      {!tresColunas && sensivel ? <AvisoDeCuidadosNoResumo alunoId={aluno.id} aoVerCuidados={() => aoAbrirAba('ficha')} /> : null}
       {!tresColunas ? <AtividadeRecente alunoId={aluno.id} aoAbrirPasta={(p) => confirmar(() => aoAbrirPasta(p))} /> : null}
 
       <CartaoGamificacaoDoAluno alunoId={aluno.id} />

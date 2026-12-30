@@ -217,6 +217,7 @@ import type {
   PlanoDetalhe,
   Cuidado,
   DadosDoCuidado,
+  ExportacaoDasAnotacoes,
   LiberacaoMedica,
   LiberacoesDoAluno,
   PastaResumo,
@@ -1966,6 +1967,10 @@ export const tagsEmLote = (
 /** Tudo o que a consultoria guarda do aluno; o app só grava o arquivo, sem interpretar. */
 export const exportarAluno = (id: string) =>
   requisicao<Record<string, unknown>>(`/alunos/${seg(id)}/exportacao`);
+
+/** As anotações internas dos cuidados de saúde, à parte: só para a equipe, nunca para o aluno. */
+export const exportarAnotacoesInternas = (id: string) =>
+  requisicao<ExportacaoDasAnotacoes>(`/alunos/${seg(id)}/exportacao/anotacoes-internas`);
 
 export const anonimizarAluno = (id: string, nomeConfirmado: string) =>
   requisicao<AlunoDetalhe>(`/alunos/${seg(id)}/anonimizar`, {

@@ -145,30 +145,30 @@ test('aluno com conta: "Definir nova senha" fica na linha Senha (fora do ⋯) e 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('cartão de lesões vazio segue o formato dos outros cartões da ficha', async ({ page }) => {
+test('cartão dos cuidados de saúde vazio segue o formato dos outros cartões da ficha', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   const { errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR)),
     ...ROTAS_DA_FICHA,
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: SEM_CONTA },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
   });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
   const cartaoDe = (nome: string) => page.getByRole('heading', { name: nome }).locator('xpath=ancestor::div[3]');
-  const lesoes = cartaoDe('Histórico de lesões');
-  // ficha: o histórico fica embaixo das duas colunas (24/11), na largura delas somadas: começa onde o Contato começa e é mais largo.
+  const cuidados = cartaoDe('Cuidados de saúde');
+  // ficha: os cuidados ficam embaixo das duas colunas (24/11), na largura delas somadas: começa onde o Contato começa e é mais largo.
   const peso = cartaoDe('Contato e endereço');
-  // ficha do aluno: dados (23/11): sem a descrição fixa; a contagem só existe com lesões.
-  await expect(lesoes.getByText('Nenhuma lesão registrada.')).toBeVisible();
-  await expect(lesoes.getByRole('button', { name: 'Registrar lesão' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Histórico de lesões, (recolhido|expandido)/ })).toHaveCount(0);
-  await expect(page.getByRole('progressbar', { name: 'Carregando lesões' })).toHaveCount(0);
-  const lesoesBox = await caixaParada(lesoes);
+  // ficha do aluno: dados (23/11): sem a descrição fixa; a contagem só existe com cuidados.
+  await expect(cuidados.getByText('Nenhum cuidado cadastrado')).toBeVisible();
+  await expect(cuidados.getByRole('button', { name: 'Cadastrar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Cuidados de saúde, (recolhido|expandido)/ })).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Carregando cuidados de saúde' })).toHaveCount(0);
+  const cuidadosBox = await caixaParada(cuidados);
   const pesoBox = await caixaParada(peso);
-  expect(lesoesBox && pesoBox).toBeTruthy();
-  expect(Math.abs(lesoesBox!.x - pesoBox!.x)).toBeLessThan(2);
-  expect(lesoesBox!.width).toBeGreaterThan(pesoBox!.width * 1.4);
+  expect(cuidadosBox && pesoBox).toBeTruthy();
+  expect(Math.abs(cuidadosBox!.x - pesoBox!.x)).toBeLessThan(2);
+  expect(cuidadosBox!.width).toBeGreaterThan(pesoBox!.width * 1.4);
   expect(errosDaPagina).toEqual([]);
 });
 

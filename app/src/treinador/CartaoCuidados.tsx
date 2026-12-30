@@ -1,201 +1,271 @@
-import { Ellipsis, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import {
+  Baby, Ban, Bandage, CircleCheck, Ellipsis, Flower2, HeartPulse, MilkOff, Pencil, Pill, Plus, Scissors, Trash2, WheatOff, Zap, type LucideIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { excluirLesao, listarLesoes } from '../api/rotas';
-import type { Lesao } from '../api/tipos';
+import { excluirCuidado, listarCuidados, resolverCuidado } from '../api/rotas';
+import type { Cuidado, TipoDeCuidado } from '../api/tipos';
+import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import {
-  contagemDeLesoes, lesoesNaOrdem, observacaoLonga, periodoDaLesao, RECUPERADAS_VISIVEIS, seloDaLesao,
-} from '../dominio/fichaDados';
-import { SEM_DADO } from '../dominio/formatos';
+  analisarCuidado, contagemDeCuidados, cuidadosNaOrdem, formularioDoCuidado, nivelEfetivo, periodoDoCuidado, rotuloDoAlergeno, rotuloDoTipo,
+  seloDaSituacao, seloDoNivel, textoDaRegiao, tituloDoCuidado,
+} from '../dominio/cuidados';
+import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
+import { observacaoLonga } from '../dominio/fichaDados';
+import { dataParaTela, SEM_DADO } from '../dominio/formatos';
 import { useSessao } from '../sessao/SessaoProvider';
+import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
+import { AtalhoDeData } from '../ui/AtalhoDeData';
+import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
+import { CampoData } from '../ui/Campos';
 import { Cartao } from '../ui/Cartao';
+import { Divisor } from '../ui/Divisor';
 import { Esqueleto } from '../ui/Esqueleto';
-import { MensagemErro } from '../ui/Estados';
+import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { IconeBotao } from '../ui/IconeBotao';
+import { ValorEmTexto } from '../ui/ListaDeDados';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
+import { SecaoRecolhivel } from '../ui/SecaoRecolhivel';
 import { Selo } from '../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
-import { ValorEmTexto } from '../ui/ListaDeDados';
 import { Texto } from '../ui/Texto';
+import { FolhaCuidado } from './FolhaCuidado';
 import { FolhaDeAcoes } from './FolhaDeAcoes';
-import { FolhaLesao } from './FolhaLesao';
+import { LiberacoesMedicas } from './LiberacoesMedicas';
 import { useCarregarDaFicha } from './cacheDaFicha';
 
-/** As lesões do aluno, buscadas uma vez pela aba (as ativas do topo, no celular, e o histórico usam a mesma carga). */
-export function useLesoes(alunoId: string | null) {
-  return useCarregarDaFicha(alunoId ? `lesoes:${alunoId}` : null, (chave) => listarLesoes(chave.slice('lesoes:'.length)));
-}
-type CargaDasLesoes = ReturnType<typeof useLesoes>;
+const ICONE_DO_TIPO: Record<TipoDeCuidado, LucideIcon> = {
+  ALERGIA_ALIMENTAR: WheatOff, INTOLERANCIA: MilkOff, OUTRA_ALERGIA: Flower2, LESAO: Bandage, DOR: Zap, CONDICAO_DE_SAUDE: HeartPulse,
+  CIRURGIA: Scissors, MEDICAMENTO: Pill, GESTACAO_E_POS_PARTO: Baby, OUTRA_RESTRICAO: Ban,
+};
+
+/** O que está aberto por cima do cartão. `noNivel`: a folha já abre no Nível ("Definir nível"). */
+type Aberto =
+  | { tipo: 'folha'; cuidado: Cuidado | null; noNivel?: boolean }
+  | { tipo: 'resolver'; cuidado: Cuidado }
+  | { tipo: 'excluir'; cuidado: Cuidado };
 
 /**
- * Histórico de lesões do aluno (dado sensível: só na tela, nunca em log; o sistema só guarda e mostra). Ficha › Dados
- * (23/11): cabeçalho com a contagem ("1 ativa · 3 no total") e "Registrar lesão"; tabela com Região, O que é (e os
- * cuidados no treino), Período, Situação e ⋯ (Editar, Excluir lesão com confirmação). As ativas vêm primeiro, tingidas de
- * `atencao` pela `tingida` da `ui/Tabela` (fundo liso `forte` e fio na cor, texto em `texto`); as recuperadas depois, neutras,
- * 5 à vista e "Ver todas". `parte`: `tudo` (PC); no celular as ativas sobem para o topo da aba (`ativas`, "Lesões ativas") e
- * o histórico embaixo fica com as recuperadas (`recuperadas`), para nenhuma aparecer duas vezes.
+ * Cuidados de saúde do aluno (`docs/planos/cuidados-de-saude.md`, A1; no lugar do Histórico de lesões): dado sensível, só na
+ * tela. "Falta confirmar" vem primeiro, na linha tingida de âmbar; depois os ativos, pela ordem de `cuidadosNaOrdem`; os
+ * resolvidos ficam em "Resolvidos (n)", fechado. Embaixo, no mesmo cartão, as liberações médicas (`LiberacoesMedicas`), que
+ * buscam e falham à parte. O app só guarda e mostra: não conclui nem sugere conduta.
  */
-export function CartaoLesoes({ alunoId, carga, parte = 'tudo', esticar }: {
-  alunoId: string; carga: CargaDasLesoes; parte?: 'tudo' | 'ativas' | 'recuperadas';
+export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
+  alunoId: string;
+  /** Aluno anonimizado: a API recusa gravar, então fica só a leitura. */
+  anonimizado: boolean;
   /** Último cartão de uma coluna da aba Dados: cresce até a base da linha (`pecaQueEstica`, 09/12). */
   esticar?: boolean;
 }) {
   const { pode } = useSessao();
-  const podeAlterar = pode('ALUNO_SENSIVEL_ALTERAR');
-  const { dados, erro, carregando, recarregar } = carga;
-  const [editando, setEditando] = useState<Lesao | 'nova' | null>(null);
-  const [excluir, setExcluir] = useState<Lesao | null>(null);
+  const { avisar } = useAviso();
+  const podeAlterar = pode('ALUNO_SENSIVEL_ALTERAR') && !anonimizado;
+  const { dados, erro, carregando, recarregar } = useCarregarDaFicha(`cuidados:${alunoId}`, () => listarCuidados(alunoId));
+  const [aberto, setAberto] = useState<Aberto | null>(null);
   const [erroExcluir, setErroExcluir] = useState<unknown>(null);
-  const [todas, setTodas] = useState(false);
-  const { ativas, recuperadas } = lesoesNaOrdem(dados ?? []);
+  const { aConfirmar, ativos, resolvidos } = cuidadosNaOrdem(dados ?? []);
+  const contagem = dados ? contagemDeCuidados(dados) : null;
+  const emAberto = [...aConfirmar, ...ativos];
+  const fechar = () => setAberto(null);
+  const pronto = (mensagem: string) => { fechar(); avisar(mensagem, 'sucesso'); recarregar(); };
+  const cadastrar = { rotulo: 'Cadastrar', tipo: 'acao' as const, Icone: Plus, aoTocar: () => setAberto({ tipo: 'folha', cuidado: null }) };
 
-  const confirmarExclusao = () => {
-    const alvo = excluir;
-    setExcluir(null);
-    if (!alvo) return;
-    excluirLesao(alunoId, alvo.id).then(recarregar, (e: unknown) => setErroExcluir(e));
+  const excluir = (c: Cuidado) => {
+    fechar();
+    excluirCuidado(alunoId, c.id).then(() => { avisar('Cuidado excluído.', 'sucesso'); recarregar(); }, (e: unknown) => setErroExcluir(e));
   };
-  const acoesDaLinha = { podeAlterar, aoEditar: setEditando, aoExcluir: (l: Lesao) => { setErroExcluir(null); setExcluir(l); } };
-  const folhas = (
-    <>
-      {editando ? (
-        <FolhaLesao alunoId={alunoId} lesao={editando === 'nova' ? null : editando} aoFechar={() => setEditando(null)}
-          aoSalvar={() => { setEditando(null); recarregar(); }} />
-      ) : null}
-      <PainelConfirmacao
-        visivel={excluir !== null}
-        titulo="Excluir este registro de lesão?"
-        mensagem={excluir ? excluir.regiao : undefined}
-        rotuloConfirmar="Excluir lesão"
-        perigo
-        aoConfirmar={confirmarExclusao}
-        aoCancelar={() => setExcluir(null)}
-      />
-    </>
-  );
+  const acoes: AcoesDaLinha = {
+    podeAlterar,
+    aoEditar: (cuidado, noNivel) => setAberto({ tipo: 'folha', cuidado, noNivel }),
+    aoResolver: (cuidado) => setAberto({ tipo: 'resolver', cuidado }),
+    aoExcluir: (cuidado) => { setErroExcluir(null); setAberto({ tipo: 'excluir', cuidado }); },
+  };
 
-  // No topo da aba (celular): só com ativas; carregando, erro e vazio ficam com o histórico, embaixo.
-  if (parte === 'ativas') {
-    if (ativas.length === 0) return null;
-    return (
-      <Cartao titulo="Lesões ativas">
-        {erroExcluir ? <MensagemErro texto={textoDoErro(erroExcluir)} /> : null}
-        <TabelaDeLesoes ativas={ativas} recuperadas={[]} {...acoesDaLinha} />
-        {folhas}
-      </Cartao>
-    );
-  }
-
-  const mostrarAtivas = parte === 'tudo' ? ativas : [];
-  const recuperadasVisiveis = todas ? recuperadas : recuperadas.slice(0, RECUPERADAS_VISIVEIS);
-  const contagem = dados ? contagemDeLesoes(dados) : null;
   return (
-    <Cartao titulo="Histórico de lesões" descricao={contagem ?? undefined} style={esticar ? estilos.esticar : undefined}
-      acoes={podeAlterar ? <Botao rotulo="Registrar lesão" tipo="acao" Icone={Plus} aoTocar={() => setEditando('nova')} /> : undefined}>
+    <Cartao titulo="Cuidados de saúde" descricao={contagem ?? undefined} style={esticar ? estilos.esticar : undefined}
+      // No vazio, o Cadastrar é o do próprio estado: um só na tela.
+      acoes={podeAlterar && contagem ? <Botao {...cadastrar} rotuloAcessivel="Cadastrar cuidado de saúde" /> : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {erroExcluir ? <MensagemErro texto={textoDoErro(erroExcluir)} /> : null}
-      {!dados && carregando ? <Esqueleto cartoes={1} texto="Carregando lesões" /> : null}
-      {dados && dados.length === 0 ? <Texto variante="suave">Nenhuma lesão registrada.</Texto> : null}
-      {mostrarAtivas.length + recuperadasVisiveis.length > 0 ? (
-        <TabelaDeLesoes ativas={mostrarAtivas} recuperadas={recuperadasVisiveis} {...acoesDaLinha} />
-      ) : dados && dados.length > 0 ? <Texto variante="suave">Nenhuma lesão recuperada.</Texto> : null}
-      {recuperadas.length > RECUPERADAS_VISIVEIS ? (
-        <View style={estilos.verTodas}>
-          <Botao rotulo={todas ? 'Ver menos' : `Ver todas as recuperadas (${recuperadas.length})`} tipo="fantasma" aoTocar={() => setTodas((v) => !v)} />
-        </View>
+      {!dados && carregando ? <Esqueleto cartoes={1} texto="Carregando cuidados de saúde" /> : null}
+      {dados && !contagem ? (
+        <Vazio titulo="Nenhum cuidado cadastrado" Icone={HeartPulse} acao={podeAlterar ? cadastrar : undefined}
+          texto="Alergias, lesões, dores, medicamentos e outras restrições do aluno ficam aqui, só para a equipe." />
       ) : null}
-      {folhas}
+      {emAberto.length > 0 ? <TabelaDeCuidados rotulo="Cuidados de saúde" cuidados={emAberto} {...acoes} /> : null}
+      {contagem && emAberto.length === 0 ? <Texto variante="suave">Nenhum cuidado ativo.</Texto> : null}
+      {resolvidos.length > 0 ? (
+        <SecaoRecolhivel titulo={`Resolvidos (${resolvidos.length})`}>
+          <TabelaDeCuidados rotulo="Cuidados resolvidos" cuidados={resolvidos} {...acoes} />
+        </SecaoRecolhivel>
+      ) : null}
+      <Divisor />
+      <LiberacoesMedicas alunoId={alunoId} podeAlterar={podeAlterar} />
+      {aberto?.tipo === 'folha' ? (
+        <FolhaCuidado alunoId={alunoId} cuidado={aberto.cuidado} noNivel={aberto.noNivel} aoFechar={fechar}
+          aoRecarregar={() => { fechar(); recarregar(); }} aoSalvar={() => pronto(aberto.cuidado ? 'Cuidado salvo.' : 'Cuidado cadastrado.')} />
+      ) : null}
+      {aberto?.tipo === 'resolver' ? (
+        <PainelResolver alunoId={alunoId} cuidado={aberto.cuidado} aoFechar={fechar} aoResolver={() => pronto('Marcado como resolvido.')} />
+      ) : null}
+      <PainelConfirmacao visivel={aberto?.tipo === 'excluir'} titulo="Excluir este cuidado?" perigo rotuloConfirmar="Excluir cuidado"
+        mensagem={aberto?.tipo === 'excluir' ? `${nomeCompleto(aberto.cuidado)}. O registro sai da ficha e não volta.${aberto.cuidado.situacao === 'RESOLVIDO' ? '' : ' Se já passou, use “Marcar como resolvido”.'}` : undefined}
+        aoConfirmar={() => { if (aberto?.tipo === 'excluir') excluir(aberto.cuidado); }} aoCancelar={fechar} />
     </Cartao>
   );
 }
 
-/**
- * A partir desta largura (medida na própria tabela) as lesões ficam em colunas; abaixo, uma por cartão com os rótulos à vista.
- * 760 (a da Auditoria) e não 800: o Histórico fica embaixo das duas colunas da aba Dados (~928 px em 1280, até 1400 no
- * teto) e na pilha do meio das três; no celular a tabela não cabe e viram cartões, e também em 1280 na coluna única da
- * edição sem o Plano contratado (~580 px, `colunaUnica` de `dominio/colunasDaFicha`).
- */
+/** "Tendinite, Ombro direito": o nome do cuidado onde ele aparece sozinho (menu, confirmação, leitor de tela). */
+function nomeCompleto(c: Cuidado): string {
+  return [tituloDoCuidado(c), textoDaRegiao(c)].filter(Boolean).join(', ');
+}
+
+/** A linha suave embaixo do título: o tipo, a região, o alérgeno ou o grupo (quando o título é outro), a intensidade e a gravidade. */
+function detalheDoCuidado(c: Cuidado): string {
+  const titulo = tituloDoCuidado(c);
+  return [
+    rotuloDoTipo(c.tipo), textoDaRegiao(c), c.codigo ? rotuloDoAlergeno(c.codigo) : c.grupoDoAlimento,
+    c.intensidade === null ? null : `intensidade ${c.intensidade} de 10`, c.gravidadeInformada ? `gravidade informada: ${c.gravidadeInformada}` : null,
+  ].filter((t) => t && t !== titulo).join(' · ');
+}
+
+/** A partir desta largura (medida na própria tabela) os cuidados ficam em colunas; abaixo, um por cartão com os rótulos à vista. */
 const LARGURA_EM_COLUNAS = 760;
 
-interface AcoesDaLinha { podeAlterar: boolean; aoEditar: (l: Lesao) => void; aoExcluir: (l: Lesao) => void }
+interface AcoesDaLinha {
+  podeAlterar: boolean;
+  aoEditar: (c: Cuidado, noNivel?: boolean) => void;
+  aoResolver: (c: Cuidado) => void;
+  aoExcluir: (c: Cuidado) => void;
+}
 
-/**
- * Tabela das lesões na `ui/Tabela` (cabeçalho e colunas quando cabe, cartões empilhados abaixo disso). A ativa é a linha
- * `tingida` da peça: fundo e fio de `atencao`, sem borda própria que dobre a da caixa (24/11, "ficha: tabela com linha tingida").
- */
-function TabelaDeLesoes({ ativas, recuperadas, ...acoes }: { ativas: Lesao[]; recuperadas: Lesao[] } & AcoesDaLinha) {
-  const colunas: ColunaDaTabela<Lesao>[] = [
-    { chave: 'regiao', titulo: 'Região', principal: true, flex: 2, minimo: 120, render: (l) => <Texto variante="subtitulo">{l.regiao}</Texto> },
+function TabelaDeCuidados({ rotulo, cuidados, ...acoes }: { rotulo: string; cuidados: Cuidado[] } & AcoesDaLinha) {
+  const colunas: ColunaDaTabela<Cuidado>[] = [
+    { chave: 'oQue', titulo: 'O que é', principal: true, flex: 5, minimo: 220, render: (c) => <OQueE cuidado={c} /> },
     {
-      chave: 'descricao', titulo: 'O que é', flex: 3, minimo: 160,
-      render: (l) => (
-        <View style={estilos.celula}>
-          <Texto variante={l.descricao ? 'corpo' : 'suave'}>{l.descricao || SEM_DADO}</Texto>
-          {l.observacao ? <Observacao texto={l.observacao} /> : null}
-        </View>
-      ),
+      chave: 'nivel', titulo: 'Nível', largura: 132,
+      render: (c) => {
+        if (c.situacao === 'RESOLVIDO' && !nivelEfetivo(c)) return <Texto variante="suave">{SEM_DADO}</Texto>;
+        const selo = seloDoNivel(c);
+        return !nivelEfetivo(c) && acoes.podeAlterar ? (
+          <View style={estilos.definirNivel}>
+            <Botao rotulo={selo.texto} rotuloAcessivel={`${selo.texto}: ${nomeCompleto(c)}`} tipo="secundario" tamanho="pequeno" aoTocar={() => acoes.aoEditar(c, true)} />
+          </View>
+        ) : <View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} /></View>;
+      },
     },
-    // 232: cabe "01/03/2026 a 15/05/2026" numa linha (Geist Mono).
-    { chave: 'periodo', titulo: 'Período', flex: 2, minimo: 232, render: (l) => <ValorEmTexto texto={periodoDaLesao(l)} numerico /> },
     {
-      chave: 'situacao', titulo: 'Situação', largura: 140,
-      render: (l) => { const selo = seloDaLesao(l.situacao); return <View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} /></View>; },
+      chave: 'situacao', titulo: 'Situação', largura: 148,
+      render: (c) => { const selo = seloDaSituacao(c); return <View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} /></View>; },
     },
-    { chave: 'acoes', titulo: 'Ações', acao: true, largura: 44, render: (l) => <View style={estilos.maisNoTopo}><MaisAcoes lesao={l} {...acoes} /></View> },
+    // 232: cabe "01/03/2026 a 15/05/2026" numa linha.
+    { chave: 'periodo', titulo: 'Período', flex: 2, minimo: 232, render: (c) => <ValorEmTexto texto={periodoDoCuidado(c)} numerico /> },
+    { chave: 'acoes', titulo: 'Ações', acao: true, largura: 44, render: (c) => <View style={estilos.maisNoTopo}><MaisAcoes cuidado={c} {...acoes} /></View> },
   ];
   return (
-    <Tabela rotulo="Lesões" colunas={colunas} linhas={[...ativas, ...recuperadas]} chave={(l) => l.id} larguraMinima={LARGURA_EM_COLUNAS}
-      vao={espaco(2)} alinharLinhas="topo" tingida={(l) => ativas.includes(l)} />
+    <Tabela rotulo={rotulo} colunas={colunas} linhas={cuidados} chave={(c) => c.id} larguraMinima={LARGURA_EM_COLUNAS}
+      vao={espaco(2)} alinharLinhas="topo" tingida={(c) => c.situacao === 'INFORMADO'} />
   );
 }
 
-/** "Cuidados no treino: …" em até duas linhas; a longa ganha "Ver cuidados inteiros" (o leitor de tela sempre ouve o texto todo). */
-function Observacao({ texto }: { texto: string }) {
+/** Ícone do tipo, o título, a linha suave e, quando há, a orientação e a anotação interna. */
+function OQueE({ cuidado: c }: { cuidado: Cuidado }) {
+  const { cores } = useTema();
+  const Icone = ICONE_DO_TIPO[c.tipo];
+  const detalhe = detalheDoCuidado(c);
+  return (
+    <View style={estilos.oQue}>
+      <View style={estilos.icone} aria-hidden><Icone size={18} color={cores.textoSuave} strokeWidth={2} /></View>
+      <View style={estilos.textos}>
+        <Texto variante="subtitulo">{tituloDoCuidado(c)}</Texto>
+        {detalhe ? <Texto variante="suave">{detalhe}</Texto> : null}
+        {c.orientacao ? <Observacao rotulo="Orientação" texto={c.orientacao} /> : null}
+        {c.anotacaoInterna ? <Observacao rotulo="Anotação interna" texto={c.anotacaoInterna} /> : null}
+      </View>
+    </View>
+  );
+}
+
+/** "Orientação: …" em até duas linhas; a longa ganha "Ver inteira" (o leitor de tela sempre ouve o texto todo). */
+function Observacao({ rotulo, texto }: { rotulo: string; texto: string }) {
   const [inteira, setInteira] = useState(false);
   const longa = observacaoLonga(texto);
   return (
     <View style={estilos.observacao}>
-      <Texto variante="pequeno" numberOfLines={longa && !inteira ? 2 : undefined} accessibilityLabel={`Cuidados no treino: ${texto}`}>
-        <Texto variante="pequeno" style={estilos.rotuloDaObservacao}>Cuidados no treino: </Texto>{texto}
+      <Texto variante="pequeno" numberOfLines={longa && !inteira ? 2 : undefined} accessibilityLabel={`${rotulo}: ${texto}`}>
+        <Texto variante="pequeno" style={estilos.rotuloDaObservacao}>{rotulo}: </Texto>{texto}
       </Texto>
       {longa ? (
         <View style={estilos.verObservacao}>
-          <Botao rotulo={inteira ? 'Ver menos' : 'Ver cuidados inteiros'} tipo="fantasma" aoTocar={() => setInteira((v) => !v)} />
+          <Botao rotulo={inteira ? 'Ver menos' : 'Ver inteira'} rotuloAcessivel={`${inteira ? 'Ver menos' : 'Ver inteira'}: ${rotulo.toLowerCase()}`} tipo="fantasma"
+            aoTocar={() => setInteira((v) => !v)} />
         </View>
       ) : null}
     </View>
   );
 }
 
-/** ⋯ da lesão (Editar, Excluir lesão), só com `ALUNO_SENSIVEL_ALTERAR`. No celular, o que abre depois espera o menu fechar. */
-function MaisAcoes({ lesao, podeAlterar, aoEditar, aoExcluir }: { lesao: Lesao } & AcoesDaLinha) {
+/** ⋯ do cuidado, só com `ALUNO_SENSIVEL_ALTERAR`. No celular, o que abre depois espera o menu fechar. */
+function MaisAcoes({ cuidado, podeAlterar, aoEditar, aoResolver, aoExcluir }: { cuidado: Cuidado } & AcoesDaLinha) {
   const [menu, setMenu] = useState(false);
   if (!podeAlterar) return null;
   const depois = (f: () => void) => (Platform.OS === 'web' ? f() : setTimeout(f, 350));
+  const nome = nomeCompleto(cuidado);
   return (
     <>
-      <IconeBotao Icone={Ellipsis} rotulo={`Mais ações da lesão em ${lesao.regiao}`} aoTocar={() => setMenu(true)} />
+      <IconeBotao Icone={Ellipsis} rotulo={`Mais ações: ${nome}`} aoTocar={() => setMenu(true)} />
       {menu ? (
-        <FolhaDeAcoes titulo={lesao.regiao} aoFechar={() => setMenu(false)} acoes={[
-          { rotulo: 'Editar', Icone: Pencil, aoTocar: () => depois(() => aoEditar(lesao)) },
-          { rotulo: 'Excluir lesão', Icone: Trash2, perigo: true, aoTocar: () => depois(() => aoExcluir(lesao)) },
+        <FolhaDeAcoes titulo={nome} aoFechar={() => setMenu(false)} acoes={[
+          cuidado.situacao === 'INFORMADO'
+            ? { rotulo: 'Conferir e confirmar', detalhe: 'Abre o cadastro; salvar confirma', Icone: Pencil, aoTocar: () => depois(() => aoEditar(cuidado)) }
+            : { rotulo: 'Editar', Icone: Pencil, aoTocar: () => depois(() => aoEditar(cuidado)) },
+          cuidado.situacao !== 'RESOLVIDO' && { rotulo: 'Marcar como resolvido', Icone: CircleCheck, aoTocar: () => depois(() => aoResolver(cuidado)) },
+          { rotulo: 'Excluir cuidado', Icone: Trash2, perigo: true, aoTocar: () => depois(() => aoExcluir(cuidado)) },
         ]} />
       ) : null}
     </>
   );
 }
 
+/** "Marcar como resolvido": só pergunta o fim (sugere o já gravado ou hoje; apagado, fica sem fim). O erro aparece aqui dentro. */
+function PainelResolver({ alunoId, cuidado, aoFechar, aoResolver }: { alunoId: string; cuidado: Cuidado; aoFechar: () => void; aoResolver: () => void }) {
+  const hoje = () => dataParaTela(hojeEmBrasilia());
+  const [fim, setFim] = useState(() => dataParaTela(cuidado.fim) || hoje());
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<unknown>(null);
+  const lido = dataDaTelaNaFaixa(fim, 'REGISTRO');
+  const { erroDoFim } = analisarCuidado({ ...formularioDoCuidado(cuidado), fim });
+  const resolver = () => {
+    if (lido === undefined || erroDoFim) return;
+    setEnviando(true);
+    setErro(null);
+    resolverCuidado(alunoId, cuidado.id, { fim: lido, versao: cuidado.versao }).then(aoResolver, (e: unknown) => { setEnviando(false); setErro(e); });
+  };
+  return (
+    <PainelConfirmacao visivel titulo="Marcar como resolvido?" mensagem={`${nomeCompleto(cuidado)} passa para “Resolvidos”.`} rotuloConfirmar="Marcar como resolvido"
+      carregando={enviando} desabilitado={lido === undefined || !!erroDoFim} motivo="Corrija a data de fim" aoConfirmar={resolver} aoCancelar={aoFechar}>
+      <CampoData rotulo="Fim (opcional)" nome="Fim do cuidado" regra="REGISTRO" valor={fim} aoMudar={setFim} erro={erroDoFim}
+        acaoExtra={<AtalhoDeData rotulo="Usar hoje" rotuloAcessivel="Usar hoje no Fim" aoTocar={() => setFim(hoje())} />} />
+      {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+    </PainelConfirmacao>
+  );
+}
+
 const estilos = StyleSheet.create({
-  verTodas: { flexDirection: 'row' },
   esticar: { flexGrow: 1 },
   // O ⋯ (44) no meio da primeira linha de texto (22), como o selo, e não no meio da linha de duas alturas.
-  maisNoTopo: { marginVertical: -(ALVO_TOQUE - 22) / 2 },
-  celula: { gap: espaco(0.5), alignItems: 'flex-start' },
+  maisNoTopo: { marginVertical: -(ALVO_TOQUE - 22) / 2, alignSelf: 'flex-start' },
+  oQue: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
+  icone: { height: 22, justifyContent: 'center' },
+  textos: { flex: 1, minWidth: 0, gap: espaco(0.25) },
   selo: { flexDirection: 'row' },
+  // O botão (44) fica na linha do título; embaixo sobra um respiro para não encostar no selo da Situação no cartão do celular.
+  definirNivel: { flexDirection: 'row', marginTop: -(ALVO_TOQUE - 22) / 2, marginBottom: -espaco(0.5) },
   observacao: { gap: espaco(0.25), alignItems: 'flex-start' },
   rotuloDaObservacao: { fontFamily: fontes.semi },
   verObservacao: { marginLeft: -espaco(1.5) },

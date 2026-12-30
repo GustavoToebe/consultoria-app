@@ -38,6 +38,7 @@ import { periodoInicial, SeletorDePeriodo } from '../../../treinador/evolucao/Se
 import { CartaoEsforcoEDuracao } from '../../../treinador/treinoConcluido/CartaoEsforcoEDuracao';
 import { CartaoPastas, useRenovarPasta } from '../../../treinador/CartaoPastas';
 import { CartaoAnamnese } from '../../../treinador/anamnese/CartaoAnamnese';
+import { CartaoCuidados } from '../../../treinador/CartaoCuidados';
 import { BlocosDaFicha, type ColunaDaFicha } from '../../../treinador/BlocosDaFicha';
 import { CartaoPlanoContratado } from '../../../treinador/financeiro/CartaoPlanoContratado';
 import { CartaoContratos } from '../../../treinador/contratos/CartaoContratos';
@@ -286,8 +287,8 @@ export default function FichaAluno() {
           pedidoDeGeracao={pedidoDeContrato} contratoInicialId={contratoPedido ?? null} />;
       case 'anamnese':
         return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} esticar={esticar} />;
-      // As lesões são do `BlocosDaFicha`: ele as busca uma vez e põe as ativas no topo quando a aba fica numa coluna.
-      case 'lesoes': return null;
+      case 'cuidados':
+        return <CartaoCuidados alunoId={a.id} anonimizado={a.anonimizado} esticar={esticar} />;
     }
   };
 
@@ -301,7 +302,7 @@ export default function FichaAluno() {
     }
     const lista = blocosDaAba(aba, contexto);
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
-    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
+    if (aba === 'ficha') return <BlocosDaFicha blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
     const seletor = aba === 'evolucao' ? (
       <View style={estilos.topoDaEvolucao}>
         <View style={estilos.periodo}><SeletorDePeriodo valor={periodoDaAba} aoMudar={(p) => setPeriodoDaAba({ ...p, mexeu: true })} /></View>

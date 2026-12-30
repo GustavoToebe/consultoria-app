@@ -156,7 +156,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12, `treinador/preCarregarDaFicha`): listas vazias
     // nos testes que abrem uma aba só e não conferem as outras.
     'GET /alunos/{id}/anamneses': { corpo: [] },
-    'GET /alunos/{id}/lesoes': { corpo: [] },
+    'GET /alunos/{id}/cuidados': { corpo: [] },
+    'GET /alunos/{id}/liberacoes-medicas': { corpo: { arquivoHabilitado: true, liberacoes: [] } },
     'GET /alunos/{id}/avaliacoes-fisicas': { corpo: [] },
     'GET /alunos/{id}/pesos': { corpo: [] },
     'GET /alunos/{id}/fotos': { corpo: [] },

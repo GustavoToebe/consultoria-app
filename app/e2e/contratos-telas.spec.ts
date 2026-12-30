@@ -55,7 +55,7 @@ async function abrirFicha(page: Page, largura: number, contratos: ContratoResumo
     'GET /responsaveis': { corpo: [] },
     'GET /questionarios/opcoes': { corpo: [] },
     [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
-    [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ID}/contratos`]: { corpo: contratos },
     'GET /contratos/modelos': { corpo: [] },
     'GET /contratos/{id}': (p, r) => json(r, detalheDe(contratos.find((c) => c.id === p.caminho.split('/').at(-1))!)),

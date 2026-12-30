@@ -33,7 +33,7 @@ export type BlocoDaFicha =
   | 'pastas'
   | 'frequencia' | 'agua' | 'treinosConcluidos' | 'cardio' | 'recordesDaSemana' | 'trocasDeExercicio' | 'evolucaoDasRespostas'
   | 'peso' | 'avaliacaoFisica' | 'fotos' | 'progresso' | 'exames'
-  | 'dadosDoAluno' | 'acessoAoApp' | 'prazoDeAcesso' | 'planoContratado' | 'contratos' | 'anamnese' | 'lesoes';
+  | 'dadosDoAluno' | 'acessoAoApp' | 'prazoDeAcesso' | 'planoContratado' | 'contratos' | 'anamnese' | 'cuidados';
 
 /**
  * Cada bloco, a aba onde fica e a condição que a ficha usa hoje para mostrá-lo (a API autoriza de novo). `dadosDoAluno`
@@ -66,7 +66,7 @@ const BLOCOS: readonly { bloco: BlocoDaFicha; aba: AbaDaFicha; visivel: (c: Cont
   { bloco: 'planoContratado', aba: 'ficha', visivel: (c) => c.pagamentosHabilitados && c.pode('FINANCEIRO_LER') },
   { bloco: 'contratos', aba: 'contratos', visivel: (c) => c.contratosHabilitados === true && c.pode('CONTRATO_LER') },
   { bloco: 'anamnese', aba: 'ficha', visivel: (c) => c.pode('ANAMNESE_LER') && c.pode('ALUNO_SENSIVEL_LER') },
-  { bloco: 'lesoes', aba: 'ficha', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
+  { bloco: 'cuidados', aba: 'ficha', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
 ];
 
 export const blocoVisivel = (bloco: BlocoDaFicha, contexto: ContextoDaFicha): boolean =>

@@ -5,7 +5,6 @@ import { abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, 
 import type { BlocoDaFicha } from '../dominio/fichaDoAluno';
 import { espaco, LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
 import { useFaixaMedidaDaTela } from '../ui/Tela';
-import { CartaoLesoes, useLesoes } from './CartaoLesoes';
 
 /**
  * Uma coluna da aba: as seções dos Dados que a abrem (postas pelo `DadosDoAluno`) e os blocos que vêm depois; `teto`, a largura
@@ -26,15 +25,15 @@ const VAO = espaco(3);
  * `docs/planos/ficha-dados-colunas-independentes.md` e `tela-larga-revisao-2.md`). A partir da faixa `normal` da `Tela`
  * (`useFaixaDaTela`, 4.10): duas colunas independentes, 3 para 2, cada uma uma pilha com o mesmo vão: Identificação ›
  * Contato e endereço › Redes sociais (sempre, 01/12) › Plano contratado à esquerda; Configuração do acompanhamento › Objetivo e observações › Acesso ao app ›
- * Prazo de acesso (24/12) à direita; e a Anamnese e o Histórico de lesões embaixo das duas, na largura delas (`abaixoDasColunas`). Com a largura medida da aba (`largura`, a do cabeçalho da ficha) para
- * três colunas (2560 e 3440 com o menu aberto), três pilhas: Identificação › Contato › Redes › Objetivo; Plano › Lesões;
+ * Prazo de acesso (24/12) à direita; e a Anamnese e os Cuidados de saúde embaixo das duas, na largura delas (`abaixoDasColunas`). Com a largura medida da aba (`largura`, a do cabeçalho da ficha) para
+ * três colunas (2560 e 3440 com o menu aberto), três pilhas: Identificação › Contato › Redes › Objetivo; Plano › Cuidados de saúde;
  * Acompanhamento › Acesso › Prazo, com a Anamnese embaixo das três (15/12). As seções são do `DadosDoAluno`, que recebe as colunas (`colunas`). Numa coluna (faixa
- * `compacta`): os Dados e, depois, Lesões ativas › Plano › Acesso › Prazo › Anamnese › Histórico (as recuperadas). Só aparece o que
- * `blocos` traz (`blocosDaAba`); as lesões são buscadas uma vez aqui e repartidas. Em duas colunas com a esquerda vazia (na
- * edição, sem o Plano contratado), uma coluna só, com o Histórico, na largura que a esquerda teria (`colunaUnica`, 24/11).
+ * `compacta`): os Dados e, depois, Cuidados de saúde › Plano › Acesso › Prazo › Anamnese. Só aparece o que
+ * `blocos` traz (`blocosDaAba`). Em duas colunas com a esquerda vazia (na
+ * edição, sem o Plano contratado), uma coluna só, com os Cuidados de saúde, na largura que a esquerda teria (`colunaUnica`, 24/11).
  */
-export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
-  alunoId: string; blocos: readonly BlocoDaFicha[];
+export function BlocosDaFicha({ blocos, largura, editando, bloco }: {
+  blocos: readonly BlocoDaFicha[];
   /** A ficha está editando os Dados: as seções saem das colunas (o formulário fica em cima). */
   editando: boolean;
   /** Largura medida da aba: decide entre duas e três colunas. */
@@ -47,7 +46,6 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
 }) {
   const faixa = useFaixaMedidaDaTela();
   const tem = (b: BlocoDaFicha) => blocos.includes(b);
-  const lesoes = useLesoes(tem('lesoes') ? alunoId : null);
   // Sem a medida da `Tela`, espera: montar numa coluna e remontar em duas buscaria tudo de novo.
   if (!faixa) return null;
   const arranjo = colunasDaAbaDados(faixa, largura, VAO, blocos);
@@ -57,7 +55,7 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const emLinha = formularioEmLinha(arranjo, Math.min(largura, maximo ?? largura), VAO);
   // Editando em três colunas, a das seções some (o formulário fica em cima) e as duas que sobram dividem a aba toda, sem teto.
   const teto = arranjo?.length === 3 ? (editando ? undefined : LARGURA_EDITOR_DE_CAMPOS) : colunaUnica(arranjo, editando) ? tetoDaColunaUnica(Math.min(largura, maximo ?? largura), VAO) : undefined;
-  // Sem embrulho em volta do bloco: um que não desenha nada (as lesões fora do `CartaoLesoes`) não ocupa um vão da pilha.
+  // Sem embrulho em volta do bloco: um que não desenha nada não ocupa um vão da pilha.
   const colunas = arranjo?.map((c, i) => {
     // Com os Dados (texto B, 15/12; na edição também, 15/12) a sobra fica no fim da coluna; só o bloco sozinho nela estica
     // (na edição as seções não estão na coluna: o formulário fica em cima).
@@ -65,27 +63,21 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
       : (editando ? 0 : c.secoes.length) === 0 && c.blocos.length === 1 ? c.blocos[0] : null;
     return {
       secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEmLinha: emLinha, arranjo: c,
-      blocos: c.blocos.map((b) => (b === 'lesoes'
-        ? <CartaoLesoes key={b} alunoId={alunoId} carga={lesoes} parte="tudo" esticar={b === estica} />
-        : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),
+      blocos: c.blocos.map((b) => <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>),
     };
   });
   return (
     // Em duas colunas (normal e larga) a aba ocupa a largura do conteúdo (D1, 25/11); em três, cada coluna para no editor de
-    // campos; com a coluna única, ela e o Histórico (o formulário de edição tem a mesma largura da leitura, 25/11).
+    // campos; com a coluna única, ela e os Cuidados de saúde (o formulário de edição tem a mesma largura da leitura, 25/11).
     <View style={[estilos.aba, { maxWidth: maximo }]}>
       {tem('dadosDoAluno') ? bloco('dadosDoAluno', colunas) : colunas ? <ColunasDaFicha colunas={colunas.map((c) => ({ conteudo: c.blocos, proporcao: c.proporcao, teto: c.teto }))} /> : null}
-      {/* Embaixo das colunas, na largura delas somada (ou na da coluna única): a Anamnese (15/12) e, em duas colunas, o
-          Histórico de lesões (24/11; em três, ele fica no meio, e a Anamnese ocupa as três, sem o teto de cada coluna). O embrulho fica sempre (a parte "tudo" sempre desenha), para
+      {/* Embaixo das colunas, na largura delas somada (ou na da coluna única): a Anamnese (15/12) e, em duas colunas, os
+          Cuidados de saúde (em três, eles ficam no meio, e a Anamnese ocupa as três, sem o teto de cada coluna). O embrulho fica sempre, para
           não remontar ao entrar na edição. */}
       {abaixoDasColunas(arranjo, blocos).map((b) => (
-        <View key={b} style={{ maxWidth: arranjo?.length === 3 ? undefined : teto }}>{b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /> : bloco(b)}</View>
+        <View key={b} style={{ maxWidth: arranjo?.length === 3 ? undefined : teto }}>{bloco(b)}</View>
       ))}
-      {!colunas ? ordemNumaColuna(blocos).map((p) => (
-        p === 'lesoesAtivas' ? <CartaoLesoes key={p} alunoId={alunoId} carga={lesoes} parte="ativas" />
-          : p === 'lesoesRecuperadas' ? <CartaoLesoes key={p} alunoId={alunoId} carga={lesoes} parte="recuperadas" />
-            : <Fragment key={p}>{bloco(p)}</Fragment>
-      )) : null}
+      {!colunas ? ordemNumaColuna(blocos).map((b) => <Fragment key={b}>{bloco(b)}</Fragment>) : null}
     </View>
   );
 }
