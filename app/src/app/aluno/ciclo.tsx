@@ -290,3 +290,4 @@ const estilos = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   chip: { paddingHorizontal: espaco(1.5), borderRadius: 8, justifyContent: 'center' },
 });
+// prova

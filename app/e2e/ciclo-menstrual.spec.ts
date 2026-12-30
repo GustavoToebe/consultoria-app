@@ -614,3 +614,4 @@ test('ficha: outro sexo não mostra nada do ciclo', async ({ page }) => {
   await expect(page.getByLabel(/^Ciclo menstrual: /)).toHaveCount(0);
   await expect(page.getByText('A aluna não compartilha o ciclo')).toHaveCount(0);
 });
+test('prova: falha de propósito', () => { expect(1).toBe(2); });
