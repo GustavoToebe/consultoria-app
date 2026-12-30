@@ -10,7 +10,7 @@
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
  */
 import { pesoDoInventarioValido } from './cargasPossiveis';
-import { regiaoDoPonto } from './perfilDeResistencia';
+import { mesmoPonto, NOMES_INICIAIS_DA_DIVISAO } from './perfilDeResistencia';
 import { CARGA_MAXIMA_KG, numeroDaCarga, textoDaCarga, unidadeColada, type UnidadeDeCarga } from './unidadeDeCarga';
 
 export interface AjusteDoAparelho {
@@ -158,7 +158,8 @@ export function textoDosLados(m: MontagemDoAparelho, unidade: UnidadeDeCarga = '
   const e = subtotalDoLado(m.esquerdo);
   const d = subtotalDoLado(m.direito);
   // "Suporte 1" não diz nada: só os nomes dos três pontos entram.
-  const pontos = (lado: readonly SuporteDeAnilhas[]) => (lado.every((s) => regiaoDoPonto(s.nome)) ? ` (${textoDosPontos(lado, unidade)})` : '');
+  // shortcut: a montagem não guarda a posição, então com ponto renomeado este texto (série, histórico e "Ver treino") traz só o total do lado; guardar a posição no suporte se fizer falta.
+  const pontos = (lado: readonly SuporteDeAnilhas[]) => (lado.every((s) => NOMES_INICIAIS_DA_DIVISAO.some((n) => mesmoPonto(n, s.nome))) ? ` (${textoDosPontos(lado, unidade)})` : '');
   if (e != null && d != null) {
     const [de, dd] = [pontos(m.esquerdo), pontos(m.direito)];
     return e === d && de === dd ? `${textoDaCarga(e, unidade)} por lado${de}` : `esquerdo ${textoDaCarga(e, unidade)}${de}, direito ${textoDaCarga(d, unidade)}${dd}`;

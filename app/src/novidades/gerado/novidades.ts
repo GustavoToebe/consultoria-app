@@ -299,7 +299,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": null,
     "video": null,
     "capitulos": [],
-    "resumo": "Na máquina com três pontos de anilha, peça a porcentagem em cima, no meio e embaixo, com um desenho e três atalhos. Dá para pedir também a posição da alavanca e deixar um recado. O aluno lança o peso de cada ponto e o app soma.",
+    "resumo": "Na máquina com três pontos de anilha, peça a porcentagem em cima, no meio e embaixo, com um desenho e três atalhos. Os pontos podem ser renomeados. Dá para pedir também a posição da alavanca e deixar um recado. O aluno lança o peso de cada ponto e o app soma.",
     "corpo": "",
     "prs": [
       588

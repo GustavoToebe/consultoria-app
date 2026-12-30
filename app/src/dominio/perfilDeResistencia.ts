@@ -8,8 +8,8 @@ import type { ExercicioPlano, PerfilPrescrito, PontoDaDivisao, Serie } from '../
  */
 
 /**
- * Os três pontos de anilha da máquina, de cima para baixo. O formato aceita qualquer nome curto: os escritos na máquina entram
- * quando a foto dela chegar.
+ * Os três pontos de anilha da máquina, de cima para baixo, com os nomes iniciais. O treinador renomeia; a parte do movimento é da
+ * posição, não do nome (`regiaoDaPosicao`).
  */
 export const NOMES_INICIAIS_DA_DIVISAO = ['Em cima', 'No meio', 'Embaixo'] as const;
 export type RegiaoDoMovimento = 'COMECO' | 'MEIO' | 'FINAL';
@@ -37,21 +37,20 @@ export function divisaoVazia(): PontoDaDivisao[] {
   return NOMES_INICIAIS_DA_DIVISAO.map((nome) => ({ nome, percentual: null }));
 }
 
-/** Em que parte do movimento o ponto pesa mais; só se sabe dos três pontos iniciais (outro nome: nulo, sem legenda nem desenho). */
-export function regiaoDoPonto(nome: string): RegiaoDoMovimento | null {
-  const i = NOMES_INICIAIS_DA_DIVISAO.findIndex((n) => mesmoPonto(n, nome));
-  return REGIOES[i] ?? null;
-}
+/** Em que parte do movimento o ponto `i` (de cima para baixo) pesa mais; só se sabe com três pontos (senão nulo). */
+export const regiaoDaPosicao = (i: number, quantos: number): RegiaoDoMovimento | null => (quantos === REGIOES.length ? REGIOES[i] ?? null : null);
 
-/** O desenho e a explicação de onde pesa mais só existem para os três pontos conhecidos, na ordem deles. */
-export const temDesenho = (divisao: readonly PontoDaDivisao[]): boolean => divisao.map((p) => regiaoDoPonto(p.nome)).join() === REGIOES.join();
+/** O desenho e a explicação de onde pesa mais são da máquina de três pontos, quaisquer que sejam os nomes. */
+export const temDesenho = (divisao: readonly PontoDaDivisao[]): boolean => divisao.length === REGIOES.length;
 
 /** O mesmo ponto, sem diferença de maiúscula nem de espaço nas pontas (a validação já recusa nome repetido assim). */
 export const mesmoPonto = (a: string, b: string): boolean => a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
 
-/** A divisão do atalho: tudo no ponto da região, zero nos outros. */
-export const divisaoPronta = (regiao: RegiaoDoMovimento): PontoDaDivisao[] =>
-  NOMES_INICIAIS_DA_DIVISAO.map((nome) => ({ nome, percentual: regiaoDoPonto(nome) === regiao ? 100 : 0 }));
+/** A divisão do atalho: tudo no ponto da posição, zero nos outros. Mantém os nomes de `atual`, se ela tem os três pontos. */
+export const divisaoPronta = (regiao: RegiaoDoMovimento, atual?: readonly PontoDaDivisao[] | null): PontoDaDivisao[] => {
+  const nomes = atual?.length === REGIOES.length ? atual.map((p) => p.nome) : NOMES_INICIAIS_DA_DIVISAO;
+  return nomes.map((nome, i) => ({ nome, percentual: REGIOES[i] === regiao ? 100 : 0 }));
+};
 
 /** Soma dos percentuais; ponto sem número conta zero. */
 export function somaDaDivisao(divisao: readonly PontoDaDivisao[]): number {
@@ -154,6 +153,8 @@ export function errosDoPerfil(perfil: PerfilPrescrito | null | undefined): Recor
       const nome = ponto.nome?.trim().toLowerCase();
       if (!nome) p[`divisao[${i}].nome`] = 'Dê um nome ao ponto.';
       else if (ponto.nome.length > NOME_DO_PONTO_MAXIMO) p[`divisao[${i}].nome`] = `Nome do ponto com no máximo ${NOME_DO_PONTO_MAXIMO} caracteres.`;
+      // O nome vira o do suporte na montagem do aluno, que o servidor recusa com caractere de controle.
+      else if (/\p{Cc}/u.test(ponto.nome)) p[`divisao[${i}].nome`] = 'Nome do ponto com caractere inválido.';
       else if (nomes.has(nome)) p[`divisao[${i}].nome`] = 'Nome de ponto repetido.';
       else nomes.add(nome);
       const pc = ponto.percentual;

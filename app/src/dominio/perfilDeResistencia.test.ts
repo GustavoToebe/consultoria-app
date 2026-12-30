@@ -7,7 +7,7 @@ import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { herdarDoDeCima, motivosAvancados } from './modoSimples';
 import { obsDoExercicio, seriesDoPdf } from '../pdf/pdfTreino';
 import {
-  alcanceDoPerfil, comPerfil, comPerfilNasSeries, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, limparPerfil, linhaDoPerfilDoExercicio, linhaDoPerfilNaSerie, pedidoParaOAluno, perfilDaSerie, PERFIS_PRONTOS, regiaoDoPonto, resumoDoPerfilDoExercicio,
+  alcanceDoPerfil, comPerfil, comPerfilNasSeries, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, limparPerfil, linhaDoPerfilDoExercicio, linhaDoPerfilNaSerie, pedidoParaOAluno, perfilDaSerie, PERFIS_PRONTOS, regiaoDaPosicao, resumoDoPerfilDoExercicio,
   semPerfilDoExercicio, temDesenho, textoDoPerfil,
 } from './perfilDeResistencia';
 import { trocarEmTodasAsSessoes } from './trocarEmTodasAsSessoes';
@@ -34,12 +34,17 @@ describe('perfil de resistência prescrito', () => {
     expect(textoDoPerfil({ divisao: divisaoVazia() })).toBeNull();
   });
 
-  it('cada atalho põe 100% num ponto; o nome do ponto diz a parte do movimento', () => {
+  it('cada atalho põe 100% num ponto; a posição do ponto diz a parte do movimento', () => {
     expect(PERFIS_PRONTOS.map((p) => [p.nome, textoDoPerfil({ divisao: divisaoPronta(p.regiao) })])).toEqual([
       ['Descendente', '100% em cima'], ['U invertido', '100% no meio'], ['Ascendente', '100% embaixo'],
     ]);
     expect(PERFIS_PRONTOS.every((p) => !Object.keys(errosDoPerfil({ divisao: divisaoPronta(p.regiao) })).length)).toBe(true);
-    expect([' em CIMA ', 'No meio', 'Embaixo', 'Suporte 1'].map(regiaoDoPonto)).toEqual(['COMECO', 'MEIO', 'FINAL', null]);
+    expect([0, 1, 2].map((i) => regiaoDaPosicao(i, 3))).toEqual(['COMECO', 'MEIO', 'FINAL']);
+    expect(regiaoDaPosicao(0, 2)).toBeNull();
+    // Renomeados: o atalho vale pela posição e mantém os nomes.
+    const meus = [{ nome: 'Alto' }, { nome: 'Centro' }, { nome: 'Base' }];
+    expect(divisaoPronta('FINAL', meus)).toEqual([{ nome: 'Alto', percentual: 0 }, { nome: 'Centro', percentual: 0 }, { nome: 'Base', percentual: 100 }]);
+    expect(textoDoPerfil({ divisao: divisaoPronta('COMECO', meus) })).toBe('100% alto');
   });
 
   it('resume a divisão sem o ponto em 0% e junta a alavanca', () => {
@@ -49,9 +54,9 @@ describe('perfil de resistência prescrito', () => {
     expect(textoDoPerfil({ recado: 'x' })).toBeNull();
   });
 
-  it('desenho só para os três pontos conhecidos, na ordem deles', () => {
+  it('desenho para a máquina de três pontos, quaisquer que sejam os nomes', () => {
     const d = divisaoPronta('MEIO');
-    expect([temDesenho(d), temDesenho([...d].reverse()), temDesenho(d.slice(1)), temDesenho([{ nome: 'A' }, ...d.slice(1)])]).toEqual([true, false, false, false]);
+    expect([temDesenho(d), temDesenho([...d].reverse()), temDesenho(d.slice(1)), temDesenho([{ nome: 'A' }, ...d.slice(1)])]).toEqual([true, true, false, true]);
   });
 
   it('o que o aluno lê: tudo, ou só a alavanca e o recado quando a divisão já está nos pesos', () => {
@@ -72,6 +77,7 @@ describe('perfil de resistência prescrito', () => {
     expect(Object.keys(errosDoPerfil({ alavanca: ' ' }))).toEqual(['alavanca']);
     expect(Object.keys(errosDoPerfil({ alavanca: 'a'.repeat(21), recado: 'r'.repeat(121) }))).toEqual(['alavanca', 'recado']);
     expect(errosDoPerfil({ divisao: [{ nome: 'n'.repeat(21), percentual: 100 }] })).toHaveProperty(['divisao[0].nome']);
+    expect(errosDoPerfil({ divisao: [{ nome: 'Em\tcima', percentual: 100 }] })).toHaveProperty(['divisao[0].nome']);
     expect(Object.keys(errosDoPerfil({ divisao: Array.from({ length: 7 }, (_, i) => ({ nome: `p${i}`, percentual: 0 })) }))).toEqual(['divisao']);
     expect(problemasDaSerie(serie('s', { perfilDeResistencia: divisao(1, 0, 0) }), false)).toHaveProperty(['perfilDeResistencia.divisao']);
   });

@@ -74,7 +74,7 @@ export function TresPontos({ pesos, textos, nomes, posicao = 'MEIO', rotulo }: {
               <Texto numerico maxFontSizeMultiplier={1} numberOfLines={1} cor={cores.sobreAcao} style={estilos.numero}>{textos[i]}</Texto>
             </View>
           ) : null}
-          {nomes?.[i] ? <Texto maxFontSizeMultiplier={1} numberOfLines={1} style={[estilos.nome, { left: p.x + p.r + espaco(1), top: p.y - 10 }]}>{nomes[i]}</Texto> : null}
+          {nomes?.[i] ? <Texto maxFontSizeMultiplier={1} numberOfLines={2} style={[estilos.nome, { left: p.x + p.r + espaco(1), top: p.y - 10 }]}>{nomes[i]}</Texto> : null}
         </View>
       ))}
     </View>

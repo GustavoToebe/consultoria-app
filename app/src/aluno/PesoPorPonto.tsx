@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 import type { PontoDaDivisao } from '../api/tipos';
 import { comAnilha, pesoDoSuporte, type SuporteDeAnilhas } from '../dominio/aparelho';
 import { PESO_DO_INVENTARIO_MAXIMO_KG } from '../dominio/cargasPossiveis';
-import { regiaoDoPonto, type RegiaoDoMovimento } from '../dominio/perfilDeResistencia';
+import { regiaoDaPosicao, type RegiaoDoMovimento } from '../dominio/perfilDeResistencia';
 import { anilhasDisponiveis, anilhasDoPeso } from '../dominio/pesoPorPonto';
 import { numeroDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
@@ -54,7 +54,9 @@ export function PontosDoLado({ titulo, de, divisao, suportes, apagados, aoMudar,
         const suporte = suportes[i]!;
         const peso = pesoDoSuporte(suporte);
         const nome = p.nome.trim();
-        const regiao = regiaoDoPonto(nome);
+        const regiao = regiaoDaPosicao(i, divisao.length);
+        // Ponto sem número conta zero na soma publicada: aparece como 0%.
+        const doTreinador = p.percentual ?? 0;
         const daCaixa = digitados[i]?.peso === peso ? digitados[i] : undefined;
         const foraDoLimite = !!daCaixa?.valor && peso === 0;
         const estaAberto = aberto === i;
@@ -69,15 +71,15 @@ export function PontosDoLado({ titulo, de, divisao, suportes, apagados, aoMudar,
         };
         const doPonto = `${nome.toLocaleLowerCase('pt-BR')}, ${de}`;
         return (
-          <View key={nome} role="group" aria-label={nome} style={[estilos.ponto, { backgroundColor: estaAberto ? cores.superficie : cores.superficie2, borderColor: estaAberto ? cores.texto : cores.divisor }]}>
+          <View key={i} role="group" aria-label={nome} style={[estilos.ponto, { backgroundColor: estaAberto ? cores.superficie : cores.superficie2, borderColor: estaAberto ? cores.texto : cores.divisor }]}>
             <View style={estilos.linha}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Anilhas ${doPonto}${p.percentual == null ? '' : `. Treinador: ${p.percentual}%`}`} aria-expanded={estaAberto}
+              <Pressable accessibilityRole="button" accessibilityLabel={`Anilhas ${doPonto}. Treinador: ${doTreinador}%`} aria-expanded={estaAberto}
                 accessibilityState={{ expanded: estaAberto }} onPress={() => setAberto(estaAberto ? -1 : i)}
                 style={(estado) => [estilos.abrir, sobre(estado) && { backgroundColor: cores.sobre }]}>
                 {regiao ? <CurvaDaResistencia regiao={regiao} /> : null}
                 <View style={estilos.cresce}>
                   <Texto style={estilos.nome}>{nome}</Texto>
-                  {p.percentual == null ? null : <Texto numerico variante="pequeno">Treinador: {p.percentual}%</Texto>}
+                  <Texto numerico variante="pequeno">Treinador: {doTreinador}%</Texto>
                 </View>
                 <Seta size={18} color={cores.textoSuave} />
               </Pressable>

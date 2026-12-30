@@ -57,7 +57,9 @@ const valorDoPino = (c: CargaDigitada, pesoDaPlacaKg: number | null) => {
 const nosPontos = ({ esquerdo, direito }: Lados, pontos: readonly PontoDaDivisao[]): Lados => ({ esquerdo: ladoNosPontos(esquerdo, pontos), direito: ladoNosPontos(direito, pontos) });
 /** Como a folha abre por ponto: o que está montado ou, sem isso, o peso da série dividido pela porcentagem do treinador. */
 const ladosDaPartida = ({ montagem, valor }: PartidaDaFolha, pontos: readonly PontoDaDivisao[], pesosKg: readonly number[]): Lados =>
-  montagem && temAnilhas(montagem) ? nosPontos(montagem, pontos) : nosDoisLados(ladoComPesos(pontos, dividirPelosPontos((valor ?? 0) / 2, pontos), pesosKg));
+  montadaNosPontos(montagem, pontos) ? nosPontos(montagem!, pontos) : nosDoisLados(ladoComPesos(pontos, dividirPelosPontos((valor ?? 0) / 2, pontos), pesosKg));
+/** Há anilhas e todas estão nos pontos pedidos (o treinador pode ter renomeado um ponto depois do registro). */
+const montadaNosPontos = (m: MontagemDoAparelho | null, pontos: readonly PontoDaDivisao[]) => !!m && temAnilhas(m) && cabeNosPontos(m, pontos);
 
 /** Trocar de tela dentro da folha: volta ao começo e leva o foco, porque o que foi tocado deixou de existir. */
 function InicioDaTela({ rotulo }: { rotulo: string }) {
@@ -135,7 +137,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   const [ladosCarregados, setLadosCarregados] = useState(() => ladosDe(abertura.f));
   const [juntos, setJuntos] = useState(() => ladosIguais(partida.montagem));
   // Por ponto: o peso que veio da conta fica apagado até o aluno mexer nele ("esquerdo-1"); o que não é número trava o "Usar".
-  const daConta = !!pontos && !(partida.montagem && temAnilhas(partida.montagem));
+  const daConta = !!pontos && !montadaNosPontos(partida.montagem, pontos);
   const todosApagados = daConta ? pontos.flatMap((_, i) => [`esquerdo-${i}`, `direito-${i}`]) : [];
   const [apagados, setApagados] = useState<readonly string[]>(todosApagados);
   const [pontosInvalidos, setPontosInvalidos] = useState<readonly string[]>([]);

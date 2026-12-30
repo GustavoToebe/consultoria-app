@@ -1075,6 +1075,9 @@ public record ConteudoTreino(
                         p.put(campo + ".nome", "Dê um nome ao ponto.");
                     } else if (ponto.nome().length() > NOME_DO_PONTO_MAXIMO) {
                         p.put(campo + ".nome", "Nome do ponto com no máximo " + NOME_DO_PONTO_MAXIMO + " caracteres.");
+                    // O nome vira o do suporte na montagem do aluno, que RegrasDeMontagem recusa com caractere de controle.
+                    } else if (ponto.nome().chars().anyMatch(Character::isISOControl)) {
+                        p.put(campo + ".nome", "Nome do ponto com caractere inválido.");
                     } else if (!nomes.add(ponto.nome().strip().toLowerCase(Locale.ROOT))) {
                         p.put(campo + ".nome", "Nome de ponto repetido.");
                     }

@@ -2,12 +2,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { linhaDaSerie } from './linhaDaSerie';
 import {
-  abrirExercicio, abrirModelo, acaoDoMenu, conteudo, crucifixoSimples, dia, linhaSimples, menuDaLinha, radioDoModo, semRolagemHorizontal, supinoSimples, type Tema,
+  abrirExercicio, abrirModelo, BIBLIOTECA, acaoDoMenu, conteudo, crucifixoSimples, dia, escolherDaBiblioteca, linhaSimples, menuDaLinha, radioDoModo, semRolagemHorizontal, supinoSimples, type Tema,
 } from './modo-simples.dados';
 
 /**
  * Perfil de resistência no editor do treinador (`docs/planos/perfil-de-resistencia.md`): os três pontos da máquina com os
- * atalhos, a soma e o desenho, posição da alavanca, recado, "Vale para" e o pedido próprio de uma série, no Avançado e no Simples, em 390 e 1280, claro e escuro.
+ * atalhos, a soma e o desenho, os nomes dos pontos, a troca de exercício com "Desfazer", posição da alavanca, recado, "Vale para" e o pedido próprio de uma série, no Avançado e no Simples, em 390 e 1280, claro e escuro.
  * Só dados fictícios. Capturas com `E2E_CAPTURAS`: `<pasta>/perfil-<onde>-<largura>-<tema>.png`.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -138,6 +138,51 @@ for (const largura of [390, 1280]) {
     });
   }
 
+  test(`renomear os pontos, e trocar o exercício tira o perfil com "Desfazer" (${largura})`, async ({ page }) => {
+    const { salvos } = await abrirModelo(page, { largura, modo: 'avancado', conteudo: semana() });
+    await abrirExercicio(page, 'Supino reto');
+    await page.getByRole('button', { name: 'Perfil de resistência', exact: true }).click();
+    const area = painel(page);
+    await tresPontos(area).click();
+    await area.getByRole('button', { name: 'Renomear pontos', exact: true }).click();
+    const nome = (posicao: string) => area.getByRole('textbox', { name: `Nome do ponto ${posicao}`, exact: true });
+    // O campo não passa de 20 letras.
+    await nome('de cima').fill('Suporte mais de cima ficou grande');
+    await expect(nome('de cima')).toHaveValue('Suporte mais de cima');
+    await nome('do meio').fill('Centro');
+    await nome('de baixo').fill('Base');
+    // O atalho vale pela posição e não desfaz o nome; o desenho e a legenda também.
+    await area.getByRole('button', { name: 'Ascendente: 100% base', exact: true }).click();
+    await expect(nome('de baixo')).toHaveValue('Base');
+    await expect(ponto(area, 'Base')).toHaveValue('100');
+    await expect(area.getByText('Pesa mais no final', { exact: true })).toBeVisible();
+    await ponto(area, 'Suporte mais de cima').fill('70');
+    await ponto(area, 'Base').fill('30');
+    await expect(area.getByRole('img', { name: 'Onde vai o peso: 70% suporte mais de cima · 30% base', exact: true })).toBeVisible();
+    await dentroDaTela(page, area);
+    await foto(page, `renomear-${largura}-claro`, area);
+    await area.getByRole('button', { name: 'Fechar os nomes', exact: true }).click();
+    await expect(nome('de cima')).toHaveCount(0);
+
+    const trocar = page.getByRole('button', { name: 'Trocar exercício: Supino reto', exact: true });
+    await trocar.first().click();
+    await escolherDaBiblioteca(page, 'Supino inclinado');
+    const aviso = page.getByRole('alert').filter({ hasText: 'Exercício trocado por “Supino inclinado”; o perfil de resistência saiu.' });
+    await expect(aviso).toBeVisible();
+    await expect(page.getByText(/70% suporte mais de cima/)).toHaveCount(0);
+    await foto(page, `troca-aviso-${largura}-claro`);
+    await aviso.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    await expect(trocar.first()).toBeVisible();
+
+    await salvar(page);
+    await expect.poll(() => salvos.length).toBe(1);
+    const [supino] = salvos[0].sessoes[0].exercicios;
+    expect(supino.nome).toBe('Supino reto');
+    expect(supino.perfilDeResistencia).toEqual({
+      divisao: [{ nome: 'Suporte mais de cima', percentual: 70 }, { nome: 'Centro', percentual: 0 }, { nome: 'Base', percentual: 30 }],
+    });
+  });
+
   test(`série com pedido próprio vale no lugar do do exercício, e dá para voltar (${largura})`, async ({ page }) => {
     const supino = { ...supinoSimples(), perfilDeResistencia: { divisao: DIVISAO } };
     await abrirModelo(page, { largura, modo: 'avancado', conteudo: conteudo(dia('seg', 'Peito', 1, [supino])) });
@@ -158,6 +203,58 @@ for (const largura of [390, 1280]) {
     await expect(serie.getByText(`Vale o do exercício: ${RESUMO}`, { exact: true })).toBeVisible();
   });
 }
+
+const PEDIDO = { divisao: DIVISAO };
+const avisoDaTroca = (page: Page, texto: RegExp) => page.getByRole('alert').filter({ hasText: texto });
+/** Depois do "Desfazer" não sobra mudança: uma à parte libera o "Salvar modelo". */
+async function mudarAAlavanca(page: Page) {
+  await page.getByRole('button', { name: 'Perfil de resistência', exact: true }).click();
+  await usar(painel(page), 'Posição da alavanca').click();
+  await painel(page).getByRole('textbox', { name: 'Posição da alavanca pedida' }).fill('2');
+}
+
+test('trocar por um cardio: o painel cita o perfil e o "Desfazer" devolve as séries com ele', async ({ page }) => {
+  const supino = { ...supinoSimples(), perfilDeResistencia: PEDIDO };
+  const { salvos } = await abrirModelo(page, { largura: 1280, modo: 'avancado', conteudo: conteudo(dia('seg', 'Peito', 1, [supino])) });
+  await abrirExercicio(page, 'Supino reto');
+  await page.getByRole('button', { name: 'Trocar exercício: Supino reto', exact: true }).first().click();
+  // A folha abre no grupo do atual, que o cardio não tem.
+  await page.getByRole('button', { name: 'Tirar filtro: Grupo muscular: Peito', exact: true }).click();
+  await escolherDaBiblioteca(page, 'Bike');
+  await expect(page.getByText(/O perfil de resistência também sai\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Apagar séries e trocar', exact: true }).click();
+  await avisoDaTroca(page, /séries apagadas e o perfil de resistência saiu\./).getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await mudarAAlavanca(page);
+  await salvar(page);
+  await expect.poll(() => salvos.length).toBe(1);
+  const [salvo] = salvos[0].sessoes[0].exercicios;
+  expect(salvo).toMatchObject({ nome: 'Supino reto', perfilDeResistencia: { ...PEDIDO, alavanca: '2' } });
+  expect(salvo.series).toHaveLength(4);
+});
+
+test('trocar em todas as sessões: o painel cita o perfil e o "Desfazer" devolve nas duas', async ({ page }) => {
+  const [, , inclinado] = BIBLIOTECA;
+  const comAlternativa = (uid: string) => ({
+    ...supinoSimples(), uid, perfilDeResistencia: PEDIDO, alternativas: [{ exercicioId: inclinado.id, nome: inclinado.nome, videoUrl: null }],
+    series: supinoSimples().series.map((s) => ({ ...s, uid: `${uid}-${s.uid}` })),
+  });
+  const { salvos } = await abrirModelo(page, {
+    largura: 1280, modo: 'avancado', conteudo: conteudo(dia('seg', 'Peito', 1, [comAlternativa('a')]), dia('ter', 'Peito 2', 2, [comAlternativa('b')])),
+  });
+  await abrirExercicio(page, 'Supino reto');
+  await page.getByRole('button', { name: /^Alternativas de troca/ }).click();
+  await page.getByRole('button', { name: /^Trocar em todas as sessões: / }).click();
+  await expect(page.getByText(/O perfil de resistência desses exercícios sai\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Trocar em todas as sessões', exact: true }).click();
+  await avisoDaTroca(page, /em todas as sessões; o perfil de resistência saiu\./).getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await mudarAAlavanca(page);
+  await salvar(page);
+  await expect.poll(() => salvos.length).toBe(1);
+  const [a, b] = salvos[0].sessoes.map((s) => s.exercicios[0]);
+  expect([a.nome, b.nome]).toEqual(['Supino reto', 'Supino reto']);
+  expect(a.perfilDeResistencia).toEqual({ ...PEDIDO, alavanca: '2' });
+  expect(b.perfilDeResistencia).toEqual(PEDIDO);
+});
 
 test('voltar ao Simples com pedido por série: a linha diz e leva ao Avançado', async ({ page }) => {
   const base = supinoSimples();

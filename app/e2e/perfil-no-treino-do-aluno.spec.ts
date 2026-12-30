@@ -70,6 +70,11 @@ for (const largura of [390, 1280]) {
 
       await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
       await expect(folha(page).getByText('Treinador: 90%', { exact: true })).toBeVisible();
+      // O ponto em 0% não está no resumo, mas aparece no lançamento: "Embaixo, 0 kg, Treinador: 0%".
+      const zerado = folha(page).getByRole('group', { name: 'Embaixo', exact: true });
+      await expect(zerado.getByText('Treinador: 0%', { exact: true })).toBeVisible();
+      await expect(peso(page, 'embaixo')).toHaveAttribute('placeholder', '0');
+      await expect(zerado.getByText('kg', { exact: true })).toBeVisible();
       await expect(folha(page).getByRole('radio', { name: 'Pino da máquina' })).toHaveCount(0);
       await expect(folha(page).getByRole('button', { name: 'Mais de um suporte por lado' })).toHaveCount(0);
       await capturar(page, `aluno-folha-vazia-${marca}`);
@@ -192,6 +197,22 @@ test('sem internet o peso por ponto fica no aparelho e vai depois', async ({ pag
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.montagem?.esquerdo?.map((s) => s.nome), { timeout: 20_000 }).toEqual(['Em cima', 'No meio']);
 });
+
+for (const largura of [390, 1280]) {
+  test(`pontos renomeados: o desenho e "Onde pesa mais" seguem a posição (${largura})`, async ({ page }) => {
+    const divisao = [{ nome: 'Suporte mais de cima', percentual: 30 }, { nome: 'Centro', percentual: 70 }, { nome: 'Base', percentual: null }];
+    await abrir(page, { largura, sessoes: plano({ perfilDeResistencia: { divisao } }) });
+    await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
+    const base = folha(page).getByRole('group', { name: 'Base', exact: true });
+    await expect(base.getByText('Treinador: 0%', { exact: true })).toBeVisible();
+    await peso(page, 'centro').fill('70');
+    await expect(folha(page).getByRole('img', { name: 'Desenho da máquina com o peso de cada ponto' })).toBeVisible();
+    await semRolagemHorizontal(page);
+    await capturar(page, `aluno-renomeado-${largura}-claro`);
+    await folha(page).getByRole('button', { name: 'Onde pesa mais', exact: true }).click();
+    await expect(folha(page).getByRole('img', { name: 'Começo do movimento: o braço em cima está deitado' })).toBeVisible();
+  });
+}
 
 test('sem o pedido a série e a folha são as de sempre; só a alavanca aparece em texto', async ({ page }) => {
   await abrir(page, { sessoes: plano({ perfilDeResistencia: { alavanca: '3' } }) });

@@ -63,6 +63,8 @@ class PerfilDeResistenciaTest {
         var ruim = new PerfilPrescrito(List.of(new PontoDaDivisao(" ", 50), new PontoDaDivisao("Meio", 25),
                 new PontoDaDivisao("meio", 25)), null, null);
         assertThat(ruim.problemas()).containsOnlyKeys("divisao[0].nome", "divisao[2].nome");
+        assertThat(new PerfilPrescrito(List.of(new PontoDaDivisao("Em\tcima", 100)), null, null).problemas())
+                .containsOnlyKeys("divisao[0].nome");
     }
 
     @Test

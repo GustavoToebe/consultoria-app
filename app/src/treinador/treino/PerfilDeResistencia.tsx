@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react-native';
+import { Check, Pencil } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -6,7 +6,7 @@ import type { Configuracao, ExercicioPlano, PerfilPrescrito, PontoDaDivisao, Ser
 import { nomeDoTipo } from '../../dominio/metodologia';
 import {
   ALAVANCA_MAXIMA, alcanceDoPerfil, comPerfil, comPerfilNasSeries, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, LEGENDA_DA_REGIAO, linhaDoPerfil,
-  PASSO_DA_DIVISAO, PERFIS_PRONTOS, RECADO_MAXIMO, regiaoDoPonto, semPerfilDoExercicio, somaDaDivisao, temDesenho, textoDoPerfil,
+  NOME_DO_PONTO_MAXIMO, PASSO_DA_DIVISAO, PERFIS_PRONTOS, RECADO_MAXIMO, regiaoDaPosicao, semPerfilDoExercicio, somaDaDivisao, temDesenho, textoDoPerfil,
 } from '../../dominio/perfilDeResistencia';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
@@ -32,6 +32,8 @@ import { LinhaDoFormulario } from './LinhaDoFormulario';
 
 export const O_QUE_E_O_PERFIL = 'Em máquina com três pontos de anilha, diga quanto do peso vai em cada um: em cima pesa mais no começo do movimento, no meio pesa mais no meio e embaixo pesa mais no final. O aluno lança o peso de cada ponto e o app soma. A posição da alavanca é para máquina com esse ajuste. Use um, outro ou os dois.';
 
+/** Os três pontos pela posição, para o campo do nome. */
+const POSICOES = ['de cima', 'do meio', 'de baixo'];
 const USO = [{ valor: 'NAO', rotulo: 'Não usar' }, { valor: 'SIM', rotulo: 'Usar' }];
 const ALTURA_DO_PASSO = 52;
 
@@ -55,16 +57,18 @@ function SomaDosPontos({ soma, quantos, erro }: { soma: number; quantos: number;
 function PontosDaMaquina({ divisao, erros, aoMudar }: { divisao: PontoDaDivisao[]; erros: Record<string, string>; aoMudar: (d: PontoDaDivisao[]) => void }) {
   const { fatorTexto } = useTema();
   const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
-  const mudarPonto = (i: number, percentual: number | null) => aoMudar(divisao.map((p, j) => (j === i ? { ...p, percentual } : p)));
+  const mudarPonto = (i: number, parcial: Partial<PontoDaDivisao>) => aoMudar(divisao.map((p, j) => (j === i ? { ...p, ...parcial } : p)));
+  // Abre sozinho quando a pendência é num nome.
+  const [renomeando, setRenomeando] = useState(() => divisao.some((_, i) => erros[`divisao[${i}].nome`]));
   return <View style={estilos.maquina}>
     <View style={estilos.pontos}>
       <View role="group" aria-label="Começar por um perfil" style={estilos.atalhos}>
         <Texto variante="suave">Começar por um perfil</Texto>
         <View style={estilos.botoes}>
           {PERFIS_PRONTOS.map((p) => (
-            <Botao key={p.regiao} rotulo={p.nome} rotuloAcessivel={`${p.nome}: ${textoDoPerfil({ divisao: divisaoPronta(p.regiao) })}`} tipo="secundario" tamanho="pequeno"
+            <Botao key={p.regiao} rotulo={p.nome} rotuloAcessivel={`${p.nome}: ${textoDoPerfil({ divisao: divisaoPronta(p.regiao, divisao) })}`} tipo="secundario" tamanho="pequeno"
               // No celular os três cabem numa linha só sem o ícone.
-              Icone={largo ? CURVA_DA_RESISTENCIA[p.regiao] : undefined} aoTocar={() => aoMudar(divisaoPronta(p.regiao))} />
+              Icone={largo ? CURVA_DA_RESISTENCIA[p.regiao] : undefined} aoTocar={() => aoMudar(divisaoPronta(p.regiao, divisao))} />
           ))}
         </View>
       </View>
@@ -72,25 +76,32 @@ function PontosDaMaquina({ divisao, erros, aoMudar }: { divisao: PontoDaDivisao[
         const erroDoNome = erros[`divisao[${i}].nome`];
         const erroDoValor = erros[`divisao[${i}].percentual`];
         const nome = p.nome.trim() || `Ponto ${i + 1}`;
-        const regiao = regiaoDoPonto(p.nome);
-        return <View key={i}>
+        const regiao = regiaoDaPosicao(i, divisao.length);
+        return <View key={i} style={estilos.doPonto}>
           <View style={estilos.ponto}>
             {regiao ? <CurvaDaResistencia regiao={regiao} /> : null}
             <View style={estilos.nome}>
               <Texto style={estilos.forte}>{nome}</Texto>
               {regiao ? <Texto variante="pequeno">{LEGENDA_DA_REGIAO[regiao]}</Texto> : null}
             </View>
-            <BotaoDePasso estreito sentido={-1} passo={PASSO_DA_DIVISAO} textoDoPassoNaTela={`${PASSO_DA_DIVISAO}%`} rotulo={nome} aoAjustar={() => mudarPonto(i, comUmPasso(p.percentual, -1))} />
+            <BotaoDePasso estreito sentido={-1} passo={PASSO_DA_DIVISAO} textoDoPassoNaTela={`${PASSO_DA_DIVISAO}%`} rotulo={nome} aoAjustar={() => mudarPonto(i, { percentual: comUmPasso(p.percentual, -1) })} />
             <View style={{ width: escalar(84, fatorTexto) }}>
               <CampoNumerico rotulo={nome} rotuloAcessivel={`${nome}, em %`} rotuloOculto inteiro centralizado sufixo="%" sufixoNaCaixa mascara={soInteiro} altura={ALTURA_DO_PASSO}
-                valor={p.percentual ?? null} aoMudar={(v) => mudarPonto(i, v)} erro={erroDoNome ?? erroDoValor ?? erros.divisao} erroSemTexto />
+                valor={p.percentual ?? null} aoMudar={(v) => mudarPonto(i, { percentual: v })} erro={erroDoNome ?? erroDoValor ?? erros.divisao} erroSemTexto />
             </View>
-            <BotaoDePasso estreito sentido={1} passo={PASSO_DA_DIVISAO} textoDoPassoNaTela={`${PASSO_DA_DIVISAO}%`} rotulo={nome} aoAjustar={() => mudarPonto(i, comUmPasso(p.percentual, 1))} />
+            <BotaoDePasso estreito sentido={1} passo={PASSO_DA_DIVISAO} textoDoPassoNaTela={`${PASSO_DA_DIVISAO}%`} rotulo={nome} aoAjustar={() => mudarPonto(i, { percentual: comUmPasso(p.percentual, 1) })} />
           </View>
-          <ErroDoCampo mensagem={erroDoNome ?? erroDoValor} />
+          <ErroDoCampo mensagem={renomeando ? erroDoValor : erroDoNome ?? erroDoValor} />
+          {renomeando ? (
+            <Campo rotulo={`Nome do ponto ${divisao.length === POSICOES.length ? POSICOES[i] : i + 1}`} valor={p.nome} aoMudar={(t) => mudarPonto(i, { nome: t })}
+              maxLength={NOME_DO_PONTO_MAXIMO} erro={erroDoNome} />
+          ) : null}
         </View>;
       })}
       <SomaDosPontos soma={somaDaDivisao(divisao)} quantos={divisao.length} erro={erros.divisao} />
+      <View style={estilos.acao}>
+        <Botao rotulo={renomeando ? 'Fechar os nomes' : 'Renomear pontos'} tipo="fantasma" tamanho="pequeno" Icone={Pencil} aoTocar={() => setRenomeando(!renomeando)} />
+      </View>
     </View>
     {temDesenho(divisao) ? <View style={estilos.desenho}>
       <TresPontos pesos={divisao.map((p) => p.percentual ?? 0)} textos={divisao.map((p) => String(p.percentual ?? 0))} nomes={divisao.map((p) => p.nome)}
@@ -206,6 +217,7 @@ const estilos = StyleSheet.create({
   ponto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   nome: { flex: 1, minWidth: 0 },
   forte: { fontFamily: fontes.semi },
+  doPonto: { gap: espaco(0.5) },
   blocoDaSoma: { gap: espaco(0.5) },
   soma: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, paddingHorizontal: espaco(1.5) },
   alavanca: { maxWidth: 320, gap: espaco(1) },
