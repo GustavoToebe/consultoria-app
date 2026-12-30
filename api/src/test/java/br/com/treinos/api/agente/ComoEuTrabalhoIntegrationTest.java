@@ -153,7 +153,7 @@ class ComoEuTrabalhoIntegrationTest extends AbstractIntegrationTest {
             api.post("/agente/preferencias", admin, Map.of("categoria", p[0], "texto", p[1]), 200);
         }
         JsonNode tela = tela();
-        assertThat(tela.path("secoes")).hasSize(8);
+        assertThat(tela.path("secoes")).hasSize(9);
         assertThat(tela.path("total").asInt()).isEqualTo(4);
         assertThat(tela.path("maximo").asInt()).isEqualTo(100);
         assertThat(secao("OUTROS").path("texto").asString()).isEqualTo("Treino curto");

@@ -144,7 +144,7 @@ for (const largura of [390, 1280]) {
       const erro = erroApi(500, 'Erro interno.');
       await abrirAba(page, 'fontes', false, { largura, rotas: { 'GET /agente/como-eu-trabalho': erro, 'GET /agente/sugestoes': erro } });
       await expect(page.getByText('Nenhuma fonte ainda')).toBeVisible();
-      await expect(bloco(doTopo(page), 'Como eu trabalho')).toHaveAccessibleName('2. Como eu trabalho. O que vale em toda conversa. Os combinados da sua consultoria.');
+      await expect(bloco(doTopo(page), 'Como eu trabalho')).toHaveAccessibleName('2. Como eu trabalho. O que vale em toda conversa. Os combinados da sua consultoria. “Nos meus posts” vale só nos posts.');
       await expect(bloco(doTopo(page), 'O que o Over percebeu')).not.toHaveAccessibleName(/Nada novo/);
       await expect(page.getByText(/Não foi possível|Erro interno/)).toHaveCount(0);
     });

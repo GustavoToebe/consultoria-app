@@ -226,6 +226,10 @@ treinos:
   posts:
     temas:
       cron: ${TREINOS_POSTS_TEMAS_CRON:0 10 5-23 * * *}
+    # "Em alta" (docs/planos/posts-materiais-e-estilos.md, parte 7): chave da YouTube Data API v3, só no servidor, nunca no git.
+    # Vazia = a busca automática não existe (nada é chamado) e a seção mostra só os itens da Central.
+    youtube:
+      chave: ${TREINOS_YOUTUBE_API_KEY:}
   # Cardio intervalado novo (docs/planos/cardio-e-hiit.md, D16). Ligado por padrão desde 30/11 (o APK com o timer já está nos
   # aparelhos de teste; a regra "tudo ligado" não tem mais exceção de lançamento). false desliga: o app do aluno antigo recusa o
   # pacote offline com as chaves novas do cardio (modo, protocolo, aquecimento...), então desligado, salvar o rascunho ou

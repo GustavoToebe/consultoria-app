@@ -141,6 +141,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /consultoria/gamificacao': { corpo: { gamificacaoAtiva: true, rankingAtivo: true } },
     'GET /consultoria/gamificacao/regras': { corpo: regrasDaEquipe() },
     // Coleções dos vídeos (V088): nenhuma nos testes que não conferem isso (sem elas, a tela não mostra o filtro por coleção).
+    // O "Em alta" dos Posts: vazio (a seção some); o `posts-em-alta.spec.ts` troca.
+    'GET /posts/em-alta': { corpo: { data: null, atualizadoEm: null, itens: [] } },
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
