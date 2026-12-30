@@ -342,3 +342,14 @@ for (const largura of [390, 1366, 1920]) {
     });
   }
 }
+
+test('criar sem resposta do servidor: o erro fica no campo e a lista busca de novo, mostrando o que foi gravado', async ({ page }) => {
+  const r: Awaited<ReturnType<typeof abrir>> = await abrir(page, {
+    rotas: { 'POST /financeiro/categorias': (_p, route) => { r.estado.categorias.push(propria(2, 'Limpeza')); return route.abort('connectionfailed'); } },
+  });
+  const folha = await janela(page);
+  await folha.getByLabel('Nova categoria').fill('Limpeza');
+  await folha.getByRole('button', { name: 'Criar categoria' }).click();
+  await expect(linha(folha, 'Limpeza')).toBeVisible();
+  await expect(folha.getByLabel('Nova categoria')).toHaveValue('Limpeza');
+});

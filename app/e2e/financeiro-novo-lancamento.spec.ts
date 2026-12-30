@@ -164,6 +164,13 @@ test('trocar de tipo não perde valor, descrição, data nem conta, e voltar à 
   await expect(folha.getByRole('button', { name: 'Categoria: Aluguel. Escolher.' })).toBeVisible();
   await expect(folha.getByRole('radio', { name: 'A pagar' })).toBeChecked();
   await expect(folha.getByLabel('Vence em')).toHaveValue('05/11/2026');
+  // A data digitada na Entrada também volta, e não vira o vencimento da Saída.
+  await tipo('Entrada').click();
+  await folha.getByLabel('Data').fill('10/10/2026');
+  await tipo('Saída').click();
+  await expect(folha.getByLabel('Vence em')).toHaveValue('05/11/2026');
+  await tipo('Entrada').click();
+  await expect(folha.getByLabel('Data')).toHaveValue('10/10/2026');
 });
 
 test('entrada: "Já recebi" numa caixa, Data e Conta nas colunas da Saída e o link para Cobranças pergunta antes de largar o digitado', async ({ page }) => {

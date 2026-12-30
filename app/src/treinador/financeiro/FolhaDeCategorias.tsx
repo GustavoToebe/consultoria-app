@@ -15,7 +15,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { BORDA_DA_LINHA, RECUO_DA_LINHA } from '../../ui/colunasDaLista';
-import { errosPorCampo, textoDoErro } from '../../ui/erros';
+import { erroDeConexao, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
@@ -159,7 +159,7 @@ export function FolhaDeCategorias({ podeAlterar, categorias, mudancas, aoRenomea
               valor: g.valor, rotulo: g.rotulo, contagem: categorias.dados ? todas.filter((c) => c.grupo === g.valor && !c.arquivada).length : undefined,
             }))} />
           <Texto variante="suave">{aba.frase}</Texto>
-          {podeAlterar ? <NovaCategoria ref={campoNovo} grupo={grupo} aoCriar={(nova) => {
+          {podeAlterar ? <NovaCategoria ref={campoNovo} grupo={grupo} aoPerder={categorias.recarregar} aoCriar={(nova) => {
             avisar(`${nova.nome} criada em ${aba.rotulo}.`, 'sucesso');
             categorias.definir([...atuais.current, nova]);
             categorias.recarregar();
@@ -200,7 +200,7 @@ function DoComecoACadaAba({ aba }: { aba: GrupoDeCategoria }) {
 }
 
 /** Campo e "Criar" na mesma linha. O botão nunca apaga: o erro vai no campo. Trocar de aba mantém o nome digitado. */
-function NovaCategoria({ ref, grupo, aoCriar }: { ref: RefObject<TextInput | null>; grupo: GrupoDeCategoria; aoCriar: (nova: Categoria) => void }) {
+function NovaCategoria({ ref, grupo, aoCriar, aoPerder }: { ref: RefObject<TextInput | null>; grupo: GrupoDeCategoria; aoCriar: (nova: Categoria) => void; aoPerder: () => void }) {
   const { cores } = useTema();
   const [nome, setNome] = useState('');
   // O nome repetido vale só para o grupo em que foi tentado.
@@ -219,7 +219,8 @@ function NovaCategoria({ ref, grupo, aoCriar }: { ref: RefObject<TextInput | nul
     setErro(null);
     criarCategoria({ nome: nome.trim(), grupo }).then(
       (nova) => { setNome(''); aoCriar(nova); },
-      (e: unknown) => { setErro({ grupo, texto: erroNoCampo(e) }); focarDepois(ref); },
+      // Sem resposta, a categoria pode ter sido gravada: a lista busca de novo.
+      (e: unknown) => { if (erroDeConexao(e)) aoPerder(); setErro({ grupo, texto: erroNoCampo(e) }); focarDepois(ref); },
     ).finally(() => { enviando.current = false; setCriando(false); });
   };
   return (

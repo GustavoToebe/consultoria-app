@@ -158,8 +158,10 @@ function Formulario({ lancamento, podeAlterar, contas, categorias, aoFechar, aoM
     const aPagar = f.situacao === 'A_PAGAR';
     if (aPagar && !podeFicarAPagar(tipo, gravado)) trocarSituacao('PAGO');
     // A categoria é de um grupo só: a de despesa não serve para entrada. Fica guardada, com o vencimento, para a volta.
-    setDoOutroTipo({ categoriaId: f.categoriaId, categoria: f.categoria, ...(aPagar ? { situacao: f.situacao, data: f.data } : null) });
-    mudar({ tipo, ...doOutroTipo });
+    // Se a volta traz um vencimento, a data de agora também fica guardada, para não virar o vencimento nem sumir.
+    const { data, ...resto } = doOutroTipo;
+    setDoOutroTipo({ categoriaId: f.categoriaId, categoria: f.categoria, ...(aPagar ? { situacao: f.situacao, data: f.data } : resto.situacao ? { data: f.data } : null) });
+    mudar({ tipo, ...resto, ...(data && (resto.situacao || aPagar) ? { data } : null) });
   };
   const mudarComprovante = (m: MudancaDoComprovante) => {
     if (comprovante && comprovante !== 'REMOVER') void comprovante.descartar();
