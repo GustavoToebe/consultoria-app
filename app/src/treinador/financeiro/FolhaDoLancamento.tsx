@@ -8,7 +8,7 @@ import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { hojeEmBrasilia, LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import {
-  categoriaNova, categoriasDoTipo, corpoDoLancamento, dataAoTrocarSituacao, errosDoLancamento, FORMAS_DO_LANCAMENTO, mexeNasProximas, PARA_QUEM_MAXIMO,
+  categoriaNova, categoriasDoTipo, corpoDoLancamento, criadosComAtraso, dataAoTrocarSituacao, errosDoLancamento, FORMAS_DO_LANCAMENTO, mexeNasProximas, PARA_QUEM_MAXIMO,
   PARCELAS_MAXIMO, PARCELAS_MINIMO, pedidoDoEnvio, podeDesfazerPagamento, podeFicarAPagar, repeticaoParaTela, ROTULO_DO_GRUPO, situacaoParaTela, type FormularioDoLancamento, type Pedido,
 } from '../../dominio/movimentacoes';
 import { novoUid } from '../../dominio/uid';
@@ -97,6 +97,8 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
   const [erroDoComprovante, setErroDoComprovante] = useState<string | null>(null);
   const [perguntando, setPerguntando] = useState<'salvar' | 'excluir' | null>(null);
   const [escopo, setEscopo] = useState<EscopoDoLancamento>('SO_ESTA');
+  // Repetição com início antigo: o aviso de quantos vão nascer e qual dos dois botões o abriu.
+  const [atraso, setAtraso] = useState<{ qual: 'salvar' | 'incluir'; total: number; atrasados: number } | null>(null);
   // Fica no rodapé da folha até a pessoa começar o próximo; o aviso de rodapé sumiria em 4 segundos.
   const [registrado, setRegistrado] = useState<string | null>(null);
   const pedido = useRef<Pedido | null>(null);
@@ -221,7 +223,18 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
       setPerguntando('salvar');
       return;
     }
+    const antigos = !gravado && data ? criadosComAtraso({ ...formulario, data }, hoje) : null;
+    if (antigos) {
+      setErro(null);
+      setAtraso({ qual, ...antigos });
+      return;
+    }
     enviar(qual, 'SO_ESTA');
+  };
+  const confirmarAtraso = () => {
+    if (!atraso) return;
+    setAtraso(null);
+    enviar(atraso.qual, 'SO_ESTA');
   };
   const excluir = () => {
     if (!gravado || ocupado.current) return;
@@ -337,8 +350,11 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
         rotuloConfirmar="Salvar" rotuloCancelar="Voltar" carregando={enviando === 'salvar'} aoConfirmar={() => enviar('salvar', escopo)} aoCancelar={() => setPerguntando(null)}>
         <Escolha rotulo="Vale para" opcoes={ESCOPOS} valor={escopo} aoMudar={setEscopo} />
       </PainelConfirmacao>
+      <PainelConfirmacao visivel={atraso !== null} titulo="Criar lançamentos atrasados?"
+        mensagem={atraso ? `A data é antiga: serão criados ${atraso.total} lançamentos, ${atraso.atrasados} ${atraso.atrasados === 1 ? 'deles já atrasado' : 'deles já atrasados'}.` : undefined}
+        rotuloConfirmar="Criar lançamentos" rotuloCancelar="Voltar" aoConfirmar={confirmarAtraso} aoCancelar={() => setAtraso(null)} />
       <PainelConfirmacao visivel={perguntando === 'excluir'} titulo="Excluir este lançamento?"
-        mensagem={repete && jaPaga ? 'Só este sai. Para encerrar a repetição, exclua a partir da próxima a pagar. Esta ação não pode ser desfeita.'
+        mensagem={repete && jaPaga ? 'Só este sai. Para encerrar a repetição, exclua a partir da próxima a pagar: abra-a em Movimentações › A pagar, toque em Excluir e escolha “Esta e as próximas”. Esta ação não pode ser desfeita.'
           : repete ? 'O que já foi pago fica. Esta ação não pode ser desfeita.' : 'O lançamento sai do resultado do mês e do saldo da conta. Esta ação não pode ser desfeita.'}
         rotuloConfirmar="Excluir lançamento" rotuloCancelar="Voltar" perigo carregando={enviando === 'excluir'} aoConfirmar={excluir} aoCancelar={() => { setPerguntando(null); setErro(null); }}>
         {repete && !jaPaga ? <Escolha rotulo="Excluir" opcoes={ESCOPOS} valor={escopo} aoMudar={setEscopo} /> : null}

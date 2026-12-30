@@ -1,6 +1,6 @@
 import type { Categoria, ContaFinanceira, Contas, ItemDoExtrato, LancamentoResponse } from '../api/financeiroTipos';
 import {
-  categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
+  categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, criadosComAtraso, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
   errosDaTransferencia, errosDoLancamento, mexeNasProximas, origensParaEscolher, pedidoDoEnvio, podeFicarAPagar, repeticaoParaTela, saldoInicial,
   situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
 } from './movimentacoes';
@@ -176,5 +176,32 @@ describe('extrato e a pagar', () => {
     expect(podeDesfazerPagamento(lancamento({ situacao: 'PAGO' }))).toBe(true);
     expect(podeDesfazerPagamento(lancamento({ situacao: 'PAGO', vencimento: null }))).toBe(false);
     expect(podeDesfazerPagamento(lancamento())).toBe(false);
+  });
+});
+
+describe('criadosComAtraso (a mesma regra do garantirProxima da API)', () => {
+  const de = (data: string, repeticao: 'MENSAL' | 'ANUAL' | 'PARCELADO' | null, situacao: 'PAGO' | 'A_PAGAR' = 'A_PAGAR', parcelas: number | null = null) =>
+    criadosComAtraso({ data, repeticao, situacao, parcelas }, HOJE);
+
+  it('conta uma por mês até a primeira que não venceu, sempre da data de início', () => {
+    // 31/08, 30/09, 31/10 e 30/11 atrasadas; 31/12 ainda não venceu.
+    expect(de('2026-08-31', 'MENSAL')).toEqual({ total: 5, atrasados: 4 });
+    expect(de('2025-01-31', 'ANUAL')).toEqual({ total: 3, atrasados: 2 });
+  });
+
+  it('a primeira já paga não conta como atrasada', () => {
+    expect(de('2026-11-19', 'MENSAL', 'PAGO')).toEqual({ total: 3, atrasados: 1 });
+    expect(de(HOJE, 'MENSAL', 'PAGO')).toBeNull();
+    expect(de('2026-12-20', 'MENSAL', 'PAGO')).toBeNull();
+  });
+
+  it('o parcelado para no total, mesmo todo no passado', () => {
+    expect(de('2025-01-10', 'PARCELADO', 'A_PAGAR', 3)).toEqual({ total: 3, atrasados: 3 });
+    expect(de('2025-01-10', 'PARCELADO', 'PAGO', 3)).toEqual({ total: 3, atrasados: 2 });
+  });
+
+  it('sem repetição ou começando hoje, não há o que avisar', () => {
+    expect(de('2025-01-10', null)).toBeNull();
+    expect(de(HOJE, 'MENSAL')).toBeNull();
   });
 });

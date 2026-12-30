@@ -213,7 +213,8 @@ public class LancamentoService {
         if (serie != null && escopo == EscopoDoLancamento.ESTA_E_PROXIMAS) {
             if (l.situacaoEm(hoje()) == SituacaoDeLancamento.PAGO) {
                 throw new ConflictException("O que já foi pago não é excluído junto com as próximas. Para encerrar a repetição, "
-                        + "exclua a partir da próxima a pagar.", "LANCAMENTO_PAGO");
+                        + "exclua a partir da próxima a pagar: abra-a em Movimentações › A pagar, toque em Excluir e "
+                        + "escolha “Esta e as próximas”.", "LANCAMENTO_PAGO");
             }
             saem = lancamentos.findBySerieIdAndSerieNumeroGreaterThanEqualAndSituacao(serie.getId(), l.getSerieNumero(),
                     SituacaoDeLancamento.A_PAGAR);

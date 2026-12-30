@@ -501,7 +501,9 @@ class MovimentacoesIntegrationTest extends AbstractIntegrationTest {
         JsonNode paga = api.post("/financeiro/lancamentos", admin, mensal, 200);
         String exclusao = "/financeiro/lancamentos/" + paga.get("id").asString() + "?escopo=ESTA_E_PROXIMAS&versao="
                 + paga.get("versao").asLong();
-        assertThat(api.delete(exclusao, admin, 409).get("codigo").asString()).isEqualTo("LANCAMENTO_PAGO");
+        JsonNode recusa = api.delete(exclusao, admin, 409);
+        assertThat(recusa.get("codigo").asString()).isEqualTo("LANCAMENTO_PAGO");
+        assertThat(recusa.get("message").asString()).contains("Movimentações › A pagar", "Esta e as próximas");
         assertThat(total()).isEqualTo(2);
         assertThat(jdbc.queryForObject("select count(*) from serie_de_lancamento where consultoria_id = ?::uuid "
                 + "and encerrada_em is null", Long.class, consultoria())).isEqualTo(1);

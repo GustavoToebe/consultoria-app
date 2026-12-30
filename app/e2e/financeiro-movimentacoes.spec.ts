@@ -193,6 +193,28 @@ test('saída a pagar, parcelada: manda situação, vencimento, repetição e con
   });
 });
 
+test('repetição com início antigo avisa quantos lançamentos vão nascer antes de salvar', async ({ page }) => {
+  const { enviados } = await abrir(page, EXTRATO, { largura: 390 });
+  const folha = await novo(page, 'Aluguel antigo', '200,00');
+  await folha.getByRole('radio', { name: 'A pagar' }).click();
+  await folha.getByLabel('Vence em').fill('10/07/2026');
+  await folha.getByRole('button', { name: 'Repetir: Não repete. Escolher.' }).click();
+  await page.getByRole('option', { name: 'Todo mês' }).click();
+  await folha.getByRole('button', { name: 'Salvar e incluir outro' }).click();
+  const aviso = page.getByRole('alertdialog');
+  await expect(aviso.getByText('A data é antiga: serão criados 5 lançamentos, 4 deles já atrasados.')).toBeVisible();
+  await foto(page, 'aviso-de-atrasados');
+  await semRolagemLateral(page);
+  await aviso.getByRole('button', { name: 'Voltar' }).click();
+  await expect(aviso).toHaveCount(0);
+  expect(enviados('POST', '/financeiro/lancamentos')).toHaveLength(0);
+  await folha.getByRole('button', { name: 'Salvar e incluir outro' }).click();
+  await aviso.getByRole('button', { name: 'Criar lançamentos' }).click();
+  await expect(folha.getByText(/Lançamento registrado: Aluguel antigo/)).toBeVisible();
+  await expect(aviso).toHaveCount(0);
+  expect(enviados('POST', '/financeiro/lancamentos')).toHaveLength(1);
+});
+
 test('pago com data no futuro é recusado no campo; a API recusa um campo e a mensagem fica nele', async ({ page }) => {
   await abrir(page, EXTRATO, { rotas: { 'POST /financeiro/lancamentos': erroApi(422, 'Dados inválidos.', 'LANCAMENTO_INVALIDO', [{ field: 'data', message: 'A data precisa estar entre os últimos 10 anos e o próximo ano.' }]) } });
   const folha = await novo(page, 'Curso', '200,00');

@@ -19,6 +19,7 @@ import { dataSemAnoCorrente } from './datasRelativas';
 import type { RegraDoAnexo } from './exames';
 import { LIMITES, rotuloDaForma, validarValor } from './financeiro';
 import { centavosDaTela, centavosParaTela, somarDias } from './formatos';
+import { somarMeses } from './saidaDoPlano';
 
 /** Regras puras das contas e categorias de Movimentações; o servidor confere tudo de novo. */
 
@@ -115,6 +116,26 @@ export function dataAoTrocarSituacao(para: SituacaoDeLancamento, atual: string |
 /** Entrada só nasce recebida; a antiga que veio a receber pode continuar assim. */
 export const podeFicarAPagar = (tipo: TipoDeLancamento, original: Pick<LancamentoResponse, 'tipo' | 'situacao'> | null): boolean =>
   tipo === 'SAIDA' || (original?.tipo === 'ENTRADA' && original.situacao === 'A_PAGAR');
+
+/**
+ * Quantos lançamentos a API cria ao salvar uma repetição nova e quantos já nascem atrasados; nulo sem atraso. Espelha o
+ * `SeriesDeLancamento.garantirProxima`: a seguinte nasce quando a última ficou antes de hoje ou já está paga.
+ */
+export function criadosComAtraso(f: Pick<FormularioDoLancamento, 'repeticao' | 'parcelas' | 'situacao'> & { data: string }, hoje: string): { total: number; atrasados: number } | null {
+  if (!f.repeticao) return null;
+  const passo = f.repeticao === 'ANUAL' ? 12 : 1;
+  const teto = f.repeticao === 'PARCELADO' ? f.parcelas ?? 1 : Infinity;
+  const paga = f.situacao === 'PAGO';
+  let ultima = f.data;
+  let total = 1;
+  let atrasados = !paga && ultima < hoje ? 1 : 0;
+  while (total < teto && (ultima < hoje || (total === 1 && paga))) {
+    ultima = somarMeses(f.data, total * passo);
+    total += 1;
+    if (ultima < hoje) atrasados += 1;
+  }
+  return atrasados ? { total, atrasados } : null;
+}
 
 const texto = (t: string) => t.trim() || null;
 
