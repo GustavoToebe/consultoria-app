@@ -10,7 +10,6 @@ import { GRUPOS_DE_MEDIDAS } from '../../dominio/comparacaoDeAvaliacoes';
 import { dataNaFaixa, mensagemDaFaixa } from '../../dominio/datasValidas';
 import { dataDaTela, dataParaTela, hojeIso, mascaraDeNumero } from '../../dominio/formatos';
 import { espaco } from '../../tema/tokens';
-import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { Botao } from '../../ui/Botao';
 import { CampoData, CampoNumerico } from '../../ui/Campos';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
@@ -19,6 +18,7 @@ import { MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import type { FotoPronta } from '../atualizacao/fotos/prepararFoto';
+import { useVideoNaFolha } from '../exercicio/useVideoNaFolha';
 import { useHojeIso } from '../useDiaDeHoje';
 
 interface Props {
@@ -30,14 +30,17 @@ interface Props {
   removerFoto?: (fotoId: string) => Promise<void>;
   enviar: (envio: EnvioDaColeta) => Promise<void>;
   aoEnviado: () => void;
+  /** O convite público: o vídeo de instrução entra na própria página (`useVideoNaFolha`). */
+  videoNaPagina?: boolean;
 }
 
 /**
  * O formulário da coleta, do aluno logado e do convite externo: o vídeo e as instruções do treinador, a data em que mediu,
  * só as medidas e as vistas pedidas e uma observação. Nada é calculado nem comentado; o envio vai para a revisão da equipe.
  */
-export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFoto, enviar, aoEnviado }: Props) {
+export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFoto, enviar, aoEnviado, videoNaPagina }: Props) {
   const hoje = useHojeIso();
+  const video = useVideoNaFolha(coleta.videoUrl, 'Vídeo de instrução', undefined, videoNaPagina);
   const [data, setData] = useState(dataParaTela(hojeIso()));
   const [medidas, setMedidas] = useState<MedidasCorporais>(medidasVazias());
   const [observacao, setObservacao] = useState('');
@@ -74,9 +77,10 @@ export function FormularioDaColeta({ coleta, carregarFoto, subirFoto, removerFot
     <View style={estilos.formulario}>
       {coleta.instrucoes ? <Texto>{coleta.instrucoes}</Texto> : null}
       {coleta.videoUrl ? (
-        <Botao rotulo="Ver vídeo de instrução" tipo="secundario" Icone={CirclePlay} style={estilos.aoComeco}
-          aoTocar={() => void abrirLinkExterno(coleta.videoUrl)} />
+        <Botao rotulo={video.abertoNaPagina ? 'Fechar vídeo' : 'Ver vídeo de instrução'} tipo="secundario" Icone={CirclePlay} style={estilos.aoComeco}
+          aoTocar={video.abrir} />
       ) : null}
+      {video.folha ? <View style={estilos.video}>{video.folha}</View> : null}
       <View style={estilos.data}>
         <CampoData rotulo="Quando você mediu" regra="REGISTRO" valor={data} aoMudar={setData} erro={campos.data} />
       </View>
@@ -142,6 +146,8 @@ const estilos = StyleSheet.create({
   formulario: { gap: espaco(2) },
   aoComeco: { alignSelf: 'flex-start' },
   data: { maxWidth: 220 },
+  // Só ocupa lugar com o vídeo na própria página; a folha se desenha por cima.
+  video: { maxWidth: 560 },
   secao: { gap: espaco(1) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
   medida: { flexGrow: 1, flexBasis: 150, maxWidth: 220, minWidth: 0 },

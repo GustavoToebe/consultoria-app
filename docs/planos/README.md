@@ -15,6 +15,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 ## Planejamento de 21/12/2026
 
 - [Perfil de resistência](perfil-de-resistencia.md) · Em andamento (branch `perfil-de-resistencia`). O treinador prescreve o peso de cada ponto da máquina; o aluno lança o peso por ponto. A API sai antes da web ou junto.
+- [Vídeo do exercício dentro do app](video-no-treino.md) · Em andamento (branch `video-no-treino`). PR 1: YouTube no treino, no celular; PR 2 (vídeo próprio) a planejar.
 - [Reserva online: telas novas](reserva-online-telas.md) · Em andamento (branch `reserva-online-telas`). Dia com interruptor e horários, dias sem atendimento no calendário, links em cartões e atalho na Agenda; a API não muda.
 - [Antes e depois: alinhar os corpos](antes-e-depois-alinhar.md) · Em andamento (branch `fotos-alinhar-corpos`; feito, falta o lote e a CI). Toque no pescoço e no umbigo alinha os corpos, ajuste na própria foto, "Ver a foto inteira" e zoom sem faixa vazia no quadro.
 - [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
