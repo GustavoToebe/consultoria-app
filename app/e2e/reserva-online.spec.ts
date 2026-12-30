@@ -218,8 +218,11 @@ async function abrirConfiguracao(page: Page, inicial: ConfiguracaoDaReserva, { l
 const VAZIA: ConfiguracaoDaReserva = { envioDisponivel: true, disponibilidade: { fuso: 'America/Sao_Paulo', janelas: [], excecoes: [], versao: null }, links: [] };
 const MANHA = { inicio: '08:00', fim: '12:00' };
 const TARDE = { inicio: '14:00', fim: '18:00' };
-/** No celular a tela tem abas; no computador tudo está à vista. */
-const irPara = async (page: Page, aba: string) => { const alvo = page.getByRole('tab', { name: aba, exact: true }); if (await alvo.count()) await alvo.click(); };
+/**
+ * No celular a tela tem abas; no computador tudo está à vista. Decide pela largura: as abas só aparecem depois da carga, e
+ * perguntar se já existem pulava o clique em silêncio. No celular o próprio clique espera a aba.
+ */
+const irPara = async (page: Page, aba: string) => { if (page.viewportSize()!.width === 390) await page.getByRole('tab', { name: aba, exact: true }).click(); };
 
 for (const largura of [390, 1280]) {
   for (const tema of ['CLARO', 'ESCURO'] as const) {
@@ -388,6 +391,8 @@ for (const largura of [390, 1280]) {
   test(`configuração: sair com alteração pergunta antes (${largura}px)`, async ({ page }) => {
     await abrirConfiguracao(page, CONFIG, { largura });
     await page.getByRole('switch', { name: 'Atender segunda' }).click();
+    // A entrada da guarda entra no histórico um instante depois do clique; voltar antes disso sai do app sem perguntar.
+    await page.waitForFunction(() => (window.history.state as { folhaNivel?: number } | null)?.folhaNivel === 1);
     await page.goBack().catch(() => undefined);
     await expect(page.getByRole('alertdialog')).toContainText('horários de atendimento');
     await page.getByRole('button', { name: 'Continuar editando' }).click();
