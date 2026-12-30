@@ -517,7 +517,11 @@ function RolagemPorAba({ aba, paraUmaSecao }: { aba: AbaDaFicha; paraUmaSecao: b
       if (Math.abs(posicao() - y) > 2 && tentativas < 20) relogio = setTimeout(tentar, 50);
     };
     const quadro = requestAnimationFrame(tentar);
-    return () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
+    const soltar = () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
+    // Ao primeiro toque, clique, roda ou tecla a rolagem passa a ser da pessoa: insistir desfazia o "rolar até o aviso de erro".
+    const gestos = Platform.OS === 'web' ? (['pointerdown', 'wheel', 'keydown'] as const) : [];
+    gestos.forEach((g) => window.addEventListener(g, soltar, true));
+    return () => { soltar(); gestos.forEach((g) => window.removeEventListener(g, soltar, true)); };
   }, [aba, paraUmaSecao, posicao, rolarPara]);
   return null;
 }
