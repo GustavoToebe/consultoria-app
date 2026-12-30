@@ -25,6 +25,7 @@ export function situacaoNaAgenda(situacao: SituacaoGoogleAgenda | undefined): { 
     case 'CONECTADA': return { texto: 'Conectado', tipo: 'sucesso' };
     case 'DESCONECTADA': return { texto: 'Conectar', tipo: 'neutro' };
     case 'DESCONECTANDO': return { texto: 'Desconectando', tipo: 'neutro' };
+    case 'NAO_TERMINOU': return { texto: 'A conexão não terminou', tipo: 'atencao' };
     default: return { texto: 'Precisa reconectar', tipo: 'atencao' };
   }
 }
@@ -46,6 +47,8 @@ export function cartaoDaSituacao(situacao: SituacaoGoogleAgenda): {
       return { selo: 'Desconectando', tipo: 'neutro', texto: 'Já paramos de enviar. Falta o Google confirmar; depois disso você pode conectar de novo.', acao: null, rotulo };
     case 'FALHA_NO_ENVIO':
       return { selo: 'Com falha', tipo: 'atencao', texto: 'Algum item da sua agenda não chegou ao Google depois de várias tentativas. Desconecte e conecte de novo para reenviar.', acao: 'desconectar', rotulo };
+    case 'NAO_TERMINOU':
+      return { selo: 'A conexão não terminou', tipo: 'atencao', texto: 'A autorização no Google não foi concluída.', acao: 'conectar', rotulo: 'Conectar de novo' };
     case 'REVOGADO':
       return { selo: 'Parou de sincronizar', tipo: 'atencao', texto: 'O acesso foi retirado no Google. Conecte de novo para voltar a sincronizar.', acao: 'conectar', rotulo };
     case 'AGENDA_APAGADA':

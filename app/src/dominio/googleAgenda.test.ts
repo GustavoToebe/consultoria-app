@@ -28,6 +28,7 @@ describe('cartaoDaSituacao', () => {
       expect(cartaoDaSituacao(s)).toMatchObject({ acao: 'conectar', tipo: 'atencao', selo: 'Parou de sincronizar' });
     }
     expect(cartaoDaSituacao('AGENDA_APAGADA').rotulo).toBe('Criar de novo');
+    expect(cartaoDaSituacao('NAO_TERMINOU')).toMatchObject({ acao: 'conectar', tipo: 'atencao', selo: 'A conexão não terminou', rotulo: 'Conectar de novo' });
   });
 
   it('desligando não oferece ação; com falha no envio avisa e deixa desconectar', () => {
@@ -42,6 +43,7 @@ describe('situacaoNaAgenda', () => {
     expect(situacaoNaAgenda('CONECTADA')).toEqual({ texto: 'Conectado', tipo: 'sucesso' });
     for (const s of ['REVOGADO', 'AGENDA_APAGADA', 'FALHA_NO_ENVIO'] as const) expect(situacaoNaAgenda(s)).toEqual({ texto: 'Precisa reconectar', tipo: 'atencao' });
     expect(situacaoNaAgenda('DESCONECTANDO')).toEqual({ texto: 'Desconectando', tipo: 'neutro' });
+    expect(situacaoNaAgenda('NAO_TERMINOU')).toEqual({ texto: 'A conexão não terminou', tipo: 'atencao' });
     expect(situacaoNaAgenda(undefined)).toBeNull();
   });
 });

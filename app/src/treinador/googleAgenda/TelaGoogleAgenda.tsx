@@ -90,7 +90,7 @@ function Conteudo() {
     tratado.current = true;
     const pedido = 'recusa' in retorno
       ? registrarRecusaGoogleAgenda(retorno.recusa).then(setProblema, () => setProblema({
-        mensagem: 'O Google não concluiu a conexão.', oQueFazer: 'Toque em Conectar ao Google e tente de novo.', codigo: null,
+        mensagem: 'O Google não concluiu a conexão.', oQueFazer: 'Toque em Conectar de novo.', codigo: null,
       }))
       : conectarGoogleAgenda(retorno.codigo, retorno.estado).then((c) => { guardarConexao(c); avisar('Google Agenda conectado.', 'sucesso'); }, (e: unknown) => setProblema(problemaDoErro(e)));
     // O endereço perde o código e o state: recarregar a página não repete o pedido. `setParams` não remonta a tela (o aviso fica).
@@ -140,7 +140,7 @@ function Conteudo() {
 
   const mostrarTitulo = titulo ?? conexao.mostrarTitulo;
   const falha = dados.erro ?? mudancas.erro;
-  const semConta = conexao.situacao === 'DESCONECTADA' || conexao.situacao === 'DESCONECTANDO';
+  const semConta = ['DESCONECTADA', 'DESCONECTANDO', 'NAO_TERMINOU'].includes(conexao.situacao);
   // `peso`: a altura estimada; no PC o próximo cartão vai para a coluna mais baixa. No celular, a ordem da imagem aprovada.
   const pecas: { chave: string; peso: number; conteudo: ReactNode }[] = [
     { chave: 'conta', peso: ligada ? 15 : 10, conteudo: <CartaoDaConta conexao={conexao} problema={problema} ocupado={ocupado} offline={offline}
@@ -191,6 +191,7 @@ function CartaoDaConta({ conexao: c, problema, ocupado, offline, aoConectar, aoS
           {`Última sincronização: ${c.sincronizadoEm ? instanteRelativo(c.sincronizadoEm).toLowerCase() : 'ainda não terminou'}`}
         </Texto> : null}
       </View> : null}
+      {ligada ? <Texto variante="suave">Não apareceu no celular? No app Google Agenda, abra o menu e marque Overtraining.</Texto> : null}
       {ligada ? (
         <LinhaDeAcoes>
           <Botao rotulo="Sincronizar agora" tipo="secundario" Icone={RefreshCw} aoTocar={aoSincronizar} carregando={ocupado === 'sincronizar'} desabilitado={!!bloqueio} motivo={bloqueio} />
@@ -213,12 +214,12 @@ function OQueVaiEVolta({ mostrarTitulo, podeAlterar }: { mostrarTitulo: boolean;
   return (
     <Cartao titulo="O que vai e o que volta">
       <ListaComIcones itens={[
-        { icone: ArrowUp, nome: 'Vai para o Google', texto: `Compromissos (o tipo, o horário, o local e o link), seus eventos pessoais (${mostrarTitulo ? 'com o título' : 'como “Compromisso”'}) e retornos de interessados (só o dia).` },
+        { icone: ArrowUp, nome: 'Vai para o Google', texto: `Só o que é seu: compromissos em que você é o responsável (o tipo, o horário, o local e o link), seus eventos pessoais (${mostrarTitulo ? 'com o título' : 'como “Compromisso”'}) e retornos de interessados sob sua responsabilidade (só o dia).` },
         { icone: ArrowDown, nome: 'Volta para o app', texto: podeAlterar
-          ? 'O que você criar ou mudar na agenda “Overtraining”: ao criar no Google, escolha essa agenda. Compromisso e retorno mudados lá esperam a sua decisão aqui. Reserva online não muda pelo Google.'
+          ? 'Só o que está na agenda “Overtraining” do Google. Ao criar lá, escolha essa agenda: vira evento pessoal aqui. Evento pessoal mudado ou apagado lá muda aqui também. Compromisso e retorno mudados lá esperam a sua decisão nesta tela. Reserva online não muda pelo Google.'
           : 'Nada. O seu perfil não altera a agenda, então o que mudar no Google não entra no app.' },
         { icone: ShieldCheck, nome: 'Nunca vai', texto: 'A plataforma não envia: nome de aluno, observação e dados de saúde. O que você escrever no título, no local ou no link vai como está. Evite nome de aluno e dado de saúde.' },
-        { icone: EyeOff, nome: 'Não lemos', texto: 'As suas outras agendas do Google.' },
+        { icone: EyeOff, nome: 'Não lemos', texto: 'As suas outras agendas do Google: os compromissos delas não aparecem no Overtraining.' },
       ]} />
     </Cartao>
   );

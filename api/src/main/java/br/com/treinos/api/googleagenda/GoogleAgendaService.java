@@ -38,9 +38,10 @@ public class GoogleAgendaService {
     /**
      * {@code REVOGADO} e {@code AGENDA_APAGADA}: parou de sincronizar e a pessoa precisa conectar de novo.
      * {@code DESCONECTANDO}: o Google ainda não confirmou o encerramento. {@code FALHA_NO_ENVIO}: ligada, mas algum
-     * compromisso não chegou ao Google depois de todas as tentativas.
+     * compromisso não chegou ao Google depois de todas as tentativas. {@code NAO_TERMINOU}: pediu para conectar e a
+     * autorização venceu sem uso, foi recusada ou não foi concluída.
      */
-    public enum Situacao { DESCONECTADA, CONECTADA, DESCONECTANDO, FALHA_NO_ENVIO, REVOGADO, AGENDA_APAGADA }
+    public enum Situacao { DESCONECTADA, CONECTADA, DESCONECTANDO, FALHA_NO_ENVIO, REVOGADO, AGENDA_APAGADA, NAO_TERMINOU }
 
     private final GoogleAgendaRepositorio repositorio;
     private final GoogleCliente google;
@@ -73,7 +74,11 @@ public class GoogleAgendaService {
             }
             return c.erro() == null ? Situacao.CONECTADA : Situacao.valueOf(c.erro());
         }
-        return c.erro() == null || c.encerrando() ? Situacao.DESCONECTADA : Situacao.valueOf(c.erro());
+        if (c.encerrando() || (c.erro() == null && c.autorizando())) {
+            return Situacao.DESCONECTADA;
+        }
+        // A linha só nasce no pedido de autorização: sem token nem erro, ele não terminou.
+        return c.erro() == null ? Situacao.NAO_TERMINOU : Situacao.valueOf(c.erro());
     }
 
     /** O endereço da tela de consentimento do Google, com o "state" deste pedido. */

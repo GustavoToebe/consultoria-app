@@ -462,8 +462,28 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         banco.update("update google_agenda_conexao set estado_expira_em = now() - interval '1 minute' "
                 + "where usuario_id = ?::uuid", usuarioId(membro));
         assertThat(concluir(membro, vencido, 422).path("codigo").asString()).isEqualTo("GOOGLE_AGENDA_PEDIDO_VENCIDO");
-        assertThat(situacao(membro)).isEqualTo("DESCONECTADA");
+        assertThat(situacao(membro)).isEqualTo("NAO_TERMINOU");
         assertThat(situacao(outraConsultoria)).isEqualTo("DESCONECTADA");
+    }
+
+    @Test
+    void autorizacaoVencidaOuRecusadaMostraQueAConexaoNaoTerminou() throws Exception {
+        estadoDe(admin);
+        assertThat(situacao(admin)).isEqualTo("DESCONECTADA");
+        banco.update("update google_agenda_conexao set estado_expira_em = now() - interval '1 minute' "
+                + "where usuario_id = ?::uuid", usuarioId(admin));
+        assertThat(situacao(admin)).isEqualTo("NAO_TERMINOU");
+
+        String recusado = estadoDe(admin);
+        assertThat(situacao(admin)).isEqualTo("DESCONECTADA");
+        api.post("/agenda/google/recusa", admin, Map.of("motivo", "access_denied"), 200);
+        assertThat(situacao(admin)).isEqualTo("NAO_TERMINOU");
+        concluir(admin, recusado, 422);
+
+        conectar(admin);
+        // Recusa atrasada de outra aba não mexe em quem já está ligado.
+        api.post("/agenda/google/recusa", admin, Map.of("motivo", "access_denied"), 200);
+        assertThat(situacao(admin)).isEqualTo("CONECTADA");
     }
 
     @Test
@@ -471,7 +491,7 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         GOOGLE.escopo = "openid";
         assertThat(concluir(admin, estadoDe(admin), 422).path("codigo").asString()).isEqualTo("GOOGLE_AGENDA_SEM_PERMISSAO");
         assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(1);
-        assertThat(situacao(admin)).isEqualTo("DESCONECTADA");
+        assertThat(situacao(admin)).isEqualTo("NAO_TERMINOU");
         assertThat(conexao(admin).get("token_cifrado")).isNull();
     }
 

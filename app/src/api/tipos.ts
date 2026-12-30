@@ -3116,9 +3116,10 @@ export interface DominioDeEmail {
 
 /**
  * `REVOGADO` e `AGENDA_APAGADA`: parou de sincronizar, é preciso conectar de novo. `DESCONECTANDO`: o Google ainda não
- * confirmou. `FALHA_NO_ENVIO`: ligada, mas algum compromisso não chegou ao Google.
+ * confirmou. `FALHA_NO_ENVIO`: ligada, mas algum compromisso não chegou ao Google. `NAO_TERMINOU`: a autorização venceu
+ * sem uso, foi recusada ou não foi concluída.
  */
-export type SituacaoGoogleAgenda = 'DESCONECTADA' | 'CONECTADA' | 'DESCONECTANDO' | 'FALHA_NO_ENVIO' | 'REVOGADO' | 'AGENDA_APAGADA';
+export type SituacaoGoogleAgenda = 'DESCONECTADA' | 'CONECTADA' | 'DESCONECTANDO' | 'FALHA_NO_ENVIO' | 'REVOGADO' | 'AGENDA_APAGADA' | 'NAO_TERMINOU';
 
 /**
  * A última falha, para mostrar com "Copiar código". Nas recusas ao conectar, o código vem em `ErroApi.campos`, no campo

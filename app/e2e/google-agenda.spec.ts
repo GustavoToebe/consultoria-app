@@ -25,7 +25,7 @@ function captura(nome: string): string {
 }
 
 const conexao = (situacao: SituacaoGoogleAgenda, extra: Partial<ConexaoGoogleAgenda> = {}): ConexaoGoogleAgenda => {
-  const comConta = situacao !== 'DESCONECTADA';
+  const comConta = situacao !== 'DESCONECTADA' && situacao !== 'NAO_TERMINOU';
   return {
     situacao, conectadoEm: comConta ? '2026-10-05T12:00:00Z' : null, sincronizadoEm: comConta ? '2026-10-19T14:57:00Z' : null, mostrarTitulo: true,
     sincronizaDeVolta: comConta, mudancas: 0, falha: null, ...extra,
@@ -102,6 +102,10 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Não conectada', { exact: true })).toBeVisible();
       await expect(page.getByText('A plataforma não envia: nome de aluno, observação e dados de saúde.', { exact: false })).toBeVisible();
       await expect(page.getByText('Reserva online não muda pelo Google.', { exact: false })).toBeVisible();
+      await expect(page.getByText('Ao criar lá, escolha essa agenda', { exact: false })).toBeVisible();
+      await expect(page.getByText('compromissos em que você é o responsável', { exact: false })).toBeVisible();
+      await expect(page.getByText('os compromissos delas não aparecem no Overtraining.', { exact: false })).toBeVisible();
+      await expect(page.getByText('Não apareceu no celular?', { exact: false })).toHaveCount(0);
       await expect(interruptor(page)).toBeDisabled();
       await expect(page.getByText('Dá para mudar depois de conectar.', { exact: true })).toBeVisible();
       await semRolagemLateral(page);
@@ -120,6 +124,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Google Agenda conectado.', { exact: true })).toBeVisible();
       await expect(page.getByText('Conectada', { exact: true })).toBeVisible();
       await expect(page.getByText('Conectado desde 05/10', { exact: true })).toBeVisible();
+      await expect(page.getByText('Não apareceu no celular? No app Google Agenda, abra o menu e marque Overtraining.', { exact: true })).toBeVisible();
       await expect(page).toHaveURL(/\/treinador\/google-agenda$/);
       const conexoes = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/agenda/google/conexao');
       expect(conexoes.map((p) => p.corpo)).toEqual([{ codigo: 'codigo-ficticio', estado: 'estado-ficticio' }]);
@@ -131,6 +136,18 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Não conectada', { exact: true })).toBeVisible();
       expect(pedidos.filter((p) => p.metodo === 'DELETE' && p.caminho === '/agenda/google/conexao')).toHaveLength(1);
       expect(naoTratadas.filter((c) => c.includes('/agenda/google'))).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('a conexão não terminou: diz isso e “Conectar de novo” volta ao Google', async ({ page }) => {
+      const { errosDaPagina } = await abrir(page, conexao('NAO_TERMINOU'), { largura });
+      await expect(page.getByText('A conexão não terminou', { exact: true })).toBeVisible();
+      await expect(interruptor(page)).toBeDisabled();
+      await semRolagemLateral(page);
+      await page.screenshot({ path: captura(`nao-terminou-${largura}`), fullPage: true });
+      const google = page.waitForRequest((r) => r.url().startsWith('https://accounts.google.com/'));
+      await botao(page, 'Conectar de novo').click();
+      expect((await google).url()).toBe(CONSENTIMENTO);
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -247,12 +264,18 @@ test('perfil que só lê a agenda: a tela diz que nada volta', async ({ page }) 
 });
 
 test('recusa no Google: registra o motivo, mostra o código e não conclui a conexão', async ({ page }) => {
+  let situacao: SituacaoGoogleAgenda = 'DESCONECTADA';
   const { pedidos } = await abrir(page, conexao('DESCONECTADA'), { caminho: '/treinador/google-agenda?error=access_denied&state=estado-ficticio', rotas: {
-    'POST /agenda/google/recusa': { corpo: { codigo: 'GA-ABC234', mensagem: 'Você não autorizou no Google.', oQueFazer: 'Toque em Conectar ao Google e autorize o acesso.' } },
+    'GET /agenda/google': (_p, route) => json(route, conexao(situacao)),
+    'POST /agenda/google/recusa': (_p, route) => {
+      situacao = 'NAO_TERMINOU';
+      return json(route, { codigo: 'GA-ABC234', mensagem: 'Você não autorizou no Google.', oQueFazer: 'Toque em Conectar de novo e autorize o acesso.' });
+    },
   } });
   await expect(page.getByText('Você não autorizou no Google.', { exact: true })).toBeVisible();
   await expect(page.getByText('Código: GA-ABC234', { exact: true })).toBeVisible();
-  await expect(page.getByText('Não conectada', { exact: true })).toBeVisible();
+  await expect(page.getByText('A conexão não terminou', { exact: true })).toBeVisible();
+  await expect(botao(page, 'Conectar de novo')).toBeVisible();
   await expect(page).toHaveURL(/\/treinador\/google-agenda$/);
   expect(pedidos.filter((p) => p.caminho === '/agenda/google/recusa').map((p) => p.corpo)).toEqual([{ motivo: 'access_denied' }]);
   expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/agenda/google/conexao')).toEqual([]);
@@ -400,6 +423,14 @@ for (const largura of [390, 1280]) {
     // Só a linha: a lateral da Agenda já sobra 4 px na horizontal sem ela (a margem da lista de agendas).
     expect(await linha(page, 'Precisa reconectar').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: captura(`linha-reconectar-${largura}`) });
+  });
+
+  test(`linha na Agenda (${largura}): autorização que não terminou é dita`, async ({ page }) => {
+    await abrir(page, conexao('NAO_TERMINOU'), { largura, rotas: NA_AGENDA, caminho: '/treinador/agenda' });
+    await abrirAsAgendas(page, largura);
+    await expect(linha(page, 'A conexão não terminou')).toBeVisible();
+    expect(await linha(page, 'A conexão não terminou').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: captura(`linha-nao-terminou-${largura}`) });
   });
 
   test(`linha na Agenda (${largura}): com o recurso desligado ela não existe`, async ({ page }) => {

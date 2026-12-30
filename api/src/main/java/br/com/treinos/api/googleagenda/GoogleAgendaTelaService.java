@@ -126,7 +126,7 @@ public class GoogleAgendaTelaService {
     /** O Google devolveu a pessoa com erro em vez do código: explica e registra com o código curto. */
     public Recusa recusa(UUID consultoriaId, UUID usuarioId, String motivo) {
         String mensagem = "O Google não concluiu a conexão.";
-        String oQueFazer = "Toque em Conectar e tente de novo. Se continuar, mande este código ao suporte.";
+        String oQueFazer = "Toque em Conectar de novo. Se continuar, mande este código ao suporte.";
         if ("access_denied".equals(motivo)) {
             mensagem = "A permissão não foi dada no Google.";
             oQueFazer = "Toque em Conectar de novo e autorize o acesso.";
@@ -134,6 +134,7 @@ public class GoogleAgendaTelaService {
             mensagem = "Esta conta do Google, de empresa ou escola, não permite este app.";
             oQueFazer = "Conecte uma conta pessoal do Google ou peça ao administrador da sua conta para liberar.";
         }
+        repositorio.abandonarEstado(consultoriaId, usuarioId);
         return new Recusa(repositorio.registrarErro(consultoriaId, usuarioId, "RECUSA_" + motivo), mensagem, oQueFazer);
     }
 

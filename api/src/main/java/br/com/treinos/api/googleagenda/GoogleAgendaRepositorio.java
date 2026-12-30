@@ -35,10 +35,13 @@ import java.util.stream.Collectors;
 @Component
 class GoogleAgendaRepositorio {
 
-    /** A linha do membro. {@code tokenCifrado} nulo = não conectado; {@code encerrando} = desconexão em andamento. */
+    /**
+     * A linha do membro. {@code tokenCifrado} nulo = não conectado; {@code encerrando} = desconexão em andamento;
+     * {@code autorizando} = há um pedido de autorização ainda no prazo.
+     */
     record Conexao(UUID id, UUID consultoriaId, UUID usuarioId, String tokenCifrado, String agendaId, String erro,
                    boolean encerrando, boolean mostrarTitulo, String syncToken, Instant sincronizadoEm, Instant conectadoEm,
-                   String falha, String falhaCodigo) {
+                   String falha, String falhaCodigo, boolean autorizando) {
 
         boolean conectada() {
             return tokenCifrado != null && !encerrando;
@@ -111,7 +114,8 @@ class GoogleAgendaRepositorio {
 
     private static final String COLUNAS = "c.id, c.consultoria_id, c.usuario_id, c.token_cifrado, c.agenda_id, c.erro, "
             + "c.encerrar_em is not null as encerrando, c.mostrar_titulo, c.sync_token, c.sincronizado_em, "
-            + "coalesce(c.conectado_em, c.criado_em) as conectado_em, c.falha, c.falha_codigo";
+            + "coalesce(c.conectado_em, c.criado_em) as conectado_em, c.falha, c.falha_codigo, "
+            + "coalesce(c.estado_hash is not null and c.estado_expira_em > now(), false) as autorizando";
 
     /** O evento de uma reserva online leva o nome de quem reservou no título: para o Google vai só "Reserva". */
     private static final String SERIE = "e.data_inicio, e.hora_inicio, e.duracao_minutos, e.local, e.recorrencia, "
@@ -144,7 +148,7 @@ class GoogleAgendaRepositorio {
                 rs.getObject("usuario_id", UUID.class), rs.getString("token_cifrado"), rs.getString("agenda_id"),
                 rs.getString("erro"), rs.getBoolean("encerrando"), rs.getBoolean("mostrar_titulo"), rs.getString("sync_token"),
                 instante(rs, "sincronizado_em"), instante(rs, "conectado_em"), rs.getString("falha"),
-                rs.getString("falha_codigo")), parametros);
+                rs.getString("falha_codigo"), rs.getBoolean("autorizando")), parametros);
     }
 
     Optional<Conexao> doUsuario(UUID consultoriaId, UUID usuarioId) {
@@ -170,6 +174,12 @@ class GoogleAgendaRepositorio {
         return jdbc.update("update google_agenda_conexao set estado_hash = null, estado_expira_em = null "
                 + "where consultoria_id = ? and usuario_id = ? and estado_hash = ? and estado_expira_em > now()",
                 consultoriaId, usuarioId, estadoHash) == 1;
+    }
+
+    /** O Google devolveu a pessoa sem autorizar: o pedido acabou, sem esperar o prazo. Quem já está ligado não é tocado. */
+    void abandonarEstado(UUID consultoriaId, UUID usuarioId) {
+        jdbc.update("update google_agenda_conexao set estado_hash = null, estado_expira_em = null "
+                + "where consultoria_id = ? and usuario_id = ? and token_cifrado is null", consultoriaId, usuarioId);
     }
 
     /** Só liga a linha sem token: quem ainda guarda um (ligado ou encerrando) não é sobrescrito. {@code false} = não ligou. */
