@@ -370,8 +370,8 @@ public class GamificacaoService {
         Temporada atual = relogio.atual(agora);
         return classificacao(Periodo.TEMPORADA, atual, YearMonth.from(LeitorDeFatos.dia(agora)), quemOlhaId).stream()
                 .filter(c -> c.aluno().alunoId().equals(donoId)).findFirst()
-                .map(c -> new RankingNoPerfil(Periodo.TEMPORADA, c.aluno().pontos(), c.posicao()))
-                .orElse(new RankingNoPerfil(Periodo.TEMPORADA, 0, null));
+                .map(c -> new RankingNoPerfil(Periodo.TEMPORADA, c.aluno().pontos(), c.posicao(), atual.ehPre()))
+                .orElse(new RankingNoPerfil(Periodo.TEMPORADA, 0, null, atual.ehPre()));
     }
 
     /** O aluno já viu o aviso do ranking: só então os colegas o veem no ranking e no perfil completo. */

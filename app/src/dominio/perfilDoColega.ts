@@ -66,7 +66,7 @@ export const buscarFotoDoColega = (p: Pick<PerfilDaComunidade, 'reservado' | 'eh
 export function numerosDoPerfil({ ranking, semanasSeguidas, treinosConcluidos }: Pick<PerfilDaComunidade, 'ranking' | 'semanasSeguidas' | 'treinosConcluidos'>) {
   const numero = (rotulo: string, valor: number | undefined) => (valor === undefined ? [] : [{ rotulo, valor: inteiroComMilhar(valor) }]);
   return [
-    ...numero(ranking?.periodo === 'TEMPORADA' ? 'XP na temporada' : 'XP no mês', ranking?.xp),
+    ...numero(ranking?.periodo === 'TEMPORADA' ? `XP na ${ranking.preTemporada ? 'pré-temporada' : 'temporada'}` : 'XP no mês', ranking?.xp),
     ...numero(semanasSeguidas === 1 ? 'Semana seguida' : 'Semanas seguidas', semanasSeguidas),
     ...numero(treinosConcluidos === 1 ? 'Treino' : 'Treinos', treinosConcluidos),
   ];

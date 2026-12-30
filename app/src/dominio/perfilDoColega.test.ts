@@ -99,6 +99,7 @@ describe('números do topo do perfil', () => {
   it('XP do período, semanas seguidas e treinos, só o que veio', () => {
     expect(numerosDoPerfil({ ranking: { periodo: 'TEMPORADA', xp: 1200, posicao: 3 }, semanasSeguidas: 1, treinosConcluidos: 0 })).toEqual(
       [{ rotulo: 'XP na temporada', valor: '1.200' }, { rotulo: 'Semana seguida', valor: '1' }, { rotulo: 'Treinos', valor: '0' }]);
+    expect(numerosDoPerfil({ ranking: { periodo: 'TEMPORADA', xp: 1200, preTemporada: true }, treinosConcluidos: 1 })[0].rotulo).toBe('XP na pré-temporada');
     expect(numerosDoPerfil({ treinosConcluidos: 1 })).toEqual([{ rotulo: 'Treino', valor: '1' }]);
     expect(textoDaPosicao({ periodo: 'MES', xp: 10, posicao: 3 })).toBe('3º no ranking');
     expect(textoDaPosicao({ periodo: 'MES', xp: 0, posicao: null })).toBeNull();

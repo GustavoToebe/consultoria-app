@@ -140,7 +140,7 @@ public final class GamificacaoDtos {
     }
 
     /** O XP e a posição no perfil, no período em vigor; {@code posicao} nula sem XP nele. */
-    public record RankingNoPerfil(Periodo periodo, long xp, Integer posicao) {
+    public record RankingNoPerfil(Periodo periodo, long xp, Integer posicao, boolean preTemporada) {
     }
 
     public record Participacao(@NotNull Boolean participa) {

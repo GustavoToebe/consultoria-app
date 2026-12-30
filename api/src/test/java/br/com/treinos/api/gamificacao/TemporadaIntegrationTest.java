@@ -305,6 +305,7 @@ class TemporadaIntegrationTest extends AbstractIntegrationTest {
         JsonNode noPerfil = perfilDaAna().get("ranking");
         assertThat(noPerfil.get("periodo").asString()).isEqualTo("TEMPORADA");
         assertThat(noPerfil.get("xp").asLong()).isEqualTo(180);
+        assertThat(noPerfil.get("preTemporada").asBoolean()).isFalse();
     }
 
     @Test
@@ -351,6 +352,7 @@ class TemporadaIntegrationTest extends AbstractIntegrationTest {
         // Sem "periodo" (app antigo) segue o mês.
         assertThat(api.get("/aluno/gamificacao/ranking", loginAna, 200).get("periodo").asString()).isEqualTo("MES");
         assertThat(perfilDaAna().get("ranking").get("xp").asLong()).isEqualTo(pre.get("voce").get("xp").asLong());
+        assertThat(perfilDaAna().get("ranking").get("preTemporada").asBoolean()).isTrue();
 
         jdbc.update("update aluno set perfil_reservado = true where id = ?", ana);
         assertThat(nasDuasListas(loginBeto)).containsExactly(0, 0);

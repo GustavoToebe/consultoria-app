@@ -77,7 +77,7 @@ passa a ter o perfil visível aos colegas, além de entrar no ranking. A tela di
 | `PUT /aluno/gamificacao/ranking/participacao` | Mesmo corpo; não grava o visto. "Não quero aparecer" usa esta |
 | `GET /aluno/gamificacao/ranking` | cada posição + `autorId` (id de usuário) e `patente` `{codigo, nome, divisao}` (o elo atual, mesmo vendo mês passado); raiz + `impedimentoDoRanking` |
 | `GET /aluno/gamificacao/regras` | `patentes[].total` passa a vir para o aluno; `alunos` e `ranking.participantes` continuam nulos |
-| `GET /aluno/comunidade/perfis/{autorId}` | + `semanasSeguidas` (com gamificação ligada); + `ranking` `{periodo, xp, posicao}` (ausente fora das condições de B3a; `posicao` nula sem XP); + `maisFortes` `[{exercicio, carga}]` (até 3); `recordes` sem o corte de 10. Reservado para quem vê: nada disso |
+| `GET /aluno/comunidade/perfis/{autorId}` | + `semanasSeguidas` (com gamificação ligada); + `ranking` `{periodo, xp, posicao, preTemporada}` (ausente fora das condições de B3a; `posicao` nula sem XP); + `maisFortes` `[{exercicio, carga}]` (até 3); `recordes` sem o corte de 10. Reservado para quem vê: nada disso |
 | `GET`/`PUT /aluno/comunidade/perfil/recordes` (nova) | `GET`: `{escolhidos: [exercicioId], opcoes: [{exercicioId, nome, carga}]}`. `PUT`: `{exercicios: [exercicioId]}`, 0 a 3, vazio = automático; repetido, mais de 3 ou sem recorde = 422 `PERFIL_INVALIDO` no campo. Rota à parte para o `GET /perfil` (lido no topo da Comunidade) não passar a ler o histórico de séries |
 | `GET /alunos?semNascimento=true` | filtro novo (`ALUNO_LER`, mesmo escopo da lista) |
 | `GET /consultoria/gamificacao/regras` | + `semDataDeNascimento` (inteiro, alunos ativos no mesmo escopo da lista); nulo para o aluno |
