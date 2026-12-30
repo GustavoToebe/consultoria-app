@@ -352,8 +352,9 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     />
   ) : null;
   const blocoNoTopo = perguntaACarga ? null : blocoDaCarga;
-  // Com a academia cadastrada, o equipamento que decide as cargas possíveis (some na prévia, em placas, em cardio e sem carga).
-  const equipamento = !p.previa && !semCarga && !cardio && !emPlacas ? <EquipamentoDoExercicio exercicio={e} /> : null;
+  // Com a academia cadastrada, o equipamento que decide as cargas possíveis (some na prévia, em placas, em cardio, sem carga e
+  // na máquina de três pontos, que já é de anilhas).
+  const equipamento = !p.previa && !semCarga && !cardio && !emPlacas && !porPonto.some(Boolean) ? <EquipamentoDoExercicio exercicio={e} /> : null;
   const contadas = seriesDaContagem(e, p.config.metodologia);
   const soTrabalhoNaContagem = contadas.every((serie) => {
     const papel = papelDe(p.config.metodologia, serie.tipo);

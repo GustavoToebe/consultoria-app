@@ -66,6 +66,9 @@ for (const largura of [390, 1366]) {
       // O pedido em %, sem inventar peso; o recado em texto.
       await expect(faixa(page, 1).getByText('10% em cima · 90% no meio', { exact: true })).toBeVisible();
       await expect(page.getByText('Recado do ajuste: comece com o braço em pé', { exact: true })).toBeVisible();
+      // Na máquina de três pontos o equipamento já é o de anilhas: não se pergunta.
+      await expect(page.getByText(/^Escolha o equipamento/)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Equipamento/ })).toHaveCount(0);
       await capturar(page, `aluno-pedido-${marca}`);
 
       await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
@@ -261,7 +264,8 @@ test('o app pede o perfil à API: quem está desatualizado não pede e segue tre
 });
 
 test('sem os três pontos a série e a folha são as de sempre; só o recado aparece em texto', async ({ page }) => {
-  await abrir(page, { sessoes: plano({ perfilDeResistencia: { recado: 'comece com o braço em pé' } }) });
+  // Sem equipamento escolhido a folha abre perguntando onde fica o peso; aqui ele já está escolhido.
+  await abrir(page, { sessoes: plano({ perfilDeResistencia: { recado: 'comece com o braço em pé' } }), preferencias: { tipoDeEquipamentoPorExercicio: { [SUPINO]: 'PLACAS_POR_LADO' } } });
   await expect(page.getByText('Recado do ajuste: comece com o braço em pé', { exact: true })).toBeVisible();
   await faixa(page, 1).getByRole('button', { name: 'Carga e ajustes da série 1', exact: true }).click();
   await expect(folha(page).getByRole('button', { name: /^Trocar o equipamento/ })).toBeVisible();
