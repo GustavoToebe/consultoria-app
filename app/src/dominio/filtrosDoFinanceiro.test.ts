@@ -111,9 +111,10 @@ describe('filtros do extrato', () => {
     expect(comOPeriodoDoExtrato(f, { mes: '2028-02' }).periodo).toEqual({ de: '2028-02-01', ate: '2028-02-29' });
   });
 
-  it('conta, categoria, tipo e busca vão e voltam pelo endereço; valor estranho é ignorado', () => {
-    const f = { ...lerExtratoDoEndereco({ conta: SEM_CONTA, busca: 'luz' }, HOJE_DO_EXTRATO), tipo: 'SAIDA' as const, categoriaId: CONTA };
-    expect(lerExtratoDoEndereco(extratoParaEndereco(f), HOJE_DO_EXTRATO)).toEqual(f);
+  it('conta, categoria e tipo vão e voltam pelo endereço, a busca nunca; valor estranho é ignorado', () => {
+    const f = { ...lerExtratoDoEndereco({ conta: SEM_CONTA }, HOJE_DO_EXTRATO), tipo: 'SAIDA' as const, categoriaId: CONTA, busca: 'luz' };
+    expect(extratoParaEndereco(f)).not.toHaveProperty('busca');
+    expect(lerExtratoDoEndereco(extratoParaEndereco(f), HOJE_DO_EXTRATO)).toEqual({ ...f, busca: '' });
     expect(extratoParaApi(f)).toEqual({ de: '2026-10-01', ate: '2026-10-31', conta: SEM_CONTA, categoria: CONTA, tipo: 'SAIDA', busca: 'luz' });
     expect(chipsDoExtrato(f, () => 'Aluguel').map((c) => c.texto)).toEqual(['Tipo: Saídas', 'Categoria: Aluguel']);
     expect(semOFiltroDoExtrato(f, 'categoria').categoriaId).toBeNull();

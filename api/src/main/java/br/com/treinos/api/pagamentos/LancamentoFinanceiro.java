@@ -123,6 +123,8 @@ public class LancamentoFinanceiro {
         this.situacao = SituacaoDeLancamento.A_PAGAR;
         this.data = vencimento;
         this.vencimento = vencimento;
+        // Voltou a "a pagar" por qualquer caminho: o valor que está aqui é o previsto.
+        this.valorPrevistoCentavos = null;
     }
 
     /** "Marcar como paga": a data, o valor e a conta confirmados, só nesta ocorrência. */

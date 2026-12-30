@@ -296,6 +296,23 @@ class ExtratoIntegrationTest extends AbstractIntegrationTest {
         return api.get("/financeiro/extrato" + filtro, admin, 200).get("total").asLong();
     }
 
+    @Test
+    void voltarAPagarPelaEdicaoEsqueceOValorPrevistoAntigo() throws Exception {
+        String banco = conta("Banco da edição fictício", 0);
+        String id = api.post("/financeiro/lancamentos", admin, avulsa("Energia fictícia", 1_000, hoje), 200).get("id").asString();
+        Map<String, Object> pagar = new LinkedHashMap<>(Map.of("data", hoje.toString(), "valorCentavos", 1_200, "contaId", banco, "versao", 0));
+        JsonNode paga = api.post("/financeiro/lancamentos/" + id + "/pagar", admin, pagar, 200);
+        Map<String, Object> edicao = avulsa("Energia fictícia", 1_200, hoje);
+        edicao.put("contaId", banco);
+        edicao.put("versao", paga.get("versao").asLong());
+        JsonNode aPagarDeNovo = api.put("/financeiro/lancamentos/" + id, admin, edicao, 200);
+        pagar.put("versao", aPagarDeNovo.get("versao").asLong());
+        JsonNode outraVez = api.post("/financeiro/lancamentos/" + id + "/pagar", admin, pagar, 200);
+        JsonNode volta = api.post("/financeiro/lancamentos/" + id + "/desfazer-pagamento", admin,
+                Map.of("versao", outraVez.get("versao").asLong()), 200);
+        assertThat(volta.get("valorCentavos").asLong()).isEqualTo(1_200);
+    }
+
     private Map<String, Object> corpo(String descricao, String tipo, long valor, LocalDate data) {
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("pedidoId", UUID.randomUUID());

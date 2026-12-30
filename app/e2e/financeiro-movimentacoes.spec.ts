@@ -475,13 +475,14 @@ test('"só os próprios alunos": a aba não existe nem pelo endereço, e nada de
   expect(pedidos.filter((p) => /\/financeiro\/(contas|extrato|a-pagar|lancamentos|transferencias|categorias)/.test(p.caminho))).toEqual([]);
 });
 
-test('Extrato: os filtros moram no endereço e os totais são os do filtro', async ({ page }) => {
+test('Extrato: os filtros moram no endereço (menos a busca) e os totais são os do filtro', async ({ page }) => {
   const { pedidos } = await abrir(page, EXTRATO, { estado: COMPLETO() });
   const ultimo = () => pedidos.filter((p) => p.caminho === '/financeiro/extrato').at(-1)?.busca;
   await expect.poll(() => ultimo()?.get('de')).toBe('2026-10-01');
   await page.getByPlaceholder('Buscar').fill('camiseta');
   await expect.poll(() => ultimo()?.get('busca')).toBe('camiseta');
-  await expect(page).toHaveURL(/busca=camiseta/);
+  // A busca pode ser o nome de um aluno: não vai para o endereço.
+  await expect(page).not.toHaveURL(/busca|camiseta/);
   await expect(page.getByRole('table', { name: 'Movimentações' }).getByText('Transferência', { exact: true })).toHaveCount(0);
   await page.getByPlaceholder('Buscar').fill('');
   await page.getByRole('button', { name: /^Conta: Todas as contas/ }).click();

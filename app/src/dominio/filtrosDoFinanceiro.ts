@@ -11,7 +11,7 @@ import { mesDoPeriodo, type EscolhaDeMes } from './seletorDeMes';
 /**
  * Filtros do Financeiro (`docs/planos/filtros-nas-listas.md`, D7, D8 e lote 2): Cobranças (responsável, situações,
  * vencimento, aluno, plano e forma da baixa; a busca pelo aluno mora na tela) e o Extrato de Movimentações (período, conta,
- * categoria, tipo e busca). Tudo no endereço, junto do `?aba=`. A rota de cobranças filtra o vencimento por
+ * categoria e tipo; a busca mora na tela). Tudo no endereço, junto do `?aba=`. A rota de cobranças filtra o vencimento por
  * `de`/`ate`; os "próximos 7 dias" (`?vencimento=PROXIMOS_7_DIAS`, o mini-cartão "Vencendo" do Início) são de hoje a
  * hoje + 7, a mesma janela do painel. Funções puras.
  */
@@ -271,7 +271,7 @@ export interface FiltrosDoExtrato {
   busca: string;
 }
 export type ChaveDoFiltroDoExtrato = 'tipo' | 'categoria';
-export const CHAVES_DO_EXTRATO = ['de', 'ate', 'mes', 'conta', 'categoria', 'tipo', 'busca'] as const;
+export const CHAVES_DO_EXTRATO = ['de', 'ate', 'mes', 'conta', 'categoria', 'tipo'] as const;
 
 /** Sem período no endereço, o mês corrente; `?mes=todos` tira o corte. */
 export function lerExtratoDoEndereco(q: Partial<Record<(typeof CHAVES_DO_EXTRATO)[number], Parametro>>, hoje: string): FiltrosDoExtrato {
@@ -281,8 +281,8 @@ export function lerExtratoDoEndereco(q: Partial<Record<(typeof CHAVES_DO_EXTRATO
     contaId: lista(q.conta)[0] === SEM_CONTA ? SEM_CONTA : umId(q.conta),
     categoriaId: umId(q.categoria),
     tipo: um(q.tipo, TIPOS_DO_EXTRATO),
-    // Crua: `lista` partiria na vírgula.
-    busca: ((Array.isArray(q.busca) ? q.busca[0] : q.busca) ?? '').slice(0, 100),
+    // Nunca vem do endereço: pode ser o nome de um aluno.
+    busca: '',
   };
 }
 
@@ -291,7 +291,6 @@ export const extratoParaEndereco = (f: FiltrosDoExtrato): Record<string, string>
   ...(f.contaId ? { conta: f.contaId } : {}),
   ...(f.categoriaId ? { categoria: f.categoriaId } : {}),
   ...(f.tipo ? { tipo: f.tipo } : {}),
-  ...(f.busca ? { busca: f.busca } : {}),
 });
 
 /** O que vai para a API. */

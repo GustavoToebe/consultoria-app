@@ -43,7 +43,7 @@ const podeMarcar = (i: ItemDoExtrato) => i.origem === 'COBRANCA' || i.origem ===
 
 /**
  * Extrato de Movimentações: pagamentos dos alunos, lançamentos, transferências e taxas, pela data em que o dinheiro entrou ou saiu.
- * A API junta, ordena, pagina e soma; os três totais são do filtro inteiro. Os filtros (mês, conta, categoria, tipo e busca) moram no
+ * A API junta, ordena, pagina e soma; os três totais são do filtro inteiro. Os filtros (mês, conta, categoria e tipo; a busca, não) moram no
  * endereço. Pagamento de aluno abre a cobrança; o resto abre o lançamento ou a transferência. Com "Sem conta" escolhido, quem altera
  * marca os itens um a um e diz em que conta entraram.
  */
@@ -59,10 +59,8 @@ export function Extrato({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMu
 }) {
   const hoje = hojeEmBrasilia();
   const doEndereco = lerExtratoDoEndereco(useLocalSearchParams<Partial<Record<(typeof CHAVES_DO_EXTRATO)[number], string>>>(), hoje);
-  const [buscaDigitada, setBuscaDigitada] = useState(doEndereco.busca);
+  const [buscaDigitada, setBuscaDigitada] = useState('');
   const busca = useAtrasado(buscaDigitada.trim(), 300);
-  // No endereço a cada tecla, não com atraso: uma gravação pendente que caísse com o painel de filtros aberto desfazia o "Aplicar".
-  const buscar = (texto: string) => { setBuscaDigitada(texto); router.setParams({ busca: texto.trim() || undefined }); };
   const filtros: FiltrosDoExtrato = { ...doEndereco, busca };
   const chave = JSON.stringify(extratoParaApi(filtros));
   // A página e a marcação valem só para o recorte em que nasceram: trocar o filtro volta à primeira, sem nada marcado.
@@ -82,7 +80,7 @@ export function Extrato({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMu
   const { avisar } = useAviso();
   const { cores } = useTema();
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
-  const aplicar = (novos: FiltrosDoExtrato) => router.setParams(paraSetParams(CHAVES_DO_EXTRATO, extratoParaEndereco({ ...novos, busca: buscaDigitada.trim() })));
+  const aplicar = (novos: FiltrosDoExtrato) => router.setParams(paraSetParams(CHAVES_DO_EXTRATO, extratoParaEndereco(novos)));
   const aoMudar = () => { recarregar(); aoMudouAlgo(); };
 
   const dados = lista.dados;
@@ -116,7 +114,7 @@ export function Extrato({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMu
       </View>
     </View>
   );
-  const semFiltros = () => { setBuscaDigitada(''); router.setParams(paraSetParams(CHAVES_DO_EXTRATO, extratoParaEndereco({ ...limpoDoExtrato(filtros), contaId: null, busca: '' }))); };
+  const semFiltros = () => { setBuscaDigitada(''); router.setParams(paraSetParams(CHAVES_DO_EXTRATO, extratoParaEndereco({ ...limpoDoExtrato(filtros), contaId: null }))); };
 
   return (
     <View style={estilos.coluna}>
@@ -127,7 +125,7 @@ export function Extrato({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMu
           { rotulo: 'Diferença', valorCentavos: dados.diferencaCentavos },
         ]} />
       ) : null}
-      <BarraDeFiltros busca={{ valor: buscaDigitada, aoMudar: buscar, placeholder: 'Buscar', campo: { rotuloOculto: true } }}
+      <BarraDeFiltros busca={{ valor: buscaDigitada, aoMudar: setBuscaDigitada, placeholder: 'Buscar', campo: { rotuloOculto: true } }}
         valor={filtros} aoAplicar={aplicar} limpo={limpoDoExtrato(filtros)} chips={chipsDoExtrato(filtros, categoriaDe)}
         aoTirar={(c) => aplicar(semOFiltroDoExtrato(filtros, c as ChaveDoFiltroDoExtrato))}
         painelLateral={{ titulo: 'Filtros do extrato' }}
