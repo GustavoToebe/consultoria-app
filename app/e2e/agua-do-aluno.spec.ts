@@ -253,7 +253,7 @@ for (const largura of [1280, 1920]) {
           await comTema(page, tema);
           await abrirComoAluno(page, largura, { 'GET /aluno/agua': { corpo: registros } }, caminho);
           await expect(cartaoDaAgua(page).getByText(/ de 3,00 L$/)).toBeVisible();
-          if (registros.length) await expect(cartaoDaAgua(page).getByText('0 ml de 3,00 L')).toHaveCount(0);
+          if (registros.length) await expect(cartaoDaAgua(page).getByText('0 ml de 3,00 L', { exact: true })).toHaveCount(0);
           await page.waitForTimeout(500);
           await cartaoDaAgua(page).screenshot({ path: `${pasta}/agua-${aba}-${nome}-${largura}-${tema.toLowerCase()}.png` });
           await contexto.close();

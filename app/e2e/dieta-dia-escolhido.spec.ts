@@ -174,7 +174,8 @@ for (const largura of [390, 1280]) {
     const { errosDaPagina } = await abrir(page, largura);
     await chip(page, '18/10').click();
     await expect(titulo(page, 'Marcado em 18/10')).toBeVisible();
-    await page.getByRole(largura < 900 ? 'tab' : 'link', { name: 'Início' }).first().click();
+    // Na web a barra de baixo (390) e a lateral (1280) são links.
+    await page.getByRole('link', { name: 'Início', exact: true }).click();
     await lembrete(page).getByRole('button', { name: /^Faltou: Café/ }).click();
     await expect(titulo(page, 'Marcado hoje')).toBeVisible();
     // Escolher outro dia tira o pedido do endereço e continua valendo.
