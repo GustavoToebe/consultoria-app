@@ -70,8 +70,9 @@ test('mobilidade: marcar e desmarcar um item grava o mesmo registro e a contagem
   await expect(lunge).not.toBeChecked();
   // A observação do treinador (30/11) aparece abaixo da dose do item; item sem observação não ganha linha. A dose virou
   // pílula (04/12, no estilo da modalidade do treino): a observação alinha com a borda da pílula, não com o texto dentro dela.
+  // 30/12: ela vem na caixa "Do seu treinador" (faixa e respiro), então quem alinha é a borda da caixa (texto → corpo → caixa).
   const pilula = page.getByText('10 repetições', { exact: true }).locator('xpath=..');
-  const [prescricao, observacao] = [(await caixaParada(pilula))!, (await caixaParada(page.getByText('Devagar, sem dor.', { exact: true })))!];
+  const [prescricao, observacao] = [(await caixaParada(pilula))!, (await caixaParada(page.getByText('Devagar, sem dor.', { exact: true }).locator('xpath=../..')))!];
   expect(observacao.y).toBeGreaterThan(prescricao.y + prescricao.height - 1);
   expect(Math.abs(observacao.x - prescricao.x)).toBeLessThan(2);
   // Progresso do dia com a barra (04/12) e a contagem de cada bloco no cabeçalho dele.

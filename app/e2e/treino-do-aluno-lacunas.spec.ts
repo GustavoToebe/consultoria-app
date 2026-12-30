@@ -167,10 +167,15 @@ test('orientações do treinador: recolhidas com o objetivo e o começo do texto
   await expect(page.getByText('Leia antes do primeiro treino.', { exact: true })).toBeVisible();
   for (const titulo of ['FS', 'WS', 'Cardio']) await expect(page.getByRole('button', { name: titulo, exact: true })).toHaveAttribute('aria-expanded', 'false');
   const linhaDaSecao = page.getByText('Série de força, pesada e curta.', { exact: true });
-  await expect(linhaDaSecao).toHaveCSS('-webkit-line-clamp', '1');
+  // No React Native web, uma linha só é `nowrap` com reticências (o `line-clamp` só entra a partir de duas).
+  await expect(linhaDaSecao).toHaveCSS('white-space', 'nowrap');
+  await expect(linhaDaSecao).toHaveCSS('text-overflow', 'ellipsis');
   await page.getByRole('button', { name: 'FS', exact: true }).click();
   await expect(page.getByRole('button', { name: 'FS', exact: true })).toHaveAttribute('aria-expanded', 'true');
-  await expect(linhaDaSecao).toHaveCSS('-webkit-line-clamp', 'none');
+  await expect(linhaDaSecao).toHaveCSS('white-space', 'pre-wrap');
+  // Abrir uma seção não abre as outras.
+  await expect(page.getByRole('button', { name: 'WS', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('Série de trabalho até perto da falha.', { exact: true })).toHaveCSS('white-space', 'nowrap');
   await page.screenshot({ path: testInfo.outputPath('orientacoes-390.png'), fullPage: true });
   expect(respostas.errosDaPagina).toEqual([]);
 });
