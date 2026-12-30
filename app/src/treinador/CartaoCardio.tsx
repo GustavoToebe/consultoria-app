@@ -2,9 +2,9 @@ import { Gauge, HeartPulse } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { cardiosParaTreinador } from '../api/rotas';
 import type { CardioDoTreinador } from '../api/tipos';
-import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { textoPedidoXFeito } from '../dominio/evolucaoDoCardio';
 import { gruposDoCardio, linhaDoCardio } from '../dominio/fichaDoAluno';
 import { somarDias } from '../dominio/formatos';
@@ -26,8 +26,7 @@ const DIAS = 14;
 const LINHAS = 5;
 
 /** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha). */
-export function consultaDoCardio(alunoId: string) {
-  const hoje = hojeEmBrasilia();
+export function consultaDoCardio(alunoId: string, hoje: string) {
   return { hoje, chave: `cardio:${alunoId}:${hoje}`, buscar: () => cardiosParaTreinador(alunoId, somarDias(hoje, -(DIAS - 1)), hoje) };
 }
 
@@ -37,7 +36,7 @@ export function consultaDoCardio(alunoId: string) {
  * `ALUNO_SENSIVEL_LER` o esforço vem nulo e o cartão diz por quê. Quem renderiza confere `REGISTRO_LER`.
  */
 export function CartaoCardio({ alunoId, esticar }: { alunoId: string; esticar?: boolean }) {
-  const { hoje, chave, buscar } = consultaDoCardio(alunoId);
+  const { hoje, chave, buscar } = consultaDoCardio(alunoId, useHojeEmBrasilia());
   const { dados, erro, recarregar } = useCarregarDaFicha(chave, buscar);
   const [evolucao, setEvolucao] = useState(false);
   const vazio = dados?.length === 0;

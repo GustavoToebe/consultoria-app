@@ -25,7 +25,7 @@ compilação. Instalador 0.1.0 não se distribui.
 | 6 | Assinatura | `require_signed_version`; `download_url` só `https`; `sha256` e `canal` do manifesto são informativos, não proteção | Sessão |
 | 7 | Reversão | Código anterior republicado com número **maior**. Binário antigo diante de banco mais novo recusa abrir o banco sem alterar | Sessão |
 | 8 | macOS no piloto | Universal, assinatura **ad-hoc** (`APPLE_SIGNING_IDENTITY=-`), sem conta paga da Apple; `.app.tar.gz` assinado com a chave do atualizador; mesmo `latest.json` | Gustavo (29/12) |
-| 9 | macOS no estável | Fora até haver conta da Apple: "promover" retira `darwin-*` (retirar, e não recusar, para o Mac não travar o estável do Windows) | Sessão |
+| 9 | macOS no estável | Vai junto: "promover" leva o Mac que passou pelo piloto, mesmo com assinatura ad-hoc (29/12/2026) | Gustavo |
 | 10 | Janela de início | Ao abrir o programa, uma janela pequena procura, baixa e **instala sem perguntar**; só depois a principal é criada, então não há conta, banco nem edição abertos. Nunca impede de usar: busca com prazo de 6 s, "Abrir agora" depois de 5 s de download | Gustavo (29/12); prazos, Sessão |
 | 11 | Versão que falhou | Fica guardada (`versaoQueFalhou` em `atualizacao.json`): a janela de início não a instala de novo sozinha. A pessoa pode, pela seta; versão maior volta a entrar sozinha | Sessão |
 | 12 | Aviso com o app aberto | Seta na barra de cima (baixando, pronta). A faixa do pé fica só para falha, alteração não salva, versão mínima e banco mais novo | Gustavo (29/12) |

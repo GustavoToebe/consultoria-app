@@ -2,13 +2,13 @@ import { router } from 'expo-router';
 import { ChevronRight, CircleAlert, Plus, TriangleAlert } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { atualizacaoDoAluno } from '../api/rotas';
 import type { AlunoDetalhe, PastaResumo } from '../api/tipos';
 import { caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../dominio/atualizacao';
 import { resumoEmTresColunas } from '../dominio/colunasDaFicha';
 import { periodoCurto } from '../dominio/datasRelativas';
 import type { AbaDaFicha } from '../dominio/fichaDoAluno';
-import { hojeIso } from '../dominio/formatos';
 import { pastaSoComRascunho } from '../dominio/pastaEmRascunho';
 import { periodoDaSemana } from '../dominio/progressoSemana';
 import { semProximaAtualizacao } from '../dominio/proximaAtualizacao';
@@ -63,6 +63,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
   /** Abre a pasta na aba Planos (a mesma Folha da lista). */
   aoAbrirPasta: (pastaId: string) => void;
 }) {
+  const hoje = useHojeIso();
   const { pode, temFuncionalidade } = useSessao();
   // Atividade recente como 3ª coluna quando cabem três de 640 px (2560 com o menu aberto em diante; tela larga, 24/11).
   const tresColunas = resumoEmTresColunas(largura, espaco(3));
@@ -70,7 +71,6 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
   const { confirmar } = useSaidaGuardada();
   const { cores } = useTema();
   const destaques = useDestaques();
-  const hoje = hojeIso();
   const verAtualizacao = pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
   const sensivel = pode('ALUNO_SENSIVEL_LER');
   const atual = useCarregarDaFicha(verAtualizacao ? `resumo-atualizacao:${aluno.id}` : null, () => atualizacaoDoAluno(aluno.id));

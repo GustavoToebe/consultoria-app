@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ConteudoQuestionario, RespostaAtualizacao, RespostasAtualizacao } from '../../api/tipos';
 import { RodapeDasPaginas, usePaginas } from '../../aluno/atualizacao/PaginasDoQuestionario';
 import { alvoDaPergunta, QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import { ITENS_DA_PREVIA } from '../../dominio/editorQuestionario';
 import { hojeIso } from '../../dominio/formatos';
 import { errosDaPagina, primeiraPaginaComErro } from '../../dominio/paginasDoQuestionario';
@@ -45,6 +46,7 @@ export function PreviaDoQuestionario({ conteudo, anamnese, respostas, erros, aoM
   /** Antes das perguntas (na Inscrição, os campos fixos da página pública). */
   antes?: ReactNode;
 }) {
+  const hoje = useHojeIso();
   const { avisar } = useAviso();
   const rolagem = useRolagem();
   const paginas = usePaginas(anamnese ? conteudo : null, respostas, 0);
@@ -124,7 +126,7 @@ export function PreviaDoQuestionario({ conteudo, anamnese, respostas, erros, aoM
         aoVoltar={() => { aoMudarErros(null); irPara(paginas.posicao - 1); }} aoAvancar={avancar} aoConcluir={conferir} /> : null}
       <LinhaDeAcoes>{limpar}</LinhaDeAcoes>
     </> : <>
-      <QuestionarioAtualizacao modelo={conteudo} dataAtualizacao={hojeIso()} respostas={respostas} erros={erros ?? {}} aoMudar={aoMudar} itens={ITENS_DA_PREVIA} />
+      <QuestionarioAtualizacao modelo={conteudo} dataAtualizacao={hoje} respostas={respostas} erros={erros ?? {}} aoMudar={aoMudar} itens={ITENS_DA_PREVIA} />
       <LinhaDeAcoes>
         <Botao rotulo="Conferir respostas" tipo="secundario" aoTocar={conferir} />
         {limpar}

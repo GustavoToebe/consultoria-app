@@ -3,6 +3,7 @@ import { Lock, Pencil, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { aniversariantesDosAlunos, lembretesDaCobranca, pendenciasDeCobranca } from '../../api/rotas';
 import type { PendenciaDeCobranca } from '../../api/financeiroTipos';
 import type { FilaDeValidacao } from '../../api/comunidadeTipos';
@@ -36,7 +37,6 @@ import {
   FONTE_CARREGANDO,
   FRASE_INICIO_SEM_ALUNOS,
   FRASE_NENHUM_BLOCO,
-  hojeEmBrasilia,
   inicioSemAlunos,
   listaDaFolha,
   listaDeAlunos,
@@ -123,6 +123,7 @@ const SEM_ALUNOS_DA_ULTIMA_VEZ = new Set<string>();
  * abrem numa `Folha` e, na tela alta e larga, os primeiros nomes aparecem dentro de quatro blocos (`dominio/listasDoInicio`). As regras moram em `dominio/painelDoInicio.ts` e `dominio/primeirosPassos.ts`.
  */
 export default function InicioTreinador() {
+  const hoje = useHojeEmBrasilia();
   const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, contratosHabilitados, offline } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, fatorTexto } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -142,7 +143,6 @@ export default function InicioTreinador() {
   const dias = preferencias.diasSemRegistro;
   const diasDoAniversario = diasDoBlocoAniversarios(painel);
   const usuarioId = usuario?.id ?? null;
-  const hoje = hojeEmBrasilia();
   // A grade mede a largura do painel (menu aberto ou recolhido). Tela alta e larga (D7 de 08/12): os blocos com lista ganham os
   // primeiros nomes, pela altura da janela (nunca pela altura medida dos blocos); nas outras, 0 e nada muda.
   const { largura, faixa, aoMedir } = useFaixaDeLargura();

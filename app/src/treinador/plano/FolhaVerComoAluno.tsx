@@ -21,13 +21,14 @@ import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
 import { ehExercicioDeCardio } from '../../aluno/serieDoAluno';
 import { TopoDoExercicio } from '../../aluno/TopoDoExercicio';
 import { BotaoDoTreinoDoDia, CardioEObservacao, CartaoDoDia, EquipamentosDoDia, NOTA_DO_SALVAMENTO, OutrasDatas } from '../../aluno/treino/PecasDoDia';
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import type { ConteudoDieta, ConteudoTreino, Sessao , PlacasDoExercicio } from '../../api/tipos';
 import { acaoPrincipalDaDivisao } from '../../dominio/acaoDaDivisao';
 import { posicaoNoGrupo } from '../../dominio/combinacoes';
 import { contagemDeSeries } from '../../dominio/conclusaoDoTreino';
 import { contagem } from '../../dominio/contagens';
 import { equipamentosDoDia } from '../../dominio/equipamentosDoDia';
-import { dataCurta, diaDaSemana, hojeIso } from '../../dominio/formatos';
+import { dataCurta, diaDaSemana } from '../../dominio/formatos';
 import { ehDeHoje, letraDaDivisao } from '../../dominio/inicioDoAluno';
 import { alimentosDaDieta } from '../../dominio/listaDeCompras';
 import { configDoTreino } from '../../dominio/metodologia';
@@ -242,9 +243,9 @@ function Entrada({ chave, children }: { chave: string; children: ReactNode }) {
  * treino abre na sessão e a Receita de séries no exercício (`abrirEm`), sem "Voltar" acima de onde abriu.
  */
 function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoEditor<ConteudoTreino>; abrirEm: 'semana' | 'dia' | 'exercicio'; agora: Date; aoFechar: () => void }) {
+  const hoje = useHojeIso();
   const { retornoHabilitado } = useSessao();
   const noCelular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
-  const hoje = hojeIso();
   const treino = treinoDaPrevia(estado, agora);
   // Treino por semanas: abre na semana que o aluno veria hoje (a sugerida pela data do início) e troca pelas abas, como ele.
   const quantas = quantasSemanas(treino.conteudo);
@@ -396,7 +397,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
           <SecaoDoInicio titulo="Divisões da semana">
             <Grade>
               {divisoes.map((s) => (
-                <LinhaDaDivisao key={s.uid} sessao={s} letra={letraDaDivisao(conteudo, s)} hoje={ehDeHoje(s, diaDaSemana())}
+                <LinhaDaDivisao key={s.uid} sessao={s} letra={letraDaDivisao(conteudo, s)} hoje={ehDeHoje(s, diaDaSemana(new Date(`${hoje}T12:00:00`)))}
                   aoAbrir={s.exercicios.length ? () => ir(s.uid, null) : undefined} />
               ))}
             </Grade>

@@ -7,7 +7,6 @@ import { mostrarCartaoAnamnese } from '../dominio/anamnese';
 import { mostrarCartaoAtualizacao } from '../dominio/atualizacao';
 import { contagem } from '../dominio/contagens';
 import { rascunhoTemRespostas } from '../dominio/envioDaAtualizacao';
-import { hojeEmBrasilia } from '../dominio/financeiro';
 import { avisosDoInicio, ITEM_ANAMNESE, itemDaAtualizacao, itemDoAvisoDePausa, itemDoContrato, itemDoPagamento } from '../dominio/paraFazer';
 import { useAluno } from '../offline/AlunoProvider';
 import { lerRascunhoDaOcorrencia } from '../offline/repositorioLocal';
@@ -29,6 +28,7 @@ import { useCompromissosDoAluno } from './compromissos/CompromissosDoAlunoProvid
 import { useContratosDoAluno, useRecarregarContratosAoFocar } from './contratos/ContratosDoAlunoProvider';
 import { useFinanceiroDoAluno, useRecarregarFinanceiroAoFocar } from './financeiro/FinanceiroDoAlunoProvider';
 import { SecaoDoInicio } from './SecaoDoInicio';
+import { useHojeEmBrasilia } from './useDiaDeHoje';
 
 /**
  * "Suas pendências" no início do aluno, abaixo do Hoje: o contrato para assinar (primeiro: é a única que pode travar), anamnese inicial, atualização do período, o aviso prévio da pausa automática e pagamento em aberto
@@ -45,6 +45,7 @@ export function ParaFazer({ estreito = false }: {
    */
   estreito?: boolean;
 } = {}) {
+  const hoje = useHojeEmBrasilia();
   const anamnese = useAnamnese().dados;
   const atualizacao = useAtualizacao().dados;
   const { repositorio } = useAluno();
@@ -60,17 +61,17 @@ export function ParaFazer({ estreito = false }: {
   const comAtualizacao = !!atualizacao && mostrarCartaoAtualizacao(atualizacao);
   const financeiro = useFinanceiroDoAluno();
   useRecarregarFinanceiroAoFocar();
-  const pagamento = financeiro.habilitado ? itemDoPagamento(financeiro.dados?.abertas, hojeEmBrasilia(), financeiro.modoDePagamento) : null;
+  const pagamento = financeiro.habilitado ? itemDoPagamento(financeiro.dados?.abertas, hoje, financeiro.modoDePagamento) : null;
   const pausa = financeiro.habilitado ? itemDoAvisoDePausa(financeiro.dados?.avisoDePausa) : null;
   const contrato = itemDoContrato(useContratosDoAluno().contratos);
   useRecarregarContratosAoFocar();
   const { avisos, marcarVisto } = useCompromissosDoAluno();
   const { rolarAte } = useRolagem();
-  const { itens: avisosVisiveis, ocultos, total: totalDeAvisos } = avisosDoInicio(avisos, hojeEmBrasilia());
+  const { itens: avisosVisiveis, ocultos, total: totalDeAvisos } = avisosDoInicio(avisos, hoje);
   // Avaliação pedida pelo treinador (sem rede, nada: a coleta só sobe com internet).
   const coletaPedida = useCarregar(CHAVE_DA_COLETA, minhaColetaDeAvaliacao).dados?.situacao === 'PEDIDA';
   if (!contrato && !comAnamnese && !comAtualizacao && !coletaPedida && !pausa && !pagamento && totalDeAvisos === 0) return null;
-  const item = comAtualizacao ? itemDaAtualizacao(atualizacao, hojeEmBrasilia(), rascunho?.de === atualizacao.id && rascunho.tem) : null;
+  const item = comAtualizacao ? itemDaAtualizacao(atualizacao, hoje, rascunho?.de === atualizacao.id && rascunho.tem) : null;
   // Estreito: o selo vai como filho do item (embaixo do detalhe); senão, à direita, como sempre.
   // O nome acessível do item continua com o selo ("…, Atrasada"), como no desenho de sempre.
   type Selado = { titulo: string; detalhe?: string | null; selo?: Parameters<typeof ItemDeLista>[0]['selo'] | null };

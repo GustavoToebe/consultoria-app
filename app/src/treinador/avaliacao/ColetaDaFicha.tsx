@@ -3,6 +3,7 @@ import { Copy, Link2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import type { AvaliacaoFisica, ColetaDeAvaliacao } from '../../api/avaliacaoFisicaTipos';
 import {
   baixarFotoDeAvaliacao, cancelarColetaDeAvaliacao, gerarConviteDeColeta, incorporarColetaDeAvaliacao, recusarColetaDeAvaliacao,
@@ -35,13 +36,14 @@ interface Props {
 
 /** O pedido aberto do aluno, no alto do cartão: aguardando, programado ou para revisar. */
 export function ColetaDaFicha({ alunoId, coleta, avaliacoes, podeGravar, aoMudar }: Props) {
+  const hoje = useHojeIso();
   const { cores } = useTema();
   const { avisar } = useAviso();
   const [link, setLink] = useState<{ link: string; expiraEm: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [revisando, setRevisando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
-  const programada = coleta.disponivelEm > hojeIso();
+  const programada = coleta.disponivelEm > hoje;
   const enviada = coleta.situacao === 'ENVIADA';
 
   const falhou = (e: unknown) => {

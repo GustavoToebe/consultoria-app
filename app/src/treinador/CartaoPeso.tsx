@@ -115,7 +115,7 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
     );
   };
 
-  const abrirRegistro = () => { setErroSalvar(null); setRegistrando(true); };
+  const abrirRegistro = () => { setData(dataParaTela(hojeIso())); setErroSalvar(null); setRegistrando(true); };
 
   // Quando a linha excluída some, o foco ia ao `body` (a lixeira sai da tela): vai ao "Registrar peso" do cartão.
   const botaoRegistrar = useRef<View>(null);
