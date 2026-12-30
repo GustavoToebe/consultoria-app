@@ -14,27 +14,30 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.Semaphore;
 
 /**
  * Rotas públicas que a Meta chama (webhook). A autoridade não é um login: o {@code GET} confere o verify token e o {@code POST}
  * a assinatura do corpo cru, ambos no serviço. O corpo é lido à mão, cru e com teto próprio de 3 MiB ({@code @RequestBody} o
- * reinterpretaria antes da assinatura), no lugar do teto geral de 1 MiB ({@link WhatsAppConfiguracao}). É a exceção ao
+ * reinterpretaria antes da assinatura), no lugar do teto geral de 1 MiB ({@code LimiteDoWebhookDaMeta}). É a exceção ao
  * {@link ExigeWhatsApp}: o webhook também serve as conversas, então responde 503 só com as duas chaves
  * desligadas ({@link WhatsAppWebhookService#exigirLigado}).
+ * Como é anônima e o corpo é grande, só {@value #CORPOS_AO_MESMO_TEMPO} são lidos e tratados por vez: sem vaga, 503 e a Meta reentrega.
  */
 @RestController
 public class WhatsAppWebhookController {
 
-    static final String ROTA = "/publico/whatsapp/meta";
+    static final int CORPOS_AO_MESMO_TEMPO = 8;
 
     private final WhatsAppWebhookService webhook;
+    private final Semaphore vagas = new Semaphore(CORPOS_AO_MESMO_TEMPO);
 
     public WhatsAppWebhookController(WhatsAppWebhookService webhook) {
         this.webhook = webhook;
     }
 
     @PreAuthorize("permitAll()")
-    @GetMapping(ROTA)
+    @GetMapping("/publico/whatsapp/meta")
     public ResponseEntity<String> verificar(@RequestParam(name = "hub.mode", required = false) String modo,
                                             @RequestParam(name = "hub.verify_token", required = false) String verifyToken,
                                             @RequestParam(name = "hub.challenge", required = false) String desafio) {
@@ -44,20 +47,29 @@ public class WhatsAppWebhookController {
     }
 
     @PreAuthorize("permitAll()")
-    @PostMapping(ROTA)
+    @PostMapping("/publico/whatsapp/meta")
     public ResponseEntity<Void> receber(@RequestHeader(name = "X-Hub-Signature-256", required = false) String assinatura,
                                         HttpServletRequest http) throws IOException {
         webhook.exigirLigado();
+        webhook.exigirCaraDeAssinatura(assinatura);
         int maximo = WhatsAppWebhookService.MAXIMO_DO_CORPO;
         if (http.getContentLengthLong() > maximo) {
             throw new CorpoExcedidoException();
         }
-        byte[] corpo;
-        try (InputStream entrada = http.getInputStream()) {
-            // Um byte a mais que o teto basta para saber que passou; o resto não é lido.
-            corpo = entrada.readNBytes(maximo + 1);
+        if (!vagas.tryAcquire()) {
+            throw new WhatsAppIndisponivelException();
         }
-        webhook.receber(corpo, assinatura);
+        try {
+            byte[] corpo;
+            try (InputStream entrada = http.getInputStream()) {
+                // Um byte a mais que o teto basta para saber que passou; o resto não é lido.
+                corpo = entrada.readNBytes(maximo + 1);
+            }
+            webhook.conferir(corpo, assinatura);
+            webhook.receber(corpo);
+        } finally {
+            vagas.release();
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build();
     }
 }

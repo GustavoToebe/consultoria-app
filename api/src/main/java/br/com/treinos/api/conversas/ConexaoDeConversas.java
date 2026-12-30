@@ -47,6 +47,9 @@ public class ConexaoDeConversas {
     private Instant conectadaEm;
     @Column(name = "desconectada_em")
     private Instant desconectadaEm;
+    /** Mensagem de antes disto não é aceita. Fica ao renovar o token do mesmo número ainda conectado. */
+    @Column(name = "recebe_desde", nullable = false)
+    private Instant recebeDesde;
     /** Hora, segundo a Meta, do último evento da conta aplicado: o que chegar atrasado é ignorado. */
     @Column(name = "meta_evento_em")
     private Instant metaEventoEm;
@@ -67,6 +70,9 @@ public class ConexaoDeConversas {
     }
 
     void conectar(UUID dono, String phoneNumberId, String wabaId, String numeroExibicao, String tokenCifrado, Instant agora) {
+        if (!temToken() || !phoneNumberId.equals(this.phoneNumberId)) {
+            this.recebeDesde = agora;
+        }
         this.usuarioId = dono;
         this.phoneNumberId = phoneNumberId;
         this.wabaId = wabaId;
@@ -90,6 +96,10 @@ public class ConexaoDeConversas {
     }
 
     boolean temToken() { return tokenCifrado != null; }
+    UUID getUsuarioId() { return usuarioId; }
+    String getPhoneNumberId() { return phoneNumberId; }
+    String getTokenCifrado() { return tokenCifrado; }
+    Instant getRecebeDesde() { return recebeDesde; }
 
     public UUID getId() { return id; }
     public Situacao getSituacao() { return situacao; }

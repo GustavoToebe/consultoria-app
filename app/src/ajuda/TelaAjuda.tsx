@@ -98,7 +98,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
 
   // Textos como a tela mostra (sem a frase do ciclo, sem as seções das chaves desligadas): a busca procura no que se vê.
   const secoes: SecaoGuia[] = secoesDoGuia(guia, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados, assistenteVisivel(agenteHabilitado, pode), marketplaceHabilitado,
-    { googleAgenda: googleAgendaHabilitado, dominioDeEmail: emailDominioProprioHabilitado, whatsapp: whatsappHabilitado, ciclo: cicloHabilitado && (publico !== 'aluno' || cicloPeloSexo) })
+    { googleAgenda: googleAgendaHabilitado, dominioDeEmail: emailDominioProprioHabilitado, whatsapp: whatsappHabilitado, ciclo: cicloHabilitado && (publico !== 'aluno' || cicloPeloSexo), whatsappConversas: pode('WHATSAPP_CONVERSAS_VER') })
     .map((s) => ({ ...s, itens: s.itens.map((i) => ({ ...i, texto: textoDoItem(i.texto, cicloHabilitado && (publico !== 'aluno' || cicloPeloSexo)) })) }));
   const todos = artigosDaAjuda(secoes, guia.perguntas);
   // Com área a partir de 1760 px as perguntas vão para a coluna à direita (nem no índice, nem na grade, nem na lista da

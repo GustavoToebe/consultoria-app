@@ -1,4 +1,4 @@
-import { abrirPlano, alvosDoItem, moduloDesligadoDaTela, PERMISSOES_DO_PLANO, pode, podeAcessarTela, podeChamarApi, rotaDaVisualizacao, rotaDoEditor, rotaDoEditorDoModelo, rotaDoModelo, telaForaDaTrava, visualizacaoDoEditor } from './permissoes';
+import { abrirPlano, alvosDoItem, catalogoDaInstalacao, moduloDesligadoDaTela, PERMISSOES_DO_PLANO, pode, podeAcessarTela, podeChamarApi, podeNaSessao, rotaDaVisualizacao, rotaDoEditor, rotaDoEditorDoModelo, rotaDoModelo, telaForaDaTrava, visualizacaoDoEditor } from './permissoes';
 
 const ADMIN_SEM_CONTA = ['PAINEL_VER','ALUNO_LER','EQUIPE_LER','MARCA_ALTERAR','AUDITORIA_LER'];
 describe('navegação de membros da equipe', () => {
@@ -149,6 +149,28 @@ describe('módulo desligado (C4)', () => {
   it('com os pagamentos ligados, ou em outra tela, não há módulo desligado (vale a permissão)', () => {
     expect(moduloDesligadoDaTela('/treinador/financeiro', true)).toBeNull();
     expect(moduloDesligadoDaTela('/treinador/equipe', false)).toBeNull();
+  });
+});
+
+describe('Mensagens (WhatsApp)', () => {
+  const permissoes = ['ALUNO_LER', 'WHATSAPP_CONVERSAS_VER', 'WHATSAPP_CONVERSAS_RESPONDER'];
+  const abre = (perfil: Parameters<typeof podeNaSessao>[0]) => podeAcessarTela('/treinador/mensagens', (c) => podeNaSessao(perfil, c));
+  it('só abre com a chave ligada e a permissão, e nunca na sessão de suporte', () => {
+    expect(abre({ permissoes, whatsappConversasHabilitado: true })).toBe(true);
+    expect(abre({ permissoes })).toBe(false);
+    expect(abre({ permissoes, whatsappConversasHabilitado: false })).toBe(false);
+    expect(abre({ permissoes: ['ALUNO_LER'], whatsappConversasHabilitado: true })).toBe(false);
+    expect(abre({ permissoes, whatsappConversasHabilitado: true, suporte: { operador: 'x' } })).toBe(false);
+    expect(abre(null)).toBe(false);
+    // As outras permissões não dependem da chave.
+    expect(podeNaSessao({ permissoes }, 'ALUNO_LER')).toBe(true);
+  });
+  it('com a chave desligada diz que o recurso está desativado e o editor de perfis não mostra as permissões', () => {
+    expect(moduloDesligadoDaTela('/treinador/mensagens')?.titulo).toBe('Recurso desativado');
+    expect(moduloDesligadoDaTela('/treinador/mensagens', false, false, true)).toBeNull();
+    const catalogo = permissoes.map((codigo) => ({ codigo }));
+    expect(catalogoDaInstalacao(catalogo, false)).toEqual([{ codigo: 'ALUNO_LER' }]);
+    expect(catalogoDaInstalacao(catalogo, true)).toHaveLength(3);
   });
 });
 

@@ -546,7 +546,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
                 .containsExactlyInAnyOrder("treinos", "dietas", "mobilidades", "registros", "mobilidadeRegistros", "sessoesConcluidas", "notasDeExercicio", "avisosDeNotaNoTreino",
                         "atualizacoes", "anamneses", "inscricao", "financeiro", "compromissos", "avisosDeCompromisso", "agua", "contratos",
                         "comunidade", "regrasDeAtencao", "placasDosExercicios", "aparelhos", "academia", "ultimoSinalDeTreino", "satisfacao", "marcacoesDaDieta", "preferenciaDeAgua", "fotosHistoricas", "exames", "mensagensDasAutomacoes", "gamificacao", "reservas", "cardios",
-                        "avisosPeloWhatsApp.cobranca");
+                        "avisosPeloWhatsApp.cobranca", "conversasDoWhatsApp");
         assertThat(dados.has("treinos")).isFalse();
         assertThat(dados.has("anamneses")).isFalse();
         assertThat(dados.has("dietas")).isFalse();

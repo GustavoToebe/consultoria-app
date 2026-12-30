@@ -33,7 +33,7 @@ import { prazoVenceu } from '../dominio/prazoDeAcesso';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
 import type { CorpoDadosCobranca } from '../dominio/dadosCobrancaPendentes';
 import { temFuncionalidade as conferirFuncionalidade } from '../dominio/funcionalidadesDoPlano';
-import { pode as conferirPermissao } from '../dominio/permissoes';
+import { pode as conferirPermissao, podeNaSessao } from '../dominio/permissoes';
 import { varrerFilasRetidas } from '../offline/filasRetidas';
 import { avisoNoCelularLigado } from '../aluno/push/avisoLigado';
 import { registrarPushDoAparelho, removerPushDoAparelho } from '../aluno/push/pushNativo';
@@ -123,6 +123,8 @@ interface ValorSessao {
   migracaoAssistidaHabilitada: boolean;
   /** Avisos pelo WhatsApp oficial da Meta ligados? Desligado ou desconhecido, o app esconde a configuração e o opt-in. */
   whatsappHabilitado: boolean;
+  /** Conversas do WhatsApp dentro do app ligadas? Desligado ou desconhecido, nada delas aparece. */
+  whatsappConversasHabilitado: boolean;
   /** Sincronização com o Google Agenda ligada? Desligada ou desconhecida, o cartão e a tela dela não existem. */
   googleAgendaHabilitado: boolean;
   /** Domínio de e-mail próprio ligado? Desligado ou desconhecido, o cartão dele some de Configurações. */
@@ -808,7 +810,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       perfilEquipe:perfil?.perfil??null,
       soAlunosProprios:perfil?.perfil?.soAlunosProprios===true,
       aceitarConviteEquipe:async(codigo,senha,codigoEmail)=>abrir(await rotas.aceitarConviteEquipe(codigo,senha,codigoEmail)),
-      pode:(codigo)=>conferirPermissao(perfil?.permissoes,codigo),
+      pode:(codigo)=>podeNaSessao(perfil,codigo),
       temFuncionalidade:(codigo)=>conferirFuncionalidade(perfil?.funcionalidadesDoPlano,codigo),
       funcionalidadesDoPlano:perfil?.funcionalidadesDoPlano,
       pagamentosHabilitados:perfil?.pagamentosHabilitados===true,
@@ -827,6 +829,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       unidadeDeCargaHabilitada:perfil?.unidadeDeCargaHabilitada===true,
       migracaoAssistidaHabilitada:perfil?.migracaoAssistidaHabilitada===true,
       whatsappHabilitado:perfil?.whatsappHabilitado===true,
+      whatsappConversasHabilitado:perfil?.whatsappConversasHabilitado===true,
       googleAgendaHabilitado:perfil?.googleAgendaHabilitado===true,
       emailDominioProprioHabilitado:perfil?.emailDominioProprioHabilitado===true,
       contratosHabilitados:perfil?.contratosHabilitados===true,

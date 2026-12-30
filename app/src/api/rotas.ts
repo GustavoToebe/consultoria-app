@@ -3957,3 +3957,43 @@ export const corrigirTrechoDaFonte = (id: string, trechoId: string, corpo: Pick<
   requisicao<import("./tipos").TrechoDaFonte>(`/agente/fontes/${seg(id)}/trechos/${seg(trechoId)}`, { metodo: "PUT", corpo });
 export const excluirFonte = (id: string) =>
   requisicao<void>(`/agente/fontes/${seg(id)}`, { metodo: "DELETE" });
+
+/** Mensagens (WhatsApp). Ver: WHATSAPP_CONVERSAS_VER; enviar e arquivar: WHATSAPP_CONVERSAS_RESPONDER. 503 com a chave desligada. */
+export const conversasDoWhatsApp = (filtro: import("./tipos").FiltroDasConversas, cursor?: string) =>
+  requisicao<import("./tipos").PaginaDeConversas>(`/whatsapp/conversas?filtro=${filtro}${cursor ? `&cursor=${seg(cursor)}` : ""}`);
+/** O termo (nome ou telefone) vai no corpo, nunca no endereço. Inclui as arquivadas. */
+export const buscarConversasDoWhatsApp = (termo: string) =>
+  requisicao<import("./tipos").PaginaDeConversas>("/whatsapp/conversas/buscar", { metodo: "POST", corpo: { termo } });
+export const contadorDeConversas = () =>
+  requisicao<{ naoLidas: number }>("/whatsapp/conversas/contadores");
+export const situacaoDasConversas = () =>
+  requisicao<{ situacao: import("./tipos").SituacaoDaConexaoDoWhatsApp }>("/whatsapp/conversas/situacao");
+export const conversaDoWhatsApp = (id: string) =>
+  requisicao<import("./tipos").ConversaResumo>(`/whatsapp/conversas/${seg(id)}`);
+/** Sem nada, as últimas 50; `antes`, a página anterior; `depois`, o que mudou desde o `sincronizadoAte` da última resposta. */
+export const mensagensDaConversa = (id: string, desde: { antes?: string; depois?: string } = {}) =>
+  requisicao<import("./tipos").PaginaDeMensagens>(`/whatsapp/conversas/${seg(id)}/mensagens${desde.antes ? `?antes=${seg(desde.antes)}` : desde.depois ? `?depois=${seg(desde.depois)}` : ""}`);
+/** O mesmo `idDoAparelho` na nova tentativa não envia de novo. */
+export const enviarMensagemDoWhatsApp = (id: string, corpo: { idDoAparelho: string; texto: string }) =>
+  requisicao<import("./tipos").MensagemDaConversa>(`/whatsapp/conversas/${seg(id)}/mensagens`, { metodo: "POST", corpo });
+export const reenviarMensagemDoWhatsApp = (id: string, mensagemId: string) =>
+  requisicao<import("./tipos").MensagemDaConversa>(`/whatsapp/conversas/${seg(id)}/mensagens/${seg(mensagemId)}/reenviar`, { metodo: "POST" });
+export const marcarConversaLida = (id: string, lida: boolean) =>
+  requisicao<void>(`/whatsapp/conversas/${seg(id)}/${lida ? "lida" : "nao-lida"}`, { metodo: "PUT" });
+/** O dono confirma a sugestão (RESPONDER e INSCRICAO_LER). */
+export const vincularConversa = (id: string, inscricaoId: string) =>
+  requisicao<import("./tipos").ConversaResumo>(`/whatsapp/conversas/${seg(id)}/vinculo`, { metodo: "PUT", corpo: { inscricaoId } });
+export const arquivarConversa = (id: string, arquivada: boolean) =>
+  requisicao<void>(`/whatsapp/conversas/${seg(id)}/arquivada`, { metodo: "PUT", corpo: { arquivada } });
+
+// Cada parte das Mensagens acrescenta só embaixo da própria âncora (docs/planos/whatsapp-conversas.md).
+
+// Mensagens · T-003
+
+// Mensagens · T-004
+
+// Mensagens · T-005
+
+// Mensagens · T-006
+
+// Mensagens · T-007

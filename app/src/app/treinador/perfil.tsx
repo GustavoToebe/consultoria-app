@@ -1,13 +1,15 @@
 import { router, type Href } from 'expo-router';
-import { CalendarDays, CircleHelp, Inbox, Search, Settings, Rocket, Wallet } from 'lucide-react-native';
+import { CalendarDays, CircleHelp, Inbox, MessagesSquare, Search, Settings, Rocket, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { listarInscricoes } from '../../api/rotas';
+import { plural } from '../../dominio/formatos';
 import { itensDoMenuDoUsuario } from '../../dominio/menuDoUsuario';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useBuscaGlobal } from '../../ui/BuscaGlobal';
+import { useContadorDeConversas } from '../../treinador/mensagens/contador';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Cartao } from '../../ui/Cartao';
 import { ICONES_DO_MENU } from '../../ui/CartaoDoUsuario';
@@ -35,6 +37,7 @@ export default function PerfilTreinador() {
   const administrador = !!perfilEquipe?.acessoTotal;
   // Inscrições novas: o mesmo aviso do ponto no menu, aqui com a contagem.
   const novas = useCarregar(pode('INSCRICAO_LER') ? 'perfil-inscricoes-novas' : null, () => listarInscricoes({ situacao: 'NOVA', meus: false, pagina: 0 }));
+  const { naoLidas } = useContadorDeConversas();
   const totalNovas = novas.dados?.total ?? 0;
   const itens = itensDoMenuDoUsuario(pode, administrador);
   const sair = itens.find((i) => i.id === 'sair');
@@ -58,9 +61,11 @@ export default function PerfilTreinador() {
       ) : null}
       {busca ? <ItemDeLista titulo="Buscar telas" detalhe="Telas e ações do app; marque as favoritas com a estrela" Icone={Search} aoTocar={busca.abrir} /> : null}
       {/* Sem nenhum atalho permitido, o cartão some (não fica um cartão vazio). */}
-      {pode('AGENDA_LER') || pode('INSCRICAO_LER') || (pagamentosHabilitados && pode('FINANCEIRO_LER')) ? <Cartao titulo="Atalhos" descricao="Páginas do menu que não cabem na barra de baixo.">
+      {pode('WHATSAPP_CONVERSAS_VER') || pode('AGENDA_LER') || pode('INSCRICAO_LER') || (pagamentosHabilitados && pode('FINANCEIRO_LER')) ? <Cartao titulo="Atalhos" descricao="Páginas do menu que não cabem na barra de baixo.">
         {novas.erro ? <MensagemErro texto={`Não foi possível contar as inscrições novas. ${textoDoErro(novas.erro)}`} erro={novas.erro} tentarDeNovo={novas.recarregar} /> : null}
         <View style={estilos.lista}>
+          <Permitido codigo="WHATSAPP_CONVERSAS_VER"><ItemDeLista href="/treinador/mensagens" Icone={MessagesSquare} titulo="Mensagens" detalhe="Conversas do WhatsApp com alunos e interessados"
+            selo={naoLidas > 0 ? { texto: plural(naoLidas, 'não lida', 'não lidas'), tipo: 'atencao' } : undefined} /></Permitido>
           <Permitido codigo="AGENDA_LER"><ItemDeLista href="/treinador/agenda" Icone={CalendarDays} titulo="Agenda" detalhe="Compromissos presenciais com os alunos, por dia ou semana" /></Permitido>
           <Permitido codigo="INSCRICAO_LER"><ItemDeLista href="/treinador/interessados" Icone={Inbox} titulo="Interessados" detalhe="Link de inscrição e a fila de quem quer ser aluno"
             selo={totalNovas > 0 ? { texto: totalNovas === 1 ? '1 nova' : `${totalNovas} novas`, tipo: 'atencao' } : undefined} /></Permitido>

@@ -411,6 +411,11 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 new String[]{"POST", "/alunos/lote/convites"}, new String[]{"POST", "/alunos/lote/acesso/liberar"})) {
             assertThat(status(rota[0], rota[1], sessao)).as(rota[1]).isEqualTo(403);
         }
+        // Conversa do WhatsApp o suporte nem lê.
+        for (String rota : List.of("/whatsapp/conversas", "/whatsapp/conversas/contadores",
+                "/whatsapp/conversas/" + UUID.randomUUID() + "/mensagens")) {
+            assertThat(status("GET", rota, sessao)).as(rota).isEqualTo(403);
+        }
         assertThat(CENTRAL.pedidos).noneMatch(p -> p.caminho().endsWith("/assinatura"));
         assertThat(status("POST", "/auth/logout", sessao)).isNotEqualTo(500);
 

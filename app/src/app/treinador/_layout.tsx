@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, GalleryHorizontalEnd, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Rocket, Store, UserX, Wallet, Zap } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, GalleryHorizontalEnd, House, Inbox, MessagesSquare, NotebookTabs, Settings, UsersRound, Smile, Rocket, Store, UserX, Wallet, Zap } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
@@ -15,6 +15,8 @@ import { Alerta } from '../../ui/Estados';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
+import { BotaoDasMensagens } from '../../treinador/mensagens/BotaoDasMensagens';
+import { useContadorDeConversas, useManterContadorDeConversas } from '../../treinador/mensagens/contador';
 import { podeAcessarTela } from '../../dominio/permissoes';
 import { GuardaDePermissao } from '../../ui/Permitido';
 import { useAviso } from '../../ui/Aviso';
@@ -59,6 +61,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Início', href: '/treinador', caminho: '/treinador', Icone: House, exato: true, tambemNoCelular: telasDaOrigem('/treinador') },
   { rotulo: 'Alunos', href: '/treinador/alunos', caminho: '/treinador/alunos', Icone: ContactRound },
   { rotulo: 'Atualizações', href: '/treinador/atualizacoes', caminho: '/treinador/atualizacoes', Icone: ClipboardCheck, soLateral: true },
+  { rotulo: 'Mensagens', href: '/treinador/mensagens', caminho: '/treinador/mensagens', Icone: MessagesSquare, soLateral: true },
   { rotulo: 'Sem registro', href: '/treinador/sem-registro', caminho: '/treinador/sem-registro', Icone: UserX, soLateral: true },
   { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: CalendarDays, soLateral: true },
   { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: UsersRound, soLateral: true },
@@ -87,7 +90,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
  */
 const web = Platform.OS === 'web';
 /** O assistente (só com a chave e a permissão) e o sino no canto de cima à direita de todo `Cabecalho` do treinador (N4, 21/12; a ficha os põe no `CabecalhoDaFicha`). */
-const TOPO = <View style={{ flexDirection: 'row' }}><BotaoDoAgente /><SinoDoCabecalho /></View>;
+const TOPO = <View style={{ flexDirection: 'row' }}><BotaoDasMensagens /><BotaoDoAgente /><SinoDoCabecalho /></View>;
 
 function SemInicio() {
   const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=usePathname();
@@ -175,6 +178,9 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
   // revalidam junto, com piso de 15 s.
   useEffect(()=>{if(!caminho.startsWith('/treinador')) return; relerAoTrocarDeTela(); if(verContadores) revalidarContadoresDoMenu();},[relerAoTrocarDeTela,caminho,verContadores]);
   // No menu aberto do PC o número toma o lugar do ponto (prévia de 11/11), com os mesmos dados; sem dado (nulo), nada aparece.
+  // Mensagens: contador próprio (`GET /whatsapp/conversas/contadores`), que só pergunta com a chave e a permissão.
+  useManterContadorDeConversas(caminho);
+  const {naoLidas}=useContadorDeConversas();
   const paraRevisar=verAtualizacoes?contadores?.atualizacoesParaRevisar??0:0;
   const inscricoesNovas=verInscricoes?contadores?.inscricoesNovas??0:0;
   const semRegistro=verSemRegistro?contadores?.semRegistro??0:0;
@@ -188,6 +194,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
     // O sino está no topo de toda tela (N4, 21/12): o item Início não repete o número dele.
     if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};
     if(i.caminho==='/treinador/atualizacoes') return {...i,ponto:pontoAtualizacoes,contagem:{numero:paraRevisar,descricao:'para revisar'}};
+    if(i.caminho==='/treinador/mensagens') return {...i,ponto:naoLidas>0,contagem:{numero:naoLidas,descricao:naoLidas===1?'conversa não lida':'conversas não lidas'}};
     if(i.caminho==='/treinador/sem-registro') return {...i,ponto:semRegistro>0,contagem:{numero:semRegistro,descricao:semRegistro===1?'aluno sem registro':'alunos sem registro'}};
     if(i.caminho==='/treinador/interessados') return {...i,ponto:pontoInteressados,contagem:{numero:inscricoesNovas,descricao:inscricoesNovas===1?'inscrição nova':'inscrições novas'}};
     // No celular o Perfil leva o atalho de Interessados: o ponto avisa que há inscrição nova.

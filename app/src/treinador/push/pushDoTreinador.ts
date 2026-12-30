@@ -78,10 +78,12 @@ const DESTINOS_DO_TOQUE: Readonly<Record<string, string>> = {
   interessado: DESTINO_DO_TOQUE_DE_INTERESSADO,
   retornos: DESTINO_DO_TOQUE_DE_RETORNOS,
   responsavel: DESTINO_DO_TOQUE_DE_ALUNOS_RECEBIDOS,
+  // Mensagem nova no WhatsApp: abre a lista, e nunca uma conversa (o push não diz qual).
+  conversa: '/treinador/mensagens',
 };
 
 /**
- * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa`, `interessado`, `retornos` ou
+ * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa`, `conversa`, `interessado`, `retornos` ou
  * `responsavel` leva ao destino; o resto (compromisso, lembrete local) não. O de um interessado só traz o id e abre a inscrição dele.
  */
 export function destinoDoToque(resposta: RespostaDoToque, acaoPadrao: string): string | null {

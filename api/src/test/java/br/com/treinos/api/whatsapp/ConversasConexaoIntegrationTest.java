@@ -7,7 +7,11 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import tools.jackson.databind.JsonNode;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -59,6 +63,12 @@ class ConversasConexaoIntegrationTest extends WhatsAppIntegrationTestBase {
         assertThat(api.get(ROTA, admin, 200).toString()).doesNotContain(token).doesNotContain("v1:");
         assertThat(META.chamadasDe(token)).extracting(MetaFalsa.Chamada::metodo).containsExactly("GET", "POST");
         assertThat(META.chamadasDe(token).get(1).caminho()).endsWith("/" + conta + "/subscribed_apps");
+        // A prova de que o token é do nosso aplicativo vai nas duas chamadas (HMAC do token com o app secret).
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec("segredo-do-app-so-de-teste".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String prova = "appsecret_proof=" + HexFormat.of().formatHex(mac.doFinal(token.getBytes(StandardCharsets.UTF_8)));
+        assertThat(META.chamadasDe(token).get(0).caminho()).endsWith("&" + prova);
+        assertThat(META.chamadasDe(token).get(1).corpo()).isEqualTo(prova);
         assertThat((String) conversasDe(admin).get("token_cifrado")).startsWith("v1:conversas:").doesNotContain(token);
 
         api.delete(ROTA + "?versao=" + (ligada.path("versao").asLong() + 7), admin, 409);
@@ -157,7 +167,7 @@ class ConversasConexaoIntegrationTest extends WhatsAppIntegrationTestBase {
         long agora = Instant.now().getEpochSecond();
         // Formato do PARTNER_REMOVED: entry.id é o parceiro e a conta vem em waba_info.
         String aviso = contaAtualizada(idDaMeta(), agora + 5, "PARTNER_REMOVED", ",\"waba_info\":{\"waba_id\":\"" + conta + "\"},"
-                + "\"disconnection_info\":{\"reason\":\"PRIMARY_INACTIVITY\",\"initiated_by\":\"SYSTEM\"},\"phone_number\":\"5545900004321\"");
+                + "\"disconnection_info\":{\"reason\":\"PRIMARY_INACTIVITY\",\"initiated_by\":\"SYSTEM\"},\"phone_number\":\"5545900001234\"");
 
         assertThat(avisar(aviso, "outro-segredo")).isEqualTo(401);
         assertThat(conversasDe(admin).get("situacao")).isEqualTo("CONECTADA");
@@ -176,7 +186,38 @@ class ConversasConexaoIntegrationTest extends WhatsAppIntegrationTestBase {
         // Sem token, um "reconectou" atrasado não reacende a conexão.
         assertThat(avisar(contaAtualizada(conta, agora + 9, "ACCOUNT_RECONNECTED", ""))).isEqualTo(200);
         assertThat(conversasDe(admin).get("situacao")).isEqualTo("DESCONECTADA");
-        assertThat(saida.getAll()).doesNotContain("5545900004321");
+        assertThat(saida.getAll()).doesNotContain("5545900001234");
+    }
+
+    @Test
+    void numeroRemovidoNaoDerrubaOutroNumeroDaMesmaConta() throws Exception {
+        String conta = idDaMeta();
+        ligar(admin, idDaMeta(), conta);
+        JsonNode outro = novaConsultoria();
+        String numeroDoOutro = idDaMeta();
+        META.numeroNaConta(numeroDoOutro, "+55 45 90000-5678");
+        api.put(ROTA, outro, pedido(numeroDoOutro, conta, token, null), 200);
+        long agora = Instant.now().getEpochSecond();
+
+        // A Meta manda o número só com dígitos, e o brasileiro pode vir sem o nono.
+        assertThat(avisar(contaAtualizada(idDaMeta(), agora + 5, "PARTNER_REMOVED", ",\"waba_info\":{\"waba_id\":\"" + conta
+                + "\"},\"phone_number\":\"554500001234\""))).isEqualTo(200);
+
+        assertThat(conversasDe(admin).get("situacao")).isEqualTo("DESCONECTADA");
+        assertThat(conversasDe(outro).get("situacao")).isEqualTo("CONECTADA");
+        assertThat(conversasDe(outro).get("token_cifrado")).isNotNull();
+    }
+
+    @Test
+    void tokenDeOutroAplicativoNaoConecta() throws Exception {
+        String numero = idDaMeta();
+        META.numeroNaConta(numero, EXIBICAO);
+        META.responder("appsecret_proof=", 400,
+                "{\"error\":{\"message\":\"Invalid appsecret_proof provided in the API argument\",\"code\":100}}");
+
+        assertThat(api.put(ROTA, admin, pedido(numero, idDaMeta(), token, null), 422).path("codigo").asString())
+                .isEqualTo("WHATSAPP_CONEXAO_RECUSADA");
+        assertThat(api.get(ROTA, admin, 200).path("situacao").asString()).isEqualTo("NAO_CONECTADA");
     }
 
     @Test

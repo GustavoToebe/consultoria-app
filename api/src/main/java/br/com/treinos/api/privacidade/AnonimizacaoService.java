@@ -83,6 +83,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.leitura.Leituras leituras;
     private final br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato;
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
+    private final br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -113,7 +114,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.exames.ExameService exames,
                                br.com.treinos.api.leitura.Leituras leituras,
                                br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
-                               br.com.treinos.api.agenda.ReservaDoAluno reservas) {
+                               br.com.treinos.api.agenda.ReservaDoAluno reservas,
+                               br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp) {
+        this.conversasDoWhatsApp = conversasDoWhatsApp;
         this.reservas = reservas;
         this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
@@ -204,6 +207,8 @@ public class AnonimizacaoService {
         UUID alunoId = aluno.getId();
         UUID consultoriaId = aluno.getConsultoriaId();
 
+        // Conversas do WhatsApp: antes de tudo, porque são achadas pelo telefone do cadastro e pela inscrição, apagados adiante.
+        conversasDoWhatsApp.apagarDoAluno(alunoId);
         // Dado sensível: apaga as linhas (entidades normais) e limpa o texto livre das imutáveis por SQL nativo.
         pesos.deleteAll(pesos.findByAlunoIdOrderByDataAsc(alunoId));
         lesoes.deleteAll(lesoes.findByAlunoIdOrderByDataInicioDescCriadoEmDesc(alunoId));
