@@ -10,7 +10,7 @@ import {
 
 /**
  * Financeiro › Movimentações (`docs/planos/financeiro-movimentacoes.md`): o Extrato junto, com os totais do filtro; o A pagar, com
- * marcar como paga e desfazer; o cartão do Início; o "sem conta" item a item; as Contas, onde cai cada recebimento, o que está sem conta e a transferência; as categorias; "Entrou na conta" na
+ * marcar como paga e desfazer; o cartão do Início; o "sem conta" item a item; as Contas, onde cai cada recebimento, o que está sem conta e a transferência; "Entrou na conta" na
  * baixa; quem só lê e a trava "só os próprios alunos". API simulada, só dados fictícios; relógio em 19/10/2026.
  * `E2E_CAPTURAS=<pasta>` grava as capturas.
  */
@@ -131,7 +131,7 @@ for (const largura of [390, 1280]) {
       await page.getByRole('alertdialog').getByRole('button', { name: 'Sair sem salvar' }).click();
       await expect(folha).toHaveCount(0);
       await page.getByRole('button', { name: 'Categorias' }).click();
-      await expect(page.getByRole('dialog', { name: 'Categorias' }).getByText('Retirada do dono')).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Categorias' }).getByRole('tab', { name: /^Retiradas/ })).toBeVisible();
       await foto(page, `categorias-${largura}-${tema}`);
       await page.keyboard.press('Escape');
       await page.getByRole('radio', { name: 'Contas' }).click();
@@ -386,30 +386,6 @@ test('contas: criar no vermelho, escolher onde cai, definir o que está sem cont
   await expect(page.getByRole('dialog').getByText('Excluir conta')).toHaveCount(0);
   await page.getByRole('dialog').getByRole('button', { name: /Arquivar conta/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Arquivar conta' }).click();
-  await expect(page.getByText('Arquivadas (1)')).toBeVisible();
-});
-
-test('categorias: nome repetido fica no campo; criar, renomear e arquivar', async ({ page }) => {
-  const { enviados } = await abrir(page, EXTRATO);
-  await page.getByRole('button', { name: 'Categorias' }).click();
-  await page.getByRole('dialog', { name: 'Categorias' }).getByRole('button', { name: 'Nova categoria' }).click();
-  const nova = page.getByRole('dialog', { name: 'Nova categoria' });
-  await nova.getByLabel('Nome').fill('aluguel');
-  await nova.getByRole('button', { name: 'Criar categoria' }).click();
-  await expect(nova.getByText('Já existe uma categoria com esse nome.')).toBeVisible();
-  await nova.getByLabel('Nome').fill('Limpeza');
-  await nova.getByRole('button', { name: 'Criar categoria' }).click();
-  await expect(page.getByText('Categoria criada.')).toBeVisible();
-  expect(enviados('POST', '/financeiro/categorias').at(-1)?.corpo).toEqual({ nome: 'Limpeza', grupo: 'DESPESA' });
-  await page.getByRole('button', { name: 'Ações de Marketing' }).click();
-  await page.getByRole('button', { name: /Editar categoria/ }).click();
-  const editar = page.getByRole('dialog', { name: 'Editar categoria' });
-  await expect(editar.getByText('Grupo: Despesas. Não muda depois de usada.')).toBeVisible();
-  await editar.getByLabel('Nome').fill('Divulgação');
-  await editar.getByRole('button', { name: 'Salvar categoria' }).click();
-  await expect(page.getByRole('button', { name: 'Ações de Divulgação' })).toBeVisible();
-  await page.getByRole('button', { name: 'Ações de Limpeza' }).click();
-  await page.getByRole('button', { name: /Arquivar categoria/ }).click();
   await expect(page.getByText('Arquivadas (1)')).toBeVisible();
 });
 

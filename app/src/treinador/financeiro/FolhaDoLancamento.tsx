@@ -11,7 +11,7 @@ import { LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import {
   categoriaNova, categoriasDoTipo, corpoDoLancamento, criadosComAtraso, dataAoTrocarSituacao, errosDoLancamento, FORMAS_DO_LANCAMENTO, mexeNasProximas, PARA_QUEM_MAXIMO,
-  PARCELAS_MAXIMO, PARCELAS_MINIMO, pedidoDoEnvio, podeDesfazerPagamento, podeFicarAPagar, repeticaoParaTela, ROTULO_DO_GRUPO, situacaoParaTela, type FormularioDoLancamento, type Pedido,
+  PARCELAS_MAXIMO, PARCELAS_MINIMO, pedidoDoEnvio, podeDesfazerPagamento, podeFicarAPagar, repeticaoParaTela, situacaoParaTela, type FormularioDoLancamento, type Pedido,
 } from '../../dominio/movimentacoes';
 import { novoUid } from '../../dominio/uid';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -276,7 +276,7 @@ function Formulario({ lancamento, podeAlterar, contas, categorias, aoFechar, aoM
   const valorDaCategoria = f.categoriaId ? `id:${f.categoriaId}` : f.categoria ? `texto:${f.categoria}` : null;
   const opcoesDeCategoria = [
     { valor: null as string | null, rotulo: 'Sem categoria' },
-    ...doTipo.map((c) => ({ valor: `id:${c.id}`, rotulo: c.nome, detalhe: c.arquivada ? 'Arquivada' : c.grupo === 'RETIRADA' ? ROTULO_DO_GRUPO.RETIRADA : undefined })),
+    ...doTipo.map((c) => ({ valor: `id:${c.id}`, rotulo: c.nome, detalhe: c.arquivada ? 'Arquivada' : c.grupo === 'RETIRADA' ? 'Retirada do dono' : undefined })),
   ];
   // Texto de lançamento antigo, categoria recém-digitada ou lista que não carregou: a escolhida continua à vista.
   if (valorDaCategoria && !opcoesDeCategoria.some((o) => o.valor === valorDaCategoria)) opcoesDeCategoria.push({ valor: valorDaCategoria, rotulo: f.categoria ?? 'Categoria atual' });

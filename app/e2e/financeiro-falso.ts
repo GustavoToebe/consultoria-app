@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 
-import type { AlunoDetalhe, AlunoResumo, ResultadoLote } from '../src/api/tipos';
+import type { AlunoDetalhe, AlunoResumo, ResultadoLote, UsoDasCategorias } from '../src/api/tipos';
 import type {
   AjusteDaCobranca, Categoria, CategoriaRequest, ContaFinanceira, ContaRequest, Contas, LancamentoRequest, PadraoDoRecebimento, Transferencia, TransferenciaRequest, CobrancaAvulsaRequest, CobrancaAvulsaResponse, CobrancaDoAluno, CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, FinanceiroDoAluno, FormaDeRecebimento,
   ContasAPagar, ItemDoExtrato, ItensSemConta, PagarRequest, PaginaDoExtrato,
@@ -750,7 +750,7 @@ function extratoFalso(estado: EstadoFinanceiro, p: PedidoFalso): PaginaDoExtrato
   ];
   const itens = todos.filter((i) => (!de || i.data >= de) && (!ate || i.data <= ate)
     && (!conta || (conta === 'SEM' ? !i.contaId : i.contaId === conta || i.destinoId === conta))
-    && (!categoria || i.categoria === estado.categorias.find((c) => c.id === categoria)?.nome)
+    && (!categoria || categoriaDoItem(estado, i) === categoria)
     && (!tipo || (tipo === 'TRANSFERENCIA' ? i.origem === tipo : i.tipo === tipo))
     && (!busca || `${i.descricao ?? ''} ${i.alunoNome ?? ''}`.toLowerCase().includes(busca.toLowerCase())))
     .sort((a, b) => b.data.localeCompare(a.data));
@@ -759,6 +759,22 @@ function extratoFalso(estado: EstadoFinanceiro, p: PedidoFalso): PaginaDoExtrato
   return {
     itens: itens.slice(pagina * 50, (pagina + 1) * 50), total: itens.length, pagina,
     entrouCentavos: soma('ENTRADA'), saiuCentavos: soma('SAIDA'), diferencaCentavos: soma('ENTRADA') - soma('SAIDA'),
+  };
+}
+
+const categoriaDoItem = (estado: EstadoFinanceiro, i: ItemDoExtrato) =>
+  (i.lancamento ? i.lancamento.categoriaId : i.cobranca ? estado.categorias.find((c) => c.codigo === 'PRONTA_1')?.id : null);
+
+/** `GET /financeiro/categorias/uso`: do dia 1 até hoje (19/10/2026), pelo mesmo extrato; a que só tem movimento anterior vem zerada. */
+function usoFalso(estado: EstadoFinanceiro): UsoDasCategorias {
+  const [de, ate] = ['2026-10-01', '2026-10-19'];
+  const doExtrato = (id: string, filtro: Record<string, string>) => extratoFalso(estado, { metodo: 'GET', caminho: '', corpo: null, busca: new URLSearchParams({ categoria: id, ate, ...filtro }) });
+  return {
+    de, ate,
+    categorias: estado.categorias.filter((c) => doExtrato(c.id, {}).total > 0).map((c) => {
+      const mes = doExtrato(c.id, { de });
+      return { categoriaId: c.id, quantidade: mes.total, valorCentavos: mes.entrouCentavos + mes.saiuCentavos };
+    }),
   };
 }
 
@@ -781,6 +797,9 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
   const lancamento = (p: PedidoFalso) => estado.lancamentos.find((l) => l.id === naPosicao(p, 3));
   const conta = (p: PedidoFalso) => estado.contas.find((c) => c.id === naPosicao(p, 3));
   const categoria = (p: PedidoFalso) => estado.categorias.find((c) => c.id === naPosicao(p, 3));
+  /** O nome é único por grupo, sem caixa nem acento, também contra as arquivadas. */
+  const semAcento = (nome: string) => nome.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const repetida = (c: CategoriaRequest, menos?: Categoria) => estado.categorias.some((x) => x !== menos && x.grupo === c.grupo && semAcento(x.nome) === semAcento(c.nome));
   /** Muda o item e devolve com a versão seguinte; versão velha = 409, como a API. */
   const mudar = <T extends { versao: number }>(route: Route, item: T | undefined, mudanca: Partial<T>, versao?: number | null) => {
     if (!item) return recusa(route, 404, 'Não encontrado.', 'NAO_ENCONTRADO');
@@ -852,14 +871,22 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
     },
     'DELETE /financeiro/transferencias/{id}': (p, route) => tirar(route, estado.transferencias, naPosicao(p, 3)),
     'GET /financeiro/categorias': (_p, route) => json(route, estado.categorias),
+    'GET /financeiro/categorias/uso': (_p, route) => json(route, usoFalso(estado)),
     'POST /financeiro/categorias': (p, route) => {
       const c = p.corpo as CategoriaRequest;
-      if (estado.categorias.some((x) => x.nome.toLowerCase() === c.nome.toLowerCase())) return recusa(route, 409, 'Já existe uma categoria com esse nome.', 'CATEGORIA_REPETIDA');
+      if (repetida(c)) return recusa(route, 409, 'Já existe uma categoria com esse nome neste grupo.', 'CATEGORIA_REPETIDA');
       const nova: Categoria = { id: idFalso('ca'), nome: c.nome, grupo: c.grupo, codigo: null, arquivada: false, usada: false, versao: 0 };
       estado.categorias.push(nova);
       return json(route, nova, 201);
     },
-    'PUT /financeiro/categorias/{id}': (p, route) => { const c = p.corpo as CategoriaRequest; return mudar(route, categoria(p), { nome: c.nome, grupo: c.grupo }, c.versao); },
+    'PUT /financeiro/categorias/{id}': (p, route) => {
+      const c = p.corpo as CategoriaRequest;
+      if (repetida(c, categoria(p))) return recusa(route, 409, 'Já existe uma categoria com esse nome neste grupo.', 'CATEGORIA_REPETIDA');
+      const id = categoria(p)?.id;
+      // O nome é copiado no lançamento, como na API.
+      if (c.versao === categoria(p)?.versao) estado.lancamentos.filter((l) => l.categoriaId === id).forEach((l) => { l.categoria = c.nome; });
+      return mudar(route, categoria(p), { nome: c.nome, grupo: c.grupo }, c.versao);
+    },
     'POST /financeiro/categorias/{id}/arquivar': (p, route) => mudar(route, categoria(p), { arquivada: true }),
     'POST /financeiro/categorias/{id}/desarquivar': (p, route) => mudar(route, categoria(p), { arquivada: false }),
   };

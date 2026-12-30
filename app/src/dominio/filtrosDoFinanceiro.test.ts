@@ -1,6 +1,6 @@
 import {
   chipsDasCobrancas, chipsDoExtrato, cobrancasParaApi, cobrancasParaEndereco, comOPeriodoDoExtrato, comOVencimento, descricaoDasCobrancas, escolhaDoExtrato,
-  extratoParaApi, extratoParaEndereco, lerCobrancasDoEndereco, lerExtratoDoEndereco, limpoDasCobrancas, limpoDoExtrato, SEM_CONTA, SEM_FILTROS_DE_COBRANCAS,
+  extratoDaCategoria, extratoParaApi, extratoParaEndereco, lerCobrancasDoEndereco, lerExtratoDoEndereco, limpoDasCobrancas, limpoDoExtrato, SEM_CONTA, SEM_FILTROS_DE_COBRANCAS,
   semOFiltroDeCobrancas, semOFiltroDoExtrato, temFiltroDoExtrato, vencimentoDaApi,
 } from './filtrosDoFinanceiro';
 
@@ -109,6 +109,12 @@ describe('filtros do extrato', () => {
     expect(extratoParaEndereco(todos)).toEqual({ mes: 'todos' });
     expect(lerExtratoDoEndereco(extratoParaEndereco(todos), HOJE_DO_EXTRATO)).toEqual(todos);
     expect(comOPeriodoDoExtrato(f, { mes: '2028-02' }).periodo).toEqual({ de: '2028-02-01', ate: '2028-02-29' });
+  });
+
+  it('o recorte do uso da categoria vai só com ela e as datas, e volta igual pelo endereço', () => {
+    const f = extratoDaCategoria(CONTA, { de: '2026-10-01', ate: '2026-10-19' });
+    expect(extratoParaEndereco(f)).toEqual({ de: '2026-10-01', ate: '2026-10-19', categoria: CONTA });
+    expect(lerExtratoDoEndereco(extratoParaEndereco(f), HOJE_DO_EXTRATO)).toEqual(f);
   });
 
   it('conta, categoria e tipo vão e voltam pelo endereço, a busca nunca; valor estranho é ignorado', () => {

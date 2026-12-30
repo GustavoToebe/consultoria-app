@@ -14,15 +14,16 @@ monitor comum e não perder o que já foi digitado. Depois, cuidar das categoria
 | D3 | Contorno de foco | Só com o teclado, corrigido na peça `ui/Escolha` | Gustavo, 30/12 |
 | D4 | Tipo do lançamento | Na faixa fixa da folha, fora da rolagem, em qualquer altura | Execução, 30/12 |
 | D5 | Trocar de tipo | Valor e descrição são os mesmos nos três tipos; voltar a um tipo devolve a categoria, a situação e o vencimento dele | Execução, 30/12 |
+| D6 | Uso buscado ao abrir a janela e a cada mudança | Lançamento, baixa e estorno são feitos com a janela fechada; o "Desfazer" do pagamento dura 10 s e alcança a janela aberta, por isso ela e o Extrato buscam de novo | Execução, 30/12 |
+| D7 | Grupo da categoria | A tela só cria no grupo da aba e renomeia; mudar o grupo de uma não usada (existia na janela antiga) saiu: arquivar e criar na aba certa | Execução, 30/12, a confirmar |
 
 ## Passos
-- [ ] A1. Novo lançamento: conta nova no meio do lançamento, transferência com menos de duas contas, altura, entrada, foco e cursor em Descrição — commit/run: — (código pronto em 30/12, sem commit; `financeiro-novo-lancamento.spec.ts` sem falha em cinco repetições; e2e do financeiro com `folha-no-centro`, `folha-foco` e `escolha-teclado` 564 de 564)
-- [ ] A2. Categorias: abas com contagem, criar e renomear na linha, uso do mês com atalho para o Extrato e "Desfazer" ao arquivar — commit/run: —
+- [x] A1. Novo lançamento: conta nova no meio do lançamento, transferência com menos de duas contas, altura, entrada, foco e cursor em Descrição — commit `fe2c06469` (`financeiro-novo-lancamento.spec.ts` sem falha em cinco repetições; e2e do financeiro com `folha-no-centro`, `folha-foco` e `escolha-teclado` 564 de 564)
+- [ ] A2. Categorias: abas com contagem, criar e renomear na linha, uso do mês com atalho para o Extrato e "Desfazer" ao arquivar — commit/run: — (código pronto em 30/12, sem commit; `financeiro-categorias.spec.ts`, 16 casos sem falha em cinco repetições; e2e do financeiro com `folha-no-centro`, `esc-fecha-a-folha` e `filtros-do-endereco` 588 sem falha e 8 pulados, antes do ajuste do "Desfazer"; depois dele, Movimentações, Novo lançamento e tela larga 67 de 67; capturas em 390, 1366 e 1920 no claro e no escuro, e em 390 e 1366 no areia e no contraste alto)
 
 ## Fora do escopo
 - Contas (tipo primeiro, banco, logo, dados para receber): PR B, com plano próprio.
 
 ## O que ficou para trás
-- A Ajuda mudou: antes do commit, rodar `node scripts/guias/gerar-ajuda-do-assistente.mjs` (escreve em `api/`); até lá `paraOAssistente.test.ts` falha.
-- Teste instável fora desta frente: `agenda-calendario.spec.ts:815` falhou em 6 de 20 repetições (o pedido do mês chega antes do pedido do ano). Causa não investigada, nem conferido se já acontecia na `main`.
+- Teste instável fora desta frente: `agenda-calendario.spec.ts:815` (o pedido do mês chega antes do pedido do ano). Já falhava na `main`: em 60 repetições por versão, 4 falhas na `main` (`098686775`) e 8 com o A1, com a mesma mensagem; a amostra não diz se o A1 piorou. Causa não investigada.
 - (cada sobra também vai para "Pendências soltas" no README)
