@@ -1,0 +1,16 @@
+[package]
+name = "edicao"
+version = "0.1.0"
+description = "Motor do editor de vídeo dos Posts: mede, transcreve, confere a lista de cortes e monta"
+edition = "2024"
+publish = false
+
+# Só o que o app de computador já usa (../src-tauri/Cargo.toml).
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+strip = true
