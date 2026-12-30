@@ -99,6 +99,7 @@ jest.mock('../api/rotas', () => ({
   })),
   sairDaApi: jest.fn(async () => undefined),
   entrar: jest.fn(),
+  excluirMinhaConta: jest.fn(),
 }));
 jest.mock('../aluno/push/pushNativo', () => ({
   registrarPushDoAparelho: jest.fn(async () => undefined),
@@ -524,6 +525,27 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
     expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
     expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('treinador-1');
     expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
+  });
+
+  it('"Excluir minha conta" respondendo depois da recusa ainda apaga o banco da conta', async () => {
+    const sessao = await montar();
+    let responder!: () => void;
+    jest.mocked(rotas.excluirMinhaConta).mockImplementationOnce(() => new Promise<void>((ok) => (responder = ok)));
+    let exclusao!: Promise<void>;
+    await Renderer.act(async () => {
+      exclusao = sessao().excluirConta('senha', 'EXCLUIR');
+      callbackAoEncerrar?.();
+      await respirar();
+    });
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+
+    await Renderer.act(async () => {
+      responder();
+      await exclusao;
+    });
+
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(limparAluno).toHaveBeenCalledWith('treinador-1', 'excluida');
   });
 
   it.each(['antes', 'depois'])('sessão recusada que termina %s da saída na API: "Sair" não apaga o banco com a fila', async (quando) => {

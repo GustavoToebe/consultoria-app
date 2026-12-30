@@ -4,7 +4,7 @@ import { doMesmoDono } from '../api/dono';
 import { confirmarVideoDaSessao, enviarFotoDaSessao, iniciarVideoDaSessao } from '../api/rotas';
 import type { IniciarVideoRequest, IniciarVideoResponse } from '../api/tipos';
 import { contentTypeDoVideo, MOTIVO_SEM_ARQUIVO, urlDeEnvioValida, type MidiaPendente } from '../dominio/midiaDoTreino';
-import { apagarMidiaLocal, arquivoEmMemoria, carregarMidiaLocal, enviarVideoAoBucket, midiaLocalDisponivel } from './arquivoDeMidia';
+import { apagarMidiaLocal, arquivoEmMemoria, carregarMidiaLocal, enviarVideoAoBucket, midiaLocalDisponivel, midiaSoNaAba } from './arquivoDeMidia';
 import { ErroDeMidia } from './enviadorDeMidias';
 
 /**
@@ -32,6 +32,8 @@ export async function enviarMidiaDoAparelho(midia: MidiaPendente, meu = doMesmoD
   await carregarMidiaLocal(midia.uriLocal);
   const confirmar = () => meu(() => confirmarVideoDaSessao(midia.sessaoConcluidaId, midia.id));
   if (!midiaLocalDisponivel(midia.uriLocal)) {
+    // Computador compartilhado: outra janela vê a fila e não tem o arquivo; não o dá por perdido nem o confirma.
+    if (await midiaSoNaAba()) throw new ErroDeMidia(MOTIVO_SEM_ARQUIVO);
     if (midia.tipo === 'FOTO') throw new ErroDeMidia(MOTIVO_SEM_ARQUIVO, true);
     // O envio anterior pode ter chegado sem a fila saber (saiu da conta com o vídeo subindo): confirma antes de falhar.
     try {

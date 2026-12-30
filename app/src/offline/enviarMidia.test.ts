@@ -17,8 +17,10 @@ const mockDisponivel = jest.fn();
 const mockBucket = jest.fn();
 const mockApagar = jest.fn();
 const mockCarregar = jest.fn(async (_uri: string) => undefined);
+const mockSoNaAba = jest.fn(async () => false);
 jest.mock('./arquivoDeMidia', () => ({
   carregarMidiaLocal: (u: string) => mockCarregar(u),
+  midiaSoNaAba: () => mockSoNaAba(),
   midiaLocalDisponivel: (u: string) => mockDisponivel(u),
   arquivoEmMemoria: () => null,
   enviarVideoAoBucket: (...a: unknown[]) => mockBucket(...a),
@@ -123,4 +125,11 @@ describe('vídeo sem o arquivo no aparelho', () => {
     mockConfirmar.mockRejectedValue(new ErroApi(status, 'X', 'x'));
     await expect(enviarMidiaDoAparelho(video())).rejects.toMatchObject({ status });
   });
+});
+
+it.each(['FOTO', 'VIDEO'] as const)('computador compartilhado, janela sem o arquivo (%s): a falha não é definitiva', async (tipo) => {
+  mockDisponivel.mockReturnValue(false);
+  mockSoNaAba.mockResolvedValueOnce(true);
+  await expect(enviarMidiaDoAparelho(midia({ tipo }))).rejects.toMatchObject({ name: 'ErroDeMidia', permanente: false });
+  expect(mockConfirmar).not.toHaveBeenCalled();
 });

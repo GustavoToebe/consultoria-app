@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Platform } from 'react-native';
 
-import { aoEncerrar, fimDefinitivoDaSessao, renovarSessao } from '../api/cliente';
+import { aoEncerrar, fimDefinitivoDaSessao, limparSessaoLocal, renovarSessao } from '../api/cliente';
 import * as rotas from '../api/rotas';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import type { MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
@@ -46,6 +46,7 @@ jest.mock('../api/rotas', () => ({
   eu: jest.fn(async () => ({ usuario: mockLogin.usuario, marca: { nome: 'Marca Fictícia' }, aluno: { acessoDesativadoMotivo: 'ATRASO' } })),
   sairDaApi: jest.fn(async () => undefined),
   excluirMinhaConta: jest.fn(async () => undefined),
+  entrar: jest.fn(),
 }));
 jest.mock('../offline/abrirRepositorio', () => ({
   abrirRepositorio: (usuarioId: string) => {
@@ -201,6 +202,35 @@ it.each(['durante', 'depois do'])('"Excluir minha conta" apaga tudo com a recusa
   });
   expect(await chaves()).toEqual([]);
   expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('aluno-1');
+});
+
+it('"Excluir minha conta" com a resposta lenta não mexe em quem entrou depois, e apaga o que era de quem excluiu', async () => {
+  comProvedor()();
+  let responder!: () => void;
+  jest.mocked(rotas.excluirMinhaConta).mockImplementationOnce(() => new Promise<void>((ok) => (responder = ok)));
+  let exclusao!: Promise<void>;
+  await Renderer.act(async () => {
+    exclusao = sessao().excluirConta('senha', 'EXCLUIR');
+    recusar();
+    await respirar();
+  });
+  const original = mockLogin.usuario;
+  mockLogin.usuario = { ...original, id: 'aluno-2' };
+  jest.mocked(rotas.entrar).mockResolvedValueOnce(mockLogin as never);
+  await Renderer.act(async () => {
+    await sessao().entrar('b@teste.com', 'senha');
+  });
+  jest.mocked(limparSessaoLocal).mockClear();
+
+  await Renderer.act(async () => {
+    responder();
+    await exclusao;
+  });
+  mockLogin.usuario = original;
+
+  expect(limparSessaoLocal).not.toHaveBeenCalled();
+  expect(sessao().usuario?.id).toBe('aluno-2');
+  expect(await chaves()).toEqual([]);
 });
 
 describe('treinador na tela de bloqueio, sem o `LembretesDoTreinador` montado', () => {

@@ -953,6 +953,16 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // Anotado antes: a sessão recusada pode chegar antes da resposta.
         const alvo = alvoDe(perfilAtual.current);
         await rotas.excluirMinhaConta(credencial, confirmacao);
+        // Como no "Sair": com a sessão já encerrada pela recusa, a credencial pode ser de quem entrou depois. Sai só o que é
+        // de quem excluiu (no desktop o banco fica marcado e sai quando o Rust deixar).
+        if (!encerrando.current && perfilAtual.current?.usuario.id !== alvo.usuarioId) {
+          if (alvo.usuarioId) await limparDadosDoAluno(alvo.usuarioId, 'excluida').catch(() => undefined);
+          if (ehDesktop() && alvo.conta) {
+            await marcarBancoAApagar(alvo.conta);
+            await apagarBancosPendentes();
+          }
+          return;
+        }
         await encerrarLocal('excluida', true, alvo);
       },
       atualizarMarca,
