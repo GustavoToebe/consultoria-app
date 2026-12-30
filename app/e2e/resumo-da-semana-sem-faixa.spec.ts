@@ -9,7 +9,7 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
 /**
  * Teste-guarda "sem faixa vazia" com o "Resumo da semana" RECOLHIDO (11/12): o expandido é o padrão e já passa pelo
- * `sem-faixa-vazia.spec.ts` nas rotas do treino do aluno e do modelo de semana; aqui as mesmas rotas, as mesmas cinco
+ * `sem-faixa-vazia/guarda.ts` nas rotas do treino do aluno e do modelo de semana; aqui as mesmas rotas, as mesmas cinco
  * resoluções e as mesmas três medidas, com o corpo do cartão recolhido (a preferência do aparelho).
  * Só dados fictícios.
  */

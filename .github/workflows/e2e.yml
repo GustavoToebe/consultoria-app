@@ -96,9 +96,9 @@ jobs:
       specs: ${{ needs.escolher.outputs.specs }}
       grep: ${{ inputs.grep }}
 
-  # O nome muda com o rascunho: um `suite-inteira` pulado contaria como aprovado para o GitHub.
+  # O nome muda com o rascunho e no disparo manual (job pulado): um `suite-inteira` pulado contaria como aprovado para o GitHub.
   resultado:
-    name: ${{ github.event.pull_request.draft && 'afetados' || 'suite-inteira' }}
+    name: ${{ github.event_name != 'pull_request' && 'manual' || github.event.pull_request.draft && 'afetados' || 'suite-inteira' }}
     needs: [escolher, suite]
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04

@@ -4,6 +4,7 @@ import type { AlunoDetalhe, CicloCompartilhado, CicloDoTreinador, DiaDeCicloApi,
 import type { Preferencias } from '../src/dominio/preferencias';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { ALUNO_ID as ALUNO_DO_TREINO, BIBLIOTECA, PLANO_ID as TREINO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { historicoAssentado } from './historico';
 import { ALUNO_ID as ALUNO_DA_DIETA, detalhe, DIETA, PLANO_ID as DIETA_ID } from './modo-somente-leitura-dieta.dados';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './sem-faixa-vazia/dados-a/revisao';
 
@@ -135,6 +136,7 @@ for (const largura of LARGURAS) {
       await capturar(page, `folha-tudo-fim-${largura}-${tema}`);
       await page.keyboard.press('Escape');
       await expect(aberta).toHaveCount(0);
+      await historicoAssentado(page);
 
       await abrirPasta(page);
       await page.getByRole('button', { name: `${CARTAO}, recolhido` }).click();
