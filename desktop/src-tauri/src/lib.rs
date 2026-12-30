@@ -45,7 +45,9 @@ use crate::sistema::{
     sistema_definir_segundo_plano, sistema_encerrar_app, sistema_gerar_diagnostico,
     sistema_notificar,
 };
-use crate::verificacao::verificacao_humana_resolver;
+use crate::verificacao::{
+    verificacao_humana_cancelar, verificacao_humana_posicionar, verificacao_humana_resolver,
+};
 
 /// Informações básicas do ambiente desktop expostas ao frontend.
 #[derive(Debug, Clone, Serialize)]
@@ -192,6 +194,8 @@ pub fn executar() {
             atualizacao_definir_canal,
             atualizacao_janela_pronta,
             verificacao_humana_resolver,
+            verificacao_humana_posicionar,
+            verificacao_humana_cancelar,
         ])
         .build(tauri::generate_context!())
         .expect("Erro ao executar o aplicativo desktop do Overtraining")

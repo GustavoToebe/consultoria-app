@@ -20,17 +20,33 @@ O resumo das regras de código está em `docs/regras/api-integracoes-e-plataform
   `429` antes de a Cloudflare ser chamada. O `503` não conta (não é falha da pessoa).
 - `X-Treinos-Cliente: nativo` **não** dispensa nada. O app nativo resolve o desafio num `WebView` (`react-native-webview`) que
   carrega o widget com `baseUrl` `https://overtraining.app` (o hostname precisa ser o cadastrado no widget).
-- **Desktop (28/12).** A origem do aplicativo (`tauri.localhost`) não é aceita pelo widget. O desafio abre numa janela própria
-  (`desktop/src-tauri/src/verificacao.rs`), com `https://overtraining.app/verificacao-desktop.html` como **página principal**
-  (`app/public/verificacao-desktop.html` e `.js`; a CSP do site não aceita script inline). A página lê a chave em
-  `/api/publico/configuracao`, aceita só `?tema=claro|escuro` e entrega o token navegando para
-  `/verificacao-desktop/concluido#<token>`: o Rust intercepta (o fragmento nunca vai em pedido HTTP), fecha a janela e devolve o token
-  como resposta do comando, só à janela `main`. A janela não tem capability (nenhum comando responde a ela), só navega na própria
-  página, em `challenges.cloudflare.com` e `about:`, e não abre janela nova. No app, a peça é `ui/VerificacaoNaJanela`: a janela
-  abre **quando um envio está esperando o token** (nunca ao abrir a tela nem depois de entrar); fechada ou após 3 min, mostra o
-  motivo com "Tentar de novo". Nada muda na Cloudflare, na API nem nos cabeçalhos do site. **O site precisa ser publicado antes do
-  instalador**: sem o arquivo no ar, o Caddy responde o app (fallback da SPA) e a janela não mostra o desafio. Endereço em
-  `localhost` só em build de desenvolvimento ou homologação (`config.rs` ignora as variáveis de ambiente no binário de produção).
+- **Desktop (28/12; dentro do cartão desde 29/12).** A origem do aplicativo (`tauri.localhost`) não é aceita pelo widget. O
+  desafio roda numa janela própria (`desktop/src-tauri/src/verificacao.rs`), com
+  `https://overtraining.app/verificacao-desktop.html` como **página principal** (`app/public/verificacao-desktop.html` e `.js`;
+  a CSP do site não aceita script inline). Não é iframe (o site mantém `X-Frame-Options: DENY` e `frame-ancestors 'none'`) nem
+  webview filha da janela `main`: a verificação continua sem capability nenhuma.
+  - **Escondida até haver o que fazer.** Sem pedido de interação nada aparece: o botão carrega e entra. A Cloudflare conclui
+    com a janela invisível no WebView2. Conferido em 29/12 num PC com Windows: com a página publicada e a chave real, a oculta
+    concluiu 3 de 3 em cerca de 5 s (visível, 7 a 10 s); com a página deste modo em `localhost` e as chaves de teste, a oculta
+    avisou a interação em 0,5 s (`3x…FF`) e concluiu em 2 s (`1x…AA`). Não conferido no Mac.
+  - **No lugar.** A janela não tem borda, sombra nem item na barra de tarefas. Com o pedido de interação,
+    `ui/VerificacaoNaJanela` reserva 65 px no cartão, mede o espaço a cada quadro e manda o retângulo (`verificacao_humana_posicionar`); o Rust valida os números, converte pela
+    razão entre a largura física da janela e a da tela (escala do monitor e zoom do app) e só mostra a janela com o retângulo
+    inteiro dentro do conteúdo da principal. Espaço rolado para fora, coberto ou em outra tela esconde a janela; mover e
+    minimizar a principal a levam junto; ocultar na bandeja a fecha.
+  - **A página no modo novo** (`?tema=claro|escuro&modo=no-lugar&fundo=rrggbb`) mostra só o widget, `interaction-only`, na cor
+    do cartão. Ela avisa por endereços interceptados no Rust: `/verificacao-desktop/interacao`
+    (`before-interactive-callback`: aí o cartão abre o espaço, anuncia ao leitor de tela e a janela ganha o foco, uma vez), `/falha` e
+    `/cancelado` (Esc). O token sai em `/verificacao-desktop/concluido#<token>` (o fragmento nunca vai em pedido HTTP) e volta
+    como resposta do comando, só à janela `main`. Sem `modo`, a página é a de antes (o instalador 0.1.0 usa assim).
+  - Abre **quando um envio está esperando o token** (nunca ao abrir a tela nem depois de entrar). Esc na tela desiste sem erro
+    (com o foco dentro do quadro da Cloudflare o Esc não chega à página). Falha, 30 s sem token nem interação, ou 3 min depois
+    da interação mostram o motivo no cartão com "Tentar de novo". A janela só navega na própria página, em
+    `challenges.cloudflare.com` e `about:`, e não abre janela nova.
+  - Nada muda na Cloudflare, na API nem nos cabeçalhos do site. **O site precisa ser publicado antes do instalador**: a página
+    antiga não avisa a interação (a caixa nunca apareceria), e sem o arquivo no ar o Caddy responde o app (fallback da SPA).
+    Endereço em `localhost` só em build de desenvolvimento ou homologação (`config.rs` ignora as variáveis de ambiente no
+    binário de produção).
 - `/auth/refresh`, `/auth/redefinir-senha` e `/auth/logout` não passam pela verificação.
 - **Navegador de dentro de outro app (25/11, item 13 de `docs/planos/ajustes-da-revisao-25-11.md`).** Na web, se o widget desiste (script da Cloudflare não carrega ou 3 erros seguidos) num navegador embutido (Instagram, Facebook, WhatsApp, TikTok, Line, WeChat, `; wv)`) ou no Android, `VerificacaoHumana.web` mostra, no lugar do erro, "Abra no navegador para entrar" com "Copiar link" (copia a URL da página), "Abrir no Chrome" (só Android; `intent://` com `S.browser_fallback_url`) e "Tentar de novo". Detecção por userAgent em `dominio/navegadorEmbutido`, bloco em `ui/AbraNoNavegador`, o mesmo nas telas que usam o widget (login, cadastro, "esqueci a senha", inscrição). O Turnstile não é desligado nem contornado e a API não muda; o app nativo (WebView) não muda. O "convite do aluno" (`/convite`) não usa Turnstile: o widget aparece no login que vem depois (`/aluno/entrar`) e na inscrição por link. E2e: `e2e/turnstile-navegador-embutido.spec.ts`.
 
