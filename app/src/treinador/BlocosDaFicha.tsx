@@ -36,12 +36,14 @@ const VAO = espaco(3);
  * Desde 30/12, "Objetivo e observações" e "Prazo de acesso" vão para a coluna que deixa todas terminarem mais perto, medida
  * uma vez com os dados na tela (`useColunasEquilibradas`).
  */
-export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
+export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco, aoAssentar }: {
   alunoId: string; blocos: readonly BlocoDaFicha[];
   /** A ficha está editando os Dados: as seções saem das colunas (o formulário fica em cima). */
   editando: boolean;
   /** Largura medida da aba: decide entre duas e três colunas. */
   largura: number;
+  /** As colunas pararam de se rearrumar (`useColunasEquilibradas`). */
+  aoAssentar?: (assentado: boolean) => void;
   /**
    * `colunas` só chega ao `dadosDoAluno`, em duas ou três colunas; `esticar`, ao último bloco de cada coluna (o cartão cresce
    * até a base da linha, `pecaQueEstica`).
@@ -52,7 +54,7 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const tem = (b: BlocoDaFicha) => blocos.includes(b);
   const lesoes = useLesoes(tem('lesoes') ? alunoId : null);
   const raiz = useRef<View>(null);
-  const arranjo = useColunasEquilibradas(raiz, faixa ? colunasDaAbaDados(faixa, largura, VAO, blocos) : null, { alunoId, largura, vao: VAO, parado: editando });
+  const arranjo = useColunasEquilibradas(raiz, faixa ? colunasDaAbaDados(faixa, largura, VAO, blocos) : null, { alunoId, largura, vao: VAO, parado: editando, aoAssentar });
   // Sem a medida da `Tela`, espera: montar numa coluna e remontar em duas buscaria tudo de novo.
   if (!faixa) return null;
   const maximo = larguraMaximaDasColunas(arranjo, VAO, faixa);
