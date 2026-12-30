@@ -1,6 +1,6 @@
 # Financeiro: Movimentações (contas, categorias, lançamento, extrato e resultado)
 
-Situação: Em andamento (entrega 1: servidor em `853f14849`, tela pronta sem commit; faltam gerar o PDF do guia do treinador e o lote de integração. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-1` · Atualizado: 29/12/2026 · Base: `107546da2`
+Situação: Em andamento (entregas 1 e 2 prontas; faltam o lote de integração e a entrega 3. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-2` · Atualizado: 29/12/2026 · Base: `13d14537b`
 
 Fonte: pedido do Gustavo, "Parte E: Financeiro", e a imagem da entrega 1. Reabre a decisão de 17/11 que deixou o plano de contas de fora: entra um simples, com categorias prontas. Validade: até o Gustavo mudar o pedido.
 
@@ -35,6 +35,16 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 | M15 | Reenvio | Mesmo `pedidoId` com outro conteúdo = 409 `PEDIDO_JA_USADO` | Revisão da entrega 1 |
 | M16 | Excluir a partir de um pago | "Esta e as próximas" num item pago = 409 `LANCAMENTO_PAGO`, sem mudar nada; a repetição se encerra pela próxima a pagar. Se ela foi excluída "só esta", só dá para encerrar quando a seguinte nascer | Revisão da entrega 1, **a confirmar** |
 
+## Decisões de desenho (entrega 2)
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| E1 | Linha da taxa | A cobrança entra pelo maior entre o valor e o que caiu na conta; a taxa é a diferença. Inclui a retenção gravada mesmo sem líquido (não é estimativa), para o extrato fechar com o saldo | Executor |
+| E2 | Transferência nos totais | Fora de Entrou/Saiu sem conta escolhida; com conta, conta como entrada ou saída dela (saldo inicial + diferença = saldo) | Executor, pelo pedido |
+| E3 | Desfazer pagamento | Volta a pagar com o vencimento e o valor de antes (V610); a próxima repetição já criada fica. Também pela folha do lançamento | Executor |
+| E4 | Permissão do extrato | `FINANCEIRO_LER` e `ALUNO_LER` (traz o nome do aluno; o catálogo já amarra um ao outro) | Executor |
+| E5 | Entrada a receber antiga | Não aparece: o extrato mostra o realizado e o A pagar só saídas | **A confirmar** |
+| E6 | Resultado do mês no Extrato | O cartão saiu do Extrato (os três totais tomam o lugar); segue na Visão geral | Executor, pela imagem |
+
 ## Passos
 ### Entrega 1
 - [x] 1.1 Correções: caixa até hoje (cartão e série), `pedidoId`, líquido — commit/run: `eca0e28f4`; 29/12: 389 testes Java da área (única falha era do teste novo, classe repetida verde) e jest relacionado 289/289; typecheck, lint e e2e não rodados
@@ -45,10 +55,10 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 - [x] 1.6 `app/src/dominio/movimentacoes.ts`, `financeiroTipos.ts`, `rotas.ts` — idem 1.1
 - [x] Revisão da entrega 1 (líquido no app antigo, retenção gravada, PUT antigo, arquivar conta, reenvio, menores) — commit/run: sem commit; 29/12: 12 classes Java, 179 testes, 0 falhas; jest (`dominio/financeiro`, `dominio/movimentacoes`, `api`) 252/252; typecheck, lint e e2e não rodados
 - [x] 1.7 Tela, Ajuda, novidade e e2e — commit/run: sem commit; 29/12: `financeiro-movimentacoes.spec.ts` (390 e 1280, claro e escuro) e os specs do financeiro, filtros, exames e `sem-faixa-vazia` de Movimentações verdes no PC; typecheck limpo
-- [ ] 1.8 Gerar `app/public/guias/guia-treinador.pdf` (a Ajuda mudou) — commit/run: —
+- [x] 1.8 Gerar `app/public/guias/guia-treinador.pdf` (a Ajuda mudou) — commit/run: sem commit; 29/12, já com o texto da entrega 2
 
 ### Entrega 2 (extrato e a pagar) e 3 (resultado e exportação)
-- [ ] 2. Extrato (junta pagas, lançamentos, transferências e taxas no servidor, paginado), A pagar, cartão no Início; medir com 5 mil movimentações — commit/run: —
+- [x] 2. Extrato (junta pagas, lançamentos, transferências e taxas no servidor, paginado), A pagar, cartão no Início, "sem conta" item a item; 5 mil movimentações medidas — commit/run: sem commit; 29/12: Java `ExtratoIntegrationTest` 5, `MovimentacoesIntegrationTest` 17, `FlywayMigrationIntegrationTest` 4, `PapeisBancoIntegrationTest` 6 e `ArquiteturaTest` 32, sem falha; jest relacionado 304/304; e2e do financeiro, filtros, seletor de mês e `sem-faixa-vazia` de Movimentações verdes; rodada final (Java `TravaDosAlunosPropriosCoberturaTest`, `CatalogoPermissoesTest`, `SoAlunosPropriosIntegrationTest`, `PagamentosIntegrationTest`, `ClienteAntigoDoAppIntegrationTest` e `ExtratoIntegrationTest`: 90, sem falha; e2e folha no centro, filtros laterais, telas largas e financeiro: 223 passaram, 2 pulados); typecheck e lint dos arquivos mexidos limpos. Extrato com 5.999 movimentações (PC, resposta inteira da API, segunda chamada): página 1 em 92 ms, página 81 em 97 ms, mês com conta 96 ms, busca 161 ms. V610 é aditiva (coluna nula); o classificador de migration só roda depois do commit
 - [ ] 3. Resultado por categoria com comparação; exportar PDF e CSV — commit/run: —
 
 ## Tela da entrega 1 (para o agente de tela)

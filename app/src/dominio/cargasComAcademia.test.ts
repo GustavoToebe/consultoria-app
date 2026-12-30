@@ -10,7 +10,7 @@ const fixa = (uid: string, kg: number) => serie(uid, 'WORKING', { carga: { ...ca
 const exercicio = (series: Serie[]) => exercicioDeTeste('e', { exercicioId: 'x', nome: 'Supino', modalidade: 'BARRA', series });
 
 // 20/10/5/2,5 por lado: os totais são múltiplos de 5.
-const ACADEMIA: Academia = { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] };
+const ACADEMIA: Academia = { anilhasKg: [20, 10, 5, 2.5], pilha: { auxiliaresKg: [] }, halteresKg: [] };
 const possiveis = cargasPossiveis('BARRA', ACADEMIA)!;
 const CONFIG = { arredondamentoKg: 0.5, tipoTrabalho: 'WS' };
 
@@ -36,6 +36,11 @@ describe('cargas com a academia cadastrada', () => {
   it('a progressão em libra com inventário em kg usa o inventário, não o passo da libra', () => {
     const p = calcularProgressaoDeTrabalho(ws('d'), { carga: 50, repeticoes: 6 }, 0.5, 'lb', 'ATINGIR_TOPO', possiveis);
     expect(p?.sugestaoKg).toBe(55);
+  });
+
+  it('na máquina de pino sobe para a próxima placa: de 32 para 39, nunca 33', () => {
+    const daMaquina = cargasPossiveis('PILHA', null, [25, 32, 39, 45])!;
+    expect(calcularProgressaoDeTrabalho(ws('d'), { carga: 32, repeticoes: 6 }, 1, 'kg', 'ATINGIR_TOPO', daMaquina)?.sugestaoKg).toBe(39);
   });
 
   it('carga fixa do treinador não muda: a mais próxima vai só como dica', () => {

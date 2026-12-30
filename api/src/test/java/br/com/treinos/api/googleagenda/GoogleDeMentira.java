@@ -2,17 +2,25 @@ package br.com.treinos.api.googleagenda;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Os pedaços do Google que a API chama (token, revogação e Calendar v3), num servidor local. Nada sai da máquina. */
 final class GoogleDeMentira {
@@ -28,6 +36,25 @@ final class GoogleDeMentira {
     volatile boolean agendaSumiu;
     /** Token e revogação respondem; só o Calendar dá erro. */
     volatile boolean calendarioFora;
+    /** A próxima leitura com {@code syncToken} responde 410. */
+    volatile boolean syncVencido;
+    /** A leitura volta sem o {@code nextSyncToken}: resposta pela metade. */
+    volatile boolean pelaMetade;
+    /** A próxima alteração é aplicada, mas a resposta se perde (500). */
+    volatile boolean respostaPerdida;
+    /** {@code /instances} volta sem a lista: resposta pela metade. */
+    volatile boolean instanciasPelaMetade;
+    /** Resposta de {@code /instances} quando não é 200. */
+    volatile int statusDasInstancias;
+    /** Itens por página da lista. */
+    volatile int porPagina;
+    /** O que o Google tem, como {@code agendaId/eventoId}, inclusive o cancelado. */
+    private final Map<String, ObjectNode> guardados = new ConcurrentHashMap<>();
+    private final Map<String, Long> mudadoEm = new ConcurrentHashMap<>();
+    /** As ocorrências que {@code /instances} devolve, por {@code agendaId/eventoId}. */
+    final Map<String, List<ObjectNode>> instancias = new ConcurrentHashMap<>();
+    private final AtomicLong relogio = new AtomicLong();
+    private final JsonMapper json = new JsonMapper();
 
     private final AtomicInteger sequencia = new AtomicInteger();
     private final HttpServer servidor;
@@ -51,6 +78,46 @@ final class GoogleDeMentira {
         acessoRetirado = false;
         agendaSumiu = false;
         calendarioFora = false;
+        syncVencido = false;
+        pelaMetade = false;
+        statusDasInstancias = 200;
+        instanciasPelaMetade = false;
+        respostaPerdida = false;
+        porPagina = 250;
+        guardados.clear();
+        mudadoEm.clear();
+        instancias.clear();
+    }
+
+    ObjectNode guardado(String agenda, String id) {
+        return guardados.get(agenda + "/" + id);
+    }
+
+    /** Alguém criou ou mudou um evento direto no Google. */
+    void noGoogle(String agenda, ObjectNode evento, Instant quando) {
+        evento.put("updated", quando.toString());
+        if (!evento.has("status")) {
+            evento.put("status", "confirmed");
+        }
+        String chave = agenda + "/" + evento.path("id").asString();
+        guardar(chave, evento);
+    }
+
+    /** Alguém apagou o evento direto no Google. */
+    void apagarNoGoogle(String agenda, String id, Instant quando) {
+        ObjectNode evento = guardados.get(agenda + "/" + id);
+        evento.put("status", "cancelled").put("updated", quando.toString());
+        guardar(agenda + "/" + id, evento);
+    }
+
+    private void guardar(String chave, ObjectNode evento) {
+        guardados.put(chave, evento);
+        mudadoEm.put(chave, relogio.incrementAndGet());
+        if ("cancelled".equals(evento.path("status").asString(""))) {
+            eventos.remove(chave);
+        } else {
+            eventos.add(chave);
+        }
     }
 
     String endereco(String caminho) {
@@ -98,19 +165,93 @@ final class GoogleDeMentira {
             responder(troca, 200, "{}");
         } else if (partes.length == 1) {
             eventos.removeIf(evento -> evento.startsWith(partes[0] + "/"));
+            guardados.keySet().removeIf(chave -> chave.startsWith(partes[0] + "/"));
             responder(troca, 204, "");
+        } else if (partes.length == 2 && metodo.equals("GET")) {
+            listar(troca, partes[0]);
         } else if (partes.length == 2) {
-            String id = corpo.replaceFirst("(?s).*?\"id\":\"([^\"]+)\".*", "$1");
-            eventos.add(partes[0] + "/" + id);
+            ObjectNode evento = (ObjectNode) json.readTree(corpo);
+            noGoogle(partes[0], evento, Instant.now());
             responder(troca, 200, "{}");
+        } else if (partes.length == 4 && statusDasInstancias != 200) {
+            responder(troca, statusDasInstancias, "{}");
+        } else if (partes.length == 4 && instanciasPelaMetade) {
+            responder(troca, 200, "{}");
+        } else if (partes.length == 4) {
+            ObjectNode pagina = json.createObjectNode();
+            instancias.getOrDefault(partes[0] + "/" + partes[2], List.of()).forEach(pagina.putArray("items")::add);
+            if (!pagina.has("items")) {
+                pagina.putArray("items");
+            }
+            responder(troca, 200, pagina.toString());
         } else {
             String chave = partes[0] + "/" + partes[2];
+            ObjectNode atual = guardados.get(chave);
             if (metodo.equals("DELETE")) {
-                responder(troca, eventos.remove(chave) ? 204 : 404, "");
+                if (!eventos.contains(chave)) {
+                    responder(troca, atual == null ? 404 : 410, "{}");
+                    return;
+                }
+                apagarNoGoogle(partes[0], partes[2], Instant.now());
+                responder(troca, 204, "");
+            } else if (atual == null) {
+                responder(troca, 404, "{}");
             } else {
-                responder(troca, eventos.contains(chave) ? 200 : 404, "{}");
+                ObjectNode novo = (ObjectNode) json.readTree(corpo);
+                if (metodo.equals("PATCH")) {
+                    novo = mesclar(atual.deepCopy(), novo);
+                } else {
+                    novo.put("id", partes[2]);
+                }
+                noGoogle(partes[0], novo, Instant.now());
+                int status = respostaPerdida ? 500 : 200;
+                respostaPerdida = false;
+                responder(troca, status, "{}");
             }
         }
+    }
+
+    /** Como o PATCH do Google: o que não vem fica; nulo apaga. */
+    private static ObjectNode mesclar(ObjectNode atual, ObjectNode novo) {
+        novo.propertyNames().forEach(campo -> {
+            JsonNode valor = novo.get(campo);
+            if (valor.isNull()) {
+                atual.remove(campo);
+            } else if (valor.isObject() && atual.path(campo).isObject()) {
+                mesclar((ObjectNode) atual.get(campo), (ObjectNode) valor);
+            } else {
+                atual.set(campo, valor);
+            }
+        });
+        return atual;
+    }
+
+    private void listar(HttpExchange troca, String agenda) throws IOException {
+        Map<String, String> consulta = new HashMap<>();
+        for (String parte : troca.getRequestURI().getRawQuery().split("&")) {
+            String[] kv = parte.split("=", 2);
+            consulta.put(kv[0], URLDecoder.decode(kv[1], StandardCharsets.UTF_8));
+        }
+        String token = consulta.get("syncToken");
+        if (token != null && syncVencido) {
+            syncVencido = false;
+            responder(troca, 410, "{}");
+            return;
+        }
+        long desde = token == null ? 0 : Long.parseLong(token.substring(1));
+        List<String> chaves = guardados.keySet().stream()
+                .filter(chave -> chave.startsWith(agenda + "/") && mudadoEm.get(chave) > desde)
+                .sorted(Comparator.comparing(mudadoEm::get)).toList();
+        int de = Integer.parseInt(consulta.getOrDefault("pageToken", "0"));
+        ObjectNode pagina = json.createObjectNode();
+        var itens = pagina.putArray("items");
+        chaves.stream().skip(de).limit(porPagina).forEach(chave -> itens.add(guardados.get(chave)));
+        if (de + porPagina < chaves.size()) {
+            pagina.put("nextPageToken", String.valueOf(de + porPagina));
+        } else if (!pelaMetade) {
+            pagina.put("nextSyncToken", "t" + relogio.get());
+        }
+        responder(troca, 200, pagina.toString());
     }
 
     private static void responder(HttpExchange troca, int status, String corpo) throws IOException {

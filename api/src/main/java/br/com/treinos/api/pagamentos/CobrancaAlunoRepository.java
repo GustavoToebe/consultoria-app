@@ -560,6 +560,15 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
 
     long countByContaIdIsNullAndSituacao(CobrancaAluno.Situacao situacao);
 
+    /** Quantas das ids são cobranças desta consultoria. */
+    long countByIdIn(Collection<UUID> ids);
+
+    /** As escolhidas uma a uma entre as pagas sem conta. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update CobrancaAluno c set c.contaId = :contaId, c.versao = c.versao + 1 where c.consultoriaId = :consultoriaId "
+            + "and c.id in :ids and c.contaId is null and c.situacao = :paga")
+    int definirContaNasEscolhidas(UUID consultoriaId, UUID contaId, CobrancaAluno.Situacao paga, Collection<UUID> ids);
+
     /** O lote do que ficou "Sem conta": {@code provedor} e {@code forma} nulos não filtram. Repete a consultoria no filtro. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update CobrancaAluno c set c.contaId = :contaId, c.versao = c.versao + 1 where c.consultoriaId = :consultoriaId "

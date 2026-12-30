@@ -6,6 +6,7 @@ import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho;
 import br.com.treinos.api.aparelhos.AparelhoDtos.CadastroDoAparelho;
 import br.com.treinos.api.aparelhos.AparelhoDtos.EdicaoDoAparelho;
+import br.com.treinos.api.aparelhos.AparelhoDtos.PesosDaMaquina;
 import br.com.treinos.api.aparelhos.AparelhoDtos.ResultadoDoAparelho;
 import br.com.treinos.api.aparelhos.AparelhoDtos.Situacao;
 import br.com.treinos.api.aparelhos.AparelhoDtos.UltimaMontagem;
@@ -68,8 +69,13 @@ public class AparelhoService {
                 resultados.add(new ResultadoDoAparelho(e.id(), Situacao.RECUSADO, "Aparelho, ajustes ou posições fora do limite.", null));
                 continue;
             }
-            CadastroDoAparelho novo = new CadastroDoAparelho(e.apelido(), e.ajustes(), e.perfis(), e.arquivado());
             AparelhoDoAluno atual = gravados.get(e.id());
+            if (e.pesos() != null && !RegrasDeMontagem.pesosValidos(e.pesos())) {
+                resultados.add(new ResultadoDoAparelho(e.id(), Situacao.RECUSADO, "Pesos da máquina fora do limite ou fora de ordem.", null));
+                continue;
+            }
+            PesosDaMaquina pesos = e.pesos() != null || atual == null ? e.pesos() : cadastro(atual).pesos();
+            CadastroDoAparelho novo = new CadastroDoAparelho(e.apelido(), e.ajustes(), e.perfis(), e.arquivado(), pesos);
             Situacao situacao = Situacao.ACEITO;
             if (atual == null && gravados.size() >= APARELHOS_MAXIMO) {
                 resultados.add(new ResultadoDoAparelho(e.id(), Situacao.RECUSADO,
@@ -105,7 +111,7 @@ public class AparelhoService {
 
     private Aparelho resposta(AparelhoDoAluno a, Map<String, Map<UUID, UltimaMontagem>> ultimas) {
         CadastroDoAparelho c = cadastro(a);
-        return new Aparelho(a.getId(), a.getVersao(), c.apelido(), c.ajustes(), c.perfis(), c.arquivado(),
+        return new Aparelho(a.getId(), a.getVersao(), c.apelido(), c.ajustes(), c.perfis(), c.arquivado(), c.pesos(),
                 ultimas.getOrDefault(a.getId(), Map.of()));
     }
 

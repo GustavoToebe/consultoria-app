@@ -49,11 +49,16 @@ public final class RenderizadorDeArte {
         return comprimir(quadro);
     }
 
-    /** PNG sem metadado, para o desenho sem foto (a logo montada); com {@code semFundo}, o que ele não cobre fica transparente. */
-    public static byte[] png(Arte arte, boolean semFundo) {
+    /**
+     * PNG sem metadado, para o desenho sem foto (a logo montada e o papel de parede); com {@code semFundo}, o que ele não cobre
+     * fica transparente.
+     *
+     * @param logo {@code null} quando a arte não tem {@link Arte.Logo}
+     */
+    public static byte[] png(Arte arte, boolean semFundo, BufferedImage logo) {
         BufferedImage quadro = new BufferedImage(arte.largura(), arte.altura(),
                 semFundo ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
-        desenhar(quadro, arte, List.of(), null, !semFundo);
+        desenhar(quadro, arte, List.of(), logo, !semFundo);
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
         try {
             if (!ImageIO.write(quadro, "png", saida)) {
@@ -92,6 +97,7 @@ public final class RenderizadorDeArte {
                     }
                     case Arte.Logo l -> desenharLogo(g, l, logo);
                     case Arte.Texto t -> escrever(g, t);
+                    case Arte.Traco t -> tracar(g, t);
                 }
             }
         } finally {
@@ -164,16 +170,46 @@ public final class RenderizadorDeArte {
             contorno.append(fonte.createGlyphVector(g.getFontRenderContext(), linha.texto()).getOutline((float) x, (float) linha.base()),
                     false);
         }
-        Arte.Brilho b = t.brilho();
-        if (b != null) {
-            g.setColor(comOpacidade(Color.decode(b.cor()), b.opacidade()));
-            for (int i = b.camadas(); i > 0; i--) {
-                g.setStroke(new BasicStroke(2f * b.raio() * i / b.camadas(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.draw(contorno);
-            }
-        }
+        brilhar(g, contorno, t.brilho(), 0);
         g.setColor(Color.decode(t.cor()));
         g.fill(contorno);
+    }
+
+    private static void tracar(Graphics2D g, Arte.Traco t) {
+        Path2D caminho = new Path2D.Double();
+        for (Arte.Ponto p : t.pontos()) {
+            double x = t.lugar().x() + p.x();
+            double y = t.lugar().y() + p.y();
+            if (caminho.getCurrentPoint() == null) {
+                caminho.moveTo(x, y);
+            } else {
+                caminho.lineTo(x, y);
+            }
+        }
+        if (t.cheio()) {
+            caminho.closePath();
+        }
+        brilhar(g, caminho, t.brilho(), t.espessura());
+        g.setColor(Color.decode(t.cor()));
+        if (t.cheio()) {
+            g.fill(caminho);
+        }
+        if (t.espessura() > 0) {
+            g.setStroke(new BasicStroke(t.espessura(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(caminho);
+        }
+    }
+
+    /** Os contornos do brilho, do mais largo ao mais fino, para além da {@code espessura} que o desenho já tem. */
+    private static void brilhar(Graphics2D g, Path2D desenho, Arte.Brilho b, int espessura) {
+        if (b == null) {
+            return;
+        }
+        g.setColor(comOpacidade(Color.decode(b.cor()), b.opacidade()));
+        for (int i = b.camadas(); i > 0; i--) {
+            g.setStroke(new BasicStroke(espessura + 2f * b.raio() * i / b.camadas(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(desenho);
+        }
     }
 
     /** JPEG sem metadados. */

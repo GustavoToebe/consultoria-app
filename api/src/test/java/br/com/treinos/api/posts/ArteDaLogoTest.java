@@ -51,7 +51,7 @@ class ArteDaLogoTest {
             for (String cor : CORES) {
                 for (var variante : ArteDaLogo.Variante.values()) {
                     var desenho = ArteDaLogo.montar(modelo, variante, NOMES.get(1), cor);
-                    byte[] png = RenderizadorDeArte.png(desenho.arte(), desenho.semFundo());
+                    byte[] png = RenderizadorDeArte.png(desenho.arte(), desenho.semFundo(), null);
                     BufferedImage imagem = ImageIO.read(new ByteArrayInputStream(png));
                     assertThat(png.length).as("%s %s %s", modelo, variante, cor).isLessThanOrEqualTo(MarcaService.LOGO_MAXIMO_BYTES);
                     assertThat(Math.max(imagem.getWidth(), imagem.getHeight())).isLessThanOrEqualTo(MarcaService.LOGO_LADO_MAXIMO);
@@ -70,7 +70,9 @@ class ArteDaLogoTest {
 
     @Test
     void nomeVazioLongoDemaisOuComEmojiERecusado() {
-        for (String nome : List.of("  ", "a".repeat(ArteDaLogo.NOME_MAXIMO + 1), "Força 🔥", "W".repeat(ArteDaLogo.NOME_MAXIMO))) {
+        // O último caberia depois de limpo: o pedido bruto acima de 200 nem chega lá.
+        for (String nome : List.of("  ", "a".repeat(ArteDaLogo.NOME_MAXIMO + 1), "Força 🔥", "W".repeat(ArteDaLogo.NOME_MAXIMO),
+                "Aurora" + " ".repeat(200))) {
             assertThatThrownBy(() -> ArteDaLogo.montar(ArteDaLogo.Modelo.NEON, ArteDaLogo.Variante.CLARA, nome, "#0F766E"))
                     .isInstanceOf(PostException.class);
         }

@@ -14,6 +14,7 @@ import { alternarAgendaOculta, type RetanguloNaJanela } from '../../dominio/agen
 import type { RascunhoDaCriacao } from '../../dominio/agendaCriacao';
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
+import { marcarDoGoogle } from '../../dominio/googleAgenda';
 import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../dominio/inicioTreinador';
 import { linhasNasListasDoInicio } from '../../dominio/listasDoInicio';
 import { resumoDaAgenda } from '../../dominio/resumoDaAgendaDoInicio';
@@ -67,6 +68,7 @@ import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { EditorDaAgenda } from '../../treinador/agenda/EditorDaAgenda';
 import { ancoraDoToque, type ItemDaAgenda } from '../../treinador/agenda/itemDaAgenda';
 import { ItemDaAgendaAberto } from '../../treinador/agenda/ItemDaAgendaAberto';
+import { useItensDoGoogle } from '../../treinador/googleAgenda/useGoogle';
 import { BlocoAniversarios } from '../../treinador/painel/BlocoAniversarios';
 import { CartaoNotasNoTreino } from '../../treinador/painel/CartaoNotasNoTreino';
 import { CartaoSemRegistro } from '../../treinador/painel/CartaoSemRegistro';
@@ -89,6 +91,7 @@ import { ProximoPasso, type ProximoPassoDaTela } from '../../treinador/painel/Pr
 import { useAgendaDoInicio } from '../../treinador/painel/useAgendaDoInicio';
 import { useFontesDoPainel } from '../../treinador/painel/useFontesDoPainel';
 import { usePrimeirosPassos } from '../../treinador/painel/usePrimeirosPassos';
+import { CartaoContasAPagar } from '../../treinador/financeiro/CartaoContasAPagar';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -224,6 +227,8 @@ export default function InicioTreinador() {
     hoje, meus: meusDaAgenda, usuarioId, verAniversarios: pode('ALUNO_LER'), ocultasGravadas: preferencias.agendasOcultas, aoVoltar,
   });
   const recarregarAgenda = agendaDoInicio.recarregar;
+  const google = useItensDoGoogle();
+  const comOGoogle = (item: ItemDaAgenda) => (item.origem === 'ANIVERSARIO' ? item : marcarDoGoogle([item], google.itens)[0]);
   const fonteDaAgenda: Fonte<unknown> = agendaDoInicio.situacao === 'carregando' ? FONTE_CARREGANDO : { situacao: 'pronta', dados: null };
   const [filtroDaAgenda, setFiltroDaAgenda] = useState(false);
   const [itemAberto, setItemAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
@@ -523,6 +528,7 @@ export default function InicioTreinador() {
             aoDispensar={passos.concluido ? primeirosPassos.dispensar : () => setConfirmarDispensa(true)} />
         ) : null}
         {!editando && proximo && !semProximoPasso ? <ProximoPasso passo={proximo} /> : null}
+        {!editando && !semAlunosSabido ? <CartaoContasAPagar /> : null}
         {/* Só na web, enquanto houver como instalar e sem o "Agora não" dos últimos 30 dias. */}
         {!editando ? <CartaoInstalarPwa onde="inicio" /> : null}
 
@@ -583,7 +589,7 @@ export default function InicioTreinador() {
           carregando={agendaDoInicio.agendasCarregando} aoFechar={() => setFiltroDaAgenda(false)}
           aoMudarMeus={(m) => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, agenda: m } } })}
           aoAlternar={(chave) => escolherPreferencia({ agendasOcultas: alternarAgendaOculta(agendaDoInicio.ocultas, chave) })} />
-        <ItemDaAgendaAberto item={itemAberto?.item ?? null} ancora={itemAberto?.ancora ?? null} hoje={hoje} agendas={agendaDoInicio.pessoais}
+        <ItemDaAgendaAberto item={itemAberto ? comOGoogle(itemAberto.item) : null} ancora={itemAberto?.ancora ?? null} hoje={hoje} agendas={agendaDoInicio.pessoais}
           aoFechar={() => setItemAberto(null)}
           aoEditar={(item) => { setItemAberto(null); setEditor({ editar: item }); }} aoDuplicar={(copia) => { setItemAberto(null); setEditor({ copia }); }} aoAlterado={recarregarAgenda} />
         {editor ? (

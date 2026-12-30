@@ -75,6 +75,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
     private final br.com.treinos.api.aparelhos.AparelhoService aparelhos;
+    private final br.com.treinos.api.academia.AcademiaService academia;
     private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
     private final br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin;
     private final br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao;
@@ -105,6 +106,7 @@ public class AnonimizacaoService {
                                br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
                                br.com.treinos.api.placas.PlacasDoExercicioService placas,
                                br.com.treinos.api.aparelhos.AparelhoService aparelhos,
+                               br.com.treinos.api.academia.AcademiaService academia,
                                br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin,
                                br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                                br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao,
@@ -121,6 +123,7 @@ public class AnonimizacaoService {
         this.codigosDeLogin = codigosDeLogin;
         this.placas = placas;
         this.aparelhos = aparelhos;
+        this.academia = academia;
         this.midiasDasSessoes = midiasDasSessoes;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
@@ -263,6 +266,8 @@ public class AnonimizacaoService {
         placas.apagarDoAluno(consultoriaId, alunoId);
         // Aparelhos (V270): o apelido é texto do aluno; a cópia nas séries é apagada com os textos livres abaixo.
         aparelhos.apagarDoAluno(consultoriaId, alunoId);
+        // Academia do aluno (V609): cadastro de quem não usa mais o app.
+        academia.apagarDoAluno(consultoriaId, alunoId);
         // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
         satisfacao.apagarDoAluno(alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);

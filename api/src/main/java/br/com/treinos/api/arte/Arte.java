@@ -18,13 +18,26 @@ public record Arte(int largura, int altura, String fundo, List<Elemento> element
     @JsonSubTypes({
             @JsonSubTypes.Type(value = Forma.class, name = "forma"), @JsonSubTypes.Type(value = Halo.class, name = "halo"),
             @JsonSubTypes.Type(value = Foto.class, name = "foto"), @JsonSubTypes.Type(value = Desfoque.class, name = "desfoque"),
-            @JsonSubTypes.Type(value = Logo.class, name = "logo"), @JsonSubTypes.Type(value = Texto.class, name = "texto")})
-    public sealed interface Elemento permits Forma, Halo, Foto, Desfoque, Logo, Texto {
+            @JsonSubTypes.Type(value = Logo.class, name = "logo"), @JsonSubTypes.Type(value = Texto.class, name = "texto"),
+            @JsonSubTypes.Type(value = Traco.class, name = "traco")})
+    public sealed interface Elemento permits Forma, Halo, Foto, Desfoque, Logo, Texto, Traco {
         Retangulo lugar();
     }
 
     /** Retângulo de uma cor só, com cantos arredondados se {@code raio} > 0. */
     public record Forma(Retangulo lugar, String cor, int raio) implements Elemento {
+    }
+
+    /** Um ponto de um {@link Traco}, contado do canto do lugar dele. */
+    public record Ponto(int x, int y) {
+    }
+
+    /**
+     * Linha pelos pontos, de {@code espessura} px, com pontas e cantos redondos; com {@code cheio}, fecha e preenche (a espessura
+     * arredonda os cantos). Os pontos podem passar do lugar e da arte.
+     */
+    public record Traco(Retangulo lugar, List<Ponto> pontos, String cor, int espessura, boolean cheio,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Brilho brilho) implements Elemento {
     }
 
     /**
@@ -34,7 +47,7 @@ public record Arte(int largura, int altura, String fundo, List<Elemento> element
     }
 
     /**
-     * Brilho em volta das letras: {@code camadas} contornos da cor, um sobre o outro, cada um com a {@code opacidade} em %; o
+     * Brilho em volta das letras ou de um traço: {@code camadas} contornos da cor, um sobre o outro, cada um com a {@code opacidade} em %; o
      * mais largo passa {@code raio} px do desenho da letra. Sem desfoque: a tela e o arquivo fazem a mesma conta.
      */
     public record Brilho(String cor, int raio, int camadas, int opacidade) {

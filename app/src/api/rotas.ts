@@ -21,7 +21,6 @@ import type {
   ConferenciasDePagamento,
   FinanceiroDoAluno,
   FiltroDeSituacao,
-  TipoDeLancamento,
   LancamentoRequest,
   LancamentoResponse,
   Categoria,
@@ -29,6 +28,11 @@ import type {
   ContaFinanceira,
   ContaRequest,
   Contas,
+  ContasAPagar,
+  FiltroDoExtrato,
+  ItensSemConta,
+  PagarRequest,
+  PaginaDoExtrato,
   DefinirContaRequest,
   EscopoDoLancamento,
   PadraoDoRecebimento,
@@ -49,7 +53,6 @@ import type {
   DescontoRequest,
   DarDescontoRequest,
   PreviaDoDesconto,
-  PaginaLancamentos,
   CobrancaResponse,
   AlunosAtivosDoPlano,
   PlanoRequest,
@@ -288,7 +291,10 @@ import type {
   SalvarRegraDoAluno,
   SalvarRegrasDeAtencao,
   PrescricaoDaAtualizacao,
-  SituacaoGoogleAgenda,
+  ConexaoGoogleAgenda,
+  ItensGoogleAgenda,
+  MudancaGoogleAgenda,
+  RecusaGoogleAgenda,
 } from "./tipos";
 
 /**
@@ -1645,6 +1651,9 @@ export const listarAlunosOcupados = (filtro: FiltroAlunosOcupados) => {
     `/agenda/compromissos/alunos-ocupados?${q.toString()}`,
   );
 };
+/** Um compromisso só (o cartão "Mudou no Google": o nome do aluno e a `versao` de quem aplica). */
+export const detalheDoCompromisso = (id: string) =>
+  requisicao<Compromisso>(`/agenda/compromissos/${seg(id)}`);
 /** Criado, remarcado, realizado, falta, cancelado e reaberto, do mais antigo ao mais novo. */
 export const historicoDoCompromisso = (id: string) =>
   requisicao<HistoricoDoCompromisso>(
@@ -1652,12 +1661,24 @@ export const historicoDoCompromisso = (id: string) =>
   );
 
 // ---- Google Agenda do próprio membro (AGENDA_LER; só com a chave ligada, senão 503) ----
-export const obterGoogleAgenda = () => requisicao<{ situacao: SituacaoGoogleAgenda }>("/agenda/google");
+export const obterGoogleAgenda = () => requisicao<ConexaoGoogleAgenda>("/agenda/google");
 /** Devolve o endereço da tela de consentimento do Google (com o `state` de uso único). */
 export const autorizarGoogleAgenda = () => requisicao<{ url: string }>("/agenda/google/autorizacao", { metodo: "POST" });
 export const conectarGoogleAgenda = (codigo: string, estado: string) =>
-  requisicao<{ situacao: SituacaoGoogleAgenda }>("/agenda/google/conexao", { metodo: "POST", corpo: { codigo, estado } });
+  requisicao<ConexaoGoogleAgenda>("/agenda/google/conexao", { metodo: "POST", corpo: { codigo, estado } });
 export const desconectarGoogleAgenda = () => requisicao<void>("/agenda/google/conexao", { metodo: "DELETE" });
+/** O `error` que o Google devolveu no retorno (ex.: `access_denied`): explica e gera o código de suporte. */
+export const registrarRecusaGoogleAgenda = (motivo: string) =>
+  requisicao<RecusaGoogleAgenda>("/agenda/google/recusa", { metodo: "POST", corpo: { motivo } });
+export const salvarPreferenciasGoogleAgenda = (mostrarTitulo: boolean) =>
+  requisicao<ConexaoGoogleAgenda>("/agenda/google/preferencias", { metodo: "PUT", corpo: { mostrarTitulo } });
+/** "Sincronizar agora" e ao abrir a Agenda; repetida em menos de 30 s não chama o Google. */
+export const sincronizarGoogleAgenda = () => requisicao<ConexaoGoogleAgenda>("/agenda/google/sincronizar", { metodo: "POST" });
+export const listarMudancasGoogleAgenda = () => requisicao<MudancaGoogleAgenda[]>("/agenda/google/mudancas");
+/** "Manter": o app volta a mandar o dele. "Aplicar no app" usa as rotas de sempre do compromisso ou retorno. */
+export const manterMudancaGoogleAgenda = (itemId: string) =>
+  requisicao<void>(`/agenda/google/mudancas/${seg(itemId)}/manter`, { metodo: "POST" });
+export const listarItensGoogleAgenda = () => requisicao<ItensGoogleAgenda>("/agenda/google/itens");
 
 // ---- Treinador: calendário (agendas pessoais e eventos sem aluno; AGENDA_LER / AGENDA_ALTERAR) ----
 
@@ -2260,6 +2281,11 @@ export const guardarPlacasDoAluno = (
     `/aluno/placas/${seg(exercicioId)}`,
     { metodo: "PUT", corpo },
   );
+/** Aluno: a academia da conta (anilhas, pesos soltos, halteres e o equipamento de cada exercício); `versao` 0 = nada ainda. */
+export const academiaDoAluno = () => requisicao<import("../dominio/academiaSincronizada").AcademiaNaConta>("/aluno/academia");
+/** Aluno: grava a academia sobre `versaoBase`. Reenviar o mesmo não sobe a versão; versão antiga e diferente volta `CONFLITO`. */
+export const enviarAcademiaDoAluno = (corpo: import("../dominio/academiaSincronizada").EnvioDaAcademia) =>
+  requisicao<import("../dominio/academiaSincronizada").RespostaDaAcademia>("/aluno/academia", { metodo: "POST", corpo });
 /** Aluno: os aparelhos dele, com a versão e a última montagem de cada exercício. */
 export const aparelhosDoAluno = () =>
   requisicao<import("../dominio/aparelhoSincronizado").AparelhoDoServidor[]>("/aluno/aparelhos");
@@ -3396,35 +3422,19 @@ export const exportarFinanceiro = (de: string, ate: string) =>
     { aceita: "text/csv" },
   );
 
-/** Lançamentos filtrados: período, `tipo`, `categoria` repetida (texto livre, cada uma num parâmetro) e `busca` na descrição. */
-export const listarLancamentos = (
-  filtro: {
-    de?: string;
-    ate?: string;
-    pagina?: number;
-    tipo?: TipoDeLancamento;
-    categorias?: readonly string[];
-    busca?: string;
-  } = {},
-) => {
+/** O extrato: pagamentos, lançamentos, transferências e taxas, paginado e somado pelo servidor. */
+export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   const q = new URLSearchParams();
-  const resto = {
-    de: filtro.de,
-    ate: filtro.ate,
-    tipo: filtro.tipo,
-    busca: filtro.busca?.trim(),
-  };
-  for (const [campo, valor] of Object.entries(resto))
-    if (valor) q.set(campo, valor);
-  (filtro.categorias ?? []).forEach((c) => q.append("categoria", c));
+  const resto = { de: filtro.de, ate: filtro.ate, conta: filtro.conta, categoria: filtro.categoria, tipo: filtro.tipo, busca: filtro.busca?.trim() };
+  for (const [campo, valor] of Object.entries(resto)) if (valor) q.set(campo, valor);
   q.set("pagina", String(filtro.pagina ?? 0));
-  return requisicao<PaginaLancamentos>(
-    `/financeiro/lancamentos?${q.toString()}`,
-  );
+  return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
-/** Categorias já usadas nos lançamentos (para o filtro). */
-export const categoriasDeLancamentos = () =>
-  requisicao<string[]>("/financeiro/lancamentos/categorias");
+export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
+export const pagarLancamento = (id: string, corpo: PagarRequest) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/pagar`, { metodo: "POST", corpo });
+export const desfazerPagamentoDoLancamento = (id: string, versao: number) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/desfazer-pagamento`, { metodo: "POST", corpo: { versao } });
 export const criarLancamento = (corpo: LancamentoRequest) =>
   requisicao<LancamentoResponse>("/financeiro/lancamentos", {
     metodo: "POST",
@@ -3464,6 +3474,8 @@ export const definirContaPadrao = (corpo: PadraoDoRecebimento) =>
   requisicao<void>("/financeiro/contas/padroes", { metodo: "PUT", corpo });
 export const definirContaDoQueEstaSemConta = (id: string, corpo: DefinirContaRequest) =>
   requisicao<{ pagamentos: number; lancamentos: number }>(`/financeiro/contas/${seg(id)}/definir-sem-conta`, { metodo: "POST", corpo });
+export const definirContaNosItens = (id: string, corpo: ItensSemConta) =>
+  requisicao<{ pagamentos: number; lancamentos: number }>(`/financeiro/contas/${seg(id)}/definir-sem-conta-itens`, { metodo: "POST", corpo });
 export const listarTransferencias = (pagina = 0) =>
   requisicao<PaginaTransferencias>(`/financeiro/transferencias${consultaFinanceiro({ pagina })}`);
 export const transferir = (corpo: TransferenciaRequest) =>
