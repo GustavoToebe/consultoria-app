@@ -367,7 +367,7 @@ Uma branch e uma PR por entrega, a seguinte só depois da anterior na `main`. PR
 e sem force push. Cada uma atualiza Ajuda, `docs/regras`, exportação, anonimização e a lista de testes que mudaram porque a
 regra mudou.
 
-- [ ] A1. **Cadastro único** (`cuidados-a1-cadastro`) — commit/run: —
+- [ ] A1. **Cadastro único** (`cuidados-a1-cadastro`) — commits 3ff85a50d, c74f1d930 e 9953656c8; falta o lote (PR, CI) e a hora do merge
   - 30/12: API, V700 (provisória) e regra pura (`dominio/cuidados.ts`) prontas (`3ff85a50d`, `c74f1d930`);
     falta o limite do anexo no proxy da Central.
   - 30/12: telas prontas na pasta de trabalho, sem commit: cartão, folha, liberação médica, Resumo, fila "Para validar", download
@@ -422,8 +422,11 @@ regra mudou.
 - Revisão humana da classificação, com os 259 itens sem dado e os textos vagos de suplemento.
 - Conferir a revisão da norma de alérgenos antes da A3.
 - Remoção de `lesao_aluno`, depois da conferência em produção.
+- Antes do merge da A1: o proxy da Central precisa liberar `/api/alunos/*/liberacoes-medicas` (anexo grande falha sem isso).
 
 ## Decisões para o Gustavo
+
+Respondidas pelo Gustavo em 29/12: 1 parada de cerca de 1 minuto (só nesta frente; ele escolhe a hora, junto com a do ciclo se der); 2 e 3 como recomendado; 4 a 6 sim; 7 a anotação interna não vai ao Over e sai na exportação em arquivo separado, só da equipe (a lista do advogado, D2, ainda pergunta se o aluno tem direito a ela); 8 o aviso já está na main; 9 trigo-sarraceno entra; 10 a 12 valem na A3 e na A5.
 
 1. **Cópia das lesões: parada curta ou só aditiva?**
    - **Recomendo a parada de cerca de 1 minuto**, travando a tabela durante a cópia. É a única forma exata: nada registrado
