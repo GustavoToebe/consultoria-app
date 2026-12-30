@@ -528,7 +528,7 @@ export default function InicioTreinador() {
             aoDispensar={passos.concluido ? primeirosPassos.dispensar : () => setConfirmarDispensa(true)} />
         ) : null}
         {!editando && proximo && !semProximoPasso ? <ProximoPasso passo={proximo} /> : null}
-        {!editando ? <CartaoContasAPagar /> : null}
+        {!editando && !semAlunosSabido ? <CartaoContasAPagar /> : null}
         {/* Só na web, enquanto houver como instalar e sem o "Agora não" dos últimos 30 dias. */}
         {!editando ? <CartaoInstalarPwa onde="inicio" /> : null}
 
