@@ -16,11 +16,12 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { MensagemErro } from '../../ui/Estados';
-import { codigoApi, textoDoErro } from '../../ui/erros';
+import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { descartarPrints } from './postsParaLer';
 
 const NOTA_MAXIMA = 300;
 const LINK_MAXIMO = 500;
@@ -40,6 +41,8 @@ export function FolhaTrazerReferencia({ aoFechar }: { aoFechar: () => void }) {
   const aberta = useRef(true);
   const { avisar } = useAviso();
   useEffect(() => { aberta.current = true; return () => { aberta.current = false; }; }, []);
+  // A cópia do print no cache do celular sai quando ele sai da folha: tirado, trocado ou folha fechada.
+  useEffect(() => (print ? () => descartarPrints([print]) : undefined), [print]);
 
   const caminho = caminhoDaReferencia({ link, nota, temPrint: !!print });
   const saldo = previsao.dados;
@@ -56,7 +59,9 @@ export function FolhaTrazerReferencia({ aoFechar }: { aoFechar: () => void }) {
     setErro(null);
     try {
       const foto = await escolher();
-      if (foto && aberta.current) setPrint(foto);
+      if (!foto) return;
+      if (aberta.current) setPrint(foto);
+      else descartarPrints([foto]);
     } catch (e) {
       setErroDoPrint(e instanceof FotoRecusada ? e.message : textoDoErro(e));
     }
@@ -88,7 +93,9 @@ export function FolhaTrazerReferencia({ aoFechar }: { aoFechar: () => void }) {
 
   return (
     <Folha visivel titulo="Trazer um link ou print" largura={LARGURA_FOLHA_LARGA} telaCheiaNoCelular aoFechar={lendo ? () => undefined : aoFechar}
-      statusDoRodape={erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : undefined}
+      statusDoRodape={erro ? <MensagemErro erro={erro} texto={erroDeConexao(erro)
+        ? `${textoDoErro(erro)} Se a leitura já tinha começado, ela pode ter sido cobrada: confira os créditos antes de repetir.`
+        : textoDoErro(erro)} /> : undefined}
       rodape={<Botao rotulo="Criar a minha versão" Icone={Sparkles} carregando={lendo} desabilitado={!!motivo && !lendo} motivo={motivo ?? undefined} aoTocar={() => void criar()} />}>
       <Campo rotulo="Cole o link do Instagram, TikTok ou de uma notícia" valor={link} aoMudar={(t) => { setLink(t); setErro(null); }} maxLength={LINK_MAXIMO}
         autoCapitalize="none" autoCorrect={false} keyboardType="url" editable={!lendo} />

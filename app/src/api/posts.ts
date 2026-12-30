@@ -136,7 +136,7 @@ export const previsaoDaReferencia = () => requisicao<PrevisaoDaReferencia>('/pos
  * `REFERENCIA_NAO_LIDA`, `REFERENCIA_RECUSADA` ou `REFERENCIA_INVALIDA` não cobram; 409 `CREDITOS_IA_ESGOTADOS`.
  */
 export const lerReferencia = (dados: FormData) =>
-  requisicao<{ resumo: string; creditos: number }>('/posts/referencia', { metodo: 'POST', corpoBruto: dados, limiteMs: 90_000, semRepetir: true });
+  requisicao<{ resumo: string; creditos: number }>('/posts/referencia', { metodo: 'POST', corpoBruto: dados, limiteMs: 120_000, semRepetir: true });
 /**
  * "Ensinar com os seus posts" (`POST_ALTERAR`, `AGENTE_USAR` e `MARCA_ALTERAR`; assistente ligado). `caracteres`: soma das
  * legendas; `maximo` é o teto do que o envio pode custar.
