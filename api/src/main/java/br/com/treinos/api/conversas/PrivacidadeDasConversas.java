@@ -29,8 +29,11 @@ public class PrivacidadeDasConversas {
     private final ConversaRepository conversas;
     private final MensagemRepository mensagens;
     private final CifraDasConversas cifra;
+    private final VinculoDasConversas vinculo;
 
-    PrivacidadeDasConversas(ConversaRepository conversas, MensagemRepository mensagens, CifraDasConversas cifra) {
+    PrivacidadeDasConversas(ConversaRepository conversas, MensagemRepository mensagens, CifraDasConversas cifra,
+                            VinculoDasConversas vinculo) {
+        this.vinculo = vinculo;
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.cifra = cifra;
@@ -46,14 +49,17 @@ public class PrivacidadeDasConversas {
         conversas.flush();
     }
 
-    /** Nunca a da inscrição de outra pessoa; a sem cadastro (mesmo telefone em dois cadastros) só sai para o dono do número. */
+    /**
+     * Nunca a da inscrição de outra pessoa, ligada ou não; as outras sem cadastro (mesmo telefone em dois cadastros) só saem para o
+     * dono do número.
+     */
     @Transactional(readOnly = true)
     public List<MensagemDoWhatsAppExportada> exportar(UUID alunoId, UUID eu, int limite) {
         List<Object[]> inscricoes = conversas.inscricaoDoAluno(alunoId);
         Set<UUID> dele = inscricoes.stream().map(i -> (UUID) i[0]).collect(Collectors.toSet());
         Map<UUID, Conversa> visiveis = new HashMap<>();
         doAluno(alunoId, inscricoes).stream().filter(c -> c.getAlunoId() != null
-                        || (c.getInscricaoId() != null ? dele.contains(c.getInscricaoId()) : c.getDonoId().equals(eu)))
+                        || (c.getInscricaoId() != null ? dele.contains(c.getInscricaoId()) : c.getDonoId().equals(eu) && !vinculo.emOutraInscricao(c.getContatoTelefone(), dele)))
                 .forEach(c -> visiveis.put(c.getId(), c));
         if (visiveis.isEmpty()) {
             return List.of();

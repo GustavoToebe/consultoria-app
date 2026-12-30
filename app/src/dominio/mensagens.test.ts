@@ -6,7 +6,7 @@ import {
 
 const HOJE = '2026-12-29';
 const conversa = (id: string, em: string, extra: Partial<ConversaResumo> = {}): ConversaResumo => ({
-  id, nome: `Pessoa ${id}`, telefone: '5545900001234', vinculo: 'ALUNO', alunoId: null, inscricaoId: null, previa: null, ultimaMensagemEm: em, naoLidas: 0, arquivada: false, respostaLivreAte: null, ...extra,
+  id, nome: `Pessoa ${id}`, telefone: '5545900001234', vinculo: 'ALUNO', alunoId: null, inscricaoId: null, previa: null, ultimaMensagemEm: em, naoLidas: 0, arquivada: false, respostaLivreAte: null, sugestoes: [], ...extra,
 });
 const msg = (id: string, em: string, extra: Partial<MensagemDaConversa> = {}): MensagemDaConversa => ({
   id, idDoAparelho: null, origem: 'CONTATO', tipo: 'TEXTO', situacao: 'RECEBIDA', motivo: null, texto: id, autorId: null, autorNome: null, respondeA: null, importada: false,

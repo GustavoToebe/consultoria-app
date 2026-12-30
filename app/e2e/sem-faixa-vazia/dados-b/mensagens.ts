@@ -8,7 +8,7 @@ export const PERMISSOES_DAS_MENSAGENS = ['WHATSAPP_CONVERSAS_VER', 'WHATSAPP_CON
 const conversa = (n: number, parte: Partial<ConversaResumo>): ConversaResumo => ({
   id: id('f', n), nome: `Pessoa Fictícia ${String(n).padStart(2, '0')}`, telefone: `55459000000${String(n).padStart(2, '0')}`, vinculo: 'ALUNO', alunoId: id('a', n), inscricaoId: null,
   previa: { tipo: 'TEXTO', texto: 'Combinado, até lá!', daConsultoria: false, apagada: false }, ultimaMensagemEm: `2026-10-${String(18 - (n % 12)).padStart(2, '0')}T14:${String(59 - n).padStart(2, '0')}:00Z`,
-  naoLidas: 0, arquivada: false, respostaLivreAte: null, ...parte,
+  naoLidas: 0, arquivada: false, respostaLivreAte: null, sugestoes: [], ...parte,
 });
 const previa = (texto: string, daConsultoria = false): ConversaResumo['previa'] => ({ tipo: 'TEXTO', texto, daConsultoria, apagada: false });
 
@@ -72,10 +72,10 @@ export function servidorDeConversas({ conversas = CONVERSAS, mensagens = { [ANA.
     'GET /whatsapp/conversas/situacao': { corpo: { situacao } },
     'GET /whatsapp/conversas/contadores': (_p, route) => json(route, { naoLidas: lista.filter((c) => c.naoLidas > 0 && !c.arquivada).length }),
     // Na lista a resposta livre não vem (só no detalhe), como no servidor.
-    'GET /whatsapp/conversas': (p, route) => json(route, { conversas: ordenar().filter((c) => !c.arquivada && casa(c, p.busca.get('filtro'))).map((c) => ({ ...c, respostaLivreAte: null })), proximoCursor: null }),
+    'GET /whatsapp/conversas': (p, route) => json(route, { conversas: ordenar().filter((c) => !c.arquivada && casa(c, p.busca.get('filtro'))).map((c) => ({ ...c, respostaLivreAte: null, sugestoes: [] })), proximoCursor: null }),
     'POST /whatsapp/conversas/buscar': (p, route) => {
       const termo = (p.corpo as { termo: string }).termo.toLowerCase();
-      return json(route, { conversas: ordenar().filter((c) => c.nome?.toLowerCase().includes(termo) || c.telefone?.includes(termo)).map((c) => ({ ...c, respostaLivreAte: null })), proximoCursor: null });
+      return json(route, { conversas: ordenar().filter((c) => c.nome?.toLowerCase().includes(termo) || c.telefone?.includes(termo)).map((c) => ({ ...c, respostaLivreAte: null, sugestoes: [] })), proximoCursor: null });
     },
     'GET /whatsapp/conversas/{id}': comConversa((c) => c),
     'GET /whatsapp/conversas/{id}/mensagens': comConversa((c, p) => {
@@ -95,6 +95,11 @@ export function servidorDeConversas({ conversas = CONVERSAS, mensagens = { [ANA.
       mudar(c, { previa: previa(texto, true), ultimaMensagemEm: nova.enviadaEm });
       return nova;
     }, 201),
+    'PUT /whatsapp/conversas/{id}/vinculo': comConversa((c, p) => {
+      const { inscricaoId } = p.corpo as { inscricaoId: string };
+      const nome = c.sugestoes.find((s) => s.inscricaoId === inscricaoId)?.nome ?? c.nome;
+      return mudar(c, { vinculo: 'INTERESSADO', inscricaoId, nome, sugestoes: [] });
+    }),
     'PUT /whatsapp/conversas/{id}/lida': comConversa((c) => { mudar(c, { naoLidas: 0 }); }),
     'PUT /whatsapp/conversas/{id}/nao-lida': comConversa((c) => { mudar(c, { naoLidas: Math.max(1, c.naoLidas) }); }),
     'PUT /whatsapp/conversas/{id}/arquivada': comConversa((c, p) => { mudar(c, { arquivada: (p.corpo as { arquivada: boolean }).arquivada }); }),

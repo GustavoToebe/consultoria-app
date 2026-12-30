@@ -3214,6 +3214,8 @@ export interface ConversaResumo {
   arquivada: boolean;
   /** Até quando dá para responder com texto livre (24 h da última mensagem da pessoa). Nulo = ela nunca escreveu. */
   respostaLivreAte: string | null;
+  /** Inscrições com o mesmo telefone, para o dono ligar à mão. Só na resposta de uma conversa; na lista vem vazia. */
+  sugestoes: { inscricaoId: string; nome: string; jaEhAluno: boolean }[];
 }
 
 export interface PaginaDeConversas {

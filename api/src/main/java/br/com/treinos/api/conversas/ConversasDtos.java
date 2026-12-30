@@ -57,8 +57,20 @@ public final class ConversasDtos {
         }
     }
 
+    /**
+     * Inscrição com o telefone de uma conversa sem cadastro, para o dono ligar à mão. {@code jaEhAluno}: ligar leva ao aluno.
+     */
+    public record Sugestao(UUID inscricaoId, String nome, boolean jaEhAluno) {
+        @Override
+        public String toString() {
+            return "Sugestao[" + inscricaoId + "]";
+        }
+    }
+
+    /** {@code sugestoes}: só na resposta de uma conversa; na lista vem vazia. */
     public record ConversaResumo(UUID id, String nome, String telefone, Vinculo vinculo, UUID alunoId, UUID inscricaoId, Previa previa,
-                                 Instant ultimaMensagemEm, int naoLidas, boolean arquivada, Instant respostaLivreAte) {
+                                 Instant ultimaMensagemEm, int naoLidas, boolean arquivada, Instant respostaLivreAte,
+                                 List<Sugestao> sugestoes) {
         @Override
         public String toString() {
             return "ConversaResumo[" + id + "]";
@@ -106,6 +118,9 @@ public final class ConversasDtos {
     }
 
     public record ArquivarRequest(@NotNull Boolean arquivada) {
+    }
+
+    public record VincularRequest(@NotNull UUID inscricaoId) {
     }
 
     public record MensagemDoWhatsAppExportada(String telefoneDoContato, boolean daConsultoria, Tipo tipo, String texto,

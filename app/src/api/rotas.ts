@@ -3968,5 +3968,8 @@ export const reenviarMensagemDoWhatsApp = (id: string, mensagemId: string) =>
   requisicao<import("./tipos").MensagemDaConversa>(`/whatsapp/conversas/${seg(id)}/mensagens/${seg(mensagemId)}/reenviar`, { metodo: "POST" });
 export const marcarConversaLida = (id: string, lida: boolean) =>
   requisicao<void>(`/whatsapp/conversas/${seg(id)}/${lida ? "lida" : "nao-lida"}`, { metodo: "PUT" });
+/** O dono confirma a sugestão (RESPONDER e INSCRICAO_LER). */
+export const vincularConversa = (id: string, inscricaoId: string) =>
+  requisicao<import("./tipos").ConversaResumo>(`/whatsapp/conversas/${seg(id)}/vinculo`, { metodo: "PUT", corpo: { inscricaoId } });
 export const arquivarConversa = (id: string, arquivada: boolean) =>
   requisicao<void>(`/whatsapp/conversas/${seg(id)}/arquivada`, { metodo: "PUT", corpo: { arquivada } });

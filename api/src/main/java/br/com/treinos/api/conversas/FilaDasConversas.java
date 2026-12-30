@@ -1,5 +1,6 @@
 package br.com.treinos.api.conversas;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -35,9 +36,11 @@ class FilaDasConversas {
         this.jdbc = jdbc;
     }
 
+    /** Vazio também para a consultoria suspensa: o que chega para ela não é guardado. */
     Optional<UUID> consultoriaDoNumero(String phoneNumberId) {
-        return jdbc.queryForList("select consultoria_id from whatsapp_conversas_conexao where phone_number_id = ? "
-                + "and token_cifrado is not null", UUID.class, phoneNumberId).stream().findFirst();
+        return jdbc.queryForList("select c.consultoria_id from whatsapp_conversas_conexao c where c.phone_number_id = ? "
+                + "and c.token_cifrado is not null and not " + ContaLocalRepositorio.suspensaSql("c.consultoria_id"),
+                UUID.class, phoneNumberId).stream().findFirst();
     }
 
     // ---- caixa de eventos ----

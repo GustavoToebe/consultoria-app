@@ -10,6 +10,7 @@ import br.com.treinos.api.conversas.ConversasDtos.ListaResponse;
 import br.com.treinos.api.conversas.ConversasDtos.MensagemResponse;
 import br.com.treinos.api.conversas.ConversasDtos.MensagensResponse;
 import br.com.treinos.api.conversas.ConversasDtos.SituacaoResponse;
+import br.com.treinos.api.conversas.ConversasDtos.VincularRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -117,6 +118,14 @@ public class ConversasController {
     public void arquivada(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
                           @Valid @RequestBody ArquivarRequest r) {
         servico.arquivar(eu.usuarioId(), id, r.arquivada());
+    }
+
+    /** O dono confirma a sugestão de interessado; devolve a conversa já ligada. */
+    @PreAuthorize(RESPONDER + " and hasAuthority('PERM_INSCRICAO_LER')")
+    @PutMapping("/whatsapp/conversas/{id}/vinculo")
+    public ResponseEntity<ConversaResumo> vincular(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                                   @Valid @RequestBody VincularRequest r) {
+        return semCache(servico.vincular(eu.usuarioId(), id, r.inscricaoId()));
     }
 
     private static <T> ResponseEntity<T> semCache(T corpo) {

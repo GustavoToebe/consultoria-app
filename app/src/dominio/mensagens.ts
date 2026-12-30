@@ -66,8 +66,8 @@ export const VAZIO_DO_FILTRO: Record<FiltroDasConversas, { titulo: string; texto
   TODAS: { titulo: 'Nenhuma conversa ainda', texto: 'Quando alguém escrever para o WhatsApp da consultoria, a conversa aparece aqui.' },
   NAO_LIDAS: { titulo: 'Tudo lido', texto: 'Nenhuma conversa espera leitura.' },
   ALUNOS: { titulo: 'Nenhuma conversa com aluno', texto: 'A conversa entra aqui quando o telefone é o do cadastro do aluno.' },
-  INTERESSADOS: { titulo: 'Nenhuma conversa com interessado', texto: 'A conversa entra aqui quando o telefone é o da inscrição.' },
-  SEM_CADASTRO: { titulo: 'Nenhuma conversa sem cadastro', texto: 'Só quem conectou o WhatsApp vê as conversas de quem não é aluno nem interessado.' },
+  INTERESSADOS: { titulo: 'Nenhuma conversa com interessado', texto: 'A conversa entra aqui depois que quem conectou o WhatsApp a liga à inscrição.' },
+  SEM_CADASTRO: { titulo: 'Nenhuma conversa sem cadastro', texto: 'Só quem conectou o WhatsApp vê as conversas que não estão ligadas a um aluno nem a um interessado.' },
 };
 
 /** A conexão, como a tela a diz. `selo`: a pílula do cabeçalho; `aviso`: a faixa, quando alguém precisa agir. */

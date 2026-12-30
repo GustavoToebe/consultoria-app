@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ErroApi } from '../../api/cliente';
-import { conversaDoWhatsApp, marcarConversaLida, mensagensDaConversa, reenviarMensagemDoWhatsApp } from '../../api/rotas';
+import { conversaDoWhatsApp, marcarConversaLida, mensagensDaConversa, reenviarMensagemDoWhatsApp, vincularConversa } from '../../api/rotas';
 import type { ConversaResumo, MensagemDaConversa } from '../../api/tipos';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { type EnvioNoAparelho, juntarMensagens, linhasDaConversa } from '../../dominio/mensagens';
@@ -134,6 +134,8 @@ export function useConversa(inicial: ConversaResumo, aoMudar: (c: ConversaResumo
     },
     rascunho,
     recusa,
+    vincular: async (inscricaoId: string) => receber(await vincularConversa(id, inscricaoId)),
+    reler: () => conversaDoWhatsApp(id).then(receber, () => undefined),
     escrever: (texto: string) => { guardarRascunho(id, texto); setRecusa(null); },
     enviar: () => {
       const texto = rascunho.trim();

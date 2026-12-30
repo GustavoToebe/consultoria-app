@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { Archive, ArchiveRestore, ContactRound, Ellipsis, MailOpen, MessageCircleOff } from 'lucide-react-native';
+import { Archive, ArchiveRestore, ContactRound, Ellipsis, Link2, MailOpen, MessageCircleOff } from 'lucide-react-native';
 import { useContext, useRef, useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -8,6 +8,7 @@ import { linhaDaPessoa, nomeDaConversa, nomeNoCirculo, respostaLivreAte } from '
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
+import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { textoDoErro } from '../../ui/erros';
 import { Carregando, MensagemErro, Vazio } from '../../ui/Estados';
@@ -54,6 +55,13 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
   const comBalao = useContext(FolgaDoBalao) > 0 && !emFolha;
   const rolagem = useRef<RolagemDasMensagens>(null);
   const responde = pode('WHATSAPP_CONVERSAS_RESPONDER');
+  const { avisar } = useAviso();
+  const [ligando, setLigando] = useState(false);
+  // Se não ligar, a sugestão pode ter vencido: relê a conversa.
+  const ligar = (inscricaoId: string) => {
+    setLigando(true);
+    c.vincular(inscricaoId).catch((e: unknown) => { avisar(textoDoErro(e), 'perigo'); void c.reler(); }).finally(() => setLigando(false));
+  };
   const cadastro = cadastroDa(conversa, pode);
   const nome = nomeDaConversa(conversa);
   const irAoCadastro = () => { if (cadastro) { if (emFolha) aoFechar(); router.push(cadastro.href); } };
@@ -89,6 +97,16 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
   const semAtualizar = !!c.pagina && !!c.erro && !c.indisponivel && !offline;
   const rodape = c.pagina && !c.indisponivel ? (
     <View style={estilos.rodape}>
+      {responde ? conversa.sugestoes.map((s) => (
+        <View key={s.inscricaoId} style={estilos.sugestao}>
+          <View style={estilos.textosDaSugestao}>
+            <Texto variante="subtitulo">Mesmo telefone da inscrição de {s.nome}</Texto>
+            <Texto variante="pequeno">{s.jaEhAluno ? 'Ligando, a conversa passa a ser do aluno.' : 'Ligando, quem vê interessados passa a ver a conversa.'} Não dá para desfazer pelo app.</Texto>
+          </View>
+          <Botao rotulo={s.jaEhAluno ? 'Ligar ao aluno' : 'Ligar ao interessado'} tipo="secundario" tamanho="pequeno" cheio={false} Icone={Link2} carregando={ligando}
+            aoTocar={() => ligar(s.inscricaoId)} />
+        </View>
+      )) : null}
       <View role="status">{semAtualizar ? <Texto variante="pequeno">Sem atualizar agora. Tentando de novo.</Texto> : null}</View>
       <Resposta conversa={conversa} agora={c.agora} situacao={situacao} rascunho={c.rascunho} recusa={c.recusa} aoEscrever={c.escrever} aoEnviar={() => { c.enviar(); rolagem.current?.irAoFim(); }} />
     </View>
@@ -130,6 +148,8 @@ const estilos = StyleSheet.create({
   estado: { flex: 1, justifyContent: 'center', padding: espaco(2) },
   responder: { borderTopWidth: 1, padding: espaco(1.5) },
   rodape: { flexGrow: 1, flexShrink: 1, flexBasis: '100%', gap: espaco(0.5) },
+  sugestao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
+  textosDaSugestao: { flexGrow: 1, flexShrink: 1, flexBasis: 240, gap: 2 },
   naFolha: { flexGrow: 1, minHeight: 160 },
   cobre: { position: 'absolute', top: -espaco(2), right: -espaco(2), bottom: -espaco(2), left: -espaco(2) },
 });

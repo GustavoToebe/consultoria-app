@@ -2,6 +2,7 @@ package br.com.treinos.api.conversas;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
@@ -17,6 +18,7 @@ import br.com.treinos.api.conversas.ConversasDtos.Previa;
 import br.com.treinos.api.conversas.ConversasDtos.Situacao;
 import br.com.treinos.api.conversas.ConversasDtos.SituacaoDaMensagem;
 import br.com.treinos.api.conversas.ConversasDtos.SituacaoResponse;
+import br.com.treinos.api.conversas.ConversasDtos.Sugestao;
 import br.com.treinos.api.conversas.ConversasDtos.UsoDoMes;
 import br.com.treinos.api.conversas.ConversasDtos.Vinculo;
 import br.com.treinos.api.equipe.AcessoAtual;
@@ -74,9 +76,14 @@ public class ConversasService {
     private final UsuarioRepository usuarios;
     private final CifraDasConversas cifra;
     private final FilaDasConversas fila;
+    private final VinculoDasConversas vinculo;
+    private final Auditoria auditoria;
 
     ConversasService(ConversaRepository conversas, MensagemRepository mensagens, ConexaoDeConversasRepository conexoes,
-                     ConsultoriaRepository consultorias, UsuarioRepository usuarios, CifraDasConversas cifra, FilaDasConversas fila) {
+                     ConsultoriaRepository consultorias, UsuarioRepository usuarios, CifraDasConversas cifra, FilaDasConversas fila,
+                     VinculoDasConversas vinculo, Auditoria auditoria) {
+        this.vinculo = vinculo;
+        this.auditoria = auditoria;
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.conexoes = conexoes;
@@ -128,7 +135,23 @@ public class ConversasService {
 
     @Transactional(readOnly = true)
     public ConversaResumo obter(UUID eu, UUID id) {
-        return resumos(List.of(visivel(quem(eu), id))).getFirst();
+        Quem q = quem(eu);
+        return detalhe(q, visivel(q, id));
+    }
+
+    /** Só liga o que o telefone sugere agora a quem pede, e só conversa sem cadastro (que só o dono vê). */
+    @Transactional
+    public ConversaResumo vincular(UUID eu, UUID id, UUID inscricaoId) {
+        Conversa conversa = paraAlterar(eu, id);
+        Quem q = quem(eu);
+        VinculoDasConversas.InscricaoDoTelefone escolhida = sugeridas(q, conversa).stream()
+                .filter(i -> i.id().equals(inscricaoId)).findFirst()
+                .orElseThrow(() -> new NaoEncontradoException("Essa sugestão não vale mais."));
+        vinculo.ligar(conversa, escolhida);
+        auditoria.registrarEvento("WHATSAPP_CONVERSA_VINCULADA", "WHATSAPP_CONVERSA", conversa.getId(),
+                "Ligou uma conversa do WhatsApp a um cadastro.");
+        // A trava dos próprios alunos vale também para o resultado: se deixou de ver, nada é gravado.
+        return detalhe(q, visivel(q, id));
     }
 
     /** Sem {@code depois}, uma página para trás a partir de {@code antes}; com ele, o que chegou ou mudou desde então. */
@@ -235,6 +258,28 @@ public class ConversasService {
         return new Quem(eu, AlunosDoEscopo.ativo(), AcessoAtual.pode("INSCRICAO_LER"));
     }
 
+    private ConversaResumo detalhe(Quem q, Conversa c) {
+        ConversaResumo r = resumos(List.of(c)).getFirst();
+        List<VinculoDasConversas.InscricaoDoTelefone> achadas = sugeridas(q, c);
+        if (achadas.isEmpty()) {
+            return r;
+        }
+        Map<UUID, String> nomes = nomes(conversas.nomesDosInteressados(achadas.stream().map(i -> i.id()).toList()));
+        return new ConversaResumo(r.id(), r.nome(), r.telefone(), r.vinculo(), r.alunoId(), r.inscricaoId(), r.previa(),
+                r.ultimaMensagemEm(), r.naoLidas(), r.arquivada(), r.respostaLivreAte(),
+                achadas.stream().map(i -> new Sugestao(i.id(), nomes.get(i.id()), i.alunoId() != null)).toList());
+    }
+
+    /** Só em conversa sem cadastro, para quem vê inscrições; com a trava, o aluno de outro responsável não é sugerido. */
+    private List<VinculoDasConversas.InscricaoDoTelefone> sugeridas(Quem q, Conversa c) {
+        if (c.getAlunoId() != null || c.getInscricaoId() != null || !q.interessados()) {
+            return List.of();
+        }
+        return vinculo.sugeridas(c.getContatoTelefone()).stream()
+                .filter(i -> !q.travado() || i.alunoId() == null || conversas.responsavelDoAluno(i.alunoId()).contains(q.id()))
+                .toList();
+    }
+
     private List<ConversaResumo> resumos(List<Conversa> lista) {
         if (lista.isEmpty()) {
             return List.of();
@@ -255,7 +300,7 @@ public class ConversasService {
             String nome = c.getAlunoId() != null ? alunos.get(c.getAlunoId())
                     : c.getInscricaoId() != null ? interessados.get(c.getInscricaoId()) : c.getContatoNome();
             resumos.add(new ConversaResumo(c.getId(), nome, c.getContatoTelefone(), vinculo, c.getAlunoId(), c.getInscricaoId(),
-                    previa, c.getUltimaMensagemEm(), c.getNaoLidas(), c.isArquivada(), c.respostaLivreAte()));
+                    previa, c.getUltimaMensagemEm(), c.getNaoLidas(), c.isArquivada(), c.respostaLivreAte(), List.of()));
         }
         return resumos;
     }

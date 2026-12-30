@@ -6,18 +6,24 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * De quem é a conversa: casa o telefone, com e sem o nono dígito, com aluno e interessado da mesma consultoria. Com dois
- * candidatos não escolhe (fica sem cadastro, só para o dono). Também leva a conversa do interessado aceito para o aluno.
+ * De quem é a conversa. Pelo telefone (com e sem o nono dígito, na mesma consultoria) só o aluno é ligado sozinho, e com dois
+ * candidatos não escolhe (fica sem cadastro, só para o dono). A inscrição é só sugestão, que o dono confirma à mão. Também leva a
+ * conversa do interessado aceito para o aluno.
  */
 @Component
 public class VinculoDasConversas {
+
+    /** Uma inscrição com o telefone da conversa; {@code alunoId}: nulo enquanto é só interessado. */
+    record InscricaoDoTelefone(UUID id, UUID alunoId) {
+    }
 
     private final ConversaRepository conversas;
 
@@ -28,38 +34,60 @@ public class VinculoDasConversas {
     /** Só para a conversa que está nascendo: a que já existe sem cadastro continua só do dono. */
     void casar(Conversa c) {
         String telefone = c.getContatoTelefone();
-        if (telefone == null || telefone.length() < 8) {
+        if (curto(telefone)) {
             return;
         }
         Set<String> mesmos = NumeroDoWhatsApp.variantes(telefone);
-        String fim = "%" + telefone.substring(telefone.length() - 4);
         Set<UUID> alunos = new HashSet<>();
-        List<UUID> interessados = new ArrayList<>();
-        for (Object[] a : conversas.alunosComFinal(fim)) {
+        for (Object[] a : conversas.alunosComFinal(fim(telefone))) {
             if (casa(mesmos, (String) a[1]) || casa(mesmos, (String) a[2])) {
                 alunos.add((UUID) a[0]);
             }
         }
-        Set<SituacaoInscricao> situacoes = new HashSet<>(SituacaoInscricao.ABERTAS);
-        situacoes.add(SituacaoInscricao.ACEITA);
-        for (Object[] i : conversas.inscricoesComFinal(fim, situacoes)) {
-            if (!casa(mesmos, (String) i[1])) {
-                continue;
-            }
-            if (i[2] == null) {
-                interessados.add((UUID) i[0]);
-            } else {
-                alunos.add((UUID) i[2]);
-            }
-        }
-        if (alunos.size() + interessados.size() != 1) {
-            return;
-        }
-        if (alunos.isEmpty()) {
-            c.vincularInteressado(interessados.getFirst());
-        } else {
+        inscricoes(telefone, Set.of(SituacaoInscricao.ACEITA)).stream().map(InscricaoDoTelefone::alunoId)
+                .filter(Objects::nonNull).forEach(alunos::add);
+        if (alunos.size() == 1) {
             c.vincularAluno(alunos.iterator().next());
         }
+    }
+
+    /** As inscrições, abertas ou aceitas, que o dono pode ligar à conversa deste telefone. */
+    List<InscricaoDoTelefone> sugeridas(String telefone) {
+        Set<SituacaoInscricao> situacoes = new HashSet<>(SituacaoInscricao.ABERTAS);
+        situacoes.add(SituacaoInscricao.ACEITA);
+        return inscricoes(telefone, situacoes);
+    }
+
+    /** A confirmação do dono: a inscrição que já virou aluno leva ao aluno. */
+    void ligar(Conversa c, InscricaoDoTelefone inscricao) {
+        if (inscricao.alunoId() == null) {
+            c.vincularInteressado(inscricao.id());
+        } else {
+            c.vincularAluno(inscricao.alunoId());
+        }
+    }
+
+    /** Se o telefone também está em inscrição que não é uma destas, em qualquer situação. */
+    boolean emOutraInscricao(String telefone, Set<UUID> destas) {
+        return inscricoes(telefone, EnumSet.allOf(SituacaoInscricao.class)).stream().anyMatch(i -> !destas.contains(i.id()));
+    }
+
+    private List<InscricaoDoTelefone> inscricoes(String telefone, Set<SituacaoInscricao> situacoes) {
+        if (curto(telefone)) {
+            return List.of();
+        }
+        Set<String> mesmos = NumeroDoWhatsApp.variantes(telefone);
+        return conversas.inscricoesComFinal(fim(telefone), situacoes).stream().filter(i -> casa(mesmos, (String) i[1]))
+                .map(i -> new InscricaoDoTelefone((UUID) i[0], (UUID) i[2])).toList();
+    }
+
+    private static boolean curto(String telefone) {
+        return telefone == null || telefone.length() < 8;
+    }
+
+    /** O final do número só reduz o que se compara em Java. */
+    private static String fim(String telefone) {
+        return "%" + telefone.substring(telefone.length() - 4);
     }
 
     /** No aceite da inscrição, na mesma transação. */

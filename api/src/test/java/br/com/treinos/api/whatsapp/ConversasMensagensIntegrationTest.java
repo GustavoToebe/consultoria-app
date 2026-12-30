@@ -22,7 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Receber e responder texto (Mensagens, PR 2) com a Meta de mentira: repetido, fora de ordem e desconhecido não duplicam nem
- * derrubam; texto cifrado no banco e fora do log; resultado incerto nunca reenvia sozinho; sem cadastro só o dono vê; anonimizar,
+ * derrubam; texto cifrado no banco e fora do log; resultado incerto nunca reenvia sozinho; sem cadastro só o dono vê; só aluno é
+ * ligado sozinho (inscrição é sugestão que o dono confirma); consultoria suspensa não guarda nada; anonimizar,
  * "Excluir minha conta", exportar e desativar o dono.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -415,35 +416,166 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
         assertThat(conversas(admin)).hasSize(5);
     }
 
+    private static String celular(String ddd) {
+        return "(45) " + ddd + ThreadLocalRandom.current().nextInt(100, 999) + "-" + ThreadLocalRandom.current().nextInt(1000, 9999);
+    }
+
+    private static String destino(String telefone) {
+        return "55" + telefone.replaceAll("\\D", "");
+    }
+
+    private JsonNode inscrever(String telefone) throws Exception {
+        return api.post("/inscricoes", admin, Map.of("pedidoId", UUID.randomUUID(),
+                "nome", "Interessada Fictícia " + UUID.randomUUID(), "whatsapp", telefone), 201);
+    }
+
+    /** Uma mensagem daquele número; devolve o id da conversa dele. */
+    private String escreveDe(String telefone) throws Exception {
+        receber(texto(destino(telefone), wamid(), "quero saber"));
+        fila.rodar();
+        return conversas(admin).stream().filter(c -> c.path("telefone").asString().equals(destino(telefone))).findFirst()
+                .orElseThrow().path("id").asString();
+    }
+
+    private JsonNode conversa(String id, JsonNode quem) throws Exception {
+        return api.get("/whatsapp/conversas/" + id, quem, 200);
+    }
+
+    private JsonNode vincular(String id, JsonNode quem, JsonNode inscricao, int esperado) throws Exception {
+        return api.put("/whatsapp/conversas/" + id + "/vinculo", quem, Map.of("inscricaoId", inscricao.path("id").asString()), esperado);
+    }
+
+    private String perfilNovo(boolean soProprios, String... permissoes) throws Exception {
+        return api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", Set.of(permissoes),
+                "soAlunosProprios", soProprios), 200).path("id").asString();
+    }
+
+    /** Troca o perfil do dono do número (a permissão vem do banco a cada pedido). */
+    private void donoPassaA(String perfil) {
+        jdbc.update("update usuario set perfil_id = ?::uuid where id = ?::uuid", perfil, admin.path("usuario").path("id").asString());
+    }
+
     @Test
     void interessadoSoComInscricoesEViraAlunoNoAceite() throws Exception {
         ligar();
-        String telefone = "(45) 98" + ThreadLocalRandom.current().nextInt(100, 999) + "-"
-                + ThreadLocalRandom.current().nextInt(1000, 9999);
-        JsonNode inscricao = api.post("/inscricoes", admin, Map.of("pedidoId", UUID.randomUUID(),
-                "nome", "Interessada Fictícia " + UUID.randomUUID(), "whatsapp", telefone), 201);
-        receber(texto("55" + telefone.replaceAll("\\D", ""), wamid(), "quero saber"));
-        fila.rodar();
+        String telefone = celular("98");
+        JsonNode inscricao = inscrever(telefone);
+        String id = escreveDe(telefone);
 
-        JsonNode conversa = conversas(admin).getFirst();
-        assertThat(conversa.path("vinculo").asString()).isEqualTo("INTERESSADO");
-        assertThat(conversa.path("inscricaoId").asString()).isEqualTo(inscricao.path("id").asString());
+        assertThat(conversas(admin).getFirst().path("vinculo").asString()).isEqualTo("SEM_CADASTRO");
+        assertThat(conversas(admin).getFirst().path("sugestoes")).isEmpty();
+        JsonNode sugestao = conversa(id, admin).path("sugestoes").get(0);
+        assertThat(sugestao.path("inscricaoId").asString()).isEqualTo(inscricao.path("id").asString());
+        assertThat(sugestao.path("nome").asString()).startsWith("Interessada Fictícia");
+        assertThat(sugestao.path("jaEhAluno").asBoolean()).isFalse();
+        JsonNode segundo = outroAdministrador();
+        assertThat(conversas(segundo)).isEmpty();
+        vincular(id, segundo, inscricao, 404);
+        vincular(id, novaConsultoria(), inscricao, 404);
+        vincular(id, admin, inscrever(celular("94")), 404);
+
+        JsonNode ligada = vincular(id, admin, inscricao, 200);
+        assertThat(ligada.path("vinculo").asString()).isEqualTo("INTERESSADO");
+        assertThat(ligada.path("inscricaoId").asString()).isEqualTo(inscricao.path("id").asString());
+        assertThat(ligada.path("sugestoes")).isEmpty();
+        vincular(id, admin, inscricao, 404);
+        assertThat(auditorias(consultoriaDe(admin), "WHATSAPP_CONVERSA_VINCULADA")).isEqualTo(1);
+        assertThat(conversas(segundo)).hasSize(1);
         assertThat(conversas(membro(false, "ALUNO_LER", "WHATSAPP_CONVERSAS_VER"))).isEmpty();
+        assertThat(conversas(membro(true, "ALUNO_LER", "INSCRICAO_LER", "WHATSAPP_CONVERSAS_VER"))).hasSize(1);
 
         api.post("/inscricoes/" + inscricao.path("id").asString() + "/aceitar", admin,
                 Map.of("convidar", false, "versao", inscricao.path("versao").asLong(), "semCobranca", true), 200);
         assertThat(conversas(admin).getFirst().path("vinculo").asString()).isEqualTo("ALUNO");
 
-        // "Aprovar aluno" em um passo também leva a conversa.
-        String outroTelefone = "(45) 97" + ThreadLocalRandom.current().nextInt(100, 999) + "-"
-                + ThreadLocalRandom.current().nextInt(1000, 9999);
-        JsonNode outra = api.post("/inscricoes", admin, Map.of("pedidoId", UUID.randomUUID(),
-                "nome", "Interessado Fictício " + UUID.randomUUID(), "whatsapp", outroTelefone), 201);
-        receber(texto("55" + outroTelefone.replaceAll("\\D", ""), wamid(), "bom dia"));
-        fila.rodar();
+        // "Aprovar aluno" em um passo também leva a conversa já confirmada.
+        String outroTelefone = celular("97");
+        JsonNode outra = inscrever(outroTelefone);
+        String outraConversa = escreveDe(outroTelefone);
+        vincular(outraConversa, admin, outra, 200);
         api.post("/inscricoes/" + outra.path("id").asString() + "/aprovar", admin,
                 Map.of("versao", outra.path("versao").asLong(), "modoFinanceiro", "CORTESIA"), 200);
         assertThat(conversas(admin)).hasSize(2).allSatisfy(x -> assertThat(x.path("vinculo").asString()).isEqualTo("ALUNO"));
+    }
+
+    @Test
+    void aceiteAntesDaConfirmacaoETravaDosProprios() throws Exception {
+        ligar();
+        String telefone = celular("93");
+        JsonNode inscricao = inscrever(telefone);
+        String id = escreveDe(telefone);
+        String semInscricoes = perfilNovo(false, "ALUNO_LER", "WHATSAPP_CONVERSAS_VER", "WHATSAPP_CONVERSAS_RESPONDER");
+        String soProprios = perfilNovo(true, "ALUNO_LER", "INSCRICAO_LER", "WHATSAPP_CONVERSAS_VER", "WHATSAPP_CONVERSAS_RESPONDER");
+        api.post("/inscricoes/" + inscricao.path("id").asString() + "/aceitar", admin,
+                Map.of("convidar", false, "versao", inscricao.path("versao").asLong(), "semCobranca", true), 200);
+        UUID aluno = jdbc.queryForObject("select aluno_id from inscricao where id = ?::uuid", UUID.class, inscricao.path("id").asString());
+        assertThat(conversa(id, admin).path("vinculo").asString()).isEqualTo("SEM_CADASTRO");
+        assertThat(conversa(id, admin).path("sugestoes").get(0).path("jaEhAluno").asBoolean()).isTrue();
+
+        donoPassaA(semInscricoes);
+        assertThat(conversa(id, admin).path("sugestoes")).isEmpty();
+        vincular(id, admin, inscricao, 403);
+
+        donoPassaA(soProprios);
+        jdbc.update("update aluno set responsavel_id = null where id = ?", aluno);
+        assertThat(conversa(id, admin).path("sugestoes")).isEmpty();
+        vincular(id, admin, inscricao, 404);
+        jdbc.update("update aluno set responsavel_id = ?::uuid where id = ?", admin.path("usuario").path("id").asString(), aluno);
+        JsonNode ligada = vincular(id, admin, inscricao, 200);
+        assertThat(ligada.path("vinculo").asString()).isEqualTo("ALUNO");
+        assertThat(ligada.path("alunoId").asString()).isEqualTo(aluno.toString());
+    }
+
+    @Test
+    void alunoSeLigaSozinhoMesmoComInscricaoDoMesmoNumero() throws Exception {
+        ligar();
+        AlunoDeTeste aluno = alunoComTelefone(admin, "Aluno Fictício Inscrito " + UUID.randomUUID());
+        inscrever(aluno.telefone());
+        String id = escreveDe(aluno.telefone());
+        assertThat(conversa(id, admin).path("vinculo").asString()).isEqualTo("ALUNO");
+        assertThat(conversa(id, admin).path("sugestoes")).isEmpty();
+    }
+
+    private void direitos(UUID consultoria, String situacao, boolean acessoLiberado) {
+        jdbc.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, confirmado_em) values (?, ?, 1, ?, ?, 'PLANO_FICTICIO', 'Plano Fictício', now())
+                on conflict (consultoria_id) do update set situacao = excluded.situacao, acesso_liberado = excluded.acesso_liberado""",
+                consultoria, UUID.randomUUID(), situacao, acessoLiberado);
+    }
+
+    @Test
+    void consultoriaSuspensaNaoGuardaOQueChega() throws Exception {
+        ligar();
+        UUID suspensa = consultoriaDe(admin);
+        String doSuspenso = numero;
+        JsonNode primeiro = admin;
+        admin = novaConsultoria();
+        token = tokenNovo();
+        ligar();
+        UUID ativa = consultoriaDe(admin);
+        String doAtivo = numero;
+
+        // O que já esperava na caixa quando a consultoria foi suspensa sai sem virar conversa.
+        numero = doSuspenso;
+        receber(texto(telefoneQualquer(), wamid(), "na caixa"));
+        direitos(suspensa, "BLOQUEADA", false);
+        receber(texto(telefoneQualquer(), wamid(), SEGREDO));
+        assertThat(linhas("whatsapp_conversas_evento", suspensa)).isEqualTo(1);
+        numero = doAtivo;
+        receber(texto(telefoneQualquer(), wamid(), "da ativa"));
+        assertThat(linhas("whatsapp_conversas_evento", ativa)).isEqualTo(1);
+        fila.rodar();
+        assertThat(linhas("whatsapp_conversas_evento", suspensa)).isZero();
+        assertThat(linhas("whatsapp_conversa", suspensa)).isZero();
+        assertThat(linhas("whatsapp_mensagem", suspensa)).isZero();
+        assertThat(linhas("whatsapp_conversa", ativa)).isEqualTo(1);
+
+        direitos(suspensa, "ATIVA", true);
+        numero = doSuspenso;
+        receber(texto(telefoneQualquer(), wamid(), "de volta"));
+        fila.rodar();
+        assertThat(conversas(primeiro)).hasSize(1);
     }
 
     @Test
@@ -507,6 +639,7 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
         receber(texto(semONono(tres.destino()), wamid(), "sem vínculo"));
         fila.rodar();
         assertThat(conversas(admin).getFirst().path("vinculo").asString()).isEqualTo("SEM_CADASTRO");
+        assertThat(api.get("/alunos/" + tres.id() + "/exportacao", admin, 200).path("conversasDoWhatsApp").path("itens")).hasSize(1);
         api.patch("/alunos/" + tres.id() + "/situacao", admin, Map.of("ativo", false), 200);
         api.post("/alunos/" + tres.id() + "/anonimizar", admin, Map.of("nomeConfirmado", outroNome), 200);
         assertThat(linhas("whatsapp_conversa", consultoria)).isZero();

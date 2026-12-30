@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { EuResponse } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, semInternet, sessao, simularApi, TREINADOR, voltaAInternet, type PedidoFalso, type RespostasApi } from './api-falsa';
-import { ANA, BRUNO, CARLA, paginasCompridas, PERMISSOES_DAS_MENSAGENS, servidorDeConversas } from './sem-faixa-vazia/dados-b/mensagens';
+import { ANA, BRUNO, CARLA, paginasCompridas, PERMISSOES_DAS_MENSAGENS, SEM_CADASTRO, servidorDeConversas } from './sem-faixa-vazia/dados-b/mensagens';
 
 /**
  * Mensagens (WhatsApp do treinador dentro do app, `docs/planos/whatsapp-conversas.md`): a lista e a conversa com texto. API
@@ -331,6 +331,22 @@ test('só leitura: lê, não responde nem arquiva', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Marcar como não lida/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Arquivar/ })).toHaveCount(0);
 });
+
+for (const largura of [390, 1280]) {
+  test(`${largura} px: a inscrição do mesmo telefone é sugestão, e ligar é um toque`, async ({ page }) => {
+    const inscricaoId = 'd0000000-0000-4000-8000-000000000004';
+    const rotas = servidorDeConversas({ conversas: [{ ...SEM_CADASTRO, sugestoes: [{ inscricaoId, nome: 'Dora Fictícia', jaEhAluno: false }] }] }).rotas;
+    const api = await abrir(page, { largura, rotas });
+    await lista(page).getByRole('button', { name: /^\(45\)/ }).click();
+    await expect(page.getByText('Mesmo telefone da inscrição de Dora Fictícia')).toBeVisible();
+    await foto(page, `sugestao-${largura}`);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await page.getByRole('button', { name: 'Ligar ao interessado' }).click();
+    await expect(page.getByRole('button', { name: 'Ligar ao interessado' })).toHaveCount(0);
+    await expect(page.getByText(/^Interessado · \(45\)/).first()).toBeVisible();
+    expect(daRota(api.pedidos, `PUT /whatsapp/conversas/${SEM_CADASTRO.id}/vinculo`).map((p) => p.corpo)).toEqual([{ inscricaoId }]);
+  });
+}
 
 for (const largura of [390, 1280]) {
   test(`${largura} px: ligado, as Mensagens estão no menu com as não lidas`, async ({ page }) => {

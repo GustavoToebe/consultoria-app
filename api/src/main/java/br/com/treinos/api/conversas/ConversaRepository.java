@@ -14,7 +14,8 @@ import java.util.UUID;
 
 /**
  * Consultas das conversas, todas filtradas pela consultoria da sessão ({@code @TenantId}). {@link #VISIVEL} é a única regra de quem
- * vê: sem cadastro, só o dono do número; de aluno, a equipe (com a trava "só os próprios alunos", só o responsável); de
+ * vê: sem cadastro (inclusive a que só tem sugestão de interessado), só o dono do número; de aluno, a equipe (com a trava "só os
+ * próprios alunos", só o responsável); de
  * interessado, quem também vê inscrições.
  */
 interface ConversaRepository extends JpaRepository<Conversa, UUID> {

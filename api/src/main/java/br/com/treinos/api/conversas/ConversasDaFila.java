@@ -3,6 +3,7 @@ package br.com.treinos.api.conversas;
 import br.com.treinos.api.auth.Papel;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conversas.ConversasDtos.SituacaoDaMensagem;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.push.PushDeReengajamento;
@@ -66,12 +67,14 @@ public class ConversasDaFila {
     private final JsonMapper json;
     private final TransactionTemplate transacao;
     private final boolean agendada;
+    private final ContaLocalRepositorio contas;
 
     ConversasDaFila(ConversasProperties propriedades, FilaDasConversas fila, AplicadorDeEventos aplicador, CifraDasConversas cifra,
                     ConexaoDeConversasRepository conexoes, ConversaRepository conversas, MensagemRepository mensagens,
                     ConsultoriaRepository consultorias, UsuarioRepository usuarios, PermissoesDoUsuario permissoes,
                     PushDeReengajamento push, MetaCliente meta, JsonMapper json, PlatformTransactionManager transacoes,
-                    @Value("${treinos.whatsapp-conversas.fila-agendada:true}") boolean agendada) {
+                    @Value("${treinos.whatsapp-conversas.fila-agendada:true}") boolean agendada, ContaLocalRepositorio contas) {
+        this.contas = contas;
         this.propriedades = propriedades;
         this.fila = fila;
         this.aplicador = aplicador;
@@ -132,7 +135,8 @@ public class ConversasDaFila {
         }
         ConexaoDeConversas conexao = conexoes.findFirstBy().filter(ConexaoDeConversas::temToken)
                 .filter(c -> c.getPhoneNumberId().equals(e.phoneNumberId())).orElse(null);
-        if (conexao == null) {
+        // Suspensa depois de o evento entrar na caixa: sai sem ser lido.
+        if (conexao == null || contas.suspensa(e.consultoriaId())) {
             fila.apagarEvento(e.consultoriaId(), e.id());
             return Set.of();
         }

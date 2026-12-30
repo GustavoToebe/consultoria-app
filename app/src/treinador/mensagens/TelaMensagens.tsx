@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { arquivarConversa, marcarConversaLida, situacaoDasConversas } from '../../api/rotas';
 import type { ConversaResumo, FiltroDasConversas } from '../../api/tipos';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { conexaoNaTela } from '../../dominio/mensagens';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -43,6 +43,7 @@ function Conteudo() {
   const { avisar } = useAviso();
   const { largura } = useAreaDaTela();
   const { naoLidas, atualizar: atualizarContador } = useContadorDeConversas();
+  const hoje = useHojeEmBrasilia();
   const [filtro, setFiltro] = useState<FiltroDasConversas>('TODAS');
   const [busca, setBusca] = useState('');
   const termo = useAtrasado(busca.trim());
@@ -103,7 +104,7 @@ function Conteudo() {
         <View style={[estilos.quadro, { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
           <View style={[estilos.lista, aoLado && [estilos.listaAoLado, { borderRightColor: cores.divisor }]]}>
             <ListaDeConversas lista={lista} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} termo={busca.trim() ? termo : ''} veInteressados={pode('INSCRICAO_LER')} naoLidas={naoLidas}
-              situacao={situacao} aberta={aberta?.id ?? null} hoje={hojeEmBrasilia()} aoAbrir={setAberta} />
+              situacao={situacao} aberta={aberta?.id ?? null} hoje={hoje} aoAbrir={setAberta} />
           </View>
           {aoLado ? <View style={estilos.conversa}>{conversa ?? <View style={estilos.escolha}><Vazio Icone={MessagesSquare} titulo="Escolha uma conversa" texto="As mensagens aparecem aqui, ao lado da lista." /></View>}</View> : conversa}
         </View>
