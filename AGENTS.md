@@ -85,13 +85,26 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
   repositório não autoriza mudança fora do escopo; nunca rode script de produção como teste.
 - Acesso à VPS: `../central-unificada/AGENTS.md`, item "Acesso do Claude à VPS".
 
+## Qualidade ao programar (30/12): o erro é pego por quem faz
+Detalhe em `docs/regras/qualidade-ao-programar.md`. Quem coordena manda estas regras junto da tarefa de cada agente.
+1. Antes: leia a regra e quem usa a peça; 5 linhas com o que muda, o que não pode mudar e o que pode quebrar; casos chatos.
+2. Um passo por vez, com typecheck e teste do arquivo; regra e conta começam pelo teste que falha.
+3. Tela: abra e olhe em 390 e 1366 px, com dado normal, vazio, enorme e com erro. Releia a própria mudança e faça commit pequeno.
+4. Antes de "pronto": junte a `main`, rode `node scripts/testes-afetados.mjs`, lint, unitários ligados e a e2e direta de **todas** as telas
+   afetadas (as possíveis ficam para a CI); teste novo 5 vezes; correção vem com o teste que falhava. Relate o que rodou e o que não rodou.
+5. Revisão de outro agente, obrigatória em dinheiro, permissão, saúde, banco, login e envio do treino do aluno.
+6. PR em rascunho: a CI testa a entrega sozinha, com a e2e só dos specs afetados; um push, com tudo pronto. Só entra no lote o que ficou verde.
+7. Lote de 3 a 5 entregas, nunca duas na mesma tela. Antes de mudar teste: código errado, tela mudou ou teste instável?
+8. Erro que escapou vira linha na tabela; o mesmo tipo duas vezes vira teste ou lint. Urgência não pula teste, revisão nem CI verde.
+
 ## Testes, push e pastas de trabalho
 Detalhe e casos especiais em `docs/regras/fluxo-de-entrega.md`.
-- **Níveis de teste (23/12):** quem desenvolve roda só o unitário relacionado, o e2e da tela mexida e a classe Java da área.
-  `typecheck`, `lint`, `jest`, a e2e inteira e o `mvn verify` inteiro são do **lote de integração**, uma vez, de preferência na CI.
-- **Fila de lotes (23/12):** entrega pronta entra por `sh ~/.claude/scripts/fila.sh por <branch>`; `fila.sh rodar` junta até 5 (ou 20 min)
-  num PR e mescla com tudo verde. CI por `ci-mesclar.sh`; teste pesado no PC por `pesado.sh`. De 4 a 6 agentes de edição, no máximo.
-- **A e2e inteira roda sozinha em todo pull request que mexe em `app/` (22/12).** Antes do merge, espere-a ficar verde.
+- **Níveis de teste (30/12):** quem desenvolve roda o que o script de afetados listar. `jest` inteiro e
+  `mvn verify` inteiro ficam com a CI, no PR em rascunho da própria entrega; a e2e inteira, com o lote.
+- **Fila de lotes:** entrega verde sozinha entra por `sh ~/.claude/scripts/fila.sh por <branch>`; de 3 a 5 por lote. CI por
+  `ci-mesclar.sh`; teste pesado no PC por `pesado.sh`. De 4 a 6 agentes de edição, no máximo.
+- **E2e na CI (30/12):** PR em rascunho que mexe em `app/` roda só os specs afetados; fora de rascunho (`gh pr ready`), a suíte inteira, uma
+  por vez no repositório. **Só o check `suite-inteira` verde, no commit que será mesclado, libera o merge.** Ninguém espera a CI parado.
 - **Bateria completa no próprio lote:** migration, auth/sessão/permissões/tenant, contrato da API, deploy/CI, atualização de dependências
   e build para as lojas. Mudança só de docs não roda e2e.
 - **Push na `main` publica produção:** pronto e verde sobe sem pedir, avisando depois (21/12). Cada entrega vive na própria branch
