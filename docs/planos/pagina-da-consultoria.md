@@ -1,6 +1,6 @@
 # Página da consultoria, avaliações e antes e depois
 
-Situação: Em andamento (servidor pronto, faltam as telas) · Onde: branch vitrines-publicas · Atualizado: 29/12/2026
+Situação: Em andamento (servidor e telas prontos; faltam as regras novas no servidor e o ok final dos textos) · Onde: branch vitrines-publicas · Atualizado: 29/12/2026
 
 ## Objetivo
 A vitrine ganha a aba Consultorias ao lado de Profissionais. Cada consultoria pode publicar uma página com capa, nota dos alunos,
@@ -10,21 +10,28 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | 1 | Publicação | Chave própria; ligar a loja não publica a consultoria. O código do link é o mesmo da loja | agente, 29/12 |
-| 2 | Quem avalia | Só o aluno logado, uma avaliação por aluno, sem prazo de carência | agente, 29/12 (carência: pergunta em aberto) |
+| 2 | Quem avalia | Só o aluno logado, uma avaliação por aluno, só com plano publicado e 14 dias de acompanhamento | Gustavo, 29/12 (a tela já diz; falta o servidor) |
 | 3 | Texto | Só aparece depois que a consultoria o escolhe; editar tira da página. A nota publicada conta sempre | agente, 29/12 |
 | 4 | Sem o "publicar" do aluno | Não entra na média nem aparece para a equipe | agente, 29/12 |
 | 5 | Fotos | "Sim" próprio do aluno, separado do uso de imagem; revogar o uso de imagem retira também o da página | agente, 29/12 |
 | 9 | Idade | Fotos só de maior de 18 com data de nascimento no cadastro; conferido ao autorizar, ao montar e em toda leitura da imagem | revisão, 29/12 |
 | 6 | Rosto | Sem a autorização do rosto, a equipe tem de afirmar `semRosto` (não há detecção de rosto) | agente, 29/12 |
 | 7 | Alunos ativos | Só com a chave ligada; de 10 em 10, para baixo (abaixo de 10, exato) | rascunho da nuvem |
+| 10 | Menor de idade | Avalia só como anônimo e não autoriza fotos | Gustavo, 29/12 (falta o servidor recusar nome e iniciais) |
+| 11 | Acesso desativado | A avaliação fica; o aluno retira por link seguro no e-mail. Excluir ou anonimizar o aluno tira a avaliação | Gustavo, 29/12 (falta o servidor e a página do link) |
+| 12 | Cartão da equipe | Especialidades do perfil, sem campo novo; sem especialidade, nada | Gustavo, 29/12 |
+| 13 | Endereços | A aba fica em `/profissionais?aba=consultorias` e a página em `/consultorias/{codigo}`; `/consultorias` sozinho continua a lista de lojas | agente, 29/12 |
+| 14 | Ordem | Só com botões de subir e descer, sem arrastar | agente, 29/12 |
 | 8 | "A partir de" | Menor plano mensal à mostra na inscrição; não divide plano de outro período | agente, 29/12 |
 
 ## Passos
 - [x] 1. Servidor: migrations V631 a V635, rotas, exportação, anonimização e testes. Commit: —
-- [ ] 2. Telas públicas (lista com as duas abas e página da consultoria)
-- [ ] 3. Telas do aluno (avaliar e autorizar fotos)
-- [ ] 4. Tela do treinador (o que aparece, ordem, capa, resultados)
-- [ ] 5. Textos de termos e privacidade aprovados pelo Gustavo
+- [x] 2. Telas públicas (lista com as duas abas e página da consultoria): `publico/profissionais`, `publico/consultorias`. Commit: —
+- [x] 3. Telas do aluno (avaliar e autorizar fotos): `/aluno/avaliacao`, pela Conta; a retirada também nas telas de acesso pausado e encerrado. Commit: —
+- [x] 4. Tela do treinador (o que aparece, ordem, capa, resultados): `/treinador/vitrine/pagina-da-consultoria`. Commit: —
+  - Conferido em 29/12, sem commit: `e2e/pagina-da-consultoria.spec.ts` e os e2e vizinhos (262 testes), em 390 e 1280 px, claro e escuro, com captura. Claro areia, contraste alto e aparelho de verdade não foram vistos. Java: as três classes de `termos` (27 testes), `FerramentasDeAjudaTest` e `ValidadorDaRespostaTest`.
+- [ ] 5. Textos de termos e privacidade: escritos com `Termos.VERSAO` 2026-12-30, junto com os do YouTube; publicar só com o ok final do Gustavo
+- [ ] 6. Servidor: regras das decisões 2, 10 e 11 (mínimo para avaliar, menor só anônimo, desativado não some e o link do e-mail)
 
 ## Contrato das rotas
 Erro de validação é 422 com `codigo` e `fieldErrors` (exceção: `POST .../interesse`, abaixo). Recurso de outra consultoria é 404. Imagens são JPEG com `no-store`; `largura` fora de 480, 800 e 1200 é 400 `LARGURA_INVALIDA`. Acima do limite por IP, as rotas públicas dão 429 com `Retry-After`.
@@ -80,9 +87,15 @@ As mesmas chaves e os mesmos 503 valem aqui.
 
 As fotos para escolher vêm da linha do tempo que a comparação de fotos já usa.
 
+## Textos aprovados (usar iguais; mudar um pede nova aprovação)
+- Aviso de privacidade, avaliação: "Se quiser, você pode avaliar a sua consultoria com 1 a 5 estrelas e um texto. Se permitir que apareça, a nota entra na média da página pública e o texto pode ser mostrado caso a consultoria o escolha. Você decide como aparecer: nome e inicial do sobrenome, só as iniciais ou anônimo. Anônimo vale para o público: a consultoria ainda pode saber que a avaliação é sua ao exportar os seus dados. Você pode mudar ou retirar quando quiser, e ela sai da página na hora."
+- Aviso de privacidade, antes e depois: "Só com a sua autorização, separada das demais, a consultoria pode mostrar na página pública imagens feitas com duas fotos suas e o intervalo entre elas, sem nome, data, peso ou medidas. Você escolhe se o rosto pode aparecer. Ao retirar a autorização, as imagens são apagadas na hora. Quem já viu ou salvou uma imagem pode continuar com a cópia. Disponível apenas para maiores de 18 anos." e "Só quem tem 18 anos ou mais pode autorizar as fotos; usamos a data de nascimento do cadastro para conferir."
+- Tela de autorização: "Autorizo a minha consultoria a mostrar na página pública imagens de antes e depois feitas com as minhas fotos. Posso retirar quando quiser." e "Meu rosto pode aparecer."
+- Termo de uso, para a consultoria: "Publicar apenas o que o aluno autorizou, manter verdadeiras as informações da página, não criar avaliações em nome de alunos fictícios e não pôr contato ou documento nos textos."
+
 ## Fora do escopo
-- Telas (outro agente). A lista `/publico/lojas` e as rotas de `/publico/profissionais` não mudaram.
+- A lista `/publico/lojas` e as rotas de `/publico/profissionais` não mudaram.
 
 ## O que ficou para trás
-- "Treinador" ou "Nutricionista" no cartão da equipe: o perfil profissional não tem esse campo; o servidor manda as especialidades.
-- Textos de termos e privacidade: aguardam o Gustavo.
+- O aviso antecipado de quem ainda não pode avaliar: sem um campo no `GET /aluno/avaliacao`, a tela diz a regra a quem nunca avaliou e mostra a recusa do `PUT`.
+- Prévia da página antes de publicar, como a do perfil profissional: não foi pedida; hoje a equipe confere em "Ver página" depois de publicar.

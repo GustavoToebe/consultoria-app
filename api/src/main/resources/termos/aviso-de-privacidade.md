@@ -78,6 +78,18 @@ em cada elo, sem dizer quem. Peso, medidas, dieta e saúde não aparecem para os
 com carga e repetições, o volume, a duração e o horário da última atualização. Você pode desligar isso quando quiser, em Conta >
 Privacidade.
 
+**Avaliação da consultoria.** Se quiser, você pode avaliar a sua consultoria com 1 a 5 estrelas e um texto. Se permitir
+que apareça, a nota entra na média da página pública e o texto pode ser mostrado caso a consultoria o escolha. Você
+decide como aparecer: nome e inicial do sobrenome, só as iniciais ou anônimo. Anônimo vale para o público: a consultoria
+ainda pode saber que a avaliação é sua ao exportar os seus dados. Você pode mudar ou retirar quando quiser, e ela sai da
+página na hora.
+
+**Antes e depois.** Só com a sua autorização, separada das demais, a consultoria pode mostrar na página pública imagens
+feitas com duas fotos suas e o intervalo entre elas, sem nome, data, peso ou medidas. Você escolhe se o rosto pode
+aparecer. Ao retirar a autorização, as imagens são apagadas na hora. Quem já viu ou salvou uma imagem pode continuar com
+a cópia. Disponível apenas para maiores de 18 anos. Só quem tem 18 anos ou mais pode autorizar as fotos; usamos a data
+de nascimento do cadastro para conferir.
+
 **Assistente e inteligência artificial**
 
 **Quando é usada**
@@ -167,6 +179,14 @@ Para a conexão funcionar, a plataforma guarda, de forma protegida, a autorizaç
 Ela não recebe a senha nem o e-mail da conta do Google. O que vem do Google não é vendido, nem usado para propaganda ou para
 treinar modelos de inteligência artificial. O uso das informações recebidas das APIs do Google segue a Política de Dados do
 Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]
+
+**YouTube.** A seção "Em alta" usa os Serviços de API do YouTube (YouTube API Services). Nosso servidor faz a busca com
+termos fixos, uma vez por dia, sem enviar dado seu nem dos seus alunos. O título, a descrição e o canal dos vídeos vão
+ao provedor de IA para escrevermos a análise, e o que guardamos é apagado em até 7 dias. Ao tocar em "Ver o original"
+você vai ao YouTube, onde vale a Política de Privacidade do Google: http://www.google.com/policies/privacy
+
+**Print e link de referência.** O print enviado em "Trazer um link ou print" vai ao provedor de IA para ser lido e não é
+guardado. De uma notícia, o provedor recebe o endereço, sem os parâmetros, para buscá-la.
 
 ## 6. Onde os dados ficam
 Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência internacional de dados, feita com as

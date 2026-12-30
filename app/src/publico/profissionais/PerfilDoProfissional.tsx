@@ -82,7 +82,7 @@ export function useProdutosDoPerfil(codigoDaLoja: string | null | undefined): It
 }
 
 /** Preço e "Quero conversar", na cor da consultoria: rodapé fixo no celular (`emLinha`) e cartão ao lado no computador. */
-export function ContatoDoPerfil({ perfil, aoConversar, emLinha }: { perfil: PerfilPublico; aoConversar: () => void; emLinha?: boolean }) {
+export function ContatoDoPerfil({ perfil, aoConversar, emLinha }: { perfil: Pick<PerfilPublico, 'precoMensalCentavos' | 'marca'>; aoConversar: () => void; emLinha?: boolean }) {
   const { cores } = useTema();
   const preco = precoNoCartao(perfil.precoMensalCentavos, plataforma);
   const botao = <BotaoPublico rotulo="Quero conversar" cor={coresDaMarcaNaPagina(perfil.marca.corPrimaria, cores).botao.fundo} aoTocar={aoConversar} />;
@@ -246,7 +246,7 @@ function Topo({ perfil, foto, capa, largo, compartilhar, previa }: {
   );
 }
 
-function Etiquetas({ itens }: { itens: string[] }) {
+export function Etiquetas({ itens }: { itens: string[] }) {
   const { cores } = useTema();
   return (
     <View role="list" aria-label="Especialidades" style={estilos.etiquetas}>
@@ -274,7 +274,7 @@ function Plano({ plano }: { plano: ReturnType<typeof planoEmPartes> }) {
 }
 
 /** Linha inteira que leva a outra página; `parada` (a prévia) só mostra. */
-function LinhaLink({ destino, rotulo, texto, parada }: { destino: string; rotulo: string; texto: string; parada?: boolean }) {
+export function LinhaLink({ destino, rotulo, texto, parada }: { destino: string; rotulo: string; texto: string; parada?: boolean }) {
   const { cores } = useTema();
   const conteudo = (
     <>

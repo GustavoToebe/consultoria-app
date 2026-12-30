@@ -47,7 +47,7 @@ import { ImagemDoPerfil } from './ImagemDoPerfil';
 import { OfertaDoPerfil } from './OfertaDoPerfil';
 import { PreviaDoPerfil } from './PreviaDoPerfil';
 
-const OPCOES_UF = [{ valor: '', rotulo: 'Não informar' }, ...UFS.map((uf) => ({ valor: uf as string, rotulo: uf as string }))];
+export const OPCOES_UF = [{ valor: '', rotulo: 'Não informar' }, ...UFS.map((uf) => ({ valor: uf as string, rotulo: uf as string }))];
 
 const MARCA_VAZIA = { nome: '', corPrimaria: '', fonteTitulo: 'PADRAO', temaPadrao: 'CLARO', logoUrl: null } as const;
 

@@ -11,12 +11,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  * exames e fotos, e o aviso ganhou o parágrafo da Google Agenda: novo aceite. Em 24/12 entrou o texto aprovado
  * ({@code docs/planos/aviso-privacidade-24-12.md}): fontes, "Treinando agora", reserva online e pontos de atenção; novo aceite. Em
  * 28/12 entraram comunidade e ranking ({@code docs/planos/ranking-perfil-elos.md}) e os dados do cardio; novo aceite.
+ * Em 30/12 entram a página da consultoria (avaliação e antes e depois, {@code docs/planos/pagina-da-consultoria.md}) e o YouTube
+ * dos Posts, num aceite só.
  */
 class AvisoDePrivacidadeDaIaTest {
 
     private static String aviso() {
+        return texto("AVISO_PRIVACIDADE");
+    }
+
+    private static String texto(String documento) {
         return Termos.documentos("contato de teste").stream()
-                .filter(d -> "AVISO_PRIVACIDADE".equals(d.id()))
+                .filter(d -> documento.equals(d.id()))
                 .findFirst().orElseThrow().texto();
     }
 
@@ -97,7 +103,30 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
-    void aVersaoDosTermosSubiuComOTextoAprovadoEm29De12() {
-        assertThat(Termos.VERSAO).isEqualTo("2026-12-29");
+    void avisoDizDaAvaliacaoEDoAntesEDepoisNaPaginaDaConsultoria() {
+        assertThat(emUmaLinha())
+                .contains("Se quiser, você pode avaliar a sua consultoria com 1 a 5 estrelas e um texto. Se permitir que apareça, a nota entra na média da página pública e o texto pode ser mostrado caso a consultoria o escolha.",
+                        "Você decide como aparecer: nome e inicial do sobrenome, só as iniciais ou anônimo. Anônimo vale para o público: a consultoria ainda pode saber que a avaliação é sua ao exportar os seus dados.",
+                        "Você pode mudar ou retirar quando quiser, e ela sai da página na hora.",
+                        "Só com a sua autorização, separada das demais, a consultoria pode mostrar na página pública imagens feitas com duas fotos suas e o intervalo entre elas, sem nome, data, peso ou medidas.",
+                        "Você escolhe se o rosto pode aparecer. Ao retirar a autorização, as imagens são apagadas na hora. Quem já viu ou salvou uma imagem pode continuar com a cópia. Disponível apenas para maiores de 18 anos.",
+                        "Só quem tem 18 anos ou mais pode autorizar as fotos; usamos a data de nascimento do cadastro para conferir.");
+    }
+
+    @Test
+    void textosDoYoutubeEDaPaginaPublicaEntramNoMesmoAceite() {
+        assertThat(emUmaLinha())
+                .contains("Nosso servidor faz a busca com termos fixos, uma vez por dia, sem enviar dado seu nem dos seus alunos.",
+                        "o que guardamos é apagado em até 7 dias",
+                        "http://www.google.com/policies/privacy",
+                        "vai ao provedor de IA para ser lido e não é guardado. De uma notícia, o provedor recebe o endereço, sem os parâmetros, para buscá-la.");
+        assertThat(texto("TERMO_USO").replaceAll("\\s+", " "))
+                .contains("Publicar apenas o que o aluno autorizou, manter verdadeiras as informações da página, não criar avaliações em nome de alunos fictícios e não pôr contato ou documento nos textos.",
+                        "Ao usar essa seção, você concorda com os Termos de Serviço do YouTube: https://www.youtube.com/t/terms");
+    }
+
+    @Test
+    void aVersaoDosTermosSubiuComOTextoAprovadoEm30De12() {
+        assertThat(Termos.VERSAO).isEqualTo("2026-12-30");
     }
 }

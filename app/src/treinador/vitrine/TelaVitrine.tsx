@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, FolderCog, Plus, Store, UserRound } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, FolderCog, Globe, Plus, Store, UserRound } from 'lucide-react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -100,6 +100,9 @@ export function TelaVitrine() {
         acoes={(
           <LinhaDeAcoes>
             <Botao rotulo="Perfil profissional" tipo="secundario" Icone={UserRound} aoTocar={() => router.push('/treinador/vitrine/perfil-profissional')} />
+            {marketplaceHabilitado ? (
+              <Botao rotulo="Página da consultoria" tipo="secundario" Icone={Globe} aoTocar={() => router.push('/treinador/vitrine/pagina-da-consultoria')} />
+            ) : null}
             {podeAlterar && itens ? (
               <>
                 <Botao rotulo="Organizar categorias" tipo="secundario" Icone={FolderCog} aoTocar={() => setOrganizando(true)} />
