@@ -35,7 +35,7 @@ import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
 import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
 import { LinhaDoCicloNaFicha } from './ciclo/CicloNaFicha';
-import { LinhaDaInscricaoNaFicha } from './InscricaoNaFicha';
+import { LinhaDaInscricaoNaFicha, useInscricaoDaFicha } from './InscricaoNaFicha';
 import { copiarTexto } from './financeiro/comum';
 import { GrupoDoAlunoNaFicha } from './comunidade/GrupoDoAlunoNaFicha';
 import { ErroDepoisDosDados, FormAluno, TITULO_DAS_REDES } from './FormAluno';
@@ -47,6 +47,7 @@ import { gravarTags } from './tags/gravarTags';
 import { nomesDasTags } from './tags/textosDasTags';
 import { LinhaDosAvisosNaFicha } from './whatsapp/LinhaDosAvisosNaFicha';
 import { useCarregarDaFicha } from './cacheDaFicha';
+import { marcaDaPecaMovel } from './useColunasEquilibradas';
 
 const PADRAO = 'Padrão da consultoria';
 
@@ -190,6 +191,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
   const tags = aluno.tags ?? [];
   // Sem tags, a linha só aparece para quem pode pôr uma (com "Não informado"); quem só lê não vê linha vazia.
   const comTags = tags.length > 0 || (!aluno.anonimizado && pode('ALUNO_ALTERAR'));
+  const inscricao = useInscricaoDaFicha(sensivel && !aluno.anonimizado ? aluno.id : null);
   const responsaveis = useCarregarDaFicha('responsaveis-ficha', () => responsaveisEquipe());
   const responsavel = !aluno.responsavelId ? 'Sem responsável'
     : responsaveis.dados ? (responsaveis.dados.find((r) => r.id === aluno.responsavelId)?.nome ?? 'Membro inativo')
@@ -271,7 +273,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
               <Par rotulo="Meta em kg" valor={aluno.metaDoPesoKg == null ? null : `${pesoComCasas(aluno.metaDoPesoKg)} kg`} numerico />
               <Par rotulo="Observações" valor={aluno.observacoes}
                 conteudo={aluno.observacoes?.trim() ? <TextoComVerMais texto={aluno.observacoes} /> : undefined} />
-              {aluno.anonimizado ? null : <LinhaDaInscricaoNaFicha alunoId={aluno.id} />}
+              {aluno.anonimizado ? null : <LinhaDaInscricaoNaFicha inscricao={inscricao} />}
             </ListaDeDados>
             <IaNosDadosDeSaude aluno={aluno} aoAlterar={aoAlterar} />
           </Cartao>
@@ -292,7 +294,9 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
       return {
         proporcao: c.proporcao, teto: c.teto,
         conteudo: [
-          ...(editando ? [] : c.secoes.filter((s) => secoes[s]).map((s) => <Fragment key={s}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</Fragment>)),
+          ...(editando ? [] : c.secoes.filter((s) => secoes[s]).map((s) => (s === 'objetivo'
+            ? <View key={s} {...marcaDaPecaMovel(s)} style={s === estica ? estilos.esticar : undefined}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</View>
+            : <Fragment key={s}>{secoes[s]?.(s === estica ? estilos.esticar : undefined)}</Fragment>))),
           ...c.blocos,
         ],
       };
