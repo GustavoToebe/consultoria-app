@@ -1711,20 +1711,71 @@ export interface ProgressoPonto {
   perfil?: string | null;
 }
 
-export type SituacaoLesao = 'ATIVA' | 'EM_RECUPERACAO' | 'RECUPERADA';
+// ---- Cuidados de saúde (V700; espelho de `CuidadoDtos.java`). Dado de saúde: só na tela, nunca em log, URL ou mensagem. ----
 
-/** Lesão do histórico do aluno (dado sensível: só na tela, nunca em log). */
-export interface Lesao {
-  id: string;
-  regiao: string;
-  descricao: string | null;
-  dataInicio: string | null;
-  dataFim: string | null;
-  situacao: SituacaoLesao;
-  observacao: string | null;
+export type TipoDeCuidado =
+  | 'ALERGIA_ALIMENTAR' | 'INTOLERANCIA' | 'OUTRA_ALERGIA' | 'LESAO' | 'DOR' | 'CONDICAO_DE_SAUDE' | 'CIRURGIA' | 'MEDICAMENTO'
+  | 'GESTACAO_E_POS_PARTO' | 'OUTRA_RESTRICAO';
+export type SituacaoDoCuidado = 'INFORMADO' | 'CONFIRMADO' | 'RESOLVIDO' | 'DESCARTADO';
+export type NivelDoCuidado = 'NAO_USAR' | 'COM_CUIDADO' | 'SO_INFORMAR';
+export type RegiaoDoCorpo =
+  | 'OMBRO' | 'COTOVELO' | 'PUNHO' | 'CERVICAL' | 'TORACICA' | 'LOMBAR' | 'QUADRIL' | 'JOELHO' | 'TORNOZELO' | 'PE' | 'OUTRA';
+export type LadoDoCorpo = 'DIREITO' | 'ESQUERDO' | 'AMBOS';
+export type Alergeno =
+  | 'TRIGO' | 'CENTEIO' | 'CEVADA' | 'AVEIA' | 'CRUSTACEOS' | 'OVOS' | 'PEIXES' | 'AMENDOIM' | 'SOJA' | 'LEITE' | 'AMENDOA'
+  | 'AVELA' | 'CASTANHA_DE_CAJU' | 'CASTANHA_DO_PARA' | 'MACADAMIA' | 'NOZES' | 'PECA' | 'PISTACHE' | 'PINOLI'
+  | 'CASTANHA_PORTUGUESA' | 'GERGELIM' | 'TREMOCO' | 'MOSTARDA' | 'AIPO' | 'MOLUSCOS' | 'LACTOSE' | 'GLUTEN';
+
+/** Corpo do cadastro e da edição (a edição leva também a `versao` lida). A equipe só grava Confirmado e Resolvido. */
+export interface DadosDoCuidado {
+  tipo: TipoDeCuidado;
+  codigo: Alergeno | null;
+  alimentoId: string | null;
+  catalogoAlimentoId: string | null;
+  grupoDoAlimento: string | null;
+  oQue: string | null;
+  regiao: RegiaoDoCorpo | null;
+  regiaoTexto: string | null;
+  lado: LadoDoCorpo | null;
+  gravidadeInformada: string | null;
+  /** 0 a 10, só em dor. */
+  intensidade: number | null;
+  inicio: string | null;
+  fim: string | null;
+  situacao: 'CONFIRMADO' | 'RESOLVIDO';
+  emRecuperacao: boolean;
+  nivel: NivelDoCuidado | null;
+  orientacao: string | null;
+  /** Só a equipe vê. */
+  anotacaoInterna: string | null;
 }
 
-export type DadosLesao = Omit<Lesao, 'id'>;
+export interface Cuidado extends Omit<DadosDoCuidado, 'situacao'> {
+  id: string;
+  situacao: SituacaoDoCuidado;
+  origem: 'FICHA';
+  informadoPor: string | null;
+  informadoEm: string;
+  confirmadoEm: string | null;
+  revisao: number;
+  versao: number;
+}
+
+export interface LiberacaoMedica {
+  id: string;
+  data: string | null;
+  validade: string | null;
+  /** Só com anexo, que se baixa pela rota do arquivo. */
+  arquivoTipo: 'PDF' | 'JPEG' | null;
+  registradoPor: string | null;
+  criadoEm: string;
+}
+
+export interface LiberacoesDoAluno {
+  /** Sem o bucket ligado, só dá para registrar com a data. */
+  arquivoHabilitado: boolean;
+  liberacoes: LiberacaoMedica[];
+}
 
 export interface RegistroPeso {
   id: string;

@@ -53,7 +53,7 @@ class ExclusaoDeContaIntegrationTest extends AbstractIntegrationTest {
     private JsonNode loginDoOutro;
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
 
-    /** Aluno com pasta, treino publicado, registro com observação, peso, lesão e uma foto pendente; e um colega da mesma consultoria. */
+    /** Aluno com pasta, treino publicado, registro com observação, peso, cuidado de saúde e uma foto pendente; e um colega da mesma consultoria. */
     @BeforeEach
     void preparar() throws Exception {
         api = new ApiDeTeste(mvc, json);
@@ -86,8 +86,8 @@ class ExclusaoDeContaIntegrationTest extends AbstractIntegrationTest {
         concluirSessao(loginDoAluno, versaoId, treino.sessaoUid().toString());
 
         api.post("/alunos/" + alunoId + "/pesos", admin, Map.of("data", hoje.minusDays(2), "pesoKg", "70.10"), 200);
-        api.post("/alunos/" + alunoId + "/lesoes", admin,
-                Map.of("regiao", "Joelho", "descricao", "Descrição fictícia", "dataInicio", "2026-03-01", "situacao", "ATIVA"), 200);
+        api.post("/alunos/" + alunoId + "/cuidados", admin,
+                Map.of("tipo", "LESAO", "regiao", "JOELHO", "oQue", "Descrição fictícia", "inicio", "2026-03-01"), 200);
         // Foto pendente direto no banco: o caminho do bucket é do FotosIntegrationTest; aqui importa a fila de remoção.
         fotoPendente = UUID.randomUUID();
         jdbc.update("insert into atualizacao_foto (id, consultoria_id, aluno_id, pasta_id, tamanho)"
@@ -195,7 +195,7 @@ class ExclusaoDeContaIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> usuario = jdbc.queryForMap("select nome, email, telefone, ativo from usuario where id = ?::uuid", usuarioId);
         assertThat(usuario.get("email").toString()).startsWith("anonimizado+").endsWith("@anonimizado.invalid");
         assertThat(usuario.get("ativo")).isEqualTo(false);
-        for (String tabela : List.of("registro_peso", "lesao_aluno")) {
+        for (String tabela : List.of("registro_peso", "cuidado_saude")) {
             assertThat(contar("select count(*) from " + tabela + " where aluno_id = ?", alunoId)).as(tabela).isZero();
         }
         assertThat(contar("select count(*) from execucao_serie where aluno_id = ? and observacao is not null", alunoId)).isZero();

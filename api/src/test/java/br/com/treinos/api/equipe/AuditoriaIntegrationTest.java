@@ -28,11 +28,11 @@ class AuditoriaIntegrationTest extends AbstractIntegrationTest {
         String aid=aluno.path("id").asString();
         api.post("/alunos/"+aid+"/convite",admin,null,200);
         api.post("/alunos/"+aid+"/pesos",admin,Map.of("data",java.time.LocalDate.now(br.com.treinos.api.web.Fuso.BRASILIA),"pesoKg",89.7,"observacao","PESO_PRIVADO_FICTICIO"),200);
-        api.post("/alunos/"+aid+"/lesoes",admin,Map.of("regiao","Região fictícia","descricao","LESAO_PRIVADA_FICTICIA","situacao","ATIVA"),200);
+        api.post("/alunos/"+aid+"/cuidados",admin,Map.of("tipo","LESAO","regiao","OUTRA","regiaoTexto","Região fictícia","oQue","LESAO_PRIVADA_FICTICIA","anotacaoInterna","NOTA_PRIVADA_FICTICIA"),200);
         var lista=api.get("/auditoria",admin,200);
         assertThat(lista.path("total").asInt()).isGreaterThanOrEqualTo(4);
-        assertThat(lista.toString()).contains("LOGIN_SUCESSO","ALUNO_CRIADO","ALUNO_CONVIDADO","PESO_REGISTRADO","LESAO_REGISTRADA")
-                .doesNotContain("OBSERVACAO_PRIVADA_FICTICIA","89.7","PESO_PRIVADO_FICTICIO","LESAO_PRIVADA_FICTICIA","Região fictícia");
+        assertThat(lista.toString()).contains("LOGIN_SUCESSO","ALUNO_CRIADO","ALUNO_CONVIDADO","PESO_REGISTRADO","CUIDADO_REGISTRADO")
+                .doesNotContain("OBSERVACAO_PRIVADA_FICTICIA","89.7","PESO_PRIVADO_FICTICIO","LESAO_PRIVADA_FICTICIA","Região fictícia","NOTA_PRIVADA_FICTICIA");
         var filtrada=api.get("/auditoria?acao=ALUNO_CRIADO",admin,200);
         assertThat(filtrada.path("itens")).hasSize(1);
         var outro=api.novoTreinador();

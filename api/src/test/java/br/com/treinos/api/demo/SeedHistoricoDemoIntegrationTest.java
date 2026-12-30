@@ -90,7 +90,7 @@ class SeedHistoricoDemoIntegrationTest extends AbstractIntegrationTest {
             if (api.get("/alunos/" + id + "/planos-mobilidade", treinador, 200).size() > 0) {
                 comMobilidade++;
             }
-            if (api.get("/alunos/" + id + "/lesoes", treinador, 200).size() > 0) {
+            if (api.get("/alunos/" + id + "/cuidados", treinador, 200).size() > 0) {
                 comLesao++;
             }
         }

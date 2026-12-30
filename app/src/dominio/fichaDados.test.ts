@@ -1,6 +1,5 @@
-import type { Lesao } from '../api/tipos';
 import {
-  contagemDeLesoes, DIAS_PARA_AVISAR_VIGENCIA, lesoesNaOrdem, observacaoLonga, periodoDaLesao, repeteAPeriodicidade, seloDaLesao,
+  DIAS_PARA_AVISAR_VIGENCIA, observacaoLonga, repeteAPeriodicidade, 
   mostraVigencia, ultimasCobrancas, valorPorPeriodo, vigenciaDaContratacao,
 } from './fichaDados';
 
@@ -78,39 +77,7 @@ describe('plano contratado', () => {
   });
 });
 
-describe('lesões', () => {
-  const lesao = (id: string, situacao: Lesao['situacao'], dataInicio: string | null, dataFim: string | null = null): Lesao =>
-    ({ id, regiao: `Região ${id}`, descricao: null, situacao, dataInicio, dataFim, observacao: null });
-
-  it('período: "Desde" em aberto e "a" quando fechada, nunca "a em aberto"', () => {
-    expect(periodoDaLesao({ dataInicio: '2026-11-01', dataFim: null })).toBe('Desde 01/11/2026');
-    expect(periodoDaLesao({ dataInicio: '2026-11-01', dataFim: '2026-11-15' })).toBe('01/11/2026 a 15/11/2026');
-    expect(periodoDaLesao({ dataInicio: null, dataFim: '2026-11-15' })).toBe('Até 15/11/2026');
-    expect(periodoDaLesao({ dataInicio: null, dataFim: null })).toBe('—');
-  });
-  it('selo: ativa e em recuperação em âmbar, recuperada neutra', () => {
-    expect(seloDaLesao('ATIVA')).toEqual({ texto: 'Ativa', tipo: 'atencao' });
-    expect(seloDaLesao('EM_RECUPERACAO')).toEqual({ texto: 'Em recuperação', tipo: 'atencao' });
-    expect(seloDaLesao('RECUPERADA')).toEqual({ texto: 'Recuperada', tipo: 'neutro' });
-  });
-  it('ativas primeiro (a ativa antes da em recuperação, a mais recente antes), recuperadas da que terminou por último', () => {
-    const { ativas, recuperadas } = lesoesNaOrdem([
-      lesao('r1', 'RECUPERADA', '2026-01-01', '2026-02-01'),
-      lesao('e1', 'EM_RECUPERACAO', '2026-10-01'),
-      lesao('a1', 'ATIVA', '2026-09-01'),
-      lesao('r2', 'RECUPERADA', '2026-03-01', '2026-06-01'),
-      lesao('a2', 'ATIVA', '2026-11-01'),
-      lesao('a3', 'ATIVA', null),
-    ]);
-    expect(ativas.map((l) => l.id)).toEqual(['a2', 'a1', 'a3', 'e1']);
-    expect(recuperadas.map((l) => l.id)).toEqual(['r2', 'r1']);
-  });
-  it('contagem: ativas (o mesmo critério do Resumo) e o total', () => {
-    expect(contagemDeLesoes([lesao('a', 'ATIVA', null), lesao('r', 'RECUPERADA', null), lesao('s', 'RECUPERADA', null)])).toBe('1 ativa · 3 no total');
-    expect(contagemDeLesoes([lesao('a', 'ATIVA', null), lesao('e', 'EM_RECUPERACAO', null)])).toBe('2 ativas · 2 no total');
-    expect(contagemDeLesoes([lesao('r', 'RECUPERADA', null)])).toBe('Nenhuma ativa · 1 no total');
-    expect(contagemDeLesoes([])).toBeNull();
-  });
+describe('observação longa', () => {
   it('observação longa: mais de 140 caracteres ou com quebra de linha', () => {
     expect(observacaoLonga('Curta.')).toBe(false);
     expect(observacaoLonga('a'.repeat(141))).toBe(true);

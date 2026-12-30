@@ -20,8 +20,8 @@ import br.com.treinos.api.fotos.SessaoMidiaDtos.LinkDoVideo;
 import br.com.treinos.api.fotos.SessaoMidiaDtos.VideoIniciado;
 import br.com.treinos.api.fotos.SessaoMidiaException;
 import br.com.treinos.api.fotos.VideoCurto;
-import br.com.treinos.api.lesoes.LesaoAluno;
-import br.com.treinos.api.lesoes.LesaoRepository;
+import br.com.treinos.api.cuidados.CuidadoSaude;
+import br.com.treinos.api.cuidados.CuidadoSaudeRepository;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -62,7 +62,7 @@ public class TentativasService {
     private final CampeonatoTentativaRepository tentativas;
     private final CampeonatoMedalhaRepository medalhas;
     private final AlunoRepository alunos;
-    private final LesaoRepository lesoes;
+    private final CuidadoSaudeRepository cuidados;
     private final VideoCurto video;
     private final AlunosDoEscopo escopo;
     private final Auditoria auditoria;
@@ -71,7 +71,7 @@ public class TentativasService {
 
     public TentativasService(ComunidadeDesafioRepository desafios, ComunidadeDesafioParticipanteRepository participantes,
                              CampeonatoTentativaRepository tentativas, CampeonatoMedalhaRepository medalhas, AlunoRepository alunos,
-                             LesaoRepository lesoes, VideoCurto video, AlunosDoEscopo escopo, Auditoria auditoria,
+                             CuidadoSaudeRepository cuidados, VideoCurto video, AlunosDoEscopo escopo, Auditoria auditoria,
                              PlatformTransactionManager gerenteDeTransacao, ForaDaComunidade fora) {
         this.fora = fora;
         this.desafios = desafios;
@@ -79,7 +79,7 @@ public class TentativasService {
         this.tentativas = tentativas;
         this.medalhas = medalhas;
         this.alunos = alunos;
-        this.lesoes = lesoes;
+        this.cuidados = cuidados;
         this.video = video;
         this.escopo = escopo;
         this.auditoria = auditoria;
@@ -282,8 +282,8 @@ public class TentativasService {
         List<CampeonatoTentativa> todas = tentativas.findByDesafioIdInOrderByCriadaEmAsc(campeonatos);
         // Nulo = quem pede não lê dado sensível: o aviso nem sai na resposta.
         Set<UUID> comLesao = !AcessoAtual.pode("ALUNO_SENSIVEL_LER") ? null
-                : lesoes.findByAlunoIdInAndSituacao(alcancaveis, LesaoAluno.Situacao.ATIVA).stream()
-                        .map(LesaoAluno::getAlunoId).collect(Collectors.toSet());
+                : cuidados.alunosCom(alcancaveis, CuidadoSaude.Situacao.CONFIRMADO,
+                        List.of(CuidadoSaude.Tipo.LESAO, CuidadoSaude.Tipo.DOR));
         List<TentativaParaValidar> itens = minhas.stream().map(t -> {
             ComunidadeDesafio d = porId.get(t.getDesafioId());
             List<TentativaResponse> anteriores = todas.stream()

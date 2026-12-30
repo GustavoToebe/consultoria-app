@@ -1,0 +1,151 @@
+package br.com.treinos.api.migration;
+
+import br.com.treinos.api.AbstractIntegrationTest;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * V700: cada lesão vira um cuidado de saúde com o mesmo id, na mesma consultoria e no mesmo aluno; a região só vira a da lista quando
+ * é exatamente o texto que o app montava; lesao_aluno fica como estava. Só dados fictícios.
+ */
+class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
+
+    private static final UUID A = UUID.randomUUID();
+    private static final UUID B = UUID.randomUUID();
+    private static final UUID ALUNO_A = UUID.randomUUID();
+    private static final UUID ALUNO_B = UUID.randomUUID();
+    private static final UUID USUARIO_A = UUID.randomUUID();
+    private static final UUID USUARIO_B = UUID.randomUUID();
+
+    @Value("${spring.datasource.url}") String urlPadrao;
+    @Value("${spring.datasource.username}") String usuarioAdmin;
+    @Value("${spring.datasource.password}") String senhaAdmin;
+
+    @Test
+    void copiaAsLesoesSemPerderNenhumaNemInventarRegiao() throws Exception {
+        String banco = "v700_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        try {
+            admin("postgres", "CREATE DATABASE " + banco);
+            flyway(banco).target("606").load().migrate();
+            try (Connection c = DriverManager.getConnection(urlDe(banco), usuarioAdmin, senhaAdmin); Statement st = c.createStatement()) {
+                st.execute("insert into consultoria(id, nome, slug) values ('" + A + "', 'Consultoria fictícia A', 'v700-" + A + "'), ('"
+                        + B + "', 'Consultoria fictícia B', 'v700-" + B + "')");
+                st.execute("insert into aluno(id, consultoria_id, nome) values ('" + ALUNO_A + "', '" + A + "', 'Aluno fictício A'), ('"
+                        + ALUNO_B + "', '" + B + "', 'Aluno fictício B')");
+                usuario(st, USUARIO_A, A);
+                usuario(st, USUARIO_B, B);
+
+                List<String> esperadas = new ArrayList<>();
+                // Cada texto que o app montava (dominio/folhaDeLesao), com o lado em cada um dos que têm.
+                for (String regiao : List.of("Ombro", "Cotovelo", "Punho", "Quadril", "Joelho", "Tornozelo")) {
+                    String lista = regiao.toUpperCase(Locale.ROOT);
+                    lesao(st, A, ALUNO_A, USUARIO_A, regiao, "ATIVA", "null", "null");
+                    esperadas.add(linha(A, regiao, lista, "-", "-", "CONFIRMADO", false));
+                    for (var lado : Map.of(" direito", "DIREITO", " esquerdo", "ESQUERDO", " (ambos os lados)", "AMBOS").entrySet()) {
+                        lesao(st, A, ALUNO_A, USUARIO_A, regiao + lado.getKey(), "ATIVA", "null", "null");
+                        esperadas.add(linha(A, regiao + lado.getKey(), lista, "-", lado.getValue(), "CONFIRMADO", false));
+                    }
+                }
+                lesao(st, B, ALUNO_B, USUARIO_B, "Cervical", "EM_RECUPERACAO", "'Descrição fictícia'", "null");
+                esperadas.add(linha(B, "Cervical", "CERVICAL", "-", "-", "CONFIRMADO", true));
+                lesao(st, B, ALUNO_B, USUARIO_B, "Lombar", "RECUPERADA", "null", "'2026-09-20'");
+                esperadas.add(linha(B, "Lombar", "LOMBAR", "-", "-", "RESOLVIDO", false));
+                lesao(st, B, ALUNO_B, USUARIO_B, "Lombar direito", "ATIVA", "null", "'2026-09-21'");
+                esperadas.add(linha(B, "Lombar direito", "OUTRA", "Lombar direito", "-", "CONFIRMADO", false));
+                lesao(st, B, ALUNO_B, USUARIO_B, "joelho Direito", "ATIVA", "null", "null");
+                esperadas.add(linha(B, "joelho Direito", "OUTRA", "joelho Direito", "-", "CONFIRMADO", false));
+                String antes = copiaDasLesoes(c);
+
+                assertThat(flyway(banco).target("700").load().migrate().migrationsExecuted).isEqualTo(1);
+
+                assertThat(cuidados(c)).containsExactlyInAnyOrderElementsOf(esperadas);
+                assertThat(copiaDasLesoes(c)).isEqualTo(antes);
+                assertThat(um(c, "select count(*) from cuidado_saude s join lesao_aluno l on l.id = s.id and l.consultoria_id = s.consultoria_id "
+                        + "and l.aluno_id = s.aluno_id where s.tipo = 'LESAO' and s.origem = 'FICHA' and s.nivel is null "
+                        + "and s.o_que is not distinct from l.descricao and s.anotacao_interna is not distinct from l.observacao "
+                        + "and s.inicio is not distinct from l.data_inicio and s.fim is not distinct from l.data_fim "
+                        + "and s.informado_por = l.registrado_por and s.informado_em = l.criado_em "
+                        + "and s.confirmado_por = l.registrado_por and s.confirmado_em = l.criado_em")).isEqualTo(String.valueOf(esperadas.size()));
+                // Apagar o aluno leva os cuidados dele.
+                st.execute("delete from lesao_aluno where aluno_id = '" + ALUNO_B + "'");
+                st.execute("delete from aluno where id = '" + ALUNO_B + "'");
+                assertThat(um(c, "select count(*) from cuidado_saude where aluno_id = '" + ALUNO_B + "'")).isEqualTo("0");
+            }
+        } finally {
+            admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");
+        }
+    }
+
+    private static void usuario(Statement st, UUID id, UUID consultoria) throws SQLException {
+        st.execute("insert into usuario(id, consultoria_id, email, nome, senha_hash, papel) values ('" + id + "', '" + consultoria + "', '"
+                + id + "@exemplo.test', 'Pessoa fictícia', 'x', 'TREINADOR')");
+    }
+
+    /** {@code descricao} e {@code fim} já vêm como literal SQL; a observação repete o texto da região, para conferir a cópia. */
+    private static void lesao(Statement st, UUID consultoria, UUID aluno, UUID usuario, String regiao, String situacao, String descricao,
+                              String fim) throws SQLException {
+        st.execute("insert into lesao_aluno(id, consultoria_id, aluno_id, regiao, descricao, data_inicio, data_fim, situacao, observacao, "
+                + "registrado_por, criado_em) values (gen_random_uuid(), '" + consultoria + "', '" + aluno + "', '" + regiao + "', " + descricao
+                + ", '2026-09-01', " + fim + ", '" + situacao + "', 'obs " + regiao + "', '" + usuario + "', '2026-09-02T10:00:00Z')");
+    }
+
+    private static String linha(UUID consultoria, String observacao, String regiao, String texto, String lado, String situacao,
+                                boolean emRecuperacao) {
+        return String.join("|", consultoria.toString(), "obs " + observacao, regiao, texto, lado, situacao, emRecuperacao ? "t" : "f");
+    }
+
+    private static List<String> cuidados(Connection c) throws SQLException {
+        List<String> lista = new ArrayList<>();
+        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("select concat_ws('|', consultoria_id, anotacao_interna, "
+                + "regiao, coalesce(regiao_texto, '-'), coalesce(lado, '-'), situacao, em_recuperacao) from cuidado_saude")) {
+            while (rs.next()) {
+                lista.add(rs.getString(1));
+            }
+        }
+        return lista;
+    }
+
+    private static String copiaDasLesoes(Connection c) throws SQLException {
+        return um(c, "select string_agg(l::text, ';' order by l.id) from lesao_aluno l");
+    }
+
+    private static String um(Connection c, String sql) throws SQLException {
+        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            return rs.getString(1);
+        }
+    }
+
+    private FluentConfiguration flyway(String banco) {
+        return Flyway.configure().dataSource(urlDe(banco), usuarioAdmin, senhaAdmin)
+                .locations("classpath:db/migration").placeholders(Map.of("papelApp", ""));
+    }
+
+    private void admin(String banco, String comando) throws Exception {
+        try (Connection c = DriverManager.getConnection(urlDe(banco), usuarioAdmin, senhaAdmin); Statement st = c.createStatement()) {
+            st.execute(comando);
+        }
+    }
+
+    private String urlDe(String banco) {
+        int barra = urlPadrao.indexOf('/', "jdbc:postgresql://".length());
+        int interrogacao = urlPadrao.indexOf('?', barra);
+        String resto = interrogacao < 0 ? "" : urlPadrao.substring(interrogacao);
+        return urlPadrao.substring(0, barra + 1) + banco + resto;
+    }
+}

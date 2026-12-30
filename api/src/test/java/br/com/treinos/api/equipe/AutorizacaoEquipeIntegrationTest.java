@@ -44,7 +44,7 @@ class AutorizacaoEquipeIntegrationTest extends AbstractIntegrationTest {
         var ficha=api.get("/alunos/"+id,login,200);
         assertThat(ficha.has("objetivo")).isFalse();assertThat(ficha.has("observacoes")).isFalse();
         api.get("/alunos/"+id+"/pesos",login,403);
-        api.get("/alunos/"+id+"/lesoes",login,403);
+        api.get("/alunos/"+id+"/cuidados",login,403);
         api.get("/alunos/"+id+"/atualizacoes",login,403);
         api.get("/alunos/"+id+"/execucoes",login,403);
         api.put("/alunos/"+id,login,Map.of("nome","Cadastro alterado","versao",ficha.path("versao").asLong()),200);

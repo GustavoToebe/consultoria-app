@@ -1,10 +1,9 @@
 import type { PeriodoDoPlano, SituacaoDaCobranca, SituacaoDaContratacao } from '../api/financeiroTipos';
-import type { Lesao, SituacaoLesao } from '../api/tipos';
-import { dataParaTela, SEM_DADO } from './formatos';
+import { dataParaTela } from './formatos';
 
 /**
  * Regras da aba Ficha do aluno › Dados (23/11, `docs/planos/ficha-do-aluno-dados.md`): último login, vigência e valor do
- * plano contratado, as últimas cobranças e a ordem, o período e a contagem das lesões. Sem React e sem relógio escondido:
+ * plano contratado, e as últimas cobranças (os cuidados de saúde estão em `cuidados.ts`). Sem React e sem relógio escondido:
  * o "hoje" vem por argumento (padrão, Brasília) ou da própria API (`diasRestantesVigencia`).
  */
 
@@ -84,54 +83,6 @@ const FORA_DO_CARTAO: readonly SituacaoDaCobranca[] = ['CANCELADA', 'ESTORNADA']
 
 export function ultimasCobrancas<T extends { vencimento: string; situacao: SituacaoDaCobranca }>(lista: readonly T[], quantas: number = COBRANCAS_NA_FICHA): T[] {
   return lista.filter((c) => !FORA_DO_CARTAO.includes(c.situacao)).sort((a, b) => b.vencimento.localeCompare(a.vencimento)).slice(0, quantas);
-}
-
-// ---- Lesões ----
-
-/** Ativa = ainda não recuperada (ativa ou em recuperação): a mesma regra do aviso do Resumo (`fichaDoAluno.avisoDeLesoes`). */
-export const lesaoAtiva = (l: Pick<Lesao, 'situacao'>): boolean => l.situacao !== 'RECUPERADA';
-
-/**
- * Selo da situação (tabela 4.5): ativa e em recuperação pedem cuidado de quem prescreve (âmbar, `atencao`); recuperada é
- * encerrada (`neutro`).
- */
-export function seloDaLesao(s: SituacaoLesao): { texto: string; tipo: 'atencao' | 'neutro' } {
-  if (s === 'ATIVA') return { texto: 'Ativa', tipo: 'atencao' };
-  if (s === 'EM_RECUPERACAO') return { texto: 'Em recuperação', tipo: 'atencao' };
-  return { texto: 'Recuperada', tipo: 'neutro' };
-}
-
-/** "Desde 01/11/2026" (em aberto), "01/11/2026 a 15/11/2026" (fechada), "Até 15/11/2026" (só o fim); sem datas, "—". */
-export function periodoDaLesao(l: Pick<Lesao, 'dataInicio' | 'dataFim'>): string {
-  const inicio = dataParaTela(l.dataInicio);
-  const fim = dataParaTela(l.dataFim);
-  if (inicio && fim) return `${inicio} a ${fim}`;
-  if (inicio) return `Desde ${inicio}`;
-  if (fim) return `Até ${fim}`;
-  return SEM_DADO;
-}
-
-/** Mais recente primeiro: pela data de fim (recuperadas) ou de início; sem data, por último. */
-const maisRecente = (a: string | null, b: string | null) => (b ?? '').localeCompare(a ?? '');
-
-/** Ativas primeiro (a ativa antes da em recuperação, depois a mais recente), e as recuperadas, da que terminou por último. */
-export function lesoesNaOrdem<T extends Pick<Lesao, 'situacao' | 'dataInicio' | 'dataFim'>>(lista: readonly T[]): { ativas: T[]; recuperadas: T[] } {
-  const ativas = lista.filter(lesaoAtiva).sort((a, b) =>
-    (a.situacao === b.situacao ? 0 : a.situacao === 'ATIVA' ? -1 : 1) || maisRecente(a.dataInicio, b.dataInicio));
-  const recuperadas = lista.filter((l) => !lesaoAtiva(l)).sort((a, b) =>
-    maisRecente(a.dataFim ?? a.dataInicio, b.dataFim ?? b.dataInicio));
-  return { ativas, recuperadas };
-}
-
-/** Recuperadas à vista; com mais, "Ver todas". */
-export const RECUPERADAS_VISIVEIS = 5;
-
-/** "1 ativa · 3 no total", "Nenhuma ativa · 2 no total"; sem lesões, `null` (o vazio diz). */
-export function contagemDeLesoes(lista: readonly Pick<Lesao, 'situacao'>[]): string | null {
-  if (lista.length === 0) return null;
-  const n = lista.filter(lesaoAtiva).length;
-  const ativas = n === 0 ? 'Nenhuma ativa' : `${n} ${n === 1 ? 'ativa' : 'ativas'}`;
-  return `${ativas} · ${lista.length} no total`;
 }
 
 /** Observação longa (mais de duas linhas prováveis): a tela corta em duas e oferece o texto inteiro. Heurística, sem medir. */

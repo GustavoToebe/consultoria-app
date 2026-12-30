@@ -1,6 +1,6 @@
 import type { CardioDoTreinador, ItemDeAtividade } from '../api/tipos';
 import {
-  ABAS_DA_FICHA, abaDaUrl, abaParaEditar, abaParaPasta, abasVisiveis, avisoDeLesoes, blocosDaAba, blocoVisivel, destinoDoEvento,
+  ABAS_DA_FICHA, abaDaUrl, abaParaEditar, abaParaPasta, abasVisiveis, avisoDeCuidados, blocosDaAba, blocoVisivel, destinoDoEvento,
   gruposDoCardio, linhaDoCardio, mostraMobilidade, textoDoEvento, ultimoPeso, type ContextoDaFicha,
 } from './fichaDoAluno';
 
@@ -162,32 +162,19 @@ describe('atividade recente', () => {
   });
 });
 
-describe('aviso de lesões', () => {
-  const lesao = (situacao: 'ATIVA' | 'EM_RECUPERACAO' | 'RECUPERADA' | null) => ({ situacao });
-
-  it('sem ALUNO_SENSIVEL_LER ou sem lesões: nada', () => {
-    expect(avisoDeLesoes([lesao('ATIVA')], false)).toBeNull();
-    expect(avisoDeLesoes([], true)).toBeNull();
+describe('aviso de cuidados de saúde', () => {
+  it('conta só o que ainda vale, e só para quem lê dado sensível', () => {
+    const lista = [{ situacao: 'CONFIRMADO' as const }, { situacao: 'INFORMADO' as const }, { situacao: 'RESOLVIDO' as const }];
+    expect(avisoDeCuidados(lista, true)).toBe('2 cuidados de saúde ativos');
+    expect(avisoDeCuidados(lista.slice(0, 1), true)).toBe('1 cuidado de saúde ativo');
+    expect(avisoDeCuidados(lista, false)).toBeNull();
+    expect(avisoDeCuidados([{ situacao: 'RESOLVIDO' }], true)).toBeNull();
+    expect(avisoDeCuidados([], true)).toBeNull();
   });
 
-  it('com situação em todas, conta só as que não estão recuperadas e diz "ativas"', () => {
-    expect(avisoDeLesoes([lesao('ATIVA'), lesao('EM_RECUPERACAO'), lesao('RECUPERADA')], true)).toBe('2 lesões ativas');
-    expect(avisoDeLesoes([lesao('ATIVA'), lesao('RECUPERADA')], true)).toBe('1 lesão ativa');
-  });
-
-  it('todas recuperadas: nenhum aviso', () => {
-    expect(avisoDeLesoes([lesao('RECUPERADA'), lesao('RECUPERADA')], true)).toBeNull();
-  });
-
-  it('sem situação (ou só em parte): "registradas", sem presumir que continuam ativas', () => {
-    expect(avisoDeLesoes([lesao(null), lesao(null)], true)).toBe('2 lesões registradas');
-    expect(avisoDeLesoes([lesao('RECUPERADA'), lesao(null)], true)).toBe('2 lesões registradas');
-    expect(avisoDeLesoes([lesao(null)], true)).toBe('1 lesão registrada');
-  });
-
-  it('nunca vaza o texto da lesão', () => {
-    const comTexto = [{ situacao: 'ATIVA' as const, regiao: 'Ombro direito', descricao: 'Dor fictícia', observacao: 'Obs fictícia' }];
-    expect(avisoDeLesoes(comTexto, true)).toBe('1 lesão ativa');
+  it('nunca leva o texto do cuidado', () => {
+    const comTexto = [{ situacao: 'CONFIRMADO' as const, oQue: 'Dor fictícia', anotacaoInterna: 'Obs fictícia' }];
+    expect(avisoDeCuidados(comTexto, true)).toBe('1 cuidado de saúde ativo');
   });
 });
 

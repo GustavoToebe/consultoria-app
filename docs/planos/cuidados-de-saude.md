@@ -368,6 +368,8 @@ e sem force push. Cada uma atualiza Ajuda, `docs/regras`, exportação, anonimiz
 regra mudou.
 
 - [ ] A1. **Cadastro único** (`cuidados-a1-cadastro`) — commit/run: —
+  - 30/12: API, V700 (provisória) e regra pura (`dominio/cuidados.ts`) prontas na pasta de trabalho, sem commit; falta a tela
+    (cartão e folha da ficha, telas que chamavam `/lesoes`, Ajuda da ficha, e2e) e o limite do anexo no proxy da Central.
   - Tabelas, migração das lesões, rotas, cartão e folha da ficha, liberação médica, `ver_cuidados_aluno`, fila "Para
     validar", importação completa.
   - Executores: `executor` (API e regra pura) e depois `executor-front` (ficha). Revisão separada: migration, permissão e

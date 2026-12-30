@@ -215,8 +215,10 @@ import type {
   PainelTreinador,
   CopiaDePlano,
   PlanoDetalhe,
-  DadosLesao,
-  Lesao,
+  Cuidado,
+  DadosDoCuidado,
+  LiberacaoMedica,
+  LiberacoesDoAluno,
   PastaResumo,
   PastaVigenteResposta,
   CopiarPastaRequest,
@@ -2140,23 +2142,55 @@ export const registrarPeso = (
     corpo: dados,
   });
 
-export const listarLesoes = (alunoId: string) =>
-  requisicao<Lesao[]>(`/alunos/${seg(alunoId)}/lesoes`);
+// Cuidados de saúde e liberações médicas (só a equipe; ALUNO_SENSIVEL_LER, e para gravar também ALUNO_SENSIVEL_ALTERAR).
+export const listarCuidados = (alunoId: string) =>
+  requisicao<Cuidado[]>(`/alunos/${seg(alunoId)}/cuidados`);
 
-export const registrarLesao = (alunoId: string, dados: DadosLesao) =>
-  requisicao<Lesao>(`/alunos/${seg(alunoId)}/lesoes`, {
+export const registrarCuidado = (alunoId: string, dados: DadosDoCuidado) =>
+  requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados`, {
     metodo: "POST",
     corpo: dados,
   });
 
-export const alterarLesao = (alunoId: string, id: string, dados: DadosLesao) =>
-  requisicao<Lesao>(`/alunos/${seg(alunoId)}/lesoes/${seg(id)}`, {
+/** `versao` é a que veio na leitura: 409 `CONFLITO_EDICAO` se outra pessoa gravou no meio. */
+export const alterarCuidado = (alunoId: string, id: string, dados: DadosDoCuidado & { versao: number }) =>
+  requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}`, {
     metodo: "PUT",
     corpo: dados,
   });
 
-export const excluirLesao = (alunoId: string, id: string) =>
-  requisicao<void>(`/alunos/${seg(alunoId)}/lesoes/${seg(id)}`, {
+/** `fim` nulo mantém o que já havia. */
+export const resolverCuidado = (alunoId: string, id: string, dados: { fim: string | null; versao: number }) =>
+  requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}/resolver`, {
+    metodo: "POST",
+    corpo: dados,
+  });
+
+export const excluirCuidado = (alunoId: string, id: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}`, {
+    metodo: "DELETE",
+  });
+
+export const listarLiberacoes = (alunoId: string) =>
+  requisicao<LiberacoesDoAluno>(`/alunos/${seg(alunoId)}/liberacoes-medicas`);
+
+/** Multipart com `data`, `validade` (ISO) e `arquivo` (PDF ou JPEG, até 10 MB); data ou arquivo tem de vir. */
+export const registrarLiberacao = (alunoId: string, dados: FormData) =>
+  requisicao<LiberacaoMedica>(`/alunos/${seg(alunoId)}/liberacoes-medicas`, {
+    metodo: "POST",
+    corpoBruto: dados,
+    limiteMs: 180000,
+  });
+
+export const baixarAnexoDaLiberacao = (alunoId: string, id: string) =>
+  requisicao<Blob>(`/alunos/${seg(alunoId)}/liberacoes-medicas/${seg(id)}/arquivo`, {
+    binario: true,
+    aceita: "application/pdf,image/jpeg",
+    limiteMs: 180000,
+  });
+
+export const excluirLiberacao = (alunoId: string, id: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/liberacoes-medicas/${seg(id)}`, {
     metodo: "DELETE",
   });
 

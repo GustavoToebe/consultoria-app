@@ -129,19 +129,20 @@ class DatasValidasIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void lesaoConfereInicioEFimComoRegistro() throws Exception {
-        String rota = "/alunos/" + aluno + "/lesoes";
-        Map<String, Object> ok = Map.of("regiao", "Ombro", "dataInicio", "1900-01-01", "dataFim", hoje.toString(), "situacao", "RECUPERADA");
-        Map<String, Object> ruim = Map.of("regiao", "Ombro", "dataInicio", "0260-03-01", "dataFim", hoje.plusDays(1).toString(),
-                "situacao", "ATIVA");
+    void cuidadoDeSaudeConfereInicioEFimComoRegistro() throws Exception {
+        String rota = "/alunos/" + aluno + "/cuidados";
+        Map<String, Object> ok = Map.of("tipo", "LESAO", "regiao", "OMBRO", "inicio", "1900-01-01", "fim", hoje.toString(),
+                "situacao", "RESOLVIDO");
+        Map<String, Object> ruim = Map.of("tipo", "LESAO", "regiao", "OMBRO", "inicio", "0260-03-01", "fim", hoje.plusDays(1).toString(),
+                "versao", 0);
         JsonNode r = api.post(rota, treinador, ruim, 422);
-        recusaComCodigo(r, "LESAO_INVALIDA", "dataInicio", "0260");
-        recusa(r, "dataFim", hoje.plusDays(1).toString());
+        recusaComCodigo(r, "CUIDADO_INVALIDO", "inicio", "0260");
+        recusa(r, "fim", hoje.plusDays(1).toString());
         String id = api.post(rota, treinador, ok, 200).get("id").asString();
-        recusa(api.put(rota + "/" + id, treinador, ruim, 422), "dataInicio", "0260");
-        api.put(rota + "/" + id, treinador, ok, 200);
-        // Fim antes do início continua 400.
-        api.post(rota, treinador, Map.of("regiao", "Joelho", "dataInicio", "2026-03-01", "dataFim", "2026-02-01", "situacao", "ATIVA"), 400);
+        recusa(api.put(rota + "/" + id, treinador, ruim, 422), "inicio", "0260");
+        // Fim antes do início.
+        recusaComCodigo(api.post(rota, treinador, Map.of("tipo", "LESAO", "regiao", "JOELHO", "inicio", "2026-03-01", "fim", "2026-02-01"), 422),
+                "CUIDADO_INVALIDO", "fim", "2026-02-01");
     }
 
     private Map<String, Object> compromisso(String data, Map<String, Object> repeticao) {
