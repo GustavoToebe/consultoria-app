@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, IdCard, KeyRound, LogOut, MessageCircle, SlidersHorizontal, Users } from 'lucide-react-native';
+import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, IdCard, KeyRound, LogOut, MessageCircle, SlidersHorizontal, Star, Users } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -196,6 +196,7 @@ export function TelaDaConta() {
       <SecaoDaConta chave="privacidade" titulo={titulo('privacidade')}>
         {usoAparece ? <CartaoUsoDeImagem carga={uso} /> : null}
         {escolhaAparece(aoVivo) ? <CartaoTreinandoAgora carga={aoVivo} /> : null}
+        <LinhaDaConta titulo="Página da consultoria" resumo="Sua avaliação e as suas fotos de antes e depois" Icone={Star} href="/aluno/avaliacao" />
         <LinhaDaConta titulo="Termos e privacidade" Icone={FileText} href="/aluno/termos" />
       </SecaoDaConta>
     ),

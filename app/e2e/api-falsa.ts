@@ -376,7 +376,8 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
   const contagens: RespostasApi = usuario.papel === 'TREINADOR'
     ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] },
       'GET /inscricoes/para-fazer': { corpo: { itens: [], total: 0 } }, 'GET /inscricoes/destaques': { corpo: { escolhidas: [], disponiveis: [] } } }
-    : {};
+    // Nada na página da consultoria: as telas de acesso pausado e encerrado perguntam, para oferecer a retirada.
+    : { 'GET /aluno/avaliacao': { corpo: { paginaPublicada: false, nomeCurto: '', iniciais: '', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [] } } };
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }
 

@@ -87,6 +87,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.agente.ConversasDoAgente assistente;
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
     private final br.com.treinos.api.cardio.CardioService cardio;
+    private final br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria;
 
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
@@ -122,7 +123,9 @@ public class ExportacaoService {
                              br.com.treinos.api.agente.ConversasDoAgente assistente,
                              br.com.treinos.api.treinoaovivo.TreinoAoVivoRepository aoVivo,
                              br.com.treinos.api.agenda.ReservaDoAluno reservas,
-                             br.com.treinos.api.cardio.CardioService cardio) {
+                             br.com.treinos.api.cardio.CardioService cardio,
+                             br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria) {
+        this.paginaDaConsultoria = paginaDaConsultoria;
         this.cardio = cardio;
         this.aoVivo = aoVivo;
         this.reservas = reservas;
@@ -310,11 +313,16 @@ public class ExportacaoService {
                 () -> reservas.exportar(daInscricao.inscricaoId(), cadastro.email(), daInscricao.email()));
         // Cardio registrado (V368): a mesma permissão dos registros; o serviço anula os campos de saúde sem ALUNO_SENSIVEL_LER.
         var cardios = secao(AcessoAtual.pode("REGISTRO_LER"), "cardios", omitidas, () -> cardio.completoDoAluno(alunoId));
+        // Avaliação da consultoria e fotos na página: com a permissão da vitrine; roda com a chave desligada também.
+        if (!AcessoAtual.pode("VITRINE_LER")) {
+            omitidas.add("paginaDaConsultoria");
+        }
+        var vitrine = AcessoAtual.pode("VITRINE_LER") ? paginaDaConsultoria.exportar(alunoId) : null;
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, versoes, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, academiaDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios);
+                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, academiaDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios, vitrine);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

@@ -689,8 +689,13 @@ public class GeracaoDePostService {
     }
 
     private static boolean citaPessoa(String valor, List<String> nomes) {
+        return temContato(valor) || nomes.stream().anyMatch(palavras(valor)::contains);
+    }
+
+    /** Telefone, e-mail ou documento no meio do texto livre; também usado pela página pública da consultoria. */
+    public static boolean temContato(String valor) {
         String corrido = ESPACOS.matcher(valor).replaceAll(" ");
-        return CONTATO.matcher(DATA.matcher(corrido).replaceAll("data")).find() || nomes.stream().anyMatch(palavras(valor)::contains);
+        return CONTATO.matcher(DATA.matcher(corrido).replaceAll("data")).find();
     }
 
     private static void conferir(List<ApiError.FieldError> erros, String campo, String valor, int maximo, List<String> nomes) {

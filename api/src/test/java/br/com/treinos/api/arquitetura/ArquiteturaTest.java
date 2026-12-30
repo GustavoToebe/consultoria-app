@@ -237,7 +237,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> CONTROLLERS_PUBLICOS = Set.of("AuthController", "ConvitePublicoController",
             "MarcaPublicaController", "ConviteEquipePublicoController", "ConfiguracaoPublicaController",
-            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController",
+            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController", "ConsultoriasPublicasController", "RetiradaPorLinkController",
             "WhatsAppWebhookController",
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
@@ -354,6 +354,8 @@ class ArquiteturaTest {
                                 "IndicacaoDoAlunoController",
                                 // Vitrine vista pelo próprio aluno, só os itens ativos (hasRole ALUNO); a equipe declara PERM_VITRINE_LER/ALTERAR.
                                 "VitrineAlunoController",
+                                // O próprio aluno retirando avaliação e fotos (hasRole ALUNO).
+                                "RetiradaDaPaginaController",
                                 // Opt-in do próprio aluno aos avisos pelo WhatsApp (hasRole ALUNO, sempre o da sessão); a conexão e os modelos declaram PERM_WHATSAPP_ALTERAR.
                                 "AlunoAvisosPeloWhatsAppController",
                                 // Contratos do próprio aluno: ler e assinar (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_CONTRATO_LER/ALTERAR.
@@ -469,6 +471,9 @@ class ArquiteturaTest {
     void controllerDaVitrineExigeVitrineLojaOuMarketplaceHabilitado() {
         classes().that().areAnnotatedWith(RestController.class)
                 .and().resideInAPackage("br.com.treinos.api.vitrine..")
+                // Retirar consentimento vale com as chaves desligadas; o controller confere as chaves no que liga.
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.vitrine.RetiradaDaPaginaController")
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.vitrine.RetiradaPorLinkController")
                 .should().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeVitrine.class)
                 .orShould().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeLoja.class)
                 .orShould().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeMarketplace.class)

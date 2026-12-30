@@ -156,6 +156,9 @@ Recomendação (decisão do Gustavo): não pôr o ffmpeg dentro do contêiner da
 Contêiner de vídeo separado, com `mem_limit: 768m` e teto de CPU 2, um vídeo por vez, `-preset veryfast`, `-threads 2`,
 `-filter_complex_threads 1`, `rc-lookahead` curto e prazo de 3 minutos.
 
+**Aviso de privacidade (30/12/2026):** os textos das partes 7 ("Print e link de referência") e 8 ("Seus posts") publicam juntos,
+aprovados pelo Gustavo em 30/12. Os dois estão no aviso, na versão 2026-12-30.
+
 ## Fora do escopo
 - "Conectar o Instagram" (parte 8): depende da liberação da Meta e não aparece na tela.
 

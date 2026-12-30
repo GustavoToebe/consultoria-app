@@ -83,6 +83,7 @@ public class AlunoService {
     private final RelogioDaGamificacao relogio;
     private final br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp;
     private final br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid;
+    private final br.com.treinos.api.vitrine.RetiradaPorLinkService retirada;
 
     public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
@@ -98,7 +99,9 @@ public class AlunoService {
                         br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio,
                         RegistroCardioRepository cardios,
                         br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp,
-                        br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid) {
+                        br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid,
+                        br.com.treinos.api.vitrine.RetiradaPorLinkService retirada) {
+        this.retirada = retirada;
         this.versoesDoApp = versoesDoApp;
         this.bloqueioDoAndroid = bloqueioDoAndroid;
         this.cardios = cardios;
@@ -588,6 +591,9 @@ public class AlunoService {
         // de antes de um "Desativar acesso". Lido antes de mudar a ficha para não forçar o flush no meio; quem chama trava o aluno.
         boolean desativadoPelaEquipe = alunos.motivoDoAcessoDesativado(aluno.getId()) == MotivoDoAcessoDesativado.MANUAL;
         aluno.alterarSituacao(ativo, Instant.now());
+        if (ativo) {
+            retirada.revogar(aluno.getId()); // voltou: o link antigo não pode valer numa inativação seguinte
+        }
         if (!ativo) {
             agenda.cancelarFuturosDoAluno(aluno.getId()); // antes das sessões: o que vem depois delas não se desfaz
             // Libera a vaga no pod da comunidade; reativar não devolve (a equipe atribui de novo).

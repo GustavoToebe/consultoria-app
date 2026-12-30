@@ -342,7 +342,7 @@ describe('voltar e item aceso fora da barra inferior', () => {
     expect(voltarAutomatico('/treinador/atualizacoes/um-id', true)).toBeUndefined();
   });
   it('lista as telas que acendem cada origem', () => {
-    expect(telasDaOrigem('/aluno/conta')).toEqual(['/aluno/ciclo', '/aluno/exames', '/aluno/mensagens', '/aluno/ajuda', '/aluno/termos']);
+    expect(telasDaOrigem('/aluno/conta')).toEqual(['/aluno/ciclo', '/aluno/exames', '/aluno/mensagens', '/aluno/ajuda', '/aluno/avaliacao', '/aluno/termos']);
     expect(telasDaOrigem('/treinador')).toEqual(['/treinador/atualizacoes', '/treinador/sem-registro', '/treinador/agenda', '/treinador/numeros']);
     expect(voltarAutomatico('/treinador/numeros', true)).toBe('/treinador');
     expect(voltarAutomatico('/treinador/agenda', true)).toBe('/treinador');
@@ -372,6 +372,7 @@ describe('título da aba do navegador', () => {
     expect(tituloDaPagina('/treinador/entrar', null)).toBe('Entrar · Overtraining');
     expect(tituloDaPagina('/convite-equipe', null)).toBe('Convite da equipe · Overtraining');
     expect(tituloDaPagina('/cadastro-confirmar', null)).toBe('Confirmar cadastro · Overtraining');
+    expect(tituloDaPagina('/retirar-avaliacao', null)).toBe('Retirar avaliação ou fotos · Overtraining');
     expect(tituloDaPagina('/inscricao/abc', 'Saraiva Team')).toBe('Inscrição · Saraiva Team');
     expect(tituloDaPagina('/consultorias', null)).toBe('Vitrine de consultorias · Overtraining');
     expect(tituloDaPagina('/loja/abc', null)).toBe('Loja · Overtraining');

@@ -267,6 +267,12 @@ export const ROTAS_B: RotaDoPainel[] = [
       oferta: [{ icone: 'TREINO', texto: 'Treino novo todo mês' }], planoDestacadoId: null, versao: 1 } }, 'GET /perfis-profissionais': { corpo: [] },
       'GET /perfil-profissional/previa': erroApi(503, 'Falha fictícia.', 'INDISPONIVEL'),
       'GET /perfil-profissional/planos': { corpo: [{ id: 'a0000000-0000-4000-8000-000000000001', nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 20000 }] } }, pronta: 'Nome que aparece' },
+  { arquivo: 'treinador/vitrine/pagina-da-consultoria', nome: 'Página da consultoria', caminho: '/treinador/vitrine/pagina-da-consultoria', eu: { marketplaceHabilitado: true },
+    api: { 'GET /vitrine/consultoria': { corpo: { publicada: true, codigo: 'codigo-ficticio', apresentacao: 'Apresentação fictícia.', especialidades: 'Musculação', atendeOnline: true, atendePresencial: false, cidade: null, uf: null,
+      atendeDesde: 2020, mostrarAlunos: true, mostrarPreco: false, secoes: ['RESULTADOS', 'AVALIACOES', 'EQUIPE'], temCapa: false, capaAtualizadaEm: null, versao: 1 } },
+      'GET /vitrine/consultoria/avaliacoes': { corpo: { notas: { media: 5, total: 1, porNota: [1, 0, 0, 0, 0] }, avaliacoes: [
+        { id: 'a0000000-0000-4000-8000-000000000001', nota: 5, texto: 'Texto fictício da avaliação.', nome: 'Aluno', escolhida: true, atualizadaEm: '2026-12-20T12:00:00Z' }] } },
+      'GET /vitrine/consultoria/resultados': { corpo: [] } }, pronta: 'Texto fictício da avaliação.' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
   { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · sem domínio', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },
     api: { 'GET /consultoria/dominio-de-email': { corpo: { configurado: false, registros: [] } } }, pronta: 'Seu domínio' },
