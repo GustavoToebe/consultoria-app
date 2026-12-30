@@ -194,7 +194,7 @@ it('nenhum check em alimento, nada de "em parte" nem "Comi o substituto"; os sub
   const checks = r.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'checkbox' && typeof n.props.onPress === 'function' && !dentroDoLembrete(n));
   expect(checks.map((n) => n.props.accessibilityLabel)).toEqual(['Refeição feita: Café fictício', 'Refeição feita: Almoço fictício', 'Refeição feita: Jantar fictício']);
   expect(tudo(r)).not.toMatch(/Marcar Banana|Comi o substituto|em parte/);
-  expect(controles(r, 'Pode trocar Frango fictício por 1 alimento', 'button')).toHaveLength(1);
+  expect(controles(r, 'Pode trocar por 1 opção: Frango fictício', 'button')).toHaveLength(1);
 });
 
 it('o nome do alimento vem inteiro, sem limite de linhas', () => {

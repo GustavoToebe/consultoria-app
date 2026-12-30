@@ -45,6 +45,22 @@ describe('Campo', () => {
   });
 });
 
+describe('ajuda para o leitor de tela no celular', () => {
+  const dica = (props: Partial<React.ComponentProps<typeof Campo>>) => {
+    let raiz!: import('react-test-renderer').ReactTestRenderer;
+    Renderer.act(() => { raiz = Renderer.create(<Campo rotulo="Nome" valor="" aoMudar={() => undefined} {...props} />); });
+    return raiz.root.findByType(RN.TextInput).props.accessibilityHint;
+  };
+  const deFora = { id: 'de-fora', texto: 'Escrita pelo treinador.' };
+  it('a de fora não some quando o campo também tem a dele; com erro, só o erro', () => {
+    expect(dica({ ajudaForaDoCampo: deFora, ajuda: 'De 1 a 10.' })).toBe('Escrita pelo treinador. De 1 a 10.');
+    expect(dica({ ajudaForaDoCampo: deFora })).toBe('Escrita pelo treinador.');
+    expect(dica({ ajuda: 'De 1 a 10.' })).toBe('De 1 a 10.');
+    expect(dica({ ajudaForaDoCampo: deFora, ajuda: 'De 1 a 10.', erro: 'Informe o nome.' })).toBe('Informe o nome.');
+    expect(dica({})).toBeUndefined();
+  });
+});
+
 function alturaMinima(linhas: number): number {
   let raiz!: import('react-test-renderer').ReactTestRenderer;
   Renderer.act(() => {

@@ -410,7 +410,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         </Cartao>
         <View style={estilos.descartar}>
           <Botao rotulo="Descartar treino" tipo="perigo" Icone={Trash2} aoTocar={() => setPergunta({ tipo: 'descartar' })} />
-          <Texto variante="pequeno">Apaga as séries marcadas, as notas dos exercícios e as fotos e o vídeo escolhidos deste treino. Não dá para desfazer.</Texto>
+          <Texto>Apaga as séries marcadas, as notas dos exercícios e as fotos e o vídeo escolhidos deste treino. Não dá para desfazer.</Texto>
         </View>
       </View>
 

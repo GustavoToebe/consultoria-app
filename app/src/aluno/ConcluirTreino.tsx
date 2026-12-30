@@ -66,7 +66,7 @@ export function ConcluirTreino(props: Props) {
 function ConcluirNaPrevia({ sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura }: Props) {
   const { retornoHabilitado } = useSessao();
   if (!retornoHabilitado) return null;
-  if (!podeConcluirEm(data, hoje)) return avisarDataFutura && data > hoje ? <Texto variante="suave">{disponivelAPartirDe(data)}</Texto> : null;
+  if (!podeConcluirEm(data, hoje)) return avisarDataFutura && data > hoje ? <Texto>{disponivelAPartirDe(data)}</Texto> : null;
   const marcadas = contagemDeSeries(sessao, feita, metodologia);
   return <Botao rotulo={rotuloDoConcluir(marcadas.total, marcadas.feitas)} tipo={tipo === 'primario' ? 'acaoCheia' : tipo} cheio={cheio} Icone={CheckCheck} desabilitado motivo={MOTIVO_NA_PREVIA} aoTocar={() => undefined} />;
 }
@@ -80,7 +80,7 @@ function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, pre
 
   if (!retornoHabilitado) return null;
   if (!podeConcluirEm(data, hoje)) {
-    return avisarDataFutura && data > hoje ? <Texto variante="suave">{disponivelAPartirDe(data)}</Texto> : null;
+    return avisarDataFutura && data > hoje ? <Texto>{disponivelAPartirDe(data)}</Texto> : null;
   }
 
   const conclusao = sessaoConcluidaDe(versaoId, sessao.uid, data);

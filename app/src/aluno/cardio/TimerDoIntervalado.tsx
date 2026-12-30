@@ -99,7 +99,7 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
             <View style={estilos.fase}>
               <Texto variante="bloco" style={estilos.nomeDaFase}>{nomeDaFase(fase, cardio)}</Texto>
               {esforco || pausado ? (
-                <Texto variante="pequeno" numerico>{[esforco, pausado ? 'Pausado' : null].filter(Boolean).join(' · ')}</Texto>
+                <Texto numerico>{[esforco, pausado ? 'Pausado' : null].filter(Boolean).join(' · ')}</Texto>
               ) : null}
             </View>
             {volta ? <Texto numerico style={estilos.volta}>Intervalo {volta}</Texto> : null}
@@ -107,7 +107,7 @@ export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarE
           <Texto numerico style={estilos.numero} cor={cores.texto} accessibilityLabel={`${ativo.segundos} segundos restantes`}>{ativo.texto}</Texto>
           <BarraProgresso feitas={ativo.segundos} total={fase.segundos} cor={cores.informacao} trilho={cores.superficie2}
             rotulo={`Tempo restante de ${nomeDaFase(fase, cardio).toLowerCase()}`} valorEmTexto={`${ativo.texto} de ${textoDoTempo(fase.segundos)}`} />
-          {depois ? <Texto variante="pequeno" numerico>{depois}</Texto> : null}
+          {depois ? <Texto numerico>{depois}</Texto> : null}
         </>
       ) : null}
       <View style={estilos.acoes}>

@@ -12,6 +12,7 @@ import { valoresVisiveis, type ValoresVisiveis } from '../dominio/exibicaoDosVal
 import { dataParaTela, inteiroComMilhar } from '../dominio/formatos';
 import { nomeDaRefeicao, refeicaoComItens, refeicaoMarcada } from '../dominio/marcacaoDaDieta';
 import { telaLargaDoAluno } from '../dominio/telaLargaDoAluno';
+import { textoSemMarcas } from '../dominio/textoFormatado';
 import { duasColunasCom } from '../dominio/grade';
 import { kcalDaAba, letraDoMarcador, tituloDaOpcao } from '../dominio/opcoesDaRefeicao';
 import { textoDosDiasCurtos, variacaoDoDia, variacaoMostrada } from '../dominio/variacoesDaDieta';
@@ -47,6 +48,7 @@ import { useMarcacaoNaTela, type FonteDaMarcacao, type MarcacaoNaTela } from './
 import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
 import { ModoDePreparo } from './ModoDePreparo';
 import { ObservacoesDaDieta, OrientacaoDaDieta } from './OrientacoesEObservacoesDaDieta';
+import { ComecoDoRecado, RecadoDoTreinador } from './RecadoDoTreinador';
 import { useDiaDeHojeEmBrasilia } from './useDiaDeHoje';
 import type { DietaSalva } from './useDietaDoAluno';
 
@@ -206,13 +208,13 @@ function CorpoDaDieta({
   // Orientações e observações recolhíveis: fechadas no celular (logo abaixo do plano), abertas no PC (embaixo das refeições).
   // Lado a lado (PC), só a aberta estica até a altura da linha; a recolhida fica com a altura própria (Gustavo, 28/11).
   const orientacoes = (recolhido: boolean, esticar = false) => (c.orientacoes.length ? (
-    <Cartao key="orientacoes" titulo="Orientações" recolhivel recolhido={recolhido} style={esticar && abertos.orientacoes ? estilos.esticado : undefined}>
+    <Cartao key="orientacoes" titulo="Orientações" recolhivel recolhido={recolhido} resumoFechado={<ComecoDoRecado texto={textoSemMarcas(c.orientacoes.map((o) => [o.titulo, o.texto].filter(Boolean).join(': ')).join('\n'))} />} style={esticar && abertos.orientacoes ? estilos.esticado : undefined}>
       {esticar ? <AvisaAberto chave="orientacoes" definir={setAbertos} /> : null}
       {c.orientacoes.map((o, i) => <OrientacaoDaDieta key={i} orientacao={o} />)}
     </Cartao>
   ) : null);
   const observacoes = (recolhido: boolean, esticar = false) => (c.observacoes ? (
-    <Cartao key="observacoes" titulo="Observações" recolhivel recolhido={recolhido} style={esticar && abertos.observacoes ? estilos.esticado : undefined}>
+    <Cartao key="observacoes" titulo="Observações" recolhivel recolhido={recolhido} resumoFechado={<ComecoDoRecado texto={textoSemMarcas(c.observacoes)} />} style={esticar && abertos.observacoes ? estilos.esticado : undefined}>
       {esticar ? <AvisaAberto chave="observacoes" definir={setAbertos} /> : null}
       <ObservacoesDaDieta texto={c.observacoes} />
     </Cartao>
@@ -357,14 +359,14 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis, ma
         rodape={totalComRespiro}
         cabecalho={
           // A12 (também na web larga, Gustavo 26/11): o nome da refeição é o título; o horário vem embaixo, com o nome dele.
-          <CabecalhoDeGrupo titulo={nome} resumo={refeicao.horario ? `Horário: ${refeicao.horario}` : undefined} selo={selo} acoes={check} acoesJuntas />
+          <CabecalhoDeGrupo titulo={nome} contagens={refeicao.horario ? <Texto numerico>{`Horário: ${refeicao.horario}`}</Texto> : undefined} selo={selo} acoes={check} acoesJuntas />
         }>
-        {refeicao.observacao ? <Texto numerico variante="suave">{refeicao.observacao}</Texto> : null}
+        <RecadoDoTreinador texto={refeicao.observacao} />
         {/* Opções são alternativas: o aluno escolhe uma, e os itens de opções diferentes não se somam. */}
         {escolha ? (
           <View style={[estilos.escolha, { backgroundColor: cores.superficie3, borderLeftColor: cores.bordaCampo }]}>
             <Texto numerico style={estilos.forte} cor={cores.texto}>{escolha}</Texto>
-            {visiveis.macros ? <Texto variante="pequeno">As opções não se somam: o total do dia conta só {ehRotuloPadrao(refeicao.opcoes[0]?.rotulo ?? 'A') ? 'a opção A' : 'a primeira opção'}.</Texto> : null}
+            {visiveis.macros ? <Texto>As opções não se somam: o total do dia conta só {ehRotuloPadrao(refeicao.opcoes[0]?.rotulo ?? 'A') ? 'a opção A' : 'a primeira opção'}.</Texto> : null}
           </View>
         ) : null}
         {/* As mesmas abas do editor (círculo com a letra, preenchido na aberta, e a kcal ou "vazia" em texto secundário), sem o

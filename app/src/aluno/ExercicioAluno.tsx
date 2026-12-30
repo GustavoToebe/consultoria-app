@@ -52,6 +52,7 @@ import { EquipamentoDoExercicio } from './EquipamentoDoExercicio';
 
 import { useEscolhaDePlacas } from './EscolhaDePlacas';
 import { ESTREITO } from './PartesDaSerie';
+import { RecadoDoTreinador } from './RecadoDoTreinador';
 import { LinhaDaSerie } from './LinhaDaSerie';
 import { BotaoNaPrevia } from './BotaoNaPrevia';
 import { BotaoDaNota, PainelDaNota, type DadosDaNotaDoExercicio } from './NotaDoExercicio';
@@ -274,8 +275,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
   const video = videoValido(e.videoUrl);
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];
-  // No cardio as instruções do treinador ficam à vista, junto dos blocos (não atrás do "Como fazer").
-  const temComoFazer = (!cardio && !!e.observacao) || comoFazer.length > 0 || !!p.demonstracao;
+  // A observação do treinador não mora aqui (30/12): atrás do "Guia" ninguém a via; vai no recado, antes das séries.
+  const temComoFazer = comoFazer.length > 0 || !!p.demonstracao;
   const ultima = cardio ? null : (p.ultimaVez ?? null);
   const anterior = (i: number) => (ultima ? textoDoAnterior(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(e.series[i]), unidade) : null);
   // A escolha de tipo é do aluno: a prévia do treinador leria as preferências DELE.
@@ -318,9 +319,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   if (botaoDaNota) acoes.push({ chave: 'nota', peca: botaoDaNota });
   const painelDaNota = p.nota ? <PainelDaNota nota={p.nota} aberto={notaAberta} aoAbrir={() => setNotaAberta(true)} aoFechar={fecharNota} /> : null;
 
-  const meta = cardio && e.observacao
-    ? <View style={estilos.metaDoCardio}><Texto variante="suave">{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto><Texto numerico style={estilos.observacao}>{e.observacao}</Texto></View>
-    : <Texto variante="suave">{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto>;
+  const meta = <Texto>{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto>;
+  const recado = <RecadoDoTreinador texto={e.observacao} testID="observacao-do-exercicio" />;
   const emBlocos = contaEmBlocos(e);
   const conteudoDoComoFazer = (
     <View style={estilos.comoFazer}>
@@ -328,7 +328,6 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         <DemonstracaoDoExercicio exercicioId={e.exercicioId} nome={e.nome} imagens={p.demonstracao.imagens}
           imagemPropriaEm={p.demonstracao.imagemPropriaEm} papel="ALUNO" largura={240} altura={180} ampliavel />
       ) : null}
-      {e.observacao && !cardio ? <Texto numerico style={estilos.observacao}>{e.observacao}</Texto> : null}
       {comoFazer.map((t) => <Texto key={t} numerico>{t}</Texto>)}
     </View>
   );
@@ -557,6 +556,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
               {/* Com o histórico aberto na 3ª coluna, o botão que abria a folha sairia repetido. */}
               {terceira && historico ? null : p.acaoHistorico}
             </View>
+            {recado}
             {/* A nota mora ao lado do Descanso também aqui; o campo abre logo abaixo dos dois. */}
             {p.acaoDescanso || botaoDaNota ? secao(botaoDaNota ? (p.acaoDescanso ? 'Descanso e nota' : 'Nota') : 'Descanso', (
               <View style={estilos.descansoENota}>
@@ -589,6 +589,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   return (
     <View style={estilos.exercicio}>
       {meta}
+      {recado}
       {acoes.length ? (
         <View style={estilos.acoes}>
           {acoes.map((a) => <View key={a.chave} style={estilos.acao}>{a.peca}</View>)}
@@ -618,8 +619,6 @@ const estilos = StyleSheet.create({
   acao: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   comoFazer: { gap: espaco(1.5) },
   descansoENota: { gap: espaco(1) },
-  observacao: { fontStyle: 'italic' },
-  metaDoCardio: { gap: espaco(0.5) },
   series: { gap: espaco(1.5) },
   secao: { gap: espaco(1.5) },
   meta: { flexShrink: 1, minWidth: 0 },

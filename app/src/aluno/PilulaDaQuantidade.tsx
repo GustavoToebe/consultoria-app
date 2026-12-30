@@ -23,5 +23,5 @@ export function PilulaDaQuantidade({ numero, resto, cor, borda = cor, fundo, rot
 const estilos = StyleSheet.create({
   pilula: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(0.5), borderWidth: 1, borderRadius: 10, paddingVertical: espaco(0.75), paddingHorizontal: espaco(1.5), flexShrink: 0, maxWidth: '50%' },
   numero: { fontFamily: fontes.negrito, fontSize: 18, lineHeight: 22 },
-  resto: { fontFamily: fontes.negrito, fontSize: 14, lineHeight: 18, flexShrink: 1 },
+  resto: { fontFamily: fontes.negrito, fontSize: 15, lineHeight: 20, flexShrink: 1 },
 });
