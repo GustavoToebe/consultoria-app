@@ -39,6 +39,8 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
             "/agenda/eventos/{id}",
+            // Google Agenda: só age sobre divergência da conexão de quem está logado; o compromisso ou retorno é lido pelo responsável.
+            "/agenda/google/mudancas/{itemId}/manter",
             // Reserva online: o link é de quem está logado; não há aluno.
             "/agenda/reservas/links/{id}", "/agenda/reservas/links/{id}/revogar",
             // Posts: o rascunho é da consultoria inteira, como o mural; o id é do post, não de aluno.

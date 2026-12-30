@@ -250,6 +250,7 @@ public class EventoAgendaService {
     public EventoResponse alterar(UUID dono, UUID id, EventoRequest r, EscopoDaSerie escopo, LocalDate ocorrencia) {
         travar();
         EventoAgenda e = buscar(dono, id);
+        exigirEditavel(e);
         exigirVersao(e, r.versao());
         Conteudo c = conteudo(r);
         EventoAgenda resultado = e;
@@ -306,6 +307,7 @@ public class EventoAgendaService {
     @Transactional
     public void excluir(UUID dono, UUID id, Long versao, EscopoDaSerie escopo, LocalDate ocorrencia) {
         EventoAgenda e = buscar(dono, id);
+        exigirEditavel(e);
         exigirVersao(e, versao);
         if (!e.repete()) {
             exigirEstaOcorrencia(escopo);
@@ -711,6 +713,13 @@ public class EventoAgendaService {
 
     private EventoAgenda buscar(UUID dono, UUID id) {
         return eventos.findByIdAndDonoId(id, dono).orElseThrow(() -> new NaoEncontradoException("Evento não encontrado."));
+    }
+
+    /** Cópia de um evento do Google que o app não representa: só o Google edita. */
+    private static void exigirEditavel(EventoAgenda e) {
+        if (e.somenteGoogle()) {
+            throw new ConflictException("Este evento vem do Google Agenda. Edite no Google.", "EVENTO_SO_NO_GOOGLE");
+        }
     }
 
     private static void exigirVersao(EventoAgenda e, Long versao) {

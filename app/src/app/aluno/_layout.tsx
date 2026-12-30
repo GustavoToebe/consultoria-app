@@ -33,6 +33,7 @@ import { ContratosDoAlunoProvider, useContratosDoAluno } from '../../aluno/contr
 import { TelaDeContratoPendente } from '../../aluno/contratos/TelaDeContratoPendente';
 import { situacaoDaTrava } from '../../dominio/travaDoContrato';
 import { SincronizarPush } from '../../aluno/push/SincronizarPush';
+import { SincronizarAcademia } from '../../aluno/SincronizarAcademia';
 import { TreinoDeOutroDia } from '../../aluno/barra/TreinoDeOutroDia';
 import { BarraDoTreinoEmAndamento } from '../../aluno/barra/BarraDoTreinoEmAndamento';
 import { SinalDeOcupado } from '../../aluno/barra/SinalDeOcupado';
@@ -137,6 +138,7 @@ function LayoutAlunoCompleto() {
                     {/* Contratos para assinar: só em memória, com a chave ligada e online (Início, ponto e Conta). */}
                     <ContratosDoAlunoProvider>
                       <SincronizarPush usuarioId={usuario.id} />
+                      <SincronizarAcademia />
                       {/* A carga é kg em todo lugar; só a tela do aluno a mostra e a recebe em lb, se ele escolheu (Preferências). */}
                       <ProvedorDaUnidadeDeCarga>
                         <ProvedorDesktop papel="aluno">

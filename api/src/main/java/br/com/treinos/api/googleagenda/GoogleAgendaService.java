@@ -38,9 +38,10 @@ public class GoogleAgendaService {
     /**
      * {@code REVOGADO} e {@code AGENDA_APAGADA}: parou de sincronizar e a pessoa precisa conectar de novo.
      * {@code DESCONECTANDO}: o Google ainda não confirmou o encerramento. {@code FALHA_NO_ENVIO}: ligada, mas algum
-     * compromisso não chegou ao Google depois de todas as tentativas.
+     * compromisso não chegou ao Google depois de todas as tentativas. {@code NAO_TERMINOU}: pediu para conectar e a
+     * autorização venceu sem uso, foi recusada ou não foi concluída.
      */
-    public enum Situacao { DESCONECTADA, CONECTADA, DESCONECTANDO, FALHA_NO_ENVIO, REVOGADO, AGENDA_APAGADA }
+    public enum Situacao { DESCONECTADA, CONECTADA, DESCONECTANDO, FALHA_NO_ENVIO, REVOGADO, AGENDA_APAGADA, NAO_TERMINOU }
 
     private final GoogleAgendaRepositorio repositorio;
     private final GoogleCliente google;
@@ -73,12 +74,16 @@ public class GoogleAgendaService {
             }
             return c.erro() == null ? Situacao.CONECTADA : Situacao.valueOf(c.erro());
         }
-        return c.erro() == null || c.encerrando() ? Situacao.DESCONECTADA : Situacao.valueOf(c.erro());
+        if (c.encerrando() || (c.erro() == null && c.autorizando())) {
+            return Situacao.DESCONECTADA;
+        }
+        // A linha só nasce no pedido de autorização: sem token nem erro, ele não terminou.
+        return c.erro() == null ? Situacao.NAO_TERMINOU : Situacao.valueOf(c.erro());
     }
 
     /** O endereço da tela de consentimento do Google, com o "state" deste pedido. */
     public String autorizar(UUID consultoriaId, UUID usuarioId) {
-        repositorio.doUsuario(consultoriaId, usuarioId).ifPresent(GoogleAgendaService::exigirSemToken);
+        repositorio.doUsuario(consultoriaId, usuarioId).ifPresent(this::exigirSemToken);
         String estado = OpaqueTokenGenerator.gerar();
         repositorio.iniciar(consultoriaId, usuarioId, OpaqueTokenGenerator.hash(estado),
                 Instant.now().plus(VALIDADE_DO_ESTADO));
@@ -89,21 +94,22 @@ public class GoogleAgendaService {
 
     public Situacao conectar(UUID consultoriaId, UUID usuarioId, String codigo, String estado) {
         if (!repositorio.consumirEstado(consultoriaId, usuarioId, OpaqueTokenGenerator.hash(estado))) {
-            throw new GoogleAgendaException(HttpStatus.UNPROCESSABLE_CONTENT,
+            throw erro(consultoriaId, usuarioId, HttpStatus.UNPROCESSABLE_CONTENT,
                     "Este pedido de conexão venceu ou já foi usado. Toque em Conectar de novo.", "GOOGLE_AGENDA_PEDIDO_VENCIDO");
         }
-        Conexao atual = repositorio.doUsuario(consultoriaId, usuarioId).orElseThrow(GoogleAgendaService::recusado);
+        Conexao atual = repositorio.doUsuario(consultoriaId, usuarioId)
+                .orElseThrow(() -> recusado(consultoriaId, usuarioId));
         exigirSemToken(atual);
         Concessao concessao;
         try {
             concessao = google.trocarCodigo(codigo, enderecoDeRetorno);
         } catch (GoogleCliente.Falha e) {
-            throw recusado();
+            throw recusado(consultoriaId, usuarioId);
         }
         if (concessao.tokenDeRenovacao().isEmpty() || !concessao.escopos().contains(GoogleCliente.ESCOPO)) {
             revogarSemFalhar(concessao.tokenDeRenovacao().isEmpty() ? concessao.tokenDeAcesso()
                     : concessao.tokenDeRenovacao());
-            throw new GoogleAgendaException(HttpStatus.UNPROCESSABLE_CONTENT,
+            throw erro(consultoriaId, usuarioId, HttpStatus.UNPROCESSABLE_CONTENT,
                     "Falta a permissão de agenda. Conecte de novo e deixe marcada a opção pedida pelo Google.",
                     "GOOGLE_AGENDA_SEM_PERMISSAO");
         }
@@ -115,15 +121,25 @@ public class GoogleAgendaService {
                 agendaId = google.criarAgenda(concessao.tokenDeAcesso(), NOME_DA_AGENDA);
                 criada = true;
             }
+        } catch (GoogleCliente.ContaRecusada e) {
+            revogarSemFalhar(concessao.tokenDeRenovacao());
+            throw erro(consultoriaId, usuarioId, HttpStatus.UNPROCESSABLE_CONTENT,
+                    "O Google não deixa esta conta usar a agenda. Contas de empresa ou escola podem bloquear: conecte uma "
+                            + "conta pessoal do Google.", "GOOGLE_AGENDA_CONTA_RECUSADA");
         } catch (GoogleCliente.Falha e) {
             revogarSemFalhar(concessao.tokenDeRenovacao());
-            throw recusado();
+            throw recusado(consultoriaId, usuarioId);
         }
         String cifrado = cifra.cifrar(consultoriaId, concessao.tokenDeRenovacao());
         String agenda = agendaId;
+        boolean nova = criada;
         boolean ligou = Boolean.TRUE.equals(transacao.execute(s -> {
             if (!repositorio.conectar(consultoriaId, atual.id(), cifrado, agenda)) {
                 return false;
+            }
+            if (nova) {
+                repositorio.esquecerAgenda(consultoriaId, atual.id());
+                repositorio.destravarEventos(consultoriaId, usuarioId);
             }
             repositorio.enfileirarFuturos(consultoriaId, atual.id());
             auditoria.registrarEvento("GOOGLE_AGENDA_CONECTADA", "GOOGLE_AGENDA", atual.id(), "Conectou o Google Agenda.");
@@ -138,7 +154,7 @@ public class GoogleAgendaService {
                     LOG.warn("Google Agenda sobrando não apagada ({}).", e.getMessage());
                 }
             }
-            throw emUso();
+            throw emUso(consultoriaId, usuarioId);
         }
         return Situacao.CONECTADA;
     }
@@ -153,7 +169,10 @@ public class GoogleAgendaService {
             return;
         }
         if (c.tokenCifrado() == null) {
-            repositorio.remover(consultoriaId, c.id(), null);
+            transacao.executeWithoutResult(s -> {
+                repositorio.destravarEventos(consultoriaId, usuarioId);
+                repositorio.remover(consultoriaId, c.id(), null);
+            });
             return;
         }
         transacao.executeWithoutResult(s -> {
@@ -210,21 +229,28 @@ public class GoogleAgendaService {
     }
 
     /** Token guardado (ligado ou ainda encerrando): conectar por cima perderia o token e a agenda antigos. */
-    private static void exigirSemToken(Conexao c) {
+    private void exigirSemToken(Conexao c) {
         if (c.tokenCifrado() != null) {
-            throw emUso();
+            throw emUso(c.consultoriaId(), c.usuarioId());
         }
     }
 
-    private static GoogleAgendaException emUso() {
-        return new GoogleAgendaException(HttpStatus.CONFLICT,
+    private GoogleAgendaException emUso(UUID consultoriaId, UUID usuarioId) {
+        return erro(consultoriaId, usuarioId, HttpStatus.CONFLICT,
                 "Já há uma conta do Google ligada ou ainda sendo desligada. Desconecte, aguarde terminar e tente de novo.",
                 "GOOGLE_AGENDA_EM_USO");
     }
 
-    private static GoogleAgendaException recusado() {
-        return new GoogleAgendaException(HttpStatus.UNPROCESSABLE_CONTENT,
+    private GoogleAgendaException recusado(UUID consultoriaId, UUID usuarioId) {
+        return erro(consultoriaId, usuarioId, HttpStatus.UNPROCESSABLE_CONTENT,
                 "O Google não confirmou a conexão. Tente conectar de novo.", "GOOGLE_AGENDA_RECUSADO");
+    }
+
+    /** A recusa com o código curto do registro, para a pessoa mandar ao suporte. */
+    private GoogleAgendaException erro(UUID consultoriaId, UUID usuarioId, HttpStatus status, String mensagem,
+                                       String codigo) {
+        return new GoogleAgendaException(status, mensagem, codigo,
+                repositorio.registrarErro(consultoriaId, usuarioId, codigo.replace("GOOGLE_AGENDA_", "")));
     }
 
     private static String codificar(String valor) {

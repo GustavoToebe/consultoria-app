@@ -3,14 +3,14 @@ import { type TextInput, View } from 'react-native';
 
 import { corpoDosArquivos } from '../../api/exames';
 import type { Categoria, Contas, EscopoDoLancamento, FormaDoLancamento, LancamentoResponse, Repeticao, SituacaoDeLancamento, TipoDeLancamento } from '../../api/financeiroTipos';
-import { alterarLancamento, anexarComprovante, criarLancamento, excluirLancamento, removerComprovante } from '../../api/rotas';
+import { alterarLancamento, anexarComprovante, criarLancamento, desfazerPagamentoDoLancamento, excluirLancamento, removerComprovante } from '../../api/rotas';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import {
-  categoriaNova, categoriasDoTipo, corpoDoLancamento, dataAoTrocarSituacao, errosDoLancamento, FORMAS_DO_LANCAMENTO, mexeNasProximas, PARA_QUEM_MAXIMO,
-  PARCELAS_MAXIMO, PARCELAS_MINIMO, pedidoDoEnvio, podeFicarAPagar, repeticaoParaTela, ROTULO_DO_GRUPO, situacaoParaTela, type FormularioDoLancamento, type Pedido,
+  categoriaNova, categoriasDoTipo, corpoDoLancamento, criadosComAtraso, dataAoTrocarSituacao, errosDoLancamento, FORMAS_DO_LANCAMENTO, mexeNasProximas, PARA_QUEM_MAXIMO,
+  PARCELAS_MAXIMO, PARCELAS_MINIMO, pedidoDoEnvio, podeDesfazerPagamento, podeFicarAPagar, repeticaoParaTela, ROTULO_DO_GRUPO, situacaoParaTela, type FormularioDoLancamento, type Pedido,
 } from '../../dominio/movimentacoes';
 import { novoUid } from '../../dominio/uid';
 import { espaco } from '../../tema/tokens';
@@ -94,11 +94,13 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
   const [comprovante, setComprovante] = useState<MudancaDoComprovante>(null);
   const [detalhes, setDetalhes] = useState(false);
   const [tentou, setTentou] = useState(false);
-  const [enviando, setEnviando] = useState<'salvar' | 'incluir' | 'excluir' | null>(null);
+  const [enviando, setEnviando] = useState<'salvar' | 'incluir' | 'excluir' | 'desfazer' | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   const [erroDoComprovante, setErroDoComprovante] = useState<string | null>(null);
   const [perguntando, setPerguntando] = useState<'salvar' | 'excluir' | null>(null);
   const [escopo, setEscopo] = useState<EscopoDoLancamento>('SO_ESTA');
+  // Repetição com início antigo: o aviso de quantos vão nascer e qual dos dois botões o abriu.
+  const [atraso, setAtraso] = useState<{ qual: 'salvar' | 'incluir'; total: number; atrasados: number } | null>(null);
   // Fica no rodapé da folha até a pessoa começar o próximo; o aviso de rodapé sumiria em 4 segundos.
   const [registrado, setRegistrado] = useState<string | null>(null);
   const pedido = useRef<Pedido | null>(null);
@@ -222,7 +224,18 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
       setPerguntando('salvar');
       return;
     }
+    const antigos = !gravado && data ? criadosComAtraso({ ...formulario, data }, hoje) : null;
+    if (antigos) {
+      setErro(null);
+      setAtraso({ qual, ...antigos });
+      return;
+    }
     enviar(qual, 'SO_ESTA');
+  };
+  const confirmarAtraso = () => {
+    if (!atraso) return;
+    setAtraso(null);
+    enviar(atraso.qual, 'SO_ESTA');
   };
   const excluir = () => {
     if (!gravado || ocupado.current) return;
@@ -231,6 +244,14 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
     setErro(null);
     const alcance = gravado.repeticao && gravado.situacao === 'A_PAGAR' ? escopo : undefined;
     excluirLancamento(gravado.id, gravado.versao, alcance).then(() => terminar(alcance === 'ESTA_E_PROXIMAS' ? 'Lançamentos excluídos.' : 'Lançamento excluído.'), falhar);
+  };
+
+  const desfazer = () => {
+    if (!gravado || ocupado.current) return;
+    ocupado.current = true;
+    setEnviando('desfazer');
+    setErro(null);
+    desfazerPagamentoDoLancamento(gravado.id, gravado.versao).then(() => terminar('Pagamento desfeito. O lançamento voltou a ficar a pagar.'), falhar);
   };
 
   const doTipo = categoriasDoTipo(f.tipo, categorias, f.categoriaId);
@@ -299,6 +320,11 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
               <Campo ref={refParcelas} rotulo="Parcelas" valor={f.parcelas} aoMudar={(t) => mudar({ parcelas: t.replace(/\D/g, '') })} keyboardType="number-pad" inputMode="numeric" maxLength={2}
                 numerico ajuda={`De ${PARCELAS_MINIMO} a ${PARCELAS_MAXIMO}, uma por mês. O valor acima é o de cada uma.`} erro={erros.parcelas} />
             ) : null}
+            {gravado && podeDesfazerPagamento(gravado) && !alterado ? (
+              <View style={{ alignItems: 'flex-start' }}>
+                <Botao rotulo="Desfazer pagamento" tipo="secundario" aoTocar={desfazer} desabilitado={parado} carregando={enviando === 'desfazer'} />
+              </View>
+            ) : null}
             <SecaoRecolhivel titulo="Mais detalhes" resumo="Para quem, forma, observação e comprovante" aberta={detalhes} aoMudar={setDetalhes} seta="na-borda">
               <View style={{ gap: espaco(1.5) }}>
                 <CamposEmLinha minimo={210}>
@@ -325,8 +351,11 @@ function Formulario({ lancamento, contas, categorias, aoFechar, aoMudar }: Props
         rotuloConfirmar="Salvar" rotuloCancelar="Voltar" carregando={enviando === 'salvar'} aoConfirmar={() => enviar('salvar', escopo)} aoCancelar={() => setPerguntando(null)}>
         <Escolha rotulo="Vale para" opcoes={ESCOPOS} valor={escopo} aoMudar={setEscopo} />
       </PainelConfirmacao>
+      <PainelConfirmacao visivel={atraso !== null} titulo="Criar lançamentos atrasados?"
+        mensagem={atraso ? `A data é antiga: serão criados ${atraso.total} lançamentos, ${atraso.atrasados} ${atraso.atrasados === 1 ? 'deles já atrasado' : 'deles já atrasados'}.` : undefined}
+        rotuloConfirmar="Criar lançamentos" rotuloCancelar="Voltar" aoConfirmar={confirmarAtraso} aoCancelar={() => setAtraso(null)} />
       <PainelConfirmacao visivel={perguntando === 'excluir'} titulo="Excluir este lançamento?"
-        mensagem={repete && jaPaga ? 'Só este sai. Para encerrar a repetição, exclua a partir da próxima a pagar. Esta ação não pode ser desfeita.'
+        mensagem={repete && jaPaga ? 'Só este sai. Para encerrar a repetição, exclua a partir da próxima a pagar: abra-a em Movimentações › A pagar, toque em Excluir e escolha “Esta e as próximas”. Esta ação não pode ser desfeita.'
           : repete ? 'O que já foi pago fica. Esta ação não pode ser desfeita.' : 'O lançamento sai do resultado do mês e do saldo da conta. Esta ação não pode ser desfeita.'}
         rotuloConfirmar="Excluir lançamento" rotuloCancelar="Voltar" perigo carregando={enviando === 'excluir'} aoConfirmar={excluir} aoCancelar={() => { setPerguntando(null); setErro(null); }}>
         {repete && !jaPaga ? <Escolha rotulo="Excluir" opcoes={ESCOPOS} valor={escopo} aoMudar={setEscopo} /> : null}

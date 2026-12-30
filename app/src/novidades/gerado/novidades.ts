@@ -20,6 +20,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-agenda-google-ida-e-volta",
+    "data": "2026-12-29",
+    "titulo": "Google Agenda: agora nos dois sentidos",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_LER"
+    ],
+    "status": "rascunho",
+    "link": "/treinador/google-agenda",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que você criar ou mudar na agenda Overtraining do Google volta para o app. Compromisso com aluno mudado lá espera a sua decisão antes de mudar aqui.",
+    "corpo": "- **Criou no Google, apareceu aqui:** escolha a agenda Overtraining ao criar.\n- **Compromisso mudado no Google** não avisa o aluno sozinho: você vê o antes e o depois e escolhe Aplicar no app ou Manter.\n- **Mostrar o título dos meus eventos** vem ligado; desligue para o Google receber só \"Compromisso\".\n- **O ícone do Google** marca o que está nas duas agendas.\n- Nome de aluno, observação e dados de saúde não são enviados.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-agenda-janela-criar",
     "data": "2026-12-29",
     "titulo": "Agenda: criar compromisso e evento ficou mais rápido",
@@ -72,6 +91,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "O sino e o celular avisam quando alguém se inscreve, quando pagam antes do aceite e, às 8h, quantos retornos você tem no dia.",
     "corpo": "- **Interessado novo:** o aviso vai para o responsável; sem responsável, para quem atende interessados.\n- **Pagou antes do aceite:** \"Pagamento recebido, falta aprovar\".\n- **Retornos do dia:** às 8h (Brasília), um resumo com a quantidade.\n- **Sem dados da pessoa:** o aviso não mostra nome, telefone nem respostas.\n- **Para desligar:** em Aparência e preferências, no cartão **Avisos no celular**.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-extrato-e-contas-a-pagar",
+    "data": "2026-12-29",
+    "titulo": "Extrato completo e contas a pagar no Financeiro",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Movimentações, o Extrato junta pagamentos dos alunos, lançamentos, transferências e taxas, com o quanto entrou e saiu. Em A pagar, veja o que está atrasado e marque como paga; o Início avisa.",
+    "corpo": "",
     "prs": []
   },
   {

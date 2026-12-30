@@ -11,6 +11,7 @@ import {
 } from '../../dominio/agendaPresencial';
 import { type FormularioDaRepeticaoDoEvento } from '../../dominio/agendaEvento';
 import { quemRecebe, resumoDasNotificacoes, resumoDoHorario, resumoDoLocal } from '../../dominio/agendaLinhas';
+import { AVISO_NO_COMPROMISSO } from '../../dominio/googleAgenda';
 import { TAMANHO_MAXIMO_LINK } from '../../dominio/links';
 import type { LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { dataDaTela } from '../../dominio/formatos';
@@ -60,6 +61,8 @@ interface Props {
   responsavelEhVoce: boolean;
   comObservacao: boolean;
   hoje: string;
+  /** O local e o link vão para o Google do responsável que conectou a conta (a chave do servidor está ligada). */
+  noGoogle: boolean;
   /** Avisos que não bloqueiam (aluno ocupado, responsável com outro compromisso). */
   avisos: ReactNode;
 }
@@ -87,10 +90,11 @@ export function partesDoCompromisso(p: Props, j: DaJanela): PartesDoFormulario {
   const repeticao = j.comRepeticao ? textoDaRepeticaoDoFormulario(r, form.data, p.hoje) : null;
   const tipo = <Escolha<TipoDeCompromisso> descricao="Tipo" chips compacta={j.arranjo === 'celular'} valor={form.tipo} opcoes={[...OPCOES_DO_TIPO_DE_COMPROMISSO]} aoMudar={(t) => mudar('tipo', t)} />;
 
+  const ajudaDoGoogle = p.noGoogle ? AVISO_NO_COMPROMISSO : undefined;
   const campoLocal = <Campo rotulo="Local (opcional)" rotuloOculto valor={form.local} aoMudar={(t) => mudar('local', t)} erro={erros.local}
-    maxLength={LIMITES_COMPROMISSO.local} placeholder="Local: sala 2, academia, online" onSubmitEditing={j.aoEnviar} />;
+    maxLength={LIMITES_COMPROMISSO.local} placeholder="Local: sala 2, academia, online" ajuda={ajudaDoGoogle} onSubmitEditing={j.aoEnviar} />;
   const campoLink = <Campo rotulo="Link da chamada (opcional)" rotuloOculto valor={form.linkChamada} aoMudar={(t) => mudar('linkChamada', t)} erro={erros.linkChamada}
-    maxLength={TAMANHO_MAXIMO_LINK} placeholder="Link da chamada: https://" autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={j.aoEnviar} />;
+    maxLength={TAMANHO_MAXIMO_LINK} placeholder="Link da chamada: https://" ajuda={ajudaDoGoogle} autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={j.aoEnviar} />;
   const local = resumoDoLocal(form.local, form.linkChamada);
   const linhasDoLocal: LinhaDoFormulario[] = largo ? [
     { chave: 'local', Icone: MapPin, nome: 'Local', valor: null, vazio: '', campos: campoLocal },

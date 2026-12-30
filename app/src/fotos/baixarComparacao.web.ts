@@ -1,4 +1,4 @@
-/** Web: baixa o JPEG ou o ZIP pelo navegador. O blob já veio da API; não há outro fetch. */
+/** Web: baixa o JPEG, o PNG ou o ZIP pelo navegador. O blob já veio da API; não há outro fetch. */
 export async function baixarComparacao(blob: Blob, nome: string): Promise<void> {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

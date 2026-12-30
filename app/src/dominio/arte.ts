@@ -33,12 +33,17 @@ export type ElementoDaArte =
   /** A foto `indice` inteira (girada, sem zoom nem centro) cobrindo o lugar, desfocada e escurecida: é fundo. */
   | { tipo: 'desfoque'; lugar: Retangulo; indice: number }
   | { tipo: 'logo'; lugar: Retangulo; alinhar?: Alinhamento }
+  /**
+   * Linha pelos pontos (contados do canto do `lugar`), com pontas e cantos redondos; com `cheio`, fecha e preenche. Os pontos podem
+   * passar do lugar e da arte.
+   */
+  | { tipo: 'traco'; lugar: Retangulo; pontos: { x: number; y: number }[]; cor: string; espessura: number; cheio: boolean; brilho?: BrilhoDaArte }
   | TextoDaArte;
 
 export type Alinhamento = 'ESQUERDA' | 'DIREITA';
 
 /**
- * Brilho em volta das letras: `camadas` contornos da cor, um sobre o outro, cada um com a `opacidade` em %; o mais largo passa
+ * Brilho em volta das letras ou de um traço: `camadas` contornos da cor, um sobre o outro, cada um com a `opacidade` em %; o mais largo passa
  * `raio` px do desenho da letra. Sem desfoque: a tela e o arquivo fazem a mesma conta.
  */
 export interface BrilhoDaArte { cor: string; raio: number; camadas: number; opacidade: number }

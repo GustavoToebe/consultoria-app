@@ -5,7 +5,8 @@ import java.util.List;
 /**
  * O texto sugerido de cada modelo e a ordem fixa das variáveis (C17): é o que a tela mostra para o treinador cadastrar o modelo
  * no gerenciador da Meta. A API só envia o nome do modelo e estas variáveis, na ordem; o texto final é o que a Meta aprovou.
- * Lembrete: as mesmas frases do e-mail ({@code TextoDoLembrete}). Compromisso: sem horário nem local, como o push.
+ * Lembrete: as frases do e-mail ({@code TextoDoLembrete}); o de antes do vencimento ganha uma frase no fim, porque a Meta
+ * recusa modelo que termina em variável. Compromisso: sem horário nem local, como o push.
  */
 final class ModelosDeTexto {
 
@@ -19,7 +20,7 @@ final class ModelosDeTexto {
     static String sugerido(TipoDeAviso tipo) {
         String inicio = "Olá, {{1}}. A mensalidade de {{2}} no valor de {{3}} ";
         return switch (tipo) {
-            case ANTES -> inicio + "vence em {{4}}.";
+            case ANTES -> inicio + "vence em {{4}}. Se você já pagou, desconsidere esta mensagem.";
             case NO_DIA -> inicio + "vence hoje ({{4}}).";
             case DEPOIS -> inicio + "venceu em {{4}} e ainda está em aberto. Se você já pagou, desconsidere esta mensagem.";
             case COMPROMISSO_NOVO -> "Seu compromisso com a {{1}} foi marcado. Abra o app para ver.";

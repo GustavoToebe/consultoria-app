@@ -25,7 +25,7 @@ import { useAnotarAquecimento } from '../../../../aluno/useAnotarAquecimento';
 import { useSairDaExecucao } from '../../../../aluno/useSairDaExecucao';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
-import { useAluno, usePlacasDoExercicio } from '../../../../offline/AlunoProvider';
+import { useAluno, useAparelhosDoAluno, usePlacasDoExercicio } from '../../../../offline/AlunoProvider';
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
 import type { ExercicioPlano } from '../../../../api/tipos';
 import { placasDaSugestao, pesoEfetivoDaPlaca, textoDasPlacas } from '../../../../dominio/cargaEmPlacas';
@@ -56,6 +56,8 @@ import { Tela } from '../../../../ui/Tela';
 import { Texto } from '../../../../ui/Texto';
 import { useTema } from '../../../../tema/TemaProvider';
 import { cargasPossiveisDoExercicio } from '../../../../dominio/cargasPossiveis';
+import { maquinaDoExercicio } from '../../../../dominio/aparelho';
+import { kgDasPlacas } from '../../../../dominio/pilhaDaMaquina';
 
 import { useComecarTreino } from '../../../../aluno/barra/useComecarTreino';
 import { useSalvarSozinho } from '../../../../aluno/useSalvarSozinho';
@@ -391,17 +393,21 @@ function PublicaSerieEmFoco({ exercicio, sessaoUid, data, dia }: { exercicio: Ex
   const placas = usePlacasDoExercicio(exercicio.exercicioId);
   const emPlacas = exercicioPodeEmPlacas(exercicio) && placas.emPlacas;
   const { preferencias } = useTema();
-  const chave = JSON.stringify(serieEmFocoDaTela({ exercicio, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg: placas.pesoDaPlacaKg, preferencias }));
+  const { aparelhos } = useAparelhosDoAluno();
+  const daMaquina = exercicio.exercicioId ? maquinaDoExercicio(aparelhos, exercicio.exercicioId)?.pesos : null;
+  const chave = JSON.stringify(serieEmFocoDaTela({ exercicio, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg: placas.pesoDaPlacaKg, preferencias, placasKg: kgDasPlacas(daMaquina, unidade) }));
   useEffect(() => {
     publicar?.(JSON.parse(chave) as SerieEmFoco | null);
   }, [chave, publicar]);
   return null;
 }
 
-function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg, preferencias }: {
+function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg, preferencias, placasKg }: {
   exercicio: ExercicioPlano; sessaoUid: string; data: string; dia: ReturnType<typeof useSessaoDoDia>; unidade: UnidadeDeCarga; emPlacas: boolean; pesoDaPlacaKg: number | null;
   /** A academia do aparelho: a mesma conta da tela do exercício (`ExercicioAluno`). */
   preferencias: Parameters<typeof cargasPossiveisDoExercicio>[0];
+  /** As placas da máquina de pino usada neste exercício. */
+  placasKg: number[];
 }): SerieEmFoco | null {
 
   const indice = indiceDaSerieAtiva(e.series, dia.estaFeita, (x) => ehSerieSomenteGuia(x, e, dia.config.metodologia));
@@ -416,7 +422,7 @@ function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlac
   const cargasDoDia: Record<string, number | null> = {};
   for (const s of e.series) cargasDoDia[s.uid] = cargaQueContaComoReferencia(dia.registroDe(s.uid));
   const calculada = calcularCargasDoExercicio(e, cargaDoDia ?? ultima?.carga ?? null, cargasDoDia, {
-    ...dia.config, ultima, cargaManual: cargaDoDia != null, unidade, cargasPossiveis: cargasPossiveisDoExercicio(preferencias, e, emPlacas),
+    ...dia.config, ultima, cargaManual: cargaDoDia != null, unidade, cargasPossiveis: cargasPossiveisDoExercicio(preferencias, e, emPlacas, placasKg),
   })[indice]!;
   const rascunho = dia.rascunhoDe(e, serie.uid);
   const semCampoDePeso = e.unidade === 'nenhuma' || cargaDeFormaDesconhecida(serie.carga);

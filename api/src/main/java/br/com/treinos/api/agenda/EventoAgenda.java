@@ -83,6 +83,10 @@ public class EventoAgenda {
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm = criadoEm;
 
+    /** Veio do Google com repetição ou duração que o app não representa: aqui só aparece. */
+    @Column(name = "somente_google", nullable = false)
+    private boolean somenteGoogle;
+
     @Version
     private Long versao;
 
@@ -109,6 +113,9 @@ public class EventoAgenda {
     public List<Integer> getLembretesMinutos() { return lembretesMinutos; }
     public boolean isDiaInteiro() { return horaInicio == null; }
     public boolean repete() { return recorrencia != TipoDeRecorrencia.NENHUMA; }
+    Instant atualizadoEm() { return atualizadoEm; }
+    boolean somenteGoogle() { return somenteGoogle; }
+    void travarNaOrigem() { this.somenteGoogle = true; }
 
     /** A regra de repetição como a classe pura a entende. */
     RecorrenciaDeEvento.Regra regra() {
