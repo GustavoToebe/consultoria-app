@@ -43,9 +43,11 @@ public class PrivacidadeDasConversas {
     private final VinculoDasConversas vinculo;
     private final FilaDasConversas fila;
     private final JsonMapper json;
+    private final AnexosDasMensagens anexos;
 
     PrivacidadeDasConversas(ConversaRepository conversas, MensagemRepository mensagens, CifraDasConversas cifra,
-                            VinculoDasConversas vinculo, FilaDasConversas fila, JsonMapper json) {
+                            VinculoDasConversas vinculo, FilaDasConversas fila, JsonMapper json, AnexosDasMensagens anexos) {
+        this.anexos = anexos;
         this.fila = fila;
         this.json = json;
         this.vinculo = vinculo;
@@ -55,7 +57,8 @@ public class PrivacidadeDasConversas {
     }
 
     /**
-     * Na anonimização, antes de apagar o telefone e a inscrição (é por eles que se acha). As mensagens vão junto pelo banco. Lado
+     * Na anonimização, antes de apagar o telefone e a inscrição (é por eles que se acha). As mensagens vão junto pelo banco, e a
+     * linha de cada arquivo fica sem mensagem até o {@link MidiaDaFila} tirar o objeto do bucket. Lado
      * conservador: apaga também a sem aluno com o mesmo telefone, mesmo ligada à inscrição de outra pessoa com esse número.
      */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -125,11 +128,23 @@ public class PrivacidadeDasConversas {
         if (visiveis.isEmpty()) {
             return new Exportadas(List.of(), retidas);
         }
-        return new Exportadas(mensagens.findByConversaIdInOrderByEnviadaEmAsc(visiveis.keySet(), Limit.of(limite)).stream().map(m -> {
+        List<Mensagem> achadasMensagens = mensagens.findByConversaIdInOrderByEnviadaEmAsc(visiveis.keySet(), Limit.of(limite));
+        Map<UUID, AnexosDasMensagens.Midia> arquivos = anexos.de(achadasMensagens);
+        return new Exportadas(achadasMensagens.stream().map(m -> {
             Conversa c = visiveis.get(m.getConversaId());
             return new MensagemDoWhatsAppExportada(c.getContatoTelefone(), m.getOrigem() != Origem.CONTATO, m.getTipo(),
-                    cifra.decifrar(c.getConsultoriaId(), m.getTextoCifrado()), m.getEnviadaEm(), m.getEditadaEm(), m.getApagadaEm());
+                    comArquivo(cifra.decifrar(c.getConsultoriaId(), m.getTextoCifrado()), arquivos.get(m.getId())), m.getEnviadaEm(),
+                    m.getEditadaEm(), m.getApagadaEm());
         }).toList(), retidas);
+    }
+
+    /** Como nas fotos, o arquivo exportado leva os dados dele, não os bytes. */
+    private static String comArquivo(String texto, AnexosDasMensagens.Midia m) {
+        if (m == null) {
+            return texto;
+        }
+        String arquivo = "[arquivo: " + (m.nome() == null ? "sem nome" : m.nome()) + ", " + m.tipoMime() + ", " + m.bytes() + " bytes]";
+        return texto == null ? arquivo : texto + " " + arquivo;
     }
 
     private List<Conversa> doAluno(UUID alunoId, List<Object[]> inscricoes) {
