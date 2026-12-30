@@ -1,5 +1,5 @@
 import type { PainelAluno, UltimaCarga } from '../api/tipos';
-import type { RegistroLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
+import type { CardioEmAndamento, RegistroLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
 import { referenciaDaChave, type RascunhosDeSerie } from './rascunhoDaSerie';
 import { chaveDoDescarteDoTreino } from './treinoEmAndamento';
 
@@ -23,10 +23,12 @@ export interface AndamentoNoAparelho {
   conclusoes: readonly Pick<RegistroSessaoConcluidaLocal, 'planoVersaoId' | 'sessaoUid' | 'data' | 'concluida' | 'alteradoEm'>[];
   /** O digitado ainda sem registro (28/12): quem está preenchendo também está treinando. */
   rascunhos?: RascunhosDeSerie;
+  /** O cardio com o cronômetro aberto; o do plano conta como treino da sessão dele. */
+  cardio?: Pick<CardioEmAndamento, 'planoVersaoId' | 'sessaoUid' | 'data' | 'comecouEm' | 'timer'> | null;
 }
 
 /** `sessao|data → última marca` do que o aluno fez nesta versão no aparelho (sem as conclusões). */
-function marcasNaVersao(versaoId: string, { registros, inicios, rascunhos = {} }: AndamentoNoAparelho): Map<string, string> {
+function marcasNaVersao(versaoId: string, { registros, inicios, rascunhos = {}, cardio }: AndamentoNoAparelho): Map<string, string> {
   const ultima = new Map<string, string>();
   const anotar = (sessaoUid: string, data: string, instante: string) => {
     const k = `${sessaoUid}|${data}`;
@@ -42,6 +44,7 @@ function marcasNaVersao(versaoId: string, { registros, inicios, rascunhos = {} }
     const ref = referenciaDaChave(chave);
     if (ref?.planoVersaoId === versaoId && r.contexto) anotar(r.contexto.sessaoUid, ref.data, r.em);
   }
+  if (cardio?.planoVersaoId === versaoId && cardio.sessaoUid) anotar(cardio.sessaoUid, cardio.data, new Date(cardio.comecouEm ?? cardio.timer.inicioEm).toISOString());
   for (const [k, instante] of ultima) {
     const [sessaoUid, data] = k.split('|') as [string, string];
     const descarte = inicios[chaveDoDescarteDoTreino(versaoId, sessaoUid, data)];

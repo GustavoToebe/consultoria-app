@@ -181,12 +181,12 @@ export default function ExercicioDaSessao() {
   const perguntarPeloOutro = () => { if (outroTreino) comecar({ sessaoUid: sessao.uid, data }, dia.comecar); };
   /** Primeiro número digitado: o treino começa sozinho. Peso ajustado na guia, com a anotação desligada, não é treino. */
   const digitar = (serieUid: string, mudanca: Parameters<typeof dia.salvarRascunho>[2]) => {
+    // Plano novo já no aparelho: avisa e não guarda o digitado, que nunca seria salvo.
+    if (recusado({ sessaoUid: sessao.uid, data })) return;
     dia.salvarRascunho(e, serieUid, mudanca);
     const serie = e.series.find((s) => s.uid === serieUid);
     const comNumero = mudanca?.carga != null || mudanca?.repeticoes != null || mudanca?.placas != null || !!mudanca?.etapas?.length;
-    if (!comNumero || !serie || (!anotar.ligado && ehSerieSomenteGuia(serie, e, dia.config.metodologia))) return;
-    // Plano novo já no aparelho: avisa na digitação, senão o preenchido não é salvo e ninguém fica sabendo.
-    if (recusado({ sessaoUid: sessao.uid, data }) || outroTreino) return;
+    if (!comNumero || outroTreino || !serie || (!anotar.ligado && ehSerieSomenteGuia(serie, e, dia.config.metodologia))) return;
     if (!mesmoTreino && !sessaoConcluidaDe(conclusao.versaoId, sessao.uid, data)?.concluida) dia.comecar();
   };
   const aoAbrirSerie = (aberta: string | null) => {
@@ -197,6 +197,7 @@ export default function ExercicioDaSessao() {
   };
   const registrarSerie = (serieUid: string, d: Parameters<typeof dia.registrar>[2]) => {
     const jaFeita = !!dia.registroDe(serieUid)?.concluida;
+    if (d.concluida && !jaFeita && recusado({ sessaoUid: sessao.uid, data })) return;
     if (d.concluida && !jaFeita) perguntarPeloOutro();
     const recordes = dia.registrar(e, serieUid, d);
     // Só ao marcar como feita (editar uma série já feita não repete o aviso; a medalha continua na série).

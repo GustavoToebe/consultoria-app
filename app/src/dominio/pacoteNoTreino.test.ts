@@ -123,6 +123,15 @@ describe('podeGravarNoTreino (versão nova já baixada)', () => {
     expect(trocado.treino?.versaoId).toBe('v2');
   });
 
+  it('o cardio do plano com o cronômetro aberto segura a versão e pode ser gravado', () => {
+    const cardio = { planoVersaoId: 'v1', sessaoUid: 's2', data: HOJE, comecouEm: Date.parse(haMinutos(20)), timer: { inicioEm: 0, pausadoEm: null } };
+    const retido = guardar(pacote('v1'), { ...parado, cardio });
+    expect(retido.treino?.versaoId).toBe('v1');
+    expect(podeGravarNoTreino(retido, treino('s2', HOJE))).toBe(true);
+    expect(podeGravarNoTreino(retido, treino('s1', HOJE))).toBe(false);
+    expect(guardar(pacote('v1'), { ...parado, cardio: { ...cardio, planoVersaoId: null } }).treino?.versaoId).toBe('v2');
+  });
+
   it('sem versão nova não há trava', () => {
     expect(podeGravarNoTreino(pacote('v1'), treino('s2', HOJE))).toBe(true);
     expect(podeGravarNoTreino(null, treino('s2', HOJE))).toBe(true);

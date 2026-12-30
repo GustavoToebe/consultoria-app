@@ -142,7 +142,7 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
 
     /** "Copiar e agendar" com "Finalizar": o treino offline na pasta antiga até a nova começar chega depois da liberação. */
     @Test
-    void novaAgendadaSoMarcaDepoisDoDiaEmQueElaComeca() throws Exception {
+    void novaAgendadaMarcaDoDiaEmQueElaComecaEmDiante() throws Exception {
         finalizarHaTresDias();
         String nova = novaPasta("Plano 2", hoje.minusDays(1));
         JsonNode plano = api.post("/alunos/" + alunoId + "/planos-treino", treinador,
@@ -156,7 +156,7 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
                 hoje.plusDays(1));
         assertThat(api.get("/aluno/mobilidade", aluno, 200).get("pastaAtual").asBoolean()).isFalse();
 
-        // Entre a conclusão e o início da nova, e no próprio dia do início: sem marca. Depois dele: marcado.
+        // Entre a conclusão e o início da nova: sem marca. Do dia do início em diante: marcado.
         assertThat(situacoes(enviarTreino(aluno, List.of(
                 serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(2)),
                 serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(1)),
@@ -165,8 +165,8 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
                 item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(2)),
                 item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(1)),
                 item(UUID.randomUUID(), versaoMobilidade, hoje))))).containsExactly("ACEITO", "ACEITO", "ACEITO");
-        assertThat(marcadas("execucao_serie")).isEqualTo(1);
-        assertThat(marcadas("mobilidade_registro")).isEqualTo(1);
+        assertThat(marcadas("execucao_serie")).isEqualTo(2);
+        assertThat(marcadas("mobilidade_registro")).isEqualTo(2);
     }
 
     /** A dieta ativa leva a pasta como a mobilidade: de plano anterior (pasta concluída, outra atual), o app mostra a faixa. */

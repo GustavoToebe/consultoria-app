@@ -33,6 +33,14 @@ describe('formato do pacote salvo no aparelho', () => {
     expect(pacoteNoFormatoAtual(salvo())).toBe(true);
   });
 
+  it('a versão que espera o treino acabar (`retencao`) passa pela mesma conferência', () => {
+    const p = salvo();
+    p.pacote.retencao = { terminar: [], treino: copia(p.pacote.treino) };
+    expect(pacoteNoFormatoAtual(p)).toBe(true);
+    p.pacote.retencao.treino.conteudo.sessoes = 'formato mais novo';
+    expect(pacoteNoFormatoAtual(p)).toBe(false);
+  });
+
   it('aceita `tiposDeCardio` no topo e o pacote antigo sem ele (o app instalado não recusa)', () => {
     const p = salvo();
     expect(pacoteNoFormatoAtual(p)).toBe(true);

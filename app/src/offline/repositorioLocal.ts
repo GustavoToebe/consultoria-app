@@ -562,7 +562,7 @@ export interface RepositorioLocal {
    * cardio) e a conclusão de treino que falhou porque as séries dela tinham sido recusadas. Acha pelo motivo gravado: uma
    * recusa por outro motivo não volta mais. Devolve quantos voltaram.
    */
-  reenviarRecusadosDaPastaConcluida(): Promise<number>;
+  reenviarRecusadosDaPastaConcluida(conclusoesDesde: string): Promise<number>; // conclusão mais velha fica como falha: na fila seria apagada sem aviso
   /** Ao sair da conta: apaga tudo deste usuário no aparelho. Depois disso o repositório não grava mais nada. */
   apagarTudo(): Promise<void>;
   /**
@@ -1515,7 +1515,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
     return this.emFila(async () => (await this.lerJson<Record<string, string>>('iniciosDeTreino', {}))[chave] ?? null);
   }
 
-  reenviarRecusadosDaPastaConcluida(): Promise<number> {
+  reenviarRecusadosDaPastaConcluida(conclusoesDesde: string): Promise<number> {
     return this.emFila(async () => {
       type Item = { situacao: SituacaoLocal; motivo: string | null };
       let n = 0;
@@ -1530,7 +1530,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const treinos = new Set((await this.lerJson<RegistroLocal[]>('registros', []))
         .filter((r) => r.situacao === 'FALHOU' && porPasta(r)).map(chaveDaSessaoConcluida));
       // A conclusão primeiro: se o app fechar no meio, a série ainda marcada como recusada a traz na próxima abertura.
-      await voltar<RegistroSessaoConcluidaLocal>('sessoesConcluidas', (r) => r.motivo === RECUSA_SEM_SERIES && treinos.has(chaveDaSessaoConcluida(r)));
+      await voltar<RegistroSessaoConcluidaLocal>('sessoesConcluidas', (r) => r.motivo === RECUSA_SEM_SERIES && r.data >= conclusoesDesde && treinos.has(chaveDaSessaoConcluida(r)));
       for (const nome of ['registros', 'registrosMobilidade', 'registrosCardio']) await voltar(nome, porPasta);
       return n;
     });

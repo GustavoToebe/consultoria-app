@@ -844,10 +844,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     const salvo = (await repositorio.lerPacote())?.pacote;
     if (!salvo?.retencao) return;
     const { retencao, ...resto } = salvo;
-    const [registros, inicios, conclusoes] = await Promise.all([
-      repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(),
+    const [registros, inicios, conclusoes, cardio] = await Promise.all([
+      repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(), repositorio.lerCardioEmAndamento(),
     ]);
-    const novo = pacoteParaGuardar({ salvo, novo: { ...resto, treino: retencao.treino }, andamento: { registros, inicios, conclusoes, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date(), semFolga });
+    const novo = pacoteParaGuardar({ salvo, novo: { ...resto, treino: retencao.treino }, andamento: { registros, inicios, conclusoes, cardio, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date(), semFolga });
     if (novo.retencao) return;
     await repositorio.salvarPacote(novo);
     setPacote(await repositorio.lerPacote());
@@ -872,10 +872,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     try {
       const recebido = await painelAluno();
       // No meio do treino a versão em uso fica: trocar agora some com as séries já marcadas (`dominio/pacoteNoTreino`).
-      const [salvo, registros, inicios, conclusoes] = await Promise.all([
-        repositorio.lerPacote(), repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(),
+      const [salvo, registros, inicios, conclusoes, cardio] = await Promise.all([
+        repositorio.lerPacote(), repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(), repositorio.lerCardioEmAndamento(),
       ]);
-      const novo = pacoteParaGuardar({ salvo: salvo?.pacote ?? null, novo: recebido, andamento: { registros, inicios, conclusoes, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date() });
+      const novo = pacoteParaGuardar({ salvo: salvo?.pacote ?? null, novo: recebido, andamento: { registros, inicios, conclusoes, cardio, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date() });
       await repositorio.salvarPacote(novo);
       if(novo.atualizacao)await atualizarAtualizacao(novo.atualizacao);
       // Pacote num formato que este app não lê não entra: aqui volta o anterior, e a marca diz para atualizar o app.
@@ -991,9 +991,11 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   useEffect(() => {
     let vivo = true;
     repositorio.descartarFilaRetidaVencida().then(() => repositorio.retomarFilaRetida()).catch(() => undefined)
+      .then(() => descartarConclusoesForaDaJanela())
       // O que ficou como falha por pasta concluída volta para a fila sozinho, só aqui na abertura (D6 revista em 29/12).
-      .then(() => repositorio.reenviarRecusadosDaPastaConcluida()).catch(() => undefined)
-      .then(() => descartarConclusoesForaDaJanela()).then(() => Promise.all([repositorio.lerPacote(), repositorio.listar(), repositorio.lerCargasDeTrabalho(),repositorio.lerAtualizacao(),repositorio.lerMobilidade(),repositorio.listarMobilidade(),repositorio.lerDemonstracoes(),repositorio.listarSessoesConcluidas(),repositorio.lerIniciosDoTreino(),repositorio.listarAgua(),repositorio.listarMarcacoesDaDieta(),repositorio.lerPreferenciaDeMarcacao()])).then(
+      // Depois do descarte, e sem a conclusão fora da janela: nada volta para ser apagado sem aviso.
+      .then(() => repositorio.reenviarRecusadosDaPastaConcluida(inicioDaJanelaDeConclusao(hojeDoCiclo()))).catch(() => undefined)
+      .then(() => Promise.all([repositorio.lerPacote(), repositorio.listar(), repositorio.lerCargasDeTrabalho(),repositorio.lerAtualizacao(),repositorio.lerMobilidade(),repositorio.listarMobilidade(),repositorio.lerDemonstracoes(),repositorio.listarSessoesConcluidas(),repositorio.lerIniciosDoTreino(),repositorio.listarAgua(),repositorio.listarMarcacoesDaDieta(),repositorio.lerPreferenciaDeMarcacao()])).then(
       async (lidos) => [...lidos, await repositorio.lerPacoteRecusado()] as const,
     ).then(
       ([p, r, c, a, m, ml, dem, cl, ini, ag, mc, pf, recusado]) => {

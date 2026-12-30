@@ -1,3 +1,4 @@
+import { ErroApi } from '../../api/cliente';
 import type { DadosCardio, RegistroCardioLocal } from '../../offline/repositorioLocal';
 import { alvoDoAndamento, alvoDoRegistro, type AlvoDoCardio } from './alvoDoCardio';
 import { useFormularioDoCardio, type FormularioDoCardio } from './useFormularioDoCardio';
@@ -36,6 +37,18 @@ it('grava com o id do cronômetro; o guardado sem id ganha um', async () => {
   await salvar(resumo('cron-1'));
   await salvar(resumo());
   expect(mockSalvar.mock.calls.map(([d]) => d.id)).toEqual(['cron-1', 'cron-1', 'id-novo']);
+});
+
+it('a recusa do aparelho mostra a própria mensagem', async () => {
+  mockSalvar.mockRejectedValueOnce(new ErroApi(409, 'PLANO_NOVO', 'Há um plano novo.'));
+  let form!: FormularioDoCardio;
+  function Peca() {
+    form = useFormularioDoCardio(resumo('cron-1'), () => undefined);
+    return null;
+  }
+  await Renderer.act(async () => { Renderer.create(<Peca />); });
+  await Renderer.act(async () => form.salvar());
+  expect(form.falha).toBe('Há um plano novo.');
 });
 
 it('o "Salvou" recebe o registro que o aparelho devolveu, sem aviso por cima', async () => {

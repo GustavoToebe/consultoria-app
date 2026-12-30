@@ -20,8 +20,9 @@ import java.util.UUID;
  * séries ({@code SincronizacaoService}), cardio do plano ({@code CardioService}) e mobilidade ({@code MobilidadeRegistroService}).
  *
  * <p>Marca quando a pasta do plano executado está concluída, <b>não é a atual</b> do aluno e a data do registro é <b>depois do
- * dia-limite</b>: o maior entre o dia da conclusão e o {@code inicio} da pasta atual, quando houver ("Copiar e agendar" com
- * "Finalizar" conclui a origem dias antes de a nova começar). A pasta concluída que ainda é a atual (renovou, mas a nova não
+ * dia-limite</b>: o maior entre o dia da conclusão e a véspera do {@code inicio} da pasta atual, quando houver ("Copiar e
+ * agendar" com "Finalizar" conclui a origem dias antes de a nova começar; no dia em que ela começa o antigo já é o plano
+ * anterior). A pasta concluída que ainda é a atual (renovou, mas a nova não
  * foi publicada) não marca (D5). A decisão é a do primeiro recebimento e fica gravada no registro: reenvio, edição ou outra
  * pasta depois não a mudam.</p>
  *
@@ -70,7 +71,7 @@ public class PlanoAnterior {
             concluidas.remove(atual);
             if (atual != null) {
                 pastas.findById(atual).map(PastaPlano::getInicio).ifPresent(inicio ->
-                        concluidas.replaceAll((id, dia) -> dia.isBefore(inicio) ? inicio : dia));
+                        concluidas.replaceAll((id, dia) -> dia.isBefore(inicio) ? inicio.minusDays(1) : dia));
             }
         }
         return concluidas;

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { iniciarTimer, pausarTimer, retomarTimer, type TimerDoBloco } from '../../dominio/cardio';
 import { ehDoPlano, tempoDoCardio } from '../../dominio/registroDeCardio';
 import { novoUid } from '../../dominio/uid';
+import { ErroApi } from '../../api/cliente';
 import { useAluno } from '../../offline/AlunoProvider';
 import { serieDoCardio } from '../../offline/cardiosDoServidor';
 import type { CardioEmAndamento, RegistroCardioLocal } from '../../offline/repositorioLocal';
@@ -39,7 +40,7 @@ const descrever = (e: CardioEmAndamento) => `${rotuloDoTipo(e.tipo)}, ${tempoDoC
  * porque salvar zera o andamento e a janela continua aberta no "Salvou".
  */
 export function useAcoesDoCardio({ aoMarcar, noExercicio = false, aoFechar, inicial }: Opcoes = {}) {
-  const { cardioEmAndamento: andamento, definirCardioEmAndamento, registros, registrar: registrarSerie } = useAluno();
+  const { cardioEmAndamento: andamento, definirCardioEmAndamento, registros, registrar: registrarSerie, recusaDeComecar } = useAluno();
   const { avisar } = useAviso();
   const [etapa, setEtapa] = useState<EtapaDoCardio | null>(inicial ? { em: 'como', alvo: inicial } : null);
   const [descartando, setDescartando] = useState<string | null>(null);
@@ -53,7 +54,13 @@ export function useAcoesDoCardio({ aoMarcar, noExercicio = false, aoFechar, inic
     gravar({ ...novo, id: novoUid(), timer: iniciarTimer(agora), comecouEm: agora });
     setEtapa({ em: 'durante' });
   };
-  const comecar = (novo: Novo) => (andamento ? setPendente({ novo, atual: descrever(andamento) }) : iniciar(novo));
+  const comecar = (novo: Novo) => {
+    // Plano novo já no aparelho: o cronômetro nem começa (o registro seria recusado no fim).
+    const recusa = ehDoPlano(novo) ? recusaDeComecar(novo.sessaoUid!, novo.data) : null;
+    if (recusa) return avisar(recusa, 'perigo');
+    if (andamento) setPendente({ novo, atual: descrever(andamento) });
+    else iniciar(novo);
+  };
   const mudarTimer = (timer: TimerDoBloco) => { if (andamento) gravar({ ...andamento, timer }); };
   const pausarOuRetomar = () => {
     if (!andamento) return;
@@ -74,7 +81,7 @@ export function useAcoesDoCardio({ aoMarcar, noExercicio = false, aoFechar, inic
     finalizar(parado);
     if (aoMarcar) return aoMarcar();
     const serie = ehDoPlano(andamento) ? serieDoCardio(andamento, registros) : null;
-    if (serie) registrarSerie(serie).catch(() => avisar('O bloco não foi marcado como feito. Salve o cardio para marcar.', 'perigo'));
+    if (serie) registrarSerie(serie).catch((erro) => avisar(erro instanceof ErroApi ? erro.message : 'O bloco não foi marcado como feito. Salve o cardio para marcar.', 'perigo'));
   };
   /** Abre o cronômetro; o que já terminou e parou vai direto ao "Como foi?", sem marcar nem vibrar de novo. */
   const abrir = () => {

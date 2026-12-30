@@ -18,6 +18,7 @@ import type { RegistroCardio } from '../api/tipos';
 import { cardiosLidosDoServidor, cardiosParaDescartar, cardiosParaMoverParaHoje, fundirCardios, serieDoCardio } from './cardiosDoServidor';
 import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosCardio, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
+import { pacoteParaGuardar, podeGravarNoTreino } from '../dominio/pacoteNoTreino';
 import { RECUSA_DE_PASTA_CONCLUIDA, RECUSA_SEM_SERIES } from '../dominio/planoConcluido';
 import { MOTIVO_CARDIO_RECUSADO, MOTIVO_MARCACAO_RECUSADA, MOTIVO_MOBILIDADE_FORA_DO_PLANO, Sincronizador } from './sincronizacao';
 
@@ -3007,22 +3008,47 @@ describe.each(implementacoes)('plano anterior na fila de envio – %s', (_nome, 
     await repo.fechar();
     const reaberto = aparelho('u1');
     // As duas séries, a mobilidade, o cardio e a conclusão de s1; a série de outro motivo e a conclusão de s2 ficam.
-    expect(await reaberto.reenviarRecusadosDaPastaConcluida()).toBe(5);
+    expect(await reaberto.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(5);
     expect((await reaberto.listar()).find((r) => r.serieUid === 'ruim')).toMatchObject({ situacao: 'FALHOU', motivo: OUTRO });
     expect((await reaberto.listarSessoesConcluidas()).map((r) => [r.sessaoUid, r.situacao])).toEqual([['s1', 'LOCAL'], ['s2', 'FALHOU']]);
     const novo = servidor(reaberto, () => null);
     await novo.sync.sincronizar();
     expect(novo.enviados).toEqual(['series', 'series', 'mobilidade', 'conclusoes', 'cardios']);
-    expect(await reaberto.reenviarRecusadosDaPastaConcluida()).toBe(0);
+    expect(await reaberto.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(0);
+  });
+
+  it('versão nova ilegível no meio do treino: não entra, não há retenção e outra sessão grava no dia seguinte', async () => {
+    const repo = criarAparelho()('u1');
+    const painel = (versaoId: string, conteudo: unknown) => ({ ...pacoteLegivel(versaoId), treino: { versaoId, conteudo }, ultimasCargas: {} }) as never;
+    await repo.salvarPacote(painel('v1', { sessoes: [] }));
+    await repo.registrar(serie('a'));
+    const andamento = { registros: await repo.listar(), inicios: {}, conclusoes: [] };
+    const novo = pacoteParaGuardar({ salvo: (await repo.lerPacote())!.pacote, novo: painel('v2', { sessoes: 'formato mais novo' }), andamento, hoje: '2026-10-07', agora: agora() });
+    expect(novo.retencao?.treino?.versaoId).toBe('v2');
+    await repo.salvarPacote(novo);
+    const guardado = (await repo.lerPacote())!.pacote;
+    expect(guardado.treino?.versaoId).toBe('v1');
+    expect(guardado.retencao).toBeUndefined();
+    expect(await repo.lerPacoteRecusado()).toBe(true);
+    expect(podeGravarNoTreino(guardado, { planoVersaoId: 'v1', sessaoUid: 's2', data: '2026-10-08' })).toBe(true);
+  });
+
+  it('conclusão fora da janela não volta para a fila: continua como falha, à vista', async () => {
+    const repo = criarAparelho()('u1');
+    await repo.registrar(serie('a'));
+    await repo.registrarSessaoConcluida(treino('s1'));
+    await servidor(repo, (deposito) => (deposito === 'conclusoes' ? RECUSA_SEM_SERIES : RECUSA_DE_PASTA_CONCLUIDA)).sync.sincronizar();
+    expect(await repo.reenviarRecusadosDaPastaConcluida('2026-12-01')).toBe(1);
+    expect((await repo.listarSessoesConcluidas())[0]).toMatchObject({ situacao: 'FALHOU', motivo: RECUSA_SEM_SERIES });
   });
 
   it('recusado de novo por outro motivo: não volta na abertura seguinte', async () => {
     const repo = criarAparelho()('u1');
     await repo.registrar(serie('a'));
     await servidor(repo, () => RECUSA_DE_PASTA_CONCLUIDA).sync.sincronizar();
-    expect(await repo.reenviarRecusadosDaPastaConcluida()).toBe(1);
+    expect(await repo.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(1);
     await servidor(repo, () => OUTRO).sync.sincronizar();
-    expect(await repo.reenviarRecusadosDaPastaConcluida()).toBe(0);
+    expect(await repo.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(0);
     expect((await repo.listar())[0]).toMatchObject({ situacao: 'FALHOU', motivo: OUTRO });
   });
 });
