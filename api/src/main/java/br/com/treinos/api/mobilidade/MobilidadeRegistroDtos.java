@@ -26,6 +26,7 @@ public final class MobilidadeRegistroDtos {
     }
 
     /** O que o aluno e o treinador leem: só o que foi aceito, sem id nem situação. */
-    public record RegistroMobilidadeFeito(UUID planoVersaoId, UUID secaoUid, UUID itemUid, LocalDate data, boolean feito) {
+    public record RegistroMobilidadeFeito(UUID planoVersaoId, UUID secaoUid, UUID itemUid, LocalDate data, boolean feito,
+                                          boolean planoAnterior) {
     }
 }

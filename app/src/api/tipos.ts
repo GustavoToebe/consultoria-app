@@ -1697,6 +1697,8 @@ export interface DiaDeTreino {
     sessaoUid: string;
     sessao: string;
     planoVersaoId: string;
+    /** Alguma série foi feita no plano antigo que ainda estava no aparelho (`dominio/planoConcluido`). */
+    planoAnterior?: boolean;
     exercicios: { exercicioUid: string; exercicioId: string | null; nome: string; grupoMuscular?: string | null; series: SerieFeita[] }[];
   }[];
 }
@@ -1894,6 +1896,11 @@ export interface PainelAluno {
   configuracao: ConfiguracaoAluno;
   /** Por `exercicioId` do plano: o tipo do cardio. Sem a chave (pacote antigo, exercício sem tipo) o aluno escolhe no resumo. */
   tiposDeCardio?: Record<string, TipoDeCardio>;
+  /**
+   * Só no aparelho, nunca vem da API: há versão nova e `treino` ainda é a anterior, por causa do treino em andamento
+   * (`dominio/pacoteNoTreino`). `terminar` são os `sessao|data` já começados; `treino` é o que entra depois.
+   */
+  retencao?: { terminar: string[]; treino: TreinoAtual };
   geradoEm: string;
 }
 
@@ -1934,6 +1941,8 @@ export interface CardioDoTreinador extends RegistroCardio {
   doPlano: boolean;
   exercicioNome: string | null;
   restrito: boolean;
+  /** Cardio do plano feito no plano antigo que ainda estava no aparelho. */
+  planoAnterior?: boolean;
   /** O que a versão executada pedia; nulo no avulso ou se o bloco não diz tempo nem distância. */
   pedido?: PedidoDoCardio | null;
 }
@@ -2026,6 +2035,8 @@ export interface RegistroMobilidadeFeito {
   itemUid: string;
   data: string;
   feito: boolean;
+  /** Marcado no plano antigo que ainda estava no aparelho. */
+  planoAnterior?: boolean;
 }
 
 /** Uma marcação de água do dia (18/12, `docs/planos/agua-recipientes-18-12.md`): `hora` é instante ISO em UTC, `ml` 1 a 5000. */
@@ -2425,15 +2436,15 @@ export type SituacaoEnvio = 'ACEITO' | 'IGNORADO_ANTIGO' | 'RECUSADO';
 
 export interface LoteResponse {
   /**
-   * `codigo` só numa recusa tratada à parte (`PASTA_CONCLUIDA`, `dominio/planoConcluido`; `SEM_SERIES_MARCADAS` na conclusão
-   * sem série, `dominio/conclusaoComSeries`, definitiva como toda RECUSADO); nas outras é nulo.
+   * `codigo` só numa recusa tratada à parte (`SEM_SERIES_MARCADAS` na conclusão sem série, `dominio/conclusaoComSeries`,
+   * definitiva como toda RECUSADO); nas outras é nulo.
    */
   resultados: { id: string; situacao: SituacaoEnvio; motivo: string | null; codigo?: string | null }[];
 }
 
 /**
  * `GET /aluno/mobilidade`: a versão vigente e a pasta dela (`pastaConcluidaEm` nulo = aberta ou sem pasta; `pastaAtual`),
- * para travar a marcação sem internet pela regra do servidor (`dominio/planoConcluido.travadoPelaConclusao`).
+ * para a tela não oferecer o plano anterior, mesmo sem internet (`dominio/planoConcluido.travadoPelaConclusao`).
  */
 export interface MobilidadeAtual {
   mobilidade: VersaoDetalhe<ConteudoMobilidadeApi>;

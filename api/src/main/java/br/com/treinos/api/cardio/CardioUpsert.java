@@ -35,8 +35,8 @@ class CardioUpsert {
     private static final String INSERIR = """
             insert into registro_cardio (id, consultoria_id, aluno_id, data, tipo, plano_versao_id, sessao_uid, exercicio_uid,
               serie_uid, exercicio_id, duracao_seg, distancia_m, inclinacao, nivel, andares, batimento_medio, calorias, esforco,
-              alterado_no_aparelho_em)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              alterado_no_aparelho_em, plano_anterior)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String ATUALIZAR = """
@@ -65,11 +65,11 @@ class CardioUpsert {
 
     /** @return {@code true} se gravou (novo ou mais recente); {@code false} se o registro recebido era antigo. */
     boolean gravar(UUID consultoriaId, UUID alunoId, CardioDtos.Registro r, String tipo, UUID exercicioId,
-                   LimitesDoCardio.Valores v) {
+                   LimitesDoCardio.Valores v, boolean planoAnterior) {
         return !jdbc.query(r.serieUid() == null ? AVULSO : DO_PLANO, (rs, n) -> rs.getObject(1, UUID.class),
                 r.id(), consultoriaId, alunoId, r.data(), tipo, r.planoVersaoId(), r.sessaoUid(), r.exercicioUid(),
                 r.serieUid(), exercicioId, v.duracaoSeg(), v.distanciaM(), v.inclinacao(), v.nivel(), v.andares(),
-                v.batimentoMedio(), v.calorias(), v.esforco(), Timestamp.from(r.alteradoNoAparelhoEm())).isEmpty();
+                v.batimentoMedio(), v.calorias(), v.esforco(), Timestamp.from(r.alteradoNoAparelhoEm()), planoAnterior).isEmpty();
     }
 
     /** Conta também os removidos: apagar e criar de novo não abre espaço. */

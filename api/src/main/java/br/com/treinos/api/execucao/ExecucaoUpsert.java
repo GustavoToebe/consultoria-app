@@ -45,7 +45,7 @@ class ExecucaoUpsert {
                  String unidade, Integer repeticoes, boolean concluida, String observacao,
                  Instant alteradoNoAparelhoEm, boolean contaNoProgresso, String etapasJson,
                  BigDecimal referenciaCarga, String referenciaOrigem, Integer placas, BigDecimal pesoDaPlacaKg,
-                 CargaExtra cargaExtra, String montagemJson) {
+                 CargaExtra cargaExtra, String montagemJson, boolean planoAnterior) {
     }
 
     // Placas, peso e carga extra entram também no update: editar de kg para placas, ou remover o extra, não pode deixar valor velho.
@@ -54,8 +54,8 @@ class ExecucaoUpsert {
               serie_uid, exercicio_id, serie_trabalho, data, carga, unidade, repeticoes, concluida, observacao,
               alterado_no_aparelho_em, conta_no_progresso, etapas, referencia_carga, referencia_origem, placas,
               peso_da_placa_kg, carga_base_valor, carga_base_unidade, carga_adicional_valor, carga_adicional_unidade,
-              montagem, carga_adicional_anilhas)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), cast(? as jsonb))
+              montagem, carga_adicional_anilhas, plano_anterior)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), cast(? as jsonb), ?)
             on conflict (aluno_id, plano_versao_id, serie_uid, data) do update set
               exercicio_id = excluded.exercicio_id,
               carga = excluded.carga,
@@ -110,7 +110,8 @@ class ExecucaoUpsert {
                 l.cargaExtra() == null ? null : l.cargaExtra().adicional().valor(),
                 l.cargaExtra() == null ? null : l.cargaExtra().adicional().unidade(),
                 l.montagemJson(),
-                l.cargaExtra() == null || l.cargaExtra().anilhas() == null ? null : JSON.writeValueAsString(l.cargaExtra().anilhas()));
+                l.cargaExtra() == null || l.cargaExtra().anilhas() == null ? null : JSON.writeValueAsString(l.cargaExtra().anilhas()),
+                l.planoAnterior());
         return !gravados.isEmpty();
     }
 

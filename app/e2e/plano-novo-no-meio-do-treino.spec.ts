@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { PainelAluno, SessoesConcluidasResponse } from '../src/api/tipos';
-import { fazerSerie, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { abrirSerie, fazerSerie, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
 
 /**
@@ -11,10 +11,10 @@ import { ALUNO, json, sessao, simularApi } from './api-falsa';
 const EXERCICIO = '/aluno/sessao/sx/sxe1?data=2026-10-19';
 const relogio = (page: Page, hora: string) => page.clock.setFixedTime(new Date(`2026-10-19T${hora}:00-03:00`));
 
-async function preparar(page: Page, largura: number) {
+async function preparar(page: Page, largura: number, sessoes = [sessaoFalsa('sx', 'Segunda - Costas', 1, 2)]) {
   await page.setViewportSize({ width: largura, height: 844 });
   await relogio(page, '12:00');
-  const respostas = await sessaoDeAlunoComTreino(page, [sessaoFalsa('sx', 'Segunda - Costas', 1, 2)]);
+  const respostas = await sessaoDeAlunoComTreino(page, sessoes);
   const painel = (respostas['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
   const estado = { publicou: false, baixados: 0, versoesEnviadas: [] as string[] };
   const novo: PainelAluno = {
@@ -70,3 +70,45 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 }
+
+test('com a versão nova já baixada, outro treino da antiga não começa e o começado continua', async ({ page }) => {
+  const { api, estado, antiga } = await preparar(page, 390, [sessaoFalsa('sx', 'Segunda - Costas', 1, 2), sessaoFalsa('sy', 'Quarta - Pernas', 3, 2)]);
+  await page.goto(EXERCICIO);
+  await fazerSerie(page, 1, '40', '8');
+  estado.publicou = true;
+  await expect.poll(() => estado.baixados, { timeout: 15_000 }).toBeGreaterThan(0);
+
+  await page.goto('/aluno/sessao/sy?data=2026-10-19');
+  await page.getByRole('button', { name: 'Começar treino' }).click();
+  await expect(page.getByText('Há um plano novo. Nesta versão dá para terminar só o treino que já estava começado.')).toBeVisible();
+  await expect(page).toHaveURL(/\/aluno\/sessao\/sy\?data=2026-10-19$/);
+
+  await page.goto(EXERCICIO);
+  await fazerSerie(page, 2, '40', '8');
+  await expect.poll(() => estado.versoesEnviadas.length, { timeout: 15_000 }).toBeGreaterThan(1);
+  expect(new Set(estado.versoesEnviadas)).toEqual(new Set([antiga]));
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('com o começado concluído, digitar em outro treino da versão antiga avisa e traz a nova', async ({ page }) => {
+  const { api, estado } = await preparar(page, 390, [sessaoFalsa('sx', 'Segunda - Costas', 1, 2), sessaoFalsa('sy', 'Quarta - Pernas', 3, 2)]);
+  await page.goto(EXERCICIO);
+  await fazerSerie(page, 1, '40', '8');
+  estado.publicou = true;
+  await expect.poll(() => estado.baixados, { timeout: 15_000 }).toBeGreaterThan(0);
+
+  await page.goto('/aluno/sessao/sx?data=2026-10-19');
+  await page.getByRole('button', { name: 'Concluir treino', exact: true }).first().click();
+  await page.getByRole('textbox', { name: 'Hora do início', exact: true }).fill('11:15');
+  await page.getByRole('textbox', { name: 'Duração', exact: true }).fill('40');
+  await page.getByRole('button', { name: 'Salvar treino', exact: true }).click();
+  await expect(page).toHaveURL(/\/concluido\?data=2026-10-19$/);
+
+  await page.goto('/aluno/sessao/sy/sye1?data=2026-10-19');
+  await abrirSerie(page, 1);
+  await page.getByRole('textbox', { name: /^Carga da série 1, em / }).fill('50');
+  await expect(page.getByText('Há um plano novo. Nesta versão dá para terminar só o treino que já estava começado.')).toBeVisible();
+  await page.goto('/aluno/sessao/sx?data=2026-10-19');
+  await expect(page.getByText('Segunda - Costas nova').first()).toBeVisible();
+  expect(api.errosDaPagina).toEqual([]);
+});

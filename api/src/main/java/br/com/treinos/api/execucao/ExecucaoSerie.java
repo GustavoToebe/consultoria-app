@@ -132,6 +132,10 @@ public class ExecucaoSerie {
     @Column(name = "carga_adicional_anilhas", columnDefinition = "jsonb")
     private String cargaAdicionalAnilhas;
 
+    /** Feita no plano anterior ({@code pastas/PlanoAnterior}): gravada no primeiro recebimento. */
+    @Column(name = "plano_anterior", nullable = false)
+    private boolean planoAnterior;
+
     protected ExecucaoSerie() {
     }
 
@@ -185,6 +189,10 @@ public class ExecucaoSerie {
 
     public Integer getRepeticoes() {
         return repeticoes;
+    }
+
+    public boolean isPlanoAnterior() {
+        return planoAnterior;
     }
 
     public boolean isConcluida() {

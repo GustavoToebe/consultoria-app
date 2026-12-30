@@ -8,6 +8,7 @@ import type { CardioDoTreinador } from '../api/tipos';
 import { textoPedidoXFeito } from '../dominio/evolucaoDoCardio';
 import { gruposDoCardio, linhaDoCardio } from '../dominio/fichaDoAluno';
 import { somarDias } from '../dominio/formatos';
+import { FEITO_NO_PLANO_ANTERIOR } from '../dominio/planoConcluido';
 import { SEM_PERMISSAO_PARA_O_TEXTO } from '../dominio/treinoConcluidoNaFicha';
 import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
@@ -68,7 +69,11 @@ function GrupoDoCardio({ titulo, cardios, hoje }: { titulo: string; cardios: rea
       <ListaDeLinhas>
         {(todos ? cardios : cardios.slice(0, LINHAS)).map((c) => {
           const { titulo: nome, metadados, esforco } = linhaDoCardio(c, hoje);
-          return <LinhaDaLista key={c.id} titulo={nome} metadados={metadados} descricao={textoPedidoXFeito(c.pedido, c) ?? undefined} selos={esforco ? [{ texto: esforco, tipo: 'neutro', Icone: Gauge, pilula: true }] : undefined} />;
+          const selos = [
+            ...(esforco ? [{ texto: esforco, tipo: 'neutro' as const, Icone: Gauge, pilula: true }] : []),
+            ...(c.planoAnterior ? [{ texto: FEITO_NO_PLANO_ANTERIOR, tipo: 'neutro' as const, pilula: true }] : []),
+          ];
+          return <LinhaDaLista key={c.id} titulo={nome} metadados={metadados} descricao={textoPedidoXFeito(c.pedido, c) ?? undefined} selos={selos.length ? selos : undefined} />;
         })}
       </ListaDeLinhas>
       {cardios.length > LINHAS ? (

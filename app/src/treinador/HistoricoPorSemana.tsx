@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { DiaDeTreino } from '../api/tipos';
 import { dataParaTela } from '../dominio/formatos';
+import { FEITO_NO_PLANO_ANTERIOR } from '../dominio/planoConcluido';
 import {
   corDaLetra,
   LETRAS_DA_SEMANA,
@@ -130,8 +131,9 @@ function SessaoNoDia({ sessao, nome, letra }: { sessao: SessaoDoDia; nome: strin
   const unidade = useUnidadeDeCarga();
   const { dia, titulo } = partesDaDivisao(nome);
   const n = sessao.exercicios.length;
+  const resumo = `${n} ${n === 1 ? 'exercício' : 'exercícios'}${sessao.planoAnterior ? ` · ${FEITO_NO_PLANO_ANTERIOR}` : ''}`;
   return (
-    <BlocoDaDivisao letra={letra} titulo={titulo} dia={dia} resumo={`${n} ${n === 1 ? 'exercício' : 'exercícios'}`}>
+    <BlocoDaDivisao letra={letra} titulo={titulo} dia={dia} resumo={resumo}>
       {sessao.exercicios.map((e, i) => {
         const volume = textoDoVolume(volumeDoExercicio(e.series), unidade);
         return (

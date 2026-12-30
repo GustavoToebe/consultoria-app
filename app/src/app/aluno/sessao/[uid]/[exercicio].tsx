@@ -118,7 +118,7 @@ export default function ExercicioDaSessao() {
   const sair = useSairDaExecucao(voltar);
   // "Digitou, salvou" (28/12): trocou de série ou de exercício, ou saiu da tela, o preenchido vira registro (sem descanso).
   const salvarSozinho = useSalvarSozinho();
-  const { comecar, painel } = useComecarTreino();
+  const { comecar, recusado, painel } = useComecarTreino();
   const mesmoTreino = andamento?.andamento?.sessao.uid === uid && andamento?.andamento?.data === data;
   const outroTreino = !!andamento?.andamento && !mesmoTreino && data === dia.hoje;
   useEffect(() => () => salvarSozinho(), [salvarSozinho, uid, data, exercicioUid]);
@@ -184,7 +184,9 @@ export default function ExercicioDaSessao() {
     dia.salvarRascunho(e, serieUid, mudanca);
     const serie = e.series.find((s) => s.uid === serieUid);
     const comNumero = mudanca?.carga != null || mudanca?.repeticoes != null || mudanca?.placas != null || !!mudanca?.etapas?.length;
-    if (!comNumero || outroTreino || !serie || (!anotar.ligado && ehSerieSomenteGuia(serie, e, dia.config.metodologia))) return;
+    if (!comNumero || !serie || (!anotar.ligado && ehSerieSomenteGuia(serie, e, dia.config.metodologia))) return;
+    // Plano novo já no aparelho: avisa na digitação, senão o preenchido não é salvo e ninguém fica sabendo.
+    if (recusado({ sessaoUid: sessao.uid, data }) || outroTreino) return;
     if (!mesmoTreino && !sessaoConcluidaDe(conclusao.versaoId, sessao.uid, data)?.concluida) dia.comecar();
   };
   const aoAbrirSerie = (aberta: string | null) => {
