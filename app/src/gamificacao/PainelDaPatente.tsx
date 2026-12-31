@@ -24,10 +24,10 @@ export function PainelDaPatente({ resumo, aoTocarNoSimbolo, tamanho = 64 }: { re
       {aoTocarNoSimbolo ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Ver a animação do elo ${nome}`} onPress={aoTocarNoSimbolo}
           style={(estado) => [estilos.simbolo, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
-          <Patente patente={resumo.patente} tamanho={tamanho} />
+          <Patente patente={resumo.patente} estilo={resumo.estiloDoElo} tamanho={tamanho} />
           <View aria-hidden style={[estilos.play, { backgroundColor: cores.superficie, borderColor: cores.bordaCampo }]}><Play size={10} color={cores.texto} fill={cores.texto} /></View>
         </Pressable>
-      ) : <Patente patente={resumo.patente} tamanho={tamanho} />}
+      ) : <Patente patente={resumo.patente} estilo={resumo.estiloDoElo} tamanho={tamanho} />}
       <View style={estilos.textos}>
         {resumo.temporada ? (
           <View style={estilos.topo}>

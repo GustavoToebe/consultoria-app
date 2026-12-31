@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { DadosDoPost, GeracaoDoPost, Post, TemaDeHoje } from '../src/api/posts';
+import { hojeEmBrasilia } from '../src/dominio/financeiro';
+import { somarDias } from '../src/dominio/formatos';
 import { novoPost } from '../src/dominio/post';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
@@ -68,7 +70,9 @@ const TEMAS: TemaDeHoje[] = [
   { titulo: 'Estudo acompanha a rotina de sono de quem treina à noite', categoria: 'ROTINA', link: 'https://sono.exemplo.org/noite', dataDaFonte: '2026-12-20', resumo: 'Estudo fictício acompanhou turmas da noite por seis semanas.' },
   { titulo: 'Academias pequenas crescem fora das capitais', categoria: 'MERCADO', link: 'https://mercado.exemplo.org/academias', dataDaFonte: '2026-12-19', resumo: 'Levantamento fictício do setor.' },
 ];
-const temasDoDia = (temas: TemaDeHoje[]) => ({ corpo: { data: '2026-12-25', temas } });
+/** Buscados às 5:10 de Brasília do `dia`. */
+const temasDoDia = (temas: TemaDeHoje[], dia = hojeEmBrasilia()) =>
+  ({ corpo: temas.length ? { data: dia, atualizadoEm: `${dia}T08:10:00Z`, temas } : { data: null, atualizadoEm: null, temas } });
 const DO_OVER = pronto({ ...POST, titulo: 'Vagas de janeiro' });
 
 async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], caminho = '/treinador/posts', over = false, rotas = {} }: {
@@ -107,7 +111,7 @@ async function abrir(page: Page, { largura, tema = 'CLARO', posts = [POST], cami
     'POST /posts/{id}/imagens': { corpo: { id: IMAGEM } },
     'GET /posts/{id}/imagens/{imagemId}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
     'POST /posts/{id}/exportar': (_p, route) => route.fulfill({ status: 200, contentType: 'application/zip', body: Buffer.from('PK') }),
-    'GET /posts/geracao/consumo': (p, route) => { const n = Number(p.busca.get('paginas')); return json(route, { minimo: 2 * n, maximo: 4 * n, disponivel: 40 }); },
+    'GET /posts/geracao/consumo': (p, route) => { const n = Number(p.busca.get('paginas')); return json(route, { minimo: 2 * n, maximo: 4 * n, disponivel: 40, forca: p.busca.get('forca') ?? 'EQUILIBRADO' }); },
     'POST /posts/{id}/gerar': (p, route) => {
       const { chave, paginas } = p.corpo as { chave: string; paginas: number };
       return json(route, guardar({ ...achar(p.caminho)!, geracao: { ...GERANDO, chave, paginas } }));
@@ -431,7 +435,18 @@ for (const largura of LARGURAS) {
     });
 
     test('criar com o Over: do tema às páginas prontas, sem perder nada ao sair, e só baixa depois de conferir', async ({ page }) => {
-      const api = await abrir(page, { largura, over: true, posts: [] });
+      // A conta do Forte é o triplo e só chega quando o teste solta.
+      let soltar = () => {};
+      const esperaDoForte = new Promise<void>((r) => { soltar = r; });
+      const api = await abrir(page, { largura, over: true, posts: [], rotas: {
+        'GET /posts/geracao/consumo': async (p, route) => {
+          const n = Number(p.busca.get('paginas'));
+          const forca = p.busca.get('forca') ?? 'EQUILIBRADO';
+          if (forca === 'FORTE') await esperaDoForte;
+          const peso = forca === 'FORTE' ? 3 : 1;
+          return json(route, { minimo: 2 * n * peso, maximo: 4 * n * peso, disponivel: 40, forca });
+        },
+      } });
       await page.getByRole('button', { name: 'Novo post' }).click();
       const escolha = page.getByRole('dialog', { name: 'Novo post' });
       await expect(escolha.getByRole('button', { name: /^Em branco/ })).toBeVisible();
@@ -443,6 +458,12 @@ for (const largura of LARGURAS) {
       await folha.getByLabel('Tema ou ideia').fill('Vagas de janeiro. Para quem parou.');
       await folha.getByRole('radio', { name: 'Quadrado 1:1' }).click();
       await folha.getByRole('radio', { name: 'Impacto' }).click();
+      await folha.getByRole('radio', { name: 'Forte' }).click();
+      // A faixa da força anterior não vale enquanto a nova não chega.
+      await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeDisabled();
+      await expect(folha.getByText('Gasta de 12 a 24', { exact: false })).toHaveCount(0);
+      soltar();
+      await expect(folha.getByText('Gasta de 36 a 72 créditos. A consultoria tem 40.', { exact: false })).toBeVisible();
       await folha.getByRole('button', { name: /^Objetivo e público/ }).click();
       await folha.getByLabel('Objetivo (opcional)').fill('Divulgar vagas');
       await folha.getByLabel('Público (opcional)').fill('Quem ainda não é aluno');
@@ -455,7 +476,7 @@ for (const largura of LARGURAS) {
       await expect(page.getByRole('heading', { level: 1, name: 'Vagas de janeiro' })).toBeVisible();
       await expect(page.getByRole('button', { name: /Baixar|Salvar|Criar com|Editar nome/ })).toHaveCount(0);
       expect(gravados(api)).toEqual(['POST /posts', `POST /posts/${NOVO}/gerar`]);
-      expect(api.pedidos.find((p) => p.caminho.endsWith('/gerar'))!.corpo).toMatchObject({ versao: 0, ideia: 'Vagas de janeiro. Para quem parou.', objetivo: 'Divulgar vagas', publico: 'Quem ainda não é aluno', paginas: 6 });
+      expect(api.pedidos.find((p) => p.caminho.endsWith('/gerar'))!.corpo).toMatchObject({ versao: 0, ideia: 'Vagas de janeiro. Para quem parou.', objetivo: 'Divulgar vagas', publico: 'Quem ainda não é aluno', paginas: 6, forca: 'FORTE' });
       expect(api.servidor.guardados()[0]).toMatchObject({ titulo: 'Vagas de janeiro', documento: { formato: 'QUADRADO', estilo: 'IMPACTO' } });
       api.servidor.andar((p) => comPaginas(p, 2));
       await expect(page.getByRole('heading', { name: 'Escrevendo a página 3 de 6' })).toBeVisible();
@@ -559,14 +580,16 @@ for (const largura of LARGURAS) {
 
     test('sem créditos: avisa antes de pedir e aceita um pedido menor', async ({ page }) => {
       await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}`, rotas: {
-        'GET /posts/geracao/consumo': (p, route) => json(route, { minimo: 2 * Number(p.busca.get('paginas')), maximo: 40, disponivel: 4 }),
+        'GET /posts/geracao/consumo': (p, route) => json(route, { minimo: 2 * Number(p.busca.get('paginas')), maximo: 40, disponivel: 4, forca: p.busca.get('forca') ?? 'EQUILIBRADO' }),
       } });
       await page.getByRole('button', { name: 'Criar com o Over' }).click();
       const folha = pedido(page);
       await expect(folha.getByText('Este post já tem texto.', { exact: false })).toBeVisible();
       await folha.getByLabel('Tema ou ideia').fill('Bastidores');
       await expect(folha.getByText('Gasta de 6 a 40 créditos. A consultoria tem 4.')).toBeVisible();
-      await expect(folha.getByText('Faltam créditos. Peça menos páginas ou escreva sem o Over.').first()).toBeVisible();
+      await expect(folha.getByText('Os créditos não dão para o Equilibrado. Escolha uma força menor ou peça menos páginas.').first()).toBeVisible();
+      // Nada troca sozinho: a escolhida continua marcada.
+      await expect(folha.getByRole('radio', { name: 'Equilibrado' })).toBeChecked();
       await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeDisabled();
       await capturar(page, `over-sem-creditos-${largura}-claro`);
       await folha.getByRole('button', { name: /^Número de páginas/ }).click();
@@ -614,8 +637,11 @@ for (const largura of LARGURAS) {
       await page.getByRole('button', { name: 'Refazer página' }).click();
       const painel = page.getByRole('alertdialog', { name: 'Refazer a página 2?' });
       await expect(painel.getByText('Gasta de 2 a 4 créditos. A consultoria tem 40.')).toBeVisible();
+      await painel.getByRole('radio', { name: 'Rápido' }).click();
+      await expect(painel.getByRole('radio', { name: 'Rápido' })).toBeChecked();
       await capturar(page, `over-refazer-${largura}-claro`);
       await painel.getByRole('button', { name: 'Refazer página' }).click();
+      await expect.poll(() => api.pedidos.find((p) => p.caminho.endsWith('/refazer'))?.corpo).toMatchObject({ forca: 'RAPIDO' });
       await expect(page.getByText('O Over está refazendo esta página.', { exact: false })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Baixar imagens' })).toBeDisabled();
       await expect(page.getByRole('button', { name: /^Apagar página/ })).toBeDisabled();
@@ -666,7 +692,7 @@ for (const largura of LARGURAS) {
       await page.getByRole('link', { name: 'Novo post' }).click();
       await page.getByRole('tab', { name: 'Aparência' }).click();
       const estilos = page.getByRole('radiogroup', { name: 'Estilo' });
-      await expect(estilos.getByRole('radio')).toHaveCount(5);
+      await expect(estilos.getByRole('radio')).toHaveCount(6);
       await expect(estilos.getByRole('radio', { name: 'Minimalista' })).toHaveAttribute('aria-checked', 'true');
       await capturarInteira(page, `estilos-em-branco-${largura}-claro`, 2000);
       await estilos.getByRole('radio', { name: 'Impacto' }).click();
@@ -711,6 +737,37 @@ for (const largura of LARGURAS) {
       await page.reload();
       await escolherTipo(page, 'Texto');
       await expect(page.getByLabel('Texto da página')).toHaveValue('Este fica guardado');
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('Neon: só a cor do brilho se escolhe, e "Usar este estilo em tudo" vale nos posts novos', async ({ page }) => {
+      const api = await abrir(page, { largura, posts: [], rotas: { 'PUT /posts/estilo-padrao': (_p, route) => route.fulfill({ status: 204 }) } });
+      await page.getByRole('link', { name: 'Novo post' }).click();
+      await page.getByLabel('Título da página').fill('Voltar a treinar sem complicar');
+      await page.getByRole('tab', { name: 'Aparência' }).click();
+      const estilos = page.getByRole('radiogroup', { name: 'Estilo' });
+      await expect(page.getByText('Minimalista é o estilo padrão')).toBeVisible();
+      await estilos.getByRole('radio', { name: 'Neon' }).click();
+      await expect(estilos.getByRole('radio', { name: 'Neon' })).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByRole('radiogroup', { name: 'Paleta' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Cor do fundo:/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Cor de destaque:/ })).toBeVisible();
+      await expect(page.getByText('Trocar de estilo não gasta créditos')).toBeVisible();
+      await page.getByRole('button', { name: /^Usar este estilo em tudo/ }).click();
+      await expect(page.getByText('Os próximos posts começam em Neon.')).toBeVisible();
+      await expect(page.getByText('Neon é o estilo padrão')).toBeVisible();
+      expect(api.pedidos.filter((p) => p.caminho === '/posts/estilo-padrao').map((p) => p.corpo)).toEqual([{ estilo: 'NEON' }]);
+      await semRolagemLateral(page);
+      await capturarInteira(page, `neon-aparencia-${largura}-claro`, 2000);
+
+      // Sem recarregar o app: o post novo já nasce no estilo padrão.
+      await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+      expect(api.servidor.guardados()[0].documento.estilo).toBe('NEON');
+      await page.goBack();
+      await page.getByRole('link', { name: 'Novo post' }).first().click();
+      await page.getByRole('tab', { name: 'Aparência' }).last().click();
+      await expect(page.getByRole('radio', { name: 'Neon' }).last()).toHaveAttribute('aria-checked', 'true');
       expect(api.errosDaPagina).toEqual([]);
     });
 
@@ -766,6 +823,7 @@ for (const largura of LARGURAS) {
       const api = await abrir(page, { largura, over: true, rotas: { 'GET /posts/temas': temasDoDia(TEMAS) } });
       const temas = page.getByRole('list', { name: 'Temas de hoje' });
       await expect(page.getByRole('heading', { level: 2, name: 'Temas de hoje' })).toBeVisible();
+      await expect(page.getByText('Atualizado hoje, às 5:10')).toBeVisible();
       await expect(page.getByText(/em alta|viral|popular|tend[eê]ncia/i)).toHaveCount(0);
       if (largura < 768) {
         await expect(temas.getByRole('listitem')).toHaveCount(4);
@@ -823,6 +881,14 @@ for (const largura of LARGURAS) {
       await page.goBack();
       await naLista(page);
       expect(gravados(api)).toEqual([]);
+    });
+
+    test('antes da busca de hoje: os de ontem ficam, como "Últimos temas"', async ({ page }) => {
+      await abrir(page, { largura, rotas: { 'GET /posts/temas': temasDoDia(TEMAS.slice(0, 3), somarDias(hojeEmBrasilia(), -1)) } });
+      await expect(page.getByRole('heading', { level: 2, name: 'Últimos temas' })).toBeVisible();
+      await expect(page.getByText('Atualizado ontem, às 5:10')).toBeVisible();
+      await expect(page.getByRole('list', { name: 'Últimos temas' }).getByRole('listitem')).toHaveCount(3);
+      await expect(page.getByRole('list', { name: 'Sugestões' })).toHaveCount(0);
     });
 
     test('temas com erro: as sugestões fixas tomam o lugar, sem mensagem de erro', async ({ page }) => {
@@ -942,9 +1008,10 @@ for (const largura of [360, 390, 430, 768, 1366, 1920, 2560, 3440]) {
     await semRolagemLateral(page);
     if (largura < 2560) await page.getByRole('tab', { name: 'Aparência' }).click();
     const caixas = await page.getByRole('radiogroup', { name: 'Estilo' }).getByRole('radio').evaluateAll((nos) => nos.map((n) => { const c = n.getBoundingClientRect(); return { y: Math.round(c.y), altura: c.height, largura: c.width }; }));
-    // Os quatro estilos numa linha; o Post de texto na linha dele, na largura toda.
-    expect(new Set(caixas.slice(0, 4).map((c) => c.y)).size).toBe(1);
-    expect(caixas[4].y).toBeGreaterThan(caixas[0].y);
+    // No celular os cinco estilos vão três por linha (com folga, os cinco cabem numa); o Post de texto fica na linha dele.
+    const porLinha = caixas.slice(0, 5).filter((c) => c.y === caixas[0].y).length;
+    expect(largura < 768 ? [3] : [3, 5]).toContain(porLinha);
+    expect(caixas[5].y).toBeGreaterThan(caixas[4].y);
     for (const c of caixas) expect(Math.min(c.altura, c.largura)).toBeGreaterThanOrEqual(44);
     // A foto e os campos lado a lado: nada sobra ao lado da foto.
     const foto = (await page.getByRole('button', { name: /^Foto de quem assina/ }).boundingBox())!;

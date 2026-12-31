@@ -1,14 +1,19 @@
+import { useContext } from 'react';
+
 import { criarReceita, salvarPlanoComoReceita } from '../../api/rotas';
-import type { Configuracao, ConteudoTreino } from '../../api/tipos';
+import type { Configuracao, ConteudoTreino, MedidaDeCardio } from '../../api/tipos';
 import { agrupar } from '../../dominio/agrupamento';
 import { limparAquecimento, limparAquecimentoDasSessoes } from '../../dominio/camposDoAquecimento';
+import { faltaEscolher } from '../../dominio/cardio';
 import { avancadosDoPlano, sessaoPreenchidaCom } from '../../dominio/modoSimples';
 import { destinosDoMover } from '../../dominio/moverParaOutraSessao';
 import { aplicarReceitaDePlano, comUidsNovos, normalizarTreino, seriesComReceita, seriesDaReceita, seriesParaReceita, substituir } from '../../dominio/editorTreino';
+import { blocosDaReceita, semAsMedidasDeFora, seriesParaOExercicio } from '../../dominio/receitasDeCardio';
 import { FolhaReceitas } from '../FolhaReceitas';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
 import { rotuloSalvarComo } from '../planejamento/modelos';
 import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
+import { ContextoDosBlocosNovos } from './blocosNovos';
 import { FolhaUsarReceita } from './FolhaUsarReceita';
 import { FolhaUsarSemana } from './FolhaUsarSemana';
 import { Folha } from '../../ui/Folha';
@@ -48,9 +53,12 @@ interface Props {
   comDesfazerNoAviso: (rotulo: string, mudanca: (c: ConteudoTreino) => ConteudoTreino) => void;
   /** Abre a aba de séries do exercício (a receita aplicada abre a do último grupo, D12). */
   abrirGrupo: (exercicioUid: string, serieUid: string | null) => void;
+  /** As medidas que o cardio da biblioteca usa; nulo = fora dela ou antigo: todas. */
+  medidasDoCardio: (exercicioId: string | null) => MedidaDeCardio[] | null;
 }
 
-export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, config, modelo, unica, planoId, salvar, comDesfazer, comDesfazerNoAviso, abrirGrupo }: Props) {
+export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, config, modelo, unica, planoId, salvar, comDesfazer, comDesfazerNoAviso, abrirGrupo, medidasDoCardio }: Props) {
+  const { criar } = useContext(ContextoDosBlocosNovos);
   const folha = aberta as FolhaDoTreino | null;
   switch (folha?.tipo) {
     case 'modelos':
@@ -122,20 +130,27 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
       return <FolhaSalvarReceita tipo="SESSAO_TREINO" titulo={rotuloSalvarComo('SESSAO_TREINO')} aoFechar={fechar} aoSalvar={(nome, descricao, pastaId) =>
         criarReceita({ tipo: 'SESSAO_TREINO', nome, descricao, pastaId, conteudo: { ...c, sessoes: [c.sessoes[folha.indice]] } })} />;
     case 'receitaSeries': {
-      const atuais = c.sessoes[folha.alvo.sessao]?.exercicios[folha.alvo.exercicio]?.series.length ?? 0;
+      const doAlvo = c.sessoes[folha.alvo.sessao]?.exercicios[folha.alvo.exercicio];
+      const atuais = doAlvo?.series.length ?? 0;
+      const cardio = doAlvo?.modalidade === 'CARDIO' ? { medidas: medidasDoCardio(doAlvo.exercicioId) } : undefined;
       return (
         <FolhaUsarReceita
           config={config}
+          cardio={cardio}
           seriesAtuais={atuais}
           aoFechar={fechar}
           aoUsar={(r, modo) => {
             const { sessao: si, exercicio: ei } = folha.alvo;
             fechar();
             // Gerada uma vez, fora do `comDesfazer`, para a aba aberta (a do último grupo, D12) apontar para estas séries.
-            const daReceita = limparAquecimento(seriesDaReceita(r.conteudo), config);
+            const daReceita = cardio ? seriesParaOExercicio(seriesDaReceita(r.conteudo), cardio.medidas) : limparAquecimento(seriesDaReceita(r.conteudo), config);
             const alvo = c.sessoes[si]?.exercicios[ei];
-            if (alvo) abrirGrupo(alvo.uid, agrupar(seriesComReceita(alvo.series, daReceita, modo)).at(-1)?.series[0].uid ?? null);
-            comDesfazerNoAviso(modo === 'acrescentar' ? `Receita “${r.nome}” acrescentada ao fim.` : `Receita “${r.nome}” aplicada.`, (a) => {
+            // Cardio: os blocos entram fechados; só o que ficou sem duração (a distância saiu) abre, em tom neutro como o bloco novo.
+            const incompletos = daReceita.filter((s) => s.cardio && faltaEscolher(s.cardio));
+            incompletos.forEach((s) => criar(s.uid));
+            const deFora = cardio ? semAsMedidasDeFora(blocosDaReceita(r.conteudo), cardio.medidas) : '';
+            if (alvo) abrirGrupo(alvo.uid, cardio ? incompletos[0]?.uid ?? null : agrupar(seriesComReceita(alvo.series, daReceita, modo)).at(-1)?.series[0].uid ?? null);
+            comDesfazerNoAviso(modo === 'acrescentar' ? `Receita “${r.nome}” acrescentada ao fim${deFora}.` : `Receita “${r.nome}” aplicada${deFora}.`, (a) => {
               const sessao = a.sessoes[si];
               const exercicio = sessao?.exercicios[ei];
               if (!exercicio) return a;
@@ -156,12 +171,16 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
           }}
         />
       );
-    case 'salvarSeries':
+    case 'salvarSeries': {
+      const cardio = c.sessoes[folha.alvo.sessao]?.exercicios[folha.alvo.exercicio]?.modalidade === 'CARDIO';
       return (
         <FolhaSalvarReceita
           tipo="SERIES"
-          titulo={rotuloSalvarComo('SERIES')}
-          explicacao="Guarda a estrutura das séries deste exercício (tipos, repetições, carga, esforço e técnica) para usar em outros exercícios e planos."
+          cardio={cardio}
+          titulo={rotuloSalvarComo('SERIES', cardio)}
+          explicacao={cardio
+            ? 'Guarda os blocos deste cardio (tempos, protocolo e zona) para usar em outros exercícios e planos.'
+            : 'Guarda a estrutura das séries deste exercício (tipos, repetições, carga, esforço e técnica) para usar em outros exercícios e planos.'}
           aoFechar={fechar}
           aoSalvar={async (nome, descricao, pastaId) => {
             const exercicio = c.sessoes[folha.alvo.sessao]?.exercicios[folha.alvo.exercicio];
@@ -170,6 +189,7 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
           }}
         />
       );
+    }
     case 'salvarPlano':
       return planoId ? (
         <FolhaSalvarReceita

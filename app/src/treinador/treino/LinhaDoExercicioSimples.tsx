@@ -1,10 +1,11 @@
 import { BookPlus, Ellipsis, MessageSquareText } from 'lucide-react-native';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Configuracao, ExercicioPlano, Grupo } from '../../api/tipos';
 import { resumoDaLinhaAvancada, rotuloDoGrupoSimples } from '../../dominio/listaSimples';
 import { linhaSimples, motivosAvancados } from '../../dominio/modoSimples';
+import { linhaDoPerfilDoExercicio } from '../../dominio/perfilDeResistencia';
 import { textoDaCarga } from '../../dominio/unidadeDeCarga';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
@@ -23,6 +24,7 @@ import { AvisoDoCampo, ErroDoCampo } from './CamposBasicos';
 import { useCamposDaLinhaSimples, type CampoDaLinha } from './CamposDaLinhaSimples';
 import { idDoExercicio } from './CartaoExercicio';
 import { mostrarAbaixoDaBarra } from '../plano/TelaDoEditor';
+import { ContextoDosBlocosNovos } from './blocosNovos';
 import { FALTA_A_CARGA } from './cargaDaSerie';
 import { estadoDoExercicio } from './estadoDoExercicio';
 import { LIMITE_DA_OBSERVACAO, observacaoDoTexto } from './FolhaObservacaoDoExercicio';
@@ -83,7 +85,8 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
   const motivos = useMemo(() => motivosAvancados(e, p.config), [e, p.config]);
   const avancado = !!rotuloDoGrupo || motivos.length > 0;
   const linha = useMemo(() => (avancado ? null : linhaSimples(e, p.config)), [avancado, e, p.config]);
-  const estado = useMemo(() => estadoDoExercicio(e, p.config), [e, p.config]);
+  const { novos } = useContext(ContextoDosBlocosNovos);
+  const estado = useMemo(() => estadoDoExercicio(e, p.config, novos), [e, p.config, novos]);
   const { campos, erro, aviso } = useCamposDaLinhaSimples({ exercicio: e, config: p.config, empilhado: p.empilhado, aoMudar: p.aoMudar,
     aoInteragir: p.selecionado ? undefined : p.aoSelecionar });
   // Com o balão do ⓘ do RIR aberto a linha sobe de camada (na web cada `View` disputa a ordem com as irmãs).
@@ -99,9 +102,11 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
   const seloAvancado = avancado && !(rotuloDoGrupo === null && estado.texto === FALTA_A_CARGA && motivos.every((m) => m === FALTA_A_CARGA));
   const carga = linha && !cardio && linha.cargaKg != null && e.unidade !== 'nenhuma' ? `Carga ${textoDaCarga(linha.cargaKg, unidade)}` : null;
   const rir = linha && !cardio && linha.rir != null ? `RIR ${textoDoRirDaLinha(linha.rir)}` : null;
+  // Em linha própria: no fim do subtítulo ele sairia cortado (o Simples nunca esconde dado).
+  const perfil = linhaDoPerfilDoExercicio(e);
   // O nome acessível começa pelo texto visível (WCAG 2.5.3) e leva os selos e o subtítulo, que o rótulo esconderia.
   const textosDosSelos = [estado.tipo !== 'sucesso' ? estado.texto : null, cardio ? 'Cardio' : null, seloAvancado ? rotuloDoGrupo ?? 'Avançado' : null].filter(Boolean);
-  const rotuloDoBotao = [nome, ...textosDosSelos].join(', ') + (subtitulo ? `. ${subtitulo}` : '');
+  const rotuloDoBotao = [nome, ...textosDosSelos].join(', ') + [subtitulo, perfil].filter(Boolean).map((t) => `. ${t}`).join('');
 
   const selos = <>
     {estado.tipo !== 'sucesso' ? <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} /> : null}
@@ -161,6 +166,7 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
                   aoTocar={() => { if (!p.selecionado) p.aoSelecionar(); p.aoAbrirObservacao(); }} />
               </View>
             )}
+            {perfil ? <View pointerEvents="none" aria-hidden><Texto variante="suave" numerico numberOfLines={3}>{perfil}</Texto></View> : null}
           </View>
           {naLinha ? null : extras}
         </View>

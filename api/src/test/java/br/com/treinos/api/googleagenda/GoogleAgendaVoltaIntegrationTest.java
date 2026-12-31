@@ -31,7 +31,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A volta do Google Agenda (V461), contra o Google de mentira: o que nasce, muda e some lá; a mudança dos dois lados; o que o
+ * A volta do Google Agenda (V607), contra o Google de mentira: o que nasce, muda e some lá; a mudança dos dois lados; o que o
  * app não representa; compromisso mudado lá (só pendência); sync vencido, resposta pela metade, agenda apagada; isolamento
  * entre membros e consultorias; nada de título em log ou auditoria. Só dados fictícios; o job é chamado à mão.
  */

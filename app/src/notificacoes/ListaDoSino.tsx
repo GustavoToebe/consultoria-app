@@ -1,6 +1,6 @@
 import {
-  Award, Bell, CalendarDays, CirclePause, Dumbbell, Ellipsis, FlaskConical, Mail, MailOpen, Megaphone, MessageCircle, MessageSquareText, RotateCcw, Smile, Sparkles,
-  TriangleAlert, Trophy, Wallet, type LucideIcon,
+  Award, Bell, CalendarDays, CirclePause, Dumbbell, Ellipsis, FlaskConical, Mail, MailOpen, Megaphone, MessageCircle, MessageSquareText, RotateCcw, Smile, Rocket,
+  TriangleAlert, Trophy, UserPlus, Wallet, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -27,8 +27,9 @@ const ICONES: Record<IconeDoSino, LucideIcon> = {
   mensagem: MessageCircle,
   comunicado: Megaphone,
   conquista: Award,
-  novidade: Sparkles,
+  novidade: Rocket,
   sino: Bell,
+  interessado: UserPlus,
 };
 
 /** Situação (âmbar pede ação, vermelho é atraso) ou categoria, como no resto do app; o tipo desconhecido fica neutro. */
@@ -38,7 +39,7 @@ function corDoIcone(icone: IconeDoSino, { cores, identificacao }: ReturnType<typ
     case 'cobranca': return { cor: cores.perigo, fundo: cores.perigoSuave };
     case 'nota': case 'retorno': return identificacao.VIOLETA;
     case 'exame': case 'calendario': return identificacao.CIANO;
-    case 'treino': case 'novidade': return identificacao.AZUL;
+    case 'treino': case 'novidade': case 'interessado': return identificacao.AZUL;
     case 'comunicado': case 'desafio': case 'mensagem': case 'conquista': return identificacao.INDIGO;
     case 'satisfacao': return identificacao.MAGENTA;
     default: return { cor: cores.textoSuave, fundo: cores.superficie3 };

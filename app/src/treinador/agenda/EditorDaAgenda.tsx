@@ -2,6 +2,7 @@ import { X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { AgendaPessoal, Compromisso, EscopoDaSerie, EventoDetalhe } from '../../api/agendaTipos';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import { detalheDoEvento, listarAgendasPessoais, listarCompromissos, responsaveisEquipe } from '../../api/rotas';
@@ -16,7 +17,7 @@ import {
 } from '../../dominio/agendaEvento';
 import { faixaDoFormulario, horarioDaFaixa, itemDoRascunho, nomeDoRascunho } from '../../dominio/agendaLinhas';
 import {
-  explicacaoDoEscopo, formularioDoCompromisso, formularioNovo, hojeEmBrasilia, nomeDoCompromisso, ROTULOS_DO_ESCOPO, textoDaOcorrencia,
+  explicacaoDoEscopo, formularioDoCompromisso, formularioNovo, nomeDoCompromisso, ROTULOS_DO_ESCOPO, textoDaOcorrencia,
 } from '../../dominio/agendaPresencial';
 import { escoposDaEdicao, travasDoEscopo } from '../../dominio/agendaRepeticao';
 import { dataDaTela, dataParaTela, somarDias } from '../../dominio/formatos';
@@ -152,10 +153,10 @@ interface PropsDoFormulario extends PropsDoEditorDaAgenda {
 }
 
 function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAgendas, recarregarAgendas, inicial, ancora, aoMarcar, carregados, ocupados, aoFechar, aoSalvar }: PropsDoFormulario) {
+  const hoje = useHojeEmBrasilia();
   const { usuario } = useSessao();
   const { cores, preferencias } = useTema();
   const { width } = useWindowDimensions();
-  const hoje = hojeEmBrasilia();
   const c0 = alvo?.tipo === 'compromisso' ? alvo.compromisso : null;
   const editando = alvo !== null;
   const [tipo, setTipo] = useState<TipoDaCriacao>(alvo?.tipo ?? inicial?.rascunho?.tipo ?? (inicial?.tipo === 'EVENTO' ? 'evento' : 'compromisso'));
@@ -236,7 +237,13 @@ function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, e
   const salvando = c.salvando || ev.salvando;
   const semAgendas = tipo === 'evento' && agendas === null;
   const [tentativas, setTentativas] = useState(0);
-  const focarErro = () => { setTentativas((n) => n + 1); focarNaJanela('[aria-invalid="true"]'); };
+  const focarErro = () => setTentativas((n) => n + 1);
+  // Depois de a linha com erro abrir na tela: um relógio solto na hora do envio pode chegar antes do React.
+  useEffect(() => {
+    if (!tentativas) return undefined;
+    const relogio = focarNaJanela('[aria-invalid="true"]');
+    return () => clearTimeout(relogio);
+  }, [tentativas]);
   const salvar = async () => {
     if (salvando || semAgendas) return;
     if (tipo === 'compromisso') {

@@ -24,6 +24,11 @@ const INDICADORES: IndicadoresInscricoes = {
     { responsavelId: null, responsavelNome: null, entradas: 4, aceites: 0, conversao: 0 },
   ],
   propostas: { abertasCentavos: 1234500, abertasQuantidade: 5, aceitasCentavos: null, aceitasQuantidade: 0 },
+  contatos: { registrados: 8, respondidos: 5, taxa: 0.625 },
+  porResposta: [{ perguntaId: 'p1', pergunta: 'Já treinou antes?', opcoes: [
+    { valor: 'sim', rotulo: 'Sim', entradas: 7, aceites: 2, conversao: 2 / 7 }, { valor: 'nao', rotulo: 'Não', entradas: 3, aceites: 0, conversao: 0 },
+    { valor: 'SEM_RESPOSTA', rotulo: 'Não respondeu', entradas: 0, aceites: 0, conversao: null },
+  ] }],
 };
 
 async function abrir(page: Page, extra: RespostasApi = {}, caminho = '/treinador/interessados') {
@@ -87,6 +92,10 @@ for (const largura of [1920, 1280, 900, 390] as const) {
     await expect(page.getByLabel('1º contato (mediana): 3,5 h. Média: 3 dias', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Em negociação (propostas): R$ 12.345,00. 5 propostas em aberto hoje', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Aceitas com proposta: —. Sem aceite com proposta', { exact: true })).toBeVisible();
+    // CRM v3: respostas por contato registrado e a conversão por resposta da pergunta em destaque.
+    await expect(page.getByLabel('Respostas por contato: 63%. 5 de 8 contatos', { exact: true })).toBeVisible();
+    await expect(page.getByText('Já treinou antes?', { exact: true })).toBeVisible();
+    await expect(page.getByText('29%', { exact: true })).toBeVisible();
     await expect(page.getByRole('progressbar', { name: 'Em negociação' })).toHaveAttribute('aria-valuetext', '4 de 12 (33%)');
     await expect(page.getByText('Cadastro manual', { exact: true })).toBeVisible();
     await expect(page.getByText('Treinadora Fictícia', { exact: true })).toBeVisible();
@@ -107,6 +116,8 @@ for (const largura of [1920, 1280, 900, 390] as const) {
       await page.screenshot({ path: `${process.env.CAPTURAS}/interessados-indicadores-${largura}.png` });
       await page.getByText('Funil das entradas do período', { exact: true }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${process.env.CAPTURAS}/interessados-funil-${largura}.png` });
+      await page.getByText('Já treinou antes?', { exact: true }).evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      await page.screenshot({ path: `${process.env.CAPTURAS}/interessados-por-resposta-${largura}.png` });
       await page.getByText('Limites dos dados', { exact: true }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${process.env.CAPTURAS}/interessados-glossario-${largura}.png` });
     }

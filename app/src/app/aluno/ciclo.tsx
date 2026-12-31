@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  AJUDA_MOSTRAR_FASES, diferencaEmDias, faseNaData, hojeDoCiclo, podeTerminarHoje, registroEmAndamento, ROTULO_DA_COLICA, ROTULO_DO_FLUXO,
-  ROTULO_DO_SINTOMA, SINTOMAS, textoDaLeitura, textoDaPrevisao, VERSAO_CONSENTIMENTO, type ConfigDoCiclo, type FaseDoCiclo,
+  AVISO_DA_ESTIMATIVA, configDoCiclo, diferencaEmDias, ehCicloNatural, faseNaData, podeTerminarHoje, registroEmAndamento,
+  ROTULO_DA_COLICA, ROTULO_DO_FLUXO, ROTULO_DO_SINTOMA, SINTOMAS, textoDaPrevisao, textoDeHoje, type FaseDoCiclo,
 } from '../../dominio/cicloMenstrual';
 import { ehCicloDesligado } from '../../dominio/cicloDesligado';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
@@ -15,7 +15,7 @@ import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { CalendarioDoCiclo, mesSeguinte, rotuloDoMes } from '../../ui/CalendarioDoCiclo';
 import { Campo } from '../../ui/Campo';
-import { CampoData, CampoNumerico, Interruptor } from '../../ui/Campos';
+import { CampoData } from '../../ui/Campos';
 import { ParDeDatas } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
@@ -28,11 +28,13 @@ import { Texto } from '../../ui/Texto';
 import { TextoFormatado } from '../../ui/TextoFormatado';
 import { useAviso } from '../../ui/Aviso';
 import {
-  alterarRegistroDeCiclo, apagarCiclo, apagarDiaDeCiclo, apagarRegistroDeCiclo, ativarCiclo, configurarCiclo,
-  desativarCiclo, gravarDiaDeCiclo, gravarRegistroDeCiclo,
+  alterarRegistroDeCiclo, apagarDiaDeCiclo, apagarRegistroDeCiclo, gravarDiaDeCiclo, gravarRegistroDeCiclo,
 } from '../../api/rotas';
-import type { DiaDeCicloApi, RegistroDeCicloApi, TextosDasFases } from '../../api/tipos';
+import type { CicloDaAluna as CicloDaAlunaApi, DiaDeCicloApi, RegistroDeCicloApi, TextosDasFases } from '../../api/tipos';
+import { FolhaDeConfiguracoes } from '../../aluno/ciclo/FolhaDeConfiguracoes';
+import { FolhaDeLigar, textoDoNivelAtual } from '../../aluno/ciclo/FolhaDeLigar';
 import { useCicloDaAluna } from '../../aluno/useCicloDaAluna';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 
 /** O 503 do módulo desligado não vira aviso: o cliente já desligou a chave e a tela volta para a Conta. */
 function avisarErro(avisar: (texto: string, tipo: 'sucesso' | 'perigo') => void, e: unknown) {
@@ -45,7 +47,7 @@ const CHAVE: Record<FaseDoCiclo, keyof TextosDasFases> = {
   MENSTRUAL: 'menstrual', FOLICULAR: 'folicular', OVULATORIA: 'ovulatoria', LUTEA: 'lutea',
 };
 
-/** Com o módulo desligado na plataforma a tela não existe: o endereço digitado volta para a Conta. */
+/** Com o módulo desligado na plataforma ou outro sexo no cadastro a tela não existe: o endereço digitado volta para a Conta. */
 export default function CicloDaAluna() {
   const ciclo = useCicloDaAluna();
   if (!ciclo.habilitado) return <Redirect href="/aluno/conta" />;
@@ -53,29 +55,24 @@ export default function CicloDaAluna() {
 }
 
 function CicloLigado({ ciclo }: { ciclo: ReturnType<typeof useCicloDaAluna> }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
-  const hoje = hojeDoCiclo();
   const [mes, setMes] = useState(`${hoje.slice(0, 8)}01`);
   const dados = ciclo.dados;
-  const config: ConfigDoCiclo | null = dados?.ativo ? {
-    duracaoHabitual: dados.duracaoHabitual ?? null,
-    mostrarFases: dados.mostrarFases !== false,
-    hoje,
-  } : null;
+  // Outro sexo no cadastro, com o perfil deste aparelho ainda velho: volta para a Conta, sem mensagem.
+  if (dados && !dados.disponivel) return <Redirect href="/aluno/conta" />;
+  const aoLigar = (novo: CicloDaAlunaApi) => { ciclo.definir(novo); ciclo.recarregar(); };
   return (
     <TelaDoAluno bordas={['top']}>
       <Cabecalho titulo="Ciclo menstrual" voltar="/aluno/conta" />
       {!ciclo.online ? <Texto>Precisa de conexão.</Texto> : null}
       {ciclo.online && !dados && ciclo.erro ? <MensagemErro texto={textoDoErro(ciclo.erro)} tentarDeNovo={ciclo.recarregar} /> : null}
       {ciclo.online && !dados && !ciclo.erro ? <Carregando texto="Carregando" /> : null}
-      {ciclo.online && dados && !dados.disponivel ? <Texto>O acompanhamento fica disponível quando o sexo do cadastro é Feminino.</Texto> : null}
-      {ciclo.online && dados?.disponivel && !dados.ativo ? <Ativar aoAtivar={ciclo.definir} /> : null}
-      {ciclo.online && dados?.ativo && config ? (
+      {ciclo.online && dados && !dados.ativo ? <Ativar dados={dados} aoSalvar={aoLigar} /> : null}
+      {ciclo.online && dados?.ativo && dados.revisaoPendente ? <AvisoDeRevisao dados={dados} aoSalvar={aoLigar} /> : null}
+      {ciclo.online && dados?.ativo ? (
         <Conteudo
-          registros={dados.registros ?? []}
-          dias={dados.dias ?? []}
-          config={config}
-          textos={dados.textosDasFases}
+          dados={dados}
           mes={mes}
           aoMes={setMes}
           aoRecarregar={ciclo.recarregar}
@@ -86,53 +83,50 @@ function CicloLigado({ ciclo }: { ciclo: ReturnType<typeof useCicloDaAluna> }) {
   );
 }
 
-function Ativar({ aoAtivar }: { aoAtivar: (dados: NonNullable<ReturnType<typeof useCicloDaAluna>['dados']>) => void }) {
-  const { avisar } = useAviso();
+function Ativar({ dados, aoSalvar }: { dados: CicloDaAlunaApi; aoSalvar: (dados: CicloDaAlunaApi) => void }) {
   const [aberto, setAberto] = useState(false);
-  const [duracao, setDuracao] = useState<number | null>(null);
-  const [ocupado, setOcupado] = useState(false);
-  const invalida = duracao != null && (duracao < 21 || duracao > 45);
   return (
     <Cartao titulo="Acompanhamento desligado">
       <Texto>O acompanhamento é opcional. Você pode desligar e apagar quando quiser.</Texto>
       <Botao rotulo="Ativar acompanhamento" aoTocar={() => setAberto(true)} />
-      <PainelConfirmacao visivel={aberto} titulo="Ativar acompanhamento?"
-        mensagem="O acompanhamento é opcional. Quem vê: seu treinador e a equipe com acesso a dados sensíveis. Para quê: acompanhar seu treino e sua dieta. Você pode desligar e apagar quando quiser."
-        rotuloConfirmar="Ativar" carregando={ocupado} desabilitado={invalida} aoCancelar={() => setAberto(false)}
-        aoConfirmar={() => {
-          setOcupado(true);
-          ativarCiclo(VERSAO_CONSENTIMENTO, duracao).then(
-            (d) => { setOcupado(false); setAberto(false); aoAtivar(d); },
-            (e: unknown) => { setOcupado(false); avisarErro(avisar, e); },
-          );
-        }}>
-        <CampoNumerico rotulo="Duração habitual do ciclo (opcional)" inteiro valor={duracao} aoMudar={setDuracao} sufixo="dias"
-          erro={invalida ? 'Use de 21 a 45 dias.' : null} />
-      </PainelConfirmacao>
+      {aberto ? <FolhaDeLigar dados={dados} aoFechar={() => setAberto(false)} aoSalvar={(d) => { setAberto(false); aoSalvar(d); }} /> : null}
     </Cartao>
   );
 }
 
-function Conteudo({ registros, dias, config, textos, mes, aoMes, aoRecarregar, avisar }: {
-  registros: RegistroDeCicloApi[];
-  dias: DiaDeCicloApi[];
-  config: ConfigDoCiclo;
-  textos?: TextosDasFases | null;
+/** Quem já usava com o texto antigo: nada muda até ela revisar. */
+function AvisoDeRevisao({ dados, aoSalvar }: { dados: CicloDaAlunaApi; aoSalvar: (dados: CicloDaAlunaApi) => void }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <Cartao>
+      <Texto variante="destaque">Agora você escolhe o que o seu treinador vê.</Texto>
+      <Texto>{textoDoNivelAtual(dados)}</Texto>
+      <Botao rotulo="Revisar" tipo="secundario" aoTocar={() => setAberto(true)} />
+      {aberto ? <FolhaDeLigar dados={dados} aoFechar={() => setAberto(false)} aoSalvar={(d) => { setAberto(false); aoSalvar(d); }} /> : null}
+    </Cartao>
+  );
+}
+
+function Conteudo({ dados, mes, aoMes, aoRecarregar, avisar }: {
+  dados: CicloDaAlunaApi;
   mes: string;
   aoMes: (mes: string) => void;
   aoRecarregar: () => void;
   avisar: (texto: string, tipo: 'sucesso' | 'perigo') => void;
 }) {
+  const registros = dados.registros ?? [];
+  const dias = dados.dias ?? [];
+  const config = configDoCiclo(dados);
+  // Fora do Ciclo natural não há dia, fase, previsão nem menstruação começando: só os registros e o momento.
+  const natural = ehCicloNatural(config.momentos, config.hoje);
   const leitura = faseNaData(registros, config, config.hoje);
   const aberto = registroEmAndamento(registros);
   const [outraData, setOutraData] = useState(false);
   const [dia, setDia] = useState<string | null>(null);
   const [editando, setEditando] = useState<RegistroDeCicloApi | null>(null);
   const [apagar, setApagar] = useState<RegistroDeCicloApi | null>(null);
-  const [desligar, setDesligar] = useState(false);
-  const [apagarTudo, setApagarTudo] = useState(false);
-  const [duracao, setDuracao] = useState<number | null>(config.duracaoHabitual);
-  const textoFase = leitura.fase ? textos?.[CHAVE[leitura.fase]]?.trim() : '';
+  const [configurar, setConfigurar] = useState(false);
+  const textoFase = leitura.fase ? dados.textosDasFases?.[CHAVE[leitura.fase]]?.trim() : '';
   const agir = (pedido: Promise<unknown>, ok: string) => pedido.then(
     () => { avisar(ok, 'sucesso'); aoRecarregar(); },
     (e: unknown) => avisarErro(avisar, e),
@@ -153,12 +147,15 @@ function Conteudo({ registros, dias, config, textos, mes, aoMes, aoRecarregar, a
   return (
     <>
       <Cartao>
-        <Texto variante="destaque">{textoDaLeitura(leitura)}</Texto>
-        <Texto>{textoDaPrevisao(registros, config, dataParaTela)}</Texto>
+        <Texto variante="destaque">{textoDeHoje(registros, config)}</Texto>
+        {natural ? <Texto>{textoDaPrevisao(registros, config, 'ALUNA')}</Texto> : null}
+        {natural ? <Texto variante="pequeno">{AVISO_DA_ESTIMATIVA}</Texto> : null}
         {textoFase ? <TextoFormatado texto={textoFase} /> : null}
-        {aberto && !podeTerminar ? <Texto variante="suave">Esta menstruação ainda está sem data de fim. Informe quando terminou.</Texto> : null}
-        <Botao rotulo={aberto ? (podeTerminar ? 'Minha menstruação terminou hoje' : 'Informar quando terminou') : 'Minha menstruação começou hoje'}
-          aoTocar={comecarOuTerminar} />
+        {aberto && !podeTerminar ? <Texto>Esta menstruação ainda está sem data de fim. Informe quando terminou.</Texto> : null}
+        {natural || aberto ? (
+          <Botao rotulo={aberto ? (podeTerminar ? 'Minha menstruação terminou hoje' : 'Informar quando terminou') : 'Minha menstruação começou hoje'}
+            aoTocar={comecarOuTerminar} />
+        ) : null}
         <Botao rotulo="Registrar outra data" tipo="acao" aoTocar={() => setOutraData(true)} />
       </Cartao>
       <Cartao titulo={rotuloDoMes(mes)}>
@@ -179,18 +176,12 @@ function Conteudo({ registros, dias, config, textos, mes, aoMes, aoRecarregar, a
           </View>
         ))}
       </Cartao>
-      <Cartao titulo="Configurações" recolhivel recolhido>
-        <CampoNumerico rotulo="Duração habitual do ciclo (opcional)" inteiro valor={duracao} aoMudar={setDuracao} sufixo="dias"
-          ajuda={AJUDA_MOSTRAR_FASES} />
-        <Interruptor rotulo="Mostrar fases estimadas" valor={config.mostrarFases} ajuda={AJUDA_MOSTRAR_FASES}
-          aoMudar={(mostrarFases) => void agir(configurarCiclo(config.duracaoHabitual, mostrarFases), 'Configuração salva.')} />
-        <Botao rotulo="Salvar duração" tipo="secundario" aoTocar={() => void agir(configurarCiclo(duracao, config.mostrarFases), 'Configuração salva.')} />
-        <Botao rotulo="Desligar acompanhamento" tipo="secundario" aoTocar={() => setDesligar(true)} />
-        <Botao rotulo="Apagar todos os registros" tipo="perigo" aoTocar={() => setApagarTudo(true)} />
-      </Cartao>
+      <Botao rotulo="Configurações" tipo="secundario" aoTocar={() => setConfigurar(true)} />
+      {configurar ? <FolhaDeConfiguracoes dados={dados} aoFechar={() => setConfigurar(false)} aoMudar={aoRecarregar} /> : null}
       {outraData || editando ? (
         <FolhaRegistro
           registro={editando}
+          exigeFim={!natural}
           aoFechar={() => { setOutraData(false); setEditando(null); }}
           aoSalvar={(inicio, fim, id) => {
             const pedido = id ? alterarRegistroDeCiclo(id, inicio, fim) : gravarRegistroDeCiclo(novoUid(), inicio, fim);
@@ -207,18 +198,14 @@ function Conteudo({ registros, dias, config, textos, mes, aoMes, aoRecarregar, a
       ) : null}
       <PainelConfirmacao visivel={apagar !== null} titulo="Excluir este ciclo?" rotuloConfirmar="Excluir" perigo
         aoCancelar={() => setApagar(null)} aoConfirmar={() => { const id = apagar?.id; setApagar(null); if (id) void agir(apagarRegistroDeCiclo(id), 'Ciclo excluído.'); }} />
-      <PainelConfirmacao visivel={desligar} titulo="Desligar o acompanhamento?" mensagem="Os registros deixam de aparecer para o treinador. Eles continuam guardados até você apagar."
-        rotuloConfirmar="Desligar" aoCancelar={() => setDesligar(false)}
-        aoConfirmar={() => { setDesligar(false); void agir(desativarCiclo(), 'Acompanhamento desligado.'); }} />
-      <PainelConfirmacao visivel={apagarTudo} titulo="Apagar todos os registros?" mensagem="Datas, sintomas e o acompanhamento saem. Esta ação não volta."
-        rotuloConfirmar="Apagar tudo" perigo aoCancelar={() => setApagarTudo(false)}
-        aoConfirmar={() => { setApagarTudo(false); void agir(apagarCiclo(), 'Registros apagados.'); }} />
     </>
   );
 }
 
-function FolhaRegistro({ registro, aoFechar, aoSalvar }: {
+function FolhaRegistro({ registro, exigeFim, aoFechar, aoSalvar }: {
   registro: RegistroDeCicloApi | null;
+  /** Fora do Ciclo natural não fica menstruação em andamento. */
+  exigeFim: boolean;
   aoFechar: () => void;
   aoSalvar: (inicio: string, fim: string | null, id: string | null) => void;
 }) {
@@ -228,10 +215,10 @@ function FolhaRegistro({ registro, aoFechar, aoSalvar }: {
   const fi = fim.trim() ? dataDaTela(fim) ?? null : null;
   return (
     <Folha visivel titulo={registro ? 'Editar ciclo' : 'Registrar outra data'} aoFechar={aoFechar}
-      rodape={<Botao rotulo="Salvar" desabilitado={!ini || (fim.trim() !== '' && !fi)} aoTocar={() => ini && aoSalvar(ini, fi, registro?.id ?? null)} />}>
+      rodape={<Botao rotulo="Salvar" desabilitado={!ini || ((exigeFim || fim.trim() !== '') && !fi)} aoTocar={() => ini && aoSalvar(ini, fi, registro?.id ?? null)} />}>
       <ParDeDatas>
         <CampoData rotulo="Início" valor={inicio} aoMudar={setInicio} />
-        <CampoData rotulo="Fim (opcional)" valor={fim} aoMudar={setFim} />
+        <CampoData rotulo={exigeFim ? 'Fim' : 'Fim (opcional)'} valor={fim} aoMudar={setFim} />
       </ParDeDatas>
     </Folha>
   );

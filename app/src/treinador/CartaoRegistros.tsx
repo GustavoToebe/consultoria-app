@@ -2,9 +2,9 @@ import { FileDown } from 'lucide-react-native';
 import { useCallback, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { execucoesDoAluno } from '../api/rotas';
 import type { PastaResumo } from '../api/tipos';
-import { hojeEmBrasilia } from '../dominio/financeiro';
 import { chipsDeRegistros, REGISTROS_SEM_FILTRO, semOFiltroDeRegistros, TODOS_OS_PLANOS, type ChaveDeRegistros, type FiltrosDeRegistros } from '../dominio/filtrosDosCartoes';
 import { useEtapaDeFiltros } from '../ui/EtapaDeFiltros';
 import { useRolagem } from '../ui/RolagemComTopo';
@@ -66,6 +66,7 @@ export function CartaoRegistros({ aluno, pasta, filtros, aoMudarFiltros: setFilt
   aluno: { id: string; nome: string }; pasta?: PastaResumo;
   filtros: FiltrosDeRegistros; aoMudarFiltros: Dispatch<SetStateAction<FiltrosDeRegistros>>; etapa: EtapaDosRegistros;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
   const { dias, planoId } = filtros;
@@ -97,7 +98,6 @@ export function CartaoRegistros({ aluno, pasta, filtros, aoMudarFiltros: setFilt
   const [gerando, setGerando] = useState(false);
   // Dentro da pasta, o período é o dela (sem os filtros de 14/30/60 dias) e só entram os treinos dela.
   const daPasta = !!pasta?.inicio && !!pasta.fim;
-  const hoje = hojeEmBrasilia();
   const { de, ate } = intervaloDeRegistros(hoje, Number(dias), pasta);
   const { dados, erro, carregando, recarregar } = useCarregar(`exec:${aluno.id}:${de}:${ate}`, () =>
     execucoesDoAluno(aluno.id, de, ate),

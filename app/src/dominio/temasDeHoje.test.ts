@@ -1,7 +1,7 @@
 import type { TemaDeHoje } from '../api/posts';
 import { linhasDaGrade } from './gradeDeIndicadores';
 import { LIMITES_DO_POST } from './post';
-import { colunasDosTemas, enderecoDoTema, postDoTema, siteDaFonte } from './temasDeHoje';
+import { cabecalhoDosTemas, colunasDosTemas, enderecoDoTema, postDoTema, siteDaFonte } from './temasDeHoje';
 
 const TEMA: TemaDeHoje = { titulo: 'Sono & treino: 30% dormem mal?', resumo: 'O que a pesquisa ouviu, em poucas linhas.', categoria: 'ROTINA', link: 'https://www.exemplo.com.br/noticia/1', dataDaFonte: null };
 const ideiaDe = (endereco: string) => new URLSearchParams(endereco.split('?')[1]).get('ideia');
@@ -36,4 +36,11 @@ test('uma coluna no celular; no resto, linhas equilibradas de um a oito temas', 
       expect(Math.max(...linhas) - Math.min(...linhas)).toBeLessThanOrEqual(1);
     }
   }
+});
+
+test('o título e a linha de baixo só dizem "hoje" do que é de hoje', () => {
+  // 08:10 UTC são 5:10 em Brasília.
+  expect(cabecalhoDosTemas('2026-12-29', '2026-12-29T08:10:00Z', '2026-12-29')).toEqual({ titulo: 'Temas de hoje', atualizado: 'Atualizado hoje, às 5:10' });
+  expect(cabecalhoDosTemas('2026-12-31', '2026-12-31T08:10:00.123456Z', '2027-01-01')).toEqual({ titulo: 'Últimos temas', atualizado: 'Atualizado ontem, às 5:10' });
+  expect(cabecalhoDosTemas('2026-12-20', '2026-12-20T13:10:00Z', '2026-12-29')).toEqual({ titulo: 'Últimos temas', atualizado: 'Atualizado em 20/12/2026' });
 });

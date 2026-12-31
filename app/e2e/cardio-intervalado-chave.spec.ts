@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Cardio, ConteudoTreino, Exercicio, Receita, Serie } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoFalsa } from './aluno';
+import { escolherDuracao } from './duracaoDoCardio';
 
 /**
  * Chave do cardio intervalado (`cardioIntervaladoHabilitado` no `/eu`, D16 de docs/planos/cardio-e-hiit.md). Desligada (não é
@@ -69,7 +70,7 @@ test('chave desligada: só o contínuo, que sai sem modo', async ({ page }, test
   await expect(page.getByRole('radio', { name: 'Contínuo', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Intervalado', exact: true })).toHaveCount(0);
   await expect(page.getByText('O intervalado ainda não foi liberado: por enquanto, só contínuo.', { exact: true })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Duração (min)', exact: true }).fill('30');
+  await escolherDuracao(page, '30');
   await page.getByRole('radio', { name: 'Zona 2', exact: true }).click();
   await capturar(page, 'chave-desligada-continuo.png', testInfo.outputPath());
   await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
@@ -93,14 +94,14 @@ test('chave desligada: o intervalado que já existe fica legível, com aviso; sa
   await capturar(page, 'chave-desligada-intervalado.png', testInfo.outputPath());
   // Uma mudança em outro lugar do modelo faria o salvar mandar o bloco como está: o servidor recusa e o topo mostra.
   await page.getByRole('button', { name: 'Novo bloco de cardio', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Duração (min)', exact: true }).fill('10');
+  await escolherDuracao(page, '10');
   await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
   await expect(page.getByText(TEXTO_422).first()).toBeVisible();
   // Abre o bloco 1 e passa para Contínuo: o aviso some e o salvar passa, sem modo.
   await page.getByRole('button', { name: /^Bloco 1 · SIT/ }).click();
   await page.getByRole('radio', { name: 'Contínuo', exact: true }).click();
   await expect(page.getByText(/^Cardio intervalado ainda não liberado/)).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'Duração (min)', exact: true }).fill('20');
+  await escolherDuracao(page, '20');
   await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
   await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(2);
   const [primeiro, segundo] = api.salvo();

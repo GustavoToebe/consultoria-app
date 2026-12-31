@@ -18,7 +18,7 @@ const BASE: ConfiguracaoInscricao = {
   aberta: true, codigo: CODIGO, link: LINK, responsavelId: TREINADOR.id, texto: null, camposOcultos: [], versao: 2,
   mostrarPrecoDosPlanos: false, perguntarPlano: true,
 };
-const SECOES = ['Recebimento', 'Texto de apresentação e privacidade', 'Planos', 'Link'];
+const SECOES = ['Recebimento', 'Texto de apresentação e privacidade', 'Planos', 'Perguntas em destaque', 'Link'];
 
 async function abrir(page: Page, largura: number, config: ConfiguracaoInscricao = BASE, extra: RespostasApi = {}) {
   await page.setViewportSize({ width: largura, height: 1000 });

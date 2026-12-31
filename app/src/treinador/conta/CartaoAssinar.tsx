@@ -1,21 +1,22 @@
-import { Linking, View } from 'react-native';
+import { CircleDollarSign } from 'lucide-react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
+import { resumoDaConta } from '../../api/assinatura';
 import { WHATSAPP_DA_EQUIPE } from '../../dominio/cadastroDeTreinador';
-import { moedaParaTela } from '../../dominio/formatos';
+import { pagarPermitidoNaPlataforma, plataformaDoApp } from '../../dominio/financeiro';
+import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
-import { Alerta } from '../../ui/Estados';
 import { IconeWhatsApp } from '../../ui/IconeWhatsApp';
+import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
+import { BotaoDoSuporte, EscolhaDePlano } from './EscolhaDePlano';
 
 export const CONTRATAR_E_PAGAR_NO_APP = process.env.EXPO_PUBLIC_CONTA_CONTRATAR_E_PAGAR_NO_APP === 'true';
-
-const PLANOS = [
-  { nome: 'Starter', valor: 59.90, alunos: 30, equipe: 1 },
-  { nome: 'Premium', valor: 79.90, alunos: 50, equipe: 3 },
-  { nome: 'Pro', valor: 189.90, alunos: null, equipe: 10 },
-];
 
 export function BotaoWhatsAppDaConta({ rotulo }: { rotulo: string }) {
   const { avisar } = useAviso();
@@ -24,21 +25,34 @@ export function BotaoWhatsAppDaConta({ rotulo }: { rotulo: string }) {
       .catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'))} />;
 }
 
+/** "Escolha um plano" pelo WhatsApp. No celular com a chave de pagamento desligada (regra das lojas), só o suporte. */
 export function CartaoAssinar() {
+  const { pagarNoIos, pagarNoAndroid } = useSessao();
+  const { cores } = useTema();
+  const aqui = pagarPermitidoNaPlataforma(plataformaDoApp(Platform.OS), { pagarNoIos, pagarNoAndroid });
+  const resumo = useCarregar(aqui ? 'resumo-da-conta' : null, () => resumoDaConta());
+  if (!aqui) {
+    return (
+      <Cartao titulo="Fale com o suporte">
+        <Texto variante="suave">Para continuar usando o Overtraining, fale com o suporte.</Texto>
+        <LinhaDeAcoes><BotaoDoSuporte /></LinhaDeAcoes>
+      </Cartao>
+    );
+  }
   return (
     <Cartao titulo="Escolha um plano">
-      {PLANOS.map((plano) => (
-        <View key={plano.nome}>
-          <Texto variante="bloco" nivel={3}>{plano.nome}</Texto>
-          <Texto>{`${moedaParaTela(plano.valor)} por mês`}</Texto>
-          <Texto variante="suave">
-            {plano.alunos === null ? 'Alunos ilimitados' : `Até ${plano.alunos} alunos`}
-            {` · Até ${plano.equipe} ${plano.equipe === 1 ? 'pessoa' : 'pessoas'} na equipe`}
-          </Texto>
-        </View>
-      ))}
-      <Alerta tom="atencao" texto="A cobrança por aluno ainda não é aplicada enquanto desenvolvemos o Overtraining Pay. Ela passará a valer quando o Overtraining Pay estiver pronto." />
-      <BotaoWhatsAppDaConta rotulo="Contratar pelo WhatsApp" />
+      <EscolhaDePlano resumo={resumo.dados ?? null} />
+      <View style={estilos.aviso}>
+        <CircleDollarSign size={16} color={cores.textoSuave} aria-hidden />
+        <Texto variante="pequeno" cor="suave" style={estilos.texto}>
+          Hoje não há cobrança por aluno. Isso muda quando o Overtraining Pay ficar pronto.
+        </Texto>
+      </View>
     </Cartao>
   );
 }
+
+const estilos = StyleSheet.create({
+  aviso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  texto: { flex: 1 },
+});

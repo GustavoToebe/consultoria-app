@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import { anexarArquivoDoAparelho } from './anexarArquivoDoAparelho';
 import { requisicao } from './cliente';
+import { doMesmoDono } from './dono';
 import { rotasDaLeitura, type LeituraDto, type RotasDaLeitura } from './leituras';
 
 /**
@@ -146,7 +147,8 @@ export interface FonteDeExames {
   sugestoes?: () => Promise<SugestoesDoExame>;
 }
 
-async function corpoDosArquivos(arquivos: readonly ArquivoDoExame[]): Promise<FormData> {
+/** O multipart com o campo `arquivo` (o comprovante do Financeiro usa o mesmo). */
+export async function corpoDosArquivos(arquivos: readonly ArquivoDoExame[]): Promise<FormData> {
   const dados = new FormData();
   for (const arquivo of arquivos) {
     if (Platform.OS === 'web') {
@@ -165,12 +167,18 @@ const doAluno = (base: string): Omit<FonteDeExames, 'chave' | 'daEquipe' | 'conf
   criar: (corpo) => requisicao<Exame>(base, { metodo: 'POST', corpo }),
   alterar: (id, corpo) => requisicao<Exame>(`${base}/${seg(id)}`, { metodo: 'PUT', corpo }),
   remover: (id) => requisicao<void>(`${base}/${seg(id)}`, { metodo: 'DELETE' }),
-  anexar: async (id, arquivo) =>
-    requisicao<Exame>(`${base}/${seg(id)}/arquivos`, { metodo: 'POST', corpoBruto: await corpoDosArquivos([arquivo]), limiteMs: LIMITE_DO_ARQUIVO_MS }),
+  anexar: async (id, arquivo) => {
+    const meu = doMesmoDono();
+    const corpoBruto = await corpoDosArquivos([arquivo]);
+    return meu(() => requisicao<Exame>(`${base}/${seg(id)}/arquivos`, { metodo: 'POST', corpoBruto, limiteMs: LIMITE_DO_ARQUIVO_MS }));
+  },
   baixar: (id, arquivoId) => requisicao<Blob>(`${base}/${seg(id)}/arquivos/${seg(arquivoId)}`, { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: LIMITE_DO_ARQUIVO_MS }),
   removerArquivo: (id, arquivoId) => requisicao<Exame>(`${base}/${seg(id)}/arquivos/${seg(arquivoId)}`, { metodo: 'DELETE' }),
-  lerArquivos: async (arquivos) =>
-    requisicao<LeituraDto<PropostaDoExame>>(`${base}/leituras`, { metodo: 'POST', corpoBruto: await corpoDosArquivos(arquivos), limiteMs: LIMITE_DO_ARQUIVO_MS, semRepetir: true }),
+  lerArquivos: async (arquivos) => {
+    const meu = doMesmoDono();
+    const corpoBruto = await corpoDosArquivos(arquivos);
+    return meu(() => requisicao<LeituraDto<PropostaDoExame>>(`${base}/leituras`, { metodo: 'POST', corpoBruto, limiteMs: LIMITE_DO_ARQUIVO_MS, semRepetir: true }));
+  },
   lerExame: (id) => requisicao<LeituraDto<PropostaDoExame>>(`${base}/${seg(id)}/ler`, { metodo: 'POST', semRepetir: true }),
   leituras: rotasDaLeitura<PropostaDoExame>(`${base}/leituras`),
 });

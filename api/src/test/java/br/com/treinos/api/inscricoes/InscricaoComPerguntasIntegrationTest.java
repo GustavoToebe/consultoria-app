@@ -394,6 +394,51 @@ class InscricaoComPerguntasIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, consultoria)).isZero();
     }
 
+    /** Membro novo com um perfil só com estas permissões. */
+    private JsonNode membro(String... permissoes) throws Exception {
+        String perfilId = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID().toString().substring(0, 8),
+                "permissoes", java.util.Set.of(permissoes)), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfilId), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    @Test
+    void fichaDoAlunoLeAInscricaoComAsDuasPermissoesEODadoSensivelSegueProtegido() throws Exception {
+        String codigo = abrirLink(admin);
+        Map<String, Object> corpo = inscricao("Aluna Fictícia Ficha");
+        corpo.put("objetivo", "Objetivo fictício");
+        corpo.put("questionarioVersaoId", pagina(codigo).path("perguntas").path("versaoId").asString());
+        corpo.put("respostas", Map.of("observacao", RESPOSTA));
+        api.post("/publico/inscricoes/" + codigo, null, corpo, 202);
+        String id = unica(admin).path("id").asString();
+        String rota = "/alunos/" + api.post("/inscricoes/" + id + "/aceitar", admin,
+                Map.of("convidar", false, "versao", api.get("/inscricoes/" + id, admin, 200).path("versao").asLong(),
+                        "semCobranca", true), 200).path("alunoId").asString() + "/inscricao";
+
+        JsonNode daFicha = api.get(rota, admin, 200);
+        assertThat(daFicha.path("id").asString()).isEqualTo(id);
+        assertThat(daFicha.path("respostas").path("respostas").path("observacao").asString()).isEqualTo(RESPOSTA);
+        assertThat(api.get(rota, admin, 200)).isEqualTo(daFicha);
+
+        JsonNode semSensivel = membro("INSCRICAO_LER", "ALUNO_LER");
+        JsonNode mascarada = api.get(rota, semSensivel, 200);
+        assertThat(semValor(mascarada.path("respostas"))).isTrue();
+        assertThat(semValor(mascarada.path("objetivo"))).isTrue();
+
+        JsonNode soInscricao = membro("INSCRICAO_LER");
+        api.get(rota, soInscricao, 403);
+        // Na lista, sem ALUNO_LER: a data do aceite vem, o id do aluno não.
+        JsonNode linha = api.get("/inscricoes?situacao=ACEITA", soInscricao, 200).path("itens").get(0);
+        assertThat(linha.path("aceitaEm").asString()).isNotBlank();
+        assertThat(semValor(linha.path("alunoId"))).isTrue();
+        api.get(rota, membro("ALUNO_LER"), 403);
+
+        api.get(rota, api.novoTreinador(), 404);
+        api.get("/alunos/" + api.criarAluno(admin, "Aluno Fictício Sem Inscrição") + "/inscricao", admin, 204);
+    }
+
     @Test
     void retencaoApagaARecusadaComAsRespostas() throws Exception {
         UUID consultoria = consultoriaDe(admin);

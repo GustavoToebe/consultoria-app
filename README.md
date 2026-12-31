@@ -185,3 +185,7 @@ C7: ✅ 110 testes do app (20 suítes), tipos, lint e exports web/Android/iOS; �
 Para concluir a validação física: abrir no Expo Go, marcar/desmarcar séries (incluindo a última), iniciar descanso e navegar, ir ao segundo plano e voltar, testar ±15 s/Pular, arrastar a folha e ativar movimento reduzido. Repetir o roteiro da demonstração nos dois temas/consultorias antes de domingo. A tag `demo-parte-a` permanece disponível para retorno.
 
 Junção (08/10/2026): por decisão do Gustavo, `visual/rnr` e `visual/movimento` foram juntadas à branch da demonstração e à `main` depois da revisão (testes, exports web/Android, Compiler no bundle e roteiro no navegador). Ajustes da revisão: aba ativa voltou a ser só o sublinhado (o gatilho do RNR desenhava uma caixa) e a folha lateral entra a partir da largura do painel. O ensaio no celular continua pendente; se algo falhar no aparelho, rodar a demonstração pela etiqueta (`git checkout demo-parte-a` e `npm ci` em `app/`).
+
+## Direitos
+
+Copyright (c) 2026 Overtraining. Todos os direitos reservados. O código está visível apenas para consulta. É proibido copiar, usar, modificar ou distribuir sem autorização por escrito.

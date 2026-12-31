@@ -30,8 +30,8 @@ public class GeracaoDePostController {
 
     @PreAuthorize("hasAuthority('PERM_POST_ALTERAR') and hasAuthority('PERM_AGENTE_USAR')")
     @GetMapping("/posts/geracao/consumo")
-    public ConsumoResponse consumo(@RequestParam(defaultValue = "1") int paginas) {
-        return geracao.consumo(paginas);
+    public ConsumoResponse consumo(@RequestParam(defaultValue = "1") int paginas, @RequestParam(required = false) String forca) {
+        return geracao.consumo(paginas, forca);
     }
 
     /** Responde na hora, com o post em {@code GERANDO}: a tela acompanha pelo {@code GET /posts/{id}}. */

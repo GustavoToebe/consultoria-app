@@ -1,10 +1,11 @@
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { profissoesDosAlunos } from '../api/rotas';
 import type { ResponsavelEquipe } from '../api/equipeTipos';
 import type { TagDaConsultoria } from '../api/tipos';
 import {
-  ACESSOS, ativosDaSecao, chipsDoRascunho, FASES_DE_ESTADO, FASES_DE_PRAZO, juntarFases, opcoesDeResponsavel, PATENTES, PLANOS_CURTOS, rascunhoLimpo,
+  ACESSOS, ativosDaSecao, chipsDoRascunho, FASES_DE_ESTADO, FASES_DE_PRAZO, juntarFases, MEUS, opcoesDeResponsavel, PATENTES, PLANOS_CURTOS, rascunhoLimpo,
   REGISTROS, ROTULO_DA_PASTA, ROTULO_SEM_NASCIMENTO, secoesAbertasAoAbrir, secoesVisiveis, semOChipDoRascunho, SITUACOES,
   type AcessoDoFiltro, type ChaveDoFiltro, type FaseDoFiltro, type FiltrosDeAlunos, type PatenteDoFiltro, type PlanoDoFiltro, type RegistroDoFiltro,
 } from '../dominio/filtrosDeAlunos';
@@ -16,6 +17,7 @@ import { SelecaoMultiplaSuspensa } from '../ui/SelecaoMultiplaSuspensa';
 import { Texto } from '../ui/Texto';
 import { ChipsDoRascunho } from './filtrosDeAlunos/ChipsDoRascunho';
 import { SegmentoDoFiltro } from './filtrosDeAlunos/SegmentoDoFiltro';
+import { SeletorDeProfissao } from './SeletorDeProfissao';
 import { opcoesDoFiltroDeTags } from './tags/textosDasTags';
 
 interface Props {
@@ -42,10 +44,10 @@ type Unico<T extends string> = T | typeof TODOS;
 /**
  * Seletores do painel "Filtros de alunos" (`docs/planos/filtros-de-alunos-painel.md`): no topo, o que está marcado no
  * rascunho (chips com ✕ e "Limpar tudo"); embaixo, seções recolhíveis com a contagem de filtros ligados no título: Aluno
- * (situação, responsável, tags, acesso, sem data de nascimento), Acompanhamento (atualização em duas linhas, estado e prazo, último registro e elo),
+ * (situação, responsável, tags, profissão, acesso, sem data de nascimento), Acompanhamento (atualização em duas linhas, estado e prazo, último registro e elo),
  * Plano e pasta, Financeiro. Ao abrir, a primeira seção abre e as outras só com filtro ligado (nada disso vai ao endereço).
  * Controle por tipo de escolha: segmento para uma escolha curta, chips para várias (ou o "Último registro", uma escolha de
- * rótulos longos), lista suspensa com busca para responsável e tags. Seção ou filtro sem permissão some. Cada mudança
+ * rótulos longos), lista suspensa com busca para responsável, tags e profissão. Seção ou filtro sem permissão some. Cada mudança
  * devolve o rascunho inteiro; o endereço só muda no "Mostrar N".
  */
 export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, responsaveis, usuarioId, tags, tagsFalharam, nomeDe, nomeDaTag, secaoExtra }: Props) {
@@ -55,6 +57,9 @@ export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, respon
   const abertas = secoesAbertasAoAbrir(filtros, secoes);
   const mostra = (c: ChaveDoFiltro) => visiveis.includes(c);
   const mudar = (parte: Partial<FiltrosDeAlunos>) => aoMudar({ ...filtros, ...parte });
+
+  // As contagens das profissões seguem a situação e "Meus alunos" sozinho (o que a rota aceita).
+  const soMeus = filtros.responsaveis.length === 1 && filtros.responsaveis[0] === MEUS;
 
   const conteudo: Record<ChaveDoFiltro, ReactNode> = {
     situacao: <SegmentoDoFiltro rotulo="Situação" opcoes={SITUACOES} valor={filtros.situacao} aoMudar={(situacao) => mudar({ situacao })} />,
@@ -66,6 +71,10 @@ export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, respon
       <SelecaoMultiplaSuspensa rotulo="Tags" opcoes={opcoesDoFiltroDeTags(tags)} marcados={new Set(filtros.tags)} rotuloDeTodos="Qualquer"
         aoMudar={(m) => mudar({ tags: [...m] })} style={estilos.cheio} />
     ) : null,
+    profissao: (
+      <SeletorDeProfissao chave={`alunos|${filtros.situacao}|${soMeus}`} buscar={() => profissoesDosAlunos({ situacao: filtros.situacao, meus: soMeus })}
+        marcadas={filtros.profissoes} aoMudar={(profissoes) => mudar({ profissoes })} />
+    ),
     acesso: (
       <View style={estilos.filtro}>
         <RotuloDoFiltro rotulo="Acesso ao app" varios />

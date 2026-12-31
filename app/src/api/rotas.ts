@@ -21,9 +21,25 @@ import type {
   ConferenciasDePagamento,
   FinanceiroDoAluno,
   FiltroDeSituacao,
-  TipoDeLancamento,
   LancamentoRequest,
   LancamentoResponse,
+  Categoria,
+  CategoriaRequest,
+  ContaFinanceira,
+  ContaRequest,
+  Contas,
+  ContasAPagar,
+  DadosDaConta,
+  FiltroDoExtrato,
+  ItensSemConta,
+  PagarRequest,
+  PaginaDoExtrato,
+  DefinirContaRequest,
+  EscopoDoLancamento,
+  PadraoDoRecebimento,
+  PaginaTransferencias,
+  Transferencia,
+  TransferenciaRequest,
   LinkDePagamento,
   MotivoRequest,
   Painel,
@@ -38,7 +54,6 @@ import type {
   DescontoRequest,
   DarDescontoRequest,
   PreviaDoDesconto,
-  PaginaLancamentos,
   CobrancaResponse,
   AlunosAtivosDoPlano,
   PlanoRequest,
@@ -72,7 +87,9 @@ import type {
   ConfiguracaoInscricao,
   ConfiguracaoInscricaoRequest,
   ContagensInscricoes,
+  ContatoRequest,
   CriarInscricaoManualRequest,
+  Destaques,
   EncerrarRequest,
   EtapaAberta,
   FiltroDaFila,
@@ -83,6 +100,7 @@ import type {
   InscricaoPublicaRequest,
   Origem,
   PaginaInscricoes,
+  ParaFazer,
   PlanoDeReferencia,
   PropostaRequest,
   RetornoPendente,
@@ -120,6 +138,8 @@ import type {
 } from "./agendaTipos";
 import type {
   DominioDeEmail,
+  Profissoes,
+  ProfissoesPreenchidas,
   Atualizacao,
   AtualizacaoDaLista,
   OrdemDasAtualizacoes,
@@ -278,6 +298,7 @@ import type {
   MudancaGoogleAgenda,
   OutraAgendaGoogle,
   RecusaGoogleAgenda,
+  UsoDasCategorias,
 } from "./tipos";
 
 /**
@@ -802,13 +823,16 @@ export const salvarMeusDados = (corpo: MeusDadosRequest) =>
 
 export const cicloDaAluna = () =>
   requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo");
-export const ativarCiclo = (
-  consentimentoVersao: number,
-  duracaoHabitual: number | null,
-) =>
+/** Liga, religa ou revisa o texto antigo. */
+export const ativarCiclo = (corpo: {
+  consentimentoVersao: number;
+  duracaoHabitual: number | null;
+  compartilhamento: import("../dominio/cicloMenstrual").CompartilhamentoDoCiclo;
+  momento: import("./tipos").MomentoDoCicloApi;
+}) =>
   requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo/ativar", {
     metodo: "POST",
-    corpo: { consentimentoVersao, duracaoHabitual },
+    corpo,
   });
 export const desativarCiclo = () =>
   requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo/desativar", {
@@ -864,6 +888,35 @@ export const cicloDoAluno = (alunoId: string) =>
   requisicao<import("./tipos").CicloDoTreinador>(
     `/alunos/${seg(alunoId)}/ciclo`,
   );
+export const compartilharCiclo = (
+  compartilhamento: import("../dominio/cicloMenstrual").CompartilhamentoDoCiclo,
+) =>
+  requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo/compartilhamento", {
+    metodo: "PUT",
+    corpo: { compartilhamento },
+  });
+export const gravarMomentoDoCiclo = (
+  momento: import("./tipos").MomentoDoCicloApi,
+) =>
+  requisicao<import("./tipos").CicloDaAluna>("/aluno/ciclo/momentos", {
+    metodo: "POST",
+    corpo: momento,
+  });
+export const alterarMomentoDoCiclo = (
+  momento: import("./tipos").MomentoDoCicloApi,
+) =>
+  requisicao<import("./tipos").CicloDaAluna>(
+    `/aluno/ciclo/momentos/${seg(momento.id)}`,
+    { metodo: "PUT", corpo: momento },
+  );
+export const apagarMomentoDoCiclo = (id: string) =>
+  requisicao<import("./tipos").CicloDaAluna>(
+    `/aluno/ciclo/momentos/${seg(id)}`,
+    { metodo: "DELETE" },
+  );
+/** O arquivo é da titular: não passa por tela nem fica em memória além do download. */
+export const exportarMeuCiclo = () =>
+  requisicao<unknown>("/aluno/ciclo/exportacao");
 
 /** 404 = sem foto. */
 export const baixarFotoDePerfil = () =>
@@ -1180,6 +1233,7 @@ export const excluirMinhaConta = (
       ...(typeof credencial === "string" ? { senha: credencial } : credencial),
       confirmacao,
     },
+    valeSemSessao: true,
   });
 /** Envia o código de 6 dígitos ao e-mail do aluno para confirmar a exclusão (202; `ALUNO`; mesmo limite do login). */
 export const pedirCodigoParaExcluirConta = () =>
@@ -1198,6 +1252,13 @@ export const configuracaoPublica = (semCache = false) =>
       semRenovar: true,
       semCache,
     },
+  );
+
+/** Chamada leve só para saber se a API responde: sem sessão e sem repetir. Quem decide é `aoResponderApi`, não o resultado. */
+export const conferirConexao = () =>
+  requisicao<unknown>("/actuator/health", { semRenovar: true, semCache: true, limiteMs: 8000 }).then(
+    () => undefined,
+    () => undefined,
   );
 
 // ---- Convite (público) ----
@@ -1276,12 +1337,15 @@ function filtroDaFila(
   if (!filtro.meus)
     filtro.responsavel?.forEach((r) => q.append("responsavel", r));
   filtro.origem?.forEach((o) => q.append("origem", o));
+  filtro.profissao?.forEach((p) => q.append("profissao", p));
   for (const chave of ["de", "ate", "atividadeDe", "atividadeAte"] as const) {
     const valor = filtro[chave];
     if (valor) q.set(chave, valor);
   }
   if (filtro.semRetorno) q.set("semRetorno", "true");
   if (filtro.esfriando) q.set("esfriando", "true");
+  filtro.destaque?.forEach((d) => q.append("destaque", d));
+  if (filtro.passoPendente) q.set("passoPendente", "true");
   return q;
 }
 
@@ -1293,6 +1357,20 @@ export const listarInscricoes = (filtro: FiltroDaFila) => {
   if (filtro.ordem && filtro.ordem !== "FILA") q.set("ordem", filtro.ordem);
   return requisicao<PaginaInscricoes>(`/inscricoes?${q.toString()}`);
 };
+/** Opções do filtro "Profissão" nos outros filtros da fila (o de profissão a API ignora). */
+export const profissoesDaFila = (filtro: Omit<FiltroDaFila, "pagina">) => {
+  const q = filtroDaFila(filtro);
+  q.set("situacao", filtro.situacao);
+  return requisicao<Profissoes>(`/inscricoes/profissoes?${q.toString()}`);
+};
+/** Profissões dos alunos da situação (e, com `meus`, dos meus): sugestões ao digitar e opções do filtro. */
+export const profissoesDosAlunos = (filtro: { situacao?: SituacaoFiltro; meus?: boolean } = {}) =>
+  requisicao<Profissoes>(
+    `/alunos/profissoes?situacao=${filtro.situacao ?? "ATIVO"}&meus=${filtro.meus ?? false}`,
+  );
+/** Preenche a profissão de quem já tinha respondido (só o vazio); pode repetir. */
+export const preencherProfissoes = () =>
+  requisicao<ProfissoesPreenchidas>("/alunos/profissoes/preencher", { metodo: "POST" });
 
 /** Quantas há em cada situação com os mesmos filtros da lista (sem a situação) e os retornos pendentes. */
 export const contagensInscricoes = (
@@ -1322,6 +1400,20 @@ export const retornosPendentes = (meus: boolean, periodo?: { de: string; ate: st
     `/inscricoes/retornos?meus=${meus}${periodo ? `&de=${seg(periodo.de)}&ate=${seg(periodo.ate)}` : ""}`,
   );
 
+/** "Para fazer agora": uma linha por pessoa, da mais urgente à menos (até 100 por página). */
+export const paraFazerAgora = (meus: boolean, tamanho: number) =>
+  requisicao<ParaFazer>(`/inscricoes/para-fazer?meus=${meus}&pagina=0&tamanho=${tamanho}`);
+
+/** Registra o resultado de um contato (409 `INSCRICAO_ENCERRADA` fora do atendimento). */
+export const registrarContato = (id: string, corpo: ContatoRequest) =>
+  requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}/contatos`, { metodo: "POST", corpo });
+
+export const destaquesDaInscricao = () => requisicao<Destaques>("/inscricoes/destaques");
+
+/** Grava a lista inteira das perguntas em destaque (até 3; vazia = nenhuma). */
+export const escolherDestaques = (perguntaIds: string[]) =>
+  requisicao<Destaques>("/inscricoes/destaques", { metodo: "PUT", corpo: { perguntaIds } });
+
 /** Indicadores do período (`AAAA-MM-DD`, Brasília, até 366 dias). */
 export const indicadoresInscricoes = (de: string, ate: string) =>
   requisicao<IndicadoresInscricoes>(
@@ -1338,6 +1430,10 @@ export const criarInscricaoManual = (corpo: CriarInscricaoManualRequest) =>
 
 export const inscricao = (id: string) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`);
+
+/** A inscrição que virou este aluno (`INSCRICAO_LER` e `ALUNO_LER`); 404 = ele não veio de uma. */
+export const inscricaoDoAluno = (alunoId: string) =>
+  requisicao<InscricaoDetalhe>(`/alunos/${seg(alunoId)}/inscricao`);
 
 export const alterarInscricao = (id: string, corpo: AlterarInscricaoRequest) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`, {
@@ -2184,6 +2280,22 @@ export const baixarImagemDoExercicio = (id: string) =>
     binario: true,
     limiteMs: 30000,
   });
+// ---- Vídeo próprio do exercício: o arquivo vai do aparelho direto ao bucket (`urlPut`), sem token nem cookie nossos ----
+
+export const usoDosVideosDosExercicios = () =>
+  requisicao<import("./tipos").UsoDosVideos>("/exercicios/videos/uso");
+export const iniciarVideoDoExercicio = (id: string, corpo: IniciarVideoRequest) =>
+  requisicao<IniciarVideoResponse & { videoId: string }>(`/exercicios/${seg(id)}/video/iniciar`, { metodo: "POST", corpo });
+/** O servidor baixa e confere o arquivo. Repetir devolve o mesmo resultado. */
+export const confirmarVideoDoExercicio = (id: string, videoId: string) =>
+  requisicao<Exercicio>(`/exercicios/${seg(id)}/video/${seg(videoId)}/confirmar`, { metodo: "POST", limiteMs: 60000 });
+export const removerVideoDoExercicio = (id: string) =>
+  requisicao<Exercicio>(`/exercicios/${seg(id)}/video`, { metodo: "DELETE" });
+/** Leitura de 5 min, pedida só no toque; nunca guardada. */
+export const linkDoVideoDoExercicio = (id: string) =>
+  requisicao<LinkDoVideo & { videoId: string }>(`/exercicios/${seg(id)}/video/link`);
+export const linkDoVideoDoExercicioDoAluno = (id: string) =>
+  requisicao<LinkDoVideo & { videoId: string }>(`/aluno/exercicios/${seg(id)}/video/link`);
 /** Aluno: o que há para mostrar dos exercícios dos planos dele. */
 export const demonstracoesDoAluno = () =>
   requisicao<DemonstracaoDoAluno[]>("/aluno/exercicios/demonstracoes");
@@ -2208,6 +2320,11 @@ export const guardarPlacasDoAluno = (
     `/aluno/placas/${seg(exercicioId)}`,
     { metodo: "PUT", corpo },
   );
+/** Aluno: a academia da conta (anilhas, pesos soltos, halteres e o equipamento de cada exercício); `versao` 0 = nada ainda. */
+export const academiaDoAluno = () => requisicao<import("../dominio/academiaSincronizada").AcademiaNaConta>("/aluno/academia");
+/** Aluno: grava a academia sobre `versaoBase`. Reenviar o mesmo não sobe a versão; versão antiga e diferente volta `CONFLITO`. */
+export const enviarAcademiaDoAluno = (corpo: import("../dominio/academiaSincronizada").EnvioDaAcademia) =>
+  requisicao<import("../dominio/academiaSincronizada").RespostaDaAcademia>("/aluno/academia", { metodo: "POST", corpo });
 /** Aluno: os aparelhos dele, com a versão e a última montagem de cada exercício. */
 export const aparelhosDoAluno = () =>
   requisicao<import("../dominio/aparelhoSincronizado").AparelhoDoServidor[]>("/aluno/aparelhos");
@@ -2686,7 +2803,8 @@ export const marcarAvisoDeCompromissoVisto = (id: string) =>
     metodo: "POST",
   });
 
-export const painelAluno = () => requisicao<PainelAluno>("/aluno/painel");
+/** `perfilDeResistencia`: este app conhece o campo; sem o parâmetro o servidor o tira do treino, para o app antigo não recusar o pacote. */
+export const painelAluno = () => requisicao<PainelAluno>("/aluno/painel?perfilDeResistencia=true");
 
 export const pastasDoAluno = () => requisicao<PastaDoAluno[]>("/aluno/pastas");
 
@@ -2696,7 +2814,8 @@ export const planosDaPastaAluno = (id: string) =>
 export const mobilidadeAluno = () =>
   requisicao<MobilidadeAtual>("/aluno/mobilidade");
 
-export const dietaAluno = () => requisicao<DietaAtual>("/aluno/dieta");
+export const dietaAluno = (opcoes?: { semRepetir?: boolean }) =>
+  requisicao<DietaAtual>("/aluno/dieta", opcoes);
 
 export const enviarRegistros = (registros: RegistroEnvio[]) =>
   requisicao<LoteResponse>("/aluno/execucoes/lote", {
@@ -2968,8 +3087,15 @@ export const salvarPastaComoModelo = (
     metodo: "POST",
     corpo: { nome, descricao },
   });
-export const excluirPasta = (id: string) =>
-  requisicao<void>(`/pastas/${seg(id)}`, { metodo: "DELETE" });
+/** `somenteVazia`: a API recusa (409 `PASTA_COM_PLANOS`) se a pasta ganhou um plano nesse meio tempo. */
+export const excluirPasta = (id: string, somenteVazia = false) =>
+  requisicao<void>(`/pastas/${seg(id)}${somenteVazia ? "?somenteVazia=true" : ""}`, { metodo: "DELETE" });
+/** O `inicio` e o `fim` são os que a confirmação mostrou: se a pasta mudou de período, a API recusa. */
+export const moverPlano = (tipo: TipoPlano, id: string, destino: { id: string; inicio: string | null; fim: string | null }, versao: number) =>
+  requisicao<import("./tipos").MoverPlanoResposta>(`/${seg(prefixo(tipo))}/${seg(id)}/mover`, {
+    metodo: "POST",
+    corpo: { pastaId: destino.id, versao, inicio: destino.inicio, fim: destino.fim },
+  });
 export const excluirPlano = (tipo: TipoPlano, id: string) =>
   requisicao<void>(`/${seg(prefixo(tipo))}/${seg(id)}`, { metodo: "DELETE" });
 
@@ -3343,35 +3469,19 @@ export const exportarFinanceiro = (de: string, ate: string) =>
     { aceita: "text/csv" },
   );
 
-/** Lançamentos filtrados: período, `tipo`, `categoria` repetida (texto livre, cada uma num parâmetro) e `busca` na descrição. */
-export const listarLancamentos = (
-  filtro: {
-    de?: string;
-    ate?: string;
-    pagina?: number;
-    tipo?: TipoDeLancamento;
-    categorias?: readonly string[];
-    busca?: string;
-  } = {},
-) => {
+/** O extrato: pagamentos, lançamentos, transferências e taxas, paginado e somado pelo servidor. */
+export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   const q = new URLSearchParams();
-  const resto = {
-    de: filtro.de,
-    ate: filtro.ate,
-    tipo: filtro.tipo,
-    busca: filtro.busca?.trim(),
-  };
-  for (const [campo, valor] of Object.entries(resto))
-    if (valor) q.set(campo, valor);
-  (filtro.categorias ?? []).forEach((c) => q.append("categoria", c));
+  const resto = { de: filtro.de, ate: filtro.ate, conta: filtro.conta, categoria: filtro.categoria, tipo: filtro.tipo, busca: filtro.busca?.trim() };
+  for (const [campo, valor] of Object.entries(resto)) if (valor) q.set(campo, valor);
   q.set("pagina", String(filtro.pagina ?? 0));
-  return requisicao<PaginaLancamentos>(
-    `/financeiro/lancamentos?${q.toString()}`,
-  );
+  return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
-/** Categorias já usadas nos lançamentos (para o filtro). */
-export const categoriasDeLancamentos = () =>
-  requisicao<string[]>("/financeiro/lancamentos/categorias");
+export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
+export const pagarLancamento = (id: string, corpo: PagarRequest) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/pagar`, { metodo: "POST", corpo });
+export const desfazerPagamentoDoLancamento = (id: string, versao: number) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/desfazer-pagamento`, { metodo: "POST", corpo: { versao } });
 export const criarLancamento = (corpo: LancamentoRequest) =>
   requisicao<LancamentoResponse>("/financeiro/lancamentos", {
     metodo: "POST",
@@ -3382,12 +3492,56 @@ export const alterarLancamento = (id: string, corpo: LancamentoRequest) =>
     metodo: "PUT",
     corpo,
   });
-/** A versão vai na query, não no corpo. */
-export const excluirLancamento = (id: string, versao: number) =>
+/** A versão vai na query, não no corpo. `escopo` só num item que se repete. */
+export const excluirLancamento = (id: string, versao: number, escopo?: EscopoDoLancamento) =>
   requisicao<void>(
-    `/financeiro/lancamentos/${seg(id)}${consultaFinanceiro({ versao })}`,
+    `/financeiro/lancamentos/${seg(id)}${consultaFinanceiro({ versao, escopo })}`,
     { metodo: "DELETE" },
   );
+/** `arquivo`: FormData com o campo `arquivo` (PDF, ou JPEG já reduzido), até 5 MB. */
+export const anexarComprovante = (id: string, arquivo: FormData) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/comprovante`, { metodo: "POST", corpo: arquivo });
+/** Endereço de leitura curto, pedido no toque. */
+export const linkDoComprovante = (id: string) =>
+  requisicao<{ url: string; expiraEm: string }>(`/financeiro/lancamentos/${seg(id)}/comprovante`);
+export const removerComprovante = (id: string) =>
+  requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/comprovante`, { metodo: "DELETE" });
+
+// Contas, "onde cai cada recebimento", transferências e categorias (Movimentações).
+export const contasDoFinanceiro = () => requisicao<Contas>("/financeiro/contas");
+export const criarConta = (corpo: ContaRequest) =>
+  requisicao<ContaFinanceira>("/financeiro/contas", { metodo: "POST", corpo });
+export const alterarConta = (id: string, corpo: ContaRequest) =>
+  requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}`, { metodo: "PUT", corpo });
+/** "Copiar dados": a única leitura com titular, agência e número (ALTERAR; fica na auditoria). */
+export const dadosDaConta = (id: string) =>
+  requisicao<DadosDaConta>(`/financeiro/contas/${seg(id)}/dados`, { metodo: "POST" });
+export const arquivarConta = (id: string, arquivar: boolean) =>
+  requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}/${arquivar ? "arquivar" : "desarquivar"}`, { metodo: "POST" });
+export const excluirConta = (id: string, versao: number) =>
+  requisicao<void>(`/financeiro/contas/${seg(id)}${consultaFinanceiro({ versao })}`, { metodo: "DELETE" });
+export const definirContaPadrao = (corpo: PadraoDoRecebimento) =>
+  requisicao<void>("/financeiro/contas/padroes", { metodo: "PUT", corpo });
+export const definirContaDoQueEstaSemConta = (id: string, corpo: DefinirContaRequest) =>
+  requisicao<{ pagamentos: number; lancamentos: number }>(`/financeiro/contas/${seg(id)}/definir-sem-conta`, { metodo: "POST", corpo });
+export const definirContaNosItens = (id: string, corpo: ItensSemConta) =>
+  requisicao<{ pagamentos: number; lancamentos: number }>(`/financeiro/contas/${seg(id)}/definir-sem-conta-itens`, { metodo: "POST", corpo });
+export const listarTransferencias = (pagina = 0) =>
+  requisicao<PaginaTransferencias>(`/financeiro/transferencias${consultaFinanceiro({ pagina })}`);
+export const transferir = (corpo: TransferenciaRequest) =>
+  requisicao<Transferencia>("/financeiro/transferencias", { metodo: "POST", corpo });
+export const alterarTransferencia = (id: string, corpo: TransferenciaRequest) =>
+  requisicao<Transferencia>(`/financeiro/transferencias/${seg(id)}`, { metodo: "PUT", corpo });
+export const excluirTransferencia = (id: string, versao: number) =>
+  requisicao<void>(`/financeiro/transferencias/${seg(id)}${consultaFinanceiro({ versao })}`, { metodo: "DELETE" });
+export const categoriasDoFinanceiro = () => requisicao<Categoria[]>("/financeiro/categorias");
+export const usoDasCategorias = () => requisicao<UsoDasCategorias>("/financeiro/categorias/uso");
+export const criarCategoria = (corpo: CategoriaRequest) =>
+  requisicao<Categoria>("/financeiro/categorias", { metodo: "POST", corpo });
+export const alterarCategoria = (id: string, corpo: CategoriaRequest) =>
+  requisicao<Categoria>(`/financeiro/categorias/${seg(id)}`, { metodo: "PUT", corpo });
+export const arquivarCategoria = (id: string, arquivar: boolean) =>
+  requisicao<Categoria>(`/financeiro/categorias/${seg(id)}/${arquivar ? "arquivar" : "desarquivar"}`, { metodo: "POST" });
 
 /** O que o aluno vê do próprio plano e das cobranças. `plano` nulo = nada contratado. */
 export const financeiroDoAluno = () =>
@@ -3693,8 +3847,12 @@ export const caminhoDaFotoDaLoja = (
   codigo: string,
   itemId: string,
   versao?: string | null,
-) =>
-  `/publico/loja/${seg(codigo)}/itens/${seg(itemId)}/foto${versao ? `?v=${seg(versao)}` : ""}`;
+  /** Versão reduzida (4G); sem ela vai o arquivo inteiro. */
+  largura?: 480 | 800 | 1200,
+) => {
+  const q = [largura ? `largura=${largura}` : null, versao ? `v=${seg(versao)}` : null].filter(Boolean).join("&");
+  return `/publico/loja/${seg(codigo)}/itens/${seg(itemId)}/foto${q ? `?${q}` : ""}`;
+};
 /**
  * Lista pública de consultorias (F3), sem login: `pagina` base 0, `tamanho` até 100 (o servidor corta). 503 `MARKETPLACE_INDISPONIVEL`
  * (chave desligada) e 404 viram "Página não encontrada."; 429 com `Retry-After`. A foto do item é a da loja (`caminhoDaFotoDaLoja`).
@@ -3776,7 +3934,7 @@ export const conversasDoAgente = () =>
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string }, sinal?: AbortSignal) =>
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string; forca?: import("./tipos").ForcaDoOver }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
@@ -3805,7 +3963,7 @@ export const recusarPropostaDoAgente = (id: string) =>
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
 /** MARCA_ALTERAR. O nome é "Over" para todos, e a API ignora o que vier. */
-export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "tom">) =>
+export const salvarIdentidadeDoAgente = (corpo: Partial<Pick<import("./tipos").IdentidadeDoAgente, "tom" | "forca">>) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
 
 /** Um combinado do "Como eu trabalho" de cada vez (Começo rápido e "Guardar isso?"). MARCA_ALTERAR e AGENTE_USAR; o texto que já existe volta como está. */

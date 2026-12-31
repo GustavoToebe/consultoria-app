@@ -225,7 +225,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
         <View style={[estilos.confirmado, { borderColor: cores.sucesso, backgroundColor: cores.sucessoSuave }]}>
           <CheckCircle2 size={28} color={cores.sucesso} strokeWidth={2.2} />
           <Texto variante="bloco" cor={cores.sucesso}>Pagamento confirmado!</Texto>
-          <Texto variante="suave">
+          <Texto>
             Recebemos a confirmação desta cobrança. O seu plano já foi atualizado.
           </Texto>
           <Botao rotulo="Fechar" tipo="primario" cheio aoTocar={aoFechar} />
@@ -290,7 +290,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
                   cheio
                   aoTocar={copiarPix}
                 />
-                <Texto variante="pequeno" style={estilos.centralizado}>
+                <Texto style={estilos.centralizado}>
                   Aguardando pagamento... A tela atualiza sozinha assim que o banco confirmar.
                 </Texto>
                 {codigoManual ? (
@@ -318,7 +318,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
               aoTocar={pagarComCartao}
             />
             {faturaAberta ? (
-              <Texto variante="pequeno" style={estilos.centralizado}>
+              <Texto style={estilos.centralizado}>
                 Aguardando pagamento... Ao voltar para o app, conferimos sozinhos.
               </Texto>
             ) : null}

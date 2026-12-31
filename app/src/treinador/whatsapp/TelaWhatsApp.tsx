@@ -44,11 +44,13 @@ import { Texto } from '../../ui/Texto';
 import { textoDoErro } from '../../ui/erros';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { AvisosEnviados } from './AvisosEnviados';
 
 /**
  * Configuração do WhatsApp oficial da Meta (Passo B9 de `docs/planos/contato-da-consultoria.md`).
  * Exige `WHATSAPP_ALTERAR`; se a chave `TREINOS_WHATSAPP_HABILITADO` estiver desligada no servidor (503),
- * mostra aviso claro de recurso desativado. O token de acesso nunca é reexibido.
+ * mostra aviso claro de recurso desativado. O token de acesso nunca é reexibido. No topo, o histórico (`AvisosEnviados`):
+ * é o que se consulta no dia a dia; a conexão e os modelos se configuram uma vez.
  */
 export function TelaWhatsApp() {
   const { pode } = useSessao();
@@ -87,6 +89,8 @@ function ConteudoWhatsApp() {
   const [salvandoConexao, setSalvandoConexao] = useState(false);
   const [confirmarDesconectar, setConfirmarDesconectar] = useState(false);
   const [removendoConexao, setRemovendoConexao] = useState(false);
+  // Desconectar cancela os avisos na fila: o histórico remonta e busca de novo.
+  const [desconexoes, setDesconexoes] = useState(0);
 
   const [modeloEditando, setModeloEditando] = useState<ModeloWhatsApp | null>(null);
   const [nomeModelo, setNomeModelo] = useState('');
@@ -162,6 +166,7 @@ function ConteudoWhatsApp() {
       setWabaId('');
       setAccessToken('');
       avisar('Conexão removida e avisos pendentes cancelados.', 'neutro');
+      setDesconexoes((n) => n + 1);
       dados.recarregar();
     } catch (e: unknown) {
       avisar(textoDoErro(e), 'perigo');
@@ -221,6 +226,8 @@ function ConteudoWhatsApp() {
         titulo="WhatsApp oficial"
         descricao="Conecte a conta comercial da Meta da sua consultoria para enviar lembretes de cobrança e avisos de compromisso."
       />
+
+      <AvisosEnviados key={desconexoes} conectada={conexao?.configurada} />
 
       {dados.erro ? <MensagemErro texto={textoDoErro(dados.erro)} erro={dados.erro} tentarDeNovo={dados.recarregar} /> : null}
       {!dados.dados && dados.carregando ? <Esqueleto texto="Carregando configuração do WhatsApp" /> : null}

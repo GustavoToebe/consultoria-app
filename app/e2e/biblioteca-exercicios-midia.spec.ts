@@ -537,10 +537,10 @@ test('editar exercício: imagem vazia (área tracejada, soltar arquivo) e preenc
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
   await page.getByRole('button', { name: `Editar ${PRANCHA.nome}` }).click();
   const folha = page.getByRole('dialog', { name: 'Editar exercício' });
-  // Rótulos no estilo da folha: "Vídeo" e "Imagem ou GIF" na cor do texto, como os outros.
+  // Rótulos no estilo da folha: "Vídeo do YouTube" e "Imagem ou GIF" na cor do texto, como os outros.
   const [rotuloImagem, rotuloNome] = await Promise.all([
     folha.getByText('Imagem ou GIF', { exact: true }).evaluate((e) => getComputedStyle(e).color),
-    folha.getByText('Vídeo', { exact: true }).evaluate((e) => getComputedStyle(e).color),
+    folha.getByText('Vídeo do YouTube', { exact: true }).evaluate((e) => getComputedStyle(e).color),
   ]);
   expect(rotuloImagem).toBe(rotuloNome);
   // Vazia: a área tracejada (16:9, na altura da miniatura do vídeo ao lado) e, na linha de ação, o botão; a dica embaixo.

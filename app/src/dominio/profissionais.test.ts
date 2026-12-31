@@ -2,41 +2,30 @@ import { ErroApi } from '@plataforma/web';
 
 import type { PerfilProfissional } from '../api/profissionais';
 import {
-  conferenciaDaTela, corpoDoPerfil, errosDoContato, falhaPublica, faltaParaPublicar, filtrosDaBusca, listaDeEspecialidades, ondeAtende,
-  perfilMudou, precoDoPerfil, rascunhoDoPerfil, SEM_FILTROS, situacaoDaConferencia, temFiltro, textoDoPlanoDoPerfil,
+  conferenciaDaTela, corpoDoPerfil, errosDoContato, falhaPublica, faltaParaPublicar, listaDeEspecialidades, ondeAtende,
+  perfilMudou, precoDoPerfil, rascunhoDoPerfil, situacaoDaConferencia,
 } from './profissionais';
 
 const PERFIL: PerfilProfissional = {
   id: 'p1', codigo: 'codigo-ficticio-1', publicado: false, nomePublico: 'Profissional Fictício', apresentacao: null, formacao: null,
   especialidades: null, atendeOnline: true, atendePresencial: false, cidade: null, uf: null, precoMensalCentavos: 20000,
   mostrarPlanos: false, avaliacaoInicial: null, whatsapp: null, registroProfissional: null, verificacao: null, temFoto: false,
-  fotoAtualizadaEm: null, versao: 3,
+  fotoAtualizadaEm: null, versao: 3, oferta: [], planoDestacadoId: null, temCapa: false, capaAtualizadaEm: null,
 };
 
 describe('profissionais', () => {
   it('diz onde atende sem inventar cidade', () => {
     expect(ondeAtende({ atendeOnline: true, atendePresencial: true, cidade: 'Toledo', uf: 'PR' })).toBe('Online · Presencial em Toledo/PR');
+    expect(ondeAtende({ atendeOnline: true, atendePresencial: false, cidade: 'Toledo', uf: 'PR' })).toBe('Online · Toledo/PR');
     expect(ondeAtende({ atendeOnline: false, atendePresencial: true, cidade: null, uf: null })).toBe('Presencial');
     expect(ondeAtende({ atendeOnline: false, atendePresencial: false, cidade: null, uf: null })).toBeNull();
     expect(listaDeEspecialidades(' Corrida, Musculação ;;')).toEqual(['Corrida', 'Musculação']);
   });
 
-  it('no celular não mostra preço nem filtra por ele (D6)', () => {
+  it('no celular não mostra preço (D6)', () => {
     expect(precoDoPerfil(20000, 'web')).toMatch(/A partir de R\$\s200,00 por mês/);
     expect(precoDoPerfil(20000, 'android')).toBeNull();
     expect(precoDoPerfil(null, 'web')).toBeNull();
-    const plano = { nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 15000 };
-    expect(textoDoPlanoDoPerfil(plano, 'web')).toMatch(/Acompanhamento · Mensal · R\$\s150,00/);
-    expect(textoDoPlanoDoPerfil(plano, 'ios')).toBe('Acompanhamento · Mensal');
-    const rascunho = { ...SEM_FILTROS, precoAte: '200,00' };
-    expect(filtrosDaBusca(rascunho, 'web').precoAte).toBe(20000);
-    expect(filtrosDaBusca(rascunho, 'ios').precoAte).toBeUndefined();
-  });
-
-  it('só manda o filtro preenchido', () => {
-    expect(temFiltro(filtrosDaBusca(SEM_FILTROS, 'web'))).toBe(false);
-    expect(filtrosDaBusca({ ...SEM_FILTROS, atendimento: ['online'], cidade: ' Toledo ' }, 'web'))
-      .toMatchObject({ online: true, cidade: 'Toledo' });
   });
 
   it('exige nome, WhatsApp e a autorização antes de enviar o contato', () => {

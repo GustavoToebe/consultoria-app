@@ -1,5 +1,6 @@
 package br.com.treinos.api.consultoria;
 
+import br.com.treinos.api.gamificacao.regras.EstiloDoElo;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,7 +15,11 @@ import org.hibernate.annotations.OptimisticLock;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Cada treinador é uma consultoria. Tabela raiz do isolamento, por isso sem {@code @TenantId} (exceção registrada no
@@ -24,6 +29,10 @@ import java.util.UUID;
 @Entity
 @Table(name = "consultoria")
 public class Consultoria {
+
+    /** Ids das perguntas da inscrição em destaque (V422), separados por vírgula; gravado só pelo {@code ConsultoriaRepository}. */
+    @jakarta.persistence.Column(name = "inscricao_destaques", insertable = false, updatable = false)
+    private String inscricaoDestaques;
 
     public enum Fonte { PADRAO, METAL, ESPORTIVA, CONDENSADA, BLOCO, IMPACTO, VELOCIDADE, TECNICA, MILITAR, GOTICA, PINCEL, UNIVERSITARIA,
         ELEGANTE, ARREDONDADA, FUTURISTA, QUADRINHOS }
@@ -99,6 +108,19 @@ public class Consultoria {
     @Column(name = "ranking_ativo", nullable = false)
     private boolean rankingAtivo = true;
 
+    /** Os {@link EstiloDoElo} que a consultoria desligou, separados por vírgula (V614). */
+    @Column(name = "elos_desligados", nullable = false)
+    private String elosDesligados = "";
+
+    public Set<EstiloDoElo> getElosDesligados() {
+        return elosDesligados.isEmpty() ? Set.of()
+                : Arrays.stream(elosDesligados.split(",")).map(EstiloDoElo::valueOf).collect(Collectors.toSet());
+    }
+
+    public void liberarEstilosDoElo(Collection<EstiloDoElo> liberados) {
+        elosDesligados = EstiloDoElo.desligados(liberados).stream().map(Enum::name).collect(Collectors.joining(","));
+    }
+
     public boolean isGamificacaoAtiva() { return gamificacaoAtiva; }
     public boolean isRankingAtivo() { return rankingAtivo; }
 
@@ -141,6 +163,10 @@ public class Consultoria {
      */
     @Column(name = "mostrar_via_overtraining", nullable = false)
     private boolean mostrarViaOvertraining = true;
+
+    /** Estilo em que os posts novos começam (V482). O padrão Java é o do banco: o Hibernate grava todas as colunas. */
+    @Column(name = "estilo_dos_posts", nullable = false)
+    private String estiloDosPosts = "MINIMALISTA";
 
     /**
      * O que entra nos totais de volume e séries do treino (V125); a conta é do app. Padrão Java igual ao do banco: o Hibernate
@@ -407,6 +433,14 @@ public class Consultoria {
 
     public void definirMostrarViaOvertraining(boolean mostrar) {
         this.mostrarViaOvertraining = mostrar;
+    }
+
+    public String getEstiloDosPosts() {
+        return estiloDosPosts;
+    }
+
+    public void definirEstiloDosPosts(String estilo) {
+        this.estiloDosPosts = estilo;
     }
 
     public TotaisContam getTotaisContam() {

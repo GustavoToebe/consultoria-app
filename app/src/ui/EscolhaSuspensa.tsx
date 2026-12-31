@@ -7,6 +7,7 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import type { Ancora } from './Calendario';
 import { Campo, MensagemDeErro, useAnunciarErro } from './Campo';
+import { depoisDoToque } from './depoisDoToque';
 import { coresDoDesabilitado } from './desabilitado';
 import { Folha } from './Folha';
 import { sobre } from './sobre';
@@ -34,6 +35,11 @@ interface Props<T> {
    * opções, vale a de lá, no topo; senão vai no fim (`comDigitado`). A regra do texto é de quem chama (`dominio/`).
    */
   digitado?: { opcao: (texto: string) => OpcaoSuspensa<T> | null; maxLength?: number };
+  /**
+   * Lista grande demais para abrir inteira (463 bancos): devolve só o que aparece para o texto da busca ('' = ao abrir), e `opcoes`
+   * segue com todas, para o botão achar o rótulo do valor. Sem isto, filtra `opcoes` aqui.
+   */
+  filtrar?: (texto: string) => OpcaoSuspensa<T>[];
   /** Linhas do valor no botão fechado; padrão 1. Mais quando o fim do valor (um fator, por exemplo) não pode sumir. */
   linhasDoValor?: number;
   /**
@@ -59,6 +65,8 @@ interface Props<T> {
   semEscolha?: string;
   /** Borda de erro e a mensagem embaixo do botão (quem usa deixa o campo numa coluna). */
   erro?: string | null;
+  /** Saiu do campo: o foco foi para outro lugar, ou a lista fechou sem escolha. Para mostrar o erro do que ficou vazio. */
+  aoSair?: () => void;
   /** Para levar o foco ao botão (o primeiro campo que falta). */
   ref?: Ref<{ focus: () => void } | null>;
 }
@@ -77,7 +85,7 @@ const ALTURA_DA_BUSCA = 92;
  */
 export function EscolhaSuspensa<T extends string | number | null>({
   rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho, rotuloFora,
-  iconeDaOpcao, focarDepoisDeEscolher, semEscolha, erro, ref,
+  iconeDaOpcao, focarDepoisDeEscolher, semEscolha, erro, aoSair, filtrar, ref,
 }: Props<T>) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -103,6 +111,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
   useImperativeHandle(ref, () => ({ focus: focar }));
   const fechar = (escolheu = false) => {
     setAberta(null);
+    if (!escolheu) aoSair?.();
     // O foco volta ao botão que abriu a lista (teclado e leitor de tela continuam de onde estavam), ou vai a quem chama pediu
     // depois de uma escolha: no mesmo quadro, senão este foco no botão venceria o de lá.
     if (escolheu && focarDepoisDeEscolher) {
@@ -124,6 +133,8 @@ export function EscolhaSuspensa<T extends string | number | null>({
         aria-haspopup="listbox"
         disabled={desabilitado}
         onPress={abrir}
+        // Com a lista aberta o foco foi para ela, não para outro campo.
+        onBlur={aoSair ? () => { if (!aberta) depoisDoToque(aoSair); } : undefined}
         style={(estado) => [estilos.botao, rotuloFora ? estilos.botaoSoValor : null, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
           : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo },
           erro && !desabilitado ? [estilos.comErro, { borderColor: cores.perigo }] : null, style]}>
@@ -142,7 +153,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
       {erro ? <ErroDaEscolha erro={erro} nome={nome} /> : null}
       {aberta ? (
         <Lista ancora={aberta === 'folha' ? null : aberta} rotulo={titulo ?? rotulo} valor={valor} opcoes={opcoes} aoFechar={() => fechar()}
-          semBusca={!!semBusca} rotuloDaBusca={rotuloDaBusca ?? 'Buscar campo'} textoVazio={textoVazio ?? 'Nenhum campo encontrado.'} digitado={digitado}
+          semBusca={!!semBusca} rotuloDaBusca={rotuloDaBusca ?? 'Buscar campo'} textoVazio={textoVazio ?? 'Nenhum campo encontrado.'} digitado={digitado} filtrar={filtrar}
           iconeDaOpcao={iconeDaOpcao} aoEscolher={(v) => { aoMudar(v); fechar(true); }} />
       ) : null}
     </>
@@ -159,16 +170,16 @@ function DoGatilho({ gatilho, abrir, aberta }: GatilhoDaEscolha & { gatilho: (g:
   return <>{gatilho({ abrir, aberta })}</>;
 }
 
-function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado, iconeDaOpcao }: {
+function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado, filtrar, iconeDaOpcao }: {
   ancora: Ancora | null; rotulo: string; valor: T; opcoes: readonly OpcaoSuspensa<T>[]; aoEscolher: (valor: T) => void; aoFechar: () => void;
-  semBusca: boolean; rotuloDaBusca: string; textoVazio: string; digitado?: Props<T>['digitado']; iconeDaOpcao?: Props<T>['iconeDaOpcao'];
+  semBusca: boolean; rotuloDaBusca: string; textoVazio: string; digitado?: Props<T>['digitado']; filtrar?: Props<T>['filtrar']; iconeDaOpcao?: Props<T>['iconeDaOpcao'];
 }) {
   const { cores } = useTema();
   const { width, height } = useWindowDimensions();
   const [filtro, setFiltro] = useState('');
   const [alturaMedida, setAlturaDaBusca] = useState(ALTURA_DA_BUSCA);
   const alturaDaBusca = semBusca ? 0 : alturaMedida;
-  const visiveisDoFiltro = (t: string) => comDigitado(filtrarOpcoesSuspensas(opcoes, t), opcoes, digitado ? digitado.opcao(t) : null);
+  const visiveisDoFiltro = (t: string) => comDigitado(filtrar ? filtrar(t) : filtrarOpcoesSuspensas(opcoes, t), opcoes, digitado ? digitado.opcao(t) : null);
   const visiveis = visiveisDoFiltro(filtro);
   const [destaque, setDestaque] = useState(() => destaqueInicial(visiveis, valor));
   const atual = Math.min(destaque, visiveis.length - 1);

@@ -372,3 +372,19 @@ test('capturas do Histórico na matriz de larguras, escuro e claro', async ({ pa
   await expect(page.getByText('Falha fictícia ao carregar.').first()).toBeVisible();
   await page.screenshot({ path: `${PASTA}/escuro-1920-erro-atualizacoes.png` });
 });
+
+test('390: o treino do Histórico mostra o peso de cada ponto com o nome gravado no dia', async ({ page }) => {
+  const lado = [{ nome: 'Alavanca 1', anilhas: [{ kg: 20, quantidade: 1 }] }, { nome: 'Alavanca 2', anilhas: [{ kg: 10, quantidade: 1 }] }];
+  const montagem = { aparelhoId: 'padrao-sae1', apelido: 'Máquina 1', ajustes: [], esquerdo: lado, direito: lado };
+  const dias: DiaDeTreino[] = [{ data: '2026-10-19', sessoes: [{ ...DIAS[1].sessoes[0], exercicios: [{ ...exercicio('sae1', 1), series: [{ ...serie('p1', 60), montagem }] }] }] }];
+  await abrir(page, 390, '/aluno/historico', { extra: { 'GET /aluno/execucoes': { corpo: dias } } });
+  const texto = page.getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/);
+  // A aba de entrada ("Por divisão") também mostra o peso de cada ponto.
+  await expect(texto).toBeVisible();
+  expect(await texto.evaluate((n) => n.scrollWidth <= n.clientWidth + 1)).toBe(true);
+  await page.getByRole('tab', { name: 'Por dia' }).click();
+  const treino = page.getByRole('button', { name: /Peito e tríceps/ }).first();
+  await expect(treino).toBeVisible();
+  if ((await treino.getAttribute('aria-expanded')) !== 'true') await treino.click();
+  await expect(texto).toBeVisible();
+});

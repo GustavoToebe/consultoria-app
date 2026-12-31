@@ -3,6 +3,7 @@
  */
 
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
+import type { EstiloDoPost } from './posts';
 import type { ModoDoEditor } from '../dominio/preferencias';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
 import type { MontagemDoAparelho } from '../dominio/aparelho';
@@ -29,6 +30,8 @@ export interface Marca {
   opcoesPdf?: OpcoesPdf | null;
   /** "via Overtraining" nos cartões de compartilhar (D8); ausente (pacote salvo antes do campo) = `true`, ver `dominio/viaOvertraining`. */
   mostrarViaOvertraining?: boolean;
+  /** Estilo em que os posts novos começam ("Usar este estilo em tudo"); ausente = `MINIMALISTA`. */
+  estiloDosPosts?: EstiloDoPost;
 }
 
 export interface UsuarioResumo {
@@ -112,6 +115,8 @@ export interface EuResponse {
   migracaoAssistidaHabilitada?: boolean;
   /** Avisos pelo WhatsApp oficial da Meta ligados na plataforma; falso ou ausente = o app esconde tudo. */
   whatsappHabilitado?: boolean;
+  /** Conversas pelo WhatsApp dentro do app; desligadas, nada delas aparece. */
+  whatsappConversasHabilitado?: boolean;
   /** Sincronização com o Google Agenda ligada na plataforma (só equipe); falso ou ausente = o app esconde tudo. */
   googleAgendaHabilitado?: boolean;
   /** Domínio de e-mail próprio da consultoria ligado na plataforma; falso ou ausente = o app esconde tudo. */
@@ -375,14 +380,41 @@ export interface CicloDaAluna {
   registros?: RegistroDeCicloApi[] | null;
   dias?: DiaDeCicloApi[] | null;
   textosDasFases?: TextosDasFases | null;
+  /** Do mais novo ao mais antigo; vazio = ela ainda não informou. */
+  momentos?: MomentoDoCicloApi[] | null;
+  /** O que o treinador vê hoje. */
+  compartilhamento?: import('../dominio/cicloMenstrual').CompartilhamentoDoCiclo | null;
+  /** A versão do texto que ela aceitou. */
+  consentimentoVersao?: number | null;
+  /** Ligada com um texto antigo: o app convida a revisar, sem desligar nada. */
+  revisaoPendente?: boolean | null;
+  /** Convite do Início (E3): nunca ligou e não tocou em "Agora não". */
+  mostrarConvite?: boolean | null;
 }
 
-export interface CicloDoTreinador {
-  ativo: boolean;
+export interface MomentoDoCicloApi {
+  id: string;
+  tipo: import('../dominio/cicloMenstrual').TipoDeMomento;
+  inicio: string;
+}
+
+/**
+ * O que a equipe lê: a API corta pelo nível que a aluna escolheu. "Nada" chega igual a quem não usa. `dias` e `momentos` só existem
+ * em "Tudo": ausente quer dizer "ela não liberou", e a tela não mostra nem como vazio.
+ */
+export type CicloDoTreinador =
+  | { situacao: 'INDISPONIVEL' | 'NAO_COMPARTILHA' }
+  | CicloCompartilhado;
+
+export interface CicloCompartilhado {
+  situacao: 'COMPARTILHA';
+  /** Nulo = ela ainda não informou. */
+  momento: Omit<MomentoDoCicloApi, 'id'> | null;
   duracaoHabitual: number | null;
-  mostrarFases: boolean | null;
-  registros: RegistroDeCicloApi[];
-  dias: DiaDeCicloApi[];
+  mostrarFases: boolean;
+  registros: Omit<RegistroDeCicloApi, 'id'>[];
+  dias?: DiaDeCicloApi[];
+  momentos?: MomentoDoCicloApi[];
 }
 
 // ---- Alunos ----
@@ -486,6 +518,8 @@ export interface MeusDadosResponse {
   facebook?: string | null;
   linkedin?: string | null;
   telegram?: string | null;
+  /** Ausente ou nula = não informada. */
+  profissao?: string | null;
   versao: number;
 }
 
@@ -510,6 +544,8 @@ export interface MeusDadosRequest {
   facebook?: string | null;
   linkedin?: string | null;
   telegram?: string | null;
+  /** Até 80. Ausente ou `null` mantém; em branco apaga. */
+  profissao?: string | null;
   versao: number;
 }
 
@@ -519,10 +555,21 @@ export interface EmailDeAcessoAlterado {
   emailEnviado: boolean;
 }
 
+/** Uma profissão já usada (grafia mais comum; acento e caixa não separam) e quantos a têm. */
+export interface OpcaoDeProfissao { nome: string; total: number }
+
+/** `GET /alunos/profissoes` e `GET /inscricoes/profissoes`: opções do filtro (e sugestões ao digitar). */
+export interface Profissoes { itens: OpcaoDeProfissao[]; naoInformada: number }
+
+/** `POST /alunos/profissoes/preencher`: só quantidades; `acimaDoLimite` ficou sem, por a resposta passar de 80. */
+export interface ProfissoesPreenchidas { pelaAnamnese: number; pelaInscricao: number; acimaDoLimite: number }
+
 export interface AlunoDetalhe {
   id: string;
   nome: string;
   email: string | null;
+  /** Omitida quando não há (`ALUNO_LER`). */
+  profissao?: string | null;
   /** Do usuário do aluno (só depois que ele cria o acesso); visível com `ALUNO_LER`. */
   telefone?: string | null;
   objetivo?: string | null;
@@ -558,6 +605,8 @@ export interface AlunoDetalhe {
   pausaAutomaticaNunca?: boolean;
   /** "Não usar IA com os dados de saúde deste aluno". Só com `ALUNO_SENSIVEL_LER`; ausente = falso. */
   semIaNaSaude?: boolean;
+  /** App usado por último (ficha); ausente sem registro ou sem como afirmar. `apkUrl`: destino da migração, se houver APK. */
+  appDoAluno?: { situacao: 'ATUALIZADO' | 'DESATUALIZADO' | 'ANDROID_ANTIGO'; desde?: string; apkUrl?: string };
   /** Usuário (sem `@`) no Instagram e no TikTok; opcionais, só quem lê dados de contato (`ALUNO_LER`). */
   instagram?: string | null;
   tiktok?: string | null;
@@ -607,6 +656,8 @@ export interface AlunoRequest {
   responsavelId?:string|null;
   nome: string;
   email: string | null;
+  /** Até 80. Ausente ou `null` não mexe; em branco apaga. */
+  profissao?: string | null;
   /** Sem acesso fica no cadastro e passa ao acesso quando o aluno entrar. Ausente/`null` não mexe; texto em branco apaga. */
   telefone?: string | null;
   objetivo?: string | null;
@@ -670,17 +721,33 @@ export interface Exercicio {
   imagens: string[];
   /** Quando a imagem ou GIF próprio foi enviado; nulo = não tem. Os bytes só pela rota autenticada. */
   imagemPropriaEm: string | null;
+  /** Vídeo que a equipe enviou; o endereço só pela rota `/video/link`, no toque. */
+  videoProprio?: VideoProprio | null;
   /** Só em `CARDIO` (docs/planos/cardio-e-hiit.md); opcional até a API (passo P1) devolver. */
   tipoDeCardio?: TipoDeCardio | null;
   /** Só em `CARDIO`; vazio fora dele. Exercício antigo vem com as duas. */
   medidasDeCardio?: MedidaDeCardio[];
 }
 
-/** O que o aluno pode mostrar de um exercício do plano dele (só entram os que têm alguma imagem). */
+/** Vídeo próprio do exercício. `videoId` muda a cada envio: é a chave da cópia no aparelho. */
+export interface VideoProprio {
+  videoId: string;
+  /** Bytes. */
+  tamanho: number;
+  duracaoSegundos: number;
+  enviadoEm: string;
+}
+
+/** Quanto os vídeos da consultoria ocupam. `habilitado` falso = envio desligado no servidor. */
+export interface UsoDosVideos { usadoBytes: number; limiteBytes: number; habilitado: boolean }
+
+/** O que o aluno pode mostrar de um exercício do plano dele (só entram os que têm imagem ou vídeo próprio). */
 export interface DemonstracaoDoAluno {
   exercicioId: string;
   imagens: string[];
   imagemPropriaEm: string | null;
+  /** Ausente na lista guardada no aparelho antes de existir. */
+  videoProprio?: VideoProprio | null;
 }
 
 export interface ExercicioRequest {
@@ -1086,6 +1153,21 @@ export interface Serie {
   tecnica?: Tecnica | null;
   cardio?: Cardio | null;
   alvoExtra?: string | null;
+  /** Perfil de resistência só desta série: vale no lugar do do exercício. Ausente = segue o exercício. */
+  perfilDeResistencia?: PerfilPrescrito | null;
+}
+
+/** Um ponto da divisão do peso; `percentual` nulo = ainda não digitado. */
+export interface PontoDaDivisao {
+  nome: string;
+  percentual?: number | null;
+}
+
+/** O que o treinador pede de perfil de resistência (`dominio/perfilDeResistencia`). Campo ausente = não pedido. */
+export interface PerfilPrescrito {
+  divisao?: PontoDaDivisao[] | null;
+  /** Recado para o aluno (até 120). */
+  recado?: string | null;
 }
 
 export type TipoDeTecnica =
@@ -1201,6 +1283,8 @@ export interface ExercicioPlano {
   equipamento?: string | null;
   /** Até 3 trocas que o aluno pode fazer só naquele dia (`dominio/exercicioDoDia`); ausente = sem alternativa. */
   alternativas?: AlternativaDeExercicio[];
+  /** Perfil de resistência de todas as séries; a série pode ter o próprio. */
+  perfilDeResistencia?: PerfilPrescrito | null;
 }
 
 export interface Sessao {
@@ -1395,6 +1479,8 @@ export interface PastaResumo {
    * o app novo lê `atualizacoes`. Sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
    */
   questionarioId?: string | null;
+  /** O aluno já enviou alguma atualização desta pasta (quem lê só a pasta não lê as atualizações). */
+  atualizacaoRespondida?: boolean;
   /** Menor data de liberação entre os planos agendados da pasta (bloco E); nulo = nenhum agendado ou resposta sem o cálculo. */
   liberarEm?: string | null;
   /** As atualizações vivas da pasta (V152); toda pasta nasce com a lista padrão da consultoria. */
@@ -1487,6 +1573,11 @@ export interface PesoSugeridoDaPasta {
   data: string | null;
 }
 
+/** `POST /planos-{tipo}/{id}/mover`. `origemVazia`: a pasta de onde o plano saiu ficou sem plano nenhum. */
+export interface MoverPlanoResposta {
+  plano: PlanoResumo;
+  origemVazia: boolean;
+}
 export interface PlanoResumo {
   id: string;
   alunoId: string;
@@ -1636,7 +1727,7 @@ export interface SerieFeita {
   cargaExtra?: CargaExtra | null;
   /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho ou sem `ALUNO_SENSIVEL_LER`. */
   montagem?: MontagemDoAparelho | null;
-  /** Posição do seletor de resistência, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
+  /** O grupo de comparação: a máquina e, em registro antigo, a posição da alavanca, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -1650,7 +1741,7 @@ export interface DiaDeTreino {
   }[];
 }
 
-/** Um ponto por data e posição do seletor de resistência. */
+/** Um ponto por data e posição da alavanca de resistência. */
 export interface ProgressoPonto {
   data: string;
   maiorCargaTrabalho: number | null;
@@ -1711,7 +1802,7 @@ export interface UltimaCarga {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
-  /** Posição do seletor de resistência naquele registro; nulo/ausente = sem informação. */
+  /** Máquina e, em registro antigo, posição da alavanca naquele registro; nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -2392,7 +2483,7 @@ export interface MobilidadeAtual {
 
 /**
  * `GET /aluno/dieta`: a dieta vigente (nula = sem dieta publicada) e a pasta dela, como na mobilidade. `pastaAtual` falso =
- * dieta de um plano anterior (a pasta atual do aluno ainda não tem dieta publicada): a tela Dieta avisa.
+ * dieta de outra pasta que não a atual; a tela Dieta só avisa com essa pasta concluída (`dietaDoPlanoAnterior`).
  */
 export interface DietaAtual {
   dieta: VersaoDetalhe<ConteudoDieta> | null;
@@ -2440,9 +2531,10 @@ export interface CondicaoPergunta { perguntaId: string; valores: string[] }
 /**
  * Campo do cadastro que uma pergunta da anamnese alimenta (`questionarios/DestinoNoPerfil`): PESO (pergunta PESO →
  * registro de peso), OBJETIVO e CPF (pergunta TEXTO → objetivo ou CPF do aluno), TELEFONE (pergunta TELEFONE → telefone do
- * usuário do aluno) e ENDERECO (pergunta ENDERECO → os 7 campos do endereço). Nome e e-mail nunca.
+ * usuário do aluno), ENDERECO (pergunta ENDERECO → os 7 campos do endereço) e PROFISSAO (pergunta TEXTO → profissão,
+ * o único que também vale na inscrição). Nome e e-mail nunca.
  */
-export type DestinoNoPerfil = 'PESO' | 'ALTURA' | 'NOME' | 'EMAIL' | 'TELEFONE' | 'CPF' | 'ENDERECO' | 'DATA_NASCIMENTO' | 'SEXO' | 'OBJETIVO' | 'OBSERVACOES' | 'FOTO_PERFIL';
+export type DestinoNoPerfil = 'PESO' | 'ALTURA' | 'NOME' | 'EMAIL' | 'TELEFONE' | 'CPF' | 'ENDERECO' | 'DATA_NASCIMENTO' | 'SEXO' | 'OBJETIVO' | 'OBSERVACOES' | 'FOTO_PERFIL' | 'PROFISSAO';
 export interface PerguntaAtualizacao {
   id: string;
   tipo: TipoPergunta;
@@ -2656,8 +2748,8 @@ export interface FatoDeAtencao {
   /** Nomes dos itens marcados (ITEM_MARCADO), se a API os mandar; senão o app lê da resposta. */
   itensMarcados?: string[] | null;
 }
-/** `GET|PUT /eu/preferencias-de-push`: preferência da conta (C7). */
-export interface PreferenciasDePush { atencao: boolean }
+/** `GET|PUT /eu/preferencias-de-push`: os avisos no celular do membro da equipe (pontos de atenção, interessados e retornos). */
+export interface PreferenciasDePush { atencao: boolean; inscricao: boolean; inscricaoPaga: boolean; retornos: boolean }
 /** `GET|PUT /aluno/preferencias-de-push`: o lembrete diário da aluna (V214). `lembreteDisponivel` falso = não oferecer. */
 export interface PreferenciaDoLembrete { lembreteDiario: boolean; lembreteDisponivel: boolean }
 /** Etapa 2 (C8): a exceção do aluno numa regra; nula = vale a regra geral. */
@@ -2816,7 +2908,7 @@ export type ErgogenicoDaBibliotecaRequest = Omit<ErgogenicoDaBiblioteca, 'id'>;
 /** Fato dos Primeiros passos que a API diz ter acontecido na consultoria (`dominio/primeirosPassos.PASSOS`). */
 export type FatoDosPrimeirosPassos =
   | 'MARCA' | 'ALUNO' | 'PLANO' | 'ANAMNESE' | 'FREQUENCIA' | 'VER_COMO_ALUNO' | 'ACESSO' | 'RECEBER' | 'PLANO_COMERCIAL' | 'CONTRATO'
-  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK';
+  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK' | 'TREINO' | 'DIETA';
 /** Os que não têm dado que os prove: a pessoa abriu ou disse que já conferiu, e vale para a consultoria toda. */
 export type MarcaDosPrimeirosPassos = 'VER_COMO_ALUNO' | 'FREQUENCIA' | 'ACESSO' | 'METODOLOGIA' | 'ALIMENTOS';
 /** `GET /primeiros-passos`: o que a consultoria já fez (só o que o perfil pode saber) e se esta pessoa dispensou. */
@@ -2873,11 +2965,15 @@ export interface ContagemDoSino {
 
 export type EstiloDoAgente = 'ORBE' | 'PRISMA' | 'PULSO' | 'ESCUDO' | 'LOGO_CONSULTORIA' | 'AVATAR_PROPRIO';
 export type TomDoAgente = 'DIRETO' | 'DETALHISTA' | 'PARCEIRO';
+/** Quanto o Over se esforça, e quanto gasta. O servidor escolhe o modelo: o app só manda a força. */
+export type ForcaDoOver = 'RAPIDO' | 'EQUILIBRADO' | 'FORTE';
 /** A identidade que a consultoria deu ao assistente (`GET /agente/configuracao`). */
 export interface IdentidadeDoAgente {
   nome: string;
   estiloAvatar: EstiloDoAgente;
   tom: TomDoAgente;
+  /** O padrão da consultoria; a conversa e o post podem trocar. */
+  forca: ForcaDoOver;
   temAvatarProprio: boolean;
   /** Nula enquanto ninguém mudou o padrão. */
   versao: number | null;
@@ -3077,6 +3173,8 @@ export interface ConversaDoAgente {
   id: string;
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
+  /** A força trocada nesta conversa; nula = a da consultoria. */
+  forca: ForcaDoOver | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
   mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
 }
@@ -3218,4 +3316,12 @@ export interface AcessoDoAluno {
   /** Só com o Financeiro ligado e `FINANCEIRO_LER`; `renovaEm` é o fim do ciclo (exclusivo). */
   contrato: { plano: string | null; modo: string; renovaEm: string | null; recorrente: boolean } | null;
   financeiroVisivel: boolean;
+}
+
+/** `GET /financeiro/categorias/uso`: o realizado no mês corrente, igual ao Extrato filtrado pela categoria entre `de` e `ate`. */
+export interface UsoDasCategorias {
+  de: string;
+  ate: string;
+  /** Só as que já tiveram movimento; zerada = nada neste mês. */
+  categorias: { categoriaId: string; quantidade: number; valorCentavos: number }[];
 }

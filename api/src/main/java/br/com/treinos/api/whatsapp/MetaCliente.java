@@ -15,6 +15,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,7 +27,7 @@ import java.util.regex.Pattern;
  * log ou à exceção: o erro vira só um código curto ({@code META_<código>}, {@code HTTP_<status>} ou a classe do erro de rede).
  */
 @Component
-class MetaCliente {
+public class MetaCliente {
 
     /** Versão da Graph API na URL. shortcut: fixa no código, trocar quando a Meta aposentar a versão (não vale uma variável). */
     static final String VERSAO_DA_API = "v23.0";
@@ -37,10 +38,11 @@ class MetaCliente {
 
     /**
      * Códigos de erro da Meta que passam sozinhos (limite de taxa, instabilidade): tentam de novo. Qualquer outro erro 4xx da
-     * Meta (token inválido, modelo inexistente ou não aprovado, parâmetros, número que não tem WhatsApp...) é definitivo.
+     * Meta (token inválido, modelo inexistente ou não aprovado, parâmetros, número que não tem WhatsApp...) é definitivo,
+     * inclusive o 368 (bloqueio da conta, que repetir o envio não desfaz).
      * Lista escrita de memória da documentação da Cloud API, sem consulta ao Context7 (indisponível na sessão).
      */
-    private static final Set<Integer> CODIGOS_PASSAGEIROS = Set.of(1, 2, 4, 17, 32, 341, 368, 613, 80007, 130429, 131000, 131016,
+    private static final Set<Integer> CODIGOS_PASSAGEIROS = Set.of(1, 2, 4, 17, 32, 341, 613, 80007, 130429, 131000, 131016,
             131048, 131056);
 
     /** Falha da chamada. {@code codigo} é curto e sem dado; {@code definitiva}: não adianta tentar de novo. */
@@ -151,6 +153,29 @@ class MetaCliente {
         String numeroExibicao = textoOuNulo(resposta.path("display_phone_number").asString(""));
         String nomeVerificado = textoOuNulo(resposta.path("verified_name").asString(""));
         return new NumeroDaMeta(numeroExibicao, nomeVerificado);
+    }
+
+    /**
+     * Para a conexão das conversas com token colado à mão: confere que o número está na conta (WABA) e assina o webhook dela no
+     * aplicativo do token. Vazio se a Meta não confirmar (token recusado, número de outra conta, fora do ar); senão, o número como
+     * a Meta o exibe (pode ser vazio). shortcut: uma página de 100 números; conta com mais que isso não acha o que ficou de fora.
+     */
+    public Optional<String> confirmarNumeroEAssinar(String token, String wabaId, String phoneNumberId) {
+        try {
+            JsonNode numeros = chamar(base(token, "/" + VERSAO_DA_API + "/" + wabaId
+                    + "/phone_numbers?fields=id,display_phone_number&limit=100").GET().build()).path("data");
+            for (JsonNode n : numeros) {
+                if (phoneNumberId.equals(n.path("id").asString(""))) {
+                    JsonNode assinado = chamar(base(token, "/" + VERSAO_DA_API + "/" + wabaId + "/subscribed_apps")
+                            .POST(HttpRequest.BodyPublishers.noBody()).build());
+                    return assinado.path("success").asBoolean(false)
+                            ? Optional.of(n.path("display_phone_number").asString("")) : Optional.empty();
+                }
+            }
+            return Optional.empty();
+        } catch (FalhaNaMeta e) {
+            return Optional.empty();
+        }
     }
 
     /**

@@ -40,6 +40,8 @@ interface Props extends Omit<TextInputProps, 'style' | 'onChangeText' | 'value'>
   rotuloAcessivel?: string;
   /** Sem o rótulo em cima: o que é o campo já está ao lado dele; o leitor de tela lê `rotuloAcessivel`. */
   rotuloOculto?: boolean;
+  /** Rótulo pequeno dentro da caixa, em cima do valor: o desenho da `EscolhaSuspensa`, para os dois lado a lado terem a mesma altura. */
+  rotuloDentro?: boolean;
   /** Rótulo secundário (peso normal e `textoSuave`): o par De/Até do filtro, sob o rótulo do grupo que é quem manda. */
   rotuloDiscreto?: boolean;
   /** Unidade dentro da caixa, depois do número ("%"). */
@@ -71,7 +73,7 @@ interface Props extends Omit<TextInputProps, 'style' | 'onChangeText' | 'value'>
  * leitor de tela: `aria-invalid` na web, região viva no Android e anúncio no iOS. Foco = borda de 2 px na cor do anel de
  * foco (a cor da marca não contrasta no escuro).
  */
-export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, linhas, altura, numerico, acao, rotuloAcessivel, rotuloOculto, rotuloDiscreto, sufixo, erroSemTexto, grande, sublinhado, corDoTexto, mono, centralizado, corDaBorda, preencher, ...resto }: Props) {
+export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, linhas, altura, numerico, acao, rotuloAcessivel, rotuloOculto, rotuloDentro, rotuloDiscreto, sufixo, erroSemTexto, grande, sublinhado, corDoTexto, mono, centralizado, corDaBorda, preencher, ...resto }: Props) {
   const { cores, fatorTexto } = useTema();
   const [foco, setFoco] = useState(false);
   const cinza = coresDoDesabilitado(cores);
@@ -86,13 +88,13 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
   const [larguraDaAcao, setLarguraDaAcao] = useState(ALVO_TOQUE);
   return (
     <View style={[estilos.campo, preencher ? estilos.preencher : null]}>
-      {rotuloOculto ? null : <Label onPress={() => entrada.current?.focus()} style={[ESTILOS_TEXTO.rotulo, rotuloDiscreto ? { fontFamily: fontes.normal } : null, { color: rotuloDiscreto ? cores.textoSuave : cores.texto }]}>{rotulo}</Label>}
+      {rotuloOculto || rotuloDentro ? null : <Label onPress={() => entrada.current?.focus()} style={[ESTILOS_TEXTO.rotulo, rotuloDiscreto ? { fontFamily: fontes.normal } : null, { color: rotuloDiscreto ? cores.textoSuave : cores.texto }]}>{rotulo}</Label>}
       <View style={preencher ? estilos.preencher : undefined}>
       <Input
         {...resto}
         ref={(no) => { entrada.current = no; entregarRef(resto.ref, no); }}
         accessibilityLabel={rotuloAcessivel ?? rotulo}
-        accessibilityHint={erro ?? ajuda ?? ajudaForaDoCampo?.texto}
+        accessibilityHint={erro ?? ([ajudaForaDoCampo?.texto, ajuda].filter(Boolean).join(' ') || undefined)}
         // O RN não tipa `aria-describedby`; o react-native-web o leva ao `input`.
         {...(ajudaForaDoCampo ? ({ 'aria-describedby': ajudaForaDoCampo.id } as object) : null)}
         aria-invalid={!!erro}
@@ -119,6 +121,7 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
           acao ? { paddingRight: Math.max(ALVO_TOQUE, larguraDaAcao) } : sufixo ? { paddingRight: espaco(1.5) + escalar(16, fatorTexto) * sufixo.length } : null,
           { color: corDoTexto ?? cores.texto, backgroundColor: cores.campo, borderColor: corBorda, fontSize: escalar(16, fatorTexto) },
           grande ? { fontSize: escalar(22, fatorTexto), fontFamily: fontes.semi, minHeight: ALVO_TOQUE + 8 } : null,
+          rotuloDentro ? { fontSize: escalar(15, fatorTexto), fontFamily: valor ? fontes.semi : fontes.normal, minHeight: ALVO_TOQUE + 8, paddingTop: escalar(ESTILOS_TEXTO.pequeno.lineHeight!, fatorTexto) + espaco(0.75) - destaque, paddingBottom: espaco(0.5) - destaque } : null,
           sublinhado ? { borderWidth: 0, borderBottomWidth: 2, borderRadius: 0, paddingHorizontal: 0, backgroundColor: 'transparent' } : null,
           mono ? { fontFamily: fontes.monoSemi } : null,
           centralizado ? { textAlign: 'center' as const } : null,
@@ -128,6 +131,8 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
           Platform.OS === 'web' && !erro ? SEM_CONTORNO : null,
         ]}
       />
+      {/* `pointerEvents` none: o toque no rótulo cai no próprio campo; o nome acessível já vai no `Input`. */}
+      {rotuloDentro ? <View pointerEvents="none" aria-hidden style={estilos.rotuloDentro}><Texto variante="pequeno" numberOfLines={1}>{rotulo}</Texto></View> : null}
       {acao ? <View style={estilos.acao} onLayout={(e) => setLarguraDaAcao(Math.ceil(e.nativeEvent.layout.width))}><DentroDoCampo value>{acao}</DentroDoCampo></View> : null}
       {!acao && sufixo ? (
         <View pointerEvents="none" style={estilos.sufixo}>
@@ -174,6 +179,7 @@ const estilos = StyleSheet.create({
   // O ícone desce até o meio da primeira linha do texto pequeno (linha de 16 px).
   iconeDoErro: { paddingTop: 1 },
   textoDoErro: { flexShrink: 1 },
+  rotuloDentro: { position: 'absolute', left: espaco(1.5) + 1, right: espaco(1.5), top: espaco(0.5) + 2 },
   acao: { position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' },
   sufixo: { position: 'absolute', right: espaco(1.5), top: 0, bottom: 0, justifyContent: 'center' },
   entrada: {

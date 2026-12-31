@@ -1,11 +1,9 @@
-import type { Carga, ConteudoDieta, ItemDieta, Serie } from '../api/tipos';
+import type { Carga, ConteudoDieta, ItemDieta, Serie, Sessao } from '../api/tipos';
 import { PALETA_DALTONICA } from './coresDeSerie';
-import { somar, totalDoDia } from './dieta';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import {
-  abasDoPrescrito, colunasDoPrescrito, contagemDaAba, descricaoDoPrescrito, dietaDoPrescrito, dietaLida, diaNoComecoDoNome,
-  medicacaoDoPrescrito, mobilidadeDoPrescrito, nomesDosTiposNoSelo, selosDasSeries, SEM_MOMENTO, suplementosDoPrescrito,
-  tituloDoPrescrito, treinoDoPrescrito, versaoMudouDepoisDoEnvio,
+  abasDoPrescrito, contagemDaAba, descricaoDoPrescrito, dietaLida, ehFolga, listaEDetalhe, medicacaoDoPrescrito,
+  nomesDosTiposNoSelo, selosDasSeries, SEM_MOMENTO, suplementosDoPrescrito, tituloDoPrescrito, versaoMudouDepoisDoEnvio,
 } from './prescritoDaAtualizacao';
 
 describe('abasDoPrescrito', () => {
@@ -56,11 +54,13 @@ describe('versaoMudouDepoisDoEnvio', () => {
   });
 });
 
-describe('colunasDoPrescrito', () => {
-  it('1 no celular, 2, 3 e 4 conforme a largura; nunca mais colunas que cartões', () => {
-    expect([326, 558, 835, 1159, 1990, 2540].map((l) => colunasDoPrescrito(l, 7))).toEqual([1, 2, 2, 3, 3, 4]);
-    expect(colunasDoPrescrito(2540, 3)).toBe(3);
-    expect(colunasDoPrescrito(2540, 0)).toBe(1);
+describe('listaEDetalhe', () => {
+  it('duas colunas quando a lista e o item aberto cabem na área medida', () => {
+    expect([326, 511, 512, 1170].map((l) => listaEDetalhe(l, false))).toEqual([false, false, true, true]);
+  });
+  it('sempre uma coluna no celular, em "Ver ao lado" e enquanto a área não foi medida', () => {
+    expect(listaEDetalhe(1170, true)).toBe(false);
+    expect(listaEDetalhe(null, false)).toBe(false);
   });
 });
 
@@ -161,7 +161,7 @@ const exercicio = (uid: string, nome: string, series: Serie[], modalidade: strin
   uid, exercicioId: null, nome, modalidade, videoUrl: null, observacao: null, progressao: false, unidade: 'kg', series,
 });
 
-describe('treinoDoPrescrito', () => {
+describe('folgas e contagem do treino', () => {
   const treino = { objetivo: null, orientacoes: null, sessoes: [
     sessao('s1', 1, 'Segunda - Inferiores', 'TREINO', [
       exercicio('e1', 'Agachamento livre', [serie('1', 'WARM_UP', 10, 15), serie('2', 'WORKING', 6, 8), serie('3', 'WORKING', 6, 8)]),
@@ -172,42 +172,19 @@ describe('treinoDoPrescrito', () => {
     sessao('s3', 3, 'Quarta - Mobilidade', 'DESCANSO_ATIVO', [exercicio('m1', 'Prancha', [serie('p', null, 30, 30)])]),
   ] };
 
-  it('um dia por sessão: título com o dia, atalho curto e totais', () => {
-    const { dias: [seg] } = treinoDoPrescrito(treino, true);
-    expect(seg).toMatchObject({ titulo: 'Segunda · Inferiores', atalho: 'Seg', totais: '2 exercícios · 3 séries' });
-    expect(seg.exercicios.map((e) => e.nome)).toEqual(['Agachamento livre', 'Exercício']);
-    expect(seg.exercicios[0].selos.map((s) => s.texto)).toEqual(['Aquec. 1× 10–15', 'WS 2× 6–8']);
-  });
-
-  it('folgas fora dos cartões, juntas por nome: descanso, ou descanso ativo só com cardio; com musculação é sessão', () => {
-    const { dias, folgas } = treinoDoPrescrito(treino, true);
-    expect(dias.map((d) => d.titulo)).toEqual(['Segunda · Inferiores', 'Quarta · Mobilidade']);
-    expect(folgas).toEqual(['Off: sábado · Cardio 1× 50 min', 'Descanso: domingo']);
-  });
-
-  it('folgas iguais viram uma linha com os dias, também com o dia só no nome', () => {
-    const comOff = { ...treino, sessoes: [
-      sessao('a', 5, 'Sexta - Off ativo', 'DESCANSO_ATIVO', []), sessao('b', null, 'Domingo - Off ativo', 'DESCANSO_ATIVO', []), sessao('c', null, 'Off', 'DESCANSO', [])] };
-    expect(treinoDoPrescrito(comOff, false)).toEqual({ dias: [], folgas: ['Off ativo: sexta e domingo', 'Off'] });
+  it('folga: descanso, ou descanso ativo vazio ou só com cardio; com musculação é sessão', () => {
+    expect(treino.sessoes.map((s) => ehFolga(s as unknown as Sessao))).toEqual([false, true, true, false]);
+    expect(ehFolga(sessao('a', 5, 'Sexta - Off ativo', 'DESCANSO_ATIVO', []) as unknown as Sessao)).toBe(true);
   });
 
   it.each([3, 5, 7])('%i sessões de treino e dois Off: a contagem da aba não conta os Off', (n) => {
     const sessoes = [...Array.from({ length: n }, (_, i) => sessao(`t${i}`, null, `Treino ${i + 1}`, 'TREINO', [])), sessao('o1', 5, 'Off', 'DESCANSO', []), sessao('o2', 7, 'Off', 'DESCANSO', [])];
     expect(contagemDaAba('treino', { ...treino, sessoes })).toEqual({ numero: n, vazia: false });
-    expect(treinoDoPrescrito({ ...treino, sessoes }, false).dias).toHaveLength(n);
   });
 
-  it('sem dia fixo, o nome vira título e atalho (o dia do começo do nome, curto); a contagem conta as sessões', () => {
-    const semDia = { ...treino, sessoes: [sessao('a', null, 'Treino A', 'TREINO', []), sessao('b', null, '', 'TREINO', []), sessao('c', null, 'Quinta - Inferiores', 'TREINO', [])] };
-    expect(treinoDoPrescrito(semDia, true).dias.map((d) => [d.titulo, d.atalho])).toEqual([['Treino A', 'Treino A'], ['Sessão 2', 'Sessão 2'], ['Quinta - Inferiores', 'Qui']]);
-    expect(contagemDaAba('treino', semDia)).toEqual({ numero: 3, vazia: false });
+  it('a contagem conta as sessões de treino; plano sem sessão é aba vazia', () => {
     expect(contagemDaAba('treino', treino)).toEqual({ numero: 2, vazia: false });
     expect(contagemDaAba('treino', { ...treino, sessoes: [] })).toEqual({ numero: 0, vazia: true });
-  });
-
-  it('dia no começo do nome: com ou sem acento e "-feira"; palavra que só começa igual não conta', () => {
-    expect(['Quinta - Inferiores', 'segunda-feira', 'TERCA superiores', 'Sábado', 'Domingo: off'].map(diaNoComecoDoNome)).toEqual(['Qui', 'Seg', 'Ter', 'Sáb', 'Dom']);
-    expect(['Quintal', 'Treino de quinta', ''].map(diaNoComecoDoNome)).toEqual([null, null, null]);
   });
 });
 
@@ -227,27 +204,10 @@ describe('dieta, suplementos e medicação', () => {
       { uid: 'g2', nome: '', principioAtivo: '', concentracao: '', dose: '', horario: '', observacao: '', prescricao: '' }],
   });
 
-  it('refeições com todas as opções, quantidade ausente nula, substitutos e os valores de cada opção', () => {
-    const [secao] = dietaDoPrescrito(dieta);
-    expect(secao.rotulo).toBeNull();
-    const [almoco] = secao.refeicoes;
-    expect(almoco).toMatchObject({ nome: 'Almoço', horario: '12:00', atalho: 'R1' });
-    expect(almoco.opcoes.map((o) => [o.rotulo, o.itens.map((i) => [i.nome, i.detalhe])])).toEqual([
-      ['A', [['Arroz branco', '100 g'], ['Salada', null]]], ['B', [['Macarrão', '80 g']]]]);
-    expect(almoco.opcoes[0].itens[0].substitutos).toEqual(['Batata · 120 g']);
-    expect(almoco.opcoes.map((o) => o.totais)).toEqual(dieta.refeicoes[0].opcoes.map((o) => somar(o.itens)));
-    // O total do dia é o do editor: a primeira opção de cada refeição.
-    expect(totalDoDia(secao.paraOTotal)).toEqual(totalDoDia(dieta.refeicoes));
-  });
-
-  it('variações viram seções com o rótulo e os dias, cada uma com o total dela, e a aba conta variações', () => {
+  it('a aba da dieta conta as refeições ou, com variações por dia, as variações', () => {
     const comVariacoes = { ...dieta, refeicoes: [], variacoes: [
       { uid: 'v1', rotulo: 'Dia de treino', dias: [1, 3, 5], refeicoes: dieta.refeicoes },
       { uid: 'v2', rotulo: ' ', dias: [2, 4], refeicoes: [...dieta.refeicoes, ...dieta.refeicoes] }] };
-    const secoes = dietaDoPrescrito(comVariacoes);
-    expect(secoes.map((s) => s.rotulo)).toEqual(['Dia de treino · Seg, Qua e Sex', 'Variação 2 · Ter e Qui']);
-    // 100 do arroz e 17 da salada (kcal ausente sai dos macros, `normalizarDieta`), só da opção A.
-    expect(secoes.map((s) => totalDoDia(s.paraOTotal).kcal)).toEqual([117, 234]);
     expect(contagemDaAba('dieta', comVariacoes)).toEqual({ numero: 2, vazia: false });
     expect(contagemDaAba('dieta', dieta)).toEqual({ numero: 1, vazia: false });
   });
@@ -267,25 +227,16 @@ describe('dieta, suplementos e medicação', () => {
     expect(contagemDaAba('medicacao', { ...dieta, ergogenicos: null })).toEqual({ numero: 0, vazia: true });
   });
 
-  it('contagem: buscando não tem número; nada publicado fica apagada', () => {
+  it('contagem: buscando não tem número; nada publicado fica apagada, com 0', () => {
     expect(contagemDaAba('dieta', undefined)).toBeNull();
-    expect(contagemDaAba('dieta', null)).toEqual({ numero: null, vazia: true });
+    expect(contagemDaAba('dieta', null)).toEqual({ numero: 0, vazia: true });
   });
 });
 
-describe('mobilidadeDoPrescrito', () => {
-  const m = { orientacoes: null, secoes: [
-    { uid: 'q', titulo: 'Quadril', itens: [{ uid: '1', nome: 'Alongamento fictício', prescricao: '2x30 s', videoUrl: null, observacao: 'Sem dor' }, { uid: '2', nome: 'Giro', prescricao: null, videoUrl: null, observacao: null }] },
-    { uid: 't', titulo: null, itens: [{ uid: '3', nome: 'Rotação', prescricao: null, videoUrl: null, observacao: null }] }] };
-  it('um cartão por seção, com a prescrição e a observação de cada item', () => {
-    const [quadril, sem] = mobilidadeDoPrescrito(m);
-    expect(quadril).toMatchObject({ titulo: 'Quadril', totais: '2 itens' });
-    expect(quadril.exercicios.map((e) => [e.nome, e.textos])).toEqual([['Alongamento fictício', ['2x30 s', 'Sem dor']], ['Giro', []]]);
-    expect(sem).toMatchObject({ titulo: 'Seção 2', totais: '1 item' });
-    expect(contagemDaAba('mobilidade', m)).toEqual({ numero: 2, vazia: false });
-  });
-  it('plano vazio: nenhum cartão', () => {
-    expect(mobilidadeDoPrescrito({ orientacoes: 'x', secoes: [] })).toEqual([]);
-    expect(contagemDaAba('mobilidade', { secoes: [] })).toEqual({ numero: 0, vazia: true });
+describe('contagem da mobilidade', () => {
+  it('conta as seções; o plano vazio (a seção em branco do editor) fica apagado, com 0', () => {
+    const item = { uid: '1', nome: 'Alongamento fictício', prescricao: null, videoUrl: null, observacao: null };
+    expect(contagemDaAba('mobilidade', { orientacoes: null, secoes: [{ uid: 'q', titulo: 'Quadril', itens: [item] }, { uid: 't', titulo: null, itens: [item] }] })).toEqual({ numero: 2, vazia: false });
+    expect(contagemDaAba('mobilidade', { orientacoes: 'x', secoes: [] })).toEqual({ numero: 0, vazia: true });
   });
 });

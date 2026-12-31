@@ -35,13 +35,15 @@ import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
  * (`#PESSOA.PRIMEIRO_NOME#`, `#PESSOA.NOME#`, `#CONSULTORIA.NOME#`, `#PROPOSTA.PLANO#`, `#PROPOSTA.VALOR#`)
  * e as variáveis `{primeiro_nome}`, `{consultoria}`, `{plano}`, `{valor}` e `{link_pagamento}` (`valoresDaMensagem`).
  */
-export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoRegistrar }: {
+export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoRegistrar, aoAbriuWhatsApp }: {
   visivel: boolean;
   dados: InscricaoDetalhe;
   consultoria: string | null;
   aoFechar: () => void;
   /** Registrou a mensagem preparada: o histórico recarrega. */
   aoRegistrar: () => void;
+  /** Em atendimento: o WhatsApp abriu, esta folha fecha e a da inscrição pergunta "Como foi?". */
+  aoAbriuWhatsApp?: () => void;
 }) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
@@ -88,6 +90,10 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
     }, () => {
       setRegistrando(null);
       avisar('A mensagem foi preparada, mas não deu para registrar no histórico. Anote numa nota.', 'atencao');
+    }).then(() => {
+      if (acao !== 'WHATSAPP_ABERTO' || !aoAbriuWhatsApp) return;
+      fechar();
+      aoAbriuWhatsApp();
     });
   };
 
@@ -101,7 +107,7 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
   const abrir = () => {
     if (!link) return;
     Linking.openURL(link).then(
-      () => registrar('WHATSAPP_ABERTO', 'WhatsApp aberto com a mensagem. Registre o envio numa nota quando mandar.'),
+      () => registrar('WHATSAPP_ABERTO', 'WhatsApp aberto com a mensagem. O envio é por lá.'),
       () => avisar('Não foi possível abrir o WhatsApp neste aparelho.', 'perigo'),
     );
   };

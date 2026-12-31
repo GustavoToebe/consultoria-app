@@ -41,8 +41,8 @@ record FiltrosDaFila(Set<UUID> responsaveis, boolean semResponsavel, Set<Crm.Ori
                      String busca, Periodo entrada, Periodo atividade, UUID questionarioId, boolean semRetorno,
                      boolean esfriando) {
 
-    private static final Duration ESFRIA_NOVA = Duration.ofHours(24);
-    private static final Duration ESFRIA_EM_ATENDIMENTO = Duration.ofDays(3);
+    static final Duration ESFRIA_NOVA = Duration.ofHours(24);
+    static final Duration ESFRIA_EM_ATENDIMENTO = Duration.ofDays(3);
 
     /** Os mesmos filtros com os de acompanhamento. */
     FiltrosDaFila comAcompanhamento(boolean semRetorno, boolean esfriando) {
@@ -177,15 +177,16 @@ record FiltrosDaFila(Set<UUID> responsaveis, boolean semResponsavel, Set<Crm.Ori
         return digitos.length() > 20 ? digitos.substring(0, 20) : digitos;
     }
 
-    /** {@code ABERTAS} (padrão), {@code TODAS} ou uma situação da inscrição. */
+    /** {@code ABERTAS} (padrão), {@code ENCERRADAS} (recusadas e desistentes), {@code TODAS} ou uma situação da inscrição. */
     static Set<SituacaoInscricao> situacoes(String situacao) {
         String valor = situacao == null || situacao.isBlank() ? "ABERTAS" : situacao.trim().toUpperCase(Locale.ROOT);
         if (valor.equals("ABERTAS")) return SituacaoInscricao.ABERTAS;
+        if (valor.equals("ENCERRADAS")) return SituacaoInscricao.ENCERRADAS_SEM_ALUNO;
         if (valor.equals("TODAS")) return EnumSet.allOf(SituacaoInscricao.class);
         try {
             return EnumSet.of(SituacaoInscricao.valueOf(valor));
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Situação precisa ser ABERTAS, TODAS ou uma situação da inscrição.");
+            throw new BadRequestException("Situação precisa ser ABERTAS, ENCERRADAS, TODAS ou uma situação da inscrição.");
         }
     }
 }

@@ -1,7 +1,9 @@
 package br.com.treinos.api.profissionais;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.comunidade.JpegDoMural;
 import br.com.treinos.api.fotos.RespostaDeFoto;
+import br.com.treinos.api.inscricoes.InscricaoDtos.PlanoDaPagina;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilPublico;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilRequest;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilResponse;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -82,18 +85,15 @@ public class PerfilProfissionalController {
 
     @PreAuthorize(PROPRIO)
     @GetMapping("/perfil-profissional/foto")
-    public ResponseEntity<byte[]> foto(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        return RespostaDeFoto.de(perfis.minhaFoto(eu.usuarioId()));
+    public ResponseEntity<byte[]> foto(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                       @RequestParam(required = false) Integer largura) {
+        return RespostaDeFoto.de(JpegDoMural.naLargura(largura, () -> perfis.minhaFoto(eu.usuarioId())));
     }
 
     @PreAuthorize(PROPRIO)
     @PutMapping(value = "/perfil-profissional/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public PerfilResponse trocarFoto(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestPart("arquivo") MultipartFile arquivo) {
-        try {
-            return perfis.gravarFoto(eu.usuarioId(), arquivo.getBytes());
-        } catch (IOException e) {
-            throw new BadRequestException("Não foi possível ler o arquivo enviado.");
-        }
+        return perfis.gravarFoto(eu.usuarioId(), bytes(arquivo));
     }
 
     @PreAuthorize(PROPRIO)
@@ -101,6 +101,41 @@ public class PerfilProfissionalController {
     public ResponseEntity<Void> removerFoto(@AuthenticationPrincipal UsuarioAutenticado eu) {
         perfis.removerFoto(eu.usuarioId());
         return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize(PROPRIO)
+    @GetMapping("/perfil-profissional/capa")
+    public ResponseEntity<byte[]> capa(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                       @RequestParam(required = false) Integer largura) {
+        return RespostaDeFoto.de(JpegDoMural.naLargura(largura, () -> perfis.minhaCapa(eu.usuarioId())));
+    }
+
+    @PreAuthorize(PROPRIO)
+    @PutMapping(value = "/perfil-profissional/capa", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PerfilResponse trocarCapa(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestPart("arquivo") MultipartFile arquivo) {
+        return perfis.gravarCapa(eu.usuarioId(), bytes(arquivo));
+    }
+
+    @PreAuthorize(PROPRIO)
+    @DeleteMapping("/perfil-profissional/capa")
+    public ResponseEntity<Void> removerCapa(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        perfis.removerCapa(eu.usuarioId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Planos que dá para destacar; preço é dado comercial, por isso pede {@code FINANCEIRO_LER}. */
+    @PreAuthorize(PROPRIO + " and hasAuthority('PERM_FINANCEIRO_LER')")
+    @GetMapping("/perfil-profissional/planos")
+    public List<PlanoDaPagina> planos() {
+        return perfis.planosParaDestacar();
+    }
+
+    private static byte[] bytes(MultipartFile arquivo) {
+        try {
+            return arquivo.getBytes();
+        } catch (IOException e) {
+            throw new BadRequestException("Não foi possível ler o arquivo enviado.");
+        }
     }
 
     @PreAuthorize("hasAuthority('PERM_VITRINE_LER')")

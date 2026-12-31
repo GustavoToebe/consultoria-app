@@ -381,4 +381,48 @@ describe('sessão desktop (Tauri 2) vs web pura', () => {
 
     cliente.desconectarOuvinteSessaoDesktop();
   });
+
+  it('diz quando o fim é definitivo: acesso retirado (resposta ou evento) e "Sair" em outra janela', async () => {
+    const tauri = criarTauriMock();
+    // Delega ao mock original: é ele que registra o ouvinte do evento.
+    const original = tauri.invoke.getMockImplementation()!;
+    tauri.invoke.mockImplementation((comando: string, args?: Record<string, unknown>) =>
+      comando === 'sessao_renovar'
+        ? Promise.resolve({ situacao: 'encerrada', acessoRetirado: true })
+        : original(comando, args),
+    );
+    globalObj.window = {
+      location: { origin: 'tauri://localhost', port: '', hostname: 'localhost', protocol: 'tauri:' },
+      __TAURI_INTERNALS__: {
+        invoke: tauri.invoke,
+        transformCallback: tauri.transformCallback,
+        unregisterCallback: tauri.unregisterCallback,
+      },
+    };
+
+    const cliente = carregarClienteComPlataforma('web');
+    const encerrada = jest.fn();
+    cliente.aoEncerrar(encerrada);
+    await Promise.resolve();
+    await Promise.resolve();
+    const novaSessao = () =>
+      cliente.guardarSessao({ accessToken: '', usuario: { id: 'u-1' } } as Parameters<typeof cliente.guardarSessao>[0]);
+
+    tauri.emitirEvento('desktop://sessao-alterada', { tipo: 'encerrada', motivo: 'sessao_revogada' });
+    expect(cliente.fimDefinitivoDaSessao()).toBeNull();
+    await expect(cliente.renovarSessao()).resolves.toBeNull();
+    expect(cliente.fimDefinitivoDaSessao()).toBe('retirado');
+
+    await novaSessao();
+    expect(cliente.fimDefinitivoDaSessao()).toBeNull();
+    tauri.emitirEvento('desktop://sessao-alterada', { tipo: 'encerrada', motivo: 'sair' });
+    expect(cliente.fimDefinitivoDaSessao()).toBe('saiu');
+
+    await novaSessao();
+    tauri.emitirEvento('desktop://sessao-alterada', { tipo: 'encerrada', motivo: 'acesso_retirado' });
+    expect(cliente.fimDefinitivoDaSessao()).toBe('retirado');
+    expect(encerrada).toHaveBeenCalledTimes(3);
+
+    cliente.desconectarOuvinteSessaoDesktop();
+  });
 });

@@ -2,10 +2,10 @@ import { FileDown, FileX2, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import { aluno as buscarAluno, consultoria, relatorioDoAluno } from '../../api/rotas';
 import type { RelatorioDoAluno } from '../../api/relatorioTipos';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataParaTela } from '../../dominio/formatos';
 import {
   BLOCOS_DO_RELATORIO, montarRelatorio, periodoDoRelatorio, PERIODOS_DO_RELATORIO,
@@ -55,11 +55,11 @@ const documentoDe = (r: RelatorioDoAluno, secoes: ReturnType<typeof montarRelato
  * novo: quem perdeu a permissão com a tela aberta não exporta, e o PDF sai com o dado do momento. Nada é publicado nem ganha link.
  */
 export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
+  const hoje = useHojeEmBrasilia();
   const { pode, temFuncionalidade } = useSessao();
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
   const telaLarga = useWindowDimensions().width >= LARGURA_MENU_EXPANDIDO;
-  const hoje = hojeEmBrasilia();
   const comPdf = temFuncionalidade('PDF');
   const disponiveis = BLOCOS_DO_RELATORIO.filter(({ id }) => (id === 'MEDIDAS' ? pode('ALUNO_SENSIVEL_LER')
     : id === 'FOTOS' ? pode('ALUNO_SENSIVEL_LER') && pode('ATUALIZACAO_LER') : true));

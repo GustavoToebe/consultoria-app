@@ -29,7 +29,7 @@ export function TelaPublica({ titulo, subtitulo, marca, comFundo, largura = LARG
   marca?: Marca | null;
   /** Papel de parede das telas de entrada (Entrar, convites, esqueci/redefinir senha), com a cor da marca quando houver. */
   comFundo?: boolean;
-  /** Só as páginas dos termos (coluna de leitura de 720); as demais ficam nos 440 de sempre. */
+  /** Só as páginas dos termos (coluna de leitura de 720) e o fim do teste com os planos (880); as demais ficam nos 440. */
   largura?: number;
   children: ReactNode;
 }) {
@@ -50,7 +50,7 @@ export function TelaPublica({ titulo, subtitulo, marca, comFundo, largura = LARG
 }
 
 /** Símbolo e nome do produto. A marca de cada consultoria só aparece depois do login. */
-function TopoDoProduto() {
+export function TopoDoProduto() {
   const { modo } = useTema();
   const festa = useFestaDeHoje();
   return (
@@ -70,9 +70,14 @@ function TopoDoProduto() {
  * inscrição, `cor` é a cor da consultoria. O `Botao` comum não recebe cor; quando o tema tiver uma marca neutra de alto
  * contraste, este volta a ser o `Botao` primário.
  */
-export function BotaoPublico({ rotulo, aoTocar, carregando, desabilitado, motivo, cor }: {
+export function BotaoPublico({ rotulo, aoTocar, href, carregando, desabilitado, motivo, cor }: {
   rotulo: string;
-  aoTocar: () => void;
+  aoTocar?: () => void;
+  /**
+   * Endereço externo: vira `<a target="_blank">` de verdade (web). O navegador de dentro do Instagram pode barrar o `window.open` do
+   * `abrirLinkExterno`, e o link funciona. No celular nativo e no Desktop, use `aoTocar`.
+   */
+  href?: string;
   carregando?: boolean;
   desabilitado?: boolean;
   /** Por que está desabilitado; aparece abaixo do botão e vai para o leitor de tela. */
@@ -88,7 +93,8 @@ export function BotaoPublico({ rotulo, aoTocar, carregando, desabilitado, motivo
   const explicacao = desabilitado && !carregando && motivo ? motivo : undefined;
   return (
     <View style={estilos.comMotivo}>
-      <Pressable accessibilityRole="button" accessibilityLabel={rotulo} accessibilityHint={explicacao}
+      <Pressable accessibilityRole={href ? 'link' : 'button'} accessibilityLabel={rotulo}
+        {...(href ? { href, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } } as object : null)} accessibilityHint={explicacao}
         accessibilityState={{ disabled: inativo, busy: !!carregando }} disabled={inativo} onPress={aoTocar}
         style={({ pressed }) => [estilos.botao, { backgroundColor: fundo, borderColor: visual.cinza ? cinza.borda : fundo, opacity: visual.apagado ? 0.5 : pressed && !inativo ? 0.85 : 1 }]}>
         {carregando ? <ActivityIndicator size="small" color={letra} /> : null}

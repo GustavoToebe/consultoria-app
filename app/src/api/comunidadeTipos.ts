@@ -1,4 +1,4 @@
-import type { FaceDoEmblema, MolduraDaTemporada, PatenteDoAluno, PeriodoDoRanking, TemporadaDoHistorico } from './gamificacaoTipos';
+import type { EstiloDoElo, FaceDoEmblema, MolduraDaTemporada, PatenteDoAluno, PeriodoDoRanking, TemporadaDoHistorico } from './gamificacaoTipos';
 import type { IniciarVideoRequest, RedeDaConsultoria } from './tipos';
 
 
@@ -254,10 +254,12 @@ export interface PerfilDaComunidade {
   treinosConcluidos?: number;
   /** Ausente com a gamificação desligada. Nunca vem extrato de outro aluno; XP, só o de `ranking`. */
   patente?: PatenteDoAluno;
+  /** O desenho do elo do colega; vem junto da `patente`. */
+  estiloDoElo?: EstiloDoElo;
   /** Semanas seguidas; só com a gamificação ligada. */
   semanasSeguidas?: number;
   /** XP e posição do ranking em vigor: só se o dono participa e quem olha também (ou é o próprio). `posicao` nula sem XP. */
-  ranking?: { periodo: PeriodoDoRanking; xp: number; posicao?: number | null };
+  ranking?: { periodo: PeriodoDoRanking; xp: number; posicao?: number | null; preTemporada?: boolean };
   /** Até 3: os escolhidos pelo dono, completados pelas maiores cargas. */
   maisFortes?: RecordeDoColega[];
   /** Os ranks das temporadas passadas, da mais nova para a mais antiga, sem XP; ausente sem nenhuma. */
@@ -286,7 +288,7 @@ export interface RecordesDoPerfil {
 }
 
 /** Colega na lista (`GET /aluno/comunidade/perfis`): só quem não reservou o perfil, `nome` já montado pela escolha dele. Sem cor nem moldura. */
-export interface ColegaDaLista { autorId: string; nome: string; patente?: PatenteDoAluno; temFoto: boolean }
+export interface ColegaDaLista { autorId: string; nome: string; patente?: PatenteDoAluno; temFoto: boolean; estiloDoElo?: EstiloDoElo }
 
 /** Uma página da lista de colegas; `total` conta só os visíveis. */
 export interface PaginaDeColegas { itens: ColegaDaLista[]; total: number }

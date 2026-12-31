@@ -33,11 +33,12 @@ final class MetaFalsa {
         }
     }
 
-    enum Modo { OK, TOKEN_INVALIDO, MODELO_INEXISTENTE, LIMITE_DE_TAXA, ERRO_500, SEM_ID, LENTO }
+    enum Modo { OK, TOKEN_INVALIDO, MODELO_INEXISTENTE, LIMITE_DE_TAXA, CONTA_RESTRITA, ERRO_500, SEM_ID, LENTO }
 
     private final HttpServer servidor;
     private final List<Chamada> chamadas = new CopyOnWriteArrayList<>();
     private final List<String> modelos = new CopyOnWriteArrayList<>();
+    private final List<String> numeros = new CopyOnWriteArrayList<>();
     private volatile Modo modo = Modo.OK;
     private volatile Consumer<Chamada> aoEnviar = c -> { };
 
@@ -65,6 +66,15 @@ final class MetaFalsa {
             } else {
                 resposta = "{\"data\":[" + String.join(",", modelos) + "]}";
             }
+        } else if (chamada.caminho().contains("/phone_numbers") || chamada.caminho().contains("/subscribed_apps")) {
+            if (modo == Modo.TOKEN_INVALIDO) {
+                status = 400;
+                resposta = "{\"error\":{\"message\":\"Invalid OAuth access token.\",\"code\":190}}";
+            } else if (chamada.caminho().contains("/subscribed_apps")) {
+                resposta = "{\"success\":true}";
+            } else {
+                resposta = "{\"data\":[" + String.join(",", numeros) + "]}";
+            }
         } else {
             aoEnviar.accept(chamada);
             switch (modo) {
@@ -75,6 +85,10 @@ final class MetaFalsa {
                 case MODELO_INEXISTENTE -> {
                     status = 400;
                     resposta = "{\"error\":{\"message\":\"Template name does not exist\",\"code\":132001}}";
+                }
+                case CONTA_RESTRITA -> {
+                    status = 403;
+                    resposta = "{\"error\":{\"message\":\"Blocked\",\"code\":368}}";
                 }
                 case LIMITE_DE_TAXA -> {
                     status = 429;
@@ -149,10 +163,16 @@ final class MetaFalsa {
         modelos.add("{\"name\":\"" + nome + "\",\"language\":\"" + idioma + "\",\"status\":\"" + situacao + "\"}");
     }
 
+    /** Um número na conta (WABA) que a Meta lista. */
+    void numeroNaConta(String phoneNumberId, String exibicao) {
+        numeros.add("{\"id\":\"" + phoneNumberId + "\",\"display_phone_number\":\"" + exibicao + "\"}");
+    }
+
     /** Volta ao estado inicial (entre um teste e outro). */
     void zerar() {
         chamadas.clear();
         modelos.clear();
+        numeros.clear();
         modo = Modo.OK;
         aoEnviar = c -> { };
     }

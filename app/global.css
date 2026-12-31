@@ -94,6 +94,11 @@
 :focus:not(:focus-visible) {
  outline: none;
 }
+/* `ui/Escolha`: depois do clique, Shift sozinho (Win+Shift+S) ou o foco posto por script já ligam o `:focus-visible`. `data-ponteiro`
+   (`ui/focoDoTeclado`) segura o anel até uma tecla de verdade. */
+[data-ponteiro] [data-escolha] :focus-visible {
+ outline: none;
+}
 /* Partes dentro de uma borda só (`ui/SeletorDeMes`): o anel fica por dentro, no contorno do realce da parte, sem passar da borda
    nem ficar debaixo da parte vizinha. */
 [data-partes] :focus-visible {
@@ -102,6 +107,12 @@
 /* Botões colados (`BotaoDividido`): o que tem o foco sobe, e o vizinho não cobre o anel dele. */
 [data-colados] :focus-visible {
  z-index: 1;
+}
+
+/* Ficha do aluno: a peça que ainda pode trocar de coluna só aparece no lugar definitivo (`treinador/useColunasEquilibradas`). */
+[data-assentando] [data-peca-movel],
+[data-assentando] [data-embaixo-das-colunas] {
+ visibility: hidden;
 }
 
 /* Barra de rolagem fina em tudo o que rola na web (22/12; antes só onde havia `data-rolagem-fina`): sem as setas da barra nativa

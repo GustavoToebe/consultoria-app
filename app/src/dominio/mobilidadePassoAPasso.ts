@@ -72,4 +72,4 @@ export const chaveDasOrientacoesVistas = (usuarioId: string) => `treinos:${usuar
 
 /** Altura aproximada do bloco na lista (px): serve só para repartir as colunas do computador, nada é medido. */
 export const alturaDoBloco = (itens: readonly { prescricao: string | null; observacao?: string | null }[], recolhido: boolean): number =>
-  (recolhido ? 58 : itens.reduce((soma, i) => soma + 65 + (i.prescricao?.trim() ? 24 : 0) + (i.observacao?.trim() ? 20 : 0), 62));
+  (recolhido ? 58 : itens.reduce((soma, i) => soma + 65 + (i.prescricao?.trim() ? 27 : 0) + (i.observacao?.trim() ? 68 : 0), 62));

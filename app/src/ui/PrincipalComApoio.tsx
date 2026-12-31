@@ -19,7 +19,7 @@ const grudada = (topo: number) => (Platform.OS === 'web' ? { position: 'sticky',
  * Tab leem o conteúdo antes do resumo): o lado visual do apoio vem de `row-reverse`/`column-reverse`. `apoio` nulo não
  * desenha nada, nem o vão. A principal nunca espera o apoio; o apoio só leva resumos, totais, ações e atalhos.
  */
-export function PrincipalComApoio({ principal, apoio, rotuloDoApoio, idDoApoio, apoioAEsquerda, apoioNoTopo, larguraDoApoio, topoDoApoio, alturaForaDaRolagem, testID }: {
+export function PrincipalComApoio({ principal, apoio, rotuloDoApoio, idDoApoio, apoioAEsquerda, apoioNoTopo, larguraDoApoio, topoDoApoio, alturaForaDaRolagem, larguraInicial, testID }: {
   principal: ReactNode;
   apoio?: ReactNode;
   /** Nome da região de apoio (leitor de tela). */
@@ -38,9 +38,11 @@ export function PrincipalComApoio({ principal, apoio, rotuloDoApoio, idDoApoio, 
   topoDoApoio?: number;
   /** Altura das barras fixas que ficam fora da rolagem (topo e rodapé). Altura máxima do apoio = janela − isto − `topoDoApoio` − 16. Padrão 0. */
   alturaForaDaRolagem?: number;
+  /** Largura que quem desenha já mediu: o primeiro desenho nasce no arranjo certo, em vez de empilhado. */
+  larguraInicial?: number;
   testID?: string;
 }) {
-  const [area, setArea] = useState<number | null>(null);
+  const [area, setArea] = useState<number | null>(larguraInicial ?? null);
   const janela = useWindowDimensions();
   const faixa = useFaixaDaTela();
   const temApoio = apoio !== null && apoio !== undefined && apoio !== false;

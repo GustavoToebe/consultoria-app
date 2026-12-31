@@ -16,7 +16,9 @@ import br.com.treinos.api.execucao.PesoService;
 import br.com.treinos.api.execucao.RegistroPeso;
 import br.com.treinos.api.execucao.RegistroPesoRepository;
 import br.com.treinos.api.questionarios.DestinoNoPerfil;
+import br.com.treinos.api.questionarios.PerguntaDeProfissao;
 import br.com.treinos.api.questionarios.TipoPergunta;
+import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.web.Formatos;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -87,9 +89,10 @@ public class PerfilDaAnamnese {
     public boolean aplicarNoEnvio(Anamnese a, JsonNode modelo, JsonNode respostas, UUID registradoPor, LocalDate hoje) {
         boolean preencheu = false;
         Instant agora = Instant.now();
+        String daProfissao = PerguntaDeProfissao.id(modelo);
         for (var secao : modelo.path("secoes")) {
             for (var p : secao.path("perguntas")) {
-                DestinoNoPerfil destino = destino(p);
+                DestinoNoPerfil destino = p.path("id").asString().equals(daProfissao) ? DestinoNoPerfil.PROFISSAO : destino(p);
                 JsonNode resposta = respostas.path(p.path("id").asString());
                 if (destino == null || resposta.isMissingNode() || resposta.isNull()) {
                     continue;
@@ -103,6 +106,7 @@ public class PerfilDaAnamnese {
                     case ENDERECO -> enderecoNoEnvio(a.getAlunoId(), resposta);
                     case SEXO -> sexoNoEnvio(a.getAlunoId(), resposta, p);
                     case DATA_NASCIMENTO -> dataDeNascimentoNoEnvio(a.getAlunoId(), resposta, hoje);
+                    case PROFISSAO -> profissaoNoEnvio(a.getAlunoId(), resposta);
                     default -> new Resultado(Resultado.Situacao.IGUAL, null);
                 };
                 if (r.situacao() == Resultado.Situacao.PREENCHIDO) {
@@ -160,6 +164,8 @@ public class PerfilDaAnamnese {
                     .map(PerfilDaAnamnese::texto).map(this::paraJson).orElse(null);
             case DATA_NASCIMENTO -> alunos.findById(p.getAlunoId()).map(Aluno::getDataNascimento).map(LocalDate::toString)
                     .map(PerfilDaAnamnese::texto).map(this::paraJson).orElse(null);
+            case PROFISSAO -> alunos.findById(p.getAlunoId()).map(Aluno::getProfissao)
+                    .map(PerfilDaAnamnese::texto).map(this::paraJson).orElse(null);
             default -> null;
         };
     }
@@ -183,6 +189,7 @@ public class PerfilDaAnamnese {
         JsonNode valor = json.readTree(p.getValor());
         switch (p.getDestino()) {
             case OBJETIVO -> aluno.alterarObjetivo(valor.path("texto").asString());
+            case PROFISSAO -> aluno.alterarProfissao(valor.path("texto").asString());
             case PESO -> {
                 LocalDate data = LocalDate.parse(valor.path("data").asString());
                 // O peso que o aluno informou no dia não é trocado pela equipe: a alteração segue pendente (dá para descartar).
@@ -197,8 +204,9 @@ public class PerfilDaAnamnese {
             case ENDERECO -> aluno.alterarEndereco(enderecoDoJson(valor.path("endereco")));
             case DATA_NASCIMENTO -> aluno.alterarDataNascimento(dataParaAplicar(valor.path("texto").asString()));
             case SEXO -> {
+                Sexo anterior = aluno.getSexo();
                 aluno.alterarSexo(Sexo.valueOf(valor.path("texto").asString()));
-                ciclo.desligarSeDeixouDeSerFeminino(aluno);
+                ciclo.desligarSeTrocouDeSexo(aluno, anterior);
             }
             default -> {}
         }
@@ -268,6 +276,26 @@ public class PerfilDaAnamnese {
             return new Resultado(Resultado.Situacao.PREENCHIDO, valor);
         }
         return new Resultado(atual.equals(proposto) ? Resultado.Situacao.IGUAL : Resultado.Situacao.DIFERENTE, valor);
+    }
+
+    /**
+     * Profissão: como o objetivo, com duas diferenças. Só acento e caixa não são outra profissão (o filtro também os ignora), e a
+     * resposta que não cabe na ficha (versão publicada antes do destino aceita até o limite do texto curto) fica só na anamnese.
+     */
+    private Resultado profissaoNoEnvio(UUID alunoId, JsonNode resposta) {
+        String proposto = resposta.asString("").strip();
+        if (proposto.isEmpty() || !PerguntaDeProfissao.cabeNaFicha(proposto)) {
+            return new Resultado(Resultado.Situacao.IGUAL, null);
+        }
+        Aluno aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        String valor = json.writeValueAsString(texto(proposto));
+        if (aluno.getProfissao() == null) {
+            aluno.alterarProfissao(proposto);
+            alunos.flush();
+            return new Resultado(Resultado.Situacao.PREENCHIDO, valor);
+        }
+        boolean igual = Buscas.semAcento(aluno.getProfissao()).equals(Buscas.semAcento(proposto));
+        return new Resultado(igual ? Resultado.Situacao.IGUAL : Resultado.Situacao.DIFERENTE, valor);
     }
 
     /** Peso: sem registro na data, grava; com registro igual, nada; diferente, nunca sobrescreve (vira pendência). */
@@ -402,7 +430,7 @@ public class PerfilDaAnamnese {
         String valor = json.writeValueAsString(texto(proposto));
         if (atual.isEmpty()) {
             aluno.alterarSexo(Sexo.valueOf(proposto));
-            ciclo.desligarSeDeixouDeSerFeminino(aluno);
+            ciclo.desligarSeTrocouDeSexo(aluno, null);
             alunos.flush();
             return new Resultado(Resultado.Situacao.PREENCHIDO, valor);
         }

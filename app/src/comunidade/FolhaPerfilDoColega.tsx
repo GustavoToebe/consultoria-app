@@ -7,7 +7,7 @@ import { obterPerfilDaComunidade } from '../api/comunidade';
 import type { PerfilDaComunidade } from '../api/comunidadeTipos';
 import { CHAVE_DO_MEU_PERFIL } from '../aluno/AvisoDoPerfil';
 import { MapaDeTreinos } from '../aluno/MapaDeTreinos';
-import { hojeEmBrasilia } from '../dominio/financeiro';
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { nomeDaPatente } from '../dominio/gamificacao';
 import { corDoPerfil, molduraDoPerfil } from '../dominio/perfilDaComunidade';
 import { redesDoAluno } from '../dominio/redesSociais';
@@ -86,6 +86,7 @@ export function FolhaPerfilDoColega({ autorId, online, aoFechar }: { autorId: st
 }
 
 function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEditar: () => void }) {
+  const hojeDeAgora = useHojeEmBrasilia();
   const { cores, variante } = useTema();
   const reservadoParaMim = soONome(perfil);
   // Reservado para quem vê: nada da cor nem da moldura (a API nem manda); a faixa da capa fica neutra.
@@ -102,7 +103,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
           {reservadoParaMim
             ? <IniciaisDePerfil nome={perfil.nome} tamanho={FOTO} />
             : <FotoDoColega autorId={perfil.autorId} nome={perfil.nome} temFoto={buscarFotoDoColega(perfil)} tamanho={FOTO}
-                cor={tom} moldura={molduraDoPerfil(perfil.moldura).valor} rank={perfil.molduraDaTemporada?.rank} aoAbrir={() => setFotoAberta(true)} />}
+                cor={tom} moldura={molduraDoPerfil(perfil.moldura).valor} rank={perfil.molduraDaTemporada?.rank} estiloDoElo={perfil.estiloDoElo} aoAbrir={() => setFotoAberta(true)} />}
           <View style={estilos.identidade}>
             <View style={estilos.linha}>
               <Texto variante="bloco" nivel={3} style={estilos.nome}>{perfil.nome}</Texto>
@@ -122,7 +123,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
         </View>
         {perfil.patente ? (
           <View style={estilos.elo}>
-            <EloComBrilho elo={perfil.patente} tamanho={ELO} />
+            <EloComBrilho elo={perfil.patente} estilo={perfil.estiloDoElo} tamanho={ELO} />
             <View style={estilos.textosDoElo}>
               <Texto variante="titulo">{nomeDaPatente(perfil.patente)}</Texto>
               {posicao ? <Texto variante="bloco" numerico>{posicao}</Texto> : null}
@@ -148,11 +149,11 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
       {reservadoParaMim ? null : (
         <>
           <MaisFortes maisFortes={perfil.maisFortes ?? []} recordes={perfil.recordes ?? []} />
-          <RanksDasTemporadas temporadas={perfil.temporadas ?? []} />
+          <RanksDasTemporadas temporadas={perfil.temporadas ?? []} estilo={perfil.estiloDoElo} />
           <Destaques destaques={perfil.destaques ?? []} tom={tom} />
           <Medalhas medalhas={perfil.medalhas ?? []} />
           {atividade ? (
-            <AtividadeRecente dias={atividade.diasTreinadosUltimos30} conquistas={atividade.ultimasConquistas} hoje={hojeEmBrasilia()} tom={tom} />
+            <AtividadeRecente dias={atividade.diasTreinadosUltimos30} conquistas={atividade.ultimasConquistas} hoje={hojeDeAgora} tom={tom} />
           ) : null}
           <Insignias conquistas={perfil.conquistas ?? []} />
         </>

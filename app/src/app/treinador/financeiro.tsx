@@ -3,16 +3,17 @@ import { CircleCheck, Clock, Download, Hash, List, TriangleAlert } from 'lucide-
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { painelFinanceiro } from '../../api/rotas';
 import { REGRAS_DOS_SEGMENTOS } from '../../dominio/atalhosDeCobrancas';
-import { hojeEmBrasilia, periodoDoMes } from '../../dominio/financeiro';
+import { periodoDoMes } from '../../dominio/financeiro';
 import { podeChamarApi } from '../../dominio/permissoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { type Responsabilidade } from '../../treinador/EscolhaResponsabilidade';
 import { AbaCobrancas } from '../../treinador/financeiro/AbaCobrancas';
-import { AbaLancamentos } from '../../treinador/financeiro/AbaLancamentos';
 import { AbaLembretes } from '../../treinador/financeiro/AbaLembretes';
+import { AbaMovimentacoes } from '../../treinador/financeiro/AbaMovimentacoes';
 import { AbaPlanos } from '../../treinador/financeiro/AbaPlanos';
 import { AbaRecebimentoOnline } from '../../treinador/financeiro/AbaRecebimentoOnline';
 import { FolhaDeExportacao } from '../../treinador/financeiro/FolhaDeExportacao';
@@ -31,7 +32,8 @@ const ABAS: { valor: Aba; rotulo: string }[] = [
   { valor: 'visao', rotulo: 'Visão geral' },
   { valor: 'cobrancas', rotulo: 'Cobranças' },
   { valor: 'planos', rotulo: 'Planos' },
-  { valor: 'lancamentos', rotulo: 'Lançamentos' },
+  // Extrato, A pagar e Contas. O valor no endereço é o antigo: os links que já circulam continuam valendo.
+  { valor: 'lancamentos', rotulo: 'Movimentações' },
   { valor: 'lembretes', rotulo: 'Lembretes' },
   // Formas de recebimento (Pix, link próprio, Manual) e, com o módulo da InfinitePay ligado, a conta InfinitePay.
   { valor: 'recebimento', rotulo: 'Recebimento' },
@@ -47,12 +49,15 @@ const ICONES_DOS_SEGMENTOS = [Clock, TriangleAlert, CircleCheck, List, Hash] as 
  * assinatura da consultoria, que fica em Assinatura e faturas.
  */
 export default function FinanceiroDoTreinador() {
+  const hoje = useHojeEmBrasilia();
   const { pode, soAlunosProprios } = useSessao();
   // A aba mora no endereço (`?aba=`): tocar numa aba é um passo do histórico, então o voltar a desfaz. Os filtros das
-  // Cobranças e dos Lançamentos moram no endereço também (cada aba lê os seus); os mini-cartões do Início trazem o ponto
+  // Cobranças e das Movimentações moram no endereço também (cada aba lê os seus); os mini-cartões do Início trazem o ponto
   // de partida das Cobranças (`?situacao=VENCIDA`, ou `ABERTA&vencimento=PROXIMOS_7_DIAS`) e o `?meus=true` de lá.
   const { aba: abaPedida, meus } = useLocalSearchParams<{ aba?: string; meus?: string }>();
-  const aba: Aba = ABAS.find((a) => a.valor === abaPedida)?.valor ?? 'visao';
+  // Com "só os próprios alunos" a API fecha Movimentações: a aba some, e o endereço digitado cai na Visão geral.
+  const abas = ABAS.filter((a) => a.valor !== 'lancamentos' || podeChamarApi('/financeiro/lancamentos', soAlunosProprios));
+  const aba: Aba = abas.find((a) => a.valor === abaPedida)?.valor ?? 'visao';
   // Com alteração não salva (Lembretes, Recebimento), trocar de aba pergunta antes: a rota é a mesma, então o `beforeRemove`
   // da guarda não dispara sozinho (lembretes e recebimento, 19/11).
   const { confirmar } = useSaidaGuardada();
@@ -60,11 +65,11 @@ export default function FinanceiroDoTreinador() {
   const [escopo, setEscopo] = useState<Responsabilidade>(meus === 'true' ? 'meus' : 'todos');
   const [exportando, setExportando] = useState(false);
   const podeAlterar = pode('FINANCEIRO_ALTERAR');
-  // O painel do mês, uma busca por visita à tela: serve ao resultado do mês da aba Lançamentos e à explicação da exportação
+  // O painel do mês, uma busca por visita à tela: serve à explicação da exportação
   // (`historicoFinanceiroParcial` só vem no `/financeiro/painel`). As abas não mostram mais a ressalva do histórico parcial nem
   // a frase dos registros disponíveis (25/11, pedido do Gustavo); o campo continua vindo da API. Falha aqui não esconde lista
   // nem bloqueia aba.
-  const mes = periodoDoMes(hojeEmBrasilia());
+  const mes = periodoDoMes(hoje);
   const painelDoMes = useCarregar(`financeiro-painel-do-mes|${mes.de}`, () => painelFinanceiro({ ...mes, meus: false }));
 
   return (
@@ -76,12 +81,12 @@ export default function FinanceiroDoTreinador() {
         acoes={aba !== 'cobrancas' && pode('FINANCEIRO_LER') && podeChamarApi('/financeiro/exportacao', soAlunosProprios) ? <Botao rotulo="Exportar CSV" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
       {/* Ativação manual, como na ficha do aluno: com a pergunta de saída, a aba que recebe o foco de volta (Continuar editando)
           não pode trocar sozinha e perguntar de novo. */}
-      <Abas abas={ABAS} ativa={aba} aoMudar={setAba} ativacao="manual" vao={espaco(3)}>
+      <Abas abas={abas} ativa={aba} aoMudar={setAba} ativacao="manual" vao={espaco(3)}>
       <View style={{ gap: espaco(2) }}>
         {aba === 'visao' ? <VisaoGeral escopo={escopo} aoMudarEscopo={setEscopo} /> : null}
         {aba === 'cobrancas' ? <AbaCobrancas podeAlterar={podeAlterar} /> : null}
         {aba === 'planos' ? <AbaPlanos podeAlterar={podeAlterar} /> : null}
-        {aba === 'lancamentos' ? <AbaLancamentos podeAlterar={podeAlterar} resultado={painelDoMes} /> : null}
+        {aba === 'lancamentos' ? <AbaMovimentacoes podeAlterar={podeAlterar} /> : null}
         {aba === 'lembretes' ? <AbaLembretes podeAlterar={podeAlterar} /> : null}
         {aba === 'recebimento' ? <AbaRecebimentoOnline podeAlterar={podeAlterar} /> : null}
       </View>

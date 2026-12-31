@@ -634,7 +634,7 @@ export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | nu
     case 'aniversarios': return listaDeAlunos(meus);
     case 'agenda': return comConsulta('/treinador/agenda', 'visao=semana', meusQ(meus));
     case 'financeiro': return comConsulta('/treinador/financeiro', meusQ(meus));
-    // As barras vêm do mesmo `/financeiro/painel` da Visão geral, que respeita `?meus=`; a aba Lançamentos não filtra por aluno.
+    // As barras vêm do mesmo `/financeiro/painel` da Visão geral, que respeita `?meus=`; a aba Movimentações não filtra por aluno.
     case 'recebido': return comConsulta('/treinador/financeiro', 'aba=visao', meusQ(meus));
     case 'semRegistro': return enderecoDoSemRegistro(meus);
     case 'notas':

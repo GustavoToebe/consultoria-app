@@ -5,6 +5,7 @@ import br.com.treinos.api.gamificacao.GamificacaoDtos.Avisos;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Comemoracao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.ComemoracaoDeTemporada;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Historico;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.UsarEstiloDoElo;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.UsarMoldura;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDto;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Novidades;
@@ -110,6 +111,14 @@ public class AlunoGamificacaoController {
     @PutMapping("/aluno/gamificacao/moldura")
     public ResponseEntity<Void> moldura(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid UsarMoldura corpo) {
         gamificacao.usarMolduraDaTemporada(AlunoAppService.alunoDaSessao(eu), corpo.usar());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/aluno/gamificacao/estilo-do-elo")
+    public ResponseEntity<Void> estiloDoElo(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                            @RequestBody @Valid UsarEstiloDoElo corpo) {
+        gamificacao.usarEstiloDoElo(AlunoAppService.alunoDaSessao(eu), corpo.estilo());
         return ResponseEntity.noContent().build();
     }
 

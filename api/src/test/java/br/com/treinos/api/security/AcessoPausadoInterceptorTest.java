@@ -165,6 +165,20 @@ class AcessoPausadoInterceptorTest {
         assertThat(AcessoPausadoInterceptor.permitido("POST", COBRANCA + "/overtraining-pay/pix/x")).isFalse();
     }
 
+    /** LGPD, como sair do ranking: reduzir (o service barra quem amplia), desligar, apagar e baixar o próprio ciclo. */
+    @Test
+    void oCicloProprioPodeSerReduzidoDesligadoApagadoEBaixado() {
+        for (String rota : new String[]{"GET /aluno/ciclo/exportacao", "PUT /aluno/ciclo/compartilhamento",
+                "POST /aluno/ciclo/desativar", "DELETE /aluno/ciclo"}) {
+            assertThat(AcessoPausadoInterceptor.permitido(metodo(rota), caminho(rota))).as(rota).isTrue();
+            assertThat(AcessoPausadoInterceptor.permitidoComContratoVencido(metodo(rota), caminho(rota))).as(rota).isTrue();
+            assertThat(AcessoPausadoInterceptor.permitido(metodo(rota), caminho(rota) + "/")).as(rota + "/").isFalse();
+            assertThat(AcessoPausadoInterceptor.permitido("PATCH", caminho(rota))).as("PATCH " + caminho(rota)).isFalse();
+        }
+        assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/ciclo/registros/" + UUID.randomUUID())).isFalse();
+        assertThat(AcessoPausadoInterceptor.permitido("POST", "/aluno/ciclo/momentos")).isFalse();
+    }
+
     @Test
     void outroMetodoNoCaminhoLiberadoEBarrado() {
         assertThat(AcessoPausadoInterceptor.permitido("HEAD", "/eu")).isFalse();

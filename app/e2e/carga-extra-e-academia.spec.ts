@@ -28,11 +28,11 @@ function plano(series: Serie[]): Sessao[] {
 /** Leg press (máquina): a carga extra só aparece em exercício de máquina (decisão de 21/12). */
 function planoDaMaquina(series: Serie[]): Sessao[] {
   const s = sessaoFalsa('sa', 'Pernas', 1, 1);
-  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-leg', exercicioId: LEG, nome: 'Leg press', modalidade: 'MAQUINA', equipamento: 'Máquina', alternativas: [], series };
+  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-leg', exercicioId: LEG, nome: 'Leg press', modalidade: 'MAQUINA', equipamento: 'Polia', alternativas: [], series };
   return [s];
 }
 
-const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] };
+const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { auxiliaresKg: [] }, halteresKg: [] };
 const comPreferencias = (page: Page, prefs: Record<string, unknown>) =>
   page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(p)), [ALUNO.id, prefs] as const);
 const preferenciasSalvas = (page: Page) => page.evaluate((id) => JSON.parse(localStorage.getItem(`treinos:${id}:preferencias`) ?? '{}'), ALUNO.id);
@@ -40,7 +40,7 @@ const preferenciasSalvas = (page: Page) => page.evaluate((id) => JSON.parse(loca
 const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
-const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina), / });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste), / });
 const pino = (page: Page, n: number, unidade: 'quilos' | 'libras' = 'quilos') => folha(page).getByRole('textbox', { name: `Peso no pino da série ${n}, em ${unidade}`, exact: true });
 const naSerie = (page: Page, n: number) => page.getByTestId(`carga-e-ajustes-${n}`);
 /** O botão, a linha ou o corpo do cartão da série: os três abrem a folha. */
@@ -113,10 +113,10 @@ for (const largura of [390, 1280]) {
     const api = await prepararAluno(page, { largura, sessoes: plano([ws('f1', { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 53.9 })]) });
     await page.goto(SUPINO_DO_DIA);
     await expect(page.getByRole('button', { name: 'Equipamento: Barra com anilhas. Escolher.' })).toBeVisible();
-    // Barra vai direto às anilhas dos lados: sem abas e sem pino. A academia do aluno é a grade.
+    // Barra vai direto às anilhas dos lados, sem pino. A academia do aluno é a grade.
     await abrirFolha(page, 1);
     await expect(folha(page).getByRole('switch', { name: 'Os dois lados iguais' })).toBeChecked();
-    await expect(folha(page).getByRole('radio', { name: 'Pino da máquina' })).toHaveCount(0);
+    await expect(folha(page).getByRole('button', { name: 'Trocar o equipamento: Barra com anilhas' })).toBeVisible();
     await expect(pino(page, 1)).toHaveCount(0);
     await expect(folha(page).getByRole('button', { name: /^Adicionar anilha de/ })).toHaveCount(4);
     await folha(page).getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -183,7 +183,7 @@ for (const largura of [390, 1280]) {
     await expect(base).toHaveValue('6');
     // Em placas o peso de cada uma fica à vista e não há anilhas dos lados.
     await expect(folha(page).getByText(/^Cada placa: 5.kg$/)).toBeVisible();
-    await expect(folha(page).getByRole('radio', { name: 'Anilhas dos lados' })).toHaveCount(0);
+    await expect(folha(page).getByRole('button', { name: /^Trocar o equipamento/ })).toHaveCount(0);
     await por(page, '2,5', 'da série 1').click();
     await expect(usar(page, 1, '6 placas + 2,5 kg')).toBeVisible();
     // Trocar as placas (apagando antes) mantém as anilhas.
@@ -282,36 +282,61 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test(`Conta › Minha academia: anilhas sugeridas, pilha, halteres por faixa e erro do formulário (${largura})`, async ({ page }) => {
-    const api = await prepararAluno(page, { largura });
+  test(`Conta › Minha academia: cada linha abre a sua tela, voltar não perde e a máquina ganha as placas (${largura})`, async ({ page }) => {
+    const api = await prepararAluno(page, { largura, sessoes: planoDaMaquina([ws('w1', TRABALHO)]) });
     if (largura === 390) await comPreferencias(page, { tema: 'ESCURO' });
     await page.goto('/aluno/conta');
     await page.getByRole('button', { name: /^Minha academia/ }).click();
     await expect(page.getByRole('heading', { name: 'Minha academia' })).toBeVisible();
-    // Chips de escolha múltipla (na web, botões com `aria-pressed`): as anilhas da gravação já vêm marcadas.
+    const linha = (nome: string | RegExp) => page.getByRole('button', { name: nome });
+    const voltar = () => page.getByRole('button', { name: 'Voltar para Minha academia' }).click();
+
+    // Anilhas: as da gravação já vêm marcadas; voltar sem salvar guarda o que foi mexido.
+    await linha('Anilhas: Nenhuma informada').click();
     const chip = (kg: string) => page.getByRole('group', { name: 'Anilhas da academia' }).getByRole('button', { name: kg, exact: true });
     for (const kg of ['20 kg', '10 kg', '5 kg', '2,5 kg']) await expect(chip(kg)).toHaveAttribute('aria-pressed', 'true');
-    await expect(chip('25 kg')).toHaveAttribute('aria-pressed', 'false');
     await chip('1,25 kg').click();
-    await page.getByRole('textbox', { name: 'Passo da pilha' }).fill('5');
-    // Halteres incompletos: o erro diz o que falta e não salva.
-    await page.getByRole('textbox', { name: 'Menor' }).fill('2');
-    await page.getByRole('button', { name: 'Salvar academia' }).click();
-    await expect(page.getByText(/Preencha o menor, o maior e de quanto em quanto/)).toBeVisible();
-    // O erro fica no fim da folha: o foco vai ao primeiro campo vazio dos halteres, que entra na tela.
-    await expect(page.getByRole('textbox', { name: 'Maior' })).toBeFocused();
-    await expect(page.getByRole('textbox', { name: 'Maior' })).toBeInViewport();
+    await voltar();
+    await linha('Anilhas: Nenhuma informada').click();
+    await expect(chip('1,25 kg')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Salvar anilhas' }).click();
+    await expect(linha('Anilhas: 20, 10, 5, 2,5 e 1,25 kg')).toBeVisible();
 
+    // Halteres incompletos: o erro diz o que falta e não salva.
+    await linha('Halteres: Nenhum informado').click();
+    await page.getByRole('textbox', { name: 'Menor' }).fill('2');
+    await page.getByRole('button', { name: 'Salvar halteres' }).click();
+    await expect(page.getByText(/Preencha o menor, o maior e de quanto em quanto/)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Maior' })).toBeFocused();
     await capturar(page, `minha-academia-erro-${largura}`);
     await page.getByRole('textbox', { name: 'Maior' }).fill('10');
     await page.getByRole('textbox', { name: 'De quanto em quanto' }).fill('2');
-    await page.getByRole('button', { name: 'Salvar academia' }).click();
-    await expect(page.getByRole('heading', { name: 'Minha academia' })).toHaveCount(0);
-    await expect.poll(async () => (await preferenciasSalvas(page)).academia).toEqual({
-      anilhasKg: [20, 10, 5, 2.5, 1.25], pilha: { passoKg: 5, maximoKg: null, auxiliaresKg: [] }, halteresKg: [2, 4, 6, 8, 10],
-    });
-    await expect(page.getByRole('button', { name: /^Minha academia.*O app sugere só cargas que dá para montar/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Salvar halteres' }).click();
+    await expect(linha('Halteres: De 2 a 10 kg, de 2 em 2')).toBeVisible();
+
+    // Máquina de pino: os exercícios do treino sem os pesos; três números montam a pilha.
+    await page.getByRole('button', { name: 'Adicionar máquina de pino' }).click();
+    await linha('Leg press: Informar os pesos').click();
+    await page.getByRole('radiogroup', { name: 'Unidade escrita nas placas' }).getByRole('radio', { name: 'lb' }).click();
+    await page.getByRole('textbox', { name: 'Primeira placa, em lb' }).fill('10');
+    await page.getByRole('textbox', { name: 'De quanto em quanto, em lb' }).fill('15');
+    await page.getByRole('textbox', { name: 'Última placa, em lb' }).fill('295');
+    await expect(page.getByText('20 placas', { exact: true })).toBeVisible();
+    await capturar(page, `minha-academia-pesos-${largura}`);
+    await page.getByRole('button', { name: 'Salvar pesos' }).click();
+    await expect(linha('Leg press: 4,5 a 134 kg · 20 placas')).toBeVisible();
+    await capturar(page, `minha-academia-${largura}`);
     await semRolagemHorizontal(page);
+
+    await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Minha academia' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Minha academia.*O app sugere só cargas que dá para montar/ })).toBeVisible();
+    await expect.poll(async () => (await preferenciasSalvas(page)).academia).toEqual({
+      anilhasKg: [20, 10, 5, 2.5, 1.25], pilha: { auxiliaresKg: [] }, halteresKg: [2, 4, 6, 8, 10],
+    });
+    // A academia vai para a conta.
+    await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/aluno/academia').at(-1)?.corpo)
+      .toMatchObject({ academia: { halteresKg: [2, 4, 6, 8, 10] } });
     expect(api.errosDaPagina).toEqual([]);
   });
 }

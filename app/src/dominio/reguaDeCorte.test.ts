@@ -115,3 +115,10 @@ describe('textos', () => {
     expect(resumoFaladoDoTrecho({ inicioMs: 5_000, fimMs: 6_500 })).toBe('Trecho de 1,5 segundos, de 0:05 a 0:06');
   });
 });
+
+describe('limite de quem chama', () => {
+  it('com 20 s, o trecho cheio anda junto nas duas pontas', () => {
+    expect(ajustarInicio({ inicioMs: 10_000, fimMs: 30_000 }, 5000, 60_000, 20_000)).toEqual({ inicioMs: 5000, fimMs: 25_000 });
+    expect(ajustarFim({ inicioMs: 10_000, fimMs: 30_000 }, 35_000, 60_000, 20_000)).toEqual({ inicioMs: 15_000, fimMs: 35_000 });
+  });
+});

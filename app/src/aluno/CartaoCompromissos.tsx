@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { CompromissoDoAluno, ConfirmacaoDePresenca } from '../api/agendaTipos';
 import { confirmarPresencaNoCompromisso } from '../api/rotas';
-import { hojeEmBrasilia, podeResponderPresenca, seloDaSituacao, textosDoCompromissoDoAluno } from '../dominio/agendaPresencial';
+import { podeResponderPresenca, seloDaSituacao, textosDoCompromissoDoAluno } from '../dominio/agendaPresencial';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO } from '../tema/tokens';
 import { abrirLinkExterno } from '../ui/abrirLinkExterno';
@@ -18,6 +18,7 @@ import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { useCompromissosDoAluno, useRecarregarCompromissosAoFocar } from './compromissos/CompromissosDoAlunoProvider';
 import { SecaoDoInicio } from './SecaoDoInicio';
+import { useHojeEmBrasilia } from './useDiaDeHoje';
 
 /** Destino do toque num aviso de compromisso (`useRolagem().rolarAte`). */
 export const CHAVE_DOS_COMPROMISSOS = 'compromissos-do-aluno';
@@ -29,11 +30,11 @@ export const CHAVE_DOS_COMPROMISSOS = 'compromissos-do-aluno';
  * lista vem do `CompromissosDoAlunoProvider`, que também alimenta os avisos, o ponto e os lembretes).
  */
 export function CartaoCompromissos() {
+  const hoje = useHojeEmBrasilia();
   const { compromissos } = useCompromissosDoAluno();
   useRecarregarCompromissosAoFocar();
   const itens = compromissos ?? [];
   if (!itens.length) return null;
-  const hoje = hojeEmBrasilia();
   return (
     <AlvoDeRolagem chave={CHAVE_DOS_COMPROMISSOS}>
     <SecaoDoInicio titulo="Seus compromissos">
@@ -81,7 +82,7 @@ function Item({ c, hoje }: { c: CompromissoDoAluno; hoje: string }) {
           <View accessible accessibilityRole="text" accessibilityLabel={tituloFalado}>
             <Texto variante="rotulo" cor={cores.texto} style={estilos.tabular}>{titulo}</Texto>
           </View>
-          {detalhe ? <Texto variante="suave">{detalhe}</Texto> : null}
+          {detalhe ? <Texto>{detalhe}</Texto> : null}
         </View>
         {cancelado ? <Selo texto={selo.texto} tipo={selo.tipo} /> : null}
       </View>

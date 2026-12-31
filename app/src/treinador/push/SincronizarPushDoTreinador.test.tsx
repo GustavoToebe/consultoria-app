@@ -8,14 +8,14 @@ import { SincronizarPushDoTreinador } from './SincronizarPushDoTreinador';
  * Renovação do token do treinador ao abrir e ao voltar para a frente (no máximo a cada 24 h), só no celular, com push e regras
  * ligados e as duas permissões; o toque leva à lista filtrada.
  */
-let mockSessao = { push: true, regras: true, podeVer: true };
+let mockSessao = { push: true, regras: true, podeVer: true, interessados: false };
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({ router: { push: (destino: string) => mockPush(destino) } }));
 jest.mock('../../sessao/SessaoProvider', () => ({
   useSessao: () => ({
     usuario: { id: 'treinador-1' }, pushHabilitado: mockSessao.push, regrasAtencaoHabilitada: mockSessao.regras,
-    pode: () => mockSessao.podeVer,
+    pode: (p: string) => (p === 'INSCRICAO_LER' ? mockSessao.interessados : mockSessao.podeVer),
   }),
 }));
 jest.mock('./pushDoTreinador', () => ({
@@ -33,7 +33,7 @@ let agora = 1_000_000;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.clearAllMocks();
-  mockSessao = { push: true, regras: true, podeVer: true };
+  mockSessao = { push: true, regras: true, podeVer: true, interessados: false };
   aoMudar = null;
   agora = 1_000_000;
   Platform.OS = 'android';
@@ -77,7 +77,7 @@ it('registra ao abrir e, ao voltar para a frente, só depois de 24 h', async () 
 
 it('sem a chave do push, sem as regras ou sem permissão de ver os pontos, não registra', async () => {
   for (const s of [{ push: false, regras: true, podeVer: true }, { push: true, regras: false, podeVer: true }, { push: true, regras: true, podeVer: false }]) {
-    mockSessao = s;
+    mockSessao = { ...s, interessados: false };
     const raiz = await montar();
     await Renderer.act(async () => raiz.unmount());
   }

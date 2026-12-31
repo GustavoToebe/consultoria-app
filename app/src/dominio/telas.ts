@@ -48,7 +48,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'interessados', rotulo: 'Interessados', href: '/treinador/interessados', palavras: ['inscricoes', 'inscricao', 'link de inscricao', 'fila', 'candidatos', 'novos alunos', 'whatsapp', 'captacao'], permissao: null },
   { id: 'vitrine', rotulo: 'Vitrine', href: '/treinador/vitrine', palavras: ['loja', 'produtos', 'itens', 'planilhas', 'roupas', 'preco especial', 'promocao', 'black friday', 'cupom', 'venda'], permissao: null },
   { id: 'posts', rotulo: 'Posts', href: '/treinador/posts', palavras: ['carrossel', 'instagram', 'redes sociais', 'stories', 'feed', 'divulgacao', 'legenda', 'arte', 'imagem', 'marketing'], permissao: null },
-  { id: 'financeiro', rotulo: 'Financeiro', href: '/treinador/financeiro', palavras: ['pagamentos', 'cobrancas', 'recebimentos', 'planos comerciais', 'mensalidade', 'inadimplencia', 'inadimplentes', 'lancamentos', 'lembretes', 'lembrete de cobranca', 'receita', 'caixa', 'baixa', 'pix'], permissao: null },
+  { id: 'financeiro', rotulo: 'Financeiro', href: '/treinador/financeiro', palavras: ['pagamentos', 'cobrancas', 'recebimentos', 'planos comerciais', 'mensalidade', 'inadimplencia', 'inadimplentes', 'lancamentos', 'movimentacoes', 'extrato', 'contas', 'saldo', 'despesas', 'lembretes', 'lembrete de cobranca', 'receita', 'caixa', 'baixa', 'pix'], permissao: null },
   { id: 'contratos', rotulo: 'Contratos', href: '/treinador/contratos', palavras: ['contrato', 'assinatura', 'assinar', 'aceite', 'modelo de contrato', 'prestacao de servico'], permissao: null },
   { id: 'numeros', rotulo: 'Números', href: '/treinador/numeros', palavras: ['relatorio', 'contagem', 'alunos ativos', 'meses', 'no prazo', 'atrasadas'], permissao: null },
   // A Ajuda antes de Configurações (o menu da conta mostra o contrário): perfil sem tela de trabalho cai na Ajuda (`primeiraTela`).
@@ -357,6 +357,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/mensagens', 'Mensagens'],
   ['/aluno/conta', 'Conta'],
   ['/aluno/notificacoes', 'Notificações'],
+  ['/aluno/conquistas/imagem', 'Imagem da conquista'],
   ['/aluno/conquistas', 'Conquistas'],
   ['/aluno/ajuda', 'Ajuda'],
   ['/aluno/termos', 'Termos e privacidade'],

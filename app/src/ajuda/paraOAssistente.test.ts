@@ -15,14 +15,22 @@ describe('Ajuda do assistente (espelho na API)', () => {
     const requer = (titulo: string) => topicosDoAssistente(GUIAS).find((t) => t.titulo === titulo)?.requer;
     expect(requer('Google Agenda')).toBe('googleAgenda');
     expect(requer('Domínio de e-mail')).toBe('dominioDeEmail');
+    expect(requer('Avisos enviados pelo WhatsApp')).toBe('whatsapp');
     expect(requer('Créditos')).toBe('agente');
     expect(requer('Gamificação')).toBeUndefined();
   });
 
   it('a tela da Ajuda só mostra o tópico do recurso ligado', () => {
-    const titulos = (recursos?: { googleAgenda?: boolean; dominioDeEmail?: boolean }) =>
+    const titulos = (recursos?: { googleAgenda?: boolean; dominioDeEmail?: boolean; whatsapp?: boolean }) =>
       secoesDoGuia(GUIAS.treinador, true, true, true, true, true, true, recursos).flatMap((s) => s.itens.map((i) => i.titulo));
-    for (const titulo of ['Google Agenda', 'Domínio de e-mail']) expect(titulos()).not.toContain(titulo);
-    expect(titulos({ googleAgenda: true, dominioDeEmail: true })).toEqual(expect.arrayContaining(['Google Agenda', 'Domínio de e-mail']));
+    for (const titulo of ['Google Agenda', 'Domínio de e-mail', 'Avisos enviados pelo WhatsApp']) expect(titulos()).not.toContain(titulo);
+    expect(titulos({ googleAgenda: true, dominioDeEmail: true, whatsapp: true })).toEqual(expect.arrayContaining(['Google Agenda', 'Domínio de e-mail', 'Avisos enviados pelo WhatsApp']));
+  });
+
+  it('o ciclo da aluna, no guia do treinador, some inteiro com o módulo desligado', () => {
+    const doTreinador = (ciclo: boolean) => secoesDoGuia(GUIAS.treinador, true, true, true, true, true, true, { ciclo }).flatMap((s) => s.itens);
+    expect(topicosDoAssistente(GUIAS).find((t) => t.titulo === 'Ciclo menstrual da aluna')?.requer).toBe('ciclo');
+    expect(doTreinador(true).map((i) => i.titulo)).toContain('Ciclo menstrual da aluna');
+    expect(doTreinador(false).map((i) => i.texto).join('\n')).not.toMatch(/fases do ciclo|ciclo menstrual/i);
   });
 });

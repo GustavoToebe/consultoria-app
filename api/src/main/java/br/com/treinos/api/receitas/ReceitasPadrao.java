@@ -3,16 +3,20 @@ package br.com.treinos.api.receitas;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.treino.ConteudoTreino;
+import br.com.treinos.api.treino.ConteudoTreino.Cardio;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.Esforco;
+import br.com.treinos.api.treino.ConteudoTreino.ModoDeCardio;
+import br.com.treinos.api.treino.ConteudoTreino.ProtocoloDeCardio;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Tecnica;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
- * Receitas criadas em toda consultoria nova (inclusive o catálogo de séries e os dois exemplos com Cluster): ponto de
+ * Receitas criadas em toda consultoria nova (inclusive o catálogo de séries, os dois exemplos com Cluster e as de cardio): ponto de
  * partida genérico, com nomes neutros (nada que identifique outra consultoria). As receitas base aqui são estruturais
  * (séries, dias, refeições vazias sem alimento sugerido); os modelos completos de dieta, semana, dia e mobilidade vivem em
  * {@code DietasPadrao} e {@code SemanasPadrao} (recursos em {@code receitas-padrao/}).
@@ -51,6 +55,7 @@ public final class ReceitasPadrao {
                 List.of(ws().comTecnica(Tecnica.restPause(20, null, 1)))));
         lista.addAll(doCatalogo());
         lista.addAll(exemplos());
+        lista.addAll(cardio());
 
         lista.add(new Padrao(Receita.Tipo.PLANO_DIETA, "5 refeições",
                 "Café da manhã, lanche, almoço, lanche/ceia e jantar.",
@@ -183,6 +188,47 @@ public final class ReceitasPadrao {
                         List.of(fsDoExemplo(), wsDoExemplo(), wsComClusterDoExemplo())),
                 series("Exemplo: FS e Cluster", "FS 1x10-15 e WS com Cluster 4×4, pausa de 15 s.",
                         List.of(fsDoExemplo(), wsComClusterDoExemplo())));
+    }
+
+    /**
+     * As receitas de cardio, cada série um bloco. É o único lugar dos tempos e das zonas. A V395 grava estas nas consultorias
+     * que já existem: depois dela em produção, mudar aqui só vale para consultoria nova; nas outras, só com migration nova.
+     */
+    public static List<Padrao> cardio() {
+        return List.of(
+                receitaDeCardio("Leve de 30 min", "Contínuo, em ritmo leve.", continuo(30, 2)),
+                receitaDeCardio("Leve de 45 min", "Contínuo, em ritmo leve.", continuo(45, 2)),
+                receitaDeCardio("HIIT 30/30", "Tiros curtos, com a recuperação do mesmo tamanho do tiro.",
+                        intervalado(ProtocoloDeCardio.CURTO, 10, 30, 30, 5, 300, 300)),
+                receitaDeCardio("Tabata", "Tiros curtos, com a recuperação na metade do tempo do tiro.",
+                        intervalado(ProtocoloDeCardio.CURTO, 8, 20, 10, 5, 300, 300)),
+                receitaDeCardio("HIIT longo 5 × 3 min", "Tiros longos, com recuperação acima de 1 min.",
+                        intervalado(ProtocoloDeCardio.LONGO, 5, 180, 120, 4, 300, 300)),
+                receitaDeCardio("4 × 4", "Quatro tiros longos, com aquecimento maior.",
+                        intervalado(ProtocoloDeCardio.LONGO, 4, 240, 180, 4, 600, 300)),
+                receitaDeCardio("SIT 6 × 30 s", "Tiros no máximo, com recuperação longa.",
+                        intervalado(ProtocoloDeCardio.SIT, 6, 30, 180, MAXIMO, 240, 180)),
+                receitaDeCardio("RST 10 × 6 s", "Tiros curtíssimos no máximo, com recuperação curta.",
+                        intervalado(ProtocoloDeCardio.RST, 10, 6, 30, MAXIMO, 300, 300)),
+                receitaDeCardio("HIIT + leve", "O HIIT 30/30 e, em seguida, um bloco leve.",
+                        intervalado(ProtocoloDeCardio.CURTO, 10, 30, 30, 5, 300, null), continuo(15, 2)));
+    }
+
+    /** No lugar da zona: esforço máximo (all-out). */
+    private static final Integer MAXIMO = null;
+
+    private static Cardio continuo(int minutos, int zona) {
+        return new Cardio(minutos, null, null, zona, null);
+    }
+
+    private static Cardio intervalado(ProtocoloDeCardio protocolo, int voltas, int tiroSeg, int recuperacaoSeg, Integer zona,
+                                      Integer aquecimentoSeg, Integer desaquecimentoSeg) {
+        return new Cardio(null, null, null, zona, new Cardio.Intervalos(tiroSeg, recuperacaoSeg, voltas),
+                ModoDeCardio.INTERVALADO, protocolo, aquecimentoSeg, desaquecimentoSeg, null, zona == null);
+    }
+
+    private static Padrao receitaDeCardio(String nome, String descricao, Cardio... blocos) {
+        return series(nome, descricao, Stream.of(blocos).map(b -> serie(null, null, null, null).comCardio(b)).toList());
     }
 
     /** FS de 10 a 15 repetições, na carga em % da WS que a metodologia padrão dá à FS sozinha (85%). */

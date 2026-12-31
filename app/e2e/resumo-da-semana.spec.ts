@@ -5,6 +5,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } fr
 import { ALUNO_ID, BIBLIOTECA, conteudoDoPlano, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { linhaDaSerie } from './linhaDaSerie';
 import { caixaParada } from './layoutEstavel';
+import { escolherDuracao } from './duracaoDoCardio';
 
 /**
  * "Resumo da semana" e cardio no editor de treino (11/12, pedido do Saraiva), no treino do aluno e no modelo de semana:
@@ -115,7 +116,7 @@ for (const onde of ['aluno', 'modelo'] as const) {
     await botao(page, 'Novo bloco de cardio').click();
     await expect(c.getByText('1 sem duração', { exact: true })).toBeVisible();
     await expect(totais(page)).toContainText('Cardio 20 min');
-    await page.getByRole('textbox', { name: 'Duração (min)', exact: true }).fill('30');
+    await escolherDuracao(page, '30');
     await expect(totais(page)).toContainText('Cardio 50 min');
     await expect(daSessao(page).first()).toContainText('Cardio 50 min');
     await expect(c.getByText('Contínuo · 50 min', { exact: true })).toBeVisible();

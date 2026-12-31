@@ -39,6 +39,7 @@ function rotuloDoExercicio(antes: ExercicioPlano, depois: ExercicioPlano): Rotul
     const r = rotuloDasSeries(antes.series ?? [], depois.series ?? [], `series:${depois.uid}`);
     if (r) return r;
   }
+  if (antes.perfilDeResistencia !== depois.perfilDeResistencia) return { rotulo: 'Perfil de resistência alterado', chave: `perfil:${depois.uid}` };
   if (antes.alternativas !== depois.alternativas) return { rotulo: 'Alternativas de troca alteradas' };
   return { rotulo: 'Exercício alterado', chave: `exercicio:${depois.uid}` };
 }

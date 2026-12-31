@@ -26,6 +26,11 @@ export function duasColunasCom(minimo: number, vao: number): (largura: number) =
   return (largura) => (largura >= 2 * minimo + vao ? 2 : 1);
 }
 
+/** Três campos que se leem juntos: três colunas iguais quando cada uma tem ao menos `minimo` px; senão um embaixo do outro (nunca 2 + 1). */
+export function tresColunasOuUma(minimo: number, vao: number): (largura: number) => 1 | 3 {
+  return (largura) => (largura >= 3 * minimo + 2 * vao ? 3 : 1);
+}
+
 /**
  * Quantas colunas de pelo menos `minimo` px cabem na largura medida, de 1 a `maximo` (08/12, regra "sem faixa vazia"): lista de
  * linhas "nome à esquerda, controle à direita" ganha colunas em vez de deixar um vazio largo entre o nome e o controle.

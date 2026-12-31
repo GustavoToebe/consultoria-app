@@ -3,12 +3,13 @@ import { Asterisk, Bell, CalendarRange, Save } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ErroApi } from '../../api/cliente';
+import { doMesmoDono } from '../../api/dono';
 import { atualizacaoAluno, avisarAtrasoAtualizacao, enviarAtualizacao, marcarFeedbackVisto } from '../../api/rotas';
 import type { Atualizacao, RespostaAtualizacao, RespostasAtualizacao } from '../../api/tipos';
 import { limitesNovaDataAtraso, novaDataAtrasoValida, podeResponderAtualizacao, SELO_ENVIADA_DO_ALUNO, statusAtualizacao } from '../../dominio/atualizacao';
 import { rascunhoVigente } from '../../dominio/atualizacaoQuestionario';
 import { erroDoEnvioNoCampo } from '../../dominio/campoItensDoPlano';
-import { hojeDoCiclo, temInicioRecente } from '../../dominio/cicloMenstrual';
+import { configDoCiclo, ehCicloNatural, temInicioRecente } from '../../dominio/cicloMenstrual';
 import { dataDaTelaNaFaixa, erroDaData } from '../../dominio/datasValidas';
 import { avisoDeNaoEnviada, outraParaEnviar, rascunhoTemRespostas, type NaoEnviada } from '../../dominio/envioDaAtualizacao';
 import { dataParaTela, hojeIso, somarDias } from '../../dominio/formatos';
@@ -30,6 +31,7 @@ import { textoDoErro } from '../../ui/erros';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { useCicloDaAluna } from '../useCicloDaAluna';
 import { ItemDeLista } from '../../ui/ItemDeLista';
+import { useHojeIso } from '../useDiaDeHoje';
 import { FeedbackAtualizacao } from './FeedbackAtualizacao';
 import { ContextoDeFotos } from './fotos/ControleDeFotos';
 import { useFotosDoFormulario, type EstadoDasFotos } from './fotos/useFotosDoFormulario';
@@ -41,6 +43,7 @@ const ESPERA_DOS_TREINOS_MS=10_000;
 export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho,abrirAtraso,recarregar}: {
   atualizacao:Atualizacao;somenteLeitura?:boolean;rascunho:RascunhoAtualizacao|null;abrirAtraso:boolean;recarregar:()=>void;
 }) {
+  const hoje = useHojeIso();
   const {repositorio,online,atualizarAtualizacao,pendentes,sincronizarAgora}=useAluno();
   const {avisar}=useAviso();
   const reduzido=useMovimentoReduzido();
@@ -65,12 +68,12 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
   const deslocamento=useRef(0);
   const leitura=somenteLeitura||atual.fase==='ENVIADA'||atual.fase==='REVISADA';
   const rascunhoAdaptado=vigente.adaptado&&!leitura&&!atual.enviadaEm;
-  const liberada=podeResponderAtualizacao(atual,hojeIso());
+  const liberada=podeResponderAtualizacao(atual,hoje);
   // Fica no alto da tela até o envio dar certo. Reabriu com respostas guardadas (envio que falhou, app fechado no meio ou
   // só o rascunho): já nasce ligado, senão o aluno acha que mandou.
   const [naoEnviada,setNaoEnviada]=useState<NaoEnviada|null>(()=>!leitura&&liberada&&rascunhoTemRespostas(rascunho)?{motivo:'RASCUNHO'}:null);
-  const dataOriginal=atual.dataAtualizacao??hojeIso();
-  const limites=limitesNovaDataAtraso(hojeIso(),dataOriginal);
+  const dataOriginal=atual.dataAtualizacao??hoje;
+  const limites=limitesNovaDataAtraso(hoje,dataOriginal);
   useEffect(()=>{
     if (!atual.id || !atual.feedback?.naoLido || !online) return;
     const id=atual.id;
@@ -127,17 +130,20 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
     if(Object.keys(encontrados).length){mostrarErros(encontrados);return;}
     if(!online){setNaoEnviada({motivo:'SEM_INTERNET'});return;}
     setOcupado(true);
+    const versao=atual.questionarioVersaoId;
+    // As fotos e o envio são de quem tocou em Enviar, mesmo que a conta mude no meio.
+    const meu=doMesmoDono();
     let saiu=false;
     try {
       // Treinos ainda no aparelho sobem antes: os dias treinados que o servidor aceita são os que ele já tem. Falhou ou
       // demorou, envia assim mesmo (o servidor aponta o dia no campo).
       if(pendentes>0) await Promise.race([sincronizarAgora().catch(()=>undefined),new Promise(pronto=>setTimeout(pronto,ESPERA_DOS_TREINOS_MS))]);
       // As fotos do aparelho sobem agora (uma a uma) e viram ids nas respostas; falhou uma, o resto fica salvo para tentar de novo.
-      const completas=fotos.habilitado===true ? await fotos.subirLocais() : ultimo.current.respostas;
+      const completas=fotos.habilitado===true ? await fotos.subirLocais(meu) : ultimo.current.respostas;
       // Resposta de pergunta escondida por condição não vai (o servidor também a descartaria).
       const prontas=respostasParaEnviar(atual.modelo,completas,fotos.habilitado===true);
       saiu=true;
-      const resultado=await enviarAtualizacao(atual,atual.questionarioVersaoId,prontas);
+      const resultado=await meu(()=>enviarAtualizacao(atual,versao,prontas));
       // O treinador já recebeu: falha ao arrumar o aparelho não pode virar "não foi enviada".
       await atualizarAtualizacao(resultado).catch(()=>undefined);
       await repositorio.apagarRascunhoAtualizacao(chaveDoRascunhoDaAtualizacao(atual)??atual.pastaId).catch(()=>undefined);
@@ -247,7 +253,8 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
 function AvisoDaMenstruacao() {
   const ciclo = useCicloDaAluna();
   if (!ciclo.online || !ciclo.dados?.ativo) return null;
-  if (temInicioRecente(ciclo.dados.registros ?? [], hojeDoCiclo())) return null;
+  const { momentos, hoje } = configDoCiclo(ciclo.dados);
+  if (!ehCicloNatural(momentos, hoje) || temInicioRecente(ciclo.dados.registros ?? [], hoje)) return null;
   return <ItemDeLista titulo="Confira se sua última menstruação está registrada" href="/aluno/ciclo" />;
 }
 

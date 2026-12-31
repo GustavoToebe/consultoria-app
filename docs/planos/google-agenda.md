@@ -42,7 +42,7 @@ separada ("Overtraining") do Google Agenda, sem nome de aluno. É a opção B de
 - [ ] 4. Evento pessoal e retorno no Google (V235) e a grade de janeiro/2000 e dezembro do último ano na Agenda (a tela pedia atualizações e retornos fora da faixa de datas e a API respondia 400) — commit/run: —; feito e testado local em 23/12, sem commit
 - [ ] 3. Gustavo: projeto no Google Cloud, tela de consentimento, verificação do Google e variáveis na VPS — commit/run: —
 
-- [ ] 5. Parte 2, servidor (V461, V462, `GoogleAgendaVolta`, rotas, contrato em `api/tipos.ts` e `api/rotas.ts`) — commit/run: —
+- [ ] 5. Parte 2, servidor (V607, V608, `GoogleAgendaVolta`, rotas, contrato em `api/tipos.ts` e `api/rotas.ts`) — commit/run: —
 - [ ] 6. Parte 2, tela (imagem 4 do pedido) e textos — commit/run: —; feito em 29/12, sem commit (e2e `google-agenda.spec.ts`, guarda `sem-faixa-vazia`, Ajuda e novidade em rascunho)
 
 **A parte 2 só entra junto com a tela (revisão, 29/12):** o servidor não sobe sem a tela e os textos ("Nunca vai" e o aviso curto).

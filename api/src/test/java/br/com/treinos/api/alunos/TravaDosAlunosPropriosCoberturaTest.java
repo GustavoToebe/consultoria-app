@@ -25,7 +25,8 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      * WhatsApp, planos comerciais, lançamentos sem aluno, conta, equipe e tags).
      */
     private static final List<String> SEM_ALUNO = List.of("/alimentos", "/exercicios", "/ergogenicos", "/receitas", "/pastas-modelos",
-            "/questionarios", "/vitrine", "/whatsapp", "/financeiro/planos", "/financeiro/lancamentos", "/financeiro/overtraining-pay",
+            "/questionarios", "/vitrine", "/whatsapp", "/financeiro/planos", "/financeiro/lancamentos", "/financeiro/contas", "/financeiro/categorias",
+            "/financeiro/transferencias", "/financeiro/overtraining-pay",
             "/minha-conta", "/perfis", "/perfis-profissionais", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts", "/notificacoes", "/agente",
             // Posts editoriais (E7): texto e imagens da consultoria, sem dado de aluno (V249).
             "/posts");
@@ -38,6 +39,8 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
             "/agenda/eventos/{id}",
+            // Google Agenda: só age sobre divergência da conexão de quem está logado; o compromisso ou retorno é lido pelo responsável.
+            "/agenda/google/mudancas/{itemId}/manter",
             // Reserva online: o link é de quem está logado; não há aluno.
             "/agenda/reservas/links/{id}", "/agenda/reservas/links/{id}/revogar",
             // Posts: o rascunho é da consultoria inteira, como o mural; o id é do post, não de aluno.

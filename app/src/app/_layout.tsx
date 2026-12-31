@@ -24,8 +24,13 @@ import { BarraJanelaPublicaDesktop } from '../desktop/BarraJanelaPublicaDesktop'
 import { ErrorBoundaryDesktop } from '../desktop/ErrorBoundaryDesktop';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
+import { invocarComandoDesktop } from '../plataforma/ponteDesktop';
 import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
+import { trocarIconeDaAba } from '../abertura/festas';
+import { useTelaEsperando } from '../roteador/areas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
+import { repassarRedeAoNetInfo } from '../ui/redeNaWeb';
+import { useFestaAgora } from '../ui/EnfeitesDaFesta';
 import { carregarFamilia } from '../tema/fontesDaMarca';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
 import { AvisoProvider } from '../ui/Aviso';
@@ -38,6 +43,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // O index.html do export sai em inglês; leitor de tela e tradutor do navegador precisam saber que é português.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.documentElement.lang = 'pt-BR';
+  repassarRedeAoNetInfo(window);
 }
 
 // Abertura animada só na abertura a frio (abrir o app, carregar a página): voltar do segundo plano ou navegar entre telas
@@ -59,7 +65,8 @@ export default function Raiz() {
   const [sessaoPronta, setSessaoPronta] = useState(false);
   const [aberturaViva, setAberturaViva] = useState(ABERTURA_NO_CELULAR && !aberturaJaFeita);
   const fontesOk = fontesProntas || !!erroFontes;
-  const pronto = fontesOk && sessaoPronta;
+  const telaEsperando = useTelaEsperando();
+  const pronto = fontesOk && sessaoPronta && !telaEsperando;
 
   // A abertura nativa só some depois de a tela JS idêntica estar desenhada (sem salto). Sem a tela JS, some com as fontes.
   const esconderAberturaNativa = useCallback(() => SplashScreen.hideAsync().catch(() => undefined), []);
@@ -69,10 +76,14 @@ export default function Raiz() {
 
   // Web: o HTML acelera a animação (se ainda corre) e sai com fade assim que o app está pronto.
   useEffect(() => {
-    if (Platform.OS !== 'web' || !pronto) return;
+    if (Platform.OS !== 'web' || !pronto) return undefined;
     // Sem o `abertura-inicial.js` (falhou ao carregar), a camada do HTML sairia nunca: tira na mão.
     if (window.__abertura) window.__abertura.pronto();
     else document.getElementById('abertura')?.remove();
+    // Desktop: a principal nasce escondida e só agora aparece (`inicio.rs`), depois de um respiro para pintar sem a camada
+    // acima. No navegador a ponte recusa sem efeito.
+    const aviso = setTimeout(() => void invocarComandoDesktop<void>('inicio_principal_pronta').catch(() => undefined), 100);
+    return () => clearTimeout(aviso);
   }, [pronto]);
 
   const aoTerminarAbertura = useCallback(() => {
@@ -128,7 +139,11 @@ function Conteudo() {
   }, [cores.fundo]);
   // Título da aba do navegador: "Tela · Consultoria" (antes era sempre "Treinos", e várias abas abertas se confundiam).
   const caminho = usePathname();
-  const { marca } = useSessao();
+  const { marca, situacao } = useSessao();
+  const festa = useFestaAgora();
+  useEffect(() => {
+    if (Platform.OS === 'web') trocarIconeDaAba(document, situacao === 'autenticado' ? festa : null);
+  }, [situacao, festa]);
   useEffect(() => {
     // A loja pública põe o próprio título (a marca é a da página, não a de quem está logado).
     if (Platform.OS !== 'web' || caminho.startsWith('/loja/')) return;

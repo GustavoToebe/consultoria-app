@@ -2,6 +2,7 @@ import { TriangleAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { Compromisso } from '../../api/agendaTipos';
 import type { RetornoPendente } from '../../api/inscricoesTipos';
 import {
@@ -9,7 +10,7 @@ import {
 } from '../../api/rotas';
 import type { MudancaGoogleAgenda } from '../../api/tipos';
 import { textoDoQuando } from '../../dominio/agendaItem';
-import { hojeEmBrasilia, nomeDoCompromisso, nomesPorExtenso, textoDoCancelamentoInteiro } from '../../dominio/agendaPresencial';
+import { nomeDoCompromisso, nomesPorExtenso, textoDoCancelamentoInteiro } from '../../dominio/agendaPresencial';
 import { aplicacaoDaMudanca, avisoAoAplicar, type LinhaDaMudanca, linhasDaMudanca, quandoDe } from '../../dominio/googleAgenda';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -45,7 +46,7 @@ export function CartaoDaMudanca({ mudanca: m, aoResolver, aoRecarregar }: Props)
   const { pode, offline } = useSessao();
   const { avisar } = useAviso();
   const [agora] = useState(() => new Date());
-  const hoje = hojeEmBrasilia();
+  const hoje = useHojeEmBrasilia();
   const doRetorno = m.origem === 'RETORNO';
   const semNome = doRetorno && !pode('INSCRICAO_LER');
   const carga = useCarregar<DoApp>(semNome ? null : `google-mudanca:${m.id}:${m.antes.data}`, async () => (doRetorno

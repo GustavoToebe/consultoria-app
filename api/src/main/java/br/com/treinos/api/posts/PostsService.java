@@ -5,9 +5,11 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.agente.CreditosDoAgente;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.LimiteTentativas;
+import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.fotos.FotoException;
 import br.com.treinos.api.fotos.JpegSemMetadados;
+import br.com.treinos.api.posts.DocumentoDoPost.Estilo;
 import br.com.treinos.api.posts.PostDtos.Alerta;
 import br.com.treinos.api.posts.PostDtos.Geracao;
 import br.com.treinos.api.posts.PostDtos.PostRequest;
@@ -69,6 +71,22 @@ public class PostsService {
         this.auditoria = auditoria;
         this.json = json;
         this.creditos = creditos;
+    }
+
+    /** O estilo em que os posts novos da consultoria começam; os que já existem não mudam. O "Post de texto" não entra. */
+    @Transactional
+    public void definirEstiloPadrao(String estilo) {
+        if (Arrays.stream(Estilo.values()).noneMatch(e -> e != Estilo.TEXTO && e.name().equals(estilo))) {
+            throw new ValidacaoException("Escolha um dos cinco estilos.", "POST_INVALIDO",
+                    List.of(new ApiError.FieldError("estilo", "Escolha um dos cinco estilos.")));
+        }
+        Consultoria consultoria = consultorias.findById(TenantContext.get())
+                .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
+        if (!consultoria.getEstiloDosPosts().equals(estilo)) {
+            consultoria.definirEstiloDosPosts(estilo);
+            auditoria.registrarEvento("CONSULTORIA_ESTILO_DOS_POSTS_ALTERADO", "CONSULTORIA", consultoria.getId(),
+                    "Alterou o estilo padrão dos posts.");
+        }
     }
 
     /** Do mais recente para o mais antigo. Cabe numa resposta: o teto é {@link #POSTS}. */
@@ -243,7 +261,7 @@ public class PostsService {
         String codigo = situacao != Situacao.FALHOU && situacao != Situacao.RECUSADA ? null
                 : e.codigo() == null ? "POST_IA_FALHOU" : e.codigo();
         return new Geracao(situacao, p.getGeracaoChave(), e.pagina(), e.paginas(), e.prontas(), e.creditos(), codigo,
-                codigo == null ? null : PostException.mensagemDaIa(codigo));
+                codigo == null ? null : PostException.mensagemDaIa(codigo), e.forca());
     }
 
     private static void exigirParado(PostEditorial post) {

@@ -558,7 +558,7 @@ public class ConfirmacaoDaImportacaoAssistida {
         Aluno existente = null;
         if (novo) {
             var criado = alunoService.criar(new AlunoRequest(nome.strip(), email, telefone, objetivo, observacoes, null,
-                    null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+                    null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
             alunoId = criado.id();
             nomeDoAluno = criado.nome();
             if (Boolean.FALSE.equals(c == null ? null : c.ativo())) {

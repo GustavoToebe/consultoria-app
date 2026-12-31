@@ -21,6 +21,9 @@ public interface PlanoRepositorio<P extends PlanoBase> extends JpaRepository<P, 
 
     List<P> findByPastaId(UUID pastaId);
 
+    /** Planos de aluno e modelos que continuam na lista (os removidos ficam de fora). */
+    long countByArquivadoFalse();
+
     Optional<P> findByAlunoIdAndAtivoTrue(UUID alunoId);
 
     List<P> findByAlunoIdInAndAtivoTrue(Collection<UUID> alunoIds);

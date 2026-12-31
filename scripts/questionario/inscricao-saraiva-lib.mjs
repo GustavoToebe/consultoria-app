@@ -4,7 +4,7 @@
 // A página pública mostra primeiro os campos fixos (nome, WhatsApp, e-mail, previsão de início e origem; o Saraiva
 // esconde sexo, objetivo, "o que procura" e modalidade) e, embaixo, estas perguntas. Quem responde ainda não é aluno e
 // não tem login: por isso a inscrição não aceita FOTOS, ENDERECO, PESO, NOTAS_POR_DIA, DATA_AUTOMATICA, imagem,
-// destino no cadastro nem ajuda automática (`ValidadorQuestionario.FORA_DA_INSCRICAO`, espelho `TIPOS_FORA_DA_INSCRICAO`).
+// destino no cadastro (só o PROFISSAO vale) nem ajuda automática (`ValidadorQuestionario.FORA_DA_INSCRICAO`, espelho `TIPOS_FORA_DA_INSCRICAO`).
 //
 // Decisão do Gustavo (04/11): "Você é hormonizado ou natural?" fica na inscrição pública, mesmo sendo dado de saúde.
 // A pendência de LGPD está em `docs/planos/README.md`.
@@ -56,7 +56,7 @@ export function conteudoDaInscricao() {
           q('planilha-experiencia', 'TEXTO_LONGO', 'Me conte como foi a sua experiência com a planilha.', false, {
             mostrarSe: { perguntaId: P + 'planilha', valores: ['sim'] },
           }),
-          q('profissao', 'TEXTO', 'Qual a sua profissão?', true),
+          q('profissao', 'TEXTO', 'Qual a sua profissão?', true, { destino: 'PROFISSAO' }),
           q('consultoria-antes', 'ESCOLHA_UNICA', 'Você já contratou alguma consultoria antes?', true, {
             opcoes: opcoes(
               'Sim, tive uma boa experiência',
@@ -113,7 +113,7 @@ export function problemasDaInscricao(conteudo) {
   for (const p of perguntasDe(conteudo)) {
     if (TIPOS_FORA_DA_INSCRICAO.includes(p.tipo)) problemas.push(`${p.id}: tipo ${p.tipo} não vale na inscrição.`);
     if (p.imagemId || p.imagem) problemas.push(`${p.id}: imagem não vale na inscrição.`);
-    if (p.destino || p.destinoData) problemas.push(`${p.id}: destino no cadastro não vale na inscrição.`);
+    if ((p.destino && p.destino !== 'PROFISSAO') || p.destinoData) problemas.push(`${p.id}: destino no cadastro não vale na inscrição.`);
     if (p.ajudaAutomatica) problemas.push(`${p.id}: ajuda automática não vale na inscrição.`);
     for (const o of p.opcoes ?? []) if (o.imagemId || o.imagem) problemas.push(`${p.id}: imagem na opção não vale na inscrição.`);
   }

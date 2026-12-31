@@ -71,7 +71,7 @@ const POSTS: PostDoMural[] = Array.from({ length: 6 }, (_, i) => ({
 }));
 const AVISO: PostDoMural = { ...POST, id: 'av', autorEhAluno: false, autorNome: 'Treinadora Teste', tipo: 'AVISO', fixado: true, texto: 'Aviso fictício fixado: a academia fecha mais cedo na sexta.' };
 const RANKING: Ranking = {
-  periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: null,
+  periodo: 'TEMPORADA', mes: null, preTemporada: true, ativo: true, participa: true, podeParticipar: true, voce: null,
   primeiros: Array.from({ length: 6 }, (_, i) => ({ posicao: i + 1, nome: `Colega Fictício ${i + 1}`, xp: 300 - i * 30, ehVoce: i === 1, autorId: `k${i}`, patente: PATENTE_BRONZE })),
 };
 const AULA: AulaDaComunidade = {
@@ -119,7 +119,7 @@ test.describe('capturas da Comunidade do aluno', () => {
         await expect(page.getByText('Vídeo fictício 1', { exact: true }).first()).toBeVisible();
         await capturar(page, 'comunidade-videos', largura, tema);
         await abrir(page, { aba: 'ranking' });
-        await expect(page.getByRole('heading', { name: 'Ranking do mês' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Ranking da pré-temporada' })).toBeVisible();
         await capturar(page, 'comunidade-ranking', largura, tema);
         await abrir(page, { aba: 'colegas' });
         await expect(page.getByText('Colega Fictício 1', { exact: true })).toBeVisible();
@@ -249,7 +249,7 @@ for (const { largura, altura, recolhido } of MATRIZ.filter((m) => m.largura >= 1
     test('Ranking na principal e o elo no apoio ao lado, no topo das duas', async ({ page }) => {
       await preparar(page, largura, altura, 'ESCURO', recolhido);
       const { errosDaPagina } = await abrir(page, { aba: 'ranking' });
-      const ranking = page.getByRole('heading', { name: 'Ranking do mês' });
+      const ranking = page.getByRole('heading', { name: 'Ranking da pré-temporada' });
       await expect(ranking).toBeVisible();
       await assentado(async () => {
         const b = await bloco(page);

@@ -169,6 +169,20 @@ for (const largura of [390, 1280]) {
       expect(api.pedidos.filter((p) => p.caminho.endsWith('/mensagens'))).toHaveLength(1);
     });
 
+    test('a força trocada vale nesta conversa e vai no pedido', async ({ page }) => {
+      const api = await abrir(page, { largura });
+      await botao(page).click();
+      await page.getByRole('button', { name: 'Força desta conversa: Equilibrado. Trocar' }).click();
+      await capturar(page, `forca-da-conversa-${largura}`);
+      await page.getByRole('button', { name: /^Forte/ }).click();
+      await expect(page.getByRole('button', { name: 'Força desta conversa: Forte. Trocar' })).toBeVisible();
+      await campo(page).fill('Resuma o treino');
+      await enviar(page).click();
+      await expect.poll(() => api.pedidos.find((p) => p.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Resuma o treino', forca: 'FORTE' });
+      await capturar(page, `forca-escolhida-${largura}`);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
     test('sem créditos: o número e o motivo dizem, e nada é enviado', async ({ page }) => {
       const api = await abrir(page, { largura, rotas: { 'GET /agente/creditos': { corpo: { ...SALDO, usadosNoCiclo: 200, disponivelMensal: 0, saldoAvulso: 0, disponivelTotal: 0, percentualDisponivel: 0 } } } });
       await botao(page).click();
@@ -223,6 +237,12 @@ for (const largura of [390, 1280]) {
         expect(api.pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/agente/configuracao')?.corpo).toEqual({ tom: 'PARCEIRO' });
         await expect(page.getByRole('button', { name: 'Falar com o Over' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Salvar assistente' })).toHaveCount(0);
+
+        // A força padrão grava sozinha: só o que mudou vai no pedido.
+        await page.getByRole('radio', { name: 'Forte' }).click();
+        await capturar(page, `config-forca-${largura}-${tema}`, true);
+        await page.getByRole('button', { name: 'Salvar assistente' }).click();
+        await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').at(-1)?.corpo).toEqual({ forca: 'FORTE' });
 
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         expect(await page.locator('body').innerText()).not.toMatch(/token/i);

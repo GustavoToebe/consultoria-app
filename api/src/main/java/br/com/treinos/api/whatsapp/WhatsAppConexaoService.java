@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 public class WhatsAppConexaoService {
 
     private static final Pattern IDENTIFICADOR = Pattern.compile("^[0-9]{5,40}$");
-    private static final Pattern TOKEN = Pattern.compile("^[^\\s\\p{Cntrl}]{20,1024}$");
+    private static final Pattern TOKEN = Pattern.compile("^[\\x21-\\x7E]{20,1024}$");
     /** Nome de modelo da Meta: minúsculas, números e sublinhado. */
     private static final Pattern NOME_DO_MODELO = Pattern.compile("^[a-z0-9_]{1,512}$");
     /** Código de idioma da Meta: {@code pt_BR}, {@code en_US}, {@code pt}. */

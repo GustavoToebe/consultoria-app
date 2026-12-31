@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, RwLock};
 use std::time::Duration;
 
@@ -32,6 +32,9 @@ const CONTA_COFRE_ATIVA: &str = "sessao_ativa";
 const TIMEOUT_PADRAO_MS: u64 = 15_000;
 const TIMEOUT_MAXIMO_MS: u64 = 180_000;
 const TIMEOUT_LOGOUT_MS: u64 = 4_000;
+/// A API confirmou que o usuário foi desativado ou excluído: só aí o banco local sai junto com a sessão.
+const CODIGO_ACESSO_RETIRADO: &str = "ACESSO_RETIRADO";
+const MENSAGEM_SEM_CONEXAO: &str = "Sem conexão com o servidor. Tente novamente.";
 
 /// Códigos de erro de negócio que nunca disparam renovação automática em 401.
 const CODIGOS_SEM_RENOVACAO: [&str; 5] = [
@@ -241,6 +244,8 @@ pub struct RequisicaoHttpInterna {
     pub autorizacao: Option<String>,
     pub aceita: Option<String>,
     pub chave_idempotencia: Option<String>,
+    /// Vai em `X-Dono-Do-Envio`; a API só o usa para recusar o envio de outra conta.
+    pub dono_do_envio: Option<String>,
     pub sem_cache: bool,
     pub corpo: CorpoHttpInterno,
     pub timeout_ms: u64,
@@ -316,6 +321,13 @@ impl TransporteHttp for TransporteReqwest {
                 })?;
                 builder =
                     builder.header(HeaderName::from_static(CABECALHO_IDEMPOTENCIA_NOME), valor);
+            }
+
+            if let Some(dono) = requisicao.dono_do_envio {
+                let valor = HeaderValue::from_str(&dono).map_err(|_| {
+                    ErroTransporte::Interno("Cabeçalho X-Dono-Do-Envio inválido.".to_string())
+                })?;
+                builder = builder.header(HeaderName::from_static("x-dono-do-envio"), valor);
             }
 
             if requisicao.sem_cache {
@@ -433,6 +445,8 @@ pub struct EntradaRequisicaoApi {
     pub limite_ms: Option<u64>,
     #[serde(default)]
     pub usuario_esperado: Option<String>,
+    #[serde(default)]
+    pub dono_do_envio: Option<String>,
     #[serde(default, alias = "chave_idempotencia")]
     pub chave_idempotencia: Option<String>,
 }
@@ -457,6 +471,7 @@ pub struct RespostaApiDesktop {
     pub corpo_base64: Option<String>,
     pub sessao_encerrada: bool,
     pub troca_de_usuario: bool,
+    pub acesso_retirado: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub erro_rede_codigo: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -501,10 +516,18 @@ pub struct EntradaEncerrarSessao {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "situacao", rename_all = "snake_case")]
 pub enum RespostaRenovacaoDesktop {
-    Renovada { sessao: Value },
-    Encerrada,
+    Renovada {
+        sessao: Value,
+    },
+    Encerrada {
+        #[serde(rename = "acessoRetirado")]
+        acesso_retirado: bool,
+    },
     TrocaDeUsuario,
-    SemConexao { codigo: String, mensagem: String },
+    SemConexao {
+        codigo: String,
+        mensagem: String,
+    },
 }
 
 #[derive(Debug, Clone, Default)]
@@ -560,6 +583,8 @@ pub struct EstadoSessao {
     access_token: RwLock<Option<String>>,
     metadados: RwLock<MetadadosSessao>,
     geracao: AtomicU64,
+    /// A última recusa da renovação foi [`CODIGO_ACESSO_RETIRADO`]; vale até a próxima sessão.
+    acesso_retirado: AtomicBool,
     trava_renovacao: AsyncMutex<()>,
     cofre: Arc<dyn CofreCredenciais>,
     /// Refresh que o servidor já trocou e o cofre recusou gravar: vale sobre o do cofre, que ficou com o já usado.
@@ -592,6 +617,7 @@ impl EstadoSessao {
             access_token: RwLock::new(None),
             metadados: RwLock::new(metadados_iniciais),
             geracao: AtomicU64::new(0),
+            acesso_retirado: AtomicBool::new(false),
             trava_renovacao: AsyncMutex::new(()),
             cofre,
             registro_pendente: RwLock::new(None),
@@ -683,6 +709,7 @@ impl EstadoSessao {
             }
             guarda_meta.ultimo_login_sanitizado = None;
         }
+        self.acesso_retirado.store(false, Ordering::Release);
         self.geracao.fetch_add(1, Ordering::AcqRel);
 
         let resumo = self.resumo_estado()?;
@@ -729,6 +756,7 @@ impl EstadoSessao {
                         autorizacao: token_anterior,
                         aceita: Some("application/json".to_string()),
                         chave_idempotencia: None,
+                        dono_do_envio: None,
                         sem_cache: true,
                         corpo,
                         timeout_ms: TIMEOUT_LOGOUT_MS,
@@ -793,12 +821,21 @@ impl EstadoSessao {
                 .and_then(|g| g.usuario_id.clone())
         });
 
+        // O token é um só para todas as janelas: o envio de quem já saiu não vai com o login de outra pessoa.
+        if self.de_outra_conta(&entrada) {
+            return Ok((
+                resposta_erro_rede("SEM_CONEXAO", MENSAGEM_SEM_CONEXAO.to_string()),
+                None,
+            ));
+        }
+
         let primeira_resposta = match self
             .enviar_uma_vez(
                 metodo,
                 url.as_str(),
                 entrada.aceita.as_deref(),
                 chave_idempotencia.as_deref(),
+                entrada.dono_do_envio.as_deref(),
                 entrada.sem_cache,
                 corpo.clone(),
                 timeout_ms,
@@ -813,6 +850,13 @@ impl EstadoSessao {
                 return Err(ErroDesktop::Interno(msg));
             }
         };
+
+        if recusa_de_borda(&primeira_resposta) {
+            return Ok((
+                resposta_erro_rede("SEM_CONEXAO", MENSAGEM_SEM_CONEXAO.to_string()),
+                None,
+            ));
+        }
 
         // Bloqueia redirecionamentos (3xx): nunca segue redirecionamento cross-origin nem vaza credenciais.
         if (300..400).contains(&primeira_resposta.status) {
@@ -830,6 +874,12 @@ impl EstadoSessao {
                 .await?
             {
                 DesfechoRenovacaoInterna::Renovada { evento, .. } => {
+                    if self.de_outra_conta(&entrada) {
+                        return Ok((
+                            resposta_erro_rede("SEM_CONEXAO", MENSAGEM_SEM_CONEXAO.to_string()),
+                            evento,
+                        ));
+                    }
                     // No máximo 1 repetição autorizada por requisição.
                     let segunda_resposta = match self
                         .enviar_uma_vez(
@@ -837,6 +887,7 @@ impl EstadoSessao {
                             url.as_str(),
                             entrada.aceita.as_deref(),
                             chave_idempotencia.as_deref(),
+                            entrada.dono_do_envio.as_deref(),
                             entrada.sem_cache,
                             corpo,
                             timeout_ms,
@@ -851,6 +902,13 @@ impl EstadoSessao {
                             return Err(ErroDesktop::Interno(msg));
                         }
                     };
+
+                    if recusa_de_borda(&segunda_resposta) {
+                        return Ok((
+                            resposta_erro_rede("SEM_CONEXAO", MENSAGEM_SEM_CONEXAO.to_string()),
+                            evento,
+                        ));
+                    }
 
                     if (300..400).contains(&segunda_resposta.status) {
                         return Err(ErroDesktop::UrlApiNaoPermitida(
@@ -873,6 +931,7 @@ impl EstadoSessao {
                         primeira_resposta,
                     )?;
                     formatada.sessao_encerrada = true;
+                    formatada.acesso_retirado = self.acesso_retirado.load(Ordering::Acquire);
                     return Ok((formatada, evento));
                 }
                 DesfechoRenovacaoInterna::TrocaDeUsuario { evento } => {
@@ -894,6 +953,21 @@ impl EstadoSessao {
         self.finalizar_resposta(&entrada.caminho, entrada.binario, primeira_resposta)
     }
 
+    /// Quem a WebView diz que é o dono do pedido não é quem está com a sessão. Sem um dos dois, não há o que comparar.
+    fn de_outra_conta(&self, entrada: &EntradaRequisicaoApi) -> bool {
+        let esperado = entrada.dono_do_envio.as_deref().or(if entrada.sem_renovar {
+            None
+        } else {
+            entrada.usuario_esperado.as_deref()
+        });
+        let atual = self
+            .metadados
+            .read()
+            .ok()
+            .and_then(|g| g.usuario_id.clone());
+        matches!((esperado, atual.as_deref()), (Some(e), Some(a)) if e != a)
+    }
+
     /// Renova a sessão sob demanda (ex.: abertura fria ou retorno online), compartilhando o mesmo single-flight.
     pub async fn renovar_sessao_comando(
         &self,
@@ -912,7 +986,11 @@ impl EstadoSessao {
                 Ok((RespostaRenovacaoDesktop::Renovada { sessao }, evento))
             }
             DesfechoRenovacaoInterna::Encerrada { evento } => {
-                Ok((RespostaRenovacaoDesktop::Encerrada, evento))
+                let acesso_retirado = self.acesso_retirado.load(Ordering::Acquire);
+                Ok((
+                    RespostaRenovacaoDesktop::Encerrada { acesso_retirado },
+                    evento,
+                ))
             }
             DesfechoRenovacaoInterna::TrocaDeUsuario { evento } => {
                 Ok((RespostaRenovacaoDesktop::TrocaDeUsuario, evento))
@@ -989,6 +1067,7 @@ impl EstadoSessao {
                 autorizacao: None,
                 aceita: Some("application/json".to_string()),
                 chave_idempotencia: None,
+                dono_do_envio: None,
                 sem_cache: true,
                 corpo: CorpoHttpInterno::Json(json!({ "refreshToken": registro.refresh_token })),
                 timeout_ms: TIMEOUT_PADRAO_MS,
@@ -1008,48 +1087,37 @@ impl EstadoSessao {
             }
         };
 
-        // 401 ou 403 no refresh = credencial recusada/revogada: limpa memória e cofre.
-        if resposta.status == 401 || resposta.status == 403 {
+        // Só a recusa da nossa API, com o código dela, limpa memória e cofre.
+        if let Some(codigo) = codigo_da_recusa(&resposta) {
+            let retirado = codigo == CODIGO_ACESSO_RETIRADO;
+            self.acesso_retirado.store(retirado, Ordering::Release);
             self.limpar_estado_interno()?;
             self.geracao.fetch_add(1, Ordering::AcqRel);
+            let motivo = if retirado {
+                "acesso_retirado"
+            } else {
+                "sessao_revogada"
+            };
             return Ok(DesfechoRenovacaoInterna::Encerrada {
                 evento: Some(EventoSessaoAlterada {
                     tipo: TipoEventoSessao::Encerrada,
-                    motivo: Some("sessao_revogada".to_string()),
+                    motivo: Some(motivo.to_string()),
                 }),
             });
         }
 
-        // 429 ou 5xx não encerram a sessão: devolve como sem conexão com a mensagem do servidor.
-        if resposta.status == 429 || resposta.status >= 500 {
+        // Todo o resto (429, 5xx, HTML de borda ou de portal cativo, resposta sem tokens) mantém a sessão guardada.
+        let sessao = (200..300)
+            .contains(&resposta.status)
+            .then(|| serde_json::from_slice::<Value>(&resposta.corpo).ok())
+            .flatten()
+            .and_then(|mut corpo| {
+                extrair_e_sanitizar_tokens("/auth/refresh", &mut corpo)
+                    .map(|tokens| (corpo, tokens))
+            });
+        let Some((corpo_json, tokens)) = sessao else {
             let (codigo, mensagem) = extrair_erro_servidor(&resposta.corpo, resposta.status);
             return Ok(DesfechoRenovacaoInterna::SemConexao { codigo, mensagem });
-        }
-
-        if !(200..300).contains(&resposta.status) {
-            self.limpar_estado_interno()?;
-            self.geracao.fetch_add(1, Ordering::AcqRel);
-            return Ok(DesfechoRenovacaoInterna::Encerrada {
-                evento: Some(EventoSessaoAlterada {
-                    tipo: TipoEventoSessao::Encerrada,
-                    motivo: Some("refresh_recusado".to_string()),
-                }),
-            });
-        }
-
-        let mut corpo_json: Value = serde_json::from_slice(&resposta.corpo).map_err(|_| {
-            ErroDesktop::Interno("Resposta de renovação da API em formato inválido.".to_string())
-        })?;
-
-        let Some(tokens) = extrair_e_sanitizar_tokens("/auth/refresh", &mut corpo_json) else {
-            self.limpar_estado_interno()?;
-            self.geracao.fetch_add(1, Ordering::AcqRel);
-            return Ok(DesfechoRenovacaoInterna::Encerrada {
-                evento: Some(EventoSessaoAlterada {
-                    tipo: TipoEventoSessao::Encerrada,
-                    motivo: Some("refresh_invalido".to_string()),
-                }),
-            });
         };
 
         if let (Some(esperado), Some(recebido)) = (usuario_esperado, tokens.usuario_id.as_deref())
@@ -1088,6 +1156,7 @@ impl EstadoSessao {
             }
             guarda_meta.ultimo_login_sanitizado = Some(corpo_json.clone());
         }
+        self.acesso_retirado.store(false, Ordering::Release);
         self.geracao.fetch_add(1, Ordering::AcqRel);
 
         Ok(DesfechoRenovacaoInterna::Renovada {
@@ -1106,6 +1175,7 @@ impl EstadoSessao {
         url: &str,
         aceita: Option<&str>,
         chave_idempotencia: Option<&str>,
+        dono_do_envio: Option<&str>,
         sem_cache: bool,
         corpo: CorpoHttpInterno,
         timeout_ms: u64,
@@ -1118,6 +1188,7 @@ impl EstadoSessao {
                 autorizacao,
                 aceita: aceita.map(str::to_string),
                 chave_idempotencia: chave_idempotencia.map(str::to_string),
+                dono_do_envio: dono_do_envio.map(str::to_string),
                 sem_cache,
                 corpo,
                 timeout_ms,
@@ -1132,11 +1203,7 @@ impl EstadoSessao {
         resposta: RespostaHttpInterna,
     ) -> Result<(RespostaApiDesktop, Option<EventoSessaoAlterada>), ErroDesktop> {
         let ok = (200..300).contains(&resposta.status);
-        let eh_json = resposta
-            .content_type
-            .as_deref()
-            .map(|ct| ct.to_ascii_lowercase().contains("application/json"))
-            .unwrap_or(false);
+        let eh_json = eh_json(&resposta);
 
         if resposta.status == 204 {
             return Ok((
@@ -1149,6 +1216,7 @@ impl EstadoSessao {
                     corpo_base64: None,
                     sessao_encerrada: false,
                     troca_de_usuario: false,
+                    acesso_retirado: false,
                     erro_rede_codigo: None,
                     erro_rede_mensagem: None,
                 },
@@ -1167,6 +1235,7 @@ impl EstadoSessao {
                     corpo_base64: Some(BASE64_PADRAO.encode(&resposta.corpo)),
                     sessao_encerrada: false,
                     troca_de_usuario: false,
+                    acesso_retirado: false,
                     erro_rede_codigo: None,
                     erro_rede_mensagem: None,
                 },
@@ -1191,6 +1260,7 @@ impl EstadoSessao {
                     corpo_base64: None,
                     sessao_encerrada: false,
                     troca_de_usuario: false,
+                    acesso_retirado: false,
                     erro_rede_codigo: None,
                     erro_rede_mensagem: None,
                 },
@@ -1209,6 +1279,7 @@ impl EstadoSessao {
                 corpo_base64: None,
                 sessao_encerrada: false,
                 troca_de_usuario: false,
+                acesso_retirado: false,
                 erro_rede_codigo: None,
                 erro_rede_mensagem: None,
             },
@@ -1254,6 +1325,7 @@ impl EstadoSessao {
             }
             guarda_meta.ultimo_login_sanitizado = Some(payload_sanitizado.clone());
         }
+        self.acesso_retirado.store(false, Ordering::Release);
         self.geracao.fetch_add(1, Ordering::AcqRel);
 
         let path = caminho.split('?').next().unwrap_or(caminho);
@@ -1410,6 +1482,32 @@ fn construir_corpo_interno(
     Ok(CorpoHttpInterno::Vazio)
 }
 
+fn eh_json(resposta: &RespostaHttpInterna) -> bool {
+    resposta
+        .content_type
+        .as_deref()
+        .is_some_and(|ct| ct.to_ascii_lowercase().contains("application/json"))
+}
+
+/// O código da recusa da renovação, só quando veio da nossa API.
+fn codigo_da_recusa(resposta: &RespostaHttpInterna) -> Option<String> {
+    if !eh_json(resposta) {
+        return None;
+    }
+    let corpo = serde_json::from_slice::<Value>(&resposta.corpo).ok()?;
+    let codigo = corpo.get("codigo")?.as_str()?;
+    matches!(
+        (resposta.status, codigo),
+        (401, "SESSAO_EXPIRADA" | CODIGO_ACESSO_RETIRADO) | (403, "ACESSO_BLOQUEADO")
+    )
+    .then(|| codigo.to_string())
+}
+
+/// 401 ou 403 que não é JSON não saiu da API (bloqueio por país ou desafio da Cloudflare): conta como sem conexão.
+fn recusa_de_borda(resposta: &RespostaHttpInterna) -> bool {
+    matches!(resposta.status, 401 | 403) && !eh_json(resposta)
+}
+
 fn deve_tentar_renovar(corpo: &[u8]) -> bool {
     let codigo = serde_json::from_slice::<Value>(corpo)
         .ok()
@@ -1452,6 +1550,7 @@ fn resposta_erro_rede(codigo: &str, mensagem: String) -> RespostaApiDesktop {
         corpo_base64: None,
         sessao_encerrada: false,
         troca_de_usuario: false,
+        acesso_retirado: false,
         erro_rede_codigo: Some(codigo.to_string()),
         erro_rede_mensagem: Some(mensagem),
     }
@@ -1653,6 +1752,7 @@ pub fn sessao_configurar_api_url(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::VecDeque;
     use std::sync::atomic::{AtomicBool, AtomicUsize};
 
     type ManipuladorMock =
@@ -1719,8 +1819,61 @@ mod tests {
             sem_cache: false,
             limite_ms: None,
             usuario_esperado: None,
+            dono_do_envio: None,
             chave_idempotencia: None,
         }
+    }
+
+    #[test]
+    fn leva_o_dono_do_envio_ate_o_transporte() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_| async { Ok(resposta_json(200, json!({}))) });
+            let sessao = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte.clone(),
+            );
+            let entrada: EntradaRequisicaoApi = serde_json::from_value(json!({
+                "caminho": "/aluno/agua", "donoDoEnvio": "aluno-ficticio"
+            }))
+            .unwrap();
+            sessao.executar_requisicao(entrada).await.unwrap();
+            assert_eq!(
+                transporte.chamadas()[0].dono_do_envio.as_deref(),
+                Some("aluno-ficticio")
+            );
+        });
+    }
+
+    #[test]
+    fn pedido_de_quem_nao_esta_com_a_sessao_nem_sai() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_| async {
+                Ok(resposta_json(
+                    200,
+                    json!({ "accessToken": "a", "refreshToken": "r", "usuario": { "id": "outra-pessoa" } }),
+                ))
+            });
+            let sessao = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte.clone(),
+            );
+            let mut login = entrada_get("/auth/login");
+            login.metodo = "POST".to_string();
+            login.sem_renovar = true;
+            sessao.executar_requisicao(login).await.unwrap();
+
+            let mut comum = entrada_get("/aluno/agua");
+            comum.usuario_esperado = Some("aluno-ficticio".to_string());
+            let mut com_dono = entrada_get("/aluno/agua");
+            com_dono.dono_do_envio = Some("aluno-ficticio".to_string());
+            for entrada in [comum, com_dono] {
+                let (resposta, _) = sessao.executar_requisicao(entrada).await.unwrap();
+                assert_eq!(resposta.status, 0);
+            }
+            assert_eq!(transporte.chamadas().len(), 1);
+        });
     }
 
     #[test]
@@ -1884,7 +2037,7 @@ mod tests {
                         tokio::time::sleep(Duration::from_millis(30)).await;
                         return Ok(resposta_json(
                             401,
-                            json!({ "status": 401, "codigo": "REFRESH_INVALIDO", "message": "Revogada." }),
+                            json!({ "status": 401, "codigo": "SESSAO_EXPIRADA", "message": "Revogada." }),
                         ));
                     }
                     Ok(resposta_json(
@@ -1997,7 +2150,10 @@ mod tests {
                 .renovar_sessao_comando(Some("conta-b"))
                 .await
                 .unwrap();
-            assert!(matches!(renovacao, RespostaRenovacaoDesktop::Encerrada));
+            assert!(matches!(
+                renovacao,
+                RespostaRenovacaoDesktop::Encerrada { .. }
+            ));
 
             // Nova conta entra de forma completamente isolada.
             estado
@@ -2443,6 +2599,159 @@ mod tests {
 
             assert_eq!(refresh_enviado(&transporte.chamadas()[1]), "refresh-2");
             assert!(estado.registro_pendente.read().unwrap().is_none());
+        });
+    }
+
+    fn resposta_html(status: u16) -> RespostaHttpInterna {
+        RespostaHttpInterna {
+            status,
+            content_type: Some("text/html; charset=UTF-8".to_string()),
+            corpo: b"<!DOCTYPE html><title>Just a moment...</title>".to_vec(),
+        }
+    }
+
+    /// Sessão com refresh no cofre e sem access: cada renovação recebe a próxima resposta da fila.
+    fn sessao_com_respostas(
+        respostas: Vec<Result<RespostaHttpInterna, ErroTransporte>>,
+    ) -> (Arc<CofreEmMemoria>, EstadoSessao) {
+        let cofre = Arc::new(CofreEmMemoria::novo());
+        salvar_registro_cofre(
+            cofre.as_ref(),
+            AmbienteDesktop::Dev,
+            &RegistroCofre {
+                refresh_token: "refresh-1".to_string(),
+                usuario_id: Some("u-1".to_string()),
+                consultoria_id: Some("c-1".to_string()),
+            },
+        )
+        .unwrap();
+        let fila = Arc::new(StdMutex::new(VecDeque::from(respostas)));
+        let transporte = TransporteMock::novo(move |_| {
+            let proxima = fila.lock().unwrap().pop_front().expect("resposta prevista");
+            async move { proxima }
+        });
+        let estado = EstadoSessao::com_dependencias(&config_dev(), cofre.clone(), transporte);
+        (cofre, estado)
+    }
+
+    #[test]
+    fn resposta_perdida_na_rotacao_pede_novo_login_sem_acesso_retirado() {
+        rodar_async(async {
+            let (cofre, estado) = sessao_com_respostas(vec![
+                Err(ErroTransporte::SemConexao("caiu".to_string())),
+                Ok(resposta_json(401, json!({ "codigo": "SESSAO_EXPIRADA" }))),
+            ]);
+
+            let (primeira, _) = estado.renovar_sessao_comando(None).await.unwrap();
+            assert!(matches!(
+                primeira,
+                RespostaRenovacaoDesktop::SemConexao { .. }
+            ));
+            assert_eq!(cofre.quantidade(), 1);
+
+            let (segunda, evento) = estado.renovar_sessao_comando(None).await.unwrap();
+            assert!(matches!(
+                segunda,
+                RespostaRenovacaoDesktop::Encerrada {
+                    acesso_retirado: false
+                }
+            ));
+            assert_eq!(evento.unwrap().motivo.as_deref(), Some("sessao_revogada"));
+            assert_eq!(cofre.quantidade(), 0);
+        });
+    }
+
+    #[test]
+    fn so_a_recusa_com_codigo_da_api_encerra_a_sessao() {
+        rodar_async(async {
+            for resposta in [
+                resposta_html(403),
+                resposta_html(401),
+                resposta_html(200),
+                resposta_html(404),
+                resposta_json(401, json!({ "message": "sem código" })),
+                resposta_json(403, json!({ "codigo": "OUTRO" })),
+                resposta_json(403, json!({ "codigo": "SESSAO_EXPIRADA" })),
+                resposta_json(200, json!({ "outra": "coisa" })),
+            ] {
+                let status = resposta.status;
+                let (cofre, estado) = sessao_com_respostas(vec![Ok(resposta)]);
+                let (renovacao, evento) = estado.renovar_sessao_comando(None).await.unwrap();
+                assert!(
+                    matches!(renovacao, RespostaRenovacaoDesktop::SemConexao { .. }),
+                    "status {status}"
+                );
+                assert!(evento.is_none());
+                assert_eq!(cofre.quantidade(), 1, "status {status}");
+            }
+
+            let (cofre, estado) = sessao_com_respostas(vec![Ok(resposta_json(
+                403,
+                json!({ "codigo": "ACESSO_BLOQUEADO" }),
+            ))]);
+            let (renovacao, _) = estado.renovar_sessao_comando(None).await.unwrap();
+            assert!(matches!(
+                renovacao,
+                RespostaRenovacaoDesktop::Encerrada {
+                    acesso_retirado: false
+                }
+            ));
+            assert_eq!(cofre.quantidade(), 0);
+        });
+    }
+
+    #[test]
+    fn acesso_retirado_chega_a_quem_chamou_e_ao_evento() {
+        rodar_async(async {
+            let (cofre, estado) = sessao_com_respostas(vec![
+                Ok(resposta_json(401, json!({ "codigo": "TOKEN_EXPIRADO" }))),
+                Ok(resposta_json(401, json!({ "codigo": "ACESSO_RETIRADO" }))),
+            ]);
+
+            let (resposta, evento) = estado
+                .executar_requisicao(entrada_get("/eu"))
+                .await
+                .unwrap();
+
+            assert!(resposta.sessao_encerrada);
+            assert!(resposta.acesso_retirado);
+            assert_eq!(evento.unwrap().motivo.as_deref(), Some("acesso_retirado"));
+            assert_eq!(cofre.quantidade(), 0);
+
+            // Quem renova depois, já sem credencial, ouve o mesmo; a sessão seguinte começa limpa.
+            let (renovacao, _) = estado.renovar_sessao_comando(None).await.unwrap();
+            assert!(matches!(
+                renovacao,
+                RespostaRenovacaoDesktop::Encerrada {
+                    acesso_retirado: true
+                }
+            ));
+            estado
+                .definir_tokens(EntradaDefinirTokens {
+                    access_token: "token".to_string(),
+                    refresh_token: None,
+                    usuario_id: Some("u-2".to_string()),
+                    consultoria_id: None,
+                })
+                .unwrap();
+            assert!(!estado.acesso_retirado.load(Ordering::Acquire));
+        });
+    }
+
+    #[test]
+    fn bloqueio_de_borda_em_rota_comum_conta_como_sem_conexao() {
+        rodar_async(async {
+            for status in [401, 403] {
+                let (cofre, estado) = sessao_com_respostas(vec![Ok(resposta_html(status))]);
+                let (resposta, evento) = estado
+                    .executar_requisicao(entrada_get("/eu"))
+                    .await
+                    .unwrap();
+                assert_eq!(resposta.status, 0);
+                assert!(!resposta.sessao_encerrada);
+                assert!(evento.is_none());
+                assert_eq!(cofre.quantidade(), 1);
+            }
         });
     }
 }

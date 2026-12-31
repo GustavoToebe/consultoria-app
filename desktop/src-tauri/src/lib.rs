@@ -3,6 +3,7 @@ pub mod atualizacao;
 pub mod banco;
 pub mod config;
 pub mod erro;
+pub mod inicio;
 pub mod janelas;
 pub mod sessao;
 pub mod sistema;
@@ -21,13 +22,14 @@ use crate::atualizacao::{
     atualizacao_instalar_ao_sair, atualizacao_janela_pronta, atualizacao_verificar,
 };
 use crate::banco::{
-    EstadoBanco, banco_abrir_conta, banco_backup_pre_migracao, banco_fechar_conta,
-    banco_fila_atualizar_estado, banco_fila_listar, banco_fila_resumo, banco_kv_gravar,
-    banco_kv_ler, banco_kv_listar_chaves, banco_kv_remover, banco_rascunho_ler,
+    EstadoBanco, banco_abrir_conta, banco_apagar_conta, banco_backup_pre_migracao,
+    banco_fechar_conta, banco_fila_atualizar_estado, banco_fila_listar, banco_fila_resumo,
+    banco_kv_gravar, banco_kv_ler, banco_kv_listar_chaves, banco_kv_remover, banco_rascunho_ler,
     banco_rascunho_listar, banco_rascunho_salvar, banco_registrar_autorizacao_online,
     banco_so_na_memoria, banco_verificar_desbloqueio_offline,
 };
 use crate::config::{AmbienteDesktop, ConfigDesktop};
+use crate::inicio::{inicio_abrir_agora, inicio_principal_pronta};
 use crate::janelas::{
     EstadoJanelas, aba_consumir_handoff, aba_destacar_para_janela, aba_transferir_para_janela,
     abrir_janela_auxiliar, adquirir_lock_edicao, fechar_janela_atual, focar_janela,
@@ -41,11 +43,12 @@ use crate::sessao::{
 };
 use crate::sistema::{
     EstadoSistema, avisar_se_fora_de_aplicativos, configurar_bandeja_e_menu,
-    emitir_visibilidade_janela_principal, sistema_abrir_link_externo,
-    sistema_definir_segundo_plano, sistema_encerrar_app, sistema_gerar_diagnostico,
-    sistema_notificar,
+    focar_janela_principal, sistema_abrir_link_externo, sistema_definir_segundo_plano,
+    sistema_encerrar_app, sistema_gerar_diagnostico, sistema_notificar,
 };
-use crate::verificacao::verificacao_humana_resolver;
+use crate::verificacao::{
+    verificacao_humana_cancelar, verificacao_humana_posicionar, verificacao_humana_resolver,
+};
 
 /// Informações básicas do ambiente desktop expostas ao frontend.
 #[derive(Debug, Clone, Serialize)]
@@ -90,12 +93,7 @@ pub fn executar() {
         .manage(estado_arquivos)
         .manage(estado_sistema)
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(janela) = app.get_webview_window("main") {
-                let _ = janela.unminimize();
-                let _ = janela.show();
-                let _ = janela.set_focus();
-                emitir_visibilidade_janela_principal(app, true);
-            }
+            focar_janela_principal(app);
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -128,11 +126,14 @@ pub fn executar() {
                     as Box<dyn std::error::Error>
             })?;
             avisar_se_fora_de_aplicativos(app.handle());
+            inicio::iniciar(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             obter_info_ambiente,
             ping_desktop,
+            inicio_abrir_agora,
+            inicio_principal_pronta,
             sessao_requisicao_api,
             sessao_renovar,
             sessao_estado,
@@ -141,6 +142,7 @@ pub fn executar() {
             sessao_configurar_api_url,
             banco_abrir_conta,
             banco_fechar_conta,
+            banco_apagar_conta,
             banco_kv_ler,
             banco_kv_gravar,
             banco_kv_remover,
@@ -191,6 +193,8 @@ pub fn executar() {
             atualizacao_definir_canal,
             atualizacao_janela_pronta,
             verificacao_humana_resolver,
+            verificacao_humana_posicionar,
+            verificacao_humana_cancelar,
         ])
         .build(tauri::generate_context!())
         .expect("Erro ao executar o aplicativo desktop do Overtraining")
@@ -202,7 +206,7 @@ pub fn executar() {
                     .get_webview_window("main")
                     .is_some_and(|janela| !janela.is_visible().unwrap_or(false))
             {
-                crate::sistema::focar_janela_principal(app);
+                focar_janela_principal(app);
             }
             if let RunEvent::ExitRequested { code, api, .. } = evento {
                 atualizacao::ao_pedir_saida(app, code, &api);

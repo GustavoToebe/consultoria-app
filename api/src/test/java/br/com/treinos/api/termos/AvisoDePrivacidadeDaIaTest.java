@@ -97,7 +97,7 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
-    void aVersaoDosTermosSubiuComOTextoAprovadoEm28De12() {
-        assertThat(Termos.VERSAO).isEqualTo("2026-12-28");
+    void aVersaoDosTermosSubiuComOTextoAprovadoEm29De12() {
+        assertThat(Termos.VERSAO).isEqualTo("2026-12-29");
     }
 }

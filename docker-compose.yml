@@ -85,6 +85,7 @@ services:
       TREINOS_FOTOS_CHAVE: ${TREINOS_FOTOS_CHAVE:-}
       TREINOS_FOTOS_SEGREDO: ${TREINOS_FOTOS_SEGREDO:-}
       TREINOS_FOTOS_REGIAO: ${TREINOS_FOTOS_REGIAO:-auto}
+      TREINOS_EXERCICIO_VIDEO_LIMITE: ${TREINOS_EXERCICIO_VIDEO_LIMITE:-1GB}
       # Recursos que sobem sem segredo: ligados por padrão, como na API (false no .env desliga).
       # Retorno imediato (Concluir treino, recordes, treino ao vivo, "Bom trabalho!", Visto, mapa de treinos).
       TREINOS_RETORNO_HABILITADO: ${TREINOS_RETORNO_HABILITADO:-true}
@@ -121,6 +122,11 @@ services:
       TREINOS_WHATSAPP_META_APP_SECRET: ${TREINOS_WHATSAPP_META_APP_SECRET:-}
       TREINOS_WHATSAPP_META_VERIFY_TOKEN: ${TREINOS_WHATSAPP_META_VERIFY_TOKEN:-}
       TREINOS_WHATSAPP_META_URL: ${TREINOS_WHATSAPP_META_URL:-}
+      # Conversas pelo WhatsApp: desligado por padrão; ligado, exige as duas chaves abaixo e o app secret e o verify token acima.
+      TREINOS_WHATSAPP_CONVERSAS_HABILITADO: ${TREINOS_WHATSAPP_CONVERSAS_HABILITADO:-false}
+      TREINOS_WHATSAPP_CONVERSAS_CHAVES: ${TREINOS_WHATSAPP_CONVERSAS_CHAVES:-}
+      TREINOS_WHATSAPP_CONVERSAS_CHAVE_ATIVA: ${TREINOS_WHATSAPP_CONVERSAS_CHAVE_ATIVA:-}
+      TREINOS_WHATSAPP_CONVERSAS_TOKEN_MANUAL: ${TREINOS_WHATSAPP_CONVERSAS_TOKEN_MANUAL:-false}
       # Versão mínima do Overtraining Desktop (X.Y.Z). Vazia = nenhuma.
       TREINOS_DESKTOP_VERSAO_MINIMA: ${TREINOS_DESKTOP_VERSAO_MINIMA:-}
       # APK antigo: tudo desligado por padrão (ver .env.example).

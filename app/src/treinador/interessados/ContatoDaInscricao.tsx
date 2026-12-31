@@ -3,7 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import type { InscricaoDetalhe } from '../../api/inscricoesTipos';
 import { dataHoraParaTela, SEM_DADO } from '../../dominio/formatos';
-import { linkDoWhatsApp } from '../../dominio/inscricoes';
+import { estaAberta, linkDoWhatsApp } from '../../dominio/inscricoes';
 import { linkDoPerfilDoAluno, type MarcaDoBotao } from '../../dominio/redesSociais';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
@@ -12,10 +12,10 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
 import { QuadradoDaRede } from '../../ui/RedesSociais';
 import { Texto } from '../../ui/Texto';
-import { useAbrirWhatsApp } from './useAbrirWhatsApp';
 import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 const WEB = Platform.OS === 'web';
@@ -24,17 +24,17 @@ const WEB = Platform.OS === 'web';
  * Contato da inscrição (15/12): uma linha por contato no molde do cartão "Redes sociais" da ficha (`RedesDaFicha`:
  * `LinhaDeDado` com o glifo e o valor, as ações à direita): WhatsApp com "Abrir" e "Copiar", e-mail com "Copiar" e
  * Instagram com "Abrir" e "Copiar". O valor fica numa linha só (o e-mail longo corta com reticências e vai inteiro na dica)
- * e "Responder com modelo" é a ação do cartão, embaixo. O app só prepara: abrir o WhatsApp não envia nada.
- * shortcut: sem a dica "Abrir o WhatsApp não envia nada: registre o contato numa nota." no "Abrir WhatsApp" até a prop
- * `dica` do `ui/IconeBotao` chegar à main (a Coordenação refaz as dicas); ligar aqui quando ela entrar. Nada disto vai a log.
+ * e "Responder com modelo" é a ação do cartão, embaixo, com "Registrar contato" (ligação ou conversa, sem abrir nada). O app
+ * só prepara: abrir o WhatsApp não envia nada; a folha pergunta "Como foi?" (`ComoFoi`). Nada disto vai a log.
  */
-export function ContatoDaInscricao({ dados, podeAlterar, aoResponder }: {
+export function ContatoDaInscricao({ dados, podeAlterar, aoAbrirWhatsApp, aoResponder, aoRegistrar }: {
   dados: InscricaoDetalhe;
   podeAlterar: boolean;
+  aoAbrirWhatsApp: () => void;
   aoResponder: () => void;
+  aoRegistrar: () => void;
 }) {
   const { avisar } = useAviso();
-  const abrirWhatsApp = useAbrirWhatsApp();
   // A API guarda só o usuário; o link é montado aqui e só abre https do Instagram (`abrirLinkExterno`, sem token).
   const linkDoInstagram = linkDoPerfilDoAluno('instagram', dados.instagram);
   const copiar = (texto: string, oque: string) => {
@@ -56,7 +56,7 @@ export function ContatoDaInscricao({ dados, podeAlterar, aoResponder }: {
         <LinhaDeDado rotulo="WhatsApp" valor={dados.whatsapp} conteudo={<ValorDoContato marca="whatsapp" valor={dados.whatsapp} telefone />}
           acoes={(
             <View style={estilos.acoes}>
-              <IconeBotao Icone={ExternalLink} moldura compacto rotulo="Abrir WhatsApp" aoTocar={() => abrirWhatsApp(dados.whatsapp)}
+              <IconeBotao Icone={ExternalLink} moldura compacto rotulo="Abrir WhatsApp" aoTocar={aoAbrirWhatsApp}
                 desabilitado={!linkDoWhatsApp(dados.whatsapp)} motivo="O número não tem DDD válido." />
               <IconeBotao Icone={Copy} moldura compacto rotulo="Copiar WhatsApp" aoTocar={() => copiar(dados.whatsapp, 'WhatsApp')} />
             </View>
@@ -76,9 +76,10 @@ export function ContatoDaInscricao({ dados, podeAlterar, aoResponder }: {
           ) : undefined} />
       </ListaDeDados>
       {podeAlterar ? (
-        <View style={estilos.responder}>
+        <LinhaDeAcoes>
           <Botao rotulo="Responder com modelo" Icone={MessageSquareText} tipo="acao" aoTocar={aoResponder} />
-        </View>
+          {estaAberta(dados.situacao) ? <Botao rotulo="Registrar contato" tipo="secundario" aoTocar={aoRegistrar} /> : null}
+        </LinhaDeAcoes>
       ) : null}
     </Cartao>
   );
@@ -117,5 +118,4 @@ const estilos = StyleSheet.create({
   telefone: { fontVariant: ['tabular-nums'] },
   // O mesmo quadrado do glifo da rede (`QuadradoDaRede pequeno`), neutro: o e-mail não tem cor de marca.
   quadrado: { width: 32, height: 32, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  responder: { alignItems: 'flex-start' },
 });

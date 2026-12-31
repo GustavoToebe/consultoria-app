@@ -7,7 +7,7 @@ import type { Configuracao, ExercicioPlano, Sessao } from '../../api/tipos';
 import { exercicioEhDeMaquina } from '../../dominio/cargaEmPlacas';
 import { ehSerieDeTrabalho } from '../../dominio/cargas';
 import {
-  contagemDeSeries, precisaAjustarDuracao, sugestaoDoResultado, validarConclusao, type ProblemasDaConclusao,
+  contagemDeSeries, precisaAjustarDuracao, resultadoDaConclusao, validarConclusao, type ProblemasDaConclusao,
 } from '../../dominio/conclusaoDoTreino';
 import { conclusaoLiberada, motivoSemSeries } from '../../dominio/conclusaoComSeries';
 import { campoDaDuracao, PERGUNTA_DURACAO_CURTA, segundosDoCampo, textoDaDuracao, textoDasSeriesMarcadas } from '../../dominio/conclusaoNaTela';
@@ -19,7 +19,7 @@ import { chaveDoRascunhoDaSerie, type ValoresDoRascunho } from '../../dominio/ra
 import {
   camposDoInicio, horasDasSeries, inicioDosCampos, inicioEDuracaoIniciais, mensagemDoDescarte, nomeDoRegistro, problemaDaMidia, problemaDoFim, textoDoFimEstimado, type MidiaEscolhida,
 } from '../../dominio/salvarTreino';
-import { perguntaDasPreenchidas, preenchidasSemMarcar, type SeriePreenchida } from '../../dominio/salvarTreinoPreenchidasSemMarcar';
+import { mensagemDasInvalidas, perguntaDasPreenchidas, preenchidasSemMarcar, seriesComNumeroInvalido, type SerieComNumeroInvalido, type SeriePreenchida } from '../../dominio/salvarTreinoPreenchidasSemMarcar';
 import { nomeComDia } from '../../dominio/semana';
 import { serieDePreparacao } from '../../dominio/totaisDoTreino';
 import { duracaoFalada, resumoDeSeries, seriesMarcadas, textoDoVolumeAoVivo, volumeDaSessao } from '../../dominio/treinoAoVivo';
@@ -84,7 +84,7 @@ interface Props {
 }
 
 /** Pergunta aberta antes de gravar (uma de cada vez) ou a confirmação do descarte. */
-type Pergunta = { tipo: 'duracao' } | { tipo: 'preenchidas'; series: SeriePreenchida[] } | { tipo: 'descartar' } | null;
+type Pergunta = { tipo: 'invalidas'; series: SerieComNumeroInvalido[] } | { tipo: 'duracao' } | { tipo: 'preenchidas'; series: SeriePreenchida[] } | { tipo: 'descartar' } | null;
 
 /**
  * "Salvar treino" (F3 de `docs/planos/execucao-e-fim-do-treino-30-11.md`): tela cheia aberta pelo "Concluir treino", com
@@ -120,7 +120,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
     };
   });
   // As preenchidas ainda estão sendo salvas quando a tela abre: a sugestão acompanha a contagem até o aluno escolher.
-  const resultado = form.resultado ?? sugestaoDoResultado(contagem.total, contagem.feitas);
+  const resultado = resultadoDaConclusao(form.resultado, sessao, feita, new Set(), metodologia);
   const [inicioConhecido] = useState(form.horaDoInicio !== '');
   // "≈ 52 min": a duração veio dos horários das séries e o aluno não a mexeu (mexeu = vale o que digitou).
   const [minutosEstimados] = useState(() => {
@@ -196,6 +196,12 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
 
   const salvar = () => {
     if (emCurso.current || !conferir()) return;
+    // Número inválido não vai: o aluno precisa saber quais antes de salvar.
+    if (invalidas.length) setPergunta({ tipo: 'invalidas', series: invalidas });
+    else seguir();
+  };
+
+  const seguir = () => {
     if (precisaAjustarDuracao(segundos) && !form.manteveDuracao) {
       setPergunta({ tipo: 'duracao' });
       return;
@@ -208,6 +214,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const liberado = conclusaoLiberada(sessao, metodologia, feita);
   const uidsPreenchidos = new Set(preenchidasAgora().map((p) => p.serie.uid));
   const semNadaParaMarcar = !conclusaoLiberada(sessao, metodologia, (uid) => feita(uid) || uidsPreenchidos.has(uid));
+  const invalidas = seriesComNumeroInvalido(sessao.exercicios.map(diaDe), registroDe, rascunhoDe);
 
   // As completas (e as etapas digitadas) deste treino entram ao abrir a tela; a pergunta fica para as que faltam número.
   const { salvarPreenchidas } = aluno;
@@ -246,9 +253,9 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         });
 
       }
-      // Com séries marcadas agora, o resultado sugerido continua o que o aluno escolheu na tela.
       const r = await aluno.concluirTreino({
-        planoVersaoId: versaoId, sessaoUid: sessao.uid, data, resultado, duracaoSegundos: segundos,
+        planoVersaoId: versaoId, sessaoUid: sessao.uid, data, duracaoSegundos: segundos,
+        resultado: resultadoDaConclusao(form.resultado, sessao, feita, new Set(marcar.map((p) => p.serie.uid)), metodologia),
         comentario: form.comentario, nome: nomeDoRegistro(form.nome, sessao.nome), esforco: form.esforco, inicioEm,
         midias: form.midias.map((m) => ({
           tipo: m.tipo, uriLocal: m.uri, tamanho: m.tamanho, arquivo: m.arquivo,
@@ -354,6 +361,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
     return !!r && (r.concluida || !!r.etapas?.some((e) => e.situacao === 'FEITA'));
   }).length;
   const preenchidas = pergunta?.tipo === 'preenchidas' ? pergunta.series : [];
+  const listadas = pergunta?.tipo === 'invalidas' ? pergunta.series : [];
 
   return (
     <Tela bordas={['top', 'bottom']} largura={LARGURA_DO_FORMULARIO}>
@@ -364,7 +372,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         acoesNaLinha
         // "Salvar" curto; o nome acessível repete o objeto (começa pelo texto visível). Em 390 px ele desce para a linha de baixo,
         // à direita: a base de 320 px do título no `Cabecalho` (acoesNaLinha) só deixa os dois juntos a partir de ~440 px.
-        acoes={<Botao rotulo="Salvar" rotuloAcessivel="Salvar treino" Icone={Check} carregando={salvando} desabilitado={semNadaParaMarcar} motivo={motivoSemSeries(sessao, feita)} aoTocar={salvar} />}
+        acoes={<Botao rotulo="Salvar" rotuloAcessivel="Salvar treino" Icone={Check} carregando={salvando} desabilitado={semNadaParaMarcar && !invalidas.length} motivo={motivoSemSeries(sessao, feita)} aoTocar={salvar} />}
       />
       {/* Aqui o treino é enviado: o rodapé do aluno não tem o selo na execução, então o "aguardando envio" fica no topo. */}
       <SeloSincronizacao noRodape />
@@ -402,10 +410,17 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         </Cartao>
         <View style={estilos.descartar}>
           <Botao rotulo="Descartar treino" tipo="perigo" Icone={Trash2} aoTocar={() => setPergunta({ tipo: 'descartar' })} />
-          <Texto variante="pequeno">Apaga as séries marcadas, as notas dos exercícios e as fotos e o vídeo escolhidos deste treino. Não dá para desfazer.</Texto>
+          <Texto>Apaga as séries marcadas, as notas dos exercícios e as fotos e o vídeo escolhidos deste treino. Não dá para desfazer.</Texto>
         </View>
       </View>
 
+      <PainelConfirmacao
+        visivel={pergunta?.tipo === 'invalidas'} titulo="Número inválido" mensagem={mensagemDasInvalidas(listadas)}
+        rotuloConfirmar="Corrigir" rotuloCancelar="Voltar"
+        aoConfirmar={() => { setPergunta(null); if (listadas[0]) router.push(caminhoDaSessao(sessao.uid, data, listadas[0].exercicio.uid)); }}
+        aoCancelar={() => setPergunta(null)}>
+        {semNadaParaMarcar || listadas.some((x) => x.gravada) ? null : <Botao rotulo="Salvar sem elas" tipo="secundario" aoTocar={() => { setPergunta(null); seguir(); }} />}
+      </PainelConfirmacao>
       <PainelConfirmacao
         visivel={pergunta?.tipo === 'duracao'} titulo="Duração curta" mensagem={PERGUNTA_DURACAO_CURTA}
         rotuloConfirmar="Manter" rotuloCancelar="Ajustar duração"

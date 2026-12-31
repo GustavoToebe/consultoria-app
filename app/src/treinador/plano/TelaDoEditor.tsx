@@ -227,7 +227,7 @@ export function mostrarAbaixoDaBarra(id: string, forcar = false): void {
  * (WCAG 2.4.11, foco não encoberto). O navegador só rola o necessário para a borda, e a borda de cima fica sob a barra.
  * shortcut: o certo seria `scroll-padding-top` na rolagem de `ui/RolagemComTopo`, peça compartilhada fora deste escopo.
  */
-function semFocoDebaixoDaBarra(barra: HTMLElement | null): (() => void) | undefined {
+export function semFocoDebaixoDaBarra(barra: HTMLElement | null): (() => void) | undefined {
   if (!barra) return undefined;
   // Foco vindo do ponteiro (clique num controle meio coberto pela barra) não rola: rolar entre o apertar e o soltar tirava o
   // controle de baixo do ponteiro e o clique se perdia (a lista da "Técnica da série" não abria).

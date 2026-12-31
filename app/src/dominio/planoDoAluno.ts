@@ -37,9 +37,9 @@ const TIPO_DO_MODELO: Record<TipoReceita, string> = {
   MOBILIDADE: 'mobilidade',
 };
 
-/** "Modelo: semana de treino". */
-export function tituloDoModelo(tipo: TipoReceita): string {
-  return `Modelo: ${TIPO_DO_MODELO[tipo]}`;
+/** "Modelo: semana de treino"; `cardio` = a receita de séries é só de cardio. */
+export function tituloDoModelo(tipo: TipoReceita, cardio = false): string {
+  return `Modelo: ${cardio ? 'receita de cardio' : TIPO_DO_MODELO[tipo]}`;
 }
 
 const EDITAR: Record<TipoPlano, string> = {

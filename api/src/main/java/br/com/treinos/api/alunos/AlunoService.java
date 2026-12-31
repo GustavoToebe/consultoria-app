@@ -6,12 +6,12 @@ import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoRequest;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoResumo;
 import br.com.treinos.api.alunos.dto.AlunoDtos.PaginaAlunos;
 import br.com.treinos.api.alunos.dto.AlunoDtos.PlanoAtivoResumo;
+import br.com.treinos.api.alunos.dto.AlunoDtos.Profissoes;
 import br.com.treinos.api.alunos.dto.AlunoDtos.SituacaoAtualizacao;
 import br.com.treinos.api.tags.TagsDeAlunoDtos.TagResumo;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
 import br.com.treinos.api.atualizacoes.RegrasAtualizacao;
 import br.com.treinos.api.gamificacao.RelogioDaGamificacao;
-import br.com.plataforma.comum.auth.Autenticador;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.cardio.RegistroCardioRepository;
@@ -59,7 +59,7 @@ public class AlunoService {
 
     private final AlunoRepository alunos;
     private final UsuarioRepository usuarios;
-    private final Autenticador autenticador;
+    private final br.com.treinos.api.auth.AcessoRetirado acessoRetirado;
     private final br.com.treinos.api.push.PushService push;
     private final PlanoTreinoRepository planos;
     private final ExecucaoSerieRepository execucoes;
@@ -81,8 +81,10 @@ public class AlunoService {
     private final AcessoAutomaticoDoAluno acessoAutomatico;
 
     private final RelogioDaGamificacao relogio;
+    private final br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp;
+    private final br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid;
 
-    public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, Autenticador autenticador,
+    public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
                         AtualizacaoRepository atualizacoes, br.com.treinos.api.conta.PlanoDaConsultoria plano,
                         br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos,
@@ -94,7 +96,11 @@ public class AlunoService {
                         br.com.treinos.api.tags.TagsDeAlunoService tags,
                         br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso, AcessoAutomaticoDoAluno acessoAutomatico,
                         br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio,
-                        RegistroCardioRepository cardios) {
+                        RegistroCardioRepository cardios,
+                        br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp,
+                        br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid) {
+        this.versoesDoApp = versoesDoApp;
+        this.bloqueioDoAndroid = bloqueioDoAndroid;
         this.cardios = cardios;
         this.relogio = relogio;
         this.acessoAutomatico = acessoAutomatico;
@@ -113,7 +119,7 @@ public class AlunoService {
         this.ciclo = ciclo;
         this.alunos = alunos;
         this.usuarios = usuarios;
-        this.autenticador = autenticador;
+        this.acessoRetirado = acessoRetirado;
         this.planos = planos;
         this.execucoes = execucoes;
         this.auditoria = auditoria;
@@ -194,6 +200,22 @@ public class AlunoService {
                     MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()), diasDeAtraso.get(a.getId()));
         }).toList();
         return new PaginaAlunos(itens, total);
+    }
+
+    /**
+     * As profissões dos alunos com quantos têm cada uma, na mesma situação da lista ({@code ATIVO}, padrão, {@code INATIVO} ou
+     * {@code TODOS}) e com a mesma trava "só os próprios alunos". Os outros filtros da lista não entram na contagem.
+     */
+    @Transactional(readOnly = true)
+    public Profissoes profissoes(String situacao, boolean meus) {
+        String filtro = situacao == null ? "ATIVO" : situacao.toUpperCase(Locale.ROOT);
+        if (!SITUACOES.contains(filtro)) {
+            throw new BadRequestException("Situação precisa ser ATIVO, INATIVO ou TODOS.", FiltrosDaListaDeAlunos.CODIGO);
+        }
+        var eu = (br.com.treinos.api.security.UsuarioAutenticado)
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return FiltroDeProfissao.contar(alunos.profissoesDoEscopo("TODOS".equals(filtro) ? null : "ATIVO".equals(filtro),
+                AlunosDoEscopo.responsavel(meus, eu.usuarioId())));
     }
 
     /** Cada filtro pede a permissão de quem já vê aquele dado na lista; sem ela, 403 (o app nem mostra o filtro). */
@@ -343,6 +365,7 @@ public class AlunoService {
         aplicarSexo(aluno, r.sexo());
         aluno.alterarDataNascimento(dados.dataNascimento());
         aluno.alterarRedes(dados.instagram(), dados.tiktok(), dados.youtube(), dados.facebook(), dados.linkedin(), dados.telegram());
+        aluno.alterarProfissao(Buscas.opcional(r.profissao()));
         Aluno gravado = gravar(aluno);
         acessoAutomatico.liberarPeloEmail(gravado); // D4: com e-mail livre o acesso nasce liberado (entra pelo código); em uso, salva sem acesso
         return detalheDe(gravado);
@@ -358,7 +381,9 @@ public class AlunoService {
      * passa por aqui, para o telefone nunca sumir de uma tela que o mostra.
      */
     public AlunoDetalhe detalheDe(Aluno aluno) {
-        return montarDetalhe(aluno, ultimoPlano.de(aluno.getId()));
+        var app = aluno.getUsuarioId() == null ? null
+                : versoesDoApp.ultimoDoUsuario(aluno.getConsultoriaId(), aluno.getUsuarioId()).map(bloqueioDoAndroid::situacaoDe).orElse(null);
+        return montarDetalhe(aluno, ultimoPlano.de(aluno.getId()), app);
     }
 
     /**
@@ -367,14 +392,15 @@ public class AlunoService {
      */
     @Transactional(readOnly = true)
     public AlunoDetalhe detalheParaExportar(UUID id) {
-        return montarDetalhe(buscar(id), null);
+        return montarDetalhe(buscar(id), null, null);
     }
 
-    private AlunoDetalhe montarDetalhe(Aluno aluno, br.com.treinos.api.alunos.dto.AlunoDtos.UltimoPlanoPublicado ultimoPlanoPublicado) {
+    private AlunoDetalhe montarDetalhe(Aluno aluno, br.com.treinos.api.alunos.dto.AlunoDtos.UltimoPlanoPublicado ultimoPlanoPublicado,
+                                       br.com.treinos.api.versao.SituacaoDoApp app) {
         Usuario usuario = aluno.getUsuarioId() == null ? null : usuarios.findById(aluno.getUsuarioId()).orElse(null);
         var planosAtivos = aluno.isAnonimizado() ? null : pagamentos.planosAtivos(aluno.getId()).orElse(null);
         return AlunoDetalhe.de(aluno, usuario, podParaAFicha(aluno), ultimoPlanoPublicado, planosAtivos,
-                tags.doAluno(aluno.getId()));
+                tags.doAluno(aluno.getId()), app);
     }
 
     /**
@@ -436,12 +462,17 @@ public class AlunoService {
                 r.facebook() == null ? aluno.getFacebook() : dados.facebook(),
                 r.linkedin() == null ? aluno.getLinkedin() : dados.linkedin(),
                 r.telegram() == null ? aluno.getTelegram() : dados.telegram());
+        if (r.profissao() != null) { // nulo mantém, em branco apaga (como as redes)
+            aluno.alterarProfissao(Buscas.opcional(r.profissao()));
+        }
         UUID anterior=aluno.getResponsavelId();
         definirResponsavel(aluno,r.responsavelId());
         if(!java.util.Objects.equals(anterior,aluno.getResponsavelId()))
             auditoria.registrarEvento("ALUNO_RESPONSAVEL_ALTERADO","ALUNO",aluno.getId(),"Alterou o responsável do aluno.");
         var depois = fotografia(aluno);
         Aluno gravado = gravar(aluno);
+        if (!java.util.Objects.equals(anterior, gravado.getResponsavelId()))
+            avisarNovoResponsavel(gravado.getResponsavelId(), List.of(gravado.getId()));
         // Auditoria com os NOMES dos campos que mudaram, nunca os valores (CPF, endereço, objetivo e telefone são sensíveis).
         auditoria.registrarEvento("ALUNO_ALTERADO", "ALUNO", gravado.getId(), "Editou o cadastro do aluno.",
                 depois.keySet().stream().filter(c -> !java.util.Objects.equals(antes.get(c), depois.get(c))).toList());
@@ -472,6 +503,7 @@ public class AlunoService {
         m.put("Facebook", a.getFacebook());
         m.put("LinkedIn", a.getLinkedin());
         m.put("Telegram", a.getTelegram());
+        m.put("Profissão", a.getProfissao());
         return m;
     }
 
@@ -557,7 +589,7 @@ public class AlunoService {
         boolean desativadoPelaEquipe = alunos.motivoDoAcessoDesativado(aluno.getId()) == MotivoDoAcessoDesativado.MANUAL;
         aluno.alterarSituacao(ativo, Instant.now());
         if (!ativo) {
-            agenda.cancelarFuturosDoAluno(aluno.getId()); // antes de encerrarSessoes, que não se desfaz
+            agenda.cancelarFuturosDoAluno(aluno.getId()); // antes das sessões: o que vem depois delas não se desfaz
             // Libera a vaga no pod da comunidade; reativar não devolve (a equipe atribui de novo).
             alunos.tirarDoPod(aluno.getConsultoriaId(), aluno.getId());
         }
@@ -567,7 +599,7 @@ public class AlunoService {
             usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> u.alterarAtivo(ativo && !desativadoPelaEquipe));
             if (!ativo) {
                 push.apagarDoUsuario(aluno.getConsultoriaId(), aluno.getUsuarioId());
-                autenticador.encerrarSessoes(aluno.getUsuarioId().toString());
+                usuarios.findById(aluno.getUsuarioId()).ifPresent(acessoRetirado::encerrarSessoes);
             }
         }
         if (!ativo) {
@@ -613,13 +645,22 @@ public class AlunoService {
             throw new ValidacaoException("Confira os campos.", "ALUNO_INVALIDO",
                     List.of(new ApiError.FieldError("sexo", SEXO_INVALIDO)));
         }
+        Sexo anterior = aluno.getSexo();
         aluno.alterarSexo(Sexo.ler(informado));
-        ciclo.desligarSeDeixouDeSerFeminino(aluno);
+        ciclo.desligarSeTrocouDeSexo(aluno, anterior);
     }
 
     public static void exigirNaoAnonimizado(Aluno aluno) {
         if (aluno.isAnonimizado())
             throw new ConflictException("Este aluno foi anonimizado e não pode mais ser alterado.", "ALUNO_ANONIMIZADO");
+    }
+
+    /** Aviso ao novo responsável, um por operação (não por aluno). Usado também pelo lote. */
+    void avisarNovoResponsavel(UUID responsavel, List<UUID> alunoIds) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        UUID quem = auth != null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu ? eu.usuarioId() : null;
+        push.avisarNovoResponsavel(br.com.treinos.api.tenant.TenantContext.get(), responsavel, quem,
+                br.com.treinos.api.push.TipoDePush.ALUNO_RECEBIDO, alunoIds);
     }
 
     /** Responsável tem de ser treinador ativo da mesma consultoria; sem id, não muda nada. Usado também pelo lote. */
@@ -791,6 +832,12 @@ public class AlunoService {
             return;
         }
         usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> u.alterarTelefone(normalizado));
+    }
+
+    /** 404 quando o aluno não existe nesta consultoria. */
+    @Transactional(readOnly = true)
+    public void exigir(UUID id) {
+        buscar(id);
     }
 
     private Aluno buscar(UUID id) {

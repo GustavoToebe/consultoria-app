@@ -6,7 +6,7 @@
 - **Contato para assuntos de privacidade:** {{CONTATO_DA_CONSULTORIA}}
 
 ## 2. Quais dados são tratados
-- **Cadastro:** nome, e-mail, telefone e, quando informados, CPF, endereço, sexo e redes sociais; e, se informada, data de
+- **Cadastro:** nome, e-mail, telefone, profissão (opcional) e, quando informados, CPF, endereço, sexo e redes sociais; e, se informada, data de
   nascimento. A data fica no seu cadastro e serve para saber se você é maior de idade na comunidade e no ranking, para definir
   quem assina o contrato (você, o responsável ou os dois), para confirmar quem você é no link de avaliação física, para a equipe
   ver o seu aniversário e para a mensagem de parabéns, quando a consultoria a usa.

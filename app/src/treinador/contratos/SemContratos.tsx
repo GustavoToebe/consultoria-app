@@ -3,10 +3,10 @@ import { Clock, FilePlus, FileSignature, Link2, Smartphone, TriangleAlert, Users
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { listarModelosDeContrato, previaDoContratoDoAluno } from '../../api/contratos';
 import { obterPrazoDosContratos } from '../../api/contratosPrazo';
 import { listarContratacoesDoAluno } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../../dominio/cliqueDeLink';
 import {
   contratacoesParaEscolher, impedimentosDasFaltas, modalidadeDaContratacao, modeloPadraoDeContrato, quemAssinaNaFicha, REGRA_DE_QUEM_ASSINA,
@@ -48,11 +48,12 @@ export function SemContratos({ alunoId, alunoNome, dataNascimento, ativo, podeGe
   anonimizado: boolean;
   aoGerar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { pode, pagamentosHabilitados } = useSessao();
   const [pedidoId] = useState(novoUid);
   const conferir = podeGerar && ativo;
   const comFinanceiro = pagamentosHabilitados && pode('FINANCEIRO_LER');
-  const quem = quemAssinaNaFicha({ nome: alunoNome, dataNascimento, comResponsavel: pagamentosHabilitados }, hojeEmBrasilia());
+  const quem = quemAssinaNaFicha({ nome: alunoNome, dataNascimento, comResponsavel: pagamentosHabilitados }, hoje);
   const menorSemFinanceiro = (quem.quem === 'PAR' || quem.quem === 'RESPONSAVEL') && !comFinanceiro;
 
   const prazo = useCarregar(podeGerar ? 'prazo-dos-contratos' : null, () => obterPrazoDosContratos());

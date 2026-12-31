@@ -6,11 +6,13 @@ import { faseAtualizacao, formularioSomenteLeitura } from '../../dominio/atualiz
 import { hojeIso } from '../../dominio/formatos';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useCarregar } from '../../ui/useCarregar';
+import { useHojeIso } from '../useDiaDeHoje';
 
 /** Uma cópia do próprio aluno permite ler o modelo e continuar o rascunho sem rede. */
 export function useAtualizacao(id?: string) {
+  const hoje = useHojeIso();
   const {repositorio,online,atualizarAtualizacao}=useAluno();
-  const resultado=useCarregar(`atualizacao:${id??'atual'}:${online}:${hojeIso()}`,async()=>{
+  const resultado=useCarregar(`atualizacao:${id??'atual'}:${online}:${hoje}`,async()=>{
     const salva=await repositorio.lerAtualizacao();
     let atual=salva && (!id || salva.id===id) ? salva : null;
     let idAtual=salva?.id??null;

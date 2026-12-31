@@ -271,7 +271,7 @@ test.describe('1280px: ações e navegação do topo', () => {
     await expect(page.getByText('Sair sem salvar?')).toBeVisible();
     // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
     expect(new URL(page.url()).pathname).toBe(`/treinador/treinos/${PLANO_ID}/editar`);
-    await page.getByRole('alertdialog', { name: 'Sair sem salvar?' }).getByRole('button', { name: 'Descartar tudo' }).click();
+    await page.getByRole('alertdialog', { name: 'Sair sem salvar?' }).getByRole('button', { name: 'Sair sem salvar' }).click();
     await expect(page.getByRole('dialog', { name: 'Pasta de 02/11 a 29/11' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=planos$`));
     expect(api.errosDaPagina).toEqual([]);

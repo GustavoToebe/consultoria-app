@@ -1958,14 +1958,17 @@ impl EstadoBanco {
         let mut guarda = self.ativo.lock().map_err(|_| {
             ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
         })?;
-        if computador_compartilhado {
-            let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id)?;
-            if let Some(atual) = guarda
+        let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id)?;
+        if computador_compartilhado
+            && let Some(atual) = guarda
                 .as_ref()
                 .filter(|b| b.computador_compartilhado && b.hash_conta == hash)
-            {
-                return atual.info();
-            }
+        {
+            return atual.info();
+        }
+        // Outra conta sai antes de abrir: se a nova falhar (versão, chave), a anterior não fica ao alcance dela.
+        if guarda.as_ref().is_some_and(|b| b.hash_conta != hash) {
+            *guarda = None;
         }
         let novo_banco = BancoConta::abrir(
             diretorio_bancos,
@@ -1978,6 +1981,51 @@ impl EstadoBanco {
         let info = novo_banco.info()?;
         *guarda = Some(novo_banco);
         Ok(info)
+    }
+
+    /// Primeiro passo do abrir: pedir outra conta tira a aberta, mesmo que o pedido falhe depois (sessão, pasta, chave).
+    fn fechar_outra_conta(
+        &self,
+        ambiente: AmbienteDesktop,
+        consultoria_id: &str,
+        usuario_id: &str,
+    ) -> Result<(), ErroDesktop> {
+        let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id).ok();
+        let mut guarda = self.ativo.lock().map_err(|_| {
+            ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
+        })?;
+        if guarda
+            .as_ref()
+            .is_some_and(|b| Some(&b.hash_conta) != hash.as_ref())
+        {
+            *guarda = None;
+        }
+        Ok(())
+    }
+
+    /// Apaga a conta pelo id, aberta ou não: na abertura do app nenhum banco está aberto, e no "Sair" outra janela
+    /// pode já tê-lo fechado.
+    fn apagar_conta(
+        &self,
+        diretorio_bancos: &Path,
+        ambiente: AmbienteDesktop,
+        consultoria_id: &str,
+        usuario_id: &str,
+    ) -> Result<(), ErroDesktop> {
+        let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id)?;
+        let mut guarda = self.ativo.lock().map_err(|_| {
+            ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
+        })?;
+        if guarda.as_ref().is_some_and(|b| b.hash_conta == hash) {
+            *guarda = None;
+        }
+        limpar_banco_conta(
+            diretorio_bancos,
+            ambiente,
+            consultoria_id,
+            usuario_id,
+            self.provedor_chave.as_ref(),
+        )
     }
 
     /// Do banco aberto agora (um só no processo), não do que cada janela pediu.
@@ -2042,6 +2090,7 @@ pub fn banco_abrir_conta(
 ) -> Result<InfoBancoAberto, ErroDesktop> {
     let _ = ambiente;
     let ambiente_efetivo = config.ambiente;
+    estado.fechar_outra_conta(ambiente_efetivo, &consultoria_id, &usuario_id)?;
     if let Some(estado_sessao) = app.try_state::<EstadoSessao>() {
         let resumo = estado_sessao.resumo_estado()?;
         validar_conta_com_sessao(&resumo, &consultoria_id, &usuario_id)?;
@@ -2057,6 +2106,29 @@ pub fn banco_abrir_conta(
 
     emitir_sync_estado(&app, &info.resumo_fila);
     Ok(info)
+}
+
+#[tauri::command]
+pub fn banco_apagar_conta(
+    app: AppHandle,
+    estado: State<'_, EstadoBanco>,
+    config: State<'_, ConfigDesktop>,
+    consultoria_id: String,
+    usuario_id: String,
+) -> Result<(), ErroDesktop> {
+    if let Some(estado_sessao) = app.try_state::<EstadoSessao>() {
+        let resumo = estado_sessao.resumo_estado()?;
+        validar_conta_com_sessao(&resumo, &consultoria_id, &usuario_id)?;
+    }
+    let diretorio_bancos = resolver_diretorio_bancos(&app)?;
+    estado.apagar_conta(
+        &diretorio_bancos,
+        config.ambiente,
+        &consultoria_id,
+        &usuario_id,
+    )?;
+    emitir_sync_estado(&app, &ResumoFilaSync::vazio());
+    Ok(())
 }
 
 #[tauri::command]
@@ -3194,5 +3266,58 @@ mod tests {
         assert!(validar_conta_com_sessao(&sessao_auth, "c-1", "u-1").is_ok());
         assert!(validar_conta_com_sessao(&sessao_auth, "c-1", "u-2").is_err());
         assert!(validar_conta_com_sessao(&sessao_auth, "c-2", "u-1").is_err());
+    }
+
+    #[test]
+    fn outra_conta_nunca_ve_o_banco_guardado_e_ele_so_sai_quando_apagado() {
+        let dir = diretorio_temporario_teste("guardado_e_apagado");
+        let estado = EstadoBanco::com_provedor(Arc::new(ProvedorChaveMemoria::default()));
+        let abrir = |usuario: &str| {
+            estado
+                .abrir_conta(&dir, AmbienteDesktop::Dev, "consultoria-1", usuario, false)
+                .expect("deve abrir a conta")
+        };
+        let ler = || {
+            estado
+                .com_banco_mut(|banco| banco.kv_ler("chave"))
+                .expect("deve ler")
+        };
+        let apagar = |usuario: &str| {
+            estado
+                .apagar_conta(&dir, AmbienteDesktop::Dev, "consultoria-1", usuario)
+                .expect("deve apagar")
+        };
+        abrir("usuario-1");
+        estado
+            .com_banco_mut(|banco| banco.kv_gravar("chave", "fila"))
+            .expect("deve gravar");
+
+        abrir("usuario-2");
+        assert_eq!(ler(), None, "outra conta não vê o banco guardado");
+        apagar("usuario-2");
+        assert!(estado.com_banco_mut(|banco| banco.kv_ler("chave")).is_err());
+
+        abrir("usuario-1");
+        assert_eq!(ler(), Some("fila".to_string()), "volta com a mesma pessoa");
+
+        // O comando de abrir fecha a outra conta antes de validar: a mesma fica, outra sai mesmo sem abrir nada.
+        let fechar_outra = |usuario: &str| {
+            estado
+                .fechar_outra_conta(AmbienteDesktop::Dev, "consultoria-1", usuario)
+                .expect("deve fechar")
+        };
+        fechar_outra("usuario-1");
+        assert_eq!(ler(), Some("fila".to_string()));
+        fechar_outra("usuario-2");
+        assert!(estado.com_banco_mut(|banco| banco.kv_ler("chave")).is_err());
+
+        // Sem nenhum banco aberto (abertura do app, ou outra janela já fechou).
+        abrir("usuario-2");
+        apagar("usuario-1");
+        abrir("usuario-1");
+        assert_eq!(ler(), None);
+
+        drop(estado);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

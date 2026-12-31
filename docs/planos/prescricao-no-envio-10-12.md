@@ -2,6 +2,8 @@
 
 Situação: Pronto no branch (sem commit) · Onde: branch `front/prescricao-no-envio` (base `origin/main` 410d63e9) · Atualizado: 11/12/2026
 
+> **Substituído em 29/12** por [prescricao-no-envio-22-12.md](prescricao-no-envio-22-12.md) (P11 a P19): os selos das séries, os dias recolhíveis e os atalhos saíram do painel; valem D1, D2 e o resto do que a decisão nova não troca. `selosDasSeries` segue no "Ver treino" dos concluídos.
+
 ## Objetivo
 O painel "Prescrição no envio" da revisão da atualização (treinador) deixa de ser uma parede de texto: abas com contagem,
 treino por dia com séries em selos na cor do tipo, dieta e suplementos com a quantidade alinhada. Só visual e organização:

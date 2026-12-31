@@ -286,7 +286,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         JsonNode plano = plano("Plano isolado", 10000, "MENSAL");
         JsonNode contratacao = contratarHoje(aluno, plano);
         JsonNode cobranca = cobrancas(aluno).get(0);
-        JsonNode lancamento = api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao",
+        JsonNode lancamento = api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao",
                 "Entrada fictícia", "valorCentavos", 500, "tipo", "ENTRADA"), 200);
 
         JsonNode outro = api.novoTreinador();
@@ -349,9 +349,9 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         JsonNode atrasadaB2 = cobrancas(outro, b2).get(0);
         vencerHaDias(atrasadaA2, 2);
         vencerHaDias(atrasadaB2, 2);
-        api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "Lançamento Alfa",
+        api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Lançamento Alfa",
                 "valorCentavos", 4444, "tipo", "ENTRADA"), 200);
-        api.post("/financeiro/lancamentos", outro, Map.of("data", hoje.toString(), "descricao", "Lançamento Beta Secreto",
+        api.post("/financeiro/lancamentos", outro, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Lançamento Beta Secreto",
                 "valorCentavos", 33333, "tipo", "ENTRADA"), 200);
 
         // ---- consultoria A: só os valores e nomes dela ----
@@ -473,7 +473,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         api.post("/cobrancas/" + cobranca.get("id").asString() + "/baixa-manual", leitor,
                 Map.of("data", hoje.toString(), "forma", "DINHEIRO", "versao", 0), 403);
         api.post("/financeiro/lancamentos", leitor,
-                Map.of("data", hoje.toString(), "descricao", "x", "valorCentavos", 1, "tipo", "ENTRADA"), 403);
+                Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "x", "valorCentavos", 1, "tipo", "ENTRADA"), 403);
 
         JsonNode gestor = membro("Gestor financeiro", Set.of("FINANCEIRO_ALTERAR", "FINANCEIRO_LER", "ALUNO_LER"));
         api.post("/financeiro/planos", gestor,
@@ -921,6 +921,11 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         return api.get("/alunos/" + aluno + "/contratacoes", admin, 200).get(0);
     }
 
+    /** Início nos dias 29 a 31 cai no fim de fevereiro e muda o dia da grade: estes cenários são sobre pausar e retomar. */
+    private static LocalDate semCorteDeFimDeMes(LocalDate dia) {
+        return dia.getDayOfMonth() > 28 ? dia.withDayOfMonth(28) : dia;
+    }
+
     private LocalDate ancoraDe(JsonNode contratacao) {
         return jdbc.queryForObject("select ancora from contratacao_aluno where id = ?::uuid", LocalDate.class,
                 contratacao.get("id").asString());
@@ -930,7 +935,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
     void retomarTrimestralPagoPulaParaOFimDoPeriodoPagoSemDuplicarNemCobrarOsMesesPausados() throws Exception {
         UUID aluno = aluno();
         // O cenário do treinador: início em 1/10, paga a 1ª, pausa em 15/10 e retoma em 1/11 (aqui: início há 31 dias).
-        LocalDate inicio = hoje.minusDays(31);
+        LocalDate inicio = semCorteDeFimDeMes(hoje.minusDays(31));
         LocalDate seguinte = inicio.plusMonths(3);
         JsonNode contratacao = contratar(aluno, plano("Plano trimestral da retomada", 30000, "TRIMESTRAL"), inicio, 10);
         // A 1ª já venceu: contratar gera a seguinte (aberta), sem esperar o pagamento.
@@ -996,7 +1001,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
     @Test
     void retomarSemAbertaComACanceladaOcupandoOPisoGeraAProximaDaGrade() throws Exception {
         UUID aluno = aluno();
-        LocalDate inicio = hoje.minusDays(31);
+        LocalDate inicio = semCorteDeFimDeMes(hoje.minusDays(31));
         LocalDate pulada = inicio.plusMonths(3);
         LocalDate seguinte = inicio.plusMonths(6);
         JsonNode contratacao = contratar(aluno, plano("Plano trimestral cancelado pausado", 30000, "TRIMESTRAL"), inicio, 10);
@@ -1201,7 +1206,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         assertThat(nulo(plano.get("criadoEm"))).as("plano").isFalse();
         JsonNode contratacao = contratarHoje(aluno(), plano);
         assertThat(nulo(contratacao.get("criadoEm"))).as("contratação").isFalse();
-        JsonNode lancamento = api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "Material",
+        JsonNode lancamento = api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Material",
                 "valorCentavos", 100, "tipo", "SAIDA"), 200);
         assertThat(nulo(lancamento.get("criadoEm"))).as("lançamento").isFalse();
     }
@@ -1588,7 +1593,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
             assertThat(zero(serie.get(i).get("resultadoCentavos"))).as("resultado do mês %d", i).isTrue();
         }
 
-        api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "Venda fictícia",
+        api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Venda fictícia",
                 "valorCentavos", 5000, "tipo", "ENTRADA"), 200);
         JsonNode comLancamento = api.get("/financeiro/painel", admin, 200);
         assertThat(comLancamento.get("serie").get(5).get("resultadoCentavos").asLong()).isEqualTo(5000);
@@ -1724,9 +1729,9 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         assertThat(numeros.get("previstoCentavos").asLong()).isEqualTo(50000);
         assertThat(numeros.get("inadimplenciaPercentual").decimalValue()).isEqualByComparingTo("100.0");
 
-        api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "Venda fictícia",
+        api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Venda fictícia",
                 "valorCentavos", 5000, "tipo", "ENTRADA"), 200);
-        api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "Aluguel fictício",
+        api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Aluguel fictício",
                 "valorCentavos", 2000, "tipo", "SAIDA", "categoria", "Espaço"), 200);
 
         JsonNode painel = api.get("/financeiro/painel", admin, 200);
@@ -1787,7 +1792,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         vencerHaDias(cobrancas(a2).get(0), 2);
         baixar(cobrancas(a3).get(0), hoje, 200);
         baixar(cobrancas(a4).get(0), hoje, 200);
-        api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "Venda fictícia",
+        api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Venda fictícia",
                 "valorCentavos", 5000, "tipo", "ENTRADA"), 200);
 
         // Cobranças
@@ -1959,19 +1964,19 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void lancamentosTemVersaoLimitesEAuditoriaFixa() throws Exception {
-        JsonNode criado = api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "  Material  ",
+        JsonNode criado = api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "  Material  ",
                 "valorCentavos", 7500, "tipo", "SAIDA", "categoria", "Equipamento"), 200);
         String id = criado.get("id").asString();
         assertThat(criado.get("descricao").asString()).isEqualTo("Material");
         assertThat(auditorias("LANCAMENTO_FINANCEIRO_CRIADO", id)).isEqualTo(1);
 
         for (long invalido : new long[] {0, -5, PagamentosDtos.VALOR_MAXIMO + 1}) {
-            api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "x",
+            api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "x",
                     "valorCentavos", invalido, "tipo", "ENTRADA"), 400);
         }
-        api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", " ", "valorCentavos", 1,
+        api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", " ", "valorCentavos", 1,
                 "tipo", "ENTRADA"), 400);
-        assertThat(codigo(api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.minusYears(11).toString(),
+        assertThat(codigo(api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.minusYears(11).toString(),
                 "descricao", "Antigo", "valorCentavos", 1, "tipo", "ENTRADA"), 422))).isEqualTo("LANCAMENTO_INVALIDO");
 
         Map<String, Object> alteracao = new LinkedHashMap<>();
@@ -1999,7 +2004,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
         UUID aluno = api.criarAluno(admin, "Aluno do CSV");
         contratarHoje(aluno, plano("Plano do CSV", 12345, "MENSAL"));
         for (String descricao : List.of("=1+1", "+cmd", "-2", "@soma", "Com;ponto e vírgula")) {
-            api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", descricao,
+            api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", descricao,
                     "valorCentavos", 100, "tipo", "ENTRADA"), 200);
         }
 
@@ -2042,7 +2047,7 @@ class PagamentosIntegrationTest extends AbstractIntegrationTest {
     void exportacaoCsvTrazOAvisoDeHistoricoParcialEmTodasAsLinhas() throws Exception {
         UUID aluno = api.criarAluno(admin, "Aluno do aviso no CSV");
         contratarHoje(aluno, plano("Plano do aviso no CSV", 12345, "MENSAL"));
-        api.post("/financeiro/lancamentos", admin, Map.of("data", hoje.toString(), "descricao", "Lançamento do aviso",
+        api.post("/financeiro/lancamentos", admin, Map.of("pedidoId", UUID.randomUUID(), "data", hoje.toString(), "descricao", "Lançamento do aviso",
                 "valorCentavos", 100, "tipo", "ENTRADA"), 200);
         UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?::uuid", UUID.class,
                 aluno.toString());

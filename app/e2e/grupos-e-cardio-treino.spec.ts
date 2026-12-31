@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoTreino, Receita } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoFalsa } from './aluno';
+import { escolherDuracao } from './duracaoDoCardio';
 
 // Dia de treino fictício com dois exercícios de peso livre, lado a lado. Nada chega ao banco: a API é simulada.
 const ID = 'm0000000-0000-4000-8000-000000000004';
@@ -74,7 +75,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Adicionar série', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Nova série', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Novo bloco de cardio', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Duração (min)', exact: true }).fill('40');
+    await escolherDuracao(page, '40');
     await page.getByRole('radio', { name: 'Zona 2', exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('cardio.png'), fullPage: true });

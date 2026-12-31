@@ -1,6 +1,7 @@
 package br.com.treinos.api.ciclo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -27,25 +28,58 @@ public final class CicloDtos {
             @Size(max = 1000) String ovulatoria,
             @Size(max = 1000) String lutea) { }
 
+    public record MomentoDoCiclo(UUID id, TipoDeMomento tipo, LocalDate inicio) { }
+
+    /**
+     * O que a própria aluna lê. {@code momentos}: do mais novo ao mais antigo, o primeiro é o atual. {@code consentimentoVersao}: a
+     * que ela aceitou; {@code revisaoPendente}: ligada com uma versão antiga do texto.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CicloDaAluna(boolean disponivel, Boolean ativo, Integer consentimentoVersaoAtual,
                                Integer duracaoHabitual, Boolean mostrarFases,
-                               List<RegistroCiclo> registros, List<DiaCiclo> dias, TextosDasFases textosDasFases) {
+                               List<RegistroCiclo> registros, List<DiaCiclo> dias, TextosDasFases textosDasFases,
+                               List<MomentoDoCiclo> momentos, CompartilhamentoDoCiclo compartilhamento,
+                               Integer consentimentoVersao, Boolean revisaoPendente, Boolean mostrarConvite) {
 
         public static CicloDaAluna indisponivel() {
-            return new CicloDaAluna(false, null, null, null, null, null, null, null);
+            return new CicloDaAluna(false, null, null, null, null, null, null, null, null, null, null, null, null);
         }
     }
 
-    public record CicloDoTreinador(boolean ativo, Integer duracaoHabitual, Boolean mostrarFases,
-                                   List<RegistroCiclo> registros, List<DiaCiclo> dias) {
+    public enum SituacaoParaAEquipe { INDISPONIVEL, NAO_COMPARTILHA, COMPARTILHA }
 
-        public static CicloDoTreinador oculto() {
-            return new CicloDoTreinador(false, null, null, List.of(), List.of());
-        }
+    /**
+     * O que a equipe lê, na ficha e na exportação: um tipo por nível, para o campo não liberado não existir no JSON (nem nulo).
+     * Montado só em {@code CicloMenstrualService.paraAEquipe}.
+     */
+    public sealed interface CicloDoTreinador {
+        SituacaoParaAEquipe situacao();
     }
 
-    public record AtivarCiclo(@NotNull Integer consentimentoVersao, @Min(21) @Max(45) Integer duracaoHabitual) { }
+    /** Sexo diferente de Feminino, ou nada compartilhado. "Nada" e "não usa" são o mesmo objeto. */
+    public record CicloFechado(SituacaoParaAEquipe situacao) implements CicloDoTreinador { }
+
+    /** "Só o momento e a fase": as datas saem só do período de ciclo natural em curso, e sem quando foram gravadas. */
+    public record CicloComMomentoEFase(SituacaoParaAEquipe situacao, MomentoAtual momento, Integer duracaoHabitual, boolean mostrarFases,
+                                       List<PeriodoDeMenstruacao> registros) implements CicloDoTreinador { }
+
+    public record CicloCompleto(SituacaoParaAEquipe situacao, MomentoAtual momento, Integer duracaoHabitual, boolean mostrarFases,
+                                List<RegistroCiclo> registros, List<DiaCiclo> dias,
+                                List<MomentoDoCiclo> momentos) implements CicloDoTreinador { }
+
+    /** Nulo no DTO = ela ainda não informou. */
+    public record MomentoAtual(TipoDeMomento tipo, LocalDate inicio) { }
+
+    public record PeriodoDeMenstruacao(LocalDate inicio, LocalDate fim) { }
+
+    /** {@code compartilhamento} e {@code momento} são exigidos no serviço, depois do sexo e da versão do texto. */
+    public record AtivarCiclo(@NotNull Integer consentimentoVersao, @Min(21) @Max(45) Integer duracaoHabitual,
+                              String compartilhamento, @Valid MomentoRequest momento) { }
+
+    public record CompartilhamentoRequest(String compartilhamento) { }
+
+    /** No PUT vale o id da rota. */
+    public record MomentoRequest(@NotNull UUID id, String tipo, LocalDate inicio) { }
 
     /**
      * {@code duracaoHabitual} (21 a 45): ausente mantém a gravada, {@code null} explícito a tira. {@code JsonNode} para separar os
@@ -58,8 +92,8 @@ public final class CicloDtos {
     public record DiaRequest(@NotNull UUID id, String fluxo, String colica, List<String> sintomas,
                              @Size(max = 300) String observacao) { }
 
-    /** Exportação LGPD. A observação entra porque quem exporta já tem dado sensível. */
-    public record CicloExportado(boolean ativo, Integer consentimentoVersao, Instant ativadoEm,
-                                 Integer duracaoHabitual, boolean mostrarFases,
+    /** "Baixar meus registros": tudo o que está guardado da titular, inclusive desligado ou com outro sexo no cadastro. */
+    public record CicloExportado(boolean ativo, CompartilhamentoDoCiclo compartilhamento, Integer consentimentoVersao, Instant consentimentoEm,
+                                 Instant ativadoEm, Integer duracaoHabitual, boolean mostrarFases, List<MomentoDoCiclo> momentos,
                                  List<RegistroCiclo> registros, List<DiaCiclo> dias) { }
 }

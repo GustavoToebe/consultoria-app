@@ -1,8 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 
 import { fixarHoje } from '../aluno';
-import { TREINADOR } from '../api-falsa';
+import { erroApi, TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
+import { LANCAMENTO_SIMPLES } from '../financeiro-falso';
 import { DO_BATEL, FEIJAO_DA_TACO, SEM_KCAL_DA_TACO } from '../taco-falsa';
 import type { RotaDoPainel } from './tipos';
 import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTITUTOS, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
@@ -84,6 +85,14 @@ export const AUDITORIA_PAINEL = 'painel de detalhe à espera de uma escolha (ped
 export const comGlossarioAberto = (chave: string) => async (page: Page) => {
   await fixarHoje(page);
   await page.addInitScript(([id, k]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: [`glossario-aberto:${k}`] })), [TREINADOR.id, chave] as const);
+};
+/** Contas bastantes para a lista do A pagar passar da dobra. */
+const CONTAS_A_PAGAR = {
+  itens: Array.from({ length: 16 }, (_, i) => ({
+    id: `d0000000-0000-4000-8000-0000000009${String(i + 1).padStart(2, '0')}`, data: `2026-10-${String(i + 12).padStart(2, '0')}`, descricao: `Conta fictícia a pagar ${String(i + 1).padStart(2, '0')}`,
+    valorCentavos: 9_000 + i * 500, tipo: 'SAIDA', categoria: 'Aluguel', criadoEm: '2026-10-01T12:00:00Z', versao: 0, ...LANCAMENTO_SIMPLES, situacao: 'A_PAGAR',
+  })),
+  atrasadas: { valorCentavos: 84_000, quantidade: 7 }, hoje: { valorCentavos: 12_500, quantidade: 1 }, proximos7: { valorCentavos: 100_000, quantidade: 7 }, depois: { valorCentavos: 16_500, quantidade: 1 },
 };
 const financeiro = (nome: string, aba: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: 'treinador/financeiro', nome: `Financeiro · ${nome}`, caminho: `/treinador/financeiro?aba=${aba}`, api: rotasDoFinanceiroB(), preparar: fixarHoje, pronta });
@@ -221,7 +230,9 @@ export const ROTAS_B: RotaDoPainel[] = [
       },
     },
   },
-  financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
+  financeiro('Movimentações · Extrato', 'lancamentos', 'Lançamento fictício 01'),
+  { ...financeiro('Movimentações · A pagar', 'lancamentos&parte=pagar', 'Conta fictícia a pagar 01'), api: { ...rotasDoFinanceiroB(), 'GET /financeiro/a-pagar': { corpo: CONTAS_A_PAGAR } } },
+  financeiro('Movimentações · Contas', 'lancamentos&parte=contas', 'Onde cai cada recebimento'),
   financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
 
@@ -251,8 +262,11 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/vitrine/index', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true, marketplaceHabilitado: true }, pronta: 'Item fictício 01' },
   { arquivo: 'treinador/vitrine/perfil-profissional', nome: 'Perfil profissional', caminho: '/treinador/vitrine/perfil-profissional', eu: { lojaHabilitada: true, marketplaceHabilitado: true },
     api: { 'GET /perfil-profissional': { corpo: { id: 'f0000000-0000-4000-8000-000000000001', codigo: 'codigo-ficticio', publicado: false, nomePublico: 'Profissional Fictício', apresentacao: 'Apresentação fictícia.',
-      formacao: 'Formação fictícia', especialidades: ['Musculação'], atendeOnline: true, atendePresencial: false, cidade: null, uf: null, precoMensalCentavos: 20000, mostrarPlanos: true, avaliacaoInicial: null,
-      whatsapp: '(45) 98888-7777', registroProfissional: 'CREF 000000-G/PR', verificacao: null, temFoto: false, fotoAtualizadaEm: null, versao: 1 } }, 'GET /perfis-profissionais': { corpo: [] } }, pronta: 'Nome que aparece' },
+      formacao: 'Formação fictícia', especialidades: 'Musculação', atendeOnline: true, atendePresencial: false, cidade: null, uf: null, precoMensalCentavos: 20000, mostrarPlanos: true, avaliacaoInicial: null,
+      whatsapp: '(45) 98888-7777', registroProfissional: 'CREF 000000-G/PR', verificacao: null, temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null,
+      oferta: [{ icone: 'TREINO', texto: 'Treino novo todo mês' }], planoDestacadoId: null, versao: 1 } }, 'GET /perfis-profissionais': { corpo: [] },
+      'GET /perfil-profissional/previa': erroApi(503, 'Falha fictícia.', 'INDISPONIVEL'),
+      'GET /perfil-profissional/planos': { corpo: [{ id: 'a0000000-0000-4000-8000-000000000001', nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 20000 }] } }, pronta: 'Nome que aparece' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
   { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · sem domínio', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },
     api: { 'GET /consultoria/dominio-de-email': { corpo: { configurado: false, registros: [] } } }, pronta: 'Seu domínio' },

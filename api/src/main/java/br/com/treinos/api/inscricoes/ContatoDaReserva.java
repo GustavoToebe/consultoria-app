@@ -1,8 +1,11 @@
 package br.com.treinos.api.inscricoes;
 
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
+import br.com.treinos.api.push.TipoDePush;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.MuitasRequisicoesException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,10 +30,12 @@ public class ContatoDaReserva {
     private final InscricaoNotaRepository notas;
     private final HistoricoDaInscricao historico;
     private final int novasPorDia;
+    private final ApplicationEventPublisher eventos;
 
     ContatoDaReserva(ContatoDaReservaRepository contatos, InscricaoRepository inscricoes, InscricaoNotaRepository notas,
-                     HistoricoDaInscricao historico,
+                     HistoricoDaInscricao historico, ApplicationEventPublisher eventos,
                      @Value("${treinos.limites.reserva-inscricao-consultoria-dia:50}") int novasPorDia) {
+        this.eventos = eventos;
         this.novasPorDia = novasPorDia;
         this.contatos = contatos;
         this.inscricoes = inscricoes;
@@ -58,6 +63,9 @@ public class ContatoDaReserva {
             nova.qualificar(null, null, null, null, Crm.ORIGEM_DA_RESERVA);
             inscricao = inscricoes.saveAndFlush(nova);
             historico.registrar(inscricao, TipoEvento.CRIADA, null, null, "Reserva pela agenda online", null);
+            // Só o interessado que nasce aqui avisa: quem já está no CRM reservando de novo, não.
+            eventos.publishEvent(new AvisosDeInscricao.Aviso(TenantContext.get(), inscricao.getId(), TipoDePush.INSCRICAO_NOVA,
+                    inscricao.getResponsavelId(), false));
         }
         inscricao.registrarCiencia(ciencia); // só grava em quem ainda não tem
         anotar(inscricao.getId(), nota);

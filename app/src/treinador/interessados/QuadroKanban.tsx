@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ContagensInscricoes, FiltroDaFila, InscricaoResumo, SituacaoInscricao } from '../../api/inscricoesTipos';
 import { etapaDaInscricao, listarInscricoes } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { textoDeTentativas } from '../../dominio/atendimentoDoDia';
 import { instanteRelativo } from '../../dominio/datasRelativas';
+import { textoDoDestaque } from '../../dominio/destaquesDaInscricao';
 import { centavosParaTela, dataParaTela, inteiroComMilhar } from '../../dominio/formatos';
 import {
   destinoDaColuna,
@@ -42,6 +44,7 @@ import { ItemDeLista } from '../../ui/ItemDeLista';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { pedidoDeContato } from './ComoFoi';
 import type { PedidoDaFolha } from './FolhaDaInscricao';
 import { useAbrirWhatsApp } from './useAbrirWhatsApp';
 
@@ -65,9 +68,9 @@ export type FiltrosDoQuadro = Omit<FiltroDaFila, 'situacao' | 'pagina' | 'tamanh
  * no mouse o cartão inteiro depois de 4 px, no toque o toque longo; só com as colunas lado a lado) e o ⋯ do cartão
  * ("Ações de", teclado e leitor de tela) fazem o mesmo; o ⋯ também abre o WhatsApp e a resposta com modelo. O cartão só muda de coluna quando as colunas recarregam depois
  * da resposta: nunca fica num lugar falso. `etapas` (o filtro do endereço, `?etapas=`) limita o quadro a essas colunas,
- * sem "Mostrar encerradas"; quem sai delas some do quadro.
+ * sem "Mostrar aceitas e encerradas"; quem sai delas some do quadro. "Ver aceitos" leva à Lista, no grupo Aceitos.
  */
-export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMudou }: {
+export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMudou, aoVerAceitos }: {
   filtros: FiltrosDoQuadro;
   /** Só estas colunas, na ordem dada; ausente = as etapas abertas (e as encerradas, se pedidas). */
   etapas?: readonly SituacaoInscricao[];
@@ -76,6 +79,7 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
   rodada: number;
   aoAbrir: (id: string, pedido?: PedidoDaFolha) => void;
   aoMudou: () => void;
+  aoVerAceitos: () => void;
 }) {
   const { avisar } = useAviso();
   const [largura, setLargura] = useState(0);
@@ -140,7 +144,8 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
               opcoes={situacoes.map((s) => ({ valor: s, rotulo: contagem(s) === undefined ? rotulo(s) : `${rotulo(s)} · ${inteiroComMilhar(contagem(s)!)}` }))} />
           </View>
         ) : null}
-        {etapas?.length ? null : <CaixaSelecao rotulo="Mostrar encerradas" marcado={encerradas} aoMudar={setEncerradas} />}
+        {etapas?.length ? null : <CaixaSelecao rotulo="Mostrar aceitas e encerradas" marcado={encerradas} aoMudar={setEncerradas} />}
+        <Botao rotulo={contagens ? `Ver aceitos (${inteiroComMilhar(contagens.porSituacao.ACEITA)})` : 'Ver aceitos'} tipo="secundario" aoTocar={aoVerAceitos} />
       </View>
       <Texto variante="pequeno">{ladoALado ? 'Arraste pelo ⋮⋮ ou use o ⋯ do cartão.' : 'Use o ⋯ do cartão para mudar de etapa.'}</Texto>
       <View style={ladoALado ? estilos.colunasLado : estilos.colunasPilha}>
@@ -154,7 +159,7 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
       <Folha visivel={!!mover} titulo={mover ? `Ações de ${mover.nome}` : 'Ações'} aoFechar={() => setMover(null)}>
         {mover ? (
           <View style={estilos.destinos}>
-            <ContatoDoCartao whatsapp={mover.whatsapp} aoFechar={() => setMover(null)}
+            <ContatoDoCartao item={mover} aoFechar={() => setMover(null)} aoPerguntar={() => aoAbrir(mover.id, pedidoDeContato('como_foi'))}
               aoResponder={() => { setMover(null); aoAbrir(mover.id, { tipo: 'responder_modelo' }); }} />
             <DestinosDoCartao situacao={mover.situacao} rotuloDaEtapa={seloDaSituacao(mover.situacao).texto} aoEscolher={(d) => executar(mover, d)} />
           </View>
@@ -165,15 +170,15 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
 }
 
 /** Falar com a pessoa direto do quadro: a conversa no WhatsApp ou a resposta com modelo, já aberta na folha da inscrição. */
-function ContatoDoCartao({ whatsapp, aoFechar, aoResponder }: { whatsapp: string; aoFechar: () => void; aoResponder: () => void }) {
+function ContatoDoCartao({ item, aoFechar, aoPerguntar, aoResponder }: { item: InscricaoResumo; aoFechar: () => void; aoPerguntar: () => void; aoResponder: () => void }) {
   const { pode } = useSessao();
   const abrirWhatsApp = useAbrirWhatsApp();
-  const temNumero = !!linkDoWhatsApp(whatsapp);
+  const temNumero = !!linkDoWhatsApp(item.whatsapp);
   return (
     <View style={estilos.grupo} role="group" aria-label="Contato">
       <Texto variante="rotulo">Contato</Texto>
       <ItemDeLista titulo="Abrir WhatsApp" detalhe={temNumero ? undefined : 'O número não tem DDD válido.'} desabilitado={!temNumero}
-        aoTocar={() => { aoFechar(); abrirWhatsApp(whatsapp); }} />
+        aoTocar={() => { aoFechar(); abrirWhatsApp(item, aoPerguntar); }} />
       {pode('INSCRICAO_ALTERAR') ? <ItemDeLista titulo="Responder com modelo" aoTocar={aoResponder} /> : null}
     </View>
   );
@@ -281,13 +286,14 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
   aoAbrir: () => void;
   aoMover: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
   // Soltar depois de arrastar não pode valer também como clique (abriria a folha da inscrição por cima da mudança).
   const tocar = () => { if (!arraste.arrastouHaPouco()) aoAbrir(); };
-  const hoje = hojeEmBrasilia();
   const retorno = item.proximoRetorno;
   const seloRetorno = retorno ? seloDoRetorno(retorno.data, hoje) : null;
   const esfriando = seloEsfriando(item);
+  const tentativas = estaAberta(item.situacao) ? textoDeTentativas(item.tentativasSemResposta) : null;
   return (
     <ItemArrastavel arraste={arraste} indice={item}>
       {/* `pan-y`: na web por toque, o dedo sobre os cartões ainda rola a página. */}
@@ -302,6 +308,7 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
           <Pressable accessibilityRole="button" accessibilityLabel={`Abrir inscrição de ${item.nome}`} onPress={tocar} style={estilos.abrir}>
             {/* Nome → (a etapa é a coluna) → próximo retorno → responsável; o resto é contexto. Cor só na exceção. */}
             <Texto variante="bloco" numberOfLines={2}>{item.nome}</Texto>
+            {item.profissao ? <Texto variante="pequeno" numberOfLines={1}>{item.profissao}</Texto> : null}
             {esfriando || retorno || item.ciclo > 1 || temDuplicidade(item.duplicidade) ? (
               <View style={estilos.selos}>
                 {esfriando ? <Selo texto={esfriando} tipo="atencao" /> : null}
@@ -310,6 +317,8 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
                 {temDuplicidade(item.duplicidade) ? <Selo texto="Possível duplicidade" tipo="atencao" /> : null}
               </View>
             ) : null}
+            {tentativas ? <Texto variante="pequeno">{tentativas}</Texto> : null}
+            {item.destaques.map((r) => <Texto key={r.perguntaId} variante="pequeno" numberOfLines={1}>{textoDoDestaque(r)}</Texto>)}
             <Texto variante="pequeno">{item.responsavelNome ?? (item.responsavelId ? 'Membro inativo' : 'Sem responsável')} · {instanteRelativo(item.ultimaAtividadeEm)}</Texto>
             {/* A proposta vale mais; sem ela, o plano que a pessoa escolheu na página (ou o texto de "Outro"). */}
             {item.propostaPlanoNome || planoEscolhidoNaPagina(item)

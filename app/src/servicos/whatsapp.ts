@@ -51,6 +51,41 @@ export interface AvisosWhatsAppDoAluno {
   temTelefone: boolean;
 }
 
+export type SituacaoDoAviso = 'PENDENTE' | 'ENVIADO' | 'ENTREGUE' | 'LIDO' | 'FALHOU' | 'CANCELADO';
+
+/** Um aviso do histórico: sem telefone nem texto. `motivo` já vem em frase, só em `CANCELADO` e `FALHOU`. */
+export interface AvisoEnviado {
+  id: string;
+  alunoId: string;
+  alunoNome: string | null;
+  tipo: TipoDeAvisoWhatsApp;
+  situacao: SituacaoDoAviso;
+  motivo: string | null;
+  criadoEm: string;
+  enviadoEm: string | null;
+}
+
+/** `mes`: o mês corrente, sem os filtros; `enviados` inclui os entregues e os lidos. */
+export interface PaginaDeAvisosEnviados {
+  itens: AvisoEnviado[];
+  total: number;
+  mes: { enviados: number; lidos: number; comFalha: number };
+}
+
+export interface FiltroDeAvisosEnviados {
+  situacao?: SituacaoDoAviso;
+  tipo?: TipoDeAvisoWhatsApp;
+  alunoId?: string;
+  de?: string;
+  ate?: string;
+}
+
+export interface AvisosDaFichaDoAluno {
+  /** A escolha do aluno (opt-in): falso também para quem nunca ligou. */
+  ligado: boolean;
+  ultimoAviso: AvisoEnviado | null;
+}
+
 /** Lê a configuração atual da conexão Meta da consultoria (nunca devolve o token). */
 export async function obterConexaoWhatsApp(): Promise<ConexaoWhatsApp> {
   return requisicao<ConexaoWhatsApp>('/whatsapp/conexao');
@@ -97,4 +132,15 @@ export async function atualizarAvisosWhatsAppAluno(receber: boolean): Promise<Av
     metodo: 'PUT',
     corpo: { receber },
   });
+}
+
+/** Histórico dos avisos da consultoria (`WHATSAPP_ALTERAR` e `ALUNO_LER`), do mais novo ao mais antigo; `pagina` a partir de 0. */
+export async function listarAvisosEnviados(filtro: FiltroDeAvisosEnviados, pagina: number, tamanho: number): Promise<PaginaDeAvisosEnviados> {
+  const q = new URLSearchParams({ ...filtro, pagina: String(pagina), tamanho: String(tamanho) });
+  return requisicao<PaginaDeAvisosEnviados>(`/whatsapp/avisos?${q.toString()}`);
+}
+
+/** Avisos ligados ou não pelo aluno e o último aviso, para a ficha (as mesmas permissões do histórico). */
+export async function obterAvisosDaFicha(alunoId: string): Promise<AvisosDaFichaDoAluno> {
+  return requisicao<AvisosDaFichaDoAluno>(`/alunos/${encodeURIComponent(alunoId)}/avisos-pelo-whatsapp`);
 }

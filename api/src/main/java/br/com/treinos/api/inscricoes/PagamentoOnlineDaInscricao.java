@@ -2,6 +2,9 @@ package br.com.treinos.api.inscricoes;
 
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
 import br.com.treinos.api.pagamentos.InscricaoDoPagamento;
+import br.com.treinos.api.push.TipoDePush;
+import br.com.treinos.api.tenant.TenantContext;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,9 +21,12 @@ class PagamentoOnlineDaInscricao implements InscricaoDoPagamento {
     private final InscricaoRepository inscricoes;
     private final HistoricoDaInscricao historico;
 
-    PagamentoOnlineDaInscricao(InscricaoRepository inscricoes, HistoricoDaInscricao historico) {
+    private final ApplicationEventPublisher eventos;
+
+    PagamentoOnlineDaInscricao(InscricaoRepository inscricoes, HistoricoDaInscricao historico, ApplicationEventPublisher eventos) {
         this.inscricoes = inscricoes;
         this.historico = historico;
+        this.eventos = eventos;
     }
 
     @Override
@@ -38,5 +44,9 @@ class PagamentoOnlineDaInscricao implements InscricaoDoPagamento {
         historico.registrar(i, TipoEvento.PAGAMENTO_ONLINE_CONFIRMADO, de, PagamentoInscricao.PAGO_ONLINE.name(),
                 Crm.reais(valorCentavos), null);
         inscricoes.saveAndFlush(i);
+        if (i.getSituacao().aberta()) {
+            eventos.publishEvent(new AvisosDeInscricao.Aviso(TenantContext.get(), inscricaoId, TipoDePush.INSCRICAO_PAGA,
+                    i.getResponsavelId(), false));
+        }
     }
 }

@@ -8,6 +8,7 @@ import type { AlternativaDeExercicio, ConteudoTreino, ExercicioPlano, Receita, R
 import { adicionarAlternativa, alternativasDepoisDaTroca } from '../../dominio/alternativasDoExercicio';
 import { exerciciosForaDaBiblioteca, foraDaBiblioteca, textoDoVinculo, vincularNaBiblioteca } from '../../dominio/adicionarNaBiblioteca';
 import { sessaoTodaSimples } from '../../dominio/abasDasSessoes';
+import { semPerfilDoExercicio } from '../../dominio/perfilDeResistencia';
 import { trocarEmTodasAsSessoes } from '../../dominio/trocarEmTodasAsSessoes';
 import { uidsComProblema } from '../../dominio/caminhos';
 import {
@@ -69,6 +70,7 @@ import { juntarProblemas, problemasDoExercicio, problemasDoGrupo } from '../../t
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useTema } from '../../tema/TemaProvider';
 import { escalar } from '../../dominio/preferencias';
+import { esperandoEscolha } from '../../dominio/cardio';
 import { nomeDaCombinacao } from '../../dominio/metodologia';
 import { descansoSoDoGrupo } from '../../dominio/textoDoGrupo';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
@@ -77,6 +79,7 @@ import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/Arraste
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { ContextoDosBlocosNovos, useBlocosNovos } from './blocosNovos';
 import { cargaPendente } from './cargaDaSerie';
 import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
 import { AvisoDoAquecimento } from './AvisoDoAquecimento';
@@ -115,7 +118,7 @@ import { textoDoErro } from '../../ui/erros';
 import { Tela } from '../../ui/Tela';
 import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
 import { subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
-import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
+import { CartaoDasProximasSemanas } from '../ciclo/CicloNaFicha';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { trilhaDoPlano } from '../plano/trilha';
 
@@ -137,6 +140,8 @@ interface TrocaPendente {
   apagadas: number;
   /** As alternativas saem junto (são do tipo antigo). */
   alternativasApagadas: number;
+  /** O exercício que sai tem perfil de resistência: a troca o apaga. */
+  perdeOPerfil: boolean;
 }
 
 /** "Trocar em todas as sessões" esperando a confirmação; `trocados` e `sessoes` são a prévia da contagem. */
@@ -146,6 +151,8 @@ interface TrocaEmTodas {
   nova: AlternativaDeExercicio;
   trocados: number;
   sessoes: number;
+  /** O exercício que sai tem perfil de resistência: a troca o apaga. */
+  perdeOPerfil: boolean;
 }
 
 const contar = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
@@ -216,6 +223,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   const [servidor, setServidor] = useState<{ resultado: ResultadoValidacao; para: ConteudoTreino } | null>(null);
   // Depois da primeira tentativa de salvar, validar ou publicar, `validarTreino` roda a cada edição: erros por campo e avisos, sem bloquear.
   const [verificando, setVerificando] = useState(false);
+  // Bloco de cardio recém-criado não nasce vermelho; publicar, validar, salvar o modelo ou ir à pendência o faz mostrar o erro.
+  const blocosNovos = useBlocosNovos();
   const [trocaPendente, setTrocaPendente] = useState<TrocaPendente | null>(null);
   const [trocaEmTodas, setTrocaEmTodas] = useState<TrocaEmTodas | null>(null);
   const [folha, setFolha] = useState<FolhaAberta | null>(null);
@@ -225,7 +234,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // No cache da sessão: a troca entre os editores não busca a biblioteca de novo (o seletor a pré-carrega).
   // Na visualização, só para quem pode ler a biblioteca (sem ela, sem grupo muscular nem miniatura).
   const biblioteca = useCarregarDaSessao(leitura && !pode('BIBLIOTECA_LER') ? null : CHAVE_DOS_EXERCICIOS, () => listarExercicios());
-  const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
+  const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, videoProprio: x.videoProprio, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
   // O grupo muscular da biblioteca, para o Resumo da sessão e o da semana (a mesma regra, `resumoDoTreino`).
   const grupoMuscularDe = (e: ExercicioPlano) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null);
 
@@ -296,14 +305,15 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   const errosDoPlano = juntarProblemas(validacaoSempre?.erros ?? [], errosDoServidor);
   // Semanas com erro (o ícone na aba, sempre, como o botão): pelo caminho `semanas[w].…`, da validação local e do servidor.
   const semanasComErro = new Set(errosDoPlano.map((p) => semanaDoCaminho(p.caminho)).filter((w): w is number => w !== null));
-  // A carga ainda vazia é pendência (selo âmbar "Falta a carga" no exercício), não borda vermelha nem ponto na sessão.
-  const comErro = uidsComProblema(c, errosVivos.filter((p) => !cargaPendente(c, p.caminho)).map((p) => p.caminho));
+  // A carga ainda vazia é pendência (selo âmbar "Falta a carga" no exercício), não borda vermelha nem ponto na sessão; o bloco de
+  // cardio recém-criado que só espera a escolha, também não.
+  const comErro = uidsComProblema(c, errosVivos.filter((p) => !cargaPendente(c, p.caminho) && !esperandoEscolha(c, p.caminho, blocosNovos.novos)).map((p) => p.caminho));
   // O "Validar", o "Salvar rascunho", o "Publicar" e o "Salvar modelo" ligam a validação local antes de agir; nenhum é travado por ela.
   const comVerificacao = {
     ...editorDoPlano,
-    salvar: () => { setVerificando(true); return editorDoPlano.salvar(); },
-    validar: () => { setVerificando(true); return editorDoPlano.validar(); },
-    publicar: (...args: Parameters<typeof editorDoPlano.publicar>) => { setVerificando(true); return editorDoPlano.publicar(...args); },
+    salvar: () => { setVerificando(true); if (modelo) blocosNovos.conferir(); return editorDoPlano.salvar(); },
+    validar: () => { setVerificando(true); blocosNovos.conferir(); return editorDoPlano.validar(); },
+    publicar: (...args: Parameters<typeof editorDoPlano.publicar>) => { setVerificando(true); blocosNovos.conferir(); return editorDoPlano.publicar(...args); },
   };
   const indiceSelecionado = Math.max(0, c.sessoes.findIndex((x) => x.uid === selecionadaUid));
   const sessaoAtual = c.sessoes[indiceSelecionado] ?? null;
@@ -379,6 +389,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   /** "Ir à primeira pendência": campo da configuração abre o cartão dela; o resto segue o "ir ao primeiro". */
   const irAPendencia = (pendencia: PrimeiraPendencia, uids: string[]) => {
     setVerificando(true);
+    blocosNovos.conferir();
     if (pendencia.sessaoUid === null) { abrirConfiguracao(pendencia.caminho); return; }
     if (pendencia.semana !== null) setSemanaEscolhida(pendencia.semana);
     irAoPrimeiro(uids, pendencia.caminho);
@@ -577,7 +588,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       // A prévia da contagem sai da própria regra; ao confirmar ela roda de novo sobre o conteúdo daquela hora.
       const { trocados } = trocarEmTodasAsSessoes(cheio, e.exercicioId, nova);
       const sessoes = todasAsSessoes(cheio).filter((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId)).length;
-      setTrocaEmTodas({ principalId: e.exercicioId, principalNome: e.nome || 'o exercício', nova, trocados, sessoes });
+      const perdeOPerfil = todasAsSessoes(cheio).some((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId && semPerfilDoExercicio(x) !== x));
+      setTrocaEmTodas({ principalId: e.exercicioId, principalNome: e.nome || 'o exercício', nova, trocados, sessoes, perdeOPerfil });
     },
     aoAdicionarNaBiblioteca: podeAdicionar && foraDaBiblioteca(e) ? () => setFolha({ tipo: 'adicionarBiblioteca', exercicios: [e] }) : undefined,
   });
@@ -633,7 +645,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
     <>
       {leitura ? null : <ProblemasDoPlano editor={editorDoPlano} problemas={problemas ?? validacaoLocal} aoProblemas={fecharVerificacao}
         // Campo da raiz (título, objetivo, orientações): mora na Configuração do plano, que abre e foca o campo.
-        aoIrAoPrimeiro={(uids, caminho) => (caminho && !/^(sessoes|semanas)/.test(caminho) ? abrirConfiguracao(caminho) : irAoPrimeiro(uids, caminho))} />}
+        aoIrAoPrimeiro={(uids, caminho) => { blocosNovos.conferir(); return caminho && !/^(sessoes|semanas)/.test(caminho) ? abrirConfiguracao(caminho) : irAoPrimeiro(uids, caminho); }} />}
       {leitura ? null : <AvisoDoAquecimento series={todasAsSessoes(cheio).flatMap((s) => s.exercicios.flatMap((e) => e.series))} config={config}
         aoLimpar={() => {
           const rotulo = 'Aquecimentos ajustados.';
@@ -644,7 +656,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       {/* O aviso do modelo mora no subtítulo do cabeçalho (SERIE-ABERTA 0.1). */}
       {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}
       {modelo ? null : <FaixaDoPlanoDoAluno tipo="treino" alunoId={estado.plano.alunoId} semFrase />}
-      {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
+      {modelo ? null : <CartaoDasProximasSemanas alunoId={estado.plano.alunoId} />}
       {modelo && !leitura ? <SobreOModeloDoEditor editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {leitura?.antes}
       <View nativeID={ID_DA_CONFIGURACAO}>
@@ -894,7 +906,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
 
       {leitura ? null : <>
       <FolhasDoTreino folha={folha} abrir={setFolha} fechar={() => setFolha(null)} conteudo={c} config={config} modelo={modelo} unica={unica}
-        planoId={id} salvar={editor.salvar} comDesfazer={comDesfazer} comDesfazerNoAviso={comDesfazerNoAviso} abrirGrupo={abrirGrupo} />
+        planoId={id} salvar={editor.salvar} comDesfazer={comDesfazer} comDesfazerNoAviso={comDesfazerNoAviso} abrirGrupo={abrirGrupo}
+        medidasDoCardio={(exercicioId) => (exercicioId ? demonstracoes.get(exercicioId)?.medidasDeCardio ?? null : null)} />
       {trazendo ? (
         <FolhaTrazerTreino
           conteudo={c}
@@ -945,26 +958,32 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           const base = { ...atual, ...d.campos, observacao: atual.observacao || observacaoDaMontagem(escolhidos[0]) };
           // A alternativa igual ao novo principal sai; de ou para cardio saem todas (outro tipo; a API recusaria).
           const novo = alternativasDepoisDaTroca(d.modalidade === atual.modalidade ? base : comModalidade(base, d.modalidade), atual.modalidade);
+          // A troca tira o perfil de resistência: avisa na hora, com "Desfazer".
+          const perdeOPerfil = semPerfilDoExercicio(atual) !== atual;
           // De ou para cardio as séries não servem mais: pergunta antes de apagar.
           if (trocaApagaSeries(atual, d.modalidade)) {
-            setTrocaPendente({ sessaoUid: sessao.uid, exercicioUid: atual.uid, novo, apagadas: atual.series.length, alternativasApagadas: atual.alternativas?.length ?? 0 });
+            setTrocaPendente({ sessaoUid: sessao.uid, exercicioUid: atual.uid, novo, apagadas: atual.series.length, alternativasApagadas: atual.alternativas?.length ?? 0, perdeOPerfil });
             return;
           }
-          mudarExercicios(si, (lista) => substituir(lista, ei, novo));
+          if (perdeOPerfil) comDesfazerNoAviso(`Exercício trocado por “${novo.nome || 'sem nome'}”; o perfil de resistência saiu.`, (a) => trocarExercicioPorUid(a, sessao.uid, atual.uid, novo));
+          else mudarExercicios(si, (lista) => substituir(lista, ei, novo));
         }}
       />
       {trocaPendente ? (
         <PainelConfirmacao
           visivel
           titulo="Trocar o exercício apaga as séries?"
-          mensagem={`O novo exercício ${trocaPendente.novo.modalidade === 'CARDIO' ? 'é de cardio' : 'não é de cardio'}, e a prescrição de cardio é outra. ${trocaPendente.apagadas === 1 ? 'A série atual será apagada' : `As ${trocaPendente.apagadas} séries atuais serão apagadas`}${trocaPendente.alternativasApagadas ? `, e ${trocaPendente.alternativasApagadas === 1 ? 'a alternativa de troca também' : `as ${trocaPendente.alternativasApagadas} alternativas de troca também`}` : ''}. Dá para desfazer logo depois.`}
+          mensagem={`O novo exercício ${trocaPendente.novo.modalidade === 'CARDIO' ? 'é de cardio' : 'não é de cardio'}, e a prescrição de cardio é outra. ${trocaPendente.apagadas === 1 ? 'A série atual será apagada' : `As ${trocaPendente.apagadas} séries atuais serão apagadas`}${trocaPendente.alternativasApagadas ? `, e ${trocaPendente.alternativasApagadas === 1 ? 'a alternativa de troca também' : `as ${trocaPendente.alternativasApagadas} alternativas de troca também`}` : ''}.${trocaPendente.perdeOPerfil ? ' O perfil de resistência também sai.' : ''} Dá para desfazer logo depois.`}
           rotuloConfirmar="Apagar séries e trocar"
           perigo
           aoCancelar={() => setTrocaPendente(null)}
           aoConfirmar={() => {
             const t = trocaPendente;
             setTrocaPendente(null);
-            comDesfazer(`Exercício trocado por “${t.novo.nome || 'sem nome'}”; séries apagadas.`, (a) => trocarExercicioPorUid(a, t.sessaoUid, t.exercicioUid, t.novo));
+            const aplicar = (a: ConteudoTreino) => trocarExercicioPorUid(a, t.sessaoUid, t.exercicioUid, t.novo);
+            const rotulo = `Exercício trocado por “${t.novo.nome || 'sem nome'}”; séries apagadas`;
+            if (t.perdeOPerfil) comDesfazerNoAviso(`${rotulo} e o perfil de resistência saiu.`, aplicar);
+            else comDesfazer(`${rotulo}.`, aplicar);
           }}
         />
       ) : null}
@@ -986,14 +1005,16 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
         <PainelConfirmacao
           visivel
           titulo={`Trocar em todas as sessões ${modelo ? 'deste modelo' : 'deste plano'}?`}
-          mensagem={`“${trocaEmTodas.principalNome}” vira “${trocaEmTodas.nova.nome}” em ${contar(trocaEmTodas.trocados, 'exercício', 'exercícios')} (${contar(trocaEmTodas.sessoes, 'sessão', 'sessões')}). Onde “${trocaEmTodas.nova.nome}” era alternativa, “${trocaEmTodas.principalNome}” fica no lugar dela. As séries não mudam. ${modelo ? '' : 'Muda só o rascunho: o aluno vê depois de publicar. '}Dá para desfazer logo depois.`}
+          mensagem={`“${trocaEmTodas.principalNome}” vira “${trocaEmTodas.nova.nome}” em ${contar(trocaEmTodas.trocados, 'exercício', 'exercícios')} (${contar(trocaEmTodas.sessoes, 'sessão', 'sessões')}). Onde “${trocaEmTodas.nova.nome}” era alternativa, “${trocaEmTodas.principalNome}” fica no lugar dela. As séries não mudam. ${trocaEmTodas.perdeOPerfil ? 'O perfil de resistência desses exercícios sai. ' : ''}${modelo ? '' : 'Muda só o rascunho: o aluno vê depois de publicar. '}Dá para desfazer logo depois.`}
           rotuloConfirmar="Trocar em todas as sessões"
           aoCancelar={() => setTrocaEmTodas(null)}
           aoConfirmar={() => {
             const t = trocaEmTodas;
             setTrocaEmTodas(null);
             // Em todas as semanas: direto no plano inteiro, fora da vista da semana.
-            editorDoPlano.alterarConteudo((a) => trocarEmTodasAsSessoes(a, t.principalId, t.nova).conteudo, { rotulo: `“${t.principalNome}” trocado por “${t.nova.nome}” em todas as sessões.` });
+            const rotulo = `“${t.principalNome}” trocado por “${t.nova.nome}” em todas as sessões${t.perdeOPerfil ? '; o perfil de resistência saiu' : ''}.`;
+            editorDoPlano.alterarConteudo((a) => trocarEmTodasAsSessoes(a, t.principalId, t.nova).conteudo, { rotulo });
+            if (t.perdeOPerfil) avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editorDoPlano.desfazer(rotulo) });
           }}
         />
       ) : null}
@@ -1026,7 +1047,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
         cabecalho={{ ...(modelo ? { ...doModelo, aoLadoDoTitulo: undefined } : doAluno), descricao: leitura.descricao }}
         visibilidade={modelo ? undefined : visibilidadeDoEstado(estado)}
         previa={modelo ? previaDoModelo : () => ({ tipo: 'treino', estado: { ...estado, conteudo: cheio } })}
-        pdf={modelo ? undefined : { versao: p.versaoPublicada, gerar: () => gerarPdfDoPlano('treino', p, cheio, undefined, unidade) }}
+        pdf={modelo ? undefined : { versao: p.versaoPublicada, gerar: async () => { await gerarPdfDoPlano('treino', p, cheio, undefined, unidade); } }}
         editar={leitura.editar}>
         {corpo}
       </TelaDaVisualizacao>
@@ -1034,10 +1055,12 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   }
   // Modelo: a tela própria (10/12: o cabeçalho com as ações rola com a página; só as colunas grudam). Plano do aluno: a área
   // de conteúdo da moldura (11/12), que tem o cabeçalho, o seletor da pasta e o cartão da atualização e não desmonta na troca.
-  return modelo ? (
-    <TelaDoEditor colunas tresDesde="larga" cabecalhoRola cabecalho={cabecalho} barra={cabecalhoUnico ? null : topoDoModelo(false)}>{corpo}</TelaDoEditor>
-  ) : (
-    <ConteudoDaMoldura colunas tresDesde="larga">{topoDoAluno}{corpo}</ConteudoDaMoldura>
+  return (
+    <ContextoDosBlocosNovos value={blocosNovos}>
+      {modelo
+        ? <TelaDoEditor colunas tresDesde="larga" cabecalhoRola cabecalho={cabecalho} barra={cabecalhoUnico ? null : topoDoModelo(false)}>{corpo}</TelaDoEditor>
+        : <ConteudoDaMoldura colunas tresDesde="larga">{topoDoAluno}{corpo}</ConteudoDaMoldura>}
+    </ContextoDosBlocosNovos>
   );
 }
 

@@ -1,6 +1,6 @@
 # Google Agenda: outras agendas, só leitura
 
-Situação: Em andamento (servidor e telas prontos no branch; faltam a revisão de segurança e os textos de privacidade) · Onde: branch `agenda-outras`, empilhada em `agenda-google-barra` · Atualizado: 30/12/2026
+Situação: Em andamento (servidor e telas prontos no branch; faltam a revisão de segurança e os textos de privacidade) · Onde: branch `agenda-outras`, com a `main` de 31/12 (migration V615) · Atualizado: 31/12/2026
 
 ## Objetivo
 Quem liga "Ver meus outros compromissos" vê na Agenda os eventos das agendas do Google que são dele, sem mudar nada nelas e sem
@@ -20,7 +20,7 @@ ninguém mais ver. Depende de `google-agenda.md`.
 | D9 | Na Agenda | Fora da busca, da contagem do Ano, do horário livre sugerido e do Início | Claude, a confirmar |
 
 ## Passos
-- [ ] 1. Servidor (V690 provisória, rotas, testes com Google de mentira) — commit/run: —
+- [ ] 1. Servidor (V615, rotas, testes com Google de mentira) — commit/run: —
 - [x] 2. Telas (tela Google Agenda e Agenda), contrato em `api/tipos.ts` e `api/rotas.ts`, jest e e2e `google-outras-agendas` — commit/run: —
 - [x] 2b. Ajuda: o artigo "Google Agenda" explica a opção e diz que ela pode não estar disponível (`conteudo.ts` e o gerado `ajuda-do-assistente.json`); os PDFs dos guias saem no lote e os textos de privacidade ficam no passo 3 — commit/run: —
 - [ ] 3. Aviso de privacidade e site (outra frente), antes de ligar para alguém de fora — commit/run: —

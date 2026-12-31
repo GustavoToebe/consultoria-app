@@ -2,6 +2,8 @@
 
 Situação: Em andamento · Onde: branch `front/chips-prescricao-no-envio` (worktree `chips-prescricao`) · Atualizado: 15/12/2026
 
+> **Substituído em 29/12** por [prescricao-no-envio-22-12.md](prescricao-no-envio-22-12.md) (P11 a P19): os atalhos saíram do painel. O chip continua: agora é o próprio seletor de sessões do editor, um dia por vez. O módulo dos chips compactos (D7) foi removido.
+
 ## Objetivo
 Os atalhos do painel "Prescrição no envio" (revisão da atualização) deixam de ser texto solto ("Seg", "R1") e passam a usar o
 mesmo chip das abas de sessão do editor de treino: ícone, nome, dia ou horário e o contador na caixinha. O chip do bloco

@@ -174,6 +174,16 @@ export function fecharBancoContaDesktop(limparArquivos = false): Promise<void> {
   return invocarComandoDesktop<void>('banco_fechar_conta', { limparArquivos });
 }
 
+export interface ContaDoBancoDesktop {
+  consultoriaId: string;
+  usuarioId: string;
+}
+
+/** Apaga arquivos, backups e chave da conta, esteja o banco aberto ou não. */
+export function apagarBancoContaDesktop({ consultoriaId, usuarioId }: ContaDoBancoDesktop): Promise<void> {
+  return invocarComandoDesktop<void>('banco_apagar_conta', { consultoriaId, usuarioId });
+}
+
 /** Salva um rascunho cifrado e, opcionalmente, enfileira a sincronização na mesma transação SQLite. */
 export function salvarRascunhoDesktop(
   entrada: EntradaSalvarRascunhoDesktop,

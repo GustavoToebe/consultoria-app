@@ -33,22 +33,31 @@ public record WhatsAppProperties(boolean habilitado, String chaves, String chave
         envioAgendado = envioAgendado == null || envioAgendado;
         timeoutSegundos = timeoutSegundos == null || timeoutSegundos < 1 ? 5 : timeoutSegundos;
         if (habilitado) {
-            exigirCompleta(chaves, chaveAtiva, metaAppSecret, metaVerifyToken);
-            exigirHttps(metaUrl);
+            exigirCifra(chaves, chaveAtiva);
+            exigirAplicativo(metaAppSecret, metaVerifyToken, metaUrl);
         }
     }
 
+    /** O que vale para todo recurso que fala com o aplicativo da Meta (avisos e conversas): app secret, verify token e https. */
+    public void exigirAplicativoDaMeta() {
+        exigirAplicativo(metaAppSecret, metaVerifyToken, metaUrl);
+    }
+
     /** Ligado sem alguma das variáveis secretas a API não sobe (a mensagem só diz o nome, nunca um valor). */
-    private static void exigirCompleta(String chaves, String chaveAtiva, String appSecret, String verifyToken) {
+    private static void exigirCifra(String chaves, String chaveAtiva) {
         if (chaves.isBlank() || chaveAtiva.isBlank()) {
             throw new IllegalStateException("O WhatsApp está ligado, mas faltam TREINOS_WHATSAPP_CHAVES e TREINOS_WHATSAPP_CHAVE_ATIVA.");
         }
+    }
+
+    private static void exigirAplicativo(String appSecret, String verifyToken, String url) {
         if (appSecret.isBlank()) {
             throw new IllegalStateException("O WhatsApp está ligado, mas falta TREINOS_WHATSAPP_META_APP_SECRET.");
         }
         if (verifyToken.isBlank()) {
             throw new IllegalStateException("O WhatsApp está ligado, mas falta TREINOS_WHATSAPP_META_VERIFY_TOKEN.");
         }
+        exigirHttps(url);
     }
 
     /** O token de acesso vai nesse endereço: só https (servidor de mentira local dos testes é a exceção). */

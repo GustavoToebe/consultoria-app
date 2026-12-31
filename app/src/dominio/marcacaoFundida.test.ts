@@ -38,7 +38,7 @@ describe('aviso de "Sair" com marcação da dieta', () => {
   it('conta os dias LOCAL ou FALHOU; enviado não conta', () => {
     expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho(fila([{ situacao: 'ENVIADO', data: '2026-12-17' }])))).toBeNull();
     expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho(fila([{ situacao: 'LOCAL', data: '2026-12-18' }])))).toBe(
-      'Você tem marcação da dieta de 1 dia ainda não enviada. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
+      'Você tem marcação da dieta de 1 dia ainda não enviada. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
     expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho(fila([{ situacao: 'LOCAL', data: '2026-12-18' }, { situacao: 'FALHOU', data: '2026-12-17' }])))).toContain('marcação da dieta de 2 dias');
   });

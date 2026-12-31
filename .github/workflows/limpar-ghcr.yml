@@ -2,7 +2,7 @@ name: Limpar imagens antigas (GHCR)
 
 # Sessão 22: as imagens publicadas a cada deploy (consultoria-api, consultoria-web) ficam para sempre no GHCR e gastam o espaço dos Packages.
 # Esta rotina semanal apaga as MAIS ANTIGAS e deixa as 20 versões com tag mais recentes de cada pacote. Regras no topo de
-# .github/scripts/limpar-ghcr.sh (nunca apaga tag que não seja de commit nem versão sem tag; a VPS só usa a release atual e a anterior,
+# .github/scripts/limpar-ghcr.sh (só apaga etiqueta de commit ou `arvore-*` de pull request, e nunca versão sem tag; a VPS só usa a release atual e a anterior,
 # ambas entre as últimas publicadas, e o rollback.sh baixa a anterior pela tag).
 #
 # MODO: o padrão é SIMULAÇÃO (só lista no log o que seria apagado). Para apagar de verdade:
@@ -22,6 +22,12 @@ on:
     paths:
       - '.github/workflows/limpar-ghcr.yml'
       - '.github/scripts/limpar-ghcr*.sh'
+  # Depois de cada publicação: as montagens `arvore-*` de antes do merge já serviram (ou nunca vão servir).
+  # Nunca no instante do merge: a publicação ainda vai buscar a imagem.
+  workflow_run:
+    workflows: ['Testar e publicar']
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -33,6 +39,7 @@ concurrency:
 jobs:
   limpar:
     name: limpar - ghcr
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -46,9 +53,12 @@ jobs:
         env:
           # Num pull request o script vem do próprio PR: nunca recebe o token que apaga pacotes.
           GH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.GHCR_LIMPEZA_TOKEN || github.token }}
-          DONO: ${{ github.repository_owner }}
+          DONO: ${{ vars.REGISTRO_IMAGENS || 'ghcr.io/gustavotoebe' }}
           PACOTES: consultoria-api consultoria-web
           MANTER: '20'
-          # Só apaga em disparo manual com "apagar" marcado ou na rotina semanal com a variável GHCR_LIMPEZA_APAGAR=true.
-          APAGAR: ${{ ((github.event_name == 'workflow_dispatch' && inputs.apagar) || (github.event_name == 'schedule' && vars.GHCR_LIMPEZA_APAGAR == 'true')) && 'true' || 'false' }}
-        run: bash .github/scripts/limpar-ghcr.sh
+          PUBLICADO_EM: ${{ github.event.workflow_run.head_commit.timestamp }}
+          # Só apaga em disparo manual com "apagar" marcado, ou (semanal e pós-publicação) com a variável GHCR_LIMPEZA_APAGAR=true.
+          APAGAR: ${{ ((github.event_name == 'workflow_dispatch' && inputs.apagar) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.GHCR_LIMPEZA_APAGAR == 'true')) && 'true' || 'false' }}
+        run: |
+          if [ -n "$PUBLICADO_EM" ]; then ARVORE_ANTES="$(date -d "$PUBLICADO_EM" +%s)"; export ARVORE_ANTES; fi
+          bash .github/scripts/limpar-ghcr.sh

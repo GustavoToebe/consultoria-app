@@ -1,10 +1,10 @@
 package br.com.treinos.api.alunos;
 
-import br.com.plataforma.comum.auth.Autenticador;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.alunos.dto.AlunoDtos.EmailDeAcessoAlteradoResponse;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.AcessoRetirado;
 import br.com.treinos.api.auth.CodigoLoginEmailRepositorio;
 import br.com.treinos.api.auth.RegrasSenha;
 import br.com.treinos.api.auth.Usuario;
@@ -35,7 +35,7 @@ public class AcessoDoAlunoService {
     private final UsuarioRepository usuarios;
     private final AlunoService alunoService;
     private final PasswordEncoder passwordEncoder;
-    private final Autenticador autenticador;
+    private final AcessoRetirado acessoRetirado;
     private final br.com.treinos.api.push.PushService push;
     private final Auditoria auditoria;
     private final AvisoDeTrocaDeEmailDeAcesso aviso;
@@ -44,7 +44,7 @@ public class AcessoDoAlunoService {
     private final CodigoLoginEmailRepositorio codigosDeLogin;
 
     public AcessoDoAlunoService(AlunoRepository alunos, UsuarioRepository usuarios, AlunoService alunoService,
-                                PasswordEncoder passwordEncoder, Autenticador autenticador, br.com.treinos.api.push.PushService push,
+                                PasswordEncoder passwordEncoder, AcessoRetirado acessoRetirado, br.com.treinos.api.push.PushService push,
                                 Auditoria auditoria, AvisoDeTrocaDeEmailDeAcesso aviso,
                                 PlatformTransactionManager transacoes, PagamentosDoAluno pagamentos,
                                 CodigoLoginEmailRepositorio codigosDeLogin) {
@@ -57,7 +57,7 @@ public class AcessoDoAlunoService {
         this.usuarios = usuarios;
         this.alunoService = alunoService;
         this.passwordEncoder = passwordEncoder;
-        this.autenticador = autenticador;
+        this.acessoRetirado = acessoRetirado;
         this.push = push;
     }
 
@@ -279,7 +279,7 @@ public class AcessoDoAlunoService {
     private void encerrarAcesso(Usuario usuario) {
         codigosDeLogin.apagarDoUsuario(usuario.getId()); // trocou o e-mail de login ou desativou: código pendente não vale mais
         push.apagarDoUsuario(usuario.getConsultoriaId(), usuario.getId());
-        autenticador.encerrarSessoes(usuario.getId().toString());
+        acessoRetirado.encerrarSessoes(usuario);
     }
 
     private void criarUsuario(Aluno aluno, String email, String hash) {
@@ -318,7 +318,7 @@ public class AcessoDoAlunoService {
         }
         // Por último: a revogação das sessões não volta atrás se algo depois falhar. O push do aparelho antigo cai junto.
         push.apagarDoUsuario(usuario.getConsultoriaId(), usuarioId);
-        autenticador.encerrarSessoes(usuarioId.toString());
+        acessoRetirado.encerrarSessoes(usuario);
     }
 
     private static ConflictException emailEmUso() {

@@ -3,6 +3,7 @@ package br.com.treinos.api.profissionais;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.auth.VerificacaoHumana;
+import br.com.treinos.api.comunidade.JpegDoMural;
 import br.com.treinos.api.fotos.RespostaDeFoto;
 import br.com.treinos.api.inscricoes.InscricaoService;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.InteresseRecebido;
@@ -42,7 +43,7 @@ public class ProfissionaisPublicosController {
     static final int TAMANHO = 24;
     static final String RECEBIDO = "Recebemos seu contato. A equipe vai falar com você pelo WhatsApp.";
 
-    private final ProfissionaisBusca busca;
+    private final ProfissionaisBusca perfisVisiveis;
     private final PerfilProfissionalService perfis;
     private final InscricaoService inscricoes;
     private final LimiteTentativas limite;
@@ -50,7 +51,7 @@ public class ProfissionaisPublicosController {
 
     public ProfissionaisPublicosController(ProfissionaisBusca busca, PerfilProfissionalService perfis, InscricaoService inscricoes,
                                            LimiteTentativas limite, VerificacaoHumana verificacao) {
-        this.busca = busca;
+        this.perfisVisiveis = busca;
         this.perfis = perfis;
         this.inscricoes = inscricoes;
         this.limite = limite;
@@ -65,11 +66,13 @@ public class ProfissionaisPublicosController {
                                         @RequestParam(required = false) String especialidade,
                                         @RequestParam(defaultValue = "false") boolean comPreco,
                                         @RequestParam(required = false) Long precoAte,
+                                        @RequestParam(required = false) String busca,
                                         @RequestParam(defaultValue = "0") int pagina, HttpServletRequest http) {
         limite.marketplace(http.getRemoteAddr());
         int pag = Math.max(0, Math.min(pagina, 1_000_000));
-        var resultado = busca.buscar(new ProfissionaisBusca.Filtro(online, presencial, Buscas.opcional(uf), Buscas.opcional(cidade),
-                Buscas.opcional(especialidade), comPreco, precoAte == null || precoAte < 1 ? null : precoAte), FaixaDeData.hoje(), pag, TAMANHO);
+        var resultado = perfisVisiveis.buscar(new ProfissionaisBusca.Filtro(online, presencial, Buscas.opcional(uf), Buscas.opcional(cidade),
+                Buscas.opcional(especialidade), comPreco, precoAte == null || precoAte < 1 ? null : precoAte,
+                Buscas.opcional(busca)), FaixaDeData.hoje(), pag, TAMANHO);
         return new ProfissionaisResponse(resultado.profissionais(), resultado.total(), pag, TAMANHO);
     }
 
@@ -83,10 +86,22 @@ public class ProfissionaisPublicosController {
 
     @PreAuthorize("permitAll()")
     @GetMapping("/{codigo}/foto")
-    public ResponseEntity<byte[]> foto(@PathVariable String codigo, HttpServletRequest http) {
+    public ResponseEntity<byte[]> foto(@PathVariable String codigo, @RequestParam(required = false) Integer largura,
+                                       HttpServletRequest http) {
         limite.lojaFoto(http.getRemoteAddr());
         var alvo = alvo(codigo);
-        return RespostaDeFoto.de(TenantContext.executarComo(alvo.consultoriaId(), () -> perfis.foto(alvo.perfilId())));
+        return RespostaDeFoto.de(JpegDoMural.naLargura(largura,
+                () -> TenantContext.executarComo(alvo.consultoriaId(), () -> perfis.foto(alvo.perfilId()))));
+    }
+
+    @PreAuthorize("permitAll()")
+    @GetMapping("/{codigo}/capa")
+    public ResponseEntity<byte[]> capa(@PathVariable String codigo, @RequestParam(required = false) Integer largura,
+                                       HttpServletRequest http) {
+        limite.lojaFoto(http.getRemoteAddr());
+        var alvo = alvo(codigo);
+        return RespostaDeFoto.de(JpegDoMural.naLargura(largura,
+                () -> TenantContext.executarComo(alvo.consultoriaId(), () -> perfis.capa(alvo.perfilId()))));
     }
 
     /**
@@ -119,6 +134,6 @@ public class ProfissionaisPublicosController {
     }
 
     private ProfissionaisBusca.Alvo alvo(String codigo) {
-        return busca.visivel(codigo).orElseThrow(() -> new NaoEncontradoException("Página não encontrada."));
+        return perfisVisiveis.visivel(codigo).orElseThrow(() -> new NaoEncontradoException("Página não encontrada."));
     }
 }

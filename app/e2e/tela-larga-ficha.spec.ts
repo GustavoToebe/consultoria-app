@@ -402,7 +402,7 @@ for (const largura of [2560, 3440]) {
       for (const t of ['Plano contratado', 'Histórico de lesões', 'Anamnese', 'Objetivo e observações']) await expect(page.getByRole('heading', { name: t, exact: true })).toHaveCount(0);
       let aba = { esquerda: 0, direita: 0 };
       await assentado(async () => {
-        const colunas = await Promise.all([['Identificação', 'Contato e endereço', 'Redes sociais'], ['Configuração do acompanhamento'], ['Acesso ao app']]
+        const colunas = await Promise.all([['Identificação', 'Contato e endereço'], ['Configuração do acompanhamento', 'Redes sociais'], ['Acesso ao app']]
           .map((c) => Promise.all(c.map((t) => caixaDe(cartaoCom(page, t))))));
         const titulo = await caixaDe(page.getByText('Dados do aluno', { exact: true }));
         const menu = await caixaDe(page.getByRole('button', { name: 'Mais ações do aluno' }));

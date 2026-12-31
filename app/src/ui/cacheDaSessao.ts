@@ -158,8 +158,8 @@ export function preCarregar(chave: string, buscar: () => Promise<unknown>, valid
  * puro, sem ler nem gravar (o cartão que o app do aluno também usa: o cache só limpa ao sair do treinador). `recarregar`
  * vai sempre à rede.
  */
-export function useCarregarDaSessao<T>(chave: string | null, buscar: (chave: string) => Promise<T>, { ler = true, validade = VALIDADE_COMUM, usar = true } = {}) {
-  const carga = useCarregar(chave, (c) => (!usar ? buscar(c) : ler ? buscarDaSessao(c, () => buscar(c), validade) : buscarNaRede(c, () => buscar(c))));
+export function useCarregarDaSessao<T>(chave: string | null, buscar: (chave: string) => Promise<T>, { ler = true, validade = VALIDADE_COMUM, usar = true, aoVoltar = false } = {}) {
+  const carga = useCarregar(chave, (c) => (!usar ? buscar(c) : ler ? buscarDaSessao(c, () => buscar(c), validade) : buscarNaRede(c, () => buscar(c))), { aoVoltar });
   const v = useVersaoDaSessao();
   const guardado = usar && ler && chave !== null ? lerNaVersao<T>(chave, v) : undefined;
   // Estável como o do `useCarregar` (há quem o ponha nas dependências de um efeito).

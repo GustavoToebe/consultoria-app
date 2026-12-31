@@ -4,6 +4,8 @@ import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.CorpoExcedidoException;
 import br.com.plataforma.comum.web.ForbiddenException;
 import br.com.plataforma.comum.web.UnauthorizedException;
+import br.com.treinos.api.conversas.ConversasProperties;
+import br.com.treinos.api.conversas.EventosDaContaDaMeta;
 import br.com.treinos.api.whatsapp.WhatsAppRepositorio.Achado;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +21,8 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * O webhook da Meta. O app secret e o verify token vêm da configuração (nunca de resposta, log ou erro). O {@code POST} só é
+ * O webhook da Meta, um só para os avisos e para as conversas (é o mesmo aplicativo): responde se qualquer um dos dois estiver
+ * ligado e cada parte só trata o que é dela ({@code statuses} dos avisos; {@code account_update} das conversas). O app secret e o verify token vêm da configuração (nunca de resposta, log ou erro). O {@code POST} só é
  * interpretado depois de a assinatura {@code X-Hub-Signature-256} (HMAC-SHA256 do corpo cru com o app secret) bater, em tempo
  * constante; assinatura ausente, malformada ou errada é 401 sem gravar nada. Cada {@code status} atualiza a linha da fila pelo id
  * da mensagem na Meta, só para frente e só situação e data; id desconhecido é ignorado (a mensagem recebida do aluno também: o
@@ -29,8 +32,8 @@ import java.util.regex.Pattern;
 @Service
 public class WhatsAppWebhookService {
 
-    /** Teto do corpo (a Meta manda poucos KiB; mais que isso não é dela). */
-    public static final int MAXIMO_DO_CORPO = 64 * 1024;
+    /** Teto do corpo: a Meta agrupa avisos num só envio, de até 3 MB. */
+    public static final int MAXIMO_DO_CORPO = 3 * 1024 * 1024;
 
     private static final String PREFIXO_DA_ASSINATURA = "sha256=";
     private static final Pattern DESAFIO = Pattern.compile("^[A-Za-z0-9_-]{1,200}$");
@@ -39,11 +42,23 @@ public class WhatsAppWebhookService {
     private final WhatsAppProperties propriedades;
     private final WhatsAppRepositorio fila;
     private final JsonMapper json;
+    private final ConversasProperties conversas;
+    private final EventosDaContaDaMeta contaDaMeta;
 
-    WhatsAppWebhookService(WhatsAppProperties propriedades, WhatsAppRepositorio fila, JsonMapper json) {
+    WhatsAppWebhookService(WhatsAppProperties propriedades, WhatsAppRepositorio fila, JsonMapper json,
+                           ConversasProperties conversas, EventosDaContaDaMeta contaDaMeta) {
         this.propriedades = propriedades;
         this.fila = fila;
         this.json = json;
+        this.conversas = conversas;
+        this.contaDaMeta = contaDaMeta;
+    }
+
+    /** Com os avisos e as conversas desligados, o webhook não existe: 503 (e nunca se aceita assinatura com app secret vazio). */
+    public void exigirLigado() {
+        if (!propriedades.habilitado() && !conversas.habilitado()) {
+            throw new WhatsAppIndisponivelException();
+        }
     }
 
     /** O {@code GET} de cadastro: devolve o desafio só se o modo e o verify token batem; senão 403. */
@@ -75,8 +90,14 @@ public class WhatsAppWebhookService {
         }
         for (JsonNode entrada : raiz.path("entry")) {
             for (JsonNode mudanca : entrada.path("changes")) {
-                for (JsonNode status : mudanca.path("value").path("statuses")) {
-                    aplicar(status);
+                JsonNode valor = mudanca.path("value");
+                if (propriedades.habilitado()) {
+                    for (JsonNode status : valor.path("statuses")) {
+                        aplicar(status);
+                    }
+                }
+                if (conversas.habilitado() && "account_update".equals(mudanca.path("field").asString(""))) {
+                    contaDaMeta.aplicar(entrada, valor);
                 }
             }
         }

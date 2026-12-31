@@ -103,8 +103,6 @@ treinos:
     franquia-mensal-padrao: 5
     retencao-agendada: false
     fila-das-fontes-agendada: false
-    # igual ao modelo da conversa = sem troca: os roteiros contam uma chamada por resposta. AgenteDadosSensiveisIntegrationTest liga.
-    modelo-de-plano: claude-haiku-5-5
   # Cardio intervalado ligado na suíte; o modo desligado tem a sua classe (CardioIntervaladoDesligadoIntegrationTest).
   cardio:
     intervalado-habilitado: true
@@ -167,6 +165,12 @@ treinos:
     meta-app-secret: segredo-do-app-so-de-teste
     meta-verify-token: verify-token-so-de-teste
     envio-agendado: false
+  # Conversas ligadas na suíte, com chave fictícia e o token manual liberado; o desligado tem as suas classes.
+  whatsapp-conversas:
+    habilitado: true
+    chaves: "conversas:Y2hhdmUtd2hhdHNhcHAtc28tZGEtc3VpdGUtdGVzdGU="
+    chave-ativa: conversas
+    token-manual: true
   # Domínio de e-mail próprio ligado na suíte, com chave fictícia; o teste das rotas aponta a URL para o Resend de mentira. O modo
   # desligado tem a sua classe (DominioDeEmailDesligadoIntegrationTest).
   email-dominio:
@@ -226,6 +230,9 @@ treinos:
   # A busca dos comunicados da Central (ComunicadosDaCentral) nunca dispara sozinha na suíte (as classes com a integração ligada têm uma Central
   # de mentira e contam as chamadas): os testes montam o job à mão e chamam buscar().
   comunicados:
+    atraso-inicial-ms: 86400000
+  # Idem para os materiais da Central (MateriaisDaCentral).
+  materiais:
     atraso-inicial-ms: 86400000
   # Plano aplicado DESLIGADO na suíte (ligado por padrão na produção): várias classes gravam direitos_locais no banco
   # compartilhado. O modo ligado tem as suas classes (PlanoAplicadoIntegrationTest e as com treinos.plano.aplicar=true) e os

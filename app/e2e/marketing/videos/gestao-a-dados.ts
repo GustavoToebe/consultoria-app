@@ -241,9 +241,10 @@ function resumoInteressado(
   criadaEm: string, plano: PlanoDaPagina, retorno: { data: string; descricao: string } | null, versao = 1,
 ): InscricaoResumo {
   return {
+    tentativasSemResposta: 0, destaques: [], primeirosPassos: null, chamarDeNovoEm: null,
     id, nome, objetivo, whatsapp: '(11) 90000-0000', email: `${nome.toLowerCase().split(' ').join('.').normalize('NFD').replace(/[̀-ͯ]/g, '')}@exemplo.com`,
     situacao, pagamento: 'NAO_CONTROLADO', responsavelId: TREINADORA_AURORA.id, responsavelNome: TREINADORA_AURORA.nome,
-    alunoId: null, criadaEm, ultimaAtividadeEm: criadaEm, ciclo: 1, origem, propostaPlanoNome: null,
+    alunoId: null, aceitaEm: null, criadaEm, ultimaAtividadeEm: criadaEm, ciclo: 1, origem, propostaPlanoNome: null,
     proximoRetorno: retorno ? { id: `ret-${id.slice(-2)}`, ...retorno, atrasado: false } : null,
     planoComercialId: plano.id, planoComercialNome: plano.nome, versao, duplicidade: SEM_DUPLICIDADE, origemCadastro: 'LINK_PUBLICO', temRetornoEmDia: false,
   };
@@ -272,6 +273,7 @@ export const OUTROS_INTERESSADOS: InscricaoResumo[] = [
 ];
 
 export const DETALHE_INTERESSADA: InscricaoDetalhe = {
+  tentativasSemResposta: 0, destaques: [], chamarDeNovoEm: null,
   id: INTERESSADA.id,
   nome: INTERESSADA.nome,
   whatsapp: INTERESSADA.whatsapp,
@@ -355,6 +357,7 @@ export function contagensInteressados(comInteressada: boolean, aceita: boolean):
   return {
     porSituacao: { NOVA: novas, EM_CONTATO: 2, EM_NEGOCIACAO: 1, ACEITA: 4 + (aceita ? 1 : 0), RECUSADA: 1, DESISTIU: 1 },
     abertas: novas + 3,
+    encerradas: 2,
     todas: 11 + (comInteressada ? 1 : 0),
     retornosAtrasados: 0,
     retornosHoje: 0,
@@ -478,7 +481,7 @@ export const PAINEL_FINANCEIRO: Painel = {
   movimentoDeAlunos: [{ mes: '2026-11', contratacoesNovas: 3, contratacoesEncerradas: 0 }],
   proximosRecebimentos: { fonte: 'VENCIMENTO', em7Dias: { valorCentavos: 48000, cobrancas: 1 }, em30Dias: { valorCentavos: 118000, cobrancas: 3 } },
   resultadoDoMes: { rotulo: 'entradas − saídas registradas', mes: '2026-11', recebidoCentavos: 247000, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: 247000 },
-  liquido: { disponivel: false, motivo: null, brutoCentavos: 247000 },
+  liquido: { disponivel: false, motivo: null, brutoCentavos: 247000, liquidoCentavos: null, cobrancasSemLiquido: 0 },
 };
 
 // =====================================================================================================================

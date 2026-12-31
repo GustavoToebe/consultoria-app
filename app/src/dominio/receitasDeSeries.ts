@@ -4,6 +4,7 @@ import { filtrarModelos } from './colecoes';
 import { seriesDaReceita } from './editorTreino';
 import { nomeDaTecnica, nomeDoTipo, papelDe, rotuloDoPapel, TIPOS_DE_TECNICA } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
+import { blocosDaReceita, textoDaBuscaDoCardio } from './receitasDeCardio';
 
 /**
  * Receitas de séries na folha "Usar receita" do editor (reunião de 30/10): a composição em uma linha e a busca pelo nome,
@@ -60,7 +61,7 @@ function textoDaComposicao(conteudo: unknown, config: Configuracao | null | unde
   const rotulos = new Set(series.map((s) => (s.cardio ? 'Cardio' : rotuloDoTipoDaSerie(config, s.tipo))).filter(Boolean));
   // A busca promete achar pela técnica ("rest pause", "cluster"), também pelo nome que a metodologia dá a ela.
   const tecnicas = new Set(series.flatMap((s) => (s.tecnica?.tipo ? [nomeDaTecnica(config ?? CONFIGURACAO_PADRAO, s.tecnica.tipo)] : [])));
-  return [composicaoDasSeries(series, config), ...rotulos, ...tecnicas].join(' ');
+  return [composicaoDasSeries(series, config), ...rotulos, ...tecnicas, textoDaBuscaDoCardio(blocosDaReceita(conteudo))].join(' ');
 }
 
 function semAcento(texto: string): string {
