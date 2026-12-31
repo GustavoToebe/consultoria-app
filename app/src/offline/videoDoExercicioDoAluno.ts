@@ -8,7 +8,6 @@ export async function abrirVideoDoExercicio(usuarioId: string, exercicioId: stri
   if (guardado) return guardado;
   const link = await linkDoVideoDoExercicioDoAluno(exercicioId).catch((erro: unknown) => {
     if (erro instanceof ErroApi && erro.semConexao) throw new ErroApi(0, null, 'Sem internet. Este vídeo ainda não foi guardado neste aparelho.');
-    if (erro instanceof ErroApi && erro.status === 404) throw new ErroApi(404, erro.codigo, 'Este vídeo não está mais disponível.');
     throw erro;
   });
   return (await baixarEGuardarVideo(usuarioId, link.videoId, link.url)) ?? { url: link.url };

@@ -279,13 +279,13 @@ const SESSOES = (() => {
 })();
 const NO_TREINO = `/aluno/sessao/sa/${SESSOES[0]!.exercicios[0]!.uid}?data=2026-10-19`;
 
-async function abrirNoAluno(page: Page, { cors = true, tema = 'CLARO', link, lista = () => 'ok', noServidor = () => video(V1) }: {
-  cors?: boolean; tema?: Tema; link?: () => 'ok' | 'semInternet' | 404; lista?: () => 'ok' | 'semInternet'; noServidor?: () => VideoProprio;
+async function abrirNoAluno(page: Page, { cors = true, tema = 'CLARO', link, lista = () => 'ok', noServidor = () => video(V1), sessoes = SESSOES }: {
+  cors?: boolean; tema?: Tema; link?: () => 'ok' | 'semInternet' | 404; lista?: () => 'ok' | 'semInternet'; noServidor?: () => VideoProprio | null; sessoes?: typeof SESSOES;
 } = {}) {
   await fixarHoje(page);
   await comTema(page, ALUNO.id, tema);
   const api = await simularApi(page, {
-    ...(await sessaoDeAlunoComTreino(page, SESSOES)),
+    ...(await sessaoDeAlunoComTreino(page, sessoes)),
     'GET /aluno/exercicios/demonstracoes': (_p, route) => (lista() === 'ok'
       ? json(route, [{ exercicioId: ID, imagens: [], imagemPropriaEm: null, videoProprio: noServidor() }]) : semInternet(page, route)),
     [`GET /aluno/exercicios/${ID}/video/link`]: (_p, route) => {
@@ -349,6 +349,29 @@ test('aluno: o vídeo trocado pelo treinador tira a cópia antiga do aparelho', 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Vídeo de Remada baixa' })).toBeVisible();
   await expect.poll(() => guardados(page)).toEqual([]);
+});
+
+test('aluno com link do YouTube e vídeo do treinador: vale o do treinador; removido, volta o do YouTube', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const comLink = SESSOES.map((s) => ({ ...s, exercicios: s.exercicios.map((e) => ({ ...e, videoUrl: 'https://youtu.be/abcdefghijk' })) }));
+  let atual: VideoProprio | null = video(V1);
+  await abrirNoAluno(page, { sessoes: comLink, noServidor: () => atual });
+  await page.getByRole('button', { name: 'Vídeo de Remada baixa' }).click();
+  await tocandoMudo(page);
+  await expect(page.getByRole('button', { name: 'Assistir aqui' })).toHaveCount(0);
+  atual = null;
+  await page.reload();
+  await page.getByRole('button', { name: 'Vídeo de Remada baixa' }).click();
+  await expect(page.getByRole('button', { name: /Assistir aqui/ })).toBeVisible();
+  await expect(page.locator('video')).toHaveCount(0);
+});
+
+test('aluno no computador compartilhado: o vídeo toca e nada fica no aparelho', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('overtraining:desktop:computador_compartilhado', 'true'));
+  await abrirNoAluno(page);
+  await page.getByRole('button', { name: 'Assistir vídeo' }).click();
+  await tocandoMudo(page);
+  expect(await guardados(page)).toEqual([]);
 });
 
 test('aluno: sem o GET liberado no bucket o vídeo toca do mesmo jeito, só não fica no aparelho', async ({ page }) => {

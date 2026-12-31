@@ -1229,6 +1229,7 @@ export const excluirMinhaConta = (
       ...(typeof credencial === "string" ? { senha: credencial } : credencial),
       confirmacao,
     },
+    valeSemSessao: true,
   });
 /** Envia o código de 6 dígitos ao e-mail do aluno para confirmar a exclusão (202; `ALUNO`; mesmo limite do login). */
 export const pedirCodigoParaExcluirConta = () =>

@@ -1,4 +1,5 @@
 import { ErroApi } from '../api/cliente';
+import { CODIGO_DE_OUTRA_CONTA } from '../api/dono';
 import {
   destinoDaFalha,
   ESPERAS_DA_MIDIA_MS,
@@ -110,6 +111,11 @@ export class EnviadorDeMidias {
       return true;
     }
     const erroApi = erro instanceof ErroApi ? erro : null;
+    if (erroApi?.codigo === CODIGO_DE_OUTRA_CONTA) {
+      // Não é recusa do arquivo: espera o dono entrar de novo, sem gastar tentativa.
+      await this.marcar(midia.id, { estado: 'aguardando' });
+      return true;
+    }
     const permanente = erro instanceof ErroDeMidia && erro.permanente;
     const destino = destinoDaFalha({
       status: erroApi ? erroApi.status : null,

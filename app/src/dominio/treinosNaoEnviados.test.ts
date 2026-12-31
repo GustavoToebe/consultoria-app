@@ -35,6 +35,10 @@ describe('treinosNaoEnviados', () => {
   });
 });
 
+it('no computador compartilhado o aviso continua dizendo que sair apaga', () => {
+  expect(avisoAoSairComPendencias(1, 0, 0, {}, true)).toContain('Sair apaga esse registro.');
+});
+
 describe('avisoAoSairComPendencias', () => {
   it('sem treino pendente não avisa', () => {
     expect(avisoAoSairComPendencias(0)).toBeNull();
@@ -42,10 +46,10 @@ describe('avisoAoSairComPendencias', () => {
 
   it('concorda no singular e no plural', () => {
     expect(avisoAoSairComPendencias(1)).toBe(
-      'Você tem 1 treino ainda não enviado. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
+      'Você tem 1 treino ainda não enviado. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
     expect(avisoAoSairComPendencias(3)).toBe(
-      'Você tem 3 treinos ainda não enviados. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.',
+      'Você tem 3 treinos ainda não enviados. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
   });
 });
@@ -63,13 +67,13 @@ describe('mobilidade não enviada', () => {
 
   it('o aviso fala da mobilidade sozinha e junto com os treinos', () => {
     expect(avisoAoSairComPendencias(0, 1)).toBe(
-      'Você tem mobilidade de 1 dia ainda não enviada. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
+      'Você tem mobilidade de 1 dia ainda não enviada. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
     expect(avisoAoSairComPendencias(0, 3)).toBe(
-      'Você tem mobilidade de 3 dias ainda não enviada. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.',
+      'Você tem mobilidade de 3 dias ainda não enviada. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
     expect(avisoAoSairComPendencias(2, 1)).toBe(
-      'Você tem 2 treinos e mobilidade de 1 dia ainda não enviados. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.',
+      'Você tem 2 treinos e mobilidade de 1 dia ainda não enviados. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
   });
 
@@ -92,7 +96,7 @@ describe('água ainda não enviada', () => {
 
   it('entra no aviso de sair com a concordância certa', () => {
     expect(avisoAoSairComPendencias(0, 0, 1)).toBe(
-      'Você tem água de 1 dia ainda não enviada. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
+      'Você tem água de 1 dia ainda não enviada. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
     expect(descreverNaoEnviados(0, 0, 0, { aparelhos: 2 })).toMatchObject({ texto: '2 aparelhos', enviado: 'enviados', sera: 'serão apagados' });
     expect(descreverNaoEnviados(0, 1, 2)).toMatchObject({ texto: 'mobilidade de 1 dia e água de 2 dias', enviado: 'enviadas', ele: 'elas', sera: 'serão apagadas' });
@@ -116,13 +120,13 @@ describe('notas de exercício e mídia do treino ainda não enviadas', () => {
 
   it('entram no aviso de sair com a concordância certa, sem o texto da nota', () => {
     expect(avisoAoSairComPendencias(0, 0, 0, { notas: 1 })).toBe(
-      'Você tem 1 nota de exercício ainda não enviada. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
+      'Você tem 1 nota de exercício ainda não enviada. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
     expect(avisoAoSairComPendencias(0, 0, 0, { notas: 2 })).toBe(
-      'Você tem 2 notas de exercício ainda não enviadas. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.',
+      'Você tem 2 notas de exercício ainda não enviadas. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
     expect(avisoAoSairComPendencias(0, 0, 0, { videos: 1 })).toBe(
-      'Você tem 1 vídeo ainda não enviado. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.',
+      'Você tem 1 vídeo ainda não enviado. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.',
     );
     expect(descreverNaoEnviados(0, 0, 0, { fotos: 1, videos: 1 })).toMatchObject({ texto: '1 foto e 1 vídeo', enviado: 'enviados' });
     expect(descreverNaoEnviados(0, 0, 0, { fotos: 3 })).toMatchObject({ texto: '3 fotos', enviado: 'enviadas', esse: 'esses registros' });
@@ -168,8 +172,8 @@ describe('cardio ainda não enviado', () => {
       cardiosNoAparelho: [{ situacao: 'LOCAL' }, { situacao: 'FALHOU' }, { situacao: 'ENVIADO' }],
     });
     expect(contagem[3]).toMatchObject({ cardios: 2 });
-    expect(avisoAoSairComPendencias(...contagem)).toBe('Você tem 2 cardios ainda não enviados. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.');
-    expect(avisoAoSairComPendencias(0, 0, 0, { cardios: 1 })).toContain('1 cardio ainda não enviado. Sair apaga esse registro.');
+    expect(avisoAoSairComPendencias(...contagem)).toBe('Você tem 2 cardios ainda não enviados. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.');
+    expect(avisoAoSairComPendencias(0, 0, 0, { cardios: 1 })).toContain('1 cardio ainda não enviado. Se sair, o envio fica guardado');
   });
 });
 
@@ -181,7 +185,7 @@ describe('cronômetro do cardio em andamento', () => {
     expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, cardioEmAndamento })))
       .toBe('Você tem um cardio em andamento, ainda não salvo. Sair o apaga.');
     expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, registros: [{ situacao: 'LOCAL', data: '2026-10-19', sessaoUid: 'a' }], cardioEmAndamento })))
-      .toBe('Você tem 1 treino ainda não enviado. Sair apaga esse registro. Conecte-se e sincronize antes, se puder. Você tem um cardio em andamento, ainda não salvo. Sair o apaga.');
+      .toBe('Você tem 1 treino ainda não enviado. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo. Você tem um cardio em andamento, ainda não salvo. Sair o apaga.');
   });
 
   it('sem cronômetro, nada muda', () => {

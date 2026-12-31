@@ -1,4 +1,5 @@
 import { videosASair } from '../dominio/videoDoExercicio';
+import { midiaSoNaAba } from './arquivoDeMidia.web';
 import { transacionar } from './bancoDoNavegador';
 
 /**
@@ -44,7 +45,8 @@ export async function baixarEGuardarVideo(usuarioId: string, videoId: string, ur
   const blob = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(ESPERA_DO_DOWNLOAD_MS) })
     .then((r) => (r.ok ? r.blob() : null), () => null).catch(() => null);
   if (!blob?.size) return null;
-  void guardar({ usuarioId, videoId, tamanho: blob.size, usadoEm: Date.now(), blob });
+  // Computador compartilhado: como a foto e o vídeo do treino, nada vai ao disco.
+  if (!(await midiaSoNaAba())) void guardar({ usuarioId, videoId, tamanho: blob.size, usadoEm: Date.now(), blob });
   return blob;
 }
 

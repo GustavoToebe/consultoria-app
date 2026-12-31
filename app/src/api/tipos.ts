@@ -2476,7 +2476,7 @@ export interface MobilidadeAtual {
 
 /**
  * `GET /aluno/dieta`: a dieta vigente (nula = sem dieta publicada) e a pasta dela, como na mobilidade. `pastaAtual` falso =
- * dieta de um plano anterior (a pasta atual do aluno ainda não tem dieta publicada): a tela Dieta avisa.
+ * dieta de outra pasta que não a atual; a tela Dieta só avisa com essa pasta concluída (`dietaDoPlanoAnterior`).
  */
 export interface DietaAtual {
   dieta: VersaoDetalhe<ConteudoDieta> | null;

@@ -552,6 +552,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Pendência | Quem | Origem |
 | --- | --- | --- |
+| **Apagar foto ou vídeo do treino (31/12):** o aluno só apaga pelo "Ver resumo", que abre treino concluído da versão atual do plano. Levar o "Apagar" ao Histórico, para alcançar os treinos de versões anteriores. | Gustavo (decidir) / `executor-front` | `docs/regras/app-aluno-e-dieta.md` (apagar foto ou vídeo) |
 | Planos comerciais: "N ativos" por plano (contagem de contratações ativas e filtro da lista de alunos por plano comercial), falta "Duplicar" (sem rota) e o filtro da lista de alunos por plano. "Desarquivar" e "N ativos" entraram em 28/12 | Gustavo / Executor (API) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) |
 | **Atualizações, pontos de atenção (15/12):** o "Ajustar regra" do ponto abre a tela das regras, não a regra daquele ponto (falta um parâmetro na tela das regras para abrir e rolar até ela). | `executor-front` | [atualizacoes-pontos-de-atencao.md](atualizacoes-pontos-de-atencao.md) |
 | Liberar `CREATE INDEX CONCURRENTLY` como compatível no `classificar-migrations.sh` (hoje `quebra`): antes, conferir o efeito do `flyway.postgresql.transactional.lock` sobre ele, a propriedade do Spring Boot 4.1 que o expõe e ensaiar no `mvn verify`; ver [migration-compativel-blue-green.md](migration-compativel-blue-green.md). Rodar também o `PapeisBancoIntegrationTest` depois do `TREINOS_MIGRACAO_LOCK_TIMEOUT` | Sessão principal / Gustavo | Lote migration compatível, 14/12 |

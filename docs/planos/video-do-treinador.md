@@ -21,7 +21,7 @@ dentro do app. Segundo passo do [vídeo do exercício dentro do app](video-no-tr
 
 ## Passos
 - [x] 0. Armazenamento liberado no site para envio e reprodução — feito e testado em 30/12
-- [x] 1. API, migration V612 (número provisório) e regras — 31/12: 23 classes da área verdes (210 testes) e as duas do vídeo 5 vezes; sem commit
+- [x] 1. API, migration V613 e regras — 31/12: 23 classes da área verdes (210 testes) e as duas do vídeo 5 vezes; sem commit
 - [x] 2. Telas do treinador (enviar, cortar, trocar, remover, uso, aviso "só vídeo seu ou com autorização de quem aparece") — 31/12, sem
   commit; `e2e/exercicio-video.spec.ts`
 - [x] 3. Telas do aluno e cópia no aparelho (V5) — 31/12, sem commit; mesmo spec

@@ -129,14 +129,54 @@ describe('peso por ponto da série', () => {
   const pedir = (e = exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, bo] }), indice = 1) =>
     pesoPorPontoDaSerie({ exercicio: e, indice, cargasDoDia: { ws: 200 }, registroDe: () => ({ carga: 200, montagem: montagem() }), academia: SIMPLES });
 
-  it('o back-off parte da WS de hoje; a própria WS só tem o pedido', () => {
-    expect(pedir()!.backoff!.totalKg).toBe(160);
-    expect(pedir(undefined, 0)).toEqual({ divisao: DIVISAO, backoff: null });
+  it('o back-off parte da WS de hoje; a própria WS, sem carga de hoje, só tem o pedido', () => {
+    expect(pedir()!.sugestao).toMatchObject({ origem: 'PERCENTUAL', percentual: 80, totalKg: 160 });
+    expect(pedir(undefined, 0)).toEqual({ divisao: DIVISAO, sugestao: null });
+  });
+
+  const MAQUINA = { aparelhoId: 'padrao-x', apelido: 'Máquina 1', ajustes: [{ nome: 'Banco', posicao: 4, limite: null }] };
+  const pontosDe = (m: MontagemDoAparelho | undefined) => m && [textoDosPontos(m.esquerdo), textoDosPontos(m.direito)];
+  const daCargaDeHoje = (extra: Partial<Parameters<typeof pesoPorPontoDaSerie>[0]> = {}) => pesoPorPontoDaSerie({
+    exercicio: exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, bo] }), indice: 0, cargasDoDia: {}, registroDe: () => null,
+    academia: SIMPLES, cargaDeHoje: 200, sugestaoKg: 200, maquina: MAQUINA, ...extra,
+  })!.sugestao;
+
+  it('com a carga de trabalho de hoje, a WS já sai dividida pelo pedido, na máquina da última vez', () => {
+    const s = daCargaDeHoje()!;
+    expect(s).toMatchObject({ origem: 'PEDIDO', totalKg: 200, montagem: MAQUINA });
+    expect(pontosDe(s.montagem)).toEqual(['10\u00a0kg em cima · 90\u00a0kg no meio', '10\u00a0kg em cima · 90\u00a0kg no meio']);
+    // O que não fecha com as anilhas fica exato: o total é o que o aluno pôs.
+    expect(daCargaDeHoje({ cargaDeHoje: 175, sugestaoKg: 175 })).toMatchObject({ totalKg: 175 });
+    expect(totalDaMontagem(daCargaDeHoje({ cargaDeHoje: 175, sugestaoKg: 175 })!.montagem)).toBe(175);
+  });
+
+  it('o "% da WS" antes da WS feita parte da carga de hoje e dá o mesmo que depois dela', () => {
+    const antes = daCargaDeHoje({ indice: 1, sugestaoKg: 160 })!;
+    expect(antes).toMatchObject({ origem: 'PERCENTUAL', percentual: 80, totalKg: 160, montagem: MAQUINA });
+    expect(pontosDe(antes.montagem)).toEqual(pontosDe(pedir()!.sugestao!.montagem));
+  });
+
+  it('a WS seguinte repete a divisão que o aluno fez, não a do pedido', () => {
+    const feita = { carga: 200, montagem: montagem(lado(20, 80)) };
+    const s = pesoPorPontoDaSerie({ exercicio: exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, { ...ws, uid: 'ws2' }] }), indice: 1,
+      cargasDoDia: { ws: 200 }, registroDe: () => feita, academia: SIMPLES, cargaDeHoje: 200, sugestaoKg: 200, maquina: MAQUINA })!.sugestao!;
+    expect(s.origem).toBe('WS_ANTERIOR');
+    expect(pontosDe(s.montagem)![0]).toBe('20\u00a0kg em cima · 80\u00a0kg no meio');
+  });
+
+  it('sem de onde partir não inventa: carga da última vez, WS feita só com o total, carga fixa ou ponto fora do limite', () => {
+    expect(daCargaDeHoje({ cargaDeHoje: null })).toBeNull();
+    expect(daCargaDeHoje({ sugestaoKg: null })).toBeNull();
+    expect(daCargaDeHoje({ maquina: null })).toBeNull();
+    expect(daCargaDeHoje({ indice: 1, cargasDoDia: { ws: 210 }, registroDe: () => ({ carga: 210 }), sugestaoKg: 168 })).toBeNull();
+    expect(daCargaDeHoje({ cargaDeHoje: 0.05, sugestaoKg: 0.05 })).toBeNull();
+    const fixa = { ...ws, carga: { modo: 'CARGA_FIXA', valorKg: 200 } as Serie['carga'] };
+    expect(daCargaDeHoje({ exercicio: exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [fixa] }) })).toBeNull();
   });
 
   it('série com outro pedido não herda a divisão da WS; sem divisão, nada', () => {
     const outra = { ...bo, perfilDeResistencia: { divisao: divisaoPronta('FINAL') } };
-    expect(pedir(exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, outra] }))).toEqual({ divisao: divisaoPronta('FINAL'), backoff: null });
+    expect(pedir(exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, outra] }))).toEqual({ divisao: divisaoPronta('FINAL'), sugestao: null });
     expect(pedir(exercicio('e', { perfilDeResistencia: { divisao: DIVISAO }, series: [ws, { ...bo, perfilDeResistencia: { recado: 'devagar' } }] }))).toBeNull();
     expect(pedir(exercicio('e', { series: [ws, bo] }))).toBeNull();
   });

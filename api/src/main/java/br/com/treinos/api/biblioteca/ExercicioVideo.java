@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Vídeo do treinador num exercício (V612): só os metadados, o arquivo fica no bucket. {@code id} é o nome do vídeo conferido (muda a
+ * Vídeo do treinador num exercício (V613): só os metadados, o arquivo fica no bucket. {@code id} é o nome do vídeo conferido (muda a
  * cada envio) e {@code envioId} o nome em que o aparelho grava, apagado depois da conferência.
  */
 @Entity

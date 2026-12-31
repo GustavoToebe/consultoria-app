@@ -1,4 +1,4 @@
-import { router, Slot, useGlobalSearchParams } from 'expo-router';
+import { router, Slot, useGlobalSearchParams, usePathname } from 'expo-router';
 import { CalendarDays, ChevronRight, CircleAlert, Keyboard } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
@@ -117,6 +117,18 @@ function algoPorCima(menuAberto: boolean): boolean {
 }
 
 /**
+ * O layout desenha antes da rota de dentro, e até lá o roteador ainda está no pai, com os parâmetros vazios: a tela abria na
+ * visão padrão e pedia o mês no lugar do que está no endereço (`?visao=`, `?meus=`). Só monta com o endereço já o da Agenda;
+ * depois fica montada, mesmo com outra rota por cima.
+ */
+export function TelaDaAgenda() {
+  const naAgenda = usePathname() === '/treinador/agenda';
+  const [montada, setMontada] = useState(naAgenda);
+  if (naAgenda && !montada) setMontada(true);
+  return <><Slot />{montada ? <Agenda /> : null}</>;
+}
+
+/**
  * Agenda do treinador, no jeito do Google Agenda: Dia, Semana, Mês, Ano e Lista (`?visao=&data=` no endereço), com as fontes
  * juntas: compromissos com alunos (`AGENDA_LER`), eventos pessoais das agendas visíveis, as atualizações que vencem
  * (`ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER`) e os retornos de interessados (`INSCRICAO_LER`). No PC, Dia e Semana são a grade de horários e o mini calendário, as agendas e
@@ -134,7 +146,7 @@ function algoPorCima(menuAberto: boolean): boolean {
  * visão continua empilhando no histórico (o voltar desfaz), mas quem troca é só a rota vazia: a coluna da esquerda, a barra e
  * os dados ficam montados. No PC, as colunas têm a altura da janela nas quatro visões e só o conteúdo delas rola.
  */
-export function TelaDaAgenda() {
+function Agenda() {
   const hoje = useHojeEmBrasilia();
   // Os parâmetros são os da rota de dentro (o layout não os recebe em `useLocalSearchParams`).
   const p = useGlobalSearchParams<Parametros>();
@@ -439,7 +451,7 @@ export function TelaDaAgenda() {
 
   const barraFina = { dataSet: { rolagemFina: modoDoTema === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
 
-  return <><Slot /><Tela largura={LARGURA_LISTA} bordas={['top']}>
+  return <><Tela largura={LARGURA_LISTA} bordas={['top']}>
     <Cabecalho titulo="Agenda" mostrarMarca="celular" descricao="Seus compromissos com alunos e eventos pessoais, por dia, semana, mês, ano ou em lista. Crie, repita e cancele; o aluno vê no app os compromissos dele." acoes={alturaPresa ? <>
       <View style={estilos.buscaNoCabecalho}>{campoDaBusca}</View>
       {largura === 0 || lateral ? null : menuCriar(false)}

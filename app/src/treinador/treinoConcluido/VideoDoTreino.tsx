@@ -4,6 +4,7 @@ import { ExternalLink, Play } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { ErroApi } from '../../api/cliente';
 import type { MidiaDaSessao } from '../../api/tipos';
 import { duracaoDoVideo } from '../../dominio/treinoConcluidoNaFicha';
 import { useTema } from '../../tema/TemaProvider';
@@ -28,7 +29,7 @@ const NAO_TOCOU = 'Não foi possível tocar o vídeo.';
  * anterior vence). "Abrir em outra aba" (só na web, onde o player do navegador pode recusar) e o erro com "Tentar de novo".
  * O vídeo próprio do exercício usa a mesma peça com `emRepeticao`, e pode vir da cópia do aparelho (`Blob`).
  */
-export function VideoDoTreino({ midia, buscarLink, jaAberto, altura, emRepeticao = false }: {
+export function VideoDoTreino({ midia, buscarLink, jaAberto, altura, textoSemArquivo, emRepeticao = false }: {
   midia: Pick<MidiaDaSessao, 'id' | 'duracaoSegundos'>; buscarLink: () => Promise<FonteDoVideo>;
   /** Toca mudo e em repetição assim que abre (a demonstração do exercício não tem som), sem "Abrir em outra aba". */
   emRepeticao?: boolean;
@@ -36,6 +37,8 @@ export function VideoDoTreino({ midia, buscarLink, jaAberto, altura, emRepeticao
   jaAberto?: boolean;
   /** Altura fixa da caixa no lugar do 16:9: o vídeo em pé fica grande (a fila "Para validar"). */
   altura?: number;
+  /** O que dizer quando o vídeo não existe mais (404), no lugar do erro: sem "Tentar de novo", que não traria nada. */
+  textoSemArquivo?: string;
 }) {
   const { cores } = useTema();
   const [vez, setVez] = useState(jaAberto ? 1 : 0);
@@ -50,18 +53,25 @@ export function VideoDoTreino({ midia, buscarLink, jaAberto, altura, emRepeticao
       </View>
     );
   }
-  return <VideoCarregado key={vez} chave={`video:${midia.id}:${vez}`} titulo={titulo} caixa={caixa} emRepeticao={emRepeticao} buscarLink={buscarLink} aoRepetir={() => setVez((v) => v + 1)} />;
+  return <VideoCarregado key={vez} chave={`video:${midia.id}:${vez}`} titulo={titulo} caixa={caixa} emRepeticao={emRepeticao} buscarLink={buscarLink} textoSemArquivo={textoSemArquivo} aoRepetir={() => setVez((v) => v + 1)} />;
 }
 
 type Caixa = { height: number; aspectRatio: undefined } | null;
 interface DoPlayer { titulo: string; caixa: Caixa; emRepeticao: boolean; aoRepetir: () => void }
 
-function VideoCarregado({ chave, buscarLink, ...resto }: DoPlayer & { chave: string; buscarLink: () => Promise<FonteDoVideo> }) {
+function VideoCarregado({ chave, buscarLink, textoSemArquivo, ...resto }: DoPlayer & { chave: string; buscarLink: () => Promise<FonteDoVideo>; textoSemArquivo?: string }) {
   const { caixa, aoRepetir } = resto;
   const { cores } = useTema();
   const link = useCarregar(chave, buscarLink);
   const copia = link.dados instanceof Blob ? link.dados : undefined;
   const { endereco, erro: copiaIlegivel } = useEnderecoDoBlob(copia);
+  if (textoSemArquivo && link.erro instanceof ErroApi && link.erro.status === 404) {
+    return (
+      <View style={[estilos.caixa, caixa, estilos.centro, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+        <Texto variante="suave">{textoSemArquivo}</Texto>
+      </View>
+    );
+  }
   if (link.erro) return <MensagemErro texto={textoDoErro(link.erro)} erro={link.erro} tentarDeNovo={aoRepetir} />;
   if (copiaIlegivel) return <MensagemErro texto={NAO_TOCOU} tentarDeNovo={aoRepetir} />;
   const url = link.dados instanceof Blob ? endereco : link.dados?.url;

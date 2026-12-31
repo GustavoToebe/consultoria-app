@@ -82,12 +82,17 @@ public class VideoCurto {
             return;
         }
         ObjetoDeFoto objeto = new ObjetoDeFoto(consultoriaId, videoId);
-        Instant seguro = urlEmitidaEm.plus(VALIDADE_DO_ENVIO).plus(FOLGA_DO_ENVIO);
+        Instant seguro = depoisDoEnvio(urlEmitidaEm);
         if (seguro.isAfter(Instant.now())) {
             remocoes.agendar(objeto, seguro);
         } else {
             remocoes.enfileirar(List.of(objeto));
         }
+    }
+
+    /** A partir de quando remover sem deixar órfão: a URL emitida nessa hora já venceu, com folga para o PUT em curso. */
+    static Instant depoisDoEnvio(Instant urlEmitidaEm) {
+        return urlEmitidaEm.plus(VALIDADE_DO_ENVIO).plus(FOLGA_DO_ENVIO);
     }
 
     // ---- vídeo do exercício ----
