@@ -6,11 +6,12 @@ import type Svg from 'react-native-svg';
 import { dimensoesDoCartao, ROTULO_DA_PROPORCAO, type FundoDoCartao, type Proporcao } from '../../dominio/cartaoDoTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
+import type { Tamanho } from '../../dominio/enquadramento';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
-import { Alerta } from '../../ui/Estados';
+import { Alerta, Carregando } from '../../ui/Estados';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { FolhaAjustarFoto } from '../atualizacao/fotos/FolhaAjustarFoto';
@@ -36,7 +37,7 @@ const ALTURA_DE_DUAS_LINHAS = 64;
 const LARGURA_DOS_CONTROLES = 420;
 const MINIMO_LADO_A_LADO = LARGURA_DOS_CONTROLES + espaco(3) + 440;
 
-interface AcaoExtra { rotulo: string; Icone: LucideIcon; desabilitado?: boolean; carregando?: boolean; aoTocar: () => void }
+export interface AcaoExtra { rotulo: string; Icone: LucideIcon; desabilitado?: boolean; carregando?: boolean; aoTocar: () => void }
 
 /**
  * O bloco "Compartilhar" de uma imagem (o cartão do treino e a do cardio): prévia com os fundos, Layout, Formato, foto e as
@@ -44,10 +45,14 @@ interface AcaoExtra { rotulo: string; Icone: LucideIcon; desabilitado?: boolean;
  * `extras` vem em número par.
  */
 export function CompartilharCartao({
-  svg, desenho, layouts, fundos, fundo, aoMudarFundo, proporcao, aoMudarProporcao, foto, inicioDosTextos, nomeDoArquivo, rotulo, outro, extras = [], aviso, notas, ladoALado = false,
+  svg, desenho, estilo, comArte, layouts, fundos, fundo, aoMudarFundo, proporcao, aoMudarProporcao, foto, inicioDosTextos, nomeDoArquivo, rotulo, outro, extras = [], aviso, notas, ladoALado = false,
 }: {
   svg: RefObject<Svg | null>;
   desenho: (largura: number) => ReactNode;
+  /** A escolha do estilo, antes de tudo; sem ela (cardio), só há o Padrão. */
+  estilo?: ReactNode;
+  /** Um estilo com arte própria: o fundo é o dele ou a foto, numa escolha, sem carrossel. `carregando`: a arte ainda vem. */
+  comArte?: { carregando: boolean; quadroDaFoto: Tamanho } | null;
   layouts: ReactNode;
   fundos: readonly FundoDoCartao[];
   fundo: FundoDoCartao;
@@ -55,7 +60,7 @@ export function CompartilharCartao({
   proporcao: Proporcao;
   aoMudarProporcao: (p: Proporcao) => void;
   foto: ReturnType<typeof useFotoNoCartao>;
-  inicioDosTextos: number;
+  inicioDosTextos?: number;
   nomeDoArquivo: string;
   /** "cartão do treino": o que o "Ajustar foto" diz que está ajustando. */
   rotulo: string;
@@ -76,6 +81,8 @@ export function CompartilharCartao({
   const daMesa = lado ? larguraDoBloco - LARGURA_DOS_CONTROLES - espaco(3) - 2 * espaco(2) : larguraDoBloco;
   const largura = larguraDoBloco > 0 ? Math.min(PREVIA_MAXIMA[proporcao], Math.max(160, daMesa - LADOS_DO_CARROSSEL)) : PREVIA_MAXIMA[proporcao];
   const quadro = dimensoesDoCartao(proporcao);
+  const quadroDaFoto = comArte?.quadroDaFoto ?? quadro;
+  const semImagem = !!comArte?.carregando;
   const medir = (e: LayoutChangeEvent) => setLarguraDoBloco(Math.floor(e.nativeEvent.layout.width));
 
   const sair = async (modo: ModoDeSaida) => {
@@ -105,13 +112,17 @@ export function CompartilharCartao({
   const comCompartilhar = modosDeSaida().includes('stories');
   const ocupado = !!foto.ocupado;
   const daGrade = [
-    ...(comCompartilhar ? [<Botao key="baixar" rotulo="Baixar imagem" tipo="secundario" Icone={Download} carregando={saindo === 'baixar'} style={naGrade} aoTocar={() => void sair('baixar')} />] : []),
-    ...extras.map((e) => <Botao key={e.rotulo} {...e} tipo="secundario" style={naGrade} />),
+    ...(comCompartilhar ? [<Botao key="baixar" rotulo="Baixar imagem" tipo="secundario" Icone={Download} carregando={saindo === 'baixar'} desabilitado={semImagem} style={naGrade} aoTocar={() => void sair('baixar')} />] : []),
+    ...extras.map((e) => <Botao key={e.rotulo} {...e} desabilitado={e.desabilitado || semImagem} tipo="secundario" style={naGrade} />),
     ...(comCompartilhar ? [<Botao key="mais" rotulo="Mais opções" rotuloAcessivel="Mais opções de compartilhar" tipo="secundario" Icone={Share2}
-      carregando={saindo === 'compartilhar'} style={naGrade} aoTocar={() => void sair('compartilhar')} />] : []),
+      carregando={saindo === 'compartilhar'} desabilitado={semImagem} style={naGrade} aoTocar={() => void sair('compartilhar')} />] : []),
   ];
 
-  const previa = (
+  const previa = comArte ? (
+    semImagem
+      ? <View accessibilityLiveRegion="polite" aria-live="polite" style={[estilos.espera, { width: largura, height: (largura * quadro.altura) / quadro.largura, backgroundColor: cores.superficie2 }]}><Carregando texto="Abrindo o estilo" /></View>
+      : <View style={estilos.sozinha}>{desenho(largura)}</View>
+  ) : (
     <CarrosselDoCartao fundos={fundos} atual={fundo} aoMudar={aoMudarFundo}>
       <View>
         {/* Fora do `<svg>` do cartão: a imagem que sai não leva o quadriculado. */}
@@ -122,6 +133,16 @@ export function CompartilharCartao({
   );
   const controles = (
     <>
+      {estilo}
+      {comArte ? (
+        <Escolha
+          rotulo="Fundo"
+          opcoes={[{ valor: 'estilo', rotulo: 'Do estilo' }, { valor: 'foto', rotulo: 'Minha foto' }]}
+          valor={fundo === 'foto' ? 'foto' : 'estilo'}
+          aoMudar={(v) => (v === 'estilo' ? aoMudarFundo('marca') : foto.atual ? aoMudarFundo('foto') : void porFoto('galeria'))}
+          segmentosIguais
+        />
+      ) : null}
       {layouts}
       <Escolha
         rotulo="Formato"
@@ -161,8 +182,8 @@ export function CompartilharCartao({
       ) : null}
       {/* shortcut: sem App ID da Meta, Stories abre o compartilhamento do sistema (exportarCartao); trocar quando houver o App ID. */}
       {comCompartilhar
-        ? <Botao rotulo="Compartilhar nos Stories" Icone={CircleFadingPlus} cheio carregando={saindo === 'stories'} aoTocar={() => void sair('stories')} />
-        : <Botao rotulo="Baixar imagem" Icone={Download} cheio carregando={saindo === 'baixar'} aoTocar={() => void sair('baixar')} />}
+        ? <Botao rotulo="Compartilhar nos Stories" Icone={CircleFadingPlus} cheio desabilitado={semImagem} carregando={saindo === 'stories'} aoTocar={() => void sair('stories')} />
+        : <Botao rotulo="Baixar imagem" Icone={Download} cheio desabilitado={semImagem} carregando={saindo === 'baixar'} aoTocar={() => void sair('baixar')} />}
       {daGrade.length ? (
         <View style={estilos.grade}>
           {daGrade.flatMap((_, i) => (i % 2 ? [] : [<View key={i} style={estilos.linhaDeDois}>{daGrade.slice(i, i + 2)}</View>]))}
@@ -184,10 +205,10 @@ export function CompartilharCartao({
         rotulo={rotulo}
         ocupado={foto.ocupado === 'ajuste'}
         erro={foto.erro}
-        quadroFixo={quadro}
+        quadroFixo={quadroDaFoto}
         inicioDosTextos={inicioDosTextos}
         aoUsar={(tamanho, enquadramento, cobertura) => {
-          void foto.usar(tamanho, enquadramento, cobertura, quadro).then((mudou) => {
+          void foto.usar(tamanho, enquadramento, cobertura, quadroDaFoto).then((mudou) => {
             if (mudou) aoMudarFundo('foto');
           });
         }}
@@ -205,6 +226,8 @@ const estilos = StyleSheet.create({
   mesa: { flex: 1, minWidth: 0, minHeight: 650, alignItems: 'center', justifyContent: 'center', padding: espaco(2), borderRadius: RAIO },
   controles: { width: LARGURA_DOS_CONTROLES, gap: espaco(2) },
   grade: { gap: VAO_DA_GRADE },
+  sozinha: { alignSelf: 'center' },
+  espera: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: RAIO },
   linhaDeDois: { flexDirection: 'row', gap: VAO_DA_GRADE },
   // Colunas iguais: a base 0 divide a linha ao meio, qualquer que seja o rótulo; o `stretch` dá a mesma altura na linha.
   celula: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignSelf: 'stretch' },

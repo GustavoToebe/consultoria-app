@@ -3,6 +3,7 @@ import type Svg from 'react-native-svg';
 import { blobParaBase64, salvarArquivoComoDesktop } from '../../desktop/arquivosDesktop';
 import { ehDesktop } from '../../plataforma/ambiente';
 import { ErroDoCartao } from './erroDoCartao';
+import { fontesDoSvg } from './estilos/carregarEstilo.web';
 import { ID_DO_CARTAO } from '../CartaoDoTreino';
 
 export type ModoDeSaida = 'stories' | 'compartilhar' | 'baixar';
@@ -33,9 +34,9 @@ export function modosDeSaida(): ModoDeSaida[] {
 
 /**
  * Web: o `<svg>` da prévia (dentro de `ID_DO_CARTAO`) é serializado e desenhado num canvas na proporção escolhida, que
- * vira PNG. Tudo na página, sem `fetch` (a CSP só deixa `connect-src 'self'`): a imagem do SVG é um `data:` em `<img>`,
+ * vira PNG. Tudo na página (a CSP só deixa `connect-src 'self'`): a imagem do SVG é um `data:` em `<img>`,
  * que a CSP permite em `img-src`. A logo e a foto já estão dentro do SVG como data URI (SVG como imagem não carrega
- * endereço externo nem `blob:`). A fonte é a do sistema (o SVG como imagem não usa as fontes da página).
+ * endereço externo nem `blob:`). As fontes dos estilos vão dentro dele (o SVG como imagem não usa as da página); o resto é a do sistema.
  */
 async function gerarPng(d: Dimensoes, id = ID_DO_CARTAO): Promise<Blob> {
   const svg = document.getElementById(id)?.querySelector('svg');
@@ -46,6 +47,8 @@ async function gerarPng(d: Dimensoes, id = ID_DO_CARTAO): Promise<Blob> {
   copia.setAttribute('width', String(d.largura));
   copia.setAttribute('height', String(d.altura));
   copia.removeAttribute('style');
+  const faces = await fontesDoSvg(svg);
+  if (faces) copia.prepend(Object.assign(document.createElementNS('http://www.w3.org/2000/svg', 'style'), { textContent: faces }));
   const xml = new XMLSerializer().serializeToString(copia);
   const imagem = new Image();
   imagem.width = d.largura;

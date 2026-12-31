@@ -17,7 +17,12 @@ interface FotoNoCartao {
   base: string;
   /** O que o cartão mostra. */
   atual: string;
+  /** Largura ÷ altura do quadro em que foi ajustada; sem ajuste, nada. */
+  proporcao?: number;
 }
+
+/** Um ajuste feito para o Stories serve no Feed (1,42 de diferença); acima disto, o corte do outro quadro só estraga a foto. */
+const DIFERENCA_MAXIMA = 1.5;
 
 /**
  * A foto que o aluno põe no cartão pela própria tela "Mandou bem!" (21/12): galeria ou câmera, trocar, ajustar e tirar.
@@ -67,7 +72,7 @@ export function useFotoNoCartao(doTreino: string | null) {
     try {
       const pronta = await aplicarAjuste(emAjuste.uri, tamanho, enquadramento, cobertura ?? undefined, { quadro, limites: LIMITES });
       const atual = pronta ? await fotoProntaComoDataUri(pronta) : emAjuste.uri;
-      setEscolhida({ base: cobertura ? atual : emAjuste.uri, atual });
+      setEscolhida({ base: cobertura ? atual : emAjuste.uri, atual, proporcao: quadro.largura / quadro.altura });
       setEmAjuste(null);
       return true;
     } catch (e) {
@@ -81,6 +86,12 @@ export function useFotoNoCartao(doTreino: string | null) {
   const atual = escolhida?.atual ?? doTreino;
   return {
     atual,
+    /** A foto para um quadro de outra forma (a janela de um estilo): a ajustada, ou a inteira se o ajuste foi para um bem diferente. */
+    noQuadro: ({ largura, altura }: Tamanho): string | null => {
+      if (!escolhida?.proporcao) return atual;
+      const razao = escolhida.proporcao / (largura / altura);
+      return Math.max(razao, 1 / razao) > DIFERENCA_MAXIMA ? escolhida.base : escolhida.atual;
+    },
     /** Há foto escolhida aqui (a do treino não se tira por esta tela). */
     escolhidaAqui: !!escolhida,
     emAjuste,
