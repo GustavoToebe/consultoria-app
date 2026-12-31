@@ -72,6 +72,10 @@ class ContaComDadosIntegrationTest extends AbstractIntegrationTest {
         assertThat(dados.get("numero").asString()).isEqualTo(NUMERO);
         assertThat(dados.get("modalidade").asString()).isEqualTo("CORRENTE");
 
+        assertThat(jdbc.queryForList("select resumo from auditoria where consultoria_id = ?::uuid "
+                + "and acao = 'CONTA_FINANCEIRA_DADOS_COPIADOS'", String.class, consultoria()))
+                .containsExactly("Copiou os dados de uma conta do financeiro.");
+
         // Recusas também não repetem o que veio, nem no corpo nem no log.
         Map<String, Object> ruim = comDados("BANCO");
         ruim.put("dados", Map.of("numero", NUMERO + " senha"));
@@ -101,7 +105,7 @@ class ContaComDadosIntegrationTest extends AbstractIntegrationTest {
         JsonNode parcial = alterar(id, "RECEBIMENTO", Map.of("dados", Map.of("titular", "", "numero", "11223-3")));
         assertThat(parcial.get("dados").get("temTitular").asBoolean()).isFalse();
         assertThat(parcial.get("dados").get("temAgencia").asBoolean()).isTrue();
-        assertThat(parcial.get("dados").get("finalDaConta").asString()).isEqualTo("2233");
+        assertThat(parcial.get("dados").get("finalDaConta").asString()).isEqualTo("233");
 
         JsonNode semDados = alterar(id, "RECEBIMENTO", Map.of("removerDados", true));
         assertThat(semDados.get("bancoCodigo").asString()).isEqualTo("341");

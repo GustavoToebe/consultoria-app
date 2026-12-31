@@ -123,12 +123,15 @@ public class ContaFinanceiraService {
         return resposta(id);
     }
 
-    /** "Copiar dados": a única leitura que devolve titular, agência e número. */
-    @Transactional(readOnly = true)
+    /** "Copiar dados": a única leitura que devolve titular, agência e número, e por isso fica na auditoria. */
+    @Transactional
     public DadosCompletos dados(UUID id) {
         ContaFinanceira k = contas.findById(id).orElseThrow(() -> new NaoEncontradoException("Conta não encontrada."));
-        return new DadosCompletos(decifrar(k.getTitularCifrado()), decifrar(k.getAgenciaCifrada()),
+        DadosCompletos dados = new DadosCompletos(decifrar(k.getTitularCifrado()), decifrar(k.getAgenciaCifrada()),
                 decifrar(k.getNumeroCifrado()), k.getModalidade());
+        auditoria.registrarEvento("CONTA_FINANCEIRA_DADOS_COPIADOS", "CONTA_FINANCEIRA", id,
+                "Copiou os dados de uma conta do financeiro.");
+        return dados;
     }
 
     /**

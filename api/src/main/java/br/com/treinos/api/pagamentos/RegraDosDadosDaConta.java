@@ -45,10 +45,10 @@ final class RegraDosDadosDaConta {
                         v -> v.matches("[0-9Xx .-]{2,20}") && digitos(v) >= 2));
     }
 
-    /** Os últimos 4 dígitos do número, sempre escondendo ao menos um. */
+    /** Os últimos dígitos do número: no máximo 4, sempre escondendo ao menos a metade. */
     static String finalDaConta(String numero) {
         String limpo = numero.replaceAll("[^0-9Xx]", "");
-        return limpo.substring(limpo.length() - Math.min(4, limpo.length() - 1));
+        return limpo.substring(limpo.length() - Math.min(4, limpo.length() / 2));
     }
 
     private static String campo(String valor, String omitido, String campo, String mensagem, Predicate<String> vale) {

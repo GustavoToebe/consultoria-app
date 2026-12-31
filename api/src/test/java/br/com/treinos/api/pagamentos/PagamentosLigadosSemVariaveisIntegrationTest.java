@@ -4,7 +4,10 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -24,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * recebimento online dão 503.
  */
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class PagamentosLigadosSemVariaveisIntegrationTest extends AbstractIntegrationTest {
 
     @DynamicPropertySource
@@ -40,9 +44,10 @@ class PagamentosLigadosSemVariaveisIntegrationTest extends AbstractIntegrationTe
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private VerificacaoDasCredenciais verificacao;
 
     @Test
-    void sobeSemVariaveisEOFinanceiroManualResponde() throws Exception {
+    void sobeSemVariaveisEOFinanceiroManualResponde(CapturedOutput saida) throws Exception {
         ApiDeTeste api = new ApiDeTeste(mvc, json);
         JsonNode admin = api.novoTreinador();
 
@@ -71,5 +76,8 @@ class PagamentosLigadosSemVariaveisIntegrationTest extends AbstractIntegrationTe
         assertThat(api.get("/financeiro/contas", admin, 200).get("contas").get(0).get("dados").get("finalDaConta").isNull())
                 .isTrue();
         api.post("/financeiro/contas/" + id + "/dados", admin, Map.of(), 503);
+        // Na subida só avisa, com o id da chave.
+        verificacao.avisarContasSemChave();
+        assertThat(saida.getAll()).containsPattern("cifrados com chave fora de TREINOS_PAGAMENTOS_CHAVES \\(ids [^)]*saiu");
     }
 }

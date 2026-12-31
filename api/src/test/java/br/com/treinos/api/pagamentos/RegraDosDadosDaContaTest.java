@@ -59,10 +59,11 @@ class RegraDosDadosDaContaTest {
     }
 
     @Test
-    void oFinalNuncaMostraONumeroInteiro() {
-        assertThat(RegraDosDadosDaConta.finalDaConta("12345-6")).isEqualTo("3456");
-        assertThat(RegraDosDadosDaConta.finalDaConta("12 34.x")).isEqualTo("234x");
-        assertThat(RegraDosDadosDaConta.finalDaConta("1234")).isEqualTo("234");
+    void oFinalEscondeAoMenosAMetade() {
+        assertThat(RegraDosDadosDaConta.finalDaConta("5820146-9")).isEqualTo("1469");
+        assertThat(RegraDosDadosDaConta.finalDaConta("12345-6")).isEqualTo("456");
+        assertThat(RegraDosDadosDaConta.finalDaConta("12 34.x")).isEqualTo("4x");
+        assertThat(RegraDosDadosDaConta.finalDaConta("1234")).isEqualTo("34");
         assertThat(RegraDosDadosDaConta.finalDaConta("12")).isEqualTo("2");
     }
 
