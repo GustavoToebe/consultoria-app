@@ -697,19 +697,20 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!offline) return;
     let ativo = true;
+    // Uma tentativa por vez: a volta da rede pode avisar duas vezes, e cada aviso abriria a sessão de novo.
+    let tentando = false;
     const tentar = () => {
-      renovarSessao().then(
-        (sessao) => {
+      if (tentando) return;
+      tentando = true;
+      renovarSessao()
+        .then(async (sessao) => {
           if (!ativo) return;
-          if (sessao) {
-            void abrir(sessao);
-          } else {
-            // Recusada no servidor: o mesmo que no meio do uso (dados sensíveis saem, a fila de envio fica).
-            void encerrarLocal('recusada').then(recarregarSeTrocouDeConta, () => undefined);
-          }
-        },
-        () => undefined,
-      );
+          if (sessao) await abrir(sessao);
+          // Recusada no servidor: o mesmo que no meio do uso (dados sensíveis saem, a fila de envio fica).
+          else await encerrarLocal('recusada').then(recarregarSeTrocouDeConta);
+        })
+        .catch(() => undefined)
+        .finally(() => { tentando = false; });
     };
     const cancelarRede = NetInfo.addEventListener((estado) => {
       if (estado.isConnected) tentar();
