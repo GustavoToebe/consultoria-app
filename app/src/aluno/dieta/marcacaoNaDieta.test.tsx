@@ -12,7 +12,8 @@ import { msAteAProximaVirada } from './useAgoraDaMarcacao';
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_a, nome) => (nome === '__esModule' ? true : () => null) }));
 const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
-jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a) }, usePathname: () => '/aluno/dieta', useLocalSearchParams: () => mockParams }));
+const mockSetParams = jest.fn();
+jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a), setParams: (...a: unknown[]) => mockSetParams(...a) }, usePathname: () => '/aluno/dieta', useLocalSearchParams: () => mockParams }));
 const mockRolarAte = jest.fn();
 jest.mock('../../ui/RolagemComTopo', () => ({ useRolagem: () => ({ registrar: () => undefined, rolarAte: mockRolarAte, rolarAoInicio: () => undefined, posicao: () => 0, rolarPara: () => undefined }) }));
 jest.mock('../../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
@@ -51,11 +52,22 @@ jest.mock('../../ui/MarcadorDeOpcao', () => ({
 jest.mock('../../ui/Folha', () => ({ Folha: ({ visivel, children }: { visivel: boolean; children: unknown }) => (visivel ? children : null) }));
 jest.mock('../../tema/TemaProvider', () => {
   const t = require('../../tema/tokens');
-  return { useTema: () => ({ cores: t.ESCURO, variante: 'escuro', identificacao: t.coresDeIdentificacao(t.ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false, contraste: false } }) };
+  return { useTema: () => ({ cores: t.ESCURO, variante: 'escuro', identificacao: { ...t.coresDeIdentificacao(t.ESCURO, 'escuro'), AGUA: t.corDaAgua(t.ESCURO, 'escuro') }, bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false, contraste: false } }) };
 });
 type Aviso = { mensagem: string; acao?: { rotulo: string; aoTocar: () => void } };
 const mockAvisos: Aviso[] = [];
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: (mensagem: string, _t: string, acao?: Aviso['acao']) => { mockAvisos.push({ mensagem, acao }); } }) }));
+
+// A aba Dieta inteira (`app/aluno/dieta`), para o seletor de dia: a moldura, o PDF e a busca são falsos.
+let mockDieta: unknown = null;
+jest.mock('../useDietaDoAluno', () => ({ useDietaDoAluno: () => ({ dados: { dieta: mockDieta, salva: false }, erro: null, carregando: false, recarregar: () => undefined }) }));
+jest.mock('../TelaDoAluno', () => ({ TelaDoAluno: ({ children }: { children: unknown }) => children }));
+jest.mock('../SeletorPlano', () => ({ SeletorPlano: () => null }));
+jest.mock('../useContatoDoPdf', () => ({ useContatoDoPdf: () => null }));
+jest.mock('../../ui/Cabecalho', () => ({ Cabecalho: () => null }));
+jest.mock('../../ui/LinkTexto', () => ({ LinkTexto: () => null }));
+jest.mock('../../pdf/imprimir', () => ({ imprimir: () => undefined }));
+jest.mock('../../pdf/logo', () => ({ logoComoDataUri: () => null }));
 
 // O `AlunoProvider` falso: os dias marcados numa loja, relida pela tela a cada gravação.
 const mockLoja = {
@@ -70,6 +82,8 @@ const mockLoja = {
     if (!mockLoja.valor) {
       mockLoja.valor = {
         escolhida: mockLoja.escolhida,
+        aguaPorDia: new Map(), marcarAgua: () => Promise.resolve(),
+        preferenciaDeAgua: { recipientes: [{ id: 'copo', nome: 'Copo', ml: 250 }], metaMl: null, metaDoTreinadorMl: null },
         marcacaoDaDieta: {
           ativa: mockLoja.ativa, definirAtiva: () => undefined,
           diaDaMarcacao: (data: string) => mockLoja.dias.get(data) ?? { data, refeicoesMarcadas: [], refeicoes: [] },
@@ -101,7 +115,7 @@ beforeEach(() => {
   // Segunda, 19/10/2026, 12:00 em Brasília: o café (07:00) já passou; o almoço (12:30) e o jantar (20:00) ainda não.
   jest.setSystemTime(new Date('2026-10-19T12:00:00-03:00'));
   mockLoja.ativa = true; mockLoja.escolhida = null; mockLoja.dias.clear(); mockLoja.gravacoes.length = 0; mockLoja.valor = null; mockAvisos.length = 0;
-  mockParams = {}; mockPush.mockReset(); mockRolarAte.mockReset();
+  mockParams = {}; mockSetParams.mockReset(); mockPush.mockReset(); mockRolarAte.mockReset();
 });
 // Cada teste desmonta o que montou: a loja falsa é uma só e uma tela esquecida reagiria às gravações do teste seguinte.
 const montadas: ReactTestRenderer[] = [];
@@ -457,5 +471,116 @@ describe('msAteAProximaVirada', () => {
   });
   it('ignora horário que não é HH:MM', () => {
     expect(msAteAProximaVirada(as('23:00:00'), ['depois do treino'])).toBe(3600_000);
+  });
+});
+
+describe('um dia só na aba Dieta: o escolhido vale para as refeições também', () => {
+  const Aba = require('../../app/aluno/dieta').default as typeof import('../../app/aluno/dieta').default;
+  const abrirAba = (v = versao()) => {
+    mockDieta = v;
+    let r!: ReactTestRenderer;
+    act(() => { r = Renderer.create(React.createElement(Aba)); });
+    montadas.push(r);
+    return r;
+  };
+  /** O chip de um dia, pelo dd/mm no rótulo (os chips são os únicos rádios com data). */
+  const escolherDia = (r: ReactTestRenderer, ddmm: string) => act(() => {
+    um(r.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'radio' && typeof n.props.onPress === 'function'
+      && String(n.props.accessibilityLabel).includes(`, ${ddmm}`)), `chip ${ddmm}`).props.onPress();
+  });
+
+  const titulos = (r: ReactTestRenderer) => tudo(r);
+  const marcaDoCafe = { refeicaoUid: 'cafe', kcal: 220, proteina: 5, carboidrato: 20, gordura: 4 };
+
+  it('marcar em 18/10 grava em 18/10, e hoje continua sem a marca', () => {
+    const r = abrirAba();
+    escolherDia(r, '18/10');
+    marcar(r, 'Almoço fictício');
+    expect(ultima().data).toBe('2026-10-18');
+    expect(mockLoja.dias.has(hoje)).toBe(false);
+  });
+
+  it('fora de hoje diz o dia, não lembra o que faltou, marca no chip e volta por "Voltar para hoje"', () => {
+    const r = abrirAba();
+    escolherDia(r, '18/10');
+    expect(temTexto(r, 'Marcado em 18/10')).toBe(true);
+    expect(temTexto(r, 'Marcado hoje')).toBe(false);
+    expect(lembretes(r)).toHaveLength(0);
+    marcar(r, 'Almoço fictício');
+    expect(titulos(r)).toContain('Dieta, 18/10, com registro');
+    expect(titulos(r)).not.toContain('Dieta, 19/10, hoje, com registro');
+    tocar(r, 'Voltar para hoje');
+    expect(marcadaNaTela(r, 'Almoço fictício')).toBe(false);
+    expect(lembretes(r)).toHaveLength(1);
+    escolherDia(r, '18/10');
+    expect(marcadaNaTela(r, 'Almoço fictício')).toBe(true);
+    // Desmarcar em 18/10 não mexe em hoje; sem marca e sem água, o ✓ sai.
+    marcar(r, 'Almoço fictício');
+    expect(ultima().data).toBe('2026-10-18');
+    expect(mockLoja.dias.has(hoje)).toBe(false);
+    expect(titulos(r)).not.toContain('com registro');
+  });
+
+  it('virou a meia-noite com um dia passado aberto: volta para hoje', () => {
+    jest.setSystemTime(new Date('2026-10-19T23:59:30-03:00'));
+    const r = abrirAba();
+    escolherDia(r, '18/10');
+    act(() => { jest.advanceTimersByTime(60_000); });
+    expect(temTexto(r, 'Marcado hoje')).toBe(true);
+    marcar(r, 'Jantar fictício');
+    expect(ultima().data).toBe('2026-10-20');
+  });
+
+  it('na meia-noite, na hora, a tela inteira já é do dia novo (não espera o relógio de minuto)', () => {
+    jest.setSystemTime(new Date('2026-10-19T23:59:30-03:00'));
+    const r = abrirAba();
+    act(() => { jest.advanceTimersByTime(31_000); });
+    marcar(r, 'Jantar fictício');
+    expect(ultima().data).toBe('2026-10-20');
+  });
+
+  it('vindo do lembrete do Início (?refeicao=) é hoje; escolher um dia tira o pedido do endereço', () => {
+    mockParams = { refeicao: 'almoco' };
+    const r = abrirAba();
+    expect(temTexto(r, 'Marcado hoje')).toBe(true);
+    escolherDia(r, '18/10');
+    expect(mockSetParams).toHaveBeenCalledWith({ refeicao: undefined });
+  });
+
+  it('antes do início da dieta não marca e diz desde quando ela vale; hoje marca', () => {
+    const r = abrirAba({ ...versao(), inicio: '2026-10-18' });
+    escolherDia(r, '17/10');
+    expect(temTexto(r, 'Esta dieta vale desde 18/10. Antes disso não dá para marcar as refeições.')).toBe(true);
+    expect(r.root.findAll((n) => n.props.accessibilityRole === 'checkbox')).toHaveLength(0);
+    escolherDia(r, '18/10');
+    for (const nome of ['Café fictício', 'Almoço fictício', 'Jantar fictício']) expect(checkDaRefeicao(r, nome).props.accessibilityState.disabled).toBeFalsy();
+  });
+
+  it('dia já marcado com outra versão da dieta só mostra o que foi marcado', () => {
+    mockLoja.dias.set('2026-10-18', { data: '2026-10-18', refeicoesMarcadas: [{ ...marcaDoCafe, refeicaoUid: 'velha' }], refeicoes: [{ uid: 'velha', nome: 'Refeição antiga fictícia', itens: 1 }] });
+    const r = abrirAba();
+    escolherDia(r, '18/10');
+    expect(temTexto(r, 'Marcado em 18/10')).toBe(true);
+    expect(temTexto(r, 'Refeição antiga fictícia · 220 kcal')).toBe(true);
+    expect(r.root.findAll((n) => n.props.accessibilityRole === 'checkbox')).toHaveLength(0);
+    expect(mockLoja.gravacoes).toEqual([]);
+  });
+
+  it('dieta por dia da semana: o dia escolhido mostra a variação dele e a marca vai nela', () => {
+    const v = versao();
+    // 19/10/2026 é segunda (1); 18/10, domingo (7).
+    v.conteudo = { ...v.conteudo, refeicoes: [], variacoes: [
+      { uid: 'seg', rotulo: 'Dia de treino', dias: [1], refeicoes: REFEICOES },
+      { uid: 'dom', rotulo: 'Dia de descanso', dias: [7], refeicoes: [REFEICOES[2]] },
+    ] };
+    const r = abrirAba(v);
+    escolherDia(r, '18/10');
+    expect(titulos(r)).toContain('Em 18/10: Dia de descanso');
+    expect(r.root.findAll((n) => n.props.accessibilityRole === 'checkbox' && typeof n.type !== 'string')).not.toHaveLength(0);
+    marcar(r, 'Jantar fictício');
+    expect(ultima()).toMatchObject({ data: '2026-10-18', refeicoes: [{ uid: 'jantar', nome: 'Jantar fictício', itens: 1 }] });
+    // A de outro dia da semana, escolhida à mão, não marca.
+    tocar(r, 'Dia de treino', 'radio');
+    expect(r.root.findAll((n) => n.props.accessibilityRole === 'checkbox')).toHaveLength(0);
   });
 });
