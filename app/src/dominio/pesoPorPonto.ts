@@ -118,24 +118,74 @@ export function backoffPorPonto({ serie, divisao, ws, academia }: {
   return totalKg == null ? null : { percentual, montagem, totalKg };
 }
 
-export interface PesoPorPonto {
-  divisao: PontoDaDivisao[];
-  backoff: BackoffPorPonto | null;
+/** O peso de cada ponto que a série já sugere; o ✓ sem digitar nada grava esta divisão. */
+export interface SugestaoPorPonto {
+  /** De onde veio: do pedido do treinador aplicado à carga de hoje, da WS já feita hoje ou do "% da WS". */
+  origem: 'PEDIDO' | 'WS_ANTERIOR' | 'PERCENTUAL';
+  /** Só em `PERCENTUAL`. */
+  percentual: number | null;
+  montagem: MontagemDoAparelho;
+  totalKg: number;
 }
 
-/** O que a série `indice` pede por ponto, com o back-off já calculado; nulo quando o pedido dela não divide o peso. */
-export function pesoPorPontoDaSerie({ exercicio: e, indice, cargasDoDia, registroDe, academia }: {
+export interface PesoPorPonto {
+  divisao: PontoDaDivisao[];
+  sugestao: SugestaoPorPonto | null;
+}
+
+/** A máquina e os ajustes que a montagem calculada leva (a última do exercício ou a primeira dele). */
+export type MaquinaDosPontos = Pick<MontagemDoAparelho, 'aparelhoId' | 'apelido' | 'ajustes'>;
+
+/**
+ * O total dos dois lados dividido pela porcentagem do treinador, lados iguais. Nulo quando a soma montada não dá o mesmo total
+ * (ponto leve demais, peso fora do limite): aí vale o pedido em %.
+ */
+export function montagemPeloPedido(totalKg: number, divisao: readonly PontoDaDivisao[], maquina: MaquinaDosPontos, pesosKg: readonly number[]): MontagemDoAparelho | null {
+  const pesos = dividirPelosPontos(totalKg / 2, divisao);
+  if (pesos.some((kg, i) => (divisao[i]!.percentual ?? 0) > 0 && !pesoDoInventarioValido(kg))) return null;
+  const lado = () => ladoComPesos(divisao, pesos, pesosKg).filter((s) => s.anilhas.length);
+  const montagem = { aparelhoId: maquina.aparelhoId, apelido: maquina.apelido, ajustes: maquina.ajustes, esquerdo: lado(), direito: lado() };
+  return temAnilhas(montagem) && totalDaMontagem(montagem) === totalKg ? montagem : null;
+}
+
+/**
+ * O que a série `indice` pede por ponto, com a sugestão já calculada; nulo quando o pedido dela não divide o peso.
+ * - Série de trabalho: a divisão da WS já feita hoje, se foi lançada nestes pontos e a carga é a mesma; sem WS feita, a carga que
+ *   o aluno pôs em "Carga de trabalho de hoje", dividida pelo pedido.
+ * - "% da WS": o back-off ponto a ponto sobre a WS feita ou, antes dela, sobre a carga de trabalho de hoje.
+ */
+export function pesoPorPontoDaSerie({ exercicio: e, indice, cargasDoDia, registroDe, academia, cargaDeHoje = null, sugestaoKg = null, maquina = null }: {
   exercicio: Pick<ExercicioPlano, 'series' | 'perfilDeResistencia'>;
   indice: number;
   /** As mesmas de `calcularCargasDoExercicio`. */
   cargasDoDia: Record<string, number | null | undefined>;
   registroDe: (serieUid: string) => { carga: number | null; montagem?: unknown } | null | undefined;
   academia: Academia | null | undefined;
+  /** O que o aluno digitou em "Carga de trabalho de hoje"; a carga que veio da última vez não entra. */
+  cargaDeHoje?: number | null;
+  /** A carga que `calcularCargasDoExercicio` sugere para esta série. */
+  sugestaoKg?: number | null;
+  maquina?: MaquinaDosPontos | null;
 }): PesoPorPonto | null {
-  const divisao = perfilDaSerie(e, e.series[indice]!)?.divisao;
+  const serie = e.series[indice]!;
+  const divisao = perfilDaSerie(e, serie)?.divisao;
   if (!divisao?.length) return null;
   const ws = wsDeHojeAntesDe(e.series, indice, cargasDoDia);
   // A WS com outra divisão pedida não serve de ponto de partida: vale a porcentagem desta série.
   const mesmoPedido = !!ws && chaveDoPerfil({ divisao: perfilDaSerie(e, e.series.find((s) => s.uid === ws.uid)!)?.divisao }) === chaveDoPerfil({ divisao });
-  return { divisao, backoff: mesmoPedido ? backoffPorPonto({ serie: e.series[indice]!, divisao, ws: registroDe(ws.uid), academia }) : null };
+  const pelaCargaDeHoje = (kg: number | null) => (!ws && cargaDeHoje != null && kg != null && maquina ? montagemPeloPedido(kg, divisao, maquina, anilhasDisponiveis(academia)) : null);
+
+  if (serie.carga?.modo === 'PERCENTUAL_WS') {
+    const virtual = pelaCargaDeHoje(cargaDeHoje);
+    const partida = mesmoPedido ? registroDe(ws.uid) : virtual && { carga: cargaDeHoje, montagem: virtual };
+    const b = backoffPorPonto({ serie, divisao, ws: partida, academia });
+    return { divisao, sugestao: b && { origem: 'PERCENTUAL', ...b } };
+  }
+  if (serie.carga?.modo !== 'CARGA_TRABALHO' || sugestaoKg == null) return { divisao, sugestao: null };
+  const daWs = mesmoPedido ? semPosicao(lerMontagem(registroDe(ws.uid)?.montagem)) : null;
+  if (daWs && temAnilhas(daWs) && cabeNosPontos(daWs, divisao) && totalDaMontagem(daWs) === sugestaoKg) {
+    return { divisao, sugestao: { origem: 'WS_ANTERIOR', percentual: null, montagem: daWs, totalKg: sugestaoKg } };
+  }
+  const montagem = pelaCargaDeHoje(sugestaoKg);
+  return { divisao, sugestao: montagem && { origem: 'PEDIDO', percentual: null, montagem, totalKg: sugestaoKg } };
 }

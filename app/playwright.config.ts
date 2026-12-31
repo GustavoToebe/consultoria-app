@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Testes de tela da web (19/10): a web exportada (`expo export --platform web`, em `dist-e2e/`) servida por
  * `e2e/servidor.mjs` e a API simulada em cada teste (`e2e/api-falsa.ts`, `page.route` em `/api/**`). Conferem o fluxo
  * da tela de verdade (React Native Web, folhas, painéis) sem o back nem o banco. Rodam no PC (`npm run e2e`) ou na CI
- * (`.github/workflows/e2e.yml`: um job exporta e 16 partes, divididas por duração, só testam). `PW_CHROMIUM` aponta um
+ * (`.github/workflows/e2e.yml`: um job exporta e 32 partes, divididas por duração, só testam). `PW_CHROMIUM` aponta um
  * Chromium já instalado, se for preciso.
  */
 // `E2E_PORTA` deixa várias cópias (ou agentes) rodarem os testes de tela ao mesmo tempo: porta, exportação e resultados são por porta.

@@ -9,6 +9,7 @@ import { tipografiaDaCarga } from '../ui/tipografia';
 import { Texto } from '../ui/Texto';
 import { CartaoDaSerie } from './CartaoDaSerie';
 import { SeloDoTipo } from './PartesDaSerie';
+import { RecadoDoTreinador } from './RecadoDoTreinador';
 import { SeloComExplicacao } from './SeloComExplicacao';
 import type { SeloDaSerie } from './serieDoAluno';
 
@@ -21,7 +22,7 @@ import type { SeloDaSerie } from './serieDoAluno';
  */
 export type AjusteDoGuia = { valorKg: number | null; sugestaoKg: number | null; pesoKg: number; passo: number; aoMudarKg: (kg: number | null) => void };
 
-export function LinhaSomenteGuia({ serie, numero, tipo, peso, reps, origem, pedido, ajustado = false, ajuste }: { serie: Pick<Serie, 'uid'>; numero: number; tipo: SeloDaSerie | null; peso: string | null; reps: string; origem: string | null; pedido: readonly string[]; ajustado?: boolean; ajuste?: AjusteDoGuia }) {
+export function LinhaSomenteGuia({ serie, numero, tipo, peso, reps, origem, pedido, ajustado = false, ajuste }: { serie: Pick<Serie, 'uid' | 'alvoExtra'>; numero: number; tipo: SeloDaSerie | null; peso: string | null; reps: string; origem: string | null; pedido: readonly string[]; ajustado?: boolean; ajuste?: AjusteDoGuia }) {
   const { cores } = useTema();
   const [aberto, setAberto] = useState(false);
   const valor = peso ? <Texto cor={cores.texto} style={estilos.previa}>{peso}</Texto> : null;
@@ -38,10 +39,12 @@ export function LinhaSomenteGuia({ serie, numero, tipo, peso, reps, origem, pedi
               onPress={() => setAberto((a) => !a)} style={estilos.alvo}>{valor}</Pressable>
           ) : valor}
           {peso ? <SeloComExplicacao nome={ajustado ? 'Ajustado' : 'Sugerido'} explicacao={ajustado ? 'Você ajustou esta série; a carga de trabalho não a muda.' : origem} rotuloAcessivel={`Origem da carga ${ajustado ? 'ajustada' : 'sugerida'} da série ${numero}`} /> : null}
-          <Texto numerico variante="pequeno">{reps}</Texto>
+          <Texto numerico>{reps}</Texto>
         </View>
       </View>
-      {pedido.map((t) => <Texto key={t} numerico variante="pequeno">{t}</Texto>)}
+      {pedido.map((t) => <Texto key={t} numerico>{t}</Texto>)}
+      {/* Esta linha não abre: o recado sai inteiro. */}
+      <RecadoDoTreinador texto={serie.alvoExtra} />
       {aberto && ajuste ? (
         <View style={estilos.stepper}>
           <StepperDeCarga valorKg={ajuste.valorKg} sugestaoKg={ajuste.sugestaoKg} passo={ajuste.passo} rotulo={`placas da série ${numero}`}

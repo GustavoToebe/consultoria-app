@@ -62,7 +62,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
     return (
       <View style={[estilos.cartao, neutro]}>
         <Texto variante="bloco" nivel={3}>Seu treino está sendo preparado</Texto>
-        <Texto variante="suave">Seu treinador ainda não publicou o treino. Quando ele publicar, ele aparece aqui.</Texto>
+        <Texto>Seu treinador ainda não publicou o treino. Quando ele publicar, ele aparece aqui.</Texto>
       </View>
     );
   }
@@ -74,7 +74,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
           <Moon size={20} color={cores.textoSuave} aria-hidden />
           <Texto variante="bloco" nivel={3}>Hoje é dia de descanso.</Texto>
         </View>
-        {cardio ? <Texto variante="suave">{estado.sessao ? `${rotuloDoTipo(estado.sessao)} · ${cardio}` : cardio}</Texto> : null}
+        {cardio ? <Texto>{estado.sessao ? `${rotuloDoTipo(estado.sessao)} · ${cardio}` : cardio}</Texto> : null}
         {proximo ? <Texto numerico>Próximo treino: {proximo}</Texto> : null}
         {/* Quem treina fora do dia previsto acha a saída aqui; secundário, porque descansar é o plano de hoje. */}
         <View style={estilos.linhaDoLink}><LinkTexto href="/aluno/treino" texto="Treinar mesmo assim" /></View>
@@ -119,7 +119,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
           ]}>
           <Texto style={[estilos.botaoTexto, { color: textoDoBotao }]}>{rotuloDoBotao}</Texto>
         </Pressable>
-        {treino && !concluido && !andamento ? <Texto variante="pequeno" style={estilos.nota}>Consulte a lista antes de começar.</Texto> : null}
+        {treino && !concluido && !andamento ? <Texto style={estilos.nota}>Consulte a lista antes de começar.</Texto> : null}
         {andamento ? descarte : null}
       </View>
     </View>

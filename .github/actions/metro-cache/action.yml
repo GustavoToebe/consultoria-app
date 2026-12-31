@@ -1,0 +1,25 @@
+name: Cache do Metro
+description: Restaura o cache de transformação da exportação web e devolve a chave. Um lugar só para a chave (e2e-suite e e2e-cache).
+
+# Por que código mudado nunca sai do cache velho: o Metro procura cada arquivo pelo SHA-1 do conteúdo (mais caminho e opções),
+# e o CSS (`global.css`, que depende das classes de todas as telas) o Uniwind nunca guarda (os temas tirados dele entram na chave). O que o Metro NÃO põe na chave dele
+# (versão das dependências, configuração e variáveis embutidas, porque o transformador do Uniwind não tem `getCacheKey`) está na
+# chave daqui: mudou um desses arquivos, começa do zero. Variável `EXPO_PUBLIC_` nova vai no `scripts/e2e-exportar.mjs`, nunca no
+# `env` do workflow, que não entra na chave. O build exportado (`dist-e2e-*`) nunca é guardado.
+inputs:
+  restaurar:
+    description: "'false' só calcula a chave (quem vai gravar monta do zero, para o cache não crescer sem fim)"
+    default: 'true'
+outputs:
+  chave:
+    value: ${{ steps.cache.outputs.cache-primary-key }}
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/metro-cache
+        lookup-only: ${{ inputs.restaurar != 'true' }}
+        key: metro-v1-${{ runner.os }}-${{ hashFiles('app/package.json', 'app/package-lock.json', 'app/.nvmrc', 'app/app.json', 'app/tsconfig.json', 'app/metro.config.js', 'app/global.css', 'app/scripts/e2e-exportar.mjs', 'app/assets/**') }}-${{ github.sha }}
+        restore-keys: metro-v1-${{ runner.os }}-${{ hashFiles('app/package.json', 'app/package-lock.json', 'app/.nvmrc', 'app/app.json', 'app/tsconfig.json', 'app/metro.config.js', 'app/global.css', 'app/scripts/e2e-exportar.mjs', 'app/assets/**') }}-

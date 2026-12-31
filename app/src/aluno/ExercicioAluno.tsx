@@ -1,11 +1,11 @@
 import { BookOpen, Play, StickyNotePlus, Trophy } from 'lucide-react-native';
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
-import { maquinaDoExercicio, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
+import { comCadastro, maquinaDoExercicio, PREFIXO_DA_PRIMEIRA_MAQUINA, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
 import { kgDasPlacas } from '../dominio/pilhaDaMaquina';
-import { registroParaRepetir } from '../dominio/cargaEAjustes';
+import { maquinaNova, registroParaRepetir } from '../dominio/cargaEAjustes';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
 import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
 import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
@@ -32,7 +32,6 @@ import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, LARGURA_FORMULARIO, RAIO } from '../tema/tokens';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
-import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { DemonstracaoDoExercicio } from '../ui/DemonstracaoDoExercicio';
 import { Folha } from '../ui/Folha';
@@ -45,6 +44,7 @@ import { BlocoDaCargaDeTrabalho } from './BlocoDaCargaDeTrabalho';
 import { exercicioPodeEmPlacas } from './exercicioEmPlacas';
 import { CartaoSerieComEtapas } from './CartaoSerieComEtapas';
 import { colunasDoExercicio, TOPO_DA_COLUNA_DO_EXERCICIO } from './exercicio/colunasDoExercicio';
+import { useVideoNaFolha } from './exercicio/useVideoNaFolha';
 import { VideoDoExercicio } from './exercicio/VideoDoExercicio';
 import { BlocoDeCardio } from './cardio/BlocoDeCardio';
 import { CartaoSerieDeCardio } from './CartaoSerieDeCardio';
@@ -52,6 +52,7 @@ import { EquipamentoDoExercicio } from './EquipamentoDoExercicio';
 
 import { useEscolhaDePlacas } from './EscolhaDePlacas';
 import { ESTREITO } from './PartesDaSerie';
+import { RecadoDoTreinador } from './RecadoDoTreinador';
 import { LinhaDaSerie } from './LinhaDaSerie';
 import { BotaoNaPrevia } from './BotaoNaPrevia';
 import { BotaoDaNota, PainelDaNota, type DadosDaNotaDoExercicio } from './NotaDoExercicio';
@@ -193,7 +194,6 @@ function CorpoComPlacas(p: Props) {
  */
 function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const unidade = useUnidadeDeCarga();
-  const { avisar } = useAviso();
   const { cores, variante, preferencias } = useTema();
   const { aparelhos } = useAparelhosDoAluno();
   const area = useAreaDaTela();
@@ -235,17 +235,46 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   // Na máquina de pino valem as placas da máquina usada por último neste exercício.
   const daMaquina = e.exercicioId ? maquinaDoExercicio(aparelhos, e.exercicioId)?.pesos : null;
   const possiveis = p.previa ? null : cargasPossiveisDoExercicio(preferencias, e, emPlacas, kgDasPlacas(daMaquina, unidade));
+  const cardio = ehExercicioDeCardio(e);
+  const ultima = cardio ? null : (p.ultimaVez ?? null);
+  // A escolha de tipo é do aluno: a prévia do treinador leria as preferências DELE.
+  const tipoDeEquipamento = tipoDoExercicio((!p.previa && preferencias.tipoDeEquipamentoPorExercicio) || {}, e);
+  // "Carga e ajustes": o registro que o cartão da série repete e a memória de máquinas (só exercício da biblioteca).
+  const cargaEAjustesDaSerie = (i: number) => {
+    const id = p.previa ? null : e.exercicioId;
+    const daUltimaVez = anteriorDaSerie(ultima, e, i);
+    const anterior = registroParaRepetir({
+      hoje: i > 0 ? p.registroDe(e.series[i - 1]!.uid) : null, mesmaPrescricao: i > 0 && mesmaPrescricao(e.series[i - 1]!, e.series[i]!), ultima: daUltimaVez, guardada: id ? ultimaMontagemDe(aparelhos, id) : null, aparelhos,
+    });
+    return {
+      tipo: tipoDeEquipamento,
+      anterior: anterior && !id ? { ...anterior, montagem: null } : anterior,
+      aparelho: id ? { exercicioId: id, data: p.data } : null,
+    };
+  };
   // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; nas etapas
   // e na prévia o pedido vai em texto.
-  const porPonto = e.series.map((s, i) => (p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma' || etapasDaSerie(s) ? null
-    : pesoPorPontoDaSerie({ exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia })));
-  // No back-off por ponto a sugestão é a soma dos pontos, para o ✓ gravar o mesmo número que a faixa mostra.
+  const semPontos = p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma';
+  // A máquina da última vez, com o nome de agora; sem nenhuma, a primeira do exercício.
+  const maquinaDosPontos = (i: number) => {
+    const id = e.exercicioId!;
+    const daVez = cargaEAjustesDaSerie(i).anterior?.montagem;
+    if (daVez) return comCadastro(daVez, aparelhos);
+    const primeira = maquinaDoExercicio(aparelhos, id) ?? maquinaNova(aparelhos, id, `${PREFIXO_DA_PRIMEIRA_MAQUINA}${id}`);
+    return { aparelhoId: primeira.id, apelido: primeira.apelido, ajustes: [] };
+  };
+  const pelaCarga = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
+    ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
+  });
+  const porPonto = e.series.map((s, i) => (semPontos || etapasDaSerie(s) || !perfilDaSerie(e, s)?.divisao?.length ? null : pesoPorPontoDaSerie({
+    exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia,
+    cargaDeHoje: temCargaManual ? (baseNaCaixa ?? base) : null, sugestaoKg: pelaCarga[i]!.sugestao, maquina: maquinaDosPontos(i),
+  })));
+  // Com a divisão sugerida a carga é a soma dos pontos, para o ✓ gravar o mesmo número que a faixa mostra.
+  const calculadas = pelaCarga.map((c, i) => { const d = porPonto[i]?.sugestao; return d ? { ...c, sugestao: d.totalKg } : c; });
   // "Repetir" copia a montagem de um registro anterior: ponto renomeado de lá para cá não entra no de hoje.
   const nosPontosDeHoje = <T extends { montagem?: MontagemDoAparelho | null }>(r: T | null, i: number): T | null =>
     r && { ...r, montagem: soNosPontos(r.montagem ?? null, porPonto[i]?.divisao) };
-  const calculadas = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
-    ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
-  }).map((c, i) => { const b = porPonto[i]?.backoff; return b ? { ...c, sugestao: b.totalKg } : c; });
   const progressaoDeHoje = !temCargaManual ? calculadas.find((c) => c.progressao === 'SUBIR_CARGA') : undefined;
   const feita = (uid: string) => !!p.registroDe(uid)?.concluida;
   const contagem = contagemDoExercicio(e, feita, p.config.metodologia);
@@ -268,45 +297,23 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const abrirSerie = (uid: string) => { setEditandoUid(null); setFocoUid(uid); };
   const passo = passoDaCarga(e, p.config.arredondamentoKg);
   const semCarga = e.unidade === 'nenhuma';
-  const cardio = ehExercicioDeCardio(e);
   // Forma de carga que o app não conhece: sem campo de peso, sem sugestão, carga "—" (`dominio/modoDeCarga`).
   const cargaIlegivel = (s: Serie) => !semCarga && !cardio && cargaDeFormaDesconhecida(s.carga);
   const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
   const video = videoValido(e.videoUrl);
+  const videoNaFolha = useVideoNaFolha(video ? e.videoUrl : null, 'Vídeo', e.nome);
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];
-  // No cardio as instruções do treinador ficam à vista, junto dos blocos (não atrás do "Como fazer").
-  const temComoFazer = (!cardio && !!e.observacao) || comoFazer.length > 0 || !!p.demonstracao;
-  const ultima = cardio ? null : (p.ultimaVez ?? null);
+  // A observação do treinador não mora aqui (30/12): atrás do "Guia" ninguém a via; vai no recado, antes das séries (o cardio também).
+  const temComoFazer = comoFazer.length > 0 || !!p.demonstracao;
   const anterior = (i: number) => (ultima ? textoDoAnterior(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(e.series[i]), unidade) : null);
-  // A escolha de tipo é do aluno: a prévia do treinador leria as preferências DELE.
-  const tipoDeEquipamento = tipoDoExercicio((!p.previa && preferencias.tipoDeEquipamentoPorExercicio) || {}, e);
-  // "Carga e ajustes": o registro que o cartão da série repete e a memória de máquinas (só exercício da biblioteca).
-  const cargaEAjustesDaSerie = (i: number) => {
-    const id = p.previa ? null : e.exercicioId;
-    const daUltimaVez = anteriorDaSerie(ultima, e, i);
-    const anterior = registroParaRepetir({
-      hoje: i > 0 ? p.registroDe(e.series[i - 1]!.uid) : null, mesmaPrescricao: i > 0 && mesmaPrescricao(e.series[i - 1]!, e.series[i]!), ultima: daUltimaVez, guardada: id ? ultimaMontagemDe(aparelhos, id) : null, aparelhos,
-    });
-    return {
-      tipo: tipoDeEquipamento,
-      anterior: anterior && !id ? { ...anterior, montagem: null } : anterior,
-      aparelho: id ? { exercicioId: id, data: p.data } : null,
-    };
-  };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
   // Recorde = bater a WS anterior (`recordeDaWs`), só com o exercício inteiro feito.
   const recorde = ativa === -1 && !cardio ? recordeDaWs(melhorWsDeHoje(e, p.registroDe), p.ultima) : null;
   const textoDoRecorde = recorde ? textoDoRecordeDaWs(recorde, p.config.tipoTrabalho, unidade) : null;
   const pintadoDoRecorde = superficiePintada(cores.atencao, cores.superficie, variante, cores);
 
-  const abrirVideo = () => {
-    if (!e.videoUrl || !videoValido(e.videoUrl)) return;
-    // Abre fora do app (navegador ou app do YouTube), sem token nem cookie.
-    Linking.openURL(e.videoUrl).catch(() => avisar('Não foi possível abrir o vídeo.', 'perigo'));
-  };
-  const abrirFora = (url: string) => { Linking.openURL(url).catch(() => avisar('Não foi possível abrir o vídeo.', 'perigo')); };
   const acoes: { chave: string; peca: ReactNode }[] = [];
-  if (video) acoes.push({ chave: 'video', peca: <Botao rotulo="Vídeo" Icone={Play} rotuloAcessivel={`Vídeo de ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={abrirVideo} /> });
+  if (video) acoes.push({ chave: 'video', peca: <Botao rotulo="Vídeo" Icone={Play} rotuloAcessivel={`Vídeo de ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={videoNaFolha.abrir} /> });
   if (temComoFazer) acoes.push({ chave: 'como', peca: <Botao rotulo="Guia" Icone={BookOpen} rotuloAcessivel={`Como fazer ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={() => abrirComoFazer(true)} /> });
   if (p.acaoDescanso) acoes.push({ chave: 'descanso', peca: p.acaoDescanso });
   // Na prévia, a Nota aparece onde o aluno a tem: só com "Concluir treino" ligado (é quando a tela dele recebe `nota`).
@@ -318,9 +325,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   if (botaoDaNota) acoes.push({ chave: 'nota', peca: botaoDaNota });
   const painelDaNota = p.nota ? <PainelDaNota nota={p.nota} aberto={notaAberta} aoAbrir={() => setNotaAberta(true)} aoFechar={fecharNota} /> : null;
 
-  const meta = cardio && e.observacao
-    ? <View style={estilos.metaDoCardio}><Texto variante="suave">{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto><Texto numerico style={estilos.observacao}>{e.observacao}</Texto></View>
-    : <Texto variante="suave">{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto>;
+  const meta = <Texto>{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto>;
+  const recado = <RecadoDoTreinador texto={e.observacao} testID="observacao-do-exercicio" />;
   const emBlocos = contaEmBlocos(e);
   const conteudoDoComoFazer = (
     <View style={estilos.comoFazer}>
@@ -328,7 +334,6 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         <DemonstracaoDoExercicio exercicioId={e.exercicioId} nome={e.nome} imagens={p.demonstracao.imagens}
           imagemPropriaEm={p.demonstracao.imagemPropriaEm} papel="ALUNO" largura={240} altura={180} ampliavel />
       ) : null}
-      {e.observacao && !cardio ? <Texto numerico style={estilos.observacao}>{e.observacao}</Texto> : null}
       {comoFazer.map((t) => <Texto key={t} numerico>{t}</Texto>)}
     </View>
   );
@@ -557,6 +562,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
               {/* Com o histórico aberto na 3ª coluna, o botão que abria a folha sairia repetido. */}
               {terceira && historico ? null : p.acaoHistorico}
             </View>
+            {recado}
             {/* A nota mora ao lado do Descanso também aqui; o campo abre logo abaixo dos dois. */}
             {p.acaoDescanso || botaoDaNota ? secao(botaoDaNota ? (p.acaoDescanso ? 'Descanso e nota' : 'Nota') : 'Descanso', (
               <View style={estilos.descansoENota}>
@@ -567,7 +573,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
                 {painelDaNota}
               </View>
             )) : null}
-            {video && e.videoUrl ? secao('Vídeo', <VideoDoExercicio videoUrl={e.videoUrl} nome={e.nome} aoAbrirFora={abrirFora} />) : null}
+            {video && e.videoUrl ? secao('Vídeo', <VideoDoExercicio videoUrl={e.videoUrl} nome={e.nome} aoAbrirFora={videoNaFolha.abrirFora} />) : null}
             {temComoFazer ? secao('Como fazer', conteudoDoComoFazer) : null}
           </>
         }
@@ -589,12 +595,14 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   return (
     <View style={estilos.exercicio}>
       {meta}
+      {recado}
       {acoes.length ? (
         <View style={estilos.acoes}>
           {acoes.map((a) => <View key={a.chave} style={estilos.acao}>{a.peca}</View>)}
         </View>
       ) : null}
       {painelDaNota}
+      {videoNaFolha.folha}
       <Folha visivel={comoFazerAberto} titulo="Como fazer" aoFechar={() => abrirComoFazer(false)}>
         {conteudoDoComoFazer}
       </Folha>
@@ -618,8 +626,6 @@ const estilos = StyleSheet.create({
   acao: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   comoFazer: { gap: espaco(1.5) },
   descansoENota: { gap: espaco(1) },
-  observacao: { fontStyle: 'italic' },
-  metaDoCardio: { gap: espaco(0.5) },
   series: { gap: espaco(1.5) },
   secao: { gap: espaco(1.5) },
   meta: { flexShrink: 1, minWidth: 0 },

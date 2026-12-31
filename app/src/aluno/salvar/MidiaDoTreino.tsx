@@ -62,7 +62,7 @@ export function MidiaDoTreino({ midias, online, ocupado, erro, aoAdicionarFotos,
         <BlocoDeMidia rotulo="Vídeo" rotuloAcessivel={`Vídeo: escolher vídeo de até ${VIDEO_SEGUNDOS_MAXIMOS} segundos`} Icone={Film}
           ocupado={ocupado} motivo={semVideo} aoTocar={aoAdicionarVideo} />
       </View>
-      {motivos.map((m) => <Texto key={m} variante="pequeno">{m}</Texto>)}
+      {motivos.map((m) => <Texto key={m}>{m}</Texto>)}
       {midias.length ? (
         <View style={estilos.grade}>
           {midias.map((m, i) => {
