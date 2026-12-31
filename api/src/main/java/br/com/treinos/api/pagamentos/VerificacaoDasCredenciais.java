@@ -1,8 +1,12 @@
 package br.com.treinos.api.pagamentos;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -20,9 +24,13 @@ import java.util.Set;
  * InfinitePay (ou subiu sem as chaves) não pode derrubar a API por causa de uma credencial parada no banco. Quem liga de novo
  * passa pela conferência na subida seguinte. A Kiwify tem a mesma regra para os quatro valores cifrados de {@code credencial_kiwify}
  * (conferidos só com {@code TREINOS_PAGAMENTOS_KIWIFY_HABILITADO} ligada).
+ * <p>
+ * Os dados das contas do financeiro são opcionais e não têm chave de ligar: chave que falta só gera aviso no log, com os ids.
  */
 @Component
 class VerificacaoDasCredenciais implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(VerificacaoDasCredenciais.class);
 
     private final JdbcTemplate jdbc;
     private final CifraDePagamento cifra;
@@ -70,6 +78,18 @@ class VerificacaoDasCredenciais implements ApplicationRunner {
                     + "cross join lateral unnest(array[s.api_key_cifrada, s.token_webhook_cifrado, "
                     + "s.token_webhook_anterior_cifrado, s.documento_cifrado]) as t(v) where t.v is not null", String.class);
             conferir(ids, cifra.idsDasChaves());
+        }
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void avisarContasSemChave() {
+        List<String> ids = jdbc.queryForList("select distinct split_part(t.v, ':', 2) from conta_financeira c "
+                + "cross join lateral unnest(array[c.titular_cifrado, c.agencia_cifrada, c.numero_cifrado]) as t(v) "
+                + "where t.v is not null", String.class);
+        List<String> faltando = ids.stream().filter(id -> !cifra.idsDasChaves().contains(id)).toList();
+        if (!faltando.isEmpty()) {
+            log.warn("Dados de conta do financeiro cifrados com chave fora de TREINOS_PAGAMENTOS_CHAVES (ids {}): "
+                    + "copiar esses dados dá 503 até a chave voltar à lista.", faltando);
         }
     }
 

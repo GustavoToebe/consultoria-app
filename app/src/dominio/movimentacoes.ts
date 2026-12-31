@@ -15,10 +15,11 @@ import type {
   TipoDeConta,
   TipoDeLancamento,
 } from '../api/financeiroTipos';
+import type { UsoDasCategorias } from '../api/tipos';
 import { dataSemAnoCorrente } from './datasRelativas';
 import type { RegraDoAnexo } from './exames';
 import { LIMITES, rotuloDaForma, validarValor } from './financeiro';
-import { centavosDaTela, centavosParaTela, somarDias } from './formatos';
+import { centavosDaTela, centavosParaTela, plural, somarDias } from './formatos';
 import { somarMeses } from './saidaDoPlano';
 
 /** Regras puras das contas e categorias de Movimentações; o servidor confere tudo de novo. */
@@ -55,7 +56,24 @@ export function categoriasDoTipo(tipo: TipoDeLancamento, categorias: readonly Ca
   return categorias.filter((c) => (c.grupo === 'RECEITA') === (tipo === 'ENTRADA') && (!c.arquivada || c.id === atual));
 }
 
-export const ROTULO_DO_GRUPO: Record<GrupoDeCategoria, string> = { RECEITA: 'Receitas', DESPESA: 'Despesas', RETIRADA: 'Retirada do dono' };
+/** As abas da janela Categorias, na ordem. A retirada é uma saída: também desconta do resultado do mês. */
+export const GRUPOS_DE_CATEGORIA: { valor: GrupoDeCategoria; rotulo: string; frase: string }[] = [
+  { valor: 'DESPESA', rotulo: 'Despesas', frase: 'O que a consultoria paga.' },
+  { valor: 'RECEITA', rotulo: 'Receitas', frase: 'O que entra.' },
+  { valor: 'RETIRADA', rotulo: 'Retiradas', frase: 'O que você tira para você.' },
+];
+
+const usoDa = (id: string, uso: UsoDasCategorias) => uso.categorias.find((u) => u.categoriaId === id);
+
+/** Renomear muda também o que já foi registrado: a cobrança conta no uso, mas não marca `usada`. */
+export const categoriaJaUsada = (c: Pick<Categoria, 'id' | 'usada'>, uso: UsoDasCategorias | undefined): boolean => c.usada || !!(uso && usoDa(c.id, uso));
+
+/** O uso do mês na linha da categoria. */
+export function textoDoUso(c: Pick<Categoria, 'id' | 'usada'>, uso: UsoDasCategorias): string {
+  if (!categoriaJaUsada(c, uso)) return 'Ainda não usada';
+  const { quantidade, valorCentavos } = usoDa(c.id, uso) ?? { quantidade: 0, valorCentavos: 0 };
+  return `${plural(quantidade, 'lançamento', 'lançamentos')} · ${centavosParaTela(valorCentavos)} este mês`;
+}
 
 export const FORMAS_DO_LANCAMENTO: { valor: FormaDoLancamento; rotulo: string }[] = [
   { valor: 'PIX', rotulo: 'Pix' },

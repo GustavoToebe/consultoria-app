@@ -20,6 +20,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-contas-com-banco",
+    "data": "2026-12-31",
+    "titulo": "Contas com o banco e os dados para receber",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Financeiro, Movimentações, parte Contas, escolha o banco de cada conta e, se quiser, guarde titular, agência e número para copiar quando alguém for pagar.",
+    "corpo": "- **Banco:** busque pelo nome ou pelo código, na lista do Banco Central. O nome da conta se preenche sozinho.\n- **Dados para receber:** titular, agência, número e tipo de conta, tudo opcional. A lista mostra só o final do número.\n- **Copiar dados da conta:** no menu da conta, para quem pode alterar o Financeiro. Cada consulta fica na auditoria.\n- O app nunca pede a senha do banco.",
+    "prs": [
+      634
+    ]
+  },
+  {
     "id": "nov-2026-12-apagar-midia-do-treino",
     "data": "2026-12-30",
     "titulo": "O aluno pode apagar a foto ou o vídeo do treino que ele enviou",
@@ -54,6 +75,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "resumo": "Na aba Dieta, o aluno escolhe o dia no topo e marca as refeições e a água naquele dia. Antes, a refeição marcada ia sempre para hoje.",
     "corpo": "",
     "prs": []
+  },
+  {
+    "id": "nov-2026-12-mover-plano-de-pasta",
+    "data": "2026-12-30",
+    "titulo": "Mover treino, dieta ou mobilidade para outra pasta",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Planos",
+    "para": [
+      "PASTA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No menu ⋯ do plano, \"Mover para outra pasta\" leva o mesmo plano para outra pasta aberta do aluno, com o período dela, sem refazer nada.",
+    "corpo": "",
+    "prs": [
+      632
+    ]
   },
   {
     "id": "nov-2026-12-recado-do-treinador",

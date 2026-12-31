@@ -1463,6 +1463,8 @@ export interface PastaResumo {
    * o app novo lê `atualizacoes`. Sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
    */
   questionarioId?: string | null;
+  /** O aluno já enviou alguma atualização desta pasta (quem lê só a pasta não lê as atualizações). */
+  atualizacaoRespondida?: boolean;
   /** Menor data de liberação entre os planos agendados da pasta (bloco E); nulo = nenhum agendado ou resposta sem o cálculo. */
   liberarEm?: string | null;
   /** As atualizações vivas da pasta (V152); toda pasta nasce com a lista padrão da consultoria. */
@@ -1555,6 +1557,11 @@ export interface PesoSugeridoDaPasta {
   data: string | null;
 }
 
+/** `POST /planos-{tipo}/{id}/mover`. `origemVazia`: a pasta de onde o plano saiu ficou sem plano nenhum. */
+export interface MoverPlanoResposta {
+  plano: PlanoResumo;
+  origemVazia: boolean;
+}
 export interface PlanoResumo {
   id: string;
   alunoId: string;
@@ -3265,4 +3272,12 @@ export interface AcessoDoAluno {
   /** Só com o Financeiro ligado e `FINANCEIRO_LER`; `renovaEm` é o fim do ciclo (exclusivo). */
   contrato: { plano: string | null; modo: string; renovaEm: string | null; recorrente: boolean } | null;
   financeiroVisivel: boolean;
+}
+
+/** `GET /financeiro/categorias/uso`: o realizado no mês corrente, igual ao Extrato filtrado pela categoria entre `de` e `ate`. */
+export interface UsoDasCategorias {
+  de: string;
+  ate: string;
+  /** Só as que já tiveram movimento; zerada = nada neste mês. */
+  categorias: { categoriaId: string; quantidade: number; valorCentavos: number }[];
 }

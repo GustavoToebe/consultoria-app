@@ -37,8 +37,35 @@ public class ContaFinanceira {
     private LocalDate dataInicial;
     @Column(name = "arquivada_em")
     private Instant arquivadaEm;
+    @Column(name = "banco_codigo")
+    private String bancoCodigo;
+    private String modalidade;
+    @Column(name = "titular_cifrado")
+    private String titularCifrado;
+    @Column(name = "agencia_cifrada")
+    private String agenciaCifrada;
+    @Column(name = "numero_cifrado")
+    private String numeroCifrado;
+    /** Do "Criar conta": o mesmo pedido reenviado não cria outra. */
+    @Column(name = "pedido_id", updatable = false)
+    private UUID pedidoId;
     @Version
     private Long versao;
+
+    protected ContaFinanceira() {
+    }
+
+    ContaFinanceira(UUID pedidoId) {
+        this.pedidoId = pedidoId;
+    }
+
+    void guardarDados(String bancoCodigo, String modalidade, String titularCifrado, String agenciaCifrada, String numeroCifrado) {
+        this.bancoCodigo = bancoCodigo;
+        this.modalidade = modalidade;
+        this.titularCifrado = titularCifrado;
+        this.agenciaCifrada = agenciaCifrada;
+        this.numeroCifrado = numeroCifrado;
+    }
 
     void preencher(String nome, TipoDeConta tipo, long saldoInicialCentavos, LocalDate dataInicial) {
         this.nome = nome;
@@ -57,6 +84,11 @@ public class ContaFinanceira {
     public long getSaldoInicialCentavos() { return saldoInicialCentavos; }
     public LocalDate getDataInicial() { return dataInicial; }
     public boolean arquivada() { return arquivadaEm != null; }
+    public String getBancoCodigo() { return bancoCodigo; }
+    public String getModalidade() { return modalidade; }
+    public String getTitularCifrado() { return titularCifrado; }
+    public String getAgenciaCifrada() { return agenciaCifrada; }
+    public String getNumeroCifrado() { return numeroCifrado; }
     public Long getVersao() { return versao; }
 
     @Override
