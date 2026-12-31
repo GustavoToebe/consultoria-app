@@ -7,4 +7,5 @@ jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
   default: { addEventListener: () => () => undefined, fetch: () => Promise.reject(new Error('sem módulo nativo no Jest')) },
 }));
-
+// O WebView (player do vídeo, no treino) exige o módulo nativo ao carregar. Quem testa o WebView troca por um próprio.
+jest.mock('react-native-webview', () => ({ WebView: () => null }));

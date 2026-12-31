@@ -336,6 +336,12 @@ describe.each(BASES.flatMap(([nome, base, escuro, variante]) => [false, true].ma
   alto ? coresComBordasReforcadas(coresComContraste(base, 'ALTO', escuro), true) : base,
   variante,
 ])))('CartaoDeIndicador no tema %s', (_nome, cores, variante) => {
+  it('RecadoDoTreinador (30/12): texto e título ≥ 4,5:1 e faixa e ícone ≥ 3:1 sobre o fundo opaco; o ícone do começo do recado sobre o cartão', () => {
+    const { forte } = superficiePintada(cores.informacao, cores.superficie, variante, cores);
+    expect(contraste(cores.texto, forte)).toBeGreaterThanOrEqual(4.5);
+    for (const fundo of [forte, cores.superficie, cores.superficie2]) expect(contraste(cores.informacao, fundo)).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(['pagina', 'cartao'] as const)('%s: com cor, pintado sobre a base do lugar; rótulo, número e detalhe ≥ 4,5:1, ponto ≥ 3:1', (lugar) => {
     for (const tom of ['sucesso', 'atencao', 'perigo', 'informacao', 'conquista'] as const) {
       const a = aparenciaDoIndicador(cores[tom], 'valor', lugar, cores, variante);

@@ -78,6 +78,11 @@ class AcompanhamentoDoTreinoIntegrationTest extends AbstractIntegrationTest {
         UUID foto = midia(id, "FOTO", 1);
         assertThat(api.get(base, treinador, 200).get("sessoes").get(0).get("capa").get("id").asString()).isEqualTo(foto.toString());
 
+        // A apagada não é miniatura nem entra na contagem.
+        jdbc.update("update sessao_midia set apagada_em = now() where id = ?", foto);
+        assertThat(api.get(base, treinador, 200).get("sessoes").get(0).get("capa").get("id").asString()).isEqualTo(video.toString());
+        assertThat(api.get("/aluno/sessoes-concluidas", aluno, 200).get("sessoes").get(0).get("midias").asInt()).isEqualTo(1);
+
         // Sem ALUNO_SENSIVEL_LER: nem dor nem miniatura; as séries e quem viu continuam.
         JsonNode restrito = api.get(base, membro(Set.of("ALUNO_LER", "REGISTRO_LER")), 200).get("sessoes").get(0);
         assertThat(restrito.has("comentarioComDor")).isFalse();

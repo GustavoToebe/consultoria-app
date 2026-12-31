@@ -4,6 +4,7 @@ import { ExternalLink, Play } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { ErroApi } from '../../api/cliente';
 import type { MidiaDaSessao } from '../../api/tipos';
 import { duracaoDoVideo } from '../../dominio/treinoConcluidoNaFicha';
 import { useTema } from '../../tema/TemaProvider';
@@ -24,12 +25,14 @@ const PROPORCAO = 16 / 9;
  * bucket (`link`), que o player toca direto, sem o token nem o cookie da API. Cada abertura pede um endereço novo (o
  * anterior vence). "Abrir em outra aba" (só na web, onde o player do navegador pode recusar) e o erro com "Tentar de novo".
  */
-export function VideoDoTreino({ midia, buscarLink, jaAberto, altura }: {
+export function VideoDoTreino({ midia, buscarLink, jaAberto, altura, textoSemArquivo }: {
   midia: Pick<MidiaDaSessao, 'id' | 'duracaoSegundos'>; buscarLink: () => Promise<{ url: string }>;
   /** Quem abriu já tocou no vídeo (a miniatura da lista): sem o segundo "Assistir vídeo". */
   jaAberto?: boolean;
   /** Altura fixa da caixa no lugar do 16:9: o vídeo em pé fica grande (a fila "Para validar"). */
   altura?: number;
+  /** O que dizer quando o vídeo não existe mais (404), no lugar do erro: sem "Tentar de novo", que não traria nada. */
+  textoSemArquivo?: string;
 }) {
   const { cores } = useTema();
   const [vez, setVez] = useState(jaAberto ? 1 : 0);
@@ -44,14 +47,21 @@ export function VideoDoTreino({ midia, buscarLink, jaAberto, altura }: {
       </View>
     );
   }
-  return <VideoCarregado key={vez} chave={`video:${midia.id}:${vez}`} titulo={titulo} caixa={caixa} buscarLink={buscarLink} aoRepetir={() => setVez((v) => v + 1)} />;
+  return <VideoCarregado key={vez} chave={`video:${midia.id}:${vez}`} titulo={titulo} caixa={caixa} buscarLink={buscarLink} textoSemArquivo={textoSemArquivo} aoRepetir={() => setVez((v) => v + 1)} />;
 }
 
 type Caixa = { height: number; aspectRatio: undefined } | null;
 
-function VideoCarregado({ chave, titulo, caixa, buscarLink, aoRepetir }: { chave: string; titulo: string; caixa: Caixa; buscarLink: () => Promise<{ url: string }>; aoRepetir: () => void }) {
+function VideoCarregado({ chave, titulo, caixa, buscarLink, textoSemArquivo, aoRepetir }: { chave: string; titulo: string; caixa: Caixa; buscarLink: () => Promise<{ url: string }>; textoSemArquivo?: string; aoRepetir: () => void }) {
   const { cores } = useTema();
   const link = useCarregar(chave, buscarLink);
+  if (textoSemArquivo && link.erro instanceof ErroApi && link.erro.status === 404) {
+    return (
+      <View style={[estilos.caixa, caixa, estilos.centro, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+        <Texto variante="suave">{textoSemArquivo}</Texto>
+      </View>
+    );
+  }
   if (link.erro) return <MensagemErro texto={textoDoErro(link.erro)} erro={link.erro} tentarDeNovo={aoRepetir} />;
   if (!link.dados) {
     return (

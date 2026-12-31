@@ -41,6 +41,7 @@ import { LinhaFechadaDaSerie } from './LinhaFechadaDaSerie';
 import type { DadosSerie } from './ExercicioAluno';
 import { PainelDoCheck } from './PainelDoCheck';
 import { CabecalhoDaSerie, DicaDoCampo, LinhaDoUltimoRegistro, MetaDaSerie, RotuloDeHoje } from './PartesDaSerie';
+import { ComecoDoRecado, RecadoDoTreinador } from './RecadoDoTreinador';
 import { selosDaSerie } from './serieDoAluno';
 
 interface Props {
@@ -195,6 +196,7 @@ export function CartaoSerieComEtapas(p: Props) {
     return (
       <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
         <LinhaFechadaDaSerie titulo={`Série ${p.numero}`} tipo={selos.tipo} previa={previaDaFechada} aoAbrir={p.aoAbrir} />
+        <ComecoDoRecado texto={s.alvoExtra} aoAbrir={p.aoAbrir} />
         {linhaDaSituacao}
       </CartaoDaSerie>
     );
@@ -205,10 +207,11 @@ export function CartaoSerieComEtapas(p: Props) {
       <AlvoDoFoco ref={alvoDoFoco} rotulo={`Série ${p.numero} aberta`} />
       <CabecalhoDaSerie numero={p.numero} tipo={selos.tipo} tecnica={selos.tecnica} registro={seloDaSerieComEtapas(feita, etapas, quantas)} agora={agora} />
       <MetaDaSerie texto={estruturaDaSerie(s, p.metodologia)} />
-      {p.pedido?.map((t) => <Texto key={t} numerico variante="pequeno">{t}</Texto>)}
-      {p.cargaIlegivel ? <Texto numerico variante="pequeno">{TEXTO_CARGA_ILEGIVEL}</Texto> : null}
+      {p.pedido?.map((t) => <Texto key={t} numerico>{t}</Texto>)}
+      <RecadoDoTreinador texto={s.alvoExtra} />
+      {p.cargaIlegivel ? <Texto numerico>{TEXTO_CARGA_ILEGIVEL}</Texto> : null}
       {p.anterior != null ? <LinhaDoUltimoRegistro texto={p.anterior} numero={p.numero} /> : null}
-      {!p.semCarga && referenciaCongelada ? <Texto numerico variante="pequeno">{referenciaCongelada}</Texto> : null}
+      {!p.semCarga && referenciaCongelada ? <Texto numerico>{referenciaCongelada}</Texto> : null}
       {semDetalhe ? <Texto numerico variante="pequeno">Registro sem detalhe por {cluster ? 'bloco' : 'etapa'}: {registro!.repeticoes ?? '—'} reps{registro!.carga != null ? ` · ${textoDaCarga(registro!.carga, unidade)}` : ''}.</Texto> : null}
       <RotuloDeHoje />
 
@@ -222,7 +225,7 @@ export function CartaoSerieComEtapas(p: Props) {
               {i > 0 && temPausa ? (
                 <View style={[estilos.pausa, { borderTopColor: cores.bordaCampo }]}>
                   <Timer size={14} color={cores.textoSuave} />
-                  <Texto numerico variante="pequeno" style={estilos.textoDaPausa}>{`${rotuloDaPausa}: ${textoPausaComTimer(s.tecnica!)}.`}</Texto>
+                  <Texto numerico style={estilos.textoDaPausa}>{`${rotuloDaPausa}: ${textoPausaComTimer(s.tecnica!)}.`}</Texto>
                   {pausa !== null && p.aoIniciarPausa && anteriorFeita ? (
                     <Botao rotulo="Pausa" rotuloAcessivel={`Iniciar a pausa depois de ${previstas[i - 1].rotulo.toLowerCase()} da série ${p.numero}`} tipo="fantasma" Icone={Timer}
                       aoTocar={() => p.aoIniciarPausa!(pausa, rotuloDaPausa, { origem: origemDaPausa(p.execucao, previstas[i - 1].posicao) })} />
@@ -258,7 +261,7 @@ export function CartaoSerieComEtapas(p: Props) {
         )}
       </View>
       {feita ? <Texto variante="pequeno" cor={agora ? cores.sucesso : cores.textoSuave}>Série concluída.</Texto> : null}
-      {p.descansoNaSerie && s.descansoSegundos != null && s.descansoSegundos > 0 ? <Texto variante="pequeno">Descanso depois da série: {rotuloDescanso(s.descansoSegundos)}</Texto> : null}
+      {p.descansoNaSerie && s.descansoSegundos != null && s.descansoSegundos > 0 ? <Texto>Descanso depois da série: {rotuloDescanso(s.descansoSegundos)}</Texto> : null}
       {linhaDaSituacao}
       {registro?.situacao === 'FALHOU' ? <Texto numerico variante="pequeno" cor={cores.perigo}>Não enviado: {registro.motivo}</Texto> : null}
     </CartaoDaSerie>
@@ -395,7 +398,7 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
       <View style={estilos.linhaDaEtapa}>
         <View style={estilos.nomeDaEtapa}>
           <Texto style={estilos.rotuloEtapa}>{prevista.rotulo}</Texto>
-          <Texto numerico variante="pequeno">{`Meta ${prevista.meta}${cargaPrevista ? ` · ${cargaPrevista}` : ''}${situacao}`}</Texto>
+          <Texto numerico>{`Meta ${prevista.meta}${cargaPrevista ? ` · ${cargaPrevista}` : ''}${situacao}`}</Texto>
         </View>
         {naoRealizada ? (
           <Botao rotulo="Desfazer" rotuloAcessivel={`Desfazer: ${nome} não ${feito}`} tipo="fantasma" desabilitado={emPrevia} aoTocar={() => agir({ tipo: 'DESFAZER', posicao })} />

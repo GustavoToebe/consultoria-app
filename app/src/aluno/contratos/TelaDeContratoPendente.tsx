@@ -79,7 +79,7 @@ export function TelaDeContratoPendente() {
     if (variante === 'semVencido') {
       return (
         <View style={estilos.bloco}>
-          <Texto variante="suave">{SEM_CONTRATO}</Texto>
+          <Texto>{SEM_CONTRATO}</Texto>
           <Botao rotulo="Tentar de novo" tipo="secundario" Icone={RefreshCw} carregando={verificando} aoTocar={verificar} />
         </View>
       );
@@ -91,7 +91,7 @@ export function TelaDeContratoPendente() {
     <Tela largura={LARGURA_LEITURA_DO_ALUNO}>
       <View style={estilos.cabecalho}>
         <Texto variante="titulo" nivel={1}>{textos.titulo}</Texto>
-        <Texto variante="suave" style={estilos.texto}>{textos.texto}</Texto>
+        <Texto style={estilos.texto}>{textos.texto}</Texto>
       </View>
       {corpo()}
       <LinhaDeAcoes alinhar="inicio">

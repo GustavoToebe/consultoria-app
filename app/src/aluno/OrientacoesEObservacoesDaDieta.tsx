@@ -4,6 +4,7 @@ import type { ConteudoDieta } from '../api/tipos';
 import { fontes } from '../tema/tokens';
 import { Texto } from '../ui/Texto';
 import { TextoFormatado } from '../ui/TextoFormatado';
+import { RecadoDoTreinador } from './RecadoDoTreinador';
 
 /**
  * Orientações e observações da dieta como o aluno lê (27/11): o texto do treinador com o formato simples aplicado
@@ -14,13 +15,13 @@ export function OrientacaoDaDieta({ orientacao }: { orientacao: ConteudoDieta['o
   return (
     <View style={estilos.orientacao}>
       {orientacao.titulo ? <Texto numerico style={estilos.forte}>{orientacao.titulo}</Texto> : null}
-      <TextoFormatado texto={orientacao.texto} variante="suave" />
+      <TextoFormatado texto={orientacao.texto} />
     </View>
   );
 }
 
 export function ObservacoesDaDieta({ texto }: { texto: string | null | undefined }) {
-  return <TextoFormatado texto={texto} />;
+  return texto?.trim() ? <RecadoDoTreinador><TextoFormatado texto={texto} /></RecadoDoTreinador> : null;
 }
 
 const estilos = StyleSheet.create({

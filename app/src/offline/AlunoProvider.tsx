@@ -24,6 +24,7 @@ import {
   sessoesConcluidasDoAluno,
   guardarPlacasDoAluno,
   placasDoAluno,
+  apagarMidiaDaSessao,
 } from '../api/rotas';
 import type { AguaRegistrada, PreferenciaDeAgua, RefeicaoMarcada, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
 import type { Aparelho } from '../dominio/aparelho';
@@ -312,6 +313,8 @@ interface ValorAluno {
   reenviarMidia: (id: string) => Promise<boolean>;
   /** Tira o item da fila e apaga o arquivo do aparelho (o já enviado fica no servidor: apagar de lá é `apagarMidiaDaSessao`). */
   removerMidia: (id: string) => Promise<void>;
+  /** Apaga do servidor a mídia já enviada (só com conexão: nada entra em fila) e o que sobrou dela no aparelho. */
+  apagarMidiaEnviada: (sessaoConcluidaId: string, midiaId: string) => Promise<void>;
   /**
    * Reabre o treino: o MESMO registro com `concluida: false`, `resultado` e `duracaoSegundos` nulos, mantendo o
    * comentário. Só reabre o que está concluído (no aparelho ou no servidor); senão `ok: false` com `geral`.
@@ -1539,6 +1542,16 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio, recarregarRegistros],
   );
 
+  const apagarMidiaEnviada = useCallback(
+    async (sessaoConcluidaId: string, midiaId: string): Promise<void> => {
+      await meu(() => apagarMidiaDaSessao(sessaoConcluidaId, midiaId));
+      // O registro local (enviado) ainda ocupava a vaga deste treino.
+      await removerMidia(midiaId);
+      void baixarSessoesConcluidas();
+    },
+    [meu, removerMidia, baixarSessoesConcluidas],
+  );
+
   const salvarCargaDeTrabalho = useCallback(
     async (exercicioUid: string, data: string, carga: number | null) => {
       setCargas(await repositorio.salvarCargaDeTrabalho(exercicioUid, data, carga));
@@ -1615,6 +1628,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       adicionarMidia,
       reenviarMidia,
       removerMidia,
+      apagarMidiaEnviada,
       sessaoConcluidaDe: (v, s, d) => conclusaoDe(conclusoesFundidas, v, s, d),
       totalConcluidos: retornoHabilitado ? totalDeConcluidos(totalDoServidor, conclusoesDoServidor, conclusoesLocais) : null,
       conclusoes: conclusoesFundidas,
@@ -1643,7 +1657,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       tentarDeNovo,
       atualizarPlano,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
