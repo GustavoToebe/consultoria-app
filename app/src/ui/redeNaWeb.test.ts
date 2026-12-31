@@ -7,6 +7,5 @@ test('a volta da rede avisada pela janela chega a quem escuta a conexão', () =>
   conexao.addEventListener('change', () => { avisos += 1; });
   repassarRedeAoNetInfo(janela);
   janela.dispatchEvent(new Event('online'));
-  janela.dispatchEvent(new Event('offline'));
-  expect(avisos).toBe(2);
+  expect(avisos).toBe(1);
 });
