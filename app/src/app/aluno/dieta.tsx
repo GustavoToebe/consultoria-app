@@ -8,7 +8,7 @@ import { type DietaSalva, useDietaDoAluno } from '../../aluno/useDietaDoAluno';
 import { ErroApi } from '../../api/cliente';
 import { pesosAluno } from '../../api/rotas';
 import type { ConteudoDieta, VersaoDetalhe } from '../../api/tipos';
-import { normalizarDieta } from '../../dominio/dieta';
+import { dietaDoPlanoAnterior, normalizarDieta } from '../../dominio/dieta';
 import { useAluno } from '../../offline/AlunoProvider';
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
@@ -41,9 +41,9 @@ export default function DietaAluno() {
       {/* A explicação vai no ⓘ do cabeçalho, como nas telas do treinador (nunca texto solto abaixo do título). */}
       <Cabecalho titulo="Dieta" descricao="A dieta que o seu treinador publicou, só para consulta." />
       <SeletorPlano rotulo={null} />
-      {/* A dieta em uso é de uma pasta que já não é a atual (o treinador publicou o plano novo sem a dieta): diz isso, em vez
-          de mostrar a dieta antiga como se fosse a do plano novo. Cópia salva antes do campo (`pastaAtual` ausente) não avisa. */}
-      {!escolhida && dados?.dieta?.pastaAtual === false ? (
+      {/* A dieta em uso é de uma pasta concluída que já não é a atual (o treinador publicou o plano novo sem a dieta): diz
+          isso, em vez de mostrar a dieta antiga como se fosse a do plano novo. */}
+      {!escolhida && dietaDoPlanoAnterior(dados?.dieta) ? (
         <Alerta tom="atencao" texto="Esta é a dieta do plano anterior. O treinador ainda não publicou a dieta nova." />
       ) : null}
       {temDieta ? null : agua(false)}
