@@ -3,6 +3,7 @@ import { DESDE_SEMPRE } from '../../dominio/evolucaoDoCardio';
 import { useAluno } from '../../offline/AlunoProvider';
 import { cardiosLidosDoServidor, fundirCardios } from '../../offline/cardiosDoServidor';
 import { useCarregar } from '../../ui/useCarregar';
+import { useRecarregarAoResponder } from '../../ui/useRecarregarAoResponder';
 import { useHojeEmBrasilia } from '../useDiaDeHoje';
 
 /**
@@ -13,5 +14,6 @@ export function useHistoricoDoCardio(ativo = true) {
   const hoje = useHojeEmBrasilia();
   const { cardiosNoAparelho, online } = useAluno();
   const { dados, erro, recarregar } = useCarregar(ativo && online ? `cardio-evolucao:${hoje}` : null, () => cardiosDoAluno(DESDE_SEMPRE, hoje));
+  useRecarregarAoResponder(erro, recarregar);
   return { completo: dados ? fundirCardios(cardiosNoAparelho, cardiosLidosDoServidor(dados)).filter((c) => !c.removido) : null, erro, recarregar };
 }

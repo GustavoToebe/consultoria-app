@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../tema/tokens';
 import { coresDaEdicao } from './selecao';
-import { Selo } from './Selo';
+import { Selo, type TipoSelo } from './Selo';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
 import { useFaixaDeLargura } from './useFaixaDeLargura';
@@ -21,6 +21,8 @@ export interface OpcaoEmCartao<T extends string> {
   destaque?: { valor: string; sufixo: string };
   /** Selo dentro do cartão, escolhido ou não; entra na descrição do rádio. */
   selo?: string;
+  /** Situação do selo (verde, âmbar…); sem ela, o chip neutro. */
+  seloTipo?: TipoSelo;
   /** Uma ou duas linhas sob o título; o leitor de tela a ouve como descrição do rádio (o nome é só o título). */
   descricao?: string;
   /** Mostrado dentro do cartão, abaixo do título, só com a opção escolhida (o campo que a opção pede). Fica fora do rádio. */
@@ -123,7 +125,7 @@ export function EscolhaEmCartoes<T extends string>({ rotulo, opcoes, valor, aoMu
                     <View nativeID={idDaDescricao} style={estilos.detalhes}>
                       {o.destaque ? <Texto variante="titulo">{o.destaque.valor} <Texto variante="suave">{o.destaque.sufixo}</Texto></Texto> : null}
                       {o.descricao ? <Texto variante="suave">{o.descricao}</Texto> : null}
-                      {o.selo ? <Selo texto={o.selo} pilula /> : null}
+                      {o.selo ? <Selo texto={o.selo} tipo={o.seloTipo} pilula={!o.seloTipo} /> : null}
                     </View>
                   ) : null}
                 </View>

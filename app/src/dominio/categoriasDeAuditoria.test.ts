@@ -44,7 +44,8 @@ describe('categorias da auditoria', () => {
     // +3 em Alunos (Over, 24/12): lesões e respostas de atualização lidas pelo assistente (`LESAO_LIDA_POR_IA`, `ATUALIZACAO_LIDA_POR_IA`) e a opção da ficha sobre IA com dados de saúde (`ALUNO_IA_NA_SAUDE_ALTERADA`).
     // +1 em Alunos: a profissão preenchida pelas respostas (`ALUNO_PROFISSOES_PREENCHIDAS`, 28/12).
     // +8 em Financeiro: contas, transferências e categorias das Movimentações (29/12).
-    expect(tamanhos).toEqual({ ALUNOS: 110, PLANOS: 35, FINANCEIRO: 72, EQUIPE: 12 });
+    // +1 em Planos: o plano movido para outra pasta (`PLANO_MOVIDO`).
+    expect(tamanhos).toEqual({ ALUNOS: 110, PLANOS: 36, FINANCEIRO: 73, EQUIPE: 12 });
     for (const n of Object.values(tamanhos)) expect(n).toBeLessThanOrEqual(150);
     expect(ACOES_DE_LOGIN.length).toBeLessThanOrEqual(50);
   });

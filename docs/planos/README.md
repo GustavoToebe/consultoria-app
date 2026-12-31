@@ -4,6 +4,7 @@ Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de cód
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 - [Letra legível no app do aluno](letra-legivel-no-app-do-aluno-30-12.md) · Em andamento (branch `aluno-letra-legivel`; falta a CI). Recado do treinador numa peça só, trocas da dieta em botão e lista, e nada que o aluno precise ler em cinza ou menor que 15 px.
+- [Financeiro: Novo lançamento e Categorias](financeiro-lancamento-categorias.md) · Em andamento (branch `financeiro-lancamento-categorias`). Conta nova no meio do lançamento, formulário que cabe na tela e categorias com o uso do mês. Contas fica para outro PR.
 - [Versão do app e bloqueio do APK antigo](versao-do-app-e-bloqueio-de-apk.md) · Em andamento (PR #587 no ar, desligado; ficha e Ajustes na branch `bloqueio-de-versao-resto`). Falta, com o Gustavo: testar num APK antigo, ligar, decidir onde vai a contagem por versão e quando voltar o APK.
 - [Produtividade de desenvolvimento](produtividade-23-12.md) · Em andamento (branch `produtividade-23-12`). Fila de lotes, um teste pesado por vez, export único e e2e mais rápido, back em grupos e regressão rápida com API real.
 - [Ranking, perfil e elos](ranking-perfil-elos.md) · Em andamento (branch `elo-ranking-perfil`; API, telas, Ajuda e docs prontos). "Patente" vira elo, ranking para todos com aviso e saída, tela Elos e perfil com três recordes em destaque. Texto do aviso de privacidade aplicado em 28/12 (vai ao ar no mesmo deploy do ranking); contrato vencido e período encerrado saem do ranking e ficam escondidos dos colegas (lista, perfil e foto); aviso completado na mesma versão (enquete, placar, cobranças e contrato guardados, usos da data de nascimento). Falta do B-09: bateria completa e revisão. B-10 (29/12, branch `elos-e-ranking`): cores novas do Ferro e da Prata. B-11 (29/12, branch `ranking-pre-temporada`): "Pré-temporada" e "Este mês" já agora, com o elo nas duas (substitui o "Este mês" sem o elo).
@@ -177,6 +178,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Mover treino, dieta e mobilidade para outra pasta do mesmo aluno | [mover-plano-de-pasta.md](mover-plano-de-pasta.md) | branch `mover-para-outra-pasta` | Em andamento: feito, falta revisão e lote | 30/12 |
 | Financeiro: aba "Movimentações" (contas, categorias, lançamento com repetição e comprovante; depois extrato, a pagar e resultado), em 3 entregas | [financeiro-movimentacoes.md](financeiro-movimentacoes.md) | branch `financeiro-movimentacoes-2` | Em andamento: entregas 1 e 2 prontas (extrato, a pagar, cartão no Início); faltam o lote de integração e a entrega 3 (resultado e exportação) | 29/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Cuidados de saúde, com alerta explicado ao montar treino, dieta e mobilidade (pedido do Gustavo, 24/12) | [cuidados-de-saude.md](cuidados-de-saude.md) | branch `planos-saude-e-ciclo` | Plano aprovado (pacote de 29/12); em andamento | 25/12 |
@@ -531,6 +533,9 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Mover plano: a pasta da época (31/12/2026):** revisão das atualizações e Números seguem a pasta em que o plano está hoje; guardar a pasta por versão pede migration (hoje só há o aviso na confirmação). Origem: [mover-plano-de-pasta.md](mover-plano-de-pasta.md). Próximo: Gustavo, se o aviso não bastar.
+- **Exportar e excluir consultoria (30/12/2026):** não há rota nem tela para exportar ou excluir uma consultoria inteira; é frente própria. Origem: decisão do Gustavo de 30/12/2026 no Financeiro, Contas. Próximo: Gustavo.
+- **Agenda, teste instável (30/12/2026):** `agenda-calendario.spec.ts:815` falha às vezes (o pedido do mês chega antes do pedido do ano), também na `main`: 4 de 60 em `098686775`. Causa não investigada. Origem: [financeiro-lancamento-categorias.md](financeiro-lancamento-categorias.md). Próximo: coordenador.
 - **Força do Over, teto da mensagem (29/12/2026):** o teto de 300 créditos por mensagem fica como está (decisão do Gustavo). Uma rodada de Opus no teto de 16.000 tokens custa 320 só de saída e pode passar dele; cobra-se o custo real, até o saldo. Origem: Parte 2 de `posts-29-12` (branch `posts-forca-do-over`). Próximo: Gustavo, se o uso mostrar que incomoda.
 - Posts, parte 1 (29/12, `posts-materiais-e-estilos.md`): conferir em produção se a busca dos temas rodou (`tema_do_dia`, log "Temas do dia"). Próximo: Gustavo.
 - **Próxima atualização, sobras da revisão (28/12/2026):** (a) depois de um ciclo novo, o casamento por sequência pode trocar as linhas de semana ao mover o período (o aviso de atraso e o rascunho do aparelho vão junto; respondida não se perde); pede teste próprio; (b) sem internet, abrir pelo cartão a próxima que não é a principal mostra "Conecte-se uma vez para baixar". Próximo: coordenador.
