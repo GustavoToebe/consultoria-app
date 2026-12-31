@@ -41,7 +41,7 @@ Uma suíte inteira usa até 32 jobs: Team (60) não comporta duas; Enterprise co
 - A mesma variável serve para montar a imagem durante a suíte do lote (melhoria de publicação), sem fazer o trabalho duas vezes.
 - Antes de transferir, copiar para o endereço novo as imagens da versão atual e da anterior e conferir que o servidor as baixa. Saiu
   versão nova nesse meio-tempo: copiar de novo. Imagem copiada à mão nasce sem vínculo: depois da transferência, ligar o pacote ao
-  repositório e dar escrita, senão o workflow não consegue publicar.
+  repositório e dar Admin, senão o workflow não consegue publicar.
 - Visto no teste: a **primeira** publicação de um pacote novo pelo workflow foi recusada depois de subir as camadas, e a repetição
   passou.
 
@@ -88,6 +88,9 @@ publica a API da Central. Passo a passo no anexo privado.
 
 Na organização: conferir que ela e a empresa não restringem actions, que o `GITHUB_TOKEN` pode receber `packages: write` pedido pelo
 job, e a aprovação de workflow de fork (padrão: quem contribui pela primeira vez).
+
+Depois de transferir, conferir que a busca de segredos (secret scanning) e o bloqueio de envio de segredos (push protection) continuam
+ligados (Settings › Code security da organização e do repositório). Em 31/12 os dois estão ligados.
 
 ## 7. Acessos
 
@@ -165,9 +168,9 @@ No dia:
 | 5 | **Decidir: seguir ou parar.** "denied" no passo 4 ou limite baixo = parar | Gustavo | — | último ponto sem efeito no app |
 | 6 | Esvaziar a fila e conferir a última publicação; se saiu versão nova, repetir o passo 4 | Claude e Gustavo | 10 min a 1 h | — |
 | 7 | **Transferir o repositório** | Gustavo | 5 min | **sem volta garantida** |
-| 8 | Conferir segredos, variáveis, environment e permissões; instalar os apps | Claude e Gustavo | 15 min | — |
+| 8 | Conferir segredos, variáveis, environment, permissões, secret scanning e push protection; instalar os apps | Claude e Gustavo | 15 min | — |
 | 9 | Apontar o `origin` para o endereço novo | Claude (com ok) | 2 min | trocar de volta |
-| 10 | Ligar os dois pacotes ao repositório e dar Write | Gustavo | 5 min | — |
+| 10 | Ligar os dois pacotes ao repositório e dar Admin (publicar e limpar) | Gustavo | 5 min | — |
 | 11 | Ligar o endereço novo no servidor e criar `REGISTRO_IMAGENS` | Gustavo e Claude | 5 min | desligar a configuração e apagar a variável |
 | 12 | Primeira publicação; saúde; simular a volta de versão | Claude e Gustavo | 15 min | voltar a versão |
 | 13 | Redirecionamento do app de computador e `curl` nos dois canais | Gustavo e Claude | 10 min | repor a cópia |
