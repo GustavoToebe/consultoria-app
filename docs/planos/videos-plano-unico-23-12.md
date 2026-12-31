@@ -1,6 +1,6 @@
 # Overtraining • Plano único dos 18 vídeos
 
-Situação: Em andamento · Onde: main · Atualizado: 23/12/2026
+Situação: Entregue (E1 a E7); faltam só as decisões de "O que ficou para trás" · Onde: main · Atualizado: 31/12/2026
 
 Publicação: **push, merge e publicação autorizados pelo Gustavo em 23/12**, por entrega pronta, só com a CI verde e, em migration, permissão ou dado sensível, depois de revisão independente.
 
@@ -54,11 +54,11 @@ Código analisado diretamente em origin/main, commit eb69ec9bf, confirmado contr
 ## Passos
 
 - [x] E1. Corrigir apuração e consolidar o registro de treino — commit/run: #539 (contagem de sessões, V260) e #540 (montagem sincronizada, V270), em produção em 24/12.
-- [ ] E2. Entregar acompanhamento do treinador e PDF de evolução — commit/run: implementado e revisado (branches `videos-e2a-ao-vivo` e `videos-e2b-relatorio`, V300 provisória); retido até a decisão sobre o aviso de privacidade.
+- [x] E2. Entregar acompanhamento do treinador e PDF de evolução — commit/run: #543 (`videos-e2a-ao-vivo` e `videos-e2b-relatorio`), mesclado em 28/12.
 - [x] E3. Completar migração, automações e experiência dos desafios — commit/run: #540 (importação) e #541 (automações, V295), mesclados em 24/12.
-- [ ] E4. Integrar avaliação, coleta e comparação de fotos — commit/run: antes e depois no #539, em produção; avaliações e coleta na branch `videos-e4a-avaliacoes` (V330 e V331 provisórias), retidas até a decisão sobre o aviso de privacidade.
+- [x] E4. Integrar avaliação, coleta e comparação de fotos — commit/run: antes e depois no #539; avaliações e coleta no #543, mesclado em 28/12.
 - [x] E5. Unificar oferta, inscrição, acesso e financeiro — commit/run: #539 (V248), em produção em 24/12.
-- [ ] E6. Conectar descoberta, CRM e agendamento — commit/run: perfil e busca de profissionais no #540 (V290 e V291), em produção; agenda pública com reserva na branch `videos-e6b-agenda-publica` (V350 a V352 provisórias), retida até a decisão sobre o aviso de privacidade.
+- [x] E6. Conectar descoberta, CRM e agendamento — commit/run: perfil e busca de profissionais no #540 (V290 e V291); agenda pública com reserva no #543, mesclado em 28/12.
 - [x] E7. Construir o editor de conteúdo da consultoria — commit/run: #539 (V249 e V250), em produção em 24/12.
 
 ### E1 • Uma sessão, uma contagem e uma montagem reproduzível
