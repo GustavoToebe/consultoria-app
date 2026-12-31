@@ -9,7 +9,9 @@ const medidos = {};
 for (const linha of readFileSync(process.argv[2] ?? 0, 'utf8').split(/\r?\n/)) {
   const spec = linha.match(/\[chromium\] › (e2e[\\/]\S+?):\d+:\d+ ›/);
   if (!spec) continue;
-  const arquivo = spec[1].replaceAll('\\', '/');
+  // O guarda "sem faixa vazia" escreve os testes num auxiliar: o arquivo da parte vem do título.
+  const guarda = linha.match(/› sem faixa (\d+)\/\d+ ›/);
+  const arquivo = guarda ? `e2e/sem-faixa-vazia-${guarda[1]}.spec.ts` : spec[1].replaceAll('\\', '/');
   const [, valor, unidade] = linha.match(/\((\d+(?:\.\d+)?)(ms|s|m)\)\s*$/) ?? [];
   // Teste pulado não traz duração: o arquivo entra com 0.
   medidos[arquivo] = (medidos[arquivo] ?? 0) + (valor ? Number(valor) * { ms: 0.001, s: 1, m: 60 }[unidade] : 0);

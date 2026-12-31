@@ -1,8 +1,8 @@
 // Divide os specs do e2e em partes pela duração medida (`e2e-tempos.json`), e não pela contagem de testes.
 //   node scripts/e2e-partes.mjs <parte> <total>      um filtro do `playwright test` por linha
 //   node scripts/e2e-partes.mjs --conferir <total>   falha se algum spec que o Playwright enxerga não cair em uma parte
-// Spec sem tempo medido entra com a mediana dos medidos: roda do mesmo jeito. Spec maior que uma parte inteira (o
-// guarda de faixa vazia) ganha partes só dele, fatiadas por teste com o `--shard` do Playwright.
+// Spec sem tempo medido entra com a mediana dos medidos: roda do mesmo jeito. Spec maior que uma parte inteira ganha
+// partes só dele, fatiadas por teste com o `--shard` do Playwright (o guarda de faixa vazia já vem em 4 arquivos).
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
