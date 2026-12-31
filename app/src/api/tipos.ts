@@ -1555,6 +1555,11 @@ export interface PesoSugeridoDaPasta {
   data: string | null;
 }
 
+/** `POST /planos-{tipo}/{id}/mover`. `origemVazia`: a pasta de onde o plano saiu ficou sem plano nenhum. */
+export interface MoverPlanoResposta {
+  plano: PlanoResumo;
+  origemVazia: boolean;
+}
 export interface PlanoResumo {
   id: string;
   alunoId: string;

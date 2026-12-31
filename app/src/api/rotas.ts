@@ -3049,8 +3049,14 @@ export const salvarPastaComoModelo = (
     metodo: "POST",
     corpo: { nome, descricao },
   });
-export const excluirPasta = (id: string) =>
-  requisicao<void>(`/pastas/${seg(id)}`, { metodo: "DELETE" });
+/** `somenteVazia`: a API recusa (409 `PASTA_COM_PLANOS`) se a pasta ganhou um plano nesse meio tempo. */
+export const excluirPasta = (id: string, somenteVazia = false) =>
+  requisicao<void>(`/pastas/${seg(id)}${somenteVazia ? "?somenteVazia=true" : ""}`, { metodo: "DELETE" });
+export const moverPlano = (tipo: TipoPlano, id: string, pastaId: string, versao: number) =>
+  requisicao<import("./tipos").MoverPlanoResposta>(`/${seg(prefixo(tipo))}/${seg(id)}/mover`, {
+    metodo: "POST",
+    corpo: { pastaId, versao },
+  });
 export const excluirPlano = (tipo: TipoPlano, id: string) =>
   requisicao<void>(`/${seg(prefixo(tipo))}/${seg(id)}`, { metodo: "DELETE" });
 

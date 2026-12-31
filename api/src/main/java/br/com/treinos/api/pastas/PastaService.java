@@ -6,6 +6,7 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.atualizacoes.AtualizacoesDaPasta;
 import br.com.treinos.api.dieta.PlanoDietaRepository;
 import br.com.treinos.api.dieta.PlanoDietaService;
+import br.com.treinos.api.execucao.IndicesDeVersao;
 import br.com.treinos.api.execucao.PesoService;
 import br.com.treinos.api.mobilidade.PlanoMobilidadeRepository;
 import br.com.treinos.api.mobilidade.PlanoMobilidadeService;
@@ -16,14 +17,18 @@ import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.pastas.PastaDtos.CopiarPastaRequest;
 import br.com.treinos.api.pastas.PastaDtos.CopiarPastaResposta;
 import br.com.treinos.api.pastas.PastaDtos.FinalizarRequest;
+import br.com.treinos.api.pastas.PastaDtos.MoverPlanoRequest;
+import br.com.treinos.api.pastas.PastaDtos.MoverPlanoResposta;
 import br.com.treinos.api.pastas.PastaDtos.PlanoCopiadoDaPasta;
 import br.com.treinos.api.pastas.PastaDtos.PlanoPuladoNaCopia;
 import br.com.treinos.api.pastas.PastaDtos.PlanoPublicadoNaPasta;
 import br.com.treinos.api.pastas.PastaDtos.PlanoPuladoNaPasta;
 import br.com.treinos.api.pastas.PastaDtos.PublicarPastaResposta;
 import br.com.treinos.api.pastas.PastaDtos.ReplicarPastaRequest;
+import br.com.treinos.api.planos.PlanoRepositorio;
 import br.com.treinos.api.planos.PlanoServiceBase;
 import br.com.treinos.api.planos.liberacao.LiberacaoDePlano;
+import br.com.treinos.api.planos.dto.PlanoDtos.PlanoResumo;
 import br.com.treinos.api.planos.dto.PlanoDtos.PublicarRequest;
 import br.com.treinos.api.web.ValidacaoException;
 import br.com.treinos.api.pastas.PastaDtos.PastaRequest;
@@ -46,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -77,13 +83,16 @@ public class PastaService {
     private final Auditoria auditoria;
 
     private final ApplicationEventPublisher eventos;
+    private final IndicesDeVersao indices;
 
     public PastaService(PastaRepository pastas, AlunoRepository alunos, PlanoTreinoRepository treinos,
                         PlanoDietaRepository dietas, PlanoMobilidadeRepository mobilidades,
                         PlanoTreinoService servicoTreino, PlanoDietaService servicoDieta,
                         PlanoMobilidadeService servicoMobilidade, PesoService pesos,
                         AtualizacoesDaPasta atualizacoes, PastaVigente vigente,
-                        br.com.treinos.api.conta.PlanoDaConsultoria plano, Auditoria auditoria, ApplicationEventPublisher eventos) {
+                        br.com.treinos.api.conta.PlanoDaConsultoria plano, Auditoria auditoria, ApplicationEventPublisher eventos,
+                        IndicesDeVersao indices) {
+        this.indices = indices;
         this.eventos = eventos;
         this.plano = plano;
         this.auditoria = auditoria;
@@ -164,7 +173,7 @@ public class PastaService {
     @Transactional
     public PastaResumo atualizar(UUID id, PastaRequest r) {
         exigirPeriodo(r.inicio(), r.fim());
-        PastaPlano pasta = buscar(id);
+        PastaPlano pasta = travar(id);
         pasta.atualizar(r.titulo().trim(), r.inicio(), r.fim());
         treinos.findByPastaId(id).forEach(p -> p.definirPeriodo(r.inicio(), r.fim()));
         dietas.findByPastaId(id).forEach(p -> p.definirPeriodo(r.inicio(), r.fim()));
@@ -286,9 +295,16 @@ public class PastaService {
         return resumo(pastas.saveAndFlush(pasta));
     }
 
+    /**
+     * Arquiva a pasta e os planos dela. {@code somenteVazia} (a oferta depois de mover o último plano) recusa com 409
+     * {@code PASTA_COM_PLANOS} se outra pessoa ou aba pôs um plano nela nesse meio tempo.
+     */
     @Transactional
-    public void excluir(UUID id) {
-        PastaPlano p = buscar(id);
+    public void excluir(UUID id, boolean somenteVazia) {
+        PastaPlano p = travar(id);
+        if (somenteVazia && !semPlanos(id)) {
+            throw new ConflictException("Esta pasta não está mais vazia. Confira os planos antes de excluir.", "PASTA_COM_PLANOS");
+        }
         exigirPermissoesDosPlanos(id);
         // O dia da exclusão de cada treino fica na auditoria, como em {@code PlanoServiceBase.excluir}: o relatório do aluno fecha por ele o previsto.
         treinos.findByPastaId(id).stream().filter(t -> !t.isArquivado()).forEach(t -> {
@@ -298,6 +314,73 @@ public class PastaService {
         dietas.findByPastaId(id).forEach(PlanoBase::arquivar);
         mobilidades.findByPastaId(id).forEach(PlanoBase::arquivar);
         p.arquivar(); pastas.saveAndFlush(p);
+    }
+
+    /** {@code POST /planos-treino/{id}/mover}; ver {@link #moverPlano}. */
+    @Transactional
+    public MoverPlanoResposta moverTreino(UUID planoId, MoverPlanoRequest r) {
+        return moverPlano(treinos, planoId, r);
+    }
+
+    @Transactional
+    public MoverPlanoResposta moverDieta(UUID planoId, MoverPlanoRequest r) {
+        return moverPlano(dietas, planoId, r);
+    }
+
+    @Transactional
+    public MoverPlanoResposta moverMobilidade(UUID planoId, MoverPlanoRequest r) {
+        return moverPlano(mobilidades, planoId, r);
+    }
+
+    /**
+     * Move o mesmo plano para outra pasta ABERTA do mesmo aluno: versões, publicação, {@code ativo} e registros ficam como
+     * estão; o período do plano passa a ser o da pasta de destino (no rascunho, como ao mudar o período da pasta; só quando é
+     * diferente). Tudo é conferido antes de qualquer efeito: plano inexistente, arquivado ou de outra consultoria e pasta
+     * inexistente, arquivada, de outro aluno ou de outra consultoria = 404; {@code versao} velha = 409 {@code CONFLITO_EDICAO};
+     * já está no destino = 400; destino finalizado = 409 {@code PASTA_JA_FINALIZADA}; liberação agendada = 409
+     * {@code PLANO_AGENDADO} (a data foi escolhida para a pasta de origem). O plano é lido sob a mesma trava de linha da rotina
+     * que libera.
+     */
+    private <P extends PlanoBase> MoverPlanoResposta moverPlano(PlanoRepositorio<P> planos, UUID planoId, MoverPlanoRequest r) {
+        P plano = planos.travarParaLiberar(planoId).filter(p -> !p.isArquivado() && p.getAlunoId() != null)
+                .orElseThrow(() -> new NaoEncontradoException("Plano não encontrado."));
+        exigirAlunoParaGravar(plano.getAlunoId());
+        if (!plano.getVersao().equals(r.versao())) {
+            throw new ConflictException("Outra pessoa ou aba alterou este plano. Recarregue para ver a versão atual.",
+                    "CONFLITO_EDICAO");
+        }
+        PastaPlano destino = pastas.travarParaAtualizacao(r.pastaId())
+                .filter(p -> !p.isArquivado() && p.getAlunoId().equals(plano.getAlunoId()))
+                .orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."));
+        UUID origem = plano.getPastaId();
+        if (destino.getId().equals(origem)) {
+            throw new BadRequestException("O plano já está nesta pasta.");
+        }
+        if (destino.getConcluidaEm() != null) {
+            throw new ConflictException("A pasta de destino foi finalizada. Reabra a pasta ou escolha outra.",
+                    "PASTA_JA_FINALIZADA");
+        }
+        if (plano.isAgendado()) {
+            throw new ConflictException("Este plano tem liberação agendada para " + plano.getLiberarEm().format(DIA)
+                    + ". Use \"Liberar agora\" ou mova depois dessa data.", "PLANO_AGENDADO");
+        }
+        plano.definirPasta(destino.getId());
+        if (!Objects.equals(plano.getInicio(), destino.getInicio()) || !Objects.equals(plano.getFim(), destino.getFim())) {
+            plano.definirPeriodo(destino.getInicio(), destino.getFim());
+        }
+        P salvo = planos.saveAndFlush(plano);
+        // O índice das versões guarda a pasta do plano (a trava da pasta concluída lê de lá).
+        indices.esquecerDoAluno(plano.getConsultoriaId(), plano.getAlunoId());
+        auditoria.registrarEvento("PLANO_MOVIDO", "PLANO", planoId, "Moveu um plano para outra pasta.");
+        return new MoverPlanoResposta(PlanoResumo.de(salvo), origem != null && semPlanos(origem));
+    }
+
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/uuuu");
+
+    /** Nenhum plano não arquivado de nenhum tipo (inclusive mobilidade com a funcionalidade desligada). */
+    private boolean semPlanos(UUID pastaId) {
+        return java.util.stream.Stream.of(treinos.findByPastaId(pastaId), dietas.findByPastaId(pastaId), mobilidades.findByPastaId(pastaId))
+                .flatMap(List::stream).allMatch(PlanoBase::isArquivado);
     }
 
     /**
@@ -536,6 +619,11 @@ public class PastaService {
 
     private PastaPlano buscar(UUID id) {
         return pastas.findById(id).orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."));
+    }
+
+    /** A pasta com trava de linha: mover, mudar o período e excluir a mesma pasta esperam um pelo outro. */
+    private PastaPlano travar(UUID id) {
+        return pastas.travarParaAtualizacao(id).orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."));
     }
 
     private void exigirAluno(UUID alunoId) {

@@ -1,5 +1,6 @@
 package br.com.treinos.api.pastas;
 
+import br.com.treinos.api.planos.dto.PlanoDtos.PlanoResumo;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -107,6 +108,17 @@ public final class PastaDtos {
 
     /** {@code pulados}: o que existia na origem e não foi copiado (mobilidade com a funcionalidade desligada no plano). */
     public record CopiarPastaResposta(UUID pastaId, List<PlanoCopiadoDaPasta> planos, List<PlanoPuladoNaCopia> pulados) {
+    }
+
+    /**
+     * Mover um plano para outra pasta aberta do mesmo aluno. {@code versao} é o lock otimista do plano que a tela leu (outra
+     * aba que salvou, publicou ou já moveu = 409 {@code CONFLITO_EDICAO}).
+     */
+    public record MoverPlanoRequest(@NotNull UUID pastaId, @NotNull Long versao) {
+    }
+
+    /** {@code origemVazia}: a pasta de onde o plano saiu ficou sem plano de nenhum tipo (a tela oferece excluí-la). */
+    public record MoverPlanoResposta(PlanoResumo plano, boolean origemVazia) {
     }
 
     /** Peso (e a data dele) que a atualização enviada da pasta gravou; ambos nulos quando não há. Nunca zero. */
