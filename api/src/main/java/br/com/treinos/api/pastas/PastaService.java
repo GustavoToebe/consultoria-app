@@ -114,8 +114,11 @@ public class PastaService {
         exigirAluno(alunoId);
         Map<UUID, LocalDate> agendadas = agendadasDoAluno(alunoId);
         List<PastaPlano> lista = pastas.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream().filter(p -> !p.isArquivado()).toList();
-        var itens = atualizacoes.itensDasPastas(lista.stream().map(PastaPlano::getId).toList());
-        return lista.stream().map(p -> PastaResumo.de(p, agendadas.get(p.getId()), itens.getOrDefault(p.getId(), List.of()))).toList();
+        var ids = lista.stream().map(PastaPlano::getId).toList();
+        var itens = atualizacoes.itensDasPastas(ids);
+        var respondidas = atualizacoes.respondidas(ids);
+        return lista.stream().map(p -> PastaResumo.de(p, agendadas.get(p.getId()), itens.getOrDefault(p.getId(), List.of()),
+                respondidas.contains(p.getId()))).toList();
     }
 
     /** A pasta que o aluno está usando agora (regra única em {@link PastaVigente}); nenhuma = {@code pasta} nulo. */
@@ -131,7 +134,8 @@ public class PastaService {
     }
 
     private PastaResumo resumo(PastaPlano p, LocalDate liberarEm) {
-        return PastaResumo.de(p, liberarEm, atualizacoes.itensDasPastas(List.of(p.getId())).getOrDefault(p.getId(), List.of()));
+        return PastaResumo.de(p, liberarEm, atualizacoes.itensDasPastas(List.of(p.getId())).getOrDefault(p.getId(), List.of()),
+                !atualizacoes.respondidas(List.of(p.getId())).isEmpty());
     }
 
     /** O resumo da pasta pelo id (as rotas dos itens de atualização); de outra consultoria, 404. */

@@ -35,6 +35,8 @@ const TREINO = plano('b0000000-0000-4000-8000-000000000001', 'Treino de novembro
 const DIETA_DESTINO = plano('d0000000-0000-4000-8000-000000000002', 'Dieta de dezembro', DESTINO);
 const TREINO_DESTINO = plano('b0000000-0000-4000-8000-000000000003', 'Treino de dezembro', DESTINO);
 
+const AVISO_DA_ORIGEM = 'As atualizações já respondidas e os Números desta pasta deixam de contar este plano.';
+
 const PERMISSOES = [...PERMISSOES_TREINADOR, 'PASTA_ALTERAR', 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'];
 
 async function abrir(page: Page, opcoes: { pastas?: PastaResumo[]; planos?: PlanoDaPastaFalsa[]; permissoes?: string[]; recusa?: ReturnType<typeof erroApi>; vigente?: PastaResumo; exclusao?: ReturnType<typeof erroApi> } = {}) {
@@ -95,6 +97,7 @@ for (const largura of [390, 1366]) {
       const painel = page.getByRole('alertdialog', { name: 'Mover para a pasta de 01/12 a 15/12?' });
       await expect(painel.getByText(/O período passa de 16\/11 a 30\/11 para 01\/12 a 15\/12\./)).toBeVisible();
       await expect(painel.getByText('A pasta de destino já tem treino. Os dois ficam nela, e o aluno vê o publicado por último.')).toBeVisible();
+      await expect(painel.getByText(AVISO_DA_ORIGEM)).toHaveCount(0);
       expect(pedidos.filter((p) => p.caminho.endsWith('/mover'))).toHaveLength(0);
       await page.screenshot({ path: captura(`mover-confirmacao-${largura}.png`) });
       await painel.getByRole('button', { name: 'Mover', exact: true }).click();
@@ -174,6 +177,25 @@ for (const largura of [390, 1366]) {
       expect(errosDaPagina).toEqual([]);
     });
   });
+}
+
+for (const [nome, origem] of [['finalizada', { ...ORIGEM, concluidaEm: '2026-11-26T12:00:00Z' }], ['respondida', { ...ORIGEM, atualizacaoRespondida: true }]] as const) {
+  for (const largura of [390, 1366]) {
+    for (const tema of ['CLARO', 'ESCURO'] as const) {
+      test(`origem ${nome}: a confirmação avisa o que deixa de contar (${largura}px, ${tema})`, async ({ page }) => {
+        await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
+        await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+        const { errosDaPagina } = await abrir(page, { pastas: [origem, DESTINO], vigente: DESTINO, planos: [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: DIETA_DESTINO }] });
+        const mover = await abrirMover(page);
+        await mover.getByRole('radio', { name: new RegExp(NOME_COMPRIDO) }).click();
+        await mover.getByRole('button', { name: 'Mover plano' }).click();
+        const painel = page.getByRole('alertdialog', { name: 'Mover para a pasta de 01/12 a 15/12?' });
+        await expect(painel.getByText(AVISO_DA_ORIGEM)).toBeVisible();
+        await page.screenshot({ path: captura(`mover-aviso-${nome}-${largura}-${tema.toLowerCase()}.png`), animations: 'disabled' });
+        expect(errosDaPagina).toEqual([]);
+      });
+    }
+  }
 }
 
 test('plano com liberação agendada: o item fica desabilitado e diz o motivo', async ({ page }) => {

@@ -12,6 +12,7 @@ No menu ⋯ do treino, da dieta e da mobilidade, o treinador leva o mesmo plano 
 | D1 | Destino | Só pasta aberta do mesmo aluno; é o mesmo plano, com o período do destino | Gustavo |
 | D2 | Origem vazia | Oferecer excluir, nunca automático | Gustavo |
 | D3 | Liberação agendada | Recusar o movimento, dizendo como resolver. Proposta a confirmar | Claude |
+| D4 | Plano publicado saindo de pasta finalizada ou com atualização respondida | Pode mover; uma linha de aviso na confirmação, sem passo a mais | Gustavo |
 
 ## Passos
 - [x] 1. API, tela, Ajuda, novidade e testes — commit/run: —

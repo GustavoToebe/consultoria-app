@@ -74,7 +74,7 @@ test('plano em uso indo para pasta sem fim: avisa que o aluno fica sem vigente, 
   const aviso = 'É o plano em uso e a pasta de destino não tem fim: o aluno fica sem pasta vigente e sem atualização.';
   expect(confirmacaoDeMover('treino', emUso, semFim, listas(), HOJE).aviso).toBe(aviso);
   expect(confirmacaoDeMover('treino', emUso, semFim, listas({ treino: [plano('outro', 'destino')] }), HOJE).aviso)
-    .toMatch(new RegExp(`^${aviso} A pasta de destino já tem treino\\.`));
+    .toMatch(new RegExp(`^${aviso}\nA pasta de destino já tem treino\\.`));
   // Sem ser o que define a vigente (rascunho, ou dieta com treino em uso), não há o que avisar.
   expect(confirmacaoDeMover('treino', plano('t', 'origem'), semFim, listas(), HOJE).aviso).toBeNull();
   expect(confirmacaoDeMover('dieta', emUso, semFim, listas({ treino: [plano('x', 'origem', { ativo: true })] }), HOJE).aviso).toBeNull();
@@ -87,4 +87,17 @@ test('destino com publicado do mesmo tipo: não promete que o aluno vê o plano 
     .toBe('O período passa de 16/11 a 30/11 para 01/12 a 31/12. O período que ele vê só muda quando você publicar de novo.');
   expect(confirmacaoDeMover('treino', movido, pasta('destino', { inicio: '2026-11-16', fim: '2026-11-30' }), l, HOJE).mensagem)
     .toBe('O período continua 16/11 a 30/11.');
+});
+
+test('plano publicado saindo de pasta finalizada ou com atualização respondida: avisa que deixam de contar', () => {
+  const publicado = plano('t', 'origem', { versaoPublicada: 1 });
+  const aviso = (p: PlanoResumo, origem: PastaResumo) => confirmacaoDeMover('treino', p, pasta('destino'), listas(), HOJE, origem).aviso;
+  const texto = 'As atualizações já respondidas e os Números desta pasta deixam de contar este plano.';
+  const finalizada = pasta('origem', { concluidaEm: '2026-11-20T12:00:00Z' });
+  const respondida = pasta('origem', { atualizacaoRespondida: true });
+  expect(aviso(publicado, finalizada)).toBe(texto);
+  expect(aviso(publicado, respondida)).toBe(texto);
+  expect(aviso(publicado, pasta('origem'))).toBeNull();
+  expect(aviso(plano('t', 'origem'), finalizada)).toBeNull();
+  expect(aviso(plano('t', 'origem'), respondida)).toBeNull();
 });

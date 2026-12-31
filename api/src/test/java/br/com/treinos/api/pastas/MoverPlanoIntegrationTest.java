@@ -105,6 +105,34 @@ class MoverPlanoIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
+    /** A confirmação do mover avisa quando a pasta de origem já tem atualização respondida, mesmo sem ATUALIZACAO_LER. */
+    @Test
+    void aListaDePastasDizSeJaHaAtualizacaoRespondida() throws Exception {
+        // O formulário só abre na véspera: a pasta vence hoje.
+        String venceHoje = pasta(aluno, "Vence hoje", hoje.minusDays(10), hoje);
+        treinoPublicado(venceHoje);
+        JsonNode login = api.convidarEEntrar(treinador, aluno);
+        assertThat(respondida(venceHoje)).isFalse();
+
+        JsonNode atual = api.get("/aluno/atualizacao", login, 200);
+        api.post("/aluno/atualizacao/enviar", login, Map.of("pastaId", venceHoje, "questionarioVersaoId",
+                atual.path("questionarioVersaoId").asString(), "respostas",
+                Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6)), 200);
+
+        assertThat(respondida(venceHoje)).isTrue();
+        assertThat(respondida(destino)).isFalse();
+    }
+
+    private boolean respondida(String pasta) throws Exception {
+        for (JsonNode p : api.get("/alunos/" + aluno + "/pastas", treinador, 200)) {
+            if (p.path("id").asString().equals(pasta)) {
+                assertThat(p.path("atualizacaoRespondida").isBoolean()).isTrue();
+                return p.path("atualizacaoRespondida").asBoolean();
+            }
+        }
+        throw new AssertionError("Pasta fora da lista: " + pasta);
+    }
+
     @Test
     void destinoQueMudouDePeriodoDepoisDaConfirmacaoDa409() throws Exception {
         JsonNode p = plano("treino", origem, treino.conteudo());

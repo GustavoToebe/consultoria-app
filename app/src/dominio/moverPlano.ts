@@ -37,8 +37,9 @@ const MESMO_TIPO: Record<TipoPlano, string> = {
   mobilidade: 'A pasta de destino já tem mobilidade. As duas ficam nela, e o aluno vê a publicada por último.',
 };
 
-/** O que o painel de confirmação diz antes de mover. `aviso`: o aluno fica sem vigente, ou o destino já tem plano do mesmo tipo. */
-export function confirmacaoDeMover(tipo: TipoPlano, plano: PlanoResumo, destino: PastaResumo, listas: ListasDePlanos, hoje: string): { mensagem: string; aviso: string | null } {
+/** O que o painel de confirmação diz antes de mover. `aviso`, um por linha: o aluno fica sem vigente, a origem perde o plano na revisão, o destino já tem do mesmo tipo. */
+export function confirmacaoDeMover(tipo: TipoPlano, plano: PlanoResumo, destino: PastaResumo, listas: ListasDePlanos, hoje: string,
+  origem?: Pick<PastaResumo, 'concluidaEm' | 'atualizacaoRespondida'>): { mensagem: string; aviso: string | null } {
   const de = periodoCurto(plano, hoje) ?? 'sem período';
   const para = periodoCurto(destino, hoje) ?? 'sem período';
   const muda = plano.inicio !== destino.inicio || plano.fim !== destino.fim;
@@ -56,7 +57,10 @@ export function confirmacaoDeMover(tipo: TipoPlano, plano: PlanoResumo, destino:
   if (decideAVigente && destino.fim) frases.push('É o plano em uso: a pasta de destino passa a ser a vigente.');
   const avisos = [
     decideAVigente && !destino.fim ? 'É o plano em uso e a pasta de destino não tem fim: o aluno fica sem pasta vigente e sem atualização.' : '',
+    // Revisão das atualizações e Números leem a pasta em que o plano está hoje.
+    plano.versaoPublicada > 0 && (origem?.concluidaEm || origem?.atualizacaoRespondida)
+      ? 'As atualizações já respondidas e os Números desta pasta deixam de contar este plano.' : '',
     temNaPasta(listas[tipo], destino.id) ? MESMO_TIPO[tipo] : '',
-  ].filter(Boolean).join(' ');
+  ].filter(Boolean).join('\n');
   return { mensagem: frases.join(' '), aviso: avisos || null };
 }

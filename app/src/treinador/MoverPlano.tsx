@@ -31,7 +31,7 @@ export function MoverPlano({ tipo, plano, origem, pastas, vigenteId, listas, hoj
   const [erro, setErro] = useState<unknown>(null);
   // Destino que sumiu na recarga deixa de estar escolhido.
   const destino = destinos.find((p) => p.id === escolhida) ?? null;
-  const texto = destino ? confirmacaoDeMover(tipo, plano, destino, listas, hoje) : null;
+  const texto = destino ? confirmacaoDeMover(tipo, plano, destino, listas, hoje, origem) : null;
 
   const mover = () => {
     if (!destino) return;

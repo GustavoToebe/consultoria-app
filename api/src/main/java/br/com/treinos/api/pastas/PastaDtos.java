@@ -42,12 +42,13 @@ public final class PastaDtos {
      * app instalado sem OTA (D15), que lê o questionário da pasta aqui; sai no passo 5. Só o {@code PastaService} monta.
      */
     public record PastaResumo(UUID id, UUID alunoId, String titulo, LocalDate inicio, LocalDate fim,
-                              Instant concluidaEm, UUID questionarioId, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes) {
-        public static PastaResumo de(PastaPlano p, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes) {
+                              Instant concluidaEm, UUID questionarioId, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes,
+                              boolean atualizacaoRespondida) {
+        public static PastaResumo de(PastaPlano p, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes, boolean respondida) {
             UUID doFim = atualizacoes.stream().filter(i -> "FIM".equals(i.tipo())).findFirst()
                     .map(ItemDeAtualizacao::questionarioId).orElse(null);
             return new PastaResumo(p.getId(), p.getAlunoId(), p.getTitulo(), p.getInicio(), p.getFim(),
-                    p.getConcluidaEm(), doFim, liberarEm, atualizacoes);
+                    p.getConcluidaEm(), doFim, liberarEm, atualizacoes, respondida);
         }
     }
 
