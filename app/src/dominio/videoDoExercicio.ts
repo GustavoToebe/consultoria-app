@@ -61,9 +61,10 @@ export class VideoRecusado extends Error {
   }
 }
 
-/** O `confirmar` recusou o arquivo: o endereço não serve mais e o próximo envio começa do `iniciar`. */
+/** O envio guardado não serve mais (arquivo recusado ou envio descartado): o próximo começa do `iniciar`. */
 export const recomecaDoInicio = (codigo: string | null | undefined): boolean =>
-  codigo === 'MIDIA_NAO_ENVIADA' || codigo === 'VIDEO_COM_METADADOS' || codigo === 'MIDIA_INVALIDA';
+  codigo === 'MIDIA_NAO_ENVIADA' || codigo === 'VIDEO_COM_METADADOS' || codigo === 'MIDIA_INVALIDA'
+  || codigo === 'NAO_ENCONTRADO';
 
 export const LIMITE_DOS_VIDEOS_NO_APARELHO = 100 * 1_048_576;
 

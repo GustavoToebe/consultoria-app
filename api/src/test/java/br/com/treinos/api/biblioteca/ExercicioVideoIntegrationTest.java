@@ -37,7 +37,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * baixo (200 mil bytes) para a cota caber em vídeos pequenos. Só dados fictícios; os "vídeos" são caixas de MP4 sem imagem.
  */
 @AutoConfigureMockMvc
-@TestPropertySource(properties = "treinos.exercicio-video.limite-por-consultoria=200000B")
+@TestPropertySource(properties = {"treinos.exercicio-video.limite-por-consultoria=200000B",
+        "treinos.exercicio-video.envios-por-dia=20"})
 class ExercicioVideoIntegrationTest extends AbstractIntegrationTest {
 
     private static final int LIMITE = 200_000;
@@ -280,6 +281,19 @@ class ExercicioVideoIntegrationTest extends AbstractIntegrationTest {
         assertThat(usado()).isZero();
         assertThat(banco.queryForObject("select count(*) from auditoria where acao = 'EXERCICIO_VIDEO_REMOVIDO' and entidade_id = ?",
                 Integer.class, exercicio)).isEqualTo(1);
+    }
+
+    @Test
+    void passarDosEnviosDoDiaRecusaSoAConsultoriaQueEnviou() throws Exception {
+        UUID exercicio = novoExercicio("Remada fictícia");
+        for (int i = 0; i < 20; i++) {
+            iniciar(exercicio, 1_000, 200);
+        }
+        assertThat(iniciar(exercicio, 1_000, 422).path("codigo").asString()).isEqualTo("VIDEO_LIMITE_DIARIO");
+        JsonNode outra = api.novoTreinador();
+        UUID deFora = UUID.fromString(api.post("/exercicios", outra, Map.of("nome", "Agachamento fictício", "modalidade", "LIVRE"), 200)
+                .get("id").asString());
+        iniciar(outra, deFora, 1_000, "video/mp4", 4, 200);
     }
 
     @Test

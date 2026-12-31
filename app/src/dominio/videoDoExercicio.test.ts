@@ -38,7 +38,7 @@ it('a recusa leva o texto do motivo', () => {
 });
 
 it('recomecaDoInicio: só quando o arquivo guardado não serve', () => {
-  expect(['MIDIA_NAO_ENVIADA', 'VIDEO_COM_METADADOS', 'MIDIA_INVALIDA'].every(recomecaDoInicio)).toBe(true);
+  expect(['MIDIA_NAO_ENVIADA', 'VIDEO_COM_METADADOS', 'MIDIA_INVALIDA', 'NAO_ENCONTRADO'].every(recomecaDoInicio)).toBe(true);
   expect(recomecaDoInicio('FOTOS_INDISPONIVEIS')).toBe(false);
   expect(recomecaDoInicio(null)).toBe(false);
 });

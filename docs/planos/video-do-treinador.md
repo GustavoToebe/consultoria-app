@@ -36,3 +36,5 @@ dentro do app. Segundo passo do [vídeo do exercício dentro do app](video-no-tr
   inativos, então não há tela para removê-lo.
 - App instalado (Android e iOS): não envia nem guarda a cópia do vídeo; só toca com internet. Falta conferir lá quando houver APK.
 - Sem codificador H.264 no navegador, o arquivo H.264 é só regravado: mantém a resolução original e precisa caber em 5 MB e 20 s.
+
+Revisão independente de 31/12: sem defeito grave. Entraram o teto de 200 envios por consultoria em 24 h, o recomeço do envio em 404 e o navegador sem `AbortSignal.timeout`. CSP de produção conferida (`blob:` e armazenamento). Falta o `GET` no CORS. App de computador: a política dele não libera o armazenamento nem `blob:`; resolver antes da próxima versão (o vídeo próprio não toca lá e encobre o do YouTube).

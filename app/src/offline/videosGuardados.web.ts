@@ -42,8 +42,10 @@ export async function lerVideoGuardado(usuarioId: string, videoId: string): Prom
  * ou a rede falhou: quem chama toca pelo endereço.
  */
 export async function baixarEGuardarVideo(usuarioId: string, videoId: string, url: string): Promise<Blob | null> {
-  const blob = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(ESPERA_DO_DOWNLOAD_MS) })
-    .then((r) => (r.ok ? r.blob() : null), () => null).catch(() => null);
+  // Dentro do `then`: em navegador sem `AbortSignal.timeout`, a falha também vira `null`.
+  const blob = await Promise.resolve()
+    .then(() => fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(ESPERA_DO_DOWNLOAD_MS) }))
+    .then((r) => (r.ok ? r.blob() : null)).catch(() => null);
   if (!blob?.size) return null;
   // Computador compartilhado: como a foto e o vídeo do treino, nada vai ao disco.
   if (!(await midiaSoNaAba())) void guardar({ usuarioId, videoId, tamanho: blob.size, usadoEm: Date.now(), blob });

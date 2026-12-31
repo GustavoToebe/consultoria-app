@@ -1,6 +1,7 @@
 package br.com.treinos.api.biblioteca;
 
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.EnvioDeVideoIniciado;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExercicioResponse;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.LinkDoVideoDoExercicio;
@@ -43,6 +44,8 @@ public class ExercicioVideoService {
     private final Auditoria auditoria;
     private final BibliotecaService biblioteca;
     private final long limite;
+    private final LimiteTentativas tentativas;
+    private final int enviosPorDia;
     private final TransactionTemplate escrita;
     private final TransactionTemplate leitura;
 
@@ -50,6 +53,8 @@ public class ExercicioVideoService {
                                  ConsultoriaRepository consultorias, VideoCurto armazenamento, Auditoria auditoria,
                                  BibliotecaService biblioteca,
                                  @Value("${treinos.exercicio-video.limite-por-consultoria:1GB}") DataSize limite,
+                                 LimiteTentativas tentativas,
+                                 @Value("${treinos.exercicio-video.envios-por-dia:200}") int enviosPorDia,
                                  PlatformTransactionManager gerenteDeTransacao) {
         this.exercicios = exercicios;
         this.videos = videos;
@@ -58,6 +63,8 @@ public class ExercicioVideoService {
         this.auditoria = auditoria;
         this.biblioteca = biblioteca;
         this.limite = limite.toBytes();
+        this.tentativas = tentativas;
+        this.enviosPorDia = enviosPorDia;
         this.escrita = new TransactionTemplate(gerenteDeTransacao);
         this.leitura = new TransactionTemplate(gerenteDeTransacao);
         this.leitura.setReadOnly(true);
@@ -83,6 +90,10 @@ public class ExercicioVideoService {
         if (videos.bytesUsados(enviosDesde(), exercicioId) + pedido.tamanho() > limite) {
             throw new ValidacaoException("O espaço de vídeos da consultoria está cheio. Remova um vídeo para enviar outro.",
                     "VIDEO_ESPACO_CHEIO", List.of());
+        }
+        // Cada envio trocado sai da soma do espaço antes de o arquivo sair do bucket: o teto diário limita esse intervalo.
+        if (!tentativas.videoDeExercicioCabe(TenantContext.get(), enviosPorDia)) {
+            throw new ValidacaoException("Muitos vídeos enviados hoje. Tente de novo amanhã.", "VIDEO_LIMITE_DIARIO", List.of());
         }
         videos.findByExercicioIdAndSituacao(exercicioId, ExercicioVideo.PENDENTE).ifPresent(this::apagar);
         videos.flush();
