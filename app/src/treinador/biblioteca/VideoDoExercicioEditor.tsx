@@ -16,7 +16,7 @@ export { miniaturaDoYoutube } from '../../ui/MiniaturaDoYoutube';
 export const DICA_DO_VIDEO = 'Cole o link do vídeo (youtube.com ou youtu.be)';
 
 /**
- * "Vídeo" na folha do exercício, nas três linhas do bloco "Vídeo e imagem" (`ColunasDeMidia`). Mídia: sem link (ou com um
+ * "Vídeo do YouTube" na folha do exercício, nas três linhas do bloco "Vídeo e imagem" (`ColunasDeMidia`). Mídia: sem link (ou com um
  * link que não é de um vídeo), a área tracejada com o play; com link do YouTube reconhecido, a miniatura, que abre o vídeo
  * em outra aba. Ação: o campo "Link do YouTube" (sempre à vista; apagar o link remove o vídeo ao salvar). Dicas: a dica do
  * link ou, com o link inválido, o erro no lugar dela, logo abaixo do campo.
@@ -30,7 +30,7 @@ export function usePecasDoVideo({ valor, aoMudar, erroDaApi, nome }: {
   const id = link && videoValido(link) ? idDoYoutube(link) : null;
   const erro = erroDaApi ?? erroDoVideo(valor);
   return {
-    rotulo: 'Vídeo',
+    rotulo: 'Vídeo do YouTube',
     midia: id ? <MiniaturaDoYoutube key={id} id={id} titulo={nome.trim() || 'Vídeo do exercício'} /> : (
       <View aria-hidden style={[estilosDaMidia.vazia, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie2 }]}>
         <View style={[estilosDaMidia.icone, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie }]}>

@@ -25,12 +25,18 @@ interface Props {
   /** `file://` (ou `blob:` na web) do vídeo escolhido. */
   uri: string;
   duracaoMs: number;
-  /** O módulo nativo está cortando: "Usar trecho" gira, "Cancelar", o fechar e a régua ficam parados. */
+  /** Trecho mais longo que se pode escolher; sem ele, os 30 s do treino. */
+  maximoMs?: number;
+  /** O corte está rodando: "Usar trecho" gira, "Cancelar", o fechar e a régua ficam parados. */
   cortando: boolean;
+  /** De 0 a 1, quando quem corta sabe contar: "Preparando o vídeo… 42%" no rodapé. */
+  progresso?: number | null;
+  /** O corte pode ser interrompido: "Cancelar" e o fechar seguem valendo enquanto ele roda. */
+  cancelavel?: boolean;
   /** Falha do corte (texto fixo, vem de quem corta): aparece no rodapé, sem mover as ações. */
   erro: string | null;
   aoUsar: (janela: JanelaDeCorte) => void;
-  /** Também no X, no Esc e no fundo, quando não está cortando. */
+  /** Também no X, no Esc e no fundo, quando não está cortando (ou com `cancelavel`). */
   aoCancelar: () => void;
 }
 
@@ -49,7 +55,7 @@ function posicionar(player: VideoPlayer, ms: number) {
 }
 
 /**
- * "Cortar o vídeo" do Salvar treino: abre quando o vídeo escolhido passa de 30 s. Prévia (sem tocar sozinha), o trecho
+ * "Cortar o vídeo" do Salvar treino, do campeonato e do vídeo do exercício: abre quando o vídeo escolhido passa do limite. Prévia (sem tocar sozinha), o trecho
  * em "0:12 – 0:42" com a duração, a régua (arrastar o início, o fim ou o trecho todo) e, sem arrastar, os botões ±1 s,
  * as setas do teclado (Shift = 5 s) e o aumentar/diminuir do leitor de tela nas alças. Folha P1 com a prévia P4; monta
  * só aberta (o player e o trecho nascem de novo a cada vídeo).
@@ -58,9 +64,9 @@ export function FolhaDeCorte(props: Props) {
   return props.aberta ? <Conteudo key={`${props.uri}|${props.duracaoMs}`} {...props} /> : null;
 }
 
-function Conteudo({ uri, duracaoMs, cortando, erro, aoUsar, aoCancelar }: Props) {
+function Conteudo({ uri, duracaoMs, maximoMs = JANELA_MAXIMA_MS, cortando, progresso, cancelavel = false, erro, aoUsar, aoCancelar }: Props) {
   const { cores } = useTema();
-  const [janela, setJanela] = useState(() => janelaInicial(duracaoMs));
+  const [janela, setJanela] = useState(() => janelaInicial(duracaoMs, maximoMs));
   const player = useVideoPlayer(uri, (p) => {
     p.loop = false;
     // Sem isto o `timeUpdate` não dispara e o "Ver trecho" não pararia no fim.
@@ -73,8 +79,8 @@ function Conteudo({ uri, duracaoMs, cortando, erro, aoUsar, aoCancelar }: Props)
   });
 
   const calcular = (ponta: Ponta, deltaMs: number) => (ponta === 'inicio'
-    ? ajustarInicio(janela, janela.inicioMs + deltaMs, duracaoMs)
-    : ajustarFim(janela, janela.fimMs + deltaMs, duracaoMs));
+    ? ajustarInicio(janela, janela.inicioMs + deltaMs, duracaoMs, maximoMs)
+    : ajustarFim(janela, janela.fimMs + deltaMs, duracaoMs, maximoMs));
   const pode = (ponta: Ponta, deltaMs: number) => !mesmaJanela(calcular(ponta, deltaMs), janela);
   const passo = (ponta: Ponta, deltaMs: number) => {
     if (cortando) return;
@@ -117,15 +123,16 @@ function Conteudo({ uri, duracaoMs, cortando, erro, aoUsar, aoCancelar }: Props)
   };
 
   return (
-    <Folha visivel titulo="Cortar o vídeo" aoFechar={() => { if (!cortando) aoCancelar(); }}
+    <Folha visivel titulo="Cortar o vídeo" aoFechar={() => { if (!cortando || cancelavel) aoCancelar(); }}
       rodape={<>
-        <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoCancelar} desabilitado={cortando} motivo="Aguarde o corte terminar." />
+        <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoCancelar} desabilitado={cortando && !cancelavel} motivo="Aguarde o corte terminar." />
         <Botao rotulo="Usar trecho" aoTocar={usar} carregando={cortando} />
       </>}
-      statusDoRodape={erro ? <MensagemDeErro erro={erro} /> : null}>
+      statusDoRodape={erro ? <MensagemDeErro erro={erro} />
+        : cortando && progresso != null ? <Texto variante="suave" numerico>{`Preparando o vídeo… ${Math.floor(progresso * 100)}%`}</Texto> : null}>
       <View aria-busy={cortando || undefined} accessibilityState={{ busy: cortando }} style={estilos.corpo}>
         <Texto variante="suave">
-          {`O vídeo tem ${textoDoTempo(duracaoMs)}. Escolha um trecho de até ${JANELA_MAXIMA_MS / 1000} s para enviar.`}
+          {`O vídeo tem ${textoDoTempo(duracaoMs)}. Escolha um trecho de até ${maximoMs / 1000} s para enviar.`}
         </Texto>
 
         {status === 'error' ? (
@@ -154,7 +161,7 @@ function Conteudo({ uri, duracaoMs, cortando, erro, aoUsar, aoCancelar }: Props)
           )}
         </View>
 
-        <Regua janela={janela} duracaoMs={duracaoMs} desabilitada={cortando}
+        <Regua janela={janela} duracaoMs={duracaoMs} maximoMs={maximoMs} desabilitada={cortando}
           aoMudar={setJanela} aoSoltar={(j) => posicionar(player, j.inicioMs)} aoPasso={passo} />
 
         <View style={estilos.ajustes}>
@@ -170,6 +177,7 @@ function Conteudo({ uri, duracaoMs, cortando, erro, aoUsar, aoCancelar }: Props)
 interface PropsDaRegua {
   janela: JanelaDeCorte;
   duracaoMs: number;
+  maximoMs: number;
   desabilitada: boolean;
   /** A cada passo de 100 ms do arraste. */
   aoMudar: (j: JanelaDeCorte) => void;
@@ -184,7 +192,7 @@ interface PropsDaRegua {
  * régua inteira decide no toque o que arrasta: fora do trecho ou a até 16 px da ponta, a alça daquele lado; no meio, o
  * trecho todo. Arraste vertical rola a folha. As alças são `slider` para o teclado e o leitor de tela.
  */
-function Regua({ janela, duracaoMs, desabilitada, aoMudar, aoSoltar, aoPasso }: PropsDaRegua) {
+function Regua({ janela, duracaoMs, maximoMs, desabilitada, aoMudar, aoSoltar, aoPasso }: PropsDaRegua) {
   const { cores, bordas } = useTema();
   const [largura, setLargura] = useState(0);
   const util = Math.max(0, largura - 2 * MARGEM);
@@ -206,9 +214,9 @@ function Regua({ janela, duracaoMs, desabilitada, aoMudar, aoSoltar, aoPasso }: 
       const b = base.get();
       if (!b) return;
       const delta = msDoDeslocamento(e.translationX, util, duracaoMs);
-      const nova = b.modo === 'inicio' ? ajustarInicio(b.janela, b.janela.inicioMs + delta, duracaoMs)
-        : b.modo === 'fim' ? ajustarFim(b.janela, b.janela.fimMs + delta, duracaoMs)
-          : deslocar(b.janela, delta, duracaoMs);
+      const nova = b.modo === 'inicio' ? ajustarInicio(b.janela, b.janela.inicioMs + delta, duracaoMs, maximoMs)
+        : b.modo === 'fim' ? ajustarFim(b.janela, b.janela.fimMs + delta, duracaoMs, maximoMs)
+          : deslocar(b.janela, delta, duracaoMs, maximoMs);
       if (mesmaJanela(nova, ultima.get())) return;
       ultima.set(nova);
       aoMudar(nova);

@@ -40,6 +40,30 @@ public class SessaoMidiaException extends ApiException {
                 "O vídeo não chegou como esperado. Envie de novo.", "MIDIA_NAO_ENVIADA");
     }
 
+    static SessaoMidiaException videoDeExercicioForaDosLimites() {
+        return new SessaoMidiaException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "O vídeo precisa ser MP4, ter de 1 a 20 segundos e até 5 MB.", "MIDIA_INVALIDA");
+    }
+
+    static SessaoMidiaException videoDeExercicioInvalido() {
+        return new SessaoMidiaException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "O arquivo enviado não é um vídeo MP4 que o app consiga usar.", "MIDIA_INVALIDA");
+    }
+
+    static SessaoMidiaException videoDeExercicioLongo() {
+        return new SessaoMidiaException(HttpStatus.UNPROCESSABLE_CONTENT, "O vídeo passou de 20 segundos.", "MIDIA_INVALIDA");
+    }
+
+    static SessaoMidiaException videoComMetadados() {
+        return new SessaoMidiaException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "O vídeo traz informações do aparelho, como a localização. Envie pelo app, que as remove.", "VIDEO_COM_METADADOS");
+    }
+
+    /** Pública: quem confirma o vídeo do exercício fica em {@code biblioteca}. */
+    public static SessaoMidiaException envioVencido() {
+        return naoEnviada();
+    }
+
     static SessaoMidiaException emUso() {
         return new SessaoMidiaException(HttpStatus.CONFLICT,
                 "Este identificador de mídia já foi usado.", "MIDIA_EM_USO");
