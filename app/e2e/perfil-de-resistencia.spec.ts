@@ -333,12 +333,22 @@ for (const largura of [360, 390]) {
     expect(await resumo.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(2);
     // O "10%" não se separa do nome, e "Repetições" não quebra no meio da palavra.
     const linhasDeCadaPonto = await resumo.evaluate((el) => {
-      const texto = el.firstChild!;
-      return [...texto.textContent!.matchAll(/\d+%\s\S+/g)].map((m) => {
+      // Os números saem em `span` próprio (mono): o texto está em vários nós.
+      const andar = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const nos: Text[] = [];
+      while (andar.nextNode()) nos.push(andar.currentNode as Text);
+      const onde = (posicao: number, comeco: boolean) => {
+        let i = 0;
+        while (comeco ? posicao >= nos[i]!.length : posicao > nos[i]!.length) posicao -= nos[i++]!.length;
+        return [nos[i]!, posicao] as const;
+      };
+      return [...nos.map((n) => n.data).join('').matchAll(/\d+%\s\S+/g)].map((m) => {
         const trecho = document.createRange();
-        trecho.setStart(texto, m.index);
-        trecho.setEnd(texto, m.index + m[0].length);
-        return new Set([...trecho.getClientRects()].map((r) => Math.round(r.top))).size;
+        trecho.setStart(...onde(m.index, true));
+        trecho.setEnd(...onde(m.index + m[0].length, false));
+        // Pelo meio de cada pedaço: na mesma linha, a fonte dos números e a das palavras têm topos um pouco diferentes.
+        const meios = [...trecho.getClientRects()].filter((r) => r.width > 0).map((r) => r.top + r.height / 2).sort((a, b) => a - b);
+        return 1 + meios.filter((meio, i) => i > 0 && meio - meios[i - 1]! > 8).length;
       });
     });
     expect(linhasDeCadaPonto).toEqual([1, 1, 1, 1, 1, 1]);
