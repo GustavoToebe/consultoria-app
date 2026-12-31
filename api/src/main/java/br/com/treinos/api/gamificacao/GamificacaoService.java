@@ -47,6 +47,7 @@ import br.com.treinos.api.gamificacao.GamificacaoDtos.SequenciaDto;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.XpDasRegras;
 import br.com.treinos.api.gamificacao.regras.Calculo;
 import br.com.treinos.api.gamificacao.regras.Emblema;
+import br.com.treinos.api.gamificacao.regras.EstiloDoElo;
 import br.com.treinos.api.gamificacao.regras.Familia;
 import br.com.treinos.api.gamificacao.regras.Patente;
 import br.com.treinos.api.gamificacao.regras.Raridade;
@@ -132,7 +133,21 @@ public class GamificacaoService {
                 new SequenciaDto(estado.getSequenciaAtual(), estado.getSequenciaMaior(), estado.getFolgas()),
                 participa, pode, estado.isAvisarEmblemas(), modo(atual), TemporadaDto.de(atual, hoje),
                 moldura(estado, atual, agora), impedimento(aluno.getDataNascimento(), aluno.getPerfilReservado()),
-                rankingAtivo && participa && estado.getRankingAvisadoEm() == null);
+                rankingAtivo && participa && estado.getRankingAvisadoEm() == null,
+                EstiloDoElo.efetivo(estado.getEstiloDoElo(), consultoria.getElosDesligados()),
+                EstiloDoElo.liberados(consultoria.getElosDesligados()));
+    }
+
+    /** Só o liberado pela consultoria; o Lapidado vale sempre, inclusive com a gamificação desligada. */
+    public void usarEstiloDoElo(UUID alunoId, EstiloDoElo estilo) {
+        aluno(alunoId);
+        Consultoria consultoria = consultoria();
+        if (estilo != EstiloDoElo.LAPIDADO
+                && (!consultoria.isGamificacaoAtiva() || consultoria.getElosDesligados().contains(estilo))) {
+            throw new ValidacaoException("Este estilo de elo não está disponível.", "ESTILO_DO_ELO_INDISPONIVEL",
+                    List.of(new ApiError.FieldError("estilo", "Este estilo de elo não está disponível.")));
+        }
+        estado(alunoId).usarEstiloDoElo(estilo);
     }
 
     /** O catálogo inteiro com o que já foi ganho e o progresso; com a gamificação desligada, vazio. */
@@ -343,12 +358,15 @@ public class GamificacaoService {
         List<Colocado> classificados = classificacao(periodo, atual, doMes, alunoId);
         List<Colocado> mostrados = new ArrayList<>(classificados.subList(0, Math.min(PRIMEIROS, classificados.size())));
         classificados.stream().skip(PRIMEIROS).filter(c -> c.aluno().alunoId().equals(alunoId)).forEach(mostrados::add);
-        Map<UUID, PatenteDto> elos = patentesDe(mostrados.stream().map(c -> c.aluno().alunoId()).toList());
+        List<UUID> ids = mostrados.stream().map(c -> c.aluno().alunoId()).toList();
+        Map<UUID, PatenteDto> elos = patentesDe(ids);
+        Map<UUID, EstiloDoElo> estilos = estilosDe(ids);
         List<Posicao> linhas = mostrados.stream().map(c -> {
             var p = c.aluno();
             PatenteDto elo = elos.get(p.alunoId());
             return new Posicao(c.posicao(), NomeExibido.paraColegas(p.exibicaoDoNome(), p.nome(), p.apelido()), p.pontos(),
-                    p.alunoId().equals(alunoId), p.usuarioId(), new Rank(elo.codigo(), elo.nome(), elo.divisao()));
+                    p.alunoId().equals(alunoId), p.usuarioId(), new Rank(elo.codigo(), elo.nome(), elo.divisao()),
+                    estilos.get(p.alunoId()));
         }).toList();
         return new Ranking(rotulo, true, true, true, linhas.subList(0, Math.min(PRIMEIROS, linhas.size())),
                 linhas.stream().filter(Posicao::ehVoce).findFirst().orElse(null), periodo, null, atual.ehPre());
@@ -451,17 +469,26 @@ public class GamificacaoService {
     @Transactional(readOnly = true)
     public Configuracao configuracao() {
         Consultoria c = consultoria();
-        return new Configuracao(c.isGamificacaoAtiva(), c.isRankingAtivo());
+        return configuracao(c);
     }
 
     public Configuracao alterarConfiguracao(Configuracao pedido) {
         Consultoria c = consultoria();
-        if (c.isGamificacaoAtiva() != pedido.gamificacaoAtiva() || c.isRankingAtivo() != pedido.rankingAtivo()) {
+        boolean outrosEstilos = pedido.estilosDoElo() != null
+                && !c.getElosDesligados().equals(Set.copyOf(EstiloDoElo.desligados(pedido.estilosDoElo())));
+        if (c.isGamificacaoAtiva() != pedido.gamificacaoAtiva() || c.isRankingAtivo() != pedido.rankingAtivo() || outrosEstilos) {
             c.alterarGamificacao(pedido.gamificacaoAtiva(), pedido.rankingAtivo());
+            if (outrosEstilos) {
+                c.liberarEstilosDoElo(pedido.estilosDoElo());
+            }
             auditoria.registrarEvento("GAMIFICACAO_CONFIGURACAO_ALTERADA", "CONSULTORIA", c.getId(),
                     "Chaves da gamificação alteradas");
         }
-        return new Configuracao(c.isGamificacaoAtiva(), c.isRankingAtivo());
+        return configuracao(c);
+    }
+
+    private static Configuracao configuracao(Consultoria c) {
+        return new Configuracao(c.isGamificacaoAtiva(), c.isRankingAtivo(), EstiloDoElo.liberados(c.getElosDesligados()));
     }
 
     /**
@@ -567,6 +594,16 @@ public class GamificacaoService {
                 id -> PatenteDto.de(xp.getOrDefault(id, 0L), atual.escala())));
     }
 
+    /** O estilo que cada aluno mostra, numa consulta só; quem não tem linha está no Lapidado. */
+    @Transactional(readOnly = true)
+    public Map<UUID, EstiloDoElo> estilosDe(List<UUID> alunoIds) {
+        Set<EstiloDoElo> desligados = consultoria().getElosDesligados();
+        Map<UUID, EstiloDoElo> escolhidos = estados.findByAlunoIdIn(alunoIds).stream()
+                .collect(Collectors.toMap(GamificacaoAluno::getAlunoId, GamificacaoAluno::getEstiloDoElo));
+        return alunoIds.stream().distinct().collect(Collectors.toMap(id -> id,
+                id -> EstiloDoElo.efetivo(escolhidos.get(id), desligados)));
+    }
+
     @Transactional(readOnly = true)
     public Exportacao exportar(UUID alunoId) {
         GamificacaoAluno e = estados.findById(alunoId).orElse(null);
@@ -578,10 +615,11 @@ public class GamificacaoService {
                 .map(l -> historico(l, agora)).toList();
         // Sem o aluno(id): anonimizado também exporta. A participação é a mesma regra do resumo.
         boolean participa = alunos.findById(alunoId).map(this::participa).orElse(false);
-        return e == null ? new Exportacao(0, new SequenciaDto(0, 0, 0), participa, false, true, linhas, false, historico, null)
+        return e == null ? new Exportacao(0, new SequenciaDto(0, 0, 0), participa, false, true, linhas, false, historico, null,
+                        EstiloDoElo.LAPIDADO)
                 : new Exportacao(e.getXpTotal(), new SequenciaDto(e.getSequenciaAtual(), e.getSequenciaMaior(), e.getFolgas()),
                         participa, e.isForaDoRanking(), e.isAvisarEmblemas(), linhas, e.isMolduraDeTemporada(), historico,
-                        e.getRankingAvisadoEm());
+                        e.getRankingAvisadoEm(), e.getEstiloDoElo());
     }
 
     private static ImpedimentoDoRanking impedimento(LocalDate nascimento, Boolean perfilReservado) {

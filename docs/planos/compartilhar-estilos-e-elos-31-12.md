@@ -24,7 +24,8 @@ do dia. Na segunda parte, o aluno escolhe como o próprio elo aparece.
 - [x] 3. Tela Conquistas: painel do emblema e "Imagem da conquista" com as mesmas opções — commit/run: —
 - [ ] 4. "Mandou bem!" (`app/aluno/sessao/[uid]/concluido.tsx`): trocar `CompartilharCartao` por `CompartilharComEstilo` com `useConquistasDoTreino`; depende do lote do aluno na `main` — commit/run: —
 - [ ] 5. Ajuda, novidade, `docs/regras/app-aluno-e-dieta.md`, `docs/design-e-front.md` e as capturas para o Gustavo — commit/run: —
-- [ ] 6. PR 2: "Estilo do elo" em Conquistas — commit/run: —
+- [ ] 6. PR 2, servidor e regra (V620 provisória, rotas, `dominio/estilosDoElo`), na branch `estilos-do-elo` — commit/run: —
+- [ ] 7. PR 2, telas: imagens de `elos/`, "Estilo do elo" em Conquistas, chaves em Configurações, ajuda e `gerar-ajuda-do-assistente.mjs` — commit/run: —
 
 ## Fora do escopo
 - A imagem do cardio continua como está, sem os estilos.
