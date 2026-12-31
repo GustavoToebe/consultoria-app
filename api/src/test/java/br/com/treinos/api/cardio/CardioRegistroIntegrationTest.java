@@ -226,17 +226,22 @@ class CardioRegistroIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void pastaConcluidaTravaSoODoPlano() throws Exception {
+    void doPlanoAnteriorEAceitoEMarcadoSoOQueEDoPlano() throws Exception {
         api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
         jdbc.update("update pasta_plano set concluida_em = now() - interval '3 days' where id = ?::uuid", pasta);
         publicar(novaPasta("Plano 2"));
 
         Map<String, Object> antes = doPlano(UUID.randomUUID(), serie2, Instant.now());
         antes.put("data", hoje.minusDays(4).toString());
-        JsonNode resposta = enviar(doPlano(UUID.randomUUID(), serie1, Instant.now()), antes,
-                avulso(UUID.randomUUID(), Instant.now()));
-        assertThat(situacoes(resposta)).containsExactly("RECUSADO", "ACEITO", "ACEITO");
-        assertThat(resposta.at("/resultados/0/codigo").asString()).isEqualTo("PASTA_CONCLUIDA");
+        Map<String, Object> depois = doPlano(UUID.randomUUID(), serie1, Instant.now());
+        JsonNode resposta = enviar(depois, antes, avulso(UUID.randomUUID(), Instant.now()));
+        assertThat(situacoes(resposta)).containsExactly("ACEITO", "ACEITO", "ACEITO");
+        assertThat(situacoes(enviar(depois))).containsExactly("IGNORADO_ANTIGO");
+        assertThat(jdbc.queryForList("select id::text from registro_cardio where aluno_id = ? and plano_anterior", String.class,
+                alunoId)).containsExactly((String) depois.get("id"));
+        assertThat(api.get("/alunos/" + alunoId + "/cardios", treinador, 200).valueStream()
+                .filter(c -> c.get("planoAnterior").asBoolean()).map(c -> c.get("id").asString()).toList())
+                .containsExactly((String) depois.get("id"));
     }
 
     @Test

@@ -7,6 +7,7 @@ import type { TreinoConcluidoDaLista } from '../../api/tipos';
 import { ROTULO_DO_RESULTADO } from '../../dominio/conclusaoNaTela';
 import { dataParaTela } from '../../dominio/formatos';
 import { textoDoRecorde } from '../../dominio/recordesPessoais';
+import { FEITO_NO_PLANO_ANTERIOR } from '../../dominio/planoConcluido';
 import {
   comRecorde, nomeRegistrado, O_QUE_FICA_RESTRITO, ROTULO_DA_NOTA, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO, selosDasSeriesFeitas,
   textoDaDuracaoDoTreino, textoDoInicio, type ExercicioDoTreino,
@@ -135,6 +136,7 @@ function CorpoDoRegistro({ treino: t, largo, aoIr, anterior, proximo }: {
     <View style={estilos.corpo}>
       {largo ? null : <AbrirFicha alunoId={t.aluno.id} />}
       {nome ? <Texto variante="suave">{`O aluno registrou como “${nome}”.`}</Texto> : null}
+      {r.planoAnterior ? <Texto variante="suave">{FEITO_NO_PLANO_ANTERIOR}</Texto> : null}
 
       <View style={estilos.numeros}>
         <View style={estilos.quadros}>

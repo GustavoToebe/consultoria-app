@@ -25,7 +25,7 @@ const cardio = (n: number, c: Partial<CardioDoTreinador>): CardioDoTreinador => 
 const CARDIOS: CardioDoTreinador[] = [
   cardio(1, { doPlano: true, exercicioNome: 'Esteira inclinada', distanciaM: 5230, inclinacao: 2.5, esforco: 7, pedido: { duracaoSeg: 2400 } }),
   cardio(2, { data: '2026-10-18', tipo: 'CORRIDA_AO_AR_LIVRE', duracaoSeg: 3900, distanciaM: 10400, esforco: 8 }),
-  cardio(3, { data: '2026-10-16', doPlano: true, tipo: 'BIKE', exercicioNome: 'Caminhada na esteira com inclinação progressiva e apoio leve nas mãos', distanciaM: 12000, nivel: 8, pedido: { distanciaM: 15000 } }),
+  cardio(3, { data: '2026-10-16', doPlano: true, planoAnterior: true, tipo: 'BIKE', exercicioNome: 'Caminhada na esteira com inclinação progressiva e apoio leve nas mãos', distanciaM: 12000, nivel: 8, pedido: { distanciaM: 15000 } }),
   cardio(4, { data: '2026-10-09', tipo: 'ESCADA', duracaoSeg: 1200, andares: 64 }),
 ];
 const SEM_SENSIVEL = ACESSO_TOTAL.filter((p) => p !== 'ALUNO_SENSIVEL_LER');
@@ -65,6 +65,7 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
       await expect(c.getByText('Esteira inclinada · hoje')).toBeVisible();
       await expect(c.getByText('5,23 km em 30:00 · 5:44 min/km · inclinação 2,5%')).toBeVisible();
       await expect(c.getByText('Esforço 7/10')).toBeVisible();
+      await expect(c.getByText('Feito no plano anterior', { exact: true })).toBeVisible();
       // D6: pedido e feito no do plano, sem nota nem opinião; o avulso não tem.
       await expect(c.getByText(/^Pedido/)).toHaveText(['Pedido 40 min · Feito 30 min', 'Pedido 15 km · Feito 12 km']);
       // O tipo só aparece quando o aluno fez outro cardio no lugar do prescrito.

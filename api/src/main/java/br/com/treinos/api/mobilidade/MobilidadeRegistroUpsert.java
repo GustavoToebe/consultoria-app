@@ -29,13 +29,14 @@ class MobilidadeRegistroUpsert {
     }
 
     record Linha(UUID id, UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID secaoUid, UUID itemUid,
-                 LocalDate data, boolean feito, String situacao, String motivo, Instant alteradoNoAparelhoEm) {
+                 LocalDate data, boolean feito, String situacao, String motivo, Instant alteradoNoAparelhoEm,
+                 boolean planoAnterior) {
     }
 
     private static final String SQL = """
             insert into mobilidade_registro (id, consultoria_id, aluno_id, plano_versao_id, secao_uid, item_uid, data,
-              feito, situacao, motivo, alterado_no_aparelho_em)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              feito, situacao, motivo, alterado_no_aparelho_em, plano_anterior)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (aluno_id, plano_versao_id, item_uid, data) do update set
               feito = excluded.feito,
               situacao = excluded.situacao,
@@ -57,7 +58,7 @@ class MobilidadeRegistroUpsert {
     boolean gravar(Linha l) {
         List<UUID> gravados = jdbc.query(SQL, (rs, n) -> rs.getObject(1, UUID.class),
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.secaoUid(), l.itemUid(), l.data(),
-                l.feito(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()));
+                l.feito(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()), l.planoAnterior());
         return !gravados.isEmpty();
     }
 
