@@ -9,6 +9,7 @@ import br.com.treinos.api.agente.metodo.AgenteSugestao.Situacao;
 import br.com.treinos.api.agente.metodo.ContagensDosPlanos.Candidata;
 import br.com.treinos.api.agente.metodo.MetodoDtos.Sugestao;
 import br.com.treinos.api.agente.metodo.MetodoDtos.Sugestoes;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.tenant.TenantContext;
@@ -173,6 +174,8 @@ public class SugestoesDoAgente {
     }
 
     private static Sugestao dto(AgenteSugestao s, String motivo) {
-        return new Sugestao(s.id, s.secao, s.texto, motivo, s.origem);
+        // os motivos contados dizem "N de TOTAL alunos" da consultoria inteira; o da fonte só cita o arquivo
+        String visivel = AlunosDoEscopo.ativo() && s.origem != Origem.FONTE ? "Percebido no uso da consultoria." : motivo;
+        return new Sugestao(s.id, s.secao, s.texto, visivel, s.origem);
     }
 }

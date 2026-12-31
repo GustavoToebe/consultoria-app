@@ -83,6 +83,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-feito-no-plano-anterior",
+    "data": "2026-12-31",
+    "titulo": "Treino feito no plano anterior não se perde mais",
+    "tipo": "correcao",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que o aluno fez no plano antigo que ainda estava no aparelho é aceito e chega até você.",
+    "corpo": "Se o aluno treinou sem internet e você já tinha mudado o plano, o que ele marcou chega mesmo assim (por até 60 dias). Quando a pasta antiga foi finalizada, o que ele fez nos dias seguintes aparece na ficha como **Feito no plano anterior**. Com o plano novo no aparelho, ele termina o treino que já tinha começado e não começa outro no antigo.",
+    "prs": [
+      654
+    ]
+  },
+  {
     "id": "nov-2026-12-montar-por-ponto-no-cluster",
     "data": "2026-12-31",
     "titulo": "Cluster e Rest-pause agora permitem montar o peso por ponto",
@@ -99,6 +118,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Uma vez só:** se o peso mudar numa etapa, as outras ficam como estão.\n- **Bloco com peso próprio** (uma porcentagem da WS, por exemplo) continua com a sugestão dele.",
     "prs": [
       637
+    ]
+  },
+  {
+    "id": "nov-2026-12-retorno-com-responsavel",
+    "data": "2026-12-31",
+    "titulo": "Retorno novo fica com quem marcou",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao marcar um retorno de interessado sem escolher o responsável, ele fica com quem marcou.",
+    "corpo": "- **Responsável:** continua dando para escolher outra pessoa da equipe.\n- **Reagendar:** ao tirar o responsável, o retorno passa para quem salvou.",
+    "prs": [
+      653
     ]
   },
   {

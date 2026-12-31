@@ -107,8 +107,10 @@ export function resumoDasTagsNaLinha(tags: readonly TagDeAluno[], max = 2): Resu
 const alunos = (n: number) => `${n} ${n === 1 ? 'aluno' : 'alunos'}`;
 
 /** Frase do formulário de renomear ou trocar a cor. */
-export function textoDeRenomear(tag: { totalAlunos: number }): string {
+export function textoDeRenomear(tag: { totalAlunos: number | null }): string {
   const n = tag.totalAlunos;
+  // `null` com a trava "só os próprios alunos": a contagem não cobre todos os que mudam.
+  if (n === null) return 'A mudança vale em todos os alunos que têm a tag.';
   if (n <= 0) return 'Nenhum aluno usa esta tag.';
   return `A tag está em ${alunos(n)}; a mudança vale ${n === 1 ? 'nele' : 'em todos'}.`;
 }

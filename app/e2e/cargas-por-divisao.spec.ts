@@ -113,7 +113,7 @@ for (const largura of [390, 1280]) {
       [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
       [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [PASTA] },
       [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-      [`GET /alunos/${ALUNO_ID}/execucoes`]: { corpo: DIAS },
+      [`GET /alunos/${ALUNO_ID}/execucoes`]: { corpo: DIAS.map((d) => ({ ...d, sessoes: d.sessoes.map((s) => ({ ...s, planoAnterior: true })) })) },
       [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [] },
     });
     await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=planos`);
@@ -121,6 +121,9 @@ for (const largura of [390, 1280]) {
     // A seção "Registros e cargas" nasce fechada (docs/design-e-front.md §4.8).
     await page.getByRole('button', { name: 'Registros e cargas, recolhido' }).click();
     await conferir(page);
+    // D6 revista: o que o aluno fez no plano antigo que ainda estava no aparelho vem dito no dia.
+    await page.getByRole('tab', { name: 'Por dia', exact: true }).click();
+    await expect(page.getByText('5 exercícios · Feito no plano anterior', { exact: true })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }

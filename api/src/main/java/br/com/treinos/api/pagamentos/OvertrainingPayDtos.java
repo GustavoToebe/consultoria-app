@@ -27,7 +27,7 @@ public final class OvertrainingPayDtos {
                                           String cep, String enderecoResumo, Long rendaMensalCentavos,
                                           boolean repasseAutomatico,
                                           String onboardingUrl,
-                                          long cobrancasLiquidadas, Instant homologadaEm,
+                                          Long cobrancasLiquidadas, Instant homologadaEm,
                                           CobrancaTesteResposta cobrancaTesteAtiva, Long versao) {
         @Override
         public String toString() {

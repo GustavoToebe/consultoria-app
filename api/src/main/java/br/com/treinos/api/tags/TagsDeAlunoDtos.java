@@ -18,7 +18,7 @@ public final class TagsDeAlunoDtos {
         }
     }
 
-    /** A tag na lista da consultoria. {@code versao} é a do PUT e do DELETE; {@code totalAlunos} inclui alunos inativos. */
+    /** A tag na lista da consultoria. {@code versao} é a do PUT e do DELETE; {@code totalAlunos} inclui alunos inativos (com a trava "só os próprios alunos", só os de quem pede). */
     public record TagDaConsultoria(UUID id, String nome, String cor, long totalAlunos, Long versao) {
         @Override
         public String toString() {
