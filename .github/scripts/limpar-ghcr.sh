@@ -2,12 +2,15 @@
 # Limpa versões antigas das imagens deste repositório no GHCR (os Packages gastam o orçamento do GitHub).
 #
 # Variáveis: DONO (usuário ou organização dona dos pacotes; aceita o registro, ghcr.io/dono), PACOTES (nomes separados por espaço), MANTER (quantas versões recentes ficam, mínimo 10),
-#            APAGAR (`true` apaga; qualquer outro valor só LISTA, que é o padrão), GH (comando gh; os testes trocam por um falso).
+#            APAGAR (`true` apaga; qualquer outro valor só LISTA, que é o padrão), GH (comando gh; os testes trocam por um falso),
+#            AGORA (instante em segundos; só os testes trocam).
 #
 # Regras de segurança (o rollback.sh e a VPS baixam as imagens pela tag, então apagar errado derruba um deploy ou um rollback):
 #  1. Ficam SEMPRE as MANTER versões com tag mais recentes de cada pacote. A VPS só usa a release atual e a anterior (releases/<app>/
 #     atual.env e anterior.env) e as duas estão entre as últimas publicadas, a menos que MANTER deploys seguidos falhem.
-#  2. Só é apagada versão cujas tags são TODAS de commit (12 caracteres hexadecimais). Tag com outro formato nunca é apagada.
+#  2. Só é apagada versão cujas tags são TODAS de commit (12 caracteres hexadecimais) ou `arvore-<árvore>` (montagem de pull
+#     request, .github/workflows/e2e.yml). Tag com outro formato nunca é apagada. Versão SÓ com `arvore-*` não conta nas MANTER
+#     (senão empurraria para fora as de produção) e é apagada com mais de 7 dias. Com etiqueta de commit junto, é versão de commit.
 #  3. Versão SEM tag nunca é apagada aqui: no GHCR as imagens têm manifestos filhos sem tag (attestations) que pertencem a uma
 #     imagem com tag; apagar um deles quebra o `docker pull` da tag que fica. Só é listada.
 #  4. Qualquer erro ao listar (API fora, JSON estranho) para tudo sem apagar nada.
@@ -51,16 +54,21 @@ for pacote in $PACOTES; do
   echo "Versões: $total no total, $semtag sem tag (não mexo nelas)."
 
   # Com tag, da mais nova para a mais antiga. As MANTER primeiras ficam; das demais, só as de tag de commit são candidatas.
-  plano="$(printf '%s' "$versoes" | jq -r --argjson manter "$MANTER" '
-    [.[] | select((.metadata.container.tags // []) | length > 0)]
-    | sort_by(.created_at) | reverse
-    | to_entries[]
-    | .key as $i | .value as $v
-    | ($v.metadata.container.tags) as $tags
-    | (if $i < $manter then "MANTER"
-       elif ($tags | all(test("^[0-9a-f]{12}$"))) then "APAGAR"
-       else "MANTER-TAG-ESPECIAL" end) as $acao
-    | [$acao, ($v.id | tostring), $v.created_at, ($tags | join(","))] | @tsv')"
+  # As montagens (só `arvore-*`) saem da lista antes da conta; data ilegível fica.
+  plano="$(printf '%s' "$versoes" | jq -r --argjson manter "$MANTER" --argjson limite "$(( ${AGORA:-$(date +%s)} - 604800 ))" '
+    def tags: .metadata.container.tags // [];
+    def arvore: test("^arvore-[0-9a-f]{40}$");
+    def commit: test("^[0-9a-f]{12}$");
+    [.[] | select(tags | length > 0)] | sort_by(.created_at) | reverse
+    | ([.[] | select(tags | all(arvore) | not)] | to_entries
+       | map([(if .key < $manter then "MANTER"
+               elif (.value | tags | all(commit or arvore)) then "APAGAR"
+               else "MANTER-TAG-ESPECIAL" end), .value])) as $publicadas
+    | ([.[] | select(tags | all(arvore))
+        | [(if (try (.created_at | fromdateiso8601) catch $limite) < $limite then "APAGAR" else "MANTER-MONTAGEM" end), .]]) as $montagens
+    | ($publicadas + $montagens)[]
+    | .[0] as $acao | .[1]
+    | [$acao, (.id | tostring), .created_at, (tags | join(","))] | @tsv')"
 
   [ -n "$plano" ] || { echo "Nenhuma versão com tag."; continue; }
   printf '%s\n' "$plano" | awk -F'\t' '{printf "  %-20s id=%-12s %s  tags=%s\n", $1, $2, $3, $4}'

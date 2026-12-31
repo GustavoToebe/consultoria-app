@@ -22,7 +22,8 @@ api=false; app=false; ajuda=false; outro_na_api=false
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   case "$f" in
-    .github/workflows/deploy.yml|.github/scripts/*) api=true; app=true; outro_na_api=true; continue ;;
+    # actions/imagem é a definição de como as imagens são construídas.
+    .github/workflows/deploy.yml|.github/scripts/*|.github/actions/imagem/*) api=true; app=true; outro_na_api=true; continue ;;
     docs/*) continue ;;
   esac
   # .md é documentação, menos dentro de src/ (os termos de uso saem no jar).

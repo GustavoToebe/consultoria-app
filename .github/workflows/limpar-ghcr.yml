@@ -2,7 +2,7 @@ name: Limpar imagens antigas (GHCR)
 
 # Sessão 22: as imagens publicadas a cada deploy (consultoria-api, consultoria-web) ficam para sempre no GHCR e gastam o espaço dos Packages.
 # Esta rotina semanal apaga as MAIS ANTIGAS e deixa as 20 versões com tag mais recentes de cada pacote. Regras no topo de
-# .github/scripts/limpar-ghcr.sh (nunca apaga tag que não seja de commit nem versão sem tag; a VPS só usa a release atual e a anterior,
+# .github/scripts/limpar-ghcr.sh (só apaga etiqueta de commit ou `arvore-*` de pull request, e nunca versão sem tag; a VPS só usa a release atual e a anterior,
 # ambas entre as últimas publicadas, e o rollback.sh baixa a anterior pela tag).
 #
 # MODO: o padrão é SIMULAÇÃO (só lista no log o que seria apagado). Para apagar de verdade:

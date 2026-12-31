@@ -65,6 +65,7 @@ jobs:
           bash .github/scripts/classificar-migrations.test.sh
           bash .github/scripts/vigia-dos-testes.test.sh
           bash .github/scripts/api-grupos.test.sh
+          bash .github/scripts/imagem-pronta.test.sh
       - name: Migrations novas com número acima da maior da main (só no pull request)
         if: github.event_name == 'pull_request'
         env:
@@ -307,6 +308,9 @@ jobs:
   # As imagens são construídas aqui, uma vez, e a VPS só baixa. Na main publicam
   # $REGISTRO/consultoria-api|web:<12 primeiros caracteres do commit>; no disparo manual em outra branch só
   # constroem e varrem. O Trivy roda antes da publicação (HIGH/CRITICAL com correção publicada bloqueia; exceções em .trivyignore).
+  # A definição (contexto, rótulos, Trivy) está em .github/actions/imagem.
+  # Com a variável IMAGENS_NA_SUITE = true, o push na main primeiro tenta publicar a imagem que o pull request já montou e varreu
+  # (.github/scripts/imagem-pronta.sh); qualquer dúvida constrói aqui, como sem a variável.
   imagem-api:
     needs: [escopo, testar-api, testar-app]
     # Testes pulados só valem quando o escopo deu certo (parte sem mudança ou árvore já aprovada no pull request).
@@ -315,6 +319,7 @@ jobs:
       && contains(fromJSON('["success","skipped"]'), needs.testar-api.result) && contains(fromJSON('["success","skipped"]'), needs.testar-app.result)
     permissions:
       contents: read
+      actions: read
       packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -331,42 +336,39 @@ jobs:
           # As duas pastas (SQL e Java); a maior pelo número da versão. A conta mora no script (a mesma dá o rótulo da base no escopo).
           migracao="$(bash .github/scripts/classificar-migrations.sh --rotulo HEAD)"
           echo "migracao=$migracao" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Construir a imagem da API (sem publicar)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./api
-          load: true
-          # Já com a tag final: o que vai ao GHCR é esta imagem, a mesma que o Trivy varre (nada é construído de novo).
-          tags: ${{ env.REGISTRO }}/consultoria-api:${{ steps.meta.outputs.sha }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            br.plataforma.migration-ultima=${{ steps.meta.outputs.migracao }}
-            br.plataforma.migration-compat=${{ needs.escopo.outputs.migracao-compat }}
-            br.plataforma.migration-compat-base=${{ needs.escopo.outputs.migracao-base }}
-          secrets: |
-            gh_token=${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
-      - name: Varredura de vulnerabilidades (Trivy)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.REGISTRO }}/consultoria-api:${{ steps.meta.outputs.sha }}
-          trivyignores: .trivyignore
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-      - name: Entrar no GHCR
-        if: github.ref == 'refs/heads/main'
+      - name: Entrar no GHCR (para buscar a imagem pronta)
+        if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publicar a imagem da API (a mesma que foi varrida)
-        if: github.ref == 'refs/heads/main'
-        run: docker push "$REGISTRO/consultoria-api:${{ steps.meta.outputs.sha }}"
+      - name: Publicar a imagem já montada no pull request (se for a mesma)
+        id: pronta
+        if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Toda parte que mudou tem a aprovação dos testes para esta árvore.
+          TESTADA: ${{ (needs.escopo.outputs.api != 'true' || needs.escopo.outputs.reaproveitar-api == 'true') && (needs.escopo.outputs.app != 'true' || needs.escopo.outputs.reaproveitar-app == 'true') }}
+          # O que a main calcula desde a ÚLTIMA publicação: a imagem pronta precisa trazer os mesmos rótulos.
+          MIGRACAO: ${{ steps.meta.outputs.migracao }}
+          MIGRACAO_COMPAT: ${{ needs.escopo.outputs.migracao-compat }}
+          MIGRACAO_BASE: ${{ needs.escopo.outputs.migracao-base }}
+        run: echo "promovida=$(bash .github/scripts/imagem-pronta.sh api)" >> "$GITHUB_OUTPUT"
+      - name: Construir, varrer e publicar
+        if: steps.pronta.outputs.promovida != 'sim'
+        uses: ./.github/actions/imagem
+        with:
+          parte: api
+          referencia: ${{ env.REGISTRO }}/consultoria-api:${{ steps.meta.outputs.sha }}
+          publicar: ${{ github.ref == 'refs/heads/main' }}
+          guardar-cache: 'true'
+          token-pacotes: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          migracao: ${{ steps.meta.outputs.migracao }}
+          migracao-compat: ${{ needs.escopo.outputs.migracao-compat }}
+          migracao-base: ${{ needs.escopo.outputs.migracao-base }}
 
   imagem-web:
     needs: [escopo, testar-api, testar-app]
@@ -375,6 +377,7 @@ jobs:
       && contains(fromJSON('["success","skipped"]'), needs.testar-api.result) && contains(fromJSON('["success","skipped"]'), needs.testar-app.result)
     permissions:
       contents: read
+      actions: read
       packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -383,39 +386,30 @@ jobs:
       - name: Tag
         id: meta
         run: echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Construir a imagem da web (sem publicar)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./app
-          # Pasta do script que baixa as fotos dos exercícios do catálogo na construção (app/Dockerfile).
-          build-contexts: |
-            catalogo=./scripts/catalogo
-          load: true
-          # Já com a tag final: o que vai ao GHCR é esta imagem, a mesma que o Trivy varre (nada é construído de novo).
-          tags: ${{ env.REGISTRO }}/consultoria-web:${{ steps.meta.outputs.sha }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-      - name: Varredura de vulnerabilidades (Trivy)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ env.REGISTRO }}/consultoria-web:${{ steps.meta.outputs.sha }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-      - name: Entrar no GHCR
-        if: github.ref == 'refs/heads/main'
+      - name: Entrar no GHCR (para buscar a imagem pronta)
+        if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publicar a imagem da web (a mesma que foi varrida)
-        if: github.ref == 'refs/heads/main'
-        run: docker push "$REGISTRO/consultoria-web:${{ steps.meta.outputs.sha }}"
+      - name: Publicar a imagem já montada no pull request (se for a mesma)
+        id: pronta
+        if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTADA: ${{ (needs.escopo.outputs.api != 'true' || needs.escopo.outputs.reaproveitar-api == 'true') && (needs.escopo.outputs.app != 'true' || needs.escopo.outputs.reaproveitar-app == 'true') }}
+        run: echo "promovida=$(bash .github/scripts/imagem-pronta.sh web)" >> "$GITHUB_OUTPUT"
+      - name: Construir, varrer e publicar
+        if: steps.pronta.outputs.promovida != 'sim'
+        uses: ./.github/actions/imagem
+        with:
+          parte: web
+          referencia: ${{ env.REGISTRO }}/consultoria-web:${{ steps.meta.outputs.sha }}
+          publicar: ${{ github.ref == 'refs/heads/main' }}
+          guardar-cache: 'true'
 
   publicar:
     needs: [imagem-api, imagem-web]
