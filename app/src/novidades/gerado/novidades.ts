@@ -38,7 +38,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No Cluster e no Rest-pause, o aluno monta o peso de cada ponto uma vez, no começo da série, e cada bloco ou etapa já vem com o total.",
     "corpo": "- **Uma vez só:** se o peso mudar numa etapa, as outras ficam como estão.\n- **Bloco com peso próprio** (uma porcentagem da WS, por exemplo) continua com a sugestão dele.",
-    "prs": []
+    "prs": [
+      637
+    ]
   },
   {
     "id": "nov-2026-12-apagar-midia-do-treino",

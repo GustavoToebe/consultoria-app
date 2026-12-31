@@ -8,6 +8,7 @@ publico: aluno
 area: Treino
 para: []
 status: publicado
+prs: [637]
 resumo: "No Cluster e no Rest-pause, o aluno monta o peso de cada ponto uma vez, no começo da série, e cada bloco ou etapa já vem com o total."
 ---
 - **Uma vez só:** se o peso mudar numa etapa, as outras ficam como estão.
