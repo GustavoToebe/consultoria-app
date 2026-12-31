@@ -1,5 +1,5 @@
 -- Banco e dados da conta (Financeiro, PR B). Titular, agência e número chegam cifrados pela API; o resto é código e enum.
--- Só colunas nulas. Número provisório.
+-- Só colunas nulas.
 ALTER TABLE conta_financeira
     ADD COLUMN banco_codigo varchar(3),
     ADD COLUMN modalidade varchar(10),
