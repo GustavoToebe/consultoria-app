@@ -1137,6 +1137,21 @@ export interface Serie {
   tecnica?: Tecnica | null;
   cardio?: Cardio | null;
   alvoExtra?: string | null;
+  /** Perfil de resistência só desta série: vale no lugar do do exercício. Ausente = segue o exercício. */
+  perfilDeResistencia?: PerfilPrescrito | null;
+}
+
+/** Um ponto da divisão do peso; `percentual` nulo = ainda não digitado. */
+export interface PontoDaDivisao {
+  nome: string;
+  percentual?: number | null;
+}
+
+/** O que o treinador pede de perfil de resistência (`dominio/perfilDeResistencia`). Campo ausente = não pedido. */
+export interface PerfilPrescrito {
+  divisao?: PontoDaDivisao[] | null;
+  /** Recado para o aluno (até 120). */
+  recado?: string | null;
 }
 
 export type TipoDeTecnica =
@@ -1252,6 +1267,8 @@ export interface ExercicioPlano {
   equipamento?: string | null;
   /** Até 3 trocas que o aluno pode fazer só naquele dia (`dominio/exercicioDoDia`); ausente = sem alternativa. */
   alternativas?: AlternativaDeExercicio[];
+  /** Perfil de resistência de todas as séries; a série pode ter o próprio. */
+  perfilDeResistencia?: PerfilPrescrito | null;
 }
 
 export interface Sessao {
@@ -1687,7 +1704,7 @@ export interface SerieFeita {
   cargaExtra?: CargaExtra | null;
   /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho ou sem `ALUNO_SENSIVEL_LER`. */
   montagem?: MontagemDoAparelho | null;
-  /** Posição da alavanca de resistência, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
+  /** O grupo de comparação: a máquina e, em registro antigo, a posição da alavanca, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -1762,7 +1779,7 @@ export interface UltimaCarga {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
-  /** Posição da alavanca de resistência naquele registro; nulo/ausente = sem informação. */
+  /** Máquina e, em registro antigo, posição da alavanca naquele registro; nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -2443,7 +2460,7 @@ export interface MobilidadeAtual {
 
 /**
  * `GET /aluno/dieta`: a dieta vigente (nula = sem dieta publicada) e a pasta dela, como na mobilidade. `pastaAtual` falso =
- * dieta de um plano anterior (a pasta atual do aluno ainda não tem dieta publicada): a tela Dieta avisa.
+ * dieta de outra pasta que não a atual; a tela Dieta só avisa com essa pasta concluída (`dietaDoPlanoAnterior`).
  */
 export interface DietaAtual {
   dieta: VersaoDetalhe<ConteudoDieta> | null;

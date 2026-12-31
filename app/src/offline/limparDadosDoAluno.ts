@@ -11,10 +11,10 @@ import { registrarFilaRetida } from './filasRetidas';
 import type { RepositorioLocal } from './repositorioLocal';
 
 /**
- * Limpa do aparelho o que é do aluno quando a sessão acaba. Em `sair` não sobra nada. Em `recusada` (o servidor
- * derrubou a sessão) saem lembretes (de atualização e de compromisso), as notificações do treino em andamento, fotos locais, mídia do treino (arquivos, fila e notas dos
- * exercícios: não ficam na fila retida), configuração de fotos, plano, dieta, mobilidade e rascunhos, e fica só
- * a fila de registros ainda não enviados, para o mesmo aluno enviar ao entrar de novo (`DIAS_FILA_RETIDA`).
+ * Limpa do aparelho o que é do aluno quando a sessão acaba. Em `sair` e em `recusada` saem lembretes (de atualização e de
+ * compromisso), as notificações do treino em andamento, fotos locais, configuração de fotos, plano, dieta, mobilidade e o
+ * que já foi enviado; fica só o que falta enviar (registros, notas, placas, fotos e vídeo do treino), para o mesmo aluno
+ * enviar ao entrar de novo (`DIAS_FILA_RETIDA`). Em `excluida` não sobra nada.
  * `repositorio` é o já aberto pelo `AlunoProvider`; sem ele (abertura do app com a sessão já recusada) abre o do usuário.
  */
 export async function limparDadosDoAluno(
@@ -26,17 +26,19 @@ export async function limparDadosDoAluno(
   await encerrarLembretesDeCompromisso(usuarioId).catch(() => undefined);
   await removerNotificacoesDoTreino(usuarioId).catch(() => undefined);
   await apagarTodasAsFotosLocais(usuarioId).catch(() => undefined);
-  // Pasta privada das fotos e vídeos do treino ainda não enviados; as linhas da fila e as notas saem com o repositório.
-  try {
-    // Esperado: a web recarrega logo depois (troca de conta) e cortaria a exclusão no meio.
-    await apagarTodasAsMidiasLocais(usuarioId);
-  } catch {
-    // Pasta que já não existe: nada a apagar.
+  // Arquivos de foto e vídeo do treino: os que faltam enviar ficam com a fila; o enviado já saiu no envio.
+  if (motivo === 'excluida') {
+    try {
+      // Esperado: a web recarrega logo depois (troca de conta) e cortaria a exclusão no meio.
+      await apagarTodasAsMidiasLocais(usuarioId);
+    } catch {
+      // Pasta que já não existe: nada a apagar.
+    }
   }
   await esquecerConfiguracaoDeFotos(usuarioId);
   const alvo = repositorio ?? abrirRepositorio(usuarioId, novoUid);
   try {
-    if (motivo === 'recusada') {
+    if (motivo !== 'excluida') {
       // Primeiro anota na lista do aparelho: se o app morrer no meio, a varredura ainda acha a fila para vencer.
       await registrarFilaRetida(usuarioId);
       await alvo.reterSoAFila();

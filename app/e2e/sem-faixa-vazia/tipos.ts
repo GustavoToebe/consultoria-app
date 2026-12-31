@@ -5,7 +5,7 @@ import type { RespostasApi } from '../api-falsa';
 import type { Resolucao } from './base';
 
 /**
- * Uma rota do painel do treinador no teste-guarda "sem faixa vazia" (`e2e/sem-faixa-vazia.spec.ts`).
+ * Uma rota do painel do treinador no teste-guarda "sem faixa vazia" (`e2e/sem-faixa-vazia/guarda.ts`).
  * Uma rota de arquivo com parâmetro (`[id]`, `[item]`) pode ter várias entradas (um caminho por tipo de conteúdo).
  */
 export interface RotaDoPainel {

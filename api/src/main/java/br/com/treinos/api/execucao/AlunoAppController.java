@@ -47,8 +47,9 @@ public class AlunoAppController {
 
     @PreAuthorize("hasRole('ALUNO')")
     @GetMapping("/painel")
-    public PainelAluno painel(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        return alunoApp.painel(eu);
+    public PainelAluno painel(@AuthenticationPrincipal UsuarioAutenticado eu,
+                              @RequestParam(defaultValue = "false") boolean perfilDeResistencia) {
+        return alunoApp.painel(eu, perfilDeResistencia);
     }
 
     @PreAuthorize("hasRole('ALUNO')")

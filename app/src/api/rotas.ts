@@ -1230,6 +1230,7 @@ export const excluirMinhaConta = (
       ...(typeof credencial === "string" ? { senha: credencial } : credencial),
       confirmacao,
     },
+    valeSemSessao: true,
   });
 /** Envia o código de 6 dígitos ao e-mail do aluno para confirmar a exclusão (202; `ALUNO`; mesmo limite do login). */
 export const pedirCodigoParaExcluirConta = () =>
@@ -2765,7 +2766,8 @@ export const marcarAvisoDeCompromissoVisto = (id: string) =>
     metodo: "POST",
   });
 
-export const painelAluno = () => requisicao<PainelAluno>("/aluno/painel");
+/** `perfilDeResistencia`: este app conhece o campo; sem o parâmetro o servidor o tira do treino, para o app antigo não recusar o pacote. */
+export const painelAluno = () => requisicao<PainelAluno>("/aluno/painel?perfilDeResistencia=true");
 
 export const pastasDoAluno = () => requisicao<PastaDoAluno[]>("/aluno/pastas");
 

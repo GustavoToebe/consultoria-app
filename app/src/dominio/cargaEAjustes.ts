@@ -4,7 +4,7 @@
  */
 import {
   AJUSTES_MAXIMO, aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
-  semAparelho, subtotalDoLado, temAnilhas, textoDoAjuste, textoDoPerfil, textoDosLados, totalDaMontagem,
+  semAparelho, semPosicao, subtotalDoLado, temAnilhas, textoDoAjuste, textoDoPerfil, textoDosLados, totalDaMontagem,
   type AjusteDoAparelho, type Aparelho, type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from './aparelho';
 import { leituraDaCarga, textoDaComposicao, type CargaDigitada, type MudancaDaCarga } from './cargaDigitada';
@@ -35,7 +35,7 @@ export interface PesoMontado { montagem: MontagemDoAparelho | null; extra: Carga
  * O que a folha mostra. `tipo` vem de `tipoDoExercicio`. O que já está na série (`salva`) manda no equipamento; o da última vez
  * (`ultima`) só responde quando não há tipo conhecido.
  */
-export function partesDaFolha({ tipo, modalidade, salva, ultima, temAparelho, emPlacas, podeExtra }: {
+export function partesDaFolha({ tipo, modalidade, salva, ultima, temAparelho, emPlacas, podeExtra, porPonto = false }: {
   tipo: TipoDeEquipamento | null;
   modalidade: string | null | undefined;
   /** O que a série já tem (registro ou rascunho). */
@@ -46,8 +46,11 @@ export function partesDaFolha({ tipo, modalidade, salva, ultima, temAparelho, em
   emPlacas: boolean;
   /** `podeTerCargaExtra`. */
   podeExtra: boolean;
+  /** O treinador dividiu o peso entre os pontos da máquina: a carga se lança só neles, sem o pino. */
+  porPonto?: boolean;
 }): PartesDaFolha {
   const comum = { anilhasNaPilha: podeExtra, ajustes: temAparelho, pergunta: false };
+  if (porPonto) return { ...comum, anilhasNaPilha: false, aba: 'anilhas', equipamento: null };
   // Em placas o campo é o número de placas; sem memória não há o que trocar.
   if (emPlacas || !temAparelho) return { ...comum, aba: 'pino', equipamento: null };
   const de = ({ montagem, extra }: PesoMontado, atual: TipoDeEquipamento | null): TipoDeEquipamento | null => {
@@ -316,7 +319,7 @@ export function registroParaRepetir({ hoje, mesmaPrescricao, ultima, guardada, a
     if (!r || r.etapas) return null;
     const montagem = lerMontagem(r.montagem);
     const arquivada = aparelhos.some((a) => a.arquivado && a.id === montagem?.aparelhoId);
-    return { montagem: arquivada ? null : montagem, cargaExtra: lerCargaExtra(r.cargaExtra), carga: r.carga, deHoje };
+    return { montagem: arquivada ? null : semPosicao(montagem), cargaExtra: lerCargaExtra(r.cargaExtra), carga: r.carga, deHoje };
   };
   const [daAnterior, daUltima] = [ler(hoje, true), ler(ultima, false)];
   const montado = [hoje?.concluida && mesmaPrescricao ? daAnterior : null, daUltima].find((r) => r && (r.montagem || r.cargaExtra));

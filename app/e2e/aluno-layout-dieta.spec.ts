@@ -449,6 +449,16 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
+  test(`${largura}: dieta de outra pasta ainda aberta não mostra a faixa`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, { largura }, false, {
+      'GET /aluno/dieta': { corpo: { dieta: versao(CONTEUDO), pastaConcluidaEm: null, pastaAtual: false } },
+    });
+    await expect(nomeDaRefeicao(page, NOMES[0]).first()).toBeVisible();
+    await expect(page.getByText(FAIXA_DO_PLANO_ANTERIOR, { exact: true })).toHaveCount(0);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
   test(`${largura}: dieta da pasta atual não mostra a faixa`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, { largura }, false, {
       'GET /aluno/dieta': { corpo: { dieta: versao(CONTEUDO), pastaConcluidaEm: null, pastaAtual: true } },

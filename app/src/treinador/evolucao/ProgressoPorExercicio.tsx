@@ -1,4 +1,4 @@
-import { Dumbbell, Scale, SlidersHorizontal, TrendingUp, Trophy } from 'lucide-react-native';
+import { Dumbbell, Scale, TrendingUp, Trophy } from 'lucide-react-native';
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -96,7 +96,7 @@ export function ProgressoPorExercicio({ alunoId, periodo, aoVerTudo, pastas, est
   return (
     <Cartao titulo="Progresso por exercício" recolhivel style={esticar ? estilos.esticar : undefined}
       aoLadoDoTitulo={<DicaDeTexto rotulo="Como lemos o progresso" titulo="Como lemos o progresso" texto={COMO_LEMOS_O_PROGRESSO.join(' ')}
-        itens={comIcones(COMO_LEMOS_O_PROGRESSO, [Trophy, TrendingUp, Scale, Dumbbell, SlidersHorizontal])} />}>
+        itens={comIcones(COMO_LEMOS_O_PROGRESSO, [Trophy, TrendingUp, Scale, Dumbbell])} />}>
       <View onLayout={aoMedir} style={estilos.corpo}>
         {!dias && erro ? (
           erro instanceof ErroApi && erro.semConexao
@@ -144,7 +144,7 @@ function ItemDoExercicio({ exercicio: e, aberto, aoTocar }: { exercicio: Exercic
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const melhor = textoDaMarca(e.registros[e.registros.length - 1].melhor, unidade);
-  // Com mais de uma posição da alavanca, o que se vê é só da última: o cartão diz qual.
+  // Com mais de uma máquina (ou posição, em registro antigo), o que se vê é só da última: o cartão diz qual.
   const posicao = e.posicoes.length > 1 ? e.posicoes[0].rotulo : null;
   const tendencia = e.tendencia ? textoDaTendencia(e.tendencia, unidade)
     : e.registros.length > 1 ? 'Sem comparação' : posicao ? 'Primeiro nesta posição' : 'Primeiro registro';

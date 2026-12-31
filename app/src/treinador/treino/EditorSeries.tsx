@@ -2,7 +2,7 @@ import { NotebookTabs, Plus } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import type { Configuracao, PapelDaSerie, Serie, TipoDeTecnica } from '../../api/tipos';
+import type { Configuracao, PapelDaSerie, PerfilPrescrito, Serie, TipoDeTecnica } from '../../api/tipos';
 import { agrupar, tituloDoGrupoDeSeries, type GrupoDeSeries } from '../../dominio/agrupamento';
 import { adicionarSerie, alterarGrupoComANova, LIMITE_SERIES, mudarQuantidade, novoExercicio, removerGrupo, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
 import { uidDaAbaAposMudar } from '../../dominio/inspetorDoTreino';
@@ -11,6 +11,7 @@ import { restPauseNestaSerie } from '../../dominio/exemplosDePrescricao';
 import { resumoDoBloco } from '../../dominio/editorDeTreino';
 import { codigoTrabalho, nomeDoTipo, tecnicaNaMetodologia } from '../../dominio/metodologia';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
+import { linhaDoPerfilNaSerie } from '../../dominio/perfilDeResistencia';
 import { validarExercicio } from '../../dominio/validacaoDoTreino';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -43,6 +44,8 @@ interface Props {
   semCarga?: boolean;
   /** `false` no membro de superset/circuito cujo descanso é depois da volta: a série não acusa "Falta o descanso". */
   descansoPorSerie?: boolean;
+  /** O pedido de perfil de resistência do exercício: vale nas séries sem um próprio. */
+  perfilDoExercicio?: PerfilPrescrito | null;
   /** Abre a folha de receitas; com ela, o estado vazio oferece "Usar receita" antes dos botões de tipo (D13). */
   aoUsarReceita?: () => void;
   /** Só para ver (o exercício avançado no modo Simples): a tabela sem abrir, mover, arrastar nem "+ Nova série". */
@@ -62,7 +65,7 @@ const TECNICAS_DE_1_CLIQUE: TipoDeTecnica[] = ['REST_PAUSE', 'CLUSTER', 'DROP_SE
  * O bloco aberto é congelado (R1128-C03, `dominio/blocoAberto`): enquanto está aberto, as mudanças valem só para as séries
  * dele e ele não junta com o vizinho; ao fechar (ou abrir outro), vale de novo o agrupamento.
  */
-export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, grupoAbertoUid, aoAbrirGrupo, semCarga = false, descansoPorSerie = true, aoUsarReceita, somenteLeitura = false }: Props) {
+export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, grupoAbertoUid, aoAbrirGrupo, semCarga = false, descansoPorSerie = true, aoUsarReceita, perfilDoExercicio, somenteLeitura = false }: Props) {
   const unidade = useUnidadeDeCarga();
   const cfg = config ?? CONFIGURACAO_PADRAO;
   const corDosTipos = useCorDosTipos(cfg);
@@ -159,12 +162,12 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
   const botoesDaNova = cardio || cheio ? null : <BotoesDeNovaSerie config={cfg} aoAdicionar={adicionar} />;
   // Estreito (390): a linha vira divulgação e o editor abre logo abaixo da série escolhida (guia premium pág. 9).
   const empilhado = largura !== null && largura < LARGURA_DAS_COLUNAS;
-  const editor = g ? <EditorGrupo key={uidDaSerieAberta} aoFechar={() => abrirBloco(NENHUM_BLOCO_ABERTO)} grupo={g} series={series} config={cfg} cardio={cardio} semCarga={semCarga}
+  const editor = g ? <EditorGrupo key={uidDaSerieAberta} aoFechar={() => abrirBloco(NENHUM_BLOCO_ABERTO)} grupo={g} series={series} config={cfg} cardio={cardio} semCarga={semCarga} perfilDoExercicio={perfilDoExercicio}
     descansoSoDoGrupo={!descansoPorSerie}
     tipos={tipos} podeMais={!cheio} numero={iAberto + 1}
     porSerie={validacao.porSerieErros}
     aoAlterar={(m) => alterar(g, m)}
-    aoMudarSeries={(novas) => aoMudar(novas)}
+    aoMudarSeries={(novas, so) => aoMudar(novas, so, so ? { bloco: [so] } : undefined)}
     aoQuantidade={(n) => aoMudar(mudarQuantidade(series, g, n, cfg))}
     aoRestPauseNaUltima={() => aoMudar(restPauseNestaSerie(series, g, cfg), undefined, { sair: [g.series[g.series.length - 1].uid] })}
     aoRemover={() => aoMudar(removerGrupo(series, g))} /> : null;
@@ -181,6 +184,7 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
       cargaFalta: faltaCarga,
       // Cardio e membro de grupo com o descanso depois da volta não acusam "Falta o descanso".
       resumo: resumoDoBloco(x, cfg, { ignorarDescanso: cardio || !descansoPorSerie }),
+      perfil: cardio ? null : linhaDoPerfilNaSerie(perfilDoExercicio, series, x.series[0]),
       problema: problemaDaAba(nivelDoGrupo(validacao.porSerieErros, x)),
       edicao: `Editando série ${i + 1}${cardio ? '' : `, ${tituloDoGrupoDeSeries(x, cfg)}`}`,
     };

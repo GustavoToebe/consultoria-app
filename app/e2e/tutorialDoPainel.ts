@@ -66,7 +66,7 @@ export async function abrirAjuda(page: Page, opcoes: {
 
 /**
  * Troca a API falsa pelos dados da tela que o próximo passo abre (a base da sessão + os da entrada do guarda), para cada
- * tela ser medida com os mesmos dados de `sem-faixa-vazia.spec.ts` (duas telas podem responder o mesmo endereço com dados
+ * tela ser medida com os mesmos dados de `sem-faixa-vazia/guarda.ts` (duas telas podem responder o mesmo endereço com dados
  * diferentes). Devolve as exceções da página dali em diante.
  */
 export async function usarDadosDaTela(page: Page, base: RespostasApi, rota: RotaDoPainel): Promise<string[]> {
