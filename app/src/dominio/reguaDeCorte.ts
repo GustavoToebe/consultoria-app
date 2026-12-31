@@ -1,6 +1,7 @@
 /**
- * Régua da folha "Cortar o vídeo" (`aluno/salvar/FolhaDeCorte`): conversão pixel ↔ milissegundo, o empurrão do limite de
- * 30 s e os textos falados. A régua mede em pixels a partir do começo da trilha útil; o arraste anda de 100 em 100 ms.
+ * Régua da folha "Cortar o vídeo" (`aluno/salvar/FolhaDeCorte`): conversão pixel ↔ milissegundo, o empurrão do
+ * limite (30 s, ou o `maximoMs` de quem chama) e os textos falados. A régua mede em pixels a partir do começo da trilha
+ * útil; o arraste anda de 100 em 100 ms.
  */
 import {
   deslocar, JANELA_MAXIMA_MS, moverFim, moverInicio, textoDoTempo, type JanelaDeCorte,
@@ -31,20 +32,20 @@ export function msDoDeslocamento(dx: number, larguraPx: number, duracaoMs: numbe
 }
 
 /**
- * Leva o início a `inicioMs`; se o trecho passaria de 30 s, o fim vem junto (o trecho anda cheio). Sem isso, na janela
- * inicial de 30 s, "Início −1 s" e arrastar o início para trás não fariam nada.
+ * Leva o início a `inicioMs`; se o trecho passaria do máximo, o fim vem junto (o trecho anda cheio). Sem isso, na janela
+ * inicial cheia, "Início −1 s" e arrastar o início para trás não fariam nada.
  */
-export function ajustarInicio(j: JanelaDeCorte, inicioMs: number, duracaoMs: number): JanelaDeCorte {
-  if (j.fimMs - inicioMs <= JANELA_MAXIMA_MS) return moverInicio(j, inicioMs, duracaoMs);
-  const cheia = moverInicio(j, j.fimMs - JANELA_MAXIMA_MS, duracaoMs);
-  return deslocar(cheia, inicioMs - cheia.inicioMs, duracaoMs);
+export function ajustarInicio(j: JanelaDeCorte, inicioMs: number, duracaoMs: number, maximoMs = JANELA_MAXIMA_MS): JanelaDeCorte {
+  if (j.fimMs - inicioMs <= maximoMs) return moverInicio(j, inicioMs, duracaoMs, maximoMs);
+  const cheia = moverInicio(j, j.fimMs - maximoMs, duracaoMs, maximoMs);
+  return deslocar(cheia, inicioMs - cheia.inicioMs, duracaoMs, maximoMs);
 }
 
-/** Leva o fim a `fimMs`; se o trecho passaria de 30 s, o início vem junto. */
-export function ajustarFim(j: JanelaDeCorte, fimMs: number, duracaoMs: number): JanelaDeCorte {
-  if (fimMs - j.inicioMs <= JANELA_MAXIMA_MS) return moverFim(j, fimMs, duracaoMs);
-  const cheia = moverFim(j, j.inicioMs + JANELA_MAXIMA_MS, duracaoMs);
-  return deslocar(cheia, fimMs - cheia.fimMs, duracaoMs);
+/** Leva o fim a `fimMs`; se o trecho passaria do máximo, o início vem junto. */
+export function ajustarFim(j: JanelaDeCorte, fimMs: number, duracaoMs: number, maximoMs = JANELA_MAXIMA_MS): JanelaDeCorte {
+  if (fimMs - j.inicioMs <= maximoMs) return moverFim(j, fimMs, duracaoMs, maximoMs);
+  const cheia = moverFim(j, j.inicioMs + maximoMs, duracaoMs, maximoMs);
+  return deslocar(cheia, fimMs - cheia.fimMs, duracaoMs, maximoMs);
 }
 
 export type ParteDaRegua = 'inicio' | 'fim' | 'trecho';

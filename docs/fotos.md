@@ -56,6 +56,21 @@ Tentativa recusada, apagada, abandonada há mais de 1 h, do grupo excluído ou d
 apaga tenta também esta chave). Se a URL de envio ainda puder valer (20 min desde a emissão), a remoção é agendada para depois,
 senão o PUT em curso deixaria o arquivo órfão.
 
+## Vídeo do exercício (30/12, V613; plano `docs/planos/video-do-treinador.md`)
+O treinador envia um vídeo próprio para um exercício da biblioteca; os alunos com o exercício no plano publicado o assistem. Metadados em
+`exercicio_video`; regras em `docs/regras/api-catalogo-e-planejamento.md`.
+```
+consultorias/<consultoriaId>/exercicios/<videoId>.mp4   (o vídeo conferido; e o envio, com outro id)
+```
+- MP4, até 5 MB e 20 s. PUT de 5 min num nome de envio; o `confirmar` lê o arquivo, recusa se tiver qualquer bloco de metadados
+  (logo, localização) e regrava o mesmo conteúdo no nome do vídeo, que nunca teve URL de envio. Leitura por endereço de 5 min.
+- O envio nasce com a remoção agendada na fila (20 min), confirmado ou não. Trocar e remover enfileiram o vídeo anterior.
+- Espaço: 1 GB por consultoria (`TREINOS_EXERCICIO_VIDEO_LIMITE`).
+- CORS do bucket: `PUT` (envio) e `GET` (a cópia no aparelho do aluno), só da origem do site, cabeçalho `content-type`. Sem o `GET` o
+  vídeo toca do mesmo jeito; só a cópia não é guardada.
+- **Imagem de pessoa é dado pessoal** e vai a todos os alunos com o exercício. Anonimizar um aluno que apareça no vídeo não o acha:
+  o treinador remove o vídeo à mão.
+
 ## Quando uma consultoria sair: apagar tudo dela pelo prefixo
 Tudo o que a consultoria tem no bucket está sob `consultorias/<consultoriaId>/`. Para encerrar:
 
@@ -87,4 +102,4 @@ O treinador sobe fotos de antes do app, com a data original, para quem migra de 
 
 ## Variáveis
 `TREINOS_FOTOS_HABILITADO` (padrão `false`), `TREINOS_FOTOS_ENDPOINT`, `TREINOS_FOTOS_BUCKET`, `TREINOS_FOTOS_CHAVE`,
-`TREINOS_FOTOS_SEGREDO` e, opcional, `TREINOS_FOTOS_REGIAO` (`auto` no R2). Segredos só em variável de ambiente, sem valor padrão.
+`TREINOS_FOTOS_SEGREDO` e, opcional, `TREINOS_FOTOS_REGIAO` (`auto` no R2). O espaço dos vídeos de exercício é `TREINOS_EXERCICIO_VIDEO_LIMITE` (padrão `1GB`). Segredos só em variável de ambiente, sem valor padrão.
