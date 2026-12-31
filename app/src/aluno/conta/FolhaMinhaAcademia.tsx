@@ -199,19 +199,19 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
           </>
         ) : tela.qual === 'anilhas' ? (
           <>
-            <Texto variante="pequeno">Marque os pesos que existem. Vale para barra e para máquina com anilhas dos dois lados.</Texto>
+            <Texto>Marque os pesos que existem. Vale para barra e para máquina com anilhas dos dois lados.</Texto>
             <AnilhasDaAcademia marcadas={f.anilhas} aoMudar={(anilhas) => mudar({ anilhas })} />
           </>
         ) : tela.qual === 'soltos' ? (
           <>
-            <Texto variante="pequeno">Os pesos soltos que vão em cima da pilha das máquinas.</Texto>
+            <Texto>Os pesos soltos que vão em cima da pilha das máquinas.</Texto>
             <ChipsMultiplos rotulo="Pesos soltos da pilha" rotuloVisivel={false} opcoes={opcoesDe(AUXILIARES_COMUNS, f.auxiliares, 'asc')} marcados={f.auxiliares.map(chave)}
               aoMudar={(m) => mudar({ auxiliares: m.map(deChave) })} />
             <OutroPeso rotulo="Outro peso solto" lista={f.auxiliares} maximo={AUXILIARES_MAXIMO} aoAdicionar={(kg) => mudar({ auxiliares: [...new Set([...f.auxiliares, kg])] })} />
           </>
         ) : tela.qual === 'halteres' ? (
           <>
-            <Texto variante="pequeno">Do mais leve ao mais pesado, de quanto em quanto.</Texto>
+            <Texto>Do mais leve ao mais pesado, de quanto em quanto.</Texto>
             <View style={estilos.tres}>
               <View style={estilos.campo}>
                 <CampoNumerico ref={menorRef} rotulo="Menor" sufixo="kg" sufixoNaCaixa valor={f.halterMenor} aoMudar={(v) => mudar({ halterMenor: v })} mascara={mascara} />
@@ -229,7 +229,7 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
           semPesos.length ? semPesos.map((e) => (
             <LinhaQueAbre key={e.exercicioId} Icone={Rows3} titulo={e.nome} resumo="Informar os pesos"
               aoTocar={() => setTela({ qual: 'maquina', maquina: e.maquina, exercicioId: e.exercicioId, nome: e.nome })} />
-          )) : <Texto variante="suave">Os exercícios de máquina do seu treino já têm os pesos informados. Você também pode informar em “Carga e ajustes”, na série.</Texto>
+          )) : <Texto>Os exercícios de máquina do seu treino já têm os pesos informados. Você também pode informar em “Carga e ajustes”, na série.</Texto>
         ) : tela.qual === 'maquina' ? (
           <PesosDaMaquina key={tela.maquina.id} rascunho={daMaquina!} aoMudar={(r) => setRascunhos((antes) => ({ ...antes, [tela.maquina.id]: r }))}
             outras={maquinas.filter((m) => m.id !== tela.maquina.id)} />

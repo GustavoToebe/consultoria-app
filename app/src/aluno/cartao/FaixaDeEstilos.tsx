@@ -22,8 +22,8 @@ const MINIATURAS: Record<EstiloComArte, number> = {
 };
 
 const [LARGURA, ALTURA] = [72, 128];
-/** "Cibersigilismo", o nome mais comprido, numa linha. */
-const LARGURA_DO_ITEM = 104;
+/** "Cibersigilismo", o nome mais comprido, numa linha com o ✓ na frente. */
+const LARGURA_DO_ITEM = 120;
 const VAO = espaco(1);
 
 /** O Padrão muda com a marca da consultoria: desenhado aqui, na cor dela. */
@@ -47,20 +47,36 @@ export function FaixaDeEstilos({ atual, aoMudar, corPrimaria }: { atual: EstiloD
   const { cores } = useTema();
   const faixa = useRef<ScrollView>(null);
   const tocou = useRef(false);
-  // O estilo lembrado pode estar fora da vista ao abrir; depois do toque, a faixa não anda sob o dedo.
+  const radios = useRef<(View | null)[]>([]);
+  // O estilo lembrado pode estar fora da vista ao abrir; depois do toque, quem anda com a faixa é o foco.
   useEffect(() => {
     if (tocou.current) return;
     const i = ESTILOS_DO_CARTAO.findIndex((e) => e.id === atual);
     faixa.current?.scrollTo({ x: Math.max(0, i * (LARGURA_DO_ITEM + VAO) - FOLGA_DA_FAIXA - VAO), animated: false });
   }, [atual]);
+  // O foco traz para a vista a miniatura escolhida pela metade (`FaixaRolavel`).
+  const escolher = (i: number) => {
+    tocou.current = true;
+    aoMudar(ESTILOS_DO_CARTAO[i]!.id);
+    radios.current[i]?.focus();
+  };
+  // O `radiogroup` da APG, como no `EscolhaEmCartoes`: só o escolhido no Tab, setas movem foco e escolha, Espaço escolhe.
+  const aoTeclar = (i: number) => (e: { key: string; repeat?: boolean; preventDefault: () => void }) => {
+    const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, ' ': 0 }[e.key];
+    if (passo === undefined) return;
+    e.preventDefault();
+    if (!passo && e.repeat) return;
+    escolher((i + passo + ESTILOS_DO_CARTAO.length) % ESTILOS_DO_CARTAO.length);
+  };
   return (
     <View role="radiogroup" aria-label="Estilo" style={estilos.grupo}>
       <Texto variante="rotulo" cor={cores.texto}>Estilo</Texto>
       <FaixaRolavel ref={faixa} fundo={cores.superficie} contentContainerStyle={estilos.faixa}>
-        {ESTILOS_DO_CARTAO.map(({ id, rotulo }) => {
+        {ESTILOS_DO_CARTAO.map(({ id, rotulo }, i) => {
           const escolhido = id === atual;
           return (
-            <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: escolhido }} aria-checked={escolhido} accessibilityLabel={rotulo} onPress={() => { tocou.current = true; aoMudar(id); }}
+            <Pressable key={id} ref={(no) => { radios.current[i] = no; }} accessibilityRole="radio" accessibilityState={{ checked: escolhido }} aria-checked={escolhido} accessibilityLabel={rotulo}
+              tabIndex={escolhido ? 0 : -1} onPress={() => escolher(i)} {...({ onKeyDown: aoTeclar(i) } as object)}
               style={(e) => [estilos.item, {
                 backgroundColor: escolhido ? cores.sobre : sobre(e) ? cores.superficie2 : cores.superficie,
                 borderColor: escolhido ? cores.bordaCampo : 'transparent',

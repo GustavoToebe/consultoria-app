@@ -21,7 +21,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -29,6 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -61,8 +62,6 @@ public class SessaoMidiaService {
     private final SessaoConcluidaRepository sessoes;
     private final TransactionTemplate escrita;
     private final TransactionTemplate leitura;
-    /** Transação nova: dentro do {@code afterCommit} a do chamador já terminou e não aceita mais escrita. */
-    private final TransactionTemplate naFilaDepoisDoCommit;
 
     public SessaoMidiaService(SessaoMidiaRepository midias, FotoRemocaoRepositorio remocoes,
                               ObjectProvider<ArmazenamentoDeFotos> armazenamento, FotosProperties fotos,
@@ -78,21 +77,21 @@ public class SessaoMidiaService {
         this.escrita = new TransactionTemplate(gerenteDeTransacao);
         this.leitura = new TransactionTemplate(gerenteDeTransacao);
         this.leitura.setReadOnly(true);
-        this.naFilaDepoisDoCommit = new TransactionTemplate(gerenteDeTransacao);
-        this.naFilaDepoisDoCommit.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /** Onde gravar, o que responder e se ainda falta gravar no bucket (a repetição de uma foto já pronta não grava de novo). */
     private record Reserva(UUID consultoriaId, String chave, MidiaCriada corpo, boolean gravar) { }
 
     /** O vídeo que o servidor vai conferir no bucket. */
-    private record Alvo(UUID consultoriaId, String chave, int tamanho, MidiaLinha corpo, boolean pronto) { }
+    private record Alvo(UUID consultoriaId, String chave, int tamanho, MidiaLinha corpo, boolean pronto, boolean apagado) { }
 
     // ---- foto ----
 
     /**
      * Recebe a foto do treino, tira todo metadado e guarda no bucket. Idempotente pelo {@code midiaId}: repetir com a mesma sessão
      * devolve a mesma resposta (e completa a gravação se a primeira tentativa parou no meio). Id de outro aluno ou de outra sessão = 404.
+     * Id que o aluno já apagou: a mesma resposta de sucesso, sem gravar nada (a fila do aparelho fecha o item). Se a linha sumir enquanto
+     * os bytes sobem (outro envio do mesmo id falhou), responde falha no armazenamento e a fila tenta de novo.
      */
     public MidiaCriada subirFoto(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId, byte[] recebido) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
@@ -106,10 +105,24 @@ public class SessaoMidiaService {
             bucket.gravar(reserva.chave(), jpeg);
         } catch (RuntimeException falha) {
             // Pode ter gravado pela metade: tira a linha e manda apagar o objeto, que a remoção repete até dar certo.
-            descartar(reserva.consultoriaId(), midiaId);
+            descartar(reserva.consultoriaId(), alunoId, midiaId);
             throw FotoException.falhaNoArmazenamento();
         }
-        escrita.executeWithoutResult(s -> midias.findById(midiaId).ifPresent(SessaoMidia::ficarOk));
+        // Nulo = a linha sumiu.
+        Boolean apagada = escrita.execute(s -> {
+            travarAluno(alunoId);
+            return midias.findById(midiaId).map(m -> {
+                m.ficarOk();
+                return m.foiApagada();
+            }).orElse(null);
+        });
+        // Apagada ou descartada enquanto os bytes subiam: o objeto acabou de ser gravado e sai de novo.
+        if (apagada == null || apagada) {
+            tirarDoBucket(reserva.consultoriaId(), midiaId);
+        }
+        if (apagada == null) {
+            throw FotoException.falhaNoArmazenamento();
+        }
         return reserva.corpo();
     }
 
@@ -124,14 +137,14 @@ public class SessaoMidiaService {
                 throw SessaoMidiaException.emUso();
             }
             MidiaCriada corpo = criadaDe(existente);
-            if (existente.estaOk()) {
+            if (existente.estaOk() || existente.foiApagada()) {
                 return new Reserva(aluno.getConsultoriaId(), existente.getObjetoChave(), corpo, false);
             }
             existente.atualizarTamanho(tamanho);
             return new Reserva(aluno.getConsultoriaId(), existente.getObjetoChave(), corpo, true);
         }
         exigirIdLivre(midiaId);
-        List<SessaoMidia> daSessao = midias.findBySessaoConcluidaIdOrderByOrdemAscCriadoEmAsc(sessaoId);
+        List<SessaoMidia> daSessao = naoApagadas(sessaoId);
         if (daSessao.stream().filter(m -> SessaoMidia.FOTO.equals(m.getTipo())).count() >= FOTOS_POR_SESSAO) {
             throw SessaoMidiaException.limiteDeFotos();
         }
@@ -147,6 +160,7 @@ public class SessaoMidiaService {
     /**
      * Valida o vídeo declarado, reserva a linha {@code PENDENTE} e devolve o PUT pré-assinado (tipo e tamanho assinados, 5 min).
      * Repetir com o mesmo id e a mesma sessão pede outra URL. Um vídeo pendente de outro id é descartado: só o último conta.
+     * Id que o aluno já apagou = 409 {@code MIDIA_EM_USO}, sem URL: a fila do aparelho segue para o {@code confirmar} e fecha o item.
      */
     public VideoIniciado iniciarVideo(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId, PedidoDeVideo pedido) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
@@ -165,7 +179,7 @@ public class SessaoMidiaService {
         SessaoMidia existente = midias.findById(midiaId).orElse(null);
         if (existente != null) {
             exigirDaSessao(existente, alunoId, sessaoId);
-            if (!SessaoMidia.VIDEO.equals(existente.getTipo()) || existente.estaOk()) {
+            if (!SessaoMidia.VIDEO.equals(existente.getTipo()) || existente.estaOk() || existente.foiApagada()) {
                 throw SessaoMidiaException.emUso();
             }
             existente.redeclarar(tamanho, contentType, duracao);
@@ -173,13 +187,13 @@ public class SessaoMidiaService {
         }
         // Antes de descartar o pendente antigo: o id recusado não mexe em nada.
         exigirIdLivre(midiaId);
-        List<SessaoMidia> daSessao = midias.findBySessaoConcluidaIdOrderByOrdemAscCriadoEmAsc(sessaoId);
-        List<SessaoMidia> restantes = new java.util.ArrayList<>();
+        List<SessaoMidia> daSessao = naoApagadas(sessaoId);
+        List<SessaoMidia> restantes = new ArrayList<>();
         for (SessaoMidia m : daSessao) {
             if (SessaoMidia.VIDEO.equals(m.getTipo()) && !m.estaOk()) {
                 // O aparelho desistiu daquele envio e começou outro: o pendente antigo sai e o objeto vai para a fila.
                 midias.delete(m);
-                remocoes.enfileirar(List.of(new ObjetoDeFoto(aluno.getConsultoriaId(), m.getId())));
+                remover(List.of(m));
             } else {
                 restantes.add(m);
             }
@@ -198,6 +212,7 @@ public class SessaoMidiaService {
      * Confere o objeto no bucket (existe, tem o tamanho declarado e começa com a assinatura {@code ftyp} de mp4/mov) e só então
      * marca {@code OK}. Objeto ausente ou de outro tamanho = 409 {@code MIDIA_NAO_ENVIADA}; sem {@code ftyp} = 422
      * {@code MIDIA_INVALIDA}; nos dois a linha pendente sai e o objeto vai para a fila de remoção. Repetir depois de {@code OK} devolve o mesmo.
+     * Id que o aluno já apagou: também devolve a linha, sem marcar nada; o que tiver chegado ao bucket sai.
      */
     public MidiaLinha confirmarVideo(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
@@ -206,22 +221,32 @@ public class SessaoMidiaService {
             sessaoDoAluno(alunoId, sessaoId, true);
             SessaoMidia m = midias.findById(midiaId).filter(x -> x.ehDaSessao(alunoId, sessaoId)
                     && SessaoMidia.VIDEO.equals(x.getTipo())).orElseThrow(SessaoMidiaService::midiaNaoEncontrada);
-            return new Alvo(m.getConsultoriaId(), m.getObjetoChave(), m.getTamanho(), linhaDe(m), m.estaOk());
+            return new Alvo(m.getConsultoriaId(), m.getObjetoChave(), m.getTamanho(), linhaDe(m), m.estaOk(), m.foiApagada());
         });
+        if (alvo.apagado()) {
+            // A URL de envio vale 5 min: os bytes podem ter chegado depois de a fila já ter passado.
+            tirarDoBucket(alvo.consultoriaId(), midiaId);
+            return alvo.corpo();
+        }
         if (alvo.pronto()) {
             return alvo.corpo();
         }
         try {
             VideoCurto.conferir(bucket, alvo.chave(), alvo.tamanho());
         } catch (SessaoMidiaException recusado) {
-            descartar(alvo.consultoriaId(), midiaId);
+            descartar(alvo.consultoriaId(), alunoId, midiaId);
             throw recusado;
         }
-        return escrita.execute(s -> {
+        boolean apagada = escrita.execute(s -> {
+            travarAluno(alunoId);
             SessaoMidia m = midias.findById(midiaId).orElseThrow(SessaoMidiaService::midiaNaoEncontrada);
             m.ficarOk();
-            return linhaDe(m);
+            return m.foiApagada();
         });
+        if (apagada) {
+            tirarDoBucket(alvo.consultoriaId(), midiaId);
+        }
+        return alvo.corpo();
     }
 
     // ---- leitura ----
@@ -268,7 +293,7 @@ public class SessaoMidiaService {
 
     private MidiasResponse listar(UUID alunoId, UUID sessaoId) {
         sessaoDoAluno(alunoId, sessaoId, false);
-        return new MidiasResponse(midias.findBySessaoConcluidaIdAndSituacaoOrderByOrdemAscCriadoEmAsc(sessaoId, SessaoMidia.OK)
+        return new MidiasResponse(midias.findBySessaoConcluidaIdAndSituacaoAndApagadaEmIsNullOrderByOrdemAscCriadoEmAsc(sessaoId, SessaoMidia.OK)
                 .stream().map(SessaoMidiaService::linhaDe).toList());
     }
 
@@ -289,21 +314,24 @@ public class SessaoMidiaService {
     // ---- remoção ----
 
     /**
-     * Apaga a mídia do próprio aluno e manda o objeto para a fila de remoção. Idempotente: o que não existe (ou não é dele) responde
-     * igual e não mexe em nada.
+     * Apaga a mídia do próprio aluno: a linha fica marcada com {@code apagadaEm} (o mesmo id não grava de novo) e o objeto vai para a fila de
+     * remoção. Idempotente: o que não existe, não é dele ou já saiu responde igual e não mexe em nada.
      */
     public void apagar(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId) {
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
-        escrita.executeWithoutResult(s -> midias.findById(midiaId).filter(m -> m.ehDaSessao(alunoId, sessaoId)).ifPresent(m -> {
-            midias.delete(m);
-            remocoes.enfileirar(List.of(new ObjetoDeFoto(m.getConsultoriaId(), m.getId())));
-        }));
+        escrita.executeWithoutResult(s -> {
+            travarAluno(alunoId);
+            midias.findById(midiaId).filter(m -> m.ehDaSessao(alunoId, sessaoId) && !m.foiApagada()).ifPresent(m -> {
+                m.apagar();
+                remover(List.of(m));
+            });
+        });
     }
 
     /**
      * Limpeza do aluno (anonimização ou exclusão da conta): todas as mídias dele saem do banco e os objetos vão para a fila
-     * ({@code foto_remocao}); depois do commit o servidor já tenta apagá-los no bucket (até 20 na hora) e, se o armazenamento falhar, o
-     * que sobrar fica na fila e o {@link FotosManutencao#esvaziarFila} repete. A falha nunca chega a quem chamou.
+     * ({@code foto_remocao}); depois do commit o servidor já tenta apagá-los no bucket (até 20 na hora) e o
+     * {@link FotosManutencao#esvaziarFila} passa de novo e conclui. A falha nunca chega a quem chamou.
      * Tem de rodar ANTES de o aluno ser apagado (o cascade do banco levaria as linhas sem enfileirar os objetos), na transação de quem
      * chama e sob a consultoria dele.
      */
@@ -314,22 +342,39 @@ public class SessaoMidiaService {
                 .filter(m -> consultoriaId.equals(m.getConsultoriaId())).toList();
         midias.deleteAll(doAluno);
         midias.flush();
-        List<ObjetoDeFoto> objetos = doAluno.stream().map(m -> new ObjetoDeFoto(m.getConsultoriaId(), m.getId())).toList();
-        remocoes.enfileirar(objetos);
-        if (!objetos.isEmpty()) {
-            // Só depois do commit (rollback não apaga objeto), fora da transação do chamador, e nunca derruba a operação dele.
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    apagarAgora(objetos);
-                }
-            });
-        }
+        // As já apagadas vão por último: os primeiros são os que ainda têm arquivo.
+        remover(doAluno.stream().sorted(Comparator.comparing(SessaoMidia::foiApagada)).toList());
     }
 
     /**
-     * Tenta já apagar no bucket os objetos que a transação enfileirou. O que falhar (ou passar de {@link #APAGADOS_NA_HORA}) continua
-     * em {@code foto_remocao} e a fila ({@link FotosManutencao#esvaziarFila}) repete com espera crescente até conseguir.
+     * Enfileira, na transação de quem chama, o objeto de cada mídia e já tenta apagá-lo depois do commit (rollback não apaga objeto).
+     * Quem conclui o item é a fila: o que ainda pode receber bytes só passa por ela depois do prazo da URL de envio.
+     */
+    private void remover(List<SessaoMidia> removidas) {
+        if (removidas.isEmpty()) {
+            return;
+        }
+        List<ObjetoDeFoto> objetos = new ArrayList<>();
+        for (SessaoMidia m : removidas) {
+            ObjetoDeFoto objeto = new ObjetoDeFoto(m.getConsultoriaId(), m.getId());
+            objetos.add(objeto);
+            if (m.podeReceberBytes()) {
+                remocoes.agendar(objeto, VideoCurto.depoisDoEnvio(Instant.now()));
+            } else {
+                remocoes.enfileirar(List.of(objeto));
+            }
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                apagarAgora(objetos);
+            }
+        });
+    }
+
+    /**
+     * Tenta já apagar no bucket os objetos enfileirados, sem concluir o item: a fila ({@link FotosManutencao#esvaziarFila}) apaga de
+     * novo, repete com espera crescente até conseguir e conclui. A falha não chega a quem chamou.
      */
     private void apagarAgora(List<ObjetoDeFoto> objetos) {
         ArmazenamentoDeFotos bucket = fotos.habilitado() ? armazenamento.getIfAvailable() : null;
@@ -340,7 +385,6 @@ public class SessaoMidiaService {
         for (ObjetoDeFoto objeto : objetos.stream().limit(APAGADOS_NA_HORA).toList()) {
             try {
                 ChaveDeFoto.deTreinoTodas(objeto.consultoriaId(), objeto.fotoId()).forEach(bucket::apagar);
-                naFilaDepoisDoCommit.executeWithoutResult(s -> remocoes.concluir(objeto));
             } catch (RuntimeException falha) {
                 LOG.warn("Remoção imediata de mídia do treino falhou ({}); a fila tenta de novo.", falha.getClass().getSimpleName());
             }
@@ -358,11 +402,38 @@ public class SessaoMidiaService {
         }
     }
 
-    /** Tira a linha que ainda não ficou pronta e manda apagar o objeto. Repetir é inofensivo. */
-    private void descartar(UUID consultoriaId, UUID midiaId) {
+    /** A mesma trava das reservas: apagar e terminar um envio não se atropelam. */
+    private void travarAluno(UUID alunoId) {
+        alunos.buscarParaAlterar(alunoId);
+    }
+
+    /** O objeto foi gravado para uma mídia que já saiu: agenda (pode haver outro envio em curso) e tenta apagar na hora. */
+    private void tirarDoBucket(UUID consultoriaId, UUID midiaId) {
+        ObjetoDeFoto objeto = new ObjetoDeFoto(consultoriaId, midiaId);
+        escrita.executeWithoutResult(s -> remocoes.agendar(objeto, VideoCurto.depoisDoEnvio(Instant.now())));
+        apagarAgora(List.of(objeto));
+    }
+
+    private List<SessaoMidia> naoApagadas(UUID sessaoId) {
+        return midias.findBySessaoConcluidaIdAndApagadaEmIsNullOrderByOrdemAscCriadoEmAsc(sessaoId);
+    }
+
+    /**
+     * Tira a linha que ainda está pendente (a apagada fica) e manda apagar o objeto. Pronta (outro envio do mesmo id terminou) não
+     * muda nada: o objeto é dela. Repetir é inofensivo.
+     */
+    private void descartar(UUID consultoriaId, UUID alunoId, UUID midiaId) {
         escrita.executeWithoutResult(s -> {
-            midias.findById(midiaId).filter(m -> !m.estaOk()).ifPresent(midias::delete);
-            remocoes.enfileirar(List.of(new ObjetoDeFoto(consultoriaId, midiaId)));
+            travarAluno(alunoId);
+            SessaoMidia m = midias.findById(midiaId).orElse(null);
+            if (m == null) {
+                remocoes.enfileirar(List.of(new ObjetoDeFoto(consultoriaId, midiaId)));
+            } else if (!m.estaOk()) {
+                if (!m.foiApagada()) {
+                    midias.delete(m);
+                }
+                remover(List.of(m));
+            }
         });
     }
 
@@ -378,8 +449,7 @@ public class SessaoMidiaService {
     }
 
     private void exigirDentroDoLimiteDoDia(UUID alunoId) {
-        // shortcut: só conta o que ainda existe (apagar remove a linha, sem coluna removida_em); subir e apagar em volta não bate no teto
-        // diário, só no de 4 por treino. Trocar por soft-delete se virar abuso.
+        // A apagada também conta: subir e apagar em volta não abre o teto diário.
         if (midias.countByAlunoIdAndCriadoEmAfter(alunoId, Instant.now().minus(JANELA_DO_DIA)) >= limites.porDia()) {
             throw SessaoMidiaException.limiteDoDia();
         }

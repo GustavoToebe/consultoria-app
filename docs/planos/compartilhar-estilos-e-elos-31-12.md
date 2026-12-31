@@ -22,8 +22,8 @@ do dia. Na segunda parte, o aluno escolhe como o próprio elo aparece.
 - [x] 1. Dados e regras: `dominio/estilosDoCartao`, `conquistasDoCartao`, `conteudoDoCartao`, `letreiro`, com teste — commit/run: —
 - [x] 2. Desenho dos seis estilos (`aluno/cartao/estilos`), Conquistas e Elo no Padrão, fontes dentro do PNG na web — commit/run: —
 - [x] 3. Tela Conquistas: painel do emblema e "Imagem da conquista" com as mesmas opções — commit/run: —
-- [ ] 4. "Mandou bem!" (`app/aluno/sessao/[uid]/concluido.tsx`): trocar `CompartilharCartao` por `CompartilharComEstilo` com `useConquistasDoTreino`; depende do lote do aluno na `main` — commit/run: —
-- [ ] 5. Ajuda, novidade, `docs/regras/app-aluno-e-dieta.md`, `docs/design-e-front.md` e as capturas para o Gustavo — commit/run: —
+- [x] 4. "Mandou bem!" (`app/aluno/sessao/[uid]/concluido.tsx`): trocar `CompartilharCartao` por `CompartilharComEstilo` com `useConquistasDoTreino`; "Copiar texto" e "Publicar na comunidade" no `e2e/compartilhar-estilos.spec.ts` — commit/run: —
+- [x] 5. Ajuda, novidade, `docs/regras/app-aluno-e-dieta.md`, `docs/design-e-front.md` e as capturas para o Gustavo — commit/run: —
 - [ ] 6. PR 2: "Estilo do elo" em Conquistas — commit/run: —
 
 ## Fora do escopo

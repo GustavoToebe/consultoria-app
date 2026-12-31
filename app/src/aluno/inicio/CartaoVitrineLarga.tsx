@@ -39,7 +39,7 @@ export function CartaoVitrineLarga({ itens: dados }: { itens: ItemDaVitrineDoAlu
             <MiniaturaDoItem item={item} carregar={baixarFotoDoItemDoAluno} tamanho={88} />
             <View style={estilos.textos}>
               <Texto variante="subtitulo" numberOfLines={2}>{item.nome}</Texto>
-              {comoMostrarItem(item.tipo, plataforma).preco ? <PrecoDoItem item={item} /> : item.descricao ? <Texto variante="suave" numberOfLines={2}>{item.descricao}</Texto> : null}
+              {comoMostrarItem(item.tipo, plataforma).preco ? <PrecoDoItem item={item} /> : item.descricao ? <Texto numberOfLines={2}>{item.descricao}</Texto> : null}
             </View>
           </View>
         ))}

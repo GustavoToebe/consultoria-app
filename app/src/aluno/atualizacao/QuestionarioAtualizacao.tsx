@@ -173,7 +173,7 @@ function Pergunta({ pergunta: p, valor, dataAtualizacao, resumo, erro, notaDoCad
   const imagem = p.imagemId ? <ImagemDaPergunta id={p.imagemId} descricao={`Imagem da pergunta: ${p.rotulo}`} /> : null;
   if (p.tipo === 'INFORMATIVO') {
     return <View style={estilos.pergunta}>
-      <Texto variante="secao" nivel={3}>{p.rotulo}</Texto>
+      <Texto variante="bloco" nivel={3}>{p.rotulo}</Texto>
       <TextoFormatado texto={p.texto} />
       {imagem}
     </View>;
@@ -182,6 +182,8 @@ function Pergunta({ pergunta: p, valor, dataAtualizacao, resumo, erro, notaDoCad
   if (!imagem) return controle;
   return <View style={estilos.pergunta}>{imagem}{controle}</View>;
 }
+
+const idDaAjuda = (id: string) => `ajuda-${id}`;
 
 function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carregarFotoDaEquipe, aoMudar }: {
   p: PerguntaAtualizacao; valor: RespostaAtualizacao; dataAtualizacao?: string | null; resumo?: Atualizacao['resumo'];
@@ -195,7 +197,11 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
   const ajuda = p.ajudaAutomatica === 'MEDIA_DIAS_TREINO' && aceitaAjudaAutomatica(p.tipo) && resumo?.mediaDiasPorSemana != null
     ? fraseDaMediaDeTreino(resumo.mediaDiasPorSemana, false)
     : p.ajuda;
-  const ajudaTexto = ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null;
+  // A ajuda é do treinador: no corpo e na cor principal (30/12), também nos campos de digitar, onde a do `Campo` é a do app.
+  const ajudaTexto = ajuda ? <Texto nativeID={idDaAjuda(p.id)}>{ajuda}</Texto> : null;
+  const ajudaForaDoCampo = ajuda && !erro ? { id: idDaAjuda(p.id), texto: ajuda } : undefined;
+  // Sempre no mesmo lugar da árvore: com erro só a frase some, o campo não é remontado (perderia o foco).
+  const comAjuda = (campo: ReactNode) => (ajuda ? <View style={estilos.pergunta}>{campo}{erro ? null : ajudaTexto}</View> : campo);
   // A mesma mensagem do `Campo` (ícone e texto), para todos os controles avisarem igual.
   const mensagemErro = erro ? <MensagemDeErro erro={erro} /> : null;
   if (p.tipo === 'DATA_AUTOMATICA') return <View style={estilos.pergunta}><Texto variante="rotulo" cor={cores.texto}>{p.rotulo}</Texto><Texto numerico>{dataParaTela(dataAtualizacao ?? null) || '—'}</Texto></View>;
@@ -203,18 +209,18 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
     <CampoFotos pergunta={p} valor={valor} carregarDaEquipe={carregarFotoDaEquipe} rotulo={aoMudar ? rotulo : p.rotulo} respondendo={!!aoMudar} />{mensagemErro}
   </View>;
   if (!TIPOS_DE_PERGUNTA.includes(p.tipo)) return <View style={estilos.pergunta}>
-    <Texto variante="rotulo" cor={cores.texto}>{p.rotulo}</Texto><Texto variante="pequeno">{aoMudar ? 'Atualize o app para responder esta pergunta.' : 'Atualize o app para ver esta resposta.'}</Texto>
+    <Texto variante="rotulo" cor={cores.texto}>{p.rotulo}</Texto><Texto>{aoMudar ? 'Atualize o app para responder esta pergunta.' : 'Atualize o app para ver esta resposta.'}</Texto>
   </View>;
   // O rascunho guarda só os ids dos itens; o nome vem da lista.
   if (!aoMudar) return <Leitura p={p} valor={p.tipo === 'ITENS_DO_PLANO' ? comNomesDaLista(valor, lista) : valor} ajuda={ajudaTexto} />;
   if (p.tipo === 'ITENS_DO_PLANO') return <CampoItensDoPlano p={p} valor={valor} lista={lista} rotulo={rotulo} ajuda={ajudaTexto} erro={erro} aoMudar={aoMudar} />;
   if (p.tipo === 'PESO') return <CampoNumerico rotulo={rotulo} valor={typeof valor === 'number' ? valor : null}
     aoMudar={aoMudar} ajuda={['Em kg, de 20 a 400, com uma casa decimal.', nota].filter(Boolean).join(' ')} erro={erro} />;
-  if (p.tipo === 'NUMERO') return <CampoNumerico rotulo={rotulo} valor={typeof valor === 'number' ? valor : null} aoMudar={aoMudar}
+  if (p.tipo === 'NUMERO') return comAjuda(<CampoNumerico rotulo={rotulo} valor={typeof valor === 'number' ? valor : null} aoMudar={aoMudar}
     sufixo={p.unidade} inteiro={(p.casas ?? 0) === 0} mascara={(t) => mascaraDeNumero(t, p.casas ?? 0, {
       // Altura: em metros e com teto abaixo de 10, os algarismos viram "1,75". Outra medida em metros digita a vírgula.
       emMetros: p.unidade === 'm' && typeof p.max === 'number' && p.max < 10, negativo: typeof p.min === 'number' && p.min < 0,
-    })} ajuda={[ajudaDoNumero(p), ajuda].filter(Boolean).join(' ')} erro={erro} />;
+    })} ajuda={ajudaDoNumero(p) || undefined} ajudaForaDoCampo={ajudaForaDoCampo} erro={erro} />);
   if (p.tipo === 'NOTA') {
     const { min: minimo, max: maximo } = escalaDaNota(p);
     return <View style={estilos.pergunta}>
@@ -280,7 +286,7 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
     return <View style={estilos.pergunta}>
       <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
       {ajudaTexto}
-      {nota ? <Texto variante="pequeno">{nota}</Texto> : null}
+      {nota ? <Texto>{nota}</Texto> : null}
       <CamposDeEndereco valor={atual} aoMudar={(e) => aoMudar(respostaDeEndereco(e))} erros={erro ? errosDoEndereco(atual) : undefined}
         naPergunta={{ obrigatoria: p.obrigatoria }} />
       {mensagemErro}
@@ -301,14 +307,14 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
   if (p.tipo === 'DATA') return <CampoDeData rotulo={rotulo} valor={valor} ajuda={ajuda ?? (p.somentePassado ? 'Hoje ou antes.' : undefined)} erro={erro} somentePassado={p.somentePassado === true} aoMudar={aoMudar} />;
   // Telefone e CPF só aceitam números e se formatam enquanto se digita ("(45) 99999-8888", "123.456.789-09"): o servidor aceita
   // exatamente essas formas. O telefone tem o país à esquerda (de fora: "+351 912345678").
-  if (p.tipo === 'TELEFONE') return <CampoDeTelefone rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
-    autoComplete="tel" erro={erro} ajuda={[ajuda ?? 'Brasil com DDD, ex.: (45) 99999-8888. De outro país, escolha a bandeira.', nota].filter(Boolean).join(' ')} />;
-  if (p.tipo === 'TEXTO' && p.destino === 'CPF') return <Campo rotulo={rotulo} valor={typeof valor === 'string' ? mascaraCpf(valor) : ''} aoMudar={(t) => aoMudar(mascaraCpf(t))}
-    keyboardType="number-pad" inputMode="numeric" maxLength={14} erro={erro} ajuda={[ajuda ?? 'Só números, ex.: 123.456.789-09.', nota].filter(Boolean).join(' ')} />;
-  if (p.tipo === 'EMAIL') return <Campo rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
-    keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" maxLength={L.emailTamanho} erro={erro} ajuda={ajuda} />;
-  return <Campo rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
-    linhas={p.tipo === 'TEXTO_LONGO' ? 5 : undefined} maxLength={tamanhoDoTexto(p)} erro={erro} ajuda={[ajuda, nota].filter(Boolean).join(' ') || undefined} />;
+  if (p.tipo === 'TELEFONE') return comAjuda(<CampoDeTelefone rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
+    autoComplete="tel" erro={erro} ajuda={[ajuda ? null : 'Brasil com DDD, ex.: (45) 99999-8888. De outro país, escolha a bandeira.', nota].filter(Boolean).join(' ') || undefined} ajudaForaDoCampo={ajudaForaDoCampo} />);
+  if (p.tipo === 'TEXTO' && p.destino === 'CPF') return comAjuda(<Campo rotulo={rotulo} valor={typeof valor === 'string' ? mascaraCpf(valor) : ''} aoMudar={(t) => aoMudar(mascaraCpf(t))}
+    keyboardType="number-pad" inputMode="numeric" maxLength={14} erro={erro} ajuda={[ajuda ? null : 'Só números, ex.: 123.456.789-09.', nota].filter(Boolean).join(' ') || undefined} ajudaForaDoCampo={ajudaForaDoCampo} />);
+  if (p.tipo === 'EMAIL') return comAjuda(<Campo rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
+    keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" maxLength={L.emailTamanho} erro={erro} ajudaForaDoCampo={ajudaForaDoCampo} />);
+  return comAjuda(<Campo rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
+    linhas={p.tipo === 'TEXTO_LONGO' ? 5 : undefined} maxLength={tamanhoDoTexto(p)} erro={erro} ajuda={nota ?? undefined} ajudaForaDoCampo={ajudaForaDoCampo} />);
 }
 
 /** Sim ou não, uma escolha e várias escolhas no formulário público de inscrição: as opções na cor da marca; a opcional desmarca ao tocar de novo. */
@@ -346,7 +352,7 @@ function Leitura({ p, valor, ajuda }: { p: PerguntaAtualizacao; valor: RespostaA
   else resposta = <Texto style={estilos.respostaLida}>{textoDaResposta(p, valor)}</Texto>;
   return <View style={estilos.pergunta}>
     <Texto variante="rotulo" cor={cores.texto} style={estilos.perguntaLida}>{p.rotulo}</Texto>
-    {p.tipo === 'ACEITE' ? <TextoFormatado texto={p.texto} variante="suave" /> : null}
+    {p.tipo === 'ACEITE' ? <TextoFormatado texto={p.texto} /> : null}
     {resposta}
     {ajuda}
   </View>;
@@ -397,7 +403,7 @@ function CampoDeData({ rotulo, valor, ajuda, erro, somentePassado, aoMudar }: {
       aoMudar(t.trim() === '' ? null : typeof iso === 'string' ? iso : t);
     }} />
     {/* Como no `Campo`: com erro, só o erro (a ajuda volta quando ele some). */}
-    {ajuda && !erro ? <Texto variante="pequeno">{ajuda}</Texto> : null}
+    {ajuda && !erro ? <Texto>{ajuda}</Texto> : null}
   </View>;
 }
 

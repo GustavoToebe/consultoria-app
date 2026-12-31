@@ -2,7 +2,7 @@
 //   node scripts/e2e-partes.mjs <parte> <total>      um filtro do `playwright test` por linha
 //   node scripts/e2e-partes.mjs --conferir <total>   falha se algum spec que o Playwright enxerga não cair em uma parte
 // Spec sem tempo medido entra com a mediana dos medidos: roda do mesmo jeito. Spec maior que uma parte inteira ganha
-// partes só dele, fatiadas por teste com o `--shard` do Playwright (o guarda de faixa vazia já vem em 4 arquivos).
+// partes só dele, fatiadas por teste com o `--shard` do Playwright (o guarda de faixa vazia já vem em 8 arquivos).
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -33,7 +33,7 @@ export function FolhaDoEmblema({ emblema, aoFechar }: { emblema: EmblemaDaApi | 
           <Texto style={estilos.centro}>{e.descricao}</Texto>
           <Texto variante="suave" style={estilos.centro}>{[NOME_DA_RARIDADE[e.raridade], e.xp > 0 ? textoDoXp(e.xp) : null].filter(Boolean).join(' · ')}</Texto>
           <Texto variante="suave" numerico style={estilos.centro}>{`Conquistado em ${dataParaTela(diaDaConquista(e)!)}`}</Texto>
-          {podeCompartilhar(e) ? null : <Texto variante="suave" style={estilos.centro}>Emblemas do diário são só seus: não vão para a imagem.</Texto>}
+          {podeCompartilhar(e) ? null : <Texto style={estilos.centro}>Emblemas do diário são só seus: não vão para a imagem.</Texto>}
         </View>
       </View>
     </Folha>
