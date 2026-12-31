@@ -67,3 +67,24 @@ test('aviso de plano do mesmo tipo no destino', () => {
   expect(confirmacaoDeMover('treino', plano('t', 'origem'), pasta('destino'), listas({ treino: [plano('o', 'destino')] }), HOJE).aviso)
     .toBe('A pasta de destino já tem treino. Os dois ficam nela, e o aluno vê o publicado por último.');
 });
+
+test('plano em uso indo para pasta sem fim: avisa que o aluno fica sem vigente, junto do aviso do mesmo tipo', () => {
+  const emUso = plano('t', 'origem', { versaoPublicada: 2, ativo: true });
+  const semFim = pasta('destino', { fim: null });
+  const aviso = 'É o plano em uso e a pasta de destino não tem fim: o aluno fica sem pasta vigente e sem atualização.';
+  expect(confirmacaoDeMover('treino', emUso, semFim, listas(), HOJE).aviso).toBe(aviso);
+  expect(confirmacaoDeMover('treino', emUso, semFim, listas({ treino: [plano('outro', 'destino')] }), HOJE).aviso)
+    .toMatch(new RegExp(`^${aviso} A pasta de destino já tem treino\\.`));
+  // Sem ser o que define a vigente (rascunho, ou dieta com treino em uso), não há o que avisar.
+  expect(confirmacaoDeMover('treino', plano('t', 'origem'), semFim, listas(), HOJE).aviso).toBeNull();
+  expect(confirmacaoDeMover('dieta', emUso, semFim, listas({ treino: [plano('x', 'origem', { ativo: true })] }), HOJE).aviso).toBeNull();
+});
+
+test('destino com publicado do mesmo tipo: não promete que o aluno vê o plano movido', () => {
+  const movido = plano('t', 'origem', { versaoPublicada: 2 });
+  const l = listas({ treino: [plano('outro', 'destino', { versaoPublicada: 1 })] });
+  expect(confirmacaoDeMover('treino', movido, pasta('destino'), l, HOJE).mensagem)
+    .toBe('O período passa de 16/11 a 30/11 para 01/12 a 31/12. O período que ele vê só muda quando você publicar de novo.');
+  expect(confirmacaoDeMover('treino', movido, pasta('destino', { inicio: '2026-11-16', fim: '2026-11-30' }), l, HOJE).mensagem)
+    .toBe('O período continua 16/11 a 30/11.');
+});

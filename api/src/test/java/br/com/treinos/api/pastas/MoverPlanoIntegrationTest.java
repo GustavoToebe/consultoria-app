@@ -14,6 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +72,17 @@ class MoverPlanoIntegrationTest extends AbstractIntegrationTest {
 
     private JsonNode mover(String tipo, JsonNode plano, String para, JsonNode login, int esperado) throws Exception {
         return api.post("/planos-" + tipo + "/" + plano.path("id").asString() + "/mover", login,
-                Map.of("pastaId", para, "versao", plano.path("versao").asLong()), esperado);
+                corpo(para, plano.path("versao").asLong()), esperado);
+    }
+
+    /** O pedido como a tela o monta: o período é o que a pasta tem agora. */
+    private Map<String, Object> corpo(String para, long versao) {
+        Map<String, Object> corpo = new HashMap<>(Map.of("pastaId", para, "versao", versao));
+        banco.query("select inicio, fim from pasta_plano where id = ?::uuid", linha -> {
+            corpo.put("inicio", linha.getString(1));
+            corpo.put("fim", linha.getString(2));
+        }, para);
+        return corpo;
     }
 
     private JsonNode mover(String tipo, JsonNode plano, String para, int esperado) throws Exception {
@@ -92,6 +103,16 @@ class MoverPlanoIntegrationTest extends AbstractIntegrationTest {
             banco.update("insert into perfil_permissao(perfil_id, codigo) select perfil_id, ? from usuario where id = ?::uuid",
                     codigo, usuario);
         }
+    }
+
+    @Test
+    void destinoQueMudouDePeriodoDepoisDaConfirmacaoDa409() throws Exception {
+        JsonNode p = plano("treino", origem, treino.conteudo());
+        var mostrado = corpo(destino, p.path("versao").asLong());
+        banco.update("update pasta_plano set fim = fim + 1 where id = ?::uuid", destino);
+        assertThat(api.post("/planos-treino/" + p.path("id").asString() + "/mover", treinador, mostrado, 409)
+                .path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        assertThat(linha("plano_treino", p).get("pasta_id")).hasToString(origem);
     }
 
     @Test

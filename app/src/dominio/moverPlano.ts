@@ -37,18 +37,26 @@ const MESMO_TIPO: Record<TipoPlano, string> = {
   mobilidade: 'A pasta de destino já tem mobilidade. As duas ficam nela, e o aluno vê a publicada por último.',
 };
 
-/** O que o painel de confirmação diz antes de mover. `aviso`: o destino já tem plano do mesmo tipo. */
+/** O que o painel de confirmação diz antes de mover. `aviso`: o aluno fica sem vigente, ou o destino já tem plano do mesmo tipo. */
 export function confirmacaoDeMover(tipo: TipoPlano, plano: PlanoResumo, destino: PastaResumo, listas: ListasDePlanos, hoje: string): { mensagem: string; aviso: string | null } {
   const de = periodoCurto(plano, hoje) ?? 'sem período';
   const para = periodoCurto(destino, hoje) ?? 'sem período';
   const muda = plano.inicio !== destino.inicio || plano.fim !== destino.fim;
   const frases = [muda ? `O período passa de ${de} para ${para}.` : plano.inicio || plano.fim ? `O período continua ${de}.` : 'O plano continua sem período.'];
+  // Com outro plano do mesmo tipo já publicado no destino, o aluno vê um só: não se promete que é este.
+  const temPublicado = !!listas[tipo]?.some((p) => p.pastaId === destino.id && p.versaoPublicada > 0);
   if (plano.versaoPublicada > 0) {
-    frases.push(`O aluno passa a ver o plano na pasta nova${muda ? '; o período que ele vê só muda quando você publicar de novo' : ''}.`);
+    const periodoDoAluno = 'o período que ele vê só muda quando você publicar de novo';
+    if (!temPublicado) frases.push(`O aluno passa a ver o plano na pasta nova${muda ? `; ${periodoDoAluno}` : ''}.`);
+    else if (muda) frases.push(`${periodoDoAluno[0].toUpperCase()}${periodoDoAluno.slice(1)}.`);
   }
   // A regra da API (`PastaVigente`): a pasta do treino em uso ou, sem ele, a da dieta em uso, desde que tenha fim.
-  const defineAVigente = plano.ativo && !!destino.fim
+  const decideAVigente = plano.ativo
     && (tipo === 'treino' || (tipo === 'dieta' && listas.treino !== null && !listas.treino.some((p) => p.ativo)));
-  if (defineAVigente) frases.push('É o plano em uso: a pasta de destino passa a ser a vigente.');
-  return { mensagem: frases.join(' '), aviso: temNaPasta(listas[tipo], destino.id) ? MESMO_TIPO[tipo] : null };
+  if (decideAVigente && destino.fim) frases.push('É o plano em uso: a pasta de destino passa a ser a vigente.');
+  const avisos = [
+    decideAVigente && !destino.fim ? 'É o plano em uso e a pasta de destino não tem fim: o aluno fica sem pasta vigente e sem atualização.' : '',
+    temNaPasta(listas[tipo], destino.id) ? MESMO_TIPO[tipo] : '',
+  ].filter(Boolean).join(' ');
+  return { mensagem: frases.join(' '), aviso: avisos || null };
 }

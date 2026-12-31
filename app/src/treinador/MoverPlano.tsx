@@ -37,7 +37,7 @@ export function MoverPlano({ tipo, plano, origem, pastas, vigenteId, listas, hoj
     if (!destino) return;
     setEnviando(true);
     setErro(null);
-    moverPlano(tipo, plano.id, destino.id, plano.versao).then(
+    moverPlano(tipo, plano.id, destino, plano.versao).then(
       (r) => aoMover(destino, r.origemVazia),
       (e: unknown) => {
         setEnviando(false);

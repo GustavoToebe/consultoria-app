@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
+import { ErroApi } from '../api/cliente';
 import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
 import type { Atualizacao, PastaResumo, PlanoResumo, Receita, TipoPlano } from '../api/tipos';
 import { atualizacaoDaPasta, caminhoAtualizacaoTreinador, envioAntesDeMudarAsDatas, statusAtualizacaoTreinador } from '../dominio/atualizacao';
@@ -404,7 +405,11 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
         mensagem={ficouVazia ? `Quer excluir a ${tituloDaFolhaDaPasta(ficouVazia, hoje).replace(/^Pasta/, 'pasta')} (“${ficouVazia.titulo}”)? Ela sai da lista. Os registros do aluno são preservados.` : ''}
         aoCancelar={() => setFicouVazia(null)} aoConfirmar={() => {
           if (!ficouVazia) return; const id = ficouVazia.id; setFicouVazia(null);
-          excluirPasta(id, true).then(() => { setAbertaId(null); aoSalvar(); }, (e: unknown) => avisar(textoDoErro(e), 'perigo'));
+          excluirPasta(id, true).then(() => { setAbertaId(null); aoSalvar(); }, (e: unknown) => {
+            avisar(textoDoErro(e), 'perigo');
+            // Entrou um plano nesse meio tempo: a tela busca de novo para mostrá-lo.
+            if (e instanceof ErroApi && e.codigo === 'PASTA_COM_PLANOS') aoPublicar();
+          });
         }} />
       <PainelConfirmacao visivel={!!excluir} titulo={`Excluir pasta “${excluir?.titulo ?? ''}”?`} mensagem="A pasta e seus planos saem da lista. Os planos deixam de estar ativos; versões publicadas e registros dos alunos são preservados." rotuloConfirmar="Excluir pasta e planos" perigo aoCancelar={() => setExcluir(null)} aoConfirmar={() => {
         if (!excluir) return; const id = excluir.id; setExcluir(null);

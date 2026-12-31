@@ -112,9 +112,10 @@ public final class PastaDtos {
 
     /**
      * Mover um plano para outra pasta aberta do mesmo aluno. {@code versao} é o lock otimista do plano que a tela leu (outra
-     * aba que salvou, publicou ou já moveu = 409 {@code CONFLITO_EDICAO}).
+     * aba que salvou, publicou ou já moveu = 409 {@code CONFLITO_EDICAO}). {@code inicio} e {@code fim} são o período do destino
+     * que a confirmação mostrou (nulos = sem data); se a pasta mudou, também é 409.
      */
-    public record MoverPlanoRequest(@NotNull UUID pastaId, @NotNull Long versao) {
+    public record MoverPlanoRequest(@NotNull UUID pastaId, @NotNull Long versao, LocalDate inicio, LocalDate fim) {
     }
 
     /** {@code origemVazia}: a pasta de onde o plano saiu ficou sem plano de nenhum tipo (a tela oferece excluí-la). */

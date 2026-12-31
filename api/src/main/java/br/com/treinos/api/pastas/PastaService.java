@@ -342,6 +342,8 @@ public class PastaService {
      * que libera.
      */
     private <P extends PlanoBase> MoverPlanoResposta moverPlano(PlanoRepositorio<P> planos, UUID planoId, MoverPlanoRequest r) {
+        // A pasta é travada antes do plano, na mesma ordem de publicar e renovar (ao contrário daria deadlock).
+        var travada = pastas.travarParaAtualizacao(r.pastaId());
         P plano = planos.travarParaLiberar(planoId).filter(p -> !p.isArquivado() && p.getAlunoId() != null)
                 .orElseThrow(() -> new NaoEncontradoException("Plano não encontrado."));
         exigirAlunoParaGravar(plano.getAlunoId());
@@ -349,7 +351,7 @@ public class PastaService {
             throw new ConflictException("Outra pessoa ou aba alterou este plano. Recarregue para ver a versão atual.",
                     "CONFLITO_EDICAO");
         }
-        PastaPlano destino = pastas.travarParaAtualizacao(r.pastaId())
+        PastaPlano destino = travada
                 .filter(p -> !p.isArquivado() && p.getAlunoId().equals(plano.getAlunoId()))
                 .orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."));
         UUID origem = plano.getPastaId();
@@ -359,6 +361,9 @@ public class PastaService {
         if (destino.getConcluidaEm() != null) {
             throw new ConflictException("A pasta de destino foi finalizada. Reabra a pasta ou escolha outra.",
                     "PASTA_JA_FINALIZADA");
+        }
+        if (!Objects.equals(destino.getInicio(), r.inicio()) || !Objects.equals(destino.getFim(), r.fim())) {
+            throw new ConflictException("O período da pasta de destino mudou. Confira de novo antes de mover.", "CONFLITO_EDICAO");
         }
         if (plano.isAgendado()) {
             throw new ConflictException("Este plano tem liberação agendada para " + plano.getLiberarEm().format(DIA)

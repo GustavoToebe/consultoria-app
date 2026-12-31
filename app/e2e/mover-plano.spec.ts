@@ -37,7 +37,7 @@ const TREINO_DESTINO = plano('b0000000-0000-4000-8000-000000000003', 'Treino de 
 
 const PERMISSOES = [...PERMISSOES_TREINADOR, 'PASTA_ALTERAR', 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'];
 
-async function abrir(page: Page, opcoes: { pastas?: PastaResumo[]; planos?: PlanoDaPastaFalsa[]; permissoes?: string[]; recusa?: ReturnType<typeof erroApi>; vigente?: PastaResumo } = {}) {
+async function abrir(page: Page, opcoes: { pastas?: PastaResumo[]; planos?: PlanoDaPastaFalsa[]; permissoes?: string[]; recusa?: ReturnType<typeof erroApi>; vigente?: PastaResumo; exclusao?: ReturnType<typeof erroApi> } = {}) {
   const pastas = opcoes.pastas ?? [ORIGEM, DESTINO, FINALIZADA];
   const planos = (opcoes.planos ?? [{ tipo: 'treino', plano: TREINO }, { tipo: 'treino', plano: TREINO_DESTINO }, { tipo: 'dieta', plano: DIETA_DESTINO }])
     .map((p) => ({ ...p, plano: { ...p.plano } }));
@@ -58,7 +58,7 @@ async function abrir(page: Page, opcoes: { pastas?: PastaResumo[]; planos?: Plan
       movido.plano = { ...movido.plano, pastaId: destino.id, inicio: destino.inicio, fim: destino.fim, versao: movido.plano.versao + 1 };
       return json(route, { plano: movido.plano, origemVazia: !planos.some((p) => p.plano.pastaId === ORIGEM_ID) });
     },
-    [`DELETE /pastas/${ORIGEM_ID}`]: { status: 204 },
+    [`DELETE /pastas/${ORIGEM_ID}`]: opcoes.exclusao ?? { status: 204 },
   });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${ORIGEM_ID}`);
   const folha = page.getByRole('dialog', { name: 'Pasta de 16/11 a 30/11' });
@@ -100,7 +100,7 @@ for (const largura of [390, 1366]) {
       await painel.getByRole('button', { name: 'Mover', exact: true }).click();
       const vazia = page.getByRole('alertdialog', { name: 'A pasta ficou sem plano' });
       await expect(vazia).toBeVisible();
-      expect(pedidos.find((p) => p.caminho.endsWith('/mover'))?.corpo).toEqual({ pastaId: DESTINO_ID, versao: 4 });
+      expect(pedidos.find((p) => p.caminho.endsWith('/mover'))?.corpo).toEqual({ pastaId: DESTINO_ID, versao: 4, inicio: DESTINO.inicio, fim: DESTINO.fim });
       expect(pedidos.filter((p) => p.metodo === 'DELETE')).toHaveLength(0);
       await page.screenshot({ path: captura(`mover-pasta-vazia-${largura}.png`) });
       await vazia.getByRole('button', { name: 'Excluir pasta' }).click();
@@ -129,6 +129,23 @@ for (const largura of [390, 1366]) {
       await page.getByRole('alertdialog').getByRole('button', { name: 'Mover', exact: true }).click();
       await expect.poll(() => lidas(`/${ALUNO_ID}/pastas`)).toBeGreaterThan(antes[0]);
       await expect.poll(() => lidas('/pastas/vigente')).toBeGreaterThan(antes[1]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('entrou plano na origem antes de excluir: avisa e busca de novo', async ({ page }) => {
+      const mensagem = 'A pasta tem plano.';
+      const { pedidos, errosDaPagina } = await abrir(page, { exclusao: erroApi(409, mensagem, 'PASTA_COM_PLANOS') });
+      const mover = await abrirMover(page);
+      await mover.getByRole('radio', { name: new RegExp(NOME_COMPRIDO) }).click();
+      await mover.getByRole('button', { name: 'Mover plano' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Mover', exact: true }).click();
+      const vazia = page.getByRole('alertdialog', { name: 'A pasta ficou sem plano' });
+      await expect(vazia).toBeVisible();
+      const listas = () => pedidos.filter((p) => p.metodo === 'GET' && p.caminho.endsWith('/planos-treino')).length;
+      const antes = listas();
+      await vazia.getByRole('button', { name: 'Excluir pasta' }).click();
+      await expect(page.getByText(mensagem)).toBeVisible();
+      await expect.poll(listas).toBeGreaterThan(antes);
       expect(errosDaPagina).toEqual([]);
     });
 
