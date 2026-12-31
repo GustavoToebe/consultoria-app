@@ -8,6 +8,7 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { useAnunciarErro, MensagemDeErro } from './Campo';
 import { coresDoDesabilitado } from './desabilitado';
+import './focoDoTeclado';
 import { coresDaSelecao, coresDoSegmento } from './selecao';
 import { Texto } from './Texto';
 
@@ -74,7 +75,7 @@ export function Escolha<T extends string | number | null>({ opcoes, valor, aoMud
   const iguais = segmento && !!segmentosIguais;
   const semEscolha = !opcoes.some((o) => o.valor === valor);
   return (
-    <View ref={grupo} style={[estilos.campo, erro ? { borderWidth: 1, borderColor: cores.perigo, borderRadius: RAIO, padding: espaco(1) } : null]} aria-invalid={!!erro}>
+    <View ref={grupo} style={[estilos.campo, erro ? { borderWidth: 1, borderColor: cores.perigo, borderRadius: RAIO, padding: espaco(1) } : null]} aria-invalid={!!erro} {...({ dataSet: { escolha: 'sim' } } as object)}>
       {rotulo ? <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto> : null}
       <ToggleGroup type="single" role="radiogroup" accessibilityRole="radiogroup" value={String(opcoes.findIndex((o) => o.valor === valor))} onValueChange={(v) => { if (v === undefined || v === '') { if (limpavel) aoMudar(null as T); return; } const opcao = opcoes[Number(v)]; if (opcao) aoMudar(opcao.valor); }} style={[estilos.linha, compacta && estilos.linhaCompacta, segmento && [estilos.trilha, distribuida && { alignSelf: 'stretch' }, distribuida === 'larguraToda' && { width: '100%' }, largura === undefined ? null : { width: largura }, iguais && estilos.trilhaIgual, { backgroundColor: cores.superficie2, borderColor: semEscolha ? cores.bordaCampo : cores.divisor }]]} accessibilityLabel={rotulo ?? descricao} accessibilityHint={erro ?? undefined}>
         {opcoes.map((o, indice) => {

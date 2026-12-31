@@ -1,8 +1,8 @@
 import type { Categoria, ContaFinanceira, Contas, ItemDoExtrato, LancamentoResponse } from '../api/financeiroTipos';
 import {
-  categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, criadosComAtraso, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
+  categoriaJaUsada, categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, criadosComAtraso, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
   errosDaTransferencia, errosDoLancamento, mexeNasProximas, origensParaEscolher, pedidoDoEnvio, podeFicarAPagar, repeticaoParaTela, saldoInicial,
-  situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
+  situacaoParaTela, textoDoUso, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
 } from './movimentacoes';
 
 const HOJE = '2026-12-29';
@@ -41,6 +41,19 @@ describe('movimentações', () => {
     expect(categoriasDoTipo('ENTRADA', todas).map((c) => c.id)).toEqual(['r']);
     expect(categoriasDoTipo('SAIDA', todas).map((c) => c.id)).toEqual(['d', 't']);
     expect(categoriasDoTipo('SAIDA', todas, 'v').map((c) => c.id)).toEqual(['d', 't', 'v']);
+  });
+
+  it('uso da categoria: zerada ou fora da lista já usada é 0; só a nunca usada diz isso', () => {
+    const uso = { de: '2026-12-01', ate: HOJE, categorias: [
+      { categoriaId: 'a', quantidade: 12, valorCentavos: 125_000 }, { categoriaId: 'b', quantidade: 1, valorCentavos: 987_654_321 }, { categoriaId: 'c', quantidade: 0, valorCentavos: 0 },
+    ] };
+    const texto = (id: string, usada = false) => textoDoUso({ id, usada }, uso).replace(/\u00a0/g, ' ');
+    expect(texto('a')).toBe('12 lançamentos · R$ 1.250,00 este mês');
+    expect(texto('b')).toBe('1 lançamento · R$ 9.876.543,21 este mês');
+    expect(texto('c')).toBe('0 lançamentos · R$ 0,00 este mês');
+    expect(texto('fora', true)).toBe('0 lançamentos · R$ 0,00 este mês');
+    expect(texto('fora')).toBe('Ainda não usada');
+    expect([categoriaJaUsada({ id: 'c', usada: false }, uso), categoriaJaUsada({ id: 'fora', usada: true }, undefined), categoriaJaUsada({ id: 'fora', usada: false }, uso)]).toEqual([true, true, false]);
   });
 
   it('confere o lançamento antes de enviar', () => {

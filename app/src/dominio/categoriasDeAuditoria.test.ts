@@ -45,7 +45,7 @@ describe('categorias da auditoria', () => {
     // +1 em Alunos: a profissão preenchida pelas respostas (`ALUNO_PROFISSOES_PREENCHIDAS`, 28/12).
     // +8 em Financeiro: contas, transferências e categorias das Movimentações (29/12).
     // +1 em Planos: o plano movido para outra pasta (`PLANO_MOVIDO`).
-    expect(tamanhos).toEqual({ ALUNOS: 110, PLANOS: 36, FINANCEIRO: 72, EQUIPE: 12 });
+    expect(tamanhos).toEqual({ ALUNOS: 110, PLANOS: 36, FINANCEIRO: 73, EQUIPE: 12 });
     for (const n of Object.values(tamanhos)) expect(n).toBeLessThanOrEqual(150);
     expect(ACOES_DE_LOGIN.length).toBeLessThanOrEqual(50);
   });
