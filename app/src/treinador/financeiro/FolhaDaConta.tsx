@@ -1,8 +1,9 @@
+import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, useWindowDimensions, View, StyleSheet, type TextInput } from 'react-native';
 
 import type { ContaFinanceira, ContaRequest, ModalidadeDaConta, TipoDeConta } from '../../api/financeiroTipos';
-import { alterarConta, criarConta } from '../../api/rotas';
+import { alterarConta, buscarFormasDeRecebimento, criarConta } from '../../api/rotas';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { DATA_DA_LISTA_DE_BANCOS } from '../../dominio/bancos';
@@ -25,10 +26,13 @@ import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, focarPrimeiroComErro, separarErros } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
 import { ComRotulo } from './CampoDaConta';
 import { avisoDeConflito, CampoMoeda, ehConflito } from './comum';
+import { LinkNaFrase } from './LinkNaFrase';
 import { SeloDoBanco } from './SeloDoBanco';
 
 const TIPOS = (Object.keys(ROTULO_DO_TIPO_DE_CONTA) as TipoDeConta[]).map((valor) => ({ valor, rotulo: ROTULO_DO_TIPO_DE_CONTA[valor] }));
@@ -42,11 +46,13 @@ const NA_TELA = ['nome', 'saldoInicialCentavos', 'dataInicial', 'bancoCodigo', '
  * os dados para copiar. Na edição a folha só sabe o que há guardado (a API não manda os dados na lista): em branco mantém. O mesmo
  * conteúdo reenviado leva o mesmo `pedidoId`, então repetir depois de uma queda não cria outra conta.
  */
-export function FolhaDaConta({ conta, aoMudar, aoFechar }: {
+export function FolhaDaConta({ conta, aoMudar, aoFechar, comAtalho }: {
   conta: ContaFinanceira | null;
   /** Algo mudou no servidor; com `salva`, a conta criada ou alterada. */
   aoMudar: (salva?: ContaFinanceira) => void;
   aoFechar: () => void;
+  /** Só quando não há outra folha embaixo: sair para Recebimento descartaria o que se digitou nela. */
+  comAtalho?: boolean;
 }) {
   const { avisar } = useAviso();
   const [nome, setNome] = useState(conta?.nome ?? '');
@@ -89,7 +95,13 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: {
   const daApi = erro ? separarErros(erro, NA_TELA) : { campos: {} as Record<string, string>, geral: null };
   const erros: Record<string, string | undefined> = { ...(tentou ? locais : null), ...daApi.campos };
   const comErroNosDados = Object.keys(erros).some((c) => c.startsWith('dados.'));
-  const { fechar, aviso } = useFecharComAviso(true, mexeu, aoFechar);
+  // "Alterar em Recebimento" sai pelo mesmo caminho do X (pergunta antes, se há algo digitado) e só então troca de aba.
+  const irAoRecebimento = useRef(false);
+  const { fechar, aviso } = useFecharComAviso(true, mexeu, () => {
+    aoFechar();
+    if (irAoRecebimento.current) depoisDeFecharAsFolhas(() => router.push({ pathname: '/treinador/financeiro', params: { aba: 'recebimento' } }));
+  });
+  const sair = (paraRecebimento: boolean) => { irAoRecebimento.current = paraRecebimento; fechar(); };
 
   const irAoErro = (campos: Record<string, string>) => {
     focarPrimeiroComErro(campos, refs);
@@ -142,7 +154,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: {
   const trocouSoOBanco = !!guardado && banco !== (conta?.bancoCodigo ?? '') && ((guardado.temAgencia && !dados.agencia.trim()) || (!!guardado.finalDaConta && !dados.numero.trim()));
 
   return (
-    <Folha visivel titulo={conta ? 'Editar conta' : 'Nova conta'} aoFechar={fechar}
+    <Folha visivel titulo={conta ? 'Editar conta' : 'Nova conta'} aoFechar={() => sair(false)}
       faixa={<Escolha rotulo="Tipo" opcoes={TIPOS} valor={tipo} aoMudar={ao(trocarTipo)} segmentosIguais />}
       statusDoRodape={daApi.geral ? (
         <MensagemErro erro={erro} texto={codigoApi(erro) === 'PAGAMENTOS_CIFRA_INDISPONIVEL'
@@ -150,7 +162,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: {
       ) : null}
       rodape={(
         <>
-          <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} desabilitado={enviando} />
+          <Botao rotulo="Cancelar" tipo="secundario" aoTocar={() => sair(false)} desabilitado={enviando} />
           <Botao rotulo={conta ? 'Salvar conta' : 'Criar conta'} aoTocar={salvar} carregando={enviando} />
         </>
       )}>
@@ -174,7 +186,8 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: {
       {comBanco ? (
         <SecaoRecolhivel titulo="Dados para receber (opcional)" aberta={vendoDados || comErroNosDados} aoMudar={setVendoDados}>
           <View style={estilos.dados}>
-            <Texto variante="suave">Para copiar e mandar a quem vai pagar. Nunca pedimos senha. A chave Pix fica em Recebimento.</Texto>
+            <Texto variante="suave">Para copiar e mandar a quem vai pagar. Nunca pedimos senha.</Texto>
+            <ChavePixDaConsultoria aoIr={comAtalho ? () => sair(true) : undefined} />
             <Campo ref={refTitular} rotulo="Titular" valor={dados.titular} aoMudar={aoDado('titular')} maxLength={LIMITES_DOS_DADOS.titular} autoComplete="off" autoCapitalize="words"
               erro={erros['dados.titular']} ajuda={ajudaDe(guardado?.temTitular)} />
             <CamposEmLinha minimo={210}>
@@ -193,6 +206,19 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar }: {
       ) : null}
       {aviso}
     </Folha>
+  );
+}
+
+/** A chave Pix é uma só por consultoria: aqui só se vê, mascarada como a API manda. Sem resposta, fica dito onde ela mora. */
+function ChavePixDaConsultoria({ aoIr }: { aoIr?: () => void }) {
+  const { dados } = useCarregar('chave-pix-na-conta', () => buscarFormasDeRecebimento());
+  if (!dados) return <Texto variante="pequeno">A chave Pix fica em Recebimento.</Texto>;
+  const chave = dados.pixConfig?.chaveMascarada;
+  return (
+    <Texto variante="pequeno">
+      {chave ? `Chave Pix: ${chave}` : 'Nenhuma chave Pix cadastrada'}
+      {aoIr ? <>{'. '}<LinkNaFrase texto={'Alterar em\u00a0Recebimento'} rotulo="Alterar em Recebimento" href="/treinador/financeiro?aba=recebimento" aoAbrir={aoIr} /></> : ', em Recebimento.'}
+    </Texto>
   );
 }
 
