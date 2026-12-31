@@ -18,6 +18,7 @@ on:
       - 'app/**'
       - '!app/**/*.md'
       - 'scripts/testes-afetados.mjs'
+      - 'deploy-local/Caddyfile' # a CSP que o servidor dos testes manda
       - '.github/workflows/e2e.yml'
       - '.github/workflows/e2e-suite.yml'
   workflow_dispatch:
