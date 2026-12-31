@@ -15,6 +15,7 @@ import { textoDoErroDoCartao } from '../../../../aluno/cartao/erroDoCartao';
 import { pngDoCartao } from '../../../../aluno/cartao/exportarCartao';
 import { fotoDoCartao } from '../../../../aluno/cartao/fotoDoCartao';
 import { useFotoNoCartao } from '../../../../aluno/cartao/useFotoNoCartao';
+import { MidiasEnviadas } from '../../../../aluno/salvar/MidiasEnviadas';
 import { EmojiDaComemoracao } from '../../../../aluno/comemoracao/EmojiDaComemoracao';
 import { Celebracao } from '../../../../aluno/conquistas/Celebracao';
 import { TelaDoAluno } from '../../../../aluno/TelaDoAluno';
@@ -120,11 +121,15 @@ export default function TreinoConcluido() {
   const sessaoId = conclusao?.concluida ? conclusao.id ?? null : null;
   const fotosLocais = sessaoId ? aluno.midias.filter((m) => m.sessaoConcluidaId === sessaoId && m.tipo === 'FOTO') : [];
   const temFoto = !!sessaoId && (fotosLocais.length > 0 || (conclusao?.midias ?? 0) > 0);
-  // Lida uma vez por treino (a fila apaga o arquivo do aparelho depois do envio): a tela guarda o data URI.
-  const foto = useCarregar(temFoto ? `${sessaoId}|${fotosLocais.length}|${conclusao?.midias ?? 0}` : null, () =>
-    fotoDoCartao({ sessaoId: sessaoId!, locais: fotosLocais, noServidor: (conclusao?.midias ?? 0) > 0, online: aluno.online }),
-  );
-  const fotoNoCartao = useFotoNoCartao(foto.dados ?? null);
+  // Lida uma vez por treino (a fila apaga o arquivo do aparelho depois do envio): a tela guarda o data URI. `apagadas`
+  // marca a leitura: a foto que o aluno acabou de apagar não pode seguir no cartão enquanto a outra não chega.
+  const [apagadas, setApagadas] = useState(0);
+  const foto = useCarregar(temFoto ? `${sessaoId}|${fotosLocais.length}|${conclusao?.midias ?? 0}|${apagadas}` : null, async () => ({
+    vez: apagadas,
+    uri: await fotoDoCartao({ sessaoId: sessaoId!, locais: fotosLocais, noServidor: (conclusao?.midias ?? 0) > 0, online: aluno.online }),
+  }));
+  const fotoNoCartao = useFotoNoCartao(temFoto && foto.dados?.vez === apagadas ? foto.dados.uri : null);
+  const temEnviada = !!sessaoId && ((conclusao?.midias ?? 0) > 0 || aluno.midias.some((m) => m.sessaoConcluidaId === sessaoId && m.estado === 'enviada'));
 
   if (!dia.carregado) {
     return (
@@ -264,6 +269,7 @@ export default function TreinoConcluido() {
       </View>
     </Cartao>
   ) : null;
+  const enviadas = temEnviada ? <MidiasEnviadas key={sessaoId} sessaoId={sessaoId!} noServidor={conclusao.midias ?? 0} aoApagar={() => setApagadas((n) => n + 1)} /> : null;
   const compartilhar = (
     <CompartilharCartao
       svg={svg}
@@ -304,6 +310,7 @@ export default function TreinoConcluido() {
               {comemoracao}
               {conquistas}
               {blocoDosRecordes}
+              {enviadas}
             </View>
             <View style={estilos.colunaDoCartao}>{compartilhar}</View>
           </>
@@ -312,6 +319,7 @@ export default function TreinoConcluido() {
             {comemoracao}
             {conquistas}
             {blocoDosRecordes}
+            {enviadas}
             {compartilhar}
           </>
         )}

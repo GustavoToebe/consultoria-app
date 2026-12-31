@@ -97,3 +97,25 @@ export function destinoDaFalha(f: { status: number | null; semConexao?: boolean;
   if (f.status === 401 || f.status === 408 || f.status === 429 || f.status >= 500) return { tipo: 'repetir' };
   return { tipo: 'falhou', motivo: MOTIVO_RECUSADA };
 }
+
+/** O que dizer no lugar da mídia que o servidor já não tem (404): o aluno pode apagar com a tela do treinador aberta. */
+export const FOTO_INDISPONIVEL = 'Foto indisponível';
+/** Na miniatura pequena (até 72 px) a frase quebra no meio da palavra. */
+export const SEM_FOTO = 'Sem foto';
+export const VIDEO_INDISPONIVEL = 'Este vídeo não está mais disponível.';
+
+/**
+ * O que o aluno pode apagar do treino salvo: o que o servidor lista, na ordem, menos o que a fila do aparelho ainda não
+ * fechou (esse segue com a fila: um envio cuja resposta se perdeu recriaria o que acabou de ser apagado).
+ */
+export function midiasEnviadas<T extends { id: string; tipo: TipoDeMidia; ordem: number }>(
+  doServidor: readonly T[],
+  fila: readonly Pick<MidiaPendente, 'id' | 'estado'>[],
+): (T & { nome: string })[] {
+  const naFila = new Set(fila.filter((m) => m.estado !== 'enviada').map((m) => m.id));
+  let fotos = 0;
+  return doServidor
+    .filter((m) => !naFila.has(m.id))
+    .sort((a, b) => a.ordem - b.ordem)
+    .map((m) => ({ ...m, nome: m.tipo === 'FOTO' ? `Foto ${++fotos}` : 'Vídeo' }));
+}

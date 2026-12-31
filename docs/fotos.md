@@ -34,8 +34,9 @@ consultorias/<consultoriaId>/treino/<midiaId>.mp4   (vídeo, mp4 ou mov)
   o objeto (tamanho e assinatura `ftyp`). Pendente há mais de 1 h sai do banco e o objeto vai para a fila (`SessaoMidiaManutencao`).
   A leitura é por endereço de 5 min pedido só no toque (`…/link`), sem token nem cookie da API.
 - **Metadados do vídeo (ex.: localização) não são limpos no servidor**: risco aceito (D6).
-- **Remoção:** apagar a mídia, a sessão ou o aluno (anonimização e "Excluir minha conta") enfileira em `foto_remocao`; depois do commit
-  o servidor já tenta apagar no bucket e, se falhar, a fila repete com espera crescente. A fila guarda só o id (sem o tipo), então quem
+- **Remoção:** apagar a mídia, a sessão ou o aluno (anonimização e "Excluir minha conta") enfileira em `foto_remocao`. Na limpeza do
+  aluno o servidor já tenta apagar no bucket depois do commit; na mídia apagada uma a uma quem apaga é a fila (a cada 30 s). Se falhar,
+  a fila repete com espera crescente. A fila guarda só o id (sem o tipo), então quem
   apaga tenta as duas chaves (`.jpg` e `.mp4`); apagar o que não existe não é erro.
 - Está sob o mesmo prefixo `consultorias/<consultoriaId>/`: o procedimento abaixo apaga também a mídia do treino.
 

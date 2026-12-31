@@ -317,6 +317,8 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         // Apagar o que não é dele responde igual a apagar o que não existe e não mexe em nada.
         apagar(mvc, caminho(a.sessaoId(), m), outroAluno.login(), 204);
         apagar(mvc, caminho(outroAluno.sessaoId(), m), outroAluno.login(), 204);
+        apagar(mvc, caminho(a.sessaoId(), m), outraConsultoria.login(), 204);
+        apagar(mvc, caminho(outraConsultoria.sessaoId(), m), outraConsultoria.login(), 204);
         assertThat(linhas(m)).isEqualTo(1);
         assertThat(naFila(m)).isZero();
     }
@@ -511,6 +513,10 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(naFila(v)).isEqualTo(1);
         assertThat(api.get(base(a), a.login(), 200).path("midias")).isEmpty();
         ler(mvc, caminho(a.sessaoId(), f) + "/arquivo", a.login(), 404);
+        // O treinador com a tela aberta antes do apagamento: o que ele pedir depois é 404, nunca um endereço assinado.
+        String doTreinador = "/alunos/" + a.alunoId() + "/sessoes-concluidas/" + a.sessaoId() + "/midias/";
+        ler(mvc, doTreinador + f + "/arquivo", a.treinador(), 404);
+        ler(mvc, doTreinador + v + "/link", a.treinador(), 404);
 
         // A fila das fotos apaga os dois tipos de objeto da mídia do treino.
         esvaziarAte(f);

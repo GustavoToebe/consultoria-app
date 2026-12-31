@@ -3,6 +3,23 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-apagar-midia-do-treino",
+    "data": "2026-12-30",
+    "titulo": "O aluno pode apagar a foto ou o vídeo do treino que ele enviou",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No app do aluno, o resumo do treino concluído ganhou Apagar em cada foto e no vídeo enviados. Depois disso o arquivo deixa de aparecer no seu Ver treino.",
+    "corpo": "- **Só o aluno apaga:** o que ele apagar sai do treino e não dá para recuperar.\n- **Com o treino aberto:** se ele apagar enquanto você olha, no lugar aparece um aviso de que não está mais disponível.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-dia-da-dieta",
     "data": "2026-12-30",
     "titulo": "Dieta do aluno: um dia só para as refeições e a água",

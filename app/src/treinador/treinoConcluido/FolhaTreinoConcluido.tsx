@@ -6,6 +6,7 @@ import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import { cardiosParaTreinador, comparacaoDoTreino, linkDoVideoParaTreinador } from '../../api/rotas';
 import type { CardioDoTreinador, SerieFeita, SessaoConcluidaDoServidor } from '../../api/tipos';
+import { VIDEO_INDISPONIVEL } from '../../dominio/midiaDoTreino';
 import { montagensDoAparelho } from '../../dominio/aparelho';
 import { FEITO_SEM_TEMPO, textoPedidoXFeito } from '../../dominio/evolucaoDoCardio';
 import { linhaDoCardio } from '../../dominio/fichaDoAluno';
@@ -127,7 +128,7 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
     return (
       <View style={estilos.secao}>
         <Botao rotulo="Voltar ao treino" tipo="secundario" Icone={ChevronLeft} aoTocar={voltarAoTreino} />
-        {videos[0] ? <VideoDoTreino jaAberto midia={videos[0]} buscarLink={() => linkDoVideoParaTreinador(alunoId, sessaoId, videos[0].id)} /> : <Esqueleto texto="Carregando fotos e vídeo" cartoes={1} />}
+        {videos[0] ? <VideoDoTreino jaAberto midia={videos[0]} textoSemArquivo={VIDEO_INDISPONIVEL} buscarLink={() => linkDoVideoParaTreinador(alunoId, sessaoId, videos[0].id)} /> : <Esqueleto texto="Carregando fotos e vídeo" cartoes={1} />}
       </View>
     );
   }
