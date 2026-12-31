@@ -13,8 +13,8 @@ jest.mock('../components/ui/label', () => ({
 }));
 // O campo de digitar vira um `TextInput` com o nome acessível e o valor: o que o teste confere é o que chega a ele.
 jest.mock('./Campo', () => ({
-  Campo: (p: { rotuloAcessivel?: string; rotulo: string; valor: string; placeholder?: string; aoMudar: (t: string) => void }) =>
-    require('react').createElement(require('react-native').TextInput, { accessibilityLabel: p.rotuloAcessivel ?? p.rotulo, value: p.valor, placeholder: p.placeholder, onChangeText: p.aoMudar }),
+  Campo: (p: { rotuloAcessivel?: string; rotulo: string; valor: string; placeholder?: string; aoMudar: (t: string) => void; ajudaForaDoCampo?: { id: string; texto: string } }) =>
+    require('react').createElement(require('react-native').TextInput, { accessibilityLabel: p.rotuloAcessivel ?? p.rotulo, value: p.valor, placeholder: p.placeholder, onChangeText: p.aoMudar, accessibilityHint: p.ajudaForaDoCampo?.texto, 'aria-describedby': p.ajudaForaDoCampo?.id }),
   MensagemDeErro: ({ erro }: { erro: string }) => require('react').createElement(require('react-native').Text, null, erro),
 }));
 jest.mock('./Folha', () => ({ Folha: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children) }));
@@ -101,6 +101,16 @@ describe('CampoDeTelefone', () => {
     const portugal = c.raiz.root.find((x) => x.props.role === 'option' && x.props.accessibilityLabel === 'Portugal, +351');
     Renderer.act(() => portugal.props.onPress());
     expect(c.gravado()).toBe('+351 981123456');
+  });
+
+  it('a ajuda escrita por fora (a do treinador) chega ao número junto da ajuda do campo', () => {
+    let raiz!: import('react-test-renderer').ReactTestRenderer;
+    Renderer.act(() => {
+      raiz = Renderer.create(<CampoDeTelefone rotulo="Telefone" valor="" aoMudar={() => undefined} ajuda="Já está no cadastro." ajudaForaDoCampo={{ id: 'do-treinador', texto: 'O do WhatsApp.' }} />);
+    });
+    const numero = raiz.root.find((x) => x.type === RN.TextInput && x.props.accessibilityLabel === 'Telefone');
+    expect(numero.props.accessibilityHint).toBe('O do WhatsApp. Já está no cadastro.');
+    expect(numero.props['aria-describedby']).toMatch(/^do-treinador ajuda-telefone-/);
   });
 
   it('DDI desconhecido: globo no botão e o valor como veio, editável', () => {

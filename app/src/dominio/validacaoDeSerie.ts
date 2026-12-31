@@ -3,6 +3,7 @@ import { somaDosBlocos } from './blocos';
 import { erroDoBloco } from './cardio';
 import { tecnicaDescritiva, TIPOS_DE_TECNICA } from './metodologia';
 import { numeroDaCarga, textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+import { errosDoPerfil, SEM_PERFIL_NO_CARDIO } from './perfilDeResistencia';
 
 /**
  * Regras de uma série SOZINHA, as mesmas do servidor (`Carga.problemas`, `Esforco.problemas`, `Tecnica.problemas`,
@@ -290,6 +291,10 @@ export function problemasDaSerie(s: Serie, exercicioCardio: boolean): Problemas 
   const p: Problemas = {};
   if (s.descansoSegundos != null && !dentro(s.descansoSegundos, 0, 3600)) p.descansoSegundos = 'Descanso precisa ficar entre 0 e 3600 segundos.';
   if (s.alvoExtra != null && s.alvoExtra.length > 120) p.alvoExtra = 'Observação desta série com no máximo 120 caracteres.';
+  if (s.perfilDeResistencia) {
+    if (exercicioCardio) p.perfilDeResistencia = SEM_PERFIL_NO_CARDIO;
+    else for (const [campo, mensagem] of Object.entries(errosDoPerfil(s.perfilDeResistencia))) p[`perfilDeResistencia.${campo}`] = mensagem;
+  }
   if (exercicioCardio) {
     problemasDaSerieDeCardio(p, s);
     return p;

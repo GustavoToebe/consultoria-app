@@ -1,7 +1,7 @@
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import type { Configuracao, ConteudoTreino } from '../api/tipos';
 import { aplicarReceitaDePlano, normalizarTreino, novaSerie, novaSessao } from './editorTreino';
-import { destinosParaAplicar, resumoDoDestino, detalheDoModelo, podeAplicarModelo, podeSalvarPastaComoModelo, SEM_PASTA_PARA_APLICAR, temAcaoNoMenuDaPasta, descricaoDoModelo, LIMITE_DESCRICAO_DO_MODELO } from './modelos';
+import { destinosParaAplicar, resumoDoDestino, detalheDoModelo, podeAplicarModelo, podeSalvarPastaComoModelo, SEM_PASTA_PARA_APLICAR, temAcaoNoMenuDaPasta, tiposDoModelo, descricaoDoModelo, LIMITE_DESCRICAO_DO_MODELO } from './modelos';
 import { nomeDoTipo } from './metodologia';
 import { conteudoInicial } from '../treinador/planejamento/modelos';
 
@@ -74,7 +74,7 @@ test('sem PASTA_ALTERAR não há "criar nova pasta" ao aplicar um modelo', () =>
   expect(SEM_PASTA_PARA_APLICAR).toBe('Peça a quem pode criar pastas para criar uma para este aluno.');
 });
 
-test('aluno com pasta: ninguém escolhe o destino pelo treinador (reunião de 29/10)', () => {
+test('aluno com pasta e planos desconhecidos: ninguém escolhe o destino pelo treinador (reunião de 29/10)', () => {
   const pastas = [
     { id: 'p1', titulo: 'Plano 16', inicio: '2026-10-01', fim: '2026-10-15', concluidaEm: '2026-10-16T12:00:00Z' },
     { id: 'p2', titulo: 'Plano 17', inicio: '2026-10-16', fim: '2026-10-30', concluidaEm: null },
@@ -94,6 +94,29 @@ test('aluno com pasta: ninguém escolhe o destino pelo treinador (reunião de 29
   expect(destinosParaAplicar(false, [pastas[1]], '2026-10-30').padrao).toBe('p2');
   expect(destinosParaAplicar(false, pastas, '2026-10-30').padrao).toBeNull();
   expect(destinosParaAplicar(false, [], '2026-10-30').padrao).toBeNull();
+});
+
+test('uma pasta aberta sem o tipo enviado já vem marcada (30/12, muda a decisão de 29/10)', () => {
+  const concluida = { id: 'p1', titulo: 'Plano 16', concluidaEm: '2026-10-16T12:00:00Z' };
+  const aberta = { id: 'p2', titulo: 'Plano 17', concluidaEm: null };
+  const destino = (pastas: (typeof aberta | typeof concluida)[], planos: { pastaId: string | null }[] | null) =>
+    destinosParaAplicar(true, pastas, '2026-10-30', planos);
+  // Só dieta na pasta e chega um treino: a lista de treinos não a tem.
+  expect(destino([concluida, aberta], [{ pastaId: 'p1' }])).toMatchObject({ padrao: 'p2', sugerida: { id: 'p2', titulo: 'Plano 17' } });
+  // Já tem o tipo, duas abertas, sem pasta aberta ou planos que não carregaram: como antes.
+  expect(destino([aberta], [{ pastaId: 'p2' }])).toMatchObject({ padrao: null, sugerida: null });
+  expect(destino([aberta, { ...aberta, id: 'p3' }], [])).toMatchObject({ padrao: null, sugerida: null });
+  expect(destino([concluida], [])).toMatchObject({ padrao: null, sugerida: null });
+  expect(destino([aberta], null)).toMatchObject({ padrao: null, sugerida: null });
+  expect(destino([], [])).toMatchObject({ padrao: '', sugerida: null });
+});
+
+test('tipos de plano que o modelo cria (pacote: os que ele traz)', () => {
+  expect(tiposDoModelo({ tipo: 'SESSAO_TREINO', conteudo: null })).toEqual(['treino']);
+  expect(tiposDoModelo({ tipo: 'REFEICAO', conteudo: null })).toEqual(['dieta']);
+  expect(tiposDoModelo({ tipo: 'MOBILIDADE', conteudo: null })).toEqual(['mobilidade']);
+  expect(tiposDoModelo({ tipo: 'PASTA_PLANO', conteudo: { planos: [{ treino: null, dieta: {} }, { treino: {}, dieta: null }] } })).toEqual(['treino', 'dieta']);
+  expect(tiposDoModelo({ tipo: 'PASTA_PLANO', conteudo: null })).toEqual([]);
 });
 
 test('salvar pasta como pacote segue as permissões da rota e o ⋯ some sem ação', () => {

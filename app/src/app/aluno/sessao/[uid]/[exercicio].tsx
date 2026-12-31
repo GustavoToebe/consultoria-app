@@ -208,6 +208,8 @@ export default function ExercicioDaSessao() {
 
   const cardio = ehExercicioDeCardio(e);
   const comHistorico = temHistorico(e, cardio);
+  // Antes das duas medidas não se sabe o arranjo: desenhar agora e trocar depois remonta o que já foi tocado ou digitado.
+  const medido = area !== null && !!larguraDaRota;
   const colunas = colunasDoExercicio(area, faixaDeLargura(larguraDaRota), { proximo: !!proximo, historico: comHistorico });
   const emColunas = colunas !== null;
   const completo = !falta(e);
@@ -236,7 +238,9 @@ export default function ExercicioDaSessao() {
   // Web larga: a barra fixa fica na largura da coluna das séries, com o Anterior à esquerda e o Próximo à direita.
   const colunaNoBloco = colunas ? colunaDasSeriesNoBloco(colunas) : null;
   const colunaDaBarra = bloco && colunaNoBloco ? { esquerda: bloco.esquerda + colunaNoBloco.esquerda, largura: colunaNoBloco.largura } : null;
-  const conteudoDaBarra = emColunas
+  const conteudoDaBarra = !medido
+    ? null
+    : emColunas
     ? botaoDoProximo || botaoDoAnterior
       ? (
         // Até o bloco ser medido (posição na janela), recuado pela coluna do exercício.
@@ -257,8 +261,8 @@ export default function ExercicioDaSessao() {
       <View style={estilos.nome}>
         <View style={estilos.nomeTexto}>
           <TituloDoExercicio nome={e.nome} />
-          {trocado ? <Texto numerico variante="suave">{data === dia.hoje ? 'Só hoje' : `Só em ${dataCurta(data)}`} · no lugar de {principal.nome}</Texto> : null}
-          {data !== dia.hoje ? <Texto numerico variante="suave">Registro de {dataCurta(data)}</Texto> : null}
+          {trocado ? <Texto numerico>{data === dia.hoje ? 'Só hoje' : `Só em ${dataCurta(data)}`} · no lugar de {principal.nome}</Texto> : null}
+          {data !== dia.hoje ? <Texto numerico>Registro de {dataCurta(data)}</Texto> : null}
         </View>
         <TrocarSoHoje principal={principal} doDia={e} podeTrocar={dia.podeTrocar(principal)} outroDia={data === dia.hoje ? undefined : dataCurta(data)}
           aoEscolher={(exercicioId) => setEscolha({ chave: chaveDaEscolha, exercicioId })} />
@@ -334,7 +338,7 @@ export default function ExercicioDaSessao() {
     <Tela bordas={[]}>
       <View ref={blocoMedido} style={estilos.conteudo} onLayout={(ev) => { setArea(ev.nativeEvent.layout.width); medirBloco(); }}>
         {/* Só depois de medir: desenhar em uma coluna e trocar para duas remontava as séries e apagava o que o aluno já digitava. */}
-        {area === null || !larguraDaRota ? null : (<>
+        {!medido ? null : (<>
           {emColunas ? null : cabecalho}
           <ExercicioAluno
             acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}

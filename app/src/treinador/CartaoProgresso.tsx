@@ -29,6 +29,7 @@ import { Folha } from '../ui/Folha';
 import { SelecaoMultipla } from '../ui/SelecaoMultipla';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { useRecarregarAoResponder } from '../ui/useRecarregarAoResponder';
 import { ProgressoDoExercicio } from './ProgressoDoExercicio';
 import { normalizar } from './treino/FolhaBiblioteca';
 
@@ -56,6 +57,7 @@ export function CartaoProgresso() {
   const aoMedir = (e: LayoutChangeEvent) => setLarguraDoCartao(e.nativeEvent.layout.width);
   const de = somarDias(hoje, -DIAS_DA_LISTA);
   const { dados: dias, erro, recarregar } = useCarregar(`exec-progresso:eu:${de}:${hoje}`, () => historicoAluno(de, hoje));
+  useRecarregarAoResponder(erro, recarregar);
   const notasDo = useNotasDoProgresso();
   const [grupo, setGrupo] = useState(TODOS);
   const [busca, setBusca] = useState('');

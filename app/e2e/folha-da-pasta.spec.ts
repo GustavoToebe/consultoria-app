@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, Atualizacao, ItemDeAtualizacao, OcorrenciaDaPasta, PastaResumo, PlanoResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR, type PlanoDaPastaFalsa, type RespostasApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -1033,8 +1034,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080], [2560, 1
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: captura(`pasta-iniciar-erro-${sufixo}.png`) });
       await folha.getByRole('button', { name: 'Cancelar' }).click();
-      // Fechar volta no histórico: navegar antes disso aborta o `goto`.
       await expect(folha).toBeHidden();
+      // A folha some antes de a volta no histórico chegar.
+      await historicoAssentado(page);
       const painel = await abrirCopia(page, 'Renovar para o próximo ciclo');
       await painel.getByRole('checkbox', { name: 'Iniciar a pasta nova' }).click();
       await painel.getByRole('button', { name: 'Renovar e agendar' }).click();

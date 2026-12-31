@@ -8,7 +8,7 @@ import {
   MOTIVO_SEM_ARQUIVO,
   urlDeEnvioValida,
   validarMidia,
-  VIDEO_BYTES_MAXIMOS,
+  VIDEO_BYTES_MAXIMOS, midiasEnviadas
 } from './midiaDoTreino';
 
 describe('validarMidia (D6)', () => {
@@ -73,5 +73,21 @@ describe('endereço de envio e tipo do vídeo', () => {
     expect(contentTypeDoVideo('file:///a/b.MOV')).toBe('video/quicktime');
     expect(contentTypeDoVideo('file:///a/b.mp4')).toBe('video/mp4');
     expect(contentTypeDoVideo('file:///a/b')).toBe('video/mp4');
+  });
+});
+
+describe('midiasEnviadas (o que o aluno pode apagar do treino salvo)', () => {
+  const servidor = [
+    { id: 'v', tipo: 'VIDEO' as const, ordem: 2 },
+    { id: 'f2', tipo: 'FOTO' as const, ordem: 1 },
+    { id: 'f1', tipo: 'FOTO' as const, ordem: 0 },
+  ];
+  it('põe na ordem e numera só as fotos', () => {
+    expect(midiasEnviadas(servidor, []).map((m) => [m.id, m.nome])).toEqual([['f1', 'Foto 1'], ['f2', 'Foto 2'], ['v', 'Vídeo']]);
+  });
+  it('o que a fila ainda está mandando fica com ela; o enviado e o que falhou mas está no servidor entram', () => {
+    const fila = [{ id: 'f1', estado: 'enviada' as const }, { id: 'f2', estado: 'aguardando' as const }, { id: 'v', estado: 'falhou' as const }];
+    expect(midiasEnviadas(servidor, fila).map((m) => m.id)).toEqual(['f1', 'v']);
+    expect(midiasEnviadas(servidor, [{ id: 'f2', estado: 'enviando' as const }]).map((m) => m.id)).toEqual(['f1', 'v']);
   });
 });

@@ -10,7 +10,7 @@ import { abrirAjuda, EU_DO_TUTORIAL, noPasso, painel, PASSOS, rotaDoGuarda, usar
  * Teste-guarda "sem faixa vazia" com o Tutorial passo a passo aberto (pedido de 11/12): o painel à direita tira 400 px da
  * área, e cada tela que o tutorial abre continua sem sobra nas bordas, sem faixa vazia por dentro, sem coluna que acaba
  * cedo e sem vazar para o lado, nas cinco resoluções, com o menu aberto e recolhido. As mesmas medidas, dados e exceções
- * de `sem-faixa-vazia.spec.ts` (a entrada de cada tela em `sem-faixa-vazia/rotas*.ts`); cada tela é medida uma vez, no
+ * de `sem-faixa-vazia/guarda.ts` (a entrada de cada tela em `sem-faixa-vazia/rotas*.ts`); cada tela é medida uma vez, no
  * primeiro passo que a abre, com os dados dela (`usarDadosDaTela`). Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });

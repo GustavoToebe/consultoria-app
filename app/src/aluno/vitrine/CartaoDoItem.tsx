@@ -48,7 +48,7 @@ export function CartaoDoItem({ item, nivel = 2 }: { item: ItemDaVitrineDoAluno; 
         <MiniaturaDoItem item={item} carregar={baixarFotoDoItemDoAluno} tamanho={88} />
         <View style={estilos.textos}>
           <Texto variante="subtitulo" nivel={nivel}>{item.nome}</Texto>
-          {item.descricao ? <Texto variante="suave">{item.descricao}</Texto> : null}
+          {item.descricao ? <Texto>{item.descricao}</Texto> : null}
           {mostrar.preco ? <PrecoDoItem item={item} /> : null}
         </View>
       </View>

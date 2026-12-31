@@ -1250,6 +1250,13 @@ export const configuracaoPublica = (semCache = false) =>
     },
   );
 
+/** Chamada leve só para saber se a API responde: sem sessão e sem repetir. Quem decide é `aoResponderApi`, não o resultado. */
+export const conferirConexao = () =>
+  requisicao<unknown>("/actuator/health", { semRenovar: true, semCache: true, limiteMs: 8000 }).then(
+    () => undefined,
+    () => undefined,
+  );
+
 // ---- Convite (público) ----
 
 /** O código vai só no corpo (no caminho ficaria em log de acesso e no histórico). */
@@ -2765,7 +2772,8 @@ export const marcarAvisoDeCompromissoVisto = (id: string) =>
     metodo: "POST",
   });
 
-export const painelAluno = () => requisicao<PainelAluno>("/aluno/painel");
+/** `perfilDeResistencia`: este app conhece o campo; sem o parâmetro o servidor o tira do treino, para o app antigo não recusar o pacote. */
+export const painelAluno = () => requisicao<PainelAluno>("/aluno/painel?perfilDeResistencia=true");
 
 export const pastasDoAluno = () => requisicao<PastaDoAluno[]>("/aluno/pastas");
 
@@ -3048,8 +3056,15 @@ export const salvarPastaComoModelo = (
     metodo: "POST",
     corpo: { nome, descricao },
   });
-export const excluirPasta = (id: string) =>
-  requisicao<void>(`/pastas/${seg(id)}`, { metodo: "DELETE" });
+/** `somenteVazia`: a API recusa (409 `PASTA_COM_PLANOS`) se a pasta ganhou um plano nesse meio tempo. */
+export const excluirPasta = (id: string, somenteVazia = false) =>
+  requisicao<void>(`/pastas/${seg(id)}${somenteVazia ? "?somenteVazia=true" : ""}`, { metodo: "DELETE" });
+/** O `inicio` e o `fim` são os que a confirmação mostrou: se a pasta mudou de período, a API recusa. */
+export const moverPlano = (tipo: TipoPlano, id: string, destino: { id: string; inicio: string | null; fim: string | null }, versao: number) =>
+  requisicao<import("./tipos").MoverPlanoResposta>(`/${seg(prefixo(tipo))}/${seg(id)}/mover`, {
+    metodo: "POST",
+    corpo: { pastaId: destino.id, versao, inicio: destino.inicio, fim: destino.fim },
+  });
 export const excluirPlano = (tipo: TipoPlano, id: string) =>
   requisicao<void>(`/${seg(prefixo(tipo))}/${seg(id)}`, { metodo: "DELETE" });
 

@@ -151,7 +151,7 @@ function Conteudo({ dados, mes, aoMes, aoRecarregar, avisar }: {
         {natural ? <Texto>{textoDaPrevisao(registros, config, 'ALUNA')}</Texto> : null}
         {natural ? <Texto variante="pequeno">{AVISO_DA_ESTIMATIVA}</Texto> : null}
         {textoFase ? <TextoFormatado texto={textoFase} /> : null}
-        {aberto && !podeTerminar ? <Texto variante="suave">Esta menstruação ainda está sem data de fim. Informe quando terminou.</Texto> : null}
+        {aberto && !podeTerminar ? <Texto>Esta menstruação ainda está sem data de fim. Informe quando terminou.</Texto> : null}
         {natural || aberto ? (
           <Botao rotulo={aberto ? (podeTerminar ? 'Minha menstruação terminou hoje' : 'Informar quando terminou') : 'Minha menstruação começou hoje'}
             aoTocar={comecarOuTerminar} />

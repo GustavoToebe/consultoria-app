@@ -161,7 +161,7 @@ function Conteudo({ uri, duracaoMs, cortando, erro, aoUsar, aoCancelar }: Props)
           {ajuste('inicio')}
           {ajuste('fim')}
         </View>
-        {motivos.map((m) => <Texto key={m} variante="pequeno">{m}</Texto>)}
+        {motivos.map((m) => <Texto key={m}>{m}</Texto>)}
       </View>
     </Folha>
   );

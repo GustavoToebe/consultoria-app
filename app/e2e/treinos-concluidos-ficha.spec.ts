@@ -269,6 +269,54 @@ test('a miniatura abre a foto e volta ao treino', async ({ page }) => {
   await expect(painel.getByText('Remada curva', { exact: true })).toBeVisible();
 });
 
+// O aluno apaga a mídia com a tela do treinador já aberta: o que for pedido depois responde 404, sem mensagem de erro.
+for (const largura of [390, 1366]) {
+  test(`mídia apagada depois de a lista abrir: aviso no lugar, sem erro (${largura})`, async ({ page }) => {
+    const VIDEO = 'm0000000-0000-4000-8000-0000000000c2';
+    const sumiu = erroApi(404, 'Mídia não encontrada.', 'NAO_ENCONTRADO');
+    await abrir(page, { largura, rotas: {
+      [`GET /alunos/${ID}/sessoes-concluidas/${id(1)}/midias`]: { corpo: { midias: [{ id: FOTO, tipo: 'FOTO', ordem: 0, tamanho: 1000 }, { id: VIDEO, tipo: 'VIDEO', ordem: 1, tamanho: 5000, duracaoSegundos: 12 }] } },
+      [`GET /alunos/${ID}/sessoes-concluidas/{sessaoId}/midias/{midiaId}/arquivo`]: sumiu,
+      [`GET /alunos/${ID}/sessoes-concluidas/{sessaoId}/midias/{midiaId}/link`]: sumiu,
+    } });
+    await ver(page, 'Costas · ontem').click();
+    const painel = page.getByRole('dialog', { name: 'Costas' });
+    await painel.getByRole('button', { name: 'Assistir vídeo' }).click();
+    await expect(painel.getByText('Este vídeo não está mais disponível.')).toBeVisible();
+    await expect(painel.getByText('Foto indisponível')).toBeVisible();
+    await expect(painel.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+    await expect(painel.getByRole('alert')).toHaveCount(0);
+    await painel.getByText('Este vídeo não está mais disponível.').scrollIntoViewIfNeeded();
+    await capturar(page, `concluidos-midia-apagada-${largura}`);
+    await semRolagemHorizontal(page);
+  });
+}
+
+test('lista aberta antes do apagamento: a miniatura diz "Sem foto" e o toque abre o treino, sem erro', async ({ page }) => {
+  await abrir(page, { largura: 390, rotas: {
+    [`GET /alunos/${ID}/sessoes-concluidas/${id(1)}/midias`]: { corpo: { midias: [] } },
+    [`GET /alunos/${ID}/sessoes-concluidas/{sessaoId}/midias/{midiaId}/arquivo`]: erroApi(404, 'Mídia não encontrada.', 'NAO_ENCONTRADO'),
+  } });
+  const miniatura = page.getByRole('button', { name: 'Abrir a foto: Costas · ontem' });
+  await miniatura.scrollIntoViewIfNeeded();
+  await expect(miniatura.getByText('Sem foto')).toBeVisible();
+  await capturar(page, 'concluidos-miniatura-apagada-390');
+  await miniatura.click();
+  const painel = page.getByRole('dialog', { name: 'Costas' });
+  await expect(painel.getByText('Remada curva', { exact: true })).toBeVisible();
+  await expect(painel.getByText('Fotos e vídeo', { exact: true })).toHaveCount(0);
+  await expect(painel.getByRole('alert')).toHaveCount(0);
+});
+
+test('aberto depois de a mídia ser apagada: o painel abre normal, sem o bloco de fotos e vídeo', async ({ page }) => {
+  await abrir(page, { lista: treinos().map((s) => ({ ...s, midias: 0, capa: null })) });
+  await ver(page, 'Costas · ontem').click();
+  const painel = page.getByRole('dialog', { name: 'Costas' });
+  await expect(painel.getByText('Remada curva', { exact: true })).toBeVisible();
+  await expect(painel.getByText('Fotos e vídeo', { exact: true })).toHaveCount(0);
+  await expect(painel.getByRole('alert')).toHaveCount(0);
+});
+
 test('a comparação falha: o que foi registrado continua, com "Tentar de novo"; sem a rota (404), sem erro', async ({ page }) => {
   const rota = `GET /alunos/${ID}/sessoes-concluidas/${id(1)}/comparacao`;
   await abrir(page, { rotas: { [rota]: erroApi(500, 'Falha fictícia.', 'ERRO_INTERNO') } });

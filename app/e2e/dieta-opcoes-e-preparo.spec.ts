@@ -88,9 +88,12 @@ for (const largura of [390, 1280]) {
     await expect.poll(async () => (await circulo('B')).fundo === (await sublinhado('B'))).toBe(true);
     await abaDoAluno('A').click();
 
-    // Fechado por padrão; abre ao tocar e mostra o texto com as quebras de linha.
-    await expect(page.getByText('Cozinhe o arroz por 15 minutos.', { exact: false })).toHaveCount(0);
+    // Fechado por padrão, com o começo do texto à vista (30/12); abre ao tocar e mostra o texto com as quebras de linha.
+    const preparo = page.getByText('Cozinhe o arroz por 15 minutos.', { exact: false }).filter({ visible: true });
+    await expect(preparo).toBeVisible();
+    expect((await preparo.boundingBox())!.height).toBeLessThan(21 * 2 + 4);
     await page.getByRole('button', { name: 'Abrir modo de preparo' }).click();
+    await expect(page.getByRole('button', { name: 'Fechar modo de preparo' })).toBeVisible();
     await expect(page.getByText('Grelhe o frango com limão.', { exact: false })).toBeVisible();
 
     await page.getByRole('button', { name: 'Baixar PDF da dieta' }).click();

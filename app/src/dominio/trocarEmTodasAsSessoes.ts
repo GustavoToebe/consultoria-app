@@ -1,5 +1,6 @@
 import type { AlternativaDeExercicio, ConteudoTreino, ExercicioPlano } from '../api/tipos';
 import { mapearSessoes } from './semanasDoTreino';
+import { semPerfilDoExercicio } from './perfilDeResistencia';
 
 /**
  * "Trocar em todas as sessões deste plano" (editor, só o rascunho; Lote B, decisão 5a): todo exercício do plano cujo
@@ -20,7 +21,8 @@ export function trocarEmTodasAsSessoes(
     const antigo: AlternativaDeExercicio = { exercicioId: principalId, nome: e.nome, videoUrl: e.videoUrl ?? null };
     const lista = (e.alternativas ?? []).map((a) => (a.exercicioId === nova.exercicioId ? antigo : a));
     return {
-      ...e,
+      // O perfil de resistência foi escrito para o aparelho do exercício que saiu.
+      ...semPerfilDoExercicio(e),
       exercicioId: nova.exercicioId,
       nome: nova.nome,
       videoUrl: nova.videoUrl ?? null,

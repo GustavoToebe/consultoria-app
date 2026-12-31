@@ -64,7 +64,7 @@ public final class RegrasDeMontagem {
         return anilhas.map(a -> a.kg().multiply(BigDecimal.valueOf(a.quantidade()))).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** O cadastro do aparelho (apelido, ajustes e posições do seletor), com os mesmos limites da montagem. */
+    /** O cadastro do aparelho (apelido, ajustes e posições da alavanca), com os mesmos limites da montagem. */
     public static boolean cadastroValido(String id, String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis) {
         return texto(id, 64) && texto(apelido, APELIDO_MAXIMO) && cabe(ajustes, AJUSTES_MAXIMO) && cabe(perfis, PERFIS_MAXIMO)
                 && ajustes.stream().allMatch(RegrasDeMontagem::ajusteValido)

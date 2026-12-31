@@ -70,8 +70,9 @@ test('mobilidade: marcar e desmarcar um item grava o mesmo registro e a contagem
   await expect(lunge).not.toBeChecked();
   // A observação do treinador (30/11) aparece abaixo da dose do item; item sem observação não ganha linha. A dose virou
   // pílula (04/12, no estilo da modalidade do treino): a observação alinha com a borda da pílula, não com o texto dentro dela.
+  // 30/12: ela vem na caixa "Do seu treinador" (faixa e respiro), então quem alinha é a borda da caixa (texto → corpo → caixa).
   const pilula = page.getByText('10 repetições', { exact: true }).locator('xpath=..');
-  const [prescricao, observacao] = [(await caixaParada(pilula))!, (await caixaParada(page.getByText('Devagar, sem dor.', { exact: true })))!];
+  const [prescricao, observacao] = [(await caixaParada(pilula))!, (await caixaParada(page.getByText('Devagar, sem dor.', { exact: true }).locator('xpath=../..')))!];
   expect(observacao.y).toBeGreaterThan(prescricao.y + prescricao.height - 1);
   expect(Math.abs(observacao.x - prescricao.x)).toBeLessThan(2);
   // Progresso do dia com a barra (04/12) e a contagem de cada bloco no cabeçalho dele.
@@ -204,7 +205,7 @@ const ORIENTACOES_LONGAS = 'Faça a mobilidade antes do treino, sem pressa e res
   + 'desconforto), pare o item e me avise. Nos dias sem treino, faça pelo menos o bloco de quadril. Texto fictício para passar de três linhas.';
 
 for (const largura of [390, 1280] as const) {
-  test(`mobilidade: orientações abertas na primeira vez, uma linha nas próximas e abertas de novo na versão nova (${largura}px)`, async ({ page }) => {
+  test(`mobilidade: orientações abertas na primeira vez, só o começo nas próximas e abertas de novo na versão nova (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await fixarHoje(page);
     const comOrientacoes = { ...MOBILIDADE, conteudo: { ...CONTEUDO, orientacoes: ORIENTACOES_LONGAS } };
@@ -220,8 +221,11 @@ for (const largura of [390, 1280] as const) {
     await expect(texto).toBeVisible();
     await expect(linha).toHaveAttribute('aria-expanded', 'true');
     expect((await caixaParada(linha))!.height).toBeGreaterThanOrEqual(44);
+    // Fechadas, o começo continua à vista (30/12: o que o treinador escreveu nunca nasce escondido): no máximo duas linhas.
+    const alturaAberta = (await caixaParada(texto))!.height;
     await linha.click();
-    await expect(texto).toHaveCount(0);
+    await expect.poll(async () => (await texto.boundingBox())?.height ?? 0).toBeLessThan(50);
+    expect(alturaAberta).toBeGreaterThan(50);
 
     await page.reload();
     await expect(linha).toHaveAttribute('aria-expanded', 'false');

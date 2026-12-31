@@ -104,16 +104,23 @@ export interface ReferenciaDaCarga {
   origem: OrigemDaReferencia;
 }
 
+/** A última série de trabalho ANTERIOR à série `indice` com carga registrada hoje: é dela que sai o "% da WS". */
+export function wsDeHojeAntesDe(series: readonly Serie[], indice: number, cargasDoDia: Record<string, number | null | undefined>): { uid: string; carga: number } | null {
+  for (let i = indice - 1; i >= 0; i--) {
+    if (!ehSerieDeTrabalho(series[i])) continue;
+    const carga = cargasDoDia[series[i].uid];
+    if (typeof carga === 'number') return { uid: series[i].uid, carga };
+  }
+  return null;
+}
+
 /**
  * Referência do "% da WS" da série `indice`: a carga registrada hoje na última série de trabalho
  * ANTERIOR a ela no exercício; sem ela (a FS vem antes da WS, ou a WS ainda não foi feita), a carga de trabalho do dia.
  */
 function referenciaDaWs(series: readonly Serie[], indice: number, cargaTrabalho: number | null, cargasDoDia: Record<string, number | null | undefined>): ReferenciaDaCarga | null {
-  for (let i = indice - 1; i >= 0; i--) {
-    if (!ehSerieDeTrabalho(series[i])) continue;
-    const registrada = cargasDoDia[series[i].uid];
-    if (typeof registrada === 'number') return { valor: registrada, origem: 'WS_ANTERIOR' };
-  }
+  const ws = wsDeHojeAntesDe(series, indice, cargasDoDia);
+  if (ws) return { valor: ws.carga, origem: 'WS_ANTERIOR' };
   return cargaTrabalho == null ? null : { valor: cargaTrabalho, origem: 'BASE_DO_DIA' };
 }
 

@@ -87,10 +87,12 @@ export function removerAgua(dia: DiaDeAguaDoAluno | undefined, data: string, id:
  * Linha do "Registros de hoje" recolhido (19/12): "5 registros · último às 15:54"; `semDetalhe` = o que um aparelho antigo
  * marcou sem horário (conta como um registro, sem entrar no "último"). Vazio: "Nenhum registro".
  */
-export function resumoDosRegistros(registros: readonly MarcacaoDeAgua[], semDetalhe = false): string {
+export function resumoDosRegistros(registros: readonly MarcacaoDeAgua[], semDetalhe = false, comHora = true): string {
   const total = registros.length + (semDetalhe ? 1 : 0);
   if (total === 0) return 'Nenhum registro';
   const contagem = `${total} ${total === 1 ? 'registro' : 'registros'}`;
+  // Dia passado: a hora gravada é a do toque, não a de quando bebeu.
+  if (!comHora) return contagem;
   if (registros.length === 0) return `${contagem} · sem horário`;
   const ultimo = registros.reduce((a, r) => (r.hora > a.hora ? r : a));
   return `${contagem} · último às ${horaEmBrasilia(ultimo.hora)}`;

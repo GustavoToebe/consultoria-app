@@ -98,6 +98,11 @@ export class Sincronizador {
     private readonly enviarCardios?: (registros: RegistroCardio[]) => Promise<LoteResponse>,
   ) {}
 
+  /** Há um envio em andamento: quem chamar agora só espera por ele. */
+  get emAndamento(): boolean {
+    return this.rodando !== null;
+  }
+
   sincronizar(): Promise<ResultadoSincronizacao> {
     if (this.rodando) return this.rodando;
     this.rodando = this.executar().finally(() => {

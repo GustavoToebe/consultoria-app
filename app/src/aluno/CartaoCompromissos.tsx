@@ -82,7 +82,7 @@ function Item({ c, hoje }: { c: CompromissoDoAluno; hoje: string }) {
           <View accessible accessibilityRole="text" accessibilityLabel={tituloFalado}>
             <Texto variante="rotulo" cor={cores.texto} style={estilos.tabular}>{titulo}</Texto>
           </View>
-          {detalhe ? <Texto variante="suave">{detalhe}</Texto> : null}
+          {detalhe ? <Texto>{detalhe}</Texto> : null}
         </View>
         {cancelado ? <Selo texto={selo.texto} tipo={selo.tipo} /> : null}
       </View>
