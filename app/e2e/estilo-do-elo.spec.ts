@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { PerfilDaComunidade } from '../src/api/comunidadeTipos';
 import type { EstiloDoElo, FimDeTemporada, PatenteDoAluno, PatenteNova, Ranking, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
@@ -391,16 +391,24 @@ for (const [estilo, codigo, nova] of [
 }
 
 /** O PNG contra o próprio `<svg>` do cartão desenhado pelo navegador (0 a 1). Sem a arte, o meio da imagem muda. */
-async function diferencaDoCartao(page: Page, png: Buffer) {
-  await page.evaluate(() => {
-    const svg = document.querySelector('#cartao-da-patente svg')!.cloneNode(true) as SVGElement;
+/**
+ * A prévia numa cópia de 360 x 640, um terço exato do PNG. Na tela ela tem 391,1 de altura e a foto saía com 392, a última linha
+ * de fora do cartão: as bordas caíam na fileira vizinha e a comparação acusava diferença que não existe.
+ */
+async function fotoEm360x640(page: Page, desenho: Locator) {
+  await desenho.evaluate((el) => {
+    const svg = (el.matches('svg') ? el : el.querySelector('svg')!).cloneNode(true) as SVGElement;
     svg.id = 'copia';
     svg.setAttribute('style', 'position:fixed;left:0;top:0;width:360px;height:640px;z-index:99999');
     document.body.appendChild(svg);
   });
-  const tela = await page.locator('#copia').screenshot();
+  const foto = await page.locator('#copia').screenshot();
   await page.evaluate(() => document.querySelector('#copia')!.remove());
-  return diferenca(page, { png, previa: tela });
+  return foto;
+}
+
+async function diferencaDoCartao(page: Page, png: Buffer) {
+  return diferenca(page, { png, previa: await fotoEm360x640(page, page.locator('#cartao-da-patente svg')) });
 }
 
 /** Quanto o PNG difere da prévia na tela, de 0 a 1 (as duas em 90 de largura, como em `compartilhar-estilos.spec.ts`). */
@@ -458,7 +466,7 @@ async function conferirImagem(page: Page, nome: string) {
   await expect(page.getByText(/^Imagem (salva|baixada)/)).toHaveCount(0);
   await imagem(page).scrollIntoViewIfNeeded();
   await caixaParada(imagem(page));
-  const previa = await imagem(page).screenshot();
+  const previa = await fotoEm360x640(page, imagem(page));
   const baixando = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar imagem' }).click();
   const png = readFileSync((await (await baixando).path())!);
