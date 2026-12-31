@@ -26,7 +26,7 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
     suíte inteira: arquivo global (`package.json`, `global.css`, `playwright.config.ts`, os workflows da e2e, o próprio script), peça que
     alcança todos os specs, arquivo de `app/` que o script não mapeia, diff vazio ou erro do script.
   - **Suíte inteira só no lote** (e no PR que vai sozinho): junte o que estiver pronto junto (até 5) e rode uma vez. Fora de rascunho ela roda no
-    mesmo commit (`ready_for_review`) e a cada push; só uma por vez no repositório, as outras esperam na fila.
+    mesmo commit (`ready_for_review`) e a cada push; só uma por vez no repositório (ou o número da variável `E2E_SUITES`), as outras esperam na fila.
   - **Só o check `suite-inteira` verde libera o merge**, no commit que será mesclado. Verde de rascunho não vale.
   - Migration, login e permissão, contrato da API e deploy seguem em PR separado, com bateria completa.
   - **Fora de rascunho só PR com conteúdo fechado (31/12):** revisão feita, testes afetados verdes, novidade e número da PR

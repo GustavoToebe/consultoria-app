@@ -119,38 +119,16 @@ jobs:
   # A suíte levava 28 min numa máquina só (23/12). Agora roda em grupos, cada um na sua máquina com o seu Postgres, divididos pelo tempo
   # de cada classe (.github/scripts/api-grupos.sh; classe nova entra sozinha). Cada grupo entrega a cobertura (jacoco.exec) e os nomes das
   # classes que rodou; o testar-api junta e faz o resto do `mvn verify`. A quantidade vem da variável API_GRUPOS do repositório (vazia = 4).
-  # Antes dos grupos, uma máquina só baixa as dependências e grava o cache: todos baixando juntos dava 429 no repositório de pacotes. A chave
-  # do cache leva o api-grupos.sh para não ser a do pom sozinho, que o e2e-api.yml também grava, sem o que os testes baixam.
+  # Antes dos grupos, uma máquina só baixa as dependências e grava o cache (maven-cache.yml).
   testar-api-maven:
     needs: escopo
     if: needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true' && needs.escopo.outputs.api-so-ajuda != 'true'
     permissions:
       contents: read
       packages: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        id: java
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-          cache-dependency-path: |
-            api/pom.xml
-            .github/scripts/api-grupos.sh
-          server-id: github
-          server-username-env-var: GITHUB_ACTOR
-          server-password-env-var: GITHUB_TOKEN
-          settings-path: ${{ runner.temp }}/maven
-      # Dois testes sem Spring nem Docker: compilam tudo e fazem o Surefire baixar o que os grupos usam.
-      - name: Baixar as dependências (só sem cache)
-        if: steps.java.outputs.cache-hit != 'true'
-        working-directory: api
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
-        run: mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q test -Dtest=FerramentasDeAjudaTest,ValidadorDaRespostaTest
+    uses: ./.github/workflows/maven-cache.yml
+    secrets:
+      GH_PACKAGES_READ_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN }}
 
   testar-api-grupo:
     needs: [escopo, testar-api-maven]
@@ -171,9 +149,9 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-          cache-dependency-path: | # a mesma chave do testar-api-maven
+          cache-dependency-path: | # a chave do maven-cache.yml
             api/pom.xml
-            .github/scripts/api-grupos.sh
+            .github/workflows/maven-cache.yml
           server-id: github
           server-username-env-var: GITHUB_ACTOR
           server-password-env-var: GITHUB_TOKEN
@@ -237,7 +215,9 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-          cache-dependency-path: api/pom.xml
+          cache-dependency-path: | # a chave do maven-cache.yml
+            api/pom.xml
+            .github/workflows/maven-cache.yml
           server-id: github
           server-username-env-var: GITHUB_ACTOR
           server-password-env-var: GITHUB_TOKEN

@@ -31,6 +31,8 @@ while IFS= read -r f; do
   case "$f" in
     api/src/main/resources/ajuda/ajuda-do-assistente.json) api=true; ajuda=true ;;
     api/*) api=true; outro_na_api=true ;;
+    # Baixa as dependências dos testes da API: mudança nele passa pelos testes antes de entrar.
+    .github/workflows/maven-cache.yml) api=true; outro_na_api=true ;;
     app/*) app=true ;;
     # Fotos dos exercícios do catálogo: o Dockerfile da web baixa por este script e confere o manifesto.
     scripts/catalogo/imagens*|scripts/catalogo/comum.py) app=true ;;

@@ -1,6 +1,6 @@
 name: e2e (montar e partes)
 
-# Chamado só pelo e2e.yml, que escolhe o que rodar. Fica à parte para a fila "uma suíte inteira por vez" valer para o
+# Chamado só pelo e2e.yml, que escolhe o que rodar. Fica à parte para a fila da suíte inteira (uma por vez, ou E2E_SUITES) valer para o
 # conjunto, e não para cada parte.
 # `montar` exporta a web uma vez; as partes baixam o build e só testam. A suíte inteira é dividida em E2E_PARTES partes (variável
 # do repositório; vazia = 32) pela duração medida de cada spec (app/scripts/e2e-partes.mjs e e2e-tempos.json; para atualizar, ver o começo de scripts/e2e-tempos.mjs).

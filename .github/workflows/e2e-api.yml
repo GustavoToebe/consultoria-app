@@ -47,7 +47,9 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-          cache-dependency-path: api/pom.xml
+          cache-dependency-path: | # a chave do maven-cache.yml
+            api/pom.xml
+            .github/workflows/maven-cache.yml
           server-id: github
           server-username-env-var: GITHUB_ACTOR
           server-password-env-var: GITHUB_TOKEN
