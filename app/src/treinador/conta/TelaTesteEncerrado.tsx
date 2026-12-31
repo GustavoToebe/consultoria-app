@@ -62,7 +62,7 @@ export function TelaTesteEncerrado() {
 
   return (
     <TelaPublica marca={marca} titulo={titulo} subtitulo={subtitulo} largura={comPlanos ? LARGURA_COM_PLANOS : LARGURA_PUBLICA}>
-      {acabou && resumo.dados ? <Montado resumo={resumo.dados} /> : null}
+      {acabou && resumo.dados && resumo.dados.alunos !== null ? <Montado resumo={resumo.dados} /> : null}
       {comPlanos ? (
         <EscolhaDePlano resumo={resumo.dados ?? null} outraAcao={(cheio) => <BotaoDoSuporte cheio={cheio} />} />
       ) : (
@@ -92,9 +92,9 @@ export function TelaTesteEncerrado() {
 function Montado({ resumo }: { resumo: ResumoDaConta }) {
   return (
     <GradeDeIndicadores minimo={96} vao={espaco(1)}>
-      <CartaoDeIndicador rotulo="Alunos" valor={String(resumo.alunos)} tamanho="medio" tabular />
-      <CartaoDeIndicador rotulo="Treinos" valor={String(resumo.treinos)} tamanho="medio" tabular />
-      <CartaoDeIndicador rotulo="Dietas" valor={String(resumo.dietas)} tamanho="medio" tabular />
+      {resumo.alunos === null ? null : <CartaoDeIndicador rotulo="Alunos" valor={String(resumo.alunos)} tamanho="medio" tabular />}
+      {resumo.treinos === null ? null : <CartaoDeIndicador rotulo="Treinos" valor={String(resumo.treinos)} tamanho="medio" tabular />}
+      {resumo.dietas === null ? null : <CartaoDeIndicador rotulo="Dietas" valor={String(resumo.dietas)} tamanho="medio" tabular />}
     </GradeDeIndicadores>
   );
 }

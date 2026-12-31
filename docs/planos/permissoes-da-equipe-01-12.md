@@ -18,7 +18,7 @@ mudar o perfil vale na próxima requisição. Este arquivo cobre a parte da API 
 | D5 | Resposta | aluno de outro responsável = 404 igual ao de outra consultoria (mesmo código e mensagem do id inexistente: cada recurso de `RECURSOS` leva a mensagem do serviço dele); no lote item a item, o mesmo `NAO_ENCONTRADO`/`COBRANCA_NAO_ENCONTRADA` do id inexistente | desenho do pedido |
 | D15 | Exceção à regra "só `pagamentos/` lê `CobrancaAluno*`/`ContratacaoAluno*`" | `TravaDosAlunosProprios.RECURSOS` lê, em JPQL de texto (o `ArquiteturaTest` não enxerga), só o `alunoId` de cobrança, contratação e acordo para autorizar; nunca situação de pagamento ("atraso nunca bloqueia" continua) | executor |
 | D6 | Listas | com a trava o "Meus" é forçado; filtrar por outro responsável ou "sem responsável" não acha ninguém (não devolve os próprios) | executor |
-| D7 | Rotas sem recorte | `/numeros`, `/financeiro/numeros`, `/financeiro/alunos-em-atraso`, `/financeiro/conferencias`, `/financeiro/exportacao*`, `/importacoes*` e `/auditoria*` respondem 403 `PERMISSAO_NEGADA` com a trava (contam ou nomeiam todos; a importação casa e sobrescreve aluno de qualquer responsável) | executor, **Gustavo confirma** |
+| D7 | Rotas sem recorte | `/numeros`, `/financeiro/numeros`, `/financeiro/alunos-em-atraso`, `/financeiro/conferencias`, `/financeiro/exportacao*`, `/importacoes*` e `/auditoria*` (e também `/financeiro/lancamentos*` e `/inscricoes/indicadores`) respondem 403 `PERMISSAO_NEGADA` com a trava (contam ou nomeiam todos; a importação casa e sobrescreve aluno de qualquer responsável) | executor, **Gustavo confirma** |
 | D8 | Agenda | com a trava, lista e resumo só do próprio membro; abrir/alterar compromisso só o dele; marcar exige todos os alunos próprios | executor, **Gustavo confirma** |
 | D9 | Teto | a trava reduz poder: perfil travado cabe no teto de qualquer um; perfil sem trava não cabe no teto de quem está travado (não cria, não edita, não atribui, não convida, não desliga) | desenho do pedido |
 | D10 | Campo ausente no PUT | `soAlunosProprios` ausente mantém o gravado (o app que não conhece o campo não destrava); ausente ao criar = falso | executor |
@@ -53,11 +53,10 @@ mudar o perfil vale na próxima requisição. Este arquivo cobre a parte da API 
 
 ### Decidir com o Gustavo (B2, revisão de 01/12; código não mudou)
 - Comunidade não travada: o membro travado modera conteúdo (posts, comentários, apelidos, grupos) de aluno de outro responsável e vê a foto do perfil dele.
-- Totais das tags (`GET /tags-de-alunos`, `totalAlunos`) contam a consultoria inteira (só número, sem nome).
-- `/financeiro/lancamentos` (lançamentos avulsos da consultoria, sem aluno) segue aberto ao travado com `FINANCEIRO_LER`, enquanto `/financeiro/numeros` dá 403.
+- Totais (29/12, "nenhum total da consultoria inteira", `docs/regras/api-equipe-acesso-e-convites.md`): as tags contam só os próprios alunos e o caixa fica fechado.
 
 ### Portas que não foram travadas (e por quê)
-- Interessados ainda não aceitos (`/inscricoes*` abertos, retornos, indicadores): ainda não são alunos; seguem para quem atende a fila.
+- Interessados ainda não aceitos (`/inscricoes*` abertos): ainda não são alunos; a fila segue para quem atende (os retornos, só os de quem pede). Os indicadores (somam o funil inteiro) dão 403.
 - `POST /inscricoes/{id}/aceitar` com e-mail de aluno já existente responde 409 `ALUNO_JA_EXISTE` com o `alunoId` dele, mesmo que seja de outro responsável (abrir dá 404).
 
 ## Fora do escopo

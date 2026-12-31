@@ -52,6 +52,18 @@ async function abrirPlanejamento(page: Page, aba: string, largura: number, criar
   return api;
 }
 
+test('lista com a trava "só os próprios alunos" (`uso` nulo): sem contagem de uso, e excluir não diz quantos', async ({ page }) => {
+  const { errosDaPagina } = await abrirPlanejamento(page, 'atualizacao', 1280, {
+    'GET /questionarios': { corpo: [{ ...detalhe(NOVO_ID, 'ATUALIZACAO', UMA_SECAO), uso: null }] },
+  });
+  await expect(page.getByText(/Publicado v1/)).toBeVisible();
+  await expect(page.getByText(/Sem uso ainda|envio|null/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mais ações de Questionário fictício' }).click();
+  await page.getByText('Excluir questionário', { exact: true }).click();
+  await expect(page.getByText('Quem o usava passa a usar o padrão da consultoria. Esta ação não pode ser desfeita.')).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
 for (const largura of [390, 1280]) {
   for (const a of ABAS) {
     test(`${largura} px, ${a.aba}: o "Novo" abre com o modelo recomendado marcado e manda o modelo escolhido`, async ({ page }) => {

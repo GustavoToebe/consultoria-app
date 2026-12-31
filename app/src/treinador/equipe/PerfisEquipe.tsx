@@ -74,7 +74,7 @@ export function PerfisEquipe({perfis,recarregar}:{perfis:PerfilEquipe[];recarreg
         {!p.ativo?<Selo texto="Inativo" tipo="neutro"/>:null}
         {p.soAlunosProprios?<Selo texto="Só os próprios alunos" tipo="neutro"/>:null}
       </>} rodape={larga&&pode('PERFIL_ALTERAR')?botoes:undefined}>
-        <Texto variante="suave">{p.descricao||DESCRICOES_PADRAO[p.nome]||'—'}</Texto><Texto variante="suave">{p.usuarios} {p.usuarios===1?'usuário':'usuários'}</Texto>
+        <Texto variante="suave">{p.descricao||DESCRICOES_PADRAO[p.nome]||'—'}</Texto>{p.usuarios===null?null:<Texto variante="suave">{p.usuarios} {p.usuarios===1?'usuário':'usuários'}</Texto>}
         {larga?null:<Permitido codigo="PERFIL_ALTERAR">{botoes}</Permitido>}
       </Cartao>;
     })}

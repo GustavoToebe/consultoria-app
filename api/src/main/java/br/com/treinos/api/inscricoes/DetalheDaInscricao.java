@@ -1,5 +1,6 @@
 package br.com.treinos.api.inscricoes;
 
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.inscricoes.Crm.MotivoEncerramento;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Duplicidade;
@@ -23,6 +24,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,13 +33,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * Monta o detalhe e os resumos da fila (chamado dentro da transação de quem lê ou altera). Sempre poucas consultas por
  * página, nunca uma por linha. Objetivo e observação da inscrição aceita seguem as regras do aluno (só com
- * {@code ALUNO_SENSIVEL_LER}); o id do aluno só sai para quem vê alunos.
+ * {@code ALUNO_SENSIVEL_LER}); o id do aluno só sai para quem vê alunos. Com a trava "só os próprios alunos", a data e o
+ * texto do retorno só saem para o dono dele ({@link #retornoVisivel}).
  */
 @Component
 class DetalheDaInscricao {
@@ -47,6 +51,9 @@ class DetalheDaInscricao {
     static final int RETORNOS = 100;
     /** O que a equipe sem {@code ALUNO_LER} vê no lugar do nome de quem indicou. */
     static final String UM_ALUNO = "Um aluno";
+    /** Eventos que levam a data e o texto do retorno. */
+    private static final Set<Crm.TipoEvento> DE_RETORNO = EnumSet.of(Crm.TipoEvento.RETORNO_MARCADO,
+            Crm.TipoEvento.RETORNO_ALTERADO, Crm.TipoEvento.RETORNO_CONCLUIDO);
 
     private final InscricaoRepository inscricoes;
     private final InscricaoNotaRepository notas;
@@ -90,7 +97,8 @@ class DetalheDaInscricao {
     InscricaoDetalhe detalhe(Inscricao i) {
         List<InscricaoNota> listaNotas = notas.findByInscricaoIdOrderByCriadaEmAsc(i.getId());
         List<InscricaoEvento> listaEventos = eventos.findByInscricaoIdOrderByCriadoEmDesc(i.getId(), PageRequest.of(0, EVENTOS));
-        List<InscricaoRetorno> listaRetornos = retornos.daInscricao(i.getId(), PageRequest.of(0, RETORNOS));
+        List<InscricaoRetorno> listaRetornos = retornos.daInscricao(i.getId(), PageRequest.of(0, RETORNOS)).stream()
+                .filter(r -> retornoVisivel(r, i)).toList();
         List<UUID> pessoas = new ArrayList<>(List.of(Objects.requireNonNullElse(i.getResponsavelId(), ZERO),
                 Objects.requireNonNullElse(i.getPagamentoConfirmadoPor(), ZERO),
                 Objects.requireNonNullElse(i.getEncerradaPor(), ZERO),
@@ -135,13 +143,21 @@ class DetalheDaInscricao {
                 i.getChamarDeNovoEm());
     }
 
-    /** Os eventos gravados e os contatos, do mais novo ao mais antigo, no mesmo teto. */
+    /**
+     * Os eventos gravados e os contatos, do mais novo ao mais antigo, no mesmo teto. Com a trava "só os próprios alunos", o
+     * evento de retorno escrito por outra pessoa fica, mas sem data nem texto (o evento não aponta o retorno, então vale o autor).
+     */
     private static List<Evento> historico(List<InscricaoEvento> eventos, List<InscricaoContato> contatos,
                                           Map<UUID, String> nomes) {
+        UUID travado = AlunosDoEscopo.responsavelTravado();
         return Stream.concat(
-                        eventos.stream().map(e -> new Evento(e.getId(), e.getTipo(), e.getCiclo(), e.getDe(), e.getPara(),
-                                e.getMotivo() == null ? null : MotivoEncerramento.valueOf(e.getMotivo()), e.getDetalhe(),
-                                nomes.get(e.getAutorId()), e.getCriadoEm())),
+                        eventos.stream().map(e -> {
+                            boolean oculto = travado != null && DE_RETORNO.contains(e.getTipo()) && !travado.equals(e.getAutorId());
+                            return new Evento(e.getId(), e.getTipo(), e.getCiclo(), oculto ? null : e.getDe(),
+                                    oculto ? null : e.getPara(),
+                                    e.getMotivo() == null ? null : MotivoEncerramento.valueOf(e.getMotivo()),
+                                    oculto ? null : e.getDetalhe(), nomes.get(e.getAutorId()), e.getCriadoEm());
+                        }),
                         contatos.stream().map(c -> new Evento(c.getId(), Crm.TipoEvento.CONTATO, c.getCiclo(), c.getCanal().name(),
                                 c.getResultado().name(), null, null, nomes.get(c.getAutorId()), c.getCriadoEm())))
                 .sorted(Comparator.comparing(Evento::criadoEm).reversed()).limit(EVENTOS).toList();
@@ -213,14 +229,28 @@ class DetalheDaInscricao {
                 r.getConcluidoEm(), nomes.get(r.getConcluidoPor()), r.getCriadoEm(), r.getVersao());
     }
 
-    /** Próximo retorno pendente das inscrições em atendimento da página; anota em {@code emDia} as com um de hoje em diante. */
+    /**
+     * Trava "só os próprios alunos": quem a tem só lê e altera o retorno de que é dono ({@link InscricaoRetorno#dono}). Sem a
+     * trava, todos.
+     */
+    static boolean retornoVisivel(InscricaoRetorno r, Inscricao i) {
+        UUID travado = AlunosDoEscopo.responsavelTravado();
+        return travado == null || travado.equals(r.dono(i));
+    }
+
+    /**
+     * Próximo retorno pendente (visível a quem pede) das inscrições em atendimento da página; anota em {@code emDia} as com um de
+     * hoje em diante, de qualquer dono: "sem retorno" é da inscrição, como no filtro {@code esfriando}.
+     */
     private Map<UUID, ProximoRetorno> proximosRetornos(List<Inscricao> lista, Set<UUID> emDia) {
-        List<UUID> abertas = lista.stream().filter(i -> i.getSituacao().aberta()).map(Inscricao::getId).toList();
+        Map<UUID, Inscricao> abertas = lista.stream().filter(i -> i.getSituacao().aberta())
+                .collect(Collectors.toMap(Inscricao::getId, Function.identity()));
         if (abertas.isEmpty()) return Map.of();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Map<UUID, ProximoRetorno> resultado = new LinkedHashMap<>();
-        for (InscricaoRetorno r : retornos.pendentesDe(abertas)) {
+        for (InscricaoRetorno r : retornos.pendentesDe(abertas.keySet())) {
             if (!r.getData().isBefore(hoje)) emDia.add(r.getInscricaoId());
+            if (!retornoVisivel(r, abertas.get(r.getInscricaoId()))) continue;
             resultado.putIfAbsent(r.getInscricaoId(), new ProximoRetorno(r.getId(), r.getData(), r.getDescricao(),
                     r.getData().isBefore(hoje)));
         }

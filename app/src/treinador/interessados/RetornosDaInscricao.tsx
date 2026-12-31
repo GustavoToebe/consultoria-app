@@ -45,7 +45,7 @@ export function RetornosDaInscricao({ dados, podeAlterar, responsaveis, executar
       aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre os retornos" texto="No dia (ou atrasado), a pessoa aparece em Para fazer agora. Quem ligou os avisos de Interessados também recebe um resumo às 8h." />}>
       {pendentes.length === 0 && !editando ? <Texto variante="suave">Nenhum retorno marcado.</Texto> : null}
       {pendentes.map((r) => (editando !== 'novo' && editando?.id === r.id ? (
-        <FormularioDoRetorno key={r.id} inicial={r} rotuloSalvar="Salvar retorno" responsaveis={responsaveis} ocupado={ocupado === 'retorno'}
+        <FormularioDoRetorno key={r.id} inicial={{ ...r, responsavelId: r.responsavelId ?? dados.responsavelId }} rotuloSalvar="Salvar retorno" responsaveis={responsaveis} ocupado={ocupado === 'retorno'}
           aoCancelar={() => setEditando(null)}
           aoSalvar={(corpo) => executar('retorno', () => alterarRetorno(r.id, { ...corpo, versao: r.versao }), 'Retorno reagendado.', () => setEditando(null))} />
       ) : (
@@ -63,7 +63,7 @@ export function RetornosDaInscricao({ dados, podeAlterar, responsaveis, executar
         </ItemDoRetorno>
       )))}
       {editando === 'novo' ? (
-        <FormularioDoRetorno inicial={{ descricao: '', data: null, responsavelId: dados.responsavelId }} rotuloSalvar="Marcar" responsaveis={responsaveis} ocupado={ocupado === 'retorno'}
+        <FormularioDoRetorno inicial={{ descricao: '', data: null, responsavelId: null }} rotuloSalvar="Marcar" responsaveis={responsaveis} ocupado={ocupado === 'retorno'}
           aoCancelar={() => setEditando(null)}
           aoSalvar={(corpo) => executar('retorno', () => marcarRetorno(dados.id, corpo), 'Retorno marcado.', () => setEditando(null))} />
       ) : null}

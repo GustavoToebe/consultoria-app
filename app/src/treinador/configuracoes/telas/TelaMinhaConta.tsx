@@ -75,7 +75,9 @@ export function TelaMinhaConta() {
         <View onLayout={aoMedir} style={estilos.pagina}>
           <Colunas larga={larga}
             assinatura={<Secao id="assinatura"><SuaAssinatura conta={conta.dados ?? null} aoAtualizar={conta.recarregar} /></Secao>}
-            consumo={<Secao id="consumo"><CartaoConsumo consumo={consumo.dados} erro={consumo.erro} recarregar={consumo.recarregar} /></Secao>}
+            // Sem itens: a trava "só os próprios alunos" não vê os totais da consultoria.
+            consumo={consumo.dados && !consumo.dados.itens.length ? null
+              : <Secao id="consumo"><CartaoConsumo consumo={consumo.dados} erro={consumo.erro} recarregar={consumo.recarregar} /></Secao>}
             faturas={<Secao id="faturas"><CartaoFaturas conta={conta.dados ?? null} aoAtualizar={conta.recarregar} /></Secao>}
             cadastro={<Secao id="cadastro">{conta.dados ? <CartaoCadastro conta={conta.dados} /> : <SemContaAinda titulo="Cadastro" />}</Secao>} />
           <RolarAte secao={secaoPedida} pronto={pronto} />

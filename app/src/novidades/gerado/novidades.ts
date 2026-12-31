@@ -83,6 +83,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-retorno-com-responsavel",
+    "data": "2026-12-31",
+    "titulo": "Retorno novo fica com quem marcou",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao marcar um retorno de interessado sem escolher o responsável, ele fica com quem marcou.",
+    "corpo": "- **Responsável:** continua dando para escolher outra pessoa da equipe.\n- **Reagendar:** ao tirar o responsável, o retorno passa para quem salvou.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-video-do-exercicio",
     "data": "2026-12-31",
     "titulo": "Mostre o exercício com o seu próprio vídeo",
