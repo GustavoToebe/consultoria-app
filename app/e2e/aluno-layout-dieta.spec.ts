@@ -185,8 +185,9 @@ for (const janela of MATRIZ) {
           titulo(page, 'Total do dia'), page.getByText(NOMES[0], { exact: true }), titulo(page, 'Medicação e ergogênicos'), titulo(page, 'Suplementação'),
           pdf(page)].map(caixa));
         expect(ordem.map((c) => c.y)).toEqual([...ordem.map((c) => c.y)].sort((a, b) => a - b));
-        // Orientações e Observações continuam recolhidas no celular.
-        await expect(page.getByText('Observação fictícia da dieta.', { exact: true })).toHaveCount(0);
+        // Orientações e Observações continuam recolhidas no celular, com o começo do texto à vista (30/12: o recado nunca nasce escondido).
+        await expect(page.getByRole('button', { name: 'Observações, recolhido' })).toBeVisible();
+        await expect(page.getByText('Observação fictícia da dieta.', { exact: true })).toBeVisible();
       } else {
         // Apoio à direita das refeições: as duas ações lado a lado no topo, depois o Total do dia e a Água de hoje.
         await expect(apoio(page)).toBeVisible();
@@ -424,9 +425,12 @@ test('1280: orientações e observações abertas, recolhíveis, com o formato d
   await expect(page.getByText('3 litros', { exact: true })).toBeVisible();
   await expect(page.getByText('Sem açúcar no café.', { exact: true })).toBeVisible();
   await expect(page.getByText(/\*\*|__/)).toHaveCount(0);
-  // Continuam recolhíveis.
+  // Continuam recolhíveis; fechado, fica o começo do texto, sem as marcas do formato (30/12).
   await page.getByRole('button', { name: 'Observações, expandido' }).click();
-  await expect(page.getByText('Sem açúcar no café.', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Observações, recolhido' })).toBeVisible();
+  await expect(page.getByText('Do seu treinador', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Sem açúcar no café.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/\*\*|__/)).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 

@@ -108,7 +108,7 @@ public class Consultoria {
     @Column(name = "ranking_ativo", nullable = false)
     private boolean rankingAtivo = true;
 
-    /** Os {@link EstiloDoElo} que a consultoria desligou, separados por vírgula (V620). */
+    /** Os {@link EstiloDoElo} que a consultoria desligou, separados por vírgula (V614). */
     @Column(name = "elos_desligados", nullable = false)
     private String elosDesligados = "";
 

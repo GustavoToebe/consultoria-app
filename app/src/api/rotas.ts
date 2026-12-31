@@ -29,6 +29,7 @@ import type {
   ContaRequest,
   Contas,
   ContasAPagar,
+  DadosDaConta,
   FiltroDoExtrato,
   ItensSemConta,
   PagarRequest,
@@ -295,6 +296,7 @@ import type {
   ItensGoogleAgenda,
   MudancaGoogleAgenda,
   RecusaGoogleAgenda,
+  UsoDasCategorias,
 } from "./tipos";
 
 /**
@@ -1248,6 +1250,13 @@ export const configuracaoPublica = (semCache = false) =>
       semRenovar: true,
       semCache,
     },
+  );
+
+/** Chamada leve só para saber se a API responde: sem sessão e sem repetir. Quem decide é `aoResponderApi`, não o resultado. */
+export const conferirConexao = () =>
+  requisicao<unknown>("/actuator/health", { semRenovar: true, semCache: true, limiteMs: 8000 }).then(
+    () => undefined,
+    () => undefined,
   );
 
 // ---- Convite (público) ----
@@ -3049,8 +3058,15 @@ export const salvarPastaComoModelo = (
     metodo: "POST",
     corpo: { nome, descricao },
   });
-export const excluirPasta = (id: string) =>
-  requisicao<void>(`/pastas/${seg(id)}`, { metodo: "DELETE" });
+/** `somenteVazia`: a API recusa (409 `PASTA_COM_PLANOS`) se a pasta ganhou um plano nesse meio tempo. */
+export const excluirPasta = (id: string, somenteVazia = false) =>
+  requisicao<void>(`/pastas/${seg(id)}${somenteVazia ? "?somenteVazia=true" : ""}`, { metodo: "DELETE" });
+/** O `inicio` e o `fim` são os que a confirmação mostrou: se a pasta mudou de período, a API recusa. */
+export const moverPlano = (tipo: TipoPlano, id: string, destino: { id: string; inicio: string | null; fim: string | null }, versao: number) =>
+  requisicao<import("./tipos").MoverPlanoResposta>(`/${seg(prefixo(tipo))}/${seg(id)}/mover`, {
+    metodo: "POST",
+    corpo: { pastaId: destino.id, versao, inicio: destino.inicio, fim: destino.fim },
+  });
 export const excluirPlano = (tipo: TipoPlano, id: string) =>
   requisicao<void>(`/${seg(prefixo(tipo))}/${seg(id)}`, { metodo: "DELETE" });
 
@@ -3468,6 +3484,9 @@ export const criarConta = (corpo: ContaRequest) =>
   requisicao<ContaFinanceira>("/financeiro/contas", { metodo: "POST", corpo });
 export const alterarConta = (id: string, corpo: ContaRequest) =>
   requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}`, { metodo: "PUT", corpo });
+/** "Copiar dados": a única leitura com titular, agência e número (ALTERAR; fica na auditoria). */
+export const dadosDaConta = (id: string) =>
+  requisicao<DadosDaConta>(`/financeiro/contas/${seg(id)}/dados`, { metodo: "POST" });
 export const arquivarConta = (id: string, arquivar: boolean) =>
   requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}/${arquivar ? "arquivar" : "desarquivar"}`, { metodo: "POST" });
 export const excluirConta = (id: string, versao: number) =>
@@ -3487,6 +3506,7 @@ export const alterarTransferencia = (id: string, corpo: TransferenciaRequest) =>
 export const excluirTransferencia = (id: string, versao: number) =>
   requisicao<void>(`/financeiro/transferencias/${seg(id)}${consultaFinanceiro({ versao })}`, { metodo: "DELETE" });
 export const categoriasDoFinanceiro = () => requisicao<Categoria[]>("/financeiro/categorias");
+export const usoDasCategorias = () => requisicao<UsoDasCategorias>("/financeiro/categorias/uso");
 export const criarCategoria = (corpo: CategoriaRequest) =>
   requisicao<Categoria>("/financeiro/categorias", { metodo: "POST", corpo });
 export const alterarCategoria = (id: string, corpo: CategoriaRequest) =>

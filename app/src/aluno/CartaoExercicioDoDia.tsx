@@ -99,8 +99,8 @@ export function CartaoExercicioDoDia({
               <Texto numerico variante="pequeno">{MODALIDADES[e.modalidade] ?? e.modalidade}</Texto>
             </View>
           ) : null}
-          {resumo ? <Texto numerico variante="pequeno">{resumo}</Texto> : null}
-          {blocosDeCardio.map((linha, i) => <Texto key={i} numerico variante="pequeno">{linha}</Texto>)}
+          {resumo ? <Texto numerico>{resumo}</Texto> : null}
+          {blocosDeCardio.map((linha, i) => <Texto key={i} numerico>{linha}</Texto>)}
         </View>
         {feito ? <CheckCircle2 size={22} color={feito.sinal} aria-hidden /> : <ChevronRight size={22} color={cores.textoSuave} />}
       </View>

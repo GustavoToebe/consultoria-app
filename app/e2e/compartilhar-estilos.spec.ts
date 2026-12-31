@@ -6,13 +6,13 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Emblema } from '../src/api/gamificacaoTipos';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, RESUMO_SEM_TREINO, sessao, simularApi, type RespostasApi } from './api-falsa';
+import { abrirTreinoConcluido, ehJpeg, novaPublicacao, publicarNaComunidade } from './publicar-cartao-falso';
 
 /**
  * "Compartilhar com estilo" (docs/planos/compartilhar-estilos-e-elos-31-12.md), pela tela Conquistas: o painel do emblema, os sete
- * estilos, a foto (fictícia, gerada aqui), "Mostrar emblema", o PNG igual à prévia e o que acontece quando a arte não vem. A
- * página roda com a CSP de produção. `E2E_CAPTURAS=<pasta>` grava as telas.
+ * estilos, a foto (fictícia, gerada aqui), "Mostrar emblema", o PNG igual à prévia e o que acontece quando a arte não vem. O
+ * treino concluído usa as mesmas opções: Conquistas e Elo do dia, "Copiar texto" e "Publicar na comunidade". `E2E_CAPTURAS=<pasta>` grava as telas.
  */
-const CSP = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; worker-src 'self' blob:";
 const IMAGEM = '/aluno/conquistas/imagem?emblema=RECORDE_50D';
 
 const emblema = (e: Partial<Emblema> & Pick<Emblema, 'tipo' | 'titulo' | 'familia'>): Emblema =>
@@ -27,10 +27,6 @@ async function abrir(page: Page, caminho: string, { largura = 390, tema = 'CLARO
   await page.setViewportSize({ width: largura, height: 900 });
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [ALUNO.id, tema] as const);
   await fixarHoje(page);
-  await page.route((u) => u.pathname.startsWith('/aluno'), async (route) => {
-    const resposta = await route.fetch();
-    await route.fulfill({ response: resposta, headers: { ...resposta.headers(), 'content-security-policy': CSP } });
-  });
   const api = await simularApi(page, {
     ...(await sessaoDeAluno(page)),
     ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
@@ -238,4 +234,98 @@ test('sem usar a gamificação, o endereço da imagem não abre nada', async ({ 
   await abrir(page, IMAGEM, { extras: { 'GET /aluno/gamificacao/emblemas': erroApi(403, 'Sem permissão.') } });
   await expect(imagem(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Imagem da conquista' })).toBeVisible();
+});
+
+/** O treino de hoje (19/10/2026) rendeu dois emblemas (um deles do Diário) e 55 XP. */
+const DO_TREINO: RespostasApi = {
+  'GET /aluno/gamificacao': { corpo: { ...RESUMO_SEM_TREINO, xp: 55 } },
+  'GET /aluno/gamificacao/extrato': { corpo: { itens: [{ origem: 'TREINO', pontos: 40, data: '2026-10-19' }, { origem: 'RECORDE', pontos: 15, data: '2026-10-19' }], temMais: false } },
+  'GET /aluno/gamificacao/emblemas': { corpo: EMBLEMAS.map((e) => (e.conquistadoEm ? { ...e, conquistadoEm: '2026-10-19T12:00:00-03:00' } : e)) },
+};
+const copiado = async (page: Page) => (await page.evaluate(() => navigator.clipboard.readText())).split('\r\n').join('\n');
+
+for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1366, 'CLARO'], [1366, 'ESCURO']] as const) {
+  test(`treino concluído com estilo: Conquistas, Elo, copiar o texto, baixar e publicar na comunidade (${largura} px, ${tema.toLowerCase()})`, async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { api, envios } = await abrirTreinoConcluido(page, { tema, extras: DO_TREINO });
+    await expect(imagem(page)).toHaveAttribute('aria-label', /^Cartão do treino, layout Clássico, fundo Cor da marca/);
+    await capturar(page, `treino-padrao-${largura}-${tema.toLowerCase()}`);
+
+    // Pelo teclado: as setas trocam o estilo e levam o foco.
+    await estilo(page, 'Padrão').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(estilo(page, 'Fofo sombrio')).toBeFocused();
+    await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Fofo sombrio, Stories 9:16: 5º treino/);
+    // O emblema do Diário não entra.
+    await page.getByRole('radio', { name: 'Conquistas', exact: true }).click();
+    await expect(imagem(page)).toHaveAttribute('aria-label', /Emblema Sem teto \(épico\)/);
+    await expect(imagem(page)).not.toHaveAttribute('aria-label', /água/);
+    await capturar(page, `treino-fofo-conquistas-${largura}-${tema.toLowerCase()}`);
+    await page.getByRole('radio', { name: 'Elo', exact: true }).click();
+    await expect(imagem(page)).toHaveAttribute('aria-label', /Ferro III.*\+55 XP hoje/);
+    await estilo(page, 'Ácido').click();
+    await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Ácido, Stories 9:16.*Ferro III/);
+    // Passar de duas colunas para uma (e voltar) não perde o que foi escolhido.
+    await page.getByRole('radio', { name: 'Feed 4:5' }).click();
+    for (const w of [largura === 390 ? 1366 : 390, largura]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.waitForTimeout(300);
+      await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Ácido, Feed 4:5.*Ferro III/);
+    }
+    await page.getByRole('radio', { name: 'Stories 9:16' }).click();
+    const baixada = await baixar(page);
+    expect(baixada).toMatchObject({ nome: 'treino-2026-10-19-stories.png', largura: 1080, altura: 1920 });
+    expect(await diferenca(page, baixada)).toBeLessThan(0.02);
+
+    await page.getByRole('button', { name: 'Copiar texto' }).click();
+    await expect(page.getByText('Texto copiado', { exact: true })).toBeVisible();
+    expect(await copiado(page)).toMatch(/^Treino concluído: Posterior de coxa · 19\/10\nDuração: 52 min\n/);
+
+    expect(envios).toHaveLength(0);
+    await publicarNaComunidade(page);
+    await expect(novaPublicacao(page).getByRole('button', { name: 'Tirar o cartão' })).toBeVisible();
+    await expect(novaPublicacao(page).getByRole('textbox', { name: 'Texto', exact: true })).toHaveValue(/^Treino concluído: Posterior de coxa/);
+    expect(envios).toHaveLength(1);
+    expect(ehJpeg(envios[0]!)).toBe(true);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('estilo com a foto do treino: publicar não envia a imagem sozinho', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { envios } = await abrirTreinoConcluido(page, { extras: DO_TREINO });
+  await estilo(page, 'Neo-tribal').click();
+  await page.getByRole('radio', { name: 'Minha foto' }).click();
+  await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Neo-tribal, com a sua foto/);
+  await publicarNaComunidade(page);
+  await expect(novaPublicacao(page).getByText('O cartão mostra a sua foto. Todos da comunidade vão ver.')).toBeVisible();
+  expect(envios).toHaveLength(0);
+});
+
+test('imagem da conquista: copiar o texto e publicar na comunidade, sem nada do treino', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { envios } = await abrirTreinoConcluido(page, { extras: DO_TREINO });
+  await page.goto(IMAGEM);
+  await page.getByRole('button', { name: 'Copiar texto' }).click();
+  await expect(page.getByText('Texto copiado', { exact: true })).toBeVisible();
+  expect(await copiado(page)).toBe('Nova conquista: Sem teto. Recorde de carga em 50 dias.');
+  await publicarNaComunidade(page);
+  const folha = novaPublicacao(page);
+  await expect(folha.getByRole('button', { name: 'Tirar o cartão' })).toBeVisible();
+  await expect(folha.getByRole('textbox', { name: 'Texto', exact: true })).toHaveValue('Nova conquista: Sem teto. Recorde de carga em 50 dias.');
+  await expect(folha.getByRole('checkbox')).toHaveCount(0);
+  expect(envios).toHaveLength(1);
+});
+
+test('treino sem emblema: Conquistas diz por quê; gamificação desligada: Conquistas e Elo somem', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await abrirTreinoConcluido(page, { extras: { ...DO_TREINO, 'GET /aluno/gamificacao/emblemas': { corpo: [] } } });
+  await expect(page.getByRole('radio', { name: 'Conquistas. Sem emblema neste treino', exact: true })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: 'Elo', exact: true })).toBeEnabled();
+  await abrirTreinoConcluido(page, { extras: { 'GET /aluno/gamificacao': { corpo: { ...RESUMO_SEM_TREINO, ativa: false } } } });
+  await expect(page.getByRole('radio', { name: 'Clássico', exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^(Conquistas|Elo)/ })).toHaveCount(0);
 });

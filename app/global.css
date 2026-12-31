@@ -94,6 +94,11 @@
 :focus:not(:focus-visible) {
  outline: none;
 }
+/* `ui/Escolha`: depois do clique, Shift sozinho (Win+Shift+S) ou o foco posto por script já ligam o `:focus-visible`. `data-ponteiro`
+   (`ui/focoDoTeclado`) segura o anel até uma tecla de verdade. */
+[data-ponteiro] [data-escolha] :focus-visible {
+ outline: none;
+}
 /* Partes dentro de uma borda só (`ui/SeletorDeMes`): o anel fica por dentro, no contorno do realce da parte, sem passar da borda
    nem ficar debaixo da parte vizinha. */
 [data-partes] :focus-visible {

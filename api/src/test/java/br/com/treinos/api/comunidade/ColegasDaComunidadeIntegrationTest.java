@@ -61,6 +61,8 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     private JsonNode loginB;
     private UUID usuarioB;
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+    /** Treinar em 31/12 ou 01/01 rende também o emblema secreto "Virada", que só o dono vê. */
+    private final int virada = hoje.getDayOfYear() == 1 || hoje.getDayOfYear() == hoje.lengthOfYear() ? 1 : 0;
 
     @BeforeEach
     void preparar() throws Exception {
@@ -554,7 +556,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(doColega.toString()).doesNotContain("conquistadaEm").doesNotContain("\"id\"");
 
         JsonNode doDono = api.get("/aluno/comunidade/perfis/" + usuarioB, loginB, 200).get("conquistas");
-        assertThat(doDono).hasSameSizeAs(doColega);
+        assertThat(doDono).hasSize(doColega.size() + virada);
         assertThat(campos(doDono.get(0))).containsExactlyInAnyOrder("id", "tipo", "titulo", "descricao", "familia", "grau", "raridade", "conquistadaEm");
     }
 

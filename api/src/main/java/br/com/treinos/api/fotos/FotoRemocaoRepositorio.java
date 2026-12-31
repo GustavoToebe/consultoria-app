@@ -41,13 +41,21 @@ class FotoRemocaoRepositorio {
         }
     }
 
+    /** Há mídia do treino não apagada com este id (reenviado depois de um descarte): o objeto do treino é dela e não sai. */
+    boolean ehDeMidiaViva(ObjetoDeFoto objeto) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from sessao_midia where id = ? and consultoria_id = ? and apagada_em is null)",
+                Boolean.class, objeto.fotoId(), objeto.consultoriaId()));
+    }
+
     /**
      * Remoção marcada ANTES de o objeto ir ao bucket: se o processo cair entre o envio e o registro, a fila o apaga depois de
-     * {@code quando}. Quem registra o arquivo desmarca com {@link #concluir}, na mesma transação.
+     * {@code quando}. Quem registra o arquivo desmarca com {@link #concluir}, na mesma transação. Item que já existe fica para a data
+     * mais distante das duas.
      */
     void agendar(ObjetoDeFoto objeto, Instant quando) {
         jdbc.update("insert into foto_remocao (objeto, consultoria_id, proxima_tentativa) values (?, ?, ?) "
-                + "on conflict (objeto) do nothing",
+                + "on conflict (objeto) do update set proxima_tentativa = greatest(foto_remocao.proxima_tentativa, excluded.proxima_tentativa)",
                 objeto.fotoId(), objeto.consultoriaId(), em(quando));
     }
 

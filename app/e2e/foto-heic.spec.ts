@@ -11,10 +11,9 @@ import { sessaoDeAluno } from './aluno';
  * Foto HEIC (padrão das câmeras da Samsung e do iPhone) escolhida na web, onde o Chrome não a lê: é decodificada no
  * aparelho, já reduzida, girada pela orientação gravada nela, e sobe em JPEG sem EXIF (sem o GPS), com a tarja nos
  * pixels. Também JPEG grande girado, PNG e as mensagens de formato, foto grande e foto estragada. A página roda com a
- * CSP de produção (`script-src 'self'`, sem `eval` nem WebAssembly). As fotos são blocos de cor gerados por
+ * CSP que o `servidor.mjs` manda (`script-src 'self'`, sem `eval` nem WebAssembly). As fotos são blocos de cor gerados por
  * `scripts/fotos/gerar-fotos-ficticias.py` (metade de cima laranja, de baixo azul, depois de girada).
  */
-const CSP = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; worker-src 'self' blob:";
 const ANAMNESE_ID = 'n0000000-0000-4000-8000-000000000051';
 const FOTO_1 = 'f0000000-0000-4000-8000-000000000051';
 const FOTOS: PerguntaAtualizacao = { id: 'corpo', tipo: 'FOTOS', rotulo: 'Fotos do período', obrigatoria: false, max: 2, lugares: ['Frente', 'Costas'] };
@@ -79,13 +78,11 @@ async function abrirAnamnese(page: Page, largura = 390) {
     },
     [`GET /aluno/fotos/${FOTO_1}`]: (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpegDoCorpo(subidas[0]) }),
   });
-  // O documento sai com a CSP de produção: um `eval` ou WebAssembly no decodificador falharia aqui.
-  await page.route((url) => url.pathname === '/aluno/anamnese', async (route) => {
-    const resposta = await route.fetch();
-    await route.fulfill({ response: resposta, headers: { ...resposta.headers(), 'content-security-policy': CSP } });
-  });
+  // Sem `eval` nem WebAssembly liberados: um deles no decodificador falharia aqui.
   const documento = await page.goto('/aluno/anamnese');
-  expect(documento?.headers()['content-security-policy']).toBe(CSP);
+  const csp = documento?.headers()['content-security-policy'];
+  expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com;");
+  expect(csp).not.toContain('unsafe-eval');
   await expect(page.getByText('Próxima foto: Frente')).toBeVisible();
   return { ...api, subidas, pedacosDoLibheif, violacoes, originaisEnviadas };
 }

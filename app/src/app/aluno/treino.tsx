@@ -17,6 +17,7 @@ import { AtalhosDoTreino } from '../../aluno/treino/AtalhosDoTreino';
 import { linhaDaSemana } from '../../aluno/treino/arranjoDoTreino';
 import { DivisaoDaSemana } from '../../aluno/treino/DivisaoDaSemana';
 import { OrientacoesAbertas } from '../../aluno/treino/OrientacoesAbertas';
+import { RecadoDoTreinador } from '../../aluno/RecadoDoTreinador';
 import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { caminhoDaConclusao, caminhoDaSessao, useSessaoDoDia } from '../../aluno/useSessaoDoDia';
 import { useComecarTreino } from '../../aluno/barra/useComecarTreino';
@@ -202,7 +203,7 @@ function ConteudoDoTreino() {
       ) : null}
       {/* Sem o título do plano (nome de trabalho do treinador, 25/11): o seletor mostra a pasta pelo nome limpo da API e, sem ela, só o período. */}
       {pacote ? <SeletorPlano soComVarios rotulo={treino ? periodo : null} /> : null}
-      {somenteLeitura ? <Texto variante="suave">Você está vendo outro plano. Para registrar uma série, volte ao plano em uso.</Texto> : null}
+      {somenteLeitura ? <Texto>Você está vendo outro plano. Para registrar uma série, volte ao plano em uso.</Texto> : null}
       {/* Celular: mobilidade e cardio em duas linhas, no topo; cada uma abre a tela dela. */}
       {colunas === 'pilha' ? <AtalhosDoTreino mobilidade={<CartaoDaMobilidade versao={versaoMobilidade} consulta />} /> : null}
       {conteudo && treino && quantas > 1 ? (
@@ -280,7 +281,7 @@ function TreinoDaDivisao({ sessao, letra, animar }: { sessao: Sessao; letra: str
         {total ? <Texto variante="suave" numerico>{feitas} de {contagem(total, 'série feita', 'séries feitas')}</Texto> : null}
       </View>
       {base.cardio ? <Texto>Cardio: {base.cardio}</Texto> : null}
-      {base.observacao ? <Texto variante="suave">{base.observacao}</Texto> : null}
+      <RecadoDoTreinador texto={base.observacao} />
       <View style={estilos.acoes}>
         {acao.principal === 'VER_RESUMO' ? (
           <Botao rotulo="Ver resumo" rotuloAcessivel="Ver o resumo do treino" tipo="acaoCheia" Icone={Trophy} aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))} />

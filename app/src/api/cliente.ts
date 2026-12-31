@@ -130,6 +130,24 @@ type RespostaRenovacaoDesktop =
   | { situacao: 'troca_de_usuario' }
   | { situacao: 'sem_conexao'; codigo: string; mensagem: string };
 
+type OuvinteDeResposta = (saiuEm: number, ok: boolean) => void;
+const ouvintesDeResposta = new Set<OuvinteDeResposta>();
+
+/**
+ * Avisa cada resposta que veio da API pela rede (`saiuEm`: quando o pedido saiu; `ok`: 2xx): quem se achava sem internet
+ * volta a ter, mesmo sem o aparelho avisar. Devolve como parar.
+ */
+export function aoResponderApi(ouvinte: OuvinteDeResposta): () => void {
+  ouvintesDeResposta.add(ouvinte);
+  return () => void ouvintesDeResposta.delete(ouvinte);
+}
+
+/** Não conta o que o cache do navegador pode ter respondido (`max-age`) nem a página de erro do proxy (502 ou mais, sem JSON). */
+function avisarResposta(saiuEm: number, status: number, tipo: string, doCache: string) {
+  if (/max-age=[1-9]/.test(doCache) || (status >= 502 && !tipo.includes('json'))) return;
+  for (const ouvinte of [...ouvintesDeResposta]) ouvinte(saiuEm, status >= 200 && status < 300);
+}
+
 let accessToken: string | null = null;
 let aoEncerrarSessao: (() => void) | null = null;
 let aoCicloDesligadoSessao: (() => void) | null = null;
@@ -720,6 +738,7 @@ async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes, donoDoEnvio
   exigirDono();
 
   let resposta: RespostaApiDesktop;
+  const saiuEm = Date.now();
   try {
     resposta = await invocarComandoDesktop<RespostaApiDesktop>('sessao_requisicao_api', {
       entrada: {
@@ -752,6 +771,8 @@ async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes, donoDoEnvio
       resposta.erroRedeMensagem ?? MENSAGEM_SEM_CONEXAO,
     );
   }
+
+  avisarResposta(saiuEm, resposta.status, resposta.contentType ?? '', '');
 
   if (resposta.ok) {
     if (resposta.status === 204) {
@@ -848,7 +869,7 @@ function esperarAntesDe(tentativas: number, inicio: number): Promise<void> {
 }
 
 /** O aparelho diz que está sem rede (web: `navigator.onLine`; nativo: NetInfo). Na dúvida (NetInfo falhou), sem rede. */
-async function semRede(): Promise<boolean> {
+export async function semRede(): Promise<boolean> {
   if (WEB_NAVEGADOR) return typeof navigator !== 'undefined' && navigator.onLine === false;
   try {
     // require sob demanda: o NetInfo exige o módulo nativo ao carregar, e o cliente é importado por quase todo teste do Jest.
@@ -887,8 +908,10 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
   const limite = setTimeout(desistir, opcoes.limiteMs ?? TIMEOUT_MS);
   if (opcoes.sinal?.aborted) desistir();
   opcoes.sinal?.addEventListener('abort', desistir);
+  const saiuEm = Date.now();
+  let resposta: Response;
   try {
-    return await fetch(url, {
+    resposta = await fetch(url, {
       method: opcoes.metodo ?? 'GET',
       headers,
       body,
@@ -904,6 +927,9 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
     clearTimeout(limite);
     opcoes.sinal?.removeEventListener('abort', desistir);
   }
+  // `?.`: resposta simulada em teste pode vir sem cabeçalhos.
+  avisarResposta(saiuEm, resposta.status, resposta.headers?.get('Content-Type') ?? '', opcoes.semCache ? '' : (resposta.headers?.get('Cache-Control') ?? ''));
+  return resposta;
 }
 
 /** "Sem conexão" que veio do prazo do próprio cliente (o pedido pode estar sendo processado): não repete. */
