@@ -23,6 +23,8 @@ export const PERFIS_PRONTOS: readonly { nome: string; regiao: RegiaoDoMovimento 
 /** Passo do botão de mais e menos; digitado vale qualquer inteiro de 0 a 100. */
 export const PASSO_DA_DIVISAO = 5;
 export const MAXIMO_DE_PONTOS = 6;
+/** Só o editor cobra o mínimo; o servidor aceita um ponto só. */
+export const MINIMO_DE_PONTOS = 2;
 export const NOME_DO_PONTO_MAXIMO = 20;
 export const RECADO_MAXIMO = 120;
 export const SEM_PERFIL_NO_CARDIO = 'Cardio não tem perfil de resistência.';
@@ -32,6 +34,21 @@ type ComPerfil = { perfilDeResistencia?: PerfilPrescrito | null };
 /** "Dividir o peso" recém-escolhido: os nomes iniciais, sem número nenhum. */
 export function divisaoVazia(): PontoDaDivisao[] {
   return NOMES_INICIAIS_DA_DIVISAO.map((nome) => ({ nome, percentual: null }));
+}
+
+/** Mais um ponto, no fim, à espera do nome; no máximo, a mesma divisão. */
+export const comPontoNovo = (divisao: readonly PontoDaDivisao[]): PontoDaDivisao[] =>
+  (divisao.length < MAXIMO_DE_PONTOS ? [...divisao, { nome: '', percentual: null }] : [...divisao]);
+
+/** Sem o ponto `i`. O número dele não vai para os outros: a soma mostra quanto falta (`faltaNaDivisao`). */
+export const semPonto = (divisao: readonly PontoDaDivisao[], i: number): PontoDaDivisao[] =>
+  (divisao.length > MINIMO_DE_PONTOS ? divisao.filter((_, j) => j !== i) : [...divisao]);
+
+/** O ponto `i` uma posição acima (-1) ou abaixo (1), com o nome e o número dele. */
+export function comPontoMovido(divisao: readonly PontoDaDivisao[], i: number, delta: 1 | -1): PontoDaDivisao[] {
+  const nova = [...divisao];
+  if (nova[i + delta]) nova.splice(i + delta, 0, ...nova.splice(i, 1));
+  return nova;
 }
 
 /** Em que parte do movimento o ponto `i` (de cima para baixo) pesa mais; só se sabe com três pontos (senão nulo). */
@@ -102,6 +119,9 @@ export function comUmPasso(percentual: number | null | undefined, sentido: 1 | -
 export function perfilDaSerie(e: ComPerfil, s: ComPerfil): PerfilPrescrito | null {
   return s.perfilDeResistencia ?? e.perfilDeResistencia ?? null;
 }
+
+/** O treinador dividiu o peso desta série entre os pontos. */
+export const pedeDivisao = (e: ComPerfil, s: ComPerfil): boolean => !!perfilDaSerie(e, s)?.divisao?.length;
 
 /** O resumo da linha do exercício no editor; nulo quando nenhuma série tem valor. */
 export function resumoDoPerfilDoExercicio(e: ComPerfil & { series: readonly Serie[] }): string | null {

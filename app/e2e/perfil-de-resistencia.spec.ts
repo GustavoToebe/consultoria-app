@@ -18,7 +18,7 @@ const SOMA_ERRADA = 'A divisão do peso precisa somar 100% (está em 70%).';
 
 const semana = () => conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples()]));
 const recado = (area: Locator) => area.getByRole('textbox', { name: 'Recado sobre o ajuste (opcional)' });
-const tresPontos = (area: Locator) => area.getByRole('switch', { name: 'Máquina com três pontos de anilha', exact: true });
+const tresPontos = (area: Locator) => area.getByRole('switch', { name: 'Máquina com pontos de anilha', exact: true });
 const ponto = (area: Locator, nome: string) => area.getByRole('textbox', { name: `${nome}, em %`, exact: true });
 const painel = (page: Page) => page.getByTestId('perfil-de-resistencia');
 const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar modelo', exact: true }).first().click();
@@ -148,7 +148,7 @@ for (const largura of [390, 1366]) {
     await page.getByRole('button', { name: 'Perfil de resistência', exact: true }).click();
     const area = painel(page);
     await tresPontos(area).click();
-    await area.getByRole('button', { name: 'Renomear pontos', exact: true }).click();
+    await area.getByRole('button', { name: 'Editar pontos', exact: true }).click();
     const nome = (posicao: string) => area.getByRole('textbox', { name: `Nome do ponto ${posicao}`, exact: true });
     // O campo não passa de 20 letras.
     await nome('de cima').fill('Suporte mais de cima ficou grande');
@@ -165,7 +165,7 @@ for (const largura of [390, 1366]) {
     await expect(area.getByRole('img', { name: 'Onde vai o peso: 70% suporte mais de cima · 30% base', exact: true })).toBeVisible();
     await dentroDaTela(page, area);
     await foto(page, `renomear-${largura}-claro`, area);
-    await area.getByRole('button', { name: 'Fechar os nomes', exact: true }).click();
+    await area.getByRole('button', { name: 'Fechar a edição', exact: true }).click();
     await expect(nome('de cima')).toHaveCount(0);
 
     const trocar = page.getByRole('button', { name: 'Trocar exercício: Supino reto', exact: true });
@@ -209,6 +209,124 @@ for (const largura of [390, 1366]) {
     await expect(linhaDaSerie(page, /^Série 1 · WS.*Recado: braço para baixo/)).toBeVisible();
     await serie.getByRole('button', { name: 'Voltar ao do exercício', exact: true }).click();
     await expect(serie.getByText(`Vale o do exercício: ${RESUMO}`, { exact: true })).toBeVisible();
+  });
+}
+
+// ---- Número de pontos: de 2 a 6, a ordem e o exercício fora da biblioteca ----
+
+/** 20 letras sem espaço: o pior caso para quebrar a linha. */
+const nomeLongo = (i: number) => `Suportedoaparelhoum${i}`;
+/** Texto cortado (reticências ou caixa menor que o texto) dentro da área. */
+const cortados = (area: Locator) => area.evaluate((raiz) => [...raiz.querySelectorAll('*')]
+  .filter((el) => el.childElementCount === 0 && el.textContent?.trim() && getComputedStyle(el).overflow !== 'visible' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2))
+  .map((el) => el.textContent));
+
+for (const largura of [360, 390, 1366]) {
+  test(`número de pontos: de 2 a 6, com nome de 20 letras, ordem e remover sem redistribuir (${largura})`, async ({ page }) => {
+    const { salvos } = await abrirModelo(page, { largura, modo: 'avancado', conteudo: semana() });
+    await abrirExercicio(page, 'Supino reto');
+    await page.getByRole('button', { name: 'Perfil de resistência', exact: true }).click();
+    const area = painel(page);
+    const adicionar = area.getByRole('button', { name: 'Adicionar ponto', exact: true });
+    const nome = (n: number) => area.getByRole('textbox', { name: `Nome do ponto ${n}`, exact: true });
+    await tresPontos(area).click();
+    await area.getByRole('button', { name: 'Descendente: 100% em cima', exact: true }).click();
+
+    // O quarto entra no fim e pede o nome; o que é só de três pontos some.
+    await adicionar.click();
+    await expect(nome(4)).toBeFocused();
+    await expect(area.getByText('Dê um nome ao ponto.', { exact: true })).toBeVisible();
+    await expect(area.getByRole('button', { name: /^(Descendente|U invertido|Ascendente)/ })).toHaveCount(0);
+    await expect(area.getByText(/^(Começar por um perfil|Pesa mais)/)).toHaveCount(0);
+    await expect(area.getByRole('img', { name: /^Onde vai o peso/ })).toHaveCount(0);
+    await adicionar.click();
+    await adicionar.click();
+    await expect(adicionar).toBeDisabled();
+    await expect(area.getByText('São no máximo 6 pontos.', { exact: true })).toBeVisible();
+    for (let i = 1; i <= 6; i++) await nome(i).fill(nomeLongo(i));
+    for (const [i, v] of [50, 10, 10, 10, 10, 10].entries()) await ponto(area, nomeLongo(i + 1)).fill(String(v));
+    await expect(area.getByText('Soma dos pontos', { exact: true }).locator('..')).toContainText('100%');
+    await dentroDaTela(page, area);
+    expect(await cortados(area)).toEqual([]);
+    await foto(page, `6-pontos-editando-${largura}-claro`, area);
+
+    // O foco anda com o ponto: dois toques no teclado descem duas posições.
+    await area.getByRole('button', { name: `Descer ${nomeLongo(1)}`, exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(area.getByRole('button', { name: `Descer ${nomeLongo(1)}`, exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(nome(3)).toHaveValue(nomeLongo(1));
+    await area.getByRole('button', { name: 'Fechar a edição', exact: true }).click();
+    await expect(area.getByRole('button', { name: /^Remover ponto/ })).toHaveCount(0);
+    await dentroDaTela(page, area);
+    expect(await cortados(area)).toEqual([]);
+    await foto(page, `6-pontos-${largura}-claro`, area);
+
+    // Remover o de 50% não mexe nos outros: diz quanto falta.
+    await area.getByRole('button', { name: 'Editar pontos', exact: true }).click();
+    await area.getByRole('button', { name: `Remover ponto ${nomeLongo(1)}`, exact: true }).click();
+    await expect(area.getByText('Soma dos pontos', { exact: true }).locator('..')).toContainText('Faltam 50%');
+    await expect(ponto(area, nomeLongo(2))).toHaveValue('10');
+    await expect(adicionar).toBeEnabled();
+    for (const n of [3, 4]) await area.getByRole('button', { name: `Remover ponto ${nomeLongo(n)}`, exact: true }).click();
+    // De volta a três, volta o que é só deles, com os nomes que estão.
+    await expect(area.getByRole('img', { name: /^Onde vai o peso/ })).toBeVisible();
+    await area.getByRole('button', { name: `Remover ponto ${nomeLongo(5)}`, exact: true }).click();
+    await expect(area.getByRole('button', { name: /^Remover ponto/ })).toHaveCount(0);
+    await expect(area.getByText(/^São no mínimo 2 pontos/)).toBeVisible();
+    await foto(page, `2-pontos-falta-${largura}-claro`, area);
+    await ponto(area, nomeLongo(2)).fill('60');
+    await ponto(area, nomeLongo(6)).fill('40');
+    await area.getByRole('button', { name: 'Fechar a edição', exact: true }).click();
+    await dentroDaTela(page, area);
+    await foto(page, `2-pontos-${largura}-claro`, area);
+    await salvar(page);
+    await expect.poll(() => salvos.length).toBe(1);
+    expect(salvos[0].sessoes[0].exercicios[0].perfilDeResistencia).toEqual({ divisao: [{ nome: nomeLongo(2), percentual: 60 }, { nome: nomeLongo(6), percentual: 40 }] });
+  });
+}
+
+for (const modo of ['avancado', 'simples'] as const) {
+  for (const largura of [390, 1366]) {
+    test(`número de pontos: fora da biblioteca avisa ao pedir a divisão, e salva sem perder o pedido (${modo}, ${largura})`, async ({ page }) => {
+      const { salvos } = await abrirModelo(page, { largura, modo, permissoes: ['BIBLIOTECA_ALTERAR'], conteudo: conteudo(dia('seg', 'Peito', 1, [{ ...supinoSimples(), exercicioId: null }])) });
+      if (modo === 'simples') await acaoDoMenu(await menuDaLinha(page, 'Supino reto'), 'Observação para o aluno').click();
+      else {
+        await abrirExercicio(page, 'Supino reto');
+        await page.getByRole('button', { name: 'Perfil de resistência', exact: true }).click();
+      }
+      const area = painel(page);
+      const aviso = page.getByText(/^Este exercício não está na biblioteca/);
+      await expect(aviso).toHaveCount(0);
+      await tresPontos(area).click();
+      await expect(aviso).toBeVisible();
+      await ponto(area, 'Em cima').fill('70');
+      await ponto(area, 'Embaixo').fill('30');
+      await dentroDaTela(page, area);
+      await foto(page, `fora-da-biblioteca-${modo}-${largura}-claro`, area);
+      await area.getByRole('button', { name: 'Salvar na Biblioteca', exact: true }).click();
+      const folha = page.getByRole('dialog', { name: /^Adicionar à biblioteca/ });
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await folha.getByRole('button', { name: 'Vincular agora', exact: true }).click();
+      await expect(folha).toHaveCount(0);
+      await expect(aviso).toHaveCount(0);
+      await salvar(page);
+      await expect.poll(() => salvos.length).toBe(1);
+      expect(salvos[0].sessoes[0].exercicios[0]).toMatchObject({ exercicioId: BIBLIOTECA[0].id, perfilDeResistencia: { divisao: DIVISAO } });
+    });
+  }
+}
+
+for (const largura of [360, 390]) {
+  test(`número de pontos: na linha do Simples os seis aparecem inteiros (${largura})`, async ({ page }) => {
+    const divisao = [50, 10, 10, 10, 10, 10].map((percentual, i) => ({ nome: nomeLongo(i + 1), percentual }));
+    await abrirModelo(page, { largura, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [{ ...supinoSimples(), perfilDeResistencia: { divisao } }])) });
+    const linha = linhaSimples(page, 'Supino reto');
+    const resumo = linha.getByText(/^50% suportedoaparelhoum1 · .*suportedoaparelhoum6$/);
+    await expect(resumo).toBeVisible();
+    expect(await resumo.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(2);
+    await semRolagemHorizontal(page);
+    await foto(page, `6-pontos-linha-do-simples-${largura}-claro`, linha);
   });
 }
 

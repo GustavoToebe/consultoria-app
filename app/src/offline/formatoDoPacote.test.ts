@@ -323,6 +323,8 @@ describe('formato do pacote salvo no aparelho', () => {
       return p;
     };
     expect(pacoteNoFormatoAtual(com({ divisao: [{ nome: 'Em cima', percentual: 100 }], chaveNova: 1 }))).toBe(true);
+    // O app que já está no aparelho recebe a máquina com outro número de pontos sem recusar o plano.
+    for (const n of [2, 4, 6]) expect(pacoteNoFormatoAtual(com({ divisao: Array.from({ length: n }, (_, i) => ({ nome: `Ponto ${i + 1}` })) }))).toBe(true);
     expect(pacoteNoFormatoAtual(com(null))).toBe(true);
     expect(pacoteNoFormatoAtual(com('3'))).toBe(false);
   });

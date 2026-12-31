@@ -18,9 +18,10 @@ interface Lado { nome: string; pesos: string }
 interface Linha { titulo?: string; texto?: string; lados?: Lado[]; nota?: string | null; abre?: boolean; acao: { rotulo: string; acessivel: string; aoTocar: () => void } }
 
 /**
- * A faixa da série na máquina de três pontos (perfil de resistência): o que o aluno lançou de cada lado; ainda sem lançar e com a
+ * A faixa da série na máquina com pontos de anilha (perfil de resistência): o que o aluno lançou de cada lado; ainda sem lançar e com a
  * carga de hoje conhecida, uma sugestão só (`pesoPorPontoDaSerie`), com um "Usar"; sem nenhum dos dois, o pedido do treinador em %
  * e o da última vez.
+ * Com mais de três pontos, um por linha e a ação embaixo: lado a lado não cabe no celular.
  * Tocar no texto de uma sugestão abre a folha com ela, como no cartão "Da última vez".
  */
 export function FaixaDosPontos({ numero, divisao, sugestao, montagem, anterior, aoAbrir, aoUsarSugestao }: {
@@ -41,6 +42,8 @@ export function FaixaDosPontos({ numero, divisao, sugestao, montagem, anterior, 
     const [e, d] = [m.esquerdo, m.direito].map((l) => textoDosPontos(l, unidade) ?? 'sem peso') as [string, string];
     return e === d ? [{ nome: 'Cada lado', pesos: e }] : [{ nome: 'Lado esquerdo', pesos: e }, { nome: 'Lado direito', pesos: d }];
   };
+  const muitos = divisao.length > 3;
+  const umPorLinha = (t: string) => (muitos ? t.replaceAll(' · ', '\n') : t);
   const emTexto = (l: Lado[] | undefined) => l?.map((x) => `${x.nome}: ${x.pesos}`).join('. ') ?? '';
   const usar = (l: Lado[], aoTocar: () => void): Linha['acao'] => ({ rotulo: 'Usar', acessivel: `Usar na série ${numero}. ${emTexto(l)}`, aoTocar });
   const deOndeVeio = (o: SugestaoPorPonto) => (o.origem === 'PERCENTUAL' ? `${o.percentual}% da WS` : o.origem === 'WS_ANTERIOR' ? 'Igual à WS anterior'
@@ -63,24 +66,24 @@ export function FaixaDosPontos({ numero, divisao, sugestao, montagem, anterior, 
         const conteudo = (
           <>
             {l.titulo ? <Texto variante="pequeno">{l.titulo}</Texto> : null}
-            {l.texto ? <Texto style={estilos.forte}>{l.texto}</Texto> : null}
+            {l.texto ? <Texto style={estilos.forte}>{umPorLinha(l.texto)}</Texto> : null}
             {l.lados?.map((x) => (
               <View key={x.nome}>
                 <Texto style={estilos.forte}>{x.nome}</Texto>
-                <Texto numerico style={estilos.pesos}>{x.pesos}</Texto>
+                <Texto numerico style={estilos.pesos}>{umPorLinha(x.pesos)}</Texto>
               </View>
             ))}
             {l.nota ? <Texto numerico variante="pequeno">{l.nota}</Texto> : null}
           </>
         );
         return (
-          <View key={i} style={[estilos.linha, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
+          <View key={i} style={[estilos.linha, muitos && estilos.coluna, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
             {l.abre ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`${[l.titulo, emTexto(l.lados), l.nota].filter(Boolean).join('. ')}. Mudar antes de usar na série ${numero}`} onPress={aoAbrir}
-                style={(estado) => [estilos.textos, estilos.abrir, sobre(estado) && { backgroundColor: cores.sobre }]}>
+                style={(estado) => [muitos ? null : estilos.textos, estilos.abrir, sobre(estado) && { backgroundColor: cores.sobre }]}>
                 {conteudo}
               </Pressable>
-            ) : <View style={estilos.textos}>{conteudo}</View>}
+            ) : <View style={muitos ? null : estilos.textos}>{conteudo}</View>}
             <Botao rotulo={l.acao.rotulo} rotuloAcessivel={l.acao.acessivel} tipo="secundario" aoTocar={l.acao.aoTocar} />
           </View>
         );
@@ -92,6 +95,7 @@ export function FaixaDosPontos({ numero, divisao, sugestao, montagem, anterior, 
 const estilos = StyleSheet.create({
   faixa: { borderWidth: 1, borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1.5) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1) },
+  coluna: { flexDirection: 'column', alignItems: 'stretch' },
   textos: { flex: 1, minWidth: 0 },
   abrir: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   forte: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },

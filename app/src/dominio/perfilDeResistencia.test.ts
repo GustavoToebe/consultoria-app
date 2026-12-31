@@ -7,8 +7,8 @@ import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { herdarDoDeCima, motivosAvancados } from './modoSimples';
 import { obsDoExercicio, seriesDoPdf } from '../pdf/pdfTreino';
 import {
-  comPerfil, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, faltaNaDivisao, limparPerfil, linhaDoPerfilDoExercicio, linhaDoPerfilNaSerie, pedidoParaOAluno, perfilDaSerie, PERFIS_PRONTOS, regiaoDaPosicao, resumoDoPerfilDoExercicio,
-  semPerfilDoExercicio, temDesenho, textoDoPerfil,
+  comPerfil, comPontoMovido, comPontoNovo, comUmPasso, divisaoPronta, divisaoVazia, errosDoPerfil, faltaNaDivisao, limparPerfil, linhaDoPerfilDoExercicio, linhaDoPerfilNaSerie, pedeDivisao, pedidoParaOAluno, perfilDaSerie, PERFIS_PRONTOS, regiaoDaPosicao, resumoDoPerfilDoExercicio,
+  semPerfilDoExercicio, semPonto, somaDaDivisao, temDesenho, textoDoPerfil,
 } from './perfilDeResistencia';
 import { trocarEmTodasAsSessoes } from './trocarEmTodasAsSessoes';
 import type { ExercicioPlano, PerfilPrescrito } from '../api/tipos';
@@ -100,6 +100,44 @@ describe('perfil de resistência prescrito', () => {
     const { series } = comDois();
     expect(series.map((s) => linhaDoPerfilNaSerie(P, series, s))).toEqual(['70% em cima · 30% embaixo', '100% no meio']);
     expect(linhaDoPerfilNaSerie(P, e.series, e.series[0])).toBeNull();
+  });
+
+  it('acrescenta no fim, sem nome nem número, até 6', () => {
+    const quatro = comPontoNovo(P.divisao!);
+    expect(quatro).toEqual([...P.divisao!, { nome: '', percentual: null }]);
+    expect(errosDoPerfil({ divisao: quatro })).toEqual({ 'divisao[3].nome': 'Dê um nome ao ponto.' });
+    const seis = comPontoNovo(comPontoNovo(quatro));
+    expect(seis).toHaveLength(6);
+    expect(comPontoNovo(seis)).toEqual(seis);
+  });
+
+  it('remover não redistribui: a soma diz quanto falta; nunca fica com menos de 2', () => {
+    const dois = semPonto(P.divisao!, 0);
+    expect(dois).toEqual([{ nome: 'No meio', percentual: 0 }, { nome: 'Embaixo', percentual: 30 }]);
+    expect(faltaNaDivisao(somaDaDivisao(dois))).toBe('Faltam 70%');
+    expect(semPonto(dois, 0)).toEqual(dois);
+    // O pedido de antes (plano publicado, versão anterior) não muda junto.
+    expect(P).toEqual(divisao(70, 0, 30));
+  });
+
+  it('mudar a ordem leva o nome e o número; fora da ponta não anda', () => {
+    expect(comPontoMovido(P.divisao!, 0, 1).map((p) => [p.nome, p.percentual])).toEqual([['No meio', 0], ['Em cima', 70], ['Embaixo', 30]]);
+    expect(comPontoMovido(P.divisao!, 0, -1)).toEqual(P.divisao);
+    expect(comPontoMovido(P.divisao!, 2, 1)).toEqual(P.divisao);
+  });
+
+  it.each([2, 3, 4, 6])('com %i pontos: vale igual, e só com três há desenho e parte do movimento', (n) => {
+    const d = Array.from({ length: n }, (_, i) => ({ nome: `Ponto de vinte letr${i}`, percentual: i ? 10 : 110 - n * 10 }));
+    expect(errosDoPerfil({ divisao: d })).toEqual({});
+    expect(textoDoPerfil({ divisao: d })!.split(' · ')).toHaveLength(n);
+    expect([temDesenho(d), d.some((_, i) => regiaoDaPosicao(i, n))]).toEqual([n === 3, n === 3]);
+  });
+
+  it('a série pede a divisão pelo pedido dela ou pelo do exercício; só recado não é divisão', () => {
+    const e = comDois();
+    expect(e.series.map((s) => pedeDivisao(e, s))).toEqual([true, true]);
+    expect(pedeDivisao(e, comPerfil(e.series[1], { recado: 'devagar' }))).toBe(false);
+    expect(pedeDivisao({}, e.series[0])).toBe(false);
   });
 
   it('quanto falta (ou passou) para os 100%', () => {

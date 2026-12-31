@@ -341,6 +341,83 @@ test('ponto renomeado depois do treino: o histórico mostra o nome daquele dia, 
   await capturar(page, 'aluno-historico-do-exercicio-por-ponto-390');
 });
 
+// ---- Número de pontos e placas ----
+
+/** 20 letras sem espaço: o pior caso para quebrar a linha. */
+const nomeLongo = (i: number) => `Suportedoaparelhoum${i}`;
+const cortados = (area: ReturnType<typeof folha>) => area.evaluate((raiz) => [...raiz.querySelectorAll('*')]
+  .filter((el) => el.childElementCount === 0 && el.textContent?.trim() && getComputedStyle(el).overflow !== 'visible' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2))
+  .map((el) => el.textContent));
+
+for (const largura of [360, 390]) {
+  test(`número de pontos: 6 com nome de 20 letras, nada cortado, e grava os seis (${largura})`, async ({ page }) => {
+    const divisao = [50, 10, 10, 10, 10, 10].map((percentual, i) => ({ nome: nomeLongo(i + 1), percentual }));
+    const api = await abrir(page, { largura, sessoes: plano({ perfilDeResistencia: { divisao } }), preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+    await semRolagemHorizontal(page);
+    expect(await cortados(faixa(page, 1))).toEqual([]);
+    await capturar(page, `aluno-6-pontos-pedido-${largura}-claro`);
+    await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
+    // O desenho e "Onde pesa mais" são só de três pontos.
+    await expect(folha(page).getByRole('img', { name: 'Desenho da máquina com o peso de cada ponto' })).toHaveCount(0);
+    await expect(folha(page).getByRole('button', { name: 'Onde pesa mais' })).toHaveCount(0);
+    for (const [i, kg] of ['50', '10', '10', '10', '10', '12,5'].entries()) await peso(page, nomeLongo(i + 1).toLowerCase()).fill(kg);
+    expect(await cortados(folha(page))).toEqual([]);
+    // O nome não passa por baixo do campo, e a etiqueta fica numa linha só.
+    for (const [i, p] of divisao.entries()) {
+      const grupo = folha(page).getByRole('group', { name: p.nome, exact: true });
+      const nome = (await grupo.getByText(p.nome, { exact: true }).first().boundingBox())!;
+      const campo = (await grupo.getByRole('textbox').boundingBox())!;
+      expect(nome.x + nome.width, p.nome).toBeLessThanOrEqual(campo.x);
+      expect((await grupo.getByText(`Treinador pediu ${p.percentual}%`, { exact: true }).boundingBox())!.height, `etiqueta ${i + 1}`).toBeLessThan(30);
+    }
+    await semRolagemHorizontal(page);
+    await capturar(page, `aluno-6-pontos-folha-${largura}-claro`);
+    await folha(page).getByRole('button', { name: /^Usar 205.kg na série 1$/ }).click();
+    expect(await cortados(faixa(page, 1))).toEqual([]);
+    await capturar(page, `aluno-6-pontos-lancado-${largura}-claro`);
+    await reps(page, 1).fill('7');
+    await marcar(page, 1).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.montagem?.direito?.map((s) => s.nome)).toEqual(divisao.map((p) => p.nome));
+    expect(ultimoDaSerie(api.pedidos, 'w1')?.carga).toBe(205);
+  });
+}
+
+for (const largura of [360, 390, 1366]) {
+  test(`em placas o pedido por ponto aparece com "Lançar em kg", e o que foi feito em placas fica (${largura})`, async ({ page }) => {
+    const api = await abrir(page, {
+      largura, sessoes: plano({ series: [serie('w1', 'WORKING'), serie('w2', 'WORKING')] }),
+      estado: { placas: [{ exercicioId: SUPINO, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' }] },
+    });
+    const aviso = page.getByText('Seu treinador pediu o peso por ponto', { exact: true });
+    await expect(aviso).toBeVisible();
+    await expect(faixa(page, 1).getByRole('button', { name: /^Lançar peso de cada ponto/ })).toHaveCount(0);
+    await semRolagemHorizontal(page);
+    await capturar(page, `aluno-placas-${largura}-claro`);
+    await page.getByRole('textbox', { name: /^Placas da série 1/ }).fill('12');
+    await reps(page, 1).fill('7');
+    await marcar(page, 1).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ placas: 12, pesoDaPlacaKg: 5, carga: 60, concluida: true });
+
+    await page.getByRole('button', { name: /^Lançar em kg/ }).click();
+    await expect(aviso).toHaveCount(0);
+    await expect(faixa(page, 2).getByRole('button', { name: 'Lançar peso de cada ponto da série 2', exact: true })).toBeVisible();
+    await expect(page.getByLabel(/^Série 1 feita: 12 placas/)).toBeVisible();
+    await capturar(page, `aluno-placas-depois-${largura}-claro`);
+    // A troca não reescreve a série feita.
+    expect(enviados(api.pedidos).filter((r) => r.serieUid === 'w1' && r.concluida).every((r) => r.placas === 12 && !r.montagem)).toBe(true);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('em placas sem pedido por ponto não há aviso', async ({ page }) => {
+  await abrir(page, {
+    sessoes: plano({ perfilDeResistencia: { recado: 'devagar' } }),
+    estado: { placas: [{ exercicioId: SUPINO, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' }] },
+  });
+  await expect(page.getByRole('textbox', { name: /^Placas da série 1/ })).toBeVisible();
+  await expect(page.getByText('Seu treinador pediu o peso por ponto')).toHaveCount(0);
+});
+
 // ---- Cluster e Rest-pause: o peso de cada ponto montado uma vez, para todas as etapas ----
 
 const comEtapas = (tecnica: NonNullable<Serie['tecnica']>): Serie => ({ ...serie('w1', 'WORKING'), tecnica });

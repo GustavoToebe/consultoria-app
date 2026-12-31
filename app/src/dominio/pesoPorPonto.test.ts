@@ -3,7 +3,7 @@ import { chaveDoRecorde, montagemDaSerie, montagensDoAparelho, textoDosLados, te
 import type { Academia } from './cargasPossiveis';
 import { exercicio, serie } from './exemplosDeTreino.apoioTeste';
 import { divisaoPronta } from './perfilDeResistencia';
-import { anilhasDisponiveis, anilhasDoPeso, backoffPorPonto, cabeNosPontos, dividirPelosPontos, ladoComPesos, ladoNosPontos, pesoPorPontoDaSerie, soNosPontos } from './pesoPorPonto';
+import { anilhasDisponiveis, anilhasDoPeso, backoffPorPonto, cabeNosPontos, dividirPelosPontos, ladoComPesos, ladoNosPontos, montagemPeloPedido, pesoPorPontoDaSerie, soNosPontos } from './pesoPorPonto';
 
 const DIVISAO = [{ nome: 'Em cima', percentual: 10 }, { nome: 'No meio', percentual: 90 }, { nome: 'Embaixo', percentual: 0 }];
 const academia = (...anilhasKg: number[]): Academia => ({ anilhasKg, pilha: { auxiliaresKg: [] }, halteresKg: [] });
@@ -19,6 +19,18 @@ describe('peso de cada ponto', () => {
     expect(dividirPelosPontos(0.05, tercos).reduce((a, b) => a + b, 0)).toBeCloseTo(0.05, 10);
     expect(dividirPelosPontos(50, [{ nome: 'a', percentual: null }, { nome: 'b' }])).toEqual([0, 0]);
     expect(dividirPelosPontos(50, divisaoPronta('FINAL'))).toEqual([0, 0, 50]);
+  });
+
+  it.each([2, 3, 4, 6])('com %i pontos: divide, soma os dois lados e o back-off sai em cada um', (n) => {
+    const d = Array.from({ length: n }, (_, i) => ({ nome: `Ponto de vinte letr${i}`, percentual: i ? 10 : 110 - n * 10 }));
+    const m = montagemPeloPedido(200, d, { aparelhoId: 'padrao-x', apelido: 'Máquina 1', ajustes: [] }, [20, 10, 5, 2.5])!;
+    expect(m.esquerdo.map((s) => s.nome)).toEqual(d.map((p) => p.nome));
+    expect([m.esquerdo.length, totalDaMontagem(m), cabeNosPontos(m, d)]).toEqual([n, 200, true]);
+    const b = backoffPorPonto({ serie: backoff(80), divisao: d, ws: { carga: 200, montagem: m }, academia: null })!;
+    expect([b.montagem.esquerdo.length, b.totalKg]).toEqual([n, 160]);
+    // Ponto removido depois do treino: o registro antigo segue inteiro, e o de hoje não copia o que não existe mais.
+    expect(textoDosLados(m, 'kg', true)).toContain('ponto de vinte letr0');
+    expect(soNosPontos(m, d.slice(1))).toMatchObject({ esquerdo: [], direito: [] });
   });
 
   it('vira o menor número de anilhas; o que não fecha fica numa peça com o valor exato', () => {

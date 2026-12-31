@@ -12,7 +12,7 @@ import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { cargasPossiveisDoExercicio, tipoDoExercicio } from '../dominio/cargasPossiveis';
 
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
-import { pedidoParaOAluno, perfilDaSerie } from '../dominio/perfilDeResistencia';
+import { pedeDivisao, pedidoParaOAluno, perfilDaSerie } from '../dominio/perfilDeResistencia';
 import { pesoPorPontoDaSerie, soNosPontos } from '../dominio/pesoPorPonto';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
 import { InterruptorDoAquecimento } from './InterruptorDoAquecimento';
@@ -266,7 +266,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const pelaCarga = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
     ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
   });
-  const porPonto = e.series.map((s, i) => (semPontos || !perfilDaSerie(e, s)?.divisao?.length ? null : pesoPorPontoDaSerie({
+  const porPonto = e.series.map((s, i) => (semPontos || !pedeDivisao(e, s) ? null : pesoPorPontoDaSerie({
     exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia,
     cargaDeHoje: temCargaManual ? (baseNaCaixa ?? base) : null, sugestaoKg: pelaCarga[i]!.sugestao, maquina: maquinaDosPontos(i),
   })));
@@ -299,7 +299,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const semCarga = e.unidade === 'nenhuma';
   // Forma de carga que o app não conhece: sem campo de peso, sem sugestão, carga "—" (`dominio/modoDeCarga`).
   const cargaIlegivel = (s: Serie) => !semCarga && !cardio && cargaDeFormaDesconhecida(s.carga);
-  const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
+  const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e), pedePorPonto: e.series.some((s) => !feita(s.uid) && !soLeitura(s) && pedeDivisao(e, s)) } : null);
   const video = videoValido(e.videoUrl);
   const videoNaFolha = useVideoNaFolha(video ? e.videoUrl : null, 'Vídeo', e.nome);
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];

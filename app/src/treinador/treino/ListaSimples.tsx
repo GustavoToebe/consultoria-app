@@ -166,6 +166,9 @@ export function ListaSimples(p: PropsDaListaSimples) {
   const indiceDaFolha = folha ? exercicios.findIndex((e) => e.uid === folha.uid) : -1;
   const daFolha = indiceDaFolha >= 0 ? exercicios[indiceDaFolha] : null;
   const propsDaFolha = daFolha ? p.propsDe(daFolha, indiceDaFolha) : null;
+  // Uma folha de cada vez: a da observação fecha antes de abrir a da biblioteca.
+  const adicionarDaFolha = propsDaFolha?.aoAdicionarNaBiblioteca;
+  const salvarNaBiblioteca = adicionarDaFolha && (() => { fechar(); adicionarDaFolha(); });
   const indiceDoMenu = menuUid ? exercicios.findIndex((e) => e.uid === menuUid) : -1;
   const doMenu = indiceDoMenu >= 0 ? exercicios[indiceDoMenu] : null;
 
@@ -246,7 +249,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
       ) : lista}
       {doMenu ? <FolhaDeAcoes titulo={doMenu.nome.trim() || 'Exercício sem nome'} aoFechar={() => setMenuUid(null)} acoes={acoesDoMenu(doMenu, indiceDoMenu)} /> : null}
       {daFolha && propsDaFolha && folha?.qual === 'observacao'
-        ? <FolhaObservacaoDoExercicio exercicio={daFolha} erros={propsDaFolha.erros} aoMudar={propsDaFolha.aoMudar} aoFechar={fechar} /> : null}
+        ? <FolhaObservacaoDoExercicio exercicio={daFolha} erros={propsDaFolha.erros} aoMudar={propsDaFolha.aoMudar} aoSalvarNaBiblioteca={salvarNaBiblioteca} aoFechar={fechar} /> : null}
       {daFolha && propsDaFolha && folha?.qual === 'nomeEVideo'
         ? <FolhaNomeEVideo exercicio={daFolha} erros={propsDaFolha.erros} aoMudar={propsDaFolha.aoMudar} aoFechar={fechar} /> : null}
       {daFolha && propsDaFolha?.aoAdicionarAlternativa && propsDaFolha.aoTrocarEmTodas && folha?.qual === 'alternativas'
