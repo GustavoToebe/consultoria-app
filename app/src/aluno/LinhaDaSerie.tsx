@@ -263,9 +263,9 @@ export function LinhaDaSerie({
   };
   const marcar = () => {
     const gravar = marcarSerie(entrada);
-    // O ✓ no back-off sugerido leva a divisão que a faixa mostra, na máquina que a série já tiver.
-    const doBackoff = pontos?.backoff && valores.cargaEhSugestao && !(montagemAtual && temAnilhas(montagemAtual)) ? pontos.backoff.montagem : null;
-    const montagem = doBackoff && montagemAtual ? { ...montagemAtual, esquerdo: doBackoff.esquerdo, direito: doBackoff.direito } : doBackoff ?? montagemAtual;
+    // O ✓ com a carga sugerida leva a divisão que a faixa mostra, na máquina que a série já tiver.
+    const sugerida = pontos?.sugestao && valores.cargaEhSugestao && !(montagemAtual && temAnilhas(montagemAtual)) ? pontos.sugestao.montagem : null;
+    const montagem = sugerida && montagemAtual ? { ...montagemAtual, esquerdo: sugerida.esquerdo, direito: sugerida.direito } : sugerida ?? montagemAtual;
     const comMontagem = gravar && { ...gravar, ...(extraAtual && { cargaExtra: extraAtual }), ...(montagem && { montagem }) };
     if (comMontagem) aoRegistrar(emPlacasNaLinha ? comPlacas(comMontagem, pesoDaLinha) : comMontagem);
     // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.

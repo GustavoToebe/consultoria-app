@@ -27,6 +27,6 @@ it('sem nada pendente no aparelho, o aviso não aparece', () => {
 
 it('nota não enviada e vídeo que falhou entram no aviso, sem o texto da nota', () => {
   const texto = aviso({ ...vazio, notasNoAparelho: [{ situacao: 'LOCAL', texto: 'nota fictícia' }], midias: [{ tipo: 'VIDEO', estado: 'falhou' }] });
-  expect(texto).toBe('Você tem 1 nota de exercício e 1 vídeo ainda não enviados. Sair apaga esses registros. Conecte-se e sincronize antes, se puder.');
+  expect(texto).toBe('Você tem 1 nota de exercício e 1 vídeo ainda não enviados. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.');
   expect(texto).not.toContain('nota fictícia');
 });

@@ -130,7 +130,8 @@ export function testesJava(mudados, principais, testes) {
 }
 
 // Rodada reduzida do e2e (PR em rascunho). Falha fechada: o que não se sabe mapear roda a suíte inteira.
-const TUDO_NA_E2E = /^(\.github\/workflows\/e2e[^/]*\.yml|scripts\/testes-afetados\.mjs)$/;
+// O Caddyfile local entra porque o servidor dos testes de tela manda a CSP dele em todas as respostas.
+const TUDO_NA_E2E = /^(\.github\/workflows\/e2e[^/]*\.yml|scripts\/testes-afetados\.mjs|deploy-local\/Caddyfile)$/;
 const SPEC = /^app\/e2e\/.*\.spec\.tsx?$/;
 const SO_JEST = /^app\/(jest\.[^/]+\.(js|ts)|src\/.*\.test\.tsx?)$/;
 const MAXIMO_DE_PARTES = 16;
@@ -178,7 +179,7 @@ function proprioE2e() {
   ]);
   const so = (...m) => escolherE2e(m, fontes);
   assert.equal(so().modo, 'completa', 'diff vazio');
-  for (const global of ['app/package.json', 'app/package-lock.json', 'app/global.css', 'app/playwright.config.ts', '.github/workflows/e2e-suite.yml', 'scripts/testes-afetados.mjs']) {
+  for (const global of ['app/package.json', 'app/package-lock.json', 'app/global.css', 'app/playwright.config.ts', '.github/workflows/e2e-suite.yml', 'scripts/testes-afetados.mjs', 'deploy-local/Caddyfile']) {
     assert.equal(so('app/src/app/treinador/agenda.tsx', global).modo, 'completa', global);
   }
   assert.equal(so('app/jest.setup.ts').partes, 0, 'configuração do jest');

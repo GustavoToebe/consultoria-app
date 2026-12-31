@@ -3,9 +3,9 @@ import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode }
 import { StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
-import { maquinaDoExercicio, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
+import { comCadastro, maquinaDoExercicio, PREFIXO_DA_PRIMEIRA_MAQUINA, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
 import { kgDasPlacas } from '../dominio/pilhaDaMaquina';
-import { registroParaRepetir } from '../dominio/cargaEAjustes';
+import { maquinaNova, registroParaRepetir } from '../dominio/cargaEAjustes';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
 import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
 import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
@@ -235,17 +235,46 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   // Na máquina de pino valem as placas da máquina usada por último neste exercício.
   const daMaquina = e.exercicioId ? maquinaDoExercicio(aparelhos, e.exercicioId)?.pesos : null;
   const possiveis = p.previa ? null : cargasPossiveisDoExercicio(preferencias, e, emPlacas, kgDasPlacas(daMaquina, unidade));
+  const cardio = ehExercicioDeCardio(e);
+  const ultima = cardio ? null : (p.ultimaVez ?? null);
+  // A escolha de tipo é do aluno: a prévia do treinador leria as preferências DELE.
+  const tipoDeEquipamento = tipoDoExercicio((!p.previa && preferencias.tipoDeEquipamentoPorExercicio) || {}, e);
+  // "Carga e ajustes": o registro que o cartão da série repete e a memória de máquinas (só exercício da biblioteca).
+  const cargaEAjustesDaSerie = (i: number) => {
+    const id = p.previa ? null : e.exercicioId;
+    const daUltimaVez = anteriorDaSerie(ultima, e, i);
+    const anterior = registroParaRepetir({
+      hoje: i > 0 ? p.registroDe(e.series[i - 1]!.uid) : null, mesmaPrescricao: i > 0 && mesmaPrescricao(e.series[i - 1]!, e.series[i]!), ultima: daUltimaVez, guardada: id ? ultimaMontagemDe(aparelhos, id) : null, aparelhos,
+    });
+    return {
+      tipo: tipoDeEquipamento,
+      anterior: anterior && !id ? { ...anterior, montagem: null } : anterior,
+      aparelho: id ? { exercicioId: id, data: p.data } : null,
+    };
+  };
   // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; nas etapas
   // e na prévia o pedido vai em texto.
-  const porPonto = e.series.map((s, i) => (p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma' || etapasDaSerie(s) ? null
-    : pesoPorPontoDaSerie({ exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia })));
-  // No back-off por ponto a sugestão é a soma dos pontos, para o ✓ gravar o mesmo número que a faixa mostra.
+  const semPontos = p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma';
+  // A máquina da última vez, com o nome de agora; sem nenhuma, a primeira do exercício.
+  const maquinaDosPontos = (i: number) => {
+    const id = e.exercicioId!;
+    const daVez = cargaEAjustesDaSerie(i).anterior?.montagem;
+    if (daVez) return comCadastro(daVez, aparelhos);
+    const primeira = maquinaDoExercicio(aparelhos, id) ?? maquinaNova(aparelhos, id, `${PREFIXO_DA_PRIMEIRA_MAQUINA}${id}`);
+    return { aparelhoId: primeira.id, apelido: primeira.apelido, ajustes: [] };
+  };
+  const pelaCarga = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
+    ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
+  });
+  const porPonto = e.series.map((s, i) => (semPontos || etapasDaSerie(s) || !perfilDaSerie(e, s)?.divisao?.length ? null : pesoPorPontoDaSerie({
+    exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia,
+    cargaDeHoje: temCargaManual ? (baseNaCaixa ?? base) : null, sugestaoKg: pelaCarga[i]!.sugestao, maquina: maquinaDosPontos(i),
+  })));
+  // Com a divisão sugerida a carga é a soma dos pontos, para o ✓ gravar o mesmo número que a faixa mostra.
+  const calculadas = pelaCarga.map((c, i) => { const d = porPonto[i]?.sugestao; return d ? { ...c, sugestao: d.totalKg } : c; });
   // "Repetir" copia a montagem de um registro anterior: ponto renomeado de lá para cá não entra no de hoje.
   const nosPontosDeHoje = <T extends { montagem?: MontagemDoAparelho | null }>(r: T | null, i: number): T | null =>
     r && { ...r, montagem: soNosPontos(r.montagem ?? null, porPonto[i]?.divisao) };
-  const calculadas = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
-    ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
-  }).map((c, i) => { const b = porPonto[i]?.backoff; return b ? { ...c, sugestao: b.totalKg } : c; });
   const progressaoDeHoje = !temCargaManual ? calculadas.find((c) => c.progressao === 'SUBIR_CARGA') : undefined;
   const feita = (uid: string) => !!p.registroDe(uid)?.concluida;
   const contagem = contagemDoExercicio(e, feita, p.config.metodologia);
@@ -268,32 +297,15 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const abrirSerie = (uid: string) => { setEditandoUid(null); setFocoUid(uid); };
   const passo = passoDaCarga(e, p.config.arredondamentoKg);
   const semCarga = e.unidade === 'nenhuma';
-  const cardio = ehExercicioDeCardio(e);
   // Forma de carga que o app não conhece: sem campo de peso, sem sugestão, carga "—" (`dominio/modoDeCarga`).
   const cargaIlegivel = (s: Serie) => !semCarga && !cardio && cargaDeFormaDesconhecida(s.carga);
   const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
   const video = videoValido(e.videoUrl);
   const videoNaFolha = useVideoNaFolha(video ? e.videoUrl : null, 'Vídeo', e.nome);
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];
-  // A observação do treinador não mora aqui (30/12): atrás do "Guia" ninguém a via; vai no recado, antes das séries.
+  // A observação do treinador não mora aqui (30/12): atrás do "Guia" ninguém a via; vai no recado, antes das séries (o cardio também).
   const temComoFazer = comoFazer.length > 0 || !!p.demonstracao;
-  const ultima = cardio ? null : (p.ultimaVez ?? null);
   const anterior = (i: number) => (ultima ? textoDoAnterior(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(e.series[i]), unidade) : null);
-  // A escolha de tipo é do aluno: a prévia do treinador leria as preferências DELE.
-  const tipoDeEquipamento = tipoDoExercicio((!p.previa && preferencias.tipoDeEquipamentoPorExercicio) || {}, e);
-  // "Carga e ajustes": o registro que o cartão da série repete e a memória de máquinas (só exercício da biblioteca).
-  const cargaEAjustesDaSerie = (i: number) => {
-    const id = p.previa ? null : e.exercicioId;
-    const daUltimaVez = anteriorDaSerie(ultima, e, i);
-    const anterior = registroParaRepetir({
-      hoje: i > 0 ? p.registroDe(e.series[i - 1]!.uid) : null, mesmaPrescricao: i > 0 && mesmaPrescricao(e.series[i - 1]!, e.series[i]!), ultima: daUltimaVez, guardada: id ? ultimaMontagemDe(aparelhos, id) : null, aparelhos,
-    });
-    return {
-      tipo: tipoDeEquipamento,
-      anterior: anterior && !id ? { ...anterior, montagem: null } : anterior,
-      aparelho: id ? { exercicioId: id, data: p.data } : null,
-    };
-  };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
   // Recorde = bater a WS anterior (`recordeDaWs`), só com o exercício inteiro feito.
   const recorde = ativa === -1 && !cardio ? recordeDaWs(melhorWsDeHoje(e, p.registroDe), p.ultima) : null;

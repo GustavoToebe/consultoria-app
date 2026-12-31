@@ -1,6 +1,7 @@
 import { Paths } from 'expo-file-system';
 
 import { confirmarTentativa, iniciarEnvioDaTentativa } from '../../api/comunidade';
+import { comoDono } from '../../api/dono';
 import type { MidiaEscolhida } from '../../dominio/salvarTreino';
 import { novoUid } from '../../dominio/uid';
 import { apagarMidiaLocal, guardarSoNaAba } from '../../offline/arquivoDeMidia';
@@ -54,8 +55,8 @@ async function enviar(usuarioId: string, desafioId: string, { id, cargaKg, repet
   if (video.arquivo) guardarSoNaAba(video.uri, video.arquivo);
   try {
     await enviarVideoCurto({ uriLocal: video.uri, tamanho: video.tamanho, duracaoSegundos: Math.max(1, Math.round(video.duracaoSegundos ?? 0)) },
-      (pedido) => iniciarEnvioDaTentativa(desafioId, id, { cargaKg: cargaKg ?? 0, repeticoes, video: pedido }));
-    await confirmarTentativa(desafioId, id);
+      (pedido) => comoDono(usuarioId, () => iniciarEnvioDaTentativa(desafioId, id, { cargaKg: cargaKg ?? 0, repeticoes, video: pedido })));
+    await comoDono(usuarioId, () => confirmarTentativa(desafioId, id));
   } catch (erro) {
     // A confirmação chegou e a resposta se perdeu: já está na fila.
     if (codigoApi(erro) !== 'TENTATIVA_JA_ENVIADA') throw erro;
