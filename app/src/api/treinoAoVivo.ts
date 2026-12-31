@@ -1,4 +1,5 @@
 import { requisicao } from './cliente';
+import { doMesmoDono } from './dono';
 
 /** Acompanhamento ao vivo (`TreinoAoVivoDtos`): o sinal do aluno e a leitura da equipe. Sem foto, nota nem observação. */
 export interface SinalDoTreino {
@@ -58,13 +59,13 @@ export const sinalDoTreino = (corpo: SinalDoTreino) => requisicao<void>('/aluno/
 type Treino = Omit<SinalDoTreino, 'ativo' | 'sequencia'>;
 
 let sequencia = 0;
-let aberto: Treino | null = null;
+let aberto: { treino: Treino; meu: ReturnType<typeof doMesmoDono> } | null = null;
 
 /** Envio direto, fora da fila offline: sinal perdido é perdido. */
-export function enviarSinal(treino: Treino, ativo: boolean): Promise<void> {
-  aberto = ativo ? treino : null;
+export function enviarSinal(treino: Treino, ativo: boolean, meu = doMesmoDono()): Promise<void> {
+  aberto = ativo ? { treino, meu } : null;
   sequencia = Math.max(Date.now(), sequencia + 1);
-  return sinalDoTreino({ ...treino, ativo, sequencia }).catch(() => undefined);
+  return meu(() => sinalDoTreino({ ...treino, ativo, sequencia })).catch(() => undefined);
 }
 
 /** A escolha do próprio aluno (`TreinoAoVivoDtos.Preferencia`); `undefined` = ainda não lida, e aí o app não envia sinal. */
@@ -95,7 +96,7 @@ export const definirEscolhaDoAoVivo = (ligado: boolean) =>
   requisicao<{ ligado: boolean }>(CAMINHO_DA_ESCOLHA, { metodo: 'PUT', corpo: { ligado } }).then(guardar);
 
 /** Fim do sinal aberto, se houver. Nunca rejeita. */
-export const encerrarSinalAberto = (): Promise<void> => (aberto ? enviarSinal(aberto, false) : Promise.resolve());
+export const encerrarSinalAberto = (): Promise<void> => (aberto ? enviarSinal(aberto.treino, false, aberto.meu) : Promise.resolve());
 
 export const treinandoAgora = (meus: boolean) => requisicao<TreinandoAgora>(`/painel/treinando-agora?meus=${meus}`, { semRepetir: true });
 

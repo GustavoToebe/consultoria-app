@@ -846,3 +846,45 @@ describe('envio grande demais (413)', () => {
     expect(await erroDe('/aluno/exames/e1/arquivos', resposta, 'x')).toMatchObject({ codigo: 'EXAME_ARQUIVO_GRANDE', message: 'O arquivo passa de 10 MB.' });
   });
 });
+
+describe('cliente HTTP: fim da sessão', () => {
+  let fetchSimulado: jest.Mock;
+
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_API_URL = API;
+    mockLerRefresh.mockResolvedValue('refresh-velho');
+    fetchSimulado = jest.fn();
+    global.fetch = fetchSimulado as unknown as typeof fetch;
+  });
+
+  it.each([
+    ['ACESSO_RETIRADO', 'retirado'],
+    ['SESSAO_EXPIRADA', null],
+  ])('renovação recusada com %s fora do desktop: fim definitivo %s', async (codigo, fim) => {
+    fetchSimulado.mockImplementation((url: string) =>
+      Promise.resolve(String(url).endsWith('/auth/refresh') ? erro401(codigo) : erro401('TOKEN_EXPIRADO')));
+    const { requisicao, fimDefinitivoDaSessao } = carregarCliente();
+
+    await expect(requisicao('/aluno/painel')).rejects.toMatchObject({ status: 401 });
+
+    expect(fimDefinitivoDaSessao()).toBe(fim);
+  });
+
+  it('a exclusão da conta que o servidor aceitou vale mesmo que a sessão acabe antes da resposta', async () => {
+    let cliente!: Cliente;
+    let rotas!: typeof import('./rotas');
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      cliente = require('./cliente') as Cliente;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      rotas = require('./rotas') as typeof import('./rotas');
+    });
+    await cliente.guardarSessao({ accessToken: 'a', refreshToken: 'r', usuario: { id: 'aluno-1' } } as never);
+    fetchSimulado.mockImplementation(async () => {
+      cliente.definirUsuarioDaSessao(null);
+      return new Response(null, { status: 204 });
+    });
+
+    await expect(rotas.excluirMinhaConta('senha', 'EXCLUIR')).resolves.toBeUndefined();
+  });
+});

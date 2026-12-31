@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
+import { doMesmoDono } from '../api/dono';
 import type { ColetaLida, Exame, FonteDeExames, PropostaDoExame, SerieDoMarcador } from '../api/exames';
 import {
   analisarRascunho, avisoDeArquivosDemais, avisoDeExameRepetido, AVISO_DOS_VALORES, AVISOS_DA_LEITURA_POR_IA, AVISOS_DA_PROPOSTA, DICA_DA_DATA_DA_COLETA,
@@ -209,8 +210,10 @@ function EdicaoDoExame({ fonte, exame, proposta, leituraPorIa, exames, series, a
     if (!analise.corpo) return;
     setSalvando(true);
     setErro(null);
+    const meu = doMesmoDono();
+    const corpo = analise.corpo;
     try {
-      let atual = gravado ? await fonte.alterar(gravado.id, analise.corpo) : await fonte.criar(analise.corpo);
+      let atual = gravado ? await meu(() => fonte.alterar(gravado.id, corpo)) : await meu(() => fonte.criar(corpo));
       const incerto = semResposta.current;
       const recebido = incerto ? atual.arquivos.find((a) => a.tipo === incerto.tipo && !gravado?.arquivos.some((g) => g.id === a.id)) : undefined;
       // Chegou e a pessoa já o tirou da lista: sai de lá também.
@@ -220,13 +223,15 @@ function EdicaoDoExame({ fonte, exame, proposta, leituraPorIa, exames, series, a
       setGravado(atual);
       for (const id of aRemover) {
         if (!atual.arquivos.some((a) => a.id === id)) continue;
-        atual = await fonte.removerArquivo(atual.id, id);
+        const exameId = atual.id;
+        atual = await meu(() => fonte.removerArquivo(exameId, id));
         setGravado(atual);
       }
       for (const novo of novos) {
         if (recebido && novo === incerto) continue;
         semResposta.current = novo;
-        atual = await fonte.anexar(atual.id, novo.arquivo);
+        const exameId = atual.id;
+        atual = await meu(() => fonte.anexar(exameId, novo.arquivo));
         semResposta.current = null;
         setGravado(atual);
         setNovos((ns) => ns.filter((n) => n.chave !== novo.chave));

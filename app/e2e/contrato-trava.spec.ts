@@ -172,7 +172,7 @@ for (const largura of [390, 1280]) {
       await expect.poll(() => api.pedidos.some((p) => p.metodo === 'POST' && p.caminho === '/aluno/execucoes/lote')).toBe(true);
       await page.getByRole('button', { name: 'Sair' }).click();
       const painel = page.getByRole('alertdialog', { name: 'Sair da conta?' });
-      await expect(painel.getByText('Você tem 1 treino ainda não enviado. Sair apaga esse registro. Conecte-se e sincronize antes, se puder.')).toBeVisible();
+      await expect(painel.getByText('Você tem 1 treino ainda não enviado. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.')).toBeVisible();
       await capturar(page, `trava-sair-${largura}`);
       await painel.getByRole('button', { name: 'Cancelar' }).click();
       await expect(page.getByRole('heading', { level: 1, name: TITULO_ASSINAR })).toBeVisible();
