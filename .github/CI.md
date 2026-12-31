@@ -18,3 +18,6 @@ produção sem os testes terem passado sobre aquele código.
 - **Actions fixadas pelo commit** (com a versão em comentário): uma tag mexida no repositório de origem não leva o `gh_token`, o
   `GITHUB_TOKEN` com `packages: write` nem o PAT. O Dependabot (`.github/dependabot.yml`, mensal) abre o PR que sobe o commit. O
   token de limpeza do GHCR não vai para pull request (o script ali vem do próprio PR).
+- **Quantidade de máquinas:** as variáveis de repositório `E2E_PARTES` (partes da suíte de tela; vazia = 32) e `API_GRUPOS` (grupos dos
+  testes da API; vazia = 4) aceitam um inteiro de 1 a 256. Para voltar ao padrão, apague a variável; não precisa de PR.
+- **`testar-app`** só fecha o resultado: os testes rodam em `testar-app-passo` (tipos, lint, jest) e `testar-app-trivy`.

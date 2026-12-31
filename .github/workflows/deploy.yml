@@ -52,10 +52,19 @@ jobs:
       # Rótulos da imagem da API para o atualizar.sh da Central (troca de slot sem queda só com migration compatível).
       migracao-compat: ${{ steps.p.outputs.migracao-compat }}
       migracao-base: ${{ steps.p.outputs.migracao-base }}
+      # Lista JSON da matrix do testar-api-grupo ([1,2,3,4]).
+      api-grupos: ${{ steps.g.outputs.lista }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+      - id: g
+        name: Grupos dos testes da API (variável API_GRUPOS; vazia = 4)
+        env:
+          GRUPOS: ${{ vars.API_GRUPOS || '4' }}
+        run: |
+          [[ "$GRUPOS" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$GRUPOS" -le 256 ] || { echo "::error::API_GRUPOS deve ser um inteiro de 1 a 256: '$GRUPOS'"; exit 1; }
+          echo "lista=[$(seq -s, 1 "$GRUPOS")]" >> "$GITHUB_OUTPUT"
       - name: Testes dos scripts de CI (só no pull request)
         if: github.event_name == 'pull_request'
         run: |
@@ -109,9 +118,42 @@ jobs:
 
   # A suíte levava 28 min numa máquina só (23/12). Agora roda em grupos, cada um na sua máquina com o seu Postgres, divididos pelo tempo
   # de cada classe (.github/scripts/api-grupos.sh; classe nova entra sozinha). Cada grupo entrega a cobertura (jacoco.exec) e os nomes das
-  # classes que rodou; o testar-api junta e faz o resto do `mvn verify`. Para mudar a quantidade, mude só a lista da matrix.
-  testar-api-grupo:
+  # classes que rodou; o testar-api junta e faz o resto do `mvn verify`. A quantidade vem da variável API_GRUPOS do repositório (vazia = 4).
+  # Antes dos grupos, uma máquina só baixa as dependências e grava o cache: todos baixando juntos dava 429 no repositório de pacotes. A chave
+  # do cache leva o api-grupos.sh para não ser a do pom sozinho, que o e2e-api.yml também grava, sem o que os testes baixam.
+  testar-api-maven:
     needs: escopo
+    if: needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true' && needs.escopo.outputs.api-so-ajuda != 'true'
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        id: java
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: |
+            api/pom.xml
+            .github/scripts/api-grupos.sh
+          server-id: github
+          server-username-env-var: GITHUB_ACTOR
+          server-password-env-var: GITHUB_TOKEN
+          settings-path: ${{ runner.temp }}/maven
+      # Dois testes sem Spring nem Docker: compilam tudo e fazem o Surefire baixar o que os grupos usam.
+      - name: Baixar as dependências (só sem cache)
+        if: steps.java.outputs.cache-hit != 'true'
+        working-directory: api
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+        run: mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q test -Dtest=FerramentasDeAjudaTest,ValidadorDaRespostaTest
+
+  testar-api-grupo:
+    needs: [escopo, testar-api-maven]
     if: needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true' && needs.escopo.outputs.api-so-ajuda != 'true'
     permissions:
       contents: read
@@ -119,7 +161,7 @@ jobs:
     strategy:
       fail-fast: false # as falhas de todos os grupos aparecem na mesma rodada
       matrix:
-        grupo: [1, 2, 3, 4]
+        grupo: ${{ fromJSON(needs.escopo.outputs.api-grupos) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -129,7 +171,9 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-          cache-dependency-path: api/pom.xml
+          cache-dependency-path: | # a mesma chave do testar-api-maven
+            api/pom.xml
+            .github/scripts/api-grupos.sh
           server-id: github
           server-username-env-var: GITHUB_ACTOR
           server-password-env-var: GITHUB_TOKEN
@@ -254,9 +298,14 @@ jobs:
           retention-days: 30
           overwrite: true
 
-  testar-app:
+  # Tipos, lint e jest, cada um na sua máquina (npm run typecheck|lint|test).
+  testar-app-passo:
     needs: escopo
     if: needs.escopo.outputs.app == 'true' && needs.escopo.outputs.reaproveitar-app != 'true'
+    strategy:
+      fail-fast: false # as falhas dos três aparecem na mesma rodada
+      matrix:
+        passo: [typecheck, lint, test]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -270,15 +319,17 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - name: Tipos
-        run: npm run typecheck
-      - name: Lint
-        run: npm run lint
-      - name: Testes
-        run: npm test
-      # Cobre as bibliotecas JS do bundle, que a varredura da imagem não enxerga. O Trivy lê só as
-      # dependências de produção do lock (as de desenvolvimento ficam de fora); `uses` ignora o
-      # working-directory acima, então os caminhos partem da raiz do repositório.
+      - run: npm run ${{ matrix.passo }}
+
+  # Cobre as bibliotecas JS do bundle, que a varredura da imagem não enxerga. O Trivy lê só as
+  # dependências de produção do lock (as de desenvolvimento ficam de fora).
+  testar-app-trivy:
+    needs: escopo
+    if: needs.escopo.outputs.app == 'true' && needs.escopo.outputs.reaproveitar-app != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Vulnerabilidades das dependências (Trivy, package-lock.json)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -289,6 +340,23 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+
+  # O nome é o que o reaproveitamento de árvore, as imagens e a publicação conhecem. `always()`: passo que falhou tem de deixar este job
+  # VERMELHO, nunca pulado (as imagens aceitam teste pulado).
+  testar-app:
+    needs: [escopo, testar-app-passo, testar-app-trivy]
+    if: always() && needs.escopo.outputs.app == 'true' && needs.escopo.outputs.reaproveitar-app != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tipos, lint, testes e Trivy passaram?
+        env:
+          PASSOS: ${{ needs.testar-app-passo.result }}
+          TRIVY: ${{ needs.testar-app-trivy.result }}
+        run: |
+          echo "testar-app-passo: $PASSOS; testar-app-trivy: $TRIVY"
+          [ "$PASSOS" = success ] && [ "$TRIVY" = success ]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Registrar a árvore aprovada (pull request)
         id: arvore
         if: github.event_name == 'pull_request'

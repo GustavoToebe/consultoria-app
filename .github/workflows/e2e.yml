@@ -71,7 +71,9 @@ jobs:
           RASCUNHO: ${{ github.event.pull_request.draft }}
           SPECS: ${{ inputs.specs }}
           FILTRO: ${{ inputs.grep }}
+          E2E_PARTES: ${{ vars.E2E_PARTES || '32' }} # o testes-afetados.mjs também lê
         run: |
+          [[ "$E2E_PARTES" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$E2E_PARTES" -le 256 ] || { echo "::error::E2E_PARTES deve ser um inteiro de 1 a 256: '$E2E_PARTES'"; exit 1; }
           if [ "$RASCUNHO" = true ]; then
             if node scripts/testes-afetados.mjs --test-proprio >&2 &&
               saida="$(node scripts/testes-afetados.mjs --e2e HEAD 'HEAD^1')" && grep -q '^modo=' <<< "$saida"; then
@@ -83,8 +85,8 @@ jobs:
           specs="${SPECS//$'\n'/ }"
           read -ra lista <<< "$specs"
           modo=completa
-          total=32 # o mesmo de PARTES_DA_SUITE (scripts/testes-afetados.mjs) e do --conferir (e2e-suite.yml)
-          if [ -n "$specs$FILTRO" ]; then modo=manual; total=16; fi # à mão roda fora da fila: meia matriz
+          total=$E2E_PARTES
+          if [ -n "$specs$FILTRO" ]; then modo=manual; total=$(((E2E_PARTES + 1) / 2)); fi # à mão roda fora da fila: meia matriz
           if [ "${#lista[@]}" -gt 0 ] && [ "${#lista[@]}" -lt 8 ]; then total=${#lista[@]}; fi
           {
             echo "modo=$modo"
