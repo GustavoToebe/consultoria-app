@@ -3,14 +3,14 @@ import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
 import Svg from 'react-native-svg';
 
-import type { PatenteNova } from '../../../api/gamificacaoTipos';
+import type { EstiloDoElo, PatenteNova } from '../../../api/gamificacaoTipos';
 import { fracaoDaBarra, TEMPOS_DA_DIVISAO, textoDaDivisao } from '../../../dominio/comemoracaoDaPatente';
 import { entrando, macia, parte, pulo, raioDeDentro, saindo } from '../../../dominio/desenhoDaPatente';
 import { progressoDaPatente } from '../../../dominio/gamificacao';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, fontes } from '../../../tema/tokens';
 import { tonsDaPatente } from '../../../ui/EnfeitesDaPatente';
-import { DesenhoDaPatente, NumeroDaPatente } from '../../../ui/Patente';
+import { DesenhoDaPatente, NumeroDaPatente, Patente, useArteDoElo } from '../../../ui/Patente';
 import { Texto } from '../../../ui/Texto';
 import { useMovimentoReduzido } from '../../../ui/useMovimentoReduzido';
 import { vibrar } from '../../../ui/vibrar';
@@ -27,8 +27,10 @@ const { enche, treme, troca, recomeca, fim } = TEMPOS_DA_DIVISAO;
  * Subiu de divisão, no topo do cartão Conquistas: a barra enche, o símbolo treme e solta um anel de luz, o número troca com
  * um pulo e um brilho passa. Nada cai na tela. Com "Reduzir animações", só o resultado.
  */
-export function SubiuDeDivisao({ nova, ganho = 0, aoMostrar }: { nova: PatenteNova; ganho?: number; aoMostrar: () => void }) {
-  const { de, para, seguinte, xp } = nova;
+export function SubiuDeDivisao({ nova, ganho = 0, aoMostrar }: { nova: PatenteNova & { estilo?: EstiloDoElo }; ganho?: number; aoMostrar: () => void }) {
+  const { de, para, seguinte, xp, estilo } = nova;
+  // Noutro estilo o número faz parte da arte: troca o símbolo inteiro.
+  const comArte = useArteDoElo(estilo, para).arte !== null;
   const { cores, modo } = useTema();
   const parado = useMovimentoReduzido();
   const titulo = textoDaDivisao(para);
@@ -61,16 +63,16 @@ export function SubiuDeDivisao({ nova, ganho = 0, aoMostrar }: { nova: PatenteNo
     const q = parte(cena.get(), troca, 0.6);
     return { opacity: q > 0 && q < 1 ? 1 - q : 0, transform: [{ scale: 0.8 + 0.5 * saindo(q) }] };
   });
-  const numero = (patente: typeof para) => <Svg width={LADO} height={LADO} viewBox={DESENHO}><NumeroDaPatente patente={patente} /></Svg>;
+  const numero = (patente: typeof para) => comArte ? <Patente patente={patente} estilo={estilo} tamanho={LADO} /> : <Svg width={LADO} height={LADO} viewBox={DESENHO}><NumeroDaPatente patente={patente} /></Svg>;
   return (
     <View testID="subiu-de-divisao" style={estilos.linha}>
       <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.quadro}>
         <Animated.View style={[cheio, estilos.anel, { borderColor: tonsDaPatente(para.codigo, modo).luz }, anel]} />
         <Animated.View style={[estilos.quadro, simbolo]}>
-          <Svg width={LADO} height={LADO} viewBox={DESENHO}><DesenhoDaPatente patente={para} semNumero /></Svg>
+          {comArte ? null : <Svg width={LADO} height={LADO} viewBox={DESENHO}><DesenhoDaPatente patente={para} semNumero /></Svg>}
           {parado ? null : <Animated.View style={[cheio, antigo]}>{numero(de)}</Animated.View>}
           <Animated.View style={[cheio, novo]}>{numero(para)}</Animated.View>
-          {parado ? null : <BrilhoQuePassa centro={LADO / 2} raio={(raioDeDentro(para.codigo) * LADO) / 100} escala={LADO / 100} vida={vida} inicio={troca + 0.1} />}
+          {parado || comArte ? null : <BrilhoQuePassa centro={LADO / 2} raio={(raioDeDentro(para.codigo) * LADO) / 100} escala={LADO / 100} vida={vida} inicio={troca + 0.1} />}
         </Animated.View>
       </View>
       <View style={estilos.textos}>

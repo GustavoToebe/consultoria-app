@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { obterTemporadas } from '../../api/gamificacao';
-import type { Temporada, TemporadaDoHistorico } from '../../api/gamificacaoTipos';
+import type { EstiloDoElo, Temporada, TemporadaDoHistorico } from '../../api/gamificacaoTipos';
 import { HORAS_ATE_O_RESULTADO } from '../../dominio/explicacaoDaGamificacao';
 import { nomeDaPatente, periodoDaTemporada } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
@@ -25,7 +25,7 @@ import { NumerosDaTemporada } from './NumerosDaTemporada';
 const colunas = (largura: number) => (largura >= 1040 ? 4 : largura >= 760 ? 3 : largura >= 480 ? 2 : 1);
 
 /** "Suas temporadas": o melhor elo e o de cada temporada que passou, da mais nova para a mais antiga; tocar abre o resumo dela. */
-export function SuasTemporadas({ atual }: { atual: Temporada }) {
+export function SuasTemporadas({ atual, estilo }: { atual: Temporada; estilo?: EstiloDoElo }) {
   const { cores } = useTema();
   const historico = useCarregar(`temporadas:${atual.codigo}`, () => obterTemporadas());
   const [aberta, setAberta] = useState<TemporadaDoHistorico | null>(null);
@@ -41,7 +41,7 @@ export function SuasTemporadas({ atual }: { atual: Temporada }) {
       <>
         {melhor ? (
           <View accessible testID="melhor-rank" style={estilos.linha}>
-            <Patente patente={melhor.rank} tamanho={56} />
+            <Patente patente={melhor.rank} estilo={estilo} tamanho={56} />
             <View style={estilos.textos}>
               <Texto variante="pequeno">Melhor elo</Texto>
               <Texto variante="subtitulo">{nomeDaPatente(melhor.rank)}</Texto>
@@ -54,7 +54,7 @@ export function SuasTemporadas({ atual }: { atual: Temporada }) {
             <Pressable key={t.codigo} accessibilityRole="button" onPress={() => setAberta(t)}
               accessibilityLabel={`${t.nome}, ${nomeDaPatente(t.rank)}${t.encerrada ? '' : ', fechando'}. Ver o resumo`}
               style={(estado) => [estilos.linha, estilos.temporada, { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie2 }]}>
-              <Patente patente={t.rank} tamanho={44} />
+              <Patente patente={t.rank} estilo={estilo} tamanho={44} />
               <View style={estilos.textos}>
                 <Texto style={estilos.forte}>{nomeDaPatente(t.rank)}</Texto>
                 <Texto variante="pequeno">{t.nome}</Texto>
@@ -72,18 +72,18 @@ export function SuasTemporadas({ atual }: { atual: Temporada }) {
       {corpo()}
       {aberta ? (
         <Folha visivel titulo={aberta.nome} subtitulo={periodoDaTemporada(aberta)} aoFechar={() => setAberta(null)}>
-          <ResumoDaTemporada temporada={aberta} />
+          <ResumoDaTemporada temporada={aberta} estilo={estilo} />
         </Folha>
       ) : null}
     </Cartao>
   );
 }
 
-function ResumoDaTemporada({ temporada: t }: { temporada: TemporadaDoHistorico }) {
+function ResumoDaTemporada({ temporada: t, estilo }: { temporada: TemporadaDoHistorico; estilo?: EstiloDoElo }) {
   return (
     <View testID="resumo-da-temporada" style={estilos.resumo}>
       <View style={estilos.rank}>
-        <PatenteComEnfeites patente={t.rank} tamanho={144} />
+        <PatenteComEnfeites patente={t.rank} estilo={estilo} tamanho={144} />
         <Texto variante="pequeno">{t.encerrada ? 'Elo final' : 'Elo até agora'}</Texto>
         <Texto variante="titulo" nivel={3}>{nomeDaPatente(t.rank)}</Texto>
       </View>

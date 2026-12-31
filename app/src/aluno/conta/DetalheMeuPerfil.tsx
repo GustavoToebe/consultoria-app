@@ -249,7 +249,7 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
     <View style={estilos.previa} accessible
       accessibilityLabel={reservado ? `Prévia: ${nomeNaPrevia}, perfil reservado, os colegas veem só o nome.` : `Prévia do perfil: ${nomeNaPrevia}, ${descricaoDaMoldura}.`}>
       {reservado ? null : rankNaFoto
-        ? <MolduraDoRank rank={rankNaFoto} tamanho={FOTO}>{foto}</MolduraDoRank>
+        ? <MolduraDoRank rank={rankNaFoto} estilo={resumo.dados?.estiloDoElo} tamanho={FOTO}>{foto}</MolduraDoRank>
         : <MolduraDaFoto moldura={moldura.valor} cor={tom} tamanho={FOTO}>{foto}</MolduraDaFoto>}
       <View style={estilos.textosDaPrevia}>
         <Texto variante="secao">Prévia</Texto>

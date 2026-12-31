@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, type ComponentType } from 'react';
 
-import type { FimDeTemporada } from '../../../api/gamificacaoTipos';
+import type { EstiloDoElo, FimDeTemporada } from '../../../api/gamificacaoTipos';
 import type { Subida } from './TelaDaPatenteNova';
 
 interface Saidas {
@@ -9,7 +9,7 @@ interface Saidas {
   aoFechar: () => void;
 }
 interface Props extends Saidas { subida: Subida }
-interface PropsDoFim extends Saidas { fim: FimDeTemporada }
+interface PropsDoFim extends Saidas { fim: FimDeTemporada & { estilo?: EstiloDoElo } }
 
 /** O pedaço não carregou ao rever (caiu a internet, o app foi atualizado): segue sem a tela. */
 function NaoCarregou({ aoFechar }: Saidas) {
@@ -31,6 +31,6 @@ export const carregarTelaDoFimDeTemporada = () => import('./TelaDoFimDeTemporada
 const TelaDoFimDeTemporada = lazy<ComponentType<PropsDoFim>>(() => carregarTelaDoFimDeTemporada().catch(() => ({ default: NaoCarregou })));
 
 /** O fim da temporada em tela cheia (o rank final e depois a temporada nova), ou nada. */
-export function ComemoracaoDoFimDeTemporada({ fim, ...resto }: Omit<PropsDoFim, 'fim'> & { fim: FimDeTemporada | null }) {
+export function ComemoracaoDoFimDeTemporada({ fim, ...resto }: Omit<PropsDoFim, 'fim'> & { fim: PropsDoFim['fim'] | null }) {
   return fim ? <Suspense fallback={null}><TelaDoFimDeTemporada fim={fim} {...resto} /></Suspense> : null;
 }

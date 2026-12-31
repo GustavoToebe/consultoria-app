@@ -42,6 +42,9 @@ export interface MolduraDaTemporada { temporada: string; rank: Rank; emUso: bool
 
 export interface SequenciaDoAluno { atual: number; maior: number; folgas: number }
 
+/** O desenho do elo (nomes em `dominio/estilosDoElo`); elo, divisão e XP não mudam. */
+export type EstiloDoElo = 'LAPIDADO' | 'ANILHAS' | 'HALTER' | 'KETTLEBELL' | 'CINTURAO';
+
 /** Por que o aluno não pode entrar no ranking; a API manda pronto, o app não deduz. */
 export type ImpedimentoDoRanking = 'SEM_DATA' | 'MENOR' | 'RESERVADO';
 
@@ -64,6 +67,10 @@ export interface ResumoDaGamificacao {
   temporada?: Temporada | null;
   /** Nula sem temporada anterior encerrada. */
   molduraDaTemporada?: MolduraDaTemporada | null;
+  /** O que desenhar: a escolha do aluno, ou `LAPIDADO` se a consultoria a desligou. A API sempre manda. */
+  estiloDoElo?: EstiloDoElo;
+  /** Os que o aluno pode escolher, na ordem do catálogo. A API sempre manda. */
+  estilosDoElo?: EstiloDoElo[];
 }
 
 export type Raridade = 'COMUM' | 'RARO' | 'EPICO' | 'LENDARIO';
@@ -113,6 +120,8 @@ export interface PosicaoNoRanking {
   autorId?: string;
   /** O elo de hoje, o mesmo nas duas listas. A API sempre manda. */
   patente?: Rank;
+  /** O desenho do elo deste aluno. A API sempre manda. */
+  estiloDoElo?: EstiloDoElo;
 }
 
 export type PeriodoDoRanking = 'TEMPORADA' | 'MES';
@@ -133,7 +142,8 @@ export interface Ranking {
 
 export interface GamificacaoDoAluno { resumo: ResumoDaGamificacao; emblemas: Emblema[]; temporadas: HistoricoDeTemporadas }
 
-export interface ConfiguracaoDaGamificacao { gamificacaoAtiva: boolean; rankingAtivo: boolean }
+/** `estilosDoElo`: os liberados (o Lapidado sempre). A API sempre manda; no PUT sem o campo, ficam como estão. */
+export interface ConfiguracaoDaGamificacao { gamificacaoAtiva: boolean; rankingAtivo: boolean; estilosDoElo?: EstiloDoElo[] }
 
 /** `GET .../gamificacao/regras`: as regras em vigor. Para o aluno, sem secretos e com `alunos`, `ganharam`, `participantes` e `semDataDeNascimento` nulos. */
 export interface RegrasDaGamificacao {
