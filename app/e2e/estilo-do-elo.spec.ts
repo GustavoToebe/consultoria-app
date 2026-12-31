@@ -390,7 +390,6 @@ for (const [estilo, codigo, nova] of [
   });
 }
 
-/** O PNG contra o próprio `<svg>` do cartão desenhado pelo navegador (0 a 1). Sem a arte, o meio da imagem muda. */
 /**
  * A prévia numa cópia de 360 x 640, um terço exato do PNG. Na tela ela tem 391,1 de altura e a foto saía com 392, a última linha
  * de fora do cartão: as bordas caíam na fileira vizinha e a comparação acusava diferença que não existe.
@@ -407,6 +406,7 @@ async function fotoEm360x640(page: Page, desenho: Locator) {
   return foto;
 }
 
+/** O PNG contra o próprio `<svg>` do cartão desenhado pelo navegador (0 a 1). Sem a arte, o meio da imagem muda. */
 async function diferencaDoCartao(page: Page, png: Buffer) {
   return diferenca(page, { png, previa: await fotoEm360x640(page, page.locator('#cartao-da-patente svg')) });
 }

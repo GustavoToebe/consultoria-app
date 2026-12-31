@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { guardarSessao, renovarSessao } from '../api/cliente';
+import { guardarSessao, limparSessaoLocal, renovarSessao } from '../api/cliente';
 import * as rotas from '../api/rotas';
 import { CHAVE_PERFIL } from './chavePerfil';
 import { SessaoProvider, useSessao } from './SessaoProvider';
@@ -58,7 +58,8 @@ afterEach(async () => {
   montado = null;
 });
 
-it('dois avisos seguidos de rede fazem uma renovação e uma abertura', async () => {
+/** Sessão aberta sem internet, com o perfil salvo. */
+async function abertaSemInternet() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   await AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify({ usuario: mockUsuario }));
   const renovar = renovarSessao as jest.Mock;
@@ -75,16 +76,36 @@ it('dois avisos seguidos de rede fazem uma renovação e uma abertura', async ()
     montado = Renderer.create(<SessaoProvider><Sonda /></SessaoProvider>);
   });
   expect(sessao.offline).toBe(true);
-
-  // A mesma promessa para quem pedir de novo, como a renovação compartilhada de verdade.
   renovar.mockClear();
+  return { renovar, sessao: () => sessao };
+}
+
+const avisarRede = () => mockOuvintes.forEach((ouvinte) => ouvinte({ isConnected: true }));
+
+it('dois avisos seguidos de rede fazem uma renovação e uma abertura', async () => {
+  const { renovar, sessao } = await abertaSemInternet();
+  // A mesma promessa para quem pedir de novo, como a renovação compartilhada de verdade.
   renovar.mockReturnValue(Promise.resolve({ accessToken: 'ficticio', usuario: mockUsuario }));
   await Renderer.act(async () => {
-    for (let aviso = 0; aviso < 2; aviso += 1) mockOuvintes.forEach((ouvinte) => ouvinte({ isConnected: true }));
+    avisarRede();
+    avisarRede();
   });
 
   expect(renovar).toHaveBeenCalledTimes(1);
   expect(guardarSessao).toHaveBeenCalledTimes(1);
   expect(rotas.eu).toHaveBeenCalledTimes(1);
-  expect(sessao.offline).toBe(false);
+  expect(sessao().offline).toBe(false);
+});
+
+it('a rede que volta no meio do "Sair" não renova a sessão que está sendo encerrada', async () => {
+  const { renovar, sessao } = await abertaSemInternet();
+  // A limpeza local parada: o encerramento ainda está em andamento quando o aviso chega.
+  (limparSessaoLocal as jest.Mock).mockReturnValue(new Promise(() => undefined));
+  await Renderer.act(async () => {
+    void sessao().sair();
+  });
+  await Renderer.act(async () => avisarRede());
+
+  expect(limparSessaoLocal).toHaveBeenCalled();
+  expect(renovar).not.toHaveBeenCalled();
 });

@@ -700,7 +700,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     // Uma tentativa por vez: a volta da rede pode avisar duas vezes, e cada aviso abriria a sessão de novo.
     let tentando = false;
     const tentar = () => {
-      if (tentando) return;
+      // No meio do "Sair" não se renova: a resposta regravaria o perfil que acabou de ser apagado.
+      if (tentando || encerrando.current) return;
       tentando = true;
       renovarSessao()
         .then(async (sessao) => {
