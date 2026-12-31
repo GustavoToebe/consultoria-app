@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { HistoricoDeTemporadas, TemporadaDoHistorico } from '../../api/gamificacaoTipos';
+import type { EstiloDoElo, HistoricoDeTemporadas, TemporadaDoHistorico } from '../../api/gamificacaoTipos';
 import { nomeDaPatente, numerosDaTemporada, periodoDaTemporada, textoDoXp } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -18,7 +18,7 @@ const numeros = (t: TemporadaDoHistorico) => [
 ].join(' · ');
 
 /** "Temporadas" na ficha: o melhor elo e uma linha por temporada que passou, da mais nova para a mais antiga, já com os números. */
-export function TemporadasDoAluno({ historico: { melhor, itens }, atual }: { historico: HistoricoDeTemporadas; atual: number }) {
+export function TemporadasDoAluno({ historico: { melhor, itens }, atual, estilo }: { historico: HistoricoDeTemporadas; atual: number; estilo?: EstiloDoElo }) {
   const { cores } = useTema();
   return (
     <View style={estilos.bloco}>
@@ -33,7 +33,7 @@ export function TemporadasDoAluno({ historico: { melhor, itens }, atual }: { his
           <Grade colunas={colunas} ultimaLinha="esticar">
             {itens.map((t) => (
               <View key={t.codigo} testID={`temporada-${t.codigo}`} role="listitem" style={[estilos.temporada, { backgroundColor: cores.superficie2 }]}>
-                <Patente patente={t.rank} tamanho={44} />
+                <Patente patente={t.rank} estilo={estilo} tamanho={44} />
                 <View style={estilos.textos}>
                   <View style={estilos.topo}>
                     <Texto style={estilos.forte}>{nomeDaPatente(t.rank)}</Texto>

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 
-import type { PatenteDoAluno } from '../../../api/gamificacaoTipos';
+import type { EstiloDoElo, PatenteDoAluno } from '../../../api/gamificacaoTipos';
 import { faltaPouco, fracaoDaBarra, TEMPO_DA_BARRA } from '../../../dominio/comemoracaoDaPatente';
 import { nomeDaPatente, progressoDaPatente, textoDoXp } from '../../../dominio/gamificacao';
 import { useTema } from '../../../tema/TemaProvider';
@@ -29,7 +29,7 @@ const MS = TEMPO_DA_BARRA * 1000;
  * A patente e a barra em todo treino, no "Mandou bem!": sai de onde estava antes do XP de hoje e enche até agora, com o
  * ganho subindo ao lado. Faltando até 20 XP, a barra pulsa devagar e o texto avisa.
  */
-export function BarraDeXp({ patente, seguinte, xp, ganho }: { patente: PatenteDoAluno; seguinte?: PatenteDoAluno | null; xp: number; ganho: number }) {
+export function BarraDeXp({ patente, estilo, seguinte, xp, ganho }: { patente: PatenteDoAluno; estilo?: EstiloDoElo; seguinte?: PatenteDoAluno | null; xp: number; ganho: number }) {
   const reduzido = useMovimentoReduzido();
   const [antes, agora] = [fracaoDaBarra(xp - ganho, patente), fracaoDaBarra(xp, patente)];
   const quase = faltaPouco(xp, patente, seguinte);
@@ -56,7 +56,7 @@ export function BarraDeXp({ patente, seguinte, xp, ganho }: { patente: PatenteDo
   const nome = nomeDaPatente(patente);
   return (
     <View style={estilos.linha}>
-      <Patente patente={patente} tamanho={48} />
+      <Patente patente={patente} estilo={estilo} tamanho={48} />
       <View style={estilos.textos}>
         <View style={estilos.topo}>
           <Texto style={estilos.nome}>{nome}</Texto>

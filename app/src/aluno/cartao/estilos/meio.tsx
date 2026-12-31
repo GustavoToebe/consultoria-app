@@ -1,4 +1,4 @@
-import { Circle, Path, Rect } from 'react-native-svg';
+import { Circle, Image as SvgImagem, Path, Rect } from 'react-native-svg';
 
 import type { Rank } from '../../../api/gamificacaoTipos';
 import { corDaBolinha } from '../../../dominio/cartaoDoTreino';
@@ -149,6 +149,8 @@ export type MeioDeConquista = Extract<MeioDoCartao, { tipo: 'emblemas' | 'elo' }
 export function Destaque({ meio, cx, cy, lado, folga = 1.2, fundo = 'ESCURO' }: { meio: MeioDeConquista; cx: number; cy: number; lado: number; folga?: number; fundo?: 'ESCURO' | 'CLARO' }) {
   if (meio.tipo === 'emblemas') return <EmblemaNoSvg face={meio.emblemas[0]!} x={cx - lado / 2} y={cy - lado / 2} lado={lado} />;
   const l = lado * folga;
+  if (meio.imagem === null) return null;
+  if (meio.imagem) return <SvgImagem x={cx - l / 2} y={cy - l / 2} width={l} height={l} href={meio.imagem} preserveAspectRatio="xMidYMid meet" />;
   return <EloNoSvg patente={meio.patente} x={cx - l / 2} y={cy - l / 2} lado={l} fundo={fundo} />;
 }
 

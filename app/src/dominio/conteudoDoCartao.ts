@@ -1,9 +1,10 @@
-import type { Rank } from '../api/gamificacaoTipos';
+import type { EstiloDoElo, Rank } from '../api/gamificacaoTipos';
 import type { ExercicioDaLista, NumeroDoCartao } from './cartaoDoTreino';
 import { cortar, textoDoExercicio } from './cartaoDoTreino';
 import { MAXIMO_DE_EMBLEMAS, type EloDoCartao, type EmblemaDoCartao } from './conquistasDoCartao';
 import { dataCurta, dataParaTela } from './formatos';
 import { NOME_DA_RARIDADE } from './gamificacao';
+import { estiloDoElo, ESTILOS_DO_ELO } from './estilosDoElo';
 import type { DiaDaSemanaNoCartao, LayoutDoCartao } from './layoutsDoCartao';
 
 /** O que ocupa o meio da imagem, conforme o que o aluno escolheu mostrar. */
@@ -12,7 +13,8 @@ export type MeioDoCartao =
   | { tipo: 'melhores'; linhas: readonly LinhaDasMelhores[] }
   | { tipo: 'semana'; dias: readonly DiaDaSemanaNoCartao[]; sequencia: string | null }
   | { tipo: 'emblemas'; emblemas: readonly EmblemaDoCartao[]; mais: string | null }
-  | { tipo: 'elo'; patente: Rank };
+  /** `imagem`: a arte do `estilo`, posta pela tela; nula enquanto não chega (nada é desenhado), sem ela sai o Lapidado. */
+  | { tipo: 'elo'; patente: Rank; estilo?: EstiloDoElo; imagem?: number | string | null };
 
 export interface LinhaDasMelhores { nome: string; recorde: boolean; serie: string; aMais: string | null }
 
@@ -75,7 +77,7 @@ export function conteudoDoCartao(f: FontesDoConteudo, layout: LayoutDoCartao, mo
     };
   }
   if (layout === 'elo' && f.elo) {
-    return { ...base, assunto: 'elo', titulo: f.elo.nome, descricao: f.elo.xp, meio: { tipo: 'elo', patente: f.elo.patente }, rodape: numeroDoTreino ? junto(numeroDoTreino, dataCurta(f.data)) : doTreino ?? '' };
+    return { ...base, assunto: 'elo', titulo: f.elo.nome, descricao: f.elo.xp, meio: { tipo: 'elo', patente: f.elo.patente, estilo: f.elo.estilo }, rodape: numeroDoTreino ? junto(numeroDoTreino, dataCurta(f.data)) : doTreino ?? '' };
   }
   const meio: MeioDoCartao | null = !treino ? null
     : layout === 'lista' ? { tipo: 'lista', exercicios: treino.exercicios }
@@ -91,6 +93,9 @@ export function conteudoFalado(c: ConteudoDoCartao): string {
   if (c.meio?.tipo === 'melhores') partes.push(`Melhores séries: ${c.meio.linhas.map((m) => `${m.nome} ${m.serie}${m.recorde ? ' (recorde)' : ''}`).join('; ')}`);
   if (c.meio?.tipo === 'semana') partes.push(`Treinos em ${c.meio.dias.filter((d) => d.treinou).length} dos últimos 7 dias${c.meio.sequencia ? `, ${c.meio.sequencia}` : ''}`);
   if (c.meio?.tipo === 'emblemas') partes.push(`${c.meio.emblemas.length === 1 ? 'Emblema' : 'Emblemas'} ${c.meio.emblemas.map((e) => `${e.titulo} (${NOME_DA_RARIDADE[e.raridade].toLowerCase()})`).join(', ')}${c.meio.mais ? ` e mais ${c.meio.mais.slice(2)}` : ''}`);
-  if (c.meio?.tipo === 'elo') partes.push('Desenho do elo');
+  if (c.meio?.tipo === 'elo') {
+    const estilo = estiloDoElo(c.meio.estilo);
+    partes.push(estilo === 'LAPIDADO' ? 'Desenho do elo' : `Desenho do elo no estilo ${ESTILOS_DO_ELO.find((e) => e.id === estilo)!.rotulo}`);
+  }
   return [...partes, c.rodape, c.consultoria].filter(Boolean).join('. ');
 }
