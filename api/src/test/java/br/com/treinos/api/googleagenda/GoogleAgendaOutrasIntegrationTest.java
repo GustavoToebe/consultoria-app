@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
 /**
  * "Mostrar minhas outras agendas", só leitura, contra o Google de mentira: quem pode ligar (lista de consultorias), o pedido dos
  * dois escopos e o que foi concedido, só agendas da própria pessoa, só as escolhidas, só quem conectou vê, nada gravado nem em
- * log, e desligar ou desconectar apaga na hora. Só dados fictícios.
+ * log, e desligar apaga na hora (desconectar apaga as escolhas na hora e o token depois de revogado). Só dados fictícios.
  */
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
@@ -552,6 +552,17 @@ class GoogleAgendaOutrasIntegrationTest extends AbstractIntegrationTest {
         job.rodar();
         assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(2);
         naoGuardaNada(admin);
+    }
+
+    @Test
+    void acessoRetiradoAoDesconectarAindaRevogaODeLeitura() throws Exception {
+        ligar(admin);
+        GOOGLE.chamadas.clear();
+        GOOGLE.acessoRetirado = true;
+        api.delete("/agenda/google/conexao", admin, 204);
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(1);
+        assertThat(banco.queryForObject("select count(*) from google_agenda_conexao where usuario_id = ?::uuid",
+                Integer.class, usuarioId(admin))).isZero();
     }
 
     @Test

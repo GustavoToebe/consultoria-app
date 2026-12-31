@@ -202,7 +202,8 @@ public class GoogleAgendaService {
         repositorio.doUsuario(consultoriaId, usuarioId).ifPresent(c -> {
             transacao.executeWithoutResult(s -> {
                 repositorio.desligarOutras(consultoriaId, c.id());
-                if (c.outrasToken() != null) {
+                // Desconectando, o token de leitura ainda está na linha (espera a revogação): nada foi desligado aqui.
+                if (c.conectada() && c.outrasToken() != null) {
                     auditoria.registrarEvento("GOOGLE_AGENDA_ALTERADA", "GOOGLE_AGENDA", c.id(),
                             "Desligou as outras agendas do Google.");
                 }
