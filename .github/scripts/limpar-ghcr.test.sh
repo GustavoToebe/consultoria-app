@@ -10,8 +10,10 @@ trap 'rm -rf "$TMP"' EXIT
 cat > "$TMP/gh" <<'FALSO'
 #!/usr/bin/env bash
 [ "${FALHA_API:-}" = 1 ] && { echo "HTTP 500" >&2; exit 1; }
+if [ "$1" = api ] && [ "$2" = "/users/${DONO#ghcr.io/}" ]; then echo "${TIPO-User}"; exit 0; fi
 if [ "$1" = api ] && [ "$2" = "-X" ] && [ "$3" = DELETE ]; then echo "$4" >> "$FIX/deletes.log"; exit 0; fi
 if [ "$1" = api ] && [ "$2" = "--paginate" ]; then
+  [ "${FALHA_LISTA:-}" = 1 ] && exit 1
   jq -c '.[0:15]' "$FIX/versoes.json"; jq -c '.[15:]' "$FIX/versoes.json"; exit 0
 fi
 exit 1
@@ -36,7 +38,7 @@ confere() { # confere <nome> <condição em bash>
 }
 rodar() { # rodar <APAGAR> [MANTER]
   rm -f "$TMP/fix/deletes.log"
-  GH="$TMP/gh" FIX="$TMP/fix" DONO=dono PACOTES="pacote-a" MANTER="${2:-20}" APAGAR="$1" bash "$SCRIPT" > "$TMP/saida.txt" 2>"$TMP/erro.txt"
+  GH="$TMP/gh" FIX="$TMP/fix" DONO="${NOME:-dono}" PACOTES="pacote-a" MANTER="${2:-20}" APAGAR="$1" bash "$SCRIPT" > "$TMP/saida.txt" 2>"$TMP/erro.txt"
   echo $?
 }
 
@@ -74,6 +76,16 @@ confere "API fora: sai com erro e não apaga" '[ "$codigo" != 0 ] && [ ! -f "$TM
 # MANTER pequeno demais é recusado.
 codigo="$(rodar true 3)"
 confere "MANTER abaixo de 10 é recusado" '[ "$codigo" = 2 ] && [ ! -f "$TMP/fix/deletes.log" ]'
+
+# Usuário apaga em /users/; organização, em /orgs/, com o dono vindo do endereço do registro.
+codigo="$(rodar true)"
+confere "usuário: apaga em /users/" 'grep -q "^/users/dono/packages/" "$TMP/fix/deletes.log"'
+codigo="$(NOME=ghcr.io/outra-org TIPO=Organization rodar true)"
+confere "organização: apaga em /orgs/" '[ "$codigo" = 0 ] && [ "$(grep -c "^/orgs/outra-org/packages/" "$TMP/fix/deletes.log")" = 10 ]'
+codigo="$(TIPO= rodar true)"
+confere "tipo desconhecido: sai com erro e não apaga" '[ "$codigo" != 0 ] && [ ! -f "$TMP/fix/deletes.log" ]'
+codigo="$(FALHA_LISTA=1 rodar true)"
+confere "listagem falha: sai com erro e não apaga" '[ "$codigo" != 0 ] && [ ! -f "$TMP/fix/deletes.log" ]'
 
 if [ "$falhas" -gt 0 ]; then echo "$falhas caso(s) falharam."; exit 1; fi
 echo "Todos os casos passaram."

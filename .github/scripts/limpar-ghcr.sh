@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Limpa versões antigas das imagens deste repositório no GHCR (os Packages gastam o orçamento do GitHub).
 #
-# Variáveis: DONO (usuário dono dos pacotes), PACOTES (nomes separados por espaço), MANTER (quantas versões recentes ficam, mínimo 10),
+# Variáveis: DONO (usuário ou organização dona dos pacotes; aceita o registro, ghcr.io/dono), PACOTES (nomes separados por espaço), MANTER (quantas versões recentes ficam, mínimo 10),
 #            APAGAR (`true` apaga; qualquer outro valor só LISTA, que é o padrão), GH (comando gh; os testes trocam por um falso).
 #
 # Regras de segurança (o rollback.sh e a VPS baixam as imagens pela tag, então apagar errado derruba um deploy ou um rollback):
@@ -14,6 +14,7 @@
 set -uo pipefail
 GH="${GH:-gh}"
 DONO="${DONO:?DONO é obrigatório}"
+DONO="${DONO#ghcr.io/}"
 PACOTES="${PACOTES:?PACOTES é obrigatório}"
 MANTER="${MANTER:-20}"
 APAGAR="${APAGAR:-false}"
@@ -23,12 +24,20 @@ APAGAR="${APAGAR:-false}"
 
 if [ "$APAGAR" = true ]; then echo "MODO: APAGAR (mantém as $MANTER versões com tag mais recentes de cada pacote)"; else echo "MODO: SIMULAÇÃO (nada é apagado; mantém as $MANTER versões com tag mais recentes de cada pacote)"; fi
 
+# Organização e usuário têm caminhos diferentes na API.
+tipo="$($GH api "/users/$DONO" --jq .type 2>/dev/null)"
+case "$tipo" in
+  Organization) raiz="/orgs/$DONO" ;;
+  User) raiz="/users/$DONO" ;;
+  *) echo "Não consegui saber se $DONO é usuário ou organização (nada foi apagado)." >&2; exit 1 ;;
+esac
+
 status=0
 for pacote in $PACOTES; do
   [[ "$pacote" =~ ^[a-z0-9._-]+$ ]] || { echo "Nome de pacote inválido: $pacote" >&2; status=1; continue; }
   echo
   echo "=== $DONO/$pacote"
-  if ! bruto="$($GH api --paginate "/users/$DONO/packages/container/$pacote/versions?per_page=100" 2>&1)"; then
+  if ! bruto="$($GH api --paginate "$raiz/packages/container/$pacote/versions?per_page=100" 2>&1)"; then
     echo "Não consegui listar as versões (nada foi apagado): $(printf '%s' "$bruto" | head -c 300)" >&2
     status=1; continue
   fi
@@ -63,7 +72,7 @@ for pacote in $PACOTES; do
   if [ "$APAGAR" = true ]; then
     for id in $apagar_ids; do
       [[ "$id" =~ ^[0-9]+$ ]] || continue
-      if $GH api -X DELETE "/users/$DONO/packages/container/$pacote/versions/$id" >/dev/null 2>&1; then
+      if $GH api -X DELETE "$raiz/packages/container/$pacote/versions/$id" >/dev/null 2>&1; then
         echo "  apagada: $id"
       else
         echo "  FALHOU ao apagar $id (o token pode não ter permissão de apagar pacotes)." >&2
