@@ -57,6 +57,7 @@ import type { EstadoDaFoto } from './QuadroAjustavel';
 import { VisualizadorDeFotos } from './VisualizadorDeFotos';
 import { verFotoDoAluno } from './verFoto';
 import { useCarregarDaFicha } from '../treinador/cacheDaFicha';
+import { useRecarregarAoResponder } from '../ui/useRecarregarAoResponder';
 import { FolhaDeAcoes } from '../treinador/FolhaDeAcoes';
 
 /** Teto da largura de cada foto na comparação: em tela larga o par fica junto, em vez de espalhado pelo cartão. */
@@ -112,6 +113,7 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
     () => (doAluno ? linhaDoTempoDeFotos() : fotosDoAluno(alunoId)),
     !doAluno,
   );
+  useRecarregarAoResponder(doAluno ? erro : null, recarregar);
   // O mesmo registro do cartão Peso: quem informou o peso de cada dia, e o menor e o maior para o filtro.
   const pesos = useCarregarDaFicha(alunoId ? `peso:${alunoId}` : null, () => pesosDoAluno(alunoId as string));
   const mudouPeso = () => { recarregar(); pesos.recarregar(); aoMudarPeso?.(); };
