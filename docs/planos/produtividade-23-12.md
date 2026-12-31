@@ -50,3 +50,25 @@ Medição do Gustavo em 29/12: cerca de 30 min por execução, 10.057 testes, 10
 | V3 | Comparar 2 e 3 workers na CI (máquinas de 4 núcleos); ficar com 3 só se as falhas não aumentarem | a fazer |
 | V4 | Passar de 16 para 32 partes quando o Gustavo confirmar o GitHub Pro (40 jobs) | aguarda o Gustavo |
 | V5 | Consertar a causa dos testes que falham e passam sozinhos, sem tirar teste nem afrouxar asserção | a fazer |
+
+## E2E: rascunho reduzido e suíte só no lote (pedido de 30/12/2026, PR #612)
+
+Base: `origin/main` 563a504d9. Vence se `e2e.yml`, `e2e-suite.yml` ou `scripts/testes-afetados.mjs` mudarem.
+
+| ID | Passo | Estado |
+|---|---|---|
+| R1 | Rascunho roda os afetados (check `afetados`); fora de rascunho, suíte inteira, uma por vez (check `suite-inteira`) | escrito, falta a CI provar |
+| R2 | PR seguinte: guarda "sem faixa vazia" em 4 arquivos; no rascunho, só as telas mexidas em 1366 e 3440 | escrito, fora do #612 |
+| R3 | Partes na imagem oficial do Playwright 1.56.1 (sem apt) | escrito, falta a CI provar |
+| R4 | PR seguinte: `e2e-tempos.json` pelo run 52805972487, para reequilibrar as 16 partes | escrito, fora do #612 |
+| R5 | `ci-mesclar.sh` recusar rascunho e exigir `suite-inteira`; `fila.sh` com lote de até 5 | pendente (fora do repositório) |
+
+**Antes** (média de 5 rodadas verdes de 30/12: 52805972487, 52799503443, 52758631669, 52757438385, 52681172374): 27,7 min do início ao
+fim; 289 min de runner; `montar` 276 s; parte mais rápida 691 a 824 s e mais lenta 1.248 a 1.577 s; passo do Chromium de até 628 s.
+Em 30/12, 9 de 14 rodadas terminadas falharam; 6 delas por um spec só (não o mesmo em todas).
+
+**Depois:** os mesmos números na primeira suíte inteira do PR #612 e no primeiro rascunho real
+(`gh run view <id> --json createdAt,updatedAt,jobs`).
+Medido em 30/12: rascunho com mudança em uma tela, 8 min (3 specs); suíte inteira, 26 min no #612 e 27 no #588
+(maior parte 22 min, menor 12). O 2º PR (`velocidade-e2e-2`) atualiza os tempos e divide o guarda do painel: projeção de ~17 min
+em todas as partes, a confirmar na primeira suíte dele.

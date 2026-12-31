@@ -2,7 +2,7 @@ import { Check, Pencil, Repeat, Timer, TriangleAlert, X } from 'lucide-react-nat
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Configuracao, Serie } from '../api/tipos';
+import type { Configuracao, PerfilPrescrito, Serie } from '../api/tipos';
 import { lerMontagem, temAnilhas, totalDaMontagem } from '../dominio/aparelho';
 import { avisoDeSerieSemCarga, textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
 import { erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, podeTerCargaExtra, textoDasPlacas, textoDoRegistro } from '../dominio/cargaEmPlacas';
@@ -15,6 +15,8 @@ import { erroDeLimite, textoDaSituacao } from '../dominio/preenchidas';
 import type { MudancaDoRascunho, ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
 import type { repeticaoDaAnterior, repeticaoDaUltimaVez } from '../dominio/repetirSerie';
+import { pedidoParaOAluno } from '../dominio/perfilDeResistencia';
+import { cabeNosPontos, type PesoPorPonto } from '../dominio/pesoPorPonto';
 import { metaDaLinhaDaSerie, repsRapidas } from '../dominio/telaDoExercicio';
 import { lerCargaExtra, numeroDaCarga, textoDaCarga, textoDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
@@ -89,6 +91,8 @@ export function LinhaDaSerie({
   ultimaDoExercicioAnterior,
   modalidade,
   cargaEAjustes,
+  perfil,
+  porPonto,
   exercicio,
   online,
 }: {
@@ -132,6 +136,10 @@ export function LinhaDaSerie({
   modalidade: string | null | undefined;
   /** O tipo de equipamento, o que repetir da última vez e a memória de máquinas (`AparelhoDaSerie`). */
   cargaEAjustes: CargaEAjustesDoExercicio;
+  /** O perfil de resistência pedido para esta série. */
+  perfil: PerfilPrescrito | null;
+  /** O peso de cada ponto da máquina (`dominio/pesoPorPonto`); nulo = o pedido não divide o peso, ou não há onde lançar. */
+  porPonto: PesoPorPonto | null;
   exercicio: string;
   /** Há internet? Diz a situação da série ("Salva, aguardando internet"); ausente (prévia) = sem a linha. */
   online?: boolean;
@@ -184,6 +192,9 @@ export function LinhaDaSerie({
   const montagemAtual = lerMontagem(feita ? registro.montagem : aberto?.montagem);
   // Anilhas de um lado só não têm total: o ✓ não pode gravar com elas o peso sugerido, que é o dos dois.
   const umLadoSo = !!montagemAtual && temAnilhas(montagemAtual) && totalDaMontagem(montagemAtual) == null;
+  // Montagem gravada fora dos pontos ("Suporte 1") ou com carga extra: a série segue como foi lançada, com o pedido em texto.
+  const pontos = porPonto && !semCampoDePeso && !emPlacasNaLinha && !extraAtual && (!montagemAtual || cabeNosPontos(montagemAtual, porPonto.divisao)) ? porPonto : null;
+  const pedido = pedidoParaOAluno(perfil, !!pontos);
   const s = calculada.serie;
   const numero = indice + 1;
   const daSerie = `da série ${numero}`;
@@ -251,7 +262,10 @@ export function LinhaDaSerie({
   };
   const marcar = () => {
     const gravar = marcarSerie(entrada);
-    const comMontagem = gravar && { ...gravar, ...(extraAtual && { cargaExtra: extraAtual }), ...(montagemAtual && { montagem: montagemAtual }) };
+    // O ✓ no back-off sugerido leva a divisão que a faixa mostra, na máquina que a série já tiver.
+    const doBackoff = pontos?.backoff && valores.cargaEhSugestao && !(montagemAtual && temAnilhas(montagemAtual)) ? pontos.backoff.montagem : null;
+    const montagem = doBackoff && montagemAtual ? { ...montagemAtual, esquerdo: doBackoff.esquerdo, direito: doBackoff.direito } : doBackoff ?? montagemAtual;
+    const comMontagem = gravar && { ...gravar, ...(extraAtual && { cargaExtra: extraAtual }), ...(montagem && { montagem }) };
     if (comMontagem) aoRegistrar(emPlacasNaLinha ? comPlacas(comMontagem, pesoDaLinha) : comMontagem);
     // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.
     if (feita) aoAbrir();
@@ -365,6 +379,7 @@ export function LinhaDaSerie({
               ) : null}
             </View>
           ) : null}
+          {pedido.map((t) => <Texto key={t} numerico variante="pequeno">{t}</Texto>)}
           <View style={estilos.linhaDosCampos} onLayout={(e) => setLinhaEstreita(e.nativeEvent.layout.width < LINHA_ESTREITA)}>
             {semCampoDePeso ? (
               <View style={estilos.semPeso}>
@@ -418,9 +433,9 @@ export function LinhaDaSerie({
             )}
           </View>
           {textoDoErro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoErro}</Texto> : null}
-          {podeExtra && !comExtra && !feita ? <CargasQueDaParaMontar numero={numero} calculada={calculada} aoUsar={(kg) => mudar({ carga: kg, placas: null })} /> : null}
+          {podeExtra && !comExtra && !feita && !pontos ? <CargasQueDaParaMontar numero={numero} calculada={calculada} aoUsar={(kg) => mudar({ carga: kg, placas: null })} /> : null}
           {!semCampoDePeso && (cargaEAjustes.aparelho || mostraExtra) ? (
-            <AparelhoDaSerie numero={numero} exercicio={exercicio} modalidade={modalidade} {...cargaEAjustes} montagem={montagemAtual} passoKg={arredondamentoKg}
+            <AparelhoDaSerie numero={numero} exercicio={exercicio} modalidade={modalidade} {...cargaEAjustes} montagem={montagemAtual} passoKg={arredondamentoKg} porPonto={pontos}
               carga={{
                 podeExtra: mostraExtra, valor: valores.carga, digitada: valores.carga != null && !valores.cargaEhSugestao,
                 pesoDaPlacaKg: emPlacasNaLinha ? pesoDaLinha : null, extra: extraAtual,

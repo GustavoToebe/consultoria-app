@@ -4,6 +4,7 @@ import type { Atualizacao, ConteudoQuestionario } from '../src/api/tipos';
 import type { AnamnesePublica } from '../src/publico/anamnese/apiAnamnesePublica';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, json, simularApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 import { pngDeCor } from './imagens-falsas';
 
 /**
@@ -168,6 +169,7 @@ test('as respostas e as fotos enviadas sobrevivem ao fechar e abrir o app (a fra
   await escolherPelosArquivos(page, [imagem()]);
   await usarFoto(page);
   await expect(page.getByText('1 de 6 fotos')).toBeVisible();
+  await historicoAssentado(page);
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Como foi o seu sono?' })).toHaveValue('Dormi bem');
   await expect(page.getByText('1 de 6 fotos')).toBeVisible();

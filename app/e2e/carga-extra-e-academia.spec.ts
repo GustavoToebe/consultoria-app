@@ -40,7 +40,7 @@ const preferenciasSalvas = (page: Page) => page.evaluate((id) => JSON.parse(loca
 const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
-const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste|Alavanca de resistência|Nome das posições), / });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste), / });
 const pino = (page: Page, n: number, unidade: 'quilos' | 'libras' = 'quilos') => folha(page).getByRole('textbox', { name: `Peso no pino da série ${n}, em ${unidade}`, exact: true });
 const naSerie = (page: Page, n: number) => page.getByTestId(`carga-e-ajustes-${n}`);
 /** O botão, a linha ou o corpo do cartão da série: os três abrem a folha. */
