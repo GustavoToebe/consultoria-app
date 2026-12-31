@@ -490,25 +490,25 @@ for (const [i, estilo] of TODOS.entries()) {
   });
 }
 
-test('o elo do aluno dentro dos seis estilos de imagem com arte, sem e com foto', async ({ page }) => {
-  test.setTimeout(150_000);
-  await noTreino(page, 'CINTURAO');
-  const nomes = ['Neon retrô', 'Fofo sombrio', 'Ácido', 'Cibersigilismo', 'Neo-tribal', 'Death metal'];
-  const slug = (n: string) => n.normalize('NFD').replace(/[^\w ]/g, '').replace(/ /g, '-').toLowerCase();
-  for (const nome of nomes) {
-    await estiloDaImagem(page, nome).click();
-    await expect(imagem(page)).toHaveAttribute('aria-label', new RegExp(`^Imagem no estilo ${nome}, .*no estilo Cinturão`));
-    await conferirImagem(page, `cinturao-${slug(nome)}`);
-  }
-  const seletor = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: /^(Usar minha foto|Trocar foto)$/ }).click();
-  await (await seletor).setFiles({ name: 'ficticia.jpg', mimeType: 'image/jpeg', buffer: await fotoFicticia(page) });
-  for (const nome of nomes) {
-    await estiloDaImagem(page, nome).click();
-    await expect(imagem(page)).toHaveAttribute('aria-label', new RegExp(`^Imagem no estilo ${nome}, com a sua foto`));
-    await conferirImagem(page, `cinturao-${slug(nome)}-foto`);
-  }
-});
+// Sem e com foto em testes separados: cada imagem é baixada e conferida, e as doze juntas não cabem no tempo de um.
+for (const comFoto of [false, true]) {
+  test(`o elo do aluno dentro dos seis estilos de imagem com arte, ${comFoto ? 'com' : 'sem'} foto`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await noTreino(page, 'CINTURAO');
+    const nomes = ['Neon retrô', 'Fofo sombrio', 'Ácido', 'Cibersigilismo', 'Neo-tribal', 'Death metal'];
+    const slug = (n: string) => n.normalize('NFD').replace(/[^\w ]/g, '').replace(/ /g, '-').toLowerCase();
+    if (comFoto) {
+      const seletor = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: /^(Usar minha foto|Trocar foto)$/ }).click();
+      await (await seletor).setFiles({ name: 'ficticia.jpg', mimeType: 'image/jpeg', buffer: await fotoFicticia(page) });
+    }
+    for (const nome of nomes) {
+      await estiloDaImagem(page, nome).click();
+      await expect(imagem(page)).toHaveAttribute('aria-label', new RegExp(`^Imagem no estilo ${nome}, ${comFoto ? 'com a sua foto' : '.*no estilo Cinturão'}`));
+      await conferirImagem(page, `cinturao-${slug(nome)}${comFoto ? '-foto' : ''}`);
+    }
+  });
+}
 
 test('a arte do elo não veio para a imagem: sai no Lapidado, avisa e tenta de novo', async ({ page }) => {
   let falhar = true;
