@@ -9,3 +9,5 @@ jest.mock('@react-native-community/netinfo', () => ({
 }));
 // O WebView (player do vídeo, no treino) exige o módulo nativo ao carregar. Quem testa o WebView troca por um próprio.
 jest.mock('react-native-webview', () => ({ WebView: () => null }));
+// O player de arquivo (vídeo do treinador, no treino) também exige o módulo nativo ao carregar.
+jest.mock('expo-video', () => ({ useVideoPlayer: () => ({}), VideoView: () => null }));

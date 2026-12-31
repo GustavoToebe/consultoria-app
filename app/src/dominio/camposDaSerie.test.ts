@@ -152,6 +152,8 @@ describe('resumos das seções recolhidas', () => {
   test('extras', () => {
     expect(resumoDosExtras({ nome: 'Agachamento livre', videoUrl: null, cadencia: '3-1-1-0', isometriaSegundos: null, observacao: null }))
       .toBe('Agachamento livre · sem vídeo · cadência 3-1-1-0');
+    expect(resumoDosExtras({ nome: 'Agachamento livre', videoUrl: null, cadencia: '3-1-1-0', isometriaSegundos: null, observacao: null }, true))
+      .toBe('Agachamento livre · com vídeo · cadência 3-1-1-0');
     expect(resumoDosExtras({ nome: 'Supino', videoUrl: 'https://youtu.be/x', cadencia: null, isometriaSegundos: 3, observacao: 'Pegada aberta' }))
       .toBe('Supino · com vídeo · sem cadência · isometria 3 s · com observação');
     // Cardio (R1128-C13): nem "sem cadência", nem a isometria que tenha ficado gravada.

@@ -227,6 +227,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
         versao: null,
       },
     },
+    // Vídeo próprio do exercício: envio desligado nos testes que não conferem isso (o `exercicio-video.spec.ts` troca).
+    'GET /exercicios/videos/uso': { corpo: { usadoBytes: 0, limiteBytes: 1_073_741_824, habilitado: false } },
     // Categorias da vitrine: nenhuma nos testes que não conferem isso (o `e2e/vitrine-categorias.spec.ts` troca).
     'GET /vitrine/categorias': { corpo: [] },
     // A Metodologia mostra a troca livre da consultoria (lê o `GET /consultoria`); o teste que grava usa `rotasDaConsultoria`.

@@ -22,9 +22,11 @@ dentro do app. Segundo passo do [vídeo do exercício dentro do app](video-no-tr
 ## Passos
 - [x] 0. Armazenamento liberado no site para envio e reprodução — feito e testado em 30/12
 - [x] 1. API, migration V612 (número provisório) e regras — 31/12: 23 classes da área verdes (210 testes) e as duas do vídeo 5 vezes; sem commit
-- [ ] 2. Telas do treinador (enviar, cortar, trocar, remover, uso, aviso "só vídeo seu ou com autorização de quem aparece") — —
-- [ ] 3. Telas do aluno e cópia no aparelho (V5) — —
-- [ ] 4. Ajuda e auditoria no app — —
+- [x] 2. Telas do treinador (enviar, cortar, trocar, remover, uso, aviso "só vídeo seu ou com autorização de quem aparece") — 31/12, sem
+  commit; `e2e/exercicio-video.spec.ts`
+- [x] 3. Telas do aluno e cópia no aparelho (V5) — 31/12, sem commit; mesmo spec
+- [x] 4. Ajuda, novidade e auditoria no app — 31/12, sem commit
+- [ ] 5. CORS do bucket com `GET`, aplicado pelo Gustavo e conferido antes de mesclar — —
 
 ## Fora do escopo
 - Capa (imagem do vídeo): não entra no passo 1.
@@ -32,4 +34,5 @@ dentro do app. Segundo passo do [vídeo do exercício dentro do app](video-no-tr
 ## O que ficou para trás
 - Exercício inativado continua com o vídeo (o plano publicado ainda o usa) e o espaço segue contando; a lista da biblioteca não mostra
   inativos, então não há tela para removê-lo.
-- `TREINOS_EXERCICIO_VIDEO_LIMITE` ainda não está no `docker-compose.yml` nem no `.env.example` (vale o padrão de 1 GB).
+- App instalado (Android e iOS): não envia nem guarda a cópia do vídeo; só toca com internet. Falta conferir lá quando houver APK.
+- Sem codificador H.264 no navegador, o arquivo H.264 é só regravado: mantém a resolução original e precisa caber em 5 MB e 20 s.

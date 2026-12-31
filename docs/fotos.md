@@ -59,6 +59,8 @@ consultorias/<consultoriaId>/exercicios/<videoId>.mp4   (o vídeo conferido; e o
   (logo, localização) e regrava o mesmo conteúdo no nome do vídeo, que nunca teve URL de envio. Leitura por endereço de 5 min.
 - O envio nasce com a remoção agendada na fila (20 min), confirmado ou não. Trocar e remover enfileiram o vídeo anterior.
 - Espaço: 1 GB por consultoria (`TREINOS_EXERCICIO_VIDEO_LIMITE`).
+- CORS do bucket: `PUT` (envio) e `GET` (a cópia no aparelho do aluno), só da origem do site, cabeçalho `content-type`. Sem o `GET` o
+  vídeo toca do mesmo jeito; só a cópia não é guardada.
 - **Imagem de pessoa é dado pessoal** e vai a todos os alunos com o exercício. Anonimizar um aluno que apareça no vídeo não o acha:
   o treinador remove o vídeo à mão.
 

@@ -83,6 +83,8 @@ const semRolagemLateral = async (page: Page) =>
 for (const largura of [390, 1280]) {
   test(`lê as regras, aceita, envia a marca com vídeo e acompanha a decisão (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: ALTURA(largura) });
+    // Sem codificador de vídeo, o longo é recusado; o corte na web é do `cortar-video.spec`.
+    await page.addInitScript(() => { Reflect.deleteProperty(window, 'VideoEncoder'); });
     const { api, e, envios } = await montar(page, [SUPINO]);
     await abrir(page);
     await expect(page.getByRole('tab', { name: 'Campeonatos' })).toBeVisible();
