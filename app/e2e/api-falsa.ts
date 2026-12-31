@@ -293,7 +293,25 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     if (status === 204 || resposta === undefined) return route.fulfill({ status: status === 200 ? 204 : status });
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(resposta) });
   });
+  semRespostaSemRede(page);
   return { naoTratadas, pedidos, errosDaPagina };
+}
+
+/**
+ * `setOffline(true)` não cala os mocks de `page.route`, e para o app qualquer resposta da API é "a internet voltou"
+ * (`aoResponderApi`). Sem rede a API falsa cai junto, inclusive as rotas que o spec registrou por cima: o abort é a
+ * rota mais nova enquanto durar.
+ */
+function semRespostaSemRede(page: Page) {
+  const daApi = (url: URL) => /^\/(api|actuator)\//.test(url.pathname);
+  const cair = (route: Route) => route.abort('internetdisconnected');
+  const contexto = page.context();
+  const setOffline = contexto.setOffline.bind(contexto);
+  contexto.setOffline = async (semRede) => {
+    await page.unroute(daApi, cair);
+    if (semRede) await page.route(daApi, cair);
+    await setOffline(semRede);
+  };
 }
 
 /** Responde JSON a partir de uma função de pedido (atalho para `route.fulfill`). */

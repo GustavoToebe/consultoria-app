@@ -5,11 +5,12 @@ import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { ErroApi } from '../api/cliente';
+import { aoResponderApi, ErroApi } from '../api/cliente';
 import { comoDono } from '../api/dono';
 import {
   aguaDoAluno,
   aparelhosDoAluno,
+  conferirConexao,
   preferenciaDeAguaDoAluno,
   marcacoesDaDietaDoAluno,
   notasDeExercicioDoAluno,
@@ -395,7 +396,8 @@ export interface SerieSalva extends SerieDigitada {
 
 /**
  * Área do aluno sem depender de internet: o plano vem do pacote salvo; cada série marcada grava no
- * aparelho na hora e vai para o servidor depois. Envia 2 s depois de gravar, quando a rede volta, quando o app volta
+ * aparelho na hora e vai para o servidor depois. Envia 2 s depois de gravar, quando a rede volta (o aparelho avisa ou a
+ * API responde), quando o app volta
  * para a frente, a cada 60 s se houver pendência e no "Sincronizar agora". Falha de rede espera 5 s, 15 s, 60 s, 5 min.
  */
 /** Ao voltar para o app, o plano é baixado de novo no máximo uma vez neste intervalo. */
@@ -879,8 +881,11 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     setEnvio('enviando');
     // As mudanças de placas têm fila própria e nunca seguram as séries.
     void enviarPlacas();
+    const jaEnviando = sincronizador.emAndamento;
     const r = await sincronizador.sincronizar();
     await recarregarRegistros();
+    // O que vem depois é de quem começou o envio: senão o plano baixaria duas vezes (a resposta do lote é uma "volta").
+    if (jaEnviando) return;
     if (r.tipo === 'ok' || r.tipo === 'emAndamento') {
       falhasSeguidas.current = 0;
       setEnvio('ocioso');
@@ -996,26 +1001,41 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     };
   }, [repositorio, baixarPacote, sincronizar, descartarConclusoesForaDaJanela, usuarioId]);
 
-  // Rede voltou, app voltou para a frente, sessão renovada depois de abrir sem internet.
+  // Rede voltou (o aparelho avisou ou a API respondeu), app voltou para a frente.
+  const aoVoltarAtual = useRef(aoVoltar);
+  useEffect(() => { aoVoltarAtual.current = aoVoltar; }, [aoVoltar]);
+  // Uma assinatura só: na web o NetInfo entrega a quem reassina o estado guardado, que pode ser um "sem rede" já velho.
   useEffect(() => {
-    let anterior: boolean | null = null;
+    let conectado = true;
+    let caiuEm = 0;
+    const definir = (agora: boolean) => {
+      const voltou = agora && !conectado;
+      conectado = agora;
+      setOnline(agora);
+      if (!voltou) return;
+      falhasSeguidas.current = 0;
+      aoVoltarAtual.current();
+    };
     const cancelarRede = NetInfo.addEventListener((estado) => {
-      const conectado = estado.isConnected !== false;
-      setOnline(conectado);
-      if (conectado && anterior === false) {
-        falhasSeguidas.current = 0;
-        aoVoltar();
-      }
-      anterior = conectado;
+      const agora = estado.isConnected !== false;
+      if (!agora && conectado) caiuEm = Date.now();
+      definir(agora);
+    });
+    // O navegador nem sempre avisa a volta. Resposta de pedido que saiu antes da queda não vale (a tela piscaria).
+    const cancelarApi = aoResponderApi((saiuEm) => {
+      if (!conectado && saiuEm >= caiuEm) definir(true);
     });
     const app = AppState.addEventListener('change', (estado) => {
-      if (estado === 'active') aoVoltar();
+      if (estado !== 'active') return;
+      void conferirConexao();
+      aoVoltarAtual.current();
     });
     return () => {
       cancelarRede();
+      cancelarApi();
       app.remove();
     };
-  }, [aoVoltar]);
+  }, []);
 
   const estavaOffline = useRef(sessaoOffline);
   useEffect(() => {
@@ -1563,6 +1583,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   );
 
   const tentarDeNovo = useCallback(async () => {
+    // Sem nada para enviar, só a chamada leve diz se a internet voltou.
+    void conferirConexao();
     await repositorio.reenviarFalhas();
     setAparelhos(await repositorio.lerAparelhos());
     await sincronizar();

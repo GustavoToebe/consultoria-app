@@ -4,6 +4,7 @@ import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaResponse;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasDefinidas;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasResponse;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.DadosCompletos;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.DefinirContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ItensSemContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoRequest;
@@ -59,6 +60,13 @@ public class ContaFinanceiraController {
     @PutMapping("/financeiro/contas/{id}")
     public ContaResponse alterar(@PathVariable UUID id, @Valid @RequestBody ContaRequest r) {
         return contas.alterar(id, r);
+    }
+
+    /** POST (e não GET) para não valer para quem só lê nem para a sessão de suporte. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/financeiro/contas/{id}/dados")
+    public DadosCompletos dados(@PathVariable UUID id) {
+        return contas.dados(id);
     }
 
     @PreAuthorize(ALTERAR)

@@ -293,6 +293,10 @@ export const extratoParaEndereco = (f: FiltrosDoExtrato): Record<string, string>
   ...(f.tipo ? { tipo: f.tipo } : {}),
 });
 
+/** O recorte do uso de uma categoria: sem conta, tipo nem busca, senão o total não bate com o da linha. */
+export const extratoDaCategoria = (categoriaId: string, { de, ate }: { de: string; ate: string }): FiltrosDoExtrato =>
+  ({ periodo: { de, ate }, contaId: null, categoriaId, tipo: null, busca: '' });
+
 /** O que vai para a API. */
 export const extratoParaApi = (f: FiltrosDoExtrato) => ({
   de: f.periodo.de, ate: f.periodo.ate, conta: f.contaId, categoria: f.categoriaId, tipo: f.tipo, busca: f.busca || undefined,
