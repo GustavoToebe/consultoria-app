@@ -524,7 +524,7 @@ async function abrirChaves(page: Page, largura: number, tema: Tema, inicio: obje
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /consultoria/gamificacao': (_p, route) => json(route, dados),
-    'PUT /consultoria/gamificacao': (p, route) => { gravados.push(p.corpo); dados = p.corpo as typeof dados; return json(route, dados); },
+    'PUT /consultoria/gamificacao': (p, route) => { gravados.push(p.corpo); dados = { ...dados, ...(p.corpo as object) }; return json(route, dados); },
     ...extras,
   });
   await page.goto('/treinador/configuracoes/gamificacao');
@@ -554,12 +554,17 @@ for (const [largura, tema] of TELAS) {
 }
 
 test('gamificação desligada trava as chaves e diz por quê; erro ao salvar aparece no próprio cartão', async ({ page }) => {
-  await abrirChaves(page, 390, 'CLARO', { gamificacaoAtiva: false }, { 'PUT /consultoria/gamificacao': (p, route) =>
-    ((p.corpo as { gamificacaoAtiva: boolean; estilosDoElo: string[] }).estilosDoElo.length === 5 ? json(route, p.corpo) : json(route, erroApi(500, 'Falhou.').corpo, 500)) });
+  const pedidos: { estilosDoElo?: string[] }[] = [];
+  await abrirChaves(page, 390, 'CLARO', { gamificacaoAtiva: false }, { 'PUT /consultoria/gamificacao': (p, route) => {
+    const corpo = p.corpo as { estilosDoElo?: string[] };
+    pedidos.push(corpo);
+    return (corpo.estilosDoElo ?? TODOS).length === 5 ? json(route, { estilosDoElo: TODOS, ...corpo }) : json(route, erroApi(500, 'Falhou.').corpo, 500);
+  } });
   await expect(page.getByText('Ligue "Elos e emblemas" para escolher os estilos.')).toBeVisible();
   for (const nome of NOMES) await expect(page.getByRole('switch', { name: nome, exact: true })).toBeDisabled();
   await page.getByRole('checkbox', { name: 'Elos e emblemas' }).click();
   await expect(page.getByRole('switch', { name: 'Halter' })).toBeEnabled();
+  expect(pedidos[0]).not.toHaveProperty('estilosDoElo');
   await page.getByRole('switch', { name: 'Halter' }).click();
   await expect(page.getByRole('alert')).toHaveCount(1);
   await expect(page.getByRole('switch', { name: 'Halter' })).toBeChecked();

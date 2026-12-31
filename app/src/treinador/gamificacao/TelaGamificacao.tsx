@@ -52,7 +52,8 @@ function Conteudo() {
     setSalvando(true);
     setFalha(null);
     try {
-      chaves.definir(await alterarConfiguracaoDaGamificacao(nova));
+      // Ausente no pedido, a API deixa os estilos como estão: ligar uma chave não desfaz a escolha feita noutra tela.
+      chaves.definir(await alterarConfiguracaoDaGamificacao(cartao === 'chaves' ? { ...nova, estilosDoElo: undefined } : nova));
       avisar('Gamificação salva', 'sucesso');
     } catch (erro) {
       setFalha({ cartao, erro });
@@ -66,7 +67,7 @@ function Conteudo() {
       return (
         <>
           <OQueOAlunoVe dados={chaves.dados} modo={regras.dados?.modo} semNascimento={regras.dados?.semDataDeNascimento} salvando={salvando} falha={falha?.cartao === 'chaves' ? falha.erro : null} aoSalvar={(v) => void salvar('chaves', v)} largura={area - recuo} />
-          <EstilosDoElo dados={chaves.dados} salvando={salvando} falha={falha?.cartao === 'estilos' ? falha.erro : null} aoSalvar={(v) => void salvar('estilos', v)} largura={area - recuo} />
+          {chaves.dados.estilosDoElo ? <EstilosDoElo dados={chaves.dados} salvando={salvando} falha={falha?.cartao === 'estilos' ? falha.erro : null} aoSalvar={(v) => void salvar('estilos', v)} largura={area - recuo} /> : null}
         </>
       );
     }

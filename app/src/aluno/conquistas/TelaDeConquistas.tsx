@@ -80,7 +80,7 @@ export function TelaDeConquistas() {
       <>
         <Cartao titulo={dados.temporada ? 'Temporada atual' : 'Seu elo'} acoes={largo ? acoes : undefined}>
           {comemoracao.divisao
-            ? <SubiuDeDivisao nova={comemoracao.divisao} aoMostrar={comemoracao.aoMostrar} />
+            ? <SubiuDeDivisao nova={{ ...comemoracao.divisao, estilo: dados.estiloDoElo }} aoMostrar={comemoracao.aoMostrar} />
             : <PainelDaPatente resumo={dados} tamanho={dados.temporada ? 96 : 64} aoTocarNoSimbolo={() => setRevendo(true)} />}
           {largo ? null : acoes}
         </Cartao>
