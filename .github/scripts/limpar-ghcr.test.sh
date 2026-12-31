@@ -87,5 +87,36 @@ confere "tipo desconhecido: sai com erro e não apaga" '[ "$codigo" != 0 ] && [ 
 codigo="$(FALHA_LISTA=1 rodar true)"
 confere "listagem falha: sai com erro e não apaga" '[ "$codigo" != 0 ] && [ ! -f "$TMP/fix/deletes.log" ]'
 
+# Montagens de pull request (arvore-*). Agora = 01/03/2026. 401..425 são recentes e não podem empurrar as de commit para fora.
+gerar "$TMP/fix/versoes.json"
+jq 'def v(i; d; t): {id: i, created_at: d, metadata: {container: {tags: t}}};
+  ("arvore-" + ("a" * 40)) as $a
+  | . + [range(401; 426) as $i | v($i; "2026-02-27T10:00:00Z"; [$a])]
+  + [v(301; "2025-01-01T10:00:00Z"; [$a]),
+     v(303; "2026-02-01T10:00:00Z"; [$a, "abc000000303"]),
+     v(304; "2025-01-02T10:00:00Z"; [$a, "abc000000304"]),
+     v(305; "2025-01-03T10:00:00Z"; [$a, "latest"]),
+     v(306; "2025-01-04T10:00:00Z"; ["arvore-xyz"]),
+     v(307; "data-ilegivel"; [$a])]' "$TMP/fix/versoes.json" > "$TMP/fix/com-arvores.json" && mv "$TMP/fix/com-arvores.json" "$TMP/fix/versoes.json"
+codigo="$(AGORA=1772323200 rodar true)"
+confere "montagens: termina bem" '[ "$codigo" = 0 ]'
+confere "apaga montagem com mais de 7 dias" 'grep -q "/versions/301$" "$TMP/fix/deletes.log"'
+confere "NÃO apaga montagem recente" '! grep -qE "/versions/4[0-9][0-9]$" "$TMP/fix/deletes.log"'
+confere "NÃO apaga montagem com data ilegível" '! grep -q "/versions/307$" "$TMP/fix/deletes.log"'
+confere "commit + arvore conta como commit: a nova fica" '! grep -q "/versions/303$" "$TMP/fix/deletes.log"'
+confere "commit + arvore conta como commit: ocupa uma das MANTER" 'grep -q "/versions/11$" "$TMP/fix/deletes.log" && ! grep -q "/versions/12$" "$TMP/fix/deletes.log"'
+confere "commit + arvore velha, além das MANTER, é apagada" 'grep -q "/versions/304$" "$TMP/fix/deletes.log"'
+confere "NÃO apaga arvore junto de outra tag nem formato parecido" '! grep -qE "/versions/(305|306)$" "$TMP/fix/deletes.log"'
+confere "montagens: apaga só 11 de commit, 304 e 301" '[ "$(wc -l < "$TMP/fix/deletes.log")" = 13 ]'
+
+# Depois de uma publicação (ARVORE_ANTES): só montagens criadas antes do instante; nenhuma de commit, nem a promovida.
+codigo="$(ARVORE_ANTES=1769904000 rodar true)"
+confere "pós-publicação: apaga só a montagem anterior ao merge" '[ "$codigo" = 0 ] && [ "$(wc -l < "$TMP/fix/deletes.log")" = 1 ] && grep -q "/versions/301$" "$TMP/fix/deletes.log"'
+codigo="$(ARVORE_ANTES=1772323200 rodar true)"
+confere "pós-publicação: apaga também as recentes anteriores ao merge" '[ "$(wc -l < "$TMP/fix/deletes.log")" = 26 ]'
+confere "pós-publicação: NÃO apaga imagem promovida (commit + arvore) nem de commit" '! grep -qE "/versions/([0-9]|[0-9][0-9]|30[34])$" "$TMP/fix/deletes.log"'
+codigo="$(ARVORE_ANTES=ontem rodar true)"
+confere "pós-publicação: instante inválido não apaga" '[ "$codigo" = 2 ] && [ ! -f "$TMP/fix/deletes.log" ]'
+
 if [ "$falhas" -gt 0 ]; then echo "$falhas caso(s) falharam."; exit 1; fi
 echo "Todos os casos passaram."
