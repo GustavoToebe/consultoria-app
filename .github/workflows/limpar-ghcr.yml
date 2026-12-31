@@ -46,7 +46,7 @@ jobs:
         env:
           # Num pull request o script vem do próprio PR: nunca recebe o token que apaga pacotes.
           GH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.GHCR_LIMPEZA_TOKEN || github.token }}
-          DONO: ${{ github.repository_owner }}
+          DONO: ${{ vars.REGISTRO_IMAGENS || 'ghcr.io/gustavotoebe' }}
           PACOTES: consultoria-api consultoria-web
           MANTER: '20'
           # Só apaga em disparo manual com "apagar" marcado ou na rotina semanal com a variável GHCR_LIMPEZA_APAGAR=true.

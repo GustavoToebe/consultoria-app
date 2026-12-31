@@ -53,6 +53,8 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
   pronto e verde sobe sem pedir, avisando depois (Gustavo, 21/12); subagente nunca faz push.
 - O coordenador lê o núcleo (`AGENTS.md`) e o arquivo do módulo e envia aos subagentes o escopo e as regras pertinentes. Não tratar
   uma saída truncada como leitura completa; relatar comando, resultado e lacunas.
+- **Atalho do JSON da ajuda (31/12):** se a única mudança em `api/` for `ajuda/ajuda-do-assistente.json`, o `testar-api` roda só os
+  testes que leem o arquivo, sem os 4 grupos nem a cobertura, e registra a árvore como `testar-api-ajuda`, aceita no push só se lá a mudança também for só o JSON.
 - **Memória dos testes da API na CI (23/12, PR #505):** o `testar-api-grupo` roda as classes em 4 grupos (`.github/scripts/api-grupos.sh`, divididas pelo tempo de `api-tempos.txt`; o `testar-api` junta a cobertura e fecha), cada grupo com 2 JVMs, cada uma com o seu Postgres em tmpfs, num runner de 16 GB. Sem teto, os contextos fechados do Spring ficam em cache "soft" (e os de `@MockitoSpyBean` podem ficar presos de vez), o heap vai a 4 GB por JVM e o runner para de responder: o job estoura 1 h, sem passos finais no log. Por isso o `deploy.yml` passa `-Xmx2500m`, `SoftRefLRUPolicyMSPerMB=50` e `ExitOnOutOfMemoryError`; não aumente `forkCount` nem o heap sem refazer a conta. `.github/scripts/vigia-dos-testes.sh` mostra a memória a cada minuto (`[vigia` no log) e, aos 15 min, pilhas e travas.
 **O repositório é público, sem cobrança de minutos do GitHub Actions, mas cada push na `main` refaz teste e deploy:** rode os testes afetados antes de
 subir (no PR em rascunho, a CI roda a bateria e a e2e dos afetados), junte os commits e faça **um push por
