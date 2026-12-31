@@ -141,6 +141,12 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         return banco.queryForObject("select apagada_em is not null from sessao_midia where id = ?", Boolean.class, midia);
     }
 
+    /** O item só passa pela fila depois do prazo da URL de envio. */
+    private boolean adiada(UUID objeto) {
+        return banco.queryForObject("select proxima_tentativa > now() + interval '15 minutes' from foto_remocao where objeto = ?",
+                Boolean.class, objeto);
+    }
+
     private int naFila(UUID objeto) {
         return banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, objeto);
     }
@@ -474,6 +480,10 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         Cenario outroAluno = SessaoMidiaDeTeste.novoAluno(api, banco, a.treinador());
         api.post(caminho(outroAluno.sessaoId(), v) + "/video/confirmar", outroAluno.login(), null, 404);
         assertThat(confirmar(a, v, 200).path("tipo").asString()).isEqualTo("VIDEO");
+        // O item deixado pela primeira tentativa não apaga o vídeo que agora está pronto.
+        esvaziarAte(v);
+        assertThat(naFila(v)).isZero();
+        assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), v, "mp4"))).isTrue();
     }
 
     @Test
@@ -492,6 +502,7 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         iniciar(b, novo, 1024, "video/mp4", 8, 200);
         assertThat(linhas(largado)).isZero();
         assertThat(naFila(largado)).isEqualTo(1);
+        assertThat(adiada(largado)).isTrue();
         assertThat(situacao(novo)).isEqualTo("PENDENTE");
         // Id de foto reaproveitado como vídeo (e o contrário) é recusado.
         UUID f = UUID.randomUUID();
@@ -519,6 +530,11 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(apagada(v)).isTrue();
         assertThat(naFila(f)).isEqualTo(1);
         assertThat(naFila(v)).isEqualTo(1);
+        // Os objetos saem na hora; o do vídeo passa de novo pela fila depois que a URL de envio vence.
+        assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
+        assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), v, "mp4"))).isFalse();
+        assertThat(adiada(f)).isFalse();
+        assertThat(adiada(v)).isTrue();
         assertThat(api.get(base(a), a.login(), 200).path("midias")).isEmpty();
         ler(mvc, caminho(a.sessaoId(), f) + "/arquivo", a.login(), 404);
         // O treinador com a tela aberta antes do apagamento: o que ele pedir depois é 404, nunca um endereço assinado.
@@ -583,7 +599,7 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void apagadaNaoContaNasQuatroFotosNemNoLimiteDoDia() throws Exception {
+    void apagadaLiberaAVagaDoTreinoMasContaNoLimiteDoDia() throws Exception {
         UUID primeira = UUID.randomUUID();
         foto(a, primeira, jpeg(), 200);
         for (int i = 0; i < 3; i++) {
@@ -597,7 +613,52 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         for (int i = 0; i < SessaoMidiaProperties.POR_DIA_PADRAO; i++) {
             inserirApagada(b, "OK", "now()");
         }
-        foto(b, UUID.randomUUID(), jpeg(), 200);
+        assertThat(foto(b, UUID.randomUUID(), jpeg(), 422).path("codigo").asString()).isEqualTo("MIDIA_LIMITE_DIARIO");
+    }
+
+    @Test
+    void doisEnviosDoMesmoIdNaoTiramOObjetoDaMidiaPronta() throws Exception {
+        var eu = new UsuarioAutenticado(UUID.randomUUID(), a.consultoriaId(), "ALUNO", a.alunoId());
+        // O segundo envio roda inteiro enquanto o primeiro grava: num caso o primeiro falha, no outro o segundo.
+        for (boolean oPrimeiroFalha : new boolean[] {true, false}) {
+            UUID f = UUID.randomUUID();
+            var gravacoes = new java.util.concurrent.atomic.AtomicInteger();
+            var fabrica = new DefaultListableBeanFactory();
+            var noMeio = new SessaoMidiaService(repositorioDeMidias, filaDeRemocao, fabrica.getBeanProvider(ArmazenamentoDeFotos.class),
+                    propriedadesDasFotos, limitesDaMidia, alunos, sessoes, transacoes);
+            Runnable subir = () -> TenantContext.executarComo(a.consultoriaId(), () -> noMeio.subirFoto(eu, a.sessaoId(), f, jpeg()));
+            fabrica.registerSingleton("dois-envios", new ArmazenamentoDeFotos() {
+                @Override public void gravar(String chave, byte[] jpeg) {
+                    boolean primeiro = gravacoes.incrementAndGet() == 1;
+                    if (primeiro && oPrimeiroFalha) {
+                        subir.run();
+                    } else if (primeiro) {
+                        assertThatThrownBy(subir::run).isInstanceOf(FotoException.class);
+                    }
+                    if (primeiro == oPrimeiroFalha) {
+                        throw new IllegalStateException("fora do ar");
+                    }
+                    bucket.gravar(chave, jpeg);
+                }
+                @Override public byte[] ler(String chave) { return bucket.ler(chave); }
+                @Override public void apagar(String chave) { bucket.apagar(chave); }
+            });
+
+            assertThatThrownBy(subir::run).isInstanceOf(FotoException.class);
+
+            if (oPrimeiroFalha) {
+                assertThat(situacao(f)).isEqualTo("OK");
+                assertThat(naFila(f)).isZero();
+            } else {
+                // A linha saiu com a falha: nada fica no bucket e a nova tentativa vale, mesmo com o item ainda na fila.
+                assertThat(linhas(f)).isZero();
+                assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
+                foto(a, f, jpeg(), 200);
+                esvaziarAte(f);
+                assertThat(naFila(f)).isZero();
+            }
+            assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isTrue();
+        }
     }
 
     @Test
@@ -658,6 +719,9 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         // Depois do commit o servidor já apaga os objetos e tira da fila.
         assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
         assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), v, "mp4"))).isFalse();
+        assertThat(adiada(v)).isTrue();
+        esvaziarAte(f);
+        esvaziarAte(v);
         assertThat(naFila(f) + naFila(v)).isZero();
         // O outro aluno (mesma consultoria) fica como estava.
         assertThat(linhas(deOutro)).isEqualTo(1);
@@ -742,6 +806,12 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(linhas(recente)).isEqualTo(1);
         assertThat(linhas(pronta)).isEqualTo(1);
         assertThat(linhas(apagada)).isEqualTo(1);
+        // Quem terminou ou foi apagado depois da leitura do job não sai.
+        for (UUID fica : new UUID[] {pronta, apagada}) {
+            int sairam = TenantContext.executarComo(a.consultoriaId(), () -> new TransactionTemplate(transacoes)
+                    .execute(s -> repositorioDeMidias.apagarSePendente(a.consultoriaId(), fica)));
+            assertThat(sairam).isZero();
+        }
         // A fila guarda a consultoria certa de cada uma.
         assertThat(banco.queryForObject("select consultoria_id from foto_remocao where objeto = ?", UUID.class, velha))
                 .isEqualTo(a.consultoriaId());

@@ -14,7 +14,8 @@ import java.util.UUID;
  * duplica). O arquivo fica no bucket das fotos em {@code consultorias/<consultoriaId>/treino/<id>.jpg|.mp4}; aqui só metadados.
  * Foto nasce {@code PENDENTE} e vira {@code OK} quando o objeto foi gravado; vídeo nasce {@code PENDENTE} com a URL assinada e vira
  * {@code OK} quando o servidor confere o objeto. Apagada pelo aluno ganha {@code apagadaEm} (V611): a linha fica só para o mesmo id não
- * voltar a gravar; não é mídia (fora das listas, dos links e dos limites) e sai com a sessão ou com o aluno.
+ * voltar a gravar; não é mídia (fora das listas, dos links e dos limites do treino; no limite do dia conta) e sai com a sessão ou com o
+ * aluno.
  * Nunca em log, auditoria, erro nem {@code toString}.
  */
 @Entity
@@ -98,6 +99,11 @@ public class SessaoMidia {
     /** Pronta e não apagada: o que se lista, abre e baixa. */
     boolean estaOk() {
         return OK.equals(situacao) && !foiApagada();
+    }
+
+    /** O objeto ainda pode chegar: vídeo (URL de envio) ou foto sem a gravação confirmada. */
+    boolean podeReceberBytes() {
+        return VIDEO.equals(tipo) || !OK.equals(situacao);
     }
 
     boolean foiApagada() {
