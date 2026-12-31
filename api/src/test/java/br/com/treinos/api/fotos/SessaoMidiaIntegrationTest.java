@@ -187,6 +187,18 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         ler(mvc, doTreinador + "/" + m + "/link", a.treinador(), 404);
     }
 
+    /** O videoId do exercício aparece na URL de quem assiste: como mídia de aluno, a fila de remoção apagaria o vídeo junto. */
+    @Test
+    void videoDeExercicioNaoServeDeIdDeMidiaDoAluno() throws Exception {
+        String exercicio = api.post("/exercicios", a.treinador(), Map.of("nome", "Exercício fictício com vídeo", "modalidade", "LIVRE"),
+                200).get("id").asString();
+        UUID video = UUID.fromString(api.post("/exercicios/" + exercicio + "/video/iniciar", a.treinador(),
+                Map.of("tamanho", 1000, "contentType", "video/mp4", "duracaoSegundos", 5), 200).path("videoId").asString());
+        foto(a, video, jpeg(), 404);
+        iniciar(a, video, 1000, "video/mp4", 5, 404);
+        assertThat(linhas(video)).isZero();
+    }
+
     @Test
     void jpegInvalidoEGrandeDemaisSaoRecusadosESemLinha() throws Exception {
         UUID ruim = UUID.randomUUID();
