@@ -8,7 +8,7 @@ publico: treinador
 area: Alunos
 para: []
 status: publicado
-prs: []
+prs: [640]
 resumo: "Em Conquistas, o aluno troca o desenho do elo por Anilhas, Halter, Kettlebell ou Cinturão. Você decide quais ficam ligados em Configurações › Gamificação."
 ---
 - **Só o desenho muda:** elo, divisão, XP e ranking continuam os mesmos.
