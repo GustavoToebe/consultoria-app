@@ -365,6 +365,8 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         api.post("/posts/" + id + "/exportar", sem, null, 403);
         api.post("/posts/logos/previas", sem, Map.of("nome", "Aurora"), 403);
         api.post("/posts/logos/arquivo", sem, Map.of("nome", "Aurora", "modelo", "NEON"), 403);
+        api.get("/posts/papeis-de-parede", sem, 403);
+        api.post("/posts/papeis-de-parede/arquivo", sem, Map.of("modelo", "NEON", "formato", "CELULAR"), 403);
         // Só os posts não dá direito a gastar os créditos do assistente.
         JsonNode semAgente = membro(Set.of("POST_ALTERAR"));
         api.get("/posts/geracao/consumo", semAgente, 403);

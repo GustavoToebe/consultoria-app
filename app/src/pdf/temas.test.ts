@@ -32,15 +32,27 @@ describe('temaValido e a lista de temas', () => {
   );
 });
 
-describe('o CSS do CLASSICO não mudou um caractere', () => {
+/**
+ * 30/12 (letra legível): o que o treinador escreveu saiu do cinza e do tamanho menor. Desfeitas só estas trocas, o CSS e o HTML
+ * voltam a ser, caractere por caractere, os de antes: por isso os hashes não mudaram. Cada troca precisa existir (`trocar`).
+ */
+const trocar = (texto: string, pares: [string, string][]) => pares.reduce((t, [novo, antigo]) => {
+  expect(t).toContain(novo);
+  return t.replaceAll(novo, antigo);
+}, texto);
+const RECADO: [string, string] = [
+  '/* O que o treinador escreveu para o aluno: no tamanho e na cor do texto, com a faixa lateral da tela (nunca cinza). */\n.doc .recado { margin: 3pt 0; padding-left: 6pt; border-left: 3px solid #777; }\n', '',
+];
+
+describe('o CSS do CLASSICO só mudou no recado do treinador (30/12)', () => {
   // SHA-256 do `cssBase` de antes dos temas (16/11/2026), por cor. Se este teste quebrar, o visual de hoje mudou.
   it.each([
     ['#C62828', '751d931847090a32c4f352b09b1a8f306ddfad5fd8a49d095e8c93ab69433e51'],
     ['#FFEB3B', '8b1e52cc4cb9d7652fbe375cab5484f92e8b034834e6e6886b9b650ad7e4e7ef'],
     ['xx', '7be22e5e6bccf5f1d8ce2e153e83dec6f3233d63d4c5afb28b3b1941d906c557'],
   ])('cssBase(%s) é o de antes', (cor, hash) => {
-    expect(sha(cssBase(cor))).toBe(hash);
-    expect(sha(cssBase(cor, 'CLASSICO'))).toBe(hash);
+    expect(sha(trocar(cssBase(cor), [RECADO]))).toBe(hash);
+    expect(sha(trocar(cssBase(cor, 'CLASSICO'), [RECADO]))).toBe(hash);
   });
 
   it.each([undefined, null, 'OUTRO', 'minimalista', 7])('tema %p desconhecido ou ausente dá o mesmo CSS do CLASSICO', (tema) => {
@@ -81,16 +93,35 @@ describe('o CSS do CLASSICO não mudou um caractere', () => {
       css: d.css
         .replace('.doc .item .macros { color: #666666; font-size: 9pt; }', '.doc .item .macros { color: #777; font-size: 9pt; }')
         .replace('.doc table.dark th { background: #1A1A2E; color: #fff; }', '.doc table.dark th { background: #1A1A2E; }')
-        // 30/11: observação por alimento (regra nova `.item .obs`, só usada onde o item tem observação).
-        .replace('.doc .item .obs { color: #666666; font-size: 9pt; margin: 0 0 0 9pt; }\n', '')
+        // 30/11: observação por alimento (regra nova `.item .recado`, só usada onde o item tem observação; até 30/12, `.obs` cinza).
+        .replace('.doc .item .recado { margin: 2pt 0 2pt 9pt; }\n', '')
         // 14/12: substitutos do alimento (regra nova `.item .sub`, só usada onde o item tem substituto).
-        .replace('.doc .item .sub { font-size: 9pt; margin: 0 0 0 18pt; }\n', ''),
+        .replace('.doc .item .sub { margin: 0 0 0 18pt; }\n', ''),
+    });
+    const treinoSemORecado = (d: Documento): Documento => ({
+      ...d,
+      css: trocar(d.css, [RECADO, ['.doc table.instrucoes td { border-bottom', '.doc .serie .etapas { color: #444; font-size: 0.92em; }\n.doc table.instrucoes td { border-bottom']]),
+      corpo: trocar(d.corpo, [
+        ['<div class="recado">Observação desta série', '<div class="etapas">Observação desta série'],
+        ['<div class="recado">Observação da sessão', '<div class="suave">Observação da sessão'],
+        ['<div>Orientações de exemplo', '<div class="suave">Orientações de exemplo'],
+        ['</strong><div>', '</strong><div class="suave">'], // a execução, embaixo do nome do exercício
+      ]),
+    });
+    const dietaSemORecado = (d: Documento): Documento => ({
+      ...d,
+      css: trocar(d.css, [RECADO]),
+      corpo: trocar(d.corpo, [
+        ['<div class="recado">Observação da refeição', '<div class="suave">Observação da refeição'],
+        ['Protocolo:</strong><div class="recado">', 'Protocolo:</strong><div class="suave">'],
+        ['<div class="recado">', '<div class="obs">'],
+      ]),
     });
     expect(comoAntesDaDieta(documentoDeExemploDeDieta(marca, emitidoEm)).css).not.toBe(documentoDeExemploDeDieta(marca, emitidoEm).css);
     for (const m of [marca, { ...marca, temaPdf: 'CLASSICO' }, { ...marca, temaPdf: 'inexistente' }, { ...marca, temaPdf: null }]) {
-      expect(sha(JSON.stringify(documentoDeExemploDeTreino(m, emitidoEm)))).toBe(esperado.treino);
-      expect(sha(JSON.stringify(comoAntesDaDieta(documentoDeExemploDeDieta(m, emitidoEm))))).toBe(esperado.dieta);
-      expect(sha(JSON.stringify(cargas(m)))).toBe(esperado.cargas);
+      expect(sha(JSON.stringify(treinoSemORecado(documentoDeExemploDeTreino(m, emitidoEm))))).toBe(esperado.treino);
+      expect(sha(JSON.stringify(comoAntesDaDieta(dietaSemORecado(documentoDeExemploDeDieta(m, emitidoEm)))))).toBe(esperado.dieta);
+      expect(sha(JSON.stringify({ ...cargas(m), css: trocar(cargas(m).css, [RECADO]) }))).toBe(esperado.cargas);
     }
   });
 });

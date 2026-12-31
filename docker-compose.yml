@@ -85,6 +85,7 @@ services:
       TREINOS_FOTOS_CHAVE: ${TREINOS_FOTOS_CHAVE:-}
       TREINOS_FOTOS_SEGREDO: ${TREINOS_FOTOS_SEGREDO:-}
       TREINOS_FOTOS_REGIAO: ${TREINOS_FOTOS_REGIAO:-auto}
+      TREINOS_EXERCICIO_VIDEO_LIMITE: ${TREINOS_EXERCICIO_VIDEO_LIMITE:-1GB}
       # Recursos que sobem sem segredo: ligados por padrão, como na API (false no .env desliga).
       # Retorno imediato (Concluir treino, recordes, treino ao vivo, "Bom trabalho!", Visto, mapa de treinos).
       TREINOS_RETORNO_HABILITADO: ${TREINOS_RETORNO_HABILITADO:-true}

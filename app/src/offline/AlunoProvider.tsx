@@ -5,34 +5,27 @@ import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { ErroApi } from '../api/cliente';
+import { aoResponderApi, ErroApi } from '../api/cliente';
+import { comoDono } from '../api/dono';
 import {
   aguaDoAluno,
-  enviarAgua,
-  enviarMarcacoesDaDieta,
-  enviarPreferenciaDeAgua,
   aparelhosDoAluno,
-  enviarAparelhosDoAluno,
-  enviarPreferenciaDeMarcacao,
+  conferirConexao,
   preferenciaDeAguaDoAluno,
   marcacoesDaDietaDoAluno,
-  enviarNotasDeExercicio,
   notasDeExercicioDoAluno,
   ultimasNotasDoAluno,
-  enviarCardios,
   cardiosDoAluno,
-  enviarRegistros,
-  enviarRegistrosMobilidade,
   historicoAluno,
   demonstracoesDoAluno,
   mobilidadeAluno,
   painelAluno,
   planosDaPastaAluno,
   registrosMobilidadeDoAluno,
-  enviarSessoesConcluidas,
   sessoesConcluidasDoAluno,
   guardarPlacasDoAluno,
   placasDoAluno,
+  apagarMidiaDaSessao,
 } from '../api/rotas';
 import type { AguaRegistrada, PreferenciaDeAgua, RefeicaoMarcada, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
 import type { Aparelho } from '../dominio/aparelho';
@@ -65,16 +58,18 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { abrirRepositorio } from './abrirRepositorio';
 import { fundirComServidor, registrosDoServidor, trocarPeriodo } from './execucoesDoServidor';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
+import { conciliarVideosGuardados } from './videosGuardados';
 import { chavesDoTreino, comContextoDoPlano, digitadas, ehDeAgora, registroDaPreenchida, type SerieDigitada } from '../dominio/preenchidas';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, referenciaDaChave, semRascunhosDaSerie, type MudancaDoRascunho, type RascunhoDaSerie, type ReferenciaDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
-import { apagarMidiaLocal, conciliarMidiasLocais, guardarMidiaLocal } from './arquivoDeMidia';
+import { apagarMidiaLocal, apagarTodasAsMidiasLocais, conciliarMidiasLocais, guardarMidiaLocal } from './arquivoDeMidia';
 import { EnviadorDeMidias } from './enviadorDeMidias';
 import { enviarMidiaDoAparelho } from './enviarMidia';
 import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, proximoInstante, type DadosAgua, type DadosMobilidade, type DadosRegistro, type MarcacaoDoDiaLocal, type PacoteSalvo, type PreferenciaDeAguaLocal, type PreferenciaDeMarcacaoLocal, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal, type CardioEmAndamento, type DadosCardio, type RegistroCardioLocal } from './repositorioLocal';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { erroDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
 import { aposEnvio, corpoDoPendente, definirNoAparelho, fundirDoServidor, lerPlacasSalvas, placasDoExercicio as placasDe, RECUSAS_DEFINITIVAS, SEM_PLACAS, type MudancaDePlacas, type PlacasSalvas } from './placasDoAluno';
-import { ESPERAS_MS, Sincronizador } from './sincronizacao';
+import { ESPERAS_MS } from './sincronizacao';
+import { criarSincronizador } from './enviosDoAluno';
 import { registrarOcupacao } from '../plataforma/ocupado';
 
 const naoGravados = new Set<string>();
@@ -206,7 +201,7 @@ interface ValorAluno {
   pacote: PacoteSalvo | null;
   /** Mobilidade publicada vigente (última vista neste aparelho); nulo = o aluno não tem e a aba não aparece. */
   mobilidade: MobilidadeDoAluno | null;
-  /** Demonstração (fotos do catálogo e se há imagem própria) dos exercícios dos planos; a última vista neste aparelho. */
+  /** Demonstração (fotos do catálogo e se há imagem ou vídeo próprio) dos exercícios dos planos; a última vista neste aparelho. */
   demonstracoes: DemonstracaoDoAluno[];
   /** Ainda lendo o aparelho na abertura. */
   carregando: boolean;
@@ -322,6 +317,8 @@ interface ValorAluno {
   reenviarMidia: (id: string) => Promise<boolean>;
   /** Tira o item da fila e apaga o arquivo do aparelho (o já enviado fica no servidor: apagar de lá é `apagarMidiaDaSessao`). */
   removerMidia: (id: string) => Promise<void>;
+  /** Apaga do servidor a mídia já enviada (só com conexão: nada entra em fila) e o que sobrou dela no aparelho. */
+  apagarMidiaEnviada: (sessaoConcluidaId: string, midiaId: string) => Promise<void>;
   /**
    * Reabre o treino: o MESMO registro com `concluida: false`, `resultado` e `duracaoSegundos` nulos, mantendo o
    * comentário. Só reabre o que está concluído (no aparelho ou no servidor); senão `ok: false` com `geral`.
@@ -379,6 +376,8 @@ interface ValorAluno {
   /** Aparelhos que o servidor recusou (o `motivo` diz por quê); "Tentar de novo" reenvia. */
   falhasDeAparelhos: AparelhoLocal[];
   sincronizarAgora: () => Promise<void>;
+  /** Antes do "Sair": manda séries e o resto da fila, depois as fotos e os vídeos, e só então termina. */
+  enviarAntesDeSair: () => Promise<void>;
   tentarDeNovo: () => Promise<void>;
   /** Baixa o plano de novo, se o último download não for de agora. */
   atualizarPlano: () => Promise<void>;
@@ -401,7 +400,8 @@ export interface SerieSalva extends SerieDigitada {
 
 /**
  * Área do aluno sem depender de internet: o plano vem do pacote salvo; cada série marcada grava no
- * aparelho na hora e vai para o servidor depois. Envia 2 s depois de gravar, quando a rede volta, quando o app volta
+ * aparelho na hora e vai para o servidor depois. Envia 2 s depois de gravar, quando a rede volta (o aparelho avisa ou a
+ * API responde), quando o app volta
  * para a frente, a cada 60 s se houver pendência e no "Sincronizar agora". Falha de rede espera 5 s, 15 s, 60 s, 5 min.
  */
 /** Ao voltar para o app, o plano é baixado de novo no máximo uma vez neste intervalo. */
@@ -411,6 +411,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const sessao = useSessao();
   const { atualizarMarca, offline: sessaoOffline, retornoHabilitado, recarregarPerfil, contratoPendenteVencido } = sessao;
   const repositorio = useMemo(() => abrirRepositorio(usuarioId, novoUid), [usuarioId]);
+  // Toda chamada ao servidor daqui é deste aluno, mesmo a que sai depois de a conta mudar.
+  const meu = useCallback(<T,>(chamar: () => T) => comoDono(usuarioId, chamar), [usuarioId]);
   const [atualizacao,setAtualizacao]=useState<Atualizacao|null>(null);
   useEffect(()=>{iniciarLembretesAtualizacao(usuarioId);},[usuarioId]);
   const atualizarAtualizacao=useCallback(async (atual:Atualizacao)=>{
@@ -450,8 +452,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const [demonstracoes, setDemonstracoes] = useState<DemonstracaoDoAluno[]>([]);
   const [escolhida, setEscolhida] = useState<PlanoEscolhido | null>(null);
   const escolherPasta = useCallback(async (pasta: PastaDoAluno) => {
-    setEscolhida(pasta.atual ? null : { pasta, planos: await planosDaPastaAluno(pasta.id) });
-  }, []);
+    setEscolhida(pasta.atual ? null : { pasta, planos: await meu(() => planosDaPastaAluno(pasta.id)) });
+  }, [meu]);
   const [carregando, setCarregando] = useState(true);
   // Até os registros do aparelho serem lidos (antes disso não se sabe o que já está concluído).
   const [carregandoAparelho, setCarregandoAparelho] = useState(true);
@@ -494,38 +496,25 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   // esperar a sessão re-renderizar (senão o `baixarPacote` do mesmo ciclo ainda chamaria o GET das conclusões).
   const sincronizador = useMemo(
     () =>
-      new Sincronizador(
-        repositorio,
-        enviarRegistros,
-        enviarRegistrosMobilidade,
-        {
-          enviar: enviarSessoesConcluidas,
-          ligada: () => retornoRef.current,
-          aoDesligar: () => {
-            retornoRef.current = false;
-          },
+      criarSincronizador(repositorio, usuarioId, {
+        ligada: () => retornoRef.current,
+        aoDesligar: () => {
+          retornoRef.current = false;
         },
-        enviarAgua,
-        enviarNotasDeExercicio,
-        enviarMarcacoesDaDieta,
-        enviarPreferenciaDeMarcacao,
-        enviarPreferenciaDeAgua,
-        enviarAparelhosDoAluno,
-        enviarCardios,
-      ),
-    [repositorio],
+      }),
+    [repositorio, usuarioId],
   );
   // A mídia tem fila e trava próprias: um vídeo grande nunca segura o envio das séries.
   const enviador = useMemo(
     () =>
-      new EnviadorDeMidias(repositorio, enviarMidiaDoAparelho, {
+      new EnviadorDeMidias(repositorio, (midia) => meu(() => enviarMidiaDoAparelho(midia)), {
         ligada: () => retornoRef.current,
         aoDesligar: () => {
           retornoRef.current = false;
         },
         aoMudar: () => void repositorio.listarMidias().then(trocarMidias, () => undefined),
       }),
-    [repositorio, trocarMidias],
+    [repositorio, trocarMidias, meu],
   );
   const [doServidor, setDoServidor] = useState<RegistroLocal[]>([]);
   const [semanaDoAparelho, setSemanaDoAparelho] = useState(false);
@@ -602,7 +591,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         for (const p of placasRef.current.pendentes) {
           let resposta: PlacasDoExercicio | null = null;
           try {
-            resposta = await guardarPlacasDoAluno(p.exercicioId, corpoDoPendente(p));
+            resposta = await meu(() => guardarPlacasDoAluno(p.exercicioId, corpoDoPendente(p)));
           } catch (erro) {
             // Sem conexão: os outros também falhariam. Outro erro passageiro (409, 5xx): este fica e o próximo segue.
             if (!(erro instanceof ErroApi) || erro.semConexao) return;
@@ -614,18 +603,18 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     } finally {
       enviandoPlacas.current = false;
     }
-  }, [trocarPlacas]);
+  }, [trocarPlacas, meu]);
   // Manda o que ficou e lê o do servidor (o mais novo vence). Sem conexão ou erro, fica com o do aparelho.
   const baixarPlacas = useCallback(async () => {
     await enviarPlacas();
     try {
-      const doServidor = await placasDoAluno();
+      const doServidor = await meu(() => placasDoAluno());
       await placasLidas.current;
       trocarPlacas(fundirDoServidor(placasRef.current, doServidor));
     } catch {
       // Fica como está.
     }
-  }, [enviarPlacas, trocarPlacas]);
+  }, [enviarPlacas, trocarPlacas, meu]);
   const definirPlacas = useCallback(async (exercicioId: string, mudanca: MudancaDePlacas): Promise<ResultadoDasPlacas> => {
     if (!exercicioId) return { ok: false, problema: 'Exercício sem cadastro na biblioteca.' };
     const problema = mudanca.pesoDaPlacaKg === undefined ? null : erroDoPesoDaPlaca(mudanca.pesoDaPlacaKg);
@@ -640,18 +629,19 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const [aparelhos, setAparelhos] = useState<AparelhoLocal[]>([]);
   const baixarAparelhos = useCallback(async () => {
     try {
-      const doServidor = await aparelhosDoAluno();
+      const doServidor = await meu(() => aparelhosDoAluno());
       setAparelhos(await repositorio.alterarAparelhos((a) => fundirAparelhos(a, doServidor)));
     } catch {
       // Fica como está.
     }
-  }, [repositorio]);
+  }, [repositorio, meu]);
 
   const [envio, setEnvio] = useState<EstadoEnvio>('ocioso');
   const [mensagemEnvio, setMensagemEnvio] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
   const falhasSeguidas = useRef(0);
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const montado = useRef(true);
 
   const recarregarRegistros = useCallback(
     () => Promise.all([
@@ -679,7 +669,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const baixarMobilidade = useCallback(async () => {
     try {
       // A pasta vai junto da versão no aparelho: a tela não oferece o plano anterior nem sem internet (`travadoPelaConclusao`).
-      const { mobilidade: versao, pastaConcluidaEm, pastaAtual } = await mobilidadeAluno();
+      const { mobilidade: versao, pastaConcluidaEm, pastaAtual } = await meu(() => mobilidadeAluno());
       const nova: MobilidadeDoAluno = { ...versao, pastaConcluidaEm, pastaAtual };
       await repositorio.salvarMobilidade(nova);
       setMobilidade(nova);
@@ -689,44 +679,46 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         setMobilidade(null);
       }
     }
-  }, [repositorio]);
+  }, [repositorio, meu]);
 
   // Demonstrações dos exercícios do plano: sem conexão ou erro, segue com a última lista salva (a imagem própria some,
   // as fotos do catálogo ficam no cache de disco do aparelho); com resposta, a lista nova substitui a antiga.
   const baixarDemonstracoes = useCallback(async () => {
     try {
-      const nova = await demonstracoesDoAluno();
+      const nova = await meu(() => demonstracoesDoAluno());
       await repositorio.salvarDemonstracoes(nova);
       setDemonstracoes(nova);
+      // Vídeo trocado, removido ou fora do plano: a cópia sai do aparelho.
+      void conciliarVideosGuardados(usuarioId, nova.flatMap((d) => (d.videoProprio ? [d.videoProprio.videoId] : [])));
     } catch {
       // Mantém a última lista.
     }
-  }, [repositorio]);
+  }, [repositorio, meu, usuarioId]);
 
   // Itens de mobilidade que o servidor já tem (60 dias para trás e para frente, a janela que ele aceita): só leitura.
   // Sem conexão ou erro, a tela segue com o que está no aparelho.
   const baixarMarcasDeMobilidade = useCallback(async () => {
     try {
       const hoje = hojeIso();
-      setMarcasDoServidor(await registrosMobilidadeDoAluno(somarDias(hoje, -60), somarDias(hoje, 60)));
+      setMarcasDoServidor(await meu(() => registrosMobilidadeDoAluno(somarDias(hoje, -60), somarDias(hoje, 60))));
     } catch {
       // Fica como está.
     }
-  }, []);
+  }, [meu]);
 
   // Água que o servidor já tem (os 60 dias que ele aceita, até hoje de Brasília): só leitura, em memória. Sem conexão ou
   // erro, a tela segue com o que está no aparelho.
   const baixarAgua = useCallback(async () => {
     try {
       const hoje = hojeDoCiclo();
-      setAguaDoServidor(await aguaDoAluno(somarDias(hoje, -60), hoje));
+      setAguaDoServidor(await meu(() => aguaDoAluno(somarDias(hoje, -60), hoje)));
     } catch {
       // Fica como está.
     }
     // Recipientes e meta: guardados no aparelho para a próxima vez sem internet; a escolha ainda LOCAL não é pisada.
     const antes = mudancasNaAgua.current;
     try {
-      const doServidor = await preferenciaDeAguaDoAluno();
+      const doServidor = await meu(() => preferenciaDeAguaDoAluno());
       if (mudancasNaAgua.current !== antes) return;
       await repositorio.guardarPreferenciaDeAguaDoServidor({ recipientes: doServidor.recipientes, metaMl: doServidor.metaMl, metaDoTreinadorMl: doServidor.metaDoTreinadorMl ?? null });
       const guardada = await repositorio.lerPreferenciaDeAgua();
@@ -734,31 +726,31 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     } catch {
       // Fica com a do aparelho (ou a de fábrica).
     }
-  }, [repositorio]);
+  }, [repositorio, meu]);
 
   // Marcação da dieta que o servidor já tem (60 dias, até hoje de Brasília) e a preferência dele: só leitura, em memória. Sem
   // conexão ou erro, a tela segue com o aparelho. Nada do conteúdo vai a log.
   const baixarMarcacoes = useCallback(async () => {
     try {
       const hoje = hojeDaMarcacao();
-      const r = await marcacoesDaDietaDoAluno(somarDias(hoje, -60), hoje);
+      const r = await meu(() => marcacoesDaDietaDoAluno(somarDias(hoje, -60), hoje));
       setMarcacoesDoServidor(r.dias);
       setAtivaDoServidor(r.ativa);
     } catch {
       // Fica como está.
     }
-  }, []);
+  }, [meu]);
 
   // Cardios que o servidor já tem (60 dias, até hoje de Brasília): só leitura, em memória. Sem conexão, erro ou rota ainda
   // inexistente, a tela segue com o aparelho.
   const baixarCardios = useCallback(async () => {
     try {
       const hoje = hojeDoCiclo();
-      setCardiosRemotos(cardiosLidosDoServidor(await cardiosDoAluno(somarDias(hoje, -60), hoje)));
+      setCardiosRemotos(cardiosLidosDoServidor(await meu(() => cardiosDoAluno(somarDias(hoje, -60), hoje))));
     } catch {
       // Fica como está.
     }
-  }, []);
+  }, [meu]);
 
   // Treinos concluídos que o servidor já tem (os 12 meses do mapa, `periodoDasConclusoes`) e o total do histórico: só
   // leitura, em memória, UMA chamada para o app todo (o mapa de treinos lê daqui, não busca de novo). Com a chave desligada
@@ -768,21 +760,21 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     if (!retornoRef.current) return;
     try {
       const { de, ate } = periodoDasConclusoes(hojeIso());
-      const resposta = await sessoesConcluidasDoAluno(de, ate);
+      const resposta = await meu(() => sessoesConcluidasDoAluno(de, ate));
       setConclusoesDoServidor(resposta.sessoes);
       setTotalDoServidor(resposta.totalConcluidos);
     } catch {
       // Fica como está.
     }
     setConclusoesLidas(true);
-  }, []);
+  }, [meu]);
 
   // "Última vez" das notas: o cache do servidor, lido de novo a cada abertura e depois de enviar. Sem conexão, rota ainda inexistente
   // (servidor antigo) ou chave desligada, segue com o último guardado no aparelho. O texto da nota nunca vai a log.
   const baixarUltimasNotas = useCallback(async () => {
     if (!retornoRef.current) return;
     try {
-      const { ultimas } = await ultimasNotasDoAluno();
+      const { ultimas } = await meu(() => ultimasNotasDoAluno());
       await repositorio.salvarUltimasNotas(ultimas);
       setUltimasNotas(ultimas);
     } catch {
@@ -791,12 +783,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     // O "Visto" do treinador em cada nota (só as do próprio aluno; o servidor decide pela sessão).
     try {
       const hoje = hojeDoCiclo();
-      const { notas } = await notasDeExercicioDoAluno(somarDias(hoje, -13), hoje);
+      const { notas } = await meu(() => notasDeExercicioDoAluno(somarDias(hoje, -13), hoje));
       setNotasDoServidor(notas);
     } catch {
       // Fica como está.
     }
-  }, [repositorio]);
+  }, [repositorio, meu]);
 
   // Chave ligada (abertura ou retomada): as conclusões LOCAL anteriores à janela que o servidor aceita (hoje de Brasília
   // - 60) saem da fila sem envio. Ficaram presas com a chave desligada e virariam falha que "Tentar de novo" nunca resolve.
@@ -819,7 +811,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     for (const s of semanas) semanasPedidas.current.add(s);
     const temAtual = semanas.includes(semanaAtual.inicio);
     try {
-      const dias = await historicoAluno(inicio, fim);
+      const dias = await meu(() => historicoAluno(inicio, fim));
       setDoServidor((antes) => trocarPeriodo(antes, inicio, fim, registrosDoServidor(dias)));
       if (temAtual) {
         setSemanaDoAparelho(false);
@@ -836,7 +828,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         setDoServidor((antes) => trocarPeriodo(antes, semanaAtual.inicio, semanaAtual.fim, registrosDoServidor(salvo.dias)));
       }
     }
-  }, [repositorio]);
+  }, [repositorio, meu]);
 
   // A versão nova que ficou esperando o treino acabar entra do próprio aparelho: sem resposta da API, ou quando o aluno
   // tenta começar outro treino (aí o já concluído não segura mais).
@@ -870,7 +862,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     const doServidor = baixarPlacas();
     const dosAparelhos = baixarAparelhos();
     try {
-      const recebido = await painelAluno();
+      const recebido = await meu(() => painelAluno());
       // No meio do treino a versão em uso fica: trocar agora some com as séries já marcadas (`dominio/pacoteNoTreino`).
       const [salvo, registros, inicios, conclusoes, cardio] = await Promise.all([
         repositorio.lerPacote(), repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(), repositorio.lerCardioEmAndamento(),
@@ -907,7 +899,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     await ultimas;
     await doServidor;
     await dosAparelhos;
-  }, [baixarAparelhos, repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarMarcacoes, baixarCardios, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil, trocarVersaoRetida]);
+  }, [baixarAparelhos, repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarMarcacoes, baixarCardios, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil, trocarVersaoRetida, meu]);
 
   const sincronizar = useCallback(async () => {
     if (espera.current) {
@@ -917,8 +909,11 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     setEnvio('enviando');
     // As mudanças de placas têm fila própria e nunca seguram as séries.
     void enviarPlacas();
+    const jaEnviando = sincronizador.emAndamento;
     const r = await sincronizador.sincronizar();
     await recarregarRegistros();
+    // O que vem depois é de quem começou o envio: senão o plano baixaria duas vezes (a resposta do lote é uma "volta").
+    if (jaEnviando) return;
     if (r.tipo === 'ok' || r.tipo === 'emAndamento') {
       falhasSeguidas.current = 0;
       setEnvio('ocioso');
@@ -942,6 +937,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         repositorio.lerAparelhos(),
         repositorio.pendentesCardios(1),
       ]);
+      // Depois de sair da tela do aluno não há nova tentativa: a fila sai quando o dono voltar.
+      if (!montado.current) return;
       if (dosAparelhos.some((a) => a.situacao === 'LOCAL') || series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL' || preferenciaDeAgua?.situacao === 'LOCAL' || cardios.length) {
         const ms = ESPERAS_MS[Math.min(falhasSeguidas.current, ESPERAS_MS.length - 1)];
         falhasSeguidas.current++;
@@ -990,7 +987,11 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   // normal deste usuário), lê o aparelho e depois tenta baixar o pacote e enviar o que ficou.
   useEffect(() => {
     let vivo = true;
-    repositorio.descartarFilaRetidaVencida().then(() => repositorio.retomarFilaRetida()).catch(() => undefined)
+    repositorio.descartarFilaRetidaVencida().then(async (situacao) => {
+      // Celular: os arquivos de foto e vídeo da fila vencida saem com ela.
+      if (situacao === 'vencida' && Platform.OS !== 'web') await apagarTodasAsMidiasLocais(usuarioId);
+      return repositorio.retomarFilaRetida();
+    }).catch(() => undefined)
       .then(() => descartarConclusoesForaDaJanela())
       // O que ficou como falha por pasta concluída volta para a fila sozinho, só aqui na abertura (D6 revista em 29/12).
       // Depois do descarte, e sem a conclusão fora da janela: nada volta para ser apagado sem aviso.
@@ -1033,26 +1034,41 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     };
   }, [repositorio, baixarPacote, sincronizar, descartarConclusoesForaDaJanela, usuarioId]);
 
-  // Rede voltou, app voltou para a frente, sessão renovada depois de abrir sem internet.
+  // Rede voltou (o aparelho avisou ou a API respondeu), app voltou para a frente.
+  const aoVoltarAtual = useRef(aoVoltar);
+  useEffect(() => { aoVoltarAtual.current = aoVoltar; }, [aoVoltar]);
+  // Uma assinatura só: na web o NetInfo entrega a quem reassina o estado guardado, que pode ser um "sem rede" já velho.
   useEffect(() => {
-    let anterior: boolean | null = null;
+    let conectado = true;
+    let caiuEm = 0;
+    const definir = (agora: boolean) => {
+      const voltou = agora && !conectado;
+      conectado = agora;
+      setOnline(agora);
+      if (!voltou) return;
+      falhasSeguidas.current = 0;
+      aoVoltarAtual.current();
+    };
     const cancelarRede = NetInfo.addEventListener((estado) => {
-      const conectado = estado.isConnected !== false;
-      setOnline(conectado);
-      if (conectado && anterior === false) {
-        falhasSeguidas.current = 0;
-        aoVoltar();
-      }
-      anterior = conectado;
+      const agora = estado.isConnected !== false;
+      if (!agora && conectado) caiuEm = Date.now();
+      definir(agora);
+    });
+    // O navegador nem sempre avisa a volta. Resposta de pedido que saiu antes da queda não vale (a tela piscaria).
+    const cancelarApi = aoResponderApi((saiuEm) => {
+      if (!conectado && saiuEm >= caiuEm) definir(true);
     });
     const app = AppState.addEventListener('change', (estado) => {
-      if (estado === 'active') aoVoltar();
+      if (estado !== 'active') return;
+      void conferirConexao();
+      aoVoltarAtual.current();
     });
     return () => {
       cancelarRede();
+      cancelarApi();
       app.remove();
     };
-  }, [aoVoltar]);
+  }, []);
 
   const estavaOffline = useRef(sessaoOffline);
   useEffect(() => {
@@ -1088,12 +1104,13 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     return () => clearInterval(relogio);
   }, [pendentes, sincronizar]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
       if (espera.current) clearTimeout(espera.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   // Ao sair da conta, os dados deste aluno saem do aparelho (o painel de sair avisa se havia pendência). Quando é o
   // servidor que recusa a sessão, sai tudo o que é dado sensível (plano, dieta, mobilidade, rascunhos, fotos locais...)
@@ -1584,6 +1601,16 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio, recarregarRegistros],
   );
 
+  const apagarMidiaEnviada = useCallback(
+    async (sessaoConcluidaId: string, midiaId: string): Promise<void> => {
+      await meu(() => apagarMidiaDaSessao(sessaoConcluidaId, midiaId));
+      // O registro local (enviado) ainda ocupava a vaga deste treino.
+      await removerMidia(midiaId);
+      void baixarSessoesConcluidas();
+    },
+    [meu, removerMidia, baixarSessoesConcluidas],
+  );
+
   const salvarCargaDeTrabalho = useCallback(
     async (exercicioUid: string, data: string, carga: number | null) => {
       setCargas(await repositorio.salvarCargaDeTrabalho(exercicioUid, data, carga));
@@ -1591,7 +1618,16 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio],
   );
 
+  // Duas voltas: um ciclo já em andamento pode ter começado antes do último registro.
+  const enviarAntesDeSair = useCallback(async () => {
+    await sincronizar();
+    await sincronizar();
+    await enviarMidias();
+  }, [sincronizar, enviarMidias]);
+
   const tentarDeNovo = useCallback(async () => {
+    // Sem nada para enviar, só a chamada leve diz se a internet voltou.
+    void conferirConexao();
     await repositorio.reenviarFalhas();
     setAparelhos(await repositorio.lerAparelhos());
     await sincronizar();
@@ -1661,6 +1697,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       adicionarMidia,
       reenviarMidia,
       removerMidia,
+      apagarMidiaEnviada,
       sessaoConcluidaDe: (v, s, d) => conclusaoDe(conclusoesFundidas, v, s, d),
       totalConcluidos: retornoHabilitado ? totalDeConcluidos(totalDoServidor, conclusoesDoServidor, conclusoesLocais) : null,
       conclusoes: conclusoesFundidas,
@@ -1686,10 +1723,11 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       resolverConflitoDoAparelho,
       falhasDeAparelhos: aparelhos.filter((a) => a.situacao === 'FALHOU'),
       sincronizarAgora: sincronizar,
+      enviarAntesDeSair,
       tentarDeNovo,
       atualizarPlano,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, recusaDeComecar, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, recusaDeComecar, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano, enviarAntesDeSair]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
@@ -1700,20 +1738,17 @@ export function useAluno(): ValorAluno {
   return valor;
 }
 
-const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined, registros: [], rascunhos: {}, painel: null };
+const SEM_APARELHOS = { aparelhos: [] as AparelhoLocal[], alterar: async () => undefined, resolverConflito: async () => undefined, painel: null };
 
 /** A memória de aparelhos; fora do `AlunoProvider` ("ver como o aluno") fica vazia e nada é gravado. */
 export function useAparelhosDoAluno(): {
   aparelhos: AparelhoLocal[];
   alterar: ValorAluno['alterarAparelhos'];
   resolverConflito: ValorAluno['resolverConflitoDoAparelho'];
-  /** O que se sabe do que já foi feito: é o que diz se uma posição da alavanca pode sair (`posicoesUsadas`). */
-  registros: readonly RegistroLocal[];
-  rascunhos: RascunhosDeSerie;
   painel: PacoteSalvo['pacote'] | null;
 } {
   const valor = useContext(Contexto);
-  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho, registros: valor.registros, rascunhos: valor.rascunhosDeSerie, painel: valor.pacote?.pacote ?? null } : SEM_APARELHOS;
+  return valor ? { aparelhos: valor.aparelhos, alterar: valor.alterarAparelhos, resolverConflito: valor.resolverConflitoDoAparelho, painel: valor.pacote?.pacote ?? null } : SEM_APARELHOS;
 }
 
 /** Atalho da tela do exercício: a escolha de placas dele e como mudá-la (sem `exercicioId` não há preferência). */

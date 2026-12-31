@@ -27,6 +27,7 @@ import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
 import { invocarComandoDesktop } from '../plataforma/ponteDesktop';
 import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
 import { trocarIconeDaAba } from '../abertura/festas';
+import { useTelaEsperando } from '../roteador/areas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
 import { useFestaAgora } from '../ui/EnfeitesDaFesta';
 import { carregarFamilia } from '../tema/fontesDaMarca';
@@ -62,7 +63,8 @@ export default function Raiz() {
   const [sessaoPronta, setSessaoPronta] = useState(false);
   const [aberturaViva, setAberturaViva] = useState(ABERTURA_NO_CELULAR && !aberturaJaFeita);
   const fontesOk = fontesProntas || !!erroFontes;
-  const pronto = fontesOk && sessaoPronta;
+  const telaEsperando = useTelaEsperando();
+  const pronto = fontesOk && sessaoPronta && !telaEsperando;
 
   // A abertura nativa só some depois de a tela JS idêntica estar desenhada (sem salto). Sem a tela JS, some com as fontes.
   const esconderAberturaNativa = useCallback(() => SplashScreen.hideAsync().catch(() => undefined), []);

@@ -62,6 +62,7 @@
     "expo-video": "~57.0.5",
     "libheif-js": "1.23.7",
     "lucide-react-native": "^1.52.0",
+    "mediabunny": "1.66.8",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
@@ -125,7 +126,7 @@
   "overrides": {
     "plist": "5.0.1",
     "@expo/fingerprint": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.25"
     },
     "react-native-svg": {
       "css-select": "^7.0.0"

@@ -59,7 +59,7 @@ export const ROTULO_DA_PROPORCAO: Record<Proporcao, string> = { '9:16': 'Stories
 export const dimensoesDoCartao = (p: Proporcao) => ({ largura: LARGURA_DO_CARTAO, altura: ALTURAS[p] });
 
 /** `treino-2026-10-19-stories.png` / `cardio-2026-10-19-feed.png`. */
-export const nomeDoArquivoDoCartao = (data: string, p: Proporcao, assunto: 'treino' | 'cardio' = 'treino') => `${assunto}-${data}-${p === '9:16' ? 'stories' : 'feed'}.png`;
+export const nomeDoArquivoDoCartao = (data: string, p: Proporcao, assunto: 'treino' | 'cardio' | 'conquista' = 'treino') => `${assunto}-${data}-${p === '9:16' ? 'stories' : 'feed'}.png`;
 
 // ---- Fundo ----
 

@@ -1,8 +1,9 @@
 import type { Page, Route } from '@playwright/test';
 
-import type { AlunoDetalhe, AlunoResumo, ResultadoLote } from '../src/api/tipos';
+import type { AlunoDetalhe, AlunoResumo, ResultadoLote, UsoDasCategorias } from '../src/api/tipos';
 import type {
-  AjusteDaCobranca, Categoria, CategoriaRequest, ContaFinanceira, ContaRequest, Contas, LancamentoRequest, PadraoDoRecebimento, Transferencia, TransferenciaRequest, CobrancaAvulsaRequest, CobrancaAvulsaResponse, CobrancaDoAluno, CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, FinanceiroDoAluno, FormaDeRecebimento,
+  AjusteDaCobranca, Categoria, CategoriaRequest, ContaFinanceira, ContaRequest, Contas, DadosDaConta, LancamentoRequest, PadraoDoRecebimento, Transferencia, TransferenciaRequest, CobrancaAvulsaRequest, CobrancaAvulsaResponse, CobrancaDoAluno, CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, FinanceiroDoAluno, FormaDeRecebimento,
+  ContasAPagar, ItemDoExtrato, ItensSemConta, PagarRequest, PaginaDoExtrato,
   FormasDeRecebimento, FormasDeRecebimentoRequest, Inadimplente, JurosDoParcelamento, EncerrarContratacaoRequest, LancamentoResponse, Lembretes,
   LembretesDaCobranca, Painel, PlanoResponse, PreviaDoEncerramento, RecebimentoOnline, ResumoDaSaidaDoAluno, ResumoDoContrato, TipoDeChavePix, VisaoGeralDoFinanceiro,
 } from '../src/api/financeiroTipos';
@@ -117,13 +118,14 @@ export const CATEGORIAS_PRONTAS: Categoria[] = [
   categoriaPronta(21, 'Retirada', 'RETIRADA'),
 ];
 
+const SEM_DADOS: Pick<ContaFinanceira, 'bancoCodigo' | 'dados'> = { bancoCodigo: null, dados: { temTitular: false, temAgencia: false, finalDaConta: null, modalidade: null } };
 export const CONTA_BANCO: ContaFinanceira = {
   id: 'cb000000-0000-4000-8000-000000000001', nome: 'Banco Fictício', tipo: 'BANCO', saldoInicialCentavos: 100_000, dataInicial: '2026-01-01', arquivada: false,
-  saldoCentavos: 482_000, temMovimentacao: true, versao: 1,
+  saldoCentavos: 482_000, temMovimentacao: true, versao: 1, ...SEM_DADOS,
 };
 export const CONTA_CAIXA: ContaFinanceira = {
   id: 'cb000000-0000-4000-8000-000000000002', nome: 'Dinheiro em mãos', tipo: 'DINHEIRO', saldoInicialCentavos: 0, dataInicial: '2026-10-01', arquivada: false,
-  saldoCentavos: 30_000, temMovimentacao: false, versao: 0,
+  saldoCentavos: 30_000, temMovimentacao: false, versao: 0, ...SEM_DADOS,
 };
 
 /** Painel com números fictícios (seis meses até outubro de 2026). */
@@ -173,6 +175,9 @@ export interface EstadoFinanceiro {
   pedidosDeLancamento: Record<string, LancamentoResponse>;
   /** Contas de Movimentações, com o saldo pronto (o falso não calcula). */
   contas: ContaFinanceira[];
+  /** Os dados inteiros por id da conta, que só `/dados` devolve, e o pedido que criou cada uma. */
+  dadosDasContas: Record<string, DadosDaConta>;
+  pedidosDeConta: Record<string, { corpo: string; id: string }>;
   padroes: PadraoDoRecebimento[];
   semConta: { pagamentos: number; lancamentos: number };
   comprovanteDisponivel: boolean;
@@ -359,7 +364,7 @@ function formasDoAluno(estado: EstadoFinanceiro, planoTemLink: boolean): FormaDe
 export function estadoFinanceiro(parcial: Partial<EstadoFinanceiro> = {}): EstadoFinanceiro {
   return {
     planos: [], contratacoes: [], cobrancas: [], lancamentos: [], inadimplentes: [], painel: PAINEL_COM_DADOS,
-    pedidosDeLancamento: {}, contas: [], padroes: [], semConta: { pagamentos: 0, lancamentos: 0 }, comprovanteDisponivel: true, categorias: CATEGORIAS_PRONTAS.map((c) => ({ ...c })), transferencias: [],
+    pedidosDeLancamento: {}, contas: [], dadosDasContas: {}, pedidosDeConta: {}, padroes: [], semConta: { pagamentos: 0, lancamentos: 0 }, comprovanteDisponivel: true, categorias: CATEGORIAS_PRONTAS.map((c) => ({ ...c })), transferencias: [],
     recebimento: { ...RECEBIMENTO_NAO_CONFIGURADO }, chaveGuardada: null, conferencias: [], pagamentoOnline: false, retornos: [],
     lembretes: { ...LEMBRETES_PADRAO }, lembretesDasCobrancas: {}, alunoRecebeLembretes: true, falhaAoDefinirLembretesDoAluno: null,
     pedidosDeLembretesDoAluno: [], renovacoes: null, renovacoesMeus: null, recusasDoLote: {}, lotesRecebidos: [], previas: {}, previaQueMuda: null,
@@ -725,12 +730,80 @@ function conteudoDoLancamento(estado: EstadoFinanceiro, c: LancamentoRequest) {
 
 const naPosicao = (p: PedidoFalso, n: number) => p.caminho.split('/')[n] ?? '';
 
+/**
+ * `GET /financeiro/extrato` como a API: os lançamentos realizados, as cobranças pagas e as transferências, filtrados, somados e em
+ * páginas de 50. A transferência só entra nos totais com uma conta escolhida.
+ */
+function extratoFalso(estado: EstadoFinanceiro, p: PedidoFalso): PaginaDoExtrato {
+  const [de, ate, conta, categoria, tipo, busca] = ['de', 'ate', 'conta', 'categoria', 'tipo', 'busca'].map((c) => p.busca.get(c));
+  const vazio = { categoria: null, grupo: null, descricao: null, alunoNome: null, cobranca: null, lancamento: null, transferencia: null, destinoId: null };
+  const todos: ItemDoExtrato[] = [
+    ...estado.lancamentos.filter((l) => l.situacao === 'PAGO').map((l) => ({
+      ...vazio, origem: 'LANCAMENTO' as const, id: l.id, data: l.data, tipo: l.tipo, valorCentavos: l.valorCentavos, contaId: l.contaId, categoria: l.categoria,
+      grupo: estado.categorias.find((c) => c.id === l.categoriaId)?.grupo ?? null, descricao: l.descricao, lancamento: l,
+    })),
+    ...estado.cobrancas.filter((c) => c.situacao === 'PAGA').map((c) => ({
+      ...vazio, origem: 'COBRANCA' as const, id: c.id, data: c.pagoEm!, tipo: 'ENTRADA' as const, valorCentavos: c.valorCentavos, contaId: null, categoria: 'Consultoria',
+      grupo: 'RECEITA' as const, alunoNome: c.alunoNome, cobranca: c,
+      descricao: c.tipo === 'MENSALIDADE' ? 'Mensalidade' : c.tipo === 'SAIDA' ? 'Saída antes do prazo' : c.descricao ?? 'Cobrança avulsa',
+    })),
+    ...estado.transferencias.map((t) => ({
+      ...vazio, origem: 'TRANSFERENCIA' as const, id: t.id, data: t.data, tipo: conta === t.destinoId ? 'ENTRADA' as const : conta === t.origemId ? 'SAIDA' as const : null,
+      valorCentavos: t.valorCentavos, contaId: t.origemId, destinoId: t.destinoId, descricao: t.descricao, transferencia: t,
+    })),
+  ];
+  const itens = todos.filter((i) => (!de || i.data >= de) && (!ate || i.data <= ate)
+    && (!conta || (conta === 'SEM' ? !i.contaId : i.contaId === conta || i.destinoId === conta))
+    && (!categoria || categoriaDoItem(estado, i) === categoria)
+    && (!tipo || (tipo === 'TRANSFERENCIA' ? i.origem === tipo : i.tipo === tipo))
+    && (!busca || `${i.descricao ?? ''} ${i.alunoNome ?? ''}`.toLowerCase().includes(busca.toLowerCase())))
+    .sort((a, b) => b.data.localeCompare(a.data));
+  const soma = (t: 'ENTRADA' | 'SAIDA') => itens.filter((i) => i.tipo === t).reduce((total, i) => total + i.valorCentavos, 0);
+  const pagina = Number(p.busca.get('pagina') ?? 0);
+  return {
+    itens: itens.slice(pagina * 50, (pagina + 1) * 50), total: itens.length, pagina,
+    entrouCentavos: soma('ENTRADA'), saiuCentavos: soma('SAIDA'), diferencaCentavos: soma('ENTRADA') - soma('SAIDA'),
+  };
+}
+
+const categoriaDoItem = (estado: EstadoFinanceiro, i: ItemDoExtrato) =>
+  (i.lancamento ? i.lancamento.categoriaId : i.cobranca ? estado.categorias.find((c) => c.codigo === 'PRONTA_1')?.id : null);
+
+/** `GET /financeiro/categorias/uso`: do dia 1 até hoje (19/10/2026), pelo mesmo extrato; a que só tem movimento anterior vem zerada. */
+function usoFalso(estado: EstadoFinanceiro): UsoDasCategorias {
+  const [de, ate] = ['2026-10-01', '2026-10-19'];
+  const doExtrato = (id: string, filtro: Record<string, string>) => extratoFalso(estado, { metodo: 'GET', caminho: '', corpo: null, busca: new URLSearchParams({ categoria: id, ate, ...filtro }) });
+  return {
+    de, ate,
+    categorias: estado.categorias.filter((c) => doExtrato(c.id, {}).total > 0).map((c) => {
+      const mes = doExtrato(c.id, { de });
+      return { categoriaId: c.id, quantidade: mes.total, valorCentavos: mes.entrouCentavos + mes.saiuCentavos };
+    }),
+  };
+}
+
+/** `GET /financeiro/a-pagar`: as saídas a pagar, com os totais por vencimento (hoje = 19/10/2026, o relógio dos testes). */
+function aPagarFalso(estado: EstadoFinanceiro): ContasAPagar {
+  const itens = estado.lancamentos.filter((l) => l.situacao === 'A_PAGAR' && l.tipo === 'SAIDA').sort((a, b) => a.data.localeCompare(b.data));
+  const grupo = (quais: LancamentoResponse[]) => ({ quantidade: quais.length, valorCentavos: quais.reduce((total, l) => total + l.valorCentavos, 0) });
+  return {
+    itens,
+    atrasadas: grupo(itens.filter((l) => l.data < '2026-10-19')),
+    hoje: grupo(itens.filter((l) => l.data === '2026-10-19')),
+    proximos7: grupo(itens.filter((l) => l.data > '2026-10-19' && l.data <= '2026-10-26')),
+    depois: grupo(itens.filter((l) => l.data > '2026-10-26')),
+  };
+}
+
 /** Lançamento existente, comprovante, contas, transferências e categorias. */
 function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
   const recusa = (route: Route, status: number, mensagem: string, codigo: string) => json(route, erroApi(status, mensagem, codigo).corpo, status);
   const lancamento = (p: PedidoFalso) => estado.lancamentos.find((l) => l.id === naPosicao(p, 3));
   const conta = (p: PedidoFalso) => estado.contas.find((c) => c.id === naPosicao(p, 3));
   const categoria = (p: PedidoFalso) => estado.categorias.find((c) => c.id === naPosicao(p, 3));
+  /** O nome é único por grupo, sem caixa nem acento, também contra as arquivadas. */
+  const semAcento = (nome: string) => nome.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const repetida = (c: CategoriaRequest, menos?: Categoria) => estado.categorias.some((x) => x !== menos && x.grupo === c.grupo && semAcento(x.nome) === semAcento(c.nome));
   /** Muda o item e devolve com a versão seguinte; versão velha = 409, como a API. */
   const mudar = <T extends { versao: number }>(route: Route, item: T | undefined, mudanca: Partial<T>, versao?: number | null) => {
     if (!item) return recusa(route, 404, 'Não encontrado.', 'NAO_ENCONTRADO');
@@ -739,9 +812,39 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
     return json(route, item);
   };
   const tirar = <T extends { id: string }>(route: Route, lista: T[], id: string) => { lista.splice(lista.findIndex((x) => x.id === id), 1); return route.fulfill({ status: 204 }); };
-  const dadosDaConta = (c: ContaRequest) => ({ nome: c.nome, tipo: c.tipo, saldoInicialCentavos: c.saldoInicialCentavos, dataInicial: c.dataInicial });
+  /** Como a API: omitido mantém, vazio apaga, `removerDados` apaga os quatro e "Em mãos" apaga tudo; a lista só diz o que há. */
+  const final = (numero: string | null) => { const n = (numero ?? '').replace(/[^0-9Xx]/g, ''); return n ? n.slice(-Math.min(4, Math.floor(n.length / 2))) : null; };
+  const conteudoDaConta = (c: ContaRequest, id: string, bancoAntes: string | null) => {
+    const some = c.removerDados || c.tipo === 'DINHEIRO';
+    const antes = (!some && estado.dadosDasContas[id]) || { titular: null, agencia: null, numero: null, modalidade: null };
+    const novo = <V extends string>(v: V | '' | undefined, guardado: V | null) => (v === undefined ? guardado : v || null);
+    const d: DadosDaConta = {
+      titular: novo(c.dados?.titular, antes.titular), agencia: novo(c.dados?.agencia, antes.agencia), numero: novo(c.dados?.numero, antes.numero), modalidade: novo(c.dados?.modalidade, antes.modalidade),
+    };
+    estado.dadosDasContas[id] = d;
+    return {
+      nome: c.nome, tipo: c.tipo, saldoInicialCentavos: c.saldoInicialCentavos, dataInicial: c.dataInicial, bancoCodigo: c.tipo === 'DINHEIRO' ? null : novo(c.bancoCodigo, bancoAntes),
+      dados: { temTitular: !!d.titular, temAgencia: !!d.agencia, finalDaConta: final(d.numero), modalidade: d.modalidade },
+    };
+  };
   const dadosDaTransferencia = (c: TransferenciaRequest) => ({ origemId: c.origemId, destinoId: c.destinoId, valorCentavos: c.valorCentavos, data: c.data, descricao: c.descricao ?? null });
   return {
+    'GET /financeiro/extrato': (p, route) => json(route, extratoFalso(estado, p)),
+    'GET /financeiro/a-pagar': (_p, route) => json(route, aPagarFalso(estado)),
+    'POST /financeiro/lancamentos/{id}/pagar': (p, route) => {
+      const c = p.corpo as PagarRequest;
+      return mudar(route, lancamento(p), { situacao: 'PAGO', data: c.data, valorCentavos: c.valorCentavos, contaId: c.contaId }, c.versao);
+    },
+    'POST /financeiro/lancamentos/{id}/desfazer-pagamento': (p, route) => {
+      const l = lancamento(p);
+      return mudar(route, l, { situacao: 'A_PAGAR', data: l?.vencimento ?? l?.data }, (p.corpo as { versao: number }).versao);
+    },
+    'POST /financeiro/contas/{id}/definir-sem-conta-itens': (p, route) => {
+      const c = p.corpo as ItensSemConta;
+      const contaId = naPosicao(p, 3);
+      estado.lancamentos.filter((l) => c.lancamentoIds.includes(l.id)).forEach((l) => { l.contaId = contaId; });
+      return json(route, { pagamentos: c.cobrancaIds.length, lancamentos: c.lancamentoIds.length });
+    },
     'PUT /financeiro/lancamentos/{id}': (p, route) => {
       const c = p.corpo as LancamentoRequest;
       return mudar(route, lancamento(p), conteudoDoLancamento(estado, c), c.versao);
@@ -755,8 +858,14 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
       padroes: estado.padroes, semConta: estado.semConta, comprovanteDisponivel: estado.comprovanteDisponivel,
     } satisfies Contas),
     'POST /financeiro/contas': (p, route) => {
-      const c = p.corpo as ContaRequest;
-      const nova: ContaFinanceira = { id: idFalso('cb'), ...dadosDaConta(c), saldoCentavos: c.saldoInicialCentavos, arquivada: false, temMovimentacao: false, versao: 0 };
+      const { pedidoId, ...c } = p.corpo as ContaRequest;
+      const ja = estado.pedidosDeConta[pedidoId ?? ''];
+      if (ja) {
+        return ja.corpo === JSON.stringify(c) ? json(route, estado.contas.find((x) => x.id === ja.id), 201) : recusa(route, 409, 'Este pedido já foi usado em outra conta.', 'PEDIDO_JA_USADO');
+      }
+      const id = idFalso('cb');
+      if (pedidoId) estado.pedidosDeConta[pedidoId] = { corpo: JSON.stringify(c), id };
+      const nova: ContaFinanceira = { id, ...conteudoDaConta(c, id, null), saldoCentavos: c.saldoInicialCentavos, arquivada: false, temMovimentacao: false, versao: 0 };
       estado.contas.push(nova);
       return json(route, nova, 201);
     },
@@ -765,7 +874,8 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
       estado.padroes = [...estado.padroes.filter((x) => x.origem !== novo.origem), ...(novo.contaId ? [novo] : [])];
       return route.fulfill({ status: 204 });
     },
-    'PUT /financeiro/contas/{id}': (p, route) => { const c = p.corpo as ContaRequest; return mudar(route, conta(p), dadosDaConta(c), c.versao); },
+    'PUT /financeiro/contas/{id}': (p, route) => { const c = p.corpo as ContaRequest; return mudar(route, conta(p), conteudoDaConta(c, naPosicao(p, 3), conta(p)?.bancoCodigo ?? null), c.versao); },
+    'POST /financeiro/contas/{id}/dados': (p, route) => json(route, estado.dadosDasContas[naPosicao(p, 3)]),
     'DELETE /financeiro/contas/{id}': (p, route) => tirar(route, estado.contas, naPosicao(p, 3)),
     'POST /financeiro/contas/{id}/arquivar': (p, route) => mudar(route, conta(p), { arquivada: true }),
     'POST /financeiro/contas/{id}/desarquivar': (p, route) => mudar(route, conta(p), { arquivada: false }),
@@ -786,14 +896,22 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
     },
     'DELETE /financeiro/transferencias/{id}': (p, route) => tirar(route, estado.transferencias, naPosicao(p, 3)),
     'GET /financeiro/categorias': (_p, route) => json(route, estado.categorias),
+    'GET /financeiro/categorias/uso': (_p, route) => json(route, usoFalso(estado)),
     'POST /financeiro/categorias': (p, route) => {
       const c = p.corpo as CategoriaRequest;
-      if (estado.categorias.some((x) => x.nome.toLowerCase() === c.nome.toLowerCase())) return recusa(route, 409, 'Já existe uma categoria com esse nome.', 'CATEGORIA_REPETIDA');
+      if (repetida(c)) return recusa(route, 409, 'Já existe uma categoria com esse nome neste grupo.', 'CATEGORIA_REPETIDA');
       const nova: Categoria = { id: idFalso('ca'), nome: c.nome, grupo: c.grupo, codigo: null, arquivada: false, usada: false, versao: 0 };
       estado.categorias.push(nova);
       return json(route, nova, 201);
     },
-    'PUT /financeiro/categorias/{id}': (p, route) => { const c = p.corpo as CategoriaRequest; return mudar(route, categoria(p), { nome: c.nome, grupo: c.grupo }, c.versao); },
+    'PUT /financeiro/categorias/{id}': (p, route) => {
+      const c = p.corpo as CategoriaRequest;
+      if (repetida(c, categoria(p))) return recusa(route, 409, 'Já existe uma categoria com esse nome neste grupo.', 'CATEGORIA_REPETIDA');
+      const id = categoria(p)?.id;
+      // O nome é copiado no lançamento, como na API.
+      if (c.versao === categoria(p)?.versao) estado.lancamentos.filter((l) => l.categoriaId === id).forEach((l) => { l.categoria = c.nome; });
+      return mudar(route, categoria(p), { nome: c.nome, grupo: c.grupo }, c.versao);
+    },
     'POST /financeiro/categorias/{id}/arquivar': (p, route) => mudar(route, categoria(p), { arquivada: true }),
     'POST /financeiro/categorias/{id}/desarquivar': (p, route) => mudar(route, categoria(p), { arquivada: false }),
   };
@@ -1043,9 +1161,6 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       const dados = p.busca.get('meus') === 'true' ? estado.renovacoesMeus ?? estado.renovacoes : estado.renovacoes;
       return dados ? json(route, dados) : json(route, erroApi(404, 'Não encontrado.', 'NAO_ENCONTRADO').corpo, 404);
     },
-    'GET /financeiro/lancamentos': (_p, route) => json(route, { itens: estado.lancamentos, total: estado.lancamentos.length, pagina: 0 }),
-    'GET /financeiro/lancamentos/categorias': (_p, route) =>
-      json(route, [...new Set(estado.lancamentos.map((l) => l.categoria).filter((c): c is string => !!c))].sort()),
     ...rotasDeMovimentacoes(estado),
     'POST /financeiro/lancamentos': (p, route) => {
       const c = p.corpo as LancamentoRequest;

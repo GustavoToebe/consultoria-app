@@ -4,7 +4,9 @@ import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaResponse;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasDefinidas;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasResponse;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.DadosCompletos;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.DefinirContaRequest;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.ItensSemContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PaginaTransferencias;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.TransferenciaRequest;
@@ -60,6 +62,13 @@ public class ContaFinanceiraController {
         return contas.alterar(id, r);
     }
 
+    /** POST (e não GET) para não valer para quem só lê nem para a sessão de suporte. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/financeiro/contas/{id}/dados")
+    public DadosCompletos dados(@PathVariable UUID id) {
+        return contas.dados(id);
+    }
+
     @PreAuthorize(ALTERAR)
     @PostMapping("/financeiro/contas/{id}/arquivar")
     public ContaResponse arquivar(@PathVariable UUID id) {
@@ -90,6 +99,12 @@ public class ContaFinanceiraController {
     @PostMapping("/financeiro/contas/{id}/definir-sem-conta")
     public ContasDefinidas definirSemConta(@PathVariable UUID id, @Valid @RequestBody DefinirContaRequest r) {
         return contas.definirSemConta(id, r);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/financeiro/contas/{id}/definir-sem-conta-itens")
+    public ContasDefinidas definirSemContaNosItens(@PathVariable UUID id, @Valid @RequestBody ItensSemContaRequest r) {
+        return contas.definirSemContaNosItens(id, r);
     }
 
     @PreAuthorize(LER)

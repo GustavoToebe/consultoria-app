@@ -2,7 +2,7 @@ import type { ItemDieta, MarcacaoDoDia, Refeicao } from '../api/tipos';
 import {
   adesaoDaDieta, alternarRefeicao, barraDoDia, detalheDoQueFaltou, diaDaMarcacao, horaEmBrasilia, linhasDoLembrete,
   marcadaDaRefeicao, nomeDaRefeicao, planejadoDoDia, proteinaDoDia, queFaltou, refeicoesDoDiaMarcado, refeicoesFeitas,
-  textoDoQueFaltou, valoresMarcados,
+  textoDoQueFaltou, travaDoDia, marcadasDoRegistro, valoresMarcados,
 } from './marcacaoDaDieta';
 
 /** Dados fictícios. */
@@ -156,5 +156,36 @@ describe('adesão da dieta na semana (ficha do treinador, por refeição)', () =
   it('marcada que a dieta daquele dia não pedia (saiu da dieta) não passa de 100%', () => {
     const d = { ...dia('2026-12-18', 'r1', 'r2', 'r3'), refeicoes: [{ uid: 'r1', nome: 'Café', itens: 2 }] };
     expect(adesaoDaDieta(true, [d])).toMatchObject({ feitas: 1, planejadas: 1 });
+  });
+});
+
+describe('travaDoDia', () => {
+  const dieta = [refeicao('a', 'Café', null, [item('i', 'Pão fictício', 1, 100, 1)]), refeicao('b', '', null, [item('j', 'Ovo fictício', 1, 70, 6)])];
+  const marcadaA = { refeicaoUid: 'a', kcal: 100, proteina: 1, carboidrato: 10, gordura: 1 };
+  const dia = (data: string, uids: string[] = [], retrato: string[] = []): MarcacaoDoDia => ({
+    data, refeicoesMarcadas: uids.map((u) => ({ ...marcadaA, refeicaoUid: u })), refeicoes: retrato.map((uid) => ({ uid, nome: '', itens: 1 })),
+  });
+  const trava = (d: MarcacaoDoDia, inicio: string | null = '2026-10-05') => travaDoDia(d, '2026-10-19', inicio, dieta);
+
+  it('hoje sempre aceita; dia passado antes do início não; no dia do início, sim', () => {
+    expect(trava(dia('2026-10-19', ['x'], ['x']), '2026-10-25')).toBeNull();
+    expect(trava(dia('2026-10-04'))).toBe('ANTES_DO_INICIO');
+    expect(trava(dia('2026-10-05'))).toBeNull();
+    expect(trava(dia('2026-10-04'), null)).toBeNull();
+  });
+
+  it('dia já marcado com outras refeições não se sobrescreve; com as mesmas (ou sem o retrato), aceita', () => {
+    expect(trava(dia('2026-10-18', ['a'], ['a', 'b']))).toBeNull();
+    expect(trava(dia('2026-10-18', ['a']))).toBeNull();
+    expect(trava(dia('2026-10-18', ['x'], ['x']))).toBe('OUTRA_VERSAO');
+    expect(trava(dia('2026-10-18', ['x']))).toBe('OUTRA_VERSAO');
+    // A refeição que a versão nova ganhou trocaria o planejado daquele dia.
+    expect(trava(dia('2026-10-18', ['a'], ['a']))).toBe('OUTRA_VERSAO');
+    // Desmarcado tudo, não há o que preservar.
+    expect(trava(dia('2026-10-18', [], ['x']))).toBeNull();
+  });
+
+  it('o que foi marcado sai com o nome da marcação', () => {
+    expect(marcadasDoRegistro(dia('2026-10-18', ['a', 'z'], ['a'])).map((m) => m.nome)).toEqual(['Refeição 1', 'Refeição']);
   });
 });

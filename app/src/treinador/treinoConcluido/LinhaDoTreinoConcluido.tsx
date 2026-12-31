@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { arquivoDaFotoParaTreinador } from '../../api/rotas';
 import type { SessaoConcluidaDoServidor } from '../../api/tipos';
+import { SEM_FOTO } from '../../dominio/midiaDoTreino';
 import { dataRelativa } from '../../dominio/datasRelativas';
 import { falaDeDor } from '../../dominio/painelDoTreinoConcluido';
 import { tituloDoTreino } from '../../dominio/treinoConcluidoNaFicha';
@@ -57,7 +58,7 @@ export function LinhaDoTreinoConcluido({ alunoId, sessao: s, hoje, reagir, salva
           {s.capa && s.id ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${s.capa.tipo === 'FOTO' ? 'a foto' : 'o vídeo'}: ${titulo}`} onPress={aoAbrirMidia} style={estilos.miniatura}>
               {s.capa.tipo === 'FOTO' ? (
-                <ImagemProtegida chave={`treino-foto:${s.capa.id}`} carregar={() => arquivoDaFotoParaTreinador(alunoId, s.id!, s.capa!.id)} descricao="Foto do treino" tamanho={MINIATURA} dentroDeBotao />
+                <ImagemProtegida chave={`treino-foto:${s.capa.id}`} carregar={() => arquivoDaFotoParaTreinador(alunoId, s.id!, s.capa!.id)} descricao="Foto do treino" tamanho={MINIATURA} dentroDeBotao textoSemArquivo={SEM_FOTO} />
               ) : (
                 <View style={[estilos.video, { backgroundColor: ESCURO.fundo, borderColor: cores.divisor }]}><Play size={20} color={ESCURO.texto} aria-hidden /></View>
               )}

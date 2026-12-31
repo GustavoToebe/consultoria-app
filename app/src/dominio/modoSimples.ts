@@ -139,6 +139,8 @@ const cargaFixaSemValor = (s: Serie): boolean => s.carga?.modo === 'CARGA_FIXA' 
  */
 export function motivosAvancados(ex: ExercicioPlano, config: Configuracao | null | undefined): string[] {
   const motivos = ex.modalidade === 'CARDIO' ? motivosDoCardio(ex.series) : motivosDaForca(ex.series, config);
+  // O do exercício aparece resumido na linha; o da série não caberia nela (o Simples nunca esconde dado).
+  if (ex.series.some((s) => s.perfilDeResistencia != null)) motivos.push('Perfil de resistência por série');
   if (ex.grupoUid) motivos.push('Em grupo (superset, circuito…)');
   return motivos;
 }

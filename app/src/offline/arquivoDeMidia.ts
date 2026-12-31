@@ -6,7 +6,7 @@ import { excluirDoBackup } from './excluirDoBackup';
 
 /**
  * Celular: foto e vídeo do treino ficam na pasta privada do app (nunca na galeria) até o servidor aceitá-los. Uma pasta
- * por usuário; sair da conta e a sessão recusada a apagam inteira (`limparDadosDoAluno`). O nome do arquivo é só um
+ * por usuário; conta excluída e fila vencida a apagam inteira. O nome do arquivo é só um
  * identificador sorteado. No iPhone a pasta `midias` fica fora do backup do iCloud (foto de corpo é dado sensível).
  */
 
@@ -42,10 +42,11 @@ export function midiaLocalDisponivel(uri: string): boolean {
 
 /** Só a web guarda o arquivo em memória e no IndexedDB; no celular ele está sempre no disco. */
 export const arquivoEmMemoria = (_uri: string): Blob | null => null;
+export const midiaSoNaAba = async (): Promise<boolean> => false;
 export const guardarSoNaAba = (_uri: string, _arquivo: Blob): void => undefined;
 export const carregarMidiaLocal = async (_uri: string): Promise<void> => undefined;
 export const conciliarMidiasLocais = async (_usuarioId: string, _emUso: () => Promise<readonly string[]>): Promise<void> => undefined;
-export const apagarMidiasVencidas = async (): Promise<void> => undefined;
+export const apagarMidiasVencidas = async (_retidos?: readonly string[], _vencidos?: readonly string[]): Promise<void> => undefined;
 
 export function apagarMidiaLocal(uri: string): void {
   try {

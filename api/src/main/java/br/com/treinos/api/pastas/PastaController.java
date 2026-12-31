@@ -1,9 +1,13 @@
 package br.com.treinos.api.pastas;
 
 import br.com.treinos.api.atualizacoes.PesoSugeridoDaPastaService;
+import br.com.treinos.api.conta.ExigeFuncionalidade;
+import br.com.treinos.api.conta.RecursosDoApp;
 import br.com.treinos.api.pastas.PastaDtos.CopiarPastaRequest;
 import br.com.treinos.api.pastas.PastaDtos.CopiarPastaResposta;
 import br.com.treinos.api.pastas.PastaDtos.FinalizarRequest;
+import br.com.treinos.api.pastas.PastaDtos.MoverPlanoRequest;
+import br.com.treinos.api.pastas.PastaDtos.MoverPlanoResposta;
 import br.com.treinos.api.pastas.PastaDtos.PastaRequest;
 import br.com.treinos.api.pastas.PastaDtos.PastaResumo;
 import br.com.treinos.api.pastas.PastaDtos.PastaVigenteResposta;
@@ -22,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -110,5 +115,28 @@ public class PastaController {
 
     @PreAuthorize("hasAuthority('PERM_PASTA_ALTERAR')")
     @DeleteMapping("/pastas/{id}")
-    public ResponseEntity<Void> excluir(@PathVariable UUID id) { pastas.excluir(id); return ResponseEntity.noContent().build(); }
+    public ResponseEntity<Void> excluir(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean somenteVazia) {
+        pastas.excluir(id, somenteVazia);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** "Mover para outra pasta": altera pasta e o plano, então pede as duas permissões (mobilidade usa a do treino). */
+    @PreAuthorize("hasAuthority('PERM_PASTA_ALTERAR') and hasAuthority('PERM_TREINO_ALTERAR')")
+    @PostMapping("/planos-treino/{id}/mover")
+    public MoverPlanoResposta moverTreino(@PathVariable UUID id, @RequestBody @Valid MoverPlanoRequest request) {
+        return pastas.moverTreino(id, request);
+    }
+
+    @PreAuthorize("hasAuthority('PERM_PASTA_ALTERAR') and hasAuthority('PERM_DIETA_ALTERAR')")
+    @PostMapping("/planos-dieta/{id}/mover")
+    public MoverPlanoResposta moverDieta(@PathVariable UUID id, @RequestBody @Valid MoverPlanoRequest request) {
+        return pastas.moverDieta(id, request);
+    }
+
+    @ExigeFuncionalidade(RecursosDoApp.FUNCIONALIDADE_MOBILIDADE)
+    @PreAuthorize("hasAuthority('PERM_PASTA_ALTERAR') and hasAuthority('PERM_TREINO_ALTERAR')")
+    @PostMapping("/planos-mobilidade/{id}/mover")
+    public MoverPlanoResposta moverMobilidade(@PathVariable UUID id, @RequestBody @Valid MoverPlanoRequest request) {
+        return pastas.moverMobilidade(id, request);
+    }
 }

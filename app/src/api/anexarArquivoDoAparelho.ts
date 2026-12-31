@@ -1,5 +1,7 @@
 import { File } from 'expo-file-system';
 
+import { bytesDoBlob } from './bytesDoBlob';
+
 /** Arquivo do celular a enviar: `nome` e `tipo` vão no multipart; os bytes vêm da `uri` (`file://`) ou do `conteudo`. */
 export interface ArquivoDoAparelho {
   nome: string;
@@ -19,7 +21,7 @@ export interface ArquivoDoAparelho {
  * ponto e não dentro do `fetch`.
  */
 export async function anexarArquivoDoAparelho(dados: FormData, campo: string, arquivo: ArquivoDoAparelho): Promise<void> {
-  const origem = arquivo.conteudo ? await arquivo.conteudo.arrayBuffer() : await new File(arquivo.uri).arrayBuffer();
+  const origem = arquivo.conteudo ? await bytesDoBlob(arquivo.conteudo) : await new File(arquivo.uri).arrayBuffer();
   const bytes = new Uint8Array(origem);
   const parte = { name: arquivo.nome, type: arquivo.tipo, size: bytes.byteLength, bytes: async () => bytes };
   dados.append(campo, parte as unknown as Blob);

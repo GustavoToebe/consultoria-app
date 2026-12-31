@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { DiaDeTreino } from '../api/tipos';
+import { montagensDoAparelho } from '../dominio/aparelho';
 import { dataParaTela } from '../dominio/formatos';
 import { FEITO_NO_PLANO_ANTERIOR } from '../dominio/planoConcluido';
 import {
@@ -18,6 +19,7 @@ import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
 import { Texto } from '../ui/Texto';
+import { TextoDoAparelho } from '../ui/TextoDoAparelho';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { BlocoDaDivisao } from './BlocoDaDivisao';
 
@@ -136,11 +138,13 @@ function SessaoNoDia({ sessao, nome, letra }: { sessao: SessaoDoDia; nome: strin
     <BlocoDaDivisao letra={letra} titulo={titulo} dia={dia} resumo={resumo}>
       {sessao.exercicios.map((e, i) => {
         const volume = textoDoVolume(volumeDoExercicio(e.series), unidade);
+        const aparelhos = montagensDoAparelho(e.series, unidade);
         return (
           <View key={e.exercicioUid} style={[estilos.exercicio, i > 0 ? { borderTopWidth: 1, borderTopColor: cores.borda } : null]}>
             <Texto numerico style={estilos.nomeDoExercicio}>{e.nome}</Texto>
             <Texto numerico variante="suave">{e.series.map((s) => textoDaSerieFeita(s, unidade)).join(' · ')}</Texto>
             {volume ? <Texto numerico variante="pequeno">{volume}</Texto> : null}
+            {aparelhos ? <TextoDoAparelho numerico texto={aparelhos} /> : null}
           </View>
         );
       })}

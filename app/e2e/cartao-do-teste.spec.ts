@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { PainelTreinador, PrimeirosPassosDaApi } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 
 /**
  * Teste grátis em curso (PR 2 de `docs/planos/teste-gratis-avisos-e-fim.md`): o cartão do Início (dias, data, barra, primeiros
@@ -168,6 +169,7 @@ test('a janela dos 2 dias diz até quando vai, fecha e não volta', async ({ pag
   await expect(dialogo.getByText('Sua equipe e seus alunos também ficam sem acesso')).toBeVisible();
   await dialogo.getByRole('button', { name: 'Agora não' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await historicoAssentado(page);
   await page.reload();
   await expect(cartao(page)).toBeVisible();
   await expect.poll(() => avisos.pedidos).toBe(2);

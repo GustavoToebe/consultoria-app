@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 import type { DiaDeTreino, PainelAluno, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
-import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { ALUNO, json, sessao, simularApi, type RespostasApi } from './api-falsa';
 
 /**
  * Cenário do "Publicar na comunidade" do treino concluído (rodada 2 do APK, item 7, 01/12): o "Mandou bem!" de um treino
@@ -27,7 +27,7 @@ async function jpeg(page: Page, matiz: number): Promise<Buffer> {
   return Buffer.from(base64, 'base64');
 }
 
-export async function abrirTreinoConcluido(page: Page, o: { tema?: 'CLARO' | 'ESCURO'; fotos?: number } = {}) {
+export async function abrirTreinoConcluido(page: Page, o: { tema?: 'CLARO' | 'ESCURO'; fotos?: number; extras?: RespostasApi } = {}) {
   const fotos = o.fotos ?? 2;
   const jpegs = await Promise.all(Array.from({ length: fotos }, (_, i) => jpeg(page, 20 + i * 70)));
   const doMural = await jpeg(page, 210);
@@ -84,6 +84,7 @@ export async function abrirTreinoConcluido(page: Page, o: { tema?: 'CLARO' | 'ES
       videoUrl: null, capaId: null, fotos: [], enquete: null, respondida: false, fixado: false, criadoEm: '2026-10-19T12:00:00Z', podId: null, podNome: null,
       reacoes: {}, minhasReacoes: [], totalComentarios: 0,
     }),
+    ...o.extras,
   });
   await page.goto(CONCLUIDO);
   await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();

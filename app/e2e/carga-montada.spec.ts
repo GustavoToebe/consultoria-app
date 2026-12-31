@@ -21,7 +21,7 @@ function plano({ fixaKg = null, equipamento = 'Máquina de placas' }: { fixaKg?:
   s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-leg', exercicioId: LEG, nome: 'Leg press', modalidade: 'MAQUINA', equipamento, alternativas: [], series: [serie('w1', fixaKg), serie('w2', fixaKg)] };
   return [s];
 }
-const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] };
+const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { auxiliaresKg: [] }, halteresKg: [] };
 /** Só na primeira carga: recarregar não apaga o que o aluno escolheu. */
 const comPreferencias = (page: Page, prefs: Record<string, unknown>) => page.addInitScript(([id, p]) => {
   const chave = `treinos:${id}:preferencias`;
@@ -29,7 +29,7 @@ const comPreferencias = (page: Page, prefs: Record<string, unknown>) => page.add
 }, [ALUNO.id, prefs] as const);
 const preferenciasSalvas = (page: Page) => page.evaluate((id) => JSON.parse(localStorage.getItem(`treinos:${id}:preferencias`) ?? '{}'), ALUNO.id);
 
-const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste|Alavanca de resistência|Nome das posições), / });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste), / });
 const botao = (page: Page, nome: string | RegExp) => folha(page).getByRole('button', { name: nome, ...(typeof nome === 'string' && { exact: true }) });
 const por = (page: Page, kg: string) => botao(page, new RegExp(`^Adicionar anilha de ${kg} kg de cada lado`));
 const opcao = (page: Page, nome: string) => folha(page).getByRole('radio', { name: new RegExp(`^${nome}`) });

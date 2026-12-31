@@ -20,8 +20,11 @@ que ela tem de verdade, e os ajustes ficam mais curtos. Pedido do Gustavo de 29/
 | 9 | Pino | Continua abrindo no peso da série ou do cartão "Da última vez"; a ordem da decisão 6 vale para as anilhas | executor-front |
 | 10 | Nome | "Seletor de resistência" passa a ser "Alavanca de resistência" em tudo, também nas telas do treinador ("Posição da alavanca"). O formato gravado não muda | Gustavo |
 | 11 | Ajustes | Uma linha por posição com −, número e +; nome, total e remover no ⋯. "Outro ajuste" e a alavanca são outras telas da folha; "Não informar" sai (tocar de novo tira) | Gustavo |
-| 12 | Diminuir a quantidade | Tira só a última posição, e para na que algum registro usa: últimas montagens, registros e rascunhos do aparelho, última vez e recordes do pacote (`posicoesUsadas`). Pacote sem recordes: toda posição salva fica. Apagar o nome volta ao número, nunca tira a posição | executor-front |
+| 12 | Diminuir a quantidade | Tira só a última posição, e para na que algum registro usa: últimas montagens, registros e rascunhos do aparelho, última vez e recordes do pacote (`posicoesUsadas`). Pacote sem recordes: toda posição salva fica. Apagar o nome volta ao número, nunca tira a posição. **Substituída em 30/12:** a alavanca saiu do app (`perfil-de-resistencia.md` D17) | executor-front |
 | 13 | "Outro ajuste" sem "Adicionar" | Voltar guarda o que foi escrito; gravar a série assim pergunta antes ("Salvar sem esse ajuste?") | executor-front |
+| 14 | Onde ficam os dados | Placas no `cadastro` do aparelho; academia e equipamento por exercício numa tabela nova (V609 `academia_do_aluno`, uma linha por aluno, versionada) | executor (avisado ao Gustavo) |
+| 15 | Juntar celular e conta | Parte por parte, sem perguntar: vale o que o celular mudou desde a última vez; na primeira vez a conta vence e o celular completa | executor |
+| 16 | Pesos soltos | Em Minha academia, uma linha "Anilhas em cima da pilha" | executor |
 
 ## Passos
 - [ ] 1. PR 1, só app: `dominio/anilhasMontadas` (menor número de peças, soma exata), equipamento com "Trocar", peso que não fecha,
@@ -29,7 +32,8 @@ que ela tem de verdade, e os ajustes ficam mais curtos. Pedido do Gustavo de 29/
   `carga-e-ajustes`, `aparelho-na-serie` e `carga-extra-e-academia` verdes no PC (320, 390 e 1280, claro e escuro, texto maior; não
   conferidos: claro areia, contraste alto e celular de verdade). Faltam o espelho da Ajuda (`gerar-ajuda-do-assistente`), os guias e a novidade
 - [ ] 2. PR 2, API antes do app: pesos de cada máquina no cadastro do aparelho, desenho da pilha, academia e equipamento por exercício na
-  conta do aluno (versão, sem internet, exportação e exclusão dos dados) — commit/run: —
+  conta do aluno (versão, sem internet, exportação e exclusão dos dados) — commit/run: escrito em 29/12, sem commit; resultados no
+  relatório da unidade. Faltam os guias, a novidade e a conferência no celular de verdade e com leitor de tela
 - [ ] 3. PR 3, só app: ajustes em linha com − e +, "Outro ajuste" em tela curta, "Alavanca de resistência" — commit/run: escrito em
   29/12, sem commit; jest da área e os e2e `carga-e-ajustes`, `aparelho-na-serie`, `carga-montada`,
   `carga-extra-e-academia` e `evolucao-da-ficha` verdes no PC (84; 320, 390 e 1280, claro e escuro, texto maior; não conferidos: celular
@@ -39,11 +43,12 @@ que ela tem de verdade, e os ajustes ficam mais curtos. Pedido do Gustavo de 29/
 - Limite de quantidade por anilha, peso da barra e várias academias.
 
 ## O que ficou para trás
-- Até o PR 2, "Minhas anilhas" diz "Fica neste aparelho" (a imagem do pedido diz "Fica na sua conta"): trocar o texto quando for verdade.
 - `anilhasQueSomam` já serve por suporte; falta usá-la no perfil de resistência.
 - A linha da série, o histórico e o gráfico continuam dizendo "Perfil 5": a API também escreve esse texto (`ProgressoPonto.perfil`),
   então trocar por "Alavanca 5" pede os dois lados juntos.
 - Uma posição usada só em série com técnica, fora do que o aparelho conhece, não aparece nos recordes e pode sair da lista; a série guarda
   a cópia do nome. Fechar isso de vez pede a API dizer quais posições têm registro.
 - Digitar o nome de uma máquina arquivada a traz de volta sem as posições da alavanca dela (já era assim antes do PR 3).
-- "Pesos da máquina", na mesma tela, entra com o PR 2.
+- Não há como apagar os pesos de uma máquina (só corrigir ou copiar); arquivar a máquina tira a pilha da lista.
+- A imagem mostra "Anilhas em cima da pilha" como linha que abre outra tela; na folha continua a grade no lugar, como antes.
+- Uma segunda máquina que ganhou os pesos e nunca foi usada numa série ("Usar") não aparece na lista daquele exercício depois de fechar a folha; continua em Minha academia.

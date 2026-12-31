@@ -39,6 +39,8 @@ export interface LinhaDoBloco {
   /** Carga obrigatória ainda vazia: o texto da coluna em âmbar (pendência, não erro; guia premium págs. 4 e 9). */
   cargaFalta?: boolean;
   resumo: ResumoDoBloco;
+  /** "70% em cima · 30% embaixo", quando alguma série do exercício tem pedido próprio (`linhaDoPerfilNaSerie`). */
+  perfil?: string | null;
   /** Leitura sem abrir a linha ("Prescrição no envio", 29/12): "falha", "1 RIR", junto da carga (ou, com `duasPontas`, das reps). */
   esforco?: string;
   /** Idem: a técnica por extenso, a observação da série ou a prescrição do cardio, embaixo da linha. */
@@ -197,6 +199,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
             ele só repetiria o "· cluster" que já está embaixo do número. */}
         {l.resumo.nome && !l.resumo.tecnica && !mesmoTexto(l.resumo.nome, l.tipo) ? <Texto variante="pequeno" cor="suave">{l.resumo.nome}</Texto> : null}
         {variacao ? <Texto variante="pequeno" cor="suave">{variacao}</Texto> : null}
+        {l.perfil ? <Texto variante="pequeno" numerico cor="suave">{l.perfil}</Texto> : null}
       </>
     );
     const esforco = l.esforco ? <Texto variante="pequeno" numerico cor="suave">{l.esforco}</Texto> : null;
@@ -260,6 +263,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
   const rotuloDe = (l: LinhaDoBloco) => [
     textoAcessivelDoBloco(l.rotulo, l.resumo),
     !comCarga ? null : l.cargaFalta ? 'falta a carga' : l.carga !== '—' ? `carga ${l.carga}` : null,
+    l.perfil ?? null,
     l.esforco, l.nota,
     l.problema ? TEXTO_DO_PROBLEMA[l.problema] : null,
   ].filter(Boolean).join(', ');

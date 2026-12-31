@@ -4,8 +4,10 @@ import {
   montagemDaFolha, partesDaFolha, registroParaRepetir, resumoDaLinha, resumoDosAjustes, rodapeDaFolha, usaSuportes,
 } from './cargaEAjustes';
 import { cargaDigitada } from './cargaDigitada';
+import { serie } from './exemplosDeTreino.apoioTeste';
 import { situacaoDaPreenchida } from './preenchidas';
 import { aplicarRascunho, type RascunhosDeSerie } from './rascunhoDaSerie';
+import { repeticaoDaAnterior, repeticaoDaUltimaVez } from './repetirSerie';
 import type { CargaExtra } from './unidadeDeCarga';
 
 const nb = (t: string | null) => t?.replace(/\u00a0/g, ' ') ?? null;
@@ -16,6 +18,17 @@ const montagem = (extra: Partial<MontagemDoAparelho> = {}): MontagemDoAparelho =
 });
 const extra: CargaExtra = { base: { valor: 50, unidade: 'kg' }, adicional: { valor: 7.5, unidade: 'kg' }, anilhas: [{ kg: 5, quantidade: 1 }, { kg: 2.5, quantidade: 1 }] };
 const emLb: CargaExtra = { base: { valor: 100, unidade: 'lb' }, adicional: { valor: 5, unidade: 'lb' } };
+
+it('alavanca de um registro antigo: nem o cartão nem o "Repetir" levam a posição para a série nova', () => {
+  const antiga = montagem({ perfil: { id: 'p5', rotulo: '5' } });
+  const registro = { carga: 57.5, cargaExtra: extra, montagem: antiga, concluida: true };
+  const base = { mesmaPrescricao: true, guardada: null, aparelhos: [] };
+  expect(registroParaRepetir({ ...base, hoje: registro, ultima: null })!.montagem).toEqual(montagem());
+  expect(registroParaRepetir({ ...base, hoje: null, ultima: registro })!.montagem).toEqual(montagem());
+  const s = serie('a');
+  expect(repeticaoDaAnterior(s, { ...s, uid: 'b' }, { carga: 40, repeticoes: 6, montagem: antiga }, false)!.montagem).toEqual(montagem());
+  expect(repeticaoDaUltimaVez({ tipo: '', ordem: 1, carga: 40, repeticoes: 6, etapas: null, montagem: antiga }, false, null)!.montagem).toEqual(montagem());
+});
 
 describe('total e conta', () => {
   it('pino com e sem anilha; sem dado é "—"', () => {
@@ -149,6 +162,8 @@ describe('a máquina', () => {
     expect(maquinaNova([aparelho('a1', 'Máquina 2')], 'x1', 'uid')).toEqual({ id: 'uid', apelido: 'Máquina 3' });
     // Escolhida que este celular ainda não conhece (veio do servidor): a nova é a segunda.
     expect(maquinaNova([], 'x1', 'uid', 'do-servidor')).toEqual({ id: 'uid', apelido: 'Máquina 2' });
+    // A que só ganhou os pesos nesta folha conta: a próxima não repete o nome.
+    expect(maquinaNova([{ id: 'so-pesos', apelido: 'Máquina 2', arquivado: false, ultimas: {} }], 'x1', 'uid', null, ['so-pesos'])).toEqual({ id: 'uid', apelido: 'Máquina 3' });
     expect(maquinasDoExercicio([aparelho('a1', 'A'), aparelho('a2', 'B', 'x2'), aparelho('a3', 'C', 'x1', true)], 'x1').map((a) => a.id)).toEqual(['a1']);
   });
 

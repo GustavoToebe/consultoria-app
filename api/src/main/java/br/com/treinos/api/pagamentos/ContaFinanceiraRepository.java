@@ -24,6 +24,8 @@ public interface ContaFinanceiraRepository extends JpaRepository<ContaFinanceira
 
     List<ContaFinanceira> findAllByOrderByNomeAscIdAsc();
 
+    Optional<ContaFinanceira> findByPedidoId(UUID pedidoId);
+
     interface Movimento {
         UUID getContaId();
 

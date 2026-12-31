@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import Svg, { Circle, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import type { LayoutDaImagem } from '../../dominio/layoutsDoCartao';
 import { useTema } from '../../tema/TemaProvider';
@@ -18,6 +18,8 @@ function Miniatura({ layout }: { layout: LayoutDaImagem }) {
     cardio: [ponto(12, 13, 2), barra(16, 12, 8), barra(10, 18, 16, 6), barra(10, 28, 6), barra(19, 28, 6)],
     hoje: [barra(10, 9, 12, 4), ...[18, 24, 30].flatMap((y) => [ponto(12, y + 1, 1.8), barra(16, y, 10)])],
     semana: [barra(10, 20, 12, 4), ...[11, 14.5, 18, 21.5, 25].map((x) => ponto(x, 31, 1.4))],
+    conquistas: [ponto(18, 11, 5), barra(11.5, 19, 13, 4), ...[12, 18, 24].map((x) => ponto(x, 31, 2.4))],
+    elo: [<Path key="elo" d="M18 7l7 4v8.5L18 24l-7-4.5V11z" fill={cores.texto} />, barra(11.5, 29, 13, 4)],
   };
   return (
     <Svg width={40} height={40} viewBox="6 -3.5 47 47" aria-hidden>
@@ -28,7 +30,8 @@ function Miniatura({ layout }: { layout: LayoutDaImagem }) {
 }
 
 /** O que o cartão mostra (21/12). Layout sem dado fica à vista, desabilitado, com o motivo. */
-export function EscolhaDeLayout<L extends LayoutDaImagem>({ atual, aoMudar, opcoes, motivo }: {
+export function EscolhaDeLayout<L extends LayoutDaImagem>({ titulo = 'Layout', atual, aoMudar, opcoes, motivo }: {
+  titulo?: string;
   atual: L;
   aoMudar: (l: L) => void;
   opcoes: readonly { id: L; rotulo: string }[];
@@ -36,7 +39,7 @@ export function EscolhaDeLayout<L extends LayoutDaImagem>({ atual, aoMudar, opco
   motivo: (l: L) => string | null;
 }) {
   return (
-    <GradeDeOpcoes rotulo="Layout" minimo={110} maximo={4}>
+    <GradeDeOpcoes rotulo={titulo} minimo={110} maximo={4}>
       {opcoes.map(({ id, rotulo }) => (
         <OpcaoCartao key={id} titulo={rotulo} motivo={motivo(id)} selecionada={id === atual} aoEscolher={() => aoMudar(id)}
           amostra={<Miniatura layout={id} />} disposicao="colunaLarga" />

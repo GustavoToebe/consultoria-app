@@ -19,7 +19,7 @@ export function useEscolherEquipamento() {
 /**
  * Com a academia cadastrada: o equipamento do exercício, que decide quais cargas dá para montar. Vem sugerido pelo campo
  * Equipamento da biblioteca e o aluno troca; sem sugestão (máquina, por exemplo) a linha pergunta, sem travar nada: até a
- * escolha, vale a sugestão de carga de sempre. A escolha fica neste aparelho, por exercício da biblioteca.
+ * escolha, vale a sugestão de carga de sempre. A escolha vai para a conta do aluno, por exercício da biblioteca.
  */
 export function EquipamentoDoExercicio({ exercicio }: { exercicio: ExercicioPlano }) {
   const { cores, preferencias } = useTema();
@@ -35,7 +35,7 @@ export function EquipamentoDoExercicio({ exercicio }: { exercicio: ExercicioPlan
         <EscolhaEmFolha<TipoDeEquipamento | null> rotulo="Equipamento" titulo={`Equipamento de ${exercicio.nome}`} valor={tipo} opcoes={opcoesDeEquipamento(academia, tipo)}
           rotuloDoValor="Escolher" aoMudar={(t) => { if (t) guardar(id, t); }} />
       </View>
-      {!tipo ? <Texto variante="pequeno">Escolha o equipamento para o app sugerir só cargas que dá para montar na sua academia.</Texto> : null}
+      {!tipo ? <Texto>Escolha o equipamento para o app sugerir só cargas que dá para montar na sua academia.</Texto> : null}
       {falta ? (
         <View style={estilos.linha}>
           <Texto variante="pequeno" cor={cores.texto}>{falta}</Texto>

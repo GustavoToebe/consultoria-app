@@ -2,9 +2,11 @@ import type {
   Categoria,
   ContaFinanceira,
   Contas,
+  ContasAPagar,
   FormaDePagamento,
   FormaDoLancamento,
   GrupoDeCategoria,
+  ItemDoExtrato,
   LancamentoRequest,
   LancamentoResponse,
   OrigemDoRecebimento,
@@ -13,9 +15,12 @@ import type {
   TipoDeConta,
   TipoDeLancamento,
 } from '../api/financeiroTipos';
+import type { UsoDasCategorias } from '../api/tipos';
+import { dataSemAnoCorrente } from './datasRelativas';
 import type { RegraDoAnexo } from './exames';
-import { LIMITES, validarValor } from './financeiro';
-import { centavosDaTela } from './formatos';
+import { LIMITES, rotuloDaForma, validarValor } from './financeiro';
+import { centavosDaTela, centavosParaTela, plural, somarDias } from './formatos';
+import { somarMeses } from './saidaDoPlano';
 
 /** Regras puras das contas e categorias de Movimentações; o servidor confere tudo de novo. */
 
@@ -51,7 +56,24 @@ export function categoriasDoTipo(tipo: TipoDeLancamento, categorias: readonly Ca
   return categorias.filter((c) => (c.grupo === 'RECEITA') === (tipo === 'ENTRADA') && (!c.arquivada || c.id === atual));
 }
 
-export const ROTULO_DO_GRUPO: Record<GrupoDeCategoria, string> = { RECEITA: 'Receitas', DESPESA: 'Despesas', RETIRADA: 'Retirada do dono' };
+/** As abas da janela Categorias, na ordem. A retirada é uma saída: também desconta do resultado do mês. */
+export const GRUPOS_DE_CATEGORIA: { valor: GrupoDeCategoria; rotulo: string; frase: string }[] = [
+  { valor: 'DESPESA', rotulo: 'Despesas', frase: 'O que a consultoria paga.' },
+  { valor: 'RECEITA', rotulo: 'Receitas', frase: 'O que entra.' },
+  { valor: 'RETIRADA', rotulo: 'Retiradas', frase: 'O que você tira para você.' },
+];
+
+const usoDa = (id: string, uso: UsoDasCategorias) => uso.categorias.find((u) => u.categoriaId === id);
+
+/** Renomear muda também o que já foi registrado: a cobrança conta no uso, mas não marca `usada`. */
+export const categoriaJaUsada = (c: Pick<Categoria, 'id' | 'usada'>, uso: UsoDasCategorias | undefined): boolean => c.usada || !!(uso && usoDa(c.id, uso));
+
+/** O uso do mês na linha da categoria. */
+export function textoDoUso(c: Pick<Categoria, 'id' | 'usada'>, uso: UsoDasCategorias): string {
+  if (!categoriaJaUsada(c, uso)) return 'Ainda não usada';
+  const { quantidade, valorCentavos } = usoDa(c.id, uso) ?? { quantidade: 0, valorCentavos: 0 };
+  return `${plural(quantidade, 'lançamento', 'lançamentos')} · ${centavosParaTela(valorCentavos)} este mês`;
+}
 
 export const FORMAS_DO_LANCAMENTO: { valor: FormaDoLancamento; rotulo: string }[] = [
   { valor: 'PIX', rotulo: 'Pix' },
@@ -112,6 +134,26 @@ export function dataAoTrocarSituacao(para: SituacaoDeLancamento, atual: string |
 /** Entrada só nasce recebida; a antiga que veio a receber pode continuar assim. */
 export const podeFicarAPagar = (tipo: TipoDeLancamento, original: Pick<LancamentoResponse, 'tipo' | 'situacao'> | null): boolean =>
   tipo === 'SAIDA' || (original?.tipo === 'ENTRADA' && original.situacao === 'A_PAGAR');
+
+/**
+ * Quantos lançamentos a API cria ao salvar uma repetição nova e quantos já nascem atrasados; nulo sem atraso. Espelha o
+ * `SeriesDeLancamento.garantirProxima`: a seguinte nasce quando a última ficou antes de hoje ou já está paga.
+ */
+export function criadosComAtraso(f: Pick<FormularioDoLancamento, 'repeticao' | 'parcelas' | 'situacao'> & { data: string }, hoje: string): { total: number; atrasados: number } | null {
+  if (!f.repeticao) return null;
+  const passo = f.repeticao === 'ANUAL' ? 12 : 1;
+  const teto = f.repeticao === 'PARCELADO' ? f.parcelas ?? 1 : Infinity;
+  const paga = f.situacao === 'PAGO';
+  let ultima = f.data;
+  let total = 1;
+  let atrasados = !paga && ultima < hoje ? 1 : 0;
+  while (total < teto && (ultima < hoje || (total === 1 && paga))) {
+    ultima = somarMeses(f.data, total * passo);
+    total += 1;
+    if (ultima < hoje) atrasados += 1;
+  }
+  return atrasados ? { total, atrasados } : null;
+}
 
 const texto = (t: string) => t.trim() || null;
 
@@ -199,6 +241,60 @@ export function errosDaTransferencia(f: FormularioDaTransferencia, hoje: string)
   else if (f.data > hoje) erros.data = 'A data não pode ser no futuro.';
   return erros;
 }
+
+// ---- Extrato e a pagar ----
+
+/** A linha em duas frases: o que é e de quem ou de onde. */
+export function textoDoItem(i: ItemDoExtrato): { titulo: string; detalhe: string } {
+  const junto = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(' · ');
+  if (i.origem === 'TRANSFERENCIA') return { titulo: 'Transferência', detalhe: i.descricao || 'Entre as suas contas' };
+  if (i.origem === 'TAXA') return { titulo: i.descricao ?? 'Taxa do recebimento', detalhe: junto(i.alunoNome, 'automática') };
+  if (i.origem === 'COBRANCA') return { titulo: i.descricao ?? 'Cobrança', detalhe: junto(i.alunoNome, i.cobranca?.forma ? rotuloDaForma(i.cobranca.forma) : null) };
+  const l = i.lancamento;
+  return { titulo: i.descricao ?? '—', detalhe: junto(l?.paraQuem, l?.temComprovante && 'com comprovante', l && repeticaoParaTela(l)) };
+}
+
+/** "Nubank", "Sem conta" ou "Pay → Nubank". */
+export function contaDoItem(i: Pick<ItemDoExtrato, 'origem' | 'contaId' | 'destinoId'>, contas: readonly Pick<ContaFinanceira, 'id' | 'nome'>[] | undefined): string {
+  const nome = (id: string | null) => (id ? contas?.find((c) => c.id === id)?.nome ?? '—' : 'Sem conta');
+  return i.origem === 'TRANSFERENCIA' ? `${nome(i.contaId)} → ${nome(i.destinoId)}` : nome(i.contaId);
+}
+
+/** O sinal diz a direção junto da cor; a transferência sem conta escolhida não tem direção. */
+export function valorDoItem(i: Pick<ItemDoExtrato, 'tipo' | 'valorCentavos'>): string {
+  return `${i.tipo === 'ENTRADA' ? '+' : i.tipo === 'SAIDA' ? '−' : ''}${centavosParaTela(i.valorCentavos)}`;
+}
+
+export type GrupoDeVencimento = 'atrasadas' | 'hoje' | 'proximos7' | 'depois';
+export const TITULO_DO_GRUPO: Record<GrupoDeVencimento, string> = { atrasadas: 'Atrasadas', hoje: 'Hoje', proximos7: 'Próximos 7 dias', depois: 'Depois' };
+
+export const grupoDoVencimento = (data: string, hoje: string): GrupoDeVencimento =>
+  (data < hoje ? 'atrasadas' : data === hoje ? 'hoje' : data <= somarDias(hoje, 7) ? 'proximos7' : 'depois');
+
+export function quandoVence(data: string, hoje: string): { texto: string; grupo: GrupoDeVencimento } {
+  const grupo = grupoDoVencimento(data, hoje);
+  const curta = dataSemAnoCorrente(data, hoje);
+  return { grupo, texto: grupo === 'atrasadas' ? `Venceu ${curta}` : grupo === 'hoje' ? 'Vence hoje' : `Vence ${curta}` };
+}
+
+/** Só os grupos com conta, na ordem da urgência; os itens já vêm ordenados da API. */
+export function gruposAPagar(itens: readonly LancamentoResponse[], hoje: string) {
+  return (Object.keys(TITULO_DO_GRUPO) as GrupoDeVencimento[])
+    .map((grupo) => ({ grupo, titulo: TITULO_DO_GRUPO[grupo], itens: itens.filter((l) => grupoDoVencimento(l.data, hoje) === grupo) }))
+    .filter((g) => g.itens.length > 0);
+}
+
+/** O cartão do Início: atrasadas mais as de hoje; nulo sem nenhuma. */
+export function urgentesAPagar(dados: Pick<ContasAPagar, 'atrasadas' | 'hoje'> | null | undefined) {
+  if (!dados?.atrasadas || !dados.hoje) return null;
+  const quantidade = dados.atrasadas.quantidade + dados.hoje.quantidade;
+  return quantidade ? { quantidade, atrasadas: dados.atrasadas, hoje: dados.hoje } : null;
+}
+
+export const quantasContas = (n: number) => `${n} ${n === 1 ? 'conta' : 'contas'}`;
+
+/** O que pode ser desfeito: saída paga que tinha vencimento (quem nasceu paga não tem para onde voltar). */
+export const podeDesfazerPagamento = (l: Pick<LancamentoResponse, 'situacao' | 'vencimento'> | null): boolean => l?.situacao === 'PAGO' && !!l.vencimento;
 
 /** Categoria nova pelo texto da busca; nula se já existe uma com o mesmo nome (sem diferença de acento ou caixa). */
 export function categoriaNova(digitado: string, categorias: readonly Pick<Categoria, 'nome'>[]): string | null {

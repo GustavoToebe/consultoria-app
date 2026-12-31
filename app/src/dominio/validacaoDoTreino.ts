@@ -5,6 +5,7 @@ import { TIPOS_DE_GRUPO, tipoPorCodigo } from './metodologia';
 import { problemasDaSerie, temEtapaEmPercentual } from './validacaoDeSerie';
 import { videoValido } from './video';
 import { MAXIMO_DE_SEMANAS } from './semanasDoTreino';
+import { errosDoPerfil, SEM_PERFIL_NO_CARDIO } from './perfilDeResistencia';
 
 /**
  * Validação do treino no editor, para as telas mostrarem o erro no próprio campo ANTES de publicar. Espelha o
@@ -87,6 +88,10 @@ function validarExercicioNoColetor(c: Coletor, e: ExercicioPlano, caminho: strin
   if (!vazio(e.cadencia) && !CADENCIA.test(e.cadencia!)) c.erro(junta(caminho, 'cadencia'), 'Cadência em 4 partes separadas por hífen, cada uma de 0 a 9 ou X (ex.: 3-1-1-0).');
   if (e.isometriaSegundos != null && !(Number.isInteger(e.isometriaSegundos) && e.isometriaSegundos >= 1 && e.isometriaSegundos <= 120)) {
     c.erro(junta(caminho, 'isometriaSegundos'), 'Isometria de 1 a 120 segundos.');
+  }
+  if (e.perfilDeResistencia) {
+    if (e.modalidade === 'CARDIO') c.erro(junta(caminho, 'perfilDeResistencia'), SEM_PERFIL_NO_CARDIO);
+    else for (const [campo, mensagem] of Object.entries(errosDoPerfil(e.perfilDeResistencia))) c.erro(junta(caminho, `perfilDeResistencia.${campo}`), mensagem);
   }
   const series = e.series ?? [];
   if (series.length === 0) c.erro(junta(caminho, 'series'), 'Exercício sem série.');

@@ -23,6 +23,9 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
   - [x] 4c. Aba Materiais no app (`treinador/posts/AbaMateriais.tsx`, e2e `posts-materiais`) — commit: —
 - [x] 5. Logo para quem não tem, pelo motor dos posts (sem migration, sem biblioteca nova; branch `posts-parte-5`) — commit/run: —
 - [ ] 6. Vídeo e papel de parede com a marca (medir o ffmpeg antes) — commit/run: —
+  - [x] 6a. Papel de parede parado, pelo motor dos posts (sem migration, sem biblioteca nova) — commit: —
+  - [x] 6b. Medição do ffmpeg, sem código de vídeo (números em "Parte 6") — aguarda a decisão do Gustavo
+  - [ ] 6c. Vídeo e papel de parede animado (dependem da decisão sobre o ffmpeg e das bases)
 - [ ] 7. "Em alta" e "Trazer um link ou print" — commit/run: —
 - [ ] 8. O Over aprende com os posts do treinador — commit/run: —
 
@@ -118,6 +121,40 @@ vem vazia.
   ("CONSULTORIA" e o Neon do mock): o motor não tem espaçamento entre letras.
 - Antes, do que veio da revisão da parte 2: o saldo é travado antes da conferência mínima do Forte no post e no chat
   (`ConversasDoAgente.abrirTurno`, que agora também grava a força escolhida).
+
+## Parte 6: papel de parede parado
+- `GET /posts/papeis-de-parede` (os cinco estilos nos dois formatos, já em `Arte`) e
+  `POST /posts/papeis-de-parede/arquivo {modelo, formato}` (PNG). `POST_ALTERAR`; o arquivo conta no limite da exportação de post
+  e usa a vaga de desenho. Nome, cor e logo só da consultoria da sessão; nada é gravado.
+- `COMPUTADOR` 2560x1440 e `CELULAR` 1440x3120, com o desenho no meio (o celular corta as beiradas).
+- A `Arte` ganhou o elemento `traco` (linha ou forma por pontos, com o brilho dos textos): o batimento do Neon e as formas do
+  Moderno não saem de retângulo.
+- Decisões (Claude, a confirmar): a imagem 8 não mostra a logo; quando a consultoria tem uma, ela entra numa área limpa de cada
+  estilo (no Elegante, no lugar da inicial). Sem logo, sai como na imagem. Os tamanhos acima. A folha não fala em "Animado".
+
+## Parte 6: medição do ffmpeg (29/12/2026, sem código de vídeo)
+No notebook (Docker Desktop, 16 CPUs e 6 GB na VM, com testes de outras sessões rodando junto), ffmpeg 8.1.4 do Alpine com
+libx264, `nice -n 19`. Vídeo sintético de 30 s, 30 fps, 1080x1920: "gravação" 608x1316, fundo, três títulos e cena final em PNG.
+
+| CPUs | preset | threads | saída | tempo | pico de memória |
+| --- | --- | --- | --- | --- | --- |
+| 2 | veryfast | 2 | 1080p | 18,5 s | 397 MiB |
+| 2 | veryfast + `rc-lookahead=10`, filtro em 1 thread | 2 | 1080p | 11,8 s | 340 MiB |
+| 2 | medium | 2 | 1080p | 23,4 s | 604 MiB |
+| 1 | veryfast | 1 | 1080p | 32,9 s | 348 MiB |
+| 6 | veryfast | 6 | 1080p | 7,8 s | 483 MiB |
+| 2 | veryfast | 2 | 720p | 14,7 s | 288 MiB |
+| 16 | veryfast | automático | 1080p | 7,0 s | 876 MiB |
+| 2 | veryfast | automático (teto de 768 MB) | 1080p | morto por falta de memória | |
+
+Memória é o `maxrss` do ffmpeg. Os tempos só dão a ordem de grandeza (a carga da máquina mudava entre as linhas).
+Imagem: `apk add ffmpeg` põe uma camada de 133 MB; a imagem local da API (`treinos-api:latest`, de 16/10) vai de 426 MB para 610 MB
+no `docker images` (+184 MB; a diferença para a camada deve ser o pacote compactado que este Docker também guarda, não conferido).
+Não medido: o tempo na CPU da VPS (6 vCPU, 15 GB em 02/11, segundo o repositório da Central) e uma gravação de tela real.
+
+Recomendação (decisão do Gustavo): não pôr o ffmpeg dentro do contêiner da API, que tem `mem_limit: 768m` com heap de até 75%.
+Contêiner de vídeo separado, com `mem_limit: 768m` e teto de CPU 2, um vídeo por vez, `-preset veryfast`, `-threads 2`,
+`-filter_complex_threads 1`, `rc-lookahead` curto e prazo de 3 minutos.
 
 ## Fora do escopo
 - "Conectar o Instagram" (parte 8): depende da liberação da Meta e não aparece na tela.

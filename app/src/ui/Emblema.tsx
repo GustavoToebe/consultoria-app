@@ -27,6 +27,9 @@ const DESENHOS: Record<FamiliaDoEmblema, { forma: string; Simbolo: LucideIcon }>
   SECRETO: { forma: 'M50 2L62 21L84 16L79 38L98 50L79 62L84 84L62 79L50 98L38 79L16 84L21 62L2 50L21 38L16 16L38 21Z', Simbolo: Sparkles },
 };
 
+/** A silhueta de cada família: a imagem de compartilhar desenha o mesmo emblema dentro do `Svg` dela. */
+export const FORMA_DO_EMBLEMA = Object.fromEntries(Object.entries(DESENHOS).map(([familia, { forma }]) => [familia, forma])) as Record<FamiliaDoEmblema, string>;
+
 type Props = {
   face: Pick<FaceDoEmblema, 'familia' | 'grau' | 'raridade'>;
   tamanho?: number;

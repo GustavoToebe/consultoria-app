@@ -1,4 +1,4 @@
-// Monta a tabela "rota × resolução" das sobras medidas pelo teste-guarda `e2e/sem-faixa-vazia.spec.ts`.
+// Monta a tabela "rota × resolução" das sobras medidas pelo teste-guarda `e2e/sem-faixa-vazia/guarda.ts`.
 // Uso: node e2e/sem-faixa-vazia/tabela.mjs [arquivo.jsonl]  (padrão: SEM_FAIXA_SAIDA ou a pasta temporária)
 import fs from 'node:fs';
 import os from 'node:os';

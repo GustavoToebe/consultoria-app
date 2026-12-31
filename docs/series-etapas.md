@@ -69,6 +69,7 @@ O registro da série (`RegistroEnvio` / `ExecucaoDtos.RegistroExecucao`) ganha:
 |---|---|
 | `etapas: EtapaRegistrada[]` | obrigatória nas séries com etapas (Cluster com blocos, Rest-pause), proibida nas outras |
 | `referenciaCarga`, `referenciaOrigem` | a referência congelada ao registrar a primeira etapa (`WS_ANTERIOR` ou `BASE_DO_DIA`); só leitura depois |
+| `montagem` | opcional, uma por série (peso por ponto, `docs/regras/app-editor-de-treino.md`). Com anilhas dos dois lados e todas as etapas com situação, alguma etapa feita sem `cargaExtra` precisa ter a carga igual ao total, senão `RECUSADO` |
 
 - `EtapaRegistrada = { posicao, repeticoes, carga, situacao: 'FEITA' | 'NAO_REALIZADA' }`. Posição de 1 a N, sem repetir (N =
   número de blocos, ou pausas + 1). Etapa ausente = ainda não feita. Repetições de 0 a 500 (vazio = não informado), carga de

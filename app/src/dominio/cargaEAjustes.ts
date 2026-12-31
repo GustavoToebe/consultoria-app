@@ -3,8 +3,8 @@
  * conta, os rótulos, o "Da última vez" e a primeira máquina. O formato gravado é o de `aparelho` e `unidadeDeCarga`.
  */
 import {
-  AJUSTES_MAXIMO, aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
-  semAparelho, subtotalDoLado, temAnilhas, textoDoAjuste, textoDoPerfil, textoDosLados, totalDaMontagem,
+  AJUSTES_MAXIMO, aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemUsada, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
+  semAparelho, semPosicao, subtotalDoLado, temAnilhas, textoDoAjuste, textoDoPerfil, textoDosLados, totalDaMontagem,
   type AjusteDoAparelho, type Aparelho, type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from './aparelho';
 import { leituraDaCarga, textoDaComposicao, type CargaDigitada, type MudancaDaCarga } from './cargaDigitada';
@@ -35,7 +35,7 @@ export interface PesoMontado { montagem: MontagemDoAparelho | null; extra: Carga
  * O que a folha mostra. `tipo` vem de `tipoDoExercicio`. O que já está na série (`salva`) manda no equipamento; o da última vez
  * (`ultima`) só responde quando não há tipo conhecido.
  */
-export function partesDaFolha({ tipo, modalidade, salva, ultima, temAparelho, emPlacas, podeExtra }: {
+export function partesDaFolha({ tipo, modalidade, salva, ultima, temAparelho, emPlacas, podeExtra, porPonto = false }: {
   tipo: TipoDeEquipamento | null;
   modalidade: string | null | undefined;
   /** O que a série já tem (registro ou rascunho). */
@@ -46,8 +46,11 @@ export function partesDaFolha({ tipo, modalidade, salva, ultima, temAparelho, em
   emPlacas: boolean;
   /** `podeTerCargaExtra`. */
   podeExtra: boolean;
+  /** O treinador dividiu o peso entre os pontos da máquina: a carga se lança só neles, sem o pino. */
+  porPonto?: boolean;
 }): PartesDaFolha {
   const comum = { anilhasNaPilha: podeExtra, ajustes: temAparelho, pergunta: false };
+  if (porPonto) return { ...comum, anilhasNaPilha: false, aba: 'anilhas', equipamento: null };
   // Em placas o campo é o número de placas; sem memória não há o que trocar.
   if (emPlacas || !temAparelho) return { ...comum, aba: 'pino', equipamento: null };
   const de = ({ montagem, extra }: PesoMontado, atual: TipoDeEquipamento | null): TipoDeEquipamento | null => {
@@ -185,12 +188,13 @@ export const maquinasDoExercicio = (aparelhos: readonly Aparelho[], exercicioId:
 /**
  * Id e nome de uma máquina nova. A primeira do exercício leva o id `padrao-` (não separa o histórico, ver `grupoDaMontagem`); as
  * outras, `uid`. O nome é "Máquina N", contando as do exercício, arquivadas e ainda não enviadas inclusive.
+ * `criadas`: as que ganharam os pesos com a folha aberta e ainda não têm série.
  * `selecionada`: a máquina já escolhida na série (pode ter vindo do servidor e não estar na lista): aí a nova nunca é a primeira.
  * O servidor não exige nome único: quem usa não procura arquivada pelo nome automático, o id daqui já vale.
  */
-export function maquinaNova(aparelhos: readonly Aparelho[], exercicioId: string, uid: string, selecionada: string | null = null): { id: string; apelido: string } {
+export function maquinaNova(aparelhos: readonly Aparelho[], exercicioId: string, uid: string, selecionada: string | null = null, criadas: readonly string[] = []): { id: string; apelido: string } {
   const primeira = `${PREFIXO_DA_PRIMEIRA_MAQUINA}${exercicioId}`;
-  const doExercicio = aparelhos.filter((a) => a.ultimas[exercicioId] || a.id === primeira);
+  const doExercicio = aparelhos.filter((a) => a.ultimas[exercicioId] || a.id === primeira || criadas.includes(a.id));
   const quantas = doExercicio.length + (selecionada && !doExercicio.some((a) => a.id === selecionada) ? 1 : 0);
   let n = quantas + 1;
   while (doExercicio.some((a) => a.apelido.toLowerCase() === `máquina ${n}`)) n++;
@@ -300,7 +304,8 @@ interface SerieRegistrada { carga: number | null; etapas?: unknown; cargaExtra?:
  * O registro que o cartão da série repete, inteiro de UMA fonte: a série anterior de hoje (concluída, com a mesma prescrição e
  * com montagem ou carga extra: o peso simples já tem o "Repetir") ou a mesma série da última vez. Sem montagem em nenhuma, só a
  * máquina e os ajustes da anterior de hoje ou da última guardada no aparelho: as anilhas delas podem ser as do aquecimento.
- * Máquina arquivada não é sugerida; a carga do registro continua valendo sem ela.
+ * Máquina arquivada não é sugerida; a carga do registro continua valendo sem ela. A série com etapas só conta quando tem o peso
+ * por ponto montado, e a carga dela é o total montado (a comum fica vazia se o aluno mudou uma etapa).
  */
 export function registroParaRepetir({ hoje, mesmaPrescricao, ultima, guardada, aparelhos }: {
   hoje: SerieRegistrada | null | undefined;
@@ -312,10 +317,12 @@ export function registroParaRepetir({ hoje, mesmaPrescricao, ultima, guardada, a
   aparelhos: readonly Aparelho[];
 }): (Pick<CargaDaSerie, 'montagem' | 'cargaExtra' | 'carga'> & { deHoje: boolean }) | null {
   const ler = (r: SerieRegistrada | null | undefined, deHoje: boolean) => {
-    if (!r || r.etapas) return null;
-    const montagem = lerMontagem(r.montagem);
+    if (!r) return null;
+    const montagem = montagemUsada(lerMontagem(r.montagem), r.etapas);
+    if (r.etapas && !(montagem && temAnilhas(montagem))) return null;
     const arquivada = aparelhos.some((a) => a.arquivado && a.id === montagem?.aparelhoId);
-    return { montagem: arquivada ? null : montagem, cargaExtra: lerCargaExtra(r.cargaExtra), carga: r.carga, deHoje };
+    const carga = r.etapas ? totalDaMontagem(montagem!) : r.carga;
+    return { montagem: arquivada ? null : semPosicao(montagem), cargaExtra: r.etapas ? null : lerCargaExtra(r.cargaExtra), carga, deHoje };
   };
   const [daAnterior, daUltima] = [ler(hoje, true), ler(ultima, false)];
   const montado = [hoje?.concluida && mesmaPrescricao ? daAnterior : null, daUltima].find((r) => r && (r.montagem || r.cargaExtra));

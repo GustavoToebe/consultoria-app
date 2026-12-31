@@ -2,7 +2,7 @@ import { ArrowLeftRight, BookPlus, CalendarDays, ChevronDown, ChevronUp, Ellipsi
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, MedidaDeCardio } from '../../api/tipos';
+import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, MedidaDeCardio, VideoProprio } from '../../api/tipos';
 import { descreverSeries } from '../../dominio/agrupamento';
 import { resumoDosExtras } from '../../dominio/camposDaSerie';
 import { linhaDoExercicio } from '../../dominio/inspetorDoTreino';
@@ -13,6 +13,7 @@ import type { DestinoDoMover } from '../../dominio/moverParaOutraSessao';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { EXERCICIO_SEM_NOME } from '../../dominio/validacaoDoTreino';
 import { erroDoVideo } from '../../dominio/video';
+import { errosDoPerfil, linhaDoPerfilDoExercicio } from '../../dominio/perfilDeResistencia';
 import { useTema } from '../../tema/TemaProvider';
 import { BORDA_BLOCO, espaco, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -35,6 +36,7 @@ import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
 import { DadosDoExercicioEmLeitura, temDadosDoExercicio } from './ExercicioEmLeitura';
+import { O_QUE_E_O_PERFIL, PerfilDoExercicio } from './PerfilDeResistencia';
 import { SeriesEmLeitura } from './SeriesEmLeitura';
 import { ContextoDosBlocosNovos } from './blocosNovos';
 import { estadoDoExercicio } from './estadoDoExercicio';
@@ -73,7 +75,7 @@ export interface PropsDoCartaoExercicio {
   grupoAbertoUid?: string | null;
   aoAbrirGrupo?: (serieUid: string | null) => void;
   /** Imagem do exercício na biblioteca (nulo = fora dela ou sem imagem). */
-  demonstracao?: { imagens: string[]; imagemPropriaEm: string | null } | null;
+  demonstracao?: { imagens: string[]; imagemPropriaEm: string | null; videoProprio?: VideoProprio | null } | null;
   /** Grupo muscular do exercício na biblioteca (etiqueta ao lado do nome); nulo fora dela. */
   grupoMuscular?: string | null;
   /** Cardio: as medidas que a biblioteca marcou (D12); nulo = cardio manual ou exercício antigo, mostra as duas. */
@@ -132,9 +134,14 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   // com nome vazio (exercício recém-criado, o campo é obrigatório) e com erro dentro, para o "ir ao primeiro" cair num campo visível.
   const [escolhaDosExtras, setEscolhaDosExtras] = useState(false);
   const erroDaExecucao = comExecucao ? erroDaCadencia(e.cadencia) ?? erros.cadencia ?? erroDaIsometria(e.isometriaSegundos) ?? erros.isometriaSegundos : undefined;
+  // Só o do exercício: o pedido de uma série se corrige nela.
+  const perfilComErro = comExecucao && Object.keys(errosDoPerfil(e.perfilDeResistencia)).length > 0;
+  const linhaDoPerfil = comExecucao ? linhaDoPerfilDoExercicio(e) : null;
   // O nome vazio fica vermelho na hora, sem esperar o "Validar" (R1128-C16): o selo já conta esse problema.
   const erroDoNome = erros.nome ?? (e.nome.trim() ? undefined : EXERCICIO_SEM_NOME);
   const extrasComErro = !!(erroDoNome ?? erroDoVideo(e.videoUrl) ?? erros.videoUrl ?? erroDaExecucao);
+  // Aberta pelo erro, a seção não pode fechar no meio da digitação quando a soma chega a 100: mexer nela a mantém aberta.
+  const [escolhaDoPerfil, setEscolhaDoPerfil] = useState(false);
   const extrasAbertos = extrasComErro || !e.nome.trim() || escolhaDosExtras;
   const foraDaBiblioteca = e.exercicioId === null && !!e.nome;
   // Arrastar (18/11): as setas saíram da linha e foram para o ⋯ ("Mover para cima/baixo").
@@ -149,7 +156,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   ];
   const [explicarExecucao, setExplicarExecucao] = useState(false);
   // Fechada, a seção diz também o que falta ("Agachamento livre · sem vídeo · sem cadência", 27/11).
-  const resumoDosDados = resumoDosExtras(e);
+  const resumoDosDados = resumoDosExtras(e, !!p.demonstracao?.videoProprio);
   // "Trocar exercício" (Gustavo, 27/11): `acao` no painel do exercício (inspetor, sem `aoAbrir`: aparece uma vez na área);
   // `secundario` nos cartões empilhados, onde se repete em cada um (regra complementar da cor de ação).
   const tipoDoTrocar = p.aoAbrir ? 'secundario' : 'acao';
@@ -158,7 +165,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const dados = <>
     {/* Seção recolhível de verdade (27/11): o título com a seta e, fechada, o resumo do que há dentro. Aberta, em grade:
         nome | vídeo; a observação na largura de leitura; cadência | isometria. As explicações ficam no ⓘ. */}
-    <SecaoRecolhivel titulo="Nome de exibição e instruções" resumo={resumoDosDados} aberta={extrasAbertos} aoMudar={setEscolhaDosExtras}>
+    <SecaoRecolhivel titulo="Nome de exibição e instruções" aberta={extrasAbertos} aoMudar={setEscolhaDosExtras} resumo={resumoDosDados}>
       <View style={estilos.extras}>
         <View style={estilos.linhaDosExtras}>
           <View style={estilos.metade}>
@@ -220,6 +227,13 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
       <Divisor />
       <AlternativasDoExercicio exercicio={e} erros={erros} aoMudar={p.aoMudar} aoAdicionar={p.aoAdicionarAlternativa} aoTrocarEmTodas={p.aoTrocarEmTodas} />
     </> : null}
+    {comExecucao ? <>
+      <Divisor />
+      <SecaoRecolhivel titulo="Perfil de resistência" ajuda={O_QUE_E_O_PERFIL} aberta={perfilComErro || escolhaDoPerfil} aoMudar={setEscolhaDoPerfil}
+        resumo={<Texto variante="suave" numerico>{linhaDoPerfil ?? 'Não usa'}</Texto>}>
+        <PerfilDoExercicio semTitulo exercicio={e} aoMudar={(novo) => { setEscolhaDoPerfil(true); p.aoMudar(novo); }} />
+      </SecaoRecolhivel>
+    </> : null}
     {p.noGrupo && p.aoTirarDoGrupo ? (
       <Botao rotulo="Tirar do grupo" rotuloAcessivel={`Tirar ${e.nome || 'o exercício'} do grupo`} tipo="fantasma" Icone={Unlink} aoTocar={p.aoTirarDoGrupo} />
     ) : null}
@@ -244,7 +258,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
     {cardio
       ? <EditorDoCardio series={e.series} medidas={p.medidasDeCardio} aoUsarReceita={p.aoUsarReceita} aoMudar={(series) => mudar({ series })}
         blocoAbertoUid={p.grupoAbertoUid} aoAbrirBloco={p.aoAbrirGrupo} />
-      : <EditorSeries cardio={false} series={e.series} config={p.config} semCarga={semCarga}
+      : <EditorSeries cardio={false} series={e.series} perfilDoExercicio={e.perfilDeResistencia} config={p.config} semCarga={semCarga}
         aoUsarReceita={p.aoUsarReceita}
         descansoPorSerie={p.descansoPorSerie !== false} aoMudar={(series) => mudar({ series })}
         grupoAbertoUid={p.grupoAbertoUid} aoAbrirGrupo={p.aoAbrirGrupo} />}
@@ -292,6 +306,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
               tem campo: fica também aberto. */}
           {!p.aberto || (p.direta && p.aoAbrir) ? resumo.map((r, i) => <Texto key={i} variante="suave">{r}</Texto>) : null}
           {!p.aberto && execucao ? <Texto variante="suave">{execucao}</Texto> : null}
+          {!p.aberto && linhaDoPerfil ? <Texto variante="suave" numerico>{linhaDoPerfil}</Texto> : null}
           {/* O "Cardio" já está na linha de cima (a modalidade, 27/11): sem o selo repetido. */}
           {foraDaBiblioteca ? (
             <View style={estilos.selos}>
@@ -339,7 +354,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
               <Texto variante="secao" nivel={3}>{cardio ? 'Prescrição do cardio' : 'Séries'}</Texto>
               {total ? <Texto variante="pequeno" numerico>{cardio ? `· ${resumoDoCardio}` : `· ${total} no total`}</Texto> : null}
             </View>}
-            {total ? <SeriesEmLeitura series={e.series} config={p.config} semCarga={semCarga} semPendencias direta={p.direta} /> : <Texto variante="suave">Sem séries.</Texto>}
+            {total ? <SeriesEmLeitura series={e.series} perfilDoExercicio={e.perfilDeResistencia} config={p.config} semCarga={semCarga} semPendencias direta={p.direta} /> : <Texto variante="suave">Sem séries.</Texto>}
           </> : series}
         </View>
       ) : null}

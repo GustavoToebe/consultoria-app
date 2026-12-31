@@ -1,5 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
-import { aguaValida, passoDaAgua, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, itemSemValor, soFaltaFibra, linksDoAviso, textoDoChipSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
+import { aguaValida, passoDaAgua, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, itemSemValor, soFaltaFibra, linksDoAviso, textoDoChipSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, dietaDoPlanoAnterior, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from './formatos';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
@@ -276,6 +276,14 @@ describe('formatos', () => {
     expect(numeroParaTela(28.8, 1)).toBe('28,8');
     expect(numeroParaTela(null)).toBe('—');
   });
+});
+
+test('faixa do plano anterior: só com a pasta da dieta concluída e fora da atual', () => {
+  const concluida = '2026-10-12T15:00:00Z';
+  expect(dietaDoPlanoAnterior({ pastaAtual: false, pastaConcluidaEm: concluida })).toBe(true);
+  expect(dietaDoPlanoAnterior({ pastaAtual: false, pastaConcluidaEm: null })).toBe(false);
+  expect(dietaDoPlanoAnterior({ pastaAtual: true, pastaConcluidaEm: concluida })).toBe(false);
+  expect(dietaDoPlanoAnterior({})).toBe(false);
 });
 
 describe('água por dia (reunião de 17/10)', () => {

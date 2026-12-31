@@ -11,6 +11,7 @@ import { resumoDasNotificacoes, resumoDoHorario } from '../../dominio/agendaLinh
 import { previaDasOcorrencias, textoDaPrevia } from '../../dominio/agendaRepeticao';
 import type { LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { dataDaTela } from '../../dominio/formatos';
+import { AVISO_NO_EVENTO } from '../../dominio/googleAgenda';
 import { Campo } from '../../ui/Campo';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
@@ -39,6 +40,8 @@ interface Props {
   hoje: string;
   /** Aviso de outro evento no mesmo horário: só informa, nunca impede salvar. */
   aviso: string | null;
+  /** O que deste evento vai para o Google da pessoa (o aviso fica embaixo do campo). */
+  noGoogle: { titulo: boolean; local: boolean };
 }
 
 /**
@@ -78,7 +81,7 @@ export function partesDoEvento(p: Props, j: DaJanela): PartesDoFormulario {
   const agenda = p.agendas?.find((a) => a.id === form.agendaId);
   const local: LinhaDoFormulario = { chave: 'local', Icone: MapPin, nome: 'Local', valor: form.local.trim() || null, vazio: 'Adicionar local', erro: erros.local,
     campos: <Campo rotulo="Local (opcional)" rotuloOculto valor={form.local} aoMudar={(t) => mudar('local', t)} erro={erros.local}
-      maxLength={LIMITES_DO_EVENTO.local} placeholder="Adicionar local" onSubmitEditing={j.aoEnviar} /> };
+      maxLength={LIMITES_DO_EVENTO.local} placeholder="Adicionar local" ajuda={p.noGoogle.local ? AVISO_NO_EVENTO : undefined} onSubmitEditing={j.aoEnviar} /> };
   const notas: LinhaDoFormulario = { chave: 'notas', Icone: AlignLeft, nome: 'Descrição', valor: form.descricao.trim() || null, vazio: 'Adicionar descrição', erro: erros.descricao,
     campos: <CampoDeNotas rotulo="Descrição (opcional)" rotuloOculto placeholder="Descrição" valor={form.descricao} aoMudar={(t) => mudar('descricao', t)}
       erro={erros.descricao} maxLength={LIMITES_DO_EVENTO.descricao} nota={PRIVACIDADE_DO_EVENTO} /> };
@@ -100,7 +103,7 @@ export function partesDoEvento(p: Props, j: DaJanela): PartesDoFormulario {
   return {
     topo: <View testID="primeiro-bloco" {...({ dataSet: { primeiroCampo: 'sim' } } as object)}>
       <Campo rotulo="Título" rotuloOculto grande sublinhado valor={form.titulo} aoMudar={(t) => mudar('titulo', t)} erro={erros.titulo}
-        maxLength={LIMITES_DO_EVENTO.titulo} placeholder="Adicionar título" onSubmitEditing={j.aoEnviar} />
+        maxLength={LIMITES_DO_EVENTO.titulo} placeholder="Adicionar título" ajuda={p.noGoogle.titulo ? AVISO_NO_EVENTO : undefined} onSubmitEditing={j.aoEnviar} />
     </View>,
     tipo: null, horario,
     avisos: p.aviso ? <View accessibilityLiveRegion="polite" aria-live="polite"><Texto variante="suave">{p.aviso}</Texto></View> : null,

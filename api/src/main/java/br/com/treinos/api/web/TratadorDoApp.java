@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ApiException;
 import br.com.plataforma.comum.web.RequestIdFilter;
 import br.com.treinos.api.conta.PlanoException;
+import br.com.treinos.api.googleagenda.GoogleAgendaException;
 import br.com.treinos.api.integracao.AcessoBloqueadoException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -33,6 +34,15 @@ public class TratadorDoApp {
     public ResponseEntity<ApiError> validacao(ValidacaoException ex, HttpServletRequest request) {
         log.warn("Erro de negócio tratado: status={} codigo={}", ex.getStatus().value(), ex.getCodigo());
         return ResponseEntity.status(ex.getStatus()).body(corpo(ex, request, ex.getProblemas()));
+    }
+
+    /** O código curto do registro vai em {@code fieldErrors} ({@code codigoDeSuporte}). */
+    @ExceptionHandler(GoogleAgendaException.class)
+    public ResponseEntity<ApiError> googleAgenda(GoogleAgendaException ex, HttpServletRequest request) {
+        String suporte = ex.getCodigoDeSuporte();
+        log.warn("Erro de negócio tratado: status={} codigo={} suporte={}", ex.getStatus().value(), ex.getCodigo(), suporte);
+        return ResponseEntity.status(ex.getStatus()).body(corpo(ex, request,
+                suporte == null ? null : List.of(new ApiError.FieldError("codigoDeSuporte", suporte))));
     }
 
     @ExceptionHandler(PlanoException.class)

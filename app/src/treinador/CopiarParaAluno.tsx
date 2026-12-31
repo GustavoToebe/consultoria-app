@@ -25,7 +25,7 @@ const DO_TIPO: Record<TipoPlano, string> = { treino: 'do treino', dieta: 'da die
 export function CopiarParaAluno({ tipo, plano, aoFechar, aoCopiar, aoNavegar }: {
   tipo: TipoPlano; plano: PlanoResumo; aoFechar: () => void; aoNavegar?: () => void; aoCopiar: (alunoId: string, nomeDoAluno: string | null) => void;
 }) {
-  const escolha = useEscolhaDeAlunoEPasta({ excluirAlunoId: plano.alunoId });
+  const escolha = useEscolhaDeAlunoEPasta({ excluirAlunoId: plano.alunoId, tipos: [tipo] });
   const { alunoId, destino } = escolha;
   const [titulo, setTitulo] = useState(plano.titulo);
   const [inicio, setInicio] = useState('');

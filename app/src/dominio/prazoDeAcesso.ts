@@ -86,10 +86,7 @@ export function avisoDaFilaParada(fila: FilaDoAparelho): string | null {
   // O digitado fica com a fila retida (`reterSoAFila`).
   const digitado = outros.digitados ? `Há ${textoDosDigitados(outros.digitados)} neste aparelho. Se sair, fica guardado aqui por até ${DIAS_FILA_RETIDA} dias.` : null;
   if (!d) return [digitado, cardio].filter(Boolean).join(' ') || null;
-  // A saída daqui guarda só a fila de registros; foto, vídeo e nota não ficam (`limparDadosDoAluno`).
-  const apaga = (outros.notas ?? 0) + (outros.fotos ?? 0) + (outros.videos ?? 0) > 0;
   const envio = `Há ${d.texto} ainda não ${d.enviado} neste aparelho. O envio volta quando o acesso for liberado. `
-    + (apaga ? `Se sair, fotos, vídeos e notas de exercício não enviados são apagados; o restante fica guardado por até ${DIAS_FILA_RETIDA} dias.`
-      : `Se sair, fica guardado aqui por até ${DIAS_FILA_RETIDA} dias.`);
+    + `Se sair, fica guardado aqui por até ${DIAS_FILA_RETIDA} dias.`;
   return [envio, digitado, cardio].filter(Boolean).join(' ');
 }

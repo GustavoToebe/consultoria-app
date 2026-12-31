@@ -2,6 +2,7 @@ import { Check } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { doMesmoDono } from '../../api/dono';
 import { definirMeuApelido, recordesDoMeuPerfil, salvarMeuPerfilDaComunidade, salvarRecordesDoMeuPerfil } from '../../api/comunidade';
 import type { PreferenciasDoPerfil } from '../../api/comunidadeTipos';
 import { obterResumoDaGamificacao, participarDoRanking, usarMolduraDaTemporada } from '../../api/gamificacao';
@@ -130,10 +131,11 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
   };
 
   const enviar = async (cadastro: MeusDadosResponse): Promise<boolean> => {
+    const meu = doMesmoDono();
     if ('apelido' in envio) {
       const apelido = envio.apelido ?? null;
       try {
-        await definirMeuApelido(apelido);
+        await meu(() => definirMeuApelido(apelido));
       } catch (erro) {
         return recusado(erro, ['apelido']);
       }
@@ -143,7 +145,8 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
     }
     if (envio.perfil) {
       try {
-        perfil.definir(await salvarMeuPerfilDaComunidade(envio.perfil));
+        const mudanca = envio.perfil;
+        perfil.definir(await meu(() => salvarMeuPerfilDaComunidade(mudanca)));
         setEdicao((atual) => ({ ...atual, perfil: {} }));
         setRecusou(false);
       } catch (erro) {
@@ -152,7 +155,8 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
     }
     if (envio.daTemporada !== undefined && resumo.dados && daTemporada) {
       try {
-        await usarMolduraDaTemporada(envio.daTemporada);
+        const emUso = envio.daTemporada;
+        await meu(() => usarMolduraDaTemporada(emUso));
         resumo.definir({ ...resumo.dados, molduraDaTemporada: { ...daTemporada, emUso: envio.daTemporada } });
         setEdicao((atual) => ({ ...atual, daTemporada: null }));
       } catch (erro) {
@@ -168,7 +172,8 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
     }
     if (envio.recordes) {
       try {
-        recordes.definir(await salvarRecordesDoMeuPerfil(envio.recordes));
+        const mudanca = envio.recordes;
+        recordes.definir(await meu(() => salvarRecordesDoMeuPerfil(mudanca)));
         setEdicao((atual) => ({ ...atual, recordes: undefined }));
       } catch (erro) {
         if (codigoApi(erro) === 'PERFIL_INVALIDO') recordes.recarregar();
@@ -177,7 +182,8 @@ export function DetalheMeuPerfil({ perfil, dados, online, focarReservar, aoFecha
     }
     if (envio.participaDoRanking !== undefined) {
       try {
-        await participarDoRanking(envio.participaDoRanking);
+        const participa = envio.participaDoRanking;
+        await meu(() => participarDoRanking(participa));
         // Até a releitura chegar, o interruptor fica no que acabou de ser salvo (com a moldura salva logo antes).
         if (resumo.dados) {
           resumo.definir({

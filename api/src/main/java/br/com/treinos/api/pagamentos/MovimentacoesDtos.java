@@ -26,7 +26,11 @@ public final class MovimentacoesDtos {
             @NotNull TipoDeConta tipo,
             @NotNull @Min(-PagamentosDtos.VALOR_MAXIMO) @Max(PagamentosDtos.VALOR_MAXIMO) Long saldoInicialCentavos,
             @NotNull LocalDate dataInicial,
-            Long versao) {
+            Long versao,
+            UUID pedidoId,
+            String bancoCodigo,
+            DadosRequest dados,
+            Boolean removerDados) {
 
         @Override
         public String toString() {
@@ -34,8 +38,36 @@ public final class MovimentacoesDtos {
         }
     }
 
+    /** Campo omitido (ou nulo) mantém o gravado; vazio apaga. Validados em {@code RegraDosDadosDaConta}. */
+    public record DadosRequest(String titular, String agencia, String numero, String modalidade) {
+
+        @Override
+        public String toString() {
+            return "DadosRequest[]";
+        }
+    }
+
+    /** O que a listagem conta sobre os dados: nunca o titular, a agência nem o número inteiro. */
+    public record DadosResumo(boolean temTitular, boolean temAgencia, String finalDaConta, String modalidade) {
+
+        @Override
+        public String toString() {
+            return "DadosResumo[]";
+        }
+    }
+
+    /** Os dados inteiros, para "Copiar dados": só quem altera o Financeiro. */
+    public record DadosCompletos(String titular, String agencia, String numero, String modalidade) {
+
+        @Override
+        public String toString() {
+            return "DadosCompletos[]";
+        }
+    }
+
     public record ContaResponse(UUID id, String nome, TipoDeConta tipo, long saldoInicialCentavos, LocalDate dataInicial,
-                                boolean arquivada, long saldoCentavos, boolean temMovimentacao, Long versao) {
+                                boolean arquivada, long saldoCentavos, boolean temMovimentacao, Long versao,
+                                String bancoCodigo, DadosResumo dados) {
 
         @Override
         public String toString() {
@@ -59,6 +91,42 @@ public final class MovimentacoesDtos {
     public record DefinirContaRequest(LocalDate de, LocalDate ate, OrigemDoRecebimento origem) { }
 
     public record ContasDefinidas(int pagamentos, int lancamentos) { }
+
+    /** O "Sem conta" item a item: as cobranças e os lançamentos escolhidos (ao menos um). */
+    public record ItensSemContaRequest(@Size(max = 100) List<@NotNull UUID> cobrancaIds,
+                                       @Size(max = 100) List<@NotNull UUID> lancamentoIds) { }
+
+    /** "Marcar como paga": quando, quanto e de qual conta saiu ({@code contaId} nulo = sem conta). */
+    public record PagarRequest(
+            @NotNull LocalDate data,
+            @NotNull @Positive @Max(PagamentosDtos.VALOR_MAXIMO) Long valorCentavos,
+            UUID contaId,
+            @NotNull Long versao) { }
+
+    /**
+     * Uma linha do extrato. {@code tipo} é o sinal (nulo na transferência sem conta filtrada: fica fora dos totais). Só vem o
+     * registro da própria origem.
+     */
+    public record ItemDoExtrato(OrigemDoExtrato origem, UUID id, LocalDate data, TipoDeLancamento tipo, long valorCentavos,
+                                UUID contaId, UUID destinoId, String categoria, GrupoDeCategoria grupo, String descricao,
+                                String alunoNome, PagamentosDtos.CobrancaResponse cobranca,
+                                PagamentosDtos.LancamentoResponse lancamento, TransferenciaResponse transferencia) {
+
+        @Override
+        public String toString() {
+            return "ItemDoExtrato[" + origem + " " + id + "]";
+        }
+    }
+
+    /** Os três totais são do filtro inteiro, não só da página. */
+    public record PaginaDoExtrato(List<ItemDoExtrato> itens, long total, int pagina, long entrouCentavos, long saiuCentavos,
+                                  long diferencaCentavos) { }
+
+    public record GrupoAPagar(long valorCentavos, long quantidade) { }
+
+    /** Próximos 7 dias: de amanhã até hoje + 7; {@code depois}: daí em diante. */
+    public record ContasAPagar(List<PagamentosDtos.LancamentoResponse> itens, GrupoAPagar atrasadas, GrupoAPagar hoje,
+                               GrupoAPagar proximos7, GrupoAPagar depois) { }
 
     public record TransferenciaRequest(
             UUID pedidoId,
@@ -91,6 +159,11 @@ public final class MovimentacoesDtos {
     /** {@code codigo}: só nas prontas. {@code usada}: o grupo não muda mais. */
     public record CategoriaResponse(UUID id, String nome, GrupoDeCategoria grupo, String codigo, boolean arquivada,
                                     boolean usada, Long versao) { }
+
+    /** Realizado entre {@code de} e {@code ate}; zerada quando a categoria só tem movimento anterior. */
+    public record UsoDaCategoria(UUID categoriaId, long quantidade, long valorCentavos) { }
+
+    public record UsoDasCategorias(LocalDate de, LocalDate ate, List<UsoDaCategoria> categorias) { }
 
     /** Endereço de leitura curto, pedido no toque. */
     public record LinkDoComprovante(String url, Instant expiraEm) {

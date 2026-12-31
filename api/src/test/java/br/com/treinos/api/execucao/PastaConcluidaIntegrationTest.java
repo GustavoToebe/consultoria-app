@@ -133,6 +133,10 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(enviarTreino(aluno, List.of(serie(serieDepois, versaoTreino, diaSeguinte)))))
                 .containsExactly("ACEITO");
         assertThat(situacoes(enviarMobilidade(aluno, itens))).containsExactly("IGNORADO_ANTIGO");
+        assertThat(situacoes(api.post("/aluno/sessoes-concluidas", aluno, Map.of("registros", List.of(conclusao)), 200)))
+                .containsExactly("IGNORADO_ANTIGO");
+        assertThat(jdbc.queryForObject("select count(*) from sessao_concluida where aluno_id = ?", Integer.class, alunoId))
+                .isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from execucao_serie where aluno_id = ?", Integer.class, alunoId))
                 .isEqualTo(2);
         assertThat(jdbc.queryForObject("select count(*) from mobilidade_registro where aluno_id = ?", Integer.class, alunoId))

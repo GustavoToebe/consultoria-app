@@ -1,14 +1,15 @@
 import { useState } from 'react';
 
-import { listarAlunos, listarPastas } from '../api/rotas';
+import { listarAlunos, listarPastas, listarPlanos } from '../api/rotas';
+import type { TipoPlano } from '../api/tipos';
 import { dadosEmDia } from '../dominio/dadosEmDia';
-import { destinosParaAplicar, SEM_PASTA_PARA_APLICAR } from '../dominio/modelos';
+import { destinosParaAplicar, SEM_PASTA_PARA_APLICAR, unicaPastaAberta } from '../dominio/modelos';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Botao } from '../ui/Botao';
 import { Escolha } from '../ui/Escolha';
 import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
 import { Esqueleto } from '../ui/Esqueleto';
-import { MensagemErro } from '../ui/Estados';
+import { Alerta, MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Texto } from '../ui/Texto';
@@ -22,11 +23,13 @@ const TAMANHO_PAGINA = 30;
  * valem para a busca, a página e o aluno em tela: enquanto a nova chega, nada da anterior fica para escolher (senão
  * dava para tocar num aluno de outra página ou numa pasta do aluno anterior).
  */
-export function useEscolhaDeAlunoEPasta({ alunoInicial, excluirAlunoId, soAluno = false }: {
+export function useEscolhaDeAlunoEPasta({ alunoInicial, excluirAlunoId, soAluno = false, tipos = [] }: {
   alunoInicial?: string;
   excluirAlunoId?: string;
   /** Só o aluno (a cópia da pasta inteira sempre cria uma pasta nova no destino): não busca nem pede a pasta. */
   soAluno?: boolean;
+  /** Tipos de plano que vão ser enviados: decidem se a única pasta aberta já vem marcada. */
+  tipos?: readonly TipoPlano[];
 } = {}) {
   const { pode } = useSessao();
   const [busca, setBusca] = useState('');
@@ -41,8 +44,13 @@ export function useEscolhaDeAlunoEPasta({ alunoInicial, excluirAlunoId, soAluno 
   const itens = (doAlunos?.itens ?? []).filter((a) => a.id !== excluirAlunoId);
   const temMais = !!doAlunos && doAlunos.itens.length > 0 && pagina * TAMANHO_PAGINA + doAlunos.itens.length < doAlunos.total;
   const pastas = useCarregar(soAluno ? null : `pastas-destino:${alunoId}`, () => (alunoId ? listarPastas(alunoId) : Promise.resolve([])));
-  const carregandoPastas = !soAluno && !!alunoId && pastas.carregando;
-  const destinos = destinosParaAplicar(pode('PASTA_ALTERAR'), alunoId ? dadosEmDia(pastas.dados, pastas.carregando) ?? null : null);
+  const doAluno = alunoId ? dadosEmDia(pastas.dados, pastas.carregando) ?? null : null;
+  // Os planos só importam com exatamente uma pasta aberta. Falha (ou sem permissão de ler o tipo) = nada marcado.
+  const unica = tipos.length ? unicaPastaAberta(doAluno) : null;
+  const planos = useCarregar(unica ? `planos-destino:${alunoId}:${unica.id}:${tipos.join()}` : null, () =>
+    Promise.all(tipos.map((t) => listarPlanos(t, alunoId))).then((listas) => listas.flat()));
+  const carregandoPastas = !soAluno && !!alunoId && (pastas.carregando || planos.carregando);
+  const destinos = destinosParaAplicar(pode('PASTA_ALTERAR'), planos.carregando ? null : doAluno, undefined, unica ? dadosEmDia(planos.dados, planos.carregando) ?? null : null);
   const escolhido = pastaEscolhida ?? destinos.padrao;
   const destino = escolhido ?? '';
   const motivo = !alunoId
@@ -119,6 +127,11 @@ export function EscolhaDeAlunoEPasta({ escolha }: { escolha: ReturnType<typeof u
         <>
           {escolha.carregandoPastas ? <Esqueleto texto="Carregando pastas" cartoes={1} /> : null}
           {escolha.alunoId && !escolha.carregandoPastas && !destinos.semDestino ? <Escolha rotulo="Onde a cópia entra" valor={escolha.destinoEscolhido ? escolha.destino : null} opcoes={destinos.opcoes} aoMudar={escolha.escolherPasta} /> : null}
+          {destinos.sugerida && escolha.destinoEscolhido && !escolha.destino ? (
+            <Alerta tom="atencao" texto={`Este aluno já tem a pasta ${destinos.sugerida.titulo}. A pasta nova fica separada.`}>
+              <Botao rotulo={`Usar a pasta ${destinos.sugerida.titulo}`} tipo="secundario" aoTocar={() => escolha.escolherPasta(destinos.sugerida!.id)} />
+            </Alerta>
+          ) : null}
           {escolha.alunoId && !escolha.carregandoPastas && destinos.semDestino ? <Texto>{SEM_PASTA_PARA_APLICAR}</Texto> : null}
           {pastas.erro ? <MensagemErro texto={textoDoErro(pastas.erro)} tentarDeNovo={pastas.recarregar} /> : null}
         </>

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
+import { doMesmoDono } from '../../api/dono';
 import { enviarAnamnese } from '../../api/rotas';
 import type { AnamneseDetalhe, RespostaAtualizacao, RespostasAtualizacao } from '../../api/tipos';
 import { respostasIniciais, seloDaAnamnese } from '../../dominio/anamnese';
@@ -123,9 +124,10 @@ export function FormularioAnamnese({ anamnese, rascunho, recarregar }: {
     }
     if (!online) { avisar(SEM_CONEXAO); return; }
     setOcupado(true);
+    const meu = doMesmoDono();
     try {
-      const completas = fotos.habilitado === true ? await fotos.subirLocais() : ultimo.current.respostas;
-      const resultado = await enviarAnamnese(atual.id, atual.questionarioVersaoId, respostasParaEnviar(atual.modelo, completas, fotos.habilitado === true));
+      const completas = fotos.habilitado === true ? await fotos.subirLocais(meu) : ultimo.current.respostas;
+      const resultado = await meu(() => enviarAnamnese(atual.id, atual.questionarioVersaoId, respostasParaEnviar(atual.modelo, completas, fotos.habilitado === true)));
       await repositorio.salvarAnamnese(resultado);
       await repositorio.apagarRascunhoAnamnese(atual.id);
       await fotos.apagarLocais();

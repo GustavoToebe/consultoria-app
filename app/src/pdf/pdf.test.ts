@@ -163,7 +163,7 @@ describe('PDF do treino: técnica separada do tipo, descanso e alvos', () => {
 
   it('o tipo continua WS, a técnica aparece separada e o descanso fica numa linha própria', () => {
     // A observação da série sai da linha e ganha a dela, com o mesmo nome do editor (reunião de 30/10).
-    expect(html).toContain('1x6 a 8 - WS + Drop-set 2× −20%<div class="etapas">Descanso depois da série: 1 min 30 s</div><div class="etapas">Observação desta série: Subir a carga se passar de 8</div>');
+    expect(html).toContain('1x6 a 8 - WS + Drop-set 2× −20%<div class="etapas">Descanso depois da série: 1 min 30 s</div><div class="recado">Observação desta série: Subir a carga se passar de 8</div>');
     expect(html).not.toContain('Alvo extra');
     // A explicação por extenso não se repete na coluna Obs: está no glossário.
     expect(html).not.toContain('Drop-set: ao terminar');
@@ -660,7 +660,7 @@ describe('PDF da dieta', () => {
         conteudo: { ...comVariacoes, orientacoes: [{ titulo: 'Água', texto: 'Beba **2 L**\n__sem <b>gás</b>__' }], observacoes: 'Troca só com o **treinador** & 2 ** 3' },
       }).corpo;
       expect(c).toContain('<div class="orient"><strong>Água:</strong> Beba <strong>2 L</strong><br><u>sem &lt;b&gt;gás&lt;/b&gt;</u></div>');
-      expect(c).toContain('<div class="suave">Troca só com o <strong>treinador</strong> &amp; 2 ** 3</div>');
+      expect(c).toContain('<div class="recado">Troca só com o <strong>treinador</strong> &amp; 2 ** 3</div>');
     });
 
     it('com lista, avisa que cada variação entra pelos dias dela; sem variação, o aviso não aparece', () => {
@@ -712,16 +712,16 @@ describe('PDF da dieta', () => {
     it('aparece abaixo do alimento, escapada e com as quebras de linha; sem cálculo, os totais não mudam', () => {
       const sem = gerar(dieta);
       const corpo = gerar(comObs(dieta, { Pão: '<img src=x onerror=alert(1)>\nSem manteiga' }));
-      expect(corpo).toContain('<div class="obs">&lt;img src=x onerror=alert(1)&gt;<br>Sem manteiga</div></div>');
+      expect(corpo).toContain('<div class="recado">&lt;img src=x onerror=alert(1)&gt;<br>Sem manteiga</div></div>');
       expect(corpo).not.toContain('<img');
-      expect(corpo.indexOf('Pão')).toBeLessThan(corpo.indexOf('class="obs"'));
-      expect(corpo.replace(/<div class="obs">.*?<\/div>/, '')).toBe(sem);
+      expect(corpo.indexOf('Pão')).toBeLessThan(corpo.indexOf('class="recado"'));
+      expect(corpo.replace(/<div class="recado">.*?<\/div>/, '')).toBe(sem);
     });
 
     it('vazia, em branco ou nula não gera linha nem espaço', () => {
       const sem = gerar(dieta);
       for (const v of ['', '   \n ', null]) expect(gerar(comObs(dieta, { Pão: v }))).toBe(sem);
-      expect(sem).not.toContain('class="obs"');
+      expect(sem).not.toContain('class="recado"');
     });
 
     it('com variações, "todas" e uma só trazem a observação do alimento', () => {
@@ -730,27 +730,27 @@ describe('PDF da dieta', () => {
       });
       const c: ConteudoDieta = { ...dieta, refeicoes: [], variacoes: [v('v1', 'Alta', [1, 3], 'Arroz', 'Obs do arroz'), v('v2', 'Baixa', [2, 4], 'Frango', 'Obs do frango')] };
       const todas = gerar(c);
-      expect(todas).toContain('<div class="obs">Obs do arroz</div>');
-      expect(todas).toContain('<div class="obs">Obs do frango</div>');
+      expect(todas).toContain('<div class="recado">Obs do arroz</div>');
+      expect(todas).toContain('<div class="recado">Obs do frango</div>');
       const so = gerar(c, { variacaoUid: 'v2' });
-      expect(so).toContain('<div class="obs">Obs do frango</div>');
+      expect(so).toContain('<div class="recado">Obs do frango</div>');
       expect(so).not.toContain('Obs do arroz');
     });
 
     it('a observação da suplementação continua na tabela e não ganha a linha do alimento', () => {
       const corpo = gerar({ ...dieta, suplementacao: [{ uid: 's1', nome: 'Creatina', dose: '3 g', horario: 'Manhã', observacao: 'Todo dia', link: null }] });
       expect(corpo).toContain('<td>Todo dia</td>');
-      expect(corpo).not.toContain('class="obs"');
+      expect(corpo).not.toContain('class="recado"');
     });
 
-    it('a dose sai como na tela do aluno: a principal e o parêntese do fim numa linha suave, escapados', () => {
+    it('a dose sai como na tela do aluno: a principal e o parêntese do fim numa linha embaixo, na cor do texto, escapados', () => {
       const corpo = gerar({
         ...dieta,
         suplementacao: [{ uid: 's1', nome: 'D3', dose: '10.000 ui (2 caps de 5.000 ui)', horario: '', observacao: '', link: null }],
         ergogenicos: [{ uid: 'e1', nome: 'Item', principioAtivo: '', concentracao: '', dose: '1 <b>g</b> (2 caps)', horario: '', observacao: '', prescricao: '' }],
       });
-      expect(corpo).toContain('<td>10.000 UI<br><span class="suave">2 cápsulas de 5.000 UI</span></td>');
-      expect(corpo).toContain('<td>1 &lt;b&gt;g&lt;/b&gt;<br><span class="suave">2 cápsulas</span></td>');
+      expect(corpo).toContain('<td>10.000 UI<br>2 cápsulas de 5.000 UI</td>');
+      expect(corpo).toContain('<td>1 &lt;b&gt;g&lt;/b&gt;<br>2 cápsulas</td>');
     });
   });
 
@@ -875,10 +875,10 @@ describe('PDF da mobilidade', () => {
   it('observação do item: abaixo da prescrição, escapada, com quebras de linha; vazia ou nula não gera linha', () => {
     const doc = (observacao: string | null) => documentoMobilidade({ ...dados, conteudo: normalizarMobilidade({ secoes: [{ uid: 's', titulo: 'Seção', itens: [{ uid: 'i', nome: 'Gato-camelo', prescricao: '2x30s', videoUrl: null, observacao }] }] }) }).corpo;
     const com = doc('Sem dor <img src=x onerror=alert(1)>\nRespire');
-    expect(com).toContain('2x30s<div class="pequeno">Sem dor &lt;img src=x onerror=alert(1)&gt;<br>Respire</div></td>');
+    expect(com).toContain('2x30s<div class="recado">Sem dor &lt;img src=x onerror=alert(1)&gt;<br>Respire</div></td>');
     expect(com).not.toContain('<img');
     for (const vazia of ['', '  \n ', null]) expect(doc(vazia)).toBe(doc(null));
-    const blocos = (h: string) => h.match(/<div class="pequeno">/g)?.length ?? 0;
+    const blocos = (h: string) => h.match(/<div class="recado">/g)?.length ?? 0;
     expect(blocos(com)).toBe(blocos(doc(null)) + 1);
   });
 
@@ -922,6 +922,13 @@ describe('PDF de cargas', () => {
     rodapePdf: null,
     emitidoEm: new Date('2026-10-14T12:00:00Z'),
   }).corpo;
+
+  it('o peso de cada ponto sai com o nome gravado no dia', () => {
+    const lado = [{ nome: 'Alavanca <1>', anilhas: [{ kg: 20, quantidade: 1 }] }, { nome: 'Alavanca 2', anilhas: [{ kg: 10, quantidade: 1 }] }];
+    const montagem = { aparelhoId: 'a', apelido: 'Máquina 1', ajustes: [], esquerdo: lado, direito: lado };
+    const corpo = pdfDe({ ...LINHA, montadas: [{ montagem } as never] });
+    expect(corpo.replace(/\s/g, ' ')).toContain('<strong>Cada lado:</strong> 20 kg alavanca &lt;1&gt; · 10 kg alavanca 2');
+  });
 
   it('série de trabalho feita sem carga: "Feito, sem carga" é a única exceção ao "—" (D4)', () => {
     const corpo = pdfDe({ ...LINHA, feitoSemCarga: true });
