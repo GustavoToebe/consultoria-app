@@ -697,3 +697,10 @@ export function textoEscolhaDasOpcoes(rotulos: string[]): string | null {
   const lista = `${nomes.slice(0, -1).join(', ')} ou ${nomes[nomes.length - 1]}`;
   return `Escolha uma das opções: ${lista}.`;
 }
+
+/**
+ * A faixa "dieta do plano anterior": só com a pasta dela concluída e já não sendo a atual. Dieta em outra pasta ainda aberta é a
+ * dieta em uso (30/12); cópia salva no aparelho antes dos campos não avisa.
+ */
+export const dietaDoPlanoAnterior = (d: { pastaAtual?: boolean; pastaConcluidaEm?: string | null } | null | undefined): boolean =>
+  d?.pastaAtual === false && !!d.pastaConcluidaEm;
