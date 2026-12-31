@@ -8,6 +8,7 @@ publico: treinador
 area: Marca
 para: [POST_ALTERAR]
 status: publicado
+prs: [658]
 resumo: "Em Posts, Novo post › Já tenho o texto monta o carrossel com o que você colou, sem mudar nenhuma palavra e sem gastar créditos. Também há o estilo novo Manchete."
 link: /treinador/posts
 ---

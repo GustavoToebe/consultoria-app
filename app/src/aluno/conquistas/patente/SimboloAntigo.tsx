@@ -1,16 +1,22 @@
+import { Image } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, G, Path } from 'react-native-svg';
 
+import type { EstiloDoElo } from '../../../api/gamificacaoTipos';
 import type { FaceDaPatente } from '../../../dominio/comemoracaoDaPatente';
 import { caminho, entrando, parte, pedacos, pontosDaPatente, rachaduras, type Pedaco } from '../../../dominio/desenhoDaPatente';
 import { BRANCO_DA_LUZ, LUZ_DA_PATENTE, PEDRA_DA_PATENTE } from '../../../tema/tokens';
-import { DesenhoDaPatente, useIdDaTinta } from '../../../ui/Patente';
+import { DesenhoDaPatente, useArteDoElo, useIdDaTinta } from '../../../ui/Patente';
 import { caixa, cheio, type Palco } from './pecas';
+import { LADO_DA_ARTE } from './SimboloNovo';
 
 const DESENHO = '-50 -50 100 100';
 
-/** O símbolo antigo treme cada vez mais, racha em linhas de luz e fica branco, até o estouro. */
-export function SimboloAntigo({ palco: { x, y, u, cena, tempos }, patente, escala }: { palco: Palco; patente: FaceDaPatente; escala: number }) {
+/** O símbolo antigo treme cada vez mais, racha em linhas de luz e fica branco, até o estouro. Noutro estilo do elo, a arte só treme: as rachaduras seguem o recorte da pedra. */
+export function SimboloAntigo({ palco: { x, y, u, cena, tempos }, patente, estiloDoElo, escala }: {
+  palco: Palco; patente: FaceDaPatente; estiloDoElo?: EstiloDoElo; escala: number;
+}) {
+  const { arte, aoFalhar } = useArteDoElo(estiloDoElo, patente);
   const { carrega: [de, ate], estoura } = tempos;
   const lado = 100 * escala;
   const estilo = useAnimatedStyle(() => {
@@ -22,6 +28,14 @@ export function SimboloAntigo({ palco: { x, y, u, cena, tempos }, patente, escal
     };
   });
   const branco = useAnimatedStyle(() => ({ opacity: 0.75 * entrando(parte(cena.get(), ate - 0.35, 0.35)) }));
+  if (arte) {
+    const daArte = LADO_DA_ARTE * escala;
+    return (
+      <Animated.View testID="simbolo-antigo" style={[caixa(x, y, daArte), estilo]}>
+        <Image source={arte} onError={aoFalhar} accessible={false} style={{ width: daArte, height: daArte }} />
+      </Animated.View>
+    );
+  }
   return (
     <Animated.View testID="simbolo-antigo" style={[caixa(x, y, lado), estilo]}>
       <Svg width={lado} height={lado} viewBox={DESENHO}><DesenhoDaPatente patente={patente} /></Svg>

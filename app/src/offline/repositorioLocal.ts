@@ -9,6 +9,7 @@ import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import { somaDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { montagemDaSerie, type MontagemDoAparelho } from '../dominio/aparelho';
 import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
+import { RECUSA_DE_PASTA_CONCLUIDA, RECUSA_SEM_SERIES } from '../dominio/planoConcluido';
 import { ocupadoAte } from '../plataforma/ocupado';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
@@ -557,6 +558,12 @@ export interface RepositorioLocal {
   inicioDoTreino(chave: string): Promise<string | null>;
   /** "Tentar de novo": os que falharam (séries, mobilidade, conclusões, água e notas) voltam para a fila de envio. Devolve quantos. A mídia tem o próprio `reenviarMidia`. */
   reenviarFalhas(): Promise<number>;
+  /**
+   * Devolve à fila, sozinho (D6 revista em 29/12), o que o servidor tinha recusado por pasta concluída (séries, mobilidade e
+   * cardio) e a conclusão de treino que falhou porque as séries dela tinham sido recusadas. Acha pelo motivo gravado: uma
+   * recusa por outro motivo não volta mais. Devolve quantos voltaram.
+   */
+  reenviarRecusadosDaPastaConcluida(conclusoesDesde: string): Promise<number>; // conclusão mais velha fica como falha: na fila seria apagada sem aviso
   /** Ao sair da conta: apaga tudo deste usuário no aparelho. Depois disso o repositório não grava mais nada. */
   apagarTudo(): Promise<void>;
   /**
@@ -1507,6 +1514,27 @@ export class RepositorioChaveValor implements RepositorioLocal {
 
   inicioDoTreino(chave: string): Promise<string | null> {
     return this.emFila(async () => (await this.lerJson<Record<string, string>>('iniciosDeTreino', {}))[chave] ?? null);
+  }
+
+  reenviarRecusadosDaPastaConcluida(conclusoesDesde: string): Promise<number> {
+    return this.emFila(async () => {
+      type Item = { situacao: SituacaoLocal; motivo: string | null };
+      let n = 0;
+      const voltar = async <T extends Item>(nome: string, recusado: (r: T) => boolean) => {
+        const lista = await this.lerJson<T[]>(nome, []);
+        const voltam = lista.filter((r) => r.situacao === 'FALHOU' && recusado(r));
+        for (const r of voltam) Object.assign(r, { situacao: 'LOCAL', motivo: null });
+        if (voltam.length) await this.gravarJson(nome, lista);
+        n += voltam.length;
+      };
+      const porPasta = (r: Item) => r.motivo === RECUSA_DE_PASTA_CONCLUIDA;
+      const treinos = new Set((await this.lerJson<RegistroLocal[]>('registros', []))
+        .filter((r) => r.situacao === 'FALHOU' && porPasta(r)).map(chaveDaSessaoConcluida));
+      // A conclusão primeiro: se o app fechar no meio, a série ainda marcada como recusada a traz na próxima abertura.
+      await voltar<RegistroSessaoConcluidaLocal>('sessoesConcluidas', (r) => r.motivo === RECUSA_SEM_SERIES && r.data >= conclusoesDesde && treinos.has(chaveDaSessaoConcluida(r)));
+      for (const nome of ['registros', 'registrosMobilidade', 'registrosCardio']) await voltar(nome, porPasta);
+      return n;
+    });
   }
 
   reenviarFalhas(): Promise<number> {

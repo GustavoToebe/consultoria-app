@@ -64,6 +64,44 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-estilo-do-elo",
+    "data": "2026-12-31",
+    "titulo": "O aluno escolhe o estilo do próprio elo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Conquistas, o aluno troca o desenho do elo por Anilhas, Halter, Kettlebell ou Cinturão. Você decide quais ficam ligados em Configurações › Gamificação.",
+    "corpo": "- **Só o desenho muda:** elo, divisão, XP e ranking continuam os mesmos.\n- **Onde aparece:** em Conquistas, na subida de elo, no ranking (cada aluno com o seu) e na imagem de compartilhar.\n- **As chaves:** todos os estilos começam ligados, e o Lapidado, o de sempre, não desliga. Se você desligar um estilo em uso, o aluno volta a ver o Lapidado, e a escolha dele volta quando você ligar de novo.",
+    "prs": [
+      640
+    ]
+  },
+  {
+    "id": "nov-2026-12-feito-no-plano-anterior",
+    "data": "2026-12-31",
+    "titulo": "Treino feito no plano anterior não se perde mais",
+    "tipo": "correcao",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que o aluno fez no plano antigo que ainda estava no aparelho é aceito e chega até você.",
+    "corpo": "Se o aluno treinou sem internet e você já tinha mudado o plano, o que ele marcou chega mesmo assim (por até 60 dias). Quando a pasta antiga foi finalizada, o que ele fez nos dias seguintes aparece na ficha como **Feito no plano anterior**. Com o plano novo no aparelho, ele termina o treino que já tinha começado e não começa outro no antigo.",
+    "prs": [
+      654
+    ]
+  },
+  {
     "id": "nov-2026-12-montar-por-ponto-no-cluster",
     "data": "2026-12-31",
     "titulo": "Cluster e Rest-pause agora permitem montar o peso por ponto",
@@ -99,7 +137,30 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Posts, Novo post › Já tenho o texto monta o carrossel com o que você colou, sem mudar nenhuma palavra e sem gastar créditos. Também há o estilo novo Manchete.",
     "corpo": "- **Onde fica:** em Posts, toque em Novo post e escolha Já tenho o texto.\n- **Como divide:** uma linha em branco começa outra página. O que vier depois de \"Legenda:\" vai para a legenda.\n- **Confira antes:** mude a ordem das páginas, escolha o estilo e abra no editor.\n- **Manchete:** título grande, a sua marca no alto e uma seta para passar. Está em Aparência, junto dos outros estilos.",
-    "prs": []
+    "prs": [
+      658
+    ]
+  },
+  {
+    "id": "nov-2026-12-retorno-com-responsavel",
+    "data": "2026-12-31",
+    "titulo": "Retorno novo fica com quem marcou",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao marcar um retorno de interessado sem escolher o responsável, ele fica com quem marcou.",
+    "corpo": "- **Responsável:** continua dando para escolher outra pessoa da equipe.\n- **Reagendar:** ao tirar o responsável, o retorno passa para quem salvou.",
+    "prs": [
+      653
+    ]
   },
   {
     "id": "nov-2026-12-video-do-exercicio",

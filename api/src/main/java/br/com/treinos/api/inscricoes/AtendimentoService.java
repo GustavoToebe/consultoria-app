@@ -177,9 +177,7 @@ public class AtendimentoService {
         String email = i.getEmail() == null ? null : i.getEmail().toLowerCase(Locale.ROOT);
         List<Semelhante> lista = inscricoes.semelhantes(i.getId(), email, i.getWhatsapp(), PageRequest.of(0, SEMELHANTES))
                 .stream()
-                // Trava "só os próprios alunos": a aceita de aluno de outro responsável não aparece (é o aluno dele).
-                .filter(o -> o.getSituacao() != SituacaoInscricao.ACEITA || o.getAlunoId() == null
-                        || escopo.alcancaTodos(List.of(o.getAlunoId())))
+                .filter(detalhes::alcancavel)
                 .map(o -> {
                     List<String> coincide = new ArrayList<>();
                     if (email != null && o.getEmail() != null && email.equals(o.getEmail().toLowerCase(Locale.ROOT))) {
@@ -211,7 +209,8 @@ public class AtendimentoService {
         Inscricao i = travar(id);
         InscricaoService.exigirVersao(i, r.versao());
         if (r.outraId().equals(i.getId())) throw new BadRequestException("Escolha outra inscrição.");
-        Inscricao outra = inscricoes.findById(r.outraId()).orElseThrow(InscricaoService::naoEncontrada);
+        Inscricao outra = inscricoes.findById(r.outraId()).filter(detalhes::alcancavel)
+                .orElseThrow(InscricaoService::naoEncontrada);
         if (i.getId().equals(outra.getRelacionadaA())) {
             throw new ConflictException("A outra inscrição já está marcada como desta pessoa.", "INSCRICAO_JA_RELACIONADA");
         }

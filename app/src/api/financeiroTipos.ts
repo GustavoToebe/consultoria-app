@@ -942,7 +942,7 @@ export interface RecebimentoOnline {
   jurosDoParcelamento: JurosDoParcelamento | null;
   versao: number | null;
   /** Links de interessados que a InfinitePay continua aceitando mesmo se a conta for trocada ou removida. */
-  linksDeInteressadosAbertos: number;
+  linksDeInteressadosAbertos: number | null;
 }
 
 /** `TREINADOR` (ele absorve os juros) só vale com a API Key configurada. */

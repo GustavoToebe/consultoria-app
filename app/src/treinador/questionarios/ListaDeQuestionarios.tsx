@@ -42,8 +42,9 @@ import { CamposFixosDaInscricao } from './CamposFixosDaInscricao';
 
 const irParaEditor = (id: string) => router.push(`/treinador/planejamento/questionario/${id}`);
 
-/** Frase do uso ("2 alunos · 1 pasta · 5 envios"); sem uso nenhum diz isso. */
+/** Frase do uso ("2 alunos · 1 pasta · 5 envios"); sem uso nenhum diz isso; `null` sem o dado (trava "só os próprios alunos"). */
 export function linhaDeUso(q: Pick<QuestionarioResumo, 'uso'>) {
+  if (!q.uso) return null;
   const { alunos, pastas, envios } = q.uso;
   const partes = [
     alunos ? `${alunos} ${alunos === 1 ? 'aluno' : 'alunos'}` : null,
@@ -182,15 +183,16 @@ export function ListaDeQuestionarios({ finalidade = 'ATUALIZACAO', pedirNovo, ao
         : { rotulo: 'Arquivar', Icone: Archive, desabilitado: menu.padrao,
           detalhe: menu.padrao ? 'O padrão não pode ser arquivado. Defina outro como padrão antes.' : 'Sai da lista; quem já respondeu mantém as respostas.',
           aoTocar: () => executar(menu, () => arquivarQuestionario(menu.id), menu.publicoAberto ? 'Questionário arquivado. O link de inscrição dele foi fechado.' : 'Questionário arquivado.') },
-      { rotulo: 'Excluir questionário', Icone: Trash2, perigo: true, desabilitado: menu.padrao || menu.uso.envios > 0,
-        detalhe: menu.padrao ? 'O padrão não pode ser excluído.' : menu.uso.envios > 0 ? 'Já foi respondido: arquive em vez de excluir.' : undefined,
+      { rotulo: 'Excluir questionário', Icone: Trash2, perigo: true, desabilitado: menu.padrao || (menu.uso?.envios ?? 0) > 0,
+        detalhe: menu.padrao ? 'O padrão não pode ser excluído.' : (menu.uso?.envios ?? 0) > 0 ? 'Já foi respondido: arquive em vez de excluir.' : undefined,
         aoTocar: () => setExcluir(menu) },
     ]} /> : null}
 
     {novo ? <FormularioNovo finalidade={finalidade} existentes={(lista.dados ?? []).filter((q) => !q.arquivado)} aoFechar={fecharNovo} /> : null}
 
     <PainelConfirmacao visivel={!!excluir} titulo={`Excluir “${excluir?.nome ?? ''}”?`}
-      mensagem={excluir && (excluir.uso.alunos || excluir.uso.pastas) ? 'Os alunos e as pastas que o usavam passam a usar o padrão da consultoria.' : 'Esta ação não pode ser desfeita.'}
+      mensagem={excluir && !excluir.uso ? 'Quem o usava passa a usar o padrão da consultoria. Esta ação não pode ser desfeita.'
+        : excluir && (excluir.uso?.alunos || excluir.uso?.pastas) ? 'Os alunos e as pastas que o usavam passam a usar o padrão da consultoria.' : 'Esta ação não pode ser desfeita.'}
       rotuloConfirmar="Excluir questionário" perigo aoCancelar={() => setExcluir(null)} aoConfirmar={() => {
         if (!excluir) return; const q = excluir; setExcluir(null);
         executar(q, () => excluirQuestionario(q.id), 'Questionário excluído.');

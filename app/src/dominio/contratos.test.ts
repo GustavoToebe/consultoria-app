@@ -281,6 +281,7 @@ describe('modelo com tag desconhecida, uso e o menor sem o Financeiro (15/12)', 
 
   it('uso do modelo: singular, plural, zero e sem dado', () => {
     expect(textoDoUso(undefined)).toBeNull();
+    expect(textoDoUso(null)).toBeNull();
     expect(textoDoUso(0)).toBe('Ainda não usado');
     expect(textoDoUso(1)).toBe('Usado em 1 contrato');
     expect(textoDoUso(12)).toBe('Usado em 12 contratos');

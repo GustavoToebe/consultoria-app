@@ -129,6 +129,31 @@ class TesteEncerradoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void resumoDeQuemSoVeOsPropriosAlunosNaoTrazNenhumTotal() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício de Outro Responsável");
+        planoSemAluno("plano_treino", aluno, false);
+        planoSemAluno("plano_dieta", aluno, false);
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Travado", "permissoes", List.of("ALUNO_LER", "CONTA_LER"),
+                "soAlunosProprios", true), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro Fictício",
+                "email", ApiDeTeste.emailUnico("travado"), "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+
+        // Teste em curso e teste encerrado: nos dois, o número não sai do servidor.
+        for (LocalDate vigenteAte : List.of(hoje().plusDays(3), hoje().minusDays(1))) {
+            direitos("TRIAL", true, null, vigenteAte);
+            JsonNode resumo = api.get("/minha-conta/resumo", travado, 200);
+            assertThat(resumo.path("treinos").isNull()).isTrue();
+            assertThat(resumo.path("dietas").isNull()).isTrue();
+            assertThat(resumo.path("alunos").isNull()).isTrue();
+            JsonNode completo = api.get("/minha-conta/resumo", admin, 200);
+            assertThat(completo.path("treinos").asInt()).isEqualTo(1);
+            assertThat(completo.path("dietas").asInt()).isEqualTo(1);
+        }
+    }
+
+    @Test
     void resumoSoContaOQueEDaConsultoriaEExigeContaLer() throws Exception {
         UUID ativo = api.criarAluno(admin, "Aluno Fictício do Resumo");
         api.criarAluno(admin, "Outro Aluno Fictício do Resumo");

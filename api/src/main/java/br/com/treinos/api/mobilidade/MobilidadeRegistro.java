@@ -47,6 +47,9 @@ public class MobilidadeRegistro {
     @Column(nullable = false)
     private String situacao;
 
+    @Column(name = "plano_anterior", nullable = false)
+    private boolean planoAnterior;
+
     protected MobilidadeRegistro() {
     }
 
@@ -58,5 +61,6 @@ public class MobilidadeRegistro {
     public UUID getItemUid() { return itemUid; }
     public LocalDate getData() { return data; }
     public boolean isFeito() { return feito; }
+    public boolean isPlanoAnterior() { return planoAnterior; }
     public String getSituacao() { return situacao; }
 }

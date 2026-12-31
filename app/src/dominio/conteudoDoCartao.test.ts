@@ -29,6 +29,12 @@ describe('conteúdo da imagem', () => {
     expect(conteudoDoCartao(FONTES, 'elo', true)).toMatchObject({ assunto: 'elo', titulo: 'Ouro II', descricao: '+55 XP hoje', rodape: '38º treino · 30/12' });
     expect(conteudoDoCartao({ ...FONTES, elo: { ...FONTES.elo!, xp: null } }, 'elo', true).descricao).toBeNull();
   });
+  it('elo no estilo do aluno: o desenho leva o estilo e o leitor de tela ouve qual é; no Lapidado, só "desenho do elo"', () => {
+    const c = conteudoDoCartao({ ...FONTES, elo: { ...FONTES.elo!, estilo: 'HALTER' } }, 'elo', true);
+    expect(c.meio).toMatchObject({ tipo: 'elo', estilo: 'HALTER' });
+    expect(conteudoFalado(c)).toContain('Desenho do elo no estilo Halter.');
+    expect(conteudoFalado(conteudoDoCartao(FONTES, 'elo', true))).toContain('Desenho do elo.');
+  });
   it('a imagem que nasce do emblema não fala de treino', () => {
     const c = conteudoDoCartao({ ...FONTES, treino: null, elo: null }, 'conquistas', true);
     expect(c).toMatchObject({ treino: null, numeroDoTreino: null, numeros: [], rodape: 'Conquistado em 30/12/2026' });

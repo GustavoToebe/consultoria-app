@@ -97,8 +97,8 @@ export interface OfertaDoLink {
   anamneseQuestionarioId: string | null;
   validaAte: string | null;
   limiteEntradas: number | null;
-  /** Inscrições que já vieram por oferta neste link. */
-  entradas: number;
+  /** Inscrições que já vieram por oferta neste link; nulo com a trava "só os próprios alunos". */
+  entradas: number | null;
 }
 
 export type SalvarOfertaRequest = Pick<OfertaDoLink, 'versao' | 'ativa' | 'planoComercialId' | 'categoria' | 'descricao'
@@ -395,7 +395,8 @@ export interface ContagensInscricoes {
   retornosAtrasados: number;
   retornosHoje: number;
   /** Soma das propostas com valor em cada situação, em centavos. */
-  valorPropostasPorSituacao: Record<SituacaoInscricao, number>;
+  /** Nulo com a trava "só os próprios alunos" (soma a fila inteira). */
+  valorPropostasPorSituacao: Record<SituacaoInscricao, number> | null;
 }
 
 /** Ordem da lista: mais novas, há mais tempo sem atividade, entrada ou próximo retorno. */

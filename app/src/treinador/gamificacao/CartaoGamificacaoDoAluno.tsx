@@ -33,7 +33,7 @@ export function CartaoGamificacaoDoAluno({ alunoId }: { alunoId: string }) {
   return (
     <Cartao titulo="Conquistas">
       <PainelDaPatente resumo={dados.resumo} />
-      {dados.resumo.temporada ? <TemporadasDoAluno historico={dados.temporadas} atual={dados.resumo.temporada.codigo} /> : null}
+      {dados.resumo.temporada ? <TemporadasDoAluno historico={dados.temporadas} atual={dados.resumo.temporada.codigo} estilo={dados.resumo.estiloDoElo} /> : null}
       <View style={estilos.bloco}>
         <Texto variante="rotulo">Últimos emblemas</Texto>
         {ultimos.length ? <ListaDeEmblemas itens={ultimos} /> : <Texto variante="suave">Nenhum emblema ainda.</Texto>}
