@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { EuResponse } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 import { MENSAGENS, PARA_REVISAR, REGRAS, ROTAS_AUTOMACOES } from './sem-faixa-vazia/dados-b/automacoes';
 
 /**
@@ -111,6 +112,7 @@ test('falha da regra aparece no painel e dois canais para a mesma ausência pede
   await page.getByRole('button', { name: 'Enviar no app' }).first().click();
   await expect(doisCanais).toBeVisible();
   await doisCanais.getByRole('button', { name: 'Cancelar' }).click();
+  await historicoAssentado(page);
   await page.goto('/treinador/automacoes?aba=regras');
   await page.getByRole('button', { name: 'Ligar Aluno sem treinar' }).click();
   const ligar = page.getByRole('alertdialog', { name: 'Ligar a automação?' });
