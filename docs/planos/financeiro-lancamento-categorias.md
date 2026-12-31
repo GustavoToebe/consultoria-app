@@ -19,7 +19,7 @@ monitor comum e não perder o que já foi digitado. Depois, cuidar das categoria
 
 ## Passos
 - [x] A1. Novo lançamento: conta nova no meio do lançamento, transferência com menos de duas contas, altura, entrada, foco e cursor em Descrição — commit `fe2c06469` (`financeiro-novo-lancamento.spec.ts` sem falha em cinco repetições; e2e do financeiro com `folha-no-centro`, `folha-foco` e `escolha-teclado` 564 de 564)
-- [ ] A2. Categorias: abas com contagem, criar e renomear na linha, uso do mês com atalho para o Extrato e "Desfazer" ao arquivar — commit/run: — (30/12, commit local; revisão independente sem bloqueio; `financeiro-categorias.spec.ts`, 16 casos sem falha em cinco repetições; e2e do financeiro com `folha-no-centro`, `esc-fecha-a-folha` e `filtros-do-endereco` 588 sem falha e 8 pulados, antes do ajuste do "Desfazer"; depois dele, Movimentações, Novo lançamento e tela larga 67 de 67; capturas em 390, 1366 e 1920 no claro e no escuro, e em 390 e 1366 no areia e no contraste alto)
+- [x] A2. Categorias: abas com contagem, criar e renomear na linha, uso do mês com atalho para o Extrato e "Desfazer" ao arquivar — commit/run: 3f09cc5a4, PR #634 (publicado em 31/12).
 
 ## Fora do escopo
 - Contas (tipo primeiro, banco, logo, dados para receber): PR B, com plano próprio.

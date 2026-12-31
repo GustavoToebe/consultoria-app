@@ -1,6 +1,6 @@
 # Perfil de resistência: o treinador prescreve e o aluno executa
 
-Situação: Em andamento · Onde: branch `perfil-de-resistencia` · Atualizado: 30/12/2026
+Situação: Em andamento · Onde: branch `perfil-de-resistencia` · Atualizado: 31/12/2026
 
 ## Objetivo
 O treinador pede, por exercício ou por série, como dividir o peso entre os pontos do movimento. O aluno vê o pedido e registra o que fez.
@@ -30,6 +30,11 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 | D20 | Pedido na folha | Etiqueta "Treinador pediu N%" na cor de ação, exceção pedida à regra de só a ação principal levar a cor | Saraiva, 30/12 |
 | D21 | Carga de trabalho de hoje | Com ela preenchida, a WS ainda não feita já mostra o peso de cada ponto pelo pedido, com "Usar"; o ✓ direto grava a divisão, e o back-off sai em cada ponto. A WS seguinte repete a divisão feita na anterior. A carga da última vez, a WS feita só com o total e o peso digitado na caixa da série não viram divisão | Gustavo, 30/12; WS seguinte e o que fica de fora: Claude |
 
+| D22 | Cluster e Rest-pause | O peso de cada ponto é montado uma vez, no começo da série, e vale para todas as etapas; a montagem fica na série, sem migration; o servidor confere o total com as etapas que a usam | Gustavo, 30/12 |
+| D23 | Etapa com % própria | Não herda o total montado: segue a sugestão dela | Claude, a confirmar |
+| D24 | Mudar a montagem depois de registrar | Com etapa por fazer, o novo total vale dali em diante e o feito não muda. Sem nenhuma por fazer é correção: as que usavam o total de antes acompanham | Claude, a confirmar |
+| D25 | Quando a divisão cai | Sem etapa por fazer e sem nenhuma feita com o total montado, ficam só a máquina e os ajustes; histórico, "Ver treino", PDF e última vez só mostram as anilhas se alguma etapa feita usou o total | Claude, a confirmar |
+
 ## Passos
 - [ ] 1. API: formato, validação na publicação, cópias, rótulos do Over e o campo no pacote do aluno — commit: —
 - [ ] 2. Regras puras do app (`dominio/perfilDeResistencia`), cópias, PDF e tolerância no `formatoDoPacote` — commit: —
@@ -46,9 +51,11 @@ PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI ver
 
 30/12: os 7 pedidos do Saraiva (D13, D14, D16, D17, D19, D20 e a faixa da série com "Cada lado") aplicados sobre o lote 6. Sai em PR próprio, com CI inteira e revisão separada.
 
+31/12: Cluster e Rest-pause por ponto (D22 a D25), sem migration e sem commit. Verificado: 3 classes Java da execução (vermelho antes da correção), jest do que mudou e das telas do aluno e do treinador, e2e do aluno e do treinador relacionados e capturas em 390 e 1366, claro e escuro. Faltam o ok nas telas, a revisão independente e as suítes completas.
+
 ## O que as decisões de 29/12 deixam como está
 - Três pontos continuam fixos, sem botão de acrescentar (D11 a confirmar).
-- O aluno só lança por ponto em exercício da biblioteca, em kg e sem etapas: em placas, Cluster, Rest-pause e na prévia o pedido vai em texto.
+- O aluno só lança por ponto em exercício da biblioteca e em kg: em placas e na prévia o pedido vai em texto (Cluster e Rest-pause passaram a lançar em 31/12, D22).
 - O back-off sai ponto a ponto só quando a WS de hoje tem a mesma divisão; com "Mudar só nesta" diferente, vale a conta pelo total.
 - O histórico não traz o ponto que ficou sem peso, e o treinador sem a permissão de dado sensível vê só o total.
 - Recorde, ranking e volume usam os dois lados somados: dividir diferente não separa o recorde.
@@ -58,4 +65,7 @@ PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI ver
 
 ## O que ficou para trás
 - App de treinador desatualizado que abre e salva o plano apaga o campo (basta recarregar a página).
+- Cluster e Rest-pause por ponto (31/12): a API sobe antes do app ou junto, porque a anterior recusa a montagem nessas séries.
 - Quem usava a alavanca passa a gravar sem ela: os registros novos formam outro grupo de comparação (o recorde antigo continua no histórico).
+
+Revisão de 31/12: corrigida a reescrita de etapa feita no meio da série; linha só com a montagem não conta como registro no painel. Pendências baixas: (1) apagar e redigitar a carga da única etapa que usa o total perde a divisão (a série simples já é assim); (2) deixar um lado só na montagem mantém o total antigo nas etapas.
