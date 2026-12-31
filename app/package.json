@@ -97,7 +97,6 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "export:web": "expo export --platform web",
-    "gerar": "node ../scripts/guias/gerar-ajuda-do-assistente.mjs && node scripts/novidades/gerar.mjs && node ../scripts/guias/gerar.mjs",
     "e2e": "playwright test"
   },
   "private": true,
