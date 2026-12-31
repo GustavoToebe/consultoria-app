@@ -85,7 +85,8 @@ export function registroComPlacas<T extends DadosRegistro>(
   // Com anilhas por cima das placas, quem confere com `placas × peso` é a base, em kg.
   const dasPlacas = comExtra ? (dados.cargaExtra!.base.unidade === 'kg' ? dados.cargaExtra!.base.valor : null) : dados.carga;
   const emPlacas = dados.placas != null && !dados.etapas && !!dados.exercicioId && cargaDasPlacas(dados.placas, dados.pesoDaPlacaKg) === dasPlacas;
-  const montagem = dados.etapas ? null : montagemDaSerie(dados.montagem, { carga: dados.carga, semAnilhas: emPlacas || comExtra });
+  // Com etapas, quem confere a montagem com as cargas delas é `dominio/etapas.montagemDasEtapas`, que sabe quantas faltam.
+  const montagem = dados.etapas ? (dados.montagem ?? null) : montagemDaSerie(dados.montagem, { carga: dados.carga, semAnilhas: emPlacas || comExtra });
   return { ...dados, placas: emPlacas ? dados.placas! : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(dados.pesoDaPlacaKg) : null, cargaExtra: comExtra ? dados.cargaExtra! : null, montagem };
 }
 
@@ -1532,9 +1533,15 @@ export class RepositorioChaveValor implements RepositorioLocal {
   }
 
   apagarTudo(): Promise<void> {
-    return this.emFila(() => {
+    return this.emFila(async () => {
       this.encerrado = true;
-      return apagarChavesDoUsuario(this.kv, this.usuarioId);
+      try {
+        await apagarChavesDoUsuario(this.kv, this.usuarioId);
+      } catch (erro) {
+        // Não apagou: quem pediu continua na conta, então volta a gravar (nada se perde calado).
+        this.encerrado = false;
+        throw erro;
+      }
     });
   }
 

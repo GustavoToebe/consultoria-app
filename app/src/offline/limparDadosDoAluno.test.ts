@@ -2,6 +2,7 @@ import { cancelarLembretesAtualizacao } from '../aluno/atualizacao/lembretes';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { removerNotificacoesDoTreino } from '../aluno/treinoForaDoApp/notificacoes';
 import { apagarTodasAsMidiasLocais } from './arquivoDeMidia';
+import { esquecerFilaRetida, registrarFilaRetida } from './filasRetidas';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
 import type { RepositorioLocal } from './repositorioLocal';
 
@@ -12,7 +13,8 @@ jest.mock('../aluno/treinoForaDoApp/notificacoes', () => ({ removerNotificacoesD
 jest.mock('../aluno/atualizacao/fotos/fotosLocais', () => ({ apagarTodasAsFotosLocais: jest.fn(() => Promise.resolve()) }));
 jest.mock('../aluno/atualizacao/fotos/configuracaoSalva', () => ({ esquecerConfiguracaoDeFotos: jest.fn(() => Promise.resolve()) }));
 jest.mock('./arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn() }));
-jest.mock('./filasRetidas', () => ({ registrarFilaRetida: jest.fn(() => Promise.resolve()) }));
+jest.mock('./filasRetidas', () => ({ registrarFilaRetida: jest.fn(() => Promise.resolve()), esquecerFilaRetida: jest.fn(() => Promise.resolve()) }));
+jest.mock('./armazenamento', () => ({ asyncStorage: { chaves: async () => [], apagar: async () => undefined } }));
 jest.mock('./abrirRepositorio', () => ({ abrirRepositorio: jest.fn() }));
 
 function repositorioFalso() {
@@ -45,8 +47,22 @@ describe('limparDadosDoAluno', () => {
       throw new Error('sem acesso');
     });
     const outro = repositorioFalso();
-    await expect(limparDadosDoAluno('u1', 'excluida', outro as unknown as RepositorioLocal)).resolves.toBeUndefined();
+    await expect(limparDadosDoAluno('u1', 'excluida', outro as unknown as RepositorioLocal)).rejects.toThrow('sem acesso');
     expect(outro.apagarTudo).toHaveBeenCalledTimes(1);
+  });
+
+  it('conta excluída: o repositório sai por último, para uma falha antes não o deixar encerrado com a pessoa logada', async () => {
+    jest.mocked(esquecerFilaRetida).mockRejectedValueOnce(new Error('sem espaço'));
+    const repo = repositorioFalso();
+    await expect(limparDadosDoAluno('u1', 'excluida', repo as unknown as RepositorioLocal)).rejects.toThrow('sem espaço');
+    expect(repo.apagarTudo).not.toHaveBeenCalled();
+  });
+
+  it('conta excluída: repositório que não apaga volta à lista das filas retidas, para a varredura ainda o achar', async () => {
+    const repo = repositorioFalso();
+    repo.apagarTudo.mockRejectedValueOnce(new Error('banco preso'));
+    await expect(limparDadosDoAluno('u1', 'excluida', repo as unknown as RepositorioLocal)).rejects.toThrow('banco preso');
+    expect(registrarFilaRetida).toHaveBeenCalledWith('u1');
   });
 
   it('só termina depois de apagada a mídia (a web recarrega logo depois)', async () => {

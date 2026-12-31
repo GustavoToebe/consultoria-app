@@ -178,7 +178,7 @@ export function ContasDoFinanceiro({ podeAlterar, contas, acao, aoMudarAcao }: {
   return (
     <>
       {dados ? lista(dados) : contas.erro ? <MensagemErro texto={textoDoErro(contas.erro)} erro={contas.erro} tentarDeNovo={contas.recarregar} /> : <Esqueleto texto="Carregando as contas" />}
-      {acao === 'nova' || editando ? <FolhaDaConta key={editando?.id ?? 'nova'} conta={editando} aoMudar={recarregar} aoFechar={() => { aoMudarAcao(null); setEditando(null); }} /> : null}
+      {acao === 'nova' || editando ? <FolhaDaConta comAtalho key={editando?.id ?? 'nova'} conta={editando} aoMudar={recarregar} aoFechar={() => { aoMudarAcao(null); setEditando(null); }} /> : null}
       {acao === 'transferir' || transferencia ? (
         <FolhaDaTransferencia key={transferencia?.id ?? 'nova'} contas={dados?.contas} original={transferencia} aoMudar={recarregar} aoFechar={() => { aoMudarAcao(null); setTransferencia(null); }} />
       ) : null}

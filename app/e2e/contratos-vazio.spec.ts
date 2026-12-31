@@ -186,7 +186,7 @@ for (const [largura, altura] of LARGURAS) {
       'GET /inscricoes': { corpo: { itens: [], total: 0 } },
       ...API_DA_BIBLIOTECA,
     });
-    for (const [aba, frase, total] of [['exercicios', 'A imagem aparece no treino do aluno', 3], ['alimentos', 'Na dieta, kcal e macros seguem', 4]] as const) {
+    for (const [aba, frase, total] of [['exercicios', 'A imagem e o vídeo próprio aparecem no treino do aluno', 3], ['alimentos', 'Na dieta, kcal e macros seguem', 4]] as const) {
       await page.goto(`/treinador/biblioteca?aba=${aba}`);
       const lista = page.getByRole('list').filter({ hasText: frase });
       await expect(lista.getByRole('listitem')).toHaveCount(total);

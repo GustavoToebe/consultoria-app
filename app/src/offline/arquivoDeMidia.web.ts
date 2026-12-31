@@ -1,6 +1,7 @@
 import type { TipoDeMidia } from '../dominio/midiaDoTreino';
 import { ocupadoAte, registrarOcupacao } from '../plataforma/ocupado';
 import { asyncStorage } from './armazenamento';
+import { transacionar } from './bancoDoNavegador';
 import { DIAS_FILA_RETIDA } from './repositorioLocal';
 
 /**
@@ -34,35 +35,12 @@ registrarOcupacao(() => (soNaAba.size ? 'arquivo-so-na-memoria' : null));
 /** Quem já saiu nesta aba: um "Salvar" ainda em andamento não pode regravar depois da limpeza. */
 const encerrados = new Set<string>();
 
-/** Uma transação por operação, resolvida só quando ela fecha (a falta de espaço só aparece no abort). */
 function noDeposito<T>(modo: IDBTransactionMode, usar: (deposito: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
-  const operacao = transacionar(modo, usar);
+  const operacao = transacionar(BANCO, DEPOSITO, modo, usar);
   return modo === 'readwrite' ? ocupadoAte('gravando', operacao) : operacao;
 }
 
-async function transacionar<T>(modo: IDBTransactionMode, usar: (deposito: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
-  const banco = await new Promise<IDBDatabase>((ok, falha) => {
-    const pedido = indexedDB.open(BANCO, 1);
-    pedido.onupgradeneeded = () => void pedido.result.createObjectStore(DEPOSITO);
-    pedido.onsuccess = () => ok(pedido.result);
-    pedido.onerror = () => falha(pedido.error);
-    // Banco que não responde não pode prender o "Sair": quem chama já trata a falha.
-    setTimeout(() => falha(new Error('IndexedDB sem resposta')), 5000);
-  });
-  try {
-    return await new Promise<T | undefined>((ok, falha) => {
-      const transacao = banco.transaction(DEPOSITO, modo);
-      const pedido = usar(transacao.objectStore(DEPOSITO));
-      transacao.oncomplete = () => ok(pedido ? pedido.result : undefined);
-      transacao.onabort = () => falha(transacao.error);
-    });
-  } finally {
-    banco.close();
-  }
-}
-
-/** Falha é engolida: a próxima varredura tenta de novo. */
-const apagarOnde = (sai: (uri: string, guardada: Guardada) => boolean): Promise<void> =>
+const apagarOuFalhar = (sai: (uri: string, guardada: Guardada) => boolean): Promise<void> =>
   noDeposito('readwrite', (deposito) => {
     const pedido = deposito.openCursor();
     pedido.onsuccess = () => {
@@ -71,7 +49,10 @@ const apagarOnde = (sai: (uri: string, guardada: Guardada) => boolean): Promise<
       if (sai(String(cursor.key), cursor.value as Guardada)) cursor.delete();
       cursor.continue();
     };
-  }).then(() => undefined, () => undefined);
+  }).then(() => undefined);
+
+/** Falha é engolida: a próxima varredura tenta de novo. */
+const apagarOnde = (sai: (uri: string, guardada: Guardada) => boolean): Promise<void> => apagarOuFalhar(sai).catch(() => undefined);
 
 export async function guardarMidiaLocal(usuarioId: string, origemUri: string, _tipo: TipoDeMidia, arquivo?: Blob | null): Promise<string> {
   if (arquivo && (await midiaSoNaAba())) {
@@ -114,9 +95,16 @@ export function apagarMidiaLocal(uri: string): void {
 
 export async function apagarTodasAsMidiasLocais(usuarioId: string): Promise<void> {
   encerrados.add(usuarioId);
+  try {
+    // Sem IndexedDB nada foi ao disco. Rejeita quando não apaga: quem pediu o "Sair e apagar" não pode ouvir que apagou.
+    if (typeof indexedDB !== 'undefined') await apagarOuFalhar((_, guardada) => guardada.usuarioId === usuarioId);
+  } catch (erro) {
+    encerrados.delete(usuarioId);
+    throw erro;
+  }
+  // Só depois de apagado: falhando, a pessoa continua na conta com as fotos que a tela mostra.
   emMemoria.clear();
   soNaAba.clear();
-  await apagarOnde((_, guardada) => guardada.usuarioId === usuarioId);
 }
 
 /**

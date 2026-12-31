@@ -134,6 +134,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('dialog', { name: 'Categorias' }).getByRole('tab', { name: /^Retiradas/ })).toBeVisible();
       await foto(page, `categorias-${largura}-${tema}`);
       await page.keyboard.press('Escape');
+      // Fechar a folha volta o histórico depois de um instante: trocar de aba antes disso seria desfeito por essa volta.
+      await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
       await page.getByRole('radio', { name: 'Contas' }).click();
       await page.getByRole('button', { name: 'Nova conta' }).click();
       await expect(page.getByRole('dialog', { name: 'Nova conta' }).getByText('Como você reconhece esta conta no app.')).toBeVisible();

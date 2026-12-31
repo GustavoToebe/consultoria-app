@@ -12,7 +12,7 @@ jest.mock('../aluno/atualizacao/fotos/enviarFotoDoAparelho', () => ({ anexarFoto
 /** IndexedDB mínimo: um depósito, operações aplicadas ao fim da transação, abort quando "não há espaço". */
 function indexedDbFalso() {
   const dados = new Map<string, unknown>();
-  const estado = { cheio: false };
+  const estado = { cheio: false, preso: false };
   const transaction = () => {
     const ops: (() => void)[] = [];
     const transacao = { error: null as unknown, oncomplete: () => {}, onabort: () => {}, objectStore: () => deposito };
@@ -33,7 +33,15 @@ function indexedDbFalso() {
         const pedido = { result: null as unknown, onsuccess: () => {} };
         ops.push(() => {
           for (const [key, value] of [...dados]) {
-            pedido.result = { key, value, delete: () => dados.delete(key), continue: () => {} };
+            pedido.result = {
+              key,
+              value,
+              delete: () => {
+                if (estado.preso) throw new Error('UnknownError');
+                dados.delete(key);
+              },
+              continue: () => {},
+            };
             pedido.onsuccess();
           }
         });
@@ -147,6 +155,19 @@ describe('mídia do treino na web', () => {
     await semBanco.apagarTodasAsMidiasLocais('ana');
     expect(semBanco.midiaLocalDisponivel('blob:2')).toBe(false);
   });
+});
+
+it('IndexedDB que não apaga: rejeita (o "Sair e apagar" não diz que apagou) e volta a aceitar foto', async () => {
+  const pagina = carregarPagina();
+  await pagina.guardarMidiaLocal('ana', 'blob:a', 'FOTO', foto);
+  banco.estado.preso = true;
+  await expect(pagina.apagarTodasAsMidiasLocais('ana')).rejects.toThrow('UnknownError');
+  expect(pagina.midiaLocalDisponivel('blob:a')).toBe(true);
+  banco.estado.preso = false;
+  await pagina.guardarMidiaLocal('ana', 'blob:b', 'VIDEO', foto);
+  expect(banco.dados.size).toBe(2);
+  await pagina.apagarTodasAsMidiasLocais('ana');
+  expect(banco.dados.size).toBe(0);
 });
 
 it('dono com fila retida segue o prazo da fila; fila vencida leva a mídia mesmo recente', async () => {

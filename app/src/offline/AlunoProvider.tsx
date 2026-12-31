@@ -58,6 +58,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { abrirRepositorio } from './abrirRepositorio';
 import { fundirComServidor, registrosDoServidor, trocarPeriodo } from './execucoesDoServidor';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
+import { conciliarVideosGuardados } from './videosGuardados';
 import { chavesDoTreino, comContextoDoPlano, digitadas, ehDeAgora, registroDaPreenchida, type SerieDigitada } from '../dominio/preenchidas';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, referenciaDaChave, semRascunhosDaSerie, type MudancaDoRascunho, type RascunhoDaSerie, type ReferenciaDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import { apagarMidiaLocal, apagarTodasAsMidiasLocais, conciliarMidiasLocais, guardarMidiaLocal } from './arquivoDeMidia';
@@ -199,7 +200,7 @@ interface ValorAluno {
   pacote: PacoteSalvo | null;
   /** Mobilidade publicada vigente (última vista neste aparelho); nulo = o aluno não tem e a aba não aparece. */
   mobilidade: MobilidadeDoAluno | null;
-  /** Demonstração (fotos do catálogo e se há imagem própria) dos exercícios dos planos; a última vista neste aparelho. */
+  /** Demonstração (fotos do catálogo e se há imagem ou vídeo próprio) dos exercícios dos planos; a última vista neste aparelho. */
   demonstracoes: DemonstracaoDoAluno[];
   /** Ainda lendo o aparelho na abertura. */
   carregando: boolean;
@@ -373,6 +374,8 @@ interface ValorAluno {
   /** Aparelhos que o servidor recusou (o `motivo` diz por quê); "Tentar de novo" reenvia. */
   falhasDeAparelhos: AparelhoLocal[];
   sincronizarAgora: () => Promise<void>;
+  /** Antes do "Sair": manda séries e o resto da fila, depois as fotos e os vídeos, e só então termina. */
+  enviarAntesDeSair: () => Promise<void>;
   tentarDeNovo: () => Promise<void>;
   /** Baixa o plano de novo, se o último download não for de agora. */
   atualizarPlano: () => Promise<void>;
@@ -683,10 +686,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       const nova = await meu(() => demonstracoesDoAluno());
       await repositorio.salvarDemonstracoes(nova);
       setDemonstracoes(nova);
+      // Vídeo trocado, removido ou fora do plano: a cópia sai do aparelho.
+      void conciliarVideosGuardados(usuarioId, nova.flatMap((d) => (d.videoProprio ? [d.videoProprio.videoId] : [])));
     } catch {
       // Mantém a última lista.
     }
-  }, [repositorio, meu]);
+  }, [repositorio, meu, usuarioId]);
 
   // Itens de mobilidade que o servidor já tem (60 dias para trás e para frente, a janela que ele aceita): só leitura.
   // Sem conexão ou erro, a tela segue com o que está no aparelho.
@@ -1579,6 +1584,13 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio],
   );
 
+  // Duas voltas: um ciclo já em andamento pode ter começado antes do último registro.
+  const enviarAntesDeSair = useCallback(async () => {
+    await sincronizar();
+    await sincronizar();
+    await enviarMidias();
+  }, [sincronizar, enviarMidias]);
+
   const tentarDeNovo = useCallback(async () => {
     // Sem nada para enviar, só a chamada leve diz se a internet voltou.
     void conferirConexao();
@@ -1676,10 +1688,11 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       resolverConflitoDoAparelho,
       falhasDeAparelhos: aparelhos.filter((a) => a.situacao === 'FALHOU'),
       sincronizarAgora: sincronizar,
+      enviarAntesDeSair,
       tentarDeNovo,
       atualizarPlano,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano, enviarAntesDeSair]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

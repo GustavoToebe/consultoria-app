@@ -519,6 +519,13 @@ public class LimiteTentativas {
         return estado.tentativas() <= limite;
     }
 
+    /** Vídeo do exercício: {@code limite} envios por consultoria em 24 h, nas mesmas regras de {@link #capaDaComunidadeCabe}. */
+    public boolean videoDeExercicioCabe(java.util.UUID consultoriaId, int limite) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("video-exercicio", consultoriaId.toString()), agora, 86_400_000L);
+        return estado.tentativas() <= limite;
+    }
+
     /**
      * Foto de item da vitrine: {@code limite} envios por consultoria em 24 h, sem lançar (quem chama responde 422
      * {@code FOTOS_LIMITE_DIARIO}). Contador próprio (não gasta o das capas da comunidade), janela fixa e atômico no banco, como o

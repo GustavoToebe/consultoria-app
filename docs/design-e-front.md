@@ -774,7 +774,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
 - **Responsivo:** no PC, prévia e configurações podem ficar lado a lado quando a prévia é alta (Stories); no celular, em
   coluna, com a prévia limitada à altura da janela.
 - **Imagem do aluno (31/12; `aluno/cartao/CompartilharComEstilo`):** ordem Estilo (miniaturas que correm para o lado, `FaixaDeEstilos`) · Fundo · O que
-  mostrar · Formato · foto · ações. As cores, fontes e texturas dos seis estilos valem só dentro da imagem exportada, nunca na tela em volta.
+  mostrar · Formato · foto (nos seis com arte, só com "Minha foto" já na imagem) · ações. As cores, fontes e texturas dos seis estilos valem só dentro da imagem exportada, nunca na tela em volta.
   Com foto, texto e emblema ficam embaixo ou na moldura: o emblema nunca vai no centro da foto. Letra que o estilo não consegue
   escrever numa linha encolhe ou quebra (`dominio/letreiro`), nunca é cortada.
 - **Conferência visual:** a prévia não corta nem estica; o botão de exportar está visível sem rolar; configurações e

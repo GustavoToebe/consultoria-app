@@ -1,4 +1,4 @@
-import { avisoAoSairComPendencias, descreverNaoEnviados, diasDeAguaNaoEnviados, diasDeMobilidadeNaoEnviados, midiasNaoEnviadas, naoEnviadosDoAparelho, notasNaoEnviadas, treinosNaoEnviados } from './treinosNaoEnviados';
+import { avisoAoSairComPendencias, descreverNaoEnviados, diasDeAguaNaoEnviados, diasDeMobilidadeNaoEnviados, midiasNaoEnviadas, naoEnviadosDoAparelho, notasNaoEnviadas, treinosNaoEnviados, perdaAoApagar } from './treinosNaoEnviados';
 
 const r = (situacao: 'LOCAL' | 'ENVIADO' | 'FALHOU', data: string, sessaoUid: string) => ({ situacao, data, sessaoUid });
 
@@ -191,4 +191,17 @@ describe('cronômetro do cardio em andamento', () => {
   it('sem cronômetro, nada muda', () => {
     expect(avisoAoSairComPendencias(...naoEnviadosDoAparelho({ ...vazia, cardioEmAndamento: null }))).toBeNull();
   });
+});
+
+it('perdaAoApagar diz o que se perde, no singular e no plural, e nada quando não há o que enviar', () => {
+  expect(perdaAoApagar(1, 0, 0, { fotos: 1 })).toBe('1 treino e 1 foto não serão enviados.');
+  expect(perdaAoApagar(1)).toBe('1 treino não será enviado.');
+  expect(perdaAoApagar(2)).toBe('2 treinos não serão enviados.');
+  expect(perdaAoApagar(0, 0, 0, { fotos: 1 })).toBe('1 foto não será enviada.');
+  expect(perdaAoApagar(0, 0, 0, { fotos: 2 })).toBe('2 fotos não serão enviadas.');
+  expect(perdaAoApagar(0, 1)).toBe('Mobilidade de 1 dia não será enviada.');
+  expect(perdaAoApagar(0, 0, 0, { digitados: 1 })).toBe('Você perde um treino digitado e ainda não salvo.');
+  expect(perdaAoApagar(1, 0, 0, { digitados: 2, cardioEmAndamento: true })).toBe('1 treino não será enviado. Você também perde 2 treinos digitados e ainda não salvos. O cardio em andamento também é apagado.');
+  expect(perdaAoApagar(0)).toBeNull();
+  expect(perdaAoApagar(0, 0, 0, { cardioEmAndamento: true })).toBeNull();
 });

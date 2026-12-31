@@ -7,7 +7,7 @@ import * as rotas from '../api/rotas';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import type { MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { abrirRepositorio } from '../offline/abrirRepositorio';
-import { apagarTodasAsMidiasLocais } from '../offline/arquivoDeMidia';
+import { apagarTodasAsMidiasLocais, conciliarMidiasLocais } from '../offline/arquivoDeMidia';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
@@ -45,6 +45,7 @@ jest.mock('../api/cliente', () => ({
 jest.mock('../api/rotas', () => ({
   eu: jest.fn(async () => ({ usuario: mockLogin.usuario, marca: { nome: 'Marca Fictícia' }, aluno: { acessoDesativadoMotivo: 'ATRASO' } })),
   sairDaApi: jest.fn(async () => undefined),
+  sairDoSuporte: jest.fn(async () => undefined),
   excluirMinhaConta: jest.fn(async () => undefined),
   entrar: jest.fn(),
 }));
@@ -62,7 +63,11 @@ jest.mock('../aluno/compromissos/lembretes', () => ({ encerrarLembretesDeComprom
 jest.mock('../aluno/treinoForaDoApp/notificacoes', () => ({ removerNotificacoesDoTreino: jest.fn(async () => undefined) }));
 jest.mock('../aluno/atualizacao/fotos/fotosLocais', () => ({ apagarTodasAsFotosLocais: jest.fn(async () => undefined) }));
 jest.mock('../aluno/atualizacao/fotos/configuracaoSalva', () => ({ esquecerConfiguracaoDeFotos: jest.fn(async () => undefined) }));
-jest.mock('../offline/arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn(), apagarMidiasVencidas: jest.fn() }));
+jest.mock('../offline/arquivoDeMidia', () => ({
+  apagarTodasAsMidiasLocais: jest.fn(),
+  apagarMidiasVencidas: jest.fn(),
+  conciliarMidiasLocais: jest.fn(async () => undefined),
+}));
 jest.mock('../offline/arquivosTemporarios', () => ({ apagarArquivosTemporarios: jest.fn() }));
 jest.mock('../aluno/push/pushNativo', () => ({}));
 jest.mock('../treinador/push/pushDoTreinador', () => ({ removerPushDoTreinadorAoSair: jest.fn(async () => undefined) }));
@@ -231,6 +236,123 @@ it('"Excluir minha conta" com a resposta lenta não mexe em quem entrou depois, 
   expect(limparSessaoLocal).not.toHaveBeenCalled();
   expect(sessao().usuario?.id).toBe('aluno-2');
   expect(await chaves()).toEqual([]);
+});
+
+it('"Sair e apagar" não deixa nada do aluno: nem fila, nem preferência, nem a marca de retida', async () => {
+  jest.mocked(apagarTodasAsMidiasLocais).mockClear();
+  comProvedor()();
+  await AsyncStorage.setItem(`${CHAVE}preferencias`, '{}');
+  await Renderer.act(async () => sessao().sair({ apagar: true }));
+  expect(sessao().situacao).toBe('anonimo');
+  expect((await AsyncStorage.getAllKeys()).filter((c) => c.includes('aluno-1'))).toEqual([]);
+  expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBeNull();
+  expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('aluno-1');
+});
+
+it('"Sair e apagar" que não consegue apagar a foto rejeita: a sessão continua e a fila fica', async () => {
+  comProvedor()();
+  jest.mocked(apagarTodasAsMidiasLocais).mockRejectedValueOnce(new Error('preso'));
+  jest.mocked(limparSessaoLocal).mockClear();
+  await Renderer.act(async () => {
+    await expect(sessao().sair({ apagar: true })).rejects.toThrow('preso');
+  });
+  expect(sessao().situacao).toBe('autenticado');
+  expect(limparSessaoLocal).not.toHaveBeenCalled();
+  expect(await AsyncStorage.getItem(`${CHAVE}registros`)).not.toBeNull();
+});
+
+it('a sessão recusada no meio do "Sair e apagar" não deixa a fila para trás', async () => {
+  jest.mocked(apagarTodasAsMidiasLocais).mockImplementationOnce(async () => {
+    recusar();
+    await respirar();
+  });
+  await Renderer.act(async () => sessao().sair({ apagar: true }));
+  expect(await chaves()).toEqual([]);
+  expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBeNull();
+});
+
+it('"Sair e apagar" que falha depois da mídia libera de novo a gravação de foto e a pessoa continua na conta', async () => {
+  sessao().aoSair(async () => {
+    throw new Error('preso');
+  }, true);
+  await Renderer.act(async () => {
+    await expect(sessao().sair({ apagar: true })).rejects.toThrow('preso');
+  });
+  expect(conciliarMidiasLocais).toHaveBeenCalledWith('aluno-1', expect.any(Function));
+  expect(sessao().situacao).toBe('autenticado');
+});
+
+it('na web, outra aba saiu (o perfil salvo sumiu): esta encerra e não fica nada do aluno', async () => {
+  const web = jest.replaceProperty(Platform, 'OS', 'web');
+  const ouvintes = new Map<string, (e: unknown) => void>();
+  const antes = { addEventListener: window.addEventListener, removeEventListener: window.removeEventListener };
+  Object.assign(window, {
+    addEventListener: (nome: string, ouvinte: (e: unknown) => void) => ouvintes.set(nome, ouvinte),
+    removeEventListener: (nome: string) => ouvintes.delete(nome),
+  });
+  let daAba!: ReturnType<typeof useSessao>;
+  function Aba() {
+    daAba = useSessao();
+    return null;
+  }
+  let outra!: import('react-test-renderer').ReactTestRenderer;
+  await Renderer.act(async () => {
+    outra = Renderer.create(<SessaoProvider><Aba /></SessaoProvider>);
+    await respirar();
+  });
+  // A outra aba apagou tudo e esta regravou o plano.
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem(`${CHAVE}pacote`, '{"ficticio":true}');
+  const avisar = async (key: string, newValue: string | null) =>
+    Renderer.act(async () => {
+      ouvintes.get('storage')?.({ key, newValue });
+      await respirar();
+    });
+
+  await avisar('treinos:perfil', '{}');
+  await avisar('outra-chave', null);
+  expect(daAba.situacao).toBe('autenticado');
+
+  await avisar('treinos:perfil', null);
+  expect(daAba.situacao).toBe('anonimo');
+  expect(await chaves()).toEqual([]);
+  expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBeNull();
+
+  await Renderer.act(async () => outra.unmount());
+  Object.assign(window, antes);
+  web.restore();
+});
+
+it('a recusa de uma conta não remove o perfil salvo de quem entrou em outra aba', async () => {
+  const outro = JSON.stringify({ usuario: { id: 'aluno-2', papel: 'ALUNO' } });
+  await AsyncStorage.setItem('treinos:perfil', outro);
+  await Renderer.act(async () => {
+    recusar();
+    await respirar();
+  });
+  expect(sessao().situacao).toBe('anonimo');
+  expect(await AsyncStorage.getItem('treinos:perfil')).toBe(outro);
+});
+
+it('encerrar o suporte da Central não remove o perfil salvo de quem usa o navegador, nem com o mesmo id', async () => {
+  const salvo = await AsyncStorage.getItem('treinos:perfil');
+  jest.mocked(rotas.eu).mockResolvedValueOnce({ usuario: mockLogin.usuario, marca: { nome: 'Marca Fictícia' }, suporte: { operador: 'Operador Fictício' } } as never);
+  let doSuporte!: ReturnType<typeof useSessao>;
+  function Aba() {
+    doSuporte = useSessao();
+    return null;
+  }
+  let outra!: import('react-test-renderer').ReactTestRenderer;
+  await Renderer.act(async () => {
+    outra = Renderer.create(<SessaoProvider><Aba /></SessaoProvider>);
+    await respirar();
+  });
+  expect(doSuporte.suporte).not.toBeNull();
+  await Renderer.act(async () => doSuporte.sair());
+  expect(doSuporte.situacao).toBe('anonimo');
+  expect(salvo).not.toBeNull();
+  expect(await AsyncStorage.getItem('treinos:perfil')).toBe(salvo);
+  await Renderer.act(async () => outra.unmount());
 });
 
 describe('treinador na tela de bloqueio, sem o `LembretesDoTreinador` montado', () => {

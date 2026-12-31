@@ -88,6 +88,8 @@ public class FotosManutencao {
                 ChaveDeFoto.deComprovanteTodas(objeto.consultoriaId(), objeto.fotoId()).forEach(bucket::apagar);
                 // O vídeo de tentativa de campeonato (VideoCurto): nome sorteado no servidor.
                 bucket.apagar(ChaveDeFoto.deCampeonato(objeto.consultoriaId(), objeto.fotoId()));
+                // O vídeo do exercício e o envio dele: ids sorteados no servidor.
+                bucket.apagar(ChaveDeFoto.deExercicio(objeto.consultoriaId(), objeto.fotoId()));
                 transacao.executeWithoutResult(s -> remocoes.concluir(objeto));
                 apagados++;
             } catch (RuntimeException e) {

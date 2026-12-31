@@ -1445,8 +1445,20 @@ export class RepositorioSqlite implements RepositorioLocal {
   apagarTudo(): Promise<void> {
     const executar = async () => {
       this.encerrado = true;
+      let falha: { erro: unknown } | null = null;
+      // Esvazia antes: apagar o arquivo falha calado (outra conexão aberta no mesmo banco, `bancoExpo.apagar`).
+      try {
+        await this.esvaziar((await this.abrir()).banco);
+      } catch (erro) {
+        falha = { erro };
+      }
       await this.fecharConexao();
       await this.fabrica.apagar(this.nome);
+      if (falha) {
+        // Não apagou: quem pediu continua na conta, então volta a gravar.
+        this.encerrado = false;
+        throw falha.erro;
+      }
     };
     const resultado = this.fila.then(executar, executar);
     this.fila = resultado.catch(() => undefined);
@@ -1463,6 +1475,22 @@ export class RepositorioSqlite implements RepositorioLocal {
     await t.rodar('delete from carga_trabalho');
     // O início do treino é só do aparelho e não é fila: sai com o resto dos dados da pessoa.
     await t.rodar('delete from inicio_do_treino');
+  }
+
+  /** Todas as tabelas vazias, com as páginas zeradas (`secure_delete`). */
+  private async esvaziar(banco: BancoSql): Promise<void> {
+    await banco.transacao(async (t) => {
+      await this.apagarDadosDaPessoa(t);
+      await t.rodar('delete from registro');
+      await t.rodar('delete from registro_mobilidade');
+      await t.rodar('delete from sessao_concluida');
+      await t.rodar('delete from agua_do_dia');
+      await t.rodar('delete from marcacao_da_dieta');
+      await t.rodar('delete from registro_cardio');
+      await t.rodar('delete from nota_de_exercicio');
+      await t.rodar('delete from midia_pendente');
+    });
+    await banco.executar('vacuum').catch(() => undefined);
   }
 
   reterSoAFila(): Promise<number> {
@@ -1530,18 +1558,7 @@ export class RepositorioSqlite implements RepositorioLocal {
       if (!filaRetidaVenceu(marca.desde, this.agora())) return 'retida';
       // Esvazia as tabelas em vez de apagar o arquivo: outra conexão (a varredura do aparelho e o provider do mesmo
       // usuário podem abrir o banco juntos) faria a exclusão do arquivo falhar sem aviso e a fila vencida seria enviada.
-      await banco.transacao(async (t) => {
-        await this.apagarDadosDaPessoa(t);
-        await t.rodar('delete from registro');
-        await t.rodar('delete from registro_mobilidade');
-        await t.rodar('delete from sessao_concluida');
-        await t.rodar('delete from agua_do_dia');
-        await t.rodar('delete from marcacao_da_dieta');
-        await t.rodar('delete from registro_cardio');
-        await t.rodar('delete from nota_de_exercicio');
-        await t.rodar('delete from midia_pendente');
-      });
-      await banco.executar('vacuum').catch(() => undefined);
+      await this.esvaziar(banco);
       return 'vencida';
     };
     const resultado = this.fila.then(executar, executar);

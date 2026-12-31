@@ -33,6 +33,7 @@ import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, LARGURA_FORMULARIO, RAIO } from '../tema/tokens';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { Botao } from '../ui/Botao';
+import { demonstracaoDe } from '../dominio/demonstracaoExercicio';
 import { DemonstracaoDoExercicio } from '../ui/DemonstracaoDoExercicio';
 import { Folha } from '../ui/Folha';
 import { PrincipalComApoio } from '../ui/PrincipalComApoio';
@@ -45,6 +46,7 @@ import { exercicioPodeEmPlacas } from './exercicioEmPlacas';
 import { CartaoSerieComEtapas } from './CartaoSerieComEtapas';
 import { colunasDoExercicio, TOPO_DA_COLUNA_DO_EXERCICIO } from './exercicio/colunasDoExercicio';
 import { useVideoNaFolha } from './exercicio/useVideoNaFolha';
+import { VideoProprioDoExercicio, type VideoParaVer } from './exercicio/VideoProprioDoExercicio';
 import { VideoDoExercicio } from './exercicio/VideoDoExercicio';
 import { BlocoDeCardio } from './cardio/BlocoDeCardio';
 import { CartaoSerieDeCardio } from './CartaoSerieDeCardio';
@@ -114,6 +116,8 @@ interface Props {
   chaveDaExecucao: (serieUid: string) => string;
   /** Imagem ou GIF do exercício (própria ou do catálogo), dentro do "Como fazer"; nulo = nada para mostrar. */
   demonstracao?: DemonstracaoDoAluno | null;
+  /** Vídeo que a equipe enviou: vale antes do link do plano, e o botão aparece mesmo sem link. Também na prévia (`buscar` é de quem monta). */
+  videoProprio?: VideoParaVer | null;
   /**
    * O descanso por série vale (padrão). Falso nos membros de superset, tri-set, giant set, circuito e
    * agonista-antagonista: o descanso é o do grupo, depois da volta, e não aparece na série.
@@ -252,7 +256,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       aparelho: id ? { exercicioId: id, data: p.data } : null,
     };
   };
-  // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; nas etapas
+  // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; em placas
   // e na prévia o pedido vai em texto.
   const semPontos = p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma';
   // A máquina da última vez, com o nome de agora; sem nenhuma, a primeira do exercício.
@@ -266,7 +270,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const pelaCarga = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
     ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
   });
-  const porPonto = e.series.map((s, i) => (semPontos || etapasDaSerie(s) || !perfilDaSerie(e, s)?.divisao?.length ? null : pesoPorPontoDaSerie({
+  const porPonto = e.series.map((s, i) => (semPontos || !perfilDaSerie(e, s)?.divisao?.length ? null : pesoPorPontoDaSerie({
     exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia,
     cargaDeHoje: temCargaManual ? (baseNaCaixa ?? base) : null, sugestaoKg: pelaCarga[i]!.sugestao, maquina: maquinaDosPontos(i),
   })));
@@ -302,9 +306,12 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
   const video = videoValido(e.videoUrl);
   const videoNaFolha = useVideoNaFolha(video ? e.videoUrl : null, 'Vídeo', e.nome);
+  const [videoProprioAberto, setVideoProprioAberto] = useState(false);
+  const abrirVideo = p.videoProprio ? () => setVideoProprioAberto(true) : video ? videoNaFolha.abrir : null;
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];
   // A observação do treinador não mora aqui (30/12): atrás do "Guia" ninguém a via; vai no recado, antes das séries (o cardio também).
-  const temComoFazer = comoFazer.length > 0 || !!p.demonstracao;
+  // Só com vídeo próprio a demonstração não tem imagem: o Guia não abre vazio.
+  const temComoFazer = comoFazer.length > 0 || !!demonstracaoDe(p.demonstracao);
   const anterior = (i: number) => (ultima ? textoDoAnterior(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(e.series[i]), unidade) : null);
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
   // Recorde = bater a WS anterior (`recordeDaWs`), só com o exercício inteiro feito.
@@ -313,7 +320,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const pintadoDoRecorde = superficiePintada(cores.atencao, cores.superficie, variante, cores);
 
   const acoes: { chave: string; peca: ReactNode }[] = [];
-  if (video) acoes.push({ chave: 'video', peca: <Botao rotulo="Vídeo" Icone={Play} rotuloAcessivel={`Vídeo de ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={videoNaFolha.abrir} /> });
+  if (abrirVideo) acoes.push({ chave: 'video', peca: <Botao rotulo="Vídeo" Icone={Play} rotuloAcessivel={`Vídeo de ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={abrirVideo} /> });
   if (temComoFazer) acoes.push({ chave: 'como', peca: <Botao rotulo="Guia" Icone={BookOpen} rotuloAcessivel={`Como fazer ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={() => abrirComoFazer(true)} /> });
   if (p.acaoDescanso) acoes.push({ chave: 'descanso', peca: p.acaoDescanso });
   // Na prévia, a Nota aparece onde o aluno a tem: só com "Concluir treino" ligado (é quando a tela dele recebe `nota`).
@@ -423,7 +430,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         data={p.data}
         semCarga={semCarga || cargaIlegivel(c.serie)}
         cargaIlegivel={cargaIlegivel(c.serie)}
-        pedido={pedidoParaOAluno(perfilDaSerie(e, c.serie))}
+        perfil={perfilDaSerie(e, c.serie)}
+        pontos={porPonto[i] ? { ...cargaEAjustesDaSerie(i), porPonto: porPonto[i], exercicio: e.nome } : null}
         metodologia={p.config.metodologia}
         tipoTrabalho={p.config.tipoTrabalho}
         arredondamentoKg={p.config.arredondamentoKg}
@@ -573,7 +581,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
                 {painelDaNota}
               </View>
             )) : null}
-            {video && e.videoUrl ? secao('Vídeo', <VideoDoExercicio videoUrl={e.videoUrl} nome={e.nome} aoAbrirFora={videoNaFolha.abrirFora} />) : null}
+            {p.videoProprio ? secao('Vídeo', <VideoProprioDoExercicio key={p.videoProprio.videoId} video={p.videoProprio} />)
+              : video && e.videoUrl ? secao('Vídeo', <VideoDoExercicio videoUrl={e.videoUrl} nome={e.nome} aoAbrirFora={videoNaFolha.abrirFora} />) : null}
             {temComoFazer ? secao('Como fazer', conteudoDoComoFazer) : null}
           </>
         }
@@ -602,7 +611,11 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         </View>
       ) : null}
       {painelDaNota}
-      {videoNaFolha.folha}
+      {p.videoProprio ? (
+        <Folha visivel={videoProprioAberto} titulo="Vídeo" subtitulo={e.nome} aoFechar={() => setVideoProprioAberto(false)}>
+          <VideoProprioDoExercicio video={p.videoProprio} jaAberto />
+        </Folha>
+      ) : videoNaFolha.folha}
       <Folha visivel={comoFazerAberto} titulo="Como fazer" aoFechar={() => abrirComoFazer(false)}>
         {conteudoDoComoFazer}
       </Folha>

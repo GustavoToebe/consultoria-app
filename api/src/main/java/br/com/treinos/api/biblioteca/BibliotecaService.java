@@ -12,6 +12,7 @@ import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExerciciosPagina;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.FatoresDoAlimento;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ImportacaoResultado;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.MedidasDoCatalogoRequest;
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.VideoProprio;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
@@ -89,12 +90,13 @@ public class BibliotecaService {
     private final ConsultoriaRepository consultorias;
     private final VideoUrls videoUrls;
     private final ExercicioImagemRepository imagensProprias;
+    private final ExercicioVideoRepository videos;
     private final JsonMapper json;
 
     public BibliotecaService(ExercicioRepository exercicios, AlimentoRepository alimentos,
                              CatalogoExercicioRepository catalogoExercicios,
                              CatalogoAlimentoRepository catalogoAlimentos, VideoUrls videoUrls,
-                             ExercicioImagemRepository imagensProprias, JsonMapper json,
+                             ExercicioImagemRepository imagensProprias, ExercicioVideoRepository videos, JsonMapper json,
                              MedidasDoCatalogoRepository medidasDoCatalogo, ConsultoriaRepository consultorias) {
         this.exercicios = exercicios;
         this.alimentos = alimentos;
@@ -104,6 +106,7 @@ public class BibliotecaService {
         this.consultorias = consultorias;
         this.videoUrls = videoUrls;
         this.imagensProprias = imagensProprias;
+        this.videos = videos;
         this.json = json;
     }
 
@@ -158,7 +161,7 @@ public class BibliotecaService {
      * filtro de antes; o filtro de grupo é por igualdade (OU entre os escolhidos); {@code grupos} traz todos os da
      * consultoria, sem aplicar o próprio filtro, para o seletor não encolher; {@code modalidades} idem, na ordem do enum.
      * {@code video} e {@code imagem} (nulo = não filtra; true = só com, false = só sem; imagem = própria ou foto do
-     * catálogo) e {@code modalidade} (OU; fora do enum = 400 {@code FILTRO_INVALIDO}) valem antes de paginar.
+     * catálogo; vídeo = link ou vídeo próprio) e {@code modalidade} (OU; fora do enum = 400 {@code FILTRO_INVALIDO}) valem antes de paginar.
      * shortcut: filtra em memória sobre os ativos da consultoria (centenas), sem coluna de busca; indexar se passar de milhares.
      */
     @Transactional(readOnly = true)
@@ -176,13 +179,14 @@ public class BibliotecaService {
                 .filter(Objects::nonNull).distinct().sorted(ordem).toList();
         List<Exercicio.Modalidade> todasAsModalidades = ativos.stream().map(Exercicio::getModalidade).distinct().sorted().toList();
         String procurado = termo;
-        // As duas consultas de imagem rodam sobre todos os ativos só quando o filtro de imagem está ligado.
-        Midias midias = imagem == null ? null : midiasDe(ativos);
+        // As consultas de mídia rodam sobre todos os ativos só quando o filtro de vídeo ou de imagem está ligado.
+        Midias midias = imagem == null && video == null ? null : midiasDe(ativos);
         List<Exercicio> casaram = ativos.stream()
                 .filter(e -> filtro.isEmpty() || filtro.contains(Objects.toString(Buscas.opcional(e.getGrupoMuscular()), "")))
                 .filter(e -> modalidades.isEmpty() || modalidades.contains(e.getModalidade()))
-                .filter(e -> video == null || video == (Buscas.opcional(e.getVideoUrl()) != null))
-                .filter(e -> midias == null || imagem == midias.temImagem(e))
+                .filter(e -> video == null || video == (Buscas.opcional(e.getVideoUrl()) != null
+                        || midias.videos().containsKey(e.getId())))
+                .filter(e -> imagem == null || imagem == midias.temImagem(e))
                 .filter(e -> ExpansorTermosExercicio.casou(e, procurado))
                 .toList();
         int tam = tamanho == null ? TAMANHO_DA_PAGINA : Math.max(1, Math.min(tamanho, LIMITE_MAXIMO));
@@ -192,8 +196,8 @@ public class BibliotecaService {
                 todasAsModalidades.stream().map(Enum::name).toList());
     }
 
-    /** Fotos do catálogo de origem e marcas da imagem própria de uma lista, em duas consultas (sem uma por exercício). */
-    private record Midias(Map<UUID, List<String>> fotos, Map<UUID, Instant> proprias) {
+    /** Fotos do catálogo de origem, imagem própria e vídeo próprio de uma lista, em três consultas (sem uma por exercício). */
+    private record Midias(Map<UUID, List<String>> fotos, Map<UUID, Instant> proprias, Map<UUID, VideoProprio> videos) {
         /** Imagem própria ou foto do catálogo: o que a miniatura da lista mostra. */
         boolean temImagem(Exercicio e) {
             List<String> doCatalogo = e.getCatalogoId() == null ? null : fotos.get(e.getCatalogoId());
@@ -215,13 +219,16 @@ public class BibliotecaService {
             catalogoExercicios.findAllById(deCatalogo).forEach(c -> fotos.put(c.getId(), c.getImagens()));
         }
         Map<UUID, Instant> proprias = new HashMap<>();
+        Map<UUID, VideoProprio> comVideo = new HashMap<>();
         if (!todos.isEmpty()) {
             imagensProprias.marcas(todos).forEach(m -> proprias.put(m.exercicioId(), m.atualizadaEm()));
+            videos.prontos(todos).forEach(v -> comVideo.put(v.getExercicioId(),
+                    new VideoProprio(v.getId(), v.getTamanho(), v.getDuracaoSegundos(), v.getCriadoEm())));
         }
-        return new Midias(fotos, proprias);
+        return new Midias(fotos, proprias, comVideo);
     }
 
-    /** Resposta dos exercícios com as fotos do catálogo de origem e a marca da imagem própria. */
+    /** Resposta dos exercícios com as fotos do catálogo de origem, a marca da imagem própria e o vídeo próprio. */
     List<ExercicioResponse> responder(List<Exercicio> lista) {
         return lista.isEmpty() ? List.of() : responder(lista, midiasDe(lista));
     }
@@ -234,7 +241,7 @@ public class BibliotecaService {
         Map<UUID, Instant> proprias = midias.proprias();
         return lista.stream().map(e -> ExercicioResponse.de(e,
                 e.getCatalogoId() == null ? List.of() : fotos.getOrDefault(e.getCatalogoId(), List.of()),
-                proprias.get(e.getId()))).toList();
+                proprias.get(e.getId()), midias.videos().get(e.getId()))).toList();
     }
 
     ExercicioResponse responder(Exercicio e) {
