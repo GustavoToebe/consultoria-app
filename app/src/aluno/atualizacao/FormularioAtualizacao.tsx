@@ -3,6 +3,7 @@ import { Asterisk, Bell, CalendarRange, Save } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ErroApi } from '../../api/cliente';
+import { doMesmoDono } from '../../api/dono';
 import { atualizacaoAluno, avisarAtrasoAtualizacao, enviarAtualizacao, marcarFeedbackVisto } from '../../api/rotas';
 import type { Atualizacao, RespostaAtualizacao, RespostasAtualizacao } from '../../api/tipos';
 import { limitesNovaDataAtraso, novaDataAtrasoValida, podeResponderAtualizacao, SELO_ENVIADA_DO_ALUNO, statusAtualizacao } from '../../dominio/atualizacao';
@@ -129,17 +130,20 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
     if(Object.keys(encontrados).length){mostrarErros(encontrados);return;}
     if(!online){setNaoEnviada({motivo:'SEM_INTERNET'});return;}
     setOcupado(true);
+    const versao=atual.questionarioVersaoId;
+    // As fotos e o envio são de quem tocou em Enviar, mesmo que a conta mude no meio.
+    const meu=doMesmoDono();
     let saiu=false;
     try {
       // Treinos ainda no aparelho sobem antes: os dias treinados que o servidor aceita são os que ele já tem. Falhou ou
       // demorou, envia assim mesmo (o servidor aponta o dia no campo).
       if(pendentes>0) await Promise.race([sincronizarAgora().catch(()=>undefined),new Promise(pronto=>setTimeout(pronto,ESPERA_DOS_TREINOS_MS))]);
       // As fotos do aparelho sobem agora (uma a uma) e viram ids nas respostas; falhou uma, o resto fica salvo para tentar de novo.
-      const completas=fotos.habilitado===true ? await fotos.subirLocais() : ultimo.current.respostas;
+      const completas=fotos.habilitado===true ? await fotos.subirLocais(meu) : ultimo.current.respostas;
       // Resposta de pergunta escondida por condição não vai (o servidor também a descartaria).
       const prontas=respostasParaEnviar(atual.modelo,completas,fotos.habilitado===true);
       saiu=true;
-      const resultado=await enviarAtualizacao(atual,atual.questionarioVersaoId,prontas);
+      const resultado=await meu(()=>enviarAtualizacao(atual,versao,prontas));
       // O treinador já recebeu: falha ao arrumar o aparelho não pode virar "não foi enviada".
       await atualizarAtualizacao(resultado).catch(()=>undefined);
       await repositorio.apagarRascunhoAtualizacao(chaveDoRascunhoDaAtualizacao(atual)??atual.pastaId).catch(()=>undefined);

@@ -2,6 +2,13 @@ import { DIAS_FILA_RETIDA } from './repositorioLocal';
 
 type Modulo = typeof import('./arquivoDeMidia.web');
 
+const mockKv = new Map<string, string>();
+jest.mock('./armazenamento', () => ({ asyncStorage: { ler: async (c: string) => mockKv.get(c) ?? null } }));
+jest.mock('./arquivoDeMidia', () => jest.requireActual('./arquivoDeMidia.web'));
+const mockEnviarFoto = jest.fn(async (..._a: unknown[]) => ({}));
+jest.mock('../api/rotas', () => ({ enviarFotoDaSessao: (...a: unknown[]) => mockEnviarFoto(...a) }));
+jest.mock('../aluno/atualizacao/fotos/enviarFotoDoAparelho', () => ({ anexarFoto: jest.fn() }));
+
 /** IndexedDB mínimo: um depósito, operações aplicadas ao fim da transação, abort quando "não há espaço". */
 function indexedDbFalso() {
   const dados = new Map<string, unknown>();
@@ -66,6 +73,7 @@ const global_ = globalThis as unknown as { indexedDB?: unknown };
 const foto = new Blob(['x']);
 let banco: ReturnType<typeof indexedDbFalso>;
 beforeEach(() => {
+  mockKv.clear();
   banco = indexedDbFalso();
   global_.indexedDB = banco.indexedDB;
 });
@@ -139,4 +147,35 @@ describe('mídia do treino na web', () => {
     await semBanco.apagarTodasAsMidiasLocais('ana');
     expect(semBanco.midiaLocalDisponivel('blob:2')).toBe(false);
   });
+});
+
+it('dono com fila retida segue o prazo da fila; fila vencida leva a mídia mesmo recente', async () => {
+  const pagina = carregarPagina();
+  await pagina.guardarMidiaLocal('ana', 'blob:a', 'FOTO', foto);
+  await pagina.guardarMidiaLocal('bia', 'blob:b', 'FOTO', foto);
+  await pagina.guardarMidiaLocal('caio', 'blob:c', 'FOTO', foto);
+  await pagina.apagarMidiasVencidas([], ['bia']);
+  expect([...banco.dados.keys()]).toEqual(['blob:a', 'blob:c']);
+  emDias(DIAS_FILA_RETIDA + 5);
+  await pagina.apagarMidiasVencidas(['ana'], []);
+  expect([...banco.dados.keys()]).toEqual(['blob:a']);
+});
+
+it('computador compartilhado: a mídia fica só na aba, nada vai ao IndexedDB, e o envio funciona', async () => {
+  mockKv.set('overtraining:desktop:computador_compartilhado', 'true');
+  let pagina!: Modulo;
+  let envio!: typeof import('./enviarMidia');
+  jest.isolateModules(() => {
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    pagina = require('./arquivoDeMidia.web') as Modulo;
+    envio = require('./enviarMidia') as typeof import('./enviarMidia');
+    /* eslint-enable @typescript-eslint/no-require-imports */
+  });
+
+  await pagina.guardarMidiaLocal('ana', 'blob:1', 'FOTO', foto);
+  expect(banco.dados.size).toBe(0);
+  await envio.enviarMidiaDoAparelho({ id: 'm1', sessaoConcluidaId: 's1', tipo: 'FOTO', uriLocal: 'blob:1' } as never);
+
+  expect(mockEnviarFoto).toHaveBeenCalled();
+  expect(banco.dados.size).toBe(0);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ErroApi } from '../../../api/cliente';
+import { doMesmoDono } from '../../../api/dono';
 import { baixarFotoDoAluno, removerFoto, type DestinoDaFoto } from '../../../api/rotas';
 import type { RespostasAtualizacao } from '../../../api/tipos';
 import type { Enquadramento, Tamanho } from '../../../dominio/enquadramento';
@@ -293,7 +294,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
    * cada foto, então uma falha no meio não perde as que já subiram). Devolve as respostas completas; lança o erro da
    * primeira foto que falhar.
    */
-  const subirLocais = async (): Promise<RespostasAtualizacao> => {
+  const subirLocais = async (meu = doMesmoDono()): Promise<RespostasAtualizacao> => {
     if (remocoesPendentes.current.size && (await tentarRemocoesPendentes())) avisar(TEXTO_FOTO_ANTIGA_PENDENTE);
     if (!destino) return ler().respostas;
     for (const [perguntaId, nomes] of Object.entries(ler().locais)) {
@@ -304,7 +305,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
           aplicar({ respostas: agora.respostas, locais: semFotoLocal(agora.locais, perguntaId, nome) });
           continue;
         }
-        const id = await enviarFotoDoAparelho(destino, { uri: uriDaFotoLocal(usuarioId, nome) });
+        const id = await enviarFotoDoAparelho(destino, { uri: uriDaFotoLocal(usuarioId, nome) }, meu);
         await apagarFotoLocal(usuarioId, nome).catch(() => undefined);
         const depois = ler();
         aplicar({

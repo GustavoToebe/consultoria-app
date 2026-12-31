@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ErroApi } from '@plataforma/web';
 
+import { comoDono } from '../api/dono';
 import { alterarModoDoEditorDaConta } from '../api/rotas';
 import { ehModoDoEditor, type ModoDoEditor } from '../dominio/preferencias';
 
@@ -158,7 +159,7 @@ export function efeitosDoAparelho(
       return texto === null ? null : JSON.parse(texto);
     },
     gravar: (estado) => AsyncStorage.setItem(chave, JSON.stringify(estado)),
-    enviar: alterarModoDoEditorDaConta,
+    enviar: (modo) => comoDono(usuarioId, () => alterarModoDoEditorDaConta(modo)),
     ...local,
   };
 }
