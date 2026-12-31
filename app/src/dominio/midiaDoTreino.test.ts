@@ -85,8 +85,9 @@ describe('midiasEnviadas (o que o aluno pode apagar do treino salvo)', () => {
   it('põe na ordem e numera só as fotos', () => {
     expect(midiasEnviadas(servidor, []).map((m) => [m.id, m.nome])).toEqual([['f1', 'Foto 1'], ['f2', 'Foto 2'], ['v', 'Vídeo']]);
   });
-  it('o que a fila ainda não fechou fica com a fila; o que ela já enviou entra', () => {
+  it('o que a fila ainda está mandando fica com ela; o enviado e o que falhou mas está no servidor entram', () => {
     const fila = [{ id: 'f1', estado: 'enviada' as const }, { id: 'f2', estado: 'aguardando' as const }, { id: 'v', estado: 'falhou' as const }];
-    expect(midiasEnviadas(servidor, fila).map((m) => m.id)).toEqual(['f1']);
+    expect(midiasEnviadas(servidor, fila).map((m) => m.id)).toEqual(['f1', 'v']);
+    expect(midiasEnviadas(servidor, [{ id: 'f2', estado: 'enviando' as const }]).map((m) => m.id)).toEqual(['f1', 'v']);
   });
 });

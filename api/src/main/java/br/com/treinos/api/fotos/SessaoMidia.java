@@ -13,7 +13,9 @@ import java.util.UUID;
  * Foto ou vídeo que o aluno anexa a um treino concluído (V199, D6; dado sensível, LGPD). O id nasce no aparelho (reenviar não
  * duplica). O arquivo fica no bucket das fotos em {@code consultorias/<consultoriaId>/treino/<id>.jpg|.mp4}; aqui só metadados.
  * Foto nasce {@code PENDENTE} e vira {@code OK} quando o objeto foi gravado; vídeo nasce {@code PENDENTE} com a URL assinada e vira
- * {@code OK} quando o servidor confere o objeto. Nunca em log, auditoria, erro nem {@code toString}.
+ * {@code OK} quando o servidor confere o objeto. Apagada pelo aluno ganha {@code apagadaEm} (V611): a linha fica só para o mesmo id não
+ * voltar a gravar; não é mídia (fora das listas, dos links e dos limites) e sai com a sessão ou com o aluno.
+ * Nunca em log, auditoria, erro nem {@code toString}.
  */
 @Entity
 @Table(name = "sessao_midia")
@@ -49,6 +51,8 @@ public class SessaoMidia {
     private String objetoChave;
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
+    @Column(name = "apagada_em")
+    private Instant apagadaEm;
 
     protected SessaoMidia() {
     }
@@ -72,6 +76,10 @@ public class SessaoMidia {
         this.situacao = OK;
     }
 
+    void apagar() {
+        this.apagadaEm = Instant.now();
+    }
+
     /** Novo pedido de URL para o mesmo vídeo ainda pendente: vale o que o cliente declarou agora. */
     void redeclarar(int tamanho, String contentType, short duracaoSegundos) {
         this.tamanho = tamanho;
@@ -87,8 +95,13 @@ public class SessaoMidia {
         return this.alunoId.equals(alunoId) && this.sessaoConcluidaId.equals(sessaoConcluidaId);
     }
 
+    /** Pronta e não apagada: o que se lista, abre e baixa. */
     boolean estaOk() {
-        return OK.equals(situacao);
+        return OK.equals(situacao) && !foiApagada();
+    }
+
+    boolean foiApagada() {
+        return apagadaEm != null;
     }
 
     public UUID getId() { return id; }

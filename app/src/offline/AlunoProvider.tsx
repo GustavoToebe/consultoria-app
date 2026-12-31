@@ -1544,12 +1544,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
 
   const apagarMidiaEnviada = useCallback(
     async (sessaoConcluidaId: string, midiaId: string): Promise<void> => {
-      await apagarMidiaDaSessao(sessaoConcluidaId, midiaId);
+      await meu(() => apagarMidiaDaSessao(sessaoConcluidaId, midiaId));
       // O registro local (enviado) ainda ocupava a vaga deste treino.
       await removerMidia(midiaId);
       void baixarSessoesConcluidas();
     },
-    [removerMidia, baixarSessoesConcluidas],
+    [meu, removerMidia, baixarSessoesConcluidas],
   );
 
   const salvarCargaDeTrabalho = useCallback(

@@ -105,14 +105,14 @@ export const SEM_FOTO = 'Sem foto';
 export const VIDEO_INDISPONIVEL = 'Este vídeo não está mais disponível.';
 
 /**
- * O que o aluno pode apagar do treino salvo: o que o servidor lista, na ordem, menos o que a fila do aparelho ainda não
- * fechou (esse segue com a fila: um envio cuja resposta se perdeu recriaria o que acabou de ser apagado).
+ * O que o aluno pode apagar do treino salvo: o que o servidor lista, na ordem, menos o que a fila do aparelho ainda está
+ * mandando (`aguardando` e `enviando`). O item `falhou` que o servidor tem aparece: a resposta do envio se perdeu.
  */
 export function midiasEnviadas<T extends { id: string; tipo: TipoDeMidia; ordem: number }>(
   doServidor: readonly T[],
   fila: readonly Pick<MidiaPendente, 'id' | 'estado'>[],
 ): (T & { nome: string })[] {
-  const naFila = new Set(fila.filter((m) => m.estado !== 'enviada').map((m) => m.id));
+  const naFila = new Set(fila.filter((m) => m.estado === 'aguardando' || m.estado === 'enviando').map((m) => m.id));
   let fotos = 0;
   return doServidor
     .filter((m) => !naFila.has(m.id))

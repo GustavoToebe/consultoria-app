@@ -70,7 +70,7 @@ public class SessaoMidiaManutencao {
 
     private int limparDaConsultoria(UUID consultoriaId, Instant limite) {
         // A consulta já sai filtrada pelo @TenantId; o filtro explícito é a segunda trava.
-        List<SessaoMidia> vencidas = midias.findBySituacaoAndCriadoEmBefore(SessaoMidia.PENDENTE, limite).stream()
+        List<SessaoMidia> vencidas = midias.findBySituacaoAndApagadaEmIsNullAndCriadoEmBefore(SessaoMidia.PENDENTE, limite).stream()
                 .filter(m -> consultoriaId.equals(m.getConsultoriaId())).toList();
         midias.deleteAll(vencidas);
         midias.flush();

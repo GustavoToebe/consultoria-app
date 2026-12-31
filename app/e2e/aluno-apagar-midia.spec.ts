@@ -110,6 +110,22 @@ for (const largura of [390, 1366]) {
   });
 }
 
+test('a foto ajustada no cartão sai junto quando a do treino é apagada', async ({ page }) => {
+  const api = await abrir(page);
+  await page.getByRole('button', { name: 'Ajustar a foto do cartão' }).click();
+  const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+  await folha.getByRole('button', { name: 'Girar à direita' }).click();
+  await folha.getByRole('button', { name: 'Usar foto' }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(comFoto(page)).toHaveCount(1);
+
+  await botao(page, 'foto 1').click();
+  await painel(page, 'foto 1').getByRole('button', { name: 'Apagar', exact: true }).click();
+  await expect(botao(page, 'foto 1')).toHaveCount(0);
+  await expect(comFoto(page)).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 // O caminho do dia a dia: salva com a foto, ela sobe e o apagar aparece na própria tela, sem a contagem do servidor ainda.
 test('logo depois de salvar: a foto sobe, aparece sem recarregar e é apagada pelo mesmo id', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });

@@ -38,6 +38,9 @@ consultorias/<consultoriaId>/treino/<midiaId>.mp4   (vídeo, mp4 ou mov)
   aluno o servidor já tenta apagar no bucket depois do commit; na mídia apagada uma a uma quem apaga é a fila (a cada 30 s). Se falhar,
   a fila repete com espera crescente. A fila guarda só o id (sem o tipo), então quem
   apaga tenta as duas chaves (`.jpg` e `.mp4`); apagar o que não existe não é erro.
+- **Apagada pelo aluno (V611):** a linha fica em `sessao_midia` com `apagada_em` preenchida (sem lista, link nem lugar nos limites de 4
+  fotos, 1 vídeo e do dia) e sai com a sessão ou com o aluno. Reenviar o mesmo id não grava nada: o PUT da foto e o
+  `video/confirmar` respondem 200 e o `video/iniciar` responde 409 `MIDIA_EM_USO`, o que fecha o item na fila do aparelho.
 - Está sob o mesmo prefixo `consultorias/<consultoriaId>/`: o procedimento abaixo apaga também a mídia do treino.
 
 ## Vídeo de campeonato (24/12, V245; plano `docs/planos/campeonatos.md`)

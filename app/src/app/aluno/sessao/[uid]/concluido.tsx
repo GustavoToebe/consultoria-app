@@ -271,7 +271,10 @@ export default function TreinoConcluido() {
       </View>
     </Cartao>
   ) : null;
-  const enviadas = temEnviada ? <MidiasEnviadas key={sessaoId} sessaoId={sessaoId!} noServidor={conclusao.midias ?? 0} aoApagar={() => setApagadas((n) => n + 1)} /> : null;
+  const enviadas = temEnviada ? <MidiasEnviadas key={sessaoId} sessaoId={sessaoId!} noServidor={conclusao.midias ?? 0} aoApagar={() => {
+    setApagadas((n) => n + 1);
+    fotoNoCartao.esquecerDoTreino();
+  }} /> : null;
   const compartilhar = (
     <CompartilharCartao
       svg={svg}

@@ -29,6 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -86,13 +87,14 @@ public class SessaoMidiaService {
     private record Reserva(UUID consultoriaId, String chave, MidiaCriada corpo, boolean gravar) { }
 
     /** O vídeo que o servidor vai conferir no bucket. */
-    private record Alvo(UUID consultoriaId, String chave, int tamanho, MidiaLinha corpo, boolean pronto) { }
+    private record Alvo(UUID consultoriaId, String chave, int tamanho, MidiaLinha corpo, boolean pronto, boolean apagado) { }
 
     // ---- foto ----
 
     /**
      * Recebe a foto do treino, tira todo metadado e guarda no bucket. Idempotente pelo {@code midiaId}: repetir com a mesma sessão
      * devolve a mesma resposta (e completa a gravação se a primeira tentativa parou no meio). Id de outro aluno ou de outra sessão = 404.
+     * Id que o aluno já apagou: a mesma resposta de sucesso, sem gravar nada (a fila do aparelho fecha o item).
      */
     public MidiaCriada subirFoto(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId, byte[] recebido) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
@@ -106,10 +108,20 @@ public class SessaoMidiaService {
             bucket.gravar(reserva.chave(), jpeg);
         } catch (RuntimeException falha) {
             // Pode ter gravado pela metade: tira a linha e manda apagar o objeto, que a remoção repete até dar certo.
-            descartar(reserva.consultoriaId(), midiaId);
+            descartar(reserva.consultoriaId(), alunoId, midiaId);
             throw FotoException.falhaNoArmazenamento();
         }
-        escrita.executeWithoutResult(s -> midias.findById(midiaId).ifPresent(SessaoMidia::ficarOk));
+        boolean sobrou = escrita.execute(s -> {
+            travarAluno(alunoId);
+            return midias.findById(midiaId).map(m -> {
+                m.ficarOk();
+                return m.foiApagada();
+            }).orElse(true);
+        });
+        // Apagada enquanto os bytes subiam: o objeto acabou de ser gravado e sai de novo.
+        if (sobrou) {
+            tirarDoBucket(reserva.consultoriaId(), midiaId);
+        }
         return reserva.corpo();
     }
 
@@ -124,14 +136,14 @@ public class SessaoMidiaService {
                 throw SessaoMidiaException.emUso();
             }
             MidiaCriada corpo = criadaDe(existente);
-            if (existente.estaOk()) {
+            if (existente.estaOk() || existente.foiApagada()) {
                 return new Reserva(aluno.getConsultoriaId(), existente.getObjetoChave(), corpo, false);
             }
             existente.atualizarTamanho(tamanho);
             return new Reserva(aluno.getConsultoriaId(), existente.getObjetoChave(), corpo, true);
         }
         exigirIdLivre(midiaId);
-        List<SessaoMidia> daSessao = midias.findBySessaoConcluidaIdOrderByOrdemAscCriadoEmAsc(sessaoId);
+        List<SessaoMidia> daSessao = naoApagadas(sessaoId);
         if (daSessao.stream().filter(m -> SessaoMidia.FOTO.equals(m.getTipo())).count() >= FOTOS_POR_SESSAO) {
             throw SessaoMidiaException.limiteDeFotos();
         }
@@ -147,6 +159,7 @@ public class SessaoMidiaService {
     /**
      * Valida o vídeo declarado, reserva a linha {@code PENDENTE} e devolve o PUT pré-assinado (tipo e tamanho assinados, 5 min).
      * Repetir com o mesmo id e a mesma sessão pede outra URL. Um vídeo pendente de outro id é descartado: só o último conta.
+     * Id que o aluno já apagou = 409 {@code MIDIA_EM_USO}, sem URL: a fila do aparelho segue para o {@code confirmar} e fecha o item.
      */
     public VideoIniciado iniciarVideo(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId, PedidoDeVideo pedido) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
@@ -165,7 +178,7 @@ public class SessaoMidiaService {
         SessaoMidia existente = midias.findById(midiaId).orElse(null);
         if (existente != null) {
             exigirDaSessao(existente, alunoId, sessaoId);
-            if (!SessaoMidia.VIDEO.equals(existente.getTipo()) || existente.estaOk()) {
+            if (!SessaoMidia.VIDEO.equals(existente.getTipo()) || existente.estaOk() || existente.foiApagada()) {
                 throw SessaoMidiaException.emUso();
             }
             existente.redeclarar(tamanho, contentType, duracao);
@@ -173,7 +186,7 @@ public class SessaoMidiaService {
         }
         // Antes de descartar o pendente antigo: o id recusado não mexe em nada.
         exigirIdLivre(midiaId);
-        List<SessaoMidia> daSessao = midias.findBySessaoConcluidaIdOrderByOrdemAscCriadoEmAsc(sessaoId);
+        List<SessaoMidia> daSessao = naoApagadas(sessaoId);
         List<SessaoMidia> restantes = new java.util.ArrayList<>();
         for (SessaoMidia m : daSessao) {
             if (SessaoMidia.VIDEO.equals(m.getTipo()) && !m.estaOk()) {
@@ -198,6 +211,7 @@ public class SessaoMidiaService {
      * Confere o objeto no bucket (existe, tem o tamanho declarado e começa com a assinatura {@code ftyp} de mp4/mov) e só então
      * marca {@code OK}. Objeto ausente ou de outro tamanho = 409 {@code MIDIA_NAO_ENVIADA}; sem {@code ftyp} = 422
      * {@code MIDIA_INVALIDA}; nos dois a linha pendente sai e o objeto vai para a fila de remoção. Repetir depois de {@code OK} devolve o mesmo.
+     * Id que o aluno já apagou: também devolve a linha, sem marcar nada; o que tiver chegado ao bucket sai.
      */
     public MidiaLinha confirmarVideo(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
@@ -206,22 +220,32 @@ public class SessaoMidiaService {
             sessaoDoAluno(alunoId, sessaoId, true);
             SessaoMidia m = midias.findById(midiaId).filter(x -> x.ehDaSessao(alunoId, sessaoId)
                     && SessaoMidia.VIDEO.equals(x.getTipo())).orElseThrow(SessaoMidiaService::midiaNaoEncontrada);
-            return new Alvo(m.getConsultoriaId(), m.getObjetoChave(), m.getTamanho(), linhaDe(m), m.estaOk());
+            return new Alvo(m.getConsultoriaId(), m.getObjetoChave(), m.getTamanho(), linhaDe(m), m.estaOk(), m.foiApagada());
         });
+        if (alvo.apagado()) {
+            // A URL de envio vale 5 min: os bytes podem ter chegado depois de a fila já ter passado.
+            tirarDoBucket(alvo.consultoriaId(), midiaId);
+            return alvo.corpo();
+        }
         if (alvo.pronto()) {
             return alvo.corpo();
         }
         try {
             VideoCurto.conferir(bucket, alvo.chave(), alvo.tamanho());
         } catch (SessaoMidiaException recusado) {
-            descartar(alvo.consultoriaId(), midiaId);
+            descartar(alvo.consultoriaId(), alunoId, midiaId);
             throw recusado;
         }
-        return escrita.execute(s -> {
+        boolean apagada = escrita.execute(s -> {
+            travarAluno(alunoId);
             SessaoMidia m = midias.findById(midiaId).orElseThrow(SessaoMidiaService::midiaNaoEncontrada);
             m.ficarOk();
-            return linhaDe(m);
+            return m.foiApagada();
         });
+        if (apagada) {
+            tirarDoBucket(alvo.consultoriaId(), midiaId);
+        }
+        return alvo.corpo();
     }
 
     // ---- leitura ----
@@ -268,7 +292,7 @@ public class SessaoMidiaService {
 
     private MidiasResponse listar(UUID alunoId, UUID sessaoId) {
         sessaoDoAluno(alunoId, sessaoId, false);
-        return new MidiasResponse(midias.findBySessaoConcluidaIdAndSituacaoOrderByOrdemAscCriadoEmAsc(sessaoId, SessaoMidia.OK)
+        return new MidiasResponse(midias.findBySessaoConcluidaIdAndSituacaoAndApagadaEmIsNullOrderByOrdemAscCriadoEmAsc(sessaoId, SessaoMidia.OK)
                 .stream().map(SessaoMidiaService::linhaDe).toList());
     }
 
@@ -289,15 +313,18 @@ public class SessaoMidiaService {
     // ---- remoção ----
 
     /**
-     * Apaga a mídia do próprio aluno e manda o objeto para a fila de remoção. Idempotente: o que não existe (ou não é dele) responde
-     * igual e não mexe em nada.
+     * Apaga a mídia do próprio aluno: a linha fica marcada com {@code apagadaEm} (o mesmo id não grava de novo) e o objeto vai para a fila de
+     * remoção. Idempotente: o que não existe, não é dele ou já saiu responde igual e não mexe em nada.
      */
     public void apagar(UsuarioAutenticado eu, UUID sessaoId, UUID midiaId) {
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
-        escrita.executeWithoutResult(s -> midias.findById(midiaId).filter(m -> m.ehDaSessao(alunoId, sessaoId)).ifPresent(m -> {
-            midias.delete(m);
-            remocoes.enfileirar(List.of(new ObjetoDeFoto(m.getConsultoriaId(), m.getId())));
-        }));
+        escrita.executeWithoutResult(s -> {
+            travarAluno(alunoId);
+            midias.findById(midiaId).filter(m -> m.ehDaSessao(alunoId, sessaoId) && !m.foiApagada()).ifPresent(m -> {
+                m.apagar();
+                remocoes.enfileirar(List.of(new ObjetoDeFoto(m.getConsultoriaId(), m.getId())));
+            });
+        });
     }
 
     /**
@@ -314,7 +341,9 @@ public class SessaoMidiaService {
                 .filter(m -> consultoriaId.equals(m.getConsultoriaId())).toList();
         midias.deleteAll(doAluno);
         midias.flush();
-        List<ObjetoDeFoto> objetos = doAluno.stream().map(m -> new ObjetoDeFoto(m.getConsultoriaId(), m.getId())).toList();
+        // As já apagadas vão por último: os primeiros são os que ainda têm arquivo.
+        List<ObjetoDeFoto> objetos = doAluno.stream().sorted(Comparator.comparing(SessaoMidia::foiApagada))
+                .map(m -> new ObjetoDeFoto(m.getConsultoriaId(), m.getId())).toList();
         remocoes.enfileirar(objetos);
         if (!objetos.isEmpty()) {
             // Só depois do commit (rollback não apaga objeto), fora da transação do chamador, e nunca derruba a operação dele.
@@ -358,10 +387,27 @@ public class SessaoMidiaService {
         }
     }
 
-    /** Tira a linha que ainda não ficou pronta e manda apagar o objeto. Repetir é inofensivo. */
-    private void descartar(UUID consultoriaId, UUID midiaId) {
+    /** A mesma trava das reservas: apagar e terminar um envio não se atropelam. */
+    private void travarAluno(UUID alunoId) {
+        alunos.buscarParaAlterar(alunoId);
+    }
+
+    /** O objeto foi gravado para uma mídia que já saiu: enfileira (fora de transação) e tenta apagar na hora. */
+    private void tirarDoBucket(UUID consultoriaId, UUID midiaId) {
+        ObjetoDeFoto objeto = new ObjetoDeFoto(consultoriaId, midiaId);
+        escrita.executeWithoutResult(s -> remocoes.enfileirar(List.of(objeto)));
+        apagarAgora(List.of(objeto));
+    }
+
+    private List<SessaoMidia> naoApagadas(UUID sessaoId) {
+        return midias.findBySessaoConcluidaIdAndApagadaEmIsNullOrderByOrdemAscCriadoEmAsc(sessaoId);
+    }
+
+    /** Tira a linha que ainda está pendente (a apagada fica) e manda apagar o objeto. Repetir é inofensivo. */
+    private void descartar(UUID consultoriaId, UUID alunoId, UUID midiaId) {
         escrita.executeWithoutResult(s -> {
-            midias.findById(midiaId).filter(m -> !m.estaOk()).ifPresent(midias::delete);
+            travarAluno(alunoId);
+            midias.findById(midiaId).filter(m -> !m.estaOk() && !m.foiApagada()).ifPresent(midias::delete);
             remocoes.enfileirar(List.of(new ObjetoDeFoto(consultoriaId, midiaId)));
         });
     }
@@ -378,9 +424,9 @@ public class SessaoMidiaService {
     }
 
     private void exigirDentroDoLimiteDoDia(UUID alunoId) {
-        // shortcut: só conta o que ainda existe (apagar remove a linha, sem coluna removida_em); subir e apagar em volta não bate no teto
-        // diário, só no de 4 por treino. Trocar por soft-delete se virar abuso.
-        if (midias.countByAlunoIdAndCriadoEmAfter(alunoId, Instant.now().minus(JANELA_DO_DIA)) >= limites.porDia()) {
+        // shortcut: a apagada não conta; subir e apagar em volta não bate no teto diário, só no de 4 por treino. Contar as apagadas
+        // também se virar abuso.
+        if (midias.countByAlunoIdAndApagadaEmIsNullAndCriadoEmAfter(alunoId, Instant.now().minus(JANELA_DO_DIA)) >= limites.porDia()) {
             throw SessaoMidiaException.limiteDoDia();
         }
     }
