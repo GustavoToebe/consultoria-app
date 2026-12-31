@@ -41,6 +41,31 @@ export function refeicoesFeitas(refeicoes: Refeicao[], marcadas: RefeicaoMarcada
   return { feitas: com.filter((r) => refeicaoMarcada(marcadas, r.uid)).length, total: com.length };
 }
 
+/** Por que um dia não aceita marcar. */
+export type TravaDoDia = 'ANTES_DO_INICIO' | 'OUTRA_VERSAO';
+
+/**
+ * Dia **passado** que não aceita marcar: anterior ao início da dieta em uso, ou já marcado com outra dieta (o que está gravado
+ * não é o daquele dia nesta, e marcar gravaria o dia inteiro por cima). Hoje sempre aceita. `refeicoes`: as da dieta naquele
+ * dia da semana; `inicio` nulo = sem limite.
+ */
+export function travaDoDia(dia: MarcacaoDoDia, hoje: string, inicio: string | null, refeicoes: Refeicao[]): TravaDoDia | null {
+  if (dia.data >= hoje) return null;
+  if (inicio && dia.data < inicio) return 'ANTES_DO_INICIO';
+  if (!dia.refeicoesMarcadas.length) return null;
+  const daDieta = new Set(refeicoesDoDiaMarcado(refeicoes).map((r) => r.uid));
+  // Sem as refeições gravadas (registro sem elas), valem só as marcadas.
+  const mesmas = !dia.refeicoes.length || (dia.refeicoes.length === daDieta.size && dia.refeicoes.every((r) => daDieta.has(r.uid)));
+  return mesmas && dia.refeicoesMarcadas.every((m) => daDieta.has(m.refeicaoUid)) ? null : 'OUTRA_VERSAO';
+}
+
+/** O que está gravado no dia, com o nome que a refeição tinha na marcação (não o da dieta de agora). */
+export const marcadasDoRegistro = (dia: MarcacaoDoDia): { refeicaoUid: string; nome: string; kcal: number | null }[] =>
+  dia.refeicoesMarcadas.map((m) => {
+    const i = dia.refeicoes.findIndex((r) => r.uid === m.refeicaoUid);
+    return { refeicaoUid: m.refeicaoUid, nome: i < 0 ? 'Refeição' : nomeDaRefeicao(dia.refeicoes[i], i + 1), kcal: m.kcal };
+  });
+
 export interface ValoresMarcados {
   kcal: number;
   proteina: number;

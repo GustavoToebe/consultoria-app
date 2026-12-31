@@ -6,6 +6,7 @@ import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import { CabecalhoDoGrupo } from '../../aluno/CabecalhoDoGrupo';
 import { CartaoAguaDoDia } from '../../aluno/CartaoAguaDoDia';
+import { SeletorDoDia, useDiaDaDieta } from '../../aluno/dieta/DiaDaDieta';
 import { ConcluirTreino } from '../../aluno/ConcluirTreino';
 import { DescansoManual } from '../../aluno/DescansoManual';
 import { DietaDoAluno } from '../../aluno/DietaDoAluno';
@@ -471,7 +472,8 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
   const lista = useListaNaMemoria();
   const meta = estado.conteudo.aguaLitros;
   // Como no app do aluno (18/12): o cartão aparece sempre; sem "Água por dia", sem barra.
-  const agua = (noApoio: boolean) => <CartaoAguaDoDia metaLitros={meta ?? null} botoesCheios={noApoio} diasNumaLinha={noApoio} />;
+  const dia = useDiaDaDieta();
+  const agua = (noApoio: boolean) => <CartaoAguaDoDia metaLitros={meta ?? null} botoesCheios={noApoio} data={dia.data} />;
   const versao = !fatores.erro && prontos ? dietaDaPrevia(estado, prontos, agora) : null;
   if (versao && naLista) {
     return (
@@ -491,7 +493,8 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
         <TituloDaTela titulo="Dieta" descricao={refeicao ? 'Esta refeição na dieta do aluno; o total do dia conta só ela.' : SOBRE_A_DIETA} />
         {fatores.erro ? <MensagemErro texto={textoDoErro(fatores.erro)} erro={fatores.erro} tentarDeNovo={fatores.recarregar} /> : null}
         {!fatores.erro && !prontos ? <Esqueleto /> : null}
-        {versao ? <DietaDoAluno versao={versao} salva={false} previa largo aguaNoCartao={!!meta} lado={agua} aoAbrirLista={() => setNaLista(true)} /> : null}
+        {versao ? <SeletorDoDia {...dia} /> : null}
+        {versao ? <DietaDoAluno data={dia.data} versao={versao} salva={false} previa largo aguaNoCartao={!!meta} lado={agua} aoAbrirLista={() => setNaLista(true)} /> : null}
       </Entrada>
     </FolhaDaPrevia>
   );
