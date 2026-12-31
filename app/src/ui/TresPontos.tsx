@@ -64,10 +64,12 @@ export function TresPontos({ pesos, textos, nomes, posicao, rotulo }: {
   const largura = eixo.x + BRACO + FOLGA;
   const alturaToda = altura + (nomes ? ALTURA_DO_NOME : 0);
   const pontos = BRACOS[posicao ?? 'COMECO'].map((graus, i) => ({ ...ponta(eixo, graus), r: raio(pesos[i] ?? 0, soma), cheio: (pesos[i] ?? 0) > 0 }));
+  // Parada e com os nomes, a guia para no ponto de baixo: o nome dele fica logo embaixo e a linha o cortaria.
+  const fimDaGuia = nomes && !posicao ? pontos[2]!.y : altura - 2;
   return (
     <View role="img" accessible accessibilityLabel={rotulo} style={{ width: largura + (nomes ? LARGURA_DO_NOME : 0), height: alturaToda }}>
       <Svg width={largura} height={altura} viewBox={`0 0 ${largura} ${altura}`}>
-        <Line x1={eixo.x} y1={2} x2={eixo.x} y2={altura - 2} stroke={cores.bordaCampo} strokeWidth={1.5} strokeDasharray="4 4" />
+        <Line x1={eixo.x} y1={2} x2={eixo.x} y2={fimDaGuia} stroke={cores.bordaCampo} strokeWidth={1.5} strokeDasharray="4 4" />
         {pontos.map((p, i) => <Line key={`b${i}`} x1={eixo.x} y1={eixo.y} x2={p.x} y2={p.y} stroke={cores.bordaCampo} strokeWidth={10} strokeLinecap="round" />)}
         {pontos.map((p, i) => <Line key={`d${i}`} x1={eixo.x} y1={eixo.y} x2={p.x} y2={p.y} stroke={cores.superficie3} strokeWidth={6} strokeLinecap="round" />)}
         {pontos.map((p, i) => <Circle key={`p${i}`} cx={p.x} cy={p.y} r={p.r} fill={p.cheio ? cores.acao : cores.superficie} stroke={p.cheio ? cores.superficie : cores.textoSuave} strokeWidth={2} />)}
