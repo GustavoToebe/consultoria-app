@@ -18,6 +18,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { ConcluirTreino } from '../ConcluirTreino';
 import { DatasDaDivisao } from '../DatasDaDivisao';
+import { RecadoDoTreinador } from '../RecadoDoTreinador';
 import { fraseDaDataDoTreino } from './arranjoDoTreino';
 
 /**
@@ -74,8 +75,8 @@ export function CartaoDoDia({ data, hoje, feitas, total, exerciciosFeitos, exerc
       ) : null}
       {/* Web: as duas frases da data numa só (`fraseDaDataDoTreino`) e a nota do salvamento aqui dentro. */}
       {largo
-        ? frase ? <Texto variante="suave">{frase}</Texto> : null
-        : data !== hoje ? <Texto variante="suave">Você está registrando o treino de {dataParaTela(data)}.</Texto> : null}
+        ? frase ? <Texto>{frase}</Texto> : null
+        : data !== hoje ? <Texto>Você está registrando o treino de {dataParaTela(data)}.</Texto> : null}
       {acao}
       <ConcluirTreino {...conclusao} tipo={feitas > 0 ? 'secundario' : 'fantasma'} avisarDataFutura={!largo} comFilaDeMidia semVerResumo={verResumo} />
       {largo ? <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto> : null}
@@ -131,7 +132,7 @@ export function CardioEObservacao({ sessao }: { sessao: Pick<Sessao, 'cardio' | 
   return sessao.cardio || sessao.observacao ? (
     <Cartao>
       {sessao.cardio ? <Texto>Cardio: {sessao.cardio}</Texto> : null}
-      {sessao.observacao ? <Texto variante="suave">{sessao.observacao}</Texto> : null}
+      <RecadoDoTreinador texto={sessao.observacao} />
     </Cartao>
   ) : null;
 }

@@ -29,7 +29,7 @@ export function MobilidadeEmLeitura({ conteudo }: { conteudo: ConteudoMobilidade
   return (
     <View style={estilos.pilha}>
       <CartaoDasOrientacoesDaMobilidade texto={api.orientacoes} />
-      {api.secoes.map((s) => <CartaoDaSecaoDaMobilidade key={s.uid} secao={s} aoVerVideo={abrirVideo} />)}
+      {api.secoes.map((s) => <CartaoDaSecaoDaMobilidade key={s.uid} secao={s} aoVerVideo={abrirVideo} tituloDaObservacao="Observação" />)}
     </View>
   );
 }

@@ -35,5 +35,5 @@ export function FaixaDeProgressao({ texto, forma, semFaixa = false, Icone = Tren
 const estilos = StyleSheet.create({
   base: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
   icone: { paddingTop: 1, flexShrink: 0 },
-  texto: { flex: 1, minWidth: 0, fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
+  texto: { flex: 1, minWidth: 0, fontFamily: fontes.semi, fontSize: 15, lineHeight: 21 },
 });

@@ -63,6 +63,7 @@ import {
 import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
 import { cacheImagensDesktop } from '../desktop/cacheImagensDesktop';
 import { limparLogosEmMemoria } from '../pdf/logoEmMemoria';
+import { CHAVE_PERFIL } from './chavePerfil';
 import { lerRefresh } from './armazenamentoSeguro';
 
 /**
@@ -229,7 +230,6 @@ interface ValorSessao {
   aoSair: (limpeza: (usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>, dadosDoAluno?: boolean) => () => void;
 }
 
-const CHAVE_PERFIL = 'treinos:perfil';
 /** Mesma chave persistida por `TelaSobreEDiagnostico` para o modo computador compartilhado no desktop. */
 const CHAVE_COMPUTADOR_COMPARTILHADO = 'overtraining:desktop:computador_compartilhado';
 

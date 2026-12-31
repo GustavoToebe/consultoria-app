@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AnterioresDoPacote, PainelAluno, ProgressoPonto, RecordesDoPacote, Sessao } from '../src/api/tipos';
 import { ALUNO, sessao, simularApi } from './api-falsa';
 import { fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Exercício do aluno na web larga (27/11, contêiner do treinador; `aluno/exercicio/colunasDoExercicio`): com espaço, o
@@ -282,8 +283,11 @@ for (const caso of [{ largura: 390, menu: '' }, { largura: 1024, menu: 'aberto' 
     const { errosDaPagina } = await abrir(page, caso.largura, { menuMinimizado: caso.menu === 'minimizado' });
     await expect(apoio(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Vídeo de Remada curvada de teste' })).toBeVisible();
+    // O recado do treinador fica na tela (30/12), não atrás do Guia, que segue com o "Como fazer".
+    await expect(page.getByText('Tronco firme e cotovelos junto ao corpo.')).toBeVisible();
     await page.getByRole('button', { name: 'Como fazer Remada curvada de teste' }).click();
-    await expect(page.getByRole('dialog').getByText('Tronco firme e cotovelos junto ao corpo.')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Foco em controle, não em carga.')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Tronco firme e cotovelos junto ao corpo.')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const series = await Promise.all((await cartoes(page).all()).map(caixa));
@@ -424,3 +428,76 @@ for (const largura of [360, 390, 430]) {
     });
   }
 }
+
+/**
+ * O vídeo no celular (30/12): o botão "Vídeo" abre por cima do treino, sem sair do app. O player do YouTube só monta em
+ * "Assistir aqui"; fechar (também pelo teclado) volta ao mesmo ponto, com o digitado, e o descanso seguiu contando.
+ */
+test('390: o vídeo abre no treino e fechar volta ao mesmo ponto, com o digitado e o descanso contando', async ({ page, context }) => {
+  await context.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>player de teste</p>' }));
+  const { errosDaPagina } = await abrir(page, 390, { altura: 640 });
+  const carga = page.getByRole('textbox', { name: 'Carga da série 1, em quilos', exact: true });
+  await carga.fill('57,5');
+  await page.getByRole('button', { name: /^Descanso 1:30/ }).click();
+  await page.getByRole('dialog', { name: 'Iniciar descanso' }).getByRole('button', { name: 'Descanso do plano: 1 min 30 s' }).click();
+  await expect(page.getByLabel('90 segundos restantes', { exact: true })).toBeVisible();
+
+  // Um ponto rolado em que o botão continua à vista (abaixo do topo fixo): o clique não rola por conta própria.
+  const botao = page.getByRole('button', { name: 'Vídeo de Remada curvada de teste' });
+  const rolagem = (para?: number) => botao.evaluate((el, alvo) => {
+    let n = el.parentElement!;
+    while (n.parentElement && !(n.scrollHeight > n.clientHeight && /auto|scroll/.test(getComputedStyle(n).overflowY))) n = n.parentElement;
+    if (alvo != null) n.scrollTop = alvo;
+    return n.scrollTop;
+  }, para);
+  await rolagem(60);
+  await caixaParada(botao);
+  const antes = await rolagem();
+  expect(antes).toBe(60);
+
+  const folha = page.getByRole('dialog', { name: 'Vídeo, Remada curvada de teste' });
+  await botao.click();
+  await expect(folha).toBeVisible();
+  await expect(folha.getByRole('button', { name: 'Abrir no YouTube: Remada curvada de teste' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0);
+  if (PASTA) await page.screenshot({ path: `${PASTA}/video-no-treino-390-capa.png` });
+  await page.clock.setFixedTime(new Date('2026-10-19T12:00:30-03:00'));
+  await folha.getByRole('button', { name: 'Assistir aqui: Remada curvada de teste' }).click();
+  await expect(page.locator('iframe')).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  if (PASTA) await page.screenshot({ path: `${PASTA}/video-no-treino-390.png` });
+  // O foco está no player: Shift+Tab volta ao X e Enter fecha.
+  await page.keyboard.press('Shift+Tab');
+  await expect(folha.getByRole('button', { name: 'Fechar', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(folha).toHaveCount(0);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(botao).toBeFocused();
+  await caixaParada(botao);
+  expect(await rolagem()).toBe(antes);
+  await expect(carga).toHaveValue('57,5');
+  await expect(page.getByLabel('60 segundos restantes', { exact: true })).toBeVisible();
+
+  // O voltar do navegador, com o player montado, fecha só o vídeo.
+  await botao.click();
+  await folha.getByRole('button', { name: 'Assistir aqui: Remada curvada de teste' }).click();
+  await expect(page.locator('iframe')).toHaveCount(1);
+  await page.goBack();
+  await expect(folha).toHaveCount(0);
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(carga).toHaveValue('57,5');
+  await caixaParada(botao);
+  expect(await rolagem()).toBe(antes);
+
+  // Sem rede: só o aviso, o treino segue.
+  await context.setOffline(true);
+  await botao.click();
+  await expect(page.getByText('O vídeo precisa de internet.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await context.setOffline(false);
+  await botao.click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await semRolagemDeLado(page)).toBe(true);
+  expect(errosDaPagina).toEqual([]);
+});

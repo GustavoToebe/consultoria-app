@@ -869,7 +869,7 @@ function esperarAntesDe(tentativas: number, inicio: number): Promise<void> {
 }
 
 /** O aparelho diz que está sem rede (web: `navigator.onLine`; nativo: NetInfo). Na dúvida (NetInfo falhou), sem rede. */
-async function semRede(): Promise<boolean> {
+export async function semRede(): Promise<boolean> {
   if (WEB_NAVEGADOR) return typeof navigator !== 'undefined' && navigator.onLine === false;
   try {
     // require sob demanda: o NetInfo exige o módulo nativo ao carregar, e o cliente é importado por quase todo teste do Jest.

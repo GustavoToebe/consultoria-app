@@ -5,6 +5,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { Texto } from '../../ui/Texto';
+import { ComecoDoRecado } from '../RecadoDoTreinador';
 
 /**
  * "Orientações do treinador" na coluna de apoio do Treino na web larga (seção 2 de `docs/planos/aluno-web-layout.md`): o
@@ -18,12 +19,12 @@ export function OrientacoesAbertas({ objetivo, orientacoes }: { objetivo: string
   if (!orientacoes?.trim()) return <Cartao titulo="Orientações do treinador" resumo={resumo}>{null}</Cartao>;
   const { introducao, secoes } = secoesDasOrientacoes(orientacoes);
   return (
-    <Cartao titulo="Orientações do treinador" resumo={resumo} recolhivel recolhido={false}>
-      {introducao ? <Texto variante="suave">{introducao}</Texto> : null}
+    <Cartao titulo="Orientações do treinador" resumo={resumo} recolhivel recolhido={false} resumoFechado={<ComecoDoRecado texto={orientacoes} />}>
+      {introducao ? <Texto>{introducao}</Texto> : null}
       {secoes.map((s, i) => (
         <View key={`${i}:${s.titulo}`} style={[estilos.secao, { borderTopColor: cores.divisor, borderTopWidth: i === 0 && !introducao ? 0 : 1 }]}>
           <Texto nivel={3} style={estilos.titulo}>{s.titulo}</Texto>
-          {s.texto ? <Texto variante="suave">{s.texto}</Texto> : null}
+          {s.texto ? <Texto>{s.texto}</Texto> : null}
         </View>
       ))}
     </Cartao>

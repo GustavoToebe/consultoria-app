@@ -28,6 +28,7 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 | D18 | Soma | Precisa dar 100%; a tela mostra quanto falta ou passou | Gustavo, 29/12 |
 | D19 | Desenho parado | A posição inicial: braço de cima deitado, do meio na diagonal, de baixo reto para baixo, no editor e na folha. Só "Onde pesa mais" gira, com o título e nada embaixo | Saraiva, 30/12 |
 | D20 | Pedido na folha | Etiqueta "Treinador pediu N%" na cor de ação, exceção pedida à regra de só a ação principal levar a cor | Saraiva, 30/12 |
+| D21 | Carga de trabalho de hoje | Com ela preenchida, a WS ainda não feita já mostra o peso de cada ponto pelo pedido, com "Usar"; o ✓ direto grava a divisão, e o back-off sai em cada ponto. A WS seguinte repete a divisão feita na anterior. A carga da última vez, a WS feita só com o total e o peso digitado na caixa da série não viram divisão | Gustavo, 30/12; WS seguinte e o que fica de fora: Claude |
 
 ## Passos
 - [ ] 1. API: formato, validação na publicação, cópias, rótulos do Over e o campo no pacote do aluno — commit: —

@@ -61,6 +61,8 @@ export interface SerieDoPdf {
   linha: string;
   /** Embaixo dela: as etapas (blocos e pausa, ou etapa inicial e retomadas) e o descanso depois da série. */
   detalhes: string[];
+  /** "Observação desta série: …": do treinador, então sai no recado (nunca cinza nem menor). */
+  observacao?: string;
 }
 
 /**
@@ -81,9 +83,11 @@ export function seriesDoPdf(e: Pick<ExercicioPlano, 'series'>, config: Configura
     const descanso = comDescanso ? textoDoDescansoDasSeries(g.series) : '';
     if (descanso) detalhes.push(`Descanso depois da série: ${descanso}`);
     const observacao = primeira.alvoExtra?.trim();
-    if (observacao) detalhes.push(`${ROTULO_DA_OBSERVACAO_DA_SERIE}: ${observacao}`);
     detalhes.push(...linhasDoPerfil(primeira.perfilDeResistencia, 'Perfil desta série'));
-    return { linha: descreverGrupo(g, config, { etapasAParte: true, semObservacao: true, unidade }), detalhes };
+    return {
+      linha: descreverGrupo(g, config, { etapasAParte: true, semObservacao: true, unidade }), detalhes,
+      ...(observacao ? { observacao: `${ROTULO_DA_OBSERVACAO_DA_SERIE}: ${observacao}` } : null),
+    };
   });
 }
 
@@ -143,14 +147,14 @@ export function blocoGlossario(conteudo: ConteudoTreino, config: Configuracao): 
 function celulaDeSeries(e: ExercicioPlano, config: Configuracao, comDescanso: boolean, unidade: UnidadeDeCarga): string {
   const grupos = seriesDoPdf(e, config, comDescanso, unidade);
   if (!grupos.length) return '—';
-  return grupos.map((g) => `<div class="serie">${esc(g.linha)}${g.detalhes.map((d) => `<div class="etapas">${esc(d)}</div>`).join('')}</div>`).join('');
+  return grupos.map((g) => `<div class="serie">${esc(g.linha)}${g.detalhes.map((d) => `<div class="etapas">${esc(d)}</div>`).join('')}${g.observacao ? `<div class="recado">${escLinhas(g.observacao)}</div>` : ''}</div>`).join('');
 }
 
 function linhaExercicio(e: ExercicioPlano, config: Configuracao, comDescanso: boolean, unidade: UnidadeDeCarga): string {
   const obs = obsDoExercicio(e);
   const execucao = textoExecucao(e);
   return `<tr>
-<td><strong>${esc(e.nome)}</strong>${execucao ? `<div class="suave">${esc(execucao)}</div>` : ''}</td>
+<td><strong>${esc(e.nome)}</strong>${execucao ? `<div>${esc(execucao)}</div>` : ''}</td>
 <td>${celulaDeSeries(e, config, comDescanso, unidade)}</td>
 <td>${obs.map(esc).join('<br>') || '—'}</td>
 <td>${link(e.videoUrl, 'Vídeo')}</td>
@@ -180,7 +184,7 @@ function blocoSessao(s: Sessao, config: Configuracao, unidade: UnidadeDeCarga, n
   // Sem dia fixo: acrescenta "2x na semana" só se o nome ainda não diz.
   const dia = rotuloDoDia(s);
   const titulo = s.diaSemana || s.nome.toLowerCase().includes(dia.toLowerCase()) ? s.nome : `${s.nome} (${dia})`;
-  const extras = [s.cardio ? `<div><strong>Cardio:</strong> ${esc(s.cardio)}</div>` : '', s.observacao ? `<div class="suave">${escLinhas(s.observacao)}</div>` : ''].join('');
+  const extras = [s.cardio ? `<div><strong>Cardio:</strong> ${esc(s.cardio)}</div>` : '', s.observacao ? `<div class="recado">${escLinhas(s.observacao)}</div>` : ''].join('');
   if (!s.exercicios.length) {
     return `<div class="${classes('bloco', novaPagina && NOVA_PAGINA)}"><h2>${esc(titulo)}</h2><div class="suave">${esc(rotuloDoTipo(s))}</div>${extras}</div>`;
   }
@@ -195,7 +199,6 @@ function blocoSessao(s: Sessao, config: Configuracao, unidade: UnidadeDeCarga, n
 const CSS_INSTRUCOES = `
 .doc .serie { border-left: 2pt solid #c8c8c8; padding: 1pt 0 1pt 5pt; margin: 0 0 4pt; break-inside: avoid; }
 .doc .serie:last-child { margin-bottom: 0; }
-.doc .serie .etapas { color: #444; font-size: 0.92em; }
 .doc table.instrucoes td { border-bottom: 1px solid #e3e3e3; padding: 5pt 6pt; }
 .doc table.instrucoes td.termo { width: 26%; font-weight: 700; white-space: nowrap; }
 .doc table.instrucoes .sub { color: #333; padding-left: 8pt; }
@@ -221,7 +224,7 @@ export function blocoInstrucoes(texto: string): string {
     .map((i) =>
       i.termo
         ? `<tr><td class="termo">${esc(i.termo)}</td><td>${i.linhas.map((l, n) => (n === 0 ? esc(l) : `<div class="sub">${esc(l)}</div>`)).join('')}</td></tr>`
-        : `<tr><td colspan="2" class="suave">${esc(i.linhas.join(' '))}</td></tr>`,
+        : `<tr><td colspan="2">${esc(i.linhas.join(' '))}</td></tr>`,
     )
     .join('');
   return `<section><h2>Instruções</h2><table class="instrucoes"><tbody>${linhas}</tbody></table></section>`;
@@ -269,7 +272,7 @@ export function documentoTreino(d: DadosPdfTreino): Documento {
       emitidoEm: d.emitidoEm,
     }),
     ...secoesMontadas('treino', valores, {
-      APRESENTACAO: [c.objetivo ? `<div><strong>Objetivo:</strong> ${esc(c.objetivo)}</div>` : '', c.orientacoes ? `<div class="suave">${escLinhas(c.orientacoes)}</div>` : ''].join('\n'),
+      APRESENTACAO: [c.objetivo ? `<div><strong>Objetivo:</strong> ${esc(c.objetivo)}</div>` : '', c.orientacoes ? `<div>${escLinhas(c.orientacoes)}</div>` : ''].join('\n'),
       SESSOES: semanas.join('\n'),
       GLOSSARIO: blocoGlossario(c, metodologia ?? CONFIGURACAO_PADRAO),
       INSTRUCOES: d.instrucoesTreino?.trim() ? blocoInstrucoes(d.instrucoesTreino) : '',
