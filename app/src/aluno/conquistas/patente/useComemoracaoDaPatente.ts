@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { obterNovidadesDaGamificacao, pedirComemoracaoDaPatente, pedirFimDaTemporada } from '../../../api/gamificacao';
-import type { FimDeTemporada, PatenteNova } from '../../../api/gamificacaoTipos';
+import { obterNovidadesDaGamificacao, obterResumoDaGamificacao, pedirComemoracaoDaPatente, pedirFimDaTemporada } from '../../../api/gamificacao';
+import type { EstiloDoElo, FimDeTemporada, PatenteNova } from '../../../api/gamificacaoTipos';
 import { subiuDeDivisao } from '../../../dominio/comemoracaoDaPatente';
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { useJanelaAberta } from '../../../ui/historicoDasFolhas';
@@ -16,11 +16,17 @@ interface Vez<T> {
   carregarTela: () => Promise<unknown>;
   pedir: () => Promise<T | null>;
 }
-const DA_PATENTE: Vez<PatenteNova> = {
-  guardada: null, carregarTela: carregarTelaDaPatente, pedir: async () => (await pedirComemoracaoDaPatente()).patenteNova,
+/** O estilo do elo vem antes do pedido, que só acontece uma vez; sem resposta, a comemoração sai no Lapidado. */
+async function noEstilo<T>(pedir: () => Promise<T | null>): Promise<(T & { estilo?: EstiloDoElo }) | null> {
+  const estilo = await obterResumoDaGamificacao().then((r) => r.estiloDoElo, () => undefined);
+  const item = await pedir();
+  return item && { ...item, estilo };
+}
+const DA_PATENTE: Vez<PatenteNova & { estilo?: EstiloDoElo }> = {
+  guardada: null, carregarTela: carregarTelaDaPatente, pedir: () => noEstilo(async () => (await pedirComemoracaoDaPatente()).patenteNova),
 };
-const DO_FIM_DE_TEMPORADA: Vez<FimDeTemporada> = {
-  guardada: null, carregarTela: carregarTelaDoFimDeTemporada, pedir: async () => (await pedirFimDaTemporada()).fimDeTemporada,
+const DO_FIM_DE_TEMPORADA: Vez<FimDeTemporada & { estilo?: EstiloDoElo }> = {
+  guardada: null, carregarTela: carregarTelaDoFimDeTemporada, pedir: () => noEstilo(async () => (await pedirFimDaTemporada()).fimDeTemporada),
 };
 
 /**

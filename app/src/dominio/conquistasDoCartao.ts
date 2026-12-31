@@ -1,4 +1,4 @@
-import type { Emblema, FaceDoEmblema, PaginaDoExtrato, Rank, Raridade, ResumoDaGamificacao } from '../api/gamificacaoTipos';
+import type { Emblema, EstiloDoElo, FaceDoEmblema, PaginaDoExtrato, Rank, Raridade, ResumoDaGamificacao } from '../api/gamificacaoTipos';
 import { hojeEmBrasilia } from './financeiro';
 import { nomeDaPatente, textoDoXp } from './gamificacao';
 
@@ -24,6 +24,8 @@ export const emblemasDoDia = (emblemas: readonly Emblema[], data: string): Emble
 
 export interface EloDoCartao {
   patente: Rank;
+  /** O desenho que o aluno escolheu; sem ele, o Lapidado. */
+  estilo?: EstiloDoElo;
   nome: string;
   /** "+55 XP hoje"; sem XP conhecido, nulo. */
   xp: string | null;
@@ -37,7 +39,7 @@ export function eloDoCartao({ resumo, extrato, data, hoje }: { resumo: ResumoDaG
   if (!resumo.ativa || data !== hoje) return null;
   const inteiro = !extrato.temMais || extrato.itens.some((l) => l.data < data);
   const pontos = inteiro ? extrato.itens.filter((l) => l.data === data).reduce((s, l) => s + l.pontos, 0) : 0;
-  return { patente: resumo.patente, nome: nomeDaPatente(resumo.patente), xp: pontos > 0 ? `+${textoDoXp(pontos)} hoje` : null };
+  return { patente: resumo.patente, estilo: resumo.estiloDoElo, nome: nomeDaPatente(resumo.patente), xp: pontos > 0 ? `+${textoDoXp(pontos)} hoje` : null };
 }
 
 /** O que a tela sabe das conquistas deste treino. `fora`: a consultoria não usa a gamificação, e as duas opções somem. */
