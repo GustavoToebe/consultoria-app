@@ -31,6 +31,7 @@ import {
   temDuplicidade,
 } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { podeChamarApi } from '../../dominio/permissoes';
 import { ALVO_TOQUE, espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { atalhoRespostasProntas } from './AtalhoRespostasProntas';
 import { CartaoLinkInscricao } from './CartaoLinkInscricao';
@@ -118,7 +119,7 @@ export function TelaInteressados({ inscricaoInicial }: {
   inscricaoInicial?: string;
 } = {}) {
   const hoje = useHojeEmBrasilia();
-  const { pode, usuario } = useSessao();
+  const { pode, usuario, soAlunosProprios } = useSessao();
   const { width } = useWindowDimensions();
   const abrirWhatsApp = useAbrirWhatsApp();
   // `?situacao=NOVA` vem do contador "Interessados novos" do Início; `?meus=true`, do filtro "Meus" de lá. Os mini-cartões
@@ -126,7 +127,9 @@ export function TelaInteressados({ inscricaoInicial }: {
   // pelas abas leva só a `visao`, então o filtro do endereço sai junto.
   const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; profissao?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; destaque?: string; passoPendente?: string; ordem?: string; retornos?: string; etapas?: string | string[]; abrir?: string }>();
   const { visao: visaoPedida, retornos: retornosPedidos, etapas: etapasPedidas } = parametros;
-  const visao: Visao = VISOES.find((v) => v.valor === visaoPedida)?.valor ?? 'lista';
+  // Os Indicadores somam o funil da consultoria inteira: com a trava, a visão some e o `?visao=` cai na Lista.
+  const visoes = VISOES.filter((v) => v.valor !== 'indicadores' || podeChamarApi('/inscricoes/indicadores', soAlunosProprios));
+  const visao: Visao = visoes.find((v) => v.valor === visaoPedida)?.valor ?? 'lista';
   const soRetornos = visao === 'lista' && retornosPedidos === RETORNOS_ATE_HOJE;
   const etapas = visao === 'kanban' ? etapasDoEndereco(etapasPedidas) : null;
   const lidos = lerDoEndereco(parametros);
@@ -244,7 +247,7 @@ export function TelaInteressados({ inscricaoInicial }: {
           aparecerem cedo no celular. */}
       <CartaoLinkInscricao podeAlterar={pode('INSCRICAO_ALTERAR')} responsaveis={responsaveis.dados ?? []}
         destaques={destaques.dados} aoMudarDestaques={(d) => { destaques.definir(d); recarregar(); }} />
-      <Abas abas={VISOES} ativa={visao} aoMudar={setVisao} />
+      <Abas abas={visoes} ativa={visao} aoMudar={setVisao} />
       {visao === 'indicadores' ? <Indicadores /> : soRetornos ? (
         <>
           {/* Retornos do dia (mini-cartão do Início): a fila de retornos só tem o filtro Todos/Meus; busca, responsável,

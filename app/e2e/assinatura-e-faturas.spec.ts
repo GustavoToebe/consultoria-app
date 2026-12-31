@@ -48,7 +48,7 @@ const CONSUMO: ConsumoDoPlano = {
   ],
 };
 
-async function abrir(page: Page, caminho: string, largura: number, altura = 900, conta = CONTA) {
+async function abrir(page: Page, caminho: string, largura: number, altura = 900, conta = CONTA, consumo = CONSUMO) {
   await page.setViewportSize({ width: largura, height: altura });
   await fixarHoje(page);
   // O clique no `mailto:` fica registrado e não sai da página (o navegador sem interface não tem programa de e-mail).
@@ -65,13 +65,13 @@ async function abrir(page: Page, caminho: string, largura: number, altura = 900,
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'CONTA_LER'] })),
     'GET /inscricoes': { corpo: [] },
     'GET /minha-conta': { corpo: conta },
-    'GET /minha-conta/consumo': { corpo: CONSUMO },
+    'GET /minha-conta/consumo': { corpo: consumo },
   });
   await page.goto(caminho);
   await expect(page.getByRole('heading', { level: 2, name: 'Faturas' })).toBeVisible();
   // A tela e a grade do Consumo desenham uma coluna antes de medir a largura: no PC, só segue com as colunas e os mini
   // cartões lado a lado (antes disso a altura do Consumo e a posição do Cadastro ainda mudam).
-  if (largura >= 1280 && caminho === '/treinador/minha-conta') {
+  if (largura >= 1280 && caminho === '/treinador/minha-conta' && consumo.itens.length) {
     await expect(async () => {
       const [a, c] = [await secao(page, 'assinatura').getByTestId('cartao').first().boundingBox(), await secao(page, 'consumo').getByTestId('cartao').first().boundingBox()];
       expect(a && c && c.x > a.x).toBeTruthy();
@@ -105,6 +105,14 @@ test('1280: página única sem abas, quatro seções, Consumo uma vez só e a as
   await expect(secao(page, 'consumo').getByText('Atualizado em 19/10/2026 12:12')).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
+});
+
+test('1280: consumo sem itens (trava "só os próprios alunos"): a página abre sem o cartão de Consumo', async ({ page }) => {
+  await abrir(page, '/treinador/minha-conta', 1280, 900, CONTA, { ...CONSUMO, itens: [] });
+  await expect(page.getByTestId('secao-assinatura')).toBeVisible();
+  await expect(page.getByTestId('secao-cadastro')).toBeVisible();
+  await expect(page.getByTestId('secao-consumo')).toHaveCount(0);
+  await expect(page.getByText('Consumo do plano', { exact: true })).toHaveCount(0);
 });
 
 test('1280: barra de uso verde, âmbar e vermelha com limite; "Sem limite" sem barra', async ({ page }) => {

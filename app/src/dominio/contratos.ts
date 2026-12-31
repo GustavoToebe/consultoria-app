@@ -489,8 +489,8 @@ export function motivoDaTagDesconhecida(tags: readonly string[]): string {
 }
 
 /** "Usado em N contratos" da lista de modelos; sem o dado, nada. */
-export function textoDoUso(usadoEm: number | undefined): string | null {
-  if (usadoEm === undefined) return null;
+export function textoDoUso(usadoEm: number | null | undefined): string | null {
+  if (usadoEm == null) return null;
   if (usadoEm === 0) return 'Ainda não usado';
   return `Usado em ${usadoEm} ${usadoEm === 1 ? 'contrato' : 'contratos'}`;
 }
