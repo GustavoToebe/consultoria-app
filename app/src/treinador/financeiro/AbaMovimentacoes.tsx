@@ -8,6 +8,7 @@ import { categoriasDoFinanceiro, contasDoFinanceiro } from '../../api/rotas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import { CHAVES_DO_EXTRATO, extratoParaEndereco, type FiltrosDoExtrato } from '../../dominio/filtrosDoFinanceiro';
 import { contasParaEscolher } from '../../dominio/movimentacoes';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Escolha } from '../../ui/Escolha';
@@ -32,6 +33,7 @@ const PARTES: { valor: Parte; rotulo: string }[] = [
 export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
   const { parte: pedida } = useLocalSearchParams<{ parte?: string }>();
   const parte: Parte = PARTES.find((p) => p.valor === pedida)?.valor ?? 'extrato';
+  const { suporte } = useSessao();
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const contas = useCarregar('contas-do-financeiro', () => contasDoFinanceiro());
   const categorias = useCarregar('categorias-do-financeiro', () => categoriasDoFinanceiro());
@@ -72,7 +74,7 @@ export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
             ) : (
               <>
                 {poucas ? null : <Botao rotulo="Transferir" tipo="secundario" Icone={ArrowLeftRight} aoTocar={() => setAcaoDeConta('transferir')} />}
-                <Botao rotulo="Nova conta" Icone={Plus} aoTocar={() => setAcaoDeConta('nova')} />
+                {suporte ? null : <Botao rotulo="Nova conta" Icone={Plus} aoTocar={() => setAcaoDeConta('nova')} />}
               </>
             )}
           </View>

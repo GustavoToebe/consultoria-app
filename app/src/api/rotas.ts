@@ -29,6 +29,7 @@ import type {
   ContaRequest,
   Contas,
   ContasAPagar,
+  DadosDaConta,
   FiltroDoExtrato,
   ItensSemConta,
   PagarRequest,
@@ -3469,6 +3470,9 @@ export const criarConta = (corpo: ContaRequest) =>
   requisicao<ContaFinanceira>("/financeiro/contas", { metodo: "POST", corpo });
 export const alterarConta = (id: string, corpo: ContaRequest) =>
   requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}`, { metodo: "PUT", corpo });
+/** "Copiar dados": a única leitura com titular, agência e número (ALTERAR; fica na auditoria). */
+export const dadosDaConta = (id: string) =>
+  requisicao<DadosDaConta>(`/financeiro/contas/${seg(id)}/dados`, { metodo: "POST" });
 export const arquivarConta = (id: string, arquivar: boolean) =>
   requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}/${arquivar ? "arquivar" : "desarquivar"}`, { metodo: "POST" });
 export const excluirConta = (id: string, versao: number) =>

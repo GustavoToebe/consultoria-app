@@ -136,7 +136,7 @@ for (const largura of [390, 1280]) {
       await page.keyboard.press('Escape');
       await page.getByRole('radio', { name: 'Contas' }).click();
       await page.getByRole('button', { name: 'Nova conta' }).click();
-      await expect(page.getByRole('dialog', { name: 'Nova conta' }).getByText(/Não pedimos agência/)).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Nova conta' }).getByText('Como você reconhece esta conta no app.')).toBeVisible();
       await foto(page, `nova-conta-${largura}-${tema}`);
       await semRolagemLateral(page);
     });
@@ -334,7 +334,7 @@ test('contas: criar no vermelho, escolher onde cai, definir o que está sem cont
   await folha.getByRole('checkbox', { name: 'A conta estava no vermelho' }).click();
   await folha.getByRole('button', { name: 'Criar conta' }).click();
   await expect(page.getByText('Conta criada.')).toBeVisible();
-  expect(enviados('POST', '/financeiro/contas')[0].corpo).toEqual({ nome: 'Cheque especial', tipo: 'BANCO', saldoInicialCentavos: -12_000, dataInicial: '2026-10-19' });
+  expect(enviados('POST', '/financeiro/contas')[0].corpo).toEqual({ nome: 'Cheque especial', tipo: 'BANCO', saldoInicialCentavos: -12_000, dataInicial: '2026-10-19', pedidoId: expect.any(String) });
 
   await page.getByRole('button', { name: 'Registrado à mão, em dinheiro: Sem conta. Escolher.' }).click();
   await page.getByRole('option', { name: /Dinheiro em mãos/ }).click();

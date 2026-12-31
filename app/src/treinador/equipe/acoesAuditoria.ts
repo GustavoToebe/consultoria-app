@@ -41,7 +41,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   COBRANCA_CANCELADA:'Cobrança cancelada',COBRANCA_BAIXA_DESFEITA:'Baixa de cobrança desfeita',
   COBRANCA_ESTORNADA:'Cobrança marcada como estornada',COBRANCA_CONTESTADA:'Cobrança marcada como contestada',COBRANCA_CONTESTACAO_ENCERRADA:'Contestação encerrada (cobrança continua paga)',PAGAMENTO_MANUAL_REGISTRADO:'Pagamento registrado manualmente',
   LANCAMENTO_FINANCEIRO_CRIADO:'Lançamento financeiro criado',LANCAMENTO_FINANCEIRO_ALTERADO:'Lançamento financeiro editado',LANCAMENTO_FINANCEIRO_EXCLUIDO:'Lançamento financeiro excluído',
-  CONTA_FINANCEIRA_CRIADA:'Conta do financeiro criada',CONTA_FINANCEIRA_ALTERADA:'Conta do financeiro editada',CONTA_FINANCEIRA_EXCLUIDA:'Conta do financeiro excluída',
+  CONTA_FINANCEIRA_CRIADA:'Conta do financeiro criada',CONTA_FINANCEIRA_ALTERADA:'Conta do financeiro editada',CONTA_FINANCEIRA_EXCLUIDA:'Conta do financeiro excluída',CONTA_FINANCEIRA_DADOS_COPIADOS:'Dados da conta do financeiro copiados',
   TRANSFERENCIA_CRIADA:'Transferência registrada',TRANSFERENCIA_ALTERADA:'Transferência editada',TRANSFERENCIA_EXCLUIDA:'Transferência excluída',
   CATEGORIA_FINANCEIRA_CRIADA:'Categoria financeira criada',CATEGORIA_FINANCEIRA_ALTERADA:'Categoria financeira editada',
   FINANCEIRO_EXPORTADO:'Financeiro exportado em CSV',

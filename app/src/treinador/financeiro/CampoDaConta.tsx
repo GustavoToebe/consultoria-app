@@ -30,11 +30,13 @@ const NOVA = 'nova-conta';
  * na lista na hora (sem esperar a recarga), vai para `criou` e o foco volta ao `campo`.
  */
 export function useContaNova<C extends readonly ContaFinanceira[] | undefined>(contas: C, aoMudar: () => void) {
+  const { suporte } = useSessao();
   const [criadas, setCriadas] = useState<ContaFinanceira[]>([]);
   const [pedido, setPedido] = useState<{ campo: RefObject<{ focus: () => void } | null>; criou?: (id: string) => void } | null>(null);
   return {
     contas: (contas && [...contas, ...criadas.filter((n) => !contas.some((c) => c.id === n.id))]) as C | ContaFinanceira[],
-    cadastrar: (campo: RefObject<{ focus: () => void } | null>, criou?: (id: string) => void) => setPedido({ campo, criou }),
+    /** Ausente na sessão de suporte da Central: a API não a deixa criar conta. */
+    cadastrar: suporte ? undefined : (campo: RefObject<{ focus: () => void } | null>, criou?: (id: string) => void) => setPedido({ campo, criou }),
     folha: pedido ? (
       <FolhaDaConta conta={null} aoFechar={() => setPedido(null)} aoMudar={(nova) => {
         aoMudar();

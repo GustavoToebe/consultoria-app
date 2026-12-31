@@ -149,7 +149,8 @@ export function useTransferencia({ contas, cadastrar, digitado: { valor, descric
 }
 
 export function FolhaDaTransferencia({ contas, original, aoMudar, aoFechar }: {
-  contas: readonly ContaFinanceira[]; original: Transferencia | null; aoMudar: () => void; aoFechar: () => void;
+  /** Indefinido = a lista não carregou: a folha continua aberta, com o que foi digitado. */
+  contas: readonly ContaFinanceira[] | undefined; original: Transferencia | null; aoMudar: () => void; aoFechar: () => void;
 }) {
   const [digitado, setDigitado] = useState<Digitado>({ valor: centavosParaCampo(original?.valorCentavos), descricao: original?.descricao ?? '' });
   const nova = useContaNova(contas, aoMudar);

@@ -54,7 +54,7 @@ for (const largura of [390, 1366]) {
     await expect(page.getByRole('option').last()).toHaveText('+ Cadastrar conta');
     await page.getByRole('option', { name: 'Cadastrar conta' }).click();
     await expect(page.getByRole('dialog', { name: 'Nova conta' })).toBeVisible();
-    if (largura > 390) await expect(page.getByRole('dialog', { name: 'Nova conta' }).getByLabel('Nome')).toBeFocused();
+    if (largura > 390) await expect(page.getByRole('dialog', { name: 'Nova conta' }).getByRole('button', { name: 'Banco: Escolher.' })).toBeFocused();
     await foto(page, `conta-nova-por-cima-${largura}`);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Nova conta' })).toHaveCount(0);

@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 
 import type { AlunoDetalhe, AlunoResumo, ResultadoLote, UsoDasCategorias } from '../src/api/tipos';
 import type {
-  AjusteDaCobranca, Categoria, CategoriaRequest, ContaFinanceira, ContaRequest, Contas, LancamentoRequest, PadraoDoRecebimento, Transferencia, TransferenciaRequest, CobrancaAvulsaRequest, CobrancaAvulsaResponse, CobrancaDoAluno, CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, FinanceiroDoAluno, FormaDeRecebimento,
+  AjusteDaCobranca, Categoria, CategoriaRequest, ContaFinanceira, ContaRequest, Contas, DadosDaConta, LancamentoRequest, PadraoDoRecebimento, Transferencia, TransferenciaRequest, CobrancaAvulsaRequest, CobrancaAvulsaResponse, CobrancaDoAluno, CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, FinanceiroDoAluno, FormaDeRecebimento,
   ContasAPagar, ItemDoExtrato, ItensSemConta, PagarRequest, PaginaDoExtrato,
   FormasDeRecebimento, FormasDeRecebimentoRequest, Inadimplente, JurosDoParcelamento, EncerrarContratacaoRequest, LancamentoResponse, Lembretes,
   LembretesDaCobranca, Painel, PlanoResponse, PreviaDoEncerramento, RecebimentoOnline, ResumoDaSaidaDoAluno, ResumoDoContrato, TipoDeChavePix, VisaoGeralDoFinanceiro,
@@ -118,13 +118,14 @@ export const CATEGORIAS_PRONTAS: Categoria[] = [
   categoriaPronta(21, 'Retirada', 'RETIRADA'),
 ];
 
+const SEM_DADOS: Pick<ContaFinanceira, 'bancoCodigo' | 'dados'> = { bancoCodigo: null, dados: { temTitular: false, temAgencia: false, finalDaConta: null, modalidade: null } };
 export const CONTA_BANCO: ContaFinanceira = {
   id: 'cb000000-0000-4000-8000-000000000001', nome: 'Banco Fictício', tipo: 'BANCO', saldoInicialCentavos: 100_000, dataInicial: '2026-01-01', arquivada: false,
-  saldoCentavos: 482_000, temMovimentacao: true, versao: 1,
+  saldoCentavos: 482_000, temMovimentacao: true, versao: 1, ...SEM_DADOS,
 };
 export const CONTA_CAIXA: ContaFinanceira = {
   id: 'cb000000-0000-4000-8000-000000000002', nome: 'Dinheiro em mãos', tipo: 'DINHEIRO', saldoInicialCentavos: 0, dataInicial: '2026-10-01', arquivada: false,
-  saldoCentavos: 30_000, temMovimentacao: false, versao: 0,
+  saldoCentavos: 30_000, temMovimentacao: false, versao: 0, ...SEM_DADOS,
 };
 
 /** Painel com números fictícios (seis meses até outubro de 2026). */
@@ -174,6 +175,9 @@ export interface EstadoFinanceiro {
   pedidosDeLancamento: Record<string, LancamentoResponse>;
   /** Contas de Movimentações, com o saldo pronto (o falso não calcula). */
   contas: ContaFinanceira[];
+  /** Os dados inteiros por id da conta, que só `/dados` devolve, e o pedido que criou cada uma. */
+  dadosDasContas: Record<string, DadosDaConta>;
+  pedidosDeConta: Record<string, { corpo: string; id: string }>;
   padroes: PadraoDoRecebimento[];
   semConta: { pagamentos: number; lancamentos: number };
   comprovanteDisponivel: boolean;
@@ -360,7 +364,7 @@ function formasDoAluno(estado: EstadoFinanceiro, planoTemLink: boolean): FormaDe
 export function estadoFinanceiro(parcial: Partial<EstadoFinanceiro> = {}): EstadoFinanceiro {
   return {
     planos: [], contratacoes: [], cobrancas: [], lancamentos: [], inadimplentes: [], painel: PAINEL_COM_DADOS,
-    pedidosDeLancamento: {}, contas: [], padroes: [], semConta: { pagamentos: 0, lancamentos: 0 }, comprovanteDisponivel: true, categorias: CATEGORIAS_PRONTAS.map((c) => ({ ...c })), transferencias: [],
+    pedidosDeLancamento: {}, contas: [], dadosDasContas: {}, pedidosDeConta: {}, padroes: [], semConta: { pagamentos: 0, lancamentos: 0 }, comprovanteDisponivel: true, categorias: CATEGORIAS_PRONTAS.map((c) => ({ ...c })), transferencias: [],
     recebimento: { ...RECEBIMENTO_NAO_CONFIGURADO }, chaveGuardada: null, conferencias: [], pagamentoOnline: false, retornos: [],
     lembretes: { ...LEMBRETES_PADRAO }, lembretesDasCobrancas: {}, alunoRecebeLembretes: true, falhaAoDefinirLembretesDoAluno: null,
     pedidosDeLembretesDoAluno: [], renovacoes: null, renovacoesMeus: null, recusasDoLote: {}, lotesRecebidos: [], previas: {}, previaQueMuda: null,
@@ -808,7 +812,21 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
     return json(route, item);
   };
   const tirar = <T extends { id: string }>(route: Route, lista: T[], id: string) => { lista.splice(lista.findIndex((x) => x.id === id), 1); return route.fulfill({ status: 204 }); };
-  const dadosDaConta = (c: ContaRequest) => ({ nome: c.nome, tipo: c.tipo, saldoInicialCentavos: c.saldoInicialCentavos, dataInicial: c.dataInicial });
+  /** Como a API: omitido mantém, vazio apaga, `removerDados` apaga os quatro e "Em mãos" apaga tudo; a lista só diz o que há. */
+  const final = (numero: string | null) => { const n = (numero ?? '').replace(/[^0-9Xx]/g, ''); return n ? n.slice(-Math.min(4, Math.floor(n.length / 2))) : null; };
+  const conteudoDaConta = (c: ContaRequest, id: string, bancoAntes: string | null) => {
+    const some = c.removerDados || c.tipo === 'DINHEIRO';
+    const antes = (!some && estado.dadosDasContas[id]) || { titular: null, agencia: null, numero: null, modalidade: null };
+    const novo = <V extends string>(v: V | '' | undefined, guardado: V | null) => (v === undefined ? guardado : v || null);
+    const d: DadosDaConta = {
+      titular: novo(c.dados?.titular, antes.titular), agencia: novo(c.dados?.agencia, antes.agencia), numero: novo(c.dados?.numero, antes.numero), modalidade: novo(c.dados?.modalidade, antes.modalidade),
+    };
+    estado.dadosDasContas[id] = d;
+    return {
+      nome: c.nome, tipo: c.tipo, saldoInicialCentavos: c.saldoInicialCentavos, dataInicial: c.dataInicial, bancoCodigo: c.tipo === 'DINHEIRO' ? null : novo(c.bancoCodigo, bancoAntes),
+      dados: { temTitular: !!d.titular, temAgencia: !!d.agencia, finalDaConta: final(d.numero), modalidade: d.modalidade },
+    };
+  };
   const dadosDaTransferencia = (c: TransferenciaRequest) => ({ origemId: c.origemId, destinoId: c.destinoId, valorCentavos: c.valorCentavos, data: c.data, descricao: c.descricao ?? null });
   return {
     'GET /financeiro/extrato': (p, route) => json(route, extratoFalso(estado, p)),
@@ -840,8 +858,14 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
       padroes: estado.padroes, semConta: estado.semConta, comprovanteDisponivel: estado.comprovanteDisponivel,
     } satisfies Contas),
     'POST /financeiro/contas': (p, route) => {
-      const c = p.corpo as ContaRequest;
-      const nova: ContaFinanceira = { id: idFalso('cb'), ...dadosDaConta(c), saldoCentavos: c.saldoInicialCentavos, arquivada: false, temMovimentacao: false, versao: 0 };
+      const { pedidoId, ...c } = p.corpo as ContaRequest;
+      const ja = estado.pedidosDeConta[pedidoId ?? ''];
+      if (ja) {
+        return ja.corpo === JSON.stringify(c) ? json(route, estado.contas.find((x) => x.id === ja.id), 201) : recusa(route, 409, 'Este pedido já foi usado em outra conta.', 'PEDIDO_JA_USADO');
+      }
+      const id = idFalso('cb');
+      if (pedidoId) estado.pedidosDeConta[pedidoId] = { corpo: JSON.stringify(c), id };
+      const nova: ContaFinanceira = { id, ...conteudoDaConta(c, id, null), saldoCentavos: c.saldoInicialCentavos, arquivada: false, temMovimentacao: false, versao: 0 };
       estado.contas.push(nova);
       return json(route, nova, 201);
     },
@@ -850,7 +874,8 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
       estado.padroes = [...estado.padroes.filter((x) => x.origem !== novo.origem), ...(novo.contaId ? [novo] : [])];
       return route.fulfill({ status: 204 });
     },
-    'PUT /financeiro/contas/{id}': (p, route) => { const c = p.corpo as ContaRequest; return mudar(route, conta(p), dadosDaConta(c), c.versao); },
+    'PUT /financeiro/contas/{id}': (p, route) => { const c = p.corpo as ContaRequest; return mudar(route, conta(p), conteudoDaConta(c, naPosicao(p, 3), conta(p)?.bancoCodigo ?? null), c.versao); },
+    'POST /financeiro/contas/{id}/dados': (p, route) => json(route, estado.dadosDasContas[naPosicao(p, 3)]),
     'DELETE /financeiro/contas/{id}': (p, route) => tirar(route, estado.contas, naPosicao(p, 3)),
     'POST /financeiro/contas/{id}/arquivar': (p, route) => mudar(route, conta(p), { arquivada: true }),
     'POST /financeiro/contas/{id}/desarquivar': (p, route) => mudar(route, conta(p), { arquivada: false }),
