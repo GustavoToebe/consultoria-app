@@ -83,11 +83,11 @@ public class RegistroCardio {
     UUID getSerieUid() { return serieUid; }
     UUID getExercicioId() { return exercicioId; }
 
-    /** {@code restrito}: sem batimento, calorias e esforço. */
     boolean isPlanoAnterior() {
         return planoAnterior;
     }
 
+    /** {@code restrito}: sem batimento, calorias e esforço. */
     CardioDtos.Registro registro(boolean restrito) {
         return new CardioDtos.Registro(id, data, tipo, planoVersaoId, sessaoUid, exercicioUid, serieUid, exercicioId, duracaoSeg,
                 distanciaM, inclinacao, nivel, andares,
