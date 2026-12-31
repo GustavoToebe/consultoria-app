@@ -32,7 +32,7 @@ public class GoogleAgendaOutrasService {
     static final int ESCOLHIDAS_MAXIMO = 20;
     static final int DIAS_MAXIMO = 62;
 
-    /** {@code id} é opaco: o do Google (na principal, o e-mail) não sai do servidor. {@code cor} em {@code #RRGGBB} ou nula. */
+    /** {@code id} é opaco: o do Google (na principal, o e-mail) não vai nesta lista. {@code cor} em {@code #RRGGBB} ou nula. */
     public record AgendaDaPessoa(String id, String nome, String cor, boolean escolhida) {
         @Override
         public String toString() {
@@ -42,7 +42,8 @@ public class GoogleAgendaOutrasService {
 
     /**
      * {@code inicio} e {@code fim}: instante ISO ou, no dia inteiro, data ISO com o fim exclusivo (como no Google).
-     * {@code titulo} e {@code link} ("Abrir no Google") podem ser nulos.
+     * {@code titulo} e {@code link} ("Abrir no Google") podem ser nulos. O link carrega o id do calendário (na principal, o
+     * e-mail da conta) até o navegador da própria pessoa.
      */
     public record Evento(String titulo, String inicio, String fim, boolean diaInteiro, String agenda, String cor, String link) {
         @Override

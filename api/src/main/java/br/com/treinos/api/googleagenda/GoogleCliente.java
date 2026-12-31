@@ -16,7 +16,10 @@ interface GoogleCliente {
     String ESCOPO_LISTA = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
     String ESCOPO_EVENTOS_PROPRIOS = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
 
-    /** Uma agenda que é da pessoa. O {@code id} da principal é o e-mail da conta: não sai do servidor nem vai ao banco. */
+    /**
+     * Uma agenda que é da pessoa. O {@code id} da principal é o e-mail da conta: não vai ao banco nem à lista de agendas; o link
+     * de cada evento o leva ao navegador da própria pessoa.
+     */
     record Agenda(String id, String nome, String cor) {
         @Override
         public String toString() {

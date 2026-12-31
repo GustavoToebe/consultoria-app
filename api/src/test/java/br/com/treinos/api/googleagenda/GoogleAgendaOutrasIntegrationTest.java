@@ -514,8 +514,44 @@ class GoogleAgendaOutrasIntegrationTest extends AbstractIntegrationTest {
         GOOGLE.fora = true;
 
         api.delete("/agenda/google/conexao", admin, 204);
-        naoGuardaNada(admin);
+        // As escolhas saem na hora e nada mais é lido; o token fica cifrado só até o job conseguir revogá-lo.
+        Map<String, Object> encerrando = conexao(admin);
+        assertThat(encerrando.get("outras_agendas")).isNull();
+        assertThat(encerrando.get("outras_token_cifrado")).isNotNull();
+        assertThat(memoria.temAlgo((UUID) encerrando.get("id"))).isFalse();
         recusa(api.get(PERIODO, admin, 409), "GOOGLE_AGENDA_OUTRAS_SEM_CONEXAO");
+        // Desligar a opção agora (outra aba) não tira o token que ainda vai ser revogado.
+        api.delete("/agenda/google/outras", admin, 204);
+
+        GOOGLE.fora = false;
+        GOOGLE.chamadas.clear();
+        banco.update("update google_agenda_conexao set proxima_tentativa = now() where usuario_id = ?::uuid", usuarioId(admin));
+        job.rodar();
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(2);
+        assertThat(banco.queryForObject("select count(*) from google_agenda_conexao where usuario_id = ?::uuid",
+                Integer.class, usuarioId(admin))).isZero();
+    }
+
+    @Test
+    void desistirDeEncerrarEAgendaApagadaTambemRevogamODeLeitura() throws Exception {
+        ligar(admin);
+        GOOGLE.calendarioFora = true;
+        api.delete("/agenda/google/conexao", admin, 204);
+        banco.update("update google_agenda_conexao set tentativas = ?, proxima_tentativa = now() where usuario_id = ?::uuid",
+                GoogleAgendaService.TENTATIVAS_DE_ENCERRAR - 1, usuarioId(admin));
+        job.rodar();
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(2);
+        assertThat(banco.queryForObject("select count(*) from google_agenda_conexao where usuario_id = ?::uuid",
+                Integer.class, usuarioId(admin))).isZero();
+
+        GOOGLE.calendarioFora = false;
+        ligar(admin);
+        GOOGLE.chamadas.clear();
+        GOOGLE.agendaSumiu = true;
+        banco.update("update google_agenda_conexao set proxima_leitura = now() where usuario_id = ?::uuid", usuarioId(admin));
+        job.rodar();
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(2);
+        naoGuardaNada(admin);
     }
 
     @Test

@@ -314,13 +314,12 @@ public class GoogleAgendaService {
                 repositorio.apagarAgendaId(c.consultoriaId(), c.id(), c.tokenCifrado());
             }
             google.revogar(token);
-            // O de leitura também, neste caminho (nos outros não: docs/planos/google-outras-agendas.md). Antes de remover a
-            // linha: depois dela a pessoa já pode conectar de novo, e a revogação atingiria a conexão nova.
-            if (c.outrasToken() != null) {
-                revogarSemFalhar(decifrarDasOutras(c));
-            }
+            // O de leitura também, antes de remover a linha: depois dela a pessoa já pode conectar de novo, e a revogação
+            // atingiria a conexão nova.
+            revogarDasOutras(c);
             repositorio.remover(c.consultoriaId(), c.id(), c.tokenCifrado());
         } catch (GoogleCliente.Revogado e) {
+            revogarDasOutras(c);
             repositorio.remover(c.consultoriaId(), c.id(), c.tokenCifrado());
         } catch (RuntimeException e) {
             LOG.warn("Google Agenda não encerrado ({}).", motivo(e));
@@ -331,6 +330,7 @@ public class GoogleAgendaService {
                 } catch (RuntimeException semChave) {
                     LOG.warn("Google Agenda não revogado ({}).", motivo(semChave));
                 }
+                revogarDasOutras(c);
                 repositorio.remover(c.consultoriaId(), c.id(), c.tokenCifrado());
             }
         }
@@ -347,6 +347,18 @@ public class GoogleAgendaService {
 
     String decifrarDasOutras(Conexao c) {
         return cifra.decifrar(c.consultoriaId(), c.outrasToken());
+    }
+
+    /** O token de leitura, se houver, antes de ele sair do banco; nada sobe para quem chamou. */
+    void revogarDasOutras(Conexao c) {
+        if (c.outrasToken() == null) {
+            return;
+        }
+        try {
+            revogarSemFalhar(decifrarDasOutras(c));
+        } catch (RuntimeException semChave) {
+            LOG.warn("Google Agenda não revogado ({}).", motivo(semChave));
+        }
     }
 
     void revogarSemFalhar(String token) {

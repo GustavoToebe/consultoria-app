@@ -226,6 +226,7 @@ public class GoogleAgendaSincronizacao {
 
     private void agendaApagada(Conexao c) {
         servico.revogarSemFalhar(servico.decifrar(c));
+        servico.revogarDasOutras(c);
         repositorio.interromper(c, "AGENDA_APAGADA", false);
         servico.esquecerDasOutras(c.id());
         repositorio.marcarFalha(c, FalhaDoGoogle.AGENDA_APAGADA);
