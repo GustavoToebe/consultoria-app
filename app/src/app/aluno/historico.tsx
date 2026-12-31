@@ -6,11 +6,11 @@ import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { caminhoDaSessao } from '../../aluno/useSessaoDoDia';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FileDown } from 'lucide-react-native';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { historicoAluno, pastasDoAluno } from '../../api/rotas';
+import { conferirConexao, historicoAluno, pastasDoAluno } from '../../api/rotas';
 import type { ExercicioPlano, Sessao } from '../../api/tipos';
 import {
   abaDoHistorico,
@@ -72,6 +72,7 @@ import { CorpoDoHistorico } from '../../aluno/historico/CorpoDoHistorico';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { useCarregar } from '../../ui/useCarregar';
+import { useRecarregarAoResponder } from '../../ui/useRecarregarAoResponder';
 import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 
 /**
@@ -113,6 +114,13 @@ export default function HistoricoAluno() {
   const aguardandoPastas = pastas.carregando && !pastas.dados;
   const historico = useCarregar(aguardandoPastas ? null : `hist:${de}:${ate}`, () => historicoAluno(de, ate), { aoVoltar: true });
   const naoEnviados = registros.filter((r) => r.situacao !== 'ENVIADO' && r.concluida);
+  // A fila acabou de sair: o período busca de novo, senão a série some de "Ainda não enviados" sem aparecer nos Registros.
+  const faltavam = useRef(naoEnviados.length);
+  const { recarregar: recarregarHistorico } = historico;
+  useEffect(() => {
+    if (faltavam.current > 0 && naoEnviados.length === 0) recarregarHistorico();
+    faltavam.current = naoEnviados.length;
+  }, [naoEnviados.length, recarregarHistorico]);
 
   // Nomes vêm do plano salvo (o registro guarda só os uids).
   const nomes = new Map<string, { sessao: Sessao; exercicio: ExercicioPlano }>();
@@ -125,6 +133,14 @@ export default function HistoricoAluno() {
     }
   }
   const semConexao = historico.erro instanceof ErroApi && historico.erro.semConexao;
+  useRecarregarAoResponder(historico.erro, historico.recarregar);
+  useRecarregarAoResponder(pastas.erro, pastas.recarregar);
+  const [conferindo, setConferindo] = useState(false);
+  // Só confere: a tela fica como está e, havendo resposta, os cartões parados buscam de novo sozinhos.
+  const tentarAConexao = () => {
+    setConferindo(true);
+    void conferirConexao().finally(() => setConferindo(false));
+  };
   const sessoes = new Map<string, Sessao>();
   for (const { sessao } of nomes.values()) sessoes.set(sessao.uid, sessao);
   const divisoes = historico.dados ? cargasPorDivisao(historico.dados, sessoes) : [];
@@ -202,9 +218,14 @@ export default function HistoricoAluno() {
               </GrupoDoPainel>
             )} />
         ) : null)} />
-      {semConexao ? <Texto variante="suave">Sem conexão: o histórico do servidor aparece quando voltar a internet.</Texto> : null}
+      {semConexao ? (
+        <>
+          <Texto variante="suave">Sem conexão: o histórico do servidor aparece quando voltar a internet.</Texto>
+          <Botao rotulo="Tentar de novo" tipo="secundario" carregando={conferindo} aoTocar={tentarAConexao} />
+        </>
+      ) : null}
       {historico.erro && !semConexao ? <MensagemErro texto={textoDoErro(historico.erro)} erro={historico.erro} tentarDeNovo={historico.recarregar} /> : null}
-      {!historico.dados && historico.carregando ? <Esqueleto /> : null}
+      {!historico.dados && (historico.carregando || aguardandoPastas) ? <Esqueleto /> : null}
       {historico.dados && historico.dados.length === 0 ? (
         // B6: o motivo do vazio sai do domínio (o mesmo texto da ficha do treinador).
         <>

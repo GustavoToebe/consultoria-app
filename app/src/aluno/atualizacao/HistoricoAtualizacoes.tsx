@@ -16,6 +16,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { useRecarregarAoResponder } from '../../ui/useRecarregarAoResponder';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
 const VAO = espaco(3);
@@ -30,6 +31,7 @@ export function HistoricoAtualizacoes() {
   const historico = useCarregar('atualizacoes-aluno',atualizacoesAluno);
   const { recarregar } = historico;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
+  useRecarregarAoResponder(historico.erro, recarregar);
   const faixa = useFaixaDaTela();
   const { largura, aoMedir } = useFaixaDeLargura();
   const colunas = colunasDoHistorico(largura, faixa, { vao: VAO });
