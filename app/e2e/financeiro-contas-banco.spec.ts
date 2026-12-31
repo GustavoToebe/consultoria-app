@@ -249,6 +249,21 @@ for (const recarga of ['funciona', 'falha'] as const) {
   });
 }
 
+test('a chave Pix aparece mascarada nos dados da conta, e o atalho leva ao Recebimento', async ({ page }) => {
+  const pixConfig = { tipoChave: 'EMAIL', chaveMascarada: 'fi***@exemplo.invalid', chaveConfigurada: true, nomeRecebedor: 'Consultoria Ficticia', cidade: 'Cidade' };
+  const api = await abrir(page, { largura: 390, rotas: { 'GET /financeiro/formas-de-recebimento': (_p, route) => json(route, { infinitePay: false, linkProprio: false, pix: true, manual: true, pixConfig, versao: 1 }) } });
+  await page.getByRole('button', { name: 'Nova conta' }).click();
+  const folha = page.getByRole('dialog', { name: 'Nova conta' });
+  await folha.getByRole('button', { name: DADOS }).click();
+  await expect(folha.getByText('Chave Pix: fi***@exemplo.invalid')).toBeVisible();
+  await semRolagemLateral(page);
+  await foto(page, 'chave-pix-na-conta');
+  await folha.getByRole('link', { name: 'Alterar em Recebimento' }).click();
+  await expect(page).toHaveURL(/aba=recebimento/);
+  await expect(folha).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 test('copiar dados: busca uma vez, mostra e copia o texto; se a leitura falha, explica', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   let falhar = true;

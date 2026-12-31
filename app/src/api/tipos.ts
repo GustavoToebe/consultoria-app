@@ -721,17 +721,33 @@ export interface Exercicio {
   imagens: string[];
   /** Quando a imagem ou GIF próprio foi enviado; nulo = não tem. Os bytes só pela rota autenticada. */
   imagemPropriaEm: string | null;
+  /** Vídeo que a equipe enviou; o endereço só pela rota `/video/link`, no toque. */
+  videoProprio?: VideoProprio | null;
   /** Só em `CARDIO` (docs/planos/cardio-e-hiit.md); opcional até a API (passo P1) devolver. */
   tipoDeCardio?: TipoDeCardio | null;
   /** Só em `CARDIO`; vazio fora dele. Exercício antigo vem com as duas. */
   medidasDeCardio?: MedidaDeCardio[];
 }
 
-/** O que o aluno pode mostrar de um exercício do plano dele (só entram os que têm alguma imagem). */
+/** Vídeo próprio do exercício. `videoId` muda a cada envio: é a chave da cópia no aparelho. */
+export interface VideoProprio {
+  videoId: string;
+  /** Bytes. */
+  tamanho: number;
+  duracaoSegundos: number;
+  enviadoEm: string;
+}
+
+/** Quanto os vídeos da consultoria ocupam. `habilitado` falso = envio desligado no servidor. */
+export interface UsoDosVideos { usadoBytes: number; limiteBytes: number; habilitado: boolean }
+
+/** O que o aluno pode mostrar de um exercício do plano dele (só entram os que têm imagem ou vídeo próprio). */
 export interface DemonstracaoDoAluno {
   exercicioId: string;
   imagens: string[];
   imagemPropriaEm: string | null;
+  /** Ausente na lista guardada no aparelho antes de existir. */
+  videoProprio?: VideoProprio | null;
 }
 
 export interface ExercicioRequest {

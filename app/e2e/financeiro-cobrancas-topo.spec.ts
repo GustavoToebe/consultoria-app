@@ -6,6 +6,7 @@ import type { CobrancaResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
 import { json, simularApi, TREINADOR, erroApi, type RespostasApi } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, filtrarCobrancasFalsas, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { historicoAssentado } from './historico';
 import { abrirSeletorDeMes, escolherMes, nomeDoMes, painelDoMes } from './seletor-de-mes';
 import { caixaParada } from './layoutEstavel';
 
@@ -45,14 +46,13 @@ const da = (page: Page, rotulo: string) => segmento(page).getByRole('radio', { n
 const chips = (page: Page) => page.getByRole('button', { name: /^Tirar filtro: / });
 const linhas = (page: Page) => page.getByRole('button', { name: /^Abrir (cobrança|avulsa) de / });
 const mes = (page: Page, texto: string) => page.getByRole('button', { name: `Mês de vencimento: ${texto}. Escolher.` });
-const semFolha = (page: Page) => page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
 async function noPainel(page: Page, mexer: (painel: Locator) => Promise<void>) {
   await page.getByRole('button', { name: /^Filtros, / }).click();
   const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
   await mexer(painel);
   await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
   await expect(painel).toHaveCount(0);
-  await semFolha(page);
+  await historicoAssentado(page);
 }
 const canceladas = (painel: Locator) => painel.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Canceladas', exact: true }).click();
 const emitidasEmSetembro = (painel: Locator) => painel.getByRole('group', { name: 'Emissão' }).getByLabel('Até').fill('30/09/2026');
@@ -114,7 +114,7 @@ for (const largura of [390, 1280]) {
     await painel.getByRole('button', { name: '10 de outubro de 2026', exact: true }).click();
     await painel.getByRole('button', { name: 'Aplicar' }).click();
     await expect(painel).toHaveCount(0);
-    await semFolha(page);
+    await historicoAssentado(page);
     await expect(linhas(page)).toHaveCount(2);
     expect(vencimentos()).toEqual(['2026-09-01', '2026-10-10']);
     await expect(chips(page)).toHaveCount(0);

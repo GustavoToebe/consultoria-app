@@ -13,6 +13,8 @@ inputs:
 outputs:
   chave:
     value: ${{ steps.cache.outputs.cache-primary-key }}
+  achou: # vazio = nada restaurado
+    value: ${{ steps.cache.outputs.cache-matched-key }}
 runs:
   using: composite
   steps:

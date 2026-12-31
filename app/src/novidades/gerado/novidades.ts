@@ -3,6 +3,46 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-chave-pix-na-conta",
+    "data": "2026-12-31",
+    "titulo": "A chave Pix aparece no cadastro da conta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Dados para receber, a conta mostra a sua chave Pix, com parte escondida, e o atalho para alterar em Recebimento.",
+    "corpo": "Em **Dados para receber**, a conta mostra a sua chave Pix, com parte escondida, para você conferir sem sair dali. Para trocar, use **Alterar em Recebimento**.",
+    "prs": [
+      642
+    ]
+  },
+  {
+    "id": "nov-2026-12-compartilhar-com-estilo",
+    "data": "2026-12-31",
+    "titulo": "O aluno compartilha o treino e as conquistas em sete estilos",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Depois do treino, o aluno escolhe o visual da imagem, põe a própria foto na moldura e mostra os emblemas do dia ou o elo. O nome da sua consultoria continua na imagem.",
+    "corpo": "- **Estilos:** Padrão (o de sempre), Neon retrô, Fofo sombrio, Ácido, Cibersigilismo, Neo-tribal e Death metal.\n- **Conquistas:** em Conquistas, o aluno toca num emblema que já ganhou e compartilha só ele.\n- **O que nunca sai:** peso, medidas, dieta e os emblemas do Diário.",
+    "prs": [
+      638
+    ]
+  },
+  {
     "id": "nov-2026-12-contas-com-banco",
     "data": "2026-12-31",
     "titulo": "Contas com o banco e os dados para receber",
@@ -40,6 +80,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Uma vez só:** se o peso mudar numa etapa, as outras ficam como estão.\n- **Bloco com peso próprio** (uma porcentagem da WS, por exemplo) continua com a sugestão dele.",
     "prs": [
       637
+    ]
+  },
+  {
+    "id": "nov-2026-12-video-do-exercicio",
+    "data": "2026-12-31",
+    "titulo": "Mostre o exercício com o seu próprio vídeo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Biblioteca",
+    "para": [
+      "BIBLIOTECA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Envie um vídeo curto seu para um exercício da biblioteca. O aluno que tem o exercício no plano assiste dentro do treino, sem precisar de link do YouTube.",
+    "corpo": "- **Onde fica:** em Biblioteca › Exercícios, abra o exercício e toque em Enviar vídeo, no quadro Vídeo próprio.\n- **Até 20 segundos, sem som:** se o vídeo for mais longo, você escolhe o trecho ali mesmo.\n- **Seus dados protegidos:** o som e o local da gravação saem do arquivo antes do envio.\n- **Espaço:** a consultoria tem 1 GB para esses vídeos, e o quadro mostra quanto já foi usado.",
+    "prs": [
+      636
     ]
   },
   {

@@ -1,0 +1,121 @@
+name: Montar a imagem (API ou web)
+description: Constrói, varre (Trivy), publica e mede a imagem. Usada no pull request (e2e.yml) e na main (deploy.yml), para a definição ser uma só.
+
+# Ação composta não enxerga `secrets` nem `vars`: quem chama passa o token e o endereço do registro (dentro da referência).
+inputs:
+  parte:
+    description: api ou web
+    required: true
+  referencia:
+    description: Nome completo com a etiqueta (registro/consultoria-api:etiqueta)
+    required: true
+  publicar:
+    description: "'true' envia ao registro depois da varredura"
+    required: true
+  guardar-cache:
+    description: "'true' grava o cache das camadas (só na main; o do pull request a main não lê e gasta o limite do repositório)"
+    default: 'false'
+  token-pacotes:
+    description: Token de leitura da biblioteca plataforma (só a API usa)
+    default: ''
+  migracao:
+    description: Rótulo br.plataforma.migration-ultima (só a API)
+    default: ''
+  migracao-compat:
+    description: Rótulo br.plataforma.migration-compat (só a API)
+    default: ''
+  migracao-base:
+    description: Rótulo br.plataforma.migration-compat-base (só a API)
+    default: ''
+
+outputs:
+  digest:
+    description: Digest da imagem publicada (vazio se não publicou)
+    value: ${{ steps.publicar.outputs.digest }}
+
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    - name: Construir a imagem da API (sem publicar)
+      if: inputs.parte == 'api'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ./api
+        load: true
+        # Já com a etiqueta final: o que vai ao registro é esta imagem, a mesma que o Trivy varre (nada é construído de novo).
+        tags: ${{ inputs.referencia }}
+        cache-from: type=gha,scope=api
+        cache-to: ${{ inputs.guardar-cache == 'true' && 'type=gha,mode=max,scope=api' || '' }}
+        labels: |
+          org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          org.opencontainers.image.revision=${{ github.sha }}
+          br.plataforma.migration-ultima=${{ inputs.migracao }}
+          br.plataforma.migration-compat=${{ inputs.migracao-compat }}
+          br.plataforma.migration-compat-base=${{ inputs.migracao-base }}
+        secrets: |
+          gh_token=${{ inputs.token-pacotes }}
+    - name: Construir a imagem da web (sem publicar)
+      if: inputs.parte == 'web'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ./app
+        # Pasta do script que baixa as fotos dos exercícios do catálogo na construção (app/Dockerfile).
+        build-contexts: |
+          catalogo=./scripts/catalogo
+        load: true
+        tags: ${{ inputs.referencia }}
+        cache-from: type=gha,scope=web
+        cache-to: ${{ inputs.guardar-cache == 'true' && 'type=gha,mode=max,scope=web' || '' }}
+        labels: |
+          org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          org.opencontainers.image.revision=${{ github.sha }}
+    - name: Varredura de vulnerabilidades (Trivy)
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        image-ref: ${{ inputs.referencia }}
+        trivyignores: .trivyignore
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        exit-code: '1'
+    - name: Entrar no GHCR
+      if: inputs.publicar == 'true'
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+    - name: Publicar a imagem (a mesma que foi varrida)
+      id: publicar
+      if: inputs.publicar == 'true'
+      shell: bash
+      env:
+        REFERENCIA: ${{ inputs.referencia }}
+      run: |
+        saida="$(docker push "$REFERENCIA")"
+        echo "$saida"
+        echo "digest=$(grep -o 'digest: sha256:[0-9a-f]*' <<< "$saida" | tail -1 | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+    # Quanto cada lote ocupa no registro: as camadas comprimidas e o digest de cada uma (digest repetido entre lotes conta uma vez só).
+    - name: Tamanho da imagem e das camadas (resumo do job)
+      shell: bash
+      env:
+        REFERENCIA: ${{ inputs.referencia }}
+        PUBLICADA: ${{ inputs.publicar }}
+      run: |
+        set +e # medida nunca derruba a construção nem o deploy
+        {
+          echo "### Tamanho de $REFERENCIA"
+          echo "Descompactada: $(docker image inspect --format '{{.Size}}' "$REFERENCIA" | numfmt --to=iec)B"
+          if [ "$PUBLICADA" = true ]; then
+            echo
+            echo "No registro (comprimida):"
+            echo '```'
+            docker manifest inspect "$REFERENCIA" | jq -r 'if .layers then "total \([.layers[].size] | add) bytes", (.layers[] | "\(.size)\t\(.digest)") else "índice sem camadas: ver no registro" end'
+            echo '```'
+          fi
+          echo "Camadas descompactadas:"
+          echo '```'
+          docker history --format '{{.Size}}\t{{.CreatedBy}}' "$REFERENCIA" | cut -c1-120
+          echo '```'
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+        exit 0

@@ -3,7 +3,7 @@ name: e2e (montar e partes)
 # Chamado só pelo e2e.yml, que escolhe o que rodar. Fica à parte para a fila "uma suíte inteira por vez" valer para o
 # conjunto, e não para cada parte.
 # `montar` exporta a web uma vez; as partes baixam o build e só testam. A suíte inteira é dividida em 32 pela duração medida
-# de cada spec (app/scripts/e2e-partes.mjs e e2e-tempos.json; para atualizar: `gh run view <id> --log | node scripts/e2e-tempos.mjs`).
+# de cada spec (app/scripts/e2e-partes.mjs e e2e-tempos.json; para atualizar, ver o começo de scripts/e2e-tempos.mjs).
 on:
   workflow_call:
     inputs:
@@ -17,6 +17,24 @@ permissions:
   contents: read
 
 jobs:
+  # Fora do `montar`, que as partes esperam: se falhar, a suíte fica vermelha do mesmo jeito.
+  conferir:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Conferir que nenhum spec ficou fora das partes
+        run: node scripts/e2e-partes.mjs --conferir 32
+
   montar:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -31,13 +49,18 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - name: Conferir que nenhum spec ficou fora das partes
-        run: node scripts/e2e-partes.mjs --conferir 32
       - uses: ./.github/actions/metro-cache # gravado na main pelo e2e-cache.yml
+        id: metro
       - name: Exportar a web (uma vez para todas as partes)
         env:
           CI: '1'
         run: node scripts/e2e-exportar.mjs dist-e2e-8099
+      # PR que mudou a chave (assets, global.css, dependências) não acha o da main: guarda o seu, montado do zero, para os próximos pushes.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.metro.outputs.achou == ''
+        with:
+          path: /tmp/metro-cache
+          key: ${{ steps.metro.outputs.chave }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-web
@@ -67,11 +90,11 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Sem `cache: npm`: no contêiner o cache da main não serve (outro caminho e compressão), não ganhava tempo e cada PR deixava uma
+      # cópia de ~290 MB na cota de 10 GB, expulsando os outros caches.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: app/.nvmrc
-          cache: npm
-          cache-dependency-path: app/package-lock.json
       - run: npm ci --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

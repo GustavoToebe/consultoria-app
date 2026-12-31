@@ -2,7 +2,7 @@ import { ArrowLeftRight, BookPlus, CalendarDays, ChevronDown, ChevronUp, Ellipsi
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, MedidaDeCardio } from '../../api/tipos';
+import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, MedidaDeCardio, VideoProprio } from '../../api/tipos';
 import { descreverSeries } from '../../dominio/agrupamento';
 import { resumoDosExtras } from '../../dominio/camposDaSerie';
 import { linhaDoExercicio } from '../../dominio/inspetorDoTreino';
@@ -75,7 +75,7 @@ export interface PropsDoCartaoExercicio {
   grupoAbertoUid?: string | null;
   aoAbrirGrupo?: (serieUid: string | null) => void;
   /** Imagem do exercício na biblioteca (nulo = fora dela ou sem imagem). */
-  demonstracao?: { imagens: string[]; imagemPropriaEm: string | null } | null;
+  demonstracao?: { imagens: string[]; imagemPropriaEm: string | null; videoProprio?: VideoProprio | null } | null;
   /** Grupo muscular do exercício na biblioteca (etiqueta ao lado do nome); nulo fora dela. */
   grupoMuscular?: string | null;
   /** Cardio: as medidas que a biblioteca marcou (D12); nulo = cardio manual ou exercício antigo, mostra as duas. */
@@ -156,7 +156,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   ];
   const [explicarExecucao, setExplicarExecucao] = useState(false);
   // Fechada, a seção diz também o que falta ("Agachamento livre · sem vídeo · sem cadência", 27/11).
-  const resumoDosDados = resumoDosExtras(e);
+  const resumoDosDados = resumoDosExtras(e, !!p.demonstracao?.videoProprio);
   // "Trocar exercício" (Gustavo, 27/11): `acao` no painel do exercício (inspetor, sem `aoAbrir`: aparece uma vez na área);
   // `secundario` nos cartões empilhados, onde se repete em cada um (regra complementar da cor de ação).
   const tipoDoTrocar = p.aoAbrir ? 'secundario' : 'acao';

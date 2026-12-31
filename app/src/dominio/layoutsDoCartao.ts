@@ -1,9 +1,10 @@
-// Os layouts do cartão de compartilhar (4 do treino e 2 do cardio): só dados e regras. O cartão só mostra números que existem.
+// Os layouts do cartão de compartilhar (6 do treino e 2 do cardio): só dados e regras. O cartão só mostra números que existem.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Configuracao, ExercicioPlano, RecordesDoPacote } from '../api/tipos';
 import { diaDaSemana } from './agenda';
 import { cortar, subtituloDoCartao, type ExercicioDaLista, type NumeroDoCartao } from './cartaoDoTreino';
+import { motivoSemConquistas, type ConquistasDoTreino } from './conquistasDoCartao';
 import type { CorDoTipoDeSerie } from './coresDeSerie';
 import { dataCurta, numeroParaTela, somarDias } from './formatos';
 import { nomesCurtosDosTipos } from './inspetorDoTreino';
@@ -17,15 +18,21 @@ export const LAYOUTS_DO_CARTAO = [
   { id: 'lista', rotulo: 'Lista do treino' },
   { id: 'melhores', rotulo: 'Melhores séries' },
   { id: 'semana', rotulo: 'Semana' },
+  { id: 'conquistas', rotulo: 'Conquistas' },
+  { id: 'elo', rotulo: 'Elo' },
 ] as const;
 
 export type LayoutDoCartao = (typeof LAYOUTS_DO_CARTAO)[number]['id'];
 
 /** `null` = o layout pode ser usado. */
-export function motivoSemLayout(layout: LayoutDoCartao, tem: { melhores: readonly unknown[]; exercicios: readonly unknown[] }): string | null {
+export function motivoSemLayout(layout: LayoutDoCartao, tem: { melhores: readonly unknown[]; exercicios: readonly unknown[]; conquistas?: ConquistasDoTreino }): string | null {
+  if (layout === 'conquistas' || layout === 'elo') return motivoSemConquistas(layout, tem.conquistas ?? { estado: 'fora' });
   if (layout === 'melhores' && !tem.melhores.length) return 'Precisa de séries com carga';
   return layout === 'lista' && !tem.exercicios.length ? 'Precisa de séries feitas' : null;
 }
+
+/** Sem gamificação na consultoria, Conquistas e Elo não aparecem (recurso que não existe some da tela). */
+export const layoutsDoTreino = (conquistas: ConquistasDoTreino) => LAYOUTS_DO_CARTAO.filter(({ id }) => conquistas.estado !== 'fora' || (id !== 'conquistas' && id !== 'elo'));
 
 /** Os da imagem do cardio, fora da lista acima: os de força não mudam e a escolha destes não é lembrada. */
 export const LAYOUTS_DO_CARDIO = [

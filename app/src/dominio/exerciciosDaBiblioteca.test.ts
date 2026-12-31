@@ -51,6 +51,7 @@ describe('o que o exercício tem', () => {
     expect(temVideo(ex({ videoUrl: 'https://youtu.be/abcdefghijk' }))).toBe(true);
     expect(temVideo(ex({ videoUrl: '  ' }))).toBe(false);
     expect(temVideo(ex({}))).toBe(false);
+    expect(temVideo(ex({ videoProprio: { videoId: 'v1', tamanho: 1, duracaoSegundos: 8, enviadoEm: '2026-12-30T10:00:00Z' } }))).toBe(true);
   });
 
   test('imagem: própria ou foto do catálogo', () => {

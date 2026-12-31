@@ -234,7 +234,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // No cache da sessão: a troca entre os editores não busca a biblioteca de novo (o seletor a pré-carrega).
   // Na visualização, só para quem pode ler a biblioteca (sem ela, sem grupo muscular nem miniatura).
   const biblioteca = useCarregarDaSessao(leitura && !pode('BIBLIOTECA_LER') ? null : CHAVE_DOS_EXERCICIOS, () => listarExercicios());
-  const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
+  const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, videoProprio: x.videoProprio, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
   // O grupo muscular da biblioteca, para o Resumo da sessão e o da semana (a mesma regra, `resumoDoTreino`).
   const grupoMuscularDe = (e: ExercicioPlano) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null);
 

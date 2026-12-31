@@ -58,6 +58,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { abrirRepositorio } from './abrirRepositorio';
 import { fundirComServidor, registrosDoServidor, trocarPeriodo } from './execucoesDoServidor';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
+import { conciliarVideosGuardados } from './videosGuardados';
 import { chavesDoTreino, comContextoDoPlano, digitadas, ehDeAgora, registroDaPreenchida, type SerieDigitada } from '../dominio/preenchidas';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, referenciaDaChave, semRascunhosDaSerie, type MudancaDoRascunho, type RascunhoDaSerie, type ReferenciaDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import { apagarMidiaLocal, apagarTodasAsMidiasLocais, conciliarMidiasLocais, guardarMidiaLocal } from './arquivoDeMidia';
@@ -199,7 +200,7 @@ interface ValorAluno {
   pacote: PacoteSalvo | null;
   /** Mobilidade publicada vigente (última vista neste aparelho); nulo = o aluno não tem e a aba não aparece. */
   mobilidade: MobilidadeDoAluno | null;
-  /** Demonstração (fotos do catálogo e se há imagem própria) dos exercícios dos planos; a última vista neste aparelho. */
+  /** Demonstração (fotos do catálogo e se há imagem ou vídeo próprio) dos exercícios dos planos; a última vista neste aparelho. */
   demonstracoes: DemonstracaoDoAluno[];
   /** Ainda lendo o aparelho na abertura. */
   carregando: boolean;
@@ -685,10 +686,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       const nova = await meu(() => demonstracoesDoAluno());
       await repositorio.salvarDemonstracoes(nova);
       setDemonstracoes(nova);
+      // Vídeo trocado, removido ou fora do plano: a cópia sai do aparelho.
+      void conciliarVideosGuardados(usuarioId, nova.flatMap((d) => (d.videoProprio ? [d.videoProprio.videoId] : [])));
     } catch {
       // Mantém a última lista.
     }
-  }, [repositorio, meu]);
+  }, [repositorio, meu, usuarioId]);
 
   // Itens de mobilidade que o servidor já tem (60 dias para trás e para frente, a janela que ele aceita): só leitura.
   // Sem conexão ou erro, a tela segue com o que está no aparelho.

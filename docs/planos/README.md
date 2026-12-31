@@ -17,7 +17,8 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 ## Planejamento de 21/12/2026
 
 - [Perfil de resistência](perfil-de-resistencia.md) · Em andamento (branch `perfil-de-resistencia`). O treinador prescreve o peso de cada ponto da máquina; o aluno lança o peso por ponto. A API sai antes da web ou junto.
-- [Vídeo do exercício dentro do app](video-no-treino.md) · Em andamento (branch `video-no-treino`). PR 1: YouTube no treino, no celular; PR 2 (vídeo próprio) a planejar.
+- [Vídeo do exercício dentro do app](video-no-treino.md) · Em andamento (branch `video-no-treino`). PR 1: YouTube no treino, no celular; PR 2 é o vídeo próprio, abaixo.
+- [Vídeo próprio do treinador no exercício](video-do-treinador.md) · Em andamento (branch `video-do-treinador`; API, banco e telas prontos em 31/12, esperando o CORS do bucket com `GET` e o ok do Gustavo). Vídeo curto do treinador no exercício, 1 GB por consultoria, sem localização, e o aluno só o do plano publicado dele.
 - [Reserva online: telas novas](reserva-online-telas.md) · Em andamento (branch `reserva-online-telas`). Dia com interruptor e horários, dias sem atendimento no calendário, links em cartões e atalho na Agenda; a API não muda.
 - [Antes e depois: alinhar os corpos](antes-e-depois-alinhar.md) · Em andamento (branch `fotos-alinhar-corpos`; feito, falta o lote e a CI). Toque no pescoço e no umbigo alinha os corpos, ajuste na própria foto, "Ver a foto inteira" e zoom sem faixa vazia no quadro.
 - [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
@@ -179,6 +180,8 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Mudar o repositório para a organização (mais suítes ao mesmo tempo) | [mudanca-para-organizacao.md](mudanca-para-organizacao.md) | `plano-mudanca-organizacao` | Aprovado; teste na organização feito; nada transferido | 31/12 |
+| CI e publicação mais rápidas, sem custo | [ci-mais-rapida-31-12.md](ci-mais-rapida-31-12.md) | branch `ci-rodada-4` | Itens 1 a 4 prontos; item 5 espera plano e ok | 31/12/2026 |
 | Mover treino, dieta e mobilidade para outra pasta do mesmo aluno | [mover-plano-de-pasta.md](mover-plano-de-pasta.md) | branch `mover-para-outra-pasta` | Em andamento: feito, falta revisão e lote | 30/12 |
 | Financeiro: aba "Movimentações" (contas, categorias, lançamento com repetição e comprovante; depois extrato, a pagar e resultado), em 3 entregas | [financeiro-movimentacoes.md](financeiro-movimentacoes.md) | branch `financeiro-movimentacoes-2` | Em andamento: entregas 1 e 2 prontas (extrato, a pagar, cartão no Início); faltam o lote de integração e a entrega 3 (resultado e exportação) | 29/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
@@ -190,6 +193,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | "Montagem" vira "Carga e ajustes" no treino do aluno: peso primeiro, "Máquina 1" sem apelido e "Da última vez" na série (pedido de 28/12) | [carga-e-ajustes.md](carga-e-ajustes.md) | branch `carga-e-ajustes` | Em andamento | 28/12/2026 |
 | Bloco de cardio, receitas de cardio e "Sair sem salvar?" (pedido do Gustavo, 28/12) | [cardio-receitas-e-sair.md](cardio-receitas-e-sair.md) | branch `sair-sem-salvar-editores` | Em andamento: entrega 1 feita, sem commit; 2 e 3 pendentes | 29/12/2026 |
 | Interessados v3: aceitos à vista, profissão, avisos na hora, "Para fazer agora", resultado do contato, filtro pelas respostas e depois do aceite (pedido do Saraiva, 28/12) | [interessados-crm-v3.md](interessados-crm-v3.md) | branch `interessados-4a7` | Em andamento: as sete entregas com servidor e tela feitos; falta publicar e rodar o preenchimento de profissão em cada consultoria | 29/12/2026 |
+| Compartilhar com estilo (sete estilos da imagem do treino e da conquista, foto na moldura, emblemas do dia) e, depois, "Estilo do elo" | [compartilhar-estilos-e-elos-31-12.md](compartilhar-estilos-e-elos-31-12.md) | branch `compartilhar-estilos` | Em andamento: estilos, desenho e a tela Conquistas prontos; "Mandou bem!" espera o lote do aluno na `main` | 31/12/2026 |
 | Pacote da web dividido por área: a entrada baixa 1,3 MB em vez de 4,7 MB (pedido do Gustavo, 30/12) | [pacote-por-area-30-12.md](pacote-por-area-30-12.md) | branch `pacote-web-dividido` | Em andamento |
 | A web se atualiza sozinha, sem perder nada nem deslogar (pedido do Gustavo, 28/12) | [web-atualiza-sozinha-28-12.md](web-atualiza-sozinha-28-12.md) | branch `web-atualiza-sozinha` | Em andamento; sobe depois do hotfix; e2e por rodar | 28/12/2026 |
 | Pasta: "Iniciar a pasta nova" ao copiar ou renovar (pedido do Saraiva, 28/12) | [pasta-iniciar-ao-copiar.md](pasta-iniciar-ao-copiar.md) | PR #583 | Falta publicar | 28/12/2026 |
@@ -557,6 +561,8 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Pendência | Quem | Origem |
 | --- | --- | --- |
+| **Compartilhar com estilo, no app instalado:** quando houver APK de novo, conferir no Android a exportação (Baixar e Stories), as fontes dos seis estilos e a foto dentro da moldura; em 31/12 só foi conferido no Chrome, com largura de celular | Gustavo (aparelho) | [compartilhar-estilos-e-elos-31-12.md](compartilhar-estilos-e-elos-31-12.md) (31/12/2026) |
+| **Compartilhar com estilo: não testado em iPhone.** O Gustavo testa no Safari depois de publicar: Baixar, Stories e "Publicar na comunidade", com e sem foto, nos seis estilos (fontes, arte e foto dentro do PNG). Imagem que não puder ser gerada avisa com uma frase, e isso só foi provocado no Chromium (e2e) | Gustavo (aparelho) | [compartilhar-estilos-e-elos-31-12.md](compartilhar-estilos-e-elos-31-12.md) (31/12/2026) |
 | **Apagar foto ou vídeo do treino (31/12):** o aluno só apaga pelo "Ver resumo", que abre treino concluído da versão atual do plano. Levar o "Apagar" ao Histórico, para alcançar os treinos de versões anteriores. | Gustavo (decidir) / `executor-front` | `docs/regras/app-aluno-e-dieta.md` (apagar foto ou vídeo) |
 | Planos comerciais: "N ativos" por plano (contagem de contratações ativas e filtro da lista de alunos por plano comercial), falta "Duplicar" (sem rota) e o filtro da lista de alunos por plano. "Desarquivar" e "N ativos" entraram em 28/12 | Gustavo / Executor (API) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) |
 | **Atualizações, pontos de atenção (15/12):** o "Ajustar regra" do ponto abre a tela das regras, não a regra daquele ponto (falta um parâmetro na tela das regras para abrir e rolar até ela). | `executor-front` | [atualizacoes-pontos-de-atencao.md](atualizacoes-pontos-de-atencao.md) |

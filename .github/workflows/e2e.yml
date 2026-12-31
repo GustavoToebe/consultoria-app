@@ -54,10 +54,14 @@ jobs:
       total: ${{ steps.escolha.outputs.total }}
       partes: ${{ steps.escolha.outputs.partes }}
       specs: ${{ steps.escolha.outputs.specs }}
+      arvore: ${{ steps.arvore.outputs.arvore }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2 # HEAD é o merge do PR; HEAD^1 é a base
+      - name: Árvore testada
+        id: arvore
+        run: echo "arvore=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: app/.nvmrc
@@ -123,3 +127,92 @@ jobs:
           if [ "$RASCUNHO" = true ] && [ "$PARTES" = '[]' ]; then exit 0; fi # nenhum spec afetado (só jest, por exemplo)
           if [ "$RASCUNHO" != true ] && [ "$MODO" != completa ]; then exit 1; fi
           [ "$RESULTADO" = success ]
+      # Só chega aqui com a conferência acima verde. O deploy.yml exige esta aprovação para publicar a imagem montada no PR
+      # (.github/scripts/imagem-pronta.sh). Falhar ao gravar não derruba o check: a main constrói como antes.
+      - name: Registrar a árvore aprovada pela suíte inteira
+        if: vars.IMAGENS_NA_SUITE == 'true' && !github.event.pull_request.draft
+        continue-on-error: true
+        env:
+          ARVORE: ${{ needs.escolher.outputs.arvore }}
+        run: echo "$ARVORE" > "$RUNNER_TEMP/aprovado.txt"
+      - name: Guardar a aprovação da suíte
+        if: vars.IMAGENS_NA_SUITE == 'true' && !github.event.pull_request.draft
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aprovado-suite-inteira-${{ needs.escolher.outputs.arvore }}
+          path: ${{ runner.temp }}/aprovado.txt
+          retention-days: 30
+          overwrite: true
+
+  # Monta e varre as imagens enquanto a suíte roda, para o merge só trocar a etiqueta. Ficam no registro como `arvore-<árvore
+  # testada>`, que o servidor nunca baixa. Só com a variável IMAGENS_NA_SUITE = true, fora do rascunho e em branch deste
+  # repositório (nunca fork nem Dependabot, que traria action nova ainda sem revisão). É só um adiantamento: falha ao montar, varrer ou guardar não deixa o PR vermelho, porque a main constrói e varre de novo.
+  imagem:
+    if: >-
+      vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'pull_request' && !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [api, web]
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PARTE: ${{ matrix.parte }}
+      REGISTRO: ${{ vars.REGISTRO_IMAGENS || 'ghcr.io/gustavotoebe' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      - name: Esta parte mudou? Rótulos e árvore
+        id: meta
+        run: |
+          echo "montada=$(date +%s)" >> "$GITHUB_OUTPUT"
+          echo "arvore=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          base="$(git rev-parse HEAD^1)"
+          chave="$([ "$PARTE" = api ] && echo api || echo app)"
+          if bash .github/scripts/partes-mudadas.sh "$base" | grep -qx "$chave=true"; then
+            echo "montar=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "migracao=$(bash .github/scripts/classificar-migrations.sh --rotulo HEAD)" >> "$GITHUB_OUTPUT"
+          echo "migracao-compat=$(bash .github/scripts/classificar-migrations.sh "$base")" >> "$GITHUB_OUTPUT"
+          echo "migracao-base=$(bash .github/scripts/classificar-migrations.sh --rotulo "$base")" >> "$GITHUB_OUTPUT"
+      - name: Construir, varrer e guardar no registro
+        id: imagem
+        if: steps.meta.outputs.montar == 'true'
+        continue-on-error: true
+        timeout-minutes: 25 # abaixo do limite do job: travado vira falha do passo, que não deixa o PR vermelho
+        uses: ./.github/actions/imagem
+        with:
+          parte: ${{ matrix.parte }}
+          referencia: ${{ env.REGISTRO }}/consultoria-${{ matrix.parte }}:arvore-${{ steps.meta.outputs.arvore }}
+          publicar: 'true'
+          token-pacotes: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          migracao: ${{ steps.meta.outputs.migracao }}
+          migracao-compat: ${{ steps.meta.outputs.migracao-compat }}
+          migracao-base: ${{ steps.meta.outputs.migracao-base }}
+      - name: Aviso (a main constrói no merge)
+        if: steps.imagem.outcome == 'failure'
+        run: echo "::warning::A imagem ${PARTE} não foi montada ou guardada; a main constrói e varre no merge."
+      - name: Registrar o digest da imagem conferida
+        id: registro
+        if: steps.imagem.outcome == 'success' && steps.imagem.outputs.digest != ''
+        continue-on-error: true
+        env:
+          DIGEST: ${{ steps.imagem.outputs.digest }}
+          MONTADA: ${{ steps.meta.outputs.montada }}
+        run: printf 'digest=%s\nmontada=%s\n' "$DIGEST" "$MONTADA" > "$RUNNER_TEMP/aprovado.txt"
+      - name: Guardar a aprovação da montagem
+        if: steps.registro.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aprovado-imagem-${{ matrix.parte }}-${{ steps.meta.outputs.arvore }}
+          path: ${{ runner.temp }}/aprovado.txt
+          retention-days: 2
+          overwrite: true
