@@ -40,8 +40,8 @@ import { avisoNoCelularLigado } from '../aluno/push/avisoLigado';
 import { registrarPushDoAparelho, removerPushDoAparelho } from '../aluno/push/pushNativo';
 import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../treinador/push/pushDoTreinador';
 import { recebePushDaEquipe } from '../treinador/push/regraDoPushDoTreinador';
-import { apagarTodasAsMidiasLocais } from '../offline/arquivoDeMidia';
-import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
+import { apagarTodasAsMidiasLocais, conciliarMidiasLocais } from '../offline/arquivoDeMidia';
+import { apagarArquivosDoAluno, limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
@@ -221,7 +221,11 @@ interface ValorSessao {
    */
   excluirConta: (credencial: string | CredencialDaExclusao, confirmacao: string) => Promise<void>;
   atualizarMarca: (marca: Marca) => void;
-  sair: () => Promise<void>;
+  /**
+   * `apagar` (aluno, "Sair e apagar deste aparelho"): nada do aluno fica, nem a fila por enviar. Rejeita quando não
+   * consegue apagar, e aí a sessão continua aberta.
+   */
+  sair: (opcoes?: { apagar?: boolean }) => Promise<void>;
   /**
    * Limpezas extras ao sair (ex.: dados offline do aluno). Recebem o motivo: `sair` apaga tudo; `recusada` (servidor
    * derrubou a sessão) apaga o que é dado sensível e preserva a fila de envio. Devolve a função que remove o registro.
@@ -278,9 +282,10 @@ async function abrirBancoDesktopParaPerfil(
       computadorCompartilhado,
     });
     avisarBancoMaisNovo(false);
-    // O dono entrou: o que o "Sair" guardou volta a ser dele, sem prazo.
+    // O dono entrou: o que o "Sair" guardou volta a ser dele, sem prazo. A marca vazia fica, para o computador compartilhado
+    // saber que este banco existe (sessão recusada depois não anota nada).
     if (!computadorCompartilhado) {
-      await AsyncStorage.removeItem(chaveDoBancoRetido(conta)).catch(() => undefined);
+      await AsyncStorage.setItem(chaveDoBancoRetido(conta), '').catch(() => undefined);
       await esquecerFilaRetida(conta.usuarioId).catch(() => undefined);
     }
     if (opcoes.validadoOnline) {
@@ -300,14 +305,14 @@ function contaDoBanco(perfil: Perfil | null): ContaDoBancoDesktop | null {
 /** Banco que tem de sair do disco e ainda não saiu (app fechado no meio, arquivo preso). Uma chave por conta, só ids. */
 const PREFIXO_BANCO_A_APAGAR = 'treinos:banco_a_apagar:';
 const chaveDoBancoAApagar = (conta: ContaDoBancoDesktop) => `${PREFIXO_BANCO_A_APAGAR}${conta.consultoriaId}:${conta.usuarioId}`;
-/** Banco que o "Sair" do aluno guardou com envio pendente: a data em que saiu. Vencida, o banco sai ao abrir o app. */
+/** Banco que fica no aparelho: vazia = o dono entrou (sem prazo); com data = o "Sair" do aluno o guardou com envio pendente e, vencida, ele sai ao abrir o app. */
 const PREFIXO_BANCO_RETIDO = 'treinos:banco_retido:';
 const chaveDoBancoRetido = (conta: ContaDoBancoDesktop) => `${PREFIXO_BANCO_RETIDO}${conta.consultoriaId}:${conta.usuarioId}`;
 
 /** Sem a data da fila vale a já anotada: "Sair" de novo não renova o prazo. */
 async function marcarBancoRetido(conta: ContaDoBancoDesktop, desde?: string): Promise<void> {
   const chave = chaveDoBancoRetido(conta);
-  const data = desde ?? (await AsyncStorage.getItem(chave).catch(() => null)) ?? new Date().toISOString();
+  const data = (desde ?? (await AsyncStorage.getItem(chave).catch(() => null))) || new Date().toISOString();
   await AsyncStorage.setItem(chave, data).catch(() => undefined);
 }
 
@@ -342,17 +347,23 @@ async function apagarBancoMarcado(conta: ContaDoBancoDesktop): Promise<void> {
 
 async function apagarBancosPendentes(): Promise<void> {
   const chaves = await AsyncStorage.getAllKeys().catch(() => []);
+  // Computador compartilhado: o banco que um "Sair" guardou não espera o prazo.
+  const compartilhado = await lerComputadorCompartilhadoDesktop();
   for (const chave of chaves) {
     const prefixo = [PREFIXO_BANCO_A_APAGAR, PREFIXO_BANCO_RETIDO].find((p) => chave.startsWith(p));
     if (!prefixo) continue;
     const [consultoriaId = '', usuarioId = ''] = chave.slice(prefixo.length).split(':');
     const conta = { consultoriaId, usuarioId };
     if (prefixo === PREFIXO_BANCO_RETIDO) {
-      const desde = await AsyncStorage.getItem(chave).catch(() => null);
-      if (!desde || !filaRetidaVenceu(desde, new Date())) continue;
-      // Foto e vídeo da fila ficam fora do banco e vencem com ela.
+      if (!compartilhado) {
+        const desde = await AsyncStorage.getItem(chave).catch(() => null);
+        if (!desde || !filaRetidaVenceu(desde, new Date())) continue;
+      }
+      // Foto e vídeo da fila ficam fora do banco e saem com ela.
       await apagarTodasAsMidiasLocais(usuarioId).catch(() => undefined);
       await marcarBancoAApagar(conta);
+      // Recusado pelo Rust (outra conta aberta), fica só a marca "a apagar": repetir a da mídia limparia a memória da aba.
+      await AsyncStorage.removeItem(chave).catch(() => undefined);
     }
     await apagarBancoMarcado(conta);
   }
@@ -383,8 +394,10 @@ interface Alvo {
   usuarioId: string | undefined;
   papel: UsuarioResumo['papel'] | undefined;
   conta: ContaDoBancoDesktop | null;
+  /** Suporte da Central: o perfil salvo no aparelho é de quem usa o navegador, não desta sessão. */
+  suporte: boolean;
 }
-const alvoDe = (perfil: Perfil | null): Alvo => ({ usuarioId: perfil?.usuario.id, papel: perfil?.usuario.papel, conta: contaDoBanco(perfil) });
+const alvoDe = (perfil: Perfil | null): Alvo => ({ usuarioId: perfil?.usuario.id, papel: perfil?.usuario.papel, conta: contaDoBanco(perfil), suporte: !!perfil?.suporte });
 
 /** O perfil salvo (texto do AsyncStorage) com o dono; nulo se não há ou está ilegível. */
 function perfilComDono(salvo: string | null): Perfil | null {
@@ -535,7 +548,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           usuarioId,
           motivo: efetivo,
           limparSessaoLocal,
-          removerPerfilSalvo: () => AsyncStorage.removeItem(CHAVE_PERFIL),
+          // O salvo pode ser de outra pessoa (suporte da Central, ou quem entrou em outra aba): removê-lo derrubaria a aba dela.
+          removerPerfilSalvo: async () => {
+            if (alvo.suporte) return;
+            const dono = perfilComDono(await AsyncStorage.getItem(CHAVE_PERFIL).catch(() => null))?.usuario.id;
+            if (!dono || dono === usuarioId) await AsyncStorage.removeItem(CHAVE_PERFIL);
+          },
           limpezas: guardar ? [...limpezas.current].filter((limpeza) => !limpezasDoAluno.current.has(limpeza)) : limpezas.current,
         });
         // Computador compartilhado: foto e vídeo do treino não sobram no disco, qualquer que seja o motivo.
@@ -586,7 +604,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let ativo = true;
-    void varrerFilasRetidas().catch(() => undefined);
+    void AsyncStorage.getItem(CHAVE_PERFIL).catch(() => null)
+      .then((salvo) => varrerFilasRetidas({ dono: perfilComDono(salvo)?.usuario.id }))
+      .catch(() => undefined);
     aoEncerrar(() => {
       // O refresh foi recusado (401/403) no meio do uso: sessão encerrada no servidor, sem a pessoa ter pedido. Apaga os
       // dados do aparelho como no "Sair", mas guarda os registros de treino ainda não enviados. Erro de rede ou 5xx
@@ -658,6 +678,19 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       aoEncerrar(null);
     };
   }, [abrir, encerrarLocal]);
+
+  // Web: outra aba saiu (o perfil salvo sumiu). Esta também encerra, senão seguiria regravando plano e dieta.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || ehDesktop() || typeof window === 'undefined' || !window.addEventListener) return;
+    const saiuEmOutraAba = (evento: StorageEvent) => {
+      const aberto = perfilAtual.current;
+      if (evento.key !== CHAVE_PERFIL || evento.newValue !== null || !aberto || aberto.suporte) return;
+      // A varredura tira da lista de filas retidas quem ficou sem nada.
+      void encerrarLocal('recusada').then(() => varrerFilasRetidas()).then(recarregarSeTrocouDeConta, () => undefined);
+    };
+    window.addEventListener('storage', saiuEmOutraAba);
+    return () => window.removeEventListener('storage', saiuEmOutraAba);
+  }, [encerrarLocal]);
 
   // Aberta sem internet: tenta renovar quando a rede volta (e a cada 30 s). Recusada no servidor, é sessão derrubada:
   // volta para "Entrar" e o aparelho guarda só a fila de registros (o mesmo aluno, ao entrar de novo, envia o que ficou).
@@ -968,7 +1001,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       atualizarMarca,
       suporte: perfil?.suporte ?? null,
       entrarComoSuporte: async (codigo) => abrir(await rotas.trocarCodigoDeSuporte(codigo)),
-      sair: async () => {
+      sair: async (opcoes) => {
         // Suporte da Central: encerra a sessão dele no servidor; nunca chama o `/auth/logout`, que na web levaria o cookie de
         // renovação de quem usa o navegador. Sem conexão, o token morre sozinho em 30 min.
         if (perfilAtual.current?.suporte) {
@@ -980,14 +1013,28 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // Desktop: a exclusão fica marcada antes de qualquer chamada, e antes de a credencial sair (`sairDaApi`). O aluno
         // preserva o banco, menos no computador compartilhado com o `AlunoProvider` (mesma regra do encerramento).
         const alvo = alvoDe(perfilAtual.current);
+        // Lido antes: "Sair e apagar" leva junto a chave do aviso ligado.
+        const comAviso = await ligouOAvisoNesteAparelho(perfilAtual.current);
+        // "Sair e apagar deste aparelho": apaga com a sessão ainda aberta. Falhou, lança, e a pessoa não sai achando que apagou.
+        const apagar = opcoes?.apagar === true && alvo.papel === 'ALUNO' && !!alvo.usuarioId;
+        if (apagar) {
+          await apagarArquivosDoAluno(alvo.usuarioId!);
+          try {
+            for (const limpar of [...limpezasDoAluno.current]) await limpar(alvo.usuarioId!, 'excluida');
+          } catch (erro) {
+            // A pessoa continua na conta: sem isto a próxima foto ficaria só na memória e sumiria calada.
+            await conciliarMidiasLocais(alvo.usuarioId!, async () => []).catch(() => undefined);
+            throw erro;
+          }
+        }
         const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
-        const preservaAFila = alvo.papel === 'ALUNO' && (limpezasDoAluno.current.size === 0 || !compartilhado);
+        const preservaAFila = !apagar && alvo.papel === 'ALUNO' && (limpezasDoAluno.current.size === 0 || !compartilhado);
         if (ehDesktop() && alvo.conta && !preservaAFila) await marcarBancoAApagar(alvo.conta);
         else if (ehDesktop() && alvo.conta && !compartilhado) await marcarBancoRetido(alvo.conta);
         // Aluno que ligou o aviso neste aparelho: apaga o token dele na API enquanto a sessão ainda vale, mesmo com a chave
         // da plataforma desligada depois. Quem não ligou nem toca no Expo. Falha ou demora não bloqueiam a saída (o token sem
         // uso vence sozinho no servidor em 30 dias).
-        if (await ligouOAvisoNesteAparelho(perfilAtual.current)) await removerPushDoAparelho().catch(() => undefined);
+        if (comAviso) await removerPushDoAparelho().catch(() => undefined);
         // Treinador: só o token deste aparelho (`DELETE /eu/push-token` com corpo), com ou sem a chave ligada, sem bloquear.
         else if (perfilAtual.current?.usuario.papel === 'TREINADOR') await removerPushDoTreinadorAoSair().catch(() => undefined);
         // Aluno no meio do treino: o fim do "Treinando agora" vai enquanto a sessão ainda vale.
@@ -1000,10 +1047,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // A recusa pode ter encerrado esta sessão com a saída no ar, e outra conta já ter entrado: o banco aberto é o dela. As
         // marcas anotadas acima bastam.
         if (!encerrando.current && perfilAtual.current?.usuario.id !== alvo.usuarioId) {
+          // A recusa já terminou e guardou a fila: quem pediu para apagar não a deixa para trás.
+          if (apagar) await limparDadosDoAluno(alvo.usuarioId!, 'excluida').catch(() => undefined);
           if (ehDesktop()) await apagarBancosPendentes();
           return;
         }
-        await encerrarLocal('sair', false, alvo);
+        await encerrarLocal(apagar ? 'excluida' : 'sair', apagar, alvo);
       },
       aoSair: (limpeza, dadosDoAluno) => {
         limpezas.current.add(limpeza);

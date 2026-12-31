@@ -1533,9 +1533,15 @@ export class RepositorioChaveValor implements RepositorioLocal {
   }
 
   apagarTudo(): Promise<void> {
-    return this.emFila(() => {
+    return this.emFila(async () => {
       this.encerrado = true;
-      return apagarChavesDoUsuario(this.kv, this.usuarioId);
+      try {
+        await apagarChavesDoUsuario(this.kv, this.usuarioId);
+      } catch (erro) {
+        // Não apagou: quem pediu continua na conta, então volta a gravar (nada se perde calado).
+        this.encerrado = false;
+        throw erro;
+      }
     });
   }
 

@@ -11,7 +11,7 @@ jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => mockAluno }));
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
 
 function Aviso() {
-  return <Text>{useAvisoAoSair() ?? 'sem aviso'}</Text>;
+  return <Text>{useAvisoAoSair().aviso ?? 'sem aviso'}</Text>;
 }
 function aviso(aluno: Record<string, unknown>): string {
   mockAluno = aluno;

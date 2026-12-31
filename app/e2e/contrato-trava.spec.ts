@@ -167,15 +167,28 @@ for (const largura of [390, 1280]) {
       const api = await abrirAluno(page, largura, { travado: true, lista: [contrato(6)], fila: [registroNaFila()] }, {
         // Sem servidor para o lote: o registro fica LOCAL, como sem internet.
         'POST /aluno/execucoes/lote': erroApi(503, 'Indisponível.'),
+        'POST /auth/logout': { status: 204 },
       });
       await expect(page.getByRole('heading', { level: 1, name: TITULO_ASSINAR })).toBeVisible();
       await expect.poll(() => api.pedidos.some((p) => p.metodo === 'POST' && p.caminho === '/aluno/execucoes/lote')).toBe(true);
       await page.getByRole('button', { name: 'Sair' }).click();
       const painel = page.getByRole('alertdialog', { name: 'Sair da conta?' });
       await expect(painel.getByText('Você tem 1 treino ainda não enviado. Se sair, o envio fica guardado neste aparelho por até 30 dias e segue quando você entrar de novo.')).toBeVisible();
+      await expect(painel.getByRole('button', { name: 'Sair e guardar' })).toBeVisible();
+      await expect(painel.getByText('Use em aparelho emprestado')).toBeVisible();
       await capturar(page, `trava-sair-${largura}`);
       await painel.getByRole('button', { name: 'Cancelar' }).click();
       await expect(page.getByRole('heading', { level: 1, name: TITULO_ASSINAR })).toBeVisible();
+
+      // "Sair e apagar": confirma dizendo o que se perde e não deixa nada do aluno no navegador.
+      await page.getByRole('button', { name: 'Sair' }).click();
+      await painel.getByRole('button', { name: 'Sair e apagar deste aparelho' }).click();
+      const apagar = page.getByRole('alertdialog', { name: 'Apagar deste aparelho?' });
+      await expect(apagar.getByText(/^1 treino não será enviado\./)).toBeVisible();
+      await capturar(page, `trava-apagar-${largura}`);
+      await apagar.getByRole('button', { name: 'Sair e apagar' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: TITULO_ASSINAR })).toHaveCount(0);
+      await expect.poll(() => page.evaluate((id) => Object.keys(localStorage).filter((c) => c.includes(id) || (localStorage.getItem(c) ?? '').includes(id)), ALUNO.id)).toEqual([]);
       expect(api.naoTratadas).toEqual([]);
     });
 
