@@ -210,7 +210,7 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
       await page.getByRole('button', { name: 'Marcar', exact: true }).click();
       await expect(page.getByText('Retorno marcado.')).toBeVisible();
       expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/retornos'))?.corpo)
-        .toEqual({ descricao: 'Ligar para falar do plano', data: '2030-10-30', responsavelId: null });
+        .toEqual({ descricao: 'Ligar para falar do plano', data: '2030-10-30', responsavelId: TREINADOR.id });
       await page.getByRole('button', { name: 'Concluir', exact: true }).click();
       await expect(page.getByText('Retorno concluído.')).toBeVisible();
       expect(pedidos.find((p) => p.caminho.endsWith('/concluir'))?.corpo).toEqual({ versao: 1 });

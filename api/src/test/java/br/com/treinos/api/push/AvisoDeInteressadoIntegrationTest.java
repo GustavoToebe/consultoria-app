@@ -289,6 +289,31 @@ class AvisoDeInteressadoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void resumoEntregaORetornoAntigoSemResponsavelAoDonoQueTemATrava() throws Exception {
+        JsonNode daInscricao = membroTravado();
+        JsonNode queMarcou = membroTravado();
+        JsonNode livre = membro(Set.of("INSCRICAO_LER", "INSCRICAO_ALTERAR"));
+        String tokenDaInscricao = registrar(daInscricao);
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        marcarAntigo("Do travado", "11987650011", admin, idDe(daInscricao), hoje);
+        marcarAntigo("De quem marcou", "11987650012", queMarcou, null, hoje);
+        marcarAntigo("Marcado pelo livre", "11987650013", livre, null, hoje);
+        marcarAntigo("Do livre", "11987650014", admin, idDe(livre), hoje);
+        job.rodar();
+        EXPO.zerar();
+
+        resumo.rodar(hoje);
+        job.rodar();
+
+        assertThat(avisos(daInscricao, "RETORNOS_DO_DIA")).isEqualTo(1);
+        assertThat(avisos(queMarcou, "RETORNOS_DO_DIA")).isEqualTo(1);
+        assertThat(avisos(livre, "RETORNOS_DO_DIA")).isZero();
+        assertThat(avisos(admin, "RETORNOS_DO_DIA")).isZero();
+        assertThat(mensagensPara(tokenDaInscricao)).extracting(m -> m.path("body").asString())
+                .containsExactly("Você tem 1 retorno hoje");
+    }
+
+    @Test
     void retornoConcluidoAntesDoEnvioCancelaEPreferenciaDesligadaDeixaSoOSino() throws Exception {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         inscrever(NOME, TELEFONE);
@@ -493,6 +518,26 @@ class AvisoDeInteressadoIntegrationTest extends AbstractIntegrationTest {
                 "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
         return api.post("/publico/convites-equipe/aceitar", null,
                 Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    private JsonNode membroTravado() throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(), "soAlunosProprios", true,
+                "permissoes", Set.of("INSCRICAO_LER", "INSCRICAO_ALTERAR")), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    /** Retorno sem responsável, como os antigos, numa inscrição nova (com ou sem responsável). */
+    private void marcarAntigo(String nome, String whatsapp, JsonNode quemMarca, UUID responsavelDaInscricao, LocalDate data)
+            throws Exception {
+        inscrever(nome, whatsapp);
+        UUID inscricao = ultimaInscricao();
+        jdbc.update("update inscricao set responsavel_id = ? where id = ?", responsavelDaInscricao, inscricao);
+        api.post("/inscricoes/" + inscricao + "/retornos", quemMarca,
+                Map.of("descricao", "Ligar de volta", "data", data.toString()), 200);
+        jdbc.update("update inscricao_retorno set responsavel_id = null where inscricao_id = ?", inscricao);
     }
 
     private String registrar(JsonNode quem) throws Exception {

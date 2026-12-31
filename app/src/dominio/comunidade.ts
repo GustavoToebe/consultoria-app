@@ -488,7 +488,7 @@ export const POD_TETO = 12;
  * `null` = pode escolher. Só para mudar o grupo do aluno: publicar e filtrar não ocupam vaga.
  */
 export const motivoDoGrupoCheio = (pod: Pick<PodResumo, 'id' | 'membros'>, grupoAtual: string | null): string | null =>
-  pod.membros >= POD_TETO && pod.id !== grupoAtual ? `Grupo cheio: ${pod.membros} de ${POD_TETO}` : null;
+  pod.membros !== null && pod.membros >= POD_TETO && pod.id !== grupoAtual ? `Grupo cheio: ${pod.membros} de ${POD_TETO}` : null;
 
 export const POD_NOME_MINIMO = 2;
 export const POD_NOME_MAXIMO = 40;

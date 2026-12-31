@@ -352,6 +352,8 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         String id = inscricao.path("id").asString();
         api.post("/inscricoes/" + id + "/retornos", admin, Map.of("descricao", "Ligar para Zuleica", "data",
                 dia.toString()), 200);
+        // Retorno antigo, sem responsável (o novo nasce com quem marcou).
+        banco.update("update inscricao_retorno set responsavel_id = null where inscricao_id = ?::uuid", id);
         JsonNode marcado = api.post("/inscricoes/" + id + "/retornos", admin, Map.of("descricao", "Ligar para Zuleica",
                 "data", dia.toString(), "responsavelId", usuarioId(admin)), 200);
         JsonNode retorno = null;

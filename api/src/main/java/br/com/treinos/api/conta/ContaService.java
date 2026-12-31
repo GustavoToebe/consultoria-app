@@ -1,5 +1,6 @@
 package br.com.treinos.api.conta;
 
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
@@ -74,7 +75,11 @@ public class ContaService {
      * conexão do pool nesse tempo. A fonte local lê com {@code JdbcTemplate}, cada consulta numa conexão curta; não há gravação.
      */
     public MinhaContaResposta minhaConta() {
-        return fonte.minhaConta(consultoria()).map(dto -> MinhaContaResposta.de(dto, fonte.previa()))
+        boolean travado = AlunosDoEscopo.ativo();
+        return fonte.minhaConta(consultoria())
+                .map(dto -> MinhaContaResposta.de(dto, fonte.previa()))
+                // O abatimento do Split soma as cobranças de todos os alunos: fora de quem tem a trava "só os próprios alunos".
+                .map(r -> travado ? new MinhaContaResposta(r.cliente(), r.contratacao(), r.cobrancas(), r.previa(), r.provedorAtivo(), null) : r)
                 .orElseThrow(ContaNaoEncontradaException::new);
     }
 
@@ -183,16 +188,19 @@ public class ContaService {
 
     /**
      * O que a consultoria já montou, só em números (tela do fim do teste e escolha do plano). Alunos e equipe pela mesma
-     * contagem que aplica o limite do plano; treinos e dietas são os planos de alunos e os modelos não removidos.
+     * contagem que aplica o limite do plano; treinos e dietas são os planos de alunos e os modelos não removidos. Com a trava
+     * "só os próprios alunos", todos vão nulos: são da consultoria inteira.
      */
     @Transactional(readOnly = true)
     public ResumoDaConta resumo() {
         UUID consultoria = consultoria();
+        boolean travado = AlunosDoEscopo.ativo();
+        if (travado) return new ResumoDaConta(null, null, null, null);
         return new ResumoDaConta(plano.alunosAtivos(), plano.membrosDaEquipe(consultoria),
                 treinos.countByArquivadoFalse(), dietas.countByArquivadoFalse());
     }
 
-    public record ResumoDaConta(long alunos, long equipe, long treinos, long dietas) {}
+    public record ResumoDaConta(Long alunos, Long equipe, Long treinos, Long dietas) {}
 
     /**
      * Janela do fim do teste (2 dias antes e último dia, relógio do servidor em Brasília): reserva o dia para esta pessoa e diz
@@ -213,16 +221,19 @@ public class ContaService {
 
     public record AvisoDoTeste(boolean mostrar) {}
 
-    /** Uso real contado agora, na consultoria da sessão, contra os limites de {@code direitos_locais}. */
+    /**
+     * Uso real contado agora, na consultoria da sessão, contra os limites de {@code direitos_locais}. Com a trava "só os
+     * próprios alunos" não vai item nenhum (usado, disponível e estado são derivados do total); o limite continua sendo aplicado por
+     * {@link PlanoDaConsultoria}, sobre a consultoria inteira.
+     */
     @Transactional(readOnly = true)
     public ConsumoPlanoDto consumo() {
         UUID consultoria = consultoria();
         DireitosLocais direitos = contas.direitos(consultoria).orElse(null);
         Map<String, Long> limites = direitos == null ? Map.of() : direitos.limites();
-        long membros = plano.membrosDaEquipe(consultoria);
-        List<Item> itens = List.of(
+        List<Item> itens = AlunosDoEscopo.ativo() ? List.of() : List.of(
                 item(RecursosDoApp.LIMITE_ALUNOS_ATIVOS, "Alunos ativos", plano.alunosAtivos(), limites),
-                item(RecursosDoApp.LIMITE_MEMBROS_EQUIPE, "Membros da equipe", membros, limites));
+                item(RecursosDoApp.LIMITE_MEMBROS_EQUIPE, "Membros da equipe", plano.membrosDaEquipe(consultoria), limites));
         return new ConsumoPlanoDto(direitos == null ? null : direitos.planoNome(),
                 direitos == null ? null : direitos.versao(), direitos == null ? null : direitos.confirmadoEm(),
                 Instant.now(), itens);

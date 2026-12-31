@@ -2,6 +2,7 @@ package br.com.treinos.api.atencao;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.atencao.RegrasDeAtencaoDtos.Escala;
 import br.com.treinos.api.atencao.RegrasDeAtencaoDtos.PerguntaDisponivel;
 import br.com.treinos.api.atencao.RegrasDeAtencaoDtos.QuestionarioDaPergunta;
@@ -293,8 +294,9 @@ public class RegrasDeAtencaoService {
         // Etapa 2: só a contagem de alunos com exceção em cada regra, numa consulta agrupada.
         Map<UUID, Long> comExcecao = excecoes.contagens().stream()
                 .collect(Collectors.toMap(ExcecaoDoAlunoRepository.Contagem::getRegraId, ExcecaoDoAlunoRepository.Contagem::getAlunos));
+        boolean travado = AlunosDoEscopo.ativo(); // a contagem é da consultoria inteira
         List<Regra> lista = linhas.stream().map(r -> new Regra(r.getId(), r.getTipo().name(), r.getPerguntaId(), r.getLimite(),
-                r.isAtiva(), comExcecao.getOrDefault(r.getId(), 0L))).toList();
+                r.isAtiva(), travado ? null : comExcecao.getOrDefault(r.getId(), 0L))).toList();
         return new RegrasDeAtencao(versao(linhas), TETO, perguntas, lista);
     }
 
