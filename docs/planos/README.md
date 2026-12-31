@@ -4,6 +4,7 @@ Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de cód
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 - [Letra legível no app do aluno](letra-legivel-no-app-do-aluno-30-12.md) · Em andamento (branch `aluno-letra-legivel`; falta a CI). Recado do treinador numa peça só, trocas da dieta em botão e lista, e nada que o aluno precise ler em cinza ou menor que 15 px.
+- [Menos cliques no dia a dia](menos-cliques.md) · Em andamento (branch `menos-cliques-1-11`): achar e abrir o aluno e dois filtros à vista em Alunos. Falta o WhatsApp na linha da lista, que pede o telefone no `GET /alunos`.
 - [Tempos de entrega](tempos-de-entrega.md) · Em andamento: três tempos nos próximos dez lotes e, depois, o piloto do cache do build.
 - [Financeiro: Novo lançamento e Categorias](financeiro-lancamento-categorias.md) · Concluído (#634, publicado em 31/12): novo lançamento, categorias com o uso do mês e contas com banco. A chave Pix mascarada na conta vem depois.
 - [Versão do app e bloqueio do APK antigo](versao-do-app-e-bloqueio-de-apk.md) · Em andamento (PR #587 no ar, desligado; ficha e Ajustes na branch `bloqueio-de-versao-resto`). Falta, com o Gustavo: testar num APK antigo, ligar, decidir onde vai a contagem por versão e quando voltar o APK.

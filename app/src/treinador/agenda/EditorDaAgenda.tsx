@@ -51,9 +51,10 @@ export interface PropsDoEditorDaAgenda {
   aoFechar: () => void;
   /**
    * Abrir para criar: o tipo do segmento (padrão: compromisso), o dia (AAAA-MM-DD; padrão: hoje), a hora (HH:MM; padrão: o próximo horário
-   * livre do expediente) e a duração em minutos (a faixa arrastada na grade). Ou um `rascunho` já preenchido, que abre a janela grande.
+   * livre do expediente), a duração em minutos (a faixa arrastada na grade) e o `aluno` do compromisso ("Marcar compromisso" da ficha).
+   * Ou um `rascunho` já preenchido, que abre a janela grande.
    */
-  inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; data?: string; hora?: string; duracao?: string; rascunho?: RascunhoDaCriacao };
+  inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; data?: string; hora?: string; duracao?: string; aluno?: { id: string; nome: string }; rascunho?: RascunhoDaCriacao };
   /** Abrir para editar: o compromisso ou a ocorrência do evento (o tipo não muda). Aniversário e atualização não se editam aqui. */
   editar?: ItemDaAgenda;
   /** PC: o horário na grade; a janela pequena abre ao lado dele. Sem âncora, centralizada. */
@@ -172,8 +173,9 @@ function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, e
     // Com a equipe ainda carregando, vale quem está criando (a API confere).
     const eu = !responsaveis.length || responsaveis.some((x) => x.id === usuario?.id) ? usuario?.id ?? '' : '';
     const duracao = inicial?.duracao ? { duracao: inicial.duracao } : null;
+    const aluno = inicial?.aluno ? { alunoIds: [inicial.aluno.id] } : null;
     return {
-      compromisso: c0 ? formularioDoCompromisso(c0) : r?.compromisso ?? { ...formularioNovo(eu, data, hora), ...duracao },
+      compromisso: c0 ? formularioDoCompromisso(c0) : r?.compromisso ?? { ...formularioNovo(eu, data, hora), ...duracao, ...aluno },
       evento: e ? formularioDoEvento(e) : r?.evento ?? { ...formularioDeEventoNovo('', data, hora), ...duracao },
     };
   });
@@ -184,7 +186,7 @@ function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, e
   const proximos = useCarregar(carregados || tipo !== 'compromisso' ? null : `editor-conflitos:${diaAberto}`,
     () => listarCompromissos({ de: somarDias(diaAberto, -1), ate: somarDias(diaAberto, 1) }));
   const c = useFormularioDoCompromisso({
-    compromisso: c0, inicial: () => iniciais.compromisso, nomesDosAlunos: inicial?.rascunho?.nomes, ativo: tipo === 'compromisso', hoje, responsaveis, carregados: carregados ?? proximos.dados ?? NADA,
+    compromisso: c0, inicial: () => iniciais.compromisso, nomesDosAlunos: inicial?.aluno ? { [inicial.aluno.id]: inicial.aluno.nome } : inicial?.rascunho?.nomes, ativo: tipo === 'compromisso', hoje, responsaveis, carregados: carregados ?? proximos.dados ?? NADA,
   });
   const ev = useFormularioDoEvento({ evento: e, inicial: () => iniciais.evento, agendas, erroDasAgendas, recarregarAgendas, ativo: tipo === 'evento', hoje });
   const [digitacao, setDigitacao] = useState<Digitacao>({ fim: null, personalizando: false });

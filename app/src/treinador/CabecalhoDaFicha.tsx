@@ -1,5 +1,5 @@
 import { Link, router, usePathname } from 'expo-router';
-import { ArrowLeft, Ellipsis, ExternalLink, FileText, LogIn, Pencil, WifiOff, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeft, CalendarPlus, Ellipsis, ExternalLink, FileText, LogIn, Pencil, WifiOff, type LucideIcon } from 'lucide-react-native';
 import { useContext, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -14,11 +14,13 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { AjudaDoCabecalho } from '../ui/AjudaDoCabecalho';
+import { Botao } from '../ui/Botao';
 import { ContextoDoTopo } from '../ui/Cabecalho';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { IconeBotao } from '../ui/IconeBotao';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
+import { BotaoDoWhatsApp } from './BotaoDoWhatsApp';
 
 /** Abaixo desta largura do próprio cabeçalho, o selo e o ⋯ descem para baixo do nome. */
 const LARGURA_EM_LINHA = 600;
@@ -36,6 +38,8 @@ interface Props {
   aoVoltar: () => void;
   /** Abre o ⋯; sem isto o botão não aparece. */
   aoAbrirMenu?: () => void;
+  /** "Marcar compromisso" já com este aluno; sem isto (sem permissão, aluno inativo) o botão não aparece. */
+  aoMarcarCompromisso?: () => void;
   /** As abas da ficha, 20 px abaixo da linha do nome, na mesma borda esquerda. */
   abas?: ReactNode;
   /** O toque no chip do plano publicado: abre a aba Planos (sem isto, o chip não é clicável). */
@@ -45,11 +49,12 @@ interface Props {
 /**
  * Cabeçalho da ficha do aluno (18/11, `docs/planos/ficha-do-aluno-cabecalho.md`), próprio da ficha (o `ui/Cabecalho` das
  * outras telas não muda). Linha 1: a seta sem moldura e a trilha "Alunos › nome". Linha 2, 16 px abaixo: foto de 56 px, o
- * nome (o único h1) e os chips das datas (`chipsDoCabecalho`, 14/12: tempo relativo, data completa na dica); à direita o selo e o ⋯, que
+ * nome (o único h1) e os chips das datas (`chipsDoCabecalho`, 14/12: tempo relativo, data completa na dica); à direita o selo, o WhatsApp (só com
+ * telefone válido), o "Marcar compromisso" (só o ícone quando desce) e o ⋯, que
  * descem para baixo do nome quando o cabeçalho tem menos de 600 px. Linha 3, 20 px abaixo: as abas. Foto, nome, abas e
  * cartões partem da mesma borda esquerda.
  */
-export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoAbrirPlanos }: Props) {
+export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, aoMarcarCompromisso, abas, aoAbrirPlanos }: Props) {
   const hoje = useHojeEmBrasilia();
   const { offline, pode } = useSessao();
   const { cores } = useTema();
@@ -67,10 +72,15 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoA
   const chips = aluno ? chipsDoCabecalho(aluno, hoje, pode('TREINO_LER') || pode('DIETA_LER')) : [];
   const situacao = aluno ? seloDaSituacao(aluno) : null;
   const podeNovaJanela = ehDesktop() && !!aluno;
-  const lateral = situacao || aoAbrirMenu || podeNovaJanela ? (
+  const lateral = situacao || aoAbrirMenu || podeNovaJanela || aoMarcarCompromisso ? (
     <View style={[estilos.lateral, !emLinha && estilos.lateralEmbaixo]}>
       {/* Na caixa, o `alignSelf` do selo não o tira do centro da linha do ⋯. */}
       {situacao ? <View><Selo texto={situacao.texto} tipo={situacao.tipo} ponto={situacao.ponto} /></View> : null}
+      {aluno ? <BotaoDoWhatsApp telefone={aluno.telefone} rotulo={`Conversar com ${nome} no WhatsApp`} dica="Abrir WhatsApp" /> : null}
+      {aoMarcarCompromisso ? (
+        emLinha ? <Botao rotulo="Marcar compromisso" tipo="secundario" Icone={CalendarPlus} aoTocar={aoMarcarCompromisso} />
+          : <IconeBotao Icone={CalendarPlus} moldura rotulo="Marcar compromisso" aoTocar={aoMarcarCompromisso} />
+      ) : null}
       {podeNovaJanela ? (
         <IconeBotao
           Icone={ExternalLink}

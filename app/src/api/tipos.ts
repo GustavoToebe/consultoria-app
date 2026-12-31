@@ -460,6 +460,8 @@ export interface AlunoResumo {
   atualizacao?: SituacaoDaAtualizacao | null;
   /** Tags do aluno (`docs/planos/tags-de-aluno.md`); a API sempre manda a lista (vazia sem tags); opcional aqui só para não quebrar as fixtures antigas, leia com `?? []`. */
   tags?: TagDeAluno[];
+  /** O mesmo da ficha, para o WhatsApp da linha da lista; nulo sem telefone. Dado pessoal: nunca em log nem no aparelho. */
+  telefone?: string | null;
 }
 
 /** Cor livre da tag: hex `#RRGGBB` em maiúsculas (a API normaliza; fora do formato, 422 `TAG_INVALIDA` em `cor`). Atalhos e chip: `dominio/tagsDeAluno.COR_DAS_TAGS` e `dominio/corDaTag`. */

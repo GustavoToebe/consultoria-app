@@ -75,6 +75,11 @@ export const FASES: readonly { valor: FaseDoFiltro; rotulo: string }[] = [
   { valor: 'REVISADA', rotulo: 'Revisada' },
   { valor: 'SEM_PASTA', rotulo: 'Sem prazo definido' },
 ];
+/** Os dois valores do filtro Atualização à vista em cima da lista (31/12): gravam no mesmo `atualizacao` do painel, por `juntarFases`. */
+export const ATALHOS_DE_FASE: readonly { valor: FaseDoFiltro; rotulo: string }[] = [
+  { valor: 'ENVIADA', rotulo: 'Para revisar' },
+  { valor: 'ATRASADA', rotulo: 'Atrasados' },
+];
 const PRAZOS: readonly FaseDoFiltro[] = ['AVISO', 'NENHUMA', 'SEM_PASTA'];
 /** As duas linhas do filtro Atualização no painel: o estado (o que aconteceu) e o prazo (quando vence). Partição de `FASES`. */
 export const FASES_DE_ESTADO = FASES.filter((o) => !PRAZOS.includes(o.valor));
