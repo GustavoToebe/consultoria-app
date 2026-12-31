@@ -19,7 +19,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Dados para receber, a conta mostra a sua chave Pix, com parte escondida, e o atalho para alterar em Recebimento.",
     "corpo": "Em **Dados para receber**, a conta mostra a sua chave Pix, com parte escondida, para você conferir sem sair dali. Para trocar, use **Alterar em Recebimento**.",
-    "prs": []
+    "prs": [
+      642
+    ]
   },
   {
     "id": "nov-2026-12-contas-com-banco",

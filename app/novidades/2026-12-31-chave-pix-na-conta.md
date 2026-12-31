@@ -8,7 +8,7 @@ publico: treinador
 area: Financeiro
 para: [FINANCEIRO_LER]
 status: publicado
-prs: []
+prs: [642]
 resumo: "Em Dados para receber, a conta mostra a sua chave Pix, com parte escondida, e o atalho para alterar em Recebimento."
 ---
 
