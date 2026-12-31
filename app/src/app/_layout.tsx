@@ -29,6 +29,7 @@ import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
 import { trocarIconeDaAba } from '../abertura/festas';
 import { useTelaEsperando } from '../roteador/areas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
+import { repassarRedeAoNetInfo } from '../ui/redeNaWeb';
 import { useFestaAgora } from '../ui/EnfeitesDaFesta';
 import { carregarFamilia } from '../tema/fontesDaMarca';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
@@ -42,6 +43,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // O index.html do export sai em inglês; leitor de tela e tradutor do navegador precisam saber que é português.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.documentElement.lang = 'pt-BR';
+  repassarRedeAoNetInfo(window);
 }
 
 // Abertura animada só na abertura a frio (abrir o app, carregar a página): voltar do segundo plano ou navegar entre telas
