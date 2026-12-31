@@ -35,7 +35,7 @@ export const JANELA_DA_FOTO: Record<EstiloComArte, Record<Proporcao, JanelaDaFot
 export const INICIO_DOS_TEXTOS_NA_FOTO: Partial<Record<EstiloComArte, Record<Proporcao, number>>> = {
   cibersigilismo: { '9:16': 0.82, '4:5': 0.74 },
   'neo-tribal': { '9:16': 0.69, '4:5': 0.56 },
-  'death-metal': { '9:16': 0.5, '4:5': 0.49 },
+  'death-metal': { '9:16': 0.63, '4:5': 0.66 },
 };
 
 const chaveDoEstilo = (usuarioId: string) => `treinos:${usuarioId}:estilo-do-cartao`;

@@ -38,6 +38,18 @@ export function modosDeSaida(): ModoDeSaida[] {
  * que a CSP permite em `img-src`. A logo e a foto já estão dentro do SVG como data URI (SVG como imagem não carrega
  * endereço externo nem `blob:`). As fontes dos estilos vão dentro dele (o SVG como imagem não usa as da página); o resto é a do sistema.
  */
+const SEM_IMAGEM = 'Este navegador não conseguiu gerar a imagem. Feche outras abas e tente de novo.';
+
+/** O Safari sem memória para o canvas não dá erro: não desenha nada e devolve um PNG todo transparente. Até o fundo transparente tem texto. */
+function emBranco(canvas: HTMLCanvasElement): boolean {
+  const amostra = document.createElement('canvas');
+  [amostra.width, amostra.height] = [Math.round(canvas.width / 10), Math.round(canvas.height / 10)];
+  const contexto = amostra.getContext('2d');
+  if (!contexto) return true;
+  contexto.drawImage(canvas, 0, 0, amostra.width, amostra.height);
+  return !contexto.getImageData(0, 0, amostra.width, amostra.height).data.some((v, i) => i % 4 === 3 && v > 0);
+}
+
 async function gerarPng(d: Dimensoes, id = ID_DO_CARTAO): Promise<Blob> {
   const svg = document.getElementById(id)?.querySelector('svg');
   if (!svg) throw new ErroDoCartao('O cartão ainda não está pronto.');
@@ -59,11 +71,13 @@ async function gerarPng(d: Dimensoes, id = ID_DO_CARTAO): Promise<Blob> {
   canvas.width = d.largura;
   canvas.height = d.altura;
   const contexto = canvas.getContext('2d');
-  if (!contexto) throw new ErroDoCartao('Este navegador não consegue gerar a imagem.');
+  if (!contexto) throw new ErroDoCartao(SEM_IMAGEM);
   contexto.drawImage(imagem, 0, 0, d.largura, d.altura);
-  return new Promise((resolver, rejeitar) =>
-    canvas.toBlob((b) => (b ? resolver(b) : rejeitar(new ErroDoCartao('Este navegador não consegue gerar a imagem.'))), 'image/png'),
-  );
+  const blob = emBranco(canvas) ? null : await new Promise<Blob | null>((resolver) => canvas.toBlob(resolver, 'image/png'));
+  // Solta a memória já: o Safari soma os canvas até a próxima limpeza.
+  canvas.width = canvas.height = 0;
+  if (!blob?.size) throw new ErroDoCartao(SEM_IMAGEM);
+  return blob;
 }
 
 /** O mesmo PNG do "Baixar", como `data:` (sem `fetch`: o `FileReader` lê o Blob na página). */
@@ -87,7 +101,8 @@ export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoD
     } catch (erro) {
       // Fechar o compartilhar não é erro.
       if (erro instanceof DOMException && erro.name === 'AbortError') return null;
-      throw erro;
+      // A imagem existe: o navegador é que recusou (o Safari, quando ela demora demais depois do toque).
+      throw new ErroDoCartao('O navegador não abriu o compartilhar. Toque de novo ou use "Baixar imagem".');
     }
     return null;
   }
@@ -116,6 +131,7 @@ export async function exportarCartao(_svg: Svg | null, nome: string, modo: ModoD
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // shortcut: solta a URL depois de 60 s (na hora, o Safari baixa um arquivo vazio), trocar se um navegador demorar mais que isso.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return 'Imagem baixada.';
 }

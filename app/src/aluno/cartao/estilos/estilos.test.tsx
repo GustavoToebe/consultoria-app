@@ -47,18 +47,21 @@ function desenhar(estilo: EstiloComArte, fontes: FontesDoConteudo, layout: Layou
   });
   const textos: string[] = [];
   const familiasUsadas = new Set<string>();
+  /** O alto de cada letra do título (as dos letreiros são caminhos movidos por `translate`). */
+  const altos: number[] = [];
   let imagens = 0;
   const visitar = (no: No | string | null) => {
     if (!no || typeof no === 'string') return;
     if (no.type === 'RNSVGTSpan' && typeof no.props.content === 'string') textos.push(no.props.content);
     if (no.type === 'RNSVGImage') imagens += 1;
+    if (no.type === 'RNSVGPath' && Object.values(ALFABETO).some((serie) => Object.values(serie).some((l) => l.d === no.props.d))) altos.push((no.props.matrix as number[])[5]!);
     const familia = (no.props.font as { fontFamily?: string } | undefined)?.fontFamily;
     if (familia) familiasUsadas.add(familia);
     (no.children ?? []).forEach(visitar);
   };
   const json = raiz.toJSON() as No;
   visitar(json);
-  return { textos, imagens, artes, familias, familiasUsadas, rotulo: String(json.props.accessibilityLabel) };
+  return { textos, altos, imagens, artes, familias, familiasUsadas, rotulo: String(json.props.accessibilityLabel) };
 }
 
 describe('os seis estilos com arte', () => {
@@ -89,6 +92,23 @@ describe('os seis estilos com arte', () => {
       expect(fixos).not.toMatch(/ATENÇÃO|CARGA ALTA|PESADO|LENDÁRIO|—|\bkg\b|\bmin\b/i);
       const conquista = desenhar(estilo, { ...FONTE, treino: null, elo: null, emblemas: [EMBLEMAS[0]!] }, 'conquistas', '9:16', false).textos.join(' ');
       expect(conquista).not.toMatch(/80% DAS SEMANAS|6 PLANOS|Nº 06|ATENÇÃO|CARGA ALTA/i);
+    }
+  });
+
+  it('Death metal com foto: o título fica embaixo, longe do rosto; no Feed, número e palavra na mesma linha', () => {
+    for (const layout of ['classico', 'conquistas', 'elo'] as const) {
+      const stories = desenhar('death-metal', FONTE, layout, '9:16', true).altos;
+      expect(Math.min(...stories)).toBeGreaterThan(640 * 0.62);
+      const feed = desenhar('death-metal', FONTE, layout, '4:5', true).altos;
+      expect(feed.length).toBeGreaterThan(5);
+      expect(Math.min(...feed)).toBeGreaterThan(450 * 0.66);
+      // Uma linha: o alto das letras só varia o do arco.
+      expect(Math.max(...feed) - Math.min(...feed)).toBeLessThan(6);
+    }
+    // O título comprido quebra em duas, sem subir.
+    for (const e of EMBLEMAS) {
+      const { altos } = desenhar('death-metal', { ...FONTE, treino: null, elo: null, emblemas: [e] }, 'conquistas', '4:5', true);
+      expect(Math.min(...altos)).toBeGreaterThan(450 * 0.66);
     }
   });
 

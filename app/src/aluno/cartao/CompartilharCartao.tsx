@@ -1,12 +1,13 @@
 import { Camera, CircleFadingPlus, Crop, Download, ImagePlus, Settings, Share2, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode, type RefObject } from 'react';
-import { Linking, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Linking, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type Svg from 'react-native-svg';
 
 import { dimensoesDoCartao, ROTULO_DA_PROPORCAO, type FundoDoCartao, type Proporcao } from '../../dominio/cartaoDoTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import type { Tamanho } from '../../dominio/enquadramento';
+import { FolhaDeAcoes } from '../../treinador/FolhaDeAcoes';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
@@ -31,6 +32,8 @@ const LADOS_DO_CARROSSEL = 2 * 44 + 2 * espaco(1);
 const VAO_DA_GRADE = espaco(1);
 /** O rótulo mais longo da grade ("Publicar na comunidade") em 15 px semi, com o ícone e o vão dele: ~210 px de conteúdo. */
 const CONTEUDO_DO_MAIOR_ROTULO = 210;
+/** "comunidade", a palavra mais larga dele, com o ícone: abaixo disto (celular com menos de 360 px) o texto sai do botão, e a grade vira uma coluna. */
+const CONTEUDO_DA_MAIOR_PALAVRA = 108;
 /** Duas linhas de rótulo no botão: a altura que toda a grade assume quando uma célula quebra (todas iguais, 21/12). */
 const ALTURA_DE_DUAS_LINHAS = 64;
 /** Lado a lado: a coluna dos controles; a mesa da prévia fica com o resto e tem a altura do Stories nos dois formatos. */
@@ -76,6 +79,7 @@ export function CompartilharCartao({
   const { cores } = useTema();
   const [saindo, setSaindo] = useState<ModoDeSaida | null>(null);
   const [larguraDoBloco, setLarguraDoBloco] = useState(0);
+  const [deOndeVemAFoto, setDeOndeVemAFoto] = useState(false);
   const lado = ladoALado && larguraDoBloco >= MINIMO_LADO_A_LADO;
   const larguraDosControles = lado ? LARGURA_DOS_CONTROLES : larguraDoBloco;
   const daMesa = lado ? larguraDoBloco - LARGURA_DOS_CONTROLES - espaco(3) - 2 * espaco(2) : larguraDoBloco;
@@ -103,14 +107,19 @@ export function CompartilharCartao({
     if (await foto.escolher(origem)) aoMudarFundo('foto');
   };
 
+  // No celular o seletor da galeria e a câmera não abrem enquanto o Modal da folha ainda está saindo (iOS).
+  const depoisDaFolha = (origem: OrigemDaFoto) => () => (Platform.OS === 'web' ? void porFoto(origem) : setTimeout(() => void porFoto(origem), 350));
+
   // Uma altura para a grade inteira: se a célula não comporta o rótulo mais longo numa linha, todas ganham duas.
   const celula = (larguraDosControles - VAO_DA_GRADE) / 2;
-  const duasLinhas = extras.length > 0 && larguraDosControles > 0 && celula - 2 * espaco(2) < CONTEUDO_DO_MAIOR_ROTULO;
-  const naGrade = [estilos.celula, duasLinhas ? { minHeight: ALTURA_DE_DUAS_LINHAS } : null];
+  const apertada = (conteudo: number) => extras.length > 0 && larguraDosControles > 0 && celula - 2 * espaco(2) < conteudo;
+  const umaColuna = apertada(CONTEUDO_DA_MAIOR_PALAVRA);
+  const naGrade = umaColuna ? estilos.inteira : [estilos.celula, apertada(CONTEUDO_DO_MAIOR_ROTULO) ? { minHeight: ALTURA_DE_DUAS_LINHAS } : null];
   const comCamera = aparelhoComCamera();
   const nomeDaFoto = foto.atual ? 'Trocar foto' : 'Usar minha foto';
   const comCompartilhar = modosDeSaida().includes('stories');
   const ocupado = !!foto.ocupado;
+  const comBotoesDaFoto = !comArte || fundo === 'foto';
   const daGrade = [
     ...(comCompartilhar ? [<Botao key="baixar" rotulo="Baixar imagem" tipo="secundario" Icone={Download} carregando={saindo === 'baixar'} desabilitado={semImagem} style={naGrade} aoTocar={() => void sair('baixar')} />] : []),
     ...extras.map((e) => <Botao key={e.rotulo} {...e} desabilitado={e.desabilitado || semImagem} tipo="secundario" style={naGrade} />),
@@ -139,7 +148,13 @@ export function CompartilharCartao({
           rotulo="Fundo"
           opcoes={[{ valor: 'estilo', rotulo: 'Do estilo' }, { valor: 'foto', rotulo: 'Minha foto' }]}
           valor={fundo === 'foto' ? 'foto' : 'estilo'}
-          aoMudar={(v) => (v === 'estilo' ? aoMudarFundo('marca') : foto.atual ? aoMudarFundo('foto') : void porFoto('galeria'))}
+          aoMudar={(v) => {
+            if (v === 'estilo') aoMudarFundo('marca');
+            else if (foto.atual) aoMudarFundo('foto');
+            else if (ocupado) return;
+            else if (comCamera) setDeOndeVemAFoto(true);
+            else void porFoto('galeria');
+          }}
           segmentosIguais
         />
       ) : null}
@@ -152,8 +167,9 @@ export function CompartilharCartao({
         segmentosIguais
       />
       {/* A foto (21/12): duas colunas iguais, o mesmo destaque; com foto escolhida aqui, "Trocar" e "Remover" no lugar.
-          Rótulo de uma palavra (22/12): "Usar minha foto" quebrava em duas linhas na meia largura do celular; o nome inteiro fica no leitor de tela. */}
-      <View style={estilos.linhaDeDois}>
+          Rótulo de uma palavra (22/12): "Usar minha foto" quebrava em duas linhas na meia largura do celular; o nome inteiro fica no leitor de tela.
+          Num estilo com arte (31/12), a foto entra só por "Minha foto", no Fundo; estes botões aparecem quando ela já está na imagem. */}
+      {comBotoesDaFoto ? <View style={estilos.linhaDeDois}>
         {foto.escolhidaAqui ? (
           <>
             <Botao rotulo="Trocar" rotuloAcessivel="Trocar foto" tipo="acao" Icone={ImagePlus} carregando={foto.ocupado === 'galeria'} desabilitado={ocupado}
@@ -171,13 +187,13 @@ export function CompartilharCartao({
             ) : null}
           </>
         )}
-      </View>
+      </View> : ocupado ? <View accessibilityLiveRegion="polite" aria-live="polite"><Carregando texto="Preparando a foto" /></View> : null}
       {foto.semCamera ? (
         <Alerta tom="atencao" texto={MENSAGEM_SEM_CAMERA}>
           <Botao rotulo="Abrir configurações" tipo="secundario" Icone={Settings} aoTocar={() => void Linking.openSettings()} />
         </Alerta>
       ) : null}
-      {foto.atual ? (
+      {foto.atual && comBotoesDaFoto ? (
         <Botao rotulo="Ajustar foto" rotuloAcessivel="Ajustar a foto do cartão" tipo="secundario" Icone={Crop} cheio desabilitado={ocupado} aoTocar={foto.ajustar} />
       ) : null}
       {/* shortcut: sem App ID da Meta, Stories abre o compartilhamento do sistema (exportarCartao); trocar quando houver o App ID. */}
@@ -186,7 +202,7 @@ export function CompartilharCartao({
         : <Botao rotulo="Baixar imagem" Icone={Download} cheio desabilitado={semImagem} carregando={saindo === 'baixar'} aoTocar={() => void sair('baixar')} />}
       {daGrade.length ? (
         <View style={estilos.grade}>
-          {daGrade.flatMap((_, i) => (i % 2 ? [] : [<View key={i} style={estilos.linhaDeDois}>{daGrade.slice(i, i + 2)}</View>]))}
+          {daGrade.flatMap((_, i) => (i % 2 ? [] : [<View key={i} style={umaColuna ? estilos.grade : estilos.linhaDeDois}>{daGrade.slice(i, i + 2)}</View>]))}
           {aviso ? <Texto variante="pequeno">{aviso}</Texto> : null}
         </View>
       ) : null}
@@ -200,6 +216,12 @@ export function CompartilharCartao({
         <View style={lado ? [estilos.mesa, { backgroundColor: cores.superficie2 }] : null}>{previa}</View>
         <View style={lado ? estilos.controles : estilos.pilha}>{controles}</View>
       </View>
+      {deOndeVemAFoto ? (
+        <FolhaDeAcoes titulo="Minha foto" aoFechar={() => setDeOndeVemAFoto(false)} acoes={[
+          { rotulo: 'Escolher da galeria', Icone: ImagePlus, aoTocar: depoisDaFolha('galeria') },
+          { rotulo: 'Tirar foto', Icone: Camera, aoTocar: depoisDaFolha('camera') },
+        ]} />
+      ) : null}
       <FolhaAjustarFoto
         emAndamento={foto.emAjuste}
         rotulo={rotulo}
@@ -228,6 +250,7 @@ const estilos = StyleSheet.create({
   grade: { gap: VAO_DA_GRADE },
   sozinha: { alignSelf: 'center' },
   espera: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: RAIO },
+  inteira: { alignSelf: 'stretch' },
   linhaDeDois: { flexDirection: 'row', gap: VAO_DA_GRADE },
   // Colunas iguais: a base 0 divide a linha ao meio, qualquer que seja o rótulo; o `stretch` dá a mesma altura na linha.
   celula: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignSelf: 'stretch' },

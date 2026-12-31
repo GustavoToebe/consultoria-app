@@ -163,7 +163,7 @@ for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1366, 'CLARO'],
 
     // "Minha foto" sem foto abre a galeria; a foto entra na janela do estilo, com a arte por cima.
     await estilo(page, 'Neon retrô').click();
-    await expect(page.getByRole('button', { name: 'Ajustar a foto do cartão' })).toHaveCount(0);
+    for (const nome of ['Usar minha foto', 'Ajustar a foto do cartão']) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
     const jpeg = await jpegVerde(page);
     const seletor = page.waitForEvent('filechooser');
     await page.getByRole('radio', { name: 'Minha foto' }).click();
@@ -182,10 +182,13 @@ for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1366, 'CLARO'],
     await expect(folha.getByTestId('lugar-dos-textos')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
+    for (const nome of ['Trocar foto', 'Remover foto']) await expect(page.getByRole('button', { name: nome })).toBeVisible();
+
     // Feed e foto de fora: volta ao fundo do estilo.
     await page.getByRole('radio', { name: 'Feed 4:5' }).click();
     await page.getByRole('radio', { name: 'Do estilo' }).click();
     await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Neon retrô, Feed 4:5/);
+    for (const nome of ['Trocar foto', 'Remover foto', 'Ajustar a foto do cartão']) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(violacoes).toEqual([]);
 
@@ -335,4 +338,124 @@ test('treino sem emblema: Conquistas diz por quê; gamificação desligada: Conq
   await abrirTreinoConcluido(page, { extras: { 'GET /aluno/gamificacao': { corpo: { ...RESUMO_SEM_TREINO, ativa: false } } } });
   await expect(page.getByRole('radio', { name: 'Clássico', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: /^(Conquistas|Elo)/ })).toHaveCount(0);
+});
+
+test('"Usar minha foto" fica só no Padrão', async ({ page }) => {
+  await abrir(page, IMAGEM);
+  await expect(page.getByRole('button', { name: 'Usar minha foto', exact: true })).toBeVisible();
+  for (const nome of ['Neon retrô', 'Fofo sombrio', 'Ácido', 'Cibersigilismo', 'Neo-tribal', 'Death metal']) {
+    await estilo(page, nome).click();
+    await expect(imagem(page)).toHaveAttribute('aria-label', new RegExp(`^Imagem no estilo ${nome}`));
+    await expect(page.getByRole('radio', { name: 'Minha foto' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Usar minha foto', exact: true })).toHaveCount(0);
+  }
+});
+
+test.describe('no celular', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('"Minha foto" sem foto pergunta de onde ela vem; desistir fica no fundo do estilo; a câmera também serve', async ({ page }) => {
+    await abrir(page, IMAGEM);
+    await estilo(page, 'Death metal').click();
+    await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Death metal, Stories/);
+    for (const nome of ['Usar minha foto', 'Tirar foto para o cartão']) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
+    const deOnde = page.getByRole('dialog', { name: 'Minha foto' });
+    await page.getByRole('radio', { name: 'Minha foto' }).click();
+    await expect(deOnde.getByRole('button', { name: 'Escolher da galeria' })).toBeVisible();
+    await capturar(page, 'painel-minha-foto-390');
+    await page.keyboard.press('Escape');
+    await expect(deOnde).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: 'Do estilo' })).toBeChecked();
+
+    await page.getByRole('radio', { name: 'Minha foto' }).click();
+    const seletor = page.waitForEvent('filechooser');
+    await deOnde.getByRole('button', { name: 'Tirar foto' }).click();
+    const camera = await seletor;
+    expect(await camera.element().getAttribute('capture')).not.toBeNull();
+    await camera.setFiles({ name: 'ficticia.jpg', mimeType: 'image/jpeg', buffer: await jpegVerde(page) });
+    await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Death metal, com a sua foto/);
+    await expect(page.getByRole('radio', { name: 'Minha foto' })).toBeChecked();
+    // Tirada a foto, volta ao fundo do estilo.
+    await page.getByRole('button', { name: 'Remover foto' }).click();
+    await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Death metal, Stories/);
+  });
+});
+
+/** O navegador compartilha arquivo (celular): aparecem "Compartilhar nos Stories" e "Mais opções". `recusa`: o erro que ele dá. */
+const comCompartilhar = (page: Page, recusa?: string) => page.addInitScript((nome) => {
+  Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+  Object.defineProperty(navigator, 'share', { value: async () => {
+    (window as unknown as { partilhas: number }).partilhas = ((window as unknown as { partilhas?: number }).partilhas ?? 0) + 1;
+    if (nome) throw new DOMException('x', nome);
+  }, configurable: true });
+}, recusa);
+
+for (const compartilha of [false, true]) {
+  test(`os botões de baixo no celular pequeno: um embaixo do outro, com o texto dentro (${compartilha ? 'com' : 'sem'} compartilhar)`, async ({ page }) => {
+    if (compartilha) await comCompartilhar(page);
+    await abrir(page, IMAGEM, { largura: 320 });
+    await expect(imagem(page)).toBeVisible();
+    const nomes = [...(compartilha ? ['Baixar imagem'] : []), 'Copiar texto', 'Publicar na comunidade', ...(compartilha ? ['Mais opções de compartilhar'] : [])];
+    for (const largura of [320, 344, 360, 375, 390, 412]) {
+      await page.setViewportSize({ width: largura, height: 900 });
+      await page.waitForTimeout(200);
+      const caixas = await Promise.all(nomes.map((nome) => page.getByRole('button', { name: nome, exact: true }).evaluate((b) => {
+        const texto = document.createRange();
+        texto.selectNodeContents(b);
+        const [fora, dentro] = [b.getBoundingClientRect(), texto.getBoundingClientRect()];
+        return { x: fora.x, y: fora.y, largura: fora.width, cabe: dentro.left >= fora.left + 8 && dentro.right <= fora.right - 8 };
+      })));
+      expect(caixas.map((c) => c.cabe), `texto dentro do botão em ${largura}`).toEqual(caixas.map(() => true));
+      expect(new Set(caixas.map((c) => Math.round(c.largura))).size).toBe(1);
+      const colunas = new Set(caixas.map((c) => Math.round(c.x))).size;
+      expect(colunas, `colunas em ${largura}`).toBe(largura < 360 ? 1 : 2);
+      expect(new Set(caixas.map((c) => Math.round(c.y))).size).toBe(nomes.length / colunas);
+      if (largura === 320) await capturar(page, `botoes-320-${compartilha ? 'com' : 'sem'}-compartilhar`);
+    }
+  });
+}
+
+/** O que o Safari faz sem memória: não desenha, ou devolve nada ou um arquivo vazio no lugar do PNG. */
+const FALHAS = {
+  'o canvas fica em branco': () => { CanvasRenderingContext2D.prototype.drawImage = () => undefined; },
+  'o canvas não abre': () => { HTMLCanvasElement.prototype.getContext = () => null; },
+  'o PNG vem nulo': () => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function toBlob(feito, tipo, q) { if (tipo === 'image/png') feito(null); else original.call(this, feito, tipo, q); };
+  },
+  'o PNG vem vazio': () => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function toBlob(feito, tipo, q) { if (tipo === 'image/png') feito(new Blob([], { type: tipo })); else original.call(this, feito, tipo, q); };
+  },
+};
+for (const [falha, provocar] of Object.entries(FALHAS)) {
+  test(`a imagem não pôde ser gerada (${falha}): a tela avisa e nada sai`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await comCompartilhar(page);
+    const { envios } = await abrirTreinoConcluido(page, { extras: DO_TREINO });
+    await estilo(page, 'Death metal').click();
+    await expect(imagem(page)).toHaveAttribute('aria-label', /^Imagem no estilo Death metal/);
+    await page.evaluate(provocar);
+    let baixados = 0;
+    page.on('download', () => { baixados += 1; });
+    for (const botao of ['Baixar imagem', 'Compartilhar nos Stories', 'Mais opções de compartilhar']) {
+      await page.getByRole('button', { name: botao, exact: true }).click();
+      await expect(page.getByText('Este navegador não conseguiu gerar a imagem. Feche outras abas e tente de novo.')).toBeVisible();
+      if (botao === 'Baixar imagem' && falha === 'o PNG vem nulo') await capturar(page, 'imagem-nao-gerada-390');
+      await expect(page.getByRole('button', { name: botao, exact: true })).toBeEnabled();
+      await page.getByRole('button', { name: 'Fechar aviso' }).click();
+    }
+    expect(await page.evaluate(() => (window as unknown as { partilhas?: number }).partilhas ?? 0)).toBe(0);
+    await publicarNaComunidade(page);
+    await expect(page.getByText(/Este navegador não conseguiu gerar a imagem\..* A publicação abre sem o cartão\./)).toBeVisible();
+    await expect(novaPublicacao(page).getByRole('button', { name: 'Tirar o cartão' })).toHaveCount(0);
+    expect(envios).toHaveLength(0);
+    expect(baixados).toBe(0);
+  });
+}
+
+test('o navegador recusou o compartilhar: a frase diz isso, e não que a imagem falhou; fechar não é erro', async ({ page }) => {
+  await comCompartilhar(page, 'NotAllowedError');
+  await abrir(page, IMAGEM);
+  await page.getByRole('button', { name: 'Compartilhar nos Stories' }).click();
+  await expect(page.getByText('O navegador não abriu o compartilhar. Toque de novo ou use "Baixar imagem".')).toBeVisible();
 });

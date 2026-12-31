@@ -139,30 +139,35 @@ function DeathMetal(p: Palco) {
   const { meio } = c;
   const naMoldura = comFoto || ehDeTreino(meio);
   const cor = naMoldura ? '#ECECEA' : '#D9D9D7';
-  const [y1, h1, y2, h2] = naMoldura ? (alto ? [H - 296, 46, H - 212, 64] : [H - 216, 28, H - 170, 40])
+  // Na moldura o título fica embaixo, no lugar das garras dela, para o rosto ficar livre; no Feed é uma linha só ("38º TREINO") e o comprido, duas menores no mesmo lugar.
+  const feedNaMoldura = naMoldura && !alto;
+  const linhas = linhasDoTitulo(c.titulo, feedNaMoldura ? 16 : c.titulo.trim().split(/\s+/).length === 2 ? 0 : 12);
+  const uma = linhas.length === 1;
+  const [y1, h1, y2, h2] = naMoldura ? (alto ? [420, 30, 469, 48] : uma ? [314, 26, 314, 26] : [304, 19, 329, 19])
     : meio ? (alto ? [92, 48, 176, 66] : [64, 32, 122, 48]) : alto ? [146, 70, 262, 82] : [88, 42, 160, 60];
-  const linhas = linhasDoTitulo(c.titulo, c.titulo.trim().split(/\s+/).length === 2 ? 0 : 12);
   const ultima = linhas[linhas.length - 1]!;
   const comprida = ultima.length > 9;
-  const partes = !letras ? [] : [
-    ...(linhas.length === 2 ? comporLetreiro(letras, linhas[0]!, 'banda', { cx: 180, y: y1, largura: 220, altura: h1, arco: 0.1, estica: 0.8 }) : []),
-    ...comporLetreiro(letras, ultima, comprida ? 'limpa' : 'banda', { cx: 180, y: y2, largura: comprida ? 216 : 232, altura: h2, arco: comprida ? 0.12 : 0.26, estica: 2 }),
-  ];
+  const partes = !letras ? [] : feedNaMoldura
+    ? linhas.flatMap((l, i) => comporLetreiro(letras, l, uma && l.length <= 11 ? 'banda' : 'limpa', { cx: 180, y: i ? y2 : y1, largura: 214, altura: h2, arco: 0.12, estica: uma ? 1.6 : 0.9 }))
+    : [
+      ...(uma ? [] : comporLetreiro(letras, linhas[0]!, 'banda', { cx: 180, y: y1, largura: naMoldura ? 165 : 220, altura: h1, arco: 0.1, estica: 0.8 })),
+      ...comporLetreiro(letras, ultima, comprida ? 'limpa' : 'banda', { cx: 180, y: y2, largura: (comprida ? 216 : 232) * (naMoldura ? 0.75 : 1), altura: h2, arco: comprida ? 0.12 : 0.26, estica: 2 }),
+    ];
   const letra: LetraDoMeio = { familia: 'NewRocker', nome: 19, apoio: 15.5, cor: '#FFFFFF', suave: '#D5D6D8', destaque: '#FFFFFF', fundo: '#0B0B0C', centrado: true };
   const emb = alto ? { cy: 404, lado: 150 } : { cy: 292, lado: 108 };
   return (
     <>
       <Letra x={180} y={naMoldura ? 36 : 34} familia="NewRocker" tamanho={15} cor={cor} entre={6} largura={300} contorno={comFoto ? SOMBRA : undefined}>{c.consultoria.toLocaleUpperCase('pt-BR')}</Letra>
-      {ehDeTreino(meio) ? <BlocoDoTreino meio={meio} letra={letra} area={{ x: 44, y: 66, largura: 272, altura: y1 - 82 }} /> : null}
+      {ehDeTreino(meio) ? <BlocoDoTreino meio={meio} letra={letra} area={{ x: 44, y: 66, largura: 272, altura: (alto ? 408 : 300) - 80 }} /> : null}
       {meio?.tipo === 'emblemas' && varios(p) ? (
-        comFoto ? <Coluna meio={meio} x={284} y={60} lado={alto ? 56 : 46} />
+        comFoto ? <Coluna meio={meio} x={304} y={60} lado={46} />
           : <Fileira meio={meio} area={alto ? { x: 24, y: 320, largura: 312, altura: 190 } : { x: 24, y: 226, largura: 312, altura: 128 }} letra={letra} />
       ) : meio && !ehDeTreino(meio) ? (
-        comFoto ? <Destaque meio={meio} cx={296} cy={98} lado={72} folga={1.05} /> : <Destaque meio={meio} cx={180} cy={emb.cy} lado={emb.lado} folga={1.2} />
+        comFoto ? <Destaque meio={meio} cx={306} cy={90} lado={66} folga={1.05} /> : <Destaque meio={meio} cx={180} cy={emb.cy} lado={emb.lado} folga={1.2} />
       ) : null}
       {comFoto ? <G transform="translate(0 1.5)" opacity={0.6}><Letreiro letras={partes} cor={SOMBRA} borda={9} /></G> : null}
       <Letreiro letras={partes} cor={naMoldura ? cor : '#BDBDBB'} />
-      <PeDaNewRocker p={p} nomes={comFoto && varios(p)} cor={cor} apoio={naMoldura ? '#C9CBCF' : '#A3A5A8'} yn={naMoldura ? H - 74 : alto ? 552 : 386} yd={naMoldura ? H - 60 : (alto ? 552 : 386) + 12} />
+      <PeDaNewRocker p={p} nomes={comFoto && varios(p)} cor={cor} apoio={naMoldura ? '#C9CBCF' : '#A3A5A8'} yn={naMoldura ? (alto ? 578 : 384) : alto ? 552 : 386} yd={naMoldura ? H - 60 : (alto ? 552 : 386) + 12} />
     </>
   );
 }
