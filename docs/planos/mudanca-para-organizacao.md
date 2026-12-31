@@ -136,7 +136,7 @@ gh api --paginate "repos/overtraining-app/medida-de-limite/actions/runs/<id>/job
   --jq '.jobs[] | select(.status=="in_progress") | .id' | wc -l
 ```
 
-- Pico de 100: limite acima de Team; seguir. Pico de 60 ou menos: cancelar a rodada, parar e ver o plano com o GitHub.
+- **Só transfere se o pico no plano pago passar de 60.** Com 60 ou menos: cancelar a rodada, parar e avisar o Gustavo.
 
 ## 10. Depois do limite confirmado
 
@@ -165,7 +165,7 @@ No dia:
 | 2 | Configurar Actions e autorizar `gh`/Git na organização | Gustavo | 10 min | desfazer na tela |
 | 3 | Medir o limite de novo | Claude | 10 min | — |
 | 4 | Copiar as imagens atual e anterior para a organização e baixar as quatro pelo servidor (anexo) | Gustavo | 25 min | apagar os pacotes novos |
-| 5 | **Decidir: seguir ou parar.** "denied" no passo 4 ou limite baixo = parar | Gustavo | — | último ponto sem efeito no app |
+| 5 | **Decidir: seguir ou parar.** "denied" no passo 4 ou pico de 60 ou menos no passo 3 = parar | Gustavo | — | último ponto sem efeito no app |
 | 6 | Esvaziar a fila e conferir a última publicação; se saiu versão nova, repetir o passo 4 | Claude e Gustavo | 10 min a 1 h | — |
 | 7 | **Transferir o repositório** | Gustavo | 5 min | **sem volta garantida** |
 | 8 | Conferir segredos, variáveis, environment, permissões, secret scanning e push protection; instalar os apps | Claude e Gustavo | 15 min | — |
