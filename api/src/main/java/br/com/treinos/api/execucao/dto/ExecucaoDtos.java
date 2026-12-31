@@ -32,7 +32,7 @@ public final class ExecucaoDtos {
      * br.com.treinos.api.execucao.RegrasDePlacas}). {@code cargaExtra} (V168): base e adicional como o aluno os digitou;
      * com ela a {@code carga} é obrigatória e vale a soma em kg ({@link br.com.treinos.api.execucao.RegrasDeCargaExtra}); nunca
      * junto de placas nem em série com etapas. {@code montagem} (V202): a cópia do aparelho, ajustes e anilhas daquele dia
-     * ({@link br.com.treinos.api.execucao.RegrasDeMontagem}).
+     * ({@link br.com.treinos.api.execucao.RegrasDeMontagem}); na série com etapas, uma só, conferida com a carga delas.
      */
     public record RegistroExecucao(UUID id, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid, UUID serieUid,
                                    LocalDate data, BigDecimal carga, Integer repeticoes, Boolean concluida,

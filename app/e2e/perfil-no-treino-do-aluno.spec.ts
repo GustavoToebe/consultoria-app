@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ExercicioPlano, Serie, Sessao } from '../src/api/tipos';
 import { abrirSerie, sessaoFalsa } from './aluno';
-import { ALUNO } from './api-falsa';
+import { ALUNO, rotasDePlacasETrocaLivre, type RespostasApi } from './api-falsa';
 import { capturar, enviados, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie, type OpcoesDoAluno } from './placasDoAluno';
 
 /**
@@ -339,4 +339,161 @@ test('ponto renomeado depois do treino: o histórico mostra o nome daquele dia, 
   await expect(page.getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
   await semRolagemHorizontal(page);
   await capturar(page, 'aluno-historico-do-exercicio-por-ponto-390');
+});
+
+// ---- Cluster e Rest-pause: o peso de cada ponto montado uma vez, para todas as etapas ----
+
+const comEtapas = (tecnica: NonNullable<Serie['tecnica']>): Serie => ({ ...serie('w1', 'WORKING'), tecnica });
+const CLUSTER = comEtapas({ tipo: 'CLUSTER', blocos: [4, 4, 4], pausaSegundos: 15 });
+const REST_PAUSE = comEtapas({ tipo: 'REST_PAUSE', pausas: 2, pausaSegundos: 15 });
+
+const serie1 = (page: Page) => page.getByTestId('serie-w1');
+const pesoDaEtapa = (page: Page, etapa: string) => serie1(page).getByRole('textbox', { name: `Peso, ${etapa} da série 1, em quilos`, exact: true });
+const repsDaEtapa = (page: Page, etapa: string) => serie1(page).getByRole('textbox', { name: `Repetições feitas, ${etapa} da série 1`, exact: true });
+const marcarEtapa = (page: Page, nome: string) => serie1(page).getByRole('checkbox', { name: nome, exact: true });
+const MONTADO = [suporte('Em cima', [10, 1]), suporte('No meio', [20, 4], [10, 1])];
+const etapasEnviadas = (api: { pedidos: Parameters<typeof enviados>[0] }) => ultimoDaSerie(api.pedidos, 'w1')?.etapas?.map((e) => [e.posicao, e.carga, e.repeticoes]);
+
+/** 10 em cima e 90 no meio, montados antes da primeira etapa. */
+async function montarNasEtapas(page: Page) {
+  await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
+  await peso(page, 'em cima').fill('10');
+  await peso(page, 'no meio').fill('90');
+  await folha(page).getByRole('button', { name: /^Usar 200.kg na série 1$/ }).click();
+}
+
+const COM_ETAPAS = [
+  { tecnica: 'cluster', s: CLUSTER, etapas: ['bloco 1', 'bloco 2', 'bloco 3'], marcas: ['Bloco 1 feito, série 1', 'Bloco 2 feito, série 1', 'Bloco 3 feito, série 1'], aviso: 'O peso por ponto vale só para os blocos com 200 kg. Nos outros fica só o total.' },
+  { tecnica: 'rest-pause', s: REST_PAUSE, etapas: ['etapa inicial', 'rest-pause 1', 'rest-pause 2'], marcas: ['Etapa inicial feita, série 1', 'Rest-pause 1 feito, série 1', 'Rest-pause 2 feito, série 1'], aviso: 'O peso por ponto vale só para as etapas com 200 kg. Nas outras fica só o total.' },
+];
+
+for (const c of COM_ETAPAS) {
+  for (const largura of [390, 1366]) {
+    for (const tema of ['CLARO', 'ESCURO']) {
+      const marca = `${c.tecnica}-${largura}-${tema.toLowerCase()}`;
+      test(`${c.tecnica}: o peso por ponto é montado uma vez e vale para as etapas (${marca})`, async ({ page }) => {
+        const api = await abrir(page, { largura, sessoes: plano({ series: [c.s, serie('b1', 'BACK_OFF', 80)] }), preferencias: { tema, academia: ACADEMIA } });
+        await expect(faixa(page, 1).getByText('10% em cima · 90% no meio', { exact: true })).toBeVisible();
+        await expect(page.getByText(/^Perfil de resistência:/)).toHaveCount(0);
+        await expect(page.getByText('Recado do ajuste: comece com o braço em pé', { exact: true })).toBeVisible();
+        await capturar(page, `aluno-${marca}-1-pedido`);
+
+        await montarNasEtapas(page);
+        await expect(faixa(page, 1).getByText('10 kg em cima · 90 kg no meio', { exact: true })).toBeVisible();
+        for (const etapa of c.etapas) await expect(pesoDaEtapa(page, etapa)).toHaveValue('200');
+        await expect(serie1(page).getByRole('button', { name: /carga extra/i })).toHaveCount(0);
+        await expect(page.getByText(/^O peso por ponto vale só/)).toHaveCount(0);
+        await capturar(page, `aluno-${marca}-2-montado`);
+
+        await repsDaEtapa(page, c.etapas[0]!).fill('4');
+        await marcarEtapa(page, c.marcas[0]!).click();
+        // Muda só a segunda: a terceira continua com o montado, e a tela diz para quem vale a divisão.
+        await pesoDaEtapa(page, c.etapas[1]!).fill('180');
+        await expect(pesoDaEtapa(page, c.etapas[2]!)).toHaveValue('200');
+        await repsDaEtapa(page, c.etapas[1]!).fill('4');
+        await marcarEtapa(page, c.marcas[1]!).click();
+        await repsDaEtapa(page, c.etapas[2]!).fill('3');
+        await marcarEtapa(page, c.marcas[2]!).click();
+        await expect(serie1(page).getByText(c.aviso, { exact: true })).toBeVisible();
+        await semRolagemHorizontal(page);
+        await serie1(page).scrollIntoViewIfNeeded();
+        await capturar(page, `aluno-${marca}-3-uma-etapa-diferente`);
+        await serie1(page).getByRole('button', { name: 'Concluir a série 1', exact: true }).click();
+        await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.concluida).toBe(true);
+        expect(ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: null, montagem: { esquerdo: MONTADO, direito: MONTADO } });
+        expect(etapasEnviadas(api)).toEqual([[1, 200, 4], [2, 180, 4], [3, 200, 3]]);
+        expect(api.errosDaPagina).toEqual([]);
+      });
+    }
+  }
+}
+
+test('rest-pause com a mesma carga nas etapas: o back-off sai em cada ponto, e mudar a montagem leva as etapas junto', async ({ page }) => {
+  const api = await abrir(page, { sessoes: plano({ series: [REST_PAUSE, serie('b1', 'BACK_OFF', 80)] }), preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+  await montarNasEtapas(page);
+  for (const [i, etapa] of ['etapa inicial', 'rest-pause 1', 'rest-pause 2'].entries()) {
+    await repsDaEtapa(page, etapa).fill(String(6 - i));
+    await marcarEtapa(page, COM_ETAPAS[1]!.marcas[i]!).click();
+  }
+  // "Mudar": 20 em cima. As etapas que usavam os 200 passam a 220.
+  await faixa(page, 1).getByRole('button', { name: 'Mudar o peso de cada ponto da série 1', exact: true }).click();
+  await peso(page, 'em cima').fill('20');
+  await folha(page).getByRole('button', { name: /^Usar 220.kg na série 1$/ }).click();
+  for (const etapa of ['etapa inicial', 'rest-pause 1', 'rest-pause 2']) await expect(pesoDaEtapa(page, etapa)).toHaveValue('220');
+  await serie1(page).getByRole('button', { name: 'Concluir a série 1', exact: true }).click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.concluida).toBe(true);
+  expect(etapasEnviadas(api)).toEqual([[1, 220, 6], [2, 220, 5], [3, 220, 4]]);
+  await abrirSerie(page, 2);
+  await expect(faixa(page, 2).getByText('15 kg em cima · 72,5 kg no meio', { exact: true })).toBeVisible();
+  await expect(faixa(page, 2).getByText('80% da WS', { exact: true })).toBeVisible();
+});
+
+test('o "Sim" na sugestão de hoje leva a divisão, e desfazer a única etapa não perde o que foi montado', async ({ page }) => {
+  const api = await abrir(page, { sessoes: plano({ series: [CLUSTER] }), preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+  await page.getByRole('textbox', { name: /^Carga de trabalho de hoje/ }).fill('200');
+  await repsDaEtapa(page, 'bloco 1').fill('4');
+  await marcarEtapa(page, 'Bloco 1 feito, série 1').click();
+  await serie1(page).getByRole('button', { name: /^Sim/ }).click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ montagem: { esquerdo: MONTADO, direito: MONTADO } });
+  await expect(pesoDaEtapa(page, 'bloco 2')).toHaveValue('200');
+  await marcarEtapa(page, 'Bloco 1 feito, série 1').click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.etapas).toEqual([]);
+  expect(ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ montagem: { esquerdo: MONTADO, direito: MONTADO } });
+  await expect(faixa(page, 1).getByText('10 kg em cima · 90 kg no meio', { exact: true })).toBeVisible();
+});
+
+test('cluster sem internet: monta, registra, fecha, reabre e sincroniza um registro só', async ({ page }) => {
+  let semRede = true;
+  // `api.pedidos` guarda também o que caiu sem internet: aqui só o que o servidor recebeu.
+  const entregues: Parameters<typeof enviados>[0] = [];
+  const api = await abrir(page, {
+    sessoes: plano({ series: [CLUSTER] }), preferencias: { tema: 'CLARO', academia: ACADEMIA }, eu: {},
+    rotas: (f) => {
+      const enviar = rotasDePlacasETrocaLivre(f)['POST /aluno/execucoes/lote'] as Extract<RespostasApi[string], (...a: never[]) => unknown>;
+      return {
+        'POST /aluno/execucoes/lote': (p, route) => {
+          if (semRede) return route.abort('internetdisconnected');
+          entregues.push(p);
+          return enviar(p, route);
+        },
+      };
+    },
+  });
+  await montarNasEtapas(page);
+  await repsDaEtapa(page, 'bloco 1').fill('4');
+  await marcarEtapa(page, 'Bloco 1 feito, série 1').click();
+  // Digitado sem o ✓: ao sair vira etapa feita ("digitou, salvou"), com o total montado.
+  await repsDaEtapa(page, 'bloco 2').fill('4');
+  // A tentativa de envio prova que o registro já está no aparelho.
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.etapas?.length).toBeGreaterThanOrEqual(1);
+  await page.reload();
+  await expect(faixa(page, 1).getByText('10 kg em cima · 90 kg no meio', { exact: true })).toBeVisible();
+  await expect(repsDaEtapa(page, 'bloco 2')).toHaveValue('4');
+  await expect(marcarEtapa(page, 'Bloco 2 feito, série 1')).toBeChecked();
+  await expect(pesoDaEtapa(page, 'bloco 3')).toHaveValue('200');
+  await repsDaEtapa(page, 'bloco 3').fill('3');
+  await marcarEtapa(page, 'Bloco 3 feito, série 1').click();
+  await serie1(page).getByRole('button', { name: 'Concluir a série 1', exact: true }).click();
+  semRede = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => ultimoDaSerie(entregues, 'w1')?.concluida, { timeout: 20_000 }).toBe(true);
+  // Chegam dois estados do mesmo registro (o que estava na fila e o concluído): o que não pode é nascer um segundo.
+  expect(new Set(enviados(entregues).map((r) => r.id)).size).toBe(1);
+  expect(enviados(entregues).every((r) => r.montagem != null)).toBe(true);
+  expect(etapasEnviadas({ pedidos: entregues })).toEqual([[1, 200, 4], [2, 200, 4], [3, 200, 3]]);
+  expect(ultimoDaSerie(entregues, 'w1')).toMatchObject({ carga: 200, montagem: { esquerdo: MONTADO, direito: MONTADO } });
+});
+
+test('a divisão da última vez numa série com etapas volta com um "Usar", e o histórico a mostra', async ({ page }) => {
+  const montagem = { aparelhoId: `padrao-${SUPINO}`, apelido: 'Máquina 1', ajustes: [], esquerdo: MONTADO, direito: MONTADO };
+  const etapas = [1, 2, 3].map((posicao) => ({ posicao, repeticoes: 4, carga: posicao === 2 ? 180 : 200, situacao: 'FEITA' as const }));
+  const api = await prepararAluno(page, { sessoes: plano({ series: [CLUSTER] }), eu: { retornoHabilitado: true } });
+  Object.assign(api.f.painel!, { anteriores: { ate: '2026-10-19', exercicios: { [SUPINO]: { data: '2026-10-12', series: [{ tipo: 'WORKING', ordem: 1, carga: null, repeticoes: 12, etapas, montagem }] } } } });
+  await page.goto(ENDERECO);
+  await expect(faixa(page, 1).getByText('Da última vez', { exact: true })).toBeVisible();
+  await faixa(page, 1).getByRole('button', { name: /^Usar na série 1\. Cada lado: 10.kg em cima · 90.kg no meio$/ }).click();
+  await expect(pesoDaEtapa(page, 'bloco 3')).toHaveValue('200');
+  await page.getByRole('button', { name: 'Histórico de Desenvolvimento na máquina' }).click();
+  await expect(page.getByText(/^Aparelho: Máquina 1 · Cada lado: 10.kg em cima · 90.kg no meio • 200.kg de anilhas$/)).toBeVisible();
+  await semRolagemHorizontal(page);
 });
