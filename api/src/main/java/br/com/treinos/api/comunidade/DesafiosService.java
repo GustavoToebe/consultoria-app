@@ -293,7 +293,9 @@ public class DesafiosService {
         List<CampeonatoTentativa> doCampeonato = tentativas.findByDesafioIdInOrderByCriadaEmAsc(List.of(id));
         long pendentes = doCampeonato.stream().filter(t -> t.getSituacao() == CampeonatoTentativa.Situacao.AGUARDANDO).count();
         if (pendentes > 0) {
-            throw new ConflictException(pendentes == 1 ? "Falta validar 1 tentativa antes de encerrar."
+            // Com a trava "só os próprios alunos" o número (da consultoria inteira) não aparece.
+            throw new ConflictException(AlunosDoEscopo.ativo() ? "Ainda há tentativas a validar antes de encerrar."
+                    : pendentes == 1 ? "Falta validar 1 tentativa antes de encerrar."
                     : "Faltam validar " + pendentes + " tentativas antes de encerrar.", "TENTATIVAS_PENDENTES");
         }
         envios.descartarPendentes(id, null);
@@ -376,6 +378,7 @@ public class DesafiosService {
                         .collect(Collectors.groupingBy(CampeonatoTentativa::getDesafioId));
         Map<UUID, Aluno> porId = alunosDe(porDesafio.values().stream().flatMap(List::stream).toList());
         Set<UUID> nomeCompleto = alunoId == null ? escopo.alcancaveis(porId.keySet()) : Set.of();
+        boolean travado = AlunosDoEscopo.ativo();
         Map<UUID, String> grupos = pods.findAllById(lista.stream().map(ComunidadeDesafio::getPodId).filter(Objects::nonNull).toList())
                 .stream().collect(Collectors.toMap(ComunidadePod::getId, ComunidadePod::getNome));
         LocalDate hoje = hoje();
@@ -411,9 +414,12 @@ public class DesafiosService {
                     (paraOAluno && meu != null) ? meu.isMostrarVideo() : null,
                     paraOAluno ? doCampeonato.stream().filter(t -> t.getAlunoId().equals(alunoId)).map(TentativasService::resposta)
                             .toList() : null,
+                    // As contagens da equipe são só dos alunos alcançáveis (todos, sem a trava), como a fila "Para validar".
                     marca && equipe ? (int) doCampeonato.stream()
-                            .filter(t -> aberta && t.getSituacao() == CampeonatoTentativa.Situacao.AGUARDANDO).count() : null,
+                            .filter(t -> aberta && t.getSituacao() == CampeonatoTentativa.Situacao.AGUARDANDO
+                                    && (!travado || nomeCompleto.contains(t.getAlunoId()))).count() : null,
                     marca && equipe && d.isSeparaPorSexo() ? (int) contados.stream()
+                            .filter(p -> !travado || nomeCompleto.contains(p.getAlunoId()))
                             .filter(p -> RegrasDoCampeonato.categoria(porId.get(p.getAlunoId()).getSexo()) == null).count() : null);
         }).toList();
     }

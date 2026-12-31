@@ -1,6 +1,7 @@
 package br.com.treinos.api.questionarios;
 
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.atualizacoes.AtualizacaoModeloRepository;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -81,7 +82,7 @@ public class QuestionarioService {
         Usos usos = usos();
         return lista.stream()
                 .sorted(Comparator.comparing((Questionario q) -> !q.isPadrao()))
-                .map(q -> resumo(q, usos.de(q.getId()))).toList();
+                .map(q -> resumo(q, usos == null ? null : usos.de(q.getId()))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -489,9 +490,10 @@ public class QuestionarioService {
     private QuestionarioDetalhe detalhe(Questionario q) {
         List<VersaoResumo> publicadas = versoes.findByQuestionarioIdOrderByNumeroAsc(q.getId()).stream()
                 .map(v -> new VersaoResumo(v.getNumero(), v.getPublicadoEm())).toList();
+        Usos usos = usos();
         return new QuestionarioDetalhe(q.getId(), q.getNome(), q.getDescricao(), q.getFinalidade(), q.isPadrao(), q.isArquivado(),
                 q.getVersaoPublicada(), q.getPublicadoEm(), alterado(q), q.getRascunhoAlteradoEm(), q.getVersao(),
-                usos().de(q.getId()), ler(q.getRascunho()), publicadas,
+                usos == null ? null : usos.de(q.getId()), ler(q.getRascunho()), publicadas,
                 q.getCodigoPublico(), q.isPublicoAberto(), q.getResponsavelPadraoId(), q.getProximoQuestionarioId(),
                 q.getTextoApresentacao(), camposOcultos(q), q.getLinkVersao());
     }
@@ -512,7 +514,9 @@ public class QuestionarioService {
                 && q.getRascunhoAlteradoEm().isAfter(q.getPublicadoEm());
     }
 
+    /** Nulo com a trava "só os próprios alunos": o uso é da consultoria inteira (excluir continua conferindo o uso real). */
     private Usos usos() {
+        if (AlunosDoEscopo.ativo()) return null;
         Map<UUID, Long> a = new HashMap<>();
         Map<UUID, Long> p = new HashMap<>();
         Map<UUID, Long> e = new HashMap<>();

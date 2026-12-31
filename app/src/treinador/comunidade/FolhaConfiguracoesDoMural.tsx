@@ -251,7 +251,7 @@ function SecaoDosGrupos({ grupos, novo, setNovo, editando, setEditando, aoExclui
             return (
               // A contagem é frase: vai em `valores` (texto comum), não em `metadados`, que a peça desenha na fonte numérica (D5).
               <LinhaDaLista key={p.id} titulo={p.nome} acoesAoLado
-                valores={<Texto variante="pequeno">{`${p.membros} de ${POD_TETO} alunos${p.membros >= POD_TETO ? ' (cheio)' : ''}`}</Texto>}
+                valores={p.membros === null ? undefined : <Texto variante="pequeno">{`${p.membros} de ${POD_TETO} alunos${p.membros >= POD_TETO ? ' (cheio)' : ''}`}</Texto>}
                 acoes={aberto ? undefined : (
                   <>
                     <IconeBotao Icone={Pencil} rotulo={`Renomear o grupo ${p.nome}`} moldura

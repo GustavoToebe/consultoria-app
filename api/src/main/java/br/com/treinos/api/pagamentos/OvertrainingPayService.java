@@ -2,6 +2,7 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.pagamentos.OvertrainingPayDtos.CobrancaTesteResposta;
 import br.com.treinos.api.pagamentos.OvertrainingPayDtos.Etapas;
@@ -386,13 +387,15 @@ public class OvertrainingPayService {
                     SubcontaAsaas.Situacao.NAO_CONFIGURADA.name(),
                     new Etapas(false, false, false, false),
                     null, null, null, null, null, null, null, null, true,
-                    null, 0L, null, null, null);
+                    null, AlunosDoEscopo.ativo() ? null : 0L, null, null, null);
         }
         SubcontaAsaas s = opt.get();
         boolean docsAprovados = s.getSituacao() == SubcontaAsaas.Situacao.PRONTA_PARA_TESTE
                 || s.getSituacao() == SubcontaAsaas.Situacao.ATIVA;
         boolean homologada = s.getSituacao() == SubcontaAsaas.Situacao.ATIVA;
-        long liquidadas = cobrancas.countByProvedorAndSituacao(ProvedorAsaas.CODIGO, CobrancaAluno.Situacao.PAGA);
+        // Total de cobranças da consultoria inteira: não sai com a trava "só os próprios alunos".
+        Long liquidadas = AlunosDoEscopo.ativo() ? null
+                : cobrancas.countByProvedorAndSituacao(ProvedorAsaas.CODIGO, CobrancaAluno.Situacao.PAGA);
         // Configuração pendente com a linha gravada: para a tela é a etapa de documentos (o "Sincronizar" a termina).
         SubcontaAsaas.Situacao situacao = s.getSituacao() == SubcontaAsaas.Situacao.NAO_CONFIGURADA
                 ? SubcontaAsaas.Situacao.DOCUMENTOS_PENDENTES : s.getSituacao();
@@ -400,7 +403,8 @@ public class OvertrainingPayService {
                 situacao.name(),
                 new Etapas(true, docsAprovados, homologada, homologada),
                 s.getTipoPessoa().name(), s.getDocumentoMascarado(), s.getNomeTitular(), s.getEmailFinanceiro(),
-                s.getTelefoneMascarado(), s.getCep(), s.getEnderecoResumo(), s.getRendaMensalCentavos(),
+                s.getTelefoneMascarado(), s.getCep(), s.getEnderecoResumo(),
+                AlunosDoEscopo.ativo() ? null : s.getRendaMensalCentavos(),
                 s.isRepasseAutomatico(),
                 s.getOnboardingUrl(), liquidadas, s.getHomologadaEm(),
                 cobrancaTesteDe(s), s.getVersao());

@@ -2,6 +2,7 @@ package br.com.treinos.api.inscricoes;
 
 import br.com.plataforma.comum.web.ApiError.FieldError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.equipe.AcessoAtual;
@@ -101,8 +102,9 @@ public class OfertaDeInscricaoService {
         }
         long entradas = inscricoes.countByQuestionarioIdAndOfertaIdNotNull(questionarioId);
         if (r.limiteEntradas() != null && r.limiteEntradas() <= entradas) {
-            throw invalida("limiteEntradas",
-                    "Use um número maior que as inscrições que já entraram (" + entradas + ") ou deixe sem limite.");
+            // Com a trava "só os próprios alunos" o total não aparece; o limite continua valendo.
+            throw invalida("limiteEntradas", "Use um número maior que as inscrições que já entraram"
+                    + (AlunosDoEscopo.ativo() ? "" : " (" + entradas + ")") + " ou deixe sem limite.");
         }
 
         // O modelo só se troca (ou se publica sozinho) por quem altera treino; sem mexer nele, a cópia aprovada continua.
@@ -146,7 +148,7 @@ public class OfertaDeInscricaoService {
     }
 
     private OfertaResponse resposta(UUID questionarioId, OfertaDeInscricao o) {
-        long entradas = inscricoes.countByQuestionarioIdAndOfertaIdNotNull(questionarioId);
+        Long entradas = AlunosDoEscopo.ativo() ? null : inscricoes.countByQuestionarioIdAndOfertaIdNotNull(questionarioId);
         if (o == null) {
             return new OfertaResponse(null, false, null, null, null, null, null, null, false, false, null, null, null, entradas);
         }

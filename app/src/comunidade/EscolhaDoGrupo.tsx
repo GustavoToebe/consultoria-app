@@ -30,7 +30,7 @@ export function EscolhaDoGrupo({ rotulo, rotuloDoNulo, grupos, valor, aoMudar, m
   if (grupos.length + 1 > OPCOES_PARA_BUSCAR) {
     const opcoes = [nulo, ...grupos.map((p) => {
       const m = cheio(p);
-      return { valor: p.id, rotulo: p.nome, detalhe: `${p.membros} de ${POD_TETO} alunos`, desabilitada: !!m, motivo: m ?? undefined };
+      return { valor: p.id, rotulo: p.nome, detalhe: p.membros === null ? undefined : `${p.membros} de ${POD_TETO} alunos`, desabilitada: !!m, motivo: m ?? undefined };
     })];
     return (
       <>
