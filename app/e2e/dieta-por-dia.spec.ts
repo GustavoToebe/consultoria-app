@@ -290,8 +290,8 @@ for (const largura of [390, 1280]) {
     await page.goto('/aluno/dieta');
     await expect(page.getByRole('heading', { name: 'Total do dia' })).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Hoje:/ })).toHaveCount(0);
-    // Sem variação não há escolha de dia da dieta (os dias do cartão de água são outra coisa).
-    await expect(page.getByRole('radio', { name: /^(?!Água)/ })).toHaveCount(0);
+    // Sem variação não há escolha de variação (os chips de data do topo são outra coisa).
+    await expect(page.getByRole('radio', { name: /^(?!Dieta, )/ })).toHaveCount(0);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

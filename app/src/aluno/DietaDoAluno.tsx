@@ -9,12 +9,12 @@ import { corDaRefeicao } from '../dominio/corDaSerie';
 import { algumItemComFibra, algumValorParcial, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
 import { valoresVisiveis, type ValoresVisiveis } from '../dominio/exibicaoDosValores';
-import { dataParaTela, inteiroComMilhar } from '../dominio/formatos';
-import { nomeDaRefeicao, refeicaoComItens, refeicaoMarcada } from '../dominio/marcacaoDaDieta';
+import { dataCurta, dataParaTela, diaDaSemanaIso, inteiroComMilhar } from '../dominio/formatos';
+import { nomeDaRefeicao, refeicaoComItens, refeicaoMarcada, travaDoDia } from '../dominio/marcacaoDaDieta';
 import { telaLargaDoAluno } from '../dominio/telaLargaDoAluno';
 import { duasColunasCom } from '../dominio/grade';
 import { kcalDaAba, letraDoMarcador, tituloDaOpcao } from '../dominio/opcoesDaRefeicao';
-import { textoDosDiasCurtos, variacaoDoDia, variacaoMostrada } from '../dominio/variacoesDaDieta';
+import { refeicoesDoDia, textoDosDiasCurtos, variacaoDoDia, variacaoMostrada } from '../dominio/variacoesDaDieta';
 import type { DadosPdfDieta } from '../pdf/pdfDieta';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
@@ -39,6 +39,7 @@ import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, FIBRA, fibraParcial, Le
 import { useAluno } from '../offline/AlunoProvider';
 import { MOTIVO_NA_PREVIA, useEmPrevia } from '../ui/emPrevia';
 import { CartoesDosComplementos } from './CartoesDosComplementos';
+import { DiaSemMarcacao } from './dieta/DiaDaDieta';
 import { DietaComApoio } from './dieta/DietaComApoio';
 import { ItemDaRefeicao } from './dieta/ItemDaRefeicao';
 import { LembreteDoQueFaltou, rotuloDoCheckDaRefeicao } from './dieta/LembreteDoQueFaltou';
@@ -47,7 +48,7 @@ import { useMarcacaoNaTela, type FonteDaMarcacao, type MarcacaoNaTela } from './
 import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
 import { ModoDePreparo } from './ModoDePreparo';
 import { ObservacoesDaDieta, OrientacaoDaDieta } from './OrientacoesEObservacoesDaDieta';
-import { useDiaDeHojeEmBrasilia } from './useDiaDeHoje';
+import { useHojeEmBrasilia } from './useDiaDeHoje';
 import type { DietaSalva } from './useDietaDoAluno';
 
 type Abertos = Record<'orientacoes' | 'observacoes', boolean>;
@@ -78,8 +79,8 @@ function AvisaAberto({ chave, definir }: { chave: keyof Abertos; definir: Dispat
  * sai. "Lista de compras" chama `aoAbrirLista` (15/12: a prévia abre a lista dentro dela, sem rota); sem ele, na prévia
  * o botão fica desabilitado com o motivo e, fora dela, abre a rota do aluno. O resto é igual.
  *
- * Dieta por dia da semana: abre na variação de hoje (data de Brasília, relida na virada do dia e na volta do app) e o
- * aluno troca à mão; total e refeições são os da variação mostrada. Sem variação, nada muda.
+ * `data` é o dia escolhido no seletor do topo (`dieta/DiaDaDieta`; sem ele, hoje). Dieta por dia da semana: abre na variação
+ * daquele dia e o aluno troca à mão; total e refeições são os da variação mostrada. Sem variação, nada muda.
  *
  * `largo` (a aba Dieta e a folha do "Ver como o aluno", que mede a "tela" de celular dela e por isso fica empilhada): mede a própria área e, quando ela comporta
  * (`arranjoPrincipalComApoio` com o apoio da faixa da `Tela`: 380, 420 na larga, 440 na ultralarga; só na web, no nativo
@@ -106,9 +107,10 @@ function AvisaAberto({ chave, definir }: { chave: keyof Abertos; definir: Dispat
  * Marcação por refeição (18/12, `aluno/dieta/useMarcacaoNaTela`): com a preferência ligada, o check no cabeçalho de cada
  * refeição (toque marca, toque de novo desmarca, sem aviso) e "✓ feita · 311 kcal" no título da marcada; os alimentos não têm
  * check. O resumo "Marcado hoje" no topo (no PC, no apoio) e, logo abaixo, o lembrete das refeições que faltaram (tocar no nome
- * rola até a refeição; `?refeicao=<uid>` no endereço, vindo do Início, também). Só na dieta em uso e no dia de hoje: dieta de
- * outra pasta, variação de outro dia ou dia sem dieta ficam como eram. Na prévia aparece tudo, desabilitado e zerado, sem
- * lembrete (só a prévia não tem o `AlunoProvider`).
+ * rola até a refeição; `?refeicao=<uid>` no endereço, vindo do Início, também). Marca no dia escolhido ("Marcado em dd/mm" e
+ * sem lembrete fora de hoje), só na dieta em uso: dieta de outra pasta, variação de outro dia da semana ou dia sem dieta
+ * ficam sem marcação. Dia passado anterior ao início da dieta, ou já marcado com outra versão dela (`travaDoDia`), só mostra
+ * (`DiaSemMarcacao`). Na prévia aparece tudo, desabilitado e zerado, sem lembrete (só a prévia não tem o `AlunoProvider`).
  */
 export function DietaDoAluno(props: PropsDaDieta) {
   const emPrevia = useEmPrevia() || !!props.previa;
@@ -128,6 +130,8 @@ interface PropsDaDieta {
   salva: DietaSalva;
   aguaNoCartao?: boolean;
   previa?: boolean;
+  /** O dia escolhido (AAAA-MM-DD); sem ele, hoje. */
+  data?: string;
   /** Abre a lista de compras no lugar da rota do aluno (o "Ver como o aluno"). */
   aoAbrirLista?: () => void;
   /** Gera o PDF (a tela do aluno monta o documento com o pacote); fora da prévia, sem ele o botão não aparece. */
@@ -142,6 +146,7 @@ function CorpoDaDieta({
   salva,
   aguaNoCartao = false,
   previa = false,
+  data: dataEscolhida,
   aoAbrirLista,
   aoBaixarPdf,
   largo = false,
@@ -155,11 +160,14 @@ function CorpoDaDieta({
   const [abertos, setAbertos] = useState<Abertos>({ orientacoes: true, observacoes: true });
   const faixa = useFaixaDaTela();
   const c = normalizarDieta(versao.conteudo);
-  const dia = useDiaDeHojeEmBrasilia();
-  // Nulo = seguir hoje; a escolhida que sumiu (outra versão) ou de outro dia (virou a meia-noite) também volta para hoje.
-  const [escolha, setEscolha] = useState<{ uid: string; dia: number } | null>(null);
-  const escolhidaUid = escolha?.dia === dia ? escolha.uid : null;
-  const deHoje = variacaoDoDia(c, dia);
+  const hoje = useHojeEmBrasilia();
+  const data = dataEscolhida ?? hoje;
+  const quando = data === hoje ? null : dataCurta(data);
+  const dia = diaDaSemanaIso(data);
+  // Nulo = seguir o dia; a escolhida que sumiu (outra versão) ou feita noutra data também volta para a do dia.
+  const [escolha, setEscolha] = useState<{ uid: string; data: string } | null>(null);
+  const escolhidaUid = escolha?.data === data ? escolha.uid : null;
+  const doDia = variacaoDoDia(c, dia);
   const mostrada = variacaoMostrada(c, escolhidaUid, dia);
   // Com variações e sem nenhuma para mostrar: dia sem dieta marcada (publicável); não mostra refeições de outro dia.
   const semDietaHoje = c.variacoes.length > 0 && !mostrada;
@@ -168,10 +176,19 @@ function CorpoDaDieta({
   // Lido da versão como veio: o modo é da dieta inteira e vale também na prévia (`dietaDaPrevia` o leva).
   const visiveis = valoresVisiveis(versao.conteudo.exibicaoValores);
   const comFibra = visiveis.fibra && algumItemComFibra(c);
-  // Marca só a dieta de hoje: a variação de outro dia, escolhida à mão, gravaria as refeições dela no dia de hoje.
-  const deHojeNaTela = !semDietaHoje && (c.variacoes.length === 0 || (!!mostrada && mostrada.uid === deHoje?.uid));
-  const marcacao = useMarcacaoNaTela(fonte, refeicoes, deHojeNaTela && refeicoes.length > 0);
-  const resumoDaMarcacao = marcacao ? <ResumoDoDiaMarcado refeicoes={refeicoes} marcadas={marcacao.marcadas} visiveis={visiveis} previa={marcacao.previa} /> : null;
+  // Marca só a dieta do dia: a variação de outro dia, escolhida à mão, gravaria as refeições dela neste.
+  const doDiaNaTela = !semDietaHoje && (c.variacoes.length === 0 || (!!mostrada && mostrada.uid === doDia?.uid));
+  // Sem marcação nesta tela (desligada ou pasta de consulta), não há o que travar.
+  const registro = fonte && fonte !== 'previa' && fonte.ativa ? fonte.diaDaMarcacao(data) : null;
+  const trava = registro || fonte === 'previa'
+    ? travaDoDia(registro ?? { data, refeicoesMarcadas: [], refeicoes: [] }, hoje, versao.inicio, refeicoesDoDia(c, dia))
+    : null;
+  const marcacao = useMarcacaoNaTela(fonte, refeicoes, doDiaNaTela && refeicoes.length > 0 && !trava, data);
+  const resumoDaMarcacao = trava ? (
+    <DiaSemMarcacao trava={trava} data={data} inicio={versao.inicio} registro={registro} comKcal={visiveis.kcal} />
+  ) : marcacao ? (
+    <ResumoDoDiaMarcado refeicoes={refeicoes} marcadas={marcacao.marcadas} visiveis={visiveis} previa={marcacao.previa} quando={quando} />
+  ) : null;
   const { rolarAte } = useRolagem();
   const lembrete = marcacao ? (
     <LembreteDoQueFaltou faltas={marcacao.faltas} comKcal={visiveis.kcal} aoIrPara={(f) => rolarAte([alvoDaRefeicao(f.refeicaoUid)])}
@@ -221,8 +238,8 @@ function CorpoDaDieta({
   const listaSemSaida = previa && !aoAbrirLista;
   const listaDeCompras = <Botao rotulo="Lista de compras" tipo="secundario" cheio Icone={ShoppingCart} desabilitado={listaSemSaida} motivo={listaSemSaida ? MOTIVO_NA_PREVIA : undefined} aoTocar={irParaALista} />;
   const variacao = c.variacoes.length > 0 ? (
-    <VariacaoDoDia variacoes={c.variacoes} mostrada={mostrada} deHoje={deHoje}
-      aoEscolher={(uid) => setEscolha(uid === deHoje?.uid ? null : { uid, dia })} />
+    <VariacaoDoDia variacoes={c.variacoes} mostrada={mostrada} doDia={doDia} quando={quando}
+      aoEscolher={(uid) => setEscolha(uid === doDia?.uid ? null : { uid, data })} />
   ) : null;
   const opcaoDoTotal = opcaoDoTotalDoDia(refeicoes);
   // "Só quantidades": sem total do dia. "Sem kcal": o aviso de itens sem valor olha só os macros (a kcal faltando não vaza).
@@ -403,25 +420,28 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis, ma
 
 
 /**
- * Qual variação o aluno está vendo: "Hoje: <nome>" quando é a de hoje, senão o nome e os dias dela (e qual é a de hoje).
- * Troca à mão pelos chips (com ✓, "· hoje" na de hoje); tocar na de hoje volta a seguir o dia. Dia sem dieta marcada (o
+ * Qual variação o aluno está vendo: "Hoje: <nome>" (fora de hoje, "Em dd/mm: <nome>") quando é a do dia, senão o nome e os
+ * dias dela (e qual é a do dia). Troca à mão pelos chips (com ✓, "· hoje" ou "· dd/mm" na do dia); tocar nela volta a segui-la. Dia sem dieta marcada (o
  * "dia de descanso", publicável) não mostra variação nenhuma: diz "Sem dieta marcada para hoje" e deixa os chips para ver
  * as outras (`mostrada` nula); escolhida uma, mostra e avisa que hoje não tem.
  */
-function VariacaoDoDia({ variacoes, mostrada, deHoje, aoEscolher }: {
-  variacoes: VariacaoDaDieta[]; mostrada: VariacaoDaDieta | null; deHoje: VariacaoDaDieta | null; aoEscolher: (uid: string) => void;
+function VariacaoDoDia({ variacoes, mostrada, doDia, quando, aoEscolher }: {
+  variacoes: VariacaoDaDieta[]; mostrada: VariacaoDaDieta | null; doDia: VariacaoDaDieta | null;
+  /** "dd/mm" quando o dia aberto não é hoje. */
+  quando: string | null;
+  aoEscolher: (uid: string) => void;
 }) {
   const nome = (v: VariacaoDaDieta) => v.rotulo.trim() || 'Variação sem nome';
-  const ehHoje = !!mostrada && deHoje?.uid === mostrada.uid;
+  const ehDoDia = !!mostrada && doDia?.uid === mostrada.uid;
   const dias = mostrada ? `Vale em ${textoDosDiasCurtos(mostrada.dias)}.` : '';
-  const titulo = !mostrada ? 'Sem dieta marcada para hoje' : ehHoje ? `Hoje: ${nome(mostrada)}` : nome(mostrada);
-  const descricao = !mostrada ? 'Se quiser, veja a dieta de outro dia abaixo.' : ehHoje || !deHoje ? dias : `${dias} Hoje é dia de ${nome(deHoje)}.`;
+  const titulo = !mostrada ? `Sem dieta marcada para ${quando ?? 'hoje'}` : ehDoDia ? `${quando ? `Em ${quando}` : 'Hoje'}: ${nome(mostrada)}` : nome(mostrada);
+  const descricao = !mostrada ? 'Se quiser, veja a dieta de outro dia abaixo.' : ehDoDia || !doDia ? dias : `${dias} ${quando ?? 'Hoje'} é dia de ${nome(doDia)}.`;
   return (
     <Cartao titulo={titulo} descricao={descricao}>
-      {mostrada && !deHoje ? <Alerta tom="atencao" texto="Sem dieta marcada para hoje. Esta é a dieta de outro dia." /> : null}
+      {mostrada && !doDia ? <Alerta tom="atencao" texto={`Sem dieta marcada para ${quando ?? 'hoje'}. Esta é a dieta de outro dia.`} /> : null}
       {variacoes.length > 1 || !mostrada ? (
         <Escolha chips rotulo="Ver a dieta de" valor={mostrada?.uid ?? ''} aoMudar={aoEscolher}
-          opcoes={variacoes.map((v) => ({ valor: v.uid, rotulo: v.uid === deHoje?.uid ? `${nome(v)} · hoje` : nome(v) }))} />
+          opcoes={variacoes.map((v) => ({ valor: v.uid, rotulo: v.uid === doDia?.uid ? `${nome(v)} · ${quando ?? 'hoje'}` : nome(v) }))} />
       ) : null}
     </Cartao>
   );
