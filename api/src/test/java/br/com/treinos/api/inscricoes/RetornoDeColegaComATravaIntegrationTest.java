@@ -95,6 +95,30 @@ class RetornoDeColegaComATravaIntegrationTest extends CrmDoDiaTesteBase {
         assertThat(textos(lista(livre, "?ordem=RETORNO").path("itens"), "id")).containsExactly(misto, semDono, soDoColega);
     }
 
+    @Test
+    void aAceitaEOAlunoDeColegaNaoAparecemPorNenhumCaminhoParaQuemTemATrava() throws Exception {
+        JsonNode travado = membroComPerfil(true, "INSCRICAO_LER", "INSCRICAO_ALTERAR", "ALUNO_LER");
+        String aberta = inscrever("Aberta fictícia");
+        String doColega = inscrever("Aceita do colega fictícia");
+        String alunoDoColega = api.post("/alunos", admin, mapa("nome", "Aluno do colega fictício",
+                "email", br.com.treinos.api.ApiDeTeste.emailUnico("aluno"),
+                "responsavelId", usuarioId(admin)), 200).path("id").asString();
+        banco.update("update inscricao set situacao = 'ACEITA', aluno_id = ?::uuid where id = ?::uuid", alunoDoColega, doColega);
+        banco.update("update inscricao set indicado_por_aluno_id = ?::uuid where id = ?::uuid", alunoDoColega, aberta);
+
+        // Indicação: só "um aluno", sem o nome.
+        assertThat(api.get("/inscricoes/" + aberta, travado, 200).toString()).doesNotContain("Aluno do colega");
+
+        // Relacionar por id: a aceita do colega não existe para quem tem a trava.
+        long versao = api.get("/inscricoes/" + aberta, travado, 200).path("versao").asLong();
+        api.put("/inscricoes/" + aberta + "/relacao", travado, mapa("outraId", doColega, "versao", versao), 404);
+
+        // Vínculo já feito por quem pode: o detalhe de quem tem a trava não mostra a outra.
+        api.put("/inscricoes/" + aberta + "/relacao", admin, mapa("outraId", doColega, "versao", versao), 200);
+        assertThat(api.get("/inscricoes/" + aberta, admin, 200).toString()).contains("Aceita do colega");
+        assertThat(api.get("/inscricoes/" + aberta, travado, 200).toString()).doesNotContain("Aceita do colega");
+    }
+
     private void semResponsavel(String inscricaoId) {
         banco.update("update inscricao_retorno set responsavel_id = null where inscricao_id = ?::uuid", inscricaoId);
     }

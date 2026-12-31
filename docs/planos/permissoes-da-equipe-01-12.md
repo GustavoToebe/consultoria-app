@@ -51,21 +51,14 @@ mudar o perfil vale na próxima requisição. Este arquivo cobre a parte da API 
 | Revisão de 01/12 (achados A1, M1, M2, B1, B3) | inscrição ACEITA de aluno de outro responsável: 404 igual ao da inexistente no detalhe e em todas as ações (`RECURSOS` `/inscricoes/{id}` e `/inscricoes/retornos/{retornoId}`), fora da fila e das contagens (`FilaDeInscricoesService.aceitasDoEscopo`) e dos semelhantes; o `alunoId` da duplicidade só sai se for alcançável; aceitar com a trava deixa o aluno com quem aceitou; `POST /alunos` com outro responsável = 403 `PERMISSAO_NEGADA`; recurso inexistente no caminho responde na trava o mesmo 404 do alheio (antes de corpo e permissão), e compromisso sem responsável não é de ninguém; prévia e confirmação da renegociação conferem o alcance de todas as cobranças antes do 409 de alunos diferentes, com `COBRANCA_NAO_ENCONTRADA` |
 | Retornos pendentes (`/inscricoes/retornos`) | já só listam inscrições abertas (`SituacaoInscricao.ABERTAS`): a aceita nunca aparece |
 
-### Decidir com o Gustavo (B2, revisão de 01/12; código não mudou)
-- Comunidade não travada: o membro travado modera conteúdo (posts, comentários, apelidos, grupos) de aluno de outro responsável e vê a foto do perfil dele.
-- Totais (29/12, "nenhum total da consultoria inteira", `docs/regras/api-equipe-acesso-e-convites.md`): as tags contam só os próprios alunos e o caixa fica fechado.
-
 ### Portas que não foram travadas (e por quê)
 - Interessados ainda não aceitos (`/inscricoes*` abertos): ainda não são alunos; a fila segue para quem atende (os retornos, só os de quem pede). Os indicadores (somam o funil inteiro) dão 403.
-- `POST /inscricoes/{id}/aceitar` com e-mail de aluno já existente responde 409 `ALUNO_JA_EXISTE` com o `alunoId` dele, mesmo que seja de outro responsável (abrir dá 404).
+- O `alunoId` de qualquer recusa ou duplicidade por e-mail só sai se o aluno for alcançável; a inscrição aceita de aluno de outro responsável não aparece nem é aceita como "mesma pessoa".
 
 ## Fora do escopo
 - Tela do perfil e a matriz (outro agente). Contrato para ele: `soAlunosProprios` em `POST/PUT /perfis` (opcional, ausente mantém no PUT) e em `PerfilResponse`; `GET /eu` traz `perfil.soAlunosProprios`.
 
 ## O que ficou para trás
 - (resolvido pelo agente da matriz em 01/12) `matrizDePermissoes.test.ts:45` e `e2e/permissoes-em-matriz.spec.ts:133` já esperam a dica nova.
-- Filho por id sob o caminho do aluno: conferidos peso, lesão, sessão concluída, mídia, foto da atualização e da anamnese, alteração da anamnese e aluno do compromisso (todos casam com o pai, não só com a consultoria); outros filhos não foram lidos um a um.
-- Mensagem do 404 do aluno no caminho: a trava responde "Aluno não encontrado." (a de 24 serviços); um serviço que use outro texto para o aluno inexistente deixaria a diferença à vista (não varrido rota a rota).
 - D7 e D8 pedem a confirmação do Gustavo.
-- Itens do "Decidir com o Gustavo" (acima) e o `alunoId` do 409 `ALUNO_JA_EXISTE` no aceite.
 - Na integração com a V125 (outra frente), os totais de `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest` sobem para 125.

@@ -115,7 +115,7 @@ class DetalheDaInscricao {
         });
         Map<UUID, String> nomes = responsaveis.nomes(pessoas);
         Relacionada relacionada = i.getRelacionadaA() == null ? null : inscricoes.findById(i.getRelacionadaA())
-                .map(o -> new Relacionada(o.getId(), o.getNome(), o.getSituacao(), o.getCriadaEm())).orElse(null);
+                .filter(this::alcancavel).map(o -> new Relacionada(o.getId(), o.getNome(), o.getSituacao(), o.getCriadaEm())).orElse(null);
         Proposta proposta = new Proposta(i.getPropostaPlanoId(), i.getPropostaPlanoNome(), i.getPropostaModalidade(),
                 i.getPropostaPeriodicidade(), i.getPropostaValorReferenciaCentavos(), i.getPropostaValorCentavos(),
                 i.getPropostaCondicoes(), i.getPropostaAtualizadaEm(), nomes.get(i.getPropostaAtualizadaPor()));
@@ -181,10 +181,16 @@ class DetalheDaInscricao {
                 .map(q -> List.copyOf(CampoDaInscricao.ler(q.getCamposOcultos()))).orElse(List.of());
     }
 
+    /** Trava "só os próprios alunos": a aceita de aluno de outro responsável é do colega e não aparece. */
+    boolean alcancavel(Inscricao o) {
+        return o.getSituacao() != SituacaoInscricao.ACEITA || o.getAlunoId() == null
+                || escopo.alcancaTodos(List.of(o.getAlunoId()));
+    }
+
     /** Indicação conferida pela API: o nome só para quem vê alunos, os demais veem só que foi um aluno (sem nome nem id). */
     private String indicadoPorAluno(Inscricao i) {
         if (i.getIndicadoPorAlunoId() == null) return null;
-        if (!AcessoAtual.pode("ALUNO_LER")) return UM_ALUNO;
+        if (!AcessoAtual.pode("ALUNO_LER") || !escopo.alcancaTodos(List.of(i.getIndicadoPorAlunoId()))) return UM_ALUNO;
         return inscricoes.nomeDoAluno(i.getIndicadoPorAlunoId()).orElse(UM_ALUNO);
     }
 
@@ -299,6 +305,12 @@ class DetalheDaInscricao {
      */
     static String textoLivre(Inscricao i, String texto) {
         return i.getSituacao() == SituacaoInscricao.ACEITA && !AcessoAtual.pode("ALUNO_SENSIVEL_LER") ? null : texto;
+    }
+
+    /** O id de um aluno achado pelo contato: além de {@link #alunoVisivel}, respeita a trava. */
+    UUID alunoAlcancavel(UUID alunoId) {
+        UUID visivel = alunoVisivel(alunoId);
+        return visivel != null && escopo.alcancaTodos(List.of(visivel)) ? visivel : null;
     }
 
     /** O id do aluno só sai para quem pode abrir a ficha. */
