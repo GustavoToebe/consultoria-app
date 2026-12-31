@@ -179,6 +179,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Mudar o repositório para a organização (mais suítes ao mesmo tempo) | [mudanca-para-organizacao.md](mudanca-para-organizacao.md) | `plano-mudanca-organizacao` | Aprovado; teste na organização feito; nada transferido | 31/12 |
 | Mover treino, dieta e mobilidade para outra pasta do mesmo aluno | [mover-plano-de-pasta.md](mover-plano-de-pasta.md) | branch `mover-para-outra-pasta` | Em andamento: feito, falta revisão e lote | 30/12 |
 | Financeiro: aba "Movimentações" (contas, categorias, lançamento com repetição e comprovante; depois extrato, a pagar e resultado), em 3 entregas | [financeiro-movimentacoes.md](financeiro-movimentacoes.md) | branch `financeiro-movimentacoes-2` | Em andamento: entregas 1 e 2 prontas (extrato, a pagar, cartão no Início); faltam o lote de integração e a entrega 3 (resultado e exportação) | 29/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
