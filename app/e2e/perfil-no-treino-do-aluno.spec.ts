@@ -133,6 +133,60 @@ for (const largura of [390, 1366]) {
   }
 }
 
+for (const largura of [390, 1366]) {
+  test(`a carga de trabalho de hoje já sai dividida em cada ponto, e o ✓ direto grava a divisão (${largura})`, async ({ page }) => {
+    const api = await abrir(page, { largura, preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+    await expect(faixa(page, 1).getByText('10% em cima · 90% no meio', { exact: true })).toBeVisible();
+    const deHoje = page.getByRole('textbox', { name: /^Carga de trabalho de hoje/ });
+    await deHoje.fill('200');
+    await expect(faixa(page, 1).getByText('10 kg em cima · 90 kg no meio', { exact: true })).toBeVisible();
+    await expect(faixa(page, 1).getByText('Pedido do treinador: 10% em cima · 90% no meio', { exact: true })).toBeVisible();
+    await expect(faixa(page, 1).getByText('Usar', { exact: true })).toHaveCount(1);
+    await expect(carga(page, 1)).toHaveAttribute('placeholder', '200');
+    await semRolagemHorizontal(page);
+    await capturar(page, `aluno-carga-de-hoje-${largura}`);
+    // Tocar no texto abre a folha com ela, para mudar antes de usar.
+    await faixa(page, 1).getByRole('button', { name: /Mudar antes de usar na série 1$/ }).click();
+    await expect(peso(page, 'em cima')).toHaveValue('10');
+    await expect(peso(page, 'no meio')).toHaveValue('90');
+    await folha(page).getByRole('button', { name: 'Fechar', exact: true }).click();
+
+    await reps(page, 1).fill('7');
+    await marcar(page, 1).click();
+    const lado = [suporte('Em cima', [10, 1]), suporte('No meio', [20, 4], [10, 1])];
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 200, repeticoes: 7, concluida: true, montagem: { esquerdo: lado, direito: lado } });
+    // Com a divisão gravada, o back-off também sai em cada ponto.
+    await abrirSerie(page, 2);
+    await expect(faixa(page, 2).getByText('7,5 kg em cima · 72,5 kg no meio', { exact: true })).toBeVisible();
+    await expect(faixa(page, 2).getByText('80% da WS', { exact: true })).toBeVisible();
+    await reps(page, 2).fill('9');
+    await marcar(page, 2).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'b1')).toMatchObject({ carga: 160, montagem: { esquerdo: [suporte('Em cima', [5, 1], [2.5, 1]), suporte('No meio', [20, 3], [10, 1], [2.5, 1])] } });
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('a WS seguinte repete a divisão que o aluno fez, e o peso digitado na série tira a sugestão', async ({ page }) => {
+  const api = await abrir(page, { sessoes: plano({ series: [serie('w1', 'WORKING'), serie('w2', 'WORKING'), serie('b1', 'BACK_OFF', 80)] }), preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+  await page.getByRole('textbox', { name: /^Carga de trabalho de hoje/ }).fill('200');
+  await faixa(page, 1).getByRole('button', { name: /Mudar antes de usar na série 1$/ }).click();
+  await peso(page, 'em cima').fill('20');
+  await peso(page, 'no meio').fill('80');
+  await folha(page).getByRole('button', { name: /^Usar 200.kg na série 1$/ }).click();
+  await reps(page, 1).fill('7');
+  await marcar(page, 1).click();
+  await abrirSerie(page, 2);
+  await expect(faixa(page, 2).getByText('20 kg em cima · 80 kg no meio', { exact: true })).toBeVisible();
+  await expect(faixa(page, 2).getByText('Igual à WS anterior', { exact: true })).toBeVisible();
+  await carga(page, 2).fill('190');
+  await expect(faixa(page, 2).getByText('Igual à WS anterior', { exact: true })).toHaveCount(0);
+  await expect(faixa(page, 2).getByText('10% em cima · 90% no meio', { exact: true })).toBeVisible();
+  await carga(page, 2).fill('');
+  await reps(page, 2).fill('6');
+  await marcar(page, 2).click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w2')).toMatchObject({ carga: 200, repeticoes: 6, montagem: { esquerdo: [suporte('Em cima', [20, 1]), suporte('No meio', [20, 4])] } });
+});
+
 test('back-off sem anilhas cadastradas: a sugestão é a conta exata, e o ✓ grava ela', async ({ page }) => {
   const api = await abrir(page);
   await lancarAWs(page);

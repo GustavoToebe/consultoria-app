@@ -4,7 +4,7 @@ import type { PontoDaDivisao } from '../api/tipos';
 import { temAnilhas, textoDosPontos, type MontagemDoAparelho } from '../dominio/aparelho';
 import { resumoDosAjustes } from '../dominio/cargaEAjustes';
 import { textoDoPerfil } from '../dominio/perfilDeResistencia';
-import type { BackoffPorPonto } from '../dominio/pesoPorPonto';
+import type { SugestaoPorPonto } from '../dominio/pesoPorPonto';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
@@ -18,21 +18,22 @@ interface Lado { nome: string; pesos: string }
 interface Linha { titulo?: string; texto?: string; lados?: Lado[]; nota?: string | null; abre?: boolean; acao: { rotulo: string; acessivel: string; aoTocar: () => void } }
 
 /**
- * A faixa da série na máquina de três pontos (perfil de resistência): o que o aluno lançou de cada lado; no back-off ainda não
- * lançado, uma sugestão só (`backoffPorPonto`), com um "Usar"; sem nenhum dos dois, o pedido do treinador em % e o da última vez.
+ * A faixa da série na máquina de três pontos (perfil de resistência): o que o aluno lançou de cada lado; ainda sem lançar e com a
+ * carga de hoje conhecida, uma sugestão só (`pesoPorPontoDaSerie`), com um "Usar"; sem nenhum dos dois, o pedido do treinador em %
+ * e o da última vez.
  * Tocar no texto de uma sugestão abre a folha com ela, como no cartão "Da última vez".
  */
-export function FaixaDosPontos({ numero, divisao, backoff, montagem, anterior, aoAbrir, aoUsarBackoff }: {
+export function FaixaDosPontos({ numero, divisao, sugestao, montagem, anterior, aoAbrir, aoUsarSugestao }: {
   numero: number;
   divisao: readonly PontoDaDivisao[];
-  /** Nulo quando a série não é % da WS lançada nestes pontos, ou o aluno já pôs outro peso. */
-  backoff: BackoffPorPonto | null;
+  /** Nulo quando não há carga de hoje de onde partir, ou o aluno já pôs outro peso na série. */
+  sugestao: SugestaoPorPonto | null;
   /** A gravada na série; sem anilhas, só a máquina e os ajustes. */
   montagem: MontagemDoAparelho | null;
   /** A da última vez (ou da série anterior), quando foi lançada nestes pontos. */
   anterior: { titulo: string; montagem: MontagemDoAparelho; aoUsar: () => void } | null;
   aoAbrir: () => void;
-  aoUsarBackoff: () => void;
+  aoUsarSugestao: () => void;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -42,17 +43,19 @@ export function FaixaDosPontos({ numero, divisao, backoff, montagem, anterior, a
   };
   const emTexto = (l: Lado[] | undefined) => l?.map((x) => `${x.nome}: ${x.pesos}`).join('. ') ?? '';
   const usar = (l: Lado[], aoTocar: () => void): Linha['acao'] => ({ rotulo: 'Usar', acessivel: `Usar na série ${numero}. ${emTexto(l)}`, aoTocar });
+  const deOndeVeio = (o: SugestaoPorPonto) => (o.origem === 'PERCENTUAL' ? `${o.percentual}% da WS` : o.origem === 'WS_ANTERIOR' ? 'Igual à WS anterior'
+    : `Pedido do treinador: ${textoDoPerfil({ divisao: [...divisao] })}`);
   const ajustes = montagem && (montagem.ajustes.length || montagem.perfil) ? resumoDosAjustes(montagem.ajustes, montagem.perfil) : null;
-  const sugestao = (m: MontagemDoAparelho, aoTocar: () => void): Linha => { const l = lados(m); return { lados: l, abre: true, acao: usar(l, aoTocar) }; };
+  const paraUsar = (m: MontagemDoAparelho, aoTocar: () => void): Linha => { const l = lados(m); return { lados: l, abre: true, acao: usar(l, aoTocar) }; };
   const linhas: Linha[] = montagem && temAnilhas(montagem)
     ? [{ lados: lados(montagem), nota: ajustes, acao: { rotulo: 'Mudar', acessivel: `Mudar o peso de cada ponto da série ${numero}`, aoTocar: aoAbrir } }]
-    : backoff ? [{ ...sugestao(backoff.montagem, aoUsarBackoff), nota: [`${backoff.percentual}% da WS`, ajustes].filter(Boolean).join(' · ') }]
+    : sugestao ? [{ ...paraUsar(sugestao.montagem, aoUsarSugestao), nota: [deOndeVeio(sugestao), ajustes].filter(Boolean).join(' · ') }]
       : [
         {
           titulo: 'Pedido do treinador', texto: textoDoPerfil({ divisao: [...divisao] }) ?? 'Peso em cada ponto', nota: ajustes,
           acao: { rotulo: 'Lançar peso', acessivel: `Lançar peso de cada ponto da série ${numero}`, aoTocar: aoAbrir },
         },
-        ...(anterior ? [{ ...sugestao(anterior.montagem, anterior.aoUsar), titulo: anterior.titulo }] : []),
+        ...(anterior ? [{ ...paraUsar(anterior.montagem, anterior.aoUsar), titulo: anterior.titulo }] : []),
       ];
   return (
     <View style={[estilos.faixa, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
