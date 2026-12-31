@@ -8,6 +8,7 @@ publico: treinador
 area: Financeiro
 para: [FINANCEIRO_LER]
 status: publicado
+prs: [634]
 resumo: "Em Financeiro, Movimentações, parte Contas, escolha o banco de cada conta e, se quiser, guarde titular, agência e número para copiar quando alguém for pagar."
 link: /treinador/financeiro
 ---

@@ -19,7 +19,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Financeiro, Movimentações, parte Contas, escolha o banco de cada conta e, se quiser, guarde titular, agência e número para copiar quando alguém for pagar.",
     "corpo": "- **Banco:** busque pelo nome ou pelo código, na lista do Banco Central. O nome da conta se preenche sozinho.\n- **Dados para receber:** titular, agência, número e tipo de conta, tudo opcional. A lista mostra só o final do número.\n- **Copiar dados da conta:** no menu da conta, para quem pode alterar o Financeiro. Cada consulta fica na auditoria.\n- O app nunca pede a senha do banco.",
-    "prs": []
+    "prs": [
+      634
+    ]
   },
   {
     "id": "nov-2026-12-apagar-midia-do-treino",
