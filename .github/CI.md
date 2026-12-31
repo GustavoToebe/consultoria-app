@@ -8,7 +8,7 @@ produção sem os testes terem passado sobre aquele código.
   uma mudança nesses termos nunca chegava à produção.
 - **Cancelamento.** Pull request e disparo manual têm o grupo `producao` sem cancelar; só um pull request (que o fluxo normal não usa)
   cancela a execução anterior, em grupo próprio. Um deploy em andamento nunca é cancelado.
-- **Cache.** Maven (`setup-java`), npm (`setup-node`) e imagem Docker (`cache-from`/`cache-to` `type=gha`, escopos `api` e `web`).
+- **Cache.** Maven (`actions/cache`; só o `maven-cache.yml` grava), npm (`setup-node`) e imagem Docker (`cache-from`/`cache-to` `type=gha`, escopos `api` e `web`).
   O do Maven é gravado pelo `maven-cache.yml` (na `main` e antes dos grupos de teste), que leva o `verify` até o fim para os plugins
   de empacotamento virem junto. Não há Playwright aqui.
 - **Limpeza de imagens antigas (GHCR).** `limpar-ghcr.yml`, semanal, mantém as 20 versões com tag mais recentes de `consultoria-api` e

@@ -34,7 +34,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Conferir que nenhum spec ficou fora das partes
         env:
-          E2E_PARTES: ${{ vars.E2E_PARTES || '32' }} # a suíte inteira, não o inputs.total (menor no rascunho e à mão)
+          # Na suíte inteira, a divisão que rodou (a variável pode mudar enquanto espera na fila); no recorte, a da suíte inteira.
+          E2E_PARTES: ${{ (inputs.specs == '' && inputs.grep == '') && inputs.total || vars.E2E_PARTES || '32' }}
         run: node scripts/e2e-partes.mjs --conferir "$E2E_PARTES"
 
   montar:
