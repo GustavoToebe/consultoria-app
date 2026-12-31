@@ -1,6 +1,8 @@
 // Atualiza `e2e-tempos.json` (segundos por spec, usado pelo `e2e-partes.mjs`) com a saída do reporter `list`:
-//   gh run view <id> --log | node scripts/e2e-tempos.mjs        (log de um run verde da suíte inteira)
+//   for j in $(gh run view <id> --json jobs --jq '.jobs[] | select(.name | contains("/ e2e")) | .databaseId'); do
+//     gh run view --job "$j" --log; done | node scripts/e2e-tempos.mjs     (run verde da suíte inteira; o `--log` do run todo estoura a API)
 //   node scripts/e2e-tempos.mjs relatorio.txt                   (relatório local)
+// Um run só grava a lentidão da máquina de cada parte (±30%): prefira corrigir apenas o que desvia em mais de um run.
 // Spec fora da entrada mantém o tempo anterior; spec apagado sai. Não use saída com `-g`: o tempo sairia menor.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { listarSpecs, TEMPOS } from './e2e-partes.mjs';
