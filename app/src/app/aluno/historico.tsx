@@ -114,11 +114,11 @@ export default function HistoricoAluno() {
   const aguardandoPastas = pastas.carregando && !pastas.dados;
   const historico = useCarregar(aguardandoPastas ? null : `hist:${de}:${ate}`, () => historicoAluno(de, ate), { aoVoltar: true });
   const naoEnviados = registros.filter((r) => r.situacao !== 'ENVIADO' && r.concluida);
-  // A fila acabou de sair: o período busca de novo, senão a série some de "Ainda não enviados" sem aparecer nos Registros.
+  // Saiu série da fila: o período busca de novo, senão ela some de "Ainda não enviados" sem aparecer nos Registros.
   const faltavam = useRef(naoEnviados.length);
   const { recarregar: recarregarHistorico } = historico;
   useEffect(() => {
-    if (faltavam.current > 0 && naoEnviados.length === 0) recarregarHistorico();
+    if (naoEnviados.length < faltavam.current) recarregarHistorico();
     faltavam.current = naoEnviados.length;
   }, [naoEnviados.length, recarregarHistorico]);
 
@@ -134,7 +134,8 @@ export default function HistoricoAluno() {
   }
   const semConexao = historico.erro instanceof ErroApi && historico.erro.semConexao;
   useRecarregarAoResponder(historico.erro, historico.recarregar);
-  useRecarregarAoResponder(pastas.erro, pastas.recarregar);
+  // Só com o histórico também parado: recarregar as pastas solta a chave dele, que responde e recarregaria as pastas sem fim.
+  useRecarregarAoResponder(semConexao ? pastas.erro : null, pastas.recarregar);
   const [conferindo, setConferindo] = useState(false);
   // Só confere: a tela fica como está e, havendo resposta, os cartões parados buscam de novo sozinhos.
   const tentarAConexao = () => {

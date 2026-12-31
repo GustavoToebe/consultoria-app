@@ -1012,7 +1012,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     };
     const cancelarRede = NetInfo.addEventListener((estado) => {
       const agora = estado.isConnected !== false;
-      if (!agora) caiuEm = Date.now();
+      if (!agora && conectado) caiuEm = Date.now();
       definir(agora);
     });
     // O navegador nem sempre avisa a volta. Resposta de pedido que saiu antes da queda não vale (a tela piscaria).
