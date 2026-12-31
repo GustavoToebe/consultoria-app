@@ -1337,7 +1337,7 @@ tema; 2 colunas desde ~900 px de área e 1 só no celular ou estreito. Em tela a
 1150 px ou mais) quatro blocos do Início mostram os primeiros nomes, com teto e "Ver todos (N)" (`dominio/listasDoInicio`,
 D7 de 08/12); nas outras, só contagens.
 
-**Guarda.** `app/e2e/sem-faixa-vazia/guarda.ts` (arquivos `sem-faixa-vazia-1..4.spec.ts`) abre cada rota do painel (API simulada, dados fictícios) nas cinco
+**Guarda.** `app/e2e/sem-faixa-vazia/guarda.ts` (arquivos `sem-faixa-vazia-1..8.spec.ts`) abre cada rota do painel (API simulada, dados fictícios) nas cinco
 resoluções (1280×720, 1366×768, 1920×1080, 2560×1080 e 3440×1440), menu aberto e recolhido, mede a sobra à esquerda e à direita e falha se passar de respiro + 16 px; compara a
 lista de rotas com o expo-router e falha se rota nova não tiver entrada. `sem-faixa-vazia-inicio.spec.ts` confere o Início
 na vertical (vão entre cartões da mesma coluna ≤ espaçamento padrão; diferença entre a coluna mais alta e a mais baixa ≤

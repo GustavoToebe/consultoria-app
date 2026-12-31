@@ -131,16 +131,17 @@ export function testesJava(mudados, principais, testes) {
 
 // Rodada reduzida do e2e (PR em rascunho). Falha fechada: o que não se sabe mapear roda a suíte inteira.
 // O Caddyfile local entra porque o servidor dos testes de tela manda a CSP dele em todas as respostas.
-const TUDO_NA_E2E = /^(\.github\/workflows\/e2e[^/]*\.yml|scripts\/testes-afetados\.mjs|deploy-local\/Caddyfile)$/;
+const TUDO_NA_E2E = /^(\.github\/workflows\/e2e[^/]*\.yml|\.github\/actions\/metro-cache\/.*|scripts\/testes-afetados\.mjs|deploy-local\/Caddyfile)$/;
 const SPEC = /^app\/e2e\/.*\.spec\.tsx?$/;
 const SO_JEST = /^app\/(jest\.[^/]+\.(js|ts)|src\/.*\.test\.tsx?)$/;
-const MAXIMO_DE_PARTES = 16;
+const PARTES_DA_SUITE = 32; // o mesmo do e2e.yml e do --conferir (e2e-suite.yml)
+const MAXIMO_DE_PARTES = 16; // rodada reduzida: não entra na fila da suíte inteira
 /** Arquivo só de tipos não muda o que a tela faz (o typecheck o cobre). */
 export const soTipos = (fonte) => /^export (type|interface)\b/m.test(fonte)
   && !/^(import\s*['"]|export (?!type\b|interface\b)|(const|let|var|function|class|enum|async)\b)/m.test(fonte);
 
 export function escolherE2e(mudados, fontes, tempos = {}) {
-  const inteira = (motivo) => ({ modo: 'completa', motivo, partes: MAXIMO_DE_PARTES, specs: [] });
+  const inteira = (motivo) => ({ modo: 'completa', motivo, partes: PARTES_DA_SUITE, specs: [] });
   if (!mudados.length) return inteira('diff vazio');
   const global = mudados.find((a) => (APP_INTEIRO.test(a) && !SO_JEST.test(a)) || TUDO_NA_E2E.test(a));
   if (global) return inteira(global);
@@ -178,7 +179,7 @@ function proprioE2e() {
     ['app/e2e/apoio.ts', ''],
   ]);
   const so = (...m) => escolherE2e(m, fontes);
-  assert.equal(so().modo, 'completa', 'diff vazio');
+  assert.deepEqual([so().modo, so().partes], ['completa', 32], 'diff vazio');
   for (const global of ['app/package.json', 'app/package-lock.json', 'app/global.css', 'app/playwright.config.ts', '.github/workflows/e2e-suite.yml', 'scripts/testes-afetados.mjs', 'deploy-local/Caddyfile']) {
     assert.equal(so('app/src/app/treinador/agenda.tsx', global).modo, 'completa', global);
   }
