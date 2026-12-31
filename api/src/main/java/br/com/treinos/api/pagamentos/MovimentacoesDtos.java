@@ -26,7 +26,11 @@ public final class MovimentacoesDtos {
             @NotNull TipoDeConta tipo,
             @NotNull @Min(-PagamentosDtos.VALOR_MAXIMO) @Max(PagamentosDtos.VALOR_MAXIMO) Long saldoInicialCentavos,
             @NotNull LocalDate dataInicial,
-            Long versao) {
+            Long versao,
+            UUID pedidoId,
+            String bancoCodigo,
+            DadosRequest dados,
+            Boolean removerDados) {
 
         @Override
         public String toString() {
@@ -34,8 +38,36 @@ public final class MovimentacoesDtos {
         }
     }
 
+    /** Campo omitido (ou nulo) mantém o gravado; vazio apaga. Validados em {@code RegraDosDadosDaConta}. */
+    public record DadosRequest(String titular, String agencia, String numero, String modalidade) {
+
+        @Override
+        public String toString() {
+            return "DadosRequest[]";
+        }
+    }
+
+    /** O que a listagem conta sobre os dados: nunca o titular, a agência nem o número inteiro. */
+    public record DadosResumo(boolean temTitular, boolean temAgencia, String finalDaConta, String modalidade) {
+
+        @Override
+        public String toString() {
+            return "DadosResumo[]";
+        }
+    }
+
+    /** Os dados inteiros, para "Copiar dados": só quem altera o Financeiro. */
+    public record DadosCompletos(String titular, String agencia, String numero, String modalidade) {
+
+        @Override
+        public String toString() {
+            return "DadosCompletos[]";
+        }
+    }
+
     public record ContaResponse(UUID id, String nome, TipoDeConta tipo, long saldoInicialCentavos, LocalDate dataInicial,
-                                boolean arquivada, long saldoCentavos, boolean temMovimentacao, Long versao) {
+                                boolean arquivada, long saldoCentavos, boolean temMovimentacao, Long versao,
+                                String bancoCodigo, DadosResumo dados) {
 
         @Override
         public String toString() {

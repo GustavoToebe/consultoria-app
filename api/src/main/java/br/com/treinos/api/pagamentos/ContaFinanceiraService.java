@@ -11,11 +11,14 @@ import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContaResponse;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasDefinidas;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ContasResponse;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.DadosCompletos;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.DadosResumo;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.DefinirContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.ItensSemContaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoDoRecebimento;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.PadraoRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.SemConta;
+import br.com.treinos.api.pagamentos.RegraDosDadosDaConta.Informados;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -28,13 +31,15 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /**
  * Contas e o saldo registrado: saldo inicial + entradas - saídas ± transferências, da data inicial até hoje. Entram as
  * cobranças pagas (o líquido quando informado, senão o bruto, menos a retenção; desfazer a baixa ou estornar as tira) e os lançamentos
- * realizados. Quem não tem conta fica fora. O nome da conta nunca vai a log nem a auditoria.
+ * realizados. Quem não tem conta fica fora. O nome e os dados da conta nunca vão a log nem a auditoria.
  */
 @Service
 public class ContaFinanceiraService {
@@ -48,11 +53,12 @@ public class ContaFinanceiraService {
     private final ConsultoriaRepository consultorias;
     private final ArquivosDeComprovante comprovantes;
     private final Auditoria auditoria;
+    private final CifraDaConta cifra;
 
     ContaFinanceiraService(ContaFinanceiraRepository contas, ContaPadraoRepository padroes, ContasDaBaixa daBaixa,
                  CobrancaAlunoRepository cobrancas, LancamentoFinanceiroRepository lancamentos,
                  SerieDeLancamentoRepository series, ConsultoriaRepository consultorias,
-                 ArquivosDeComprovante comprovantes, Auditoria auditoria) {
+                 ArquivosDeComprovante comprovantes, Auditoria auditoria, CifraDaConta cifra) {
         this.contas = contas;
         this.padroes = padroes;
         this.daBaixa = daBaixa;
@@ -62,6 +68,7 @@ public class ContaFinanceiraService {
         this.consultorias = consultorias;
         this.comprovantes = comprovantes;
         this.auditoria = auditoria;
+        this.cifra = cifra;
     }
 
     @Transactional(readOnly = true)
@@ -76,7 +83,7 @@ public class ContaFinanceiraService {
         List<ContaResponse> itens = contas.findAllByOrderByNomeAscIdAsc().stream()
                 .map(k -> new ContaResponse(k.getId(), k.getNome(), k.getTipo(), k.getSaldoInicialCentavos(), k.getDataInicial(),
                         k.arquivada(), k.getSaldoInicialCentavos() + movimento.getOrDefault(k.getId(), 0L),
-                        comMovimento.contains(k.getId()), k.getVersao()))
+                        comMovimento.contains(k.getId()), k.getVersao(), k.getBancoCodigo(), resumo(k)))
                 .toList();
         long somado = itens.stream().filter(k -> !k.arquivada()).mapToLong(ContaResponse::saldoCentavos).sum();
         return new ContasResponse(itens, somado,
@@ -86,9 +93,20 @@ public class ContaFinanceiraService {
                 comprovantes.disponivel());
     }
 
+    /** Com {@code pedidoId}, a consultoria fica travada: o reenvio, mesmo simultâneo, devolve a conta já criada. */
     @Transactional
     public ContaResponse criar(ContaRequest r) {
-        ContaFinanceira conta = new ContaFinanceira();
+        if (r.pedidoId() != null) {
+            consultorias.travar(TenantContext.get());
+            var repetida = contas.findByPedidoId(r.pedidoId());
+            if (repetida.isPresent()) {
+                if (!mesmoConteudo(repetida.get(), r)) {
+                    throw new ConflictException("Este pedido já foi usado em outra conta.", "PEDIDO_JA_USADO");
+                }
+                return resposta(repetida.get().getId());
+            }
+        }
+        ContaFinanceira conta = new ContaFinanceira(r.pedidoId());
         preencher(conta, r);
         contas.saveAndFlush(conta);
         auditoria.registrarEvento("CONTA_FINANCEIRA_CRIADA", "CONTA_FINANCEIRA", conta.getId(), "Criou uma conta do financeiro.");
@@ -103,6 +121,14 @@ public class ContaFinanceiraService {
         contas.saveAndFlush(conta);
         auditoria.registrarEvento("CONTA_FINANCEIRA_ALTERADA", "CONTA_FINANCEIRA", id, "Editou uma conta do financeiro.");
         return resposta(id);
+    }
+
+    /** "Copiar dados": a única leitura que devolve titular, agência e número. */
+    @Transactional(readOnly = true)
+    public DadosCompletos dados(UUID id) {
+        ContaFinanceira k = contas.findById(id).orElseThrow(() -> new NaoEncontradoException("Conta não encontrada."));
+        return new DadosCompletos(decifrar(k.getTitularCifrado()), decifrar(k.getAgenciaCifrada()),
+                decifrar(k.getNumeroCifrado()), k.getModalidade());
     }
 
     /**
@@ -213,13 +239,56 @@ public class ContaFinanceiraService {
         linhas.forEach(l -> saldos.merge(l.getContaId(), sinal * l.getTotal(), Long::sum));
     }
 
-    private static void preencher(ContaFinanceira conta, ContaRequest r) {
+    private void preencher(ContaFinanceira conta, ContaRequest r) {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         if (r.dataInicial().isAfter(hoje) || r.dataInicial().isBefore(hoje.minusYears(10))) {
             throw new ValidacaoException("Confira os dados da conta.", "CONTA_INVALIDA",
                     List.of(new ApiError.FieldError("dataInicial", "A data precisa estar entre os últimos 10 anos e hoje.")));
         }
         conta.preencher(r.nome().strip(), r.tipo(), r.saldoInicialCentavos(), r.dataInicial());
+        Informados novo = RegraDosDadosDaConta.conferir(r);
+        UnaryOperator<String> cifrar = v -> cifra.cifrar(TenantContext.get(), v);
+        conta.guardarDados(aplicar(novo.bancoCodigo(), conta.getBancoCodigo(), UnaryOperator.identity()),
+                aplicar(novo.modalidade(), conta.getModalidade(), UnaryOperator.identity()),
+                aplicar(novo.titular(), conta.getTitularCifrado(), cifrar),
+                aplicar(novo.agencia(), conta.getAgenciaCifrada(), cifrar),
+                aplicar(novo.numero(), conta.getNumeroCifrado(), cifrar));
+    }
+
+    private static String aplicar(String novo, String gravado, UnaryOperator<String> guardar) {
+        if (novo == null) {
+            return gravado;
+        }
+        return novo.isEmpty() ? null : guardar.apply(novo);
+    }
+
+    /** O cifrado muda a cada gravação: a comparação é sobre o texto decifrado. */
+    private boolean mesmoConteudo(ContaFinanceira ja, ContaRequest r) {
+        Informados novo = RegraDosDadosDaConta.conferir(r);
+        UnaryOperator<String> nulo = v -> aplicar(v, null, UnaryOperator.identity());
+        return ja.getNome().equals(r.nome().strip()) && ja.getTipo() == r.tipo()
+                && ja.getSaldoInicialCentavos() == r.saldoInicialCentavos() && ja.getDataInicial().equals(r.dataInicial())
+                && Objects.equals(ja.getBancoCodigo(), nulo.apply(novo.bancoCodigo()))
+                && Objects.equals(ja.getModalidade(), nulo.apply(novo.modalidade()))
+                && Objects.equals(decifrar(ja.getTitularCifrado()), nulo.apply(novo.titular()))
+                && Objects.equals(decifrar(ja.getAgenciaCifrada()), nulo.apply(novo.agencia()))
+                && Objects.equals(decifrar(ja.getNumeroCifrado()), nulo.apply(novo.numero()));
+    }
+
+    private String decifrar(String gravado) {
+        return gravado == null ? null : cifra.decifrar(TenantContext.get(), gravado);
+    }
+
+    /** A listagem não cai por dado que não decifra (chave tirada): só fica sem o final. */
+    private DadosResumo resumo(ContaFinanceira k) {
+        String fim = null;
+        try {
+            String numero = decifrar(k.getNumeroCifrado());
+            fim = numero == null ? null : RegraDosDadosDaConta.finalDaConta(numero);
+        } catch (CifraIndisponivelException e) {
+            // O erro aparece em "Copiar dados".
+        }
+        return new DadosResumo(k.getTitularCifrado() != null, k.getAgenciaCifrada() != null, fim, k.getModalidade());
     }
 
     private ContaFinanceira paraAlterar(UUID id) {

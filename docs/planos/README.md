@@ -530,6 +530,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Exportar e excluir consultoria (30/12/2026):** não há rota nem tela para exportar ou excluir uma consultoria inteira; é frente própria. Origem: decisão do Gustavo de 30/12/2026 no Financeiro, Contas. Próximo: Gustavo.
 - **Agenda, teste instável (30/12/2026):** `agenda-calendario.spec.ts:815` falha às vezes (o pedido do mês chega antes do pedido do ano), também na `main`: 4 de 60 em `098686775`. Causa não investigada. Origem: [financeiro-lancamento-categorias.md](financeiro-lancamento-categorias.md). Próximo: coordenador.
 - **Força do Over, teto da mensagem (29/12/2026):** o teto de 300 créditos por mensagem fica como está (decisão do Gustavo). Uma rodada de Opus no teto de 16.000 tokens custa 320 só de saída e pode passar dele; cobra-se o custo real, até o saldo. Origem: Parte 2 de `posts-29-12` (branch `posts-forca-do-over`). Próximo: Gustavo, se o uso mostrar que incomoda.
 - Posts, parte 1 (29/12, `posts-materiais-e-estilos.md`): conferir em produção se a busca dos temas rodou (`tema_do_dia`, log "Temas do dia"). Próximo: Gustavo.
