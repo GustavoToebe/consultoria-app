@@ -33,7 +33,7 @@ for job in "$@"; do
   nome="aprovado-${job}-${arvore}"
   lista="$($GH api "repos/$repo/actions/artifacts?name=${nome}&per_page=30" 2>/dev/null)" || nao "API fora ao listar artefatos"
   execucoes="$(printf '%s' "$lista" | jq -r --arg n "$nome" \
-    '[.artifacts[] | select(.name == $n and .expired == false) | .workflow_run.id | select(. != null)] | unique | .[]' 2>/dev/null)" \
+    '[.artifacts[] | select(.name == $n and .expired == false) | .workflow_run.id | select(. != null)] | unique | reverse | .[]' 2>/dev/null)" \
     || nao "resposta de artefatos ilegível"
   achou=0
   for execucao in $execucoes; do

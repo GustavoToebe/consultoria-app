@@ -147,11 +147,12 @@ jobs:
 
   # Monta e varre as imagens enquanto a suíte roda, para o merge só trocar a etiqueta. Ficam no registro como `arvore-<árvore
   # testada>`, que o servidor nunca baixa. Só com a variável IMAGENS_NA_SUITE = true, fora do rascunho e em branch deste
-  # repositório (nunca fork). É só um adiantamento: falha ao montar, varrer ou guardar não deixa o PR vermelho, porque a main constrói e varre de novo.
+  # repositório (nunca fork nem Dependabot, que traria action nova ainda sem revisão). É só um adiantamento: falha ao montar, varrer ou guardar não deixa o PR vermelho, porque a main constrói e varre de novo.
   imagem:
     if: >-
       vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'pull_request' && !github.event.pull_request.draft
       && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
     strategy:
       fail-fast: false
       matrix:

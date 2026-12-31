@@ -338,6 +338,7 @@ jobs:
           echo "migracao=$migracao" >> "$GITHUB_OUTPUT"
       - name: Entrar no GHCR (para buscar a imagem pronta)
         if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
         continue-on-error: true
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -347,6 +348,7 @@ jobs:
       - name: Publicar a imagem já montada no pull request (se for a mesma)
         id: pronta
         if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -388,6 +390,7 @@ jobs:
         run: echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
       - name: Entrar no GHCR (para buscar a imagem pronta)
         if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
         continue-on-error: true
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -397,6 +400,7 @@ jobs:
       - name: Publicar a imagem já montada no pull request (se for a mesma)
         id: pronta
         if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
