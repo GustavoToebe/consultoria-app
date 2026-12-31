@@ -60,3 +60,11 @@ nunca rebase), gere os guias em PDF uma vez no fim, rode os testes locais (e os 
 os PRs de origem e feche cada um com o link do lote. Fica separado: PR com migration ou mudança sensível da API (para acompanhar
 e desfazer sozinho), correção urgente de produção e PR com CI vermelha ou revisão aberta. Quem entrega várias pendências do mesmo
 dia (Grok, Claude local) entrega numa branch só, para o lote já nascer junto.
+
+## Cópias de trabalho e disco (Gustavo, 31/12)
+
+- **Depois de mesclar e conferir a publicação, remova a cópia daquela tarefa** (`git worktree remove`). Se `app/node_modules` for
+  atalho, desfaça antes com `rmdir`, como no `AGENTS.md`. Cópia com alteração sem commit ou commit que não subiu **não sai**: mostre a
+  lista ao Gustavo.
+- **Antes de criar uma cópia nova, confira o disco.** Com menos de 30 GB livres, limpe antes; se não der, avise o Gustavo.
+- Cópia antiga, já mesclada e sem nada pendente, só sai com a aprovação dele sobre a lista.
