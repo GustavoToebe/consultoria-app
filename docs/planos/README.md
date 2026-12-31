@@ -177,6 +177,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Mover treino, dieta e mobilidade para outra pasta do mesmo aluno | [mover-plano-de-pasta.md](mover-plano-de-pasta.md) | branch `mover-para-outra-pasta` | Em andamento: feito, falta revisão e lote | 30/12 |
 | Financeiro: aba "Movimentações" (contas, categorias, lançamento com repetição e comprovante; depois extrato, a pagar e resultado), em 3 entregas | [financeiro-movimentacoes.md](financeiro-movimentacoes.md) | branch `financeiro-movimentacoes-2` | Em andamento: entregas 1 e 2 prontas (extrato, a pagar, cartão no Início); faltam o lote de integração e a entrega 3 (resultado e exportação) | 29/12 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Cuidados de saúde, com alerta explicado ao montar treino, dieta e mobilidade (pedido do Gustavo, 24/12) | [cuidados-de-saude.md](cuidados-de-saude.md) | branch `planos-saude-e-ciclo` | Plano aprovado (pacote de 29/12); em andamento | 25/12 |
@@ -531,6 +532,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Mover plano: a pasta da época (31/12/2026):** revisão das atualizações e Números seguem a pasta em que o plano está hoje; guardar a pasta por versão pede migration (hoje só há o aviso na confirmação). Origem: [mover-plano-de-pasta.md](mover-plano-de-pasta.md). Próximo: Gustavo, se o aviso não bastar.
 - **Força do Over, teto da mensagem (29/12/2026):** o teto de 300 créditos por mensagem fica como está (decisão do Gustavo). Uma rodada de Opus no teto de 16.000 tokens custa 320 só de saída e pode passar dele; cobra-se o custo real, até o saldo. Origem: Parte 2 de `posts-29-12` (branch `posts-forca-do-over`). Próximo: Gustavo, se o uso mostrar que incomoda.
 - Posts, parte 1 (29/12, `posts-materiais-e-estilos.md`): conferir em produção se a busca dos temas rodou (`tema_do_dia`, log "Temas do dia"). Próximo: Gustavo.
 - **Próxima atualização, sobras da revisão (28/12/2026):** (a) depois de um ciclo novo, o casamento por sequência pode trocar as linhas de semana ao mover o período (o aviso de atraso e o rascunho do aparelho vão junto; respondida não se perde); pede teste próprio; (b) sem internet, abrir pelo cartão a próxima que não é a principal mostra "Conecte-se uma vez para baixar". Próximo: coordenador.
