@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.PodResumo;
 import br.com.treinos.api.web.Fuso;
@@ -181,7 +182,8 @@ public class PodsService {
     }
 
     private static PodResumo resumo(ComunidadePod p, AlunoRepository.ContagemDoPod c, long publicacoes) {
-        return new PodResumo(p.getId(), p.getNome(), c == null ? 0 : c.getMembros(), c != null && c.getMenores() > 0, publicacoes,
-                p.getCriadoEm());
+        // Quantos alunos estão no grupo é contagem da consultoria inteira; o teto continua conferido em atribuir.
+        Long membros = AlunosDoEscopo.ativo() ? null : Long.valueOf(c == null ? 0 : c.getMembros());
+        return new PodResumo(p.getId(), p.getNome(), membros, c != null && c.getMenores() > 0, publicacoes, p.getCriadoEm());
     }
 }

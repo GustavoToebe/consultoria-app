@@ -2787,7 +2787,7 @@ export interface QuestionarioResumo {
   id: string; nome: string; descricao: string | null; finalidade: FinalidadeQuestionario; padrao: boolean; arquivado: boolean;
   /** 0 = nunca publicado. */
   versaoPublicada: number; publicadoEm: string | null; alteradoDesdePublicacao: boolean;
-  rascunhoAlteradoEm: string | null; uso: UsoQuestionario;
+  rascunhoAlteradoEm: string | null; uso: UsoQuestionario | null;
   /** Link público (só finalidade INSCRICAO; a escrita é de `/questionarios/{id}/link`, com `INSCRICAO_ALTERAR`). */
   codigoPublico?: string | null; publicoAberto?: boolean | null; responsavelPadraoId?: string | null; proximoQuestionarioId?: string | null;
   textoApresentacao?: string | null; camposOcultos?: string[]; linkVersao?: number;

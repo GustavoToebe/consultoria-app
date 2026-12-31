@@ -25,9 +25,9 @@ export function motivoParaNaoExcluirGrupo(g: GrupoParaExcluir, digitado: string)
   return digitouONomeDoGrupo(digitado, g.nome) ? null : 'Digite o nome do grupo para confirmar.';
 }
 
-/** Quantos alunos saem do grupo; `null` com o grupo vazio. */
-export const avisoDosAlunosDoGrupo = (membros: number): string | null =>
-  membros > 0 ? `${membros} ${membros === 1 ? 'aluno volta' : 'alunos voltam'} a ficar sem grupo.` : null;
+/** Quantos alunos saem do grupo; `null` com o grupo vazio. Sem a contagem (`membros` nulo), a frase sem número. */
+export const avisoDosAlunosDoGrupo = (membros: number | null): string | null =>
+  membros === null ? 'Os alunos do grupo voltam a ficar sem grupo.' : membros > 0 ? `${membros} ${membros === 1 ? 'aluno volta' : 'alunos voltam'} a ficar sem grupo.` : null;
 
 /** O que se perde com as publicações; `null` sem nenhuma. */
 export const avisoDasPublicacoesDoGrupo = (publicacoes: number): string | null =>

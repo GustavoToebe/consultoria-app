@@ -2,6 +2,7 @@ package br.com.treinos.api.inscricoes;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
 import br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoDetalhe;
 import br.com.treinos.api.inscricoes.InscricaoDtos.RetornoPendente;
@@ -28,7 +29,8 @@ import java.util.stream.Collectors;
  * Retornos (próxima ação) das inscrições: marcar, reagendar e concluir. Só inscrição em atendimento recebe retorno novo
  * (409 {@code INSCRICAO_ENCERRADA}); o retorno tem a própria versão (409 {@code CONFLITO_EDICAO}). Marcar, reagendar e
  * concluir renovam a atividade da inscrição (sem subir a versão dela) e viram evento. Aparecem na tela e no resumo diário
- * do responsável ({@code push.ResumoDeRetornos}), às 8h de Brasília.
+ * do responsável ({@code push.ResumoDeRetornos}), às 8h de Brasília. Retorno novo nasce sempre com responsável (sem escolha,
+ * quem marcou).
  */
 @Service
 public class RetornosService {
@@ -58,15 +60,17 @@ public class RetornosService {
     /**
      * Pendentes das inscrições em atendimento, do mais antigo ao mais novo ({@code meus} = os retornos com quem pede). Com
      * {@code de} e {@code ate} (dias de Brasília, os dois ou nenhum, até {@value #JANELA_MAXIMA_DIAS} dias; senão 400
-     * {@code PERIODO_INVALIDO}), todos os do período, sem o teto de {@value #PENDENTES}: a Agenda não pode omitir um.
+     * {@code PERIODO_INVALIDO}), todos os do período, sem o teto de {@value #PENDENTES}: a Agenda não pode omitir um. Com a
+     * trava "só os próprios alunos", sempre os de quem pede.
      */
     @Transactional(readOnly = true)
     public List<RetornoPendente> pendentes(UUID meus, LocalDate de, LocalDate ate) {
         if ((de == null) != (ate == null)) throw new BadRequestException("Informe o período inteiro (de e ate).", "PERIODO_INVALIDO");
         FiltrosDeLista.exigirPeriodoNaFaixa(de, ate, JANELA_MAXIMA_DIAS, "PERIODO_INVALIDO");
+        UUID dono = AlunosDoEscopo.responsavelDoFiltro(meus);
         List<InscricaoRetorno> lista = de == null
-                ? retornos.pendentes(SituacaoInscricao.ABERTAS, meus, PageRequest.of(0, PENDENTES))
-                : retornos.pendentesNoPeriodo(SituacaoInscricao.ABERTAS, meus, de, ate);
+                ? retornos.pendentes(SituacaoInscricao.ABERTAS, dono, AlunosDoEscopo.ativo(), PageRequest.of(0, PENDENTES))
+                : retornos.pendentesNoPeriodo(SituacaoInscricao.ABERTAS, dono, AlunosDoEscopo.ativo(), de, ate);
         if (lista.isEmpty()) return List.of();
         Map<UUID, Inscricao> porId = inscricoes.findAllById(lista.stream().map(InscricaoRetorno::getInscricaoId).distinct()
                 .toList()).stream().collect(Collectors.toMap(Inscricao::getId, Function.identity()));
@@ -88,7 +92,7 @@ public class RetornosService {
         Inscricao i = inscricoes.findById(inscricaoId).orElseThrow(InscricaoService::naoEncontrada);
         exigirEmAtendimento(i);
         validarData(r.data());
-        UUID responsavel = responsaveis.exigirValido(r.responsavelId());
+        UUID responsavel = r.responsavelId() == null ? quem : responsaveis.exigirValido(r.responsavelId());
         InscricaoRetorno novo = retornos.saveAndFlush(new InscricaoRetorno(i.getId(), r.descricao().trim(), r.data(),
                 responsavel, quem));
         historico.registrar(i, TipoEvento.RETORNO_MARCADO, null, novo.getData().toString(), resumo(novo), quem);
@@ -101,15 +105,17 @@ public class RetornosService {
         InscricaoRetorno atual = retornos.findById(retornoId).orElseThrow(RetornosService::naoEncontrado);
         historico.atividade(atual.getInscricaoId());
         InscricaoRetorno retorno = retornos.buscarParaAlterar(retornoId).orElseThrow(RetornosService::naoEncontrado);
+        Inscricao i = inscricoes.findById(retorno.getInscricaoId()).orElseThrow(InscricaoService::naoEncontrada);
+        exigirDoAlcance(retorno, i);
         exigirVersao(retorno, r.versao());
         if (!retorno.pendente()) {
             throw new ConflictException("Este retorno já foi concluído.", "RETORNO_CONCLUIDO");
         }
-        Inscricao i = inscricoes.findById(retorno.getInscricaoId()).orElseThrow(InscricaoService::naoEncontrada);
         exigirEmAtendimento(i);
         validarData(r.data());
-        UUID responsavel = Objects.equals(r.responsavelId(), retorno.getResponsavelId()) ? retorno.getResponsavelId()
-                : responsaveis.exigirValido(r.responsavelId());
+        // Tirar o responsável passa o retorno a quem salvou; o antigo, sem um, continua sem (vale InscricaoRetorno#dono).
+        UUID pedido = r.responsavelId() == null && retorno.getResponsavelId() != null ? quem : r.responsavelId();
+        UUID responsavel = Objects.equals(pedido, retorno.getResponsavelId()) ? pedido : responsaveis.exigirValido(pedido);
         String de = retorno.getData().toString();
         retorno.alterar(r.descricao().trim(), r.data(), responsavel);
         retornos.saveAndFlush(retorno);
@@ -124,12 +130,18 @@ public class RetornosService {
         historico.atividade(atual.getInscricaoId());
         InscricaoRetorno retorno = retornos.buscarParaAlterar(retornoId).orElseThrow(RetornosService::naoEncontrado);
         Inscricao i = inscricoes.findById(retorno.getInscricaoId()).orElseThrow(InscricaoService::naoEncontrada);
+        exigirDoAlcance(retorno, i);
         if (!retorno.pendente()) return detalhes.detalhe(i);
         exigirVersao(retorno, versao);
         retorno.concluir(quem);
         retornos.saveAndFlush(retorno);
         historico.registrar(i, TipoEvento.RETORNO_CONCLUIDO, null, null, resumo(retorno), quem);
         return detalhes.detalhe(i);
+    }
+
+    /** Trava "só os próprios alunos": o retorno de um colega responde como inexistente, igual ao que a leitura esconde. */
+    private static void exigirDoAlcance(InscricaoRetorno r, Inscricao i) {
+        if (!DetalheDaInscricao.retornoVisivel(r, i)) throw naoEncontrado();
     }
 
     /** "DD/MM/AAAA · descrição" (até 500). */

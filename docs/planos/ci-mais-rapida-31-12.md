@@ -11,8 +11,12 @@ Situação: Em andamento · Onde: branch `imagens-na-suite` (itens 1 a 4 em `ci-
 | 3 | Preparo das partes da e2e | Feito neste PR |
 | 4 | Equilíbrio das partes pelo tempo dos specs | Conferido: a divisão está certa; a variação é da máquina |
 | 5 | Montar as imagens enquanto a suíte roda | Programado e desligado; falta rodar na CI, medir o tamanho e ligar |
+| 6 | Partes, grupos e suítes ao mesmo tempo em variável (`E2E_PARTES` 32, `API_GRUPOS` 4, `E2E_SUITES` 1) | Programado no ramo `preparo-do-aumento`; falta rodar na CI |
+| 7 | `testar-app` em jobs separados com um que fecha o resultado | Programado no mesmo ramo; falta rodar na CI |
+| 8 | Cache do Maven completo (`maven-cache.yml`), com o `maven-jar-plugin` | Provado no PC com repositório vazio e depois sem rede; falta rodar na CI |
+| 9 | `setup-node` 7.2.0 (PR #651) | Junto no mesmo ramo |
 
-Sem tirar teste nem reduzir cobertura. Uma suíte inteira por vez até o limite da organização ser medido no plano pago.
+Sem tirar teste nem reduzir cobertura. Uma suíte inteira por vez (`E2E_SUITES` vazia) até o limite da organização ser medido no plano pago.
 
 ## Medidas do preparo
 
