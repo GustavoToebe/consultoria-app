@@ -55,7 +55,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No menu ⋯ do plano, \"Mover para outra pasta\" leva o mesmo plano para outra pasta aberta do aluno, com o período dela, sem refazer nada.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      632
+    ]
   },
   {
     "id": "nov-2026-12-recado-do-treinador",
