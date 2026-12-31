@@ -2267,6 +2267,22 @@ export const baixarImagemDoExercicio = (id: string) =>
     binario: true,
     limiteMs: 30000,
   });
+// ---- Vídeo próprio do exercício: o arquivo vai do aparelho direto ao bucket (`urlPut`), sem token nem cookie nossos ----
+
+export const usoDosVideosDosExercicios = () =>
+  requisicao<import("./tipos").UsoDosVideos>("/exercicios/videos/uso");
+export const iniciarVideoDoExercicio = (id: string, corpo: IniciarVideoRequest) =>
+  requisicao<IniciarVideoResponse & { videoId: string }>(`/exercicios/${seg(id)}/video/iniciar`, { metodo: "POST", corpo });
+/** O servidor baixa e confere o arquivo. Repetir devolve o mesmo resultado. */
+export const confirmarVideoDoExercicio = (id: string, videoId: string) =>
+  requisicao<Exercicio>(`/exercicios/${seg(id)}/video/${seg(videoId)}/confirmar`, { metodo: "POST", limiteMs: 60000 });
+export const removerVideoDoExercicio = (id: string) =>
+  requisicao<Exercicio>(`/exercicios/${seg(id)}/video`, { metodo: "DELETE" });
+/** Leitura de 5 min, pedida só no toque; nunca guardada. */
+export const linkDoVideoDoExercicio = (id: string) =>
+  requisicao<LinkDoVideo & { videoId: string }>(`/exercicios/${seg(id)}/video/link`);
+export const linkDoVideoDoExercicioDoAluno = (id: string) =>
+  requisicao<LinkDoVideo & { videoId: string }>(`/aluno/exercicios/${seg(id)}/video/link`);
 /** Aluno: o que há para mostrar dos exercícios dos planos dele. */
 export const demonstracoesDoAluno = () =>
   requisicao<DemonstracaoDoAluno[]>("/aluno/exercicios/demonstracoes");

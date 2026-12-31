@@ -47,7 +47,7 @@ import java.util.stream.Stream;
 /**
  * "Desfazer" de uma importação da planilha completa: apaga só o que ninguém mexeu de um jeito que importe e diz o que
  * ficou e por quê. Ordem: planos (só os nunca publicados), pastas (só sem plano nenhum), pesos, exercícios (só sem uso
- * em plano, versão publicada, modelo, registro ou imagem própria) e alunos (sem registro de treino, sem compromisso, sem
+ * em plano, versão publicada, modelo, registro, imagem ou vídeo próprio) e alunos (sem registro de treino, sem compromisso, sem
  * nenhuma outra tabela ligada a ele (responsável financeiro, tags, WhatsApp, conquistas, cobranças…), com o cadastro como a
  * importação o gravou e sem acesso ao app ou com o acesso que a própria importação criou e nunca foi usado, que sai junto:
  * ver {@link #contaDaImportacaoNuncaUsada}). Cada item é apagado na sua própria transação curta: o que o
@@ -187,6 +187,8 @@ public class DesfazerDaPlanilha {
         Set<UUID> emUso = ler(() -> {
             Set<UUID> usados = new HashSet<>(linhas.exerciciosComExecucao(ids));
             usados.addAll(linhas.exerciciosComImagem(ids));
+            // Apagar o exercício levaria a linha do vídeo e deixaria o arquivo no bucket.
+            usados.addAll(linhas.exerciciosComVideo(ids));
             try (Stream<String> rascunhos = linhas.rascunhosDeTreino(); Stream<String> versoes = linhas.versoesDeTreino();
                  Stream<String> modelos = linhas.modelos()) {
                 citados(rascunhos, ids, usados);

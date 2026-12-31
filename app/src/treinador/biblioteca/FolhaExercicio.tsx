@@ -25,6 +25,7 @@ import { DetalhesDoCardio, medidasEmOrdem, TipoDoCardio } from './CamposDoCardio
 import { ColunasDeMidia } from './ColunasDeMidia';
 import { usePecasDaImagem } from './ImagemDoExercicioEditor';
 import { usePecasDoVideo } from './VideoDoExercicioEditor';
+import { CartaoDoVideoProprio } from './VideoProprioEditor';
 
 const OPCOES_MODALIDADE = Object.entries(MODALIDADES).map(([valor, rotulo]) => ({ valor: valor as Modalidade, rotulo }));
 
@@ -49,6 +50,7 @@ interface Props {
   aoSalvar: () => void;
   /** Só na edição: fecha a folha e abre a confirmação de tirar da biblioteca. */
   aoTirar?: () => void;
+  /** A imagem ou o vídeo próprio mudou: já está gravado, sem o "Salvar". */
   aoImagemMudou: () => void;
   /**
    * A biblioteca inteira (`GET /exercicios`) que a aba já carrega para os filtros: só para os nomes e as contagens dos
@@ -61,7 +63,7 @@ interface Props {
 /**
  * Novo/Editar exercício da Biblioteca: Identificação (nome; Modalidade, Grupo muscular e Equipamento numa linha, os três
  * seletores com busca; no Cardio, Tipo de cardio e medidas no lugar dos dois), Instruções (observações que crescem com o
- * texto) e Vídeo e imagem (duas colunas com a mesma estrutura, linha a linha: `ColunasDeMidia`). Os grupos e equipamentos que já existem, com a
+ * texto), Vídeo próprio (`CartaoDoVideoProprio`) e Vídeo e imagem (duas colunas com a mesma estrutura, linha a linha: `ColunasDeMidia`). Os grupos e equipamentos que já existem, com a
  * contagem, vêm da lista inteira da biblioteca (`todos`, a mesma das contagens dos filtros da aba); sem ela (carregando
  * ou com erro) os seletores seguem com o valor atual e o "+ Usar".
  */
@@ -176,6 +178,8 @@ export function FolhaExercicio({ inicial, aoFechar, aoSalvar, aoTirar, aoImagemM
             </Texto>
           </View>
         </Cartao>
+
+        <CartaoDoVideoProprio exercicio={atual} podeAlterar={pode('BIBLIOTECA_ALTERAR')} emColunas={emColunas} aoMudar={(e) => { setAtual(e); aoImagemMudou(); }} />
 
         {/* Vídeo e imagem lado a lado, linha a linha (mídia 16:9, ação, dicas); empilhados na folha estreita. */}
         <Cartao titulo="Vídeo e imagem" nivel={3}>

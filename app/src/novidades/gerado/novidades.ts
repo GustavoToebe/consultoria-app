@@ -83,6 +83,27 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-video-do-exercicio",
+    "data": "2026-12-31",
+    "titulo": "Mostre o exercício com o seu próprio vídeo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Biblioteca",
+    "para": [
+      "BIBLIOTECA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Envie um vídeo curto seu para um exercício da biblioteca. O aluno que tem o exercício no plano assiste dentro do treino, sem precisar de link do YouTube.",
+    "corpo": "- **Onde fica:** em Biblioteca › Exercícios, abra o exercício e toque em Enviar vídeo, no quadro Vídeo próprio.\n- **Até 20 segundos, sem som:** se o vídeo for mais longo, você escolhe o trecho ali mesmo.\n- **Seus dados protegidos:** o som e o local da gravação saem do arquivo antes do envio.\n- **Espaço:** a consultoria tem 1 GB para esses vídeos, e o quadro mostra quanto já foi usado.",
+    "prs": [
+      636
+    ]
+  },
+  {
     "id": "nov-2026-12-apagar-midia-do-treino",
     "data": "2026-12-30",
     "titulo": "O aluno pode apagar a foto ou o vídeo do treino que ele enviou",

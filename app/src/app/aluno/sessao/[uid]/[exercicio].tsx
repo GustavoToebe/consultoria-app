@@ -25,6 +25,7 @@ import { useAnotarAquecimento } from '../../../../aluno/useAnotarAquecimento';
 import { useSairDaExecucao } from '../../../../aluno/useSairDaExecucao';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
+import { abrirVideoDoExercicio } from '../../../../offline/videoDoExercicioDoAluno';
 import { useAluno, useAparelhosDoAluno, usePlacasDoExercicio } from '../../../../offline/AlunoProvider';
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
 import type { ExercicioPlano } from '../../../../api/tipos';
@@ -74,7 +75,7 @@ export default function ExercicioDaSessao() {
   const { uid, exercicio: exercicioUid, data: dataDaRota } = useLocalSearchParams<{ uid: string; exercicio: string; data?: string }>();
   const dia = useSessaoDoDia(uid, dataDaRota);
   useTelaAcesa();
-  const { online, iniciarDescanso, cancelarDescansoDe, demonstracoes, sessaoConcluidaDe, notaDoExercicio, vistoDaNota, ultimaNotaDoExercicio, salvarNotaDoExercicio } = useAluno();
+  const { online, iniciarDescanso, cancelarDescansoDe, demonstracoes, repositorio, sessaoConcluidaDe, notaDoExercicio, vistoDaNota, ultimaNotaDoExercicio, salvarNotaDoExercicio } = useAluno();
   const { retornoHabilitado } = useSessao();
   const anotar = useAnotarAquecimento();
   const { sessao, data } = dia;
@@ -168,6 +169,7 @@ export default function ExercicioDaSessao() {
       ? noGrupo.descansoAposSegundos
       : ((aFazer?.descansoSegundos || e.series.find((s) => s.descansoSegundos)?.descansoSegundos) ?? null);
   const demonstracao = e.exercicioId ? demonstracoes.find((d) => d.exercicioId === e.exercicioId) ?? null : null;
+  const videoDaEquipe = e.exercicioId ? demonstracao?.videoProprio : null;
   const recordesNoDia = textoDaContagem(dia.recordesNoDia);
   const resumoDoDia = `${feitasNoDia} de ${totalNoDia} ${totalNoDia === 1 ? 'série feita' : 'séries feitas'} neste treino.${recordesNoDia ? ` ${recordesNoDia}.` : ''}`;
   // B5 (30/10): tudo marcado e ainda não concluído, "Revisar e concluir treino" vira o primário do rodapé e o "Próximo"
@@ -365,6 +367,7 @@ export default function ExercicioDaSessao() {
             anotarAquecimento={anotar.ligado}
             aoAnotarAquecimento={anotar.mudar}
             demonstracao={demonstracao}
+            videoProprio={videoDaEquipe ? { ...videoDaEquipe, buscar: () => abrirVideoDoExercicio(repositorio.usuarioId, e.exercicioId!, videoDaEquipe.videoId) } : null}
             nota={nota}
             emColunas={emColunas ? {
               topo: cabecalho, fim, proximo: cartaoDoProximo, historico: historicoAberto,
