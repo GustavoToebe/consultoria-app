@@ -35,7 +35,7 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 | D24 | Mudar a montagem depois de registrar | Com etapa por fazer, o novo total vale dali em diante e o feito não muda. Sem nenhuma por fazer é correção: as que usavam o total de antes acompanham | Claude, a confirmar |
 | D25 | Quando a divisão cai | Sem etapa por fazer e sem nenhuma feita com o total montado, ficam só a máquina e os ajustes; histórico, "Ver treino", PDF e última vez só mostram as anilhas se alguma etapa feita usou o total | Claude, a confirmar |
 | D26 | Placas com pedido por ponto | Placas seguem sem divisão. Aviso "Seu treinador pediu o peso por ponto", um por exercício, com "Lançar em kg"; o já gravado em placas fica | Pedido da PR 2, 31/12 |
-| D27 | Exercício fora da biblioteca | O editor avisa que o aluno vê o pedido só em texto, com "Salvar na Biblioteca" | Pedido da PR 2, 31/12 |
+| D27 | Exercício fora da biblioteca | O editor avisa que o aluno vê o pedido só em texto, com "Adicionar à biblioteca" | Pedido da PR 2, 31/12 |
 
 ## Passos
 - [ ] 1. API: formato, validação na publicação, cópias, rótulos do Over e o campo no pacote do aluno — commit: —
@@ -56,6 +56,8 @@ PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI ver
 31/12: Cluster e Rest-pause por ponto (D22 a D25), sem migration e sem commit. Verificado: 3 classes Java da execução (vermelho antes da correção), jest do que mudou e das telas do aluno e do treinador, e2e do aluno e do treinador relacionados e capturas em 390 e 1366, claro e escuro. Faltam o ok nas telas, a revisão independente e as suítes completas.
 
 31/12: número de pontos e avisos (D11, D26 e D27), só no app: sem API, sem migration e sem commit. Verificado: jest do que mudou e das telas do aluno e do treinador, e2e dos dois specs do perfil, de placas e do "Adicionar à biblioteca", casos novos 5 vezes, capturas em 360, 390 e 1366 (claro, escuro, areia e meia-noite). Faltam o ok nas telas, os geradores (novidades e Ajuda do assistente) e as suítes completas.
+
+31/12: telas do número de pontos aprovadas pelo Gustavo, com ajustes: "Adicionar à biblioteca" no aviso, "Editar pontos" mais curto, e "Repetições" e "10%" sem quebrar em 360 px. Sem commit.
 
 ## O que as decisões de 29/12 deixam como está
 - Os três pontos são só o começo: desde 31/12 a máquina tem de 2 a 6 (D11).

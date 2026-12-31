@@ -173,7 +173,7 @@ for (const largura of [390, 1366]) {
     await escolherDaBiblioteca(page, 'Supino inclinado');
     const aviso = page.getByRole('alert').filter({ hasText: 'Exercício trocado por “Supino inclinado”; o perfil de resistência saiu.' });
     await expect(aviso).toBeVisible();
-    await expect(page.getByText(/70% suporte mais de cima/)).toHaveCount(0);
+    await expect(page.getByText(/70%\ssuporte mais de cima/)).toHaveCount(0);
     await foto(page, `troca-aviso-${largura}-claro`);
     await aviso.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(trocar.first()).toBeVisible();
@@ -244,6 +244,10 @@ for (const largura of [360, 390, 1366]) {
     await expect(adicionar).toBeDisabled();
     await expect(area.getByText('São no máximo 6 pontos.', { exact: true })).toBeVisible();
     for (let i = 1; i <= 6; i++) await nome(i).fill(nomeLongo(i));
+    // O nome só no campo, com Subir, Descer e Remover numa linha só.
+    await expect(area.getByText(nomeLongo(2), { exact: true })).toHaveCount(0);
+    const topos = await Promise.all(['Subir', 'Descer', 'Remover ponto'].map(async (acao) => (await area.getByRole('button', { name: `${acao} ${nomeLongo(2)}`, exact: true }).boundingBox())!.y));
+    expect(new Set(topos.map(Math.round)).size).toBe(1);
     for (const [i, v] of [50, 10, 10, 10, 10, 10].entries()) await ponto(area, nomeLongo(i + 1)).fill(String(v));
     await expect(area.getByText('Soma dos pontos', { exact: true }).locator('..')).toContainText('100%');
     await dentroDaTela(page, area);
@@ -304,7 +308,9 @@ for (const modo of ['avancado', 'simples'] as const) {
       await ponto(area, 'Embaixo').fill('30');
       await dentroDaTela(page, area);
       await foto(page, `fora-da-biblioteca-${modo}-${largura}-claro`, area);
-      await area.getByRole('button', { name: 'Salvar na Biblioteca', exact: true }).click();
+      const adicionar = area.getByRole('button', { name: 'Adicionar à biblioteca', exact: true });
+      await foto(page, `fora-da-biblioteca-aviso-${modo}-${largura}-claro`, adicionar);
+      await adicionar.click();
       const folha = page.getByRole('dialog', { name: /^Adicionar à biblioteca/ });
       await expect(page.getByRole('dialog')).toHaveCount(1);
       await folha.getByRole('button', { name: 'Vincular agora', exact: true }).click();
@@ -322,9 +328,22 @@ for (const largura of [360, 390]) {
     const divisao = [50, 10, 10, 10, 10, 10].map((percentual, i) => ({ nome: nomeLongo(i + 1), percentual }));
     await abrirModelo(page, { largura, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [{ ...supinoSimples(), perfilDeResistencia: { divisao } }])) });
     const linha = linhaSimples(page, 'Supino reto');
-    const resumo = linha.getByText(/^50% suportedoaparelhoum1 · .*suportedoaparelhoum6$/);
+    const resumo = linha.getByText(/^50%\ssuportedoaparelhoum1 · .*suportedoaparelhoum6$/);
     await expect(resumo).toBeVisible();
     expect(await resumo.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(2);
+    // O "10%" não se separa do nome, e "Repetições" não quebra no meio da palavra.
+    const linhasDeCadaPonto = await resumo.evaluate((el) => {
+      const texto = el.firstChild!;
+      return [...texto.textContent!.matchAll(/\d+%\s\S+/g)].map((m) => {
+        const trecho = document.createRange();
+        trecho.setStart(texto, m.index);
+        trecho.setEnd(texto, m.index + m[0].length);
+        return new Set([...trecho.getClientRects()].map((r) => Math.round(r.top))).size;
+      });
+    });
+    expect(linhasDeCadaPonto).toEqual([1, 1, 1, 1, 1, 1]);
+    const rotulos = await Promise.all(['Séries', 'Repetições'].map(async (t) => (await linha.getByText(t, { exact: true }).boundingBox())!.height));
+    expect(rotulos[1]).toBe(rotulos[0]);
     await semRolagemHorizontal(page);
     await foto(page, `6-pontos-linha-do-simples-${largura}-claro`, linha);
   });

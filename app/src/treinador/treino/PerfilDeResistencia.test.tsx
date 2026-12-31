@@ -82,12 +82,12 @@ describe('PerfilDoExercicio', () => {
     const doPonto = (nome: string, i: number) => Renderer.act(() => t.todos('botao').filter((x) => x.rotulo === nome)[i]!.aoTocar());
     doPonto('Subir', 3);
     expect(t.atual().perfilDeResistencia?.divisao?.map((p) => p.nome)).toEqual(['Em cima', 'No meio', 'Apoio', 'Embaixo']);
-    doPonto('Remover ponto', 0);
+    doPonto('Remover', 0);
     expect(t.atual().perfilDeResistencia?.divisao?.map((p) => [p.nome, p.percentual])).toEqual([['No meio', 0], ['Apoio', null], ['Embaixo', 0]]);
     expect(t.textos()).toContain('Faltam 100%');
     expect(t.todos('desenho')).toHaveLength(1);
-    doPonto('Remover ponto', 0);
-    expect(t.rotulos('botao')).not.toContain('Remover ponto');
+    doPonto('Remover', 0);
+    expect(t.rotulos('botao')).not.toContain('Remover');
     for (let i = 0; i < 4; i++) t.fazer('botao', 'Adicionar ponto', (x) => x.aoTocar());
     expect(t.atual().perfilDeResistencia?.divisao).toHaveLength(6);
     expect(t.todos('botao').find((x) => x.rotulo === 'Adicionar ponto')!.desabilitado).toBe(true);
@@ -101,11 +101,11 @@ describe('PerfilDoExercicio', () => {
     expect(t.textos().some((x) => aviso.test(x))).toBe(false);
     t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(true));
     expect(t.textos().some((x) => aviso.test(x))).toBe(true);
-    t.fazer('botao', 'Salvar na Biblioteca', (x) => x.aoTocar());
+    t.fazer('botao', 'Adicionar à biblioteca', (x) => x.aoTocar());
     expect(aoSalvar).toHaveBeenCalledTimes(1);
     const semPermissao = fora({});
     semPermissao.fazer('interruptor', MAQUINA, (x) => x.aoMudar(true));
-    expect([semPermissao.textos().some((x) => aviso.test(x)), semPermissao.rotulos('botao').includes('Salvar na Biblioteca')]).toEqual([true, false]);
+    expect([semPermissao.textos().some((x) => aviso.test(x)), semPermissao.rotulos('botao').includes('Adicionar à biblioteca')]).toEqual([true, false]);
   });
 
   it('o do exercício vale para todas as séries; a que tem o seu não muda, e o painel avisa', () => {
@@ -124,7 +124,7 @@ it('LinhaDoPerfilDaSerie: vale o do exercício até pedir outro; desligar não f
   const t = montar(supino({ perfilDeResistencia: P }), (e, mudar) => (
     <LinhaDoPerfilDaSerie series={[e.series[0]]} doExercicio={e.perfilDeResistencia} aoSoNuma={jest.fn()}
       aoMudar={(p) => mudar({ ...e, series: [{ ...e.series[0], perfilDeResistencia: p?.divisao ? p : undefined }, ...e.series.slice(1)] })} />));
-  expect(t.textos()).toContain('Vale o do exercício: 70% em cima · 30% embaixo');
+  expect(t.textos()).toContain('Vale o do exercício: 70%\u00a0em cima · 30%\u00a0embaixo');
   t.fazer('botao', 'Mudar só nesta', (x) => x.aoTocar());
   expect(t.atual().series[0].perfilDeResistencia).toEqual(P);
   t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(false));

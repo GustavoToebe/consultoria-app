@@ -106,28 +106,30 @@ function PontosDaMaquina({ divisao, erros, aoMudar }: { divisao: PontoDaDivisao[
         const regiao = regiaoDaPosicao(i, divisao.length);
         return <View key={i} style={estilos.doPonto}>
           <View style={estilos.ponto}>
-            {regiao ? <CurvaDaResistencia regiao={regiao} /> : null}
-            <View style={estilos.nome}>
-              <Texto style={estilos.forte}>{nome}</Texto>
-              {regiao ? <Texto variante="pequeno">{LEGENDA_DA_REGIAO[regiao]}</Texto> : null}
+            <View style={[estilos.quem, editando ? estilos.quemEditando : null]}>
+              {regiao ? <CurvaDaResistencia regiao={regiao} /> : null}
+              <View style={[estilos.nome, estilos.nomeELegenda]}>
+                {/* Editando, o campo do nome entra no lugar do nome, com o rótulo dentro da caixa. */}
+                {editando ? <Campo ref={(no: TextInput | null) => { nomes.current[i] = no; }} rotulo={`Nome do ponto ${divisao.length === POSICOES.length ? POSICOES[i] : i + 1}`} rotuloDentro valor={p.nome}
+                  aoMudar={(t) => mudarPonto(i, { nome: t })} maxLength={NOME_DO_PONTO_MAXIMO} erro={erroDoNome} /> : <Texto style={estilos.forte}>{nome}</Texto>}
+                {regiao ? <Texto variante="pequeno">{LEGENDA_DA_REGIAO[regiao]}</Texto> : null}
+              </View>
             </View>
-            <BotaoDePasso estreito sentido={-1} passo={PASSO_DA_DIVISAO} textoDoPassoNaTela={`${PASSO_DA_DIVISAO}%`} rotulo={nome} aoAjustar={() => mudarPonto(i, { percentual: comUmPasso(p.percentual, -1) })} />
-            <View style={{ width: escalar(84, fatorTexto) }}>
-              <CampoNumerico rotulo={nome} rotuloAcessivel={`${nome}, em %`} rotuloOculto inteiro centralizado sufixo="%" sufixoNaCaixa mascara={soInteiro} altura={ALTURA_DO_PASSO}
-                valor={p.percentual ?? null} aoMudar={(v) => mudarPonto(i, { percentual: v })} erro={(editando ? null : erroDoNome) ?? erroDoValor ?? erros.divisao} erroSemTexto />
+            <View style={[estilos.peso, editando ? estilos.pesoEditando : null]}>
+              <BotaoDePasso estreito sentido={-1} passo={PASSO_DA_DIVISAO} textoDoPassoNaTela={`${PASSO_DA_DIVISAO}%`} rotulo={nome} aoAjustar={() => mudarPonto(i, { percentual: comUmPasso(p.percentual, -1) })} />
+              <View style={{ width: escalar(84, fatorTexto), flexGrow: editando ? 1 : 0 }}>
+                <CampoNumerico rotulo={nome} rotuloAcessivel={`${nome}, em %`} rotuloOculto inteiro centralizado sufixo="%" sufixoNaCaixa mascara={soInteiro} altura={ALTURA_DO_PASSO}
+                  valor={p.percentual ?? null} aoMudar={(v) => mudarPonto(i, { percentual: v })} erro={(editando ? null : erroDoNome) ?? erroDoValor ?? erros.divisao} erroSemTexto />
+              </View>
+              <BotaoDePasso estreito sentido={1} passo={PASSO_DA_DIVISAO} textoDoPassoNaTela={`${PASSO_DA_DIVISAO}%`} rotulo={nome} aoAjustar={() => mudarPonto(i, { percentual: comUmPasso(p.percentual, 1) })} />
             </View>
-            <BotaoDePasso estreito sentido={1} passo={PASSO_DA_DIVISAO} textoDoPassoNaTela={`${PASSO_DA_DIVISAO}%`} rotulo={nome} aoAjustar={() => mudarPonto(i, { percentual: comUmPasso(p.percentual, 1) })} />
           </View>
           <ErroDoCampo mensagem={editando ? erroDoValor : erroDoNome ?? erroDoValor} />
-          {editando ? <>
-            <Campo ref={(no: TextInput | null) => { nomes.current[i] = no; }} rotulo={`Nome do ponto ${divisao.length === POSICOES.length ? POSICOES[i] : i + 1}`} valor={p.nome} aoMudar={(t) => mudarPonto(i, { nome: t })}
-              maxLength={NOME_DO_PONTO_MAXIMO} erro={erroDoNome} />
-            <View style={estilos.edicao}>
-              <Botao ref={(no) => { botoes.current[`${i}:-1`] = no; }} rotulo="Subir" rotuloAcessivel={`Subir ${nome}`} tipo="secundario" tamanho="pequeno" Icone={ArrowUp} desabilitado={i === 0} aoTocar={() => mover(i, -1)} />
-              <Botao ref={(no) => { botoes.current[`${i}:1`] = no; }} rotulo="Descer" rotuloAcessivel={`Descer ${nome}`} tipo="secundario" tamanho="pequeno" Icone={ArrowDown} desabilitado={i === divisao.length - 1} aoTocar={() => mover(i, 1)} />
-              {podeRemover ? <View style={estilos.remover}><Botao rotulo="Remover ponto" rotuloAcessivel={`Remover ponto ${nome}`} tipo="perigoTexto" tamanho="pequeno" Icone={Trash2} aoTocar={() => remover(i)} /></View> : null}
-            </View>
-          </> : null}
+          {editando ? <View style={estilos.edicao}>
+            <Botao ref={(no) => { botoes.current[`${i}:-1`] = no; }} rotulo="Subir" rotuloAcessivel={`Subir ${nome}`} tipo="secundario" tamanho="pequeno" Icone={ArrowUp} desabilitado={i === 0} aoTocar={() => mover(i, -1)} />
+            <Botao ref={(no) => { botoes.current[`${i}:1`] = no; }} rotulo="Descer" rotuloAcessivel={`Descer ${nome}`} tipo="secundario" tamanho="pequeno" Icone={ArrowDown} desabilitado={i === divisao.length - 1} aoTocar={() => mover(i, 1)} />
+            {podeRemover ? <View style={estilos.remover}><Botao rotulo="Remover" rotuloAcessivel={`Remover ponto ${nome}`} tipo="perigoTexto" tamanho="pequeno" Icone={Trash2} aoTocar={() => remover(i)} /></View> : null}
+          </View> : null}
         </View>;
       })}
       <SomaDosPontos soma={somaDaDivisao(divisao)} quantos={divisao.length} erro={erros.divisao} />
@@ -153,7 +155,7 @@ function CamposDoPerfil({ perfil, aoMudar }: { perfil: PerfilPrescrito | null; a
   return <>
     <InterruptorComMotivo rotulo="Máquina com pontos de anilha" ajuda={fora ? undefined : 'O aluno lança o peso de cada ponto.'} valor={!!divisao} aoMudar={(sim) => mudar({ divisao: sim ? divisaoVazia() : null })} />
     {divisao && fora ? <Alerta tom="atencao" texto="Este exercício não está na biblioteca: o aluno vê o pedido só em texto e não lança o peso de cada ponto.">
-      {fora.aoSalvar ? <View style={estilos.acao}><Botao rotulo="Salvar na Biblioteca" tipo="secundario" Icone={BookPlus} aoTocar={fora.aoSalvar} /></View> : null}
+      {fora.aoSalvar ? <View style={estilos.acao}><Botao rotulo="Adicionar à biblioteca" tipo="secundario" Icone={BookPlus} aoTocar={fora.aoSalvar} /></View> : null}
     </Alerta> : null}
     {divisao ? <PontosDaMaquina divisao={divisao} erros={erros} aoMudar={(d) => mudar({ divisao: d })} /> : null}
     {divisao || perfil?.recado ? <View style={estilos.recado}>
@@ -239,8 +241,14 @@ const estilos = StyleSheet.create({
   desenho: { flexGrow: 1, flexBasis: 220, alignItems: 'center' },
   atalhos: { gap: espaco(1) },
   botoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  ponto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  ponto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  quem: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  // Sem largura para o nome de 20 letras ao lado do peso (celular), o peso desce inteiro para a linha de baixo e a ocupa toda.
+  quemEditando: { flexGrow: 1000, flexBasis: 200 },
+  peso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  pesoEditando: { flexGrow: 1 },
   nome: { flex: 1, minWidth: 0 },
+  nomeELegenda: { gap: espaco(0.25) },
   forte: { fontFamily: fontes.semi },
   doPonto: { gap: espaco(0.5) },
   blocoDaSoma: { gap: espaco(0.5) },

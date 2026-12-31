@@ -76,9 +76,9 @@ export function pontosPedidos(divisao: readonly PontoDaDivisao[] | null | undefi
   return (divisao ?? []).flatMap((p) => (p.percentual ? [{ nome: p.nome, percentual: p.percentual }] : []));
 }
 
-/** "70% em cima · 30% embaixo"; nada preenchido: nulo. O recado vai à parte. */
+/** "70% em cima · 30% embaixo"; nada preenchido: nulo. O recado vai à parte. O número não se separa do nome (espaço que não quebra). */
 export function textoDoPerfil(perfil: PerfilPrescrito | null | undefined): string | null {
-  return pontosPedidos(perfil?.divisao).map((p) => `${p.percentual}% ${p.nome.trim().toLocaleLowerCase('pt-BR')}`).join(' · ') || null;
+  return pontosPedidos(perfil?.divisao).map((p) => `${p.percentual}%\u00a0${p.nome.trim().toLocaleLowerCase('pt-BR')}`).join(' · ') || null;
 }
 
 /** O pedido por extenso: a divisão e o recado, cada um numa linha; o que falta não entra. */

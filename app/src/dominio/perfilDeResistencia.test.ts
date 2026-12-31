@@ -38,7 +38,7 @@ describe('perfil de resistência prescrito', () => {
 
   it('cada atalho põe 100% num ponto; a posição do ponto diz a parte do movimento', () => {
     expect(PERFIS_PRONTOS.map((p) => [p.nome, textoDoPerfil({ divisao: divisaoPronta(p.regiao) })])).toEqual([
-      ['Descendente', '100% em cima'], ['U invertido', '100% no meio'], ['Ascendente', '100% embaixo'],
+      ['Descendente', '100%\u00a0em cima'], ['U invertido', '100%\u00a0no meio'], ['Ascendente', '100%\u00a0embaixo'],
     ]);
     expect(PERFIS_PRONTOS.every((p) => !Object.keys(errosDoPerfil({ divisao: divisaoPronta(p.regiao) })).length)).toBe(true);
     expect([0, 1, 2].map((i) => regiaoDaPosicao(i, 3))).toEqual(['COMECO', 'MEIO', 'FINAL']);
@@ -46,12 +46,12 @@ describe('perfil de resistência prescrito', () => {
     // Renomeados: o atalho vale pela posição e mantém os nomes.
     const meus = [{ nome: 'Alto' }, { nome: 'Centro' }, { nome: 'Base' }];
     expect(divisaoPronta('FINAL', meus)).toEqual([{ nome: 'Alto', percentual: 0 }, { nome: 'Centro', percentual: 0 }, { nome: 'Base', percentual: 100 }]);
-    expect(textoDoPerfil({ divisao: divisaoPronta('COMECO', meus) })).toBe('100% alto');
+    expect(textoDoPerfil({ divisao: divisaoPronta('COMECO', meus) })).toBe('100%\u00a0alto');
   });
 
   it('resume a divisão sem o ponto em 0%', () => {
-    expect(textoDoPerfil(P)).toBe('70% em cima · 30% embaixo');
-    expect(textoDoPerfil({ ...P, recado: 'x' })).toBe('70% em cima · 30% embaixo');
+    expect(textoDoPerfil(P)).toBe('70%\u00a0em cima · 30%\u00a0embaixo');
+    expect(textoDoPerfil({ ...P, recado: 'x' })).toBe('70%\u00a0em cima · 30%\u00a0embaixo');
     expect(textoDoPerfil({ recado: 'x' })).toBeNull();
   });
 
@@ -62,7 +62,7 @@ describe('perfil de resistência prescrito', () => {
 
   it('o que o aluno lê: tudo, ou só o recado quando a divisão já está nos pesos', () => {
     const p = { ...P, recado: ' devagar ' };
-    expect(pedidoParaOAluno(p)).toEqual(['Perfil de resistência: 70% em cima · 30% embaixo', 'Recado do ajuste: devagar']);
+    expect(pedidoParaOAluno(p)).toEqual(['Perfil de resistência: 70%\u00a0em cima · 30%\u00a0embaixo', 'Recado do ajuste: devagar']);
     expect(pedidoParaOAluno(p, true)).toEqual(['Recado do ajuste: devagar']);
     expect([pedidoParaOAluno(P, true), pedidoParaOAluno(null)]).toEqual([[], []]);
   });
@@ -87,18 +87,18 @@ describe('perfil de resistência prescrito', () => {
     expect(perfilDaSerie(e, e.series[0])).toBe(P);
     expect(perfilDaSerie(e, e.series[1])).toEqual(Q);
     expect(resumoDoPerfilDoExercicio(e)).toBe('Perfil de resistência diferente por série');
-    expect(resumoDoPerfilDoExercicio(comPerfil(semOPerfilDaSegunda(e), P))).toBe('70% em cima · 30% embaixo');
+    expect(resumoDoPerfilDoExercicio(comPerfil(semOPerfilDaSegunda(e), P))).toBe('70%\u00a0em cima · 30%\u00a0embaixo');
     expect(resumoDoPerfilDoExercicio(comPerfil(semOPerfilDaSegunda(e), null))).toBeNull();
-    expect(resumoDoPerfilDoExercicio(comPerfil(e, null))).toBe('100% no meio (1 de 2 séries)');
+    expect(resumoDoPerfilDoExercicio(comPerfil(e, null))).toBe('100%\u00a0no meio (1 de 2 séries)');
   });
 
   it('só com recado, a linha mostra o recado; sem nada, não aparece', () => {
     const e = exercicio('e', { series: [serie('s1'), serie('s2')] });
     expect(linhaDoPerfilDoExercicio(e)).toBeNull();
     expect(linhaDoPerfilDoExercicio(comPerfil(e, { recado: 'suporte de cima' }))).toBe('Recado: suporte de cima');
-    expect(linhaDoPerfilDoExercicio(comPerfil(e, { ...P, recado: 'x' }))).toBe('70% em cima · 30% embaixo');
+    expect(linhaDoPerfilDoExercicio(comPerfil(e, { ...P, recado: 'x' }))).toBe('70%\u00a0em cima · 30%\u00a0embaixo');
     const { series } = comDois();
-    expect(series.map((s) => linhaDoPerfilNaSerie(P, series, s))).toEqual(['70% em cima · 30% embaixo', '100% no meio']);
+    expect(series.map((s) => linhaDoPerfilNaSerie(P, series, s))).toEqual(['70%\u00a0em cima · 30%\u00a0embaixo', '100%\u00a0no meio']);
     expect(linhaDoPerfilNaSerie(P, e.series, e.series[0])).toBeNull();
   });
 
@@ -192,10 +192,10 @@ describe('perfil de resistência prescrito', () => {
 
   it('PDF: o pedido do exercício nas observações, o da série nela, sem o ponto em 0% e com o recado', () => {
     const e = exercicio('e', { observacao: null, progressao: true, perfilDeResistencia: { ...P, recado: 'o suporte de cima' }, series: [serie('s1'), serie('s2', { perfilDeResistencia: Q })] });
-    expect(obsDoExercicio(e)).toEqual(['Perfil de resistência: 70% em cima · 30% embaixo', 'Recado: o suporte de cima']);
+    expect(obsDoExercicio(e)).toEqual(['Perfil de resistência: 70%\u00a0em cima · 30%\u00a0embaixo', 'Recado: o suporte de cima']);
     const [doExercicio, daSerie] = seriesDoPdf(e, CONFIGURACAO_PADRAO);
     expect(doExercicio.detalhes).toEqual([]);
-    expect(daSerie.detalhes).toContain('Perfil desta série: 100% no meio');
+    expect(daSerie.detalhes).toContain('Perfil desta série: 100%\u00a0no meio');
     expect(obsDoExercicio({ ...e, perfilDeResistencia: null, series: e.series.map((s) => comPerfil(s, Q)) })).toEqual([]);
   });
 });

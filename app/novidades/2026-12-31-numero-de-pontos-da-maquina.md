@@ -14,4 +14,4 @@ resumo: "No perfil de resistência, você adiciona, remove, renomeia e muda a or
 - **Remover um ponto** não divide o peso dele entre os outros: o app mostra quanto falta para 100%.
 - **Três pontos** continuam com o desenho, a curva e os atalhos; com outro número, eles somem.
 - **Aluno em placas:** ele vê que você pediu o peso por ponto e pode tocar em "Lançar em kg".
-- **Exercício fora da biblioteca:** o editor avisa que o aluno só vê o pedido em texto e oferece "Salvar na Biblioteca".
+- **Exercício fora da biblioteca:** o editor avisa que o aluno só vê o pedido em texto e oferece "Adicionar à biblioteca".

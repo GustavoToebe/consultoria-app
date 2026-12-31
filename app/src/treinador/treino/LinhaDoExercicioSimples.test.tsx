@@ -76,9 +76,9 @@ describe('LinhaDoExercicioSimples', () => {
 
   it('perfil de resistência: o resumo em linha própria e no nome do botão; sem ele, nada', () => {
     const com = montar({ ...supino, perfilDeResistencia: { divisao: [{ nome: 'Em cima', percentual: 70 }, { nome: 'Embaixo', percentual: 30 }] } });
-    expect(com.textos()).toContain('70% em cima · 30% embaixo');
+    expect(com.textos()).toContain('70%\u00a0em cima · 30%\u00a0embaixo');
     expect(com.textos()).not.toContain('selo Avançado');
-    expect(com.raiz.root.findAll((n) => n.props.accessibilityLabel === 'Supino reto. Peito · Peso livre. 70% em cima · 30% embaixo').length).toBeGreaterThan(0);
+    expect(com.raiz.root.findAll((n) => n.props.accessibilityLabel === 'Supino reto. Peito · Peso livre. 70%\u00a0em cima · 30%\u00a0embaixo').length).toBeGreaterThan(0);
     expect(montar({ ...supino, perfilDeResistencia: { recado: 'suporte de cima' } }).textos()).toContain('Recado: suporte de cima');
   });
 
