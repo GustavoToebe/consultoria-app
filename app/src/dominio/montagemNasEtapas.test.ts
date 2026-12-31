@@ -69,17 +69,25 @@ describe('montagem por ponto na série com etapas', () => {
     expect(anilhas(g.montagem)).toBe(true);
   });
 
-  it('mudar a montagem leva junto as etapas que usavam o total de antes, e só elas', () => {
-    const g = aplicarAcao(registro([feita(1, 200), feita(2, 180)]), { tipo: 'MONTAR', montagem: montagem(20, 90), seguemASerie: TODAS }, 3, null)!;
-    expect(g.etapas.map((e) => e.carga)).toEqual([220, 180]);
+  it('sem etapa por fazer, mudar a montagem leva junto as que usavam o total de antes, e só elas', () => {
+    const feito = registro([feita(1, 200), feita(2, 180), feita(3, 200)]);
+    const g = aplicarAcao(feito, { tipo: 'MONTAR', montagem: montagem(20, 90), seguemASerie: TODAS }, 3, null)!;
+    expect(g.etapas.map((e) => e.carga)).toEqual([220, 180, 220]);
     // Montando depois de registrar: vale a etapa cujo peso a folha mostrou (a última feita).
     const depois = aplicarAcao(registro([feita(1, 150), feita(2, 180), feita(3, 180)], null), { tipo: 'MONTAR', montagem: montagem(), seguemASerie: TODAS }, 3, null)!;
     expect(depois.etapas.map((e) => e.carga)).toEqual([150, 200, 200]);
     expect(anilhas(depois.montagem)).toBe(true);
     // Tirar a montagem não mexe nas cargas.
     const sem = aplicarAcao(g, { tipo: 'MONTAR', montagem: null, seguemASerie: TODAS }, 3, null)!;
-    expect(sem.etapas.map((e) => e.carga)).toEqual([220, 180]);
+    expect(sem.etapas.map((e) => e.carga)).toEqual([220, 180, 220]);
     expect(sem.montagem).toBeUndefined();
+  });
+
+  it('com etapa por fazer, o que já foi feito não muda', () => {
+    const g = aplicarAcao(registro([feita(1, 200)]), { tipo: 'MONTAR', montagem: montagem(20, 90), seguemASerie: TODAS }, 3, null)!;
+    expect(g.etapas.map((e) => e.carga)).toEqual([200]);
+    const digitado = aplicarAcao(registro([feita(1, 180)], null), { tipo: 'MONTAR', montagem: montagem(), seguemASerie: TODAS }, 3, null)!;
+    expect(digitado.etapas.map((e) => e.carga)).toEqual([180]);
   });
 
   it('o "Sim" da sugestão leva a divisão junto, sem passar por cima da que o aluno montou', () => {

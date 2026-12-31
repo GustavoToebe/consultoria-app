@@ -2,6 +2,7 @@ package br.com.treinos.api.execucao;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
@@ -39,6 +40,7 @@ class MontagemNasEtapasIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ExecucaoSerieRepository execucoes;
 
     private ApiDeTeste api;
     private JsonNode treinador;
@@ -110,6 +112,27 @@ class MontagemNasEtapasIntegrationTest extends AbstractIntegrationTest {
         UUID id = UUID.randomUUID();
         assertThat(situacoes(enviar(registro(id, Instant.now(), true, null, etapa(1, "180"), etapa(2, "180"))))).containsExactly("ACEITO");
         assertThat(jdbc.queryForMap("select montagem from execucao_serie where id = ?", id).get("montagem")).isNull();
+    }
+
+    @Test
+    void soMontarOPesoNaoContaComoDiaTreinado() throws Exception {
+        UUID id = UUID.randomUUID();
+        Instant agora = Instant.now();
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId);
+        assertThat(situacoes(enviar(registro(id, agora, false, montagem())))).containsExactly("ACEITO");
+        TenantContext.executarComo(consultoria, () -> {
+            assertThat(execucoes.ultimoRegistro(List.of(alunoId))).isEmpty();
+            assertThat(execucoes.diasComRegistro(List.of(alunoId), hoje)).isEmpty();
+            assertThat(execucoes.sessoesDoUltimoDia(List.of(alunoId))).isEmpty();
+            return null;
+        });
+        assertThat(situacoes(enviar(registro(id, agora.plusSeconds(1), false, montagem(), etapa(1, "200"))))).containsExactly("ACEITO");
+        TenantContext.executarComo(consultoria, () -> {
+            assertThat(execucoes.ultimoRegistro(List.of(alunoId))).hasSize(1);
+            assertThat(execucoes.diasComRegistro(List.of(alunoId), hoje)).hasSize(1);
+            assertThat(execucoes.sessoesDoUltimoDia(List.of(alunoId))).hasSize(1);
+            return null;
+        });
     }
 
     @Test

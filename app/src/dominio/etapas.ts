@@ -350,12 +350,13 @@ export function aplicarAcao(
   let montagem = atual?.montagem ?? null;
   switch (acao.tipo) {
     case 'MONTAR': {
-      // As etapas que usavam o peso de antes acompanham o montado; sem montagem antes, o de antes é o da última feita,
-      // que é o que a folha mostrou. As de outra carga ficam como estão.
+      // Com etapa por fazer, o montado vale dali em diante: o que já foi feito não muda (o aluno pode só estar baixando a
+      // carga). Sem nenhuma por fazer é correção do feito: as que usavam o peso de antes (sem montagem antes, o da última
+      // feita, que a folha mostrou) acompanham.
       const usam = (e: EtapaRegistrada) => e.situacao === 'FEITA' && acao.seguemASerie.includes(e.posicao) && !e.cargaExtra;
       const antes = (montagem && totalDaMontagem(montagem)) ?? etapas.filter((e) => usam(e) && e.carga != null).at(-1)?.carga;
       const novo = acao.montagem && totalDaMontagem(acao.montagem);
-      if (novo != null && antes != null) etapas = etapas.map((e) => (usam(e) && e.carga === antes ? { ...e, carga: novo } : e));
+      if (novo != null && antes != null && todasComSituacao(etapas, quantas)) etapas = etapas.map((e) => (usam(e) && e.carga === antes ? { ...e, carga: novo } : e));
       montagem = acao.montagem;
       break;
     }

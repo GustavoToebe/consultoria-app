@@ -32,7 +32,7 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 
 | D22 | Cluster e Rest-pause | O peso de cada ponto é montado uma vez, no começo da série, e vale para todas as etapas; a montagem fica na série, sem migration; o servidor confere o total com as etapas que a usam | Gustavo, 30/12 |
 | D23 | Etapa com % própria | Não herda o total montado: segue a sugestão dela | Claude, a confirmar |
-| D24 | Mudar a montagem depois de registrar | As etapas feitas que usavam o total de antes acompanham o novo; as de outra carga ficam | Claude, a confirmar |
+| D24 | Mudar a montagem depois de registrar | Com etapa por fazer, o novo total vale dali em diante e o feito não muda. Sem nenhuma por fazer é correção: as que usavam o total de antes acompanham | Claude, a confirmar |
 | D25 | Quando a divisão cai | Sem etapa por fazer e sem nenhuma feita com o total montado, ficam só a máquina e os ajustes; histórico, "Ver treino", PDF e última vez só mostram as anilhas se alguma etapa feita usou o total | Claude, a confirmar |
 
 ## Passos
@@ -67,3 +67,5 @@ PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI ver
 - App de treinador desatualizado que abre e salva o plano apaga o campo (basta recarregar a página).
 - Cluster e Rest-pause por ponto (31/12): a API sobe antes do app ou junto, porque a anterior recusa a montagem nessas séries.
 - Quem usava a alavanca passa a gravar sem ela: os registros novos formam outro grupo de comparação (o recorde antigo continua no histórico).
+
+Revisão de 31/12: corrigida a reescrita de etapa feita no meio da série; linha só com a montagem não conta como registro no painel. Pendências baixas: (1) apagar e redigitar a carga da única etapa que usa o total perde a divisão (a série simples já é assim); (2) deixar um lado só na montagem mantém o total antigo nas etapas.
