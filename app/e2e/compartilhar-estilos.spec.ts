@@ -67,7 +67,14 @@ async function baixar(page: Page) {
   // O aviso da imagem anterior cobre o pé da prévia.
   await expect(page.getByText(/^Imagem (salva|baixada)/)).toHaveCount(0);
   await imagem(page).scrollIntoViewIfNeeded();
-  const previa = await imagem(page).screenshot();
+  // A tela entra deslizando: só vale a foto da prévia depois que duas seguidas saem iguais.
+  let previa = await imagem(page).screenshot();
+  await expect.poll(async () => {
+    const outra = await imagem(page).screenshot();
+    const parada = outra.equals(previa);
+    previa = outra;
+    return parada;
+  }).toBe(true);
   const baixando = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar imagem' }).click();
   const arquivo = await baixando;
