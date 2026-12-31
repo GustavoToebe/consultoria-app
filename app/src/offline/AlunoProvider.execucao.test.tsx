@@ -588,10 +588,15 @@ describe('digitou, salvou (28/12)', () => {
   const ref = (serieUid: string, data = HOJE) => ({ planoVersaoId: 'v1', exercicioUid: 'e1', exercicioId: 'x1', serieUid, data });
   const digitar = (serieUid: string, m: { carga?: number; repeticoes?: number; invalido?: boolean }, data = HOJE) =>
     agir(async () => ultimo.salvarRascunhoDaSerie(ref(serieUid, data), { ...m, contexto }));
-  const enviados = () => mockEnviarRegistros.mock.calls.flatMap(([lote]) => lote as unknown as DadosRegistro[]);
+  // Só o que nasceu neste teste (id posterior): o provedor de um teste anterior ainda pode terminar um envio já desmontado.
+  let primeiroId = 0;
+  const enviados = () => mockEnviarRegistros.mock.calls
+    .flatMap(([lote]) => lote as unknown as (DadosRegistro & { id: string })[])
+    .filter((r) => Number(r.id.slice(3)) > primeiroId);
   let aoFundo: (estado: string) => void = () => undefined;
 
   beforeEach(() => {
+    primeiroId = ids;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { AppState } = require('react-native') as typeof import('react-native');
     const ouvintes: ((estado: string) => void)[] = [];
