@@ -1001,8 +1001,9 @@ Peça própria da ficha (`treinador/CabecalhoDaFicha`); o `ui/Cabecalho` das out
   texto suave, só as datas que existem (`dominio/cabecalhoDaFicha.linhaDeDatas`, fuso de Brasília): "Cadastro alterado
   em", "Último acesso ao app em" ou "Último login em" (login nunca é chamado de acesso) e "Último plano publicado em … por
   …". Dado ausente tira a parte; nunca "—" nem data inventada. Cada parte quebra inteira, com o "·" no fim dela.
-- **À direita:** o selo da situação (`seloDaSituacao`: Ativo `sucesso`, Inativo e Anonimizado `neutro`, tabela 4.5) e o ⋯.
-  Com o cabeçalho abaixo de 600 px (medido nele, não na janela), os dois descem para baixo do nome. O Resumo não repete a
+- **À direita:** o selo da situação (`seloDaSituacao`: Ativo `sucesso`, Inativo e Anonimizado `neutro`, tabela 4.5), o WhatsApp
+  (31/12; só com telefone válido), "Marcar compromisso" (31/12; secundário, com `AGENDA_ALTERAR` e aluno ativo) e o ⋯.
+  Com o cabeçalho abaixo de 600 px (medido nele, não na janela), tudo desce para baixo do nome e o compromisso vira só o ícone. O Resumo não repete a
   situação.
 - **Linha 3, 20 px abaixo:** as abas. **Uma borda esquerda só** para seta, foto, abas e cartões.
 - **Foto (muda a regra de 11/11):** o círculo continua sendo o botão "Trocar foto" (abre a Folha "Foto de perfil"), mas o
