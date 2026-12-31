@@ -8,7 +8,7 @@ publico: treinador
 area: Treino
 para: []
 status: publicado
-prs: []
+prs: [654]
 resumo: "O que o aluno fez no plano antigo que ainda estava no aparelho é aceito e chega até você."
 ---
 
