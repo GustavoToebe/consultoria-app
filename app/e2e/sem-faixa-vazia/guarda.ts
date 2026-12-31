@@ -37,7 +37,7 @@ import type { RotaDoPainel } from './tipos';
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
  * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
  *   interna que a tela tem por decisão fica em `faixaAceita`, também com o motivo.
- * - São 4 arquivos (`e2e/sem-faixa-vazia-1..4.spec.ts`), cada um com uma rota a cada 4, para as partes da CI se equilibrarem.
+ * - São 8 arquivos (`e2e/sem-faixa-vazia-1..8.spec.ts`), cada um com uma rota a cada 8, para as partes da CI se equilibrarem.
  * - `SEM_FAIXA_FOTOS=<pasta>`: grava a captura de cada tela reprovada (ou de todas, com `SEM_FAIXA_FOTOS_TODAS=1`).
  * - Cada linha medida é acrescentada a um arquivo (`SEM_FAIXA_SAIDA`, padrão a pasta temporária; apague-o antes de uma rodada
  *   limpa) que `sem-faixa-vazia/tabela.mjs` lê, valendo a última linha de cada rota, resolução e menu.
@@ -80,7 +80,7 @@ async function marcarCartoesSozinhos(pagina: Page) {
 const SAIDA = process.env.SEM_FAIXA_SAIDA ?? path.join(os.tmpdir(), 'sem-faixa-vazia.jsonl');
 const FOTOS = process.env.SEM_FAIXA_FOTOS;
 const RAIZ_DAS_ROTAS = path.join(__dirname, '..', '..', 'src', 'app');
-const PARTES = 4;
+const PARTES = 8;
 
 /** Arquivos de rota do painel, como o expo-router os enxerga (sem o layout), no mesmo formato de `RotaDoPainel.arquivo`. */
 function arquivosDeRotasDoPainel(pasta = path.join(RAIZ_DAS_ROTAS, 'treinador')): string[] {
@@ -128,7 +128,7 @@ async function redimensionar(pagina: Page, rota: RotaDoPainel, resolucao: Resolu
   await expect(provaDe(pagina, rota), `${rota.nome}: a tela perdeu o conteúdo ao redimensionar`).toBeVisible();
 }
 
-/** Os testes do guarda para um dos arquivos `sem-faixa-vazia-<parte>.spec.ts`. O título `sem faixa N/4` é lido por `scripts/e2e-tempos.mjs`. */
+/** Os testes do guarda para um dos arquivos `sem-faixa-vazia-<parte>.spec.ts`. O título `sem faixa N/8` é lido por `scripts/e2e-tempos.mjs`. */
 export function guardarSemFaixaVazia(parte: number) {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 

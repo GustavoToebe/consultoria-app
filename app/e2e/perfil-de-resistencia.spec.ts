@@ -62,6 +62,11 @@ for (const largura of [390, 1366]) {
       await expect(ponto(area, 'No meio')).toHaveValue('100');
       await expect(somaDosPontos(area)).toContainText('100%');
       await expect(area.getByRole('img', { name: 'Onde vai o peso: 100% no meio', exact: true })).toBeVisible();
+      // A guia tracejada do desenho para antes do nome do ponto de baixo (passava por cima dele, 30/12).
+      const desenho = area.getByRole('img', { name: /^Onde vai o peso/ });
+      const guia = (await desenho.locator('line').first().boundingBox())!;
+      const nome = (await desenho.getByText('Embaixo', { exact: true }).boundingBox())!;
+      expect(guia.y + guia.height).toBeLessThanOrEqual(nome.y);
       await foto(page, `avancado-atalho-${marca}`, area);
       await ponto(area, 'No meio').fill('');
       await ponto(area, 'Em cima').fill('');

@@ -87,7 +87,7 @@ const DIETA: ConteudoDieta = {
 };
 const MOBILIDADE = {
   orientacoes: null,
-  secoes: ['Quadril', 'Ombros'].map((titulo, i) => ({ uid: `m${i}`, titulo, itens: [{ uid: `m${i}a`, nome: `Alongamento fictício ${i + 1}`, prescricao: i ? null : '2 séries de 30 s', videoUrl: null, observacao: null }] })),
+  secoes: ['Quadril', 'Ombros'].map((titulo, i) => ({ uid: `m${i}`, titulo, itens: [{ uid: `m${i}a`, nome: `Alongamento fictício ${i + 1}`, prescricao: i ? null : '2 séries de 30 s', videoUrl: null, observacao: i ? null : 'Quadril alinhado.' }] })),
 } as ConteudoMobilidadeApi;
 
 const resposta = (planoId: string, conteudo: unknown, atual = 1) => ({
@@ -258,7 +258,7 @@ for (const largura of [390, 1280, 1920]) {
   });
 }
 
-for (const largura of [390, 1280, 1920]) {
+for (const largura of [390, 1366, 1920]) {
   test(`dieta: total do dia do editor, refeições, opções, substitutos e variações (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura);
     const p = painel(page);
@@ -308,6 +308,11 @@ for (const largura of [390, 1280, 1920]) {
     await capturar(page, `medicacao-vazia-${largura}`);
     await p.getByRole('tab', { name: 'Mobilidade (2)', exact: true }).click();
     await expect(p.getByText('2 séries de 30 s', { exact: true })).toBeVisible();
+    // Quem lê aqui é o próprio treinador: "Observação", nunca "Do seu treinador" (30/12).
+    await expect(p.getByText('Quadril alinhado.', { exact: true })).toBeVisible();
+    await expect(p.getByText('Observação', { exact: true })).toBeVisible();
+    await expect(p.getByText('Do seu treinador', { exact: true })).toHaveCount(0);
+    await capturar(page, `depois-treinador-mobilidade-${largura}`);
     await p.getByRole('tablist', { name: 'Seções da mobilidade' }).getByRole('tab', { name: /^Ombros/ }).click();
     await expect(p.getByText(/Alongamento fictício 2$/).first()).toBeVisible();
     // Sem prescrição escrita: "—".

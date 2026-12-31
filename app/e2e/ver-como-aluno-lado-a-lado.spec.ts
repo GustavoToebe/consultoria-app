@@ -316,7 +316,8 @@ for (const largura of [LARGURA, 1280]) test(`"Ver como o aluno" a ${largura} px:
   await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
   folha = await abrirPrevia(page, 'dietas');
   await expect(folha.getByText('Água de hoje')).toBeVisible();
-  await balaoPorCima(page, folha, [folha.getByRole('heading', { name: 'Marcado hoje', exact: true })], `5-dieta-sobre-${largura}`);
+  // O bloco logo abaixo do título é o seletor de dia (30/12); antes era o "Marcado hoje", que desceu.
+  await balaoPorCima(page, folha, [folha.getByRole('radiogroup', { name: 'Dia da dieta' })], `5-dieta-sobre-${largura}`);
   expect(errosDaPagina).toEqual([]);
 });
 

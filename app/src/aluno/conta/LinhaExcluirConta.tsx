@@ -132,13 +132,13 @@ export function LinhaExcluirConta({ temSenha }: { temSenha: boolean | null }) {
           <>
             {reenvio.pedido ? (
               <>
-                <Texto variante="suave" accessibilityLiveRegion="polite">{AVISO_DO_CODIGO_DA_EXCLUSAO}</Texto>
-                <Texto variante="suave">{DICA_DE_SPAM}</Texto>
+                <Texto accessibilityLiveRegion="polite">{AVISO_DO_CODIGO_DA_EXCLUSAO}</Texto>
+                <Texto>{DICA_DE_SPAM}</Texto>
                 <Campo rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={credencial} aoMudar={(t) => setCredencial(normalizarCodigoOtp(t))} mono
                   inputMode="numeric" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoCorrect={false} />
               </>
             ) : (
-              <Texto variante="suave">{`Para confirmar que é você, enviamos um código de ${TAMANHO_DO_CODIGO} dígitos para o seu e-mail.`}</Texto>
+              <Texto>{`Para confirmar que é você, enviamos um código de ${TAMANHO_DO_CODIGO} dígitos para o seu e-mail.`}</Texto>
             )}
             <LinhaDeAcoes>
               {reenvio.pedido ? (

@@ -168,6 +168,38 @@ for (const largura of [390, 1280]) {
   });
 }
 
+// Sem o endereço do armazenamento no `connect-src` o envio não sai; sem ele no `media-src` o vídeo não toca (deploy-local/Caddyfile).
+test('com a CSP ligada, o vídeo sobe direto ao bucket e toca de lá', async ({ page }) => {
+  const violacoes: string[] = [];
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) violacoes.push(m.text()); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { e } = await montar(page, [{ ...SUPINO, participando: true }]);
+  const tocados: string[] = [];
+  await page.route(`${BUCKET}/video.mp4`, (route) => {
+    tocados.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'audio/wav', body: arquivoDe(2) });
+  });
+  await abrir(page);
+  await page.getByRole('button', { name: 'Enviar marca' }).click();
+  const envio = page.getByRole('dialog', { name: /Enviar marca/ });
+  await envio.getByLabel(/^Carga/).fill('70');
+  await envio.getByLabel('Repetições').fill('1');
+  await escolherVideo(page, 'Escolher vídeo', 2);
+  await expect(envio.getByText('Vídeo de 0:02')).toBeVisible();
+  await envio.getByRole('button', { name: 'Enviar marca' }).click();
+  await expect.poll(() => e.bucket.length + violacoes.length).toBeGreaterThan(0);
+  expect(violacoes).toEqual([]);
+  await expect(page.getByText('Aguardando validação')).toBeVisible();
+
+  await page.getByRole('button', { name: /^Ver vídeo de/ }).click();
+  const video = page.getByRole('dialog', { name: /Vídeo da marca/ }).locator('video');
+  await expect.poll(() => tocados.length + violacoes.length).toBeGreaterThan(0);
+  expect(violacoes).toEqual([]);
+  await video.evaluate((v: HTMLVideoElement) => { v.muted = true; return v.play(); });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  expect(violacoes).toEqual([]);
+});
+
 test('o bucket recusa: nada se perde e a mesma tentativa é reenviada; sem internet dá para preencher, não para enviar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { envios } = await montar(page, [{ ...SUPINO, participando: true }], {}, [503]);

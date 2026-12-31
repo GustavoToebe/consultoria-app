@@ -38,13 +38,13 @@ export function LinhaDaSincronizacao() {
       {algoParaEnviar ? (
         <>
           <View style={estilos.selo}><SeloSincronizacao /></View>
-          {mensagemEnvio ? <Texto variante="suave">{mensagemEnvio}</Texto> : null}
-          {falhas.map((f) => <Texto key={f.id} variante="suave">{dataParaTela(f.data)}: {f.motivo}</Texto>)}
-          {falhasDeMobilidade.map((f) => <Texto key={f.id} variante="suave">Mobilidade, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
-          {falhasDeAgua.map((f) => <Texto key={f.id} variante="suave">Água, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
-          {falhasDeConclusao.map((f) => <Texto key={f.id} variante="suave">Conclusão do treino, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
-          {falhasDeAparelhos.map((f) => <Texto key={f.id} variante="suave">Aparelho {f.apelido}: {f.motivo}</Texto>)}
-          {falhasDeCardio.map((f) => <Texto key={f.id} variante="suave">Cardio, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
+          {mensagemEnvio ? <Texto>{mensagemEnvio}</Texto> : null}
+          {falhas.map((f) => <Texto key={f.id}>{dataParaTela(f.data)}: {f.motivo}</Texto>)}
+          {falhasDeMobilidade.map((f) => <Texto key={f.id}>Mobilidade, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
+          {falhasDeAgua.map((f) => <Texto key={f.id}>Água, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
+          {falhasDeConclusao.map((f) => <Texto key={f.id}>Conclusão do treino, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
+          {falhasDeAparelhos.map((f) => <Texto key={f.id}>Aparelho {f.apelido}: {f.motivo}</Texto>)}
+          {falhasDeCardio.map((f) => <Texto key={f.id}>Cardio, {dataParaTela(f.data)}: {f.motivo}</Texto>)}
           <LinhaDeAcoes>
             <Botao rotulo="Sincronizar agora" tipo="secundario" carregando={envio === 'enviando'} aoTocar={() => void sincronizarAgora()} />
             {totalDeFalhas ? <Botao rotulo="Tentar de novo" aoTocar={() => void tentarDeNovo()} /> : null}

@@ -2,7 +2,7 @@ name: e2e (montar e partes)
 
 # Chamado só pelo e2e.yml, que escolhe o que rodar. Fica à parte para a fila "uma suíte inteira por vez" valer para o
 # conjunto, e não para cada parte.
-# `montar` exporta a web uma vez; as partes baixam o build e só testam. A suíte inteira é dividida em 16 pela duração medida
+# `montar` exporta a web uma vez; as partes baixam o build e só testam. A suíte inteira é dividida em 32 pela duração medida
 # de cada spec (app/scripts/e2e-partes.mjs e e2e-tempos.json; para atualizar: `gh run view <id> --log | node scripts/e2e-tempos.mjs`).
 on:
   workflow_call:
@@ -11,6 +11,7 @@ on:
       partes: { type: string, required: true } # lista JSON: [1,2,...]
       specs: { type: string, required: false, default: '' } # vazio = suíte inteira
       grep: { type: string, required: false, default: '' }
+      workers: { type: string, required: false, default: '2' } # workers do Playwright por máquina
 
 permissions:
   contents: read
@@ -31,7 +32,8 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci --no-audit --no-fund
       - name: Conferir que nenhum spec ficou fora das partes
-        run: node scripts/e2e-partes.mjs --conferir 16
+        run: node scripts/e2e-partes.mjs --conferir 32
+      - uses: ./.github/actions/metro-cache # gravado na main pelo e2e-cache.yml
       - name: Exportar a web (uma vez para todas as partes)
         env:
           CI: '1'
@@ -54,7 +56,7 @@ jobs:
       options: --init --ipc=host
       env:
         TZ: UTC # como o runner; a imagem traz outro fuso
-    timeout-minutes: 60 # até 16 partes: com os jobs da CI, cabem nos 20 simultâneos
+    timeout-minutes: 60 # até 32 partes: com os outros jobs da CI, cabem nos 40 simultâneos (GitHub Pro)
     strategy:
       fail-fast: false
       matrix:
@@ -83,19 +85,20 @@ jobs:
           FILTRO: ${{ inputs.grep }}
           PARTE: ${{ matrix.parte }}
           TOTAL: ${{ inputs.total }}
+          WORKERS: ${{ inputs.workers }}
         run: |
           set -o noglob
           if [ -n "$SPECS" ]; then
             args=(--shard="$PARTE/$TOTAL")
             for s in $SPECS; do args+=("$s"); done
           else
-            lista="$(node scripts/e2e-partes.mjs "$PARTE" 16)"
+            lista="$(node scripts/e2e-partes.mjs "$PARTE" "$TOTAL")"
             mapfile -t args <<< "$lista"
           fi
           # Na suíte inteira, parte sem nenhum teste é erro; só a escolha à mão pode cair vazia numa parte.
           if [ -n "$SPECS$FILTRO" ]; then args+=(--pass-with-no-tests); fi
           if [ -n "$FILTRO" ]; then args+=(-g "$FILTRO"); fi
-          npx playwright test "${args[@]}" --workers=2
+          npx playwright test "${args[@]}" --workers="$WORKERS"
       - name: Guardar falhas (traços e capturas, só dados fictícios)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
+import { ErroApi } from '../api/cliente';
 import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
 import type { Atualizacao, PastaResumo, PlanoResumo, Receita, TipoPlano } from '../api/tipos';
 import { atualizacaoDaPasta, caminhoAtualizacaoTreinador, envioAntesDeMudarAsDatas, statusAtualizacaoTreinador } from '../dominio/atualizacao';
@@ -73,6 +74,8 @@ import { CopiarPastaParaAluno } from './CopiarPastaParaAluno';
 import { useCopiaDaPasta } from './IniciarPastaNova';
 import { usePublicarDaPasta } from './PublicarTudoDaPasta';
 import { usePlanosDaPasta } from './usePlanosDaPasta';
+import { MoverPlano } from './MoverPlano';
+import { relerListas } from './plano/cacheDosPlanos';
 import { useCarregarDaFicha, useRevalidarAoVoltar } from './cacheDaFicha';
 
 /** O popover "Como fechar o período" do ⓘ da pasta (15/12): os passos numerados e as duas notas com o ícone de aviso. */
@@ -201,6 +204,9 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
   const [geracao, setGeracao] = useState(0);
   // "Copiar pasta para outro aluno" (D7), aberto pelo ⋯ da pasta.
   const [copiar, setCopiar] = useState<PastaResumo | null>(null);
+  // "Mover para outra pasta" do ⋯ do plano e, depois, a oferta de excluir a pasta que ficou sem plano (nunca sozinha).
+  const [movendo, setMovendo] = useState<{ tipo: TipoPlano; plano: PlanoResumo } | null>(null);
+  const [ficouVazia, setFicouVazia] = useState<PastaResumo | null>(null);
   // Planos da pasta em foco (Folha, ⋯ ou cópia), carregados uma vez: os cartões de plano, o "Publicar tudo" e a cópia
   // usam a mesma lista. As listas são do aluno inteiro (a chave não leva a pasta), então já buscam com a lista de
   // pastas na tela, sem nenhuma em foco: o selo "Rascunho" da lista usa as mesmas, sem um segundo pedido. A soma das
@@ -347,6 +353,7 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
               <Abas key={aberta.id} abas={tiposVisiveis.map((t) => ({ valor: t, rotulo: ROTULO_DO_TIPO[t], contagem: contagemDoTipo(t) }))}
                 ativa={tipoAberto} aoMudar={setTipoDoPlano}>
                 <CartaoPlanos key={tipoAberto} tipo={tipoAberto} alunoId={alunoId} pasta={aberta} geracao={geracao} carga={planosEmFoco.cargas[tipoAberto]} aoNavegar={() => setAbertaId(null)} aoMudarLiberacao={recarregar}
+                  aoMover={(plano) => setMovendo({ tipo: tipoAberto, plano })}
                   novo={{ aberto: novoTipo === tipoAberto, aoMudar: (v) => setNovoTipo(v ? tipoAberto : null) }} />
               </Abas>
               {publicacao.resultado}
@@ -354,6 +361,20 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
           ) : null}
           {publicacao.lista}
           </View>
+          {movendo ? (
+            <MoverPlano tipo={movendo.tipo} origem={aberta} pastas={dados ?? []} vigenteId={idDaVigente} listas={listasDePlanos} hoje={hoje}
+              // A versão vem da lista: depois de um conflito ela recarrega e a nova tentativa já vale.
+              plano={listasDePlanos[movendo.tipo]?.find((p) => p.id === movendo.plano.id) ?? movendo.plano}
+              aoFechar={() => setMovendo(null)}
+              aoFalhar={() => { recarregar(); for (const c of Object.values(planosEmFoco.cargas)) c.recarregar(); }}
+              aoMover={(destino, origemVazia) => {
+                setMovendo(null);
+                avisar(`Plano movido para a ${tituloDaFolhaDaPasta(destino, hoje).replace(/^Pasta/, 'pasta')}.`, 'sucesso');
+                if (origemVazia) setFicouVazia(aberta);
+                relerListas(alunoId);
+                aoPublicar();
+              }} />
+          ) : null}
           <Permitido codigo="REGISTRO_LER"><CartaoRegistros aluno={{ id: alunoId, nome: alunoNome }} pasta={aberta} filtros={filtrosDosRegistros} aoMudarFiltros={setFiltrosDosRegistros} etapa={etapa} /></Permitido>
         </Folha>
       ) : null}
@@ -380,6 +401,16 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
           avisar(mensagemPastaCopiada(nome, pulados), 'sucesso', { rotulo: rotuloAbrirFicha(nome), aoTocar: () => confirmar(() => router.push(`/treinador/alunos/${encodeURIComponent(destinoId)}`)) });
         }} /> : null}
       {renovacao.painel}
+      <PainelConfirmacao visivel={!!ficouVazia} titulo="A pasta ficou sem plano" rotuloCancelar="Manter a pasta" rotuloConfirmar="Excluir pasta" perigo
+        mensagem={ficouVazia ? `Quer excluir a ${tituloDaFolhaDaPasta(ficouVazia, hoje).replace(/^Pasta/, 'pasta')} (“${ficouVazia.titulo}”)? Ela sai da lista. Os registros do aluno são preservados.` : ''}
+        aoCancelar={() => setFicouVazia(null)} aoConfirmar={() => {
+          if (!ficouVazia) return; const id = ficouVazia.id; setFicouVazia(null);
+          excluirPasta(id, true).then(() => { setAbertaId(null); aoSalvar(); }, (e: unknown) => {
+            avisar(textoDoErro(e), 'perigo');
+            // Entrou um plano nesse meio tempo: a tela busca de novo para mostrá-lo.
+            if (e instanceof ErroApi && e.codigo === 'PASTA_COM_PLANOS') aoPublicar();
+          });
+        }} />
       <PainelConfirmacao visivel={!!excluir} titulo={`Excluir pasta “${excluir?.titulo ?? ''}”?`} mensagem="A pasta e seus planos saem da lista. Os planos deixam de estar ativos; versões publicadas e registros dos alunos são preservados." rotuloConfirmar="Excluir pasta e planos" perigo aoCancelar={() => setExcluir(null)} aoConfirmar={() => {
         if (!excluir) return; const id = excluir.id; setExcluir(null);
         excluirPasta(id).then(aoSalvar, (e: unknown) => avisar(textoDoErro(e), 'perigo'));

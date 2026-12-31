@@ -21,7 +21,7 @@ import java.util.UUID;
  * aparelho é o único autor), como o {@code MobilidadeRegistroUpsert}. Nada aqui entra em log: o comentário e o nome do treino
  * são sensíveis.</p>
  *
- * <p>Também conta, só para leitura, as mídias {@code OK} de cada sessão ({@code sessao_midia}, V199), filtrando consultoria e
+ * <p>Também conta, só para leitura, as mídias {@code OK} não apagadas de cada sessão ({@code sessao_midia}, V199), filtrando consultoria e
  * aluno; a entidade e as rotas da mídia são do pacote {@code fotos}.</p>
  *
  * <p>Não público: só o pacote {@code sessoesconcluidas} usa.</p>
@@ -151,7 +151,7 @@ class SessaoConcluidaUpsert {
             return mapa;
         }
         jdbc.query("select sessao_concluida_id, count(*) from sessao_midia where consultoria_id = ? and aluno_id = any(?) "
-                        + "and situacao = 'OK' and sessao_concluida_id = any(?) group by sessao_concluida_id",
+                        + "and situacao = 'OK' and apagada_em is null and sessao_concluida_id = any(?) group by sessao_concluida_id",
                 ps -> {
                     ps.setObject(1, consultoriaId);
                     ps.setArray(2, ps.getConnection().createArrayOf("uuid", alunoIds.toArray()));
@@ -167,7 +167,7 @@ class SessaoConcluidaUpsert {
     Map<UUID, SessaoConcluidaDtos.Capa> capas(UUID consultoriaId, UUID alunoId, Collection<UUID> sessaoIds) {
         Map<UUID, SessaoConcluidaDtos.Capa> mapa = new HashMap<>();
         jdbc.query("select distinct on (sessao_concluida_id) sessao_concluida_id, id, tipo from sessao_midia "
-                        + "where consultoria_id = ? and aluno_id = ? and situacao = 'OK' and sessao_concluida_id = any(?) "
+                        + "where consultoria_id = ? and aluno_id = ? and situacao = 'OK' and apagada_em is null and sessao_concluida_id = any(?) "
                         + "order by sessao_concluida_id, tipo <> 'FOTO', ordem, criado_em",
                 ps -> {
                     ps.setObject(1, consultoriaId);
