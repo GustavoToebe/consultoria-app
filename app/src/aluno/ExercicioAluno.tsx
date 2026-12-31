@@ -252,7 +252,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       aparelho: id ? { exercicioId: id, data: p.data } : null,
     };
   };
-  // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; nas etapas
+  // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; em placas
   // e na prévia o pedido vai em texto.
   const semPontos = p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma';
   // A máquina da última vez, com o nome de agora; sem nenhuma, a primeira do exercício.
@@ -266,7 +266,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const pelaCarga = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
     ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
   });
-  const porPonto = e.series.map((s, i) => (semPontos || etapasDaSerie(s) || !perfilDaSerie(e, s)?.divisao?.length ? null : pesoPorPontoDaSerie({
+  const porPonto = e.series.map((s, i) => (semPontos || !perfilDaSerie(e, s)?.divisao?.length ? null : pesoPorPontoDaSerie({
     exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia,
     cargaDeHoje: temCargaManual ? (baseNaCaixa ?? base) : null, sugestaoKg: pelaCarga[i]!.sugestao, maquina: maquinaDosPontos(i),
   })));
@@ -423,7 +423,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         data={p.data}
         semCarga={semCarga || cargaIlegivel(c.serie)}
         cargaIlegivel={cargaIlegivel(c.serie)}
-        pedido={pedidoParaOAluno(perfilDaSerie(e, c.serie))}
+        perfil={perfilDaSerie(e, c.serie)}
+        pontos={porPonto[i] ? { ...cargaEAjustesDaSerie(i), porPonto: porPonto[i], exercicio: e.nome } : null}
         metodologia={p.config.metodologia}
         tipoTrabalho={p.config.tipoTrabalho}
         arredondamentoKg={p.config.arredondamentoKg}

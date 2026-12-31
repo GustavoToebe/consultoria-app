@@ -2,12 +2,13 @@ import { Pencil, RotateCcw, Timer } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
-import type { Configuracao, EtapaRegistrada } from '../api/tipos';
+import type { Configuracao, EtapaRegistrada, PerfilPrescrito } from '../api/tipos';
 import { textoPausaComTimer } from '../dominio/agrupamento';
+import { lerMontagem, totalDaMontagem } from '../dominio/aparelho';
 import { modoComReferenciaExterna, sugestaoSobreReferencia, textoDaOrigem, type SerieCalculada } from '../dominio/cargas';
 import { rotuloDescanso } from '../dominio/descanso';
 import {
-  aplicarAcao, baseDaProximaAcao, etapasDaSerie, faltaParaConcluir, feitoAteAgora, origemDaPausa, pausaDaAcao, proximaPendente, rotuloMasculino, sugestaoDaEtapa, textoDaCargaDaEtapa,
+  aplicarAcao, avisoDoPesoPorPonto, baseDaProximaAcao, etapasDaSerie, faltaParaConcluir, feitoAteAgora, origemDaPausa, pausaDaAcao, proximaPendente, rotuloMasculino, sugestaoDaEtapa, textoDaCargaDaEtapa,
   seloDaSerieComEtapas, textoDaReferenciaCongelada, todasComSituacao, type AcaoNaEtapa, type EtapaPrevista, type UltimoLocalDeEtapas,
 } from '../dominio/etapas';
 import { textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
@@ -16,7 +17,9 @@ import { lerCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra } from 
 import { TEXTO_CARGA_ILEGIVEL } from '../dominio/modoDeCarga';
 import { nomeDaSerieDeTrabalho } from '../dominio/metodologia';
 import { aplicarEscolhaDoPainel, type EscolhaDoPainel } from '../dominio/painelDoCheck';
-import { decidirCheckDaEtapa, dicaDaEtapa, extraJaDado, gravacaoDasDigitadas, pesoDoCampo, pesoJaDado, primeiroCheckFeito } from '../dominio/pesoDasEtapas';
+import { decidirCheckDaEtapa, dicaDaEtapa, gravacaoDasDigitadas, pesoDaEtapa, pesoDoCampo, primeiroCheckFeito } from '../dominio/pesoDasEtapas';
+import { pedidoParaOAluno } from '../dominio/perfilDeResistencia';
+import { cabeNosPontos, type PesoPorPonto, type SugestaoPorPonto } from '../dominio/pesoPorPonto';
 import { erroDeLimite, textoDaSituacao } from '../dominio/preenchidas';
 import type { EtapaDigitada, MudancaDoRascunho, ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import { estruturaDaSerie } from '../dominio/resumoDaSerie';
@@ -25,6 +28,7 @@ import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente }
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
 import { useMarcadoAgora } from './useMarcadoAgora';
+import { AparelhoDaSerie, type CargaEAjustesDoExercicio } from './AparelhoDaSerie';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { BotaoMarcar } from '../ui/BotaoMarcar';
@@ -52,8 +56,10 @@ interface Props {
   semCarga: boolean;
   /** A forma de carga da série é mais nova que o app: mostra o texto "atualize o app" no lugar da carga. */
   cargaIlegivel?: boolean;
-  /** O perfil de resistência pedido, em texto (`pedidoParaOAluno`): nas etapas não há peso por ponto. */
-  pedido?: readonly string[];
+  /** O perfil de resistência pedido para esta série. */
+  perfil?: PerfilPrescrito | null;
+  /** O peso dividido entre os pontos da máquina, montado uma vez para todas as etapas; nulo = só o pedido em texto. */
+  pontos?: (CargaEAjustesDoExercicio & { porPonto: PesoPorPonto; exercicio: string }) | null;
   metodologia?: Configuracao;
   /** Nome da série de trabalho da configuração ("WS") e as séries do exercício: só para a frase de onde saiu a carga. */
   tipoTrabalho?: string;
@@ -96,7 +102,9 @@ interface Props {
  * marcação de uma etapa que não é a última e acaba ao desfazer essa etapa (só a pausa dela). Editar, recarregar ou
  * sincronizar não a reinicia. O digitado sem o ✓ da etapa fica no rascunho e vira etapa feita ao trocar de série ou sair
  * ("digitou, salvou", `dominio/pesoDasEtapas.gravacaoDasDigitadas`), sem iniciar a pausa. O peso de cada etapa nasce vazio com a sugestão ao lado (D17, `dominio/pesoDasEtapas`). Em máquina,
- * cada etapa pode levar a própria carga extra (`CargaExtraDaSerie`), e a seguinte repete a montagem da anterior.
+ * cada etapa pode levar a própria carga extra (`CargaExtraDaSerie`), e a seguinte repete a montagem da anterior. Na máquina de três
+ * pontos (`pontos`) o peso de cada ponto é montado uma vez, em cima das etapas, e cada etapa sem carga própria nasce com o total
+ * (`dominio/pesoDasEtapas.pesoDaEtapa`); aí não há carga extra por etapa.
  */
 export function CartaoSerieComEtapas(p: Props) {
   const { cores, preferencias } = useTema();
@@ -146,6 +154,17 @@ export function CartaoSerieComEtapas(p: Props) {
   const nomeDoGrupo = cluster ? `Blocos do Cluster, série ${p.numero}` : `Etapas do Rest-pause, série ${p.numero}`;
 
   const digitadas = p.rascunho?.etapas ?? [];
+  const montagem = lerMontagem(registro?.montagem);
+  const montado = montagem ? totalDaMontagem(montagem) : null;
+  // Etapa com carga extra e montagem fora dos pontos do treinador seguem como foram lançadas, com o pedido em texto.
+  const comExtra = etapas.some((e) => e.cargaExtra) || digitadas.some((d) => d.cargaExtra);
+  const pontos = p.pontos && !p.semCarga && !comExtra && (!montagem || cabeNosPontos(montagem, p.pontos.porPonto.divisao)) ? p.pontos : null;
+  const seguemASerie = previstas.filter((x) => !x.carga).map((x) => x.posicao);
+  const pesoFeito = montado ?? etapas.filter((e) => e.situacao === 'FEITA' && seguemASerie.includes(e.posicao) && e.carga != null).at(-1)?.carga ?? null;
+  const aviso = pontos && avisoDoPesoPorPonto(montagem, [
+    ...etapas.filter((e) => e.situacao === 'FEITA').map((e) => e.carga),
+    ...digitadas.filter((d) => !etapas.some((e) => e.posicao === d.posicao)).map((d) => d.carga),
+  ], cluster, unidade);
   /** Guarda o digitado com o registro que ele forma por cima de `base` (o de agora ou o que esta ação acabou de montar). */
   const guardar = (etapasDigitadas: EtapaDigitada[], base: Parameters<typeof gravacaoDasDigitadas>[0]['registro']) => {
     const gravacao = gravacaoDasDigitadas({ registro: base, digitadas: etapasDigitadas, previstas, semCarga: p.semCarga, referencia: p.calculada.referencia });
@@ -172,6 +191,7 @@ export function CartaoSerieComEtapas(p: Props) {
       etapas: gravacao.etapas,
       referenciaCarga: gravacao.referenciaCarga,
       referenciaOrigem: gravacao.referenciaOrigem,
+      montagem: gravacao.montagem,
     });
     // Gravar a série apaga o rascunho dela: o digitado das outras etapas volta, por cima do registro novo.
     const resto = digitadas.filter((d) => !('posicao' in acao) || d.posicao !== acao.posicao);
@@ -207,19 +227,31 @@ export function CartaoSerieComEtapas(p: Props) {
       <AlvoDoFoco ref={alvoDoFoco} rotulo={`Série ${p.numero} aberta`} />
       <CabecalhoDaSerie numero={p.numero} tipo={selos.tipo} tecnica={selos.tecnica} registro={seloDaSerieComEtapas(feita, etapas, quantas)} agora={agora} />
       <MetaDaSerie texto={estruturaDaSerie(s, p.metodologia)} />
-      {p.pedido?.map((t) => <Texto key={t} numerico>{t}</Texto>)}
+      {pedidoParaOAluno(p.perfil, !!pontos).map((t) => <Texto key={t} numerico>{t}</Texto>)}
       <RecadoDoTreinador texto={s.alvoExtra} />
       {p.cargaIlegivel ? <Texto numerico>{TEXTO_CARGA_ILEGIVEL}</Texto> : null}
       {p.anterior != null ? <LinhaDoUltimoRegistro texto={p.anterior} numero={p.numero} /> : null}
       {!p.semCarga && referenciaCongelada ? <Texto numerico>{referenciaCongelada}</Texto> : null}
       {semDetalhe ? <Texto numerico variante="pequeno">Registro sem detalhe por {cluster ? 'bloco' : 'etapa'}: {registro!.repeticoes ?? '—'} reps{registro!.carga != null ? ` · ${textoDaCarga(registro!.carga, unidade)}` : ''}.</Texto> : null}
       <RotuloDeHoje />
+      {pontos ? (
+        <AparelhoDaSerie numero={p.numero} exercicio={pontos.exercicio} modalidade={p.modalidade} tipo={pontos.tipo} anterior={pontos.anterior} aparelho={pontos.aparelho}
+          montagem={montagem} passoKg={p.arredondamentoKg} porPonto={pontos.porPonto}
+          carga={{
+            podeExtra: false, valor: pesoFeito ?? sugestaoDaSerie, digitada: pesoFeito != null, pesoDaPlacaKg: null, extra: null,
+            fixaKg: s.carga?.modo === 'CARGA_FIXA' ? s.carga.valorKg ?? null : null,
+          }}
+          aoMudar={(m) => agir({ tipo: 'MONTAR', montagem: m.montagem, seguemASerie })} />
+      ) : null}
+      {aviso ? <Texto numerico variante="pequeno">{aviso}</Texto> : null}
 
       <View role="group" aria-label={nomeDoGrupo} style={[estilos.etapas, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
         {previstas.map((prevista, i) => {
           const anteriorFeita = i > 0 && etapas.some((e) => e.posicao === previstas[i - 1].posicao && e.situacao === 'FEITA');
           const daVez = atual === prevista.posicao && !feita;
           const cargaPrevista = p.semCarga ? null : textoDaCargaDaEtapa(prevista.carga, ws);
+          const daSerie = pesoDaEtapa(prevista.posicao, previstas, etapas, montagem);
+          const sugerida = !prevista.carga ? pontos?.porPonto.sugestao : null;
           return (
             <View key={prevista.posicao}>
               {i > 0 && temPausa ? (
@@ -239,10 +271,12 @@ export function CartaoSerieComEtapas(p: Props) {
                 // A sugestão fica na etapa da vez (com a origem) e nas de carga própria, que têm outra conta (D17).
                 mostrarDica={daVez || cargaPrevista !== null}
                 origem={daVez && !cargaPrevista ? origem : null}
-                pesoDaSerie={pesoJaDado(prevista.posicao, previstas, etapas)}
-                extraDaSerie={extraJaDado(prevista.posicao, previstas, etapas)}
+                pesoDaSerie={daSerie.carga}
+                extraDaSerie={daSerie.cargaExtra}
+                // "Sim" na sugestão que é a soma dos pontos leva a divisão junto, na máquina e nos ajustes que a série já tiver.
+                divisao={sugerida && { ...sugerida, montagem: { ...sugerida.montagem, ...montagem, esquerdo: sugerida.montagem.esquerdo, direito: sugerida.montagem.direito } }}
                 extraAnterior={lerCargaExtra(p.etapasAnteriores?.find((e) => e.posicao === prevista.posicao)?.cargaExtra)}
-                modalidade={p.modalidade} passoKg={p.arredondamentoKg} serieConcluida={feita}
+                modalidade={pontos ? null : p.modalidade} passoKg={p.arredondamentoKg} serieConcluida={feita}
                 painelJaUsado={primeiroCheckFeito(prevista.posicao, previstas, etapas)} />
             </View>
           );
@@ -268,7 +302,7 @@ export function CartaoSerieComEtapas(p: Props) {
   );
 }
 
-function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, passoKg, serieConcluida, painelJaUsado }: {
+function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar, atual, comDivisao, sugestao, cargaPrevista, semCarga, agir, mostrarDica, origem, pesoDaSerie, extraDaSerie, extraAnterior, modalidade, passoKg, serieConcluida, painelJaUsado, divisao }: {
   prevista: EtapaPrevista;
   numeroDaSerie: number;
   registrada: EtapaRegistrada | undefined;
@@ -300,6 +334,8 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
   serieConcluida: boolean;
   /** O painel "Fez com X kg?" já teve a vez dele nesta série (D17: uma vez por série; `primeiroCheckFeito`). */
   painelJaUsado: boolean;
+  /** A divisão por ponto sugerida para a série, se esta etapa segue a carga dela. */
+  divisao: SugestaoPorPonto | null | undefined;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -385,7 +421,7 @@ function LinhaDaEtapa({ prevista, numeroDaSerie, registrada, digitada, aoDigitar
     if (painel === null) return;
     const r = aplicarEscolhaDoPainel(escolha, painel, reps);
     setPainel(null);
-    if (r.gravar) agir({ tipo: 'FEITA', posicao, repeticoes: r.gravar.repeticoes, carga: r.gravar.carga });
+    if (r.gravar) agir({ tipo: 'FEITA', posicao, repeticoes: r.gravar.repeticoes, carga: r.gravar.carga, ...(divisao && r.gravar.carga === divisao.totalKg && { montagem: divisao.montagem }) });
     else campoDoPeso.current?.focus();
   };
 

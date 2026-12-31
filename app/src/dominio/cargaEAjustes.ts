@@ -3,7 +3,7 @@
  * conta, os rótulos, o "Da última vez" e a primeira máquina. O formato gravado é o de `aparelho` e `unidadeDeCarga`.
  */
 import {
-  AJUSTES_MAXIMO, aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
+  AJUSTES_MAXIMO, aparelhosDoExercicio, ANILHAS_POR_SUPORTE_MAXIMO, comAnilha, copiarLado, lerMontagem, montagemUsada, montagemDoFormulario, PREFIXO_DA_PRIMEIRA_MAQUINA,
   semAparelho, semPosicao, subtotalDoLado, temAnilhas, textoDoAjuste, textoDoPerfil, textoDosLados, totalDaMontagem,
   type AjusteDoAparelho, type Aparelho, type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from './aparelho';
@@ -304,7 +304,8 @@ interface SerieRegistrada { carga: number | null; etapas?: unknown; cargaExtra?:
  * O registro que o cartão da série repete, inteiro de UMA fonte: a série anterior de hoje (concluída, com a mesma prescrição e
  * com montagem ou carga extra: o peso simples já tem o "Repetir") ou a mesma série da última vez. Sem montagem em nenhuma, só a
  * máquina e os ajustes da anterior de hoje ou da última guardada no aparelho: as anilhas delas podem ser as do aquecimento.
- * Máquina arquivada não é sugerida; a carga do registro continua valendo sem ela.
+ * Máquina arquivada não é sugerida; a carga do registro continua valendo sem ela. A série com etapas só conta quando tem o peso
+ * por ponto montado, e a carga dela é o total montado (a comum fica vazia se o aluno mudou uma etapa).
  */
 export function registroParaRepetir({ hoje, mesmaPrescricao, ultima, guardada, aparelhos }: {
   hoje: SerieRegistrada | null | undefined;
@@ -316,10 +317,12 @@ export function registroParaRepetir({ hoje, mesmaPrescricao, ultima, guardada, a
   aparelhos: readonly Aparelho[];
 }): (Pick<CargaDaSerie, 'montagem' | 'cargaExtra' | 'carga'> & { deHoje: boolean }) | null {
   const ler = (r: SerieRegistrada | null | undefined, deHoje: boolean) => {
-    if (!r || r.etapas) return null;
-    const montagem = lerMontagem(r.montagem);
+    if (!r) return null;
+    const montagem = montagemUsada(lerMontagem(r.montagem), r.etapas);
+    if (r.etapas && !(montagem && temAnilhas(montagem))) return null;
     const arquivada = aparelhos.some((a) => a.arquivado && a.id === montagem?.aparelhoId);
-    return { montagem: arquivada ? null : semPosicao(montagem), cargaExtra: lerCargaExtra(r.cargaExtra), carga: r.carga, deHoje };
+    const carga = r.etapas ? totalDaMontagem(montagem!) : r.carga;
+    return { montagem: arquivada ? null : semPosicao(montagem), cargaExtra: r.etapas ? null : lerCargaExtra(r.cargaExtra), carga, deHoje };
   };
   const [daAnterior, daUltima] = [ler(hoje, true), ler(ultima, false)];
   const montado = [hoje?.concluida && mesmaPrescricao ? daAnterior : null, daUltima].find((r) => r && (r.montagem || r.cargaExtra));
