@@ -1252,6 +1252,13 @@ export const configuracaoPublica = (semCache = false) =>
     },
   );
 
+/** Chamada leve só para saber se a API responde: sem sessão e sem repetir. Quem decide é `aoResponderApi`, não o resultado. */
+export const conferirConexao = () =>
+  requisicao<unknown>("/actuator/health", { semRenovar: true, semCache: true, limiteMs: 8000 }).then(
+    () => undefined,
+    () => undefined,
+  );
+
 // ---- Convite (público) ----
 
 /** O código vai só no corpo (no caminho ficaria em log de acesso e no histórico). */
