@@ -8,6 +8,7 @@ publico: treinador
 area: Alunos
 para: []
 status: publicado
+prs: [631]
 resumo: "No app do aluno, o resumo do treino concluído ganhou Apagar em cada foto e no vídeo enviados. Depois disso o arquivo deixa de aparecer no seu Ver treino."
 ---
 - **Só o aluno apaga:** o que ele apagar sai do treino e não dá para recuperar.

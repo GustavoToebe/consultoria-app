@@ -17,7 +17,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No app do aluno, o resumo do treino concluído ganhou Apagar em cada foto e no vídeo enviados. Depois disso o arquivo deixa de aparecer no seu Ver treino.",
     "corpo": "- **Só o aluno apaga:** o que ele apagar sai do treino e não dá para recuperar.\n- **Com o treino aberto:** se ele apagar enquanto você olha, no lugar aparece um aviso de que não está mais disponível.",
-    "prs": []
+    "prs": [
+      631
+    ]
   },
   {
     "id": "nov-2026-12-dia-da-dieta",
@@ -51,7 +53,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No app do aluno, o que você escreve aparece no quadro Do seu treinador, em letra maior, sem ficar escondido. Na dieta, as trocas de alimento abrem numa lista com a quantidade de cada opção.",
     "corpo": "- **Suas observações** (alimento, refeição, dieta, suplemento, exercício, série, treino e mobilidade) ganham um quadro próprio.\n- **Observação do exercício:** fica na tela, antes das séries; antes só aparecia ao tocar em Guia.\n- **Substituições:** o botão \"Pode trocar por 3 opções\" mostra uma opção por linha, com o nome e a quantidade em destaque.",
-    "prs": []
+    "prs": [
+      631
+    ]
   },
   {
     "id": "nov-2026-12-agenda-google-ida-e-volta",
