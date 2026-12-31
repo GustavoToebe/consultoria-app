@@ -773,6 +773,10 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   mesma peça do "Ajustar foto" do envio do aluno. As cores dentro da prévia são as do arquivo, não as do tema. No Stories sem moldura, o que sobra em cima e embaixo leva a primeira foto desfocada e escurecida (28/12). O Status abaixo é da folha anterior (`FolhaGerar`, retirada), salvo a última nota.
 - **Responsivo:** no PC, prévia e configurações podem ficar lado a lado quando a prévia é alta (Stories); no celular, em
   coluna, com a prévia limitada à altura da janela.
+- **Imagem do aluno (31/12; `aluno/cartao/CompartilharComEstilo`):** ordem Estilo (miniaturas que correm para o lado, `FaixaDeEstilos`) · Fundo · O que
+  mostrar · Formato · foto (nos seis com arte, só com "Minha foto" já na imagem) · ações. As cores, fontes e texturas dos seis estilos valem só dentro da imagem exportada, nunca na tela em volta.
+  Com foto, texto e emblema ficam embaixo ou na moldura: o emblema nunca vai no centro da foto. Letra que o estilo não consegue
+  escrever numa linha encolhe ou quebra (`dominio/letreiro`), nunca é cortada.
 - **Conferência visual:** a prévia não corta nem estica; o botão de exportar está visível sem rolar; configurações e
   botão compartilham o mesmo alinhamento; a prévia do Feed e a do Stories mostram a proporção certa.
 - **Status:** **Verificado** na comparação de fotos (`fotos/FolhaGerar` em `CartaoFotos.tsx` e `fotos/PreviaDaImagem.tsx`;

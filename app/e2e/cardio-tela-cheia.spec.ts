@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoMobilidadeApi, RegistroCardio, RegistroEnvio, Sessao, VersaoDetalhe } from '../src/api/tipos';
 import { fixarHoje, sessaoComCardio, sessaoDeAlunoComTreino, sessaoFalsa, SESSOES_COM_DIAS } from './aluno';
 import { ALUNO, json, simularApi, type RespostasApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 
 /**
  * Cardio do aluno em tela cheia (docs/planos/cardio-tela-cheia.md): a casa, a escolha com meta, o cronômetro que sobrevive a sair,
@@ -315,7 +316,7 @@ test('o descanso do treino e o cronômetro do cardio não apagam um ao outro', a
   await expect(page.getByRole('dialog', { name: 'Iniciar descanso' })).toHaveCount(0);
   expect(await guardado()).toBe(antes);
   // Fechar a folha volta no histórico depois; abrir outra página antes disso aborta o goto.
-  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+  await historicoAssentado(page);
   await page.goto('/aluno/cardio');
   await expect(botao(page, 'Continuar cardio: Cardio')).toBeVisible();
 });

@@ -493,7 +493,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     const api = await abrir(page, { tema, comFoto: true, listrada: true, compartilha: true });
     await expect(page.getByRole('tab')).toHaveCount(5);
-    // As abas aparecem com a tela ainda se medindo (prévia e "Layout"): um toque no meio do rearranjo se perde.
+    // As abas aparecem com a tela ainda se medindo (prévia e "O que mostrar"): um toque no meio do rearranjo se perde.
     const comFoto = page.getByRole('tab', { name: /: Com foto$/ });
     await expect(async () => {
       await comFoto.click();
@@ -540,7 +540,7 @@ test.describe('celular: grades de botões (21/12)', () => {
     test(`foto e compartilhar em colunas iguais, Stories largo e sem rolagem horizontal (${largura} px)`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 844 });
       const api = await abrir(page, { compartilha: true });
-      // Ordem: prévia → Layout → Formato → foto → Stories → grade → privacidade.
+      // Ordem: prévia → O que mostrar → Formato → foto → Stories → grade → privacidade.
       const y = async (nome: string) => (await caixaDe(page, nome)).y;
       // A prévia nasce com 300 e encolhe ao medir a tela, empurrando o resto: repete a medida.
       await expect(async () => {
