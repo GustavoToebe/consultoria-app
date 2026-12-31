@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Emblema } from '../src/api/gamificacaoTipos';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, RESUMO_SEM_TREINO, sessao, simularApi, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 import { abrirTreinoConcluido, ehJpeg, novaPublicacao, publicarNaComunidade } from './publicar-cartao-falso';
 
 /**
@@ -67,6 +68,8 @@ async function baixar(page: Page) {
   // O aviso da imagem anterior cobre o pé da prévia.
   await expect(page.getByText(/^Imagem (salva|baixada)/)).toHaveCount(0);
   await imagem(page).scrollIntoViewIfNeeded();
+  // No PC a prévia muda de lugar depois da primeira medida: a foto dela só vale parada.
+  await caixaParada(imagem(page));
   const previa = await imagem(page).screenshot();
   const baixando = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar imagem' }).click();

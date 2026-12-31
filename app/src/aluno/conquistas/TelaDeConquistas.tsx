@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { CircleHelp, Gem } from 'lucide-react-native';
+import { CircleHelp, Gem, Palette } from 'lucide-react-native';
 import { useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
@@ -25,6 +25,7 @@ import { TelaDoAluno } from '../TelaDoAluno';
 import { ComoFunciona } from './ComoFunciona';
 import { EmblemasDoAluno } from './EmblemasDoAluno';
 import { ExtratoDeXp } from './ExtratoDeXp';
+import { estilosLiberados, FolhaDoEstiloDoElo } from './FolhaDoEstiloDoElo';
 import { ComemoracaoDaPatente, ComemoracaoDoFimDeTemporada } from './patente/ComemoracaoDaPatente';
 import { SubiuDeDivisao } from './patente/SubiuDeDivisao';
 import { useComemoracaoDaPatente } from './patente/useComemoracaoDaPatente';
@@ -45,6 +46,7 @@ export function TelaDeConquistas() {
   const [escolhida, setAba] = useState<Aba>(params.aba === 'ranking' ? 'ranking' : 'emblemas');
   const [explicando, setExplicando] = useState(false);
   const [vendoElos, setVendoElos] = useState(false);
+  const [mudandoEstilo, setMudandoEstilo] = useState(false);
   const [perfilAberto, setPerfilAberto] = useState<string | null>(null);
   const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
   const dados = resumo.dados;
@@ -70,6 +72,7 @@ export function TelaDeConquistas() {
     const acoes = (
       <LinhaDeAcoes>
         <Botao tipo="fantasma" Icone={Gem} rotulo="Ver elos" aoTocar={() => setVendoElos(true)} />
+        {estilosLiberados(dados).length > 1 ? <Botao tipo="fantasma" Icone={Palette} rotulo="Estilo do elo" aoTocar={() => setMudandoEstilo(true)} /> : null}
         <Botao tipo="fantasma" Icone={CircleHelp} rotulo="Como funciona" aoTocar={() => setExplicando(true)} />
       </LinhaDeAcoes>
     );
@@ -81,17 +84,19 @@ export function TelaDeConquistas() {
             : <PainelDaPatente resumo={dados} tamanho={dados.temporada ? 96 : 64} aoTocarNoSimbolo={() => setRevendo(true)} />}
           {largo ? null : acoes}
         </Cartao>
-        {dados.temporada ? <SuasTemporadas atual={dados.temporada} /> : null}
+        {dados.temporada ? <SuasTemporadas atual={dados.temporada} estilo={dados.estiloDoElo} /> : null}
         <ComoFunciona aberta={explicando} aoFechar={() => setExplicando(false)} />
         <FolhaDosElos aberta={vendoElos} aoFechar={() => setVendoElos(false)} />
+        <FolhaDoEstiloDoElo aberta={mudandoEstilo} resumo={dados} online={online} aoFechar={() => setMudandoEstilo(false)} aoRecusar={resumo.recarregar}
+          aoSalvar={(estiloDoElo) => resumo.definir({ ...dados, estiloDoElo })} />
         <Abas abas={abas} ativa={aba} aoMudar={setAba}>
           {aba === 'emblemas' ? <EmblemasDoAluno avisar={dados.avisarEmblemas} novas={comemoracao.novidades} modo={dados.modo} />
-            : aba === 'extrato' ? <ExtratoDeXp modo={dados.modo} /> : <RankingDeXp aoAbrirPerfil={setPerfilAberto} />}
+            : aba === 'extrato' ? <ExtratoDeXp modo={dados.modo} /> : <RankingDeXp aoAbrirPerfil={setPerfilAberto} estilo={dados.estiloDoElo} />}
         </Abas>
         <FolhaPerfilDoColega autorId={perfilAberto} online={online} aoFechar={() => setPerfilAberto(null)} />
         <ComemoracaoDoFimDeTemporada {...comemoracao.fimDeTemporada} />
         <ComemoracaoDaPatente subida={comemoracao.telaCheia} aoMostrar={comemoracao.aoMostrar} aoFechar={comemoracao.fechar} />
-        <ComemoracaoDaPatente subida={revendo ? { de: degrauAnterior(dados.patente), para: dados.patente, seguinte: dados.seguinte, xp: dados.xp } : null}
+        <ComemoracaoDaPatente subida={revendo ? { de: degrauAnterior(dados.patente), para: dados.patente, seguinte: dados.seguinte, xp: dados.xp, estilo: dados.estiloDoElo } : null}
           aoFechar={() => setRevendo(false)} />
       </>
     );

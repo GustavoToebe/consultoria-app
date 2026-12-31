@@ -1,6 +1,6 @@
 import { forwardRef, type Ref } from 'react';
 import { View } from 'react-native';
-import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, G, Image as SvgImagem, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { textoQueCabe } from '../../../dominio/cartaoDoTreino';
 import { textosDoCartaoDaPatente } from '../../../dominio/comemoracaoDaPatente';
@@ -14,10 +14,13 @@ import { coluna, consultoriaNoCartao, LARGURA, MARGEM, rodapeOvertraining, texto
 /** `id` de quem envolve o cartão: na web a imagem sai do `<svg>` dentro dele. */
 export const ID_DO_CARTAO_DA_PATENTE = 'cartao-da-patente';
 const ALTURA = 640;
+const LADO_DA_ARTE = 304;
 const CENTRO = { x: LARGURA / 2, y: 268 };
 
 export interface DadosDoCartaoDaPatente {
   patente: PatenteDoAluno;
+  /** A arte do estilo do aluno, pronta para a exportação; sem ela, o elo sai no Lapidado. */
+  imagem?: number | string;
   primeiroNome: string;
   nomeDaConsultoria: string;
   corPrimaria: string | null;
@@ -58,7 +61,9 @@ export const CartaoDaPatenteNova = forwardRef(function CartaoDaPatenteNova({ dad
         <G transform={`translate(${CENTRO.x} ${CENTRO.y})`}>
           <Rect x={-CENTRO.x} y={-CENTRO.y} width={LARGURA} height={ALTURA} fill={`url(#${id}halo)`} />
           <Path d={raiosDeLuz(codigo, 330)} fill={`url(#${id}raios)`} />
-          <G transform="scale(1.45)"><DesenhoComEnfeites patente={patente} tons={tonsDaPatente(codigo, 'ESCURO')} /></G>
+          {dados.imagem
+            ? <SvgImagem x={-LADO_DA_ARTE / 2} y={-LADO_DA_ARTE / 2} width={LADO_DA_ARTE} height={LADO_DA_ARTE} href={dados.imagem} />
+            : <G transform="scale(1.45)"><DesenhoComEnfeites patente={patente} tons={tonsDaPatente(codigo, 'ESCURO')} /></G>}
         </G>
         {consultoriaNoCartao({ nome: dados.nomeDaConsultoria, logo: dados.logo, corPrimaria: dados.corPrimaria, cor: ESCURO.texto, grande: true }).desenhar(MARGEM)}
         {textos.desenhar(430)}

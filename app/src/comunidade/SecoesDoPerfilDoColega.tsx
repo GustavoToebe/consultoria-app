@@ -48,7 +48,7 @@ export function NumerosDoPerfil({ perfil }: { perfil: Parameters<typeof numerosD
 }
 
 /** O elo final de cada temporada que passou, da mais nova para a mais antiga, sem XP. Sem nenhuma, o bloco não aparece. */
-export function RanksDasTemporadas({ temporadas }: { temporadas: NonNullable<PerfilDaComunidade['temporadas']> }) {
+export function RanksDasTemporadas({ temporadas, estilo }: { temporadas: NonNullable<PerfilDaComunidade['temporadas']>; estilo: PerfilDaComunidade['estiloDoElo'] }) {
   const { cores } = useTema();
   if (!temporadas.length) return null;
   return (
@@ -56,7 +56,7 @@ export function RanksDasTemporadas({ temporadas }: { temporadas: NonNullable<Per
       <View style={estilos.grade}>
         {temporadas.map((t) => (
           <View key={t.codigo} accessible style={[estilos.temporada, { backgroundColor: cores.superficie2 }]}>
-            <Patente patente={t.rank} tamanho={40} />
+            <Patente patente={t.rank} estilo={estilo} tamanho={40} />
             <View style={estilos.encolher}>
               <Texto style={estilos.forte}>{nomeDaPatente(t.rank)}</Texto>
               <Texto variante="pequeno">{t.nome}</Texto>

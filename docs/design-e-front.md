@@ -1397,6 +1397,9 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
   ao lado. Em Conquistas a atual vem em destaque (símbolo de 96 px) e "Suas temporadas" logo abaixo, com blocos em até 4 colunas que
   dividem a linha toda. O fim da temporada usa a mesma cena da subida de patente, sem barra, em dois passos (rank final com os
   números; "Nova temporada" parada). Moldura do rank: dois anéis nas cores da patente e o símbolo embaixo, com o nome escrito.
+- **Estilo do elo (31/12; plano `docs/planos/compartilhar-estilos-e-elos-31-12.md`):** o Lapidado é desenho; os outros quatro são
+  imagem, maior que a caixa em `ui/Patente` (1,25×) porque o símbolo ocupa menos do quadro. A escolha do aluno é um `radiogroup` de cartões com o
+  próprio elo, seleção neutra com ✓ e "Salvar estilo"; as chaves do treinador são blocos iguais com o mesmo elo de exemplo.
 
 ### 4.22 Letra legível no app do aluno (Gustavo, 30/12/2026; plano `docs/planos/letra-legivel-no-app-do-aluno-30-12.md`)
 
