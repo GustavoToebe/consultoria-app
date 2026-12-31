@@ -11,6 +11,7 @@ import { Botao } from '../../ui/Botao';
 import { Folha } from '../../ui/Folha';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { doMesmoDono } from '../../api/dono';
 import { anexarFoto } from '../atualizacao/fotos/enviarFotoDoAparelho';
 import { FormularioDaColeta } from './FormularioDaColeta';
 
@@ -32,7 +33,7 @@ export function ColetaDoAluno() {
     <View style={[estilos.pedido, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie2 }]}>
       <View style={estilos.textos}>
         <Texto variante="subtitulo" nivel={3}>{pedida ? 'Nova avaliação pedida' : 'Avaliação enviada'}</Texto>
-        <Texto variante="suave">
+        <Texto>
           {pedida ? 'Seu treinador pediu medidas novas. Preencha quando puder.' : 'Aguardando a revisão do seu treinador.'}
         </Texto>
       </View>
@@ -43,9 +44,10 @@ export function ColetaDoAluno() {
             coleta={coleta}
             carregarFoto={baixarMinhaFotoDeAvaliacao}
             subirFoto={async (vista, foto) => {
+              const meu = doMesmoDono();
               const dados = new FormData();
               await anexarFoto(dados, foto);
-              return (await enviarFotoDaMinhaColeta(coleta.id, vista, dados)).id;
+              return (await meu(() => enviarFotoDaMinhaColeta(coleta.id, vista, dados))).id;
             }}
             removerFoto={(fotoId) => excluirFotoDaMinhaColeta(coleta.id, fotoId)}
             enviar={(envio) => enviarMinhaColeta(coleta.id, envio)}

@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Atualizacao, ConteudoQuestionario } from '../src/api/tipos';
+import { FEEDBACK_EM_POST_LIGADO } from '../src/dominio/feedbackEmPost';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, PASTA_ID, rotasDaRevisao } from './pontos-de-atencao-falsos';
 
@@ -51,6 +52,7 @@ async function capturar(page: Page, nome: string) {
 
 for (const largura of [390, 1280]) {
   test(`o que o aluno escreveu vira um post, com a autorização e sem ir para o servidor antes (${largura}px)`, async ({ page }) => {
+    test.skip(!FEEDBACK_EM_POST_LIGADO, 'Desligado até haver autorização registrada do aluno para o texto.');
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura);
     // Só nas respostas escritas: nem no peso, nem na curta de um campo comum, nem na que ficou vazia.
     await expect(page.getByRole('button', { name: /^Usar em um post/ })).toHaveCount(2);
@@ -93,6 +95,12 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+test('com a chave desligada, o botão não aparece para ninguém', async ({ page }) => {
+  test.skip(FEEDBACK_EM_POST_LIGADO);
+  await abrir(page, 1280);
+  await expect(page.getByRole('button', { name: /^Usar em um post/ })).toHaveCount(0);
+});
 
 test('quem não edita posts não vê o botão', async ({ page }) => {
   await abrir(page, 1280, [...PERMISSOES_TREINADOR.filter((p) => p !== 'POST_ALTERAR'), 'ATUALIZACAO_LER']);

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, type View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { tempoDaPublicacao } from '../dominio/publicacoesDoMural';
 import { DicaEscura, useDicaDePassar } from '../ui/Balao';
 import { Texto } from '../ui/Texto';
@@ -14,7 +15,8 @@ export function TempoDaPublicacao({ criadoEm }: { criadoEm: string }) {
   const ancora = useRef<View>(null);
   const dica = useDicaDePassar(web);
   const [completo, setCompleto] = useState(false);
-  const tempo = tempoDaPublicacao(criadoEm, new Date());
+  // Só o dia conta no texto relativo: o meio-dia de hoje em Brasília redesenha na virada, e não a cada minuto.
+  const tempo = tempoDaPublicacao(criadoEm, new Date(`${useHojeEmBrasilia()}T12:00:00-03:00`));
   if (!tempo.relativo) return null;
   return (
     <>

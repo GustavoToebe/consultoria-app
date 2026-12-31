@@ -23,6 +23,8 @@ pedido não veio anexada: a composição segue a descrição escrita.
 | B6b | Sair com o acesso travado | `PUT .../ranking/participacao` passa nas três travas só para `participa=false`. O app travado não oferece a saída (nenhuma tela nova) | Revisão de privacidade (28/12) |
 | B6c | Exportação LGPD | `participaDoRanking` é a mesma regra do resumo; `saiuDoRanking` à parte | Revisão de privacidade (28/12) |
 | B6d | Menor ou sem data com perfil aberto | Colega não recebe `semanasSeguidas`; `recordes` e `maisFortes` só das 10 maiores cargas. O dono vê tudo | Revisão de privacidade (28/12) |
+| B7 | Cores do Ferro e da Prata | Ferro `#776559` (luz `#AD9584`, claro `#DCCDC2`); Prata `#647687` (luz `#E4EEF7`, claro `#FFFFFF`). O resto não muda | Gustavo (29/12) |
+| B8 | Duas listas, já na pré-temporada | "Pré-temporada" (de 04/01/2027 em diante, "Temporada") e "Este mês", sem setas; o elo aparece nas duas. A primeira soma todo o XP até aqui (a conta do elo); a do mês ordena só pelo XP do mês, com "Conta só o XP de <mês>. O elo é o da pré-temporada." (depois, "da temporada"). O perfil usa a primeira. API e app. Substitui a linha do mês sem o elo | Gustavo (29/12, noite) |
 | B5c | Sem data de nascimento | O aluno preenche em Meus dados só quando está vazia; corrigir é com o treinador | Proposta, a confirmar (P1) |
 
 ## Onde o pedido não bate com o código
@@ -75,14 +77,14 @@ passa a ter o perfil visível aos colegas, além de entrar no ranking. A tela di
 | `PUT /aluno/gamificacao/ranking/participacao` | Mesmo corpo; não grava o visto. "Não quero aparecer" usa esta |
 | `GET /aluno/gamificacao/ranking` | cada posição + `autorId` (id de usuário) e `patente` `{codigo, nome, divisao}` (o elo atual, mesmo vendo mês passado); raiz + `impedimentoDoRanking` |
 | `GET /aluno/gamificacao/regras` | `patentes[].total` passa a vir para o aluno; `alunos` e `ranking.participantes` continuam nulos |
-| `GET /aluno/comunidade/perfis/{autorId}` | + `semanasSeguidas` (com gamificação ligada); + `ranking` `{periodo, xp, posicao}` (ausente fora das condições de B3a; `posicao` nula sem XP); + `maisFortes` `[{exercicio, carga}]` (até 3); `recordes` sem o corte de 10. Reservado para quem vê: nada disso |
+| `GET /aluno/comunidade/perfis/{autorId}` | + `semanasSeguidas` (com gamificação ligada); + `ranking` `{periodo, xp, posicao, preTemporada}` (ausente fora das condições de B3a; `posicao` nula sem XP); + `maisFortes` `[{exercicio, carga}]` (até 3); `recordes` sem o corte de 10. Reservado para quem vê: nada disso |
 | `GET`/`PUT /aluno/comunidade/perfil/recordes` (nova) | `GET`: `{escolhidos: [exercicioId], opcoes: [{exercicioId, nome, carga}]}`. `PUT`: `{exercicios: [exercicioId]}`, 0 a 3, vazio = automático; repetido, mais de 3 ou sem recorde = 422 `PERFIL_INVALIDO` no campo. Rota à parte para o `GET /perfil` (lido no topo da Comunidade) não passar a ler o histórico de séries |
 | `GET /alunos?semNascimento=true` | filtro novo (`ALUNO_LER`, mesmo escopo da lista) |
 | `GET /consultoria/gamificacao/regras` | + `semDataDeNascimento` (inteiro, alunos ativos no mesmo escopo da lista); nulo para o aluno |
 | `GET`/`PUT /aluno/meus-dados` (depende de P1) | resposta + `dataNascimento`; o `PUT` só grava se o cadastro está vazio (como o CPF), com a validação de `FaixaDeData.REGISTRO` |
 
 Detalhes:
-- Período do XP no perfil: o do ranking em vigor (temporada em `TEMPORADA`; mês corrente em `PERMANENTE`). Virada em 04/01/2027 pelo
+- Período do XP no perfil: sempre o da temporada ou da pré-temporada (B8). Virada em 04/01/2027 pelo
   `RelogioDaGamificacao`; o app continua sem calcular data.
 - "Mais fortes": os escolhidos que ainda têm recorde e existem na biblioteca, na ordem escolhida; o automático completa até 3 com as
   maiores cargas, sem repetir. Escolhido que sumiu não é erro. Sai da lista **completa** de `maioresCargas`. Regra pura em
@@ -253,6 +255,12 @@ não muda.
   histórico é de outra entrega: hoje a equipe só o vê na exportação de dados do aluno, sem o motivo.
 - Com o ranking desligado na consultoria ninguém vê o aviso: o colega recebe o perfil no formato de antes.
 - Contagens para o dono (só leitura, antes da V372): `handoff-relatorios/pendencias-28-12/contagem-ranking.sql`.
+
+- [ ] **B-10. Cores do Ferro e da Prata e "Este mês" sem elo** (executor, 29/12, branch `elos-e-ranking`; B7; a parte do elo foi
+  substituída pelo B-11): `tema/tokens.ts`, `aluno/conquistas/RankingDeXp`, `dominio/gamificacao`, Ajuda e `e2e/temporadas.spec.ts`.
+  — commit: —
+- [ ] **B-11. Elo nas duas listas, já na pré-temporada** (executor, 29/12, branch `ranking-pre-temporada`; B8): `api/gamificacao`,
+  `aluno/conquistas/RankingDeXp`, `dominio/{gamificacao, explicacaoDaGamificacao}`, Ajuda, `TemporadaIntegrationTest` e e2e. — commit: —
 
 ## Riscos
 - O B5 depende do texto legal publicado.

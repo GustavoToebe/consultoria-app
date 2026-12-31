@@ -20,8 +20,12 @@ public record DocumentoDoPost(Estilo estilo, FormatoDaArte formato, FonteDaArte 
         hashtags = hashtags == null ? List.of() : hashtags;
     }
 
-    /** {@code TEXTO} é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. */
-    public enum Estilo { IMPACTO, ELEGANTE, MODERNO, MINIMALISTA, TEXTO, MANCHETE }
+    /**
+     * {@code TEXTO} é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. No {@code NEON} o fundo é quase preto e o
+     * texto claro, sejam quais forem as cores do post: o destaque vira o brilho. {@code MANCHETE}: título grande, marca no alto
+     * e a seta para passar.
+     */
+    public enum Estilo { IMPACTO, ELEGANTE, MODERNO, NEON, MINIMALISTA, TEXTO, MANCHETE }
 
     public enum TipoDePagina { CAPA, TEXTO, LISTA, MITO_REALIDADE, COMPARACAO, FRASE, CHAMADA_FINAL, FEEDBACKS }
 

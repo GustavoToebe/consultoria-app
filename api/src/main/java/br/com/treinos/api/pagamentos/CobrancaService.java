@@ -220,6 +220,13 @@ public class CobrancaService {
                 CobrancaAutomatica.eh(l.cobranca(), automaticas))).toList();
     }
 
+    /** As cobranças entre as ids dadas, como as listas as montam; o extrato as junta às linhas da página. */
+    @Transactional(readOnly = true)
+    public List<CobrancaResponse> porIds(java.util.Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of()
+                : respostas(cobrancas.paraExportarPorIds(ids), LocalDate.now(Fuso.BRASILIA));
+    }
+
     /** Todas as cobranças de um aluno (a ficha), da competência mais nova para a mais antiga. */
     @Transactional(readOnly = true)
     public List<CobrancaResponse> doAluno(UUID alunoId) {
@@ -233,7 +240,8 @@ public class CobrancaService {
     public CobrancaResponse baixaManual(UUID id, BaixaManualRequest r, UUID usuarioId) {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         exigirDadosDaBaixa(r.data(), r.forma(), hoje);
-        baixaManual.baixar(id, r.data(), r.forma(), Buscas.opcional(r.observacao()), r.versao(), usuarioId);
+        baixaManual.baixar(id, r.data(), r.forma(), Buscas.opcional(r.observacao()), r.versao(), usuarioId,
+                r.contaId());
         return resposta(id, hoje);
     }
 

@@ -68,8 +68,19 @@ final class ArmazenamentoS3 implements ArmazenamentoDeFotos, AutoCloseable {
 
     @Override
     public void gravar(String chave, byte[] jpeg) {
-        s3.putObject(PutObjectRequest.builder().bucket(bucket).key(chave).contentType("image/jpeg")
-                .contentLength((long) jpeg.length).build(), RequestBody.fromBytes(jpeg));
+        gravar(chave, jpeg, "image/jpeg");
+    }
+
+    @Override
+    public void gravar(String chave, byte[] bytes, String contentType) {
+        s3.putObject(PutObjectRequest.builder().bucket(bucket).key(chave).contentType(contentType)
+                .contentLength((long) bytes.length).build(), RequestBody.fromBytes(bytes));
+    }
+
+    @Override
+    public LinkAssinado urlParaBaixar(String chave, String nome, Duration validade) {
+        return ler(GetObjectRequest.builder().bucket(bucket).key(chave)
+                .responseContentDisposition("attachment; filename=\"" + nome + "\"").build(), validade);
     }
 
     @Override
@@ -98,9 +109,13 @@ final class ArmazenamentoS3 implements ArmazenamentoDeFotos, AutoCloseable {
 
     @Override
     public LinkAssinado urlParaLer(String chave, Duration validade) {
+        return ler(GetObjectRequest.builder().bucket(bucket).key(chave).build(), validade);
+    }
+
+    private LinkAssinado ler(GetObjectRequest pedido, Duration validade) {
         PresignedGetObjectRequest assinada = presigner.presignGetObject(GetObjectPresignRequest.builder()
                 .signatureDuration(validade)
-                .getObjectRequest(GetObjectRequest.builder().bucket(bucket).key(chave).build())
+                .getObjectRequest(pedido)
                 .build());
         return new LinkAssinado(assinada.url().toString(), cabecalhosParaMandar(assinada.signedHeaders()), assinada.expiration());
     }

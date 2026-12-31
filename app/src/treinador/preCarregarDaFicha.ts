@@ -3,6 +3,8 @@ import {
   fotosDoAluno, listarLesoes, pesosDoAluno, recordesDaSemanaDoAluno,
 } from '../api/rotas';
 import type { AbaDaFicha, BlocoDaFicha } from '../dominio/fichaDoAluno';
+import { hojeDoCiclo } from '../dominio/cicloMenstrual';
+import { hojeEmBrasilia } from '../dominio/financeiro';
 import { hojeIso } from '../dominio/formatos';
 import { buscarDaSessao, preCarregar } from '../ui/cacheDaSessao';
 import { VALIDADE_DA_FICHA } from './cacheDaFicha';
@@ -25,10 +27,10 @@ type Pode = (codigo: string) => boolean;
 function porBloco(b: BlocoDaFicha, alunoId: string, pode: Pode): void {
   const v = VALIDADE_DA_FICHA;
   switch (b) {
-    case 'agua': { const c = consultaDaAgua(alunoId, pode('DIETA_LER')); preCarregar(c.chave, c.buscar, v); return; }
-    case 'treinosConcluidos': { const c = consultaDosTreinosConcluidos(alunoId); preCarregar(c.chave, c.buscar, v); return; }
-    case 'cardio': { const c = consultaDoCardio(alunoId); preCarregar(c.chave, c.buscar, v); return; }
-    case 'trocasDeExercicio': { const c = consultaDasTrocas(alunoId); preCarregar(c.chave, c.buscar, v); return; }
+    case 'agua': { const c = consultaDaAgua(alunoId, pode('DIETA_LER'), hojeDoCiclo()); preCarregar(c.chave, c.buscar, v); return; }
+    case 'treinosConcluidos': { const c = consultaDosTreinosConcluidos(alunoId, hojeIso()); preCarregar(c.chave, c.buscar, v); return; }
+    case 'cardio': { const c = consultaDoCardio(alunoId, hojeEmBrasilia()); preCarregar(c.chave, c.buscar, v); return; }
+    case 'trocasDeExercicio': { const c = consultaDasTrocas(alunoId, hojeIso()); preCarregar(c.chave, c.buscar, v); return; }
     case 'evolucaoDasRespostas': { const [chave, buscar] = chaveEBuscaDaEvolucaoDasRespostas(alunoId); preCarregar(chave, buscar, v); return; }
     case 'recordesDaSemana': preCarregar(`recordes-semana:${alunoId}`, () => recordesDaSemanaDoAluno(alunoId), v); return;
     case 'peso': preCarregar(`peso:${alunoId}`, () => pesosDoAluno(alunoId), v); return;

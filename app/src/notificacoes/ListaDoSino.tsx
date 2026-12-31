@@ -1,5 +1,5 @@
 import {
-  Award, Bell, CalendarDays, CirclePause, Dumbbell, Ellipsis, FlaskConical, Mail, MailOpen, Megaphone, MessageCircle, MessageSquareText, RotateCcw, Smile, Sparkles,
+  Award, Bell, CalendarDays, CirclePause, Dumbbell, Ellipsis, FlaskConical, Mail, MailOpen, Megaphone, MessageCircle, MessageSquareText, RotateCcw, Smile, Rocket,
   TriangleAlert, Trophy, UserPlus, Wallet, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -27,7 +27,7 @@ const ICONES: Record<IconeDoSino, LucideIcon> = {
   mensagem: MessageCircle,
   comunicado: Megaphone,
   conquista: Award,
-  novidade: Sparkles,
+  novidade: Rocket,
   sino: Bell,
   interessado: UserPlus,
 };

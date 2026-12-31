@@ -10,10 +10,13 @@
 //                        camada, e vence as chaves sem formato de qualquer camada
 //   cores / noDestaque   papel usado nos blocos (fundo, texto, enfeite) → cor do post (fundo, texto, destaque, sobreDestaque). Deles saem
 //                        sozinhos: suave (fundo com um pouco do texto) e sobreSuave; apagado (texto de apoio); sobreEnfeite
-//                        (branco ou preto sobre o enfeite); vivo (o enfeite, ou o texto se ele não contrastar: só letra grande)
+//                        (branco ou preto sobre o enfeite); vivo (o enfeite, ou o texto se ele não contrastar: só letra grande).
+//                        Do Neon, no lugar das cores do post: noite (fundo quase preto), claro (texto), brilho (o destaque
+//                        ajustado) e noiteViva (noite com um pouco do brilho)
 //   enfeites             formas atrás de tudo: x, largura, raio, cor e a altura por `topo`, `base` e `altura` (duas bastam);
 //                        `acimaDaMarca` mede a `base` a partir do fim do conteúdo, e não da página; `menosNaUltima` a tira da última
-//                        página do post (a seta para passar)
+//                        página do post (a seta para passar). Com `halo` (% de opacidade no meio), em vez da forma sai uma luz difusa
+//                        na elipse do lugar
 //   marca                lugar da logo ou do nome, no pé (null = sem); `espaco` é o vão até o resto; `tamanhos.PEQUENA|GRANDE`
 //                        troca x, largura, altura, recuoX, recuoY e nome (MEDIA e SO_NOME usam os da base); `alinhar` encosta num lado (sobre a foto
 //                        inteira fica no centro da tarja); `noAlto` põe a marca em cima (`pe` conta do alto) e o conteúdo começa depois dela
@@ -22,6 +25,8 @@
 //   foto                 a imagem numa parte da página, e não atrás de tudo: x, largura, raio, `topo` e `base` (até onde vai do
 //                        lado dela) e `vao` até o texto; `meio` (TOPO ou BASE) diz onde o texto fica quando a pessoa pede o meio
 //   autor                bloco "autor" no alto da pilha (null = sem): foto ou logo num círculo de `altura`, nome e @ ao lado
+//   brilho               num texto (ou no `titulo` das colunas): {cor, raio, camadas, opacidade} = contornos empilhados em
+//                        volta das letras, cada um com a opacidade em %, o mais largo passando `raio` px delas
 //   pilha                de cima para baixo, com `espaco` entre os blocos (`depois` num bloco troca o vão até o próximo)
 // Blocos (x e largura em px; fonte POST = a do post; `alinhar` ESQUERDA ou DIREITA, sem ele no centro; `linhas` = máximo;
 // `entrelinha` em % da letra, 115 sem ela):

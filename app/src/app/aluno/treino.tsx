@@ -17,10 +17,12 @@ import { AtalhosDoTreino } from '../../aluno/treino/AtalhosDoTreino';
 import { linhaDaSemana } from '../../aluno/treino/arranjoDoTreino';
 import { DivisaoDaSemana } from '../../aluno/treino/DivisaoDaSemana';
 import { OrientacoesAbertas } from '../../aluno/treino/OrientacoesAbertas';
+import { RecadoDoTreinador } from '../../aluno/RecadoDoTreinador';
 import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { caminhoDaConclusao, caminhoDaSessao, useSessaoDoDia } from '../../aluno/useSessaoDoDia';
 import { useComecarTreino } from '../../aluno/barra/useComecarTreino';
 import { useTreinoEmAndamentoAtual } from '../../aluno/barra/TreinoEmAndamento';
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import type { Sessao } from '../../api/tipos';
 import { acaoPrincipalDaDivisao } from '../../dominio/acaoDaDivisao';
 import { apoioGruda, larguraDoApoioDaFaixa, TOPO_DO_APOIO, VAO_DA_PRINCIPAL } from '../../dominio/arranjoPrincipalComApoio';
@@ -30,8 +32,8 @@ import { colunasDoTreino, divisaoEscolhida, ondeFicaAMobilidade } from '../../do
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { daSemana, quantasSemanas, rotuloDaSemana, semanaSugerida, semanaValida } from '../../dominio/semanasDoTreino';
 import { feitoNaSemana } from '../../dominio/feitoNaSemana';
-import { dataParaTela, diaDaSemana, hojeIso } from '../../dominio/formatos';
-import { detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO } from '../../dominio/inicioDoAluno';
+import { dataParaTela, diaDaSemana } from '../../dominio/formatos';
+import { detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO, TEXTO_PLANO_NOVO_RECUSADO } from '../../dominio/inicioDoAluno';
 import { mobilidadeParaExibir, temAbaMobilidade } from '../../dominio/mobilidade';
 import { periodoCurto } from '../../dominio/periodoCurto';
 import { contagemDoExercicio, exercicioConcluido, sessoesDaSemana } from '../../dominio/semana';
@@ -76,6 +78,7 @@ export default function TreinoAluno() {
 }
 
 function ConteudoDoTreino() {
+  const hoje = useHojeIso();
   const { pacote, escolhida, mobilidade, pacoteRecusado, carregando, erroPacote, tentarDeNovo, sessaoConcluidaDe } = useAluno();
   const { temFuncionalidade } = useSessao();
   const contato = useContatoDoPdf();
@@ -86,7 +89,6 @@ function ConteudoDoTreino() {
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
   const [gerandoPdf, setGerandoPdf] = useState(false);
-  const hoje = hojeIso();
   const somenteLeitura = !!escolhida;
   const treino = (escolhida ? escolhida.planos.treino : pacote?.pacote.treino) ?? null;
   const completo = treino ? normalizarTreino(treino.conteudo) : null;
@@ -131,20 +133,21 @@ function ConteudoDoTreino() {
 
   const divisoes = conteudo ? sessoesDaSemana(conteudo) : [];
   // Feita nesta semana (01/12): pelas conclusões que o aparelho já tem, sem chamada à API; só no plano em uso.
+  const diaDeHoje = diaDaSemana(new Date(`${hoje}T12:00:00`));
   const feito = (s: Sessao) => (somenteLeitura || !treino ? null : feitoNaSemana(hoje, (d) => sessaoConcluidaDe(treino.versaoId, s.uid, d)));
-  const selecionada = colunas === 'pilha' ? null : divisaoEscolhida(divisoes, pedida, diaDaSemana());
+  const selecionada = colunas === 'pilha' ? null : divisaoEscolhida(divisoes, pedida, diaDeHoje);
   // Celular: cada divisão abre o dia, como antes.
   const divisaoDoCelular = (s: Sessao) => {
     if (somenteLeitura || !conteudo || !treino) return <CartaoDivisaoLeitura sessao={s} />;
     const destino = s.exercicios.length ? caminhoDaSessao(s.uid, hoje) : null;
     return (
-      <LinhaDaDivisao sessao={s} letra={letraDaDivisao(conteudo, s)} hoje={ehDeHoje(s, diaDaSemana())} feito={feito(s)}
+      <LinhaDaDivisao sessao={s} letra={letraDaDivisao(conteudo, s)} hoje={ehDeHoje(s, diaDeHoje)} feito={feito(s)}
         href={destino ?? undefined} aoAbrir={destino ? () => router.push(destino) : undefined} />
     );
   };
   // Computador: a linha escolhe a divisão (o treino aparece ao lado); `setParams` troca o endereço sem empilhar histórico.
   const divisaoDoComputador = (s: Sessao) => conteudo ? (
-    <DivisaoDaSemana sessao={s} letra={letraDaDivisao(conteudo, s)} tipo={linhaDaSemana(s, diaDaSemana())}
+    <DivisaoDaSemana sessao={s} letra={letraDaDivisao(conteudo, s)} tipo={linhaDaSemana(s, diaDeHoje)}
       selecionada={s.uid === selecionada?.uid} feito={feito(s)} aoEscolher={s.exercicios.length ? () => router.setParams({ divisao: s.uid }) : undefined} />
   ) : null;
   const listaDeDivisoes = (linha: (s: Sessao) => ReactNode) => divisoes.map((s, i) => (
@@ -193,13 +196,14 @@ function ConteudoDoTreino() {
       <Cabecalho titulo="Treino" descricao="As divisões da semana, do jeito que o treinador montou." acoes={colunas === 'pilha' ? undefined : <BotaoDoCardio />} />
       <FaixaCardioEmAndamento />
       {!pacote && pacoteRecusado ? <View testID="pacote-recusado"><Alerta tom="atencao" texto={TEXTO_PACOTE_RECUSADO} /></View> : null}
+      {pacote && pacoteRecusado ? <View testID="plano-novo-recusado"><Alerta tom="atencao" texto={TEXTO_PLANO_NOVO_RECUSADO} /></View> : null}
       {!pacote && !pacoteRecusado && carregando ? <Esqueleto texto="Carregando seu treino" cartoes={2} /> : null}
       {!pacote && !pacoteRecusado && !carregando && erroPacote ? (
         <MensagemErro texto={`${textoDoErro(erroPacote)} Conecte-se uma vez para baixar o treino; depois ele funciona sem internet.`} erro={erroPacote} tentarDeNovo={() => void tentarDeNovo()} />
       ) : null}
       {/* Sem o título do plano (nome de trabalho do treinador, 25/11): o seletor mostra a pasta pelo nome limpo da API e, sem ela, só o período. */}
       {pacote ? <SeletorPlano soComVarios rotulo={treino ? periodo : null} /> : null}
-      {somenteLeitura ? <Texto variante="suave">Você está vendo outro plano. Para registrar uma série, volte ao plano em uso.</Texto> : null}
+      {somenteLeitura ? <Texto>Você está vendo outro plano. Para registrar uma série, volte ao plano em uso.</Texto> : null}
       {/* Celular: mobilidade e cardio em duas linhas, no topo; cada uma abre a tela dela. */}
       {colunas === 'pilha' ? <AtalhosDoTreino mobilidade={<CartaoDaMobilidade versao={versaoMobilidade} consulta />} /> : null}
       {conteudo && treino && quantas > 1 ? (
@@ -245,7 +249,7 @@ function ConteudoDoTreino() {
  * Registros e cargas vêm do mesmo `useSessaoDoDia` da tela do dia, na data que o toque no celular abriria.
  */
 function TreinoDaDivisao({ sessao, letra, animar }: { sessao: Sessao; letra: string; animar: boolean }) {
-  const hoje = hojeIso();
+  const hoje = useHojeIso();
   const dia = useSessaoDoDia(sessao.uid, hoje);
   const { data } = dia;
   const base = dia.sessao ?? sessao;
@@ -277,7 +281,7 @@ function TreinoDaDivisao({ sessao, letra, animar }: { sessao: Sessao; letra: str
         {total ? <Texto variante="suave" numerico>{feitas} de {contagem(total, 'série feita', 'séries feitas')}</Texto> : null}
       </View>
       {base.cardio ? <Texto>Cardio: {base.cardio}</Texto> : null}
-      {base.observacao ? <Texto variante="suave">{base.observacao}</Texto> : null}
+      <RecadoDoTreinador texto={base.observacao} />
       <View style={estilos.acoes}>
         {acao.principal === 'VER_RESUMO' ? (
           <Botao rotulo="Ver resumo" rotuloAcessivel="Ver o resumo do treino" tipo="acaoCheia" Icone={Trophy} aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))} />

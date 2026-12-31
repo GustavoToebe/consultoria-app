@@ -3,6 +3,7 @@ import { Lock, Pencil, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { aniversariantesDosAlunos, lembretesDaCobranca, pendenciasDeCobranca } from '../../api/rotas';
 import type { PendenciaDeCobranca } from '../../api/financeiroTipos';
 import type { FilaDeValidacao } from '../../api/comunidadeTipos';
@@ -13,6 +14,7 @@ import { alternarAgendaOculta, type RetanguloNaJanela } from '../../dominio/agen
 import type { RascunhoDaCriacao } from '../../dominio/agendaCriacao';
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
+import { marcarDoGoogle } from '../../dominio/googleAgenda';
 import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../dominio/inicioTreinador';
 import { linhasNasListasDoInicio } from '../../dominio/listasDoInicio';
 import { resumoDaAgenda } from '../../dominio/resumoDaAgendaDoInicio';
@@ -36,7 +38,6 @@ import {
   FONTE_CARREGANDO,
   FRASE_INICIO_SEM_ALUNOS,
   FRASE_NENHUM_BLOCO,
-  hojeEmBrasilia,
   inicioSemAlunos,
   listaDaFolha,
   listaDeAlunos,
@@ -67,6 +68,7 @@ import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { EditorDaAgenda } from '../../treinador/agenda/EditorDaAgenda';
 import { ancoraDoToque, type ItemDaAgenda } from '../../treinador/agenda/itemDaAgenda';
 import { ItemDaAgendaAberto } from '../../treinador/agenda/ItemDaAgendaAberto';
+import { useItensDoGoogle } from '../../treinador/googleAgenda/useGoogle';
 import { BlocoAniversarios } from '../../treinador/painel/BlocoAniversarios';
 import { CartaoNotasNoTreino } from '../../treinador/painel/CartaoNotasNoTreino';
 import { CartaoSemRegistro } from '../../treinador/painel/CartaoSemRegistro';
@@ -77,6 +79,8 @@ import { useCarregarAoVivo } from '../../treinador/treinoAoVivo/useCarregarAoViv
 import { enderecoDoSemRegistro } from '../../dominio/semRegistro';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
 import { AcoesDaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
+import { CartaoDoTeste, useCartaoDoTeste } from '../../treinador/conta/CartaoDoTeste';
+import { useDiasDoTeste, useTesteDaConsultoria } from '../../treinador/conta/testeEmCurso';
 import { BlocoPrimeirosPassos } from '../../treinador/painel/BlocoPrimeirosPassos';
 import { BarraDaEdicao } from '../../treinador/painel/edicao/BarraDaEdicao';
 import { EdicaoDoInicio } from '../../treinador/painel/edicao/EdicaoDoInicio';
@@ -87,6 +91,7 @@ import { ProximoPasso, type ProximoPassoDaTela } from '../../treinador/painel/Pr
 import { useAgendaDoInicio } from '../../treinador/painel/useAgendaDoInicio';
 import { useFontesDoPainel } from '../../treinador/painel/useFontesDoPainel';
 import { usePrimeirosPassos } from '../../treinador/painel/usePrimeirosPassos';
+import { CartaoContasAPagar } from '../../treinador/financeiro/CartaoContasAPagar';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -121,6 +126,7 @@ const SEM_ALUNOS_DA_ULTIMA_VEZ = new Set<string>();
  * abrem numa `Folha` e, na tela alta e larga, os primeiros nomes aparecem dentro de quatro blocos (`dominio/listasDoInicio`). As regras moram em `dominio/painelDoInicio.ts` e `dominio/primeirosPassos.ts`.
  */
 export default function InicioTreinador() {
+  const hoje = useHojeEmBrasilia();
   const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, contratosHabilitados, offline } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, fatorTexto } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -135,12 +141,14 @@ export default function InicioTreinador() {
   // rascunho: o bloco que volta busca o dado dele e o "Mostrar aniversários de" muda a lista na hora.
   const [rascunho, setRascunho] = useState<PainelDoInicioPreferido | null>(null);
   const editando = rascunho !== null;
+  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda; data?: string; copia?: RascunhoDaCriacao } | null>(null);
+  // Volta ao app: os blocos buscam de novo, calados (`ui/useCarregar`), menos com algo aberto para editar.
+  const aoVoltar = !editando && !editor;
   const painel = rascunho ?? pref;
   const meusDe = useCallback((id: BlocoDoPainelId) => painel.meus[id] ?? padraoMeus, [painel.meus, padraoMeus]);
   const dias = preferencias.diasSemRegistro;
   const diasDoAniversario = diasDoBlocoAniversarios(painel);
   const usuarioId = usuario?.id ?? null;
-  const hoje = hojeEmBrasilia();
   // A grade mede a largura do painel (menu aberto ou recolhido). Tela alta e larga (D7 de 08/12): os blocos com lista ganham os
   // primeiros nomes, pela altura da janela (nunca pela altura medida dos blocos); nas outras, 0 e nada muda.
   const { largura, faixa, aoMedir } = useFaixaDeLargura();
@@ -154,7 +162,11 @@ export default function InicioTreinador() {
   const verPainel = pode('PAINEL_VER');
 
   // ---- Primeiros passos: a própria consulta e o que ficou guardado no aparelho ----
-  const primeirosPassos = usePrimeirosPassos();
+  // No teste grátis o cartão do teste é o único guia; o bloco dos Primeiros passos volta depois de assinar.
+  const relogioDoTeste = useTesteDaConsultoria();
+  const diasDoTeste = useDiasDoTeste(relogioDoTeste);
+  const cartaoDoTeste = useCartaoDoTeste(diasDoTeste > 0);
+  const primeirosPassos = usePrimeirosPassos(diasDoTeste === 0, aoVoltar);
 
   // ---- Consultas: as dos blocos visíveis, o painel de Todos (Início sem alunos) e as do Próximo passo ----
   const painelTodos: ConsultaDoPainel = useMemo(() => ({ fonte: 'painel', meus: false, dias }), [dias]);
@@ -176,14 +188,14 @@ export default function InicioTreinador() {
     ...(verValidacao ? [CONSULTA_DA_VALIDACAO] : []),
     ...(semAlunosSabido || !preferenciasLidas ? [] : [...porBloco.values()].flat()),
   ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, verValidacao, porBloco, semAlunosSabido, preferenciasLidas]);
-  const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas);
+  const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas, aoVoltar);
 
   // ---- Aniversários: consulta própria (fora das vagas), só com o bloco na grade (ALUNO_LER e não oculto) e depois de ler
   // o aparelho (a janela e o Todos/Meus são do bloco: sem esperar, sairia um pedido com os de fábrica). Só nome e dia/mês.
   const meusDoAniversario = meusDe('aniversarios');
   const chaveDoAniversario = visiveis.includes('aniversarios') && preferenciasLidas && !semAlunosSabido
     ? `inicio:aniversarios:${diasDoAniversario}:${meusDoAniversario}` : null;
-  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario));
+  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario), { aoVoltar });
   const recarregarAniversarios = carregarAniversarios.recarregar;
   const fonteDoAniversario = chaveDoAniversario ? fonteDaConsulta(carregarAniversarios) : FONTE_CARREGANDO;
   const aniversariantes = useMemo(
@@ -195,7 +207,7 @@ export default function InicioTreinador() {
   const meusDoSemRegistro = meusDe('semRegistro');
   const chaveDoSemRegistro = visiveis.includes('semRegistro') && preferenciasLidas && !semAlunosSabido
     ? `inicio:sem-registro:${meusDoSemRegistro}:${dias}` : null;
-  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias));
+  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias), { aoVoltar });
   const recarregarSemRegistro = carregarSemRegistro.recarregar;
   const fonteDoSemRegistro = chaveDoSemRegistro ? fonteDaConsulta(carregarSemRegistro) : FONTE_CARREGANDO;
 
@@ -212,19 +224,20 @@ export default function InicioTreinador() {
   const meusDaAgenda = meusDe('agenda');
   const agendaDoInicio = useAgendaDoInicio({
     ligada: visiveis.includes('agenda') && preferenciasLidas && !semAlunosSabido,
-    hoje, meus: meusDaAgenda, usuarioId, verAniversarios: pode('ALUNO_LER'), ocultasGravadas: preferencias.agendasOcultas,
+    hoje, meus: meusDaAgenda, usuarioId, verAniversarios: pode('ALUNO_LER'), ocultasGravadas: preferencias.agendasOcultas, aoVoltar,
   });
   const recarregarAgenda = agendaDoInicio.recarregar;
+  const google = useItensDoGoogle();
+  const comOGoogle = (item: ItemDaAgenda) => (item.origem === 'ANIVERSARIO' ? item : marcarDoGoogle([item], google.itens)[0]);
   const fonteDaAgenda: Fonte<unknown> = agendaDoInicio.situacao === 'carregando' ? FONTE_CARREGANDO : { situacao: 'pronta', dados: null };
   const [filtroDaAgenda, setFiltroDaAgenda] = useState(false);
   const [itemAberto, setItemAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
-  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda; data?: string; copia?: RascunhoDaCriacao } | null>(null);
   const podeCriarNaAgenda = pode('AGENDA_ALTERAR');
   const abrirItemDaAgenda = (item: ItemDaAgenda, origem: HTMLElement | null) => setItemAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
   // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
   // Falha ou 503 escondem só estas pendências; o resto do Início segue.
   const verCobrancas = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER') && !semAlunosSabido;
-  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus));
+  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus), { aoVoltar });
   const recarregarCobrancas = carregarCobrancas.recarregar;
   const fonteCobrancas = verCobrancas ? fonteDaConsulta(carregarCobrancas) : FONTE_CARREGANDO;
   const itensDeCobranca = fonteCobrancas.situacao === 'pronta' && Array.isArray(fonteCobrancas.dados.itens) ? fonteCobrancas.dados.itens : null;
@@ -258,6 +271,7 @@ export default function InicioTreinador() {
   });
   const primeiroFoco = useRef(true);
   const recarregarPassos = primeirosPassos.recarregar;
+  const recarregarCartaoDoTeste = cartaoDoTeste.recarregar;
   const recarregarTudo = useCallback(() => {
     recarregar(consultasAtuais.current);
     recarregarAniversarios();
@@ -266,7 +280,8 @@ export default function InicioTreinador() {
     recarregarSemRegistro();
     recarregarTreinando();
     recarregarPassos();
-  }, [recarregar, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, recarregarTreinando, recarregarPassos]);
+    recarregarCartaoDoTeste();
+  }, [recarregar, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, recarregarTreinando, recarregarPassos, recarregarCartaoDoTeste]);
   useFocusEffect(useCallback(() => {
     if (primeiroFoco.current) {
       primeiroFoco.current = false;
@@ -370,7 +385,9 @@ export default function InicioTreinador() {
   // Os Primeiros passos com um passo que já dá para fazer ocupam o lugar do Próximo passo (um botão principal só); enquanto
   // carregam, nenhum dos dois aparece.
   const { passos } = primeirosPassos;
-  const semProximoPasso = primeirosPassos.situacao === 'carregando' || !!passos?.proximo;
+  // No teste, só some quando repetiria o cartão ("Cadastre o primeiro aluno"): as pendências do dia continuam aparecendo.
+  const semProximoPasso = primeirosPassos.situacao === 'carregando' || !!passos?.proximo
+    || cartaoDoTeste.carregando || (semAlunos && !!cartaoDoTeste.passos?.some((p) => p.destino));
 
   // ---- Grade ----
   const blocos = visiveis
@@ -503,11 +520,15 @@ export default function InicioTreinador() {
         ) : null}
         {aviso ? <Alerta tom="sucesso" texto={aviso} /> : null}
 
+        {!editando && relogioDoTeste && diasDoTeste > 0 ? (
+          <CartaoDoTeste relogio={relogioDoTeste} dias={diasDoTeste} passos={cartaoDoTeste.passos} alunos={cartaoDoTeste.alunos} aoAbrir={primeirosPassos.aoAbrir} />
+        ) : null}
         {!editando && passos ? (
           <BlocoPrimeirosPassos passos={passos} aoAbrir={primeirosPassos.aoAbrir} aoConferir={primeirosPassos.conferir} conferindo={primeirosPassos.conferindo}
             aoDispensar={passos.concluido ? primeirosPassos.dispensar : () => setConfirmarDispensa(true)} />
         ) : null}
         {!editando && proximo && !semProximoPasso ? <ProximoPasso passo={proximo} /> : null}
+        {!editando && !semAlunosSabido ? <CartaoContasAPagar /> : null}
         {/* Só na web, enquanto houver como instalar e sem o "Agora não" dos últimos 30 dias. */}
         {!editando ? <CartaoInstalarPwa onde="inicio" /> : null}
 
@@ -568,7 +589,7 @@ export default function InicioTreinador() {
           carregando={agendaDoInicio.agendasCarregando} aoFechar={() => setFiltroDaAgenda(false)}
           aoMudarMeus={(m) => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, agenda: m } } })}
           aoAlternar={(chave) => escolherPreferencia({ agendasOcultas: alternarAgendaOculta(agendaDoInicio.ocultas, chave) })} />
-        <ItemDaAgendaAberto item={itemAberto?.item ?? null} ancora={itemAberto?.ancora ?? null} hoje={hoje} agendas={agendaDoInicio.pessoais}
+        <ItemDaAgendaAberto item={itemAberto ? comOGoogle(itemAberto.item) : null} ancora={itemAberto?.ancora ?? null} hoje={hoje} agendas={agendaDoInicio.pessoais}
           aoFechar={() => setItemAberto(null)}
           aoEditar={(item) => { setItemAberto(null); setEditor({ editar: item }); }} aoDuplicar={(copia) => { setItemAberto(null); setEditor({ copia }); }} aoAlterado={recarregarAgenda} />
         {editor ? (

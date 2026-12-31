@@ -883,17 +883,19 @@ export function venceuNoPeriodoParaTela(
   return `Venceu neste período: ${centavosParaTela(i.vencidoCentavos)} de ${centavosParaTela(i.cobradoCentavos)}${quantas}`;
 }
 
-/** Líquido: sempre "indisponível" na Fase 1; nunca um desconto inventado. Mostra o bruto, quando houver. */
+/** Líquido: só o que o provedor informou, dizendo quantas cobranças ficaram de fora; nunca um desconto inventado. */
 export function liquidoParaTela(l: Liquido | null | undefined): { valor: string; detalhe: string } {
-  if (!l || !l.disponivel) {
+  // `disponivel` é sempre falso (app antigo); o que vale é haver líquido informado.
+  if (!l || l.liquidoCentavos == null) {
     const bruto = l && l.brutoCentavos !== null && l.brutoCentavos !== undefined ? ` Bruto: ${centavosParaTela(l.brutoCentavos)}.` : '';
     return {
       valor: TEXTO_LIQUIDO_INDISPONIVEL,
       detalhe: `${l?.motivo ?? AVISO_LIQUIDO}${bruto}`,
     };
   }
-  // Fases futuras: com taxa conhecida a API passa a mandar `disponivel`; até lá, o app não calcula nada.
-  return { valor: centavosParaTela(l.brutoCentavos), detalhe: l.motivo ?? '' };
+  const n = l.cobrancasSemLiquido;
+  const fora = n > 0 ? `${contagemParaTela(n)} ${n === 1 ? 'cobrança' : 'cobranças'} sem líquido informado.` : '';
+  return { valor: centavosParaTela(l.liquidoCentavos), detalhe: [fora, l.motivo].filter(Boolean).join(' ') };
 }
 
 export interface ResultadoDoMesNaTela {

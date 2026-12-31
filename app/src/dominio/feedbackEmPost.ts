@@ -9,6 +9,11 @@ import { LIMITES_DO_POST, PAGINAS_MAXIMAS } from './post';
  */
 export interface RespostaParaOPost { id: string; pergunta: string; texto: string }
 
+/**
+ * Desligado: o único consentimento que o aluno registra é o das fotos ("Uso das suas fotos"), que não cobre o texto, e a caixa
+ * marcada pelo treinador não fica guardada. Ligar (e voltar com a Ajuda e a novidade) quando houver autorização registrada.
+ */
+export const FEEDBACK_EM_POST_LIGADO: boolean = false;
 /** Quantos feedbacks cabem num post só de feedbacks. */
 export const FEEDBACKS_MAXIMOS = LIMITES_DO_POST.feedbacks * PAGINAS_MAXIMAS;
 

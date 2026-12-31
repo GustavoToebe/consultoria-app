@@ -36,12 +36,12 @@ describe('prazo de acesso', () => {
   });
 });
 
-it('avisa antes de sair só quando há registro parado, e diz o que a saída apaga', () => {
+it('avisa antes de sair só quando há registro parado, e diz que o envio fica guardado', () => {
   const vazia = { registros: [], sessoesConcluidasNoAparelho: [], mobilidadeNoAparelho: [], aguaNoAparelho: [], notasNoAparelho: [], midias: [] };
   expect(avisoDaFilaParada(vazia)).toBeNull();
   const treino = { ...vazia, registros: [{ situacao: 'LOCAL' as const, data: '2026-10-19', sessaoUid: 's1' }] };
   expect(avisoDaFilaParada(treino)).toContain('fica guardado aqui por até 30 dias');
-  expect(avisoDaFilaParada({ ...treino, midias: [{ tipo: 'FOTO' as const, estado: 'aguardando' as never }] })).toContain('são apagados');
+  expect(avisoDaFilaParada({ ...treino, midias: [{ tipo: 'FOTO' as const, estado: 'aguardando' as never }] })).toContain('fica guardado aqui por até 30 dias');
 });
 
 it('o cardio em andamento é apagado ao sair, mesmo com o resto guardado', () => {

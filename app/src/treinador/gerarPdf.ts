@@ -18,16 +18,21 @@ import { todasAsSessoes } from '../dominio/semanasDoTreino';
 /**
  * PDF de um plano para o treinador: a versão publicada mais recente (o que o aluno vê). Plano nunca publicado sai
  * do rascunho, marcado como RASCUNHO. `unidade` é a de quem baixa (a carga fixa do treino sai nela; o plano continua em kg).
- * `variacaoUid` (só dieta com variações por dia): o PDF leva só essa variação; nulo, todas.
+ * `variacaoUid` (só dieta com variações por dia): o PDF leva só essa variação; nulo, todas. Devolve o aviso do que o PDF
+ * saiu sem (hoje, o histórico de peso da dieta quando a busca falha).
  */
-export async function gerarPdfDoPlano(tipo: TipoPlano, plano: PlanoResumo, rascunho?: unknown, lista?: DadosPdfDieta['lista'], unidade: UnidadeDeCarga = 'kg', variacaoUid: string | null = null): Promise<void> {
+export async function gerarPdfDoPlano(tipo: TipoPlano, plano: PlanoResumo, rascunho?: unknown, lista?: DadosPdfDieta['lista'], unidade: UnidadeDeCarga = 'kg', variacaoUid: string | null = null): Promise<string | void> {
   const publicado = plano.versaoPublicada > 0;
+  let aviso: string | undefined;
   // Tudo sai junto; a logo só espera a consultoria (de onde vem o `logoUrl`).
   const [{ c, logoDataUri }, a, versao, pesos] = await Promise.all([
     consultoria().then(async (c) => ({ c, logoDataUri: await logoComoDataUri(c.marca) })),
     buscarAluno(plano.alunoId),
     publicado ? versaoPlano<unknown>(tipo, plano.id, plano.versaoPublicada) : Promise.resolve(null),
-    tipo === 'dieta' ? pesosDoAluno(plano.alunoId).catch(() => []) : Promise.resolve([]),
+    tipo === 'dieta' ? pesosDoAluno(plano.alunoId).catch(() => {
+      aviso = 'O PDF saiu sem o histórico de peso: não foi possível buscá-lo.';
+      return [];
+    }) : Promise.resolve([]),
   ]);
   const conteudo = versao ? versao.conteudo : rascunho;
   const comum = {
@@ -56,6 +61,7 @@ export async function gerarPdfDoPlano(tipo: TipoPlano, plano: PlanoResumo, rascu
   } else {
     await imprimir(documentoDieta({ ...comum, inicio: versao?.inicio ?? plano.inicio, conteudo: normalizarDieta(conteudo) as ConteudoDieta, variacaoUid, pesos, lista }));
   }
+  return aviso;
 }
 
 /** Treinos publicados do aluno com as sessões de cada um (para filtrar o relatório por plano). */

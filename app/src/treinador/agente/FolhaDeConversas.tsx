@@ -2,9 +2,9 @@ import { MessagesSquare } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { aluno as buscarAluno, conversaDoAgente, conversasDoAgente } from '../../api/rotas';
 import type { ResumoDaConversa } from '../../api/tipos';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { ALUNO_DA_CONVERSA, NOME_DO_AGENTE, quandoDaConversa, tituloDaConversa, type AlunoDoContexto } from '../../dominio/agente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -18,6 +18,7 @@ import { useAgente } from './agente';
 
 /** As conversas guardadas de quem está logado (o servidor as mantém por 90 dias): tocar reabre, e o próximo pedido continua nela. */
 export function FolhaDeConversas({ aoFechar }: { aoFechar: () => void }) {
+  const hoje = useHojeEmBrasilia();
   const agente = useAgente()!;
   const { pode } = useSessao();
   const [abrindo, setAbrindo] = useState<string | null>(null);
@@ -59,7 +60,6 @@ export function FolhaDeConversas({ aoFechar }: { aoFechar: () => void }) {
     }
   };
 
-  const hoje = hojeEmBrasilia();
   return (
     <Folha visivel titulo="Conversas" aoFechar={aoFechar}>
       {erroAoAbrir ? <MensagemErro texto={`Não deu para abrir a conversa. ${textoDoErro(erroAoAbrir)}`} erro={erroAoAbrir} /> : null}

@@ -44,7 +44,7 @@ const EXTRATO: PaginaDoExtrato = {
 };
 
 const RANKING: Ranking = {
-  periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true,
+  periodo: 'TEMPORADA', mes: null, preTemporada: true, ativo: true, participa: true, podeParticipar: true,
   primeiros: [
     { posicao: 1, nome: 'Pessoa Um', xp: 210, ehVoce: false, autorId: 'c1', patente: { codigo: 'LENDA', nome: 'Lenda' } },
     { posicao: 2, nome: ALUNO.nome, xp: 165, ehVoce: true, autorId: ALUNO.id, patente: PATENTE_BRONZE },

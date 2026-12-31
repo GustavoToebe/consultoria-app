@@ -38,7 +38,7 @@ export function textoDoNumero(valor: string): string {
 }
 
 type PropsDoCampo = ComponentProps<typeof Campo>;
-interface Props extends Omit<PropsDoCampo, 'valor' | 'aoMudar' | 'erroSemTexto' | 'ajudaForaDoCampo' | 'keyboardType' | 'inputMode'> {
+interface Props extends Omit<PropsDoCampo, 'valor' | 'aoMudar' | 'erroSemTexto' | 'keyboardType' | 'inputMode'> {
   /** O telefone como a API guarda: `(45) 99999-8888` ou `+351 912345678`. `aoMudar` devolve no mesmo formato. */
   valor: string;
   aoMudar: (valor: string) => void;
@@ -53,7 +53,7 @@ interface Props extends Omit<PropsDoCampo, 'valor' | 'aoMudar' | 'erroSemTexto' 
  * valor como veio, editável. Escolher o país leva o foco ao número. Texto com letra ou "@" (um e-mail preenchido pelo
  * navegador) é recusado e o valor anterior fica (`dominio/entradaDoTelefone`). O número nunca vai a log.
  */
-export function CampoDeTelefone({ rotulo, valor, aoMudar, erro, ajuda, rotuloOculto, rotuloDoPais = 'País', ref, editable, maxLength = 30, placeholder, ...resto }: Props) {
+export function CampoDeTelefone({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, rotuloOculto, rotuloDoPais = 'País', ref, editable, maxLength = 30, placeholder, ...resto }: Props) {
   const { cores } = useTema();
   const entrada = useRef<TextInput | null>(null);
   // O país sem número: com o campo vazio o valor não guarda o país (`montarTelefone` devolve ''), então ele mora aqui.
@@ -62,6 +62,8 @@ export function CampoDeTelefone({ rotulo, valor, aoMudar, erro, ajuda, rotuloOcu
   const iso = valor.trim() ? separarTelefone(valor).iso : paisDoVazio;
   const pais = paisPorIso(iso);
   const idDaAjuda = `ajuda-telefone-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  // A de fora (escrita por quem usa) e a do campo: o número aponta para as duas.
+  const ajudas = [ajudaForaDoCampo, ajuda ? { id: idDaAjuda, texto: ajuda } : null].filter((a) => !!a);
   const desabilitado = editable === false;
   const inativo = coresDoDesabilitado(cores);
   const erroVisivel = recusa ?? erro ?? null;
@@ -106,7 +108,7 @@ export function CampoDeTelefone({ rotulo, valor, aoMudar, erro, ajuda, rotuloOcu
           <Campo {...resto} rotulo={rotulo} rotuloOculto rotuloAcessivel={resto.rotuloAcessivel ?? rotulo} valor={textoDoNumero(valor)} aoMudar={digitar}
             ref={(no: TextInput | null) => { entrada.current = no; if (typeof ref === 'function') ref(no); else if (ref) ref.current = no; }}
             placeholder={dicaDoNumero} erro={erroVisivel} erroSemTexto editable={editable} maxLength={maxLength} numerico keyboardType="phone-pad" inputMode="tel"
-            ajudaForaDoCampo={ajuda ? { id: idDaAjuda, texto: ajuda } : undefined} />
+            ajudaForaDoCampo={ajudas.length ? { id: ajudas.map((a) => a.id).join(' '), texto: ajudas.map((a) => a.texto).join(' ') } : undefined} />
         </View>
       </View>
       {erroVisivel ? <MensagemDeErro erro={erroVisivel} /> : null}

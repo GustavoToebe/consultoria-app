@@ -2,6 +2,8 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.conta.DireitosLocais;
 import br.com.treinos.api.inscricoes.InscricaoRetencao;
 import br.com.treinos.api.pagamentos.provedor.InfinitePayFalsa;
 import ch.qos.logback.classic.Logger;
@@ -81,6 +83,7 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate banco;
     @Autowired private CifraDePagamento cifra;
+    @Autowired private ContaLocalRepositorio contasLocais;
     @Autowired private ConciliadorInfinitePay conciliadorInfinite;
     @Autowired private ConciliadorAsaas conciliadorAsaas;
     @Autowired private CancelamentoDeCobrancaAsaas cancelamentos;
@@ -751,6 +754,8 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     void overtrainingPayExigeCpfConfirmaPelaConsultaEVinculaComOLiquido() throws Exception {
         ligarInfinitePay();
         ligarOvertrainingPay();
+        contasLocais.gravarDireitos(new DireitosLocais(consultoria, UUID.randomUUID(), 1L, "ATIVA", true, null, null,
+                "PRO", "Pro", Map.of(), List.of(), Instant.now(), "TAXA_PLATAFORMA", 1000, 0L, 19900L, null));
         String id = comProposta(VALOR_COMBINADO);
         assertThat(detalhe(id).path("provedoresDoLink")).extracting(JsonNode::asString).containsExactly("ASAAS", "INFINITEPAY");
         assertThat(gerar(id, Map.of(), 422).path("codigo").asString()).isEqualTo("CPF_OBRIGATORIO");
@@ -775,12 +780,15 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
 
         String aluno = aprovar(id, "PAGO_AGORA", Map.of("planoComercialId", plano), 200).path("alunoId").asString();
         List<Map<String, Object>> cobrancas = banco.queryForList("select situacao, provedor, id_externo, asaas_cobranca_id, "
-                + "valor_liquido_centavos from cobranca_aluno where aluno_id = ?::uuid", aluno);
+                + "valor_liquido_centavos, retencao_centavos from cobranca_aluno where aluno_id = ?::uuid", aluno);
         assertThat(cobrancas).hasSize(1);
         assertThat(cobrancas.getFirst()).containsEntry("situacao", "PAGA").containsEntry("provedor", "ASAAS")
                 .containsEntry("id_externo", pagamento).containsEntry("asaas_cobranca_id", pagamento);
         assertThat(cobrancas.getFirst().get("valor_liquido_centavos")).isNotNull()
                 .isEqualTo(link(cobranca).get("valor_liquido_centavos"));
+        // A retenção do link (10% de R$ 150,00) acompanha a cobrança que nasceu dele.
+        assertThat(cobrancas.getFirst().get("retencao_centavos")).isEqualTo(1500L)
+                .isEqualTo(link(cobranca).get("retencao_centavos"));
 
         // Estornado no Asaas depois do aceite: conferência, sem desfazer nada sozinho.
         ASAAS.marcarStatus(pagamento, "REFUNDED");

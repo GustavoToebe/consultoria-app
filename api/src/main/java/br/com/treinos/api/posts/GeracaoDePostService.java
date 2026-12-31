@@ -4,6 +4,9 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.treinos.api.agente.AgenteProperties;
 import br.com.treinos.api.agente.CreditosDoAgente;
 import br.com.treinos.api.agente.CustoDoAgente;
+import br.com.treinos.api.agente.ForcaDoOver;
+import br.com.treinos.api.agente.ModeloDoOver;
+import br.com.treinos.api.agente.MotoresDoOver;
 import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.UsoDoProvedor;
 import br.com.treinos.api.agente.fontes.FerramentasDeFontes;
@@ -56,7 +59,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
- * Carrossel escrito com IA (o modelo de plano, Sonnet), com os créditos do assistente. A resposta do pedido sai na hora; numa
+ * Carrossel escrito com IA (o modelo da força escolhida, {@link MotoresDoOver}), com os créditos do assistente. A resposta do pedido sai na hora; numa
  * thread virtual o provedor responde em fluxo e cada página é gravada no post assim que fecha, então sair da tela não perde. Ao
  * provedor vão o que a pessoa digitou, o "jeito de falar", os trechos das fontes marcadas para Posts que casam com o pedido e,
  * no refazer, os textos do próprio post; nada de aluno.
@@ -123,7 +126,8 @@ public class GeracaoDePostService {
             """;
 
     /** {@code pagina}: a que se refaz, nula no post inteiro; {@code atuais}: as páginas de antes, de onde vem o visual. */
-    private record Plano(Integer pagina, int paginas, String mensagem, List<Pagina> atuais, List<TrechoParaPost> fontes) {
+    private record Plano(Integer pagina, int paginas, ForcaDoOver forca, String mensagem, List<Pagina> atuais,
+                         List<TrechoParaPost> fontes) {
     }
 
     private record Trabalho(UUID consultoria, UUID post, Instant marca, Plano plano, EstadoDaGeracao.Anterior anterior) {
@@ -164,11 +168,13 @@ public class GeracaoDePostService {
     private final Auditoria auditoria;
     private final JsonMapper json;
     private final TransactionTemplate transacao;
+    private final MotoresDoOver motores;
 
     public GeracaoDePostService(PostEditorialRepository posts, PostsService servico, ProvedorDoAgente provedor,
                                 CreditosDoAgente creditos, AgenteProperties propriedades, MemoriaDoAgente memoria,
                                 LimiteTentativas limite, Auditoria auditoria, JsonMapper json,
-                                PlatformTransactionManager transacoes, FerramentasDeFontes fontes) {
+                                PlatformTransactionManager transacoes, FerramentasDeFontes fontes, MotoresDoOver motores) {
+        this.motores = motores;
         this.fontes = fontes;
         this.posts = posts;
         this.servico = servico;
@@ -183,31 +189,48 @@ public class GeracaoDePostService {
     }
 
     /** O previsto para {@code paginas} páginas (refazer uma = 1): do texto sem folga até o teto da chamada. */
-    public ConsumoResponse consumo(int paginas) {
+    public ConsumoResponse consumo(int paginas, String forcaPedida) {
         int p = Math.clamp(paginas, 1, ValidacaoDoPost.PAGINAS);
+        ForcaDoOver forca = forca(forcaPedida, null);
+        ModeloDoOver modelo = modelo(forca);
         creditos.devolverLeiturasVencidas();
-        return new ConsumoResponse(custo(ENTRADA_ESTIMADA, 300 + 250 * p),
-                custo(entrada(fontes.temParaPosts()), tetoDeSaida(p)), creditos.saldo().disponivelTotal());
+        return new ConsumoResponse(minimo(p, modelo), custo(entrada(fontes.temParaPosts()), tetoDeSaida(p, modelo), modelo),
+                creditos.saldo().disponivelTotal(), forca);
+    }
+
+    /** A pedida; sem ela, a que o post já usou; sem nenhuma, a da consultoria. */
+    private ForcaDoOver forca(String pedida, ForcaDoOver doPost) {
+        ForcaDoOver escolhida = ForcaDoOver.ler(pedida);
+        if (escolhida != null) return escolhida;
+        return doPost != null ? doPost : memoria.identidade().forca();
+    }
+
+    private ModeloDoOver modelo(ForcaDoOver forca) {
+        return motores.motor(forca, MotoresDoOver.Uso.POST).modelo();
+    }
+
+    private long minimo(int paginas, ModeloDoOver modelo) {
+        return custo(ENTRADA_ESTIMADA, 300 + 250 * paginas, modelo);
     }
 
     /**
      * O raciocínio do modelo conta na saída e resposta cortada é falha sem cobrança: a folga é larga (3.200 para refazer uma
-     * página, 9.500 para dez; o texto de dez páginas fica em torno de 3.000).
+     * página, 9.500 para dez; o texto de dez páginas fica em torno de 3.000). O Opus raciocina mais: 6.700 e 13.000.
      */
-    private static int tetoDeSaida(int paginas) {
-        return 2500 + 700 * paginas;
+    private static int tetoDeSaida(int paginas, ModeloDoOver modelo) {
+        return (modelo == ModeloDoOver.OPUS ? 6000 : 2500) + 700 * paginas;
     }
 
     private static int entrada(boolean comFontes) {
         return ENTRADA_ESTIMADA + (comFontes ? ENTRADA_DAS_FONTES : 0);
     }
 
-    private long custo(int entrada, int saida) {
-        return creditosDe(new UsoDoProvedor(entrada, saida, 0, 0));
+    private long custo(int entrada, int saida, ModeloDoOver modelo) {
+        return creditosDe(new UsoDoProvedor(entrada, saida, 0, 0), modelo);
     }
 
-    private long creditosDe(UsoDoProvedor uso) {
-        return CustoDoAgente.creditos(CustoDoAgente.usd(uso, true, propriedades), propriedades);
+    private long creditosDe(UsoDoProvedor uso, ModeloDoOver modelo) {
+        return CustoDoAgente.creditos(CustoDoAgente.usd(uso, modelo), propriedades);
     }
 
     /**
@@ -220,10 +243,11 @@ public class GeracaoDePostService {
         entrar(eu);
         int paginas = validar(r);
         return disparar(id, r.chave(), r.versao(), post -> {
+            ForcaDoOver forca = forca(r.forca(), null);
             String mensagem = pedido(r, paginas);
             List<TrechoParaPost> lidos = fontes.paraPosts(
                     Stream.of(r.ideia(), r.objetivo(), r.publico()).filter(Objects::nonNull).toList());
-            return new Plano(null, paginas, mensagem + blocoDasFontes(lidos), servico.documento(post).paginas(), lidos);
+            return new Plano(null, paginas, forca, mensagem + blocoDasFontes(lidos), servico.documento(post).paginas(), lidos);
         });
     }
 
@@ -238,13 +262,18 @@ public class GeracaoDePostService {
             if (pagina < 0 || pagina >= paginas.size()) {
                 throw new NaoEncontradoException("Página não encontrada.");
             }
+            // O que o aluno escreveu não vai para a IA.
+            if (paginas.get(pagina).tipo() == TipoDePagina.FEEDBACKS) {
+                throw invalido(List.of(new ApiError.FieldError("pagina", "A página de feedbacks não vai para a IA: edite o texto.")));
+            }
+            ForcaDoOver forca = forca(r.forca(), post.situacao() == null ? null : servico.estado(post).forca());
             String mensagem = pedidoDeRefazer(post, paginas, pagina);
             // O assunto da página que se refaz vem primeiro: a busca usa só as primeiras palavras.
             List<TrechoParaPost> lidos = fontes.paraPosts(Stream.concat(
                     Stream.concat(Stream.of(post.getTitulo()), RevisaoDoPost.campos(pagina, paginas.get(pagina)).stream()
                             .map(RevisaoDoPost.Campo::valor)),
                     paginas.stream().map(Pagina::titulo)).filter(Objects::nonNull).toList());
-            return new Plano(pagina, 1, mensagem + blocoDasFontes(lidos), paginas, lidos);
+            return new Plano(pagina, 1, forca, mensagem + blocoDasFontes(lidos), paginas, lidos);
         });
     }
 
@@ -297,7 +326,7 @@ public class GeracaoDePostService {
         Plano plano = planejar.apply(post);
         EstadoDaGeracao.Anterior anterior = anterior(post);
         Instant marca = post.comecarGeracao(chave,
-                json.writeValueAsString(EstadoDaGeracao.inicio(plano.pagina(), plano.paginas(), null, anterior)));
+                json.writeValueAsString(EstadoDaGeracao.inicio(plano.pagina(), plano.paginas(), null, anterior, plano.forca())));
         return new Inicio(null, new Trabalho(TenantContext.get(), id, marca, plano, anterior));
     }
 
@@ -319,10 +348,15 @@ public class GeracaoDePostService {
     /** Reserva, guarda o id dela no post e audita juntos. */
     private Aceito reservar(Trabalho t) {
         PostEditorial post = posts.buscarParaAlterar(t.post()).orElseThrow(PostsService::naoEncontrado);
+        ModeloDoOver modelo = modelo(t.plano().forca());
+        creditos.devolverLeiturasVencidas();
+        // ler o saldo antes da trava dava erro de trava otimista com outro pedido ao mesmo tempo
+        creditos.travar();
+        creditos.exigirParaAForca(t.plano().forca(), minimo(t.plano().paginas(), modelo));
         CreditosDoAgente.Reserva reserva = creditos.reservar(
-                custo(entrada(!t.plano().fontes().isEmpty()), tetoDeSaida(t.plano().paginas())));
+                custo(entrada(!t.plano().fontes().isEmpty()), tetoDeSaida(t.plano().paginas(), modelo), modelo));
         post.andamento(Situacao.GERANDO, json.writeValueAsString(
-                EstadoDaGeracao.inicio(t.plano().pagina(), t.plano().paginas(), reserva.leitura(), t.anterior())));
+                EstadoDaGeracao.inicio(t.plano().pagina(), t.plano().paginas(), reserva.leitura(), t.anterior(), t.plano().forca())));
         auditoria.registrarEvento("POST_EDITORIAL_ESCRITO_COM_IA", "POST_EDITORIAL", t.post(),
                 t.plano().pagina() == null ? "Pediu um post à IA." : "Pediu à IA para refazer uma página de post.");
         return new Aceito(servico.resposta(post), reserva);
@@ -359,8 +393,9 @@ public class GeracaoDePostService {
             ArrayNode mensagens = json.createArrayNode();
             mensagens.addObject().put("role", "user").putArray("content").addObject().put("type", "text")
                     .put("text", t.plano().mensagem());
+            MotoresDoOver.Motor motor = motores.motor(t.plano().forca(), MotoresDoOver.Uso.POST);
             ProvedorDoAgente.Resposta resposta = provedor.completar(new ProvedorDoAgente.Pedido(SISTEMA, "", json.createArrayNode(),
-                    mensagens, tetoDeSaida(t.plano().paginas()), PostEditorial.PRAZO_DA_GERACAO, true),
+                    mensagens, tetoDeSaida(t.plano().paginas(), motor.modelo()), PostEditorial.PRAZO_DA_GERACAO, motor),
                     new ObjetosDoFluxo(objeto -> receber(t, leitura, objeto)));
             if ("refusal".equals(resposta.paradaPor())) {
                 throw new Recusa();
@@ -458,7 +493,7 @@ public class GeracaoDePostService {
             creditos.devolver(reserva);
             return;
         }
-        long cobrado = creditos.liquidar(reserva, creditosDe(uso));
+        long cobrado = creditos.liquidar(reserva, creditosDe(uso, modelo(t.plano().forca())));
         post.ifPresent(p -> {
             if (t.plano().pagina() == null) {
                 DocumentoDoPost d = servico.documento(p);

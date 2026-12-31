@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/** Leitura do treinador. Desligado ou sexo diferente de feminino não devolve o histórico. */
+/** Leitura da equipe, cortada no serviço pelo que a aluna escolheu mostrar. */
 @RestController
 @ExigeCiclo
 public class CicloTreinadorController {

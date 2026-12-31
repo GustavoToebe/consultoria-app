@@ -14,7 +14,7 @@ const ABAS = [
   {
     aba: 'exercicios', subtitulo: 'Os exercícios que você escolhe ao montar o treino, com vídeo quando houver.', busca: 'Buscar exercício',
     frases: [
-      'A imagem aparece no treino do aluno; o vídeo vai junto quando você escolhe o exercício.',
+      'A imagem e o vídeo próprio aparecem no treino do aluno; o link do YouTube vai junto quando você escolhe o exercício.',
       'Grupo muscular e modalidade filtram a escolha; o grupo soma as séries no Resumo da semana.',
       'Tirar da biblioteca não muda os planos que já usam o exercício.',
     ],

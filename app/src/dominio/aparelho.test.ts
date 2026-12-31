@@ -1,6 +1,7 @@
 import {
   aparelhosDoExercicio, APARELHOS_MAXIMO, arquivarAparelho, comAnilha, lembrarMontagem, lerMontagem, montagemDaSerie, normalizarAparelhos, subtotalDoLado,
-  textoDaMontagem, totalDaMontagem, ultimaMontagemDe, chaveDoRecorde, grupoDaMontagem, resumoDasAnilhas, comCadastro, mudancaDePosicao, perfilNovo, formularioDaMontagem, montagemDoFormulario, semAparelho, suporteNovo, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas,
+  textoDaMontagem, totalDaMontagem, ultimaMontagemDe, chaveDoRecorde, grupoDaMontagem, resumoDasAnilhas, comCadastro, formularioDaMontagem, montagemDoFormulario, semAparelho, suporteNovo,
+  partesDosLados, semPosicao, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas,
 } from './aparelho';
 
 const suporte = (nome: string, kg: number, quantidade = 1): SuporteDeAnilhas => ({ nome, anilhas: [{ kg, quantidade }] });
@@ -14,16 +15,16 @@ describe('montagem do aparelho', () => {
   it('soma cada lado e o total (20 + 20 + 17,5 = 57,5 por lado)', () => {
     expect(subtotalDoLado(LADO)).toBe(57.5);
     expect(totalDaMontagem(montagem())).toBe(115);
-    expect(textoDaMontagem(montagem())).toBe('Inclinado A · Banco 4/8 · Encosto 2/3 · 57,5\u00a0kg por lado • 115\u00a0kg de anilhas');
+    expect(textoDaMontagem(montagem())).toBe('Inclinado A · Banco 4/8 · Encosto 2/3 · Cada lado: 20\u00a0kg superior · 20\u00a0kg central · 17,5\u00a0kg inferior • 115\u00a0kg de anilhas');
   });
 
   it('um lado só: não infere o outro; lados diferentes aparecem os dois', () => {
     const um = montagem({ direito: [] });
     expect(totalDaMontagem(um)).toBeNull();
-    expect(textoDaMontagem(um)).toContain('só o lado esquerdo: 57,5\u00a0kg');
+    expect(textoDaMontagem(um)).toContain('só o lado esquerdo: 20\u00a0kg superior · 20\u00a0kg central · 17,5\u00a0kg inferior');
     const dois = montagem({ ajustes: [], direito: [suporte('Superior', 20, 2)] });
     expect(totalDaMontagem(dois)).toBe(97.5);
-    expect(textoDaMontagem(dois)).toBe('Inclinado A · esquerdo 57,5\u00a0kg, direito 40\u00a0kg • 97,5\u00a0kg de anilhas');
+    expect(textoDaMontagem(dois)).toBe('Inclinado A · lado esquerdo: 20\u00a0kg superior · 20\u00a0kg central · 17,5\u00a0kg inferior, lado direito: 40\u00a0kg superior • 97,5\u00a0kg de anilhas');
   });
 
   it('sem anilhas (pino) não diz nada de lado', () => {
@@ -62,7 +63,6 @@ describe('folha do aparelho', () => {
     expect(semAparelho({ ...f, ajustes: [{ nome: '', posicao: null, limite: null }] })).toBe(true);
     expect(semAparelho({ ...f, apelido: 'A' })).toBe(false);
     expect(semAparelho({ ...f, ajustes: [{ nome: 'Banco', posicao: null, limite: null }] })).toBe(false);
-    expect(semAparelho({ ...f, perfis: [{ id: 'p1', rotulo: '1' }] })).toBe(false);
     expect(semAparelho({ ...f, comAnilhas: true })).toBe(false);
   });
 
@@ -143,11 +143,12 @@ describe('aparelhos do aluno', () => {
   });
 });
 
-describe('perfil de resistência (seletor)', () => {
+/** A alavanca saiu das telas em 30/12; o que já foi registrado com ela continua. */
+describe('registro antigo com a posição da alavanca', () => {
   const com = (id: string, rotulo: string) => montagem({ esquerdo: [], direito: [], perfil: { id, rotulo } });
   const lista = (rotulo: string): Aparelho[] => [{ id: 'a1', apelido: 'Inclinado A', arquivado: false, perfis: [{ id: 'p5', rotulo }], ultimas: {} }];
 
-  it('vai no texto e na leitura; fora da regra derruba a montagem; sem posição, nada muda', () => {
+  it('continua no texto, na leitura e no grupo dele', () => {
     expect(textoDaMontagem(com('p5', '5'))).toBe('Inclinado A · Banco 4/8 · Encosto 2/3 · Perfil 5');
     expect(lerMontagem(JSON.stringify(com('p5', '5')))).toEqual(com('p5', '5'));
     expect(lerMontagem({ ...pino, perfil: null })).toEqual(pino);
@@ -159,31 +160,37 @@ describe('perfil de resistência (seletor)', () => {
     expect(grupoDaMontagem(null)).toBeUndefined();
   });
 
-  it('o cadastro guarda as posições; renomear muda a sugestão, não a série registrada', () => {
-    const registrada = com('p5', '5');
-    const [a] = lembrarMontagem([], 'e', registrada, '2026-10-19', 'x', [{ id: 'p5', rotulo: '5' }, { id: 'p3', rotulo: '3' }]);
-    expect(a!.perfis).toHaveLength(2);
-    expect(a!.ultimas.e!.montagem.perfil).toEqual({ id: 'p5', rotulo: '5' });
-    expect(comCadastro(registrada, lista('Alongado')).perfil?.rotulo).toBe('Alongado');
-    expect(registrada.perfil?.rotulo).toBe('5');
-    // Tirada do cadastro: não volta na sugestão.
-    expect(comCadastro(com('p9', '9'), lista('5')).perfil).toBeUndefined();
-    expect(normalizarAparelhos(lista('5'))).toEqual(lista('5'));
+  it('o cadastro antigo não perde as posições, e a máquina nova não ganha nenhuma', () => {
+    const antiga = lista('5');
+    const [a] = lembrarMontagem(antiga, 'e', pino, '2026-10-19', 'x');
+    expect(a!.perfis).toEqual([{ id: 'p5', rotulo: '5' }]);
+    expect(normalizarAparelhos(antiga)).toEqual(antiga);
+    expect(lembrarMontagem([], 'e', pino, '2026-10-19', 'x')[0]).not.toHaveProperty('perfis');
+    expect(comCadastro(com('p5', '5'), lista('Alongado')).perfil?.rotulo).toBe('Alongado');
+    // Fora do cadastro deste celular: o registro mostra a posição que tem.
+    expect(comCadastro(com('p9', '9'), lista('5')).perfil?.rotulo).toBe('9');
   });
 
-  it('a folha abre na última posição, deixa trocar e não numera repetido', () => {
-    const f = formularioDaMontagem(com('p5', '5'), false, [{ id: 'p3', rotulo: '3' }]);
-    expect(f.perfilId).toBe('p5');
-    expect(f.perfis.map((p) => p.id)).toEqual(['p3', 'p5']);
-    expect(montagemDoFormulario({ ...f, perfilId: 'p3' }, 'a1').montagem?.perfil).toEqual({ id: 'p3', rotulo: '3' });
-    expect(montagemDoFormulario({ ...f, perfilId: null }, 'a1').montagem).not.toHaveProperty('perfil');
-    expect(perfilNovo([{ id: 'a', rotulo: '2' }], 'b')).toEqual({ id: 'b', rotulo: '3' });
+  it('mudar o banco de um registro antigo não apaga a posição dele', () => {
+    const f = formularioDaMontagem(com('p5', '5'));
+    f.ajustes[0]!.posicao = 6;
+    expect(montagemDoFormulario(f, 'a1').montagem).toEqual({ ...com('p5', '5'), ajustes: [{ nome: 'Banco', posicao: 6, limite: 8 }, { nome: 'Encosto', posicao: 2, limite: 3 }] });
+    expect(montagemDoFormulario(formularioDaMontagem(pino), 'a1').montagem).not.toHaveProperty('perfil');
   });
 
-  it('sinaliza a mudança de posição só no mesmo aparelho', () => {
-    expect(mudancaDePosicao(com('p3', '3'), com('p5', '5'))).toBe('Posição diferente da última vez (era Perfil 5).');
-    expect(mudancaDePosicao(com('p5', '5'), com('p5', '5'))).toBeNull();
-    expect(mudancaDePosicao({ ...com('p3', '3'), aparelhoId: 'a2' }, com('p5', '5'))).toBeNull();
-    expect(mudancaDePosicao(com('p3', '3'), pino)).toBeNull();
+  it('a série nova não herda a posição', () => {
+    expect(semPosicao(com('p5', '5'))).toEqual(pino);
+    expect(semPosicao(pino)).toBe(pino);
+    expect(semPosicao(null)).toBeNull();
+    const aparelhos = lembrarMontagem([], 'e', com('p5', '5'), '2026-10-19', 'x');
+    expect(ultimaMontagemDe(aparelhos, 'e')).toEqual(pino);
   });
+});
+
+it('"Cada lado" e o nome do lado saem separados, para a tela e o PDF darem destaque', () => {
+  expect(partesDosLados('Máquina 1 · Cada lado: 10 kg em cima • 20 kg de anilhas')).toEqual([
+    { texto: 'Máquina 1 · ', destaque: false }, { texto: 'Cada lado:', destaque: true }, { texto: ' 10 kg em cima • 20 kg de anilhas', destaque: false },
+  ]);
+  expect(partesDosLados('lado esquerdo: 10 kg em cima, lado direito: 5 kg embaixo').filter((x) => x.destaque).map((x) => x.texto)).toEqual(['lado esquerdo:', 'lado direito:']);
+  expect(partesDosLados('20 kg por lado')).toEqual([{ texto: '20 kg por lado', destaque: false }]);
 });

@@ -2,8 +2,8 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { mesDeIso, mudarMes, NOMES_DOS_DIAS, semanasDoMes } from '../dominio/calendario';
-import { hojeIso } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { IconeBotao } from './IconeBotao';
@@ -43,9 +43,9 @@ const CELULA = 36;
  * é também hoje, mostra os dois (o traço fica). O nome acessível do dia diz ", hoje".
  */
 export function Calendario({ ancora, valor, aoEscolher, aoLimpar, aoFechar, minimo, maximo }: Props) {
+  const hoje = useHojeIso();
   const { cores, marcaTexto } = useTema();
   const { width, height } = useWindowDimensions();
-  const hoje = hojeIso();
   const [visto, setVisto] = useState(() => mesDeIso(valor, hoje));
   const semanas = semanasDoMes(visto);
 

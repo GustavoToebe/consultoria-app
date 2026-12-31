@@ -144,7 +144,7 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
                   <PreviaDaPagina documento={documento} pagina={p} marca={marca} largura={MINIATURA} nome={`Página ${i + 1}`} baixar={baixar} />
                 </View>
                 <View style={estilos.textos}>
-                  <Texto variante="bloco" numberOfLines={2}>{escritoNaPagina(p)}</Texto>
+                  <Texto variante="bloco" numberOfLines={2}>{p.titulo.trim() || escritoNaPagina(p)}</Texto>
                   <Texto variante="suave">{`${i + 1}. ${TIPOS_DE_PAGINA.find((t) => t.valor === p.tipo)?.rotulo}${p.imagemId ? ' com imagem' : ''}`}</Texto>
                   {problema ? <Texto variante="suave" cor={cores.atencao}>{textoDoProblema(problema)}</Texto> : null}
                 </View>

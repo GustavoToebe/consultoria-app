@@ -29,7 +29,7 @@ record DesenhoDoPost(int margem, Integer pe, Map<String, String> cores, Map<Stri
 
     /** Uma forma no fundo da página, medida das bordas dela. */
     record Enfeite(int x, int largura, Integer topo, Integer base, Integer altura, int raio, String cor,
-                   boolean acimaDaMarca, boolean menosNaUltima) {
+                   boolean acimaDaMarca, boolean menosNaUltima, Integer halo) {
     }
 
     record Marca(int x, int largura, int altura, int recuoX, int recuoY, int espaco, int raio, Arte.Alinhamento alinhar, Letra nome,
@@ -46,18 +46,18 @@ record DesenhoDoPost(int margem, Integer pe, Map<String, String> cores, Map<Stri
 
     /** Como um texto é escrito, seja um bloco, o nome da marca, o cabeçalho de uma coluna, o nome ou o @. */
     record Letra(String fonte, String cor, int maximo, int minimo, int linhas, Arte.Alinhamento alinhar, Integer entrelinha,
-                 boolean maiusculas, Caixa caixa) {
+                 boolean maiusculas, Caixa caixa, Arte.Brilho brilho) {
 
         Letra naCor(String outra) {
-            return new Letra(fonte, outra, maximo, minimo, linhas, alinhar, entrelinha, maiusculas, caixa);
+            return new Letra(fonte, outra, maximo, minimo, linhas, alinhar, entrelinha, maiusculas, caixa, brilho);
         }
 
         Letra noTamanho(int tamanho) {
-            return new Letra(fonte, cor, tamanho, tamanho, linhas, alinhar, entrelinha, maiusculas, caixa);
+            return new Letra(fonte, cor, tamanho, tamanho, linhas, alinhar, entrelinha, maiusculas, caixa, brilho);
         }
 
         Letra alinhada(Arte.Alinhamento lado) {
-            return new Letra(fonte, cor, maximo, minimo, linhas, lado, entrelinha, maiusculas, caixa);
+            return new Letra(fonte, cor, maximo, minimo, linhas, lado, entrelinha, maiusculas, caixa, brilho);
         }
     }
 
@@ -88,10 +88,10 @@ record DesenhoDoPost(int margem, Integer pe, Map<String, String> cores, Map<Stri
                  String fonte, String cor, int maximo, int minimo, int linhas, Arte.Alinhamento alinhar, Integer entrelinha,
                  boolean maiusculas, Caixa caixa, int vao, int marcador, Numeros numeros, Cartao cartao, Divisa divisa, int entre,
                  Letra titulo, List<String> rotulos, List<CartaoDaColuna> cartoes, int recuo, boolean cheia, Divisoria divisoria,
-                 Letra nome, Letra arroba, String circulo, Letra inicial) {
+                 Letra nome, Letra arroba, String circulo, Letra inicial, Arte.Brilho brilho) {
 
         Letra letra() {
-            return new Letra(fonte, cor, maximo, minimo, linhas, alinhar, entrelinha, maiusculas, caixa);
+            return new Letra(fonte, cor, maximo, minimo, linhas, alinhar, entrelinha, maiusculas, caixa, brilho);
         }
 
         boolean alturaFixa() {

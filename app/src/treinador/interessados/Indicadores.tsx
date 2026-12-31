@@ -5,8 +5,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { indicadoresInscricoes } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { centavosParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import { contagemParaTela } from '../../dominio/numeros';
 import { analisesEmUmaLinha, arranjoDosGrupos, MINIMO_DO_CARTAO, VAO_DOS_CARTOES, VAO_DOS_GRUPOS } from '../../dominio/colunasDeInteressados';
@@ -87,10 +87,11 @@ const COLUNAS_DAS_ANALISES = duasColunasCom(360, VAO_ANALISES);
  * andam juntos; trocar o período esmaece os números até a resposta.
  */
 export function Indicadores() {
+  const hoje = useHojeEmBrasilia();
   const { cores, fatorTexto } = useTema();
   const { largura: larguraDosGrupos, aoMedir: aoMedirGrupos } = useFaixaDeLargura();
   const [periodo, setPeriodo] = useState<PeriodoDosIndicadores>('30');
-  const { de, ate } = intervaloDoPeriodo(periodo, hojeEmBrasilia());
+  const { de, ate } = intervaloDoPeriodo(periodo, hoje);
   const dados = useCarregar(`inscricoes:indicadores:${de}:${ate}`, () => indicadoresInscricoes(de, ate));
   const ind = dados.dados;
   // Tela larga (24/11): medida da área das análises, que decide se as quatro ficam numa linha só.

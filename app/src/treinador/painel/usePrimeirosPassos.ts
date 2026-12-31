@@ -24,8 +24,9 @@ const semEsperar = (marca: MarcaDosPrimeirosPassos | 'DISPENSADO') => void marca
  * Os Primeiros passos do Início. `situacao`: `carregando` (nem o bloco nem o Próximo passo, para não piscar), `aberto`, `concluido`
  * ("Tudo pronto para atender") ou `fora` (dispensado, terminado numa visita anterior, perfil sem passos, ou a consulta falhou: é só
  * um guia, então o Próximo passo assume). Terminou agora: fica até a pessoa sair do Início e não volta na visita seguinte.
+ * `ligado` falso (no teste grátis o cartão do teste é o guia): nada é lido nem gravado.
  */
-export function usePrimeirosPassos() {
+export function usePrimeirosPassos(ligado = true, aoVoltar = false) {
   const { usuario } = useSessao();
   const contexto = useContextoDosPassos();
   const { avisar } = useAviso();
@@ -33,8 +34,8 @@ export function usePrimeirosPassos() {
   const [terminouAgora, setTerminouAgora] = useState(false);
   const [conferindo, setConferindo] = useState(false);
   const tem = temPrimeirosPassos(contexto);
-  const noInicio = tem && !!estado && (!estado.dispensado || terminouAgora);
-  const carregar = useCarregar(noInicio ? 'inicio:primeiros-passos' : null, primeirosPassos);
+  const noInicio = ligado && tem && !!estado && (!estado.dispensado || terminouAgora);
+  const carregar = useCarregar(noInicio ? 'inicio:primeiros-passos' : null, primeirosPassos, { aoVoltar });
   const recarregar = carregar.recarregar;
   const fonte = fonteDaConsulta(carregar);
   const dados = noInicio && fonte.situacao === 'pronta' && Array.isArray(fonte.dados.feitos) && (!fonte.dados.dispensado || terminouAgora) ? fonte.dados : null;
@@ -52,7 +53,7 @@ export function usePrimeirosPassos() {
   useFocusEffect(useCallback(() => () => setTerminouAgora(false), []));
 
   const situacao = passos ? (passos.concluido ? 'concluido' as const : 'aberto' as const)
-    : (tem && !estado) || (noInicio && fonte.situacao === 'carregando') ? 'carregando' as const : 'fora' as const;
+    : (ligado && tem && !estado) || (noInicio && fonte.situacao === 'carregando') ? 'carregando' as const : 'fora' as const;
 
   return {
     situacao, passos, conferindo,

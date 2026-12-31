@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type { InscricaoDetalhe, RetornoInscricao } from '../../api/inscricoesTipos';
 import { alterarRetorno, concluirRetorno, marcarRetorno } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { dataHoraParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import { estaAberta, seloDoRetorno } from '../../dominio/inscricoes';
 import { useTema } from '../../tema/TemaProvider';
@@ -31,12 +31,12 @@ export function RetornosDaInscricao({ dados, podeAlterar, responsaveis, executar
   executar: Executar;
   ocupado: string | null;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [editando, setEditando] = useState<RetornoInscricao | 'novo' | null>(null);
   const [verConcluidos, setVerConcluidos] = useState(false);
   // Concluídos agora, à espera de "marcar próximo" ou "dispensar": ficam no lugar deles até a escolha.
   const [aSeguir, setASeguir] = useState<readonly string[]>([]);
   const tirar = (id: string) => setASeguir((ids) => ids.filter((x) => x !== id));
-  const hoje = hojeEmBrasilia();
   const pendentes = dados.retornos.filter((r) => !r.concluidoEm || aSeguir.includes(r.id)).sort((a, b) => a.data.localeCompare(b.data));
   const concluidos = dados.retornos.filter((r) => r.concluidoEm && !aSeguir.includes(r.id));
   const pode = podeAlterar && estaAberta(dados.situacao);

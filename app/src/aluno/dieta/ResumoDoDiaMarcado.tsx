@@ -38,15 +38,18 @@ const cabeONumero = (larguraDoBloco: number, texto: string) => larguraDoBloco >=
  * "Só quantidades": só "3 de 5 refeições". Números inteiros, na fonte do app com algarismos tabulares, na cor do texto; cor
  * só na identificação da refeição e no que passou da meta (âmbar, nunca vermelho).
  */
-export function ResumoDoDiaMarcado({ refeicoes, marcadas, visiveis, previa = false }: {
+export function ResumoDoDiaMarcado({ refeicoes, marcadas, visiveis, previa = false, quando = null }: {
   refeicoes: Refeicao[]; marcadas: RefeicaoMarcada[]; visiveis: ValoresVisiveis; previa?: boolean;
+  /** "dd/mm" quando o dia aberto não é hoje. */
+  quando?: string | null;
 }) {
+  const titulo = quando ? `Marcado em ${quando}` : 'Marcado hoje';
   // Na prévia, o porquê dos checks desabilitados, uma vez só (P5), em vez de embaixo de cada item.
   const motivo = previa ? <Texto variante="pequeno">{PREVIA_NAO_MARCA}</Texto> : null;
   if (!visiveis.macros) {
     const { feitas, total } = refeicoesFeitas(refeicoes, marcadas);
     return (
-      <Cartao titulo="Marcado hoje">
+      <Cartao titulo={titulo}>
         <Texto variante="bloco" style={TABULAR}>{`${feitas} de ${total} ${total === 1 ? 'refeição' : 'refeições'}`}</Texto>
         {motivo}
       </Cartao>
@@ -55,14 +58,14 @@ export function ResumoDoDiaMarcado({ refeicoes, marcadas, visiveis, previa = fal
   if (!visiveis.kcal) {
     const proteina = proteinaDoDia(refeicoes, marcadas);
     return (
-      <Cartao titulo="Marcado hoje">
+      <Cartao titulo={titulo}>
         <LinhaDoMacro nome="Proteína" cor={MACROS[0].cor} marcada={proteina.marcada} meta={proteina.meta} destaque />
         {motivo}
       </Cartao>
     );
   }
   return (
-    <Cartao titulo="Marcado hoje">
+    <Cartao titulo={titulo}>
       <Calorias refeicoes={refeicoes} marcadas={marcadas} />
       <VerMacros refeicoes={refeicoes} marcadas={marcadas} />
       {motivo}

@@ -4,12 +4,15 @@
  * A montagem vai COPIADA em cada série registrada (ajustes e anilhas daquele dia); a lista de aparelhos, com a última montagem
  * confirmada de cada exercício, fica no repositório local e sincroniza entre os celulares (`aparelhoSincronizado`). A `carga` do registro continua sendo o
  * total em kg (os dois lados; a barra e a máquina ficam fora): por lado é só o que se mostra, nunca o que se grava como carga.
- * Sem anilhas nos dois lados = "Pino da máquina" (a carga é a de sempre). Um lado só: não se infere o outro, não há total.
- * Perfil de resistência (passo 5): a posição do seletor (came) com o nome que a máquina traz. Só registra o que o aluno
- * informa; nunca vira carga. O `id` fica igual ao renomear; a série guarda a cópia do rótulo daquele dia.
+ * Sem anilhas nos dois lados = peso no pino (a carga é a de sempre). Um lado só: não se infere o outro, não há total.
+ * Posição da alavanca (`perfil`, `perfis`): saiu das telas em 30/12. O que já foi registrado continua lido, mostrado e no próprio grupo
+ * de comparação; série nova não a recebe (`semPosicao`).
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
  */
+import type { EtapaRegistrada } from '../api/tipos';
 import { pesoDoInventarioValido } from './cargasPossiveis';
+import { mesmoPonto, NOMES_INICIAIS_DA_DIVISAO } from './perfilDeResistencia';
+import { normalizarPesos, type PesosDaMaquina } from './pilhaDaMaquina';
 import { CARGA_MAXIMA_KG, textoDaCarga, unidadeColada, type UnidadeDeCarga } from './unidadeDeCarga';
 
 export interface AjusteDoAparelho {
@@ -36,7 +39,7 @@ export interface MontagemDoAparelho {
   ajustes: AjusteDoAparelho[];
   esquerdo: SuporteDeAnilhas[];
   direito: SuporteDeAnilhas[];
-  /** Posição do seletor de resistência nesta série; ausente/nulo = sem informação. */
+  /** Só em registro antigo: a posição da alavanca daquele dia. */
   perfil?: PerfilDeResistencia | null;
 }
 
@@ -144,16 +147,40 @@ export function comAnilha(suporte: SuporteDeAnilhas, kg: number, delta: 1 | -1):
 
 export const textoDoAjuste = (a: AjusteDoAparelho) => `${a.nome} ${a.posicao}${a.limite == null ? '' : `/${a.limite}`}`;
 
-/** "57,5 kg por lado", os dois quando diferem, ou só o informado; `null` sem anilhas. */
-export function textoDosLados(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): string | null {
+export const pesoDoSuporte = (s: SuporteDeAnilhas | undefined): number => (s && subtotalDoLado([s])) ?? 0;
+
+/** O peso de cada suporte de um lado, na unidade da tela: "10 kg em cima · 90 kg no meio"; `null` sem peso nenhum. */
+export function textoDosPontos(lado: readonly SuporteDeAnilhas[], unidade: UnidadeDeCarga = 'kg'): string | null {
+  const partes = lado.filter((s) => s.anilhas.length).map((s) => `${textoDaCarga(pesoDoSuporte(s), unidade)} ${s.nome.trim().toLocaleLowerCase('pt-BR')}`);
+  return unidadeColada(partes.join(' · ')) || null;
+}
+
+/** Um suporte só, com o nome que o app deu ("Suporte 1"), não diz nada. */
+const semNomes = (lado: readonly SuporteDeAnilhas[]) => lado.every((s) => !s.anilhas.length) || (lado.length === 1 && /^Suporte \d+$/.test(lado[0]!.nome));
+const nosPontosIniciais = (lado: readonly SuporteDeAnilhas[]) => lado.every((s) => NOMES_INICIAIS_DA_DIVISAO.some((n) => mesmoPonto(n, s.nome)));
+
+/**
+ * "57,5 kg por lado", os dois quando diferem, ou só o informado; `null` sem anilhas. Com mais de um suporte, o peso de cada um pelo
+ * nome gravado na série, que é o que valia naquele treino: "Cada lado: 10 kg em cima · 90 kg no meio". Fora do `historico` (série em
+ * andamento), só nos três pontos com os nomes iniciais.
+ */
+export function textoDosLados(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg', historico = false): string | null {
   const e = subtotalDoLado(m.esquerdo);
   const d = subtotalDoLado(m.direito);
-  if (e != null && d != null) {
-    return e === d ? `${textoDaCarga(e, unidade)} por lado` : `esquerdo ${textoDaCarga(e, unidade)}, direito ${textoDaCarga(d, unidade)}`;
+  const lados = [m.esquerdo, m.direito];
+  if (lados.some((l) => !semNomes(l)) && (historico || lados.every(nosPontosIniciais))) {
+    const [de, dd] = lados.map((l) => textoDosPontos(l, unidade));
+    if (de && dd) return de === dd ? `Cada lado: ${de}` : `lado esquerdo: ${de}, lado direito: ${dd}`;
+    return de ? `só o lado esquerdo: ${de}` : `só o lado direito: ${dd}`;
   }
+  if (e != null && d != null) return e === d ? `${textoDaCarga(e, unidade)} por lado` : `esquerdo ${textoDaCarga(e, unidade)}, direito ${textoDaCarga(d, unidade)}`;
   if (e != null) return `só o lado esquerdo: ${textoDaCarga(e, unidade)}`;
   return d != null ? `só o lado direito: ${textoDaCarga(d, unidade)}` : null;
 }
+
+/** O texto das montagens em pedaços, com "Cada lado:" (ou o nome do lado) marcado para a tela e o PDF darem destaque. */
+export const partesDosLados = (texto: string): { texto: string; destaque: boolean }[] =>
+  texto.split(/((?:Cada lado|lado esquerdo|lado direito):)/).filter(Boolean).map((t) => ({ texto: t, destaque: /^(?:Cada lado|lado esquerdo|lado direito):$/.test(t) }));
 
 export const textoDoPerfil = (p: PerfilDeResistencia) => `Perfil ${p.rotulo}`;
 
@@ -170,7 +197,7 @@ export interface ResumoDasAnilhas {
 
 /** O total a mostrar junto do botão de salvar e na série; `null` sem anilhas. */
 export function resumoDasAnilhas(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): ResumoDasAnilhas | null {
-  const lados = textoDosLados(m, unidade);
+  const lados = textoDosLados(m, unidade, true);
   if (lados == null) return null;
   const esquerdo = subtotalDoLado(m.esquerdo);
   const direito = subtotalDoLado(m.direito);
@@ -189,8 +216,8 @@ export function resumoDasAnilhas(m: MontagemDoAparelho, unidade: UnidadeDeCarga 
 export const PREFIXO_DA_PRIMEIRA_MAQUINA = 'padrao-';
 
 /**
- * O que se compara com o quê em recordes e histórico: o aparelho e, com o seletor informado, a posição (`aparelhoId` ou
- * `aparelhoId|posiçãoId`); sem montagem, ou na primeira máquina sem seletor, `undefined` (grupo "sem identificação",
+ * O que se compara com o quê em recordes e histórico: o aparelho e, em registro antigo com a alavanca, a posição (`aparelhoId` ou
+ * `aparelhoId|posiçãoId`); sem montagem, ou na primeira máquina sem posição, `undefined` (grupo "sem identificação",
  * que nunca se perde). Espelho do `@Formula` de `ExecucaoSerie` (o `perfilId` que a API devolve é este valor).
  */
 export function grupoDaMontagem(montagem: unknown): string | undefined {
@@ -206,21 +233,25 @@ export function chaveDoRecorde(exercicioId: string, montagem: unknown): string {
   return grupo ? `${exercicioId}|${grupo}` : exercicioId;
 }
 
-/** A posição de hoje difere da usada da última vez no mesmo aparelho; `null` quando não há o que comparar. */
-export function mudancaDePosicao(atual: MontagemDoAparelho | null, daUltimaVez: MontagemDoAparelho | null): string | null {
-  const [a, b] = [atual?.perfil, daUltimaVez?.perfil];
-  if (!a || !b || a.id === b.id || atual!.aparelhoId !== daUltimaVez!.aparelhoId) return null;
-  return `Posição diferente da última vez (era ${textoDoPerfil(b)}).`;
-}
-
-/** "Inclinado A · Banco 4/8 · Encosto 2/3 · Perfil 5 · 57,5 kg por lado • 115 kg de anilhas". */
+/** "Inclinado A · Banco 4/8 · Encosto 2/3 · 57,5 kg por lado • 115 kg de anilhas". */
 export function textoDaMontagem(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): string {
   return [m.apelido, ...m.ajustes.map(textoDoAjuste), m.perfil ? textoDoPerfil(m.perfil) : null, resumoDasAnilhas(m, unidade)?.texto].filter(Boolean).join(' · ');
 }
 
+/**
+ * A montagem como ela foi usada: na série com etapas (`etapas` não nula) as anilhas só contam quando alguma etapa feita, sem carga
+ * extra, tem o total delas; sem isso ficam só a máquina e os ajustes. Com um lado só não há total para comparar.
+ */
+export function montagemUsada(montagem: MontagemDoAparelho | null, etapas: unknown): MontagemDoAparelho | null {
+  const total = montagem ? totalDaMontagem(montagem) : null;
+  if (!montagem || total === null || !Array.isArray(etapas)) return montagem;
+  const usa = (etapas as EtapaRegistrada[]).some((e) => e.situacao === 'FEITA' && !e.cargaExtra && e.carga === total);
+  return usa ? montagem : { ...montagem, esquerdo: [], direito: [] };
+}
+
 /** As montagens de uma lista de séries, sem repetir, para o histórico e o "Ver treino"; `null` sem nenhuma. */
-export function montagensDoAparelho(series: readonly { montagem?: unknown }[], unidade: UnidadeDeCarga = 'kg'): string | null {
-  const textos = [...new Set(series.map((s) => lerMontagem(s.montagem)).filter((m) => m != null).map((m) => textoDaMontagem(m, unidade)))];
+export function montagensDoAparelho(series: readonly { montagem?: unknown; etapas?: unknown }[], unidade: UnidadeDeCarga = 'kg'): string | null {
+  const textos = [...new Set(series.map((s) => montagemUsada(lerMontagem(s.montagem), s.etapas)).filter((m) => m != null).map((m) => textoDaMontagem(m, unidade)))];
   return textos.length ? textos.join('; ') : null;
 }
 
@@ -229,31 +260,23 @@ export function montagensDoAparelho(series: readonly { montagem?: unknown }[], u
 export interface FormularioDaMontagem {
   apelido: string;
   ajustes: { nome: string; posicao: number | null; limite: number | null }[];
-  /** "Anilhas dos lados"; falso = "Pino da máquina". */
+  /** Peso em anilhas dos lados; falso = no pino. */
   comAnilhas: boolean;
   esquerdo: SuporteDeAnilhas[];
   direito: SuporteDeAnilhas[];
-  /** As posições do seletor deste aparelho (vazio = máquina sem seletor) e a escolhida nesta série. */
-  perfis: PerfilDeResistencia[];
-  perfilId: string | null;
+  /** A posição da alavanca de um registro antigo: sem campo na folha, só não se perde ao mudar o resto. */
+  perfil?: PerfilDeResistencia | null;
 }
 
 export const suporteNovo = (lado: readonly SuporteDeAnilhas[]): SuporteDeAnilhas => ({ nome: `Suporte ${lado.length + 1}`, anilhas: [] });
 export const copiarLado = (lado: readonly SuporteDeAnilhas[]): SuporteDeAnilhas[] => lado.map((s) => ({ nome: s.nome, anilhas: s.anilhas.map((a) => ({ ...a })) }));
-
-/** Posição nova, numerada em sequência (o aluno troca pelo nome da máquina se quiser). */
-export function perfilNovo(perfis: readonly PerfilDeResistencia[], id: string): PerfilDeResistencia {
-  let n = perfis.length + 1;
-  while (perfis.some((p) => p.rotulo === String(n))) n++;
-  return { id, rotulo: String(n) };
-}
 
 /** As posições do cadastro e, se faltar (outro celular), a da montagem. */
 const comPerfil = (perfis: readonly PerfilDeResistencia[], perfil: PerfilDeResistencia | null | undefined) =>
   !perfil || perfis.some((p) => p.id === perfil.id) ? [...perfis] : [...perfis, perfil].slice(-PERFIS_MAXIMO);
 
 /** A folha a partir de uma montagem (ou em branco): cada lado começa com um suporte vazio para receber as anilhas. */
-export function formularioDaMontagem(m: MontagemDoAparelho | null, semAnilhas = false, perfis: readonly PerfilDeResistencia[] = []): FormularioDaMontagem {
+export function formularioDaMontagem(m: MontagemDoAparelho | null, semAnilhas = false): FormularioDaMontagem {
   const lado = (l: readonly SuporteDeAnilhas[]) => (l.length ? copiarLado(l) : [suporteNovo([])]);
   return {
     apelido: m?.apelido ?? '',
@@ -261,18 +284,13 @@ export function formularioDaMontagem(m: MontagemDoAparelho | null, semAnilhas = 
     comAnilhas: !semAnilhas && !!m && temAnilhas(m),
     esquerdo: lado(m?.esquerdo ?? []),
     direito: lado(m?.direito ?? []),
-    perfis: comPerfil(perfis, m?.perfil),
-    perfilId: m?.perfil?.id ?? null,
+    perfil: m?.perfil ?? null,
   };
 }
 
-/** As posições que a folha guarda no cadastro: a que ficou sem nome sai. */
-export const perfisDoFormulario = (f: FormularioDaMontagem): PerfilDeResistencia[] =>
-  f.perfis.map((p) => ({ id: p.id, rotulo: p.rotulo.trim() })).filter((p) => p.rotulo);
-
 /** Nada do aparelho foi informado: a folha pode gravar só a carga. */
 export const semAparelho = (f: FormularioDaMontagem): boolean =>
-  !f.comAnilhas && !f.apelido.trim() && !perfisDoFormulario(f).length && f.ajustes.every((a) => !a.nome.trim() && a.posicao == null && a.limite == null);
+  !f.comAnilhas && !f.apelido.trim() && f.ajustes.every((a) => !a.nome.trim() && a.posicao == null && a.limite == null);
 
 /**
  * O que a folha grava, ou os erros. Linha de ajuste vazia e suporte sem anilha saem; suporte sem nome ganha "Suporte N"; um
@@ -297,8 +315,7 @@ export function montagemDoFormulario(
   const direito = lado(f.direito);
   if (f.comAnilhas && !esquerdo.length && !direito.length) erros.anilhas = 'Adicione as anilhas de pelo menos um lado ou volte ao pino da máquina.';
   else if ((subtotalDoLado(esquerdo) ?? 0) + (subtotalDoLado(direito) ?? 0) > CARGA_MAXIMA_KG) erros.anilhas = `A soma passa de ${CARGA_MAXIMA_KG} kg.`;
-  const perfil = perfisDoFormulario(f).find((p) => p.id === f.perfilId);
-  const montagem = Object.keys(erros).length ? null : lerMontagem({ aparelhoId, apelido, ajustes, esquerdo, direito, perfil });
+  const montagem = Object.keys(erros).length ? null : lerMontagem({ aparelhoId, apelido, ajustes, esquerdo, direito, perfil: f.perfil });
   return { montagem, erros };
 }
 
@@ -315,10 +332,12 @@ export interface Aparelho {
   id: string;
   apelido: string;
   arquivado: boolean;
-  /** Posições do seletor de resistência; ausente = não configurado neste celular. */
+  /** Só em cadastro antigo: as posições da alavanca, que o servidor guarda e o app não apaga. */
   perfis?: PerfilDeResistencia[];
   /** Os ajustes da montagem mais recente, em qualquer exercício. */
   ajustes?: AjusteDoAparelho[];
+  /** As placas da pilha, na máquina de pino; ausente = o aluno não informou. */
+  pesos?: PesosDaMaquina;
   /** Última montagem confirmada por exercício da biblioteca. */
   ultimas: Record<string, UltimaMontagem>;
 }
@@ -334,13 +353,13 @@ export const maisNova = (a: UltimaMontagem, b: UltimaMontagem) => (a.data !== b.
  * ou o que chega atrasado). O apelido é o da montagem (renomear), e usar um arquivado o traz de volta.
  */
 export function lembrarMontagem(
-  aparelhos: readonly Aparelho[], exercicioId: string, montagem: MontagemDoAparelho, data: string, em: string, perfis?: PerfilDeResistencia[],
+  aparelhos: readonly Aparelho[], exercicioId: string, montagem: MontagemDoAparelho, data: string, em: string,
 ): Aparelho[] {
   const antes = aparelhos.find((a) => a.id === montagem.aparelhoId);
   const nova: UltimaMontagem = { montagem, data, em };
   const atual = antes?.ultimas[exercicioId];
   const ultimas = { ...antes?.ultimas, ...((!atual || maisNova(nova, atual)) && { [exercicioId]: nova }) };
-  const posicoes = perfis ?? antes?.perfis ?? (montagem.perfil ? [] : undefined);
+  const posicoes = antes?.perfis ?? (montagem.perfil ? [] : undefined);
   const maisRecente = Object.values(antes?.ultimas ?? {}).every((u) => maisNova(nova, u));
   const ajustes = maisRecente ? montagem.ajustes : antes?.ajustes;
   const aparelho: Aparelho = {
@@ -370,23 +389,49 @@ export function aparelhosDoExercicio(aparelhos: readonly Aparelho[], exercicioId
   });
 }
 
+/** A máquina que vale para o exercício sem outra escolhida: a usada por último nele ou, sem nenhuma, a primeira dele. */
+export function maquinaDoExercicio(aparelhos: readonly Aparelho[], exercicioId: string): Aparelho | null {
+  return aparelhosDoExercicio(aparelhos, exercicioId).find((a) => a.ultimas[exercicioId])
+    ?? aparelhos.find((a) => !a.arquivado && a.id === `${PREFIXO_DA_PRIMEIRA_MAQUINA}${exercicioId}`) ?? null;
+}
+
+export const SEM_VAGA_DE_MAQUINA = `Você chegou ao limite de ${APARELHOS_MAXIMO} máquinas. Os pesos não foram salvos.`;
+export const semVagaDeMaquina = (aparelhos: readonly Aparelho[], id: string) => aparelhos.length >= APARELHOS_MAXIMO && !aparelhos.some((a) => a.id === id);
+
+/** Guarda as placas da máquina; a que ainda não existia entra na lista (cheia, não entra: o servidor recusaria). */
+export function comPesos(aparelhos: readonly Aparelho[], maquina: { id: string; apelido: string }, pesos: PesosDaMaquina): Aparelho[] {
+  if (aparelhos.some((a) => a.id === maquina.id)) return aparelhos.map((a) => (a.id === maquina.id ? { ...a, pesos, arquivado: false } : a));
+  return aparelhos.length >= APARELHOS_MAXIMO ? [...aparelhos]
+    : [...aparelhos, { id: maquina.id, apelido: maquina.apelido.slice(0, APELIDO_MAXIMO), arquivado: false, pesos, ultimas: {} }];
+}
+
+/** O nome na lista: o que o aluno deu ou, no automático ("Máquina 1"), o do exercício em que ela é usada. */
+export function nomeDaMaquinaNaLista(a: Pick<Aparelho, 'id' | 'apelido' | 'ultimas'>, nomesDosExercicios: ReadonlyMap<string, string>): string {
+  if (!/^Máquina \d+$/.test(a.apelido)) return a.apelido;
+  const ids = [...Object.keys(a.ultimas), ...(a.id.startsWith(PREFIXO_DA_PRIMEIRA_MAQUINA) ? [a.id.slice(PREFIXO_DA_PRIMEIRA_MAQUINA.length)] : [])];
+  return ids.map((id) => nomesDosExercicios.get(id)).find(Boolean) ?? a.apelido;
+}
+
+/** A montagem para uma série nova: a posição da alavanca fica só no registro antigo. */
+export function semPosicao<T extends MontagemDoAparelho | null>(m: T): T {
+  if (!m?.perfil) return m;
+  const { perfil: _, ...resto } = m;
+  return resto as T;
+}
+
 /** A última montagem confirmada do exercício (a do aparelho usado por último), com o apelido de agora. */
 export function ultimaMontagemDe(aparelhos: readonly Aparelho[], exercicioId: string): MontagemDoAparelho | null {
   const aparelho = aparelhosDoExercicio(aparelhos, exercicioId)[0];
   const ultima = aparelho?.ultimas[exercicioId];
-  return ultima ? { ...ultima.montagem, apelido: aparelho!.apelido } : null;
+  return ultima ? semPosicao({ ...ultima.montagem, apelido: aparelho!.apelido }) : null;
 }
 
-/**
- * A montagem com os nomes de agora (repetir uma série antiga não desfaz o renomear). Posição que o aluno tirou do cadastro
- * não volta na sugestão.
- */
+/** A montagem com os nomes de agora: repetir uma série antiga não desfaz o renomear. */
 export function comCadastro(m: MontagemDoAparelho, aparelhos: readonly Aparelho[]): MontagemDoAparelho {
   const a = aparelhos.find((x) => x.id === m.aparelhoId);
   if (!a) return m;
-  const { perfil, ...resto } = m;
-  const deAgora = a.perfis && perfil ? a.perfis.find((p) => p.id === perfil.id) : perfil;
-  return { ...resto, apelido: a.apelido, ...(deAgora && { perfil: deAgora }) };
+  const perfil = m.perfil && (a.perfis?.find((p) => p.id === m.perfil!.id) ?? m.perfil);
+  return { ...m, apelido: a.apelido, ...(perfil && { perfil }) };
 }
 
 /** A lista salva (ou qualquer lixo), conferida. */
@@ -404,7 +449,8 @@ export function normalizarAparelhos(valor: unknown): Aparelho[] {
     }
     const perfis = Array.isArray(o.perfis) ? o.perfis.slice(0, PERFIS_MAXIMO).map(lerPerfil).filter((p) => p !== null) : null;
     const ajustes = lista(o.ajustes, AJUSTES_MAXIMO, lerAjuste);
-    saida.push({ id: o.id, apelido: o.apelido, arquivado: o.arquivado === true, ...(perfis && { perfis }), ...(ajustes && { ajustes }), ultimas });
+    const pesos = normalizarPesos(o.pesos);
+    saida.push({ id: o.id, apelido: o.apelido, arquivado: o.arquivado === true, ...(perfis && { perfis }), ...(ajustes && { ajustes }), ...(pesos && { pesos }), ultimas });
   }
   return saida;
 }

@@ -135,9 +135,12 @@ class ArquiteturaTest {
      * primeiro nome dele e o nome do exercício (nunca o texto da nota), apagado quando o envio sai, é cancelado, esgota as tentativas
      * ou vence e na anonimização; o nome do aluno é lido, com consultoria explícita, só para montar esse corpo e o do aviso de atenção);
      * {@code GoogleAgendaRepositorio} (V233, conexão e fila do Google Agenda: o job reserva e encerra de todas as consultorias, sem
-     * tenant; toda consulta e escrita leva {@code consultoria_id} explícito e do compromisso só lê horário, tipo, local e link).
+     * tenant; toda consulta e escrita leva {@code consultoria_id} explícito e do compromisso só lê horário, tipo, local e link; na
+     * ida e volta, V607, também o vínculo, o código de erro e o título do evento pessoal do próprio dono).
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
+            // Extrato de Movimentações: UNION das cobranças pagas, taxas, lançamentos e transferências, paginado; consultoria_id em cada ramo
+            "br.com.treinos.api.pagamentos.ExtratoConsulta",
             "br.com.treinos.api.auth.ContadorBanco",
             // plataforma.refresh_token (sem tenant, só hash e sujeito): marca as sessões de quem perdeu o acesso e acha a marca pelo hash
             "br.com.treinos.api.auth.AcessoRetirado",
@@ -159,6 +162,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
             // V299: temas de hoje dos posts (tabela global, iguais para todas as consultorias, sem dado de ninguém)
             "br.com.treinos.api.posts.TemaDoDiaRepositorio",
+            // V561: materiais da Central (tabelas globais, gravadas pelo job sem TenantContext; o treinador só lê)
+            "br.com.treinos.api.posts.MaterialRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             // V368: registro de cardio (upsert pela chave natural ou pelo id, consultoria e aluno explícitos)
             "br.com.treinos.api.cardio.CardioUpsert",
@@ -322,6 +327,8 @@ class ArquiteturaTest {
                                 "AlunoMarcacaoDaDietaController",
                                 // Aparelhos do próprio aluno (hasRole ALUNO, sempre o da sessão); a exportação LGPD os lê com REGISTRO_LER.
                                 "AlunoAparelhosController",
+                                // Academia do próprio aluno (hasRole ALUNO, sempre o da sessão); a exportação LGPD a lê com REGISTRO_LER.
+                                "AlunoAcademiaController",
                                 // "Excluir minha conta" (hasRole ALUNO, sempre a conta da sessão, com a senha dela).
                                 "ExclusaoDeContaController",
                                 // Plano comercial e cobranças do próprio aluno (hasRole ALUNO, sempre o da sessão, só leitura).

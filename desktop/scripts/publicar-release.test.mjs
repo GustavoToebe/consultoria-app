@@ -156,7 +156,7 @@ test('assinatura de outra chave não publica nada', () => {
 
 const lerManifesto = (repositorio, tag, nome = 'latest.json') => JSON.parse(repositorio.baixar(tag, nome));
 
-test('com o macOS, um manifesto só leva as duas arquiteturas; o estável sai sem o Mac', () => {
+test('com o macOS, um manifesto só leva as duas arquiteturas; o estável leva o Mac junto', () => {
   const repositorio = repositorioFalso();
   const pedido = { versao: '0.2.0', canal: 'piloto', macos: true, pasta: assinar('0.2.0', { macos: true }) };
   publicar(repositorio, pedido, conf('0.2.0'));
@@ -171,7 +171,7 @@ test('com o macOS, um manifesto só leva as duas arquiteturas; o estável sai se
 
   promover(repositorio, { versao: '0.2.0' }, conf('0.2.0'));
   const estavel = lerManifesto(repositorio, 'desktop-canal-estavel');
-  assert.deepEqual(estavel.platforms, { 'windows-x86_64': platforms['windows-x86_64'] });
+  assert.deepEqual(estavel.platforms, platforms);
 });
 
 test('sem pedir o macOS, publica só o Windows mesmo que os arquivos do Mac estejam na pasta', () => {

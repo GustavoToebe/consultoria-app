@@ -46,7 +46,7 @@ export function CartaoDosCardios() {
               <Texto variante="suave" numerico>{origemEData(c)}</Texto>
               {c.situacao === 'LOCAL' ? <Selo texto="Aguardando envio" /> : null}
               {c.situacao === 'FALHOU' ? <Selo texto="Não enviado" tipo="perigo" /> : null}
-              {c.situacao === 'FALHOU' && c.motivo ? <Texto variante="pequeno">{c.motivo}</Texto> : null}
+              {c.situacao === 'FALHOU' && c.motivo ? <Texto>{c.motivo}</Texto> : null}
             </View>
             <View style={estilos.acoes}>
               <IconeBotao Icone={Share2} rotulo={`Criar imagem do cardio: ${nome}`} aoTocar={() => router.push(caminhoDaImagem(c))} />

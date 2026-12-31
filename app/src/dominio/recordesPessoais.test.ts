@@ -186,7 +186,7 @@ describe('recordesDoExercicio (na tela do aluno, sem internet)', () => {
     expect(recordesDoExercicio(entrada({ data: '2026-10-27', registros: [reg('s1', 100, 10, { data: '2026-10-27' })] }))).toEqual({});
   });
 
-  it('posição do seletor: cada uma compara só com ela; a primeira vez na posição não é recorde', () => {
+  it('posição da alavanca: cada uma compara só com ela; a primeira vez na posição não é recorde', () => {
     const na = (id: string) => ({ montagem: { aparelhoId: 'a', apelido: 'A', ajustes: [], esquerdo: [], direito: [], perfil: { id, rotulo: id } } });
     const pacote = doPacote({ 'x1|a|p5': melhores([m(60, 10)])! });
     const r = recordesDoExercicio(entrada({ recordes: pacote, registros: [reg('s1', 80, 5, na('p3')), reg('s2', 65, 10, na('p5'))] }));

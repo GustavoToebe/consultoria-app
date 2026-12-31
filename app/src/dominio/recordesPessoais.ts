@@ -15,7 +15,7 @@ import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type 
  *   uma série (carga × repetições);
  * - sem nada antes não há recorde: o primeiro dia do exercício não conta; empate não é recorde;
  * - sem 1RM (P7): nada além de carga × repetições;
- * - com a posição do seletor de resistência informada, a série só se compara com a mesma posição (`chaveDoRecorde`).
+ * - com a posição da alavanca de resistência informada, a série só se compara com a mesma posição (`chaveDoRecorde`).
  *
  * O pacote traz os melhores de antes de `recordes.ate` (hoje de Brasília quando foi baixado). O app soma o que conhece
  * depois disso (aparelho e servidor) e compara as séries do dia na ordem do plano, sem internet. Na dúvida (um registro

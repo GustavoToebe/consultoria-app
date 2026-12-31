@@ -8,7 +8,7 @@ import {
   type AcaoDeLink,
 } from '../../dominio/acessoPausado';
 import { contatoDoAcessoPausado } from '../../dominio/contatoDaConsultoria';
-import { hojeEmBrasilia, referenciaDaCobranca } from '../../dominio/financeiro';
+import { referenciaDaCobranca } from '../../dominio/financeiro';
 import { centavosParaTela } from '../../dominio/formatos';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -16,6 +16,7 @@ import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 import { AcoesDaCobranca, BotaoPagar, ICONE_DA_ACAO } from './CartaoMeuPlano';
 import { ContatoDoAcessoPausado } from './ContatoDoAcessoPausado';
 import type { PagamentoDoAluno } from './pagamentoDoAluno';
@@ -51,6 +52,7 @@ export function ConteudoDoAcessoPausado({
   aoAbrirCheckout: (c: CobrancaDoAluno) => void;
   aoSair: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const linkProprio = dados?.plano?.linkDePagamento ?? null;
   const { vencidas, proximas, totalCentavos } = cobrancasDoAcessoPausado(dados?.abertas ?? []);
   const acoesDasVencidas = vencidas.map((c) => ({ id: c.id, acoes: acoesDaCobranca(c) }));
@@ -58,7 +60,6 @@ export function ConteudoDoAcessoPausado({
   const principal = acaoPrincipalDoPausado(acoesDasVencidas);
   const mensagem = mensagemDoAcessoPausado(vencidas);
   const contato = contatoDoAcessoPausado(whatsapp, email, mensagem);
-  const hoje = hojeEmBrasilia();
   // A cor da marca fica num botão só: o de pagar (o da mais antiga), o WhatsApp sem link, ou o verificar quando nada mais cabe.
   const contatoEhPrincipal = principal.tipo === 'contato' && contato?.tipo === 'whatsapp';
   const verificarEhPrincipal = !falha && principal.tipo !== 'pagar' && !contatoEhPrincipal;
@@ -105,11 +106,11 @@ export function ConteudoDoAcessoPausado({
         <View style={estilos.acoes}>
           <ContatoDoAcessoPausado whatsapp={whatsapp} email={email} mensagem={mensagem} principal />
           {/* Com o Pix na linha da cobrança, a forma já está na tela: a frase de "combinar" o contradiria. */}
-          {podePagar && acoesDoCartao.length === 0 ? <Texto variante="suave">{TEXTO_SEM_LINK}</Texto> : null}
+          {podePagar && acoesDoCartao.length === 0 ? <Texto>{TEXTO_SEM_LINK}</Texto> : null}
         </View>
       );
     }
-    return <Texto variante="suave">{TEXTO_SEM_VENCIDA}</Texto>;
+    return <Texto>{TEXTO_SEM_VENCIDA}</Texto>;
   };
 
   const subtitulo = !podePagar
@@ -120,7 +121,7 @@ export function ConteudoDoAcessoPausado({
     <>
       <View style={estilos.cabecalho}>
         <Texto variante="titulo" nivel={1}>Seu acesso está pausado</Texto>
-        <Texto variante="suave">{subtitulo}</Texto>
+        <Texto>{subtitulo}</Texto>
       </View>
 
       {falha ? falha : !dados && carregando ? (
@@ -133,7 +134,7 @@ export function ConteudoDoAcessoPausado({
               {acaoPrincipal()}
               <View style={estilos.acoes}>
                 {botaoVerificar}
-                {avisoPendente ? <Texto variante="suave" accessibilityLiveRegion="polite" aria-live="polite">{avisoPendente}</Texto> : null}
+                {avisoPendente ? <Texto accessibilityLiveRegion="polite" aria-live="polite">{avisoPendente}</Texto> : null}
               </View>
             </View>
           </Cartao>

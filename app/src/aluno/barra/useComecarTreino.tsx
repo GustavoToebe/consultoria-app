@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 import { duracaoDoTreino } from '../../dominio/conclusaoDoTreino';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { useRelogio } from '../useDiaDeHoje';
 import { useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from './TreinoEmAndamento';
 
 /** "12 min", "1 h 5 min", "menos de 1 min" (recém-começado); sem início, nada. */
@@ -29,7 +30,7 @@ export function useComecarTreino(): { comecar: (alvo: { sessaoUid: string; data:
     setPendente({ seguir, outro: andamento });
   };
   const outro = pendente?.outro ?? andamento;
-  const tempo = outro ? tempoCurto(duracaoDoTreino(outro.inicio, new Date())) : null;
+  const tempo = useRelogio(() => (outro ? tempoCurto(duracaoDoTreino(outro.inicio, new Date())) : null));
   const painel = outro && contexto ? (
     <PainelConfirmacao visivel={!!pendente} titulo="Treino em andamento"
       mensagem={`Você tem um treino em andamento (${outro.sessao.nome}${tempo ? `, ${tempo}` : ''}).`}

@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { semanaDoCardio } from '../../dominio/evolucaoDoCardio';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { contornoDoCartao } from '../../dominio/preferencias';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -14,16 +13,18 @@ import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { CAMINHO_DO_CARDIO } from '../cardio/alvoDoCardio';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 
 /**
  * Topo da aba Treino no celular: mobilidade e cardio num cartão só, uma linha cada, para as divisões da semana continuarem na
  * primeira tela. `mobilidade` é o `CartaoDaMobilidade consulta`, que desenha a própria linha.
  */
 export function AtalhosDoTreino({ mobilidade }: { mobilidade: ReactNode }) {
+  const hoje = useHojeEmBrasilia();
   const { cores, preferencias } = useTema();
   const { cardios } = useAluno();
   const semCardio = useEmPrevia();
-  const semana = semanaDoCardio(cardios, hojeEmBrasilia());
+  const semana = semanaDoCardio(cardios, hoje);
   const detalhe = semana ? `${semana.quantos} · ${semana.minutos} min nesta semana` : 'Cronômetro, registro e evolução';
   return (
     <View style={[estilos.cartao, { backgroundColor: cores.superficie, borderColor: contornoDoCartao(cores, preferencias.contraste) }]}>

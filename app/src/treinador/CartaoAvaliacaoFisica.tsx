@@ -31,6 +31,7 @@ import { textoDoErro } from '../ui/erros';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { useRecarregarAoResponder } from '../ui/useRecarregarAoResponder';
 import { FolhaBlocos, FolhaPedirColeta } from './avaliacao/BlocosDoFormulario';
 import { ColetaDaFicha } from './avaliacao/ColetaDaFicha';
 import { graficoDoPdfDasMarcadas, seriesDaEvolucao } from './avaliacao/apresentacao';
@@ -110,6 +111,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
   const campo = medidaEscolhida(opcoes, medida);
   const series = campo ? seriesDaEvolucao(daSerie, campo, verPar) : null;
   const semConexao = erro instanceof ErroApi && erro.semConexao;
+  useRecarregarAoResponder(daEquipe ? null : erro, recarregar);
   // Equipe sem avaliação: o vazio e a explicação numa frase só, na faixa do cartão (sem selo de período nem corpo).
   const vazioDaEquipe = daEquipe && dados?.length === 0;
 

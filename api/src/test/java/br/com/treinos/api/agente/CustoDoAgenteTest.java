@@ -1,19 +1,18 @@
 package br.com.treinos.api.agente;
 
+import br.com.treinos.api.agente.ferramentas.CatalogoDeFerramentas;
+import br.com.treinos.api.web.ValidacaoException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CustoDoAgenteTest {
 
     private static AgenteProperties props(String base) {
         AgenteProperties p = new AgenteProperties();
-        p.setPrecoEntradaUsdPorMilhao(new BigDecimal("0.10"));
-        p.setPrecoSaidaUsdPorMilhao(new BigDecimal("0.50"));
-        p.setPrecoCacheLeituraUsdPorMilhao(new BigDecimal("0.01"));
-        p.setPrecoCacheEscritaUsdPorMilhao(new BigDecimal("0.125"));
         p.setCustoBaseCreditoUsd(new BigDecimal(base));
         return p;
     }
@@ -32,21 +31,65 @@ class CustoDoAgenteTest {
     }
 
     @Test
-    void oUsoNoModeloDePlanoEhCobradoNoPrecoDele() {
+    void cadaChamadaEhCobradaNoPrecoDoModeloQueRodou() {
         AgenteProperties p = props("0.001");
         var uso = new UsoDoProvedor(1000, 200, 0, 0);
         // 0,0002 USD na conversa + 0,004 no plano (2 e 10 por milhão) = 4,2 créditos, um arredondamento só
-        var soma = CustoDoAgente.usd(uso, false, p).add(CustoDoAgente.usd(uso, true, p));
+        var soma = CustoDoAgente.usd(uso, ModeloDoOver.HAIKU).add(CustoDoAgente.usd(uso, ModeloDoOver.SONNET));
         assertThat(CustoDoAgente.creditos(soma, p)).isEqualTo(5);
-        assertThat(CustoDoAgente.usd(new UsoDoProvedor(0, 0, 1_000_000, 1_000_000), true, p)).isEqualByComparingTo("2.60");
+        assertThat(CustoDoAgente.usd(uso, ModeloDoOver.OPUS)).isEqualByComparingTo("0.008");
+        var cache = new UsoDoProvedor(0, 0, 1_000_000, 1_000_000);
+        assertThat(CustoDoAgente.usd(cache, ModeloDoOver.SONNET)).isEqualByComparingTo("2.60");
+        assertThat(CustoDoAgente.usd(cache, ModeloDoOver.OPUS)).isEqualByComparingTo("5.20");
     }
 
     @Test
     void haikuAcimaDeCemMilTokensDePromptCustaCincoVezesMais() {
-        AgenteProperties p = props("0.001");
-        assertThat(CustoDoAgente.usd(new UsoDoProvedor(100_000, 0, 0, 0), false, p)).isEqualByComparingTo("0.01");
+        assertThat(CustoDoAgente.usd(new UsoDoProvedor(100_000, 0, 0, 0), ModeloDoOver.HAIKU)).isEqualByComparingTo("0.01");
         // o que veio do cache também conta no tamanho do prompt
-        assertThat(CustoDoAgente.usd(new UsoDoProvedor(1, 1000, 60_000, 40_000), false, p)).isEqualByComparingTo("0.0305005");
+        assertThat(CustoDoAgente.usd(new UsoDoProvedor(1, 1000, 60_000, 40_000), ModeloDoOver.HAIKU)).isEqualByComparingTo("0.0305005");
+        // só o Haiku tem a faixa de prompt longo
+        assertThat(CustoDoAgente.usd(new UsoDoProvedor(200_000, 0, 0, 0), ModeloDoOver.SONNET)).isEqualByComparingTo("0.40");
+    }
+
+    @Test
+    void cadaForcaTemOModeloEOEsforcoDela() {
+        var motores = new MotoresDoOver();
+        var rapido = ForcaDoOver.RAPIDO;
+        var equilibrado = ForcaDoOver.EQUILIBRADO;
+        var forte = ForcaDoOver.FORTE;
+        var haiku = new MotoresDoOver.Motor(ModeloDoOver.HAIKU, "high");
+        assertThat(motores.motor(rapido, MotoresDoOver.Uso.CONVERSA)).isEqualTo(haiku);
+        assertThat(motores.motor(rapido, MotoresDoOver.Uso.PLANO)).isEqualTo(new MotoresDoOver.Motor(ModeloDoOver.SONNET, "low"));
+        assertThat(motores.motor(rapido, MotoresDoOver.Uso.POST)).isEqualTo(haiku);
+        assertThat(motores.motor(equilibrado, MotoresDoOver.Uso.CONVERSA)).isEqualTo(haiku);
+        var medio = new MotoresDoOver.Motor(ModeloDoOver.SONNET, "medium");
+        assertThat(motores.motor(equilibrado, MotoresDoOver.Uso.PLANO)).isEqualTo(medio);
+        assertThat(motores.motor(equilibrado, MotoresDoOver.Uso.POST)).isEqualTo(medio);
+        assertThat(motores.motor(forte, MotoresDoOver.Uso.CONVERSA)).isEqualTo(medio);
+        var opus = new MotoresDoOver.Motor(ModeloDoOver.OPUS, "medium");
+        assertThat(motores.motor(forte, MotoresDoOver.Uso.PLANO)).isEqualTo(opus);
+        assertThat(motores.motor(forte, MotoresDoOver.Uso.POST)).isEqualTo(opus);
+        // treino e dieta nunca no Haiku
+        assertThat(ForcaDoOver.values()).allSatisfy(f ->
+                assertThat(motores.motor(f, MotoresDoOver.Uso.PLANO).modelo()).isNotEqualTo(ModeloDoOver.HAIKU));
+        assertThat(ModeloDoOver.values()).extracting(ModeloDoOver::id)
+                .containsExactly("claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6");
+    }
+
+    @Test
+    void qualquerFerramentaQueMexaEmTreinoOuDietaTiraAConversaDoHaiku() {
+        assertThat(CatalogoDeFerramentas.DE_PLANO).contains("ler_plano_treino", "ler_plano_dieta", "montar_plano_treino",
+                "montar_plano_dieta", "substituir_exercicio_treino", "remover_exercicio_treino", "ajustar_series_exercicio",
+                "substituir_item_refeicao", "definir_agua_dieta", "definir_orientacao_dieta").doesNotContain("buscar_alunos");
+    }
+
+    @Test
+    void oServidorSoAceitaONomeDaForca() {
+        assertThat(ForcaDoOver.ler(null)).isNull();
+        assertThat(ForcaDoOver.ler("FORTE")).isEqualTo(ForcaDoOver.FORTE);
+        assertThatThrownBy(() -> ForcaDoOver.ler("claude-opus-5-6")).isInstanceOf(ValidacaoException.class);
+        assertThatThrownBy(() -> ForcaDoOver.ler("")).isInstanceOf(ValidacaoException.class);
     }
 
     @Test

@@ -6,7 +6,10 @@ import { cortarVideo, cortarVideoDisponivel } from '../../../modules/cortar-vide
 import { type JanelaDeCorte, precisaCortar } from '../../dominio/cortarVideo';
 import { segundosDoVideo, type MidiaEscolhida } from '../../dominio/salvarTreino';
 import { novoUid } from '../../dominio/uid';
+import { VIDEO_BYTES_MAXIMOS } from '../../dominio/midiaDoTreino';
+import { TAXAS_DO_VIDEO_DO_TREINO, VIDEO_DO_EXERCICIO } from '../../dominio/videoDoExercicio';
 import { apagarMidiaLocal } from '../../offline/arquivoDeMidia';
+import { podeRecodificar, recodificarVideo } from '../../servicos/converterVideo';
 import { comSeletor, escolherFotos, type OrigemDaFoto } from '../atualizacao/fotos/prepararFoto';
 
 /**
@@ -38,7 +41,7 @@ export interface VideoDaGaleria {
 
 /**
  * `null` = a pessoa desistiu. Sem `videoMaxDuration`: o vídeo acima de 30 s chega inteiro, e quem chama decide entre abrir a
- * folha de corte (celular com o módulo `cortar-video`) e recusar (`problemaDaMidia`, caso da web).
+ * folha de corte (`videoPedeCorte`) e recusar (`problemaDaMidia`).
  */
 export async function escolherVideoDaGaleria(): Promise<VideoDaGaleria | null> {
   const r = await comSeletor(() => ImagePicker.launchImageLibraryAsync({
@@ -58,13 +61,19 @@ export async function escolherVideoDaGaleria(): Promise<VideoDaGaleria | null> {
   };
 }
 
-/** Passa de 30 s e o aparelho sabe cortar: abre a folha de corte. Na web e sem o módulo nativo, segue a recusa de sempre. */
-export const videoPedeCorte = (v: VideoDaGaleria): boolean => precisaCortar(v.duracaoSegundos) && cortarVideoDisponivel();
+/** Passa de 30 s e o aparelho sabe cortar (módulo nativo ou navegador com codificador): abre a folha. Senão, a recusa de sempre. */
+export const videoPedeCorte = async (v: VideoDaGaleria): Promise<boolean> =>
+  precisaCortar(v.duracaoSegundos) && (cortarVideoDisponivel() || (!!v.arquivo && (await podeRecodificar())));
 
 export const midiaDoVideo = (v: VideoDaGaleria): MidiaEscolhida => ({ id: novoUid(), tipo: 'VIDEO', ...v });
 
-/** Corta o trecho no aparelho e devolve o vídeo cortado (no cache do app); o da galeria nunca é tocado. */
-export async function cortarVideoDoTreino(v: VideoDaGaleria, janela: JanelaDeCorte): Promise<MidiaEscolhida> {
+/** Corta o trecho no aparelho e devolve o vídeo cortado (na web em memória, no celular no cache do app); o da galeria nunca é tocado. */
+export async function cortarVideoDoTreino(v: VideoDaGaleria, janela: JanelaDeCorte, aoAvancar?: (p: number) => void, sinal?: AbortSignal): Promise<MidiaEscolhida> {
+  if (v.arquivo) {
+    const { menorLado, quadros } = VIDEO_DO_EXERCICIO;
+    const c = await recodificarVideo({ arquivo: v.arquivo, janela, menorLado, quadros, bytesMaximo: VIDEO_BYTES_MAXIMOS, taxas: TAXAS_DO_VIDEO_DO_TREINO, comSom: true, aoAvancar, sinal });
+    return { id: novoUid(), tipo: 'VIDEO', uri: URL.createObjectURL(c.arquivo), tamanho: c.arquivo.size, duracaoSegundos: c.duracaoSegundos, arquivo: c.arquivo };
+  }
   const c = await cortarVideo(v.uri, janela.inicioMs, janela.fimMs);
   // A cópia do seletor (no cache do app, só esta) não serve mais; o arquivo da galeria fica onde está.
   if (v.uri.startsWith(Paths.cache.uri)) apagarMidiaLocal(v.uri);

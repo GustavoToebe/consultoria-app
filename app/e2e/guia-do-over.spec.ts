@@ -215,13 +215,16 @@ for (const [largura, altura, tema] of [
 }
 
 for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
-  test(`Aparência do Over: o cartão enche a área, sem rolagem lateral, em ${largura} px`, async ({ page }) => {
+  test(`Aparência do Over: os cartões enchem a área, sem rolagem lateral, em ${largura} px`, async ({ page }) => {
     await abrirTudo(page, { largura, caminho: APARENCIA });
     await expect(page.getByRole('radio', { name: 'Direto' })).toBeVisible();
     const tela = page.getByTestId('configuracao-do-agente');
-    await expect(tela.getByTestId('cartao')).toHaveCount(1);
-    const [area, cartao] = [(await tela.boundingBox())!, (await tela.getByTestId('cartao').boundingBox())!];
-    expect(Math.abs(cartao.width - area.width)).toBeLessThanOrEqual(1);
+    // O jeito de responder e a força do Over, um cartão cada (29/12).
+    await expect(tela.getByTestId('cartao')).toHaveCount(2);
+    const area = (await tela.boundingBox())!;
+    for (const cartao of await tela.getByTestId('cartao').all()) {
+      expect(Math.abs((await cartao.boundingBox())!.width - area.width)).toBeLessThanOrEqual(1);
+    }
     expect(await semRolagemLateral(page)).toBe(true);
     await capturar(page, `config-${largura}`, true);
   });

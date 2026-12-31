@@ -3,12 +3,12 @@ import { BellRing, CalendarClock, Download, Layers } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import { responsaveisEquipe } from '../../api/rotas';
 import { telaSemRegistro, type AlunoSemRegistroCompleto, type VoltouARegistrar } from '../../api/semRegistro';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import { chipsDosFiltros, MEUS, SEM_FILTROS, type FiltrosDeAlunos } from '../../dominio/filtrosDeAlunos';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataCurta, SEM_DADO } from '../../dominio/formatos';
 import { primeiroNome, ultimoRegistroDaLinha } from '../../dominio/gruposDeAlunos';
 import { textoDaSelecao } from '../../dominio/loteDeAlunos';
@@ -77,18 +77,17 @@ const paraAlunos = (f: FiltrosDoSemRegistro): FiltrosDeAlunos => ({ ...SEM_FILTR
  * a registrar" usa o mesmo cartão e a mesma linha. Guarda e API: `PAINEL_VER` + `REGISTRO_LER` + `ALUNO_LER`.
  */
 export function TelaSemRegistro() {
+  const hoje = useHojeEmBrasilia();
   const parametros = useLocalSearchParams<{ meus?: string }>();
   const { perfilEquipe, usuario, soAlunosProprios } = useSessao();
   const { preferencias } = useTema();
   const { avisar } = useAviso();
   const corDa = useCoresDasFaixas();
   const dias = preferencias.diasSemRegistro;
-  const hoje = hojeEmBrasilia();
   const comecaEmMeus = parametros.meus ? parametros.meus === 'true' : !perfilEquipe?.acessoTotal;
   const [f, setF] = useState<FiltrosDoSemRegistro>({ ...FILTROS_VAZIOS, responsaveis: comecaEmMeus && !soAlunosProprios ? [MEUS] : [] });
   // Só "Meus alunos" (ou a trava da equipe) vai à API como `meus=true`, a mesma conta do Início e do selo do menu; o resto filtra aqui.
   const meus = soAlunosProprios || soOsMeus(f);
-  const carga = useCarregar(`sem-registro:${meus}:${dias}`, () => telaSemRegistro(meus, dias));
   // Os mesmos caches da lista de Alunos (só em memória, da conta).
   const responsaveis = useCarregarDaSessao(`responsaveis-da-lista:${usuario?.id}`, () => responsaveisEquipe().catch((): ResponsavelEquipe[] => []), { validade: 0 }).dados ?? [];
   const tags = useCarregarDaSessao(`tags-da-lista-de-alunos:${usuario?.id}`, () => listarTagsDeAlunos(), { validade: 0 });
@@ -98,6 +97,7 @@ export function TelaSemRegistro() {
   const [selecionando, setSelecionando] = useState(false);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   const [fila, setFila] = useState<AlunoSemRegistroCompleto[] | null>(null);
+  const carga = useCarregar(`sem-registro:${meus}:${dias}`, () => telaSemRegistro(meus, dias), { aoVoltar: !selecionando && !fila });
   const faixas = faixasDoSemRegistro(dias);
   const t = carga.dados && !carga.dadosDeOutraChave ? carga.dados : null;
   const lista = t ? itensDaTela(t.itens, f, { ordem, busca, usuarioId: usuario?.id }) : [];

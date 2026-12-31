@@ -257,7 +257,7 @@ export function AcoesDaCobranca({ cobranca, acoes, doCartao, linkProprio, aoMuda
         <View style={[estilos.codigo, { borderColor: cores.divisor, backgroundColor: cores.superficie }]}>
           <Texto variante="rotulo">Código Pix copia e cola</Texto>
           <Texto selectable>{codigoAMao}</Texto>
-          <Texto variante="pequeno">Selecione o código, copie e cole no app do seu banco, em Pix copia e cola.</Texto>
+          <Texto>Selecione o código, copie e cole no app do seu banco, em Pix copia e cola.</Texto>
         </View>
       ) : null}
     </>

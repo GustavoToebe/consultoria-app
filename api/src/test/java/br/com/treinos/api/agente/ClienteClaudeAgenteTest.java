@@ -62,13 +62,39 @@ class ClienteClaudeAgenteTest {
 
     @Test
     void rodadaDePlanoVaiNoModeloDePlanoComRaciocinioAdaptativo() {
-        var pedido = new ProvedorDoAgente.Pedido("Regras", "", json.createArrayNode(), json.createArrayNode(), 8192, null, true);
+        var motor = new MotoresDoOver.Motor(ModeloDoOver.SONNET, "medium");
+        var pedido = new ProvedorDoAgente.Pedido("Regras", "", json.createArrayNode(), json.createArrayNode(), 8192, null, motor);
         var raiz = json.readTree(cliente().corpo(pedido));
-        assertThat(raiz.path("model").asString()).isEqualTo("claude-sonnet-5-5");
+        assertThat(raiz.path("model").asString()).isEqualTo("claude-sonnet-5-6");
         assertThat(raiz.path("max_tokens").asInt()).isEqualTo(8192);
         assertThat(raiz.path("output_config").path("effort").asString()).isEqualTo("medium");
-        // no Sonnet 5.5 "disabled" responde 400: o campo não vai
+        // no Sonnet e no Opus "disabled" responde 400: o campo não vai
         assertThat(raiz.has("thinking")).isFalse();
+    }
+
+    /** No Sonnet 5.6 e no Opus 5.6, mudar mensagem já mandada ao reenviar o raciocínio responde 400. */
+    @Test
+    void aRodadaSeguinteSoAcrescentaAoQueJaFoi() {
+        var motor = new MotoresDoOver.Motor(ModeloDoOver.OPUS, "medium");
+        var ferramentas = json.createArrayNode();
+        ferramentas.addObject().put("name", "ler_plano_treino").put("description", "x").putObject("input_schema").put("type", "object");
+        var mensagens = json.createArrayNode();
+        mensagens.addObject().put("role", "user").put("content", "Revise o treino");
+        var pedido = new ProvedorDoAgente.Pedido("Regras", "Preferências", ferramentas, mensagens, 16_000, null, motor);
+        var primeiro = json.readTree(cliente().corpo(pedido));
+        var doModelo = mensagens.addObject().put("role", "assistant").putArray("content");
+        doModelo.addObject().put("type", "thinking").put("thinking", "").put("signature", "assinatura-ficticia");
+        doModelo.addObject().put("type", "tool_use").put("id", "t1").put("name", "ler_plano_treino").putObject("input");
+        mensagens.addObject().put("role", "user").putArray("content")
+                .addObject().put("type", "tool_result").put("tool_use_id", "t1").put("content", "plano");
+        var segundo = json.readTree(cliente().corpo(pedido));
+
+        assertThat(segundo.path("system")).isEqualTo(primeiro.path("system"));
+        assertThat(segundo.path("tools")).isEqualTo(primeiro.path("tools"));
+        var antes = (tools.jackson.databind.node.ObjectNode) primeiro.path("messages").get(0).path("content").get(0);
+        antes.remove("cache_control");
+        assertThat(segundo.path("messages").get(0).path("content").get(0)).isEqualTo(antes);
+        assertThat(segundo.path("messages").get(1)).isEqualTo(mensagens.get(1));
     }
 
     @Test
@@ -195,7 +221,7 @@ class ClienteClaudeAgenteTest {
             var c = new ClienteClaudeAgente(p, new AgenteDisponibilidade(p, null), json);
             c.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/");
             var pedido = new ProvedorDoAgente.Pedido("S", "", json.createArrayNode(), json.createArrayNode(), 512,
-                    Duration.ofSeconds(4), true);
+                    Duration.ofSeconds(4), new MotoresDoOver.Motor(ModeloDoOver.SONNET, "medium"));
 
             assertThat(c.completar(pedido, t -> { }).bloco(0).path("text").asString()).isEqualTo("Feito agora.");
             assertThat(json.readTree(corpos.getFirst()).path("stream").asBoolean()).isTrue();

@@ -305,6 +305,7 @@ class TemporadaIntegrationTest extends AbstractIntegrationTest {
         JsonNode noPerfil = perfilDaAna().get("ranking");
         assertThat(noPerfil.get("periodo").asString()).isEqualTo("TEMPORADA");
         assertThat(noPerfil.get("xp").asLong()).isEqualTo(180);
+        assertThat(noPerfil.get("preTemporada").asBoolean()).isFalse();
     }
 
     @Test
@@ -318,10 +319,52 @@ class TemporadaIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode mes = api.get("/aluno/gamificacao/ranking?periodo=MES", loginAna, 200);
         assertThat(mes.get("voce").get("xp").asLong()).isEqualTo(resumo().get("xp").asLong()).isPositive();
-        // Antes da virada o perfil mostra o mês corrente.
+        // Antes da virada o perfil já é o da Pré-temporada, como a lista.
         JsonNode noPerfil = perfilDaAna().get("ranking");
-        assertThat(noPerfil.get("periodo").asString()).isEqualTo("MES");
+        assertThat(noPerfil.get("periodo").asString()).isEqualTo("TEMPORADA");
         assertThat(noPerfil.get("xp").asLong()).isEqualTo(mes.get("voce").get("xp").asLong());
+    }
+
+    @Test
+    void naPreTemporadaOsDoisRankingsValemComOMesmoEloEOMesmoFiltro() throws Exception {
+        agora("2027-01-02T10:00:00-03:00");
+        treinou("2026-12-21");
+        treinou("2027-01-01");
+        calcular();
+        jdbc.update("update aluno set data_nascimento = ?, perfil_reservado = false where id in (?, ?)",
+                LocalDate.parse("1990-01-01"), ana, beto);
+
+        // Quem olha é o Beto: sem o aviso visto, a Ana não aparece em nenhuma das duas.
+        assertThat(nasDuasListas(loginBeto)).containsExactly(0, 0);
+        api.post("/aluno/gamificacao/ranking/aviso/visto", loginAna, Map.of(), 204);
+        assertThat(nasDuasListas(loginBeto)).containsExactly(1, 1);
+
+        JsonNode pre = api.get("/aluno/gamificacao/ranking?periodo=TEMPORADA", loginAna, 200);
+        JsonNode mes = api.get("/aluno/gamificacao/ranking?periodo=MES", loginAna, 200);
+        assertThat(pre.get("periodo").asString()).isEqualTo("TEMPORADA");
+        assertThat(pre.get("mes").isNull()).isTrue();
+        assertThat(pre.get("preTemporada").asBoolean()).isTrue();
+        assertThat(mes.get("preTemporada").asBoolean()).isTrue();
+        // Pré-temporada: dezembro e janeiro, a conta do elo. Mês: só janeiro.
+        assertThat(pre.get("voce").get("xp").asLong()).isEqualTo(resumo().get("xp").asLong());
+        assertThat(mes.get("voce").get("xp").asLong()).isPositive().isLessThan(pre.get("voce").get("xp").asLong());
+        assertThat(mes.get("voce").get("patente")).isEqualTo(pre.get("voce").get("patente"));
+        // Sem "periodo" (app antigo) segue o mês.
+        assertThat(api.get("/aluno/gamificacao/ranking", loginAna, 200).get("periodo").asString()).isEqualTo("MES");
+        assertThat(perfilDaAna().get("ranking").get("xp").asLong()).isEqualTo(pre.get("voce").get("xp").asLong());
+        assertThat(perfilDaAna().get("ranking").get("preTemporada").asBoolean()).isTrue();
+
+        jdbc.update("update aluno set perfil_reservado = true where id = ?", ana);
+        assertThat(nasDuasListas(loginBeto)).containsExactly(0, 0);
+
+        agora("2027-02-01T10:00:00-03:00");
+        assertThat(api.get("/aluno/gamificacao/ranking?periodo=TEMPORADA", loginAna, 200).get("preTemporada").asBoolean())
+                .isFalse();
+    }
+
+    private List<Integer> nasDuasListas(JsonNode login) throws Exception {
+        return List.of(api.get("/aluno/gamificacao/ranking?periodo=TEMPORADA", login, 200).get("primeiros").size(),
+                api.get("/aluno/gamificacao/ranking?periodo=MES", login, 200).get("primeiros").size());
     }
 
     private JsonNode perfilDaAna() throws Exception {

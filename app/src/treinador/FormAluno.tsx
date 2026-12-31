@@ -1,3 +1,4 @@
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { useSessao } from '../sessao/SessaoProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CircleAlert, CircleCheck, Settings } from 'lucide-react-native';
@@ -10,7 +11,6 @@ import {
   CAMPOS_DO_ENDERECO, CPF_EM_USO, ENDERECO_VAZIO, MENSAGEM_CPF_EM_USO, enderecoParaEnvio, enderecoParaForm, erroDoCpf, erroDoTelefone, errosDoEndereco,
   mascaraCpf, mascaraTelefone, nascimentoParaEnvio, SECOES_DO_ALUNO,
 } from '../dominio/cadastroDoAluno';
-import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { dataDaTela, dataParaTela, mascaraDeNumero, numeroParaTela } from '../dominio/formatos';
 import { idadeEmAnos, textoDaIdade } from '../dominio/idade';
 import { cicloDoAluno, periodoInicial } from '../dominio/periodo';
@@ -112,6 +112,7 @@ function diasDoCampo(texto: string): number | null {
  * Objetivo, observações, CPF e endereço são dado sensível: ficam só no banco, nunca em log.
  */
 export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPadrao = null, metaPadrao, questionarios, comTags, nivel = 2, colunas, emLinha = false, topo }: Props) {
+  const hoje = useHojeEmBrasilia();
   const {pode,usuario}=useSessao();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -123,7 +124,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const [profissao, setProfissao] = useState(inicial?.profissao ?? '');
   const [nascimento, setNascimento] = useState(dataParaTela(inicial?.dataNascimento ?? null));
   // A idade ao lado da data, no "hoje" de Brasília: só exibição, da data que está no campo (completa e válida).
-  const idade = idadeEmAnos(dataDaTela(nascimento) ?? null, hojeEmBrasilia());
+  const idade = idadeEmAnos(dataDaTela(nascimento) ?? null, hoje);
   const [larguraDaIdentificacao, setLarguraDaIdentificacao] = useState(0);
   const [larguraDoAcompanhamento, setLarguraDoAcompanhamento] = useState(0);
   const duasNoAcompanhamento = larguraDoAcompanhamento >= LARGURA_DA_GRADE_DUPLA;
@@ -158,7 +159,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const campos = errosPorCampo(erro);
   const diasInvalidos = dias.trim() !== '' && diasDoCampo(dias) === null;
   // O fim de um plano que começasse hoje, com hoje contando como dia 1 (só exibição); sem ciclo, ''.
-  const fimDoPlano = diasInvalidos ? '' : periodoInicial(hojeEmBrasilia(), cicloDoAluno(diasDoCampo(dias), diasPadrao)).fim.slice(0, 5);
+  const fimDoPlano = diasInvalidos ? '' : periodoInicial(hoje, cicloDoAluno(diasDoCampo(dias), diasPadrao)).fim.slice(0, 5);
   // Sem acesso, o telefone fica no cadastro e passa ao usuário quando o aluno entrar; CPF e endereço seguem a permissão de dados sensíveis.
   const comTelefone = !inicial?.anonimizado;
   const comSensivel = pode('ALUNO_SENSIVEL_ALTERAR');
