@@ -83,11 +83,11 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
   const sugerida = repetir?.montagem ?? null;
   // Anilhas fora dos pontos do treinador ("Suporte 1") não têm onde aparecer: ficam a máquina e os ajustes.
   const guardada = soNosPontos(sugerida, porPonto?.divisao);
-  // Peso digitado à mão ou já montado: a conta do back-off sai da faixa e da folha.
-  const doBackoff = porPonto?.backoff && !carga.digitada && !(montagem && temAnilhas(montagem)) ? porPonto.backoff : null;
+  // Peso digitado à mão ou já montado: a divisão sugerida sai da faixa e da folha.
+  const divisaoSugerida = porPonto?.sugestao && !carga.digitada && !(montagem && temAnilhas(montagem)) ? porPonto.sugestao : null;
   // Na máquina e nos ajustes que a série já tiver.
-  const sugeridaNoBackoff = doBackoff && { ...doBackoff.montagem, ...deAgora(montagem), esquerdo: doBackoff.montagem.esquerdo, direito: doBackoff.montagem.direito };
-  const partida: PartidaDaFolha = doBackoff ? { montagem: sugeridaNoBackoff, valor: doBackoff.totalKg, extra: null }
+  const montagemSugerida = divisaoSugerida && { ...divisaoSugerida.montagem, ...deAgora(montagem), esquerdo: divisaoSugerida.montagem.esquerdo, direito: divisaoSugerida.montagem.direito };
+  const partida: PartidaDaFolha = divisaoSugerida ? { montagem: montagemSugerida, valor: divisaoSugerida.totalKg, extra: null }
     : gravada ? { montagem: deAgora(montagem), valor: carga.valor, extra }
     : carga.digitada ? { montagem: guardada && { ...guardada, esquerdo: [], direito: [] }, valor: carga.valor, extra: null }
       : { montagem: guardada, valor: (emPlacas ? cartao?.mudanca?.placas : cartao?.mudanca?.carga) ?? carga.valor, extra: cartao?.mudanca?.cargaExtra ?? null };
@@ -113,8 +113,8 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
     <View testID={`carga-e-ajustes-${numero}`} style={estilos.bloco}>
       {aparelho && aparelhos.some((a) => a.conflito) ? <Texto variante="pequeno">Uma máquina tem duas versões: abra para escolher qual fica.</Texto> : null}
       {porPonto ? (
-        <FaixaDosPontos numero={numero} divisao={porPonto.divisao} backoff={doBackoff} montagem={deAgora(montagem)} aoAbrir={abrir}
-          aoUsarBackoff={() => usar(sugeridaNoBackoff, { carga: doBackoff!.totalKg, cargaExtra: null, placas: null })}
+        <FaixaDosPontos numero={numero} divisao={porPonto.divisao} sugestao={divisaoSugerida} montagem={deAgora(montagem)} aoAbrir={abrir}
+          aoUsarSugestao={() => usar(montagemSugerida, { carga: divisaoSugerida!.totalKg, cargaExtra: null, placas: null })}
           anterior={cartao && guardada && temAnilhas(guardada) ? { titulo, montagem: guardada, aoUsar: () => usar(guardada, cartao.mudanca) } : null} />
       ) : linha ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`${nome}: ${linha}`} onPress={abrir}
