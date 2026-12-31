@@ -3,24 +3,22 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
-    "id": "nov-2026-12-chave-pix-na-conta",
+    "id": "nov-2026-12-compartilhar-com-estilo",
     "data": "2026-12-31",
-    "titulo": "A chave Pix aparece no cadastro da conta",
-    "tipo": "melhoria",
+    "titulo": "O aluno compartilha o treino e as conquistas em sete estilos",
+    "tipo": "novidade",
     "destaque": false,
     "publico": "treinador",
-    "area": "Financeiro",
-    "para": [
-      "FINANCEIRO_LER"
-    ],
+    "area": "Alunos",
+    "para": [],
     "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
-    "resumo": "Em Dados para receber, a conta mostra a sua chave Pix, com parte escondida, e o atalho para alterar em Recebimento.",
-    "corpo": "Em **Dados para receber**, a conta mostra a sua chave Pix, com parte escondida, para você conferir sem sair dali. Para trocar, use **Alterar em Recebimento**.",
+    "resumo": "Depois do treino, o aluno escolhe o visual da imagem, põe a própria foto na moldura e mostra os emblemas do dia ou o elo. O nome da sua consultoria continua na imagem.",
+    "corpo": "- **Estilos:** Padrão (o de sempre), Neon retrô, Fofo sombrio, Ácido, Cibersigilismo, Neo-tribal e Death metal.\n- **Conquistas:** em Conquistas, o aluno toca num emblema que já ganhou e compartilha só ele.\n- **O que nunca sai:** peso, medidas, dieta e os emblemas do Diário.",
     "prs": [
-      642
+      638
     ]
   },
   {
@@ -42,25 +40,6 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Banco:** busque pelo nome ou pelo código, na lista do Banco Central. O nome da conta se preenche sozinho.\n- **Dados para receber:** titular, agência, número e tipo de conta, tudo opcional. A lista mostra só o final do número.\n- **Copiar dados da conta:** no menu da conta, para quem pode alterar o Financeiro. Cada consulta fica na auditoria.\n- O app nunca pede a senha do banco.",
     "prs": [
       634
-    ]
-  },
-  {
-    "id": "nov-2026-12-montar-por-ponto-no-cluster",
-    "data": "2026-12-31",
-    "titulo": "Cluster e Rest-pause agora permitem montar o peso por ponto",
-    "tipo": "melhoria",
-    "destaque": false,
-    "publico": "aluno",
-    "area": "Treino",
-    "para": [],
-    "status": "publicado",
-    "link": null,
-    "video": null,
-    "capitulos": [],
-    "resumo": "No Cluster e no Rest-pause, o aluno monta o peso de cada ponto uma vez, no começo da série, e cada bloco ou etapa já vem com o total.",
-    "corpo": "- **Uma vez só:** se o peso mudar numa etapa, as outras ficam como estão.\n- **Bloco com peso próprio** (uma porcentagem da WS, por exemplo) continua com a sugestão dele.",
-    "prs": [
-      637
     ]
   },
   {
