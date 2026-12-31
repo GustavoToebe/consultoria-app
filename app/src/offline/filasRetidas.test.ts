@@ -49,3 +49,17 @@ it.each([true, false])('quem acabou de entrar não perde a mídia pela idade (de
   await varrerFilasRetidas({ kv, abrir, exceto: 'dora' });
   expect(apagarMidiasVencidas).toHaveBeenCalledWith(['dora'], []);
 });
+
+it.each([true, false])('o dono do perfil salvo não perde a mídia pela idade, mas a fila dele continua vencendo (desktop: %s)', async (desktop) => {
+  mockEhDesktop = desktop;
+  await varrerFilasRetidas({ kv, abrir, dono: 'caio' });
+  const [retidos] = jest.mocked(apagarMidiasVencidas).mock.calls[0]!;
+  expect(retidos).toContain('caio');
+  if (desktop) return;
+  // Acesso pausado (perfil salvo, fila retida vencida): o prazo vale, e o vencido ganha do poupado.
+  jest.clearAllMocks();
+  dados.set(CHAVE_FILAS_RETIDAS, '["bia"]');
+  await varrerFilasRetidas({ kv, abrir, dono: 'bia' });
+  expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('bia');
+  expect(apagarMidiasVencidas).toHaveBeenCalledWith(['bia'], ['bia']);
+});

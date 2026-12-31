@@ -135,6 +135,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/comunidade/perfil/recordes': { corpo: { escolhidos: [], opcoes: [] } },
     'PUT /aluno/comunidade/perfil/recordes': { corpo: { escolhidos: [], opcoes: [] } },
     'GET /aluno/gamificacao/emblemas': { corpo: [] },
+    'GET /aluno/gamificacao/extrato': { corpo: { itens: [], temMais: false } },
     'GET /aluno/gamificacao/regras': { corpo: REGRAS_DO_ALUNO },
     // Ficha e Configurações do treinador: desligada nos testes que não conferem isso (o cartão da ficha some).
     'GET /alunos/{id}/gamificacao': { corpo: { resumo: { ...RESUMO_SEM_TREINO, ativa: false }, emblemas: [], temporadas: SEM_TEMPORADAS } },

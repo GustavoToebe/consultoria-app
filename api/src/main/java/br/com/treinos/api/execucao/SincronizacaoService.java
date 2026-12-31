@@ -227,13 +227,13 @@ public class SincronizacaoService {
         if (extra != null) {
             return extra;
         }
-        String montagem = motivoDaMontagem(r, serie.get());
-        if (montagem != null) {
-            return montagem;
-        }
         String etapas = motivoDasEtapas(r, serie.get().etapas(), serie.get().unidade());
         if (etapas != null) {
             return etapas;
+        }
+        String montagem = motivoDaMontagem(r, serie.get());
+        if (montagem != null) {
+            return montagem;
         }
         if ((r.referenciaCarga() == null) != (r.referenciaOrigem() == null)) {
             return "Referência da carga incompleta.";
@@ -309,15 +309,13 @@ public class SincronizacaoService {
     }
 
     /**
-     * Montagem do aparelho (V202): dentro dos limites ({@link RegrasDeMontagem}) e fora de série com etapas; as anilhas só em
-     * kg, sem placas nem carga extra, e com os dois lados a carga é a soma deles.
+     * Montagem do aparelho (V202): dentro dos limites ({@link RegrasDeMontagem}); as anilhas só em kg, sem placas nem carga
+     * extra, e com os dois lados a carga é a soma deles. Na série com etapas há uma só (o peso por ponto) e quem confere com ela
+     * é a carga das etapas; roda depois de {@link #motivoDasEtapas}.
      */
     private static String motivoDaMontagem(RegistroExecucao r, IndiceVersao.LocalSerie serie) {
         if (r.montagem() == null) {
             return null;
-        }
-        if (serie.etapas() != null) {
-            return "Série com etapas não aceita aparelho.";
         }
         if (!RegrasDeMontagem.valida(r.montagem())) {
             return "Aparelho, ajustes ou anilhas fora do limite.";
@@ -327,6 +325,10 @@ public class SincronizacaoService {
         }
         if (!"kg".equals(serie.unidade()) || r.placas() != null || r.cargaExtra() != null) {
             return "Esta série não aceita anilhas por lado.";
+        }
+        if (serie.etapas() != null) {
+            return RegrasDeMontagem.etapasConferem(r.etapas(), serie.etapas(), r.montagem()) ? null
+                    : "A carga das etapas não confere com as anilhas.";
         }
         if (!RegrasDeMontagem.cargaConfere(r.carga(), r.montagem())) {
             return "A carga não confere com as anilhas.";

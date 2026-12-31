@@ -9,6 +9,7 @@
  * de comparação; série nova não a recebe (`semPosicao`).
  * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
  */
+import type { EtapaRegistrada } from '../api/tipos';
 import { pesoDoInventarioValido } from './cargasPossiveis';
 import { mesmoPonto, NOMES_INICIAIS_DA_DIVISAO } from './perfilDeResistencia';
 import { normalizarPesos, type PesosDaMaquina } from './pilhaDaMaquina';
@@ -237,9 +238,20 @@ export function textoDaMontagem(m: MontagemDoAparelho, unidade: UnidadeDeCarga =
   return [m.apelido, ...m.ajustes.map(textoDoAjuste), m.perfil ? textoDoPerfil(m.perfil) : null, resumoDasAnilhas(m, unidade)?.texto].filter(Boolean).join(' · ');
 }
 
+/**
+ * A montagem como ela foi usada: na série com etapas (`etapas` não nula) as anilhas só contam quando alguma etapa feita, sem carga
+ * extra, tem o total delas; sem isso ficam só a máquina e os ajustes. Com um lado só não há total para comparar.
+ */
+export function montagemUsada(montagem: MontagemDoAparelho | null, etapas: unknown): MontagemDoAparelho | null {
+  const total = montagem ? totalDaMontagem(montagem) : null;
+  if (!montagem || total === null || !Array.isArray(etapas)) return montagem;
+  const usa = (etapas as EtapaRegistrada[]).some((e) => e.situacao === 'FEITA' && !e.cargaExtra && e.carga === total);
+  return usa ? montagem : { ...montagem, esquerdo: [], direito: [] };
+}
+
 /** As montagens de uma lista de séries, sem repetir, para o histórico e o "Ver treino"; `null` sem nenhuma. */
-export function montagensDoAparelho(series: readonly { montagem?: unknown }[], unidade: UnidadeDeCarga = 'kg'): string | null {
-  const textos = [...new Set(series.map((s) => lerMontagem(s.montagem)).filter((m) => m != null).map((m) => textoDaMontagem(m, unidade)))];
+export function montagensDoAparelho(series: readonly { montagem?: unknown; etapas?: unknown }[], unidade: UnidadeDeCarga = 'kg'): string | null {
+  const textos = [...new Set(series.map((s) => montagemUsada(lerMontagem(s.montagem), s.etapas)).filter((m) => m != null).map((m) => textoDaMontagem(m, unidade)))];
   return textos.length ? textos.join('; ') : null;
 }
 

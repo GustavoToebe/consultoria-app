@@ -374,6 +374,8 @@ interface ValorAluno {
   /** Aparelhos que o servidor recusou (o `motivo` diz por quê); "Tentar de novo" reenvia. */
   falhasDeAparelhos: AparelhoLocal[];
   sincronizarAgora: () => Promise<void>;
+  /** Antes do "Sair": manda séries e o resto da fila, depois as fotos e os vídeos, e só então termina. */
+  enviarAntesDeSair: () => Promise<void>;
   tentarDeNovo: () => Promise<void>;
   /** Baixa o plano de novo, se o último download não for de agora. */
   atualizarPlano: () => Promise<void>;
@@ -1582,6 +1584,13 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio],
   );
 
+  // Duas voltas: um ciclo já em andamento pode ter começado antes do último registro.
+  const enviarAntesDeSair = useCallback(async () => {
+    await sincronizar();
+    await sincronizar();
+    await enviarMidias();
+  }, [sincronizar, enviarMidias]);
+
   const tentarDeNovo = useCallback(async () => {
     // Sem nada para enviar, só a chamada leve diz se a internet voltou.
     void conferirConexao();
@@ -1679,10 +1688,11 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       resolverConflitoDoAparelho,
       falhasDeAparelhos: aparelhos.filter((a) => a.situacao === 'FALHOU'),
       sincronizarAgora: sincronizar,
+      enviarAntesDeSair,
       tentarDeNovo,
       atualizarPlano,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano, enviarAntesDeSair]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

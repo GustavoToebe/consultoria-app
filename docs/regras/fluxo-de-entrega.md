@@ -17,7 +17,7 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
   desenvolve roda o que `node scripts/testes-afetados.mjs` listar, inclusive a e2e de todas as telas que usam o que mudou. Cada entrega
   abre PR em rascunho e a CI inteira roda nela sozinha; só entra no lote o que ficou verde. Equipe: 1 coordenador, 4 a 6
   desenvolvedores, 1 ou 2 revisores. Entrega pronta: `sh ~/.claude/scripts/fila.sh por <branch>` (`urgente` passa na frente); o integrador
-  roda `fila.sh rodar`, que fecha o lote sobre a `main`, abre um PR e mescla com tudo verde: **de 3 a 5 entregas, nunca duas na mesma tela**. Um lote pesado de
+  roda `fila.sh rodar`, que fecha o lote sobre a `main`, abre um PR e mescla com tudo verde: **até 5 entregas ou 20 minutos, nunca duas na mesma tela**. Um lote pesado de
   front na CI por vez, um só de back pode ir junto; nada entra num lote em teste; lote vermelho tem a entrega culpada retirada. Migration,
   auth, pagamento, LGPD e integração sensível só entram depois de revisão separada. CI pelo `ci-mesclar.sh` (saída 8 do `gh pr checks` é
   pendente, não falha); teste pesado no PC pelo `pesado.sh` (memória livre decide). Passos e tempos em `docs/planos/produtividade-23-12.md`.
@@ -25,10 +25,16 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
   - **PR em rascunho** roda só os specs que a mudança alcança, em poucas partes (`e2e.yml` + `scripts/testes-afetados.mjs`). Roda a
     suíte inteira: arquivo global (`package.json`, `global.css`, `playwright.config.ts`, os workflows da e2e, o próprio script), peça que
     alcança todos os specs, arquivo de `app/` que o script não mapeia, diff vazio ou erro do script.
-  - **Suíte inteira só no lote** (e no PR que vai sozinho): junte de 3 a 5 PRs prontos e rode uma vez. Fora de rascunho ela roda no
+  - **Suíte inteira só no lote** (e no PR que vai sozinho): junte o que estiver pronto junto (até 5) e rode uma vez. Fora de rascunho ela roda no
     mesmo commit (`ready_for_review`) e a cada push; só uma por vez no repositório, as outras esperam na fila.
   - **Só o check `suite-inteira` verde libera o merge**, no commit que será mesclado. Verde de rascunho não vale.
   - Migration, login e permissão, contrato da API e deploy seguem em PR separado, com bateria completa.
+  - **Fora de rascunho só PR com conteúdo fechado (31/12):** revisão feita, testes afetados verdes, novidade e número da PR
+    preenchidos. PR que espera ajuste, decisão ou outra PR fica em rascunho, sem rodada na fila.
+  - **`main` que só ganhou documentação** (`docs/` e `*.md` da raiz) não pede trazer a `main` para a PR: a suíte rodaria de novo
+    à toa, e o `ci-mesclar.sh` aceita. `app/novidades/*.md` entra no build e não conta como documentação.
+  - **Medição (31/12), nos próximos dez lotes:** anotar em `docs/planos/tempos-de-entrega.md` a espera na fila, a suíte e o tempo
+    do merge até a produção.
   - **Falhou:** veja a lista inteira de falhas (todas as partes), corrija todas e rode só esses testes. Antes do push, volte o PR para
     rascunho (`gh pr ready <n> --undo`), senão o push já dispara a suíte inteira; rode os que falharam com
     `gh workflow run e2e.yml --ref <branch> -f specs="..."`. Passaram: `gh pr ready <n>`. Culpa de um PR: tire-o do lote e siga com os
@@ -54,9 +60,17 @@ lote**, não um por commit; não dispare workflow à mão nem reexecute job que 
 documentação (`*.md`, `docs/`) ou só da landing (`site/`, publicada pelo Cloudflare Pages no www, e `site-testes/`; `docs/site.md`) não roda a CI. A tag `demo-parte-a` é o plano B da demonstração.
 **Lote de integração (Gustavo, 04/11):** o merge na `main` refaz teste, imagem, Trivy e deploy sempre que a árvore difere da
 testada no PR, então vários PRs mesclados em sequência pagam um deploy completo cada. Com **3 ou mais PRs prontos** ao mesmo
-tempo (revisados, CI verde; de 3 a 5 por lote, nunca duas na mesma tela), da **mesma parte** (só `app/` ou só `api/`), sem migration e sem mexer em auth, pagamentos,
+tempo (revisados, CI verde; até 5 por lote, nunca duas na mesma tela), da **mesma parte** (só `app/` ou só `api/`), sem migration e sem mexer em auth, pagamentos,
 integração com a Central, LGPD, `.github/` ou `deploy/`, junte-os numa branch `lote-DD-MM` saída da `main` (merge das branches,
 nunca rebase), gere os guias em PDF uma vez no fim, rode os testes locais (e os e2e das telas mexidas), abra **um** PR que lista
 os PRs de origem e feche cada um com o link do lote. Fica separado: PR com migration ou mudança sensível da API (para acompanhar
 e desfazer sozinho), correção urgente de produção e PR com CI vermelha ou revisão aberta. Quem entrega várias pendências do mesmo
 dia (Grok, Claude local) entrega numa branch só, para o lote já nascer junto.
+
+## Cópias de trabalho e disco (Gustavo, 31/12)
+
+- **Depois de mesclar e conferir a publicação, remova a cópia daquela tarefa** (`git worktree remove`). Se `app/node_modules` for
+  atalho, desfaça antes com `rmdir`, como no `AGENTS.md`. Cópia com alteração sem commit ou commit que não subiu **não sai**: mostre a
+  lista ao Gustavo.
+- **Antes de criar uma cópia nova, confira o disco.** Com menos de 30 GB livres, limpe antes; se não der, avise o Gustavo.
+- Cópia antiga, já mesclada e sem nada pendente, só sai com a aprovação dele sobre a lista.

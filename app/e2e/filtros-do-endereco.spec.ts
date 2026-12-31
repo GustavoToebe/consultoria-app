@@ -5,6 +5,7 @@ import type { RetornoPendente } from '../src/api/inscricoesTipos';
 import { json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { historicoAssentado } from './historico';
 import { escolherMes } from './seletor-de-mes';
 import { contagensFalsas, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
@@ -189,7 +190,7 @@ test('Financeiro ?situacao=VENCIDA com meus=true: o atalho "Inadimplentes" (list
   await painel.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(painel).toHaveCount(0);
   // Fechar a Folha volta a entrada dela no histórico (assíncrono): o atalho espera, senão o endereço novo se perde.
-  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+  await historicoAssentado(page);
 
   // Outro atalho troca a situação vinda do endereço e mantém o "Meus": a tabela volta.
   await atalhos.getByRole('radio', { name: 'Pagas' }).click();

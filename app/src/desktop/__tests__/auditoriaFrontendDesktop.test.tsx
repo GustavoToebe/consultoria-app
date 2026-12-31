@@ -331,7 +331,7 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
     });
     expect(aoAlterarComputadorCompartilhado).toHaveBeenCalledWith(true);
     const aviso = r.root.findByProps({ testID: 'sobre-aviso-computador-compartilhado' });
-    expect(String(aviso.props.children)).toContain('aplicado imediatamente');
+    expect(String(aviso.props.children)).toContain('saem na próxima abertura do app');
 
     // M3: copiar diagnóstico agenda timer que é limpo no unmount sem warnings
     const spyClearTimeout = jest.spyOn(globalThis, 'clearTimeout');
