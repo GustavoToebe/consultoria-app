@@ -3,7 +3,9 @@
 #
 # Variáveis: DONO (usuário ou organização dona dos pacotes; aceita o registro, ghcr.io/dono), PACOTES (nomes separados por espaço), MANTER (quantas versões recentes ficam, mínimo 10),
 #            APAGAR (`true` apaga; qualquer outro valor só LISTA, que é o padrão), GH (comando gh; os testes trocam por um falso),
-#            AGORA (instante em segundos; só os testes trocam).
+#            AGORA (instante em segundos; só os testes trocam),
+#            ARVORE_ANTES (instante em segundos, opcional: depois de uma publicação). Com ele, só saem as versões SÓ com `arvore-*`
+#            criadas antes desse instante; as de commit não são tocadas.
 #
 # Regras de segurança (o rollback.sh e a VPS baixam as imagens pela tag, então apagar errado derruba um deploy ou um rollback):
 #  1. Ficam SEMPRE as MANTER versões com tag mais recentes de cada pacote. A VPS só usa a release atual e a anterior (releases/<app>/
@@ -21,9 +23,11 @@ DONO="${DONO#ghcr.io/}"
 PACOTES="${PACOTES:?PACOTES é obrigatório}"
 MANTER="${MANTER:-20}"
 APAGAR="${APAGAR:-false}"
+ARVORE_ANTES="${ARVORE_ANTES:-}"
 
 [[ "$MANTER" =~ ^[0-9]+$ ]] && [ "$MANTER" -ge 10 ] || { echo "MANTER deve ser um número de 10 para cima (veio '$MANTER')." >&2; exit 2; }
 [[ "$DONO" =~ ^[A-Za-z0-9-]+$ ]] || { echo "DONO inválido." >&2; exit 2; }
+[[ "$ARVORE_ANTES" =~ ^[0-9]*$ ]] || { echo "ARVORE_ANTES deve ser um instante em segundos." >&2; exit 2; }
 
 if [ "$APAGAR" = true ]; then echo "MODO: APAGAR (mantém as $MANTER versões com tag mais recentes de cada pacote)"; else echo "MODO: SIMULAÇÃO (nada é apagado; mantém as $MANTER versões com tag mais recentes de cada pacote)"; fi
 
@@ -55,13 +59,13 @@ for pacote in $PACOTES; do
 
   # Com tag, da mais nova para a mais antiga. As MANTER primeiras ficam; das demais, só as de tag de commit são candidatas.
   # As montagens (só `arvore-*`) saem da lista antes da conta; data ilegível fica.
-  plano="$(printf '%s' "$versoes" | jq -r --argjson manter "$MANTER" --argjson limite "$(( ${AGORA:-$(date +%s)} - 604800 ))" '
+  plano="$(printf '%s' "$versoes" | jq -r --argjson manter "$MANTER" --argjson limite "${ARVORE_ANTES:-$(( ${AGORA:-$(date +%s)} - 604800 ))}" --argjson soArvore "$([ -n "$ARVORE_ANTES" ] && echo true || echo false)" '
     def tags: .metadata.container.tags // [];
     def arvore: test("^arvore-[0-9a-f]{40}$");
     def commit: test("^[0-9a-f]{12}$");
     [.[] | select(tags | length > 0)] | sort_by(.created_at) | reverse
     | ([.[] | select(tags | all(arvore) | not)] | to_entries
-       | map([(if .key < $manter then "MANTER"
+       | map([(if $soArvore or .key < $manter then "MANTER"
                elif (.value | tags | all(commit or arvore)) then "APAGAR"
                else "MANTER-TAG-ESPECIAL" end), .value])) as $publicadas
     | ([.[] | select(tags | all(arvore))

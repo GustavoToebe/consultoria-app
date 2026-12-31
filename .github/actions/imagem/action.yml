@@ -117,5 +117,5 @@ runs:
           echo '```'
           docker history --format '{{.Size}}\t{{.CreatedBy}}' "$REFERENCIA" | cut -c1-120
           echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
+        } | tee -a "$GITHUB_STEP_SUMMARY"
         exit 0

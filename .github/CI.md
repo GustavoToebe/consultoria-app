@@ -12,7 +12,7 @@ produção sem os testes terem passado sobre aquele código.
   Não há Playwright aqui.
 - **Limpeza de imagens antigas (GHCR).** `limpar-ghcr.yml`, semanal, mantém as 20 versões com tag mais recentes de `consultoria-api` e
   `consultoria-web`. Começa em **simulação** (só lista no log). Para apagar: rodar à mão com "apagar" marcado, ou criar a variável de
-  repositório `GHCR_LIMPEZA_APAGAR=true`. Nunca apaga versão sem tag nem tag que não seja de commit, salvo `arvore-*` com mais de 7 dias. A VPS só usa a release atual e a
+  repositório `GHCR_LIMPEZA_APAGAR=true`. Nunca apaga versão sem tag nem tag que não seja de commit, salvo `arvore-*` com mais de 7 dias ou, depois de cada publicação, as montadas antes do merge. A VPS só usa a release atual e a
   anterior (`releases/consultoria/atual.env` e `anterior.env`), ambas entre as últimas publicadas.
 - **Sem proteção de branch** na `main`: decisão do Gustavo (o fluxo é direto na `main`).
 - **Actions fixadas pelo commit** (com a versão em comentário): uma tag mexida no repositório de origem não leva o `gh_token`, o

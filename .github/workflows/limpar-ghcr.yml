@@ -22,6 +22,12 @@ on:
     paths:
       - '.github/workflows/limpar-ghcr.yml'
       - '.github/scripts/limpar-ghcr*.sh'
+  # Depois de cada publicação: as montagens `arvore-*` de antes do merge já serviram (ou nunca vão servir).
+  # Nunca no instante do merge: a publicação ainda vai buscar a imagem.
+  workflow_run:
+    workflows: ['Testar e publicar']
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -33,6 +39,7 @@ concurrency:
 jobs:
   limpar:
     name: limpar - ghcr
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -49,6 +56,9 @@ jobs:
           DONO: ${{ vars.REGISTRO_IMAGENS || 'ghcr.io/gustavotoebe' }}
           PACOTES: consultoria-api consultoria-web
           MANTER: '20'
-          # Só apaga em disparo manual com "apagar" marcado ou na rotina semanal com a variável GHCR_LIMPEZA_APAGAR=true.
-          APAGAR: ${{ ((github.event_name == 'workflow_dispatch' && inputs.apagar) || (github.event_name == 'schedule' && vars.GHCR_LIMPEZA_APAGAR == 'true')) && 'true' || 'false' }}
-        run: bash .github/scripts/limpar-ghcr.sh
+          PUBLICADO_EM: ${{ github.event.workflow_run.head_commit.timestamp }}
+          # Só apaga em disparo manual com "apagar" marcado, ou (semanal e pós-publicação) com a variável GHCR_LIMPEZA_APAGAR=true.
+          APAGAR: ${{ ((github.event_name == 'workflow_dispatch' && inputs.apagar) || ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && vars.GHCR_LIMPEZA_APAGAR == 'true')) && 'true' || 'false' }}
+        run: |
+          if [ -n "$PUBLICADO_EM" ]; then ARVORE_ANTES="$(date -d "$PUBLICADO_EM" +%s)"; export ARVORE_ANTES; fi
+          bash .github/scripts/limpar-ghcr.sh

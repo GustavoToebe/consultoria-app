@@ -109,5 +109,14 @@ confere "commit + arvore velha, além das MANTER, é apagada" 'grep -q "/version
 confere "NÃO apaga arvore junto de outra tag nem formato parecido" '! grep -qE "/versions/(305|306)$" "$TMP/fix/deletes.log"'
 confere "montagens: apaga só 11 de commit, 304 e 301" '[ "$(wc -l < "$TMP/fix/deletes.log")" = 13 ]'
 
+# Depois de uma publicação (ARVORE_ANTES): só montagens criadas antes do instante; nenhuma de commit, nem a promovida.
+codigo="$(ARVORE_ANTES=1769904000 rodar true)"
+confere "pós-publicação: apaga só a montagem anterior ao merge" '[ "$codigo" = 0 ] && [ "$(wc -l < "$TMP/fix/deletes.log")" = 1 ] && grep -q "/versions/301$" "$TMP/fix/deletes.log"'
+codigo="$(ARVORE_ANTES=1772323200 rodar true)"
+confere "pós-publicação: apaga também as recentes anteriores ao merge" '[ "$(wc -l < "$TMP/fix/deletes.log")" = 26 ]'
+confere "pós-publicação: NÃO apaga imagem promovida (commit + arvore) nem de commit" '! grep -qE "/versions/([0-9]|[0-9][0-9]|30[34])$" "$TMP/fix/deletes.log"'
+codigo="$(ARVORE_ANTES=ontem rodar true)"
+confere "pós-publicação: instante inválido não apaga" '[ "$codigo" = 2 ] && [ ! -f "$TMP/fix/deletes.log" ]'
+
 if [ "$falhas" -gt 0 ]; then echo "$falhas caso(s) falharam."; exit 1; fi
 echo "Todos os casos passaram."

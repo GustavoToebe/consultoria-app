@@ -42,7 +42,7 @@ pequeno). Desligada, testa, constrói e publica como antes; só o resumo do job 
 4. **Migration:** a API só é reaproveitada se a main calcula `nenhuma` desde a **última publicação** (cobre versão da plataforma, base
    desconhecida e publicação anterior que falhou) e a imagem tem os três rótulos `br.plataforma.migration-*` iguais aos da main.
 5. **Rótulo `revision`:** fica com o commit de merge do PR. Nada no repositório nem na Central o lê.
-6. **Limpeza:** versão só com `arvore-*` sai com mais de 7 dias e não conta nas 20 mantidas; com etiqueta de commit junto, conta como
+6. **Limpeza:** versão só com `arvore-*` sai depois de cada publicação (as montadas antes do merge; PR fechado sem merge sai na publicação seguinte) ou com mais de 7 dias e não conta nas 20 mantidas; com etiqueta de commit junto, conta como
    versão de commit.
 7. **Voltar versão** não muda: as etiquetas de produção são as mesmas.
 8. **Definição única** da construção: `.github/actions/imagem`, usada pelo PR e pela main.
