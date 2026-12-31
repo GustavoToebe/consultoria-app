@@ -8,7 +8,7 @@ publico: treinador
 area: Interessados
 para: [INSCRICAO_LER]
 status: publicado
-prs: []
+prs: [653]
 resumo: "Ao marcar um retorno de interessado sem escolher o responsável, ele fica com quem marcou."
 link: /treinador/interessados
 ---

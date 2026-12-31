@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import type { EstiloDoElo } from '../../api/gamificacaoTipos';
 import { ENFEITES_DA_PATENTE, type CodigoDaPatente } from '../../dominio/comemoracaoDaPatente';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
@@ -12,8 +13,8 @@ import { FolhaDosElos } from './FolhaDosElos';
 
 const ELOS = Object.keys(ENFEITES_DA_PATENTE) as CodigoDaPatente[];
 
-/** "Todos os elos" embaixo do ranking: os oito símbolos, do menor para o maior; a faixa inteira abre a tela Elos. */
-export function FaixaDosElos() {
+/** "Todos os elos" embaixo do ranking: os oito símbolos, do menor para o maior; a faixa inteira abre a tela Elos. No `estilo` do aluno, como ela. */
+export function FaixaDosElos({ estilo }: { estilo?: EstiloDoElo }) {
   const { cores } = useTema();
   const [aberta, setAberta] = useState(false);
   /** O mesmo recuo do `Cartao` do ranking, logo acima. */
@@ -30,7 +31,7 @@ export function FaixaDosElos() {
           </View>
         </View>
         <View style={[estilos.linha, estilos.simbolos]}>
-          {ELOS.map((codigo) => <Patente key={codigo} patente={{ codigo, nome: '' }} tamanho={32} />)}
+          {ELOS.map((codigo) => <Patente key={codigo} patente={{ codigo, nome: '' }} estilo={estilo} tamanho={32} />)}
         </View>
       </Pressable>
       <FolhaDosElos aberta={aberta} aoFechar={() => setAberta(false)} />

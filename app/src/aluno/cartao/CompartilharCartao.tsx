@@ -48,7 +48,7 @@ export interface AcaoExtra { rotulo: string; Icone: LucideIcon; desabilitado?: b
  * `extras` vem em número par.
  */
 export function CompartilharCartao({
-  svg, desenho, estilo, comArte, layouts, fundos, fundo, aoMudarFundo, proporcao, aoMudarProporcao, foto, inicioDosTextos, nomeDoArquivo, rotulo, outro, extras = [], aviso, notas, ladoALado = false,
+  svg, desenho, estilo, comArte, carregando = false, layouts, fundos, fundo, aoMudarFundo, proporcao, aoMudarProporcao, foto, inicioDosTextos, nomeDoArquivo, rotulo, outro, extras = [], aviso, notas, ladoALado = false,
 }: {
   svg: RefObject<Svg | null>;
   desenho: (largura: number) => ReactNode;
@@ -56,6 +56,8 @@ export function CompartilharCartao({
   estilo?: ReactNode;
   /** Um estilo com arte própria: o fundo é o dele ou a foto, numa escolha, sem carrossel. `carregando`: a arte ainda vem. */
   comArte?: { carregando: boolean; quadroDaFoto: Tamanho } | null;
+  /** Falta uma parte do desenho (a arte do elo): a prévia e as saídas esperam por ela. */
+  carregando?: boolean;
   layouts: ReactNode;
   fundos: readonly FundoDoCartao[];
   fundo: FundoDoCartao;
@@ -86,7 +88,7 @@ export function CompartilharCartao({
   const largura = larguraDoBloco > 0 ? Math.min(PREVIA_MAXIMA[proporcao], Math.max(160, daMesa - LADOS_DO_CARROSSEL)) : PREVIA_MAXIMA[proporcao];
   const quadro = dimensoesDoCartao(proporcao);
   const quadroDaFoto = comArte?.quadroDaFoto ?? quadro;
-  const semImagem = !!comArte?.carregando;
+  const semImagem = carregando || !!comArte?.carregando;
   const medir = (e: LayoutChangeEvent) => setLarguraDoBloco(Math.floor(e.nativeEvent.layout.width));
 
   const sair = async (modo: ModoDeSaida) => {
@@ -127,11 +129,9 @@ export function CompartilharCartao({
       carregando={saindo === 'compartilhar'} desabilitado={semImagem} style={naGrade} aoTocar={() => void sair('compartilhar')} />] : []),
   ];
 
-  const previa = comArte ? (
-    semImagem
-      ? <View accessibilityLiveRegion="polite" aria-live="polite" style={[estilos.espera, { width: largura, height: (largura * quadro.altura) / quadro.largura, backgroundColor: cores.superficie2 }]}><Carregando texto="Abrindo o estilo" /></View>
-      : <View style={estilos.sozinha}>{desenho(largura)}</View>
-  ) : (
+  const previa = semImagem ? (
+    <View accessibilityLiveRegion="polite" aria-live="polite" style={[estilos.espera, { width: largura, height: (largura * quadro.altura) / quadro.largura, backgroundColor: cores.superficie2 }]}><Carregando texto="Abrindo o estilo" /></View>
+  ) : comArte ? <View style={estilos.sozinha}>{desenho(largura)}</View> : (
     <CarrosselDoCartao fundos={fundos} atual={fundo} aoMudar={aoMudarFundo}>
       <View>
         {/* Fora do `<svg>` do cartão: a imagem que sai não leva o quadriculado. */}
