@@ -6,12 +6,12 @@ SCRIPT="$AQUI/partes-mudadas.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 cd "$TMP" && git init -q && git config user.email t@example.com && git config user.name t
-mkdir -p api/src/main/resources/termos api/src/main/resources/ajuda app/src docs .github/workflows scripts/catalogo site/lp/js site-testes
+mkdir -p api/src/main/resources/termos api/src/main/resources/ajuda app/src docs .github/workflows .github/actions/imagem scripts/catalogo site/lp/js site-testes
 echo a > api/A.java; echo b > app/src/b.ts; echo c > docs/c.md; echo d > README.md; echo e > scripts/e.mjs
 echo i > scripts/catalogo/imagens-exercicios.json; echo j > scripts/catalogo/gerar_taco.py
 echo k > site/index.html; echo l > site/lp/js/config.js; echo m > site-testes/testes.mjs
 echo n > api/src/main/resources/ajuda/ajuda-do-assistente.json
-echo f > api/src/main/resources/termos/uso.md; echo g > .github/workflows/deploy.yml
+echo f > api/src/main/resources/termos/uso.md; echo g > .github/workflows/deploy.yml; echo h > .github/actions/imagem/action.yml
 git add -A && git commit -qm base
 BASE="$(git rev-parse HEAD)"
 
@@ -36,6 +36,7 @@ caso "só os testes da landing não pedem nada" "api=false app=false " "$BASE" s
 caso "landing junto com o app ainda pede o app" "api=false app=true " "$BASE" site/index.html app/src/b.ts
 caso ".md dentro de src/ é código" "api=true app=false " "$BASE" api/src/main/resources/termos/uso.md
 caso "o workflow pede as duas" "api=true app=true " "$BASE" .github/workflows/deploy.yml
+caso "a definição das imagens pede as duas" "api=true app=true " "$BASE" .github/actions/imagem/action.yml
 J=api/src/main/resources/ajuda/ajuda-do-assistente.json
 caso "só o JSON da ajuda" "api=true app=false api-so-ajuda=true " "$BASE" "$J"
 caso "o JSON da ajuda com o app ainda é atalho na API" "api=true app=true api-so-ajuda=true " "$BASE" "$J" app/src/b.ts
