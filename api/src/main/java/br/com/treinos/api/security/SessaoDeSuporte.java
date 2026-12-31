@@ -60,6 +60,9 @@ public final class SessaoDeSuporte {
             new AndRequestMatcher(CAMINHO.matcher(HttpMethod.PUT, "/financeiro/contas/{id}"),
                     new NegatedRequestMatcher(CAMINHO.matcher("/financeiro/contas/padroes"))),
             CAMINHO.matcher(HttpMethod.POST, "/financeiro/contas/{id}/dados"),
+            // Excluir ou arquivar tira a conta dos padrões e, ao excluir, apaga os dados.
+            CAMINHO.matcher(HttpMethod.DELETE, "/financeiro/contas/{id}"),
+            CAMINHO.matcher(HttpMethod.POST, "/financeiro/contas/{id}/arquivar"),
             CAMINHO.matcher("/financeiro/overtraining-pay"), CAMINHO.matcher("/financeiro/overtraining-pay/**"),
             CAMINHO.matcher("/financeiro/recebimento-online"), CAMINHO.matcher("/financeiro/recebimento-online/**"),
             CAMINHO.matcher("/financeiro/kiwify"), CAMINHO.matcher("/financeiro/kiwify/**"),

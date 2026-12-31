@@ -407,6 +407,8 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 new String[]{"PUT", "/financeiro/recebimento-online"}, new String[]{"PUT", "/financeiro/kiwify"},
                 new String[]{"POST", "/financeiro/contas"}, new String[]{"PUT", "/financeiro/contas/" + UUID.randomUUID()},
                 new String[]{"POST", "/financeiro/contas/" + UUID.randomUUID() + "/dados"},
+                new String[]{"DELETE", "/financeiro/contas/" + UUID.randomUUID()},
+                new String[]{"POST", "/financeiro/contas/" + UUID.randomUUID() + "/arquivar"},
                 new String[]{"PUT", "/whatsapp/conexao"}, new String[]{"PUT", "/whatsapp/conversas/conexao"},
                 new String[]{"DELETE", "/whatsapp/conversas/conexao"}, new String[]{"PUT", "/alunos/" + aluno + "/acesso"},
                 new String[]{"PUT", "/alunos/" + aluno + "/acesso/email"}, new String[]{"POST", "/alunos/" + aluno + "/convite"},
