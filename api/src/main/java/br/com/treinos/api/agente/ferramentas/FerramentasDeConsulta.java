@@ -71,12 +71,6 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
                         """
                         {"type":"object","properties":{"busca":{"type":"string","description":"Parte do nome do aluno."}},"required":["busca"]}""",
                         () -> AcessoAtual.pode("ALUNO_LER"), this::buscarAlunos),
-                new FerramentaDoAgente("oferecer_conversa_do_aluno",
-                        "Só na conversa geral, quando o pedido é sobre um aluno: mostra o botão para continuar na conversa dele levando o "
-                                + "pedido. quem = a referência que a busca de alunos devolveu.",
-                        """
-                        {"type":"object","properties":{"quem":{"type":"string"}},"required":["quem"]}""",
-                        () -> AcessoAtual.pode("ALUNO_LER"), this::oferecerConversa),
                 new FerramentaDoAgente("anotar_o_que_levei_em_conta",
                         "Ao preparar a prévia: cada dado lido nesta mensagem que pesou no ajuste. Vai para o cartão da proposta, no bloco "
                                 + "O que levei em conta.",
@@ -151,18 +145,6 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         });
         r.put("total", pagina.total());
         return r;
-    }
-
-    private JsonNode oferecerConversa(JsonNode entrada, ContextoDoAgente ctx) {
-        AcessoAtual.exigir("ALUNO_LER");
-        if (ctx.alunoContextoId() != null) throw new ErroDaFerramenta("Esta conversa já é de um aluno.");
-        UUID alunoId = Dados.uuid(entrada, "quem");
-        escopo.exigir(alunoId);
-        AlunoDetalhe a = alunos.detalhe(alunoId);
-        ctx.citar(alunoId);
-        ctx.sugerir(alunoId, a.nome());
-        return Dados.objeto().put("oferecido", true)
-                .put("observacao", "O botão para continuar na conversa deste aluno aparece abaixo da sua resposta.");
     }
 
     /** A origem é a que o servidor registrou ao ler; o modelo não inventa fonte. */

@@ -33,12 +33,13 @@ export function useContaNova<C extends readonly ContaFinanceira[] | undefined>(c
   const { suporte } = useSessao();
   const [criadas, setCriadas] = useState<ContaFinanceira[]>([]);
   const [pedido, setPedido] = useState<{ campo: RefObject<{ focus: () => void } | null>; criou?: (id: string) => void } | null>(null);
+  const todas = (contas && [...contas, ...criadas.filter((n) => !contas.some((c) => c.id === n.id))]) as C | ContaFinanceira[];
   return {
-    contas: (contas && [...contas, ...criadas.filter((n) => !contas.some((c) => c.id === n.id))]) as C | ContaFinanceira[],
+    contas: todas,
     /** Ausente na sessão de suporte da Central: a API não a deixa criar conta. */
     cadastrar: suporte ? undefined : (campo: RefObject<{ focus: () => void } | null>, criou?: (id: string) => void) => setPedido({ campo, criou }),
     folha: pedido ? (
-      <FolhaDaConta conta={null} aoFechar={() => setPedido(null)} aoMudar={(nova) => {
+      <FolhaDaConta conta={null} contas={todas} aoFechar={() => setPedido(null)} aoMudar={(nova) => {
         aoMudar();
         if (!nova) return;
         setCriadas((a) => [...a, nova]);

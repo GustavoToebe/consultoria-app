@@ -34,7 +34,7 @@ function buscar(c: ConsultaDoPainel): Promise<unknown> {
     case 'interessados': return contagensInscricoes({ meus: c.meus });
     case 'recordes': return recordesDaSemana(c.meus);
     case 'trocas': return trocasPendentes(c.meus);
-    case 'notas': return avisosDeNotaNoTreino(c.meus);
+    case 'notas': return avisosDeNotaNoTreino(c.meus, c.dias);
     case 'satisfacao': return painelDaSatisfacao({ de: c.de, ate: c.ate });
     case 'inadimplentes': return listarInadimplentes({ meus: c.meus });
     case 'revisar': return listarAtualizacoesPagina('PARA_REVISAR', 0, c.meus);

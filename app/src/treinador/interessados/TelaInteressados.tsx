@@ -1,11 +1,11 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { UserPlus, UserRound } from 'lucide-react-native';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { BriefcaseBusiness, Ellipsis, UserPlus, UserRound } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { EtapaAberta, InscricaoResumo, PerguntaDeDestaque } from '../../api/inscricoesTipos';
-import { contagensInscricoes, destaquesDaInscricao, listarInscricoes, profissoesDaFila, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
+import { contagensInscricoes, destaquesDaInscricao, listarInscricoes, preencherProfissoes, profissoesDaFila, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { ROTULO_PASSO_PENDENTE, seloDosPrimeirosPassos, textoDeTentativas } from '../../dominio/atendimentoDoDia';
 import { instanteRelativo } from '../../dominio/datasRelativas';
@@ -30,9 +30,10 @@ import {
   seloEsfriando,
   temDuplicidade,
 } from '../../dominio/inscricoes';
+import { PERMISSOES_PARA_PREENCHER, textoDoPreenchimento } from '../../dominio/profissoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { podeChamarApi } from '../../dominio/permissoes';
-import { ALVO_TOQUE, espaco, LARGURA_LISTA } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { atalhoRespostasProntas } from './AtalhoRespostasProntas';
 import { CartaoLinkInscricao } from './CartaoLinkInscricao';
 import { CartaoRetornos, retornosAteHoje } from './CartaoRetornos';
@@ -50,7 +51,9 @@ import { SeletorDeProfissao } from '../SeletorDeProfissao';
 import { CamposDePeriodo, UmaOpcao } from '../SeletoresDeFiltro';
 import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
+import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { Abas } from '../../ui/Abas';
+import { useAviso } from '../../ui/Aviso';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -220,6 +223,19 @@ export function TelaInteressados({ inscricaoInicial }: {
   const verAceitos = () => { setPagina(0); trocarEndereco({ situacao: 'ACEITA', ...manterEscopo }); };
   const respostasProntas = atalhoRespostasProntas(pode);
   const podeCadastrar = pode('INSCRICAO_ALTERAR');
+  // Rotina de uma vez (quem respondeu antes de a ficha ter profissão): fica no menu, não entre os botões do dia.
+  const podePreencher = PERMISSOES_PARA_PREENCHER.every(pode);
+  const { avisar } = useAviso();
+  const [menu, setMenu] = useState(false);
+  const preenchendo = useRef(false);
+  const preencher = () => {
+    if (preenchendo.current) return;
+    preenchendo.current = true;
+    preencherProfissoes()
+      .then((r) => { avisar(textoDoPreenchimento(r), 'sucesso'); recarregar(); })
+      .catch((e: unknown) => avisar(textoDoErro(e), 'perigo'))
+      .finally(() => { preenchendo.current = false; });
+  };
   const lote = useLoteDeInteressados({
     // Só na Lista; a marcação vale entre páginas e cai quando a lista muda (busca, filtro ou visão).
     chave: visao === 'lista' && !soRetornos ? `${filtro}|${chaveDosFiltros}` : null,
@@ -229,18 +245,24 @@ export function TelaInteressados({ inscricaoInicial }: {
   });
   const dosRetornos = { podeAlterar: podeCadastrar, responsaveis: responsaveis.dados ?? [], aoAbrir: (id: string) => abrir(id), aoMudou: recarregar };
 
+  // No celular o ⋯ fica ao lado do título: entre os botões ele sobrava sozinho numa segunda linha.
+  const celular = width < LARGURA_MENU_LATERAL;
+  const maisAcoes = podePreencher ? <IconeBotao Icone={Ellipsis} moldura rotulo="Mais ações dos interessados" aoTocar={() => setMenu(true)} /> : null;
+
   return (
     <View style={estilos.raiz}>
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
       <Cabecalho titulo="Interessados" mostrarMarca="celular"
         descricao="Quem se inscreveu pelo link ou você cadastrou. Converse pelo WhatsApp; só o aceite cadastra o aluno."
-        acoes={respostasProntas || podeCadastrar ? (
+        aoLadoDoTitulo={celular ? maisAcoes : undefined}
+        acoes={respostasProntas || podeCadastrar || (!celular && maisAcoes) ? (
           <>
             {podeCadastrar && visao === 'lista' && !soRetornos ? (
               <Botao rotulo={lote.selecionando ? 'Sair da seleção' : 'Selecionar'} tipo="secundario" aoTocar={lote.alternarModo} />
             ) : null}
             {respostasProntas}
             {podeCadastrar ? <Botao rotulo="Novo interessado" Icone={UserPlus} aoTocar={() => setCadastrando(true)} /> : null}
+            {celular ? null : maisAcoes}
           </>
         ) : undefined} />
       {/* O link é uma faixa curta (situação, copiar e "Configurar", que abre a folha), para a busca e a primeira pessoa
@@ -334,6 +356,11 @@ export function TelaInteressados({ inscricaoInicial }: {
           )}
         </>
       )}
+      {menu ? (
+        <FolhaDeAcoes titulo="Interessados" aoFechar={() => setMenu(false)} acoes={[
+          { rotulo: 'Preencher profissão de quem já respondeu', detalhe: 'Usa a anamnese e a inscrição. Não troca o que já está preenchido.', Icone: BriefcaseBusiness, aoTocar: preencher },
+        ]} />
+      ) : null}
       {cadastrando ? (
         <FolhaNovoInteressado responsaveis={responsaveis.dados ?? []} euId={usuario?.id ?? ''} aoFechar={() => setCadastrando(false)}
           aoCriar={(id) => { setCadastrando(false); recarregar(); setAberta({ id }); }} />
