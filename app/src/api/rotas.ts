@@ -294,8 +294,10 @@ import type {
   SalvarRegrasDeAtencao,
   PrescricaoDaAtualizacao,
   ConexaoGoogleAgenda,
+  EventosDoGoogle,
   ItensGoogleAgenda,
   MudancaGoogleAgenda,
+  OutraAgendaGoogle,
   RecusaGoogleAgenda,
   UsoDasCategorias,
 } from "./tipos";
@@ -1690,6 +1692,17 @@ export const listarMudancasGoogleAgenda = () => requisicao<MudancaGoogleAgenda[]
 export const manterMudancaGoogleAgenda = (itemId: string) =>
   requisicao<void>(`/agenda/google/mudancas/${seg(itemId)}/manter`, { metodo: "POST" });
 export const listarItensGoogleAgenda = () => requisicao<ItensGoogleAgenda>("/agenda/google/itens");
+/** As outras agendas (só leitura, só para quem conectou). A volta do Google usa `conectarGoogleAgenda` e `registrarRecusaGoogleAgenda`. */
+export const autorizarOutrasAgendasGoogle = () => requisicao<{ url: string }>("/agenda/google/outras/autorizacao", { metodo: "POST" });
+export const listarOutrasAgendasGoogle = () => requisicao<OutraAgendaGoogle[]>("/agenda/google/outras/agendas");
+/** Até 20; vazio = nenhuma. */
+export const escolherOutrasAgendasGoogle = (escolhidas: readonly string[]) =>
+  requisicao<OutraAgendaGoogle[]>("/agenda/google/outras/agendas", { metodo: "PUT", corpo: { escolhidas } });
+/** Até 62 dias por pedido. */
+export const listarEventosDoGoogle = ({ de, ate }: { de: string; ate: string }) =>
+  requisicao<EventosDoGoogle>(`/agenda/google/outras/eventos?de=${de}&ate=${ate}`);
+/** Desliga e apaga o que foi lido; a agenda "Overtraining" continua conectada. */
+export const desligarOutrasAgendasGoogle = () => requisicao<void>("/agenda/google/outras", { metodo: "DELETE" });
 
 // ---- Treinador: calendário (agendas pessoais e eventos sem aluno; AGENDA_LER / AGENDA_ALTERAR) ----
 

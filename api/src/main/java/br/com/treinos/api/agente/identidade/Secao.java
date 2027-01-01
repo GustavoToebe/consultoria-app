@@ -1,5 +1,8 @@
 package br.com.treinos.api.agente.identidade;
 
+import java.util.Arrays;
+import java.util.stream.Stream;
+
 /** As seções do "Como eu trabalho". A linha sem seção (gravada antes delas) cai no grupo da categoria; nada é copiado. */
 public enum Secao {
     DIVISAO("Divisão de treino"),
@@ -9,12 +12,19 @@ public enum Secao {
     EXERCICIOS("Exercícios preferidos e evitados"),
     DIETA("Dieta"),
     JEITO_DE_FALAR("Jeito de falar com o aluno"),
-    OUTROS("Outros");
+    OUTROS("Outros"),
+    /** O que "Ensinar com os seus posts" guardou: entra só na escrita de post, nunca na conversa. */
+    POSTS("Nos meus posts");
 
     private final String titulo;
 
     Secao(String titulo) {
         this.titulo = titulo;
+    }
+
+    /** As que a conversa usa e pode preencher. */
+    public static Stream<Secao> daConversa() {
+        return Arrays.stream(values()).filter(s -> s != POSTS);
     }
 
     public String titulo() {
@@ -33,7 +43,7 @@ public enum Secao {
     String categoria() {
         return switch (this) {
             case DIETA -> "DIETA";
-            case JEITO_DE_FALAR -> "ESTILO";
+            case JEITO_DE_FALAR, POSTS -> "ESTILO";
             default -> "TREINO";
         };
     }

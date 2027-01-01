@@ -15,7 +15,7 @@ const TRABALHO = `${CONFIGURACAO}?aba=trabalho`;
 const PERCEBEU = `${CONFIGURACAO}?aba=percebeu`;
 const TITULOS: [SecaoDoMetodo, string][] = [
   ['DIVISAO', 'Divisão de treino'], ['VOLUME', 'Volume e séries'], ['DESCANSO', 'Descanso'], ['TECNICAS', 'Técnicas'], ['EXERCICIOS', 'Exercícios preferidos e evitados'],
-  ['DIETA', 'Dieta'], ['JEITO_DE_FALAR', 'Jeito de falar com o aluno'], ['OUTROS', 'Outros'],
+  ['DIETA', 'Dieta'], ['JEITO_DE_FALAR', 'Jeito de falar com o aluno'], ['OUTROS', 'Outros'], ['POSTS', 'Nos meus posts'],
 ];
 const PERGUNTAS: ComoEuTrabalho['comecoRapido'] = [
   { secao: 'DIVISAO', pergunta: 'Como você costuma dividir o treino?', opcoes: ['Superior e inferior', 'Empurrar, puxar e pernas', 'Corpo inteiro'] },
@@ -111,6 +111,18 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('8 de 100 combinados')).toBeVisible();
       await expect(salvar(page)).toHaveCount(0);
       expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('a seção dos posts avisa que não vale na conversa', async ({ page }) => {
+      await abrirTela(page, { largura, rotas: servidor().rotas });
+      const nota = page.getByText('Esta seção vale só quando o Over escreve um post, não na conversa');
+      await secao(page, 'Volume e séries').click();
+      await expect(texto(page, 'Volume e séries')).toBeVisible();
+      await expect(nota).toHaveCount(0);
+      if (largura < 1000) await page.goBack();
+      await secao(page, 'Nos meus posts').click();
+      await expect(nota).toBeVisible();
+      await capturar(page, `trabalho-posts-${largura}`);
     });
 
     test('vazio: o Começo rápido guarda no toque, deixa pular, voltar e trocar a resposta', async ({ page }) => {

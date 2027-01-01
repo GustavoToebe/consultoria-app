@@ -106,16 +106,16 @@ function CartaoDaConta({ conta, carregando, esperando, aoTocar, ref }: {
  * A logo da consultoria ou a inicial do nome, como o menu faz sem logo; aqui em neutro, porque a cor do tema na entrada é a do
  * produto, não a de cada consultoria. Decorativa: o nome está no cartão. Imagem que não abre cai na inicial.
  */
-export function LogoDaConsultoria({ nome, logoUrl }: { nome: string; logoUrl: string | null }) {
+export function LogoDaConsultoria({ nome, logoUrl, lado = 40 }: { nome: string; logoUrl: string | null; lado?: number }) {
   const { cores } = useTema();
   const [falhou, setFalhou] = useState(false);
   return (
     <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      style={[estilos.logo, { backgroundColor: cores.superficie3, borderColor: cores.divisor }]}>
+      style={[estilos.logo, { width: lado, height: lado, backgroundColor: cores.superficie3, borderColor: cores.divisor }]}>
       {logoUrl && !falhou ? (
         <Image source={{ uri: urlDaApi(logoUrl) }} style={estilos.imagem} contentFit="contain" onError={() => setFalhou(true)} />
       ) : (
-        <Texto style={[estilos.inicial, { color: cores.texto }]}>{inicialDoNome(nome)}</Texto>
+        <Texto style={[estilos.inicial, { color: cores.texto }, lado > 40 ? { fontSize: 32, lineHeight: 40 } : null]}>{inicialDoNome(nome)}</Texto>
       )}
     </View>
   );
@@ -129,7 +129,7 @@ const estilos = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE + espaco(1), borderWidth: 1, borderRadius: RAIO,
     paddingVertical: espaco(1.25), paddingHorizontal: espaco(1.5),
   },
-  logo: { width: 40, height: 40, borderRadius: RAIO, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  logo: { borderRadius: RAIO, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   imagem: { width: '100%', height: '100%' },
   inicial: { fontFamily: fontes.negrito, fontSize: 18 },
   textos: { flex: 1, minWidth: 0, gap: 2 },

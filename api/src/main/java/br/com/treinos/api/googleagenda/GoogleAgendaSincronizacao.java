@@ -122,6 +122,11 @@ public class GoogleAgendaSincronizacao {
             boolean cancelada = contas.direitos(c.consultoriaId()).map(d -> "CANCELADA".equals(d.situacao())).orElse(false);
             if (cancelada || !permissoesDe(c).contains("AGENDA_LER")) {
                 transacao.executeWithoutResult(s -> repositorio.pedirEncerramento(c.consultoriaId(), c.id()));
+                servico.esquecerDasOutras(c.id());
+            } else if (c.outrasToken() != null && !servico.outrasLiberadas(c.consultoriaId())) {
+                // Saiu da lista (ou a chave geral foi desligada): o token de leitura e as escolhas saem junto.
+                repositorio.desligarOutras(c.consultoriaId(), c.id());
+                servico.esquecerDasOutras(c.id());
             }
         } catch (RuntimeException e) {
             LOG.warn("Google Agenda não conferido ({}).", GoogleAgendaService.motivo(e));
@@ -159,6 +164,7 @@ public class GoogleAgendaSincronizacao {
             acesso = google.renovar(servico.decifrar(c));
         } catch (GoogleCliente.Revogado e) {
             repositorio.interromper(c, e.getMessage(), true);
+            servico.esquecerDasOutras(c.id());
             repositorio.marcarFalha(c, FalhaDoGoogle.REVOGADO);
             return;
         } catch (RuntimeException e) {
@@ -220,7 +226,9 @@ public class GoogleAgendaSincronizacao {
 
     private void agendaApagada(Conexao c) {
         servico.revogarSemFalhar(servico.decifrar(c));
+        servico.revogarDasOutras(c);
         repositorio.interromper(c, "AGENDA_APAGADA", false);
+        servico.esquecerDasOutras(c.id());
         repositorio.marcarFalha(c, FalhaDoGoogle.AGENDA_APAGADA);
     }
 
