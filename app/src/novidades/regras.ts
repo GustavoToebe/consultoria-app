@@ -171,7 +171,8 @@ export const PLURAL_DO_TIPO: Record<TipoDaNovidade, { um: string; varios: string
 /**
  * Arranjo da página, medido na largura útil da `Tela`: ocupa a largura toda, sem esticar o texto. `completo`: filtros (260,
  * na lateral esquerda) | feed em grade (o que sobrar) | resumo (280, na lateral direita); `filtros`: filtros | feed, com o
- * "Neste mês" no topo do feed; `estreito`: só o feed, com o botão "Filtros" no topo. Cada cartão da grade fica entre 500 e
+ * "Neste mês" no topo do feed (também o das telas largas quando não
+ * `cabeAColunaDoResumo`); `estreito`: só o feed, com o botão "Filtros" no topo. Cada cartão da grade fica entre 500 e
  * 720: as colunas são as que cabem com 500 (até 4); o que sobra das colunas cheias vira largura do cartão, no máximo 720.
  */
 export const LARGURA_DOS_FILTROS = 260;
@@ -182,14 +183,20 @@ export const CARTAO_MAXIMO = 720;
 export const VAO_DA_GRADE = 24;
 export const COLUNAS_MAXIMAS = 4;
 
+/**
+ * A coluna do resumo só entra com pelo menos 3 áreas no "Por área" do mês: com menos (o começo de cada mês), ela acaba muito
+ * antes da base numa tela alta e deixa faixa vazia (em 3440 × 1440, com 2 áreas sobram 888 px). Sem ela, o arranjo `filtros`.
+ */
+export const cabeAColunaDoResumo = (lista: readonly Novidade[], mes: string): boolean => areasDoMes(lista, mes).length >= 3;
+
 export interface ArranjoDasNovidades { arranjo: 'estreito' | 'filtros' | 'completo'; feed: number; colunas: number }
 
-export function arranjoDasNovidades(largura: number): ArranjoDasNovidades {
+export function arranjoDasNovidades(largura: number, temResumo = true): ArranjoDasNovidades {
   const util = Math.max(0, Math.floor(largura));
   const comFiltros = util - LARGURA_DOS_FILTROS - VAO_DAS_COLUNAS;
   const comTudo = comFiltros - LARGURA_DO_RESUMO - VAO_DAS_COLUNAS;
   const colunasDe = (feed: number) => Math.max(1, Math.min(COLUNAS_MAXIMAS, Math.floor((feed + VAO_DA_GRADE) / (CARTAO_MINIMO + VAO_DA_GRADE))));
-  if (comTudo >= CARTAO_MINIMO) return { arranjo: 'completo', feed: comTudo, colunas: colunasDe(comTudo) };
+  if (temResumo && comTudo >= CARTAO_MINIMO) return { arranjo: 'completo', feed: comTudo, colunas: colunasDe(comTudo) };
   if (comFiltros >= CARTAO_MINIMO) return { arranjo: 'filtros', feed: comFiltros, colunas: colunasDe(comFiltros) };
   return { arranjo: 'estreito', feed: util, colunas: 1 };
 }

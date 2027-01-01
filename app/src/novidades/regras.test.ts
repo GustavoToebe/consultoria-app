@@ -1,7 +1,7 @@
 import { NOVIDADES_FICTICIAS } from './ficticias';
 import type { Novidade } from './leitura';
 import {
-  arranjoDasNovidades, areasDoFiltro, areasDoMes, CARTAO_MINIMO, chipsDoFiltro, dataComSemana, VAO_DA_GRADE, conteudoDaJanela, contagensDoFiltro, emLotes, filtrar, filtroAtivo, fraseDoDetalhe, irPara, janelaDeveAbrir, linkNoTempo, mesDeHoje,
+  arranjoDasNovidades, areasDoFiltro, areasDoMes, CARTAO_MINIMO, cabeAColunaDoResumo, chipsDoFiltro, dataComSemana, VAO_DA_GRADE, conteudoDaJanela, contagensDoFiltro, emLotes, filtrar, filtroAtivo, fraseDoDetalhe, irPara, janelaDeveAbrir, linkNoTempo, mesDeHoje,
   mostraRascunhos, naoVistas, porMes, resumoDoMes, rotuloDoMes, SEM_FILTRO, semanaDoEndereco, textoDasOutras, textoDaSemana, visiveisPara,
 } from './regras';
 
@@ -182,6 +182,21 @@ describe('linha do tempo e filtros laterais', () => {
     expect(arranjoDasNovidades(1648)).toEqual({ arranjo: 'completo', feed: 1044, colunas: 2 });
     expect(arranjoDasNovidades(2288)).toEqual({ arranjo: 'completo', feed: 1684, colunas: 3 });
     expect(arranjoDasNovidades(3168)).toEqual({ arranjo: 'completo', feed: 2564, colunas: 4 });
+  });
+
+  it('sem a coluna do resumo, o feed fica com a largura dela', () => {
+    expect(arranjoDasNovidades(1648, false)).toEqual({ arranjo: 'filtros', feed: 1356, colunas: 2 });
+    expect(arranjoDasNovidades(2288, false)).toEqual({ arranjo: 'filtros', feed: 1996, colunas: 3 });
+    expect(arranjoDasNovidades(3168, false)).toEqual({ arranjo: 'filtros', feed: 2876, colunas: 4 });
+    expect(arranjoDasNovidades(390, false).arranjo).toBe('estreito');
+  });
+
+  it('a coluna do resumo só entra com 3 áreas no mês: com menos (o começo de cada mês), acaba muito antes da base', () => {
+    const doMes = (...areas: string[]) => areas.map((area) => ({ data: '2027-01-05', area }) as Novidade);
+    expect(cabeAColunaDoResumo([], '2027-01')).toBe(false);
+    expect(cabeAColunaDoResumo(doMes('Agenda', 'Treino', 'Treino'), '2027-01')).toBe(false);
+    expect(cabeAColunaDoResumo(doMes('Agenda', 'Treino', 'Dieta'), '2027-01')).toBe(true);
+    expect(cabeAColunaDoResumo(doMes('Agenda', 'Treino', 'Dieta'), '2027-02')).toBe(false);
   });
 
   it('o cartão da grade nunca fica abaixo de 500, nas larguras em que a grade existe', () => {
