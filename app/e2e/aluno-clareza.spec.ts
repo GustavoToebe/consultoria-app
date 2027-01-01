@@ -37,8 +37,9 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Série 1', { exact: true })).toBeVisible();
     await expect(page.getByText('Série 3', { exact: true })).toBeVisible();
     await expect(page.getByText('Ainda não registrado', { exact: true })).toHaveCount(0); // N3: sem registro, sem selo
-    // A observação do treinador tem nome claro; "Alvo extra" saiu da tela.
-    await expect(page.getByText('Observação desta série: Segure 2 s embaixo', { exact: true })).toBeVisible();
+    // A observação do treinador vem no recado, com o nome de quem escreveu (30/12); "Alvo extra" saiu da tela.
+    await expect(page.getByText('Do seu treinador', { exact: true })).toBeVisible();
+    await expect(page.getByText('Segure 2 s embaixo', { exact: true })).toBeVisible();
     await expect(page.getByText(/Alvo extra/i)).toHaveCount(0);
     // A carga de trabalho de hoje explica no "?" (folha) que é o ponto de partida.
     await page.getByRole('button', { name: 'O que é a carga de trabalho de hoje', exact: true }).click();

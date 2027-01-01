@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import type { EstiloDoElo } from '../../../api/gamificacaoTipos';
 import { ENFEITES_DA_PATENTE, type Enfeite, type FaceDaPatente, type Particulas } from '../../../dominio/comemoracaoDaPatente';
 import {
   CHAMA, chamas, COROA, CRISTAIS, estrela, ESTRELAS_DO_OURO, LOURO, macia, ORIGEM_DA_ASA, parte, PENA_FECHADA, penas, PONTOS_DO_ANEL, pulo,
@@ -10,11 +11,13 @@ import {
 } from '../../../dominio/desenhoDaPatente';
 import { BRANCO_DA_LUZ, FOGO_DA_LENDA } from '../../../tema/tokens';
 import { DesenhoComEnfeites, DesenhoDaCoroa, DesenhoDaPena, DesenhoDoCristal, paradasDaFolha, paradasDaPena, ParDeFolhas, Tinta, tonsDaPatente, type Tons } from '../../../ui/EnfeitesDaPatente';
-import { DesenhoDaPatente, useIdDaTinta } from '../../../ui/Patente';
+import { DesenhoDaPatente, useArteDoElo, useIdDaTinta } from '../../../ui/Patente';
 import { caixa, cheio, type Palco } from './pecas';
 
 /** Metade da caixa do símbolo com os enfeites: cabe a pena mais alta. */
 const MEIA = 150;
+/** O lado da arte de um estilo do elo, nas mesmas medidas: a pedra do Lapidado e o símbolo da arte ficam do mesmo tamanho. */
+export const LADO_DA_ARTE = 210;
 
 /** O que as peças do símbolo dividem: o centro da caixa, o tamanho da medida e quanto os enfeites já abriram (0 a 1). */
 interface Conjunto { c: number; k: number; palco: Palco; tons: Tons; inicio: number; duracao: number }
@@ -26,13 +29,14 @@ const aberto = (cena: SharedValue<number>, inicio: number, duracao: number) => {
 
 /**
  * O símbolo novo: vem de longe com um quique, abre os enfeites, recebe o brilho e fica flutuando. `parado` ("Reduzir
- * animações") mostra o desenho pronto, sem nenhuma peça em movimento.
+ * animações") mostra o desenho pronto, sem nenhuma peça em movimento. Noutro estilo do elo, a arte chega e flutua inteira.
  */
-export function SimboloNovo({ palco, patente, escala, particulas, parado }: {
-  palco: Palco; patente: FaceDaPatente; escala: number; particulas: Particulas; parado: boolean;
+export function SimboloNovo({ palco, patente, estiloDoElo, escala, particulas, parado }: {
+  palco: Palco; patente: FaceDaPatente; estiloDoElo?: EstiloDoElo; escala: number; particulas: Particulas; parado: boolean;
 }) {
   const { x, y, u, cena, vida, tempos } = palco;
   const { codigo } = patente;
+  const { arte, aoFalhar } = useArteDoElo(estiloDoElo, patente);
   const tons = tonsDaPatente(codigo, 'ESCURO');
   const { chega: [de, ate], abre, brilho } = tempos;
   const estilo = useAnimatedStyle(() => {
@@ -42,6 +46,14 @@ export function SimboloNovo({ palco, patente, escala, particulas, parado }: {
       transform: [{ translateY: Math.sin(vida.get() * 1.9) * 3 * u * parte(cena.get(), brilho - 0.1, 0.6) }, { scale: q < 1 ? 1 + 1.4 * (1 - pulo(q)) : 1 }],
     };
   });
+  if (arte) {
+    const daArte = LADO_DA_ARTE * escala;
+    return (
+      <Animated.View testID="simbolo-novo" style={[caixa(x, y, daArte), parado ? null : estilo]}>
+        <Image source={arte} onError={aoFalhar} accessible={false} style={{ width: daArte, height: daArte }} />
+      </Animated.View>
+    );
+  }
   const lado = MEIA * 2 * escala;
   if (parado) {
     return (

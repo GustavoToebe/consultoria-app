@@ -366,6 +366,38 @@ Frase para acrescentar em "Cuidados de saúde" (decisão 8):
 
 Entrando antes da publicação da PR #554, os alunos aceitam uma vez só. A parte do ciclo é tratada em `ciclo-refeito.md`.
 
+## Publicação da A1 (junto com a etapa 3 do ciclo, 31/12)
+
+Uma parada só, na hora de menos uso. Antes: ensaio numa cópia do banco, backup conferido e a contagem abaixo. Se o ciclo ou os
+cuidados falharem no ensaio ou na CI, não publicar nenhum dos dois.
+
+- **Números:** V616 (ciclo) e V617 (cuidados). Conferir a `main` na hora do merge: o Flyway roda sem `out-of-order`, então
+  migration menor que ainda não subiu (a V615 de outra frente) precisa ir antes ou trocar de número.
+- **Parada:** as duas migrations são `quebra`; a API para antes da nova subir (cerca de 1 min).
+- **Volta:** o plano é corrigir para a frente. Voltar a versão só se a API nova não abrir: volta a imagem anterior da API **e** a
+  do site (o site novo chama rotas que a anterior não tem); o banco fica migrado, sem desfazer migration e sem restaurar backup
+  (a anterior não usa as tabelas novas e `lesao_aluno` continua como estava). Com a anterior no ar, o ciclo fica desligado.
+- **Depois de voltar e publicar de novo:** rodar `scripts/manutencao/copiar-lesoes-para-cuidados.sql` (pode repetir);
+  `anonimizados_com_dado` tem de ser 0 e `mantidas_diferentes` se confere à mão. Ele não cobre lesão excluída pela anterior.
+
+**Contagem de lesões (só leitura, só números, sem dado de aluno).** Antes da parada:
+
+```sql
+SELECT consultoria_id, count(*) AS lesoes FROM lesao_aluno GROUP BY ROLLUP (consultoria_id) ORDER BY consultoria_id NULLS LAST;
+```
+
+Depois da API nova no ar (a linha com `consultoria_id` vazio é o total):
+
+```sql
+SELECT l.consultoria_id, count(*) AS lesoes, count(c.id) AS copiadas
+FROM lesao_aluno l
+LEFT JOIN cuidado_saude c ON c.id = l.id AND c.consultoria_id = l.consultoria_id AND c.aluno_id = l.aluno_id
+GROUP BY ROLLUP (l.consultoria_id) ORDER BY l.consultoria_id NULLS LAST;
+```
+
+Vale quando `lesoes` é igual ao de antes e `copiadas` é igual a `lesoes`, no total e em cada consultoria. Diferente: parar e
+levar só os números.
+
 ## Passos
 
 Uma branch e uma PR por entrega, a seguinte só depois da anterior na `main`. PR com os 7 checks verdes, commits por caminho
@@ -383,6 +415,12 @@ regra mudou.
     o teste também o exige embaixo do Plano contratado. Opções: atualizar o teste por mudança de regra ou enxugar o cartão vazio.
   - 30/12: telas prontas na pasta de trabalho, sem commit: cartão, folha, liberação médica, Resumo, fila "Para validar", download
     "Anotações internas (só equipe)", Ajuda, `docs/regras` e e2e. Guia do treinador em PDF regerado (em conflito no lote, gerar de novo).
+  - 31/12: junção com a `main`: a migration virou **V617** (a V616 é do ciclo); 278 migrations nesta branch. As colunas
+    equilibradas voltaram pela `main` (PR #614) e o spec dela passou a usar os cuidados. Entrou a linha "O app ainda não confere o
+    plano com estes cuidados" (some quando os alertas da A5 ligarem) e a novidade do treinador.
+    Colunas em 2560 e 3440: a sobra fica em 214 px (limite 240) e quem desce para a coluna do Plano passou a ser o "Objetivo e
+    observações", não o "Prazo de acesso" (com o cartão novo, o Prazo ali passaria do limite). O spec mudou por isso; se o
+    Gustavo quiser o Prazo embaixo do Plano também nessas larguras, o cartão vazio teria de ser bem mais baixo (mede 240 px; o antigo, de lesões, cerca de 131).
   - Tabelas, migração das lesões, rotas, cartão e folha da ficha, liberação médica, `ver_cuidados_aluno`, fila "Para
     validar", importação completa.
   - 30/12, correções antes de publicar (sem commit): nome do alimento em coluna própria na V612 e obrigatório em alergia

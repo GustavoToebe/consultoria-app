@@ -121,6 +121,9 @@ public interface LinhasDaImportacao extends Repository<Importacao, UUID> {
     @Query("select i.exercicioId from ExercicioImagem i where i.exercicioId in :ids")
     List<UUID> exerciciosComImagem(Collection<UUID> ids);
 
+    @Query("select v.exercicioId from ExercicioVideo v where v.situacao = 'OK' and v.exercicioId in :ids")
+    List<UUID> exerciciosComVideo(Collection<UUID> ids);
+
     /**
      * Conteúdos (JSON) onde um exercício pode aparecer: rascunhos de treino, versões publicadas e modelos. Em fluxo, aos
      * poucos, para não ter os JSON da consultoria inteira na memória de uma vez; consumir dentro da transação e fechar.

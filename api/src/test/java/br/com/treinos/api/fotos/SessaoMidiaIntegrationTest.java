@@ -5,6 +5,7 @@ import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.MinioDeTeste;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.fotos.SessaoMidiaDeTeste.Cenario;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
@@ -40,6 +41,7 @@ import static br.com.treinos.api.fotos.SessaoMidiaDeTeste.ler;
 import static br.com.treinos.api.fotos.SessaoMidiaDeTeste.naoEVideo;
 import static br.com.treinos.api.fotos.SessaoMidiaDeTeste.videoDeMentira;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -63,6 +65,7 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
     @Autowired private SessaoMidiaProperties limitesDaMidia;
     @Autowired private AlunoRepository alunos;
     @Autowired private SessaoConcluidaRepository sessoes;
+    @Autowired private ArmazenamentoDeFotos bucket;
 
     private ApiDeTeste api;
     private Cenario a;
@@ -134,6 +137,16 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         return banco.queryForObject("select situacao from sessao_midia where id = ?", String.class, midia);
     }
 
+    private boolean apagada(UUID midia) {
+        return banco.queryForObject("select apagada_em is not null from sessao_midia where id = ?", Boolean.class, midia);
+    }
+
+    /** O item só passa pela fila depois do prazo da URL de envio. */
+    private boolean adiada(UUID objeto) {
+        return banco.queryForObject("select proxima_tentativa > now() + interval '15 minutes' from foto_remocao where objeto = ?",
+                Boolean.class, objeto);
+    }
+
     private int naFila(UUID objeto) {
         return banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, objeto);
     }
@@ -185,6 +198,18 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         // Foto não tem link.
         ler(mvc, caminho(a.sessaoId(), m) + "/link", a.login(), 404);
         ler(mvc, doTreinador + "/" + m + "/link", a.treinador(), 404);
+    }
+
+    /** O videoId do exercício aparece na URL de quem assiste: como mídia de aluno, a fila de remoção apagaria o vídeo junto. */
+    @Test
+    void videoDeExercicioNaoServeDeIdDeMidiaDoAluno() throws Exception {
+        String exercicio = api.post("/exercicios", a.treinador(), Map.of("nome", "Exercício fictício com vídeo", "modalidade", "LIVRE"),
+                200).get("id").asString();
+        UUID video = UUID.fromString(api.post("/exercicios/" + exercicio + "/video/iniciar", a.treinador(),
+                Map.of("tamanho", 1000, "contentType", "video/mp4", "duracaoSegundos", 5), 200).path("videoId").asString());
+        foto(a, video, jpeg(), 404);
+        iniciar(a, video, 1000, "video/mp4", 5, 404);
+        assertThat(linhas(video)).isZero();
     }
 
     @Test
@@ -317,6 +342,8 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         // Apagar o que não é dele responde igual a apagar o que não existe e não mexe em nada.
         apagar(mvc, caminho(a.sessaoId(), m), outroAluno.login(), 204);
         apagar(mvc, caminho(outroAluno.sessaoId(), m), outroAluno.login(), 204);
+        apagar(mvc, caminho(a.sessaoId(), m), outraConsultoria.login(), 204);
+        apagar(mvc, caminho(outraConsultoria.sessaoId(), m), outraConsultoria.login(), 204);
         assertThat(linhas(m)).isEqualTo(1);
         assertThat(naFila(m)).isZero();
     }
@@ -465,6 +492,10 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         Cenario outroAluno = SessaoMidiaDeTeste.novoAluno(api, banco, a.treinador());
         api.post(caminho(outroAluno.sessaoId(), v) + "/video/confirmar", outroAluno.login(), null, 404);
         assertThat(confirmar(a, v, 200).path("tipo").asString()).isEqualTo("VIDEO");
+        // O item deixado pela primeira tentativa não apaga o vídeo que agora está pronto.
+        esvaziarAte(v);
+        assertThat(naFila(v)).isZero();
+        assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), v, "mp4"))).isTrue();
     }
 
     @Test
@@ -483,6 +514,7 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         iniciar(b, novo, 1024, "video/mp4", 8, 200);
         assertThat(linhas(largado)).isZero();
         assertThat(naFila(largado)).isEqualTo(1);
+        assertThat(adiada(largado)).isTrue();
         assertThat(situacao(novo)).isEqualTo("PENDENTE");
         // Id de foto reaproveitado como vídeo (e o contrário) é recusado.
         UUID f = UUID.randomUUID();
@@ -506,17 +538,172 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         apagar(mvc, caminho(a.sessaoId(), f), a.login(), 204);
         apagar(mvc, caminho(a.sessaoId(), v), a.login(), 204);
         apagar(mvc, caminho(a.sessaoId(), UUID.randomUUID()), a.login(), 204);
-        assertThat(linhas(f) + linhas(v)).isZero();
+        assertThat(apagada(f)).isTrue();
+        assertThat(apagada(v)).isTrue();
         assertThat(naFila(f)).isEqualTo(1);
         assertThat(naFila(v)).isEqualTo(1);
+        // Os objetos saem na hora; o do vídeo passa de novo pela fila depois que a URL de envio vence.
+        assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
+        assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), v, "mp4"))).isFalse();
+        assertThat(adiada(f)).isFalse();
+        assertThat(adiada(v)).isTrue();
         assertThat(api.get(base(a), a.login(), 200).path("midias")).isEmpty();
         ler(mvc, caminho(a.sessaoId(), f) + "/arquivo", a.login(), 404);
+        // O treinador com a tela aberta antes do apagamento: o que ele pedir depois é 404, nunca um endereço assinado.
+        String doTreinador = "/alunos/" + a.alunoId() + "/sessoes-concluidas/" + a.sessaoId() + "/midias/";
+        ler(mvc, doTreinador + f + "/arquivo", a.treinador(), 404);
+        ler(mvc, doTreinador + v + "/link", a.treinador(), 404);
 
         // A fila das fotos apaga os dois tipos de objeto da mídia do treino.
         esvaziarAte(f);
         esvaziarAte(v);
         assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
         assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), v, "mp4"))).isFalse();
+    }
+
+    @Test
+    void reenviarAFotoDeUmIdApagadoRespondeSucessoSemGravarNada() throws Exception {
+        UUID f = UUID.randomUUID();
+        JsonNode primeira = foto(a, f, jpeg(), 200);
+        apagar(mvc, caminho(a.sessaoId(), f), a.login(), 204);
+        esvaziarAte(f);
+
+        assertThat(foto(a, f, jpeg(), 200)).isEqualTo(primeira);
+
+        assertThat(apagada(f)).isTrue();
+        assertThat(naFila(f)).isZero();
+        assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
+        assertThat(api.get(base(a), a.login(), 200).path("midias")).isEmpty();
+
+        // De outra consultoria o mesmo id é inexistente: apagar não mexe e enviar dá 404 sem gravar.
+        Cenario b = SessaoMidiaDeTeste.novo(api, banco);
+        apagar(mvc, caminho(b.sessaoId(), f), b.login(), 204);
+        foto(b, f, jpeg(), 404);
+        assertThat(apagada(f)).isTrue();
+        assertThat(MinioDeTeste.existe(chave(b.consultoriaId(), f, "jpg"))).isFalse();
+        assertThat(api.get(base(b), b.login(), 200).path("midias")).isEmpty();
+    }
+
+    @Test
+    void reenviarOVideoDeUmIdApagadoFechaSemUrlESemGravarELiberaOutroVideo() throws Exception {
+        UUID v = UUID.randomUUID();
+        JsonNode iniciado = iniciar(a, v, 1024, "video/mp4", 5, 200);
+        assertThat(enviarAoBucket(iniciado, videoDeMentira(1024)).statusCode()).isEqualTo(200);
+        JsonNode pronto = confirmar(a, v, 200);
+        apagar(mvc, caminho(a.sessaoId(), v), a.login(), 204);
+        esvaziarAte(v);
+
+        JsonNode recusa = iniciar(a, v, 1024, "video/mp4", 5, 409);
+        assertThat(recusa.path("codigo").asString()).isEqualTo("MIDIA_EM_USO");
+        assertThat(recusa.has("urlPut")).isFalse();
+        assertThat(confirmar(a, v, 200)).isEqualTo(pronto);
+
+        // Os bytes que chegarem pela URL antiga, ainda válida, saem no confirmar.
+        assertThat(enviarAoBucket(iniciado, videoDeMentira(1024)).statusCode()).isEqualTo(200);
+        confirmar(a, v, 200);
+        assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), v, "mp4"))).isFalse();
+        assertThat(apagada(v)).isTrue();
+        assertThat(api.get(base(a), a.login(), 200).path("midias")).isEmpty();
+
+        // A apagada não ocupa a vaga do vídeo, e começar outro não tira a marca dela.
+        videoPronto(a, UUID.randomUUID(), 1024, 5);
+        assertThat(apagada(v)).isTrue();
+    }
+
+    @Test
+    void apagadaLiberaAVagaDoTreinoMasContaNoLimiteDoDia() throws Exception {
+        UUID primeira = UUID.randomUUID();
+        foto(a, primeira, jpeg(), 200);
+        for (int i = 0; i < 3; i++) {
+            foto(a, UUID.randomUUID(), jpeg(), 200);
+        }
+        foto(a, UUID.randomUUID(), jpeg(), 422);
+        apagar(mvc, caminho(a.sessaoId(), primeira), a.login(), 204);
+        foto(a, UUID.randomUUID(), jpeg(), 200);
+
+        Cenario b = SessaoMidiaDeTeste.novo(api, banco);
+        for (int i = 0; i < SessaoMidiaProperties.POR_DIA_PADRAO; i++) {
+            inserirApagada(b, "OK", "now()");
+        }
+        assertThat(foto(b, UUID.randomUUID(), jpeg(), 422).path("codigo").asString()).isEqualTo("MIDIA_LIMITE_DIARIO");
+    }
+
+    @Test
+    void doisEnviosDoMesmoIdNaoTiramOObjetoDaMidiaPronta() throws Exception {
+        var eu = new UsuarioAutenticado(UUID.randomUUID(), a.consultoriaId(), "ALUNO", a.alunoId());
+        // O segundo envio roda inteiro enquanto o primeiro grava: num caso o primeiro falha, no outro o segundo.
+        for (boolean oPrimeiroFalha : new boolean[] {true, false}) {
+            UUID f = UUID.randomUUID();
+            var gravacoes = new java.util.concurrent.atomic.AtomicInteger();
+            var fabrica = new DefaultListableBeanFactory();
+            var noMeio = new SessaoMidiaService(repositorioDeMidias, filaDeRemocao, fabrica.getBeanProvider(ArmazenamentoDeFotos.class),
+                    propriedadesDasFotos, limitesDaMidia, alunos, sessoes, transacoes);
+            Runnable subir = () -> TenantContext.executarComo(a.consultoriaId(), () -> noMeio.subirFoto(eu, a.sessaoId(), f, jpeg()));
+            fabrica.registerSingleton("dois-envios", new ArmazenamentoDeFotos() {
+                @Override public void gravar(String chave, byte[] jpeg) {
+                    boolean primeiro = gravacoes.incrementAndGet() == 1;
+                    if (primeiro && oPrimeiroFalha) {
+                        subir.run();
+                    } else if (primeiro) {
+                        assertThatThrownBy(subir::run).isInstanceOf(FotoException.class);
+                    }
+                    if (primeiro == oPrimeiroFalha) {
+                        throw new IllegalStateException("fora do ar");
+                    }
+                    bucket.gravar(chave, jpeg);
+                }
+                @Override public byte[] ler(String chave) { return bucket.ler(chave); }
+                @Override public void apagar(String chave) { bucket.apagar(chave); }
+            });
+
+            assertThatThrownBy(subir::run).isInstanceOf(FotoException.class);
+
+            if (oPrimeiroFalha) {
+                assertThat(situacao(f)).isEqualTo("OK");
+                assertThat(naFila(f)).isZero();
+            } else {
+                // A linha saiu com a falha: nada fica no bucket e a nova tentativa vale, mesmo com o item ainda na fila.
+                assertThat(linhas(f)).isZero();
+                assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
+                foto(a, f, jpeg(), 200);
+                esvaziarAte(f);
+                assertThat(naFila(f)).isZero();
+            }
+            assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isTrue();
+        }
+    }
+
+    @Test
+    void apagarEnquantoAFotoSobeNaoDeixaAMidiaNemOObjeto() throws Exception {
+        var eu = new UsuarioAutenticado(UUID.randomUUID(), a.consultoriaId(), "ALUNO", a.alunoId());
+        for (boolean falha : new boolean[] {false, true}) {
+            UUID f = UUID.randomUUID();
+            var fabrica = new DefaultListableBeanFactory();
+            fabrica.registerSingleton("apaga-no-meio", new ArmazenamentoDeFotos() {
+                @Override public void gravar(String chave, byte[] jpeg) {
+                    servico.apagar(eu, a.sessaoId(), f);
+                    bucket.gravar(chave, jpeg);
+                    if (falha) {
+                        throw new IllegalStateException("fora do ar");
+                    }
+                }
+                @Override public byte[] ler(String chave) { return bucket.ler(chave); }
+                @Override public void apagar(String chave) { bucket.apagar(chave); }
+            });
+            var noMeio = new SessaoMidiaService(repositorioDeMidias, filaDeRemocao, fabrica.getBeanProvider(ArmazenamentoDeFotos.class),
+                    propriedadesDasFotos, limitesDaMidia, alunos, sessoes, transacoes);
+            Runnable subir = () -> TenantContext.executarComo(a.consultoriaId(), () -> noMeio.subirFoto(eu, a.sessaoId(), f, jpeg()));
+
+            if (falha) {
+                assertThatThrownBy(subir::run).isInstanceOf(FotoException.class);
+                esvaziarAte(f);
+            } else {
+                subir.run();
+            }
+
+            assertThat(apagada(f)).isTrue();
+            assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
+        }
     }
 
     /** Roda {@code apagarTodasDoAluno} como o chamador (anonimização) faz: sob o tenant dado, numa transação. */
@@ -537,12 +724,16 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         foto(a, f, jpeg(), 200);
         videoPronto(a, v, 1024, 5);
         foto(outroAluno, deOutro, jpeg(), 200);
+        UUID jaApagada = inserirApagada(a, "OK", "now()");
 
         limparAluno(servico, a.consultoriaId(), a.consultoriaId(), a.alunoId());
-        assertThat(linhas(f) + linhas(v)).isZero();
+        assertThat(linhas(f) + linhas(v) + linhas(jaApagada)).isZero();
         // Depois do commit o servidor já apaga os objetos e tira da fila.
         assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), f, "jpg"))).isFalse();
         assertThat(MinioDeTeste.existe(chave(a.consultoriaId(), v, "mp4"))).isFalse();
+        assertThat(adiada(v)).isTrue();
+        esvaziarAte(f);
+        esvaziarAte(v);
         assertThat(naFila(f) + naFila(v)).isZero();
         // O outro aluno (mesma consultoria) fica como estava.
         assertThat(linhas(deOutro)).isEqualTo(1);
@@ -618,6 +809,7 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         UUID recente = inserir(a, "PENDENTE", "now() - interval '10 minutes'");
         UUID pronta = inserir(a, "OK", "now() - interval '5 hours'");
         UUID velhaDeC = inserir(c, "PENDENTE", "now() - interval '3 hours'");
+        UUID apagada = inserirApagada(a, "PENDENTE", "now() - interval '5 hours'");
         // O job é global por natureza: varre cada consultoria, uma por vez, sob o tenant dela.
         assertThat(limpeza.limparPendentes()).isGreaterThanOrEqualTo(2);
         assertThat(linhas(velha) + linhas(velhaDeC)).isZero();
@@ -625,6 +817,13 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(naFila(velhaDeC)).isEqualTo(1);
         assertThat(linhas(recente)).isEqualTo(1);
         assertThat(linhas(pronta)).isEqualTo(1);
+        assertThat(linhas(apagada)).isEqualTo(1);
+        // Quem terminou ou foi apagado depois da leitura do job não sai.
+        for (UUID fica : new UUID[] {pronta, apagada}) {
+            int sairam = TenantContext.executarComo(a.consultoriaId(), () -> new TransactionTemplate(transacoes)
+                    .execute(s -> repositorioDeMidias.apagarSePendente(a.consultoriaId(), fica)));
+            assertThat(sairam).isZero();
+        }
         // A fila guarda a consultoria certa de cada uma.
         assertThat(banco.queryForObject("select consultoria_id from foto_remocao where objeto = ?", UUID.class, velha))
                 .isEqualTo(a.consultoriaId());
@@ -637,6 +836,12 @@ class SessaoMidiaIntegrationTest extends AbstractIntegrationTest {
         banco.update("insert into sessao_midia (id, consultoria_id, aluno_id, sessao_concluida_id, tipo, ordem, tamanho, content_type, "
                 + "duracao_segundos, situacao, objeto_chave, criado_em) values (?, ?, ?, ?, 'VIDEO', 9, 1, 'video/mp4', 1, ?, 'x', "
                 + criadoEm + ")", id, c.consultoriaId(), c.alunoId(), c.sessaoId(), situacao);
+        return id;
+    }
+
+    private UUID inserirApagada(Cenario c, String situacao, String criadoEm) {
+        UUID id = inserir(c, situacao, criadoEm);
+        banco.update("update sessao_midia set apagada_em = now() where id = ?", id);
         return id;
     }
 

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { RetornoPendente } from '../src/api/inscricoesTipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
+import { historicoAssentado } from './historico';
 import { detalheFalso, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
@@ -125,7 +126,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await page.waitForFunction(() => (window.history.state as { folhaNivel?: number } | null)?.folhaNivel === 1);
       await page.keyboard.press('Escape');
       await expect(inscricao).toHaveCount(0);
-      await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+      await historicoAssentado(page);
       // A entrada de baixo, a que sobra, também não tem mais o `?abrir=` (senão a folha reabriria).
       await expect(page).toHaveURL((u) => u.pathname === '/treinador/interessados' && !u.searchParams.has('abrir'));
       await expect(page.getByRole('heading', { name: 'Interessados', level: 1 })).toBeVisible();

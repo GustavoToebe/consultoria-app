@@ -357,6 +357,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/mensagens', 'Mensagens'],
   ['/aluno/conta', 'Conta'],
   ['/aluno/notificacoes', 'Notificações'],
+  ['/aluno/conquistas/imagem', 'Imagem da conquista'],
   ['/aluno/conquistas', 'Conquistas'],
   ['/aluno/ajuda', 'Ajuda'],
   ['/aluno/termos', 'Termos e privacidade'],

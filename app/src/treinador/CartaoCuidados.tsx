@@ -95,6 +95,8 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
       {!dados && carregando ? <Esqueleto cartoes={1} texto="Carregando cuidados de saúde" /> : null}
       {/* Vazio em uma linha (30/12): o bloco alto desequilibrava as colunas da ficha. */}
       {dados && !contagem ? <Texto variante="suave">Nenhum cuidado cadastrado</Texto> : null}
+      {/* Sem os alertas (A5), o cadastro não pode passar falsa segurança. */}
+      {emAberto.length > 0 ? <Texto variante="pequeno">O app ainda não confere o plano com estes cuidados.</Texto> : null}
       {emAberto.length > 0 ? <TabelaDeCuidados rotulo="Cuidados de saúde" cuidados={emAberto} {...acoes} /> : null}
       {contagem && emAberto.length === 0 ? <Texto variante="suave">Nenhum cuidado ativo.</Texto> : null}
       {resolvidos.length > 0 ? (

@@ -367,6 +367,7 @@ describe('título da aba do navegador', () => {
     expect(tituloDaPagina('/aluno/cardio', 'Saraiva Team')).toBe('Cardio · Saraiva Team');
     expect(tituloDaPagina('/aluno/cardio/registrar', 'Saraiva Team')).toBe('Outro cardio · Saraiva Team');
     expect(tituloDaPagina('/aluno/cardio/imagem', 'Saraiva Team')).toBe('Imagem do cardio · Saraiva Team');
+    expect(tituloDaPagina('/aluno/conquistas/imagem', 'Saraiva Team')).toBe('Imagem da conquista · Saraiva Team');
     expect(tituloDaPagina('/entrar', null)).toBe('Entrar · Overtraining');
     expect(tituloDaPagina('/aluno/entrar', null)).toBe('Entrar · Overtraining');
     expect(tituloDaPagina('/treinador/entrar', null)).toBe('Entrar · Overtraining');

@@ -17,8 +17,10 @@ const mockDisponivel = jest.fn();
 const mockBucket = jest.fn();
 const mockApagar = jest.fn();
 const mockCarregar = jest.fn(async (_uri: string) => undefined);
+const mockSoNaAba = jest.fn(async () => false);
 jest.mock('./arquivoDeMidia', () => ({
   carregarMidiaLocal: (u: string) => mockCarregar(u),
+  midiaSoNaAba: () => mockSoNaAba(),
   midiaLocalDisponivel: (u: string) => mockDisponivel(u),
   arquivoEmMemoria: () => null,
   enviarVideoAoBucket: (...a: unknown[]) => mockBucket(...a),
@@ -102,4 +104,32 @@ describe('enviarMidiaDoAparelho', () => {
     await expect(enviarMidiaDoAparelho(midia())).rejects.toMatchObject({ permanente: true });
     expect(mockEnviarFoto).not.toHaveBeenCalled();
   });
+});
+
+describe('vídeo sem o arquivo no aparelho', () => {
+  const video = () => midia({ tipo: 'VIDEO', uriLocal: 'blob:v' });
+  beforeEach(() => mockDisponivel.mockReturnValue(false));
+
+  it('o envio anterior chegou: confirmar conclui, sem falha', async () => {
+    await enviarMidiaDoAparelho(video());
+    expect(mockConfirmar).toHaveBeenCalledWith('sess-1', 'm1');
+    expect(mockIniciar).not.toHaveBeenCalled();
+  });
+
+  it.each([404, 409, 422])('o servidor não tem o arquivo (%i): falha sem remédio', async (status) => {
+    mockConfirmar.mockRejectedValue(new ErroApi(status, 'X', 'x'));
+    await expect(enviarMidiaDoAparelho(video())).rejects.toMatchObject({ permanente: true });
+  });
+
+  it.each([0, 429, 503])('sem resposta definitiva (%i) a fila tenta confirmar de novo', async (status) => {
+    mockConfirmar.mockRejectedValue(new ErroApi(status, 'X', 'x'));
+    await expect(enviarMidiaDoAparelho(video())).rejects.toMatchObject({ status });
+  });
+});
+
+it.each(['FOTO', 'VIDEO'] as const)('computador compartilhado, janela sem o arquivo (%s): a falha não é definitiva', async (tipo) => {
+  mockDisponivel.mockReturnValue(false);
+  mockSoNaAba.mockResolvedValueOnce(true);
+  await expect(enviarMidiaDoAparelho(midia({ tipo }))).rejects.toMatchObject({ name: 'ErroDeMidia', permanente: false });
+  expect(mockConfirmar).not.toHaveBeenCalled();
 });

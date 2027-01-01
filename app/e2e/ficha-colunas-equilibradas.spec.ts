@@ -41,8 +41,9 @@ for (const [largura, recolhido] of [[1280, true], [1366, true], [1366, false], [
       const f = await fins(page);
       expect(Math.max(...f) - Math.min(...f)).toBeLessThanOrEqual(SOBRA_MAXIMA);
     }).toPass({ timeout: 10_000 });
-    // O Prazo fica embaixo do Plano contratado, na mesma coluna.
-    expect(await xDe(page, 'Prazo de acesso')).toBe(await xDe(page, 'Plano contratado'));
+    // Quem desce para a coluna do Plano contratado: o Prazo; em três colunas (2560 e 3440), o Objetivo, porque o cartão de Cuidados
+    // de saúde é mais alto que o antigo de lesões e o Prazo embaixo dele passaria da sobra (31/12).
+    expect(await xDe(page, largura >= 2560 ? 'Objetivo e observações' : 'Prazo de acesso')).toBe(await xDe(page, 'Plano contratado'));
   });
 }
 

@@ -36,7 +36,9 @@ const mockConclusoesDoServidor = jest.fn<Promise<SessoesConcluidasResponse>, [st
 const mockUltimasNotas = jest.fn<Promise<UltimasNotasResponse>, []>();
 const mockPlacasDoServidor = jest.fn<Promise<PlacasDoExercicio[]>, []>();
 const mockGuardarPlacas = jest.fn<Promise<PlacasDoExercicio>, [string, { emPlacas?: boolean; pesoDaPlacaKg?: number; alteradoNoAparelhoEm: string }]>();
+const mockApagarMidia = jest.fn<Promise<void>, [string, string]>();
 jest.mock('../api/rotas', () => ({
+  apagarMidiaDaSessao: (s: string, m: string) => mockApagarMidia(s, m),
   placasDoAluno: () => mockPlacasDoServidor(),
   guardarPlacasDoAluno: (id: string, corpo: { alteradoNoAparelhoEm: string }) => mockGuardarPlacas(id, corpo),
   enviarRegistros: (r: { id: string; concluida: boolean; etapas: unknown }[]) => mockEnviarRegistros(r),
@@ -150,6 +152,7 @@ beforeEach(() => {
   // Eco do servidor: grava o que veio, com o instante do aparelho.
   mockGuardarPlacas.mockReset().mockImplementation(async (exercicioId, c) => ({ exercicioId, emPlacas: c.emPlacas ?? false, pesoDaPlacaKg: c.pesoDaPlacaKg ?? null, alteradoEm: c.alteradoNoAparelhoEm }));
   mockEnviarMidia.mockReset().mockResolvedValue(undefined);
+  mockApagarMidia.mockReset().mockResolvedValue(undefined);
   apagarMidiaLocal.mockClear();
   mockRepositorio = new RepositorioChaveValor(emMemoria(), 'u1', () => `id-${++ids}`);
 });
@@ -435,6 +438,32 @@ describe('Salvar treino: concluirTreino com nome, esforço, início e mídia (D2
     expect(ultimo.midias.map((m) => m.uriLocal)).toEqual(['guardado:file:///b.jpg']);
   });
 
+  it('apagar o que já foi enviado: só com o servidor aceitando o item sai do aparelho, e a vaga do treino volta', async () => {
+    const { ErroApi } = jest.requireActual<typeof import('../api/cliente')>('../api/cliente');
+    const video = { tipo: 'VIDEO' as const, uriLocal: 'file:///v.mp4', tamanho: 5000, duracaoSegundos: 12 };
+    await montar();
+    const r = await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, midias: [video] }));
+    const sessaoId = r.ok ? r.registro.id : '';
+    await agir(() => ultimo.sincronizarAgora());
+    await assentar();
+    const enviada = ultimo.midias[0]!;
+    expect(enviada.estado).toBe('enviada');
+
+    // Falhou no servidor: nada muda no aparelho.
+    mockApagarMidia.mockRejectedValueOnce(new ErroApi(0, null, 'Sem conexão.'));
+    await expect(agir(() => ultimo.apagarMidiaEnviada(sessaoId, enviada.id))).rejects.toThrow('Sem conexão.');
+    expect(ultimo.midias).toHaveLength(1);
+    expect(await agir(() => ultimo.adicionarMidia(sessaoId, video))).toMatchObject({ ok: false });
+
+    const antes = mockConclusoesDoServidor.mock.calls.length;
+    await agir(() => ultimo.apagarMidiaEnviada(sessaoId, enviada.id));
+    expect(mockApagarMidia).toHaveBeenLastCalledWith(sessaoId, enviada.id);
+    expect(ultimo.midias).toEqual([]);
+    // As conclusões são lidas de novo (a contagem do servidor mudou).
+    expect(mockConclusoesDoServidor.mock.calls.length).toBeGreaterThan(antes);
+    expect(await agir(() => ultimo.adicionarMidia(sessaoId, video))).toMatchObject({ ok: true });
+  });
+
   it('rota de mídia ausente no servidor não trava as outras filas: a mídia espera e a conclusão fica enviada', async () => {
     const { ErroApi } = jest.requireActual<typeof import('../api/cliente')>('../api/cliente');
     mockEnviarMidia.mockRejectedValue(new ErroApi(404, null, 'Não encontrado.'));
@@ -559,10 +588,15 @@ describe('digitou, salvou (28/12)', () => {
   const ref = (serieUid: string, data = HOJE) => ({ planoVersaoId: 'v1', exercicioUid: 'e1', exercicioId: 'x1', serieUid, data });
   const digitar = (serieUid: string, m: { carga?: number; repeticoes?: number; invalido?: boolean }, data = HOJE) =>
     agir(async () => ultimo.salvarRascunhoDaSerie(ref(serieUid, data), { ...m, contexto }));
-  const enviados = () => mockEnviarRegistros.mock.calls.flatMap(([lote]) => lote as unknown as DadosRegistro[]);
+  // Só o que nasceu neste teste (id posterior): o provedor de um teste anterior ainda pode terminar um envio já desmontado.
+  let primeiroId = 0;
+  const enviados = () => mockEnviarRegistros.mock.calls
+    .flatMap(([lote]) => lote as unknown as (DadosRegistro & { id: string })[])
+    .filter((r) => Number(r.id.slice(3)) > primeiroId);
   let aoFundo: (estado: string) => void = () => undefined;
 
   beforeEach(() => {
+    primeiroId = ids;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { AppState } = require('react-native') as typeof import('react-native');
     const ouvintes: ((estado: string) => void)[] = [];

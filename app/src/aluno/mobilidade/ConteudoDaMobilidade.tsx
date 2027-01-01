@@ -36,9 +36,9 @@ import { useTreinoDeHoje } from './useTreinoDeHoje';
 import { VideoDaMobilidade } from './VideoDaMobilidade';
 
 const VAO = espaco(2);
-/** Alturas aproximadas do cartão do dia e da linha das orientações, para repartir as colunas do computador. */
+/** Alturas aproximadas do cartão do dia e das orientações fechadas (com o começo do texto), para repartir as colunas do computador. */
 const ALTURA_DO_DIA = 216;
-const ALTURA_DAS_ORIENTACOES = 58;
+const ALTURA_DAS_ORIENTACOES = 116;
 /** Diferença aceita entre o fim das colunas para usar uma a mais. */
 const SOBRA_ACEITA = 120;
 
@@ -164,7 +164,7 @@ export function ConteudoDaMobilidade({ versao, noTreino = false }: { versao: Ver
   const topo = feitos && data ? (
     <CartaoDoDia datas={datas} hoje={hoje} data={data} contagem={contagemDoDia(c, feitos)} comAlgoFeito={comAlgoFeito}
       aoAbrirDia={setDataEscolhida} aoComecar={() => setPasso({ data })} secundario={noTreino} />
-  ) : <Cartao titulo={nomeDoPlano} descricao={periodo}><Texto variante="suave">{motivo}</Texto></Cartao>;
+  ) : <Cartao titulo={nomeDoPlano} descricao={periodo}><Texto>{motivo}</Texto></Cartao>;
 
   return (
     <View style={estilos.pilha} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>

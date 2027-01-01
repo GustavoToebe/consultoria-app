@@ -130,9 +130,9 @@ const mesDe = (data: string) => data.slice(0, 7);
 
 // ---------- Séries válidas ----------
 
-/** Montagem com anilhas de um lado só: a carga total não é conhecida. */
+/** Montagem com anilhas de um lado só: a carga total não é conhecida (na série com etapas, a carga é a de cada uma). */
 const montagemIncompleta = (s: SerieFeita) => {
-  const m = lerMontagem(s.montagem);
+  const m = s.etapas ? null : lerMontagem(s.montagem);
   return !!m && temAnilhas(m) && totalDaMontagem(m) === null;
 };
 

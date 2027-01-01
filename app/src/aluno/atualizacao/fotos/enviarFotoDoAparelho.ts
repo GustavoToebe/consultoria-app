@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 import { anexarArquivoDoAparelho } from '../../../api/anexarArquivoDoAparelho';
+import { doMesmoDono } from '../../../api/dono';
 import { enviarFoto, type DestinoDaFoto } from '../../../api/rotas';
 
 /** Foto a enviar: no celular basta a `uri` (`file://`); na web vai o `arquivo` já em memória (`FotoPronta.arquivo`). */
@@ -24,8 +25,8 @@ export async function anexarFoto(dados: FormData, foto: FotoParaEnviar): Promise
 }
 
 /** Sobe uma foto JPEG já reduzida (sem EXIF) para a atualização da pasta ou para a anamnese e devolve o id dela. */
-export async function enviarFotoDoAparelho(destino: DestinoDaFoto, foto: FotoParaEnviar): Promise<string> {
+export async function enviarFotoDoAparelho(destino: DestinoDaFoto, foto: FotoParaEnviar, meu = doMesmoDono()): Promise<string> {
   const dados = new FormData();
   await anexarFoto(dados, foto);
-  return (await enviarFoto(destino, dados)).id;
+  return (await meu(() => enviarFoto(destino, dados))).id;
 }

@@ -6,6 +6,7 @@ import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import { CabecalhoDoGrupo } from '../../aluno/CabecalhoDoGrupo';
 import { CartaoAguaDoDia } from '../../aluno/CartaoAguaDoDia';
+import { SeletorDoDia, useDiaDaDieta } from '../../aluno/dieta/DiaDaDieta';
 import { ConcluirTreino } from '../../aluno/ConcluirTreino';
 import { DescansoManual } from '../../aluno/DescansoManual';
 import { DietaDoAluno } from '../../aluno/DietaDoAluno';
@@ -61,9 +62,11 @@ import { Texto } from '../../ui/Texto';
 import { ContextoDaUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { AreaDaTelaContexto } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { buscarFatores } from '../dieta/buscarFatores';
-import { consultoria, placasDoAlunoParaTreinador } from '../../api/rotas';
+import { CHAVE_DOS_EXERCICIOS } from './cacheDosPlanos';
+import { consultoria, linkDoVideoDoExercicio, listarExercicios, placasDoAlunoParaTreinador } from '../../api/rotas';
 import type { ConteudoMobilidade } from '../../dominio/mobilidade';
 import { MobilidadeComoOAluno } from '../mobilidade/PreviaDaMobilidade';
 
@@ -422,8 +425,11 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
   sessao: Sessao; posicao: number; data: string; versaoId: string; config: ReturnType<typeof configDoTreino>;
 }) {
   const [cargasDoDia, setCargasDoDia] = useState<Record<string, number | null>>({});
-  const { retornoHabilitado } = useSessao();
+  const { retornoHabilitado, pode } = useSessao();
   const e = sessao.exercicios[posicao]!;
+  // O vídeo próprio é da biblioteca, não do plano (a mesma lista que o editor já guardou na sessão).
+  const biblioteca = useCarregarDaSessao(pode('BIBLIOTECA_LER') ? CHAVE_DOS_EXERCICIOS : null, () => listarExercicios());
+  const video = biblioteca.dados?.find((x) => x.id === e.exercicioId)?.videoProprio;
   const escolhaDePlacas = useContext(PlacasDaPrevia).get(e.exercicioId ?? '') ?? null;
   const anotarAquecimento = useContext(AquecimentoNaPrevia);
   const noGrupo = posicaoNoGrupo(sessao, posicao, config.metodologia);
@@ -451,6 +457,7 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
       aoRegistrar={SEM_EFEITO}
       chaveDaExecucao={(serieUid) => `${versaoId}|${serieUid}|${data}`}
       descansoNaSerie={!noGrupo || noGrupo.descansoPorSerie}
+      videoProprio={video && e.exercicioId ? { ...video, buscar: () => linkDoVideoDoExercicio(e.exercicioId!) } : null}
     />
   );
 }
@@ -471,7 +478,8 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
   const lista = useListaNaMemoria();
   const meta = estado.conteudo.aguaLitros;
   // Como no app do aluno (18/12): o cartão aparece sempre; sem "Água por dia", sem barra.
-  const agua = (noApoio: boolean) => <CartaoAguaDoDia metaLitros={meta ?? null} botoesCheios={noApoio} diasNumaLinha={noApoio} />;
+  const dia = useDiaDaDieta();
+  const agua = (noApoio: boolean) => <CartaoAguaDoDia metaLitros={meta ?? null} botoesCheios={noApoio} data={dia.data} />;
   const versao = !fatores.erro && prontos ? dietaDaPrevia(estado, prontos, agora) : null;
   if (versao && naLista) {
     return (
@@ -491,7 +499,8 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
         <TituloDaTela titulo="Dieta" descricao={refeicao ? 'Esta refeição na dieta do aluno; o total do dia conta só ela.' : SOBRE_A_DIETA} />
         {fatores.erro ? <MensagemErro texto={textoDoErro(fatores.erro)} erro={fatores.erro} tentarDeNovo={fatores.recarregar} /> : null}
         {!fatores.erro && !prontos ? <Esqueleto /> : null}
-        {versao ? <DietaDoAluno versao={versao} salva={false} previa largo aguaNoCartao={!!meta} lado={agua} aoAbrirLista={() => setNaLista(true)} /> : null}
+        {versao ? <SeletorDoDia {...dia} /> : null}
+        {versao ? <DietaDoAluno data={dia.data} versao={versao} salva={false} previa largo aguaNoCartao={!!meta} lado={agua} aoAbrirLista={() => setNaLista(true)} /> : null}
       </Entrada>
     </FolhaDaPrevia>
   );

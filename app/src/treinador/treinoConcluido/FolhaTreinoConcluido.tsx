@@ -6,6 +6,7 @@ import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import { cardiosParaTreinador, comparacaoDoTreino, linkDoVideoParaTreinador } from '../../api/rotas';
 import type { CardioDoTreinador, SerieFeita, SessaoConcluidaDoServidor } from '../../api/tipos';
+import { VIDEO_INDISPONIVEL } from '../../dominio/midiaDoTreino';
 import { montagensDoAparelho } from '../../dominio/aparelho';
 import { FEITO_SEM_TEMPO, textoPedidoXFeito } from '../../dominio/evolucaoDoCardio';
 import { linhaDoCardio } from '../../dominio/fichaDoAluno';
@@ -26,6 +27,7 @@ import { LinkTexto } from '../../ui/LinkTexto';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { TextoDoAparelho } from '../../ui/TextoDoAparelho';
 import { useCarregar } from '../../ui/useCarregar';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { pesosDasPlacas } from '../placasNaFicha';
@@ -126,7 +128,7 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
     return (
       <View style={estilos.secao}>
         <Botao rotulo="Voltar ao treino" tipo="secundario" Icone={ChevronLeft} aoTocar={voltarAoTreino} />
-        {videos[0] ? <VideoDoTreino jaAberto midia={videos[0]} buscarLink={() => linkDoVideoParaTreinador(alunoId, sessaoId, videos[0].id)} /> : <Esqueleto texto="Carregando fotos e vídeo" cartoes={1} />}
+        {videos[0] ? <VideoDoTreino jaAberto midia={videos[0]} textoSemArquivo={VIDEO_INDISPONIVEL} buscarLink={() => linkDoVideoParaTreinador(alunoId, sessaoId, videos[0].id)} /> : <Esqueleto texto="Carregando fotos e vídeo" cartoes={1} />}
       </View>
     );
   }
@@ -205,8 +207,9 @@ function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
   const unidade = useUnidadeDeCarga();
   const anterior = textoDoAnterior(e.anterior, unidade);
   const detalhes: [string, string | null][] = [
-    ['Em placas', pesosDasPlacas(e.series)], ['Carga extra', montagensDaCargaExtra(e.series)], ['Aparelho', montagensDoAparelho(e.series, unidade)],
+    ['Em placas', pesosDasPlacas(e.series)], ['Carga extra', montagensDaCargaExtra(e.series)],
   ];
+  const aparelhos = montagensDoAparelho(e.series, unidade);
   let nota: ReactNode = null;
   if (e.nota?.texto) nota = <TextoDoAluno rotulo={ROTULO_DA_NOTA} texto={e.nota.texto} dor={!!e.nota.dor} />;
   else if (e.nota) nota = <View style={estilos.linha}><Selo texto={SELO_COM_NOTA} /><Texto variante="pequeno">{SEM_PERMISSAO_PARA_O_TEXTO}</Texto></View>;
@@ -225,6 +228,7 @@ function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
       {/* Linha própria: ao lado das séries ele parecia ser o "antes" da primeira (o aquecimento). */}
       {anterior && e.series.length ? <Texto variante="pequeno" style={TABULAR}>{anterior}</Texto> : null}
       {detalhes.map(([rotulo, texto]) => (texto ? <Texto key={rotulo} variante="pequeno" style={TABULAR}>{`${rotulo}: ${texto}`}</Texto> : null))}
+      {aparelhos ? <TextoDoAparelho style={TABULAR} texto={aparelhos} /> : null}
       {nota}
     </View>
   );

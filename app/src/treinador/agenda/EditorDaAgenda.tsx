@@ -237,7 +237,13 @@ function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, e
   const salvando = c.salvando || ev.salvando;
   const semAgendas = tipo === 'evento' && agendas === null;
   const [tentativas, setTentativas] = useState(0);
-  const focarErro = () => { setTentativas((n) => n + 1); focarNaJanela('[aria-invalid="true"]'); };
+  const focarErro = () => setTentativas((n) => n + 1);
+  // Depois de a linha com erro abrir na tela: um relógio solto na hora do envio pode chegar antes do React.
+  useEffect(() => {
+    if (!tentativas) return undefined;
+    const relogio = focarNaJanela('[aria-invalid="true"]');
+    return () => clearTimeout(relogio);
+  }, [tentativas]);
   const salvar = async () => {
     if (salvando || semAgendas) return;
     if (tipo === 'compromisso') {

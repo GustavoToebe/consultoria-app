@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import type { EstadoAtualizacao } from '../src/desktop/estadoDaAtualizacao';
@@ -278,6 +281,13 @@ test('"Sair": com outra janela pendente diz quais sem perguntar; só com esta, p
 });
 
 test('painel dividido: o que foi digitado lá dentro segura a atualização', async ({ page }) => {
+  // O painel é um iframe do próprio app, que a CSP da web barra. No Desktop vale a dele, que o deixa: os documentos saem com ela.
+  const csp = (JSON.parse(readFileSync(join(__dirname, '../../desktop/src-tauri/tauri.conf.json'), 'utf8')) as { app: { security: { csp: string } } }).app.security.csp;
+  await page.route((url) => url.hostname === 'localhost', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const resposta = await route.fetch();
+    await route.fulfill({ response: resposta, headers: { ...resposta.headers(), 'content-security-policy': csp } });
+  });
   await abrir(page);
   await page.getByTestId('barra-split-view').click();
   const painel = page.frameLocator('iframe[title^="Painel secundário"]');

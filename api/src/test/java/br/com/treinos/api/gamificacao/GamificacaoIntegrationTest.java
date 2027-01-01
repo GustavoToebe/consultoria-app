@@ -59,6 +59,8 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     private String versao;
     private final UUID registro = UUID.randomUUID();
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+    /** Treinar em 31/12 ou 01/01 rende também o emblema secreto "Virada" (15 XP): nesses dias há um emblema a mais. */
+    private final int virada = hoje.getDayOfYear() == 1 || hoje.getDayOfYear() == hoje.lengthOfYear() ? 1 : 0;
 
     @BeforeEach
     void preparar() throws Exception {
@@ -102,7 +104,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         api.marcarSerie(loginAna, versao, treino, hoje);
         concluir(true, Instant.now());
         // Treino 10 + semana cumprida 20 + "Primeira de muitas" 15 + "Semana fechada" 15.
-        assertThat(xp()).isEqualTo(60);
+        assertThat(xp()).isEqualTo(60 + 15 * virada);
         JsonNode novidades = api.get("/aluno/gamificacao/novidades", loginAna, 200);
         assertThat(novidades.get("emblemas").valueStream().map(e -> e.get("tipo").asString()))
                 .contains("PRIMEIRO_TREINO", "SEMANAS_1");
@@ -114,15 +116,15 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(aposOPrimeiro).isPositive();
 
         concluir(true, Instant.now());
-        assertThat(xp()).isEqualTo(60);
+        assertThat(xp()).isEqualTo(60 + 15 * virada);
         assertThat(contar(avisos, ana)).isEqualTo(aposOPrimeiro);
 
         api.post("/aluno/gamificacao/novidades/vistas", loginAna, Map.of(), 204);
         assertThat(api.get("/aluno/gamificacao/novidades", loginAna, 200).get("emblemas")).isEmpty();
 
         concluir(false, Instant.now().plusSeconds(5));
-        assertThat(xp()).isEqualTo(30);
-        assertThat(contar("select count(*) from conquista_aluno where aluno_id = ?", ana)).isEqualTo(2);
+        assertThat(xp()).isEqualTo(30 + 15 * virada);
+        assertThat(contar("select count(*) from conquista_aluno where aluno_id = ?", ana)).isEqualTo(2 + virada);
     }
 
     @Test
@@ -175,7 +177,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
 
         Map<String, Object> linha = jdbc.queryForMap(
                 "select fora_do_ranking, xp_total from gamificacao_aluno where aluno_id = ?", ana);
-        assertThat(linha).containsEntry("fora_do_ranking", true).containsEntry("xp_total", 60L);
+        assertThat(linha).containsEntry("fora_do_ranking", true).containsEntry("xp_total", 60L + 15 * virada);
     }
 
     @Test
@@ -188,9 +190,9 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         api.marcarSerie(loginAna, versao, treino, hoje);
         concluir(true, Instant.now());
 
-        assertThat(contar("select count(*) from conquista_aluno where aluno_id = ? and visto_em is null", ana)).isEqualTo(3);
+        assertThat(contar("select count(*) from conquista_aluno where aluno_id = ? and visto_em is null", ana)).isEqualTo(3 + virada);
         assertThat(jdbc.queryForObject("select p.corpo from push_envio p join aluno a on a.usuario_id = p.usuario_id "
-                + "where a.id = ? and p.tipo = 'EMBLEMAS'", String.class, ana)).isEqualTo("Você ganhou 3 emblemas.");
+                + "where a.id = ? and p.tipo = 'EMBLEMAS'", String.class, ana)).isEqualTo("Você ganhou " + (3 + virada) + " emblemas.");
     }
 
     @Test
@@ -201,7 +203,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("delete from xp_lancamento where aluno_id = ?", ana);
         jdbc.update("delete from gamificacao_aluno where aluno_id = ?", ana);
 
-        assertThat(xp()).isEqualTo(60);
+        assertThat(xp()).isEqualTo(60 + 15 * virada);
         JsonNode novidades = api.get("/aluno/gamificacao/novidades", loginAna, 200);
         assertThat(novidades.get("emblemas")).isEmpty();
         assertThat(novidades.get("conquistasAtualizadas").asBoolean()).isTrue();
@@ -251,7 +253,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(ranking.get("impedimentoDoRanking").isNull()).isTrue();
         JsonNode voce = ranking.get("voce");
         assertThat(voce.get("posicao").asInt()).isEqualTo(1);
-        assertThat(voce.get("xp").asLong()).isEqualTo(60);
+        assertThat(voce.get("xp").asLong()).isEqualTo(60 + 15 * virada);
         assertThat(voce.get("autorId").asString()).isEqualTo(usuario(ana).toString());
         assertThat(voce.get("patente").get("codigo").asString()).isEqualTo("FERRO");
         assertThat(voce.get("patente").get("divisao").asInt()).isEqualTo(3);

@@ -191,18 +191,47 @@ describe.each(implementacoes)('notas do exercício – %s', (_nome, criarAparelh
     expect(await aparelho('ana').listarNotas()).toEqual([]);
   });
 
-  it('sessão recusada: a fila retida guarda só o que já era fila (a conclusão); nota, última nota e mídia saem', async () => {
+  it('fim da sessão: a fila retida guarda o que falta enviar (conclusão, nota, mídia e placas); a última nota sai', async () => {
     const repo = aparelho('u1');
     await repo.registrarSessaoConcluida(treino('fila'));
     await repo.registrarNota(nota('e1'));
     await repo.salvarUltimasNotas([{ exercicioId: 'x1', data: '2026-10-01', texto: 'a' }]);
     await repo.adicionarMidia({ sessaoConcluidaId: 'ss1', tipo: 'VIDEO', uriLocal: 'file:///v.mp4', tamanho: 10, duracaoSegundos: 8 });
-    expect(await repo.reterSoAFila()).toBe(1);
+    await repo.salvarPlacas({ porExercicio: {}, pendentes: [{ exercicioId: 'x1' } as never] });
+    expect(await repo.reterSoAFila()).toBe(4);
     const volta = aparelho('u1');
-    expect(await volta.listarNotas()).toEqual([]);
-    expect(await volta.listarMidias()).toEqual([]);
+    expect(await volta.listarNotas()).toHaveLength(1);
+    expect(await volta.listarMidias()).toHaveLength(1);
+    expect(await volta.lerPlacas()).toEqual({ porExercicio: {}, pendentes: [{ exercicioId: 'x1' }] });
     expect(await volta.lerUltimasNotas()).toEqual([]);
     expect((await volta.listarSessoesConcluidas()).map((c) => c.sessaoUid)).toEqual(['fila']);
+  });
+
+  it('a sessão já aceita fica enquanto houver foto dela por enviar, e a foto sai quando o dono volta', async () => {
+    const repo = aparelho('u2');
+    const sessao = await repo.registrarSessaoConcluida(treino('s1'));
+    await repo.aplicarResultadosSessoesConcluidas([sessao], [{ id: sessao.id, situacao: 'ACEITO', motivo: null }]);
+    await repo.adicionarMidia({ sessaoConcluidaId: sessao.id, tipo: 'FOTO', uriLocal: 'file:///f.jpg', tamanho: 10, duracaoSegundos: null });
+    expect(await repo.reterSoAFila()).toBeGreaterThan(0);
+    expect(await aparelho('u2').midiasParaEnviar('2030-01-01T00:00:00.000Z')).toHaveLength(1);
+  });
+
+  it('o que o servidor recusou também fica: o aviso do "Sair" o conta como não enviado', async () => {
+    const repo = aparelho('u3');
+    await repo.registrarSessaoConcluida(treino('s1'));
+    const [conclusao] = await repo.listarSessoesConcluidas();
+    await repo.aplicarResultadosSessoesConcluidas([conclusao], [{ id: conclusao.id, situacao: 'RECUSADO', motivo: 'x' }]);
+    await repo.registrarNota(nota('e1'));
+    const [daNota] = await repo.listarNotas();
+    await repo.aplicarResultadosNotas([daNota], [{ id: daNota.id, situacao: 'RECUSADO', motivo: 'x' }]);
+    await repo.registrarAgua({ data: '2026-10-07', aguaMl: 500 });
+    const [agua] = await repo.listarAgua();
+    await repo.aplicarResultadosAgua([agua], [{ id: agua.id, situacao: 'RECUSADO', motivo: 'x' }]);
+    expect(await repo.reterSoAFila()).toBe(3);
+    const volta = aparelho('u3');
+    expect((await volta.listarSessoesConcluidas())[0].situacao).toBe('FALHOU');
+    expect((await volta.listarNotas())[0].situacao).toBe('FALHOU');
+    expect((await volta.listarAgua())[0].situacao).toBe('FALHOU');
   });
 
   it('fila retida vencida apaga também notas e mídia', async () => {

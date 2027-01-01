@@ -6,11 +6,13 @@
 }
 
 :80 {
+	# A CSP também é a dos testes de tela: app/e2e/servidor.mjs lê a linha daqui. O vídeo vai do navegador direto ao armazenamento
+	# (connect-src) e toca de lá (media-src). Aqui o endereço é o de teste; o de produção fica fora do git (central-api-back).
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
-		Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://i.ytimg.com; connect-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; worker-src 'self' blob:"
+		Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://i.ytimg.com; connect-src 'self' https://bucket.exemplo.invalid/; media-src 'self' blob: https://bucket.exemplo.invalid/; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; worker-src 'self' blob:"
 		-Server
 	}
 
