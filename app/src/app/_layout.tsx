@@ -147,8 +147,8 @@ function Conteudo() {
   useEffect(() => {
     // A loja pública põe o próprio título (a marca é a da página, não a de quem está logado).
     if (Platform.OS !== 'web' || caminho.startsWith('/loja/')) return;
-    // O perfil do profissional escreve o próprio título (com o nome dele).
-    if (caminho.startsWith('/profissionais/')) return;
+    // O perfil do profissional e a página da consultoria escrevem o próprio título (com o nome de quem é).
+    if (caminho.startsWith('/profissionais/') || caminho.startsWith('/consultorias/')) return;
     // A vitrine de consultorias e a busca de profissionais são de todos: não levam o nome da consultoria de quem está logado.
     document.title = tituloDaPagina(caminho, caminho === '/consultorias' || caminho === '/profissionais' || caminho.startsWith('/reservar') ? null : marca?.nome);
   }, [caminho, marca?.nome]);

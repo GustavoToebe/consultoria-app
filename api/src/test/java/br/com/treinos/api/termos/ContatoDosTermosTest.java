@@ -79,9 +79,12 @@ class ContatoDosTermosTest {
     void notaInternaSaiDoTextoEFicaSoNaListaDaEquipeSemMexerNoTextoEmVolta() {
         String aviso = Termos.documentos("X").get(1).texto();
         assertThat(aviso).doesNotContain("REVISAR COM ADVOGADO", "base legal da transferência", "base legal e transferência")
-                .contains("Conta >\nPrivacidade.\n\n**Assistente e inteligência artificial**")
+                .contains("Conta >\nPrivacidade.\n\n**Avaliação da consultoria.**")
+                .contains("do cadastro para conferir.\n\n**Assistente e inteligência artificial**")
                 .contains("montando o seu plano sem ele.\n\n**Avisos pelo WhatsApp (opcional).**")
-                .contains("inclusive os requisitos de uso limitado.\n\n## 6.")
+                .contains("inclusive os requisitos de uso limitado.\n\n**YouTube.**")
+                .contains("para buscá-la.\n\n**Seus posts.**")
+                .contains("\"Usar nos meus posts\".\n\n## 6.")
                 .contains("feita com as\nmedidas de segurança descritas abaixo.\n\n## 7.");
         // Na ordem do texto: §4 (ranking), §5 (importação assistida, assistente, saúde, valores, WhatsApp e Google Agenda) e depois §6 (servidor no Canadá).
         assertThat(Termos.notasInternas()).containsExactly(

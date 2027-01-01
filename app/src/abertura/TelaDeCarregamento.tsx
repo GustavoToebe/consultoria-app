@@ -15,7 +15,7 @@ import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 
 import { ACENDE, amostrar, CORRE, curvar, CURVA, ECG, ENTRA, FRASE, fracaoDoLaco } from './animacoes';
 import { RaiosDoFogo } from '../ui/EnfeitesDaFesta';
-import { ANO_NOVO, ECG_DA_FESTA, estrela, NATAL, TEXTOS_DA_FESTA } from './festas';
+import { ANO_NOVO, ECG_DA_FESTA, estrela, NATAL, textosDaFesta } from './festas';
 import { ConjuntoDaMarca, NomeDoProduto, Simbolo } from './Marca';
 import { ALTURA_DO_SIMBOLO, BARRAS, CARREGAMENTO, COR, NOME, SIMBOLO_FINAL, TEMPO, TEXTOS, type VariacaoDeCarregamento } from './medidas';
 import { useVisual } from './visual';
@@ -41,8 +41,8 @@ type Props = {
  * conjunto sobe e a variação dá lugar à mensagem de `carregamento-demorou.html`.
  */
 export function TelaDeCarregamento({ largura, altura, variacao, relogio, inicio, semConexao = false }: Props) {
-  const { cores, festa } = useVisual();
-  const daFesta = festa ? TEXTOS_DA_FESTA[festa] : null;
+  const { cores, festa, ano } = useVisual();
+  const daFesta = festa ? textosDaFesta(ano)[festa] : null;
   const [inicioDoRelogio, setInicioDoRelogio] = useState(inicio);
   const [demorou, setDemorou] = useState(() => Date.now() - inicio >= TEMPO.demoraMs);
   const subida = useSharedValue(demorou ? 1 : 0);
@@ -276,8 +276,8 @@ function Ponto({ indice, relogio }: { indice: number; relogio: SharedValue<numbe
 }
 
 function Frases({ relogio }: { relogio: SharedValue<number> | null }) {
-  const { festa } = useVisual();
-  const frases = festa ? TEXTOS_DA_FESTA[festa].frases : TEXTOS.frases;
+  const { festa, ano } = useVisual();
+  const frases = festa ? textosDaFesta(ano)[festa].frases : TEXTOS.frases;
   return (
     <>
       <View style={estilos.frases} accessible accessibilityLabel={TEXTOS.carregando}>
@@ -296,10 +296,8 @@ function Frases({ relogio }: { relogio: SharedValue<number> | null }) {
 
 // ── carregamento-5-contador: 1 · 2 · 3 · 4 acendendo em sequência ────────────────────────────────────────────────────
 
-const CONTAGEM_DO_ANO_NOVO = ['3', '2', '1', '2027'];
-
 function Numero({ indice, relogio }: { indice: number; relogio: SharedValue<number> | null }) {
-  const { cores, festa } = useVisual();
+  const { cores, festa, ano } = useVisual();
   const { apagado } = cores;
   const destaque = useDestaque();
   const estilo = useAnimatedStyle(() => {
@@ -310,7 +308,7 @@ function Numero({ indice, relogio }: { indice: number; relogio: SharedValue<numb
       transform: [{ scale: amostrar(ACENDE.escala, f) }],
     };
   });
-  return <Animated.Text style={[estilos.numero, estilo]}>{festa === 'ano-novo' ? CONTAGEM_DO_ANO_NOVO[indice] : indice + 1}</Animated.Text>;
+  return <Animated.Text style={[estilos.numero, estilo]}>{festa === 'ano-novo' ? ['3', '2', '1', ano][indice] : indice + 1}</Animated.Text>;
 }
 
 /** Natal: o número dentro de uma bolinha que acende. */

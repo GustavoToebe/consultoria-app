@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -246,6 +247,12 @@ public class FontesDoAgente {
     @Transactional(readOnly = true)
     public Map<UUID, String> nomes(Collection<UUID> ids) {
         return fontes.findAllById(ids).stream().collect(Collectors.toMap(f -> f.id, f -> f.nome));
+    }
+
+    /** A limpeza das fontes para texto que vai ao provedor sem virar fonte (os posts que o Over lê para aprender). */
+    public UnaryOperator<String> semDadoPessoal() {
+        LimpezaDaFonte limpeza = limpeza();
+        return texto -> limpeza.limpar(texto, new LinkedHashMap<>());
     }
 
     // ---------- o que o processador também usa ----------

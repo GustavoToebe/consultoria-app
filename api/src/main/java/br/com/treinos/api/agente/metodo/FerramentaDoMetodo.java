@@ -13,7 +13,6 @@ import br.com.treinos.api.equipe.AcessoAtual;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -31,7 +30,7 @@ class FerramentaDoMetodo implements GrupoDeFerramentas {
 
     @Override
     public List<FerramentaDoAgente> ferramentas() {
-        String secoes = Arrays.stream(Secao.values()).map(s -> "\"" + s.name() + "\"").collect(Collectors.joining(","));
+        String secoes = Secao.daConversa().map(s -> "\"" + s.name() + "\"").collect(Collectors.joining(","));
         return List.of(new FerramentaDoAgente("oferecer_guardar_combinado",
                 "Quando a pessoa corrigir algo que vale para as próximas vezes (o jeito dela de trabalhar), mostra o cartão "
                         + "\"Guardar isso?\". Não grava nada. Escreva um combinado curto e geral, sem nome, contato nem dado de aluno.",
@@ -43,7 +42,7 @@ class FerramentaDoMetodo implements GrupoDeFerramentas {
 
     private JsonNode oferecer(JsonNode in, ContextoDoAgente ctx) {
         String pedida = Dados.textoObrigatorio(in, "secao");
-        Secao secao = Arrays.stream(Secao.values()).filter(s -> s.name().equals(pedida)).findFirst()
+        Secao secao = Secao.daConversa().filter(s -> s.name().equals(pedida)).findFirst()
                 .orElseThrow(() -> new ErroDaFerramenta("Seção inválida."));
         String texto = Dados.textoAte(in, "texto", MemoriaDoAgente.TEXTO_MAXIMO);
         if (texto == null) throw new ErroDaFerramenta("Falta o campo 'texto'.");
