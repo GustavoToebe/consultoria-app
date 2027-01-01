@@ -54,7 +54,7 @@ final class CalculoDaSaida {
             if (maiorCoberta == null || m.getCompetencia().isAfter(maiorCoberta)) {
                 maiorCoberta = m.getCompetencia();
             }
-            if (!hoje.isBefore(m.getCompetencia()) && hoje.isBefore(CalendarioDeCobranca.fimDoPeriodo(c.getAncora(), 1, m.getCompetencia()))) {
+            if (!hoje.isBefore(m.getCompetencia()) && hoje.isBefore(CalendarioDeCobranca.fimDoCoberto(c.getAncora(), 1, m.getCompetencia()))) {
                 mesVigenteCoberto = true;
             }
             if (m.getSituacao() == CobrancaAluno.Situacao.ABERTA) {
