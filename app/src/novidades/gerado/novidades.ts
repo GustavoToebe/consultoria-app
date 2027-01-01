@@ -60,7 +60,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No questionário e nos posts, a ordem muda arrastando pela alça. As setas continuam.",
     "corpo": "- **Questionário:** seções, perguntas e opções.\n- **Posts:** as páginas do carrossel, pela miniatura.\n- Depois de soltar, **Desfazer** volta a ordem de antes.",
-    "prs": []
+    "prs": [
+      674
+    ]
   },
   {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
@@ -100,7 +102,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Setas para o próximo aluno da lista, convite direto no WhatsApp e as alterações da anamnese aplicadas de uma vez.",
     "corpo": "- **Aluno anterior e próximo:** na ficha aberta pela lista de Alunos, as setas andam na mesma ordem, com a mesma busca e os mesmos filtros, e mantêm a aba.\n- **Convidar pelo WhatsApp:** no Acesso ao app, gera o convite e abre a conversa com a mensagem pronta. Quem envia é você.\n- **Aplicar todas ao cadastro:** na anamnese com duas ou mais alterações para revisar, uma confirmação mostra o antes e o depois de cada uma.",
-    "prs": []
+    "prs": [
+      674
+    ]
   },
   {
     "id": "nov-2027-01-forca-e-jeito-do-over",
@@ -281,7 +285,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em 'Suplemento da biblioteca', marque todos os que quer e adicione de uma vez, como nos alimentos.",
     "corpo": "- As marcas continuam quando você muda a busca, e o rodapé mostra os nomes marcados.\n- **Ergogênico da biblioteca** funciona do mesmo jeito.\n- A dose, o horário e a observação continuam por sua conta.",
-    "prs": []
+    "prs": [
+      674
+    ]
   },
   {
     "id": "nov-2027-01-visto-e-proximo",
@@ -300,7 +306,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No Início, em Treinos concluídos, o treino aberto agora tem Marcar como visto e Visto e próximo.",
     "corpo": "- **Visto e próximo** marca o treino aberto e já mostra o seguinte da lista. No último, marca e fecha.\n- **Marcar como visto** continua podendo ser desfeito: toque de novo.\n- É o mesmo visto da ficha do aluno.",
-    "prs": []
+    "prs": [
+      674
+    ]
   },
   {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",

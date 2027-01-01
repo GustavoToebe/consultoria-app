@@ -8,7 +8,7 @@ publico: treinador
 area: Alunos
 para: [ALUNO_LER]
 status: publicado
-prs: []
+prs: [674]
 resumo: "Setas para o próximo aluno da lista, convite direto no WhatsApp e as alterações da anamnese aplicadas de uma vez."
 link: /treinador/alunos
 ---

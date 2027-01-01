@@ -8,7 +8,7 @@ publico: treinador
 area: Geral
 para: [QUESTIONARIO_ALTERAR, POST_ALTERAR]
 status: publicado
-prs: []
+prs: [674]
 resumo: "No questionário e nos posts, a ordem muda arrastando pela alça. As setas continuam."
 link: /treinador/planejamento
 ---

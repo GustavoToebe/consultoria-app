@@ -8,7 +8,7 @@ publico: treinador
 area: Dieta
 para: [DIETA_ALTERAR]
 status: publicado
-prs: []
+prs: [674]
 resumo: "Em 'Suplemento da biblioteca', marque todos os que quer e adicione de uma vez, como nos alimentos."
 ---
 - As marcas continuam quando você muda a busca, e o rodapé mostra os nomes marcados.

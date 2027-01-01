@@ -8,7 +8,7 @@ publico: treinador
 area: Treino
 para: [REGISTRO_REAGIR]
 status: publicado
-prs: []
+prs: [674]
 resumo: "No Início, em Treinos concluídos, o treino aberto agora tem Marcar como visto e Visto e próximo."
 link: /treinador/treinos-concluidos
 ---
