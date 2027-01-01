@@ -8,7 +8,7 @@ publico: treinador
 area: Atualizações
 para: [ATUALIZACAO_RESPONDER]
 status: publicado
-prs: []
+prs: [670]
 resumo: "Ao revisar pela lista de Atualizações, 'Enviar e abrir a próxima' envia o feedback e abre a seguinte num toque só. 'Enviar feedback' continua ao lado."
 link: /treinador/atualizacoes
 ---

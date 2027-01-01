@@ -8,7 +8,7 @@ publico: aluno
 area: Treino
 para: []
 status: publicado
-prs: []
+prs: [670]
 resumo: "No Início, 'Começar treino' abre o primeiro exercício num toque, e o cartão da Dieta traz a próxima refeição com o ✓ para marcar ali mesmo."
 ---
 - **Começar treino:** no cartão Hoje, vai direto ao primeiro exercício. Para conferir antes, **Ver a lista** fica ao lado.

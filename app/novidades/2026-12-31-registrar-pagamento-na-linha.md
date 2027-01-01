@@ -8,7 +8,7 @@ publico: treinador
 area: Financeiro
 para: [FINANCEIRO_ALTERAR]
 status: publicado
-prs: []
+prs: [670]
 resumo: "Em Cobranças, o botão de registrar o pagamento agora fica na linha, e o Financeiro abre na última aba que você usou."
 link: /treinador/financeiro
 ---

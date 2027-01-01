@@ -8,7 +8,7 @@ publico: treinador
 area: Geral
 para: []
 status: publicado
-prs: []
+prs: [670]
 resumo: "No celular, Perfil › Atalhos agora leva também a Contratos, Números, Comunidade, Posts, Vitrine, Automações, Satisfação e Sem registro, conforme o seu perfil."
 link: /treinador/perfil
 ---

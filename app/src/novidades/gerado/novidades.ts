@@ -76,7 +76,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No Início, 'Começar treino' abre o primeiro exercício num toque, e o cartão da Dieta traz a próxima refeição com o ✓ para marcar ali mesmo.",
     "corpo": "- **Começar treino:** no cartão Hoje, vai direto ao primeiro exercício. Para conferir antes, **Ver a lista** fica ao lado.\n- **Próxima refeição:** aparece no cartão da Dieta quando a marcação está ligada e a refeição tem horário. Tocar de novo desmarca.",
-    "prs": []
+    "prs": [
+      670
+    ]
   },
   {
     "id": "nov-2026-12-compartilhar-com-estilo",
@@ -135,7 +137,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Ao revisar pela lista de Atualizações, 'Enviar e abrir a próxima' envia o feedback e abre a seguinte num toque só. 'Enviar feedback' continua ao lado.",
     "corpo": "Quando a fila acaba, o feedback é enviado e o app avisa \"Nada mais para revisar\".",
-    "prs": []
+    "prs": [
+      670
+    ]
   },
   {
     "id": "nov-2026-12-estilo-do-elo",
@@ -190,7 +194,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No celular, Perfil › Atalhos agora leva também a Contratos, Números, Comunidade, Posts, Vitrine, Automações, Satisfação e Sem registro, conforme o seu perfil.",
     "corpo": "As telas que você marca com a estrela em **Buscar telas** aparecem primeiro.",
-    "prs": []
+    "prs": [
+      670
+    ]
   },
   {
     "id": "nov-2026-12-maquina-nao-divide-o-peso",
@@ -306,7 +312,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Cobranças, o botão de registrar o pagamento agora fica na linha, e o Financeiro abre na última aba que você usou.",
     "corpo": "- A revisão e a confirmação continuam: nada é registrado com um toque só.\n- A última aba fica guardada neste aparelho.",
-    "prs": []
+    "prs": [
+      670
+    ]
   },
   {
     "id": "nov-2026-12-resultado-do-mes",
@@ -367,7 +375,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em 'Novo alimento', marque todos os alimentos que quer e adicione de uma vez, como já era nos exercícios.",
     "corpo": "- As marcas continuam quando você muda a busca ou os filtros, e o rodapé mostra os nomes marcados.\n- O primeiro já abre para ajustar a quantidade.\n- **Trocar alimento** continua um por vez.",
-    "prs": []
+    "prs": [
+      670
+    ]
   },
   {
     "id": "nov-2026-12-video-do-exercicio",

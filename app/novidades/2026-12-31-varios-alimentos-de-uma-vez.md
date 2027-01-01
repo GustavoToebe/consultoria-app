@@ -8,7 +8,7 @@ publico: treinador
 area: Dieta
 para: [DIETA_ALTERAR]
 status: publicado
-prs: []
+prs: [670]
 resumo: "Em 'Novo alimento', marque todos os alimentos que quer e adicione de uma vez, como já era nos exercícios."
 ---
 - As marcas continuam quando você muda a busca ou os filtros, e o rodapé mostra os nomes marcados.
