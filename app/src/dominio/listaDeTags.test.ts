@@ -29,6 +29,8 @@ describe('listaDeTags', () => {
     expect(textoDeExcluirTag(2)).toBe('A tag sai de 2 alunos; os alunos continuam como estão. Não dá para desfazer.');
     expect(textoDeExcluirTag(1)).toBe('A tag sai de 1 aluno; os alunos continuam como estão. Não dá para desfazer.');
     expect(textoDeExcluirTag(0)).toBe('Nenhum aluno tem esta tag. Não dá para desfazer.');
+    // Trava "só os próprios alunos": sem número.
+    expect(textoDeExcluirTag(null)).toBe('A tag sai de todos os alunos que a têm; os alunos continuam como estão. Não dá para desfazer.');
     expect(contadorDoNome('Online', 30)).toBe('6/30');
   });
 });

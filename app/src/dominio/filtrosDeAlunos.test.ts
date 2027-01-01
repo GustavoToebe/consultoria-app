@@ -1,5 +1,5 @@
 import {
-  ativosDaSecao, chaveDosFiltros, chipsDoRascunho, chipsDosFiltros, FASES, FASES_DE_ESTADO, FASES_DE_PRAZO, filtrosVisiveis, juntarFases,
+  ATALHOS_DE_FASE, ativosDaSecao, chaveDosFiltros, chipsDoRascunho, chipsDosFiltros, FASES, FASES_DE_ESTADO, FASES_DE_PRAZO, filtrosVisiveis, juntarFases,
   lerDoEndereco, listaDaPatente, MEUS, opcoesDeResponsavel, paraEndereco, pedidoDaApi, permissoesDosFiltros, quantosFiltros, rascunhoLimpo, SEM_FILTROS,
   SEM_RESPONSAVEL, secoesAbertasAoAbrir, secoesVisiveis, semOChipDoRascunho, semOFiltro, semOQueNaoPode, type FiltrosDeAlunos,
 } from './filtrosDeAlunos';
@@ -239,6 +239,12 @@ describe('painel "Filtros de alunos": linhas da atualização, seções, chips d
     expect(juntarFases(['AVISO', 'REVISADA'], FASES_DE_ESTADO, ['ENVIADA'])).toEqual(['ENVIADA', 'AVISO']);
     expect(juntarFases(['ENVIADA', 'SEM_PASTA'], FASES_DE_PRAZO, [])).toEqual(['ENVIADA']);
     expect(paraEndereco(f({ atualizacao: juntarFases(['REVISADA'], FASES_DE_PRAZO, ['AVISO']) }), false)).toEqual({ atualizacao: 'AVISO,REVISADA' });
+  });
+
+  it('os atalhos em cima da lista gravam no mesmo filtro do painel, sem apagar as outras fases', () => {
+    expect(juntarFases(['REVISADA', 'AVISO'], ATALHOS_DE_FASE, ['ATRASADA'])).toEqual(['ATRASADA', 'AVISO', 'REVISADA']);
+    expect(juntarFases(['ENVIADA', 'ATRASADA', 'REVISADA'], ATALHOS_DE_FASE, ['ATRASADA'])).toEqual(['ATRASADA', 'REVISADA']);
+    expect(paraEndereco(f({ atualizacao: juntarFases([], ATALHOS_DE_FASE, ['ENVIADA', 'ATRASADA']) }), false)).toEqual({ atualizacao: 'ENVIADA,ATRASADA' });
   });
 
   it('seção sem filtro permitido some; a ordem não é seção', () => {

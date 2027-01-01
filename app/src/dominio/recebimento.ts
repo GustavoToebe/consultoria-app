@@ -191,12 +191,14 @@ export function textoDoResultado(resultados: readonly ResultadoDoSalvar[]): stri
  * Links de interessados em aberto ao mexer na InfinitePay: a API cancela todos, mas a InfinitePay continua aceitando. Removendo a
  * conta o app não fica sabendo do pagamento; salvando (mesmo com outra conta) ele cai em Para conferir.
  */
-export function avisoDosLinksDeInteressados(quantos: number, removeConta: boolean): string | null {
-  if (!(quantos > 0)) return null;
+export function avisoDosLinksDeInteressados(quantos: number | null, removeConta: boolean): string | null {
+  // `null` com a trava "só os próprios alunos": o total não vem, mas o aviso de quem vai mexer na conta continua, sem número.
+  if (quantos !== null && !(quantos > 0)) return null;
   const [sujeito, sao] = quantos === 1
     ? ['1 link de pagamento de interessado em aberto', 'Ele é cancelado no app, mas continua pagável na InfinitePay']
     : [`${quantos} links de pagamento de interessados em aberto`, 'Eles são cancelados no app, mas continuam pagáveis na InfinitePay'];
-  return `Há ${sujeito}. ${sao}. ${removeConta
+  const havendo = quantos === null ? 'Se houver links de pagamento de interessados em aberto, eles são cancelados no app, mas continuam pagáveis na InfinitePay' : `Há ${sujeito}. ${sao}`;
+  return `${havendo}. ${removeConta
     ? 'Se alguém pagar, o app não fica sabendo: avise as pessoas e confira na InfinitePay.'
     : 'Se alguém pagar, o valor vai para Pagamentos para conferir: avise as pessoas.'}`;
 }

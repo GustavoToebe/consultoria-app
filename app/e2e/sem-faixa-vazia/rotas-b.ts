@@ -233,6 +233,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   financeiro('Movimentações · Extrato', 'lancamentos', 'Lançamento fictício 01'),
   { ...financeiro('Movimentações · A pagar', 'lancamentos&parte=pagar', 'Conta fictícia a pagar 01'), api: { ...rotasDoFinanceiroB(), 'GET /financeiro/a-pagar': { corpo: CONTAS_A_PAGAR } } },
   financeiro('Movimentações · Contas', 'lancamentos&parte=contas', 'Onde cai cada recebimento'),
+  financeiro('Movimentações · Resultado', 'lancamentos&parte=resultado', 'Ficou na consultoria'),
   financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
 

@@ -40,6 +40,6 @@ public final class CardioDtos {
      * executada pedia na série; nulo no avulso ou se o bloco não diz tempo nem distância.
      */
     public record DoTreinador(@JsonUnwrapped Registro registro, boolean doPlano, String exercicioNome, boolean restrito,
-                              PedidoDoCardio pedido) {
+                              PedidoDoCardio pedido, boolean planoAnterior) {
     }
 }

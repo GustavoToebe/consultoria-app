@@ -135,7 +135,7 @@ public class CobrancaOnlineDaInscricao {
         if (i.getPagamento().confirmado()) {
             throw new ConflictException("O pagamento desta inscrição já foi confirmado.", "PAGAMENTO_JA_CONFIRMADO");
         }
-        InscricaoService.exigirEmailSemAluno(inscricoes, i.getEmail());
+        InscricaoService.exigirEmailSemAluno(inscricoes, detalhes, i.getEmail());
         return i;
     }
 

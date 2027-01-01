@@ -59,6 +59,9 @@ describe('sincronização dos aparelhos', () => {
     // Sem escolha, nada é enviado, mesmo mexendo de novo.
     expect(edicoesPendentes(usar(emConflito, montagem('Janela 2'), '2026-12-22'))).toEqual([]);
     expect(edicoesPendentes(resolverConflito(emConflito, 'a1', 'APARELHO'))).toEqual([expect.objectContaining({ versaoBase: 2, apelido: 'Janela' })]);
+    // No servidor ela não divide o peso e aqui divide: ficar com a daqui desmarca lá (ausente, o servidor manteria).
+    const semDivisao = fundirDoServidor(meu, [{ ...doServidor(2, 'Janela'), semDivisao: true }]);
+    expect(edicoesPendentes(resolverConflito(semDivisao, 'a1', 'APARELHO'))).toEqual([expect.objectContaining({ versaoBase: 2, semDivisao: false })]);
     const [delas] = resolverConflito(emConflito, 'a1', 'SERVIDOR');
     expect(delas).toMatchObject({ versao: 2, situacao: 'ENVIADO', apelido: 'Inclinado A', ajustes: [{ nome: 'Banco', posicao: 6, limite: 8 }] });
     expect(delas).not.toHaveProperty('conflito');

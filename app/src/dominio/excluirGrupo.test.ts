@@ -27,6 +27,7 @@ describe('excluir o grupo da Comunidade', () => {
 
   test('os alunos que saem, no singular e no plural', () => {
     expect(avisoDosAlunosDoGrupo(0)).toBeNull();
+    expect(avisoDosAlunosDoGrupo(null)).toBe('Os alunos do grupo voltam a ficar sem grupo.');
     expect(avisoDosAlunosDoGrupo(1)).toBe('1 aluno volta a ficar sem grupo.');
     expect(avisoDosAlunosDoGrupo(5)).toBe('5 alunos voltam a ficar sem grupo.');
   });

@@ -50,7 +50,7 @@ export interface OvertrainingPayConfigResponse {
   rendaMensalCentavos: number | null;
   repasseAutomatico: boolean;
   onboardingUrl: string | null;
-  cobrancasLiquidadas: number;
+  cobrancasLiquidadas: number | null;
   homologadaEm: string | null;
   cobrancaTesteAtiva?: CobrancaTesteResponse | null;
   versao: number | null;

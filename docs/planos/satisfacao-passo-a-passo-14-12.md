@@ -58,7 +58,7 @@ Casos novos: salva e desligada ("✓ Salvo", sem a linha solta, pedir só ligada
 - 3440×1440 do passo a passo só conferido pela medida da guarda, sem captura olhada.
 
 ## Pendências/Decisões do Gustavo
-- ~~(a) Trava "só os próprios alunos": prévia e envio contavam a consultoria inteira.~~ Resolvida pelo lote 5E
+- (a) Trava "só os próprios alunos" na pesquisa: resolvida pelo lote 5E.
   ([satisfacao-respeita-a-trava-14-12.md](satisfacao-respeita-a-trava-14-12.md)): API em af71e736 (`/satisfacao/pedir` em
   `NEGADAS`, 403 nas duas) e app (botão desabilitado com o motivo, sem chamar a prévia; sem commit).
 - ~~(b) `GET /satisfacao/respostas` e o painel não usavam `AlunosDoEscopo`.~~ Resolvida pelo lote 5E (af71e736: leitura e

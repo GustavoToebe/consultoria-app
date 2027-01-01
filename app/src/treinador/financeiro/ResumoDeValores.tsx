@@ -9,15 +9,16 @@ import { Texto } from '../../ui/Texto';
 
 export interface ParteDoResumo {
   rotulo: string;
-  valorCentavos: number;
+  /** Nulo = sem dado: "—", nunca zero. */
+  valorCentavos: number | null;
   tom?: 'sucesso' | 'atencao' | 'perigo';
   detalhe?: string;
 }
 
 /** Em três colunas de celular, o "R$" não cabe nos valores grandes. */
-const semMoeda = (centavos: number) => centavosParaTela(centavos).replace(/R\$\s?/, '');
+export const semMoeda = (texto: string) => texto.replace(/R\$\s?/, '');
 
-/** Os totais do Extrato e do A pagar: três cartões no PC; no celular, uma linha só, para a lista aparecer logo. */
+/** Os totais do Extrato, do A pagar e do Resultado: três cartões no PC; no celular, uma linha só, para a lista aparecer logo. */
 export function ResumoDeValores({ partes }: { partes: readonly ParteDoResumo[] }) {
   const { cores } = useTema();
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
@@ -27,8 +28,8 @@ export function ResumoDeValores({ partes }: { partes: readonly ParteDoResumo[] }
         {partes.map((p) => (
           <View key={p.rotulo} style={estilos.parte}>
             <Texto variante="pequeno" style={estilos.centro}>{p.rotulo}</Texto>
-            <Texto variante="rotulo" numerico cor={p.valorCentavos && p.tom ? cores[p.tom] : cores.texto} style={estilos.centro}>{semMoeda(p.valorCentavos)}</Texto>
-            {p.detalhe ? <Texto variante="pequeno" style={estilos.centro}>{p.detalhe}</Texto> : null}
+            <Texto variante="rotulo" numerico cor={p.valorCentavos && p.tom ? cores[p.tom] : cores.texto} style={estilos.centro}>{semMoeda(centavosParaTela(p.valorCentavos))}</Texto>
+            {p.detalhe ? <Texto variante="pequeno" style={estilos.centro}>{semMoeda(p.detalhe)}</Texto> : null}
           </View>
         ))}
       </View>
@@ -38,7 +39,7 @@ export function ResumoDeValores({ partes }: { partes: readonly ParteDoResumo[] }
     <GradeDeIndicadores minimo={200}>
       {partes.map((p) => (
         <CartaoDeIndicador key={p.rotulo} rotulo={p.rotulo} valor={centavosParaTela(p.valorCentavos)} tom={p.tom} detalhe={p.detalhe}
-          estado={p.valorCentavos === 0 ? 'zero' : 'valor'} />
+          estado={p.valorCentavos === null ? 'indisponivel' : p.valorCentavos === 0 ? 'zero' : 'valor'} />
       ))}
     </GradeDeIndicadores>
   );

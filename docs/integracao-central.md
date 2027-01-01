@@ -179,8 +179,8 @@ como o `GET /minha-conta`). Sem a integração (fonte local) as duas respondem `
 dia do teste) e `planoNome`, preenchidos pela Central; o motivo do bloqueio está em `GET /eu` (`bloqueio.motivo`). Nada mudou no DTO.
 **O que já foi montado (29/12/2026):** `GET /minha-conta/resumo` (`CONTA_LER`, leitura local, sem Central) → `{alunos, equipe, treinos, dietas}`,
 só contagem: alunos ativos e equipe pela mesma conta que aplica o limite; treinos e dietas são os planos de alunos e os modelos não
-removidos. Vale no teste encerrado; fica **fora** da lista do pagamento em atraso. A tela do fim mostra os números e, pela contagem de
-alunos e equipe, escolhe o menor plano que comporta os dois; falhou, a tela aparece sem números. Com o fluxo do WhatsApp (o de hoje),
+removidos (com a trava "só os próprios alunos" os quatro vão nulos e a tela omite; `GET /minha-conta/consumo` vem sem itens). Vale no teste encerrado; fica **fora** da lista do pagamento em atraso. A tela do fim mostra os números e, pela contagem de
+alunos e equipe, escolhe o menor plano que comporta os dois; falhou ou sem os números, a tela aparece sem eles. Com o fluxo do WhatsApp (o de hoje),
 nome, preço e limites vêm de `app/src/dominio/planos.ts`. Testes: `TesteEncerradoIntegrationTest`.
 
 **Quem assina:** só o administrador (perfil de acesso total, `PermissoesDoUsuario.administrador`). `GET /minha-conta/planos` e o resto de

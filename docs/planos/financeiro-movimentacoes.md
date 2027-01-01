@@ -1,6 +1,6 @@
 # Financeiro: Movimentações (contas, categorias, lançamento, extrato e resultado)
 
-Situação: Em andamento (entregas 1 e 2 prontas; faltam o lote de integração e a entrega 3. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-2` · Atualizado: 29/12/2026 · Base: `13d14537b`
+Situação: Em andamento (entregas 1, 2 e 3 prontas; falta o lote de integração. **API e tela publicam juntas**) · Onde: branch `financeiro-movimentacoes-3` · Atualizado: 30/12/2026 · Base: `13d14537b`
 
 Fonte: pedido do Gustavo, "Parte E: Financeiro", e a imagem da entrega 1. Reabre a decisão de 17/11 que deixou o plano de contas de fora: entra um simples, com categorias prontas. Validade: até o Gustavo mudar o pedido.
 
@@ -45,6 +45,15 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 | E5 | Entrada a receber antiga | Não aparece: o extrato mostra o realizado e o A pagar só saídas | **A confirmar** |
 | E6 | Resultado do mês no Extrato | O cartão saiu do Extrato (os três totais tomam o lugar); segue na Visão geral | Executor, pela imagem |
 
+## Decisões de desenho (entrega 3)
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| R1 | Resultado | Receitas − despesas (taxas incluídas); a retirada vem à parte. Sai do mesmo recorte do extrato | Pedido ("total do extrato = resultado − retirada") |
+| R2 | Comparação | Mês anterior inteiro, também quando o corrente está parcial | **A confirmar** |
+| R4 | Mês do Resultado | O mesmo do Extrato (mesmas chaves do endereço); período solto, "todos os meses" ou mês futuro no Extrato caem no corrente | Tela |
+| R5 | Retirada na tela | Fora dos três totais do topo; vem na tabela, depois da linha do resultado, com "(fora do resultado)" | Tela |
+| R3 | CSV | Só o resultado (categorias e totais), sem aluno; as linhas do extrato não saem | **A confirmar** |
+
 ## Passos
 ### Entrega 1
 - [x] 1.1 Correções: caixa até hoje (cartão e série), `pedidoId`, líquido — commit/run: `eca0e28f4`; 29/12: 389 testes Java da área (única falha era do teste novo, classe repetida verde) e jest relacionado 289/289; typecheck, lint e e2e não rodados
@@ -59,7 +68,8 @@ A aba Lançamentos vira "Movimentações" (Extrato, A pagar, Contas, Resultado).
 
 ### Entrega 2 (extrato e a pagar) e 3 (resultado e exportação)
 - [x] 2. Extrato (junta pagas, lançamentos, transferências e taxas no servidor, paginado), A pagar, cartão no Início, "sem conta" item a item; 5 mil movimentações medidas — commit/run: sem commit; 29/12: Java `ExtratoIntegrationTest` 5, `MovimentacoesIntegrationTest` 17, `FlywayMigrationIntegrationTest` 4, `PapeisBancoIntegrationTest` 6 e `ArquiteturaTest` 32, sem falha; jest relacionado 304/304; e2e do financeiro, filtros, seletor de mês e `sem-faixa-vazia` de Movimentações verdes; rodada final (Java `TravaDosAlunosPropriosCoberturaTest`, `CatalogoPermissoesTest`, `SoAlunosPropriosIntegrationTest`, `PagamentosIntegrationTest`, `ClienteAntigoDoAppIntegrationTest` e `ExtratoIntegrationTest`: 90, sem falha; e2e folha no centro, filtros laterais, telas largas e financeiro: 223 passaram, 2 pulados); typecheck e lint dos arquivos mexidos limpos. Extrato com 5.999 movimentações (PC, resposta inteira da API, segunda chamada): página 1 em 92 ms, página 81 em 97 ms, mês com conta 96 ms, busca 161 ms. V610 é aditiva (coluna nula); o classificador de migration só roda depois do commit
-- [ ] 3. Resultado por categoria com comparação; exportar PDF e CSV — commit/run: —
+- [x] 3. Resultado por categoria com comparação; exportar PDF e CSV — servidor, contrato e regra pura: `ae1e25900` (sem migration); tela (`ResultadoPorCategoria.tsx`), PDF (`pdf/pdfResultado.ts`), Ajuda, novidade e guia: 30/12, sem commit; e2e `financeiro-movimentacoes` 45 e `sem-faixa-vazia` de Movimentações 20, sem falha; jest relacionado 201/201; typecheck limpo e lint sem erro nas pastas mexidas; jest e e2e inteiros ficam para o lote. Servidor, antes da tela; Java: `ResultadoIntegrationTest` 3, `ExtratoIntegrationTest` 6, `ArquiteturaTest` 32 e as demais classes da exportação sem falha; `PagamentosIntegrationTest` 52 com 2 falhas que dependem da data (retomar trimestral quando hoje − 31 cai no dia 29 a 31; o código delas não foi mexido); jest `movimentacoes`, `permissoes` e `api` verdes
+- [ ] 3b. Junta com a `main` (31/12, item 6 do plano único): tela ajustada à prévia (Sobrou, Ficou na consultoria, barras, frase nos cartões) e folha Exportar (Resultado, Extrato, Cobranças; PDF ou CSV) — commit/run: —
 
 ## Tela da entrega 1 (para o agente de tela)
 **A API e a tela publicam juntas**: a API desta entrega não sobe sozinha. A tela precisa mostrar a situação de cada lançamento e oferecer "Já paguei" (saída) e "Já recebi" (entrada). Com "só os próprios alunos" a aba Lançamentos/Movimentações não aparece, nem abrindo por `?aba=`.
@@ -93,3 +103,9 @@ Código contábil, partida dobrada, centro de custo, nota fiscal, conexão com b
 - P4: repetição com início antigo cria uma por mês até a primeira que não venceu (M5). O pedido diz "mantém só a próxima criada", que não decide se as vencidas contam; ficou como estava, a confirmar.
 - P2 (deploy seguinte): FK e índice de `lancamento_financeiro.categoria_id/conta_id/serie_id`, `cobranca_aluno.conta_id` e índice único de `lancamento_financeiro.pedido_id` (hoje garantidos pela aplicação, com a trava da consultoria).
 - P3: entrada antiga com data futura vira "a pagar", como o texto diz, e fica fora dos totais; entrada a receber não existe nas telas.
+
+## Onde a tela difere da prévia (31/12)
+- "Comparar com novembro" (lista suspensa): não há. O pedido compara só com o mês anterior; escolher outro mês pediria parâmetro novo na API. A tabela já mostra os dois meses e diz qual é.
+- Exportar: o período usa o seletor de mês da casa (mês ou período solto, para não perder a exportação de vários meses); o arquivo da folha nova não lista lançamentos a pagar (o Extrato é só o realizado).
+- Cartão do Resultado: "Mês em andamento" fica abaixo do título (o `resumo` do `Cartao`), não à direita, e os nomes das colunas saem em minúsculas.
+- O cartão "Resultado do mês" da Visão geral continua: o pedido falava em trocá-lo, mas ele está no ar; falta o ok do Gustavo para tirar.

@@ -10,6 +10,7 @@ import { lerCargaExtra } from '../dominio/unidadeDeCarga';
 import { lerMontagem } from '../dominio/aparelho';
 import { ehDoPlano } from '../dominio/registroDeCardio';
 import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
+import { RECUSA_DE_PASTA_CONCLUIDA, RECUSA_SEM_SERIES } from '../dominio/planoConcluido';
 import {
   filaRetidaVenceu,
   instanteDaDigitacao,
@@ -1417,6 +1418,25 @@ export class RepositorioSqlite implements RepositorioLocal {
   inicioDoTreino(chave: string): Promise<string | null> {
     return this.emFila(null, async (b) =>
       (await b.primeiro<{ iniciado_em: string }>('select iniciado_em from inicio_do_treino where chave = ?', [chave]))?.iniciado_em ?? null,
+    );
+  }
+
+  reenviarRecusadosDaPastaConcluida(conclusoesDesde: string): Promise<number> {
+    return this.emFila(0, (b) =>
+      b.transacao(async (t) => {
+        // A conclusão primeiro: é pela série ainda recusada que se acha o treino dela.
+        let n = (await t.rodar(
+          `update sessao_concluida set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU' and motivo = ? and data >= ? and exists (
+             select 1 from registro r where r.situacao = 'FALHOU' and r.motivo = ? and r.plano_versao_id = sessao_concluida.plano_versao_id
+               and r.sessao_uid = sessao_concluida.sessao_uid and r.data = sessao_concluida.data)`,
+          [RECUSA_SEM_SERIES, conclusoesDesde, RECUSA_DE_PASTA_CONCLUIDA],
+        )).alteradas;
+        for (const tabela of ['registro', 'registro_mobilidade', 'registro_cardio']) {
+          n += (await t.rodar(`update ${tabela} set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU' and motivo = ?`,
+            [RECUSA_DE_PASTA_CONCLUIDA])).alteradas;
+        }
+        return n;
+      }),
     );
   }
 

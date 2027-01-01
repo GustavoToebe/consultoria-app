@@ -18,7 +18,7 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 | D8 | Cardio | Não aceita perfil | Claude |
 | D9 | Limites | 6 pontos, nome 20, recado 120 | Claude |
 | D10 | Para quais séries | A divisão é do exercício e vale para todas. "Mudar só nesta" é opção discreta em cada série; num bloco de séries iguais, o app pergunta qual e separa a escolhida. Sai o "Vale para / Só algumas séries". No Simples vale para todas; mudar uma é do Avançado | Gustavo, 29/12 (bloco: Claude) |
-| D11 | Trocar o nome do ponto ou ter mais pontos | Renomear: sim (D3). Mais de três pontos: o formato e a tela mostram (sem curva nem desenho), mas não há botão | Nome: Gustavo; mais pontos: Claude, a confirmar |
+| D11 | Trocar o nome do ponto ou ter mais pontos | Renomear: sim (D3). De 2 a 6 pontos: "Adicionar ponto" (sem nome, no fim) e "Editar pontos" (nome, ordem, remover). Remover não redistribui. Desenho, curva, atalhos e "Onde pesa mais" só com três. Publicado e histórico não mudam | Pedido da PR 2, 31/12; o mínimo de 2 só na tela: Claude |
 | D12 | Atalhos | Descendente (em cima), U invertido (meio), Ascendente (embaixo): 100% num ponto. Linear não vira atalho | Gustavo, 29/12 |
 | D13 | Lançamento do aluno | Só digitar o peso de cada ponto de um lado, sem grade de anilhas; vale qualquer peso até o limite. Grava a soma dos dois lados em kg e a montagem com um suporte por ponto | Gustavo, 29/12; só digitar: Saraiva, 30/12 |
 | D14 | Back-off | O percentual da WS em cada ponto, numa sugestão só com um "Usar": a que dá para montar com as anilhas cadastradas; sem elas, a conta exata. É ela que o ✓ grava | Saraiva, 30/12. Ponto tão leve que a montagem daria zero ou mais que o dobro fica na conta exata: Claude |
@@ -34,6 +34,10 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 | D23 | Etapa com % própria | Não herda o total montado: segue a sugestão dela | Claude, a confirmar |
 | D24 | Mudar a montagem depois de registrar | Com etapa por fazer, o novo total vale dali em diante e o feito não muda. Sem nenhuma por fazer é correção: as que usavam o total de antes acompanham | Claude, a confirmar |
 | D25 | Quando a divisão cai | Sem etapa por fazer e sem nenhuma feita com o total montado, ficam só a máquina e os ajustes; histórico, "Ver treino", PDF e última vez só mostram as anilhas se alguma etapa feita usou o total | Claude, a confirmar |
+| D26 | Placas com pedido por ponto | Placas seguem sem divisão. Aviso "Seu treinador pediu o peso por ponto", um por exercício, com "Lançar em kg"; o já gravado em placas fica | Pedido da PR 2, 31/12 |
+| D27 | Exercício fora da biblioteca | O editor avisa que o aluno vê o pedido só em texto, com "Adicionar à biblioteca" | Pedido da PR 2, 31/12 |
+| D28 | "Minha máquina não divide o peso" | Na folha do peso por ponto. Fica na máquina do aluno (`semDivisao`, sincronizado, sem internet também) e numa cópia em cada série feita, então desmarcar depois não reescreve o histórico. O total digitado fica, a série já lançada por ponto não muda e "Dividir o peso" volta atrás. Vale por máquina, não por exercício | Pedido de 28/12; os detalhes: Claude, a confirmar |
+| D29 | Pedido × feito | A API manda `divisaoPedida` em cada série do histórico, lida da versão do plano que foi executada, com a mesma permissão da montagem. "Ver treino" e Treinos concluídos: quadro Pedido e Feito; histórico: a linha "Pedido". Exercício trocado no dia não mostra pedido. No PDF fica só "Máquina sem esse ajuste" | Pedido de 28/12; os detalhes: Claude, a confirmar |
 
 ## Passos
 - [ ] 1. API: formato, validação na publicação, cópias, rótulos do Over e o campo no pacote do aluno — commit: —
@@ -41,7 +45,7 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 - [ ] 3. Editor do treinador (`treinador/treino/PerfilDeResistencia`, e2e `perfil-de-resistencia.spec.ts`), com os três pontos, os atalhos e o desenho de 29/12 — commit: —
 - [ ] 4. Ajuda e novidade do treinador — commit: —
 - [ ] 5. Aluno: peso por ponto, back-off, "Onde pesa mais" e Ajuda (`dominio/pesoPorPonto`, e2e `perfil-no-treino-do-aluno.spec.ts`) — commit: —
-- [ ] 6. O que o treinador vê depois (pedido × feito) — commit: —
+- [ ] 6. O que o treinador vê depois (pedido × feito, D29) e "Minha máquina não divide o peso" (D28) — commit: —
 
 PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI verde e a revisão separada.
 
@@ -53,9 +57,15 @@ PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI ver
 
 31/12: Cluster e Rest-pause por ponto (D22 a D25), sem migration e sem commit. Verificado: 3 classes Java da execução (vermelho antes da correção), jest do que mudou e das telas do aluno e do treinador, e2e do aluno e do treinador relacionados e capturas em 390 e 1366, claro e escuro. Faltam o ok nas telas, a revisão independente e as suítes completas.
 
+31/12: número de pontos e avisos (D11, D26 e D27), só no app: sem API, sem migration e sem commit. Verificado: jest do que mudou e das telas do aluno e do treinador, e2e dos dois specs do perfil, de placas e do "Adicionar à biblioteca", casos novos 5 vezes, capturas em 360, 390 e 1366 (claro, escuro, areia e meia-noite). Faltam o ok nas telas, os geradores (novidades e Ajuda do assistente) e as suítes completas.
+
+31/12: telas do número de pontos aprovadas pelo Gustavo, com ajustes: "Adicionar à biblioteca" no aviso, "Editar pontos" mais curto, e "Repetições" e "10%" sem quebrar em 360 px. Sem commit.
+
+31/12: "Minha máquina não divide o peso" (D28) e pedido × feito (D29), sem migration e sem commit; a API ganha campos opcionais (`semDivisao` na máquina e na montagem, `divisaoPedida` no histórico) e sobe antes do app ou junto. Verificado: typecheck, lint, jest do que mudou, classes Java da execução e dos aparelhos, e2e das telas do aluno e do treinador mexidas e capturas em 360, 390 e 1366, claro e escuro. Falta a revisão independente (contrato do envio do treino) e a suíte completa.
+
 ## O que as decisões de 29/12 deixam como está
-- Três pontos continuam fixos, sem botão de acrescentar (D11 a confirmar).
-- O aluno só lança por ponto em exercício da biblioteca e em kg: em placas e na prévia o pedido vai em texto (Cluster e Rest-pause passaram a lançar em 31/12, D22).
+- Os três pontos são só o começo: desde 31/12 a máquina tem de 2 a 6 (D11).
+- O aluno só lança por ponto em exercício da biblioteca e em kg: em placas (com aviso, D26) e na prévia o pedido vai em texto (Cluster e Rest-pause passaram a lançar em 31/12, D22).
 - O back-off sai ponto a ponto só quando a WS de hoje tem a mesma divisão; com "Mudar só nesta" diferente, vale a conta pelo total.
 - O histórico não traz o ponto que ficou sem peso, e o treinador sem a permissão de dado sensível vê só o total.
 - Recorde, ranking e volume usam os dois lados somados: dividir diferente não separa o recorde.
@@ -66,6 +76,9 @@ PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI ver
 ## O que ficou para trás
 - App de treinador desatualizado que abre e salva o plano apaga o campo (basta recarregar a página).
 - Cluster e Rest-pause por ponto (31/12): a API sobe antes do app ou junto, porque a anterior recusa a montagem nessas séries.
+- A prévia "Ver como o aluno" não mostra o aviso de placas: nela não se registra.
+- Com 2, 4, 5 ou 6 pontos não há explicação de onde cada um pesa: o app só conhece a posição dos três.
 - Quem usava a alavanca passa a gravar sem ela: os registros novos formam outro grupo de comparação (o recorde antigo continua no histórico).
+- Aba antiga que continua aberta e edita uma série já marcada com "Máquina sem esse ajuste" tira a marca daquela série. Sem camada de compatibilidade: recarregar a página resolve.
 
 Revisão de 31/12: corrigida a reescrita de etapa feita no meio da série; linha só com a montagem não conta como registro no painel. Pendências baixas: (1) apagar e redigitar a carga da única etapa que usa o total perde a divisão (a série simples já é assim); (2) deixar um lado só na montagem mantém o total antigo nas etapas.
