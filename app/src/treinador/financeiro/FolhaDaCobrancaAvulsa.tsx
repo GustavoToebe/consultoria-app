@@ -209,8 +209,9 @@ export function FolhaDaCobrancaAvulsa({ aluno, aoFechar, aoGerar }: { aluno?: Es
         if (t.etapa === null && !t.recarregarAlunos) {
           // Nada a corrigir nos campos (sem conexão, 403, 503): a mensagem fica na própria confirmação e "Gerar" vale de novo.
           // Sem resposta pode ter gravado: a lista de trás recarrega, para quem desistir e fechar ver o que já foi gerado
-          // (reabrir é outro pedido).
-          setErroDoEnvio(t.mensagem);
+          // (reabrir é outro pedido). O cartão da ficha não lista toda cobrança, então a mensagem manda conferir.
+          const status = (e as { status?: number } | null)?.status;
+          setErroDoEnvio(status && status < 500 ? t.mensagem : `${t.mensagem} Se for fechar, confira em Financeiro › Cobranças antes de gerar outra.`);
           aoGerar();
           return;
         }

@@ -226,7 +226,7 @@ test('nova cobrança: erro do servidor fica na confirmação e repetir usa o mes
   await folha.getByRole('button', { name: 'Revisar e gerar' }).click();
   const gerar = page.getByRole('alertdialog').getByRole('button', { name: 'Gerar 1 cobrança' });
   await gerar.click();
-  await expect(page.getByRole('alertdialog').getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('alertdialog').getByRole('alert')).toContainText('confira em Financeiro › Cobranças');
   await gerar.click();
   await expect(page.getByText('1 cobrança gerada para 1 aluno.')).toBeVisible();
   const envios = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/financeiro/cobrancas-avulsas').map((p) => (p.corpo as { pedidoId: string }).pedidoId);
