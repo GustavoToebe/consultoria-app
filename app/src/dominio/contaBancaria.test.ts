@@ -2,7 +2,7 @@ import type { ContaFinanceira } from '../api/financeiroTipos';
 import { PALETAS, contraste, textoSobre } from '../tema/tokens';
 import { BANCOS, DATA_DA_LISTA_DE_BANCOS } from './bancos';
 import {
-  bancoEDados, bancoPeloCodigo, buscarBancos, COMUNS, detalheDaConta, errosDosDados, linhasDosDados, nomeAoTrocarBanco, OPCOES_DE_BANCO, OUTRO_BANCO, siglaDoBanco,
+  bancoEDados, bancoPeloCodigo, buscarBancos, COMUNS, detalheDaConta, errosDosDados, linhasDosDados, ajudaDoSaldoInicial, nomeAoTrocarBanco, OPCOES_DE_BANCO, OUTRO_BANCO, siglaDoBanco,
   temDadosGuardados, textoDosDados, type FormularioDosDados,
 } from './contaBancaria';
 
@@ -71,6 +71,23 @@ describe('escolha do banco', () => {
     expect(nomeAoTrocarBanco('Nubank', '260', OUTRO_BANCO)).toBe('');
     expect(nomeAoTrocarBanco('Conta da loja', '260', '341')).toBe('Conta da loja');
     expect(nomeAoTrocarBanco('Conta da loja', '', OUTRO_BANCO)).toBe('Conta da loja');
+  });
+  it('a segunda conta do mesmo banco vem com número, sem repetir nome que já existe', () => {
+    const caixa = { nome: 'Caixa', bancoCodigo: '104' };
+    expect(nomeAoTrocarBanco('', '', '104', [caixa])).toBe('Caixa 2');
+    expect(nomeAoTrocarBanco('', '', '104', [caixa, { nome: 'caixa 2', bancoCodigo: '104' }])).toBe('Caixa 3');
+    expect(nomeAoTrocarBanco('', '', '104', [{ nome: 'Conta da loja', bancoCodigo: '104' }])).toBe('Caixa 2');
+    expect(nomeAoTrocarBanco('', '', '104', [{ nome: 'Caixa', bancoCodigo: null }])).toBe('Caixa 2');
+    // "Caixa 2" veio do banco: troca junto e some no "Em mãos".
+    expect(nomeAoTrocarBanco('Caixa 2', '104', '341', [caixa])).toBe('Itaú');
+    expect(nomeAoTrocarBanco('Caixa 2', '104', '', [caixa])).toBe('');
+    expect(nomeAoTrocarBanco('Caixa da loja', '104', '341', [caixa])).toBe('Caixa da loja');
+  });
+  it('a ajuda do saldo diz de quando é o número', () => {
+    expect(ajudaDoSaldoInicial('2027-01-01', '2027-01-01')).toBe('Quanto tem na conta hoje. Em branco, começa em zero.');
+    expect(ajudaDoSaldoInicial('2027-12-01', '2027-12-20')).toBe('Quanto tinha em 01/12. Em branco, começa em zero.');
+    expect(ajudaDoSaldoInicial('2026-12-01', '2027-01-01')).toBe('Quanto tinha em 01/12/2026. Em branco, começa em zero.');
+    expect(ajudaDoSaldoInicial(null, '2027-01-01')).toBe('Quanto tinha no dia em que a conta começa a contar. Em branco, começa em zero.');
   });
 });
 

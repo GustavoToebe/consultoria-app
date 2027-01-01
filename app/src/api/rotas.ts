@@ -3476,9 +3476,9 @@ export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
 export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
-/** Resultado por categoria de um mês (`AAAA-MM`; sem ele, o corrente), comparado com o anterior. */
-export const resultadoDoFinanceiro = (mes?: string) =>
-  requisicao<ResultadoDoFinanceiro>(`/financeiro/resultado${consultaFinanceiro({ mes })}`);
+/** Resultado por categoria de um mês (`AAAA-MM`; sem ele, o corrente), comparado com `comparar` (sem ele, o anterior). */
+export const resultadoDoFinanceiro = (mes?: string, comparar?: string) =>
+  requisicao<ResultadoDoFinanceiro>(`/financeiro/resultado${consultaFinanceiro({ mes, comparar })}`);
 /** O mesmo resultado em CSV, como texto. 429 depois de 30 por hora. */
 export const exportarResultadoDoFinanceiro = (mes?: string) =>
   requisicao<string>(`/financeiro/exportacao/resultado${consultaFinanceiro({ mes })}`, { aceita: "text/csv" });

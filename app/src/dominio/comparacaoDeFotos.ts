@@ -240,7 +240,7 @@ export function problemaDoTitulo(titulo: string, fonte: Fonte): string | null {
 
 /** O que vai em volta das fotos: as mesmas opções de `LayoutDaComparacao.Opcoes`. */
 export interface OpcoesDaArte {
-  /** `null` = só as fotos, coladas e enchendo o quadro, sem título, com a logo por cima. */
+  /** `null` = só as fotos, coladas, sem título, com a logo numa faixa embaixo. */
   moldura: MolduraDaImagem | null;
   titulo: string | null;
   /** `indiceDoAntes`; `null` = sem etiquetas. */
@@ -256,10 +256,8 @@ export interface OpcoesDaArte {
   proporcao: number;
 }
 
-/** Sem moldura, a foto enche a altura até este tanto da largura: no Stories (e com 3 ou 4 fotos) mais que isso viraria uma tira. */
+/** Sem moldura, a foto sobe até este tanto da largura: no Stories (e com 3 ou 4 fotos) mais que isso viraria uma tira. */
 const ALTURA_SEM_MOLDURA = 2.5;
-/** Sem moldura, a logo cabe aqui, por cima das fotos. */
-const LOGO_SEM_MOLDURA = { largura: 260, altura: 180 };
 const MARGEM = 40;
 const VAO = 12;
 /** No Stories, o Instagram cobre as pontas da tela: nada de texto nem logo antes daqui. */
@@ -323,22 +321,11 @@ function encaixar(quantidade: number, area: Retangulo, vao: number, proporcao: n
   return Array.from({ length: quantidade }, (_, i) => ({ x: inicio + i * (largura + vao), y, largura, altura }));
 }
 
-/** Sem moldura: as fotos coladas, de ponta a ponta na largura e centradas na altura. */
-function coladas(quantidade: number, altura: number): Retangulo[] {
+/** Sem moldura: as fotos coladas, de ponta a ponta na largura e centradas na altura livre. */
+function coladas(quantidade: number, topo: number, alturaLivre: number): Retangulo[] {
   const largura = Math.floor(LARGURA_DA_ARTE / quantidade);
-  const daFoto = Math.min(altura, Math.floor(largura * ALTURA_SEM_MOLDURA));
-  return Array.from({ length: quantidade }, (_, i) => ({ x: i * largura, y: Math.floor((altura - daFoto) / 2), largura, altura: daFoto }));
-}
-
-/** No meio, sobre a emenda; com número ímpar de fotos o meio é o corpo da foto central, e ela vai para o pé. */
-function logoSobreAsFotos([foto, ...outras]: readonly Retangulo[]): Retangulo {
-  const { largura, altura } = LOGO_SEM_MOLDURA;
-  const noMeio = outras.length % 2 === 1;
-  return {
-    x: (LARGURA_DA_ARTE - largura) / 2,
-    y: noMeio ? foto.y + Math.floor((foto.altura - altura) / 2) : foto.y + foto.altura - MARGEM - altura,
-    largura, altura,
-  };
+  const altura = Math.min(alturaLivre, Math.floor(largura * ALTURA_SEM_MOLDURA));
+  return Array.from({ length: quantidade }, (_, i) => ({ x: i * largura, y: topo + Math.floor((alturaLivre - altura) / 2), largura, altura }));
 }
 
 const elementosDasFotos = (lugares: readonly Retangulo[], raio: number): ElementoDaArte[] =>
@@ -363,19 +350,22 @@ export function arteDaComparacao(formato: FormatoDaArte, quantidade: number, o: 
   const altura = ALTURAS[formato];
   const temLogo = o.comMarca && o.logoLargura > 0 && o.logoAltura > 0;
   const m = COM_MOLDURA[formato];
+  // O fundo acompanha as fotos: a primeira, desfocada, atrás de tudo, em vez de uma faixa lisa.
+  const desfoque: ElementoDaArte = { tipo: 'desfoque', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, indice: 0 };
   if (!o.moldura) {
-    const lugares = coladas(quantidade, altura);
+    // A faixa da logo é a mesma de quando há moldura; no Stories, as fotos também saem de baixo do que o Instagram cobre.
+    const livreEmCima = temLogo && formato === 'STORIES' ? RESERVA_DO_STORIES : 0;
+    const lugares = coladas(quantidade, livreEmCima, altura - livreEmCima - (temLogo ? m.base[0] : 0));
     const elementos = [...elementosDasFotos(lugares, 0), ...etiquetas(lugares, o.antes, { fundo: PRETO, texto: BRANCO })];
-    // No Stories sobra em cima e embaixo: em vez do fundo liso, a primeira foto desfocada.
-    if (formato === 'STORIES') elementos.unshift({ tipo: 'desfoque', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura }, indice: 0 });
-    if (temLogo) elementos.push({ tipo: 'logo', lugar: logoSobreAsFotos(lugares) });
+    if (lugares[0].altura < altura) elementos.unshift(desfoque);
+    if (temLogo) elementos.push({ tipo: 'logo', lugar: m.marca });
     return { largura: LARGURA_DA_ARTE, altura, fundo: QUASE_PRETO, elementos };
   }
   const cores = coresDaMoldura(o.moldura, o.corDaMarca);
   const topo = m.topo[o.titulo === null ? 1 : 0];
   const base = m.base[o.comMarca ? 0 : 1];
   const lugares = encaixar(quantidade, { x: MARGEM, y: topo, largura: LARGURA_DA_ARTE - 2 * MARGEM, altura: altura - topo - base }, VAO, o.proporcao);
-  const elementos: ElementoDaArte[] = [];
+  const elementos: ElementoDaArte[] = o.moldura === 'ESCURA' && formato === 'STORIES' ? [desfoque] : [];
   // Filete no alto: a cor da consultoria aparece também na moldura neutra.
   if (o.moldura !== 'MARCA') elementos.push({ tipo: 'forma', lugar: { x: 0, y: 0, largura: LARGURA_DA_ARTE, altura: 14 }, cor: o.corDaMarca, raio: 0 });
   if (o.titulo !== null) {

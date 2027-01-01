@@ -318,8 +318,9 @@ describe('notas para ver como bloco do painel', () => {
     expect(blocosParaEditar(ctxNotas(), PAINEL_DO_INICIO_PADRAO).at(-2)).toMatchObject({
       id: 'notas', titulo: 'Notas para ver', descricao: 'Notas dos alunos nos exercícios que você ainda não abriu.', ligado: true, posicao: 11, total: 12, tamanho: 2,
     });
-    expect(consultasDoBloco('notas', ctxNotas(), opcoes({ meus: true }))).toEqual([{ fonte: 'notas', meus: true }]);
-    expect(chaveDaConsulta({ fonte: 'notas', meus: false })).toBe('notas:todos');
+    expect(consultasDoBloco('notas', ctxNotas(), opcoes({ meus: true }))).toEqual([{ fonte: 'notas', meus: true, dias: 14 }]);
+    expect(consultasDoBloco('notas', ctxNotas(), opcoes({ diasDasNotas: 7 }))).toEqual([{ fonte: 'notas', meus: false, dias: 7 }]);
+    expect(chaveDaConsulta({ fonte: 'notas', meus: false, dias: 14 })).toBe('notas:todos:14');
   });
 
   it('o bloco é só a faixa (14 dias e Todos/Meus, sem ícone de abrir) com a situação da consulta; a lista é o corpo da tela', () => {
@@ -329,7 +330,10 @@ describe('notas para ver como bloco do painel', () => {
       cartoes: [], grafico: null, carregando: false, falhou: false, desativado: false,
     });
     expect(b({ notas: fontePronta({ avisos: [], totalParaVer: 0 }) }, { meus: true })).toMatchObject({ escopo: 'Só os meus alunos', meus: true });
-    expect(b({ notas: fontePronta({ avisos: [], totalParaVer: 0 }) })!.rotuloDoFiltro).toBe('Filtro de Notas para ver: mostrando todos os alunos. Mostrar só os meus');
+    expect(b({ notas: fontePronta({ avisos: [], totalParaVer: 0 }) })).toMatchObject({ rotuloDoFiltro: 'Filtrar as notas: todos os alunos, últimos 14 dias', filtrosAtivos: 0 });
+    // O funil conta o "Só os meus" e o período diferente do padrão.
+    expect(b({ notas: fontePronta({ avisos: [], totalParaVer: 0 }) }, { meus: true, diasDasNotas: 1 }))
+      .toMatchObject({ periodo: 'Últimas 24 horas', rotuloDoFiltro: 'Filtrar as notas: só os meus alunos, últimas 24 horas', filtrosAtivos: 2 });
     expect(b({})).toMatchObject({ carregando: true, falhou: false });
     expect(b({ notas: FONTE_FALHOU })).toMatchObject({ carregando: false, falhou: true });
     expect(b({ notas: FONTE_DESLIGADA })).toMatchObject({ carregando: false, falhou: false, desativado: true });
@@ -667,11 +671,10 @@ describe('Pastas', () => {
 });
 
 describe('Agenda', () => {
-  it('nas vagas, só as contagens do resumo: as mesmas consultas de Atualizações e Financeiro, e só o que a pessoa pode ver', () => {
+  it('nas vagas, só as contagens do resumo: a mesma consulta do Financeiro, e só o que a pessoa pode ver', () => {
     const chaves = (id: BlocoDoPainelId, ctx = ctxCom()) => consultasDoBloco(id, ctx, opcoes()).map(chaveDaConsulta);
-    expect(chaves('agenda')).toEqual([chaves('atualizacoes')[0], chaves('financeiro')[0]]);
-    expect(consultasDoBloco('agenda', ctxCom(TODAS.filter((c) => c !== 'FINANCEIRO_LER')), opcoes()).map((c) => c.fonte)).toEqual(['painel']);
-    expect(consultasDoBloco('agenda', ctxCom(TODAS.filter((c) => c !== 'ATUALIZACAO_LER')), opcoes()).map((c) => c.fonte)).toEqual(['financeiro']);
+    expect(chaves('agenda')).toEqual([chaves('financeiro')[0]]);
+    expect(consultasDoBloco('agenda', ctxCom(TODAS.filter((c) => c !== 'FINANCEIRO_LER')), opcoes())).toEqual([]);
     expect(consultasDoBloco('agenda', ctxCom(['AGENDA_LER']), opcoes())).toEqual([]);
   });
 

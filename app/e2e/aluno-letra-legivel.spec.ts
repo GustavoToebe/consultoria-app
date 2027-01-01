@@ -54,6 +54,8 @@ async function abrirDieta(page: Page) {
   });
   await page.goto('/aluno/dieta');
   await expect(page.getByText('Arroz fictício', { exact: true })).toBeVisible();
+  // A fileira de dias rola até hoje depois de medir os chips: antes disso os últimos ainda estão além da borda.
+  await expect(page.getByRole('radio', { name: /19\/10, hoje/ })).toBeInViewport({ ratio: 1 });
   return api;
 }
 
@@ -91,7 +93,13 @@ const MOBILIDADE: VersaoDetalhe<ConteudoMobilidadeApi> = {
 async function legivel(page: Page, alvo: Locator) {
   await expect(alvo).toBeVisible();
   const corDoTexto = await page.getByRole('heading').first().evaluate((el) => getComputedStyle(el).color);
-  const { cor, tamanho } = await alvo.evaluate((el) => ({ cor: getComputedStyle(el).color, tamanho: parseFloat(getComputedStyle(el).fontSize) }));
+  // A tela remonta o texto ao medir a largura: o nó que saiu da página não tem estilo (`fontSize` vazio).
+  let estilo = null as { cor: string; tamanho: number } | null;
+  await expect.poll(async () => {
+    estilo = await alvo.evaluate((el) => (el.isConnected ? { cor: getComputedStyle(el).color, tamanho: parseFloat(getComputedStyle(el).fontSize) } : null));
+    return estilo !== null;
+  }).toBe(true);
+  const { cor, tamanho } = estilo!;
   expect(tamanho).toBeGreaterThanOrEqual(15);
   expect(cor).toBe(corDoTexto);
 }

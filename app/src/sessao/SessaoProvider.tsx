@@ -42,6 +42,7 @@ import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../trein
 import { recebePushDaEquipe } from '../treinador/push/regraDoPushDoTreinador';
 import { apagarTodasAsMidiasLocais, conciliarMidiasLocais } from '../offline/arquivoDeMidia';
 import { apagarArquivosDoAluno, limparDadosDoAluno } from '../offline/limparDadosDoAluno';
+import { apagarRascunhosDeTentativa, reabilitarRascunhos } from '../offline/rascunhosDeTentativa';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
@@ -54,6 +55,7 @@ import {
   registrarAutorizacaoOnlineDesktop,
   verificarDesbloqueioOfflineDesktop,
 } from '../offline/repositorioDesktop';
+import { apagarCopiaDoInicio, conciliarCopiaDoInicio } from '../offline/copiaDoInicio';
 import { ehDesktop } from '../plataforma/ambiente';
 import {
   invocarComandoDesktop,
@@ -296,6 +298,8 @@ async function abrirBancoDesktopParaPerfil(
     // Falha ao abrir o banco local não impede a interface de exibir o estado da sessão.
     if ((erro as { codigo?: string } | null)?.codigo === 'BANCO_MAIS_NOVO') avisarBancoMaisNovo(true);
   }
+  // Antes de a tela montar: a cópia do Início feita com outro acesso não aparece.
+  await conciliarCopiaDoInicio(alvo).catch(() => undefined);
 }
 
 function contaDoBanco(perfil: Perfil | null): ContaDoBancoDesktop | null {
@@ -382,6 +386,21 @@ async function encerrarBancoDesktop(conta: ContaDoBancoDesktop | null, apagar: b
     return;
   }
   await fecharBancoContaDesktop(false).catch(() => undefined);
+}
+
+/**
+ * Sessão recusada ao abrir o app: o banco da conta fica guardado (fechado), mas a cópia do Início sai. Abre só para isso,
+ * sem o resto de `abrirBancoDesktopParaPerfil`, que desfaria o prazo do que o "Sair" guardou.
+ */
+async function apagarCopiaDoInicioDaConta(conta: ContaDoBancoDesktop, fechar = true): Promise<void> {
+  try {
+    await abrirBancoContaDesktop({ ambiente: await resolverAmbienteDesktop(), ...conta, computadorCompartilhado: false });
+    await apagarCopiaDoInicio();
+  } catch {
+    // Sem abrir, a cópia continua cifrada no banco da própria conta.
+  } finally {
+    if (fechar) await fecharBancoContaDesktop(false).catch(() => undefined);
+  }
 }
 
 /** Grava o perfil para abrir offline; a sessão de suporte da Central nunca fica no aparelho (sem renovação, morre ao recarregar). */
@@ -481,7 +500,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     setPrazoTeste(ancorarPrazoTeste(eu.prazoTeste));
     const novo=perfilAtualizado(agora,perfilDoEu(eu));
     if(!novo) return;
-    perfilAtual.current=novo;setPerfil(novo);
+    perfilAtual.current=novo;
+    // Sem `await`: um encerramento no meio não pode ser desfeito pelo `setPerfil`.
+    void conciliarCopiaDoInicio(novo).catch(() => undefined);
+    setPerfil(novo);
     await salvarPerfil(novo);
   },[]);
   // Busca automática: app de volta à tela ou internet de volta, no máximo uma a cada 5 min (efeito mais abaixo).
@@ -496,6 +518,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       cacheImagensDesktop.limparTudo();
     }
     const novo: Perfil = perfilDoEu(eu);
+    // Outra conta entrando por cima: a cópia do Início da anterior sai enquanto o banco dela ainda é o aberto.
+    const anterior = contaDoBanco(perfilAtual.current);
+    const proxima = contaDoBanco(novo);
+    if (anterior && (anterior.usuarioId !== proxima?.usuarioId || anterior.consultoriaId !== proxima.consultoriaId)) {
+      await apagarCopiaDoInicio().catch(() => undefined);
+    }
     setPrazoTeste(ancorarPrazoTeste(eu.prazoTeste));
     perfilAtual.current=novo;
     recarga().marcar();
@@ -557,6 +585,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           },
           limpezas: guardar ? [...limpezas.current].filter((limpeza) => !limpezasDoAluno.current.has(limpeza)) : limpezas.current,
         });
+        // As limpezas do aluno não rodam ao guardar o banco, mas o rascunho do campeonato sai em toda saída da conta.
+        if (guardar && papel === 'ALUNO' && usuarioId) await apagarRascunhosDeTentativa(usuarioId).catch(() => undefined);
         // Computador compartilhado: foto e vídeo do treino não sobram no disco, qualquer que seja o motivo.
         if (compartilhado && papel === 'ALUNO' && usuarioId) await apagarTodasAsMidiasLocais(usuarioId).catch(() => undefined);
         if (alunoSemProvedor && usuarioId && !guardar) await limparDadosDoAluno(usuarioId, retirado || efetivo === 'excluida' ? 'excluida' : 'recusada').catch(() => undefined);
@@ -571,6 +601,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           if (sobrou) await marcarBancoRetido(conta, sobrou.desde);
           else apagar = true;
         }
+        // Banco que fica (sessão recusada, "Sair" com fila): a cópia do Início não fica com ele.
+        if (!apagar) await apagarCopiaDoInicio().catch(() => undefined);
         await encerrarBancoDesktop(conta, apagar);
         // Mesmo se apagar falhar, a pessoa sai: manter a tela aberta com a sessão morta é pior.
         limparLogosEmMemoria();
@@ -634,10 +666,14 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           const retirado = fimDefinitivoDaSessao() === 'retirado';
           // Antes de o perfil salvo sair: é dele que vem a conta.
           if (retirado) await encerrarBancoDesktop(contaDoBanco(anterior), true);
-          await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
           const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
           const guardar = ehDesktop() && !retirado && !compartilhado;
+          const contaAnterior = contaDoBanco(anterior);
+          if (guardar && contaAnterior && dono?.papel === 'TREINADOR') await apagarCopiaDoInicioDaConta(contaAnterior);
+          // Só depois da cópia: com o app fechado no meio, a próxima abertura ainda sabe de que conta apagar.
+          await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
           if (compartilhado && dono?.papel === 'ALUNO') await apagarTodasAsMidiasLocais(dono.id).catch(() => undefined);
+          if (dono?.papel === 'ALUNO' && guardar) await apagarRascunhosDeTentativa(dono.id).catch(() => undefined);
           if (dono?.papel === 'ALUNO' && !guardar) await limparDadosDoAluno(dono.id, retirado ? 'excluida' : 'recusada').catch(() => undefined);
           else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
           if (ehDesktop() && salvo) cacheImagensDesktop.limparTudo();
@@ -657,6 +693,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
             }));
             if (!ativo) return;
             if (!resultadoDesbloqueio.permitido) {
+              await apagarCopiaDoInicio().catch(() => undefined);
               await fecharBancoContaDesktop(false).catch(() => undefined);
               definirUsuarioDaSessao(null);
               perfilAtual.current = null;
@@ -671,6 +708,15 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           setOffline(true);
           setSituacao('autenticado');
         } else {
+          // A renovação deu certo e o `/eu` falhou: no Entrar pode vir outra conta, e o Rust só abre o banco desta enquanto a
+          // sessão é dela.
+          const anterior = perfilComDono(salvo);
+          const conta = contaDoBanco(anterior);
+          if (ehDesktop() && conta && anterior?.usuario.papel === 'TREINADOR' && !(await lerComputadorCompartilhadoDesktop())) {
+            // Sem fechar: o banco é um só para todas as janelas, e outra pode estar escrevendo nele com esta sessão.
+            await apagarCopiaDoInicioDaConta(conta, false);
+            if (!ativo) return;
+          }
           setSituacao('anonimo');
         }
       }
@@ -1022,12 +1068,17 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // "Sair e apagar deste aparelho": apaga com a sessão ainda aberta. Falhou, lança, e a pessoa não sai achando que apagou.
         const apagar = opcoes?.apagar === true && alvo.papel === 'ALUNO' && !!alvo.usuarioId;
         if (apagar) {
-          await apagarArquivosDoAluno(alvo.usuarioId!);
           try {
-            for (const limpar of [...limpezasDoAluno.current]) await limpar(alvo.usuarioId!, 'excluida');
+            await apagarArquivosDoAluno(alvo.usuarioId!);
+            try {
+              for (const limpar of [...limpezasDoAluno.current]) await limpar(alvo.usuarioId!, 'excluida');
+            } catch (erro) {
+              // A pessoa continua na conta: sem isto a próxima foto ficaria só na memória e sumiria calada.
+              await conciliarMidiasLocais(alvo.usuarioId!, async () => []).catch(() => undefined);
+              throw erro;
+            }
           } catch (erro) {
-            // A pessoa continua na conta: sem isto a próxima foto ficaria só na memória e sumiria calada.
-            await conciliarMidiasLocais(alvo.usuarioId!, async () => []).catch(() => undefined);
+            reabilitarRascunhos(alvo.usuarioId!);
             throw erro;
           }
         }

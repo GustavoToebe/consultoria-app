@@ -24,14 +24,20 @@
     return estado.fase === 'baixando' ? 'baixando' : 'procurando';
   }
 
+  // Os mesmos 5 carregamentos do navegador, sem repetir o da abertura anterior. Chave própria: a principal sorteia o dela a
+  // cada abertura e apagaria a lembrança do que a janelinha mostrou.
+  document.documentElement.dataset.carregamento = String(
+    window.__abertura ? window.__abertura.sortear('treinos:carregamento:janelinha') : 0
+  );
+
   function mostrar(estado) {
     let passo = passoDe(estado);
     document.documentElement.dataset.passo = passo;
     let total = passo === 'baixando' && estado.progresso && estado.progresso.total;
     let porcento = total ? Math.min(100, Math.floor((estado.progresso.baixado / total) * 100)) : 0;
-    // Sem o tamanho do arquivo não há porcentagem honesta: as anilhas seguem.
+    // Sem o tamanho do arquivo não há porcentagem honesta: o carregamento segue.
     el('progresso').hidden = !total;
-    el('anilhas').toggleAttribute('hidden', !!total);
+    el('carga').hidden = !!total;
     el('progresso').setAttribute('aria-valuenow', String(porcento));
     el('barra').style.width = porcento + '%';
     escrever('situacao', {
@@ -53,6 +59,12 @@
   }
 
   if (!tauri) return;
+  // Dois quadros: a página já está na tela e a capa nativa que a cobre (desktop/src-tauri/src/capa.rs) pode sair.
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      tauri.invoke('inicio_primeiro_desenho').catch(function () {});
+    });
+  });
   el('abrir').addEventListener('click', function () {
     tauri.invoke('inicio_abrir_agora').catch(function () {});
   });

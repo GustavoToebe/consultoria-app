@@ -774,7 +774,7 @@ const mesAntes = (mes: string) => { const [ano, m] = mes.split('-').map(Number);
 export function resultadoFalso(estado: EstadoFinanceiro, p: PedidoFalso): ResultadoDoFinanceiro | null {
   const mes = p.busca.get('mes') ?? '2026-10';
   if (mes > '2026-10') return null;
-  const antes = mesAntes(mes);
+  const antes = p.busca.get('comparar') ?? mesAntes(mes);
   const periodo = { de: `${mes}-01`, ate: mes === '2026-10' ? '2026-10-19' : fimDoMes(mes) };
   const periodoAnterior = { de: `${antes}-01`, ate: fimDoMes(antes) };
   const itens = (de: string, ate: string) => extratoFalso(estado, { ...p, busca: new URLSearchParams({ de, ate }) }).itens.filter((i) => i.tipo)

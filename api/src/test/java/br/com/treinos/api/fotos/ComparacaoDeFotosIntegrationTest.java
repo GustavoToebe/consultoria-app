@@ -33,6 +33,9 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -330,14 +333,14 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> comMoldura = new LinkedHashMap<>(corpo(par, "STORIES", List.of(ajuste(quadros, 1, 0.5, 0.5, 90))));
         comMoldura.put("moldura", "ESCURA");
         BufferedImage inteira = ImageIO.read(new ByteArrayInputStream(postarCorpo(comMoldura, 200).getResponse().getContentAsByteArray()));
-        assertThat(cor(inteira, 287, 700)).isEqualTo("preto"); // o fundo #111111
+        // Na Escura do Stories, acima das fotos também é a primeira desfocada: nem o #111111 liso, nem a cor cheia.
+        assertThat(maisClaro(inteira, 287, 600)).isBetween(40, 125);
         assertThat(cor(inteira, 163, 877)).isEqualTo("azul");
         assertThat(cor(inteira, 410, 877)).isEqualTo("vermelho");
         // Sem moldura, no Stories: acima das fotos coladas, a primeira foto desfocada e escurecida (nem lisa, nem na cor cheia).
         BufferedImage colada = ImageIO.read(new ByteArrayInputStream(postarCorpo(corpo(
                 List.<Map<String, Object>>of(Map.of("fotoIds", List.of(quadros, azul))), "STORIES", List.of()), 200).getResponse().getContentAsByteArray()));
-        Color acima = new Color(colada.getRGB(268, 100));
-        assertThat(Math.max(acima.getRed(), Math.max(acima.getGreen(), acima.getBlue()))).isBetween(40, 125);
+        assertThat(maisClaro(colada, 268, 100)).isBetween(40, 125);
 
         List<Map<String, Object>> deFora = List.of(Map.of("fotoIds", List.of(quadros, azul), "fotoInteira", UUID.randomUUID()));
         assertThat(campoRecusado(postarComAjustes(deFora, "STORIES", List.of(), 422))).isEqualTo("imagens[0].fotoInteira");
@@ -449,10 +452,48 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         criar(invertido, "QUADRADO", "MARCA", "10 dias de evolução", 409);
     }
 
+    /**
+     * O arquivo gerado é o de {@code paridade-comparacao/}, que o e2e {@code comparacao-de-fotos.spec.ts} compara com a prévia do mesmo
+     * pedido: assim a imagem baixada é a da prévia. Mudou o desenho de propósito: rode com {@code COMPARACAO_GRAVAR=1}, olhe as
+     * imagens e confira o e2e.
+     */
+    @Test
+    void oArquivoEODaPrevia() throws Exception {
+        AnamneseEnviada anamnese = anamneseComFoto(deParidade("antes.jpg"));
+        banco.update("update anamnese set enviada_em = now() - interval '40 days' where id = ?::uuid", anamnese.id());
+        UUID depois = subir(deParidade("depois.jpg"));
+        enviar(Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6, "fotos", List.of(depois.toString())), 200);
+        api.put("/aluno/uso-de-imagem", loginAluno, Map.of("autorizado", true), 200);
+        banco.update("update consultoria set nome = 'Equipe Teste', cor_primaria = '#B91C1C' where id = (select consultoria_id from aluno where id = ?::uuid)", aluno);
+        enviarLogo(deParidade("logo.png"), false);
+
+        for (JsonNode caso : json.readTree(deParidade("casos.json"))) {
+            String nome = caso.path("nome").asString();
+            String pedido = json.writeValueAsString(caso.path("pedido"))
+                    .replace("\"antes\"", "\"" + anamnese.foto() + "\"").replace("\"depois\"", "\"" + depois + "\"");
+            byte[] gerada = mvc.perform(post("/alunos/" + aluno + "/fotos/comparacao")
+                            .contentType(MediaType.APPLICATION_JSON).content(pedido).header("X-Treinos-Cliente", "nativo")
+                            .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            if (System.getenv("COMPARACAO_GRAVAR") != null) {
+                Files.write(Path.of("src/test/resources/paridade-comparacao", nome + ".jpg"), gerada);
+                continue;
+            }
+            assertThat(diferencaMedia(ImageIO.read(new ByteArrayInputStream(gerada)),
+                    ImageIO.read(new ByteArrayInputStream(deParidade(nome + ".jpg"))))).as(nome).isLessThan(1);
+        }
+    }
+
+    private byte[] deParidade(String arquivo) throws Exception {
+        try (InputStream in = getClass().getResourceAsStream("/paridade-comparacao/" + arquivo)) {
+            return in.readAllBytes();
+        }
+    }
+
     @Test
     void fundoEscuroUsaALogoParaFundoEscuro() throws Exception {
         List<UUID> ids = List.of(autorizarEEnviarFotos(2));
-        // Só a de fundo escuro: sem moldura ela vale também, por cima das fotos.
+        // Só a de fundo escuro: sem moldura ela vale também.
         enviarLogo(Color.GREEN, true);
         assertThat(corDaLogo(ids, null)).isEqualTo("verde");
         enviarLogo(Color.RED, false);
@@ -461,7 +502,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(corDaLogo(ids, "CLARA")).isEqualTo("vermelho");
     }
 
-    /** A cor no centro do lugar da logo, no Stories: no meio das fotos sem moldura, embaixo delas com moldura. */
+    /** A cor no centro do lugar da logo, no Stories: embaixo das fotos, com e sem moldura. */
     private String corDaLogo(List<UUID> ids, String moldura) throws Exception {
         Map<String, Object> corpo = new LinkedHashMap<>(Map.of("formato", "STORIES", "comLogo", true,
                 "imagens", List.of(Map.of("fotoIds", ids))));
@@ -474,7 +515,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
                         .header("X-Treinos-Cliente", "nativo")
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-        return cor(ImageIO.read(new ByteArrayInputStream(bytes)), 540, moldura == null ? 960 : 1627);
+        return cor(ImageIO.read(new ByteArrayInputStream(bytes)), 540, 1627);
     }
 
     private MvcResult criar(List<UUID> ids, String formato, String moldura, String titulo, int esperado) throws Exception {
@@ -544,6 +585,11 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         assertThat(erro.path("codigo").asString()).isEqualTo("AJUSTE_INVALIDO");
         assertThat(erro.path("fieldErrors")).hasSize(1);
         return erro.path("fieldErrors").get(0).path("field").asString();
+    }
+
+    private static int maisClaro(BufferedImage imagem, int x, int y) {
+        Color c = new Color(imagem.getRGB(x, y));
+        return Math.max(c.getRed(), Math.max(c.getGreen(), c.getBlue()));
     }
 
     /** Cor dominante do pixel, com a mesma folga dos outros testes (JPEG mexe um pouco nas cores). */
@@ -769,8 +815,12 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         g.dispose();
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
         ImageIO.write(png, "png", saida);
+        enviarLogo(saida.toByteArray(), escura);
+    }
+
+    private void enviarLogo(byte[] png, boolean escura) throws Exception {
         mvc.perform(multipart(HttpMethod.PUT, "/consultoria/marca/logo")
-                        .file(new MockMultipartFile("arquivo", "logo.png", "image/png", saida.toByteArray()))
+                        .file(new MockMultipartFile("arquivo", "logo.png", "image/png", png))
                         .param("escura", String.valueOf(escura))
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador)))
                 .andExpect(status().isOk());
@@ -809,6 +859,10 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AnamneseEnviada anamneseComFoto() throws Exception {
+        return anamneseComFoto(FotosDeTeste.jpeg(Color.CYAN));
+    }
+
+    private AnamneseEnviada anamneseComFoto(byte[] primeira) throws Exception {
         JsonNode q = api.post("/questionarios", treinador, Map.of("nome", "Com fotos", "origem", "VAZIO", "finalidade", "ANAMNESE"), 200);
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("nome", "Com fotos");
@@ -820,7 +874,7 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
                 Map.of("versao", salvo.path("versao").asLong(), "confirmarAvisos", true), 200);
         JsonNode a = api.post("/alunos/" + aluno + "/anamneses", treinador, Map.of("questionarioId", publicado.path("id").asString()), 200).path("anamnese");
         MvcResult r = mvc.perform(multipart("/aluno/fotos")
-                        .file(new MockMultipartFile("arquivo", "q.jpg", "image/jpeg", FotosDeTeste.jpeg(Color.CYAN)))
+                        .file(new MockMultipartFile("arquivo", "q.jpg", "image/jpeg", primeira))
                         .param("anamneseId", a.path("id").asString())
                         .header("X-Treinos-Cliente", "nativo")
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(loginAluno)))

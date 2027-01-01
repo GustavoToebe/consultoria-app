@@ -1680,6 +1680,7 @@ pub async fn sessao_requisicao_api(
     estado: State<'_, EstadoSessao>,
     entrada: EntradaRequisicaoApi,
 ) -> Result<RespostaApiDesktop, ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
     let (resposta, evento) = estado.executar_requisicao(entrada).await?;
     emitir_evento_sessao(&app, evento);
     Ok(resposta)
@@ -1691,6 +1692,7 @@ pub async fn sessao_renovar(
     estado: State<'_, EstadoSessao>,
     usuario_esperado: Option<String>,
 ) -> Result<RespostaRenovacaoDesktop, ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
     let (resposta, evento) = estado
         .renovar_sessao_comando(usuario_esperado.as_deref())
         .await?;

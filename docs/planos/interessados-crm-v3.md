@@ -14,7 +14,7 @@ Pedido do Saraiva e da equipe dele (28/12). Continua o [v2](interessados-crm-v2-
 | 3 | Fora do escopo | Sem WhatsApp automático, sem nota automática de interessado, nada muda de etapa, reabre ou aceita sozinho | Pedido |
 | 4 | Onde ficam as respostas na ficha | Última linha do cartão Objetivo e observações (já exige `ALUNO_SENSIVEL_LER`); some no 404 | Claude, 29/12 |
 | 5 | Nome da caixa do Kanban | "Mostrar aceitas e encerradas": ela mostra as três, e "Encerrados" na faixa não inclui aceitas | Claude, 29/12 |
-| 6 | Preenchimento de quem já respondeu | Sem botão (o pedido não pede): `POST /alunos/profissoes/preencher`, uma vez por consultoria, por quem tem as quatro permissões | Claude, 29/12 |
+| 6 | Preenchimento de quem já respondeu | Menu ⋯ de Interessados, "Preencher profissão de quem já respondeu" (`POST /alunos/profissoes/preencher`), só para quem tem as quatro permissões; pode repetir, só preenche o vazio | Claude, 01/01 (item 16 do plano único) |
 | 7 | Sugestões em Meus dados do aluno | Não há: a lista das profissões usadas é da equipe; o aluno digita livre | Claude, 29/12 |
 | 8 | Onde aparece "Como foi?" | No alto da própria inscrição, aberta logo depois do WhatsApp; "Depois" fecha e não volta a perguntar | Claude, 29/12 |
 | 9 | "Não respondeu" com retorno vencido ou de hoje | A nova data vai no mesmo retorno; marcar um segundo deixaria o primeiro atrasado para sempre | Claude, 29/12 |
