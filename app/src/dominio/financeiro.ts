@@ -13,6 +13,7 @@ import type {
   MesDoPainel,
   Painel,
   PeriodoDoPlano,
+  PorPlano,
   PlanoDoAluno,
   PlanoResponse,
   ProvedorDaConferencia,
@@ -891,6 +892,20 @@ export function liquidoParaTela(l: Liquido | null | undefined): { valor: string;
   const n = l.cobrancasSemLiquido;
   const fora = n > 0 ? `${contagemParaTela(n)} ${n === 1 ? 'cobrança' : 'cobranças'} sem líquido informado.` : '';
   return { valor: centavosParaTela(l.liquidoCentavos), detalhe: [fora, l.motivo].filter(Boolean).join(' ') };
+}
+
+// ---- Recebido por plano ----
+
+/** Chave da linha "Avulsas e acordos" (a única sem plano) na tabela "Por plano". */
+export const chaveDoPlano = (p: PorPlano): string => p.planoId ?? 'avulsas-e-acordos';
+
+/** Total das linhas e, quando bate com o cartão "Recebido", a confirmação; sem linhas, nulo. */
+export function resumoDoPorPlano(linhas: readonly PorPlano[], recebidoCentavos: number | null | undefined): string | null {
+  if (linhas.length === 0) return null;
+  const valor = linhas.reduce((t, l) => t + l.valorCentavos, 0);
+  const n = linhas.reduce((t, l) => t + l.cobrancas, 0);
+  const base = `Total: ${centavosParaTela(valor)} em ${contagemParaTela(n)} ${n === 1 ? 'cobrança' : 'cobranças'}`;
+  return recebidoCentavos === valor ? `${base}, igual ao Recebido.` : `${base}.`;
 }
 
 // ---- Gráfico mês a mês ----
