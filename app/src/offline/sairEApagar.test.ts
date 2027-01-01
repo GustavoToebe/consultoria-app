@@ -2,6 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { emMemoria } from './armazenamento';
+import { apagarDoDeposito } from './depositoDeRascunhos';
 import { fabricaNode } from './bancoNode.apoioTeste';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
 import { RepositorioChaveValor, type DadosRegistro } from './repositorioLocal';
@@ -18,6 +19,7 @@ jest.mock('../aluno/atualizacao/fotos/fotosLocais', () => ({ apagarTodasAsFotosL
 jest.mock('../aluno/atualizacao/fotos/configuracaoSalva', () => ({ esquecerConfiguracaoDeFotos: jest.fn(async () => undefined) }));
 jest.mock('./arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn(async () => undefined) }));
 jest.mock('./abrirRepositorio', () => ({ abrirRepositorio: jest.fn() }));
+jest.mock('./depositoDeRascunhos', () => ({ gravarNoDeposito: jest.fn(), apagarDoDeposito: jest.fn(async () => undefined), lerDoDeposito: jest.fn(async () => []) }));
 
 const serie: DadosRegistro = {
   planoVersaoId: 'v1', sessaoUid: 's1', exercicioUid: 'e1', serieUid: 'serie', exercicioId: 'x1', trabalho: false,
@@ -82,4 +84,14 @@ it('SQLite que não esvazia: rejeita (não diz que apagou)', async () => {
   await comDados(repositorio);
   preso = true;
   await expect(repositorio.apagarTudo()).rejects.toThrow('preso');
+});
+
+it('rascunho do campeonato que não sai: a conta excluída rejeita (o resto sai mesmo assim); no "Sair" segue', async () => {
+  const repositorio = new RepositorioChaveValor(emMemoria(), 'aluno-a', () => 'id');
+  await repositorio.registrar(serie);
+  jest.mocked(apagarDoDeposito).mockRejectedValueOnce(new Error('preso'));
+  await expect(limparDadosDoAluno('aluno-a', 'excluida', repositorio)).rejects.toThrow('preso');
+  expect(await repositorio.listar()).toEqual([]);
+  jest.mocked(apagarDoDeposito).mockRejectedValueOnce(new Error('preso'));
+  await expect(limparDadosDoAluno('aluno-a', 'sair', new RepositorioChaveValor(emMemoria(), 'aluno-a', () => 'id'))).resolves.toBeUndefined();
 });

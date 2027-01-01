@@ -23,6 +23,7 @@ import type { RegraDoAnexo } from './exames';
 import { LIMITES, rotuloDaForma, validarValor } from './financeiro';
 import { centavosDaTela, centavosParaTela, inteiroComMilhar, plural, SEM_DADO, somarDias } from './formatos';
 import { somarMeses } from './saidaDoPlano';
+import { mesVizinho } from './seletorDeMes';
 
 /** Regras puras das contas e categorias de Movimentações; o servidor confere tudo de novo. */
 
@@ -395,9 +396,20 @@ export const nomeDoMesDoResultado = (mes: string): string => nomeDoMes(Number(me
 /** "setembro de 2026". */
 export const mesDoResultadoPorExtenso = (mes: string): string => `${nomeDoMesDoResultado(mes)} de ${mes.slice(0, 4)}`;
 
+/** Como a frase chama o mês da comparação: com o ano quando ele é de outro ano e não é o mês anterior. */
+export function nomeDoMesComparado(mes: string, comparado: string): string {
+  const nome = nomeDoMesDoResultado(comparado);
+  const dispensaAno = comparado.slice(0, 4) === mes.slice(0, 4) || comparado.slice(0, 7) === mesVizinho(mes.slice(0, 7), -1);
+  return dispensaAno ? nome : `${nome} de ${comparado.slice(0, 4)}`;
+}
+
+/** As opções de "Comparar com": os 12 meses antes do escolhido; o valor é quantos meses atrás. */
+export const opcoesDeComparacao = (mes: string): { valor: number; rotulo: string }[] =>
+  Array.from({ length: 12 }, (_, i) => ({ valor: i + 1, rotulo: `Comparar com ${nomeDoMesComparado(mes, mesVizinho(mes, -(i + 1)))}` }));
+
 /** Com o que o mês se compara; no corrente, avisa que ele ainda não acabou e que o anterior é o mês inteiro. */
 export function textoDaComparacao(r: ResultadoDoFinanceiro): string {
-  const anterior = nomeDoMesDoResultado(r.periodoAnterior.de);
+  const anterior = nomeDoMesComparado(r.mes, r.periodoAnterior.de);
   const semAnterior = r.totaisAnteriores === null;
   const base = semAnterior ? `Sem dado de ${anterior} para comparar.` : r.parcial ? `A comparação é com ${anterior} inteiro.` : `Comparado com ${anterior}.`;
   if (!r.parcial) return base;

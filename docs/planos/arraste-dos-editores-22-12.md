@@ -15,11 +15,15 @@ Substitui as decisões 1 e 2 de `arrastar-sessoes-do-treino.md` (chip sem alça 
 
 ## Passos
 - [x] 1. Peça única, os três editores, jest e e2e — commit: —
+- [x] 2. Arrastar entre grupos (branch `arraste-e-rascunho`, 01/01): exercício até a aba de outra sessão (a mesma função do "Mover para
+  outra sessão…") e alimento até outra refeição (`dominio/dieta.moverAlimentoParaRefeicao`, fim da primeira opção, sem recalcular;
+  também no ⋯), com teclado e Desfazer; peça em `ui/ArrasteDaLista` (`fora`, `DestinoDeArraste`) — commit: —
 
 ## Fora do escopo
-- Arrastar entre grupos (exercício para outra sessão, alimento para outra refeição): segundo PR.
+- Arrastar bloco de cardio, item de mobilidade, suplemento ou substituto para outro grupo.
 
 ## O que ficou para trás
-- A tela do aluno, "Ver como o aluno" e o PDF ordenam as sessões pelo dia fixo (`sessoesDaSemana`): reordenar sessões com dias
-  diferentes muda a ordem só no editor. Decisão do Gustavo.
+- Resolvido (pedido de 31/12): na tela do aluno, no "Ver como o aluno" e no PDF, sessão com dia fixo segue a ordem do dia
+  (`sessoesDaSemana`); a ordem do arraste vale para as sem dia. Nada mudou no código.
+- Com um item só na lista não há alça (decisão 1): para outro grupo, vale o ⋯.
 - Gesto no aparelho nativo não conferido.

@@ -1,4 +1,4 @@
-import type { AlunoSemRegistroCompleto } from '../api/semRegistro';
+import type { AlunoSemRegistroCompleto, MotivoSemRegistro } from '../api/semRegistro';
 import { dataEmBrasilia } from './agendaPresencial';
 import type { TamanhoDoBloco } from './painelBlocos';
 import { dataCurta } from './formatos';
@@ -28,7 +28,7 @@ export const vazioDoSemRegistro = (dias: number): string => `Todos os alunos reg
 /** O ⓘ do bloco e da tela: de onde vem o N, quem fica de fora e o aviso automático. */
 export const AJUDA_DO_SEM_REGISTRO = [
   'Os dias vêm da sua escolha "Dias sem registro" (3, 7, 14 ou 30), guardada neste aparelho.',
-  'Entram os alunos ativos com acesso ao app e com treino publicado. Quem nunca registrou conta os dias desde o primeiro treino publicado.',
+  'Entram os alunos ativos com acesso ao app e com treino publicado. Quem nunca registrou conta os dias desde o primeiro treino publicado. A linha diz se o aluno nunca entrou, entrou e não registrou ou parou, e o WhatsApp leva o texto de cada caso.',
   'O "Aviso para quem sumiu" (Configurações) manda um aviso no celular do aluno, uma vez por sumiço; quando ele já saiu, a linha mostra a data.',
 ] as const;
 
@@ -73,6 +73,7 @@ export interface AlunoParaLinha {
   dias?: number;
   ultimaSessao?: string | null;
   telefone?: string | null;
+  motivo?: MotivoSemRegistro;
 }
 
 export interface LinhaDoSemRegistro {
@@ -95,7 +96,16 @@ const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 const diasEntre = (de: string, ate: string): number => Math.round((Date.parse(ate.slice(0, 10)) - Date.parse(de.slice(0, 10))) / 86_400_000);
 
-export function textoDoUltimo(a: Pick<AlunoParaLinha, 'ultimoRegistro' | 'planoDesde' | 'ultimaSessao'>): string {
+export const ROTULOS_DO_MOTIVO: Readonly<Record<MotivoSemRegistro, string>> = {
+  NUNCA_ENTROU: 'Nunca entrou', NAO_REGISTROU: 'Entrou e não registrou', PAROU: 'Parou',
+};
+
+export function textoDoUltimo(a: Pick<AlunoParaLinha, 'ultimoRegistro' | 'planoDesde' | 'ultimaSessao' | 'motivo'>): string {
+  // Histórico trazido de fora: tem treino anotado, mas nunca abriu o app.
+  if (a.motivo === 'NUNCA_ENTROU') {
+    return `Nunca entrou no app${a.ultimoRegistro ? ` · último treino ${dataCurta(a.ultimoRegistro)}` : a.planoDesde ? ` · plano desde ${dataCurta(a.planoDesde)}` : ''}`;
+  }
+  if (a.motivo === 'NAO_REGISTROU') return `Entrou, nunca registrou${a.planoDesde ? ` · plano desde ${dataCurta(a.planoDesde)}` : ''}`;
   if (a.ultimoRegistro) return `Último treino: ${dataCurta(a.ultimoRegistro)}${a.ultimaSessao ? ` · ${a.ultimaSessao}` : ''}`;
   return a.planoDesde ? `Nunca registrou · plano desde ${dataCurta(a.planoDesde)}` : 'Nunca registrou';
 }
@@ -126,9 +136,16 @@ export const MOTIVO_SEM_TELEFONE = 'Sem telefone no cadastro.';
 export const rotuloDoLembrete = (nome: string, comTelefone: boolean): string =>
   comTelefone ? `Lembrar ${nome} no WhatsApp` : `Lembrar ${nome} no WhatsApp (sem telefone no cadastro)`;
 
-/** `wa.me` com o texto do "Aviso para quem sumiu" (o mesmo do push, editável no WhatsApp); `null` sem telefone válido. */
-export function linkDoLembrete(a: Pick<AlunoParaLinha, 'nome' | 'telefone'>, mensagem: string): string | null {
-  return linkDoWhatsAppComTexto(a.telefone, textoDaPrevia(mensagem, { primeiroNome: primeiroNome(a.nome), consultoria: '' }));
+/** O texto de cada motivo; quem parou recebe o do "Aviso para quem sumiu" (`aviso`, o que a consultoria escreveu). */
+export function mensagemDoLembrete(motivo: MotivoSemRegistro | undefined, aviso: string): string {
+  if (motivo === 'NUNCA_ENTROU') return 'Oi, {primeiro_nome}! Seu treino já está no app, mas você ainda não entrou. Quer ajuda para acessar?';
+  if (motivo === 'NAO_REGISTROU') return 'Oi, {primeiro_nome}! Vi que você já entrou no app, mas ainda não registrou nenhum treino. Ficou alguma dúvida?';
+  return aviso;
+}
+
+/** `wa.me` com o texto do motivo (editável no WhatsApp); `null` sem telefone válido. */
+export function linkDoLembrete(a: Pick<AlunoParaLinha, 'nome' | 'telefone' | 'motivo'>, aviso: string): string | null {
+  return linkDoWhatsAppComTexto(a.telefone, textoDaPrevia(mensagemDoLembrete(a.motivo, aviso), { primeiroNome: primeiroNome(a.nome), consultoria: '' }));
 }
 
 // ---- Tela: grupos, filtros, ordem e exportação ----
@@ -174,6 +191,16 @@ export function itensDaTela(itens: readonly AlunoSemRegistroCompleto[], f: Filtr
   return o.ordem === 'nome' ? lista.sort(porNome) : lista.sort((x, y) => y.dias - x.dias || porNome(x, y));
 }
 
+/** Os chips de motivo da tela (vazio = todos). */
+export const doMotivo = <T extends { motivo: MotivoSemRegistro }>(itens: readonly T[], motivo: MotivoSemRegistro | ''): T[] =>
+  (motivo ? itens.filter((a) => a.motivo === motivo) : [...itens]);
+
+/** As opções dos chips, com a contagem de cada motivo sobre a busca e os filtros em uso. */
+export const contagemPorMotivo = (itens: readonly { motivo: MotivoSemRegistro }[]): { valor: MotivoSemRegistro | ''; rotulo: string }[] => [
+  { valor: '', rotulo: `Todos · ${itens.length}` },
+  ...(Object.keys(ROTULOS_DO_MOTIVO) as MotivoSemRegistro[]).map((m) => ({ valor: m, rotulo: `${ROTULOS_DO_MOTIVO[m]} · ${itens.filter((a) => a.motivo === m).length}` })),
+];
+
 /** "Voltaram a registrar": a mesma busca e a mesma ordem (dias = quantos ficou sem registro). */
 export function voltaramDaTela<T extends { nome: string; diasParado: number }>(itens: readonly T[], o: { ordem: OrdemDoSemRegistro; busca: string }): T[] {
   const termo = semAcento(o.busca);
@@ -210,7 +237,7 @@ export function ajudaDaTela(faixas: readonly FaixaDoSemRegistro[]): readonly [st
   return [
     'Registro é qualquer série que o aluno lança no app (carga, repetições ou o ✓) ou um cardio por conta própria. Quem nunca registrou conta desde o primeiro treino publicado.',
     `Faixas de dias sem registro: ${lista}. Entram alunos ativos, com acesso e treino publicado.`,
-    'O aviso automático ("Aviso para quem sumiu", em Configurações) vai ao celular do aluno uma vez por sumiço.',
+    'O aviso automático ("Aviso para quem sumiu", em Configurações) vai ao celular do aluno uma vez por sumiço. No WhatsApp, quem parou leva esse texto; quem nunca entrou ou nunca registrou leva um texto próprio.',
   ];
 }
 
@@ -218,8 +245,8 @@ const celula = (v: string) => (/[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` :
 
 /** CSV (separador `;`, como a exportação do Financeiro) das linhas escolhidas. Sem telefone. */
 export function csvDoSemRegistro(itens: readonly AlunoSemRegistroCompleto[]): string {
-  const cabeca = ['aluno', 'dias_sem_registro', 'ultimo_treino', 'sessao', 'plano_desde', 'pasta', 'responsavel', 'aviso_enviado_em'];
+  const cabeca = ['aluno', 'dias_sem_registro', 'ultimo_treino', 'sessao', 'plano_desde', 'pasta', 'responsavel', 'aviso_enviado_em', 'motivo'];
   const linhas = itens.map((a) => [a.nome, String(a.dias), a.ultimoRegistro ?? '', a.ultimaSessao ?? '', a.planoDesde ?? '', a.pasta?.titulo ?? '',
-    a.responsavel?.nome ?? '', a.avisoEnviadoEm ? dataEmBrasilia(a.avisoEnviadoEm) : ''].map(celula).join(';'));
+    a.responsavel?.nome ?? '', a.avisoEnviadoEm ? dataEmBrasilia(a.avisoEnviadoEm) : '', ROTULOS_DO_MOTIVO[a.motivo]].map(celula).join(';'));
   return [cabeca.join(';'), ...linhas].join('\n');
 }

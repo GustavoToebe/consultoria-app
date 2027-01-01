@@ -1,6 +1,7 @@
-import type { CitacaoDoAgente, CombinadoDoAgente, ConversaDoAgente, ForcaDoOver, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { AlunoResumo, AlunoSugerido, CitacaoDoAgente, CombinadoDoAgente, ConversaDoAgente, DestinoDoAgente, ForcaDoOver, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
 import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
+import { semAcento } from './telas';
 import { inteiroComMilhar } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { diaEmBrasilia, horaEmBrasilia, tituloDoDia } from './resumoDeAuditoria';
@@ -28,26 +29,31 @@ export interface TextosDosCreditos {
   numero: string;
   /** Quanto isso é do total: "99% disponível". */
   resumo: string;
-  detalhe: string;
+  /** "Restam 1.240 de 1.500 créditos". */
+  restam: string;
+  /** "Renovam em 01/01"; nulo sem franquia mensal. */
+  renovam: string | null;
 }
 
-export function creditosParaTela(s: SaldoDoAgente, hoje: string): TextosDosCreditos {
+export function creditosParaTela(s: SaldoDoAgente): TextosDosCreditos {
   const base = s.franquiaMensal + s.saldoAvulso;
   const resta = Math.max(0, s.disponivelTotal);
   // A conta é daqui, para baixo: o percentual da API arredonda, e 999 de 1.000 virava "100% disponível".
   const fracao = base > 0 ? Math.min(1, resta / base) : 0;
   const percentual = base > 0 ? Math.min(100, Math.floor((resta * 100) / base)) : 0;
-  const renova = `Renova em ${dataSemAnoCorrente(s.renovaEm, hoje)}`;
+  const [, mes, dia] = s.renovaEm.split('-');
   return {
     tom: fracao >= FRACAO_DE_SUCESSO ? 'sucesso' : fracao >= FRACAO_DE_ATENCAO ? 'atencao' : 'perigo',
     fracao,
     numero: inteiroComMilhar(resta),
     resumo: resta === 0 ? 'Sem créditos' : percentual === 0 ? 'Menos de 1% disponível' : `${percentual}% disponível`,
-    detalhe: base <= 0
-      ? 'A consultoria ainda não tem créditos do assistente'
-      : `${inteiroComMilhar(resta)} de ${inteiroComMilhar(base)}${s.franquiaMensal > 0 ? ` · ${renova}` : ''}`,
+    restam: base <= 0 ? 'A consultoria ainda não tem créditos do assistente' : `Restam ${inteiroComMilhar(resta)} de ${inteiroComMilhar(base)} créditos`,
+    renovam: s.franquiaMensal > 0 ? `Renovam em ${dia}/${mes}` : null,
   };
 }
+
+/** "38 créditos", no balão da resposta. */
+export const creditosDaResposta = (n: number): string => (n === 1 ? '1 crédito' : `${inteiroComMilhar(n)} créditos`);
 
 /** O saldo depois de uma resposta: ela traz o que sobrou, não a franquia nem a renovação. */
 export const saldoDepoisDaResposta = (s: SaldoDoAgente, c: RespostaDoAgente['creditos']): SaldoDoAgente => ({
@@ -57,10 +63,10 @@ export const saldoDepoisDaResposta = (s: SaldoDoAgente, c: RespostaDoAgente['cre
 
 // ---- Força do Over ----
 
-export const FORCAS_DO_OVER: readonly { valor: ForcaDoOver; rotulo: string; descricao: string }[] = [
-  { valor: 'RAPIDO', rotulo: 'Rápido', descricao: 'Dúvidas, consultas e textos curtos. Gasta menos créditos.' },
-  { valor: 'EQUILIBRADO', rotulo: 'Equilibrado', descricao: 'Escolhe sozinho: leve na conversa, forte ao montar treino, dieta e post. Recomendado.' },
-  { valor: 'FORTE', rotulo: 'Forte', descricao: 'Casos difíceis: revisão completa e carrossel grande. Gasta bem mais créditos.' },
+export const FORCAS_DO_OVER: readonly { valor: ForcaDoOver; rotulo: string; descricao: string; gasto: string }[] = [
+  { valor: 'RAPIDO', rotulo: 'Rápido', descricao: 'Dúvidas, consultas e textos curtos', gasto: 'Gasta menos créditos' },
+  { valor: 'EQUILIBRADO', rotulo: 'Equilibrado', descricao: 'Escolhe sozinho: leve na conversa, forte ao montar treino, dieta e post', gasto: 'Recomendado' },
+  { valor: 'FORTE', rotulo: 'Forte', descricao: 'Casos difíceis: revisão completa e carrossel grande', gasto: 'Gasta bem mais créditos' },
 ];
 
 export const rotuloDaForca = (forca: ForcaDoOver): string => FORCAS_DO_OVER.find((f) => f.valor === forca)!.rotulo;
@@ -116,8 +122,12 @@ export interface MensagemNaTela {
   proposta: PropostaDoPlano | null;
   /** O aluno que ia com o pedido: o nome dele na resposta vira o caminho da ficha. */
   aluno?: AlunoDoContexto | null;
-  /** Continuar na conversa do aluno citado, levando o pedido; só na resposta que acabou de chegar. */
-  oferta?: { aluno: AlunoDoContexto; pedido: string };
+  /** Continuar na conversa do aluno citado, levando o pedido (mais de um = a pessoa escolhe); só na resposta que acabou de chegar. */
+  oferta?: { alunos: readonly AlunoSugerido[]; pedido: string };
+  /** O botão da tela que faz o que ele não faz; também só na que acabou de chegar. */
+  destino?: DestinoDoAgente;
+  /** O que a resposta gastou. */
+  creditos?: number;
   /** O cartão "Guardar isso?", também só na resposta que acabou de chegar. Sem `situacao`, falta a pessoa decidir. */
   combinado?: CombinadoDoAgente & { situacao?: SituacaoDoCombinado };
 }
@@ -144,8 +154,8 @@ function textoDaMensagem(m: MensagemGuardada): string {
 export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return [
     { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, proposta: null },
-    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, citacoes: r.citacoes, proposta: r.proposta, aluno, ...(r.alunoSugerido ? { oferta: { aluno: r.alunoSugerido, pedido: texto } } : null),
-      ...(r.combinado ? { combinado: r.combinado } : null) },
+    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, citacoes: r.citacoes, proposta: r.proposta, aluno, ...(r.alunosSugeridos?.length ? { oferta: { alunos: r.alunosSugeridos, pedido: texto } } : null),
+      ...(r.destino ? { destino: r.destino } : null), ...(r.creditos.consumidos > 0 ? { creditos: r.creditos.consumidos } : null), ...(r.combinado ? { combinado: r.combinado } : null) },
   ];
 }
 
@@ -157,7 +167,7 @@ export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTe
   return c.mensagens.map((m) => {
     const vista = antes.find((a) => a.id === m.id);
     return { id: m.id, papel: m.papel, texto: textoDaMensagem(m), citacoes: m.citacoes, proposta: m.proposta, aluno: vista?.aluno ?? aluno, ...(vista?.oferta ? { oferta: vista.oferta } : null),
-      ...(vista?.combinado ? { combinado: vista.combinado } : null) };
+      ...(vista?.destino ? { destino: vista.destino } : null), ...(m.creditos ? { creditos: m.creditos } : null), ...(vista?.combinado ? { combinado: vista.combinado } : null) };
   });
 }
 
@@ -177,6 +187,25 @@ export function respostaPendente(c: ConversaDoAgente, agora = Date.now()): boole
 export function quandoDaConversa(instante: string, hoje: string): string {
   const dia = diaEmBrasilia(instante);
   return dia ? `${tituloDoDia(dia, hoje)}, ${horaEmBrasilia(instante)}` : '—';
+}
+
+// ---- Alunos com o mesmo nome ----
+
+/** O que separa um do outro: o plano em uso, o último registro e o fim do telefone. */
+export function distincaoDoAluno(a: Omit<AlunoSugerido, 'id' | 'nome'>, hoje: string): string {
+  const telefone = a.telefone?.replace(/\D/g, '').slice(-4);
+  return [
+    a.planoAtivo && `Em uso: ${a.planoAtivo}`,
+    a.ultimoRegistro && `Último registro em ${dataSemAnoCorrente(a.ultimoRegistro, hoje)}`,
+    telefone && `Telefone com final ${telefone}`,
+  ].filter(Boolean).join(' · ') || 'Sem treino em uso, registro ou telefone para mostrar';
+}
+
+/** Na lista da busca, só quem divide o nome com outro ganha a linha que o separa. shortcut: compara só os 30 da página; digitar o nome junta os iguais. */
+export function distincoesDaLista(alunos: readonly Pick<AlunoResumo, 'id' | 'nome' | 'planoAtivo' | 'ultimoRegistro' | 'telefone'>[], hoje: string): ReadonlyMap<string, string> {
+  const nome = (n: string) => semAcento(n).replace(/\s+/g, ' ');
+  return new Map(alunos.filter((a) => alunos.some((b) => b.id !== a.id && nome(b.nome) === nome(a.nome)))
+    .map((a) => [a.id, distincaoDoAluno({ planoAtivo: a.planoAtivo?.titulo ?? null, ultimoRegistro: a.ultimoRegistro, telefone: a.telefone ?? null }, hoje)]));
 }
 
 export const tipoDoPlano = (a: Pick<PropostaDoPlano, 'tipo'>): 'treino' | 'dieta' => (a.tipo === 'TREINO' ? 'treino' : 'dieta');
@@ -213,7 +242,7 @@ const doAluno = (rotulo: string, exige: readonly string[], frase: (de: string) =
 const semAluno = (rotulo: string, exige: readonly string[], frase: string): PedidoPronto => ({ rotulo, exige, deAluno: false, texto: () => frase });
 
 /**
- * Os pedidos prontos, só de consulta (a alteração de rascunho, que vira proposta, a pessoa escreve), com a permissão que cada ferramenta do pacote `agente` da API confere. Ferramenta
+ * Os pedidos prontos, com a permissão que cada ferramenta do pacote `agente` da API confere. Nos grupos de mudar, o pedido vira proposta: nada muda sem a pessoa aplicar. Ferramenta
  * nova dele = uma linha aqui; o título e a frase do grupo moram em `ajuda/conteudo.ts`, porque a Ajuda diz o mesmo. Na
  * ordem de importância: a tela mostra os `PEDIDOS_POR_GRUPO` primeiros que o perfil pode.
  */
@@ -226,6 +255,16 @@ const PEDIDOS: Readonly<Record<ChaveDoGrupo, readonly PedidoPronto[]>> = {
     doAluno('Resumir a dieta', ['DIETA_LER'], (de) => `Resuma a dieta ${de}`),
     doAluno('Revisar o rascunho', ['DIETA_LER'], (de) => `Revise o rascunho da dieta ${de} e aponte o que falta ou se repete`),
   ],
+  mudarTreino: [
+    doAluno('Trocar um exercício', ['TREINO_LER', 'TREINO_ALTERAR', 'BIBLIOTECA_LER'], (de) => `Quero trocar um exercício do treino ${de}. Mostre os exercícios e pergunte qual sai`),
+    doAluno('Ajustar séries e repetições', ['TREINO_LER', 'TREINO_ALTERAR'], (de) => `Quero ajustar séries e repetições do treino ${de}. Pergunte o que mudar antes de propor`),
+    doAluno('Montar um treino novo', ['TREINO_LER', 'TREINO_ALTERAR', 'BIBLIOTECA_LER'], (de) => `Monte um treino novo a partir do objetivo ${de} e pergunte o que faltar`),
+  ],
+  mudarDieta: [
+    doAluno('Trocar um alimento', ['DIETA_LER', 'DIETA_ALTERAR', 'BIBLIOTECA_LER'], (de) => `Quero trocar um alimento da dieta ${de}. Mostre as refeições e pergunte qual sai`),
+    doAluno('Ajustar quantidades', ['DIETA_LER', 'DIETA_ALTERAR', 'BIBLIOTECA_LER'], (de) => `Quero ajustar quantidades da dieta ${de}. Pergunte o que mudar antes de propor`),
+    doAluno('Montar uma dieta nova', ['DIETA_LER', 'DIETA_ALTERAR', 'BIBLIOTECA_LER'], (de) => `Monte uma dieta nova a partir do objetivo ${de} e pergunte o que faltar`),
+  ],
   biblioteca: [
     semAluno('Procurar um exercício', ['BIBLIOTECA_LER'], 'Quais exercícios da biblioteca têm remada no nome?'),
     semAluno('Ver os macros de um alimento', ['BIBLIOTECA_LER'], 'Quais são os macros do arroz branco cozido?'),
@@ -237,28 +276,33 @@ const PEDIDOS: Readonly<Record<ChaveDoGrupo, readonly PedidoPronto[]>> = {
   ],
 };
 const PEDIDOS_POR_GRUPO = 3;
+const GRUPOS_DO_PLANO: Readonly<Record<TipoPlano, readonly ChaveDoGrupo[]>> = { treino: ['treino', 'mudarTreino'], dieta: ['dieta', 'mudarDieta'], mobilidade: [] };
 
 /**
  * Os grupos da conversa vazia: só o que o perfil pode (grupo sem pedido some) e, no editor de um treino ou de uma dieta, o
- * grupo daquele plano primeiro. O aluno não muda a lista: sem um no contexto, a tela pergunta de quem é antes de escrever.
+ * grupos daquele plano primeiro. O aluno não muda a lista: sem um no contexto, a tela pergunta de quem é antes de escrever.
  */
 export function gruposDePedidos(plano: TipoPlano | null, pode: (codigo: string) => boolean): GrupoDePedidos[] {
   const grupos = (Object.keys(PEDIDOS) as ChaveDoGrupo[]).map((chave) => ({
     chave, ...GRUPOS_DO_OVER[chave],
     pedidos: PEDIDOS[chave].filter((p) => p.exige.every(pode) && (!p.deAluno || pode('ALUNO_LER'))).slice(0, PEDIDOS_POR_GRUPO),
   })).filter((g) => g.pedidos.length > 0);
-  return [...grupos.filter((g) => g.chave === plano), ...grupos.filter((g) => g.chave !== plano)];
+  const doPlano = plano ? GRUPOS_DO_PLANO[plano] : [];
+  return [...grupos.filter((g) => doPlano.includes(g.chave)), ...grupos.filter((g) => !doPlano.includes(g.chave))];
 }
+
+/** Quem pode pedir mudança de treino ou de dieta: o guia explica a proposta só a essa pessoa. */
+export const podePedirMudanca = (pode: (codigo: string) => boolean): boolean => gruposDePedidos(null, pode).some((g) => g.chave === 'mudarTreino' || g.chave === 'mudarDieta');
 
 // ---- Guia "Como usar" ----
 
 export type BotaoDoGuia = keyof typeof BOTOES_DO_OVER;
 /** Só o que existe na conversa deste tamanho: no celular não há Expandir, e quem fecha é o X da folha. */
 export const botoesDoGuia = (modo: ModoDaConversa, temTamanho: boolean, expandida: boolean): BotaoDoGuia[] => [
+  'forca', modo === 'folha' ? 'fechar' : 'minimizar',
   'creditos', 'novaConversa', 'mais',
   ...(temTamanho ? [expandida ? 'recolher' as const : 'expandir' as const] : []),
-  modo === 'folha' ? 'fechar' : 'minimizar',
-  'contexto', 'forca', 'enviar',
+  'contexto', 'enviar',
 ];
 
 // ---- Onde a conversa abre ----
@@ -282,20 +326,10 @@ export function modoDaConversa(janela: { largura: number; altura: number }, expa
 export const NOME_DO_AGENTE = 'Over';
 
 export const TONS_DO_AGENTE: readonly { valor: TomDoAgente; rotulo: string; descricao: string }[] = [
-  { valor: 'DIRETO', rotulo: 'Direto', descricao: 'Respostas curtas e objetivas.' },
-  { valor: 'DETALHISTA', rotulo: 'Detalhista', descricao: 'Explica com mais detalhe, passo a passo.' },
-  { valor: 'PARCEIRO', rotulo: 'Parceiro', descricao: 'Próximo e amigável, como um colega de equipe.' },
+  { valor: 'DIRETO', rotulo: 'Direto', descricao: 'Respostas curtas e objetivas' },
+  { valor: 'DETALHISTA', rotulo: 'Detalhista', descricao: 'Explica passo a passo' },
+  { valor: 'PARCEIRO', rotulo: 'Parceiro', descricao: 'Próximo, como um colega de equipe' },
 ];
-
-/** A mesma resposta em cada jeito, para a prévia das Configurações. Nada aqui é de aluno de verdade. */
-export const EXEMPLO_DO_JEITO: Readonly<{ pedido: string; respostas: Readonly<Record<TomDoAgente, string>> }> = {
-  pedido: 'Revise o treino A da Ana Exemplo',
-  respostas: {
-    DIRETO: 'Falta o descanso no supino reto. O resto está completo.',
-    DETALHISTA: 'São 5 exercícios e 18 séries. No supino reto falta o descanso; os outros compostos usam 90 segundos. Nenhum exercício se repete no dia.',
-    PARCEIRO: 'O treino está quase pronto! Só faltou o descanso do supino reto. Quer que eu olhe a dieta dela também?',
-  },
-};
 
 /** As regras da API para as fontes, os combinados e as sugestões: vê quem altera treino, dieta ou a marca; criar, editar e apagar é só de quem altera a marca e usa o assistente. */
 export const podeVerPreferencias = (pode: (codigo: string) => boolean): boolean => ['TREINO_ALTERAR', 'DIETA_ALTERAR', 'MARCA_ALTERAR'].some((c) => pode(c));

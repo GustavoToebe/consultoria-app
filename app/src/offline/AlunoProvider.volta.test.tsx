@@ -203,10 +203,10 @@ describe('AlunoProvider: a internet volta sem o aparelho avisar', () => {
     await montar();
     await aparelhoAvisa(false);
     mockEnviarRegistros.mockRejectedValue(new ErroApi(0, 'SEM_CONEXAO', 'sem conexão'));
-    await Renderer.act(() => ultimo.registrar({
+    await Renderer.act(async () => { await ultimo.registrar({
       planoVersaoId: 'v1', sessaoUid: 's1', data: hojeDoCiclo(), exercicioUid: 'e1', serieUid: 'a', exercicioId: 'x1', trabalho: true,
       carga: 60, repeticoes: 10, concluida: true, observacao: null, etapas: null, referenciaCarga: null, referenciaOrigem: null,
-    }));
+    }); });
     await Renderer.act(() => ultimo.sincronizarAgora());
     expect(ultimo.online).toBe(false);
     mockEnviarRegistros.mockClear();

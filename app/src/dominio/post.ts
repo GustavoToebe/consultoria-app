@@ -2,6 +2,7 @@ import type { ColunaDaPagina, CoresDoPost, DadosDoPost, DocumentoDoPost, EstiloD
 import type { Marca } from '../api/tipos';
 import { contraste, textoSobre } from '../tema/tokens';
 import desenhos from './desenhoDoPost.json';
+import { inteiroComMilhar } from './formatos';
 import { ajustarTexto, ALTURAS, entrelinhaDoTexto, escreveNaFonte, FORMATOS_DA_ARTE, LARGURA_DA_ARTE, larguraDoTexto, limparTexto, type Alinhamento, type Arte, type BrilhoDaArte, type ElementoDaArte, type FonteDaArte, type FormatoDaArte, type TextoDaArte } from './arte';
 
 /** Regras do editor de posts (sem tela). Os tetos são os de `ValidacaoDoPost` na API. */
@@ -711,8 +712,14 @@ export function nomeDoArquivo(titulo: string, formato: FormatoDaArte | null, pag
   return `${base}${formato ? `-${formato.toLowerCase()}` : ''}.${formato && paginas === 1 ? 'jpg' : 'zip'}`;
 }
 
-/** "Gasta de 1 a 2 créditos"; com a faixa de um valor só, "Gasta 1 crédito". */
+/** "Gasta 1 crédito" ou "Gasta de 2 a 5 créditos" (o "Ensinar com os seus posts"). */
 export function textoDoConsumo(c: { minimo: number; maximo: number }): string {
   if (c.maximo <= c.minimo) return c.minimo === 1 ? 'Gasta 1 crédito' : `Gasta ${c.minimo} créditos`;
   return `Gasta de ${c.minimo} a ${c.maximo} créditos`;
+}
+
+/** "Previsto: de 22 a 79 créditos" (ou "Previsto: 1 crédito") e, embaixo, quanto a consultoria tem. */
+export function textosDoConsumo(c: { minimo: number; maximo: number; disponivel: number }): { previsto: string; saldo: string } {
+  const quanto = c.maximo > c.minimo ? `de ${inteiroComMilhar(c.minimo)} a ${inteiroComMilhar(c.maximo)} créditos` : c.minimo === 1 ? '1 crédito' : `${inteiroComMilhar(c.minimo)} créditos`;
+  return { previsto: `Previsto: ${quanto}`, saldo: `Você tem ${inteiroComMilhar(c.disponivel)}. Só cobra o que usar` };
 }

@@ -118,6 +118,10 @@ async function abrir(page: Page, o: Opcoes = {}) {
   });
   await page.goto(CONCLUIDO);
   await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
+  // A tela ainda anda depois de abrir (os recordes chegam do servidor e ficam acima do cartão; as colunas, depois da medida):
+  // um clique no meio da mudança se perde.
+  if (!o.semCarga) await expect(page.getByText(/^2 recordes: /)).toBeVisible();
+  await caixaParada(page.getByRole('button', { name: 'Copiar texto' }));
   return api;
 }
 

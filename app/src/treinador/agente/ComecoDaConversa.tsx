@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { listarAlunos } from '../../api/rotas';
-import { contextoDaRota, gruposDePedidos, type GrupoDePedidos, type PedidoPronto } from '../../dominio/agente';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
+import { contextoDaRota, distincoesDaLista, gruposDePedidos, type GrupoDePedidos, type PedidoPronto } from '../../dominio/agente';
 import { dadosEmDia } from '../../dominio/dadosEmDia';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -102,9 +103,10 @@ function Grupos({ grupos, nome, aoAbrir }: { grupos: GrupoDePedidos[]; nome: str
   );
 }
 
-/** A mesma lista da tela Alunos (ativos, 30 por vez), só com o nome: escolher põe o aluno no contexto. */
+/** A mesma lista da tela Alunos (ativos, 30 por vez), com o nome e, no nome repetido, o que separa um do outro: escolher põe o aluno no contexto. */
 function EscolhaDoAluno({ aoEscolher }: { aoEscolher: (aluno: { id: string; nome: string }) => void }) {
   const { width } = useWindowDimensions();
+  const hoje = useHojeEmBrasilia();
   const [busca, setBusca] = useState('');
   const termo = useAtrasado(busca.trim());
   const alunos = useCarregar(`agente-alunos:${termo}`, () => listarAlunos({ busca: termo }));
@@ -116,10 +118,11 @@ function EscolhaDoAluno({ aoEscolher }: { aoEscolher: (aluno: { id: string; nome
       return termo ? <Vazio nivel={3} titulo="Nenhum aluno encontrado" texto="Confira o nome. A busca olha só os alunos ativos." />
         : <Vazio nivel={3} titulo="Nenhum aluno ativo" texto="Cadastre um aluno em Alunos para pedir algo sobre ele." />;
     }
+    const distincoes = distincoesDaLista(dados.itens, hoje);
     return (
       <>
         <View role="list" aria-label="Alunos" style={estilos.lista}>
-          {dados.itens.map((a) => <View key={a.id} role="listitem"><ItemDeLista titulo={a.nome} aoTocar={() => aoEscolher({ id: a.id, nome: a.nome })} /></View>)}
+          {dados.itens.map((a) => <View key={a.id} role="listitem"><ItemDeLista titulo={a.nome} detalhe={distincoes.get(a.id)} aoTocar={() => aoEscolher({ id: a.id, nome: a.nome })} /></View>)}
         </View>
         {dados.total > dados.itens.length ? <Texto variante="pequeno">{`${dados.itens.length} de ${dados.total}. Digite o nome para achar os outros.`}</Texto> : null}
       </>

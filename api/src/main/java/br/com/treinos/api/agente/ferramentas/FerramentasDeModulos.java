@@ -284,9 +284,14 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         lista(r, "compromissos", ativos, ITENS, (c, o) -> {
             o.put("data", String.valueOf(c.data())).put("hora", c.hora()).put("horaFim", c.horaFim()).put("tipo", c.tipo().name());
             if (c.responsavelNome() != null) o.put("responsavel", Dados.neutro(c.responsavelNome()));
+            // o compromisso é de quem pede, mas um participante pode não ser: o nome dele não vai à conversa
+            Set<UUID> alcancados = escopo.alcancaveis(c.participantes().stream().map(p -> p.id()).toList());
             lista(o, "alunos", c.participantes(), NOMES_POR_COMPROMISSO, (p, a) -> {
-                ctx.citar(p.id());
-                a.put("nome", Dados.neutro(p.nome())).put("situacao", p.situacao().name());
+                if (alcancados.contains(p.id())) {
+                    ctx.citar(p.id());
+                    a.put("nome", Dados.neutro(p.nome()));
+                } else ctx.citarSemCarteira(p.id());
+                a.put("situacao", p.situacao().name());
             });
         });
         return r;

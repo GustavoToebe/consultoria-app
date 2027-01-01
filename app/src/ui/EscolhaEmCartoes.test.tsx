@@ -4,6 +4,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 
 import { EscolhaEmCartoes } from './EscolhaEmCartoes';
 
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('./Texto', () => ({ Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children) }));
 jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../tema/tokens').ESCURO, fatorTexto: 1 }) }));
 
@@ -37,6 +38,18 @@ it('grupo de rádio: nome do grupo, nome do rádio é só o título, um só no T
   expect(radio('Não travar').props['aria-checked']).toBe(false);
   expect(radio('Travar').props.tabIndex).toBe(0);
   expect(radio('Não travar').props.tabIndex).toBe(-1);
+});
+
+it('neutra: rótulo só para o leitor de tela, descrição e nota descrevem o rádio, e as setas seguem', () => {
+  const aoMudar = jest.fn();
+  let r!: ReactTestRenderer;
+  act(() => { r = create(<EscolhaEmCartoes neutra rotulo="Força" valor="a" aoMudar={aoMudar} opcoes={[{ valor: 'a', titulo: 'Rápido', descricao: 'Dúvidas', nota: { texto: 'Gasta menos' } }, { valor: 'b', titulo: 'Forte' }]} />); });
+  expect(r.root.find((n) => n.props.role === 'radiogroup').props.accessibilityLabel).toBe('Força');
+  expect(r.root.findAllByType(Text).map((t) => t.props.children)).toEqual(['Rápido', 'Dúvidas', 'Gasta menos', 'Forte']);
+  const radio = (titulo: string) => r.root.findAll((n) => n.props.accessibilityLabel === titulo && typeof n.props.onPress === 'function')[0];
+  expect(radio('Rápido').props['aria-checked']).toBe(true);
+  act(() => { radio('Rápido').props.onKeyDown({ key: 'ArrowDown', preventDefault: jest.fn() }); });
+  expect(aoMudar).toHaveBeenCalledWith('b');
 });
 
 it('sem escolha, o primeiro recebe o Tab', () => {

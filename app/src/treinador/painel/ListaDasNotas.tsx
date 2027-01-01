@@ -5,7 +5,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { AvisoDeNotaNoTreino } from '../../api/avisosDeNota';
 import {
   colunasDoModal, filtrarNotas, gruposParaVer, linhaDaNota, notasVistas, opcoesDoFiltro, resumoDoModal, rotuloDaVista, secoesDasNotas,
-  textoDasNotasDeCima, textoDoMarcarTodas, TITULO_DAS_NOTAS, VAZIO_DAS_NOTAS, type FiltroDasNotas, type SecaoDeNotas,
+  textoDasNotasDeCima, textoDoMarcarTodas, TITULO_DAS_NOTAS, vazioDasNotas, vazioDasVistas, type FiltroDasNotas, type SecaoDeNotas,
 } from '../../dominio/avisosDeNota';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
@@ -32,11 +32,8 @@ const ALTURA_DO_MENOR_CARTAO = 150;
 const MARCAR_TODAS = 'Marcar todas como vistas';
 const SO_HA_DOR = 'Nota de dor só sai uma por uma ou pelo botão do aluno.';
 
-const VAZIO: Record<FiltroDasNotas, string> = {
-  ver: VAZIO_DAS_NOTAS,
-  dor: 'Nenhuma nota de dor para ver.',
-  vistas: 'Nenhuma nota vista nos últimos 14 dias.',
-};
+const vazio = (filtro: FiltroDasNotas, dias?: number): string =>
+  filtro === 'ver' ? vazioDasNotas(dias) : filtro === 'dor' ? 'Nenhuma nota de dor para ver.' : vazioDasVistas(dias);
 
 /**
  * O modal "Ver todas" das notas para ver. O topo fica fixo sob o título (só a lista rola): o resumo, o filtro com contagem
@@ -44,9 +41,11 @@ const VAZIO: Record<FiltroDasNotas, string> = {
  * de atenção" e "Outras notas", com os cartões em duas colunas independentes; em "Já vistas", quem viu e quando, com "Voltar
  * para a lista". O "marcar todas" vale só para o que está na tela e nunca leva nota de dor (o servidor também recusa).
  */
-export function ListaDasNotas({ buscaInicial = '', avisos, total, hoje, abrindo, aoAbrir, aoMarcar, aoMarcarTodas, aoDevolver, podeMarcar, aoFechar }: {
+export function ListaDasNotas({ buscaInicial = '', dias, avisos, total, hoje, abrindo, aoAbrir, aoMarcar, aoMarcarTodas, aoDevolver, podeMarcar, aoFechar }: {
   /** O "+1 nota" do cartão abre já no aluno. */
   buscaInicial?: string;
+  /** O "Período" do bloco, para os textos. */
+  dias?: number;
   avisos: readonly AvisoDeNotaNoTreino[];
   /** Quantas há para ver, também as que ficaram fora dos 50 `avisos`. */
   total: number;
@@ -83,7 +82,7 @@ export function ListaDasNotas({ buscaInicial = '', avisos, total, hoje, abrindo,
 
   const resumo = (
     <View role="status" accessibilityLiveRegion="polite" style={estilos.resumo}>
-      <Texto variante="suave" style={estilos.tabular}>{resumoDoModal(avisos, filtro, busca, total)}</Texto>
+      <Texto variante="suave" style={estilos.tabular}>{resumoDoModal(avisos, filtro, busca, total, dias)}</Texto>
     </View>
   );
   const marcarTodas = podeMarcarTodas && !celular ? (
@@ -114,7 +113,7 @@ export function ListaDasNotas({ buscaInicial = '', avisos, total, hoje, abrindo,
         {!visiveis.length ? (
           busca.trim()
             ? <Vazio texto="Nenhuma nota de aluno com esse nome neste filtro." acao={{ rotulo: 'Limpar busca', aoTocar: () => setBusca('') }} />
-            : <Vazio texto={VAZIO[filtro]} />
+            : <Vazio texto={vazio(filtro, dias)} />
         ) : filtro === 'vistas' ? (
           <View role="list">
             <Alvenaria vao={espaco(1)} colunas={colunasDoModal(visiveis.length)} pecas={notasVistas(visiveis).map((a) => ({

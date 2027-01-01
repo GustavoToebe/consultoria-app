@@ -13,6 +13,10 @@ export const coresDaSelecao = (cores: Pick<Cores, 'superficie' | 'sobre' | 'bord
   texto: cores.texto,
 });
 
+/** Cartão de escolha única com ✓ (`EscolhaEmCartoes neutra`): o contorno na cor do texto diz o escolhido; nos outros, quem marca o controle é o círculo. */
+export const coresDoCartaoNeutro = (cores: Pick<Cores, 'superficie2' | 'sobre' | 'borda' | 'texto'>, escolhido: boolean) =>
+  escolhido ? { fundo: cores.sobre, borda: cores.texto } : { fundo: cores.superficie2, borda: cores.borda };
+
 /**
  * Segmento (uma escolha entre poucas, numa trilha `superficie2`): o escolhido sobe para o cartão com o contorno forte;
  * os outros ficam sem contorno, com o texto secundário.

@@ -28,11 +28,11 @@ public class ExtratoController {
         this.resultado = resultado;
     }
 
-    /** {@code mes}: {@code AAAA-MM}; sem ele, o corrente. */
+    /** {@code mes}: {@code AAAA-MM}; sem ele, o corrente. {@code comparar}: um mês antes dele; sem ele, o anterior. */
     @PreAuthorize(LancamentoController.LER)
     @GetMapping("/financeiro/resultado")
-    public Resultado resultado(@RequestParam(required = false) String mes) {
-        return resultado.doMes(mes);
+    public Resultado resultado(@RequestParam(required = false) String mes, @RequestParam(required = false) String comparar) {
+        return resultado.doMes(mes, comparar);
     }
 
     /** {@code conta}: id da conta ou {@code SEM}. */

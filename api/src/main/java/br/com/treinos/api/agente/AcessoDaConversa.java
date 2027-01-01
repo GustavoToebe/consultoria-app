@@ -11,6 +11,7 @@ import br.com.treinos.api.consultoria.MarcaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
@@ -44,6 +45,13 @@ class AcessoDaConversa {
     static final String ADMINISTRADOR = "PERFIL_ADMINISTRADOR";
     /** Seguida do id: aluno citado só para a anonimização, que a pessoa já não alcançava quando a resposta foi escrita. */
     static final String SEM_CARTEIRA = "SEM_CARTEIRA ";
+    /**
+     * Vai junto de toda resposta que exige {@link #RETORNOS}: ela já diz, por {@link #TODOS_OS_ALUNOS}, se leu os retornos da
+     * consultoria. Sem a marca, vale como leitura da consultoria inteira.
+     */
+    static final String RETORNOS_CONFERIDOS = "RETORNOS_CONFERIDOS";
+    /** Só a ferramenta de retornos de interessados a exige. */
+    static final String RETORNOS = "INSCRICAO_LER";
 
     /**
      * De uma conversa: o que ela exige para ser vista hoje (soma de todas as mensagens), o que a resposta que a reenvia herda, os
@@ -56,6 +64,10 @@ class AcessoDaConversa {
             this(new HashSet<>(), EnumSet.noneOf(Sensibilidade.class), new HashSet<>(), new HashSet<>(), new HashSet<>(),
                     new HashSet<>());
         }
+    }
+
+    /** As conversas que podem ser mostradas e, com a trava "só os próprios alunos", as que deixam de existir para a pessoa. */
+    record Vista(Map<UUID, Proveniencia> visiveis, Set<UUID> trancadas) {
     }
 
     private final UsuarioRepository usuarios;
@@ -106,9 +118,22 @@ class AcessoDaConversa {
      * hoje. Sem mensagem, não há o que esconder.
      */
     Map<UUID, Proveniencia> visiveis(Collection<UUID> conversaIds) {
+        return ver(conversaIds).visiveis();
+    }
+
+    /** 404 na conversa que a trava "só os próprios alunos" tira da pessoa: não se abre, não se continua e não se desfaz nada por ela. */
+    void exigirAoAlcance(UUID conversaId) {
+        if (ver(List.of(conversaId)).trancadas().contains(conversaId)) throw new NaoEncontradoException("Conversa não encontrada.");
+    }
+
+    /**
+     * O {@link #visiveis} e o que a trava esconde por inteiro (nunca nas visíveis): a conversa que exige a consultoria inteira, que
+     * cita aluno de fora da carteira (ou interessado que virou um) ou que não prova o que leu. Nada é apagado: sem a trava, volta.
+     */
+    Vista ver(Collection<UUID> conversaIds) {
         Map<UUID, Proveniencia> de = new HashMap<>();
         conversaIds.forEach(id -> de.put(id, new Proveniencia()));
-        if (conversaIds.isEmpty()) return de;
+        if (conversaIds.isEmpty()) return new Vista(de, Set.of());
         Set<UUID> ocultas = new HashSet<>();
         for (Object[] m : envolvidos.dasConversas(conversaIds)) {
             UUID conversa = (UUID) m[0];
@@ -116,7 +141,9 @@ class AcessoDaConversa {
             Proveniencia p = de.get(conversa);
             Set<UUID> semCarteira = new HashSet<>();
             if (m[4] != null) {
-                for (String exigida : json.readValue((String) m[4], String[].class)) {
+                List<String> daResposta = Arrays.asList(json.readValue((String) m[4], String[].class));
+                if (daResposta.contains(RETORNOS) && !daResposta.contains(RETORNOS_CONFERIDOS)) p.exigidas().add(TODOS_OS_ALUNOS);
+                for (String exigida : daResposta) {
                     if (exigida.startsWith(SEM_CARTEIRA)) semCarteira.add(UUID.fromString(exigida.substring(SEM_CARTEIRA.length())));
                     else p.exigidas().add(exigida);
                     if (aluno != null && ACEITE.equals(exigida)) p.comAceite().add(aluno);
@@ -155,20 +182,39 @@ class AcessoDaConversa {
             if (!alcancados.contains(a.getId())) fora.add(a.getId());
             if (!a.isAtivo()) inativos.add(a.getId());
         }
+        Set<UUID> trancadas = new HashSet<>();
+        if (AlunosDoEscopo.ativo()) {
+            Set<UUID> alheios = new HashSet<>(fora);
+            alheios.addAll(interessadosDeFora(citados));
+            de.forEach((id, p) -> {
+                if (ocultas.contains(id) || p.exigidas().contains(TODOS_OS_ALUNOS) || !Collections.disjoint(p.carteira(), alheios)) {
+                    trancadas.add(id);
+                }
+            });
+            de.keySet().removeAll(trancadas);
+        }
         Set<UUID> semAceite = semPortao(de.values().stream().flatMap(p -> p.comAceite().stream()).collect(Collectors.toSet()));
         de.entrySet().removeIf(c -> ocultas.contains(c.getKey()) || !c.getValue().exigidas().stream().allMatch(this::vale)
                 || !Collections.disjoint(c.getValue().alunos(), retirados)
                 || !Collections.disjoint(c.getValue().carteira(), fora)
                 || !Collections.disjoint(c.getValue().foco(), inativos)
                 || !Collections.disjoint(c.getValue().comAceite(), semAceite));
-        return de;
+        return new Vista(de, trancadas);
+    }
+
+    /** Destes ids citados, as inscrições que hoje são de um aluno fora da carteira. */
+    private Set<UUID> interessadosDeFora(Set<UUID> citados) {
+        if (citados.isEmpty()) return Set.of();
+        List<Object[]> viraram = envolvidos.inscricoesComAluno(citados);
+        Set<UUID> alcancados = escopo.alcancaveis(viraram.stream().map(i -> (UUID) i[1]).toList());
+        return viraram.stream().filter(i -> !alcancados.contains((UUID) i[1])).map(i -> (UUID) i[0]).collect(Collectors.toSet());
     }
 
     /** O aceite é por aluno e é conferido à parte. */
     private boolean vale(String exigida) {
         if (TODOS_OS_ALUNOS.equals(exigida)) return !AlunosDoEscopo.ativo();
         if (ADMINISTRADOR.equals(exigida)) return administrador();
-        return ACEITE.equals(exigida) || AcessoAtual.pode(exigida);
+        return ACEITE.equals(exigida) || RETORNOS_CONFERIDOS.equals(exigida) || AcessoAtual.pode(exigida);
     }
 
     /** Destes alunos, os que o portão do dado de saúde ({@link SaudeNaIa}, o mesmo das ferramentas) barra hoje. */
