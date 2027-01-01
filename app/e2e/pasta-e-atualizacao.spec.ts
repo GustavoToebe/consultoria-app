@@ -10,6 +10,10 @@ import { focarPeloTecladoComAnel } from './anelDeFoco';
 import { dicasForaDaJanela } from './sem-faixa-vazia/dicas-na-janela';
 import { NOTAS_DA_RENOVACAO, PASSOS_DA_RENOVACAO } from '../src/dominio/ordemDaRenovacao';
 
+// Os dados são de outubro de 2026: com o relógio solto, na virada do ano a tela passa a escrever o ano nas datas.
+const HOJE = new Date('2026-10-19T12:00:00-03:00');
+test.beforeEach(({ page }) => page.clock.setFixedTime(HOJE));
+
 /**
  * Reunião de 30/10 (Análise 4): caminho do treinador mais claro na renovação do ciclo.
  * - Finalizar a pasta mostra o peso que a atualização já gravou e avisa quando um peso novo na mesma data vai
@@ -99,14 +103,14 @@ const AVISO_DA_COPIA =
  * à meia-noite de Brasília o "hoje" local já seria amanhã.
  */
 function hojeNaTela(): string {
-  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(HOJE);
 }
 
 /**
  * A volta à pasta da dieta do aluno (10/12, o arranjo do treino do aluno): o passo da pasta na trilha, que só aparece com
  * o menu lateral (≥ 768 px), e a seta "Voltar" ao lado do título, que no celular é o único caminho (botão, sem href).
  */
-const ROTULO_DA_PASTA = rotuloDaPasta({ inicio: '2026-10-06', fim: '2026-10-20' });
+const ROTULO_DA_PASTA = rotuloDaPasta({ inicio: '2026-10-06', fim: '2026-10-20' }, HOJE);
 const passoDaPasta = (page: Page) => page.getByRole('navigation', { name: 'Trilha' }).getByRole('link', { name: ROTULO_DA_PASTA, exact: true });
 async function voltarAPasta(page: Page, largura: number) {
   if (largura >= 768) await passoDaPasta(page).click();

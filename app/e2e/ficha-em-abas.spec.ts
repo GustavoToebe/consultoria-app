@@ -465,7 +465,7 @@ test('mudar a pasta (finalizar) atualiza a lista e o Resumo com 1 pedido novo da
   await aba(page, 'Planos').click();
   await page.getByRole('button', { name: new RegExp(`^Pasta ${pasta.titulo}, aberta`) }).click();
   // Leva 3: o título da folha é o período da pasta, não o nome gravado.
-  await page.getByRole('dialog', { name: tituloDaFolhaDaPasta(pasta), exact: true }).getByRole('button', { name: 'Finalizar pasta' }).click();
+  await page.getByRole('dialog', { name: tituloDaFolhaDaPasta(pasta, '2026-10-19'), exact: true }).getByRole('button', { name: 'Finalizar pasta' }).click();
   const lista = () => contar(pedidos, `/alunos/${ALUNO_ID}/pastas`);
   const vigente = () => contar(pedidos, `/alunos/${ALUNO_ID}/pastas/vigente`);
   expect([lista(), vigente()]).toEqual([1, 1]);
