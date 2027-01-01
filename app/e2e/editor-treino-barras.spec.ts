@@ -8,6 +8,10 @@ import { tocarNaBarra } from './barra-do-editor-apoio';
 import { segmentoDoModo } from './modo-simples.dados';
 import { caixaParada } from './layoutEstavel';
 
+// Os dados são de outubro e novembro de 2026 e o relógio fica depois deles, no mesmo ano: na virada a tela passa a escrever o ano nas datas.
+const HOJE = new Date('2026-12-15T12:00:00-03:00');
+test.beforeEach(({ page }) => page.clock.setFixedTime(HOJE));
+
 /**
  * Topo do editor de treino do aluno (pedido de 09/12, faixa de estado desfeita em 10/12):
  * - trilha com a seta pequena e o passo da pasta ("Pasta 02/11–29/11"), que voltam à ficha com a Folha da pasta (sem o

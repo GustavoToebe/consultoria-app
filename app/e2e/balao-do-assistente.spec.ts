@@ -236,6 +236,8 @@ for (const largura of [390, 1280]) {
 
   for (const [tema, cores] of [['CLARO', CLARO], ['ESCURO', ESCURO]] as const) {
     test(`créditos: o anel mostra o que resta, na cor certa, em ${largura} px (${tema.toLowerCase()})`, async ({ page }) => {
+      // "Renova em 01/01/2027" só traz o ano vista de 2026.
+      await page.clock.setFixedTime(new Date('2026-12-23T12:00:00-03:00'));
       let resta = 1000;
       await abrir(page, { largura, tema, caminho: FICHA, rotas: { 'GET /agente/creditos': (_p, route) => json(route, { ...SALDO, franquiaMensal: 1000, usadosNoCiclo: 1000 - resta, disponivelMensal: resta, saldoAvulso: 0, disponivelTotal: resta, percentualDisponivel: Math.round(resta / 10) }) } });
       for (const [valor, numero, tom, detalhe] of [

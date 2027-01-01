@@ -24,7 +24,7 @@ import { GradeDoMes, pesoDoCartao } from './GradeDoMes';
 import { TIPOS, type Novidade } from './leitura';
 import { NesteMes } from './NesteMes';
 import {
-  areasDa, areasDoFiltro, arranjoDasNovidades, chipsDoFiltro, contagensDoFiltro, filtrar, FILTRO_NAO_VISTAS, LARGURA_DO_RESUMO, LARGURA_DOS_FILTROS,
+  areasDa, areasDoFiltro, arranjoDasNovidades, cabeAColunaDoResumo, chipsDoFiltro, contagensDoFiltro, filtrar, FILTRO_NAO_VISTAS, LARGURA_DO_RESUMO, LARGURA_DOS_FILTROS,
   mesDeHoje, porMes, ROTULO_DO_TIPO, SEM_FILTRO, semanaDoEndereco, VAO_DAS_COLUNAS, type FiltroDasNovidades,
 } from './regras';
 
@@ -114,13 +114,13 @@ function PaginaDasNovidades() {
 
   // Antes da primeira medida não desenha nada: sem isso o título nasceria num lugar e pularia de arranjo.
   if (!largura) return null;
-  const { arranjo, colunas } = arranjoDasNovidades(largura);
+  const mes = mesDeHoje();
+  const { arranjo, colunas } = arranjoDasNovidades(largura, cabeAColunaDoResumo(lista, mes));
 
   const marcarTodas = estado ? (
     <Botao rotulo="Marcar todas como vistas" tipo="secundario" Icone={CheckCheck} desabilitado={naoVistas.length === 0}
       motivo={naoVistas.length === 0 ? 'Você já viu todas.' : undefined} aoTocar={() => marcarVistas(naoVistas.map((n) => n.id))} />
   ) : null;
-  const mes = mesDeHoje();
   const alternarTipo = (tipo: Novidade['tipo']) => aplicar({ ...filtro, tipo: filtro.tipo === tipo ? null : tipo });
 
   const feed = mostradas.length === 0 ? (
