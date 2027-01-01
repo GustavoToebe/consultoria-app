@@ -291,7 +291,7 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
         enviar(membro, soma, "PERGUNTA-RESERVADA", 200);
         assertThat(api.get("/agente/conversas/" + soma, membro, 200).toString()).contains("RESPOSTA-RESERVADA");
         jdbc.update("update perfil set so_proprios_alunos = true where id = ?::uuid", perfil);
-        assertThat(api.get("/agente/conversas/" + soma, membro, 200).toString()).doesNotContain("RESERVADA");
+        api.get("/agente/conversas/" + soma, membro, 404);
     }
 
     @Test

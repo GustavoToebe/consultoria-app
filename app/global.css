@@ -94,9 +94,9 @@
 :focus:not(:focus-visible) {
  outline: none;
 }
-/* `ui/Escolha`: depois do clique, Shift sozinho (Win+Shift+S) ou o foco posto por script já ligam o `:focus-visible`. `data-ponteiro`
-   (`ui/focoDoTeclado`) segura o anel até uma tecla de verdade. */
-[data-ponteiro] [data-escolha] :focus-visible {
+/* Foco posto pela tela depois de um clique ou toque: sem anel (`data-ponteiro`, de `ui/focoDoTeclado`; na `Escolha`, o Shift do
+   Win+Shift+S também acendia o `:focus-visible`). Campo de texto continua com o dele. */
+:root[data-ponteiro] :focus-visible:not(input, textarea, select, [contenteditable='true']) {
  outline: none;
 }
 /* Partes dentro de uma borda só (`ui/SeletorDeMes`): o anel fica por dentro, no contorno do realce da parte, sem passar da borda

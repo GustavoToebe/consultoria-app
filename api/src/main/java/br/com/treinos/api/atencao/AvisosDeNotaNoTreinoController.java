@@ -34,11 +34,12 @@ public class AvisosDeNotaNoTreinoController {
         this.avisos = avisos;
     }
 
-    /** Dos últimos 14 dias, de alunos ativos, até 50 (os não vistos com dor primeiro), com o total para ver; {@code meus=true} só os alunos do responsável autenticado. */
+    /** Dos últimos 14 dias (ou dos últimos {@code dias}, de 1 a 14), de alunos ativos, até 50 (os não vistos com dor primeiro), com o total para ver; {@code meus=true} só os alunos do responsável autenticado. */
     @PreAuthorize("hasAuthority('PERM_REGISTRO_LER')")
     @GetMapping("/notas-de-exercicio/avisos")
-    public Avisos avisos(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam(defaultValue = "false") boolean meus) {
-        return avisos.listar(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
+    public Avisos avisos(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam(defaultValue = "false") boolean meus,
+                         @RequestParam(defaultValue = "14") int dias) {
+        return avisos.listar(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()), dias);
     }
 
     /** "Marcar como vista" para a equipe toda (idempotente; guarda quem deu). A mesma permissão de reagir ao registro do aluno. */

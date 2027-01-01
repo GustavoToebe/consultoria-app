@@ -150,13 +150,17 @@ public class AgenteService {
         return conversas.criar(eu.usuarioId(), alunoId).getId();
     }
 
-    /** Só as da própria pessoa; a sessão de suporte não lista nada. A que não se pode mais ver sai sem título e sem aluno. */
+    /**
+     * Só as da própria pessoa; a sessão de suporte não lista nada. A que não se pode mais ver sai sem título e sem aluno; a que a
+     * trava "só os próprios alunos" tranca nem aparece.
+     */
     public List<ConversaResumo> conversas() {
         UsuarioAutenticado eu = AgenteSessao.usuario();
         if (eu.suporte()) return List.of();
         List<ConversaResumo> lista = conversas.doUsuario(eu.usuarioId());
-        var visiveis = acesso.visiveis(lista.stream().map(ConversaResumo::id).toList());
-        return lista.stream().map(c -> visiveis.containsKey(c.id()) ? c
+        var vista = acesso.ver(lista.stream().map(ConversaResumo::id).toList());
+        return lista.stream().filter(c -> !vista.trancadas().contains(c.id())).limit(ConversasDoAgente.LISTA_MAXIMA)
+                .map(c -> vista.visiveis().containsKey(c.id()) ? c
                 : new ConversaResumo(c.id(), "", null, c.criadoEm(), c.atualizadoEm(), true)).toList();
     }
 
@@ -174,7 +178,7 @@ public class AgenteService {
 
     /** Desfaz uma alteração do assistente (só de conversa do próprio usuário); 409 {@code CONFLITO_EDICAO} se o plano mudou depois. */
     public Alteracao desfazer(UUID alteracaoId) {
-        conversas.alteracaoDoUsuario(alteracaoId, acesso.pessoa().usuarioId());
+        acesso.exigirAoAlcance(conversas.conversaDaAlteracao(alteracaoId, acesso.pessoa().usuarioId()));
         ViaAssistente.marcar(memoria.identidade().nome());
         try {
             return alteracao(rascunhos.desfazer(alteracaoId));
@@ -187,7 +191,9 @@ public class AgenteService {
         UsuarioAutenticado eu = acesso.pessoa();
         AgenteConversa c = conversas.exigir(conversaId, eu.usuarioId());
         List<AgenteMensagem> ms = conversas.mensagens(conversaId, eu.usuarioId());
-        boolean visivel = acesso.visiveis(List.of(conversaId)).containsKey(conversaId);
+        var vista = acesso.ver(List.of(conversaId));
+        if (vista.trancadas().contains(conversaId)) throw new NaoEncontradoException("Conversa não encontrada.");
+        boolean visivel = vista.visiveis().containsKey(conversaId);
         Map<UUID, PropostaDoPlano> doMensagem = !visivel ? Map.of() : propostas.dasMensagens(ms.stream().map(AgenteMensagem::getId).toList());
         return new ConversaDetalhe(c.getId(), visivel ? c.getAlunoContextoId() : null, c.getForca(), ms.stream()
                 // resposta ainda em branco (turno em andamento) não tem o que esconder: o app sabe que o pedido chegou
@@ -197,7 +203,7 @@ public class AgenteService {
                     List<Citacao> citacoes = !visivel || m.getCitacoes() == null ? List.of()
                             : fontes.citacoes(List.of(json.readValue(m.getCitacoes(), Citavel[].class)));
                     return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), citacoes, m.getCriadoEm(),
-                            doMensagem.get(m.getId()), oculta);
+                            doMensagem.get(m.getId()), oculta, oculta || m.getCreditosConsumidos() == 0 ? null : m.getCreditosConsumidos());
                 }).toList());
     }
 
@@ -211,6 +217,7 @@ public class AgenteService {
         SuspensaoDoAgente.Nivel nivel = suspensao.vigente(eu.usuarioId());
         if (nivel == SuspensaoDoAgente.Nivel.TUDO) throw SuspensaoDoAgente.suspenso();
         AgenteConversa conversa = conversas.exigir(conversaId, eu.usuarioId());
+        acesso.exigirAoAlcance(conversaId);
         UUID alunoEmFoco = conversa.getAlunoContextoId();
         // a conversa de um aluno que saiu do banco está fechada: não vira geral
         if (alunoEmFoco == null && conversa.getTipo() == AgenteConversa.Tipo.ALUNO) {
@@ -436,9 +443,15 @@ public class AgenteService {
         }
         var s = creditos.saldo();
         // nada foi alterado: o que houver a mudar está na proposta, à espera da pessoa
-        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, fontes.citacoes(ctx.citacoes()), proposta, respondida ? ctx.alunoSugerido() : null,
-                respondida ? ctx.combinado() : null,
+        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, fontes.citacoes(ctx.citacoes()), proposta,
+                respondida ? naCarteira(ctx.alunosSugeridos()) : List.of(), respondida ? ctx.destino() : null, respondida ? ctx.combinado() : null,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
+    }
+
+    /** A carteira vale de novo na saída: o responsável pode ter mudado durante o turno. */
+    private List<AgenteDtos.AlunoSugerido> naCarteira(List<AgenteDtos.AlunoSugerido> sugeridos) {
+        Set<UUID> alcancados = escopo.alcancaveis(sugeridos.stream().map(AgenteDtos.AlunoSugerido::id).toList());
+        return sugeridos.stream().filter(a -> alcancados.contains(a.id())).toList();
     }
 
     private int tetoDaRodada(ModeloDoOver modelo) {
@@ -486,6 +499,7 @@ public class AgenteService {
         // a rota das automações é do perfil Administrador, não só da permissão: a releitura também
         if (ctx.operacoes().contains(OperacaoDoAgente.VER_AUTOMACOES_LIGADAS)) ctx.exigir(AcessoDaConversa.ADMINISTRADOR);
         ctx.semCarteira().forEach(id -> ctx.exigir(AcessoDaConversa.SEM_CARTEIRA + id));
+        if (ctx.permissoesExigidas().contains(AcessoDaConversa.RETORNOS)) ctx.exigir(AcessoDaConversa.RETORNOS_CONFERIDOS);
         return conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto, turno.reserva(), semCusto,
                 CustoDoAgente.creditos(custoUsd, propriedades), ctx, resultado, (System.nanoTime() - inicio) / 1_000_000, custoUsd, validadeDoTurno());
     }

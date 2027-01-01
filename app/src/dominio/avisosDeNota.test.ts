@@ -2,7 +2,7 @@ import type { AvisoDeNotaNoTreino } from '../api/avisosDeNota';
 import {
   colunasDoCartao, colunasDoModal, EXERCICIO_SEM_NOME, filtrarNotas, gruposParaVer, LIMITE_DOS_AVISOS, rotuloDeVerTodas, totalNaTela,
   alunosNoCartao, linhaDaNota, notaDoAviso, notasNoCartao, rotuloDeMaisNotas, notasParaVer, notasVistas, opcoesDoFiltro, ordenarAvisos, quandoDaNota, resumoDoModal,
-  rotuloDaVista, rotuloDeMarcar, secoesDasNotas, sessaoDaNota, TAMANHO_DO_TRECHO, textoDasNotasDeCima, textoDoMarcarTodas, trechoCurto, VAZIO_DAS_NOTAS,
+  rotuloDaVista, rotuloDeMarcar, secoesDasNotas, sessaoDaNota, TAMANHO_DO_TRECHO, textoDasNotasDeCima, textoDoMarcarTodas, trechoCurto, vazioDasNotas, periodoDasNotas,
 } from './avisosDeNota';
 
 const HOJE = '2026-11-30';
@@ -29,7 +29,9 @@ describe('notas para ver', () => {
   test('só as notas sem "Visto", da mais nova à mais antiga', () => {
     expect(notasParaVer([ANA_VISTA, BRUNO, ANA]).map((a) => a.id)).toEqual(['a1', 'b1']);
     expect(notasParaVer([ANA_VISTA])).toEqual([]);
-    expect(VAZIO_DAS_NOTAS).toBe('Nenhuma nota para ver nos últimos 14 dias.');
+    expect(vazioDasNotas()).toBe('Nenhuma nota para ver nos últimos 14 dias.');
+    expect([periodoDasNotas(), periodoDasNotas(7), periodoDasNotas(1), vazioDasNotas(1)])
+      .toEqual(['Últimos 14 dias', 'Últimos 7 dias', 'Últimas 24 horas', 'Nenhuma nota para ver nas últimas 24 horas.']);
   });
 
   test('dor primeiro, da mais nova à mais antiga; as outras depois, na mesma ordem', () => {
@@ -163,6 +165,7 @@ describe('notas para ver', () => {
     expect(opcoesDoFiltro(cheio, 63).map((o) => o.rotulo)).toEqual(['Para ver 63', 'Só dor 2', 'Já vistas']);
     expect(opcoesDoFiltro(cheio.map((a) => ({ ...a, dor: true })), 63)[1].rotulo).toBe('Só dor 50+');
     expect(resumoDoModal(cheio, 'ver', '', 63)).toBe('50 de 63 notas · últimos 14 dias');
+    expect(resumoDoModal(cheio, 'ver', '', 63, 7)).toBe('50 de 63 notas · últimos 7 dias');
     expect(resumoDoModal(cheio.map((a, i) => (i < 5 ? { ...a, vistoEm: a.criadoEm } : a)), 'vistas', '', 58)).toBe('5+ notas vistas · últimos 14 dias');
     expect([textoDoMarcarTodas(40, 2), textoDoMarcarTodas(1, 1), textoDoMarcarTodas(3, 0)]).toEqual([
       'Marcar 40 como vistas (as 2 de dor continuam na lista)', 'Marcar 1 como vista (a de dor continua na lista)', 'Marcar 3 como vistas']);
