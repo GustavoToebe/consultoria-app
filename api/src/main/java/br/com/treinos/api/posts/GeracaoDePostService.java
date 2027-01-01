@@ -262,6 +262,10 @@ public class GeracaoDePostService {
             if (pagina < 0 || pagina >= paginas.size()) {
                 throw new NaoEncontradoException("Página não encontrada.");
             }
+            // O que o aluno escreveu não vai para a IA.
+            if (paginas.get(pagina).tipo() == TipoDePagina.FEEDBACKS) {
+                throw invalido(List.of(new ApiError.FieldError("pagina", "A página de feedbacks não vai para a IA: edite o texto.")));
+            }
             ForcaDoOver forca = forca(r.forca(), post.situacao() == null ? null : servico.estado(post).forca());
             String mensagem = pedidoDeRefazer(post, paginas, pagina);
             // O assunto da página que se refaz vem primeiro: a busca usa só as primeiras palavras.

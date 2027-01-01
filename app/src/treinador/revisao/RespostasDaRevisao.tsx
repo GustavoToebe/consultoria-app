@@ -1,4 +1,4 @@
-import { Flag } from 'lucide-react-native';
+import { Flag, ImagePlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { ImagemDaPergunta } from '../../aluno/atualizacao/ImagemDaPergunta';
 import { OpcoesComImagem } from '../../aluno/atualizacao/OpcoesComImagem';
 import type { ConteudoQuestionario, FatoDeAtencao, RespostasAtualizacao } from '../../api/tipos';
 import { NAO_RESPONDEU, NAO_SE_APLICA, textoDasPerguntas } from '../../dominio/atualizacaoQuestionario';
+import { respostasParaOPost, type RespostaParaOPost } from '../../dominio/feedbackEmPost';
 import { escalaDaNota } from '../../dominio/questionario';
 import { avaliarRespostas } from '../../dominio/respostasAtualizacao';
 import {
@@ -16,6 +17,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { numeroParaTela } from '../../dominio/formatos';
 import { pesoComCasas } from '../../dominio/variacaoDoPeso';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
 import { comDica } from '../../ui/LinhaDaLista';
@@ -33,13 +35,18 @@ export const ALVO_DAS_FOTOS = 'revisao:fotos';
  * a bandeira de atenção; "Não se aplica" e "Não respondeu" ficam apagados, no fim. As fotos ficam só no Resumo: aqui a
  * pergunta de fotos é um link "Ver nas fotos ↑". A leitura do aluno continua a `LeituraDasRespostas`.
  */
-export function RespostasDaRevisao({ modelo, respostas, dataAtualizacao, atencao, esticarUltimo }: {
+export function RespostasDaRevisao({ modelo, respostas, dataAtualizacao, atencao, esticarUltimo, aoUsarEmPost }: {
   modelo: ConteudoQuestionario; respostas: RespostasAtualizacao; dataAtualizacao?: string | null;
   /** Os fatos do envio, só quando a pessoa vê os pontos (`pontosDeAtencaoVisiveis`). */
   atencao: readonly FatoDeAtencao[];
   esticarUltimo?: boolean;
+  /** Leva o que o aluno escreveu para um post (`dominio/feedbackEmPost`); ausente para quem não edita posts. */
+  aoUsarEmPost?: (escolha: { disponiveis: RespostaParaOPost[]; escolhida: string }) => void;
 }) {
   const { escondidas, secoesEscondidas } = avaliarRespostas(modelo, respostas, true);
+  const cartoes = modelo.secoes.map((secao, si) => (secoesEscondidas.has(si) ? [] : cartoesDaSecao(secao, respostas, escondidas, dataAtualizacao, atencao)));
+  const disponiveis = aoUsarEmPost ? respostasParaOPost(cartoes.flat()) : [];
+  const usar = (escolhida: string) => (aoUsarEmPost && disponiveis.some((r) => r.id === escolhida) ? () => aoUsarEmPost({ disponiveis, escolhida }) : undefined);
   return <>
     {modelo.secoes.map((secao, si) => {
       const escondida = secoesEscondidas.has(si);
@@ -47,24 +54,26 @@ export function RespostasDaRevisao({ modelo, respostas, dataAtualizacao, atencao
         cabecalho={<CabecalhoDeGrupo titulo={secao.titulo} selo={escondida ? undefined : { texto: textoDasPerguntas(secao.perguntas), tipo: 'neutro' }} />}>
         {escondida ? <Texto variante="suave">Seção que não se aplica, pelas respostas anteriores.</Texto> : <>
           <TextoFormatado texto={secao.descricao} />
-          <GradeDeRespostas cartoes={cartoesDaSecao(secao, respostas, escondidas, dataAtualizacao, atencao)} respostas={respostas} />
+          <GradeDeRespostas cartoes={cartoes[si]} respostas={respostas} usarEmPost={usar} />
         </>}
       </Cartao>;
     })}
   </>;
 }
 
-function GradeDeRespostas({ cartoes, respostas }: { cartoes: CartaoDeResposta[]; respostas: RespostasAtualizacao }) {
+type UsarEmPost = (perguntaId: string) => (() => void) | undefined;
+
+function GradeDeRespostas({ cartoes, respostas, usarEmPost }: { cartoes: CartaoDeResposta[]; respostas: RespostasAtualizacao; usarEmPost: UsarEmPost }) {
   const [largura, setLargura] = useState(0);
   const linhas = linhasDosCartoes(cartoes, colunasDasRespostas(largura));
   return <View testID="grade-de-respostas" style={estilos.grade} onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}>
     {linhas.map((linha) => <View key={linha[0].p.id} style={estilos.linha}>
-      {linha.map((c) => <CartaoDaResposta key={c.p.id} c={c} respostas={respostas} />)}
+      {linha.map((c) => <CartaoDaResposta key={c.p.id} c={c} respostas={respostas} aoUsarEmPost={usarEmPost(c.p.id)} />)}
     </View>)}
   </View>;
 }
 
-function CartaoDaResposta({ c, respostas }: { c: CartaoDeResposta; respostas: RespostasAtualizacao }) {
+function CartaoDaResposta({ c, respostas, aoUsarEmPost }: { c: CartaoDeResposta; respostas: RespostasAtualizacao; aoUsarEmPost?: () => void }) {
   const { cores } = useTema();
   const borda = c.atencao ? cores.atencao : cores.divisor;
   // O feedback livre longo é o que o treinador mais lê: fundo do cartão (mais claro que o poço) e a barrinha à esquerda.
@@ -76,6 +85,7 @@ function CartaoDaResposta({ c, respostas }: { c: CartaoDeResposta; respostas: Re
       <View ref={comDica(c.p.rotulo)} style={estilos.textoDaPergunta}><Texto variante="pequeno" numberOfLines={2}>{c.p.rotulo}</Texto></View>
     </View>
     <Resposta c={c} valor={respostas[c.p.id] ?? null} />
+    {aoUsarEmPost ? <Botao rotulo="Usar em um post" rotuloAcessivel={`Usar em um post: ${c.p.rotulo}`} Icone={ImagePlus} tipo="secundario" tamanho="pequeno" style={estilos.usar} aoTocar={aoUsarEmPost} /> : null}
   </View>;
 }
 
@@ -159,6 +169,7 @@ export function GraficoDosDias({ dias, valor }: { dias: readonly number[]; valor
 
 const estilos = StyleSheet.create({
   esticar: { flexGrow: 1 },
+  usar: { alignSelf: 'flex-start' },
   grade: { gap: VAO_DOS_CARTOES },
   linha: { flexDirection: 'row', gap: VAO_DOS_CARTOES, alignItems: 'stretch' },
   cartao: { flex: 1, flexBasis: 0, minWidth: 0, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },

@@ -362,6 +362,7 @@ for (const largura of [390, 1280]) {
 
     test('Treinador sem FINANCEIRO_LER: o ATRASO aparece como "Acesso desativado" (lista, cabeçalho e cartão), nunca "pausado" nem cobrança vencida, sem ações de pausa', async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 900 });
+      await fixarHoje(page);
       const aluno: AlunoDetalhe = { ...ALUNO_DETALHE_BASE, acessoDesativadoEm: '2026-10-18T12:00:00Z', acessoDesativadoMotivo: 'ATRASO' };
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
         ...(await rotasDoTreinador(page, () => aluno, PERMISSOES_TREINADOR)),

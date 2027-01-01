@@ -125,6 +125,7 @@ for (const largura of [390, 1280, 1920]) {
         await historicoChegou;
         await json(route, [ATUAL, ANTERIOR]);
       }) });
+      await page.clock.setFixedTime(new Date('2026-11-24T15:00:00Z'));
       await page.goto(`/treinador/atualizacoes/${ID}`);
       await expect(page.getByRole('heading', { level: 1, name: new RegExp(`${ALUNO.nome} · Atualização`) })).toBeVisible();
       const bloco = page.getByTestId('pontos-de-atencao');

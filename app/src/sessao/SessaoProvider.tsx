@@ -63,6 +63,7 @@ import {
 } from '../plataforma/ponteDesktop';
 import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
 import { cacheImagensDesktop } from '../desktop/cacheImagensDesktop';
+import { esquecerFeedbacks } from '../dominio/feedbackEmPost';
 import { limparLogosEmMemoria } from '../pdf/logoEmMemoria';
 import { CHAVE_PERFIL } from './chavePerfil';
 import { lerRefresh } from './armazenamentoSeguro';
@@ -602,6 +603,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         await encerrarBancoDesktop(conta, apagar);
         // Mesmo se apagar falhar, a pessoa sai: manter a tela aberta com a sessão morta é pior.
         limparLogosEmMemoria();
+        esquecerFeedbacks();
         cacheImagensDesktop.limparTudo();
         definirUsuarioDaSessao(null);
         perfilAtual.current = null;
