@@ -16,6 +16,7 @@ import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RedesSociais;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.inscricoes.Crm.OrigemCadastro;
+import br.com.treinos.api.inscricoes.Crm.Periodicidade;
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AceitarRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AceiteResponse;
@@ -82,6 +83,7 @@ public class InscricaoService {
     static final Duration JANELA_DO_TETO = Duration.ofHours(24);
     /** {@code origem_link} do interessado que chegou pela busca de profissionais (entra como campanha no CRM). */
     static final String ORIGEM_DO_PERFIL = "busca-profissionais";
+    static final String ORIGEM_DA_PAGINA = "pagina-da-consultoria";
     private static final Duration JANELA_DO_REENVIO = Duration.ofMinutes(10);
 
     private final InscricaoRepository inscricoes;
@@ -434,12 +436,33 @@ public class InscricaoService {
     }
 
     /**
+     * O menor plano mensal à mostra, para o "a partir de" da página da consultoria; nulo sem plano mensal. Quem decide mostrar é a
+     * chave da própria página, não a do formulário de inscrição. Não divide plano de outro período.
+     */
+    @Transactional(readOnly = true)
+    public Long menorPrecoMensal() {
+        return planosComerciais.ativos(true).stream().filter(p -> p.periodicidade() == Periodicidade.MENSAL)
+                .map(InscricaoDtos.PlanoDaPagina::valorCentavos).filter(java.util.Objects::nonNull).min(Long::compare).orElse(null);
+    }
+
+    /**
      * "Quero conversar" do perfil profissional (com a consultoria do perfil no {@code TenantContext}): vira interessado no CRM, com o
      * texto consentido e o profissional como responsável. O mesmo WhatsApp com inscrição em atendimento não duplica: só registra
      * que a pessoa pediu contato de novo, no máximo uma vez por dia. Entra no teto diário do link público. Nunca cria aluno.
      */
     @Transactional
     public void registrarInteresse(String nome, String whatsappBruto, String consentimento, UUID profissional, String nomeDoProfissional) {
+        registrarInteresse(nome, whatsappBruto, consentimento, profissional,
+                "Quero conversar pela busca de profissionais, no perfil de " + nomeDoProfissional, ORIGEM_DO_PERFIL);
+    }
+
+    /** O mesmo "Quero conversar", na página pública da consultoria: sem profissional escolhido, a inscrição entra sem responsável. */
+    @Transactional
+    public void registrarInteresseNaConsultoria(String nome, String whatsappBruto, String consentimento) {
+        registrarInteresse(nome, whatsappBruto, consentimento, null, "Quero conversar pela página da consultoria", ORIGEM_DA_PAGINA);
+    }
+
+    private void registrarInteresse(String nome, String whatsappBruto, String consentimento, UUID profissional, String resumo, String origem) {
         consultorias.travar(TenantContext.get()); // de dois envios iguais, o segundo já vê o primeiro
         String whatsapp = Formatos.telefone(whatsappBruto);
         // O teto vem antes de procurar o número: com ele cheio, número conhecido e desconhecido recebem a mesma resposta.
@@ -447,7 +470,6 @@ public class InscricaoService {
                 Instant.now().minus(JANELA_DO_TETO)) >= limiteDiario) {
             throw new MuitasRequisicoesException(JANELA_DO_TETO.toSeconds());
         }
-        String resumo = "Quero conversar pela busca de profissionais, no perfil de " + nomeDoProfissional;
         var aberta = inscricoes.findFirstByWhatsappAndSituacaoInOrderByCriadaEmDesc(whatsapp,
                 List.of(SituacaoInscricao.NOVA, SituacaoInscricao.EM_CONTATO, SituacaoInscricao.EM_NEGOCIACAO));
         if (aberta.isPresent()) {
@@ -461,7 +483,7 @@ public class InscricaoService {
         }
         Inscricao nova = new Inscricao(nome, whatsapp, null, null, null, consentimento,
                 responsaveis.ativo(profissional) ? profissional : null, null);
-        nova.qualificar(null, null, null, null, ORIGEM_DO_PERFIL);
+        nova.qualificar(null, null, null, null, origem);
         Inscricao gravada = inscricoes.saveAndFlush(nova);
         avisarDepoisDoCommit(gravada, false); // só quem nasce aqui: o reenvio para no ramo de cima
         historico.registrar(gravada, TipoEvento.CRIADA, null, null, resumo, null);

@@ -24,6 +24,7 @@ import br.com.treinos.api.execucao.RegistroPeso;
 import br.com.treinos.api.execucao.RegistroPesoRepository;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.vitrine.VitrineResultadoRepository;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -44,6 +45,7 @@ import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -153,6 +155,7 @@ public class ComparacaoDeFotosService {
     private final Auditoria auditoria;
     private final LimiteTentativas limite;
     private final FotoRemocaoRepositorio remocoes;
+    private final VitrineResultadoRepository resultados;
     private final JsonMapper json;
     private final TransactionTemplate leitura;
     private final TransactionTemplate gravacao;
@@ -161,8 +164,8 @@ public class ComparacaoDeFotosService {
                                     RegistroPesoRepository pesos, ObjectProvider<ArmazenamentoDeFotos> armazenamento,
                                     FotosProperties propriedades, LogoRepositorio logos,
                                     ConsultoriaRepository consultorias, Auditoria auditoria,
-                                    LimiteTentativas limite, FotoRemocaoRepositorio remocoes, JsonMapper json,
-                                    PlatformTransactionManager transacoes) {
+                                    LimiteTentativas limite, FotoRemocaoRepositorio remocoes, VitrineResultadoRepository resultados,
+                                    JsonMapper json, PlatformTransactionManager transacoes) {
         this.leitura = new TransactionTemplate(transacoes);
         this.leitura.setReadOnly(true);
         this.gravacao = new TransactionTemplate(transacoes);
@@ -177,6 +180,7 @@ public class ComparacaoDeFotosService {
         this.auditoria = auditoria;
         this.limite = limite;
         this.remocoes = remocoes;
+        this.resultados = resultados;
         this.json = json;
     }
 
@@ -211,6 +215,11 @@ public class ComparacaoDeFotosService {
         }
         Instant quando = autorizado ? Instant.now() : null;
         aluno.definirUsoDeImagem(quando);
+        if (!autorizado) {
+            // Quem revoga o uso das fotos não quer a foto pública: o "sim" da página da consultoria sai junto.
+            aluno.definirFotosNaPagina(null, false);
+            resultados.apagarDoAluno(aluno.getId());
+        }
         auditoria.registrarEvento(autorizado ? "USO_DE_IMAGEM_AUTORIZADO" : "USO_DE_IMAGEM_REVOGADO",
                 "ALUNO", aluno.getId(), autorizado ? RESUMO_AUTORIZADO : RESUMO_REVOGADO);
         return new UsoDeImagem(quando);
@@ -243,6 +252,115 @@ public class ComparacaoDeFotosService {
         gravacao.executeWithoutResult(status ->
                 auditoria.registrarEvento("COMPARACAO_DE_FOTOS_GERADA", "ALUNO", alunoId, RESUMO_GERADA));
         return arquivo;
+    }
+
+    /** Cada metade do antes e depois da página da consultoria (3:4), com o vão entre elas. */
+    private static final int METADE_DO_RESULTADO = 538;
+    private static final int ALTURA_DO_RESULTADO = 720;
+    private static final int VAO_DO_RESULTADO = 4;
+
+    /** A imagem do antes e depois, ainda sem gravar. Classe, e não record: o byte[] no record é recusado. */
+    public static final class AntesEDepois {
+        private final UUID antes;
+        private final UUID depois;
+        private final int intervaloDias;
+        private final LocalDate antesEm;
+        private final byte[] jpeg;
+
+        private AntesEDepois(UUID antes, UUID depois, LocalDate antesEm, int intervaloDias, byte[] jpeg) {
+            this.antesEm = antesEm;
+            this.antes = antes;
+            this.depois = depois;
+            this.intervaloDias = intervaloDias;
+            this.jpeg = jpeg;
+        }
+
+        public UUID antes() { return antes; }
+        public UUID depois() { return depois; }
+        public LocalDate antesEm() { return antesEm; }
+        public int intervaloDias() { return intervaloDias; }
+        public byte[] jpeg() { return jpeg.clone(); }
+    }
+
+    private record Par(ArmazenamentoDeFotos bucket, ObjetoDeFoto antes, ObjetoDeFoto depois, LocalDate antesEm, int intervaloDias) {
+    }
+
+    /**
+     * Antes e depois para a página da consultoria: duas fotos do aluno que deu o "sim" da página (409 sem ele), a mais antiga à
+     * esquerda (datas iguais: 422), sem moldura, logo nem texto, para o app escrever o intervalo por cima. Não grava nem audita:
+     * quem chama grava e reconfere o "sim". Como em {@link #gerar}, o desenho roda fora de transação.
+     */
+    public AntesEDepois antesEDepois(UsuarioAutenticado eu, UUID alunoId, List<UUID> fotoIds, List<Ajuste> ajustes) {
+        limite.comparacaoDeFotos(eu.usuarioId());
+        if (fotoIds == null || fotoIds.size() != 2 || fotoIds.contains(null) || fotoIds.getFirst().equals(fotoIds.getLast())) {
+            throw new ValidacaoException("Confira o resultado.", "RESULTADO_INVALIDO",
+                    List.of(new ApiError.FieldError("fotoIds", "Escolha duas fotos.")));
+        }
+        List<Ajuste> pedidos = ajustes == null ? List.of() : ajustes;
+        boolean comAnamnese = AcessoAtual.pode("ANAMNESE_LER");
+        Par par = leitura.execute(status -> {
+            Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+            if (aluno.getFotosNaPaginaEm() == null) {
+                throw new ConflictException("O aluno não autorizou as fotos na página.", "FOTOS_NA_PAGINA_NAO_AUTORIZADAS");
+            }
+            validarAjustes(List.of(new Imagem(fotoIds, null)), pedidos);
+            Map<UUID, Item> itens = new HashMap<>();
+            montar(alunoId, comAnamnese).forEach(item -> itens.put(item.fotoId(), item));
+            ObjetoDeFoto primeira = objetoDe(alunoId, fotoIds.getFirst(), comAnamnese);
+            ObjetoDeFoto segunda = objetoDe(alunoId, fotoIds.getLast(), comAnamnese);
+            Item a = itens.get(fotoIds.getFirst());
+            Item b = itens.get(fotoIds.getLast());
+            Integer antes = maisAntiga(a, b);
+            if (antes == null) {
+                throw new ValidacaoException("Confira o resultado.", "RESULTADO_INVALIDO",
+                        List.of(new ApiError.FieldError("fotoIds", "Escolha fotos de dias diferentes.")));
+            }
+            ArmazenamentoDeFotos bucket = propriedades.habilitado() ? armazenamento.getIfAvailable() : null;
+            if (bucket == null) {
+                throw FotoException.indisponivel();
+            }
+            int dias = Math.toIntExact(Math.abs(ChronoUnit.DAYS.between(a.data(), b.data())));
+            Item maisVelha = antes == 0 ? a : b;
+            Instant entrouEm = fotos.linhaDoTempo(alunoId).stream().filter(l -> l.fotoId().equals(maisVelha.fotoId()))
+                    .map(LinhaDaFoto::criadaEm).findFirst().orElse(null);
+            return new Par(bucket, antes == 0 ? primeira : segunda, antes == 0 ? segunda : primeira,
+                    dataParaAIdade(maisVelha.data(), entrouEm), dias);
+        });
+        byte[] jpeg = VagaDeDesenho.comVaga(() -> ladoALado(par, pedidos));
+        return new AntesEDepois(par.antes().fotoId(), par.depois().fotoId(), par.antesEm(), par.intervaloDias(), jpeg);
+    }
+
+    /**
+     * A data da atualização é a agendada, e a foto pode ter entrado antes dela: para a trava de idade vale a menor das duas.
+     * Foto lançada pela equipe (histórico) só tem a data digitada.
+     */
+    static LocalDate dataParaAIdade(LocalDate data, Instant entrouEm) {
+        LocalDate envio = entrouEm == null ? data : entrouEm.atZone(Fuso.BRASILIA).toLocalDate();
+        return envio.isBefore(data) ? envio : data;
+    }
+
+    /** As duas fotos ainda podem ir à página (404 se alguma saiu): para quem grava o resultado, na transação dele. */
+    @Transactional(readOnly = true)
+    public void exigirNoAlcance(UUID alunoId, List<UUID> fotoIds) {
+        boolean comAnamnese = AcessoAtual.pode("ANAMNESE_LER");
+        fotoIds.forEach(id -> objetoDe(alunoId, id, comAnamnese));
+    }
+
+    private static byte[] ladoALado(Par par, List<Ajuste> pedidos) {
+        List<Retangulo> lugares = List.of(new Retangulo(0, 0, METADE_DO_RESULTADO, ALTURA_DO_RESULTADO),
+                new Retangulo(METADE_DO_RESULTADO + VAO_DO_RESULTADO, 0, METADE_DO_RESULTADO, ALTURA_DO_RESULTADO));
+        List<ObjetoDeFoto> objetos = List.of(par.antes(), par.depois());
+        List<FotoDaArte> prontas = new ArrayList<>();
+        List<Arte.Elemento> elementos = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            UUID id = objetos.get(i).fotoId();
+            Ajuste ajuste = pedidos.stream().filter(a -> a.fotoId().equals(id)).findFirst().orElse(null);
+            prontas.add(FotoDaArte.preparar(par.bucket().ler(objetos.get(i).chave()), List.of(lugares.get(i)),
+                    ajuste == null ? null : enquadramento(ajuste)));
+            elementos.add(new Arte.Foto(lugares.get(i), 0, i));
+        }
+        return RenderizadorDeArte.jpeg(new Arte(2 * METADE_DO_RESULTADO + VAO_DO_RESULTADO, ALTURA_DO_RESULTADO, "#111111",
+                elementos), prontas, null);
     }
 
     private static ArquivoComparacao desenhar(Preparo preparo, FormatoPedido formato, Aparencia aparencia, List<Imagem> imagens,
@@ -456,6 +574,7 @@ public class ComparacaoDeFotosService {
      */
     @Transactional
     public void excluir(UUID alunoId, UUID fotoId) {
+        alunos.buscarParaAlterar(alunoId); // em fila com quem está gravando um resultado da página com esta foto
         boolean comAnamnese = AcessoAtual.pode("ANAMNESE_LER");
         AtualizacaoFoto foto = fotos.findById(fotoId).filter(f -> aoAlcance(f, alunoId, comAnamnese))
                 .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
@@ -465,6 +584,7 @@ public class ComparacaoDeFotosService {
             throw new NaoEncontradoException("Foto não encontrada.");
         }
         remocoes.enfileirar(List.of(ObjetoDeFoto.de(foto)));
+        resultados.apagarDaFoto(fotoId);
         auditoria.registrarEvento("FOTO_EXCLUIDA", "ALUNO", alunoId, RESUMO_EXCLUIDA);
     }
 

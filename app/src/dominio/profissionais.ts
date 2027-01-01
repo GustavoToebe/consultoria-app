@@ -1,7 +1,7 @@
 import { ErroApi } from '@plataforma/web';
 
 import type {
-  CartaoDoProfissional, ItemDaOferta, PerfilProfissional, PerfilProfissionalCorpo,
+  ItemDaOferta, PerfilProfissional, PerfilProfissionalCorpo,
 } from '../api/profissionais';
 import type { PlataformaDoApp } from './financeiro';
 import { centavosDaTela, centavosParaCampo, centavosParaTela, dataDaTela, dataParaTela, plural } from './formatos';
@@ -50,7 +50,8 @@ export const seloDoRegistro = (conferidoEm: string | null): string | null =>
 export const contagemDeProfissionais = (mostrados: number, total: number): string =>
   mostrados < total ? `${mostrados} de ${plural(total, 'profissional', 'profissionais')}` : plural(mostrados, 'profissional', 'profissionais');
 
-export const juntarProfissionais = (atuais: CartaoDoProfissional[], novos: CartaoDoProfissional[]): CartaoDoProfissional[] => {
+/** "Carregar mais": quem subiu na ordem entre uma página e outra não aparece duas vezes. */
+export const juntarPorCodigo = <T extends { codigo: string }>(atuais: T[], novos: T[]): T[] => {
   const jaTem = new Set(atuais.map((p) => p.codigo));
   return [...atuais, ...novos.filter((p) => !jaTem.has(p.codigo))];
 };

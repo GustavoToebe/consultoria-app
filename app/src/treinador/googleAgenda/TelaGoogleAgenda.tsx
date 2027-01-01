@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { ArrowDown, ArrowUp, CalendarPlus, EyeOff, RefreshCw, ShieldCheck, Unplug } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, CalendarPlus, Eye, EyeOff, RefreshCw, ShieldCheck, Unplug } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, useWindowDimensions, View } from 'react-native';
 
@@ -9,7 +9,7 @@ import {
 } from '../../api/rotas';
 import type { ConexaoGoogleAgenda, RecusaGoogleAgenda } from '../../api/tipos';
 import { diaCurtoEmBrasilia, instanteRelativo } from '../../dominio/datasRelativas';
-import { cartaoDaSituacao, estaLigada, retornoDoGoogle } from '../../dominio/googleAgenda';
+import { cartaoDaSituacao, estaLigada, outrasLigadas, retornoDoGoogle } from '../../dominio/googleAgenda';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -18,7 +18,7 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { esquecerDaSessao, useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { Cartao } from '../../ui/Cartao';
 import { ColunasLivres } from '../../ui/ColunasLivres';
-import { errosPorCampo, textoDoErro } from '../../ui/erros';
+import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { InterruptorComMotivo } from '../../ui/InterruptorComMotivo';
@@ -30,12 +30,19 @@ import { Tela, useFaixaMedidaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { CartaoDaMudanca } from './CartaoDaMudanca';
+import { CartaoDasOutrasAgendas, type FalhaDaOpcao } from './CartaoDasOutrasAgendas';
+import { esquecerQuePararam, marcarOutras, tirarIda } from './outrasAgendas';
 import { AbrirNoGoogle, AvisoComCodigo } from './PecasDoGoogle';
 import { CHAVE_DA_CONEXAO, guardarConexao } from './useGoogle';
 
 /** O que não deu certo ao conectar, fica na tela até a próxima tentativa (com o código para o suporte, se a API deu um). */
 type Problema = Omit<RecusaGoogleAgenda, 'codigo' | 'oQueFazer'> & { codigo: string | null; oQueFazer?: string };
 const problemaDoErro = (e: unknown): Problema => ({ mensagem: textoDoErro(e), codigo: errosPorCampo(e).codigoDeSuporte ?? null });
+/**
+ * O retorno do Google não diz qual das duas permissões falhou. Com a conta em pé só pode ter sido a de "Ver meus outros
+ * compromissos", e o `motivo` (código da API ou o do Google) escolhe o texto do cartão dela.
+ */
+type ProblemaDoRetorno = Problema & { motivo: string | null };
 
 /**
  * A conta do Google do próprio membro (`docs/planos/google-agenda.md`, imagem 4 do pedido): a situação e a última
@@ -69,7 +76,7 @@ function voltarUmPasso() {
 
 function Conteudo() {
   const { avisar } = useAviso();
-  const { pode, offline } = useSessao();
+  const { pode, offline, usuario } = useSessao();
   const faixa = useFaixaMedidaDaTela();
   const parametros = useLocalSearchParams<{ code?: string; state?: string; error?: string }>();
   const retorno = retornoDoGoogle(parametros);
@@ -80,6 +87,7 @@ function Conteudo() {
   const ligada = estaLigada(conexao?.situacao);
   const mudancas = useCarregar(ligada ? 'google-mudancas' : null, listarMudancasGoogleAgenda);
   const [problema, setProblema] = useState<Problema | null>(null);
+  const [doRetorno, setDoRetorno] = useState<ProblemaDoRetorno | null>(null);
   const [ocupado, setOcupado] = useState<'conectar' | 'desconectar' | 'sincronizar' | null>(null);
   const [confirmar, setConfirmar] = useState(false);
   /** A escolha do título enquanto grava; falhou, volta ao gravado. */
@@ -88,18 +96,25 @@ function Conteudo() {
   useEffect(() => {
     if (!retorno || tratado.current) return;
     tratado.current = true;
+    // Houve resposta: não é o caso de quem voltou sem terminar.
+    if (usuario) void tirarIda(usuario.id);
     const pedido = 'recusa' in retorno
-      ? registrarRecusaGoogleAgenda(retorno.recusa).then(setProblema, () => setProblema({
-        mensagem: 'O Google não concluiu a conexão.', oQueFazer: 'Toque em Conectar de novo.', codigo: null,
+      ? registrarRecusaGoogleAgenda(retorno.recusa).then((r) => setDoRetorno({ ...r, motivo: retorno.recusa }), () => setDoRetorno({
+        mensagem: 'O Google não concluiu a conexão.', oQueFazer: 'Toque em Conectar de novo.', codigo: null, motivo: retorno.recusa,
       }))
-      : conectarGoogleAgenda(retorno.codigo, retorno.estado).then((c) => { guardarConexao(c); avisar('Google Agenda conectado.', 'sucesso'); }, (e: unknown) => setProblema(problemaDoErro(e)));
+      : conectarGoogleAgenda(retorno.codigo, retorno.estado).then((c) => {
+        guardarConexao(c);
+        esquecerQuePararam();
+        avisar(outrasLigadas(c) ? 'Opção ligada. Escolha as agendas que quer ver.' : 'Google Agenda conectado.', 'sucesso');
+      }, (e: unknown) => setDoRetorno({ ...problemaDoErro(e), motivo: codigoApi(e) ?? null }));
     // O endereço perde o código e o state: recarregar a página não repete o pedido. `setParams` não remonta a tela (o aviso fica).
     void pedido.finally(() => router.setParams(Object.fromEntries(Object.keys(parametros).map((p) => [p, undefined]))));
-  }, [retorno, parametros, avisar]);
+  }, [retorno, parametros, avisar, usuario]);
 
   const rodar = async (qual: NonNullable<typeof ocupado>, acao: () => Promise<void>) => {
     setOcupado(qual);
     setProblema(null);
+    setDoRetorno(null);
     try {
       await acao();
     } catch (e: unknown) {
@@ -112,6 +127,8 @@ function Conteudo() {
   const conectar = () => rodar('conectar', async () => { window.location.assign((await autorizarGoogleAgenda()).url); });
   const desconectar = () => rodar('desconectar', async () => {
     await desconectarGoogleAgenda();
+    marcarOutras(false);
+    esquecerQuePararam();
     avisar('Google Agenda desconectado.', 'neutro');
     esquecerDaSessao(`${CHAVE_DA_CONEXAO}-itens`);
     dados.recarregar();
@@ -140,12 +157,20 @@ function Conteudo() {
 
   const mostrarTitulo = titulo ?? conexao.mostrarTitulo;
   const falha = dados.erro ?? mudancas.erro;
+  const outras = conexao.outrasAgendas;
+  const falhaDaOpcao: FalhaDaOpcao | null = doRetorno && ligada && outras ? { motivo: doRetorno.motivo, codigo: doRetorno.codigo } : null;
+  // A conta caiu enquanto o Google respondia (desconectada em outra aba): "a opção" do texto da API não diz isso.
+  const contaCaiu = doRetorno?.motivo === 'GOOGLE_AGENDA_OUTRAS_DESLIGADAS' && !ligada
+    ? { ...doRetorno, mensagem: 'A conta foi desconectada enquanto o Google respondia.', oQueFazer: 'Para usar de novo, conecte a conta.' } : null;
   const semConta = ['DESCONECTADA', 'DESCONECTANDO', 'NAO_TERMINOU'].includes(conexao.situacao);
   // `peso`: a altura estimada; no PC o próximo cartão vai para a coluna mais baixa. No celular, a ordem da imagem aprovada.
   const pecas: { chave: string; peso: number; conteudo: ReactNode }[] = [
-    { chave: 'conta', peso: ligada ? 15 : 10, conteudo: <CartaoDaConta conexao={conexao} problema={problema} ocupado={ocupado} offline={offline}
+    { chave: 'conta', peso: ligada ? 15 : 10, conteudo: <CartaoDaConta conexao={conexao} problema={problema ?? (falhaDaOpcao ? null : contaCaiu ?? doRetorno)} ocupado={ocupado} offline={offline}
       aoConectar={() => void conectar()} aoSincronizar={() => void sincronizar()} aoDesconectar={() => setConfirmar(true)} /> },
-    { chave: 'regras', peso: 20, conteudo: <OQueVaiEVolta mostrarTitulo={mostrarTitulo} podeAlterar={pode('AGENDA_ALTERAR')} /> },
+    // Sem o campo na resposta a consultoria não está liberada: nada da opção existe.
+    ...(outras ? [{ chave: 'outras', peso: outrasLigadas(conexao) ? 14 : 6, conteudo: <CartaoDasOutrasAgendas ligadas={outrasLigadas(conexao)} comConta={ligada} offline={offline}
+      falhaDoRetorno={falhaDaOpcao} aoTentar={() => setDoRetorno(null)} /> }] : []),
+    { chave: 'regras', peso: 20, conteudo: <OQueVaiEVolta lendoOutras={outrasLigadas(conexao)} mostrarTitulo={mostrarTitulo} podeAlterar={pode('AGENDA_ALTERAR')} /> },
     { chave: 'titulo', peso: 5, conteudo: <Cartao>
       <InterruptorComMotivo rotulo="Mostrar o título dos meus eventos" ajuda="Desligado, vai só “Compromisso”." valor={mostrarTitulo} aoMudar={mudarTitulo}
         desabilitado={semConta || offline} motivo={semConta ? 'Dá para mudar depois de conectar.' : 'Sem internet.'} />
@@ -211,7 +236,7 @@ function CartaoDaConta({ conexao: c, problema, ocupado, offline, aoConectar, aoS
   );
 }
 
-function OQueVaiEVolta({ mostrarTitulo, podeAlterar }: { mostrarTitulo: boolean; podeAlterar: boolean }) {
+function OQueVaiEVolta({ mostrarTitulo, podeAlterar, lendoOutras }: { mostrarTitulo: boolean; podeAlterar: boolean; lendoOutras: boolean }) {
   return (
     <Cartao titulo="O que vai e o que volta">
       <ListaComIcones itens={[
@@ -220,7 +245,8 @@ function OQueVaiEVolta({ mostrarTitulo, podeAlterar }: { mostrarTitulo: boolean;
           ? 'Só o que está na agenda “Overtraining” do Google. Ao criar lá, escolha essa agenda: vira evento pessoal aqui. Evento pessoal mudado ou apagado lá muda aqui também. Compromisso e retorno mudados lá esperam a sua decisão nesta tela. Reserva online não muda pelo Google.'
           : 'Nada. O seu perfil não altera a agenda, então o que mudar no Google não entra no app.' },
         { icone: ShieldCheck, nome: 'Nunca vai', texto: 'A plataforma não envia: nome de aluno, observação e dados de saúde. O que você escrever no título, no local ou no link vai como está. Evite nome de aluno e dado de saúde.' },
-        { icone: EyeOff, nome: 'Não lemos', texto: 'As suas outras agendas do Google: os compromissos delas não aparecem no Overtraining.' },
+        lendoOutras ? { icone: Eye, nome: 'Só lemos', texto: 'As outras agendas do Google que você escolher: os compromissos delas aparecem na sua Agenda, só para você. Nada muda no Google.' }
+          : { icone: EyeOff, nome: 'Não lemos', texto: 'As suas outras agendas do Google: os compromissos delas não aparecem no Overtraining.' },
       ]} />
     </Cartao>
   );

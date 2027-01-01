@@ -433,6 +433,8 @@ O operador escreve, agenda e arquiva comunicados no painel da Central; o app **b
 
 `posts/MateriaisDaCentral` busca `GET /integracao/v1/produtos/{produto}/materiais` e os bytes de cada arquivo novo, no mesmo desenho dos comunicados (seção 5.4), a cada `treinos.materiais.intervalo-ms` (padrão 10 min; atraso inicial `treinos.materiais.atraso-inicial-ms`, 60 s). Só com `TREINOS_INTEGRACAO_ATIVA=true` **e** `TREINOS_FOTOS_HABILITADO=true`; sem um dos dois, a aba fica vazia. Cada arquivo é conferido (tamanho, SHA-256, primeiros bytes) e copiado para o bucket em `materiais/<material>/<arquivo>`; o material só aparece com todos copiados. O que some do retrato sai do bucket e das tabelas globais `material` e `material_arquivo` (V561). Falha de rede, 4xx/5xx ou resposta sem a lista mantém o que está guardado; item fora do contrato é descartado inteiro. Teste: `MateriaisIntegrationTest`.
 
+**`emAlta` (opcional, parte 7 dos Posts):** o mesmo retrato pode trazer `emAlta: [{rede, titulo, porQue, comoAdaptar, link, data, validoAte}]`, os escolhidos pela equipe para a seção "Em alta": `rede` `YOUTUBE`, `INSTAGRAM` ou `TIKTOK`; `titulo` até 120, `porQue` até 400, `comoAdaptar` até 600 caracteres; `link` `https`; `data` e `validoAte` em `AAAA-MM-DD`; no máximo 12. Sem o campo, fica o que estava; lista vazia apaga; item fora do contrato é descartado. Não depende do bucket (`posts/EmAlta`). **A Central ainda não envia o campo.**
+
 ## 6. Produção na VPS (Fase 6)
 
 O consultoria-app roda em `https://overtraining.app` (API em `/api`) a partir de imagens do GHCR; o compose, o proxy
