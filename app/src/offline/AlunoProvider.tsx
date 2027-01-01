@@ -997,10 +997,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // O que ficou como falha por pasta concluída volta para a fila sozinho, só aqui na abertura (D6 revista em 29/12).
       // Depois do descarte, e sem a conclusão fora da janela: nada volta para ser apagado sem aviso.
       .then(() => repositorio.reenviarRecusadosDaPastaConcluida(inicioDaJanelaDeConclusao(hojeDoCiclo()))).catch(() => undefined)
-      .then(() => Promise.all([repositorio.lerPacote(), repositorio.listar(), repositorio.lerCargasDeTrabalho(),repositorio.lerAtualizacao(),repositorio.lerMobilidade(),repositorio.listarMobilidade(),repositorio.lerDemonstracoes(),repositorio.listarSessoesConcluidas(),repositorio.lerIniciosDoTreino(),repositorio.listarAgua(),repositorio.listarMarcacoesDaDieta(),repositorio.lerPreferenciaDeMarcacao()])).then(
+      .then(() => Promise.all([repositorio.lerPacote(), repositorio.listar(), repositorio.lerCargasDeTrabalho(),repositorio.lerAtualizacao(),repositorio.lerMobilidade(),repositorio.listarMobilidade(),repositorio.lerDemonstracoes(),repositorio.listarSessoesConcluidas(),repositorio.lerIniciosDoTreino(),repositorio.listarAgua(),repositorio.listarMarcacoesDaDieta(),repositorio.lerPreferenciaDeMarcacao(),
+        // Junto: o que ficou digitado é salvo logo depois e precisa saber se a máquina divide o peso.
+        repositorio.lerAparelhos().catch((): AparelhoLocal[] => [])])).then(
       async (lidos) => [...lidos, await repositorio.lerPacoteRecusado()] as const,
     ).then(
-      ([p, r, c, a, m, ml, dem, cl, ini, ag, mc, pf, recusado]) => {
+      ([p, r, c, a, m, ml, dem, cl, ini, ag, mc, pf, ap, recusado]) => {
         if (!vivo) return;
         setPacoteRecusado(recusado);
         setAguaLocal(ag);
@@ -1011,7 +1013,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         void repositorio.listarNotas().then(setNotasLocais, () => undefined);
         void repositorio.lerPreferenciaDeAgua().then((pa) => vivo && pa && !mudancasNaAgua.current && setPreferenciaDeAguaLocal(pa), () => undefined);
         void repositorio.listarMidias().then(setMidiasLocais, () => undefined);
-        void repositorio.lerAparelhos().then(setAparelhos, () => undefined);
+        setAparelhos(ap);
         void repositorio.listarCardios().then(setCardiosLocais, () => undefined);
         void repositorio.lerCardioEmAndamento().then((e) => vivo && setCardioEmAndamento((agora) => agora ?? e), () => undefined);
         void repositorio.lerUltimasNotas().then((u) => vivo && setUltimasNotas((agora) => (agora.length ? agora : u)), () => undefined);

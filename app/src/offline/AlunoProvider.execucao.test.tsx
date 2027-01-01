@@ -2,7 +2,10 @@ import type { ReactTestRenderer } from 'react-test-renderer';
 
 import { ErroApi } from '../api/cliente';
 import type { LoteResponse, PlacasDoExercicio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse, UltimasNotasResponse } from '../api/tipos';
+import { comSemDivisao } from '../dominio/aparelho';
+import { comPendencias } from '../dominio/aparelhoSincronizado';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
+import { exercicio, serie as seriePlano, sessao as sessaoPlano } from '../dominio/exemplosDeTreino.apoioTeste';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { chaveDoRascunhoDaSerie } from '../dominio/rascunhoDaSerie';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
@@ -644,6 +647,24 @@ describe('digitou, salvou (28/12)', () => {
     expect(Object.keys(ultimo.rascunhosDeSerie)).toHaveLength(1);
     const salvas = await agir(() => ultimo.salvarPreenchidas(() => true, true));
     expect(salvas.map((s) => s.registro)).toMatchObject([{ serieUid: 'velha', data: antigo, carga: 50, repeticoes: null, concluida: true, alteradoEm: EM }]);
+  });
+
+  it('app morto antes de salvar, na máquina que não divide o peso: a abertura espera a leitura das máquinas e a série leva a marca', async () => {
+    const plano = exercicio('e1', { exercicioId: 'x1', series: [seriePlano('hoje')], perfilDeResistencia: { divisao: [{ nome: 'Em cima', percentual: 70 }, { nome: 'Embaixo', percentual: 30 }] } });
+    await mockRepositorio.salvarPacote({
+      treino: { versaoId: 'v1', conteudo: { sessoes: [sessaoPlano('s1', [plano])] } }, marca: { nome: 'Equipe Fictícia' }, configuracao: { tipoTrabalho: 'WS', arredondamentoKg: 0.5 },
+    } as unknown as Parameters<RepositorioLocal['salvarPacote']>[0]);
+    expect(await mockRepositorio.lerPacote()).not.toBeNull();
+    await mockRepositorio.alterarAparelhos((a) => comPendencias(a, comSemDivisao(a, { id: 'padrao-x1', apelido: 'Máquina 1' }, true)));
+    await mockRepositorio.salvarRascunhoDeSerie(chaveDoRascunhoDaSerie(ref('hoje')), { carga: 40, repeticoes: 10, contexto }, new Date().toISOString());
+    const ler = mockRepositorio.lerAparelhos.bind(mockRepositorio);
+    jest.spyOn(mockRepositorio, 'lerAparelhos').mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return ler();
+    });
+    await montar();
+    await assentar();
+    expect((await mockRepositorio.listar()).map((r) => [r.serieUid, r.montagem?.semDivisao])).toEqual([['hoje', true]]);
   });
 
   it('desmarcada (ou "Desfazer") não volta a se salvar até mudar o número', async () => {

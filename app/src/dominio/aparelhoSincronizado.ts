@@ -175,7 +175,8 @@ export function resolverConflito(locais: readonly AparelhoLocal[], id: string, e
   return locais.map((a) => {
     if (a.id !== id || !a.conflito) return a;
     const { conflito, semRetorno: _enviados, ...resto } = a;
-    if (escolha === 'APARELHO') return { ...resto, versao: conflito.versao, situacao: 'LOCAL' };
+    // Sem a escolha da máquina aqui, vai `false`: ausente, o servidor manteria a dele.
+    if (escolha === 'APARELHO') return { ...resto, semDivisao: a.semDivisao ?? false, versao: conflito.versao, situacao: 'LOCAL' };
     return doServidor(conflito, resto) ?? a;
   });
 }

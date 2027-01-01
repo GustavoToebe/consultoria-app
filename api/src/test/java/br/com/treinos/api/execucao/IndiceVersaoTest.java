@@ -3,6 +3,7 @@ package br.com.treinos.api.execucao;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria.TipoDeSerie;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.SerieFeita;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.Cardio;
@@ -13,9 +14,13 @@ import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 import br.com.treinos.api.treino.PedidoDoCardio;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -115,5 +120,35 @@ class IndiceVersaoTest {
         assertThat(indice.divisaoPedida(propria, uid, exercicioId)).isEqualTo(daSerie);
         assertThat(indice.divisaoPedida(soRecado, uid, exercicioId)).as("a série trocou o pedido por um recado").isNull();
         assertThat(indice.divisaoPedida(comum, uid, UUID.randomUUID())).as("alternativa do dia").isNull();
+    }
+
+    /** O plano mudou no meio do dia: cada série mostra o pedido da versão em que foi feita. */
+    @Test
+    void duasVersoesNoMesmoDiaMostramCadaUmaOSeuPedido() {
+        UUID sessao = UUID.randomUUID();
+        UUID uid = UUID.randomUUID();
+        UUID exercicioId = UUID.randomUUID();
+        UUID primeira = UUID.randomUUID();
+        UUID segunda = UUID.randomUUID();
+        List<PontoDaDivisao> antes = List.of(new PontoDaDivisao("Em cima", 70), new PontoDaDivisao("Embaixo", 30));
+        List<PontoDaDivisao> depois = List.of(new PontoDaDivisao("Em cima", 50), new PontoDaDivisao("Embaixo", 50));
+        Map<UUID, IndiceVersao> indices = new HashMap<>();
+        List<ExecucaoSerie> feitas = new ArrayList<>();
+        for (List<PontoDaDivisao> pedido : List.of(antes, depois)) {
+            UUID versao = UUID.randomUUID();
+            ExercicioPlano ex = new ExercicioPlano(uid, exercicioId, "Remada", "MAQUINA", null, null, true, "kg", List.of(
+                    Serie.de(primeira, "WORKING", 6, 8, null), Serie.de(segunda, "WORKING", 6, 8, null)))
+                    .comPerfil(new PerfilPrescrito(pedido, null));
+            indices.put(versao, new IndiceVersao(versao, new ConteudoTreino(null, null, List.of(
+                    new Sessao(sessao, "Treino A", 1, "TREINO", null, null, null, List.of(ex))))));
+            ExecucaoSerie e = new ExecucaoSerie();
+            Map.of("planoVersaoId", versao, "sessaoUid", sessao, "exercicioUid", uid, "exercicioId", exercicioId,
+                    "serieUid", pedido.equals(antes) ? primeira : segunda, "data", LocalDate.of(2026, 12, 31))
+                    .forEach((campo, valor) -> ReflectionTestUtils.setField(e, campo, valor));
+            feitas.add(e);
+        }
+
+        assertThat(HistoricoService.agrupar(feitas, indices, Map.of(), Map.of(), true, x -> null, x -> null).get(0).sessoes().get(0)
+                .exercicios().get(0).series()).extracting(SerieFeita::divisaoPedida).containsExactly(antes, depois);
     }
 }

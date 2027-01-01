@@ -67,6 +67,14 @@ describe('a marca em cada série', () => {
     expect(comMarcaDeSemDivisao({ ...dados, montagem: ajustada }, [maquina], plano).montagem).toEqual({ ...ajustada, semDivisao: true });
   });
 
+  it('sem montagem na série, leva os ajustes que a máquina já guarda: os deste exercício, senão os do cadastro', () => {
+    const banco = (posicao: number) => [{ nome: 'Banco', posicao, limite: 8 }];
+    const comAjustes = { ...maquina, ajustes: banco(4) };
+    expect(comMarcaDeSemDivisao(dados, [comAjustes], plano).montagem).toEqual({ ...montagem({ ajustes: banco(4) }), semDivisao: true });
+    const usada = { ...comAjustes, ultimas: { leg: { montagem: montagem({ ajustes: banco(6) }), data: '2026-12-20', em: '2026-12-20T10:00:00Z' } } };
+    expect(comMarcaDeSemDivisao(dados, [usada], plano).montagem).toEqual({ ...montagem({ ajustes: banco(6) }), semDivisao: true });
+  });
+
   it('não entra onde não cabe: máquina que divide, série sem pedido, outro exercício, por ponto, sem registro ou outra versão', () => {
     expect(comMarcaDeSemDivisao(dados, [{ ...maquina, semDivisao: false }], plano)).toBe(dados);
     for (const mudanca of [{ serieUid: 's2' }, { exercicioId: 'alternativa' }, { exercicioId: null }, { montagem: nosPontos }, { planoVersaoId: 'v0' }, { carga: null, repeticoes: null, concluida: false }]) {

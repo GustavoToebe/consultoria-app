@@ -16,6 +16,7 @@ import {
 } from '../dominio/cargaEAjustes';
 import { cargaDigitada, leituraDaCarga, type CargaDigitada, type MudancaDaCarga } from '../dominio/cargaDigitada';
 import { ANILHAS_SUGERIDAS, type Academia, type TipoDeEquipamento } from '../dominio/cargasPossiveis';
+import { ajustesGuardados } from '../dominio/maquinaSemDivisao';
 import { comAnilhasDaAcademia } from '../dominio/minhaAcademia';
 import { temDesenho } from '../dominio/perfilDeResistencia';
 import { anilhasDisponiveis, cabeNosPontos, dividirPelosPontos, ladoComPesos, ladoNosPontos } from '../dominio/pesoPorPonto';
@@ -368,7 +369,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
     // Nome digitado sem máquina escolhida é outra máquina, não a de sempre.
     const alvo = f.apelido.trim() ? maquina : destino;
     if (semVagaDeMaquina(aparelhos, alvo.id)) { avisar(SEM_VAGA_PARA_A_ESCOLHA, 'perigo'); return; }
-    const guardados = aparelhos.find((a) => a.id === alvo.id)?.ajustes ?? [];
+    const guardados = ajustesGuardados(aparelhos.find((a) => a.id === alvo.id), exercicioId);
     const apelido = f.apelido.trim() || alvo.apelido;
     // Só a máquina e os ajustes que estão na folha; ajuste pela metade não trava a escolha.
     const daFolha = montagemDaFolha({ ...prontos, apelido }, null, { id: alvo.id, apelido }).montagem;

@@ -79,5 +79,6 @@ PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI ver
 - A prévia "Ver como o aluno" não mostra o aviso de placas: nela não se registra.
 - Com 2, 4, 5 ou 6 pontos não há explicação de onde cada um pesa: o app só conhece a posição dos três.
 - Quem usava a alavanca passa a gravar sem ela: os registros novos formam outro grupo de comparação (o recorde antigo continua no histórico).
+- Aba antiga que continua aberta e edita uma série já marcada com "Máquina sem esse ajuste" tira a marca daquela série. Sem camada de compatibilidade: recarregar a página resolve.
 
 Revisão de 31/12: corrigida a reescrita de etapa feita no meio da série; linha só com a montagem não conta como registro no painel. Pendências baixas: (1) apagar e redigitar a carga da única etapa que usa o total perde a divisão (a série simples já é assim); (2) deixar um lado só na montagem mantém o total antigo nas etapas.

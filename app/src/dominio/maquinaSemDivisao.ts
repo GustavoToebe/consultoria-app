@@ -5,7 +5,7 @@
  * que é o que o treinador lê: mudar a escolha depois não reescreve o que já foi feito. Regra pura.
  */
 import type { PontoDaDivisao, TreinoAtual } from '../api/tipos';
-import { lerMontagem, maquinaDoExercicio, temAnilhas, type Aparelho, type MontagemDoAparelho } from './aparelho';
+import { lerMontagem, maquinaDoExercicio, temAnilhas, type AjusteDoAparelho, type Aparelho, type MontagemDoAparelho } from './aparelho';
 import { perfilDaSerie } from './perfilDeResistencia';
 import { cabeNosPontos } from './pesoPorPonto';
 import { todasAsSessoes } from './semanasDoTreino';
@@ -22,6 +22,10 @@ export function maquinaSemDivisao<T extends Aparelho>(
   if (!maquina?.semDivisao) return null;
   return montagem && temAnilhas(montagem) && cabeNosPontos(montagem, divisao) ? null : maquina;
 }
+
+/** Os ajustes (banco, encosto) que a máquina já guarda: os da última vez neste exercício, senão os mais recentes dela. */
+export const ajustesGuardados = (maquina: Aparelho | undefined, exercicioId: string | null): AjusteDoAparelho[] =>
+  (exercicioId ? maquina?.ultimas[exercicioId]?.montagem.ajustes : null) ?? maquina?.ajustes ?? [];
 
 /**
  * O registro com a marca em dia: entra na série que pedia o peso por ponto e foi feita numa máquina que não divide; sai de qualquer
@@ -42,7 +46,7 @@ export function comMarcaDeSemDivisao<T extends {
   const temRegistro = dados.concluida || dados.carga != null || dados.repeticoes != null;
   const maquina = divisao?.length && temRegistro ? maquinaSemDivisao(aparelhos, dados.exercicioId, montagem, divisao) : null;
   if (maquina) {
-    const base = montagem ?? { aparelhoId: maquina.id, apelido: maquina.apelido, ajustes: [], esquerdo: [], direito: [] };
+    const base = montagem ?? { aparelhoId: maquina.id, apelido: maquina.apelido, ajustes: ajustesGuardados(maquina, dados.exercicioId), esquerdo: [], direito: [] };
     return { ...dados, montagem: { ...base, semDivisao: true } };
   }
   if (!montagem?.semDivisao) return dados;
