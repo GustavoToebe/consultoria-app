@@ -14,6 +14,8 @@ public interface CicloRegistroRepository extends JpaRepository<CicloRegistro, UU
 
     List<CicloRegistro> findByAlunoIdOrderByInicioAsc(UUID alunoId);
 
+    boolean existsByAlunoIdAndFimIsNull(UUID alunoId);
+
     @Modifying
     @Query("delete from CicloRegistro r where r.alunoId = ?1")
     void apagarDoAluno(UUID alunoId);

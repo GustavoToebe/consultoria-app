@@ -42,6 +42,7 @@ import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { useCarregar } from '../ui/useCarregar';
+import { useRecarregarAoResponder } from '../ui/useRecarregarAoResponder';
 import { useFaixaDeLargura } from '../ui/useFaixaDeLargura';
 import { useCarregarDaFicha } from './cacheDaFicha';
 import { VazioNoPeriodo } from './evolucao/VazioNoPeriodo';
@@ -80,6 +81,7 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
   const podeGravar = daEquipe && pode('ALUNO_SENSIVEL_ALTERAR');
   // No Histórico, sem internet fica a frase curta dos outros cartões (o peso não é guardado no aparelho).
   const semConexao = !daEquipe && erro instanceof ErroApi && erro.semConexao;
+  useRecarregarAoResponder(daEquipe ? null : erro, recarregar);
   // A largura do cartão (não a da janela) decide o arranjo; medida desde antes de os dados chegarem, já nasce no certo.
   const { largura, aoMedir } = useFaixaDeLargura();
   // Sem nenhum registro a lista não traz a meta: o aluno a lê no próprio cadastro (a ficha da equipe a recebe por prop).
@@ -115,7 +117,7 @@ export function CartaoPeso({ alunoId, metaDoPesoKg, style, periodo, aoVerTudo }:
     );
   };
 
-  const abrirRegistro = () => { setErroSalvar(null); setRegistrando(true); };
+  const abrirRegistro = () => { setData(dataParaTela(hojeIso())); setErroSalvar(null); setRegistrando(true); };
 
   // Quando a linha excluída some, o foco ia ao `body` (a lixeira sai da tela): vai ao "Registrar peso" do cartão.
   const botaoRegistrar = useRef<View>(null);

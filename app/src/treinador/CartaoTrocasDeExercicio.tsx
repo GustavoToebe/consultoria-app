@@ -2,10 +2,10 @@ import { Eye, Undo2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { ErroApi } from '../api/cliente';
 import { desmarcarTrocaVista, marcarTrocaVista, trocasDeExercicioDoAluno } from '../api/rotas';
 import type { TrocaDeExercicio } from '../api/tipos';
-import { hojeIso } from '../dominio/formatos';
 import {
   chaveDaTroca, comVisto, descricaoDasTrocas, idDaTroca, metadadosDaTroca, rotulosDoVisto, seloDaTroca, textoDaTroca,
 } from '../dominio/trocasDeExercicio';
@@ -20,8 +20,7 @@ import { LinhaDaLista, ListaDeLinhas } from '../ui/LinhaDaLista';
 import { useCarregarDaFicha } from './cacheDaFicha';
 
 /** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha). */
-export function consultaDasTrocas(alunoId: string) {
-  const hoje = hojeIso();
+export function consultaDasTrocas(alunoId: string, hoje: string) {
   return { hoje, chave: `trocas-de-exercicio:${alunoId}:${hoje}`, buscar: () => trocasDeExercicioDoAluno(alunoId) };
 }
 
@@ -38,7 +37,7 @@ export function CartaoTrocasDeExercicio({ alunoId, rolarAte, aoRolar, esticar }:
 }) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
-  const consulta = consultaDasTrocas(alunoId);
+  const consulta = consultaDasTrocas(alunoId, useHojeIso());
   const hoje = consulta.hoje;
   const { dados, erro, recarregar, definir } = useCarregarDaFicha(consulta.chave, consulta.buscar);
   const [salvando, setSalvando] = useState<string | null>(null);

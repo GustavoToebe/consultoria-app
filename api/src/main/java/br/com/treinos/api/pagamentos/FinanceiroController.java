@@ -101,6 +101,14 @@ public class FinanceiroController {
         return anexo(exportacao.exportar(de, ate));
     }
 
+    /** CSV do extrato do período, com o mesmo acesso do extrato na tela (fechado para "só os próprios alunos"). */
+    @PreAuthorize(LancamentoController.LER + " and hasAuthority('PERM_ALUNO_LER')")
+    @GetMapping("/financeiro/exportacao/extrato")
+    public ResponseEntity<byte[]> exportarExtrato(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+                                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        return anexo(exportacao.exportarExtrato(de, ate));
+    }
+
     /** CSV do resultado do mês: só categorias e totais, sem aluno. */
     @PreAuthorize(LancamentoController.LER)
     @GetMapping("/financeiro/exportacao/resultado")

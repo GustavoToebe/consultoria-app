@@ -184,6 +184,7 @@ describe('trava "Só os próprios alunos" (D7 da API, decisão de 01/12)', () =>
       expect(podeChamarApi(r, true)).toBe(false);
       expect(podeChamarApi(r, false)).toBe(true);
     }
+    for (const r of ['/financeiro/lancamentos', '/financeiro/lancamentos/categorias', '/inscricoes/indicadores']) expect(podeChamarApi(r, true)).toBe(false);
     for (const r of ['/financeiro/cobrancas', '/financeiro/painel', '/financeiro/inadimplentes/por-aluno', '/financeiro/exportacaox']) expect(podeChamarApi(r, true)).toBe(true);
   });
 });

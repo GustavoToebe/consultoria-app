@@ -3,7 +3,7 @@
 // se achar (NAVEGADOR_PDF manda sobre tudo), senão o Edge ou o Chrome instalado.
 //   node scripts/guias/gerar.mjs
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -43,6 +43,8 @@ const NAVEGADORES = [
   '/usr/bin/chromium',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ].filter(Boolean);
+// O navegador carimba a hora no PDF: sem as datas, o mesmo texto dá o mesmo arquivo.
+const semDatas = (pdf) => readFileSync(pdf, 'latin1').replace(/\/(CreationDate|ModDate) \(D:[^)]*\)/g, '');
 const navegador = NAVEGADORES.find((c) => existsSync(c));
 if (!navegador && !soHtml) throw new Error('Edge ou Chrome não encontrado. Defina NAVEGADOR_PDF com o caminho do executável.');
 
@@ -106,6 +108,10 @@ try {
       { stdio: 'ignore', timeout: 180_000 },
     );
     if (!existsSync(novo) || statSync(novo).size === 0) throw new Error(`PDF não gerado: ${guia.arquivoPdf}`);
+    if (existsSync(destino) && semDatas(destino) === semDatas(novo)) {
+      console.log(`igual ${destino}`);
+      continue;
+    }
     copyFileSync(novo, `${destino}.novo`);
     renameSync(`${destino}.novo`, destino); // só troca o PDF do repositório depois de o novo estar completo
     console.log(`ok  ${destino}`);

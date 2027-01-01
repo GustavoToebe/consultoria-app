@@ -14,15 +14,9 @@
     if (agora >= Date.parse('2026-12-01T00:00:00-03:00') && agora < Date.parse('2026-12-28T00:00:00-03:00')) festa = 'natal';
     else if (agora >= Date.parse('2026-12-28T00:00:00-03:00') && agora < Date.parse('2027-01-05T00:00:00-03:00')) festa = 'ano-novo';
     if (festa) {
+      // O ícone da aba não muda aqui: o da festa só entra depois do login (`trocarIconeDaAba`), porque o Google lê o das
+      // telas públicas, pede endereço estável e não lista SVG.
       raiz.setAttribute('data-festa', festa);
-      // Ícone da aba com o gorro ou o chapéu; o .ico sai para o navegador não o preferir.
-      let icone = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
-      if (icone) {
-        icone.setAttribute('href', '/favicon-' + festa + '.svg');
-        document.querySelectorAll('link[rel="icon"]').forEach(function (outro) {
-          if (outro !== icone) outro.remove();
-        });
-      }
     }
 
     let guardado = null;

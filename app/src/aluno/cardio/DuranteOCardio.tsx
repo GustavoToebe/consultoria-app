@@ -100,7 +100,7 @@ export function DuranteOCardio({ andamento, aoFechar, aoPausarOuRetomar, aoFinal
       ) : (
         <View style={estilos.semAnel}>{tempo(Math.min(width, 640) - espaco(4), width >= LARGURA_MENU_LATERAL ? 152 : 120)}{linhaDaSituacao}</View>
       )}
-      {pedido ? <Texto variante="suave" numerico style={estilos.centro}>Pedido: {pedido}</Texto> : null}
+      {pedido ? <Texto numerico style={estilos.centro}>Pedido: {pedido}</Texto> : null}
       <View style={estilos.cartoes}>
         {meta != null ? <Dado rotulo={chegou ? 'Além da meta' : 'Faltam'} valor={tempoDoCardio(Math.abs(meta - feitos))} /> : null}
         {andamento.comecouEm != null ? <Dado rotulo="Começou às" valor={horaDoInstante(andamento.comecouEm)} /> : null}

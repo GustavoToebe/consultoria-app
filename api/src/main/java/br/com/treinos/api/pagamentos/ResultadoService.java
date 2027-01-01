@@ -85,7 +85,7 @@ public class ResultadoService {
 
     private Map<Chave, Long> somas(UUID consultoria, PagamentosDtos.Periodo periodo) {
         Map<Chave, Long> somas = new LinkedHashMap<>();
-        consulta.porCategoria(consultoria, periodo.de(), periodo.ate())
+        consulta.somasPorCategoria(consultoria, periodo.de(), periodo.ate())
                 .forEach(s -> somas.put(new Chave(s.grupo(), s.categoriaId(), s.categoria()), s.valorCentavos()));
         return somas;
     }

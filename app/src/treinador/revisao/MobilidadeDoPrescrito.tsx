@@ -26,7 +26,7 @@ export function MobilidadeDoPrescrito({ conteudo, secaoUid, aoMudarSecao }: { co
     <View style={estilos.pilha}>
       <CartaoDasOrientacoesDaMobilidade texto={api.orientacoes} />
       <AbasDasSecoes secoes={mobilidade.secoes} selecionada={secao.uid} comProblema={SEM_PROBLEMA} aoSelecionar={aoMudarSecao} />
-      <CartaoDaSecaoDaMobilidade key={secao.uid} aoVerVideo={abrirVideo}
+      <CartaoDaSecaoDaMobilidade key={secao.uid} aoVerVideo={abrirVideo} tituloDaObservacao="Observação"
         secao={{ ...secao, itens: secao.itens.map((i) => ({ ...i, prescricao: i.prescricao ?? SEM_DADO })) }} />
     </View>
   );

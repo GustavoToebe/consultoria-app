@@ -9,6 +9,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 public interface AtualizacaoRepository extends JpaRepository<Atualizacao, UUID> {
+    /** As pastas, entre as pedidas, com alguma atualização já enviada pelo aluno. */
+    @Query("select distinct a.pastaId from Atualizacao a where a.pastaId in :pastaIds and a.enviadaEm is not null")
+    List<UUID> pastasRespondidas(Collection<UUID> pastaIds);
+
     /** As ocorrências da pasta (todas as linhas), em ordem de data. */
     List<Atualizacao> findByPastaIdOrderByDataAtualizacaoAscIdAsc(UUID pastaId);
 

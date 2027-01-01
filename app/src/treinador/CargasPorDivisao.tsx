@@ -2,6 +2,7 @@ import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { montagensDoAparelho } from '../dominio/aparelho';
 import { dataParaTela } from '../dominio/formatos';
 import { letraDaDivisaoNoHistorico, letrasDasDivisoes } from '../dominio/historicoDoAluno';
 import { partesDaDivisao, textoDoVolume, ultimoRegistroDaDivisao, type DivisaoRelatorio, type LinhaCarga } from '../dominio/relatorio';
@@ -12,6 +13,7 @@ import { espaco, fontes, RAIO } from '../tema/tokens';
 import { larguraDaData } from '../ui/larguraDaData';
 import { Tabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
+import { TextoDoAparelho } from '../ui/TextoDoAparelho';
 import { useSecoesAbertas } from '../ui/useSecoesAbertas';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { BlocoDaDivisao } from './BlocoDaDivisao';
@@ -87,13 +89,15 @@ export function CargasPorDivisao({ divisoes, letras: dadas, nascemAbertas = fals
   );
 }
 
-/** Embaixo da linha: o volume de carga do exercício no dia (o do histórico) e a observação do aluno; sem nenhum, nada. */
+/** Embaixo da linha: o volume de carga do exercício no dia (o do histórico), o aparelho com o peso por ponto e a observação do aluno; sem nenhum, nada. */
 function detalheDaLinha(l: LinhaCarga, corDaObservacao: string, unidade: UnidadeDeCarga) {
   const volume = textoDoVolume(l.volume, unidade);
-  if (!volume && !l.observacoes.length) return null;
+  const aparelhos = l.montadas ? montagensDoAparelho(l.montadas, unidade) : null;
+  if (!volume && !aparelhos && !l.observacoes.length) return null;
   return (
     <View style={estilos.detalhes}>
       {volume ? <Texto numerico variante="suave">{volume}</Texto> : null}
+      {aparelhos ? <TextoDoAparelho numerico variante="suave" texto={aparelhos} /> : null}
       {l.observacoes.length ? (
         <View style={[estilos.obs, { borderLeftColor: corDaObservacao }]}>
           <Texto numerico variante="suave" style={estilos.obsTexto}>{l.observacoes.join(' · ')}</Texto>

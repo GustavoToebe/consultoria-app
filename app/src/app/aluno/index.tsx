@@ -27,14 +27,14 @@ import { CartaoSatisfacao } from '../../aluno/satisfacao/CartaoSatisfacao';
 import { CartaoVitrineDoInicio } from '../../aluno/vitrine/CartaoVitrineDoInicio';
 import { useVitrineDoAluno } from '../../aluno/vitrine/useVitrineDoAluno';
 import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
-import { useDiaDeHojeEmBrasilia, useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
+import { useDiaDeHojeEmBrasilia, useHojeEmBrasilia, useHojeIso, useRelogio } from '../../aluno/useDiaDeHoje';
 import { useDietaDoAluno } from '../../aluno/useDietaDoAluno';
 import { caminhoDaConclusao, caminhoDaSessao } from '../../aluno/useSessaoDoDia';
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { daSemana, quantasSemanas, semanaSugerida } from '../../dominio/semanasDoTreino';
 import { textoDoHojeConcluido } from '../../dominio/conclusaoNaTela';
-import { diaDaSemana, hojeIso } from '../../dominio/formatos';
-import { dietaNoInicio, estadoDoHoje, proximoTreino } from '../../dominio/inicioDoAluno';
+import { diaDaSemana } from '../../dominio/formatos';
+import { dietaNoInicio, estadoDoHoje, proximoTreino, TEXTO_PLANO_NOVO_RECUSADO } from '../../dominio/inicioDoAluno';
 import { useAluno } from '../../offline/AlunoProvider';
 import { CartaoInstalarPwa } from '../../pwa/CartaoInstalarPwa';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -54,6 +54,7 @@ import { proximaAtualizacao } from '../../dominio/proximaAtualizacao';
 import { ColunasMedidas } from '../../aluno/inicio/ColunasMedidas';
 import { useArranjoDoInicio } from '../../aluno/inicio/useArranjoDoInicio';
 import { espaco } from '../../tema/tokens';
+import { Alerta } from '../../ui/Estados';
 import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
 
 /**
@@ -64,11 +65,11 @@ import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
  * PDF ficam na aba Treino. Sempre o plano em uso. Em 390 o botão do treino de hoje precisa aparecer na primeira tela.
  */
 export default function InicioAluno() {
+  const hoje = useHojeIso();
   const { pacote, carregando, erroPacote, pacoteRecusado, tentarDeNovo, sessaoConcluidaDe, atualizacao, online, pendentes, mobilidade } = useAluno();
   const { usuario, retornoHabilitado } = useSessao();
-  const dieta = useDietaDoAluno();
+  const dieta = useDietaDoAluno({ aoVoltar: true });
   const vitrine = useVitrineDoAluno().dados;
-  const hoje = hojeIso();
   const hojeDeBrasilia = useHojeEmBrasilia();
   // Aviso da atualização, lida da cópia do aparelho.
   const proxima = proximaAtualizacao(atualizacao, hojeDeBrasilia);
@@ -80,9 +81,10 @@ export default function InicioAluno() {
   const dietaDoPlano = dieta.dados ? dieta.dados.dieta : undefined;
   // Dieta por dia da semana: o dia de Brasília, relido na virada do dia e na volta do app.
   const diaDaDieta = useDiaDeHojeEmBrasilia();
+  const horaDeAgora = useRelogio(() => horaEmBrasilia(new Date()));
   const estadoDaDieta = dietaNoInicio({ conteudo: dietaDoPlano === undefined ? undefined : dietaDoPlano?.conteudo ?? null, erro: !!dieta.erro, dia: diaDaDieta });
   const semPacote = !pacote;
-  const dia = diaDaSemana();
+  const dia = diaDaSemana(new Date(`${hoje}T12:00:00`));
   const estadoHoje = estadoDoHoje({ conteudo, dia, carregando: semPacote && carregando, erro: semPacote && !carregando && !!erroPacote, recusado: semPacote && pacoteRecusado });
 
   // N3: treino de hoje já concluído (só existe com o retorno ligado: sem ele nunca há conclusão).
@@ -101,7 +103,7 @@ export default function InicioAluno() {
   // Na web larga (`largo`) a vitrine leva o "Ver tudo" no cabeçalho do cartão e o Hoje, a Dieta e a Água ganham o desenho
   // largo (lista dos exercícios, refeições do dia, botões de copo na largura do cartão); no celular, os blocos de sempre.
   const estadoDaDietaDeHoje = dietaDeHoje({
-    conteudo: dietaDoPlano === undefined ? undefined : dietaDoPlano?.conteudo ?? null, erro: !!dieta.erro, dia: diaDaDieta, agora: horaEmBrasilia(new Date()),
+    conteudo: dietaDoPlano === undefined ? undefined : dietaDoPlano?.conteudo ?? null, erro: !!dieta.erro, dia: diaDaDieta, agora: horaDeAgora,
   });
   const bloco = (peca: PecaDoInicio | BlocoDoInicioLargo, largo = false): ReactNode => {
     switch (peca) {
@@ -160,6 +162,7 @@ export default function InicioAluno() {
   return (
     <TelaDoAluno bordas={['top']}>
       <CabecalhoDoInicio nome={nome} hoje={hoje} />
+      {pacote && pacoteRecusado ? <View testID="plano-novo-recusado"><Alerta tom="atencao" texto={TEXTO_PLANO_NOVO_RECUSADO} /></View> : null}
       <AvisosDoInicio
         proxima={proxima}
         planoNovo={{ atuais: versoes, publicadoEm: { treino: treino?.publicadoEm, dieta: dieta.dados?.dieta?.publicadoEm } }}

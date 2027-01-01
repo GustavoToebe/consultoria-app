@@ -242,6 +242,19 @@ for (const largura of [390, 1280]) {
       expect(api.errosDaPagina).toEqual([]);
     });
 
+    test('treinador com a trava: sem a contagem de alunos (`membros` nulo), nem na lista nem na confirmação', async ({ page }) => {
+      const pods = comPods([{ ...POD_B, membros: null }]);
+      const api = await abrirMuralDaEquipe(page, pods.rotas);
+      await page.getByRole('button', { name: 'Configurações do mural' }).click();
+      const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
+      await expect(folha.getByText(POD_B.nome, { exact: true })).toBeVisible();
+      await expect(folha.getByText(/de 12 alunos|null/)).toHaveCount(0);
+      await folha.getByRole('button', { name: `Excluir o grupo ${POD_B.nome}` }).click();
+      const painel = page.getByRole('alertdialog', { name: 'Excluir o grupo?' });
+      await expect(painel.getByText(`O grupo «${POD_B.nome}» será excluído. Os alunos do grupo voltam a ficar sem grupo.`)).toBeVisible();
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
     test('treinador: exclui grupo sem publicações com confirmação simples e diz quantos alunos saem', async ({ page }) => {
       const pods = comPods([POD_A, POD_B]);
       const api = await abrirMuralDaEquipe(page, pods.rotas);

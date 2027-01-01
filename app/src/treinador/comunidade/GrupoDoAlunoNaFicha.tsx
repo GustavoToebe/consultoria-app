@@ -87,7 +87,7 @@ function FolhaDoGrupo({ aluno, aoAlterar, aoFechar }: { aluno: AlunoDetalhe; aoA
         <>
           <EscolhaDoGrupo rotulo="Grupo" rotuloDoNulo="Sem grupo" grupos={pods.dados} valor={escolhido} grupoAtualDoAluno={{ podId: atual }}
             aoMudar={(v) => { setEscolhido(v); setRecusa(null); }} />
-          {grupo ? <Texto variante="suave" numerico>{`${grupo.membros} de ${POD_TETO} alunos neste grupo.`}</Texto> : null}
+          {grupo && grupo.membros !== null ? <Texto variante="suave" numerico>{`${grupo.membros} de ${POD_TETO} alunos neste grupo.`}</Texto> : null}
           {escolhido === null && atual !== null ? <Texto variante="suave">{`${nome} sai do grupo e passa a ver só o mural Geral.`}</Texto> : null}
           {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
         </>

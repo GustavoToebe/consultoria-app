@@ -6,11 +6,11 @@ import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { caminhoDaSessao } from '../../aluno/useSessaoDoDia';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FileDown } from 'lucide-react-native';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { historicoAluno, pastasDoAluno } from '../../api/rotas';
+import { conferirConexao, historicoAluno, pastasDoAluno } from '../../api/rotas';
 import type { ExercicioPlano, Sessao } from '../../api/tipos';
 import {
   abaDoHistorico,
@@ -25,7 +25,6 @@ import {
 import { pesoDaDivisao, pesoDaSemana } from '../../dominio/colunasDoHistorico';
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { dataParaTela } from '../../dominio/formatos';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { chipsDoPeriodoDoHistorico } from '../../dominio/filtrosDosCartoes';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import {
@@ -70,8 +69,10 @@ import { BarraDosRegistros } from '../../aluno/historico/BarraDosRegistros';
 import { ColunasDoHistorico } from '../../aluno/historico/ColunasDoHistorico';
 import { RegistrosPorSemana } from '../../aluno/historico/RegistrosPorSemana';
 import { CorpoDoHistorico } from '../../aluno/historico/CorpoDoHistorico';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { useCarregar } from '../../ui/useCarregar';
+import { useRecarregarAoResponder } from '../../ui/useRecarregarAoResponder';
 import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 
 /**
@@ -89,6 +90,7 @@ import { todasAsSessoes } from '../../dominio/semanasDoTreino';
  * Progresso, ficam em uma. O Corpo (28/11) é a `CorpoDoHistorico`: Peso | Fotos e, embaixo, a Avaliação na largura toda.
  */
 export default function HistoricoAluno() {
+  const hoje = useHojeEmBrasilia(); // D4: o dia de Brasília, não o do fuso do aparelho
   const { registros, pacote, escolhida, falhas, tentarDeNovo, online } = useAluno();
   const emAbas = historicoEmAbas(Platform.OS === 'web', useWindowDimensions().width);
   const aba = abaDoHistorico(useLocalSearchParams<{ aba?: string }>().aba);
@@ -101,7 +103,6 @@ export default function HistoricoAluno() {
   const contato = useContatoDoPdf();
   // `null` = o padrão: a pasta em uso, se tem período; senão os últimos 30 dias.
   const [escolhido, setEscolhido] = useState<PeriodoDoHistorico | null>(null);
-  const hoje = hojeEmBrasilia(); // D4: o dia de Brasília, não o do fuso do aparelho
   // Plano em uso (o escolhido para consulta ou o vigente), como no seletor de plano. A pasta anterior é a de antes dela
   // na lista do aluno; as datas vão para a mesma rota de sempre. A busca espera a lista de pastas para não consultar duas vezes.
   const pastas = useCarregar(`pastas-aluno:${pacote?.pacote.geradoEm ?? ''}`, () => pastasDoAluno());
@@ -111,8 +112,15 @@ export default function HistoricoAluno() {
   const opcoesDoPeriodo = opcoesDePeriodo(pasta, anterior);
   const { de, ate } = intervaloDoPeriodo(periodo, hoje, pasta, anterior);
   const aguardandoPastas = pastas.carregando && !pastas.dados;
-  const historico = useCarregar(aguardandoPastas ? null : `hist:${de}:${ate}`, () => historicoAluno(de, ate));
+  const historico = useCarregar(aguardandoPastas ? null : `hist:${de}:${ate}`, () => historicoAluno(de, ate), { aoVoltar: true });
   const naoEnviados = registros.filter((r) => r.situacao !== 'ENVIADO' && r.concluida);
+  // Saiu série da fila: o período busca de novo, senão ela some de "Ainda não enviados" sem aparecer nos Registros.
+  const faltavam = useRef(naoEnviados.length);
+  const { recarregar: recarregarHistorico } = historico;
+  useEffect(() => {
+    if (naoEnviados.length < faltavam.current) recarregarHistorico();
+    faltavam.current = naoEnviados.length;
+  }, [naoEnviados.length, recarregarHistorico]);
 
   // Nomes vêm do plano salvo (o registro guarda só os uids).
   const nomes = new Map<string, { sessao: Sessao; exercicio: ExercicioPlano }>();
@@ -125,6 +133,15 @@ export default function HistoricoAluno() {
     }
   }
   const semConexao = historico.erro instanceof ErroApi && historico.erro.semConexao;
+  useRecarregarAoResponder(historico.erro, historico.recarregar);
+  // Só com o histórico também parado: recarregar as pastas solta a chave dele, que responde e recarregaria as pastas sem fim.
+  useRecarregarAoResponder(semConexao ? pastas.erro : null, pastas.recarregar);
+  const [conferindo, setConferindo] = useState(false);
+  // Só confere: a tela fica como está e, havendo resposta, os cartões parados buscam de novo sozinhos.
+  const tentarAConexao = () => {
+    setConferindo(true);
+    void conferirConexao().finally(() => setConferindo(false));
+  };
   const sessoes = new Map<string, Sessao>();
   for (const { sessao } of nomes.values()) sessoes.set(sessao.uid, sessao);
   const divisoes = historico.dados ? cargasPorDivisao(historico.dados, sessoes) : [];
@@ -202,9 +219,14 @@ export default function HistoricoAluno() {
               </GrupoDoPainel>
             )} />
         ) : null)} />
-      {semConexao ? <Texto variante="suave">Sem conexão: o histórico do servidor aparece quando voltar a internet.</Texto> : null}
+      {semConexao ? (
+        <>
+          <Texto variante="suave">Sem conexão: o histórico do servidor aparece quando voltar a internet.</Texto>
+          <Botao rotulo="Tentar de novo" tipo="secundario" carregando={conferindo} aoTocar={tentarAConexao} />
+        </>
+      ) : null}
       {historico.erro && !semConexao ? <MensagemErro texto={textoDoErro(historico.erro)} erro={historico.erro} tentarDeNovo={historico.recarregar} /> : null}
-      {!historico.dados && historico.carregando ? <Esqueleto /> : null}
+      {!historico.dados && (historico.carregando || aguardandoPastas) ? <Esqueleto /> : null}
       {historico.dados && historico.dados.length === 0 ? (
         // B6: o motivo do vazio sai do domínio (o mesmo texto da ficha do treinador).
         <>

@@ -4,7 +4,7 @@
  */
 export interface PerfilEquipe {
   id:string; nome:string; descricao:string|null; acessoTotal:boolean; sistema:boolean; ativo:boolean;
-  permissoes:string[]; usuarios:number; versao:number; soAlunosProprios?:boolean;
+  permissoes:string[]; usuarios:number|null; versao:number; soAlunosProprios?:boolean;
 }
 export interface PerfilEquipeRequest { nome:string; descricao:string|null; permissoes:string[]; ativo:boolean; soAlunosProprios:boolean; versao:number|null }
 export interface PermissaoEquipe { codigo:string; secao:string; modulo:string; descricao:string; sensivel:boolean }

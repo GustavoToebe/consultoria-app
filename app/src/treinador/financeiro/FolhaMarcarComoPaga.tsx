@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { corpoDosArquivos } from '../../api/exames';
 import type { Contas, LancamentoResponse } from '../../api/financeiroTipos';
 import { anexarComprovante, desfazerPagamentoDoLancamento, pagarLancamento } from '../../api/rotas';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
-import { hojeEmBrasilia, validarValor } from '../../dominio/financeiro';
+import { validarValor } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { quandoVence } from '../../dominio/movimentacoes';
 import { useAviso } from '../../ui/Aviso';
@@ -28,7 +29,7 @@ export function FolhaMarcarComoPaga({ lancamento: l, contas, aoMudar, aoFechar }
   aoFechar: () => void;
 }) {
   const { avisar } = useAviso();
-  const hoje = hojeEmBrasilia();
+  const hoje = useHojeEmBrasilia();
   const [data, setData] = useState(() => dataParaTela(hoje));
   const [valor, setValor] = useState(() => centavosParaCampo(l.valorCentavos));
   const [contaId, setConta] = useState(l.contaId);

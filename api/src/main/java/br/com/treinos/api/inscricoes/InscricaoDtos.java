@@ -80,11 +80,11 @@ public final class InscricaoDtos {
                                 @jakarta.validation.constraints.Min(1) @Max(10000) Integer limiteEntradas) {
     }
 
-    /** {@code versao} nulo = o link nunca teve oferta. {@code entradas}: inscrições que já vieram por oferta neste link. */
+    /** {@code versao} nulo = o link nunca teve oferta. {@code entradas}: inscrições que já vieram por oferta neste link (nulo com a trava "só os próprios alunos"). */
     public record OfertaResponse(Integer versao, boolean ativa, UUID planoComercialId, String categoria, String descricao,
                                  Integer diasDeTeste, UUID modeloReceitaId, String modeloNome, boolean modeloDesatualizado,
                                  boolean publicarModelo, UUID anamneseQuestionarioId, java.time.LocalDate validaAte,
-                                 Integer limiteEntradas, long entradas) {
+                                 Integer limiteEntradas, Long entradas) {
     }
 
     /** A oferta por onde a inscrição entrou, no detalhe da equipe. */
@@ -285,7 +285,7 @@ public final class InscricaoDtos {
 
     /**
      * Contagens no escopo dos filtros (sem a situação); {@code encerradas} = recusadas e desistentes. O valor é a soma
-     * das propostas, em centavos.
+     * das propostas, em centavos (nula com a trava "só os próprios alunos").
      */
     public record Contagens(Map<SituacaoInscricao, Long> porSituacao, long abertas, long encerradas, long todas,
                             long retornosAtrasados, long retornosHoje,

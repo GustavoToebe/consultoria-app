@@ -89,7 +89,7 @@ export const PATENTE_BRONZE: ResumoDaGamificacao['patente'] = { codigo: 'BRONZE'
 export const PATENTE_FERRO = RESUMO_SEM_TREINO.patente;
 
 const SEM_TEMPORADAS: HistoricoDeTemporadas = { melhor: null, itens: [] };
-const RANKING_VAZIO: Ranking = { periodo: 'MES', mes: '2026-10', ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null, primeiros: [], voce: null };
+const RANKING_VAZIO: Ranking = { periodo: 'TEMPORADA', mes: null, preTemporada: true, ativo: true, participa: true, podeParticipar: true, impedimentoDoRanking: null, primeiros: [], voce: null };
 
 export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const naoTratadas: string[] = [];
@@ -98,11 +98,17 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const errosDaPagina: string[] = [];
   page.on('pageerror', (erro) => errosDaPagina.push(erro.stack ?? erro.message));
   await vigiarConfirmacoes(page);
+  // A academia na conta guarda o que o aparelho enviou, como o servidor: um GET depois do envio não pode "esquecer".
+  let academiaNaConta: Record<string, unknown> = { versao: 0, academia: null, equipamentos: {} };
   const mapa: RespostasApi = {
     'GET /actuator/health': { corpo: { status: 'UP' } },
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
+    // Só contagens, na tela do fim do teste e nos planos; o `assinatura-teste-encerrado.spec.ts` troca.
+    'GET /minha-conta/resumo': { corpo: { alunos: 0, equipe: 1, treinos: 0, dietas: 0 } },
+    // Janela do fim do teste: nunca, para não cobrir as telas; o `cartao-do-teste.spec.ts` troca.
+    'POST /minha-conta/aviso-do-teste': { corpo: { mostrar: false } },
     'GET /aluno/cardios': { corpo: [] },
     'GET /aluno/execucoes': { corpo: [] },
     // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
@@ -129,6 +135,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/comunidade/perfil/recordes': { corpo: { escolhidos: [], opcoes: [] } },
     'PUT /aluno/comunidade/perfil/recordes': { corpo: { escolhidos: [], opcoes: [] } },
     'GET /aluno/gamificacao/emblemas': { corpo: [] },
+    'GET /aluno/gamificacao/extrato': { corpo: { itens: [], temMais: false } },
     'GET /aluno/gamificacao/regras': { corpo: REGRAS_DO_ALUNO },
     // Ficha e Configurações do treinador: desligada nos testes que não conferem isso (o cartão da ficha some).
     'GET /alunos/{id}/gamificacao': { corpo: { resumo: { ...RESUMO_SEM_TREINO, ativa: false }, emblemas: [], temporadas: SEM_TEMPORADAS } },
@@ -138,7 +145,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
-    'GET /alunos/{id}/ciclo': { corpo: { ativo: false, registros: [], dias: [] } },
+    'GET /alunos/{id}/ciclo': { corpo: { situacao: 'INDISPONIVEL' } },
     // Ficha: a linha "Avisos pelo WhatsApp" (só com a chave ligada e `WHATSAPP_ALTERAR`).
     'GET /alunos/{id}/avisos-pelo-whatsapp': { corpo: { ligado: false, ultimoAviso: null } },
     // Ficha: o cartão "Prazo de acesso" (V245). Sem prazo nos testes que não conferem isso.
@@ -221,6 +228,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
         versao: null,
       },
     },
+    // Vídeo próprio do exercício: envio desligado nos testes que não conferem isso (o `exercicio-video.spec.ts` troca).
+    'GET /exercicios/videos/uso': { corpo: { usadoBytes: 0, limiteBytes: 1_073_741_824, habilitado: false } },
     // Categorias da vitrine: nenhuma nos testes que não conferem isso (o `e2e/vitrine-categorias.spec.ts` troca).
     'GET /vitrine/categorias': { corpo: [] },
     // A Metodologia mostra a troca livre da consultoria (lê o `GET /consultoria`); o teste que grava usa `rotasDaConsultoria`.
@@ -230,6 +239,13 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/placas': { corpo: [] },
     // Aparelhos do aluno (V270): nada no servidor; o envio do cadastro é aceito como veio.
     'GET /aluno/aparelhos': { corpo: [] },
+    // A academia na conta: nada lá ainda; o que o aparelho enviar é aceito.
+    'GET /aluno/academia': (_pedido, route) => json(route, academiaNaConta),
+    'POST /aluno/academia': (pedido, route) => {
+      const { versaoBase, ...academia } = pedido.corpo as { versaoBase: number } & Record<string, unknown>;
+      academiaNaConta = { ...academia, versao: versaoBase + 1 };
+      return json(route, { situacao: 'ACEITO', academia: academiaNaConta });
+    },
     'POST /aluno/aparelhos': (pedido, route) => {
       const { aparelhos } = pedido.corpo as { aparelhos: ({ id: string; versaoBase: number } & Record<string, unknown>)[] };
       return json(route, {
@@ -278,7 +294,25 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     if (status === 204 || resposta === undefined) return route.fulfill({ status: status === 200 ? 204 : status });
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(resposta) });
   });
+  semRespostaSemRede(page);
   return { naoTratadas, pedidos, errosDaPagina };
+}
+
+/**
+ * `setOffline(true)` não cala os mocks de `page.route`, e para o app qualquer resposta da API é "a internet voltou"
+ * (`aoResponderApi`). Sem rede a API falsa cai junto, inclusive as rotas que o spec registrou por cima: o abort é a
+ * rota mais nova enquanto durar.
+ */
+function semRespostaSemRede(page: Page) {
+  const daApi = (url: URL) => /^\/(api|actuator)\//.test(url.pathname);
+  const cair = (route: Route) => route.abort('internetdisconnected');
+  const contexto = page.context();
+  const setOffline = contexto.setOffline.bind(contexto);
+  contexto.setOffline = async (semRede) => {
+    await page.unroute(daApi, cair);
+    if (semRede) await page.route(daApi, cair);
+    await setOffline(semRede);
+  };
 }
 
 /** Responde JSON a partir de uma função de pedido (atalho para `route.fulfill`). */

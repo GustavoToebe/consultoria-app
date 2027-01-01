@@ -111,6 +111,12 @@ describe('filtros do extrato', () => {
     expect(comOPeriodoDoExtrato(f, { mes: '2028-02' }).periodo).toEqual({ de: '2028-02-01', ate: '2028-02-29' });
   });
 
+  it('o recorte do uso da categoria vai só com ela e as datas, e volta igual pelo endereço', () => {
+    const f = extratoDaCategoria(CONTA, { de: '2026-10-01', ate: '2026-10-19' });
+    expect(extratoParaEndereco(f)).toEqual({ de: '2026-10-01', ate: '2026-10-19', categoria: CONTA });
+    expect(lerExtratoDoEndereco(extratoParaEndereco(f), HOJE_DO_EXTRATO)).toEqual(f);
+  });
+
   it('conta, categoria e tipo vão e voltam pelo endereço, a busca nunca; valor estranho é ignorado', () => {
     const f = { ...lerExtratoDoEndereco({ conta: SEM_CONTA }, HOJE_DO_EXTRATO), tipo: 'SAIDA' as const, categoriaId: CONTA, busca: 'luz' };
     expect(extratoParaEndereco(f)).not.toHaveProperty('busca');
@@ -131,6 +137,5 @@ describe('filtros do extrato', () => {
     expect(mes({ de: '2026-08-05', ate: '2026-08-31' })).toBe('2026-10');
     expect(mes({ mes: 'todos' })).toBe('2026-10');
     expect(mes({ de: '2026-11-01', ate: '2026-11-30' })).toBe('2026-10');
-    expect(extratoDaCategoria('2026-09', 'x')).toEqual({ de: '2026-09-01', ate: '2026-09-30', categoria: 'x' });
   });
 });

@@ -283,6 +283,8 @@ test('voltar do navegador e Esc fecham só o passo a passo, com a lista no mesmo
   const antes = (await caixaParada(nome))!.y;
   await nome.click();
   await expect(titulo(page, 'Borboleta')).toBeVisible();
+  // A entrada do passo a passo no histórico vem um instante depois da tela: voltar antes dela sairia do app.
+  await page.waitForFunction(() => (window.history.state as { folhaNivel?: number } | null)?.folhaNivel === 1);
   await page.goBack();
   await expect(passo(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/aluno\/mobilidade$/);

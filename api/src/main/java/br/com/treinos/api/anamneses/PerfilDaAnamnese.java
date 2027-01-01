@@ -204,8 +204,9 @@ public class PerfilDaAnamnese {
             case ENDERECO -> aluno.alterarEndereco(enderecoDoJson(valor.path("endereco")));
             case DATA_NASCIMENTO -> aluno.alterarDataNascimento(dataParaAplicar(valor.path("texto").asString()));
             case SEXO -> {
+                Sexo anterior = aluno.getSexo();
                 aluno.alterarSexo(Sexo.valueOf(valor.path("texto").asString()));
-                ciclo.desligarSeDeixouDeSerFeminino(aluno);
+                ciclo.desligarSeTrocouDeSexo(aluno, anterior);
             }
             default -> {}
         }
@@ -429,7 +430,7 @@ public class PerfilDaAnamnese {
         String valor = json.writeValueAsString(texto(proposto));
         if (atual.isEmpty()) {
             aluno.alterarSexo(Sexo.valueOf(proposto));
-            ciclo.desligarSeDeixouDeSerFeminino(aluno);
+            ciclo.desligarSeTrocouDeSexo(aluno, null);
             alunos.flush();
             return new Resultado(Resultado.Situacao.PREENCHIDO, valor);
         }

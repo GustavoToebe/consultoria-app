@@ -80,6 +80,25 @@ class ResultadoIntegrationTest extends AbstractIntegrationTest {
         // Resultado menos retirada = o que o extrato do mesmo período diz.
         JsonNode extrato = api.get("/financeiro/extrato?de=" + mes.atDay(1) + "&ate=" + hoje, admin, 200);
         assertThat(extrato.get("diferencaCentavos").asLong()).isEqualTo(receitas - despesas - 500);
+        // Entrou e saiu, no mês inteiro (o recorte que o Extrato abre) e no anterior; a categoria também fecha.
+        fecha(r.get("totais"), mes);
+        fecha(r.get("totaisAnteriores"), mes.minusMonths(1));
+        String marketing = r.get("categorias").valueStream()
+                .filter(c -> !c.get("categoria").isNull() && "Marketing".equals(c.get("categoria").asString()))
+                .findFirst().orElseThrow().get("categoriaId").asString();
+        assertThat(api.get("/financeiro/extrato?de=" + mes.atDay(1) + "&ate=" + mes.atEndOfMonth() + "&categoria=" + marketing,
+                admin, 200).get("saiuCentavos").asLong()).isEqualTo(700);
+
+        // O CSV do extrato leva as mesmas linhas, sem o nome do aluno.
+        String csv = mvc.perform(get("/financeiro/exportacao/extrato?de=" + mes.atDay(1) + "&ate=" + mes.atEndOfMonth())
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(csv).startsWith("\uFEFFdata;tipo;categoria;descricao;conta;valor;historico_financeiro_parcial\r\n")
+                .contains(";TRANSFERENCIA;;;Banco fictício para Em mãos;40,00;false\r\n")
+                .contains(";SAIDA;Marketing;Anúncio fictício;Sem conta;7,00;false\r\n")
+                .doesNotContain("Joana");
+        assertThat(csv.lines().count()).isEqualTo(1 + api.get("/financeiro/extrato?de=" + mes.atDay(1) + "&ate="
+                + mes.atEndOfMonth(), admin, 200).get("total").asLong());
 
         assertThat(linha(r, "Marketing")).isEqualTo("DESPESA 700/1000");
         assertThat(linha(r, "Aluguel")).isEqualTo("DESPESA 0/900");
@@ -144,12 +163,25 @@ class ResultadoIntegrationTest extends AbstractIntegrationTest {
                 membro(Set.of("FINANCEIRO_LER", "FINANCEIRO_ALTERAR", "ALUNO_LER"), true))) {
             api.get("/financeiro/resultado", quem, 403);
             api.get(exportacao, quem, 403);
+            api.get("/financeiro/exportacao/extrato?de=" + hoje + "&ate=" + hoje, quem, 403);
         }
+        // De outra consultoria não vem linha alguma.
+        assertThat(mvc.perform(get("/financeiro/exportacao/extrato?de=" + hoje + "&ate=" + hoje)
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(outro))).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8).lines().count()).isEqualTo(1);
 
         for (int i = 0; i < 30; i++) {
             assertThat(baixarCsv(exportacao, outro)).isEqualTo(200);
         }
         assertThat(baixarCsv(exportacao, outro)).isEqualTo(429);
+    }
+
+    /** Receitas = o que entrou; despesas e retirada = o que saiu. */
+    private void fecha(JsonNode totais, YearMonth doMes) throws Exception {
+        JsonNode extrato = api.get("/financeiro/extrato?de=" + doMes.atDay(1) + "&ate=" + doMes.atEndOfMonth(), admin, 200);
+        assertThat(extrato.get("entrouCentavos").asLong()).isEqualTo(totais.get("receitasCentavos").asLong());
+        assertThat(extrato.get("saiuCentavos").asLong())
+                .isEqualTo(totais.get("despesasCentavos").asLong() + totais.get("retiradasCentavos").asLong());
     }
 
     /** O corpo é CSV: fora do {@code ApiDeTeste}, que lê JSON. */

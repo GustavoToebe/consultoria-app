@@ -16,7 +16,7 @@ export interface ParteDoResumo {
 }
 
 /** Em três colunas de celular, o "R$" não cabe nos valores grandes. */
-const semMoeda = (texto: string) => texto.replace(/R\$\s?/, '');
+export const semMoeda = (texto: string) => texto.replace(/R\$\s?/, '');
 
 /** Os totais do Extrato, do A pagar e do Resultado: três cartões no PC; no celular, uma linha só, para a lista aparecer logo. */
 export function ResumoDeValores({ partes }: { partes: readonly ParteDoResumo[] }) {

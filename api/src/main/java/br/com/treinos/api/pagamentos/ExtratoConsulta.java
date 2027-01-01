@@ -1,5 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.UsoDaCategoria;
 import br.com.treinos.api.web.Buscas;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -74,10 +75,24 @@ class ExtratoConsulta {
     }
 
     /**
+     * Uma linha por categoria com algo no recorte; quantidade e valor contam só a partir de {@code inicio}. Mesmo recorte do
+     * extrato, então cada uma bate com ele filtrado pela categoria.
+     */
+    List<UsoDaCategoria> porCategoria(UUID consultoria, Filtro f, LocalDate inicio) {
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("inicio", Date.valueOf(inicio));
+        String sql = "select categoria_id, count(*) filter (where data >= :inicio) as quantidade, "
+                + "coalesce(sum(valor) filter (where data >= :inicio), 0) as valor " + recorte(consultoria, f, parametros)
+                + " and categoria_id is not null group by categoria_id";
+        return jdbc.sql(sql).params(parametros).query((rs, n) -> new UsoDaCategoria(rs.getObject("categoria_id", UUID.class),
+                rs.getLong("quantidade"), rs.getLong("valor"))).list();
+    }
+
+    /**
      * O resultado é o mesmo recorte do extrato somado por categoria, por isso os dois fecham. A transferência (sem tipo) fica
      * fora; o lançamento sem categoria cadastrada entra no grupo do tipo dele.
      */
-    List<Soma> porCategoria(UUID consultoria, LocalDate de, LocalDate ate) {
+    List<Soma> somasPorCategoria(UUID consultoria, LocalDate de, LocalDate ate) {
         Map<String, Object> parametros = new HashMap<>();
         String sql = "select coalesce(grupo, case tipo when 'ENTRADA' then 'RECEITA' else 'DESPESA' end) as do_resultado, "
                 + "categoria_id, categoria, sum(valor) as total "

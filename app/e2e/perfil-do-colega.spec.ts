@@ -36,7 +36,7 @@ const VISIVEL: PerfilDaComunidade = {
     diasTreinadosUltimos30: [20, 18, 15, 13, 11, 8, 6, 4, 2, 1, 0].map(diaAtras),
     ultimasConquistas: [{ tipo: 'SEMANA_COMPLETA', titulo: 'Semana completa', familia: 'PRESENCA', grau: 1, raridade: 'COMUM', data: diaAtras(3) }],
   },
-  semanasSeguidas: 6, ranking: { periodo: 'MES', xp: 1240, posicao: 3 },
+  semanasSeguidas: 6, ranking: { periodo: 'TEMPORADA', xp: 1240, posicao: 3, preTemporada: true },
   maisFortes: [{ exercicio: 'Supino reto', carga: 60 }, { exercicio: 'Leg press 45°', carga: 220 }, { exercicio: 'Agachamento livre', carga: 100 }],
   recordes: [
     { exercicio: 'Leg press 45°', carga: 220 }, { exercicio: 'Agachamento livre', carga: 100 }, { exercicio: 'Supino reto', carga: 60 },
@@ -142,7 +142,7 @@ for (const largura of [390, 1280]) {
         await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
         await expect(folha.getByTestId('elo-em-destaque')).toBeVisible();
         await expect(folha.getByText('3º no ranking')).toBeVisible();
-        await expect(folha.getByRole('list', { name: 'Números do perfil' }).getByRole('listitem')).toHaveText(['1.240XP no mês', '6Semanas seguidas', '42Treinos']);
+        await expect(folha.getByRole('list', { name: 'Números do perfil' }).getByRole('listitem')).toHaveText(['1.240XP na pré-temporada', '6Semanas seguidas', '42Treinos']);
         await expect(folha.locator('img')).toHaveCount(1);
         await expect(folha.getByRole('heading', { name: 'Destaques' })).toBeVisible();
         await expect(folha.getByText('Treinou em 11 dias dos últimos 30', { exact: false })).toBeVisible();

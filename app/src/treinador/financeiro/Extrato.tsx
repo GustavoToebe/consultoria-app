@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Categoria, Contas, ItemDoExtrato, LancamentoResponse, TipoNoExtrato, Transferencia } from '../../api/financeiroTipos';
 import { extratoDoFinanceiro } from '../../api/rotas';
 import { dataSemAnoCorrente } from '../../dominio/datasRelativas';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
   CHAVES_DO_EXTRATO, chipsDoExtrato, comOPeriodoDoExtrato, escolhaDoExtrato, extratoParaApi, extratoParaEndereco, lerExtratoDoEndereco, limpoDoExtrato, SEM_CONTA,
@@ -47,7 +47,7 @@ const podeMarcar = (i: ItemDoExtrato) => i.origem === 'COBRANCA' || i.origem ===
  * endereço. Pagamento de aluno abre a cobrança; o resto abre o lançamento ou a transferência. Com "Sem conta" escolhido, quem altera
  * marca os itens um a um e diz em que conta entraram.
  */
-export function Extrato({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMudouAlgo }: {
+export function Extrato({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMudouAlgo, mudancas }: {
   podeAlterar: boolean;
   contas: Contas | undefined;
   categorias: readonly Categoria[];
@@ -56,8 +56,10 @@ export function Extrato({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMu
   aoAbrir: (l: LancamentoResponse | null) => void;
   /** Contas e categorias mudam junto (saldo, categoria nova). */
   aoMudouAlgo: () => void;
+  /** Sobe quando algo muda fora daqui (categoria renomeada, "Desfazer" do aviso): a lista é buscada de novo. */
+  mudancas: number;
 }) {
-  const hoje = hojeEmBrasilia();
+  const hoje = useHojeEmBrasilia();
   const doEndereco = lerExtratoDoEndereco(useLocalSearchParams<Partial<Record<(typeof CHAVES_DO_EXTRATO)[number], string>>>(), hoje);
   const [buscaDigitada, setBuscaDigitada] = useState('');
   const busca = useAtrasado(buscaDigitada.trim(), 300);
@@ -74,7 +76,7 @@ export function Extrato({ podeAlterar, contas, categorias, aberto, aoAbrir, aoMu
   const [definindo, setDefinindo] = useState(false);
   const [cobranca, setCobranca] = useState<string | null>(null);
   const [transferencia, setTransferencia] = useState<Transferencia | null>(null);
-  const lista = useCarregar(`extrato|${chave}|${pagina}`, () => extratoDoFinanceiro({ ...extratoParaApi(filtros), pagina }));
+  const lista = useCarregar(`extrato|${chave}|${pagina}|${mudancas}`, () => extratoDoFinanceiro({ ...extratoParaApi(filtros), pagina }));
   const { recarregar } = lista;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
   const { avisar } = useAviso();

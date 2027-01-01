@@ -32,6 +32,9 @@ final class ArteDoPost {
     static final int FOTO_DA_PAGINA = 0;
     static final int FOTO_DO_AUTOR = 1;
     private static final int LARGURA = FormatoDaArte.LARGURA;
+    /** O fundo quase preto e o texto claro do Neon: não saem das cores do post. */
+    static final String NOITE = "#07090A";
+    static final String CLARO = "#F4F8F7";
 
     private final DocumentoDoPost doc;
     private final DesenhoDoPost d;
@@ -43,8 +46,10 @@ final class ArteDoPost {
         this.d = DesenhoDoPost.de(doc.estilo(), p.tipo(), formato);
         Cores c = doc.cores();
         this.papeis = p.fundo() == Fundo.DESTAQUE ? d.noDestaque() : d.cores();
+        String brilho = brilhoDe(c.destaque());
         this.doPost = Map.of("fundo", c.fundo(), "texto", c.texto(), "destaque", c.destaque(),
-                "sobreDestaque", textoSobre(c.destaque()));
+                "sobreDestaque", textoSobre(c.destaque()), "noite", NOITE, "claro", CLARO, "brilho", brilho,
+                "noiteViva", mistura(brilho, NOITE, 16));
     }
 
     /** Fundo escuro pede a segunda logo, quando a consultoria tem. */
@@ -80,7 +85,9 @@ final class ArteDoPost {
         for (DesenhoDoPost.Enfeite e : d.enfeites()) {
             int chao = (e.acimaDaMarca() ? fim : formato.altura()) - (e.base() == null ? 0 : e.base());
             int y = e.topo() == null ? chao - e.altura() : e.topo();
-            elementos.add(forma(e.x(), y, e.largura(), e.altura() == null ? chao - y : e.altura(), cor(e.cor()), e.raio()));
+            int altura = e.altura() == null ? chao - y : e.altura();
+            elementos.add(e.halo() == null ? forma(e.x(), y, e.largura(), altura, cor(e.cor()), e.raio())
+                    : new Arte.Halo(new Retangulo(e.x(), y, e.largura(), altura), cor(e.cor()), e.halo()));
         }
         if (sobreAFoto) {
             elementos.add(new Arte.Foto(new Retangulo(0, 0, LARGURA, formato.altura()), 0, FOTO_DA_PAGINA));
@@ -224,8 +231,10 @@ final class ArteDoPost {
     }
 
     private Arte.Texto elemento(Letra l, String escrito, Retangulo lugar) {
+        Arte.Brilho b = l.brilho();
         return new Arte.Texto(lugar, l.maiusculas() ? escrito.toUpperCase(Locale.ROOT) : escrito, fonte(l.fonte()), cor(l.cor()),
-                l.maximo(), l.minimo(), Math.max(1, l.linhas()), l.alinhar(), l.entrelinha());
+                l.maximo(), l.minimo(), Math.max(1, l.linhas()), l.alinhar(), l.entrelinha(),
+                b == null ? null : new Arte.Brilho(cor(b.cor()), b.raio(), b.camadas(), b.opacidade()));
     }
 
     /** Um texto no alto do bloco, com a caixa dele; devolve a altura que ele tomou. */
@@ -343,7 +352,7 @@ final class ArteDoPost {
             em.add(forma(x, y, m.numero(), m.numero(), cor(n.circulo()), m.numero()));
         }
         int tamanho = noCirculo ? m.numero() * 55 / 100 : m.numero();
-        em.add(elemento(new Letra(n.fonte(), n.cor(), tamanho, tamanho, 1, noCirculo ? null : Arte.Alinhamento.ESQUERDA, 100, false, null),
+        em.add(elemento(new Letra(n.fonte(), n.cor(), tamanho, tamanho, 1, noCirculo ? null : Arte.Alinhamento.ESQUERDA, 100, false, null, null),
                 String.valueOf(qual), new Retangulo(x, y, noCirculo ? m.numero() : m.larguraDoNumero(), m.numero())));
     }
 
@@ -420,11 +429,13 @@ final class ArteDoPost {
         Retangulo novo = new Retangulo(l.x(), l.y() + y, l.largura(), l.altura());
         return switch (elemento) {
             case Arte.Forma f -> new Arte.Forma(novo, f.cor(), f.raio());
+            case Arte.Halo h -> new Arte.Halo(novo, h.cor(), h.opacidade());
             case Arte.Foto f -> new Arte.Foto(novo, f.raio(), f.indice());
             case Arte.Desfoque d -> new Arte.Desfoque(novo, d.indice());
             case Arte.Logo logo -> new Arte.Logo(novo, logo.alinhar());
             case Arte.Texto t -> new Arte.Texto(novo, t.texto(), t.fonte(), t.cor(), t.maximo(), t.minimo(), t.linhas(), t.alinhar(),
-                    t.entrelinha());
+                    t.entrelinha(), t.brilho());
+            case Arte.Traco t -> new Arte.Traco(novo, t.pontos(), t.cor(), t.espessura(), t.cheio(), t.brilho());
         };
     }
 
@@ -444,6 +455,29 @@ final class ArteDoPost {
         };
     }
 
+    /**
+     * A cor do brilho e do enfeite do Neon: a de destaque no tom mais vivo, clareada se sumir no fundo escuro e escurecida se
+     * apagar o texto claro (o mesmo {@code brilhoDe} do app).
+     */
+    static String brilhoDe(String destaque) {
+        int[] canais = new int[3];
+        int maior = 0;
+        for (int i = 0; i < 3; i++) {
+            canais[i] = Integer.parseInt(destaque.substring(1 + 2 * i, 3 + 2 * i), 16);
+            maior = Math.max(maior, canais[i]);
+        }
+        String viva = maior == 0 ? CLARO : String.format(Locale.ROOT, "#%02X%02X%02X", (canais[0] * 255 + maior / 2) / maior,
+                (canais[1] * 255 + maior / 2) / maior, (canais[2] * 255 + maior / 2) / maior);
+        String brilho = viva;
+        for (int q = 90; q > 0 && contraste(brilho, NOITE) < 3; q -= 10) {
+            brilho = mistura(viva, "#FFFFFF", q);
+        }
+        for (int q = 90; q > 0 && contraste(brilho, CLARO) < 2; q -= 10) {
+            brilho = mistura(viva, NOITE, q);
+        }
+        return brilho;
+    }
+
     private String daPagina(String papel) {
         return doPost.get(papeis.get(papel));
     }
@@ -453,7 +487,7 @@ final class ArteDoPost {
     }
 
     /** {@code quanto}% de {@code a} sobre {@code b}. */
-    private static String mistura(String a, String b, int quanto) {
+    static String mistura(String a, String b, int quanto) {
         StringBuilder cor = new StringBuilder("#");
         for (int i = 1; i < 7; i += 2) {
             int de = Integer.parseInt(b.substring(i, i + 2), 16);
@@ -473,14 +507,14 @@ final class ArteDoPost {
         return (r.linhas().size() * r.tamanho() * TextoDaArte.entrelinha(t) + 99) / 100;
     }
 
-    private static double contraste(String a, String b) {
+    static double contraste(String a, String b) {
         double la = luminancia(a);
         double lb = luminancia(b);
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
 
     /** Branco ou preto, o que contrastar mais: sempre passa de 4,5:1. O mesmo {@code textoSobre} de {@code tema/tokens.ts}. */
-    private static String textoSobre(String fundo) {
+    static String textoSobre(String fundo) {
         double l = luminancia(fundo) + 0.05;
         return 1.05 / l >= l / 0.05 ? "#FFFFFF" : "#000000";
     }

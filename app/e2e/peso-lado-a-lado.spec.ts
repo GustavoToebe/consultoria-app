@@ -238,7 +238,7 @@ test('o balão abre no ponto certo com o gráfico mais alto que o de sempre, pel
 
 test('fases do ciclo: o botão fica em cima dos dois e vale para os dois', async ({ page }) => {
   await abrirFicha(page, 1280, registros(5), {}, {
-    [`GET /alunos/${ID}/ciclo`]: { corpo: { ativo: true, duracaoHabitual: 28, mostrarFases: true, registros: [{ id: 'r1', inicio: '2026-11-16', fim: '2026-11-20' }], dias: [] } },
+    [`GET /alunos/${ID}/ciclo`]: { corpo: { situacao: 'COMPARTILHA', momento: null, duracaoHabitual: 28, mostrarFases: true, registros: [{ inicio: '2026-11-16', fim: '2026-11-20' }] } },
   }, true);
   const botao = page.getByRole('switch', { name: 'Mostrar fases do ciclo' });
   const lista = page.getByLabel('Registros de peso');

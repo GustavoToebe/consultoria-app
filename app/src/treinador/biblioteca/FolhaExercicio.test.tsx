@@ -18,6 +18,7 @@ jest.mock('../../ui/Estados', () => ({ MensagemErro: mockCaixa('mensagemErro') }
 jest.mock('../../ui/Texto', () => ({ Texto: mockCaixa('texto') }));
 jest.mock('./VideoDoExercicioEditor', () => ({ usePecasDoVideo: () => ({ rotulo: 'Vídeo', midia: null, acao: null, dicas: null }) }));
 jest.mock('./ImagemDoExercicioEditor', () => ({ usePecasDaImagem: () => ({ rotulo: 'Imagem ou GIF', midia: null, acao: null, dicas: null, painel: null }) }));
+jest.mock('./VideoProprioEditor', () => ({ CartaoDoVideoProprio: () => null }));
 jest.mock('./ColunasDeMidia', () => ({ ColunasDeMidia: mockCaixa('midia') }));
 jest.mock('./CamposDoCardio', () => ({ TipoDoCardio: mockCaixa('tipoDoCardio'), DetalhesDoCardio: mockCaixa('detalhesDoCardio'), medidasEmOrdem: (m: string[]) => m }));
 

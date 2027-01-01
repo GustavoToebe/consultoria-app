@@ -1,13 +1,13 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ellipsis, FilePlus2, Plus, Sparkles, Trash2 } from 'lucide-react-native';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { baixarImagemDoPost, excluirPost, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
+import { baixarImagemDoPost, excluirPost, listarMateriais, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
 import { assistenteVisivel, NOME_DO_AGENTE, quandoDaConversa } from '../../dominio/agente';
-import { capasPorLinha, sugestoesNaTela, VAO_DAS_CAPAS } from '../../dominio/arranjoDosPosts';
+import { alturaDaCapa, capasPorLinha, sugestoesNaTela, VAO_DAS_CAPAS } from '../../dominio/arranjoDosPosts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { contagemDePaginas, NOMES_DO_FORMATO, novoPost, type MarcaDoPost } from '../../dominio/post';
 import { sugestoesDoDia, type SugestaoDePost } from '../../dominio/sugestoesDePost';
 import { cabecalhoDosTemas } from '../../dominio/temasDeHoje';
@@ -17,6 +17,7 @@ import { espaco, LARGURA_LISTA, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
@@ -30,6 +31,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ehConflito } from '../financeiro/comum';
+import { AbaMateriais } from './AbaMateriais';
 import { listarDepoisDoDescarte } from './descarte';
 import { PreviaDaPagina } from './PreviaDaPagina';
 import { TemasDeHoje } from './TemasDeHoje';
@@ -39,21 +41,26 @@ import { useMarcaDoPost } from './useMarcaDoPost';
 const POR_VEZ = 24;
 const EM_BRANCO = '/treinador/posts/novo';
 const COM_O_OVER = '/treinador/posts/novo?over=1';
+/** Abaixo disto o seletor ocupa a linha inteira. */
+const SELETOR_INTEIRO = 480;
 const SEM_IMAGEM = () => Promise.reject(new Error('Sugestão não tem imagem.'));
 
 /** Iguais para todas as consultorias, por isso podem ficar no módulo: a leitura que falha não os troca pelas sugestões. */
 let temasLidos: Awaited<ReturnType<typeof temasDeHoje>> | undefined;
 const temasOuOsJaLidos = () => temasDeHoje().then((r) => (temasLidos = r), () => temasLidos ?? { data: null, atualizadoEm: null, temas: [] });
 
-/** Posts da consultoria: os últimos temas buscados (sem nenhum, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
+/** Posts da consultoria. Em Materiais (`?aba=materiais`), o que a equipe publicou pronto. Em Criar, os últimos temas buscados (sem nenhum, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
 export function TelaPosts() {
+  const hoje = useHojeEmBrasilia();
   const marca = useMarcaDoPost();
   const { agenteHabilitado, pode, suporte } = useSessao();
   const { avisar } = useAviso();
   const { largura, aoMedir } = useFaixaDeLargura();
+  const materiaisAbertos = useLocalSearchParams<{ aba?: string }>().aba === 'materiais';
+  // Só busca com a aba aberta; ao voltar a ela, a lista anterior fica na tela enquanto a nova chega.
+  const materiais = useCarregar(materiaisAbertos ? 'materiais' : null, listarMateriais);
   const lista = useCarregar('posts', listarDepoisDoDescarte);
   const { recarregar } = lista;
-  const hoje = hojeEmBrasilia();
   const temas = useCarregar(`temas-${hoje}`, temasOuOsJaLidos);
   const { recarregar: recarregarTemas } = temas;
   // Ao voltar também os temas: os do dia podem ter chegado.
@@ -90,42 +97,52 @@ export function TelaPosts() {
   return (
     <Tela largura={LARGURA_LISTA}>
       <Cabecalho titulo="Posts"
-        descricao="Monte posts e carrosséis com a marca da consultoria e baixe as imagens prontas. O app não publica nada nas suas redes: quem publica é você." />
+        descricao="Monte posts e carrosséis com a marca da consultoria e baixe as imagens prontas, ou pegue em Materiais o que a equipe do Overtraining já fez. O app não publica nada nas suas redes: quem publica é você." />
 
-      <View style={estilos.secao} onLayout={aoMedir}>
-        <View style={estilos.topo}>
-          <Texto variante="subtitulo" nivel={2}>{semTemas ? 'Sugestões' : tituloDosTemas}</Texto>
-          <Texto variante="suave">{semTemas ? 'Ideias prontas para editar. Mudam todo dia.' : cabecalho?.atualizado ?? 'Assuntos para o seu próximo post, com a fonte.'}</Texto>
-        </View>
-        {!temas.dados ? <Esqueleto texto="Carregando os temas de hoje" cartoes={1} /> : null}
-        {largura > 0 && temas.dados && comTemas ? <TemasDeHoje titulo={tituloDosTemas} temas={temas.dados.temas} largura={largura} comOver={comOver} /> : null}
-        {largura > 0 && semTemas ? (
-          <View role="list" aria-label="Sugestões" style={estilos.capas}>
-            {sugestoesDoDia(hoje, sugestoesNaTela(colunas)).map((s) => <CartaoDaSugestao key={s.id} sugestao={s} marca={marca} capa={capa} />)}
-          </View>
-        ) : null}
+      <View onLayout={aoMedir}>
+        <Escolha descricao="O que ver em Posts" valor={materiaisAbertos ? 'materiais' : 'criar'} segmentosIguais={largura > 0 && largura < SELETOR_INTEIRO}
+          opcoes={[{ valor: 'criar', rotulo: 'Criar' }, { valor: 'materiais', rotulo: 'Materiais' }]}
+          aoMudar={(aba) => router.setParams({ aba: aba === 'materiais' ? aba : undefined })} />
       </View>
 
-      <View style={estilos.secao}>
-        <View style={estilos.topo}>
-          <Texto variante="subtitulo" nivel={2}>Seus posts</Texto>
-          {posts ? (
-            <Texto variante="suave">
-              {posts.length === 0 ? `Nenhum post ainda. Comece do zero ou por ${semTemas ? 'uma das sugestões' : `um dos ${tituloDosTemas.toLowerCase()}`}.`
-                : posts.length === 1 ? '1 rascunho guardado na consultoria.' : `${posts.length} rascunhos guardados na consultoria.`}
-            </Texto>
-          ) : null}
-        </View>
-        {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
-        {!posts && lista.carregando ? <Esqueleto texto="Carregando os posts" /> : null}
-        {largura > 0 && (posts || lista.erro) ? (
-          <View role="list" aria-label="Seus posts" style={estilos.capas}>
-            <CartaoNovo capa={capa} aoTocar={comOver ? () => setEscolhendo(true) : null} />
-            {posts?.slice(0, aVista).map((p) => <CartaoDoPost key={p.id} post={p} marca={marca} capa={capa} hoje={hoje} aoAbrirMenu={() => setMenu(p)} />)}
+      {materiaisAbertos ? <AbaMateriais lista={materiais} largura={largura} /> : (
+        <>
+          <View style={estilos.secao}>
+            <View style={estilos.topo}>
+              <Texto variante="subtitulo" nivel={2}>{semTemas ? 'Sugestões' : tituloDosTemas}</Texto>
+              <Texto variante="suave">{semTemas ? 'Ideias prontas para editar. Mudam todo dia.' : cabecalho?.atualizado ?? 'Assuntos para o seu próximo post, com a fonte.'}</Texto>
+            </View>
+            {!temas.dados ? <Esqueleto texto="Carregando os temas de hoje" cartoes={1} /> : null}
+            {largura > 0 && temas.dados && comTemas ? <TemasDeHoje titulo={tituloDosTemas} temas={temas.dados.temas} largura={largura} comOver={comOver} /> : null}
+            {largura > 0 && semTemas ? (
+              <View role="list" aria-label="Sugestões" style={estilos.capas}>
+                {sugestoesDoDia(hoje, sugestoesNaTela(colunas)).map((s) => <CartaoDaSugestao key={s.id} sugestao={s} marca={marca} capa={capa} />)}
+              </View>
+            ) : null}
           </View>
-        ) : null}
-        {posts && posts.length > aVista ? <Botao rotulo="Mostrar mais posts" tipo="secundario" aoTocar={() => setAVista(aVista + POR_VEZ)} /> : null}
-      </View>
+
+          <View style={estilos.secao}>
+            <View style={estilos.topo}>
+              <Texto variante="subtitulo" nivel={2}>Seus posts</Texto>
+              {posts ? (
+                <Texto variante="suave">
+                  {posts.length === 0 ? `Nenhum post ainda. Comece do zero ou por ${semTemas ? 'uma das sugestões' : `um dos ${tituloDosTemas.toLowerCase()}`}.`
+                    : posts.length === 1 ? '1 rascunho guardado na consultoria.' : `${posts.length} rascunhos guardados na consultoria.`}
+                </Texto>
+              ) : null}
+            </View>
+            {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
+            {!posts && lista.carregando ? <Esqueleto texto="Carregando os posts" /> : null}
+            {largura > 0 && (posts || lista.erro) ? (
+              <View role="list" aria-label="Seus posts" style={estilos.capas}>
+                <CartaoNovo capa={capa} aoTocar={comOver ? () => setEscolhendo(true) : null} />
+                {posts?.slice(0, aVista).map((p) => <CartaoDoPost key={p.id} post={p} marca={marca} capa={capa} hoje={hoje} aoAbrirMenu={() => setMenu(p)} />)}
+              </View>
+            ) : null}
+            {posts && posts.length > aVista ? <Botao rotulo="Mostrar mais posts" tipo="secundario" aoTocar={() => setAVista(aVista + POR_VEZ)} /> : null}
+          </View>
+        </>
+      )}
 
       {escolhendo ? (
         <FolhaDeAcoes titulo="Novo post" aoFechar={() => setEscolhendo(false)} acoes={[
@@ -203,8 +220,6 @@ function CartaoDoPost({ post, marca, capa, hoje, aoAbrirMenu }: { post: ResumoDo
   );
 }
 
-/** Todas as capas ocupam o lugar de um Feed (4:5): a grade fica alinhada e o Stories aparece inteiro, sem corte. */
-const alturaDaCapa = (largura: number) => Math.round((largura * ALTURAS.FEED) / LARGURA_DA_ARTE);
 function Capa({ documento, marca, largura, realce, baixar }: { documento: DocumentoDoPost; marca: MarcaDoPost; largura: number; realce: boolean; baixar: (imagemId: string) => Promise<Blob> }): ReactNode {
   const { cores } = useTema();
   const altura = alturaDaCapa(largura);

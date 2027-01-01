@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { contratarPlano } from '../../api/financeiroF1';
 import type { ContratacaoResponse } from '../../api/financeiroTipos';
 import { listarContratacoesDoAluno, listarPlanosComerciais } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { pedidoDeContratacao, propostaComOutroValor, temContratacaoVigente } from '../../dominio/cobrancaDoInteressado';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { PERIODICIDADES } from '../../dominio/inscricoes';
@@ -48,6 +48,7 @@ export function GerarCobrancaDoInteressado(props: Props) {
 }
 
 function Gerar({ alunoId, nomeDoAluno, plano, planoId, valorDaProposta, pagamentoConfirmado }: Props & { planoId: string }) {
+  const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const contratacoes = useCarregar(`interessado:contratacoes:${alunoId}`, () => listarContratacoesDoAluno(alunoId));
   const planos = useCarregar('interessado:planos-comerciais', () => listarPlanosComerciais(false));
@@ -74,7 +75,6 @@ function Gerar({ alunoId, nomeDoAluno, plano, planoId, valorDaProposta, pagament
     return <Texto variante="pequeno">{`O plano escolhido${plano.nome ? ` (${plano.nome})` : ''} não está ativo no Financeiro. ${PELA_FICHA}`}</Texto>;
   }
 
-  const hoje = hojeEmBrasilia();
   const pedido = pedidoDeContratacao(doFinanceiro.id, hoje, pagamentoConfirmado && primeiroPago);
   const gerar = () => {
     if (ocupado.current) return;

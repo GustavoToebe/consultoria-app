@@ -3,8 +3,107 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-chave-pix-na-conta",
+    "data": "2026-12-31",
+    "titulo": "A chave Pix aparece no cadastro da conta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Dados para receber, a conta mostra a sua chave Pix, com parte escondida, e o atalho para alterar em Recebimento.",
+    "corpo": "Em **Dados para receber**, a conta mostra a sua chave Pix, com parte escondida, para você conferir sem sair dali. Para trocar, use **Alterar em Recebimento**.",
+    "prs": [
+      642
+    ]
+  },
+  {
+    "id": "nov-2026-12-compartilhar-com-estilo",
+    "data": "2026-12-31",
+    "titulo": "O aluno compartilha o treino e as conquistas em sete estilos",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Depois do treino, o aluno escolhe o visual da imagem, põe a própria foto na moldura e mostra os emblemas do dia ou o elo. O nome da sua consultoria continua na imagem.",
+    "corpo": "- **Estilos:** Padrão (o de sempre), Neon retrô, Fofo sombrio, Ácido, Cibersigilismo, Neo-tribal e Death metal.\n- **Conquistas:** em Conquistas, o aluno toca num emblema que já ganhou e compartilha só ele.\n- **O que nunca sai:** peso, medidas, dieta e os emblemas do Diário.",
+    "prs": [
+      638
+    ]
+  },
+  {
+    "id": "nov-2026-12-contas-com-banco",
+    "data": "2026-12-31",
+    "titulo": "Contas com o banco e os dados para receber",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Financeiro, Movimentações, parte Contas, escolha o banco de cada conta e, se quiser, guarde titular, agência e número para copiar quando alguém for pagar.",
+    "corpo": "- **Banco:** busque pelo nome ou pelo código, na lista do Banco Central. O nome da conta se preenche sozinho.\n- **Dados para receber:** titular, agência, número e tipo de conta, tudo opcional. A lista mostra só o final do número.\n- **Copiar dados da conta:** no menu da conta, para quem pode alterar o Financeiro. Cada consulta fica na auditoria.\n- O app nunca pede a senha do banco.",
+    "prs": [
+      634
+    ]
+  },
+  {
+    "id": "nov-2026-12-estilo-do-elo",
+    "data": "2026-12-31",
+    "titulo": "O aluno escolhe o estilo do próprio elo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Conquistas, o aluno troca o desenho do elo por Anilhas, Halter, Kettlebell ou Cinturão. Você decide quais ficam ligados em Configurações › Gamificação.",
+    "corpo": "- **Só o desenho muda:** elo, divisão, XP e ranking continuam os mesmos.\n- **Onde aparece:** em Conquistas, na subida de elo, no ranking (cada aluno com o seu) e na imagem de compartilhar.\n- **As chaves:** todos os estilos começam ligados, e o Lapidado, o de sempre, não desliga. Se você desligar um estilo em uso, o aluno volta a ver o Lapidado, e a escolha dele volta quando você ligar de novo.",
+    "prs": [
+      640
+    ]
+  },
+  {
+    "id": "nov-2026-12-montar-por-ponto-no-cluster",
+    "data": "2026-12-31",
+    "titulo": "Cluster e Rest-pause agora permitem montar o peso por ponto",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No Cluster e no Rest-pause, o aluno monta o peso de cada ponto uma vez, no começo da série, e cada bloco ou etapa já vem com o total.",
+    "corpo": "- **Uma vez só:** se o peso mudar numa etapa, as outras ficam como estão.\n- **Bloco com peso próprio** (uma porcentagem da WS, por exemplo) continua com a sugestão dele.",
+    "prs": [
+      637
+    ]
+  },
+  {
     "id": "nov-2026-12-resultado-do-mes",
-    "data": "2026-12-30",
+    "data": "2026-12-31",
     "titulo": "Resultado do mês por categoria no Financeiro",
     "tipo": "novidade",
     "destaque": false,
@@ -17,8 +116,145 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador/financeiro",
     "video": null,
     "capitulos": [],
-    "resumo": "Em Movimentações, a parte Resultado mostra quanto entrou, quanto saiu e o que sobrou no mês, por categoria e ao lado do mês anterior. Toque numa categoria para ver as movimentações dela, ou baixe em CSV ou PDF.",
+    "resumo": "Em Movimentações, a parte Resultado mostra quanto entrou, quanto saiu, o que sobrou e o que ficou na consultoria, por categoria e ao lado do mês anterior. Em Exportar, leve o Resultado, o Extrato e as Cobranças num arquivo só, em PDF ou CSV.",
     "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-retorno-com-responsavel",
+    "data": "2026-12-31",
+    "titulo": "Retorno novo fica com quem marcou",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao marcar um retorno de interessado sem escolher o responsável, ele fica com quem marcou.",
+    "corpo": "- **Responsável:** continua dando para escolher outra pessoa da equipe.\n- **Reagendar:** ao tirar o responsável, o retorno passa para quem salvou.",
+    "prs": [
+      653
+    ]
+  },
+  {
+    "id": "nov-2026-12-video-do-exercicio",
+    "data": "2026-12-31",
+    "titulo": "Mostre o exercício com o seu próprio vídeo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Biblioteca",
+    "para": [
+      "BIBLIOTECA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Envie um vídeo curto seu para um exercício da biblioteca. O aluno que tem o exercício no plano assiste dentro do treino, sem precisar de link do YouTube.",
+    "corpo": "- **Onde fica:** em Biblioteca › Exercícios, abra o exercício e toque em Enviar vídeo, no quadro Vídeo próprio.\n- **Até 20 segundos, sem som:** se o vídeo for mais longo, você escolhe o trecho ali mesmo.\n- **Seus dados protegidos:** o som e o local da gravação saem do arquivo antes do envio.\n- **Espaço:** a consultoria tem 1 GB para esses vídeos, e o quadro mostra quanto já foi usado.",
+    "prs": [
+      636
+    ]
+  },
+  {
+    "id": "nov-2026-12-apagar-midia-do-treino",
+    "data": "2026-12-30",
+    "titulo": "O aluno pode apagar a foto ou o vídeo do treino que ele enviou",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No app do aluno, o resumo do treino concluído ganhou Apagar em cada foto e no vídeo enviados. Depois disso o arquivo deixa de aparecer no seu Ver treino.",
+    "corpo": "- **Só o aluno apaga:** o que ele apagar sai do treino e não dá para recuperar.\n- **Com o treino aberto:** se ele apagar enquanto você olha, no lugar aparece um aviso de que não está mais disponível.",
+    "prs": [
+      631
+    ]
+  },
+  {
+    "id": "nov-2026-12-dia-da-dieta",
+    "data": "2026-12-30",
+    "titulo": "Dieta do aluno: um dia só para as refeições e a água",
+    "tipo": "correcao",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na aba Dieta, o aluno escolhe o dia no topo e marca as refeições e a água naquele dia. Antes, a refeição marcada ia sempre para hoje.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-mover-plano-de-pasta",
+    "data": "2026-12-30",
+    "titulo": "Mover treino, dieta ou mobilidade para outra pasta",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Planos",
+    "para": [
+      "PASTA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No menu ⋯ do plano, \"Mover para outra pasta\" leva o mesmo plano para outra pasta aberta do aluno, com o período dela, sem refazer nada.",
+    "corpo": "",
+    "prs": [
+      632
+    ]
+  },
+  {
+    "id": "nov-2026-12-recado-do-treinador",
+    "data": "2026-12-30",
+    "titulo": "O aluno enxerga melhor as suas observações e as trocas da dieta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No app do aluno, o que você escreve aparece no quadro Do seu treinador, em letra maior, sem ficar escondido. Na dieta, as trocas de alimento abrem numa lista com a quantidade de cada opção.",
+    "corpo": "- **Suas observações** (alimento, refeição, dieta, suplemento, exercício, série, treino e mobilidade) ganham um quadro próprio.\n- **Observação do exercício:** fica na tela, antes das séries; antes só aparecia ao tocar em Guia.\n- **Substituições:** o botão \"Pode trocar por 3 opções\" mostra uma opção por linha, com o nome e a quantidade em destaque.",
+    "prs": [
+      631
+    ]
+  },
+  {
+    "id": "nov-2026-12-agenda-google-ida-e-volta",
+    "data": "2026-12-29",
+    "titulo": "Google Agenda: agora nos dois sentidos",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_LER"
+    ],
+    "status": "rascunho",
+    "link": "/treinador/google-agenda",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que você criar ou mudar na agenda Overtraining do Google volta para o app. Compromisso com aluno mudado lá espera a sua decisão antes de mudar aqui.",
+    "corpo": "- **Criou no Google, apareceu aqui:** escolha a agenda Overtraining ao criar.\n- **Compromisso mudado no Google** não avisa o aluno sozinho: você vê o antes e o depois e escolhe Aplicar no app ou Manter.\n- **Mostrar o título dos meus eventos** vem ligado; desligue para o Google receber só \"Compromisso\".\n- **O ícone do Google** marca o que está nas duas agendas.\n- Nome de aluno, observação e dados de saúde não são enviados.",
     "prs": []
   },
   {
@@ -153,6 +389,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-peso-de-cada-ponto",
+    "data": "2026-12-29",
+    "titulo": "Lance o peso de cada ponto da máquina",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na máquina com três pontos de anilha, veja o que o treinador pediu em cada ponto, digite o peso de um lado e o app soma os dois. No back-off, o peso de cada ponto já vem sugerido.",
+    "corpo": "",
+    "prs": [
+      588
+    ]
+  },
+  {
     "id": "nov-2026-12-profissao-do-aluno",
     "data": "2026-12-29",
     "titulo": "Profissão na ficha e nos filtros",
@@ -186,6 +441,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "No exercício de cardio, Usar receita de cardio traz 9 prontas (leve, HIIT, SIT, RST e mais) e as que você salvar, com o tempo total e o desenho de cada bloco. O editor também mostra o desenho do treino, e o bloco novo não aparece mais com erro antes de você preencher.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-reserva-online-telas",
+    "data": "2026-12-29",
+    "titulo": "Reserva online mais fácil de configurar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Agenda",
+    "para": [
+      "AGENDA_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/reserva-online",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ligue os dias em que atende, escolha os horários e copie para os outros dias. Férias e feriados vão num calendário, cada link fica num cartão com Copiar e Ver página, e a Agenda ganhou o atalho Reserva online.",
     "corpo": "",
     "prs": []
   },
@@ -323,6 +597,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "resumo": "A página tem capa, foto grande, o que o aluno recebe, planos, horários e os itens da sua página pública. No editor, a prévia acompanha o que você digita, uma lista mostra o que falta e um botão copia o link para divulgar.",
     "corpo": "A busca de profissionais também mudou: um campo só para cidade, objetivo ou nome, com os botões Todos, Online e Presencial.\n\nQuem abre a página toca em **Quero conversar**, autoriza o envio do contato e só então recebe o seu WhatsApp.\n\nSe o seu perfil já está publicado, ele continua no ar com o que você tinha preenchido. Vale abrir o editor e completar o que falta.",
     "prs": []
+  },
+  {
+    "id": "nov-2026-12-perfil-de-resistencia",
+    "data": "2026-12-28",
+    "titulo": "Diga quanto do peso vai em cada ponto da máquina",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na máquina com três pontos de anilha, peça a porcentagem em cima, no meio e embaixo, com um desenho e três atalhos. Os pontos podem ser renomeados. Dá para deixar um recado. O aluno lança o peso de cada ponto e o app soma.",
+    "corpo": "",
+    "prs": [
+      588
+    ]
   },
   {
     "id": "nov-2026-12-peso-desde-o-comeco",

@@ -26,9 +26,12 @@ export function tagsDaLista<T extends { nome: string }>(tags: readonly T[], busc
 /** "Nenhum aluno", "1 aluno", "12 alunos". */
 export const textoDosAlunosDaTag = (n: number): string => (n <= 0 ? 'Nenhum aluno' : `${n} ${n === 1 ? 'aluno' : 'alunos'}`);
 
-/** O painel de excluir diz de quantos alunos a tag sai (o número é o `totalAlunos` da lista, que conta os inativos). */
-export function textoDeExcluirTag(n: number): string {
-  const quantos = n <= 0 ? 'Nenhum aluno tem esta tag.' : `A tag sai de ${textoDosAlunosDaTag(n)}; os alunos continuam como estão.`;
+/**
+ * O painel de excluir diz de quantos alunos a tag sai (o número é o `totalAlunos` da lista, que conta os inativos). `null` com
+ * a trava "só os próprios alunos": a contagem não cobre quem perde a tag, então vai sem número.
+ */
+export function textoDeExcluirTag(n: number | null): string {
+  const quantos = n === null ? 'A tag sai de todos os alunos que a têm; os alunos continuam como estão.' : n <= 0 ? 'Nenhum aluno tem esta tag.' : `A tag sai de ${textoDosAlunosDaTag(n)}; os alunos continuam como estão.`;
   return `${quantos} Não dá para desfazer.`;
 }
 

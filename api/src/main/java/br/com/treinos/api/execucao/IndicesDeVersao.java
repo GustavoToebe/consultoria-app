@@ -29,15 +29,16 @@ import java.util.stream.Collectors;
  * A versão publicada é imutável, então o índice fica num LRU de {@value #MAXIMO} entradas por (consultoria, versão). A
  * consultoria da chave é a da linha lida (nunca só a do contexto) e a busca usa a do contexto: uma consultoria nunca acha
  * o índice de outra. A única escrita numa versão publicada é a anonimização do aluno (texto livre e título), que chama
- * {@link #esquecerDoAluno} na mesma transação. Versão inexistente não entra no LRU.
+ * {@link #esquecerDoAluno} na mesma transação; mover o plano de pasta chama o mesmo, porque o índice guarda a pasta.
+ * Versão inexistente não entra no LRU.
  * <p>
  * Invariantes de quem mexer aqui (também no AGENTS.md):
  * <ul>
  *   <li>O índice guarda os nomes de sessão e de exercício, que a anonimização hoje não apaga ({@code TextoLivreDosPlanos.CAMPOS}
  *       não tem {@code nome}). Se {@code CAMPOS} passar a incluir {@code nome}, o LRU vira furo de anonimização em todo caminho
  *       que grave a versão sem chamar {@link #esquecerDoAluno}.</li>
- *   <li>O {@code pastaId} vem de {@code plano_treino.pasta_id}, coluna mutável que hoje só é preenchida em plano novo; se algum
- *       caminho passar a mudá-la depois da publicação, o LRU devolve a pasta antiga.</li>
+ *   <li>O {@code pastaId} vem de {@code plano_treino.pasta_id}, coluna mutável ({@code PastaService.moverPlano}): quem a mudar
+ *       depois da publicação chama {@link #esquecerDoAluno}, ou o LRU devolve a pasta antiga. É por instância (uma só).</li>
  *   <li>shortcut: a memória do LRU cheio ({@value #MAXIMO} conteúdos de treino) NÃO foi medida (estimativa 40 a 100 MB), medir
  *       com o heap da produção e baixar o teto se passar do previsto.</li>
  * </ul>
@@ -116,8 +117,8 @@ public class IndicesDeVersao {
     }
 
     /**
-     * Esquece os índices das versões do aluno (anonimização: o texto livre e o título das versões mudam). Esquece agora e de
-     * novo ao fim da transação, para a leitura de outra requisição entre os dois não deixar o conteúdo antigo no LRU.
+     * Esquece os índices das versões do aluno (anonimização: o texto livre e o título mudam; mover plano: a pasta muda).
+     * Esquece agora e de novo ao fim da transação, para a leitura de outra requisição entre os dois não deixar o conteúdo antigo no LRU.
      */
     public void esquecerDoAluno(UUID consultoriaId, UUID alunoId) {
         esquecerAgora(consultoriaId, alunoId);

@@ -40,6 +40,11 @@ final class ChaveDeFoto {
         return prefixoDaConsultoria(consultoriaId) + "campeonato/" + videoId + ".mp4";
     }
 
+    /** Vídeo do treinador num exercício (e o envio dele ainda não conferido): {@code consultorias/<c>/exercicios/<id>.mp4}. */
+    static String deExercicio(UUID consultoriaId, UUID videoId) {
+        return prefixoDaConsultoria(consultoriaId) + "exercicios/" + videoId + ".mp4";
+    }
+
     /** Original do exame de sangue: {@code consultorias/<consultoriaId>/exames/<arquivoId>.pdf|jpg} (o id do arquivo do laudo; só UUIDs). */
     static String deExame(UUID consultoriaId, UUID arquivoId, String extensao) {
         return prefixoDaConsultoria(consultoriaId) + "exames/" + arquivoId + "." + extensao;

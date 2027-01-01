@@ -1062,3 +1062,69 @@ for (const largura of LARGURAS) {
     });
   });
 }
+
+/** O vídeo do YouTube na coleta (30/12): abre por cima do formulário; fechar, por onde for, não perde o que foi digitado. */
+test.describe('coleta: o vídeo de instrução dentro do app (390px)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const comVideo = () => coleta({ videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  test.beforeEach(async ({ context }) => {
+    await context.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>player de teste</p>' }));
+  });
+
+  async function verEFechar(page: Page, captura: string) {
+    const video = page.getByRole('dialog', { name: 'Vídeo de instrução' });
+    const abrirVideo = page.getByRole('button', { name: 'Ver vídeo de instrução' });
+    const conferir = async () => {
+      await expect(video).toHaveCount(0);
+      await expect(page.locator('iframe')).toHaveCount(0);
+      await expect(medida(page, 'Cintura')).toHaveValue('80,5');
+    };
+    await medida(page, 'Cintura').fill('80,5');
+    await abrirVideo.click();
+    await video.getByRole('button', { name: 'Assistir aqui: Vídeo de instrução' }).click();
+    await expect(page.locator('iframe')).toHaveCount(1);
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/video-na-coleta-${captura}-390.png` });
+    await page.goBack();
+    await conferir();
+    await abrirVideo.click();
+    await video.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await conferir();
+    // Esc com o foco fora do player (com ele dentro, a tecla não chega ao app).
+    await abrirVideo.click();
+    await expect(video).toBeVisible();
+    await page.keyboard.press('Escape');
+    await conferir();
+    await expect(page.getByRole('button', { name: 'Enviar avaliação' })).toBeVisible();
+  }
+
+  test('no convite público', async ({ page }) => {
+    const { errosDaPagina, pedidos } = await simularApi(page, {
+      'POST /publico/coletas-de-avaliacao/consultar': { corpo: { consultoria: MARCA, confirmacao: 'DATA_DE_NASCIMENTO' } },
+      'POST /publico/coletas-de-avaliacao/abrir': { corpo: { primeiroNome: 'Ana', coleta: comVideo() } },
+    });
+    await page.goto(`/coleta-de-avaliacao#codigo=${CODIGO_DO_CONVITE}`);
+    await page.getByRole('textbox', { name: 'Data de nascimento' }).fill('01/02/1990');
+    await page.getByRole('button', { name: 'Abrir o formulário' }).click();
+    // Na própria página (sem folha, que mexe no histórico e remontaria a tela sem o código).
+    await medida(page, 'Cintura').fill('80,5');
+    await page.getByRole('button', { name: 'Ver vídeo de instrução' }).click();
+    await page.getByRole('button', { name: 'Assistir aqui: Vídeo de instrução' }).click();
+    await expect(page.locator('iframe')).toHaveCount(1);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/video-na-coleta-convite-390.png` });
+    expect(await semRolagemLateral(page)).toBe(true);
+    await page.getByRole('button', { name: 'Fechar vídeo' }).click();
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await expect(medida(page, 'Cintura')).toHaveValue('80,5');
+    expect(pedidos.filter((p) => p.caminho.endsWith('/abrir'))).toHaveLength(1);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test('no aluno logado, por cima da folha "Nova avaliação"', async ({ page }) => {
+    const { errosDaPagina } = await abrirHistoricoDoAluno(page, null, DUAS, { 'GET /aluno/coleta-de-avaliacao': { corpo: comVideo() } });
+    await page.getByRole('button', { name: 'Preencher avaliação' }).click();
+    await verEFechar(page, 'aluno');
+    await expect(page.getByRole('dialog', { name: 'Nova avaliação' })).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
+});

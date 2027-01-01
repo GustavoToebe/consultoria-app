@@ -68,6 +68,9 @@ describe('água do dia', () => {
     expect(resumoDosRegistros([])).toBe('Nenhum registro');
     expect(resumoDosRegistros([], true)).toBe('1 registro · sem horário');
     expect(resumoDosRegistros([cinco[1]], true)).toBe('2 registros · último às 09:30');
+    // Dia passado: só a contagem (a hora gravada é a do toque).
+    expect(resumoDosRegistros(cinco, false, false)).toBe('5 registros');
+    expect(resumoDosRegistros([], true, false)).toBe('1 registro');
   });
 
   it('não deixa passar de 20 L nem de 100 marcações no dia', () => {

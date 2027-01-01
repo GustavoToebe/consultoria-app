@@ -314,4 +314,16 @@ describe('formato do pacote salvo no aparelho', () => {
       expect(pacoteNoFormatoAtual(q)).toBe(false);
     }
   });
+  it('perfil de resistência prescrito: aceito no exercício e na série, com o que vier dentro; texto no lugar do objeto recusa', () => {
+    const com = (valor: unknown) => {
+      const p = salvo();
+      const e = p.pacote.treino.conteudo.sessoes[0].exercicios[0];
+      e.perfilDeResistencia = valor;
+      e.series[0].perfilDeResistencia = valor;
+      return p;
+    };
+    expect(pacoteNoFormatoAtual(com({ divisao: [{ nome: 'Em cima', percentual: 100 }], chaveNova: 1 }))).toBe(true);
+    expect(pacoteNoFormatoAtual(com(null))).toBe(true);
+    expect(pacoteNoFormatoAtual(com('3'))).toBe(false);
+  });
 });

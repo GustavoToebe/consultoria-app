@@ -129,6 +129,75 @@ class TesteEncerradoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void resumoDeQuemSoVeOsPropriosAlunosNaoTrazNenhumTotal() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício de Outro Responsável");
+        planoSemAluno("plano_treino", aluno, false);
+        planoSemAluno("plano_dieta", aluno, false);
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Travado", "permissoes", List.of("ALUNO_LER", "CONTA_LER"),
+                "soAlunosProprios", true), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro Fictício",
+                "email", ApiDeTeste.emailUnico("travado"), "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+
+        // Teste em curso e teste encerrado: nos dois, o número não sai do servidor.
+        for (LocalDate vigenteAte : List.of(hoje().plusDays(3), hoje().minusDays(1))) {
+            direitos("TRIAL", true, null, vigenteAte);
+            JsonNode resumo = api.get("/minha-conta/resumo", travado, 200);
+            assertThat(resumo.path("treinos").isNull()).isTrue();
+            assertThat(resumo.path("dietas").isNull()).isTrue();
+            assertThat(resumo.path("alunos").isNull()).isTrue();
+            JsonNode completo = api.get("/minha-conta/resumo", admin, 200);
+            assertThat(completo.path("treinos").asInt()).isEqualTo(1);
+            assertThat(completo.path("dietas").asInt()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void resumoSoContaOQueEDaConsultoriaEExigeContaLer() throws Exception {
+        UUID ativo = api.criarAluno(admin, "Aluno Fictício do Resumo");
+        api.criarAluno(admin, "Outro Aluno Fictício do Resumo");
+        JsonNode aluno = api.convidarEEntrar(admin, ativo);
+        String perfil = null;
+        for (JsonNode p : api.get("/perfis", admin, 200)) {
+            if (p.path("nome").asString().equals("Assistente")) {
+                perfil = p.path("id").asString();
+            }
+        }
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro Fictício",
+                "email", ApiDeTeste.emailUnico("resumo"), "perfilId", perfil), 200);
+        planoSemAluno("plano_treino", ativo, false);
+        planoSemAluno("plano_treino", null, false);
+        planoSemAluno("plano_treino", null, true);
+        planoSemAluno("plano_dieta", ativo, false);
+
+        // Outra consultoria: nada dela entra na conta.
+        JsonNode outra = api.cadastrarTreinador(ApiDeTeste.emailUnico("outra"));
+        api.criarAluno(outra, "Aluno de Outra Consultoria");
+        assertThat(api.get("/minha-conta/resumo", outra, 200).path("alunos").asInt()).isEqualTo(1);
+        assertThat(api.get("/minha-conta/resumo", outra, 200).path("treinos").asInt()).isZero();
+
+        api.get("/minha-conta/resumo", aluno, 403);
+        JsonNode membro = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        api.get("/minha-conta/resumo", membro, 403);
+
+        direitos("TRIAL", true, null, hoje().minusDays(1));
+        JsonNode resumo = api.get("/minha-conta/resumo", admin, 200);
+        assertThat(resumo.path("alunos").asInt()).isEqualTo(2);
+        // O administrador e o membro que aceitou o convite.
+        assertThat(resumo.path("equipe").asInt()).isEqualTo(2);
+        assertThat(resumo.path("treinos").asInt()).as("plano do aluno e modelo; o removido fica de fora").isEqualTo(2);
+        assertThat(resumo.path("dietas").asInt()).isEqualTo(1);
+        assertThat(resumo.size()).as("só contagem").isEqualTo(4);
+    }
+
+    private void planoSemAluno(String tabela, UUID aluno, boolean arquivado) {
+        jdbc.update("insert into " + tabela + " (id, consultoria_id, aluno_id, titulo, rascunho, rascunho_alterado_em, arquivado) "
+                + "values (gen_random_uuid(), ?, ?, 'Plano fictício', '{}'::jsonb, now(), ?)", consultoria, aluno, arquivado);
+    }
+
+    @Test
     void trialVencidoDeOutroPlanoNaoBloqueiaEOAdministradorAceitaOsTermosComOTesteEncerrado() throws Exception {
         contas.gravarDireitos(new DireitosLocais(consultoria, null, 1, "TRIAL", true, null, hoje().minusDays(3), "PRO", "Pro",
                 Map.of(), List.of(), Instant.now()));

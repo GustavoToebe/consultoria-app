@@ -1,8 +1,8 @@
 import type { Categoria, ContaFinanceira, Contas, ItemDoExtrato, LancamentoResponse, ResultadoDoFinanceiro } from '../api/financeiroTipos';
 import {
-  categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, criadosComAtraso, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
+  categoriaJaUsada, categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, criadosComAtraso, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
   errosDaTransferencia, errosDoLancamento, mexeNasProximas, origensParaEscolher, pedidoDoEnvio, podeFicarAPagar, repeticaoParaTela, saldoInicial,
-  comparacao, diferencaParaTela, linhasDoResultado, resultadoParaTela, textoDaComparacao, situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
+  comparacao, diferencaParaTela, comparadoCom, linhasDoResultado, textoDaComparacao, textoDoUso, situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
 } from './movimentacoes';
 
 const HOJE = '2026-12-29';
@@ -41,6 +41,19 @@ describe('movimentações', () => {
     expect(categoriasDoTipo('ENTRADA', todas).map((c) => c.id)).toEqual(['r']);
     expect(categoriasDoTipo('SAIDA', todas).map((c) => c.id)).toEqual(['d', 't']);
     expect(categoriasDoTipo('SAIDA', todas, 'v').map((c) => c.id)).toEqual(['d', 't', 'v']);
+  });
+
+  it('uso da categoria: zerada ou fora da lista já usada é 0; só a nunca usada diz isso', () => {
+    const uso = { de: '2026-12-01', ate: HOJE, categorias: [
+      { categoriaId: 'a', quantidade: 12, valorCentavos: 125_000 }, { categoriaId: 'b', quantidade: 1, valorCentavos: 987_654_321 }, { categoriaId: 'c', quantidade: 0, valorCentavos: 0 },
+    ] };
+    const texto = (id: string, usada = false) => textoDoUso({ id, usada }, uso).replace(/\u00a0/g, ' ');
+    expect(texto('a')).toBe('12 lançamentos · R$ 1.250,00 este mês');
+    expect(texto('b')).toBe('1 lançamento · R$ 9.876.543,21 este mês');
+    expect(texto('c')).toBe('0 lançamentos · R$ 0,00 este mês');
+    expect(texto('fora', true)).toBe('0 lançamentos · R$ 0,00 este mês');
+    expect(texto('fora')).toBe('Ainda não usada');
+    expect([categoriaJaUsada({ id: 'c', usada: false }, uso), categoriaJaUsada({ id: 'fora', usada: true }, undefined), categoriaJaUsada({ id: 'fora', usada: false }, uso)]).toEqual([true, true, false]);
   });
 
   it('confere o lançamento antes de enviar', () => {
@@ -207,66 +220,56 @@ describe('criadosComAtraso (a mesma regra do garantirProxima da API)', () => {
 });
 
 describe('resultado do mês', () => {
-  it('compara com o mês anterior sem inventar percentual', () => {
-    expect(comparacao(1500, 1000)).toEqual({ valorCentavos: 1500, anteriorCentavos: 1000, diferencaCentavos: 500, percentual: 50 });
+  const periodos = { mes: '2026-12', parcial: true, periodo: { de: '2026-12-01', ate: HOJE }, periodoAnterior: { de: '2026-11-01', ate: '2026-11-30' } };
+  const c = (grupo: 'RECEITA' | 'DESPESA' | 'RETIRADA', categoria: string | null, valorCentavos: number) => ({ categoriaId: categoria, categoria, grupo, valorCentavos, anteriorCentavos: 0 });
+  const semEspaco = (t: string) => t.replace(/\u00A0/g, ' ');
+
+  it('compara com o mês anterior com uma casa, sem inventar percentual', () => {
+    expect(comparacao(13_050, 11_900)).toEqual({ valorCentavos: 13_050, anteriorCentavos: 11_900, diferencaCentavos: 1150, percentual: 9.7 });
     expect(comparacao(0, 300).percentual).toBe(-100);
-    expect(comparacao(200, 300).percentual).toBe(-33);
     expect(comparacao(200, 0)).toMatchObject({ diferencaCentavos: 200, percentual: null });
     expect(comparacao(200, -100)).toMatchObject({ diferencaCentavos: 300, percentual: null });
     expect(comparacao(200, null)).toMatchObject({ diferencaCentavos: null, percentual: null });
+    const frase = (v: number | null, a: number | null) => comparadoCom(comparacao(v, a), 'novembro');
+    expect(frase(13_050, 11_900)).toBe('9,7% a mais que novembro');
+    expect(frase(51_764, 54_200)).toBe('4,5% a menos que novembro');
+    expect(frase(300, 300)).toBe('Igual a novembro');
+    expect(frase(1_000_001, 1_000_000)).toBe('Menos de 0,1% a mais que novembro');
+    expect(frase(200, 0)).toBe('—');
+    expect(frase(200, null)).toBe('—');
   });
 
-  it('separa por grupo, nomeia o que não tem categoria e esconde o grupo vazio', () => {
-    const totais = { receitasCentavos: 1000, despesasCentavos: 1500, resultadoCentavos: -500, retiradasCentavos: 0 };
-    const dados: ResultadoDoFinanceiro = {
-      mes: '2026-12', parcial: true, periodo: { de: '2026-12-01', ate: HOJE }, periodoAnterior: { de: '2026-11-01', ate: '2026-11-30' },
-      totais, totaisAnteriores: null,
-      categorias: [
-        { categoriaId: 'r', categoria: 'Consultoria', grupo: 'RECEITA', valorCentavos: 1000, anteriorCentavos: null },
-        { categoriaId: null, categoria: null, grupo: 'DESPESA', valorCentavos: 1500, anteriorCentavos: null },
-      ],
-    };
-    const tela = resultadoParaTela(dados);
-    expect(tela.resultado).toMatchObject({ valorCentavos: -500, diferencaCentavos: null });
-    expect(tela.grupos.map((g) => [g.rotulo, g.total.valorCentavos])).toEqual([['Receitas', 1000], ['Despesas', 1500]]);
-    expect(tela.grupos[1].categorias[0].rotulo).toBe('Sem categoria');
-    const comAnterior = resultadoParaTela({ ...dados, totaisAnteriores: { ...totais, despesasCentavos: 1000, resultadoCentavos: 0 } });
-    expect(comAnterior.grupos[1].total.percentual).toBe(50);
-    expect(comAnterior.resultado).toMatchObject({ diferencaCentavos: -500, percentual: null });
-    const semMes = resultadoParaTela({ ...dados, totais: null, totaisAnteriores: totais, categorias: [] });
-    expect(semMes.resultado).toEqual({ valorCentavos: null, anteriorCentavos: -500, diferencaCentavos: null, percentual: null });
-    expect(semMes.grupos).toEqual([]);
-  });
-
-  it('põe as linhas na ordem da conta, com a retirada depois do resultado, e nada quando não há categoria', () => {
+  it('põe as linhas na ordem da conta: o que sobrou, a retirada e o que ficou; a barra é a parte do grupo', () => {
     const totais = { receitasCentavos: 1000, despesasCentavos: 400, resultadoCentavos: 600, retiradasCentavos: 100 };
-    const c = (grupo: 'RECEITA' | 'DESPESA' | 'RETIRADA', categoria: string | null, valorCentavos: number) => ({ categoriaId: categoria, categoria, grupo, valorCentavos, anteriorCentavos: 0 });
     const dados: ResultadoDoFinanceiro = {
-      mes: '2026-12', parcial: true, periodo: { de: '2026-12-01', ate: HOJE }, periodoAnterior: { de: '2026-11-01', ate: '2026-11-30' },
-      totais, totaisAnteriores: totais, categorias: [c('RECEITA', 'Consultoria', 1000), c('DESPESA', null, 400), c('RETIRADA', 'Retirada', 100)],
+      ...periodos, totais, totaisAnteriores: totais,
+      categorias: [c('RECEITA', 'Consultoria', 750), c('RECEITA', 'Avulsos', 250), c('DESPESA', null, 400), c('RETIRADA', 'Retirada', 100)],
     };
-    expect(linhasDoResultado(dados).map((l) => [l.tipo, l.rotulo, l.categoriaId, l.valorCentavos])).toEqual([
-      ['grupo', 'Receitas', null, 1000], ['categoria', 'Consultoria', 'Consultoria', 1000],
-      ['grupo', 'Despesas', null, 400], ['categoria', 'Sem categoria', null, 400],
-      ['resultado', 'Resultado (receitas menos despesas)', null, 600],
-      ['grupo', 'Retirada do dono (fora do resultado)', null, 100], ['categoria', 'Retirada', 'Retirada', 100],
+    expect(linhasDoResultado(dados).map((l) => [l.tipo, l.rotulo, l.categoriaId, l.valorCentavos, l.parte])).toEqual([
+      ['grupo', 'Receitas', null, 1000, undefined], ['categoria', 'Consultoria', 'Consultoria', 750, 0.75], ['categoria', 'Avulsos', 'Avulsos', 250, 0.25],
+      ['grupo', 'Despesas', null, 400, undefined], ['categoria', 'Sem categoria', null, 400, 1],
+      ['sobrou', 'Sobrou', null, 600, undefined], ['retirada', 'Retirada do dono', null, 100, undefined], ['ficou', 'Ficou na consultoria', null, 500, undefined],
     ]);
     expect(linhasDoResultado({ ...dados, totais: null, categorias: [] })).toEqual([]);
+    // Mês sem dado com o anterior cheio: os totais do mês são "—", nunca zero.
+    const semMes = linhasDoResultado({ ...dados, totais: null });
+    expect(semMes.find((l) => l.tipo === 'ficou')).toMatchObject({ valorCentavos: null, anteriorCentavos: 500, diferencaCentavos: null });
+  });
 
-    expect(textoDaComparacao(dados)).toBe('Dezembro de 2026 está em andamento: os valores vão até 29/12. A comparação é com novembro de 2026 inteiro.');
-    expect(textoDaComparacao({ ...dados, totaisAnteriores: null })).toContain('Não há dado de novembro de 2026 para comparar.');
-    expect(textoDaComparacao({ ...dados, parcial: false })).toBe('Comparado com novembro de 2026.');
-    expect(textoDaComparacao({ ...dados, parcial: false, totaisAnteriores: null })).toBe('Não há dado de novembro de 2026 para comparar.');
+  it('diz até quando o mês vai e com o que se compara', () => {
+    const dados: ResultadoDoFinanceiro = { ...periodos, totais: null, totaisAnteriores: { receitasCentavos: 0, despesasCentavos: 0, resultadoCentavos: 0, retiradasCentavos: 0 }, categorias: [] };
+    expect(textoDaComparacao(dados)).toBe('Mês em andamento, até 29/12. A comparação é com novembro inteiro.');
+    expect(textoDaComparacao({ ...dados, totaisAnteriores: null })).toBe('Mês em andamento, até 29/12. Sem dado de novembro para comparar.');
+    expect(textoDaComparacao({ ...dados, parcial: false })).toBe('Comparado com novembro.');
   });
 
   it('escreve a diferença com sinal e só mostra o percentual que existe', () => {
-    const texto = (v: number | null, a: number | null) => diferencaParaTela(comparacao(v, a)).replace(/\u00A0/g, ' ');
+    const texto = (v: number | null, a: number | null) => semEspaco(diferencaParaTela(comparacao(v, a)));
     expect(texto(1500, 1000)).toBe('+R$ 5,00 (+50%)');
-    expect(texto(200, 300)).toBe('-R$ 1,00 (-33%)');
+    expect(texto(200, 300)).toBe('-R$ 1,00 (-33,3%)');
     expect(texto(1_250_000, 1000)).toBe('+R$ 12.490,00 (+124.900%)');
     expect(texto(200, 0)).toBe('+R$ 2,00');
     expect(texto(300, 300)).toBe('Igual');
-    expect(texto(0, 0)).toBe('Igual');
     expect(texto(200, null)).toBe('—');
   });
 });

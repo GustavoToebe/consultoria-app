@@ -16,13 +16,13 @@ public interface ProvedorDoAgente {
      * {@code sistemaFixo}: prompt fixo do servidor; {@code sistemaDaConsultoria}: identidade e preferências (bloco cacheado à parte);
      * {@code ferramentas}: definições no formato do Claude; {@code mensagens}: blocos {@code role}/{@code content} no formato do Claude;
      * {@code prazoRestante}: o que sobra do prazo total da mensagem (nulo = só o tempo limite de uma chamada); a chamada nunca passa dele;
-     * {@code modeloDePlano}: a mensagem é de montar ou revisar treino e dieta, então vai o modelo de plano, não o da conversa.
+     * {@code motor}: o modelo e o esforço desta chamada ({@link MotoresDoOver}); sem ele, o padrão (Haiku).
      */
     record Pedido(String sistemaFixo, String sistemaDaConsultoria, ArrayNode ferramentas, ArrayNode mensagens, int maxTokens,
-                  Duration prazoRestante, boolean modeloDePlano) {
+                  Duration prazoRestante, MotoresDoOver.Motor motor) {
         public Pedido(String sistemaFixo, String sistemaDaConsultoria, ArrayNode ferramentas, ArrayNode mensagens, int maxTokens,
                       Duration prazoRestante) {
-            this(sistemaFixo, sistemaDaConsultoria, ferramentas, mensagens, maxTokens, prazoRestante, false);
+            this(sistemaFixo, sistemaDaConsultoria, ferramentas, mensagens, maxTokens, prazoRestante, MotoresDoOver.Motor.PADRAO);
         }
 
         public Pedido(String sistemaFixo, String sistemaDaConsultoria, ArrayNode ferramentas, ArrayNode mensagens, int maxTokens) {

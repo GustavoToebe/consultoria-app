@@ -32,12 +32,12 @@ export function AindaTreinando() {
   const { concluirTreino, registroDe, pacote, rascunhosDeSerie } = useAluno();
   const { avisar } = useAviso();
   const andamento = contexto?.andamento ?? null;
-  // A pergunta vale para um treino e uma abertura: a chave muda ao voltar do segundo plano (nova conferência).
-  const [abertura, setAbertura] = useState(0);
+  // A pergunta vale para um treino e uma abertura: o instante dela muda ao voltar do segundo plano (nova conferência).
+  const [abertura, setAbertura] = useState(() => Date.now());
   const [respondida, setRespondida] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   useEffect(() => {
-    const assinatura = AppState.addEventListener('change', (estado) => { if (estado === 'active') setAbertura((n) => n + 1); });
+    const assinatura = AppState.addEventListener('change', (estado) => { if (estado === 'active') setAbertura(Date.now()); });
     return () => assinatura.remove();
   }, []);
   const chave = andamento ? `${andamento.versaoId}|${andamento.sessao.uid}|${andamento.data}|${abertura}` : null;
@@ -47,7 +47,7 @@ export function AindaTreinando() {
     : [];
   const ultimaAtividade = [andamento?.ultimaSerieEm, ...digitadas.map((r) => r.em)].filter((x): x is string => !!x).sort().at(-1) ?? null;
   // Conferido a cada desenho: a tela redesenha ao abrir, ao voltar do segundo plano e quando o treino muda.
-  if (!contexto || !andamento || respondida === chave || !treinoEsquecido({ inicio: andamento.inicio, ultimaSerieEm: ultimaAtividade }, new Date())) return null;
+  if (!contexto || !andamento || respondida === chave || !treinoEsquecido({ inicio: andamento.inicio, ultimaSerieEm: ultimaAtividade }, new Date(abertura))) return null;
 
   const fechar = () => setRespondida(chave);
   const duracao = duracaoAteUltimaSerie(andamento);

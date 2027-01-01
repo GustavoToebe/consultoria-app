@@ -2,6 +2,7 @@ import { Camera, CloudOff, Eye, ImagePlus, Trash2 } from 'lucide-react-native';
 import { Children, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { doMesmoDono } from '../../api/dono';
 import { baixarFotoDePerfil, removerFotoDePerfil, trocarFotoDePerfil } from '../../api/rotas';
 import { seloDoPlano } from '../../dominio/contaDoAluno';
 import { LIMITES_FOTO_PERFIL } from '../../dominio/fotoDePerfil';
@@ -58,6 +59,7 @@ export function CabecalhoDoPerfil({ nome, email, plano, online, children }: {
 
   const trocar = async (origem: OrigemDaFoto) => {
     let uri: string | null = null;
+    const meu = doMesmoDono();
     setEnviando(true);
     try {
       const pronta = await escolherFoto(origem, LIMITES_FOTO_PERFIL);
@@ -65,7 +67,7 @@ export function CabecalhoDoPerfil({ nome, email, plano, online, children }: {
       uri = pronta.uri;
       const dados = new FormData();
       await anexarFoto(dados, pronta);
-      await trocarFotoDePerfil(dados);
+      await meu(() => trocarFotoDePerfil(dados));
       avisarQueAFotoMudou();
       avisar('Foto de perfil salva.', 'sucesso');
     } catch (erro) {

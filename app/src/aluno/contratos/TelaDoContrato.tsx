@@ -205,7 +205,7 @@ export function TelaDoContrato({ id }: { id: string }) {
                   <CaixaSelecao rotulo="Li o contrato e concordo com os termos." marcado={aceite} aoMudar={(v) => { setAceite(v); setErros((e) => ({ ...e, aceite: undefined })); }} />
                   {erros.aceite ? <MensagemDeErro erro={erros.aceite} /> : null}
                 </View>
-                <Texto variante="pequeno">Ao assinar, guardamos a data e a hora, o aparelho e {`um código que identifica ${d.origem === 'PDF' ? 'este arquivo' : 'este texto'}.`}</Texto>
+                <Texto>Ao assinar, guardamos a data e a hora, o aparelho e {`um código que identifica ${d.origem === 'PDF' ? 'este arquivo' : 'este texto'}.`}</Texto>
                 <Botao rotulo="Assinar contrato" cheio={celular} carregando={assinando} desabilitado={!online} motivo="Sem internet: conecte-se para assinar." aoTocar={assinar} />
               </>
             )}

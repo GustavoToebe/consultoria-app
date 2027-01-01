@@ -1019,7 +1019,7 @@ export function rotasComunsLucas(): RespostasApi {
   return {
     [`GET /alunos/${ALUNO_LUCAS.id}`]: { corpo: ALUNO_LUCAS_DETALHE },
     [`GET /alunos/${ALUNO_LUCAS.id}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
-    [`GET /alunos/${ALUNO_LUCAS.id}/ciclo`]: { corpo: { ativo: false, duracaoHabitual: null, mostrarFases: null, registros: [], dias: [] } },
+    [`GET /alunos/${ALUNO_LUCAS.id}/ciclo`]: { corpo: { situacao: 'INDISPONIVEL' } },
   };
 }
 

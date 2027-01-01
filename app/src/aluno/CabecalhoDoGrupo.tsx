@@ -21,7 +21,7 @@ export function CabecalhoDoGrupo({ bloco, metodologia }: { bloco: GrupoDeExercic
         explicacao={explicacaoDaCombinacao(metodologia, bloco.grupo.tecnica)}
         rotuloAcessivel={`Explicação de ${bloco.nome}`}
       />
-      <Texto numerico variante="pequeno">{detalheDoBloco(bloco)}</Texto>
+      <Texto numerico>{detalheDoBloco(bloco)}</Texto>
     </View>
   );
 }

@@ -103,6 +103,7 @@ describe('textos dos painéis', () => {
     expect(textoDeRenomear({ totalAlunos: 4 })).toBe('A tag está em 4 alunos; a mudança vale em todos.');
     expect(textoDeRenomear({ totalAlunos: 1 })).toBe('A tag está em 1 aluno; a mudança vale nele.');
     expect(textoDeRenomear({ totalAlunos: 0 })).toBe('Nenhum aluno usa esta tag.');
+    expect(textoDeRenomear({ totalAlunos: null })).toBe('A mudança vale em todos os alunos que têm a tag.');
   });
 });
 

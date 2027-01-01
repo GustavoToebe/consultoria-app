@@ -85,7 +85,7 @@ export function CartaoSerieDeCardio({
         <View style={estilos.textos}>
           <Texto variante="bloco" nivel={3} style={estilos.nome}>{titulo ? `Bloco ${numero} · ${titulo}` : `Bloco ${numero}`}</Texto>
           {linhas.length ? linhas.map((l) => <Texto key={l} numerico>{l}</Texto>) : <Texto numerico>{metaDaLinhaDaSerie(serie) || '—'}</Texto>}
-          {aquecimento ? <Texto variante="suave" numerico>{aquecimento}</Texto> : null}
+          {aquecimento ? <Texto numerico>{aquecimento}</Texto> : null}
         </View>
         <MarcarSerie
           estado={feita ? 'FEITA' : 'PRONTA'}

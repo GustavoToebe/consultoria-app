@@ -132,12 +132,14 @@ for (const largura of [390, 1280]) {
       await page.getByRole('alertdialog').getByRole('button', { name: 'Sair sem salvar' }).click();
       await expect(folha).toHaveCount(0);
       await page.getByRole('button', { name: 'Categorias' }).click();
-      await expect(page.getByRole('dialog', { name: 'Categorias' }).getByText('Retirada do dono')).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Categorias' }).getByRole('tab', { name: /^Retiradas/ })).toBeVisible();
       await foto(page, `categorias-${largura}-${tema}`);
       await page.keyboard.press('Escape');
+      // Fechar a folha volta o histórico depois de um instante: trocar de aba antes disso seria desfeito por essa volta.
+      await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
       await page.getByRole('radio', { name: 'Contas' }).click();
       await page.getByRole('button', { name: 'Nova conta' }).click();
-      await expect(page.getByRole('dialog', { name: 'Nova conta' }).getByText(/Não pedimos agência/)).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Nova conta' }).getByText('Como você reconhece esta conta no app.')).toBeVisible();
       await foto(page, `nova-conta-${largura}-${tema}`);
       await semRolagemLateral(page);
     });
@@ -164,7 +166,7 @@ for (const largura of [390, 1280]) {
     // Sem duas contas não há o que transferir: a folha diz o que falta.
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
     await page.getByRole('dialog').getByRole('radio', { name: 'Transferência' }).click();
-    await expect(page.getByRole('dialog').getByText('Faltam contas')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Transferência é entre duas contas suas. Você ainda não tem nenhuma.')).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -335,7 +337,7 @@ test('contas: criar no vermelho, escolher onde cai, definir o que está sem cont
   await folha.getByRole('checkbox', { name: 'A conta estava no vermelho' }).click();
   await folha.getByRole('button', { name: 'Criar conta' }).click();
   await expect(page.getByText('Conta criada.')).toBeVisible();
-  expect(enviados('POST', '/financeiro/contas')[0].corpo).toEqual({ nome: 'Cheque especial', tipo: 'BANCO', saldoInicialCentavos: -12_000, dataInicial: '2026-10-19' });
+  expect(enviados('POST', '/financeiro/contas')[0].corpo).toEqual({ nome: 'Cheque especial', tipo: 'BANCO', saldoInicialCentavos: -12_000, dataInicial: '2026-10-19', pedidoId: expect.any(String) });
 
   await page.getByRole('button', { name: 'Registrado à mão, em dinheiro: Sem conta. Escolher.' }).click();
   await page.getByRole('option', { name: /Dinheiro em mãos/ }).click();
@@ -387,30 +389,6 @@ test('contas: criar no vermelho, escolher onde cai, definir o que está sem cont
   await expect(page.getByRole('dialog').getByText('Excluir conta')).toHaveCount(0);
   await page.getByRole('dialog').getByRole('button', { name: /Arquivar conta/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Arquivar conta' }).click();
-  await expect(page.getByText('Arquivadas (1)')).toBeVisible();
-});
-
-test('categorias: nome repetido fica no campo; criar, renomear e arquivar', async ({ page }) => {
-  const { enviados } = await abrir(page, EXTRATO);
-  await page.getByRole('button', { name: 'Categorias' }).click();
-  await page.getByRole('dialog', { name: 'Categorias' }).getByRole('button', { name: 'Nova categoria' }).click();
-  const nova = page.getByRole('dialog', { name: 'Nova categoria' });
-  await nova.getByLabel('Nome').fill('aluguel');
-  await nova.getByRole('button', { name: 'Criar categoria' }).click();
-  await expect(nova.getByText('Já existe uma categoria com esse nome.')).toBeVisible();
-  await nova.getByLabel('Nome').fill('Limpeza');
-  await nova.getByRole('button', { name: 'Criar categoria' }).click();
-  await expect(page.getByText('Categoria criada.')).toBeVisible();
-  expect(enviados('POST', '/financeiro/categorias').at(-1)?.corpo).toEqual({ nome: 'Limpeza', grupo: 'DESPESA' });
-  await page.getByRole('button', { name: 'Ações de Marketing' }).click();
-  await page.getByRole('button', { name: /Editar categoria/ }).click();
-  const editar = page.getByRole('dialog', { name: 'Editar categoria' });
-  await expect(editar.getByText('Grupo: Despesas. Não muda depois de usada.')).toBeVisible();
-  await editar.getByLabel('Nome').fill('Divulgação');
-  await editar.getByRole('button', { name: 'Salvar categoria' }).click();
-  await expect(page.getByRole('button', { name: 'Ações de Divulgação' })).toBeVisible();
-  await page.getByRole('button', { name: 'Ações de Limpeza' }).click();
-  await page.getByRole('button', { name: /Arquivar categoria/ }).click();
   await expect(page.getByText('Arquivadas (1)')).toBeVisible();
 });
 
@@ -592,22 +570,23 @@ for (const largura of [390, 1280]) {
       const grande = lancamento(7, { ...categoria('Marketing'), descricao: 'Campanha fictícia', valorCentavos: 987_654_321 });
       const { naoTratadas, errosDaPagina, pedidos } = await abrir(page, RESULTADO, { largura, tema, estado: COM_RESULTADO([grande]) });
       await expect(page.getByRole('radio', { name: 'Resultado' })).toBeChecked();
-      await expect(page.getByText('Outubro de 2026 está em andamento: os valores vão até 19/10. A comparação é com setembro de 2026 inteiro.')).toBeVisible();
+      await expect(page.getByText('Mês em andamento, até 19/10. A comparação é com setembro inteiro.')).toBeVisible();
       expect(pedidos.filter((p) => p.caminho === '/financeiro/resultado').at(-1)?.busca.get('mes')).toBe('2026-10');
-      const bloco = largura === 390 ? page.getByRole('list', { name: 'Resultado de outubro de 2026' }) : page.getByRole('table', { name: 'Resultado de outubro de 2026' });
-      for (const texto of ['Receitas', 'Despesas', 'Consultoria', 'Outras receitas', 'Aluguel', 'Sem categoria', 'Resultado (receitas menos despesas)', 'Retirada do dono (fora do resultado)']) {
+      const bloco = page.getByRole('list', { name: 'Resultado de outubro de 2026' });
+      for (const texto of ['Receitas', 'Despesas', 'Consultoria', 'Outras receitas', 'Aluguel', 'Sem categoria', 'Sobrou', 'Retirada do dono', 'Ficou na consultoria']) {
         await expect(bloco.getByText(texto, { exact: true })).toBeVisible();
       }
-      // Receitas: 500 contra 250 em setembro.
-      await expect(bloco.getByText(/\+R\$\s250,00 \(\+100%\)/)).toBeVisible();
-      await expect(bloco.getByText(/^R\$\s9\.876\.543,21$/)).toBeVisible();
+      // Receitas: 500 contra 250 em setembro; sem base (nada de retirada), só o mês.
+      await expect(page.getByText(/100% a mais que setembro/).first()).toBeVisible();
+      await expect(bloco.getByText(/^9\.876\.543,21$/)).toBeVisible();
       // Só a categoria cadastrada leva ao Extrato.
-      await expect(bloco.getByRole('link')).toHaveCount(5);
+      await expect(bloco.getByRole('link')).toHaveCount(4);
       await expect(bloco.getByRole('link', { name: /Sem categoria/ })).toHaveCount(0);
-      // O CSV desta parte é o do resultado: o outro sai do topo.
-      await expect(page.getByRole('button', { name: 'Baixar CSV' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Exportar CSV' })).toHaveCount(0);
+      // Um "Exportar" só, no topo.
+      await expect(page.getByRole('button', { name: 'Exportar', exact: true })).toBeVisible();
       await semRolagemLateral(page);
+      // Dinheiro nunca sai cortado, por maior que seja.
+      expect(await bloco.evaluate((el) => [...el.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis').map((e) => e.textContent))).toEqual([]);
       await foto(page, `resultado-${largura}-${tema}`);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -622,13 +601,12 @@ for (const largura of [390, 1280]) {
     await foto(page, `resultado-erro-${largura}`);
     falhar = false;
     await page.getByRole('button', { name: 'Tentar de novo' }).click();
-    await expect(page.getByText('Por categoria', { exact: true })).toBeVisible();
+    await expect(page.getByText('Resultado de outubro', { exact: true })).toBeVisible();
 
     await page.goto(`${RESULTADO}&de=2026-05-01&ate=2026-05-31`);
     await expect(page.getByText('Sem dado deste mês', { exact: true })).toBeVisible();
     await expect(page.getByText('—', { exact: true })).toHaveCount(3);
     await expect(page.getByText(/^(R\$\s)?0,00$/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Baixar CSV' })).toHaveCount(0);
     await semRolagemLateral(page);
     await foto(page, `resultado-sem-dado-${largura}`);
 
@@ -643,9 +621,9 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Mês do extrato anterior' }).click();
     await expect(page).toHaveURL(/de=2026-09-01/);
     await page.getByRole('radio', { name: 'Resultado' }).click();
-    await expect(page.getByText('Comparado com agosto de 2026.')).toBeVisible();
+    await expect(page.getByText('Comparado com agosto.')).toBeVisible();
     await page.getByRole('button', { name: 'Mês do resultado seguinte' }).click();
-    await expect(page.getByText(/^Outubro de 2026 está em andamento/)).toBeVisible();
+    await expect(page.getByText(/^Mês em andamento, até 19\/10/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mês do resultado seguinte' })).toHaveAttribute('aria-disabled', 'true');
 
     await page.getByRole('button', { name: 'Mês do resultado: Outubro 2026. Escolher.' }).click();
@@ -664,7 +642,7 @@ for (const largura of [390, 1280]) {
     }
     await foto(page, `resultado-meses-${largura}`);
     await painel.getByRole('button', { name: 'Setembro 2026' }).click();
-    await expect(page.getByText('Comparado com agosto de 2026.')).toBeVisible();
+    await expect(page.getByText('Comparado com agosto.')).toBeVisible();
 
     await page.getByRole('link', { name: /^Aluguel/ }).click();
     await expect(page).toHaveURL(new RegExp(`categoria=${ALUGUEL.id}`));
@@ -672,41 +650,117 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Venda de setembro')).toHaveCount(0);
     expect(Object.fromEntries(pedidos.filter((p) => p.caminho === '/financeiro/extrato').at(-1)!.busca)).toMatchObject({ de: '2026-09-01', ate: '2026-09-30', categoria: ALUGUEL.id });
     await page.goBack();
-    await expect(page.getByText('Comparado com agosto de 2026.')).toBeVisible();
+    await expect(page.getByText('Comparado com agosto.')).toBeVisible();
   });
 }
 
-test('Resultado: baixa o CSV do mês, mostra o limite da API sem perder a tela e gera o PDF das mesmas linhas', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.print = () => { (window as unknown as { __pdf: string }).__pdf = document.getElementById('treinos-impressao')?.textContent ?? ''; };
-  });
-  let limite = false;
-  const { pedidos } = await abrir(page, RESULTADO, { estado: COM_RESULTADO(), permissoes: ['FINANCEIRO_LER'], rotas: {
+const lerBaixado = async (baixado: import('@playwright/test').Download) => (await (await import('node:fs/promises')).readFile((await baixado.path())!, 'utf8')).replace(/^\uFEFF/, '');
+const CSVS: RespostasApi = {
+  'GET /financeiro/exportacao/resultado': (_p, route) => route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: 'mes;grupo\r\n2026-10;TOTAL\r\n' }),
+  'GET /financeiro/exportacao/extrato': (_p, route) => route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: 'data;tipo;categoria;descricao;conta;valor\r\n2026-10-02;SAIDA;Aluguel;Aluguel da sala;Banco;300,00\r\n' }),
+  'GET /financeiro/exportacao/cobrancas': (_p, route) => route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: 'registro;data;descricao;aluno;situacao;valor\r\nCOBRANCA;2026-10-05;Plano;Aluna Fictícia;PAGA;150,00\r\n' }),
+};
+
+for (const largura of [390, 1280]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`Exportar em ${largura}px, tema ${tema}: as três partes saem num arquivo só, em CSV e em PDF`, async ({ page }) => {
+      await page.addInitScript(() => {
+        window.print = () => { (window as unknown as { __pdf: string }).__pdf = document.getElementById('treinos-impressao')?.textContent ?? ''; };
+      });
+      const { pedidos, errosDaPagina } = await abrir(page, RESULTADO, { largura, tema, estado: COM_RESULTADO(), rotas: CSVS });
+      await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+      const folha = page.getByRole('dialog', { name: 'Exportar' });
+      // O que abre: o mês da tela, Resultado e Extrato, em PDF.
+      await expect(folha.getByText('01/10/2026 a 31/10/2026')).toBeVisible();
+      await expect(folha.getByRole('radio', { name: 'PDF' })).toBeChecked();
+      await semRolagemLateral(page);
+      await foto(page, `exportar-${largura}-${tema}`);
+      await folha.getByRole('button', { name: 'Cobranças', exact: true }).click();
+      await folha.getByRole('radio', { name: 'CSV para planilha' }).click();
+      const [baixado] = await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar' }).click()]);
+      expect(baixado.suggestedFilename()).toBe('financeiro-2026-10-01-a-2026-10-31.csv');
+      const csv = await lerBaixado(baixado);
+      expect(csv.split('\r\n\r\n').map((parte) => parte.split(';')[0])).toEqual(['mes', 'data', 'registro']);
+      const busca = (caminho: string) => Object.fromEntries(pedidos.filter((p) => p.caminho === caminho).at(-1)!.busca);
+      expect(busca('/financeiro/exportacao/resultado')).toEqual({ mes: '2026-10' });
+      expect(busca('/financeiro/exportacao/extrato')).toEqual({ de: '2026-10-01', ate: '2026-10-31' });
+      expect(busca('/financeiro/exportacao/cobrancas')).toEqual({ de: '2026-10-01', ate: '2026-10-31' });
+
+      await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+      await folha.getByRole('button', { name: 'Cobranças', exact: true }).click();
+      await folha.getByRole('button', { name: 'Baixar' }).click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __pdf?: string }).__pdf ?? '')).toContain('Ficou na consultoria');
+      const pdf = await page.evaluate(() => (window as unknown as { __pdf: string }).__pdf);
+      for (const texto of ['Resultado do mês', 'Outubro 2026', 'Setembro 2026', 'Sem categoria', 'Mês em andamento', 'Extrato', 'Aluguel da sala', 'Cobranças por vencimento', 'Aluna Fictícia']) expect(pdf).toContain(texto);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('Exportar: falha da API fica na folha; só o Resultado sai com o nome dele; sem nada marcado, não baixa', async ({ page }) => {
+  let limite = true;
+  // A sessão falsa soma as permissões do treinador: aqui o ALUNO_LER sai de verdade.
+  const eu = (await sessaoComFinanceiro(page, undefined, false))['GET /eu'] as { corpo: EuResponse };
+  await abrir(page, RESULTADO, { estado: COM_RESULTADO(), rotas: {
+    'GET /eu': { corpo: { ...eu.corpo, permissoes: (eu.corpo.permissoes ?? []).filter((p) => p !== 'ALUNO_LER') } },
     'GET /financeiro/exportacao/resultado': (_p, route) => (limite ? json(route, erroApi(429, 'Muitas exportações. Tente de novo mais tarde.', 'MUITAS_TENTATIVAS').corpo, 429)
       : route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: 'mes;grupo;categoria;valor\r\n' })),
   } });
-  const baixado = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Baixar CSV' }).click();
-  expect((await baixado).suggestedFilename()).toBe('resultado-2026-10.csv');
-  expect(pedidos.filter((p) => p.caminho === '/financeiro/exportacao/resultado').at(-1)?.busca.get('mes')).toBe('2026-10');
-  limite = true;
-  await page.getByRole('button', { name: 'Baixar CSV' }).click();
-  // O aviso "Arquivo gerado." do primeiro ainda pode estar à vista.
-  const falha = page.getByRole('alert').filter({ hasText: 'O arquivo não foi gerado. Muitas exportações.' });
-  await expect(falha).toBeVisible();
-  await expect(page.getByText('Por categoria', { exact: true })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Baixar PDF' }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __pdf?: string }).__pdf ?? '')).toContain('Resultado (receitas menos despesas)');
-  const pdf = await page.evaluate(() => (window as unknown as { __pdf: string }).__pdf);
-  for (const texto of ['Resultado do mês', 'Outubro 2026', 'Setembro 2026', 'Sem categoria', 'está em andamento']) expect(pdf).toContain(texto);
-  await expect(falha).toHaveCount(0);
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+  const folha = page.getByRole('dialog', { name: 'Exportar' });
+  // Sem ALUNO_LER, o que tem nome de aluno nem aparece.
+  await expect(folha.getByRole('group', { name: 'O que levar' }).getByRole('button')).toHaveCount(1);
+  await folha.getByRole('radio', { name: 'CSV para planilha' }).click();
+  await folha.getByRole('button', { name: 'Baixar' }).click();
+  await expect(folha.getByRole('alert').filter({ hasText: 'O arquivo não foi gerado. Muitas exportações.' })).toBeVisible();
+  limite = false;
+  const [baixado] = await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar' }).click()]);
+  expect(baixado.suggestedFilename()).toBe('resultado-2026-10.csv');
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+  await folha.getByRole('button', { name: 'Resultado', exact: true }).click();
+  await expect(folha.getByRole('button', { name: 'Baixar' })).toBeDisabled();
 });
 
-test('Resultado: sem a funcionalidade PDF no plano, só o CSV', async ({ page }) => {
+test('Exportar: sem a funcionalidade PDF no plano, só o CSV', async ({ page }) => {
   const sessao = await sessaoComFinanceiro(page, undefined, false);
   const eu = sessao['GET /eu'] as { corpo: EuResponse };
   await abrir(page, RESULTADO, { estado: COM_RESULTADO(), rotas: { 'GET /eu': { corpo: { ...eu.corpo, funcionalidadesDoPlano: [] } } } });
-  await expect(page.getByRole('button', { name: 'Baixar CSV' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Baixar PDF' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+  const folha = page.getByRole('dialog', { name: 'Exportar' });
+  await expect(folha.getByRole('button', { name: 'Baixar' })).toBeVisible();
+  await expect(folha.getByRole('radio', { name: 'PDF' })).toHaveCount(0);
 });
+
+for (const largura of [390, 1280]) {
+  test(`Exportar em ${largura}px: trocar o mês ou o período dentro da folha muda o que é pedido; período solto não leva o Resultado`, async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrir(page, RESULTADO, { largura, estado: COM_RESULTADO(), rotas: CSVS });
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Exportar' });
+    const seletor = page.getByRole('dialog', { name: 'Período da exportação' });
+    const abrirSeletor = () => folha.getByRole('button', { name: /^Período da exportação: .*Escolher\.$/ }).click();
+    const baixar = async () => (await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar' }).click()]))[0];
+    const busca = (caminho: string) => Object.fromEntries(pedidos.filter((p) => p.caminho === caminho).at(-1)!.busca);
+    await abrirSeletor();
+    await seletor.getByRole('button', { name: 'Setembro 2026' }).click();
+    await expect(seletor).toHaveCount(0);
+    await expect(folha.getByText('01/09/2026 a 30/09/2026')).toBeVisible();
+    await folha.getByRole('radio', { name: 'CSV para planilha' }).click();
+    await baixar();
+    expect(busca('/financeiro/exportacao/resultado')).toEqual({ mes: '2026-09' });
+    expect(busca('/financeiro/exportacao/extrato')).toEqual({ de: '2026-09-01', ate: '2026-09-30' });
+
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+    await abrirSeletor();
+    await seletor.getByRole('button', { name: 'Escolher período' }).click();
+    await seletor.getByRole('button', { name: '5 de outubro de 2026', exact: true }).click();
+    await seletor.getByRole('button', { name: '12 de outubro de 2026', exact: true }).click();
+    await seletor.getByRole('button', { name: 'Aplicar' }).click();
+    await expect(seletor).toHaveCount(0);
+    await expect(folha.getByText('05/10/2026 a 12/10/2026')).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Resultado', exact: true })).toHaveCount(0);
+    await folha.getByRole('radio', { name: 'CSV para planilha' }).click();
+    expect((await baixar()).suggestedFilename()).toBe('financeiro-2026-10-05-a-2026-10-12.csv');
+    expect(busca('/financeiro/exportacao/extrato')).toEqual({ de: '2026-10-05', ate: '2026-10-12' });
+    expect(errosDaPagina).toEqual([]);
+  });
+}

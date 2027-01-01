@@ -61,7 +61,7 @@ export function CartaoDietaDeHoje({ estado, aoTentarDeNovo, exibicao }: { estado
   } else {
     corpo = (
       <View style={[estilos.cartao, moldura]}>
-        {estado.variacao ? <Texto variante="suave">Hoje: {estado.variacao}</Texto> : null}
+        {estado.variacao ? <Texto>Hoje: {estado.variacao}</Texto> : null}
         <View role="list" aria-label="Refeições de hoje">
           {estado.refeicoes.map((r, i) => {
             const proxima = r.uid === estado.proxima;

@@ -3,9 +3,10 @@ import { CircleCheck, Clock, Download, Hash, List, TriangleAlert } from 'lucide-
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { painelFinanceiro } from '../../api/rotas';
 import { REGRAS_DOS_SEGMENTOS } from '../../dominio/atalhosDeCobrancas';
-import { hojeEmBrasilia, periodoDoMes } from '../../dominio/financeiro';
+import { periodoDoMes } from '../../dominio/financeiro';
 import { podeChamarApi } from '../../dominio/permissoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
@@ -48,11 +49,12 @@ const ICONES_DOS_SEGMENTOS = [Clock, TriangleAlert, CircleCheck, List, Hash] as 
  * assinatura da consultoria, que fica em Assinatura e faturas.
  */
 export default function FinanceiroDoTreinador() {
+  const hoje = useHojeEmBrasilia();
   const { pode, soAlunosProprios } = useSessao();
   // A aba mora no endereço (`?aba=`): tocar numa aba é um passo do histórico, então o voltar a desfaz. Os filtros das
   // Cobranças e das Movimentações moram no endereço também (cada aba lê os seus); os mini-cartões do Início trazem o ponto
   // de partida das Cobranças (`?situacao=VENCIDA`, ou `ABERTA&vencimento=PROXIMOS_7_DIAS`) e o `?meus=true` de lá.
-  const { aba: abaPedida, meus, parte } = useLocalSearchParams<{ aba?: string; meus?: string; parte?: string }>();
+  const { aba: abaPedida, meus } = useLocalSearchParams<{ aba?: string; meus?: string }>();
   // Com "só os próprios alunos" a API fecha Movimentações: a aba some, e o endereço digitado cai na Visão geral.
   const abas = ABAS.filter((a) => a.valor !== 'lancamentos' || podeChamarApi('/financeiro/lancamentos', soAlunosProprios));
   const aba: Aba = abas.find((a) => a.valor === abaPedida)?.valor ?? 'visao';
@@ -63,13 +65,11 @@ export default function FinanceiroDoTreinador() {
   const [escopo, setEscopo] = useState<Responsabilidade>(meus === 'true' ? 'meus' : 'todos');
   const [exportando, setExportando] = useState(false);
   const podeAlterar = pode('FINANCEIRO_ALTERAR');
-  // Em Cobranças e no Resultado o CSV é outro (o do que está na tela) e o botão mora lá.
-  const csvProprio = aba === 'cobrancas' || (aba === 'lancamentos' && parte === 'resultado');
   // O painel do mês, uma busca por visita à tela: serve à explicação da exportação
   // (`historicoFinanceiroParcial` só vem no `/financeiro/painel`). As abas não mostram mais a ressalva do histórico parcial nem
   // a frase dos registros disponíveis (25/11, pedido do Gustavo); o campo continua vindo da API. Falha aqui não esconde lista
   // nem bloqueia aba.
-  const mes = periodoDoMes(hojeEmBrasilia());
+  const mes = periodoDoMes(hoje);
   const painelDoMes = useCarregar(`financeiro-painel-do-mes|${mes.de}`, () => painelFinanceiro({ ...mes, meus: false }));
 
   return (
@@ -78,7 +78,7 @@ export default function FinanceiroDoTreinador() {
         descricao="O que os seus alunos pagam a você: planos, cobranças e recebimentos. O aluno vê o plano e as cobranças na Conta dele. O app não recebe nem guarda dinheiro."
         // Em Cobranças o ⓘ diz a regra de cada segmento, e o "Exportar CSV" mora na linha dos filtros (exporta o filtrado; 21/12).
         descricaoEmLista={aba === 'cobrancas' ? comIcones(REGRAS_DOS_SEGMENTOS, ICONES_DOS_SEGMENTOS) : undefined}
-        acoes={!csvProprio && pode('FINANCEIRO_LER') && podeChamarApi('/financeiro/exportacao', soAlunosProprios) ? <Botao rotulo="Exportar CSV" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
+        acoes={aba !== 'cobrancas' && pode('FINANCEIRO_LER') && podeChamarApi('/financeiro/exportacao', soAlunosProprios) ? <Botao rotulo="Exportar" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
       {/* Ativação manual, como na ficha do aluno: com a pergunta de saída, a aba que recebe o foco de volta (Continuar editando)
           não pode trocar sozinha e perguntar de novo. */}
       <Abas abas={abas} ativa={aba} aoMudar={setAba} ativacao="manual" vao={espaco(3)}>
@@ -91,7 +91,7 @@ export default function FinanceiroDoTreinador() {
         {aba === 'recebimento' ? <AbaRecebimentoOnline podeAlterar={podeAlterar} /> : null}
       </View>
       </Abas>
-      <FolhaDeExportacao visivel={exportando} aoFechar={() => setExportando(false)} painel={painelDoMes.dados} />
+      {exportando ? <FolhaDeExportacao aoFechar={() => setExportando(false)} painel={painelDoMes.dados} /> : null}
     </Tela>
   );
 }

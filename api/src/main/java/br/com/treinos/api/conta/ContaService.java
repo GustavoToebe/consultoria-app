@@ -1,5 +1,6 @@
 package br.com.treinos.api.conta;
 
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
@@ -13,11 +14,14 @@ import br.com.treinos.api.conta.DadosCobrancaDto.DadosCobrancaRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
+import br.com.treinos.api.dieta.PlanoDietaRepository;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.termos.Termos;
+import br.com.treinos.api.treino.PlanoTreinoRepository;
 import br.com.treinos.api.web.Formatos;
+import br.com.treinos.api.web.Fuso;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ForbiddenException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -27,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -47,10 +52,12 @@ public class ContaService {
     private final ConsultoriaRepository consultorias;
     private final PermissoesDoUsuario permissoes;
     private final TransactionTemplate transacao;
+    private final PlanoTreinoRepository treinos;
+    private final PlanoDietaRepository dietas;
 
     public ContaService(FonteDaConta fonte, ContaLocalRepositorio contas, PlanoDaConsultoria plano, Auditoria auditoria,
                         UsuarioRepository usuarios, ConsultoriaRepository consultorias, PermissoesDoUsuario permissoes,
-                        PlatformTransactionManager transacoes) {
+                        PlatformTransactionManager transacoes, PlanoTreinoRepository treinos, PlanoDietaRepository dietas) {
         this.fonte = fonte;
         this.contas = contas;
         this.plano = plano;
@@ -59,6 +66,8 @@ public class ContaService {
         this.consultorias = consultorias;
         this.permissoes = permissoes;
         this.transacao = new TransactionTemplate(transacoes);
+        this.treinos = treinos;
+        this.dietas = dietas;
     }
 
     /**
@@ -66,7 +75,11 @@ public class ContaService {
      * conexão do pool nesse tempo. A fonte local lê com {@code JdbcTemplate}, cada consulta numa conexão curta; não há gravação.
      */
     public MinhaContaResposta minhaConta() {
-        return fonte.minhaConta(consultoria()).map(dto -> MinhaContaResposta.de(dto, fonte.previa()))
+        boolean travado = AlunosDoEscopo.ativo();
+        return fonte.minhaConta(consultoria())
+                .map(dto -> MinhaContaResposta.de(dto, fonte.previa()))
+                // O abatimento do Split soma as cobranças de todos os alunos: fora de quem tem a trava "só os próprios alunos".
+                .map(r -> travado ? new MinhaContaResposta(r.cliente(), r.contratacao(), r.cobrancas(), r.previa(), r.provedorAtivo(), null) : r)
                 .orElseThrow(ContaNaoEncontradaException::new);
     }
 
@@ -173,16 +186,54 @@ public class ContaService {
         });
     }
 
-    /** Uso real contado agora, na consultoria da sessão, contra os limites de {@code direitos_locais}. */
+    /**
+     * O que a consultoria já montou, só em números (tela do fim do teste e escolha do plano). Alunos e equipe pela mesma
+     * contagem que aplica o limite do plano; treinos e dietas são os planos de alunos e os modelos não removidos. Com a trava
+     * "só os próprios alunos", todos vão nulos: são da consultoria inteira.
+     */
+    @Transactional(readOnly = true)
+    public ResumoDaConta resumo() {
+        UUID consultoria = consultoria();
+        boolean travado = AlunosDoEscopo.ativo();
+        if (travado) return new ResumoDaConta(null, null, null, null);
+        return new ResumoDaConta(plano.alunosAtivos(), plano.membrosDaEquipe(consultoria),
+                treinos.countByArquivadoFalse(), dietas.countByArquivadoFalse());
+    }
+
+    public record ResumoDaConta(Long alunos, Long equipe, Long treinos, Long dietas) {}
+
+    /**
+     * Janela do fim do teste (2 dias antes e último dia, relógio do servidor em Brasília): reserva o dia para esta pessoa e diz
+     * se é para mostrar, uma vez por dia em qualquer aparelho. Só o Administrador (quem assina) e só o plano {@code TESTE},
+     * o único que fecha sozinho na data.
+     */
+    @Transactional
+    public AvisoDoTeste reservarAvisoDoTeste(UsuarioAutenticado eu) {
+        exigirAdministrador();
+        UUID consultoria = consultoria();
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        boolean vale = contas.direitos(consultoria)
+                .filter(d -> "TRIAL".equals(d.situacao()) && "TESTE".equals(d.planoCodigo()) && d.vigenteAte() != null)
+                .map(d -> d.vigenteAte().equals(hoje) || d.vigenteAte().equals(hoje.plusDays(1)))
+                .orElse(false);
+        return new AvisoDoTeste(vale && usuarios.reservarAvisoDoTeste(eu.usuarioId(), consultoria, hoje) == 1);
+    }
+
+    public record AvisoDoTeste(boolean mostrar) {}
+
+    /**
+     * Uso real contado agora, na consultoria da sessão, contra os limites de {@code direitos_locais}. Com a trava "só os
+     * próprios alunos" não vai item nenhum (usado, disponível e estado são derivados do total); o limite continua sendo aplicado por
+     * {@link PlanoDaConsultoria}, sobre a consultoria inteira.
+     */
     @Transactional(readOnly = true)
     public ConsumoPlanoDto consumo() {
         UUID consultoria = consultoria();
         DireitosLocais direitos = contas.direitos(consultoria).orElse(null);
         Map<String, Long> limites = direitos == null ? Map.of() : direitos.limites();
-        long membros = plano.membrosDaEquipe(consultoria);
-        List<Item> itens = List.of(
+        List<Item> itens = AlunosDoEscopo.ativo() ? List.of() : List.of(
                 item(RecursosDoApp.LIMITE_ALUNOS_ATIVOS, "Alunos ativos", plano.alunosAtivos(), limites),
-                item(RecursosDoApp.LIMITE_MEMBROS_EQUIPE, "Membros da equipe", membros, limites));
+                item(RecursosDoApp.LIMITE_MEMBROS_EQUIPE, "Membros da equipe", plano.membrosDaEquipe(consultoria), limites));
         return new ConsumoPlanoDto(direitos == null ? null : direitos.planoNome(),
                 direitos == null ? null : direitos.versao(), direitos == null ? null : direitos.confirmadoEm(),
                 Instant.now(), itens);

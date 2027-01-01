@@ -122,6 +122,24 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
+  test(`${largura} px: oferta sem o total de entradas (trava "só os próprios alunos") abre sem a contagem`, async ({ page }) => {
+    const ativa: OfertaDoLink = {
+      versao: 1, ativa: true, planoComercialId: null, categoria: 'Consultoria on-line', descricao: null, diasDeTeste: 7, modeloReceitaId: null,
+      modeloNome: null, modeloDesatualizado: false, publicarModelo: false, anamneseQuestionarioId: null, validaAte: null,
+      limiteEntradas: null, entradas: null,
+    };
+    const { errosDaPagina } = await abrirEditor(page, {
+      qual: 'inscricao', largura, tema: 'CLARO', extra: {
+        [`GET /questionarios/${INSCRICAO_ID}/link/oferta`]: { corpo: ativa },
+        'GET /receitas': { corpo: [] },
+        'GET /questionarios/opcoes': { corpo: [] },
+      },
+    });
+    await expect(page.getByText('Oferta ativa')).toBeVisible();
+    await expect(page.getByText(/por oferta|null/)).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+
   test(`${largura} px: "Oferta do link" no editor cria a oferta com teste e mostra o que a pessoa vê`, async ({ page }) => {
     const vazia: OfertaDoLink = {
       versao: null, ativa: false, planoComercialId: null, categoria: null, descricao: null, diasDeTeste: null, modeloReceitaId: null,

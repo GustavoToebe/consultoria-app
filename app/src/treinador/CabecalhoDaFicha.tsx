@@ -3,10 +3,10 @@ import { ArrowLeft, Ellipsis, ExternalLink, FileText, LogIn, Pencil, WifiOff, ty
 import { useContext, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import type { AlunoDetalhe } from '../api/tipos';
 import { abrirEmNovaJanela } from '../desktop/gerenciadorDeJanelas';
 import { artigoDaTela } from '../dominio/ajudaDaTela';
-import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { chipsDoCabecalho, seloDaSituacao, type ChipDoCabecalho, type IconeDoChip } from '../dominio/cabecalhoDaFicha';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../dominio/cliqueDeLink';
 import { ehDesktop } from '../plataforma/ambiente';
@@ -50,6 +50,7 @@ interface Props {
  * cartões partem da mesma borda esquerda.
  */
 export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoAbrirPlanos }: Props) {
+  const hoje = useHojeEmBrasilia();
   const { offline, pode } = useSessao();
   const { cores } = useTema();
   const { confirmar, pendente } = useSaidaGuardada();
@@ -63,7 +64,7 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoA
   const [largura, setLargura] = useState<number | null>(null);
   const emLinha = (largura ?? width) >= LARGURA_EM_LINHA;
   const nome = aluno?.nome ?? 'Aluno';
-  const chips = aluno ? chipsDoCabecalho(aluno, hojeEmBrasilia(), pode('TREINO_LER') || pode('DIETA_LER')) : [];
+  const chips = aluno ? chipsDoCabecalho(aluno, hoje, pode('TREINO_LER') || pode('DIETA_LER')) : [];
   const situacao = aluno ? seloDaSituacao(aluno) : null;
   const podeNovaJanela = ehDesktop() && !!aluno;
   const lateral = situacao || aoAbrirMenu || podeNovaJanela ? (

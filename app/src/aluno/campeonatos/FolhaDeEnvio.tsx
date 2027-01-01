@@ -101,7 +101,7 @@ export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, ao
   return (
     <Folha visivel titulo="Enviar marca" subtitulo={desafio.titulo} aoFechar={aoFechar}
       statusDoRodape={erro && !enviando ? <MensagemDeErro erro={erro} />
-        : enviando ? <Texto variante="suave" accessibilityLiveRegion="polite">Enviando o vídeo. Não feche o app até terminar.</Texto> : null}
+        : enviando ? <Texto accessibilityLiveRegion="polite">Enviando o vídeo. Não feche o app até terminar.</Texto> : null}
       rodape={<>
         <Botao rotulo="Fechar" tipo="secundario" aoTocar={aoFechar} />
         <Botao rotulo="Enviar marca" carregando={enviando} desabilitado={!!motivo} motivo={motivo ?? undefined} aoTocar={enviar} />
@@ -144,7 +144,7 @@ export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, ao
             </LinhaDeAcoes>
           )}
           {erros.video ? <MensagemDeErro erro={erros.video} /> : null}
-          <Texto variante="pequeno">MP4 ou MOV, de até 30 segundos e 25 MB. Só a equipe vê, a não ser que você escolha mostrar aos participantes.</Texto>
+          <Texto>MP4 ou MOV, de até 30 segundos e 25 MB. Só a equipe vê, a não ser que você escolha mostrar aos participantes.</Texto>
         </View>
         {desafio.descricao ? (
           <View style={estilos.bloco}>

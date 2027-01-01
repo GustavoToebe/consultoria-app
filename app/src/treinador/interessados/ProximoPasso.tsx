@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type { RetornoInscricao } from '../../api/inscricoesTipos';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { ATALHOS_DO_PROXIMO, proximoRetorno } from '../../dominio/inscricoes';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -25,6 +25,7 @@ export function ProximoPasso({ anterior, responsaveis, ocupado, aoMarcar, aoDisp
   aoMarcar: (corpo: CorpoDoRetorno) => void;
   aoDispensar: () => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const [outraData, setOutraData] = useState(false);
   const [escolhido, setEscolhido] = useState<number | null>(null);
   // O "Concluir" que tinha o foco sumiu: na web o foco vem para cá, senão o teclado voltaria ao começo da página.
@@ -33,7 +34,7 @@ export function ProximoPasso({ anterior, responsaveis, ocupado, aoMarcar, aoDisp
     if (Platform.OS === 'web') barra.current?.focus();
     else AccessibilityInfo.announceForAccessibility(PERGUNTA);
   }, []);
-  const proximo = (dias: number) => proximoRetorno(anterior, hojeEmBrasilia(), dias, responsaveis);
+  const proximo = (dias: number) => proximoRetorno(anterior, hoje, dias, responsaveis);
   return (
     <View ref={barra} tabIndex={-1} role="group" aria-label={PERGUNTA} style={estilos.barra}>
       <Texto variante="rotulo">{PERGUNTA}</Texto>

@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, formularioEmLinha, larguraMaximaDasColunas, ordemNumaColuna, pecaQueEstica, tetoDaColunaUnica, type ColunaDaAbaDados, type SecaoDosDados } from '../dominio/colunasDaFicha';
@@ -6,6 +6,7 @@ import type { BlocoDaFicha } from '../dominio/fichaDoAluno';
 import { espaco, LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
 import { useFaixaMedidaDaTela } from '../ui/Tela';
 import { CartaoLesoes, useLesoes } from './CartaoLesoes';
+import { MARCA_DO_QUE_FICA_EMBAIXO, marcaDaPecaMovel, marcaDeAssentando, useColunasEquilibradas } from './useColunasEquilibradas';
 
 /**
  * Uma coluna da aba: as seções dos Dados que a abrem (postas pelo `DadosDoAluno`) e os blocos que vêm depois; `teto`, a largura
@@ -32,13 +33,17 @@ const VAO = espaco(3);
  * `compacta`): os Dados e, depois, Lesões ativas › Plano › Acesso › Prazo › Anamnese › Histórico (as recuperadas). Só aparece o que
  * `blocos` traz (`blocosDaAba`); as lesões são buscadas uma vez aqui e repartidas. Em duas colunas com a esquerda vazia (na
  * edição, sem o Plano contratado), uma coluna só, com o Histórico, na largura que a esquerda teria (`colunaUnica`, 24/11).
+ * Desde 30/12, "Objetivo e observações" e "Prazo de acesso" vão para a coluna que deixa todas terminarem mais perto, medida
+ * uma vez com os dados na tela (`useColunasEquilibradas`).
  */
-export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
+export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco, aoAssentar }: {
   alunoId: string; blocos: readonly BlocoDaFicha[];
   /** A ficha está editando os Dados: as seções saem das colunas (o formulário fica em cima). */
   editando: boolean;
   /** Largura medida da aba: decide entre duas e três colunas. */
   largura: number;
+  /** As colunas pararam de se rearrumar (`useColunasEquilibradas`). */
+  aoAssentar?: (assentado: boolean) => void;
   /**
    * `colunas` só chega ao `dadosDoAluno`, em duas ou três colunas; `esticar`, ao último bloco de cada coluna (o cartão cresce
    * até a base da linha, `pecaQueEstica`).
@@ -48,9 +53,10 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const faixa = useFaixaMedidaDaTela();
   const tem = (b: BlocoDaFicha) => blocos.includes(b);
   const lesoes = useLesoes(tem('lesoes') ? alunoId : null);
+  const raiz = useRef<View>(null);
+  const { arranjo, aVista } = useColunasEquilibradas(raiz, faixa ? colunasDaAbaDados(faixa, largura, VAO, blocos) : null, { alunoId, largura, vao: VAO, parado: editando, medido: !!faixa, aoAssentar });
   // Sem a medida da `Tela`, espera: montar numa coluna e remontar em duas buscaria tudo de novo.
   if (!faixa) return null;
-  const arranjo = colunasDaAbaDados(faixa, largura, VAO, blocos);
   const maximo = larguraMaximaDasColunas(arranjo, VAO, faixa);
   // Numa só (a esquerda vazia), na largura que a esquerda teria nas duas.
   const formulario = colunasDoFormulario(arranjo);
@@ -67,19 +73,20 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
       secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEmLinha: emLinha, arranjo: c,
       blocos: c.blocos.map((b) => (b === 'lesoes'
         ? <CartaoLesoes key={b} alunoId={alunoId} carga={lesoes} parte="tudo" esticar={b === estica} />
-        : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),
+        : b === 'prazoDeAcesso' ? <View key={b} style={b === estica ? estilos.cresce : undefined} {...marcaDaPecaMovel(b)}>{bloco(b, undefined, b === estica)}</View>
+          : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),
     };
   });
   return (
     // Em duas colunas (normal e larga) a aba ocupa a largura do conteúdo (D1, 25/11); em três, cada coluna para no editor de
     // campos; com a coluna única, ela e o Histórico (o formulário de edição tem a mesma largura da leitura, 25/11).
-    <View style={[estilos.aba, { maxWidth: maximo }]}>
+    <View ref={raiz} style={[estilos.aba, { maxWidth: maximo }]} {...marcaDeAssentando(aVista)}>
       {tem('dadosDoAluno') ? bloco('dadosDoAluno', colunas) : colunas ? <ColunasDaFicha colunas={colunas.map((c) => ({ conteudo: c.blocos, proporcao: c.proporcao, teto: c.teto }))} /> : null}
       {/* Embaixo das colunas, na largura delas somada (ou na da coluna única): a Anamnese (15/12) e, em duas colunas, o
           Histórico de lesões (24/11; em três, ele fica no meio, e a Anamnese ocupa as três, sem o teto de cada coluna). O embrulho fica sempre (a parte "tudo" sempre desenha), para
           não remontar ao entrar na edição. */}
       {abaixoDasColunas(arranjo, blocos).map((b) => (
-        <View key={b} style={{ maxWidth: arranjo?.length === 3 ? undefined : teto }}>{b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /> : bloco(b)}</View>
+        <View key={b} style={{ maxWidth: arranjo?.length === 3 ? undefined : teto }} {...MARCA_DO_QUE_FICA_EMBAIXO}>{b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /> : bloco(b)}</View>
       ))}
       {!colunas ? ordemNumaColuna(blocos).map((p) => (
         p === 'lesoesAtivas' ? <CartaoLesoes key={p} alunoId={alunoId} carga={lesoes} parte="ativas" />
@@ -114,4 +121,5 @@ const estilos = StyleSheet.create({
   aba: { gap: VAO },
   colunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
   coluna: { minWidth: 0, gap: VAO },
+  cresce: { flexGrow: 1 },
 });

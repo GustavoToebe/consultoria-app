@@ -11,6 +11,7 @@ import { CampoNumerico } from '../../ui/Campos';
 import { Folha, LARGURA_FOLHA } from '../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
+import { PerfilDoExercicio } from './PerfilDeResistencia';
 
 const SOBRE_A_EXECUCAO: ItemComIcone[] = [
   { icone: Timer, texto: 'Cadência: descida-pausa embaixo-subida-pausa em cima, em segundos; X = o mais rápido possível.' },
@@ -30,8 +31,8 @@ export function observacaoDoTexto(texto: string): string | null {
 }
 
 /**
- * "Observação para o aluno" do ⋯ da linha do Simples (os campos do `CartaoExercicio`). Na musculação traz também cadência e
- * isometria, para não sumirem do Simples (a linha não tem onde mostrá-las). Cada mudança vai direto ao plano; "Concluir" só fecha.
+ * "Observação para o aluno" do ⋯ da linha do Simples (os campos do `CartaoExercicio`). Na musculação traz também cadência,
+ * isometria e perfil de resistência, para não sumirem do Simples (a linha não tem onde mostrá-las). Cada mudança vai direto ao plano; "Concluir" só fecha.
  */
 export function FolhaObservacaoDoExercicio({ exercicio: e, erros = {}, aoMudar, aoFechar }: {
   exercicio: ExercicioPlano;
@@ -62,6 +63,7 @@ export function FolhaObservacaoDoExercicio({ exercicio: e, erros = {}, aoMudar, 
         {comExecucao ? (
           <ListaComIcones itens={SOBRE_A_EXECUCAO} />
         ) : null}
+        {comExecucao ? <PerfilDoExercicio exercicio={e} noSimples aoMudar={aoMudar} /> : null}
       </View>
     </Folha>
   );
