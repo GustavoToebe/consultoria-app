@@ -231,14 +231,17 @@ class TotaisDaConsultoriaComATravaIntegrationTest extends AbstractIntegrationTes
         assertThat(api.get("/financeiro/recebimento-online", admin, 200).path("linksDeInteressadosAbertos").isNumber()).isTrue();
 
         // Com a subconta gravada, a renda informada também não sai. Valores fictícios.
+        UUID subconta = UUID.randomUUID();
         banco.update("insert into subconta_asaas (id, consultoria_id, token_caminho, token_webhook_cifrado, tipo_pessoa,"
                         + " documento_cifrado, documento_mascarado, nome_titular, email_financeiro, renda_mensal_centavos,"
                         + " banco_codigo, banco_nome, agencia_mascarada, conta_mascarada, tipo_conta)"
                         + " select ?, consultoria_id, ?, 'ficticio', 'PJ', 'ficticio', '**', 'Titular Fictício',"
                         + " 'titular@teste.local', 1500000, '', '', '', '', 'CORRENTE' from usuario where id = ?::uuid",
-                UUID.randomUUID(), UUID.randomUUID().toString(), id(admin));
+                subconta, UUID.randomUUID().toString(), id(admin));
         assertThat(api.get("/financeiro/overtraining-pay", travado, 200).path("rendaMensalCentavos").isNull()).isTrue();
         assertThat(api.get("/financeiro/overtraining-pay", admin, 200).path("rendaMensalCentavos").asLong()).isEqualTo(1500000);
+        // o banco é o mesmo das outras classes: linha com cifra fictícia impede o contexto seguinte de subir
+        banco.update("delete from subconta_asaas where id = ?", subconta);
     }
 
     @Test

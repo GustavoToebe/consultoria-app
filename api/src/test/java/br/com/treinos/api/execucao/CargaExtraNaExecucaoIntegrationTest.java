@@ -5,6 +5,8 @@ import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
+import br.com.treinos.api.treino.ConteudoTreino.PerfilPrescrito;
+import br.com.treinos.api.treino.ConteudoTreino.PontoDaDivisao;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 import br.com.treinos.api.treino.ConteudoTreino.Tecnica;
@@ -293,6 +295,44 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(enviar(outra))).containsExactly("ACEITO");
         assertThat(api.get("/aluno/painel", aluno, 200).get("recordes").get("exercicios").propertyNames())
                 .containsExactlyInAnyOrder(exercicioId.toString(), exercicioId + "|a2");
+    }
+
+    /**
+     * Pedido × feito: a série volta com o peso por ponto que o plano pedia e com "a máquina não divide", guardados separados. A
+     * montagem só com a máquina (sem anilhas) é aceita, e sem {@code ALUNO_SENSIVEL_LER} nenhum dos dois sai.
+     */
+    @Test
+    void historicoTrazOPesoPorPontoPedidoEAMaquinaQueNaoDivide() throws Exception {
+        alunoId = api.criarAluno(treinador, "Aluno Fictício Pontos");
+        ExercicioPlano remada = new ExercicioPlano(exercicio, exercicioId, "Remada fictícia", "MAQUINA", null, null, true, "kg",
+                List.of(Serie.de(ws, "WORKING", 6, 8, Carga.de("CARGA_TRABALHO")), Serie.de(cluster, "WORKING", 6, 8, Carga.de("CARGA_TRABALHO"))
+                        .comPerfil(new PerfilPrescrito(null, "sem divisão nesta"))))
+                .comPerfil(new PerfilPrescrito(List.of(new PontoDaDivisao("Em cima", 70), new PontoDaDivisao("Embaixo", 30)), null));
+        api.publicarTreino(treinador, alunoId, new ConteudoTreino(null, null, List.of(new Sessao(sessao, "Segunda - Costas", 1,
+                "TREINO", null, null, null, List.of(remada)))));
+        aluno = api.convidarEEntrar(treinador, alunoId);
+        versaoId = api.get("/aluno/painel", aluno, 200).get("treino").get("versaoId").asString();
+        Map<String, Object> semDivisao = registro(UUID.randomUUID(), ws, "80", Instant.now());
+        Map<String, Object> maquina = new LinkedHashMap<>(comMaquina("padrao-" + exercicioId));
+        maquina.put("semDivisao", true);
+        semDivisao.put("montagem", maquina);
+        assertThat(situacoes(enviar(semDivisao, registro(UUID.randomUUID(), cluster, "60", Instant.now())))).containsExactly("ACEITO", "ACEITO");
+
+        String rota = "/alunos/" + alunoId + "/execucoes";
+        JsonNode series = api.get(rota, treinador, 200).get(0).get("sessoes").get(0).get("exercicios").get(0).get("series");
+        assertThat(series.get(0).get("montagem").get("semDivisao").asBoolean()).isTrue();
+        assertThat(series.get(0).get("divisaoPedida").valueStream().map(p -> p.get("nome").asString() + " " + p.get("percentual").asInt()))
+                .containsExactly("Em cima 70", "Embaixo 30");
+        assertThat(series.get(1).has("divisaoPedida")).isFalse();
+
+        UUID usuario = UUID.fromString(treinador.path("usuario").path("id").asString());
+        // Quem lê registros sem ALUNO_SENSIVEL_LER: o Assistente, com REGISTRO_LER a mais.
+        jdbc.update("update usuario u set perfil_id=p.id from perfil p where u.id=? and p.consultoria_id=u.consultoria_id"
+                + " and p.nome='Assistente'", usuario);
+        jdbc.update("insert into perfil_permissao(perfil_id, codigo) select perfil_id, 'REGISTRO_LER' from usuario where id=?", usuario);
+        JsonNode semPermissao = api.get(rota, treinador, 200).get(0).get("sessoes").get(0).get("exercicios").get(0).get("series").get(0);
+        assertThat(semPermissao.path("montagem").isObject()).isFalse();
+        assertThat(semPermissao.has("divisaoPedida")).isFalse();
     }
 
     private static Map<String, Object> comMaquina(String aparelhoId) {

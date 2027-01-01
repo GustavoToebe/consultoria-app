@@ -20,7 +20,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.PlanosDaPasta;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.TreinoAtual;
 import br.com.treinos.api.pastas.PastaPlano;
 import br.com.treinos.api.pastas.PastaRepository;
-import br.com.treinos.api.pastas.TravaDaPastaConcluida;
+import br.com.treinos.api.pastas.PlanoAnterior;
 import br.com.treinos.api.planos.PlanoBase;
 import br.com.treinos.api.planos.PlanoServiceBase.VersaoAtiva;
 import br.com.treinos.api.planos.VersaoBase;
@@ -71,15 +71,15 @@ public class AlunoAppService {
     private final RecordesService recordes;
     private final SeriesAnterioresService anteriores;
     private final RetornoProperties retorno;
-    private final TravaDaPastaConcluida trava;
+    private final PlanoAnterior planoAnterior;
     private final ExercicioRepository biblioteca;
 
     public AlunoAppService(AlunoRepository alunos, PlanoTreinoService treinos, PlanoDietaService dietas,
                            PlanoMobilidadeService mobilidades, HistoricoService historico, MarcaService marcas, PastaRepository pastas,
                            AtualizacaoService atualizacoes, RecordesService recordes, SeriesAnterioresService anteriores,
-                           RetornoProperties retorno, TravaDaPastaConcluida trava, ExercicioRepository biblioteca) {
+                           RetornoProperties retorno, PlanoAnterior planoAnterior, ExercicioRepository biblioteca) {
         this.biblioteca = biblioteca;
-        this.trava = trava;
+        this.planoAnterior = planoAnterior;
         this.recordes = recordes;
         this.anteriores = anteriores;
         this.retorno = retorno;
@@ -141,7 +141,7 @@ public class AlunoAppService {
 
     /**
      * Versão publicada da mobilidade vigente do aluno; sem plano publicado, 404 (o app não mostra a aba). Leva a conclusão da
-     * pasta dela e se ela é a atual, para o app travar a marcação sem internet ({@link TravaDaPastaConcluida}).
+     * pasta dela e se ela é a atual, para o app não oferecer a marcação do plano anterior ({@link PlanoAnterior}).
      */
     @Transactional(readOnly = true)
     public MobilidadeAtual mobilidade(UsuarioAutenticado eu) {
@@ -157,9 +157,9 @@ public class AlunoAppService {
         return pastaId == null ? null : pastas.findById(pastaId).map(PastaPlano::getConcluidaEm).orElse(null);
     }
 
-    /** A pasta do plano é a atual do aluno ({@link TravaDaPastaConcluida#pastaAtual}); plano sem pasta conta como atual. */
+    /** A pasta do plano é a atual do aluno ({@link PlanoAnterior#pastaAtual}); plano sem pasta conta como atual. */
     private boolean ehPastaAtual(UUID alunoId, UUID pastaId) {
-        return pastaId == null || pastaId.equals(trava.pastaAtual(alunoId));
+        return pastaId == null || pastaId.equals(planoAnterior.pastaAtual(alunoId));
     }
 
     /**
@@ -172,7 +172,7 @@ public class AlunoAppService {
         Set<UUID> comTreino = pastasDe(treinos.publicadosEmPastas(alunoId));
         Set<UUID> comDieta = pastasDe(dietas.publicadosEmPastas(alunoId));
         Set<UUID> comMobilidade = pastasDe(mobilidades.publicadosEmPastas(alunoId));
-        UUID atual = trava.pastaAtual(alunoId);
+        UUID atual = planoAnterior.pastaAtual(alunoId);
         return pastas.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream()
                 .filter(p -> !p.isArquivado() && (comTreino.contains(p.getId()) || comDieta.contains(p.getId())
                         || comMobilidade.contains(p.getId())))

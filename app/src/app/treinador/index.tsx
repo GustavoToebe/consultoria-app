@@ -1,5 +1,5 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { Lock, Pencil, Plus } from 'lucide-react-native';
+import { Lock, Pencil, Plus, Search } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -64,7 +64,7 @@ import { CartaoInstalarPwa } from '../../pwa/CartaoInstalarPwa';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
-import { espaco, LARGURA_LISTA } from '../../tema/tokens';
+import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { EditorDaAgenda } from '../../treinador/agenda/EditorDaAgenda';
 import { ancoraDoToque, type ItemDaAgenda } from '../../treinador/agenda/itemDaAgenda';
 import { ItemDaAgendaAberto } from '../../treinador/agenda/ItemDaAgendaAberto';
@@ -93,11 +93,13 @@ import { useFontesDoPainel } from '../../treinador/painel/useFontesDoPainel';
 import { usePrimeirosPassos } from '../../treinador/painel/usePrimeirosPassos';
 import { CartaoContasAPagar } from '../../treinador/financeiro/CartaoContasAPagar';
 import { Botao } from '../../ui/Botao';
+import { useBuscaGlobal } from '../../ui/BuscaGlobal';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, Vazio } from '../../ui/Estados';
 import { useAviso } from '../../ui/Aviso';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Permitido } from '../../ui/Permitido';
 import { Tela } from '../../ui/Tela';
@@ -477,6 +479,7 @@ export default function InicioTreinador() {
     };
   })();
 
+  const busca = useBuscaGlobal();
   const motivoEditar = motivoDoEditar(semAlunos);
   const acoes = (
     <>
@@ -492,6 +495,8 @@ export default function InicioTreinador() {
             }} />
         </View>
       ) : null}
+      {/* No celular não há menu lateral: a lupa daqui abre a mesma busca (alunos, telas e ações) sem passar pelo Perfil (31/12). */}
+      {busca && larguraDaJanela < LARGURA_MENU_LATERAL ? <IconeBotao Icone={Search} moldura rotulo={pode('ALUNO_LER') ? 'Buscar alunos e telas' : 'Buscar telas'} aoTocar={busca.abrir} /> : null}
     </>
   );
 

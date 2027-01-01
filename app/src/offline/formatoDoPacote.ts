@@ -220,6 +220,15 @@ function anterioresDoPacote(v: unknown): boolean {
   );
 }
 
+function treinoNoFormatoAtual(treino: unknown): boolean {
+  if (treino === null) return true;
+  if (!objeto(treino) || !objeto(treino.conteudo)) return false;
+  const c = treino.conteudo;
+  // Treino por semanas: cada semana também passa pela sessão (sem isto um pacote só com semanas passaria vazio).
+  return (c.metodologia == null || (objeto(c.metodologia) && metodologia(c.metodologia.configuracao))) && lista(c.sessoes, sessao)
+    && (c.semanas == null || lista(c.semanas, (w) => objeto(w) && lista(w.sessoes, sessao)));
+}
+
 /**
  * Aceita somente a estrutura atual (série com `carga`/`esforco`, `tipo` em código, grupos na sessão, combinações na
  * metodologia), tolerando só a forma da `carga` (ver `carga`). Pacote ilegível que chega não substitui o guardado; o
@@ -231,10 +240,6 @@ export function pacoteNoFormatoAtual(v: unknown): v is PacoteSalvo {
   const p = v.pacote;
   if (!objeto(p.configuracao) || typeof p.configuracao.tipoTrabalho !== 'string' || typeof p.configuracao.arredondamentoKg !== 'number') return false;
   if (!recordesDoPacote(p.recordes) || !anterioresDoPacote(p.anteriores)) return false;
-  if (p.treino === null) return true;
-  if (!objeto(p.treino) || !objeto(p.treino.conteudo)) return false;
-  const c = p.treino.conteudo;
-  // Treino por semanas: cada semana também passa pela sessão (sem isto um pacote só com semanas passaria vazio).
-  return (c.metodologia == null || (objeto(c.metodologia) && metodologia(c.metodologia.configuracao))) && lista(c.sessoes, sessao)
-    && (c.semanas == null || lista(c.semanas, (w) => objeto(w) && lista(w.sessoes, sessao)));
+  // A versão nova que espera o treino acabar (`retencao`) também: ilegível, o pacote não entra e não há retenção.
+  return treinoNoFormatoAtual(p.treino) && (p.retencao == null || (objeto(p.retencao) && treinoNoFormatoAtual(p.retencao.treino)));
 }

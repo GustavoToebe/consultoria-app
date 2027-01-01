@@ -2,7 +2,7 @@ import { ChevronRight, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { arquivarAparelho, comCadastro, lembrarMontagem, temAnilhas, totalDaMontagem, type MontagemDoAparelho } from '../dominio/aparelho';
+import { arquivarAparelho, comCadastro, comSemDivisao, lembrarMontagem, temAnilhas, totalDaMontagem, type MontagemDoAparelho } from '../dominio/aparelho';
 import { cargaDigitada, leituraDaCarga, semAdicional, type MudancaDaCarga } from '../dominio/cargaDigitada';
 import { daUltimaVez, registroParaRepetir, resumoDaLinha } from '../dominio/cargaEAjustes';
 import type { TipoDeEquipamento } from '../dominio/cargasPossiveis';
@@ -101,6 +101,15 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
     aoMudar({ montagem: m, ...(nova && { carga: nova }) });
     setAberta(false);
   };
+  /** "Minha máquina não divide o peso": a máquina da folha passa a valer na série, sem as anilhas; o peso já posto fica como total. */
+  const naoDivide = (m: MontagemDoAparelho) => {
+    if (!aparelho) return;
+    const instante = new Date().toISOString();
+    // A série vem depois da máquina: a já feita grava na hora e leva a marca.
+    void alterar((atuais) => comSemDivisao(lembrarMontagem(atuais, aparelho.exercicioId, m, aparelho.data, instante), { id: m.aparelhoId, apelido: m.apelido }, true))
+      .then(() => aoMudar({ montagem: m }));
+    setAberta(false);
+  };
   const tirar = () => {
     const semExtra = extra ? leituraDaCarga(semAdicional(cargaDigitada(carga.valor, extra, unidade, pesoDaPlacaKg)), pesoDaPlacaKg).mudanca : null;
     aoMudar({ montagem: null, ...(semExtra && { carga: semExtra }) });
@@ -139,7 +148,7 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
       )}
       {aberta ? (
         <FolhaDoAparelho numero={numero} exercicioId={aparelho?.exercicioId ?? null} exercicio={exercicio} tipo={tipo} modalidade={modalidade} passoKg={passoKg} partida={partida} ultima={ultima} daSerie={montagem} carga={carga} pontos={porPonto?.divisao}
-          aoUsar={usar} aoTirar={gravada ? tirar : null} aoArquivar={(id) => void alterar((atuais) => arquivarAparelho(atuais, id))} aoFechar={() => setAberta(false)} />
+          aoUsar={usar} aoNaoDividir={naoDivide} aoTirar={gravada ? tirar : null} aoArquivar={(id) => void alterar((atuais) => arquivarAparelho(atuais, id))} aoFechar={() => setAberta(false)} />
       ) : null}
     </View>
   );

@@ -4,6 +4,7 @@ import type { ReactTestRenderer } from 'react-test-renderer';
 import type { LoteResponse, RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse } from '../api/tipos';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { somarDias } from '../dominio/formatos';
+import { RECUSA_DE_PASTA_CONCLUIDA } from '../dominio/planoConcluido';
 import { AlunoProvider, useAluno } from './AlunoProvider';
 import { emMemoria } from './armazenamento';
 import { RepositorioChaveValor, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
@@ -188,5 +189,23 @@ describe('AlunoProvider: chave "Concluir treino" que volta sem remontar', () => 
     expect(montagensDaSonda).toBe(1);
     expect(mockEnviarConclusoes.mock.calls.flatMap(([lote]) => lote.map((r) => r.id))[0]).toBe(local.id);
     expect((await mockRepositorio.listarSessoesConcluidas()).map((r) => [r.id, r.situacao])).toEqual([[local.id, 'LOCAL']]);
+  });
+});
+
+describe('AlunoProvider: o que falhou por pasta concluída (D6 revista)', () => {
+  it('volta para a fila e é enviado na abertura, sem o aluno tocar em nada', async () => {
+    const serie = await mockRepositorio.registrar({
+      planoVersaoId: 'v1', sessaoUid: 's1', exercicioUid: 'e1', serieUid: 'a', exercicioId: null, trabalho: true, data: HOJE,
+      carga: 20, repeticoes: 8, concluida: true, observacao: null, etapas: null, referenciaCarga: null, referenciaOrigem: null,
+    });
+    await mockRepositorio.aplicarResultados([serie], [{ id: serie.id, situacao: 'RECUSADO', motivo: RECUSA_DE_PASTA_CONCLUIDA }]);
+
+    await Renderer.act(async () => {
+      montado = Renderer.create(arvore());
+    });
+    await assentar();
+
+    expect((await mockRepositorio.listar()).map((r) => [r.id, r.situacao])).toEqual([[serie.id, 'ENVIADO']]);
+    expect(ultimo.falhas).toEqual([]);
   });
 });
