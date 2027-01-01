@@ -113,7 +113,9 @@ publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, 
   - `GET /eu` do Administrador nesse estado traz `"bloqueio": {"motivo": "TESTE_ENCERRADO"}`; fora dele o campo não vem.
   - Os `403 ACESSO_BLOQUEADO` do teste encerrado (rota fora da lista, login e refresh de equipe e aluno) trazem o código em
     `fieldErrors[0].field = "TESTE_ENCERRADO"` (o corpo de erro da biblioteca não tem campo extra; mesmo padrão do
-    `LIMITE_DO_PLANO`), com a mensagem também em `fieldErrors[0].message`. Os demais `403 ACESSO_BLOQUEADO` (chave global) seguem
+    `LIMITE_DO_PLANO`), com a mensagem também em `fieldErrors[0].message`. Para o **aluno** (PR 4 do teste grátis) vêm depois
+    `{field: "PAPEL", message: "ALUNO"}` e, só na entrada com a credencial conferida (nunca na renovação), `{field:
+    "WHATSAPP_DO_TREINADOR"}` com o WhatsApp público da consultoria, se houver. Os demais `403 ACESSO_BLOQUEADO` (chave global) seguem
     sem `fieldErrors`.
 - **Linha local de teste sem contratação** (V156, número provisório): `direitos_locais.contratacao_id` é anulável, para gravar o
   `TRIAL` aqui antes de a Central contratar. O provisionamento (adoção do fundador) e o `PUT .../direitos` (e a sincronização)

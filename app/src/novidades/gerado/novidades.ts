@@ -65,6 +65,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-avisos-do-fim-do-teste",
+    "data": "2027-01-01",
+    "titulo": "O fim do teste grátis agora chega por e-mail e notificação",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "CONTA_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/minha-conta",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O administrador é avisado quando faltam 2 dias, no último dia e quando o teste acaba, com o botão para escolher o plano.",
+    "corpo": "- Cada aviso chega uma vez, só para o administrador da consultoria.\n- Quem já escolheu um plano não recebe.",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
     "data": "2027-01-01",
     "titulo": "Escolha a cor de cada tipo de série",

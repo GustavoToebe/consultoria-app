@@ -59,6 +59,7 @@ const ICONES: Readonly<Record<string, IconeDoSino>> = {
   RETORNOS_DO_DIA: 'retorno',
   INSCRICAO_RECEBIDA: 'interessado',
   ALUNO_RECEBIDO: 'interessado',
+  TESTE_GRATIS: 'cobranca',
   NOVIDADE: 'novidade',
 };
 

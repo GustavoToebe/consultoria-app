@@ -40,6 +40,12 @@ class NotificacaoRepositorio {
                 UUID.randomUUID(), tipo, titulo, texto, destino, chave, consultoriaId, usuarioId) > 0;
     }
 
+    /** Algum usuário da consultoria já recebeu este aviso? */
+    boolean existe(UUID consultoriaId, String tipo, String chave) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from notificacao where consultoria_id = ? "
+                + "and tipo = ? and chave = ?)", Boolean.class, consultoriaId, tipo, chave));
+    }
+
     /** Retenção: os lidos antes de {@code lidas} e os não lidos criados antes de {@code naoLidas}. Devolve quantos saíram. */
     int limpar(UUID consultoriaId, Instant lidas, Instant naoLidas) {
         return jdbc.update("delete from notificacao where consultoria_id = ? and (lida_em < ? or (lida_em is null and criada_em < ?))",

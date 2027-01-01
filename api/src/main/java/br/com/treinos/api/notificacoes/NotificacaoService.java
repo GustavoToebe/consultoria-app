@@ -91,6 +91,12 @@ public class NotificacaoService {
         return gravacao.registrarParaMembro(consultoriaId, usuarioId, tipo, titulo, texto, destino, chave);
     }
 
+    /** Algum usuário da consultoria já tem este aviso no sino (a {@code chave} é a da origem). */
+    @Transactional(readOnly = true)
+    public boolean jaAvisou(UUID consultoriaId, String tipo, String chave) {
+        return gravacao.existe(consultoriaId, tipo, chave);
+    }
+
     /**
      * A lista unificada: avisos e comunicados do usuário, mais novos primeiro (data e, no empate, id decrescentes), até {@code limite}
      * itens depois do cursor. O cursor é a data e o id do último item da página anterior ({@code antes}, {@code antesId}): vale
