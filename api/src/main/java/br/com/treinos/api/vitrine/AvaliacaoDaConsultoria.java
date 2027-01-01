@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Avaliação da consultoria por um aluno (V632), uma por aluno. Só o aluno muda nota, texto, publicação e como aparece; a equipe só
+ * Avaliação da consultoria por um aluno (V618), uma por aluno. Só o aluno muda nota, texto, publicação e como aparece; a equipe só
  * escolhe quais textos aparecem e em que ordem. O texto nunca vai a log, auditoria nem {@code toString}.
  */
 @Entity

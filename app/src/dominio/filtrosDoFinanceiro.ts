@@ -293,6 +293,10 @@ export const extratoParaEndereco = (f: FiltrosDoExtrato): Record<string, string>
   ...(f.tipo ? { tipo: f.tipo } : {}),
 });
 
+/** O recorte do uso de uma categoria: sem conta, tipo nem busca, senão o total não bate com o da linha. */
+export const extratoDaCategoria = (categoriaId: string, { de, ate }: { de: string; ate: string }): FiltrosDoExtrato =>
+  ({ periodo: { de, ate }, contaId: null, categoriaId, tipo: null, busca: '' });
+
 /** O que vai para a API. */
 export const extratoParaApi = (f: FiltrosDoExtrato) => ({
   de: f.periodo.de, ate: f.periodo.ate, conta: f.contaId, categoria: f.categoriaId, tipo: f.tipo, busca: f.busca || undefined,
@@ -309,6 +313,12 @@ export function escolhaDoExtrato({ periodo }: Pick<FiltrosDoExtrato, 'periodo'>)
 
 export function comOPeriodoDoExtrato(f: FiltrosDoExtrato, e: EscolhaDeMes): FiltrosDoExtrato {
   return { ...f, periodo: e && 'mes' in e ? periodoDoMes(e.mes) : e && 'periodo' in e ? e.periodo : SEM_PERIODO };
+}
+
+/** O mês do Resultado: o mesmo do Extrato, quando ele mostra um mês inteiro que já começou; senão, o corrente. */
+export function mesDoResultado(f: Pick<FiltrosDoExtrato, 'periodo'>, hoje: string): string {
+  const mes = mesDoPeriodo(f.periodo);
+  return mes && mes <= hoje.slice(0, 7) ? mes : hoje.slice(0, 7);
 }
 
 export function chipsDoExtrato(f: FiltrosDoExtrato, nomeDaCategoria: (id: string) => string | undefined): ChipDoFinanceiro<ChaveDoFiltroDoExtrato>[] {

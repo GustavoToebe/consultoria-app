@@ -275,6 +275,12 @@ public class AtualizacoesDaPasta {
         return porPasta;
     }
 
+    /** As pastas com atualização já respondida, para o {@code PastaResumo} (uma consulta; só o fato, nunca a resposta). */
+    @Transactional(readOnly = true)
+    public Set<UUID> respondidas(Collection<UUID> pastaIds) {
+        return pastaIds.isEmpty() ? Set.of() : new HashSet<>(atualizacoes.pastasRespondidas(pastaIds));
+    }
+
     private static ItemDeAtualizacao resumo(AtualizacaoItem i) {
         return new ItemDeAtualizacao(i.getId(), i.getTipo().name(), i.getSemanas(), i.getData(), i.getQuestionarioId());
     }

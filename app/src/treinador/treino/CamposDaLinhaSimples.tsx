@@ -30,6 +30,8 @@ export type CampoDaLinha = 'series' | 'repeticoes' | 'descanso' | 'duracao';
 
 /** Larguras na linha do PC (o rótulo vai dentro do campo): Séries ~96, Repetições ~150, Descanso ~140, Duração ~180. */
 const LARGURA: Record<CampoDaLinha, number> = { series: 96, repeticoes: 150, descanso: 140, duracao: 180 };
+/** Na grade de 2 do celular, o mínimo para "Repetições" caber inteira na caixa (em 360 px a palavra quebrava no meio). */
+const REPETICOES_NA_GRADE = 130;
 /** Durações oferecidas no cardio (min); o resto se digita, de 1 a 600 (a faixa da validação). */
 const DURACOES = [5, 10, 15, 20, 30, 45, 60];
 
@@ -95,7 +97,7 @@ export function useCamposDaLinhaSimples({ exercicio: e, config, empilhado, aoMud
 
   const caixa = (campo: CampoDaLinha, filho: ReactNode) => (
     <View key={campo} testID={invalidos.has(campo) ? 'campo-invalido' : undefined} aria-invalid={invalidos.has(campo) || undefined}
-      style={empilhado ? estilos.naGrade : { width: escalar(LARGURA[campo], fatorTexto) }}>
+      style={empilhado ? [estilos.naGrade, campo === 'repeticoes' ? { minWidth: escalar(REPETICOES_NA_GRADE, fatorTexto) } : null] : { width: escalar(LARGURA[campo], fatorTexto) }}>
       {filho}
     </View>
   );

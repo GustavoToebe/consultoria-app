@@ -6,6 +6,7 @@ import { ultimaVezDoTipo } from '../../dominio/cardioDoAluno';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { ajustarCampo, camposDoTipo, erroDaData, lerCampos, ritmoDoRegistro, unidadeDaDistancia, type CampoDoCardio } from '../../dominio/registroDeCardio';
 import { novoUid } from '../../dominio/uid';
+import { ErroApi } from '../../api/cliente';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { RegistroCardioLocal } from '../../offline/repositorioLocal';
 import { useAviso } from '../../ui/Aviso';
@@ -73,9 +74,9 @@ export function useFormularioDoCardio(alvo: AlvoDoCardio, aoSalvo: (salvo: Regis
     try {
       salvo = await salvarCardio({ ...alvo.registro, ...alvo.vinculo, id, data: dataIso, tipo, duracaoSeg, distanciaM, inclinacao, nivel, andares, esforco });
       if (alvo.doCronometro) await definirCardioEmAndamento(null);
-    } catch {
+    } catch (erro) {
       setSalvando(false);
-      setFalha('Não foi possível salvar neste aparelho. O que você digitou continua aqui: tente de novo.');
+      setFalha(erro instanceof ErroApi ? erro.message : 'Não foi possível salvar neste aparelho. O que você digitou continua aqui: tente de novo.');
       return;
     }
     // O cardio novo tem a própria tela ("Salvou"); a correção só avisa.

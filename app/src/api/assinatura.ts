@@ -52,10 +52,11 @@ export function assinar(pedido: PedidoDeAssinatura, chave: string): Promise<Cobr
 
 /** O que a consultoria já montou, só em números (`GET /minha-conta/resumo`, `CONTA_LER`). */
 export interface ResumoDaConta {
-  alunos: number;
-  equipe: number;
-  treinos: number;
-  dietas: number;
+  /** Os quatro vêm nulos para quem só vê os próprios alunos: são totais da consultoria inteira. */
+  alunos: number | null;
+  equipe: number | null;
+  treinos: number | null;
+  dietas: number | null;
 }
 
 export function resumoDaConta(): Promise<ResumoDaConta> {

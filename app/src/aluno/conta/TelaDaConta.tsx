@@ -22,7 +22,6 @@ import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
-import { ConfirmarSaida } from '../../ui/ConfirmarSaida';
 import { Folha } from '../../ui/Folha';
 import { IconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -42,7 +41,7 @@ import { CartaoMeuPlano } from '../financeiro/CartaoMeuPlano';
 import { useFinanceiroDoAluno } from '../financeiro/FinanceiroDoAlunoProvider';
 import { InterruptorDeWhatsApp } from '../InterruptorDeWhatsApp';
 import { InterruptorDeAvisoNoCelular } from '../push/InterruptorDeAvisoNoCelular';
-import { useAvisoAoSair } from '../useAvisoAoSair';
+import { SairDoAluno } from '../SairDoAluno';
 import { CabecalhoDoPerfil } from './CabecalhoDoPerfil';
 import { DetalheMeuPerfil } from './DetalheMeuPerfil';
 import { DetalheMeusDados } from './DetalheMeusDados';
@@ -89,7 +88,6 @@ export function TelaDaConta() {
   const { secao } = useLocalSearchParams<{ secao?: string }>();
   const [aberto, setAberto] = useState<Detalhe | null>(null);
   const [confirmandoSaida, setConfirmandoSaida] = useState(false);
-  const avisoAoSair = useAvisoAoSair();
   const { width } = useWindowDimensions();
   // Lido uma vez aqui e passado às linhas e folhas (04/12, D15): sem senha, "Criar senha" e a exclusão por código.
   const { temSenha, recarregar: recarregarSenha } = useTemSenha();
@@ -222,8 +220,7 @@ export function TelaDaConta() {
         <Cabecalho titulo="Conta" voltar={width < LARGURA_MENU_LATERAL ? '/aluno' : undefined} />
         <SecoesEmColunas pecas={pecas} />
       </Tela>
-      <ConfirmarSaida visivel={confirmandoSaida} aoFechar={() => setConfirmandoSaida(false)}
-        aviso={avisoAoSair} />
+      <SairDoAluno visivel={confirmandoSaida} aoFechar={() => setConfirmandoSaida(false)} />
       {detalhe === 'perfil' ? <DetalheMeuPerfil perfil={perfil} dados={dados} online={online} focarReservar={pedidoDoAtalho} aoFechar={fechar} /> : null}
       {detalhe === 'dados' ? <DetalheMeusDados dados={dados} aoFechar={fechar} aoSalvarNascimento={perfil.recarregar} /> : null}
       {detalhe === 'senha' && criarSenha ? <FolhaCriarSenha aoFechar={fechar} aoCriar={recarregarSenha} /> : null}

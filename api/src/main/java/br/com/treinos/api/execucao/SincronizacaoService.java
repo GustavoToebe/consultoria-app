@@ -12,7 +12,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.RegistroExecucao;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
-import br.com.treinos.api.pastas.TravaDaPastaConcluida;
+import br.com.treinos.api.pastas.PlanoAnterior;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,9 +42,8 @@ import java.util.UUID;
  * lista {@code etapas} é obrigatória (vazia = nada registrado) e o total e a carga da série são calculados aqui, a
  * partir dela; o que o cliente manda nesses dois campos é ignorado. Assim um envio sem detalhe nunca apaga um detalhe.</p>
  *
- * <p>Pasta concluída que já não é a atual: a série com data depois do dia-limite volta {@code RECUSADO} com
- * {@code codigo PASTA_CONCLUIDA} (regra e definição de "atual" em {@link TravaDaPastaConcluida}). A checagem vem logo depois
- * de "Plano não encontrado": quem não é dono da versão nunca descobre que a pasta foi concluída.</p>
+ * <p>Plano antigo que ainda estava no aparelho: a série é aceita na versão executada e sai marcada "feito no plano anterior"
+ * ({@link PlanoAnterior}).</p>
  */
 @Service
 public class SincronizacaoService {
@@ -61,15 +60,15 @@ public class SincronizacaoService {
     private final JsonMapper json;
     private final ConsultoriaRepository consultorias;
     private final ExercicioRepository biblioteca;
-    private final TravaDaPastaConcluida trava;
+    private final PlanoAnterior planoAnterior;
 
     private final ApplicationEventPublisher eventos;
 
     public SincronizacaoService(ExecucaoUpsert upsert, IndicesDeVersao indices, JsonMapper json,
                                 ConsultoriaRepository consultorias, ExercicioRepository biblioteca,
-                                TravaDaPastaConcluida trava, ApplicationEventPublisher eventos) {
+                                PlanoAnterior planoAnterior, ApplicationEventPublisher eventos) {
         this.eventos = eventos;
-        this.trava = trava;
+        this.planoAnterior = planoAnterior;
         this.upsert = upsert;
         this.indices = indices;
         this.json = json;
@@ -84,16 +83,15 @@ public class SincronizacaoService {
         Map<UUID, ExecucaoUpsert.Gravado> existentes = upsert.existentes(registros.stream()
                 .map(RegistroExecucao::id).filter(Objects::nonNull).distinct().toList());
         Map<UUID, Boolean> trocaLivre = trocaLivre(consultoriaId, registros, versoes);
-        Map<UUID, LocalDate> travadas = trava.travadas(alunoId, versoes.values().stream()
+        Map<UUID, LocalDate> limites = planoAnterior.limites(alunoId, versoes.values().stream()
                 .filter(v -> alunoId.equals(v.alunoId())).map(IndiceVersao::pastaId).toList());
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Instant limiteFuturo = Instant.now().plus(Duration.ofDays(2));
         List<ResultadoRegistro> resultados = new ArrayList<>();
         for (RegistroExecucao r : registros) {
-            String motivo = motivoParaRecusar(r, alunoId, versoes, existentes, trocaLivre, travadas, hoje, limiteFuturo);
+            String motivo = motivoParaRecusar(r, alunoId, versoes, existentes, trocaLivre, hoje, limiteFuturo);
             if (motivo != null) {
-                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo,
-                        TravaDaPastaConcluida.MOTIVO.equals(motivo) ? TravaDaPastaConcluida.CODIGO : null));
+                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo));
                 continue;
             }
             IndiceVersao.LocalSerie serie = versoes.get(r.planoVersaoId()).serie(r.serieUid()).orElseThrow();
@@ -109,7 +107,8 @@ public class SincronizacaoService {
                     limpar(r.observacao()), r.alteradoNoAparelhoEm(), serie.contaNoProgresso(),
                     etapas == null ? null : json.writeValueAsString(etapas), r.referenciaCarga(),
                     r.referenciaCarga() == null ? null : r.referenciaOrigem(), r.placas(), r.pesoDaPlacaKg(),
-                    r.cargaExtra(), r.montagem() == null ? null : json.writeValueAsString(r.montagem())));
+                    r.cargaExtra(), r.montagem() == null ? null : json.writeValueAsString(r.montagem()),
+                    PlanoAnterior.marca(limites, versoes.get(r.planoVersaoId()).pastaId(), r.data())));
             var agora = new ExecucaoUpsert.Gravado(
                     new ExecucaoUpsert.Chave(alunoId, r.planoVersaoId(), r.serieUid(), r.data()), exercicioGravado);
             if (gravou) {
@@ -169,7 +168,7 @@ public class SincronizacaoService {
 
     private static String motivoParaRecusar(RegistroExecucao r, UUID alunoId, Map<UUID, IndiceVersao> versoes,
                                             Map<UUID, ExecucaoUpsert.Gravado> existentes,
-                                            Map<UUID, Boolean> trocaLivre, Map<UUID, LocalDate> travadas,
+                                            Map<UUID, Boolean> trocaLivre,
                                             LocalDate hoje, Instant limiteFuturo) {
         if (r.id() == null || r.planoVersaoId() == null || r.sessaoUid() == null || r.exercicioUid() == null
                 || r.serieUid() == null || r.data() == null || r.alteradoNoAparelhoEm() == null) {
@@ -178,9 +177,6 @@ public class SincronizacaoService {
         IndiceVersao versao = versoes.get(r.planoVersaoId());
         if (versao == null || !alunoId.equals(versao.alunoId())) {
             return "Plano não encontrado para este aluno.";
-        }
-        if (TravaDaPastaConcluida.recusa(travadas, versao.pastaId(), r.data())) {
-            return TravaDaPastaConcluida.MOTIVO;
         }
         Optional<IndiceVersao.LocalSerie> serie = versao.serie(r.serieUid());
         if (serie.isEmpty() || !serie.get().sessaoUid().equals(r.sessaoUid())
@@ -227,13 +223,13 @@ public class SincronizacaoService {
         if (extra != null) {
             return extra;
         }
-        String montagem = motivoDaMontagem(r, serie.get());
-        if (montagem != null) {
-            return montagem;
-        }
         String etapas = motivoDasEtapas(r, serie.get().etapas(), serie.get().unidade());
         if (etapas != null) {
             return etapas;
+        }
+        String montagem = motivoDaMontagem(r, serie.get());
+        if (montagem != null) {
+            return montagem;
         }
         if ((r.referenciaCarga() == null) != (r.referenciaOrigem() == null)) {
             return "Referência da carga incompleta.";
@@ -309,15 +305,13 @@ public class SincronizacaoService {
     }
 
     /**
-     * Montagem do aparelho (V202): dentro dos limites ({@link RegrasDeMontagem}) e fora de série com etapas; as anilhas só em
-     * kg, sem placas nem carga extra, e com os dois lados a carga é a soma deles.
+     * Montagem do aparelho (V202): dentro dos limites ({@link RegrasDeMontagem}); as anilhas só em kg, sem placas nem carga
+     * extra, e com os dois lados a carga é a soma deles. Na série com etapas há uma só (o peso por ponto) e quem confere com ela
+     * é a carga das etapas; roda depois de {@link #motivoDasEtapas}.
      */
     private static String motivoDaMontagem(RegistroExecucao r, IndiceVersao.LocalSerie serie) {
         if (r.montagem() == null) {
             return null;
-        }
-        if (serie.etapas() != null) {
-            return "Série com etapas não aceita aparelho.";
         }
         if (!RegrasDeMontagem.valida(r.montagem())) {
             return "Aparelho, ajustes ou anilhas fora do limite.";
@@ -327,6 +321,10 @@ public class SincronizacaoService {
         }
         if (!"kg".equals(serie.unidade()) || r.placas() != null || r.cargaExtra() != null) {
             return "Esta série não aceita anilhas por lado.";
+        }
+        if (serie.etapas() != null) {
+            return RegrasDeMontagem.etapasConferem(r.etapas(), serie.etapas(), r.montagem()) ? null
+                    : "A carga das etapas não confere com as anilhas.";
         }
         if (!RegrasDeMontagem.cargaConfere(r.carga(), r.montagem())) {
             return "A carga não confere com as anilhas.";

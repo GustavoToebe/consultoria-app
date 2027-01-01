@@ -34,8 +34,8 @@ public enum OperacaoDoAgente {
     BUSCAR_ALUNOS("buscar_alunos", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "ALUNO_LER"),
     OFERECER_CONVERSA_DO_ALUNO("oferecer_conversa_do_aluno", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "ALUNO_LER"),
     VER_DESAFIOS("ver_desafios", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "TREINO_LER"),
-    // interessado ainda não é aluno: não há carteira a filtrar
-    VER_RETORNOS_DE_INTERESSADOS("ver_retornos_de_interessados", CONSULTA, NENHUM, GERAL, null, "INSCRICAO_LER"),
+    // com a trava "só os próprios alunos", só os retornos de quem pede
+    VER_RETORNOS_DE_INTERESSADOS("ver_retornos_de_interessados", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "INSCRICAO_LER"),
     VER_AUTOMACOES_LIGADAS("ver_automacoes_ligadas", CONSULTA, NENHUM, GERAL, null, "MARCA_ALTERAR"),
     // só monta o cartão "Guardar isso?" (nada grava); CONSULTA para valer também quando a correção é lida como pergunta
     OFERECER_GUARDAR_COMBINADO("oferecer_guardar_combinado", CONSULTA, NENHUM, GERAL, null, "MARCA_ALTERAR"),

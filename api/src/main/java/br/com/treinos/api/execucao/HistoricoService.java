@@ -128,7 +128,7 @@ public class HistoricoService {
 
     private List<ProgressoPonto> pontos(UUID alunoId, UUID exercicioId, boolean comTexto) {
         exigirAluno(alunoId);
-        // Um ponto por data e posição do seletor: cargas de posições diferentes não se comparam.
+        // Um ponto por data e posição da alavanca: cargas de posições diferentes não se comparam.
         Map<String, ProgressoPonto> porDia = new LinkedHashMap<>();
         for (ExecucaoSerie e : execucoes
                 .findByAlunoIdAndExercicioIdAndContaNoProgressoTrueAndCargaNotNullOrderByDataAsc(alunoId, exercicioId)) {
@@ -353,23 +353,26 @@ public class HistoricoService {
                 Map<UUID, List<SerieFeita>> porExercicio = new LinkedHashMap<>();
                 Map<UUID, UUID> exercicioIds = new HashMap<>();
                 for (ExecucaoSerie e : series) {
+                    // O plano pode ter mudado no meio do dia: tipo, papel e pedido são os da versão desta série.
+                    IndiceVersao daSerie = indices.get(e.getPlanoVersaoId());
                     exercicioIds.put(e.getExercicioUid(), e.getExercicioId());
-                    String tipo = indice == null ? null : indice.serie(e.getSerieUid())
+                    String tipo = daSerie == null ? null : daSerie.serie(e.getSerieUid())
                             .map(IndiceVersao.LocalSerie::tipo).orElse(null);
                     porExercicio.computeIfAbsent(e.getExercicioUid(), x -> new ArrayList<>())
                             .add(new SerieFeita(e.getId(), e.getSerieUid(), tipo, e.isSerieTrabalho(), e.getCarga(),
                                     e.getUnidade(), e.getRepeticoes(), e.isConcluida(), comObservacao ? e.getObservacao() : null,
                                     lerEtapas.apply(e.getEtapas()), e.getReferenciaCarga(), e.getReferenciaOrigem(),
-                                    indice == null ? null : indice.papel(e.getSerieUid()), e.getPlacas(),
+                                    daSerie == null ? null : daSerie.papel(e.getSerieUid()), e.getPlacas(),
                                     e.getPesoDaPlacaKg(), e.getCargaExtra(), comObservacao ? lerMontagem.apply(e.getMontagem()) : null,
-                                    e.getPerfilId()));
+                                    e.getPerfilId(), (daSerie == null || !comObservacao) ? null
+                                            : daSerie.divisaoPedida(e.getSerieUid(), e.getExercicioUid(), e.getExercicioId())));
                 }
                 List<ExercicioFeito> exercicios = new ArrayList<>();
                 porExercicio.forEach((exercicioUid, feitas2) -> exercicios.add(new ExercicioFeito(exercicioUid,
                         exercicioIds.get(exercicioUid), nomeFeito(indice, exercicioUid, exercicioIds.get(exercicioUid), nomes),
                         grupos.get(exercicioIds.get(exercicioUid)), feitas2)));
                 feitas.add(new SessaoFeita(sessaoUid, indice == null ? "Sessão" : indice.nomeSessao(sessaoUid),
-                        series.get(0).getPlanoVersaoId(), exercicios));
+                        series.get(0).getPlanoVersaoId(), exercicios, series.stream().anyMatch(ExecucaoSerie::isPlanoAnterior)));
             });
             dias.add(new DiaDeTreino(data, feitas));
         });

@@ -111,7 +111,8 @@ public class FilaDeInscricoesService {
 
     /**
      * Quantas há em cada situação com os mesmos filtros (sem a situação) e os retornos pendentes das abertas: atrasados
-     * (antes de hoje) e de hoje, de Brasília ({@code meus} = os retornos com quem pede).
+     * (antes de hoje) e de hoje, de Brasília ({@code meus} = os retornos com quem pede). Com a trava "só os próprios alunos" os
+     * retornos são sempre os de quem pede e o valor das propostas não sai; as contagens por situação são da fila compartilhada.
      */
     @Transactional(readOnly = true)
     public Contagens contar(Filtro f) {
@@ -126,10 +127,13 @@ public class FilaDeInscricoesService {
         long encerradas = SituacaoInscricao.ENCERRADAS_SEM_ALUNO.stream().mapToLong(por::get).sum();
         long todas = por.values().stream().mapToLong(Long::longValue).sum();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        long atrasados = retornos.contarPendentes(SituacaoInscricao.ABERTAS, f.meus(), LocalDate.of(1900, 1, 1),
+        UUID dosRetornos = AlunosDoEscopo.responsavelDoFiltro(f.meus());
+        boolean travado = AlunosDoEscopo.ativo();
+        long atrasados = retornos.contarPendentes(SituacaoInscricao.ABERTAS, dosRetornos, travado, LocalDate.of(1900, 1, 1),
                 hoje.minusDays(1));
-        long deHoje = retornos.contarPendentes(SituacaoInscricao.ABERTAS, f.meus(), hoje, hoje);
-        return new Contagens(por, abertas, encerradas, todas, atrasados, deHoje, valorDasPropostas(filtros, recorte));
+        long deHoje = retornos.contarPendentes(SituacaoInscricao.ABERTAS, dosRetornos, travado, hoje, hoje);
+        return new Contagens(por, abertas, encerradas, todas, atrasados, deHoje,
+                AlunosDoEscopo.ativo() ? null : valorDasPropostas(filtros, recorte));
     }
 
     /**

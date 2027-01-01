@@ -45,7 +45,7 @@ export function TelaAcessoEncerrado({ origem }: { origem: OrigemDoPrazo }) {
     <Tela largura={LARGURA_LEITURA_DO_ALUNO}>
       <View style={estilos.cabecalho}>
         <Texto variante="titulo" nivel={1}>{titulo}</Texto>
-        <Texto variante="suave">{texto}</Texto>
+        <Texto>{texto}</Texto>
       </View>
       <ContatoDoAcessoPausado whatsapp={whatsappDaConsultoria} email={emailDaConsultoria} mensagem={MENSAGEM_AO_TREINADOR} principal />
       {filaParada ? <Texto accessibilityLiveRegion="polite" aria-live="polite">{filaParada}</Texto> : null}

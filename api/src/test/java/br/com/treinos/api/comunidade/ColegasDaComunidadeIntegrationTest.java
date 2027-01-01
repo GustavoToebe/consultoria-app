@@ -61,6 +61,8 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     private JsonNode loginB;
     private UUID usuarioB;
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+    /** Treinar em 31/12 ou 01/01 rende também o emblema secreto "Virada", que só o dono vê. */
+    private final int virada = hoje.getDayOfYear() == 1 || hoje.getDayOfYear() == hoje.lengthOfYear() ? 1 : 0;
 
     @BeforeEach
     void preparar() throws Exception {
@@ -161,7 +163,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         JsonNode perfil = api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200);
         assertThat(campos(perfil)).containsExactlyInAnyOrder("autorId", "nome", "apelido", "ehVoce", "reservado", "treinosConcluidos",
                 "patente", "conquistas", "destaques", "cor", "moldura", "temFoto", "atividade", "recordes", "semanasSeguidas",
-                "maisFortes");
+                "maisFortes", "estiloDoElo");
         assertThat(perfil.get("reservado").asBoolean()).isFalse();
         assertThat(perfil.get("ehVoce").asBoolean()).isFalse();
         assertThat(perfil.get("treinosConcluidos").asInt()).isEqualTo(1);
@@ -387,7 +389,8 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
 
         // Cada linha do ranking: só estes campos.
         JsonNode linha = api.get("/aluno/gamificacao/ranking", loginA, 200).get("primeiros").get(0);
-        assertThat(campos(linha)).containsExactlyInAnyOrder("posicao", "nome", "xp", "ehVoce", "autorId", "patente");
+        assertThat(campos(linha)).containsExactlyInAnyOrder("posicao", "nome", "xp", "ehVoce", "autorId", "patente",
+                "estiloDoElo");
     }
 
     private void avisoDoRankingVisto(JsonNode login) throws Exception {
@@ -553,7 +556,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(doColega.toString()).doesNotContain("conquistadaEm").doesNotContain("\"id\"");
 
         JsonNode doDono = api.get("/aluno/comunidade/perfis/" + usuarioB, loginB, 200).get("conquistas");
-        assertThat(doDono).hasSameSizeAs(doColega);
+        assertThat(doDono).hasSize(doColega.size() + virada);
         assertThat(campos(doDono.get(0))).containsExactlyInAnyOrder("id", "tipo", "titulo", "descricao", "familia", "grau", "raridade", "conquistadaEm");
     }
 
@@ -795,7 +798,8 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
                 .containsExactly("Ágata", "Édson", "Eduardo");
         assertThat(lista.get("total").asLong()).isEqualTo(3);
         JsonNode primeiro = lista.get("itens").get(0);
-        assertThat(campos(primeiro)).containsExactlyInAnyOrder("autorId", "nome", "apelido", "patente", "temFoto");
+        assertThat(campos(primeiro)).containsExactlyInAnyOrder("autorId", "nome", "apelido", "patente", "temFoto",
+                "estiloDoElo");
         assertThat(primeiro.get("autorId").asString()).isEqualTo(usuarioDoAluno(comFoto).toString());
         assertThat(primeiro.get("temFoto").asBoolean()).isTrue();
         assertThat(primeiro.get("patente").get("codigo").asString()).isEqualTo("FERRO");

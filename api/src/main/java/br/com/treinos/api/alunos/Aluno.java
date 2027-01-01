@@ -93,11 +93,11 @@ public class Aluno {
     @Column(name = "uso_de_imagem_autorizado_em")
     private Instant usoDeImagemAutorizadoEm;
 
-    /** Quando o aluno liberou as fotos de antes e depois para a página pública da consultoria (V633); nulo = não liberou. */
+    /** Quando o aluno liberou as fotos de antes e depois para a página pública da consultoria (V619); nulo = não liberou. */
     @Column(name = "fotos_na_pagina_em")
     private Instant fotosNaPaginaEm;
 
-    /** Se o rosto pode aparecer nessas fotos (V633). */
+    /** Se o rosto pode aparecer nessas fotos (V619). */
     @Column(name = "rosto_na_pagina", nullable = false)
     private boolean rostoNaPagina;
 

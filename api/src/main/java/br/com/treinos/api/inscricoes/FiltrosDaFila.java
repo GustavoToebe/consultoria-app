@@ -1,6 +1,7 @@
 package br.com.treinos.api.inscricoes;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.FiltrosDeLista;
 import br.com.treinos.api.web.Fuso;
@@ -148,15 +149,21 @@ record FiltrosDaFila(Set<UUID> responsaveis, boolean semResponsavel, Set<Crm.Ori
 
     /**
      * Ordem pelo retorno pendente mais antigo (sem retorno por último: o {@code ASC} do PostgreSQL já põe o nulo no fim),
-     * desempate pela ordem da fila. Não filtra; a página vai sem {@code Sort}, que sobrescreveria esta ordem.
+     * desempate pela ordem da fila. Não filtra; a página vai sem {@code Sort}, que sobrescreveria esta ordem. Com a trava "só os
+     * próprios alunos", só o retorno de quem pede ordena.
      */
     static Specification<Inscricao> peloProximoRetorno() {
+        UUID travado = AlunosDoEscopo.responsavelTravado();
         return (root, query, cb) -> {
             if (query.getResultType() != Long.class && query.getResultType() != long.class) {
                 Subquery<LocalDate> proximo = query.subquery(LocalDate.class);
                 Root<InscricaoRetorno> r = proximo.from(InscricaoRetorno.class);
-                proximo.select(cb.least(r.<LocalDate>get("data")))
-                        .where(cb.equal(r.get("inscricaoId"), root.get("id")), cb.isNull(r.get("concluidoEm")));
+                Predicate pendente = cb.and(cb.equal(r.get("inscricaoId"), root.get("id")), cb.isNull(r.get("concluidoEm")));
+                if (travado != null) { // o dono como em InscricaoRetorno.dono
+                    pendente = cb.and(pendente, cb.equal(cb.coalesce(r.<UUID>get("responsavelId"),
+                            cb.coalesce(root.<UUID>get("responsavelId"), r.<UUID>get("criadoPor"))), travado));
+                }
+                proximo.select(cb.least(r.<LocalDate>get("data"))).where(pendente);
                 query.orderBy(cb.asc(proximo), cb.desc(root.get("naFilaDesde")), cb.asc(root.get("id")));
             }
             return null;

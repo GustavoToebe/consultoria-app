@@ -566,6 +566,41 @@ export interface ItensSemConta {
   lancamentoIds: string[];
 }
 
+// ---- Resultado do mês ----
+
+export interface TotaisDoResultado {
+  receitasCentavos: number;
+  /** Taxas incluídas. */
+  despesasCentavos: number;
+  /** Receitas menos despesas; a retirada do dono fica fora. */
+  resultadoCentavos: number;
+  retiradasCentavos: number;
+}
+
+export interface CategoriaDoResultado {
+  categoriaId: string | null;
+  /** Nulo = lançamento sem categoria. */
+  categoria: string | null;
+  grupo: GrupoDeCategoria;
+  valorCentavos: number;
+  /** Nulo = o mês anterior não tem dado. */
+  anteriorCentavos: number | null;
+}
+
+export interface ResultadoDoFinanceiro {
+  /** `AAAA-MM`. */
+  mes: string;
+  /** Mês corrente, somado só até hoje; o anterior vem sempre inteiro. */
+  parcial: boolean;
+  periodo: { de: string; ate: string };
+  periodoAnterior: { de: string; ate: string };
+  /** Nulo = mês sem dado (anterior à consultoria e sem nada); o mesmo no anterior. */
+  totais: TotaisDoResultado | null;
+  totaisAnteriores: TotaisDoResultado | null;
+  /** Por grupo (receita, despesa, retirada), da maior para a menor. */
+  categorias: CategoriaDoResultado[];
+}
+
 // ---- Contas, transferências e categorias (Movimentações) ----
 
 export type TipoDeConta = 'BANCO' | 'DINHEIRO' | 'RECEBIMENTO';
@@ -578,7 +613,19 @@ export interface ContaRequest {
   saldoInicialCentavos: number;
   dataInicial: string;
   versao?: number | null;
+  /** Sempre no POST: o mesmo id com o mesmo conteúdo não cria outra conta. */
+  pedidoId?: string;
+  /** Três dígitos (`dominio/bancos`). Aqui e em `dados`: omitido mantém, vazio apaga. "Em mãos" apaga tudo. */
+  bancoCodigo?: string;
+  dados?: Partial<Record<'titular' | 'agencia' | 'numero', string>> & { modalidade?: ModalidadeDaConta | '' };
+  /** Apaga os dados guardados (não o banco); o que vier em `dados` entra no lugar. */
+  removerDados?: boolean;
 }
+
+export type ModalidadeDaConta = 'CORRENTE' | 'POUPANCA' | 'PAGAMENTO';
+
+/** Os dados inteiros: só por `POST /financeiro/contas/{id}/dados`, que fica na auditoria. */
+export interface DadosDaConta { titular: string | null; agencia: string | null; numero: string | null; modalidade: ModalidadeDaConta | null }
 
 export interface ContaFinanceira {
   id: string;
@@ -592,6 +639,9 @@ export interface ContaFinanceira {
   /** Com movimentação, só arquivar. */
   temMovimentacao: boolean;
   versao: number;
+  bancoCodigo: string | null;
+  /** Só o que há guardado: nunca o titular, a agência nem o número inteiro. */
+  dados: { temTitular: boolean; temAgencia: boolean; finalDaConta: string | null; modalidade: ModalidadeDaConta | null };
 }
 
 export interface PadraoDoRecebimento {
@@ -927,7 +977,7 @@ export interface RecebimentoOnline {
   jurosDoParcelamento: JurosDoParcelamento | null;
   versao: number | null;
   /** Links de interessados que a InfinitePay continua aceitando mesmo se a conta for trocada ou removida. */
-  linksDeInteressadosAbertos: number;
+  linksDeInteressadosAbertos: number | null;
 }
 
 /** `TREINADOR` (ele absorve os juros) só vale com a API Key configurada. */

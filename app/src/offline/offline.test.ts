@@ -18,6 +18,8 @@ import type { RegistroCardio } from '../api/tipos';
 import { cardiosLidosDoServidor, cardiosParaDescartar, cardiosParaMoverParaHoje, fundirCardios, serieDoCardio } from './cardiosDoServidor';
 import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosCardio, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
+import { pacoteParaGuardar, podeGravarNoTreino } from '../dominio/pacoteNoTreino';
+import { RECUSA_DE_PASTA_CONCLUIDA, RECUSA_SEM_SERIES } from '../dominio/planoConcluido';
 import { MOTIVO_CARDIO_RECUSADO, MOTIVO_MARCACAO_RECUSADA, MOTIVO_MOBILIDADE_FORA_DO_PLANO, Sincronizador } from './sincronizacao';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -750,6 +752,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       const t0 = Date.parse('2026-10-07T12:00:00Z');
       const repo = aparelho('u1', instante(t0, 0));
       await encher(repo);
+      await repo.adicionarMidia({ sessaoConcluidaId: 's1', tipo: 'VIDEO', uriLocal: 'file:///v.mp4', tamanho: 10, duracaoSegundos: 3 });
       await repo.reterSoAFila();
 
       const quase = aparelho('u1', instante(t0, DIAS_FILA_RETIDA * DIA_MS - 1000));
@@ -759,6 +762,7 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       const vencida = aparelho('u1', instante(t0, DIAS_FILA_RETIDA * DIA_MS));
       expect(await vencida.descartarFilaRetidaVencida()).toBe('vencida');
       expect(await vencida.listar()).toEqual([]);
+      expect(await vencida.listarMidias()).toEqual([]);
       expect(await vencida.pendentes()).toEqual([]);
       expect(await vencida.descartarFilaRetidaVencida()).toBe('nenhuma');
       // Quem entra depois do prazo começa do zero e grava normalmente.
@@ -1006,7 +1010,7 @@ describe.each(implementacoes)('aparelhos do aluno na fila – %s', (_nome, criar
     expect(await aparelho('u1').lerAparelhos()).toEqual([]);
   });
 
-  it('recusado volta no "Tentar de novo"; a sessão recusada guarda só a fila e o conflito, sem as montagens', async () => {
+  it('recusado volta no "Tentar de novo"; o fim da sessão guarda o que não foi enviado, sem as montagens', async () => {
     const aparelho = criarAparelho();
     const repo = aparelho('u1');
     await usar(repo);
@@ -1020,9 +1024,9 @@ describe.each(implementacoes)('aparelhos do aluno na fila – %s', (_nome, criar
     expect(await repo.reenviarFalhas()).toBe(1);
     expect((await repo.lerAparelhos())[0]).toMatchObject({ id: 'f', situacao: 'LOCAL' });
     await repo.alterarAparelhos((a) => a.map((x) => (x.id === 'e' ? { ...x, id: 'r', situacao: 'FALHOU' } : x)));
-    expect(await repo.reterSoAFila()).toBe(2);
+    expect(await repo.reterSoAFila()).toBe(3);
     const guardados = await aparelho('u1').lerAparelhos();
-    expect(guardados.map((a) => [a.id, a.situacao, a.ultimas])).toEqual([['f', 'LOCAL', {}], ['c', 'CONFLITO', {}]]);
+    expect(guardados.map((a) => [a.id, a.situacao, a.ultimas])).toEqual([['f', 'LOCAL', {}], ['c', 'CONFLITO', {}], ['r', 'FALHOU', {}]]);
     expect(guardados[1]!.conflito!.ultimas).toEqual({});
   });
 });
@@ -1262,7 +1266,7 @@ describe.each(implementacoes)('mobilidade na fila de envio – %s', (_nome, cria
   });
 
   describe('sessão recusada pelo servidor', () => {
-    it('com só mobilidade na fila retém o que está LOCAL, apaga o resto e o mesmo usuário envia ao voltar', async () => {
+    it('com só mobilidade na fila retém o não enviado, apaga o resto e o mesmo usuário envia ao voltar', async () => {
       const repo = aparelho('u1');
       const fila1 = await repo.registrarMobilidade(item('fila-1'));
       const fila2 = await repo.registrarMobilidade(item('fila-2', { feito: false }));
@@ -1283,12 +1287,12 @@ describe.each(implementacoes)('mobilidade na fila de envio – %s', (_nome, cria
       await repo.aplicarResultados([s], [{ id: s.id, situacao: 'ACEITO', motivo: null }]);
       await repo.salvarMobilidade({ id: 'm1' } as never);
 
-      expect(await repo.reterSoAFila()).toBe(2);
+      expect(await repo.reterSoAFila()).toBe(3);
 
       const volta = aparelho('u1');
       expect(await volta.lerMobilidade()).toBeNull();
       expect(await volta.listar()).toEqual([]);
-      expect(await volta.listarMobilidade()).toEqual([fila1, fila2]);
+      expect(await volta.listarMobilidade()).toEqual([fila1, fila2, expect.objectContaining({ id: recusado.id, situacao: 'FALHOU' })]);
       expect(await volta.descartarFilaRetidaVencida()).toBe('retida');
       expect(await volta.retomarFilaRetida()).toBe(true);
 
@@ -1955,7 +1959,7 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
   });
 
   describe('sessão recusada pelo servidor', () => {
-    it('retém só as conclusões LOCAL, apaga o resto e o mesmo usuário envia ao voltar com os mesmos ids', async () => {
+    it('retém as conclusões não enviadas, apaga o resto e o mesmo usuário envia ao voltar com os mesmos ids', async () => {
       const repo = aparelho('u1');
       const fila1 = await repo.registrarSessaoConcluida(treino('fila-1'));
       const fila2 = await repo.registrarSessaoConcluida(treino('fila-2', reaberto));
@@ -1974,11 +1978,11 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
       const [s] = await repo.listar();
       await repo.aplicarResultados([s], [{ id: s.id, situacao: 'ACEITO', motivo: null }]);
 
-      expect(await repo.reterSoAFila()).toBe(2);
+      expect(await repo.reterSoAFila()).toBe(3);
 
       const volta = aparelho('u1');
       expect(await volta.listar()).toEqual([]);
-      expect(await volta.listarSessoesConcluidas()).toEqual([fila1, fila2]);
+      expect(await volta.listarSessoesConcluidas()).toEqual([fila1, fila2, expect.objectContaining({ id: recusada.id, situacao: 'FALHOU' })]);
       expect(await volta.descartarFilaRetidaVencida()).toBe('retida');
       expect(await volta.retomarFilaRetida()).toBe(true);
 
@@ -2937,4 +2941,116 @@ it('pacote guardado que o app já não lê (outra versão do app o gravou) é ap
   expect(await repo.lerPacote()).toBeNull();
   expect(await kv.ler('treinos:u1:pacote')).toBeNull();
   expect(await repo.lerPacoteRecusado()).toBe(true);
+});
+
+/**
+ * D6 revista (29/12): o que o aluno fez no plano antigo que ainda estava no aparelho chega inteiro, e o que tinha ficado como
+ * falha por pasta concluída volta sozinho para a fila, sem laço quando a nova recusa é por outro motivo.
+ */
+describe.each(implementacoes)('plano anterior na fila de envio – %s', (_nome, criarAparelho) => {
+  const OUTRO = 'Série não existe nesta versão do plano.';
+  const doPlano = { planoVersaoId: 'v1', sessaoUid: 's1', exercicioUid: 'e1', serieUid: 'bike' };
+
+  /** Um envio de cada depósito, na ordem em que o sincronizador os chama. */
+  function servidor(repo: RepositorioLocal, motivo: (deposito: string, r: { id: string; serieUid?: string }) => string | null) {
+    const enviados: string[] = [];
+    const rota = (deposito: string) => async (registros: { id: string }[]): Promise<LoteResponse> => {
+      enviados.push(...registros.map(() => deposito));
+      return {
+        resultados: registros.map((r) => {
+          const m = motivo(deposito, r);
+          return { id: r.id, situacao: m ? 'RECUSADO' : 'ACEITO', motivo: m };
+        }),
+      };
+    };
+    const sync = new Sincronizador(repo, rota('series'), rota('mobilidade'), conclusoesLigadas(rota('conclusoes')),
+      undefined, undefined, undefined, undefined, undefined, undefined, rota('cardios'));
+    return { sync, enviados };
+  }
+
+  const treinar = async (repo: RepositorioLocal) => {
+    await repo.registrar(serie('a'));
+    await repo.registrar(serie('b'));
+    await repo.registrarMobilidade(item('m1'));
+    await repo.registrarCardio({ data: '2026-10-07', tipo: 'ESTEIRA', duracaoSeg: 600, ...doPlano });
+    await repo.registrarSessaoConcluida(treino('s1'));
+  };
+
+  const situacoes = async (repo: RepositorioLocal) =>
+    [...(await repo.listar()), ...(await repo.listarMobilidade()), ...(await repo.listarCardios()), ...(await repo.listarSessoesConcluidas())]
+      .map((r) => r.situacao);
+
+  it('offline no plano antigo, o novo chega antes do envio: nada se perde e tudo vai na versão antiga', async () => {
+    const repo = criarAparelho()('u1');
+    await repo.salvarPacote(pacoteLegivel('antigo'));
+    await treinar(repo);
+    const semRede = new Sincronizador(repo, async () => {
+      throw new ErroApi(0, 'SEM_CONEXAO', 'sem rede');
+    }, aceitaTudoMobilidade);
+    expect((await semRede.sincronizar()).tipo).toBe('semConexao');
+    await repo.salvarPacote(pacoteLegivel('novo'));
+    const { sync, enviados } = servidor(repo, () => null);
+    expect((await sync.sincronizar()).tipo).toBe('ok');
+    expect(enviados).toEqual(['series', 'series', 'mobilidade', 'conclusoes', 'cardios']);
+    expect(await situacoes(repo)).toEqual(Array(5).fill('ENVIADO'));
+    expect((await repo.listar()).map((r) => r.planoVersaoId)).toEqual(['v1', 'v1']);
+  });
+
+  it('o que falhou por pasta concluída volta sozinho com a conclusão do treino, e o resto fica como estava', async () => {
+    const aparelho = criarAparelho();
+    const repo = aparelho('u1');
+    await treinar(repo);
+    await repo.registrar(serie('ruim'));
+    await repo.registrarSessaoConcluida(treino('s2'));
+    const antigo = servidor(repo, (deposito, r) =>
+      deposito === 'conclusoes' ? RECUSA_SEM_SERIES : r.serieUid === 'ruim' ? OUTRO : RECUSA_DE_PASTA_CONCLUIDA);
+    await antigo.sync.sincronizar();
+    expect(await situacoes(repo)).toEqual(Array(7).fill('FALHOU'));
+
+    await repo.fechar();
+    const reaberto = aparelho('u1');
+    // As duas séries, a mobilidade, o cardio e a conclusão de s1; a série de outro motivo e a conclusão de s2 ficam.
+    expect(await reaberto.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(5);
+    expect((await reaberto.listar()).find((r) => r.serieUid === 'ruim')).toMatchObject({ situacao: 'FALHOU', motivo: OUTRO });
+    expect((await reaberto.listarSessoesConcluidas()).map((r) => [r.sessaoUid, r.situacao])).toEqual([['s1', 'LOCAL'], ['s2', 'FALHOU']]);
+    const novo = servidor(reaberto, () => null);
+    await novo.sync.sincronizar();
+    expect(novo.enviados).toEqual(['series', 'series', 'mobilidade', 'conclusoes', 'cardios']);
+    expect(await reaberto.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(0);
+  });
+
+  it('versão nova ilegível no meio do treino: não entra, não há retenção e outra sessão grava no dia seguinte', async () => {
+    const repo = criarAparelho()('u1');
+    const painel = (versaoId: string, conteudo: unknown) => ({ ...pacoteLegivel(versaoId), treino: { versaoId, conteudo }, ultimasCargas: {} }) as never;
+    await repo.salvarPacote(painel('v1', { sessoes: [] }));
+    await repo.registrar(serie('a'));
+    const andamento = { registros: await repo.listar(), inicios: {}, conclusoes: [] };
+    const novo = pacoteParaGuardar({ salvo: (await repo.lerPacote())!.pacote, novo: painel('v2', { sessoes: 'formato mais novo' }), andamento, hoje: '2026-10-07', agora: agora() });
+    expect(novo.retencao?.treino?.versaoId).toBe('v2');
+    await repo.salvarPacote(novo);
+    const guardado = (await repo.lerPacote())!.pacote;
+    expect(guardado.treino?.versaoId).toBe('v1');
+    expect(guardado.retencao).toBeUndefined();
+    expect(await repo.lerPacoteRecusado()).toBe(true);
+    expect(podeGravarNoTreino(guardado, { planoVersaoId: 'v1', sessaoUid: 's2', data: '2026-10-08' })).toBe(true);
+  });
+
+  it('conclusão fora da janela não volta para a fila: continua como falha, à vista', async () => {
+    const repo = criarAparelho()('u1');
+    await repo.registrar(serie('a'));
+    await repo.registrarSessaoConcluida(treino('s1'));
+    await servidor(repo, (deposito) => (deposito === 'conclusoes' ? RECUSA_SEM_SERIES : RECUSA_DE_PASTA_CONCLUIDA)).sync.sincronizar();
+    expect(await repo.reenviarRecusadosDaPastaConcluida('2026-12-01')).toBe(1);
+    expect((await repo.listarSessoesConcluidas())[0]).toMatchObject({ situacao: 'FALHOU', motivo: RECUSA_SEM_SERIES });
+  });
+
+  it('recusado de novo por outro motivo: não volta na abertura seguinte', async () => {
+    const repo = criarAparelho()('u1');
+    await repo.registrar(serie('a'));
+    await servidor(repo, () => RECUSA_DE_PASTA_CONCLUIDA).sync.sincronizar();
+    expect(await repo.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(1);
+    await servidor(repo, () => OUTRO).sync.sincronizar();
+    expect(await repo.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(0);
+    expect((await repo.listar())[0]).toMatchObject({ situacao: 'FALHOU', motivo: OUTRO });
+  });
 });

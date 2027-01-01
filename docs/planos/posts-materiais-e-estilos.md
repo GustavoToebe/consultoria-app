@@ -26,7 +26,7 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
   - [x] 6a. Papel de parede parado, pelo motor dos posts (sem migration, sem biblioteca nova) — commit: —
   - [x] 6b. Medição do ffmpeg, sem código de vídeo (números em "Parte 6") — aguarda a decisão do Gustavo
   - [ ] 6c. Vídeo e papel de parede animado (dependem da decisão sobre o ffmpeg e das bases)
-- [x] 7. "Em alta" e "Trazer um link ou print" (V637, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
+- [x] 7. "Em alta" e "Trazer um link ou print" (V623, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
 - [x] 8. O Over aprende com os posts do treinador — commit/run: —
   - [x] 8a. Servidor, contrato e regra pura (branch `posts-parte-8`, detalhes em "Parte 8") — commit/run: —
   - [x] 8b. Tela (`treinador/posts/FolhaEnsinarPosts`; e2e `posts-ensinar.spec.ts`) — commit/run: —

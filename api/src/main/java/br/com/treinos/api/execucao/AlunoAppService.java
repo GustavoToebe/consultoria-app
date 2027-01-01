@@ -20,7 +20,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.PlanosDaPasta;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.TreinoAtual;
 import br.com.treinos.api.pastas.PastaPlano;
 import br.com.treinos.api.pastas.PastaRepository;
-import br.com.treinos.api.pastas.TravaDaPastaConcluida;
+import br.com.treinos.api.pastas.PlanoAnterior;
 import br.com.treinos.api.planos.PlanoBase;
 import br.com.treinos.api.planos.PlanoServiceBase.VersaoAtiva;
 import br.com.treinos.api.planos.VersaoBase;
@@ -71,15 +71,15 @@ public class AlunoAppService {
     private final RecordesService recordes;
     private final SeriesAnterioresService anteriores;
     private final RetornoProperties retorno;
-    private final TravaDaPastaConcluida trava;
+    private final PlanoAnterior planoAnterior;
     private final ExercicioRepository biblioteca;
 
     public AlunoAppService(AlunoRepository alunos, PlanoTreinoService treinos, PlanoDietaService dietas,
                            PlanoMobilidadeService mobilidades, HistoricoService historico, MarcaService marcas, PastaRepository pastas,
                            AtualizacaoService atualizacoes, RecordesService recordes, SeriesAnterioresService anteriores,
-                           RetornoProperties retorno, TravaDaPastaConcluida trava, ExercicioRepository biblioteca) {
+                           RetornoProperties retorno, PlanoAnterior planoAnterior, ExercicioRepository biblioteca) {
         this.biblioteca = biblioteca;
-        this.trava = trava;
+        this.planoAnterior = planoAnterior;
         this.recordes = recordes;
         this.anteriores = anteriores;
         this.retorno = retorno;
@@ -93,11 +93,15 @@ public class AlunoAppService {
         this.atualizacoes = atualizacoes;
     }
 
+    /**
+     * O pacote do aluno. {@code comPerfil}: o app diz que conhece o perfil de resistência; sem isso o treino vai sem ele, porque o
+     * app publicado antes recusa o pacote inteiro com uma chave nova no exercício ou na série.
+     */
     @Transactional(readOnly = true)
-    public PainelAluno painel(UsuarioAutenticado eu) {
+    public PainelAluno painel(UsuarioAutenticado eu, boolean comPerfil) {
         UUID alunoId = alunoDaSessao(eu);
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
-        TreinoAtual treino = treinos.versaoAtiva(alunoId).map(AlunoAppService::treinoDe).orElse(null);
+        TreinoAtual treino = treinos.versaoAtiva(alunoId).map(a -> treinoDe(a, comPerfil)).orElse(null);
         // Última carga, recordes e anteriores leem o índice das versões executadas: o mesmo mapa vai a todos, cada versão é lida uma vez.
         Map<UUID, IndiceVersao> indicesLidos = new HashMap<>();
         HistoricoService.UltimasCargas cargas = treino == null ? new HistoricoService.UltimasCargas(Map.of(), Map.of())
@@ -137,7 +141,7 @@ public class AlunoAppService {
 
     /**
      * Versão publicada da mobilidade vigente do aluno; sem plano publicado, 404 (o app não mostra a aba). Leva a conclusão da
-     * pasta dela e se ela é a atual, para o app travar a marcação sem internet ({@link TravaDaPastaConcluida}).
+     * pasta dela e se ela é a atual, para o app não oferecer a marcação do plano anterior ({@link PlanoAnterior}).
      */
     @Transactional(readOnly = true)
     public MobilidadeAtual mobilidade(UsuarioAutenticado eu) {
@@ -153,9 +157,9 @@ public class AlunoAppService {
         return pastaId == null ? null : pastas.findById(pastaId).map(PastaPlano::getConcluidaEm).orElse(null);
     }
 
-    /** A pasta do plano é a atual do aluno ({@link TravaDaPastaConcluida#pastaAtual}); plano sem pasta conta como atual. */
+    /** A pasta do plano é a atual do aluno ({@link PlanoAnterior#pastaAtual}); plano sem pasta conta como atual. */
     private boolean ehPastaAtual(UUID alunoId, UUID pastaId) {
-        return pastaId == null || pastaId.equals(trava.pastaAtual(alunoId));
+        return pastaId == null || pastaId.equals(planoAnterior.pastaAtual(alunoId));
     }
 
     /**
@@ -168,7 +172,7 @@ public class AlunoAppService {
         Set<UUID> comTreino = pastasDe(treinos.publicadosEmPastas(alunoId));
         Set<UUID> comDieta = pastasDe(dietas.publicadosEmPastas(alunoId));
         Set<UUID> comMobilidade = pastasDe(mobilidades.publicadosEmPastas(alunoId));
-        UUID atual = trava.pastaAtual(alunoId);
+        UUID atual = planoAnterior.pastaAtual(alunoId);
         return pastas.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream()
                 .filter(p -> !p.isArquivado() && (comTreino.contains(p.getId()) || comDieta.contains(p.getId())
                         || comMobilidade.contains(p.getId())))
@@ -186,7 +190,7 @@ public class AlunoAppService {
         PastaPlano pasta = pastas.findById(pastaId)
                 .filter(p -> !p.isArquivado() && alunoId.equals(p.getAlunoId()))
                 .orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."));
-        TreinoAtual treino = treinos.versaoLiberadaDaPasta(alunoId, pasta.getId()).map(AlunoAppService::treinoDe).orElse(null);
+        TreinoAtual treino = treinos.versaoLiberadaDaPasta(alunoId, pasta.getId()).map(a -> treinoDe(a, true)).orElse(null);
         VersaoDetalhe<br.com.treinos.api.dieta.ConteudoDieta> dieta =
                 dietas.versaoLiberadaDaPasta(alunoId, pasta.getId()).map(AlunoAppService::versaoDe).orElse(null);
         VersaoDetalhe<ConteudoMobilidade> mobilidade =
@@ -197,12 +201,13 @@ public class AlunoAppService {
         return new PlanosDaPasta(pasta.getId(), treino, dieta, mobilidade);
     }
 
-    private static TreinoAtual treinoDe(VersaoAtiva<? extends PlanoBase, ? extends VersaoBase, ConteudoTreino> a) {
+    private static TreinoAtual treinoDe(VersaoAtiva<? extends PlanoBase, ? extends VersaoBase, ConteudoTreino> a, boolean comPerfil) {
         return new TreinoAtual(a.plano().getId(), a.versao().getId(), a.versao().getNumero(), a.versao().getTitulo(),
-                a.versao().getInicio(), a.versao().getFim(), a.versao().getPublicadoEm(), paraOAluno(a.conteudo()));
+                a.versao().getInicio(), a.versao().getFim(), a.versao().getPublicadoEm(), paraOAluno(a.conteudo(), comPerfil));
     }
 
-    private static ConteudoTreino paraOAluno(ConteudoTreino c) {
+    static ConteudoTreino paraOAluno(ConteudoTreino inteiro, boolean comPerfil) {
+        ConteudoTreino c = comPerfil ? inteiro : inteiro.semPerfilDeResistencia();
         ConteudoTreino.Metodologia m = c.metodologia();
         if (COR_DO_TIPO_NO_ALUNO || m == null || m.configuracao() == null) return c;
         return new ConteudoTreino(c.objetivo(), c.orientacoes(), c.sessoes(),

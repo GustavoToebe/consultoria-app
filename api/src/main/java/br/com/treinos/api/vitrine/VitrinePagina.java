@@ -17,7 +17,7 @@ import java.util.UUID;
 
 /**
  * Página pública da loja da consultoria (V077, {@code vitrine_configuracao}): o código do link e se a página está ligada. O código
- * nunca vai a log, auditoria nem {@code toString}. A mesma linha guarda a página da consultoria (V631), com a sua própria chave
+ * nunca vai a log, auditoria nem {@code toString}. A mesma linha guarda a página da consultoria (V617), com a sua própria chave
  * de publicação: ligar a loja não publica a consultoria. O código é um só (trocar o link troca os dois).
  */
 @Entity

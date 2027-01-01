@@ -31,6 +31,7 @@ jest.mock('../api/cliente', () => ({
   definirSessaoSemRenovacao: jest.fn(),
   definirUsuarioDaSessao: jest.fn(),
   ErroApi: class ErroApi extends Error { semConexao = false; },
+  fimDefinitivoDaSessao: jest.fn(() => null),
   guardarSessao: jest.fn(async () => undefined),
   limparSessaoLocal: jest.fn(async () => undefined),
   recusadaPorTrocaDeUsuario: jest.fn(() => false),

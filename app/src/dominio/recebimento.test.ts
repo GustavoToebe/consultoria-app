@@ -156,6 +156,8 @@ describe('salvarEmSequencia', () => {
 describe('avisoDosLinksDeInteressados', () => {
   it('sem link em aberto não avisa; com eles, diz quantos e o que acontece com o pagamento', () => {
     expect(avisoDosLinksDeInteressados(0, true)).toBeNull();
+    // Trava "só os próprios alunos": o total não vem, o aviso continua sem número.
+    expect(avisoDosLinksDeInteressados(null, true)).toBe('Se houver links de pagamento de interessados em aberto, eles são cancelados no app, mas continuam pagáveis na InfinitePay. Se alguém pagar, o app não fica sabendo: avise as pessoas e confira na InfinitePay.');
     expect(avisoDosLinksDeInteressados(1, true)).toBe('Há 1 link de pagamento de interessado em aberto. Ele é cancelado no app, mas continua pagável na InfinitePay. Se alguém pagar, o app não fica sabendo: avise as pessoas e confira na InfinitePay.');
     expect(avisoDosLinksDeInteressados(3, false)).toBe('Há 3 links de pagamento de interessados em aberto. Eles são cancelados no app, mas continuam pagáveis na InfinitePay. Se alguém pagar, o valor vai para Pagamentos para conferir: avise as pessoas.');
   });

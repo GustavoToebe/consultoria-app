@@ -102,7 +102,7 @@ export function MetaDaSerie({ texto, complemento }: { texto: string; complemento
     <View style={[estilos.meta, { backgroundColor: cores.superficie3, borderLeftColor: cores.bordaCampo }]} accessible accessibilityLabel={`Meta: ${texto}${complemento ? `. ${complemento}` : ''}`}>
       <Texto variante="secao">Meta</Texto>
       <Texto numerico variante="bloco" cor={cores.texto}>{texto}</Texto>
-      {complemento ? <Texto numerico variante="pequeno">{complemento}</Texto> : null}
+      {complemento ? <Texto numerico>{complemento}</Texto> : null}
     </View>
   );
 }
@@ -122,7 +122,7 @@ export function MetaAoLado({ repeticoes, resto, descanso, numero }: { repeticoes
       accessibilityLabel={`Meta da série ${numero}: ${repeticoes}${complemento ? `. ${complemento}` : ''}`}>
       <Texto variante="secao">Meta</Texto>
       <Texto numerico style={estilos.repsDaMeta} cor={cores.texto}>{repeticoes}</Texto>
-      {complemento ? <Texto numerico variante="pequeno">{complemento}</Texto> : null}
+      {complemento ? <Texto numerico>{complemento}</Texto> : null}
     </View>
   );
 }
@@ -133,12 +133,11 @@ export function MetaAoLado({ repeticoes, resto, descanso, numero }: { repeticoes
  * série 3" na etapa (Frente G, D17: mesma dica, ao lado do campo de peso da etapa).
  */
 export function DicaDoCampo({ dica, origem, numero, de }: { dica: string; origem: string | null; numero: number; de?: string }) {
-  const { cores } = useTema();
   const { destaque, resto } = partesDaDica(dica);
   return (
     <View style={estilos.dica} accessible accessibilityLabel={`Dica ${de ? `d${de}` : `da série ${numero}`}: ${dica}${origem ? `. ${origem}` : ''}`}>
       <Texto numerico variante="suave">
-        {destaque ? <Texto numerico variante="suave" style={estilos.textoDaDica} cor={cores.texto}>{destaque}</Texto> : null}
+        {destaque ? <Texto numerico style={estilos.textoDaDica}>{destaque}</Texto> : null}
         {destaque && resto ? ' · ' : null}
         {resto}
       </Texto>

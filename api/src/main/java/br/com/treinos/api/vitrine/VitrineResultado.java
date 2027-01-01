@@ -15,7 +15,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Um antes e depois na página da consultoria (V634): a imagem já desenhada, só de aluno que autorizou. Sem medida e sem data à mostra; os bytes
+ * Um antes e depois na página da consultoria (V620): a imagem já desenhada, só de aluno que autorizou. Sem medida e sem data à mostra; os bytes
  * nunca vão a log nem a {@code toString}. Some de vez quando o aluno tira a autorização ou uma das fotos de origem é excluída.
  */
 @Entity

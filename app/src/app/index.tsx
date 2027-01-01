@@ -2,6 +2,7 @@ import { Redirect, type Href } from 'expo-router';
 
 import { ehPainelEmbutidoSplitView } from '../desktop/barraJanelaDesktop';
 import { ehDesktop } from '../plataforma/ambiente';
+import { VisitanteNaRaiz } from '../roteador/VisitanteNaRaiz';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Carregando } from '../ui/Estados';
 import { Tela } from '../ui/Tela';
@@ -21,7 +22,7 @@ function obterRotaPainelEmbutido(): string | null {
   return null;
 }
 
-/** Sem sessão → Entrar; treinador → /treinador; aluno → /aluno. O papel vem do login. */
+/** Sem sessão → a apresentação ou Entrar (`VisitanteNaRaiz`); treinador → /treinador; aluno → /aluno. O papel vem do login. */
 export default function Inicio() {
   const { situacao, usuario } = useSessao();
   if (situacao === 'carregando') {
@@ -32,7 +33,7 @@ export default function Inicio() {
     );
   }
   if (situacao === 'anonimo' || !usuario) {
-    return <Redirect href={ehDesktop() ? '/treinador/entrar' : '/entrar'} />;
+    return ehDesktop() ? <Redirect href="/treinador/entrar" /> : <VisitanteNaRaiz />;
   }
   if (ehDesktop() && usuario.papel === 'ALUNO') {
     return <Redirect href="/aluno" />;

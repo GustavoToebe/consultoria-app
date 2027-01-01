@@ -109,7 +109,7 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.agenda.ReservaDtos.ReservaExportada> reservas,
                              /** Registros de cardio, inclusive os removidos: com {@code REGISTRO_LER}; batimento, calorias e esforço só com {@code ALUNO_SENSIVEL_LER}. */
                              Secao<br.com.treinos.api.cardio.CardioDtos.DoTreinador> cardios,
-                             /** Avaliação e "sim" das fotos para a página da consultoria (V632 a V634), com {@code VITRINE_LER}. */
+                             /** Avaliação e "sim" das fotos para a página da consultoria (V618 a V620), com {@code VITRINE_LER}. */
                              br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.VitrineExportada paginaDaConsultoria) { }
 
     /**

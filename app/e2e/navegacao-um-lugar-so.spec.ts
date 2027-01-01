@@ -82,7 +82,7 @@ test('1280: a lupa acha o que mudou de lugar e diz o caminho novo', async ({ pag
   await expect(menu(page).getByRole('link').first()).toBeVisible();
   await page.keyboard.press('Control+k');
   const folha = page.getByRole('dialog', { name: 'Buscar' });
-  const campo = folha.getByRole('searchbox', { name: 'Buscar tela ou ação' });
+  const campo = folha.getByRole('searchbox', { name: 'Buscar aluno, tela ou ação' });
   // Tela é link; ação é botão.
   for (const [busca, papel, nome] of [
     ['anamnese', 'button', 'Anamneses, Ação · Planejamento › Formulários'],

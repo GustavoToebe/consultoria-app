@@ -89,10 +89,12 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
      * Listas e números da consultoria inteira sem recorte por responsável (nomes, contagens ou planilha de todos): com a trava, 403.
      * Importar fica de fora porque a planilha casa e sobrescreve aluno existente de qualquer responsável; o pedido da pesquisa de
      * satisfação (envio e prévia) convida e conta os alunos da consultoria inteira, e a configuração dela vale para todos (ler segue
-     * aberto). Entrada com o método na frente ({@code "PUT /..."}) nega só esse método.
+     * aberto); os indicadores somam aceites e propostas de todos (as Movimentações do caixa se fecham nos controllers). Entrada com o
+     * método na frente ({@code "PUT /..."}) nega só esse método.
      */
     static final List<String> NEGADAS = List.of("/numeros", "/financeiro/numeros", "/financeiro/alunos-em-atraso",
-            "/financeiro/conferencias", "/financeiro/exportacao", "/importacoes", "/auditoria", "/satisfacao/pedir",
+            "/financeiro/conferencias", "/financeiro/exportacao", "/inscricoes/indicadores",
+            "/importacoes", "/auditoria", "/satisfacao/pedir",
             "PUT /satisfacao/configuracao", "PUT /avaliacao-configuracao");
 
     private final AlunosDoEscopo escopo;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { aplicarModelo } from '../../api/rotas';
 import type { Receita } from '../../api/tipos';
 import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
-import { descricaoDoModelo, resumoDoDestino } from '../../dominio/modelos';
+import { descricaoDoModelo, resumoDoDestino, tiposDoModelo } from '../../dominio/modelos';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoData } from '../../ui/Campos';
@@ -17,7 +17,7 @@ import { EscolhaDeAlunoEPasta, useEscolhaDeAlunoEPasta } from '../EscolhaDeAluno
 export function AplicarAoAluno({ modelo, alunoInicial, aoFechar, aoAplicar }: {
   modelo: Receita; alunoInicial?: string; aoFechar: () => void; aoAplicar: (alunoId: string, nomeDoAluno: string | null) => void;
 }) {
-  const escolha = useEscolhaDeAlunoEPasta({ alunoInicial });
+  const escolha = useEscolhaDeAlunoEPasta({ alunoInicial, tipos: tiposDoModelo(modelo) });
   const { alunoId, destino } = escolha;
   const [titulo, setTitulo] = useState(modelo.nome);
   const [inicio, setInicio] = useState('');
@@ -37,7 +37,7 @@ export function AplicarAoAluno({ modelo, alunoInicial, aoFechar, aoAplicar }: {
       if (avisarDoPlano(e)) aoFechar(); else setErro(e);
     }
   };
-  const motivo = escolha.motivo ?? (!titulo.trim() ? 'Informe o título.' : ini === undefined || fi === undefined ? 'Confira as datas.' : !!ini && !!fi && ini > fi ? 'O fim precisa ser depois do início.' : undefined);
+  const motivo = escolha.motivo ?? (!titulo.trim() ? 'Informe o título.' : !destino && (ini === undefined || fi === undefined) ? 'Confira as datas.' : !destino && !!ini && !!fi && ini > fi ? 'O fim precisa ser depois do início.' : undefined);
   return <Folha visivel titulo={`Aplicar: ${modelo.nome}`} aoFechar={aoFechar} rodape={<Botao rotulo="Criar cópia para o aluno" aoTocar={() => void salvar()} carregando={salvando} desabilitado={!!motivo} motivo={motivo} />}>
     <Texto variante="suave">Cria rascunhos independentes. Revise e publique os planos na ficha do aluno.</Texto>
     <Texto variante="pequeno">{`Descrição do modelo: ${descricaoDoModelo(modelo)} (não vai para o plano do aluno).`}</Texto>

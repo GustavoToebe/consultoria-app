@@ -1,9 +1,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import type { EmblemaDoCartao } from '../dominio/conquistasDoCartao';
+import { conteudoDoCartao } from '../dominio/conteudoDoCartao';
 import { fundosDisponiveis, numerosDoCartao, type ExercicioDaLista, type FundoDoCartao, type Proporcao } from '../dominio/cartaoDoTreino';
 import { LAYOUTS_DO_CARTAO, ultimosSeteDias, type LayoutDoCartao } from '../dominio/layoutsDoCartao';
 import { CartaoDoTreino, inicioDosTextosNaFoto, rotuloDoCartao, type DadosDoCartao } from './CartaoDoTreino';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('uniwind', () => ({ Uniwind: { setTheme: jest.fn(), updateCSSVariables: jest.fn() } }));
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 type No = import('react-test-renderer').ReactTestRendererJSON;
@@ -28,6 +32,7 @@ const BASE: DadosDoCartao = {
 };
 const ALTURA: Record<Proporcao, number> = { '9:16': 640, '4:5': 450 };
 const PROPORCOES = ['9:16', '4:5'] as const;
+const OS_QUATRO = LAYOUTS_DO_CARTAO.filter((l) => l.id !== 'conquistas' && l.id !== 'elo');
 
 interface Escrito { texto: string; x: number; y: number; tamanho: number }
 
@@ -50,7 +55,7 @@ const textos = (...a: Parameters<typeof escritos>) => escritos(...a).map((e) => 
 
 describe('cartão do treino: os quatro layouts', () => {
   it('em cada fundo e formato: consultoria em cima, "Overtraining" embaixo, nada fora da margem nem "—", "0" ou "…"', () => {
-    for (const { id } of LAYOUTS_DO_CARTAO) {
+    for (const { id } of OS_QUATRO) {
       for (const proporcao of PROPORCOES) {
         for (const fundo of fundosDisponiveis(true)) {
           const es = escritos(BASE, id, fundo, proporcao);
@@ -88,7 +93,7 @@ describe('cartão do treino: os quatro layouts', () => {
         formas: nos.filter((n) => (n.type === 'RNSVGCircle' || n.type === 'RNSVGPath') && n.props.stroke).length,
       };
     };
-    for (const { id } of LAYOUTS_DO_CARTAO) {
+    for (const { id } of OS_QUATRO) {
       const t = contornados(id, 'transparente');
       const escuro = contornados(id, 'escuro');
       expect(t.cheio).toBe(false);
@@ -101,7 +106,7 @@ describe('cartão do treino: os quatro layouts', () => {
 
   it('sem duração, volume nem séries: nenhum número no desenho nem no leitor de tela; sem "Overtraining" quando desligado', () => {
     const d = { ...BASE, numeros: [], resumo: 'Costas · 21/12', resumoComVolume: 'Costas · 21/12', via: false };
-    for (const { id } of LAYOUTS_DO_CARTAO) {
+    for (const { id } of OS_QUATRO) {
       const ts = textos(d, id, 'marca', '9:16');
       for (const x of ['Duração', 'Volume', 'Séries', '—', 'Overtraining']) expect(ts).not.toContain(x);
     }
@@ -124,7 +129,7 @@ describe('cartão do treino: os quatro layouts', () => {
       ...BASE, titulo: '128 treinos concluídos', nomeDaConsultoria: 'Consultoria Esportiva de Nome Bem Comprido',
       exercicios: [{ nome: longo, tipos: TIPOS }], melhores: [{ nome: longo, recorde: true, serie: '122,5 kg × 12', aMais: '+2,5' }],
     };
-    for (const { id } of LAYOUTS_DO_CARTAO) {
+    for (const { id } of OS_QUATRO) {
       const tudo = textos(d, id, 'foto', '4:5').join(' ');
       expect(tudo).toContain('128 treinos concluídos');
       expect(tudo).toContain('CONSULTORIA ESPORTIVA DE NOME BEM COMPRIDO');
@@ -189,11 +194,50 @@ it('Semana: os 7 dias até hoje, com e sem sequência', () => {
 });
 
 it('"Ajustar foto" sabe onde os textos começam em cada layout', () => {
-  for (const { id } of LAYOUTS_DO_CARTAO) {
+  for (const { id } of OS_QUATRO) {
     for (const proporcao of PROPORCOES) {
       const inicio = inicioDosTextosNaFoto(BASE, id, proporcao);
       expect(inicio).toBeGreaterThan(0.5);
       expect(inicio).toBeLessThan(0.85);
     }
   }
+});
+
+describe('Conquistas e Elo no Padrão', () => {
+  const emblema = (titulo: string): EmblemaDoCartao => ({ tipo: titulo, titulo, familia: 'RECORDE', grau: 4, raridade: 'EPICO', descricao: 'Recorde de carga em 50 dias.' });
+  const com = (layout: 'conquistas' | 'elo', nomes: string[], mostrar = true): DadosDoCartao => ({
+    ...BASE,
+    conteudo: conteudoDoCartao({
+      nomeDaConsultoria: BASE.nomeDaConsultoria, via: true, data: HOJE, treino: { ...BASE, nome: 'Costas' }, emblemas: nomes.map(emblema),
+      elo: { patente: { codigo: 'OURO', divisao: 2 } as never, nome: 'Ouro II', xp: '+55 XP hoje' },
+    }, layout, mostrar),
+  });
+
+  it('em cada fundo e formato: nada fora da margem nem em cima do vizinho, consultoria em cima e "Overtraining" embaixo', () => {
+    for (const d of [com('conquistas', ['Sem teto']), com('conquistas', ['Sem teto', 'Três semanas fortes', 'Casa cheia', 'Primeiro treino', 'Volta'])]) {
+      for (const proporcao of PROPORCOES) {
+        for (const fundo of fundosDisponiveis(true)) {
+          const es = escritos(d, 'conquistas', fundo, proporcao).filter((e) => !/^[IVX]+$/.test(e.texto));
+          expect(es.find((e) => e.texto === 'EQUIPE TESTE')!.y).toBeLessThan(60);
+          expect(es.find((e) => e.texto === 'Overtraining')!.y).toBeGreaterThan(ALTURA[proporcao] - 40);
+          for (const e of es) {
+            expect(e.y - e.tamanho).toBeGreaterThanOrEqual(20);
+            expect(e.y).toBeLessThanOrEqual(ALTURA[proporcao] - 24);
+            expect(e.texto).not.toMatch(/…/);
+          }
+        }
+      }
+    }
+  });
+
+  it('um emblema: raridade, título e descrição dele; vários: os nomes e "+ N"; desligado, sem desenho', () => {
+    expect(textos(com('conquistas', ['Sem teto']), 'conquistas', 'marca', '9:16')).toEqual(expect.arrayContaining(['IV', 'EMBLEMA · ÉPICO', 'Sem teto', 'Recorde de carga em 50 dias', '4º treino · Ouro II']));
+    expect(textos(com('conquistas', ['A', 'B', 'C', 'D', 'E']), 'conquistas', 'marca', '9:16')).toEqual(expect.arrayContaining(['5 conquistas', 'A', 'B', 'C', '+ 2']));
+    expect(textos(com('conquistas', ['Sem teto'], false), 'conquistas', 'marca', '9:16')).not.toContain('IV');
+  });
+
+  it('elo: o nome e o XP do dia', () => {
+    expect(textos(com('elo', []), 'elo', 'escuro', '9:16')).toEqual(expect.arrayContaining(['ELO ATUAL', 'Ouro II', '+55 XP hoje', '4º treino · 21/12']));
+    expect(rotuloDoCartao(com('elo', []), 'elo', 'escuro', '9:16')).toBe('Cartão do treino, layout Elo, fundo Escuro, Stories 9:16: Ouro II. +55 XP hoje. Desenho do elo. 4º treino · 21/12. Equipe Teste.');
+  });
 });

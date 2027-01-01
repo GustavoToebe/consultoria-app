@@ -434,6 +434,16 @@ public class LimiteTentativas {
         }
     }
 
+    /** CSV do resultado do financeiro: 30 por usuário por hora. */
+    public void exportacaoDoResultado(java.util.UUID usuarioId) {
+        porUsuario("financeiro-resultado", usuarioId, 30);
+    }
+
+    /** CSV do extrato (até 5.000 linhas): 30 por usuário por hora. */
+    public void exportacaoDoExtrato(java.util.UUID usuarioId) {
+        porUsuario("financeiro-extrato", usuarioId, 30);
+    }
+
     /** Baixar as imagens de um post: 60 por usuário por hora (cada uma desenha até 30 imagens). */
     public void exportacaoDePost(java.util.UUID usuarioId) {
         long agora = clock.millis();
@@ -529,6 +539,13 @@ public class LimiteTentativas {
     public boolean capaDaComunidadeCabe(java.util.UUID consultoriaId, int limite) {
         long agora = clock.millis();
         var estado = contador.tentar(chave("capa-comunidade", consultoriaId.toString()), agora, 86_400_000L);
+        return estado.tentativas() <= limite;
+    }
+
+    /** Vídeo do exercício: {@code limite} envios por consultoria em 24 h, nas mesmas regras de {@link #capaDaComunidadeCabe}. */
+    public boolean videoDeExercicioCabe(java.util.UUID consultoriaId, int limite) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("video-exercicio", consultoriaId.toString()), agora, 86_400_000L);
         return estado.tentativas() <= limite;
     }
 

@@ -31,7 +31,7 @@ public class ExtratoService {
     public static final int TAMANHO_PAGINA = 50;
     /** O valor de {@code conta} que pede o que ficou fora dos saldos. */
     private static final String SEM_CONTA = "SEM";
-    private static final LocalDate PRIMEIRO_DIA = LocalDate.of(1900, 1, 1);
+    static final LocalDate PRIMEIRO_DIA = LocalDate.of(1900, 1, 1);
 
     private final ExtratoConsulta consulta;
     private final ContaFinanceiraRepository contas;

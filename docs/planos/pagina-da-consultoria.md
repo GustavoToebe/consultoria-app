@@ -1,6 +1,6 @@
 # Página da consultoria, avaliações e antes e depois
 
-Situação: Em andamento (servidor, telas e textos aprovados prontos; textos das partes 7 e 8 dos Posts aprovados em 30/12; publicando) · Onde: branch publicar-textos-7-8 · Atualizado: 30/12/2026
+Situação: Em andamento (servidor, telas e textos aprovados prontos; textos das partes 7 e 8 dos Posts aprovados em 30/12; publicando) · Onde: branch publicar-textos-7-8 (PR #617) · Atualizado: 01/01/2027 (`main` junta; migrations renumeradas de V631 a V637 para V617 a V623, a V616 é de outra entrega)
 
 ## Objetivo
 A vitrine ganha a aba Consultorias ao lado de Profissionais. Cada consultoria pode publicar uma página com capa, nota dos alunos,
@@ -25,14 +25,14 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 | 8 | "A partir de" | Menor plano mensal à mostra na inscrição; não divide plano de outro período | agente, 29/12 |
 
 ## Passos
-- [x] 1. Servidor: migrations V631 a V635, rotas, exportação, anonimização e testes. Commit: —
+- [x] 1. Servidor: migrations V617 a V621, rotas, exportação, anonimização e testes. Commit: —
 - [x] 2. Telas públicas (lista com as duas abas e página da consultoria): `publico/profissionais`, `publico/consultorias`. Commit: —
 - [x] 3. Telas do aluno (avaliar e autorizar fotos): `/aluno/avaliacao`, pela Conta; a retirada também nas telas de acesso pausado e encerrado. Commit: —
 - [x] 4. Tela do treinador (o que aparece, ordem, capa, resultados): `/treinador/vitrine/pagina-da-consultoria`. Commit: —
   - Conferido em 29/12, sem commit: `e2e/pagina-da-consultoria.spec.ts` e os e2e vizinhos (262 testes), em 390 e 1280 px, claro e escuro, com captura. Claro areia, contraste alto e aparelho de verdade não foram vistos. Java: as três classes de `termos` (27 testes), `FerramentasDeAjudaTest` e `ValidadorDaRespostaTest`.
 - [x] 5. Textos de termos e privacidade: aprovados pelo Gustavo em 30/12, aplicados com `Termos.VERSAO` 2026-12-30, junto com os do YouTube e do Google. Commit: —
   - Os textos das partes 7 e 8 dos Posts ([posts-materiais-e-estilos.md](posts-materiais-e-estilos.md)), aprovados em 30/12, saem no mesmo aviso.
-- [x] 6. Servidor: regras das decisões 2, 10 e 11 (mínimo para avaliar, menor só anônimo, desativado não some e o link do e-mail), V636 e a página `/retirar-avaliacao`. Commit: —
+- [x] 6. Servidor: regras das decisões 2, 10 e 11 (mínimo para avaliar, menor só anônimo, desativado não some e o link do e-mail), V622 e a página `/retirar-avaliacao`. Commit: —
   - Depois do texto aprovado: fotos ficam com o acesso desativado, o link retira uma ou as duas (`/consulta` e confirmação), Turnstile e 5 pedidos por e-mail em 24 h, "Retirar minha avaliação ou fotos" na página e os 6 achados da revisão de segurança. Commit: —
 
 ## Contrato das rotas
@@ -108,5 +108,5 @@ As fotos para escolher vêm da linha do tempo que a comparação de fotos já us
 - A lista `/publico/lojas` e as rotas de `/publico/profissionais` não mudaram.
 
 ## O que ficou para trás
-- Aluno **inativo** (o login cai junto, sem marcar acesso desativado): texto e fotos saem da página, a nota continua na média e nenhum e-mail sai sozinho; ele pode pedir o link na página e reativar traz o conteúdo de volta. A decidir.
+- Aluno **inativo** (o login cai junto, sem marcar acesso desativado): texto e fotos saem da página, a nota continua na média; a inativação manda o link de retirada uma vez, ele pode pedir outro na página e reativar traz o conteúdo de volta. A decidir (a decisão 11 diz que ficam).
 - Prévia da página antes de publicar, como a do perfil profissional: não foi pedida; hoje a equipe confere em "Ver página" depois de publicar.

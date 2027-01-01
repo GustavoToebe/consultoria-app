@@ -13,7 +13,7 @@ import org.hibernate.annotations.TenantId;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Capa da página da consultoria (V635), uma por consultoria e opcional: sem ela a página usa a cor da marca. */
+/** Capa da página da consultoria (V621), uma por consultoria e opcional: sem ela a página usa a cor da marca. */
 @Entity
 @Table(name = "vitrine_capa")
 public class VitrineCapa {

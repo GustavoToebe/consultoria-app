@@ -18,8 +18,8 @@ public final class RegrasDeAtencaoDtos {
      */
     public record RegrasDeAtencao(long versao, int teto, List<PerguntaDisponivel> perguntas, List<Regra> regras) { }
 
-    /** {@code alunosComExcecao}: só a contagem (etapa 2; até lá, 0). */
-    public record Regra(UUID id, String tipo, String perguntaId, BigDecimal limite, boolean ativa, long alunosComExcecao) { }
+    /** {@code alunosComExcecao}: só a contagem; nula para quem só vê os próprios alunos. */
+    public record Regra(UUID id, String tipo, String perguntaId, BigDecimal limite, boolean ativa, Long alunosComExcecao) { }
 
     /**
      * Pergunta NOTA, SIM_NAO ou ITENS_DO_PLANO de algum questionário de atualização publicado e ativo. {@code escala} só na NOTA

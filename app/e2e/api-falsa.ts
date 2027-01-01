@@ -135,6 +135,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/comunidade/perfil/recordes': { corpo: { escolhidos: [], opcoes: [] } },
     'PUT /aluno/comunidade/perfil/recordes': { corpo: { escolhidos: [], opcoes: [] } },
     'GET /aluno/gamificacao/emblemas': { corpo: [] },
+    'GET /aluno/gamificacao/extrato': { corpo: { itens: [], temMais: false } },
     'GET /aluno/gamificacao/regras': { corpo: REGRAS_DO_ALUNO },
     // Ficha e Configurações do treinador: desligada nos testes que não conferem isso (o cartão da ficha some).
     'GET /alunos/{id}/gamificacao': { corpo: { resumo: { ...RESUMO_SEM_TREINO, ativa: false }, emblemas: [], temporadas: SEM_TEMPORADAS } },
@@ -229,6 +230,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
         versao: null,
       },
     },
+    // Vídeo próprio do exercício: envio desligado nos testes que não conferem isso (o `exercicio-video.spec.ts` troca).
+    'GET /exercicios/videos/uso': { corpo: { usadoBytes: 0, limiteBytes: 1_073_741_824, habilitado: false } },
     // Categorias da vitrine: nenhuma nos testes que não conferem isso (o `e2e/vitrine-categorias.spec.ts` troca).
     'GET /vitrine/categorias': { corpo: [] },
     // A Metodologia mostra a troca livre da consultoria (lê o `GET /consultoria`); o teste que grava usa `rotasDaConsultoria`.
@@ -293,7 +296,25 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     if (status === 204 || resposta === undefined) return route.fulfill({ status: status === 200 ? 204 : status });
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(resposta) });
   });
+  semRespostaSemRede(page);
   return { naoTratadas, pedidos, errosDaPagina };
+}
+
+/**
+ * `setOffline(true)` não cala os mocks de `page.route`, e para o app qualquer resposta da API é "a internet voltou"
+ * (`aoResponderApi`). Sem rede a API falsa cai junto, inclusive as rotas que o spec registrou por cima: o abort é a
+ * rota mais nova enquanto durar.
+ */
+function semRespostaSemRede(page: Page) {
+  const daApi = (url: URL) => /^\/(api|actuator)\//.test(url.pathname);
+  const cair = (route: Route) => route.abort('internetdisconnected');
+  const contexto = page.context();
+  const setOffline = contexto.setOffline.bind(contexto);
+  contexto.setOffline = async (semRede) => {
+    await page.unroute(daApi, cair);
+    if (semRede) await page.route(daApi, cair);
+    await setOffline(semRede);
+  };
 }
 
 /** Responde JSON a partir de uma função de pedido (atalho para `route.fulfill`). */

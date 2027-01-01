@@ -9,7 +9,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
 import br.com.treinos.api.mobilidade.MobilidadeRegistroDtos.RegistroMobilidade;
 import br.com.treinos.api.mobilidade.MobilidadeRegistroDtos.RegistroMobilidadeFeito;
-import br.com.treinos.api.pastas.TravaDaPastaConcluida;
+import br.com.treinos.api.pastas.PlanoAnterior;
 import br.com.treinos.api.receitas.ConteudoMobilidade;
 import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.Fuso;
@@ -39,9 +39,8 @@ import java.util.UUID;
  * chave não colide com um registro aceito. As demais recusas (data, id repetido, versão alheia) só saem na resposta, para
  * nunca sobrescrever um registro aceito. Leituras devolvem apenas o que foi aceito.</p>
  *
- * <p>Pasta concluída que já não é a atual: o item com data depois do dia-limite volta {@code RECUSADO} com
- * {@code codigo PASTA_CONCLUIDA} ({@link TravaDaPastaConcluida}) e não é gravado (reabrir a pasta solta a trava). A checagem
- * vem logo depois de "Mobilidade não encontrada": quem não é dono da versão nunca descobre a conclusão.</p>
+ * <p>Plano antigo que ainda estava no aparelho: o item é aceito na versão que o aluno via e sai marcado "feito no plano
+ * anterior" ({@link PlanoAnterior}).</p>
  */
 @Service
 public class MobilidadeRegistroService {
@@ -58,15 +57,15 @@ public class MobilidadeRegistroService {
     private final PlanoMobilidadeRepository planos;
     private final AlunoRepository alunos;
     private final JsonMapper json;
-    private final TravaDaPastaConcluida trava;
+    private final PlanoAnterior planoAnterior;
 
     private final ApplicationEventPublisher eventos;
 
     public MobilidadeRegistroService(MobilidadeRegistroUpsert upsert, MobilidadeRegistroRepository registros,
                                      PlanoMobilidadeVersaoRepository versoes, PlanoMobilidadeRepository planos,
-                                     AlunoRepository alunos, JsonMapper json, TravaDaPastaConcluida trava, ApplicationEventPublisher eventos) {
+                                     AlunoRepository alunos, JsonMapper json, PlanoAnterior planoAnterior, ApplicationEventPublisher eventos) {
         this.eventos = eventos;
-        this.trava = trava;
+        this.planoAnterior = planoAnterior;
         this.upsert = upsert;
         this.registros = registros;
         this.versoes = versoes;
@@ -85,27 +84,27 @@ public class MobilidadeRegistroService {
                 .map(RegistroMobilidade::planoVersaoId).filter(Objects::nonNull).distinct().toList());
         Map<UUID, MobilidadeRegistroUpsert.Chave> existentes = upsert.existentes(lote.stream()
                 .map(RegistroMobilidade::id).filter(Objects::nonNull).distinct().toList());
-        Map<UUID, LocalDate> travadas = trava.travadas(alunoId, indices.values().stream()
+        Map<UUID, LocalDate> limites = planoAnterior.limites(alunoId, indices.values().stream()
                 .filter(v -> alunoId.equals(v.alunoId())).map(IndiceVersao::pastaId).toList());
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Instant limiteFuturo = Instant.now().plus(Duration.ofDays(2));
         List<ResultadoRegistro> resultados = new ArrayList<>();
         for (RegistroMobilidade r : lote) {
-            String motivo = motivoParaRecusar(r, alunoId, indices, existentes, travadas, hoje, limiteFuturo);
+            String motivo = motivoParaRecusar(r, alunoId, indices, existentes, hoje, limiteFuturo);
             if (motivo != null) {
                 // Só o item inexistente na versão é guardado; é o único cuja chave nunca colide com um registro aceito.
                 if (motivo.equals(ITEM_FORA_DA_VERSAO) && podeGuardarRecusado(r, alunoId, existentes, hoje, limiteFuturo)) {
                     upsert.gravar(new MobilidadeRegistroUpsert.Linha(r.id(), consultoriaId, alunoId, r.planoVersaoId(),
-                            r.secaoUid(), r.itemUid(), r.data(), false, RECUSADO, motivo, r.alteradoNoAparelhoEm()));
+                            r.secaoUid(), r.itemUid(), r.data(), false, RECUSADO, motivo, r.alteradoNoAparelhoEm(), false));
                     existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
                 }
-                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo,
-                        TravaDaPastaConcluida.MOTIVO.equals(motivo) ? TravaDaPastaConcluida.CODIGO : null));
+                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo));
                 continue;
             }
             boolean gravou = upsert.gravar(new MobilidadeRegistroUpsert.Linha(r.id(), consultoriaId, alunoId,
                     r.planoVersaoId(), r.secaoUid(), r.itemUid(), r.data(), r.feito(), ACEITO, null,
-                    r.alteradoNoAparelhoEm()));
+                    r.alteradoNoAparelhoEm(),
+                    PlanoAnterior.marca(limites, indices.get(r.planoVersaoId()).pastaId(), r.data())));
             existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
         }
@@ -145,7 +144,7 @@ public class MobilidadeRegistroService {
     private List<RegistroMobilidadeFeito> carregar(UUID alunoId, LocalDate inicio, LocalDate fim) {
         return registros.findByAlunoIdAndSituacaoAndDataBetweenOrderByDataDescIdAsc(alunoId, ACEITO, inicio, fim).stream()
                 .map(r -> new RegistroMobilidadeFeito(r.getPlanoVersaoId(), r.getSecaoUid(), r.getItemUid(), r.getData(),
-                        r.isFeito()))
+                        r.isFeito(), r.isPlanoAnterior()))
                 .toList();
     }
 
@@ -186,7 +185,7 @@ public class MobilidadeRegistroService {
 
     private static String motivoParaRecusar(RegistroMobilidade r, UUID alunoId, Map<UUID, IndiceVersao> indices,
                                             Map<UUID, MobilidadeRegistroUpsert.Chave> existentes,
-                                            Map<UUID, LocalDate> travadas, LocalDate hoje, Instant limiteFuturo) {
+                                            LocalDate hoje, Instant limiteFuturo) {
         if (r.id() == null || r.planoVersaoId() == null || r.secaoUid() == null || r.itemUid() == null
                 || r.data() == null || r.feito() == null || r.alteradoNoAparelhoEm() == null) {
             return "Registro incompleto.";
@@ -194,9 +193,6 @@ public class MobilidadeRegistroService {
         IndiceVersao versao = indices.get(r.planoVersaoId());
         if (versao == null || !alunoId.equals(versao.alunoId())) {
             return "Mobilidade não encontrada para este aluno.";
-        }
-        if (TravaDaPastaConcluida.recusa(travadas, versao.pastaId(), r.data())) {
-            return TravaDaPastaConcluida.MOTIVO;
         }
         UUID secaoDoItem = versao.secaoDoItem().get(r.itemUid());
         if (secaoDoItem == null) {

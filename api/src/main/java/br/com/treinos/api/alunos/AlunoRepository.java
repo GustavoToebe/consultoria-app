@@ -131,7 +131,7 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
             + "and a.dataNascimento is not null and (:responsavelId is null or a.responsavelId = :responsavelId)")
     List<NascimentoSemAno> nascimentosSemAnoDoEscopo(UUID responsavelId);
 
-    /** Telefone dos alunos (o do usuário ou, sem acesso, o do cadastro), a mesma regra da ficha; só para o WhatsApp do "Sem registro". */
+    /** Telefone dos alunos (o do usuário ou, sem acesso, o do cadastro), a mesma regra da ficha; para o WhatsApp do "Sem registro", das automações e da lista de alunos. */
     @Query("select new br.com.treinos.api.alunos.TelefoneDoAluno(a.id, coalesce(u.telefone, a.telefoneSemAcesso)) from Aluno a "
             + "left join Usuario u on u.id = a.usuarioId where a.id in :alunoIds")
     List<TelefoneDoAluno> telefones(java.util.Collection<UUID> alunoIds);

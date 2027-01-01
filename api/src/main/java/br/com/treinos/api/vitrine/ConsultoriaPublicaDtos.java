@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Contratos da página pública da consultoria, da lista de consultorias e da avaliação do aluno (V631 a V635). O corpo não usa Bean
+ * Contratos da página pública da consultoria, da lista de consultorias e da avaliação do aluno (V617 a V621). O corpo não usa Bean
  * Validation (daria 400): a recusa é 422 com {@code fieldErrors}, sem repetir o valor. Nada público leva id de consultoria nem de aluno.
  */
 public final class ConsultoriaPublicaDtos {

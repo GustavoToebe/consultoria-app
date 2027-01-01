@@ -152,6 +152,8 @@ export interface Abertura {
   padrao?: ModoDoEditor;
   /** `SESSAO_TREINO` abre o "Dia de treino" (uma sessão só, sem a linha "Sessões"); sem ele, a semana. */
   tipo?: 'PLANO_TREINO' | 'SESSAO_TREINO';
+  /** Permissões a mais (ex.: `BIBLIOTECA_ALTERAR`). */
+  permissoes?: string[];
 }
 
 /** Abre o modelo de semana; `salvos()` devolve o conteúdo de cada PUT, na ordem. */
@@ -162,7 +164,7 @@ export async function abrirModelo(page: Page, a: Abertura) {
   let atual: Receita = { id: ID_MODELO, tipo: a.tipo ?? 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana fictícia', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo: a.conteudo };
   const salvos: ConteudoTreino[] = [];
   // A conta já tem o modo do aparelho: abrir não sobe nada.
-  const conta = comContaDoModo(page, await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER'] }),
+  const conta = comContaDoModo(page, await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER', ...(a.permissoes ?? [])] }),
     (a.preferencias?.modoDoEditor as ModoDoEditor | undefined) ?? null);
   const api = await simularApi(page, {
     ...conta,

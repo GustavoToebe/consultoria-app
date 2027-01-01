@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V631 a V635): nada se publica sozinho, o contato
+ * Página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V617 a V621): nada se publica sozinho, o contato
  * só sai depois do consentimento, a equipe escolhe sem escrever, a retirada vale na hora e uma consultoria não alcança a outra. A
  * lista é global e o banco é da suíte: cada afirmação filtra por uma cidade única. Só dados fictícios.
  */
@@ -353,7 +353,13 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         assertThat(pagina(codigo).get("notas").isNull()).isTrue();
         assertThat(api.get(PAGINA + "/avaliacoes", c.admin(), 200).get("avaliacoes")).isEmpty();
 
+        // Publicada e escolhida, o aluno apaga: sai da página na hora.
+        avaliar(c, 5, "Volta à página.", "NOME", true);
+        api.put(PAGINA + "/avaliacoes", c.admin(), escolha(c), 204);
+        assertThat(pagina(codigo).get("avaliacoes")).hasSize(1);
         api.delete(MINHA, c.login(), 204);
+        assertThat(pagina(codigo).get("notas").isNull()).isTrue();
+        assertThat(pagina(codigo).get("avaliacoes")).isEmpty();
         assertThat(api.get(MINHA, c.login(), 200).get("avaliacao").isNull()).isTrue();
         assertThat(contar("avaliacao_da_consultoria", c)).isZero();
         assertThat(contar("avaliacao_da_consultoria", outra)).isEqualTo(1);

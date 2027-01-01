@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 import { COM_FINANCEIRO, servidorDasNovidades } from './novidades-apoio';
 import { ALUNO_ID as ALUNO_DA_FICHA, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { vazaParaOLado } from './sem-faixa-vazia/medida';
@@ -256,7 +257,7 @@ for (const largura of [360, 390, 430, 1280]) {
       await page.keyboard.press('Escape');
       await expect(painel(page)).toHaveCount(0);
       // Fechar a folha volta a entrada dela no histórico (`history.go(-1)`, assíncrono): o `goto` seguinte no meio é cancelado (ERR_ABORTED).
-      await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+      await historicoAssentado(page);
     }
     expect(errosDaPagina).toEqual([]);
   });

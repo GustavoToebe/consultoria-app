@@ -25,7 +25,7 @@ function blocoSecao(s: SecaoMobilidade): string {
       const obs = i.observacao?.trim();
       return `<tr>
 <td><strong>${esc(i.nome.trim() || '—')}</strong></td>
-<td>${i.prescricao.trim() ? escLinhas(i.prescricao) : '—'}${obs ? `<div class="pequeno">${escLinhas(obs)}</div>` : ''}</td>
+<td>${i.prescricao.trim() ? escLinhas(i.prescricao) : '—'}${obs ? `<div class="recado">${escLinhas(obs)}</div>` : ''}</td>
 <td>${link(i.videoUrl, 'Vídeo')}</td>
 </tr>`;
     })
@@ -54,7 +54,7 @@ export function documentoMobilidade(d: DadosPdfMobilidade): Documento {
       emitidoEm: d.emitidoEm,
     }),
     ...secoesMontadas('mobilidade', valores, {
-      ORIENTACOES: c.orientacoes.trim() ? `<div class="suave">${escLinhas(c.orientacoes)}</div>` : '',
+      ORIENTACOES: c.orientacoes.trim() ? `<div>${escLinhas(c.orientacoes)}</div>` : '',
       SECOES: c.secoes.filter((s) => s.itens.length).map(blocoSecao).join('\n'),
     }).map((s) => s.html),
     (d.rodapePdf?.trim() ? `<div class="rodape">${esc(d.rodapePdf)}</div>` : '') + rodapeDaConsultoria(valores, d.emitidoEm, d.contato),

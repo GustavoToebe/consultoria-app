@@ -2,6 +2,7 @@ package br.com.treinos.api.biblioteca;
 
 import br.com.treinos.api.biblioteca.DemonstracaoDoAlunoService.Demonstracao;
 import br.com.treinos.api.biblioteca.TrocaLivreService.ExercicioParaTroca;
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.LinkDoVideoDoExercicio;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.http.ResponseEntity;
@@ -47,5 +48,11 @@ public class AlunoExercicioController {
     @GetMapping("/{id}/imagem")
     public ResponseEntity<byte[]> imagem(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
         return demonstracoes.imagem(AlunoAppService.alunoDaSessao(eu), id).resposta();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/{id}/video/link")
+    public LinkDoVideoDoExercicio video(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        return demonstracoes.video(AlunoAppService.alunoDaSessao(eu), id);
     }
 }

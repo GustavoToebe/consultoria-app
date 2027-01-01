@@ -203,28 +203,30 @@ for (const aba of ['cobrancas', 'planos'] as const) {
   });
 }
 
-test('Exportar CSV: explica a coluna historico_financeiro_parcial só com o campo true e o arquivo baixa sem alteração', async ({ page }) => {
-  const csv = 'aluno;valor\nFulano;10,00\n';
+test('Exportar em CSV: explica a coluna historico_financeiro_parcial só com o campo true e o arquivo baixa sem alteração', async ({ page }) => {
+  const csv = 'data;valor\r\n2026-10-02;10,00\r\n';
   const { pedidos, errosDaPagina } = await abrir(page, PARCIAL, {
-    extra: { 'GET /financeiro/exportacao': (_p, route) => route.fulfill({ status: 200, contentType: 'text/csv', body: csv }) },
+    extra: { 'GET /financeiro/exportacao/extrato': (_p, route) => route.fulfill({ status: 200, contentType: 'text/csv', body: csv }) },
   });
-  await page.getByRole('button', { name: 'Exportar CSV' }).click();
-  const folha = page.getByRole('dialog', { name: 'Exportar CSV' });
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+  const folha = page.getByRole('dialog', { name: 'Exportar' });
+  await folha.getByRole('radio', { name: 'CSV para planilha' }).click();
+  await folha.getByRole('button', { name: 'Resultado', exact: true }).click();
   await expect(folha.getByText(AVISO_EXPORTACAO_PARCIAL, { exact: true })).toBeVisible();
   await expect(folha.getByRole('alert')).toHaveCount(0);
-  expect(pedidos.some((p) => p.caminho === '/financeiro/exportacao')).toBe(false);
+  expect(pedidos.some((p) => p.caminho.startsWith('/financeiro/exportacao'))).toBe(false);
   await capturar(page, 'exportar-csv-explicacao');
-  const [baixado] = await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar CSV' }).click()]);
+  const [baixado] = await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar' }).click()]);
   const conteudo = (await (await import('node:fs/promises')).readFile((await baixado.path())!, 'utf8')).replace(/^﻿/, '');
   expect(conteudo).toBe(csv);
   expect(errosDaPagina).toEqual([]);
 });
 
 for (const [nome, painel] of [['false', { ...PAINEL_COM_DADOS, historicoFinanceiroParcial: false }], ['ausente', PAINEL_COM_DADOS]] as const) {
-  test(`Exportar CSV (${nome}): sem explicação`, async ({ page }) => {
+  test(`Exportar em CSV (${nome}): sem explicação`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, painel);
-    await page.getByRole('button', { name: 'Exportar CSV' }).click();
-    await expect(page.getByRole('dialog', { name: 'Exportar CSV' })).toBeVisible();
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Exportar' }).getByRole('radio', { name: 'CSV para planilha' }).click();
     await expect(page.getByText(/historico_financeiro_parcial/)).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
