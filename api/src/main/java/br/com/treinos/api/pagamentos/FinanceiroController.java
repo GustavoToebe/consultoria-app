@@ -105,7 +105,9 @@ public class FinanceiroController {
     @PreAuthorize(LancamentoController.LER + " and hasAuthority('PERM_ALUNO_LER')")
     @GetMapping("/financeiro/exportacao/extrato")
     public ResponseEntity<byte[]> exportarExtrato(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
-                                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+                                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+                                                  @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.exportacaoDoExtrato(eu.usuarioId());
         return anexo(exportacao.exportarExtrato(de, ate));
     }
 

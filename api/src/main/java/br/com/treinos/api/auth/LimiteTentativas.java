@@ -426,6 +426,11 @@ public class LimiteTentativas {
         porUsuario("financeiro-resultado", usuarioId, 30);
     }
 
+    /** CSV do extrato (até 5.000 linhas): 30 por usuário por hora. */
+    public void exportacaoDoExtrato(java.util.UUID usuarioId) {
+        porUsuario("financeiro-extrato", usuarioId, 30);
+    }
+
     /** Baixar as imagens de um post: 60 por usuário por hora (cada uma desenha até 30 imagens). */
     public void exportacaoDePost(java.util.UUID usuarioId) {
         long agora = clock.millis();

@@ -112,7 +112,9 @@ public class ExportacaoFinanceiraService {
             throw new BadRequestException("Período inválido.");
         }
         UUID consultoria = TenantContext.get();
-        var filtro = new ExtratoConsulta.Filtro(de, ate, null, false, null, null, null);
+        // Regime de caixa, como a tela: o mês corrente vai só até hoje.
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        var filtro = new ExtratoConsulta.Filtro(de, ate.isAfter(hoje) ? hoje : ate, null, false, null, null, null);
         if (extrato.totais(consultoria, filtro).quantidade() > LIMITE_DE_LINHAS) {
             throw grandeDemais("O período tem linhas demais para um arquivo só. Escolha um período menor.");
         }
