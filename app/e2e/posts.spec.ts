@@ -1215,3 +1215,11 @@ test('sem a permissão POST_ALTERAR a tela não abre', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Posts' })).toHaveCount(0);
   expect(api.pedidos.filter((p) => p.caminho.startsWith('/posts'))).toHaveLength(0);
 });
+
+test('a página Feedbacks digitada à mão lembra de pedir autorização ao aluno', async ({ page }) => {
+  await abrir(page, { largura: 390 });
+  await comecarEmBranco(page);
+  await expect(page.getByText('Peça autorização ao aluno')).toHaveCount(0);
+  await escolherTipo(page, 'Feedbacks');
+  await expect(page.getByText('Peça autorização ao aluno')).toBeVisible();
+});

@@ -56,6 +56,7 @@ export function AbaDaPagina({ documento, indice, problemas, numeros, envio, alte
       {numeros.length ? <Alerta tom="perigo" titulo={quantosNumeros(numeros.length)} texto={numeros.join('\n')} /> : null}
       {problemas.length ? <Alerta tom="atencao" titulo={`Confira a página ${indice + 1}`} texto={problemas.map(textoDoProblema).join('\n')} /> : null}
       <EscolhaSuspensa rotulo="Tipo da página" semBusca valor={tipo} opcoes={TIPOS_DE_PAGINA} aoMudar={(novo) => aoMudar({ tipo: novo })} />
+      {tipo === 'FEEDBACKS' ? <Alerta tom="atencao" titulo="Peça autorização ao aluno" texto="Antes de publicar o que um aluno escreveu, peça a ele. Tire nome, peso e medida." /> : null}
       <Campo rotulo={rotulos?.titulo ?? 'Título da página'} valor={pagina.titulo} aoMudar={(titulo) => aoMudar({ titulo })} maxLength={LIMITES_DO_POST.tituloDaPagina} linhas={2} />
       {campos.includes('texto') ? (
         <Campo rotulo={rotulos?.texto ?? 'Texto da página'} valor={pagina.texto} aoMudar={(texto) => aoMudar({ texto })} maxLength={LIMITES_DO_POST.textoDaPagina} linhas={rotulos ? 2 : 4}
