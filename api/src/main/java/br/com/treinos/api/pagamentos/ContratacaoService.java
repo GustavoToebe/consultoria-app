@@ -305,8 +305,8 @@ public class ContratacaoService {
                         + "de mudar a periodicidade.", "COBRANCA_COM_DESCONTO");
             }
             if (!presas.isEmpty()) {
-                throw new ConflictException("Há mensalidade já paga ou renegociada de um período à frente: não dá para mudar a "
-                        + "periodicidade sem sobrepor esse período.", "CONTRATACAO_COM_COBRANCA_ADIANTADA");
+                throw new ConflictException("Há mensalidade já paga ou renegociada de um período à frente: não dá para trocar o "
+                        + "plano sem sobrepor esse período.", "CONTRATACAO_COM_COBRANCA_ADIANTADA");
             }
         } else if (mudaGrade) {
             int antigo = c.getPeriodicidade().meses();

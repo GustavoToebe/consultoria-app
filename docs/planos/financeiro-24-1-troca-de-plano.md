@@ -22,7 +22,7 @@ geração mensal (buraco ou período em dobro ao mudar a periodicidade), a vigê
 | T7 | Periodicidade nova | Cada vaga da grade nova até a maior competência é cobrada (refeita, criada ou reaberta, se foi uma troca que a cancelou): o ramo só cancelava e deixava mês de graça ao trocar e voltar | Execução |
 | T8 | "Alterar" depois da troca | Só muda o valor das abertas que tinham o valor antigo da contratação; nas outras, só o vencimento | Revisão de dinheiro |
 | T9 | Cobrança anterior à âncora | Cobre até a âncora, não pela periodicidade nova | Revisão de dinheiro |
-| T10 | Mês (ou período) cancelado à mão na grade nova | Continua perdoado: a grade nova começa depois dele. Num plano anual cancelado à mão, é o ano inteiro | Revisão de dinheiro, **a confirmar** o caso anual |
+| T10 | Mês (ou período) cancelado à mão na grade nova | Sem cobrança a refazer, continua perdoado: a grade nova começa depois dele (num plano anual cancelado à mão, é o ano inteiro). Havendo cobrança a refazer, só a competência cancelada é pulada | Revisão de dinheiro, **a confirmar** o caso anual |
 | T11 | Estornada na data em que a grade nova começaria | A grade começa no dia seguinte (a data é única no banco; estornada não cobre período) | Revisão de dinheiro |
 
 ## Passos
