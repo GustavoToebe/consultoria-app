@@ -297,9 +297,9 @@ for (const largura of [390, 1280]) {
       await expect(cartao(page, 'Método de hipertrofia')).toBeVisible();
     });
 
-    test('Aparência do Over guarda o jeito de responder, e o voltar traz as fontes', async ({ page }) => {
+    test('Força e jeito do Over guarda o jeito de responder, e o voltar traz as fontes', async ({ page }) => {
       await abrirFontes(page, { largura, rotas: servidor().rotas });
-      await page.getByRole('button', { name: 'Aparência do Over' }).click();
+      await page.getByRole('button', { name: 'Força e jeito do Over' }).click();
       await expect(page).toHaveURL(/ver=aparencia/);
       await expect(page.getByRole('radio', { name: 'Direto' })).toBeChecked();
       await capturar(page, `fontes-aparencia-${largura}`);
@@ -308,7 +308,7 @@ for (const largura of [390, 1280]) {
       await page.getByTestId('configuracao-do-agente').getByRole('button', { name: 'Voltar', exact: true }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Sair sem salvar' }).click();
       await expect(cartao(page, 'Método de hipertrofia')).toBeVisible();
-      await page.getByRole('button', { name: 'Aparência do Over' }).click();
+      await page.getByRole('button', { name: 'Força e jeito do Over' }).click();
       await expect(page.getByRole('radio', { name: 'Direto' })).toBeChecked();
       await page.goBack();
       await expect(cartao(page, 'Método de hipertrofia')).toBeVisible();

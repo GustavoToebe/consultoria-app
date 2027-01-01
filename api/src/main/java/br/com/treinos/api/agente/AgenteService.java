@@ -203,7 +203,7 @@ public class AgenteService {
                     List<Citacao> citacoes = !visivel || m.getCitacoes() == null ? List.of()
                             : fontes.citacoes(List.of(json.readValue(m.getCitacoes(), Citavel[].class)));
                     return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), citacoes, m.getCriadoEm(),
-                            doMensagem.get(m.getId()), oculta);
+                            doMensagem.get(m.getId()), oculta, oculta || m.getCreditosConsumidos() == 0 ? null : m.getCreditosConsumidos());
                 }).toList());
     }
 
@@ -443,9 +443,15 @@ public class AgenteService {
         }
         var s = creditos.saldo();
         // nada foi alterado: o que houver a mudar está na proposta, à espera da pessoa
-        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, fontes.citacoes(ctx.citacoes()), proposta, respondida ? ctx.alunoSugerido() : null,
-                respondida ? ctx.combinado() : null,
+        return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, fontes.citacoes(ctx.citacoes()), proposta,
+                respondida ? naCarteira(ctx.alunosSugeridos()) : List.of(), respondida ? ctx.destino() : null, respondida ? ctx.combinado() : null,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
+    }
+
+    /** A carteira vale de novo na saída: o responsável pode ter mudado durante o turno. */
+    private List<AgenteDtos.AlunoSugerido> naCarteira(List<AgenteDtos.AlunoSugerido> sugeridos) {
+        Set<UUID> alcancados = escopo.alcancaveis(sugeridos.stream().map(AgenteDtos.AlunoSugerido::id).toList());
+        return sugeridos.stream().filter(a -> alcancados.contains(a.id())).toList();
     }
 
     private int tetoDaRodada(ModeloDoOver modelo) {

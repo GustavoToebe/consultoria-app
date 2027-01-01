@@ -22,6 +22,8 @@ interface Props {
   tipo?: Tipo;
   /** Ícone lucide; pintado com a cor do texto do botão. */
   Icone?: LucideIcon;
+  /** Depois do rótulo, com a mesma cor: a seta do botão que abre uma lista ou outra tela. */
+  IconeDepois?: LucideIcon;
   desabilitado?: boolean;
   /**
    * Por que o botão está desabilitado ("Preencha o nome", "Escolha um aluno"). Aparece como linha pequena abaixo do
@@ -61,7 +63,7 @@ interface Props {
  * no resto do app o principal continua o `primario` neutro.
  */
 export const Botao = forwardRef<View, Props>(function Botao(
-  { rotulo, rotuloAcessivel, aoTocar, tipo = 'primario', Icone, desabilitado, motivo, carregando, cheio, autoFocus, tamanho, style, testID }: Props,
+  { rotulo, rotuloAcessivel, aoTocar, tipo = 'primario', Icone, IconeDepois, desabilitado, motivo, carregando, cheio, autoFocus, tamanho, style, testID }: Props,
   ref
 ) {
   const { cores } = useTema();
@@ -107,6 +109,7 @@ export const Botao = forwardRef<View, Props>(function Botao(
     <View style={estilos.linha}>
       {carregando ? <ActivityIndicator size="small" color={texto} /> : Icone ? <Icone size={pequeno ? 16 : 18} color={texto} strokeWidth={2} /> : null}
       <Texto numberOfLines={2} style={[pequeno ? estilos.rotuloPequeno : estilos.rotulo, { color: texto }]}>{rotulo}</Texto>
+      {IconeDepois ? <IconeDepois size={16} color={texto} strokeWidth={2} /> : null}
     </View>
   );
   const botao = (

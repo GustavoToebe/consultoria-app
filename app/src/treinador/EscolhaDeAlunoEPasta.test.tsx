@@ -7,8 +7,8 @@ jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
 jest.mock('../api/rotas', () => ({ listarAlunos: jest.fn(() => Promise.resolve({ itens: [], total: 0 })), listarPastas: jest.fn(), listarPlanos: jest.fn() }));
 jest.mock('../sessao/SessaoProvider', () => ({ useSessao: () => ({ pode: () => true }) }));
 jest.mock('../ui/Botao', () => ({
-  Botao: ({ rotulo, aoTocar }: { rotulo: string; aoTocar: () => void }) =>
-    require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotulo, onPress: aoTocar }),
+  Botao: ({ rotulo, rotuloAcessivel, aoTocar }: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void }) =>
+    require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotuloAcessivel ?? rotulo, onPress: aoTocar }),
 }));
 jest.mock('../ui/Escolha', () => ({
   Escolha: ({ opcoes, valor, aoMudar }: { opcoes: { valor: string; rotulo: string }[]; valor: string | null; aoMudar: (v: string) => void }) =>
@@ -46,7 +46,11 @@ const marcada = (raiz: Raiz, rotulo: string) => opcao(raiz, rotulo).props.access
 const tocar = (raiz: Raiz, rotulo: string) => Renderer.act(async () => { (opcao(raiz, rotulo).props.onPress as () => void)(); });
 const temAviso = (raiz: Raiz) => JSON.stringify(raiz.toJSON()).includes(AVISO);
 
-test('a pasta sem o tipo vem marcada; trocar para a nova avisa e o botão volta para ela', async () => {
+let mockLargura = 1366;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: mockLargura, height: 900, scale: 1, fontScale: 1 }) }));
+
+test.each([[1366, 'Usar a pasta Plano 17'], [390, 'Usar esta pasta: Plano 17']])('%ipx: a pasta sem o tipo vem marcada; trocar para a nova avisa e o botão volta para ela', async (largura, botao) => {
+  mockLargura = largura;
   (listarPlanos as jest.Mock).mockResolvedValue([]);
   const raiz = await abrir();
   expect(listarPlanos).toHaveBeenCalledWith('treino', 'a1');
@@ -55,7 +59,7 @@ test('a pasta sem o tipo vem marcada; trocar para a nova avisa e o botão volta 
   await tocar(raiz, 'Criar nova pasta');
   expect(marcada(raiz, 'Criar nova pasta')).toBe(true);
   expect(temAviso(raiz)).toBe(true);
-  await tocar(raiz, 'Usar a pasta Plano 17');
+  await tocar(raiz, botao);
   expect(marcada(raiz, 'Plano 17')).toBe(true);
   expect(temAviso(raiz)).toBe(false);
 });
