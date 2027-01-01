@@ -284,6 +284,8 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/financeiro', '/treinador/perfil'],
   ['/treinador/interessados', '/treinador/perfil'],
   ['/treinador/posts', '/treinador/perfil'],
+  ['/treinador/comunidade', '/treinador/perfil'],
+  ['/treinador/vitrine', '/treinador/perfil'],
   ['/treinador/contratos', '/treinador/perfil'],
   ['/treinador/satisfacao', '/treinador/perfil'],
   ['/treinador/automacoes', '/treinador/perfil'],

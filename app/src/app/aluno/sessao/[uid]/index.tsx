@@ -28,7 +28,7 @@ import { contagem } from '../../../../dominio/contagens';
 import { contagemDeSeries } from '../../../../dominio/conclusaoDoTreino';
 import { equipamentosDoDia } from '../../../../dominio/equipamentosDoDia';
 import { datasDoCartao } from '../../../../dominio/datasDaDivisao';
-import { contagemDoExercicio, exercicioConcluido, nomeComDia } from '../../../../dominio/semana';
+import { contagemDoExercicio, exercicioConcluido, nomeComDia, primeiroPorFazer } from '../../../../dominio/semana';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTema } from '../../../../tema/TemaProvider';
 import { espaco, LARGURA_MAXIMA } from '../../../../tema/tokens';
@@ -91,7 +91,7 @@ export default function SessaoAluno() {
   // Cada exercício como vale hoje (a alternativa, quando a troca já tem série marcada): nomes, cargas e equipamentos seguem ele.
   const doDia = { ...sessao, exercicios: sessao.exercicios.map((e) => dia.diaDe(e)) };
   const equipamentos = equipamentosDoDia(doDia);
-  const pendente = doDia.exercicios.find((e) => !exercicioConcluido(e, dia.estaFeita, dia.config.metodologia));
+  const pendente = primeiroPorFazer(doDia.exercicios, dia.estaFeita, dia.config.metodologia);
   const exerciciosFeitos = doDia.exercicios.filter((e) => exercicioConcluido(e, dia.estaFeita, dia.config.metodologia)).length;
   // Este treino já começou (série marcada, ou "Começar treino" tocado e o aluno voltou do exercício sem marcar): "Continuar",
   // nunca um "Começar treino" de novo, que não zera nada mas contradiz a barra do treino em andamento.

@@ -10,7 +10,7 @@ import { refeicoesDoDia, variacaoDoDia } from './variacoesDaDieta';
  * regra do total do dia) e ausência de dado é "—".
  */
 
-/** O "Hoje" lista no máximo isto; o resto vira "+N exercícios" (a lista inteira está em "Ver meu treino"). */
+/** O "Hoje" lista no máximo isto; o resto vira "+N exercícios" (a lista inteira está em "Ver a lista"). */
 export const MAXIMO_DE_EXERCICIOS_NO_HOJE = 5;
 
 export interface ExercicioNoHoje {

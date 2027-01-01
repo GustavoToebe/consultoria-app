@@ -664,7 +664,7 @@ async function esperarInicioCarregado(page: Page): Promise<void> {
   await expect(page.getByRole('img', { name: 'Consultoria Aurora' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Olá, Lucas.' })).toBeVisible();
   await expect(page.getByText('Full Body — Força e Base')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Ver meu treino/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Começar treino/ })).toBeVisible();
   await expect(page.getByText('Suas pendências')).toHaveCount(0);
 }
 

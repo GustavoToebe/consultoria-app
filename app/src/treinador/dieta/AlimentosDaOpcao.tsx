@@ -78,13 +78,13 @@ export function AlimentosDaOpcao({
   const focarSaidas = (uid: string) => setSaida((s) => ({ uid, vez: (s?.vez ?? 0) + 1 }));
   const medida = larguraDisponivel > 0;
   useEffect(() => { if (focar && medida) focarCampoDaLinhaAberta(raiz.current, focar.pendencia, focar.quantidade); }, [focar, medida]);
-  // Item novo (da busca, manual ou de volta pelo Desfazer) abre sozinho; o aberto que saiu fecha tudo (não abre o vizinho).
+  // Item novo (da busca, manual ou de volta pelo Desfazer) abre sozinho, o primeiro quando entram vários; o aberto que saiu fecha tudo (não abre o vizinho).
   // Pela chave da lista: reordenar não abre nem fecha nada.
   const chave = uids.join('|');
   const [conhecidos, setConhecidos] = useState(chave);
   if (chave !== conhecidos) {
     const antes = conhecidos ? conhecidos.split('|') : [];
-    const novo = uids.filter((u) => !antes.includes(u)).at(-1);
+    const novo = uids.find((u) => !antes.includes(u));
     const abertoAntes = abertoDe(guardado, antes);
     setConhecidos(chave);
     if (novo) { setGuardado(novo); setFocar({ uid: novo, pendencia: false, quantidade: !!itens.find((i) => i.uid === novo)?.nome }); }

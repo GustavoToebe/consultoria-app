@@ -24,12 +24,12 @@ import { useAtrasado, useCarregar } from './useCarregar';
 import { useFavoritos } from './useFavoritos';
 import { useTeclado } from './usoWeb';
 
-const Contexto = createContext<{ abrir: () => void } | null>(null);
+const Contexto = createContext<{ abrir: () => void; favoritos: readonly string[] } | null>(null);
 
 /** Alunos por busca: cabem na folha junto das telas; passando disso, a pessoa digita mais do nome. */
 const ALUNOS_POR_BUSCA = 8;
 
-/** Abre a busca global (o "Buscar" do menu lateral e, no celular, a lupa do Início e o "Buscar telas" do Perfil); `null` fora do provedor. */
+/** Abre a busca global (o "Buscar" do menu lateral e, no celular, a lupa do Início e o "Buscar telas" do Perfil) e diz as telas favoritas (os atalhos do Perfil); `null` fora do provedor. */
 export const useBuscaGlobal = () => useContext(Contexto);
 
 /**
@@ -49,7 +49,7 @@ export function ProvedorDaBuscaGlobal({ children }: { children: ReactNode }) {
     else setAberta(true);
     return true;
   });
-  const valor = useMemo(() => ({ abrir: () => setAberta(true) }), []);
+  const valor = useMemo(() => ({ abrir: () => setAberta(true), favoritos }), [favoritos]);
   const fechar = () => setAberta(false);
   return (
     <Contexto.Provider value={valor}>

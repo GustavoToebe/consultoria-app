@@ -1,12 +1,15 @@
 import { router, type Href } from 'expo-router';
-import { CalendarDays, CircleHelp, Inbox, Search, Settings, Rocket, Wallet } from 'lucide-react-native';
+import { CircleHelp, Search, Settings, Star, Rocket, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { listarInscricoes } from '../../api/rotas';
+import { atalhosDoPerfil } from '../../dominio/atalhosDoPerfil';
 import { itensDoMenuDoUsuario } from '../../dominio/menuDoUsuario';
+import { telasPermitidas } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { ICONES_DAS_TELAS } from '../../treinador/iconesDasTelas';
 import { useBuscaGlobal } from '../../ui/BuscaGlobal';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Cartao } from '../../ui/Cartao';
@@ -15,7 +18,6 @@ import { ConfirmarSaida } from '../../ui/ConfirmarSaida';
 import { textoDoErro } from '../../ui/erros';
 import { MensagemErro } from '../../ui/Estados';
 import { ItemDeLista } from '../../ui/ItemDeLista';
-import { Permitido } from '../../ui/Permitido';
 import { Tela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
 
@@ -23,19 +25,22 @@ import { useCarregar } from '../../ui/useCarregar';
  * Perfil: porta de entrada da conta no celular (no PC isso é o menu da conta, no rodapé do menu lateral). Os mesmos itens do
  * menu da conta, em dois grupos (guia de 11/11, pág. 17): "Minha conta" (o que é da pessoa) e "Consultoria" (o que é do
  * negócio, só o que o perfil pode abrir; Marca só para o Administrador). Depois "Buscar telas" (a busca global, com os
- * favoritos; no celular não há menu lateral), os atalhos, Configurações, Ajuda e Novidades (os do menu da conta no PC, 14/12:
+ * favoritos; no celular não há menu lateral), os atalhos (`dominio/atalhosDoPerfil`: as favoritas primeiro, só o que o perfil abre), Configurações, Ajuda e Novidades (os do menu da conta no PC, 14/12:
  * Equipe, Importação, Auditoria e Termos moram em Configurações) e, separado da navegação, o "Sair". As telas abertas daqui
  * voltam para cá pela seta.
  */
+const ICONES: Partial<Record<string, LucideIcon>> = ICONES_DAS_TELAS;
 const DA_CONSULTORIA = new Set(['minha-conta', 'marca']);
 export default function PerfilTreinador() {
-  const { usuario, perfilEquipe, pode, pagamentosHabilitados } = useSessao();
+  const { usuario, perfilEquipe, pode, pagamentosHabilitados, funcionalidadesDoPlano, vitrineHabilitada, soAlunosProprios } = useSessao();
   const [saindo, setSaindo] = useState(false);
   const busca = useBuscaGlobal();
   const administrador = !!perfilEquipe?.acessoTotal;
   // Inscrições novas: o mesmo aviso do ponto no menu, aqui com a contagem.
   const novas = useCarregar(pode('INSCRICAO_LER') ? 'perfil-inscricoes-novas' : null, () => listarInscricoes({ situacao: 'NOVA', meus: false, pagina: 0 }));
   const totalNovas = novas.dados?.total ?? 0;
+  const atalhos = atalhosDoPerfil(
+    telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios), busca?.favoritos ?? []);
   const itens = itensDoMenuDoUsuario(pode, administrador);
   const sair = itens.find((i) => i.id === 'sair');
   const linha = (item: (typeof itens)[number]) => (
@@ -58,15 +63,13 @@ export default function PerfilTreinador() {
       ) : null}
       {busca ? <ItemDeLista titulo="Buscar telas" detalhe={pode('ALUNO_LER') ? 'Alunos pelo nome, telas e ações; marque as telas favoritas com a estrela' : 'Telas e ações do app; marque as favoritas com a estrela'} Icone={Search} aoTocar={busca.abrir} /> : null}
       {/* Sem nenhum atalho permitido, o cartão some (não fica um cartão vazio). */}
-      {pode('AGENDA_LER') || pode('INSCRICAO_LER') || (pagamentosHabilitados && pode('FINANCEIRO_LER')) ? <Cartao titulo="Atalhos" descricao="Páginas do menu que não cabem na barra de baixo.">
+      {atalhos.length ? <Cartao titulo="Atalhos" descricao="Páginas do menu que não cabem na barra de baixo. As favoritas, marcadas com a estrela em Buscar telas, vêm primeiro.">
         {novas.erro ? <MensagemErro texto={`Não foi possível contar as inscrições novas. ${textoDoErro(novas.erro)}`} erro={novas.erro} tentarDeNovo={novas.recarregar} /> : null}
         <View style={estilos.lista}>
-          <Permitido codigo="AGENDA_LER"><ItemDeLista href="/treinador/agenda" Icone={CalendarDays} titulo="Agenda" detalhe="Compromissos presenciais com os alunos, por dia ou semana" /></Permitido>
-          <Permitido codigo="INSCRICAO_LER"><ItemDeLista href="/treinador/interessados" Icone={Inbox} titulo="Interessados" detalhe="Link de inscrição e a fila de quem quer ser aluno"
-            selo={totalNovas > 0 ? { texto: totalNovas === 1 ? '1 nova' : `${totalNovas} novas`, tipo: 'atencao' } : undefined} /></Permitido>
-          {pagamentosHabilitados ? (
-            <Permitido codigo="FINANCEIRO_LER"><ItemDeLista href="/treinador/financeiro" Icone={Wallet} titulo="Financeiro" detalhe="Planos comerciais, cobranças e recebimentos dos alunos" /></Permitido>
-          ) : null}
+          {atalhos.map((a) => (
+            <ItemDeLista key={a.id} href={a.href as Href} Icone={ICONES[a.id] ?? Star} titulo={a.rotulo} detalhe={a.detalhe}
+              selo={a.id === 'interessados' && totalNovas > 0 ? { texto: totalNovas === 1 ? '1 nova' : `${totalNovas} novas`, tipo: 'atencao' } : undefined} />
+          ))}
         </View>
       </Cartao> : null}
       {/* Os atalhos do menu da conta no PC (14/12): os ajustes moram em Configurações; a Ajuda e as Novidades, ao lado. */}

@@ -1,3 +1,4 @@
+import { ABAS_DO_FINANCEIRO, type AbaDoFinanceiro } from './abasDoFinanceiro';
 import { GRUPOS_DO_MENU, type GrupoDoMenu } from './gruposDoMenu';
 import { PERIODOS_DA_LISTA, type PeriodoDaLista } from './listaDeCompras';
 import {
@@ -152,6 +153,8 @@ export interface Preferencias {
    * Cada item é a chave de um painel (`editor:lista-de-exercicios`); nenhum é o padrão (tudo expandido).
    */
   paineisRecolhidos: string[];
+  /** Só treinador: a última aba do Financeiro aberta neste aparelho (31/12, `dominio/abasDoFinanceiro`); nula = a Visão geral. */
+  ultimaAbaDoFinanceiro: AbaDoFinanceiro | null;
   /**
    * Só treinador: painel do Início (D7). `ordem` traz sempre todos os blocos (os que a pessoa não pode ver guardam o
    * lugar), `escondidos` os que ela desligou no "Editar", `meus` o Todos/Meus escolhido em cada bloco e `tamanhos` o
@@ -226,6 +229,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   agruparAtualizacoes: true,
   gruposRecolhidos: [],
   paineisRecolhidos: [],
+  ultimaAbaDoFinanceiro: null,
   painelDoInicio: PAINEL_DO_INICIO_PADRAO,
   unidadeDeCarga: 'kg',
   passoDoTutorial: null,
@@ -329,6 +333,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     agruparAtualizacoes: typeof o.agruparAtualizacoes === 'boolean' ? o.agruparAtualizacoes : PREFERENCIAS_PADRAO.agruparAtualizacoes,
     gruposRecolhidos: gruposRecolhidosDe(o.gruposRecolhidos),
     paineisRecolhidos: paineisRecolhidosDe(o.paineisRecolhidos),
+    ultimaAbaDoFinanceiro: ABAS_DO_FINANCEIRO.find((a) => a === o.ultimaAbaDoFinanceiro) ?? null,
     painelDoInicio: painelDoInicioDe(o.painelDoInicio, o.diasAniversario),
     unidadeDeCarga: entre(o.unidadeDeCarga, UNIDADES_DE_CARGA, PREFERENCIAS_PADRAO.unidadeDeCarga),
     passoDoTutorial: normalizarPassoDoTutorial(o.passoDoTutorial),

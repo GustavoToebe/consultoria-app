@@ -1,7 +1,7 @@
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { exercicio, serie, sessao } from './exemplosDeTreino.apoioTeste';
 import { contagemDeSeries } from './conclusaoDoTreino';
-import { contagemDoExercicio, serieContaNaContagem, seriesDaContagem, totalDeSeries, totalDoExercicio } from './semana';
+import { contagemDoExercicio, primeiroPorFazer, serieContaNaContagem, seriesDaContagem, totalDeSeries, totalDoExercicio } from './semana';
 
 // 2 aquecimentos + 1 preparação + 4 de trabalho (2 WORKING, 1 TOP_SET, 1 BACK_OFF) em dois exercícios.
 const a = exercicio('a', {
@@ -21,6 +21,13 @@ describe('contagem "x de y séries" só com trabalho e pós-trabalho (D6)', () =
     expect(totalDeSeries(treino)).toBe(7);
     expect(serieContaNaContagem(serie('x', { tipo: 'INVENTADO' }), CONFIGURACAO_PADRAO)).toBe(true);
     expect(serieContaNaContagem(serie('x', { tipo: null }), CONFIGURACAO_PADRAO)).toBe(true);
+  });
+
+  it('o primeiro por fazer pula o exercício já concluído (o aquecimento não segura) e some com tudo feito', () => {
+    const feita = (...uids: string[]) => (uid: string) => uids.includes(uid);
+    expect(primeiroPorFazer(treino.exercicios, feita(), CONFIGURACAO_PADRAO)?.uid).toBe(a.uid);
+    expect(primeiroPorFazer(treino.exercicios, feita('a4', 'a5'), CONFIGURACAO_PADRAO)?.uid).toBe(b.uid);
+    expect(primeiroPorFazer(treino.exercicios, feita('a4', 'a5', 'b1', 'b2'), CONFIGURACAO_PADRAO)).toBeUndefined();
   });
 
   it('as séries feitas também só contam as de trabalho', () => {
