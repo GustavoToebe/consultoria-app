@@ -5,12 +5,22 @@
 --   inseridas             lesões novas que viraram cuidado (mesmo id);
 --   atualizadas           cuidados ainda como a cópia (versao 0) que passaram a ter o que a lesão diz agora;
 --   mantidas_diferentes   cuidados editados no sistema novo (versao > 0) e diferentes da lesão: ficam como estão, conferir à mão;
---   anonimizados_com_dado cuidados e liberações de aluno anonimizado (a API anterior não conhece as tabelas novas): tem de ser 0.
+--   anonimizados_com_dado cuidados e liberações de aluno anonimizado que sobraram depois do apagamento abaixo: tem de ser 0.
 -- Não volta: cuidado excluído no sistema novo (a auditoria CUIDADO_REMOVIDO, guardada por 1 ano, diz quais).
--- NÃO cobre: lesão excluída pela API anterior (o cuidado continua; excluir à mão na ficha) nem anonimização feita por ela (a
--- última contagem acusa).
+-- NÃO cobre: lesão excluída pela API anterior (o cuidado continua; excluir à mão na ficha).
 BEGIN;
 LOCK TABLE lesao_aluno IN SHARE MODE;
+
+-- Aluno anonimizado pela API anterior, que não conhece as tabelas novas: apaga o que sobrou; o anexo vai para a fila de remoção.
+INSERT INTO foto_remocao (objeto, consultoria_id)
+SELECT l.id, l.consultoria_id FROM liberacao_medica l
+JOIN aluno a ON a.consultoria_id = l.consultoria_id AND a.id = l.aluno_id
+WHERE a.anonimizado_em IS NOT NULL AND l.arquivo_tipo IS NOT NULL
+ON CONFLICT DO NOTHING;
+DELETE FROM liberacao_medica d USING aluno a
+WHERE d.consultoria_id = a.consultoria_id AND d.aluno_id = a.id AND a.anonimizado_em IS NOT NULL;
+DELETE FROM cuidado_saude c USING aluno a
+WHERE c.consultoria_id = a.consultoria_id AND c.aluno_id = a.id AND a.anonimizado_em IS NOT NULL;
 
 WITH origem AS (
     -- O mesmo de-para da V617.

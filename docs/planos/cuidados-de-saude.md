@@ -377,13 +377,25 @@ cuidados falharem no ensaio ou na CI, não publicar nenhum dos dois.
 - **Volta:** o plano é corrigir para a frente. Voltar a versão só se a API nova não abrir: volta a imagem anterior da API **e** a
   do site (o site novo chama rotas que a anterior não tem); o banco fica migrado, sem desfazer migration e sem restaurar backup
   (a anterior não usa as tabelas novas e `lesao_aluno` continua como estava). Com a anterior no ar, o ciclo fica desligado.
+  O `rollback.sh` recusa voltar com o banco adiantado, salvo com `--aceitar-migrations`. Com a anterior no ar não se usa
+  "Desfazer importação": ela não confere as tabelas novas e o apagamento do aluno levaria os cuidados junto.
 - **Depois de voltar e publicar de novo:** rodar `scripts/manutencao/copiar-lesoes-para-cuidados.sql` (pode repetir);
-  `anonimizados_com_dado` tem de ser 0 e `mantidas_diferentes` se confere à mão. Ele não cobre lesão excluída pela anterior.
+  ele apaga o que sobrou de aluno anonimizado pela anterior, `anonimizados_com_dado` tem de ser 0 e `mantidas_diferentes` se
+  confere à mão. Não cobre lesão excluída pela anterior.
 
 **Contagem de lesões (só leitura, só números, sem dado de aluno).** Antes da parada:
 
 ```sql
 SELECT consultoria_id, count(*) AS lesoes FROM lesao_aluno GROUP BY ROLLUP (consultoria_id) ORDER BY consultoria_id NULLS LAST;
+```
+
+Também antes da parada, tem de dar 0 (uma lesão apontando para aluno ou usuário de outra consultoria faz a V617 falhar):
+
+```sql
+SELECT count(*) AS cruzadas FROM lesao_aluno l
+LEFT JOIN aluno a ON a.consultoria_id = l.consultoria_id AND a.id = l.aluno_id
+LEFT JOIN usuario u ON u.consultoria_id = l.consultoria_id AND u.id = l.registrado_por
+WHERE a.id IS NULL OR (l.registrado_por IS NOT NULL AND u.id IS NULL);
 ```
 
 Depois da API nova no ar (a linha com `consultoria_id` vazio é o total):

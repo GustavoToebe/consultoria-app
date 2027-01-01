@@ -150,10 +150,12 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
                 assertThat(um(c, "select count(*) from cuidado_saude where anotacao_interna = 'obs excluida' or aluno_id = '" + anonimizado + "'"))
                         .isEqualTo("0");
 
-                // Lesão de aluno anonimizado que sobrou na tabela antiga não volta, e o dado dele nas tabelas novas é contado.
-                st.execute("insert into liberacao_medica(id, consultoria_id, aluno_id, data, registrado_por) values (gen_random_uuid(), '"
-                        + A + "', '" + anonimizado + "', '2026-09-01', '" + USUARIO_A + "')");
-                assertThat(rodar(st, ajuste)).isEqualTo("0|0|1|1");
+                // Lesão de aluno anonimizado que sobrou na tabela antiga não volta, e o dado dele nas tabelas novas é apagado.
+                st.execute("insert into liberacao_medica(id, consultoria_id, aluno_id, data, arquivo_tipo, arquivo_tamanho, registrado_por) "
+                        + "values (gen_random_uuid(), '" + A + "', '" + anonimizado + "', '2026-09-01', 'PDF', 10, '" + USUARIO_A + "')");
+                assertThat(rodar(st, ajuste)).isEqualTo("0|0|1|0");
+                assertThat(um(c, "select count(*) from liberacao_medica")).isEqualTo("0");
+                assertThat(um(c, "select count(*) from foto_remocao where consultoria_id = '" + A + "'")).isEqualTo("1");
             }
         } finally {
             admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");
