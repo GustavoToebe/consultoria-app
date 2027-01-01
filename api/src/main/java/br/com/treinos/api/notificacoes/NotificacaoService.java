@@ -1,6 +1,9 @@
 package br.com.treinos.api.notificacoes;
 
+import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Papel;
+import br.com.treinos.api.auth.Usuario;
+import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.notificacoes.ComunicadoRepositorio.Visivel;
 import br.com.treinos.api.novidades.NovidadesService;
@@ -16,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -53,6 +57,9 @@ public class NotificacaoService {
 
     public record Contagem(long naoLidas) { }
 
+    /** {@code GET|PUT /notificacoes/preferencias}: o que o membro quer ver no sino. No {@code PUT}, campo ausente mantém. */
+    public record PreferenciasDoSino(Boolean atraso, Boolean mensagem, Boolean contrato, Boolean cobrancaPaga, Boolean interessado) { }
+
     /** Avisos do financeiro do aluno: quem perdeu {@code ALUNO_LER} ou {@code FINANCEIRO_LER} depois do aviso deixa de vê-los e de contá-los. */
     private static final List<String> TIPOS_DO_FINANCEIRO = List.of("COBRANCA_ATRASADA", "ACESSO_PAUSADO");
     /** Nenhum tipo se chama assim: o {@code not in} da consulta nunca recebe lista vazia. */
@@ -67,9 +74,13 @@ public class NotificacaoService {
     private final NotificacaoRepositorio gravacao;
     private final ComunicadoRepositorio comunicados;
     private final NovidadesService novidades;
+    private final UsuarioRepository usuarios;
+    private final Auditoria auditoria;
 
     NotificacaoService(NotificacaoJpaRepository avisos, NotificacaoRepositorio gravacao, ComunicadoRepositorio comunicados,
-                       NovidadesService novidades) {
+                       NovidadesService novidades, UsuarioRepository usuarios, Auditoria auditoria) {
+        this.usuarios = usuarios;
+        this.auditoria = auditoria;
         this.avisos = avisos;
         this.gravacao = gravacao;
         this.comunicados = comunicados;
@@ -113,7 +124,7 @@ public class NotificacaoService {
         UUID corteId = antes == null || antesId == null ? ID_MINIMO : antesId;
         Instant agora = Instant.now();
         List<Item> itens = new ArrayList<>();
-        avisos.recentes(usuarioId, tiposOcultos(), corte, corteId, PageRequest.of(0, quantos)).forEach(n -> itens.add(new Item(n.getId(), ORIGEM_AVISO, n.getTipo(),
+        avisos.recentes(usuarioId, tiposOcultos(usuarioId), corte, corteId, PageRequest.of(0, quantos)).forEach(n -> itens.add(new Item(n.getId(), ORIGEM_AVISO, n.getTipo(),
                 n.getTitulo(), n.getTexto(), null, n.getDestino(), false, n.getCriadaEm(), n.getLidaEm() != null)));
         for (Visivel c : comunicados.visiveis(consultoriaId, usuarioId, publico, agora, corte, corteId, quantos)) {
             itens.add(new Item(c.id(), ORIGEM_COMUNICADO, TIPO_COMUNICADO, c.titulo(), c.resumo(), c.corpo(), c.destino(), c.urgente(),
@@ -163,7 +174,7 @@ public class NotificacaoService {
 
     /** Verdadeiro = aviso do usuário que a sessão vê; falso = comunicado visível; nenhum dos dois é 404. */
     private boolean ehAviso(UUID usuarioId, String papel, UUID id, Instant agora) {
-        List<String> ocultos = tiposOcultos();
+        List<String> ocultos = tiposOcultos(usuarioId);
         if (avisos.findByIdAndUsuarioId(id, usuarioId).filter(n -> !ocultos.contains(n.getTipo())).isPresent()) {
             return true;
         }
@@ -180,16 +191,48 @@ public class NotificacaoService {
             return;
         }
         Instant agora = Instant.now();
-        avisos.marcarTodas(usuarioId, tiposOcultos(), agora);
+        avisos.marcarTodas(usuarioId, tiposOcultos(usuarioId), agora);
         comunicados.marcarTodosLidos(TenantContext.get(), usuarioId, publicoDe(papel), agora);
     }
 
     private long naoLidas(UUID consultoriaId, UUID usuarioId, String publico, Instant agora) {
-        return avisos.naoLidas(usuarioId, tiposOcultos()) + comunicados.naoLidos(consultoriaId, usuarioId, publico, agora);
+        return avisos.naoLidas(usuarioId, tiposOcultos(usuarioId)) + comunicados.naoLidos(consultoriaId, usuarioId, publico, agora);
+    }
+
+    @Transactional(readOnly = true)
+    public PreferenciasDoSino preferencias(UUID usuarioId) {
+        return preferenciasDe(daSessao(usuarios.findById(usuarioId)));
+    }
+
+    /** Campo ausente mantém; sem mudança não grava nem audita. */
+    @Transactional
+    public PreferenciasDoSino alterarPreferencias(UUID usuarioId, PreferenciasDoSino novas) {
+        Usuario u = daSessao(usuarios.buscarParaAlterar(usuarioId));
+        PreferenciasDoSino antes = preferenciasDe(u);
+        u.alterarSino(ou(novas.atraso(), antes.atraso()), ou(novas.mensagem(), antes.mensagem()), ou(novas.contrato(), antes.contrato()),
+                ou(novas.cobrancaPaga(), antes.cobrancaPaga()), ou(novas.interessado(), antes.interessado()));
+        PreferenciasDoSino depois = preferenciasDe(u);
+        if (!depois.equals(antes)) {
+            auditoria.registrarEvento("SINO_ALTERADO", "USUARIO", u.getId(), "Alterou o que aparece no sino.");
+        }
+        return depois;
+    }
+
+    private static boolean ou(Boolean novo, boolean atual) {
+        return novo == null ? atual : novo;
+    }
+
+    private static PreferenciasDoSino preferenciasDe(Usuario u) {
+        return new PreferenciasDoSino(u.isSinoAtraso(), u.isSinoMensagem(), u.isSinoContrato(), u.isSinoCobrancaPaga(), u.isSinoInteressado());
+    }
+
+    private static Usuario daSessao(Optional<Usuario> u) {
+        return u.filter(x -> x.getConsultoriaId().equals(TenantContext.get()))
+                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
     }
 
     /** As permissões da sessão são relidas do banco a cada pedido. O aluno nunca recebe estes tipos, então para ele tanto faz. */
-    private static List<String> tiposOcultos() {
+    private List<String> tiposOcultos(UUID usuarioId) {
         List<String> ocultos = new ArrayList<>(NENHUM_OCULTO);
         if (!AcessoAtual.pode("ALUNO_LER") || !AcessoAtual.pode("FINANCEIRO_LER")) {
             ocultos.addAll(TIPOS_DO_FINANCEIRO);
@@ -203,6 +246,17 @@ public class NotificacaoService {
         }
         if (!AcessoAtual.pode("ALUNO_LER")) {
             ocultos.add("ALUNO_RECEBIDO");
+        }
+        Optional<Usuario> dono = usuarios.findById(usuarioId);
+        for (AvisoDoSino aviso : AvisoDoSino.values()) {
+            boolean podeVer = aviso.permissoes().stream().allMatch(AcessoAtual::pode);
+            if (!podeVer || !dono.map(aviso::ligado).orElse(true)) {
+                ocultos.addAll(aviso.tipos());
+            }
+        }
+        // Quem não lê a conversa também não vê o pedido de revisão (que não tem interruptor).
+        if (!AvisoDoSino.MENSAGEM.permissoes().stream().allMatch(AcessoAtual::pode)) {
+            ocultos.add("AUTOMACAO_REVISAR");
         }
         return ocultos;
     }

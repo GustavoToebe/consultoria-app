@@ -89,6 +89,22 @@ public class Usuario {
     @Column(name = "push_retornos", nullable = false)
     private boolean pushRetornos = true;
 
+    /** O que o membro quer ver no sino (V626); cada um nasce ligado. */
+    @Column(name = "sino_atraso", nullable = false)
+    private boolean sinoAtraso = true;
+
+    @Column(name = "sino_mensagem", nullable = false)
+    private boolean sinoMensagem = true;
+
+    @Column(name = "sino_contrato", nullable = false)
+    private boolean sinoContrato = true;
+
+    @Column(name = "sino_cobranca_paga", nullable = false)
+    private boolean sinoCobrancaPaga = true;
+
+    @Column(name = "sino_interessado", nullable = false)
+    private boolean sinoInteressado = true;
+
     /** Lembrete diário de registro (V214): opt-in da própria aluna, nasce desligado. */
     @Column(name = "push_lembrete_diario", nullable = false)
     private boolean pushLembreteDiario;
@@ -236,6 +252,34 @@ public class Usuario {
         this.pushInscricao = nova;
         this.pushInscricaoPaga = paga;
         this.pushRetornos = retornos;
+    }
+
+    public boolean isSinoAtraso() {
+        return sinoAtraso;
+    }
+
+    public boolean isSinoMensagem() {
+        return sinoMensagem;
+    }
+
+    public boolean isSinoContrato() {
+        return sinoContrato;
+    }
+
+    public boolean isSinoCobrancaPaga() {
+        return sinoCobrancaPaga;
+    }
+
+    public boolean isSinoInteressado() {
+        return sinoInteressado;
+    }
+
+    public void alterarSino(boolean atraso, boolean mensagem, boolean contrato, boolean cobrancaPaga, boolean interessado) {
+        this.sinoAtraso = atraso;
+        this.sinoMensagem = mensagem;
+        this.sinoContrato = contrato;
+        this.sinoCobrancaPaga = cobrancaPaga;
+        this.sinoInteressado = interessado;
     }
 
     public void alterarPushAtencao(boolean ligado) {
