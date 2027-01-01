@@ -72,14 +72,15 @@ async function idsDosAtivos(): Promise<Set<string> | null> {
  * inativo, anonimizado ou sumido volta aos alunos (a lista é buscada de novo e, com os ativos inteiros, os escolhidos que
  * saíram ficam marcados, primeiro, com "Remover os que não estão ativos"); sem conexão a mensagem fica na confirmação e
  * "Gerar" pode ser tocado de novo: todo envio desta abertura leva o mesmo `pedidoId` (D11), e o servidor devolve o que já
- * gerou em vez de gerar em dobro. O app não calcula nada que o servidor grava.
+ * gerou em vez de gerar em dobro. O app não calcula nada que o servidor grava. Da ficha (`aluno`) abre na etapa 2 com ele
+ * escolhido; "Voltar" leva aos alunos. Com um aluno só, o nome dele fica sob o título e na confirmação.
  */
-export function FolhaDaCobrancaAvulsa({ aoFechar, aoGerar }: { aoFechar: () => void; aoGerar: () => void }) {
+export function FolhaDaCobrancaAvulsa({ aluno, aoFechar, aoGerar }: { aluno?: Escolhido; aoFechar: () => void; aoGerar: () => void }) {
   const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const { width } = useWindowDimensions();
-  const [etapa, setEtapa] = useState<EtapaDaAvulsa>(1);
-  const [escolhidos, setEscolhidos] = useState<Escolhido[]>([]);
+  const [etapa, setEtapa] = useState<EtapaDaAvulsa>(aluno ? 2 : 1);
+  const [escolhidos, setEscolhidos] = useState<Escolhido[]>(aluno ? [aluno] : []);
   const [descricao, setDescricao] = useState('');
   const [valor, setValor] = useState('');
   const [vencimento, setVencimento] = useState('');
@@ -238,9 +239,10 @@ export function FolhaDaCobrancaAvulsa({ aoFechar, aoGerar }: { aoFechar: () => v
     </View>
   ) : undefined;
   const confirmacao = corpo ? confirmacaoDaAvulsa(corpo) : null;
+  const soPara = escolhidos.length === 1 ? `Para ${escolhidos[0].nome}` : null;
 
   return (
-    <Folha visivel titulo="Nova cobrança avulsa" aoFechar={aoFechar} rodape={rodape} statusDoRodape={status}
+    <Folha visivel titulo="Nova cobrança avulsa" subtitulo={etapa > 1 ? soPara ?? undefined : undefined} aoFechar={aoFechar} rodape={rodape} statusDoRodape={status}
       faixa={<View aria-live="polite"><IndicadorDeEtapas etapas={ETAPAS} atual={etapa} modo={modoDasEtapas(width, true)} rotuloDaLista="Etapas da cobrança" /></View>}>
       <View style={estilos.coluna}>
         {aviso ? <Alerta tom="perigo" texto={aviso} /> : null}
@@ -276,7 +278,7 @@ export function FolhaDaCobrancaAvulsa({ aoFechar, aoGerar }: { aoFechar: () => v
       </View>
       <PainelConfirmacao visivel={confirmando} titulo={confirmacao?.titulo ?? 'Gerar cobranças?'}
         // Espaço fixo depois do "R$": o valor nunca se parte no fim da linha (390 px).
-        mensagem={confirmacao ? `${confirmacao.detalhe.replace(/R\$ /g, 'R$\u00a0')} Cada cobrança nasce em aberto; para desfazer, cancele na lista.` : undefined}
+        mensagem={confirmacao ? `${soPara ? `${soPara}. ` : ''}${confirmacao.detalhe.replace(/R\$ /g, 'R$\u00a0')} Cada cobrança nasce em aberto; para desfazer, cancele na lista.` : undefined}
         rotuloConfirmar={confirmacao ? confirmacao.titulo.replace('?', '') : 'Gerar cobranças'} rotuloCancelar="Voltar"
         carregando={enviando} aoConfirmar={enviar} aoCancelar={() => { if (!enviando) setConfirmando(false); }}>
         {erroDoEnvio ? <MensagemErro texto={erroDoEnvio} /> : null}

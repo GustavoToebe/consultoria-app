@@ -64,6 +64,43 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-menos-toques-cobranca-e-contrato",
+    "data": "2027-01-01",
+    "titulo": "Menos toques na cobrança e no contrato",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "FINANCEIRO_ALTERAR",
+      "CONTRATO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Crie uma cobrança pela ficha com o aluno já escolhido e gere contratos direto na tela Contratos.",
+    "corpo": "- **Ficha, no Plano contratado:** Nova cobrança abre com o aluno já escolhido.\n- **Contratos:** Gerar contrato começa pela escolha do aluno e abre a geração na ficha dele.",
+    "prs": []
+  },
+  {
+    "id": "nov-2027-01-pagamento-abre-no-meu-plano",
+    "data": "2027-01-01",
+    "titulo": "O aviso de pagamento abre direto em Meu plano",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Tocar em Pagamento em aberto ou em Pausa do acesso, no Início, abre a Conta já em Meu plano, com a cobrança à vista.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-profissao-de-quem-respondeu",
     "data": "2027-01-01",
     "titulo": "Preencher a profissão de quem já respondeu",

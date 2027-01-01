@@ -48,8 +48,10 @@ const COM_A_MENSAGEM_DA_API = new Set(['ALUNO_INATIVO', 'ALUNO_ANONIMIZADO', 'PE
  * quem decide é o servidor (S2: menor de 16, só o responsável; 16 e 17, os dois), e a folha só explica, pela data de
  * nascimento da ficha quando a tem.
  */
-export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicialId, aoGerado, aoFechar }: {
+export function FolhaGerarContrato({ alunoId, alunoNome, dataNascimento, contratacaoInicialId, aoGerado, aoFechar }: {
   alunoId: string;
+  /** Sob o título: quem chega da tela Contratos acabou de escolher numa lista, e no celular a folha cobre a ficha. */
+  alunoNome: string;
   /** Da ficha (`AlunoDetalhe.dataNascimento`); sem ela (ausente ou nula) só a nota geral dos menores. */
   dataNascimento?: string | null;
   /** Pré-seleciona uma contratação específica (ex.: recém-criada). */
@@ -187,7 +189,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
   const nota = p ? notaDasFaltas(p.faltas, pode('FINANCEIRO_LER')) : null;
 
   return (
-    <Folha visivel titulo="Gerar contrato" aoFechar={aoFechar} largura={LARGURA_FOLHA_LARGA} telaCheiaNoCelular rodape={rodape}>
+    <Folha visivel titulo="Gerar contrato" subtitulo={`Para ${alunoNome}`} aoFechar={aoFechar} largura={LARGURA_FOLHA_LARGA} telaCheiaNoCelular rodape={rodape}>
       <View style={estilos.corpo}>
         {erro ? <Alerta tom="perigo" texto={erro} /> : null}
         <Escolha rotulo="Origem" valor={origem} aoMudar={(o) => { setOrigem(o); setPedidoId(novoUid()); setErro(null); }}

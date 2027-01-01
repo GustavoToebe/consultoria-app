@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, IdCard, KeyRound, LogOut, MessageCircle, SlidersHorizontal, Star, Users } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
@@ -27,6 +27,7 @@ import { IconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PreferenciasDoApp, RestaurarPreferencias } from '../../ui/PreferenciasDoApp';
 import { RedesSociais } from '../../ui/RedesSociais';
+import { useRolagem } from '../../ui/RolagemComTopo';
 import { Tela, useFaixaDaTela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
 import { CHAVE_DO_MEU_PERFIL } from '../AvisoDoPerfil';
@@ -54,7 +55,7 @@ import { LinhaDaSincronizacao } from './LinhaDaSincronizacao';
 import { LinhaExcluirConta } from './LinhaExcluirConta';
 import { PreferenciasDaAgua } from './PreferenciasDaAgua';
 import { BotaoDaPreviaDoAluno, PreviaDaAcaoDoAluno } from './PreviaDaAcaoDoAluno';
-import { BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
+import { alvoDaSecao, BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
 
 type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia' | 'academia';
 
@@ -76,7 +77,8 @@ const semConexao = (erro: unknown) => erro instanceof ErroApi && erro.semConexao
  * cartões vão em colunas empilhadas pela altura medida (`ColunasMedidas`, a variante da `ui/Alvenaria` do Início e da Dieta:
  * o peso estimado não acompanha o Meu plano com N cobranças nem o Ciclo e deixava buraco): 1 no celular, 2 na faixa normal
  * e na larga, 3 na ultralarga (`dominio/colunasDaConta`), o Perfil no topo da primeira e "Sua consultoria" no da segunda.
- * `?secao=meu-perfil` (atalho da Comunidade) abre o Meu perfil no interruptor; `?secao=meus-dados` (atalho do ranking), Meus dados.
+ * `?secao=meu-perfil` (atalho da Comunidade) abre o Meu perfil no interruptor; `?secao=meus-dados` (atalho do ranking), Meus dados;
+ * `?secao=plano` (o pagamento em aberto e o aviso de pausa do Início, 01/01) rola até o Meu plano, onde está o botão de pagar.
  */
 export function TelaDaConta() {
   const sessao = useSessao();
@@ -218,6 +220,7 @@ export function TelaDaConta() {
       <Tela bordas={['top']}>
         {/* No celular a Conta abre pela foto do Início (não é aba): seta de volta para ele. No menu lateral é item, sem seta. */}
         <Cabecalho titulo="Conta" voltar={width < LARGURA_MENU_LATERAL ? '/aluno' : undefined} />
+        {secao === 'plano' ? <IrAoMeuPlano chegou={!!financeiro.dados || !!financeiro.erro || !online} assentou={![dados, perfil, indicacao, uso, aoVivo].some((c) => c.carregando)} /> : null}
         <SecoesEmColunas pecas={pecas} />
       </Tela>
       <SairDoAluno visivel={confirmandoSaida} aoFechar={() => setConfirmandoSaida(false)} />
@@ -234,6 +237,20 @@ export function TelaDaConta() {
       </Folha>
     </View>
   );
+}
+
+/**
+ * Rola até o Meu plano quando as cobranças chegam e de novo quando o que fica acima dele assenta (os outros cartões crescem com
+ * os dados); aí tira o `?secao=`, para um segundo toque no Início valer de novo. Dentro da `Tela`, onde a rolagem existe.
+ */
+function IrAoMeuPlano({ chegou, assentou }: { chegou: boolean; assentou: boolean }) {
+  const { rolarAte } = useRolagem();
+  useEffect(() => {
+    if (!chegou) return;
+    rolarAte([alvoDaSecao('plano')]);
+    if (assentou) router.setParams({ secao: undefined });
+  }, [chegou, assentou, rolarAte]);
+  return null;
 }
 
 /**
