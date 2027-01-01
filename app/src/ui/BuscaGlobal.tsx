@@ -104,11 +104,11 @@ function PainelDaBusca({ campo, favoritos, alternar, aoFechar }: {
   alternar: (id: string) => void;
   aoFechar: () => void;
 }) {
-  const { pode, perfilEquipe, soAlunosProprios, funcionalidadesDoPlano, pagamentosHabilitados, vitrineHabilitada } = useSessao();
+  const { pode, perfilEquipe, soAlunosProprios, funcionalidadesDoPlano, pagamentosHabilitados, vitrineHabilitada, contratosHabilitados } = useSessao();
   const administrador = !!perfilEquipe?.acessoTotal;
   const permitidas = useMemo(
-    () => telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios),
-    [pode, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios],
+    () => telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios, contratosHabilitados),
+    [pode, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios, contratosHabilitados],
   );
   const comAlunos = pode('ALUNO_LER');
   const [texto, setTexto] = useState('');

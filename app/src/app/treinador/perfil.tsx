@@ -32,7 +32,7 @@ import { useCarregar } from '../../ui/useCarregar';
 const ICONES: Partial<Record<string, LucideIcon>> = ICONES_DAS_TELAS;
 const DA_CONSULTORIA = new Set(['minha-conta', 'marca']);
 export default function PerfilTreinador() {
-  const { usuario, perfilEquipe, pode, pagamentosHabilitados, funcionalidadesDoPlano, vitrineHabilitada, soAlunosProprios } = useSessao();
+  const { usuario, perfilEquipe, pode, pagamentosHabilitados, funcionalidadesDoPlano, vitrineHabilitada, soAlunosProprios, contratosHabilitados } = useSessao();
   const [saindo, setSaindo] = useState(false);
   const busca = useBuscaGlobal();
   const administrador = !!perfilEquipe?.acessoTotal;
@@ -40,7 +40,7 @@ export default function PerfilTreinador() {
   const novas = useCarregar(pode('INSCRICAO_LER') ? 'perfil-inscricoes-novas' : null, () => listarInscricoes({ situacao: 'NOVA', meus: false, pagina: 0 }));
   const totalNovas = novas.dados?.total ?? 0;
   const atalhos = atalhosDoPerfil(
-    telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios), busca?.favoritos ?? []);
+    telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios, contratosHabilitados), busca?.favoritos ?? []);
   const itens = itensDoMenuDoUsuario(pode, administrador);
   const sair = itens.find((i) => i.id === 'sair');
   const linha = (item: (typeof itens)[number]) => (

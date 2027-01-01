@@ -23,7 +23,7 @@ import {
   rotuloDoMostrarAlimentos, SEM_FILTROS_DE_ALIMENTOS, semOFiltroDoAlimento,
   type CategoriaDoAlimento, type FiltrosDeAlimentos, type OrdemDosAlimentos,
 } from '../../dominio/escolhaDoAlimento';
-import { rotuloDoAdicionarVarios, textoDosMarcados } from '../../dominio/escolhaDeVarios';
+import { juntarSemRepetir, rotuloDoAdicionarVarios, textoDosMarcados } from '../../dominio/escolhaDeVarios';
 import { OPCOES_CURTAS_DE_MIDIA } from '../../dominio/exerciciosDaBiblioteca';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
@@ -127,7 +127,7 @@ export function FolhaAlimentos({
   // O já adicionado aparece marcado (e desabilitado): o treinador vê que ele já está lá.
   const marcadoNaFolha = (a: Alimento) => marcados.tem(a.id) || impedimento(a) === 'adicionado';
   const candidatos = semOAlimentoAtual(doItem, alimentos);
-  const adicionar = (extra: Alimento[] = []) => aoAdicionar?.([...marcados.lista, ...extra], manter);
+  const adicionar = (extra: Alimento[] = []) => aoAdicionar?.(juntarSemRepetir(marcados.lista, extra), manter);
   const escolher = (a: Alimento) => {
     if (varios) { if (!impedimento(a)) marcados.alternar(a); return; }
     if (troca(a)?.bloqueio) return;
