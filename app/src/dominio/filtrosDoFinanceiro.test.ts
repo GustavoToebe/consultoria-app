@@ -1,6 +1,6 @@
 import {
   chipsDasCobrancas, chipsDoExtrato, cobrancasParaApi, cobrancasParaEndereco, comOPeriodoDoExtrato, comOVencimento, descricaoDasCobrancas, escolhaDoExtrato,
-  extratoParaApi, extratoParaEndereco, lerCobrancasDoEndereco, lerExtratoDoEndereco, limpoDasCobrancas, limpoDoExtrato, SEM_CONTA, SEM_FILTROS_DE_COBRANCAS,
+  extratoDaCategoria, mesDoResultado, extratoParaApi, extratoParaEndereco, lerCobrancasDoEndereco, lerExtratoDoEndereco, limpoDasCobrancas, limpoDoExtrato, SEM_CONTA, SEM_FILTROS_DE_COBRANCAS,
   semOFiltroDeCobrancas, semOFiltroDoExtrato, temFiltroDoExtrato, vencimentoDaApi,
 } from './filtrosDoFinanceiro';
 
@@ -111,6 +111,12 @@ describe('filtros do extrato', () => {
     expect(comOPeriodoDoExtrato(f, { mes: '2028-02' }).periodo).toEqual({ de: '2028-02-01', ate: '2028-02-29' });
   });
 
+  it('o recorte do uso da categoria vai só com ela e as datas, e volta igual pelo endereço', () => {
+    const f = extratoDaCategoria(CONTA, { de: '2026-10-01', ate: '2026-10-19' });
+    expect(extratoParaEndereco(f)).toEqual({ de: '2026-10-01', ate: '2026-10-19', categoria: CONTA });
+    expect(lerExtratoDoEndereco(extratoParaEndereco(f), HOJE_DO_EXTRATO)).toEqual(f);
+  });
+
   it('conta, categoria e tipo vão e voltam pelo endereço, a busca nunca; valor estranho é ignorado', () => {
     const f = { ...lerExtratoDoEndereco({ conta: SEM_CONTA }, HOJE_DO_EXTRATO), tipo: 'SAIDA' as const, categoriaId: CONTA, busca: 'luz' };
     expect(extratoParaEndereco(f)).not.toHaveProperty('busca');
@@ -122,5 +128,14 @@ describe('filtros do extrato', () => {
     expect(temFiltroDoExtrato(limpoDoExtrato(f))).toBe(false);
     expect(limpoDoExtrato(f).contaId).toBe(SEM_CONTA);
     expect(lerExtratoDoEndereco({ conta: 'x', categoria: 'y', tipo: 'OUTRO' }, HOJE_DO_EXTRATO)).toMatchObject({ contaId: null, categoriaId: null, tipo: null });
+  });
+
+  test('o Resultado usa o mês do Extrato; período solto, todos os meses e mês que não começou caem no corrente', () => {
+    const mes = (q: Parameters<typeof lerExtratoDoEndereco>[0]) => mesDoResultado(lerExtratoDoEndereco(q, '2026-10-19'), '2026-10-19');
+    expect(mes({})).toBe('2026-10');
+    expect(mes({ de: '2026-08-01', ate: '2026-08-31' })).toBe('2026-08');
+    expect(mes({ de: '2026-08-05', ate: '2026-08-31' })).toBe('2026-10');
+    expect(mes({ mes: 'todos' })).toBe('2026-10');
+    expect(mes({ de: '2026-11-01', ate: '2026-11-30' })).toBe('2026-10');
   });
 });

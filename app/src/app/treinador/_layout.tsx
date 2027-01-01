@@ -216,7 +216,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
         <ProvedorDoSino valor={sino}><ProvedorDoAgente><ContextoDoTopo.Provider value={TOPO}>
         {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <><JanelaDeNovidades key={usuario?.id ?? ''} /><JanelaDoFimDoTeste key={`teste:${usuario?.id ?? ''}`} /></>}
         <ProvedorDaUnidadeDeCarga>
-        {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
+        {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pela lupa do Início e pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
         <ProvedorDesktop papel="treinador">
         {/* Sessão de suporte da Central: a faixa fica acima de tudo, em toda tela, enquanto ela durar. */}

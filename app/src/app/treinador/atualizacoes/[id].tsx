@@ -24,6 +24,8 @@ import { usePainelRecolhivel } from '../../../treinador/plano/PainelRecolhivel';
 import { blocosDaEvolucaoDaRevisao, EvolucaoDaRevisao } from '../../../treinador/revisao/EvolucaoDaRevisao';
 import { MudancasDaAtualizacao } from '../../../treinador/revisao/MudancasDaAtualizacao';
 import { ACAO_DO_TOPO, PrescritoDaAtualizacao } from '../../../treinador/revisao/PrescritoDaAtualizacao';
+import { FEEDBACK_EM_POST_LIGADO, type RespostaParaOPost } from '../../../dominio/feedbackEmPost';
+import { FolhaFeedbackEmPost } from '../../../treinador/posts/FolhaFeedbackEmPost';
 import { RespostasDaRevisao } from '../../../treinador/revisao/RespostasDaRevisao';
 import { Abas } from '../../../ui/Abas';
 import { useAteABaseDaJanela } from '../../../ui/ateABaseDaJanela';
@@ -113,7 +115,8 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoT
   /** "Nada mais para revisar" acima do corpo: a linha desce e o topo dela é relido. */
   avisoNoTopo:boolean;
 }) {
-  const {pode,regrasAtencaoHabilitada}=useSessao();
+  const {pode,regrasAtencaoHabilitada,suporte,usuario}=useSessao();
+  const [emPost,setEmPost]=useState<{disponiveis:RespostaParaOPost[];escolhida:string}|null>(null);
   const janela=useWindowDimensions();
   // Rascunho do feedback acima das composições; volta ao gravado quando a atualização (ou a versão dela) muda.
   const [guardado,setRascunho]=useState<RascunhoDoFeedback>(()=>rascunhoInicial(a));
@@ -165,7 +168,8 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoT
   // A leitura das respostas (a do `QuestionarioAtualizacao` sem formulário); ao lado da prescrição, o último cartão estica.
   // As respostas em cartões (lote 2 de `docs/planos/atualizacoes-pontos-de-atencao.md`); as fotos ficam só no Resumo.
   const respostas=(esticarUltimo:boolean)=><>{resumo}<RespostasDaRevisao modelo={modelo} dataAtualizacao={a.dataAtualizacao} respostas={a.respostas??{}}
-    atencao={pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)?a.atencao??[]:[]} esticarUltimo={esticarUltimo} /></>;
+    atencao={pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)?a.atencao??[]:[]} esticarUltimo={esticarUltimo} aoUsarEmPost={FEEDBACK_EM_POST_LIGADO&&pode('POST_ALTERAR')&&!suporte?setEmPost:undefined} />
+    {emPost&&usuario?<FolhaFeedbackEmPost key={a.id} usuarioId={usuario.id} nomeDoAluno={a.nomeAluno} {...emPost} aoFechar={()=>setEmPost(null)} />:null}</>;
   const rotulos:Record<AbaDaRevisao,string>={respostas:'Respostas',evolucao:'Evolução',prescricao:tituloDaPrescricao};
   const abas=aba.abas.length>1?<Abas abas={aba.abas.map(valor=>({valor,rotulo:rotulos[valor]}))} ativa={aba.ativa}
     aoMudar={(valor)=>router.setParams({aba:valor==='respostas'?undefined:valor})} />:null;

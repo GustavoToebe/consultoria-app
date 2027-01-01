@@ -280,7 +280,7 @@ class ComunidadeApelidoIntegrationTest extends AbstractIntegrationTest {
         List<String> campos = new ArrayList<>();
         perfil.propertyNames().forEach(campos::add);
         assertThat(campos).containsExactlyInAnyOrder("autorId", "nome", "apelido", "ehVoce", "reservado", "treinosConcluidos", "patente",
-                "conquistas", "destaques", "cor", "moldura", "temFoto", "atividade", "recordes", "maisFortes");
+                "conquistas", "destaques", "cor", "moldura", "temFoto", "atividade", "recordes", "maisFortes", "estiloDoElo");
         assertThat(perfil.get("autorId").asString()).isEqualTo(usuarioB.toString());
         assertThat(perfil.get("nome").asString()).isEqualTo("Beto");
         assertThat(perfil.get("apelido").isNull()).isTrue();

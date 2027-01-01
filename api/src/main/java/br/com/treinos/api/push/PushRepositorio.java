@@ -176,18 +176,26 @@ class PushRepositorio {
             + "and i.id = r.inscricao_id where r.consultoria_id = ? and r.concluido_em is null and r.data <= ? "
             + "and i.situacao in ('NOVA', 'EM_CONTATO', 'EM_NEGOCIACAO') ";
 
+    /**
+     * De quem é o retorno no resumo: o responsável dele. O antigo, sem um, vai a quem tem a trava "só os próprios alunos" pela
+     * regra de {@code InscricaoRetorno#dono} (o da inscrição e, sem este, quem marcou), a mesma da leitura dessa pessoa.
+     */
+    private static final String DONO = "coalesce(r.responsavel_id, (select u.id from usuario u join perfil p "
+            + "on p.consultoria_id = u.consultoria_id and p.id = u.perfil_id where u.consultoria_id = r.consultoria_id "
+            + "and u.id = coalesce(i.responsavel_id, r.criado_por) and p.so_proprios_alunos and not p.acesso_total))";
+
     /** Quantos retornos até {@code hoje} cada responsável tem; a ordem fixa evita que duas instâncias se travem. */
     Map<UUID, Integer> retornosPorResponsavel(UUID consultoriaId, LocalDate hoje) {
         Map<UUID, Integer> porMembro = new LinkedHashMap<>();
-        jdbc.query("select r.responsavel_id, count(*) " + RETORNOS_ATE + "and r.responsavel_id is not null "
-                + "group by r.responsavel_id order by r.responsavel_id",
+        jdbc.query("select " + DONO + " as dono, count(*) " + RETORNOS_ATE + "and " + DONO + " is not null "
+                + "group by 1 order by 1",
                 rs -> { porMembro.put(rs.getObject(1, UUID.class), rs.getInt(2)); }, consultoriaId, hoje);
         return porMembro;
     }
 
     /** O mesmo, de um membro só: reconferido na hora do envio. */
     int retornosPendentes(UUID consultoriaId, UUID usuarioId, LocalDate hoje) {
-        Integer n = jdbc.queryForObject("select count(*) " + RETORNOS_ATE + "and r.responsavel_id = ?", Integer.class,
+        Integer n = jdbc.queryForObject("select count(*) " + RETORNOS_ATE + "and " + DONO + " = ?", Integer.class,
                 consultoriaId, hoje, usuarioId);
         return n == null ? 0 : n;
     }

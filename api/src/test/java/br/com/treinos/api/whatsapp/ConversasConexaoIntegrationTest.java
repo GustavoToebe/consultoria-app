@@ -192,7 +192,10 @@ class ConversasConexaoIntegrationTest extends WhatsAppIntegrationTestBase {
     @Test
     void numeroRemovidoNaoDerrubaOutroNumeroDaMesmaConta() throws Exception {
         String conta = idDaMeta();
-        ligar(admin, idDaMeta(), conta);
+        // Celular que existe sem o nono dígito (depois do 9 vem 6 a 9).
+        String meu = idDaMeta();
+        META.numeroNaConta(meu, "+55 45 98000-1234");
+        api.put(ROTA, admin, pedido(meu, conta, token, null), 200);
         JsonNode outro = novaConsultoria();
         String numeroDoOutro = idDaMeta();
         META.numeroNaConta(numeroDoOutro, "+55 45 90000-5678");
@@ -201,7 +204,7 @@ class ConversasConexaoIntegrationTest extends WhatsAppIntegrationTestBase {
 
         // A Meta manda o número só com dígitos, e o brasileiro pode vir sem o nono.
         assertThat(avisar(contaAtualizada(idDaMeta(), agora + 5, "PARTNER_REMOVED", ",\"waba_info\":{\"waba_id\":\"" + conta
-                + "\"},\"phone_number\":\"554500001234\""))).isEqualTo(200);
+                + "\"},\"phone_number\":\"554580001234\""))).isEqualTo(200);
 
         assertThat(conversasDe(admin).get("situacao")).isEqualTo("DESCONECTADA");
         assertThat(conversasDe(outro).get("situacao")).isEqualTo("CONECTADA");

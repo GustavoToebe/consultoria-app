@@ -92,8 +92,8 @@ export function FolhaCriarSenha({ aoFechar, aoCriar }: { aoFechar: () => void; a
       <View style={estilos.grupo}>
         {reenvio.pedido ? (
           <>
-            <Texto variante="suave" accessibilityLiveRegion="polite">{AVISO_DO_CODIGO_DA_SENHA}</Texto>
-            <Texto variante="suave">{DICA_DE_SPAM}</Texto>
+            <Texto accessibilityLiveRegion="polite">{AVISO_DO_CODIGO_DA_SENHA}</Texto>
+            <Texto>{DICA_DE_SPAM}</Texto>
             <Campo rotulo={`Código de ${TAMANHO_DO_CODIGO} dígitos`} valor={codigo} aoMudar={(t) => setCodigo(normalizarCodigoOtp(t))} mono
               inputMode="numeric" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" autoCorrect={false} />
             <LinhaDeAcoes>
@@ -103,7 +103,7 @@ export function FolhaCriarSenha({ aoFechar, aoCriar }: { aoFechar: () => void; a
           </>
         ) : (
           <>
-            <Texto variante="suave">{`Para confirmar que o e-mail é seu, enviamos um código de ${TAMANHO_DO_CODIGO} dígitos${email ? ` para ${email}` : ''}.`}</Texto>
+            <Texto>{`Para confirmar que o e-mail é seu, enviamos um código de ${TAMANHO_DO_CODIGO} dígitos${email ? ` para ${email}` : ''}.`}</Texto>
             <LinhaDeAcoes>
               <Botao tipo="acao" rotulo="Enviar código" carregando={pedindo} desabilitado={sessao.offline} motivo="Sem conexão." aoTocar={pedir} />
             </LinhaDeAcoes>

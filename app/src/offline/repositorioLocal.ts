@@ -9,10 +9,11 @@ import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import { somaDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { montagemDaSerie, type MontagemDoAparelho } from '../dominio/aparelho';
 import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
+import { RECUSA_DE_PASTA_CONCLUIDA, RECUSA_SEM_SERIES } from '../dominio/planoConcluido';
 import { ocupadoAte } from '../plataforma/ocupado';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
-import type { PlacasSalvas } from './placasDoAluno';
+import { lerPlacasSalvas, type PlacasSalvas } from './placasDoAluno';
 
 /**
  * Dados do aluno no aparelho, separados por usuário: trocar de conta não mistura nada.
@@ -85,7 +86,8 @@ export function registroComPlacas<T extends DadosRegistro>(
   // Com anilhas por cima das placas, quem confere com `placas × peso` é a base, em kg.
   const dasPlacas = comExtra ? (dados.cargaExtra!.base.unidade === 'kg' ? dados.cargaExtra!.base.valor : null) : dados.carga;
   const emPlacas = dados.placas != null && !dados.etapas && !!dados.exercicioId && cargaDasPlacas(dados.placas, dados.pesoDaPlacaKg) === dasPlacas;
-  const montagem = dados.etapas ? null : montagemDaSerie(dados.montagem, { carga: dados.carga, semAnilhas: emPlacas || comExtra });
+  // Com etapas, quem confere a montagem com as cargas delas é `dominio/etapas.montagemDasEtapas`, que sabe quantas faltam.
+  const montagem = dados.etapas ? (dados.montagem ?? null) : montagemDaSerie(dados.montagem, { carga: dados.carga, semAnilhas: emPlacas || comExtra });
   return { ...dados, placas: emPlacas ? dados.placas! : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(dados.pesoDaPlacaKg) : null, cargaExtra: comExtra ? dados.cargaExtra! : null, montagem };
 }
 
@@ -518,7 +520,7 @@ export interface RepositorioLocal {
   salvarUltimasNotas(ultimas: UltimaNota[]): Promise<void>;
   /**
    * Escolha kg ⇄ placas e peso da placa por exercício (`placasDoAluno.ts`): o último estado e as mudanças ainda não enviadas.
-   * Documento próprio; sai no "Sair" e na sessão recusada (não entra na fila retida). Quem lê passa por `lerPlacasSalvas`.
+   * Documento próprio; ao sair só as mudanças ainda não enviadas ficam (fila retida). Quem lê passa por `lerPlacasSalvas`.
    */
   lerPlacas(): Promise<unknown>;
   salvarPlacas(placas: PlacasSalvas): Promise<void>;
@@ -556,6 +558,12 @@ export interface RepositorioLocal {
   inicioDoTreino(chave: string): Promise<string | null>;
   /** "Tentar de novo": os que falharam (séries, mobilidade, conclusões, água e notas) voltam para a fila de envio. Devolve quantos. A mídia tem o próprio `reenviarMidia`. */
   reenviarFalhas(): Promise<number>;
+  /**
+   * Devolve à fila, sozinho (D6 revista em 29/12), o que o servidor tinha recusado por pasta concluída (séries, mobilidade e
+   * cardio) e a conclusão de treino que falhou porque as séries dela tinham sido recusadas. Acha pelo motivo gravado: uma
+   * recusa por outro motivo não volta mais. Devolve quantos voltaram.
+   */
+  reenviarRecusadosDaPastaConcluida(conclusoesDesde: string): Promise<number>; // conclusão mais velha fica como falha: na fila seria apagada sem aviso
   /** Ao sair da conta: apaga tudo deste usuário no aparelho. Depois disso o repositório não grava mais nada. */
   apagarTudo(): Promise<void>;
   /**
@@ -1508,6 +1516,27 @@ export class RepositorioChaveValor implements RepositorioLocal {
     return this.emFila(async () => (await this.lerJson<Record<string, string>>('iniciosDeTreino', {}))[chave] ?? null);
   }
 
+  reenviarRecusadosDaPastaConcluida(conclusoesDesde: string): Promise<number> {
+    return this.emFila(async () => {
+      type Item = { situacao: SituacaoLocal; motivo: string | null };
+      let n = 0;
+      const voltar = async <T extends Item>(nome: string, recusado: (r: T) => boolean) => {
+        const lista = await this.lerJson<T[]>(nome, []);
+        const voltam = lista.filter((r) => r.situacao === 'FALHOU' && recusado(r));
+        for (const r of voltam) Object.assign(r, { situacao: 'LOCAL', motivo: null });
+        if (voltam.length) await this.gravarJson(nome, lista);
+        n += voltam.length;
+      };
+      const porPasta = (r: Item) => r.motivo === RECUSA_DE_PASTA_CONCLUIDA;
+      const treinos = new Set((await this.lerJson<RegistroLocal[]>('registros', []))
+        .filter((r) => r.situacao === 'FALHOU' && porPasta(r)).map(chaveDaSessaoConcluida));
+      // A conclusão primeiro: se o app fechar no meio, a série ainda marcada como recusada a traz na próxima abertura.
+      await voltar<RegistroSessaoConcluidaLocal>('sessoesConcluidas', (r) => r.motivo === RECUSA_SEM_SERIES && r.data >= conclusoesDesde && treinos.has(chaveDaSessaoConcluida(r)));
+      for (const nome of ['registros', 'registrosMobilidade', 'registrosCardio']) await voltar(nome, porPasta);
+      return n;
+    });
+  }
+
   reenviarFalhas(): Promise<number> {
     return this.emFila(async () => {
       let n = 0;
@@ -1532,31 +1561,44 @@ export class RepositorioChaveValor implements RepositorioLocal {
   }
 
   apagarTudo(): Promise<void> {
-    return this.emFila(() => {
+    return this.emFila(async () => {
       this.encerrado = true;
-      return apagarChavesDoUsuario(this.kv, this.usuarioId);
+      try {
+        await apagarChavesDoUsuario(this.kv, this.usuarioId);
+      } catch (erro) {
+        // Não apagou: quem pediu continua na conta, então volta a gravar (nada se perde calado).
+        this.encerrado = false;
+        throw erro;
+      }
     });
   }
 
   reterSoAFila(): Promise<number> {
     return this.emFila(async () => {
+      // Repositório encerrado lê vazio: limpar de novo levaria a fila que acabou de ser guardada.
+      if (this.encerrado) return 0;
       // A série recusada e o digitado ainda sem salvar também ficam (28/12): só existem aqui, e o aluno resolve ao voltar.
       const series = (await this.lerJson<RegistroLocal[]>('registros', [])).filter((r) => r.situacao !== 'ENVIADO');
       const digitado = podarRascunhos(await this.lerJson<unknown>('rascunhosDeSerie', {}), limiteGuardados(this.agora()));
       const digitados = Object.keys(digitado).length;
       const mobilidade = (await this.lerJson<RegistroMobilidadeLocal[]>('registrosMobilidade', [])).filter(
-        (r) => r.situacao === 'LOCAL',
+        (r) => r.situacao !== 'ENVIADO',
       );
+      const notas = (await this.lerJson<RegistroNotaLocal[]>('notasDeExercicio', [])).filter((r) => r.situacao !== 'ENVIADO');
+      const midias = (await this.lerJson<MidiaPendente[]>('midias', [])).filter((m) => m.estado !== 'enviada');
+      const placas = lerPlacasSalvas(await this.lerJson<unknown>('placasDoAluno', null)).pendentes;
+      // A sessão já aceita fica enquanto houver foto ou vídeo dela por enviar (a mídia só sai depois dela).
+      const comMidia = new Set(midias.map((m) => m.sessaoConcluidaId));
       const conclusoes = (await this.lerJson<RegistroSessaoConcluidaLocal[]>('sessoesConcluidas', [])).filter(
-        (r) => r.situacao === 'LOCAL',
+        (r) => r.situacao !== 'ENVIADO' || comMidia.has(r.id),
       );
-      const agua = (await this.lerJson<RegistroAguaLocal[]>('registrosAgua', [])).filter((r) => r.situacao === 'LOCAL');
-      const marcacoes = (await this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', [])).filter((r) => r.situacao === 'LOCAL');
-      const cardios = (await this.lerJson<RegistroCardioLocal[]>('registrosCardio', [])).filter((r) => r.situacao === 'LOCAL');
+      const agua = (await this.lerJson<RegistroAguaLocal[]>('registrosAgua', [])).filter((r) => r.situacao !== 'ENVIADO');
+      const marcacoes = (await this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', [])).filter((r) => r.situacao !== 'ENVIADO');
+      const cardios = (await this.lerJson<RegistroCardioLocal[]>('registrosCardio', [])).filter((r) => r.situacao !== 'ENVIADO');
       const preferenciaPendente = (await this.lerJson<PreferenciaDeMarcacaoLocal | null>('preferenciaDeMarcacao', null))?.situacao === 'LOCAL';
       const aguaPendente = (await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null))?.situacao === 'LOCAL';
       const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', [])));
-      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + cardios.length + aparelhos.length + digitados + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
+      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + cardios.length + aparelhos.length + notas.length + midias.length + placas.length + digitados + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
       // Grava a fila e a marca antes de apagar o resto: uma falha no meio não perde registro. Os depósitos ficam
       // só com o que está LOCAL (um vazio sai de vez: a chave entra na lista do que fica e levaria os enviados junto).
       // O início do treino (`iniciosDeTreino`) não é fila: sai junto com o resto.
@@ -1564,10 +1606,13 @@ export class RepositorioChaveValor implements RepositorioLocal {
         for (const [nome, lista] of [
           ['registros', series], ['registrosMobilidade', mobilidade], ['sessoesConcluidas', conclusoes], ['registrosAgua', agua],
           ['marcacoesDaDieta', marcacoes], ['aparelhos', aparelhos], ['registrosCardio', cardios],
+          ['notasDeExercicio', notas], ['midias', midias],
         ] as const) {
           if (lista.length) await this.kv.gravar(this.chave(nome), JSON.stringify(lista));
           else await this.kv.apagar([this.chave(nome)]);
         }
+        if (placas.length) await this.kv.gravar(this.chave('placasDoAluno'), JSON.stringify({ porExercicio: {}, pendentes: placas }));
+        else await this.kv.apagar([this.chave('placasDoAluno')]);
         if (digitados) await this.kv.gravar(this.chave('rascunhosDeSerie'), JSON.stringify(digitado));
         else await this.kv.apagar([this.chave('rascunhosDeSerie')]);
         // A preferência só fica se ainda não foi enviada; a enviada sai com o resto (o servidor a tem).
@@ -1630,15 +1675,15 @@ export const prefixoDoUsuario = (usuarioId: string) => `treinos:${usuarioId}:`;
  */
 export const SOBREVIVEM_AO_SAIR: readonly string[] = ['preferencias', 'passeioVisto', 'primeirosPassos'];
 
-/** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta, a preferência de marcar, a da água, os aparelhos e os cardios não enviados) e a marca com a data. */
+/** O que fica no aparelho quando a sessão acaba: o que ainda não foi enviado (séries, mobilidade, conclusões, água, marcação da dieta, preferências, aparelhos, cardios, notas, placas e mídia do treino) e a marca com a data. */
 /** Linha guardada antes de a marcação virar por refeição (sem `refeicoesMarcadas`): é descartada, nunca lida. */
 const noFormatoAtual = (r: MarcacaoDoDiaLocal) => Array.isArray(r.refeicoesMarcadas);
 
-export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'rascunhosDeSerie', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'registrosCardio', 'filaRetida'];
+export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'rascunhosDeSerie', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'registrosCardio', 'notasDeExercicio', 'midias', 'placasDoAluno', 'filaRetida'];
 
 /** Na sessão recusada ficam os aparelhos com edição ainda não enviada, sem as últimas montagens (o servidor as tem nas séries). */
 export const aparelhosRetidos = (aparelhos: readonly AparelhoLocal[]): AparelhoLocal[] =>
-  aparelhos.filter((a) => a.situacao === 'LOCAL' || a.situacao === 'CONFLITO')
+  aparelhos.filter((a) => a.situacao !== 'ENVIADO')
     .map((a) => ({ ...a, ultimas: {}, ...(a.conflito && { conflito: { ...a.conflito, ultimas: {} } }) }));
 
 /** `tambemFicam` = nomes (sem o prefixo do usuário) que `SOBREVIVEM_AO_SAIR` não cobre e que não devem sair. */

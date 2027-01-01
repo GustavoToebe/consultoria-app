@@ -7,7 +7,7 @@ import type { ConversaResumo, SituacaoDaConexaoDoWhatsApp } from '../../api/tipo
 import { linhaDaPessoa, nomeDaConversa, nomeNoCirculo, respostaLivreAte } from '../../dominio/mensagens';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { textoDoErro } from '../../ui/erros';
@@ -132,7 +132,7 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
         {acoes}
       </View>
       {corpo}
-      {rodape ? <View testID="responder" style={[estilos.responder, RODAPE_NA_WEB, { borderTopColor: cores.divisor, backgroundColor: cores.superficie }]}><View style={estilos.coluna}>{rodape}</View></View> : null}
+      {rodape ? <View testID="responder" style={[estilos.responder, RODAPE_NA_WEB, { borderTopColor: cores.divisor, backgroundColor: cores.superficie }]}>{rodape}</View> : null}
     </View>
   );
 }
@@ -147,8 +147,6 @@ const estilos = StyleSheet.create({
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), flexShrink: 0 },
   estado: { flex: 1, justifyContent: 'center', padding: espaco(2) },
   responder: { borderTopWidth: 1, padding: espaco(1.5) },
-  // A mesma coluna das mensagens (`Mensagens`): no monitor largo o campo não vira uma faixa de ponta a ponta.
-  coluna: { width: '100%', maxWidth: LARGURA_EDITOR, alignSelf: 'center' },
   rodape: { flexGrow: 1, flexShrink: 1, flexBasis: '100%', gap: espaco(0.5) },
   sugestao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
   textosDaSugestao: { flexGrow: 1, flexShrink: 1, flexBasis: 240, gap: 2 },

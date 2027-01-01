@@ -1,5 +1,5 @@
 import type { PainelAluno, UltimaCarga } from '../api/tipos';
-import { pacoteParaGuardar, treinandoNaVersao, type AndamentoNoAparelho } from './pacoteNoTreino';
+import { pacoteParaGuardar, podeGravarNoTreino, treinandoNaVersao, type AndamentoNoAparelho } from './pacoteNoTreino';
 import { chaveDoDescarteDoTreino } from './treinoEmAndamento';
 
 const HOJE = '2026-10-19';
@@ -82,5 +82,58 @@ describe('pacoteParaGuardar', () => {
     expect(r.ultimasCargasLivres?.e1).toEqual(carga(10, '2026-10-12'));
     const amanha = pacoteParaGuardar({ salvo: r, novo, andamento: parado, hoje: '2026-10-20', agora: AGORA });
     expect(amanha.ultimasCargas.x1).toEqual(carga(45, HOJE));
+  });
+});
+
+describe('podeGravarNoTreino (versão nova já baixada)', () => {
+  const guardar = (salvo: PainelAluno, andamento: AndamentoNoAparelho) =>
+    pacoteParaGuardar({ salvo, novo: pacote('v2'), andamento, hoje: HOJE, agora: AGORA });
+  const treino = (sessaoUid: string, data: string, planoVersaoId = 'v1') => ({ planoVersaoId, sessaoUid, data });
+
+  it('na versão antiga só o treino já começado; o resto, não', () => {
+    const retido = guardar(pacote('v1'), { ...parado, registros: [serie(5)] });
+    expect(retido.retencao?.terminar).toEqual([`s1|${HOJE}`]);
+    expect(retido.retencao?.treino?.versaoId).toBe('v2');
+    expect(podeGravarNoTreino(retido, treino('s1', HOJE))).toBe(true);
+    expect(podeGravarNoTreino(retido, treino('s2', HOJE))).toBe(false);
+    expect(podeGravarNoTreino(retido, treino('s1', '2026-10-18'))).toBe(false);
+  });
+
+  it('a lista não cresce nos downloads seguintes, e some quando a versão nova entra', () => {
+    const retido = guardar(pacote('v1'), { ...parado, registros: [serie(5)] });
+    const depois = guardar(retido, { ...parado, registros: [serie(5), serie(1, { sessaoUid: 's2' })] });
+    expect(depois.retencao?.terminar).toEqual([`s1|${HOJE}`]);
+    const livre = guardar(retido, parado);
+    expect(livre.treino?.versaoId).toBe('v2');
+    expect(livre.retencao).toBeUndefined();
+    expect(podeGravarNoTreino(livre, treino('s2', HOJE, 'v2'))).toBe(true);
+  });
+
+  it('o tentado em outro treino não estica a retenção', () => {
+    const retido = guardar(pacote('v1'), { ...parado, registros: [serie(5)] });
+    const rascunhoDeOutro = { [`v1|x9|${HOJE}`]: { em: haMinutos(1), contexto: { sessaoUid: 's2' } } } as unknown as AndamentoNoAparelho['rascunhos'];
+    expect(guardar(retido, { ...parado, registros: [serie(181)], rascunhos: rascunhoDeOutro }).treino?.versaoId).toBe('v2');
+  });
+
+  it('concluído segura 30 min, a não ser que o aluno tente começar outro', () => {
+    const andamento = { ...parado, registros: [serie(12)], conclusoes: [conclusao(10)] };
+    const retido = guardar(pacote('v1'), andamento);
+    expect(retido.treino?.versaoId).toBe('v1');
+    const trocado = pacoteParaGuardar({ salvo: retido, novo: pacote('v2'), andamento, hoje: HOJE, agora: AGORA, semFolga: true });
+    expect(trocado.treino?.versaoId).toBe('v2');
+  });
+
+  it('o cardio do plano com o cronômetro aberto segura a versão e pode ser gravado', () => {
+    const cardio = { planoVersaoId: 'v1', sessaoUid: 's2', data: HOJE, comecouEm: Date.parse(haMinutos(20)), timer: { inicioEm: 0, pausadoEm: null } };
+    const retido = guardar(pacote('v1'), { ...parado, cardio });
+    expect(retido.treino?.versaoId).toBe('v1');
+    expect(podeGravarNoTreino(retido, treino('s2', HOJE))).toBe(true);
+    expect(podeGravarNoTreino(retido, treino('s1', HOJE))).toBe(false);
+    expect(guardar(pacote('v1'), { ...parado, cardio: { ...cardio, planoVersaoId: null } }).treino?.versaoId).toBe('v2');
+  });
+
+  it('sem versão nova não há trava', () => {
+    expect(podeGravarNoTreino(pacote('v1'), treino('s2', HOJE))).toBe(true);
+    expect(podeGravarNoTreino(null, treino('s2', HOJE))).toBe(true);
   });
 });

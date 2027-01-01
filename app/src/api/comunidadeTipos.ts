@@ -1,4 +1,4 @@
-import type { FaceDoEmblema, MolduraDaTemporada, PatenteDoAluno, PeriodoDoRanking, TemporadaDoHistorico } from './gamificacaoTipos';
+import type { EstiloDoElo, FaceDoEmblema, MolduraDaTemporada, PatenteDoAluno, PeriodoDoRanking, TemporadaDoHistorico } from './gamificacaoTipos';
 import type { IniciarVideoRequest, RedeDaConsultoria } from './tipos';
 
 
@@ -155,10 +155,10 @@ export interface CriarPostRequest {
 }
 
 /**
- * Pod da comunidade (`PodResumo`): `membros` é contagem e `temMenor` só diz se algum nasceu há menos de 18 anos; nunca lista de gente.
+ * Pod da comunidade (`PodResumo`): `membros` é contagem (nula com a trava "só os próprios alunos") e `temMenor` só diz se algum nasceu há menos de 18 anos; nunca lista de gente.
  * `publicacoes` é a contagem de posts do grupo, que saem todos com ele ao excluir.
  */
-export interface PodResumo { id: string; nome: string; membros: number; temMenor: boolean; publicacoes: number; criadoEm: string }
+export interface PodResumo { id: string; nome: string; membros: number | null; temMenor: boolean; publicacoes: number; criadoEm: string }
 
 /** O pod do próprio aluno (`PodDoAluno`): só id e nome. */
 export interface PodDoAluno { id: string; nome: string }
@@ -254,6 +254,8 @@ export interface PerfilDaComunidade {
   treinosConcluidos?: number;
   /** Ausente com a gamificação desligada. Nunca vem extrato de outro aluno; XP, só o de `ranking`. */
   patente?: PatenteDoAluno;
+  /** O desenho do elo do colega; vem junto da `patente`. */
+  estiloDoElo?: EstiloDoElo;
   /** Semanas seguidas; só com a gamificação ligada. */
   semanasSeguidas?: number;
   /** XP e posição do ranking em vigor: só se o dono participa e quem olha também (ou é o próprio). `posicao` nula sem XP. */
@@ -286,7 +288,7 @@ export interface RecordesDoPerfil {
 }
 
 /** Colega na lista (`GET /aluno/comunidade/perfis`): só quem não reservou o perfil, `nome` já montado pela escolha dele. Sem cor nem moldura. */
-export interface ColegaDaLista { autorId: string; nome: string; patente?: PatenteDoAluno; temFoto: boolean }
+export interface ColegaDaLista { autorId: string; nome: string; patente?: PatenteDoAluno; temFoto: boolean; estiloDoElo?: EstiloDoElo }
 
 /** Uma página da lista de colegas; `total` conta só os visíveis. */
 export interface PaginaDeColegas { itens: ColegaDaLista[]; total: number }

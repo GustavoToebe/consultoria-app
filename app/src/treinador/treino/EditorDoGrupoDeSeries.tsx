@@ -2,7 +2,7 @@ import { Check, CircleAlert, CircleDashed, Trash2, TriangleAlert, X, type Lucide
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { Configuracao, Serie } from '../../api/tipos';
+import type { Configuracao, PerfilPrescrito, Serie } from '../../api/tipos';
 import { type GrupoDeSeries } from '../../dominio/agrupamento';
 import { maximoDeSeriesNoGrupo, opcoesDeQuantidade } from '../../dominio/camposDaSerie';
 import { LIMITE_SERIES, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
@@ -69,9 +69,10 @@ interface PropsDoGrupo {
   grupo: GrupoDeSeries; series: Serie[]; config: Configuracao; cardio: boolean; semCarga: boolean;
   /** Membro de superset/circuito com o descanso depois da volta: a série não acusa "Falta o descanso". */
   descansoSoDoGrupo: boolean;
+  perfilDoExercicio?: PerfilPrescrito | null;
   tipos: OpcaoDoTipo[]; podeMais: boolean; numero: number;
   porSerie: ReturnType<typeof problemasPorSerie>;
-  aoAlterar: (m: AlteracaoDeGrupo) => void; aoMudarSeries: (novas: Serie[]) => void;
+  aoAlterar: (m: AlteracaoDeGrupo) => void; aoMudarSeries: (novas: Serie[], so?: string) => void;
   aoQuantidade: (n: number) => void; aoRestPauseNaUltima: () => void; aoRemover: () => void;
   /** "Fechar edição": fecha o bloco e devolve o foco à linha da série (`TabelaDeBlocos`). */
   aoFechar: () => void;
@@ -84,7 +85,7 @@ interface PropsDoGrupo {
  * como o aluno" do cabeçalho do editor mostra as séries como o aluno as vê. O cardio fica no desenho anterior (Quantidade e
  * a leitura "Para o aluno" numa linha, com o estado da validação no ícone).
  */
-export function EditorGrupo({ grupo: g, series, config, cardio, semCarga, descansoSoDoGrupo, tipos, numero, porSerie, aoAlterar, aoMudarSeries, aoQuantidade, aoRestPauseNaUltima, aoRemover, aoFechar }: PropsDoGrupo) {
+export function EditorGrupo({ grupo: g, series, config, cardio, semCarga, descansoSoDoGrupo, perfilDoExercicio, tipos, numero, porSerie, aoAlterar, aoMudarSeries, aoQuantidade, aoRestPauseNaUltima, aoRemover, aoFechar }: PropsDoGrupo) {
   const s = g.series[0];
   const { erros } = problemasDoGrupoDeSeries(porSerie, g.inicio, g.series.length);
   const rodape = <View style={estilos.faixa}>
@@ -112,7 +113,7 @@ export function EditorGrupo({ grupo: g, series, config, cardio, semCarga, descan
   return <View style={estilos.corpo}>
     <LinhasDaSerie grupo={g} series={series} config={config} semCarga={semCarga} tipos={tipos} porSerie={porSerie}
       aoAlterar={aoAlterar} aoMudarSeries={aoMudarSeries} aoQuantidade={aoQuantidade} aoRestPauseNaUltima={aoRestPauseNaUltima}
-      linhasDaTecnica={linhasDaTecnica} descansoSoDoGrupo={descansoSoDoGrupo} />
+      linhasDaTecnica={linhasDaTecnica} descansoSoDoGrupo={descansoSoDoGrupo} perfilDoExercicio={perfilDoExercicio} />
     {rodape}
   </View>;
 }

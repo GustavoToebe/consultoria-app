@@ -8,9 +8,12 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -207,11 +210,21 @@ public record ConteudoTreino(
             @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = 60) String equipamento,
             // Omitida quando vazia: o app já instalado confere as chaves do exercício no pacote offline (formatoDoPacote).
             // O teto de 3 é do ValidadorTreino (422 no campo); aqui @Size só limita o tamanho do que chega.
-            @JsonInclude(JsonInclude.Include.NON_EMPTY) @Size(max = 10) List<@Valid @NotNull Alternativa> alternativas) {
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) @Size(max = 10) List<@Valid @NotNull Alternativa> alternativas,
+            // Perfil de resistência de todas as séries; o da série vence. Omitido quando nulo, como as alternativas.
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Valid PerfilPrescrito perfilDeResistencia) {
 
         /** Sem alternativas = lista vazia, nunca nulo (o mesmo JSON e a mesma igualdade). */
         public ExercicioPlano {
             alternativas = alternativas == null ? List.of() : alternativas;
+        }
+
+        /** Sem perfil de resistência. */
+        public ExercicioPlano(UUID uid, UUID exercicioId, String nome, String modalidade, String videoUrl,
+                              String observacao, Boolean progressao, String unidade, List<Serie> series, String cadencia,
+                              Integer isometriaSegundos, UUID grupoUid, String equipamento, List<Alternativa> alternativas) {
+            this(uid, exercicioId, nome, modalidade, videoUrl, observacao, progressao, unidade, series, cadencia,
+                    isometriaSegundos, grupoUid, equipamento, alternativas, null);
         }
 
         /** Sem alternativas (a maior parte dos exercícios). */
@@ -251,32 +264,37 @@ public record ConteudoTreino(
         /** Mesmo exercício com outras séries (o resto, inclusive execução e grupo, acompanha). */
         public ExercicioPlano comSeries(UUID novoUid, List<Serie> novas) {
             return new ExercicioPlano(novoUid, exercicioId, nome, modalidade, videoUrl, observacao, progressao, unidade,
-                    novas, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas);
+                    novas, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas, perfilDeResistencia);
         }
 
         public ExercicioPlano comGrupoUid(UUID novo) {
             return new ExercicioPlano(uid, exercicioId, nome, modalidade, videoUrl, observacao, progressao, unidade,
-                    series, cadencia, isometriaSegundos, novo, equipamento, alternativas);
+                    series, cadencia, isometriaSegundos, novo, equipamento, alternativas, perfilDeResistencia);
         }
 
         public ExercicioPlano comEquipamento(String novo) {
             return new ExercicioPlano(uid, exercicioId, nome, modalidade, videoUrl, observacao, progressao, unidade,
-                    series, cadencia, isometriaSegundos, grupoUid, novo, alternativas);
+                    series, cadencia, isometriaSegundos, grupoUid, novo, alternativas, perfilDeResistencia);
         }
 
         public ExercicioPlano comAlternativas(List<Alternativa> novas) {
             return new ExercicioPlano(uid, exercicioId, nome, modalidade, videoUrl, observacao, progressao, unidade,
-                    series, cadencia, isometriaSegundos, grupoUid, equipamento, novas);
+                    series, cadencia, isometriaSegundos, grupoUid, equipamento, novas, perfilDeResistencia);
         }
 
         public ExercicioPlano comObservacao(String novo) {
             return new ExercicioPlano(uid, exercicioId, nome, modalidade, videoUrl, novo, progressao, unidade,
-                    series, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas);
+                    series, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas, perfilDeResistencia);
         }
 
         public ExercicioPlano comNome(String novo) {
             return new ExercicioPlano(uid, exercicioId, novo, modalidade, videoUrl, observacao, progressao, unidade,
-                    series, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas);
+                    series, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas, perfilDeResistencia);
+        }
+
+        public ExercicioPlano comPerfil(PerfilPrescrito novo) {
+            return new ExercicioPlano(uid, exercicioId, nome, modalidade, videoUrl, observacao, progressao, unidade,
+                    series, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas, novo);
         }
     }
 
@@ -298,7 +316,15 @@ public record ConteudoTreino(
             Integer descansoSegundos,
             @Valid Tecnica tecnica,
             @Valid Cardio cardio,
-            @Size(max = 120) String alvoExtra) {
+            @Size(max = 120) String alvoExtra,
+            // Perfil de resistência só desta série: vale no lugar do do exercício (o objeto inteiro, sem mesclar).
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Valid PerfilPrescrito perfilDeResistencia) {
+
+        /** Sem perfil de resistência próprio. */
+        public Serie(UUID uid, String tipo, Integer repsMin, Integer repsMax, Boolean amrap, Carga carga, Esforco esforco,
+                     Integer descansoSegundos, Tecnica tecnica, Cardio cardio, String alvoExtra) {
+            this(uid, tipo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, tecnica, cardio, alvoExtra, null);
+        }
 
         /** Série só com tipo, repetições e carga (o resto a preencher com os {@code com...}). */
         public static Serie de(UUID uid, String tipo, Integer repsMin, Integer repsMax, Carga carga) {
@@ -370,49 +396,57 @@ public record ConteudoTreino(
 
         public Serie comUid(UUID novo) {
             return new Serie(novo, tipo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, tecnica, cardio,
-                    alvoExtra);
+                    alvoExtra, perfilDeResistencia);
         }
 
         public Serie comTipo(String novo) {
             return new Serie(uid, novo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, tecnica, cardio,
-                    alvoExtra);
+                    alvoExtra, perfilDeResistencia);
         }
 
         public Serie comReps(Integer min, Integer max) {
-            return new Serie(uid, tipo, min, max, amrap, carga, esforco, descansoSegundos, tecnica, cardio, alvoExtra);
+            return new Serie(uid, tipo, min, max, amrap, carga, esforco, descansoSegundos, tecnica, cardio, alvoExtra,
+                    perfilDeResistencia);
         }
 
         public Serie comAmrap(Boolean novo) {
             return new Serie(uid, tipo, repsMin, repsMax, novo, carga, esforco, descansoSegundos, tecnica, cardio,
-                    alvoExtra);
+                    alvoExtra, perfilDeResistencia);
         }
 
         public Serie comCarga(Carga nova) {
             return new Serie(uid, tipo, repsMin, repsMax, amrap, nova, esforco, descansoSegundos, tecnica, cardio,
-                    alvoExtra);
+                    alvoExtra, perfilDeResistencia);
         }
 
         public Serie comEsforco(Esforco novo) {
             return new Serie(uid, tipo, repsMin, repsMax, amrap, carga, novo, descansoSegundos, tecnica, cardio,
-                    alvoExtra);
+                    alvoExtra, perfilDeResistencia);
         }
 
         public Serie comDescanso(Integer segundos) {
-            return new Serie(uid, tipo, repsMin, repsMax, amrap, carga, esforco, segundos, tecnica, cardio, alvoExtra);
+            return new Serie(uid, tipo, repsMin, repsMax, amrap, carga, esforco, segundos, tecnica, cardio, alvoExtra,
+                    perfilDeResistencia);
         }
 
         public Serie comTecnica(Tecnica nova) {
             return new Serie(uid, tipo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, nova, cardio,
-                    alvoExtra);
+                    alvoExtra, perfilDeResistencia);
         }
 
         public Serie comCardio(Cardio novo) {
             return new Serie(uid, tipo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, tecnica, novo,
-                    alvoExtra);
+                    alvoExtra, perfilDeResistencia);
         }
 
         public Serie comAlvoExtra(String novo) {
-            return new Serie(uid, tipo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, tecnica, cardio, novo);
+            return new Serie(uid, tipo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, tecnica, cardio, novo,
+                    perfilDeResistencia);
+        }
+
+        public Serie comPerfil(PerfilPrescrito novo) {
+            return new Serie(uid, tipo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, tecnica, cardio,
+                    alvoExtra, novo);
         }
     }
 
@@ -1009,6 +1043,62 @@ public record ConteudoTreino(
         }
     }
 
+    /**
+     * Perfil de resistência que o treinador prescreve (docs/planos/perfil-de-resistencia.md): a divisão do peso e um
+     * recado; nulo = "Não usar". Os pontos são uma lista (o app sugere os nomes iniciais; aqui vale qualquer nome curto). O
+     * ponto sem percentual ou com 0 é guardado e conta zero. O app só faz a conta da % escrita. Espelho de
+     * {@code dominio/perfilDeResistencia.ts}.
+     */
+    public record PerfilPrescrito(
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = PerfilPrescrito.MAXIMO_DE_PONTOS) List<@Valid @NotNull PontoDaDivisao> divisao,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = PerfilPrescrito.RECADO_MAXIMO) String recado) {
+
+        public static final int MAXIMO_DE_PONTOS = 6;
+        public static final int NOME_DO_PONTO_MAXIMO = 20;
+        public static final int RECADO_MAXIMO = 120;
+
+        /** Problemas por campo (vazio = válido). Só a publicação e o modelo de séries conferem; o rascunho pode estar pela metade. */
+        public Map<String, String> problemas() {
+            Map<String, String> p = new LinkedHashMap<>();
+            if (divisao != null && divisao.size() > MAXIMO_DE_PONTOS) {
+                p.put("divisao", "A divisão do peso tem no máximo " + MAXIMO_DE_PONTOS + " pontos.");
+            } else if (divisao != null) {
+                Set<String> nomes = new HashSet<>();
+                int soma = 0;
+                for (int i = 0; i < divisao.size(); i++) {
+                    PontoDaDivisao ponto = divisao.get(i);
+                    String campo = "divisao[" + i + "]";
+                    if (ponto == null || ponto.nome() == null || ponto.nome().isBlank()) {
+                        p.put(campo + ".nome", "Dê um nome ao ponto.");
+                    } else if (ponto.nome().length() > NOME_DO_PONTO_MAXIMO) {
+                        p.put(campo + ".nome", "Nome do ponto com no máximo " + NOME_DO_PONTO_MAXIMO + " caracteres.");
+                    // O nome vira o do suporte na montagem do aluno, que RegrasDeMontagem recusa com caractere de controle.
+                    } else if (ponto.nome().chars().anyMatch(Character::isISOControl)) {
+                        p.put(campo + ".nome", "Nome do ponto com caractere inválido.");
+                    } else if (!nomes.add(ponto.nome().strip().toLowerCase(Locale.ROOT))) {
+                        p.put(campo + ".nome", "Nome de ponto repetido.");
+                    }
+                    Integer pc = ponto == null ? null : ponto.percentual();
+                    if (pc != null && (pc < 0 || pc > 100)) {
+                        p.put(campo + ".percentual", "Percentual de 0 a 100.");
+                    } else if (pc != null) {
+                        soma += pc;
+                    }
+                }
+                if (soma != 100) {
+                    p.put("divisao", "A divisão do peso precisa somar 100% (está em " + soma + "%).");
+                }
+            }
+            if (recado != null && recado.length() > RECADO_MAXIMO) {
+                p.put("recado", "Recado com no máximo " + RECADO_MAXIMO + " caracteres.");
+            }
+            return p;
+        }
+    }
+
+    public record PontoDaDivisao(@Size(max = PerfilPrescrito.NOME_DO_PONTO_MAXIMO) String nome, Integer percentual) {
+    }
+
     public static ConteudoTreino vazio() {
         return new ConteudoTreino(null, null, List.of());
     }
@@ -1076,6 +1166,12 @@ public record ConteudoTreino(
         return comSessoes(s -> new Sessao(s.uid(), s.nome(), s.diaSemana(), s.tipo(),
                 s.frequenciaSemanal(), s.observacao(), s.cardio(),
                 s.exercicios() == null ? null : s.exercicios().stream().map(f).toList(), s.grupos()));
+    }
+
+    /** Mesmo treino sem o perfil de resistência, no exercício e na série. */
+    public ConteudoTreino semPerfilDeResistencia() {
+        return comExercicios(e -> (e.series() == null ? e
+                : e.comSeries(e.uid(), e.series().stream().map(s -> s.comPerfil(null)).toList())).comPerfil(null));
     }
 
     /** Mesmo treino com outra metodologia (a cópia das regras que acompanha o plano). */

@@ -18,6 +18,11 @@ interface Props {
    * `Texto`; outra peça (os selos dos totais do "Resumo da semana", 12/12) entra como está.
    */
   resumo?: ReactNode;
+  /**
+   * Só com `recolhivel`: o que fica à vista enquanto o cartão está fechado e some ao abrir (o começo do recado do treinador,
+   * `aluno/RecadoDoTreinador`). Fora do botão do título, então não entra no nome dele.
+   */
+  resumoFechado?: ReactNode;
   /** Faixa de grupo (`CabecalhoDeGrupo`) rente às bordas, no lugar do título: o conteúdo ganha o padding só embaixo. */
   cabecalho?: ReactNode;
   /** Botões do cartão, à direita do título. */
@@ -67,7 +72,7 @@ interface Props {
  * no contraste alto, `contornoDoCartao`), cantos de 20 px e a `sombra` do tema, que é quem separa o cartão da página; o
  * título fica no próprio cartão, com o filete `divisor` embaixo (divisória interna: não acompanha o contorno no contraste alto). Separa seções, dias, exercícios.
  */
-export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, rodape, recolhivel, recolhido = true, aoAlternar, nivel = 2, faixa = true, marcador, periodo, aoLadoDoTitulo, preencher, style }: Props) {
+export function Cartao({ children, cabecalho, titulo, descricao, resumo, resumoFechado, acoes, rodape, recolhivel, recolhido = true, aoAlternar, nivel = 2, faixa = true, marcador, periodo, aoLadoDoTitulo, preencher, style }: Props) {
   const { cores, bordas, preferencias } = useTema();
   const { width } = useWindowDimensions();
   const [fechadoAqui, setFechado] = useState(recolhivel ? recolhido : false);
@@ -122,6 +127,9 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, 
             ) : null}
             {typeof resumo === 'string' ? <Texto style={[estilos.resumo, titulo && recolhivel ? estilos.resumoSobAlvo : null]}>{resumo}</Texto>
               : resumo ? <View style={titulo && recolhivel ? estilos.resumoSobAlvo : null}>{resumo}</View> : null}
+            {/* Tocar no texto cortado abre: na web quem trata é o clique da faixa (`naFaixa`); no celular, este toque (fora do leitor de tela). */}
+            {!resumoFechado || !fechado ? null : naFaixa ? <View style={estilos.resumoSobAlvo}>{resumoFechado}</View>
+              : <Pressable accessible={false} onPress={alternar} style={estilos.resumoSobAlvo}>{resumoFechado}</Pressable>}
             {descricao && !fechado ? <Texto variante="suave" style={estilos.descricao}>{descricao}</Texto> : null}
           </View>
           {acoes ? <View style={estilos.acoes}>{acoes}</View> : null}

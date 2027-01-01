@@ -13,6 +13,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { textoDoErro } from '../../ui/erros';
 import { Alerta, Vazio } from '../../ui/Estados';
+import { Permitido } from '../../ui/Permitido';
 import { Selo } from '../../ui/Selo';
 import { Tela } from '../../ui/Tela';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
@@ -39,7 +40,8 @@ const LARGURA_DAS_TRES = 1280;
  * o endereço, o título da aba ou o aparelho.
  */
 export function TelaMensagens() {
-  return <Tela rolar={false} bordas={['top']}><Conteudo /></Tela>;
+  // Além da guarda da rota: ela decide pelo caminho, e num instante da carga a tela montava e pedia as conversas sem permissão.
+  return <Tela rolar={false} bordas={['top']}><Permitido codigo="WHATSAPP_CONVERSAS_VER"><Conteudo /></Permitido></Tela>;
 }
 
 function Conteudo() {

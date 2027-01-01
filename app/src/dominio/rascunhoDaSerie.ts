@@ -46,6 +46,7 @@ export interface GravacaoDasEtapas {
   etapas: EtapaRegistrada[];
   referenciaCarga: number | null;
   referenciaOrigem: OrigemDaReferencia | null;
+  montagem?: MontagemDoAparelho;
 }
 
 export interface RascunhoDaSerie {

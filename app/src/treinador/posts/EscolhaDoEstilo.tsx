@@ -17,12 +17,12 @@ import { Texto } from '../../ui/Texto';
 import { GradeDeAmostras, OpcaoDeAmostra } from '../marca/GradeDeAmostras';
 import { PreviaDaPagina } from './PreviaDaPagina';
 
-/** A partir desta largura os cinco cabem numa linha; abaixo (o celular), três por linha, sem rolar para o lado. */
-const CINCO_EM_LINHA = 420;
+/** A partir desta largura os seis cabem numa linha; abaixo (o celular), três por linha, sem rolar para o lado. */
+const SEIS_EM_LINHA = 500;
 /** O anel de seleção em volta da miniatura, dos dois lados. */
 const ANEL = 8;
 const MINIATURA = { minima: 48, maxima: 96, raio: 6 } as const;
-const CINCO = ESTILOS_DO_POST.filter((e) => e.valor !== 'TEXTO');
+const DA_GRADE = ESTILOS_DO_POST.filter((e) => e.valor !== 'TEXTO');
 const POST_DE_TEXTO = ESTILOS_DO_POST.find((e) => e.valor === 'TEXTO')!;
 
 /**
@@ -41,7 +41,7 @@ export function EscolhaDoEstilo({ documento, indice, marca, baixar, aoMudar }: {
   const { marca: daSessao, atualizarMarca } = useSessao();
   const { avisar } = useAviso();
   const [guardando, setGuardando] = useState(false);
-  const porLinha = medida >= CINCO_EM_LINHA ? CINCO.length : 3;
+  const porLinha = medida >= SEIS_EM_LINHA ? DA_GRADE.length : 3;
   const largura = Math.max(MINIATURA.minima, Math.min(MINIATURA.maxima, Math.floor((medida - (porLinha - 1) * espaco(0.5) - 1) / porLinha) - ANEL));
   const altura = Math.round((largura * ALTURAS.FEED) / LARGURA_DA_ARTE);
   const pagina = paginaParaMostrar(documento.paginas[indice]);
@@ -67,7 +67,7 @@ export function EscolhaDoEstilo({ documento, indice, marca, baixar, aoMudar }: {
   };
   return (
     <View style={estilos.bloco} onLayout={(e) => setMedida(e.nativeEvent.layout.width)}>
-      <GradeDeAmostras rotulo="Estilo" rotuloVisivel minimo={MINIATURA.minima} maximo={CINCO.length} colunas={porLinha}
+      <GradeDeAmostras rotulo="Estilo" rotuloVisivel minimo={MINIATURA.minima} maximo={DA_GRADE.length} colunas={porLinha}
         depois={(
           <Pressable accessibilityRole="radio" accessibilityState={{ checked: deTexto }} aria-checked={deTexto} accessibilityLabel={`${POST_DE_TEXTO.rotulo}. ${SOBRE_O_POST_DE_TEXTO}`}
             onPress={() => escolher(POST_DE_TEXTO.valor)}
@@ -80,7 +80,7 @@ export function EscolhaDoEstilo({ documento, indice, marca, baixar, aoMudar }: {
             {deTexto ? <Check aria-hidden size={20} color={cores.texto} strokeWidth={3} /> : null}
           </Pressable>
         )}>
-        {CINCO.map(({ valor, rotulo }) => (
+        {DA_GRADE.map(({ valor, rotulo }) => (
           <OpcaoDeAmostra key={valor} nome={rotulo} selecionada={documento.estilo === valor} largura={largura} altura={altura} raio={MINIATURA.raio} aoEscolher={() => escolher(valor)}>
             {amostra(valor)}
           </OpcaoDeAmostra>

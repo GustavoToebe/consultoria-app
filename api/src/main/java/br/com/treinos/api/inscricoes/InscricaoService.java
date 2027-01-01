@@ -735,7 +735,7 @@ public class InscricaoService {
         // Depois do estado da inscrição: o aceite repetido diz "já aceita" (com o aluno), mesmo que o questionário escolhido
         // tenha sido arquivado entretanto. Ainda antes de qualquer efeito.
         if (questionarioId != null) questionarios.exigirAnamneseUsavel(questionarioId);
-        exigirEmailSemAluno(inscricoes, i.getEmail());
+        exigirEmailSemAluno(inscricoes, detalhes, i.getEmail());
         AlunoDetalhe aluno = cadastrarAluno(i, i.getEmail());
         String de = i.getSituacao().name();
         i.aceitar(aluno.id());
@@ -797,12 +797,12 @@ public class InscricaoService {
     }
 
     /** Aluno com este e-mail na consultoria: 409 {@code ALUNO_JA_EXISTE} com o id (só para quem vê alunos); e-mail nulo não confere. */
-    static void exigirEmailSemAluno(InscricaoRepository inscricoes, String email) {
+    static void exigirEmailSemAluno(InscricaoRepository inscricoes, DetalheDaInscricao detalhes, String email) {
         if (email == null) return;
         var mesmos = inscricoes.alunosComEmail(List.of(email.toLowerCase(Locale.ROOT)));
         if (!mesmos.isEmpty()) {
             String mensagem = "Já existe um aluno com este e-mail. Abra a ficha dele.";
-            UUID aluno = DetalheDaInscricao.alunoVisivel(mesmos.getFirst().id());
+            UUID aluno = detalhes.alunoAlcancavel(mesmos.getFirst().id());
             if (aluno == null) throw new ConflictException(mensagem, "ALUNO_JA_EXISTE");
             throw new ConflitoComRecursoException(mensagem, "ALUNO_JA_EXISTE", "alunoId", aluno);
         }

@@ -34,7 +34,8 @@ export function modalidadesExistentes(lista: readonly Pick<Exercicio, 'modalidad
   return ORDEM_DAS_MODALIDADES.filter((m) => presentes.has(m));
 }
 
-export const temVideo = (e: Pick<Exercicio, 'videoUrl'>): boolean => !!e.videoUrl?.trim();
+/** Vídeo próprio ou link: a mesma conta do filtro da API. */
+export const temVideo = (e: Pick<Exercicio, 'videoUrl' | 'videoProprio'>): boolean => !!e.videoProprio || !!e.videoUrl?.trim();
 /** Imagem própria ou foto do catálogo: o que a miniatura da lista mostra. */
 export const temImagem = (e: Pick<Exercicio, 'imagemPropriaEm' | 'imagens'>): boolean => e.imagemPropriaEm !== null || e.imagens.length > 0;
 
@@ -116,7 +117,7 @@ const passaNaMidia = (filtro: FiltroDeMidia, tem: boolean): boolean => filtro ==
  * que já tem e para o "Mostrar N exercícios" do painel contar sem ir ao servidor.
  */
 export function passaNosFiltros(
-  e: Pick<Exercicio, 'grupoMuscular' | 'modalidade' | 'videoUrl' | 'imagemPropriaEm' | 'imagens'> & Partial<Pick<Exercicio, 'tipoDeCardio'>>, f: FiltrosDeExercicios,
+  e: Pick<Exercicio, 'grupoMuscular' | 'modalidade' | 'videoUrl' | 'videoProprio' | 'imagemPropriaEm' | 'imagens'> & Partial<Pick<Exercicio, 'tipoDeCardio'>>, f: FiltrosDeExercicios,
 ): boolean {
   return (f.grupos.size === 0 || f.grupos.has(e.grupoMuscular?.trim() ?? ''))
     && (f.tiposDeCardio.size === 0 || f.tiposDeCardio.has(e.tipoDeCardio ?? ''))

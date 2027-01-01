@@ -90,7 +90,7 @@ Congelar critério e prêmio ao abrir adesões. Durante as 48 h propostas após 
 
 ### 5. Perfil de resistência por série
 
-**Experiência.** Em aparelhos compatíveis, configurar as posições do seletor de resistência (came) com a numeração ou os nomes da máquina. Sugerir a última posição como opção editável. Permitir substituir por série sem alterar as anteriores. Manter a tela simples nos demais aparelhos.
+**Experiência.** Em aparelhos compatíveis, configurar as posições da alavanca de resistência (came) com a numeração ou os nomes da máquina. Sugerir a última posição como opção editável. Permitir substituir por série sem alterar as anteriores. Manter a tela simples nos demais aparelhos.
 
 **Implementação.** Estender o cadastro e a cópia histórica do passo 2 com identificador e rótulo da posição. Exibir em “Ver treino”, histórico e comparação por aparelho e perfil. Sinalizar mudança de posição e evitar comparar recordes de perfis diferentes como equivalentes. Não converter perfis em carga nem assumir que todas as máquinas têm cinco posições.
 
@@ -116,5 +116,5 @@ Congelar critério e prêmio ao abrir adesões. Durante as 48 h propostas após 
 - 3B: conciliação de páginas além da junção por aluno, aviso de duplicata entre páginas e origem de cada campo exigem mudança no contrato da leitura.
 - 3B: reduzir no aparelho o JPG ou PNG acima de 900 KB escolhido em arquivo ou arrastado (hoje só pela galeria) é decisão de produto (legibilidade).
 - 3A: envio automático por WhatsApp oficial (modelo aprovado e adesão), nova tentativa do push e conferência de entrega incerta, retenção das mensagens e sobreposição com o aviso "para quem sumiu" (quem liga os dois manda dois avisos).
-- Passo 5, limites: (1) as posições do seletor ficam no cadastro do aparelho do aluno; em outro celular volta só a posição usada na última montagem, e recadastrar gera identificador novo (os recordes recomeçam nessa posição); (2) o "Ver treino" lista as montagens do exercício na ordem das séries, sem numerar cada uma; (3) sem posição informada a série forma um grupo próprio de recordes, separado das que têm posição.
+- Passo 5, limites: (1) as posições da alavanca ficam no cadastro do aparelho do aluno; em outro celular volta só a posição usada na última montagem, e recadastrar gera identificador novo (os recordes recomeçam nessa posição); (2) o "Ver treino" lista as montagens do exercício na ordem das séries, sem numerar cada uma; (3) sem posição informada a série forma um grupo próprio de recordes, separado das que têm posição.
 - Passo 4 ainda não entregue. Validar com o treinador os padrões propostos de empate, tolerância offline e apresentação de cargas assimétricas antes de fechar as respectivas regras.

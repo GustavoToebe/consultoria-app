@@ -1,5 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.pagamentos.PagamentosDtos.AlunosEmAtraso;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Numeros;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaInadimplentes;
@@ -34,10 +35,12 @@ public class FinanceiroController {
 
     private final FinanceiroService financeiro;
     private final ExportacaoFinanceiraService exportacao;
+    private final LimiteTentativas limite;
 
-    public FinanceiroController(FinanceiroService financeiro, ExportacaoFinanceiraService exportacao) {
+    public FinanceiroController(FinanceiroService financeiro, ExportacaoFinanceiraService exportacao, LimiteTentativas limite) {
         this.financeiro = financeiro;
         this.exportacao = exportacao;
+        this.limite = limite;
     }
 
     @PreAuthorize(LER)
@@ -95,7 +98,29 @@ public class FinanceiroController {
     @GetMapping("/financeiro/exportacao")
     public ResponseEntity<byte[]> exportar(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
-        var csv = exportacao.exportar(de, ate);
+        return anexo(exportacao.exportar(de, ate));
+    }
+
+    /** CSV do extrato do período, com o mesmo acesso do extrato na tela (fechado para "só os próprios alunos"). */
+    @PreAuthorize(LancamentoController.LER + " and hasAuthority('PERM_ALUNO_LER')")
+    @GetMapping("/financeiro/exportacao/extrato")
+    public ResponseEntity<byte[]> exportarExtrato(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+                                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+                                                  @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.exportacaoDoExtrato(eu.usuarioId());
+        return anexo(exportacao.exportarExtrato(de, ate));
+    }
+
+    /** CSV do resultado do mês: só categorias e totais, sem aluno. */
+    @PreAuthorize(LancamentoController.LER)
+    @GetMapping("/financeiro/exportacao/resultado")
+    public ResponseEntity<byte[]> exportarResultado(@RequestParam(required = false) String mes,
+                                                    @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.exportacaoDoResultado(eu.usuarioId());
+        return anexo(exportacao.exportarResultado(mes));
+    }
+
+    private static ResponseEntity<byte[]> anexo(ExportacaoFinanceiraService.Csv csv) {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + csv.nomeDoArquivo() + "\"")
                 .cacheControl(CacheControl.noStore())

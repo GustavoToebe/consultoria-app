@@ -168,3 +168,13 @@ describe('propriedade: nenhuma entrada gera janela inválida', () => {
     }
   });
 });
+
+describe('limite de quem chama (o vídeo do exercício tem até 20 s)', () => {
+  const dur = 61 * SEG;
+  it('todas as funções respeitam o `maximoMs`', () => {
+    expect(janelaInicial(dur, 20_000)).toEqual({ inicioMs: 0, fimMs: 20_000 });
+    expect(moverInicio({ inicioMs: 10_000, fimMs: 30_000 }, 2000, dur, 20_000)).toEqual({ inicioMs: 10_000, fimMs: 30_000 });
+    expect(moverFim({ inicioMs: 10_000, fimMs: 20_000 }, 99_999, dur, 20_000)).toEqual({ inicioMs: 10_000, fimMs: 30_000 });
+    expect(deslocar({ inicioMs: 0, fimMs: 20_000 }, 99_999, dur, 20_000)).toEqual({ inicioMs: 41_000, fimMs: 61_000 });
+  });
+});

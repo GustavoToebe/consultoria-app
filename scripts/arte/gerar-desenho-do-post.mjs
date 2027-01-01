@@ -14,11 +14,12 @@
 //                        Do Neon, no lugar das cores do post: noite (fundo quase preto), claro (texto), brilho (o destaque
 //                        ajustado) e noiteViva (noite com um pouco do brilho)
 //   enfeites             formas atrás de tudo: x, largura, raio, cor e a altura por `topo`, `base` e `altura` (duas bastam);
-//                        `acimaDaMarca` mede a `base` a partir do fim do conteúdo, e não da página. Com `halo` (% de
-//                        opacidade no meio), em vez da forma sai uma luz difusa na elipse do lugar
+//                        `acimaDaMarca` mede a `base` a partir do fim do conteúdo, e não da página; `menosNaUltima` a tira da última
+//                        página do post (a seta para passar). Com `halo` (% de opacidade no meio), em vez da forma sai uma luz difusa
+//                        na elipse do lugar
 //   marca                lugar da logo ou do nome, no pé (null = sem); `espaco` é o vão até o resto; `tamanhos.PEQUENA|GRANDE`
 //                        troca x, largura, altura, recuoX, recuoY e nome (MEDIA e SO_NOME usam os da base); `alinhar` encosta num lado (sobre a foto
-//                        inteira fica no centro da tarja)
+//                        inteira fica no centro da tarja); `noAlto` põe a marca em cima (`pe` conta do alto) e o conteúdo começa depois dela
 //   painel               atrás da pilha quando há imagem; `alturaMaxima` é o % da área que ela pode tomar;
 //                        `semFundo` quando cada texto traz a própria caixa
 //   foto                 a imagem numa parte da página, e não atrás de tudo: x, largura, raio, `topo` e `base` (até onde vai do

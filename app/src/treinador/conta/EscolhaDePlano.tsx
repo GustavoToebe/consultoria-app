@@ -43,7 +43,8 @@ export function EscolhaDePlano({ resumo, outraAcao }: {
   const { avisar } = useAviso();
   const { largura, aoMedir } = useFaixaDeLargura();
   const [escolhido, setEscolhido] = useState<PlanoDeVenda['codigo'] | null>(null);
-  const atende = resumo ? planoQueAtende(resumo.alunos, resumo.equipe) : null;
+  // Sem os totais (trava "só os próprios alunos"), nenhum plano vem escolhido.
+  const atende = resumo && resumo.alunos !== null && resumo.equipe !== null ? planoQueAtende(resumo.alunos, resumo.equipe) : null;
   const plano = PLANOS.find((p) => p.codigo === (escolhido ?? atende?.codigo)) ?? null;
   const cheio = largura < LARGURA_DOS_BOTOES_LADO_A_LADO;
 
@@ -65,7 +66,7 @@ export function EscolhaDePlano({ resumo, outraAcao }: {
           titulo: p.nome,
           destaque: { valor: moedaParaTela(p.mensal), sufixo: 'por mês' },
           descricao: limitesDoPlanoDeVenda(p),
-          selo: p === atende && resumo ? fraseQueAtende(resumo.alunos) ?? undefined : undefined,
+          selo: p === atende && resumo?.alunos != null ? fraseQueAtende(resumo.alunos) ?? undefined : undefined,
         }))} />
       <View style={cheio ? estilos.botoesEmpilhados : estilos.botoes}>
         <Botao rotulo={plano ? `Contratar ${plano.nome} pelo WhatsApp` : 'Contratar pelo WhatsApp'} Icone={IconeWhatsApp}

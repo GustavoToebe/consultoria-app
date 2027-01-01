@@ -34,9 +34,16 @@ consultorias/<consultoriaId>/treino/<midiaId>.mp4   (vídeo, mp4 ou mov)
   o objeto (tamanho e assinatura `ftyp`). Pendente há mais de 1 h sai do banco e o objeto vai para a fila (`SessaoMidiaManutencao`).
   A leitura é por endereço de 5 min pedido só no toque (`…/link`), sem token nem cookie da API.
 - **Metadados do vídeo (ex.: localização) não são limpos no servidor**: risco aceito (D6).
-- **Remoção:** apagar a mídia, a sessão ou o aluno (anonimização e "Excluir minha conta") enfileira em `foto_remocao`; depois do commit
-  o servidor já tenta apagar no bucket e, se falhar, a fila repete com espera crescente. A fila guarda só o id (sem o tipo), então quem
-  apaga tenta as duas chaves (`.jpg` e `.mp4`); apagar o que não existe não é erro.
+- **Remoção:** apagar a mídia, a sessão ou o aluno (anonimização e "Excluir minha conta") enfileira em `foto_remocao`. Ao apagar a
+  mídia e na limpeza do aluno, o servidor já tenta apagar no bucket depois do commit, e quem conclui o item é a fila (a cada 30 s). Se
+  falhar, a fila repete com espera crescente. A fila guarda só o id (sem o tipo), então quem apaga tenta as duas chaves (`.jpg` e
+  `.mp4`); apagar o que não existe não é erro.
+- **Apagada pelo aluno (V611):** a linha fica em `sessao_midia` com `apagada_em` preenchida (sem lista, link nem lugar nos limites de 4
+  fotos e 1 vídeo; no limite do dia continua contando) e sai com a sessão ou com o aluno. Reenviar o mesmo id não grava nada: o PUT da
+  foto e o `video/confirmar` respondem 200 e o `video/iniciar` responde 409 `MIDIA_EM_USO`, o que fecha o item na fila do aparelho.
+- **Bytes que ainda podem chegar:** o servidor tenta apagar o objeto na hora e o item fica na fila; para vídeo e para foto sem a
+  gravação confirmada, a fila só passa 20 min depois (a URL de envio vale 5). A fila não apaga o objeto do treino de uma mídia não
+  apagada com o mesmo id (reenvio depois de um descarte).
 - Está sob o mesmo prefixo `consultorias/<consultoriaId>/`: o procedimento abaixo apaga também a mídia do treino.
 
 ## Vídeo de campeonato (24/12, V245; plano `docs/planos/campeonatos.md`)
@@ -48,6 +55,21 @@ consultorias/<consultoriaId>/campeonato/<videoId>.mp4
 Tentativa recusada, apagada, abandonada há mais de 1 h, do grupo excluído ou do aluno anonimizado enfileira em `foto_remocao` (quem
 apaga tenta também esta chave). Se a URL de envio ainda puder valer (20 min desde a emissão), a remoção é agendada para depois,
 senão o PUT em curso deixaria o arquivo órfão.
+
+## Vídeo do exercício (30/12, V613; plano `docs/planos/video-do-treinador.md`)
+O treinador envia um vídeo próprio para um exercício da biblioteca; os alunos com o exercício no plano publicado o assistem. Metadados em
+`exercicio_video`; regras em `docs/regras/api-catalogo-e-planejamento.md`.
+```
+consultorias/<consultoriaId>/exercicios/<videoId>.mp4   (o vídeo conferido; e o envio, com outro id)
+```
+- MP4, até 5 MB e 20 s. PUT de 5 min num nome de envio; o `confirmar` lê o arquivo, recusa se tiver qualquer bloco de metadados
+  (logo, localização) e regrava o mesmo conteúdo no nome do vídeo, que nunca teve URL de envio. Leitura por endereço de 5 min.
+- O envio nasce com a remoção agendada na fila (20 min), confirmado ou não. Trocar e remover enfileiram o vídeo anterior.
+- Espaço: 1 GB por consultoria (`TREINOS_EXERCICIO_VIDEO_LIMITE`).
+- CORS do bucket: `PUT` (envio) e `GET` (a cópia no aparelho do aluno), só da origem do site, cabeçalho `content-type`. Sem o `GET` o
+  vídeo toca do mesmo jeito; só a cópia não é guardada.
+- **Imagem de pessoa é dado pessoal** e vai a todos os alunos com o exercício. Anonimizar um aluno que apareça no vídeo não o acha:
+  o treinador remove o vídeo à mão.
 
 ## Quando uma consultoria sair: apagar tudo dela pelo prefixo
 Tudo o que a consultoria tem no bucket está sob `consultorias/<consultoriaId>/`. Para encerrar:
@@ -80,4 +102,4 @@ O treinador sobe fotos de antes do app, com a data original, para quem migra de 
 
 ## Variáveis
 `TREINOS_FOTOS_HABILITADO` (padrão `false`), `TREINOS_FOTOS_ENDPOINT`, `TREINOS_FOTOS_BUCKET`, `TREINOS_FOTOS_CHAVE`,
-`TREINOS_FOTOS_SEGREDO` e, opcional, `TREINOS_FOTOS_REGIAO` (`auto` no R2). Segredos só em variável de ambiente, sem valor padrão.
+`TREINOS_FOTOS_SEGREDO` e, opcional, `TREINOS_FOTOS_REGIAO` (`auto` no R2). O espaço dos vídeos de exercício é `TREINOS_EXERCICIO_VIDEO_LIMITE` (padrão `1GB`). Segredos só em variável de ambiente, sem valor padrão.

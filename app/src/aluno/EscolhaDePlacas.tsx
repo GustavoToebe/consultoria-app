@@ -21,7 +21,8 @@ type Modo = 'kg' | 'placas';
  * todos os aparelhos; sempre no mesmo lugar) que vai na faixa do título das séries, junto do Histórico; e `linha`, que
  * aparece logo abaixo dessa faixa só em placas: "placa de 5 kg · Ajustar" ou, enquanto o peso nunca foi informado, o aviso da
  * primeira vez com "Informar peso da placa" (D8), na tela e sem bloquear nada. Trocar de modo muda só as séries ainda não
- * feitas; as feitas mostram o que foram. Sem `dados` (exercício fora das placas, prévia), as duas peças são nulas.
+ * feitas; as feitas mostram o que foram. Com `pedePorPonto`, a `linha` traz também o pedido do treinador e o "Lançar em kg".
+ * Sem `dados` (exercício fora das placas, prévia), as duas peças são nulas.
  */
 export function useEscolhaDePlacas(dados: {
   nome: string;
@@ -30,6 +31,8 @@ export function useEscolhaDePlacas(dados: {
   definir: (mudanca: MudancaDePlacas) => Promise<ResultadoDasPlacas>;
   /** O aviso do peso nunca informado mora no cartão da carga de trabalho (hotfix de 18/12): aqui só a folha. */
   avisoNoCartao?: boolean;
+  /** O treinador dividiu o peso por ponto em alguma série por fazer, e em placas não há onde lançar: o aviso com a volta para kg. */
+  pedePorPonto?: boolean;
 } | null): { seletor: ReactNode; linha: ReactNode; abrirPeso: () => void } {
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
@@ -69,6 +72,13 @@ export function useEscolhaDePlacas(dados: {
             </View>
           </Alerta>
         </View>
+      ) : null}
+      {emPlacas && dados.pedePorPonto ? (
+        <Alerta tom="atencao" texto="Seu treinador pediu o peso por ponto">
+          <View style={estilos.acao}>
+            <Botao rotulo={`Lançar em ${unidade}`} rotuloAcessivel={`Lançar em ${unidade}: ${nome}`} tipo="secundario" aoTocar={() => mudarModo('kg')} />
+          </View>
+        </Alerta>
       ) : null}
       {folhaAberta ? <FolhaPesoDaPlaca nome={nome} salvo={pesoDaPlacaKg} definir={definir} aoFechar={() => setFolhaAberta(false)} /> : null}
     </View>

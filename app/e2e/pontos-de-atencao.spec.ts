@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { Atualizacao } from '../src/api/tipos';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 import { ANTERIOR, ATUAL, ID, LISTA, rotasDaRevisao, SO_COM_PONTOS, SO_PONTOS } from './pontos-de-atencao-falsos';
 import { resposta as regrasFalsas } from './regras-de-atencao-falsas';
 import { caixaParada } from './layoutEstavel';
@@ -124,6 +125,7 @@ for (const largura of [390, 1280, 1920]) {
         await historicoChegou;
         await json(route, [ATUAL, ANTERIOR]);
       }) });
+      await page.clock.setFixedTime(new Date('2026-11-24T15:00:00Z'));
       await page.goto(`/treinador/atualizacoes/${ID}`);
       await expect(page.getByRole('heading', { level: 1, name: new RegExp(`${ALUNO.nome} · Atualização`) })).toBeVisible();
       const bloco = page.getByTestId('pontos-de-atencao');
@@ -236,7 +238,7 @@ test('chave desligada: nada de pontos de atenção na lista nem na revisão, nem
   await page.keyboard.press('Escape');
   // Fechar a folha volta a entrada dela no histórico (`history.go(-1)`, assíncrono): o `goto` no meio é cancelado (ERR_ABORTED).
   await expect(page.getByRole('dialog', { name: 'Filtros de atualizações' })).toHaveCount(0);
-  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+  await historicoAssentado(page);
   await page.goto(`/treinador/atualizacoes/${LISTA[0].id}?situacao=PARA_REVISAR&comAtencao=true`);
   await expect(page.getByRole('heading', { name: 'O que mudou' })).toBeVisible();
   await expect(page.getByTestId('pontos-de-atencao')).toHaveCount(0);

@@ -16,7 +16,9 @@ import java.util.UUID;
 
 /**
  * A conversa com um contato pelo número conectado. {@code donoId} é quem conectou o número quando ela nasceu: sem aluno nem
- * interessado, só ele a vê. Nome e telefone são dados pessoais: nunca em log, auditoria, endereço ou erro.
+ * interessado, só ele a vê. Desativado, ela passa ao Administrador que reconectar o mesmo número (só por
+ * {@code ConversaRepository.passarDeDonoDesativado}; a entidade nunca regrava o dono). Nome e telefone são dados pessoais: nunca em
+ * log, auditoria, endereço ou erro.
  */
 @Entity
 @Table(name = "whatsapp_conversa")

@@ -23,8 +23,10 @@ export const enderecoDosAlunosDaTag = (id: string) => ({ pathname: '/treinador/a
  * `aria-current` na que está em edição e `aria-controls` para o painel); o link e o ⋯ são irmãos do botão, nunca filhos. A
  * linha em edição tem a seleção neutra (`sobre` + contorno `bordaCampo`); o mouse em cima acende. Só leitura: sem botão nem ⋯.
  */
-export function LinhaDaTag({ tag, editando, ocupado, aoEditar, aoAbrirAcoes }: {
+export function LinhaDaTag({ tag, editando, ocupado, aoEditar, aoAbrirAcoes, soProprios = false }: {
   tag: TagDaConsultoria; editando: boolean; ocupado: boolean;
+  /** Trava "só os próprios alunos": a contagem é só dos meus, e o zero diz isso. */
+  soProprios?: boolean;
   /** Sem ele (só leitura), a linha não abre o painel. */
   aoEditar?: () => void;
   /** Sem ele (só leitura), a linha não tem ⋯. */
@@ -49,7 +51,7 @@ export function LinhaDaTag({ tag, editando, ocupado, aoEditar, aoAbrirAcoes }: {
       {/* A contagem logo depois do chip (não na outra ponta da linha larga). */}
       {tag.totalAlunos > 0
         ? <LinkTexto href={enderecoDosAlunosDaTag(tag.id)} texto={textoDosAlunosDaTag(tag.totalAlunos)} />
-        : <Texto variante="suave">{textoDosAlunosDaTag(0)}</Texto>}
+        : <Texto variante="suave">{soProprios ? 'Nenhum aluno seu' : textoDosAlunosDaTag(0)}</Texto>}
       {/* O vazio até o ⋯ também abre a tag com o mouse; para o teclado e o leitor de tela, o botão do chip já basta. */}
       {aoEditar ? <Pressable accessible={false} focusable={false} tabIndex={-1} aria-hidden onPress={aoEditar} style={estilos.resto} /> : <View style={estilos.resto} />}
       {aoAbrirAcoes ? (

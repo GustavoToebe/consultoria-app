@@ -29,6 +29,7 @@ import { CartaoTreinosConcluidos } from '../../../treinador/CartaoTreinosConclui
 import { CartaoTrocasDeExercicio } from '../../../treinador/CartaoTrocasDeExercicio';
 import { FolhaDeAcoes } from '../../../treinador/FolhaDeAcoes';
 import { FotoDePerfilEditavel } from '../../../treinador/FotoDePerfilEditavel';
+import { EditorDaAgenda } from '../../../treinador/agenda/EditorDaAgenda';
 import { ResumoDoAluno } from '../../../treinador/ResumoDoAluno';
 import { CartaoPeso } from '../../../treinador/CartaoPeso';
 import { CartaoAvaliacaoFisica } from '../../../treinador/CartaoAvaliacaoFisica';
@@ -44,6 +45,7 @@ import { CartaoContratos } from '../../../treinador/contratos/CartaoContratos';
 import { DadosDoAluno } from '../../../treinador/DadosDoAluno';
 import { AcoesDePrivacidade } from '../../../treinador/privacidade/AcoesDePrivacidade';
 import { Abas } from '../../../ui/Abas';
+import { esquecerAluno, lembrarAluno } from '../../../ui/alunosRecentes';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { useSaidaGuardada } from '../../../ui/GuardaDeSaida';
@@ -80,6 +82,7 @@ export default function FichaAluno() {
   }>();
   const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados } = useSessao();
   const { confirmar } = useSaidaGuardada();
+  const { avisar } = useAviso();
   const contexto = { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados };
   const visiveis = abasVisiveis(contexto);
   // `?editar=1` e `?pastaId=` mandam na aba até saírem do endereço (quem os consome grava a aba junto, para não voltar ao Resumo).
@@ -121,6 +124,15 @@ export default function FichaAluno() {
   const verTudo = periodoDaAba.escolha === 'TUDO' ? undefined : () => setPeriodoDaAba({ ...periodoInicial('TUDO'), mexeu: true });
   const naEvolucao = { periodo: periodoDaAba.periodo, aoVerTudo: verTudo };
   const renovacao = useRenovarPasta(aluno ? cicloDoAluno(aluno.diasAtualizacao, padrao) : null, mudouPastas);
+  // Os últimos alunos abertos da busca global (31/12); o anonimizado sai da lista.
+  const nomeParaLembrar = aluno && !aluno.anonimizado ? aluno.nome : null;
+  const chegouId = aluno?.id;
+  useEffect(() => {
+    if (!chegouId) return;
+    if (nomeParaLembrar === null) esquecerAluno(chegouId);
+    else lembrarAluno({ id: chegouId, nome: nomeParaLembrar });
+  }, [chegouId, nomeParaLembrar]);
+  const [marcando, setMarcando] = useState(false);
   const [menu, setMenu] = useState(false);
   const [confirmarSituacao, setConfirmarSituacao] = useState(false);
   // `?pastaId=` ("Voltar à pasta", "Abrir pasta" da atualização, a atividade recente) abre a Folha da pasta na aba Planos e
@@ -224,12 +236,14 @@ export default function FichaAluno() {
   const acessoRef = useRef<View>(null);
   // O bloco só monta depois de a aba medir a largura (`BlocosDaFicha`): a rolagem espera ele aparecer.
   const [acessoMedido, setAcessoMedido] = useState(0);
+  // As colunas ainda podem trocar peças de lugar depois da primeira rolagem: rola de novo quando assentam, e só então tira o `?secao`.
+  const [colunasAssentadas, setColunasAssentadas] = useState(false);
   useEffect(() => {
     if (secao !== 'acesso' || aba !== 'ficha' || !alunoChegou || !acessoRef.current) return;
     // shortcut: só a web rola até o bloco; no celular a aba abre no topo, rolar exige o ScrollView da Tela.
     if (Platform.OS === 'web') (acessoRef.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'start' });
-    router.setParams({ secao: undefined });
-  }, [secao, aba, alunoChegou, acessoMedido]);
+    if (colunasAssentadas) router.setParams({ secao: undefined });
+  }, [secao, aba, alunoChegou, acessoMedido, colunasAssentadas]);
   const temMenu = !!aluno &&((pode('ALUNO_ALTERAR') && !aluno.anonimizado) || pode('ALUNO_EXPORTAR') || (pode('ALUNO_ANONIMIZAR') && !aluno.ativo && !aluno.anonimizado));
 
   // `esticar`: o último cartão de uma coluna dos Dados ou de uma pilha do Acompanhamento ou da Evolução cresce até a base da linha (09/12; 11/12 Treinos e Recordes);
@@ -301,7 +315,7 @@ export default function FichaAluno() {
     }
     const lista = blocosDaAba(aba, contexto);
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
-    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
+    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} aoAssentar={setColunasAssentadas} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
     const seletor = aba === 'evolucao' ? (
       <View style={estilos.topoDaEvolucao}>
         <View style={estilos.periodo}><SeletorDePeriodo valor={periodoDaAba} aoMudar={(p) => setPeriodoDaAba({ ...p, mexeu: true })} /></View>
@@ -355,6 +369,7 @@ export default function FichaAluno() {
       {/* zIndex 1: o balão do ⓘ do cabeçalho passa por cima dos cartões, que vêm depois (cada `View` da web é um contexto de empilhamento). */}
       <View onLayout={aoMedir} style={{ zIndex: 1 }}>
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
+        aoMarcarCompromisso={aluno?.ativo && !aluno.anonimizado && pode('AGENDA_ALTERAR') ? () => setMarcando(true) : undefined}
         aoAbrirPlanos={visiveis.includes('planos') ? () => setAba('planos') : undefined}
         foto={aluno ? (
           <FotoDePerfilEditavel alunoId={aluno.id} alunoNome={aluno.nome} anonimizado={aluno.anonimizado} aoAnonimizado={recarregar}
@@ -373,6 +388,10 @@ export default function FichaAluno() {
               remontar no arranjo certo (busca tudo de novo). Um quadro sem conteúdo, nunca um salto. */}
           {mediu ? conteudoDaAba(aluno) : null}
           {renovacao.painel}
+          {marcando ? (
+            <EditorDaAgenda visivel aoFechar={() => setMarcando(false)} inicial={{ aluno: { id: aluno.id, nome: aluno.nome } }}
+              aoSalvar={() => { setMarcando(false); avisar('Compromisso marcado na agenda.', 'sucesso'); }} />
+          ) : null}
           {menu ? (
             <FolhaDeAcoes titulo={aluno.nome} aoFechar={() => setMenu(false)} acoes={[
               // A mesma Folha do círculo da foto (D4): quem usa o toque também acha a troca aqui.
@@ -515,7 +534,11 @@ function RolagemPorAba({ aba, paraUmaSecao }: { aba: AbaDaFicha; paraUmaSecao: b
       if (Math.abs(posicao() - y) > 2 && tentativas < 20) relogio = setTimeout(tentar, 50);
     };
     const quadro = requestAnimationFrame(tentar);
-    return () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
+    const soltar = () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
+    // Ao primeiro toque, clique, roda ou tecla a rolagem passa a ser da pessoa: insistir desfazia o "rolar até o aviso de erro".
+    const gestos = Platform.OS === 'web' ? (['pointerdown', 'wheel', 'keydown'] as const) : [];
+    gestos.forEach((g) => window.addEventListener(g, soltar, true));
+    return () => { soltar(); gestos.forEach((g) => window.removeEventListener(g, soltar, true)); };
   }, [aba, paraUmaSecao, posicao, rolarPara]);
   return null;
 }

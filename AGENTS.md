@@ -17,7 +17,7 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
 - `docs/regras/api-importacao-vitrine-e-inscricao.md` — importação assistida, inscrição por link e perguntas, ficha em abas, tags, meta do peso, supervisão, migração assistida, execuções, vitrine, posts e contato. Itens: Importação assistida; Importação assistida, tela; Inscrição por link; Perguntas da inscrição; Planos na inscrição pública; Rodada de 28/11; Ficha do aluno em abas; Cabeçalho da ficha e contato; Tags de aluno; Histórico do aluno no app; Meta do peso; Supervisão da equipe; Migração assistida, fase 1; Migração assistida, fase 2; Histórico do aluno para o treinador; Execuções; Vitrine da consultoria; Página pública da vitrine; Perfil profissional e busca de profissionais; Posts da consultoria; Contato da consultoria; anamnese e aprovação da inscrição.
 - `docs/regras/app-navegacao-e-configuracoes.md` — menu do treinador, busca, links na web, seções recolhidas, rolagem, configurações, assinatura e faturas. Itens: Assinatura e faturas; Busca e conta do treinador; Links na web; App; Menu do treinador; Rolagem, WhatsApp e renegociar; Configurações; Mensagens (conversas do WhatsApp).
 - `docs/regras/app-voltar-e-filtros.md` — botão voltar, filtros vindos do endereço e nas listas, menu da pasta. Itens: Voltar; Filtros vindos do endereço; Filtros nas listas; Menu ⋯ da pasta.
-- `docs/regras/app-editor-de-treino.md` — metodologia, técnicas, séries (cluster, rest-pause), editor de séries e de treino, editores de plano e modelo. Itens: Metodologia; Técnicas; Série; Etapas do Cluster e do Rest-pause; Editor de séries; Editor de treino reorganizado; Editor de treino em lista + inspetor; Série aberta no editor de treino; Escolher exercício; Editor de treino; Editores; Editores de plano; Acabamento dos editores; Ajustes de clareza; placas e troca de exercício; carga extra e academia; treino por semanas.
+- `docs/regras/app-editor-de-treino.md` — metodologia, técnicas, séries (cluster, rest-pause), editor de séries e de treino, editores de plano e modelo. Itens: Metodologia; Técnicas; Série; Etapas do Cluster e do Rest-pause; Editor de séries; Editor de treino reorganizado; Editor de treino em lista + inspetor; Série aberta no editor de treino; Escolher exercício; Editor de treino; Editores; Editores de plano; Acabamento dos editores; Ajustes de clareza; placas e troca de exercício; carga extra e academia; treino por semanas; perfil de resistência prescrito.
 - `docs/regras/app-aluno-e-dieta.md` — anamnese do aluno, mobilidade, água, preparo, lista de compras, dieta do aluno, cargas, passeio, aba Treino e Início do aluno, montador de telas. Itens: Anamnese do aluno em páginas; Mobilidade do aluno; Água por dia; Modo de preparo e opções da refeição; Lista de compras; Grupo do alimento; Dieta do aluno; Cargas por divisão e Histórico; "Usar receita" do editor de treino; Passeio pelo menu; Aba Treino do aluno, "Orientações do treinador"; Início do aluno; Cargas por divisão; Montador de telas; escolher alimento.
 - `docs/regras/app-ficha-e-biblioteca.md` — ficha do aluno (treinador), PDFs, ajuda, Números, biblioteca. Itens: Ficha do aluno; PDFs; Ajuda; `ui/RolagemComTopo`; Números; Biblioteca.
 - `docs/regras/app-inicio-e-listas.md` — Início do treinador, tela acesa do aluno na academia, renovar pasta, revisão em fila, ações em lote na lista de alunos.
@@ -47,7 +47,7 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
 - Peso, dieta, suplementação e observações são **dados sensíveis (LGPD)**: nunca em log, no git ou em outro serviço.
   Seed e testes só com dados fictícios.
 - Segredos só em variável de ambiente, **sem valor padrão**. Nunca no git (`.env` ignorado; `.env.example` sem valores).
-- O app anexa token e cookies **somente** à própria API (`caminhoDaApi` do `@plataforma/web`). Link de vídeo abre fora do app, sem token; só o YouTube toca embutido (`youtube-nocookie.com`, por iframe ou WebView montado pelo id depois do toque, sem token nem cookie nosso), e o botão externo permanece. Exceção: o vídeo do treino concluído (mídia do aluno no bucket) toca embutido no "Ver treino" do treinador por um endereço de leitura de 5 min pedido só no toque (`/alunos/{alunoId}/sessoes-concluidas/{id}/midias/{midiaId}/link`), sem token nem cookie da API; na web há "Abrir em outra aba".
+- O app anexa token e cookies **somente** à própria API (`caminhoDaApi` do `@plataforma/web`). Link de vídeo abre fora do app, sem token; só o YouTube toca embutido (`youtube-nocookie.com`, por iframe ou WebView montado pelo id depois do toque, sem token nem cookie nosso), e o botão externo permanece. Exceção: o vídeo do treino concluído (mídia do aluno no bucket) toca embutido no "Ver treino" do treinador por um endereço de leitura de 5 min pedido só no toque (`/alunos/{alunoId}/sessoes-concluidas/{id}/midias/{midiaId}/link`), sem token nem cookie da API; na web há "Abrir em outra aba". O vídeo próprio do exercício segue a mesma exceção, para a equipe e para o aluno (`/exercicios/{id}/video/link` e `/aluno/exercicios/{id}/video/link`): mudo, em repetição, e só ele fica em cópia no aparelho do aluno.
 - Nada de `alert()`, `confirm()` ou `Alert.alert`: confirmação é painel na tela.
 - Não opinar nem calcular nada sobre saúde, suplementos ou protocolos. Não inventar carga, repetição ou valor
   nutricional: ausência de dado é "—" (com exceção dos modelos e alimentos padrão da biblioteca inicial, D-007, e dos pares de leitura dos Dados do aluno, que dizem "Não informado", `NAO_INFORMADO`). Recurso que não existe não aparece na tela.
@@ -85,13 +85,26 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
   repositório não autoriza mudança fora do escopo; nunca rode script de produção como teste.
 - Acesso à VPS: `../central-unificada/AGENTS.md`, item "Acesso do Claude à VPS".
 
+## Qualidade ao programar (30/12): o erro é pego por quem faz
+Detalhe em `docs/regras/qualidade-ao-programar.md`. Quem coordena manda estas regras junto da tarefa de cada agente.
+1. Antes: leia a regra e quem usa a peça; 5 linhas com o que muda, o que não pode mudar e o que pode quebrar; casos chatos.
+2. Um passo por vez, com typecheck e teste do arquivo; regra e conta começam pelo teste que falha.
+3. Tela: abra e olhe em 390 e 1366 px, com dado normal, vazio, enorme e com erro. Releia a própria mudança e faça commit pequeno.
+4. Antes de "pronto": junte a `main`, rode `node scripts/testes-afetados.mjs`, lint, unitários ligados e a e2e direta de **todas** as telas
+   afetadas (as possíveis ficam para a CI); teste novo 5 vezes; correção vem com o teste que falhava. Relate o que rodou e o que não rodou.
+5. Revisão de outro agente, obrigatória em dinheiro, permissão, saúde, banco, login e envio do treino do aluno.
+6. PR em rascunho: a CI testa a entrega sozinha, com a e2e só dos specs afetados; um push, com tudo pronto. Só entra no lote o que ficou verde.
+7. Lote de 3 a 5 entregas, nunca duas na mesma tela. Antes de mudar teste: código errado, tela mudou ou teste instável?
+8. Erro que escapou vira linha na tabela; o mesmo tipo duas vezes vira teste ou lint. Urgência não pula teste, revisão nem CI verde.
+
 ## Testes, push e pastas de trabalho
 Detalhe e casos especiais em `docs/regras/fluxo-de-entrega.md`.
-- **Níveis de teste (23/12):** quem desenvolve roda só o unitário relacionado, o e2e da tela mexida e a classe Java da área.
-  `typecheck`, `lint`, `jest`, a e2e inteira e o `mvn verify` inteiro são do **lote de integração**, uma vez, de preferência na CI.
-- **Fila de lotes (23/12):** entrega pronta entra por `sh ~/.claude/scripts/fila.sh por <branch>`; `fila.sh rodar` junta até 5 (ou 20 min)
-  num PR e mescla com tudo verde. CI por `ci-mesclar.sh`; teste pesado no PC por `pesado.sh`. De 4 a 6 agentes de edição, no máximo.
-- **A e2e inteira roda sozinha em todo pull request que mexe em `app/` (22/12).** Antes do merge, espere-a ficar verde.
+- **Níveis de teste (30/12):** quem desenvolve roda o que o script de afetados listar. `jest` inteiro e
+  `mvn verify` inteiro ficam com a CI, no PR em rascunho da própria entrega; a e2e inteira, com o lote.
+- **Fila de lotes:** entrega verde sozinha entra por `sh ~/.claude/scripts/fila.sh por <branch>`; de 3 a 5 por lote. CI por
+  `ci-mesclar.sh`; teste pesado no PC por `pesado.sh`. De 4 a 6 agentes de edição, no máximo.
+- **E2e na CI (30/12):** PR em rascunho que mexe em `app/` roda só os specs afetados; fora de rascunho (`gh pr ready`), a suíte inteira, uma
+  por vez no repositório. **Só o check `suite-inteira` verde, no commit que será mesclado, libera o merge.** Ninguém espera a CI parado.
 - **Bateria completa no próprio lote:** migration, auth/sessão/permissões/tenant, contrato da API, deploy/CI, atualização de dependências
   e build para as lojas. Mudança só de docs não roda e2e.
 - **Push na `main` publica produção:** pronto e verde sobe sem pedir, avisando depois (21/12). Cada entrega vive na própria branch

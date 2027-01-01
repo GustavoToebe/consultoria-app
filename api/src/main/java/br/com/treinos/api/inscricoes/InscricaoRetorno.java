@@ -83,6 +83,12 @@ public class InscricaoRetorno {
         return concluidoEm == null;
     }
 
+    /** Quem responde pelo retorno: o responsável dele; sem um, o da inscrição dele; sem os dois, quem marcou. */
+    UUID dono(Inscricao i) {
+        if (responsavelId != null) return responsavelId;
+        return i.getResponsavelId() != null ? i.getResponsavelId() : criadoPor;
+    }
+
     void alterar(String descricao, LocalDate data, UUID responsavelId) {
         this.descricao = descricao;
         this.data = data;

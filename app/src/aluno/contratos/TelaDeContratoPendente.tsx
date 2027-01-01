@@ -8,14 +8,13 @@ import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_TEXTO_CORRIDO, LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { ConfirmarSaida } from '../../ui/ConfirmarSaida';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { erroDeConexao, textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
-import { useAvisoAoSair } from '../useAvisoAoSair';
+import { SairDoAluno } from '../SairDoAluno';
 import { useContratosDoAluno, useRecarregarContratosAoFocar } from './ContratosDoAlunoProvider';
 
 const TEXTOS = {
@@ -43,7 +42,6 @@ export function TelaDeContratoPendente() {
   const { contratos, erro, recarregar } = useContratosDoAluno();
   // O push da tela de assinar empilha outro layout e este fica por baixo com a lista velha: ao voltar, busca de novo.
   useRecarregarContratosAoFocar();
-  const avisoAoSair = useAvisoAoSair();
   const [saindo, setSaindo] = useState(false);
   const [verificando, setVerificando] = useState(false);
   const situacao = situacaoDaTrava({ contratoPendenteVencido, acessoPausado, contratos });
@@ -79,7 +77,7 @@ export function TelaDeContratoPendente() {
     if (variante === 'semVencido') {
       return (
         <View style={estilos.bloco}>
-          <Texto variante="suave">{SEM_CONTRATO}</Texto>
+          <Texto>{SEM_CONTRATO}</Texto>
           <Botao rotulo="Tentar de novo" tipo="secundario" Icone={RefreshCw} carregando={verificando} aoTocar={verificar} />
         </View>
       );
@@ -91,7 +89,7 @@ export function TelaDeContratoPendente() {
     <Tela largura={LARGURA_LEITURA_DO_ALUNO}>
       <View style={estilos.cabecalho}>
         <Texto variante="titulo" nivel={1}>{textos.titulo}</Texto>
-        <Texto variante="suave" style={estilos.texto}>{textos.texto}</Texto>
+        <Texto style={estilos.texto}>{textos.texto}</Texto>
       </View>
       {corpo()}
       <LinhaDeAcoes alinhar="inicio">
@@ -101,7 +99,7 @@ export function TelaDeContratoPendente() {
         <Botao rotulo="Sair" tipo="fantasma" Icone={LogOut} aoTocar={() => setSaindo(true)} />
       </LinhaDeAcoes>
       {acessoPausado ? <Alerta tom="atencao" texto={FRASE_DA_PAUSA} /> : null}
-      <ConfirmarSaida visivel={saindo} aoFechar={() => setSaindo(false)} aviso={avisoAoSair} />
+      <SairDoAluno visivel={saindo} aoFechar={() => setSaindo(false)} />
     </Tela>
   );
 }

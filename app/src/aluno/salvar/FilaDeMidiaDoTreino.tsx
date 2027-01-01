@@ -38,7 +38,7 @@ export function FilaDeMidiaDoTreino({ midias, aoTentarDeNovo, aoRemover }: Props
             {estado.falhas.map((f) => (
               <View key={f.id} style={estilos.falha}>
                 <Texto cor={cores.texto}>{`${f.nome} · Não enviou`}</Texto>
-                <Texto variante="pequeno">{f.motivo}</Texto>
+                <Texto>{f.motivo}</Texto>
                 <LinhaDeAcoes>
                   {f.podeTentar ? (
                     <Botao rotulo="Tentar de novo" rotuloAcessivel={`Tentar de novo: ${f.nome.toLowerCase()}`} tipo="secundario" Icone={RotateCcw}

@@ -14,6 +14,7 @@ import { Cartao } from '../ui/Cartao';
 import { Grade } from '../ui/Grade';
 import { Texto } from '../ui/Texto';
 import { PilulaDaQuantidade } from './PilulaDaQuantidade';
+import { RecadoDoTreinador } from './RecadoDoTreinador';
 
 /** Largura mínima de cada cartão para os dois ficarem lado a lado (medida na área, não pela faixa da tela). */
 const MINIMO_DO_CARTAO = 360;
@@ -37,9 +38,9 @@ export function CartoesDosComplementos({ ergogenicos, suplementacao, esticar = f
     cartoes.push(
       <CartaoDoComplemento key="ergogenicos" titulo="Medicação e ergogênicos" itens={ergogenicos} style={estilo} detalhe={(e) => (
         <>
-          {e.principioAtivo ? <Texto numerico variante="suave">{e.principioAtivo}</Texto> : null}
-          {e.observacao?.trim() ? <Texto numerico variante="suave">{espacarUnidades(e.observacao.trim())}</Texto> : null}
-          {e.prescricao ? <Texto numerico variante="suave">Prescrição: {e.prescricao}</Texto> : null}
+          {e.principioAtivo ? <Texto numerico>{e.principioAtivo}</Texto> : null}
+          {e.prescricao ? <Texto numerico>Prescrição: {e.prescricao}</Texto> : null}
+          {e.observacao?.trim() ? <RecadoDoTreinador texto={espacarUnidades(e.observacao.trim())} /> : null}
         </>
       )} />,
     );
@@ -47,7 +48,7 @@ export function CartoesDosComplementos({ ergogenicos, suplementacao, esticar = f
   if (suplementacao.length) {
     cartoes.push(
       <CartaoDoComplemento key="suplementacao" titulo="Suplementação" itens={suplementacao} style={estilo}
-        detalhe={(s) => (s.observacao?.trim() ? <Texto numerico variante="suave">{espacarUnidades(s.observacao.trim())}</Texto> : null)}
+        detalhe={(s) => (s.observacao?.trim() ? <RecadoDoTreinador texto={espacarUnidades(s.observacao.trim())} /> : null)}
         acoes={(s) => (
           <>
             {linkParaAbrir(s.link) ? <VerProduto link={s.link} /> : null}
@@ -76,8 +77,8 @@ function CartaoDoComplemento<T extends { uid: string; nome: string; dose: string
         {agruparPorHorario(itens).map((g) => (
           <View key={g.horario ?? ''} style={estilos.grupo}>
             <View style={estilos.tituloDoGrupo}>
-              <Clock size={14} color={cores.textoSuave} aria-hidden />
-              <Texto variante="secao" numerico nivel={3} style={estilos.rotuloDoGrupo}>{g.rotulo}</Texto>
+              <Clock size={16} color={cores.texto} aria-hidden />
+              <Texto numerico nivel={3} style={estilos.rotuloDoGrupo}>{g.rotulo}</Texto>
             </View>
             {g.itens.map((item, i) => {
               const dose = doseNaTela(item.dose);
@@ -93,7 +94,7 @@ function CartaoDoComplemento<T extends { uid: string; nome: string; dose: string
                         <PilulaDaQuantidade numero={partes.numero} resto={partes.resto} cor={cores.texto} borda={cores.bordaCampo}
                           rotuloAcessivel={`Dose: ${dose.principal || 'não informada'}`} style={estilos.pilula} />
                       ) : <Texto numerico style={[estilos.forte, estilos.doseLonga]}>{dose.principal}</Texto>}
-                      {dose.detalhe ? <Texto variante="pequeno" numerico style={estilos.detalheDaDose}>{dose.detalhe}</Texto> : null}
+                      {dose.detalhe ? <Texto numerico style={estilos.detalheDaDose}>{dose.detalhe}</Texto> : null}
                     </View>
                   </View>
                   {detalhe(item)}
@@ -114,8 +115,8 @@ const estilos = StyleSheet.create({
   grupo: { gap: espaco(1) },
   tituloDoGrupo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   // O horário é texto livre do treinador: quebra em vez de vazar do cartão.
-  rotuloDoGrupo: { flexShrink: 1 },
-  item: { gap: espaco(0.5) },
+  rotuloDoGrupo: { flexShrink: 1, fontFamily: fontes.semi },
+  item: { gap: espaco(0.75) },
   comDivisor: { borderTopWidth: 1, paddingTop: espaco(1) },
   // Nome e dose sem briga: lado a lado quando cabem; senão a dose desce para baixo do nome. A base `auto` do nome é a
   // largura do texto: é ela que decide a quebra (com `flex: 1` o nome só encolheria e a dose ficaria espremida). O bloco

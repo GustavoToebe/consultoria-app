@@ -189,6 +189,7 @@ describe('folhaDaPendencia', () => {
     expect(pendencia('videoUrl')).toBe('nomeEVideo');
     expect(pendencia('cadencia')).toBe('observacao');
     expect(pendencia('isometriaSegundos')).toBe('observacao');
+    expect(pendencia('perfilDeResistencia.divisao')).toBe('observacao');
     expect(pendencia('alternativas[1].nome')).toBe('alternativas');
     expect(pendencia('series')).toBeNull();
     expect(pendencia('series[0].repsMin')).toBeNull();

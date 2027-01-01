@@ -2,10 +2,11 @@ import { ChevronRight, SlidersHorizontal } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { arquivarAparelho, comCadastro, lembrarMontagem, mudancaDePosicao, totalDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia } from '../dominio/aparelho';
+import { arquivarAparelho, comCadastro, comSemDivisao, lembrarMontagem, temAnilhas, totalDaMontagem, type MontagemDoAparelho } from '../dominio/aparelho';
 import { cargaDigitada, leituraDaCarga, semAdicional, type MudancaDaCarga } from '../dominio/cargaDigitada';
 import { daUltimaVez, registroParaRepetir, resumoDaLinha } from '../dominio/cargaEAjustes';
 import type { TipoDeEquipamento } from '../dominio/cargasPossiveis';
+import { soNosPontos, type PesoPorPonto } from '../dominio/pesoPorPonto';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
 import { useAparelhosDoAluno } from '../offline/AlunoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -14,6 +15,7 @@ import { Botao } from '../ui/Botao';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
+import { FaixaDosPontos } from './FaixaDosPontos';
 import { FolhaDoAparelho, type PartidaDaFolha } from './FolhaDoAparelho';
 
 /** O que o exercício sabe de cada série: o equipamento, o que repetir e a memória de máquinas. */
@@ -26,8 +28,6 @@ export interface CargaEAjustesDoExercicio {
     exercicioId: string;
     /** Data do treino: a confirmação de uma data anterior não substitui a mais recente. */
     data: string;
-    /** A montagem desta série da última vez: é contra ela que a mudança de posição da alavanca é sinalizada. */
-    daUltimaVez: MontagemDoAparelho | null;
   } | null;
 }
 
@@ -49,8 +49,9 @@ export interface CargaDaMontagem {
  * "Carga e ajustes" na série, a única entrada da máquina, das anilhas e da carga extra. Sem nada, um botão; com registro para
  * repetir e a série vazia, o cartão "Da última vez" ("Usar" põe tudo num toque, como carga digitada pelo aluno; tocar no resto
  * abre a folha nele); depois de usar, uma linha com o resumo. Peso digitado à mão fica no campo: o cartão não passa por cima.
+ * Na máquina de três pontos (`porPonto`) quem fala é a `FaixaDosPontos`.
  */
-export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior, aparelho, montagem, passoKg, carga, aoMudar }: CargaEAjustesDoExercicio & {
+export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior, aparelho, montagem, passoKg, carga, porPonto, aoMudar }: CargaEAjustesDoExercicio & {
   numero: number;
   exercicio: string;
   modalidade: string | null | undefined;
@@ -58,6 +59,8 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
   montagem: MontagemDoAparelho | null;
   passoKg: number;
   carga: CargaDaMontagem;
+  /** O peso dividido entre os pontos da máquina; nulo = o de sempre. */
+  porPonto: PesoPorPonto | null;
   /** `carga` ausente = a da série não muda. */
   aoMudar: (m: { montagem: MontagemDoAparelho | null; carga?: MudancaDaCarga }) => void;
 }) {
@@ -66,31 +69,45 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
   const unidade = useUnidadeDeCarga();
   const [aberta, setAberta] = useState(false);
   const { pesoDaPlacaKg, extra } = carga;
-  // Os nomes (máquina e posição) são os de agora: repetir uma série antiga não desfaz o renomear.
+  // O nome da máquina é o de agora: repetir uma série antiga não desfaz o renomear.
   const deAgora = (m: MontagemDoAparelho | null) => m && comCadastro(m, aparelhos);
   const gravada = montagem != null || extra != null;
   const repetir = !gravada && anterior ? daUltimaVez({ anterior: { ...anterior, montagem: deAgora(anterior.montagem) }, unidade, pesoDaPlacaKg, podeExtra: carga.podeExtra }) : null;
   const cartao = carga.digitada ? null : repetir;
-  const mostrada = gravada ? montagem : cartao?.montagem ?? null;
-  const mudou = mudancaDePosicao(mostrada, aparelho?.daUltimaVez ?? null);
   const emPlacas = pesoDaPlacaKg != null;
   const digitado = carga.digitada ? carga.valor : null;
   const linha = gravada ? resumoDaLinha({ montagem: deAgora(montagem), cargaExtra: extra, carga: emPlacas ? null : digitado, placas: emPlacas ? digitado : null, pesoDaPlacaKg }, unidade) ?? deAgora(montagem)?.apelido ?? '—' : null;
   const nome = `Carga e ajustes da série ${numero}`;
 
   // A folha abre no que a série mostra: o que está nela, o peso digitado (com a máquina da última vez, sem as anilhas dela) ou o cartão.
-  const guardada = repetir?.montagem ?? null;
-  const partida: PartidaDaFolha = gravada ? { montagem: deAgora(montagem), valor: carga.valor, extra }
+  const sugerida = repetir?.montagem ?? null;
+  // Anilhas fora dos pontos do treinador ("Suporte 1") não têm onde aparecer: ficam a máquina e os ajustes.
+  const guardada = soNosPontos(sugerida, porPonto?.divisao);
+  // Peso digitado à mão ou já montado: a divisão sugerida sai da faixa e da folha.
+  const divisaoSugerida = porPonto?.sugestao && !carga.digitada && !(montagem && temAnilhas(montagem)) ? porPonto.sugestao : null;
+  // Na máquina e nos ajustes que a série já tiver.
+  const montagemSugerida = divisaoSugerida && { ...divisaoSugerida.montagem, ...deAgora(montagem), esquerdo: divisaoSugerida.montagem.esquerdo, direito: divisaoSugerida.montagem.direito };
+  const partida: PartidaDaFolha = divisaoSugerida ? { montagem: montagemSugerida, valor: divisaoSugerida.totalKg, extra: null }
+    : gravada ? { montagem: deAgora(montagem), valor: carga.valor, extra }
     : carga.digitada ? { montagem: guardada && { ...guardada, esquerdo: [], direito: [] }, valor: carga.valor, extra: null }
       : { montagem: guardada, valor: (emPlacas ? cartao?.mudanca?.placas : cartao?.mudanca?.carga) ?? carga.valor, extra: cartao?.mudanca?.cargaExtra ?? null };
 
   // As anilhas já montadas partem da última vez inteira, mesmo com outro peso digitado: se der o mesmo peso, é ela que vale.
   const ultima = { montagem: deAgora(anterior?.montagem ?? null), kg: anterior?.carga ?? (anterior?.montagem ? totalDaMontagem(anterior.montagem) : null) };
 
-  const usar = (m: MontagemDoAparelho | null, nova: MudancaDaCarga | null, perfis?: PerfilDeResistencia[]) => {
+  const usar = (m: MontagemDoAparelho | null, nova: MudancaDaCarga | null) => {
     const instante = new Date().toISOString();
-    if (m && aparelho) void alterar((atuais) => lembrarMontagem(atuais, aparelho.exercicioId, m, aparelho.data, instante, perfis));
+    if (m && aparelho) void alterar((atuais) => lembrarMontagem(atuais, aparelho.exercicioId, m, aparelho.data, instante));
     aoMudar({ montagem: m, ...(nova && { carga: nova }) });
+    setAberta(false);
+  };
+  /** "Minha máquina não divide o peso": a máquina da folha passa a valer na série, sem as anilhas; o peso já posto fica como total. */
+  const naoDivide = (m: MontagemDoAparelho) => {
+    if (!aparelho) return;
+    const instante = new Date().toISOString();
+    // A série vem depois da máquina: a já feita grava na hora e leva a marca.
+    void alterar((atuais) => comSemDivisao(lembrarMontagem(atuais, aparelho.exercicioId, m, aparelho.data, instante), { id: m.aparelhoId, apelido: m.apelido }, true))
+      .then(() => aoMudar({ montagem: m }));
     setAberta(false);
   };
   const tirar = () => {
@@ -104,7 +121,11 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
   return (
     <View testID={`carga-e-ajustes-${numero}`} style={estilos.bloco}>
       {aparelho && aparelhos.some((a) => a.conflito) ? <Texto variante="pequeno">Uma máquina tem duas versões: abra para escolher qual fica.</Texto> : null}
-      {linha ? (
+      {porPonto ? (
+        <FaixaDosPontos numero={numero} divisao={porPonto.divisao} sugestao={divisaoSugerida} montagem={deAgora(montagem)} aoAbrir={abrir}
+          aoUsarSugestao={() => usar(montagemSugerida, { carga: divisaoSugerida!.totalKg, cargaExtra: null, placas: null })}
+          anterior={cartao && guardada && temAnilhas(guardada) ? { titulo, montagem: guardada, aoUsar: () => usar(guardada, cartao.mudanca) } : null} />
+      ) : linha ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`${nome}: ${linha}`} onPress={abrir}
           style={(estado) => [estilos.caixa, estilos.linha, { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie2, borderColor: cores.divisor }]}>
           <SlidersHorizontal size={18} color={cores.texto} strokeWidth={2} />
@@ -125,10 +146,9 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
           <Botao rotulo="Carga e ajustes" rotuloAcessivel={nome} tipo="fantasma" tamanho="pequeno" Icone={SlidersHorizontal} aoTocar={abrir} />
         </View>
       )}
-      {mudou ? <Texto numerico variante="pequeno">{mudou}</Texto> : null}
       {aberta ? (
-        <FolhaDoAparelho numero={numero} exercicioId={aparelho?.exercicioId ?? null} exercicio={exercicio} tipo={tipo} modalidade={modalidade} passoKg={passoKg} partida={partida} ultima={ultima} daSerie={montagem} carga={carga}
-          aoUsar={usar} aoTirar={gravada ? tirar : null} aoArquivar={(id) => void alterar((atuais) => arquivarAparelho(atuais, id))} aoFechar={() => setAberta(false)} />
+        <FolhaDoAparelho numero={numero} exercicioId={aparelho?.exercicioId ?? null} exercicio={exercicio} tipo={tipo} modalidade={modalidade} passoKg={passoKg} partida={partida} ultima={ultima} daSerie={montagem} carga={carga} pontos={porPonto?.divisao}
+          aoUsar={usar} aoNaoDividir={naoDivide} aoTirar={gravada ? tirar : null} aoArquivar={(id) => void alterar((atuais) => arquivarAparelho(atuais, id))} aoFechar={() => setAberta(false)} />
       ) : null}
     </View>
   );

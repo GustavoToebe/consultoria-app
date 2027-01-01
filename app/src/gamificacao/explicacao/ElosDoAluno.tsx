@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
-import type { PatenteDoAluno, RegrasDaGamificacao, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
+import type { EstiloDoElo, PatenteDoAluno, RegrasDaGamificacao, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
 import { useRelogioDaCena } from '../../aluno/conquistas/patente/relogio';
 import { BrilhoQuePassa } from '../../aluno/conquistas/patente/SimboloNovo';
 import { EloComBrilho } from '../../comunidade/EloComBrilho';
@@ -12,6 +12,7 @@ import { degraus, regrasDasPatentes, textoDosAlunos } from '../../dominio/explic
 import { elosDoAluno, nomeDaPatente, progressoDaPatente, romano, textoDoXp } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
+import { arteDoElo } from '../../ui/artesDoElo';
 import { PatenteComEnfeites, quadroDaPatente } from '../../ui/EnfeitesDaPatente';
 import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { Patente } from '../../ui/Patente';
@@ -38,7 +39,7 @@ export function ElosDoAluno({ regras, meu, largura }: { regras: RegrasDaGamifica
   const aoLado = largura >= LADO_A_LADO * fatorTexto;
   const aberto = escolhido ?? (aoLado ? meu.patente.codigo : null);
   const elos = elosDoAluno(regras.patentes, meu.patente.codigo, meu.xp);
-  const detalhe = (e: Elo) => <EloAberto key={e.codigo} elo={e} meu={meu.patente} chegada={textoParaChegar(e, regras.modo)} />;
+  const detalhe = (e: Elo) => <EloAberto key={e.codigo} elo={e} meu={meu.patente} estilo={meu.estiloDoElo} chegada={textoParaChegar(e, regras.modo)} />;
   return (
     <View style={estilos.bloco}>
       <Texto>{`Você está em ${nomeDaPatente(meu.patente)}. ${progressoDaPatente(meu.xp, meu.patente, meu.seguinte).texto}`}</Texto>
@@ -46,7 +47,7 @@ export function ElosDoAluno({ regras, meu, largura }: { regras: RegrasDaGamifica
         <View role="list" aria-label="Do maior para o menor" style={[estilos.lista, aoLado ? estilos.metade : null]}>
           {elos.map((e) => (
             <View key={e.codigo} role="listitem" style={estilos.lista}>
-              <LinhaDoElo elo={e} aberto={e.codigo === aberto} aoLado={aoLado} aoTocar={() => setEscolhido(!aoLado && e.codigo === aberto ? null : e.codigo)} />
+              <LinhaDoElo elo={e} estilo={meu.estiloDoElo} aberto={e.codigo === aberto} aoLado={aoLado} aoTocar={() => setEscolhido(!aoLado && e.codigo === aberto ? null : e.codigo)} />
               {!aoLado && e.codigo === aberto ? detalhe(e) : null}
             </View>
           ))}
@@ -58,7 +59,7 @@ export function ElosDoAluno({ regras, meu, largura }: { regras: RegrasDaGamifica
   );
 }
 
-function LinhaDoElo({ elo: e, aberto, aoLado, aoTocar }: { elo: Elo; aberto: boolean; aoLado: boolean; aoTocar: () => void }) {
+function LinhaDoElo({ elo: e, estilo, aberto, aoLado, aoTocar }: { elo: Elo; estilo?: EstiloDoElo; aberto: boolean; aoLado: boolean; aoTocar: () => void }) {
   const { cores } = useTema();
   const Seta = aberto ? ChevronUp : ChevronDown;
   const alunos = e.total == null ? null : textoDosAlunos(e.total);
@@ -70,7 +71,7 @@ function LinhaDoElo({ elo: e, aberto, aoLado, aoTocar }: { elo: Elo; aberto: boo
         backgroundColor: aberto || sobre(estado) ? cores.sobre : cores.superficie2,
         borderColor: aberto || e.atual ? cores.bordaCampo : 'transparent',
       }]}>
-      <PatenteComEnfeites patente={{ codigo: e.codigo }} tamanho={aoLado ? 48 : 40} />
+      <PatenteComEnfeites patente={{ codigo: e.codigo }} estilo={estilo} tamanho={aoLado ? 48 : 40} />
       <View style={estilos.textos}>
         <Texto style={estilos.forte}>{e.nome}</Texto>
         <Texto variante="pequeno" numerico>{xp}</Texto>
@@ -83,12 +84,12 @@ function LinhaDoElo({ elo: e, aberto, aoLado, aoTocar }: { elo: Elo; aberto: boo
 }
 
 /** O elo grande, com as três divisões; o tempo é uma estimativa. */
-function EloAberto({ elo: e, meu, chegada }: { elo: Elo; meu: PatenteDoAluno; chegada: string }) {
+function EloAberto({ elo: e, meu, estilo, chegada }: { elo: Elo; meu: PatenteDoAluno; estilo?: EstiloDoElo; chegada: string }) {
   const { cores } = useTema();
   const divisoes = degraus([e]);
   return (
     <View testID={`detalhe-${e.codigo}`} role="group" aria-label={e.nome} style={[estilos.detalhe, { borderColor: cores.divisor }]}>
-      <EloGrande elo={e} />
+      <EloGrande elo={e} estilo={estilo} />
       <View>
         <Texto variante="titulo" nivel={3} style={estilos.centro}>{e.nome}</Texto>
         <Texto style={estilos.centro}>{`${situacao(e)}.`}</Texto>
@@ -100,7 +101,7 @@ function EloAberto({ elo: e, meu, chegada }: { elo: Elo; meu: PatenteDoAluno; ch
             const minha = e.atual && d.inicio === meu.inicio;
             return (
               <View key={d.inicio} role="listitem" style={[estilos.divisao, { backgroundColor: cores.superficie2, borderColor: minha ? cores.bordaCampo : 'transparent' }]}>
-                <Patente patente={d} tamanho={44} />
+                <Patente patente={d} estilo={estilo} tamanho={44} />
                 <Texto style={[estilos.forte, estilos.centro]}>{romano(d.divisao ?? 0)}</Texto>
                 <Texto variante="pequeno" numerico style={estilos.centro}>{textoDoXp(d.inicio)}</Texto>
                 {minha ? <Texto variante="pequeno" cor={cores.texto} style={[estilos.forte, estilos.centro]}>Você está aqui</Texto> : null}
@@ -116,8 +117,8 @@ function EloAberto({ elo: e, meu, chegada }: { elo: Elo; meu: PatenteDoAluno; ch
 const DURACAO = 1;
 const nada = () => undefined;
 
-/** Entra com um pulo e recebe um brilho, uma vez; com "Reduzir animações", só o desenho. */
-function EloGrande({ elo }: { elo: Elo }) {
+/** Entra com um pulo e, no Lapidado, recebe um brilho (a faixa tem o recorte da pedra), uma vez; com "Reduzir animações", só o desenho. */
+function EloGrande({ elo, estilo }: { elo: Elo; estilo?: EstiloDoElo }) {
   const parado = useMovimentoReduzido();
   const { cena, vida } = useRelogioDaCena({ fim: DURACAO, marca: DURACAO, parado, aoMarcar: nada });
   const entrada = useAnimatedStyle(() => {
@@ -129,8 +130,8 @@ function EloGrande({ elo }: { elo: Elo }) {
   const raio = raioDeDentro(elo.codigo) * escala;
   return (
     <Animated.View testID="elo-grande" aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.simbolo, entrada]}>
-      <EloComBrilho elo={{ codigo: elo.codigo, nome: elo.nome }} tamanho={SIMBOLO_GRANDE} />
-      {parado ? null : (
+      <EloComBrilho elo={{ codigo: elo.codigo, nome: elo.nome }} estilo={estilo} tamanho={SIMBOLO_GRANDE} />
+      {parado || arteDoElo(estilo, elo) ? null : (
         <View style={[estilos.brilho, { left: SIMBOLO_GRANDE / 2 - raio, top: alto * escala - raio, width: raio * 2, height: raio * 2 }]}>
           <BrilhoQuePassa centro={raio} raio={raio} escala={escala} vida={vida} inicio={0.35} />
         </View>

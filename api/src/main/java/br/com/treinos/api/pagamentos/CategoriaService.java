@@ -6,14 +6,17 @@ import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.CategoriaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.CategoriaResponse;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.UsoDasCategorias;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
+import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -48,8 +51,11 @@ public class CategoriaService {
     private final CategoriaFinanceiraRepository categorias;
     private final ConsultoriaRepository consultorias;
     private final Auditoria auditoria;
+    private final ExtratoConsulta extrato;
 
-    CategoriaService(CategoriaFinanceiraRepository categorias, ConsultoriaRepository consultorias, Auditoria auditoria) {
+    CategoriaService(CategoriaFinanceiraRepository categorias, ConsultoriaRepository consultorias, Auditoria auditoria,
+                     ExtratoConsulta extrato) {
+        this.extrato = extrato;
         this.categorias = categorias;
         this.consultorias = consultorias;
         this.auditoria = auditoria;
@@ -66,6 +72,16 @@ public class CategoriaService {
                         .thenComparingInt(c -> c.getCodigo() == null ? ordem.size() : ordem.indexOf(c.getCodigo())))
                 .map(c -> resposta(c, usadas.contains(c.getId())))
                 .toList();
+    }
+
+    /** O mês corrente até hoje, pelo recorte do extrato. As prontas nascem antes: é por elas que a cobrança se classifica. */
+    @Transactional
+    public UsoDasCategorias uso() {
+        garantirProntas();
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        LocalDate inicio = hoje.withDayOfMonth(1);
+        var historico = new ExtratoConsulta.Filtro(ExtratoService.PRIMEIRO_DIA, hoje, null, false, null, null, null);
+        return new UsoDasCategorias(inicio, hoje, extrato.porCategoria(TenantContext.get(), historico, inicio));
     }
 
     @Transactional

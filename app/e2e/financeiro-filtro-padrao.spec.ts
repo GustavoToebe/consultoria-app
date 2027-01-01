@@ -4,6 +4,7 @@ import type { CobrancaResponse } from '../src/api/financeiroTipos';
 import { simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { historicoAssentado } from './historico';
 import { escolherMes } from './seletor-de-mes';
 import { caixaParada } from './layoutEstavel';
 
@@ -51,8 +52,6 @@ const mes = (page: Page, texto: string) => page.getByRole('button', { name: `Mê
 const ultimoPedido = (pedidos: { caminho: string; busca: URLSearchParams }[]) => pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
 const atalho = (page: Page, rotulo: string) => page.getByRole('radiogroup', { name: 'Situação das cobranças' }).getByRole('radio', { name: new RegExp(`^${rotulo}, \\d+$`) });
 const nome = (page: Page, texto: string) => page.getByText(texto, { exact: true });
-/** Fechar a Folha volta a entrada dela no histórico (assíncrono): o próximo passo espera, senão o endereço novo se perde. */
-const historicoAssentado = (page: Page) => page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
 
 for (const largura of [390, 1280]) {
   test(`abre em A receber e 10/2026 (${largura}px) sem nenhum chip; Todas em todos os meses grava filtro=nenhum e o recarregar e o voltar continuam sem filtro`, async ({ page }) => {

@@ -3,7 +3,8 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # As actions locais (.github/actions) constroem e publicam as imagens: sem a pasta aqui, ficam no commit antigo.
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: monthly
     groups:

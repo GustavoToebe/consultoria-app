@@ -96,7 +96,7 @@ public class ExecucaoSerie {
     /**
      * O grupo de comparação derivado da montagem (só leitura): {@code aparelhoId} e, se informada, {@code |posição}. Recordes e
      * histórico só comparam o mesmo grupo; nulo = sem aparelho ou a primeira máquina do exercício (id {@code padrao-}) sem
-     * seletor, que é a de sempre do aluno. Espelho de {@code grupoDaMontagem} no app.
+     * alavanca, que é a de sempre do aluno. Espelho de {@code grupoDaMontagem} no app.
      */
     @Formula("nullif(concat_ws('|', case when jsonb_extract_path_text(montagem, 'perfil', 'id') is null and "
             + "jsonb_extract_path_text(montagem, 'aparelhoId') like 'padrao-%' then null "
@@ -131,6 +131,10 @@ public class ExecucaoSerie {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "carga_adicional_anilhas", columnDefinition = "jsonb")
     private String cargaAdicionalAnilhas;
+
+    /** Feita no plano anterior ({@code pastas/PlanoAnterior}): gravada no primeiro recebimento. */
+    @Column(name = "plano_anterior", nullable = false)
+    private boolean planoAnterior;
 
     protected ExecucaoSerie() {
     }
@@ -185,6 +189,10 @@ public class ExecucaoSerie {
 
     public Integer getRepeticoes() {
         return repeticoes;
+    }
+
+    public boolean isPlanoAnterior() {
+        return planoAnterior;
     }
 
     public boolean isConcluida() {

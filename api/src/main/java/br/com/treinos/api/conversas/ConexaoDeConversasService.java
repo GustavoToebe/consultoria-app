@@ -34,6 +34,7 @@ public class ConexaoDeConversasService {
     private static final Pattern TOKEN = Pattern.compile("^[\\x21-\\x7E]{20,1024}$");
 
     private final ConexaoDeConversasRepository conexoes;
+    private final ConversaRepository conversas;
     private final ConversasProperties propriedades;
     private final MetaCliente meta;
     private final Auditoria auditoria;
@@ -41,11 +42,13 @@ public class ConexaoDeConversasService {
     private final CifraDasConversas cifra;
     private final ApplicationEventPublisher eventos;
 
-    ConexaoDeConversasService(ConexaoDeConversasRepository conexoes, ConversasProperties propriedades, MetaCliente meta,
+    ConexaoDeConversasService(ConexaoDeConversasRepository conexoes, ConversaRepository conversas,
+                              ConversasProperties propriedades, MetaCliente meta,
                               Auditoria auditoria, PlatformTransactionManager transacoes, CifraDasConversas cifra,
                               ApplicationEventPublisher eventos) {
         this.eventos = eventos;
         this.conexoes = conexoes;
+        this.conversas = conversas;
         this.propriedades = propriedades;
         this.meta = meta;
         this.auditoria = auditoria;
@@ -82,6 +85,11 @@ public class ConexaoDeConversasService {
                 c = conexoes.saveAndFlush(c);
                 auditoria.registrarEvento("WHATSAPP_CONVERSAS_CONECTADO", "WHATSAPP_CONVERSAS", c.getId(),
                         "Conectou o WhatsApp das conversas.");
+                // D13: sem isto, a conversa sem cadastro de um dono desativado não seria vista por ninguém.
+                if (conversas.passarDeDonoDesativado(TenantContext.get(), numero, usuarioId) > 0) {
+                    auditoria.registrarEvento("WHATSAPP_CONVERSAS_DONO_ALTERADO", "WHATSAPP_CONVERSAS", c.getId(),
+                            "Passou as conversas do administrador desativado a quem reconectou o número.");
+                }
                 eventos.publishEvent(new ConversasConectadas(TenantContext.get(), numero));
                 return resposta(Optional.of(c));
             });
@@ -113,7 +121,7 @@ public class ConexaoDeConversasService {
 
     /**
      * Membro desativado: se era o dono do número (é o WhatsApp pessoal dele), o token é apagado na mesma transação. As conversas
-     * ficam; as sem cadastro não passam a outra pessoa. Vale com a chave desligada.
+     * ficam; as sem cadastro só passam a outro quando um Administrador reconecta o mesmo número. Vale com a chave desligada.
      */
     @Transactional
     public void desconectarDoDono(UUID usuarioId) {

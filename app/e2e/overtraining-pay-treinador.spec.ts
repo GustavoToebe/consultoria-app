@@ -368,6 +368,18 @@ test('desativar com cobrança por encerrar: mostra o motivo e as formas voltam d
   expect(api.errosDaPagina).toEqual([]);
 });
 
+test('sem o total de cobranças (trava "só os próprios alunos"): a conta ativa aparece sem o selo de liquidadas', async ({ page }) => {
+  const ot = criarRotasOvertrainingPay({
+    ...criarConfigInicial(), situacao: 'ATIVA', tipoPessoa: 'PF', nomeTitular: 'Treinadora Teste Silva', versao: 2,
+    etapas: { dadosCadastrados: true, documentosAprovados: true, testeHomologado: true, ativa: true }, cobrancasLiquidadas: null,
+  });
+  const { api } = await montarSessaoTreinador(page, ot.rotas);
+  await page.goto('/treinador/financeiro?aba=recebimento');
+  await expect(page.getByText('Ativo e homologado', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/cobranças? liquidadas?/)).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 for (const tema of TEMAS) {
   for (const largura of LARGURAS) {
     test(`tema ${tema} em ${largura}px: Recebimento com Overtraining Pay ativo e as integrações externas, sem rolagem horizontal`, async ({ page }) => {

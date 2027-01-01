@@ -36,6 +36,8 @@ async function abrir(page: Page, aluno: AlunoDetalhe, largura: number, tema?: 'E
   const whatsapp = acesso.getByRole('button', { name: 'Enviar acesso no WhatsApp' });
   const copiar = acesso.getByRole('button', { name: 'Copiar mensagem de acesso' });
   await expect(whatsapp).toBeVisible();
+  // As colunas da ficha assentam depois dos dados e o cartão muda de lugar: medir só depois disso.
+  await expect(page.locator('[data-assentando]')).toHaveCount(0);
   return { ...api, acesso, whatsapp, copiar };
 }
 

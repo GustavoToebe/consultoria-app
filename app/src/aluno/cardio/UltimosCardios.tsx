@@ -119,7 +119,7 @@ function DetalheDoCardio({ cardio, aoFechar, aoEditar, aoExcluir }: {
       {c.situacao === 'FALHOU' || c.situacao === 'LOCAL' ? (
         <View style={estilos.situacao}>
           <Situacao cardio={c} />
-          {c.situacao === 'FALHOU' && c.motivo ? <Texto variante="pequeno">{c.motivo}</Texto> : null}
+          {c.situacao === 'FALHOU' && c.motivo ? <Texto>{c.motivo}</Texto> : null}
         </View>
       ) : null}
     </Folha>

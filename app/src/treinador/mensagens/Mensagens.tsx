@@ -9,7 +9,7 @@ import { plural } from '../../dominio/formatos';
 import { autorDaMensagem, ehTexto, type LinhaDaConversa, motivoDoEnvio, SITUACOES } from '../../dominio/mensagens';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -142,7 +142,7 @@ const NA_WEB = { flex: 1, flexDirection: 'column-reverse' } as ViewStyle;
 const estilos = StyleSheet.create({
   area: { flex: 1, minHeight: 0 },
   rolagem: { flex: 1 },
-  conteudo: { width: '100%', maxWidth: LARGURA_EDITOR, alignSelf: 'center', padding: espaco(2), gap: espaco(1) },
+  conteudo: { padding: espaco(2), gap: espaco(1) },
   comBalao: { paddingRight: TAMANHO_DO_BALAO + espaco(3) },
   antigas: { alignItems: 'center', gap: espaco(1), paddingBottom: espaco(1) },
   dia: { alignSelf: 'center', borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1.5), paddingVertical: 2, marginVertical: espaco(1), overflow: 'hidden' },

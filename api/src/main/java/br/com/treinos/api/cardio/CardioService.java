@@ -12,7 +12,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
 import br.com.treinos.api.gamificacao.AtividadeDoAluno;
-import br.com.treinos.api.pastas.TravaDaPastaConcluida;
+import br.com.treinos.api.pastas.PlanoAnterior;
 import br.com.treinos.api.treino.PedidoDoCardio;
 import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.Fuso;
@@ -51,19 +51,19 @@ public class CardioService {
     private final IndicesDeVersao indices;
     private final SincronizacaoService sincronizacao;
     private final ExercicioRepository biblioteca;
-    private final TravaDaPastaConcluida trava;
+    private final PlanoAnterior planoAnterior;
     private final AlunoRepository alunos;
     private final ApplicationEventPublisher eventos;
 
     public CardioService(CardioUpsert upsert, RegistroCardioRepository registros, IndicesDeVersao indices,
-                         SincronizacaoService sincronizacao, ExercicioRepository biblioteca, TravaDaPastaConcluida trava,
+                         SincronizacaoService sincronizacao, ExercicioRepository biblioteca, PlanoAnterior planoAnterior,
                          AlunoRepository alunos, ApplicationEventPublisher eventos) {
         this.upsert = upsert;
         this.registros = registros;
         this.indices = indices;
         this.sincronizacao = sincronizacao;
         this.biblioteca = biblioteca;
-        this.trava = trava;
+        this.planoAnterior = planoAnterior;
         this.alunos = alunos;
         this.eventos = eventos;
     }
@@ -71,7 +71,7 @@ public class CardioService {
     /** O que vale para o lote inteiro, lido uma vez. */
     private record Lote(UUID consultoriaId, UUID alunoId, Map<UUID, IndiceVersao> versoes,
                         Map<UUID, CardioUpsert.Gravado> existentes, Map<UUID, Boolean> trocaLivre, Set<UUID> cardios,
-                        Map<UUID, LocalDate> travadas, LocalDate hoje, Instant limiteFuturo) {
+                        Map<UUID, LocalDate> limites, LocalDate hoje, Instant limiteFuturo) {
     }
 
     @Transactional
@@ -90,7 +90,7 @@ public class CardioService {
         Lote lote = new Lote(consultoriaId, alunoId, versoes,
                 upsert.existentes(recebidos.stream().map(CardioDtos.Registro::id).filter(Objects::nonNull).distinct().toList()),
                 sincronizacao.exerciciosDaTrocaLivre(consultoriaId, forasDaVersao), cardios,
-                trava.travadas(alunoId, versoes.values().stream()
+                planoAnterior.limites(alunoId, versoes.values().stream()
                         .filter(v -> alunoId.equals(v.alunoId())).map(IndiceVersao::pastaId).toList()),
                 LocalDate.now(Fuso.BRASILIA), Instant.now().plus(Duration.ofDays(2)));
         List<ResultadoRegistro> resultados = new ArrayList<>();
@@ -132,9 +132,6 @@ public class CardioService {
             versao = lote.versoes().get(r.planoVersaoId());
             if (versao == null || !lote.alunoId().equals(versao.alunoId())) {
                 return recusado(r, "Plano não encontrado para este aluno.");
-            }
-            if (TravaDaPastaConcluida.recusa(lote.travadas(), versao.pastaId(), r.data())) {
-                return new ResultadoRegistro(r.id(), Situacao.RECUSADO, TravaDaPastaConcluida.MOTIVO, TravaDaPastaConcluida.CODIGO);
             }
         }
         if (r.data().isBefore(lote.hoje().minusDays(DIAS_PARA_TRAS))) {
@@ -187,7 +184,8 @@ public class CardioService {
         if (!doPlano && existente == null && upsert.avulsosDoDia(lote.consultoriaId(), lote.alunoId(), r.data()) >= AVULSOS_POR_DIA) {
             return recusado(r, "Limite de cardios avulsos deste dia atingido.");
         }
-        boolean gravou = upsert.gravar(lote.consultoriaId(), lote.alunoId(), r, tipo.name(), exercicioId, lido.valores());
+        boolean gravou = upsert.gravar(lote.consultoriaId(), lote.alunoId(), r, tipo.name(), exercicioId, lido.valores(),
+                doPlano && PlanoAnterior.marca(lote.limites(), versao.pastaId(), r.data()));
         lote.existentes().put(r.id(), new CardioUpsert.Gravado(chave, exercicioId));
         return new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null);
     }
@@ -248,7 +246,8 @@ public class CardioService {
                         : v.nomeExercicio(c.getExercicioUid(), c.getExercicioId());
             }
             PedidoDoCardio pedido = v == null ? null : v.pedidoDoCardio(c.getSerieUid());
-            return new CardioDtos.DoTreinador(c.registro(restrito), c.getPlanoVersaoId() != null, nome, restrito, pedido);
+            return new CardioDtos.DoTreinador(c.registro(restrito), c.getPlanoVersaoId() != null, nome, restrito, pedido,
+                    c.isPlanoAnterior());
         }).toList();
     }
 

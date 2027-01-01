@@ -1,4 +1,5 @@
 import type { CargaDaEtapa, EtapaRegistrada, OrigemDaReferencia } from '../api/tipos';
+import { totalDaMontagem, type MontagemDoAparelho } from './aparelho';
 import { aplicarAcao, todasComSituacao, type GravacaoDeEtapas, type RegistroAtual } from './etapas';
 import type { EtapaDigitada } from './rascunhoDaSerie';
 import { lerCargaExtra, textoDaCarga, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
@@ -56,6 +57,16 @@ type DaEtapa = Parameters<typeof etapaComPeso>;
 export const pesoJaDado = (...daEtapa: DaEtapa): number | null => etapaComPeso(...daEtapa)?.carga ?? null;
 /** A composição (base + adicional) desse mesmo peso: a etapa seguinte repete a montagem, não só a soma. */
 export const extraJaDado = (...daEtapa: DaEtapa): CargaExtra | null => lerCargaExtra(etapaComPeso(...daEtapa)?.cargaExtra);
+
+/**
+ * O peso que a etapa ainda não mexida recebe. Com o peso por ponto montado, a etapa sem carga própria leva o total dele, mesmo
+ * que outra tenha sido mudada; senão, o já dado na série (`pesoJaDado`), com a composição dele.
+ */
+export function pesoDaEtapa(posicao: number, previstas: readonly EtapaDaCarga[], etapas: readonly EtapaRegistrada[] | null | undefined,
+  montagem: MontagemDoAparelho | null | undefined): { carga: number | null; cargaExtra: CargaExtra | null } {
+  const montado = montagem && chaveDaCarga(previstas.find((p) => p.posicao === posicao)?.carga) === 'SERIE' ? totalDaMontagem(montagem) : null;
+  return montado !== null ? { carga: montado, cargaExtra: null } : { carga: pesoJaDado(posicao, previstas, etapas), cargaExtra: extraJaDado(posicao, previstas, etapas) };
+}
 
 /**
  * O que o campo de peso de uma etapa ainda não feita mostra: o que o aluno digitou nele (`null` = apagou de propósito); sem
@@ -118,9 +129,10 @@ export function gravacaoDasDigitadas({ registro, digitadas, previstas, semCarga,
     const d = digitadas.find((x) => x.posicao === p.posicao);
     const atual: RegistroAtual | null | undefined = gravacao ?? registro;
     if (!d || d.invalido || d.desfeita || !((d.repeticoes ?? 0) > 0) || d.repeticoes! > 500 || atual?.etapas?.some((e) => e.posicao === p.posicao)) continue;
-    const carga = semCarga ? null : pesoDoCampo(d.carga, pesoJaDado(p.posicao, previstas, atual?.etapas));
+    const daSerie = pesoDaEtapa(p.posicao, previstas, atual?.etapas, atual?.montagem);
+    const carga = semCarga ? null : pesoDoCampo(d.carga, daSerie.carga);
     if (!semCarga && (carga === null || carga > 2000)) continue;
-    const cargaExtra = semCarga ? null : d.carga === undefined ? extraJaDado(p.posicao, previstas, atual?.etapas) : (d.cargaExtra ?? null);
+    const cargaExtra = semCarga ? null : d.carga === undefined ? daSerie.cargaExtra : (d.cargaExtra ?? null);
     gravacao = aplicarAcao(atual, { tipo: 'FEITA', posicao: p.posicao, repeticoes: d.repeticoes, carga, cargaExtra }, previstas.length, referencia);
   }
   return gravacao && todasComSituacao(gravacao.etapas, previstas.length) ? aplicarAcao(gravacao, { tipo: 'CONCLUIR' }, previstas.length, referencia) : gravacao;

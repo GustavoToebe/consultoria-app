@@ -59,7 +59,7 @@ export default function PerfilTreinador() {
           <View style={estilos.lista}>{doNegocio.map(linha)}</View>
         </Cartao>
       ) : null}
-      {busca ? <ItemDeLista titulo="Buscar telas" detalhe="Telas e ações do app; marque as favoritas com a estrela" Icone={Search} aoTocar={busca.abrir} /> : null}
+      {busca ? <ItemDeLista titulo="Buscar telas" detalhe={pode('ALUNO_LER') ? 'Alunos pelo nome, telas e ações; marque as telas favoritas com a estrela' : 'Telas e ações do app; marque as favoritas com a estrela'} Icone={Search} aoTocar={busca.abrir} /> : null}
       {/* Sem nenhum atalho permitido, o cartão some (não fica um cartão vazio). */}
       {pode('WHATSAPP_CONVERSAS_VER') || pode('AGENDA_LER') || pode('INSCRICAO_LER') || (pagamentosHabilitados && pode('FINANCEIRO_LER')) ? <Cartao titulo="Atalhos" descricao="Páginas do menu que não cabem na barra de baixo.">
         {novas.erro ? <MensagemErro texto={`Não foi possível contar as inscrições novas. ${textoDoErro(novas.erro)}`} erro={novas.erro} tentarDeNovo={novas.recarregar} /> : null}

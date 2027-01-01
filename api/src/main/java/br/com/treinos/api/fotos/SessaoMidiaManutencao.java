@@ -70,11 +70,17 @@ public class SessaoMidiaManutencao {
 
     private int limparDaConsultoria(UUID consultoriaId, Instant limite) {
         // A consulta já sai filtrada pelo @TenantId; o filtro explícito é a segunda trava.
-        List<SessaoMidia> vencidas = midias.findBySituacaoAndCriadoEmBefore(SessaoMidia.PENDENTE, limite).stream()
+        List<SessaoMidia> vencidas = midias.findBySituacaoAndApagadaEmIsNullAndCriadoEmBefore(SessaoMidia.PENDENTE, limite).stream()
                 .filter(m -> consultoriaId.equals(m.getConsultoriaId())).toList();
-        midias.deleteAll(vencidas);
-        midias.flush();
-        remocoes.enfileirar(vencidas.stream().map(m -> new ObjetoDeFoto(consultoriaId, m.getId())).toList());
-        return vencidas.size();
+        int saiu = 0;
+        for (SessaoMidia m : vencidas) {
+            // Com condição: o envio pode ter terminado, ou o aluno apagado, depois da leitura.
+            if (midias.apagarSePendente(consultoriaId, m.getId()) > 0) {
+                // A idade da linha não diz quando saiu a última URL de envio: espera o prazo de uma URL de agora.
+                remocoes.agendar(new ObjetoDeFoto(consultoriaId, m.getId()), VideoCurto.depoisDoEnvio(Instant.now()));
+                saiu++;
+            }
+        }
+        return saiu;
     }
 }

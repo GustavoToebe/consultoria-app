@@ -8,6 +8,7 @@ import br.com.treinos.api.alunos.VotanteDaComunidade;
 import br.com.treinos.api.gamificacao.ConquistaAluno;
 import br.com.treinos.api.gamificacao.ConquistaAlunoRepository;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDto;
+import br.com.treinos.api.gamificacao.regras.EstiloDoElo;
 import br.com.treinos.api.gamificacao.GamificacaoService;
 import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.gamificacao.regras.Familia;
@@ -133,7 +134,8 @@ public class ColegasDaComunidadeService {
                 medalhas(aluno),
                 gamificada && completo ? gamificacao.semanasSeguidas(aluno.getId()) : null,
                 gamificada && completo ? gamificacao.noRankingDoPerfil(aluno.getId(), eu.alunoId()) : null,
-                maisFortes);
+                maisFortes,
+                gamificada ? gamificacao.estilosDe(List.of(aluno.getId())).get(aluno.getId()) : null);
     }
 
     /** As medalhas de campeonato (independem da gamificação); sem nenhuma, o campo nem sai. */
@@ -207,10 +209,11 @@ public class ColegasDaComunidadeService {
         Set<UUID> comFoto = fotos.comFoto(ids);
         boolean gamificada = gamificacao.configuracao().gamificacaoAtiva();
         Map<UUID, PatenteDto> patentes = gamificada ? gamificacao.patentesDe(ids) : Map.of();
+        Map<UUID, EstiloDoElo> estilos = gamificada ? gamificacao.estilosDe(ids) : Map.of();
         return new PaginaDeColegas(doIntervalo.stream()
                 .map(l -> new ColegaDaLista(l.colega().usuarioId(), l.nome(), null,
                         patentes.get(l.colega().alunoId()),
-                        comFoto.contains(l.colega().alunoId())))
+                        comFoto.contains(l.colega().alunoId()), estilos.get(l.colega().alunoId())))
                 .toList(), visiveis.size());
     }
 

@@ -1,9 +1,10 @@
 import { anexarFoto } from '../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import { ErroApi } from '../api/cliente';
+import { doMesmoDono } from '../api/dono';
 import { confirmarVideoDaSessao, enviarFotoDaSessao, iniciarVideoDaSessao } from '../api/rotas';
 import type { IniciarVideoRequest, IniciarVideoResponse } from '../api/tipos';
 import { contentTypeDoVideo, MOTIVO_SEM_ARQUIVO, urlDeEnvioValida, type MidiaPendente } from '../dominio/midiaDoTreino';
-import { apagarMidiaLocal, arquivoEmMemoria, carregarMidiaLocal, enviarVideoAoBucket, midiaLocalDisponivel } from './arquivoDeMidia';
+import { apagarMidiaLocal, arquivoEmMemoria, carregarMidiaLocal, enviarVideoAoBucket, midiaLocalDisponivel, midiaSoNaAba } from './arquivoDeMidia';
 import { ErroDeMidia } from './enviadorDeMidias';
 
 /**
@@ -27,21 +28,32 @@ export async function enviarVideoCurto(video: Pick<MidiaPendente, 'uriLocal' | '
  * (sem token nem cookie nossos) e `video/confirmar` fecha. Tudo é idempotente pelo `midiaId`, então repetir depois de
  * uma falha no meio é seguro. Depois de confirmado o arquivo local sai do aparelho.
  */
-export async function enviarMidiaDoAparelho(midia: MidiaPendente): Promise<void> {
+export async function enviarMidiaDoAparelho(midia: MidiaPendente, meu = doMesmoDono()): Promise<void> {
   await carregarMidiaLocal(midia.uriLocal);
-  if (!midiaLocalDisponivel(midia.uriLocal)) throw new ErroDeMidia(MOTIVO_SEM_ARQUIVO, true);
-  if (midia.tipo === 'FOTO') {
+  const confirmar = () => meu(() => confirmarVideoDaSessao(midia.sessaoConcluidaId, midia.id));
+  if (!midiaLocalDisponivel(midia.uriLocal)) {
+    // Computador compartilhado: outra janela vê a fila e não tem o arquivo; não o dá por perdido nem o confirma.
+    if (await midiaSoNaAba()) throw new ErroDeMidia(MOTIVO_SEM_ARQUIVO);
+    if (midia.tipo === 'FOTO') throw new ErroDeMidia(MOTIVO_SEM_ARQUIVO, true);
+    // O envio anterior pode ter chegado sem a fila saber (saiu da conta com o vídeo subindo): confirma antes de falhar.
+    try {
+      await confirmar();
+    } catch (erro) {
+      const naoChegou = erro instanceof ErroApi && [404, 409, 422].includes(erro.status);
+      throw naoChegou ? new ErroDeMidia(MOTIVO_SEM_ARQUIVO, true) : erro;
+    }
+  } else if (midia.tipo === 'FOTO') {
     const dados = new FormData();
     await anexarFoto(dados, { uri: midia.uriLocal, arquivo: arquivoEmMemoria(midia.uriLocal) });
-    await enviarFotoDaSessao(midia.sessaoConcluidaId, midia.id, dados);
+    await meu(() => enviarFotoDaSessao(midia.sessaoConcluidaId, midia.id, dados));
   } else {
     try {
-      await enviarVideoCurto(midia, (pedido) => iniciarVideoDaSessao(midia.sessaoConcluidaId, midia.id, pedido));
+      await enviarVideoCurto(midia, (pedido) => meu(() => iniciarVideoDaSessao(midia.sessaoConcluidaId, midia.id, pedido)));
     } catch (erro) {
       // Já confirmado antes (a resposta se perdeu ou a página recarregou): `confirmar` devolve o mesmo resultado.
       if (!(erro instanceof ErroApi && erro.codigo === 'MIDIA_EM_USO')) throw erro;
     }
-    await confirmarVideoDaSessao(midia.sessaoConcluidaId, midia.id);
+    await confirmar();
   }
   apagarMidiaLocal(midia.uriLocal);
 }

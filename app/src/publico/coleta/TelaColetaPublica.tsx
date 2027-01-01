@@ -91,6 +91,7 @@ export function TelaColetaPublica() {
             </View>
           </View>
           <FormularioDaColeta
+            videoNaPagina
             coleta={formulario.coleta}
             subirFoto={(vista, foto) => enviarFotoDoConvite(codigo, confirmacao, vista, foto)}
             enviar={(envio) => enviarConvite(codigo, confirmacao, envio)}
