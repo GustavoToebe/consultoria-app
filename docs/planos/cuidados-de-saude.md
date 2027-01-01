@@ -373,8 +373,8 @@ Entrando antes da publicação da PR #554, os alunos aceitam uma vez só. A part
 Uma parada só, na hora de menos uso. Antes: ensaio numa cópia do banco, backup conferido e a contagem abaixo. Se o ciclo ou os
 cuidados falharem no ensaio ou na CI, não publicar nenhum dos dois.
 
-- **Números:** V616 (ciclo) e V617 (cuidados). Conferir a `main` na hora do merge: o Flyway roda sem `out-of-order`, então
-  migration menor que ainda não subiu (a V615 de outra frente) precisa ir antes ou trocar de número.
+- **Números:** V624 (cuidados) e V625 (ciclo). Conferir a `main` na hora do merge: o Flyway roda sem `out-of-order`, então
+  migration menor que ainda não subiu precisa ir antes ou trocar de número.
 - **Parada:** as duas migrations são `quebra`; a API para antes da nova subir (cerca de 1 min).
 - **Volta:** o plano é corrigir para a frente. Voltar a versão só se a API nova não abrir: volta a imagem anterior da API **e** a
   do site (o site novo chama rotas que a anterior não tem); o banco fica migrado, sem desfazer migration e sem restaurar backup
@@ -391,7 +391,7 @@ cuidados falharem no ensaio ou na CI, não publicar nenhum dos dois.
 SELECT consultoria_id, count(*) AS lesoes FROM lesao_aluno GROUP BY ROLLUP (consultoria_id) ORDER BY consultoria_id NULLS LAST;
 ```
 
-Também antes da parada, tem de dar 0 (uma lesão apontando para aluno ou usuário de outra consultoria faz a V617 falhar):
+Também antes da parada, tem de dar 0 (uma lesão apontando para aluno ou usuário de outra consultoria faz a V624 falhar):
 
 ```sql
 SELECT count(*) AS cruzadas FROM lesao_aluno l
@@ -435,6 +435,8 @@ regra mudou.
     Colunas em 2560 e 3440: a sobra fica em 214 px (limite 240) e quem desce para a coluna do Plano passou a ser o "Objetivo e
     observações", não o "Prazo de acesso" (com o cartão novo, o Prazo ali passaria do limite). O spec mudou por isso; se o
     Gustavo quiser o Prazo embaixo do Plano também nessas larguras, o cartão vazio teria de ser bem mais baixo (mede 240 px; o antigo, de lesões, cerca de 131).
+  - 01/01: junção com a `main` (que vai até a V623): a migration virou **V624** (a V617 passou a ser da página da consultoria) e a
+    do ciclo, a entrar em seguida, será a V625; 287 migrations nesta branch.
   - Tabelas, migração das lesões, rotas, cartão e folha da ficha, liberação médica, `ver_cuidados_aluno`, fila "Para
     validar", importação completa.
   - 30/12, correções antes de publicar (sem commit): nome do alimento em coluna própria na V612 e obrigatório em alergia

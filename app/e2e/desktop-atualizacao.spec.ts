@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { VARIACOES_DE_CARREGAMENTO } from '../src/abertura/medidas';
 import type { EstadoAtualizacao } from '../src/desktop/estadoDaAtualizacao';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
@@ -429,8 +430,10 @@ for (const largura of [1024, 585]) {
 test.describe('janela de início', () => {
   type EstadoDoInicio = EstadoAtualizacao & { abrindo?: boolean };
 
-  async function abrirInicio(page: Page, estado: EstadoDoInicio) {
+  /** `variacao`: o carregamento sorteado na primeira abertura (0 = base ... 4 = contador). */
+  async function abrirInicio(page: Page, estado: EstadoDoInicio, variacao = 1) {
     await page.setViewportSize({ width: 300, height: 340 });
+    await page.addInitScript((sorteio) => { Math.random = () => sorteio; }, (variacao + 0.5) / VARIACOES_DE_CARREGAMENTO.length);
     await page.clock.install();
     await page.addInitScript((inicial) => {
       const chamadas: Chamada[] = [];
@@ -487,9 +490,67 @@ test.describe('janela de início', () => {
     await foto(page, 'inicio-abrindo');
   });
 
-  test('movimento reduzido: as anilhas ficam paradas e visíveis', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await abrirInicio(page, BASE);
-    expect(await page.locator('.p').evaluateAll((ps) => ps.map((p) => [getComputedStyle(p).animationName, getComputedStyle(p).opacity]))).toEqual(Array(6).fill(['none', '1']));
+  const carregamentosVisiveis = (page: Page) => page.locator('#carga > [data-v]:visible').evaluateAll((es) => [...new Set(es.map((e) => e.getAttribute('data-v')))]);
+
+  for (const [variacao, nome] of VARIACOES_DE_CARREGAMENTO.entries()) {
+    test(`carregamento ${nome}: só ele aparece, cabe na janela, e a barra do download o substitui`, async ({ page }) => {
+      await abrirInicio(page, { ...BASE, fase: 'verificando' }, variacao);
+      expect(await carregamentosVisiveis(page)).toEqual([String(variacao)]);
+      for (const parte of await page.locator(`#carga > [data-v="${variacao}"]`).all()) await expect(parte).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
+      await foto(page, `inicio-carregamento-${nome}`);
+      // A capa nativa (desktop/src-tauri/src/capa.rs) só sai quando a página avisa que desenhou.
+      await expect.poll(async () => (await comandos(page)).filter((c) => c === 'inicio_primeiro_desenho')).toHaveLength(1);
+
+      await emitir(page, { ...BASE, fase: 'baixando', novaVersao: '0.2.0', progresso: { baixado: 1, total: 2 } });
+      await expect(page.getByRole('progressbar')).toBeVisible();
+      expect(await carregamentosVisiveis(page)).toEqual([]);
+    });
+
+    test(`movimento reduzido: ${nome} fica parado e visível`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await abrirInicio(page, BASE, variacao);
+      expect(await carregamentosVisiveis(page)).toEqual([String(variacao)]);
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    });
+  }
+
+  test('cada abertura sorteia um carregamento diferente do anterior, com memória própria', async ({ page }) => {
+    await abrirInicio(page, BASE, 0);
+    const vistos = [(await carregamentosVisiveis(page))[0]];
+    for (let i = 0; i < 6; i += 1) {
+      await page.reload();
+      await expect.poll(async () => (await comandos(page)).includes('atualizacao_estado')).toBe(true);
+      vistos.push((await carregamentosVisiveis(page))[0]);
+    }
+    // Com o sorteio preso no mesmo número, só a regra de pular o anterior faz a escolha mudar.
+    vistos.slice(1).forEach((v, i) => expect(v).not.toBe(vistos[i]));
+    // A principal grava o sorteio dela noutra chave: não pode apagar o que a janelinha mostrou.
+    expect(await page.evaluate(() => [localStorage.getItem('treinos:carregamento:janelinha'), localStorage.getItem('treinos:carregamento:ultimo')])).toEqual([vistos.at(-1), null]);
   });
+});
+
+test('Ctrl+F acha na tela, anda pelos resultados e fecha devolvendo o foco', async ({ page }) => {
+  await abrir(page);
+  const campoDaTela = page.getByRole('textbox').first();
+  await campoDaTela.focus();
+  await page.keyboard.press('Control+f');
+  const busca = page.getByRole('textbox', { name: 'Buscar nesta tela' });
+  await expect(busca).toBeFocused();
+  await busca.fill('a');
+  const barra = page.getByTestId('busca-na-tela');
+  await expect(barra.getByText(/^1 de \d+$/)).toBeVisible();
+  await busca.press('Enter');
+  await expect(barra.getByText(/^2 de \d+$/)).toBeVisible();
+  expect(await page.evaluate(() => (CSS as unknown as { highlights: Map<string, { size: number }> }).highlights.get('ovt-busca')?.size)).toBeGreaterThan(1);
+  await busca.press('Escape');
+  await expect(barra).toHaveCount(0);
+  await expect(campoDaTela).toBeFocused();
+});
+
+test('o Início guarda a resposta e diz de quando é', async ({ page }) => {
+  await abrir(page, { caminho: '/treinador' });
+  await expect(page.getByText(/^Atualizado às \d{1,2}h\d{2}$/)).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as JanelaFalsa).tauriFalso.chamadas
+    .some((c) => c.comando === 'banco_kv_gravar' && String(c.args?.chave).startsWith('copia-inicio:')))).toBe(true);
 });

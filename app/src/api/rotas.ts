@@ -34,6 +34,7 @@ import type {
   ItensSemConta,
   PagarRequest,
   PaginaDoExtrato,
+  ResultadoDoFinanceiro,
   DefinirContaRequest,
   EscopoDoLancamento,
   PadraoDoRecebimento,
@@ -296,8 +297,10 @@ import type {
   SalvarRegrasDeAtencao,
   PrescricaoDaAtualizacao,
   ConexaoGoogleAgenda,
+  EventosDoGoogle,
   ItensGoogleAgenda,
   MudancaGoogleAgenda,
+  OutraAgendaGoogle,
   RecusaGoogleAgenda,
   UsoDasCategorias,
 } from "./tipos";
@@ -1692,6 +1695,17 @@ export const listarMudancasGoogleAgenda = () => requisicao<MudancaGoogleAgenda[]
 export const manterMudancaGoogleAgenda = (itemId: string) =>
   requisicao<void>(`/agenda/google/mudancas/${seg(itemId)}/manter`, { metodo: "POST" });
 export const listarItensGoogleAgenda = () => requisicao<ItensGoogleAgenda>("/agenda/google/itens");
+/** As outras agendas (só leitura, só para quem conectou). A volta do Google usa `conectarGoogleAgenda` e `registrarRecusaGoogleAgenda`. */
+export const autorizarOutrasAgendasGoogle = () => requisicao<{ url: string }>("/agenda/google/outras/autorizacao", { metodo: "POST" });
+export const listarOutrasAgendasGoogle = () => requisicao<OutraAgendaGoogle[]>("/agenda/google/outras/agendas");
+/** Até 20; vazio = nenhuma. */
+export const escolherOutrasAgendasGoogle = (escolhidas: readonly string[]) =>
+  requisicao<OutraAgendaGoogle[]>("/agenda/google/outras/agendas", { metodo: "PUT", corpo: { escolhidas } });
+/** Até 62 dias por pedido. */
+export const listarEventosDoGoogle = ({ de, ate }: { de: string; ate: string }) =>
+  requisicao<EventosDoGoogle>(`/agenda/google/outras/eventos?de=${de}&ate=${ate}`);
+/** Desliga e apaga o que foi lido; a agenda "Overtraining" continua conectada. */
+export const desligarOutrasAgendasGoogle = () => requisicao<void>("/agenda/google/outras", { metodo: "DELETE" });
 
 // ---- Treinador: calendário (agendas pessoais e eventos sem aluno; AGENDA_LER / AGENDA_ALTERAR) ----
 
@@ -3488,12 +3502,9 @@ export const definirPausaAutomatica = (alunoId: string, nunca: boolean) =>
     metodo: "PUT",
     corpo: { nunca },
   });
-/** CSV como texto (cobranças e lançamentos do período). 422 se passar de 5.000 linhas. */
-export const exportarFinanceiro = (de: string, ate: string) =>
-  requisicao<string>(
-    `/financeiro/exportacao${consultaFinanceiro({ de, ate })}`,
-    { aceita: "text/csv" },
-  );
+/** CSV do extrato do período, como texto, sem nome de aluno. 422 se passar de 5.000 linhas. */
+export const exportarExtratoDoFinanceiro = (de: string, ate: string) =>
+  requisicao<string>(`/financeiro/exportacao/extrato${consultaFinanceiro({ de, ate })}`, { aceita: "text/csv" });
 
 /** O extrato: pagamentos, lançamentos, transferências e taxas, paginado e somado pelo servidor. */
 export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
@@ -3504,6 +3515,12 @@ export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
 export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
+/** Resultado por categoria de um mês (`AAAA-MM`; sem ele, o corrente), comparado com o anterior. */
+export const resultadoDoFinanceiro = (mes?: string) =>
+  requisicao<ResultadoDoFinanceiro>(`/financeiro/resultado${consultaFinanceiro({ mes })}`);
+/** O mesmo resultado em CSV, como texto. 429 depois de 30 por hora. */
+export const exportarResultadoDoFinanceiro = (mes?: string) =>
+  requisicao<string>(`/financeiro/exportacao/resultado${consultaFinanceiro({ mes })}`, { aceita: "text/csv" });
 export const pagarLancamento = (id: string, corpo: PagarRequest) =>
   requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/pagar`, { metodo: "POST", corpo });
 export const desfazerPagamentoDoLancamento = (id: string, versao: number) =>

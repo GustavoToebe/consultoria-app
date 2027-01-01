@@ -128,6 +128,25 @@ public final class MovimentacoesDtos {
     public record ContasAPagar(List<PagamentosDtos.LancamentoResponse> itens, GrupoAPagar atrasadas, GrupoAPagar hoje,
                                GrupoAPagar proximos7, GrupoAPagar depois) { }
 
+    /** {@code resultadoCentavos} = receitas − despesas (taxas incluídas). A retirada do dono vem à parte, fora dele. */
+    public record TotaisDoResultado(long receitasCentavos, long despesasCentavos, long resultadoCentavos,
+                                    long retiradasCentavos) { }
+
+    /**
+     * Uma categoria com movimento no mês ou no anterior; {@code categoria} nula = lançamento sem categoria.
+     * {@code anteriorCentavos} nulo = o mês anterior não tem dado.
+     */
+    public record CategoriaDoResultado(UUID categoriaId, String categoria, GrupoDeCategoria grupo, long valorCentavos,
+                                       Long anteriorCentavos) { }
+
+    /**
+     * {@code parcial}: o mês corrente, somado só até hoje; o anterior vem sempre inteiro. Totais nulos = mês sem dado (anterior
+     * à consultoria e sem nada).
+     */
+    public record Resultado(String mes, boolean parcial, PagamentosDtos.Periodo periodo,
+                            PagamentosDtos.Periodo periodoAnterior, TotaisDoResultado totais,
+                            TotaisDoResultado totaisAnteriores, List<CategoriaDoResultado> categorias) { }
+
     public record TransferenciaRequest(
             UUID pedidoId,
             @NotNull UUID origemId,

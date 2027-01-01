@@ -142,6 +142,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /consultoria/gamificacao': { corpo: { gamificacaoAtiva: true, rankingAtivo: true } },
     'GET /consultoria/gamificacao/regras': { corpo: regrasDaEquipe() },
     // Coleções dos vídeos (V088): nenhuma nos testes que não conferem isso (sem elas, a tela não mostra o filtro por coleção).
+    // O "Em alta" dos Posts: vazio (a seção some); o `posts-em-alta.spec.ts` troca.
+    'GET /posts/em-alta': { corpo: { data: null, atualizadoEm: null, itens: [] } },
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
@@ -398,7 +400,8 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
   const contagens: RespostasApi = usuario.papel === 'TREINADOR'
     ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] },
       'GET /inscricoes/para-fazer': { corpo: { itens: [], total: 0 } }, 'GET /inscricoes/destaques': { corpo: { escolhidas: [], disponiveis: [] } } }
-    : {};
+    // Nada na página da consultoria: as telas de acesso pausado e encerrado perguntam, para oferecer a retirada.
+    : { 'GET /aluno/avaliacao': { corpo: { paginaPublicada: false, nomeCurto: '', iniciais: '', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [] } } };
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }
 

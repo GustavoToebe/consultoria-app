@@ -143,7 +143,7 @@ test('1280 px: com a Ajuda já aberta antes, o "Saiba mais" abre a seção pedid
   // 10/12: a Equipe mora em Configurações (fora do menu); a lupa leva a ela sem recarregar a página.
   await page.keyboard.press('Control+k');
   const busca = page.getByRole('dialog', { name: 'Buscar' });
-  await busca.getByRole('searchbox', { name: 'Buscar tela ou ação' }).fill('equipe');
+  await busca.getByRole('searchbox', { name: 'Buscar aluno, tela ou ação' }).fill('equipe');
   await busca.getByRole('link', { name: /^Equipe, / }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Equipe' })).toBeVisible();
   await icone(page).click();

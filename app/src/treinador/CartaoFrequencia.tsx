@@ -5,6 +5,7 @@ import { execucoesDoAluno, listarPastas, listarPlanos, mobilidadeFeitaDoAluno, p
 import type { ConteudoTreino, PastaResumo } from '../api/tipos';
 import { frequenciaDe, planejarFrequencia, resumoDaFrequencia, treinosPrevistosNaSemana, type Frequencia } from '../dominio/frequencia';
 import { diasComAlgoFeito } from '../dominio/mobilidadeFeita';
+import { FEITO_NO_PLANO_ANTERIOR } from '../dominio/planoConcluido';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Cartao } from '../ui/Cartao';
 import { CartaoDeIndicador } from '../ui/CartaoDeIndicador';
@@ -42,16 +43,21 @@ export function consultaDoAcompanhamento(alunoId: string, hoje: string, lerRegis
   };
 }
 
-/** A mobilidade feita na semana e na passada (nula sem plano de mobilidade publicado na pasta vigente). */
+/**
+ * A mobilidade feita na semana e na passada (nula sem plano de mobilidade publicado na pasta vigente, a não ser que o aluno
+ * tenha marcado no plano anterior nesses dias).
+ */
 export function consultaDaMobilidadeFeita(alunoId: string, pastaId: string, hoje: string) {
   return {
     chave: `mobilidade-feita:${alunoId}:${pastaId}:${hoje}`,
     buscar: async () => {
       const planos = await listarPlanos('mobilidade', alunoId);
-      if (!planos.some((p) => p.pastaId === pastaId && p.ativo && p.versaoPublicada > 0)) return null;
+      if (!planos.length) return null;
       const { semana, semanaPassada } = planejarFrequencia(hoje, null);
       const marcas = await mobilidadeFeitaDoAluno(alunoId, semanaPassada.de, hoje);
-      return { naSemana: diasComAlgoFeito(marcas, semana.de, semana.ate), semanaPassada: diasComAlgoFeito(marcas, semanaPassada.de, semanaPassada.ate) };
+      const doPlanoAnterior = diasComAlgoFeito(marcas.filter((m) => m.planoAnterior), semanaPassada.de, hoje);
+      if (!doPlanoAnterior && !planos.some((p) => p.pastaId === pastaId && p.ativo && p.versaoPublicada > 0)) return null;
+      return { naSemana: diasComAlgoFeito(marcas, semana.de, semana.ate), semanaPassada: diasComAlgoFeito(marcas, semanaPassada.de, semanaPassada.ate), doPlanoAnterior };
     },
   };
 }
@@ -131,6 +137,9 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
         </View>
       ) : null}
       {resumo && !resumo.comPasta ? <Texto variante="suave">{resumo.pasta}</Texto> : null}
+      {resumo && comMobilidade && mob.dados?.doPlanoAnterior ? (
+        <Texto variante="pequeno" numerico>{`${FEITO_NO_PLANO_ANTERIOR}: ${mob.dados.doPlanoAnterior} ${mob.dados.doPlanoAnterior === 1 ? 'dia' : 'dias'} de mobilidade.`}</Texto>
+      ) : null}
       {mob.erro && !erro ? <MensagemErro texto={textoDoErro(mob.erro)} erro={mob.erro} tentarDeNovo={mob.recarregar} /> : null}
     </Cartao>
   );

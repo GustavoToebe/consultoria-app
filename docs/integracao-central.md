@@ -179,8 +179,8 @@ como o `GET /minha-conta`). Sem a integração (fonte local) as duas respondem `
 dia do teste) e `planoNome`, preenchidos pela Central; o motivo do bloqueio está em `GET /eu` (`bloqueio.motivo`). Nada mudou no DTO.
 **O que já foi montado (29/12/2026):** `GET /minha-conta/resumo` (`CONTA_LER`, leitura local, sem Central) → `{alunos, equipe, treinos, dietas}`,
 só contagem: alunos ativos e equipe pela mesma conta que aplica o limite; treinos e dietas são os planos de alunos e os modelos não
-removidos. Vale no teste encerrado; fica **fora** da lista do pagamento em atraso. A tela do fim mostra os números e, pela contagem de
-alunos e equipe, escolhe o menor plano que comporta os dois; falhou, a tela aparece sem números. Com o fluxo do WhatsApp (o de hoje),
+removidos (com a trava "só os próprios alunos" os quatro vão nulos e a tela omite; `GET /minha-conta/consumo` vem sem itens). Vale no teste encerrado; fica **fora** da lista do pagamento em atraso. A tela do fim mostra os números e, pela contagem de
+alunos e equipe, escolhe o menor plano que comporta os dois; falhou ou sem os números, a tela aparece sem eles. Com o fluxo do WhatsApp (o de hoje),
 nome, preço e limites vêm de `app/src/dominio/planos.ts`. Testes: `TesteEncerradoIntegrationTest`.
 
 **Quem assina:** só o administrador (perfil de acesso total, `PermissoesDoUsuario.administrador`). `GET /minha-conta/planos` e o resto de
@@ -432,6 +432,8 @@ O operador escreve, agenda e arquiva comunicados no painel da Central; o app **b
 ## 5.5. Materiais dos Posts (contrato 6.11, 29/12/2026)
 
 `posts/MateriaisDaCentral` busca `GET /integracao/v1/produtos/{produto}/materiais` e os bytes de cada arquivo novo, no mesmo desenho dos comunicados (seção 5.4), a cada `treinos.materiais.intervalo-ms` (padrão 10 min; atraso inicial `treinos.materiais.atraso-inicial-ms`, 60 s). Só com `TREINOS_INTEGRACAO_ATIVA=true` **e** `TREINOS_FOTOS_HABILITADO=true`; sem um dos dois, a aba fica vazia. Cada arquivo é conferido (tamanho, SHA-256, primeiros bytes) e copiado para o bucket em `materiais/<material>/<arquivo>`; o material só aparece com todos copiados. O que some do retrato sai do bucket e das tabelas globais `material` e `material_arquivo` (V561). Falha de rede, 4xx/5xx ou resposta sem a lista mantém o que está guardado; item fora do contrato é descartado inteiro. Teste: `MateriaisIntegrationTest`.
+
+**`emAlta` (opcional, parte 7 dos Posts):** o mesmo retrato pode trazer `emAlta: [{rede, titulo, porQue, comoAdaptar, link, data, validoAte}]`, os escolhidos pela equipe para a seção "Em alta": `rede` `YOUTUBE`, `INSTAGRAM` ou `TIKTOK`; `titulo` até 120, `porQue` até 400, `comoAdaptar` até 600 caracteres; `link` `https`; `data` e `validoAte` em `AAAA-MM-DD`; no máximo 12. Sem o campo, fica o que estava; lista vazia apaga; item fora do contrato é descartado. Não depende do bucket (`posts/EmAlta`). **A Central ainda não envia o campo.**
 
 ## 6. Produção na VPS (Fase 6)
 

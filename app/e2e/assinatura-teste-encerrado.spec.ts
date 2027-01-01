@@ -146,6 +146,27 @@ test('fim do teste: quem tem CONTA_LER sem ser administrador vê os números e o
   expect(api.naoTratadas).toEqual([]);
 });
 
+test('fim do teste: quem só vê os próprios alunos não vê nenhum total nem plano pré-escolhido', async ({ page }) => {
+  test.skip(ONLINE);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const base = await sessao(page, TREINADOR, {
+    ...ADMINISTRADOR, perfil: { id: 'p-travado', nome: 'Financeiro', acessoTotal: false, soAlunosProprios: true }, prazoTeste: PRAZO_ZERADO,
+    bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: false },
+  });
+  const api = await simularApi(page, { ...base, 'GET /minha-conta/resumo': { corpo: { alunos: null, equipe: null, treinos: null, dietas: null } } });
+  await page.goto('/treinador/alunos');
+  await expect(page.getByRole('heading', { level: 1, name: TITULO_DO_FIM })).toBeVisible();
+  await expect(page.getByText('R$ 79,90 por mês', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Contratar pelo WhatsApp' })).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(page.getByLabel(/^(Alunos|Treinos|Dietas):/)).toHaveCount(0);
+  await expect(page.getByText(/^Atende /)).toHaveCount(0);
+  await expect(page.getByText('null')).toHaveCount(0);
+  await semRolagemHorizontal(page);
+  if (process.env.CAPTURAS_ASSINATURA) await page.screenshot({ path: `${PASTA}/fim-sem-totais-390.png`, fullPage: true });
+  expect(api.naoTratadas).toEqual([]);
+});
+
 test('fim do teste: sem a contagem, a tela aparece sem números, selo nem plano escolhido', async ({ page }) => {
   test.skip(ONLINE);
   await abrirBloqueado(page, { 'GET /minha-conta/resumo': erroApi(500, 'Inesperado.') });

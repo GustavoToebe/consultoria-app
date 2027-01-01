@@ -50,7 +50,7 @@ final class RevisaoDoPost {
     static List<Campo> campos(Integer pagina, Pagina p) {
         List<Campo> campos = new ArrayList<>();
         campos.add(new Campo(pagina, "titulo", p.titulo()));
-        if (p.tipo() == TipoDePagina.LISTA) {
+        if (p.tipo() == TipoDePagina.LISTA || p.tipo() == TipoDePagina.FEEDBACKS) {
             for (int i = 0; i < p.itens().size(); i++) {
                 campos.add(new Campo(pagina, "itens[" + i + "]", p.itens().get(i)));
             }

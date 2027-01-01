@@ -50,7 +50,7 @@ export interface ModeloDeContrato {
   /** Tags do texto fora da lista: o modelo salva com elas, mas não gera contrato até corrigir (422 no gerar). Ausente = nenhuma. */
   tagsDesconhecidas?: string[];
   /** Quantos contratos já foram gerados deste modelo. */
-  usadoEm?: number;
+  usadoEm?: number | null;
 }
 
 /** `versao` ausente = criar; presente = alterar (409 `CONFLITO_EDICAO` se for outra). */

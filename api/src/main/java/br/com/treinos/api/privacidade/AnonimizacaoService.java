@@ -87,6 +87,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.leitura.Leituras leituras;
     private final br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato;
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
+    private final br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -118,9 +119,11 @@ public class AnonimizacaoService {
                                br.com.treinos.api.leitura.Leituras leituras,
                                br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
                                br.com.treinos.api.agenda.ReservaDoAluno reservas,
-                               CuidadoService cuidados, LiberacaoMedicaService liberacoes) {
+                               CuidadoService cuidados, LiberacaoMedicaService liberacoes,
+                               br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria) {
         this.cuidados = cuidados;
         this.liberacoes = liberacoes;
+        this.paginaDaConsultoria = paginaDaConsultoria;
         this.reservas = reservas;
         this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
@@ -213,7 +216,7 @@ public class AnonimizacaoService {
 
         // Dado sensível: apaga as linhas (entidades normais) e limpa o texto livre das imutáveis por SQL nativo.
         pesos.deleteAll(pesos.findByAlunoIdOrderByDataAsc(alunoId));
-        // Cuidados de saúde e liberações médicas (V617), e a cópia parada das lesões antigas, que ainda é dado de saúde.
+        // Cuidados de saúde e liberações médicas (V624), e a cópia parada das lesões antigas, que ainda é dado de saúde.
         cuidados.apagarDoAluno(alunoId);
         liberacoes.apagarDoAluno(consultoriaId, alunoId);
         lesoes.apagarDoAluno(alunoId);
@@ -247,6 +250,8 @@ public class AnonimizacaoService {
         leituras.apagarDoAluno(consultoriaId, alunoId);
         fotoPerfil.removerDoAluno(alunoId);
         ciclo.apagarNaAnonimizacao(alunoId);
+        // Página da consultoria (V618/V620): avaliação e antes e depois saem.
+        paginaDaConsultoria.apagarDoAluno(alunoId);
         // Agenda presencial: o aluno sai de todos os compromissos (o de aluno único é apagado) e os avisos dele também.
         agenda.apagarDoAluno(consultoriaId, alunoId);
         // Avisos de "plano liberado" (V106): sem texto nem dado pessoal, mas saem com o resto do rastro do aluno.

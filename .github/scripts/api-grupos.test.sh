@@ -29,4 +29,16 @@ printf 'br.x.CurtoTest\nbr.x.MedioTest\nbr.x.NovoTest\n' > "$t/saida/classes-2.t
 printf 'class Verifica {\n  @Test void a() {}\n}\n' > "$API_FONTES/br/x/Verifica.java"
 if bash "$script" conferir "$t/saida" >/dev/null 2>&1; then falha "conferir devia acusar teste com nome fora do padrão"; fi
 
+# Com qualquer quantidade de grupos (API_GRUPOS), cada classe cai em um só: as listas dos primeiros não se repetem e são exatamente
+# o que o último exclui.
+rm "$API_FONTES/br/x"/*; for i in $(seq 1 80); do echo "class C${i}Test {}" > "$API_FONTES/br/x/C${i}Test.java"; done
+for total in 1 4 64 72; do
+  : > "$t/outros"
+  for g in $(seq 1 "$total"); do bash "$script" selecionar "$g" "$total" "$t/g$g" >/dev/null 2>&1 || falha "grupo $g de $total"; done
+  for g in $(seq 1 $((total - 1))); do cat "$t/g$g" >> "$t/outros"; done
+  [ -z "$(sort "$t/outros" | uniq -d)" ] || falha "classe repetida com $total grupos"
+  [ "$(tail -n +2 "$t/g$total" | sort)" = "$(sort "$t/outros")" ] || falha "o último grupo de $total deixa classe de fora"
+  [ "$(wc -l < "$t/outros")" -lt 80 ] || falha "o último grupo de $total ficou sem classes"
+done
+
 echo "api-grupos.test.sh: ok"

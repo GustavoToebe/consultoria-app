@@ -1,4 +1,4 @@
--- Volta atrás da V617 (docs/planos/cuidados-de-saude.md): o plano é corrigir para a frente. Se a API anterior rodar depois da V617,
+-- Volta atrás da V624 (docs/planos/cuidados-de-saude.md): o plano é corrigir para a frente. Se a API anterior rodar depois da V624,
 -- o que ela gravar em lesao_aluno não aparece nos cuidados. Rodar este arquivo depois, já com a API nova no ar:
 --   psql -v ON_ERROR_STOP=1 -f scripts/manutencao/copiar-lesoes-para-cuidados.sql   (com o papel dono das tabelas)
 -- Pode rodar quantas vezes precisar. Só devolve contagens, nunca conteúdo (dado de saúde):
@@ -23,7 +23,7 @@ DELETE FROM cuidado_saude c USING aluno a
 WHERE c.consultoria_id = a.consultoria_id AND c.aluno_id = a.id AND a.anonimizado_em IS NOT NULL;
 
 WITH origem AS (
-    -- O mesmo de-para da V617.
+    -- O mesmo de-para da V624.
     SELECT l.id, l.consultoria_id, l.aluno_id, l.descricao AS o_que, coalesce(g.regiao, 'OUTRA') AS regiao,
            CASE WHEN g.regiao IS NULL THEN l.regiao END AS regiao_texto, g.lado, l.data_inicio AS inicio, l.data_fim AS fim,
            CASE l.situacao WHEN 'RECUPERADA' THEN 'RESOLVIDO' ELSE 'CONFIRMADO' END AS situacao,

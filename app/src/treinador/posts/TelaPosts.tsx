@@ -1,11 +1,11 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Ellipsis, FilePlus2, Plus, Sparkles, Trash2 } from 'lucide-react-native';
+import { ClipboardPaste, Ellipsis, FilePlus2, GraduationCap, Link2, Plus, Sparkles, Trash2 } from 'lucide-react-native';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
-import { baixarImagemDoPost, excluirPost, listarMateriais, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
-import { assistenteVisivel, NOME_DO_AGENTE, quandoDaConversa } from '../../dominio/agente';
+import { baixarImagemDoPost, emAlta, excluirPost, listarMateriais, temasDeHoje, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
+import { assistenteVisivel, NOME_DO_AGENTE, podeAlterarPreferencias, quandoDaConversa } from '../../dominio/agente';
 import { alturaDaCapa, capasPorLinha, sugestoesNaTela, VAO_DAS_CAPAS } from '../../dominio/arranjoDosPosts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
 import { contagemDePaginas, NOMES_DO_FORMATO, novoPost, type MarcaDoPost } from '../../dominio/post';
@@ -21,7 +21,9 @@ import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ItemDeLista } from '../../ui/ItemDeLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
@@ -33,7 +35,10 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ehConflito } from '../financeiro/comum';
 import { AbaMateriais } from './AbaMateriais';
 import { listarDepoisDoDescarte } from './descarte';
+import { FolhaEnsinarPosts } from './FolhaEnsinarPosts';
+import { FolhaTrazerReferencia } from './FolhaTrazerReferencia';
 import { PreviaDaPagina } from './PreviaDaPagina';
+import { SecaoEmAlta } from './SecaoEmAlta';
 import { TemasDeHoje } from './TemasDeHoje';
 import { useMarcaDoPost } from './useMarcaDoPost';
 
@@ -41,6 +46,9 @@ import { useMarcaDoPost } from './useMarcaDoPost';
 const POR_VEZ = 24;
 const EM_BRANCO = '/treinador/posts/novo';
 const COM_O_OVER = '/treinador/posts/novo?over=1';
+const COM_O_TEXTO = '/treinador/posts/novo?texto=1';
+/** A escolha fecha antes: navegar por cima dela deixava a entrada da folha no histórico, e o voltar saía do editor sem perguntar. */
+const comecar = (href: typeof EM_BRANCO | typeof COM_O_OVER | typeof COM_O_TEXTO) => depoisDeFecharAsFolhas(() => router.push(href));
 /** Abaixo disto o seletor ocupa a linha inteira. */
 const SELETOR_INTEIRO = 480;
 const SEM_IMAGEM = () => Promise.reject(new Error('Sugestão não tem imagem.'));
@@ -49,7 +57,7 @@ const SEM_IMAGEM = () => Promise.reject(new Error('Sugestão não tem imagem.'))
 let temasLidos: Awaited<ReturnType<typeof temasDeHoje>> | undefined;
 const temasOuOsJaLidos = () => temasDeHoje().then((r) => (temasLidos = r), () => temasLidos ?? { data: null, atualizadoEm: null, temas: [] });
 
-/** Posts da consultoria. Em Materiais (`?aba=materiais`), o que a equipe publicou pronto. Em Criar, os últimos temas buscados (sem nenhum, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
+/** Posts da consultoria. Em Materiais (`?aba=materiais`), o que a equipe publicou pronto. Em Criar, o "Em alta" (sem item, a seção some), os últimos temas buscados (sem nenhum, as sugestões fixas) e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
 export function TelaPosts() {
   const hoje = useHojeEmBrasilia();
   const marca = useMarcaDoPost();
@@ -63,8 +71,13 @@ export function TelaPosts() {
   const { recarregar } = lista;
   const temas = useCarregar(`temas-${hoje}`, temasOuOsJaLidos);
   const { recarregar: recarregarTemas } = temas;
+  // Sem item ou com a leitura falhando, a seção simplesmente não aparece.
+  const alta = useCarregar(`em-alta-${hoje}`, emAlta);
+  const { recarregar: recarregarAlta } = alta;
   // Ao voltar também os temas: os do dia podem ter chegado.
-  useFocusEffect(useCallback(() => { recarregar(); recarregarTemas(); }, [recarregar, recarregarTemas]));
+  useFocusEffect(useCallback(() => { recarregar(); recarregarTemas(); recarregarAlta(); }, [recarregar, recarregarTemas, recarregarAlta]));
+  const [trazendo, setTrazendo] = useState(false);
+  const [ensinando, setEnsinando] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
   const [menu, setMenu] = useState<ResumoDoPost | null>(null);
   const [excluindo, setExcluindo] = useState<ResumoDoPost | null>(null);
@@ -78,6 +91,8 @@ export function TelaPosts() {
   const tituloDosTemas = cabecalho?.titulo ?? 'Temas';
   const semTemas = !!temas.dados && !comTemas;
   const comOver = assistenteVisivel(agenteHabilitado, pode) && !suporte;
+  // Guardar o que ele aprendeu muda os combinados da consultoria.
+  const ensina = comOver && podeAlterarPreferencias(pode);
   const { colunas, capa } = capasPorLinha(largura);
 
   const excluir = () => {
@@ -107,6 +122,8 @@ export function TelaPosts() {
 
       {materiaisAbertos ? <AbaMateriais lista={materiais} largura={largura} /> : (
         <>
+          {largura > 0 && alta.dados?.itens.length ? <SecaoEmAlta emAlta={alta.dados} hoje={hoje} largura={largura} comOver={comOver} aoTrazer={comOver ? () => setTrazendo(true) : null} /> : null}
+
           <View style={estilos.secao}>
             <View style={estilos.topo}>
               <Texto variante="subtitulo" nivel={2}>{semTemas ? 'Sugestões' : tituloDosTemas}</Texto>
@@ -131,11 +148,12 @@ export function TelaPosts() {
                 </Texto>
               ) : null}
             </View>
+            {ensina ? <ItemDeLista titulo="Ensinar com os seus posts" detalhe={`O ${NOME_DO_AGENTE} lê posts que você já fez e passa a escrever do seu jeito.`} Icone={GraduationCap} aoTocar={() => setEnsinando(true)} /> : null}
             {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
             {!posts && lista.carregando ? <Esqueleto texto="Carregando os posts" /> : null}
             {largura > 0 && (posts || lista.erro) ? (
               <View role="list" aria-label="Seus posts" style={estilos.capas}>
-                <CartaoNovo capa={capa} aoTocar={comOver ? () => setEscolhendo(true) : null} />
+                <CartaoNovo capa={capa} aoTocar={() => setEscolhendo(true)} />
                 {posts?.slice(0, aVista).map((p) => <CartaoDoPost key={p.id} post={p} marca={marca} capa={capa} hoje={hoje} aoAbrirMenu={() => setMenu(p)} />)}
               </View>
             ) : null}
@@ -146,10 +164,14 @@ export function TelaPosts() {
 
       {escolhendo ? (
         <FolhaDeAcoes titulo="Novo post" aoFechar={() => setEscolhendo(false)} acoes={[
-          { rotulo: `Criar com o ${NOME_DO_AGENTE}`, detalhe: 'Você conta o tema, ele escreve as páginas e a legenda. Gasta créditos.', Icone: Sparkles, aoTocar: () => router.push(COM_O_OVER) },
-          { rotulo: 'Em branco', detalhe: 'Você escreve e escolhe a aparência.', Icone: FilePlus2, aoTocar: () => router.push(EM_BRANCO) },
+          ...(comOver ? [{ rotulo: `Criar com o ${NOME_DO_AGENTE}`, detalhe: 'Você conta o tema, ele escreve as páginas e a legenda. Gasta créditos.', Icone: Sparkles, aoTocar: () => comecar(COM_O_OVER) }] : []),
+          { rotulo: 'Já tenho o texto', detalhe: 'Cole o texto e as imagens, e o app divide em páginas.', Icone: ClipboardPaste, aoTocar: () => comecar(COM_O_TEXTO) },
+          ...(comOver ? [{ rotulo: 'Trazer um link ou print', detalhe: `O ${NOME_DO_AGENTE} faz a sua versão do que você viu.`, Icone: Link2, aoTocar: () => depoisDeFecharAsFolhas(() => setTrazendo(true)) }] : []),
+          { rotulo: 'Em branco', detalhe: 'Você escreve e escolhe a aparência.', Icone: FilePlus2, aoTocar: () => comecar(EM_BRANCO) },
         ]} />
       ) : null}
+      {trazendo && comOver ? <FolhaTrazerReferencia aoFechar={() => setTrazendo(false)} /> : null}
+      {ensinando && ensina ? <FolhaEnsinarPosts aoFechar={() => setEnsinando(false)} /> : null}
       {menu ? (
         <FolhaDeAcoes titulo={menu.titulo} aoFechar={() => setMenu(null)} acoes={[
           { rotulo: 'Excluir post', Icone: Trash2, perigo: true, aoTocar: () => { setErroAoExcluir(null); setExcluindo(menu); } },
@@ -182,13 +204,12 @@ function CartaoDaSugestao({ sugestao, marca, capa }: { sugestao: SugestaoDePost;
   );
 }
 
-/** O primeiro cartão. `aoTocar` abre a escolha; sem o Over só há o post em branco, e o cartão vai direto a ele. */
-function CartaoNovo({ capa, aoTocar }: { capa: number; aoTocar: (() => void) | null }) {
+/** O primeiro cartão: abre a escolha de por onde começar. */
+function CartaoNovo({ capa, aoTocar }: { capa: number; aoTocar: () => void }) {
   const { cores } = useTema();
   return (
     <View role="listitem" style={{ width: capa }}>
-      <Pressable accessibilityRole={aoTocar ? 'button' : 'link'} accessibilityLabel="Novo post" aria-haspopup={aoTocar ? 'dialog' : undefined}
-        {...(aoTocar ? { onPress: aoTocar } : propsDeLink(EM_BRANCO, () => router.push(EM_BRANCO)))}
+      <Pressable accessibilityRole="button" accessibilityLabel="Novo post" aria-haspopup="dialog" onPress={aoTocar}
         style={(estado) => [estilos.novo, { width: capa, height: alturaDaCapa(capa), borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.superficie }]}>
         <Plus size={32} color={cores.acao} strokeWidth={2} />
         <Texto variante="bloco">Novo post</Texto>

@@ -6,6 +6,7 @@ import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import { dataDaTelaNaFaixa, erroDaData } from '../../dominio/datasValidas';
 import { dataParaTela, somarDias } from '../../dominio/formatos';
 import { ATALHOS_DO_RETORNO, LIMITES_INSCRICAO } from '../../dominio/inscricoes';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -28,9 +29,11 @@ export function FormularioDoRetorno({ inicial, rotuloSalvar, responsaveis, ocupa
   aoSalvar: (corpo: CorpoDoRetorno) => void;
 }) {
   const hoje = useHojeEmBrasilia();
+  const { usuario } = useSessao();
   const [descricao, setDescricao] = useState(inicial.descricao);
   const [data, setData] = useState(inicial.data ? dataParaTela(inicial.data) : '');
-  const [responsavelId, setResponsavelId] = useState(inicial.responsavelId ?? SEM_RESPONSAVEL);
+  // Retorno novo sempre tem responsável: sem um, quem está marcando.
+  const [responsavelId, setResponsavelId] = useState(inicial.responsavelId ?? usuario?.id ?? SEM_RESPONSAVEL);
   const [tentou, setTentou] = useState(false);
   const iso = dataDaTelaNaFaixa(data, 'PLANEJAMENTO');
   const erroDescricao = !descricao.trim() ? 'Escreva o que fazer.' : null;
@@ -48,8 +51,7 @@ export function FormularioDoRetorno({ inicial, rotuloSalvar, responsaveis, ocupa
       <Escolha rotulo="Quando" opcoes={atalhos} valor={data} aoMudar={setData} />
       <CampoData rotulo="Data do retorno" regra="PLANEJAMENTO" valor={data} aoMudar={setData} erro={tentou ? erroData : null} />
       <EscolhaEmFolha rotulo="Responsável" valor={responsavelId} aoMudar={setResponsavelId}
-        opcoes={[{ valor: SEM_RESPONSAVEL, rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]}
-        rotuloDoValor="Membro inativo" />
+        opcoes={responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))} rotuloDoValor={usuario && responsavelId === usuario.id ? usuario.nome : 'Membro inativo'} />
       <LinhaDeAcoes>
         <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoCancelar} />
         <Botao rotulo={rotuloSalvar} aoTocar={salvar} carregando={ocupado} />

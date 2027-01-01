@@ -41,6 +41,10 @@ class VitrineDesligadaIntegrationTest extends AbstractIntegrationTest {
         JsonNode login = api.convidarEEntrar(treinador, aluno);
         UUID qualquer = UUID.randomUUID();
 
+        // Retirar a avaliação pelo link vale com a chave desligada: nunca 503.
+        api.post("/publico/retirada-de-avaliacao/link", null, Map.of("email", "ninguem.ficticio@exemplo.com"), 202);
+        api.post("/publico/retirada-de-avaliacao", null, Map.of("codigo", "token-que-nao-existe"), 404);
+
         Map<String, Object> item = Map.of("nome", "Item fictício", "tipo", "FISICO", "ativo", true);
         assertThat(api.get("/vitrine/itens", treinador, 503).path("codigo").asString()).isEqualTo("VITRINE_INDISPONIVEL");
         assertThat(api.post("/vitrine/itens", treinador, item, 503).path("codigo").asString()).isEqualTo("VITRINE_INDISPONIVEL");
@@ -84,5 +88,12 @@ class VitrineDesligadaIntegrationTest extends AbstractIntegrationTest {
         // O marketplace também: depende da loja, que depende da vitrine.
         assertThat(api.get("/publico/lojas", null, 503).path("codigo").asString()).isEqualTo("MARKETPLACE_INDISPONIVEL");
         assertThat(api.get("/eu", treinador, 200).get("marketplaceHabilitado").asBoolean()).isFalse();
+
+        // Retirar consentimento funciona com a chave desligada; ligar e escrever, não.
+        api.delete("/aluno/avaliacao", login, 204);
+        api.put("/aluno/avaliacao/fotos", login, Map.of("autorizadas", false), 200);
+        assertThat(api.put("/aluno/avaliacao/fotos", login, Map.of("autorizadas", true), 503).path("codigo").asString())
+                .isEqualTo("VITRINE_INDISPONIVEL");
+        api.put("/aluno/avaliacao", login, Map.of("nota", 5, "publicar", true, "exibicao", "NOME"), 503);
     }
 }

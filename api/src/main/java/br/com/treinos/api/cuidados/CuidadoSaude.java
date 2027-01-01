@@ -15,7 +15,7 @@ import org.hibernate.annotations.TenantId;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Cuidado de saúde do aluno (V617). Dado sensível (LGPD): nunca em log, auditoria, URL ou mensagem de erro. */
+/** Cuidado de saúde do aluno (V624). Dado sensível (LGPD): nunca em log, auditoria, URL ou mensagem de erro. */
 @Entity
 @Table(name = "cuidado_saude")
 public class CuidadoSaude {

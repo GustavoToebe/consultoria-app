@@ -153,7 +153,7 @@ class ComoEuTrabalhoIntegrationTest extends AbstractIntegrationTest {
             api.post("/agente/preferencias", admin, Map.of("categoria", p[0], "texto", p[1]), 200);
         }
         JsonNode tela = tela();
-        assertThat(tela.path("secoes")).hasSize(8);
+        assertThat(tela.path("secoes")).hasSize(9);
         assertThat(tela.path("total").asInt()).isEqualTo(4);
         assertThat(tela.path("maximo").asInt()).isEqualTo(100);
         assertThat(secao("OUTROS").path("texto").asString()).isEqualTo("Treino curto");
@@ -235,6 +235,15 @@ class ComoEuTrabalhoIntegrationTest extends AbstractIntegrationTest {
         assertThat(sugestao(series).path("origem").asString()).isEqualTo("PLANOS");
         assertThat(sugestao(series).path("secao").asString()).isEqualTo("VOLUME");
         assertThat(s.toString()).doesNotContain("Aluno Um");
+        // Com a trava "só os próprios alunos", o motivo vem sem as contagens da consultoria.
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Travado", "soAlunosProprios", true,
+                "permissoes", Set.of("TREINO_LER", "TREINO_ALTERAR", "AGENTE_USAR")), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("travado"), "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        assertThat(api.get("/agente/sugestoes", travado, 200).toString())
+                .contains("Percebido no uso da consultoria.").doesNotContain("5 de 5");
 
         JsonNode aceita = sugestao(series);
         JsonNode recusada = sugestao(porSessao);

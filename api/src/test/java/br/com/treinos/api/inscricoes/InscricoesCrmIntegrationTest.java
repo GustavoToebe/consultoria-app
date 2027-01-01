@@ -544,6 +544,8 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         retornoEm(encerrada, 2);
         api.post("/inscricoes/" + encerrada + "/encerrar", admin, mapa("situacao", "RECUSADA", "motivo", "PRECO",
                 "versao", versao(encerrada)), 200);
+        // Os genéricos como retorno antigo, sem responsável: "Meus" (sem a trava) é só o que tem você.
+        banco.update("update inscricao_retorno set responsavel_id = null where inscricao_id = ?::uuid and descricao <> 'Meu retorno'", id);
 
         String periodo = "/inscricoes/retornos?de=" + hoje + "&ate=" + hoje.plusDays(5);
         List<String> datas = new ArrayList<>();

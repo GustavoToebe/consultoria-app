@@ -4,6 +4,10 @@ import type { AlunoDetalhe, PastaResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 
+// Os dados são de novembro de 2026 e o relógio fica depois deles, no mesmo ano: na virada a tela passa a escrever o ano nas datas.
+const HOJE = new Date('2026-12-15T12:00:00-03:00');
+test.beforeEach(({ page }) => page.clock.setFixedTime(HOJE));
+
 /**
  * Editor de treino do aluno, lote de 10/12 (só visual e organização):
  * - trilha da pasta sem travessão ("Pasta sem período") e o subtítulo que repete o título some;

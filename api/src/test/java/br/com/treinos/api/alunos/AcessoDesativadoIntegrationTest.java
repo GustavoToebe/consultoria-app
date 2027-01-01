@@ -329,11 +329,11 @@ class AcessoDesativadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(definir.path("message").asString()).isEqualTo("Reative o acesso antes.");
         // A conta existe: convite novo não faz sentido, como com o acesso ativo.
         assertThat(api.post("/alunos/" + alunoId + "/convite", treinador, null, 409).path("codigo").asString()).isEqualTo("ALUNO_COM_ACESSO");
-        // Trocar o e-mail de login com o acesso desativado vale (o aluno só volta a entrar depois de reativar).
+        // Com o acesso desativado, o e-mail de login não muda: reative antes.
         String novo = ApiDeTeste.emailUnico("desativado");
-        alterarEmail(treinador, alunoId, novo, 200);
-        login(novo, ApiDeTeste.SENHA, 401);
+        alterarEmail(treinador, alunoId, novo, 409);
         reativar(treinador, alunoId, 200);
+        alterarEmail(treinador, alunoId, novo, 200);
         assertThat(login(novo, ApiDeTeste.SENHA, 200).path("accessToken").asString()).isNotBlank();
     }
 

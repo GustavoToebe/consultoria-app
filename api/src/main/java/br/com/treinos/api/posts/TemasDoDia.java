@@ -52,12 +52,11 @@ public class TemasDoDia {
     private static final int SAIDA = 4000;
     private static final List<String> BLOQUEADOS = List.of("instagram.com", "tiktok.com");
     /**
-     * Hormônio e substância, promessa de resultado, popularidade sem prova (a fonte não traz número que se confira), assunto
-     * impróprio e endereço (com ou sem "www"); telefone e e-mail são o {@code CONTATO} da geração. Comparado sem acento e em
-     * minúsculas. "Em 3 dias por semana" é divisão de treino, não prazo. shortcut: lista de palavras, na dúvida o tema cai;
-     * trocar por classificação se começar a sobrar pouco tema.
+     * Hormônio e substância, promessa de resultado e assunto impróprio; vale também para o título e a descrição dos vídeos do
+     * "Em alta". "Em 3 dias por semana" é divisão de treino, não prazo. shortcut: lista de palavras, na dúvida o tema cai; trocar
+     * por classificação se começar a sobrar pouco tema.
      */
-    private static final Pattern PROIBIDO = Pattern.compile("\\b(?:hormon|anaboli|esteroid|testosteron|trembolon|oxandrolon|"
+    private static final Pattern IMPROPRIO = Pattern.compile("\\b(?:hormon|anaboli|esteroid|testosteron|trembolon|oxandrolon|"
             + "nandrolon|stanozolol|boldenon|durateston|somatropin|h?gh\\b|trt\\b|insulin|sarms?\\b|clembuterol|ergogenic|"
             + "gestrinon|semaglutid|tirzepatid|liraglutid|retatrutid|sibutramin|ozempic|wegovy|mounjaro|chip da beleza|peptid|"
             + "canetas?\\b|emagrecedor|"
@@ -65,9 +64,10 @@ public class TemasDoDia {
             + "perder (?:ate |mais de |cerca de )?\\d|em \\d+ (?:dias|semanas)\\b(?! (?:por|na) semana)|"
             + "perca\\b|emagreca\\b|queim\\w* (?:de )?gordura|"
             + "(?:emagrec\\w*|resultados?) (?:mais )?rapid|cura\\b|curar\\b|definitiv|"
-            + "em alta|viral|bombando|trend|tendencia|febre do momento|"
-            + "sexo\\b|sexual|erotic|suicid|automutil|anorexi|bulimi|cocaina|cassino|apostas?\\b)|https?://|www\\.|@|"
-            + "\\b[a-z0-9-]+\\.(?:com|net|org|br|io|app|me|co|gov|edu|info|site|online|store|shop|fit|link|tv|ly)\\b");
+            + "sexo\\b|sexual|erotic|suicid|automutil|anorexi|bulimi|cocaina|cassino|apostas?\\b)");
+    /** Popularidade sem prova (a fonte não traz número que se confira) e endereço, com ou sem "www"; telefone e e-mail são o {@code CONTATO}. */
+    private static final Pattern SEM_PROVA_OU_ENDERECO = Pattern.compile("\\b(?:em alta|viral|bombando|trend|tendencia|febre do momento)"
+            + "|https?://|www\\.|@|\\b[a-z0-9-]+\\.(?:com|net|org|br|io|app|me|co|gov|edu|info|site|online|store|shop|fit|link|tv|ly)\\b");
     private static final DateTimeFormatter DATA_DA_BUSCA = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US);
     private static final Pattern HA = Pattern.compile("(\\d{1,3}) (hour|day|week)s? ago");
     /** Invisível (largura zero, hífen opcional) some sem deixar espaço: senão a palavra partida passaria no filtro. */
@@ -223,8 +223,17 @@ public class TemasDoDia {
     }
 
     static boolean proibido(String texto) {
-        return FiltroDeConteudo.bloqueia(texto) || PROIBIDO.matcher(Buscas.semAcento(texto).toLowerCase(Locale.ROOT)).find()
+        return improprio(texto) || SEM_PROVA_OU_ENDERECO.matcher(comparavel(texto)).find()
                 || GeracaoDePostService.CONTATO.matcher(GeracaoDePostService.DATA.matcher(texto).replaceAll("data")).find();
+    }
+
+    static boolean improprio(String texto) {
+        return FiltroDeConteudo.bloqueia(texto) || IMPROPRIO.matcher(comparavel(texto)).find();
+    }
+
+    /** Sem acento e em minúsculas, como as listas estão escritas. */
+    static String comparavel(String texto) {
+        return Buscas.semAcento(texto).toLowerCase(Locale.ROOT);
     }
 
     private static String aparar(JsonNode no, int maximo) {

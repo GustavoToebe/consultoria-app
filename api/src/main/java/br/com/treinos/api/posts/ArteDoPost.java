@@ -63,6 +63,7 @@ final class ArteDoPost {
                 temLogo && doc.tamanhoDaMarca() != TamanhoDaMarca.SO_NOME);
     }
 
+    @SuppressWarnings("ReferenceEquality")
     private Arte montar(Pagina p, FormatoDaArte formato, String nomeDaMarca, boolean comLogo) {
         boolean comImagem = p.fundo() == Fundo.IMAGEM && p.imagemId() != null;
         String fundo = cor("fundo");
@@ -77,12 +78,23 @@ final class ArteDoPost {
         boolean sobreAFoto = comImagem && dividida == null;
         List<Arte.Elemento> elementos = new ArrayList<>();
         int margem = d.margem();
+        int comeco = margem;
         int fim = formato.altura() - margem;
         List<Arte.Elemento> daMarca = new ArrayList<>();
         if (doc.comMarca() && d.marca() != null) {
-            fim = marca(daMarca, formato.altura() - (d.pe() == null ? margem : d.pe()), fundo, sobreAFoto, nomeDaMarca, comLogo);
+            int daBorda = d.pe() == null ? margem : d.pe();
+            if (d.marca().noAlto()) {
+                comeco = marcaNoAlto(daMarca, daBorda, fundo, sobreAFoto, nomeDaMarca, comLogo);
+            } else {
+                fim = marca(daMarca, formato.altura() - daBorda, fundo, sobreAFoto, nomeDaMarca, comLogo);
+            }
         }
+        // Pela identidade: duas páginas iguais não são a mesma.
+        boolean ultima = p == doc.paginas().getLast();
         for (DesenhoDoPost.Enfeite e : d.enfeites()) {
+            if (ultima && e.menosNaUltima()) {
+                continue;
+            }
             int chao = (e.acimaDaMarca() ? fim : formato.altura()) - (e.base() == null ? 0 : e.base());
             int y = e.topo() == null ? chao - e.altura() : e.topo();
             int altura = e.altura() == null ? chao - y : e.altura();
@@ -98,13 +110,13 @@ final class ArteDoPost {
         }
         DesenhoDoPost.Painel painel = d.painel();
         int recuo = sobreAFoto ? painel.recuo() : 0;
-        int area = fim - margem;
+        int area = fim - comeco;
         // Com imagem o texto não toma a página inteira: a foto precisa aparecer.
         int cabe = (comImagem ? area * painel.alturaMaxima() / 100 : area) - 2 * recuo;
         Pilha pilha = empilharBlocos(blocos, p, campos, nomeDaMarca, comLogo, cabe);
         int bloco = pilha.altura() + 2 * recuo;
         Posicao posicao = dividida != null && p.posicao() == Posicao.MEIO ? dividida.meio() : p.posicao();
-        int topo = margem + (posicao == Posicao.TOPO ? 0 : posicao == Posicao.BASE ? area - bloco : (area - bloco) / 2);
+        int topo = comeco + (posicao == Posicao.TOPO ? 0 : posicao == Posicao.BASE ? area - bloco : (area - bloco) / 2);
         if (dividida != null) {
             int y = posicao == Posicao.TOPO ? topo + bloco + dividida.vao() : dividida.topo();
             int ate = posicao == Posicao.TOPO ? fim + dividida.base() : topo - dividida.vao();
@@ -119,12 +131,28 @@ final class ArteDoPost {
 
     /** A logo ou o nome terminando em {@code pe}; devolve onde o resto da página termina. */
     private int marca(List<Arte.Elemento> em, int pe, String fundo, boolean sobreAFoto, String nomeDaMarca, boolean comLogo) {
+        DesenhoDoPost.Medidas t = medidasDaMarca();
+        int y = pe - t.altura();
+        desenharMarca(em, t, y, fundo, sobreAFoto, nomeDaMarca, comLogo);
+        return y - d.marca().espaco();
+    }
+
+    /** A logo ou o nome começando em {@code alto}; devolve onde o resto da página começa. */
+    private int marcaNoAlto(List<Arte.Elemento> em, int alto, String fundo, boolean sobreAFoto, String nomeDaMarca, boolean comLogo) {
+        DesenhoDoPost.Medidas t = medidasDaMarca();
+        desenharMarca(em, t, alto, fundo, sobreAFoto, nomeDaMarca, comLogo);
+        return alto + t.altura() + d.marca().espaco();
+    }
+
+    private DesenhoDoPost.Medidas medidasDaMarca() {
         DesenhoDoPost.Marca m = d.marca();
         DesenhoDoPost.Medidas t = m.tamanhos() == null ? null : m.tamanhos().get(doc.tamanhoDaMarca().name());
-        if (t == null) {
-            t = new DesenhoDoPost.Medidas(m.x(), m.largura(), m.altura(), m.recuoX(), m.recuoY(), m.nome());
-        }
-        int y = pe - t.altura();
+        return t != null ? t : new DesenhoDoPost.Medidas(m.x(), m.largura(), m.altura(), m.recuoX(), m.recuoY(), m.nome());
+    }
+
+    private void desenharMarca(List<Arte.Elemento> em, DesenhoDoPost.Medidas t, int y, String fundo, boolean sobreAFoto, String nomeDaMarca,
+                               boolean comLogo) {
+        DesenhoDoPost.Marca m = d.marca();
         if (sobreAFoto) {
             em.add(new Arte.Forma(new Retangulo(t.x(), y, t.largura(), t.altura()), fundo, m.raio()));
         }
@@ -132,7 +160,6 @@ final class ArteDoPost {
         Arte.Alinhamento alinhar = sobreAFoto ? null : m.alinhar();
         em.add(comLogo ? new Arte.Logo(lugar, alinhar)
                 : elemento(alinhar == null ? t.nome() : t.nome().alinhada(alinhar), nomeDaMarca, lugar));
-        return y - m.espaco();
     }
 
     /** Os blocos montados a partir do alto (y = 0). */

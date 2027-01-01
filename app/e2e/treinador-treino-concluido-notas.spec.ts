@@ -332,3 +332,53 @@ test('"Ver treino": o peso de cada ponto com o nome gravado no treino (390)', as
   await page.getByRole('button', { name: 'Ver treino: Peito pesado · ontem' }).click();
   await expect(page.getByRole('dialog', { name: 'Peito pesado' }).getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
 });
+
+const PEDIDO_70_30 = [{ nome: 'Em cima', percentual: 70 }, { nome: 'Embaixo', percentual: 30 }];
+const SEIS_PONTOS = [50, 10, 10, 10, 10, 10].map((percentual, i) => ({ nome: `Alavanca comprida n${i + 1}`, percentual }));
+const doisLados = (...pesos: [string, number][]) => {
+  const lado = pesos.map(([nome, kg]) => ({ nome, anilhas: [{ kg, quantidade: 1 }] }));
+  return { aparelhoId: 'padrao-ex1', apelido: 'Máquina 1', ajustes: [{ nome: 'Banco', posicao: 4, limite: null }], esquerdo: lado, direito: lado };
+};
+const PEDIDO_X_FEITO: DiaDeTreino[] = [{ data: '2026-10-18', sessoes: [{ sessaoUid: 'sa', sessao: 'Treino A', planoVersaoId: VERSAO, exercicios: [
+  { exercicioUid: 'e1', exercicioId: 'ex1', nome: 'Supino na máquina', grupoMuscular: 'Peito', series: [
+    { ...serie(1, 80), montagem: doisLados(['Em cima', 27.5], ['Embaixo', 12.5]), divisaoPedida: PEDIDO_70_30 },
+    { ...serie(2, 60), montagem: { ...doisLados(), semDivisao: true }, divisaoPedida: PEDIDO_70_30 },
+  ] },
+  { exercicioUid: 'e2', exercicioId: 'ex2', nome: 'Remada na máquina', grupoMuscular: 'Costas', series: [
+    { ...serie(3, 200), montagem: doisLados(...SEIS_PONTOS.map((p, i): [string, number] => [p.nome, i ? 12.5 : 37.5])), divisaoPedida: SEIS_PONTOS },
+  ] },
+  { exercicioUid: 'e3', exercicioId: 'ex3', nome: 'Crucifixo', grupoMuscular: 'Peito', series: [serie(4, 14)] },
+] }] }];
+
+for (const largura of [360, 390, 1366]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    const marca = `${largura}-${tema.toLowerCase()}`;
+    test(`"Ver treino": o peso por ponto pedido ao lado do feito, e "Máquina sem esse ajuste" (${marca})`, async ({ page }) => {
+      const api = await abrirFicha(page, { largura, tema, aba: 'acompanhamento', rotas: { [`GET /alunos/${ID}/execucoes`]: { corpo: PEDIDO_X_FEITO } } });
+      await page.getByRole('button', { name: 'Ver treino: Peito pesado · ontem' }).click();
+      const folha = page.getByRole('dialog', { name: 'Peito pesado' });
+      const quadros = folha.getByRole('table', { name: /^Peso por ponto de cada lado, pedido e feito: / });
+      await expect(quadros).toHaveCount(3);
+      await expect(quadros.nth(0).getByRole('row', { name: /^Em cima 70% · 28.kg 27,5.kg$/ })).toBeVisible();
+      await expect(quadros.nth(0).getByRole('row', { name: /^Embaixo 30% · 12.kg 12,5.kg$/ })).toBeVisible();
+      const semAjuste = quadros.nth(1).getByRole('row').nth(1);
+      await expect(semAjuste.getByRole('cell').nth(0)).toContainText('70% em cima');
+      await expect(semAjuste.getByRole('cell').nth(1)).toHaveText('Máquina sem esse ajuste');
+      // Lado a lado, na mesma altura.
+      const [pedido, feito] = await Promise.all([0, 1].map((i) => semAjuste.getByRole('cell').nth(i).boundingBox()));
+      expect(Math.round(pedido!.y)).toBe(Math.round(feito!.y));
+      expect(feito!.x).toBeGreaterThan(pedido!.x + pedido!.width - 1);
+      // A linha do aparelho fica com a máquina e o ajuste, sem repetir os pesos.
+      await expect(folha.getByText('Aparelho: Máquina 1 · Banco 4', { exact: true })).toHaveCount(2);
+      for (const p of SEIS_PONTOS) await expect(quadros.nth(2).getByRole('cell', { name: p.nome, exact: true })).toBeVisible();
+      const cortados = await folha.evaluate((n) => [...n.querySelectorAll('[role="cell"] *')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+      expect(cortados).toEqual([]);
+      await semRolagemHorizontal(page);
+      await quadros.nth(0).scrollIntoViewIfNeeded();
+      await capturar(page, `treinador-pedido-e-feito-${marca}`);
+      await quadros.nth(2).scrollIntoViewIfNeeded();
+      await capturar(page, `treinador-6-pontos-${marca}`);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+}

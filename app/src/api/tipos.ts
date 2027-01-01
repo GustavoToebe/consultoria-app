@@ -460,6 +460,8 @@ export interface AlunoResumo {
   atualizacao?: SituacaoDaAtualizacao | null;
   /** Tags do aluno (`docs/planos/tags-de-aluno.md`); a API sempre manda a lista (vazia sem tags); opcional aqui só para não quebrar as fixtures antigas, leia com `?? []`. */
   tags?: TagDeAluno[];
+  /** O mesmo da ficha, para o WhatsApp da linha da lista; nulo sem telefone. Dado pessoal: nunca em log nem no aparelho. */
+  telefone?: string | null;
 }
 
 /** Cor livre da tag: hex `#RRGGBB` em maiúsculas (a API normaliza; fora do formato, 422 `TAG_INVALIDA` em `cor`). Atalhos e chip: `dominio/tagsDeAluno.COR_DAS_TAGS` e `dominio/corDaTag`. */
@@ -1729,6 +1731,8 @@ export interface SerieFeita {
   montagem?: MontagemDoAparelho | null;
   /** O grupo de comparação: a máquina e, em registro antigo, a posição da alavanca, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
   perfilId?: string | null;
+  /** O peso por ponto que o plano executado pedia nesta série; ausente = não pedia, foi outro exercício no lugar ou sem `ALUNO_SENSIVEL_LER`. */
+  divisaoPedida?: PontoDaDivisao[] | null;
 }
 
 export interface DiaDeTreino {
@@ -1737,6 +1741,8 @@ export interface DiaDeTreino {
     sessaoUid: string;
     sessao: string;
     planoVersaoId: string;
+    /** Alguma série foi feita no plano antigo que ainda estava no aparelho (`dominio/planoConcluido`). */
+    planoAnterior?: boolean;
     exercicios: { exercicioUid: string; exercicioId: string | null; nome: string; grupoMuscular?: string | null; series: SerieFeita[] }[];
   }[];
 }
@@ -1751,7 +1757,7 @@ export interface ProgressoPonto {
   perfil?: string | null;
 }
 
-// ---- Cuidados de saúde (V617; espelho de `CuidadoDtos.java`). Dado de saúde: só na tela, nunca em log, URL ou mensagem. ----
+// ---- Cuidados de saúde (V624; espelho de `CuidadoDtos.java`). Dado de saúde: só na tela, nunca em log, URL ou mensagem. ----
 
 export type TipoDeCuidado =
   | 'ALERGIA_ALIMENTAR' | 'INTOLERANCIA' | 'OUTRA_ALERGIA' | 'LESAO' | 'DOR' | 'CONDICAO_DE_SAUDE' | 'CIRURGIA' | 'MEDICAMENTO'
@@ -1999,6 +2005,11 @@ export interface PainelAluno {
   configuracao: ConfiguracaoAluno;
   /** Por `exercicioId` do plano: o tipo do cardio. Sem a chave (pacote antigo, exercício sem tipo) o aluno escolhe no resumo. */
   tiposDeCardio?: Record<string, TipoDeCardio>;
+  /**
+   * Só no aparelho, nunca vem da API: há versão nova e `treino` ainda é a anterior, por causa do treino em andamento
+   * (`dominio/pacoteNoTreino`). `terminar` são os `sessao|data` já começados; `treino` é o que entra depois.
+   */
+  retencao?: { terminar: string[]; treino: TreinoAtual };
   geradoEm: string;
 }
 
@@ -2039,6 +2050,8 @@ export interface CardioDoTreinador extends RegistroCardio {
   doPlano: boolean;
   exercicioNome: string | null;
   restrito: boolean;
+  /** Cardio do plano feito no plano antigo que ainda estava no aparelho. */
+  planoAnterior?: boolean;
   /** O que a versão executada pedia; nulo no avulso ou se o bloco não diz tempo nem distância. */
   pedido?: PedidoDoCardio | null;
 }
@@ -2131,6 +2144,8 @@ export interface RegistroMobilidadeFeito {
   itemUid: string;
   data: string;
   feito: boolean;
+  /** Marcado no plano antigo que ainda estava no aparelho. */
+  planoAnterior?: boolean;
 }
 
 /** Uma marcação de água do dia (18/12, `docs/planos/agua-recipientes-18-12.md`): `hora` é instante ISO em UTC, `ml` 1 a 5000. */
@@ -2530,15 +2545,15 @@ export type SituacaoEnvio = 'ACEITO' | 'IGNORADO_ANTIGO' | 'RECUSADO';
 
 export interface LoteResponse {
   /**
-   * `codigo` só numa recusa tratada à parte (`PASTA_CONCLUIDA`, `dominio/planoConcluido`; `SEM_SERIES_MARCADAS` na conclusão
-   * sem série, `dominio/conclusaoComSeries`, definitiva como toda RECUSADO); nas outras é nulo.
+   * `codigo` só numa recusa tratada à parte (`SEM_SERIES_MARCADAS` na conclusão sem série, `dominio/conclusaoComSeries`,
+   * definitiva como toda RECUSADO); nas outras é nulo.
    */
   resultados: { id: string; situacao: SituacaoEnvio; motivo: string | null; codigo?: string | null }[];
 }
 
 /**
  * `GET /aluno/mobilidade`: a versão vigente e a pasta dela (`pastaConcluidaEm` nulo = aberta ou sem pasta; `pastaAtual`),
- * para travar a marcação sem internet pela regra do servidor (`dominio/planoConcluido.travadoPelaConclusao`).
+ * para a tela não oferecer o plano anterior, mesmo sem internet (`dominio/planoConcluido.travadoPelaConclusao`).
  */
 export interface MobilidadeAtual {
   mobilidade: VersaoDetalhe<ConteudoMobilidadeApi>;
@@ -2841,7 +2856,7 @@ export interface QuestionarioResumo {
   id: string; nome: string; descricao: string | null; finalidade: FinalidadeQuestionario; padrao: boolean; arquivado: boolean;
   /** 0 = nunca publicado. */
   versaoPublicada: number; publicadoEm: string | null; alteradoDesdePublicacao: boolean;
-  rascunhoAlteradoEm: string | null; uso: UsoQuestionario;
+  rascunhoAlteradoEm: string | null; uso: UsoQuestionario | null;
   /** Link público (só finalidade INSCRICAO; a escrita é de `/questionarios/{id}/link`, com `INSCRICAO_ALTERAR`). */
   codigoPublico?: string | null; publicoAberto?: boolean | null; responsavelPadraoId?: string | null; proximoQuestionarioId?: string | null;
   textoApresentacao?: string | null; camposOcultos?: string[]; linkVersao?: number;
@@ -3045,7 +3060,7 @@ export interface IdentidadeDoAgente {
 }
 
 export type CategoriaDaPreferencia = 'TREINO' | 'DIETA' | 'APELIDO' | 'ESTILO';
-export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS';
+export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS' | 'POSTS';
 /** Um combinado do "Como eu trabalho", como `POST /agente/preferencias` o devolve. */
 export interface PreferenciaDoAgente {
   id: string;
@@ -3307,6 +3322,34 @@ export interface ConexaoGoogleAgenda {
   /** Quantas mudanças do Google esperam decisão. */
   mudancas: number;
   falha: FalhaGoogleAgenda | null;
+  /** "Ver meus outros compromissos". Nulo: a consultoria não está liberada e a tela não mostra nada da opção. */
+  outrasAgendas?: { ligadas: boolean } | null;
+}
+
+/** Uma agenda do Google da qual a pessoa é dona. `id` é opaco (nunca o do Google). */
+export interface OutraAgendaGoogle {
+  id: string;
+  nome: string;
+  cor: string | null;
+  escolhida: boolean;
+}
+
+/** Compromisso de uma agenda escolhida, só leitura. No dia inteiro `inicio` e `fim` são datas, e o fim não entra. */
+export interface EventoDoGoogle {
+  titulo: string | null;
+  inicio: string;
+  fim: string;
+  diaInteiro: boolean;
+  /** O nome da agenda. */
+  agenda: string;
+  cor: string | null;
+  link: string | null;
+}
+
+export interface EventosDoGoogle {
+  eventos: EventoDoGoogle[];
+  /** Alguma agenda não respondeu ou tem compromissos demais no período. */
+  incompleto: boolean;
 }
 
 export interface HorarioGoogleAgenda {
