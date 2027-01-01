@@ -42,6 +42,8 @@ interface Props {
    */
   contagem?: { meses: readonly QuantidadeDoMes[] | null | undefined; texto: (quantidade: number) => string };
   comProximos7Dias?: boolean;
+  /** Só um mês por vez, até este (`AAAA-MM`): somem "Todos os meses" e "Escolher período", e mês depois dele não se escolhe. */
+  ateOMes?: string;
   /** Celular: ocupa a linha. */
   cheio?: boolean;
 }
@@ -53,7 +55,7 @@ interface Props {
  * o conteúdo do mesmo popover por um calendário. No celular o mesmo conteúdo vem numa folha de baixo. Não conhece regra de
  * negócio: quem usa passa a escolha em vigor, as contagens e o que fazer com a nova.
  */
-export function SeletorDeMes({ rotulo, escolha, hoje, aoEscolher, contagem, comProximos7Dias, cheio }: Props) {
+export function SeletorDeMes({ rotulo, escolha, hoje, aoEscolher, contagem, comProximos7Dias, ateOMes, cheio }: Props) {
   const { cores, bordas } = useTema();
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const gatilho = useRef<View>(null);
@@ -62,7 +64,8 @@ export function SeletorDeMes({ rotulo, escolha, hoje, aoEscolher, contagem, comP
   const [aberto, setAberto] = useState(false);
   const noPopover = aberto && !celular;
   const mes = escolha && 'mes' in escolha ? escolha.mes : null;
-  const limite = limiteDosAnos(contagem?.meses, hoje, mes);
+  const anos = limiteDosAnos(contagem?.meses, hoje, mes);
+  const limite = ateOMes ? { ...anos, ate: Number(ateOMes.slice(0, 4)) } : anos;
   const texto = textoDaEscolha(escolha, hoje);
 
   const fechar = (devolverFoco = false) => {
@@ -74,7 +77,8 @@ export function SeletorDeMes({ rotulo, escolha, hoje, aoEscolher, contagem, comP
   const seta = (sentido: 1 | -1) => {
     const destino = mes ? mesVizinho(mes, sentido) : null;
     const semNada = destino && !noLimite(destino, limite) && contagem ? `${maiuscula(contagem.texto(0))} em ${destino.slice(0, 4)} com estes filtros.` : undefined;
-    return { motivo: destino ? semNada : 'Escolha um mês para navegar', aoTocar: () => { if (destino) aoEscolher({ mes: destino }); } };
+    const passou = destino && ateOMes && destino > ateOMes ? 'Este é o último mês disponível.' : undefined;
+    return { motivo: destino ? passou ?? semNada : 'Escolha um mês para navegar', aoTocar: () => { if (destino) aoEscolher({ mes: destino }); } };
   };
 
   // Esc: segura o `keydown` e fecha no `keyup`, antes do `Modal` de quem estiver por baixo (como a `DicaDeTexto`). Fora dos dois, fecha.
@@ -98,7 +102,7 @@ export function SeletorDeMes({ rotulo, escolha, hoje, aoEscolher, contagem, comP
   });
   useTabEntreGatilhoEBalao(web && noPopover, gatilho, balao, () => fechar());
 
-  const conteudo = <Conteudo escolha={escolha} mes={mes} hoje={hoje} limite={limite} contagem={contagem} comProximos7Dias={comProximos7Dias} aoEscolher={escolher} />;
+  const conteudo = <Conteudo escolha={escolha} mes={mes} hoje={hoje} limite={limite} contagem={contagem} comProximos7Dias={comProximos7Dias} ateOMes={ateOMes} aoEscolher={escolher} />;
   return (
     <>
       <View ref={grupo} role="group" aria-label={rotulo} style={[estilos.grupo, cheio && estilos.cheio, { backgroundColor: cores.campo }]} {...({ dataSet: { partes: 'sim' } } as object)}>
@@ -178,10 +182,10 @@ function Parte({ botao, rotulo, dica, motivo, aberta, aoTocar, estilo, children 
   );
 }
 
-interface PropsDoConteudo extends Pick<Props, 'escolha' | 'hoje' | 'contagem' | 'comProximos7Dias' | 'aoEscolher'> { mes: string | null; limite: LimiteDosAnos }
+interface PropsDoConteudo extends Pick<Props, 'escolha' | 'hoje' | 'contagem' | 'comProximos7Dias' | 'ateOMes' | 'aoEscolher'> { mes: string | null; limite: LimiteDosAnos }
 
 /** O que o popover e a folha mostram: os atalhos com a grade de meses ou, em "Escolher período", o calendário. */
-function Conteudo({ escolha, mes, hoje, limite, contagem, comProximos7Dias, aoEscolher }: PropsDoConteudo) {
+function Conteudo({ escolha, mes, hoje, limite, contagem, comProximos7Dias, ateOMes, aoEscolher }: PropsDoConteudo) {
   const [noPeriodo, setNoPeriodo] = useState(false);
   if (noPeriodo) return <EscolhaDoPeriodo inicial={periodoParaEditar(escolha)} mes={mes ?? hoje.slice(0, 7)} hoje={hoje} aoVoltar={() => setNoPeriodo(false)} aoAplicar={(periodo) => aoEscolher({ periodo })} />;
   return (
@@ -189,10 +193,14 @@ function Conteudo({ escolha, mes, hoje, limite, contagem, comProximos7Dias, aoEs
       <View role="group" aria-label="Atalhos" style={estilos.atalhos}>
         <Atalho rotulo="Este mês" aoTocar={() => aoEscolher({ mes: hoje.slice(0, 7) })} />
         {comProximos7Dias ? <Atalho rotulo="Próximos 7 dias" marcado={!!escolha && 'proximos7Dias' in escolha} aoTocar={() => aoEscolher({ proximos7Dias: true })} /> : null}
-        <Atalho rotulo="Todos os meses" marcado={!escolha} aoTocar={() => aoEscolher(null)} />
-        <Atalho rotulo="Escolher período" marcado={!!escolha && 'periodo' in escolha} aoTocar={() => setNoPeriodo(true)} />
+        {ateOMes ? null : (
+          <>
+            <Atalho rotulo="Todos os meses" marcado={!escolha} aoTocar={() => aoEscolher(null)} />
+            <Atalho rotulo="Escolher período" marcado={!!escolha && 'periodo' in escolha} aoTocar={() => setNoPeriodo(true)} />
+          </>
+        )}
       </View>
-      <GradeDeMeses mes={mes} hoje={hoje} limite={limite} contagem={contagem} aoEscolher={(m) => aoEscolher({ mes: m })} />
+      <GradeDeMeses mes={mes} hoje={hoje} limite={limite} contagem={contagem} ateOMes={ateOMes} aoEscolher={(m) => aoEscolher({ mes: m })} />
     </View>
   );
 }
@@ -208,11 +216,13 @@ function Atalho({ rotulo, marcado = false, aoTocar }: { rotulo: string; marcado?
 }
 
 /** "‹ 2026 ›" e os 12 meses em 3 × 4: uma parada só no Tab, as setas andam (e viram o ano), Enter escolhe. */
-function GradeDeMeses({ mes, hoje, limite, contagem, aoEscolher }: { mes: string | null; hoje: string; limite: LimiteDosAnos; contagem: Props['contagem']; aoEscolher: (mes: string) => void }) {
+function GradeDeMeses({ mes, hoje, limite, contagem, ateOMes, aoEscolher }: { mes: string | null; hoje: string; limite: LimiteDosAnos; contagem: Props['contagem']; ateOMes?: string; aoEscolher: (mes: string) => void }) {
   const [cursor, setCursor] = useState(mes ?? hoje.slice(0, 7));
   const grade = useRef<View>(null);
   const focar = useRef(true);
   const ano = Number(cursor.slice(0, 4));
+  const depoisDoFim = (m: string) => !!ateOMes && m > ateOMes;
+  const irPara = (m: string) => setCursor(ateOMes && depoisDoFim(m) ? ateOMes : m);
   // Ao abrir e a cada seta, o foco vai ao mês do cursor; trocar o ano pelas setas ‹ › deixa o foco nelas.
   useEffect(() => {
     if (focar.current) elementoDaWeb(grade.current)?.querySelector<HTMLElement>('[data-cursor]')?.focus({ preventScroll: true });
@@ -223,12 +233,12 @@ function GradeDeMeses({ mes, hoje, limite, contagem, aoEscolher }: { mes: string
     const destino = mesPelaTecla(cursor, key, limite);
     if (!destino) return false;
     focar.current = true;
-    setCursor(destino);
+    irPara(destino);
     return true;
   });
   const trocarAno = (sentido: 1 | -1) => {
     const destino = `${ano + sentido}${cursor.slice(4)}`;
-    return noLimite(destino, limite) ? () => setCursor(destino) : undefined;
+    return noLimite(destino, limite) ? () => irPara(destino) : undefined;
   };
   const [antes, depois] = [trocarAno(-1), trocarAno(1)];
   const semAno = (a: number) => (contagem ? `${maiuscula(contagem.texto(0))} em ${a} com estes filtros.` : undefined);
@@ -241,23 +251,23 @@ function GradeDeMeses({ mes, hoje, limite, contagem, aoEscolher }: { mes: string
       </View>
       <View ref={grade} role="group" aria-label={`Meses de ${ano}`} style={estilos.grade}>
         {mesesDaGrade(ano, { meses: contagem?.meses, hoje, escolhido: mes }).map((m) => (
-          <CelulaDoMes key={m.mes} mes={m} noCursor={m.mes === cursor} contagem={contagem} aoTocar={() => aoEscolher(m.mes)} />
+          <CelulaDoMes key={m.mes} mes={m} noCursor={m.mes === cursor} contagem={contagem} desabilitado={depoisDoFim(m.mes)} aoTocar={() => aoEscolher(m.mes)} />
         ))}
       </View>
     </View>
   );
 }
 
-function CelulaDoMes({ mes: m, noCursor, contagem, aoTocar }: { mes: MesNaGrade; noCursor: boolean; contagem: Props['contagem']; aoTocar: () => void }) {
+function CelulaDoMes({ mes: m, noCursor, contagem, desabilitado, aoTocar }: { mes: MesNaGrade; noCursor: boolean; contagem: Props['contagem']; desabilitado: boolean; aoTocar: () => void }) {
   const { cores } = useTema();
-  const texto = m.escolhido ? cores.sobreAcao : m.quantidade === 0 ? cores.textoSuave : cores.texto;
+  const texto = m.escolhido ? cores.sobreAcao : m.quantidade === 0 || desabilitado ? cores.textoSuave : cores.texto;
   const rotulo = [mesPorExtenso(m.mes), m.quantidade === null ? null : contagem?.texto(m.quantidade), m.atual ? 'mês atual' : null].filter(Boolean).join(', ');
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} accessibilityState={{ selected: m.escolhido }}
+    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} accessibilityState={{ selected: m.escolhido, disabled: desabilitado }} disabled={desabilitado}
       {...(web ? { tabIndex: noCursor ? 0 : -1, 'aria-pressed': m.escolhido, 'aria-current': m.atual ? 'date' : undefined, dataSet: noCursor ? { cursor: 'sim' } : undefined } as object : null)}
       onPress={aoTocar}
       style={(e) => [estilos.celula, { backgroundColor: m.escolhido ? cores.acao : sobre(e) ? cores.sobre : 'transparent', borderColor: m.atual ? cores.bordaCampo : 'transparent' }]}>
-      <Texto style={[estilos.mes, { color: texto, fontFamily: m.quantidade === 0 && !m.escolhido ? fontes.normal : fontes.semi }]}>{m.curto}</Texto>
+      <Texto style={[estilos.mes, { color: texto, fontFamily: (m.quantidade === 0 || desabilitado) && !m.escolhido ? fontes.normal : fontes.semi }]}>{m.curto}</Texto>
       {/* Com as contagens, a linha do número fica guardada também no mês vazio: os nomes não desalinham. */}
       {m.quantidade === null ? null : <Texto numerico style={[estilos.quantidade, { color: m.escolhido ? cores.sobreAcao : cores.textoSuave }]}>{m.quantidade || ' '}</Texto>}
     </Pressable>

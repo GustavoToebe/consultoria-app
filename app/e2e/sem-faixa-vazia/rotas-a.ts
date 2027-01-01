@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { fixarHoje } from '../aluno';
 import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
@@ -25,6 +27,9 @@ const MARGEM_DO_PAPEL = 'margem branca e fim em branco das folhas A4 da prévia 
 const eu = { permissoes: [...ACESSO_TOTAL, 'AGENDA_ALTERAR', 'ALUNO_ANONIMIZAR', 'ALUNO_EXPORTAR', 'ATUALIZACAO_RESPONDER', 'COMUNIDADE_MODERAR', 'CONTRATO_ALTERAR', 'REGISTRO_REAGIR', 'REGRA_ATENCAO_ALTERAR'] };
 const comRelogio = { preparar: fixarHoje, eu };
 const NOVIDADES_ADIADAS = { 'GET /novidades/estado': { corpo: { vistas: ['nov-teste-correcao-dieta'], adiadoHoje: true } } };
+// As fixtures de Novidades são de novembro e dezembro de 2026: o relógio diz quanto o mês de hoje tem de novidade (coluna do resumo).
+const novidadesEm = (dia: string) => (page: Page) => page.clock.setFixedTime(new Date(`${dia}T12:00:00-03:00`));
+const EM_DEZEMBRO = novidadesEm('2026-12-15');
 const SEM_NO_PERFIL_RESTRITO = ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'CONTRATO_LER', 'ALUNO_SENSIVEL_LER', 'ALUNO_SENSIVEL_ALTERAR', 'ANAMNESE_LER', 'ANAMNESE_ALTERAR'];
 const EU_RESTRITO = { permissoes: eu.permissoes.filter((p) => !SEM_NO_PERFIL_RESTRITO.includes(p)) };
 const alunos = { api: API_INICIO_E_ALUNOS, ...comRelogio };
@@ -160,11 +165,11 @@ export const ROTAS_A: RotaDoPainel[] = [
   // redimensionada mostraria menos "não vistas" que a recém-aberta.
   // Novidades (fixtures fictícias do build do e2e; o acesso total vê também as 12 de volume de dezembro): na largura toda,
   // filtros | feed em grade | resumo, desde 14/12 sem exceção. A lista com uma já vista, um item aberto (vídeo) e a janela de entrada.
-  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, reabrirAoRedimensionar: true, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
-  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, reabrirAoRedimensionar: true, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, reabrirAoRedimensionar: true, preparar: EM_DEZEMBRO, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, reabrirAoRedimensionar: true, preparar: EM_DEZEMBRO, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
   // Aberta pela linha "Novidades da semana" do sino, e o painel do sino aberto na aba dela (22/12).
-  { arquivo: 'treinador/novidades', nome: 'Novidades · Uma semana', eu, reabrirAoRedimensionar: true, caminho: '/treinador/novidades?semana=2026-11-30', api: NOVIDADES_ADIADAS, pronta: 'Editor de treino fictício mais rápido' },
-  { arquivo: 'treinador/novidades', nome: 'Novidades · Painel do sino', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS,
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Uma semana', eu, reabrirAoRedimensionar: true, preparar: EM_DEZEMBRO, caminho: '/treinador/novidades?semana=2026-11-30', api: NOVIDADES_ADIADAS, pronta: 'Editor de treino fictício mais rápido' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Painel do sino', eu, preparar: EM_DEZEMBRO, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS,
     pronta: 'Correção fictícia na dieta',
     depoisDeAbrir: async (page) => {
       await page.getByRole('button', { name: /^Notificações/ }).first().click();
@@ -177,3 +182,9 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
     excecao: 'texto corrido de leitura: um documento por vez (abas) numa coluna de até 720 px, com índice e notas ao lado, num bloco centralizado de no máximo 1400 px; a sobra fica dos dois lados', soASobra: true },
 ];
+
+/** Mês com pouca novidade (em novembro as fixtures têm uma só): sem a coluna do resumo, que ficaria quase vazia. No fim da lista, para não mudar as partes. */
+export const ROTA_DAS_NOVIDADES_EM_MES_FRACO: RotaDoPainel = {
+  arquivo: 'treinador/novidades', nome: 'Novidades · Mês com uma novidade', eu, reabrirAoRedimensionar: true, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS,
+  preparar: novidadesEm('2026-11-25'), pronta: 'Correção fictícia na dieta',
+};

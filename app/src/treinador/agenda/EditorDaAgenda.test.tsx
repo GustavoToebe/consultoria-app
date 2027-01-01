@@ -109,6 +109,17 @@ describe('EditorDaAgenda', () => {
     expect(t.existe('lista:Aluno')).toBe(true);
   });
 
+  it('com o aluno já escolhido (ficha), abre pequeno com ele no compromisso e salva sem procurar de novo', async () => {
+    rotas.criarCompromisso.mockResolvedValue(compromisso());
+    const aoSalvar = jest.fn();
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={aoSalvar} inicial={{ aluno: { id: 'a7', nome: 'Aluna da Ficha' }, data: '2030-11-05', hora: '09:00' }} />);
+    expect(t.achar('escolha:O que criar').props.valor).toBe('compromisso');
+    expect(t.textos()).toContain('Aluna da Ficha');
+    await t.tocar('Salvar');
+    expect(rotas.criarCompromisso.mock.calls[0][0]).toMatchObject({ alunoIds: ['a7'] });
+    expect(aoSalvar).toHaveBeenCalledTimes(1);
+  });
+
   it('a linha abre os campos no lugar, fechar guarda o que foi digitado e "Mais opções" leva tudo para a janela grande', async () => {
     noPc();
     const aoMarcar = jest.fn();

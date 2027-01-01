@@ -3,6 +3,27 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-achar-e-abrir-o-aluno",
+    "data": "2026-12-31",
+    "titulo": "Menos toques para achar e abrir o aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A busca agora acha alunos pelo nome, a ficha abre o treino, a dieta e a mobilidade num toque, e a lista de Alunos mostra Para revisar e Atrasados à vista.",
+    "corpo": "- **Busca:** digite o nome do aluno em Buscar (Ctrl+K no computador). No celular, a lupa fica no alto do Início. Com o campo vazio aparecem os últimos alunos que você abriu.\n- **Ficha, no Resumo:** Treino, Dieta e Mobilidade abrem direto o plano da pasta em uso.\n- **Ficha, no alto:** botão do WhatsApp e Marcar compromisso, com o aluno já escolhido.\n- **Lista de Alunos:** Para revisar e Atrasados em cima da lista. São o mesmo filtro Atualização do painel Filtros. O botão do WhatsApp fica na linha de cada aluno com telefone válido.",
+    "prs": [
+      646
+    ]
+  },
+  {
     "id": "nov-2026-12-chave-pix-na-conta",
     "data": "2026-12-31",
     "titulo": "A chave Pix aparece no cadastro da conta",
@@ -102,6 +123,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-maquina-nao-divide-o-peso",
+    "data": "2026-12-31",
+    "titulo": "Sua máquina não divide o peso? Agora é só avisar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Lançar peso, toque em \"Minha máquina não divide o peso\" e registre só o total.",
+    "corpo": "- O app lembra a escolha nessa máquina, e seu treinador fica sabendo.\n- Para voltar atrás, toque em **Dividir o peso**.",
+    "prs": [
+      646
+    ]
+  },
+  {
     "id": "nov-2026-12-montar-por-ponto-no-cluster",
     "data": "2026-12-31",
     "titulo": "Cluster e Rest-pause agora permitem montar o peso por ponto",
@@ -118,6 +158,86 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Uma vez só:** se o peso mudar numa etapa, as outras ficam como estão.\n- **Bloco com peso próprio** (uma porcentagem da WS, por exemplo) continua com a sugestão dele.",
     "prs": [
       637
+    ]
+  },
+  {
+    "id": "nov-2026-12-numero-de-pontos-da-maquina",
+    "data": "2026-12-31",
+    "titulo": "O perfil de resistência agora aceita de 2 a 6 pontos de anilha",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No perfil de resistência, você adiciona, remove, renomeia e muda a ordem dos pontos da máquina, de 2 a 6.",
+    "corpo": "- **Remover um ponto** não divide o peso dele entre os outros: o app mostra quanto falta para 100%.\n- **Três pontos** continuam com o desenho, a curva e os atalhos; com outro número, eles somem.\n- **Aluno em placas:** ele vê que você pediu o peso por ponto e pode tocar em \"Lançar em kg\".\n- **Exercício fora da biblioteca:** o editor avisa que o aluno só vê o pedido em texto e oferece \"Adicionar à biblioteca\".",
+    "prs": [
+      646
+    ]
+  },
+  {
+    "id": "nov-2026-12-pedido-e-feito-por-ponto",
+    "data": "2026-12-31",
+    "titulo": "O peso pedido em cada ponto agora aparece ao lado do que o aluno fez",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Ver treino e nos Treinos concluídos, compare o pedido e o feito em cada ponto da máquina.",
+    "corpo": "- **Máquina sem esse ajuste:** aparece quando o aluno marca que a máquina dele não divide o peso.\n- **Histórico:** a linha \"Pedido\" vem acima do que ele fez, com o plano que valia no dia.",
+    "prs": [
+      646
+    ]
+  },
+  {
+    "id": "nov-2026-12-posts-ja-tenho-o-texto",
+    "data": "2026-12-31",
+    "titulo": "Posts: cole o seu texto e o app divide em páginas",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/posts",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Posts, Novo post › Já tenho o texto monta o carrossel com o que você colou, sem mudar nenhuma palavra e sem gastar créditos. Também há o estilo novo Manchete.",
+    "corpo": "- **Onde fica:** em Posts, toque em Novo post e escolha Já tenho o texto.\n- **Como divide:** uma linha em branco começa outra página. O que vier depois de \"Legenda:\" vai para a legenda.\n- **Confira antes:** mude a ordem das páginas, escolha o estilo e abra no editor.\n- **Manchete:** título grande, a sua marca no alto e uma seta para passar. Está em Aparência, junto dos outros estilos.",
+    "prs": [
+      658
+    ]
+  },
+  {
+    "id": "nov-2026-12-resultado-do-mes",
+    "data": "2026-12-31",
+    "titulo": "Resultado do mês por categoria no Financeiro",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Movimentações, a parte Resultado mostra quanto entrou, quanto saiu, o que sobrou e o que ficou na consultoria, por categoria e ao lado do mês anterior. Em Exportar, leve o Resultado, o Extrato e as Cobranças num arquivo só, em PDF ou CSV.",
+    "corpo": "",
+    "prs": [
+      660
     ]
   },
   {

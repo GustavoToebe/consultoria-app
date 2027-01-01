@@ -77,8 +77,8 @@ public class PostsService {
     @Transactional
     public void definirEstiloPadrao(String estilo) {
         if (Arrays.stream(Estilo.values()).noneMatch(e -> e != Estilo.TEXTO && e.name().equals(estilo))) {
-            throw new ValidacaoException("Escolha um dos cinco estilos.", "POST_INVALIDO",
-                    List.of(new ApiError.FieldError("estilo", "Escolha um dos cinco estilos.")));
+            throw new ValidacaoException("Escolha um dos estilos.", "POST_INVALIDO",
+                    List.of(new ApiError.FieldError("estilo", "Escolha um dos estilos.")));
         }
         Consultoria consultoria = consultorias.findById(TenantContext.get())
                 .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));

@@ -34,6 +34,7 @@ import type {
   ItensSemConta,
   PagarRequest,
   PaginaDoExtrato,
+  ResultadoDoFinanceiro,
   DefinirContaRequest,
   EscopoDoLancamento,
   PadraoDoRecebimento,
@@ -3462,12 +3463,9 @@ export const definirPausaAutomatica = (alunoId: string, nunca: boolean) =>
     metodo: "PUT",
     corpo: { nunca },
   });
-/** CSV como texto (cobranças e lançamentos do período). 422 se passar de 5.000 linhas. */
-export const exportarFinanceiro = (de: string, ate: string) =>
-  requisicao<string>(
-    `/financeiro/exportacao${consultaFinanceiro({ de, ate })}`,
-    { aceita: "text/csv" },
-  );
+/** CSV do extrato do período, como texto, sem nome de aluno. 422 se passar de 5.000 linhas. */
+export const exportarExtratoDoFinanceiro = (de: string, ate: string) =>
+  requisicao<string>(`/financeiro/exportacao/extrato${consultaFinanceiro({ de, ate })}`, { aceita: "text/csv" });
 
 /** O extrato: pagamentos, lançamentos, transferências e taxas, paginado e somado pelo servidor. */
 export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
@@ -3478,6 +3476,12 @@ export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
 export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
+/** Resultado por categoria de um mês (`AAAA-MM`; sem ele, o corrente), comparado com o anterior. */
+export const resultadoDoFinanceiro = (mes?: string) =>
+  requisicao<ResultadoDoFinanceiro>(`/financeiro/resultado${consultaFinanceiro({ mes })}`);
+/** O mesmo resultado em CSV, como texto. 429 depois de 30 por hora. */
+export const exportarResultadoDoFinanceiro = (mes?: string) =>
+  requisicao<string>(`/financeiro/exportacao/resultado${consultaFinanceiro({ mes })}`, { aceita: "text/csv" });
 export const pagarLancamento = (id: string, corpo: PagarRequest) =>
   requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/pagar`, { metodo: "POST", corpo });
 export const desfazerPagamentoDoLancamento = (id: string, versao: number) =>

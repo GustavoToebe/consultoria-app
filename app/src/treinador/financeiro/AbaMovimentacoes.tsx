@@ -18,17 +18,19 @@ import { APagar } from './APagar';
 import { ContasDoFinanceiro } from './ContasDoFinanceiro';
 import { Extrato } from './Extrato';
 import { FolhaDeCategorias } from './FolhaDeCategorias';
+import { ResultadoPorCategoria } from './ResultadoPorCategoria';
 
-type Parte = 'extrato' | 'pagar' | 'contas';
+type Parte = 'extrato' | 'pagar' | 'contas' | 'resultado';
 const PARTES: { valor: Parte; rotulo: string }[] = [
   { valor: 'extrato', rotulo: 'Extrato' },
   { valor: 'pagar', rotulo: 'A pagar' },
   { valor: 'contas', rotulo: 'Contas' },
+  { valor: 'resultado', rotulo: 'Resultado' },
 ];
 
 /**
- * Movimentações (a aba que se chamava Lançamentos; o endereço continua `?aba=lancamentos`): o Extrato, o A pagar (`?parte=pagar`) e
- * as Contas (`?parte=contas`). Contas e categorias são buscadas uma vez aqui e servem às três. Fechada para "só os próprios alunos".
+ * Movimentações (a aba que se chamava Lançamentos; o endereço continua `?aba=lancamentos`): o Extrato, o A pagar (`?parte=pagar`),
+ * as Contas (`?parte=contas`) e o Resultado (`?parte=resultado`). Contas e categorias são buscadas uma vez aqui e servem às três primeiras. Fechada para "só os próprios alunos".
  */
 export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
   const { parte: pedida } = useLocalSearchParams<{ parte?: string }>();
@@ -64,7 +66,7 @@ export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
     <View style={estilos.coluna}>
       <View style={estilos.topo}>
         <Escolha descricao="Parte de Movimentações" opcoes={PARTES} valor={parte} aoMudar={(p) => router.setParams({ parte: p === 'extrato' ? undefined : p })} />
-        {podeAlterar || parte === 'extrato' ? (
+        {parte !== 'resultado' && (podeAlterar || parte === 'extrato') ? (
           <View style={[estilos.acoes, celular ? estilos.noCelular : null]}>
             {parte !== 'contas' ? (
               <>
@@ -83,6 +85,7 @@ export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
       {parte === 'contas' ? <ContasDoFinanceiro podeAlterar={podeAlterar} contas={contas} acao={acaoDeConta} aoMudarAcao={setAcaoDeConta} /> : null}
       {parte === 'extrato' ? <Extrato key={extrato.abertura} {...doLancamento} mudancas={extrato.mudancas} /> : null}
       {parte === 'pagar' ? <APagar {...doLancamento} /> : null}
+      {parte === 'resultado' ? <ResultadoPorCategoria mudancas={extrato.mudancas} /> : null}
       {vendoCategorias ? (
         <FolhaDeCategorias podeAlterar={podeAlterar} categorias={categorias} aoFechar={() => setVendoCategorias(false)} aoVerNoExtrato={verNoExtrato}
           mudancas={extrato.mudancas} aoRenomear={mudou} />

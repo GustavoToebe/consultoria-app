@@ -23,9 +23,9 @@ function linhas(direta: boolean): LinhaDoBloco[] {
 }
 
 it('dá para abrir: a linha diz o pedido; o recado fica na série aberta', () => {
-  expect(linhas(false).map((l) => l.perfil)).toEqual(['100% em cima', '100% embaixo']);
+  expect(linhas(false).map((l) => l.perfil)).toEqual(['100%\u00a0em cima', '100%\u00a0embaixo']);
 });
 
 it('leitura direta: o pedido vai na nota, e o da própria série vem com o recado', () => {
-  expect(linhas(true).map((l) => l.nota)).toEqual(['100% em cima', '100% embaixo · Recado: Segure no alto']);
+  expect(linhas(true).map((l) => l.nota)).toEqual(['100%\u00a0em cima', '100%\u00a0embaixo · Recado: Segure no alto']);
 });

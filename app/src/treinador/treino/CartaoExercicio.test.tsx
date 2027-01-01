@@ -7,7 +7,7 @@ import { CartaoExercicio, type PropsDoCartaoExercicio } from './CartaoExercicio'
  * cadência (opcional)" nasce fechado (mesmo com conteúdo), abre com nome vazio, alterna no toque e fica aberto com erro dentro.
  * As peças com primitivos nativos viram falsas que só repassam rótulo, estado e toque; as séries não entram aqui.
  */
-jest.mock('./PerfilDeResistencia', () => ({ O_QUE_E_O_PERFIL: '', PerfilDoExercicio: () => null }));
+jest.mock('./PerfilDeResistencia', () => ({ O_QUE_E_O_PERFIL: '', PerfilDoExercicio: () => null, ForaDaBiblioteca: ({ children }: { children?: unknown }) => children }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@rn-primitives/slot', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/label', () => jest.requireActual('../../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());

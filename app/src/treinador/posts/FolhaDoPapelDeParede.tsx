@@ -16,7 +16,7 @@ import { Folha } from '../../ui/Folha';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { useCarregar } from '../../ui/useCarregar';
 import { GradeDeAmostras, OpcaoDeAmostra } from '../marca/GradeDeAmostras';
-import { NOMES_DO_MODELO } from './FolhaDaLogo';
+import { modeloDoEstilo, NOMES_DO_MODELO } from './FolhaDaLogo';
 import { useMarcaDoPost } from './useMarcaDoPost';
 
 const WEB = Platform.OS === 'web';
@@ -31,7 +31,7 @@ const LARGURA_MAXIMA_DO_CELULAR = 120;
 export function FolhaDoPapelDeParede({ aoFechar }: { aoFechar: () => void }) {
   const { estiloDosPosts, logoUrl, logoEscuraUrl } = useMarcaDoPost();
   const { avisar } = useAviso();
-  const [modelo, setModelo] = useState<ModeloDeLogo>(estiloDosPosts && estiloDosPosts !== 'TEXTO' ? estiloDosPosts : 'MINIMALISTA');
+  const [modelo, setModelo] = useState<ModeloDeLogo>(() => modeloDoEstilo(estiloDosPosts));
   const [tela, setTela] = useState<TelaDoPapel>(WEB ? 'COMPUTADOR' : 'CELULAR');
   const previas = useCarregar('papeis-de-parede', previasDePapel);
   const [medida, setMedida] = useState(0);

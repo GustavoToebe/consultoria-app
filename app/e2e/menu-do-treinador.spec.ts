@@ -256,7 +256,7 @@ test('PC (1280): Ctrl+B alterna a barra (não com o foco num campo nem com Shift
   expect(await largura()).toBe(240);
   // Com o foco num campo de texto (o da busca) Ctrl+B fica com o campo.
   await page.keyboard.press('Control+k');
-  const campo = page.getByRole('dialog', { name: 'Buscar' }).getByRole('searchbox', { name: 'Buscar tela ou ação' });
+  const campo = page.getByRole('dialog', { name: 'Buscar' }).getByRole('searchbox', { name: 'Buscar aluno, tela ou ação' });
   await expect(campo).toBeFocused();
   await campo.fill('alunos');
   await page.keyboard.press('Control+b');
@@ -322,7 +322,7 @@ test('PC (1280): Ctrl+K abre a busca em qualquer tela, Esc fecha; a estrela favo
   const { errosDaPagina } = await abrir(page, 1280, 900);
   await page.keyboard.press('Control+k');
   const folha = page.getByRole('dialog', { name: 'Buscar' });
-  const campo = folha.getByRole('searchbox', { name: 'Buscar tela ou ação' });
+  const campo = folha.getByRole('searchbox', { name: 'Buscar aluno, tela ou ação' });
   await expect(campo).toBeFocused();
   await expect(folha.getByText('Atalhos', { exact: true })).toBeVisible();
   await campo.fill('alunos');
@@ -519,7 +519,7 @@ test('PC (1280): Ctrl+K com o menu da conta aberto fecha o menu e abre a busca d
   await page.keyboard.press('Control+k');
   await expect(menuDaConta(page)).toHaveCount(0);
   const folha = page.getByRole('dialog', { name: 'Buscar' });
-  const campo = folha.getByRole('searchbox', { name: 'Buscar tela ou ação' });
+  const campo = folha.getByRole('searchbox', { name: 'Buscar aluno, tela ou ação' });
   await expect(campo).toBeFocused();
   for (const [texto, resultado] of [['novidades', 'Novidades, Ajuda'], ['ajuda', 'Ajuda, Ajuda'], ['configurações', 'Configurações, Configurações']] as const) {
     await campo.fill(texto);
@@ -815,7 +815,7 @@ test('PC (1280): o grupo da tela aberta também recolhe; recolhido, o título le
   const buscar = async (texto: string, resultado: RegExp) => {
     await page.keyboard.press('Control+k');
     const folha = page.getByRole('dialog', { name: 'Buscar' });
-    await folha.getByRole('searchbox', { name: 'Buscar tela ou ação' }).fill(texto);
+    await folha.getByRole('searchbox', { name: 'Buscar aluno, tela ou ação' }).fill(texto);
     await folha.getByRole('link', { name: resultado }).first().click();
   };
   await buscar('numeros', /^Números, /);
@@ -1032,7 +1032,7 @@ test('celular (390): a barra inferior na ordem do menu, sem grupos; Configuraç�
   // Sem o rodapé do menu lateral no celular: Configurações, Ajuda e Novidades ficam no Perfil.
   for (const nome of [/^Configurações/, /^Ajuda/, /^Novidades/]) await expect(page.getByRole('link', { name: nome }).first()).toBeVisible();
   await page.getByRole('button', { name: /^Buscar telas/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Buscar' }).getByRole('searchbox', { name: 'Buscar tela ou ação' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Buscar' }).getByRole('searchbox', { name: 'Buscar aluno, tela ou ação' })).toBeVisible();
   // submenu dos grupos (18/11): captura do celular, que segue com a barra de baixo (não há gaveta).
   await page.keyboard.press('Escape');
   await page.screenshot({ path: test.info().outputPath('menu-celular-390.png') });
