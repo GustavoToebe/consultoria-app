@@ -2,7 +2,7 @@ import type { Categoria, ContaFinanceira, Contas, ItemDoExtrato, LancamentoRespo
 import {
   categoriaJaUsada, categoriaNova, categoriasDoTipo, contagemParaTela, contaDaBaixa, criadosComAtraso, contasParaEscolher, corpoDoLancamento, dataAoTrocarSituacao, errosDaConta,
   errosDaTransferencia, errosDoLancamento, mexeNasProximas, origensParaEscolher, pedidoDoEnvio, podeFicarAPagar, repeticaoParaTela, saldoInicial,
-  comparacao, diferencaParaTela, comparadoCom, linhasDoResultado, textoDaComparacao, textoDoUso, situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
+  comparacao, diferencaParaTela, comparadoCom, linhasDoResultado, textoDaComparacao, nomeDoMesComparado, opcoesDeComparacao, textoDoUso, situacaoParaTela, contaDoItem, gruposAPagar, podeDesfazerPagamento, quandoVence, textoDoItem, urgentesAPagar, valorDoItem, type FormularioDoLancamento,
 } from './movimentacoes';
 
 const HOJE = '2026-12-29';
@@ -271,5 +271,19 @@ describe('resultado do mês', () => {
     expect(texto(200, 0)).toBe('+R$ 2,00');
     expect(texto(300, 300)).toBe('Igual');
     expect(texto(200, null)).toBe('—');
+  });
+});
+
+describe('Comparar com', () => {
+  it('o mês anterior e os do mesmo ano vão sem o ano; os de outro ano levam o ano', () => {
+    expect(nomeDoMesComparado('2026-12', '2026-11-01')).toBe('novembro');
+    expect(nomeDoMesComparado('2027-01', '2026-12')).toBe('dezembro');
+    expect(nomeDoMesComparado('2027-01', '2026-01')).toBe('janeiro de 2026');
+  });
+  it('oferece os 12 meses antes do escolhido, do mais novo ao mesmo mês do ano anterior', () => {
+    const opcoes = opcoesDeComparacao('2026-12');
+    expect(opcoes).toHaveLength(12);
+    expect(opcoes[0]).toEqual({ valor: 1, rotulo: 'Comparar com novembro' });
+    expect(opcoes[11]).toEqual({ valor: 12, rotulo: 'Comparar com dezembro de 2025' });
   });
 });

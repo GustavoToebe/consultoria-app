@@ -25,10 +25,10 @@ describe('visaoGeralComColunaDeApoio', () => {
 
 // sem faixa vazia embaixo das colunas (09/12)
 describe('quebrasNaColunaDeApoio', () => {
-  it('lista de quem deve longa (mais alta que as previsões): as quebras vão para a coluna de apoio', () => {
+  it('principal (quem deve e o mês a mês) mais alta que as previsões: as quebras vão para a coluna de apoio', () => {
     expect(quebrasNaColunaDeApoio(1100, 800)).toBe(true);
   });
-  it('lista curta ou vazia, e antes de medir: as quebras ficam embaixo do mês a mês', () => {
+  it('principal mais baixa que as previsões, e antes de medir: as quebras ficam embaixo do mês a mês', () => {
     expect(quebrasNaColunaDeApoio(290, 800)).toBe(false);
     expect(quebrasNaColunaDeApoio(800, 800)).toBe(false);
     expect(quebrasNaColunaDeApoio(0, 0)).toBe(false);

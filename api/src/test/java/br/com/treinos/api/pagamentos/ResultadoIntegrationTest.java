@@ -123,6 +123,14 @@ class ResultadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(antesDeExistir.get("totaisAnteriores").isNull()).isTrue();
         assertThat(antesDeExistir.get("categorias")).isEmpty();
 
+        // "Comparar com": um mês antes do escolhido, nunca ele mesmo nem um depois.
+        JsonNode comparado = api.get("/financeiro/resultado?comparar=" + mes.minusMonths(12), admin, 200);
+        assertThat(comparado.get("periodoAnterior").get("de").asString()).isEqualTo(mes.minusMonths(12).atDay(1).toString());
+        assertThat(comparado.get("totaisAnteriores").isNull()).isTrue();
+        api.get("/financeiro/resultado?comparar=" + mes, admin, 400);
+        api.get("/financeiro/resultado?comparar=" + mes.plusMonths(1), admin, 400);
+        api.get("/financeiro/resultado?comparar=2026-13", admin, 400);
+
         api.get("/financeiro/resultado?mes=" + mes.plusMonths(1), admin, 400);
         api.get("/financeiro/resultado?mes=2026-13", admin, 400);
         api.get("/financeiro/resultado?mes=-999999999-01", admin, 400);

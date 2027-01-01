@@ -3,6 +3,25 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-resultado-comparar-com",
+    "data": "2027-01-01",
+    "titulo": "Resultado do mês: escolha com qual mês comparar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro?aba=lancamentos&parte=resultado",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Movimentações, Resultado, o Comparar com deixa escolher um dos 12 meses anteriores, como o mesmo mês do ano passado. O resultado do mês saiu da Visão geral, que repetia esta tela.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",
     "data": "2026-12-31",
     "titulo": "Menos toques para achar e abrir o aluno",
