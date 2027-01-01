@@ -31,6 +31,8 @@ import { Texto } from './Texto';
  * - `fixo` (web): o topo do `sticky`, em px. O cartão para ao rolar e nunca passa da base da janela: a altura máxima é a
  *   janela menos onde o cartão está agora (abaixo do cabeçalho, com a página no topo; no `fixo`, grudado), com 16 px de
  *   respiro; a lista rola por dentro e o rodapé fica à vista. Com pouco conteúdo, a altura do conteúdo (não estica).
+ * - `alturaMaxima` (com `fixo`): teto a mais, para a lista que vai até o fim da página: o recuo de baixo empurra para cima
+ *   o cartão mais alto que a janela menos ele (`useAlturaDaColunaGrudada`).
  * - `papel`: o papel de cada item, `button` (padrão) ou `link` (a Ajuda, cujos tópicos são âncoras na página).
  *
  * O hover é o fundo neutro `sobre`; o foco do teclado é o anel do `global.css` (`:focus-visible`), com a folga de 4 px
@@ -58,6 +60,7 @@ interface Props {
   testID?: string;
   style?: StyleProp<ViewStyle>;
   fixo?: number;
+  alturaMaxima?: number;
   papel?: 'button' | 'link';
   /** A lista rola com a barra fina do app (`data-rolagem-fina` do `global.css`), não a nativa com setas (o editor de mobilidade, 11/12). */
   rolagemFina?: boolean;
@@ -72,14 +75,14 @@ function posicaoNoIndice(itens: readonly ItemDeSecao[], i: number): { n: number;
   return item.numero === undefined ? null : { n: numeradas.indexOf(item) + 1, total: numeradas.length };
 }
 
-export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, papel = 'button', rolagemFina = false }: Props) {
+export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, alturaMaxima = Number.POSITIVE_INFINITY, papel = 'button', rolagemFina = false }: Props) {
   const { cores, bordas, modo, preferencias } = useTema();
   // O `dataSet` do react-native-web vira `data-*` no DOM; clara no escuro com "Barras de rolagem escuras" desligada.
   const barra: object = rolagemFina ? { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } : {};
   const fora = useRef<View>(null);
   const teto = useTetoNaJanela(fixo, fora);
   // `sticky` não está no tipo do React Native; o react-native-web o passa direto ao CSS.
-  const grudado = teto === undefined ? null : ({ position: 'sticky', top: fixo, maxHeight: teto } as unknown as ViewStyle);
+  const grudado = teto === undefined ? null : ({ position: 'sticky', top: fixo, maxHeight: Math.min(teto, alturaMaxima) } as unknown as ViewStyle);
   const aqui = posicaoNoIndice(itens, atual);
   return (
     <View ref={fora} role="navigation" aria-label={aria} testID={testID} style={[estilos.fora, style, grudado]}>

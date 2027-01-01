@@ -191,8 +191,15 @@ for (const [largura, altura] of LARGURAS) {
       const lista = page.getByRole('list').filter({ hasText: frase });
       await expect(lista.getByRole('listitem')).toHaveCount(total);
       await page.screenshot({ path: testInfo.outputPath(`lista-${aba}-${largura}.png`) });
-      // Tudo numa medida só: a página ainda pode assentar entre duas chamadas.
-      const [{ x: inicio }, ...caixas] = await lista.evaluate((el) => [el, ...el.querySelectorAll('[role="listitem"], li')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; }));
+      await caixaParada(lista);
+      // Tudo numa medida só: a página ainda pode assentar entre duas chamadas. A lista troca de árvore ao passar de 1 para
+      // várias colunas, depois da medida: o nó que saiu mede tudo zero, e aí mede de novo.
+      let medidas = null as { x: number; y: number; w: number }[] | null;
+      await expect.poll(async () => {
+        medidas = await lista.evaluate((el) => (el.isConnected ? [el, ...el.querySelectorAll('[role="listitem"], li')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; }) : null));
+        return medidas !== null;
+      }).toBe(true);
+      const [{ x: inicio }, ...caixas] = medidas!;
       expect(Math.abs(caixas[0].x - inicio)).toBeLessThanOrEqual(1);
       const emColunas = caixas.some((c, i) => i > 0 && Math.abs(c.y - caixas[i - 1].y) < 1);
       if (emColunas) for (const c of caixas) expect(c.w).toBeLessThanOrEqual(420);

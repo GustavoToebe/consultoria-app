@@ -280,10 +280,13 @@ test('sem conexão ao buscar: mensagem de erro e "Tentar de novo"', async ({ pag
     },
   });
   await abrirIntegracoesExternas(page);
-  await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+  // Só o da Kiwify: as formas de recebimento, ainda em voo quando a rede "cai", podem parar no próprio "Tentar de novo".
+  const tentar = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Assinaturas pela Kiwify', exact: true }) })
+    .getByRole('button', { name: 'Tentar de novo' });
+  await expect(tentar).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/sem-conexao-1280.png`, fullPage: true });
   await page.context().setOffline(false);
-  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await tentar.click();
   await expect(cartao(page)).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
