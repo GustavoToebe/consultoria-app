@@ -24,6 +24,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-arrastar-entre-grupos",
+    "data": "2027-01-01",
+    "titulo": "Arraste o exercício para outra sessão e o alimento para outra refeição",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A mesma alça que muda a ordem agora leva o exercício até a aba de outra sessão e o alimento até outra refeição, com Desfazer.",
+    "corpo": "- **Treino:** segure a alça do exercício e solte na aba da sessão. Ele entra no fim dela, e o dia de cada sessão continua o mesmo.\n- **Dieta:** solte o alimento sobre outra refeição, ou use **Mover para outra refeição…** no ⋯. Ele entra no fim da primeira opção, com os mesmos valores.\n- **Sem mouse:** pegue a alça com Espaço e siga com as setas até passar da última posição.\n- **Soltou errado:** toque em **Desfazer**. O plano publicado só muda quando você publicar.",
+    "prs": [
+      666
+    ]
+  },
+  {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
     "data": "2027-01-01",
     "titulo": "Escolha a cor de cada tipo de série",
@@ -103,6 +122,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       665
+    ]
+  },
+  {
+    "id": "nov-2027-01-rascunho-do-campeonato",
+    "data": "2027-01-01",
+    "titulo": "A marca do campeonato não se perde sem internet",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno/comunidade",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que você preencheu para enviar, com o vídeo, fica guardado no aparelho mesmo se o app fechar, até enviar, descartar ou sair da conta, por no máximo 30 dias.",
+    "corpo": "- **Onde fica:** em Comunidade, na aba Campeonatos, toque em Enviar marca.\n- **Sem internet:** preencha à vontade; o envio acontece quando a conexão voltar, no seu toque.\n- **Mudou de ideia:** toque em **Descartar**.",
+    "prs": [
+      666
     ]
   },
   {

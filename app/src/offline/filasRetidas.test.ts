@@ -1,5 +1,6 @@
 import { apagarMidiasVencidas, apagarTodasAsMidiasLocais } from './arquivoDeMidia';
 import type { ChaveValor } from './armazenamento';
+import { apagarRascunhosVencidos } from './depositoDeRascunhos';
 import { CHAVE_FILAS_RETIDAS, varrerFilasRetidas } from './filasRetidas';
 import type { RepositorioLocal, SituacaoDaFilaRetida } from './repositorioLocal';
 
@@ -10,6 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 let mockEhDesktop = false;
 jest.mock('../plataforma/ambiente', () => ({ ehDesktop: () => mockEhDesktop }));
 jest.mock('./abrirRepositorio', () => ({ abrirRepositorio: jest.fn() }));
+jest.mock('./depositoDeRascunhos', () => ({ apagarRascunhosVencidos: jest.fn(async () => undefined) }));
 jest.mock('./arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn(), apagarMidiasVencidas: jest.fn() }));
 
 const dados = new Map<string, string>();
@@ -33,6 +35,12 @@ it('diz à mídia quem segue com fila retida e quem teve a fila vencida', async 
   expect(apagarMidiasVencidas).toHaveBeenCalledWith(['ana'], ['bia']);
   // Celular (o padrão do jest): os arquivos de foto e vídeo saem com a fila vencida, e só os dela.
   expect(jest.mocked(apagarTodasAsMidiasLocais).mock.calls).toEqual([['bia']]);
+});
+
+it.each([true, false])('manda apagar os rascunhos de campeonato vencidos (desktop: %s)', async (desktop) => {
+  mockEhDesktop = desktop;
+  await varrerFilasRetidas({ kv, abrir });
+  expect(apagarRascunhosVencidos).toHaveBeenCalledTimes(1);
 });
 
 it('no desktop o banco aberto é de uma conta só: a varredura não o lê nem tira ninguém da lista', async () => {

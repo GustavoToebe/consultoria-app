@@ -9,6 +9,7 @@ import type { MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { abrirRepositorio } from '../offline/abrirRepositorio';
 import { apagarTodasAsMidiasLocais, conciliarMidiasLocais } from '../offline/arquivoDeMidia';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
+import { chaveDaTentativa, guardarRascunho, temRascunho } from '../offline/rascunhosDeTentativa';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
 /**
@@ -259,6 +260,9 @@ it('"Sair e apagar" que não consegue apagar a foto rejeita: a sessão continua 
   expect(sessao().situacao).toBe('autenticado');
   expect(limparSessaoLocal).not.toHaveBeenCalled();
   expect(await AsyncStorage.getItem(`${CHAVE}registros`)).not.toBeNull();
+  // O rascunho do campeonato já tinha saído: o que ela preencher agora volta a ser guardado.
+  guardarRascunho('aluno-1', { id: 'c1' } as never, { id: 't1', cargaKg: 70, repeticoes: null, video: null });
+  expect(temRascunho(chaveDaTentativa('aluno-1', 'c1'))).toBe(true);
 });
 
 it('a sessão recusada no meio do "Sair e apagar" não deixa a fila para trás', async () => {

@@ -75,7 +75,7 @@ import { nomeDaCombinacao } from '../../dominio/metodologia';
 import { descansoSoDoGrupo } from '../../dominio/textoDoGrupo';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
-import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/ArrasteDaLista';
+import { AlcaDeArraste, type ForaDaLista, ItemArrastavel, ListaArrastavel, useDestinosDeArraste } from '../../ui/ArrasteDaLista';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -180,6 +180,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // "Trazer pronto" (22/12): a janela abre pelo botão ou, vinda do atalho da Importação, já na chegada e em "Colar texto"
   // (`?colar=1`, consumido ao abrir para o voltar não ter passo sobrando).
   const [trazendo, setTrazendo] = useState<AbaDaOrigem | null>(null);
+  // As abas das sessões, onde um exercício arrastado também cai.
+  const abasDasSessoes = useDestinosDeArraste();
   useEffect(() => {
     if (colar !== '1') return;
     let vivo = true;
@@ -594,6 +596,17 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
     aoAdicionarNaBiblioteca: podeAdicionar && foraDaBiblioteca(e) ? () => setFolha({ tipo: 'adicionarBiblioteca', exercicios: [e] }) : undefined,
   });
 
+  /** Arrastar o exercício até a aba de outra sessão: a mesma função (e o mesmo Desfazer) do "Mover para outra sessão…" do ⋯. */
+  const paraOutraSessao = (sessao: Sessao): ForaDaLista | undefined => (leitura || destinos.length === 0 ? undefined : {
+    nos: abasDasSessoes.nos,
+    grupo: 'outra sessão',
+    destinos: destinos.flatMap((d, i) => (d.atual ? [] : [{ chave: c.sessoes[i].uid, nome: d.rotulo }])),
+    aoSoltar: (de, uid) => {
+      const e = sessao.exercicios[de];
+      propsDoExercicio(sessao, e, de, !!e.grupoUid, true).aoMoverParaSessao?.(c.sessoes.findIndex((s) => s.uid === uid));
+    },
+  });
+
   // Traz as sessões conferidas para o rascunho (`trazerParaOEditor`: vira o conteúdo do vazio ou entra no fim); o aviso traz o Desfazer.
   const trazerSessoes = (trazidas: Sessao[]) => {
     setTrazendo(null);
@@ -698,6 +711,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
             aoSelecionar={(uid) => { fecharSeries(); setSelecionadaUid(uid); }}
             aoAdicionar={leitura ? undefined : adicionarSessao}
             aoMover={leitura ? undefined : soltarSessao}
+            destinosDeArraste={leitura ? undefined : abasDasSessoes}
           />
         </View>
       )}
@@ -711,7 +725,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           {unica ? null : <BotaoDoBloco rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setFolha({ tipo: 'modelos' })} />}
         </BlocoAdicionar>
       ) : null}
-      {sessaoAtual ? <ComColunas>{(duas, tres) => <ListaArrastavel total={sessaoAtual.exercicios.length} aoSoltar={soltarExercicio}>{(arraste) => {
+      {sessaoAtual ? <ComColunas>{(duas, tres) => <ListaArrastavel total={sessaoAtual.exercicios.length} aoSoltar={soltarExercicio} fora={paraOutraSessao(sessaoAtual)}>{(arraste) => {
         // Com um grupo de exercícios escolhido, nenhum exercício fica realçado e o inspetor mostra o grupo.
         const escolhido = grupoEscolhido ? null : escolhidoEm(duas);
         let noInspetor: PropsDoInspetor | null = null;
@@ -833,6 +847,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
             ) : simples ? (
               <ListaSimples
                 sessao={sessaoAtual}
+                paraOutraSessao={paraOutraSessao(sessaoAtual)}
                 config={config}
                 propsDe={(e, ei) => {
                   const q = propsDoExercicio(sessaoAtual, e, ei, !!e.grupoUid, true);

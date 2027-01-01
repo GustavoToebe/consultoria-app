@@ -68,7 +68,7 @@ export async function guardarMidiaLocal(usuarioId: string, origemUri: string, _t
   return origemUri;
 }
 
-/** Nada vai ao disco: envio sem fila (campeonato, o rascunho vive só na aba) e computador compartilhado. */
+/** Nada vai a este banco: o envio do campeonato (o rascunho dele tem o próprio, `depositoDeRascunhos.web`) e o computador compartilhado. */
 export function guardarSoNaAba(uri: string, arquivo: Blob): void {
   emMemoria.set(uri, arquivo);
   soNaAba.add(uri);
