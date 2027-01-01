@@ -19,11 +19,34 @@ ninguém mais ver. Depende de `google-agenda.md`.
 | D8 | Desligar | Tira na hora da tela e da memória os nomes e os compromissos, sem desconectar | Gustavo |
 | D9 | Na Agenda | Fora da busca, da contagem do Ano, do horário livre sugerido e do Início | Claude, a confirmar |
 
+## Aviso de privacidade pronto, ainda desligado (pedido do Gustavo, 01/01)
+
+Não está no app. Ao ligar a opção para alguém: aplicar em `api/src/main/resources/termos/aviso-de-privacidade.md` (seção 5, Google
+Agenda), mudar `Termos.VERSAO` (todo mundo aceita de novo) e o site, e passar pelo advogado.
+
+Trocar a frase "Quando for, ela passa a ler também a agenda "Overtraining", e somente ela: as outras agendas da pessoa não são
+lidas." por:
+
+> Quando for, ela passa a ler também a agenda "Overtraining". As outras agendas da pessoa só são lidas se ela ligar a opção abaixo.
+
+Acrescentar depois desse parágrafo:
+
+> **Ver meus outros compromissos (opcional, só a equipe).** Quem já conectou o Google pode ligar, à parte, a opção "Ver meus outros
+> compromissos". Com ela, o Google pede duas permissões a mais, só de leitura: a lista das agendas da pessoa e os eventos das
+> agendas que são dela. A plataforma mostra, na Agenda da própria pessoa, os eventos das agendas que ela escolher, com o título, a
+> data, o horário, o nome da agenda e o link para abrir no Google. Nada neles é criado, mudado ou apagado. Só quem conectou vê: os
+> alunos e o resto da equipe não veem. Os eventos são lidos na hora de mostrar, ficam na memória do servidor por até um minuto e não
+> são gravados no banco de dados. Guardamos, de forma protegida, a autorização e um código que identifica cada agenda escolhida, sem
+> o nome dela nem o e-mail. Eles não entram na busca, nos horários livres nem no assistente de inteligência artificial, e não são
+> usados para propaganda nem para treinar modelos. Desligar a opção apaga essa autorização e tira os eventos da tela, sem
+> desconectar a agenda "Overtraining"; de quem sai da equipe, a autorização e a escolha são apagadas automaticamente.
+> [REVISAR COM ADVOGADO: leitura das agendas pessoais]
+
 ## Passos
 - [ ] 1. Servidor (V616, rotas, testes com Google de mentira) — commit/run: —
 - [x] 2. Telas (tela Google Agenda e Agenda), contrato em `api/tipos.ts` e `api/rotas.ts`, jest e e2e `google-outras-agendas` — commit/run: —
 - [ ] 2b. Ajuda: o artigo "Google Agenda" passa a explicar a opção quando ela for liberada (`conteudo.ts` e o gerado `ajuda-do-assistente.json`), junto com o passo 3 — commit/run: —
-- [ ] 3. Aviso de privacidade e site (outra frente), antes de ligar para alguém de fora — commit/run: —
+- [ ] 3. Aviso de privacidade (texto pronto acima, desligado) e site, antes de ligar para alguém de fora — commit/run: —
 - [ ] 4. Gustavo: variáveis na VPS (o compose da Central precisa repassar as duas), vídeo e verificação do Google — commit/run: —
 
 ## Fora do escopo
