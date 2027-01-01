@@ -748,6 +748,7 @@ const TREINADOR: Guia = {
   perguntas: [
     { pergunta: 'Editei um plano e o aluno ainda vê o antigo.', resposta: 'O aluno só vê o que está publicado. Toque em Publicar para gerar a versão nova.' },
     { pergunta: 'Se eu mudar o treino de um aluno, o modelo muda?', resposta: 'Não. Aplicar um modelo cria uma cópia só daquele aluno. Mudar a cópia não altera o modelo, e mudar o modelo não altera quem já recebeu.' },
+    { pergunta: 'Existe Overtraining para instalar no computador?', resposta: 'Sim, para Windows e Mac. Baixe em overtraining.app/baixar ou em Aparência e preferências, em Instalar o app. É a mesma conta do navegador, e o aplicativo se atualiza sozinho.' },
     { pergunta: 'Não vejo o menu Marca.', resposta: 'Marca fica no menu da sua conta (no computador, o botão com o seu nome no pé do menu; no celular, em Perfil, em Consultoria) e só aparece para o perfil Administrador.' },
     { pergunta: 'Dá para trazer treinos e dietas de outra plataforma?', resposta: 'Sim, pela planilha completa: em Importação, Nova importação, toque em Planilha completa. Treinos e dietas entram em rascunho, uma pasta por aluno, para você revisar e publicar; se precisar, Desfazer importação, no histórico, apaga o que ninguém mexeu.' },
     { pergunta: 'Como importo uma planilha de alunos?', resposta: 'Em Importação (no celular, em Perfil › Atalhos), escolha Alunos, baixe o modelo e envie o arquivo. A prévia mostra o que entra; só o último botão grava. O arquivo não fica guardado.' },

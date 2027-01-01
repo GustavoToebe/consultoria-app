@@ -27,3 +27,4 @@ app/e2e-capturas/
 
 # Saída do build web do Desktop (Tauri)
 app/dist-desktop/
+desktop/scripts/medir-abertura.csv
