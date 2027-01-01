@@ -30,6 +30,7 @@ import { CartaoTrocasDeExercicio } from '../../../treinador/CartaoTrocasDeExerci
 import { FolhaDeAcoes } from '../../../treinador/FolhaDeAcoes';
 import { FotoDePerfilEditavel } from '../../../treinador/FotoDePerfilEditavel';
 import { EditorDaAgenda } from '../../../treinador/agenda/EditorDaAgenda';
+import { SetasDeAluno } from '../../../treinador/SetasDeAluno';
 import { ResumoDoAluno } from '../../../treinador/ResumoDoAluno';
 import { CartaoPeso } from '../../../treinador/CartaoPeso';
 import { CartaoAvaliacaoFisica } from '../../../treinador/CartaoAvaliacaoFisica';
@@ -54,6 +55,7 @@ import { MensagemErro } from '../../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../../ui/erros';
 import { depoisDeFecharAsFolhas, usePassoNoHistorico } from '../../../ui/historicoDasFolhas';
 import { useAvisoDoPlano } from '../../../ui/useAvisoDoPlano';
+import { usePercursoDoAluno } from '../../../ui/percursoDaLista';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { ColunasMedidas } from '../../../aluno/inicio/ColunasMedidas';
 import { Tela } from '../../../ui/Tela';
@@ -76,7 +78,13 @@ import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 /** Quanto a aba aberta espera antes de pré-carregar as outras (a dela vai primeiro na rede). */
 const ESPERA_DO_PRE_CARREGAMENTO = 800;
 
-export default function FichaAluno() {
+/** Outro aluno é outra ficha: as setas trocam o id sem sair da rota, e nada do aluno de antes (período, pasta pedida, edição) pode ficar. */
+export default function RotaDaFicha() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <FichaAluno key={id} />;
+}
+
+function FichaAluno() {
   const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido } = useLocalSearchParams<{
     id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string;
   }>();
@@ -221,6 +229,12 @@ export default function FichaAluno() {
     });
     return () => { vivo = false; };
   }, [gerarContrato, contratacaoId, aba]);
+
+  const percurso = usePercursoDoAluno(id);
+  const irParaOAluno = (outro: string) => {
+    setEditando(false);
+    depoisDeFecharAsFolhas(() => router.replace({ pathname: '/treinador/alunos/[id]', params: { id: outro, aba } }));
+  };
 
   const [folhaDaFoto, setFolhaDaFoto] = useState(false);
   // Largura da área da ficha, medida no cabeçalho (que existe antes de o aluno chegar): as pilhas do Acompanhamento e da
@@ -371,6 +385,7 @@ export default function FichaAluno() {
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
         aoMarcarCompromisso={aluno?.ativo && !aluno.anonimizado && pode('AGENDA_ALTERAR') ? () => setMarcando(true) : undefined}
         aoAbrirPlanos={visiveis.includes('planos') ? () => setAba('planos') : undefined}
+        setas={percurso ? (comTexto) => <SetasDeAluno percurso={percurso} comTexto={comTexto} guardar={confirmar} aoIr={irParaOAluno} /> : undefined}
         foto={aluno ? (
           <FotoDePerfilEditavel alunoId={aluno.id} alunoNome={aluno.nome} anonimizado={aluno.anonimizado} aoAnonimizado={recarregar}
             folhaAberta={folhaDaFoto} aoMudarFolha={setFolhaDaFoto} />

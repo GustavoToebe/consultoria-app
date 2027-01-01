@@ -1,7 +1,7 @@
 import type { ConteudoQuestionario, PerguntaAtualizacao, TipoPergunta } from '../api/tipos';
 import {
   adicionarPergunta, adicionarSecao, agruparProblemas, alterarPergunta, descricaoDoLocal, duplicarPergunta, duplicarPerguntaNaSecao, localDoProblema,
-  moverParaSecao, moverPergunta, moverSecao, normalizarQuestionario, novaOpcao, novaPergunta, novaSecao, paraApi, podeAdicionar,
+  levarPergunta, levarSecao, moverParaSecao, moverPergunta, moverSecao, normalizarQuestionario, novaOpcao, novaPergunta, novaSecao, paraApi, podeAdicionar,
   podeAdicionarSecao, podeDestacar, podeDuplicar, removerPergunta, removerSecao, TIPOS_PARA_ADICIONAR, tiposParaAdicionar,
   controlesAnteriores, posicaoDaPergunta, textoDaCondicao, alterarCondicaoDaSecao, datasDaPesagem, destinosPossiveis, podeUsarDestino,
   gruposParaAdicionar, alterarDescricaoDaSecao, aceitaImagem, adicionarPrimeiraPergunta, editorVazio, EXEMPLO_DO_TIPO, ITENS_DA_PREVIA, mudancaDoMotivo,
@@ -221,6 +221,14 @@ describe('operações no conteúdo', () => {
     expect(ids(c, 1)).toEqual(['d', 'b']);
     expect(moverParaSecao(base(), { secao: 0, pergunta: 1 }, 0)).toEqual(base());
     expect(moverParaSecao(base(), { secao: 0, pergunta: 1 }, 5)).toEqual(base());
+  });
+  it('o arraste leva a seção ou a pergunta direto ao lugar, sem mexer no resto; fora da lista não muda nada', () => {
+    expect(ids(levarPergunta(base(), 0, 0, 2), 0)).toEqual(['b', 'c', 'a']);
+    expect(ids(levarPergunta(base(), 0, 2, 0), 0)).toEqual(['c', 'a', 'b']);
+    expect(ids(levarPergunta(base(), 0, 0, 2), 1)).toEqual(['d']);
+    expect(ids(levarPergunta(base(), 0, 0, 9), 0)).toEqual(['a', 'b', 'c']);
+    expect(levarSecao(base(), 1, 0).secoes.map((s) => s.uid)).toEqual(['s2', 's1']);
+    expect(levarSecao(base(), 0, 5)).toEqual(base());
   });
   it('seções: adicionar, mover e remover', () => {
     expect(adicionarSecao(base()).secoes).toHaveLength(3);

@@ -1225,7 +1225,7 @@ Aba Vídeos do treinador (`treinador/comunidade/ListaDosVideos`, `SecaoDaColecao
 
 ### 4.12 Arrastar com cópia translúcida (Gustavo, 20/11/2026; plano `docs/planos/arrastar-com-copia-translucida.md`)
 
-Uma peça só (`ui/ArrasteDaLista`, núcleo `useArraste`; web em `ui/arrasteNaWeb`) para dieta (inclusive as abas das opções da refeição e a linha da comparação, 26/11, 4.7), treino (exercícios, blocos e os chips de sessão), mobilidade (itens e os chips de seção), refeições também no editor empilhado, variações da dieta, Início em edição e Kanban dos Interessados.
+Uma peça só (`ui/ArrasteDaLista`, núcleo `useArraste`; web em `ui/arrasteNaWeb`) para dieta (inclusive as abas das opções da refeição e a linha da comparação, 26/11, 4.7), treino (exercícios, blocos e os chips de sessão), mobilidade (itens e os chips de seção), refeições também no editor empilhado, variações da dieta, Início em edição, Kanban dos Interessados e, desde 01/01/2027, questionário (seções, perguntas, opções, linhas e colunas) e páginas do post.
 
 - **Alça em tudo que arrasta (22/12, Gustavo):** `AlcaDeArraste` de 24 px, sempre à esquerda, na mesma cor e com a dica "Arraste para mudar de lugar": sessões, exercícios, séries e blocos de cardio (Treino); variações, refeições, opções, alimentos e substitutos (Dieta); seções e itens (Mobilidade). Com um item só ou em somente leitura não há alça. Nos chips e nas abas (`ui/ChipArrastavel`) o corpo também arrasta; a alça é irmã do chip, e o recuo é `RECUO_DA_ALCA` (`ui/medidasDaAlca`).
 - **Começo:** no mouse, depois de 4 px (clicar continua sendo clicar; no Kanban o cartão inteiro arrasta); no toque, segurar 250 ms, com a faixa livre para rolar antes disso.

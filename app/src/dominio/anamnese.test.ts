@@ -1,5 +1,5 @@
 import {
-  haQuantoTempo, linhaDeEnvio, mostrarCartaoAnamnese, notaDoCadastro, permissaoDeLeituraDoDestino, permissaoDoDestino, respostasIniciais, seloDaAlteracao, seloDaAnamnese, seloNaFicha, temPendente, textoDoValor, textoParaRevisar,
+  haQuantoTempo, linhaDeEnvio, mostrarCartaoAnamnese, notaDoCadastro, permissaoDeLeituraDoDestino, permissaoDoDestino, respostasIniciais, seloDaAlteracao, seloDaAnamnese, seloNaFicha, temPendente, textoDoAplicarTodas, textoDoValor, textoParaRevisar,
 } from './anamnese';
 
 describe('anamnese', () => {
@@ -79,6 +79,12 @@ describe('anamnese', () => {
       expect(textoParaRevisar(0)).toBeNull();
       expect(textoParaRevisar(1)).toBe('1 alteração do cadastro para revisar');
       expect(textoParaRevisar(2)).toBe('2 alterações do cadastro para revisar');
+    });
+
+    it('o aviso do "Aplicar todas" conta as que entraram e só diz o nome do campo das que não', () => {
+      expect(textoDoAplicarTodas(3, [])).toBe('3 alterações aplicadas ao cadastro.');
+      expect(textoDoAplicarTodas(1, ['CPF', 'ENDERECO'])).toBe('1 alteração aplicada ao cadastro. Não deu para aplicar: CPF, Endereço.');
+      expect(textoDoAplicarTodas(0, ['TELEFONE'])).toBe('Nenhuma alteração aplicada. Não deu para aplicar: Telefone.');
     });
   });
 });

@@ -15,12 +15,16 @@ import {
   textoDoEmailAlterado, textosDaPausaAutomatica, traduzirErroDoAcesso, ultimoLoginNaLinha,
 } from '../dominio/acessoAoApp';
 import { linhaDoApp, mensagemDeMigracao } from '../dominio/appDoAluno';
+import { mensagemDoConvite, temTelefoneValido, validadeCurta } from '../dominio/convitesEmLote';
 import { dataHoraParaTela } from '../dominio/formatos';
 import { linkDoWhatsAppComTexto } from '../dominio/inscricoes';
 import { gerarSenhaProvisoria } from '../dominio/senhaProvisoria';
+import { ehDesktop } from '../plataforma/ambiente';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_LATERAL, RAIO } from '../tema/tokens';
+import { abrirLinkExterno } from '../ui/abrirLinkExterno';
+import { abrirPagamento as abrirEmOutraAba } from '../ui/abrirPagamento';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { Campo } from '../ui/Campo';
@@ -68,7 +72,9 @@ import { copiarOuFalhar } from '../ui/copiarOuFalhar';
  * convite", com o código e o link no destaque) vale também para a conta liberada ainda sem senha (`acoes.conviteNaLinha`; saiu do
  * ⋯, onde o treinador não achava o convite), e "Senha: não criada" diz na nota que ninguém criou senha. Desde 11/12
  * (`docs/planos/acesso-ao-app-rodape-11-12.md`): o rodapé é local (dica sem telefone com "cadastrar telefone" à esquerda ou em
- * cima, os botões lado a lado na mesma altura), "Copiada ✓" no botão e a hora do último login sem o mono.
+ * cima, os botões lado a lado na mesma altura), "Copiada ✓" no botão e a hora do último login sem o mono. Desde 01/01/2027, "Convidar
+ * pelo WhatsApp" na linha Convite (só com telefone válido): gera o convite e abre a conversa com a mensagem pronta (a do convite em
+ * lote); quem envia é o treinador.
  */
 export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   aluno: AlunoDetalhe; aoAlterar: (aluno: AlunoDetalhe) => void;
@@ -80,8 +86,9 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   const { cores, bordas, fatorTexto } = useTema();
   const { width } = useWindowDimensions();
   const [convite, setConvite] = useState<ConviteGerado | null>(null);
-  const [gerando, setGerando] = useState(false);
-  const [confirmar, setConfirmar] = useState(false);
+  const [gerando, setGerando] = useState<'gerar' | 'whatsapp' | null>(null);
+  /** O que a confirmação de "gerar outro" vai fazer: só gerar, ou gerar e abrir o WhatsApp. */
+  const [confirmar, setConfirmar] = useState<'gerar' | 'whatsapp' | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [alterandoEmail, setAlterandoEmail] = useState(false);
   const [confirmarDesativar, setConfirmarDesativar] = useState(false);
@@ -102,19 +109,42 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   }, [copiada]);
 
   const gerar = () => {
-    setConfirmar(false);
-    setGerando(true);
+    setConfirmar(null);
+    setGerando('gerar');
     setErro(null);
     gerarConvite(aluno.id).then(
       (c) => {
-        setGerando(false);
+        setGerando(null);
         setConvite(c);
       },
       (e: unknown) => {
-        setGerando(false);
+        setGerando(null);
         setErro(traduzirErroDoAcesso(e).mensagem);
       },
     );
+  };
+  // O toque que gera é o que abre a aba (a mesma do pagamento, que espera em branco pelo endereço): depois da resposta o navegador a
+  // barraria. Barrada já no toque, nenhum convite é gerado e o que existe continua valendo.
+  const convidarPeloWhatsApp = async () => {
+    setConfirmar(null);
+    setGerando('whatsapp');
+    setErro(null);
+    const buscar = async () => {
+      const c = await gerarConvite(aluno.id);
+      setConvite(c);
+      const texto = mensagemDoConvite({ nome: aluno.nome, consultoria: marca?.nome, link: c.link, validade: validadeCurta(c.expiraEm) ?? dataHoraParaTela(c.expiraEm) });
+      return { url: linkDoWhatsAppComTexto(aluno.telefone, texto) ?? '' };
+    };
+    try {
+      const r = ehDesktop() ? ((await abrirLinkExterno((await buscar()).url)) ? 'aberta' : 'indisponivel')
+        : await abrirEmOutraAba(buscar, { titulo: 'WhatsApp', texto: 'Gerando o convite...' });
+      if (r === 'bloqueada') avisar('O navegador bloqueou a nova aba e nenhum convite foi gerado. Libere os pop-ups deste site ou use “Gerar convite”.', 'atencao');
+      else if (r !== 'aberta') avisar('O convite foi gerado, mas não deu para abrir o WhatsApp. Copie o link abaixo.', 'perigo');
+    } catch (e) {
+      setErro(traduzirErroDoAcesso(e).mensagem);
+    } finally {
+      setGerando(null);
+    }
   };
 
   const copiar = (texto: string, oque: string, aoCopiar?: () => void) => {
@@ -205,6 +235,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   // O ⋯ só com item (05/12): a senha saiu dele; o convite também (10/12, linha Convite).
   const comMenu = !definindo && temAcoesNoMenu(acoes);
   const validoAte = convite?.expiraEm ?? aluno.conviteExpiraEm ?? null;
+  const comTelefone = temTelefoneValido(aluno.telefone);
   const conviteAnterior = !convite && !!aluno.conviteExpiraEm;
   const ultimo = ultimoLoginNaLinha(aluno.ultimoAcesso);
   const email = aluno.emailDeAcesso?.trim() || null;
@@ -271,8 +302,14 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
             {!aluno.temAcesso || acoes.conviteNaLinha ? (
               <LinhaDeDado rotulo="Convite" valor={validoAte ? `Válido até ${dataHoraParaTela(validoAte)}` : null} numerico
                 acoes={comAcoes ? (
-                  <Botao rotulo={convite || conviteAnterior ? 'Gerar outro convite' : 'Gerar convite'} tipo="acao" tamanho="pequeno" carregando={gerando}
-                    aoTocar={() => (convite || conviteAnterior ? setConfirmar(true) : gerar())} />
+                  <>
+                    <Botao rotulo={convite || conviteAnterior ? 'Gerar outro convite' : 'Gerar convite'} tipo={comTelefone ? 'secundario' : 'acao'} tamanho="pequeno"
+                      carregando={gerando === 'gerar'} desabilitado={gerando === 'whatsapp'} aoTocar={() => (convite || conviteAnterior ? setConfirmar('gerar') : gerar())} />
+                    {comTelefone ? (
+                      <Botao rotulo="Convidar pelo WhatsApp" tipo="acao" tamanho="pequeno" Icone={iconeWhatsApp(gerando !== 'gerar')} carregando={gerando === 'whatsapp'} desabilitado={gerando === 'gerar'}
+                        aoTocar={() => (convite || conviteAnterior ? setConfirmar('whatsapp') : void convidarPeloWhatsApp())} />
+                    ) : null}
+                  </>
                 ) : undefined} />
             ) : null}
             <LinhaDeDado rotulo="E-mail de acesso" valor={email}
@@ -376,12 +413,12 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
         </View>
       </Cartao>
       <PainelConfirmacao
-        visivel={confirmar}
+        visivel={!!confirmar}
         titulo="Gerar outro convite?"
-        mensagem="O código e o link anteriores param de funcionar."
-        rotuloConfirmar="Gerar outro"
-        aoConfirmar={gerar}
-        aoCancelar={() => setConfirmar(false)}
+        mensagem={`O código e o link anteriores param de funcionar.${confirmar === 'whatsapp' ? ' O WhatsApp abre com a mensagem do convite novo.' : ''}`}
+        rotuloConfirmar={confirmar === 'whatsapp' ? 'Gerar e abrir o WhatsApp' : 'Gerar outro'}
+        aoConfirmar={() => (confirmar === 'whatsapp' ? void convidarPeloWhatsApp() : gerar())}
+        aoCancelar={() => setConfirmar(null)}
       />
       {menu ? (
         <FolhaDeAcoes titulo="Ações do acesso" aoFechar={() => setMenu(false)} acoes={[

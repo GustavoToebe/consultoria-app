@@ -40,6 +40,7 @@ import { montagensDoAparelho } from '../../dominio/aparelho';
 import { semOQueOQuadroDiz } from '../../dominio/pedidoEFeito';
 import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';
 
+import { BotaoDeVisto } from '../treinoConcluido/BotaoDeVisto';
 import { FotoDoTreinoAberta, MidiasDoTreino } from '../treinoConcluido/MidiasDoTreino';
 import { QuadroPedidoEFeito } from '../treinoConcluido/QuadroPedidoEFeito';
 import { useRegistroDoTreino } from '../treinoConcluido/useRegistroDoTreino';
@@ -53,10 +54,12 @@ const TABULAR = { fontVariant: ['tabular-nums' as const] };
  * de 900 px (tela cheia no celular) com o aluno, a sessão e a data no cabeçalho, os números do treino em quadros, os
  * recordes, a observação do aluno, os exercícios com as séries nos selos da "Prescrição no envio" e as notas destacadas, e
  * as fotos e o vídeo. "Anterior" e "Próximo" (e ← →) passam pelos treinos da página aberta, na ordem e com os filtros da
- * lista, sem fechar. Os mesmos dados e permissões da folha da ficha (`useRegistroDoTreino`); nada do aluno vai a log.
+ * lista, sem fechar. Com a permissão da ficha, "Marcar como visto" e, a principal, "Visto e próximo" (no último, "Visto e fechar"). Os mesmos dados e permissões da folha da ficha (`useRegistroDoTreino`); nada do aluno vai a log.
  */
-export function ModalDoTreinoConcluido({ treino, posicao, total, numero, totalDaLista, aoIr, aoFechar }: {
+export function ModalDoTreinoConcluido({ treino, visto, posicao, total, numero, totalDaLista, aoIr, aoFechar }: {
   treino: TreinoConcluidoDaLista | null;
+  /** O "Visto" do treino aberto; sem a permissão (`REGISTRO_REAGIR`), nada. */
+  visto?: { hoje: string; salvando: boolean; aoAlternar: () => void; aoVerEPassar: () => void };
   /** Lugar do treino na página aberta (0 = o primeiro) e quantos ela tem: Anterior/Próximo andam aqui dentro. */
   posicao: number; total: number;
   /** O número do treino na lista inteira, com os filtros (1 = o primeiro da página 1), e o total dela: "Treino 21 de 40". */
@@ -75,13 +78,24 @@ export function ModalDoTreinoConcluido({ treino, posicao, total, numero, totalDa
     <Botao key="fechar" tipo="secundario" rotulo="Fechar" aoTocar={aoFechar} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
   ];
   const t = treino;
+  const acoesDoVisto = t && visto ? [
+    <BotaoDeVisto key="visto" sessao={t.sessao} treino={`${sessaoDaLinha(t)}, ${t.aluno.nome}`} hoje={visto.hoje} salvando={visto.salvando} aoAlternar={visto.aoAlternar}
+      style={largo ? undefined : estilos.vistoNoCelular} />,
+    <Botao key="visto-e-proximo" rotulo={proximo ? 'Visto e próximo' : 'Visto e fechar'} rotuloAcessivel={proximo ? 'Visto e próximo treino' : 'Visto e fechar o treino'}
+      aoTocar={visto.aoVerEPassar} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
+  ] : null;
   return (
     <Folha visivel={!!t} titulo={t?.aluno.nome ?? 'Treino'} subtitulo={t ? `${sessaoDaLinha(t)} · ${dataParaTela(t.sessao.data)}` : undefined}
       iconeDoTitulo={t ? <IniciaisDePerfil nome={t.aluno.nome} tamanho={40} /> : null}
       acaoNoTopo={t && largo ? <AbrirFicha alunoId={t.aluno.id} /> : null}
       largura={LARGURA_DO_REGISTRO} telaCheiaNoCelular aoFechar={aoFechar}
       statusDoRodape={totalDaLista > 1 && largo ? <Texto variante="suave" style={TABULAR}>{`Treino ${numero} de ${totalDaLista}`}</Texto> : null}
-      rodape={largo ? acoes : <View style={estilos.acoesNoCelular}>{acoes}</View>}>
+      rodape={largo ? [...acoes, ...(acoesDoVisto ?? [])] : (
+        <View style={estilos.rodapeNoCelular}>
+          {acoesDoVisto ? <View style={estilos.acoesNoCelular}>{acoesDoVisto}</View> : null}
+          <View style={estilos.acoesNoCelular}>{acoes}</View>
+        </View>
+      )}>
       {t ? <CorpoDoRegistro key={chaveDaLinha(t)} treino={t} largo={largo} aoIr={aoIr} anterior={anterior} proximo={proximo} /> : null}
     </Folha>
   );
@@ -360,5 +374,9 @@ const estilos = StyleSheet.create({
   },
   rotuloDoLink: { fontFamily: fontes.semi, fontSize: 15 },
   acoesNoCelular: { flexDirection: 'row', gap: espaco(1), alignSelf: 'stretch' },
-  acaoNoCelular: { flexGrow: 1, flexBasis: 0 },
+  rodapeNoCelular: { gap: espaco(1), alignSelf: 'stretch' },
+  // Divide a fila com o "Visto e próximo": em 320 px o rótulo maior ainda cabe.
+  vistoNoCelular: { width: undefined, flexGrow: 1, flexBasis: espaco(20), flexShrink: 1 },
+  // Um terço para cada, com o motivo embaixo ou não: com base 0 o botão com motivo perdia o recuo e cortava o "Anterior".
+  acaoNoCelular: { flexGrow: 1, flexBasis: '30%' },
 });

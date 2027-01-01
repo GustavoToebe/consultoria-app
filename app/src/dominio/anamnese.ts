@@ -145,6 +145,14 @@ export function textoParaRevisar(n: number | null | undefined): string | null {
   return n === 1 ? '1 alteração do cadastro para revisar' : `${n} alterações do cadastro para revisar`;
 }
 
+/**
+ * O aviso do "Aplicar todas ao cadastro": quantas entraram e o nome das que não. Só o nome do campo, nunca o valor.
+ */
+export function textoDoAplicarTodas(aplicadas: number, faltaram: readonly DestinoNoPerfil[]): string {
+  const feito = aplicadas === 0 ? 'Nenhuma alteração aplicada.' : aplicadas === 1 ? '1 alteração aplicada ao cadastro.' : `${aplicadas} alterações aplicadas ao cadastro.`;
+  return faltaram.length ? `${feito} Não deu para aplicar: ${faltaram.map((d) => ROTULO_DO_DESTINO[d]).join(', ')}.` : feito;
+}
+
 // ---------------------------------------------------------------- link de uso único (04/12, D8 e D9)
 
 /**
