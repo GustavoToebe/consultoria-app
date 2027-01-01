@@ -53,7 +53,7 @@ export function trocaParaTela(r: TrocaDePlanoResponse): { termos: LinhaDosTermos
       acao: ACOES[c.acao],
       antes: parcela(c.valorAntesCentavos, c.vencimentoAntes),
       depois: parcela(c.valorDepoisCentavos, c.vencimentoDepois),
-      detalhe: c.motivo ? MOTIVOS[c.motivo] : c.pagamentoGeradoDeixaDeValer ? 'O pagamento já gerado deixa de valer.' : null,
+      detalhe: c.motivo ? MOTIVOS[c.motivo] : c.pagamentoGeradoDeixaDeValer ? 'O link antigo sai do app; se for pago, pode ir para Para conferir.' : null,
     })),
   };
 }

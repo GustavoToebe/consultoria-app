@@ -196,6 +196,7 @@ public class ContratacaoService {
         PlanoComercial plano = planos.findById(c.getPlanoComercialId())
                 .orElseThrow(() -> new NaoEncontradoException("Plano comercial não encontrado."));
         String motivo = motivoDoValor(r.valorCentavos(), plano.getValorCentavos(), r.motivoValor());
+        long valorAnterior = c.getValorCentavos();
         c.alterar(r.valorCentavos(), motivo, r.diaVencimento(), minimoValido(c, r.minimoAte()));
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         for (CobrancaAluno aberta : cobrancas.aVencerTravadas(
@@ -203,7 +204,9 @@ public class ContratacaoService {
             if (aberta.vencimentoDaDivida().isBefore(hoje)) {
                 continue;
             }
-            aberta.reajustar(r.valorCentavos(),
+            // Outro preço numa aberta (a mantida pela troca no próximo ciclo) é dela: só o vencimento muda.
+            long valor = aberta.getValorCentavos() == valorAnterior ? r.valorCentavos() : aberta.getValorCentavos();
+            aberta.reajustar(valor,
                     CalendarioDeCobranca.vencimento(aberta.getCompetencia(), r.diaVencimento(), hoje));
         }
         return resposta(contratacoes.saveAndFlush(c), plano.getNome());
@@ -231,11 +234,12 @@ public class ContratacaoService {
     /**
      * Só contratação recorrente ATIVA, fora da Kiwify automática e do contrato fechado. Mexe só nas mensalidades ABERTAS que não
      * venceram; pagas, vencidas e com desconto ficam; {@code PROXIMO_CICLO} deixa também a do ciclo em curso (competência até
-     * hoje). O plano aplicado (treino e dieta) é o da contratação, então muda na hora. Mudando a periodicidade, a grade nova
-     * começa na primeira refeita ou, sem nenhuma, no fim do período coberto (o calendário deduz o fim do período pela
-     * periodicidade da contratação, e âncora sem cobrança abriria um buraco). A que está na grade nova é refeita, a de fora é
-     * cancelada e cada vaga da grade até a maior competência existente é criada (ou reaberta, se foi uma troca que a cancelou):
-     * a rotina só anda para depois da maior, e vaga pulada sairia de graça. Cancelada à mão continua ocupando a vaga.
+     * hoje). O plano aplicado (treino e dieta) é o da contratação, então muda na hora. Muda de grade quando muda a periodicidade
+     * ou quando alguma aberta a refazer está fora da grade atual. A grade nova começa na primeira refeita ou, sem nenhuma, no
+     * fim do período coberto ou cancelado à mão (perdoado): o calendário deduz o fim do período pela periodicidade da
+     * contratação, e âncora sem cobrança abriria um buraco. A que está na grade nova é refeita, a de fora é cancelada e cada
+     * vaga da grade até a maior competência existente é criada (ou reaberta, se foi uma troca que a cancelou): a rotina só
+     * anda para depois da maior, e vaga pulada sairia de graça. Cancelada à mão continua ocupando a vaga.
      */
     private TrocaDePlanoResponse trocar(UUID id, TrocarPlanoRequest r) {
         ContratacaoAluno c = travas.daContratacao(id).contratacao();
@@ -269,7 +273,6 @@ public class ContratacaoService {
         long valor = r.valorCentavos() == null ? novo.getValorCentavos() : r.valorCentavos();
         String motivo = motivoDoValor(valor, novo.getValorCentavos(), r.motivoValor());
         int dia = r.diaVencimento() != null ? r.diaVencimento() : c.getDiaVencimento();
-        boolean mudaGrade = novo.getPeriodicidade() != c.getPeriodicidade();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
 
         List<CobrancaAluno> aVencer = cobrancas
@@ -277,6 +280,10 @@ public class ContratacaoService {
                 .filter(m -> !m.vencimentoDaDivida().isBefore(hoje))
                 .sorted(Comparator.comparing(CobrancaAluno::getCompetencia)).toList();
         List<CobrancaAluno> alvo = aVencer.stream().filter(m -> motivoDeManter(m, r.efeito(), hoje) == null).toList();
+
+        // Aberta fora da grade atual (de antes de uma troca no próximo ciclo) tem outro período: refazê-la é mudar de grade.
+        boolean mudaGrade = novo.getPeriodicidade() != c.getPeriodicidade() || alvo.stream().anyMatch(
+                m -> !CalendarioDeCobranca.naGrade(c.getAncora(), c.getPeriodicidade().meses(), m.getCompetencia()));
 
         // Uma por competência (índice único), canceladas incluídas.
         Map<LocalDate, CobrancaAluno> porCompetencia = cobrancas
@@ -302,14 +309,21 @@ public class ContratacaoService {
                         + "periodicidade sem sobrepor esse período.", "CONTRATACAO_COM_COBRANCA_ADIANTADA");
             }
         } else if (mudaGrade) {
-            LocalDate maiorCoberta = cobrancas.maiorCompetenciaCoberta(c.getId(), CobrancaAluno.NAO_COBREM_PERIODO).orElse(null);
-            ancora = CalendarioDeCobranca.ancoraDaRetomada(hoje, c.getPeriodicidade(), c.getAncora(), maiorCoberta);
+            int antigo = c.getPeriodicidade().meses();
+            // Cancelada à mão é período perdoado: conta aqui como coberta. Estornada e cancelada pela troca, não.
+            LocalDate ultima = porCompetencia.values().stream()
+                    .filter(m -> m.getSituacao() != CobrancaAluno.Situacao.ESTORNADA && !m.canceladaPelaTroca())
+                    .map(CobrancaAluno::getCompetencia).max(Comparator.naturalOrder()).orElse(null);
+            ancora = ultima == null ? c.getAncora() : CalendarioDeCobranca.fimDoCoberto(c.getAncora(), antigo, ultima);
+            if (ancora.isBefore(hoje)) {
+                ancora = hoje;
+            }
             if (ancora.isBefore(c.getInicio())) {
                 ancora = c.getInicio();
             }
-            // Vaga ocupada anda pelo período ANTIGO (o que ela cobriria), para não pular um período novo inteiro.
+            // Aqui só uma estornada ainda ocupa a data (índice único): ela não cobre período, então anda um dia só.
             while (porCompetencia.containsKey(ancora) && !porCompetencia.get(ancora).canceladaPelaTroca()) {
-                ancora = ancora.plusMonths(c.getPeriodicidade().meses());
+                ancora = ancora.plusDays(1);
             }
         }
 

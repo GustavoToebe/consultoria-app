@@ -417,7 +417,158 @@ class TrocaDePlanoIntegrationTest extends AbstractIntegrationTest {
         List<JsonNode> lista = cobrancas(aluno);
         assertThat(lista).hasSize(3);
         assertThat(lista.get(1).get("situacao").asString()).isEqualTo("CANCELADA");
-        assertThat(lista.get(2).get("competencia").asString()).isEqualTo(hoje.plusMonths(1).plusMonths(1).toString());
+        // Conta pela grade (hoje + 2 meses): encadear mês a mês derivava o dia no fim de mês.
+        assertThat(lista.get(2).get("competencia").asString()).isEqualTo(hoje.plusMonths(2).toString());
+    }
+
+    // ---- hoje no meio do ciclo ----
+
+    /** Competências em {@code inicio + n meses}. */
+    private final LocalDate inicio = hoje.minusDays(9);
+
+    /** Começou há 9 dias e a primeira mensalidade, em aberto, só vence daqui a 10. */
+    private JsonNode contratarNoMeio(UUID aluno, JsonNode plano) throws Exception {
+        return api.post("/alunos/" + aluno + "/contratacoes", admin, Map.of("planoComercialId", plano.get("id").asString(),
+                "inicio", inicio.toString(), "diaVencimento", hoje.plusDays(10).getDayOfMonth(), "gerarMesesAnteriores", true), 200);
+    }
+
+    private void cancelarAMao(JsonNode cobranca) {
+        jdbc.update("update cobranca_aluno set situacao = 'CANCELADA', motivo = 'Combinado fictício' where id = ?::uuid",
+                cobranca.get("id").asString());
+    }
+
+    private List<String> competenciasEValores(UUID aluno) throws Exception {
+        return cobrancas(aluno).stream().filter(c -> !c.get("situacao").asString().equals("CANCELADA"))
+                .map(c -> c.get("competencia").asString() + "=" + c.get("valorCentavos").asLong()).toList();
+    }
+
+    private String em(int meses, long valor) {
+        return inicio.plusMonths(meses) + "=" + valor;
+    }
+
+    private JsonNode alterar(JsonNode contratacao, long valor, String motivo) throws Exception {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("valorCentavos", valor);
+        corpo.put("motivoValor", motivo);
+        corpo.put("diaVencimento", hoje.plusDays(11).getDayOfMonth());
+        corpo.put("versao", contratacao.get("versao").asLong());
+        return api.put("/contratacoes/" + contratacao.get("id").asString(), admin, corpo, 200);
+    }
+
+    @Test
+    void alterarDepoisDoProximoCicloNaoReescreveAMensalidadeMantida() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratarNoMeio(aluno, plano("MENSAL", 10_000, true, false));
+        JsonNode nova = trocarEDevolverContratacao(contratacao, plano("TRIMESTRAL", 27_000, true, true), "PROXIMO_CICLO");
+
+        // Só o dia: a mantida continua com o preço antigo.
+        nova = alterar(nova, 27_000, null);
+        assertThat(competenciasEValores(aluno)).containsExactly(em(0, 10_000), em(1, 27_000));
+        assertThat(LocalDate.parse(cobrancas(aluno).get(0).get("vencimento").asString()).getDayOfMonth())
+                .isEqualTo(hoje.plusDays(11).getDayOfMonth());
+
+        alterar(nova, 25_000, "Combinado fictício");
+        assertThat(competenciasEValores(aluno)).containsExactly(em(0, 10_000), em(1, 25_000));
+    }
+
+    @Test
+    void proximoCicloDepoisImediatoNoutroTrimestralNaoPoePrecoDeTrimestreNumMes() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratarNoMeio(aluno, plano("MENSAL", 10_000, true, false));
+        JsonNode a = trocarEDevolverContratacao(contratacao, plano("TRIMESTRAL", 27_000, true, true), "PROXIMO_CICLO");
+        Map<String, Object> corpo = troca(plano("TRIMESTRAL", 30_000, true, true), "IMEDIATO", a);
+        JsonNode previa = previa(a, corpo, 200);
+
+        assertThat(trocar(a, corpo, 200).get("cobrancas")).isEqualTo(previa.get("cobrancas"));
+
+        assertThat(competenciasEValores(aluno)).containsExactly(em(0, 30_000));
+        rodarRotina(aluno, hoje.plusMonths(3));
+        assertThat(competenciasEValores(aluno)).containsExactly(em(0, 30_000), em(3, 30_000));
+    }
+
+    @Test
+    void proximoCicloDepoisImediatoNoutroMensalNaoCobraUmMesPeloTrimestre() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratarNoMeio(aluno, plano("TRIMESTRAL", 30_000, true, true));
+        JsonNode a = trocarEDevolverContratacao(contratacao, plano("MENSAL", 10_000, true, false), "PROXIMO_CICLO");
+        Map<String, Object> corpo = troca(plano("MENSAL", 12_000, true, false), "IMEDIATO", a);
+        JsonNode previa = previa(a, corpo, 200);
+
+        assertThat(trocar(a, corpo, 200).get("cobrancas")).isEqualTo(previa.get("cobrancas"));
+
+        assertThat(competenciasEValores(aluno))
+                .containsExactly(em(0, 12_000), em(1, 12_000), em(2, 12_000), em(3, 12_000));
+        rodarRotina(aluno, hoje.plusMonths(3));
+        assertThat(competenciasEValores(aluno))
+                .containsExactly(em(0, 12_000), em(1, 12_000), em(2, 12_000), em(3, 12_000));
+    }
+
+    @Test
+    void mesCanceladoAMaoNaoVoltaASerCobradoNaGradeNova() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratarNoMeio(aluno, plano("MENSAL", 10_000, true, false));
+        cancelarAMao(cobrancas(aluno).get(0));
+
+        trocar(contratacao, troca(plano("TRIMESTRAL", 30_000, true, true), "PROXIMO_CICLO", contratacao), 200);
+
+        assertThat(competenciasEValores(aluno)).containsExactly(em(1, 30_000));
+    }
+
+    @Test
+    void estornadaNaoAdiaAGradeNova() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratarNoMeio(aluno, plano("TRIMESTRAL", 30_000, true, true));
+        baixar(cobrancas(aluno).get(0));
+        jdbc.update("update cobranca_aluno set situacao = 'ESTORNADA' where id = ?::uuid",
+                cobrancas(aluno).get(0).get("id").asString());
+
+        trocar(contratacao, troca(plano("MENSAL", 10_000, true, false), "IMEDIATO", contratacao), 200);
+
+        assertThat(cobrancas(aluno)).extracting(c -> c.get("competencia").asString())
+                .containsExactly(inicio.toString(), hoje.toString());
+    }
+
+    /** A estornada ocupa a data (índice único), não o período: a grade nova não anda um ano por causa dela. */
+    @Test
+    void estornadaNaVagaDeHojeSoDeslocaUmDia() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratar(aluno, plano("ANUAL", 120_000, true, true));
+        baixar(cobrancas(aluno).get(0));
+        jdbc.update("update cobranca_aluno set situacao = 'ESTORNADA' where id = ?::uuid",
+                cobrancas(aluno).get(0).get("id").asString());
+
+        trocar(contratacao, troca(plano("MENSAL", 10_000, true, false), "IMEDIATO", contratacao), 200);
+
+        assertThat(cobrancas(aluno)).extracting(c -> c.get("competencia").asString())
+                .containsExactly(hoje.toString(), hoje.plusDays(1).toString());
+    }
+
+    @Test
+    void anualPagoComANovaCanceladaNaoECobradoDeNovoNaTrocaSeguinte() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratarNoMeio(aluno, plano("ANUAL", 120_000, true, true));
+        baixar(cobrancas(aluno).get(0));
+        JsonNode mensal = trocarEDevolverContratacao(contratacao, plano("MENSAL", 10_000, true, false), "PROXIMO_CICLO");
+        cancelarAMao(cobrancas(aluno).get(1));
+
+        trocar(mensal, troca(plano("TRIMESTRAL", 30_000, true, true), "IMEDIATO", mensal), 200);
+
+        assertThat(competenciasEValores(aluno)).containsExactly(em(0, 120_000), em(13, 30_000));
+    }
+
+    @Test
+    void pausarERetomarDepoisDeEncurtarOPlanoNaoEncolheOAnoPago() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratarNoMeio(aluno, plano("ANUAL", 120_000, true, true));
+        baixar(cobrancas(aluno).get(0));
+        JsonNode mensal = trocarEDevolverContratacao(contratacao, plano("MENSAL", 10_000, true, false), "PROXIMO_CICLO");
+        cancelarAMao(cobrancas(aluno).get(1));
+        String id = "/contratacoes/" + mensal.get("id").asString();
+        JsonNode pausada = api.post(id + "/pausar", admin, Map.of("versao", mensal.get("versao").asLong()), 200);
+
+        JsonNode retomada = api.post(id + "/retomar", admin, Map.of("versao", pausada.get("versao").asLong()), 200);
+
+        assertThat(retomada.get("terminoVigencia").asString()).isEqualTo(contratacao.get("terminoVigencia").asString());
     }
 
     // ---- recusas, isolamento e permissão ----

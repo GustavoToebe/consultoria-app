@@ -174,7 +174,7 @@ export interface MudancaNaCobranca {
   vencimentoAntes: string | null;
   valorDepoisCentavos: number | null;
   vencimentoDepois: string | null;
-  /** Havia link ou pagamento gerado no provedor e ele deixa de valer. */
+  /** Havia link ou pagamento gerado no provedor e ele sai do app (na InfinitePay o link antigo ainda aceita pagamento). */
   pagamentoGeradoDeixaDeValer: boolean;
 }
 

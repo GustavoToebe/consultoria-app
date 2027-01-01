@@ -36,7 +36,7 @@ describe('troca de plano: antes e depois', () => {
     ]));
     expect(t.cobrancas[0]).toEqual({
       chave: 'c1', competencia: '02/2027', acao: 'Refeita', antes: 'R$\u00a0100,01, vence 05/02/2027', depois: 'R$\u00a0199,99, vence 10/02/2027',
-      detalhe: 'O pagamento já gerado deixa de valer.',
+      detalhe: 'O link antigo sai do app; se for pago, pode ir para Para conferir.',
     });
     expect([t.cobrancas[1].acao, t.cobrancas[1].depois]).toEqual(['Cancelada', '—']);
     expect([t.cobrancas[2].acao, t.cobrancas[2].antes, t.cobrancas[2].chave]).toEqual(['Nova', '—', 'nova-2027-05-01']);

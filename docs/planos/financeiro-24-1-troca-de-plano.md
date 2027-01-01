@@ -20,6 +20,10 @@ geração mensal (buraco ou período em dobro ao mudar a periodicidade), a vigê
 | T5 | Cobrança do Overtraining Pay já criada | É refeita como no "Alterar" da contratação (a antiga vai para a fila de cancelamento); o ramo a deixava como estava | Execução, **a confirmar** |
 | T6 | Tempo mínimo | Não é recalculado; fica o da contratação e só em plano mensal (mensal → trimestral → mensal volta sem mínimo; dá para repor no "Alterar") | Ramo `financeiro-21-12`, **a confirmar** |
 | T7 | Periodicidade nova | Cada vaga da grade nova até a maior competência é cobrada (refeita, criada ou reaberta, se foi uma troca que a cancelou): o ramo só cancelava e deixava mês de graça ao trocar e voltar | Execução |
+| T8 | "Alterar" depois da troca | Só muda o valor das abertas que tinham o valor antigo da contratação; nas outras, só o vencimento | Revisão de dinheiro |
+| T9 | Cobrança anterior à âncora | Cobre até a âncora, não pela periodicidade nova | Revisão de dinheiro |
+| T10 | Mês (ou período) cancelado à mão na grade nova | Continua perdoado: a grade nova começa depois dele. Num plano anual cancelado à mão, é o ano inteiro | Revisão de dinheiro, **a confirmar** o caso anual |
+| T11 | Estornada na data em que a grade nova começaria | A grade começa no dia seguinte (a data é única no banco; estornada não cobre período) | Revisão de dinheiro |
 
 ## Passos
 - [x] 1. API: linha "Avulsas e acordos" no painel — commit/run: sem commit
@@ -34,3 +38,9 @@ geração mensal (buraco ou período em dobro ao mudar a periodicidade), a vigê
 - Mensalidade cancelada à mão continua ocupando a competência, também na grade nova (regra já existente do projeto).
 - "Recebido por plano" e o filtro de cobranças por plano usam o plano **atual** da contratação: depois da troca, o que já foi
   pago passa para a linha do plano novo (o total não muda). Guardar o plano na cobrança pede coluna e migration.
+- Se a última cobrança coberta for estornada depois da troca e sobrar uma mais antiga, ela é lida como cobrindo até a âncora.
+- Aberta antiga mantida numa pausa e retomada fica fora da grade: trocar para outro plano da mesma periodicidade recomeça a
+  grade nela e, com um período à frente já pago, responde 409 `CONTRATACAO_COM_COBRANCA_ADIANTADA`.
+- O mesmo 409 vale para "mantida no ciclo em curso, período seguinte já pago, outra troca `IMEDIATO`" na mesma periodicidade;
+  `PROXIMO_CICLO` continua funcionando. A mensagem fala em "mudar a periodicidade": a tela precisa saber.
+- O "Alterar" reconhece a mantida pelo valor: se ela tiver o mesmo preço da contratação, é reajustada junto.
