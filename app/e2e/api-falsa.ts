@@ -111,6 +111,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'POST /minha-conta/aviso-do-teste': { corpo: { mostrar: false } },
     'GET /aluno/cardios': { corpo: [] },
     'GET /aluno/execucoes': { corpo: [] },
+    // O ciclo da aluna: sem ele nos testes que não o conferem (o Início pergunta quando o perfil diz que está ligado).
+    'GET /aluno/ciclo': { corpo: { disponivel: false } },
+    'POST /aluno/ciclo/convite/dispensar': { status: 204 },
     // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
     'POST /aluno/treino-ao-vivo': { status: 204 },
     'GET /aluno/treino-ao-vivo/preferencia': { corpo: { ligado: true } },

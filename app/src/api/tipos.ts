@@ -369,6 +369,9 @@ export interface DiaDeCicloApi {
   colica: string | null;
   sintomas: string[];
   observacao: string | null;
+  energia?: import('../dominio/cicloMenstrual').EnergiaDoDia | null;
+  sono?: import('../dominio/cicloMenstrual').SonoDoDia | null;
+  humor?: import('../dominio/cicloMenstrual').HumorDoDia | null;
 }
 
 export interface CicloDaAluna {
@@ -390,6 +393,8 @@ export interface CicloDaAluna {
   revisaoPendente?: boolean | null;
   /** Convite do Início (E3): nunca ligou e não tocou em "Agora não". */
   mostrarConvite?: boolean | null;
+  /** Aviso de revisão no Início (E3), uma vez: sai com `dispensarConviteDoCiclo`. */
+  avisoDeRevisaoNoInicio?: boolean | null;
 }
 
 export interface MomentoDoCicloApi {

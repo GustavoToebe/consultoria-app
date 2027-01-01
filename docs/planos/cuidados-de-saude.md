@@ -436,7 +436,7 @@ regra mudou.
     observações", não o "Prazo de acesso" (com o cartão novo, o Prazo ali passaria do limite). O spec mudou por isso; se o
     Gustavo quiser o Prazo embaixo do Plano também nessas larguras, o cartão vazio teria de ser bem mais baixo (mede 240 px; o antigo, de lesões, cerca de 131).
   - 01/01: junção com a `main` (que vai até a V623): a migration virou **V624** (a V617 passou a ser da página da consultoria) e a
-    do ciclo, a entrar em seguida, será a V625; 287 migrations nesta branch.
+    do ciclo, que entrou em seguida, é a V625; 288 migrations com as duas.
   - Tabelas, migração das lesões, rotas, cartão e folha da ficha, liberação médica, `ver_cuidados_aluno`, fila "Para
     validar", importação completa.
   - 30/12, correções antes de publicar (sem commit): nome do alimento em coluna própria na V612 e obrigatório em alergia

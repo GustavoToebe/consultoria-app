@@ -218,7 +218,8 @@ export function GraficoLinha({
   const curva = tracar(pontos.map((p, i) => ({ x: x(i), y: y(p.valor) })));
   const curvaB = tracar(pontosB.map((p, i) => ({ x: xDe('B', i), y: y(p.valor) })));
   const bandas = faixasSobrePontos(pontos, faixas ?? []);
-  const meio = pontos.length <= 1 ? 12 : Math.abs(x(1) - x(0)) / 2;
+  // A faixa acaba no meio do caminho até o ponto vizinho (o espaço entre datas varia): duas seguidas encostam sem se cobrir.
+  const bordaDaFaixa = (i: number) => Math.round(i < 0 ? MARGEM.esq : i >= pontos.length - 1 ? w - MARGEM.dir : (x(i) + x(i + 1)) / 2);
   const formato = formatarValor ?? ((v: number) => String(Math.round(v * 10) / 10).replace('.', ','));
   const rotuloDaSerie = (s: QualSerie) => (pontosB.length === 0 ? undefined : s === 'A' ? rotuloA : serieB?.rotulo);
 
@@ -368,11 +369,10 @@ export function GraficoLinha({
           {/* Só o desenho é a imagem: os pontos ficam fora dela para o leitor de tela e o teclado chegarem neles. */}
           <View accessible accessibilityRole="image" accessibilityLabel={descricao} style={preencher ? StyleSheet.absoluteFill : null}>
             <Svg width={w} height={preencher ? '100%' : ALTURA} aria-hidden>
-              {bandas.map((f) => (
-                <Rect key={`${f.rotulo}${f.de}`} x={Math.max(MARGEM.esq, x(f.de) - meio)} y={v(MARGEM.topo)}
-                  width={Math.max(4, Math.min(w - MARGEM.dir, x(f.ate) + meio) - Math.max(MARGEM.esq, x(f.de) - meio))}
-                  height={v(areaH)} fill={f.tom} fillOpacity={0.45} />
-              ))}
+              {bandas.map((f) => {
+                const [de, ate] = pontos.length === 1 ? [x(0) - 12, x(0) + 12] : [bordaDaFaixa(f.de - 1), bordaDaFaixa(f.ate)];
+                return <Rect key={`${f.rotulo}${f.de}`} x={de} y={v(MARGEM.topo)} width={Math.max(0, ate - de)} height={v(areaH)} fill={f.tom} fillOpacity={0.45} />;
+              })}
               {marcas.map((m) => (
                 <Line key={m} x1={MARGEM.esq} x2={w - MARGEM.dir} y1={v(y(m))} y2={v(y(m))} stroke={cores.borda} strokeWidth={1} />
               ))}

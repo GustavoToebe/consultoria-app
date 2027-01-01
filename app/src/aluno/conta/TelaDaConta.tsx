@@ -54,6 +54,7 @@ import { LinhaDaSincronizacao } from './LinhaDaSincronizacao';
 import { LinhaExcluirConta } from './LinhaExcluirConta';
 import { PreferenciasDaAgua } from './PreferenciasDaAgua';
 import { BotaoDaPreviaDoAluno, PreviaDaAcaoDoAluno } from './PreviaDaAcaoDoAluno';
+import { LinhaRegistrosGuardados } from './LinhaRegistrosGuardados';
 import { BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
 
 type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia' | 'academia';
@@ -196,6 +197,7 @@ export function TelaDaConta() {
         {escolhaAparece(aoVivo) ? <CartaoTreinandoAgora carga={aoVivo} /> : null}
         <LinhaDaConta titulo="Página da consultoria" resumo="Sua avaliação e as suas fotos de antes e depois" Icone={Star} href="/aluno/avaliacao" />
         <LinhaDaConta titulo="Termos e privacidade" Icone={FileText} href="/aluno/termos" />
+        <LinhaRegistrosGuardados online={online} />
       </SecaoDaConta>
     ),
     // Sem sessão no servidor (modo offline) só o "Sair": trocar a senha e excluir a conta são no servidor.

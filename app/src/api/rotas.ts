@@ -880,14 +880,19 @@ export const gravarDiaDeCiclo = (
     colica: string | null;
     sintomas: string[];
     observacao: string | null;
+    /** Só depois do aceite do texto atual. O PUT substitui o dia inteiro: o que não for mandado sai. */
+    energia?: import("../dominio/cicloMenstrual").EnergiaDoDia | null;
+    sono?: import("../dominio/cicloMenstrual").SonoDoDia | null;
+    humor?: import("../dominio/cicloMenstrual").HumorDoDia | null;
   },
 ) =>
-  requisicao<import("./tipos").DiaDeCicloApi>(
-    `/aluno/ciclo/dias/${seg(data)}`,
-    { metodo: "PUT", corpo },
-  );
+  // A data vai no corpo: o endereço cai em log, e o dia do ciclo é dado de saúde.
+  requisicao<import("./tipos").DiaDeCicloApi>("/aluno/ciclo/dias", {
+    metodo: "PUT",
+    corpo: { data, ...corpo },
+  });
 export const apagarDiaDeCiclo = (data: string) =>
-  requisicao<void>(`/aluno/ciclo/dias/${seg(data)}`, { metodo: "DELETE" });
+  requisicao<void>("/aluno/ciclo/dias/apagar", { metodo: "POST", corpo: { data } });
 export const cicloDoAluno = (alunoId: string) =>
   requisicao<import("./tipos").CicloDoTreinador>(
     `/alunos/${seg(alunoId)}/ciclo`,
@@ -918,9 +923,12 @@ export const apagarMomentoDoCiclo = (id: string) =>
     `/aluno/ciclo/momentos/${seg(id)}`,
     { metodo: "DELETE" },
   );
+/** "Agora não" no convite, e o aviso de revisão já visto. Vale em todos os aparelhos. */
+export const dispensarConviteDoCiclo = () =>
+  requisicao<void>("/aluno/ciclo/convite/dispensar", { metodo: "POST" });
 /** O arquivo é da titular: não passa por tela nem fica em memória além do download. */
 export const exportarMeuCiclo = () =>
-  requisicao<unknown>("/aluno/ciclo/exportacao");
+  requisicao<Pick<import("./tipos").CicloDaAluna, "momentos" | "registros" | "dias">>("/aluno/ciclo/exportacao");
 
 /** 404 = sem foto. */
 export const baixarFotoDePerfil = () =>

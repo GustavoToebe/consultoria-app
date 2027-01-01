@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { fasesNoPeriodo } from '../dominio/cicloMenstrual';
 import { GraficoLinha, type PontoGrafico } from './GraficoLinha';
 
 jest.mock('../tema/TemaProvider', () => ({
@@ -578,5 +579,33 @@ describe('GraficoLinha: `preencher` (a lista ao lado, no cartão Peso)', () => {
     expect(botoes).toHaveLength(3);
     Renderer.act(() => { botoes[0].props.onPress(); });
     expect(obterDica(raiz)).not.toBeNull();
+  });
+});
+
+describe('faixas do ciclo atrás da linha', () => {
+  // Pesos semanais fictícios de 11/10 a 02/01 (o último intervalo é de 6 dias) sobre ciclos de 5 dias de menstruação.
+  const datas = ['2026-10-11', '2026-10-18', '2026-10-25', '2026-11-01', '2026-11-08', '2026-11-15', '2026-11-22', '2026-11-29',
+    '2026-12-06', '2026-12-13', '2026-12-20', '2026-12-27', '2027-01-02'];
+  const registros = [['2026-10-01', '2026-10-05'], ['2026-10-29', '2026-11-02'], ['2026-11-28', '2026-12-02'], ['2026-12-26', '2026-12-30']]
+    .map(([inicio, fim]) => ({ inicio, fim }));
+  const config = { momentos: [], duracaoHabitual: null, mostrarFases: true, hoje: '2027-01-02' };
+
+  it.each([320, 390, 700, 1100])('com %i px de largura, uma fase nunca se desenha por cima da outra', (largura) => {
+    const faixas = fasesNoPeriodo(registros, config, datas[0], datas[datas.length - 1])
+      .map((f) => ({ de: f.de, ate: f.ate, rotulo: f.fase, tom: `tom-${f.fase}` }));
+    let raiz!: import('react-test-renderer').ReactTestRenderer;
+    Renderer.act(() => {
+      raiz = Renderer.create(
+        <GraficoLinha pontos={datas.map((data) => ({ rotulo: data.slice(8), valor: 70, data }))} unidade="kg" descricao="Peso"
+          faixas={faixas} larguraInicial={largura} />,
+      );
+    });
+    const Svg = require('react-native-svg') as typeof import('react-native-svg');
+    const desenhadas = raiz.root.findAllByType(Svg.Rect).filter((r) => String(r.props.fill).startsWith('tom-'))
+      .map((r) => ({ de: r.props.x as number, ate: (r.props.x as number) + (r.props.width as number), tom: r.props.fill as string }));
+    // A menstruação de dezembro (27/12) e a folicular seguinte (02/01) são os dois últimos pontos.
+    expect(desenhadas.slice(-2).map((d) => d.tom)).toEqual(['tom-MENSTRUAL', 'tom-FOLICULAR']);
+    for (let i = 1; i < desenhadas.length; i++) expect(desenhadas[i].de).toBeGreaterThanOrEqual(desenhadas[i - 1].ate);
+    expect(desenhadas.at(-1)!.de).toBe(desenhadas.at(-2)!.ate);
   });
 });

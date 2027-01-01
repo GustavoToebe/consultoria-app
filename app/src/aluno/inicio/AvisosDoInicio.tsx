@@ -13,6 +13,7 @@ import { CartaoDeAviso, type Aviso } from './CartaoDeAviso';
 import { useArranjoDoInicio } from './useArranjoDoInicio';
 import { useAvisoDeAtualizacaoDoApp } from './useAvisoDeAtualizacaoDoApp';
 import { useAvisoDePlanoNovo } from './useAvisoDePlanoNovo';
+import { useAvisoDoCiclo } from './useAvisoDoCiclo';
 
 /** Largura em que o cartão fica como no celular estreito; com o texto maior, cresce junto (senão, um embaixo do outro). */
 const MINIMO_DO_AVISO = 300;
@@ -31,11 +32,12 @@ export function AvisosDoInicio({ proxima, planoNovo, emTreino }: {
   const contrato = useAvisoDoContrato();
   const plano = useAvisoDePlanoNovo(planoNovo);
   const app = useAvisoDeAtualizacaoDoApp(emTreino);
+  const ciclo = useAvisoDoCiclo();
   const { arranjo, largura, aoMedir } = useArranjoDoInicio();
   const { fatorTexto } = useTema();
   const [alturas, setAlturas] = useState<Record<string, number>>({});
 
-  const avisos = [contrato, proxima && avisoDaAtualizacao(proxima), plano, app].filter((a): a is Aviso => !!a);
+  const avisos = [contrato, proxima && avisoDaAtualizacao(proxima), plano, app, ciclo].filter((a): a is Aviso => !!a);
   if (avisos.length === 0) return null;
 
   const comum = arranjo === 'comum';

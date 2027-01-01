@@ -394,6 +394,18 @@ class PlanilhaCompletaGravacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from cuidado_saude where aluno_id = ?", Integer.class, aluno)).isOne();
     }
 
+    /** O momento do ciclo sozinho também é dado dela: o cascade o levaria junto. */
+    @Test
+    void desfazerNaoApagaAlunoComMomentoDoCiclo() throws Exception {
+        String id = confirmar(treinador).path("importacaoId").asString();
+        UUID aluno = alunoLivre(id, 0);
+        jdbc.update("insert into ciclo_momento (id, consultoria_id, aluno_id, tipo, inicio) "
+                + "select gen_random_uuid(), consultoria_id, id, 'CICLO_NATURAL', current_date from aluno where id = ?", aluno);
+
+        desfazerEConferirQueOsLivresFicaram(id, aluno);
+        assertThat(jdbc.queryForObject("select count(*) from ciclo_momento where aluno_id = ?", Integer.class, aluno)).isOne();
+    }
+
     @Test
     void desfazerNaoApagaAlunoComTag() throws Exception {
         String id = confirmar(treinador).path("importacaoId").asString();
