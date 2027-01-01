@@ -285,6 +285,21 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void oPeriodoEncurtaAListaEOTotalERecusaForaDeUmACatorze() throws Exception {
+        Alvo antigo = notaComAviso(admin, consultoria, "Sofia Fictícia Nv1", SEM_DOR);
+        jdbc.update("update aviso_nota_no_treino set criado_em = now() - interval '10 days' where id = ?", antigo.avisoId());
+        Alvo recente = notaComAviso(admin, consultoria, "Tânia Fictícia Nv1", SEM_DOR);
+
+        JsonNode semana = api.get("/notas-de-exercicio/avisos?dias=7", admin, 200);
+        assertThat(semana.path("totalParaVer").asInt()).isEqualTo(1);
+        assertThat(semana.path("avisos").toString()).contains(recente.avisoId().toString()).doesNotContain(antigo.avisoId().toString());
+        // Sem o parâmetro vale a janela inteira, de 14 dias.
+        assertThat(api.get("/notas-de-exercicio/avisos", admin, 200).path("totalParaVer").asInt()).isEqualTo(2);
+        api.get("/notas-de-exercicio/avisos?dias=0", admin, 400);
+        api.get("/notas-de-exercicio/avisos?dias=15", admin, 400);
+    }
+
+    @Test
     void outraConsultoriaNaoEnxergaNemMarcaNemDesfazAvisoDaPrimeira() throws Exception {
         Alvo a = notaComAviso(admin, consultoria, "Olga Fictícia Nv1");
         api.put("/notas-de-exercicio/avisos/" + a.avisoId() + "/visto", admin, null, 204);

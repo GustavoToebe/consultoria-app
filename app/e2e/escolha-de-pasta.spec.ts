@@ -46,7 +46,8 @@ for (const largura of [390, 1366]) {
     const capturas = process.env.E2E_CAPTURAS ?? process.env.CAPTURAS;
     if (capturas) await page.screenshot({ path: `${capturas}/escolha-de-pasta-${largura}.png` });
 
-    await folha.getByRole('button', { name: 'Usar a pasta Plano 17', exact: true }).click();
+    // No celular o botão é curto; o nome da pasta segue no nome acessível.
+    await folha.getByRole('button', { name: largura < 768 ? 'Usar esta pasta: Plano 17' : 'Usar a pasta Plano 17', exact: true }).click();
     await expect(daPasta).toBeChecked();
     await expect(folha.getByText(AVISO, { exact: true })).toHaveCount(0);
     expect(naoTratadas).toEqual([]);

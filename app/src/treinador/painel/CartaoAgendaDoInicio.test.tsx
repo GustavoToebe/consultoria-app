@@ -80,7 +80,7 @@ function montar(agenda: AgendaDoInicio, extra: Partial<Parameters<typeof CartaoA
   let r!: ReactTestRenderer;
   Renderer.act(() => {
     r = Renderer.create(
-      <CartaoAgendaDoInicio agenda={agenda} resumo={SEM_RESUMO} podeCriar meus={false} hoje={HOJE} enderecoCompleto={ENDERECO}
+      <CartaoAgendaDoInicio agenda={agenda} resumo={SEM_RESUMO} podeCriar meus={false} hoje={HOJE}
         aoCriar={() => undefined} aoAbrirItem={() => undefined} aoTentarDeNovo={() => undefined} {...extra} />,
     );
   });
@@ -112,13 +112,17 @@ describe('CartaoAgendaDoInicio', () => {
     expect(textos(r).filter((t) => t.startsWith('Nada'))).toEqual(['Nada marcado nos próximos 30 dias']);
     expect(r.root.findAll((n) => n.props.testID === 'mes').length).toBeGreaterThan(0);
     expect(r.root.findAll((n) => /^Marcar/.test(String(n.props.accessibilityLabel)))).toHaveLength(0);
-    expect(botao(r, 'Ver agenda completa')).toBeTruthy();
+    expect(textos(r)).toContain('Próximos 30 dias');
+    expect(textos(r)).not.toContain('Nenhum compromisso marcado');
   });
 
   it('Próximos: por dia, "3 alunos" e o aniversário no bloco unificado; tocar abre o item original', () => {
     const abrir = jest.fn();
     const r = montar(agendaCom(itensDe([compromisso('c1', HOJE, '17:00', ['Maria']), compromisso('c2', '2026-12-06', '09:00', ['Ana', 'Bia', 'Cris'])])), { aoAbrirItem: abrir });
-    expect(textos(r)).toEqual(expect.arrayContaining(['Próximos', 'Hoje', 'dom. 06/12']));
+    expect(textos(r)).toEqual(expect.arrayContaining(['Próximos 30 dias', 'Hoje', 'dom. 06/12']));
+    // Há compromisso: sem a frase. E o link para a Agenda é só o ícone da faixa.
+    expect(textos(r)).not.toContain('Nenhum compromisso marcado');
+    expect(r.root.findAll((n) => /^Ver agenda completa/.test(String(n.props.accessibilityLabel)))).toHaveLength(0);
     const rotulos = r.root.findAll((n) => typeof n.type === 'string' && n.props.role === 'list').map((n) => n.props['aria-label']);
     expect(rotulos).toEqual(['segunda-feira, 30 de novembro, hoje', 'domingo, 6 de dezembro']);
     expect(blocos(r).map((b) => b.props.accessibilityLabel)).toEqual(['Maria', 'Zeca', '3 alunos']);
@@ -127,14 +131,19 @@ describe('CartaoAgendaDoInicio', () => {
     // O balão recebe o compromisso original (com os nomes), não a cópia com "3 alunos".
     Renderer.act(() => blocos(r)[2].props.onPress());
     expect(abrir).toHaveBeenLastCalledWith(expect.objectContaining({ chave: 'compromisso:c2', titulo: 'Ana, Bia +1' }), null);
-    tocar(r, 'Ver agenda completa: 3 itens nos próximos 30 dias');
-    expect(push()).toHaveBeenLastCalledWith(ENDERECO);
   });
 
-  it('com 12 itens mostra 5, e o "Ver agenda completa" diz quantos são', () => {
+  it('só aniversários: "Nenhum compromisso marcado" vem antes deles; com uma fonte falhando, não afirma', () => {
+    const r = montar(agendaCom(itensDe([])));
+    const t = textos(r);
+    expect(t.indexOf('Nenhum compromisso marcado')).toBeGreaterThan(t.indexOf('Próximos 30 dias'));
+    expect(blocos(r).map((b) => b.props.accessibilityLabel)).toEqual(['Zeca']);
+    expect(textos(montar(agendaCom(itensDe([]), { aviso: 'Não carregaram os compromissos com alunos.' })))).not.toContain('Nenhum compromisso marcado');
+  });
+
+  it('com 12 itens mostra 5', () => {
     const r = montar(agendaCom(itensDaAgendaDoInicio({ hoje: HOJE, compromissos: Array.from({ length: 12 }, (_, i) => compromisso(`c${i}`, somarDias(HOJE, i), '10:00', ['Maria'])) })));
     expect(blocos(r)).toHaveLength(5);
-    expect(botao(r, 'Ver agenda completa: 12 itens nos próximos 30 dias')).toBeTruthy();
   });
 
   it('dia vazio tocado: "Marcar neste dia" cria nele; tocar de novo volta aos Próximos', () => {
@@ -145,7 +154,7 @@ describe('CartaoAgendaDoInicio', () => {
     tocar(r, 'Marcar neste dia: sexta-feira, 25 de dezembro');
     expect(criar).toHaveBeenCalledWith('2026-12-25');
     tocar(r, 'sexta-feira, 25 de dezembro');
-    expect(textos(r)).toContain('Próximos');
+    expect(textos(r)).toContain('Próximos 30 dias');
   });
 
   it('sem permissão de criar, ou em dia que já passou, não oferece "Marcar neste dia"', () => {
@@ -181,12 +190,12 @@ describe('CartaoAgendaDoInicio', () => {
   it('resumo: cada linha é link; falha de uma fonte avisa com "Tentar de novo"', () => {
     const tentar = jest.fn();
     const r = montar(agendaCom([], { aviso: 'Não carregaram os eventos pessoais.' }), {
-      aoTentarDeNovo: tentar, resumo: { linhas: [{ tipo: 'atualizacoes', texto: '35 atualizações nos próximos 7 dias', href: '/treinador/atualizacoes' }], falhou: true },
+      aoTentarDeNovo: tentar, resumo: { linhas: [{ tipo: 'contratos', texto: '1 contrato termina este mês', href: '/treinador/contratos' }], falhou: true },
     });
     const link = r.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'link')[0];
     Renderer.act(() => link.props.onPress());
-    expect(push()).toHaveBeenLastCalledWith('/treinador/atualizacoes');
-    expect(textos(r)).toEqual(expect.arrayContaining(['35 atualizações nos próximos 7 dias', 'Não carregaram os eventos pessoais.', 'Parte dos prazos não carregou.']));
+    expect(push()).toHaveBeenLastCalledWith('/treinador/contratos');
+    expect(textos(r)).toEqual(expect.arrayContaining(['1 contrato termina este mês', 'Não carregaram os eventos pessoais.', 'Parte dos prazos não carregou.']));
     tocar(r, 'Tentar de novo');
     expect(tentar).toHaveBeenCalled();
   });

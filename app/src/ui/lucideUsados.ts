@@ -42,6 +42,7 @@ export { default as BookPlus } from 'lucide-react-native/icons/book-plus';
 export { default as Bookmark } from 'lucide-react-native/icons/bookmark';
 export { default as BookmarkPlus } from 'lucide-react-native/icons/bookmark-plus';
 export { default as Briefcase } from 'lucide-react-native/icons/briefcase';
+export { default as BriefcaseBusiness } from 'lucide-react-native/icons/briefcase-business';
 export { default as Cake } from 'lucide-react-native/icons/cake';
 export { default as Calculator } from 'lucide-react-native/icons/calculator';
 export { default as Calendar } from 'lucide-react-native/icons/calendar';
