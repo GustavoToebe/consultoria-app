@@ -3,6 +3,10 @@ import { expect, test } from '@playwright/test';
 import type { AlunoDetalhe, PastaResumo, Receita } from '../src/api/tipos';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
+// Os dados são de outubro de 2026 e o relógio fica depois deles, no mesmo ano: na virada a tela passa a escrever o ano nas datas.
+const HOJE = new Date('2026-12-15T12:00:00-03:00');
+test.beforeEach(({ page }) => page.clock.setFixedTime(HOJE));
+
 /**
  * "Novo treino", "Nova dieta" e "Nova mobilidade" na pasta: com "De um modelo", a receita se escolhe numa folha com busca
  * (`EscolhaEmFolha`), não numa fileira de chips. Só dados fictícios.

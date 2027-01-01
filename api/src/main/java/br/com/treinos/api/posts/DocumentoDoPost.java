@@ -22,11 +22,12 @@ public record DocumentoDoPost(Estilo estilo, FormatoDaArte formato, FonteDaArte 
 
     /**
      * {@code TEXTO} é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. No {@code NEON} o fundo é quase preto e o
-     * texto claro, sejam quais forem as cores do post: o destaque vira o brilho.
+     * texto claro, sejam quais forem as cores do post: o destaque vira o brilho. {@code MANCHETE}: título grande, marca no alto
+     * e a seta para passar.
      */
-    public enum Estilo { IMPACTO, ELEGANTE, MODERNO, NEON, MINIMALISTA, TEXTO }
+    public enum Estilo { IMPACTO, ELEGANTE, MODERNO, NEON, MINIMALISTA, TEXTO, MANCHETE }
 
-    public enum TipoDePagina { CAPA, TEXTO, LISTA, MITO_REALIDADE, COMPARACAO, FRASE, CHAMADA_FINAL }
+    public enum TipoDePagina { CAPA, TEXTO, LISTA, MITO_REALIDADE, COMPARACAO, FRASE, CHAMADA_FINAL, FEEDBACKS }
 
     public enum TamanhoDaMarca { PEQUENA, MEDIA, GRANDE, SO_NOME }
 

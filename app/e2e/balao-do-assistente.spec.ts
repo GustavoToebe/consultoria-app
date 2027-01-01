@@ -240,7 +240,9 @@ for (const largura of [390, 1280]) {
   for (const [tema, cores] of [['CLARO', CLARO], ['ESCURO', ESCURO]] as const) {
     test(`créditos: o anel mostra o que resta, na cor certa, em ${largura} px (${tema.toLowerCase()})`, async ({ page }) => {
       let resta = 1000;
-      await abrir(page, { largura, tema, caminho: FICHA, rotas: { 'GET /agente/creditos': (_p, route) => json(route, { ...SALDO, franquiaMensal: 1000, usadosNoCiclo: 1000 - resta, disponivelMensal: resta, saldoAvulso: 0, disponivelTotal: resta, percentualDisponivel: Math.round(resta / 10) }) } });
+      await abrir(page, { largura, tema, caminho: FICHA, rotas: { 'GET /agente/creditos': (_p, route) => json(route, { ...SALDO, franquiaMensal: 1000, usadosNoCiclo: 1000 - resta, disponivelMensal: resta, saldoAvulso: 0, disponivelTotal: resta, percentualDisponivel: Math.round(resta / 10),
+        // Renovação sempre em outro ano, para a data vir com o ano sem prender o relógio (parado, o arco não anima).
+        renovaEm: '2099-01-01' }) } });
       for (const [valor, numero, tom, detalhe] of [
         [1000, '1.000', 'sucesso', '100% disponível. 1.000 de 1.000'], [989, '989', 'sucesso', '98% disponível. 989 de 1.000'], [500, '500', 'sucesso', '50% disponível. 500 de 1.000'],
         [499, '499', 'atencao', '49% disponível. 499 de 1.000'], [200, '200', 'atencao', '20% disponível. 200 de 1.000'],
@@ -266,7 +268,7 @@ for (const largura of [390, 1280]) {
         await creditos.click();
         const balao = page.getByTestId('detalhe-dos-creditos');
         await expect(balao.getByRole('heading', { name: 'Créditos' })).toBeVisible();
-        await expect(balao).toContainText(`${detalhe} · Renova em 01/01/2027`);
+        await expect(balao).toContainText(`${detalhe} · Renova em 01/01/2099`);
         await expect(balao.getByRole('progressbar', { name: 'Créditos' }).locator('> *')).toHaveCSS('background-color', rgb(cores[tom]));
         await capturar(page, `creditos-${valor}-${largura}-${tema}`);
         if (valor === 1000) await campo(page).click();

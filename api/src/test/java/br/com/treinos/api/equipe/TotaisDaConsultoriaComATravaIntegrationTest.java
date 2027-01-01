@@ -248,9 +248,14 @@ class TotaisDaConsultoriaComATravaIntegrationTest extends AbstractIntegrationTes
     void caixaEIndicadoresDaConsultoriaRespondem403() throws Exception {
         for (String rota : List.of("/financeiro/lancamentos", "/financeiro/lancamentos/categorias", "/financeiro/contas",
                 "/financeiro/categorias", "/financeiro/categorias/uso", "/financeiro/transferencias", "/financeiro/extrato",
-                "/financeiro/a-pagar", "/inscricoes/indicadores")) {
+                "/financeiro/a-pagar", "/financeiro/resultado", "/inscricoes/indicadores")) {
             assertThat(api.get(rota, travado, 403).path("codigo").asString()).as(rota).isEqualTo("PERMISSAO_NEGADA");
             api.get(rota, admin, 200);
+        }
+        // Os CSVs do resultado e do extrato: o admin recebe arquivo, não JSON (cobertos no ResultadoIntegrationTest).
+        for (String rota : List.of("/financeiro/exportacao/resultado",
+                "/financeiro/exportacao/extrato?de=2026-01-01&ate=2026-01-31")) {
+            assertThat(api.get(rota, travado, 403).path("codigo").asString()).as(rota).isEqualTo("PERMISSAO_NEGADA");
         }
         api.post("/financeiro/lancamentos", travado, Map.of("data", LocalDate.now(Fuso.BRASILIA).toString(),
                 "descricao", "Lançamento fictício", "valorCentavos", 100, "tipo", "ENTRADA"), 403);

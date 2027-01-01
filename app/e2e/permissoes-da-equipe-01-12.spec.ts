@@ -397,7 +397,7 @@ test.describe('perfil com a trava "Só os próprios alunos": o que a API fecha s
     expect(acoes).toContain('Cancelar');
     expect(acoes.filter((a) => a.startsWith('Exportar'))).toEqual([]);
     await expect(page.getByText(/Pagamentos para conferir/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Exportar CSV' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Exportar( CSV)?$/ })).toHaveCount(0);
     // Movimentações (o caixa da consultoria) fica fechada: o endereço da aba cai na Visão geral.
     await page.goto('/treinador/financeiro?aba=lancamentos');
     await expect(page.getByRole('tab', { name: 'Visão geral' })).toHaveAttribute('aria-selected', 'true');
