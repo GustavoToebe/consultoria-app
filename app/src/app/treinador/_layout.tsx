@@ -15,7 +15,7 @@ import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/Lembretes
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
 import { podeAcessarTela } from '../../dominio/permissoes';
-import { GuardaDePermissao } from '../../ui/Permitido';
+import { GuardaDePermissao, useCaminhoDaTela } from '../../ui/Permitido';
 import { useAviso } from '../../ui/Aviso';
 import { TarjaDoTeste } from '../../treinador/conta/TarjaDoTeste';
 import { JanelaDoFimDoTeste } from '../../treinador/conta/JanelaDoFimDoTeste';
@@ -89,7 +89,7 @@ const web = Platform.OS === 'web';
 const TOPO = <View style={{ flexDirection: 'row' }}><BotaoDoAgente /><SinoDoCabecalho /></View>;
 
 function SemInicio() {
-  const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=usePathname();
+  const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=useCaminhoDaTela();
   const administrador=!!perfilEquipe?.acessoTotal;
   if(caminho!=='/treinador'||podeAcessarTela(caminho,pode,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios)) return null;
   const destino=primeiraTelaPermitida(telasPermitidas(pode,undefined,funcionalidadesDoPlano,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios));
