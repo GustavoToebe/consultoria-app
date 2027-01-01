@@ -365,12 +365,12 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
                 Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
         jdbc.update("update aluno set responsavel_id = ?::uuid where id = ?", travado.path("usuario").path("id").asString(), aluno);
 
-        respostaNaoEntregue(travado, aluno, "update aluno set responsavel_id = null where id = ?");
-        respostaNaoEntregue(admin, aluno, "update aluno set ativo = false where id = ?");
+        respostaNaoEntregue(travado, aluno, "update aluno set responsavel_id = null where id = ?", 404);
+        respostaNaoEntregue(admin, aluno, "update aluno set ativo = false where id = ?", 200);
     }
 
     /** O acesso cai depois de o aluno ter sido lido, antes de a resposta sair. */
-    private void respostaNaoEntregue(JsonNode login, UUID aluno, String perda) throws Exception {
+    private void respostaNaoEntregue(JsonNode login, UUID aluno, String perda, int aoReler) throws Exception {
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_contexto_aluno", entrada("alunoId", aluno)));
         ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
             jdbc.update(perda, aluno);
@@ -379,7 +379,7 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         String conversa = novaConversa(login, aluno);
         JsonNode r = enviar(login, conversa, "Resuma", 200);
         assertThat(r.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_ACESSO_MUDOU);
-        assertThat(api.get("/agente/conversas/" + conversa, login, 200).toString()).doesNotContain("DADO-DO-ALUNO");
+        assertThat(api.get("/agente/conversas/" + conversa, login, aoReler).toString()).doesNotContain("DADO-DO-ALUNO");
     }
 
     /** Primeira mensagem, com leitura do aluno, e a prova de que o histórico aparece e é reenviado enquanto tudo vale. */
@@ -467,10 +467,13 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
 
         jdbc.update("update aluno set responsavel_id = null where id = ?", aluno);
 
-        oculta(travado, geral);
-        semTexto(travado, doAluno);
+        // com a trava as duas somem: fora da lista, sem abrir e sem continuar
         ProvedorDoAgenteDeTeste.limpar();
-        enviar(travado, doAluno, "Outra pergunta", 404);
+        for (String conversa : List.of(geral, doAluno)) {
+            api.get("/agente/conversas/" + conversa, travado, 404);
+            enviar(travado, conversa, "Outra pergunta", 404);
+        }
+        assertThat(api.get("/agente/conversas", travado, 200)).isEmpty();
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
     }
 
