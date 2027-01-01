@@ -8,7 +8,7 @@ publico: treinador
 area: Financeiro
 para: [FINANCEIRO_ALTERAR]
 status: publicado
-prs: []
+prs: [676]
 resumo: "Na ficha do aluno, Trocar plano mostra o antes e o depois da contratação e de cada cobrança em aberto, e só grava quando você confirma. Na Visão geral do Financeiro, o recebido por plano agora fecha com o total, com a linha Avulsas e acordos."
 link: /treinador/alunos
 ---

@@ -348,7 +348,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Na ficha do aluno, Trocar plano mostra o antes e o depois da contratação e de cada cobrança em aberto, e só grava quando você confirma. Na Visão geral do Financeiro, o recebido por plano agora fecha com o total, com a linha Avulsas e acordos.",
     "corpo": "- Escolha se o valor novo vale **no próximo ciclo** ou **agora**. Treino e dieta mudam na hora, nas duas opções.\n- Cobranças pagas e vencidas não mudam.\n- Se a primeira cobrança do plano novo ficar longe, a data aparece em destaque antes de confirmar.",
-    "prs": []
+    "prs": [
+      676
+    ]
   },
   {
     "id": "nov-2027-01-varios-suplementos-de-uma-vez",
