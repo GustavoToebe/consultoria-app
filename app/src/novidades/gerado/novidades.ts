@@ -17,7 +17,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "\"Usar nas próximas\" preenche as séries iguais com o que você digitou. \"Marcar todas\" marca as que faltam sem inventar peso nem repetição, e dá para desfazer.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      668
+    ]
   },
   {
     "id": "nov-2027-01-sem-registro-por-motivo",
@@ -36,7 +38,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Nunca entrou no app, entrou e não registrou, ou parou: filtre por motivo e chame no WhatsApp com um texto próprio para cada caso.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      668
+    ]
   },
   {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",

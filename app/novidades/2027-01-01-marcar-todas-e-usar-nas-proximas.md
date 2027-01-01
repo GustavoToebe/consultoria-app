@@ -10,5 +10,5 @@ para: []
 status: publicado
 resumo: "\"Usar nas próximas\" preenche as séries iguais com o que você digitou. \"Marcar todas\" marca as que faltam sem inventar peso nem repetição, e dá para desfazer."
 link: /aluno
-prs: []
+prs: [668]
 ---
