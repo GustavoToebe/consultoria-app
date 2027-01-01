@@ -7,7 +7,7 @@ import { capturar, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie } 
 
 /**
  * "Carga e ajustes" da série (`docs/planos/carga-e-ajustes.md`): nome, ajustes, anilhas dos lados com suportes, repetir num
- * toque, alternar entre duas máquinas, conflito e alavanca. Só dados fictícios; relógio em 19/10/2026.
+ * toque, alternar entre duas máquinas, conflito e o registro antigo com alavanca. Só dados fictícios; relógio em 19/10/2026.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>`.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -23,7 +23,7 @@ function plano(): Sessao[] {
 
 const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
-const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste|Alavanca de resistência|Nome das posições), / });
+const folha = (page: Page) => page.getByRole('dialog', { name: /^(Carga e ajustes|Ajustes da máquina|Onde fica o peso\?|Minhas anilhas|Outro ajuste), / });
 const anilha = (page: Page, kg: string, suporte: number, lado = 'de cada lado') =>
   folha(page).getByRole('button', { name: new RegExp(`^Adicionar anilha de ${kg} kg do suporte ${suporte}, ${lado}(, \\d+ agora)?$`) });
 const campo = (page: Page, nome: string) => folha(page).getByRole('textbox', { name: nome, exact: true });
@@ -38,11 +38,6 @@ async function trocarPara(page: Page, equipamento: 'Máquina de pino' | 'Máquin
   await folha(page).getByRole('button', { name: /^Trocar o equipamento/ }).click();
   await folha(page).getByRole('radio', { name: new RegExp(`^${equipamento}`) }).click();
   await folha(page).getByRole('button', { name: 'Pronto', exact: true }).click();
-}
-/** Dá nome à máquina escolhida ("Renomear"). */
-async function renomear(page: Page, nome: string) {
-  await folha(page).getByRole('button', { name: 'Renomear a máquina' }).click();
-  await campo(page, 'Nome da máquina (opcional)').fill(nome);
 }
 
 async function ajuste(page: Page, nome: 'Banco' | 'Encosto', posicao: number, total?: string) {
@@ -200,124 +195,52 @@ for (const escolha of ['deste aparelho', 'do servidor'] as const) {
   });
 }
 
-/**
- * Perfil de resistência (passo 5): as posições da alavanca no cadastro do aparelho, a última sugerida e trocada por série, e
- * o histórico separado por posição. Sem internet até o fim do registro.
- */
-for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
-  test(`perfil de resistência: posição por série, offline, renomear e histórico por posição (${largura})`, async ({ page, context }) => {
+/** A alavanca saiu do lançamento (30/12): o registro antigo que a tem continua no histórico, separado, e a série nova não a copia. */
+for (const largura of [390, 1366]) {
+  test(`registro antigo com alavanca: aparece no histórico e não passa para a série nova (${largura})`, async ({ page, context }) => {
     const melhores = { maiorCarga: 65, maiorVolume: 650, repeticoesPorCarga: [{ carga: 65, repeticoes: 10 }] };
     const ponto = (data: string, perfilId: string, rotulo: string, carga: number) =>
       ({ data, maiorCargaTrabalho: carga, repeticoes: 10, perfilId, perfil: `Inclinado A · Perfil ${rotulo}` });
     const api = await prepararAluno(page, {
       largura, sessoes: plano(), eu: { retornoHabilitado: true },
-      rotas: () => ({ 'GET /aluno/progresso': { corpo: [ponto('2026-10-05', 'p3', '3', 80), ponto('2026-10-12', 'p5', '5', 65)] } }),
+      rotas: () => ({
+        'GET /aluno/progresso': { corpo: [ponto('2026-10-05', 'p3', '3', 80), ponto('2026-10-12', 'p5', '5', 65)] },
+        'GET /aluno/aparelhos': { corpo: [{ id: 'a1', apelido: 'Inclinado A', versao: 1, arquivado: false, ajustes: [], perfis: [{ id: 'p3', rotulo: '3' }, { id: 'p5', rotulo: '5' }], ultimas: {} }] },
+      }),
+    });
+    const montagem = { aparelhoId: 'a1', apelido: 'Inclinado A', ajustes: [{ nome: 'Banco', posicao: 4, limite: null }], esquerdo: [], direito: [], perfil: { id: 'p5', rotulo: '5' } };
+    Object.assign(api.f.painel!, {
+      anteriores: { ate: '2026-10-19', exercicios: { [SUPINO]: { data: '2026-10-12', series: [{ tipo: 'WORKING', ordem: 1, carga: 65, repeticoes: 10, etapas: null, montagem }] } } },
+      recordes: { ate: '2026-10-19', exercicios: { [`${SUPINO}|a1|p5`]: melhores } },
     });
     await page.goto(SUPINO_DO_DIA);
-    await expect(page.getByRole('heading', { level: 1, name: 'Supino inclinado' })).toBeVisible();
-    const reps = (n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
-    const posicao = (nome: string) => folha(page).getByRole('radio', { name: nome, exact: true });
+    await expect(naSerie(page, 1).getByText(/^65.kg · Banco 4$/)).toBeVisible();
 
-    const abrirAlavanca = (agora: string) => folha(page).getByRole('button', { name: `Alavanca de resistência, ${agora}`, exact: true }).click();
-    const maisUma = folha(page).getByRole('button', { name: 'Aumentar 1 posição em Quantas posições ela tem' });
-
-    // Máquina sem alavanca configurada: a linha diz "Não informada" e a tela explica para quem é.
+    // Nada para configurar: nem a linha da alavanca, nem as posições.
     await abrirFolha(page, 1);
     await abrirAjustes(page);
-    await abrirAlavanca('Não informada');
-    await expect(folha(page).getByText('Só para máquina que tem essa alavanca')).toBeVisible();
-    await expect(folha(page).getByRole('radiogroup', { name: 'Posição nesta série' })).toHaveCount(0);
-    for (let i = 0; i < 5; i++) await maisUma.click();
-    await posicao('5').click();
-    await semRolagemHorizontal(page);
-    await capturar(page, `perfil-folha-${largura}`);
+    await expect(folha(page).getByRole('button', { name: 'Adicionar ajuste Encosto', exact: true })).toBeVisible();
+    await expect(folha(page).getByText(/lavanca|Perfil 5/)).toHaveCount(0);
+    await pronto(page);
     await context.setOffline(true);
-    await pronto(page);
-    await pronto(page);
-    await salvarAjustes(page);
-    await carga(page, 1).fill('65');
-    await reps(1).fill('10');
+    await folha(page).getByRole('button', { name: /^Usar 65.kg na série 1$/ }).click();
+    await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('10');
     await marcar(page, 1).click();
-
-    // Série 2: a última posição vem sugerida e é trocada sem mexer na série 1.
-    await abrirSerie(page, 2);
-    await expect(naSerie(page, 2).getByText(/^65.kg · Perfil 5$/)).toBeVisible();
-    await abrirFolha(page, 2);
-    await abrirAjustes(page);
-    await abrirAlavanca('Posição 5');
-    await expect(posicao('5')).toBeChecked();
-    await posicao('3').click();
-    await pronto(page);
-    await renomear(page, 'Inclinado A');
-    await pronto(page);
-    await salvarAjustes(page);
-    await expect(naSerie(page, 2).getByText('Perfil 3', { exact: true })).toBeVisible();
-    // "Salvar ajustes" não leva a carga do cartão: a série segue sem peso.
-    await expect(carga(page, 2)).toHaveValue('');
-    await carga(page, 2).fill('65');
-    await reps(2).fill('9');
-    await marcar(page, 2).click();
     await context.setOffline(false);
-    await expect.poll(() => [ultimoDaSerie(api.pedidos, 'w1'), ultimoDaSerie(api.pedidos, 'w2')].map((r) => [r?.carga, r?.repeticoes, r?.montagem?.perfil?.rotulo]))
-      .toEqual([[65, 10, '5'], [65, 9, '3']]);
+    // O Chromium emulado nem sempre avisa o NetInfo (que ouve `navigator.connection`) quando a rede volta.
+    await page.evaluate(() => (navigator as Navigator & { connection?: EventTarget }).connection?.dispatchEvent(new Event('change')));
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 65, repeticoes: 10, montagem: { aparelhoId: 'a1' } });
+    expect(ultimoDaSerie(api.pedidos, 'w1')!.montagem).not.toHaveProperty('perfil');
 
-    // Renomear a posição muda o que vem depois, não o registrado.
-    await abrirSerie(page, 3);
-    await abrirFolha(page, 3);
-    await abrirAjustes(page);
-    await abrirAlavanca('Posição 3');
-    await folha(page).getByRole('button', { name: /^Dar nome às posições/ }).click();
-    await campo(page, 'Nome da posição 5').fill('Alongado');
-    await pronto(page);
-    await posicao('Alongado').click();
-    await pronto(page);
-    await pronto(page);
-    await salvarAjustes(page);
-    await expect(naSerie(page, 3).getByText('Perfil Alongado', { exact: true })).toBeVisible();
-    expect(ultimoDaSerie(api.pedidos, 'w1')?.montagem?.perfil?.rotulo).toBe('5');
-    await capturar(page, `perfil-na-serie-${largura}`);
-    await semRolagemHorizontal(page);
-
-    // Histórico: recordes com o nome da posição e um gráfico por posição. O id é o que o app criou; a rota do painel
-    // guarda o objeto, então muda-se ele e recarrega.
-    const { aparelhoId, perfil } = ultimoDaSerie(api.pedidos, 'w1')!.montagem!;
-    Object.assign(api.f.painel!, { recordes: { ate: '2026-10-19', exercicios: { [`${SUPINO}|${aparelhoId}|${perfil!.id}`]: melhores } } });
-    await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'Supino inclinado' })).toBeVisible();
-    // A partir de 1920 o histórico já está aberto na coluna do apoio, sem botão.
-    if (largura < 1920) await page.getByRole('button', { name: 'Histórico de Supino inclinado' }).click();
-    await expect(page.getByText('Inclinado A · Perfil Alongado', { exact: true })).toBeVisible();
-    const posicoes = page.getByRole('radiogroup', { name: 'Posição da alavanca' });
-    await expect(posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 5' })).toBeChecked();
+    await page.getByRole('button', { name: 'Histórico de Supino inclinado' }).click();
+    await expect(page.getByText('Inclinado A · Perfil 5', { exact: true }).first()).toBeVisible();
+    const maquinas = page.getByRole('radiogroup', { name: 'Máquina' });
+    await expect(maquinas.getByRole('radio', { name: 'Inclinado A · Perfil 5' })).toBeChecked();
     await expect(page.getByText(/^Último: 65 kg/)).toBeVisible();
-    await posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 3' }).click();
+    await maquinas.getByRole('radio', { name: 'Inclinado A · Perfil 3' }).click();
     await expect(page.getByText(/^Último: 80 kg/)).toBeVisible();
-    await capturar(page, `perfil-historico-${largura}`);
+    await capturar(page, `alavanca-antiga-historico-${largura}`);
     await semRolagemHorizontal(page);
-    expect(api.naoTratadas).toEqual([]);
     expect(api.errosDaPagina).toEqual([]);
   });
 }
-
-test('perfil de resistência: avisa quando a posição difere da última vez', async ({ page }) => {
-  const api = await prepararAluno(page, { sessoes: plano(), eu: { retornoHabilitado: true } });
-  const montagem = { aparelhoId: 'a1', apelido: 'Inclinado A', ajustes: [], esquerdo: [], direito: [], perfil: { id: 'p5', rotulo: '5' } };
-  Object.assign(api.f.painel!, { anteriores: { ate: '2026-10-19', exercicios: { [SUPINO]: { data: '2026-10-12', series: [{ tipo: 'WORKING', ordem: 1, carga: 65, repeticoes: 10, etapas: null, montagem }] } } } });
-  await page.goto(SUPINO_DO_DIA);
-  await expect(naSerie(page, 1).getByText('Da última vez')).toBeVisible();
-  await expect(naSerie(page, 1).getByText(/^65.kg · Perfil 5$/)).toBeVisible();
-  await abrirFolha(page, 1);
-  await abrirAjustes(page);
-  await folha(page).getByRole('button', { name: 'Alavanca de resistência, Posição 5', exact: true }).click();
-  await folha(page).getByRole('button', { name: 'Aumentar 1 posição em Quantas posições ela tem' }).click();
-  await folha(page).getByRole('button', { name: /^Dar nome às posições/ }).click();
-  await campo(page, 'Nome da posição 2').fill('3');
-  await pronto(page);
-  await folha(page).getByRole('radio', { name: '3', exact: true }).click();
-  await pronto(page);
-  await pronto(page);
-  await salvarAjustes(page);
-  await expect(page.getByText('Posição diferente da última vez (era Perfil 5).')).toBeVisible();
-  await capturar(page, 'perfil-mudou-390');
-  expect(api.errosDaPagina).toEqual([]);
-});

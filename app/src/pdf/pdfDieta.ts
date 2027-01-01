@@ -93,10 +93,10 @@ export function nomeDoSuplemento(s: Pick<Suplemento, 'nome' | 'link'>): string {
   return url ? `<a href="${esc(url)}">${nome}</a>` : nome;
 }
 
-/** A dose como na tela do aluno (`doseNaTela`, 01/12): a principal e, numa linha suave embaixo, o parêntese do fim; vazia, "—". */
+/** A dose como na tela do aluno (`doseNaTela`, 01/12): a principal e, numa linha embaixo, o parêntese do fim; vazia, "—". */
 export function celulaDaDose(dose: string): string {
   const { principal, detalhe } = doseNaTela(dose);
-  return `${esc(principal) || '—'}${detalhe ? `<br><span class="suave">${esc(detalhe)}</span>` : ''}`;
+  return `${esc(principal) || '—'}${detalhe ? `<br>${esc(detalhe)}` : ''}`;
 }
 
 /** Cor da faixa de cada opção (A usa a cor da marca). */
@@ -111,7 +111,7 @@ function linhaItem(i: ItemDieta, cor: string, v: ValoresVisiveis): string {
   const valores = v.macros ? ` <span class="macros">| ${esc(textoTotaisPdf(somar([i]), v))}</span>` : '';
   // Substitutos (D3): linhas recuadas, só nome e quantidade (não somam e não têm valores a esconder).
   const subs = (i.substitutos ?? []).map((s) => `<div class="sub">ou ${esc(textoDoSubstituto(s))}</div>`).join('');
-  return `<div class="item">• ${esc(i.nome)} <strong style="color:${cor}">${esc(qtd)}</strong>${valores}${obs ? `<div class="obs">${escLinhas(obs)}</div>` : ''}${subs}</div>`;
+  return `<div class="item">• ${esc(i.nome)} <strong style="color:${cor}">${esc(qtd)}</strong>${valores}${obs ? `<div class="recado">${escLinhas(obs)}</div>` : ''}${subs}</div>`;
 }
 
 function secaoDaLista(lista: NonNullable<DadosPdfDieta['lista']>, versao: number | null, cor: string, comVariacoes: boolean): string {
@@ -154,8 +154,8 @@ const CSS_DIETA = `
 .doc .opcao > .cab { color: #fff; font-weight: 800; font-size: 9pt; padding: 3pt 8pt 3pt 18pt; margin: 6pt 0 4pt; letter-spacing: .5px; }
 .doc .item { margin: 2pt 0; }
 .doc .item .macros { color: ${CINZA_DO_TEXTO_FRACO}; font-size: 9pt; }
-.doc .item .obs { color: ${CINZA_DO_TEXTO_FRACO}; font-size: 9pt; margin: 0 0 0 9pt; }
-.doc .item .sub { font-size: 9pt; margin: 0 0 0 18pt; }
+.doc .item .recado { margin: 2pt 0 2pt 9pt; }
+.doc .item .sub { margin: 0 0 0 18pt; }
 .doc .total { font-size: 9pt; font-weight: 700; margin: 3pt 0 2pt; }
 .doc .escolha { font-size: 9pt; font-weight: 700; margin: 4pt 0 0; }
 .doc .preparo { margin: 6pt 0 2pt; padding: 5pt 8pt; border-left: 3px solid #bbb; background: #f7f7f7; break-inside: avoid; page-break-inside: avoid; }
@@ -242,7 +242,7 @@ ${v.fibra ? `<tr><td>Fibra</td><td>${esc(fibra(t))}</td></tr>` : ''}</tbody></ta
       const preparo = modoDePreparoParaMostrar(r.modoDePreparo);
       return `<div class="refeicao">
 <div class="cab">Sugestão — Refeição ${ri + 1} — ${esc(r.nome.toUpperCase())}${r.horario ? ` (${esc(r.horario)})` : ''}</div>
-${r.observacao ? `<div class="suave">${escLinhas(r.observacao)}</div>` : ''}${escolha ? `<div class="escolha">${esc(escolha)}</div>` : ''}${opcoes}${
+${r.observacao ? `<div class="recado">${escLinhas(r.observacao)}</div>` : ''}${escolha ? `<div class="escolha">${esc(escolha)}</div>` : ''}${opcoes}${
         preparo ? `<div class="preparo"><strong>Modo de preparo</strong>${escLinhas(preparo)}</div>` : ''
       }</div>`;
     })
@@ -275,7 +275,7 @@ ${tabelaDoTotal(totalDoDia(c.refeicoes))}
             .map((o) => `<div class="orient">${o.titulo ? `<strong>${esc(o.titulo)}:</strong> ` : ''}${htmlFormatadoNoPdf(o.texto)}</div>`)
             .join('')}</div>`]
         : []),
-      ...(c.observacoes ? [`<div class="bloco"><strong>Observações e Diretrizes do Protocolo:</strong><div class="suave">${htmlFormatadoNoPdf(c.observacoes)}</div></div>`] : []),
+      ...(c.observacoes ? [`<div class="bloco"><strong>Observações e Diretrizes do Protocolo:</strong><div class="recado">${htmlFormatadoNoPdf(c.observacoes)}</div></div>`] : []),
     ].join('\n'),
     SUPLEMENTOS: suplementos.length
       ? `<div class="bloco">${sec('Sugestão de suplementação')}<table class="dark"><thead><tr><th>Suplemento</th><th>Dose</th><th>Horário</th><th>Obs</th></tr></thead><tbody>${suplementos
@@ -286,7 +286,7 @@ ${tabelaDoTotal(totalDoDia(c.refeicoes))}
       ? `<div class="bloco">${sec('Medicação e ergogênicos')}<table class="dark"><thead><tr><th>Item</th><th>Dose</th><th>Horário</th><th>Obs</th>${comPrescricao ? '<th>Prescrição</th>' : ''}</tr></thead><tbody>${ergogenicos
           .map(
             (e) =>
-              `<tr><td>${esc(e.nome) || '—'}${e.principioAtivo ? `<br><span class="suave">${esc(e.principioAtivo)}</span>` : ''}</td><td>${celulaDaDose(e.dose)}</td><td>${esc(e.horario) || '—'}</td><td>${esc(e.observacao) || '—'}</td>${comPrescricao ? `<td>${esc(e.prescricao) || '—'}</td>` : ''}</tr>`,
+              `<tr><td>${esc(e.nome) || '—'}${e.principioAtivo ? `<br>${esc(e.principioAtivo)}` : ''}</td><td>${celulaDaDose(e.dose)}</td><td>${esc(e.horario) || '—'}</td><td>${esc(e.observacao) || '—'}</td>${comPrescricao ? `<td>${esc(e.prescricao) || '—'}</td>` : ''}</tr>`,
           )
           .join('')}</tbody></table></div>`
       : '',

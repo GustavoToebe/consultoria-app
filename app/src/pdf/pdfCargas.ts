@@ -1,4 +1,5 @@
 import type { Marca } from '../api/tipos';
+import { montagensDoAparelho, partesDosLados } from '../dominio/aparelho';
 import { dataParaTela } from '../dominio/formatos';
 import { textoDoVolume, totalDeRegistros, type DivisaoRelatorio, type LinhaCarga } from '../dominio/relatorio';
 import { textoDaCarga, type UnidadeDeCarga } from '../dominio/unidadeDeCarga';
@@ -44,11 +45,13 @@ export function textoReps(l: LinhaCarga): string {
   return `${l.repeticoes} reps`;
 }
 
-/** Última coluna: o volume do exercício no dia e, embaixo, as observações do aluno; "—" sem nenhum dos dois. */
+/** Última coluna: o volume do exercício no dia e, embaixo, o aparelho (com o peso por ponto) e as observações do aluno; "—" sem nada. */
 function celulaDeDetalhe(l: LinhaCarga, unidade: UnidadeDeCarga): string {
   const volume = textoDoVolume(l.volume, unidade);
+  const aparelhos = l.montadas ? montagensDoAparelho(l.montadas, unidade) : null;
   const partes = [
     volume ? `<span class="suave">${esc(volume)}</span>` : '',
+    aparelhos ? `<span class="suave">Aparelho: ${partesDosLados(aparelhos).map((p) => (p.destaque ? `<strong>${esc(p.texto)}</strong>` : esc(p.texto))).join('')}</span>` : '',
     l.observacoes.length ? `<span class="obs">${l.observacoes.map(esc).join(' · ')}</span>` : '',
   ].filter(Boolean);
   return partes.length ? partes.join('<br>') : '—';

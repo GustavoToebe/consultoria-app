@@ -64,12 +64,12 @@ export function CartaoDivisaoLeitura({ sessao }: { sessao: Sessao }) {
     <View style={[estilos.leitura, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
       <View style={estilos.textos}>
         <Texto numerico style={estilos.nome}>{nomeComDia(sessao)}</Texto>
-        <Texto numerico variante="suave">
+        <Texto numerico>
           {[sessao.exercicios.length ? contagem(sessao.exercicios.length, 'exercício', 'exercícios') : rotuloDoTipo(sessao), sessao.cardio].filter(Boolean).join(' · ')}
         </Texto>
       </View>
       {sessao.exercicios.map((e) => (
-        <Texto key={e.uid} numerico variante="suave">
+        <Texto key={e.uid} numerico>
           {e.nome} · {quantasSeries(e.series.length, contaEmBlocos(e))}
         </Texto>
       ))}

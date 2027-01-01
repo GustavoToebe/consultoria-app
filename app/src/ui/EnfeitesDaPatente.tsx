@@ -1,10 +1,12 @@
+import { Image, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { chamas, CHAMA, COROA, CRISTAIS, estrela, ESTRELAS_DO_OURO, FOLHA, LOURO, metadeDoCristal, ORIGEM_DA_ASA, penas, PONTOS_DO_ANEL, RAIO_DO_ANEL } from '../dominio/desenhoDaPatente';
 import { ENFEITES_DA_PATENTE, type CodigoDaPatente, type FaceDaPatente } from '../dominio/comemoracaoDaPatente';
+import type { EstiloDoElo } from '../api/gamificacaoTipos';
 import { useTema } from '../tema/TemaProvider';
 import { CLARO_DA_PATENTE, FOGO_DA_LENDA, LUZ_DA_PATENTE, PEDRA_DA_PATENTE, PRETO_DA_SOMBRA } from '../tema/tokens';
-import { DesenhoDaPatente, useIdDaTinta } from './Patente';
+import { DesenhoDaPatente, useArteDoElo, useIdDaTinta } from './Patente';
 
 /**
  * Os enfeites de cada patente (23/12; a tabela está em `dominio/comemoracaoDaPatente` e a geometria em
@@ -110,10 +112,12 @@ export function DesenhoComEnfeites({ patente, tons }: { patente: FaceDaPatente; 
 /** O quadro que cabe tudo: as asas sobem mais do que o resto. `alto`: do topo ao centro do símbolo. */
 export const quadroDaPatente = (codigo: CodigoDaPatente) => (ENFEITES_DA_PATENTE[codigo].penas ? { lado: 266, alto: 153 } : { lado: 210, alto: 112 });
 
-/** A patente enfeitada, na lista de "Como funciona". Decorativa: o nome está escrito ao lado. */
-export function PatenteComEnfeites({ patente, tamanho }: { patente: FaceDaPatente; tamanho: number }) {
+/** A patente enfeitada, na lista de "Como funciona", no `estilo` do dono. Decorativa: o nome está escrito ao lado. */
+export function PatenteComEnfeites({ patente, estilo, tamanho }: { patente: FaceDaPatente; estilo?: EstiloDoElo; tamanho: number }) {
   const { modo } = useTema();
+  const { arte, aoFalhar } = useArteDoElo(estilo, patente);
   const { lado, alto } = quadroDaPatente(patente.codigo);
+  if (arte) return <View aria-hidden><Image source={arte} onError={aoFalhar} accessible={false} style={{ width: tamanho, height: tamanho }} /></View>;
   return (
     <Svg width={tamanho} height={tamanho} viewBox={`${-lado / 2} ${-alto} ${lado} ${lado}`} aria-hidden>
       <DesenhoComEnfeites patente={patente} tons={tonsDaPatente(patente.codigo, modo)} />

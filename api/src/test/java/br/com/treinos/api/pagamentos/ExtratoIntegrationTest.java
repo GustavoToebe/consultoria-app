@@ -236,6 +236,96 @@ class ExtratoIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
+    @Test
+    void usoPorCategoriaBateComOExtratoDoMesmoPeriodo() throws Exception {
+        String banco = conta("Banco fictício", 0);
+        LocalDate antes = hoje.withDayOfMonth(1).minusDays(1);
+        // Antes de qualquer leitura das categorias: o uso já acha as prontas das cobranças.
+        String mensalidade = cobranca("Maria Fictícia");
+        baixar(mensalidade, banco);
+        jdbc.update("update cobranca_aluno set valor_liquido_centavos = 9000 where id = ?::uuid", mensalidade);
+        String avulsa = cobranca("Joana Fictícia");
+        baixar(avulsa, banco);
+        jdbc.update("update cobranca_aluno set tipo = 'AVULSA', contratacao_id = null, competencia = null, "
+                + "descricao = 'Avulsa fictícia' where id = ?::uuid", avulsa);
+        JsonNode primeiro = api.get("/financeiro/categorias/uso", admin, 200);
+        assertThat(primeiro.get("de").asString()).isEqualTo(hoje.withDayOfMonth(1).toString());
+        assertThat(primeiro.get("ate").asString()).isEqualTo(hoje.toString());
+        assertThat(uso(admin, categoria("Consultoria"))).isEqualTo("1/10000");
+        assertThat(uso(admin, categoria("Avulsos"))).isEqualTo("1/10000");
+        assertThat(uso(admin, categoria("Taxas"))).isEqualTo("1/1000");
+
+        String marketing = categoria("Marketing");
+        lancar("Anúncio fictício", "SAIDA", 700, banco, "Marketing");
+        lancar("Anúncio sem conta", "SAIDA", 50, null, "Marketing");
+        Map<String, Object> velho = corpo("Mês passado", "SAIDA", 9_999, antes);
+        velho.put("categoriaId", marketing);
+        api.post("/financeiro/lancamentos", admin, velho, 200);
+        Map<String, Object> soAntes = corpo("Só no mês passado", "SAIDA", 40, antes);
+        soAntes.put("categoriaId", categoria("Equipe"));
+        api.post("/financeiro/lancamentos", admin, soAntes, 200);
+        Map<String, Object> aPagar = avulsa("A pagar fictícia", 900, hoje.plusDays(2));
+        aPagar.put("categoriaId", categoria("Ferramentas"));
+        api.post("/financeiro/lancamentos", admin, aPagar, 200);
+        lancar("Retirada do mês", "SAIDA", 500, banco, "Retirada");
+
+        String criada = api.post("/financeiro/categorias", admin, Map.of("nome", "Café fictício", "grupo", "DESPESA"), 200)
+                .get("id").asString();
+        lancar("Pó fictício", "SAIDA", 30, banco, "Café fictício");
+        String caminho = "/financeiro/categorias/" + criada;
+        assertThat(api.put(caminho, admin, Map.of("nome", " marketing ", "grupo", "DESPESA", "versao", 0), 409)
+                .get("codigo").asString()).isEqualTo("CATEGORIA_REPETIDA");
+        api.put(caminho, admin, Map.of("nome", "Copa fictícia", "grupo", "DESPESA", "versao", 0), 200);
+        api.post(caminho + "/arquivar", admin, Map.of(), 200);
+        assertThat(api.post("/financeiro/categorias", admin, Map.of("nome", "copa ficticia", "grupo", "DESPESA"), 409)
+                .get("codigo").asString()).isEqualTo("CATEGORIA_REPETIDA");
+
+        assertThat(uso(admin, marketing)).isEqualTo("2/750");
+        assertThat(uso(admin, criada)).isEqualTo("1/30");
+        // Usada só antes: vem zerada. Nunca realizada (nada, ou só a pagar): não vem.
+        assertThat(uso(admin, categoria("Equipe"))).isEqualTo("0/0");
+        assertThat(uso(admin, categoria("Aluguel"))).isNull();
+        assertThat(uso(admin, categoria("Ferramentas"))).isNull();
+        // Cada linha é igual ao extrato filtrado por aquela categoria no período devolvido.
+        for (JsonNode c : api.get("/financeiro/categorias", admin, 200)) {
+            String id = c.get("id").asString();
+            JsonNode extrato = api.get("/financeiro/extrato?categoria=" + id + "&de=" + primeiro.get("de").asString()
+                    + "&ate=" + primeiro.get("ate").asString(), admin, 200);
+            assertThat(uso(admin, id) == null ? "0/0" : uso(admin, id)).as(c.get("nome").asString())
+                    .isEqualTo(extrato.get("total").asLong() + "/"
+                            + (extrato.get("entrouCentavos").asLong() + extrato.get("saiuCentavos").asLong()));
+        }
+        // Arquivar e desfazer não mexe no uso.
+        api.post(caminho + "/desarquivar", admin, Map.of(), 200);
+        assertThat(uso(admin, criada)).isEqualTo("1/30");
+
+        JsonNode outro = api.novoTreinador();
+        assertThat(api.get("/financeiro/categorias/uso", outro, 200).get("categorias")).isEmpty();
+        api.put(caminho, outro, Map.of("nome", "x", "grupo", "DESPESA", "versao", 0), 404);
+        api.post(caminho + "/arquivar", outro, Map.of(), 404);
+        api.post(caminho + "/desarquivar", outro, Map.of(), 404);
+
+        JsonNode leitor = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        assertThat(uso(leitor, marketing)).isEqualTo("2/750");
+        api.post("/financeiro/categorias", leitor, Map.of("nome", "x", "grupo", "DESPESA"), 403);
+        api.put(caminho, leitor, Map.of("nome", "x", "grupo", "DESPESA", "versao", 0), 403);
+        api.post(caminho + "/arquivar", leitor, Map.of(), 403);
+        api.post(caminho + "/desarquivar", leitor, Map.of(), 403);
+        api.get("/financeiro/categorias/uso", membro(Set.of("ALUNO_LER"), false), 403);
+        api.get("/financeiro/categorias/uso",
+                membro(Set.of("FINANCEIRO_LER", "FINANCEIRO_ALTERAR", "ALUNO_LER"), true), 403);
+    }
+
+    /** "quantidade/centavos" da categoria no uso; nulo quando ela não vem. */
+    private String uso(JsonNode quem, String categoria) throws Exception {
+        for (JsonNode u : api.get("/financeiro/categorias/uso", quem, 200).get("categorias")) {
+            if (u.get("categoriaId").asString().equals(categoria)) {
+                return u.get("quantidade").asLong() + "/" + u.get("valorCentavos").asLong();
+            }
+        }
+        return null;
+    }
+
     /** O pedido da entrega 2: medir o extrato com 5 mil movimentações. O tempo sai no relatório do teste. */
     @Test
     void cincoMilMovimentacoes() throws Exception {

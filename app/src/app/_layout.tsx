@@ -29,13 +29,14 @@ import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
 import { trocarIconeDaAba } from '../abertura/festas';
 import { useTelaEsperando } from '../roteador/areas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
+import { repassarRedeAoNetInfo } from '../ui/redeNaWeb';
 import { useFestaAgora } from '../ui/EnfeitesDaFesta';
 import { carregarFamilia } from '../tema/fontesDaMarca';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
 import { AvisoProvider } from '../ui/Aviso';
 import { ComFaixaDeAtualizacao } from '../ui/FaixaDeAtualizacao';
 import { capturaDoGatilho } from '../ui/focoDaFolha';
-import { acompanharPonteiro } from '../ui/focoPeloPonteiro';
+import '../ui/focoDoTeclado';
 import { FAMILIAS } from '../ui/MarcaTitulo';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -43,7 +44,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // O index.html do export sai em inglês; leitor de tela e tradutor do navegador precisam saber que é português.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.documentElement.lang = 'pt-BR';
-  acompanharPonteiro(document);
+  repassarRedeAoNetInfo(window);
 }
 
 // Abertura animada só na abertura a frio (abrir o app, carregar a página): voltar do segundo plano ou navegar entre telas

@@ -7,6 +7,7 @@ import {
   AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, diasDosAniversariosDaAgenda, type FonteDaAgendaDoInicio, itensDaAgendaDoInicio,
   ocultasDoInicio, periodoDaAgendaDoInicio, periodoDoMesNaGrade,
 } from '../../dominio/agendaDoInicio';
+import { copiaDoInicio } from '../../offline/copiaDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
 
 type Situacao = 'fora' | 'carregando' | 'falhou' | 'pronta';
@@ -40,7 +41,9 @@ export interface OpcoesDaAgendaDoInicio {
  */
 export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   const { de, ate } = periodoDaAgendaDoInicio(o.hoje);
-  const opcoes = { aoVoltar: o.aoVoltar };
+  // O mês folheado fica sem cópia: leria a do mês de hoje.
+  const semCopia = { aoVoltar: o.aoVoltar };
+  const opcoes = { ...semCopia, copia: copiaDoInicio() };
 
   const agendas = useCarregar(o.ligada ? 'inicio:agenda:agendas' : null, () => listarAgendasPessoais(), opcoes);
   const pessoais: AgendaPessoal[] | null = agendas.erro ? null : agendas.dados ?? null;
@@ -67,9 +70,9 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   const [mes, irParaMes] = useState(() => o.hoje.slice(0, 7));
   const folheado = mes === o.hoje.slice(0, 7) ? null : periodoDoMesNaGrade(mes);
   const chaveCM = folheado && verCompromissos ? `inicio:agenda:c:${folheado.de}:${folheado.ate}:${responsavel ?? ''}` : null;
-  const compromissosDoMes = useCarregar(chaveCM, () => listarCompromissos({ ...(folheado ?? { de, ate }), responsavel }), opcoes);
+  const compromissosDoMes = useCarregar(chaveCM, () => listarCompromissos({ ...(folheado ?? { de, ate }), responsavel }), semCopia);
   const chaveEM = folheado && verEventos ? `inicio:agenda:e:${folheado.de}:${folheado.ate}:${idsDasAgendas}` : null;
-  const eventosDoMes = useCarregar(chaveEM, () => listarEventos({ ...(folheado ?? { de, ate }), agendas: escolha?.ids ?? [] }), opcoes);
+  const eventosDoMes = useCarregar(chaveEM, () => listarEventos({ ...(folheado ?? { de, ate }), agendas: escolha?.ids ?? [] }), semCopia);
   const sitCM = situacaoDe(chaveCM, compromissosDoMes);
   const sitEM = situacaoDe(chaveEM, eventosDoMes);
 

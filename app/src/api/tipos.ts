@@ -721,17 +721,33 @@ export interface Exercicio {
   imagens: string[];
   /** Quando a imagem ou GIF próprio foi enviado; nulo = não tem. Os bytes só pela rota autenticada. */
   imagemPropriaEm: string | null;
+  /** Vídeo que a equipe enviou; o endereço só pela rota `/video/link`, no toque. */
+  videoProprio?: VideoProprio | null;
   /** Só em `CARDIO` (docs/planos/cardio-e-hiit.md); opcional até a API (passo P1) devolver. */
   tipoDeCardio?: TipoDeCardio | null;
   /** Só em `CARDIO`; vazio fora dele. Exercício antigo vem com as duas. */
   medidasDeCardio?: MedidaDeCardio[];
 }
 
-/** O que o aluno pode mostrar de um exercício do plano dele (só entram os que têm alguma imagem). */
+/** Vídeo próprio do exercício. `videoId` muda a cada envio: é a chave da cópia no aparelho. */
+export interface VideoProprio {
+  videoId: string;
+  /** Bytes. */
+  tamanho: number;
+  duracaoSegundos: number;
+  enviadoEm: string;
+}
+
+/** Quanto os vídeos da consultoria ocupam. `habilitado` falso = envio desligado no servidor. */
+export interface UsoDosVideos { usadoBytes: number; limiteBytes: number; habilitado: boolean }
+
+/** O que o aluno pode mostrar de um exercício do plano dele (só entram os que têm imagem ou vídeo próprio). */
 export interface DemonstracaoDoAluno {
   exercicioId: string;
   imagens: string[];
   imagemPropriaEm: string | null;
+  /** Ausente na lista guardada no aparelho antes de existir. */
+  videoProprio?: VideoProprio | null;
 }
 
 export interface ExercicioRequest {
@@ -1137,6 +1153,21 @@ export interface Serie {
   tecnica?: Tecnica | null;
   cardio?: Cardio | null;
   alvoExtra?: string | null;
+  /** Perfil de resistência só desta série: vale no lugar do do exercício. Ausente = segue o exercício. */
+  perfilDeResistencia?: PerfilPrescrito | null;
+}
+
+/** Um ponto da divisão do peso; `percentual` nulo = ainda não digitado. */
+export interface PontoDaDivisao {
+  nome: string;
+  percentual?: number | null;
+}
+
+/** O que o treinador pede de perfil de resistência (`dominio/perfilDeResistencia`). Campo ausente = não pedido. */
+export interface PerfilPrescrito {
+  divisao?: PontoDaDivisao[] | null;
+  /** Recado para o aluno (até 120). */
+  recado?: string | null;
 }
 
 export type TipoDeTecnica =
@@ -1252,6 +1283,8 @@ export interface ExercicioPlano {
   equipamento?: string | null;
   /** Até 3 trocas que o aluno pode fazer só naquele dia (`dominio/exercicioDoDia`); ausente = sem alternativa. */
   alternativas?: AlternativaDeExercicio[];
+  /** Perfil de resistência de todas as séries; a série pode ter o próprio. */
+  perfilDeResistencia?: PerfilPrescrito | null;
 }
 
 export interface Sessao {
@@ -1446,6 +1479,8 @@ export interface PastaResumo {
    * o app novo lê `atualizacoes`. Sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
    */
   questionarioId?: string | null;
+  /** O aluno já enviou alguma atualização desta pasta (quem lê só a pasta não lê as atualizações). */
+  atualizacaoRespondida?: boolean;
   /** Menor data de liberação entre os planos agendados da pasta (bloco E); nulo = nenhum agendado ou resposta sem o cálculo. */
   liberarEm?: string | null;
   /** As atualizações vivas da pasta (V152); toda pasta nasce com a lista padrão da consultoria. */
@@ -1538,6 +1573,11 @@ export interface PesoSugeridoDaPasta {
   data: string | null;
 }
 
+/** `POST /planos-{tipo}/{id}/mover`. `origemVazia`: a pasta de onde o plano saiu ficou sem plano nenhum. */
+export interface MoverPlanoResposta {
+  plano: PlanoResumo;
+  origemVazia: boolean;
+}
 export interface PlanoResumo {
   id: string;
   alunoId: string;
@@ -1687,7 +1727,7 @@ export interface SerieFeita {
   cargaExtra?: CargaExtra | null;
   /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho ou sem `ALUNO_SENSIVEL_LER`. */
   montagem?: MontagemDoAparelho | null;
-  /** Posição da alavanca de resistência, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
+  /** O grupo de comparação: a máquina e, em registro antigo, a posição da alavanca, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -1762,7 +1802,7 @@ export interface UltimaCarga {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
-  /** Posição da alavanca de resistência naquele registro; nulo/ausente = sem informação. */
+  /** Máquina e, em registro antigo, posição da alavanca naquele registro; nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -2443,7 +2483,7 @@ export interface MobilidadeAtual {
 
 /**
  * `GET /aluno/dieta`: a dieta vigente (nula = sem dieta publicada) e a pasta dela, como na mobilidade. `pastaAtual` falso =
- * dieta de um plano anterior (a pasta atual do aluno ainda não tem dieta publicada): a tela Dieta avisa.
+ * dieta de outra pasta que não a atual; a tela Dieta só avisa com essa pasta concluída (`dietaDoPlanoAnterior`).
  */
 export interface DietaAtual {
   dieta: VersaoDetalhe<ConteudoDieta> | null;
@@ -3248,4 +3288,12 @@ export interface AcessoDoAluno {
   /** Só com o Financeiro ligado e `FINANCEIRO_LER`; `renovaEm` é o fim do ciclo (exclusivo). */
   contrato: { plano: string | null; modo: string; renovaEm: string | null; recorrente: boolean } | null;
   financeiroVisivel: boolean;
+}
+
+/** `GET /financeiro/categorias/uso`: o realizado no mês corrente, igual ao Extrato filtrado pela categoria entre `de` e `ate`. */
+export interface UsoDasCategorias {
+  de: string;
+  ate: string;
+  /** Só as que já tiveram movimento; zerada = nada neste mês. */
+  categorias: { categoriaId: string; quantidade: number; valorCentavos: number }[];
 }

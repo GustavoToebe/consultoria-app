@@ -44,7 +44,8 @@ const PRAZOS_DA_SAIDA: PrazosDaSaida = PrazosDaSaida {
 };
 /// Curto: as respostas "nada pendente" das janelas envelhecem enquanto se espera.
 const PRAZO_RENOVACAO: Duration = Duration::from_secs(5);
-/// Quanto a janela de início espera pela busca; o download, uma vez começado, só a pessoa interrompe ("Abrir agora").
+/// O máximo que a janela de início espera pela busca (a principal carregada encerra a espera antes); o download, uma vez
+/// começado, só a pessoa interrompe ("Abrir agora").
 const PRAZO_DA_BUSCA_NO_INICIO: Duration = Duration::from_secs(6);
 const INTERVALO_VERIFICACAO: Duration = Duration::from_secs(6 * 60 * 60);
 /// Faltou rede na busca ou no download.
@@ -194,6 +195,8 @@ struct Interno {
     padroes_aplicados: bool,
     /// A primeira busca deste início terminou.
     procurou: bool,
+    /// A principal já carregou e está esperando: busca que não voltou segue por trás.
+    principal_carregada: bool,
     /// Fica no retrato até o usuário dispensar ou tentar de novo, mesmo com a verificação seguinte dando certo.
     nao_concluida: bool,
     pacote: Option<Arc<Pacote>>,
@@ -221,7 +224,7 @@ impl Interno {
             Fase::Pronta => PassoDoInicio::Instalar,
             Fase::Baixando => PassoDoInicio::Esperar,
             Fase::Erro => PassoDoInicio::Abrir,
-            _ if self.procurou || esgotou => PassoDoInicio::Abrir,
+            _ if self.procurou || self.principal_carregada || esgotou => PassoDoInicio::Abrir,
             _ => PassoDoInicio::Esperar,
         }
     }
@@ -673,6 +676,17 @@ pub(crate) async fn preparar_abertura(app: &AppHandle) -> bool {
     true
 }
 
+/// A principal pediu conta ou dado: carregou.
+pub(crate) fn principal_carregada(app: &AppHandle) {
+    let ja = app
+        .state::<EstadoAtualizacao>()
+        .travar()
+        .principal_carregada;
+    if !ja {
+        mudar(app, |i| i.principal_carregada = true);
+    }
+}
+
 /// "Abrir agora". Com a instalação em curso já não vale.
 pub(crate) fn abrir_ja(app: &AppHandle) {
     mudar(app, |i| {
@@ -688,12 +702,16 @@ pub(crate) fn instalando(app: &AppHandle) -> bool {
 
 // ---- Instalação ----
 
-/// Janelas que precisam responder. A da verificação humana e a de início não têm edição e nunca responderiam.
+/// Janelas que precisam responder. A da verificação humana e a de início não têm edição e nunca responderiam; a principal
+/// também não, antes da decisão do início: ainda está carregando, sem conta aberta.
 fn janelas_abertas(app: &AppHandle) -> Vec<(String, String)> {
+    let decidido = crate::inicio::decidido(app);
     app.webview_windows()
         .into_iter()
         .filter(|(label, _)| {
-            label != LABEL_JANELA_INICIO && !label.starts_with(PREFIXO_LABEL_VERIFICACAO)
+            label != LABEL_JANELA_INICIO
+                && (decidido || label != LABEL_JANELA_PRINCIPAL)
+                && !label.starts_with(PREFIXO_LABEL_VERIFICACAO)
         })
         .map(|(label, janela)| {
             let titulo = janela.title().unwrap_or_else(|_| label.clone());
@@ -1387,6 +1405,23 @@ mod tests {
         assert_eq!(em(Fase::Pronta, nova), (Instalar, Instalar));
         for fase in [Fase::Baixando, Fase::Pronta] {
             assert_eq!(em(fase, |i| i.retrato.abrindo = true), (Abrir, Abrir));
+        }
+    }
+
+    #[test]
+    fn principal_carregada_nao_espera_a_busca_mas_espera_o_download() {
+        let mut interno = Interno {
+            principal_carregada: true,
+            ..Interno::default()
+        };
+        for (fase, passo) in [
+            (Fase::Ociosa, PassoDoInicio::Abrir),
+            (Fase::Verificando, PassoDoInicio::Abrir),
+            (Fase::Baixando, PassoDoInicio::Esperar),
+            (Fase::Pronta, PassoDoInicio::Instalar),
+        ] {
+            interno.retrato.fase = fase;
+            assert_eq!(interno.passo_do_inicio(false), passo, "{fase:?}");
         }
     }
 

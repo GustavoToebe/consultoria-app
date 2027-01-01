@@ -170,13 +170,10 @@ mod nativa {
             let meio = posicao as f32 + 0.5;
             (raio - meio).max(meio - (lado as f32 - raio)).max(0.0)
         };
-        for (indice, ponto) in pontos.chunks_exact_mut(4).enumerate() {
-            let (x, y) = (
-                indice as u32 % tamanho.width,
-                indice as u32 / tamanho.width,
-            );
-            let cobertura =
-                (raio + 0.5 - fora(x, tamanho.width).hypot(fora(y, tamanho.height))).clamp(0.0, 1.0);
+        for (indice, ponto) in pontos.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (x, y) = (indice as u32 % tamanho.width, indice as u32 / tamanho.width);
+            let cobertura = (raio + 0.5 - fora(x, tamanho.width).hypot(fora(y, tamanho.height)))
+                .clamp(0.0, 1.0);
             if cobertura < 1.0 {
                 for cor in ponto {
                     *cor = (f32::from(*cor) * cobertura).round() as u8;
@@ -202,11 +199,15 @@ mod nativa {
             image::imageops::FilterType::Triangle,
         )
         .into_raw();
-        for ponto in pontos.chunks_exact_mut(4) {
+        for ponto in pontos.as_chunks_mut::<4>().0 {
             ponto.swap(0, 2);
             ponto[3] = 0xFF;
         }
-        arredondar(&mut pontos, tamanho, 8.0 * tamanho.width as f32 / LARGURA as f32);
+        arredondar(
+            &mut pontos,
+            tamanho,
+            8.0 * tamanho.width as f32 / LARGURA as f32,
+        );
         Some(pontos)
     }
 
@@ -219,7 +220,8 @@ mod nativa {
         let tamanho = tamanho_na_escala(dpi);
         let pontos = pontos_da_capa(tamanho)?;
         let (largura, altura) = (tamanho.width as i32, tamanho.height as i32);
-        let posicao = PhysicalPosition::new((tela_largura - largura) / 2, (tela_altura - altura) / 2);
+        let posicao =
+            PhysicalPosition::new((tela_largura - largura) / 2, (tela_altura - altura) / 2);
 
         let classe: Vec<u16> = "STATIC\0".encode_utf16().collect();
         // Em camadas, por cima, fora da barra de tarefas e sem tomar o foco. Janela "de ferramenta" também não conta como
@@ -326,7 +328,12 @@ mod nativa {
             assert_eq!(&pontos[pontos.len() - 4..], &[0, 0, 0, 0]);
             let pe = (424 * 375 + 187) * 4;
             assert_eq!(&pontos[pe..pe + 4], &[0x0A, 0x0A, 0x0A, 0xFF]);
-            assert!(pontos.chunks_exact(4).any(|p| p == [0x2A, 0x1D, 0xE1, 0xFF]));
+            assert!(
+                pontos
+                    .as_chunks::<4>()
+                    .0
+                    .contains(&[0x2A, 0x1D, 0xE1, 0xFF])
+            );
         }
     }
 }

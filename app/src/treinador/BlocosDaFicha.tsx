@@ -6,7 +6,7 @@ import type { BlocoDaFicha } from '../dominio/fichaDoAluno';
 import { espaco, LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
 import { useFaixaMedidaDaTela } from '../ui/Tela';
 import { CartaoLesoes, useLesoes } from './CartaoLesoes';
-import { marcaDaPecaMovel, useColunasEquilibradas } from './useColunasEquilibradas';
+import { MARCA_DO_QUE_FICA_EMBAIXO, marcaDaPecaMovel, marcaDeAssentando, useColunasEquilibradas } from './useColunasEquilibradas';
 
 /**
  * Uma coluna da aba: as seções dos Dados que a abrem (postas pelo `DadosDoAluno`) e os blocos que vêm depois; `teto`, a largura
@@ -36,12 +36,14 @@ const VAO = espaco(3);
  * Desde 30/12, "Objetivo e observações" e "Prazo de acesso" vão para a coluna que deixa todas terminarem mais perto, medida
  * uma vez com os dados na tela (`useColunasEquilibradas`).
  */
-export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
+export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco, aoAssentar }: {
   alunoId: string; blocos: readonly BlocoDaFicha[];
   /** A ficha está editando os Dados: as seções saem das colunas (o formulário fica em cima). */
   editando: boolean;
   /** Largura medida da aba: decide entre duas e três colunas. */
   largura: number;
+  /** As colunas pararam de se rearrumar (`useColunasEquilibradas`). */
+  aoAssentar?: (assentado: boolean) => void;
   /**
    * `colunas` só chega ao `dadosDoAluno`, em duas ou três colunas; `esticar`, ao último bloco de cada coluna (o cartão cresce
    * até a base da linha, `pecaQueEstica`).
@@ -52,7 +54,7 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const tem = (b: BlocoDaFicha) => blocos.includes(b);
   const lesoes = useLesoes(tem('lesoes') ? alunoId : null);
   const raiz = useRef<View>(null);
-  const arranjo = useColunasEquilibradas(raiz, faixa ? colunasDaAbaDados(faixa, largura, VAO, blocos) : null, { alunoId, largura, vao: VAO, parado: editando });
+  const { arranjo, aVista } = useColunasEquilibradas(raiz, faixa ? colunasDaAbaDados(faixa, largura, VAO, blocos) : null, { alunoId, largura, vao: VAO, parado: editando, medido: !!faixa, aoAssentar });
   // Sem a medida da `Tela`, espera: montar numa coluna e remontar em duas buscaria tudo de novo.
   if (!faixa) return null;
   const maximo = larguraMaximaDasColunas(arranjo, VAO, faixa);
@@ -78,13 +80,13 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   return (
     // Em duas colunas (normal e larga) a aba ocupa a largura do conteúdo (D1, 25/11); em três, cada coluna para no editor de
     // campos; com a coluna única, ela e o Histórico (o formulário de edição tem a mesma largura da leitura, 25/11).
-    <View ref={raiz} style={[estilos.aba, { maxWidth: maximo }]}>
+    <View ref={raiz} style={[estilos.aba, { maxWidth: maximo }]} {...marcaDeAssentando(aVista)}>
       {tem('dadosDoAluno') ? bloco('dadosDoAluno', colunas) : colunas ? <ColunasDaFicha colunas={colunas.map((c) => ({ conteudo: c.blocos, proporcao: c.proporcao, teto: c.teto }))} /> : null}
       {/* Embaixo das colunas, na largura delas somada (ou na da coluna única): a Anamnese (15/12) e, em duas colunas, o
           Histórico de lesões (24/11; em três, ele fica no meio, e a Anamnese ocupa as três, sem o teto de cada coluna). O embrulho fica sempre (a parte "tudo" sempre desenha), para
           não remontar ao entrar na edição. */}
       {abaixoDasColunas(arranjo, blocos).map((b) => (
-        <View key={b} style={{ maxWidth: arranjo?.length === 3 ? undefined : teto }}>{b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /> : bloco(b)}</View>
+        <View key={b} style={{ maxWidth: arranjo?.length === 3 ? undefined : teto }} {...MARCA_DO_QUE_FICA_EMBAIXO}>{b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /> : bloco(b)}</View>
       ))}
       {!colunas ? ordemNumaColuna(blocos).map((p) => (
         p === 'lesoesAtivas' ? <CartaoLesoes key={p} alunoId={alunoId} carga={lesoes} parte="ativas" />

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { obterRanking, participarDoRanking } from '../../api/gamificacao';
-import type { ImpedimentoDoRanking, PeriodoDoRanking, PosicaoNoRanking } from '../../api/gamificacaoTipos';
+import type { EstiloDoElo, ImpedimentoDoRanking, PeriodoDoRanking, PosicaoNoRanking } from '../../api/gamificacaoTipos';
 import { nomeDaPatente, rotuloDaPosicao, TEXTO_DO_IMPEDIMENTO, textoDoRankingDoMes, textoDoXp } from '../../dominio/gamificacao';
 import { FaixaDosElos } from '../../gamificacao/explicacao/FaixaDosElos';
 import { useTema } from '../../tema/TemaProvider';
@@ -32,11 +32,12 @@ const SAIDA: Partial<Record<ImpedimentoDoRanking, { rotulo: string; Icone: Lucid
 interface Props { /** Id do usuário; a folha do perfil é de quem monta a tela. */ aoAbrirPerfil: (autorId: string) => void }
 
 /** O ranking e, embaixo, "Todos os elos". */
-export function RankingDeXp({ aoAbrirPerfil }: Props) {
+export function RankingDeXp({ aoAbrirPerfil, estilo }: Props & { estilo?: EstiloDoElo }) {
   return (
     <View style={estilos.blocos}>
-      <Posicoes aoAbrirPerfil={aoAbrirPerfil} />
-      <FaixaDosElos />
+      {/* Trocou o próprio estilo: a lista é lida de novo. */}
+      <Posicoes key={estilo} aoAbrirPerfil={aoAbrirPerfil} />
+      <FaixaDosElos estilo={estilo} />
     </View>
   );
 }
@@ -130,13 +131,14 @@ function Posicoes({ aoAbrirPerfil }: Props) {
 /** A linha inteira abre o perfil (o próprio também). */
 function Posicao({ posicao: p, aoAbrirPerfil }: { posicao: PosicaoNoRanking } & Props) {
   const { cores } = useTema();
-  const { autorId, patente } = p;
+  const { autorId, patente, estiloDoElo } = p;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={rotuloDaPosicao(p)} accessibilityHint="Abre o perfil na Comunidade." disabled={!autorId}
       onPress={() => autorId && aoAbrirPerfil(autorId)}
       style={(estado) => [estilos.linha, { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie2, borderColor: p.ehVoce ? cores.bordaCampo : 'transparent' }]}>
       <Texto numerico style={estilos.numero}>{`${p.posicao}º`}</Texto>
-      {patente ? <Patente patente={patente} tamanho={32} /> : null}
+      {/* O cinturão passa da caixa: a folga o separa do nome. */}
+      {patente ? <View style={estilos.simbolo}><Patente patente={patente} estilo={estiloDoElo} tamanho={40} /></View> : null}
       <View style={estilos.quem}>
         <Texto style={estilos.nome} numberOfLines={1}>{p.ehVoce ? `${p.nome} (você)` : p.nome}</Texto>
         {patente ? <Texto variante="pequeno">{nomeDaPatente(patente)}</Texto> : null}
@@ -148,6 +150,7 @@ function Posicao({ posicao: p, aoAbrirPerfil }: { posicao: PosicaoNoRanking } & 
 }
 
 const estilos = StyleSheet.create({
+  simbolo: { marginRight: espaco(0.5) },
   blocos: { gap: espaco(3) },
   lista: { gap: espaco(0.5) },
   linha: {

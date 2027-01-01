@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import { VARIACOES_DE_CARREGAMENTO } from '../src/abertura/medidas';
@@ -279,6 +282,13 @@ test('"Sair": com outra janela pendente diz quais sem perguntar; só com esta, p
 });
 
 test('painel dividido: o que foi digitado lá dentro segura a atualização', async ({ page }) => {
+  // O painel é um iframe do próprio app, que a CSP da web barra. No Desktop vale a dele, que o deixa: os documentos saem com ela.
+  const csp = (JSON.parse(readFileSync(join(__dirname, '../../desktop/src-tauri/tauri.conf.json'), 'utf8')) as { app: { security: { csp: string } } }).app.security.csp;
+  await page.route((url) => url.hostname === 'localhost', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const resposta = await route.fetch();
+    await route.fulfill({ response: resposta, headers: { ...resposta.headers(), 'content-security-policy': csp } });
+  });
   await abrir(page);
   await page.getByTestId('barra-split-view').click();
   const painel = page.frameLocator('iframe[title^="Painel secundário"]');
@@ -518,4 +528,29 @@ test.describe('janela de início', () => {
     // A principal grava o sorteio dela noutra chave: não pode apagar o que a janelinha mostrou.
     expect(await page.evaluate(() => [localStorage.getItem('treinos:carregamento:janelinha'), localStorage.getItem('treinos:carregamento:ultimo')])).toEqual([vistos.at(-1), null]);
   });
+});
+
+test('Ctrl+F acha na tela, anda pelos resultados e fecha devolvendo o foco', async ({ page }) => {
+  await abrir(page);
+  const campoDaTela = page.getByRole('textbox').first();
+  await campoDaTela.focus();
+  await page.keyboard.press('Control+f');
+  const busca = page.getByRole('textbox', { name: 'Buscar nesta tela' });
+  await expect(busca).toBeFocused();
+  await busca.fill('a');
+  const barra = page.getByTestId('busca-na-tela');
+  await expect(barra.getByText(/^1 de \d+$/)).toBeVisible();
+  await busca.press('Enter');
+  await expect(barra.getByText(/^2 de \d+$/)).toBeVisible();
+  expect(await page.evaluate(() => (CSS as unknown as { highlights: Map<string, { size: number }> }).highlights.get('ovt-busca')?.size)).toBeGreaterThan(1);
+  await busca.press('Escape');
+  await expect(barra).toHaveCount(0);
+  await expect(campoDaTela).toBeFocused();
+});
+
+test('o Início guarda a resposta e diz de quando é', async ({ page }) => {
+  await abrir(page, { caminho: '/treinador' });
+  await expect(page.getByText(/^Atualizado às \d{1,2}h\d{2}$/)).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as JanelaFalsa).tauriFalso.chamadas
+    .some((c) => c.comando === 'banco_kv_gravar' && String(c.args?.chave).startsWith('copia-inicio:')))).toBe(true);
 });

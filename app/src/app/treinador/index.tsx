@@ -19,6 +19,8 @@ import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../domin
 import { linhasNasListasDoInicio } from '../../dominio/listasDoInicio';
 import { resumoDaAgenda } from '../../dominio/resumoDaAgendaDoInicio';
 import { botaoDoWhatsApp } from '../../dominio/lembretesDeCobranca';
+import { textoDaAtualizacao } from '../../dominio/copiaDoInicio';
+import { copiaDoInicio } from '../../offline/copiaDoInicio';
 import {
   fichaDaCobranca, pendenciaMaisAtrasada, TEXTO_COBRANCA_JA_RESOLVIDA, TEXTO_FALHA_LEMBRETES, TEXTO_FALHA_WHATSAPP,
 } from '../../dominio/pendenciasDeCobranca';
@@ -188,14 +190,14 @@ export default function InicioTreinador() {
     ...(verValidacao ? [CONSULTA_DA_VALIDACAO] : []),
     ...(semAlunosSabido || !preferenciasLidas ? [] : [...porBloco.values()].flat()),
   ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, verValidacao, porBloco, semAlunosSabido, preferenciasLidas]);
-  const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas, aoVoltar);
+  const { fonte, dadosDeOutraChave, fontesDe, recarregar, atualizadoEm: painelEm } = useFontesDoPainel(consultas, aoVoltar);
 
   // ---- Aniversários: consulta própria (fora das vagas), só com o bloco na grade (ALUNO_LER e não oculto) e depois de ler
   // o aparelho (a janela e o Todos/Meus são do bloco: sem esperar, sairia um pedido com os de fábrica). Só nome e dia/mês.
   const meusDoAniversario = meusDe('aniversarios');
   const chaveDoAniversario = visiveis.includes('aniversarios') && preferenciasLidas && !semAlunosSabido
     ? `inicio:aniversarios:${diasDoAniversario}:${meusDoAniversario}` : null;
-  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario), { aoVoltar });
+  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario), { aoVoltar, copia: copiaDoInicio() });
   const recarregarAniversarios = carregarAniversarios.recarregar;
   const fonteDoAniversario = chaveDoAniversario ? fonteDaConsulta(carregarAniversarios) : FONTE_CARREGANDO;
   const aniversariantes = useMemo(
@@ -207,7 +209,7 @@ export default function InicioTreinador() {
   const meusDoSemRegistro = meusDe('semRegistro');
   const chaveDoSemRegistro = visiveis.includes('semRegistro') && preferenciasLidas && !semAlunosSabido
     ? `inicio:sem-registro:${meusDoSemRegistro}:${dias}` : null;
-  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias), { aoVoltar });
+  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias), { aoVoltar, copia: copiaDoInicio() });
   const recarregarSemRegistro = carregarSemRegistro.recarregar;
   const fonteDoSemRegistro = chaveDoSemRegistro ? fonteDaConsulta(carregarSemRegistro) : FONTE_CARREGANDO;
 
@@ -237,7 +239,7 @@ export default function InicioTreinador() {
   // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
   // Falha ou 503 escondem só estas pendências; o resto do Início segue.
   const verCobrancas = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER') && !semAlunosSabido;
-  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus), { aoVoltar });
+  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus), { aoVoltar, copia: copiaDoInicio() });
   const recarregarCobrancas = carregarCobrancas.recarregar;
   const fonteCobrancas = verCobrancas ? fonteDaConsulta(carregarCobrancas) : FONTE_CARREGANDO;
   const itensDeCobranca = fonteCobrancas.situacao === 'pronta' && Array.isArray(fonteCobrancas.dados.itens) ? fonteCobrancas.dados.itens : null;
@@ -477,6 +479,9 @@ export default function InicioTreinador() {
     };
   })();
 
+  const datas = [painelEm, carregarAniversarios.em, carregarSemRegistro.em, carregarCobrancas.em].filter(ehNumero);
+  const atualizado = datas.length ? textoDaAtualizacao(Math.min(...datas), new Date()) : null;
+
   const motivoEditar = motivoDoEditar(semAlunos);
   const acoes = (
     <>
@@ -519,6 +524,7 @@ export default function InicioTreinador() {
           </Alerta>
         ) : null}
         {aviso ? <Alerta tom="sucesso" texto={aviso} /> : null}
+        {atualizado && !editando ? <Texto variante="pequeno" cor="suave">{atualizado}</Texto> : null}
 
         {!editando && relogioDoTeste && diasDoTeste > 0 ? (
           <CartaoDoTeste relogio={relogioDoTeste} dias={diasDoTeste} passos={cartaoDoTeste.passos} alunos={cartaoDoTeste.alunos} aoAbrir={primeirosPassos.aoAbrir} />

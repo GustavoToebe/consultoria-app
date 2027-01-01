@@ -52,7 +52,6 @@ export default function SessaoAluno() {
   const dia = useSessaoDoDia(uid, dataDaRota);
   useTelaAcesa();
   const { sessao, data, hoje } = dia;
-  const animar = usePrimeiraLista(dia.carregado);
   const reduzido = useMovimentoReduzido();
   const { cores, preferencias } = useTema();
   const fundo = useFundoDaArea();
@@ -156,7 +155,7 @@ export default function SessaoAluno() {
       porData: (comRotulo: boolean) => <PorDataDoHistorico exercicio={pendente} rotulo={comRotulo} />,
     } : null,
   } : null;
-  const exercicios = (largo: boolean) => (<>
+  const exercicios = (largo: boolean, animar: boolean) => (<>
       <ExerciciosDoDia
         sessao={doDia}
         metodologia={dia.config.metodologia}
@@ -213,22 +212,29 @@ export default function SessaoAluno() {
  */
 function ArranjoDoDia({ lateral, exercicios, proximo, alturaForaDaRolagem }: {
   lateral: (largo: boolean) => ReactNode;
-  exercicios: (largo: boolean) => ReactNode;
+  exercicios: (largo: boolean, animar: boolean) => ReactNode;
   proximo: ProximoDoTreinoDoDia | null;
   /** O que fica fora da área que rola (topo da rota e o que o layout põe embaixo): limita a altura das colunas fixas. */
   alturaForaDaRolagem: number;
 }) {
   const area = useAreaDaTela();
-  if (!temColunasDoAluno(area.faixa)) return <View style={estilos.pilha}>{lateral(false)}{exercicios(false)}</View>;
-  const c = proximo ? colunasDoExercicio(area.largura || null, area.faixa, { proximo: true, historico: !!proximo.historico }) : null;
+  // A última largura real: a tela escondida que meça 0 não desmonta o que já foi desenhado.
+  const [largura, setLargura] = useState(0);
+  if (area.largura > 0 && area.largura !== largura) setLargura(area.largura);
+  const faixa = area.faixaMedida;
+  const animar = usePrimeiraLista(!!faixa && largura > 0);
+  // Desenhar antes de medir punha a pilha do celular e a trocava por colunas: o "Começar treino" saía de baixo do clique.
+  if (!faixa || !largura) return null;
+  if (!temColunasDoAluno(faixa)) return <View style={estilos.pilha}>{lateral(false)}{exercicios(false, animar)}</View>;
+  const c = proximo ? colunasDoExercicio(largura, faixa, { proximo: true, historico: !!proximo.historico }) : null;
   // A peça de dentro existe sempre (sem apoio ela não desenha nada): abrir ou fechar a 3ª coluna não remonta a lista.
   // O topo desta rota fica fora da rolagem (como no Exercício): com o grude padrão de 80, um apoio mais baixo que a lista
   // nascia 64 px abaixo dela (visto em 1920 depois que as Outras datas encolheram, 04/12).
   return (
-    <PrincipalComApoio apoioAEsquerda apoioNoTopo rotuloDoApoio="Resumo do treino" larguraDoApoio={c?.apoio} alturaForaDaRolagem={alturaForaDaRolagem} topoDoApoio={TOPO_DA_COLUNA_DO_EXERCICIO}
+    <PrincipalComApoio apoioAEsquerda apoioNoTopo rotuloDoApoio="Resumo do treino" larguraInicial={largura} larguraDoApoio={c?.apoio} alturaForaDaRolagem={alturaForaDaRolagem} topoDoApoio={TOPO_DA_COLUNA_DO_EXERCICIO}
       apoio={lateral(true)} principal={
         <PrincipalComApoio larguraDoApoio={c?.extras} rotuloDoApoio="Próximo exercício e histórico" idDoApoio="coluna-do-proximo" alturaForaDaRolagem={alturaForaDaRolagem} topoDoApoio={TOPO_DA_COLUNA_DO_EXERCICIO}
-          principal={exercicios(true)} apoio={proximo && c && c.colunasDosExtras > 0 ? <ColunaDoProximo {...proximo} emDuas={c.colunasDosExtras === 2} /> : null} />
+          principal={exercicios(true, animar)} apoio={proximo && c && c.colunasDosExtras > 0 ? <ColunaDoProximo {...proximo} emDuas={c.colunasDosExtras === 2} /> : null} />
       } />
   );
 }

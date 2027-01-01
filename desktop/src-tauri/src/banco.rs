@@ -2088,6 +2088,11 @@ pub fn banco_abrir_conta(
     usuario_id: String,
     computador_compartilhado: bool,
 ) -> Result<InfoBancoAberto, ErroDesktop> {
+    if !crate::inicio::decidido(&app) {
+        return Err(ErroDesktop::NaoAutorizado(
+            "O aplicativo ainda está abrindo.".to_string(),
+        ));
+    }
     let _ = ambiente;
     let ambiente_efetivo = config.ambiente;
     estado.fechar_outra_conta(ambiente_efetivo, &consultoria_id, &usuario_id)?;
@@ -2109,13 +2114,14 @@ pub fn banco_abrir_conta(
 }
 
 #[tauri::command]
-pub fn banco_apagar_conta(
+pub async fn banco_apagar_conta(
     app: AppHandle,
     estado: State<'_, EstadoBanco>,
     config: State<'_, ConfigDesktop>,
     consultoria_id: String,
     usuario_id: String,
 ) -> Result<(), ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
     if let Some(estado_sessao) = app.try_state::<EstadoSessao>() {
         let resumo = estado_sessao.resumo_estado()?;
         validar_conta_com_sessao(&resumo, &consultoria_id, &usuario_id)?;

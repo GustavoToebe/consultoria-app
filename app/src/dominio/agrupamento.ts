@@ -5,6 +5,7 @@ import { numeroParaTela } from './formatos';
 import { explicacaoDoCatalogo } from './catalogoMetodologia';
 import { cargaIlegivel, TEXTO_CARGA_ILEGIVEL } from './modoDeCarga';
 import { explicacaoDaTecnica, nomeDaTecnica, nomeDoTipo, rotuloDoPapel, tecnicaDescritiva, tipoPorCodigo, tipoTrabalho } from './metodologia';
+import { chaveDoPerfil } from './perfilDeResistencia';
 import { textoAcimaDaAnterior, textoDaFaixa, textoDosPercentuais } from './percentuais';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
@@ -75,6 +76,7 @@ const chave = (s: Serie) =>
     s.esforco?.rpe != null ? 'rpe' : '',
     s.alvoExtra ?? '',
     s.cardio ? JSON.stringify(s.cardio) : '',
+    chaveDoPerfil(s.perfilDeResistencia),
   ].join('|');
 
 export function agrupar(series: Serie[]): GrupoDeSeries[] {

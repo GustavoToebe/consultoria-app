@@ -94,7 +94,8 @@
 :focus:not(:focus-visible) {
  outline: none;
 }
-/* Foco posto pela tela depois de um clique ou toque (`ui/focoPeloPonteiro`): sem anel. Campo de texto continua com o dele. */
+/* Foco posto pela tela depois de um clique ou toque: sem anel (`data-ponteiro`, de `ui/focoDoTeclado`; na `Escolha`, o Shift do
+   Win+Shift+S também acendia o `:focus-visible`). Campo de texto continua com o dele. */
 :root[data-ponteiro] :focus-visible:not(input, textarea, select, [contenteditable='true']) {
  outline: none;
 }
@@ -106,6 +107,12 @@
 /* Botões colados (`BotaoDividido`): o que tem o foco sobe, e o vizinho não cobre o anel dele. */
 [data-colados] :focus-visible {
  z-index: 1;
+}
+
+/* Ficha do aluno: a peça que ainda pode trocar de coluna só aparece no lugar definitivo (`treinador/useColunasEquilibradas`). */
+[data-assentando] [data-peca-movel],
+[data-assentando] [data-embaixo-das-colunas] {
+ visibility: hidden;
 }
 
 /* Barra de rolagem fina em tudo o que rola na web (22/12; antes só onde havia `data-rolagem-fina`): sem as setas da barra nativa

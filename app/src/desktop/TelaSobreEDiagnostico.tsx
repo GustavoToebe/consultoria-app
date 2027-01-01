@@ -245,7 +245,7 @@ export function TelaSobreEDiagnostico({
         await aoAlterarComputadorCompartilhado?.(novoValor);
         if (novoValor) {
           setAvisoPrivacidade(
-            'Pronto: os dados que estavam guardados neste computador foram apagados.',
+            'Os dados desta conta foram removidos; fotos e dados de outras contas saem na próxima abertura do app.',
           );
         }
       } catch {

@@ -1,8 +1,8 @@
-import { Ellipsis, Plus, SlidersHorizontal, X } from 'lucide-react-native';
+import { Ellipsis, Plus, X } from 'lucide-react-native';
 import { useState, type Ref } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
-import { AJUSTES_MAXIMO, APELIDO_MAXIMO, NOME_DO_AJUSTE_MAXIMO, perfisDoFormulario, POSICAO_MAXIMA, type FormularioDaMontagem } from '../dominio/aparelho';
+import { AJUSTES_MAXIMO, APELIDO_MAXIMO, NOME_DO_AJUSTE_MAXIMO, POSICAO_MAXIMA, type FormularioDaMontagem } from '../dominio/aparelho';
 import { diferencasDoConflito, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import { AJUSTES_COMUNS } from '../dominio/cargaEAjustes';
 import { useTema } from '../tema/TemaProvider';
@@ -13,16 +13,15 @@ import { CampoNumerico } from '../ui/Campos';
 import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
 import { Alerta } from '../ui/Estados';
 import { IconeBotao } from '../ui/IconeBotao';
-import { ItemDeLista } from '../ui/ItemDeLista';
 import { Texto } from '../ui/Texto';
 import { LinhaDePosicao } from './TelasDosAjustes';
 
 /**
- * A tela "Ajustes da máquina" da folha "Carga e ajustes": qual máquina, uma linha por posição (− e +; nome, total e remover no ⋯),
- * a linha da alavanca de resistência e, no topo, a máquina com duas versões. "Outro ajuste" e a alavanca são outras telas da folha.
+ * A tela "Ajustes da máquina" da folha "Carga e ajustes": qual máquina, uma linha por posição (− e +; nome, total e remover no ⋯)
+ * e, no topo, a máquina com duas versões. "Outro ajuste" é outra tela da folha.
  * O nome da máquina é opcional: a tela só o pede ao pôr a segunda ou em "Renomear".
  */
-export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomatico, editando, aoEditar, erro, campoComErro, conflitos, aoEscolher, aoAdicionar, aoArquivar, aoResolver, aoAbrirOutro, aoAbrirAlavanca, podeTerAlavanca }: {
+export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomatico, editando, aoEditar, erro, campoComErro, conflitos, aoEscolher, aoAdicionar, aoArquivar, aoResolver, aoAbrirOutro }: {
   f: FormularioDaMontagem;
   aoMudar: (parcial: Partial<FormularioDaMontagem>) => void;
   maquinas: readonly { id: string; apelido: string }[];
@@ -43,13 +42,9 @@ export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomati
   aoArquivar: (() => void) | null;
   aoResolver: (a: AparelhoLocal, escolha: 'APARELHO' | 'SERVIDOR') => void;
   aoAbrirOutro: () => void;
-  aoAbrirAlavanca: () => void;
-  /** Halter e peso do corpo não têm a alavanca; a posição já salva aparece sempre. */
-  podeTerAlavanca: boolean;
 }) {
   const { cores } = useTema();
   const [renomeando, setRenomeando] = useState(false);
-  const daAlavanca = perfisDoFormulario(f).find((p) => p.id === f.perfilId);
   const trocarDeMaquina = (trocar: () => void) => {
     setRenomeando(false);
     aoEditar(null);
@@ -122,10 +117,6 @@ export function AjustesDaMaquina({ f, aoMudar, maquinas, maquinaId, nomeAutomati
           </View>
         ) : null}
       </View>
-
-      {podeTerAlavanca || f.perfis.length ? (
-        <ItemDeLista titulo="Alavanca de resistência" detalhe={daAlavanca ? `Posição ${daAlavanca.rotulo}` : 'Não informada'} Icone={SlidersHorizontal} aoTocar={aoAbrirAlavanca} />
-      ) : null}
     </>
   );
 }

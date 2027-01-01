@@ -73,7 +73,7 @@ const cargaNaLinha = (e: ExercicioPlano, config: Configuracao) =>
  */
 export function folhaDaPendencia(campo: string, exercicio: ExercicioPlano, config: Configuracao): FolhaDoSimples | null {
   if (campo === 'nome' || campo === 'videoUrl') return 'nomeEVideo';
-  if (campo === 'observacao' || campo === 'cadencia' || campo === 'isometriaSegundos') return 'observacao';
+  if (campo === 'observacao' || campo === 'cadencia' || campo === 'isometriaSegundos' || campo.startsWith('perfilDeResistencia')) return 'observacao';
   if (campo.startsWith('alternativas')) return 'alternativas';
   if (/^series\[\d+\]\.carga\b/.test(campo) && cargaNaLinha(exercicio, config)) return 'carga';
   return null;

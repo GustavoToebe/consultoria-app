@@ -13,6 +13,7 @@ import { avisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import { listarFilaDeValidacao } from '../../api/comunidade';
 import { painelDaSatisfacao } from '../../api/satisfacao';
 import { chaveDaConsulta, fonteDaConsulta, type ConsultaDoPainel, type Fonte, type FontesDoPainel } from '../../dominio/painelDoInicio';
+import { copiaDoInicio } from '../../offline/copiaDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
 
 type Escopo = 'todos' | 'meus';
@@ -44,7 +45,7 @@ function buscar(c: ConsultaDoPainel): Promise<unknown> {
 
 /** Uma vaga: busca a consulta pedida (ou nada, com `null`). */
 function useVaga(c: ConsultaDoPainel | undefined, aoVoltar: boolean) {
-  const r = useCarregar<unknown>(c ? chaveDaConsulta(c) : null, () => (c ? buscar(c) : Promise.resolve(null)), { aoVoltar });
+  const r = useCarregar<unknown>(c ? chaveDaConsulta(c) : null, () => (c ? buscar(c) : Promise.resolve(null)), { aoVoltar, copia: copiaDoInicio() });
   return { ...r, ligada: !!c };
 }
 
@@ -108,5 +109,9 @@ export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[], aoVolt
     for (const vaga of new Set(cs.map(vagaDe))) vagasAtuais.current[vaga].recarregar();
   }, []);
 
-  return { fonte, dadosDeOutraChave, fontesDe, recarregar };
+  /** De quando é o dado mais antigo na tela (só no app de computador, que guarda o Início). */
+  const datas = Object.values(vagas).flatMap((v) => (v.ligada && v.em ? [v.em] : []));
+  const atualizadoEm = datas.length ? Math.min(...datas) : undefined;
+
+  return { fonte, dadosDeOutraChave, fontesDe, recarregar, atualizadoEm };
 }

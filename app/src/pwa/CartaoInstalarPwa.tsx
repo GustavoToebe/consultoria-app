@@ -1,10 +1,12 @@
-import { AppWindow, Check, Download, Ellipsis, FolderOpen, Globe, RefreshCw, Share, ShieldCheck, Smartphone, SquarePlus } from 'lucide-react-native';
+import { AppWindow, Check, Download, Ellipsis, FolderOpen, Globe, Monitor, RefreshCw, Share, ShieldCheck, Smartphone, SquarePlus } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { configuracaoPublica } from '../api/rotas';
+import { ehDesktop } from '../plataforma/ambiente';
 import {
-  apkDaConfiguracao, CHAVE_DA_DISPENSA, comoInstalar, dispensaValendo, precisaDaConfiguracao, type ComoInstalar,
+  apkDaConfiguracao, CHAVE_DA_DISPENSA, comoInstalar, dispensaValendo, ofereceBaixarNoComputador, PAGINA_DE_DOWNLOAD,
+  precisaDaConfiguracao, type ComoInstalar,
 } from '../dominio/instalacaoDoApp';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -200,6 +202,10 @@ export function SecaoInstalarApp() {
       ) : como.tipo === 'apk' ? (
         <Botao tipo="secundario" rotulo="Baixar app Android" Icone={Download}
           aoTocar={() => void Linking.openURL(como.url).catch(() => avisar(FALHA_AO_ABRIR_APK, 'perigo'))} />
+      ) : null}
+      {!ehDesktop() && ofereceBaixarNoComputador(userAgent(), toquesMaximos()) ? (
+        <Botao tipo="fantasma" rotulo="Baixar para Windows ou Mac" Icone={Monitor}
+          aoTocar={() => void Linking.openURL(PAGINA_DE_DOWNLOAD).catch(() => avisar(FALHA_AO_ABRIR_APK, 'perigo'))} />
       ) : null}
     </View>
   );

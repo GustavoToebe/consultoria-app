@@ -30,12 +30,12 @@ compilação. Instalador 0.1.0 não se distribui.
 | 11 | Versão que falhou | Fica guardada (`versaoQueFalhou` em `atualizacao.json`): a janela de início não a instala de novo sozinha. A pessoa pode, pela seta; versão maior volta a entrar sozinha | Sessão |
 | 13 | Primeiro quadro | No Windows, uma capa nativa com a marca (`capa.rs`, imagem de `desktop/scripts/gerar-capa.mjs`) entra antes de tudo e cobre a janelinha até a página desenhar (`inicio_primeiro_desenho`; seguro de 30 s). A principal é revelada já desenhada (`DWMWA_CLOAK`); só então a janelinha e a capa saem | Gustavo (30/12, "nunca preta" e abrir rápido); o meio, Sessão |
 | 14 | Carregamento da janelinha | Os 5 do navegador (copiados do `index.html`, sem as versões de festa), um por abertura sem repetir o anterior, pela regra do `abertura-inicial.js` com chave própria. No download, a barra | Gustavo (30/12) |
+| 15 | Vídeo | Origem do armazenamento no segredo `DESKTOP_ARMAZENAMENTO_URL` do repositório, só em `connect-src` e `media-src`; sem o segredo, sai sem vídeo (31/12) | Gustavo (segredo); o meio, Sessão |
+| 16 | Início guardado | Banco cifrado por conta; sai no "Sair" e na sessão recusada; "Atualizado às 14h05" (31/12) | Gustavo (pedido); sessão recusada, Sessão |
+| 17 | Download | `overtraining.app/baixar` aponta para uma versão já publicada no estável; o app se atualiza ao abrir (31/12) | Sessão |
 | 12 | Aviso com o app aberto | Seta na barra de cima (baixando, pronta). A faixa do pé fica só para falha, alteração não salva, versão mínima e banco mais novo | Gustavo (29/12) |
 
 ## Contrato (Rust ↔ tela)
-
-**Ainda não está no código (30/12):** as linhas 10 (principal ao lado) e 13 (capa), o portão abaixo e `inicio_primeiro_desenho` no Rust.
-O patch, nunca compilado, está em `overtraining-desktop-abertura-rust-pendente.py`; hoje a principal ainda só nasce depois da busca.
 
 O portão do início segura `sessao_renovar`, `sessao_requisicao_api` e `banco_apagar_conta` (esperam) e `banco_abrir_conta` (recusa); o primeiro pedido
 segurado é o sinal de que a principal carregou. Antes da decisão ela também não entra na pergunta "salve antes de instalar".
@@ -113,6 +113,18 @@ para Aplicativos (aviso nativo). Passo a passo de quem instala e efeito no Chave
   verdade a partir da janela de início, 125% e 150%, dois monitores e Mac — commit/run: —
   - Sobra: o app de prova saiu 3 vezes com código 1 logo ao abrir, com processos do WebView2 órfãos da execução derrubada antes. Em 12
     tentativas de repetir (derrubar e reabrir na hora) abriu sempre; causa não confirmada
+- [ ] 10. Item 11 do plano de 31/12 (0.2.2): capa e principal carregando ao lado da busca, Ctrl+F, Início guardado, vídeo, marca no
+  instalador, página de download — commit/run: —
+  - Provado no Windows em 31/12, com identidade, executável, cofre e chave de prova: instalar, abrir, atualizar **a partir da
+    janela de início** (12 de 13) e desinstalar; as instalações do dono ficaram iguais. Rust 99/99, clippy e fmt limpos.
+  - Abertura até a principal, mediana, já aquecida, sem login e com API de mentira: sem busca 1,56 s → 1,36 s; busca de 4 s
+    5,02 s → 1,71 s. Há execuções acima de 2 s (até 2,9 s), e a primeira de um executável novo passou de 4 s nas duas versões.
+    Partida do computador e abertura já logado não foram medidas.
+  - Antes a janelinha ficava preta até pelo menos 0,9 s; depois a marca aparece em 0,1 s. A principal, fotografada a cada 250 ms
+    em 10 aberturas, não ficou em branco depois de revelada (uma foto em branco, com a janela talvez ainda encoberta, não se repetiu).
+  - A atualização que falhou: o NSIS abortou ("Permissões insuficientes para fechar") porque o app ainda saía. Mitigação em
+    `instalador/ganchos.nsh` (folga de 2 s na atualização); 8 de 8 depois. A falha não se repete sob demanda.
+  - Falta: Mac, 125% e 150%, dois monitores, vídeo contra o armazenamento de verdade e revisão independente.
 - [ ] 6. Revisão independente do updater e do workflow — os 8 achados de perda de dado corrigidos em 28/12; falta o resto — commit/run: 1529a7629
 
 ## Depende do Gustavo

@@ -578,7 +578,19 @@ export interface ContaRequest {
   saldoInicialCentavos: number;
   dataInicial: string;
   versao?: number | null;
+  /** Sempre no POST: o mesmo id com o mesmo conteúdo não cria outra conta. */
+  pedidoId?: string;
+  /** Três dígitos (`dominio/bancos`). Aqui e em `dados`: omitido mantém, vazio apaga. "Em mãos" apaga tudo. */
+  bancoCodigo?: string;
+  dados?: Partial<Record<'titular' | 'agencia' | 'numero', string>> & { modalidade?: ModalidadeDaConta | '' };
+  /** Apaga os dados guardados (não o banco); o que vier em `dados` entra no lugar. */
+  removerDados?: boolean;
 }
+
+export type ModalidadeDaConta = 'CORRENTE' | 'POUPANCA' | 'PAGAMENTO';
+
+/** Os dados inteiros: só por `POST /financeiro/contas/{id}/dados`, que fica na auditoria. */
+export interface DadosDaConta { titular: string | null; agencia: string | null; numero: string | null; modalidade: ModalidadeDaConta | null }
 
 export interface ContaFinanceira {
   id: string;
@@ -592,6 +604,9 @@ export interface ContaFinanceira {
   /** Com movimentação, só arquivar. */
   temMovimentacao: boolean;
   versao: number;
+  bancoCodigo: string | null;
+  /** Só o que há guardado: nunca o titular, a agência nem o número inteiro. */
+  dados: { temTitular: boolean; temAgencia: boolean; finalDaConta: string | null; modalidade: ModalidadeDaConta | null };
 }
 
 export interface PadraoDoRecebimento {

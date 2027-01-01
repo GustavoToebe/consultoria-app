@@ -103,7 +103,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
           {reservadoParaMim
             ? <IniciaisDePerfil nome={perfil.nome} tamanho={FOTO} />
             : <FotoDoColega autorId={perfil.autorId} nome={perfil.nome} temFoto={buscarFotoDoColega(perfil)} tamanho={FOTO}
-                cor={tom} moldura={molduraDoPerfil(perfil.moldura).valor} rank={perfil.molduraDaTemporada?.rank} aoAbrir={() => setFotoAberta(true)} />}
+                cor={tom} moldura={molduraDoPerfil(perfil.moldura).valor} rank={perfil.molduraDaTemporada?.rank} estiloDoElo={perfil.estiloDoElo} aoAbrir={() => setFotoAberta(true)} />}
           <View style={estilos.identidade}>
             <View style={estilos.linha}>
               <Texto variante="bloco" nivel={3} style={estilos.nome}>{perfil.nome}</Texto>
@@ -123,7 +123,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
         </View>
         {perfil.patente ? (
           <View style={estilos.elo}>
-            <EloComBrilho elo={perfil.patente} tamanho={ELO} />
+            <EloComBrilho elo={perfil.patente} estilo={perfil.estiloDoElo} tamanho={ELO} />
             <View style={estilos.textosDoElo}>
               <Texto variante="titulo">{nomeDaPatente(perfil.patente)}</Texto>
               {posicao ? <Texto variante="bloco" numerico>{posicao}</Texto> : null}
@@ -149,7 +149,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
       {reservadoParaMim ? null : (
         <>
           <MaisFortes maisFortes={perfil.maisFortes ?? []} recordes={perfil.recordes ?? []} />
-          <RanksDasTemporadas temporadas={perfil.temporadas ?? []} />
+          <RanksDasTemporadas temporadas={perfil.temporadas ?? []} estilo={perfil.estiloDoElo} />
           <Destaques destaques={perfil.destaques ?? []} tom={tom} />
           <Medalhas medalhas={perfil.medalhas ?? []} />
           {atividade ? (
