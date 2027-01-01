@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -65,6 +66,14 @@ public class SemRegistroService {
         }
     }
 
+    /**
+     * Por que está sem registro, para a conversa ser a certa: nunca abriu uma sessão no app (mesmo com histórico trazido de
+     * fora), entrou e não registrou, ou registrava e parou (cardio por conta própria conta como registro).
+     */
+    public enum Motivo {
+        NUNCA_ENTROU, NAO_REGISTROU, PAROU
+    }
+
     public record PastaRef(UUID id, String titulo) {
     }
 
@@ -73,7 +82,7 @@ public class SemRegistroService {
 
     /** Linha da tela. {@code telefone} só com {@code ALUNO_LER} (a regra da ficha, que a rota já exige). */
     public record Item(UUID id, String nome, LocalDate ultimoRegistro, String ultimaSessao, LocalDate planoDesde, int dias,
-                       Instant avisoEnviadoEm, String telefone, PastaRef pasta, Responsavel responsavel, List<TagResumo> tags) {
+                       Motivo motivo, Instant avisoEnviadoEm, String telefone, PastaRef pasta, Responsavel responsavel, List<TagResumo> tags) {
         @Override
         public String toString() {
             return "Item[...]";
@@ -210,12 +219,19 @@ public class SemRegistroService {
         Map<UUID, String> nomesDaEquipe = responsaveis.isEmpty() ? Map.of() : usuarios.findAllById(responsaveis).stream()
                 .collect(Collectors.toMap(Usuario::getId, Usuario::getNome));
 
+        // Só os usuários dos alunos já filtrados pelo escopo; a data do login não sai da API, só o motivo.
+        List<UUID> usuariosDosParados = parados.stream().map(p -> p.aluno().getUsuarioId()).toList();
+        Set<UUID> jaEntraram = usuariosDosParados.isEmpty() ? Set.of() : usuarios.findAllById(usuariosDosParados).stream()
+                .filter(u -> u.getUltimoLoginEm() != null).map(Usuario::getId).collect(Collectors.toSet());
+
         List<Item> itens = parados.stream().map(p -> {
             Aluno a = p.aluno();
             // shortcut: uma consulta de pasta vigente por aluno parado; trocar por consulta em lote se a lista passar de algumas centenas.
             PastaRef pasta = pastaVigente.ativa(a.getId()).map(x -> new PastaRef(x.getId(), x.getTitulo())).orElse(null);
             String nomeResp = a.getResponsavelId() == null ? null : nomesDaEquipe.get(a.getResponsavelId());
-            return new Item(a.getId(), a.getNome(), p.ultimoRegistro(), sessoes.get(a.getId()), p.planoDesde(), p.dias(),
+            Motivo motivo = !jaEntraram.contains(a.getUsuarioId()) ? Motivo.NUNCA_ENTROU
+                    : p.ultimoRegistro() == null ? Motivo.NAO_REGISTROU : Motivo.PAROU;
+            return new Item(a.getId(), a.getNome(), p.ultimoRegistro(), sessoes.get(a.getId()), p.planoDesde(), p.dias(), motivo,
                     avisados.get(a.getId()), telefones.get(a.getId()), pasta,
                     nomeResp == null ? null : new Responsavel(a.getResponsavelId(), nomeResp), tagsDosAlunos.getOrDefault(a.getId(), List.of()));
         }).toList();

@@ -104,14 +104,14 @@ export function FolhasDaDieta(p: Props) {
         <FolhaAlimentos criarNaMontagem
           alimentos={p.alimentos}
           aoFechar={fechar}
-          aoEscolher={(alimento) => {
+          aoAdicionar={(escolhidos) => {
             const { refeicao: ri, opcao: oi } = folha;
             fechar();
             p.mudarRefeicoes((lista) => {
               const r = lista[ri];
               const o = r?.opcoes[oi];
               if (!o) return lista;
-              return substituir(lista, ri, { ...r, opcoes: substituir(r.opcoes, oi, { ...o, itens: [...o.itens, novoItem(alimento)] }) });
+              return substituir(lista, ri, { ...r, opcoes: substituir(r.opcoes, oi, { ...o, itens: [...o.itens, ...escolhidos.map((a) => novoItem(a))] }) });
             });
           }}
         />

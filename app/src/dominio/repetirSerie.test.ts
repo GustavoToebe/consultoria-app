@@ -1,7 +1,7 @@
 import { carga, serie as serieDeTeste } from './exemplosDeTreino.apoioTeste';
 import { tecnicaVazia } from './editorTreino';
 import type { Serie } from '../api/tipos';
-import { mesmaPrescricao, repeticaoDaAnterior, repeticaoDaUltimaVez } from './repetirSerie';
+import { mesmaPrescricao, repeticaoDaAnterior, repeticaoDaUltimaVez, usarNasProximas } from './repetirSerie';
 
 const ws: Serie = serieDeTeste('a', { tipo: 'WORKING', repsMin: 6, repsMax: 8, carga: carga('CARGA_TRABALHO'), descansoSegundos: 90 });
 const fs = (percentualMin: number): Serie => ({ ...ws, uid: `f${percentualMin}`, tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: carga('PERCENTUAL_WS', percentualMin) });
@@ -83,5 +83,31 @@ describe('repetir com carga extra', () => {
   });
   it('soma que não bate com a carga fica só a carga', () => {
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 100, repeticoes: 6, cargaExtra: extra }, false)?.cargaExtra).toBeNull();
+  });
+});
+
+describe('Usar nas próximas', () => {
+  const series = [ws, { ...ws, uid: 'b' }, { ...ws, uid: 'c' }, fs(50), { ...ws, uid: 'd' }];
+  const origem = { carga: 40, repeticoes: 8 };
+  const pedir = (i: number, valoresDe: Record<string, { carga: number | null; repeticoes: number | null; repetido?: boolean }> = {}, feita = ['x'], de = origem) =>
+    usarNasProximas(series, i, de, { valoresDe: (uid) => valoresDe[uid], recebe: (s) => !feita.includes(s.uid), semCarga: false });
+  const destinos = (r: ReturnType<typeof usarNasProximas>) => r.map((x) => [x.serie.uid, x.repeticao.carga, x.repeticao.repeticoes]);
+
+  it('só as seguintes com a mesma prescrição, e o número de cada série', () => {
+    expect(destinos(pedir(0))).toEqual([['b', 40, 8], ['c', 40, 8], ['d', 40, 8]]);
+    expect(pedir(0).map((x) => x.numero)).toEqual([2, 3, 5]);
+    expect(destinos(pedir(2))).toEqual([['d', 40, 8]]);
+    expect(destinos(pedir(4))).toEqual([]);
+  });
+
+  it('não passa por cima do que o aluno digitou nem da feita; a cópia anterior se atualiza', () => {
+    expect(destinos(pedir(0, { b: { carga: 30, repeticoes: null }, c: { carga: 35, repeticoes: 8, repetido: true } }, ['d']))).toEqual([['c', 40, 8]]);
+    // Já igual: nada a fazer.
+    expect(destinos(pedir(0, { b: { carga: 40, repeticoes: 8, repetido: true } }, ['c', 'd']))).toEqual([]);
+  });
+
+  it('sem nada digitado não copia; só o peso copia só o peso', () => {
+    expect(pedir(0, {}, [], { carga: null as unknown as number, repeticoes: null as unknown as number })).toEqual([]);
+    expect(destinos(pedir(2, {}, [], { carga: 40, repeticoes: null as unknown as number }))).toEqual([['d', 40, null]]);
   });
 });

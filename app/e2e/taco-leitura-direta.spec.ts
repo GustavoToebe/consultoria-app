@@ -83,17 +83,18 @@ for (const largura of [390, 1280]) {
     const biblioteca = folha.getByRole('listbox', { name: 'Alimentos da biblioteca' });
     await expect(biblioteca.getByRole('option', { name: /^Feijão fictício da casa,/ })).toBeVisible();
     expect((await caixaParada(biblioteca))!.y).toBeLessThan((await caixaParada(taco))!.y);
-    await expect(taco.getByRole('button', { name: 'Feijão fictício, cozido, TACO', exact: true })).toBeVisible();
+    await expect(taco.getByRole('checkbox', { name: 'Feijão fictício, cozido, TACO', exact: true })).toBeVisible();
     await expect(taco.getByText(DO_BATEL.nome)).toHaveCount(0);
     // Sem dado = "—", traço = "Tr", nunca 0; a fonte e a nota no rodapé.
-    const semKcal = taco.getByRole('button', { name: 'Feijoada fictícia, TACO', exact: true });
+    const semKcal = taco.getByRole('checkbox', { name: 'Feijoada fictícia, TACO', exact: true });
     await expect(semKcal.getByText('— kcal', { exact: true })).toBeVisible();
     await expect(semKcal.getByText('G Tr', { exact: true })).toBeVisible();
     await expect(semKcal.getByText('Fibra —', { exact: true })).toBeVisible();
     await expect(semKcal.getByText('Sódio Tr', { exact: true })).toBeVisible();
     await expect(taco.getByText(/TACO 4ª ed\., NEPA\/UNICAMP, 2011 · Alimentos da TACO: carboidrato e calorias como na tabela oficial/)).toBeVisible();
 
-    await taco.getByRole('button', { name: 'Feijão fictício, cozido, TACO', exact: true }).click();
+    await taco.getByRole('checkbox', { name: 'Feijão fictício, cozido, TACO', exact: true }).click();
+    await folha.getByRole('button', { name: 'Adicionar alimento', exact: true }).click();
     await expect(folha).toHaveCount(0);
     await expect(linha(page, FEIJAO_DA_TACO.nome)).toBeVisible();
     // O escolhido já está no mapa do editor: nada de buscar por id.

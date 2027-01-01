@@ -97,6 +97,7 @@ function dietasP06() {
 async function adicionarAlimento(page: Page, nome: string, quantidade: number): Promise<void> {
   await page.getByTestId('novo-alimento').click();
   await page.getByRole('option', { name: new RegExp(`^${nome},`) }).click();
+  await page.getByRole('button', { name: 'Adicionar alimento', exact: true }).click();
   const aberto = page.getByTestId('alimento-aberto');
   await expect(aberto).toBeVisible();
   await aberto.getByLabel('Quantidade', { exact: true }).fill(String(quantidade));
@@ -177,6 +178,7 @@ test('P06 — Refeição com substituições', async ({ page }) => {
   });
 
   await escolherAzeite.click();
+  await page.getByRole('button', { name: 'Adicionar alimento', exact: true }).click();
   const aberto = page.getByTestId('alimento-aberto');
   await expect(aberto).toBeVisible();
   const quantidade = aberto.getByLabel('Quantidade', { exact: true });
@@ -234,6 +236,7 @@ test('P06 — Refeição com substituições', async ({ page }) => {
     toque: escolherPrimeiro,
   });
   await escolherPrimeiro.click();
+  await page.getByRole('button', { name: 'Adicionar alimento', exact: true }).click();
   const abertoNaC = page.getByTestId('alimento-aberto');
   await expect(abertoNaC).toBeVisible();
   await g.quadro({

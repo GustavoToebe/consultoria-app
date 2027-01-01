@@ -114,3 +114,110 @@ test('digitou tudo e foi direto concluir: as séries se salvam e a tela diz "Fiz
   await expect(page.getByLabel('Fiz em parte', { exact: true })).toHaveAttribute('aria-checked', 'true');
   expect(api.errosDaPagina).toEqual([]);
 });
+
+test('"Marcar todas" sem internet grava só o digitado, uma vez por série, e "Desfazer" volta', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  // Só o peso na série 1; as outras duas em branco, mesmo com sugestão na tela.
+  await digitar(page, 1, '40');
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: /^Marcar as 3 séries por fazer/ }).click();
+  await expect(page.getByText('3 séries marcadas', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Marcar as / })).toHaveCount(0);
+  await page.context().setOffline(false);
+  await expect.poll(() => api.valores()).toEqual([['2026-10-19', 40, null, true], ['2026-10-19', null, null, true], ['2026-10-19', null, null, true]]);
+  const ids = new Set(api.enviados.map((r) => r.id));
+  expect(ids.size).toBe(3);
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(() => api.enviados.slice(3).map((r) => r.concluida)).toEqual([false, false, false]);
+  expect(new Set(api.enviados.map((r) => r.id))).toEqual(ids);
+  await expect(page.getByRole('button', { name: /^Marcar as 3 séries por fazer/ })).toBeVisible();
+  await expect(carga(page, 1)).toHaveValue('40');
+  // O desfeito continua desfeito: trocar de série, sair do exercício, esconder a página e recarregar não marcam de novo.
+  await abrirSerie(page, 2);
+  await page.getByRole('button', { name: /^Próximo/ }).click();
+  await esconder(page);
+  await page.goto(EXERCICIO);
+  await expect(carga(page, 1)).toHaveValue('40');
+  await esconder(page);
+  await page.waitForTimeout(500);
+  expect(api.enviados.map((r) => r.concluida)).toEqual([true, true, true, false, false, false]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+/** O último envio de cada série, na ordem em que as séries chegaram: repetições e se ficou feita. */
+const ultimos = (enviados: RegistroEnvio[]) => [...new Map(enviados.map((r) => [r.serieUid, r])).values()].map((r) => [r.repeticoes, r.concluida]);
+
+test('"Desfazer" de "Marcar todas" não mexe na série corrigida depois', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await page.getByRole('button', { name: /^Marcar as 3 séries por fazer/ }).click();
+  await expect.poll(() => api.enviados.length).toBe(3);
+  await page.getByRole('button', { name: 'Editar série 1', exact: true }).click();
+  await reps(page, 1).fill('12');
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(() => ultimos(api.enviados)).toEqual([[12, true], [null, false], [null, false]]);
+  await expect(reps(page, 1)).toHaveValue('12');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('"Desfazer" de "Marcar todas" não apaga o digitado na série desmarcada depois', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await page.getByRole('button', { name: /^Marcar as 3 séries por fazer/ }).click();
+  await expect.poll(() => api.enviados.length).toBe(3);
+  await marcar(page, 2).click();
+  await carga(page, 2).fill('50');
+  await reps(page, 2).fill('8');
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(() => ultimos(api.enviados).map(([, feita]) => feita)).toEqual([false, false, false]);
+  await expect(carga(page, 2)).toHaveValue('50');
+  await expect(reps(page, 2)).toHaveValue('8');
+  await esconder(page);
+  await expect.poll(() => ultimos(api.enviados)).toEqual([[null, false], [8, true], [null, false]]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('"Desfazer" de "Série 1 salva" não mexe na série corrigida depois', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await digitar(page, 1, '40', '10');
+  await abrirSerie(page, 2);
+  await expect(page.getByText('Série 1 salva', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Editar série 1', exact: true }).click();
+  await reps(page, 1).fill('12');
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await page.waitForTimeout(3000);
+  expect(ultimos(api.enviados)).toEqual([[12, true]]);
+  await expect(reps(page, 1)).toHaveValue('12');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('"Usar nas próximas" preenche as seguintes sem marcar: nada delas é enviado', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await digitar(page, 1, '40', '10');
+  await page.getByRole('button', { name: 'Usar nas próximas: 40 kg × 10 nas séries 2 e 3, sem marcar', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Usar nas próximas/ })).toHaveCount(0);
+  await abrirSerie(page, 2);
+  await expect(carga(page, 2)).toHaveValue('40');
+  await expect(reps(page, 2)).toHaveValue('10');
+  await esconder(page);
+  await page.waitForTimeout(500);
+  // Só a série 1, que o aluno digitou, virou registro.
+  await expect.poll(() => api.valores()).toEqual([['2026-10-19', 40, 10, true]]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('a dica da primeira vez some no "Entendi" e não volta', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  const dica = page.getByRole('heading', { name: 'Digitou, salvou', exact: true });
+  await expect(dica).toBeVisible();
+  await page.getByRole('button', { name: 'Entendi', exact: true }).click();
+  await expect(dica).toHaveCount(0);
+  await page.reload();
+  await expect(carga(page, 1)).toBeVisible();
+  await expect(dica).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});

@@ -245,7 +245,7 @@ test('o uso acompanha o que muda: pagar, criar, editar e excluir lançamento, da
   await confere('Consultoria', /^0 lançamentos/, /^Receitas/);
   await page.getByRole('tab', { name: 'Cobranças' }).click();
   await page.getByRole('button', { name: /^Ações da cobrança de Aluna Atrasada/ }).click();
-  await page.getByRole('button', { name: /^Registrar pagamento/ }).click();
+  await page.getByRole('dialog', { name: /^Aluna Atrasada · / }).getByRole('button', { name: /^Registrar pagamento/ }).click();
   await page.getByRole('dialog', { name: 'Revisar pagamentos' }).getByRole('button', { name: 'Registrar 1 pagamento' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Registrar 1 pagamento' }).click();
   await expect.poll(() => estado.cobrancas[0].situacao).toBe('PAGA');

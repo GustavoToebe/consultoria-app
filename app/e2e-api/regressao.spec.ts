@@ -114,6 +114,8 @@ test('treinador cadastra o aluno, abre o acesso e publica treino e dieta', async
   await page.getByRole('button', { name: /^Novo alimento/ }).click();
   const alimentos = page.getByRole('dialog', { name: 'Escolher alimento' });
   await alimentos.getByRole('option', { name: /^Banana prata/ }).click();
+  // Vários de uma vez (menos cliques 2): o toque marca e o botão adiciona.
+  await alimentos.getByRole('button', { name: 'Adicionar alimento', exact: true }).click();
   await expect(alimentos).toHaveCount(0);
   expect(await publicarAlteracoes(page), 'publicar a dieta').toBe(200);
   api.conferir();

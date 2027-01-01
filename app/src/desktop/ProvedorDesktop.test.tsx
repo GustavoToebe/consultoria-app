@@ -2,6 +2,7 @@
 import { Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { esvaziarDeposito } from '../offline/depositoDeRascunhos';
 import type { ItemFilaDesktop, ResumoFilaDesktop } from '../offline/repositorioDesktop';
 import { cacheImagensDesktop } from './cacheImagensDesktop';
 import { EVENTO_JANELA_VISIBILIDADE } from './gerenciadorDeAbas';
@@ -58,6 +59,7 @@ jest.mock('../plataforma/ponteDesktop', () => ({
 
 const mockPedirSaida = jest.fn<void, [() => void]>();
 const mockGuarda = jest.requireActual<typeof import('../ui/guarda')>('../ui/guarda').criarGuarda(mockPedirSaida);
+jest.mock('../offline/depositoDeRascunhos', () => ({ esvaziarDeposito: jest.fn(async () => undefined) }));
 jest.mock('../ui/GuardaDeSaida', () => ({ guardaAtiva: () => mockGuarda }));
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
@@ -782,6 +784,7 @@ describe('desktop/ProvedorDesktop', () => {
       await ultimoPropsSobre?.aoAlterarComputadorCompartilhado?.(true);
     });
     expect(mockInvocarComando).toHaveBeenCalledWith('banco_fechar_conta', { limparArquivos: true });
+    expect(esvaziarDeposito).toHaveBeenCalled();
 
     // A5: evento overtraining:abrir-diagnostico abre modal Sobre com gatilho 0
     act(() => {

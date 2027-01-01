@@ -1,4 +1,4 @@
-import { Check, Pencil, Repeat, Timer, TriangleAlert, X } from 'lucide-react-native';
+import { Check, CopyPlus, Pencil, Repeat, Timer, TriangleAlert, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -96,6 +96,7 @@ export function LinhaDaSerie({
   porPonto,
   exercicio,
   online,
+  nasProximas = null,
 }: {
   calculada: SerieCalculada;
   indice: number;
@@ -144,6 +145,8 @@ export function LinhaDaSerie({
   exercicio: string;
   /** Há internet? Diz a situação da série ("Salva, aguardando internet"); ausente (prévia) = sem a linha. */
   online?: boolean;
+  /** "Usar nas próximas": preenche (sem marcar) as seguintes com o digitado aqui; nulo = nada para copiar. */
+  nasProximas?: { rotuloAcessivel: string; aplicar: () => void } | null;
 }) {
   const { cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -346,7 +349,7 @@ export function LinhaDaSerie({
       {avisoDasReps ? <FaixaDeProgressao texto={avisoDasReps} forma="rodape" /> : null}
     </>
   ) : null;
-  const temRodape = editando || anterior != null || rapidas.length > 0 || (!!repetir && !feita);
+  const temRodape = editando || anterior != null || rapidas.length > 0 || (!feita && (!!repetir || !!nasProximas));
 
   return (
     <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={feita} ativa={aberta} editando={editando} compacto={resumida} rodape={avisoNaBase}>
@@ -469,6 +472,9 @@ export function LinhaDaSerie({
                 {rapidas.length ? <RepsRapidas numeros={rapidas} numero={numero} selecionado={reps} aoEscolher={(n) => { validar(cargaInvalida, false); mudar({ repeticoes: n }); }} /> : null}
                 {repetirUltimaVez && !feita ? (
                   <Botao rotulo="Repetir" rotuloAcessivel={`Repetir a última vez na série ${numero}, sem marcar`} tipo="fantasma" tamanho="pequeno" Icone={Repeat} aoTocar={() => preencherUltimaVez(repetirUltimaVez)} />
+                ) : null}
+                {nasProximas && !feita ? (
+                  <Botao rotulo="Usar nas próximas" rotuloAcessivel={nasProximas.rotuloAcessivel} tipo="fantasma" tamanho="pequeno" Icone={CopyPlus} aoTocar={nasProximas.aplicar} />
                 ) : null}
                 {repetir && !feita ? (
                   <Botao rotulo={repetir.rotulo} rotuloAcessivel={`${repetir.rotulo} da série ${indice} e marcar a série ${numero} como feita`} tipo="fantasma" tamanho="pequeno" Icone={Repeat}

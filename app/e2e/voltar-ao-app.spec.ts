@@ -83,7 +83,8 @@ test('Histórico do aluno: a volta busca o período uma vez, mesmo com o pacote 
   const { pedidos, painel, errosDaPagina } = await abrirAluno(page, '/aluno/historico');
   // O período da tela (30 dias); as buscas do provedor começam na semana ou no início do plano.
   const periodo = () => pedidos.filter((p) => p.caminho === '/aluno/execucoes' && (p.busca.get('de') ?? '') < '2026-10-01').length;
-  await expect.poll(periodo).toBeGreaterThan(0);
+  // A resposta já na tela (o vazio), não só o pedido feito: volta com a busca em voo não busca de novo, por desenho.
+  await expect(page.getByText('Os treinos que você registrar aparecem aqui.', { exact: true })).toBeVisible();
   await page.clock.fastForward(5_000);
   const antes = periodo();
 
@@ -102,6 +103,15 @@ const painelDoTreinador = (total: number): PainelTreinador => ({
   alunosSemPastaComPeriodo: 0, alunosSemRegistroTotal: total, alunosSemAcesso: 0, alunosInativos: 0, sessoesConcluidas7Dias: 4,
 });
 
+/** A lista do bloco, com um aluno cujo nome diz de qual resposta veio. */
+const semRegistro = (total: number): TelaSemRegistro => ({
+  dias: 7, total, voltaram: [], avisosEnviados7Dias: 0, mensagem: '',
+  itens: [{
+    id: `a0000000-0000-4000-8000-00000000000${total}`, nome: `Aluno Fictício ${total}`, ultimoRegistro: null, ultimaSessao: null,
+    planoDesde: '2026-10-01', dias: 10, avisoEnviadoEm: null, telefone: null, pasta: null, responsavel: null, tags: [], motivo: 'NAO_REGISTROU' as const,
+  }],
+});
+
 test('Início do treinador: os blocos atualizam na volta, sem repetir a busca e sem trocar por erro', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.install({ time: new Date('2026-10-19T12:00:00-03:00') });
@@ -111,7 +121,7 @@ test('Início do treinador: os blocos atualizam na volta, sem repetir a busca e 
     'GET /painel': (_p, route) => json(route, painelDoTreinador(servidor.total)),
     'GET /painel/sem-registro': (_p, route) => (servidor.fora
       ? json(route, erroApi(503, 'Fora do ar.').corpo, 503)
-      : json(route, { dias: 7, total: servidor.total, itens: [], voltaram: [], avisosEnviados7Dias: 0, mensagem: '' } satisfies TelaSemRegistro)),
+      : json(route, semRegistro(servidor.total))),
     'GET /recordes/semana': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
     'GET /trocas-de-exercicio/pendentes': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, trocas: [] } },
     'GET /alunos/aniversariantes': { corpo: [] },
@@ -120,6 +130,9 @@ test('Início do treinador: os blocos atualizam na volta, sem repetir a busca e 
   const numero = (n: number) => page.getByRole('link', { name: new RegExp(`^Alunos sem treino registrado há mais de \\d+ dias: ${n}$`) });
   await page.goto('/treinador');
   await expect(numero(3)).toBeVisible();
+  // O número vem do `/painel`; o nome na lista prova que a busca contada aqui (`/painel/sem-registro`) também respondeu.
+  const naLista = (n: number) => page.getByText(`Aluno Fictício ${n}`, { exact: true });
+  await expect(naLista(3)).toBeVisible();
   const naAbertura = buscas();
 
   servidor.total = 5;
@@ -130,6 +143,7 @@ test('Início do treinador: os blocos atualizam na volta, sem repetir a busca e 
   await page.clock.fastForward('01:05');
   await tresVoltas(page);
   await expect(numero(5)).toBeVisible();
+  await expect(naLista(5)).toBeVisible();
   await page.clock.fastForward(5_000);
   expect(buscas()).toBe(naAbertura + 1);
 

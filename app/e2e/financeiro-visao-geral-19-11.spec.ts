@@ -7,13 +7,12 @@ import { caixaParada } from './layoutEstavel';
 
 /**
  * Visão geral do Financeiro, financeiro (19/11): os seis indicadores em colunas iguais (6, 3 + 3, 2 ou 1; nunca 5 + 1) com
- * a mesma altura na linha, os quatro do Resultado do mês (4, 2 + 2 ou 1), a tabela dos alunos com cobrança vencida (um por
+ * a mesma altura na linha, a tabela dos alunos com cobrança vencida (um por
  * linha, 30/11) com as colunas distribuídas (cabeçalho com as mesmas larguras das linhas, 24 px entre colunas, total à
  * direita, ações coladas à direita) e o mês em MM/AAAA na fonte numérica. Relógio em 19/10/2026, só dados fictícios.
  */
 
 const INDICADORES = ['Recebido no período', 'A receber', 'Vencidas', 'Receita recorrente mensal', 'Alunos pagantes', 'Valor médio por aluno'];
-const PARCELAS = ['Recebido das cobranças', 'Entradas avulsas', 'Saídas avulsas', 'Resultado'];
 const INADIMPLENTES = [
   INADIMPLENTE,
   { ...INADIMPLENTE, cobrancaMaisAntigaId: 'c0000000-0000-4000-8000-0000000000a2', alunoId: 'a0000000-0000-4000-8000-0000000000b2', alunoNome: 'Aluno Ficticio Dois', maiorAtrasoDias: 44 },
@@ -29,7 +28,7 @@ async function abrir(page: Page, largura: number, preferencias: Record<string, u
   await fixarHoje(page);
   const r = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro({ inadimplentes: INADIMPLENTES })) });
   await page.goto('/treinador/financeiro');
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recebido no período' })).toBeVisible();
   return r;
 }
 
@@ -57,24 +56,20 @@ async function linhasDosCartoes(page: Page, rotulos: string[]) {
   return { porLinha: [...linhas.values()].map((l) => l.length), largura: Math.round(largura) };
 }
 
-for (const [largura, indicadores, parcelas] of [
-  [1920, [6], [4]],
-  // 15/12: o Resultado do mês passa a 2 + 2 em 1280 (R$ 1.000.000,00 inteiro na parcela).
-  [1280, [3, 3], [2, 2]],
-  [1024, [2, 2, 2], [2, 2]],
-  [390, [1, 1, 1, 1, 1, 1], [1, 1, 1, 1]],
+for (const [largura, indicadores] of [
+  [1920, [6]],
+  [1280, [3, 3]],
+  [1024, [2, 2, 2]],
+  [390, [1, 1, 1, 1, 1, 1]],
 ] as const) {
-  test(`grade dos indicadores em ${largura}: ${indicadores.join(' + ')} e resultado do mês ${parcelas.join(' + ')}, mesma altura na linha`, async ({ page }, testInfo) => {
+  test(`grade dos indicadores em ${largura}: ${indicadores.join(' + ')}, mesma altura na linha`, async ({ page }, testInfo) => {
     const { errosDaPagina } = await abrir(page, largura);
     let seis!: Awaited<ReturnType<typeof linhasDosCartoes>>;
-    let quatro!: Awaited<ReturnType<typeof linhasDosCartoes>>;
     await assentado(async () => {
       seis = await linhasDosCartoes(page, INDICADORES);
-      quatro = await linhasDosCartoes(page, PARCELAS);
       expect(seis.porLinha).toEqual(indicadores);
-      expect(quatro.porLinha).toEqual(parcelas);
     });
-    testInfo.annotations.push({ type: `grade em ${largura}`, description: `indicadores ${seis.largura} px, resultado ${quatro.largura} px` });
+    testInfo.annotations.push({ type: `grade em ${largura}`, description: `indicadores ${seis.largura} px` });
     // Os títulos seguem h2 (a tela não perdeu a navegação por títulos).
     await expect(page.getByRole('heading', { name: 'Valor médio por aluno', level: 2 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -143,13 +138,12 @@ for (const largura of [1280, 1920]) {
   });
 }
 
-test('mês em MM/AAAA na fonte numérica: movimento de alunos, resultado do mês e eixo do gráfico', async ({ page }) => {
+test('mês em MM/AAAA na fonte numérica: movimento de alunos e eixo do gráfico', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280);
   const mes = page.getByRole('table', { name: 'Movimento de alunos por mês' }).getByText('10/2026', { exact: true });
   await expect(mes).toBeVisible();
   await expect(mes).toHaveCSS('font-family', /mono/i);
   await expect(page.getByText(/^out\/2026/)).toHaveCount(0);
-  await expect(page.getByText('Mês de 10/2026 · sempre o mês de hoje, não muda com o período escolhido')).toBeVisible();
   // Eixo do gráfico: o mês inteiro cabe na faixa (64 px no mínimo) sem encostar no vizinho.
   const eixo = page.locator('svg text', { hasText: /^10\/2026$/ });
   await expect(eixo).toHaveCount(1);

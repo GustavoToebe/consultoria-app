@@ -20,10 +20,12 @@ interface Props {
   aoVer: (t: TentativaDoCampeonato) => void;
   aoApagar: (t: TentativaDoCampeonato) => void;
   aoMostrarVideo: (mostrar: boolean) => void;
+  /** Veio do aparelho, que não guarda o motivo da recusa: a linha dele não aparece. */
+  doAparelho?: boolean;
 }
 
 /** A parte de quem participa: o resultado, o que a equipe decidiu de cada tentativa e a escolha de mostrar o vídeo. */
-export function MinhasTentativas({ desafio, marca, aoVer, aoApagar, aoMostrarVideo }: Props) {
+export function MinhasTentativas({ desafio, marca, aoVer, aoApagar, aoMostrarVideo, doAparelho = false }: Props) {
   const { cores } = useTema();
   const tentativas = desafio.minhasTentativas ?? [];
   const resultado = meuResultado(desafio);
@@ -41,7 +43,7 @@ export function MinhasTentativas({ desafio, marca, aoVer, aoApagar, aoMostrarVid
           <SubtituloDeDados>{`Suas tentativas (${tentativasUsadas(desafio)} de ${maximo})`}</SubtituloDeDados>
           <View role="list">
             {tentativas.map((t, i) => (
-              <LinhaDaTentativa key={t.id} tentativa={t} marca={marca} comFio={i < tentativas.length - 1} aoVer={() => aoVer(t)} aoApagar={() => aoApagar(t)} />
+              <LinhaDaTentativa key={t.id} tentativa={t} doAparelho={doAparelho} marca={marca} comFio={i < tentativas.length - 1} aoVer={() => aoVer(t)} aoApagar={() => aoApagar(t)} />
             ))}
           </View>
         </View>
@@ -54,8 +56,8 @@ export function MinhasTentativas({ desafio, marca, aoVer, aoApagar, aoMostrarVid
   );
 }
 
-function LinhaDaTentativa({ tentativa: t, marca, comFio, aoVer, aoApagar }: {
-  tentativa: TentativaDoCampeonato; marca: MarcaDoDesafio; comFio: boolean; aoVer: () => void; aoApagar: () => void;
+function LinhaDaTentativa({ tentativa: t, marca, comFio, aoVer, aoApagar, doAparelho }: {
+  tentativa: TentativaDoCampeonato; marca: MarcaDoDesafio; comFio: boolean; aoVer: () => void; aoApagar: () => void; doAparelho: boolean;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -72,7 +74,7 @@ function LinhaDaTentativa({ tentativa: t, marca, comFio, aoVer, aoApagar }: {
         <Selo texto={selo.texto} tipo={selo.tipo} />
       </View>
       {foiCorrigida(t) ? <Texto numerico>{`A equipe corrigiu. Você tinha enviado ${enviada}.`}</Texto> : null}
-      {t.situacao === 'RECUSADA' ? <Texto>{`Motivo: ${textoDoMotivoDaRecusa(t.motivo)}.${t.observacao ? ` ${t.observacao}` : ''}`}</Texto> : null}
+      {t.situacao === 'RECUSADA' && !doAparelho ? <Texto>{`Motivo: ${textoDoMotivoDaRecusa(t.motivo)}.${t.observacao ? ` ${t.observacao}` : ''}`}</Texto> : null}
       <Texto variante="pequeno" numerico>
         {naoTerminou ? 'O vídeo não chegou inteiro. Esta não gasta tentativa: envie a marca de novo.' : `Enviada em ${dataHoraParaTela(t.enviadaEm)}`}
       </Texto>

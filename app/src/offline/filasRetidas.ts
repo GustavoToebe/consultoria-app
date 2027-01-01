@@ -4,6 +4,7 @@ import { ehDesktop } from '../plataforma/ambiente';
 import { asyncStorage, type ChaveValor } from './armazenamento';
 import { abrirRepositorio } from './abrirRepositorio';
 import { apagarMidiasVencidas, apagarTodasAsMidiasLocais } from './arquivoDeMidia';
+import { apagarRascunhosVencidos } from './depositoDeRascunhos';
 import type { RepositorioLocal } from './repositorioLocal';
 import { novoUid } from '../dominio/uid';
 
@@ -57,6 +58,8 @@ export async function esquecerFilaRetida(usuarioId: string, { kv = asyncStorage 
  * conta só (a de outra pessoa leria vazio): nada é aberto, e o prazo de lá é do `SessaoProvider`.
  */
 export async function varrerFilasRetidas({ kv = asyncStorage, abrir, exceto, dono }: Dependencias = {}): Promise<number> {
+  // Rascunho do campeonato: mesmo prazo, de qualquer usuário, também no desktop (no computador compartilhado, todos).
+  await apagarRascunhosVencidos().catch(() => undefined);
   const abrirDe = abrir ?? ((id: string) => abrirRepositorio(id, novoUid));
   const ids = await ler(kv);
   // A mídia de quem está na conta não sai pela idade: a sobra dele é do `conciliarMidiasLocais`.

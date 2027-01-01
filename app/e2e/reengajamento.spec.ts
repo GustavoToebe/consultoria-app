@@ -200,7 +200,7 @@ for (const largura of [390, 1280]) {
       await fixarHoje(page);
       const aluno = (n: number, nome: string, ultimoRegistro: string, dias: number, avisoEnviadoEm: string | null) => ({
         id: `a0000000-0000-4000-8000-00000000010${n}`, nome, ultimoRegistro, ultimaSessao: null, planoDesde: null, dias, avisoEnviadoEm,
-        telefone: null, pasta: null, responsavel: null, tags: [],
+        telefone: null, pasta: null, responsavel: null, tags: [], motivo: 'PAROU' as const,
       });
       const tela: TelaSemRegistro = {
         dias: 7, total: 2, voltaram: [], avisosEnviados7Dias: 1, mensagem: 'Oi, {primeiro_nome}!',

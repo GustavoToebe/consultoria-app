@@ -73,14 +73,14 @@ test('A01 — Início', async ({ page }) => {
   const api = await abrirComoLucas(page, e, '/aluno');
   await expect(page.getByRole('heading', { name: 'Olá, Lucas.' })).toBeVisible();
   await expect(page.getByText(SESSAO_DE_HOJE.nome).first()).toBeVisible();
-  const verTreino = page.getByRole('button', { name: /^Ver meu treino/ });
+  const verTreino = page.getByRole('button', { name: /^Ver a lista/ });
   await expect(verTreino).toBeVisible();
 
   const g = new GravadorFluxo(page, { id: 'A01', nomeCurto: 'inicio', titulo: 'Início', superficie: 'aluno', api });
   await g.quadro({
     passo: 'inicio',
     descricao: `Início do Lucas: Hoje com "${SESSAO_DE_HOJE.nome}", dieta e água do dia, semana e nível`,
-    foco: [page.getByText('Hoje', { exact: true }), verTreino, page.getByText('Consulte a lista antes de começar.')],
+    foco: [page.getByText('Hoje', { exact: true }), page.getByRole('button', { name: /^Começar treino/ }), verTreino],
     toque: verTreino,
   });
   await verTreino.click();

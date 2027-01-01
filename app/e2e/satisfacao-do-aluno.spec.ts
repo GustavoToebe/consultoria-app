@@ -6,7 +6,7 @@ import { fixarHoje, SESSOES_COM_DIAS, sessaoDeAlunoComTreino } from './aluno';
 
 /**
  * Pesquisa de satisfação do aluno (`docs/planos/pesquisa-de-satisfacao-nps.md`): o cartão do Início (aparece com convite,
- * "Agora não" some e avisa o servidor, o "Ver meu treino" continua na primeira tela em 390), os passos (3 com áreas, 2 sem),
+ * "Agora não" some e avisa o servidor, o "Começar treino" continua na primeira tela em 390), os passos (3 com áreas, 2 sem),
  * o corpo enviado e o "não está mais disponível" (404 `SEM_CONVITE`, o que a API devolve, e 409), em 390 e 1280. Capturas
  * em `E2E_CAPTURAS`. Só dados fictícios.
  */
@@ -60,7 +60,7 @@ for (const largura of [390, 1280]) {
     await expect(cartao).toBeVisible();
     await expect(cartao.getByRole('heading', { name: 'Como está sendo sua experiência?' })).toBeVisible();
     // O primário da tela continua sendo o do Hoje, e no celular ele segue na primeira tela.
-    const hoje = await page.getByRole('button', { name: /^Ver meu treino/ }).boundingBox();
+    const hoje = await page.getByRole('button', { name: /^Começar treino/ }).boundingBox();
     expect(hoje && hoje.y + hoje.height).toBeLessThan(largura < 768 ? 844 : 800);
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/satisfacao-cartao-${largura}.png` });
 
@@ -121,7 +121,7 @@ for (const largura of [390, 1280]) {
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/satisfacao-enviada-${largura}.png` });
 
     await page.getByRole('button', { name: 'Voltar ao início' }).click();
-    await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Começar treino/ })).toBeVisible();
     await expect(page.getByTestId('cartao-satisfacao')).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
@@ -156,13 +156,13 @@ for (const [largura, status, codigo] of [[390, 404, 'SEM_CONVITE'], [1280, 409, 
     await expect(page.getByText('Esta avaliação não está mais disponível')).toBeVisible();
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/satisfacao-indisponivel-${status}-${largura}.png` });
     await page.getByRole('button', { name: 'Voltar ao início' }).click();
-    await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Começar treino/ })).toBeVisible();
   });
 }
 
 test('sem convite aberto o Início não mostra o cartão e a rota diz que não há avaliação (1280px)', async ({ page }) => {
   await abrir(page, { largura: 1280, pendente: NENHUMA });
-  await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Começar treino/ })).toBeVisible();
   await expect(page.getByTestId('cartao-satisfacao')).toHaveCount(0);
   await page.goto('/aluno/satisfacao');
   await expect(page.getByText('Nenhuma avaliação pendente')).toBeVisible();
