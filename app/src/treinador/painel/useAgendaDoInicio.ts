@@ -43,7 +43,7 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   const { de, ate } = periodoDaAgendaDoInicio(o.hoje);
   // O mês folheado fica sem cópia: leria a do mês de hoje.
   const semCopia = { aoVoltar: o.aoVoltar };
-  const opcoes = { ...semCopia, copia: copiaDoInicio() };
+  const opcoes = { ...semCopia, copia: copiaDoInicio };
 
   const agendas = useCarregar(o.ligada ? 'inicio:agenda:agendas' : null, () => listarAgendasPessoais(), opcoes);
   const pessoais: AgendaPessoal[] | null = agendas.erro ? null : agendas.dados ?? null;

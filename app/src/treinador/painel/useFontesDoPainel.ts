@@ -45,7 +45,7 @@ function buscar(c: ConsultaDoPainel): Promise<unknown> {
 
 /** Uma vaga: busca a consulta pedida (ou nada, com `null`). */
 function useVaga(c: ConsultaDoPainel | undefined, aoVoltar: boolean) {
-  const r = useCarregar<unknown>(c ? chaveDaConsulta(c) : null, () => (c ? buscar(c) : Promise.resolve(null)), { aoVoltar, copia: copiaDoInicio() });
+  const r = useCarregar<unknown>(c ? chaveDaConsulta(c) : null, () => (c ? buscar(c) : Promise.resolve(null)), { aoVoltar, copia: copiaDoInicio });
   return { ...r, ligada: !!c };
 }
 

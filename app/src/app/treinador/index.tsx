@@ -197,7 +197,7 @@ export default function InicioTreinador() {
   const meusDoAniversario = meusDe('aniversarios');
   const chaveDoAniversario = visiveis.includes('aniversarios') && preferenciasLidas && !semAlunosSabido
     ? `inicio:aniversarios:${diasDoAniversario}:${meusDoAniversario}` : null;
-  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario), { aoVoltar, copia: copiaDoInicio() });
+  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario), { aoVoltar, copia: copiaDoInicio });
   const recarregarAniversarios = carregarAniversarios.recarregar;
   const fonteDoAniversario = chaveDoAniversario ? fonteDaConsulta(carregarAniversarios) : FONTE_CARREGANDO;
   const aniversariantes = useMemo(
@@ -209,7 +209,7 @@ export default function InicioTreinador() {
   const meusDoSemRegistro = meusDe('semRegistro');
   const chaveDoSemRegistro = visiveis.includes('semRegistro') && preferenciasLidas && !semAlunosSabido
     ? `inicio:sem-registro:${meusDoSemRegistro}:${dias}` : null;
-  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias), { aoVoltar, copia: copiaDoInicio() });
+  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias), { aoVoltar, copia: copiaDoInicio });
   const recarregarSemRegistro = carregarSemRegistro.recarregar;
   const fonteDoSemRegistro = chaveDoSemRegistro ? fonteDaConsulta(carregarSemRegistro) : FONTE_CARREGANDO;
 
@@ -239,7 +239,7 @@ export default function InicioTreinador() {
   // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
   // Falha ou 503 escondem só estas pendências; o resto do Início segue.
   const verCobrancas = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER') && !semAlunosSabido;
-  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus), { aoVoltar, copia: copiaDoInicio() });
+  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus), { aoVoltar, copia: copiaDoInicio });
   const recarregarCobrancas = carregarCobrancas.recarregar;
   const fonteCobrancas = verCobrancas ? fonteDaConsulta(carregarCobrancas) : FONTE_CARREGANDO;
   const itensDeCobranca = fonteCobrancas.situacao === 'pronta' && Array.isArray(fonteCobrancas.dados.itens) ? fonteCobrancas.dados.itens : null;

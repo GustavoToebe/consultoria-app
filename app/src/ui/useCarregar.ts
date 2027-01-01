@@ -18,7 +18,7 @@ export interface OpcoesDoCarregar<T> {
    * Última resposta guardada no computador (Início do app de computador): aparece enquanto a nova não chega e fica quando a
    * busca falha por falta de conexão ou do servidor. `em` devolve de quando é o que está na tela.
    */
-  copia?: CopiaLocal;
+  copia?: () => CopiaLocal | undefined;
 }
 
 export interface CopiaLocal {
@@ -86,7 +86,7 @@ export function useCarregar<T>(chave: string | null, buscar: (chave: string) => 
     let vivo = true;
     let respondeu = false;
     buscadoEm.current = Date.now();
-    const local = copiaAtual.current;
+    const local = copiaAtual.current?.();
     // `rodada: -1`: o guardado conta como "ainda carregando".
     void local?.ler(chave).then((guardado) => {
       if (!vivo || respondeu || !guardado) return;
@@ -102,12 +102,13 @@ export function useCarregar<T>(chave: string | null, buscar: (chave: string) => 
         setEstado({ chave, rodada, dados, em });
       },
       (erro: unknown) => {
+        // Antes do `vivo`: a tela que já saiu não deixa guardado o que o servidor recusou.
+        if (recusado(erro)) local?.apagar(chave);
         if (!vivo) return;
         buscadoEm.current = 0;
         if (!local) return setEstado({ chave, rodada, erro });
         if (recusado(erro)) {
           respondeu = true;
-          local.apagar(chave);
           return setEstado({ chave, rodada, erro });
         }
         // Sem conexão ou 5xx: o guardado (mesmo que ainda esteja sendo lido) vale mais que a falha.
@@ -138,7 +139,7 @@ export function useCarregar<T>(chave: string | null, buscar: (chave: string) => 
       emVoo = true;
       buscadoEm.current = Date.now();
       // A cópia de quando o pedido saiu: a de um render depois pode já ser de outra conta.
-      const local = copiaAtual.current;
+      const local = copiaAtual.current?.();
       // Só troca se a tela ainda mostra o de quando o pedido saiu (`definir` ou outra busca no meio ganham).
       const trocar = (novo: Estado<T>) => setEstado((atual) => (atual === antes ? novo : atual));
       buscarAtual.current(chave).then(
@@ -152,12 +153,10 @@ export function useCarregar<T>(chave: string | null, buscar: (chave: string) => 
         },
         (erro: unknown) => {
           emVoo = false;
+          if (recusado(erro)) local?.apagar(chave);
           if (!vivo) return;
           buscadoEm.current = 0;
-          if (recusado(erro)) {
-            local?.apagar(chave);
-            trocar({ chave, rodada, erro });
-          }
+          if (recusado(erro)) trocar({ chave, rodada, erro });
         },
       );
     });

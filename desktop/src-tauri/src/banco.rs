@@ -1631,8 +1631,32 @@ fn copiar_banco(
             )
         })?;
 
+    if tirar_copia_do_inicio(&caminho_destino).is_err() {
+        let _ = fs::remove_file(&caminho_destino);
+        return Err(ErroDesktop::Interno(
+            "Falha ao concluir o backup consistente do banco local.".to_string(),
+        ));
+    }
+
     aplicar_retencao_backups(&dir_backups, hash_conta, MAXIMO_BACKUPS_POR_CONTA)?;
     Ok(nome_arquivo)
+}
+
+/// A cópia do Início sai na sessão recusada e na troca de conta; a cópia de segurança não a leva.
+fn tirar_copia_do_inicio(caminho: &Path) -> rusqlite::Result<()> {
+    let copia = Connection::open(caminho)?;
+    // Backup anterior à migração de um banco ainda sem tabelas.
+    let tem_kv: bool = copia.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'kv_registros')",
+        [],
+        |linha| linha.get(0),
+    )?;
+    if tem_kv {
+        // `VACUUM`: a linha apagada não fica em página livre do arquivo.
+        copia
+            .execute_batch("DELETE FROM kv_registros WHERE chave LIKE 'copia-inicio:%'; VACUUM;")?;
+    }
+    Ok(())
 }
 
 /// Limpa arquivos SQLite (`.sqlite3`, `-wal`, `-shm`, `-journal`), backups pré-migração
@@ -3075,6 +3099,36 @@ mod tests {
         );
 
         drop(banco_b);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backup_nao_leva_a_copia_do_inicio() {
+        let dir = diretorio_temporario_teste("backup_sem_copia");
+        let mut banco = BancoConta::abrir(
+            &dir,
+            AmbienteDesktop::Dev,
+            "consultoria-1",
+            "usuario-1",
+            false,
+            &ProvedorChaveMemoria::default(),
+        )
+        .expect("deve abrir banco");
+        banco.kv_gravar("copia-inicio:painel", "{}").unwrap();
+        banco.kv_gravar("treinos:rascunho", "{}").unwrap();
+
+        let nome = banco.fazer_backup_seguro().expect("backup").nome_arquivo;
+
+        let chaves: String = Connection::open(dir.join("backups").join(nome))
+            .unwrap()
+            .query_row("SELECT group_concat(chave) FROM kv_registros", [], |l| {
+                l.get(0)
+            })
+            .unwrap();
+        assert_eq!(chaves, "treinos:rascunho");
+        assert!(banco.kv_ler("copia-inicio:painel").unwrap().is_some());
+
+        drop(banco);
         let _ = fs::remove_dir_all(&dir);
     }
 

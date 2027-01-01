@@ -101,9 +101,8 @@ export function BuscaNaTela({ raiz, gatilho, aoFechar }: { raiz: RefObject<View 
 
   return (
     <View
-      {...({ dataSet: { busca: 'fora' } } as object)}
+      {...({ dataSet: { busca: 'fora' }, role: 'search' } as object)}
       testID="busca-na-tela"
-      role="search"
       style={[estilos.barra, { backgroundColor: cores.superficie, borderColor: cores.borda }]}>
       <View style={estilos.campo}>
         <Campo

@@ -10,7 +10,7 @@ const guardarTela = (valor: typeof tela) => {
   tela = valor;
 };
 function Sonda({ buscar, copia, aoRender }: { buscar: () => Promise<string>; copia: CopiaLocal; aoRender: typeof guardarTela }) {
-  aoRender(useCarregar('chave', buscar, { copia }));
+  aoRender(useCarregar('chave', buscar, { copia: () => copia }));
   return null;
 }
 
@@ -61,5 +61,16 @@ it('recusa do servidor tira o guardado da tela e do computador', async () => {
   await montar(() => Promise.reject(new ErroApi(403, 'SEM_PERMISSAO', 'x')), copia);
   expect(tela.erro).toBeDefined();
   expect(tela.dados).toBeUndefined();
+  expect(copia.apagar).toHaveBeenCalledWith('chave');
+});
+
+it('recusa que chega depois de a tela sair ainda apaga o guardado', async () => {
+  let recusar!: (erro: unknown) => void;
+  const copia = copiaCom({ em: 1000, dados: 'de ontem' });
+  await montar(() => new Promise<string>((_, nao) => { recusar = nao; }), copia);
+  await Renderer.act(async () => montado?.unmount());
+  montado = null;
+
+  await Renderer.act(async () => recusar(new ErroApi(403, 'SEM_PERMISSAO', 'x')));
   expect(copia.apagar).toHaveBeenCalledWith('chave');
 });

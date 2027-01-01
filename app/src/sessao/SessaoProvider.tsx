@@ -54,7 +54,7 @@ import {
   registrarAutorizacaoOnlineDesktop,
   verificarDesbloqueioOfflineDesktop,
 } from '../offline/repositorioDesktop';
-import { apagarCopiaDoInicio } from '../offline/copiaDoInicio';
+import { apagarCopiaDoInicio, conciliarCopiaDoInicio } from '../offline/copiaDoInicio';
 import { ehDesktop } from '../plataforma/ambiente';
 import {
   invocarComandoDesktop,
@@ -296,6 +296,8 @@ async function abrirBancoDesktopParaPerfil(
     // Falha ao abrir o banco local não impede a interface de exibir o estado da sessão.
     if ((erro as { codigo?: string } | null)?.codigo === 'BANCO_MAIS_NOVO') avisarBancoMaisNovo(true);
   }
+  // Antes de a tela montar: a cópia do Início feita com outro acesso não aparece.
+  await conciliarCopiaDoInicio(alvo).catch(() => undefined);
 }
 
 function contaDoBanco(perfil: Perfil | null): ContaDoBancoDesktop | null {
@@ -496,7 +498,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     setPrazoTeste(ancorarPrazoTeste(eu.prazoTeste));
     const novo=perfilAtualizado(agora,perfilDoEu(eu));
     if(!novo) return;
-    perfilAtual.current=novo;setPerfil(novo);
+    perfilAtual.current=novo;
+    // Sem `await`: um encerramento no meio não pode ser desfeito pelo `setPerfil`.
+    void conciliarCopiaDoInicio(novo).catch(() => undefined);
+    setPerfil(novo);
     await salvarPerfil(novo);
   },[]);
   // Busca automática: app de volta à tela ou internet de volta, no máximo uma a cada 5 min (efeito mais abaixo).
@@ -656,11 +661,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           const retirado = fimDefinitivoDaSessao() === 'retirado';
           // Antes de o perfil salvo sair: é dele que vem a conta.
           if (retirado) await encerrarBancoDesktop(contaDoBanco(anterior), true);
-          await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
           const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
           const guardar = ehDesktop() && !retirado && !compartilhado;
           const contaAnterior = contaDoBanco(anterior);
           if (guardar && contaAnterior && dono?.papel === 'TREINADOR') await apagarCopiaDoInicioDaConta(contaAnterior);
+          // Só depois da cópia: com o app fechado no meio, a próxima abertura ainda sabe de que conta apagar.
+          await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
           if (compartilhado && dono?.papel === 'ALUNO') await apagarTodasAsMidiasLocais(dono.id).catch(() => undefined);
           if (dono?.papel === 'ALUNO' && !guardar) await limparDadosDoAluno(dono.id, retirado ? 'excluida' : 'recusada').catch(() => undefined);
           else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
@@ -696,6 +702,14 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           setOffline(true);
           setSituacao('autenticado');
         } else {
+          // A renovação deu certo e o `/eu` falhou: no Entrar pode vir outra conta, e o Rust só abre o banco desta enquanto a
+          // sessão é dela.
+          const anterior = perfilComDono(salvo);
+          const conta = contaDoBanco(anterior);
+          if (ehDesktop() && conta && anterior?.usuario.papel === 'TREINADOR' && !(await lerComputadorCompartilhadoDesktop())) {
+            await apagarCopiaDoInicioDaConta(conta);
+            if (!ativo) return;
+          }
           setSituacao('anonimo');
         }
       }
