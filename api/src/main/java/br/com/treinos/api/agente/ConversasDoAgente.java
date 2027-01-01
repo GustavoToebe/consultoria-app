@@ -95,13 +95,13 @@ public class ConversasDoAgente {
         return mensagens.findByConversaIdOrderByCriadoEmAsc(conversaId);
     }
 
-    /** A conversa a que a alteração pertence é do usuário? (404 se não: o Desfazer não vale para a conversa de outra pessoa.) */
+    /** A conversa a que a alteração pertence, se for do usuário (404 se não: o Desfazer não vale para a conversa de outra pessoa). */
     @Transactional(readOnly = true)
-    public AgenteAlteracao alteracaoDoUsuario(UUID alteracaoId, UUID usuarioId) {
+    public UUID conversaDaAlteracao(UUID alteracaoId, UUID usuarioId) {
         AgenteAlteracao a = alteracoes.findById(alteracaoId).orElseThrow(() -> new NaoEncontradoException("Alteração não encontrada."));
         AgenteMensagem m = mensagens.findById(a.getMensagemId()).orElseThrow(() -> new NaoEncontradoException("Alteração não encontrada."));
         exigir(m.getConversaId(), usuarioId);
-        return a;
+        return m.getConversaId();
     }
 
     @Transactional(readOnly = true)
