@@ -2995,7 +2995,7 @@ export interface IdentidadeDoAgente {
 }
 
 export type CategoriaDaPreferencia = 'TREINO' | 'DIETA' | 'APELIDO' | 'ESTILO';
-export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS';
+export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS' | 'POSTS';
 /** Um combinado do "Como eu trabalho", como `POST /agente/preferencias` o devolve. */
 export interface PreferenciaDoAgente {
   id: string;
@@ -3257,6 +3257,34 @@ export interface ConexaoGoogleAgenda {
   /** Quantas mudanças do Google esperam decisão. */
   mudancas: number;
   falha: FalhaGoogleAgenda | null;
+  /** "Ver meus outros compromissos". Nulo: a consultoria não está liberada e a tela não mostra nada da opção. */
+  outrasAgendas?: { ligadas: boolean } | null;
+}
+
+/** Uma agenda do Google da qual a pessoa é dona. `id` é opaco (nunca o do Google). */
+export interface OutraAgendaGoogle {
+  id: string;
+  nome: string;
+  cor: string | null;
+  escolhida: boolean;
+}
+
+/** Compromisso de uma agenda escolhida, só leitura. No dia inteiro `inicio` e `fim` são datas, e o fim não entra. */
+export interface EventoDoGoogle {
+  titulo: string | null;
+  inicio: string;
+  fim: string;
+  diaInteiro: boolean;
+  /** O nome da agenda. */
+  agenda: string;
+  cor: string | null;
+  link: string | null;
+}
+
+export interface EventosDoGoogle {
+  eventos: EventoDoGoogle[];
+  /** Alguma agenda não respondeu ou tem compromissos demais no período. */
+  incompleto: boolean;
 }
 
 export interface HorarioGoogleAgenda {

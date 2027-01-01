@@ -6,12 +6,12 @@ import { useAviso } from '../../ui/Aviso';
 import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 
 /**
- * "Copiar link" e "Compartilhar" da página do profissional (a página e o editor). Na web, com a origem aberta. Sem a folha do sistema,
+ * "Copiar link" e "Compartilhar" da página do profissional ou, com `montar`, da consultoria (a página e o editor). Na web, com a origem aberta. Sem a folha do sistema,
  * ou se ela recusar (o navegador de dentro do Instagram), compartilhar copia; se nem copiar der, o aviso mostra o link.
  */
-export function useLinkDaPagina(codigo: string, nome: string) {
+export function useLinkDaPagina(codigo: string, nome: string, montar = linkDoProfissional) {
   const { avisar } = useAviso();
-  const link = linkDoProfissional(codigo, Platform.OS === 'web' ? window.location.origin : undefined);
+  const link = montar(codigo, Platform.OS === 'web' ? window.location.origin : undefined);
   const copiar = () => copiarOuFalhar(link).then(
     () => avisar('Link copiado.', 'sucesso'),
     () => avisar(`Não foi possível copiar. O link é ${link}`, 'neutro'),

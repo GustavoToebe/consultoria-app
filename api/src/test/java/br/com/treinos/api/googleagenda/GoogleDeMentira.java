@@ -46,6 +46,22 @@ final class GoogleDeMentira {
     volatile boolean instanciasPelaMetade;
     /** Resposta de {@code /instances} quando não é 200. */
     volatile int statusDasInstancias;
+    /** O que {@code calendarList} devolve. */
+    final List<ObjectNode> agendas = new CopyOnWriteArrayList<>();
+    /** A leitura de eventos desta agenda responde 500. */
+    volatile String eventosForaDe;
+    /** {@code calendarList} responde 500. */
+    volatile boolean listaFora;
+    /** Resposta de {@code GET calendars/id} quando não é 200. */
+    volatile int statusDaAgenda;
+    /** Corpo cru da próxima leitura de eventos de uma agenda. */
+    volatile String corpoDosEventos;
+    /** Roda no meio da leitura de eventos, antes da resposta. */
+    volatile Runnable duranteALeitura;
+    /** Roda no meio da próxima troca do código ou renovação do token. */
+    volatile Runnable duranteATroca;
+    /** Roda em cada revogação. */
+    volatile Runnable duranteARevogacao;
     /** Itens por página da lista. */
     volatile int porPagina;
     /** O que o Google tem, como {@code agendaId/eventoId}, inclusive o cancelado. */
@@ -87,6 +103,14 @@ final class GoogleDeMentira {
         guardados.clear();
         mudadoEm.clear();
         instancias.clear();
+        agendas.clear();
+        eventosForaDe = null;
+        listaFora = false;
+        statusDaAgenda = 200;
+        corpoDosEventos = null;
+        duranteALeitura = null;
+        duranteATroca = null;
+        duranteARevogacao = null;
     }
 
     ObjectNode guardado(String agenda, String id) {
@@ -136,11 +160,25 @@ final class GoogleDeMentira {
         if (fora || (calendarioFora && caminho.startsWith("/calendar/"))) {
             responder(troca, 500, "{}");
         } else if (caminho.equals("/token")) {
+            Runnable meio = duranteATroca;
+            duranteATroca = null;
+            if (meio != null) {
+                meio.run();
+            }
             token(troca, corpo);
         } else if (caminho.equals("/revoke")) {
+            if (duranteARevogacao != null) {
+                duranteARevogacao.run();
+            }
             responder(troca, 200, "{}");
         } else if (caminho.equals("/calendar/v3/calendars")) {
             responder(troca, 200, "{\"id\":\"agenda-" + sequencia.incrementAndGet() + "@group.calendar.google.com\"}");
+        } else if (caminho.equals("/calendar/v3/users/me/calendarList") && listaFora) {
+            responder(troca, 500, "{}");
+        } else if (caminho.equals("/calendar/v3/users/me/calendarList")) {
+            ObjectNode pagina = json.createObjectNode();
+            agendas.forEach(pagina.putArray("items")::add);
+            responder(troca, 200, pagina.toString());
         } else {
             calendario(troca, metodo, caminho.substring("/calendar/v3/calendars/".length()), corpo);
         }
@@ -162,12 +200,23 @@ final class GoogleDeMentira {
         if (agendaSumiu) {
             responder(troca, 404, "{}");
         } else if (partes.length == 1 && metodo.equals("GET")) {
-            responder(troca, 200, "{}");
+            responder(troca, statusDaAgenda, "{}");
         } else if (partes.length == 1) {
             eventos.removeIf(evento -> evento.startsWith(partes[0] + "/"));
             guardados.keySet().removeIf(chave -> chave.startsWith(partes[0] + "/"));
             responder(troca, 204, "");
+        } else if (partes.length == 2 && metodo.equals("GET") && partes[0].equals(eventosForaDe)) {
+            responder(troca, 500, "{}");
+        } else if (partes.length == 2 && metodo.equals("GET") && corpoDosEventos != null) {
+            String cru = corpoDosEventos;
+            corpoDosEventos = null;
+            responder(troca, 200, cru);
         } else if (partes.length == 2 && metodo.equals("GET")) {
+            Runnable meio = duranteALeitura;
+            duranteALeitura = null;
+            if (meio != null) {
+                meio.run();
+            }
             listar(troca, partes[0]);
         } else if (partes.length == 2) {
             ObjectNode evento = (ObjectNode) json.readTree(corpo);
