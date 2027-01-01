@@ -7,8 +7,16 @@ import { cspComArmazenamento, origemDoArmazenamento } from './config-armazenamen
 const { csp } = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8')).app.security;
 const diretiva = (texto, nome) => texto.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${nome} `));
 
-test('só a origem do endereço entra, e só em connect-src e media-src', () => {
-  const origem = origemDoArmazenamento(' https://balde.exemplo.invalid/pasta/ ');
+test('com o bucket no endereço, só ele é liberado', () => {
+  for (const valor of ['https://conta.exemplo.invalid/balde', 'https://conta.exemplo.invalid/balde/']) {
+    assert.equal(origemDoArmazenamento(valor), 'https://conta.exemplo.invalid/balde/');
+  }
+  assert.throws(() => origemDoArmazenamento('https://conta.exemplo.invalid/balde/outra'), /DESKTOP_ARMAZENAMENTO_URL/);
+  assert.throws(() => origemDoArmazenamento('https://conta.exemplo.invalid/a;b'), /DESKTOP_ARMAZENAMENTO_URL/);
+});
+
+test('o endereço entra só em connect-src e media-src', () => {
+  const origem = origemDoArmazenamento(' https://balde.exemplo.invalid/ ');
   assert.equal(origem, 'https://balde.exemplo.invalid');
   const nova = cspComArmazenamento(csp, origem);
   assert.ok(diretiva(nova, 'connect-src').endsWith(origem));

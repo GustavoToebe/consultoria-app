@@ -4,7 +4,8 @@
  *
  *   node scripts/config-armazenamento.mjs <saida.json>
  *
- * Sem o segredo grava `{}`: a versão sai sem tocar nem enviar vídeo. O endereço nunca vai ao log.
+ * Com o nome do bucket no fim do segredo (`https://servidor/bucket`), a janela só alcança esse bucket; sem ele, o servidor
+ * inteiro. Sem o segredo grava `{}`: a versão sai sem tocar nem enviar vídeo. O endereço nunca vai ao log.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -20,7 +21,11 @@ export function origemDoArmazenamento(valor) {
   if (!url || url.protocol !== 'https:' || url.username || url.password || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(url.hostname)) {
     throw new Error('DESKTOP_ARMAZENAMENTO_URL precisa ser um endereço https de um servidor, sem usuário nem curinga.');
   }
-  return url.origin;
+  // A API assina o endereço com o bucket no caminho; a barra no fim faz a CSP valer para tudo o que está dentro dele.
+  const balde = url.pathname.replace(/^\/|\/$/g, '');
+  if (!balde) return url.origin;
+  if (!/^[a-z0-9.-]+$/i.test(balde)) throw new Error('DESKTOP_ARMAZENAMENTO_URL aceita no caminho só o nome do bucket.');
+  return `${url.origin}/${balde}/`;
 }
 
 export function cspComArmazenamento(csp, origem) {
