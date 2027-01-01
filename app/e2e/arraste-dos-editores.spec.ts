@@ -533,6 +533,8 @@ for (const largura of [390, 1366]) {
     await radioDoModo(page, 'Simples').click();
     // O cardio com blocos é do Avançado: a troca pede confirmação.
     await page.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
+    // O modo só troca depois que a folha devolve o histórico: antes disso, a alça ainda é a da tela antiga.
+    await expect(radioDoModo(page, 'Simples')).toBeChecked();
     const costas = faixa(page).getByRole('tab', { name: /Costas/ });
     const alca = page.getByRole('button', { name: 'Reordenar, posição 1 de 3', exact: true }).first();
     await levarAte(page, alca, costas, async () => {
