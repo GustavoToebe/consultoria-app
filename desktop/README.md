@@ -85,8 +85,12 @@ testes e clippy.
 3. No GitHub, crie o environment `desktop-release` com aprovador obrigatório e restrito à branch `main`, e cadastre **nele**
    (não no repositório) `TAURI_SIGNING_PRIVATE_KEY` (o conteúdo do arquivo) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 4. Publique os redirecionamentos abaixo no proxy.
+5. **Vídeo:** crie o segredo **do repositório** (não do environment: quem compila não passa por ele)
+   `DESKTOP_ARMAZENAMENTO_URL` com o endereço `https` do servidor de onde os links de vídeo da API saem. Só a origem entra na
+   CSP do aplicativo (`scripts/config-armazenamento.mjs`). No armazenamento, o CORS precisa aceitar `PUT` e `GET` das origens
+   `http://tauri.localhost` (Windows) e `tauri://localhost` (macOS). Sem o segredo a versão sai, mas não toca nem envia vídeo.
 
-Nem o build local nem o do workflow precisam da chave privada: quem compila não recebe segredo, e o job `assinar` (runner
+Nem o build local nem o do workflow precisam da chave privada: quem compila não recebe segredo de assinatura, e o job `assinar` (runner
 limpo, só com o CLI do Tauri) assina o instalador pronto com `tauri signer sign --app-version`. A aprovação do environment é
 pedida nesse job.
 
@@ -156,6 +160,11 @@ reverter uma versão ruim, publique o código anterior com número **maior**.
 Canal **sem** `latest.json` (envio que falhou no meio): publicar e promover ficam recusados e os aplicativos só deixam de achar
 atualização. Restaure baixando o `piloto.json` da última versão válida daquele canal e reenviando-o como `latest.json` ao release
 `desktop-canal-{canal}` (no estável, antes troque o campo `canal` para `estavel`).
+
+### Imagens da marca no instalador
+
+`src-tauri/instalador/*.bmp` saem de `node desktop/scripts/gerar-imagens-do-instalador.mjs`. A página pública de download é
+`site/baixar.html`: aponta para uma versão já publicada (o aplicativo se atualiza ao abrir).
 
 ### Endereços e redirecionamentos
 
