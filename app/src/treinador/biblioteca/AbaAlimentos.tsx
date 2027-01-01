@@ -1,5 +1,5 @@
 import { Permitido } from '../../ui/Permitido';
-import { ArrowLeftRight, Download, Pencil, Plus, Ruler, Scale, ShoppingCart, Trash2, X } from 'lucide-react-native';
+import { ArrowLeftRight, Download, Import, Pencil, Plus, Ruler, Scale, ShoppingCart, Trash2, X } from 'lucide-react-native';
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -38,6 +38,7 @@ import { Escolha } from '../../ui/Escolha';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
+import { FolhaTrazerAlimentos } from './FolhaTrazerAlimentos';
 import { ImportarDePlanilha } from './ImportarDePlanilha';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
@@ -208,6 +209,7 @@ export function AbaAlimentos() {
   const [filtros, setFiltros] = useState<FiltrosDeAlimentos>(SEM_FILTROS);
   const [editando, setEditando] = useState<Alimento | 'novo' | null>(null);
   const [inativar, setInativar] = useState<Alimento | null>(null);
+  const [trazendo, setTrazendo] = useState(false);
 
   // Lista de grupos: padrão + grupos presentes na base da consultoria
   const gruposDosDados = (dados ?? [])
@@ -283,6 +285,7 @@ export function AbaAlimentos() {
       descricao="Os alimentos que você escolhe ao montar a dieta, com os valores por quantidade-base."
       acoes={<Permitido codigo="BIBLIOTECA_ALTERAR">
         {s.selecionando || (dados?.length ?? 0) > 0 ? <BotaoSelecionar s={s} /> : null}
+        {s.selecionando ? null : <Botao rotulo="Trazer pronto" Icone={Import} tipo="secundario" aoTocar={() => setTrazendo(true)} />}
         {s.selecionando ? null : <Botao rotulo="Novo alimento" Icone={Plus} aoTocar={() => setEditando('novo')} />}
       </Permitido>}>
       <ListaComIcones itens={SOBRE_OS_ALIMENTOS} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
@@ -330,6 +333,7 @@ export function AbaAlimentos() {
       )))}</ListaEmColunas> : null}
       <BarraDaSelecaoDaBiblioteca s={s} aba="alimentos" totalDoFiltro={lista.length} aoSelecionarTodos={() => s.marcarTodos(lista.map((a) => a.id))}
         enviar={inativarAlimentosEmLote} depois={recarregar} />
+      {trazendo ? <FolhaTrazerAlimentos aoFechar={() => setTrazendo(false)} aoImportado={() => { setTrazendo(false); recarregar(); }} /> : null}
       {editando ? (
         <FolhaAlimento
           inicial={editando === 'novo' ? null : editando}

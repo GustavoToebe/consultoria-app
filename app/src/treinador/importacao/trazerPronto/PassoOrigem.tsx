@@ -49,7 +49,7 @@ const semAlca = (no: TextInput | null) => {
 };
 
 /** Passo 1 do "Trazer pronto": o arquivo ou o texto colado. Só mostra e chama de volta; ler é da `FolhaTrazerPronto`. */
-export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, comIa, preencher, aoEscolher, aoRemover, aoSoltar }: {
+export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, comIa, preencher, aoEscolher, aoRemover, aoSoltar, daPlanilha }: {
   comArquivo: boolean;
   aba: AbaDaOrigem;
   aoMudarAba: (aba: AbaDaOrigem) => void;
@@ -69,12 +69,14 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
   aoEscolher: () => void;
   aoRemover: () => void;
   aoSoltar: (arquivos: File[]) => void;
+  /** Os alimentos da biblioteca: planilha lida pelo importador, sem IA e liberada no teste grátis, como a Importação. */
+  daPlanilha?: { formatos: string; ajuda: string; regras: ItemComIcone[] };
 }) {
   const { cores } = useTema();
   const { emTeste } = useSessao();
   const [comExemplo, setComExemplo] = useState(false);
   const erro = arquivo.estado === 'erro' ? arquivo.erro : null;
-  const foraDoTeste = emTeste || erroForaDoTeste(erro);
+  const foraDoTeste = (emTeste && !daPlanilha) || erroForaDoTeste(erro);
   const erros = arquivo.estado === 'erro' && !foraDoTeste ? [{ nome: arquivo.nome, motivo: ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro) }] : [];
   const noArquivo = aba === 'arquivo';
   const lendo = arquivo.estado === 'lendo';
@@ -88,16 +90,16 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
           <AreaDeSoltarArquivos aoEscolher={aoEscolher} aoSoltar={aoSoltar} enviando={lendo} ocupado={lendo || espera !== null}
             escolhido={arquivo.estado === 'lendo' || arquivo.estado === 'lido' ? {
               nome: arquivo.nome, tamanho: tamanhoParaTela(arquivo.tamanho), aoRemover,
-              situacao: lendo ? 'Lendo o arquivo… Pode levar alguns minutos; dá para fechar e voltar.' : 'Já foi lido. Confira ou escolha outro.',
+              situacao: !lendo ? 'Já foi lido. Confira ou escolha outro.' : daPlanilha ? 'Lendo a planilha…' : 'Lendo o arquivo… Pode levar alguns minutos; dá para fechar e voltar.',
             } : undefined}
             espera={espera} bloqueada={foraDoTeste} erros={erros}
-            umSo={{ formatos: formatosDoArquivo(comImagem), limite: `até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB` }} />
+            umSo={{ formatos: daPlanilha?.formatos ?? formatosDoArquivo(comImagem), limite: `até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB` }} />
         </View>
       ) : (
         <>
         <View testID="entrada-do-trazer" style={[entrada, estilos.texto]}>
           <Campo ref={semAlca} rotulo={rotuloDoTexto} valor={texto} aoMudar={aoMudarTexto} linhas={4} preencher maxLength={LIMITE_DO_TEXTO_COLADO} erro={erroDoTexto}
-            ajuda="Copie do PDF, Google Docs, Word ou WhatsApp. Um item por linha." autoCapitalize="none" autoCorrect={false} />
+            ajuda={daPlanilha?.ajuda ?? 'Copie do PDF, Google Docs, Word ou WhatsApp. Um item por linha.'} autoCapitalize="none" autoCorrect={false} />
           <Botao rotulo={comExemplo ? 'Esconder exemplo' : 'Ver exemplo'} tipo="fantasma" tamanho="pequeno" Icone={comExemplo ? ChevronUp : ChevronDown}
             style={estilos.verExemplo} aoTocar={() => setComExemplo(!comExemplo)} />
         </View>
@@ -110,9 +112,9 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
       )}
       {avisoDaBiblioteca ? <Alerta tom="atencao" texto={avisoDaBiblioteca} /> : null}
       <View style={estilos.regras}>
-        <ListaComIcones itens={COMO_FUNCIONA} compacta />
+        <ListaComIcones itens={daPlanilha?.regras ?? COMO_FUNCIONA} compacta />
         {/* O lugar do aviso existe nas duas abas (cada uma com o seu): trocar de aba não muda a altura de nada. */}
-        {comArquivo ? <View style={estilos.lugarDoAviso}>{noArquivo || comIa ? <AvisoDePrivacidade key={aba} naLista doTexto={!noArquivo} /> : null}</View> : null}
+        {comArquivo && !daPlanilha ? <View style={estilos.lugarDoAviso}>{noArquivo || comIa ? <AvisoDePrivacidade key={aba} naLista doTexto={!noArquivo} /> : null}</View> : null}
       </View>
     </>
   );
