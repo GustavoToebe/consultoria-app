@@ -10,8 +10,8 @@ import { focarPeloTecladoComAnel } from './anelDeFoco';
 import { dicasForaDaJanela } from './sem-faixa-vazia/dicas-na-janela';
 import { NOTAS_DA_RENOVACAO, PASSOS_DA_RENOVACAO } from '../src/dominio/ordemDaRenovacao';
 
-// Os dados são de outubro de 2026: com o relógio solto, na virada do ano a tela passa a escrever o ano nas datas.
-const HOJE = new Date('2026-10-19T12:00:00-03:00');
+// Os dados são de outubro de 2026 e o relógio fica depois deles, no mesmo ano: na virada a tela passa a escrever o ano nas datas.
+const HOJE = new Date('2026-12-15T12:00:00-03:00');
 test.beforeEach(({ page }) => page.clock.setFixedTime(HOJE));
 
 /**
