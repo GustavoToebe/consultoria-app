@@ -3,14 +3,15 @@ import { plural } from './formatos';
 import { semAcento } from './telas';
 
 /**
- * "Como eu trabalho" do Over (A3 de `docs/planos/over-do-treinador-24-12.md`): um combinado por linha em oito seções. As regras
+ * "Como eu trabalho" do Over (A3 de `docs/planos/over-do-treinador-24-12.md`): um combinado por linha, em seções. As regras
  * são as da API (`api/.../agente/identidade/MemoriaDoAgente`), conferidas aqui só para dizer o problema antes de enviar.
  */
 export const TITULOS_DAS_SECOES: Readonly<Record<SecaoDoMetodo, string>> = {
   DIVISAO: 'Divisão de treino', VOLUME: 'Volume e séries', DESCANSO: 'Descanso', TECNICAS: 'Técnicas', EXERCICIOS: 'Exercícios preferidos e evitados',
-  DIETA: 'Dieta', JEITO_DE_FALAR: 'Jeito de falar com o aluno', OUTROS: 'Outros',
+  DIETA: 'Dieta', JEITO_DE_FALAR: 'Jeito de falar com o aluno', OUTROS: 'Outros', POSTS: 'Nos meus posts',
 };
-export const OPCOES_DE_SECAO = (Object.keys(TITULOS_DAS_SECOES) as SecaoDoMetodo[]).map((valor) => ({ valor, rotulo: TITULOS_DAS_SECOES[valor] }));
+/** Onde um combinado da conversa pode ir: "Nos meus posts" só vale na escrita de post. */
+export const OPCOES_DE_SECAO = (Object.keys(TITULOS_DAS_SECOES) as SecaoDoMetodo[]).filter((s) => s !== 'POSTS').map((valor) => ({ valor, rotulo: TITULOS_DAS_SECOES[valor] }));
 
 export const TEXTO_MAXIMO_DO_COMBINADO = 240;
 

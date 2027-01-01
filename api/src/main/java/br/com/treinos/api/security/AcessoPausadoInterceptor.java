@@ -44,6 +44,8 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
     private static final Pattern OVERTRAINING_PAY = Pattern.compile("^/aluno/financeiro/cobrancas/" + UUID_REGEX + "/overtraining-pay/(pix|fatura)$");
     private static final Pattern SITUACAO_COBRANCA = Pattern.compile("^/aluno/financeiro/cobrancas/" + UUID_REGEX + "/situacao$");
 
+    private static final Pattern RESULTADO_DO_ALUNO = Pattern.compile("^/aluno/avaliacao/resultados/" + UUID_REGEX + "$");
+
     private final AlunoRepository alunos;
     private final TravaPorContrato trava;
 
@@ -134,15 +136,19 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
                     || "/aluno/contratacao".equals(caminho)
                     || "/aluno/meus-dados".equals(caminho)
                     || "/aluno/ciclo/exportacao".equals(caminho)
+                    || "/aluno/avaliacao".equals(caminho)
+                    || RESULTADO_DO_ALUNO.matcher(caminho).matches()
                     || SITUACAO_COBRANCA.matcher(caminho).matches();
         }
         if ("PUT".equals(metodo)) {
-            // Sair do ranking e reduzir o que a equipe vê do ciclo (LGPD); o controller barra quem pede para entrar ou ampliar.
+            // Sair do ranking, reduzir o que a equipe vê do ciclo e retirar as fotos da página da consultoria (LGPD); o controller barra quem pede para entrar ou ampliar.
             return "/eu/senha".equals(caminho) || "/aluno/gamificacao/ranking/participacao".equals(caminho)
-                    || "/aluno/ciclo/compartilhamento".equals(caminho);
+                    || "/aluno/ciclo/compartilhamento".equals(caminho)
+                    || "/aluno/avaliacao/fotos".equals(caminho);
         }
         if ("DELETE".equals(metodo)) {
-            return "/aluno/push-token".equals(caminho) || "/aluno/ciclo".equals(caminho);
+            return "/aluno/push-token".equals(caminho) || "/aluno/ciclo".equals(caminho)
+                    || "/aluno/avaliacao".equals(caminho);
         }
         if ("POST".equals(metodo)) {
             return "/termos/aceite".equals(caminho)
