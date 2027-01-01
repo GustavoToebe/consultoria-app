@@ -88,6 +88,13 @@ export function esquecerRascunho(usuarioId: string, desafioId: string): Promise<
   });
 }
 
+/** Já chegou ao servidor: sai da memória mesmo que o aparelho não apague, senão a próxima tentativa iria com o mesmo id e daria "Marca enviada" à toa. */
+export function esquecerEnviado(usuarioId: string, desafioId: string): Promise<void> {
+  return naFila(async () => {
+    try { await apagarDoDeposito(usuarioId, desafioId); } finally { tirarDaMemoria(chaveDaTentativa(usuarioId, desafioId)); }
+  });
+}
+
 /** A lista do servidor chegou: o rascunho de campeonato que saiu dela não fica no aparelho. */
 export async function conciliarRascunhos(usuarioId: string, naLista: readonly string[]): Promise<void> {
   const prefixo = chaveDaTentativa(usuarioId, '');

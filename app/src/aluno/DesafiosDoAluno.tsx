@@ -9,7 +9,7 @@ import { CartaoDoDesafio } from '../comunidade/CartaoDoDesafio';
 import { motivoSemEnvio, rascunhoJaEnviado, TEXTO_SO_MAIORES } from '../dominio/campeonatoDeMarca';
 import { AVISO_AO_PARTICIPAR, podeParticipar, podeSair } from '../dominio/desafios';
 import { useAluno } from '../offline/AlunoProvider';
-import { carregarRascunhos, chaveDaTentativa, conciliarRascunhos, esquecerRascunho, lerRascunho, temRascunho, type RascunhoDaTentativa } from '../offline/rascunhosDeTentativa';
+import { carregarRascunhos, chaveDaTentativa, conciliarRascunhos, esquecerEnviado, esquecerRascunho, lerRascunho, temRascunho, type RascunhoDaTentativa } from '../offline/rascunhosDeTentativa';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { VideoDoTreino } from '../treinador/treinoConcluido/VideoDoTreino';
@@ -70,10 +70,10 @@ export function DesafiosDoAluno() {
   useEffect(() => {
     if (!guardados || !lista.dados) return;
     for (const d of lista.dados) {
-      if (!enviandoAgora(chaveDaTentativa(usuarioId, d.id)) && rascunhoJaEnviado(lerRascunho(chaveDaTentativa(usuarioId, d.id)).id, d)) void esquecerRascunho(usuarioId, d.id).catch(() => undefined);
+      if (!enviandoAgora(chaveDaTentativa(usuarioId, d.id)) && rascunhoJaEnviado(lerRascunho(chaveDaTentativa(usuarioId, d.id)).id, d)) void esquecerEnviado(usuarioId, d.id).catch(() => undefined);
     }
-    // Campeonato que saiu da lista leva o rascunho junto. A falha da lista não traz `dados`: nada é apagado.
-    void conciliarRascunhos(usuarioId, lista.dados.map((d) => d.id)).catch(() => undefined);
+    // Campeonato que saiu da lista, encerrou ou foi abandonado leva o rascunho junto. A falha da lista não traz `dados`: nada é apagado.
+    void conciliarRascunhos(usuarioId, lista.dados.filter(podeSair).map((d) => d.id)).catch(() => undefined);
   }, [lista.dados, guardados, usuarioId]);
 
   // O que está aberto quando um envio termina (o `aberto` daquela hora já é outro).

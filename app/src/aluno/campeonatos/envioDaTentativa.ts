@@ -3,7 +3,7 @@ import { comoDono } from '../../api/dono';
 import { apagarMidiaLocal, guardarSoNaAba } from '../../offline/arquivoDeMidia';
 import { ErroDeMidia } from '../../offline/enviadorDeMidias';
 import { enviarVideoCurto } from '../../offline/enviarMidia';
-import { chaveDaTentativa, esquecerRascunho, type RascunhoDaTentativa } from '../../offline/rascunhosDeTentativa';
+import { chaveDaTentativa, esquecerEnviado, type RascunhoDaTentativa } from '../../offline/rascunhosDeTentativa';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 
 const emVoo = new Map<string, Promise<void>>();
@@ -36,7 +36,7 @@ async function enviar(usuarioId: string, desafioId: string, { id, cargaKg, repet
   }
   if (video.arquivo) apagarMidiaLocal(video.uri);
   // Já chegou: falha ao apagar do aparelho não é falha do envio (a lista seguinte tenta de novo).
-  await esquecerRascunho(usuarioId, desafioId).catch(() => undefined);
+  await esquecerEnviado(usuarioId, desafioId).catch(() => undefined);
 }
 
 /** Falha do envio em palavras: a da API ou do arquivo como veio; queda de conexão ou do armazenamento diz que nada se perdeu. */

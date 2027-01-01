@@ -3,6 +3,7 @@ import { ErroApi } from '@plataforma/web';
 import { confirmarTentativa, iniciarEnvioDaTentativa } from '../../api/comunidade';
 import { enviarVideoCurto } from '../../offline/enviarMidia';
 import type { Desafio } from '../../api/comunidadeTipos';
+import { apagarDoDeposito } from '../../offline/depositoDeRascunhos';
 import { chaveDaTentativa, guardarRascunho, lerRascunho, type RascunhoDaTentativa } from '../../offline/rascunhosDeTentativa';
 import { enviandoAgora, enviarTentativa, textoDaFalhaDoEnvio } from './envioDaTentativa';
 
@@ -10,6 +11,7 @@ jest.mock('expo-file-system', () => ({ Paths: { cache: { uri: 'file:///cache/' }
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id-novo', getRandomBytes: () => new Uint8Array(16) }));
 jest.mock('../../../modules/cortar-video', () => ({ apagarVideoCortado: jest.fn() }));
 jest.mock('../../offline/arquivoDeMidia', () => ({ apagarMidiaLocal: jest.fn(), guardarSoNaAba: jest.fn() }));
+jest.mock('../../offline/depositoDeRascunhos', () => ({ ...jest.requireActual('../../offline/depositoDeRascunhos'), apagarDoDeposito: jest.fn(() => Promise.resolve()) }));
 jest.mock('../../offline/enviarMidia', () => ({ enviarVideoCurto: jest.fn() }));
 jest.mock('../../api/comunidade', () => ({ iniciarEnvioDaTentativa: jest.fn(), confirmarTentativa: jest.fn() }));
 
@@ -49,4 +51,10 @@ test('a que já tinha chegado conta como enviada; outra falha guarda o rascunho 
 test('a falha da API vem com o texto dela; a queda diz que nada se perdeu', () => {
   expect(textoDaFalhaDoEnvio(conflito('CAMPEONATO_ENVIOS_FECHADOS'))).toBe('Mensagem da API.');
   expect(textoDaFalhaDoEnvio(new Error('Envio ao armazenamento recusado (503).'))).toContain('O que você preencheu continua aqui');
+});
+
+test('chegou ao servidor e o aparelho não apagou: a próxima tentativa começa com outro id', async () => {
+  (apagarDoDeposito as jest.Mock).mockRejectedValueOnce(new Error('sem acesso'));
+  await enviarTentativa('u1', 'c1', RASCUNHO);
+  expect(lerRascunho(chave).id).toBe('id-novo');
 });
