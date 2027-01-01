@@ -1,5 +1,8 @@
 package br.com.treinos.api.googleagenda;
 
+import br.com.treinos.api.auth.LimiteTentativas;
+import br.com.treinos.api.googleagenda.GoogleAgendaOutrasService.AgendaDaPessoa;
+import br.com.treinos.api.googleagenda.GoogleAgendaOutrasService.Eventos;
 import br.com.treinos.api.googleagenda.GoogleAgendaTelaService.ConexaoNaTela;
 import br.com.treinos.api.googleagenda.GoogleAgendaTelaService.Itens;
 import br.com.treinos.api.googleagenda.GoogleAgendaTelaService.Mudanca;
@@ -10,6 +13,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,9 +25,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,15 +56,24 @@ public class GoogleAgendaController {
 
     public record PreferenciasRequest(@NotNull Boolean mostrarTitulo) { }
 
+    /** Os {@code id} de {@code GET /agenda/google/outras/agendas} que a pessoa quer ver; vazio = nenhuma. */
+    public record EscolhaRequest(
+            @NotNull @Size(max = GoogleAgendaOutrasService.ESCOLHIDAS_MAXIMO) List<@NotBlank @Size(max = 64) String> escolhidas) { }
+
     /** O {@code error} que o Google devolveu no endereço de retorno. */
     public record RecusaRequest(@NotNull @Pattern(regexp = "[a-z_]{1,33}") String motivo) { }
 
     private final GoogleAgendaService servico;
     private final GoogleAgendaTelaService tela;
+    private final GoogleAgendaOutrasService outras;
+    private final LimiteTentativas limites;
 
-    public GoogleAgendaController(GoogleAgendaService servico, GoogleAgendaTelaService tela) {
+    public GoogleAgendaController(GoogleAgendaService servico, GoogleAgendaTelaService tela, GoogleAgendaOutrasService outras,
+                                  LimiteTentativas limites) {
         this.servico = servico;
         this.tela = tela;
+        this.outras = outras;
+        this.limites = limites;
     }
 
     @PreAuthorize(PERMISSAO)
@@ -117,6 +132,45 @@ public class GoogleAgendaController {
     @GetMapping("/agenda/google/itens")
     public ResponseEntity<Itens> itens(@AuthenticationPrincipal UsuarioAutenticado eu) {
         return semCache(tela.itens(eu.consultoriaId(), eu.usuarioId()));
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @PostMapping("/agenda/google/outras/autorizacao")
+    public ResponseEntity<AutorizacaoResponse> autorizarOutras(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        limites.outrasAgendasDoGoogle(eu.usuarioId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new AutorizacaoResponse(servico.autorizarOutras(eu.consultoriaId(), eu.usuarioId())));
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @GetMapping("/agenda/google/outras/agendas")
+    public ResponseEntity<List<AgendaDaPessoa>> agendas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        limites.outrasAgendasDoGoogle(eu.usuarioId());
+        return semCache(outras.agendas(eu.consultoriaId(), eu.usuarioId()));
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @PutMapping("/agenda/google/outras/agendas")
+    public ResponseEntity<List<AgendaDaPessoa>> escolher(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                         @Valid @RequestBody EscolhaRequest r) {
+        limites.outrasAgendasDoGoogle(eu.usuarioId());
+        return semCache(outras.escolher(eu.consultoriaId(), eu.usuarioId(), r.escolhidas()));
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @GetMapping("/agenda/google/outras/eventos")
+    public ResponseEntity<Eventos> eventos(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+                                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        limites.outrasAgendasDoGoogle(eu.usuarioId());
+        return semCache(outras.eventos(eu.consultoriaId(), eu.usuarioId(), de, ate));
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @DeleteMapping("/agenda/google/outras")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void desligarOutras(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        servico.desligarOutras(eu.consultoriaId(), eu.usuarioId());
     }
 
     /** Sem exigir a permissão da agenda: quem a perdeu ainda desliga a própria conta. */

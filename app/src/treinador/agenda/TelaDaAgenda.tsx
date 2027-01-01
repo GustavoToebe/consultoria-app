@@ -8,13 +8,14 @@ import {
   type AcaoDoAtalho, acaoDoAtalho, agruparPorDia, alternarAgendaOculta, ATALHOS_DA_AGENDA, deslocarCalendario, diasDoPeriodo, horariosOcupados, itemDeCompromisso, type ItemDoCalendario,
   lerEnderecoDoCalendario, minutoDoDiaEmBrasilia, modoDaVisao, periodoDaPesquisa, periodoDoCalendario, type RetanguloNaJanela, type VisaoDoCalendario, visaoPadrao,
 } from '../../dominio/agendaCalendario';
+import { retryAfterDe } from '../../api/cliente';
 import type { FaixaDaGrade } from '../../dominio/agendaArraste';
 import { dicaDaGradeVazia, proximoHorarioLivre, type RascunhoDaCriacao, type TipoDaCriacao } from '../../dominio/agendaCriacao';
 import { chaveDoMembro, coresDaEquipe, extrasPermitidas } from '../../dominio/agendaExtras';
 import { horarioDaFaixa } from '../../dominio/agendaLinhas';
 import { DURACAO_PADRAO, minutosDaHora, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
-import { textoDasPendencias } from '../../dominio/googleAgenda';
+import { limiteDasOutras, outrasLigadas, textoDasPendencias } from '../../dominio/googleAgenda';
 import {
   AGENDA_SEM_FILTRO, chipsDaAgenda, comInicioDoTrabalho, enderecoDaAgenda, type ChaveDoFiltroDaAgenda, type ExibicaoDaAgenda, lerFiltrosDaAgenda, type PainelDaAgenda,
   semOFiltroDaAgenda,
@@ -40,6 +41,7 @@ import { AgendaDaEquipe, PainelDeAgendas, SecaoDaLateral } from './PainelDeAgend
 import { useCalendario } from './useCalendario';
 import { useMudancaDeHorario } from './useMudancaDeHorario';
 import { GoogleAgendaNaLateral } from '../googleAgenda/PecasDoGoogle';
+import { pararamSozinhas } from '../googleAgenda/outrasAgendas';
 import { useItensDoGoogle, useSincronizarAoAbrir } from '../googleAgenda/useGoogle';
 import { AtalhoDaReserva } from '../reservaOnline/AtalhoDaReserva';
 import { UmaOpcao } from '../SeletoresDeFiltro';
@@ -50,12 +52,13 @@ import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { ALVOS_DO_TUTORIAL } from '../../dominio/tutorial';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { useVersaoDaSessao } from '../../ui/cacheDaSessao';
 import { Interruptor } from '../../ui/Campos';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { LinkTexto } from '../../ui/LinkTexto';
-import { textoDoErro } from '../../ui/erros';
+import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { depoisDeFecharAsFolhas, portalDaFolhaDoTopo } from '../../ui/historicoDasFolhas';
 import { propsDeLink } from '../../ui/propsDeLink';
@@ -200,8 +203,9 @@ function Agenda() {
   const [mesDoMini, setMesDoMini] = useState<string | null>(null);
   const corPorResponsavel = verEquipe && preferencias.corPorResponsavel;
   const google = useItensDoGoogle();
+  const outrasPararam = pararamSozinhas(useVersaoDaSessao());
   const cal = useCalendario(permissoes, {
-    doGoogle: google.itens,
+    doGoogle: google.itens, outrasDoGoogle: outrasLigadas(google.conexao),
     extrasLigadas: preferencias.agendasExtras, corPorResponsavel,
     diaDoAno: visao === 'ano' ? diaAberto?.data : null, mesDoMini,
     visao, data, meus, membro, situacoes, usuarioId: usuario?.id ?? null, ocultasGravadas: preferencias.agendasOcultas, preferenciasLidas,
@@ -415,6 +419,8 @@ function Agenda() {
     </> : null}
     {modo === 'ano' && cal.contagem ? <VisaoDoAno ano={Number(data.slice(0, 4))} hoje={hoje} contagem={cal.contagem} aoVerDia={verDia}
       aoAbrirMes={(primeiro) => ir({ visao: 'mes', data: primeiro.slice(0, 7) === hoje.slice(0, 7) ? undefined : primeiro }, 'push')} /> : null}
+    {modo === 'ano' && outrasLigadas(google.conexao) && !membro
+      ? <Texto variante="suave">Seus outros compromissos do Google não entram na contagem do ano. Toque num dia para ver os dele.</Texto> : null}
     {modo === 'ano' && corPorResponsavel && cal.ocultas.some((c) => c.startsWith(chaveDoMembro('')))
       ? <Texto variante="suave" accessibilityLiveRegion="polite">O filtro por pessoa não se aplica ao Ano: as contagens são de toda a equipe.</Texto> : null}
     {comSemData && modo !== 'lista' && modo !== 'proximos' && modo !== 'ano' ? <CartaoSemData semData={cal.semData} meus={meus} /> : null}
@@ -426,6 +432,11 @@ function Agenda() {
       tentarDeNovo={e.tentarDeNovo} />)}
     {google.ligada && google.conexao?.mudancas ? <Alerta tom="atencao" texto={textoDasPendencias(google.conexao.mudancas)}>
       <LinkTexto texto="Ver o que mudou" href="/treinador/google-agenda" />
+    </Alerta> : null}
+    {offline ? null : outrasPararam ? <Alerta tom="atencao" texto="Seus outros compromissos do Google pararam de aparecer: o acesso foi retirado no Google.">
+      <LinkTexto texto="Ligar de novo" href="/treinador/google-agenda" />
+    </Alerta> : cal.google.erro || cal.google.incompleto ? <Alerta tom="atencao" texto={cal.google.erro ? ['Seus outros compromissos do Google não carregaram.', limiteDasOutras(codigoApi(cal.google.erro), retryAfterDe(cal.google.erro))].filter(Boolean).join(' ') : 'Alguns dos seus outros compromissos do Google podem não estar aqui.'}>
+      <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" rotuloAcessivel="Tentar de novo: outros compromissos do Google" aoTocar={cal.google.recarregar} style={estilos.noComeco} />
     </Alerta> : null}
   </>;
   // A barra única: "Hoje", setas e período à esquerda; "Filtros" (com o contador) e a visão à direita. As etiquetas
@@ -609,6 +620,7 @@ const estilos = StyleSheet.create({
   textoDasAtrasadas: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
   atalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, borderBottomWidth: 1 },
   tecla: { minWidth: 32, minHeight: 32, paddingHorizontal: espaco(1), alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 4 },
+  noComeco: { alignSelf: 'flex-start' },
   notaDosAtalhos: { marginTop: espaco(1.5) },
   horario: { flexDirection: 'row', gap: espaco(1) },
   hora: { flex: 1, minWidth: 0 },

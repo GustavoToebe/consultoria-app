@@ -4,7 +4,7 @@ import {
   DIAS_DA_SEMANA_POR_EXTENSO, domingoDaSemana, itemDeCompromisso, itemDeEvento, type ItemDoCalendario, nomeDoMes, semanasDoMes, somarMeses,
 } from './agendaCalendario';
 import { COR_DOS_ANIVERSARIOS } from './agendaItem';
-import { nomesDosParticipantes } from './agendaPresencial';
+import { horaEmBrasilia, nomesDosParticipantes } from './agendaPresencial';
 import { type Aniversariante, aniversariantesDosProximosDias, type NascimentoSemAno } from './aniversariosDosAlunos';
 import { diaDaSemanaIso, somarDias } from './formatos';
 import { textoDoIntervalo } from './horarioDaAgenda';
@@ -106,7 +106,12 @@ export function tituloDoCompromisso(c: Pick<Compromisso, 'participantes'>): stri
 export function horasDoItemDoCalendario(item: ItemDoCalendario): { hora: string; horaFim: string | null } | null {
   const f = item.fonte;
   if (f.origem === 'COMPROMISSO') return { hora: f.compromisso.hora, horaFim: f.compromisso.horaFim };
-  if (item.diaInteiro || f.origem !== 'EVENTO' || !f.ocorrencia.hora) return null;
+  if (item.diaInteiro) return null;
+  if (f.origem === 'GOOGLE') {
+    const [hora, horaFim] = [horaEmBrasilia(item.inicio), horaEmBrasilia(item.fim)];
+    return { hora, horaFim: item.inicio === item.fim ? null : horaFim };
+  }
+  if (f.origem !== 'EVENTO' || !f.ocorrencia.hora) return null;
   return { hora: f.ocorrencia.hora, horaFim: f.ocorrencia.horaFim ?? null };
 }
 
