@@ -82,7 +82,7 @@ public class VitrinePaginaService {
     }
 
     /** Sem linha, só a versão ausente cria (página desligada, código novo); com linha, a versão tem de ser a da tela. */
-    private VitrinePagina obterParaAlterar(Long versao) {
+    VitrinePagina obterParaAlterar(Long versao) {
         if (consultorias.travar(TenantContext.get()).isEmpty()) {
             throw new NaoEncontradoException("Consultoria não encontrada.");
         }
