@@ -67,10 +67,11 @@ import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { baixarComparacao } from '../baixarComparacao';
 import { GuiasDoEnquadramento, QuadroAjustavel, useGuiasDoGesto, type EstadoDaFoto, type Movimento } from '../QuadroAjustavel';
 import { AbaDasFotos } from './AbaDasFotos';
-import { AbaDeAjustar, APROXIMADO, type FotoDaVez } from './AbaDeAjustar';
+import { AbaDeAjustar, type FotoDaVez } from './AbaDeAjustar';
 import { AbaDoModelo, NOMES_DOS_FORMATOS } from './AbaDoModelo';
 import { AbaDoTexto } from './AbaDoTexto';
 import { AlinharCorpos, LARGURA_DA_CRIAR_IMAGEM } from './AlinharCorpos';
+import { AlinharJuntoDaPrevia, alturaDoAlinhar, APROXIMADO } from './AlinharJuntoDaPrevia';
 
 const SEM_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos para divulgação. Ele libera em Conta\u00a0› Privacidade\u00a0› Uso das suas fotos.';
 const ACOMPANHAMENTO_NAO_VALE = 'Foto de acompanhamento não libera divulgação.';
@@ -125,10 +126,10 @@ interface Props {
 }
 
 /**
- * "Criar imagem" (P4): a imagem de divulgação das fotos do aluno. À esquerda (em cima, no celular) só a prévia, numa mesa de
- * tamanho fixo, sempre com o que o arquivo terá; ao lado, uma aba para cada decisão: Modelo (moldura, formato e logo), Fotos,
- * Ajustar e Texto. Tocar numa foto da prévia abre a Ajustar com os controles dela. No rodapé, a autorização do aluno com a
- * finalidade, antes de baixar. O arquivo é montado no servidor, da mesma `Arte` da prévia.
+ * "Criar imagem" (P4): a imagem de divulgação das fotos do aluno. À esquerda (em cima, no celular) a prévia, numa mesa de
+ * tamanho fixo, sempre com o que o arquivo terá, e o "Alinhar corpos" junto dela; ao lado, uma aba para cada decisão: Modelo
+ * (moldura, formato e logo), Fotos, Ajustar e Texto. Tocar numa foto da prévia abre a Ajustar com os controles dela. No
+ * rodapé, a autorização do aluno com a finalidade, antes de baixar. O arquivo é montado no servidor, da mesma `Arte` da prévia.
  */
 export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados, aoMudarEstados, baixar, gerar, autorizadoEm, aoFechar, aoRecarregar }: Props) {
   const { cores, marca: corDoTema, preferencias, escolherPreferencia } = useTema();
@@ -212,9 +213,11 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   const ladoALado = larguraUtil >= LARGURA_LADO_A_LADO;
   const larguraDaMesa = ladoALado ? larguraUtil - VAO_DAS_COLUNAS - LARGURA_CONTROLES : larguraUtil;
   const alturaDoCorpo = Math.min(Math.round(height * 0.9) - FORA_DO_CORPO - (autorizado ? 0 : ALTURA_DO_MOTIVO), ALTURA_DO_CORPO);
+  const comDica = !preferencias.dicaDoEnquadramentoVista;
+  const verDica = () => { if (comDica) escolherPreferencia({ dicaDoEnquadramentoVista: true }); };
   const alturaDaMesa = Math.max(ALTURA_MINIMA_DA_MESA, Math.min(larguraDaMesa, ladoALado
-    ? alturaDoCorpo - (imagens.length > 1 ? ALTURA_DA_NAVEGACAO : 0)
-    : Math.round(height * 0.38)));
+    ? alturaDoCorpo - (imagens.length > 1 ? ALTURA_DA_NAVEGACAO : 0) - alturaDoAlinhar(larguraDaMesa, comDica)
+    : Math.round(height * 0.36)));
   const larguraDaPrevia = Math.floor(Math.min(
     larguraDaMesa - 2 * RESPIRO_DA_MESA,
     ((alturaDaMesa - 2 * RESPIRO_DA_MESA) * LARGURA_DA_ARTE) / ALTURAS[r.formato],
@@ -278,6 +281,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   const aplicarAlinhamento = (novo: NonNullable<ReturnType<typeof alinharImagem>>) => {
     gravar(novo.rascunho);
     setAlinhamento({ ajustes: novo.rascunho.ajustes, imagem, aproximado: novo.aproximado });
+    verDica();
   };
   const girarFoto = (id: string, sentido: Sentido) => {
     const base = comMovidas(r, vivos.current);
@@ -342,6 +346,12 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
     requestAnimationFrame(() => campoDoTitulo.current?.focus());
   };
 
+  /** A dica é só da primeira vez, tenha a pessoa tocado em "Entendi" ou não. */
+  const fechar = () => {
+    verDica();
+    aoFechar();
+  };
+
   const formatoPedido: FormatoComparacao = r.todosOsFormatos ? 'TODOS' : r.formato;
   const baixarImagem = async () => {
     if (problema) {
@@ -368,7 +378,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
       await baixarComparacao(await gerar(pedido), nomeDaComparacao(formatoPedido, imagens.length));
       setBaixando(false);
       if (Platform.OS === 'web') avisar(zip ? 'Imagens baixadas.' : 'Imagem baixada.', 'sucesso');
-      aoFechar();
+      fechar();
     } catch (e: unknown) {
       setBaixando(false);
       const doTitulo = errosPorCampo(e).titulo;
@@ -434,7 +444,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   };
 
   return (
-    <Folha visivel titulo="Criar imagem" aoFechar={aoFechar} largura={LARGURA_DA_CRIAR_IMAGEM} rodape={acao} statusDoRodape={statusDoRodape} telaCheiaNoCelular reservarBarra>
+    <Folha visivel titulo="Criar imagem" aoFechar={fechar} largura={LARGURA_DA_CRIAR_IMAGEM} rodape={acao} statusDoRodape={statusDoRodape} telaCheiaNoCelular reservarBarra>
       <View style={[estilos.corpo, ladoALado && [estilos.ladoALado, { minHeight: alturaDoCorpo }]]} onLayout={(e) => setLarguraUtil(Math.floor(e.nativeEvent.layout.width))}>
         {larguraUtil > 0 ? (
           <View style={[estilos.previa, { width: larguraDaMesa }]}>
@@ -446,7 +456,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
               </View>
             ) : null}
             <View testID="mesa-da-previa" style={[estilos.mesa, { height: alturaDaMesa, backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
-              <View>
+              <View style={estilos.letrasDoArquivo}>
                 <PreviaDaArte
                   arte={arte}
                   largura={larguraDaPrevia}
@@ -507,6 +517,8 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
                 ) : null}
               </View>
             </View>
+            <AlinharJuntoDaPrevia motivo={motivo} alinhamento={doAlinhamento} comPontos={idsDaImagem.some((id) => r.marcas[id])} comDica={comDica} largura={larguraDaMesa}
+              aoAlinhar={alinharCorpos} aoCorrigir={() => setMarcando(idsDaImagem)} aoEntender={verDica} />
             {Platform.OS === 'web' ? <View nativeID={instrucoesId} style={estilos.soParaLeitor}><Texto variante="pequeno">{INSTRUCOES}</Texto></View> : null}
             <Texto style={estilos.soParaLeitor} accessibilityLiveRegion="polite" aria-live="polite">{anuncio}</Texto>
           </View>
@@ -526,10 +538,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
             ) : null}
             {aba === 'fotos' ? <AbaDasFotos poses={poses} escolha={escolha} porPose={imagens.length > 1} aoMudar={mudarFotos} /> : null}
             {aba === 'ajustar' ? (
-              <AbaDeAjustar motivo={motivo} alinhamento={doAlinhamento} comPontos={idsDaImagem.some((id) => r.marcas[id])} foto={fotoDaVez}
-                duas={imagem.fotos.length === 2} juntas={r.juntas}
-                aoAlinhar={alinharCorpos}
-                aoCorrigir={() => setMarcando(idsDaImagem)}
+              <AbaDeAjustar parada={!!motivo} foto={fotoDaVez} duas={imagem.fotos.length === 2} juntas={r.juntas}
                 aoZoom={(fator, dizer) => { if (idDaVez) passo(idDaVez, { fator }, dizer); }}
                 aoGirar={(sentido) => { if (idDaVez) girarFoto(idDaVez, sentido); }}
                 aoRestaurar={() => { if (idDaVez) restaurar(idDaVez); }}
@@ -558,20 +567,22 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
 }
 
 /**
- * O fundo do Stories sem moldura, como no arquivo: a foto inteira (girada como no quadro, sem o zoom nem o centro) cobrindo o
- * lugar, desfocada. A imagem passa das bordas porque o desfoque do navegador clareia a beirada.
+ * O que sobra em volta das fotos, como no arquivo: a foto inteira (girada como no quadro, sem o zoom nem o centro) cobrindo o
+ * lugar, desfocada. O desfoque do navegador clareia a beirada: uma cópia que passa das bordas, por baixo, fecha o vão.
  */
 function FotoDesfocada({ chave, carregar, rotacao, largura, altura, raio }: {
   chave: string; carregar: () => Promise<Blob>; rotacao: number; largura: number; altura: number; raio: number;
 }) {
   const { endereco } = useEnderecoDoBlob(useCarregar(chave, carregar).dados);
   if (!endereco) return null;
-  const [l, a] = [largura + 4 * raio, altura + 4 * raio];
-  const [w, h] = rotacao % 180 ? [a, l] : [l, a];
-  return (
-    <Image source={{ uri: endereco }} cachePolicy="none" contentFit="cover" blurRadius={raio}
-      style={{ position: 'absolute', left: (largura - w) / 2, top: (altura - h) / 2, width: w, height: h, transform: [{ rotate: `${rotacao}deg` }] }} />
-  );
+  return [4 * raio, 0].map((sobra) => {
+    const [l, a] = [largura + sobra, altura + sobra];
+    const [w, h] = rotacao % 180 ? [a, l] : [l, a];
+    return (
+      <Image key={sobra} source={{ uri: endereco }} cachePolicy="none" contentFit="cover" blurRadius={raio}
+        style={{ position: 'absolute', left: (largura - w) / 2, top: (altura - h) / 2, width: w, height: h, transform: [{ rotate: `${rotacao}deg` }] }} />
+    );
+  });
 }
 
 const estilos = StyleSheet.create({
@@ -580,6 +591,8 @@ const estilos = StyleSheet.create({
   previa: { gap: espaco(1) },
   navegacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   mesa: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: RAIO_CONTROLE, overflow: 'hidden' },
+  // Só na web: o arquivo é escrito sem aproximar os pares de letras, e o título sairia mais largo do que na prévia.
+  letrasDoArquivo: { fontKerning: 'none' } as object,
   guias: { position: 'absolute', left: 0, right: 0 },
   centro: { textAlign: 'center', flexShrink: 1 },
   controles: { gap: espaco(2) },

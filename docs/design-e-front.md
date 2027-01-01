@@ -767,10 +767,12 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
 - **Peça:** `Folha` (`LARGURA_EDITOR`), `arte/PreviaDaArte`, `Escolha`, `Abas`, `Interruptor`, `Botao`. Desde o E4 (23/12) o
   corpo vive em `fotos/criar/FolhaCriarImagem.tsx`: **uma prévia só, numa mesa de tamanho fixo** (fundo `superficie2`), com as
   abas ao lado (embaixo, no celular), **uma para cada decisão** (28/12): Modelo (moldura em miniatura, formato, logo), Fotos, Ajustar e
-  Texto. Entre a prévia e as abas não entra controle nenhum. Trocar formato, aba, moldura ou pose não move a mesa nem a ação.
+  Texto. **"Alinhar corpos" mora junto da prévia** (31/12, `criar/AlinharJuntoDaPrevia`), à vista em qualquer aba, com o resultado ou o motivo
+  num lugar fixo ao lado (embaixo, no celular) e, só na primeira vez, a dica (arraste, aproxime, alinhe; preferência
+  `dicaDoEnquadramentoVista`). Nenhum outro controle entra ali. Trocar formato, aba, moldura ou pose não move a mesa nem a ação.
   Várias imagens: a mesma mesa, com ‹ › e "2 de 3". **O ajuste é na própria foto**: tocar nela abre a aba Ajustar; o que quase
   ninguém usa fica recolhido em "Mais ajustes". Zoom, girar e restaurar continuam em `fotos/ControlesDoEnquadramento.tsx`, a
-  mesma peça do "Ajustar foto" do envio do aluno. As cores dentro da prévia são as do arquivo, não as do tema. No Stories sem moldura, o que sobra em cima e embaixo leva a primeira foto desfocada e escurecida (28/12). O Status abaixo é da folha anterior (`FolhaGerar`, retirada), salvo a última nota.
+  mesma peça do "Ajustar foto" do envio do aluno. As cores dentro da prévia são as do arquivo, não as do tema. O que sobra em volta das fotos (sem moldura, e na Escura do Stories) leva a primeira foto desfocada e escurecida, e a logo fica numa faixa fora delas (31/12). O Status abaixo é da folha anterior (`FolhaGerar`, retirada), salvo a última nota.
 - **Responsivo:** no PC, prévia e configurações podem ficar lado a lado quando a prévia é alta (Stories); no celular, em
   coluna, com a prévia limitada à altura da janela.
 - **Imagem do aluno (31/12; `aluno/cartao/CompartilharComEstilo`):** ordem Estilo (miniaturas que correm para o lado, `FaixaDeEstilos`) · Fundo · O que
