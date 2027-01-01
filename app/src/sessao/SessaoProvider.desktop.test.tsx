@@ -387,7 +387,7 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
 
     expect(sessao().situacao).toBe('anonimo');
     expect(mockKv.size).toBe(0);
-    expect(mockFecharBanco).toHaveBeenCalledWith(false);
+    expect(mockFecharBanco).not.toHaveBeenCalled();
     expect(mockApagarBanco).not.toHaveBeenCalled();
   });
 

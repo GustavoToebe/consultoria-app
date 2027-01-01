@@ -390,14 +390,14 @@ async function encerrarBancoDesktop(conta: ContaDoBancoDesktop | null, apagar: b
  * Sessão recusada ao abrir o app: o banco da conta fica guardado (fechado), mas a cópia do Início sai. Abre só para isso,
  * sem o resto de `abrirBancoDesktopParaPerfil`, que desfaria o prazo do que o "Sair" guardou.
  */
-async function apagarCopiaDoInicioDaConta(conta: ContaDoBancoDesktop): Promise<void> {
+async function apagarCopiaDoInicioDaConta(conta: ContaDoBancoDesktop, fechar = true): Promise<void> {
   try {
     await abrirBancoContaDesktop({ ambiente: await resolverAmbienteDesktop(), ...conta, computadorCompartilhado: false });
     await apagarCopiaDoInicio();
   } catch {
     // Sem abrir, a cópia continua cifrada no banco da própria conta.
   } finally {
-    await fecharBancoContaDesktop(false).catch(() => undefined);
+    if (fechar) await fecharBancoContaDesktop(false).catch(() => undefined);
   }
 }
 
@@ -707,7 +707,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           const anterior = perfilComDono(salvo);
           const conta = contaDoBanco(anterior);
           if (ehDesktop() && conta && anterior?.usuario.papel === 'TREINADOR' && !(await lerComputadorCompartilhadoDesktop())) {
-            await apagarCopiaDoInicioDaConta(conta);
+            // Sem fechar: o banco é um só para todas as janelas, e outra pode estar escrevendo nele com esta sessão.
+            await apagarCopiaDoInicioDaConta(conta, false);
             if (!ativo) return;
           }
           setSituacao('anonimo');
