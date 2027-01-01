@@ -1115,7 +1115,7 @@ describe('recebido por plano', () => {
   ];
   it('a linha sem plano tem chave própria e o total confirma quando bate com o Recebido', () => {
     expect(linhas.map(chaveDoPlano)).toEqual(['p1', 'avulsas-e-acordos']);
-    expect(resumoDoPorPlano(linhas, 23_333)).toBe('Total: R$\u00a0233,33 em 3 cobranças, igual ao Recebido no período.');
+    expect(resumoDoPorPlano(linhas, 23_333)).toBe('Total: R$\u00a0233,33 em 3 cobranças, igual ao Recebido.');
     expect(resumoDoPorPlano(linhas, 23_334)).toBe('Total: R$\u00a0233,33 em 3 cobranças.');
     expect(resumoDoPorPlano([linhas[1]], null)).toBe('Total: R$\u00a033,33 em 1 cobrança.');
     expect(resumoDoPorPlano([], 0)).toBeNull();

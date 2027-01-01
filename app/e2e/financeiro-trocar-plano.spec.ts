@@ -285,6 +285,11 @@ for (const [caso, recusa, depois, mensagem, valorNaTela] of [
       },
     });
     await escolher(page, 'Treino + dieta');
+    const campo = folha(page).getByLabel('Valor', { exact: true });
+    await campo.press('End');
+    await campo.press('Backspace');
+    await campo.press('9');
+    await expect(campo).toHaveValue(/199,99$/);
     await acao(page).click();
     await confirmar(page).click();
     await expect(folha(page).getByText(mensagem, { exact: true })).toBeVisible();
@@ -298,6 +303,57 @@ for (const [caso, recusa, depois, mensagem, valorNaTela] of [
     await expect(folha(page).getByText(mensagem, { exact: true })).toHaveCount(0);
   });
 }
+
+test('recusa por situação: ao sair da folha o cartão já mostra o que a mensagem manda fazer', async ({ page }) => {
+  const contratacao = { ...CONTRATACAO };
+  const PAUSADA = 'Retome a contratação antes de trocar o plano.';
+  await abrir(page, {
+    contratacao,
+    rotas: {
+      [`GET /alunos/${ID}/contratacoes`]: (_p, route) => json(route, [contratacao]),
+      'POST /contratacoes/{id}/trocar-plano': (_p, route) => {
+        contratacao.situacao = 'PAUSADA';
+        return json(route, erroApi(409, PAUSADA, 'CONTRATACAO_NAO_ATIVA').corpo, 409);
+      },
+    },
+  });
+  await escolher(page, 'Treino + dieta');
+  await acao(page).click();
+  await confirmar(page).click();
+  await expect(folha(page).getByText(PAUSADA, { exact: true })).toBeVisible();
+  await folha(page).getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('button', { name: 'Retomar' })).toBeVisible();
+});
+
+test('a recusa continua à vista quando a prévia refeita cai sem conexão', async ({ page }) => {
+  const KIWIFY = 'Mensalidade cobrada pela Kiwify não troca de plano por aqui.';
+  let caiu = false;
+  await abrir(page, {
+    rotas: {
+      'POST /contratacoes/{id}/trocar-plano/previa': (_p, route) => (caiu
+        ? route.abort()
+        : json(route, { contratacao: null, antes: termos(SO_TREINO), depois: termos(COMPLETO), cobrancas: [] })),
+      'POST /contratacoes/{id}/trocar-plano': (_p, route) => { caiu = true; return json(route, erroApi(409, KIWIFY, 'COBRANCA_AUTOMATICA').corpo, 409); },
+    },
+  });
+  await escolher(page, 'Treino + dieta');
+  await acao(page).click();
+  await confirmar(page).click();
+  await expect(folha(page).getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+  await expect(folha(page).getByText(KIWIFY, { exact: true })).toBeVisible();
+});
+
+test('preço que mudou entre a lista e a prévia: o campo acompanha', async ({ page }) => {
+  let leituras = 0;
+  await abrir(page, {
+    rotas: {
+      'GET /financeiro/planos': (_p, route) => json(route, [SO_TREINO, (leituras += 1) > 1 ? { ...COMPLETO, valorCentavos: 21_050 } : COMPLETO]),
+      'POST /contratacoes/{id}/trocar-plano/previa': (_p, route) => json(route, { contratacao: null, antes: termos(SO_TREINO), depois: termos(COMPLETO, { valorCentavos: 21_050 }), cobrancas: [] }),
+    },
+  });
+  await escolher(page, 'Treino + dieta');
+  await expect(folha(page).getByLabel('Valor', { exact: true })).toHaveValue(/210,50$/);
+});
 
 test('primeira cobrança além de um período do plano novo ganha destaque na prévia e na confirmação', async ({ page }) => {
   await abrir(page, {
@@ -353,7 +409,7 @@ test('total sob "Por plano": soma centavo a centavo, com "Avulsas e acordos", ig
   const centavos = (t: string) => Number(t.replace(/\D/g, ''));
   const linhas = await tabela.getByText(/^R\$/).allTextContents();
   const total = page.getByText(/^Total: /);
-  await expect(total).toHaveText(`Total: R$${NB}1.333,37 em 12 cobranças, igual ao Recebido no período.`);
+  await expect(total).toHaveText(`Total: R$${NB}1.333,37 em 12 cobranças, igual ao Recebido.`);
   expect(linhas).toHaveLength(3);
   expect(linhas.reduce((t, l) => t + centavos(l), 0)).toBe(centavos(/R\$\s?[\d.,]+\d/.exec(await total.innerText())![0]));
   await expect(page.getByLabel(new RegExp(`^Recebido no período: R\\$${NB}1\\.333,37`))).toBeVisible();

@@ -249,7 +249,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
       {pagandoSaldo && vigente && contrato ? (
         <FolhaPagamentoDoSaldo contratacao={vigente} contrato={contrato} aoFechar={() => setPagandoSaldo(false)} aoMudar={recarregar} aoAbrirCobranca={setAbrirAoCarregar} />
       ) : null}
-      {trocando ? <FolhaTrocarPlano contratacao={vigente ?? trocando} aoFechar={() => setTrocando(null)} aoMudar={recarregar} /> : null}
+      {trocando ? <FolhaTrocarPlano contratacao={vigente?.id === trocando.id ? vigente : trocando} aoFechar={() => setTrocando(null)} aoMudar={recarregar} /> : null}
       {confirmando === 'encerrar' && vigente ? (
         <FolhaDeEncerrar contratacao={vigente} aoFechar={() => setConfirmando(null)} aoMudar={recarregar} />
       ) : null}

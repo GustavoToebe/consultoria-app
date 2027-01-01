@@ -905,7 +905,7 @@ export function resumoDoPorPlano(linhas: readonly PorPlano[], recebidoCentavos: 
   const valor = linhas.reduce((t, l) => t + l.valorCentavos, 0);
   const n = linhas.reduce((t, l) => t + l.cobrancas, 0);
   const base = `Total: ${centavosParaTela(valor)} em ${contagemParaTela(n)} ${n === 1 ? 'cobrança' : 'cobranças'}`;
-  return recebidoCentavos === valor ? `${base}, igual ao Recebido no período.` : `${base}.`;
+  return recebidoCentavos === valor ? `${base}, igual ao Recebido.` : `${base}.`;
 }
 
 // ---- Gráfico mês a mês ----

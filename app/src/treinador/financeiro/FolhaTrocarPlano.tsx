@@ -122,6 +122,13 @@ export function FolhaTrocarPlano({ contratacao, aoFechar, aoMudar }: {
   const distante = calculada ? avisoDaPrimeiraDistante(calculada, hoje) : null;
 
   const conferir = () => { aoMudar(); aoFechar(); };
+  // Recusada, a contratação pode ter mudado de situação: o cartão precisa mostrar o que a mensagem manda fazer.
+  const fechar = () => { if (erroDaPrevia || recusa) aoMudar(); aoFechar(); };
+  const textoDaPrevia = erroDaPrevia ? separarErros(erroDaPrevia, []).geral ?? textoDoErro(erroDaPrevia) : undefined;
+  // O preço mudou entre a lista e a prévia: sem recarregar, o campo mostra um valor e a prévia outro.
+  const precoVelho = !!calculada && !!plano && !diferente && calculada.depois.valorCentavos !== plano.valorCentavos;
+  const recarregarPlanos = planos.recarregar;
+  useEffect(() => { if (precoVelho) recarregarPlanos(); }, [precoVelho, recarregarPlanos]);
 
   const enviar = () => {
     if (!corpo || !calculada || ocupado.current) return;
@@ -142,6 +149,7 @@ export function FolhaTrocarPlano({ contratacao, aoFechar, aoMudar }: {
           setRecusa(!diferente && errosPorCampo(e).motivoValor ? PRECO_MUDOU : separarErros(e, []).geral ?? textoDoErro(e));
           planos.recarregar();
           previa.recarregar();
+          aoMudar();
         }
       },
     ).finally(() => { ocupado.current = false; setEnviando(false); setConfirmando(false); });
@@ -169,11 +177,11 @@ export function FolhaTrocarPlano({ contratacao, aoFechar, aoMudar }: {
   const adiantadaNoImediato = codigoApi(erroDaPrevia) === 'CONTRATACAO_COM_COBRANCA_ADIANTADA' && efeito === 'IMEDIATO' && plano?.periodicidade === contratacao.periodicidade;
 
   return (
-    <Folha visivel titulo="Trocar plano" aoFechar={aoFechar} largura={LARGURA_EDITOR} telaCheiaNoCelular
-      statusDoRodape={recusa ? <View ref={destinoDoFoco} tabIndex={-1}>{erroDaPrevia ? null : <MensagemErro texto={recusa} />}</View> : undefined}
+    <Folha visivel titulo="Trocar plano" aoFechar={fechar} largura={LARGURA_EDITOR} telaCheiaNoCelular
+      statusDoRodape={recusa ? <View ref={destinoDoFoco} tabIndex={-1}>{recusa === textoDaPrevia ? null : <MensagemErro texto={recusa} />}</View> : undefined}
       rodape={(
         <>
-          <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
+          <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
           <Botao rotulo="Trocar plano" aoTocar={() => setConfirmando(true)} desabilitado={!calculada} motivo={motivoDoBotao} />
         </>
       )}>
@@ -197,7 +205,8 @@ export function FolhaTrocarPlano({ contratacao, aoFechar, aoMudar }: {
             </View>
             <Texto variante="pequeno">{AVISO_DO_ACESSO}</Texto>
           </View>
-          <CampoMoeda mascara rotulo="Valor" texto={valor} aoMudar={editar(setValorDigitado)}
+          {/* De volta ao valor do plano, volta a segui-lo. */}
+          <CampoMoeda mascara rotulo="Valor" texto={valor} aoMudar={editar((t: string) => setValorDigitado(plano && centavosDaTela(t) === plano.valorCentavos ? null : t))}
             ajuda={plano ? `Valor do plano: ${centavosParaTela(plano.valorCentavos)}. Mude só se combinou diferente com o aluno.` : undefined} />
           {diferente ? (
             <Campo rotulo="Motivo do valor diferente" valor={motivo} aoMudar={editar(setMotivo)} maxLength={LIMITES.motivoDoValor}
@@ -212,7 +221,7 @@ export function FolhaTrocarPlano({ contratacao, aoFechar, aoMudar }: {
               ? <MensagemErro texto={MENSAGEM_DO_CONFLITO} acao={{ rotulo: 'Recarregar', aoTocar: aoMudar }} />
               : (
                 <>
-                  <MensagemErro texto={separarErros(erroDaPrevia, []).geral ?? textoDoErro(erroDaPrevia)} erro={erroDaPrevia} tentarDeNovo={previa.recarregar} />
+                  <MensagemErro texto={textoDaPrevia!} erro={erroDaPrevia} tentarDeNovo={previa.recarregar} />
                   {adiantadaNoImediato ? <Texto variante="suave">Com “No próximo ciclo”, o período já pago fica como está.</Texto> : null}
                 </>
               )
