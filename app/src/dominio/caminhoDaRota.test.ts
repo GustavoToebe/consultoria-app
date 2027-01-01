@@ -15,3 +15,9 @@ test('layout aninhado: `state` vale mais que `params.screen`, que pode ser o da 
   expect(caminho({ name: 'configuracoes', params: ida, state: { routes: [{ name: 'index' }, { name: '[item]', params: { item: 'dois' } }] } })).toBe('/treinador/configuracoes/dois');
   expect(caminho({ name: 'configuracoes', params: ida, state: { index: 0, routes: [{ name: 'index' }] } })).toBe('/treinador/configuracoes');
 });
+
+test('`screen` vindo da query do endereço não troca a rota: só o roteador manda `params` como objeto', () => {
+  expect(caminho({ name: 'index', params: { screen: 'perfil' } })).toBe('/treinador');
+  expect(caminho({ name: 'index', params: { screen: 'perfil', params: 'x' } })).toBe('/treinador');
+  expect(caminho({ name: 'index', params: { screen: 'perfil', params: ['x', 'y'] } })).toBe('/treinador');
+});

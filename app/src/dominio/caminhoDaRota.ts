@@ -5,11 +5,15 @@ export interface RotaDoNavegador {
   state?: { index?: number; routes: readonly RotaDoNavegador[] };
 }
 
-/** A rota de dentro (layout aninhado): o `state` ou, antes de o navegador de dentro montar, `params.screen`. */
+/**
+ * A rota de dentro (layout aninhado): o `state` ou, antes de o navegador de dentro montar, `params.screen`. Esse só vale
+ * com `params.params` em objeto, como o roteador manda: `?screen=` no endereço também vira `params.screen`.
+ */
 function rotaDeDentro({ state, params }: RotaDoNavegador): RotaDoNavegador | undefined {
   if (state) return state.routes[state.index ?? state.routes.length - 1];
-  const ida = params as { screen?: unknown; params?: object } | undefined;
-  return typeof ida?.screen === 'string' ? { name: ida.screen, params: ida.params } : undefined;
+  const ida = params as { screen?: unknown; params?: unknown } | undefined;
+  const doRoteador = typeof ida?.params === 'object' && ida.params !== null && !Array.isArray(ida.params);
+  return doRoteador && typeof ida?.screen === 'string' ? { name: ida.screen, params: ida.params as object } : undefined;
 }
 
 /** O caminho (como o de `usePathname`) da rota focada de um navegador; `base` é o caminho do layout dele. */
