@@ -3105,7 +3105,7 @@ mod tests {
     #[test]
     fn backup_nao_leva_a_copia_do_inicio() {
         let dir = diretorio_temporario_teste("backup_sem_copia");
-        let mut banco = BancoConta::abrir(
+        let banco = BancoConta::abrir(
             &dir,
             AmbienteDesktop::Dev,
             "consultoria-1",

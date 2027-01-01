@@ -482,7 +482,7 @@ export default function InicioTreinador() {
   })();
 
   const datas = [painelEm, carregarAniversarios.em, carregarSemRegistro.em, carregarCobrancas.em].filter(ehNumero);
-  const atualizado = datas.length ? textoDaAtualizacao(Math.min(...datas), new Date()) : null;
+  const atualizado = datas.length ? textoDaAtualizacao(Math.min(...datas), hoje) : null;
 
   const busca = useBuscaGlobal();
   const motivoEditar = motivoDoEditar(semAlunos);
