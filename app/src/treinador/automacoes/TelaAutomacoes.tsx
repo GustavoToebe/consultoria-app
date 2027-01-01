@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Plus } from 'lucide-react-native';
-import { useState } from 'react';
+import { Plus, Send } from 'lucide-react-native';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
@@ -9,6 +9,7 @@ import {
 import { reengajamentoConfiguracao } from '../../api/rotas';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import { CANAL, MODOS, NOME_DO_TESTE, previaDaMensagem, quandoRecebe, quemRecebe, type ChaveDoModelo } from '../../dominio/automacoes';
+import { lerFilaInteira, separarParaEnviar, type Editados } from '../../dominio/enviarAvisos';
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -31,6 +32,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { CartaoDaEntrega } from './CartaoDaEntrega';
 import { CartoesDeModelo, PERGUNTA_DO_MODELO } from './CartoesDeModelo';
 import { FolhaDaRegra } from './FolhaDaRegra';
+import { FolhaEnviarAvisos } from './FolhaEnviarAvisos';
 import { ProximosDestinatarios } from './ProximosDestinatarios';
 
 const DESCRICAO = 'Quem recebe o quê e quando? Nada é enviado sem uma automação que você criou e ligou.';
@@ -115,26 +117,67 @@ function Historico({ whatsapp }: { whatsapp: NoWhatsapp }) {
   );
 }
 
-/** Sem `filtro`, a fila para revisar. */
+const SEM_EDICAO: Editados = new Map();
+
+/** Sem `filtro`, a fila para revisar, com o "Enviar todos no app". */
 function Entregas({ filtro, whatsapp }: { filtro?: FiltroDoHistorico; whatsapp: NoWhatsapp }) {
   const { pode } = useSessao();
+  const podeAgir = pode('REGISTRO_REAGIR');
   const [pagina, setPagina] = useState(1);
   const lista = useCarregar(`automacoes-${filtro ?? 'revisar'}:${pagina}`, () => (filtro ? historicoDeEntregas(filtro, pagina - 1) : paraRevisar(pagina - 1)));
-  if (lista.erro) return <MensagemErro texto={`Não foi possível carregar os avisos. ${textoDoErro(lista.erro)}`} erro={lista.erro} tentarDeNovo={lista.recarregar} />;
-  if (!lista.dados) return <Esqueleto texto="Carregando os avisos" cartoes={2} />;
-  if (lista.dados.total === 0) {
-    return <Vazio texto={filtro ? SEM_AVISOS[filtro] : 'Nada para revisar. Avisos e respostas dos alunos aparecem aqui.'} />;
-  }
+  // O `total` da API conta também as respostas de alunos: com mais de uma página, o N do botão só sai lendo todas.
+  const variasPaginas = !filtro && podeAgir && (lista.dados?.total ?? 0) > POR_PAGINA;
+  const inteira = useCarregar(variasPaginas ? 'automacoes-fila-inteira' : null, () => lerFilaInteira(paraRevisar));
+  const fila = variasPaginas ? inteira.dados : lista.dados?.itens;
+  const quantos = filtro || !podeAgir || !fila ? 0 : separarParaEnviar(fila, whatsapp.abertos, SEM_EDICAO).vao.length;
+  // Numa ref: digitar num cartão não redesenha os outros.
+  const editados = useRef(new Map<string, { doServidor: string; texto: string }>());
+  const [enviando, setEnviando] = useState<ReturnType<typeof separarParaEnviar> | null>(null);
+  const recarregar = () => { lista.recarregar(); if (variasPaginas) inteira.recarregar(); };
+  const irPara = (p: number) => {
+    // Os cartões da outra página desmontam e perdem a edição: ela não pode sair escondida no envio de todos.
+    if (p !== pagina) editados.current.clear();
+    setPagina(p);
+  };
+
+  const conteudo = () => {
+    if (lista.erro) return <MensagemErro texto={`Não foi possível carregar os avisos. ${textoDoErro(lista.erro)}`} erro={lista.erro} tentarDeNovo={lista.recarregar} />;
+    if (!lista.dados) return <Esqueleto texto="Carregando os avisos" cartoes={2} />;
+    if (lista.dados.total === 0) {
+      return <Vazio texto={filtro ? SEM_AVISOS[filtro] : 'Nada para revisar. Avisos e respostas dos alunos aparecem aqui.'} />;
+    }
+    return (
+      <View style={estilos.lista} nativeID="lista-das-automacoes">
+        {variasPaginas && inteira.erro ? (
+          <MensagemErro texto={`Não foi possível contar os avisos para enviar todos. ${textoDoErro(inteira.erro)}`} erro={inteira.erro} tentarDeNovo={inteira.recarregar} />
+        ) : variasPaginas && !fila ? <View style={estilos.acoes}><Botao rotulo="Contando os avisos" tipo="secundario" carregando aoTocar={() => undefined} /></View>
+          : quantos > 0 ? (
+            <View style={estilos.acoes}>
+              <Botao rotulo={`Enviar todos no app (${quantos})`} tipo="acao" Icone={Send}
+                aoTocar={() => setEnviando(separarParaEnviar(fila ?? [], whatsapp.abertos, editados.current))} />
+            </View>
+          ) : null}
+        <Grade gap={espaco(2)} ultimaLinha="esticar">
+          {lista.dados.itens.map((e) => (
+            // O texto na chave: o aviso que voltou com o mesmo id e outra mensagem mostra a nova.
+            <CartaoDaEntrega key={`${e.id}:${e.situacao}:${e.texto}`} entrega={e} podeAgir={podeAgir} aoMudar={recarregar}
+              aoEditar={(texto) => editados.current.set(e.id, { doServidor: e.texto, texto })}
+              abriuWhatsapp={whatsapp.abertos.includes(e.id)} aoAbrirWhatsapp={() => whatsapp.abriu(e.id)} />
+          ))}
+        </Grade>
+        <Paginacao total={lista.dados.total} pagina={pagina} aoMudar={irPara} tamanho={POR_PAGINA} rotulo="Avisos" alvo="lista-das-automacoes" />
+      </View>
+    );
+  };
   return (
-    <View style={estilos.lista} nativeID="lista-das-automacoes">
-      <Grade gap={espaco(2)} ultimaLinha="esticar">
-        {lista.dados.itens.map((e) => (
-          <CartaoDaEntrega key={`${e.id}:${e.situacao}`} entrega={e} podeAgir={pode('REGISTRO_REAGIR')} aoMudar={lista.recarregar}
-            abriuWhatsapp={whatsapp.abertos.includes(e.id)} aoAbrirWhatsapp={() => whatsapp.abriu(e.id)} />
-        ))}
-      </Grade>
-      <Paginacao total={lista.dados.total} pagina={pagina} aoMudar={setPagina} tamanho={POR_PAGINA} rotulo="Avisos" alvo="lista-das-automacoes" />
-    </View>
+    <>
+      {conteudo()}
+      {/* Fora do conteúdo: a fila que zera vira o vazio e não leva junto o resultado do envio. */}
+      {enviando ? (
+        <FolhaEnviarAvisos avisos={enviando.vao} fora={enviando.fora} aoFechar={() => setEnviando(null)}
+          aoEnviar={() => { irPara(1); recarregar(); }} />
+      ) : null}
+    </>
   );
 }
 

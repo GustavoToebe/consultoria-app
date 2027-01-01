@@ -495,6 +495,10 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('heading', { name: 'Aluno Novo Fictício', level: 1 })).toBeVisible();
     await expect(sairSemSalvar(page)).toHaveCount(0);
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/alunos')).toHaveLength(1);
+    // O voltar fecha primeiro a folha de liberar, que está por cima; o seguinte sai da ficha.
+    await expect(page.getByRole('dialog', { name: /^Aluno cadastrado/ })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('dialog', { name: /^Aluno cadastrado/ })).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/treinador\/alunos$/);
     expect(errosDaPagina).toEqual([]);
@@ -526,9 +530,9 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  // A8 (21/12): o Salvar também no cabeçalho (o canto direito estava vazio); salvo, o aviso oferece "Convidar agora", que leva
-  // ao cartão Acesso ao app da ficha. Sem ALUNO_CONVITE o aviso não tem a ação; erro da API aparece no aviso (o rodapé está longe).
-  test(`novo aluno (${largura}px): Salvar no cabeçalho, "Convidar agora" abre o acesso da ficha; erro da API no aviso`, async ({ page }, testInfo) => {
+  // A8 (21/12): o Salvar também no cabeçalho (o canto direito estava vazio); salvo, a ficha abre com a folha "Aluno cadastrado" (01/01,
+  // `menos-cliques-5-10.spec.ts`); erro da API aparece no aviso (o rodapé está longe).
+  test(`novo aluno (${largura}px): Salvar no cabeçalho abre a ficha com a folha de liberar; erro da API no aviso`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
     let falhar = true;
     const { errosDaPagina, pedidos } = await simularApi(page, {
@@ -559,17 +563,16 @@ for (const largura of [390, 1280]) {
     falhar = false;
     await salvarNoTopo.click();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}$`));
-    const convidar = page.getByRole('button', { name: 'Convidar agora', exact: true });
-    await expect(convidar).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath(`novo-aluno-convidar-${largura}.png`) });
-    await convidar.click();
-    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}\\?aba=ficha$`));
-    await expect(page.getByText(/^Acesso ao app$/).first()).toBeVisible();
+    const folha = page.getByRole('dialog', { name: /^Aluno cadastrado/ });
+    await expect(folha.getByRole('button', { name: 'Gerar convite' }).or(folha.getByRole('button', { name: 'Enviar acesso no WhatsApp' })).first()).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`novo-aluno-liberar-${largura}.png`) });
+    await folha.getByRole('button', { name: 'Concluir' }).click();
+    await expect(folha).toHaveCount(0);
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/alunos')).toHaveLength(2);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`novo aluno sem permissão de convite (${largura}px): salvo, o aviso não oferece "Convidar agora"`, async ({ page }) => {
+  test(`novo aluno sem permissão de convite (${largura}px): salvo, só o aviso, sem a folha de liberar`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES_TREINADOR.filter((p) => p !== 'ALUNO_CONVITE') })),
@@ -584,7 +587,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('toolbar', { name: 'Ações do cadastro' }).getByRole('button', { name: 'Salvar aluno', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}$`));
     await expect(page.getByText('Aluno cadastrado.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Convidar agora', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 
