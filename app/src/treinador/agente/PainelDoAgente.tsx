@@ -359,7 +359,8 @@ function CampoDoPedido() {
     if (parado) return;
     agente.enviar(rascunho);
     // Na hora, sem a espera do `focarNaConversa`: o botão apagado solta o foco, e um Esc nesse intervalo caía fora da conversa.
-    if (web) document.getElementById(ID_DO_CAMPO)?.focus();
+    // No celular o foco vai ao corpo, para o teclado não cobrir a resposta.
+    if (web) document.getElementById(width >= LARGURA_MENU_LATERAL ? ID_DO_CAMPO : ID_DO_CORPO)?.focus();
   };
   // Enter envia onde há teclado de mesa; Shift+Enter quebra a linha. No celular o Enter do teclado virtual quebra a linha.
   const aoTeclar = web && width >= LARGURA_MENU_LATERAL ? (e: { nativeEvent: { key: string }; preventDefault: () => void }) => {
