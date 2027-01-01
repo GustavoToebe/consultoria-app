@@ -249,6 +249,7 @@ export { default as Pause } from 'lucide-react-native/icons/pause';
 export { default as PenLine } from 'lucide-react-native/icons/pen-line';
 export { default as Pencil } from 'lucide-react-native/icons/pencil';
 export { default as PencilLine } from 'lucide-react-native/icons/pencil-line';
+export { default as PencilRuler } from 'lucide-react-native/icons/pencil-ruler';
 export { default as Percent } from 'lucide-react-native/icons/percent';
 export { default as PersonStanding } from 'lucide-react-native/icons/person-standing';
 export { default as Phone } from 'lucide-react-native/icons/phone';

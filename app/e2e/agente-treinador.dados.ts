@@ -9,7 +9,7 @@ export const PERMISSOES = [...PERMISSOES_TREINADOR, 'AGENTE_USAR', 'TREINO_LER',
 const PASTA_ID = 'f0000000-0000-4000-8000-0000000000a1';
 export const EDITOR = `/treinador/treinos/${PLANO_ID}/editar`;
 export const CONFIGURACAO = '/treinador/configuracoes/assistente-de-ia';
-/** O jeito de responder, atrás do botão "Aparência do Over" do Assistente de IA. */
+/** O jeito de responder, atrás do botão "Força e jeito do Over" do Assistente de IA. */
 export const APARENCIA = `${CONFIGURACAO}?ver=aparencia`;
 export const OVER: IdentidadeDoAgente = { nome: 'Over', estiloAvatar: 'ORBE', tom: 'DIRETO', forca: 'EQUILIBRADO', temAvatarProprio: false, versao: null };
 export const SALDO: SaldoDoAgente = { franquiaMensal: 200, usadosNoCiclo: 70, disponivelMensal: 130, saldoAvulso: 50, disponivelTotal: 180, percentualDisponivel: 72, renovaEm: '2027-01-01' };

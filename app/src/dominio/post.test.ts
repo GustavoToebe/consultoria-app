@@ -6,7 +6,7 @@ import { contraste } from '../tema/tokens';
 import { ajustarTexto, entrelinhaDoTexto, FORMATOS_DA_ARTE, type Arte, type ElementoDaArte, type TextoDaArte } from './arte';
 import {
   arrobaDe, arteDoPost, brilhoDe, CAMPOS_DO_TIPO, CLARO, NOITE, comContrasteCorrigido, comEstilo, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, limiteDosItens, LIMITES_DO_POST, logoDaPagina, logoEscura,
-  hashtagsDe, legendaParaColar, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, posicoesDoTexto, postAlterado, problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema, type PostEmEdicao,
+  hashtagsDe, legendaParaColar, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, posicoesDoTexto, postAlterado, problemasDaPagina, rascunhoDe, textosDoConsumo, textoDoProblema, type PostEmEdicao,
 } from './post';
 import { SUGESTOES, sugestoesDoDia } from './sugestoesDePost';
 
@@ -285,8 +285,8 @@ test('nomes de arquivo e consumo', () => {
   expect(nomeDoArquivo('Vagas de março!', 'FEED', 1)).toBe('vagas-de-marco-feed.jpg');
   expect(nomeDoArquivo('Vagas', 'STORIES', 3)).toBe('vagas-stories.zip');
   expect(nomeDoArquivo('🙂', null, 1)).toBe('post.zip');
-  expect(textoDoConsumo({ minimo: 1, maximo: 2 })).toBe('Gasta de 1 a 2 créditos');
-  expect(textoDoConsumo({ minimo: 1, maximo: 1 })).toBe('Gasta 1 crédito');
+  expect(textosDoConsumo({ minimo: 22, maximo: 79, disponivel: 1240 })).toEqual({ previsto: 'Previsto: de 22 a 79 créditos', saldo: 'Você tem 1.240. Só cobra o que usar' });
+  expect(textosDoConsumo({ minimo: 1, maximo: 1, disponivel: 5 }).previsto).toBe('Previsto: 1 crédito');
 });
 
 describe('sugestões', () => {

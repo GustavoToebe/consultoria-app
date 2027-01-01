@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -53,11 +54,22 @@ public final class AgenteDtos {
         }
     }
 
-    /** Na conversa geral: o aluno em cuja conversa dá para continuar o pedido. */
-    public record AlunoSugerido(UUID id, String nome) {
+    /**
+     * Na conversa geral: um aluno em cuja conversa dá para continuar o pedido. O resto distingue quem tem o mesmo nome, com as
+     * permissões da lista de alunos; vai só ao app, nunca ao provedor.
+     */
+    public record AlunoSugerido(UUID id, String nome, String planoAtivo, LocalDate ultimoRegistro, String telefone) {
         @Override
         public String toString() {
             return "AlunoSugerido[...]";
+        }
+    }
+
+    /** A tela que faz o que o assistente não faz: um código de {@code DestinoNoApp} e, nas telas de um aluno, quem. */
+    public record Destino(String tela, UUID alunoId, String aluno) {
+        @Override
+        public String toString() {
+            return "Destino[" + tela + "]";
         }
     }
 
@@ -148,14 +160,21 @@ public final class AgenteDtos {
         }
     }
 
-    /** Resposta do assistente a uma mensagem. {@code proposta} nula = ele não propôs alteração. */
+    /**
+     * Resposta do assistente a uma mensagem. {@code proposta} nula = ele não propôs alteração. {@code alunosSugeridos}: vazia, um
+     * (botão) ou mais (a pessoa escolhe). {@code destino} nulo = não há tela a abrir.
+     */
     public record RespostaDoAgente(UUID mensagemId, String resposta, List<Citacao> citacoes, PropostaDoPlano proposta,
-                                   AlunoSugerido alunoSugerido, CombinadoSugerido combinado, Creditos creditos) {
+                                   List<AlunoSugerido> alunosSugeridos, Destino destino, CombinadoSugerido combinado,
+                                   Creditos creditos) {
     }
 
-    /** {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. */
+    /**
+     * {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. {@code creditos}: o que a resposta gastou; nulo no
+     * pedido, na oculta e na que não gastou.
+     */
     public record MensagemDaConversa(UUID id, String papel, String texto, List<Citacao> citacoes, Instant criadoEm,
-                                     PropostaDoPlano proposta, boolean oculta) {
+                                     PropostaDoPlano proposta, boolean oculta, Integer creditos) {
     }
 
     /** {@code forca}: a escolhida nesta conversa; nula = a da consultoria. */
@@ -170,6 +189,6 @@ public final class AgenteDtos {
     }
 
     public record SaldoDeCreditos(long franquiaMensal, long usadosNoCiclo, long disponivelMensal, long saldoAvulso,
-                                  long disponivelTotal, int percentualDisponivel, java.time.LocalDate renovaEm) {
+                                  long disponivelTotal, int percentualDisponivel, LocalDate renovaEm) {
     }
 }
