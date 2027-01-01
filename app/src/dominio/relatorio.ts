@@ -35,7 +35,7 @@ export interface LinhaCarga {
    */
   feitoSemCarga: boolean;
   observacoes: string[];
-  /** As séries do dia, só quando alguma guardou a montagem do aparelho: a tela e o PDF escrevem o peso por ponto delas. */
+  /** As séries do dia, só quando alguma guardou a montagem do aparelho ou pedia o peso por ponto: a tela e o PDF escrevem o peso por ponto delas. */
   montadas?: SerieFeita[];
 }
 
@@ -132,7 +132,7 @@ export function cargasPorDivisao(dias: DiaDeTreino[], sessoesDoPlano?: Map<strin
           series: feitas.length,
           semCarga: feitas.every((x) => x.unidade === 'nenhuma'),
           observacoes: feitas.map((x) => x.observacao?.trim()).filter((o): o is string => !!o),
-          ...(feitas.some((x) => x.montagem) ? { montadas: feitas } : {}),
+          ...(feitas.some((x) => x.montagem || x.divisaoPedida) ? { montadas: feitas } : {}),
         });
       }
     }

@@ -36,7 +36,7 @@ import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
 import { DadosDoExercicioEmLeitura, temDadosDoExercicio } from './ExercicioEmLeitura';
-import { O_QUE_E_O_PERFIL, PerfilDoExercicio } from './PerfilDeResistencia';
+import { ForaDaBiblioteca, O_QUE_E_O_PERFIL, PerfilDoExercicio } from './PerfilDeResistencia';
 import { SeriesEmLeitura } from './SeriesEmLeitura';
 import { ContextoDosBlocosNovos } from './blocosNovos';
 import { estadoDoExercicio } from './estadoDoExercicio';
@@ -265,6 +265,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   </>;
 
   return (
+    <ForaDaBiblioteca value={e.exercicioId === null ? { aoSalvar: p.aoAdicionarNaBiblioteca } : null}>
     <AlvoDeRolagem chave={e.uid}
       style={[
         estilos.cartao,
@@ -359,6 +360,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         </View>
       ) : null}
     </AlvoDeRolagem>
+    </ForaDaBiblioteca>
   );
 }
 

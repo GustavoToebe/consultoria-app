@@ -75,7 +75,8 @@ public class AparelhoService {
                 continue;
             }
             PesosDaMaquina pesos = e.pesos() != null || atual == null ? e.pesos() : cadastro(atual).pesos();
-            CadastroDoAparelho novo = new CadastroDoAparelho(e.apelido(), e.ajustes(), e.perfis(), e.arquivado(), pesos);
+            Boolean semDivisao = (e.semDivisao() != null || atual == null) ? e.semDivisao() : cadastro(atual).semDivisao();
+            CadastroDoAparelho novo = new CadastroDoAparelho(e.apelido(), e.ajustes(), e.perfis(), e.arquivado(), pesos, semDivisao);
             Situacao situacao = Situacao.ACEITO;
             if (atual == null && gravados.size() >= APARELHOS_MAXIMO) {
                 resultados.add(new ResultadoDoAparelho(e.id(), Situacao.RECUSADO,
@@ -111,7 +112,7 @@ public class AparelhoService {
 
     private Aparelho resposta(AparelhoDoAluno a, Map<String, Map<UUID, UltimaMontagem>> ultimas) {
         CadastroDoAparelho c = cadastro(a);
-        return new Aparelho(a.getId(), a.getVersao(), c.apelido(), c.ajustes(), c.perfis(), c.arquivado(), c.pesos(),
+        return new Aparelho(a.getId(), a.getVersao(), c.apelido(), c.ajustes(), c.perfis(), c.arquivado(), c.pesos(), c.semDivisao(),
                 ultimas.getOrDefault(a.getId(), Map.of()));
     }
 

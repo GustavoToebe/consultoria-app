@@ -134,7 +134,13 @@ public final class AlunoDtos {
                               /** {@code MANUAL} ou {@code ATRASO} com o acesso ao app desativado (V100/V104); nulo = acesso normal. */
                               String acessoDesativadoMotivo,
                               /** Maior atraso em dias entre as cobranças vencidas; nulo sem vencida ou sem {@code FINANCEIRO_LER}. */
-                              Integer diasDeAtraso) {
+                              Integer diasDeAtraso,
+                              /** O mesmo da ficha (ALUNO_LER), para o WhatsApp na linha da lista; dado pessoal, fora do {@code toString}. */
+                              String telefone) {
+        @Override
+        public String toString() {
+            return "AlunoResumo[" + id + "]";
+        }
     }
 
     public record PaginaAlunos(List<AlunoResumo> itens, long total) {

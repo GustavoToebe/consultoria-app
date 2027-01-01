@@ -5,6 +5,8 @@ import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.receitas.ConteudoMobilidade;
 import br.com.treinos.api.planos.dto.PlanoDtos.VersaoDetalhe;
 import br.com.treinos.api.treino.ConteudoTreino;
+import br.com.treinos.api.treino.ConteudoTreino.PontoDaDivisao;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -133,10 +135,16 @@ public final class ExecucaoDtos {
 
     /**
      * Montagem do aparelho no dia (V202): listas de anilhas vazias = só o pino (a carga simples). Com os dois lados, a
-     * {@code carga} do registro é a soma deles em kg.
+     * {@code carga} do registro é a soma deles em kg. {@code semDivisao}: o treinador pediu o peso por ponto e, naquele dia, a
+     * máquina do aluno não dividia ("Máquina sem esse ajuste"); ausente = não foi o caso.
      */
     public record MontagemDoAparelho(String aparelhoId, String apelido, List<AjusteDoAparelho> ajustes,
-                                     List<SuporteDeAnilhas> esquerdo, List<SuporteDeAnilhas> direito, PerfilDeResistencia perfil) {
+                                     List<SuporteDeAnilhas> esquerdo, List<SuporteDeAnilhas> direito, PerfilDeResistencia perfil,
+                                     @JsonInclude(JsonInclude.Include.NON_NULL) Boolean semDivisao) {
+        public MontagemDoAparelho(String aparelhoId, String apelido, List<AjusteDoAparelho> ajustes, List<SuporteDeAnilhas> esquerdo,
+                                  List<SuporteDeAnilhas> direito, PerfilDeResistencia perfil) {
+            this(aparelhoId, apelido, ajustes, esquerdo, direito, perfil, null);
+        }
     }
 
     public record LoteRequest(@NotNull @Size(max = 300) List<@NotNull RegistroExecucao> registros) {
@@ -169,11 +177,14 @@ public final class ExecucaoDtos {
      * {@code cargaExtra}: a composição digitada (a {@code carga} é a soma em kg); nulo = carga simples.
      * {@code montagem}: aparelho, ajustes e anilhas daquele dia; nulo = sem aparelho ou sem {@code ALUNO_SENSIVEL_LER}.
      * {@code perfilId}: a posição da alavanca, sem o nome; vem mesmo sem a permissão, para não comparar posições diferentes.
+     * {@code divisaoPedida}: o peso por ponto que o plano executado pedia nesta série; ausente = não pedia, a série foi de
+     * outro exercício (troca do dia) ou falta {@code ALUNO_SENSIVEL_LER}.
      */
     public record SerieFeita(UUID id, UUID serieUid, String tipo, boolean trabalho, BigDecimal carga, String unidade,
                              Integer repeticoes, boolean concluida, String observacao, List<EtapaRegistrada> etapas,
                              BigDecimal referenciaCarga, String referenciaOrigem, String papel, Integer placas,
-                             BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra, MontagemDoAparelho montagem, String perfilId) {
+                             BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra, MontagemDoAparelho montagem, String perfilId,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) List<PontoDaDivisao> divisaoPedida) {
     }
 
     /** {@code grupoMuscular} vem da biblioteca da consultoria; nulo quando o exercício não está nela. */

@@ -37,9 +37,11 @@ import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { SeloDaSerieNaTela } from './SeloDaSerieNaTela';
 import { pesosDasPlacas } from '../placasNaFicha';
 import { montagensDoAparelho } from '../../dominio/aparelho';
+import { semOQueOQuadroDiz } from '../../dominio/pedidoEFeito';
 import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';
 
 import { FotoDoTreinoAberta, MidiasDoTreino } from '../treinoConcluido/MidiasDoTreino';
+import { QuadroPedidoEFeito } from '../treinoConcluido/QuadroPedidoEFeito';
 import { useRegistroDoTreino } from '../treinoConcluido/useRegistroDoTreino';
 
 /** Largura do registro no PC (11/12, pedido do Gustavo: ~900): cabem os cinco números numa linha e as séries em selos. */
@@ -298,7 +300,7 @@ function CartaoDoExercicio({ exercicio: e, recorde, corDoRecorde }: { exercicio:
   const unidade = useUnidadeDeCarga();
   const pesos = pesosDasPlacas(e.series);
   const extras = montagensDaCargaExtra(e.series);
-  const aparelhos = montagensDoAparelho(e.series, unidade);
+  const aparelhos = montagensDoAparelho(semOQueOQuadroDiz(e.series), unidade);
   const selos = selosDasSeriesFeitas(e.series, unidade);
   return (
     <View role="listitem" style={[estilos.exercicio, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
@@ -312,6 +314,7 @@ function CartaoDoExercicio({ exercicio: e, recorde, corDoRecorde }: { exercicio:
       {selos.length ? <View style={estilos.selos}>{selos.map((s) => <SeloDaSerieNaTela key={s.chave} selo={s} />)}</View> : null}
       {pesos ? <Texto variante="pequeno" style={TABULAR}>Em placas: {pesos}</Texto> : null}
       {extras ? <Texto variante="pequeno" style={TABULAR}>Carga extra: {extras}</Texto> : null}
+      <QuadroPedidoEFeito exercicio={e.nome} series={e.series} />
       {aparelhos ? <TextoDoAparelho style={TABULAR} texto={aparelhos} /> : null}
       {e.nota ? (
         e.nota.texto ? <BlocoDoAluno rotulo={ROTULO_DA_NOTA} texto={e.nota.texto} /> : (

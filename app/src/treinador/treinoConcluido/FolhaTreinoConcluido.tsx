@@ -11,6 +11,7 @@ import { montagensDoAparelho } from '../../dominio/aparelho';
 import { FEITO_SEM_TEMPO, textoPedidoXFeito } from '../../dominio/evolucaoDoCardio';
 import { linhaDoCardio } from '../../dominio/fichaDoAluno';
 import { exerciciosDoPainel, gruposDeSeries, textoDoAnterior, type ExercicioDoPainel } from '../../dominio/painelDoTreinoConcluido';
+import { semOQueOQuadroDiz } from '../../dominio/pedidoEFeito';
 import {
   nomeRegistrado, O_QUE_FICA_RESTRITO, ROTULO_DA_NOTA, ROTULO_DO_COMENTARIO, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO, separarMidias, tituloDoTreino,
 } from '../../dominio/treinoConcluidoNaFicha';
@@ -35,6 +36,7 @@ import { pesosDasPlacas } from '../placasNaFicha';
 import { BotaoDeVisto } from './BotaoDeVisto';
 import { FotoDoTreinoAberta, MidiasDoTreino } from './MidiasDoTreino';
 import { ChipsDoTreino, SeloDor } from './PecasDoTreino';
+import { QuadroPedidoEFeito } from './QuadroPedidoEFeito';
 import { useRegistroDoTreino } from './useRegistroDoTreino';
 import { VideoDoTreino } from './VideoDoTreino';
 
@@ -211,7 +213,7 @@ function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
   const detalhes: [string, string | null][] = [
     ['Em placas', pesosDasPlacas(e.series)], ['Carga extra', montagensDaCargaExtra(e.series)],
   ];
-  const aparelhos = montagensDoAparelho(e.series, unidade);
+  const aparelhos = montagensDoAparelho(semOQueOQuadroDiz(e.series), unidade);
   let nota: ReactNode = null;
   if (e.nota?.texto) nota = <TextoDoAluno rotulo={ROTULO_DA_NOTA} texto={e.nota.texto} dor={!!e.nota.dor} />;
   else if (e.nota) nota = <View style={estilos.linha}><Selo texto={SELO_COM_NOTA} /><Texto variante="pequeno">{SEM_PERMISSAO_PARA_O_TEXTO}</Texto></View>;
@@ -230,6 +232,7 @@ function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
       {/* Linha própria: ao lado das séries ele parecia ser o "antes" da primeira (o aquecimento). */}
       {anterior && e.series.length ? <Texto variante="pequeno" style={TABULAR}>{anterior}</Texto> : null}
       {detalhes.map(([rotulo, texto]) => (texto ? <Texto key={rotulo} variante="pequeno" style={TABULAR}>{`${rotulo}: ${texto}`}</Texto> : null))}
+      <QuadroPedidoEFeito exercicio={e.nome} series={e.series} />
       {aparelhos ? <TextoDoAparelho style={TABULAR} texto={aparelhos} /> : null}
       {nota}
     </View>

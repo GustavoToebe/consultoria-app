@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, Plus, SlidersHorizontal, X } from 'lucide-react-native';
+import { ArrowLeft, Ban, Pencil, Plus, SlidersHorizontal, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -6,7 +6,7 @@ import type { PontoDaDivisao } from '../api/tipos';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import { montagemPronta, textoDoPedido, type Lados, type MontagemPronta } from '../dominio/anilhasMontadas';
 import {
-  comAnilha, comPesos, formularioDaMontagem, maquinaDoExercicio, NOME_DO_AJUSTE_MAXIMO, nomeDaMaquinaNaLista, pesoDoSuporte, semPosicao, SUPORTES_MAXIMO, suporteNovo, temAnilhas, SEM_VAGA_DE_MAQUINA, semVagaDeMaquina,
+  comAnilha, comPesos, formularioDaMontagem, maquinaDoExercicio, NOME_DO_AJUSTE_MAXIMO, nomeDaMaquinaNaLista, pesoDoSuporte, semPosicao, SUPORTES_MAXIMO, suporteNovo, temAnilhas, SEM_VAGA_DE_MAQUINA, SEM_VAGA_PARA_A_ESCOLHA, semVagaDeMaquina,
   type Aparelho, type FormularioDaMontagem, type MontagemDoAparelho, type SuporteDeAnilhas,
 } from '../dominio/aparelho';
 import type { AparelhoLocal } from '../dominio/aparelhoSincronizado';
@@ -16,6 +16,7 @@ import {
 } from '../dominio/cargaEAjustes';
 import { cargaDigitada, leituraDaCarga, type CargaDigitada, type MudancaDaCarga } from '../dominio/cargaDigitada';
 import { ANILHAS_SUGERIDAS, type Academia, type TipoDeEquipamento } from '../dominio/cargasPossiveis';
+import { ajustesGuardados } from '../dominio/maquinaSemDivisao';
 import { comAnilhasDaAcademia } from '../dominio/minhaAcademia';
 import { temDesenho } from '../dominio/perfilDeResistencia';
 import { anilhasDisponiveis, cabeNosPontos, dividirPelosPontos, ladoComPesos, ladoNosPontos } from '../dominio/pesoPorPonto';
@@ -103,7 +104,7 @@ type Tela = 'inicio' | 'ajustes' | 'equipamento' | 'anilhas' | 'pesos' | 'outro'
  * Com `pontos` (o treinador dividiu o peso, `dominio/pesoPorPonto`) a carga se lança só por ponto, um suporte para cada: sem o
  * equipamento, sem os outros suportes, sem as anilhas prontas e com a tela "Onde pesa mais".
  */
-export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalidade, passoKg, partida: aoAbrir, ultima, daSerie, carga, pontos = null, aoUsar, aoTirar, aoArquivar, aoFechar }: {
+export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalidade, passoKg, partida: aoAbrir, ultima, daSerie, carga, pontos = null, aoUsar, aoNaoDividir, aoTirar, aoArquivar, aoFechar }: {
   numero: number;
   /** Nulo = sem memória de máquina (fora da biblioteca ou prévia): só o pino. */
   exercicioId: string | null;
@@ -122,6 +123,8 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
   pontos?: readonly PontoDaDivisao[] | null;
   /** Carga nula = a da série não muda. */
   aoUsar: (m: MontagemDoAparelho | null, carga: MudancaDaCarga | null) => void;
+  /** "Minha máquina não divide o peso" (só com `pontos`), com a máquina que a folha mostra, sem anilhas. */
+  aoNaoDividir: (m: MontagemDoAparelho) => void;
   /** Nulo = a série não tem montagem nem adicional. */
   aoTirar: (() => void) | null;
   aoArquivar: (aparelhoId: string) => void;
@@ -362,6 +365,16 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
     setRascunhoDosPesos(null);
     irPara('inicio');
   };
+  const naoDivide = () => {
+    // Nome digitado sem máquina escolhida é outra máquina, não a de sempre.
+    const alvo = f.apelido.trim() ? maquina : destino;
+    if (semVagaDeMaquina(aparelhos, alvo.id)) { avisar(SEM_VAGA_PARA_A_ESCOLHA, 'perigo'); return; }
+    const guardados = ajustesGuardados(aparelhos.find((a) => a.id === alvo.id), exercicioId);
+    const apelido = f.apelido.trim() || alvo.apelido;
+    // Só a máquina e os ajustes que estão na folha; ajuste pela metade não trava a escolha.
+    const daFolha = montagemDaFolha({ ...prontos, apelido }, null, { id: alvo.id, apelido }).montagem;
+    aoNaoDividir({ aparelhoId: alvo.id, apelido, ajustes: daFolha?.ajustes.length ? daFolha.ajustes : guardados, esquerdo: [], direito: [] });
+  };
   const escolher = (novo: string) => {
     setRascunhoDosPesos(null);
     const a = aparelhos.find((x) => x.id === novo);
@@ -542,6 +555,11 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, tipo, modalida
               <InterruptorComMotivo rotulo="Os dois lados iguais" valor={juntos}
                 aoMudar={(v) => { setJuntos(v); setPontosInvalidos([]); if (v) mudarLados(aoLigarLadosIguais(f.esquerdo, f.direito)); }} />
               {juntos ? lado('ambos') : [lado('esquerdo'), lado('direito')]}
+              {pontos ? (
+                <View style={estilos.naLinha}>
+                  <Botao rotulo="Minha máquina não divide o peso" tipo="fantasma" tamanho="pequeno" Icone={Ban} aoTocar={naoDivide} />
+                </View>
+              ) : null}
               {comSuportes || pontos ? null : (
                 <View style={estilos.naLinha}>
                   <Botao rotulo="Mais de um suporte por lado" tipo="fantasma" tamanho="pequeno" aoTocar={() => setComSuportes(true)} />

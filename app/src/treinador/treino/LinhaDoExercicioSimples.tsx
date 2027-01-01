@@ -166,7 +166,7 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
                   aoTocar={() => { if (!p.selecionado) p.aoSelecionar(); p.aoAbrirObservacao(); }} />
               </View>
             )}
-            {perfil ? <View pointerEvents="none" aria-hidden><Texto variante="suave" numerico numberOfLines={3}>{perfil}</Texto></View> : null}
+            {perfil ? <View pointerEvents="none" aria-hidden><Texto variante="suave" numerico>{perfil}</Texto></View> : null}
           </View>
           {naLinha ? null : extras}
         </View>

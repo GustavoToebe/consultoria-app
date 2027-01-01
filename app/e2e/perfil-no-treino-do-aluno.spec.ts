@@ -341,6 +341,217 @@ test('ponto renomeado depois do treino: o histórico mostra o nome daquele dia, 
   await capturar(page, 'aluno-historico-do-exercicio-por-ponto-390');
 });
 
+// ---- Número de pontos e placas ----
+
+/** 20 letras sem espaço: o pior caso para quebrar a linha. */
+const nomeLongo = (i: number) => `Suportedoaparelhoum${i}`;
+const cortados = (area: ReturnType<typeof folha>) => area.evaluate((raiz) => [...raiz.querySelectorAll('*')]
+  .filter((el) => el.childElementCount === 0 && el.textContent?.trim() && getComputedStyle(el).overflow !== 'visible' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2))
+  .map((el) => el.textContent));
+
+for (const largura of [360, 390]) {
+  test(`número de pontos: 6 com nome de 20 letras, nada cortado, e grava os seis (${largura})`, async ({ page }) => {
+    const divisao = [50, 10, 10, 10, 10, 10].map((percentual, i) => ({ nome: nomeLongo(i + 1), percentual }));
+    const api = await abrir(page, { largura, sessoes: plano({ perfilDeResistencia: { divisao } }), preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+    await semRolagemHorizontal(page);
+    expect(await cortados(faixa(page, 1))).toEqual([]);
+    await capturar(page, `aluno-6-pontos-pedido-${largura}-claro`);
+    await faixa(page, 1).getByRole('button', { name: 'Lançar peso de cada ponto da série 1', exact: true }).click();
+    // O desenho e "Onde pesa mais" são só de três pontos.
+    await expect(folha(page).getByRole('img', { name: 'Desenho da máquina com o peso de cada ponto' })).toHaveCount(0);
+    await expect(folha(page).getByRole('button', { name: 'Onde pesa mais' })).toHaveCount(0);
+    for (const [i, kg] of ['50', '10', '10', '10', '10', '12,5'].entries()) await peso(page, nomeLongo(i + 1).toLowerCase()).fill(kg);
+    expect(await cortados(folha(page))).toEqual([]);
+    // O nome não passa por baixo do campo, e a etiqueta fica numa linha só.
+    for (const [i, p] of divisao.entries()) {
+      const grupo = folha(page).getByRole('group', { name: p.nome, exact: true });
+      const nome = (await grupo.getByText(p.nome, { exact: true }).first().boundingBox())!;
+      const campo = (await grupo.getByRole('textbox').boundingBox())!;
+      expect(nome.x + nome.width, p.nome).toBeLessThanOrEqual(campo.x);
+      expect((await grupo.getByText(`Treinador pediu ${p.percentual}%`, { exact: true }).boundingBox())!.height, `etiqueta ${i + 1}`).toBeLessThan(30);
+    }
+    await semRolagemHorizontal(page);
+    await capturar(page, `aluno-6-pontos-folha-${largura}-claro`);
+    await folha(page).getByRole('button', { name: /^Usar 205.kg na série 1$/ }).click();
+    expect(await cortados(faixa(page, 1))).toEqual([]);
+    await capturar(page, `aluno-6-pontos-lancado-${largura}-claro`);
+    await reps(page, 1).fill('7');
+    await marcar(page, 1).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')?.montagem?.direito?.map((s) => s.nome)).toEqual(divisao.map((p) => p.nome));
+    expect(ultimoDaSerie(api.pedidos, 'w1')?.carga).toBe(205);
+  });
+}
+
+for (const largura of [360, 390, 1366]) {
+  test(`em placas o pedido por ponto aparece com "Lançar em kg", e o que foi feito em placas fica (${largura})`, async ({ page }) => {
+    const api = await abrir(page, {
+      largura, sessoes: plano({ series: [serie('w1', 'WORKING'), serie('w2', 'WORKING')] }),
+      estado: { placas: [{ exercicioId: SUPINO, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' }] },
+    });
+    const aviso = page.getByText('Seu treinador pediu o peso por ponto', { exact: true });
+    await expect(aviso).toBeVisible();
+    await expect(faixa(page, 1).getByRole('button', { name: /^Lançar peso de cada ponto/ })).toHaveCount(0);
+    await semRolagemHorizontal(page);
+    await capturar(page, `aluno-placas-${largura}-claro`);
+    await page.getByRole('textbox', { name: /^Placas da série 1/ }).fill('12');
+    await reps(page, 1).fill('7');
+    await marcar(page, 1).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ placas: 12, pesoDaPlacaKg: 5, carga: 60, concluida: true });
+
+    await page.getByRole('button', { name: /^Lançar em kg/ }).click();
+    await expect(aviso).toHaveCount(0);
+    await expect(faixa(page, 2).getByRole('button', { name: 'Lançar peso de cada ponto da série 2', exact: true })).toBeVisible();
+    await expect(page.getByLabel(/^Série 1 feita: 12 placas/)).toBeVisible();
+    await capturar(page, `aluno-placas-depois-${largura}-claro`);
+    // A troca não reescreve a série feita.
+    expect(enviados(api.pedidos).filter((r) => r.serieUid === 'w1' && r.concluida).every((r) => r.placas === 12 && !r.montagem)).toBe(true);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('em placas sem pedido por ponto não há aviso', async ({ page }) => {
+  await abrir(page, {
+    sessoes: plano({ perfilDeResistencia: { recado: 'devagar' } }),
+    estado: { placas: [{ exercicioId: SUPINO, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' }] },
+  });
+  await expect(page.getByRole('textbox', { name: /^Placas da série 1/ })).toBeVisible();
+  await expect(page.getByText('Seu treinador pediu o peso por ponto')).toHaveCount(0);
+});
+
+// ---- "Minha máquina não divide o peso" ----
+
+const NAO_DIVIDE = 'Minha máquina não divide o peso';
+const avisoSemDivisao = (page: Page, maquina = 'Máquina 1') => page.getByText(`${maquina}: não divide o peso. Lance o peso total; seu treinador vê que a máquina não tem esse ajuste.`, { exact: true });
+const lancarPontos = (page: Page, n: number) => faixa(page, n).getByRole('button', { name: `Lançar peso de cada ponto da série ${n}`, exact: true });
+const MAQUINA_1 = { aparelhoId: `padrao-${SUPINO}`, apelido: 'Máquina 1', ajustes: [], esquerdo: [], direito: [] };
+const maquinasEnviadas = (api: { pedidos: Parameters<typeof enviados>[0] }) => api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/aluno/aparelhos')
+  .flatMap((p) => (p.corpo as { aparelhos: { id: string; semDivisao?: boolean }[] }).aparelhos);
+
+async function dizerQueNaoDivide(page: Page, n = 1) {
+  await lancarPontos(page, n).click();
+  await folha(page).getByRole('button', { name: NAO_DIVIDE, exact: true }).click();
+  await expect(folha(page)).toHaveCount(0);
+}
+
+for (const largura of [390, 1366]) {
+  for (const tema of ['CLARO', 'ESCURO']) {
+    const marca = `${largura}-${tema.toLowerCase()}`;
+    test(`a máquina não divide o peso: lança o total, o treinador fica sabendo e dá para voltar atrás (${marca})`, async ({ page }) => {
+      const api = await abrir(page, { largura, preferencias: { tema, academia: ACADEMIA } });
+      await lancarPontos(page, 1).click();
+      await folha(page).getByRole('button', { name: NAO_DIVIDE, exact: true }).scrollIntoViewIfNeeded();
+      await capturar(page, `aluno-nao-divide-1-folha-${marca}`);
+      await folha(page).getByRole('button', { name: NAO_DIVIDE, exact: true }).click();
+      await expect(avisoSemDivisao(page)).toBeVisible();
+      await expect(lancarPontos(page, 1)).toHaveCount(0);
+      // O pedido continua à vista, em texto; nada entra como feito sozinho.
+      await expect(page.getByText('Perfil de resistência: 10% em cima · 90% no meio', { exact: true }).first()).toBeVisible();
+      await expect(carga(page, 1)).toHaveValue('');
+      expect(enviados(api.pedidos).filter((r) => r.concluida || r.carga != null)).toEqual([]);
+      await semRolagemHorizontal(page);
+      await capturar(page, `aluno-nao-divide-2-serie-${marca}`);
+
+      await carga(page, 1).fill('180');
+      await reps(page, 1).fill('7');
+      await marcar(page, 1).click();
+      await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 180, repeticoes: 7, concluida: true, montagem: { ...MAQUINA_1, semDivisao: true } });
+      expect(maquinasEnviadas(api).at(-1)).toMatchObject({ id: MAQUINA_1.aparelhoId, semDivisao: true });
+
+      // Voltar atrás: a série por fazer pede o peso de cada ponto de novo e a feita fica como foi.
+      await page.getByRole('button', { name: 'Dividir o peso: Desenvolvimento na máquina', exact: true }).click();
+      await expect(avisoSemDivisao(page)).toHaveCount(0);
+      await abrirSerie(page, 2);
+      await expect(lancarPontos(page, 2)).toBeVisible();
+      await expect.poll(() => maquinasEnviadas(api).at(-1)?.semDivisao).toBe(false);
+      expect(ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ montagem: { semDivisao: true } });
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('a escolha fica na máquina: continua ao reabrir, vale na série salva sozinha e não vale para outra máquina', async ({ page }) => {
+  const api = await abrir(page, { eu: {} });
+  await dizerQueNaoDivide(page);
+  await expect(avisoSemDivisao(page)).toBeVisible();
+  await page.reload();
+  await expect(avisoSemDivisao(page)).toBeVisible();
+  // Sem o ✓: a série preenchida se salva ao passar para a outra.
+  await carga(page, 1).fill('180');
+  await reps(page, 1).fill('7');
+  await abrirSerie(page, 2);
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 180, concluida: true, montagem: { semDivisao: true } });
+
+  // Outra máquina, que divide: a série dela volta a pedir ponto a ponto.
+  await faixa(page, 2).getByRole('button', { name: /arga e ajustes da série 2/ }).click();
+  // Sem os pontos, a folha pergunta onde fica o peso, como em qualquer exercício (só na primeira vez).
+  const onde = page.getByRole('dialog', { name: /^Onde fica o peso\?, / });
+  await onde.getByRole('radio', { name: /^Máquina com anilhas/ }).click();
+  await onde.getByRole('button', { name: 'Pronto', exact: true }).click();
+  await folha(page).getByRole('button', { name: /^Ajustes da máquina/ }).click();
+  await folha(page).getByRole('textbox', { name: 'Nome da máquina (opcional)', exact: true }).fill('Perto da janela');
+  await folha(page).getByRole('button', { name: 'Adicionar ajuste Banco', exact: true }).click();
+  await folha(page).getByRole('button', { name: 'Aumentar 1 posição em Banco', exact: true }).click();
+  await folha(page).getByRole('button', { name: 'Pronto', exact: true }).click();
+  await folha(page).getByRole('button', { name: 'Salvar ajustes', exact: true }).click();
+  await expect(lancarPontos(page, 2)).toBeVisible();
+  await expect(avisoSemDivisao(page)).toHaveCount(0);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('o peso já posto nos pontos fica como total, e a série feita antes não muda', async ({ page }) => {
+  const api = await abrir(page, { sessoes: plano({ series: [serie('w1', 'WORKING'), serie('w2', 'WORKING')] }), preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+  await lancarAWs(page);
+  await marcar(page, 1).click();
+  await abrirSerie(page, 2);
+  await faixa(page, 2).getByRole('button', { name: /^Usar na série 2/ }).click();
+  await expect(carga(page, 2)).toHaveValue('200');
+  await faixa(page, 2).getByRole('button', { name: 'Mudar o peso de cada ponto da série 2', exact: true }).click();
+  await folha(page).getByRole('button', { name: NAO_DIVIDE, exact: true }).click();
+  await expect(avisoSemDivisao(page)).toBeVisible();
+  await expect(carga(page, 2)).toHaveValue('200');
+  await reps(page, 2).fill('6');
+  await marcar(page, 2).click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w2')).toMatchObject({ carga: 200, concluida: true, montagem: { esquerdo: [], semDivisao: true } });
+  const daPrimeira = ultimoDaSerie(api.pedidos, 'w1')!;
+  expect(daPrimeira.montagem?.esquerdo.map((s) => s.nome)).toEqual(['Em cima', 'No meio']);
+  expect(daPrimeira.montagem).not.toHaveProperty('semDivisao');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('série já feita por ponto: dizer que a máquina não divide regrava com a marca, e desfazer não a tira do que foi feito', async ({ page }) => {
+  const api = await abrir(page, { preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+  await lancarAWs(page);
+  await marcar(page, 1).click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 200, concluida: true });
+  await page.getByRole('button', { name: 'Editar série 1', exact: true }).click();
+  await faixa(page, 1).getByRole('button', { name: 'Mudar o peso de cada ponto da série 1', exact: true }).click();
+  await folha(page).getByRole('button', { name: NAO_DIVIDE, exact: true }).click();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 200, concluida: true, montagem: { esquerdo: [], semDivisao: true } });
+
+  await page.getByRole('button', { name: 'Dividir o peso: Desenvolvimento na máquina', exact: true }).click();
+  await reps(page, 1).fill('9');
+  await reps(page, 1).blur();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ repeticoes: 9, montagem: { semDivisao: true } });
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('sem internet: a máquina que não divide fica no aparelho, sobrevive a reabrir e vai depois', async ({ page }) => {
+  const api = await abrir(page, { eu: {} });
+  await page.context().setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await dizerQueNaoDivide(page);
+  await carga(page, 1).fill('180');
+  await reps(page, 1).fill('7');
+  await marcar(page, 1).click();
+  await expect(page.getByLabel(/^Série 1 feita: 180.kg × 7$/)).toBeVisible();
+  expect(enviados(api.pedidos).filter((r) => r.concluida)).toEqual([]);
+  await page.context().setOffline(false);
+  await page.reload();
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1'), { timeout: 20_000 }).toMatchObject({ carga: 180, concluida: true, montagem: { semDivisao: true } });
+  await expect.poll(() => maquinasEnviadas(api).at(-1)?.semDivisao, { timeout: 20_000 }).toBe(true);
+  await expect(avisoSemDivisao(page)).toBeVisible();
+});
+
 // ---- Cluster e Rest-pause: o peso de cada ponto montado uma vez, para todas as etapas ----
 
 const comEtapas = (tecnica: NonNullable<Serie['tecnica']>): Serie => ({ ...serie('w1', 'WORKING'), tecnica });
@@ -496,4 +707,19 @@ test('a divisão da última vez numa série com etapas volta com um "Usar", e o 
   await page.getByRole('button', { name: 'Histórico de Desenvolvimento na máquina' }).click();
   await expect(page.getByText(/^Aparelho: Máquina 1 · Cada lado: 10.kg em cima · 90.kg no meio • 200.kg de anilhas$/)).toBeVisible();
   await semRolagemHorizontal(page);
+});
+
+test('cluster na máquina que não divide: o peso de cada bloco é o total, e a série leva a marca', async ({ page }) => {
+  const api = await abrir(page, { sessoes: plano({ series: [CLUSTER] }), preferencias: { tema: 'CLARO', academia: ACADEMIA } });
+  await dizerQueNaoDivide(page);
+  await expect(avisoSemDivisao(page)).toBeVisible();
+  await expect(serie1(page).getByText('Perfil de resistência: 10% em cima · 90% no meio', { exact: true })).toBeVisible();
+  for (const [i, bloco] of ['bloco 1', 'bloco 2', 'bloco 3'].entries()) {
+    await pesoDaEtapa(page, bloco).fill('150');
+    await repsDaEtapa(page, bloco).fill('4');
+    await marcarEtapa(page, `Bloco ${i + 1} feito, série 1`).click();
+  }
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 150, montagem: { ...MAQUINA_1, semDivisao: true } });
+  expect(etapasEnviadas(api)).toEqual([[1, 150, 4], [2, 150, 4], [3, 150, 4]]);
+  expect(api.errosDaPagina).toEqual([]);
 });

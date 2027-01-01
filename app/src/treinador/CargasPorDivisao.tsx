@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { montagensDoAparelho } from '../dominio/aparelho';
 import { dataParaTela } from '../dominio/formatos';
 import { letraDaDivisaoNoHistorico, letrasDasDivisoes } from '../dominio/historicoDoAluno';
+import { pedidosPorPonto } from '../dominio/pedidoEFeito';
 import { partesDaDivisao, textoDoVolume, ultimoRegistroDaDivisao, type DivisaoRelatorio, type LinhaCarga } from '../dominio/relatorio';
 import type { UnidadeDeCarga } from '../dominio/unidadeDeCarga';
 import { textoCarga } from '../pdf/pdfCargas';
@@ -93,10 +94,12 @@ export function CargasPorDivisao({ divisoes, letras: dadas, nascemAbertas = fals
 function detalheDaLinha(l: LinhaCarga, corDaObservacao: string, unidade: UnidadeDeCarga) {
   const volume = textoDoVolume(l.volume, unidade);
   const aparelhos = l.montadas ? montagensDoAparelho(l.montadas, unidade) : null;
-  if (!volume && !aparelhos && !l.observacoes.length) return null;
+  const pedidos = l.montadas ? pedidosPorPonto(l.montadas) : null;
+  if (!volume && !pedidos && !aparelhos && !l.observacoes.length) return null;
   return (
     <View style={estilos.detalhes}>
       {volume ? <Texto numerico variante="suave">{volume}</Texto> : null}
+      {pedidos ? <Texto numerico variante="suave">{`Pedido: ${pedidos}`}</Texto> : null}
       {aparelhos ? <TextoDoAparelho numerico variante="suave" texto={aparelhos} /> : null}
       {l.observacoes.length ? (
         <View style={[estilos.obs, { borderLeftColor: corDaObservacao }]}>

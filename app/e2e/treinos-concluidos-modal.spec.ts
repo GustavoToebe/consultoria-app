@@ -306,3 +306,27 @@ test('modal: o peso de cada ponto com o nome gravado no treino (1280 px)', async
   await expect(registro(page).getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);
 });
+
+for (const largura of [390, 1366]) {
+  test(`modal: o peso por ponto pedido ao lado do feito, e "Máquina sem esse ajuste" (${largura})`, async ({ page }) => {
+    const lado = [{ nome: 'Em cima', anilhas: [{ kg: 27.5, quantidade: 1 }] }, { nome: 'Embaixo', anilhas: [{ kg: 12.5, quantidade: 1 }] }];
+    const maquina = { aparelhoId: 'padrao-e7', apelido: 'Máquina 1', ajustes: [] };
+    const divisaoPedida = [{ nome: 'Em cima', percentual: 70 }, { nome: 'Embaixo', percentual: 30 }];
+    const dias: DiaDeTreino[] = [{ data: '2026-10-18', sessoes: [{ sessaoUid: 'sessao-pernas', sessao: 'Pernas', planoVersaoId: VERSAO, exercicios: [exercicio('ex7', 'e7', 'Agachamento na máquina', [
+      serie('p1', 'Working', 'TRABALHO', 80, 8, { montagem: { ...maquina, esquerdo: lado, direito: lado }, divisaoPedida }),
+      serie('p2', 'Working', 'TRABALHO', 60, 8, { montagem: { ...maquina, esquerdo: [], direito: [], semDivisao: true }, divisaoPedida }),
+    ])] }] }];
+    await page.setViewportSize({ width: largura, height: 900 });
+    const api = await treinador(page, { [`GET /alunos/${BIA}/execucoes`]: { corpo: dias } });
+    await page.goto('/treinador/treinos-concluidos?meus=false');
+    await linha(page, 'Bia Fictícia').click();
+    const quadros = registro(page).getByRole('table', { name: /^Peso por ponto de cada lado, pedido e feito: / });
+    await expect(quadros).toHaveCount(2);
+    await expect(quadros.first().getByRole('row', { name: /^Em cima 70% · 28.kg 27,5.kg$/ })).toBeVisible();
+    await expect(quadros.last().getByText('Máquina sem esse ajuste', { exact: true })).toBeVisible();
+    await quadros.last().scrollIntoViewIfNeeded();
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/treinador-modal-pedido-e-feito-${largura}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}

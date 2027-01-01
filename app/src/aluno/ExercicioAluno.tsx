@@ -3,7 +3,7 @@ import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode }
 import { StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
-import { comCadastro, maquinaDoExercicio, PREFIXO_DA_PRIMEIRA_MAQUINA, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
+import { comCadastro, lerMontagem, maquinaDoExercicio, PREFIXO_DA_PRIMEIRA_MAQUINA, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
 import { kgDasPlacas } from '../dominio/pilhaDaMaquina';
 import { maquinaNova, registroParaRepetir } from '../dominio/cargaEAjustes';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
@@ -12,8 +12,9 @@ import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { cargasPossiveisDoExercicio, tipoDoExercicio } from '../dominio/cargasPossiveis';
 
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
-import { pedidoParaOAluno, perfilDaSerie } from '../dominio/perfilDeResistencia';
+import { pedeDivisao, pedidoParaOAluno, perfilDaSerie } from '../dominio/perfilDeResistencia';
 import { pesoPorPontoDaSerie, soNosPontos } from '../dominio/pesoPorPonto';
+import { maquinaSemDivisao } from '../dominio/maquinaSemDivisao';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
 import { InterruptorDoAquecimento } from './InterruptorDoAquecimento';
 import { LinhaSomenteGuia } from './LinhaSomenteGuia';
@@ -56,6 +57,7 @@ import { useEscolhaDePlacas } from './EscolhaDePlacas';
 import { ESTREITO } from './PartesDaSerie';
 import { RecadoDoTreinador } from './RecadoDoTreinador';
 import { LinhaDaSerie } from './LinhaDaSerie';
+import { AvisoSemDivisao } from './AvisoSemDivisao';
 import { BotaoNaPrevia } from './BotaoNaPrevia';
 import { BotaoDaNota, PainelDaNota, type DadosDaNotaDoExercicio } from './NotaDoExercicio';
 import { ehExercicioDeCardio, selosDaSerie } from './serieDoAluno';
@@ -258,7 +260,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   };
   // Perfil de resistência: o peso de cada ponto só se lança onde há máquina guardada (exercício da biblioteca) e em kg; em placas
   // e na prévia o pedido vai em texto.
-  const semPontos = p.previa || emPlacas || !e.exercicioId || e.unidade === 'nenhuma';
+  const semCarga = e.unidade === 'nenhuma';
+  const semPontos = p.previa || emPlacas || !e.exercicioId || semCarga;
   // A máquina da última vez, com o nome de agora; sem nenhuma, a primeira do exercício.
   const maquinaDosPontos = (i: number) => {
     const id = e.exercicioId!;
@@ -270,7 +273,15 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const pelaCarga = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
     ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
   });
-  const porPonto = e.series.map((s, i) => (semPontos || !perfilDaSerie(e, s)?.divisao?.length ? null : pesoPorPontoDaSerie({
+  // "Minha máquina não divide o peso": a série volta ao peso total, com o pedido em texto (`dominio/maquinaSemDivisao`).
+  const naoDividem = e.series.map((s) => {
+    const divisao = p.previa || !e.exercicioId || semCarga ? null : perfilDaSerie(e, s)?.divisao;
+    if (!divisao?.length) return null;
+    const registro = p.registroDe(s.uid);
+    const montagem = registro?.concluida ? registro.montagem : (p.rascunhoDe?.(s.uid)?.montagem ?? registro?.montagem);
+    return maquinaSemDivisao(aparelhos, e.exercicioId!, lerMontagem(montagem), divisao);
+  });
+  const porPonto = e.series.map((s, i) => (semPontos || naoDividem[i] || !pedeDivisao(e, s) ? null : pesoPorPontoDaSerie({
     exercicio: e, indice: i, cargasDoDia, registroDe: p.registroDe, academia: preferencias.academia,
     cargaDeHoje: temCargaManual ? (baseNaCaixa ?? base) : null, sugestaoKg: pelaCarga[i]!.sugestao, maquina: maquinaDosPontos(i),
   })));
@@ -300,10 +311,11 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   useEffect(() => { avisarAbertura(); }, [uidAberta]);
   const abrirSerie = (uid: string) => { setEditandoUid(null); setFocoUid(uid); };
   const passo = passoDaCarga(e, p.config.arredondamentoKg);
-  const semCarga = e.unidade === 'nenhuma';
   // Forma de carga que o app não conhece: sem campo de peso, sem sugestão, carga "—" (`dominio/modoDeCarga`).
   const cargaIlegivel = (s: Serie) => !semCarga && !cardio && cargaDeFormaDesconhecida(s.carga);
-  const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
+  const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e), pedePorPonto: e.series.some((s, i) => !naoDividem[i] && !feita(s.uid) && !soLeitura(s) && pedeDivisao(e, s)) } : null);
+  const naoDivide = naoDividem.find((m, i) => m && !feita(e.series[i]!.uid) && !soLeitura(e.series[i]!)) ?? null;
+  const avisoSemDivisao = naoDivide ? <AvisoSemDivisao maquina={naoDivide} exercicio={e.nome} /> : null;
   const video = videoValido(e.videoUrl);
   const videoNaFolha = useVideoNaFolha(video ? e.videoUrl : null, 'Vídeo', e.nome);
   const [videoProprioAberto, setVideoProprioAberto] = useState(false);
@@ -533,6 +545,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
           {blocoNoTopo ? <View style={estilos.carga}>{blocoNoTopo}</View> : null}
           {tituloDasSeries(null)}
           {escolhaDePlacas.linha}
+          {avisoSemDivisao}
           <View style={estilos.series}>{series}</View>
           {avisoDeRecorde}
         </View>
@@ -624,6 +637,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       {tituloDasSeries(p.acaoHistorico)}
 
       {escolhaDePlacas.linha}
+      {avisoSemDivisao}
       {/* Uma coluna só, na ordem (1, 2, 3...), também no tablet e na prévia: duas colunas liam 1-2 / 3-4. */}
       <View style={estilos.series}>{series}</View>
       {avisoDeRecorde}

@@ -106,6 +106,18 @@ class MontagemNasEtapasIntegrationTest extends AbstractIntegrationTest {
         assertThat(enviar(semLista).get("resultados").get(0).get("motivo").asString()).isEqualTo("Registre esta série etapa por etapa (atualize o app).");
     }
 
+    /** "Minha máquina não divide o peso": a série leva só a máquina e a marca, e cada etapa vale pelo peso total dela. */
+    @Test
+    void maquinaQueNaoDivideNaoTravaASerieComEtapas() throws Exception {
+        UUID id = UUID.randomUUID();
+        Instant agora = Instant.now();
+        Map<String, Object> semDivisao = Map.of("aparelhoId", "padrao-x", "apelido", "Máquina 1", "ajustes", List.of(), "esquerdo", List.of(),
+                "direito", List.of(), "semDivisao", true);
+        assertThat(situacoes(enviar(registro(id, agora, false, semDivisao, etapa(1, "150"))))).containsExactly("ACEITO");
+        assertThat(situacoes(enviar(registro(id, agora.plusSeconds(1), true, semDivisao, etapa(1, "150"), etapa(2, "140"))))).containsExactly("ACEITO");
+        assertThat(jdbc.queryForObject("select montagem->>'semDivisao' from execucao_serie where id = ?", String.class, id)).isEqualTo("true");
+    }
+
     /** O app sem peso por ponto nas etapas não manda montagem: grava como sempre. */
     @Test
     void registroSemMontagemContinuaComoAntes() throws Exception {
