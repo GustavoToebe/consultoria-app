@@ -1,5 +1,5 @@
 import {
-  DIREITA_DO_BOTAO_AO_LADO, estiloDaColuna, LARGURA_AO_LADO, LARGURA_DA_CAIXA, LARGURA_DA_SETA, LARGURA_DO_BOTAO_AO_LADO, margensDoCabecalho, RECUO_DA_LINHA,
+  DIREITA_DO_BOTAO_AO_LADO, estiloDaColuna, LARGURA_AO_LADO, LARGURA_DA_CAIXA, LARGURA_DA_SETA, LARGURA_DO_BOTAO_AO_LADO, larguraDosBotoesAoLado, margensDoCabecalho, RECUO_DA_LINHA,
 } from './colunasDaLista';
 
 describe('colunas da lista', () => {
@@ -22,5 +22,13 @@ describe('colunas da lista', () => {
     expect(LARGURA_AO_LADO).toBe(LARGURA_DO_BOTAO_AO_LADO + RECUO_DA_LINHA);
     const { depois } = margensDoCabecalho({ aoLado: true });
     expect(depois).toBe(DIREITA_DO_BOTAO_AO_LADO - RECUO_DA_LINHA + LARGURA_DO_BOTAO_AO_LADO + RECUO_DA_LINHA);
+  });
+
+  it('dois botões ao lado: cada um a mais ocupa o alvo de 44 e o vão, na linha e no cabeçalho', () => {
+    expect(larguraDosBotoesAoLado(1)).toBe(LARGURA_DO_BOTAO_AO_LADO);
+    expect(larguraDosBotoesAoLado(2)).toBe(LARGURA_DO_BOTAO_AO_LADO + 48);
+    expect(margensDoCabecalho({ aoLado: 1 })).toEqual(margensDoCabecalho({ aoLado: true }));
+    expect(margensDoCabecalho({ aoLado: 0 })).toEqual(margensDoCabecalho({}));
+    expect(margensDoCabecalho({ aoLado: 2 }).depois - margensDoCabecalho({ aoLado: 1 }).depois).toBe(48);
   });
 });

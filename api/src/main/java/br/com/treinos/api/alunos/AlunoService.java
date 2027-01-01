@@ -192,12 +192,14 @@ public class AlunoService {
         Map<UUID, List<TagResumo>> tagsDosAlunos = ids.isEmpty() ? Map.of() : tags.dosAlunos(ids); // uma consulta por lote, sem N+1
         Map<UUID, Integer> diasDeAtraso = br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER")
                 ? atraso.maiorAtraso(ids, hoje) : Map.of(); // uma consulta pela página, sem N+1
+        Map<UUID, String> telefones = ids.isEmpty() ? Map.of() : alunos.telefones(ids).stream().filter(t -> t.telefone() != null)
+                .collect(Collectors.toMap(TelefoneDoAluno::alunoId, TelefoneDoAluno::telefone)); // uma consulta pela página
         List<AlunoResumo> itens = daPagina.stream().map(a -> {
             PlanoTreino p = planoAtivo.get(a.getId());
             return new AlunoResumo(a.getId(), a.getNome(), a.isAtivo(), a.getUsuarioId() != null,
                     (p == null || !br.com.treinos.api.equipe.AcessoAtual.pode("TREINO_LER")) ? null : new PlanoAtivoResumo(p.getId(), p.getTitulo()), br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER") ? ultimo.get(a.getId()) : null,a.getResponsavelId(),
                     situacoes.get(a.getId()), tagsDosAlunos.getOrDefault(a.getId(), List.of()),
-                    MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()), diasDeAtraso.get(a.getId()));
+                    MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()), diasDeAtraso.get(a.getId()), telefones.get(a.getId()));
         }).toList();
         return new PaginaAlunos(itens, total);
     }

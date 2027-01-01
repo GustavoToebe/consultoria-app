@@ -56,7 +56,7 @@ export function PontosDoLado({ titulo, de, divisao, suportes, apagados, aoMudar,
           <View key={i} role="group" aria-label={nome} style={[estilos.ponto, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
             <View style={estilos.linha}>
               <View style={estilos.pedido}>
-                <Texto style={estilos.nome}>{nome}</Texto>
+                <Texto style={[estilos.nome, estilos.cabe]}>{nome}</Texto>
                 {/* Ponto sem número conta zero na soma publicada: aparece como 0%. */}
                 <View style={[estilos.etiqueta, { backgroundColor: cores.acao }]}>
                   <Texto numerico cor={cores.sobreAcao} style={estilos.textoDaEtiqueta}>Treinador pediu {p.percentual ?? 0}%</Texto>
@@ -122,12 +122,15 @@ const estilos = StyleSheet.create({
   titulo: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   ponto: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  pedido: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: espaco(0.75) },
+  // Em 360 é a caixa do peso que cede, para a etiqueta caber numa linha.
+  pedido: { flexGrow: 1, flexShrink: 1, flexBasis: 156, minWidth: 0, alignItems: 'flex-start', gap: espaco(0.75) },
   etiqueta: { borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1), paddingVertical: espaco(0.25) },
   textoDaEtiqueta: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
   cresce: { flex: 1, minWidth: 0 },
   nome: { fontFamily: fontes.semi },
-  campo: { width: 156 },
+  // Nome sem espaço quebra dentro da coluna, sem passar por baixo do campo.
+  cabe: { maxWidth: '100%' },
+  campo: { width: 156, flexShrink: 100, minWidth: 136 },
   partes: { gap: espaco(1.5) },
   parte: { flexDirection: 'row', alignItems: 'center', gap: espaco(2), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   textos: { flex: 1, minWidth: 0 },
