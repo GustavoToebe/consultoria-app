@@ -1731,6 +1731,8 @@ export interface SerieFeita {
   montagem?: MontagemDoAparelho | null;
   /** O grupo de comparação: a máquina e, em registro antigo, a posição da alavanca, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
   perfilId?: string | null;
+  /** O peso por ponto que o plano executado pedia nesta série; ausente = não pedia, foi outro exercício no lugar ou sem `ALUNO_SENSIVEL_LER`. */
+  divisaoPedida?: PontoDaDivisao[] | null;
 }
 
 export interface DiaDeTreino {

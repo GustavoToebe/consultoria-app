@@ -7,6 +7,8 @@ import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.Cardio;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
+import br.com.treinos.api.treino.ConteudoTreino.PerfilPrescrito;
+import br.com.treinos.api.treino.ConteudoTreino.PontoDaDivisao;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 import br.com.treinos.api.treino.PedidoDoCardio;
@@ -89,5 +91,29 @@ class IndiceVersaoTest {
         assertThat(indice.papel(desconhecida)).as("código fora da metodologia").isNull();
         assertThat(indice.papel(semTipo)).isNull();
         assertThat(indice.papel(cardio)).isNull();
+    }
+
+    /** Pedido × feito: o perfil da série vale no lugar do do exercício, e o pedido é só da máquina do exercício do plano. */
+    @Test
+    void pesoPorPontoPedidoEhODaSerieOuODoExercicioENaoValeParaATroca() {
+        List<PontoDaDivisao> doExercicio = List.of(new PontoDaDivisao("Em cima", 70), new PontoDaDivisao("Embaixo", 30));
+        List<PontoDaDivisao> daSerie = List.of(new PontoDaDivisao("Em cima", 100), new PontoDaDivisao("Embaixo", 0));
+        UUID uid = UUID.randomUUID();
+        UUID exercicioId = UUID.randomUUID();
+        UUID comum = UUID.randomUUID();
+        UUID propria = UUID.randomUUID();
+        UUID soRecado = UUID.randomUUID();
+        ExercicioPlano ex = new ExercicioPlano(uid, exercicioId, "Remada", "MAQUINA", null, null, true, "kg", List.of(
+                Serie.de(comum, "WORKING", 6, 8, null),
+                Serie.de(propria, "WORKING", 6, 8, null).comPerfil(new PerfilPrescrito(daSerie, null)),
+                Serie.de(soRecado, "WORKING", 6, 8, null).comPerfil(new PerfilPrescrito(null, "devagar"))))
+                .comPerfil(new PerfilPrescrito(doExercicio, null));
+        IndiceVersao indice = new IndiceVersao(UUID.randomUUID(), new ConteudoTreino(null, null, List.of(
+                new Sessao(UUID.randomUUID(), "Treino A", 1, "TREINO", null, null, null, List.of(ex)))));
+
+        assertThat(indice.divisaoPedida(comum, uid, exercicioId)).isEqualTo(doExercicio);
+        assertThat(indice.divisaoPedida(propria, uid, exercicioId)).isEqualTo(daSerie);
+        assertThat(indice.divisaoPedida(soRecado, uid, exercicioId)).as("a série trocou o pedido por um recado").isNull();
+        assertThat(indice.divisaoPedida(comum, uid, UUID.randomUUID())).as("alternativa do dia").isNull();
     }
 }

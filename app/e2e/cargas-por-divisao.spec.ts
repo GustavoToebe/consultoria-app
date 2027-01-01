@@ -129,7 +129,7 @@ test('treinador vê no "Por divisão" e no "Por dia" o peso de cada ponto com o 
   await page.setViewportSize({ width: 390, height: 900 });
   const lado = [{ nome: 'Alavanca 1', anilhas: [{ kg: 20, quantidade: 1 }] }, { nome: 'Alavanca 2', anilhas: [{ kg: 10, quantidade: 1 }] }];
   const montagem = { aparelhoId: 'padrao-e1', apelido: 'Máquina 1', ajustes: [], esquerdo: lado, direito: lado };
-  const dias: DiaDeTreino[] = [{ data: '2026-10-07', sessoes: [{ ...DIAS[0].sessoes[0], exercicios: [exercicio('e1', 'Remada na máquina', [serie({ carga: 60, montagem })])] }] }];
+  const dias: DiaDeTreino[] = [{ data: '2026-10-07', sessoes: [{ ...DIAS[0].sessoes[0], exercicios: [exercicio('e1', 'Remada na máquina', [serie({ carga: 60, montagem, divisaoPedida: [{ nome: 'Alavanca 1', percentual: 70 }, { nome: 'Alavanca 2', percentual: 30 }] })])] }] }];
   const { errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'REGISTRO_LER', 'TREINO_LER'] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -145,7 +145,10 @@ test('treinador vê no "Por divisão" e no "Por dia" o peso de cada ponto com o 
   const texto = page.getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/);
   await expect(texto).toBeVisible();
   expect(await texto.evaluate((n) => n.scrollWidth <= n.clientWidth + 1)).toBe(true);
+  const pedido = page.getByText(/^Pedido: 70%.alavanca 1 · 30%.alavanca 2$/);
+  await expect(pedido).toBeVisible();
   await page.getByRole('tab', { name: 'Por dia' }).click();
+  await expect(pedido).toBeVisible();
   await expect(page.getByText(/^Aparelho: Máquina 1 · Cada lado: 20.kg alavanca 1 · 10.kg alavanca 2 • 60.kg de anilhas$/)).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });

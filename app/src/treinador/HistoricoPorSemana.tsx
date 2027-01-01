@@ -12,6 +12,7 @@ import {
   tituloDaSemana,
   treinosDaSemana,
 } from '../dominio/historicoDoAluno';
+import { pedidosPorPonto } from '../dominio/pedidoEFeito';
 import { partesDaDivisao, textoDoVolume, volumeDoExercicio } from '../dominio/relatorio';
 import { textoDaSerieFeita } from '../dominio/treinoConcluidoNaFicha';
 import { useTema } from '../tema/TemaProvider';
@@ -137,11 +138,13 @@ function SessaoNoDia({ sessao, nome, letra }: { sessao: SessaoDoDia; nome: strin
       {sessao.exercicios.map((e, i) => {
         const volume = textoDoVolume(volumeDoExercicio(e.series), unidade);
         const aparelhos = montagensDoAparelho(e.series, unidade);
+        const pedidos = pedidosPorPonto(e.series);
         return (
           <View key={e.exercicioUid} style={[estilos.exercicio, i > 0 ? { borderTopWidth: 1, borderTopColor: cores.borda } : null]}>
             <Texto numerico style={estilos.nomeDoExercicio}>{e.nome}</Texto>
             <Texto numerico variante="suave">{e.series.map((s) => textoDaSerieFeita(s, unidade)).join(' · ')}</Texto>
             {volume ? <Texto numerico variante="pequeno">{volume}</Texto> : null}
+            {pedidos ? <Texto numerico variante="pequeno">{`Pedido: ${pedidos}`}</Texto> : null}
             {aparelhos ? <TextoDoAparelho numerico texto={aparelhos} /> : null}
           </View>
         );

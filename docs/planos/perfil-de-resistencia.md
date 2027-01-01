@@ -36,6 +36,8 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 | D25 | Quando a divisão cai | Sem etapa por fazer e sem nenhuma feita com o total montado, ficam só a máquina e os ajustes; histórico, "Ver treino", PDF e última vez só mostram as anilhas se alguma etapa feita usou o total | Claude, a confirmar |
 | D26 | Placas com pedido por ponto | Placas seguem sem divisão. Aviso "Seu treinador pediu o peso por ponto", um por exercício, com "Lançar em kg"; o já gravado em placas fica | Pedido da PR 2, 31/12 |
 | D27 | Exercício fora da biblioteca | O editor avisa que o aluno vê o pedido só em texto, com "Adicionar à biblioteca" | Pedido da PR 2, 31/12 |
+| D28 | "Minha máquina não divide o peso" | Na folha do peso por ponto. Fica na máquina do aluno (`semDivisao`, sincronizado, sem internet também) e numa cópia em cada série feita, então desmarcar depois não reescreve o histórico. O total digitado fica, a série já lançada por ponto não muda e "Dividir o peso" volta atrás. Vale por máquina, não por exercício | Pedido de 28/12; os detalhes: Claude, a confirmar |
+| D29 | Pedido × feito | A API manda `divisaoPedida` em cada série do histórico, lida da versão do plano que foi executada, com a mesma permissão da montagem. "Ver treino" e Treinos concluídos: quadro Pedido e Feito; histórico: a linha "Pedido". Exercício trocado no dia não mostra pedido. No PDF fica só "Máquina sem esse ajuste" | Pedido de 28/12; os detalhes: Claude, a confirmar |
 
 ## Passos
 - [ ] 1. API: formato, validação na publicação, cópias, rótulos do Over e o campo no pacote do aluno — commit: —
@@ -43,7 +45,7 @@ O treinador pede, por exercício ou por série, como dividir o peso entre os pon
 - [ ] 3. Editor do treinador (`treinador/treino/PerfilDeResistencia`, e2e `perfil-de-resistencia.spec.ts`), com os três pontos, os atalhos e o desenho de 29/12 — commit: —
 - [ ] 4. Ajuda e novidade do treinador — commit: —
 - [ ] 5. Aluno: peso por ponto, back-off, "Onde pesa mais" e Ajuda (`dominio/pesoPorPonto`, e2e `perfil-no-treino-do-aluno.spec.ts`) — commit: —
-- [ ] 6. O que o treinador vê depois (pedido × feito) — commit: —
+- [ ] 6. O que o treinador vê depois (pedido × feito, D29) e "Minha máquina não divide o peso" (D28) — commit: —
 
 PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI verde e a revisão separada.
 
@@ -58,6 +60,8 @@ PR #588. Telas aprovadas pelo Gustavo em 30/12, que liberou o merge com a CI ver
 31/12: número de pontos e avisos (D11, D26 e D27), só no app: sem API, sem migration e sem commit. Verificado: jest do que mudou e das telas do aluno e do treinador, e2e dos dois specs do perfil, de placas e do "Adicionar à biblioteca", casos novos 5 vezes, capturas em 360, 390 e 1366 (claro, escuro, areia e meia-noite). Faltam o ok nas telas, os geradores (novidades e Ajuda do assistente) e as suítes completas.
 
 31/12: telas do número de pontos aprovadas pelo Gustavo, com ajustes: "Adicionar à biblioteca" no aviso, "Editar pontos" mais curto, e "Repetições" e "10%" sem quebrar em 360 px. Sem commit.
+
+31/12: "Minha máquina não divide o peso" (D28) e pedido × feito (D29), sem migration e sem commit; a API ganha campos opcionais (`semDivisao` na máquina e na montagem, `divisaoPedida` no histórico) e sobe antes do app ou junto. Verificado: typecheck, lint, jest do que mudou, classes Java da execução e dos aparelhos, e2e das telas do aluno e do treinador mexidas e capturas em 360, 390 e 1366, claro e escuro. Falta a revisão independente (contrato do envio do treino) e a suíte completa.
 
 ## O que as decisões de 29/12 deixam como está
 - Os três pontos são só o começo: desde 31/12 a máquina tem de 2 a 6 (D11).

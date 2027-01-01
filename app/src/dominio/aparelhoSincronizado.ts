@@ -17,6 +17,8 @@ export interface CadastroDoAparelho {
   arquivado: boolean;
   /** Ausente no envio = o servidor mantém os que tem. */
   pesos?: PesosDaMaquina;
+  /** Também: ausente = mantém; desfazer vai como `false`. */
+  semDivisao?: boolean;
 }
 /** `GET /aluno/aparelhos`. */
 export interface AparelhoDoServidor extends CadastroDoAparelho {
@@ -55,12 +57,13 @@ const SEM_RETORNO_MAXIMO = 5;
 
 export const cadastroDe = (a: Aparelho | CadastroDoAparelho): CadastroDoAparelho => ({
   apelido: a.apelido, ajustes: a.ajustes ?? [], perfis: a.perfis ?? [], arquivado: a.arquivado, ...(a.pesos && { pesos: a.pesos }),
+  ...(a.semDivisao != null && { semDivisao: a.semDivisao }),
 });
 
 const assinatura = (c: Aparelho | CadastroDoAparelho) => {
-  const { apelido, ajustes, perfis, arquivado, pesos } = cadastroDe(c);
+  const { apelido, ajustes, perfis, arquivado, pesos, semDivisao } = cadastroDe(c);
   return JSON.stringify([apelido, ajustes.map((a) => [a.nome, a.posicao, a.limite ?? null]), perfis.map((p) => [p.id, p.rotulo]), arquivado,
-    pesos ? [pesos.unidade, pesos.placas.map((p) => [p.kg, p.escrito])] : null]);
+    pesos ? [pesos.unidade, pesos.placas.map((p) => [p.kg, p.escrito])] : null, semDivisao === true]);
 };
 export const mesmoCadastro = (a: Aparelho | CadastroDoAparelho, b: Aparelho | CadastroDoAparelho) => assinatura(a) === assinatura(b);
 
@@ -178,7 +181,7 @@ export function resolverConflito(locais: readonly AparelhoLocal[], id: string, e
 }
 
 export interface DiferencaDoConflito {
-  campo: 'Apelido' | 'Ajustes' | 'Posições' | 'Arquivado' | 'Pesos';
+  campo: 'Apelido' | 'Ajustes' | 'Posições' | 'Arquivado' | 'Pesos' | 'Divide o peso';
   aqui: string;
   servidor: string;
 }
@@ -192,6 +195,7 @@ export function diferencasDoConflito(a: AparelhoLocal): DiferencaDoConflito[] {
     ['Posições', c.perfis.map((p) => p.rotulo).join(', ') || '—'],
     ['Arquivado', c.arquivado ? 'Sim' : 'Não'],
     ['Pesos', c.pesos ? textoDaPilha(c.pesos) : '—'],
+    ['Divide o peso', c.semDivisao ? 'Não' : 'Sim'],
   ];
   const deLa = linhas(cadastroDe(a.conflito));
   return linhas(cadastroDe(a)).map(([campo, aqui], i) => ({ campo, aqui, servidor: deLa[i]![1] })).filter((d) => d.aqui !== d.servidor);
