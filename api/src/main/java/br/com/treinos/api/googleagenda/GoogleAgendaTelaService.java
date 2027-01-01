@@ -33,9 +33,15 @@ public class GoogleAgendaTelaService {
     /** A última falha, para a tela: o que houve, o que fazer e o código curto do registro. */
     public record Falha(String codigo, String tipo, String mensagem, String oQueFazer) { }
 
-    /** {@code sincronizaDeVolta} falso = sem {@code AGENDA_ALTERAR}: o que mudar no Google não entra no app. */
+    /** "Mostrar minhas outras agendas". */
+    public record OutrasAgendas(boolean ligadas) { }
+
+    /**
+     * {@code sincronizaDeVolta} falso = sem {@code AGENDA_ALTERAR}: o que mudar no Google não entra no app.
+     * {@code outrasAgendas} nulo = a opção não existe para esta consultoria (a tela não a mostra).
+     */
     public record ConexaoNaTela(Situacao situacao, Instant conectadoEm, Instant sincronizadoEm, boolean mostrarTitulo,
-                           boolean sincronizaDeVolta, int mudancas, Falha falha) { }
+                           boolean sincronizaDeVolta, int mudancas, Falha falha, OutrasAgendas outrasAgendas) { }
 
     /** Só data e horário (e o local do compromisso): o nome do aluno a tela busca pela rota do compromisso. */
     public record Horario(LocalDate data, LocalTime hora, Integer duracaoMinutos, String local) { }
@@ -67,13 +73,16 @@ public class GoogleAgendaTelaService {
     public ConexaoNaTela conexao(UUID consultoriaId, UUID usuarioId) {
         Situacao situacao = servico.situacao(consultoriaId, usuarioId);
         Conexao c = repositorio.doUsuario(consultoriaId, usuarioId).orElse(null);
+        boolean liberadas = servico.outrasLiberadas(consultoriaId);
         if (c == null) {
-            return new ConexaoNaTela(situacao, null, null, true, false, 0, null);
+            return new ConexaoNaTela(situacao, null, null, true, false, 0, null,
+                    liberadas ? new OutrasAgendas(false) : null);
         }
         Falha falha = c.falha() == null ? null : falha(c);
         boolean ligada = c.conectada();
         return new ConexaoNaTela(situacao, ligada ? c.conectadoEm() : null, c.sincronizadoEm(), c.mostrarTitulo(),
-                ligada && sincronizacao.podeTrazer(c), ligada ? pendentes(c).size() : 0, falha);
+                ligada && sincronizacao.podeTrazer(c), ligada ? pendentes(c).size() : 0, falha,
+                liberadas ? new OutrasAgendas(ligada && c.outrasToken() != null) : null);
     }
 
     public ConexaoNaTela preferir(UUID consultoriaId, UUID usuarioId, boolean mostrarTitulo) {

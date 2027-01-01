@@ -1,12 +1,15 @@
-import { CircleHelp, History, X } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, ChevronDown, CircleHelp, History, X } from 'lucide-react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Href } from 'expo-router';
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
-import { creditosParaTela, FORCAS_DO_OVER, NOME_DO_AGENTE, rotuloDaForca, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { creditosDaResposta, creditosParaTela, distincaoDoAluno, FORCAS_DO_OVER, NOME_DO_AGENTE, rotuloDaForca, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { botaoDoDestino } from '../../dominio/destinoDoOver';
+import { podeAcessarTela } from '../../dominio/permissoes';
 import { saudeDoAlunoNoAgente } from '../../api/rotas';
-import type { CitacaoDoAgente } from '../../api/tipos';
+import type { CitacaoDoAgente, DestinoDoAgente } from '../../api/tipos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -22,6 +25,7 @@ import { Alerta } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ItemDeLista } from '../../ui/ItemDeLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { RolagemComTopo, useRolagem } from '../../ui/RolagemComTopo';
 import { sobre } from '../../ui/sobre';
@@ -43,11 +47,13 @@ import { GuiaDoOver } from './GuiaDoOver';
 import { ICONES_DA_FORCA, ICONES_DOS_BOTOES } from './icones';
 import { SimboloDoOver } from './SimboloDoOver';
 import { TextoDaResposta } from './TextoDaResposta';
+import { useIrPara } from './useIrPara';
 
 /** Largura da conversa expandida, ao lado do conteúdo (plano do assistente, passo 4). */
 const LARGURA_DA_COLUNA = 400;
 const ULTIMO_PEDIDO = 'ultimo-pedido';
 const ESPERE = 'Espere a resposta chegar.';
+const EDITOR_SEM_SALVAR = 'Salve ou descarte o que você mudou no editor.';
 const web = Platform.OS === 'web';
 
 /** Junto do balão, por cima da página e sem escurecê-la. Não é modal: o foco circula e a página continua em uso. */
@@ -89,14 +95,11 @@ function AreaDaConversa({ papel, estilo }: { papel: 'dialog' | 'complementary'; 
       <View style={[estilos.topo, { borderBottomColor: cores.divisor }]}>
         <SimboloDoOver tamanho={28} />
         <Texto variante="bloco" nivel={2} numberOfLines={1} style={estilos.nome}>{NOME_DO_AGENTE}</Texto>
-        <Creditos />
         <View style={estilos.flexivel} />
-        <View style={estilos.acoes}>
-          <AcoesDoTopo />
-          <IconeBotao Icone={ICONES_DOS_BOTOES.minimizar} rotulo="Minimizar conversa" dica="Minimizar" aoTocar={agente.fechar} />
-        </View>
+        <ForcaDaConversa />
+        <IconeBotao Icone={ICONES_DOS_BOTOES.minimizar} rotulo="Minimizar conversa" dica="Minimizar" aoTocar={agente.fechar} />
       </View>
-      {faixa ? <View style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>{faixa}</View> : null}
+      <View style={[estilos.faixa, { borderBottomColor: cores.divisor }]}><Ferramentas>{faixa}</Ferramentas></View>
       <RolagemComTopo preencher contentContainerStyle={estilos.conteudo}><Corpo /></RolagemComTopo>
       {agente.guia ? null : <View style={[estilos.rodape, { borderTopColor: cores.divisor }]}><Rodape /></View>}
     </View>
@@ -109,10 +112,20 @@ export function FolhaDoAgente() {
   const faixa = useFaixaDaConversa();
   return (
     <Folha visivel lateral telaCheiaNoCelular corpoQuePreenche titulo={NOME_DO_AGENTE} iconeDoTitulo={<SimboloDoOver tamanho={28} />} aoFechar={agente.fechar}
-      acaoNoTopo={<View style={estilos.acoes}><Creditos /><AcoesDoTopo /></View>} faixa={faixa}
+      acaoNoTopo={<ForcaDaConversa />} faixa={<Ferramentas>{faixa}</Ferramentas>}
       rodape={agente.guia ? undefined : <View style={estilos.rodapeDaFolha}><Rodape /></View>}>
       <Corpo />
     </Folha>
+  );
+}
+
+/** A segunda linha do topo: o anel e as ações da conversa; embaixo, o caminho de volta ou o convite, quando há. */
+function Ferramentas({ children }: { children: ReactNode }) {
+  return (
+    <View>
+      <View role="group" aria-label="Ferramentas da conversa" style={estilos.acoes}><Creditos /><View style={estilos.flexivel} /><AcoesDoTopo /></View>
+      {children}
+    </View>
   );
 }
 
@@ -126,11 +139,10 @@ function Corpo() {
 
 /** O anel do que resta, sempre à vista e sem número (o nome do botão diz): o mouse diz o que é, e o clique abre de quanto e quando renova. */
 function Creditos() {
-  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
   const { saldo, erroDoSaldo, relerSaldo } = useAgente()!;
-  const t = saldo ? creditosParaTela(saldo, hoje) : null;
-  const texto = t ? `${t.resumo}. ${t.detalhe}` : erroDoSaldo ? `Não deu para ver os créditos. ${textoDoErro(erroDoSaldo)}` : 'Conferindo os créditos…';
+  const t = saldo ? creditosParaTela(saldo) : null;
+  const texto = t ? [t.resumo, t.restam, t.renovam].filter(Boolean).join('. ') : erroDoSaldo ? `Não deu para ver os créditos. ${textoDoErro(erroDoSaldo)}` : 'Conferindo os créditos…';
   const zerado = t?.fracao === 0;
   const caixa = useRef<View>(null);
   const [aberto, setAberto] = useState(false);
@@ -249,23 +261,49 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
   const agente = useAgente()!;
   const [citacao, setCitacao] = useState<CitacaoDoAgente | null>(null);
   const naoSalvos = useItensDaSessao().filter((i) => i.pendente).map((i) => i.id);
-  const bloqueio = (planoId: string | null | undefined) => (agente.enviando !== null ? ESPERE : planoId && naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
+  const bloqueio = (planoId: string | null | undefined) => (agente.enviando !== null ? ESPERE : planoId && naoSalvos.includes(planoId) ? EDITOR_SEM_SALVAR : null);
   return (
     <View role="group" aria-label="Resposta do assistente" style={estilos.resposta}>
       <Fala>
         <TextoDaResposta texto={m.texto} aluno={m.aluno ?? null} citacoes={m.citacoes ?? []} aoAbrirCitacao={setCitacao} />
         {m.citacoes?.length ? <FontesDaResposta citacoes={m.citacoes} aoAbrir={setCitacao} /> : null}
+        {m.creditos ? <Texto variante="pequeno" style={estilos.gasto}>{creditosDaResposta(m.creditos)}</Texto> : null}
       </Fala>
       {m.proposta ? <CartaoDaProposta proposta={m.proposta} bloqueio={bloqueio(m.proposta.planoId)} /> : null}
       {m.combinado ? <CartaoDoCombinado mensagemId={m.id} combinado={m.combinado} /> : null}
-      {m.oferta ? (
-        <Botao rotulo={`Continuar na conversa de ${m.oferta.aluno.nome}`} tipo="secundario" tamanho="pequeno" cheio={false}
-          desabilitado={agente.enviando !== null || naoSalvos.length > 0} motivo={agente.enviando !== null ? ESPERE : naoSalvos.length ? 'Salve ou descarte o que você mudou no editor.' : undefined}
-          aoTocar={() => agente.enviar(m.oferta!.pedido, m.oferta!.aluno)} />
-      ) : null}
+      {m.oferta ? <OfertaDaConversa oferta={m.oferta} motivo={agente.enviando !== null ? ESPERE : naoSalvos.length ? EDITOR_SEM_SALVAR : null} /> : null}
+      {m.destino ? <BotaoDoDestino destino={m.destino} /> : null}
       {citacao ? <FolhaDaCitacao citacao={citacao} aoFechar={() => setCitacao(null)} /> : null}
     </View>
   );
+}
+
+/** Um aluno: o botão que leva o pedido à conversa dele. Mais de um (o mesmo nome): a lista, com o que separa um do outro. */
+function OfertaDaConversa({ oferta: { alunos, pedido }, motivo }: { oferta: NonNullable<MensagemNaTela['oferta']>; motivo: string | null }) {
+  const agente = useAgente()!;
+  const hoje = useHojeEmBrasilia();
+  // Só o id e o nome seguem: o que distingue é dado pessoal e fica na lista.
+  const continuar = ({ id, nome }: { id: string; nome: string }) => agente.enviar(pedido, { id, nome });
+  if (alunos.length === 1) {
+    return <Botao rotulo={`Continuar na conversa de ${alunos[0].nome}`} tipo="secundario" tamanho="pequeno" cheio={false} desabilitado={!!motivo} motivo={motivo ?? undefined} aoTocar={() => continuar(alunos[0])} />;
+  }
+  return (
+    <View style={estilos.escolhaDoAluno}>
+      <Texto variante="bloco" nivel={3}>De qual aluno?</Texto>
+      {motivo ? <Texto variante="suave">{motivo}</Texto> : null}
+      <View role="list" aria-label="Alunos para escolher" style={estilos.escolhaDoAluno}>
+        {alunos.map((a) => <View key={a.id} role="listitem"><ItemDeLista titulo={a.nome} detalhe={distincaoDoAluno(a, hoje)} desabilitado={!!motivo} aoTocar={() => continuar(a)} /></View>)}
+      </View>
+    </View>
+  );
+}
+
+/** O Over não faz, a tela faz. A API já conferiu a permissão; aqui some também o que o app não abre (módulo desligado). */
+function BotaoDoDestino({ destino }: { destino: DestinoDoAgente }) {
+  const { pode, pagamentosHabilitados, vitrineHabilitada, perfilEquipe, soAlunosProprios } = useSessao();
+  const irPara = useIrPara();
+  const botao = botaoDoDestino(destino, (c) => podeAcessarTela(c, pode, pagamentosHabilitados, !!perfilEquipe?.acessoTotal, vitrineHabilitada, soAlunosProprios));
+  return botao ? <Botao rotulo={botao.rotulo} tipo="secundario" tamanho="pequeno" cheio={false} IconeDepois={ArrowRight} aoTocar={() => irPara(botao.href as Href)} /> : null;
 }
 
 function Rodape() {
@@ -374,7 +412,6 @@ function CampoDoPedido() {
   const Seta = ICONES_DOS_BOTOES.enviar;
   return (
     <View style={estilos.envio}>
-      <ForcaDaConversa />
       <CampoQueCresce nativeID={ID_DO_CAMPO} rotulo="Pedido ao assistente" rotuloOculto className={web ? 'outline-none!' : undefined} valor={rascunho} aoMudar={agente.escrever} linhas={1} maximoDeLinhas={5}
         autoComplete="off" placeholder="Escreva seu pedido…" onKeyPress={aoTeclar}
         acao={(
@@ -392,7 +429,7 @@ function CampoDoPedido() {
   );
 }
 
-/** A força só desta conversa, junto do campo: vale do próximo pedido em diante. */
+/** A força só desta conversa, no topo: vale do próximo pedido em diante. */
 function ForcaDaConversa() {
   const { forca, escolherForca, enviando } = useAgente()!;
   const [menu, setMenu] = useState(false);
@@ -400,11 +437,11 @@ function ForcaDaConversa() {
   const rotulo = rotuloDaForca(forca);
   return (
     <View style={estilos.forca}>
-      <Botao rotulo={rotulo} rotuloAcessivel={`Força desta conversa: ${rotulo}. Trocar`} tipo="secundario" tamanho="pequeno" cheio={false} Icone={ICONES_DA_FORCA[forca]}
+      <Botao rotulo={rotulo} rotuloAcessivel={`Força desta conversa: ${rotulo}. Trocar`} tipo="secundario" tamanho="pequeno" cheio={false} Icone={ICONES_DA_FORCA[forca]} IconeDepois={ChevronDown}
         desabilitado={enviando !== null} aoTocar={() => setMenu(true)} />
       {menu ? (
         <FolhaDeAcoes titulo="Força desta conversa" aoFechar={() => setMenu(false)} acoes={FORCAS_DO_OVER.map((f) => ({
-          rotulo: f.valor === forca ? `${f.rotulo} (em uso)` : f.rotulo, detalhe: f.descricao, Icone: ICONES_DA_FORCA[f.valor], aoTocar: () => escolherForca(f.valor),
+          rotulo: f.valor === forca ? `${f.rotulo} (em uso)` : f.rotulo, detalhe: `${f.descricao}. ${f.gasto}.`, Icone: ICONES_DA_FORCA[f.valor], aoTocar: () => escolherForca(f.valor),
         }))} />
       ) : null}
     </View>
@@ -412,15 +449,17 @@ function ForcaDaConversa() {
 }
 
 const estilos = StyleSheet.create({
-  forca: { alignItems: 'flex-start' },
+  forca: { flexShrink: 0 },
+  gasto: { alignSelf: 'flex-end' },
+  escolhaDoAluno: { gap: espaco(1) },
   janela: { position: 'absolute', borderRadius: RAIO, overflow: 'hidden' },
   coluna: { width: LARGURA_DA_COLUNA, flexShrink: 0 },
   topo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingLeft: espaco(2), paddingRight: espaco(0.5), borderBottomWidth: 1, minHeight: ALVO_TOQUE + espaco(1) },
   nome: { flexShrink: 1, minWidth: 0 },
   flexivel: { flex: 1, minWidth: 0 },
-  acoes: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
+  acoes: { flexDirection: 'row', alignItems: 'center' },
   creditos: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
-  faixa: { paddingHorizontal: espaco(2), paddingVertical: espaco(0.5), borderBottomWidth: 1 },
+  faixa: { paddingLeft: espaco(1), paddingRight: espaco(0.5), borderBottomWidth: 1 },
   conteudo: { flexGrow: 1, padding: espaco(2) },
   corpo: { flexGrow: 1 },
   rodape: { borderTopWidth: 1, padding: espaco(2), gap: espaco(1.5) },

@@ -151,6 +151,40 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
+    test('Interessados: preencher a profissão de quem já respondeu, pelo menu; erro avisa e dá para repetir', async ({ page }) => {
+      let falhar = true;
+      const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
+        ...(await sessao(page, TREINADOR, { perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true } })),
+        ...rotasDaTela(),
+        'GET /questionarios/opcoes': { corpo: [] },
+        'GET /inscricoes/contagens': { corpo: contagensFalsas({ NOVA: 1 }) },
+        'GET /inscricoes': { corpo: { itens: [resumoFalso(1, { nome: 'Ana Nova', profissao: null })], total: 1 } },
+        'POST /alunos/profissoes/preencher': (_p, route) => {
+          if (falhar) { falhar = false; return json(route, erroApi(500, 'Não foi possível preencher.').corpo, 500); }
+          return json(route, { pelaAnamnese: 2, pelaInscricao: 1, acimaDoLimite: 0 });
+        },
+      });
+      await page.goto('/treinador/interessados');
+      await expect(page.getByRole('button', { name: 'Abrir inscrição de Ana Nova' })).toBeVisible();
+      const abrir = async () => {
+        await page.getByRole('button', { name: 'Mais ações dos interessados' }).click();
+        const acao = page.getByRole('dialog', { name: 'Interessados' }).getByRole('button', { name: /^Preencher profissão de quem já respondeu/ });
+        await expect(acao).toBeVisible();
+        return acao;
+      };
+      const acao = await abrir();
+      await semRolagemHorizontal(page);
+      await captura(page, `interessados-preencher-${largura}`);
+      await acao.click();
+      await expect(page.getByText('Não foi possível preencher.')).toBeVisible();
+      await (await abrir()).click();
+      await expect(page.getByText('Profissão preenchida em 3 alunos.')).toBeVisible();
+      await captura(page, `interessados-preenchido-${largura}`);
+      expect(pedidos.filter((p) => p.caminho === '/alunos/profissoes/preencher')).toHaveLength(2);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
     test('ficha: escolhe uma já usada sem acento, grava uma nova e apaga; só vai o que mudou', async ({ page }) => {
       let ficha: AlunoDetalhe = {
         id: ALUNO_ID, nome: ALUNO.nome, email: ALUNO.email, telefone: null, objetivo: null, cpf: null, endereco: null, ativo: true, temAcesso: true, conviteExpiraEm: null,

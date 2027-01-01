@@ -1,5 +1,6 @@
 package br.com.treinos.api.atencao;
 
+import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Aviso;
 import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Avisos;
@@ -107,10 +108,16 @@ public class AvisosDeNotaNoTreinoService {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
-    /** {@code responsavelId} nulo = todos os alunos ativos da consultoria; senão só os dele. */
+    /**
+     * {@code responsavelId} nulo = todos os alunos ativos da consultoria; senão só os dele. {@code dias} é o filtro "Período": só
+     * encurta a janela (fora de 1 a {@value #DIAS} = 400), e o total para ver segue a janela pedida.
+     */
     @Transactional(readOnly = true)
-    public Avisos listar(UUID responsavelId) {
-        Instant desde = Instant.now().minus(DIAS, ChronoUnit.DAYS);
+    public Avisos listar(UUID responsavelId, int dias) {
+        if (dias < 1 || dias > DIAS) {
+            throw new BadRequestException("Escolha de 1 a " + DIAS + " dias.", "DIAS_INVALIDOS");
+        }
+        Instant desde = Instant.now().minus(dias, ChronoUnit.DAYS);
         boolean comTexto = AcessoAtual.pode("ALUNO_SENSIVEL_LER");
         // shortcut: lê a janela inteira (com o texto) e classifica aqui; se o volume pesar, gravar "dor" na nota e ordenar no banco.
         List<AvisoNotaNoTreinoRepository.Linha> daJanela = avisos.daJanela(desde, responsavelId, comTexto);

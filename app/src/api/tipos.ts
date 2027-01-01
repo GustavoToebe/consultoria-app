@@ -2995,7 +2995,7 @@ export interface IdentidadeDoAgente {
 }
 
 export type CategoriaDaPreferencia = 'TREINO' | 'DIETA' | 'APELIDO' | 'ESTILO';
-export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS';
+export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS' | 'POSTS';
 /** Um combinado do "Como eu trabalho", como `POST /agente/preferencias` o devolve. */
 export interface PreferenciaDoAgente {
   id: string;
@@ -3171,14 +3171,25 @@ export interface CitacaoDoAgente {
   pagina: number | null;
 }
 
+/** `planoAtivo`, `ultimoRegistro` e `telefone` distinguem quem tem o mesmo nome. Dado pessoal: nunca em log nem no aparelho. */
+export interface AlunoSugerido { id: string; nome: string; planoAtivo: string | null; ultimoRegistro: string | null; telefone: string | null }
+
+/** Espelho de `DestinoNoApp` da API; o endereço de cada uma está em `dominio/destinoDoOver`. */
+export type TelaDoDestino =
+  | 'PLANOS_DO_ALUNO' | 'CADASTRO_DO_ALUNO' | 'ACESSO_DO_ALUNO' | 'COBRANCAS' | 'COMO_EU_TRABALHO' | 'NOVO_ALUNO' | 'AGENDA' | 'BIBLIOTECA' | 'PLANEJAMENTO' | 'POSTS' | 'EQUIPE';
+/** `alunoId` e `aluno` só nas telas de um aluno. */
+export interface DestinoDoAgente { tela: TelaDoDestino; alunoId: string | null; aluno: string | null }
+
 export interface RespostaDoAgente {
   mensagemId: string;
   resposta: string;
   /** Vazia quando a resposta não usou fonte. */
   citacoes: CitacaoDoAgente[];
   proposta: PropostaDoPlano | null;
-  /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele. */
-  alunoSugerido?: { id: string; nome: string } | null;
+  /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele; mais de um = ela escolhe qual. */
+  alunosSugeridos?: AlunoSugerido[];
+  /** A tela que faz o que o assistente não faz; não volta numa conversa relida. */
+  destino?: DestinoDoAgente | null;
   /** O cartão "Guardar isso?": nada foi gravado, e ele não volta numa conversa relida. */
   combinado?: CombinadoDoAgente | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
@@ -3190,8 +3201,8 @@ export interface ConversaDoAgente {
   alunoContextoId: string | null;
   /** A força trocada nesta conversa; nula = a da consultoria. */
   forca: ForcaDoOver | null;
-  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
+  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. `creditos`: o que a resposta gastou; nulo quando nada. */
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null; creditos?: number | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */
@@ -3257,6 +3268,34 @@ export interface ConexaoGoogleAgenda {
   /** Quantas mudanças do Google esperam decisão. */
   mudancas: number;
   falha: FalhaGoogleAgenda | null;
+  /** "Ver meus outros compromissos". Nulo: a consultoria não está liberada e a tela não mostra nada da opção. */
+  outrasAgendas?: { ligadas: boolean } | null;
+}
+
+/** Uma agenda do Google da qual a pessoa é dona. `id` é opaco (nunca o do Google). */
+export interface OutraAgendaGoogle {
+  id: string;
+  nome: string;
+  cor: string | null;
+  escolhida: boolean;
+}
+
+/** Compromisso de uma agenda escolhida, só leitura. No dia inteiro `inicio` e `fim` são datas, e o fim não entra. */
+export interface EventoDoGoogle {
+  titulo: string | null;
+  inicio: string;
+  fim: string;
+  diaInteiro: boolean;
+  /** O nome da agenda. */
+  agenda: string;
+  cor: string | null;
+  link: string | null;
+}
+
+export interface EventosDoGoogle {
+  eventos: EventoDoGoogle[];
+  /** Alguma agenda não respondeu ou tem compromissos demais no período. */
+  incompleto: boolean;
 }
 
 export interface HorarioGoogleAgenda {

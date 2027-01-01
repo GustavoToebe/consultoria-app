@@ -16,6 +16,7 @@ import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Tela } from '../ui/Tela';
 import { Texto } from '../ui/Texto';
 import { ContatoDoAcessoPausado } from './financeiro/ContatoDoAcessoPausado';
+import { RetiradaNoBloqueio } from './paginaDaConsultoria/RetirarDaPagina';
 
 const MENSAGEM_AO_TREINADOR = 'Olá! Meu período de acesso ao app terminou e quero continuar.';
 
@@ -52,6 +53,7 @@ export function TelaAcessoEncerrado({ origem }: { origem: OrigemDoPrazo }) {
         <Botao rotulo="Verificar meu acesso" tipo="secundario" Icone={RefreshCw} carregando={verificando} aoTocar={verificar} />
         <Botao rotulo="Sair" tipo="fantasma" Icone={LogOut} aoTocar={() => { void sair(); }} />
       </LinhaDeAcoes>
+      <RetiradaNoBloqueio usuarioId={usuario?.id} />
     </Tela>
   );
 }

@@ -108,7 +108,9 @@ public final class PrivacidadeDtos {
                              /** Reservas online feitas por ele (nome, contato, horário e o aviso de privacidade): com {@code AGENDA_LER}. */
                              Secao<br.com.treinos.api.agenda.ReservaDtos.ReservaExportada> reservas,
                              /** Registros de cardio, inclusive os removidos: com {@code REGISTRO_LER}; batimento, calorias e esforço só com {@code ALUNO_SENSIVEL_LER}. */
-                             Secao<br.com.treinos.api.cardio.CardioDtos.DoTreinador> cardios) { }
+                             Secao<br.com.treinos.api.cardio.CardioDtos.DoTreinador> cardios,
+                             /** Avaliação e "sim" das fotos para a página da consultoria (V618 a V620), com {@code VITRINE_LER}. */
+                             br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.VitrineExportada paginaDaConsultoria) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

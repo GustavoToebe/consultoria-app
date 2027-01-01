@@ -76,7 +76,7 @@ describe('título do compromisso', () => {
 
 describe('Próximos (30 dias)', () => {
   it('sem nada: nenhum dia', () => {
-    expect(proximos({ hoje: HOJE })).toEqual({ dias: [], total: 0 });
+    expect(proximos({ hoje: HOJE })).toEqual({ dias: [], total: 0, soAniversarios: false });
   });
 
   it('um compromisso de janeiro aparece em 21/12; o do 31º dia não', () => {
@@ -91,6 +91,12 @@ describe('Próximos (30 dias)', () => {
     expect(r.dias.map((d) => [d.titulo, d.rotulo, d.itens.map((i) => i.horario)])).toEqual([
       ['Hoje', 'segunda-feira, 30 de novembro, hoje', ['08:00 – 09:00', '17:00 – 18:00']], ['Amanhã', 'terça-feira, 1 de dezembro', ['10:00 – 11:00']],
     ]);
+  });
+
+  it('só aniversários: diz; um compromisso além dos 5 mostrados já conta', () => {
+    const seis = Array.from({ length: 6 }, (_, i) => aniv(`a${i}`, `Nome ${i}`, i + 1, 12));
+    expect(proximos({ hoje: HOJE, aniversariantes: seis }).soAniversarios).toBe(true);
+    expect(proximos({ hoje: HOJE, aniversariantes: seis, compromissos: [compromisso('c', '2026-12-20', '10:00', '11:00')] }).soAniversarios).toBe(false);
   });
 
   it('mostra até 5 e conta todos', () => {

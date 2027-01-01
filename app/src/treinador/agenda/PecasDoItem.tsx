@@ -84,19 +84,21 @@ export function LinhasDoItem({ aberto, comDescricao }: { aberto: ArgumentoDasLin
   const linhas = linhasDoItem(comDescricao ? aberto.campos : { ...aberto.campos, descricao: null });
   return <View style={estilos.linhas}>{linhas.map((l) => (
     <Linha key={l.tipo} linha={l} cor={aberto.item.cor} longa={comDescricao} falado={l.tipo === 'quando' ? aberto.quandoFalado : null} />
-  ))}{aberto.item.origem !== 'ANIVERSARIO' && aberto.item.google ? <LinhaDoGoogle soLa={aberto.item.google === 'SO_LA'} /> : null}</View>;
+  ))}{aberto.item.origem === 'GOOGLE' ? <LinhaDoGoogle texto="Só leitura: para mudar, edite no Google. Só você vê aqui." />
+    : aberto.item.origem !== 'ANIVERSARIO' && aberto.item.google === 'SO_LA' ? <LinhaDoGoogle texto="Vem do Google Agenda. Edite no Google."><AbrirNoGoogle /></LinhaDoGoogle>
+      : aberto.item.origem !== 'ANIVERSARIO' && aberto.item.google ? <LinhaDoGoogle texto="Está no Google Agenda" /> : null}</View>;
 }
 type ArgumentoDasLinhas = Pick<ItemAberto, 'campos' | 'item' | 'quandoFalado'>;
 
-/** O item está na agenda "Overtraining" do Google; o que só se edita lá diz isso no lugar do lápis e da lixeira. */
-function LinhaDoGoogle({ soLa }: { soLa: boolean }) {
+/** O item está na agenda "Overtraining" do Google, só se edita lá (no lugar do lápis e da lixeira) ou vem de outra agenda da pessoa. */
+function LinhaDoGoogle({ texto, children }: { texto: string; children?: ReactNode }) {
   const { cores } = useTema();
   return (
     <View style={estilos.linha}>
       <View style={estilos.icone} aria-hidden importantForAccessibility="no-hide-descendants"><IconeDoGoogle color={cores.textoSuave} /></View>
       <View style={[estilos.flex, estilos.doGoogle]}>
-        <Texto>{soLa ? 'Vem do Google Agenda. Edite no Google.' : 'Está no Google Agenda'}</Texto>
-        {soLa ? <AbrirNoGoogle /> : null}
+        <Texto>{texto}</Texto>
+        {children}
       </View>
     </View>
   );

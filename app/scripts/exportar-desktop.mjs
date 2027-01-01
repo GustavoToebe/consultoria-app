@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { acharPedacos, adiarPedacoComum, listarAssetsEstaticos } from './pos-export-pwa.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dirApp = path.resolve(__dirname, '..');
@@ -111,6 +113,10 @@ fs.writeFileSync(
 if (/<\/head>/i.test(html) && !html.includes('src="/ovt-rota-painel.js"')) {
   html = html.replace(/<\/head>/i, '  <script src="/ovt-rota-painel.js"></script>\n</head>');
 }
+
+// Como na web (pos-export-pwa.mjs): o pedaço comum às áreas sai do HTML e só é lido junto com a área, sem atrasar a tela de
+// entrada. Tudo vem do próprio aplicativo, sem rede.
+html = adiarPedacoComum(html, acharPedacos(listarAssetsEstaticos(dirSaida)), (asset) => fs.readFileSync(path.join(dirSaida, asset), 'utf8'));
 
 fs.writeFileSync(arquivoIndex, html, 'utf8');
 

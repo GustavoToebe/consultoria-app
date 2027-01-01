@@ -83,6 +83,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.leitura.Leituras leituras;
     private final br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato;
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
+    private final br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -113,7 +114,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.exames.ExameService exames,
                                br.com.treinos.api.leitura.Leituras leituras,
                                br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
-                               br.com.treinos.api.agenda.ReservaDoAluno reservas) {
+                               br.com.treinos.api.agenda.ReservaDoAluno reservas,
+                               br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria) {
+        this.paginaDaConsultoria = paginaDaConsultoria;
         this.reservas = reservas;
         this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
@@ -237,6 +240,8 @@ public class AnonimizacaoService {
         leituras.apagarDoAluno(consultoriaId, alunoId);
         fotoPerfil.removerDoAluno(alunoId);
         ciclo.apagarNaAnonimizacao(alunoId);
+        // Página da consultoria (V618/V620): avaliação e antes e depois saem.
+        paginaDaConsultoria.apagarDoAluno(alunoId);
         // Agenda presencial: o aluno sai de todos os compromissos (o de aluno único é apagado) e os avisos dele também.
         agenda.apagarDoAluno(consultoriaId, alunoId);
         // Avisos de "plano liberado" (V106): sem texto nem dado pessoal, mas saem com o resto do rastro do aluno.

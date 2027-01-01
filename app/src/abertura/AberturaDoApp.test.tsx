@@ -13,7 +13,7 @@ jest.mock('./ganchos', () => ({
 }));
 jest.mock('./armazenamento', () => ({ sortearSemRepetirGuardado: jest.fn(async () => 0) }));
 // A festa e o modo são do teste, nunca do relógio nem do tema da máquina.
-let mockVisual: ['ESCURO' | 'CLARO', 'natal' | 'ano-novo' | null] = ['ESCURO', null];
+let mockVisual: ['ESCURO' | 'CLARO', 'natal' | 'ano-novo' | null, number] = ['ESCURO', null, 2027];
 jest.mock('./visual', () => {
   const real = jest.requireActual('./visual');
   return { ...real, escolherVisual: async () => real.visualDe(...mockVisual) };
@@ -33,7 +33,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   mockReduzido = false;
-  mockVisual = ['ESCURO', null];
+  mockVisual = ['ESCURO', null, 2027];
   mockReload.mockReset();
 });
 
@@ -110,7 +110,7 @@ describe('Natal, Ano Novo e modo claro', () => {
 
   it.each([['natal', 'Feliz Natal!'], ['ano-novo', 'Feliz 2027!']] as const)('%s: enfeites e saudação, nos dois modos', async (festa, saudacao) => {
     for (const modo of ['ESCURO', 'CLARO'] as const) {
-      mockVisual = [modo, festa];
+      mockVisual = [modo, festa, 2027];
       const tela = await abrir();
       expect(porTestID(tela.root, `enfeites-${festa}`)).toHaveLength(1);
       expect(textos(tela.root)).toEqual(expect.arrayContaining([saudacao, TEXTOS.carregando]));
@@ -119,7 +119,7 @@ describe('Natal, Ano Novo e modo claro', () => {
   });
 
   it('fora das festas não há enfeite nem saudação, e o claro pinta o fundo por cima do escuro da abertura nativa', async () => {
-    mockVisual = ['CLARO', null];
+    mockVisual = ['CLARO', null, 2027];
     const tela = await abrir();
     expect(tela.root.findAll((n) => String(n.props.testID ?? '').startsWith('enfeites-'))).toHaveLength(0);
     expect(textos(tela.root)).not.toContain('Feliz Natal!');
