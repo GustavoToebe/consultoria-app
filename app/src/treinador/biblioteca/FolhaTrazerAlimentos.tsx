@@ -9,7 +9,7 @@ import { ehRecusaDaLeitura, RecusaDaLeitura } from '../../dominio/arquivoNoEdito
 import { agruparErros, motivoDoArquivo, textoDoGrupoDeErros } from '../../dominio/assistenteDaImportacao';
 import { BYTES_POR_ARQUIVO } from '../../dominio/importacaoAssistida';
 import { DESTINOS } from '../../dominio/mapeamentoDaImportacao';
-import { configuracaoDosAlimentos, csvDoTextoColado, EXEMPLO_DE_ALIMENTOS, resumoDosAlimentos } from '../../dominio/trazerAlimentos';
+import { configuracaoDosAlimentos, csvDoTextoColado, EXEMPLO_DE_ALIMENTOS, resumoDosAlimentos, separadaPorVirgula } from '../../dominio/trazerAlimentos';
 import { LIMITE_DO_TEXTO_COLADO, type AbaDaOrigem } from '../../dominio/trazerPronto';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -96,6 +96,8 @@ export function FolhaTrazerAlimentos({ aoFechar, aoImportado }: { aoFechar: () =
     });
   };
   const lerArquivo = (escolhido: ArquivoEscolhido) => {
+    // O arquivo recusado não pode deixar o anterior pronto para importar.
+    remover();
     const motivo = motivoDoArquivo(escolhido.nome)
       ?? ((escolhido.tamanho ?? 0) > BYTES_POR_ARQUIVO ? `O arquivo passa de ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB.` : null);
     if (motivo) { setArquivo({ estado: 'erro', nome: escolhido.nome, erro: new RecusaDaLeitura(motivo) }); return; }
@@ -105,6 +107,7 @@ export function FolhaTrazerAlimentos({ aoFechar, aoImportado }: { aoFechar: () =
   const conferirTexto = () => {
     // A caixa corta o que passa do limite: a última linha viria pela metade, com um número menor que ainda vale.
     if (texto.length >= LIMITE_DO_TEXTO_COLADO) { setErroDoTexto('O texto passou do limite e foi cortado. Envie a planilha na aba Arquivo.'); return; }
+    if (separadaPorVirgula(texto)) { setErroDoTexto('Separe as colunas com ponto e vírgula (;) ou cole direto da planilha: com vírgula, o número com decimal entra errado.'); return; }
     setLendoTexto(true);
     setErroDoTexto(null);
     setArquivo({ estado: 'parado' });
@@ -114,15 +117,15 @@ export function FolhaTrazerAlimentos({ aoFechar, aoImportado }: { aoFechar: () =
     const esta = vez.current;
     escolherPlanilha().then((e) => { if (e && esta === vez.current) lerArquivo(e); }, (erro: unknown) => setArquivo({ estado: 'erro', erro }));
   };
-  const remover = () => {
+  function remover() {
     vez.current += 1;
     setLendoTexto(false);
     setSemColuna(false);
     setLido(null);
     setArquivo({ estado: 'parado' });
-  };
+  }
   const soltar = (arquivos: File[]) => {
-    if (arquivos.length > 1) setArquivo({ estado: 'erro', erro: new RecusaDaLeitura('Solte um arquivo por vez.') });
+    if (arquivos.length > 1) { remover(); setArquivo({ estado: 'erro', erro: new RecusaDaLeitura('Solte um arquivo por vez.') }); }
     else lerArquivo(arquivoSolto(arquivos[0]));
   };
   const trazer = async () => {
@@ -131,7 +134,7 @@ export function FolhaTrazerAlimentos({ aoFechar, aoImportado }: { aoFechar: () =
     setErroAoGravar(null);
     try {
       const r = await confirmarImportacao('alimentos', await formulario(lido.envio, lido.configuracao), lido.previa.hash);
-      avisar(r.novos === 1 ? '1 alimento entrou na biblioteca.' : `${r.novos} alimentos entraram na biblioteca.`, 'sucesso');
+      avisar(r.novos === 0 ? 'Nenhum alimento novo: todos já estavam na biblioteca.' : r.novos === 1 ? '1 alimento entrou na biblioteca.' : `${r.novos} alimentos entraram na biblioteca.`, 'sucesso');
       aoImportado();
     } catch (erro) {
       setErroAoGravar(textoDoErro(erro));

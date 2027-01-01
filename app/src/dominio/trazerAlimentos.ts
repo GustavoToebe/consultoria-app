@@ -21,6 +21,12 @@ export function csvDoTextoColado(texto: string): string {
   return linhas.map((l) => l.split('\t').map((c) => `"${c.trim().replace(/"/g, '""')}"`).join(';')).join('\n');
 }
 
+/** Separado por vírgula, o decimal "1,5" vira duas colunas e grava número errado sem acusar: a colagem não aceita. */
+export function separadaPorVirgula(texto: string): boolean {
+  const cabecalho = texto.split(/\r?\n/).find((l) => l.trim()) ?? '';
+  return !texto.includes('\t') && !cabecalho.includes(';') && cabecalho.includes(',');
+}
+
 /** A configuração da prévia pelas colunas reconhecidas; quem já está na biblioteca fica como está. */
 export function configuracaoDosAlimentos(colunas: Pick<ColunasDaImportacao, 'aba' | 'linhaDoCabecalho' | 'colunas' | 'sugestoes'>) {
   const { mapa, paraConferir } = mapaDasSugestoes(colunas.sugestoes, ALIMENTOS, false);

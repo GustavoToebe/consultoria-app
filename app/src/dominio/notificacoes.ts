@@ -217,7 +217,7 @@ const DO_SINO: readonly { campo: keyof PreferenciasDoSino; rotulo: string; permi
   { campo: 'mensagem', rotulo: 'Resposta de aluno às mensagens', permissoes: ['ALUNO_LER', 'ALUNO_SENSIVEL_LER', 'REGISTRO_LER'] },
   { campo: 'contrato', rotulo: 'Contrato assinado', permissoes: ['ALUNO_LER', 'CONTRATO_LER'], chave: 'contratosHabilitados' },
   { campo: 'cobrancaPaga', rotulo: 'Cobrança paga online', permissoes: ['ALUNO_LER', 'FINANCEIRO_LER'], chave: 'cobrancaOnline' },
-  { campo: 'interessado', rotulo: 'Interessado novo', permissoes: ['INSCRICAO_LER'] },
+  { campo: 'interessado', rotulo: 'Interessado (novo ou que pagou)', permissoes: ['INSCRICAO_LER'] },
 ];
 
 /** Os interruptores que esta pessoa vê: só os que ela pode ver e que existem na consultoria. */

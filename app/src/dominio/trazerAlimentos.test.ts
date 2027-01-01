@@ -1,4 +1,4 @@
-import { configuracaoDosAlimentos, csvDoTextoColado, resumoDosAlimentos } from './trazerAlimentos';
+import { configuracaoDosAlimentos, csvDoTextoColado, resumoDosAlimentos, separadaPorVirgula } from './trazerAlimentos';
 
 const COLUNAS = ['nome', 'quantidade', 'unidade', 'kcal', 'proteina', 'carboidrato', 'gordura'];
 const colunas = (campos: readonly string[]) => ({
@@ -13,6 +13,15 @@ describe('texto colado da planilha', () => {
 
   it('o que já é CSV vai como veio', () => {
     expect(csvDoTextoColado('nome;kcal\nAveia;389\n')).toBe('nome;kcal\nAveia;389');
+  });
+});
+
+describe('texto separado por vírgula', () => {
+  it('é recusado: a vírgula decimal viraria outra coluna e o número entraria errado', () => {
+    expect(separadaPorVirgula('nome, kcal, proteina\nBarra, 95, 1,5')).toBe(true);
+    expect(separadaPorVirgula('nome;kcal;proteina\nBarra;95;1,5')).toBe(false);
+    expect(separadaPorVirgula('nome\tkcal\nPão, francês\t1,5')).toBe(false);
+    expect(separadaPorVirgula('nome\nAveia')).toBe(false);
   });
 });
 
