@@ -108,7 +108,7 @@ const semRegistro = (total: number): TelaSemRegistro => ({
   dias: 7, total, voltaram: [], avisosEnviados7Dias: 0, mensagem: '',
   itens: [{
     id: `a0000000-0000-4000-8000-00000000000${total}`, nome: `Aluno Fictício ${total}`, ultimoRegistro: null, ultimaSessao: null,
-    planoDesde: '2026-10-01', dias: 10, avisoEnviadoEm: null, telefone: null, pasta: null, responsavel: null, tags: [],
+    planoDesde: '2026-10-01', dias: 10, avisoEnviadoEm: null, telefone: null, pasta: null, responsavel: null, tags: [], motivo: 'NAO_REGISTROU' as const,
   }],
 });
 

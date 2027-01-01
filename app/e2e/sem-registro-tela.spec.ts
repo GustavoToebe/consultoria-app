@@ -19,7 +19,7 @@ const idDe = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, '0
 const MARIA = { id: 'u-maria', nome: 'Maria Treinadora' };
 const item = (n: number, nome: string, dias: number, extra: Partial<AlunoSemRegistroCompleto> = {}): AlunoSemRegistroCompleto => ({
   id: idDe(n), nome, dias, ultimoRegistro: null, ultimaSessao: null, planoDesde: null, avisoEnviadoEm: null, telefone: null,
-  pasta: null, responsavel: null, tags: [], ...extra,
+  pasta: null, responsavel: null, tags: [], motivo: extra.ultimoRegistro ? 'PAROU' : 'NAO_REGISTROU', ...extra,
 });
 const TELA: TelaSemRegistro = {
   dias: 3, total: 3, avisosEnviados7Dias: 1, mensagem: 'Oi, {primeiro_nome}! Sentimos sua falta.',
@@ -82,7 +82,7 @@ test('grupos por faixa (do mais urgente), colunas de Alunos, sem números nem "D
   await expect(bia.getByText('Enviado em 07/10')).toBeVisible();
   await expect(page.getByText('Não enviado', { exact: true })).toHaveCount(2);
   await expect(bia.getByText('Maria', { exact: true })).toBeVisible();
-  await expect(grupo(page, '4 a 6 dias').getByText('Nunca registrou')).toBeVisible();
+  await expect(grupo(page, '4 a 6 dias').getByText('Entrou, nunca registrou')).toBeVisible();
   // O WhatsApp ao lado da seta, com o motivo quando não há telefone.
   await expect(page.getByRole('button', { name: 'Lembrar Ana Fictícia no WhatsApp (sem telefone no cadastro)', exact: true })).toBeDisabled();
   // Saíram: os números do topo, o "Dias sem registro", os chips de faixa e as caixas sempre à vista.
@@ -163,6 +163,8 @@ test('Selecionar: caixas só no modo, barra de lote, exportar e lembrar no Whats
   const [segundo] = await Promise.all([page.waitForEvent('popup'), folha.getByRole('button', { name: 'Abrir WhatsApp de Caio Fictício' }).click()]);
   await segundo.waitForLoadState();
   expect(new URL(segundo.url()).pathname).toBe('/5545999990003');
+  // Caio entrou e não registrou: o texto é o desse motivo, não o de quem parou.
+  expect(new URL(segundo.url()).searchParams.get('text')).toBe('Oi, Caio! Vi que você já entrou no app, mas ainda não registrou nenhum treino. Ficou alguma dúvida?');
   await segundo.close();
   await expect(folha.getByRole('button', { name: 'Fechar' }).last()).toBeVisible();
   await page.keyboard.press('Escape');
@@ -179,6 +181,22 @@ test('aba "Voltaram a registrar": o mesmo cartão e a mesma linha, com a busca',
   await expect(page.getByRole('button', { name: 'Selecionar', exact: true })).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Buscar nome do aluno' }).fill('zzz');
   await expect(page.getByText('Nenhum aluno com essa busca.')).toBeVisible();
+});
+
+test('chips de motivo: contam, filtram e cada motivo leva o próprio texto de WhatsApp', async ({ page }) => {
+  const itens = [TELA.itens[0]!, item(4, 'Duda Fictícia', 30, { motivo: 'NUNCA_ENTROU', planoDesde: '2026-09-19', telefone: '(45) 99999-0004' }), TELA.itens[2]!];
+  await abrir(page, 1280, { tela: { ...TELA, itens, total: 3 } });
+  await page.context().route('https://wa.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '' }));
+  for (const chip of ['Todos · 3', 'Nunca entrou · 1', 'Entrou e não registrou · 1', 'Parou · 1']) await expect(page.getByRole('radio', { name: chip, exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: 'Nunca entrou · 1', exact: true }).click();
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Duda Fictícia']);
+  await expect(page.getByText('Nunca entrou no app', { exact: true })).toBeVisible();
+  const [aba] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Lembrar Duda Fictícia no WhatsApp', exact: true }).click()]);
+  await aba.waitForLoadState();
+  expect(new URL(aba.url()).searchParams.get('text')).toBe('Oi, Duda! Seu treino já está no app, mas você ainda não entrou. Quer ajuda para acessar?');
+  await aba.close();
+  await page.getByRole('radio', { name: 'Parou · 1', exact: true }).click();
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Bia Fictícia']);
 });
 
 test('vazio: ninguém sem registro', async ({ page }) => {

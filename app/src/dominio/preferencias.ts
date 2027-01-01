@@ -95,6 +95,8 @@ export interface Preferencias {
   modoDoEditor: ModoDoEditor | null;
   /** Só aluno: "Anotar aquecimento e feeder"; `null` = nunca mexeu, segue o padrão da consultoria (`anotaAquecimento`). */
   anotarAquecimento: boolean | null;
+  /** Só aluno: a dica "Digitou, salvou" da primeira vez já foi fechada neste aparelho. */
+  dicaDoRegistroVista: boolean;
   movimento: Movimento;
   /** Só aparece no celular: um padrão por intensidade, dentro do app e no canal do aviso do fim do descanso (`dominio/treinoForaDoApp`). */
   vibracao: IntensidadeDaVibracao;
@@ -204,6 +206,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   previaNoEditor: 'AUTOMATICA',
   modoDoEditor: null,
   anotarAquecimento: null,
+  dicaDoRegistroVista: false,
   movimento: 'SISTEMA',
   vibracao: TREINO_FORA.vibracao,
   notificacaoDoTreino: TREINO_FORA.notificacaoDoTreino,
@@ -307,6 +310,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
     modoDoEditor: ehModoDoEditor(o.modoDoEditor) ? o.modoDoEditor : null,
     anotarAquecimento: typeof o.anotarAquecimento === 'boolean' ? o.anotarAquecimento : null,
+    dicaDoRegistroVista: o.dicaDoRegistroVista === true,
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
     // `false` do formato de antes (liga/desliga) vira "sem vibração"; qualquer outro valor desconhecido volta ao padrão.
     vibracao: o.vibracao === false ? 'SEM' : entre(o.vibracao, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_PADRAO.vibracao),

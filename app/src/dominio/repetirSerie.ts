@@ -105,5 +105,34 @@ export function repeticaoDaUltimaVez(anterior: SerieAnteriorComPlacas | null, se
   return { carga, repeticoes, placas: null, pesoDaPlacaKg: null, cargaExtra, montagem: montagemDaSerie(semPosicao(anterior.montagem ?? null), { carga, semAnilhas: cargaExtra !== null }) };
 }
 
+/**
+ * "Usar nas próximas" (`docs/planos/digitou-salvou.md`): o que o aluno digitou nesta série, para os campos das seguintes com
+ * a mesma prescrição. Só preenche (quem marca é o ✓), e não passa por cima do que ele mesmo digitou: só a série vazia ou a
+ * que já é cópia (`repetido`) recebe. Vazio = nada para copiar ou já está tudo igual.
+ */
+export function usarNasProximas(
+  series: readonly Serie[],
+  indice: number,
+  origem: NonNullable<Parameters<typeof repeticaoDaAnterior>[2]>,
+  o: {
+    valoresDe: (serieUid: string) => { carga: number | null; repeticoes: number | null; placas?: number | null; repetido?: boolean } | null | undefined;
+    /** Por fazer, com campos (sem etapas nem só de guia). */
+    recebe: (serie: Serie) => boolean;
+    semCarga: boolean;
+    unidade?: UnidadeDeCarga;
+    emPlacas?: boolean;
+  },
+): { serie: Serie; numero: number; repeticao: Repeticao }[] {
+  return series.flatMap((serie, i) => {
+    if (i <= indice || !o.recebe(serie)) return [];
+    const repeticao = repeticaoDaAnterior(series[indice], serie, origem, o.semCarga, o.unidade, o.emPlacas);
+    if (!repeticao) return [];
+    const v = o.valoresDe(serie.uid);
+    const vazia = !v || (v.carga == null && v.repeticoes == null && v.placas == null);
+    if (!vazia && (!v.repetido || (v.carga === repeticao.carga && v.repeticoes === repeticao.repeticoes))) return [];
+    return [{ serie, numero: i + 1, repeticao }];
+  });
+}
+
 /** Carga `NENHUMA` sem parâmetros é o mesmo que não ter carga. */
 const semModoNenhum = (s: Serie) => (s.carga?.modo === 'NENHUMA' && s.carga.percentualMin == null && s.carga.percentualMax == null ? null : s.carga);

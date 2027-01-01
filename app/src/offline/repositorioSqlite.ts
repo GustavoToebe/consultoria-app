@@ -592,6 +592,18 @@ export class RepositorioSqlite implements RepositorioLocal {
     );
   }
 
+  desfazerMarcacao(gravado: Pick<RegistroLocal, 'id' | 'alteradoEm'>): Promise<RegistroLocal | null> {
+    return this.emFila(null, (b) =>
+      b.transacao(async (t) => {
+        const linha = await t.primeiro<LinhaRegistro>(`select ${COLUNAS} from registro where id = ? and alterado_em = ?`, [gravado.id, gravado.alteradoEm]);
+        if (!linha) return null;
+        const atual = paraRegistro(linha);
+        const rascunhos = podarRascunhos(await this.lerDocumento<unknown>(t, 'rascunhosDeSerie'), '');
+        return semRascunhosDaSerie(rascunhos, atual) === rascunhos ? this.gravarRegistro(t, { ...atual, concluida: false }, this.agora()) : null;
+      }),
+    );
+  }
+
   /** Dentro da transação: o registro da série no dia (mesmo id) e a saída do rascunho dela. */
   private async gravarRegistro(t: BancoSql, dados: DadosRegistro, instante: Date): Promise<RegistroLocal> {
     const anterior = await t.primeiro<{ id: string; alterado_em: string }>(

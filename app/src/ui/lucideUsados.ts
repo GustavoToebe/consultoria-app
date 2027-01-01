@@ -103,6 +103,7 @@ export { default as ContactRound } from 'lucide-react-native/icons/contact-round
 export { default as Contrast } from 'lucide-react-native/icons/contrast';
 export { default as CookingPot } from 'lucide-react-native/icons/cooking-pot';
 export { default as Copy } from 'lucide-react-native/icons/copy';
+export { default as CopyPlus } from 'lucide-react-native/icons/copy-plus';
 export { default as CornerDownRight } from 'lucide-react-native/icons/corner-down-right';
 export { default as CreditCard } from 'lucide-react-native/icons/credit-card';
 export { default as Crop } from 'lucide-react-native/icons/crop';
