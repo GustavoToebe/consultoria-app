@@ -6,6 +6,9 @@ import { requisicao } from './cliente';
  * primeiro treino publicado, `planoDesde`), mais dias primeiro. `telefone` é o da ficha (pede `ALUNO_LER`, que a rota já pede);
  * `mensagem` é o texto do "Aviso para quem sumiu" com a consultoria trocada (o app troca o `{primeiro_nome}`).
  */
+/** Por que está sem registro (`SemRegistroService.Motivo`): cada um tem o próprio texto de WhatsApp. */
+export type MotivoSemRegistro = 'NUNCA_ENTROU' | 'NAO_REGISTROU' | 'PAROU';
+
 export interface AlunoSemRegistroCompleto {
   id: string;
   nome: string;
@@ -13,6 +16,7 @@ export interface AlunoSemRegistroCompleto {
   ultimaSessao: string | null;
   planoDesde: string | null;
   dias: number;
+  motivo: MotivoSemRegistro;
   avisoEnviadoEm: string | null;
   telefone: string | null;
   pasta: { id: string; titulo: string } | null;

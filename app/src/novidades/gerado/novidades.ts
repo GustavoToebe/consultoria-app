@@ -3,6 +3,42 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-marcar-todas",
+    "data": "2027-01-01",
+    "titulo": "No treino: marque as séries de uma vez e leve o peso para as próximas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno",
+    "video": null,
+    "capitulos": [],
+    "resumo": "\"Usar nas próximas\" preenche as séries iguais com o que você digitou. \"Marcar todas\" marca as que faltam sem inventar peso nem repetição, e dá para desfazer.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2027-01-sem-registro-por-motivo",
+    "data": "2027-01-01",
+    "titulo": "Sem registro agora mostra o motivo de cada aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "REGISTRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/sem-registro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Nunca entrou no app, entrou e não registrou, ou parou: filtre por motivo e chame no WhatsApp com um texto próprio para cada caso.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",
     "data": "2026-12-31",
     "titulo": "Menos toques para achar e abrir o aluno",

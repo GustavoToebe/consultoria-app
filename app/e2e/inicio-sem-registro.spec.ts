@@ -15,7 +15,7 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa
 const idDe = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const item = (n: number, nome: string, dias: number, extra: Partial<AlunoSemRegistroCompleto> = {}): AlunoSemRegistroCompleto => ({
   id: idDe(n), nome, dias, ultimoRegistro: null, ultimaSessao: null, planoDesde: null, avisoEnviadoEm: null, telefone: null,
-  pasta: null, responsavel: null, tags: [], ...extra,
+  pasta: null, responsavel: null, tags: [], motivo: extra.ultimoRegistro ? 'PAROU' : 'NAO_REGISTROU', ...extra,
 });
 const ALUNOS = [
   item(1, 'Bia Fictícia', 20, { ultimoRegistro: '2026-09-29', ultimaSessao: 'Treino A', avisoEnviadoEm: '2026-10-07T13:00:00Z', telefone: '(45) 99999-0001' }),
@@ -68,8 +68,8 @@ for (const largura of [390, 1280]) {
     await expect(links).toHaveCount(3);
     await expect(links.nth(0)).toHaveAccessibleName('Bia Fictícia, sem registro há 20 dias, último treino: 29/09 · Treino A, aviso enviado em 07/10. Abrir a ficha');
     await expect(links.nth(1)).toHaveAccessibleName('Ana Fictícia, sem registro há 10 dias, último treino: 09/10. Abrir a ficha');
-    await expect(links.nth(2)).toHaveAccessibleName('Caio Fictício, sem registro há 5 dias, nunca registrou · plano desde 14/10. Abrir a ficha');
-    await expect(lista(page).getByText('Nunca registrou · plano desde 14/10')).toBeVisible();
+    await expect(links.nth(2)).toHaveAccessibleName('Caio Fictício, sem registro há 5 dias, entrou, nunca registrou · plano desde 14/10. Abrir a ficha');
+    await expect(lista(page).getByText('Entrou, nunca registrou · plano desde 14/10')).toBeVisible();
     await expect(lista(page).getByText('Aviso enviado em 07/10')).toBeVisible();
     await expect(links.nth(0)).toHaveAttribute('href', `/treinador/alunos/${idDe(1)}`);
 
@@ -78,7 +78,7 @@ for (const largura of [390, 1280]) {
     const [vermelho, laranja, ambar] = [await corDe('há 20 dias'), await corDe('há 10 dias'), await corDe('há 5 dias')];
     expect(new Set([vermelho, laranja, ambar]).size).toBe(3);
 
-    // WhatsApp: com telefone, o texto do "Aviso para quem sumiu"; sem telefone, desabilitado com o motivo.
+    // WhatsApp: com telefone, o texto do motivo; sem telefone, desabilitado com o motivo.
     await expect(page.getByRole('button', { name: 'Lembrar Bia Fictícia no WhatsApp', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Lembrar Ana Fictícia no WhatsApp (sem telefone no cadastro)', exact: true })).toBeDisabled();
 

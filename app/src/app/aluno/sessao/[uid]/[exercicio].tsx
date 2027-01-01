@@ -211,6 +211,12 @@ export default function ExercicioDaSessao() {
     }
   };
 
+  const marcarTodas = (series: Parameters<typeof dia.marcarTodas>[1]) => {
+    if (recusado({ sessaoUid: sessao.uid, data })) return;
+    perguntarPeloOutro();
+    void dia.marcarTodas(e, series);
+  };
+
   const cardio = ehExercicioDeCardio(e);
   const comHistorico = temHistorico(e, cardio);
   // Antes das duas medidas não se sabe o arranjo: desenhar agora e trocar depois remonta o que já foi tocado ou digitado.
@@ -361,6 +367,7 @@ export default function ExercicioDaSessao() {
             config={dia.config}
             aoMudarCargaDoDia={(c) => dia.salvarCargaDoDia(e, c)}
             aoRegistrar={registrarSerie}
+            aoMarcarTodas={marcarTodas}
             recordes={dia.recordesDe(e)}
             ultimaVez={dia.ultimaVezDe(e)}
             aoIniciarPausa={iniciarDescanso}
