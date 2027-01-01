@@ -63,6 +63,13 @@ const rolagemDaPagina = (page: Page) => page.getByTestId('leitura-dos-termos').e
   return el ? el.scrollTop : -1;
 });
 
+/** Quanto falta para o fim da rolagem da página. */
+const faltaRolar = (page: Page) => page.getByTestId('leitura-dos-termos').evaluate((h) => {
+  let el = h.parentElement;
+  while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+  return el ? el.scrollHeight - el.clientHeight - el.scrollTop : Number.NaN;
+});
+
 /** `window.print` só conta (não abre o diálogo): o bloco de impressão fica na página para ser conferido. */
 async function simularImpressao(page: Page) {
   await page.addInitScript(() => {
@@ -337,6 +344,8 @@ test('1920px numa janela baixa (600): o índice do aviso de privacidade cabe na 
   await ultimo.scrollIntoViewIfNeeded();
   await ultimo.click();
   await expect(ultimo).toHaveAttribute('aria-current', 'location');
+  // Só com a página já no fim: é lá que o índice alto demais é empurrado para cima; medido antes, passava sem ter rolado.
+  await expect.poll(() => faltaRolar(page)).toBeLessThanOrEqual(1);
   await cabeNaJanela(indice);
 });
 

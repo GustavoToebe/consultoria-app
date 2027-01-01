@@ -88,6 +88,8 @@ export async function abrirTreinoConcluido(page: Page, o: { tema?: 'CLARO' | 'ES
   });
   await page.goto(CONCLUIDO);
   await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
+  // As fotos e o vídeo enviados chegam depois e ficam acima do cartão no celular: empurram os botões, e um clique no meio se perde.
+  await expect(page.getByRole('button', { name: /^Apagar / })).toHaveCount(midias.length);
   return { api, envios };
 }
 
