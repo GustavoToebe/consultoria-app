@@ -5,7 +5,7 @@ import type { ContagensInscricoes } from '../api/inscricoesTipos';
 import type { PainelDaSatisfacao } from '../api/satisfacao';
 import type { PaginaDeAtualizacoes, PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../api/tipos';
 import { descricaoDaJanela, OPCOES_DIAS_ANIVERSARIO } from './aniversariosDosAlunos';
-import { PERIODO_DAS_NOTAS, TITULO_DAS_NOTAS } from './avisosDeNota';
+import { DIAS_DOS_AVISOS, periodoDasNotas, TITULO_DAS_NOTAS } from './avisosDeNota';
 import { periodoDaChave } from './satisfacao';
 import { caminhoListaAtualizacoes } from './atualizacao';
 import { dataRelativa } from './datasRelativas';
@@ -403,7 +403,7 @@ export type ConsultaDoPainel =
   | { fonte: 'interessados'; meus: boolean }
   | { fonte: 'recordes'; meus: boolean }
   | { fonte: 'trocas'; meus: boolean }
-  | { fonte: 'notas'; meus: boolean }
+  | { fonte: 'notas'; meus: boolean; dias: number }
   | { fonte: 'satisfacao'; meus: false; de: string; ate: string }
   | { fonte: 'inadimplentes'; meus: boolean }
   | { fonte: 'revisar'; meus: boolean }
@@ -417,7 +417,7 @@ export function chaveDaConsulta(c: ConsultaDoPainel): string {
     case 'interessados': return `interessados:${c.meus ? 'meus' : 'todos'}`;
     case 'recordes': return `recordes:${c.meus ? 'meus' : 'todos'}`;
     case 'trocas': return `trocas:${c.meus ? 'meus' : 'todos'}`;
-    case 'notas': return `notas:${c.meus ? 'meus' : 'todos'}`;
+    case 'notas': return `notas:${c.meus ? 'meus' : 'todos'}:${c.dias}`;
     case 'satisfacao': return `satisfacao:${c.de}:${c.ate}`;
     case 'inadimplentes': return `inadimplentes:${c.meus ? 'meus' : 'todos'}`;
     case 'revisar': return `revisar:${c.meus ? 'meus' : 'todos'}`;
@@ -441,6 +441,8 @@ export interface OpcoesDoBloco {
   hoje: string;
   /** Id do usuário da sessão (para o "Meus" da Agenda). */
   usuarioId: string | null;
+  /** O filtro "Período" do bloco Notas para ver; ausente = 14. */
+  diasDasNotas?: number;
   /** "Mostrar aniversários de" do bloco ({@link diasDoBlocoAniversarios}); ausente = 7. */
   diasDoAniversario?: number;
   /** Quantas agendas o filtro do bloco Agenda esconde (entram no número do funil); ausente = 0. */
@@ -484,19 +486,14 @@ export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: 
       return lista;
     }
     case 'recebido': return [{ fonte: 'financeiro', meus, ...periodoDoFinanceiroNoPainel(o.hoje) }];
-    case 'notas': return [{ fonte: 'notas', meus }];
+    case 'notas': return [{ fonte: 'notas', meus, dias: o.diasDasNotas ?? DIAS_DOS_AVISOS }];
     case 'satisfacao': {
       const p = periodoDaChave('30', o.hoje);
       return [{ fonte: 'satisfacao', meus: false, de: p.de ?? o.hoje, ate: p.ate ?? o.hoje }];
     }
     // O calendário e a lista têm consulta própria (`useAgendaDoInicio`); aqui só as contagens do resumo de prazos
-    // (`dominio/resumoDaAgendaDoInicio`), quase sempre as mesmas consultas dos blocos Atualizações e Financeiro.
-    case 'agenda': {
-      const lista: ConsultaDoPainel[] = [];
-      if (blocoDisponivel('atualizacoes', ctx)) lista.push({ fonte: 'painel', meus, dias: o.dias });
-      if (blocoDisponivel('recebido', ctx)) lista.push({ fonte: 'financeiro', meus, ...periodoDoFinanceiroNoPainel(o.hoje) });
-      return lista;
-    }
+    // (`dominio/resumoDaAgendaDoInicio`), quase sempre a mesma consulta dos blocos do Financeiro.
+    case 'agenda': return blocoDisponivel('recebido', ctx) ? [{ fonte: 'financeiro', meus, ...periodoDoFinanceiroNoPainel(o.hoje) }] : [];
     // A lista de aniversariantes tem consulta própria, fora das vagas do painel.
     case 'aniversarios': return [];
     // Consulta própria, renovada a cada 30 s (`treinador/treinoAoVivo/useCarregarAoVivo`).
@@ -819,13 +816,17 @@ function blocoTreinando(o: Entrada): BlocoDoPainel {
 }
 
 /**
- * Notas para ver: como os Aniversários, só a faixa ("Últimos 14 dias", Todos/Meus) e a situação da consulta; a lista é o corpo
+ * Notas para ver: como os Aniversários, só a faixa (o período, Todos/Meus) e a situação da consulta; o funil abre os dois
+ * filtros e conta os que valem. A lista é o corpo
  * próprio (`treinador/painel/CartaoNotasNoTreino`). Sem tela própria para abrir (sem o ícone).
  */
 function blocoNotas(o: Entrada): BlocoDoPainel {
   const sit = situacaoDe(o.fontes.notas);
+  const dias = o.diasDasNotas ?? DIAS_DOS_AVISOS;
+  const base = cabecalho('notas', o.meus, { periodo: periodoDasNotas(dias) });
+  const rotuloDoFiltro = `Filtrar as notas: ${o.meus ? 'só os meus alunos' : 'todos os alunos'}, ${periodoDasNotas(dias).toLowerCase()}`;
   return {
-    ...fechar(cabecalho('notas', o.meus, { periodo: PERIODO_DAS_NOTAS }), {}),
+    ...fechar({ ...base, rotuloDoFiltro, filtrosAtivos: (o.meus ? 1 : 0) + (dias === DIAS_DOS_AVISOS ? 0 : 1) }, {}),
     carregando: sit === 'carregando', falhou: sit === 'falhou', desativado: sit === 'desligada',
   };
 }

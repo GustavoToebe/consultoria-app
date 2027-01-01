@@ -3,6 +3,80 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-cor-do-tipo-de-serie",
+    "data": "2027-01-01",
+    "titulo": "Escolha a cor de cada tipo de série",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [
+      "MODELO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na metodologia, abra um tipo de série e escolha a cor dele. A mesma cor aparece no treino e no app do aluno; \"Voltar à cor padrão\" desfaz.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2027-01-inicio-notas-e-agenda",
+    "data": "2027-01-01",
+    "titulo": "Início: período nas notas e agenda mais limpa",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Notas para ver, o filtro escolhe o período e tocar numa nota abre o treino já no exercício dela. A Agenda do Início mostra os Próximos 30 dias e avisa quando neles só há aniversários.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2027-01-profissao-de-quem-respondeu",
+    "data": "2027-01-01",
+    "titulo": "Preencher a profissão de quem já respondeu",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "ALUNO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Interessados, o menu ⋯ tem \"Preencher profissão de quem já respondeu\": o app usa a anamnese e a inscrição e não troca o que já está preenchido.",
+    "corpo": "",
+    "prs": []
+  },
+  {
+    "id": "nov-2027-01-segunda-conta-e-saldo",
+    "data": "2027-01-01",
+    "titulo": "Contas: nome da segunda conta do mesmo banco",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A segunda conta no mesmo banco já vem com o número no nome, como \"Caixa 2\". E o Saldo inicial diz de que dia é o valor pedido.",
+    "corpo": "",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",
     "data": "2026-12-31",
     "titulo": "Menos toques para achar e abrir o aluno",
