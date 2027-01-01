@@ -179,9 +179,8 @@ public class FinanceiroService {
 
         List<PagamentosDtos.PorForma> porForma = inicio.isAfter(hoje) ? List.of()
                 : cobrancas.pagasPorForma(PAGA, inicio, ateHoje, responsavelId).stream().map(FinanceiroService::forma).toList();
-        // shortcut: a avulsa não tem plano; a soma por plano não inclui avulsas; mostrar linha própria se alguém pedir.
         List<PagamentosDtos.PorPlano> porPlano = inicio.isAfter(hoje) ? List.of()
-                : cobrancas.pagasPorPlano(PAGA, inicio, ateHoje, responsavelId).stream().map(FinanceiroService::plano).toList();
+                : recebidoPorPlano(inicio, ateHoje, responsavelId);
 
         DaConsultoria consultoria = daConsultoria();
         YearMonth mesDaCriacao = consultoria.mesDaCriacao();
@@ -191,6 +190,17 @@ public class FinanceiroService {
                 resultadoDoMes(atual, hoje, responsavelId, mesDaCriacao),
                 liquido(recebidoTotal, inicio, ateHoje, responsavelId),
                 consultoria.historicoParcial(), contratosTerminamNoMes(hoje, responsavelId));
+    }
+
+    /** Uma linha por plano e, no fim, "Avulsas e acordos" (sem {@code planoId}): as linhas somam o recebido. */
+    private List<PagamentosDtos.PorPlano> recebidoPorPlano(LocalDate inicio, LocalDate ateHoje, UUID responsavelId) {
+        List<PagamentosDtos.PorPlano> linhas = new ArrayList<>(
+                cobrancas.pagasPorPlano(PAGA, inicio, ateHoje, responsavelId).stream().map(FinanceiroService::plano).toList());
+        Soma semPlano = cobrancas.pagasSemContratacao(PAGA, inicio, ateHoje, responsavelId);
+        if (semPlano.getQuantidade() > 0) {
+            linhas.add(new PagamentosDtos.PorPlano(null, "Avulsas e acordos", semPlano.getQuantidade(), ouZero(semPlano.getTotal())));
+        }
+        return List.copyOf(linhas);
     }
 
     /**

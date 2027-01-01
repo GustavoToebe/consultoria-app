@@ -89,7 +89,7 @@ public class Usuario {
     @Column(name = "push_retornos", nullable = false)
     private boolean pushRetornos = true;
 
-    /** O que o membro quer ver no sino (V626); cada um nasce ligado. */
+    /** O que o membro quer ver no sino (V624); cada um nasce ligado. */
     @Column(name = "sino_atraso", nullable = false)
     private boolean sinoAtraso = true;
 

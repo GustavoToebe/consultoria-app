@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Os avisos da equipe que cada membro pode desligar no sino (V626), com a permissão de quem pode ver cada um. A permissão vale
+ * Os avisos da equipe que cada membro pode desligar no sino (V624), com a permissão de quem pode ver cada um. A permissão vale
  * para gravar (quem recebe) e para ler; o desligado só vale para ler, então o que chegou volta quando ligar de novo.
  */
 public enum AvisoDoSino {
