@@ -8,6 +8,7 @@ publico: treinador
 area: Financeiro
 para: [FINANCEIRO_LER]
 status: publicado
+prs: [660]
 resumo: "Em Movimentações, a parte Resultado mostra quanto entrou, quanto saiu, o que sobrou e o que ficou na consultoria, por categoria e ao lado do mês anterior. Em Exportar, leve o Resultado, o Extrato e as Cobranças num arquivo só, em PDF ou CSV."
 link: /treinador/financeiro
 ---

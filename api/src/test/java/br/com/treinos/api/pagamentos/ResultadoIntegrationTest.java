@@ -149,6 +149,18 @@ class ResultadoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void csvDoExtratoParaEmHojeComoATela() throws Exception {
+        lancar("Futuro fictício", "SAIDA", 700, hoje, null);
+        jdbc.update("update lancamento_financeiro set data = ? where descricao = 'Futuro fictício'", hoje.plusDays(1));
+
+        String csv = mvc.perform(get("/financeiro/exportacao/extrato?de=" + hoje + "&ate=" + hoje.plusDays(5))
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(csv).startsWith("\uFEFFdata;").doesNotContain("Futuro");
+    }
+
+    @Test
     void permissaoIsolamentoELimite() throws Exception {
         lancar("Venda fictícia", "ENTRADA", 3_000, hoje, null);
         String exportacao = "/financeiro/exportacao/resultado";

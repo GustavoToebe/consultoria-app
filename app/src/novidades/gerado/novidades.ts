@@ -215,7 +215,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Movimentações, a parte Resultado mostra quanto entrou, quanto saiu, o que sobrou e o que ficou na consultoria, por categoria e ao lado do mês anterior. Em Exportar, leve o Resultado, o Extrato e as Cobranças num arquivo só, em PDF ou CSV.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      660
+    ]
   },
   {
     "id": "nov-2026-12-retorno-com-responsavel",
