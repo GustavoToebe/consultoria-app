@@ -138,9 +138,11 @@ export function telasPermitidas(
   administrador = false,
   vitrineHabilitada = false,
   soAlunosProprios = false,
+  contratosHabilitados = true,
 ): TelaDoCatalogo[] {
   return telas.filter(
     (t) =>
+      (t.id !== 'contratos' || contratosHabilitados) &&
       podeAcessarTela(caminhoDoHref(t.href), pode, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios) &&
       (t.permissao === null || pode(t.permissao)) &&
       (t.funcionalidade === undefined || temFuncionalidade(liberadas, t.funcionalidade)),
@@ -284,6 +286,8 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/financeiro', '/treinador/perfil'],
   ['/treinador/interessados', '/treinador/perfil'],
   ['/treinador/posts', '/treinador/perfil'],
+  ['/treinador/comunidade', '/treinador/perfil'],
+  ['/treinador/vitrine', '/treinador/perfil'],
   ['/treinador/contratos', '/treinador/perfil'],
   ['/treinador/satisfacao', '/treinador/perfil'],
   ['/treinador/automacoes', '/treinador/perfil'],

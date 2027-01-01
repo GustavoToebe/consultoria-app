@@ -51,7 +51,7 @@ for (const largura of [360, 390, 1366, 2560]) {
       // Não vira pendência: longe da data, "Suas pendências" continua sem a atualização.
       await expect(page.getByRole('link', { name: /^Atualização do período/ })).toHaveCount(0);
       // No celular o botão do treino de hoje continua na primeira tela.
-      if (largura <= 390) await expect(page.getByRole('button', { name: /Ver meu treino/ }).or(page.getByRole('link', { name: /Ver meu treino/ })).first()).toBeInViewport();
+      if (largura <= 390) await expect(page.getByRole('button', { name: /^Começar treino/ })).toBeInViewport();
       await item.click();
       await expect(page).toHaveURL(/\/aluno\/atualizacao$/);
     });

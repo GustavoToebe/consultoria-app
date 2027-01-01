@@ -285,6 +285,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-comecar-treino-no-inicio",
+    "data": "2026-12-31",
+    "titulo": "Começar o treino e marcar a refeição direto no Início",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No Início, 'Começar treino' abre o primeiro exercício num toque, e o cartão da Dieta traz a próxima refeição com o ✓ para marcar ali mesmo.",
+    "corpo": "- **Começar treino:** no cartão Hoje, vai direto ao primeiro exercício. Para conferir antes, **Ver a lista** fica ao lado.\n- **Próxima refeição:** aparece no cartão da Dieta quando a marcação está ligada e a refeição tem horário. Tocar de novo desmarca.",
+    "prs": [
+      670
+    ]
+  },
+  {
     "id": "nov-2026-12-compartilhar-com-estilo",
     "data": "2026-12-31",
     "titulo": "O aluno compartilha o treino e as conquistas em sete estilos",
@@ -325,6 +344,27 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-enviar-e-abrir-a-proxima",
+    "data": "2026-12-31",
+    "titulo": "Enviar o feedback e já abrir a próxima atualização",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Atualizações",
+    "para": [
+      "ATUALIZACAO_RESPONDER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/atualizacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao revisar pela lista de Atualizações, 'Enviar e abrir a próxima' envia o feedback e abre a seguinte num toque só. 'Enviar feedback' continua ao lado.",
+    "corpo": "Quando a fila acaba, o feedback é enviado e o app avisa \"Nada mais para revisar\".",
+    "prs": [
+      670
+    ]
+  },
+  {
     "id": "nov-2026-12-estilo-do-elo",
     "data": "2026-12-31",
     "titulo": "O aluno escolhe o estilo do próprio elo",
@@ -360,6 +400,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "Se o aluno treinou sem internet e você já tinha mudado o plano, o que ele marcou chega mesmo assim (por até 60 dias). Quando a pasta antiga foi finalizada, o que ele fez nos dias seguintes aparece na ficha como **Feito no plano anterior**. Com o plano novo no aparelho, ele termina o treino que já tinha começado e não começa outro no antigo.",
     "prs": [
       654
+    ]
+  },
+  {
+    "id": "nov-2026-12-mais-atalhos-no-perfil",
+    "data": "2026-12-31",
+    "titulo": "Mais atalhos no Perfil, com as suas favoritas primeiro",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/perfil",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No celular, Perfil › Atalhos agora leva também a Contratos, Números, Comunidade, Posts, Vitrine, Automações, Satisfação e Sem registro, conforme o seu perfil.",
+    "corpo": "As telas que você marca com a estrela em **Buscar telas** aparecem primeiro.",
+    "prs": [
+      670
     ]
   },
   {
@@ -460,6 +519,27 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-registrar-pagamento-na-linha",
+    "data": "2026-12-31",
+    "titulo": "Registrar pagamento direto na linha da cobrança",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Cobranças, o botão de registrar o pagamento agora fica na linha, e o Financeiro abre na última aba que você usou.",
+    "corpo": "- A revisão e a confirmação continuam: nada é registrado com um toque só.\n- A última aba fica guardada neste aparelho.",
+    "prs": [
+      670
+    ]
+  },
+  {
     "id": "nov-2026-12-resultado-do-mes",
     "data": "2026-12-31",
     "titulo": "Resultado do mês por categoria no Financeiro",
@@ -499,6 +579,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Responsável:** continua dando para escolher outra pessoa da equipe.\n- **Reagendar:** ao tirar o responsável, o retorno passa para quem salvou.",
     "prs": [
       653
+    ]
+  },
+  {
+    "id": "nov-2026-12-varios-alimentos-de-uma-vez",
+    "data": "2026-12-31",
+    "titulo": "Adicione vários alimentos de uma vez na dieta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Dieta",
+    "para": [
+      "DIETA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em 'Novo alimento', marque todos os alimentos que quer e adicione de uma vez, como já era nos exercícios.",
+    "corpo": "- As marcas continuam quando você muda a busca ou os filtros, e o rodapé mostra os nomes marcados.\n- O primeiro já abre para ajustar a quantidade.\n- **Trocar alimento** continua um por vez.",
+    "prs": [
+      670
     ]
   },
   {

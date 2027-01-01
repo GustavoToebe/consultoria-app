@@ -271,7 +271,7 @@ export function LinhaDoAlimento(p: Props) {
       {folhaDoSubstituto && p.biblioteca ? (
         <FolhaAlimentos criarNaMontagem titulo="Adicionar substituto" alimentos={p.biblioteca}
           substitutoDe={item}
-          aoAdicionarSubstitutos={(lista, manter) => { p.aoMudar({ ...item, substitutos: comNovosSubstitutos(item, lista, manter) }); setFolhaDoSubstituto(false); }}
+          aoAdicionar={(lista, manter) => { p.aoMudar({ ...item, substitutos: comNovosSubstitutos(item, lista, manter) }); setFolhaDoSubstituto(false); }}
           aoFechar={() => setFolhaDoSubstituto(false)} />
       ) : null}
       {salvarNaBiblioteca && item.manual && p.podeSalvarNaBiblioteca ? (

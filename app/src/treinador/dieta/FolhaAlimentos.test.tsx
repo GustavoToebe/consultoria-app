@@ -146,6 +146,42 @@ describe('SecaoDaTaco', () => {
 });
 
 
+describe('adicionar vários de uma vez', () => {
+  interface PropsDaCasca {
+    multiplo: boolean; marcado: (a: Alimento) => boolean; aoAcionar: (a: Alimento) => void;
+    statusDoRodape: { props: { children: string } }; rodape: { props: { quantos: number; rotulo: string; aoAdicionar: () => void } };
+  }
+  const casca = () => mockFolha.mock.calls.at(-1)![0] as PropsDaCasca;
+  const acionar = (a: Alimento) => Renderer.act(async () => { casca().aoAcionar(a); });
+
+  it('marca, desmarca e entrega a lista na ordem da escolha, só no botão do rodapé', async () => {
+    const [arroz, frango, acucar] = [ARROZ, FRANGO, ACUCAR].map(alimentoDaTaco);
+    const adicionar = jest.fn();
+    await Renderer.act(async () => { Renderer.create(<FolhaAlimentos alimentos={[arroz, frango, acucar]} aoAdicionar={adicionar} aoFechar={jest.fn()} />); });
+    expect(casca().multiplo).toBe(true);
+    expect(casca().rodape.props).toMatchObject({ quantos: 0, rotulo: 'Adicionar alimento' });
+    await acionar(frango);
+    await acionar(acucar);
+    await acionar(arroz);
+    await acionar(acucar);
+    expect([arroz, frango, acucar].map(casca().marcado)).toEqual([true, true, false]);
+    expect(casca().statusDoRodape.props.children).toBe(`2 marcados: ${frango.nome}, ${arroz.nome}`);
+    expect(casca().rodape.props.rotulo).toBe('Adicionar 2 alimentos');
+    expect(adicionar).not.toHaveBeenCalled();
+    casca().rodape.props.aoAdicionar();
+    expect(adicionar.mock.calls[0][0].map((a: Alimento) => a.id)).toEqual([frango.id, arroz.id]);
+  });
+
+  it('com escolha única (ligar um termo) nada muda: um toque entrega', async () => {
+    const arroz = alimentoDaTaco(ARROZ);
+    const escolher = jest.fn();
+    await Renderer.act(async () => { Renderer.create(<FolhaAlimentos alimentos={[arroz]} aoEscolher={escolher} aoFechar={jest.fn()} />); });
+    expect(casca()).toMatchObject({ multiplo: false, rodape: undefined });
+    await acionar(arroz);
+    expect(escolher).toHaveBeenCalledWith(arroz, undefined);
+  });
+});
+
 describe('troca com equivalência na folha', () => {
   it('entrega o modo padrão e bloqueia candidato sem o nutriente, inclusive ao acionar pelo teclado', async () => {
     const arroz = alimentoDaTaco(ARROZ);

@@ -1,7 +1,7 @@
 import type { ItemDieta, MarcacaoDoDia, Refeicao } from '../api/tipos';
 import {
   adesaoDaDieta, alternarRefeicao, barraDoDia, detalheDoQueFaltou, diaDaMarcacao, horaEmBrasilia, linhasDoLembrete,
-  marcadaDaRefeicao, nomeDaRefeicao, planejadoDoDia, proteinaDoDia, queFaltou, refeicoesDoDiaMarcado, refeicoesFeitas,
+  marcadaDaRefeicao, nomeDaRefeicao, planejadoDoDia, proteinaDoDia, proximaParaMarcar, queFaltou, refeicoesDoDiaMarcado, refeicoesFeitas,
   textoDoQueFaltou, travaDoDia, marcadasDoRegistro, valoresMarcados,
 } from './marcacaoDaDieta';
 
@@ -127,6 +127,19 @@ describe('o que faltou (lembrete por refeição)', () => {
     expect(linhasDoLembrete([])).toEqual({ linhas: [], restantes: 0 });
     expect(linhasDoLembrete([f(1)])).toEqual({ linhas: [f(1)], restantes: 0 });
     expect(linhasDoLembrete([f(1), f(2), f(3), f(4)])).toEqual({ linhas: [f(1), f(2), f(3)], restantes: 1 });
+  });
+});
+
+describe('a próxima refeição para marcar no Início', () => {
+  it('a primeira com horário a partir de agora, com a kcal e o número dela', () => {
+    expect(proximaParaMarcar(DIA, '06:00')).toMatchObject({ refeicaoUid: 'r1', nome: 'Café' });
+    expect(proximaParaMarcar(DIA, '07:01')).toEqual({ refeicaoUid: 'r2', numero: 2, nome: 'Almoço', horario: '12:00', kcal: 490 });
+  });
+
+  it('passadas todas, sem horário ou sem item: nenhuma', () => {
+    expect(proximaParaMarcar(DIA, '23:00')).toBeNull();
+    expect(proximaParaMarcar([refeicao('s', 'Sem hora', null, CAFE.opcoes[0].itens)], '06:00')).toBeNull();
+    expect(proximaParaMarcar([refeicao('v', 'Vazia', '08:00', []), ALMOCO], '06:00')).toBeNull();
   });
 });
 
