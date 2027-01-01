@@ -196,7 +196,7 @@ function AbaContratosEnviados() {
 
   const colunas: ColunaDaTabela<ContratoDaConsultoriaResumo>[] = [
     {
-      chave: 'aluno', titulo: 'Aluno', principal: true, flex: 1.4, minimo: 200,
+      chave: 'aluno', titulo: 'Aluno', principal: true, flex: 1.4, minimo: 180,
       render: (c) => (
         <View style={estilos.aluno}>
           <IniciaisDePerfil nome={c.alunoNome} tamanho={32} />
@@ -206,7 +206,7 @@ function AbaContratosEnviados() {
       ),
     },
     {
-      chave: 'contrato', titulo: 'Contrato', flex: 1.6, minimo: 180,
+      chave: 'contrato', titulo: 'Contrato', flex: 1.6, minimo: 160,
       render: (c) => (
         <View>
           <Texto numberOfLines={2}>{c.titulo}</Texto>
@@ -214,13 +214,13 @@ function AbaContratosEnviados() {
         </View>
       ),
     },
-    { chave: 'gerado', titulo: 'Gerado em', flex: 0.8, minimo: 110, render: (c) => <Texto style={estilos.data}>{dia(c.geradoEm)}</Texto> },
+    { chave: 'gerado', titulo: 'Gerado em', flex: 0.8, minimo: 96, render: (c) => <Texto style={estilos.data}>{dia(c.geradoEm)}</Texto> },
     {
-      chave: 'situacao', titulo: 'Situação', flex: 0.8, minimo: 120,
+      chave: 'situacao', titulo: 'Situação', flex: 0.8, minimo: 104,
       render: (c) => <Selo texto={ROTULO_DA_SITUACAO[c.situacao]} tipo={TOM_DA_SITUACAO[c.situacao]} />,
     },
     {
-      chave: 'fechamento', titulo: 'Assinado/Cancelado em', flex: 1, minimo: 150,
+      chave: 'fechamento', titulo: 'Assinado/Cancelado em', flex: 1, minimo: 140,
       // Datas na fonte do app com algarismos tabulares (15/12), não na mono do `numerico`; "dd/mm" no ano corrente e
       // "dd/mm/aa" em outro (ano de Brasília). Pendente sem prazo: "Sem prazo" suave.
       render: (c) => c.assinadoEm ? <Texto style={estilos.data}>{diaCurtoEmBrasilia(c.assinadoEm)}</Texto>
@@ -284,8 +284,9 @@ function AbaContratosEnviados() {
               colunas={colunas}
               linhas={contratos}
               chave={(c) => c.id}
-              vao={24}
-              larguraMinima={760}
+              vao={16}
+              // Soma dos mínimos das colunas, vãos e ações: abaixo disso os botões cobriam a data, então vira cartão.
+              larguraMinima={860}
               aoTocarLinha={abrir}
               rotuloDaLinha={(c) => `Abrir ${c.titulo} de ${c.alunoNome}`}
               rotuloDoFim="Ações"
