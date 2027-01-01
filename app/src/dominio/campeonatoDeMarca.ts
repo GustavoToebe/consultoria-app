@@ -122,3 +122,13 @@ export function meuResultado(d: Desafio): string | null {
   const onde = categoria ? `${colocacao}º lugar no ${CATEGORIAS[categoria].toLowerCase()} e em ${eu.posicao}º no geral` : `${colocacao}º lugar`;
   return `Você ficou em ${onde}.${colocacao <= 3 ? ' A medalha está no seu perfil da Comunidade.' : ''}`;
 }
+
+/** Nada preenchido: não há o que guardar no aparelho. */
+export const rascunhoVazio = (r: { cargaKg: number | null; repeticoes: number | null; video: unknown }): boolean =>
+  r.cargaKg === null && r.repeticoes === null && !r.video;
+
+/** O rascunho guardado já chegou à equipe (a resposta se perdeu): a tentativa de mesmo id saiu de `ENVIANDO`. */
+export const rascunhoJaEnviado = (id: string, d: Desafio): boolean => !!d.minhasTentativas?.some((t) => t.id === id && t.situacao !== 'ENVIANDO');
+
+/** O que se guarda do campeonato junto do rascunho, para ele aparecer ao reabrir sem internet: sem nada dos colegas. */
+export const retratoDoDesafio = (d: Desafio): Desafio => ({ ...d, placar: [], paraConferir: [], revisao: null });

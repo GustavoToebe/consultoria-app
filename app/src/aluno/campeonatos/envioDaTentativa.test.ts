@@ -2,7 +2,9 @@ import { ErroApi } from '@plataforma/web';
 
 import { confirmarTentativa, iniciarEnvioDaTentativa } from '../../api/comunidade';
 import { enviarVideoCurto } from '../../offline/enviarMidia';
-import { chaveDaTentativa, enviandoAgora, enviarTentativa, guardarRascunho, lerRascunho, textoDaFalhaDoEnvio, type RascunhoDaTentativa } from './envioDaTentativa';
+import type { Desafio } from '../../api/comunidadeTipos';
+import { chaveDaTentativa, guardarRascunho, lerRascunho, type RascunhoDaTentativa } from '../../offline/rascunhosDeTentativa';
+import { enviandoAgora, enviarTentativa, textoDaFalhaDoEnvio } from './envioDaTentativa';
 
 jest.mock('expo-file-system', () => ({ Paths: { cache: { uri: 'file:///cache/' } } }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id-novo', getRandomBytes: () => new Uint8Array(16) }));
@@ -12,6 +14,7 @@ jest.mock('../../offline/enviarMidia', () => ({ enviarVideoCurto: jest.fn() }));
 jest.mock('../../api/comunidade', () => ({ iniciarEnvioDaTentativa: jest.fn(), confirmarTentativa: jest.fn() }));
 
 const chave = chaveDaTentativa('u1', 'c1');
+const DESAFIO = { id: 'c1', titulo: 'Supino fictício' } as Desafio;
 const RASCUNHO: RascunhoDaTentativa = {
   id: 't1', cargaKg: 70, repeticoes: 1, video: { id: 'v1', tipo: 'VIDEO', uri: 'file:///cache/v.mp4', tamanho: 1000, duracaoSegundos: 21.4, arquivo: null },
 };
@@ -19,7 +22,7 @@ const conflito = (codigo: string) => new ErroApi(409, codigo, 'Mensagem da API.'
 
 beforeEach(() => {
   jest.clearAllMocks();
-  guardarRascunho(chave, RASCUNHO);
+  guardarRascunho('u1', DESAFIO, RASCUNHO);
   (enviarVideoCurto as jest.Mock).mockImplementation((_v, iniciar) => iniciar({ tamanho: 1000, contentType: 'video/mp4', duracaoSegundos: 21 }));
 });
 

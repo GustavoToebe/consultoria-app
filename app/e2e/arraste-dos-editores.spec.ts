@@ -4,6 +4,7 @@ import type { ConteudoDieta, Receita, Serie } from '../src/api/tipos';
 import { exercicio, serie, sessao as sessaoDoPlano } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { caixaParada } from './layoutEstavel';
+import { radioDoModo } from './modo-simples.dados';
 
 /**
  * O arraste dos três editores (22/12): a alça ⠿ em cada sessão, seção, opção, variação e bloco de cardio; durante o arraste
@@ -354,3 +355,195 @@ test.describe('com o dedo (390)', () => {
     });
   }
 });
+
+// ---- Arrastar para fora da lista: exercício para outra sessão, alimento para outra refeição ----
+
+const captura = async (page: Page, nome: string) => { if (capturas) await page.screenshot({ path: `${capturas}/item19-${nome}.png` }); };
+const avisoCom = (page: Page, texto: RegExp) => page.getByRole('alert').filter({ hasText: texto });
+const salvarModelo = async (page: Page, pedidos: { metodo: string; corpo: unknown }[]) => {
+  const antes = pedidos.filter((p) => p.metodo === 'PUT').length;
+  await page.getByRole('button', { name: 'Salvar modelo', exact: true }).first().click();
+  await expect.poll(() => pedidos.filter((p) => p.metodo === 'PUT').length).toBe(antes + 1);
+  return (pedidos.filter((p) => p.metodo === 'PUT').at(-1)!.corpo as { conteudo: unknown }).conteudo;
+};
+type Sessoes = { sessoes: { uid: string; diaSemana: number | null; exercicios: { uid: string }[] }[] };
+const porSessao = (c: unknown) => (c as Sessoes).sessoes.map((s) => [s.uid, s.diaSemana, s.exercicios.map((e) => e.uid)]);
+/** O tracejado está sobre o destino. */
+async function marca(page: Page, destino: Locator) {
+  const [e, d] = [(await caixaParada(page.locator('[data-espaco-do-arraste]')))!, (await caixaParada(destino))!];
+  expect(Math.abs(e.x - d.x)).toBeLessThanOrEqual(3);
+  expect(Math.abs(e.y - d.y)).toBeLessThanOrEqual(3);
+  expect(Math.abs(e.width - d.width)).toBeLessThanOrEqual(4);
+}
+/**
+ * Pega `origem` e leva até o meio de `alvo`: fora da tela, o ponteiro encosta na borda do lado dele e espera a rolagem
+ * automática trazê-lo. `noMeio` roda sobre o destino, com o botão apertado.
+ */
+async function levarAte(page: Page, origem: Locator, alvo: Locator, noMeio?: () => Promise<void>) {
+  await origem.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await page.waitForTimeout(300);
+  const de = await meio(origem);
+  await page.mouse.move(de.x, de.y);
+  await page.mouse.down();
+  await page.mouse.move(de.x, de.y - 10, { steps: 3 });
+  const alto = page.viewportSize()!.height;
+  const onde = async () => (await alvo.boundingBox())!;
+  const cabe = (c: { y: number; height: number }) => c.y >= 90 && c.y + Math.min(c.height, 60) <= alto - 80;
+  const c = await onde();
+  if (!cabe(c)) {
+    await page.mouse.move(de.x, c.y < 90 ? 4 : alto - 4, { steps: 8 });
+    await expect.poll(async () => cabe(await onde()), { timeout: 15_000 }).toBe(true);
+  }
+  for (let vez = 0; vez < 2; vez += 1) {
+    const d = await onde();
+    await page.mouse.move(d.x + d.width / 2, d.y + Math.min(d.height, 60) / 2, { steps: 6 });
+    await page.waitForTimeout(250);
+  }
+  await noMeio?.();
+  await page.mouse.up();
+}
+
+/** Espaço pega, as setas passam do fim da lista e chegam ao destino; Esc desiste; de novo, Espaço leva. */
+async function peloTecladoAte(page: Page, alca: Locator, setas: number, nome: RegExp, focoDepois: Locator, mudou: () => Promise<void>) {
+  const anuncio = page.locator('#anuncio-do-arraste');
+  const ateLa = async () => {
+    await alca.focus();
+    await page.keyboard.press('Space');
+    await expect(anuncio).toHaveText(/Depois da última posição, as setas levam para outra (sessão|refeição)\.$/);
+    for (let k = 0; k < setas; k += 1) await page.keyboard.press('ArrowDown');
+    await expect(anuncio).toHaveText(nome);
+  };
+  await ateLa();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-espaco-do-arraste]')).toHaveCount(0);
+  await ateLa();
+  await page.keyboard.press('Space');
+  await mudou();
+  await expect(focoDepois).toBeFocused();
+}
+
+for (const largura of [390, 1366]) {
+  for (const escuro of [false, true]) {
+    const sufixo = `${largura}-${escuro ? 'escuro' : 'claro'}`;
+
+    test(`exercício arrastado até a aba de outra sessão, com Desfazer e pelo teclado (${sufixo})`, async ({ page }) => {
+      const { pedidos, errosDaPagina } = await abrir(page, 'PLANO_TREINO', treino(), largura, escuro);
+      const f = faixa(page);
+      const costas = f.getByRole('tab', { name: /Costas/ });
+      const alca = page.getByRole('button', { name: 'Reordenar, posição 1 de 3', exact: true }).first();
+      const restam = (n: number) => expect(page.getByRole('button', { name: new RegExp(`^Reordenar, posição 1 de ${n}$`) }).first()).toBeVisible();
+      const levar = () => levarAte(page, alca, costas, async () => {
+        await marca(page, costas);
+        await captura(page, `treino-arrastando-${sufixo}`);
+      });
+
+      await levar();
+      const aviso19 = avisoCom(page, /“Supino fictício” movido para .*Costas/);
+      await expect(aviso19).toBeVisible();
+      await restam(2);
+      await expect(page.getByText('Ordem alterada.')).toHaveCount(0);
+      await captura(page, `treino-movido-${sufixo}`);
+      await aviso19.getByRole('button', { name: 'Desfazer', exact: true }).click();
+      await restam(3);
+
+      await peloTecladoAte(page, alca, 3, /Costas\. Espaço leva para lá\.$/, costas, () => restam(2));
+      await aviso19.getByRole('button', { name: 'Desfazer', exact: true }).click();
+      await restam(3);
+
+      await levar();
+      await restam(2);
+      // Só o exercício mudou de sessão: a ordem das sessões e o dia de cada uma ficam.
+      expect(porSessao(await salvarModelo(page, pedidos))).toEqual([
+        ['seg', 1, ['remada', 'bike']], ['ter', 2, ['supino']], ['qui', 4, []], ['sex', 5, []], ['livre', null, []]]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test(`alimento arrastado até outra refeição, pelo ⋯ e pelo teclado, sem recalcular (${sufixo})`, async ({ page }) => {
+      const { pedidos, errosDaPagina } = await abrir(page, 'PLANO_DIETA', DIETA, largura, escuro);
+      const empilhado = largura < 768;
+      if (empilhado) await page.getByRole('button', { name: '12:00 · Almoço, fechado' }).click();
+      const jantar = empilhado ? page.locator('#refeicao-jantar')
+        : page.getByRole('group', { name: 'Refeições do plano' }).getByRole('button', { name: /^Refeição 2/ });
+      const almoco = page.locator('#refeicao-almoco');
+      const linha = (nome: string) => almoco.getByRole('button', { name: new RegExp(`^${nome} fictício,`) });
+      const alca = almoco.getByRole('button', { name: /^Reordenar, posição 1 de 2$/ }).last();
+      const foi = () => expect(linha('Arroz')).toHaveCount(0);
+      const aviso19 = avisoCom(page, /“Arroz fictício” movido para 19:00 · Jantar\./);
+      const voltar = async () => {
+        await aviso19.getByRole('button', { name: 'Desfazer', exact: true }).click();
+        await expect(linha('Arroz')).toBeVisible();
+        await expect(aviso19).toHaveCount(0);
+      };
+
+      await levarAte(page, alca, jantar, async () => {
+        // O tracejado vai para a outra refeição (no celular o cartão inteiro, em duas colunas o item da lista).
+        const [e, d] = [(await caixaParada(page.locator('[data-espaco-do-arraste]')))!, (await caixaParada(jantar))!];
+        expect(e.y).toBeLessThanOrEqual(d.y + 3);
+        expect(e.y + e.height).toBeGreaterThanOrEqual(d.y + Math.min(d.height, 60) - 3);
+        await captura(page, `dieta-arrastando-${sufixo}`);
+      });
+      await expect(aviso19).toBeVisible();
+      await foi();
+      await captura(page, `dieta-movido-${sufixo}`);
+      await voltar();
+
+      await almoco.getByRole('button', { name: 'Mais ações de Arroz fictício' }).click();
+      await page.getByRole('button', { name: /^Mover para outra refeição…/ }).click();
+      await captura(page, `dieta-menu-${sufixo}`);
+      await page.getByRole('dialog').getByRole('button', { name: /^19:00 · Jantar/ }).click();
+      await foi();
+      await voltar();
+
+      const focoEm = empilhado ? jantar.getByRole('button', { name: /Jantar/ }).first() : jantar;
+      await peloTecladoAte(page, alca, 2, /^19:00 · Jantar\. Espaço leva para lá\.$/, focoEm, foi);
+
+      const salvo = await salvarModelo(page, pedidos) as ConteudoDieta;
+      expect(salvo.refeicoes[0].opcoes.map((o) => o.itens.map((i) => i.uid))).toEqual([['i2'], ['i3'], []]);
+      expect(salvo.refeicoes[1].opcoes[0].itens.map((i) => [i.uid, i.quantidade, i.kcal])).toEqual([['i4', 100, 100], ['i1', 100, 100]]);
+      // Na refeição que recebeu, o alimento não abre sozinho.
+      if (empilhado) await page.getByRole('button', { name: '19:00 · Jantar, fechado' }).click();
+      else await jantar.click();
+      await expect(page.locator('#refeicao-jantar').getByRole('button', { name: /^Arroz fictício,/ })).toBeVisible();
+      await expect(page.locator('#refeicao-jantar').getByTestId('alimento-aberto')).toHaveCount(0);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('lista comprida: arrastando para cima a página rola até as abas (1366 x 700)', async ({ page }) => {
+  const muitos = Array.from({ length: 14 }, (_, i) => exercicio(`e${i}`, { nome: `Exercício fictício ${i + 1}`, modalidade: 'LIVRE', series: [serie(`s${i}`)] }));
+  const { errosDaPagina } = await abrir(page, 'PLANO_TREINO', treino([{ ...SESSOES[0], exercicios: muitos }, ...SESSOES.slice(1)]), 1366);
+  await page.setViewportSize({ width: 1366, height: 700 });
+  const costas = faixa(page).getByRole('tab', { name: /Costas/ });
+  const alca = page.getByRole('button', { name: 'Reordenar, posição 14 de 14', exact: true });
+  await alca.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await page.waitForTimeout(300);
+  await expect(costas).not.toBeInViewport();
+  await levarAte(page, alca, costas, async () => {
+    await marca(page, costas);
+    await captura(page, 'treino-rolagem-1366');
+  });
+  await expect(avisoCom(page, /movido para .*Costas/)).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
+for (const largura of [390, 1366]) {
+  test(`modo Simples: a linha arrastada até a aba de outra sessão, com Desfazer (${largura}px)`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, 'PLANO_TREINO', treino(), largura);
+    await radioDoModo(page, 'Simples').click();
+    // O cardio com blocos é do Avançado: a troca pede confirmação.
+    await page.getByRole('button', { name: 'Mudar para o Simples', exact: true }).click();
+    const costas = faixa(page).getByRole('tab', { name: /Costas/ });
+    const alca = page.getByRole('button', { name: 'Reordenar, posição 1 de 3', exact: true }).first();
+    await levarAte(page, alca, costas, async () => {
+      await marca(page, costas);
+      await captura(page, `simples-arrastando-${largura}`);
+    });
+    const aviso19 = avisoCom(page, /“Supino fictício” movido para .*Costas/);
+    await expect(aviso19).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reordenar, posição 1 de 2', exact: true }).first()).toBeVisible();
+    await aviso19.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Reordenar, posição 1 de 3', exact: true }).first()).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
+}

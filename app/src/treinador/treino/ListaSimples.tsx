@@ -12,7 +12,7 @@ import type { PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FAIXA_LARGA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
-import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { AlcaDeArraste, type ForaDaLista, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Cartao } from '../../ui/Cartao';
 import { Folha } from '../../ui/Folha';
 import { ItemDeLista } from '../../ui/ItemDeLista';
@@ -110,6 +110,8 @@ export interface PropsDaListaSimples {
    * houver; sem ele o "Desfazer" do aviso solta a linha de volta.
    */
   aoMudarExercicios: (fn: (exercicios: ExercicioPlano[]) => ExercicioPlano[]) => (() => void) | void;
+  /** As abas das outras sessões, onde a linha arrastada também cai. */
+  paraOutraSessao?: ForaDaLista;
   aoEditarNoAvancado: (uid: string) => void;
   aoNovoExercicio: () => void;
   aoNovoCardio: () => void;
@@ -182,6 +184,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
       if (destino === null || destino === de) return null;
       return p.aoMudarExercicios((atuais) => moverNoSimples(atuais, de, para));
     },
+    fora: p.paraOutraSessao,
   });
 
   const acoesDoMenu = (e: ExercicioPlano, i: number): AcaoDoMenu[] => {

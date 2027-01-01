@@ -9,12 +9,14 @@ import { abrirRepositorio } from './abrirRepositorio';
 import { asyncStorage } from './armazenamento';
 import { apagarTodasAsMidiasLocais } from './arquivoDeMidia';
 import { esquecerFilaRetida, registrarFilaRetida } from './filasRetidas';
+import { apagarRascunhosDeTentativa } from './rascunhosDeTentativa';
 import type { RepositorioLocal } from './repositorioLocal';
 import { apagarVideosGuardados } from './videosGuardados';
 
 /**
  * Limpa do aparelho o que é do aluno quando a sessão acaba. Em `sair` e em `recusada` saem lembretes (de atualização e de
- * compromisso), as notificações do treino em andamento, fotos locais, cópias dos vídeos dos exercícios, configuração de fotos, plano, dieta, mobilidade e o
+ * compromisso), as notificações do treino em andamento, fotos locais, cópias dos vídeos dos exercícios, o rascunho do
+ * campeonato, configuração de fotos, plano, dieta, mobilidade e o
  * que já foi enviado; fica só o que falta enviar (registros, notas, placas, fotos e vídeo do treino), para o mesmo aluno
  * enviar ao entrar de novo (`DIAS_FILA_RETIDA`). Em `excluida` (conta excluída, acesso retirado ou "Sair e apagar deste
  * aparelho") não sobra nada, nem as preferências; se a mídia não sair, o resto sai mesmo assim e a função rejeita.
@@ -40,6 +42,7 @@ export async function limparDadosDoAluno(
     }
   }
   await apagarVideosGuardados(usuarioId).catch(() => undefined);
+  await apagarRascunhosDeTentativa(usuarioId);
   await esquecerConfiguracaoDeFotos(usuarioId);
   const alvo = repositorio ?? abrirRepositorio(usuarioId, novoUid);
   try {
@@ -78,4 +81,5 @@ async function apagarChavesSoltas(usuarioId: string): Promise<void> {
 export async function apagarArquivosDoAluno(usuarioId: string): Promise<void> {
   await apagarTodasAsMidiasLocais(usuarioId);
   await apagarTodasAsFotosLocais(usuarioId);
+  await apagarRascunhosDeTentativa(usuarioId);
 }

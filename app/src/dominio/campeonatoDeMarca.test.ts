@@ -1,7 +1,7 @@
 import type { Desafio, MarcaDoDesafio, TentativaDoCampeonato } from '../api/comunidadeTipos';
 import {
   avisoAoParticipar, errosDaTentativa, foiCorrigida, formatoDeVideoAceito, meuResultado, motivoSemEnvio, oQueVale, placarDaCategoria, prazoDoEnvio, semCarga,
-  textoDaMarca, textoDoMotivoDaRecusa,
+  textoDaMarca, textoDoMotivoDaRecusa, rascunhoJaEnviado, rascunhoVazio, retratoDoDesafio,
 } from './campeonatoDeMarca';
 
 const CARGA: MarcaDoDesafio = { exercicioId: 'e1', exercicioNome: 'Supino reto', criterio: 'CARGA', cargaDefinidaKg: null, tentativasMaximas: 3, placarEscondido: false, separaPorSexo: false };
@@ -79,4 +79,23 @@ test('o resultado só depois de fechado, pela categoria quando há', () => {
   expect(meuResultado(campeonato({ situacao: 'ENCERRADO', placar: [{ ...eu, categoria: 'FEMININO', posicaoCategoria: 2 }] })))
     .toBe('Você ficou em 2º lugar no feminino e em 4º no geral. A medalha está no seu perfil da Comunidade.');
   expect(meuResultado(campeonato({ situacao: 'ENCERRADO' }))).toContain('nenhuma tentativa sua foi validada');
+});
+
+test('o rascunho guardado já foi enviado quando a tentativa dele saiu de "enviando"', () => {
+  const d = campeonato({ minhasTentativas: [tentativa({ id: 'subindo', situacao: 'ENVIANDO' }), tentativa({ id: 'na-fila' })] });
+  expect(rascunhoJaEnviado('na-fila', d)).toBe(true);
+  expect(rascunhoJaEnviado('subindo', d)).toBe(false);
+  expect(rascunhoJaEnviado('outra', d)).toBe(false);
+});
+
+test('o retrato guardado no aparelho não leva nada dos colegas', () => {
+  const linha = { posicao: 1, nome: 'Colega', treinos: 0, voce: false };
+  const d = campeonato({ placar: [linha], revisao: 'anotação', minhasTentativas: [tentativa()] });
+  expect(retratoDoDesafio(d)).toEqual({ ...d, placar: [], paraConferir: [], revisao: null });
+});
+
+test('rascunho vazio não se guarda', () => {
+  expect(rascunhoVazio({ cargaKg: null, repeticoes: null, video: null })).toBe(true);
+  expect(rascunhoVazio({ cargaKg: 0, repeticoes: null, video: null })).toBe(false);
+  expect(rascunhoVazio({ cargaKg: null, repeticoes: 1, video: null })).toBe(false);
 });
