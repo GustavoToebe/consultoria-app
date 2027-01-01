@@ -682,11 +682,21 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void definirOAcessoComOutroEmailAvisaOEnderecoAntigo() throws Exception {
+        Conta c = conta();
+        String antigo = emailDeAcesso(c);
+        api.put("/alunos/" + c.aluno() + "/acesso", c.admin(), Map.of("email", ApiDeTeste.emailUnico("novo"), "senha", "provisoria-ficticia-1"), 200);
+        await().atMost(Duration.ofSeconds(15)).until(() -> EmailDeTeste.para(antigo).stream().anyMatch(m -> m.texto().contains("foi trocado pela sua equipe")));
+    }
+
+    @Test
     void quemSoTemFotosRecebeOLinkEEscolheOQueSai() throws Exception {
         Conta c = conta();
         String codigo = publicada(c);
         String publico = LISTA + "/" + codigo + "/resultados/" + comFotoNaPagina(c);
         String email = emailDeAcesso(c);
+        // O "sim" das fotos avisa o e-mail de acesso.
+        await().atMost(Duration.ofSeconds(15)).until(() -> EmailDeTeste.para(email).stream().anyMatch(m -> m.texto().contains("Suas fotos foram liberadas")));
         desativar(c);
         String link = aguardarLink(email, 1);
         assertThat(EmailDeTeste.para(email).getLast().texto()).contains("as fotos que você autorizou").doesNotContain("sua avaliação");
@@ -749,7 +759,8 @@ class PaginaDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         JsonNode recusa = api.put("/alunos/" + c.aluno() + "/acesso/email", c.admin(), Map.of("email", novo), 409);
         assertThat(recusa.get("codigo").asString()).isEqualTo("ACESSO_DESATIVADO");
         assertThat(emailDeAcesso(c)).isNotEqualTo(novo);
-        api.put("/alunos/" + semNada.aluno() + "/acesso/email", semNada.admin(), Map.of("email", ApiDeTeste.emailUnico("troca")), 200);
+        // Vale para qualquer aluno com o acesso desativado.
+        api.put("/alunos/" + semNada.aluno() + "/acesso/email", semNada.admin(), Map.of("email", ApiDeTeste.emailUnico("troca")), 409);
 
         // Nada novo, e o que já estava publicado continua para o público e para a equipe.
         assertThat(api.get(PAGINA + "/autorizados", c.admin(), 200)).isEmpty();

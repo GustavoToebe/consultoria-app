@@ -54,10 +54,12 @@ public class AvaliacaoDoAlunoService {
     private final AlunoRepository alunos;
     private final Auditoria auditoria;
     private final VitrinePublicaRepositorio links;
+    private final RetiradaPorLinkService retirada;
 
     public AvaliacaoDoAlunoService(AvaliacaoDaConsultoriaRepository avaliacoes, VitrineResultadoRepository resultados,
                                    VitrinePaginaRepository paginas, AlunoRepository alunos, Auditoria auditoria,
-                                   VitrinePublicaRepositorio links) {
+                                   VitrinePublicaRepositorio links, RetiradaPorLinkService retirada) {
+        this.retirada = retirada;
         this.links = links;
         this.avaliacoes = avaliacoes;
         this.resultados = resultados;
@@ -134,6 +136,9 @@ public class AvaliacaoDoAlunoService {
         if (estava != autorizar || tinhaRosto != comRosto) {
             aluno.definirFotosNaPagina(autorizar ? Instant.now() : null, comRosto);
             alunos.flush();
+            if (autorizar && (!estava || (comRosto && !tinhaRosto))) {
+                retirada.avisarAutorizacaoDasFotos(aluno);
+            }
             if (!autorizar) {
                 resultados.apagarDoAluno(aluno.getId());
             } else if (tinhaRosto && !comRosto) {

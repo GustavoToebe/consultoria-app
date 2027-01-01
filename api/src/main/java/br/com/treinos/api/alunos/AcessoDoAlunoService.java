@@ -85,7 +85,12 @@ public class AcessoDoAlunoService {
         if (aluno.getUsuarioId() == null) {
             criarUsuario(aluno, normalizado, hash);
         } else {
+            String anterior = Emails.normalizar(usuarioDe(aluno).getEmail());
             trocarAcesso(aluno.getUsuarioId(), normalizado, hash);
+            // O dono do endereço antigo precisa saber da troca.
+            if (!anterior.equals(normalizado)) {
+                aviso.aoAnteriorDepoisDoCommit(aluno.getConsultoriaId(), anterior, normalizado);
+            }
         }
         return alunoService.detalheDe(aluno);
     }
@@ -128,7 +133,8 @@ public class AcessoDoAlunoService {
             return new Troca(alunoService.detalheDe(aluno), null);
         }
         // O link de retirada vai ao e-mail de acesso: trocado sem o aluno poder entrar, ele perderia a avaliação e as fotos.
-        if (aluno.getAcessoDesativadoMotivo() == MotivoDoAcessoDesativado.MANUAL && retirada.temOQueRetirar(aluno)) {
+        // Com o acesso desativado, o e-mail não muda.
+        if (aluno.getAcessoDesativadoMotivo() == MotivoDoAcessoDesativado.MANUAL) {
             throw new ConflictException("Reative o acesso antes.", "ACESSO_DESATIVADO");
         }
         if (usuarios.existeEmailNaConsultoria(usuario.getConsultoriaId(), novo)) {

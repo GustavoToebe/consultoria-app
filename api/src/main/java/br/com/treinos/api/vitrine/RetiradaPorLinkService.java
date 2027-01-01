@@ -94,16 +94,32 @@ public class RetiradaPorLinkService {
                 }));
     }
 
+    /** O "sim" das fotos é confirmado no e-mail de acesso. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void avisarAutorizacaoDasFotos(Aluno aluno) {
+        EnviadorDeEmail envio = emails.getIfAvailable();
+        Usuario usuario = aluno.getUsuarioId() == null ? null : usuarios.findById(aluno.getUsuarioId()).orElse(null);
+        // Ligar e desligar as fotos várias vezes não enche a caixa do aluno.
+        if (envio == null || usuario == null || !limite.avisoDeFotosCabe(aluno.getId())) {
+            return;
+        }
+        String consultoria = consultorias.findById(TenantContext.get()).map(Consultoria::getNome).orElse("")
+                .replaceAll("[\\r\\n]+", " ").strip();
+        String texto = "Suas fotos foram liberadas para aparecer na página pública da consultoria " + consultoria
+                + ". Para retirar, entre no aplicativo e abra a Página da consultoria. Se não foi você, troque a sua senha e fale com a sua equipe.";
+        EnviadorDeEmail.Mensagem mensagem = new EnviadorDeEmail.Mensagem(usuario.getEmail(), "Fotos liberadas na página - " + consultoria,
+                texto, "<!doctype html><html><body style=\"font-family:sans-serif\"><p>" + escapar(texto) + "</p></body></html>");
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                emSegundoPlano(() -> envio.enviar(mensagem));
+            }
+        });
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void revogar(UUID alunoId) {
         links.revogarLink(TenantContext.get(), alunoId);
-    }
-
-    /** Há avaliação (publicada ou não) ou o "sim" das fotos. */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public boolean temOQueRetirar(Aluno aluno) {
-        OQueRetirar tem = oQueTem(aluno);
-        return tem.avaliacao() || tem.fotos();
     }
 
     /**

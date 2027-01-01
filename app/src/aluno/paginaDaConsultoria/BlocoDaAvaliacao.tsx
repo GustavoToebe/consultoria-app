@@ -85,6 +85,9 @@ export function BlocoDaAvaliacao({ dados, aoMudar }: { dados: AvaliacaoDoAluno; 
         </View>
         <Interruptor rotulo="Mostrar na página pública" valor={r.publicar} aoMudar={(publicar) => mudar({ publicar })}
           ajuda="A nota entra na média e o texto pode aparecer, se a consultoria o escolher." />
+        {r.publicar ? null : (
+          <Texto variante="pequeno">Mesmo fora da página, a consultoria pode ver a sua avaliação ao exportar os seus dados.</Texto>
+        )}
         {erros.publicar ? <MensagemErro texto={erros.publicar} /> : null}
         {r.publicar ? (
           <View style={estilos.campo}>

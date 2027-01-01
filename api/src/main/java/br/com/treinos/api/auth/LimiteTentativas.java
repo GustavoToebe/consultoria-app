@@ -10,6 +10,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.util.HexFormat;
+import java.util.UUID;
 
 /**
  * Limita as tentativas das rotas públicas que não são o login (o login é do módulo de autenticação da plataforma:
@@ -143,6 +144,11 @@ public class LimiteTentativas {
     public boolean retiradaPorEmailCabe(String emailNormalizado) {
         return contador.tentar(chave("retirada-email-dia", emailNormalizado), clock.millis(), 86_400_000L).tentativas()
                 <= RETIRADAS_POR_EMAIL_DIA;
+    }
+
+    /** Aviso de "fotos liberadas": 3 por aluno por dia; acima disso a escolha vale, só o e-mail não sai. */
+    public boolean avisoDeFotosCabe(UUID alunoId) {
+        return contador.tentar(chave("aviso-de-fotos-dia", alunoId.toString()), clock.millis(), 86_400_000L).tentativas() <= 3;
     }
 
     /** Pedido de código de login do aluno por e-mail: por IP, 429 com {@code Retry-After}. */
