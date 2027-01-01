@@ -8,7 +8,7 @@ publico: treinador
 area: Biblioteca
 para: [BIBLIOTECA_ALTERAR]
 status: publicado
-prs: []
+prs: [677]
 resumo: "Em Biblioteca › Alimentos, o botão Trazer pronto lê a sua planilha ou o texto copiado dela, mostra o que achou e só então grava."
 link: /treinador/biblioteca
 ---

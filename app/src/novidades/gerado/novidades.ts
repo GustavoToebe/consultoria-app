@@ -79,7 +79,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "O sino avisa atraso na atualização, contrato assinado e cobrança paga online. Em Aparência e preferências você liga e desliga os seus.",
     "corpo": "- Também dá para desligar a resposta de aluno às mensagens e o interessado novo.\n- Cada pessoa só vê o que o perfil dela permite.\n- Os avisos novos aparecem só no sino, sem notificação no celular.",
-    "prs": []
+    "prs": [
+      677
+    ]
   },
   {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
@@ -365,7 +367,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Biblioteca › Alimentos, o botão Trazer pronto lê a sua planilha ou o texto copiado dela, mostra o que achou e só então grava.",
     "corpo": "- Quem já está na biblioteca com o mesmo nome fica como está.\n- A TACO já está no app: não precisa trazer.",
-    "prs": []
+    "prs": [
+      677
+    ]
   },
   {
     "id": "nov-2027-01-trocar-plano-sem-encerrar",

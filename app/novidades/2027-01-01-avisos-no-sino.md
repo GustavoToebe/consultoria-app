@@ -8,7 +8,7 @@ publico: treinador
 area: Geral
 para: []
 status: publicado
-prs: []
+prs: [677]
 resumo: "O sino avisa atraso na atualização, contrato assinado e cobrança paga online. Em Aparência e preferências você liga e desliga os seus."
 link: /treinador/ajustes
 ---
