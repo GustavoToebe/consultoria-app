@@ -2183,7 +2183,10 @@ async function colunasDosAuloes(page: Page) {
 async function bordasDoConteudo(page: Page) {
   const titulo = (await caixaParada(page.getByRole('heading', { level: 1, name: 'Comunidade' })))!;
   const botao = (await caixaParada(sino(page)))!;
-  return { esquerda: titulo.x, direita: botao.x + botao.width };
+  // No celular a Comunidade abre a partir do Perfil: o cabeçalho começa no "Voltar", antes do título.
+  const voltar = page.getByRole('button', { name: 'Voltar', exact: true });
+  const esquerda = (await voltar.isVisible()) ? (await caixaParada(voltar))!.x : titulo.x;
+  return { esquerda, direita: botao.x + botao.width };
 }
 
 const semRolagemHorizontal = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
