@@ -320,6 +320,9 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         assertThat(antigo.at("/documento/estilo").asString()).isEqualTo("MINIMALISTA");
         assertThat(antigo.get("versao").asLong()).isZero();
 
+        api.put("/posts/estilo-padrao", admin, Map.of("estilo", "MANCHETE"), 204);
+        assertThat(api.get("/consultoria", admin, 200).at("/marca/estiloDosPosts").asString()).isEqualTo("MANCHETE");
+
         for (Map<String, String> ruim : List.of(Map.of("estilo", "TEXTO"), Map.of("estilo", "ROSA"), Map.<String, String>of())) {
             assertThat(api.put("/posts/estilo-padrao", admin, ruim, 422).get("codigo").asString()).isEqualTo("POST_INVALIDO");
         }
@@ -936,6 +939,20 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
 
         api.post("/posts/" + id + "/paginas/2/refazer", admin, Map.of("chave", UUID.randomUUID(), "versao",
                 pronto.get("versao").asLong()), 404);
+    }
+
+    @Test
+    void paginaDeFeedbacksNaoVaiParaAIa() throws Exception {
+        String id = criar(admin).get("id").asString();
+        Map<String, Object> feedbacks = new HashMap<>(pagina("Feedbacks", "LISO", null));
+        feedbacks.put("tipo", "FEEDBACKS");
+        feedbacks.put("itens", List.of("Texto fictício de um aluno."));
+        api.put("/posts/" + id, admin, corpo("#111318", "#C8102E", List.of(feedbacks), 0L), 200);
+
+        assertThat(api.post("/posts/" + id + "/paginas/0/refazer", admin, Map.of("chave", UUID.randomUUID(), "versao", 1), 422)
+                .get("codigo").asString()).isEqualTo("POST_PEDIDO_INVALIDO");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        assertThat(usados()).isZero();
     }
 
     @Test

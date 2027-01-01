@@ -27,7 +27,7 @@ public final class PostDtos {
     public record PostResumo(UUID id, String titulo, int paginas, DocumentoDoPost capa, Instant atualizadoEm, long versao) {
     }
 
-    /** "Usar este estilo em tudo": um dos cinco estilos (o "Post de texto" não). */
+    /** "Usar este estilo em tudo": um dos estilos (o "Post de texto" não). */
     public record EstiloPadraoRequest(String estilo) {
     }
 

@@ -12,7 +12,7 @@ import { areasDoMes, type FiltroDasNovidades } from './regras';
  * Coluna direita do arranjo `completo`, encostada na lateral: "Marcar todas como vistas" no topo (quem chama manda o botão,
  * ou nada sem o estado do servidor), "Neste mês" por tipo e "Por área" com as áreas do mês que têm novidade (maior contagem
  * primeiro). Tocar numa área liga o filtro de Área dela; tocar de novo desliga (`aria-pressed`, a mesma opção da coluna de
- * filtros). Mês sem novidade: o "Por área" some. Quem chama a deixa parada ao rolar (`style`).
+ * filtros). Com menos de 3 áreas no mês a coluna nem entra (`cabeAColunaDoResumo`). Quem chama a deixa parada ao rolar (`style`).
  */
 export function ColunaDoResumo({ lista, mes, filtro, aoMudar, marcarTodas, style }: {
   lista: readonly Novidade[];
