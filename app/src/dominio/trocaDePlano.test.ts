@@ -1,5 +1,5 @@
 import type { MudancaNaCobranca, TermosDaContratacao, TrocaDePlanoResponse } from '../api/financeiroTipos';
-import { EFEITOS_DA_TROCA, trocaParaTela } from './trocaDePlano';
+import { avisoDaPrimeiraDistante, EFEITOS_DA_TROCA, trocaParaTela } from './trocaDePlano';
 
 const termos = (t: Partial<TermosDaContratacao>): TermosDaContratacao => ({
   planoComercialId: 'p1', planoNome: 'Só treino', periodicidade: 'MENSAL', valorCentavos: 10_001, diaVencimento: 5,
@@ -41,6 +41,20 @@ describe('troca de plano: antes e depois', () => {
     expect([t.cobrancas[1].acao, t.cobrancas[1].depois]).toEqual(['Cancelada', '—']);
     expect([t.cobrancas[2].acao, t.cobrancas[2].antes, t.cobrancas[2].chave]).toEqual(['Nova', '—', 'nova-2027-05-01']);
     expect([t.cobrancas[3].acao, t.cobrancas[3].detalhe]).toEqual(['Não muda', 'Tem desconto.']);
+  });
+  it('avisa quando a primeira cobrança nova fica além de um período do plano novo', () => {
+    const nova = (competencia: string) => mudanca({ cobrancaId: null, acao: 'CRIADA', competencia, vencimentoDepois: competencia });
+    const mantida = mudanca({ acao: 'MANTIDA', motivo: 'CICLO_EM_CURSO', competencia: '2027-01-05' });
+    expect(avisoDaPrimeiraDistante(resposta([mantida, nova('2028-01-05'), nova('2028-02-05')]), '2027-01-10')).toEqual({
+      titulo: 'A primeira cobrança do plano novo será em 01/2028',
+      texto: 'Ela vence em 05/01/2028. Até lá, nenhuma cobrança do plano novo é criada.',
+    });
+    // Um período exato ainda é o caso comum; um dia além, não. O período é o do plano novo.
+    expect(avisoDaPrimeiraDistante(resposta([nova('2027-02-10')]), '2027-01-10')).toBeNull();
+    expect(avisoDaPrimeiraDistante(resposta([nova('2027-02-11')]), '2027-01-10')).not.toBeNull();
+    expect(avisoDaPrimeiraDistante({ ...resposta([nova('2027-04-10')]), depois: termos({ periodicidade: 'TRIMESTRAL' }) }, '2027-01-10')).toBeNull();
+    expect(avisoDaPrimeiraDistante(resposta([mantida]), '2027-01-10')).toBeNull();
+    expect(avisoDaPrimeiraDistante(resposta([]), '2027-01-10')).toBeNull();
   });
   it('as opções de efeito', () => {
     expect(EFEITOS_DA_TROCA.map((e) => e.valor)).toEqual(['PROXIMO_CICLO', 'IMEDIATO']);

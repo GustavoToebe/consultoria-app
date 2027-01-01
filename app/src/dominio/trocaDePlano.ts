@@ -6,6 +6,8 @@ import type { EfeitoDaTroca, MudancaNaCobranca, TermosDaContratacao, TrocaDePlan
 import { rotuloDaPeriodicidade } from './financeiro';
 import { centavosParaTela, dataParaTela } from './formatos';
 import { rotuloDoMesNumerico } from './mesDaCompetencia';
+import { MESES } from './planosComerciais';
+import { somarMeses } from './saidaDoPlano';
 
 export const EFEITOS_DA_TROCA: readonly { valor: EfeitoDaTroca; rotulo: string; ajuda: string }[] = [
   { valor: 'PROXIMO_CICLO', rotulo: 'No próximo ciclo', ajuda: 'A mensalidade do ciclo em curso fica como está.' },
@@ -55,5 +57,18 @@ export function trocaParaTela(r: TrocaDePlanoResponse): { termos: LinhaDosTermos
       depois: parcela(c.valorDepoisCentavos, c.vencimentoDepois),
       detalhe: c.motivo ? MOTIVOS[c.motivo] : c.pagamentoGeradoDeixaDeValer ? 'O link antigo sai do app; se for pago, pode ir para Para conferir.' : null,
     })),
+  };
+}
+
+/**
+ * A primeira cobrança do plano novo que fica além de um período dele (o ano cancelado à mão e a troca para o mensal; o trimestre
+ * ainda em curso): sem o aviso, a data passaria despercebida no meio da lista. Nula no caso comum.
+ */
+export function avisoDaPrimeiraDistante(r: TrocaDePlanoResponse, hoje: string): { titulo: string; texto: string } | null {
+  const primeira = r.cobrancas.find((c) => c.acao === 'CRIADA' || c.acao === 'REFEITA');
+  if (!primeira || primeira.competencia <= somarMeses(hoje, MESES[r.depois.periodicidade] ?? 1)) return null;
+  return {
+    titulo: `A primeira cobrança do plano novo será em ${rotuloDoMesNumerico(primeira.competencia)}`,
+    texto: `Ela vence em ${dataParaTela(primeira.vencimentoDepois)}. Até lá, nenhuma cobrança do plano novo é criada.`,
   };
 }

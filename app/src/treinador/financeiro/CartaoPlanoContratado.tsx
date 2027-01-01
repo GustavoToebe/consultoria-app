@@ -39,6 +39,7 @@ import { ContratoNoCartao } from './ContratoNoCartao';
 import { FolhaDeContratacao } from './FolhaDeContratacao';
 import { FolhaDeEncerrar } from './FolhaDeEncerrar';
 import { FolhaPagamentoDoSaldo } from './FolhaPagamentoDoSaldo';
+import { FolhaTrocarPlano } from './FolhaTrocarPlano';
 import { ListaOuTabela } from './ListaOuTabela';
 import { ModalDaCobranca } from './ModalDaCobranca';
 import { ResponsavelFinanceiro } from './ResponsavelFinanceiro';
@@ -60,8 +61,8 @@ function rotuloDaCobranca(c: CobrancaResponse): string {
  * dois). Ficha › Dados (23/11): o plano vigente com nome, situação e ações numa linha, o valor em destaque, a vigência
  * (barra decorativa com o texto equivalente; âmbar com 15 dias ou menos, vermelha vencida), os detalhes numa `ListaDeDados`, as
  * últimas 3 cobranças numa tabela compacta (as colunas das Cobranças do Financeiro) com "Ver todas no Financeiro" já
- * filtrado pelo aluno, e o responsável financeiro numa linha própria. Com `FINANCEIRO_ALTERAR`: contrata, altera, pausa,
- * retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
+ * filtrado pelo aluno, e o responsável financeiro numa linha própria. Com `FINANCEIRO_ALTERAR`: contrata, altera, troca de
+ * plano, pausa, retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
  * O valor da cobrança nunca é digitado aqui: sai do plano ou da contratação, no servidor.
  */
 export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, telefoneAluno, dataNascimento: _dataNascimento, alunoAcessoMotivo, aoAlterarAluno, aoGerarContrato, esticar }: {
@@ -94,6 +95,8 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   const [abrirAoCarregar, setAbrirAoCarregar] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState<'pausar' | 'encerrar' | null>(null);
   const [mudando, setMudando] = useState<string | null>(null);
+  // A contratação de quando abriu: se a recarga depois da troca falhar, a folha continua mostrando o resultado.
+  const [trocando, setTrocando] = useState<ContratacaoResponse | null>(null);
   const [pagandoSaldo, setPagandoSaldo] = useState(false);
 
   const lista = contratacoes.dados;
@@ -106,6 +109,8 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   const temCobranca = (cobrancas.dados?.length ?? 0) > 0;
   const idAberto = cobrancaAberta ?? (abrirAoCarregar && cobrancas.dados?.some((c) => c.id === abrirAoCarregar) ? abrirAoCarregar : null);
   const podeContratar = !!lista && !vigente && podeAlterar && ativo;
+  // Só onde a API aceita a troca (recorrente, ativa, sem contrato fechado, com as três permissões).
+  const podeTrocar = podeAlterar && pode('FINANCEIRO_LER') && pode('ALUNO_LER') && vigente?.situacao === 'ATIVA' && !vigente.contrato && vigente.periodicidade !== 'PARCELA_UNICA';
   const situacao = vigente ? seloDaContratacao(vigente.situacao) : null;
   // Contrato fechado (`docs/planos/contrato-fechado.md`): indicadores, barra, atraso e as cobranças do contrato no lugar do valor por período.
   const contrato = vigente?.contrato ?? null;
@@ -158,6 +163,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
               <View style={estilos.acoesDoPlano}>
                 {/* shortcut: "Alterar" (reajuste das abertas) fica escondido no contrato fechado (D11); trocar quando o contrato fechado tiver edição própria. */}
                 {contrato ? null : <Botao rotulo="Alterar" tipo="secundario" aoTocar={() => setFormulario('alterar')} />}
+                {podeTrocar ? <Botao rotulo="Trocar plano" tipo="secundario" aoTocar={() => setTrocando(vigente)} /> : null}
                 {/* shortcut: "Pausar"/"Retomar" ficam escondidos no contrato fechado (não há mensalidade a suspender e pausado trava o saldo e os lembretes); trocar se o contrato fechado ganhar pausa própria. */}
                 {!contrato && vigente.situacao === 'ATIVA' ? <Botao rotulo="Pausar" tipo="secundario" aoTocar={() => setConfirmando('pausar')} /> : null}
                 {!contrato && vigente.situacao === 'PAUSADA' ? <Botao rotulo="Retomar" tipo="secundario" carregando={mudando === 'retomar'} aoTocar={() => mudarSituacao('retomar', 'Contratação retomada.')} /> : null}
@@ -243,6 +249,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
       {pagandoSaldo && vigente && contrato ? (
         <FolhaPagamentoDoSaldo contratacao={vigente} contrato={contrato} aoFechar={() => setPagandoSaldo(false)} aoMudar={recarregar} aoAbrirCobranca={setAbrirAoCarregar} />
       ) : null}
+      {trocando ? <FolhaTrocarPlano contratacao={vigente ?? trocando} aoFechar={() => setTrocando(null)} aoMudar={recarregar} /> : null}
       {confirmando === 'encerrar' && vigente ? (
         <FolhaDeEncerrar contratacao={vigente} aoFechar={() => setConfirmando(null)} aoMudar={recarregar} />
       ) : null}
@@ -283,7 +290,7 @@ const estilos = StyleSheet.create({
   bloco: { gap: espaco(1.5) },
   cabecalhoDoPlano: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   nomeESelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1, minWidth: 0 },
-  acoesDoPlano: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  acoesDoPlano: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1, maxWidth: '100%' },
   encolher: { flexShrink: 1 },
   valor: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1) },
   vigencia: { gap: espaco(0.75) },

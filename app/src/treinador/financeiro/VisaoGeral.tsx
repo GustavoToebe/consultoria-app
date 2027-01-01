@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { painelFinanceiro, visaoGeralDoFinanceiro } from '../../api/rotas';
 import {
-  ATALHOS_DE_PERIODO, cartoesDoPainel, chaveDoPlano, DEFINICOES_DO_PAINEL, definicaoDoPainel, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS,
+  ATALHOS_DE_PERIODO, cartoesDoPainel, chaveDoPlano, DEFINICOES_DO_PAINEL, definicaoDoPainel, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS, resumoDoPorPlano,
   liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
@@ -127,6 +127,7 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
           ]} />
         )}
       </Cartao>
+      {/* A última linha, "Avulsas e acordos" (sem plano), fecha a soma com o cartão "Recebido": o total fica embaixo. */}
       <Cartao titulo="Por plano" style={estilos.esticar}>
         {dados.porPlano.length === 0 ? <Texto variante="suave">Nenhum pagamento recebido no período.</Texto> : (
           <Tabela rotulo="Recebido por plano" linhas={dados.porPlano} chave={chaveDoPlano} larguraMinima={300} colunas={[
@@ -135,6 +136,7 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
             { chave: 'valor', titulo: 'Valor', alinhar: 'direita', largura: 110, render: (p) => <Texto numerico>{centavosParaTela(p.valorCentavos)}</Texto> },
           ]} />
         )}
+        {dados.porPlano.length > 0 ? <Texto variante="suave" numerico>{resumoDoPorPlano(dados.porPlano, dados.cartoes.recebidoCentavos)}</Texto> : null}
       </Cartao>
     </LinhaDeBlocos>
   ) : null;

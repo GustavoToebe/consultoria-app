@@ -1,6 +1,6 @@
 # Financeiro de 21/12, primeira entrega: troca de plano e "Avulsas e acordos"
 
-Situação: Em andamento (API, tipos e regras prontos; faltam as telas) · Onde: branch financeiro-24-1 · Atualizado: 01/01/2027
+Situação: Em andamento (API, regras e telas prontas; falta a revisão das telas e o lote) · Onde: branch financeiro-24-1 · Atualizado: 01/01/2027
 
 ## Objetivo
 Trazer para a main o que o ramo local `financeiro-21-12` tinha e ainda faltava: trocar o plano comercial sem encerrar a
@@ -29,7 +29,7 @@ geração mensal (buraco ou período em dobro ao mudar a periodicidade), a vigê
 - [x] 1. API: linha "Avulsas e acordos" no painel — commit/run: sem commit
 - [x] 2. API: troca de plano e prévia — commit/run: sem commit
 - [x] 3. App: tipos, rotas e `dominio/trocaDePlano.ts` — commit/run: sem commit
-- [ ] 4. Telas: trocar plano (antes e depois, confirmar) e total sob "Por plano" — commit/run: —
+- [x] 4. Telas: trocar plano (antes e depois, confirmar) e total sob "Por plano" — commit/run: sem commit (e2e `financeiro-trocar-plano.spec.ts`)
 
 ## Fora do escopo
 - Fases F4 a F10 de [financeiro-em-fases.md](financeiro-em-fases.md) e do plano do ramo.
