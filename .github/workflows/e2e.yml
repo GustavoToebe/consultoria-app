@@ -3,7 +3,7 @@ name: Testes de tela (e2e)
 # Os testes de tela rodam aqui, e não no PC: o repositório é público, então o Actions não cobra minutos (15/12/2026).
 # Em pull request para a main que mexe em app/ (30/12):
 #   - em RASCUNHO, só os specs que a mudança alcança (scripts/testes-afetados.mjs; na dúvida, a suíte inteira). O check é `afetados`;
-#   - fora de rascunho (o `ready_for_review` dispara no mesmo commit), a suíte inteira, uma por vez no repositório.
+#   - fora de rascunho (o `ready_for_review` dispara no mesmo commit), a suíte inteira, uma por vez no repositório (variável E2E_SUITES).
 # Só o check `suite-inteira` verde vale para mesclar. Em rascunho ele nem existe: verde de rascunho não serve no lugar dele.
 # Não há proteção de branch, então quem sobe confere o resultado antes (ci-mesclar.sh).
 # Também por disparo manual, da branch que se quer testar:
@@ -54,6 +54,7 @@ jobs:
       total: ${{ steps.escolha.outputs.total }}
       partes: ${{ steps.escolha.outputs.partes }}
       specs: ${{ steps.escolha.outputs.specs }}
+      fila: ${{ steps.escolha.outputs.fila }}
       arvore: ${{ steps.arvore.outputs.arvore }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -62,7 +63,7 @@ jobs:
       - name: Árvore testada
         id: arvore
         run: echo "arvore=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: app/.nvmrc
       - name: Escolher o que rodar
@@ -71,7 +72,15 @@ jobs:
           RASCUNHO: ${{ github.event.pull_request.draft }}
           SPECS: ${{ inputs.specs }}
           FILTRO: ${{ inputs.grep }}
+          E2E_PARTES: ${{ vars.E2E_PARTES || '32' }} # o testes-afetados.mjs também lê
+          E2E_SUITES: ${{ vars.E2E_SUITES || '1' }} # suítes inteiras ao mesmo tempo
         run: |
+          [[ "$E2E_PARTES" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$E2E_PARTES" -le 256 ] || { echo "::error::E2E_PARTES deve ser um inteiro de 1 a 256: '$E2E_PARTES'"; exit 1; }
+          [[ "$E2E_SUITES" =~ ^[1-9]$ ]] || { echo "::error::E2E_SUITES deve ser um inteiro de 1 a 9: '$E2E_SUITES'"; exit 1; }
+          # Fila da suíte inteira. A 0 mantém o nome antigo, para as branches com o workflow anterior esperarem na mesma.
+          # shortcut: rodízio pelo número da execução; duas podem cair na mesma fila com outra livre. Trocar se a espera pesar.
+          fila=$((GITHUB_RUN_NUMBER % E2E_SUITES))
+          [ "$fila" = 0 ] && echo "fila=e2e-suite-inteira" >> "$GITHUB_OUTPUT" || echo "fila=e2e-suite-inteira-$fila" >> "$GITHUB_OUTPUT"
           if [ "$RASCUNHO" = true ]; then
             if node scripts/testes-afetados.mjs --test-proprio >&2 &&
               saida="$(node scripts/testes-afetados.mjs --e2e HEAD 'HEAD^1')" && grep -q '^modo=' <<< "$saida"; then
@@ -83,8 +92,8 @@ jobs:
           specs="${SPECS//$'\n'/ }"
           read -ra lista <<< "$specs"
           modo=completa
-          total=32 # o mesmo de PARTES_DA_SUITE (scripts/testes-afetados.mjs) e do --conferir (e2e-suite.yml)
-          if [ -n "$specs$FILTRO" ]; then modo=manual; total=16; fi # à mão roda fora da fila: meia matriz
+          total=$E2E_PARTES
+          if [ -n "$specs$FILTRO" ]; then modo=manual; total=$(((E2E_PARTES + 1) / 2)); fi # à mão roda fora da fila: meia matriz
           if [ "${#lista[@]}" -gt 0 ] && [ "${#lista[@]}" -lt 8 ]; then total=${#lista[@]}; fi
           {
             echo "modo=$modo"
@@ -96,9 +105,9 @@ jobs:
   suite:
     needs: escolher
     if: needs.escolher.outputs.partes != '[]'
-    # Uma suíte inteira por vez: as outras esperam na fila (`queue: max`; sem ele a pendente é cancelada pela seguinte).
+    # Uma suíte inteira por fila (E2E_SUITES, vazia = 1): as outras esperam (`queue: max`; sem ele a pendente é cancelada pela seguinte).
     concurrency:
-      group: ${{ needs.escolher.outputs.modo == 'completa' && 'e2e-suite-inteira' || format('e2e-parcial-{0}', github.run_id) }}
+      group: ${{ needs.escolher.outputs.modo == 'completa' && needs.escolher.outputs.fila || format('e2e-parcial-{0}', github.run_id) }}
       queue: max
     uses: ./.github/workflows/e2e-suite.yml
     with:

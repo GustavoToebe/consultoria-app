@@ -64,7 +64,7 @@ function focarAcoes(id: string) {
  * mudança espera a resposta, com a `versao` lida da lista (409 recarrega).
  */
 export function CartaoTagsDosAlunos() {
-  const { pode } = useSessao();
+  const { pode, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   const { cores, modo, preferencias } = useTema();
   const { height: janela } = useWindowDimensions();
@@ -219,7 +219,7 @@ export function CartaoTagsDosAlunos() {
   const linhas: ReactNode = tags.length ? (
     <View role="list" style={estilos.linhas}>
       {tags.map((t) => (
-        <LinhaDaTag key={t.id} tag={t} editando={editada?.id === t.id} ocupado={ocupado}
+        <LinhaDaTag key={t.id} tag={t} editando={editada?.id === t.id} ocupado={ocupado} soProprios={soAlunosProprios}
           aoEditar={podeGerir ? () => editar(t.id) : undefined}
           aoAbrirAcoes={podeGerir ? () => { setAlerta(null); setMenuId(t.id); } : undefined} />
       ))}
@@ -277,13 +277,13 @@ export function CartaoTagsDosAlunos() {
       {menu ? (
         <FolhaDeAcoes titulo={`Tag “${menu.nome}”`} aoFechar={() => setMenuId(null)} acoes={[
           { rotulo: 'Editar', Icone: Pencil, detalhe: 'Abre a tag no painel para mudar o nome e a cor.', aoTocar: () => editar(menu.id) },
-          { rotulo: 'Excluir', Icone: Trash2, perigo: true, detalhe: menu.totalAlunos > 0 ? `Sai de ${textoDosAlunosDaTag(menu.totalAlunos)}.` : 'Nenhum aluno tem esta tag.', aoTocar: () => setExcluirId(menu.id) },
+          { rotulo: 'Excluir', Icone: Trash2, perigo: true, detalhe: soAlunosProprios ? undefined : menu.totalAlunos > 0 ? `Sai de ${textoDosAlunosDaTag(menu.totalAlunos)}.` : 'Nenhum aluno tem esta tag.', aoTocar: () => setExcluirId(menu.id) },
         ]} />
       ) : null}
       <PainelConfirmacao
         visivel={!!excluir}
         titulo={excluir ? `Excluir a tag “${excluir.nome}”?` : 'Excluir a tag?'}
-        mensagem={excluir ? textoDeExcluirTag(excluir.totalAlunos) : undefined}
+        mensagem={excluir ? textoDeExcluirTag(soAlunosProprios ? null : excluir.totalAlunos) : undefined}
         rotuloConfirmar="Excluir tag"
         perigo
         carregando={envio?.tipo === 'excluir'}

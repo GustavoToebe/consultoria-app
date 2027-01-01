@@ -354,7 +354,8 @@ test.describe('perfil com a trava "Só os próprios alunos": o que a API fecha s
     const { errosDaPagina } = await abrir(page, PERMISSOES, {
       'GET /usuarios': { corpo: [] },
       // Só um perfil sem a trava: nada que ele possa atribuir (o caso positivo está no jest de `perfilEquipe`).
-      'GET /perfis': { corpo: [ESTAGIO] },
+      // Com a trava o servidor não conta quem usa cada perfil (`usuarios` nulo).
+      'GET /perfis': { corpo: [{ ...ESTAGIO, usuarios: null }] },
       'GET /permissoes/catalogo': { corpo: CATALOGO_DE_EXEMPLO },
     }, TRAVADO);
     await page.goto('/treinador/equipe?aba=membros');
@@ -372,6 +373,7 @@ test.describe('perfil com a trava "Só os próprios alunos": o que a API fecha s
     await expect(page.getByRole('button', { name: 'Excluir Estagiário' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Duplicar Estagiário' })).toHaveCount(0);
     await expect(page.getByText('Não tem a opção “Só os próprios alunos”', { exact: false })).toBeVisible();
+    await expect(page.getByText(/^(\d+|null)? ?usuários?$/)).toHaveCount(0);
 
     for (const caminho of ['/treinador/numeros', '/treinador/auditoria', '/treinador/importacao']) {
       await page.goto(caminho);
@@ -396,8 +398,23 @@ test.describe('perfil com a trava "Só os próprios alunos": o que a API fecha s
     expect(acoes.filter((a) => a.startsWith('Exportar'))).toEqual([]);
     await expect(page.getByText(/Pagamentos para conferir/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Exportar CSV' })).toHaveCount(0);
-    const fechadas = ['/financeiro/conferencias', '/financeiro/exportacao', '/financeiro/numeros', '/financeiro/alunos-em-atraso'];
+    // Movimentações (o caixa da consultoria) fica fechada: o endereço da aba cai na Visão geral.
+    await page.goto('/treinador/financeiro?aba=lancamentos');
+    await expect(page.getByRole('tab', { name: 'Visão geral' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Movimentações' })).toHaveCount(0);
+    const fechadas = ['/financeiro/conferencias', '/financeiro/exportacao', '/financeiro/numeros', '/financeiro/alunos-em-atraso', '/financeiro/lancamentos'];
     expect(pedidos.filter((p) => fechadas.some((r) => p.caminho === r || p.caminho.startsWith(`${r}/`))).map((p) => p.caminho)).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test('Interessados: sem a visão de Indicadores (soma a consultoria inteira), nem pelo endereço', async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrir(page, [...PERMISSOES, 'INSCRICAO_LER'], {
+      'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    }, TRAVADO);
+    await page.goto('/treinador/interessados?visao=indicadores');
+    await expect(page.getByRole('tab', { name: 'Lista' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Indicadores' })).toHaveCount(0);
+    expect(pedidos.filter((p) => p.caminho === '/inscricoes/indicadores')).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 });

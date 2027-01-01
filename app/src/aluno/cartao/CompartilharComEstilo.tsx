@@ -6,12 +6,13 @@ import {
   fundoNaTela, fundosDisponiveis, nomeDoArquivoDoCartao, NOTA_DO_TRANSPARENTE, PRIVACIDADE_DO_CARTAO, type FundoDoCartao, type Proporcao,
 } from '../../dominio/cartaoDoTreino';
 import type { ConquistasDoTreino } from '../../dominio/conquistasDoCartao';
-import { conteudoDoCartao } from '../../dominio/conteudoDoCartao';
+import { conteudoDoCartao, type ConteudoDoCartao } from '../../dominio/conteudoDoCartao';
 import {
   ESTILOS_DO_CARTAO, guardarEstiloDoCartao, INICIO_DOS_TEXTOS_NA_FOTO, JANELA_DA_FOTO, lerEstiloDoCartao, type EstiloDoCartao,
 } from '../../dominio/estilosDoCartao';
 import { guardarLayoutDoCartao, layoutsDoTreino, lerLayoutDoCartao, motivoSemLayout, type LayoutDoCartao } from '../../dominio/layoutsDoCartao';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { arteDoElo } from '../../ui/artesDoElo';
 import { Botao } from '../../ui/Botao';
 import { Alerta } from '../../ui/Estados';
 import { InterruptorComMotivo } from '../../ui/InterruptorComMotivo';
@@ -21,7 +22,7 @@ import { CartaoDoTreino, ID_DO_CARTAO, inicioDosTextosNaFoto, type DadosDoCartao
 import { CompartilharCartao, type AcaoExtra } from './CompartilharCartao';
 import { EscolhaDeLayout } from './EscolhaDeLayout';
 import { CartaoEstilizado, pedidoDoEstilo } from './estilos/CartaoEstilizado';
-import { carregarEstilo } from './estilos/carregarEstilo';
+import { carregarArteDoElo, carregarEstilo } from './estilos/carregarEstilo';
 import { FaixaDeEstilos } from './FaixaDeEstilos';
 import type { useFotoNoCartao } from './useFotoNoCartao';
 
@@ -68,9 +69,16 @@ export function CompartilharComEstilo({ svg, dados, data, treino, conquistas, fo
   const fundo = fundoNaTela(fundoEscolhido, fundos);
   const comFoto = fundo === 'foto';
   const pronto = conquistas.estado === 'pronto' ? conquistas : null;
-  const conteudo = conteudoDoCartao({
+  const semArte = conteudoDoCartao({
     nomeDaConsultoria: dados.nomeDaConsultoria, via: dados.via, data, treino: treino === null ? null : { ...dados, nome: treino }, emblemas: pronto?.emblemas ?? [], elo: pronto?.elo ?? null,
   }, layout, mostrarEmblema);
+  // O elo no estilo do aluno é uma imagem à parte. Se ela não abrir, o elo sai no Lapidado, com o aviso.
+  const eloNoMeio = semArte.meio?.tipo === 'elo' ? semArte.meio : null;
+  const arteDoMeio = eloNoMeio && arteDoElo(eloNoMeio.estilo, eloNoMeio.patente);
+  const elo = useCarregar(arteDoMeio?.nome ?? null, () => carregarArteDoElo(arteDoMeio!));
+  const imagemDoElo = elo.dadosDeOutraChave ? undefined : elo.dados;
+  const conteudo: ConteudoDoCartao = !eloNoMeio || !arteDoMeio ? semArte
+    : { ...semArte, meio: elo.erro ? { tipo: 'elo', patente: eloNoMeio.patente } : { ...eloNoMeio, imagem: imagemDoElo ?? null } };
 
   const imagem = pedido === 'padrao' ? null : { estilo: pedido, conteudo, proporcao, comFoto };
   const aCarregar = imagem ? pedidoDoEstilo(imagem) : null;
@@ -107,8 +115,14 @@ export function CompartilharComEstilo({ svg, dados, data, treino, conquistas, fo
               <Botao rotulo="Tentar de novo" tipo="secundario" aoTocar={arte.recarregar} />
             </Alerta>
           ) : null}
+          {arteDoMeio && elo.erro ? (
+            <Alerta tom="atencao" texto="O desenho do seu elo não abriu. Confira a internet; por enquanto, ele sai no Lapidado.">
+              <Botao rotulo="Tentar de novo" rotuloAcessivel="Tentar de novo abrir o desenho do elo" tipo="secundario" aoTocar={elo.recarregar} />
+            </Alerta>
+          ) : null}
         </>
       )}
+      carregando={!!arteDoMeio && !elo.erro && !imagemDoElo}
       comArte={quadroDaFoto ? { carregando: !carregado, quadroDaFoto } : null}
       layouts={(
         <>

@@ -33,6 +33,8 @@ describe('elo', () => {
   it('o de agora e o XP somado do dia', () => {
     expect(elo(extrato([[HOJE, 40], [HOJE, 15], ['2026-12-29', 40]], true))).toMatchObject({ patente: RESUMO.patente, xp: '+55 XP hoje' });
   });
+  it('vai no estilo que o aluno escolheu', () =>
+    expect(eloDoCartao({ resumo: { ...RESUMO, estiloDoElo: 'CINTURAO' }, extrato: extrato([]), data: HOJE, hoje: HOJE })).toMatchObject({ estilo: 'CINTURAO' }));
   it('dia que não coube na página do extrato, ou sem XP: sem número, nunca meia soma nem "+0"', () => {
     expect(elo(extrato([[HOJE, 40]], true))!.xp).toBeNull();
     expect(elo(extrato([['2026-12-29', 40]]))!.xp).toBeNull();

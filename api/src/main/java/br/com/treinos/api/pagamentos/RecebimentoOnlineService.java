@@ -2,6 +2,7 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.pagamentos.PagamentosDtos.RecebimentoOnlineRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.RecebimentoOnlineResponse;
@@ -152,7 +153,7 @@ public class RecebimentoOnlineService {
                 credencial.map(c -> c.getSegredoCifrado() != null).orElse(false),
                 credencial.map(CredencialPagamento::getVersao).orElse(null),
                 credencial.map(c -> c.getJurosDoParcelamento().name()).orElse(null),
-                preAceite.contarPagaveis(PROVEDOR, Instant.now()));
+                AlunosDoEscopo.ativo() ? null : preAceite.contarPagaveis(PROVEDOR, Instant.now()));
     }
 
     /** Tira espaços e o cifrão do começo, e minúscula; o que sobrar precisa ser uma InfiniteTag. */

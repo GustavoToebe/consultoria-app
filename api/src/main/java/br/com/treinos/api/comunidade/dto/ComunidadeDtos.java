@@ -120,7 +120,7 @@ public final class ComunidadeDtos {
      * depois de 18 anos atrás (sem nome nem idade; quem não tem data de nascimento não conta). Nunca lista de membros.
      * {@code publicacoes} é quantos posts o grupo tem (inclusive ocultos), todos apagados junto se o grupo for excluído.
      */
-    public record PodResumo(UUID id, String nome, long membros, boolean temMenor, long publicacoes, Instant criadoEm) {}
+    public record PodResumo(UUID id, String nome, Long membros, boolean temMenor, long publicacoes, Instant criadoEm) {}
 
     /** Corpo do {@code POST}/{@code PUT /comunidade/pods}; 2 a 40 caracteres depois do strip (o serviço confere). */
     public record PodRequest(@NotNull @Size(max = 200) String nome) {}
@@ -295,12 +295,13 @@ public final class ComunidadeDtos {
             List<MedalhaResponse> medalhas,
             Integer semanasSeguidas,
             br.com.treinos.api.gamificacao.GamificacaoDtos.RankingNoPerfil ranking,
-            List<RecordeDoColega> maisFortes) {
+            List<RecordeDoColega> maisFortes,
+            br.com.treinos.api.gamificacao.regras.EstiloDoElo estiloDoElo) {
 
         /** A resposta de quem não pode ver mais que o nome e o apelido. */
         public static PerfilResponse soONome(UUID autorId, String nome, String apelido) {
             return new PerfilResponse(autorId, nome, apelido, false, true, null, null, null, null, null, null, null, null, null, null,
-                    null, null, null, null, null, null);
+                    null, null, null, null, null, null, null);
         }
     }
 
@@ -348,7 +349,8 @@ public final class ComunidadeDtos {
      * Item da lista de colegas visíveis (decisão 12). {@code autorId} é o id de usuário que o mural expõe; {@code nome} já montado
      * pela escolha do colega ({@code exibicaoDoNome}) e {@code apelido} sempre nulo.
      */
-    public record ColegaDaLista(UUID autorId, String nome, String apelido, PatenteDto patente, boolean temFoto) {}
+    public record ColegaDaLista(UUID autorId, String nome, String apelido, PatenteDto patente, boolean temFoto,
+                                br.com.treinos.api.gamificacao.regras.EstiloDoElo estiloDoElo) {}
 
     public record PaginaDeColegas(List<ColegaDaLista> itens, long total) {}
 

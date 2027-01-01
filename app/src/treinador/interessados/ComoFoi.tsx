@@ -81,7 +81,9 @@ export function ComoFoi({ pedido, dados, responsaveis, executar, ocupado, aoAbri
   const marcar = (corpo: CorpoDoRetorno) => executar('contato', () => (vencido
     ? alterarRetorno(vencido.id, { ...corpo, versao: vencido.versao })
     : marcarRetorno(dados.id, corpo)), `Retorno marcado para ${dataParaTela(corpo.data)}.`, aoFechar);
-  const anterior = vencido ?? { descricao: RETOMAR, responsavelId: dados.responsavelId };
+  // O novo vai sem responsável (a API põe quem marcou); o antigo sem um continua com quem responde pelo interessado.
+  const anterior = vencido ? { ...vencido, responsavelId: vencido.responsavelId ?? dados.responsavelId }
+    : { descricao: RETOMAR, responsavelId: null };
   const proximo = (dias: number) => proximoRetorno(anterior, hoje, dias, responsaveis);
 
   return (

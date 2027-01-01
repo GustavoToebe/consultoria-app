@@ -52,7 +52,7 @@ import { conclusaoDe, fundirConclusoes, totalDeConcluidos, type ConclusaoDoTrein
 import { periodoDasConclusoes } from '../dominio/mapaDeTreinos';
 import { periodoDaSemana } from '../dominio/progressoSemana';
 import { fundirMarcas, type MarcaDeMobilidade } from '../dominio/mobilidadeFeita';
-import { pacoteParaGuardar } from '../dominio/pacoteNoTreino';
+import { pacoteParaGuardar, podeGravarNoTreino } from '../dominio/pacoteNoTreino';
 import { novoUid } from '../dominio/uid';
 import { useSessao } from '../sessao/SessaoProvider';
 import { abrirRepositorio } from './abrirRepositorio';
@@ -148,6 +148,7 @@ export type ResultadoDaConclusao =
   | { ok: false; problemas: ProblemasDaConclusao };
 
 const RETORNO_DESLIGADO = 'Não foi possível concluir o treino agora.';
+const SO_TERMINAR = 'Há um plano novo. Nesta versão dá para terminar só o treino que já estava começado.';
 const NOTA_DESLIGADA = 'Não foi possível salvar a nota agora.';
 const MIDIA_DESLIGADA = 'Não foi possível adicionar o arquivo agora.';
 
@@ -279,6 +280,7 @@ interface ValorAluno {
    * marcada é o plano B) e devolve o instante que vale. Só com "Concluir treino" ligado; desligado ou com falha, `null`.
    */
   iniciarTreino: (treino: ChaveDoTreino) => Promise<string | null>;
+  recusaDeComecar: (sessaoUid: string, data: string) => string | null;
   /**
    * "Descartar treino": desmarca as séries do dia dessa sessão (voltam ao servidor como não feitas, o "apagar" que funciona
    * offline), apaga o início, o texto das notas e a mídia pendente. Treino concluído não descarta (`ok: false`: reabra antes).
@@ -667,7 +669,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   // Mobilidade vigente: 404 = o aluno não tem (some do aparelho); sem conexão ou erro = segue com a última salva.
   const baixarMobilidade = useCallback(async () => {
     try {
-      // A pasta vai junto da versão no aparelho: a trava da pasta concluída vale sem internet (`travadoPelaConclusao`).
+      // A pasta vai junto da versão no aparelho: a tela não oferece o plano anterior nem sem internet (`travadoPelaConclusao`).
       const { mobilidade: versao, pastaConcluidaEm, pastaAtual } = await meu(() => mobilidadeAluno());
       const nova: MobilidadeDoAluno = { ...versao, pastaConcluidaEm, pastaAtual };
       await repositorio.salvarMobilidade(nova);
@@ -829,6 +831,29 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     }
   }, [repositorio, meu]);
 
+  // A versão nova que ficou esperando o treino acabar entra do próprio aparelho: sem resposta da API, ou quando o aluno
+  // tenta começar outro treino (aí o já concluído não segura mais).
+  const trocarVersaoRetida = useCallback(async (semFolga = false) => {
+    const salvo = (await repositorio.lerPacote())?.pacote;
+    if (!salvo?.retencao) return;
+    const { retencao, ...resto } = salvo;
+    const [registros, inicios, conclusoes, cardio] = await Promise.all([
+      repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(), repositorio.lerCardioEmAndamento(),
+    ]);
+    const novo = pacoteParaGuardar({ salvo, novo: { ...resto, treino: retencao.treino }, andamento: { registros, inicios, conclusoes, cardio, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date(), semFolga });
+    if (novo.retencao) return;
+    await repositorio.salvarPacote(novo);
+    setPacote(await repositorio.lerPacote());
+  }, [repositorio]);
+
+  /** "Começar treino": com a versão nova já no aparelho, a antiga só termina o começado. `null` = pode começar. */
+  const recusaDeComecar = useCallback((sessaoUid: string, data: string): string | null => {
+    const p = pacote?.pacote;
+    if (podeGravarNoTreino(p, { planoVersaoId: p?.treino?.versaoId, sessaoUid, data })) return null;
+    void trocarVersaoRetida(true).catch(() => undefined);
+    return SO_TERMINAR;
+  }, [pacote, trocarVersaoRetida]);
+
   const ultimoDownload = useRef(0);
   const baixarPacote = useCallback(async () => {
     ultimoDownload.current = Date.now();
@@ -840,10 +865,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     try {
       const recebido = await meu(() => painelAluno());
       // No meio do treino a versão em uso fica: trocar agora some com as séries já marcadas (`dominio/pacoteNoTreino`).
-      const [salvo, registros, inicios, conclusoes] = await Promise.all([
-        repositorio.lerPacote(), repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(),
+      const [salvo, registros, inicios, conclusoes, cardio] = await Promise.all([
+        repositorio.lerPacote(), repositorio.listar(), repositorio.lerIniciosDoTreino(), repositorio.listarSessoesConcluidas(), repositorio.lerCardioEmAndamento(),
       ]);
-      const novo = pacoteParaGuardar({ salvo: salvo?.pacote ?? null, novo: recebido, andamento: { registros, inicios, conclusoes, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date() });
+      const novo = pacoteParaGuardar({ salvo: salvo?.pacote ?? null, novo: recebido, andamento: { registros, inicios, conclusoes, cardio, rascunhos: rascunhosRef.current }, hoje: hojeIso(), agora: new Date() });
       await repositorio.salvarPacote(novo);
       if(novo.atualizacao)await atualizarAtualizacao(novo.atualizacao);
       // Pacote num formato que este app não lê não entra: aqui volta o anterior, e a marca diz para atualizar o app.
@@ -868,13 +893,14 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // Sem conexão: segue com o pacote salvo. Sem pacote salvo, a tela explica.
       if (!(erro instanceof ErroApi && erro.semConexao)) setErroPacote(erro);
       else setErroPacote((atual: unknown) => atual ?? erro);
+      await trocarVersaoRetida().catch(() => undefined);
       await carregarSemanaDoServidor(hojeIso(), true);
     }
     await conclusoes;
     await ultimas;
     await doServidor;
     await dosAparelhos;
-  }, [baixarAparelhos, repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarMarcacoes, baixarCardios, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil, meu]);
+  }, [baixarAparelhos, repositorio, atualizarMarca, atualizarAtualizacao, baixarMobilidade, baixarDemonstracoes, baixarMarcasDeMobilidade, baixarAgua, baixarMarcacoes, baixarCardios, baixarSessoesConcluidas, baixarUltimasNotas, baixarPlacas, carregarSemanaDoServidor, recarregarPerfil, trocarVersaoRetida, meu]);
 
   const sincronizar = useCallback(async () => {
     if (espera.current) {
@@ -966,7 +992,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // Celular: os arquivos de foto e vídeo da fila vencida saem com ela.
       if (situacao === 'vencida' && Platform.OS !== 'web') await apagarTodasAsMidiasLocais(usuarioId);
       return repositorio.retomarFilaRetida();
-    }).catch(() => undefined).then(() => descartarConclusoesForaDaJanela()).then(() => Promise.all([repositorio.lerPacote(), repositorio.listar(), repositorio.lerCargasDeTrabalho(),repositorio.lerAtualizacao(),repositorio.lerMobilidade(),repositorio.listarMobilidade(),repositorio.lerDemonstracoes(),repositorio.listarSessoesConcluidas(),repositorio.lerIniciosDoTreino(),repositorio.listarAgua(),repositorio.listarMarcacoesDaDieta(),repositorio.lerPreferenciaDeMarcacao()])).then(
+    }).catch(() => undefined)
+      .then(() => descartarConclusoesForaDaJanela())
+      // O que ficou como falha por pasta concluída volta para a fila sozinho, só aqui na abertura (D6 revista em 29/12).
+      // Depois do descarte, e sem a conclusão fora da janela: nada volta para ser apagado sem aviso.
+      .then(() => repositorio.reenviarRecusadosDaPastaConcluida(inicioDaJanelaDeConclusao(hojeDoCiclo()))).catch(() => undefined)
+      .then(() => Promise.all([repositorio.lerPacote(), repositorio.listar(), repositorio.lerCargasDeTrabalho(),repositorio.lerAtualizacao(),repositorio.lerMobilidade(),repositorio.listarMobilidade(),repositorio.lerDemonstracoes(),repositorio.listarSessoesConcluidas(),repositorio.lerIniciosDoTreino(),repositorio.listarAgua(),repositorio.listarMarcacoesDaDieta(),repositorio.lerPreferenciaDeMarcacao()])).then(
       async (lidos) => [...lidos, await repositorio.lerPacoteRecusado()] as const,
     ).then(
       ([p, r, c, a, m, ml, dem, cl, ini, ag, mc, pf, recusado]) => {
@@ -1111,6 +1142,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     async (dados: DadosRegistro) => {
       // Marcar em data futura nunca vale (a conclusão a recusa); desmarcar vale, para mover o treino de volta a hoje.
       if (dados.concluida && dados.data > hojeIso()) throw new Error('Não dá para marcar série em data futura.');
+      if (dados.concluida && !podeGravarNoTreino(pacote?.pacote, dados)) throw new ErroApi(409, 'PLANO_NOVO', SO_TERMINAR);
       const existiam = rascunhosRef.current;
       const antes = registrosRef.current.find((r) => r.concluida && r.planoVersaoId === dados.planoVersaoId && r.serieUid === dados.serieUid && r.data === dados.data);
       const registro = await repositorio.registrar(comMarcaDeSemDivisao(dados, paraMarcar.current.aparelhos, paraMarcar.current.treino, antes?.montagem));
@@ -1129,7 +1161,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (envioAgendado.current) clearTimeout(envioAgendado.current);
       envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
     },
-    [repositorio, recarregarRegistros, sincronizar, esquecerGravados],
+    [repositorio, recarregarRegistros, sincronizar, esquecerGravados, pacote],
   );
 
   const salvarPreenchidas = useCallback(
@@ -1143,7 +1175,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         const preenchida = registroDaPreenchida(s.chave, s.rascunho, (id) => placasDe(placasRef.current.porExercicio, id));
         const dados = preenchida && comMarcaDeSemDivisao(preenchida, paraMarcar.current.aparelhos, paraMarcar.current.treino);
         // Falhou ao gravar: o rascunho continua no aparelho e a próxima vez tenta de novo.
-        const registro = dados && await repositorio.registrarPreenchida(dados, { chave: s.chave, em: s.rascunho.em }).catch(() => null);
+        const registro = dados && podeGravarNoTreino(pacote?.pacote, dados) && await repositorio.registrarPreenchida(dados, { chave: s.chave, em: s.rascunho.em }).catch(() => null);
         if (!registro) return null;
         esquecerGravados(registro, existiam);
         // Série com etapas: a etapa só com o peso (ou com número inválido) continua digitada.
@@ -1160,7 +1192,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       }
       return salvas;
     },
-    [repositorio, recarregarRegistros, sincronizar, esquecerGravados, salvarRascunhoDaSerie],
+    [repositorio, recarregarRegistros, sincronizar, esquecerGravados, salvarRascunhoDaSerie, pacote],
   );
 
   // Bloqueou o celular, trocou de app, trocou ou fechou a aba: o preenchido é salvo já. Nunca em `inactive` (a central de
@@ -1332,6 +1364,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (!validacao.valida) return { ok: false, problemas: validacao.problemas };
       const doData = problemaDeData(dados.data);
       if (doData) return { ok: false, problemas: doData };
+      if (!podeGravarNoTreino(pacote?.pacote, dados)) return { ok: false, problemas: { geral: SO_TERMINAR } };
       // D1 (21/12): sem série marcada não conclui, a não ser a sessão só-guia. Lido agora, do aparelho e do servidor: o
       // "Salvar" acabou de marcar as preenchidas e o estado da tela ainda não as tem. O servidor confere de novo.
       const plano = pacote?.pacote.treino;
@@ -1413,7 +1446,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
 
   const iniciarTreino = useCallback(
     async (treino: ChaveDoTreino): Promise<string | null> => {
-      if (!retornoRef.current) return null;
+      if (!retornoRef.current || !podeGravarNoTreino(pacote?.pacote, treino)) return null;
       const chave = chaveDoInicioDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
       try {
         const instante = await repositorio.marcarInicioDoTreino(chave, new Date().toISOString());
@@ -1423,7 +1456,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         return null;
       }
     },
-    [repositorio],
+    [repositorio, pacote],
   );
 
   const salvarCardio = useCallback(
@@ -1432,6 +1465,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (!vinculoValido(dados)) throw new Error('Cardio do plano incompleto.');
       const problema = dados.removido ? null : erroDaData(dados.data, hojeDoCiclo());
       if (problema) throw new Error(problema);
+      if (!dados.removido && !podeGravarNoTreino(pacote?.pacote, dados)) throw new ErroApi(409, 'PLANO_NOVO', SO_TERMINAR);
       // O ✓ (marcar ou desmarcar) primeiro, pelo mesmo caminho da série: se ele falhar, nada do cardio é gravado.
       const serie = ehDoPlano(dados) ? serieDoCardio(dados, fundirComServidor(await repositorio.listar(), doServidor)) : null;
       if (serie) await registrar(serie);
@@ -1440,7 +1474,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       agendarEnvio();
       return registro;
     },
-    [repositorio, doServidor, registrar, recarregarRegistros, agendarEnvio],
+    [repositorio, doServidor, registrar, recarregarRegistros, agendarEnvio, pacote],
   );
 
   const definirCardioEmAndamento = useCallback(
@@ -1654,6 +1688,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       concluirTreino,
       reabrirTreino,
       iniciarTreino,
+      recusaDeComecar,
       moverTreinoParaHoje,
       descartarTreino,
       descartarAndamento,
@@ -1701,7 +1736,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       tentarDeNovo,
       atualizarPlano,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano, enviarAntesDeSair]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, recusaDeComecar, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano, enviarAntesDeSair]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

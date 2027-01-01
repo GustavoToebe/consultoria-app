@@ -8,7 +8,7 @@ publico: treinador
 area: Treino
 para: []
 status: publicado
-prs: []
+prs: [646]
 resumo: "No perfil de resistência, você adiciona, remove, renomeia e muda a ordem dos pontos da máquina, de 2 a 6."
 ---
 - **Remover um ponto** não divide o peso dele entre os outros: o app mostra quanto falta para 100%.

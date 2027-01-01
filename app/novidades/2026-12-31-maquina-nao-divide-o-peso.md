@@ -8,7 +8,7 @@ publico: aluno
 area: Treino
 para: []
 status: publicado
-prs: []
+prs: [646]
 resumo: "Em Lançar peso, toque em \"Minha máquina não divide o peso\" e registre só o total."
 ---
 - O app lembra a escolha nessa máquina, e seu treinador fica sabendo.

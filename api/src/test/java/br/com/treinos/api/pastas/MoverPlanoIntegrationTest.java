@@ -269,9 +269,9 @@ class MoverPlanoIntegrationTest extends AbstractIntegrationTest {
         assertThat(linha("plano_treino", p).get("pasta_id").toString()).isEqualTo(origem);
     }
 
-    /** O índice das versões guarda a pasta: sem esquecê-lo, a trava da pasta concluída leria a pasta de antes. */
+    /** O índice das versões guarda a pasta: sem esquecê-lo, a marca de plano anterior leria a pasta de antes. */
     @Test
-    void depoisDeMoverATravaDaPastaConcluidaLeAPastaNova() throws Exception {
+    void depoisDeMoverAMarcaDePlanoAnteriorLeAPastaNova() throws Exception {
         treinoPublicado(origem);
         JsonNode login = api.convidarEEntrar(treinador, aluno);
         String versao = api.get("/aluno/painel", login, 200).at("/treino/versaoId").asString();
@@ -282,6 +282,8 @@ class MoverPlanoIntegrationTest extends AbstractIntegrationTest {
         banco.update("update pasta_plano set concluida_em = now() - interval '3 days' where id = ?::uuid", origem);
 
         assertThat(enviar(login, versao, hoje.minusDays(1)).at("/resultados/0/situacao").asString()).isEqualTo("ACEITO");
+        assertThat(banco.queryForObject("select count(*) from execucao_serie where aluno_id = ?::uuid and plano_anterior",
+                Integer.class, aluno)).isZero();
     }
 
     private JsonNode enviar(JsonNode login, String versao, LocalDate data) throws Exception {

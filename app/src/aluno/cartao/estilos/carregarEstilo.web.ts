@@ -2,7 +2,8 @@ import { Asset } from 'expo-asset';
 import * as Font from 'expo-font';
 
 import { lerComoDataUri } from '../../../pdf/logo';
-import { ARTES, FONTES, lerLetras, type EstiloCarregado, type PedidoDoEstilo } from './artes';
+import type { ArteDoElo } from '../../../ui/artesDoElo';
+import { ARTES, FONTES, lerLetras, type EstiloCarregado, type Imagem, type PedidoDoEstilo } from './artes';
 import type { Familia } from './letra';
 
 const guardados = new Map<string, Promise<string>>();
@@ -34,6 +35,9 @@ export async function carregarEstilo({ artes, familias, letras }: PedidoDoEstilo
   ]);
   return { imagens: Object.fromEntries(imagens), letras: alfabeto };
 }
+
+/** A arte do elo como `data:`, pelo mesmo motivo. Rejeita se não abrir. */
+export const carregarArteDoElo = ({ nome, modulo }: ArteDoElo): Promise<Imagem> => comoDataUri(`elos/${nome}`, modulo);
 
 /** As `@font-face` das famílias que o desenho usa: o SVG como imagem não enxerga as da página. A que não vier sai na fonte do sistema (as do estilo já estão guardadas). */
 export async function fontesDoSvg(svg: SVGSVGElement): Promise<string> {

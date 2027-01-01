@@ -104,11 +104,11 @@ public final class PagamentosDtos {
 
     /**
      * {@code jurosDoParcelamento} é nulo quando não há credencial. {@code linksDeInteressadosAbertos}: os que a InfinitePay continua
-     * aceitando mesmo depois de trocar ou remover a conta, para a tela avisar antes.
+     * aceitando mesmo depois de trocar ou remover a conta, para a tela avisar antes (nulo com a trava "só os próprios alunos").
      */
     public record RecebimentoOnlineResponse(boolean habilitado, boolean configurado, String infiniteTag,
                                             boolean apiKeyConfigurada, Long versao, String jurosDoParcelamento,
-                                            long linksDeInteressadosAbertos) { }
+                                            Long linksDeInteressadosAbertos) { }
 
     /**
      * O que o app lê da URL de volta da InfinitePay (order_nsu, transaction_nsu, slug, capture_method). Vale só como "consulte

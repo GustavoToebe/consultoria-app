@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.tags.TagsDeAlunoDtos.TagDaConsultoria;
 import br.com.treinos.api.tags.TagsDeAlunoDtos.TagRequest;
@@ -108,7 +109,7 @@ public class TagsDeAlunoService {
         if (mudou) {
             auditoria.registrarEvento("TAG_ALUNO_ALTERADA", "TAG_ALUNO", tag.getId(), "Alterou uma tag de aluno.");
         }
-        return resposta(tag, ligacoes.contarDaTag(id));
+        return resposta(tag, ligacoes.contarDaTag(id, AlunosDoEscopo.responsavelTravado()));
     }
 
     /** Apaga a tag e, pelo cascade da FK, a tira de todos os alunos. {@code versao} opcional: informada e diferente = 409. */
@@ -232,7 +233,7 @@ public class TagsDeAlunoService {
     // ---- apoio ----
 
     private Map<UUID, Long> contagens() {
-        return ligacoes.contagens().stream().collect(Collectors.toMap(AlunoTagRepository.Contagem::getTagId,
+        return ligacoes.contagens(AlunosDoEscopo.responsavelTravado()).stream().collect(Collectors.toMap(AlunoTagRepository.Contagem::getTagId,
                 AlunoTagRepository.Contagem::getAlunos));
     }
 

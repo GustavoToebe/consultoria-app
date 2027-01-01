@@ -370,7 +370,7 @@ public class HistoricoService {
                         exercicioIds.get(exercicioUid), nomeFeito(indice, exercicioUid, exercicioIds.get(exercicioUid), nomes),
                         grupos.get(exercicioIds.get(exercicioUid)), feitas2)));
                 feitas.add(new SessaoFeita(sessaoUid, indice == null ? "Sessão" : indice.nomeSessao(sessaoUid),
-                        series.get(0).getPlanoVersaoId(), exercicios));
+                        series.get(0).getPlanoVersaoId(), exercicios, series.stream().anyMatch(ExecucaoSerie::isPlanoAnterior)));
             });
             dias.add(new DiaDeTreino(data, feitas));
         });

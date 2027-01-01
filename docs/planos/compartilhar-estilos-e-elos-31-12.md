@@ -1,6 +1,6 @@
 # Compartilhar com estilo e estilo do elo
 
-Situação: Em andamento · Onde: branch `compartilhar-estilos` · Atualizado: 31/12/2026
+Situação: Em andamento · Onde: branch `estilos-do-elo` · Atualizado: 31/12/2026
 
 ## Objetivo
 A imagem de compartilhar ganha sete estilos (o de hoje e seis com arte própria), a foto do aluno dentro da moldura e as conquistas
@@ -19,6 +19,10 @@ do dia. Na segunda parte, o aluno escolhe como o próprio elo aparece.
 | D8 | Arte que não carrega | A imagem sai no Padrão, com aviso e "Tentar de novo"; o estilo lembrado não é esquecido | Claude, a confirmar |
 | D9 | Death metal com foto | Título 25% menor e mais embaixo, para o rosto ficar livre em retrato fechado; no Feed, uma linha só ("38º TREINO"), também em Conquistas e Elo. A moldura foi reexportada do vetor do pacote com as garras e o escurecido no lugar novo | Gustavo, 31/12 |
 | D10 | Imagem que não pode ser gerada | A tela avisa com uma frase clara; nunca baixa, compartilha ou publica imagem vazia ou em branco | Gustavo, 31/12 |
+| D11 | Onde o estilo aparece | Em todo elo de um aluno: Conquistas, Início, "Mandou bem!", subida de elo e de divisão, fim da temporada, ranking, perfil do colega, moldura da foto e imagens; e a lista dos oito elos do próprio aluno. O catálogo do treinador (regras, exemplos e "alunos do elo") fica no Lapidado | Claude, a confirmar |
+| D12 | Escolha do aluno | Vale ao tocar em "Salvar estilo", não ao tocar no desenho; com um estilo só liberado, o botão não aparece | Claude, a confirmar |
+| D13 | Animação nos quatro estilos novos | A arte chega e flutua inteira, sem as rachaduras e o brilho do Lapidado, que seguem o recorte da pedra | Claude, a confirmar |
+| D14 | Arte do elo que não abre | Na tela e na imagem o elo sai no Lapidado; na tela de compartilhar, com aviso e "Tentar de novo" | Claude, a confirmar |
 
 ## Passos
 - [x] 1. Dados e regras: `dominio/estilosDoCartao`, `conquistasDoCartao`, `conteudoDoCartao`, `letreiro`, com teste — commit/run: —
@@ -27,7 +31,9 @@ do dia. Na segunda parte, o aluno escolhe como o próprio elo aparece.
 - [x] 4. "Mandou bem!" (`app/aluno/sessao/[uid]/concluido.tsx`): trocar `CompartilharCartao` por `CompartilharComEstilo` com `useConquistasDoTreino`; "Copiar texto" e "Publicar na comunidade" no `e2e/compartilhar-estilos.spec.ts` — commit/run: —
 - [x] 5. Ajuda, novidade, `docs/regras/app-aluno-e-dieta.md`, `docs/design-e-front.md` e as capturas para o Gustavo — commit/run: —
 - [x] 5b. Ajustes do Gustavo na PR #638 (31/12): D4, D9, D10 e os botões de baixo um embaixo do outro no celular pequeno (menos de 360 px) — commit/run: —
-- [ ] 6. PR 2: "Estilo do elo" em Conquistas — commit/run: —
+- [ ] 6. PR 2, servidor e regra (V614, rotas, `dominio/estilosDoElo`), na branch `estilos-do-elo` — commit/run: —
+- [x] 7. PR 2, telas: imagens de `elos/`, "Estilo do elo" em Conquistas, chaves em Configurações, ajuda e `gerar-ajuda-do-assistente.mjs`; `e2e/estilo-do-elo.spec.ts` — commit/run: —
+- [ ] 8. PR 2: o Gustavo vê as telas e as imagens exportadas de cada estilo antes de mesclar — commit/run: —
 
 ## Fora do escopo
 - A imagem do cardio continua como está, sem os estilos.

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion, useAnimatedStyle } from 'react-native-reanimated';
 
+import type { EstiloDoElo } from '../../../api/gamificacaoTipos';
 import { BOTOES_EM, temposDaPatente, type FaceDaPatente } from '../../../dominio/comemoracaoDaPatente';
 import { entrando, parte } from '../../../dominio/desenhoDaPatente';
 import { nomeDaPatente } from '../../../dominio/gamificacao';
@@ -61,9 +62,11 @@ function Dialogo({ testID, falado, aoFechar, children }: PropsDaTela) {
  * em 1,2 s e tocar na tela antes disso pula para o fim: ninguém espera. Com "Reduzir animações" (ou `quieta`), nasce pronta e
  * parada. Sem `fracao`, não há barra.
  */
-export function CenaDaPatente({ de, para, textos, fracao = null, ganho, quieta = false, atras, acoes, aoMostrar, children }: {
+export function CenaDaPatente({ de, para, estilo, textos, fracao = null, ganho, quieta = false, atras, acoes, aoMostrar, children }: {
   de: FaceDaPatente & { nome: string };
   para: FaceDaPatente;
+  /** O desenho do elo que o aluno escolheu. */
+  estilo?: EstiloDoElo;
   textos: { antes: string; nome: string; falta: string };
   fracao?: number | null;
   /** A linha de cima, enquanto o símbolo antigo carrega. */
@@ -122,7 +125,7 @@ export function CenaDaPatente({ de, para, textos, fracao = null, ganho, quieta =
           onResponderRelease={() => { setComBotoes(true); pular(); }}
           style={[estilos.cena, { paddingTop: palco.y + TEXTOS_ABAIXO * u, paddingBottom: margem.bottom + espaco(2) }, tremor]}
         >
-          <PalcoDaPatente palco={palco} de={de} para={para} poucas={engasgou || width < 340 || height < 560} acabou={acabou} parado={parado} altura={height} />
+          <PalcoDaPatente palco={palco} de={de} para={para} estilo={estilo} poucas={engasgou || width < 340 || height < 560} acabou={acabou} parado={parado} altura={height} />
           {ganho ? (
             <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.ganho, { top: Math.max(margem.top + espaco(2), palco.y - 202 * u) }, linhaDoGanho]}>
               <Texto cor={LUZ_DA_PATENTE[para.codigo]} style={estilos.textoDoGanho}>{ganho}</Texto>

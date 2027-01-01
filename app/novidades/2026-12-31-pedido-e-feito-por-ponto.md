@@ -8,7 +8,7 @@ publico: treinador
 area: Treino
 para: []
 status: publicado
-prs: []
+prs: [646]
 resumo: "Em Ver treino e nos Treinos concluídos, compare o pedido e o feito em cada ponto da máquina."
 ---
 - **Máquina sem esse ajuste:** aparece quando o aluno marca que a máquina dele não divide o peso.

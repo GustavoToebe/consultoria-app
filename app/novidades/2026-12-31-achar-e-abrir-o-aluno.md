@@ -8,7 +8,7 @@ publico: treinador
 area: Alunos
 para: [ALUNO_LER]
 status: publicado
-prs: []
+prs: [646]
 resumo: "A busca agora acha alunos pelo nome, a ficha abre o treino, a dieta e a mobilidade num toque, e a lista de Alunos mostra Para revisar e Atrasados à vista."
 link: /treinador/alunos
 ---

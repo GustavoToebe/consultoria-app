@@ -35,10 +35,10 @@ public final class ContratoDtos {
 
     /**
      * {@code tagsDesconhecidas}: tags do texto fora da lista (o modelo salva com elas, mas não gera contrato até corrigir);
-     * {@code usadoEm}: quantos contratos já foram gerados deste modelo.
+     * {@code usadoEm}: quantos contratos já foram gerados deste modelo (nulo para quem só vê os próprios alunos).
      */
     public record ModeloResponse(UUID id, String nome, String texto, String modalidadeSugerida,
-                                 Instant arquivadoEm, Long versao, Instant atualizadoEm, List<String> tagsDesconhecidas, long usadoEm) {
+                                 Instant arquivadoEm, Long versao, Instant atualizadoEm, List<String> tagsDesconhecidas, Long usadoEm) {
         @Override
         public String toString() {
             return "ModeloResponse[" + id + "]";

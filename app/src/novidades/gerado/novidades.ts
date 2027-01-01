@@ -19,7 +19,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "A busca agora acha alunos pelo nome, a ficha abre o treino, a dieta e a mobilidade num toque, e a lista de Alunos mostra Para revisar e Atrasados à vista.",
     "corpo": "- **Busca:** digite o nome do aluno em Buscar (Ctrl+K no computador). No celular, a lupa fica no alto do Início. Com o campo vazio aparecem os últimos alunos que você abriu.\n- **Ficha, no Resumo:** Treino, Dieta e Mobilidade abrem direto o plano da pasta em uso.\n- **Ficha, no alto:** botão do WhatsApp e Marcar compromisso, com o aluno já escolhido.\n- **Lista de Alunos:** Para revisar e Atrasados em cima da lista. São o mesmo filtro Atualização do painel Filtros. O botão do WhatsApp fica na linha de cada aluno com telefone válido.",
-    "prs": []
+    "prs": [
+      646
+    ]
   },
   {
     "id": "nov-2026-12-chave-pix-na-conta",
@@ -83,6 +85,44 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-estilo-do-elo",
+    "data": "2026-12-31",
+    "titulo": "O aluno escolhe o estilo do próprio elo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Conquistas, o aluno troca o desenho do elo por Anilhas, Halter, Kettlebell ou Cinturão. Você decide quais ficam ligados em Configurações › Gamificação.",
+    "corpo": "- **Só o desenho muda:** elo, divisão, XP e ranking continuam os mesmos.\n- **Onde aparece:** em Conquistas, na subida de elo, no ranking (cada aluno com o seu) e na imagem de compartilhar.\n- **As chaves:** todos os estilos começam ligados, e o Lapidado, o de sempre, não desliga. Se você desligar um estilo em uso, o aluno volta a ver o Lapidado, e a escolha dele volta quando você ligar de novo.",
+    "prs": [
+      640
+    ]
+  },
+  {
+    "id": "nov-2026-12-feito-no-plano-anterior",
+    "data": "2026-12-31",
+    "titulo": "Treino feito no plano anterior não se perde mais",
+    "tipo": "correcao",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que o aluno fez no plano antigo que ainda estava no aparelho é aceito e chega até você.",
+    "corpo": "Se o aluno treinou sem internet e você já tinha mudado o plano, o que ele marcou chega mesmo assim (por até 60 dias). Quando a pasta antiga foi finalizada, o que ele fez nos dias seguintes aparece na ficha como **Feito no plano anterior**. Com o plano novo no aparelho, ele termina o treino que já tinha começado e não começa outro no antigo.",
+    "prs": [
+      654
+    ]
+  },
+  {
     "id": "nov-2026-12-maquina-nao-divide-o-peso",
     "data": "2026-12-31",
     "titulo": "Sua máquina não divide o peso? Agora é só avisar",
@@ -97,7 +137,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Lançar peso, toque em \"Minha máquina não divide o peso\" e registre só o total.",
     "corpo": "- O app lembra a escolha nessa máquina, e seu treinador fica sabendo.\n- Para voltar atrás, toque em **Dividir o peso**.",
-    "prs": []
+    "prs": [
+      646
+    ]
   },
   {
     "id": "nov-2026-12-montar-por-ponto-no-cluster",
@@ -133,7 +175,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No perfil de resistência, você adiciona, remove, renomeia e muda a ordem dos pontos da máquina, de 2 a 6.",
     "corpo": "- **Remover um ponto** não divide o peso dele entre os outros: o app mostra quanto falta para 100%.\n- **Três pontos** continuam com o desenho, a curva e os atalhos; com outro número, eles somem.\n- **Aluno em placas:** ele vê que você pediu o peso por ponto e pode tocar em \"Lançar em kg\".\n- **Exercício fora da biblioteca:** o editor avisa que o aluno só vê o pedido em texto e oferece \"Adicionar à biblioteca\".",
-    "prs": []
+    "prs": [
+      646
+    ]
   },
   {
     "id": "nov-2026-12-pedido-e-feito-por-ponto",
@@ -150,7 +194,30 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Ver treino e nos Treinos concluídos, compare o pedido e o feito em cada ponto da máquina.",
     "corpo": "- **Máquina sem esse ajuste:** aparece quando o aluno marca que a máquina dele não divide o peso.\n- **Histórico:** a linha \"Pedido\" vem acima do que ele fez, com o plano que valia no dia.",
-    "prs": []
+    "prs": [
+      646
+    ]
+  },
+  {
+    "id": "nov-2026-12-retorno-com-responsavel",
+    "data": "2026-12-31",
+    "titulo": "Retorno novo fica com quem marcou",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "INSCRICAO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao marcar um retorno de interessado sem escolher o responsável, ele fica com quem marcou.",
+    "corpo": "- **Responsável:** continua dando para escolher outra pessoa da equipe.\n- **Reagendar:** ao tirar o responsável, o retorno passa para quem salvou.",
+    "prs": [
+      653
+    ]
   },
   {
     "id": "nov-2026-12-video-do-exercicio",

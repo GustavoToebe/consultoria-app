@@ -153,8 +153,7 @@ public final class ExecucaoDtos {
     public enum Situacao { ACEITO, IGNORADO_ANTIGO, RECUSADO }
 
     /**
-     * Resultado de cada registro do lote. {@code codigo} só vem numa recusa que o app trata à parte ({@code PASTA_CONCLUIDA},
-     * {@code pastas/TravaDaPastaConcluida}) e {@code SEM_SERIES_MARCADAS} (conclusão de treino sem nenhuma série marcada,
+     * Resultado de cada registro do lote. {@code codigo} só vem numa recusa que o app trata à parte: {@code SEM_SERIES_MARCADAS} (conclusão de treino sem nenhuma série marcada,
      * {@code sessoesconcluidas/SessaoConcluidaService}); nas outras é nulo e vale o {@code motivo}.
      */
     public record ResultadoRegistro(UUID id, Situacao situacao, String motivo, String codigo) {
@@ -192,7 +191,9 @@ public final class ExecucaoDtos {
     public record ExercicioFeito(UUID exercicioUid, UUID exercicioId, String nome, String grupoMuscular, List<SerieFeita> series) {
     }
 
-    public record SessaoFeita(UUID sessaoUid, String sessao, UUID planoVersaoId, List<ExercicioFeito> exercicios) {
+    /** {@code planoAnterior}: alguma série foi feita no plano anterior ({@code pastas/PlanoAnterior}). */
+    public record SessaoFeita(UUID sessaoUid, String sessao, UUID planoVersaoId, List<ExercicioFeito> exercicios,
+                              boolean planoAnterior) {
     }
 
     public record DiaDeTreino(LocalDate data, List<SessaoFeita> sessoes) {
@@ -313,8 +314,8 @@ public final class ExecucaoDtos {
 
     /**
      * Versão publicada da mobilidade vigente; a rota responde 404 quando não há. {@code pastaConcluidaEm} (nulo = pasta
-     * aberta ou plano sem pasta) e {@code pastaAtual} deixam o app travar a marcação sem internet pela mesma regra do
-     * servidor ({@code pastas/TravaDaPastaConcluida}): a mobilidade ativa pode ser de uma pasta que já não é a atual (a pasta
+     * aberta ou plano sem pasta) e {@code pastaAtual} deixam o app não oferecer a marcação, mesmo sem internet, depois que
+     * ele já sabe do plano novo (o servidor aceita o que foi marcado antes, {@code pastas/PlanoAnterior}): a mobilidade ativa pode ser de uma pasta que já não é a atual (a pasta
      * nova publicou o treino e não tem mobilidade).
      */
     public record MobilidadeAtual(VersaoDetalhe<ConteudoMobilidade> mobilidade, Instant pastaConcluidaEm, boolean pastaAtual) {

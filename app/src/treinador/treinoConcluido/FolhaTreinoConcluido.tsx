@@ -16,6 +16,7 @@ import {
   nomeRegistrado, O_QUE_FICA_RESTRITO, ROTULO_DA_NOTA, ROTULO_DO_COMENTARIO, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO, separarMidias, tituloDoTreino,
 } from '../../dominio/treinoConcluidoNaFicha';
 import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';
+import { FEITO_NO_PLANO_ANTERIOR } from '../../dominio/planoConcluido';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -107,7 +108,7 @@ const ehCardio = (s: SerieFeita) => s.tipo === 'Cardio' && s.unidade === 'nenhum
 
 function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: SessaoConcluidaDoServidor; naMidia: boolean }) {
   const hojeDeAgora = useHojeIso();
-  const { restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta, erroDasNotas, regra, verRegras } = useRegistroDoTreino(alunoId, sessao);
+  const { restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta, erroDasNotas, regra, verRegras, planoAnterior } = useRegistroDoTreino(alunoId, sessao);
   const sessaoId = sessao.id;
   const comparacao = useCarregar(sessaoId ? `comparacao-treino:${alunoId}:${sessaoId}` : null, () => comparacaoDoTreino(alunoId, sessaoId!));
   // O tempo e a distância do cardio moram noutra rota; só o treino que tem cardio busca.
@@ -140,6 +141,7 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
   return (
     <View style={estilos.corpo}>
       <ChipsDoTreino sessao={sessao} hoje={hojeDeAgora} comQuando />
+      {planoAnterior ? <Texto variante="suave">{FEITO_NO_PLANO_ANTERIOR}</Texto> : null}
 
       {comentario ? <TextoDoAluno rotulo={ROTULO_DO_COMENTARIO} texto={comentario} dor={!!sessao.comentarioComDor} grande /> : null}
 

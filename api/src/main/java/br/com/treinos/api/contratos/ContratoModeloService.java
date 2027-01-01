@@ -2,6 +2,7 @@ package br.com.treinos.api.contratos;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.contratos.ContratoDtos.ArquivarModeloRequest;
 import br.com.treinos.api.contratos.ContratoDtos.ImportarDocxResponse;
@@ -211,7 +212,8 @@ public class ContratoModeloService {
 
     private static ModeloResponse resposta(ContratoModelo m, long usadoEm) {
         return new ModeloResponse(m.getId(), m.getNome(), m.getTexto(), m.getModalidadeSugerida(),
-                m.getArquivadoEm(), m.getVersao(), m.getAtualizadoEm(), CamposDoContrato.tagsDesconhecidas(m.getTexto()), usadoEm);
+                m.getArquivadoEm(), m.getVersao(), m.getAtualizadoEm(), CamposDoContrato.tagsDesconhecidas(m.getTexto()),
+                AlunosDoEscopo.ativo() ? null : usadoEm);
     }
 
     private static Instant agora() {
