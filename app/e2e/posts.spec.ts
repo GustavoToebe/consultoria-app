@@ -527,7 +527,7 @@ for (const largura of LARGURAS) {
       await capturar(page, `novo-escolha-${largura}-claro`);
       await escolha.getByRole('button', { name: /^Criar com o Over/ }).click();
       const folha = pedido(page);
-      await expect(folha.getByText('Gasta de 12 a 24 créditos. A consultoria tem 40.', { exact: false })).toBeVisible();
+      await expect(folha.getByText('Previsto: de 12 a 24 créditos')).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeDisabled();
       await folha.getByLabel('Tema ou ideia').fill('Vagas de janeiro. Para quem parou.');
       await folha.getByRole('radio', { name: 'Quadrado 1:1' }).click();
@@ -535,9 +535,9 @@ for (const largura of LARGURAS) {
       await folha.getByRole('radio', { name: 'Forte' }).click();
       // A faixa da força anterior não vale enquanto a nova não chega.
       await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeDisabled();
-      await expect(folha.getByText('Gasta de 12 a 24', { exact: false })).toHaveCount(0);
+      await expect(folha.getByText('Previsto: de 12 a 24 créditos')).toHaveCount(0);
       soltar();
-      await expect(folha.getByText('Gasta de 36 a 72 créditos. A consultoria tem 40.', { exact: false })).toBeVisible();
+      await expect(folha.getByText('Previsto: de 36 a 72 créditos')).toBeVisible();
       await folha.getByRole('button', { name: /^Objetivo e público/ }).click();
       await folha.getByLabel('Objetivo (opcional)').fill('Divulgar vagas');
       await folha.getByLabel('Público (opcional)').fill('Quem ainda não é aluno');
@@ -652,6 +652,26 @@ for (const largura of LARGURAS) {
       expect(api.servidor.guardados()).toEqual([]);
     });
 
+    test('o pedido segue a prévia: ideia, páginas, força, o gasto previsto e Gerar', async ({ page }) => {
+      for (const tema of ['CLARO', 'ESCURO'] as const) {
+        await abrir(page, { largura, tema, over: true, posts: [], caminho: '/treinador/posts/novo?over=1', rotas: {
+          'GET /posts/geracao/consumo': (p, route) => json(route, { minimo: 22, maximo: 79, disponivel: 1240, forca: p.busca.get('forca') ?? 'EQUILIBRADO' }),
+        } });
+        const folha = pedido(page);
+        await folha.getByLabel('Tema ou ideia').fill('Como voltar a treinar depois das festas');
+        const pecas = [folha.getByLabel('Tema ou ideia'), folha.getByRole('button', { name: 'Páginas: 6. Escolher.' }), folha.getByRole('radio', { name: 'Equilibrado' }), folha.getByText('Muda só neste post.'),
+          folha.getByText('Previsto: de 22 a 79 créditos'), folha.getByText('Você tem 1.240. Só cobra o que usar'), folha.getByRole('button', { name: 'Gerar post' })];
+        for (const peca of pecas) await expect(peca).toBeInViewport();
+        const alturas = await Promise.all(pecas.map(async (x) => (await x.boundingBox())!.y));
+        // Previsto e Gerar dividem o rodapé: lado a lado no PC, um embaixo do outro no celular.
+        expect(alturas.slice(0, 6)).toEqual([...alturas.slice(0, 6)].sort((a, b) => a - b));
+        await semRolagemLateral(page);
+        const daCaptura = largura < 768 ? largura : 1366;
+        await page.setViewportSize({ width: daCaptura, height: 900 });
+        await capturar(page, `item14-post-${daCaptura}-${tema}`);
+      }
+    });
+
     test('sem créditos: avisa antes de pedir e aceita um pedido menor', async ({ page }) => {
       await abrir(page, { largura, over: true, caminho: `/treinador/posts/${ID}`, rotas: {
         'GET /posts/geracao/consumo': (p, route) => json(route, { minimo: 2 * Number(p.busca.get('paginas')), maximo: 40, disponivel: 4, forca: p.busca.get('forca') ?? 'EQUILIBRADO' }),
@@ -660,14 +680,14 @@ for (const largura of LARGURAS) {
       const folha = pedido(page);
       await expect(folha.getByText('Este post já tem texto.', { exact: false })).toBeVisible();
       await folha.getByLabel('Tema ou ideia').fill('Bastidores');
-      await expect(folha.getByText('Gasta de 6 a 40 créditos. A consultoria tem 4.')).toBeVisible();
+      await expect(folha.getByText('Previsto: de 6 a 40 créditos')).toBeVisible();
       await expect(folha.getByText('Os créditos não dão para o Equilibrado. Escolha uma força menor ou peça menos páginas.').first()).toBeVisible();
       // Nada troca sozinho: a escolhida continua marcada.
       await expect(folha.getByRole('radio', { name: 'Equilibrado' })).toBeChecked();
       await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeDisabled();
       await capturar(page, `over-sem-creditos-${largura}-claro`);
-      await folha.getByRole('button', { name: /^Número de páginas/ }).click();
-      await page.getByRole('option', { name: '2 páginas', exact: true }).or(page.getByRole('radio', { name: '2 páginas', exact: true })).click();
+      await folha.getByRole('button', { name: /^Páginas: / }).click();
+      await page.getByRole('option', { name: '2', exact: true }).or(page.getByRole('radio', { name: '2', exact: true })).click();
       await expect(folha.getByRole('button', { name: 'Gerar post' })).toBeEnabled();
     });
 
@@ -710,7 +730,7 @@ for (const largura of LARGURAS) {
       await page.getByRole('button', { name: 'Página 2 de 6' }).click();
       await page.getByRole('button', { name: 'Refazer página' }).click();
       const painel = page.getByRole('alertdialog', { name: 'Refazer a página 2?' });
-      await expect(painel.getByText('Gasta de 2 a 4 créditos. A consultoria tem 40.')).toBeVisible();
+      await expect(painel.getByText('Previsto: de 2 a 4 créditos')).toBeVisible();
       await painel.getByRole('radio', { name: 'Rápido' }).click();
       await expect(painel.getByRole('radio', { name: 'Rápido' })).toBeChecked();
       await capturar(page, `over-refazer-${largura}-claro`);

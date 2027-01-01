@@ -10,8 +10,8 @@ import { ALUNO_ID } from './editor-inspetor.dados';
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-const TUDO = [...new Set([...PERMISSOES, 'ALUNO_LER', 'TREINO_LER', 'DIETA_LER', 'BIBLIOTECA_LER', 'MARCA_ALTERAR'])];
-const GRUPOS = ['Treino', 'Dieta', 'Biblioteca', 'Dúvidas do app'];
+const TUDO = [...new Set([...PERMISSOES, 'ALUNO_LER', 'TREINO_LER', 'DIETA_LER', 'DIETA_ALTERAR', 'BIBLIOTECA_LER', 'MARCA_ALTERAR'])];
+const GRUPOS = ['Treino', 'Dieta', 'Mudar o treino', 'Mudar a dieta', 'Biblioteca', 'Dúvidas do app'];
 const OUTRO = { id: 'a0000000-0000-4000-8000-0000000000b2', nome: 'Aluno Fictício Dois' };
 const ALUNOS = { corpo: { itens: [{ id: ALUNO_ID, nome: 'Aluna Fictícia' }, OUTRO], total: 2, pagina: 0, tamanho: 30 } };
 const abrirTudo = (page: Page, o: Partial<Opcoes> & { largura: number }) =>
@@ -27,7 +27,7 @@ for (const largura of [390, 1280]) {
       const api = await abrirTudo(page, { largura });
       await botao(page).click();
       const p = painel(page, largura);
-      await expect(p.getByRole('group', { name: 'O que dá para pedir' }).getByRole('button')).toHaveCount(4);
+      await expect(p.getByRole('group', { name: 'O que dá para pedir' }).getByRole('button')).toHaveCount(6);
       for (const frase of ['Nada grava sem você aplicar', 'Responde só o que o seu perfil pode ver', 'Quem envia o pedido é você']) await expect(p.getByText(frase, { exact: true })).toBeVisible();
       await capturar(page, `grupos-${largura}`);
 
@@ -69,11 +69,11 @@ for (const largura of [390, 1280]) {
       await p.getByRole('button', { name: /^Revisar o rascunho/ }).click();
       await expect(campo(page)).toHaveValue('Revise o rascunho do treino de Aluna Fictícia e aponte o que falta ou se repete');
       await p.getByRole('button', { name: 'Voltar', exact: true }).click();
-      await expect(grupos).toHaveCount(4);
+      await expect(grupos).toHaveCount(6);
       await grupos.last().click();
       await expect(p.getByRole('button', { name: 'Voltar', exact: true })).toBeFocused();
       await page.keyboard.press('Escape');
-      await expect(grupos).toHaveCount(4);
+      await expect(grupos).toHaveCount(6);
       await expect(grupos.last()).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(campo(page)).toHaveCount(0);
@@ -175,9 +175,8 @@ test('sem permissão, o grupo não aparece', async ({ page }) => {
   await abrirTudo(page, { largura: 1280, permissoes: TUDO.filter((x) => !/^DIETA|^BIBLIOTECA/.test(x)) });
   await botao(page).click();
   const grupos = painel(page, 1280).getByRole('group', { name: 'O que dá para pedir' }).getByRole('button');
-  await expect(grupos).toHaveCount(2);
-  await expect(grupos.nth(0)).toHaveAccessibleName(/^Treino/);
-  await expect(grupos.nth(1)).toHaveAccessibleName(/^Dúvidas do app/);
+  await expect(grupos).toHaveCount(3);
+  for (const [i, nome] of [/^Treino/, /^Mudar o treino/, /^Dúvidas do app/].entries()) await expect(grupos.nth(i)).toHaveAccessibleName(nome);
 });
 
 test('todo ícone do topo tem dica com o mouse', async ({ page }) => {
@@ -215,16 +214,19 @@ for (const [largura, altura, tema] of [
 }
 
 for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
-  test(`Aparência do Over: os cartões enchem a área, sem rolagem lateral, em ${largura} px`, async ({ page }) => {
+  test(`Força e jeito do Over: os dois cartões enchem a área, sem rolagem lateral, em ${largura} px`, async ({ page }) => {
     await abrirTudo(page, { largura, caminho: APARENCIA });
     await expect(page.getByRole('radio', { name: 'Direto' })).toBeVisible();
     const tela = page.getByTestId('configuracao-do-agente');
-    // O jeito de responder e a força do Over, um cartão cada (29/12).
     await expect(tela.getByTestId('cartao')).toHaveCount(2);
     const area = (await tela.boundingBox())!;
-    for (const cartao of await tela.getByTestId('cartao').all()) {
-      expect(Math.abs((await cartao.boundingBox())!.width - area.width)).toBeLessThanOrEqual(1);
-    }
+    const [forca, jeito] = [(await tela.getByTestId('cartao').nth(0).boundingBox())!, (await tela.getByTestId('cartao').nth(1).boundingBox())!];
+    // A força primeiro: à esquerda, ou em cima no celular.
+    await expect(tela.getByTestId('cartao').first().getByRole('heading', { name: 'Força do Over' })).toBeVisible();
+    expect(Math.abs(forca.x - area.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(jeito.x + jeito.width - area.x - area.width)).toBeLessThanOrEqual(1);
+    if (largura >= 1280) expect([Math.abs(forca.y - jeito.y) <= 1, Math.abs(forca.width - jeito.width) <= 1, jeito.x > forca.x + forca.width]).toEqual([true, true, true]);
+    else expect([Math.abs(forca.width - area.width) <= 1, jeito.y > forca.y + forca.height]).toEqual([true, true]);
     expect(await semRolagemLateral(page)).toBe(true);
     await capturar(page, `config-${largura}`, true);
   });

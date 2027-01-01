@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { CalendarClock, CalendarRange, CalendarX, Filter, HandCoins, Percent, Receipt, Repeat, Scale, TriangleAlert } from 'lucide-react-native';
+import { CalendarClock, CalendarRange, CalendarX, HandCoins, Percent, Receipt, Repeat, TriangleAlert } from 'lucide-react-native';
 import { Children, isValidElement, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -37,14 +37,13 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EscolhaResponsabilidade, type Responsabilidade } from '../EscolhaResponsabilidade';
 import { InadimplentesPorAluno } from './InadimplentesPorAluno';
-import { ResultadoDoMes } from './ResultadoDoMes';
 
 /**
  * Visão geral do financeiro (`GET /financeiro/painel`, só `FINANCEIRO_LER`). Todo número vem pronto da API em centavos;
  * a tela só formata. Valor nulo aparece como "—" (nunca zero inventado). Inadimplência, previsto e atrasado
  * "consideram as cobranças já geradas". O líquido é "indisponível": nenhuma taxa é descontada nem estimada.
  * Ordem do uso: os números do período, quem está com cobrança vencida (a lista que pede ação), o mês a mês (recebido e
- * movimento), renovações, próximos recebimentos e líquido, o resultado do mês, as quebras (forma e plano) e o "como
+ * movimento), renovações, próximos recebimentos e líquido, as quebras (forma e plano) e o "como
  * calculamos". Blocos da mesma linha dividem a largura medida (`LinhaDeBlocos`); sem largura, empilham nessa ordem.
  */
 export function VisaoGeral({ escopo, aoMudarEscopo }: {
@@ -65,10 +64,10 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
   useFocusEffect(useCallback(() => { recarregarPainel(); recarregarRenovacoes(); }, [recarregarPainel, recarregarRenovacoes]));
   const { largura: larguraDaVisao, aoMedir: aoMedirVisao } = useFaixaDeLargura();
   const comApoio = visaoGeralComColunaDeApoio(larguraDaVisao);
-  // Alturas da inadimplência (com a lista) e das previsões, para escolher a coluna das quebras (`quebrasNaColunaDeApoio`).
-  const [alturaDaInadimplencia, setAlturaDaInadimplencia] = useState(0);
+  // Alturas da principal (inadimplência e mês a mês) e das previsões, para escolher a coluna das quebras (`quebrasNaColunaDeApoio`).
+  const [alturaDaPrincipal, setAlturaDaPrincipal] = useState(0);
   const [alturaDasPrevisoes, setAlturaDasPrevisoes] = useState(0);
-  const quebrasNoApoio = comApoio && quebrasNaColunaDeApoio(alturaDaInadimplencia, alturaDasPrevisoes);
+  const quebrasNoApoio = comApoio && quebrasNaColunaDeApoio(alturaDaPrincipal, alturaDasPrevisoes);
   // Uma baixa ou renegociação na lista muda os números do período e o cartão "Vencidas": o painel é buscado de novo.
   const inadimplencia = dados ? (
     <>
@@ -117,10 +116,6 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
       <Liquido liquido={dados.liquido} />
     </LinhaDeBlocos>
   ) : null;
-  // O resultado do mês não acompanha o filtro de período: a pílula junto ao título diz isso antes da descrição.
-  const resultado = dados ? (
-    <ResultadoDoMes resultado={dados.resultadoDoMes} somenteMeus={dados.somenteMeus} periodo="Mês atual" style={comApoio && !quebrasNoApoio ? estilos.esticar : null} />
-  ) : null;
   const quebras = dados ? (
     <LinhaDeBlocos nome="quebras" minimo={quebrasNoApoio ? Infinity : MINIMO_TABELA} preencher={comApoio}>
       <Cartao titulo="Por forma de pagamento" style={estilos.esticar}>
@@ -167,25 +162,26 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
             ))}
           </GradeDeIndicadores>
           {/* Tela larga (24/11; por proporção em 08/12): com espaço para a coluna de apoio, o que pede ação e o mês a mês ficam
-              à esquerda (três partes) e as previsões e o resultado do mês empilham à direita (uma parte), em vez de sobrar uma
+              à esquerda (três partes) e as previsões empilham à direita (uma parte), em vez de sobrar uma
               faixa vazia ao lado. As quebras (forma e plano) vão para a coluna mais curta sem elas (09/12, sem faixa embaixo das
               colunas): com a lista de quem deve longa, para a direita (antes a de apoio acabava ~930 px antes); curta, embaixo do
               mês a mês. As duas colunas têm a altura da mais alta e o último bloco de cada uma cresce até a base. */}
           {comApoio ? (
             <View style={estilos.duasColunas} testID="visao-com-coluna-de-apoio">
               <View style={estilos.colunaPrincipal}>
-                <View style={estilos.coluna} onLayout={(e) => setAlturaDaInadimplencia(e.nativeEvent.layout.height)}>{inadimplencia}</View>
-                {mensal}
+                <View style={[estilos.coluna, quebrasNoApoio && estilos.esticar]} onLayout={(e) => setAlturaDaPrincipal(e.nativeEvent.layout.height)}>
+                  {inadimplencia}
+                  {mensal}
+                </View>
                 {quebrasNoApoio ? null : quebras}
               </View>
               <View style={estilos.colunaDeApoio}>
                 <View onLayout={(e) => setAlturaDasPrevisoes(e.nativeEvent.layout.height)}>{previsoes}</View>
-                {resultado}
                 {quebrasNoApoio ? quebras : null}
               </View>
             </View>
           ) : (
-            <>{inadimplencia}{mensal}{previsoes}{resultado}{quebras}</>
+            <>{inadimplencia}{mensal}{previsoes}{quebras}</>
           )}
           <GlossarioDeMetricas titulo="Como calculamos estes números" chave="financeiro" metricas={METRICAS_DO_PAINEL}
             limites={{ titulo: 'Períodos e limites dos dados', itens: LIMITES_COM_ICONE }} />
@@ -324,8 +320,8 @@ const METRICAS_DO_PAINEL: readonly MetricaDoGlossario[] = DEFINICOES_DO_PAINEL.m
 function Dica({ termo }: { termo: TermoDoPainel }) {
   return <DicaDaMetrica termo={termo} texto={definicaoDoPainel(termo)} />;
 }
-/** Os `LIMITES_DOS_DADOS`, na ordem do domínio: geradas, resultado do mês e o filtro "Meus" (14/12, `ui/ListaComIcones`). */
-const LIMITES_COM_ICONE = comIcones(LIMITES_DOS_DADOS, [Receipt, Scale, Filter]);
+/** Os `LIMITES_DOS_DADOS` (14/12, `ui/ListaComIcones`). */
+const LIMITES_COM_ICONE = comIcones(LIMITES_DOS_DADOS, [Receipt]);
 /** A `NOTA_VENCEU_NO_PERIODO`: o que entra neste número e como ele difere do cartão Vencidas. */
 const DO_VENCEU_NO_PERIODO = comIcones(NOTA_VENCEU_NO_PERIODO, [CalendarRange, Receipt]);
 

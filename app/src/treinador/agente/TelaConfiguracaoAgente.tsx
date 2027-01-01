@@ -30,7 +30,7 @@ function JeitoDeResponder() {
 }
 
 const ENDERECO = caminhoDoItem('assistente-de-ia') as Href;
-const APARENCIA = `Aparência do ${NOME_DO_AGENTE}`;
+const FORCA_E_JEITO = `Força e jeito do ${NOME_DO_AGENTE}`;
 
 /** Dentro da `Tela`, que é quem mede a largura útil. */
 function Conteudo() {
@@ -47,7 +47,7 @@ function Conteudo() {
     return (
       <>
         {naAparencia
-          ? <Cabecalho key="aparencia" titulo={APARENCIA} descricao={`Como o ${NOME_DO_AGENTE} responde à equipe. O aluno não o vê.`} voltar={ENDERECO} acoes={comoUsar} />
+          ? <Cabecalho key="aparencia" titulo={FORCA_E_JEITO} descricao="O padrão da consultoria. Na conversa e em cada post dá para trocar a força." voltar={ENDERECO} acoes={comoUsar} />
           : <Cabecalho key="assistente" titulo="Assistente de IA" descricao={`Como o ${NOME_DO_AGENTE}, o assistente da equipe, responde. O aluno não o vê.`} acoes={comoUsar} />}
         <JeitoDeResponder />
       </>
@@ -57,7 +57,7 @@ function Conteudo() {
     <>
       <Cabecalho key="assistente" titulo="Assistente de IA" descricao={`O que o ${NOME_DO_AGENTE}, o assistente da equipe, leu, o que você combinou com ele e o que ele percebeu. O aluno não o vê.`}
         acoes={<>
-          <Botao rotulo={APARENCIA} tipo="secundario" Icone={SlidersHorizontal} aoTocar={() => confirmar(() => router.push({ pathname: ENDERECO as string, params: { ver: 'aparencia' } } as Href))} />
+          <Botao rotulo={FORCA_E_JEITO} tipo="secundario" Icone={SlidersHorizontal} aoTocar={() => confirmar(() => router.push({ pathname: ENDERECO as string, params: { ver: 'aparencia' } } as Href))} />
           {/* No celular os dois botões não cabem numa linha: a ajuda vira ícone. */}
           {ajuda && estreita ? <IconeBotao {...ajuda} moldura /> : comoUsar}
         </>} />
@@ -69,8 +69,8 @@ function Conteudo() {
 /**
  * Configurações › Assistente de IA (passo 4 de `docs/planos/assistente-operacional-ia.md` e A1 de `over-do-treinador-24-12.md`):
  * tela só de Configurações, no próprio endereço também no celular. O cartão só existe com a chave ligada e `AGENTE_USAR`
- * (`dominio/configuracoes`). Três abas no endereço (`?aba=`, `AbasDoOver`): Fontes, Como eu trabalho e O que o Over percebeu (A3); o jeito de
- * responder fica em `?ver=aparencia`, com o voltar do navegador e do aparelho. Quem não vê as fontes fica direto nele.
+ * (`dominio/configuracoes`). Três abas no endereço (`?aba=`, `AbasDoOver`): Fontes, Como eu trabalho e O que o Over percebeu (A3); a força e o jeito de
+ * responder ficam em `?ver=aparencia`, com o voltar do navegador e do aparelho. Quem não vê as fontes fica direto nele.
  */
 export function TelaConfiguracaoAgente() {
   return (
