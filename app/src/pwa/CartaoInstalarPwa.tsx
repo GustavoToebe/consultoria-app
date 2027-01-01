@@ -190,7 +190,16 @@ export function SecaoInstalarApp() {
   const itens = instalado ? ITENS.prompt : como.tipo === 'nada' ? ITENS_DO_MENU_DO_NAVEGADOR : ITENS[como.tipo];
   return (
     <View testID="secao-instalar-app" style={estilos.secao}>
-      <Texto variante="secao" nivel={3}>Instalar o app</Texto>
+      {/* O download do computador fica na linha do título: numa linha própria, a coluna passava da vizinha. */}
+      <View style={estilos.tituloDaSecao}>
+        <Texto variante="secao" nivel={3}>Instalar o app</Texto>
+        {!ehDesktop() && ofereceBaixarNoComputador(userAgent(), toquesMaximos()) ? (
+          <View style={estilos.noTitulo}>
+            <Botao tipo="fantasma" rotulo="Baixar para Windows ou Mac" Icone={Monitor}
+              aoTocar={() => void Linking.openURL(PAGINA_DE_DOWNLOAD).catch(() => avisar(FALHA_AO_ABRIR_APK, 'perigo'))} />
+          </View>
+        ) : null}
+      </View>
       <ListaComIcones itens={itens} />
       {instalado ? (
         <View style={estilos.instalado}>
@@ -202,10 +211,6 @@ export function SecaoInstalarApp() {
       ) : como.tipo === 'apk' ? (
         <Botao tipo="secundario" rotulo="Baixar app Android" Icone={Download}
           aoTocar={() => void Linking.openURL(como.url).catch(() => avisar(FALHA_AO_ABRIR_APK, 'perigo'))} />
-      ) : null}
-      {!ehDesktop() && ofereceBaixarNoComputador(userAgent(), toquesMaximos()) ? (
-        <Botao tipo="fantasma" rotulo="Baixar para Windows ou Mac" Icone={Monitor}
-          aoTocar={() => void Linking.openURL(PAGINA_DE_DOWNLOAD).catch(() => avisar(FALHA_AO_ABRIR_APK, 'perigo'))} />
       ) : null}
     </View>
   );
@@ -267,6 +272,9 @@ export function ItemInstalarNoMenu() {
 
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
+  tituloDaSecao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: espaco(1) },
+  // O alvo de 44 px sobra para cima e para baixo sem engordar a linha do título.
+  noTitulo: { marginVertical: -espaco(1.75) },
   secao: { gap: espaco(1.5), paddingVertical: espaco(1.5) },
   // A altura do botão (`ALVO_TOQUE`): trocar o botão por esta linha não muda o tamanho do cartão.
   instalado: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE },
