@@ -37,14 +37,19 @@ class GoogleAgendaRepositorio {
 
     /**
      * A linha do membro. {@code tokenCifrado} nulo = não conectado; {@code encerrando} = desconexão em andamento;
-     * {@code autorizando} = há um pedido de autorização ainda no prazo.
+     * {@code autorizando} = há um pedido de autorização ainda no prazo; {@code outrasToken} nulo = "outras agendas" desligada;
+     * {@code outrasAgendas} = hashes das escolhidas.
      */
     record Conexao(UUID id, UUID consultoriaId, UUID usuarioId, String tokenCifrado, String agendaId, String erro,
                    boolean encerrando, boolean mostrarTitulo, String syncToken, Instant sincronizadoEm, Instant conectadoEm,
-                   String falha, String falhaCodigo, boolean autorizando) {
+                   String falha, String falhaCodigo, boolean autorizando, String outrasToken, String outrasAgendas) {
 
         boolean conectada() {
             return tokenCifrado != null && !encerrando;
+        }
+
+        Set<String> escolhidas() {
+            return outrasAgendas == null || outrasAgendas.isEmpty() ? Set.of() : Set.of(outrasAgendas.split(","));
         }
 
         @Override
@@ -115,7 +120,8 @@ class GoogleAgendaRepositorio {
     private static final String COLUNAS = "c.id, c.consultoria_id, c.usuario_id, c.token_cifrado, c.agenda_id, c.erro, "
             + "c.encerrar_em is not null as encerrando, c.mostrar_titulo, c.sync_token, c.sincronizado_em, "
             + "coalesce(c.conectado_em, c.criado_em) as conectado_em, c.falha, c.falha_codigo, "
-            + "coalesce(c.estado_hash is not null and c.estado_expira_em > now(), false) as autorizando";
+            + "coalesce(c.estado_hash is not null and c.estado_expira_em > now(), false) as autorizando, "
+            + "c.outras_token_cifrado, c.outras_agendas";
 
     /** O evento de uma reserva online leva o nome de quem reservou no título: para o Google vai só "Reserva". */
     private static final String SERIE = "e.data_inicio, e.hora_inicio, e.duracao_minutos, e.local, e.recorrencia, "
@@ -148,7 +154,8 @@ class GoogleAgendaRepositorio {
                 rs.getObject("usuario_id", UUID.class), rs.getString("token_cifrado"), rs.getString("agenda_id"),
                 rs.getString("erro"), rs.getBoolean("encerrando"), rs.getBoolean("mostrar_titulo"), rs.getString("sync_token"),
                 instante(rs, "sincronizado_em"), instante(rs, "conectado_em"), rs.getString("falha"),
-                rs.getString("falha_codigo"), rs.getBoolean("autorizando")), parametros);
+                rs.getString("falha_codigo"), rs.getBoolean("autorizando"), rs.getString("outras_token_cifrado"),
+                rs.getString("outras_agendas")), parametros);
     }
 
     Optional<Conexao> doUsuario(UUID consultoriaId, UUID usuarioId) {
@@ -162,24 +169,61 @@ class GoogleAgendaRepositorio {
     }
 
     /** Guarda o hash do "state" do pedido de autorização; um pedido novo substitui o anterior. */
-    void iniciar(UUID consultoriaId, UUID usuarioId, String estadoHash, Instant expiraEm) {
-        jdbc.update("insert into google_agenda_conexao (consultoria_id, usuario_id, estado_hash, estado_expira_em) "
-                + "values (?, ?, ?, ?) on conflict (consultoria_id, usuario_id) do update set estado_hash = excluded.estado_hash, "
-                + "estado_expira_em = excluded.estado_expira_em", consultoriaId, usuarioId, estadoHash,
-                OffsetDateTime.ofInstant(expiraEm, ZoneOffset.UTC));
+    void iniciar(UUID consultoriaId, UUID usuarioId, String estadoHash, Instant expiraEm, boolean outras) {
+        jdbc.update("insert into google_agenda_conexao (consultoria_id, usuario_id, estado_hash, estado_expira_em, estado_outras) "
+                + "values (?, ?, ?, ?, ?) on conflict (consultoria_id, usuario_id) do update set estado_hash = excluded.estado_hash, "
+                + "estado_expira_em = excluded.estado_expira_em, estado_outras = excluded.estado_outras", consultoriaId, usuarioId,
+                estadoHash, OffsetDateTime.ofInstant(expiraEm, ZoneOffset.UTC), outras);
     }
 
-    /** Uso único: só vale para o mesmo membro e consultoria, dentro do prazo, e sai na mesma instrução. */
-    boolean consumirEstado(UUID consultoriaId, UUID usuarioId, String estadoHash) {
-        return jdbc.update("update google_agenda_conexao set estado_hash = null, estado_expira_em = null "
-                + "where consultoria_id = ? and usuario_id = ? and estado_hash = ? and estado_expira_em > now()",
-                consultoriaId, usuarioId, estadoHash) == 1;
+    /**
+     * Uso único: só vale para o mesmo membro e consultoria, dentro do prazo, e sai na mesma instrução. Vazio = não vale; senão, se
+     * o pedido era das outras agendas.
+     */
+    Optional<Boolean> consumirEstado(UUID consultoriaId, UUID usuarioId, String estadoHash) {
+        return jdbc.query("update google_agenda_conexao set estado_hash = null, estado_expira_em = null "
+                + "where consultoria_id = ? and usuario_id = ? and estado_hash = ? and estado_expira_em > now() "
+                + "returning estado_outras", (rs, n) -> rs.getBoolean(1), consultoriaId, usuarioId, estadoHash)
+                .stream().findFirst();
     }
 
-    /** O Google devolveu a pessoa sem autorizar: o pedido acabou, sem esperar o prazo. Quem já está ligado não é tocado. */
+    /** O Google devolveu a pessoa sem autorizar: o pedido acabou, sem esperar o prazo. A conexão já ligada não é tocada. */
     void abandonarEstado(UUID consultoriaId, UUID usuarioId) {
         jdbc.update("update google_agenda_conexao set estado_hash = null, estado_expira_em = null "
-                + "where consultoria_id = ? and usuario_id = ? and token_cifrado is null", consultoriaId, usuarioId);
+                + "where consultoria_id = ? and usuario_id = ? and (token_cifrado is null or estado_outras)", consultoriaId,
+                usuarioId);
+    }
+
+    /**
+     * Só com a ida e volta ainda na mesma conexão ({@code tokenPrincipal}) e sem a opção ter sido desligada depois do pedido
+     * ({@code estado_outras}): {@code false} = não ligou.
+     */
+    boolean ligarOutras(UUID consultoriaId, UUID id, String tokenDasOutras, String tokenPrincipal) {
+        return jdbc.update("update google_agenda_conexao set outras_token_cifrado = ?, outras_agendas = null "
+                + "where consultoria_id = ? and id = ? and token_cifrado = ? and encerrar_em is null and estado_outras",
+                tokenDasOutras,
+                consultoriaId, id, tokenPrincipal) == 1;
+    }
+
+    void escolherOutras(UUID consultoriaId, UUID id, String hashes) {
+        jdbc.update("update google_agenda_conexao set outras_agendas = ? where consultoria_id = ? and id = ? "
+                + "and outras_token_cifrado is not null", hashes, consultoriaId, id);
+    }
+
+    /** Só se o token que o Google recusou ainda é o guardado: quem religou no meio da leitura não perde o novo. */
+    boolean apagarOutrasRecusadas(UUID consultoriaId, UUID id, String tokenRecusado) {
+        return jdbc.update("update google_agenda_conexao set outras_token_cifrado = null, outras_agendas = null "
+                + "where consultoria_id = ? and id = ? and outras_token_cifrado = ?", consultoriaId, id, tokenRecusado) == 1;
+    }
+
+    /**
+     * Token, escolhas e o pedido em andamento da opção saem juntos; a ida e volta continua. Com a desconexão em andamento não
+     * mexe: o token ainda vai ser revogado.
+     */
+    void desligarOutras(UUID consultoriaId, UUID id) {
+        jdbc.update("update google_agenda_conexao set outras_token_cifrado = null, outras_agendas = null, "
+                + "estado_hash = case when estado_outras then null else estado_hash end, estado_outras = false "
+                + "where consultoria_id = ? and id = ? and encerrar_em is null", consultoriaId, id);
     }
 
     /** Só liga a linha sem token: quem ainda guarda um (ligado ou encerrando) não é sobrescrito. {@code false} = não ligou. */
@@ -229,7 +273,8 @@ class GoogleAgendaRepositorio {
 
     void pedirEncerramento(UUID consultoriaId, UUID id) {
         jdbc.update("update google_agenda_conexao set encerrar_em = now(), estado_hash = null, estado_expira_em = null, "
-                + "tentativas = 0, proxima_tentativa = now() where consultoria_id = ? and id = ?", consultoriaId, id);
+                + "outras_agendas = null, tentativas = 0, proxima_tentativa = now() "
+                + "where consultoria_id = ? and id = ?", consultoriaId, id);
         esvaziarFila(consultoriaId, id);
         porId(consultoriaId, id).ifPresent(c -> destravarEventos(consultoriaId, c.usuarioId()));
         jdbc.update("update google_agenda_vinculo set mudou_em = null where consultoria_id = ? and conexao_id = ?",
@@ -277,8 +322,8 @@ class GoogleAgendaRepositorio {
      * Com {@code manterAgenda} a agenda continua no Google, então o id fica e a fila segue anotando o que mudar.
      */
     void interromper(Conexao c, String erro, boolean manterAgenda) {
-        if (jdbc.update("update google_agenda_conexao set token_cifrado = null, "
-                + "agenda_id = case when ? then agenda_id end, erro = ? "
+        if (jdbc.update("update google_agenda_conexao set token_cifrado = null, outras_token_cifrado = null, "
+                + "outras_agendas = null, agenda_id = case when ? then agenda_id end, erro = ? "
                 + "where consultoria_id = ? and id = ? and token_cifrado is not distinct from ?",
                 manterAgenda, erro, c.consultoriaId(), c.id(), c.tokenCifrado()) != 1) {
             return;

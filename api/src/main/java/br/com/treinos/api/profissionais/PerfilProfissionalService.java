@@ -18,6 +18,7 @@ import br.com.treinos.api.inscricoes.CodigoDeInscricao;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PlanoDaPagina;
 import br.com.treinos.api.inscricoes.InscricaoService;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.ItemDaOferta;
+import br.com.treinos.api.profissionais.ProfissionaisDtos.MembroDaPagina;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilPublico;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilRequest;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilResponse;
@@ -42,6 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -343,7 +345,7 @@ public class PerfilProfissionalService {
         return new Contato(p.getUsuarioId(), p.getNomePublico(), p.getWhatsapp(), consentimento(marcaDaSessao().nome()));
     }
 
-    static String consentimento(String consultoria) {
+    public static String consentimento(String consultoria) {
         return "Autorizo enviar meu nome e WhatsApp à consultoria " + consultoria + " para ela entrar em contato comigo.";
     }
 
@@ -366,6 +368,21 @@ public class PerfilProfissionalService {
                 p.getWhatsapp() != null, planos,
                 new MarcaDaLoja(m.nome(), m.corPrimaria(), m.fonteTitulo(), m.temaPadrao(), m.logoUrl()), codigoDaLoja,
                 consentimento(m.nome()), atendimentos(p.getUsuarioId()), oferta(p), capa != null, capa);
+    }
+
+    /** A equipe na página pública da consultoria da sessão: a mesma regra da busca, perfil publicado de membro ativo, por nome. */
+    @Transactional(readOnly = true)
+    public List<MembroDaPagina> equipeDaPagina() {
+        LocalDate hoje = FaixaDeData.hoje();
+        return perfis.findByPublicadoTrue().stream()
+                .filter(p -> usuarios.findById(p.getUsuarioId()).filter(Usuario::isAtivo).isPresent())
+                .sorted(Comparator.comparing((PerfilProfissional p) -> Buscas.semAcento(p.getNomePublico()))
+                        .thenComparing(PerfilProfissional::getId))
+                .map(p -> {
+                    Instant foto = fotoDe(p);
+                    return new MembroDaPagina(p.getCodigoPublico(), p.getNomePublico(), p.getEspecialidades(),
+                            p.registroVerificado(hoje) ? p.getVerificadoEm() : null, foto != null, foto, atendimentos(p.getUsuarioId()));
+                }).toList();
     }
 
     /** Os links de reserva ativos, só de quem ainda pode mexer na agenda (senão o link responde 404). */

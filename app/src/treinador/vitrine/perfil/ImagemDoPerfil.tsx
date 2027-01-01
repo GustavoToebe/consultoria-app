@@ -2,7 +2,6 @@ import { Camera } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
-import type { PerfilProfissional } from '../../../api/profissionais';
 import { anexarFoto } from '../../../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import { apagarTemporaria } from '../../../aluno/atualizacao/fotos/fotosLocais';
 import { escolherFoto, FotoRecusada, type FotoPronta, type OrigemDaFoto } from '../../../aluno/atualizacao/fotos/prepararFoto';
@@ -22,17 +21,18 @@ const descartar = (foto: FotoPronta) => {
   if (!WEB) void apagarTemporaria(foto.uri);
 };
 
-/** Foto ou capa do perfil: escolher, soltar, trocar e remover, gravadas na hora (fora do "Salvar perfil"). */
-export function ImagemDoPerfil({ nome, chave, tem, baixar, trocar, remover, aoTrocar, aoRemover, aoOcupar, ocupado }: {
+/** Foto ou capa do perfil, ou capa da página da consultoria: escolher, soltar, trocar e remover, gravadas na hora (fora do "Salvar"). */
+export function ImagemDoPerfil<T>({ nome, dono = 'do perfil', chave, tem, baixar, trocar, remover, aoTrocar, aoRemover, aoOcupar, ocupado }: {
   /** "Foto" ou "Capa": os avisos e o nome acessível ("Foto do perfil salva."). */
   nome: string;
+  dono?: string;
   /** Muda quando a imagem é outra. */
   chave: string;
   tem: boolean;
   baixar: () => Promise<Blob>;
-  trocar: (arquivo: FormData) => Promise<PerfilProfissional>;
+  trocar: (arquivo: FormData) => Promise<T>;
   remover: () => Promise<void>;
-  aoTrocar: (p: PerfilProfissional) => void;
+  aoTrocar: (gravado: T) => void;
   aoRemover: () => void;
   aoOcupar: (ocupada: boolean) => void;
   ocupado: boolean;
@@ -40,7 +40,7 @@ export function ImagemDoPerfil({ nome, chave, tem, baixar, trocar, remover, aoTr
   const { avisar } = useAviso();
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const rotulo = `${nome} do perfil`;
+  const rotulo = `${nome} ${dono}`;
 
   const gravar = async (acao: () => Promise<void>) => {
     setEnviando(true);

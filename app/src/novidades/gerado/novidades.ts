@@ -24,6 +24,88 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-cor-do-tipo-de-serie",
+    "data": "2027-01-01",
+    "titulo": "Escolha a cor de cada tipo de série",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [
+      "MODELO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na metodologia, abra um tipo de série e escolha a cor dele. A mesma cor aparece no treino e no app do aluno; \"Voltar à cor padrão\" desfaz.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-inicio-notas-e-agenda",
+    "data": "2027-01-01",
+    "titulo": "Início: período nas notas e agenda mais limpa",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Notas para ver, o filtro escolhe o período e tocar numa nota abre o treino já no exercício dela. A Agenda do Início mostra os Próximos 30 dias e avisa quando neles só há aniversários.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-profissao-de-quem-respondeu",
+    "data": "2027-01-01",
+    "titulo": "Preencher a profissão de quem já respondeu",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "ALUNO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Interessados, o menu ⋯ tem \"Preencher profissão de quem já respondeu\": o app usa a anamnese e a inscrição e não troca o que já está preenchido.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-segunda-conta-e-saldo",
+    "data": "2027-01-01",
+    "titulo": "Contas: nome da segunda conta do mesmo banco",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A segunda conta no mesmo banco já vem com o número no nome, como \"Caixa 2\". E o Saldo inicial diz de que dia é o valor pedido.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",
     "data": "2026-12-31",
     "titulo": "Menos toques para achar e abrir o aluno",
@@ -43,6 +125,23 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": [
       646
     ]
+  },
+  {
+    "id": "nov-2026-12-app-de-computador",
+    "data": "2026-12-31",
+    "titulo": "Overtraining para Windows e Mac",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O Overtraining tem aplicativo de computador, com abas e atalhos de teclado. Baixe em Aparência e preferências ou em overtraining.app/baixar.",
+    "corpo": "É a mesma conta do navegador, e depois de instalado o aplicativo se atualiza sozinho.\n\n- Baixe em [overtraining.app/baixar](https://www.overtraining.app/baixar).\n- Na primeira vez, o Windows ou o Mac avisa antes de abrir: a página de download diz como seguir.",
+    "prs": []
   },
   {
     "id": "nov-2026-12-chave-pix-na-conta",
@@ -217,6 +316,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Máquina sem esse ajuste:** aparece quando o aluno marca que a máquina dele não divide o peso.\n- **Histórico:** a linha \"Pedido\" vem acima do que ele fez, com o plano que valia no dia.",
     "prs": [
       646
+    ]
+  },
+  {
+    "id": "nov-2026-12-posts-ja-tenho-o-texto",
+    "data": "2026-12-31",
+    "titulo": "Posts: cole o seu texto e o app divide em páginas",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/posts",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Posts, Novo post › Já tenho o texto monta o carrossel com o que você colou, sem mudar nenhuma palavra e sem gastar créditos. Também há o estilo novo Manchete.",
+    "corpo": "- **Onde fica:** em Posts, toque em Novo post e escolha Já tenho o texto.\n- **Como divide:** uma linha em branco começa outra página. O que vier depois de \"Legenda:\" vai para a legenda.\n- **Confira antes:** mude a ordem das páginas, escolha o estilo e abra no editor.\n- **Manchete:** título grande, a sua marca no alto e uma seta para passar. Está em Aparência, junto dos outros estilos.",
+    "prs": [
+      658
     ]
   },
   {

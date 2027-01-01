@@ -2,15 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext } from 'react';
 import { Appearance } from 'react-native';
 
-import { CHAVE_MODO_DA_ABERTURA, coresDaAbertura, type CoresDaAbertura, type Festa, festaDoInstante, lerModoGuardado, type ModoDaAbertura } from './festas';
+import { anoDaVirada, CHAVE_MODO_DA_ABERTURA, coresDaAbertura, type CoresDaAbertura, type Festa, festaDoInstante, lerModoGuardado, type ModoDaAbertura } from './festas';
 
 /** Claro ou escuro, e Natal, Ano Novo ou nada: decidido uma vez por abertura e lido pelas peças dela. */
-export type VisualDaAbertura = { modo: ModoDaAbertura; festa: Festa | null; cores: CoresDaAbertura };
+export type VisualDaAbertura = { modo: ModoDaAbertura; festa: Festa | null; ano: number; cores: CoresDaAbertura };
 
-export const visualDe = (modo: ModoDaAbertura, festa: Festa | null): VisualDaAbertura => ({ modo, festa, cores: coresDaAbertura(modo, festa) });
+export const visualDe = (modo: ModoDaAbertura, festa: Festa | null, ano: number): VisualDaAbertura => ({ modo, festa, ano, cores: coresDaAbertura(modo, festa) });
 
 /** Sem provedor, a tela escura de sempre (a da abertura nativa). */
-const Contexto = createContext<VisualDaAbertura>(visualDe('ESCURO', null));
+const Contexto = createContext<VisualDaAbertura>(visualDe('ESCURO', null, 0));
 export const ProvedorDoVisual = Contexto.Provider;
 export const useVisual = () => useContext(Contexto);
 
@@ -28,7 +28,8 @@ export async function escolherVisual(): Promise<VisualDaAbertura> {
   } catch {
     // Sem leitura: o do aparelho.
   }
-  return visualDe(modo ?? (Appearance.getColorScheme() === 'light' ? 'CLARO' : 'ESCURO'), festaDoInstante(Date.now()));
+  const agora = Date.now();
+  return visualDe(modo ?? (Appearance.getColorScheme() === 'light' ? 'CLARO' : 'ESCURO'), festaDoInstante(agora), anoDaVirada(agora));
 }
 
 /** Guarda o modo em uso para a próxima abertura; nulo = a pessoa segue o aparelho, e a abertura também. Nunca lança. */

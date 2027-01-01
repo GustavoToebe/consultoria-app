@@ -12,6 +12,31 @@ import java.util.Optional;
 interface GoogleCliente {
 
     String ESCOPO = "https://www.googleapis.com/auth/calendar.app.created";
+    /** Só de "Mostrar minhas outras agendas", e só depois que a pessoa liga a opção. */
+    String ESCOPO_LISTA = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+    String ESCOPO_EVENTOS_PROPRIOS = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
+
+    /**
+     * Uma agenda que é da pessoa. O {@code id} da principal é o e-mail da conta: não vai ao banco nem à lista de agendas; o link
+     * de cada evento o leva ao navegador da própria pessoa.
+     */
+    record Agenda(String id, String nome, String cor) {
+        @Override
+        public String toString() {
+            return "Agenda[***]";
+        }
+    }
+
+    /** Um evento de outra agenda: início e fim como em {@link Lido}; {@code titulo} e {@code link} podem ser nulos. */
+    record DeOutraAgenda(String titulo, Temporal inicio, Temporal fim, String link) {
+        @Override
+        public String toString() {
+            return "DeOutraAgenda[***]";
+        }
+    }
+
+    /** {@code incompleto}: a agenda tem mais eventos no período do que o teto de páginas. */
+    record Janela(List<DeOutraAgenda> eventos, boolean incompleto) { }
 
     /** O que o código de autorização deu; {@code tokenDeRenovacao} pode vir vazio. */
     record Concessao(String tokenDeRenovacao, String tokenDeAcesso, String escopos) {
@@ -135,4 +160,10 @@ interface GoogleCliente {
     Optional<List<Lido>> instancias(String tokenDeAcesso, String agendaId, String eventoId, Instant de, Instant ate, int maximo);
 
     void revogar(String token);
+
+    /** Só as agendas de que a pessoa é dona. */
+    List<Agenda> agendasProprias(String tokenDeAcesso);
+
+    /** Os eventos entre os dois instantes, com as séries já expandidas; só título, horário e link são pedidos. */
+    Janela eventosDaAgenda(String tokenDeAcesso, String agendaId, Instant de, Instant ate);
 }

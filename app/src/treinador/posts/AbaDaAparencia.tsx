@@ -83,7 +83,7 @@ export function AbaDaAparencia({ documento, indice, marca, envio, baixar, aoMuda
       {documento.estilo === 'TEXTO' ? null : (
         <>
           <Interruptor rotulo={comLogo ? 'Mostrar a logo' : 'Mostrar o nome da consultoria'} valor={documento.comMarca} aoMudar={(comMarca) => aoMudar({ comMarca })}
-            ajuda={comLogo ? 'Embaixo, em todas as páginas.' : 'Embaixo, em todas as páginas. Com logo cadastrada em Marca, sai a logo.'} />
+            ajuda={`${documento.estilo === 'MANCHETE' ? 'No alto' : 'Embaixo'}, em todas as páginas.${comLogo ? '' : ' Com logo cadastrada em Marca, sai a logo.'}`} />
           {documento.comMarca ? (
             <Escolha rotulo="Tamanho da marca" distribuida="larguraToda" valor={documento.tamanhoDaMarca} aoMudar={(tamanhoDaMarca) => aoMudar({ tamanhoDaMarca })}
               // Sem logo já sai só o nome: a opção não mudaria nada.

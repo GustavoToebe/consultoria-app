@@ -91,13 +91,13 @@ class FibraDoAlimentoIntegrationTest extends AbstractIntegrationTest {
                     new BigDecimal(recusa.getKey())), 422);
             assertThat(erro.path("codigo").asString()).isEqualTo("ALIMENTO_INVALIDO");
             assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("fibra");
-            assertThat(erro.toString()).doesNotContain(recusa.getValue());
+            assertThat(textoParaAPessoa(erro)).doesNotContain(recusa.getValue());
         }
         // Na edição vale o mesmo, e o alimento não muda.
         String id = api.post("/alimentos", login, alimento("Fibra editada fictícia", 4), 200).path("id").asString();
         JsonNode erro = api.put("/alimentos/" + id, login, alimento("Fibra editada fictícia", 123456), 422);
         assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("fibra");
-        assertThat(erro.toString()).doesNotContain("123456");
+        assertThat(textoParaAPessoa(erro)).doesNotContain("123456");
         assertThat(fibraGravada(id)).isEqualByComparingTo("4");
     }
 
@@ -230,7 +230,7 @@ class FibraDoAlimentoIntegrationTest extends AbstractIntegrationTest {
         JsonNode erro = api.post("/planos-dieta/" + id + "/publicar", login,
                 Map.of("versao", salvo.path("plano").path("versao").asLong(), "confirmarAvisos", true), 422);
         assertThat(erro.path("codigo").asString()).isEqualTo("PLANO_INVALIDO");
-        assertThat(erro.toString()).doesNotContain("123456");
+        assertThat(textoParaAPessoa(erro)).doesNotContain("123456");
     }
 
     @Test
@@ -280,5 +280,10 @@ class FibraDoAlimentoIntegrationTest extends AbstractIntegrationTest {
 
     private BigDecimal fibraGravada(String id) {
         return jdbc.queryForObject("select fibra from alimento where id = ?::uuid", BigDecimal.class, id);
+    }
+
+    /** A mensagem e os campos: a hora e o id do pedido são dígitos ao acaso ("05:05:01.234" já conteve o "1.234"). */
+    private static String textoParaAPessoa(JsonNode erro) {
+        return erro.path("message").asString() + erro.path("fieldErrors");
     }
 }
