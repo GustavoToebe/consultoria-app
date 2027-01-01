@@ -98,7 +98,7 @@ Escolhas da E2 onde o plano não dizia (a confirmar):
 
 Feito: V611, os campos na API, `dominio/registroDoDiaDoCiclo.ts`, `anelDoCiclo`, tipos e rotas. Falta a tela.
 
-**O que para no merge (D5).** A V611 refaz dois CHECK de `ciclo_dia`, tabela que já existe: pela regra do
+**O que para no merge (D5).** A V616 (era V611) refaz dois CHECK de `ciclo_dia`, tabela que já existe: pela regra do
 `classificar-migrations.sh` ela é `quebra` (conferir depois do commit; o script só enxerga o que está commitado) e o `atualizar.sh`
 da Central (`trocar_slot_da_api`, modo `parar-antes`, lido em `origin/main` no commit `cd26310`) para e remove o slot no ar **antes**
 de subir o novo.
@@ -131,6 +131,35 @@ Escolhas onde o plano não dizia (a confirmar):
 - As opções de fluxo, cólica, energia e sono usam a `Escolha` segmentada do app (a imagem mostra caixas separadas).
 - Três colunas a partir da faixa larga (1600 px de área): anel; registro; calendário e histórico. O resumo entra na E4.
 - A `GuardaDeSaida` passou a existir no layout do aluno: o dia que não salvou pergunta antes de sair da tela.
+
+### Publicação da E3, junto com os cuidados (A1) (31/12)
+
+Junção com a `main`: a migration virou **V616** (a V611 foi usada lá); 278 migrations nesta branch. Os cuidados usam a V617.
+Conferir a `main` na hora do merge: o Flyway roda sem `out-of-order`, então migration menor que ainda não subiu (a V615 de outra
+frente) precisa ir antes ou trocar de número. Uma parada só, na hora de menos uso, depois de ensaio numa cópia do banco e backup
+conferido. A chave do ciclo continua desligada.
+
+- **Volta:** corrigir para a frente. Voltar a versão só se a API nova não abrir: volta a imagem anterior da API e a do site; o
+  banco fica migrado, sem desfazer migration e sem restaurar backup (há só coluna nova e CHECK mais folgado). Com a anterior no
+  ar, o ciclo fica desligado. Com os cuidados no mesmo deploy, seguir também a volta de `docs/planos/cuidados-de-saude.md`.
+
+**Contagem de lesões (só leitura, só números, sem dado de aluno).** Antes da parada:
+
+```sql
+SELECT consultoria_id, count(*) AS lesoes FROM lesao_aluno GROUP BY ROLLUP (consultoria_id) ORDER BY consultoria_id NULLS LAST;
+```
+
+Depois da API nova no ar (a linha com `consultoria_id` vazio é o total):
+
+```sql
+SELECT l.consultoria_id, count(*) AS lesoes, count(c.id) AS copiadas
+FROM lesao_aluno l
+LEFT JOIN cuidado_saude c ON c.id = l.id AND c.consultoria_id = l.consultoria_id AND c.aluno_id = l.aluno_id
+GROUP BY ROLLUP (l.consultoria_id) ORDER BY l.consultoria_id NULLS LAST;
+```
+
+Vale quando `lesoes` é igual ao de antes e `copiadas` é igual a `lesoes`, no total e em cada consultoria. Diferente: parar e
+levar só os números.
 
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
@@ -416,7 +445,7 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
     que leia o ciclo; lembrete em cada momento e desligado junto.
   - Jest: fase só no Ciclo natural; troca de momento reinicia a conta; sem momento informado.
   - E2e: ligar escolhendo nível; quem já usa vê o aviso e nada muda; masculino, Outro e não informado sem nada do ciclo; Meus dados explica.
-- [x] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra em 9f0ad63ba (migration hoje V611); tela pronta no worktree, aguarda o lote — commit/run: —
+- [x] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra em 9f0ad63ba (migration hoje V616); tela pronta no worktree, aguarda o lote — commit/run: —
   - Executor: `executor` (migration, campos e regra de salvar), depois `executor-front`.
   - Jest: fila de salvar (um por vez, vale o último), Desfazer, dia vazio apaga, seleção do período.
   - API: dia só com energia; valores inválidos; sintomas antigos legíveis; aceite da versão 2 exigido.

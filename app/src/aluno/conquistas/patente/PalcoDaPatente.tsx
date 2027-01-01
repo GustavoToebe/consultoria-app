@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import type { EstiloDoElo } from '../../../api/gamificacaoTipos';
 import { DURACAO_DO_CLARAO, particulasDe, type FaceDaPatente } from '../../../dominio/comemoracaoDaPatente';
 import { LUZ_DA_PATENTE, PEDRA_DA_PATENTE } from '../../../tema/tokens';
 import { AneisDeChoque, Cintilacoes, Clarao, HaloAntigo, HaloNovo, PontosDeLuz, RaiosDeLuz, RiscosPuxados, type Palco } from './pecas';
@@ -13,8 +14,8 @@ const ESCALA_DO_SIMBOLO = 1.62;
  * A cena inteira, decorativa: o que ela conta está nos textos. As peças de antes do estouro (símbolo antigo, riscos, anéis,
  * pedaços e clarão) saem da memória quando a cena acaba. `parado` monta só o estado final, sem partícula nenhuma.
  */
-export function PalcoDaPatente({ palco, de, para, poucas, acabou, parado, altura }: {
-  palco: Palco; de: FaceDaPatente; para: FaceDaPatente; poucas: boolean; acabou: boolean; parado: boolean; altura: number;
+export function PalcoDaPatente({ palco, de, para, estilo, poucas, acabou, parado, altura }: {
+  palco: Palco; de: FaceDaPatente; para: FaceDaPatente; estilo?: EstiloDoElo; poucas: boolean; acabou: boolean; parado: boolean; altura: number;
 }) {
   const escala = ESCALA_DO_SIMBOLO * palco.u;
   const particulas = particulasDe(para.codigo, poucas);
@@ -27,12 +28,12 @@ export function PalcoDaPatente({ palco, de, para, poucas, acabou, parado, altura
       {acabou ? null : (
         <>
           <RiscosPuxados palco={palco} quantos={particulas.riscos} cor={luzAntiga} />
-          <SimboloAntigo palco={palco} patente={de} escala={escala} />
+          <SimboloAntigo palco={palco} patente={de} estiloDoElo={estilo} escala={escala} />
           <Pedacos palco={palco} patente={de} escala={escala} />
           <AneisDeChoque palco={palco} cor={luz} />
         </>
       )}
-      <SimboloNovo palco={palco} patente={para} escala={escala} particulas={particulas} parado={parado} />
+      <SimboloNovo palco={palco} patente={para} estiloDoElo={estilo} escala={escala} particulas={particulas} parado={parado} />
       {parado ? null : (
         <>
           <Cintilacoes palco={palco} quantas={particulas.cintilacoes} />

@@ -245,7 +245,7 @@ export function TelaSobreEDiagnostico({
         await aoAlterarComputadorCompartilhado?.(novoValor);
         if (novoValor) {
           setAvisoPrivacidade(
-            'Modo computador compartilhado aplicado imediatamente: os dados locais deste computador foram removidos do disco.',
+            'Os dados desta conta foram removidos; fotos e dados de outras contas saem na próxima abertura do app.',
           );
         }
       } catch {

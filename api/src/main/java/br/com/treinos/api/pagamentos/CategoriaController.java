@@ -2,6 +2,7 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.CategoriaRequest;
 import br.com.treinos.api.pagamentos.MovimentacoesDtos.CategoriaResponse;
+import br.com.treinos.api.pagamentos.MovimentacoesDtos.UsoDasCategorias;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +33,12 @@ public class CategoriaController {
     @GetMapping("/financeiro/categorias")
     public List<CategoriaResponse> listar() {
         return categorias.listar();
+    }
+
+    @PreAuthorize(LER)
+    @GetMapping("/financeiro/categorias/uso")
+    public UsoDasCategorias uso() {
+        return categorias.uso();
     }
 
     @PreAuthorize(ALTERAR)

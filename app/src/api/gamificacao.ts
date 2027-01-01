@@ -1,6 +1,6 @@
 import { requisicao } from './cliente';
 import type {
-  ConfiguracaoDaGamificacao, Emblema, FimDeTemporada, GamificacaoDoAluno, HistoricoDeTemporadas, NovidadesDaGamificacao, PaginaDoExtrato, PatenteNova,
+  ConfiguracaoDaGamificacao, Emblema, EstiloDoElo, FimDeTemporada, GamificacaoDoAluno, HistoricoDeTemporadas, NovidadesDaGamificacao, PaginaDoExtrato, PatenteNova,
   PeriodoDoRanking, Ranking, RegrasDaGamificacao, ResumoDaGamificacao,
 } from './gamificacaoTipos';
 
@@ -15,6 +15,9 @@ export const obterTemporadas = () => requisicao<HistoricoDeTemporadas>('/aluno/g
 /** Logo antes de mostrar o fim da temporada: como a da patente, a API devolve uma vez só por aluno. */
 export const pedirFimDaTemporada = () => requisicao<{ fimDeTemporada: FimDeTemporada | null }>('/aluno/gamificacao/temporada/comemorada', { metodo: 'POST' });
 export const usarMolduraDaTemporada = (usar: boolean) => requisicao<void>('/aluno/gamificacao/moldura', { metodo: 'PUT', corpo: { usar } });
+/** 422 `ESTILO_DO_ELO_INDISPONIVEL` se a consultoria desligou o estilo. */
+export const usarEstiloDoElo = (estilo: EstiloDoElo) =>
+  requisicao<void>('/aluno/gamificacao/estilo-do-elo', { metodo: 'PUT', corpo: { estilo } });
 export const obterRanking = (periodo: PeriodoDoRanking) => requisicao<Ranking>(`/aluno/gamificacao/ranking?periodo=${periodo}`);
 export const participarDoRanking = (participa: boolean) =>
   requisicao<void>('/aluno/gamificacao/ranking/participacao', { metodo: 'PUT', corpo: { participa } });

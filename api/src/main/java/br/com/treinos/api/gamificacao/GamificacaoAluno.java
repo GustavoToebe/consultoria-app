@@ -1,10 +1,13 @@
 package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.gamificacao.regras.Calculo.Sequencia;
+import br.com.treinos.api.gamificacao.regras.EstiloDoElo;
 import br.com.treinos.api.gamificacao.regras.Patente;
 import br.com.treinos.api.gamificacao.regras.Temporada;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.DynamicUpdate;
@@ -77,6 +80,11 @@ public class GamificacaoAluno {
     @Column(name = "moldura_de_temporada", nullable = false)
     private boolean molduraDeTemporada;
 
+    /** A escolha, guardada mesmo quando a consultoria desliga o estilo: quem lê passa por {@link EstiloDoElo#efetivo}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estilo_do_elo", nullable = false)
+    private EstiloDoElo estiloDoElo = EstiloDoElo.LAPIDADO;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm = Instant.now();
 
@@ -124,6 +132,8 @@ public class GamificacaoAluno {
     void verTemporada(int codigo) { this.temporadaVista = codigo; }
     void usarMolduraDeTemporada(boolean usar) { this.molduraDeTemporada = usar; }
 
+    void usarEstiloDoElo(EstiloDoElo estilo) { this.estiloDoElo = estilo; }
+
     void participar(boolean participa) { this.foraDoRanking = !participa; }
     void verAvisoDoRanking(Instant quando) {
         if (rankingAvisadoEm == null) {
@@ -146,4 +156,5 @@ public class GamificacaoAluno {
     public Instant getTemporadaCalculadaEm() { return temporadaCalculadaEm; }
     public Integer getTemporadaVista() { return temporadaVista; }
     public boolean isMolduraDeTemporada() { return molduraDeTemporada; }
+    public EstiloDoElo getEstiloDoElo() { return estiloDoElo; }
 }

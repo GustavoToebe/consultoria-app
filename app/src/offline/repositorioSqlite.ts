@@ -5,7 +5,7 @@ import { aplicarRascunho, podarRascunhos, semRascunhosDaSerie, type MudancaDoRas
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import type { UltimaNota } from '../dominio/notaDoExercicio';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
-import type { PlacasSalvas } from './placasDoAluno';
+import { lerPlacasSalvas, type PlacasSalvas } from './placasDoAluno';
 import { lerCargaExtra } from '../dominio/unidadeDeCarga';
 import { lerMontagem } from '../dominio/aparelho';
 import { ehDoPlano } from '../dominio/registroDeCardio';
@@ -1445,8 +1445,20 @@ export class RepositorioSqlite implements RepositorioLocal {
   apagarTudo(): Promise<void> {
     const executar = async () => {
       this.encerrado = true;
+      let falha: { erro: unknown } | null = null;
+      // Esvazia antes: apagar o arquivo falha calado (outra conexão aberta no mesmo banco, `bancoExpo.apagar`).
+      try {
+        await this.esvaziar((await this.abrir()).banco);
+      } catch (erro) {
+        falha = { erro };
+      }
       await this.fecharConexao();
       await this.fabrica.apagar(this.nome);
+      if (falha) {
+        // Não apagou: quem pediu continua na conta, então volta a gravar.
+        this.encerrado = false;
+        throw falha.erro;
+      }
     };
     const resultado = this.fila.then(executar, executar);
     this.fila = resultado.catch(() => undefined);
@@ -1463,9 +1475,22 @@ export class RepositorioSqlite implements RepositorioLocal {
     await t.rodar('delete from carga_trabalho');
     // O início do treino é só do aparelho e não é fila: sai com o resto dos dados da pessoa.
     await t.rodar('delete from inicio_do_treino');
-    // Notas e mídia (D5/D6) não ficam na fila retida: saem na recusa da sessão e no "Sair", como o resto do que é da pessoa.
-    await t.rodar('delete from nota_de_exercicio');
-    await t.rodar('delete from midia_pendente');
+  }
+
+  /** Todas as tabelas vazias, com as páginas zeradas (`secure_delete`). */
+  private async esvaziar(banco: BancoSql): Promise<void> {
+    await banco.transacao(async (t) => {
+      await this.apagarDadosDaPessoa(t);
+      await t.rodar('delete from registro');
+      await t.rodar('delete from registro_mobilidade');
+      await t.rodar('delete from sessao_concluida');
+      await t.rodar('delete from agua_do_dia');
+      await t.rodar('delete from marcacao_da_dieta');
+      await t.rodar('delete from registro_cardio');
+      await t.rodar('delete from nota_de_exercicio');
+      await t.rodar('delete from midia_pendente');
+    });
+    await banco.executar('vacuum').catch(() => undefined);
   }
 
   reterSoAFila(): Promise<number> {
@@ -1482,23 +1507,29 @@ export class RepositorioSqlite implements RepositorioLocal {
         const digitado = podarRascunhos(await this.lerDocumento<unknown>(t, 'rascunhosDeSerie'), limiteGuardados(this.agora()));
         const digitados = Object.keys(digitado).length;
         const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerDocumento<unknown>(t, 'aparelhos')));
+        const placas = lerPlacasSalvas(await this.lerDocumento<unknown>(t, 'placasDoAluno')).pendentes;
         await this.apagarDadosDaPessoa(t);
+        if (placas.length) await this.gravarDocumento(t, 'placasDoAluno', { porExercicio: {}, pendentes: placas });
         if (aparelhos.length) await this.gravarDocumento(t, 'aparelhos', aparelhos);
         if (digitados) await this.gravarDocumento(t, 'rascunhosDeSerie', digitado);
         if (preferencia?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeMarcacao', preferencia);
         if (daAgua?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeAgua', daAgua);
         await t.rodar("delete from registro where situacao = 'ENVIADO'");
-        await t.rodar("delete from registro_mobilidade where situacao <> 'LOCAL'");
-        await t.rodar("delete from sessao_concluida where situacao <> 'LOCAL'");
-        await t.rodar("delete from agua_do_dia where situacao <> 'LOCAL'");
-        await t.rodar("delete from marcacao_da_dieta where situacao <> 'LOCAL'");
-        await t.rodar("delete from registro_cardio where situacao <> 'LOCAL'");
+        await t.rodar("delete from registro_mobilidade where situacao = 'ENVIADO'");
+        await t.rodar("delete from nota_de_exercicio where situacao = 'ENVIADO'");
+        await t.rodar("delete from midia_pendente where estado = 'enviada'");
+        // A sessão já aceita fica enquanto houver foto ou vídeo dela por enviar (a mídia só sai depois dela).
+        await t.rodar("delete from sessao_concluida where situacao = 'ENVIADO' and id not in (select sessao_concluida_id from midia_pendente)");
+        await t.rodar("delete from agua_do_dia where situacao = 'ENVIADO'");
+        await t.rodar("delete from marcacao_da_dieta where situacao = 'ENVIADO'");
+        await t.rodar("delete from registro_cardio where situacao = 'ENVIADO'");
         const { n } = (await t.primeiro<{ n: number }>(
           'select (select count(*) from registro) + (select count(*) from registro_mobilidade) + ' +
             '(select count(*) from sessao_concluida) + (select count(*) from agua_do_dia) + ' +
-            '(select count(*) from marcacao_da_dieta) + (select count(*) from registro_cardio) as n',
+            '(select count(*) from marcacao_da_dieta) + (select count(*) from registro_cardio) + ' +
+            '(select count(*) from nota_de_exercicio) + (select count(*) from midia_pendente) as n',
         )) ?? { n: 0 };
-        const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0) + aparelhos.length + digitados;
+        const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0) + aparelhos.length + digitados + placas.length;
         if (n > 0 || preferencias > 0) await this.gravarDocumento(t, 'filaRetida', { desde: marca?.desde ?? this.agora().toISOString() });
         return n + preferencias;
       });
@@ -1527,16 +1558,7 @@ export class RepositorioSqlite implements RepositorioLocal {
       if (!filaRetidaVenceu(marca.desde, this.agora())) return 'retida';
       // Esvazia as tabelas em vez de apagar o arquivo: outra conexão (a varredura do aparelho e o provider do mesmo
       // usuário podem abrir o banco juntos) faria a exclusão do arquivo falhar sem aviso e a fila vencida seria enviada.
-      await banco.transacao(async (t) => {
-        await this.apagarDadosDaPessoa(t);
-        await t.rodar('delete from registro');
-        await t.rodar('delete from registro_mobilidade');
-        await t.rodar('delete from sessao_concluida');
-        await t.rodar('delete from agua_do_dia');
-        await t.rodar('delete from marcacao_da_dieta');
-        await t.rodar('delete from registro_cardio');
-      });
-      await banco.executar('vacuum').catch(() => undefined);
+      await this.esvaziar(banco);
       return 'vencida';
     };
     const resultado = this.fila.then(executar, executar);

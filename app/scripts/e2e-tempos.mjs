@@ -1,6 +1,8 @@
 // Atualiza `e2e-tempos.json` (segundos por spec, usado pelo `e2e-partes.mjs`) com a saída do reporter `list`:
-//   gh run view <id> --log | node scripts/e2e-tempos.mjs        (log de um run verde da suíte inteira)
+//   for j in $(gh run view <id> --json jobs --jq '.jobs[] | select(.name | contains("/ e2e")) | .databaseId'); do
+//     gh run view --job "$j" --log; done | node scripts/e2e-tempos.mjs     (run verde da suíte inteira; o `--log` do run todo estoura a API)
 //   node scripts/e2e-tempos.mjs relatorio.txt                   (relatório local)
+// Um run só grava a lentidão da máquina de cada parte (±30%): prefira corrigir apenas o que desvia em mais de um run.
 // Spec fora da entrada mantém o tempo anterior; spec apagado sai. Não use saída com `-g`: o tempo sairia menor.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { listarSpecs, TEMPOS } from './e2e-partes.mjs';
@@ -9,7 +11,9 @@ const medidos = {};
 for (const linha of readFileSync(process.argv[2] ?? 0, 'utf8').split(/\r?\n/)) {
   const spec = linha.match(/\[chromium\] › (e2e[\\/]\S+?):\d+:\d+ ›/);
   if (!spec) continue;
-  const arquivo = spec[1].replaceAll('\\', '/');
+  // O guarda "sem faixa vazia" escreve os testes num auxiliar: o arquivo da parte vem do título.
+  const guarda = linha.match(/› sem faixa (\d+)\/\d+ ›/);
+  const arquivo = guarda ? `e2e/sem-faixa-vazia-${guarda[1]}.spec.ts` : spec[1].replaceAll('\\', '/');
   const [, valor, unidade] = linha.match(/\((\d+(?:\.\d+)?)(ms|s|m)\)\s*$/) ?? [];
   // Teste pulado não traz duração: o arquivo entra com 0.
   medidos[arquivo] = (medidos[arquivo] ?? 0) + (valor ? Number(valor) * { ms: 0.001, s: 1, m: 60 }[unidade] : 0);

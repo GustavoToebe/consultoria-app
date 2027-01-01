@@ -185,8 +185,9 @@ for (const janela of MATRIZ) {
           titulo(page, 'Total do dia'), page.getByText(NOMES[0], { exact: true }), titulo(page, 'Medicação e ergogênicos'), titulo(page, 'Suplementação'),
           pdf(page)].map(caixa));
         expect(ordem.map((c) => c.y)).toEqual([...ordem.map((c) => c.y)].sort((a, b) => a - b));
-        // Orientações e Observações continuam recolhidas no celular.
-        await expect(page.getByText('Observação fictícia da dieta.', { exact: true })).toHaveCount(0);
+        // Orientações e Observações continuam recolhidas no celular, com o começo do texto à vista (30/12: o recado nunca nasce escondido).
+        await expect(page.getByRole('button', { name: 'Observações, recolhido' })).toBeVisible();
+        await expect(page.getByText('Observação fictícia da dieta.', { exact: true })).toBeVisible();
       } else {
         // Apoio à direita das refeições: as duas ações lado a lado no topo, depois o Total do dia e a Água de hoje.
         await expect(apoio(page)).toBeVisible();
@@ -312,24 +313,20 @@ test('1920: Orientações | Observações: a recolhida fica com a altura própri
   expect(errosDaPagina).toEqual([]);
 });
 
-test('1920: Água de hoje com os dias anteriores numa linha rolável e "Hoje" fixo à direita', async ({ page }) => {
+test('1920: um seletor de dia só, no topo, numa linha; o cartão da água não tem chips', async ({ page }) => {
   await abrir(page, { largura: 1920 }, true);
   await esperarArranjo(page, true);
-  const agua = cartaoDe(page, 'Água de hoje');
-  const hoje = await caixa(agua.getByRole('radio', { name: /^Água, 19\/10, hoje/ }));
-  const ontem = await caixa(agua.getByRole('radio', { name: /^Água, 18\/10/ }));
-  const c = await caixa(agua);
-  // Uma linha só: o de ontem na altura do "Hoje", logo à esquerda (a rolagem abre no fim), tudo dentro do cartão.
-  expect(Math.abs(ontem.y - hoje.y)).toBeLessThan(4);
-  expect(ontem.x + ontem.width).toBeLessThanOrEqual(hoje.x);
-  expect(hoje.x + hoje.width).toBeLessThanOrEqual(c.x + c.width);
-  // Os 7 dias seguem num grupo de rádio só, e um dia anterior continua abrindo a água dele.
-  await expect(agua.getByRole('radiogroup', { name: 'Dia da água' })).toHaveCount(1);
-  await expect(agua.getByRole('radio')).toHaveCount(7);
-  await agua.getByRole('radio', { name: /^Água, 13\/10/ }).click();
+  const dias = page.getByRole('radiogroup', { name: 'Dia da dieta' });
+  await expect(dias.getByRole('radio')).toHaveCount(7);
+  const hoje = await caixa(dias.getByRole('radio', { name: /^Dieta, 19\/10, hoje/ }));
+  const primeiro = await caixa(dias.getByRole('radio', { name: /^Dieta, 13\/10/ }));
+  const c = await caixa(lista(page));
+  // Uma linha só, acima das ações do apoio.
+  expect(Math.abs(primeiro.y - hoje.y)).toBeLessThan(4);
+  expect(hoje.y + hoje.height).toBeLessThan(c.y);
+  await expect(cartaoDe(page, 'Água de hoje').getByRole('radio')).toHaveCount(0);
+  await dias.getByRole('radio', { name: /^Dieta, 13\/10/ }).click();
   await expect(titulo(page, 'Água em 13/10')).toBeVisible();
-  const pasta = process.env.E2E_CAPTURAS ?? process.env.CAPTURAS;
-  if (pasta) await agua.screenshot({ path: `${pasta}/dieta-1920-agua-numa-linha.png` });
 });
 
 test('1280 × 480: o apoio mais alto que a janela não gruda nem rola por dentro: rola com a página', async ({ page }) => {
@@ -428,9 +425,12 @@ test('1280: orientações e observações abertas, recolhíveis, com o formato d
   await expect(page.getByText('3 litros', { exact: true })).toBeVisible();
   await expect(page.getByText('Sem açúcar no café.', { exact: true })).toBeVisible();
   await expect(page.getByText(/\*\*|__/)).toHaveCount(0);
-  // Continuam recolhíveis.
+  // Continuam recolhíveis; fechado, fica o começo do texto, sem as marcas do formato (30/12).
   await page.getByRole('button', { name: 'Observações, expandido' }).click();
-  await expect(page.getByText('Sem açúcar no café.', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Observações, recolhido' })).toBeVisible();
+  await expect(page.getByText('Do seu treinador', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Sem açúcar no café.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/\*\*|__/)).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -445,6 +445,16 @@ for (const largura of [390, 1280]) {
     await expect(nomeDaRefeicao(page, NOMES[0]).first()).toBeVisible();
     const pasta = process.env.E2E_CAPTURAS ?? process.env.CAPTURAS;
     if (pasta) await page.screenshot({ path: `${pasta}/dieta-${largura}-plano-anterior.png` });
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura}: dieta de outra pasta ainda aberta não mostra a faixa`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, { largura }, false, {
+      'GET /aluno/dieta': { corpo: { dieta: versao(CONTEUDO), pastaConcluidaEm: null, pastaAtual: false } },
+    });
+    await expect(nomeDaRefeicao(page, NOMES[0]).first()).toBeVisible();
+    await expect(page.getByText(FAIXA_DO_PLANO_ANTERIOR, { exact: true })).toHaveCount(0);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

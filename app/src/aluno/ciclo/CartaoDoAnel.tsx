@@ -66,7 +66,7 @@ function Anel({ dados, config, anel, ocupado, aoComecar, aoTerminar, aoOutraData
             {previsao.rotulo ? <Texto variante="suave" style={alinhar}>{previsao.rotulo}</Texto> : null}
             <Texto variante="bloco" numerico style={alinhar}>{previsao.destaque}</Texto>
             {previsao.detalhe ? <Texto variante="pequeno" numerico style={alinhar}>{previsao.detalhe}</Texto> : null}
-            {botao?.acao === 'INFORMAR_FIM' ? <Texto variante="pequeno" style={alinhar}>Esta menstruação ainda está sem data de fim.</Texto> : null}
+            {botao?.acao === 'INFORMAR_FIM' ? <Texto style={alinhar}>Esta menstruação ainda está sem data de fim.</Texto> : null}
           </View>
           <View style={lado ? estilos.emPilha : estilos.emLinha}>
             {botao ? (

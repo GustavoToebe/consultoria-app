@@ -286,6 +286,9 @@ treinos:
     chave: ${TREINOS_FOTOS_CHAVE:}
     segredo: ${TREINOS_FOTOS_SEGREDO:}
     regiao: ${TREINOS_FOTOS_REGIAO:auto}
+  # Vídeo próprio do treinador no exercício: espaço de cada consultoria. O armazenamento é o das fotos (TREINOS_FOTOS_*).
+  exercicio-video:
+    limite-por-consultoria: ${TREINOS_EXERCICIO_VIDEO_LIMITE:1GB}
   # Agenda presencial: a limpeza diária dos avisos de compromisso (D12) roda sozinha; só os testes a desligam (eles a chamam à mão).
   agenda:
     avisos:

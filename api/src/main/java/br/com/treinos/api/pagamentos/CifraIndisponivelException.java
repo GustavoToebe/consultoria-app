@@ -9,7 +9,10 @@ public class CifraIndisponivelException extends ApiException {
     private static final long serialVersionUID = 1L;
 
     public CifraIndisponivelException() {
-        super(HttpStatus.SERVICE_UNAVAILABLE, "Não foi possível proteger ou ler a chave do recebimento online. Contate o responsável.",
-                "PAGAMENTOS_CIFRA_INDISPONIVEL");
+        this("Não foi possível proteger ou ler a chave do recebimento online. Contate o responsável.");
+    }
+
+    CifraIndisponivelException(String mensagem) {
+        super(HttpStatus.SERVICE_UNAVAILABLE, mensagem, "PAGAMENTOS_CIFRA_INDISPONIVEL");
     }
 }

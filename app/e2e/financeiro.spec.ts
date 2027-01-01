@@ -9,6 +9,7 @@ import { ROTULO_GERAR_MESES_ANTERIORES } from '../src/dominio/contratarNoPassado
 import { TEXTO_GENERICO_DO_INATIVAR } from '../src/dominio/saidaDoPlano';
 import { ALUNO, erroApi, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
+import { historicoAssentado } from './historico';
 import { abrirCobrar, abrirMaisDaCobranca, botaoMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import {
   ALUNO_FINANCEIRO_ID, CATEGORIAS_PRONTAS, COBRANCA_ATRASADA, CONFERENCIA_ESTORNO_INFORMADO, CONFERENCIA_SEM_COBRANCA, CONFERENCIA_VALOR_DIFERENTE, estadoFinanceiro, INADIMPLENTE,
@@ -963,7 +964,7 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'CLARO'], [390, 'ESCURO'],
     await page.screenshot({ path: testInfo.outputPath(`folha-saida-${largura}-${tema.toLowerCase()}.png`), fullPage: true });
     await cobranca.getByRole('button', { name: /Fechar/ }).first().click();
     // Fechar a Folha volta a entrada dela no histórico (`history.go(-1)`, assíncrono): um `goto` no meio é cancelado (ERR_ABORTED).
-    await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+    await historicoAssentado(page);
 
     // Na lista de cobranças do Financeiro, o selo também.
     await page.goto('/treinador/financeiro?aba=cobrancas');

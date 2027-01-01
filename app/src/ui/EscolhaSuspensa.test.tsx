@@ -56,7 +56,7 @@ describe('EscolhaSuspensa', () => {
     const abrir = (valor: string | null) => {
       const { raiz, botao } = montar({ valor, semEscolha: 'Escolher' });
       Renderer.act(() => botao().props.onPress());
-      return raiz.root.findAllByType(RN.Pressable).filter((x) => x.props.role === 'option')
+      return raiz.root.findAll((x) => x.props.role === 'option' && typeof x.props.onPress === 'function')
         .map((x) => [x.props['aria-selected'], RN.StyleSheet.flatten(x.props.style).backgroundColor]);
     };
     expect(abrir(null)).toEqual([[false, 'transparent'], [false, 'transparent']]);

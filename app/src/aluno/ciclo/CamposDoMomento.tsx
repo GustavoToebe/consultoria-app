@@ -31,7 +31,7 @@ export function CamposDoMomento({ form, aoMudar, aberta }: {
       <CampoData rotulo="Desde quando" regra="REGISTRO" valor={form.desde} aoMudar={(desde) => aoMudar({ ...form, desde })} />
       {pedeOFimDaAberta(form.tipo, aberta) ? (
         <>
-          <Texto variante="suave">Sua menstruação de {dataParaTela(aberta!.inicio)} está sem data de fim. Informe quando terminou.</Texto>
+          <Texto>Sua menstruação de {dataParaTela(aberta!.inicio)} está sem data de fim. Informe quando terminou.</Texto>
           <CampoData rotulo="Quando terminou" valor={form.fimDaAberta} aoMudar={(fimDaAberta) => aoMudar({ ...form, fimDaAberta })} />
         </>
       ) : null}

@@ -56,6 +56,8 @@ public class ValidadorTreino {
         return minimo != null && exercicios >= minimo && exercicios <= (par ? 2 : MAXIMO_POR_GRUPO);
     }
 
+    private static final String SEM_PERFIL_NO_CARDIO = "Cardio não tem perfil de resistência.";
+
     private final VideoUrls videoUrls;
 
     public ValidadorTreino(VideoUrls videoUrls) {
@@ -231,6 +233,14 @@ public class ValidadorTreino {
         }
         if (e.isometriaSegundos() != null && (e.isometriaSegundos() < 1 || e.isometriaSegundos() > 120)) {
             c.erro(ce + ".isometriaSegundos", "Isometria de 1 a 120 segundos.");
+        }
+        if (e.perfilDeResistencia() != null) {
+            if (e.deCardio()) {
+                c.erro(ce + ".perfilDeResistencia", SEM_PERFIL_NO_CARDIO);
+            } else {
+                e.perfilDeResistencia().problemas()
+                        .forEach((campo, mensagem) -> c.erro(ce + ".perfilDeResistencia." + campo, mensagem));
+            }
         }
         List<Serie> series = e.seriesOuVazio();
         if (series.isEmpty()) {
@@ -425,6 +435,13 @@ public class ValidadorTreino {
         }
         if (x.alvoExtra() != null && x.alvoExtra().length() > 120) {
             p.put("alvoExtra", "Alvo extra com no máximo 120 caracteres.");
+        }
+        if (x.perfilDeResistencia() != null) {
+            if (exercicioCardio) {
+                p.put("perfilDeResistencia", SEM_PERFIL_NO_CARDIO);
+            } else {
+                x.perfilDeResistencia().problemas().forEach((campo, mensagem) -> p.put("perfilDeResistencia." + campo, mensagem));
+            }
         }
         if (exercicioCardio) {
             cardio(p, x);

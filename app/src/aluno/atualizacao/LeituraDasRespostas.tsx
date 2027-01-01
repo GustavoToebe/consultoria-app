@@ -90,7 +90,7 @@ function PerguntasDaSecao({ secao, respostas, escondidas, dataAtualizacao, carre
         {t.lida.forma === 'fotos'
           ? <CampoFotos pergunta={t.p} valor={respostas[t.p.id] ?? null} carregarDaEquipe={carregarFotoDaEquipe} rotulo={t.p.rotulo} respondendo={false} />
           : <>
-            <Texto variante="secao" nivel={3}>{t.p.rotulo}</Texto>
+            <Texto variante="bloco" nivel={3}>{t.p.rotulo}</Texto>
             <TextoFormatado texto={t.p.texto} />
             {t.p.imagemId ? <ImagemDaPergunta id={t.p.imagemId} descricao={`Imagem da pergunta: ${t.p.rotulo}`} /> : null}
           </>}
@@ -104,7 +104,7 @@ function PerguntasDaSecao({ secao, respostas, escondidas, dataAtualizacao, carre
  * tela ("Pergunta: resposta"); sem valor, a peça mostra o `vazio` em texto suave.
  */
 function LinhaLida({ p, valor, lida }: { p: PerguntaAtualizacao; valor: RespostaAtualizacao; lida: RespostaLida | null }) {
-  const nota: ReactNode = p.tipo === 'ACEITE' && p.texto?.trim() ? <TextoFormatado texto={p.texto} variante="suave" /> : null;
+  const nota: ReactNode = p.tipo === 'ACEITE' && p.texto?.trim() ? <TextoFormatado texto={p.texto} /> : null;
   if (!lida) return <LinhaDeDado rotulo={p.rotulo} valor={null} vazio={NAO_SE_APLICA} />;
   switch (lida.forma) {
     case 'vazia': return <LinhaDeDado rotulo={p.rotulo} valor={null} vazio={NAO_RESPONDEU} nota={nota} />;

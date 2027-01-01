@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { doMesmoDono } from '../api/dono';
 import { academiaDoAluno, enviarAcademiaDoAluno } from '../api/rotas';
 import { mesmaAcademia } from '../dominio/academiaSincronizada';
 import { criarSincronizacaoDaAcademia } from '../offline/academiaNaConta';
@@ -25,9 +26,11 @@ export function SincronizarAcademia() {
     };
   }, []);
   const sincronizar = useCallback(() => {
-    envio.current ??= criarSincronizacaoDaAcademia({
-      buscar: academiaDoAluno,
-      enviar: enviarAcademiaDoAluno,
+    if (envio.current) return envio.current();
+    const meu = doMesmoDono();
+    envio.current = criarSincronizacaoDaAcademia({
+      buscar: () => meu(academiaDoAluno),
+      enviar: (corpo) => meu(() => enviarAcademiaDoAluno(corpo)),
       ler: () => atual.current.preferencias,
       guardar: (parcial) => {
         atual.current.preferencias = { ...atual.current.preferencias, ...parcial };

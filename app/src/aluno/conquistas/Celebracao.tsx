@@ -66,7 +66,7 @@ function CartaoDasConquistas({ novidades, divisao, aoMostrarDivisao, comemorou, 
     <Cartao titulo="Conquistas">
       <View accessibilityLiveRegion="polite" style={estilos.pilha}>
         {divisao ? <SubiuDeDivisao nova={divisao} ganho={xp.total} aoMostrar={aoMostrarDivisao} /> : null}
-        {!divisao && resumo?.ativa && xp.total ? <BarraDeXp patente={resumo.patente} seguinte={resumo.seguinte} xp={resumo.xp} ganho={xp.total} /> : null}
+        {!divisao && resumo?.ativa && xp.total ? <BarraDeXp patente={resumo.patente} estilo={resumo.estiloDoElo} seguinte={resumo.seguinte} xp={resumo.xp} ganho={xp.total} /> : null}
         {novidades.conquistasAtualizadas ? <Texto>Suas conquistas foram atualizadas.</Texto> : null}
         {xp.total ? (
           <View style={estilos.xp}>

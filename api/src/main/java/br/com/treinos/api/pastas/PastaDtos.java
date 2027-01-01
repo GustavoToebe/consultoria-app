@@ -1,5 +1,6 @@
 package br.com.treinos.api.pastas;
 
+import br.com.treinos.api.planos.dto.PlanoDtos.PlanoResumo;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -41,12 +42,13 @@ public final class PastaDtos {
      * app instalado sem OTA (D15), que lê o questionário da pasta aqui; sai no passo 5. Só o {@code PastaService} monta.
      */
     public record PastaResumo(UUID id, UUID alunoId, String titulo, LocalDate inicio, LocalDate fim,
-                              Instant concluidaEm, UUID questionarioId, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes) {
-        public static PastaResumo de(PastaPlano p, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes) {
+                              Instant concluidaEm, UUID questionarioId, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes,
+                              boolean atualizacaoRespondida) {
+        public static PastaResumo de(PastaPlano p, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes, boolean respondida) {
             UUID doFim = atualizacoes.stream().filter(i -> "FIM".equals(i.tipo())).findFirst()
                     .map(ItemDeAtualizacao::questionarioId).orElse(null);
             return new PastaResumo(p.getId(), p.getAlunoId(), p.getTitulo(), p.getInicio(), p.getFim(),
-                    p.getConcluidaEm(), doFim, liberarEm, atualizacoes);
+                    p.getConcluidaEm(), doFim, liberarEm, atualizacoes, respondida);
         }
     }
 
@@ -107,6 +109,18 @@ public final class PastaDtos {
 
     /** {@code pulados}: o que existia na origem e não foi copiado (mobilidade com a funcionalidade desligada no plano). */
     public record CopiarPastaResposta(UUID pastaId, List<PlanoCopiadoDaPasta> planos, List<PlanoPuladoNaCopia> pulados) {
+    }
+
+    /**
+     * Mover um plano para outra pasta aberta do mesmo aluno. {@code versao} é o lock otimista do plano que a tela leu (outra
+     * aba que salvou, publicou ou já moveu = 409 {@code CONFLITO_EDICAO}). {@code inicio} e {@code fim} são o período do destino
+     * que a confirmação mostrou (nulos = sem data); se a pasta mudou, também é 409.
+     */
+    public record MoverPlanoRequest(@NotNull UUID pastaId, @NotNull Long versao, LocalDate inicio, LocalDate fim) {
+    }
+
+    /** {@code origemVazia}: a pasta de onde o plano saiu ficou sem plano de nenhum tipo (a tela oferece excluí-la). */
+    public record MoverPlanoResposta(PlanoResumo plano, boolean origemVazia) {
     }
 
     /** Peso (e a data dele) que a atualização enviada da pasta gravou; ambos nulos quando não há. Nunca zero. */

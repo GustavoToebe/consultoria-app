@@ -6,6 +6,7 @@ import type { PerfilDaComunidade, PostDoMural } from '../src/api/comunidadeTipos
 import type { MeusDadosResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, simularApi, type RespostasApi, PATENTE_BRONZE } from './api-falsa';
+import { historicoAssentado } from './historico';
 import { muralDaEquipeFalso } from './mural-falso';
 
 /**
@@ -131,7 +132,7 @@ for (const largura of [360, 390]) {
         await page.keyboard.press('Escape');
         // Fechar o visualizador volta a entrada dele no histórico (`history.go(-1)`, assíncrono): o `goto` de baixo, antes do
         // `popstate`, era abortado por essa volta (net::ERR_ABORTED).
-        await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+        await historicoAssentado(page);
       } else {
         await page.screenshot({ path: nome('visualizador', largura, tema) });
       }

@@ -86,6 +86,34 @@ const apoio = (page: Page) => page.getByRole('complementary', { name: 'Resumo do
 const extras = (page: Page) => page.getByRole('complementary', { name: 'Próximo exercício e histórico' });
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
+// A pilha do celular desenhada antes da medida e trocada por colunas tirava o botão de baixo do clique (CI, 31/12).
+for (const largura of [390, 1280, 1920]) {
+  test(`${largura}: o "Começar treino" já nasce no lugar final`, async ({ page }) => {
+    // Atrasa as medidas (o `onLayout` da web é um `ResizeObserver`) e anota, quadro a quadro, onde o botão está.
+    await page.addInitScript(() => {
+      const Original = window.ResizeObserver;
+      window.ResizeObserver = class extends Original {
+        constructor(avisar: ResizeObserverCallback) {
+          super((itens, obs) => { setTimeout(() => avisar(itens, obs), 300); });
+        }
+      };
+      const lugares = new Set<string>();
+      (window as unknown as { __lugares: Set<string> }).__lugares = lugares;
+      const olhar = () => {
+        const r = document.querySelector('[aria-label="Começar treino"]')?.getBoundingClientRect();
+        if (r?.width) lugares.add(`${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}`);
+        requestAnimationFrame(olhar);
+      };
+      requestAnimationFrame(olhar);
+    });
+    await abrir(page, largura);
+    await expect(page.getByRole('button', { name: 'Começar treino', exact: true })).toBeVisible();
+    // Passam várias medidas atrasadas: se o arranjo ainda fosse trocar, o botão apareceria num segundo lugar.
+    await page.waitForTimeout(2000);
+    expect(await page.evaluate(() => [...(window as unknown as { __lugares: Set<string> }).__lugares])).toHaveLength(1);
+  });
+}
+
 /** Da larga em diante abre a 3ª coluna (com o menu aberto: 1920, 2560 e 3440). */
 const TERCEIRA: Record<number, boolean> = { 1280: false, 1536: false, 1920: true, 2560: true, 3440: true };
 
