@@ -3,6 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { consultoria, criarAluno } from '../../../api/rotas';
 import { CPF_EM_USO } from '../../../dominio/cadastroDoAluno';
+import { partesDeLiberar } from '../../../dominio/liberarAluno';
 import { espaco, LARGURA_MENU_LATERAL } from '../../../tema/tokens';
 import { FormAluno } from '../../../treinador/FormAluno';
 import { useAviso } from '../../../ui/Aviso';
@@ -18,12 +19,12 @@ import { useCarregar } from '../../../ui/useCarregar';
  * Novo aluno. No PC usa a largura útil (como Números); o formulário traz as mesmas quatro seções da ficha (cartões com
  * título, h2 logo abaixo do h1), na mesma regra dos Dados do aluno: duas colunas de 420 px que descem para uma quando não
  * cabem, na mesma ordem. O Salvar fica também no cabeçalho (21/12, o canto direito estava vazio), ao lado do Cancelar no PC;
- * salvo, a ficha abre e o aviso oferece "Convidar agora", que leva ao cartão Acesso ao app da ficha (convite, senha provisória
- * ou o WhatsApp; deixar para depois é não tocar). Sem `ALUNO_CONVITE` o aviso não tem a ação (o cartão não teria o que fazer).
+ * salvo, a ficha abre com a `FolhaLiberarAluno` (enviar acesso, usar pacote e contratar plano, cada parte com a permissão dela);
+ * deixar para depois é "Concluir". Sem nenhuma das permissões, só o aviso "Aluno cadastrado.".
  */
 export default function NovoAluno() {
   const { width } = useWindowDimensions();
-  const { pode } = useSessao();
+  const { pode, pagamentosHabilitados } = useSessao();
   const { avisar } = useAviso();
   const { confirmar } = useSaidaGuardada();
   const sairSemPerguntar = useSairSemPerguntar();
@@ -56,11 +57,11 @@ export default function NovoAluno() {
             avisar(Object.keys(errosPorCampo(e)).length > 0 || codigoApi(e) === CPF_EM_USO ? 'Corrija os campos marcados.' : textoDoErro(e), 'perigo');
             throw e;
           });
-          const acesso = `/treinador/alunos/${aluno.id}?aba=ficha&secao=acesso` as const;
-          // `replace`: o aviso fica 10 s e a ficha já está no lugar do formulário; trocar a entrada não empilha a mesma ficha de novo.
-          avisar('Aluno cadastrado.', 'sucesso', pode('ALUNO_CONVITE') ? { rotulo: 'Convidar agora', aoTocar: () => router.replace(acesso) } : undefined);
+          // A folha já diz "Aluno cadastrado"; sem nenhuma parte para oferecer, quem diz é o aviso.
+          const oferecer = partesDeLiberar({ pode, pagamentosHabilitados });
+          if (!oferecer) avisar('Aluno cadastrado.', 'sucesso');
           // Cadastrado: a guarda do formulário ainda está montada, mas não há mais o que perder.
-          sairSemPerguntar(() => router.replace(`/treinador/alunos/${aluno.id}`));
+          sairSemPerguntar(() => router.replace(`/treinador/alunos/${aluno.id}${oferecer ? '?liberar=1' : ''}`));
         }}
       />
     </Tela>

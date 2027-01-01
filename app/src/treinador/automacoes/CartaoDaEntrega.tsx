@@ -22,8 +22,10 @@ import { Texto } from '../../ui/Texto';
  * Um aviso das Automações: pendente (revisar o texto e enviar, falar por fora ou descartar) ou a conversa enviada (respostas
  * do aluno). Sem `REGISTRO_REAGIR` é só leitura.
  */
-export function CartaoDaEntrega({ entrega, podeAgir, aoMudar, abriuWhatsapp, aoAbrirWhatsapp }: {
+export function CartaoDaEntrega({ entrega, podeAgir, aoMudar, aoEditar, abriuWhatsapp, aoAbrirWhatsapp }: {
   entrega: EntregaDeAutomacao; podeAgir: boolean; aoMudar: () => void;
+  /** O texto que está no campo, para o "Enviar todos no app" levar a edição. */
+  aoEditar?: (texto: string) => void;
   /** Guardado pela tela: trocar de aba desmonta o cartão. */
   abriuWhatsapp: boolean; aoAbrirWhatsapp: () => void;
 }) {
@@ -55,7 +57,7 @@ export function CartaoDaEntrega({ entrega, podeAgir, aoMudar, abriuWhatsapp, aoA
         {motivo ? <Texto variante="suave">{motivo}</Texto> : null}
         {entrega.situacao === 'PENDENTE' && podeAgir ? (
           <>
-            <Campo rotulo="Mensagem (revise antes de enviar)" valor={texto} aoMudar={setTexto} linhas={3} maxLength={MAXIMO_DA_MENSAGEM} />
+            <Campo rotulo="Mensagem (revise antes de enviar)" valor={texto} aoMudar={(t) => { setTexto(t); aoEditar?.(t); }} linhas={3} maxLength={MAXIMO_DA_MENSAGEM} />
             <View style={estilos.acoes}>
               <Botao rotulo="Enviar no app" carregando={ocupado === 'enviar'} desabilitado={!texto.trim()} motivo={!texto.trim() ? 'Escreva a mensagem.' : undefined}
                 aoTocar={() => (abriuWhatsapp ? setConfirmando(true) : enviar())} />

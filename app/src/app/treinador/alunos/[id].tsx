@@ -6,6 +6,7 @@ import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import { aluno as buscarAluno, alterarSituacaoAluno, consultoria as buscarConsultoria } from '../../../api/rotas';
 import { comMotivoVisivel } from '../../../dominio/acessoAoApp';
+import { partesDeLiberar } from '../../../dominio/liberarAluno';
 import { cicloDoAluno } from '../../../dominio/periodo';
 import { acompanhamentoEmDuasPilhas, evolucaoEmDuasPilhas } from '../../../dominio/colunasDaFicha';
 import { ABAS_DA_FICHA, abaDaUrl, abaParaEditar, abaParaPasta, abasVisiveis, blocosDaAba, mostraMobilidade, type AbaDaFicha, type BlocoDaFicha } from '../../../dominio/fichaDoAluno';
@@ -28,6 +29,7 @@ import { FolhaDeEncerrar } from '../../../treinador/financeiro/FolhaDeEncerrar';
 import { CartaoTreinosConcluidos } from '../../../treinador/CartaoTreinosConcluidos';
 import { CartaoTrocasDeExercicio } from '../../../treinador/CartaoTrocasDeExercicio';
 import { FolhaDeAcoes } from '../../../treinador/FolhaDeAcoes';
+import { FolhaLiberarAluno } from '../../../treinador/FolhaLiberarAluno';
 import { FotoDePerfilEditavel } from '../../../treinador/FotoDePerfilEditavel';
 import { EditorDaAgenda } from '../../../treinador/agenda/EditorDaAgenda';
 import { ResumoDoAluno } from '../../../treinador/ResumoDoAluno';
@@ -77,8 +79,8 @@ import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 const ESPERA_DO_PRE_CARREGAMENTO = 800;
 
 export default function FichaAluno() {
-  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido } = useLocalSearchParams<{
-    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string;
+  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido, liberar } = useLocalSearchParams<{
+    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string; liberar?: string;
   }>();
   const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados } = useSessao();
   const { confirmar } = useSaidaGuardada();
@@ -181,6 +183,20 @@ export default function FichaAluno() {
     });
     return () => { vivo = false; };
   }, [editar, alunoChegou, podeEditar]);
+  // `?liberar=1` (o "Salvar aluno" do cadastro) abre a folha de enviar acesso, usar pacote e contratar plano, e sai do endereço antes
+  // de ela entrar no histórico, como o `?editar=1`.
+  const [liberando, setLiberando] = useState(false);
+  const partes = aluno?.ativo && !aluno.anonimizado ? partesDeLiberar({ pode, pagamentosHabilitados }) : null;
+  useEffect(() => {
+    if (liberar !== '1' || !alunoChegou) return;
+    let vivo = true;
+    void Promise.resolve().then(() => {
+      if (!vivo) return;
+      router.setParams({ liberar: undefined });
+      setTimeout(() => setLiberando(true), 0);
+    });
+    return () => { vivo = false; };
+  }, [liberar, alunoChegou]);
   // `setParams` e não `push`: o push remonta a ficha (busca tudo de novo). Com o cadastro aberto e alterado, a troca pergunta
   // antes. Sair de Planos esquece a pasta pedida, senão a Folha reabriria ao voltar. Saindo da edição, o endereço só muda
   // depois de a entrada dela sair do histórico (senão a volta desfaria a troca de aba); vale também logo depois do Salvar,
@@ -391,6 +407,10 @@ export default function FichaAluno() {
           {marcando ? (
             <EditorDaAgenda visivel aoFechar={() => setMarcando(false)} inicial={{ aluno: { id: aluno.id, nome: aluno.nome } }}
               aoSalvar={() => { setMarcando(false); avisar('Compromisso marcado na agenda.', 'sucesso'); }} />
+          ) : null}
+          {liberando && partes ? (
+            <FolhaLiberarAluno aluno={aluno} partes={partes} aoFechar={() => setLiberando(false)} aoMudarAcesso={recarregar} aoMudarPastas={mudouPastas}
+              aoMudarFinanceiro={() => setGeracaoFinanceiro((g) => g + 1)} />
           ) : null}
           {menu ? (
             <FolhaDeAcoes titulo={aluno.nome} aoFechar={() => setMenu(false)} acoes={[
