@@ -50,7 +50,8 @@ class ConversasComATravaIntegrationTest extends AbstractIntegrationTest {
 
     private JsonNode membro() throws Exception {
         String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes",
-                Set.of("AGENTE_USAR", "ALUNO_LER", "INSCRICAO_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER")), 200)
+                Set.of("AGENTE_USAR", "ALUNO_LER", "INSCRICAO_LER", "AGENDA_LER", "TREINO_LER", "TREINO_ALTERAR", "BIBLIOTECA_LER")),
+                200)
                 .path("id").asString();
         JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
                 "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
@@ -90,6 +91,16 @@ class ConversasComATravaIntegrationTest extends AbstractIntegrationTest {
 
     private int mensagens(String conversa) {
         return jdbc.queryForObject("select count(*) from agente_mensagem where conversa_id = ?::uuid", Integer.class, conversa);
+    }
+
+    /** Cópias da conversa, com as mensagens, direto no banco (sem gastar a franquia). */
+    private void copiar(String conversa, int vezes) {
+        jdbc.update("with novas as (insert into agente_conversa select p.* from agente_conversa c cross join generate_series(1, ?) n"
+                + " cross join lateral jsonb_populate_record(c, jsonb_build_object('id', gen_random_uuid(), 'n', n)) p"
+                + " where c.id = ?::uuid returning id)"
+                + " insert into agente_mensagem select p.* from novas cross join agente_mensagem m"
+                + " cross join lateral jsonb_populate_record(m, jsonb_build_object('id', gen_random_uuid(), 'conversa_id', novas.id)) p"
+                + " where m.conversa_id = ?::uuid", vezes, conversa, conversa);
     }
 
     /** Fora da lista, 404 ao abrir e ao continuar: nada vai ao provedor nem é gravado. */
@@ -152,9 +163,13 @@ class ConversasComATravaIntegrationTest extends AbstractIntegrationTest {
 
         trava(membro, true);
         trancada(membro, comColega);
+        // as trancadas, mais recentes, não gastam as vagas da lista
+        copiar(comColega, 50);
+        assertThat(listadas(membro)).containsExactly(minha);
         inteira(membro, minha, "RESUMO-DO-MEU");
 
         trava(membro, false);
+        assertThat(listadas(membro)).hasSize(50);
         inteira(membro, comColega, "ACHADO-DO-COLEGA");
     }
 
@@ -193,6 +208,24 @@ class ConversasComATravaIntegrationTest extends AbstractIntegrationTest {
         // sem enviar: a franquia de teste já foi quase toda (o reenvio do histórico está no primeiro teste)
         assertThat(listadas(membro)).contains(antiga, nova, outra);
         assertThat(api.get("/agente/conversas/" + antiga, membro, 200).toString()).contains("RETORNOS-DE-TODOS");
+    }
+
+    @Test
+    void agendaComAlunoDeColegaNaoLevaONomeENaoTrancaAConversa() throws Exception {
+        JsonNode membro = membro();
+        trava(membro, true);
+        UUID meu = alunoDe(membro, "Aluno Fictício Meu");
+        UUID doColega = alunoDe(admin, "Aluno Fictício Colega");
+        api.post("/agenda/compromissos", admin, Map.of("alunoIds", List.of(meu, doColega), "responsavelId", usuarioId(membro),
+                "data", LocalDate.now(Fuso.BRASILIA).plusDays(1).toString(), "hora", "10:00", "duracaoMinutos", 60), 200);
+        String conversa = conversa(membro, null);
+
+        comFerramenta(membro, conversa, "ver_agenda", "{\"dias\":7}", "AGENDA-DA-SEMANA");
+
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains("10:00", "Aluno Fictício Meu")
+                .doesNotContain("Aluno Fictício Colega");
+        inteira(membro, conversa, "AGENDA-DA-SEMANA");
+        assertThat(listadas(membro)).contains(conversa);
     }
 
     @Test

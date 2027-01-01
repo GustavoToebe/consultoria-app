@@ -5,6 +5,7 @@ import br.com.treinos.api.agente.AgenteDtos.RegistroExportado;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.data.domain.Limit;
@@ -64,7 +65,10 @@ public class ConversasDoAgente {
     /** As conversas da pessoa (nunca as de outra), com o começo do primeiro pedido como título. */
     @Transactional(readOnly = true)
     public List<ConversaResumo> doUsuario(UUID usuarioId) {
-        List<AgenteConversa> lista = conversas.doUsuario(usuarioId, Limit.of(LISTA_MAXIMA));
+        // com a trava quem chama ainda descarta as trancadas e só então corta em LISTA_MAXIMA
+        // shortcut: sem limite na consulta (a retenção de 90 dias segura o tamanho); paginar se pesar.
+        List<AgenteConversa> lista = conversas.doUsuario(usuarioId,
+                AlunosDoEscopo.ativo() ? Limit.unlimited() : Limit.of(LISTA_MAXIMA));
         if (lista.isEmpty()) return List.of();
         Map<UUID, String> titulos = new HashMap<>();
         mensagens.findByConversaIdInAndPapelOrderByCriadoEmAsc(lista.stream().map(AgenteConversa::getId).toList(), AgenteMensagem.USUARIO)

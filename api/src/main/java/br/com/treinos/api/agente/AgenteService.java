@@ -159,7 +159,8 @@ public class AgenteService {
         if (eu.suporte()) return List.of();
         List<ConversaResumo> lista = conversas.doUsuario(eu.usuarioId());
         var vista = acesso.ver(lista.stream().map(ConversaResumo::id).toList());
-        return lista.stream().filter(c -> !vista.trancadas().contains(c.id())).map(c -> vista.visiveis().containsKey(c.id()) ? c
+        return lista.stream().filter(c -> !vista.trancadas().contains(c.id())).limit(ConversasDoAgente.LISTA_MAXIMA)
+                .map(c -> vista.visiveis().containsKey(c.id()) ? c
                 : new ConversaResumo(c.id(), "", null, c.criadoEm(), c.atualizadoEm(), true)).toList();
     }
 
