@@ -3,7 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import type { AlunoDetalhe, AlunoResumo, ResultadoLote, UsoDasCategorias } from '../src/api/tipos';
 import type {
   AjusteDaCobranca, Categoria, CategoriaRequest, ContaFinanceira, ContaRequest, Contas, DadosDaConta, LancamentoRequest, PadraoDoRecebimento, Transferencia, TransferenciaRequest, CobrancaAvulsaRequest, CobrancaAvulsaResponse, CobrancaDoAluno, CobrancaResponse, ConferenciaDePagamento, ContratacaoResponse, FinanceiroDoAluno, FormaDeRecebimento,
-  ContasAPagar, ItemDoExtrato, ItensSemConta, PagarRequest, PaginaDoExtrato,
+  ContasAPagar, ItemDoExtrato, ItensSemConta, PagarRequest, PaginaDoExtrato, ResultadoDoFinanceiro, TotaisDoResultado,
   FormasDeRecebimento, FormasDeRecebimentoRequest, Inadimplente, JurosDoParcelamento, EncerrarContratacaoRequest, LancamentoResponse, Lembretes,
   LembretesDaCobranca, Painel, PlanoResponse, PreviaDoEncerramento, RecebimentoOnline, ResumoDaSaidaDoAluno, ResumoDoContrato, TipoDeChavePix, VisaoGeralDoFinanceiro,
 } from '../src/api/financeiroTipos';
@@ -766,6 +766,44 @@ function extratoFalso(estado: EstadoFinanceiro, p: PedidoFalso): PaginaDoExtrato
   };
 }
 
+/** Antes deste mês a consultoria fictícia não existia: sem nada registrado, é sem dado. */
+const MES_DA_CONSULTORIA = '2026-06';
+const mesAntes = (mes: string) => { const [ano, m] = mes.split('-').map(Number); return new Date(Date.UTC(ano, m - 2, 1)).toISOString().slice(0, 7); };
+
+/** `GET /financeiro/resultado`: o mesmo recorte do extrato somado por categoria, com o mês anterior inteiro (hoje = 19/10/2026); mês futuro é nulo (400). */
+export function resultadoFalso(estado: EstadoFinanceiro, p: PedidoFalso): ResultadoDoFinanceiro | null {
+  const mes = p.busca.get('mes') ?? '2026-10';
+  if (mes > '2026-10') return null;
+  const antes = mesAntes(mes);
+  const periodo = { de: `${mes}-01`, ate: mes === '2026-10' ? '2026-10-19' : fimDoMes(mes) };
+  const periodoAnterior = { de: `${antes}-01`, ate: fimDoMes(antes) };
+  const itens = (de: string, ate: string) => extratoFalso(estado, { ...p, busca: new URLSearchParams({ de, ate }) }).itens.filter((i) => i.tipo)
+    .map((i) => ({ grupo: i.grupo ?? (i.tipo === 'ENTRADA' ? 'RECEITA' as const : 'DESPESA' as const), categoria: i.categoria, valor: i.valorCentavos }));
+  const [noMes, noAnterior] = [itens(periodo.de, periodo.ate), itens(periodoAnterior.de, periodoAnterior.ate)];
+  type Item = (typeof noMes)[number];
+  const soma = (lista: Item[], quais: (i: Item) => boolean) => lista.filter(quais).reduce((total, i) => total + i.valor, 0);
+  const semDado = (m: string, lista: Item[]) => m < MES_DA_CONSULTORIA && lista.length === 0;
+  const totais = (lista: Item[]): TotaisDoResultado => {
+    const [receitas, despesas, retiradas] = (['RECEITA', 'DESPESA', 'RETIRADA'] as const).map((g) => soma(lista, (i) => i.grupo === g));
+    return { receitasCentavos: receitas, despesasCentavos: despesas, resultadoCentavos: receitas - despesas, retiradasCentavos: retiradas };
+  };
+  const chaves = [...new Map([...noMes, ...noAnterior].map((i) => [`${i.grupo}|${i.categoria}`, i])).values()];
+  const ordem = ['RECEITA', 'DESPESA', 'RETIRADA'];
+  const semAnterior = semDado(antes, noAnterior);
+  return {
+    mes, parcial: mes === '2026-10', periodo, periodoAnterior,
+    totais: semDado(mes, noMes) ? null : totais(noMes), totaisAnteriores: semAnterior ? null : totais(noAnterior),
+    categorias: semDado(mes, noMes) ? [] : chaves.map(({ grupo, categoria }) => {
+      const desta = (i: Item) => i.grupo === grupo && i.categoria === categoria;
+      return {
+        categoriaId: estado.categorias.find((c) => c.nome === categoria && c.grupo === grupo)?.id ?? null, categoria, grupo,
+        valorCentavos: soma(noMes, desta), anteriorCentavos: semAnterior ? null : soma(noAnterior, desta),
+      };
+    }).sort((a, b) => ordem.indexOf(a.grupo) - ordem.indexOf(b.grupo) || b.valorCentavos - a.valorCentavos),
+  };
+}
+const fimDoMes = (mes: string) => { const [ano, m] = mes.split('-').map(Number); return new Date(Date.UTC(ano, m, 0)).toISOString().slice(0, 10); };
+
 const categoriaDoItem = (estado: EstadoFinanceiro, i: ItemDoExtrato) =>
   (i.lancamento ? i.lancamento.categoriaId : i.cobranca ? estado.categorias.find((c) => c.codigo === 'PRONTA_1')?.id : null);
 
@@ -831,6 +869,13 @@ function rotasDeMovimentacoes(estado: EstadoFinanceiro): RespostasApi {
   return {
     'GET /financeiro/extrato': (p, route) => json(route, extratoFalso(estado, p)),
     'GET /financeiro/a-pagar': (_p, route) => json(route, aPagarFalso(estado)),
+    'GET /financeiro/resultado': (p, route) => {
+      const r = resultadoFalso(estado, p);
+      return r ? json(route, r) : recusa(route, 400, 'Mês inválido.', 'REQUISICAO_INVALIDA');
+    },
+    'GET /financeiro/exportacao/resultado': (p, route) => route.fulfill({
+      status: 200, contentType: 'text/csv; charset=utf-8', body: `\uFEFFmes;grupo;categoria;valor;valor_mes_anterior;historico_financeiro_parcial\r\n${p.busca.get('mes')};TOTAL;Receitas;150,00;;false\r\n`,
+    }),
     'POST /financeiro/lancamentos/{id}/pagar': (p, route) => {
       const c = p.corpo as PagarRequest;
       return mudar(route, lancamento(p), { situacao: 'PAGO', data: c.data, valorCentavos: c.valorCentavos, contaId: c.contaId }, c.versao);

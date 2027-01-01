@@ -32,7 +32,7 @@ const ABAS: { valor: Aba; rotulo: string }[] = [
   { valor: 'visao', rotulo: 'Visão geral' },
   { valor: 'cobrancas', rotulo: 'Cobranças' },
   { valor: 'planos', rotulo: 'Planos' },
-  // Extrato, A pagar e Contas. O valor no endereço é o antigo: os links que já circulam continuam valendo.
+  // Extrato, A pagar, Contas e Resultado. O valor no endereço é o antigo: os links que já circulam continuam valendo.
   { valor: 'lancamentos', rotulo: 'Movimentações' },
   { valor: 'lembretes', rotulo: 'Lembretes' },
   // Formas de recebimento (Pix, link próprio, Manual) e, com o módulo da InfinitePay ligado, a conta InfinitePay.
@@ -78,7 +78,7 @@ export default function FinanceiroDoTreinador() {
         descricao="O que os seus alunos pagam a você: planos, cobranças e recebimentos. O aluno vê o plano e as cobranças na Conta dele. O app não recebe nem guarda dinheiro."
         // Em Cobranças o ⓘ diz a regra de cada segmento, e o "Exportar CSV" mora na linha dos filtros (exporta o filtrado; 21/12).
         descricaoEmLista={aba === 'cobrancas' ? comIcones(REGRAS_DOS_SEGMENTOS, ICONES_DOS_SEGMENTOS) : undefined}
-        acoes={aba !== 'cobrancas' && pode('FINANCEIRO_LER') && podeChamarApi('/financeiro/exportacao', soAlunosProprios) ? <Botao rotulo="Exportar CSV" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
+        acoes={aba !== 'cobrancas' && pode('FINANCEIRO_LER') && podeChamarApi('/financeiro/exportacao', soAlunosProprios) ? <Botao rotulo="Exportar" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
       {/* Ativação manual, como na ficha do aluno: com a pergunta de saída, a aba que recebe o foco de volta (Continuar editando)
           não pode trocar sozinha e perguntar de novo. */}
       <Abas abas={abas} ativa={aba} aoMudar={setAba} ativacao="manual" vao={espaco(3)}>
@@ -91,7 +91,7 @@ export default function FinanceiroDoTreinador() {
         {aba === 'recebimento' ? <AbaRecebimentoOnline podeAlterar={podeAlterar} /> : null}
       </View>
       </Abas>
-      <FolhaDeExportacao visivel={exportando} aoFechar={() => setExportando(false)} painel={painelDoMes.dados} />
+      {exportando ? <FolhaDeExportacao aoFechar={() => setExportando(false)} painel={painelDoMes.dados} /> : null}
     </Tela>
   );
 }
