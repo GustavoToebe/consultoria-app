@@ -97,7 +97,7 @@ export function ModalDoTreinoConcluido({ treino, visto, posicao, total, numero, 
       style={largo ? undefined : estilos.vistoNoCelular} />,
     <Botao key="visto-e-proximo" ref={vistoEProximo} rotulo={proximo ? 'Visto e próximo' : 'Visto e fechar'} rotuloAcessivel={proximo ? 'Visto e próximo treino' : 'Visto e fechar o treino'}
       desabilitado={exercicios !== 'visiveis'} motivo={exercicios === 'erro' ? 'Os exercícios não carregaram.' : undefined}
-      aoTocar={() => { passou.current = true; visto.aoVerEPassar(); }} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
+      aoTocar={() => { passou.current = proximo; visto.aoVerEPassar(); }} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
   ] : null;
   return (
     <Folha visivel={!!t} titulo={t?.aluno.nome ?? 'Treino'} subtitulo={t ? `${sessaoDaLinha(t)} · ${dataParaTela(t.sessao.data)}` : undefined}
