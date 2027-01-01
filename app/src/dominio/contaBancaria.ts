@@ -2,6 +2,7 @@ import type { ContaFinanceira, ContaRequest, DadosDaConta, ModalidadeDaConta, Ti
 import { BANCOS } from './bancos';
 import type { OpcaoSuspensa } from './escolhaSuspensa';
 import { LIMITES } from './financeiro';
+import { dataParaTela } from './formatos';
 import { ROTULO_DO_TIPO_DE_CONTA } from './movimentacoes';
 import { semAcento } from './telas';
 
@@ -65,11 +66,34 @@ export function buscarBancos(texto: string, atual: string): OpcaoSuspensa<string
   return [...achados, OPCAO_OUTRO];
 }
 
+/** "Caixa", e "Caixa 2" quando já há conta desse banco ou com esse nome (`outras`: as demais contas). */
+function nomeSugerido(codigo: string, outras: readonly Pick<ContaFinanceira, 'nome' | 'bancoCodigo'>[]): string {
+  const curto = bancoPeloCodigo(codigo)?.curto;
+  if (!curto) return '';
+  const usados = new Set(outras.map((c) => semAcento(c.nome.trim())));
+  const com = (n: number) => {
+    const sufixo = n > 1 ? ` ${n}` : '';
+    return curto.slice(0, LIMITES.categoria - sufixo.length) + sufixo;
+  };
+  let n = outras.some((c) => c.bancoCodigo === codigo) ? 2 : 1;
+  while (usados.has(semAcento(com(n)))) n++;
+  return com(n);
+}
+
 /** Escolher o banco preenche o Nome, a não ser que a pessoa tenha escrito o dela. */
-export function nomeAoTrocarBanco(nome: string, de: string, para: string): string {
-  const antes = bancoPeloCodigo(de)?.curto;
-  if (nome.trim() && nome !== antes) return nome;
-  return (bancoPeloCodigo(para)?.curto ?? '').slice(0, LIMITES.categoria);
+export function nomeAoTrocarBanco(nome: string, de: string, para: string, outras: readonly Pick<ContaFinanceira, 'nome' | 'bancoCodigo'>[] = []): string {
+  const antes = bancoPeloCodigo(de)?.curto.slice(0, LIMITES.categoria);
+  const veioDoBanco = !!antes && nome.startsWith(antes) && /^( \d+)?$/.test(nome.slice(antes.length));
+  if (nome.trim() && !veioDoBanco) return nome;
+  return nomeSugerido(para, outras);
+}
+
+/** A ajuda do Saldo inicial diz de quando é o número pedido; `data` em ISO, nula enquanto está incompleta. */
+export function ajudaDoSaldoInicial(data: string | null | undefined, hoje: string): string {
+  const quando = data === hoje ? 'Quanto tem na conta hoje'
+    : data && data < hoje ? `Quanto tinha em ${dataParaTela(data).slice(0, data.slice(0, 4) === hoje.slice(0, 4) ? 5 : 10)}`
+      : 'Quanto tinha no dia em que a conta começa a contar';
+  return `${quando}. Em branco, começa em zero.`;
 }
 
 export const ROTULO_DA_MODALIDADE: Record<ModalidadeDaConta, string> = { CORRENTE: 'Corrente', POUPANCA: 'Poupança', PAGAMENTO: 'Pagamento' };

@@ -19,6 +19,7 @@ import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';
 import { FEITO_NO_PLANO_ANTERIOR } from '../../dominio/planoConcluido';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
+import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { Botao } from '../../ui/Botao';
 import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -55,8 +56,10 @@ interface Visto { salvando: boolean; aoAlternar: () => void }
  * "Conteúdo restrito à sua permissão". Com a permissão e com nota, abrir marca o "Visto" das notas. Os dados do registro vêm de
  * `useRegistroDoTreino`, o mesmo do modal da lista do Início (`ModalDoTreinoConcluido`, 11/12), que tem desenho próprio.
  */
-export function FolhaTreinoConcluido({ alunoId, sessao, aoFechar, naMidia, navegacao, visto }: {
+export function FolhaTreinoConcluido({ alunoId, sessao, aoFechar, naMidia, navegacao, visto, exercicioUid }: {
   alunoId: string; sessao: SessaoConcluidaDoServidor | null; aoFechar: () => void;
+  /** Aberto pela nota de um exercício ("Notas para ver"): a folha rola até ele quando a lista chega. */
+  exercicioUid?: string;
   /** Abriu pela miniatura: começa na foto (ou no vídeo), com "Voltar ao treino". */
   naMidia?: boolean; navegacao?: Navegacao; visto?: Visto;
 }) {
@@ -65,7 +68,7 @@ export function FolhaTreinoConcluido({ alunoId, sessao, aoFechar, naMidia, naveg
     <Folha visivel={!!sessao} titulo={sessao ? tituloDoTreino(sessao) : 'Treino'} subtitulo={nome && sessao?.sessaoNome ? `Treino do plano: ${sessao.sessaoNome}` : undefined}
       aoFechar={aoFechar} lateral detalhe largura={LARGURA_DO_PAINEL} telaCheiaNoCelular
       rodape={sessao && (navegacao || visto) ? <Rodape sessao={sessao} navegacao={navegacao} visto={visto} /> : undefined}>
-      {sessao ? <CorpoDoTreino key={sessao.id} alunoId={alunoId} sessao={sessao} naMidia={!!naMidia} /> : null}
+      {sessao ? <CorpoDoTreino key={sessao.id} alunoId={alunoId} sessao={sessao} naMidia={!!naMidia} exercicioUid={exercicioUid} /> : null}
     </Folha>
   );
 }
@@ -106,7 +109,7 @@ const semComparacao = (e: unknown) => e instanceof ErroApi && (e.status === 403 
 /** A série de cardio chega da API sem papel nem unidade de carga. */
 const ehCardio = (s: SerieFeita) => s.tipo === 'Cardio' && s.unidade === 'nenhuma';
 
-function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: SessaoConcluidaDoServidor; naMidia: boolean }) {
+function CorpoDoTreino({ alunoId, sessao, naMidia, exercicioUid }: { alunoId: string; sessao: SessaoConcluidaDoServidor; naMidia: boolean; exercicioUid?: string }) {
   const hojeDeAgora = useHojeIso();
   const { restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta, erroDasNotas, regra, verRegras, planoAnterior } = useRegistroDoTreino(alunoId, sessao);
   const sessaoId = sessao.id;
@@ -119,7 +122,7 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
     : null;
   const [soMidia, setSoMidia] = useState(naMidia && comMidias);
   // Anterior e Próximo montam outro corpo na mesma rolagem: o treino novo começa do topo.
-  const { rolarAoInicio } = useRolagem();
+  const { rolarAoInicio, rolarAte } = useRolagem();
   useEffect(() => { rolarAoInicio(); }, [rolarAoInicio]);
   const { fotos, videos } = separarMidias(midias.dados?.midias ?? []);
   const foto = aberta ?? (soMidia && fotos.length ? { fotos, indice: 0 } : null);
@@ -140,6 +143,7 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
   const prontos = exercicios && (comparacao.dados || comparacao.erro) && (!temCardio || cardios.dados || cardios.erro) ? exerciciosDoPainel(exercicios, comparacao.dados, sessao.resultado) : null;
   return (
     <View style={estilos.corpo}>
+      {exercicioUid && prontos ? <RolarUmaVez chave={exercicioUid} rolarAte={rolarAte} /> : null}
       <ChipsDoTreino sessao={sessao} hoje={hojeDeAgora} comQuando />
       {planoAnterior ? <Texto variante="suave">{FEITO_NO_PLANO_ANTERIOR}</Texto> : null}
 
@@ -166,12 +170,18 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
         {cardios.erro ? <MensagemErro texto="Não foi possível carregar o tempo e a distância do cardio." erro={cardios.erro} tentarDeNovo={cardios.recarregar} /> : null}
         {!prontos && !exec.erro ? <Esqueleto texto="Carregando os exercícios" cartoes={1} /> : null}
         {prontos && !prontos.length ? <Texto variante="suave">Nenhuma série registrada neste treino.</Texto> : null}
-        {prontos?.length ? <View role="list">{prontos.map((e, i) => <Exercicio key={e.chave} exercicio={e} cardioDaSerie={cardioDaSerie} primeiro={i === 0} />)}</View> : null}
+        {prontos?.length ? <View role="list">{prontos.map((e, i) => <AlvoDeRolagem key={e.chave} chave={e.chave}><Exercicio exercicio={e} cardioDaSerie={cardioDaSerie} primeiro={i === 0} /></AlvoDeRolagem>)}</View> : null}
       </View>
 
       {comMidias && sessaoId ? <MidiasDoTreino alunoId={alunoId} sessaoId={sessaoId} lista={midias} aoAbrirFoto={setAberta} /> : null}
     </View>
   );
+}
+
+/** Monta quando a lista de exercícios já está na tela (os alvos registrados), e rola até o da nota uma vez só. */
+function RolarUmaVez({ chave, rolarAte }: { chave: string; rolarAte: (chaves: readonly string[]) => void }) {
+  useEffect(() => { rolarAte([chave]); }, [chave, rolarAte]);
+  return null;
 }
 
 /** O que o aluno escreveu, entre aspas: com dor, a barra e o selo em âmbar; sem ela, neutro. */

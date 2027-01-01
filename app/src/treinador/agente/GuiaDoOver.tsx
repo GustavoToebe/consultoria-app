@@ -1,9 +1,10 @@
 import { Link, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { BOTOES_DO_OVER, PASSOS_DO_OVER } from '../../ajuda/conteudo';
-import { botoesDoGuia } from '../../dominio/agente';
+import { BOTOES_DO_OVER, PASSOS_DA_MUDANCA, PASSOS_DO_OVER } from '../../ajuda/conteudo';
+import { botoesDoGuia, podePedirMudanca } from '../../dominio/agente';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../../dominio/cliqueDeLink';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
@@ -18,6 +19,7 @@ const NA_AJUDA = '/treinador/ajuda?secao=assistente-de-ia' as Href;
 export function GuiaDoOver() {
   const { modo } = useAgente()!;
   const { cores } = useTema();
+  const { pode } = useSessao();
   const { temTamanho, expandida } = useTamanhoDaConversa();
   const irPara = useIrPara();
   const abrirAjuda = (e: CliqueDoNavegador & { preventDefault?: () => void }) => {
@@ -29,6 +31,7 @@ export function GuiaDoOver() {
   return (
     <View testID="guia-do-over" style={estilos.guia}>
       <ListaComIcones compacta titulo="Em 3 passos" itens={PASSOS_DO_OVER.map((texto, i) => ({ numero: i + 1, texto }))} />
+      {podePedirMudanca(pode) ? <ListaComIcones compacta titulo="Mudar o treino ou a dieta" itens={PASSOS_DA_MUDANCA.map((texto, i) => ({ numero: i + 1, texto }))} /> : null}
       <ListaComIcones compacta titulo="Para que serve cada botão" itens={botoes} />
       <ListaComIcones compacta titulo="O que ele não faz" itens={LIMITES} />
       <Link href={NA_AJUDA} accessibilityRole="link" onPress={abrirAjuda} style={estilos.link}>

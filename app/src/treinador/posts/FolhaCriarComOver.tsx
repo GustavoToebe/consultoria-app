@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -6,8 +7,9 @@ import type { ForcaDoOver } from '../../api/tipos';
 import { FORCAS_DO_OVER, NOME_DO_AGENTE, semCreditoNaForca } from '../../dominio/agente';
 import { FORMATOS_DA_ARTE } from '../../dominio/arte';
 import { ideiaDasRespostas, PAGINAS_DO_CARROSSEL, PERGUNTAS_SEM_IDEIA, temTexto } from '../../dominio/geracaoDoPost';
-import { contagemDePaginas, LIMITES_DO_POST, NOMES_DO_FORMATO, PAGINAS_MAXIMAS, PROPORCAO_DO_FORMATO, textoDoConsumo, type MarcaDoPost } from '../../dominio/post';
+import { LIMITES_DO_POST, NOMES_DO_FORMATO, PAGINAS_MAXIMAS, PROPORCAO_DO_FORMATO, textosDoConsumo, type MarcaDoPost } from '../../dominio/post';
 import { novoUid } from '../../dominio/uid';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -19,16 +21,17 @@ import { Folha } from '../../ui/Folha';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { LinhaDosCreditos } from '../agente/LinhaDosCreditos';
 import { EscolhaDoEstilo } from './EscolhaDoEstilo';
 
-const PAGINAS = Array.from({ length: PAGINAS_MAXIMAS }, (_, i) => ({ valor: i + 1, rotulo: contagemDePaginas(i + 1) }));
+const PAGINAS = Array.from({ length: PAGINAS_MAXIMAS }, (_, i) => ({ valor: i + 1, rotulo: String(i + 1) }));
 const SEM_RESPOSTAS: readonly (string | null)[] = PERGUNTAS_SEM_IDEIA.map(() => null);
 const NA_TELA = ['ideia', 'objetivo', 'publico'];
 
 export type PedidoDaFolha = Omit<PedidoDePost, 'versao'>;
 
 /**
- * Do tema ao carrossel num passo só: ideia, formato, estilo, consumo e Gerar. Formato, estilo, objetivo e público são do post e
+ * Do tema ao carrossel num passo só: ideia, páginas, força, aparência, o gasto previsto e Gerar. Formato, estilo, objetivo e público são do post e
  * ficam nele mesmo sem gerar. A `chave` fica a mesma enquanto o pedido é o mesmo e não deu certo: repetir depois de cair a
  * internet não cobra duas vezes.
  */
@@ -47,6 +50,7 @@ export function FolhaCriarComOver({ visivel, ideiaInicial = '', rascunho, marca,
   aoGerar: (pedido: PedidoDaFolha) => Promise<void>;
   aoFechar: () => void;
 }) {
+  const { cores } = useTema();
   const { documento } = rascunho;
   const [ideia, setIdeia] = useState(() => ideiaInicial.slice(0, LIMITES_DO_POST.ideia));
   const [respostas, setRespostas] = useState(SEM_RESPOSTAS);
@@ -107,13 +111,13 @@ export function FolhaCriarComOver({ visivel, ideiaInicial = '', rascunho, marca,
     }
   };
 
-  const creditos = !saldo || consumo.erro ? null
-    : <Texto variante={semCredito ? 'corpo' : 'suave'}>{`${textoDoConsumo(saldo)}. A consultoria tem ${saldo.disponivel}.${semCredito ? '' : ' Se falhar, nada é cobrado.'}`}</Texto>;
+  const textos = saldo ? textosDoConsumo(saldo) : null;
+  const creditos = !textos || consumo.erro ? null : <LinhaDosCreditos principal={textos.previsto} detalhe={textos.saldo} />;
 
   return (
     <Folha visivel={visivel} titulo={`Criar com o ${NOME_DO_AGENTE}`} largura={LARGURA_FOLHA_LARGA} aoFechar={aoFechar} telaCheiaNoCelular
       statusDoRodape={geral ? <Alerta tom="perigo" texto={geral} /> : creditos}
-      rodape={<Botao rotulo="Gerar post" carregando={gerando} desabilitado={motivo !== null} motivo={motivo ?? undefined} aoTocar={() => void gerar()} />}>
+      rodape={<Botao rotulo="Gerar" rotuloAcessivel="Gerar post" Icone={Sparkles} carregando={gerando} desabilitado={motivo !== null} motivo={motivo ?? undefined} aoTocar={() => void gerar()} />}>
       <View style={estilos.corpo}>
         {consumo.erro ? (
           <Alerta tom="atencao" titulo={`O ${NOME_DO_AGENTE} não está disponível agora`} texto="Você pode escrever, ajustar e baixar o post normalmente sem ele.">
@@ -135,16 +139,19 @@ export function FolhaCriarComOver({ visivel, ideiaInicial = '', rascunho, marca,
             </SecaoRecolhivel>
           ) : null}
         </View>
-        <Escolha rotulo="Formato" distribuida="larguraToda" valor={documento.formato} aoMudar={(formato) => aoMudarDocumento({ formato })}
-          opcoes={FORMATOS_DA_ARTE.map((f) => ({ valor: f, rotulo: `${NOMES_DO_FORMATO[f]} ${PROPORCAO_DO_FORMATO[f]}` }))} />
-        <EscolhaSuspensa rotulo="Número de páginas" semBusca valor={paginas} opcoes={PAGINAS} aoMudar={setEscolhidas} />
-        <EscolhaDoEstilo documento={documento} indice={0} marca={marca} baixar={baixar} aoMudar={aoMudarDocumento} />
+        <View style={estilos.paginas}>
+          <Texto variante="rotulo" cor={cores.texto} aria-hidden style={estilos.rotuloDasPaginas}>Páginas</Texto>
+          <EscolhaSuspensa rotulo="Páginas" rotuloFora semBusca valor={paginas} opcoes={PAGINAS} aoMudar={setEscolhidas} style={estilos.numeroDePaginas} />
+        </View>
         {consumo.dados ? (
           <View style={estilos.forca}>
             <Escolha rotulo="Força" distribuida="larguraToda" valor={forca ?? consumo.dados.forca} aoMudar={setForca} opcoes={FORCAS_DO_OVER.map((f) => ({ valor: f.valor, rotulo: f.rotulo }))} />
             <Texto variante="pequeno">Muda só neste post.</Texto>
           </View>
         ) : null}
+        <Escolha rotulo="Formato" distribuida="larguraToda" valor={documento.formato} aoMudar={(formato) => aoMudarDocumento({ formato })}
+          opcoes={FORMATOS_DA_ARTE.map((f) => ({ valor: f, rotulo: `${NOMES_DO_FORMATO[f]} ${PROPORCAO_DO_FORMATO[f]}` }))} />
+        <EscolhaDoEstilo documento={documento} indice={0} marca={marca} baixar={baixar} aoMudar={aoMudarDocumento} />
         <SecaoRecolhivel titulo="Objetivo e público" resumo="Opcional" aberta={detalhes} aoMudar={setDetalhes}>
           <View style={estilos.grupo}>
             <Campo ref={campoDoObjetivo} rotulo="Objetivo (opcional)" valor={rascunho.objetivo ?? ''} aoMudar={(objetivo) => aoMudar({ objetivo })} maxLength={LIMITES_DO_POST.curto} erro={campos.objetivo} placeholder="Ex.: divulgar vagas" />
@@ -162,4 +169,7 @@ const estilos = StyleSheet.create({
   grupo: { gap: espaco(1.5) },
   perguntas: { gap: espaco(2) },
   forca: { gap: espaco(0.5) },
+  paginas: { flexDirection: 'row', alignItems: 'center', gap: espaco(2) },
+  rotuloDasPaginas: { flex: 1, minWidth: 0 },
+  numeroDePaginas: { width: 88, flexGrow: 0 },
 });

@@ -38,6 +38,11 @@ const ehSafari = (ua: string) => /Safari/i.test(ua) && /AppleWebKit/i.test(ua) &
 const ehIos = (ua: string, toques: number) => /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && toques > 1);
 export const ehAndroid = (ua: string) => /Android/i.test(ua);
 
+/** O aplicativo de computador (`site/baixar.html`) só se oferece a quem está num Windows ou Mac, não no celular ou tablet. */
+export const ofereceBaixarNoComputador = (ua: string, toques: number) => /Windows NT|Macintosh/i.test(ua) && !ehIos(ua, toques);
+/** Página pública dos instaladores (Cloudflare Pages, fora do app). */
+export const PAGINA_DE_DOWNLOAD = 'https://www.overtraining.app/baixar';
+
 /** "Adicionar ao Dock" chegou no Safari 17 (macOS Sonoma); antes dele o menu não tem a opção. */
 function versaoDoSafari(ua: string): number | null {
   const m = /Version\/(\d+)/.exec(ua);

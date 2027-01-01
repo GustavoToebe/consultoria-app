@@ -1,12 +1,12 @@
 import {
-  ArrowUp, Ban, Check, CircleHelp, Dumbbell, Ellipsis, Gem, Library, Maximize2, MessageCircleOff, MessageSquarePlus, Minimize2, Minus, Salad, Scale, ShieldCheck, TriangleAlert, UserRound, X, Zap, type LucideIcon,
+  ArrowUp, Ban, Check, CircleHelp, Dumbbell, Ellipsis, Gem, Library, List, Maximize2, MessageCircleOff, MessageSquarePlus, MessageSquareText, Minimize2, Minus, PencilRuler, Replace, Salad, Scale, ShieldCheck, TriangleAlert, UserRound, X, Zap, type LucideIcon,
   type LucideProps,
 } from 'lucide-react-native';
 import { forwardRef } from 'react';
 import { View } from 'react-native';
 
 import { GARANTIAS_DO_OVER, LIMITES_DO_OVER } from '../../ajuda/conteudo';
-import type { ForcaDoOver } from '../../api/tipos';
+import type { ForcaDoOver, IdentidadeDoAgente } from '../../api/tipos';
 import type { BotaoDoGuia, ChaveDoGrupo } from '../../dominio/agente';
 import { useTema } from '../../tema/TemaProvider';
 import { AnelProgresso } from '../../ui/AnelProgresso';
@@ -24,10 +24,11 @@ export const ICONES_DOS_BOTOES: Readonly<Record<BotaoDoGuia, LucideIcon>> = {
 };
 
 export const ICONES_DOS_GRUPOS: Readonly<Record<ChaveDoGrupo, LucideIcon>> = {
-  treino: Dumbbell, dieta: Salad, biblioteca: Library, duvidas: CircleHelp,
+  treino: Dumbbell, dieta: Salad, mudarTreino: PencilRuler, mudarDieta: Replace, biblioteca: Library, duvidas: CircleHelp,
 };
 
 export const ICONES_DA_FORCA: Readonly<Record<ForcaDoOver, LucideIcon>> = { RAPIDO: Zap, EQUILIBRADO: Scale, FORTE: Gem };
+export const ICONES_DO_TOM: Readonly<Record<IdentidadeDoAgente['tom'], LucideIcon>> = { DIRETO: Zap, DETALHISTA: List, PARCEIRO: MessageSquareText };
 
 export const GARANTIAS = comIcones(GARANTIAS_DO_OVER, [Check, ShieldCheck, ArrowUp]);
 export const LIMITES = comIcones(LIMITES_DO_OVER, [Ban, MessageCircleOff, TriangleAlert]);

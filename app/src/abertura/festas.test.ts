@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
-import { CHAVE_MODO_DA_ABERTURA, coresDaAbertura, festaDoInstante, FUNDO_CLARO, lerModoGuardado, TEXTOS_DA_FESTA, trocarIconeDaAba } from './festas';
+import { anoDaVirada, CHAVE_MODO_DA_ABERTURA, coresDaAbertura, festaDoInstante, FUNDO_CLARO, lerModoGuardado, textosDaFesta, trocarIconeDaAba } from './festas';
 import { VARIACOES_DE_CARREGAMENTO } from './medidas';
 
 const em = (iso: string) => Date.parse(iso);
@@ -13,13 +13,24 @@ const CASOS: [string, ReturnType<typeof festaDoInstante>][] = [
   ['2026-12-28T00:00:00-03:00', 'ano-novo'],
   ['2027-01-04T23:59:59-03:00', 'ano-novo'],
   ['2027-01-05T00:00:00-03:00', null],
-  ['2027-12-25T12:00:00-03:00', null],
+  // Todo ano (01/01/2027).
+  ['2027-12-25T12:00:00-03:00', 'natal'],
+  ['2028-01-04T23:59:59-03:00', 'ano-novo'],
+  ['2028-01-05T00:00:00-03:00', null],
   ['2026-11-30T23:59:59-03:00', null],
 ];
 
 describe('festaDoInstante', () => {
   it.each(CASOS)('%s → %s', (iso, festa) => {
     expect(festaDoInstante(em(iso))).toBe(festa);
+  });
+});
+
+describe('anoDaVirada', () => {
+  it('é o ano que começa, antes e depois da meia-noite de Brasília', () => {
+    expect(anoDaVirada(em('2027-12-28T00:00:00-03:00'))).toBe(2028);
+    expect(anoDaVirada(em('2027-12-31T23:59:59-03:00'))).toBe(2028);
+    expect(anoDaVirada(em('2028-01-01T00:00:00-03:00'))).toBe(2028);
   });
 });
 
@@ -45,8 +56,13 @@ function rodarNaWeb({ agora, guardado = null, aparelhoClaro = false }: { agora: 
   const ico = { remove: jest.fn() };
   const raiz = { style: { background: '#0A0A0A' }, setAttribute: (n: string, v: string) => { atributos[n] = v; } };
   const chaves: string[] = [];
+  // Os textos da abertura que levam o ano; o script os troca quando o documento termina de ler.
+  const textos = ['2027', 'Fechando 2026…', 'Feliz 2027!'].map((nodeValue) => ({ nodeValue }));
   const documento = {
     documentElement: raiz,
+    addEventListener: (_: string, fazer: () => void) => fazer(),
+    getElementById: () => ({}),
+    createTreeWalker: () => { let i = 0; return { nextNode: () => textos[i++] ?? null }; },
     querySelector: (s: string) => (s.startsWith('meta') ? meta : svg),
     querySelectorAll: () => [ico, svg],
   };
@@ -54,13 +70,17 @@ function rodarNaWeb({ agora, guardado = null, aparelhoClaro = false }: { agora: 
     document: documento,
     window: { matchMedia: () => ({ matches: aparelhoClaro }), navigator: {} },
     localStorage: { getItem: (k: string) => { chaves.push(k); return guardado; } },
-    Date: { now: () => agora, parse: Date.parse },
+    Date: class extends Date { static now() { return agora; } },
   });
   const mexeuNoIcone = svg.href !== '/favicon.svg' || svg.remove.mock.calls.length > 0 || ico.remove.mock.calls.length > 0;
-  return { atributos, fundo: raiz.style.background, themeColor: meta.content, mexeuNoIcone, chaves };
+  return { atributos, fundo: raiz.style.background, themeColor: meta.content, mexeuNoIcone, chaves, textos: textos.map((t) => t.nodeValue) };
 }
 
 describe('public/abertura-tema.js', () => {
+  it('na virada de outro ano, os anos escritos no index.html andam junto; em 2027 ficam como estão', () => {
+    expect(rodarNaWeb({ agora: em('2027-12-30T12:00:00-03:00') }).textos).toEqual(['2028', 'Fechando 2027…', 'Feliz 2028!']);
+    expect(rodarNaWeb({ agora: em('2026-12-30T12:00:00-03:00') }).textos).toEqual(['2027', 'Fechando 2026…', 'Feliz 2027!']);
+  });
   it.each(CASOS)('%s: a mesma festa do app (%s), sem mexer no ícone da aba', (iso, festa) => {
     const r = rodarNaWeb({ agora: em(iso) });
     expect(r.atributos['data-festa'] ?? null).toBe(festa);
@@ -120,7 +140,7 @@ describe('ícone da aba', () => {
 describe('index.html × festas', () => {
   const html = readFileSync(join(__dirname, '../../public/index.html'), 'utf8');
   it('tem os textos, os fundos e as variações das duas festas', () => {
-    for (const t of Object.values(TEXTOS_DA_FESTA)) for (const texto of [t.saudacao, t.demora, ...t.frases]) expect(html).toContain(`>${texto}<`);
+    for (const t of Object.values(textosDaFesta(2027))) for (const texto of [t.saudacao, t.demora, ...t.frases]) expect(html).toContain(`>${texto}<`);
     for (const fundo of Object.values(FUNDO_CLARO)) expect(html).toContain(`--ab-fundo:${fundo}`);
     VARIACOES_DE_CARREGAMENTO.forEach((_, i) => expect(html).toContain(`data-v="${i}"`));
   });

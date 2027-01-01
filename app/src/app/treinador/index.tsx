@@ -17,8 +17,11 @@ import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import { marcarDoGoogle } from '../../dominio/googleAgenda';
 import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../dominio/inicioTreinador';
 import { linhasNasListasDoInicio } from '../../dominio/listasDoInicio';
+import { DIAS_DOS_AVISOS } from '../../dominio/avisosDeNota';
 import { resumoDaAgenda } from '../../dominio/resumoDaAgendaDoInicio';
 import { botaoDoWhatsApp } from '../../dominio/lembretesDeCobranca';
+import { textoDaAtualizacao } from '../../dominio/copiaDoInicio';
+import { copiaDoInicio } from '../../offline/copiaDoInicio';
 import {
   fichaDaCobranca, pendenciaMaisAtrasada, TEXTO_COBRANCA_JA_RESOLVIDA, TEXTO_FALHA_LEMBRETES, TEXTO_FALHA_WHATSAPP,
 } from '../../dominio/pendenciasDeCobranca';
@@ -70,7 +73,7 @@ import { ancoraDoToque, type ItemDaAgenda } from '../../treinador/agenda/itemDaA
 import { ItemDaAgendaAberto } from '../../treinador/agenda/ItemDaAgendaAberto';
 import { useItensDoGoogle } from '../../treinador/googleAgenda/useGoogle';
 import { BlocoAniversarios } from '../../treinador/painel/BlocoAniversarios';
-import { CartaoNotasNoTreino } from '../../treinador/painel/CartaoNotasNoTreino';
+import { AcoesDasNotas, CartaoNotasNoTreino, FolhaFiltroDasNotas } from '../../treinador/painel/CartaoNotasNoTreino';
 import { CartaoSemRegistro } from '../../treinador/painel/CartaoSemRegistro';
 import { telaSemRegistro } from '../../api/semRegistro';
 import { treinandoAgora } from '../../api/treinoAoVivo';
@@ -157,8 +160,11 @@ export default function InicioTreinador() {
   const colunas = colunasDaGrade(largura, fatorTexto, faixa);
   const { width: larguraDaJanela, height: alturaDaJanela } = useWindowDimensions();
   const linhas = useMemo(() => linhasNasListasDoInicio({ alturaVisivel: alturaDaJanela, colunas, fatorTexto }), [alturaDaJanela, colunas, fatorTexto]);
-  const opcoes = useCallback((id: BlocoDoPainelId): OpcoesDoBloco => ({ meus: meusDe(id), dias, graficos: preferencias.graficos, hoje, usuarioId, diasDoAniversario, linhas }),
-    [meusDe, dias, preferencias.graficos, hoje, usuarioId, diasDoAniversario, linhas]);
+  // O "Período" das Notas para ver vale enquanto o Início está aberto.
+  const [diasDasNotas, setDiasDasNotas] = useState(DIAS_DOS_AVISOS);
+  const [filtroDasNotas, setFiltroDasNotas] = useState(false);
+  const opcoes = useCallback((id: BlocoDoPainelId): OpcoesDoBloco => ({ meus: meusDe(id), dias, graficos: preferencias.graficos, hoje, usuarioId, diasDoAniversario, diasDasNotas, linhas }),
+    [meusDe, dias, preferencias.graficos, hoje, usuarioId, diasDoAniversario, diasDasNotas, linhas]);
   const permitidos = blocosPermitidos(ctx, pref);
   const visiveis = blocosVisiveis(ctx, painel);
   const verPainel = pode('PAINEL_VER');
@@ -190,14 +196,14 @@ export default function InicioTreinador() {
     ...(verValidacao ? [CONSULTA_DA_VALIDACAO] : []),
     ...(semAlunosSabido || !preferenciasLidas ? [] : [...porBloco.values()].flat()),
   ], [verPainel, painelTodos, painelPadrao, verInteressados, interessadosPadrao, verTrocas, trocasPadrao, verValidacao, porBloco, semAlunosSabido, preferenciasLidas]);
-  const { fonte, dadosDeOutraChave, fontesDe, recarregar } = useFontesDoPainel(consultas, aoVoltar);
+  const { fonte, dadosDeOutraChave, fontesDe, recarregar, atualizadoEm: painelEm } = useFontesDoPainel(consultas, aoVoltar);
 
   // ---- Aniversários: consulta própria (fora das vagas), só com o bloco na grade (ALUNO_LER e não oculto) e depois de ler
   // o aparelho (a janela e o Todos/Meus são do bloco: sem esperar, sairia um pedido com os de fábrica). Só nome e dia/mês.
   const meusDoAniversario = meusDe('aniversarios');
   const chaveDoAniversario = visiveis.includes('aniversarios') && preferenciasLidas && !semAlunosSabido
     ? `inicio:aniversarios:${diasDoAniversario}:${meusDoAniversario}` : null;
-  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario), { aoVoltar });
+  const carregarAniversarios = useCarregar(chaveDoAniversario, () => aniversariantesDosAlunos(diasDoAniversario, meusDoAniversario), { aoVoltar, copia: copiaDoInicio });
   const recarregarAniversarios = carregarAniversarios.recarregar;
   const fonteDoAniversario = chaveDoAniversario ? fonteDaConsulta(carregarAniversarios) : FONTE_CARREGANDO;
   const aniversariantes = useMemo(
@@ -209,7 +215,7 @@ export default function InicioTreinador() {
   const meusDoSemRegistro = meusDe('semRegistro');
   const chaveDoSemRegistro = visiveis.includes('semRegistro') && preferenciasLidas && !semAlunosSabido
     ? `inicio:sem-registro:${meusDoSemRegistro}:${dias}` : null;
-  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias), { aoVoltar });
+  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias), { aoVoltar, copia: copiaDoInicio });
   const recarregarSemRegistro = carregarSemRegistro.recarregar;
   const fonteDoSemRegistro = chaveDoSemRegistro ? fonteDaConsulta(carregarSemRegistro) : FONTE_CARREGANDO;
 
@@ -239,7 +245,7 @@ export default function InicioTreinador() {
   // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
   // Falha ou 503 escondem só estas pendências; o resto do Início segue.
   const verCobrancas = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER') && !semAlunosSabido;
-  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus), { aoVoltar });
+  const carregarCobrancas = useCarregar(verCobrancas ? `inicio:pendencias-cobranca:${padraoMeus}` : null, () => pendenciasDeCobranca(padraoMeus), { aoVoltar, copia: copiaDoInicio });
   const recarregarCobrancas = carregarCobrancas.recarregar;
   const fonteCobrancas = verCobrancas ? fonteDaConsulta(carregarCobrancas) : FONTE_CARREGANDO;
   const itensDeCobranca = fonteCobrancas.situacao === 'pronta' && Array.isArray(fonteCobrancas.dados.itens) ? fonteCobrancas.dados.itens : null;
@@ -421,7 +427,7 @@ export default function InicioTreinador() {
     }
     if (id === 'agenda') {
       return (
-        <CartaoAgendaDoInicio agenda={agendaDoInicio} podeCriar={podeCriarNaAgenda} hoje={hoje} meus={meusDaAgenda} enderecoCompleto={enderecoDoBloco('agenda', meusDaAgenda)}
+        <CartaoAgendaDoInicio agenda={agendaDoInicio} podeCriar={podeCriarNaAgenda} hoje={hoje} meus={meusDaAgenda}
           resumo={resumoDaAgenda({ fontes: fontesDe(porBloco.get('agenda') ?? []), meus: meusDaAgenda, verContratos: contratosHabilitados && pode('CONTRATO_LER') })}
           aoCriar={(data) => setEditor({ data })} aoAbrirItem={abrirItemDaAgenda} aoTentarDeNovo={() => aoAtualizarBloco('agenda')} />
       );
@@ -435,7 +441,7 @@ export default function InicioTreinador() {
     if (id === 'notas') {
       const consulta = porBloco.get('notas') ?? [];
       return (
-        <CartaoNotasNoTreino fonte={consulta[0] ? fonte<AvisosDeNotaNoTreino>(consulta[0]) : FONTE_CARREGANDO} tamanho={tamanho} hoje={hoje}
+        <CartaoNotasNoTreino fonte={consulta[0] ? fonte<AvisosDeNotaNoTreino>(consulta[0]) : FONTE_CARREGANDO} dias={diasDasNotas} hoje={hoje}
           aoAtualizar={() => recarregar(consulta)} />
       );
     }
@@ -478,6 +484,9 @@ export default function InicioTreinador() {
       ...listaDaFolha(fontePainel, (p) => (Array.isArray(p.pastasParaRenovar) ? folhaPastasARenovar(p, { meus, hoje }) : null)),
     };
   })();
+
+  const datas = [painelEm, carregarAniversarios.em, carregarSemRegistro.em, carregarCobrancas.em].filter(ehNumero);
+  const atualizado = datas.length ? textoDaAtualizacao(Math.min(...datas), hoje) : null;
 
   const busca = useBuscaGlobal();
   const motivoEditar = motivoDoEditar(semAlunos);
@@ -524,6 +533,7 @@ export default function InicioTreinador() {
           </Alerta>
         ) : null}
         {aviso ? <Alerta tom="sucesso" texto={aviso} /> : null}
+        {atualizado && !editando ? <Texto variante="pequeno" cor="suave">{atualizado}</Texto> : null}
 
         {!editando && relogioDoTeste && diasDoTeste > 0 ? (
           <CartaoDoTeste relogio={relogioDoTeste} dias={diasDoTeste} passos={cartaoDoTeste.passos} alunos={cartaoDoTeste.alunos} aoAbrir={primeirosPassos.aoAbrir} />
@@ -574,6 +584,9 @@ export default function InicioTreinador() {
                         acoes={c.id === 'agenda' ? (
                           <AcoesDaAgenda podeCriar={podeCriarNaAgenda} abrir={enderecoDoBloco('agenda', meusDaAgenda)} rotuloDoFiltro={bloco.rotuloDoFiltro}
                             filtrosAtivos={bloco.filtrosAtivos ?? 0} aoCriar={() => setEditor({})} aoFiltrar={() => setFiltroDaAgenda(true)} />
+                        ) : c.id === 'notas' ? (
+                          <AcoesDasNotas rotuloDoFiltro={bloco.rotuloDoFiltro} filtrosAtivos={bloco.filtrosAtivos ?? 0}
+                            aoAtualizar={() => aoAtualizarBloco(c.id)} aoFiltrar={() => setFiltroDasNotas(true)} />
                         ) : undefined}
                         aoAbrirFolha={(folhaId) => setFolhaAberta({ id: folhaId, meus: bloco.meus })}>
                         {corpoProprio(c.id, tamanhoDoBloco(c.id, painel.tamanhos))}
@@ -594,6 +607,8 @@ export default function InicioTreinador() {
           carregando={agendaDoInicio.agendasCarregando} aoFechar={() => setFiltroDaAgenda(false)}
           aoMudarMeus={(m) => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, agenda: m } } })}
           aoAlternar={(chave) => escolherPreferencia({ agendasOcultas: alternarAgendaOculta(agendaDoInicio.ocultas, chave) })} />
+        <FolhaFiltroDasNotas visivel={filtroDasNotas} meus={meusDe('notas')} dias={diasDasNotas} aoFechar={() => setFiltroDasNotas(false)}
+          aoMudarMeus={(m) => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, notas: m } } })} aoMudarDias={setDiasDasNotas} />
         <ItemDaAgendaAberto item={itemAberto ? comOGoogle(itemAberto.item) : null} ancora={itemAberto?.ancora ?? null} hoje={hoje} agendas={agendaDoInicio.pessoais}
           aoFechar={() => setItemAberto(null)}
           aoEditar={(item) => { setItemAberto(null); setEditor({ editar: item }); }} aoDuplicar={(copia) => { setItemAberto(null); setEditor({ copia }); }} aoAlterado={recarregarAgenda} />

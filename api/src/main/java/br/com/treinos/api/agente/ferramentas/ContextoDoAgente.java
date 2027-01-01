@@ -3,6 +3,7 @@ package br.com.treinos.api.agente.ferramentas;
 import br.com.treinos.api.agente.AgenteDtos.AlunoSugerido;
 import br.com.treinos.api.agente.AgenteDtos.CombinadoSugerido;
 import br.com.treinos.api.agente.AgenteDtos.Consideracao;
+import br.com.treinos.api.agente.AgenteDtos.Destino;
 import br.com.treinos.api.agente.AgenteDtos.NaoEncontrado;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import tools.jackson.databind.node.ObjectNode;
@@ -60,7 +61,8 @@ public final class ContextoDoAgente {
     /** Rótulo (escrito pelo servidor) para o código que o modelo cita. Só entra o que foi lido nesta mensagem. */
     private final Map<String, String> fontes = new LinkedHashMap<>();
     private final List<Consideracao> consideracoes = new ArrayList<>();
-    private AlunoSugerido alunoSugerido;
+    private List<AlunoSugerido> alunosSugeridos = List.of();
+    private Destino destino;
     private CombinadoSugerido combinado;
     private final Set<UUID> alunosCitados = new LinkedHashSet<>();
     private final Set<UUID> semCarteira = new LinkedHashSet<>();
@@ -229,13 +231,22 @@ public final class ContextoDoAgente {
         return consideracoes;
     }
 
-    /** Na conversa geral: o aluno (já conferido pelo servidor) em cuja conversa a pessoa pode continuar. */
-    public AlunoSugerido alunoSugerido() {
-        return alunoSugerido;
+    /** Na conversa geral: os alunos (já conferidos pelo servidor) em cuja conversa a pessoa pode continuar; mais de um = ela escolhe. */
+    public List<AlunoSugerido> alunosSugeridos() {
+        return alunosSugeridos;
     }
 
-    void sugerir(UUID alunoId, String nome) {
-        alunoSugerido = new AlunoSugerido(alunoId, nome);
+    void sugerir(List<AlunoSugerido> sugeridos) {
+        alunosSugeridos = sugeridos;
+    }
+
+    /** A tela que faz o que o assistente não faz; a última vale. */
+    public Destino destino() {
+        return destino;
+    }
+
+    void destino(Destino d) {
+        destino = d;
     }
 
     /** O cartão "Guardar isso?" desta mensagem; o último vale. */

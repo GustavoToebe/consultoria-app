@@ -244,6 +244,37 @@ test.describe('Contratos enviados em 1440', () => {
 
 // ---------------------------------------------------------------- Modelos e regras
 
+const pontosDePartida = (page: Page) => Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => caixaParada(page.getByRole('group', { name: n }))));
+/** A grade nasce em 1 coluna e passa a 3 quando mede a largura: espera os três na mesma linha. */
+const assentarPontosDePartida = (page: Page) => expect.poll(async () => new Set((await pontosDePartida(page)).map((c) => Math.round(c!.y))).size).toBe(1);
+
+// Perto de 1100 px as colunas espremidas passavam por baixo dos botões da linha.
+for (const largura of [1024, 1100, 1280, 1440]) {
+  test(`Contratos enviados em ${largura}: nenhum texto passa por baixo dos botões da linha`, async ({ page }) => {
+    await abrirContratos(page, largura);
+    await expect(page.getByRole('button', { name: /^Abrir na ficha:/ }).first()).toBeVisible();
+    const sobrepostos = await page.evaluate(() => {
+      const botoes = [...document.querySelectorAll('[aria-label^="Abrir na ficha:"], [aria-label^="Mais ações de"]')];
+      const textos: { texto: string; caixa: DOMRect }[] = [];
+      const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let no = andar.nextNode(); no; no = andar.nextNode()) {
+        if (botoes.some((b) => b.contains(no))) continue;
+        const faixa = document.createRange();
+        faixa.selectNodeContents(no);
+        for (const caixa of faixa.getClientRects()) textos.push({ texto: no.textContent ?? '', caixa });
+      }
+      return botoes.flatMap((b) => {
+        const a = b.getBoundingClientRect();
+        return textos.filter(({ caixa: c }) => c.width > 0 && c.left < a.right - 1 && c.right > a.left + 1 && c.top < a.bottom - 1 && c.bottom > a.top + 1)
+          .map((x) => x.texto);
+      });
+    });
+    expect(sobrepostos).toEqual([]);
+    // Nas telas largas continua tabela: corrigir não pode virar cartão.
+    if (largura >= 1280) await expect(page.getByRole('columnheader', { name: 'Gerado em' })).toBeVisible();
+  });
+}
+
 test.describe('Modelos e regras', () => {
   test('sem modelos: cinco pontos de partida; "Usar" cria como hoje (modelo pronto e Importar)', async ({ page }) => {
     await abrirContratos(page, 1920);
@@ -252,10 +283,8 @@ test.describe('Modelos e regras', () => {
       await expect(page.getByRole('group', { name: titulo })).toBeVisible();
     }
     // Lado a lado e com a mesma altura.
-    // A grade nasce em 1 coluna e passa a 3 quando mede a largura: espera assentar antes de comparar.
-    const medir = () => Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => caixaParada(page.getByRole('group', { name: n }))));
-    await expect.poll(async () => new Set((await medir()).map((c) => Math.round(c!.y))).size).toBe(1);
-    expect(new Set((await medir()).map((c) => Math.round(c!.height))).size).toBe(1);
+    await assentarPontosDePartida(page);
+    expect(new Set((await pontosDePartida(page)).map((c) => Math.round(c!.height))).size).toBe(1);
 
     const recorrente = MODELOS_DE_CONTRATO_PRONTOS.find((m) => m.chave === 'RECORRENTE')!;
     await page.getByRole('button', { name: `Começar do modelo pronto ${recorrente.nome}` }).click();
@@ -265,6 +294,8 @@ test.describe('Modelos e regras', () => {
   test('"Importar" abre o editor já com o Importar aberto', async ({ page }) => {
     await abrirContratos(page, 1440);
     await page.getByRole('tab', { name: 'Modelos e regras' }).click();
+    // O botão muda de lugar quando a grade assenta: um clique no meio da mudança se perde.
+    await assentarPontosDePartida(page);
     await page.getByRole('button', { name: 'Importar modelo de Word, PDF ou texto colado' }).click();
     await expect(page.getByRole('dialog', { name: 'Importar texto do contrato' })).toBeVisible();
   });

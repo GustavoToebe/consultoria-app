@@ -22,6 +22,88 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-cor-do-tipo-de-serie",
+    "data": "2027-01-01",
+    "titulo": "Escolha a cor de cada tipo de série",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [
+      "MODELO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na metodologia, abra um tipo de série e escolha a cor dele. A mesma cor aparece no treino e no app do aluno; \"Voltar à cor padrão\" desfaz.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-forca-e-jeito-do-over",
+    "data": "2027-01-01",
+    "titulo": "Força do Over mais clara, e o caminho quando ele não faz",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "AGENTE_USAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/configuracoes/assistente-de-ia?ver=aparencia",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A força do Over fica no topo da conversa, e cada resposta mostra os créditos que gastou. Mudar o treino e Mudar a dieta voltaram ao começo da conversa. Quando ele não faz algo, mostra o botão da tela certa.",
+    "corpo": "- **Força e jeito do Over**, em Configurações › Assistente de IA: a força de um lado, com o gasto de cada uma e os créditos que restam, e o jeito de responder do outro.\n- **Na conversa**, o botão no topo troca a força só daquela conversa. **No post**, a força e o gasto previsto aparecem antes de gerar.\n- **Mudar o treino** e **Mudar a dieta**: o Over mostra a proposta, e você toca em **Aplicar no rascunho** ou **Recusar**. Nada muda antes disso.\n- **Dois alunos com o mesmo nome:** ele mostra a lista, com o que separa um do outro, e você escolhe.",
+    "prs": [
+      664
+    ]
+  },
+  {
+    "id": "nov-2027-01-inicio-notas-e-agenda",
+    "data": "2027-01-01",
+    "titulo": "Início: período nas notas e agenda mais limpa",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Notas para ver, o filtro escolhe o período e tocar numa nota abre o treino já no exercício dela. A Agenda do Início mostra os Próximos 30 dias e avisa quando neles só há aniversários.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-profissao-de-quem-respondeu",
+    "data": "2027-01-01",
+    "titulo": "Preencher a profissão de quem já respondeu",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "ALUNO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Interessados, o menu ⋯ tem \"Preencher profissão de quem já respondeu\": o app usa a anamnese e a inscrição e não troca o que já está preenchido.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
     "id": "nov-2027-01-rascunho-do-campeonato",
     "data": "2027-01-01",
     "titulo": "A marca do campeonato não se perde sem internet",
@@ -38,6 +120,48 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Onde fica:** em Comunidade, na aba Campeonatos, toque em Enviar marca.\n- **Sem internet:** preencha à vontade; o envio acontece quando a conexão voltar, no seu toque.\n- **Mudou de ideia:** toque em **Descartar**.",
     "prs": [
       666
+    ]
+  },
+  {
+    "id": "nov-2027-01-resultado-comparar-com",
+    "data": "2027-01-01",
+    "titulo": "Resultado do mês: escolha com qual mês comparar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro?aba=lancamentos&parte=resultado",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Movimentações, Resultado, o Comparar com deixa escolher um dos 12 meses anteriores, como o mesmo mês do ano passado. O resultado do mês saiu da Visão geral, que repetia esta tela.",
+    "corpo": "",
+    "prs": [
+      667
+    ]
+  },
+  {
+    "id": "nov-2027-01-segunda-conta-e-saldo",
+    "data": "2027-01-01",
+    "titulo": "Contas: nome da segunda conta do mesmo banco",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A segunda conta no mesmo banco já vem com o número no nome, como \"Caixa 2\". E o Saldo inicial diz de que dia é o valor pedido.",
+    "corpo": "",
+    "prs": [
+      665
     ]
   },
   {
@@ -60,6 +184,23 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": [
       646
     ]
+  },
+  {
+    "id": "nov-2026-12-app-de-computador",
+    "data": "2026-12-31",
+    "titulo": "Overtraining para Windows e Mac",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O Overtraining tem aplicativo de computador, com abas e atalhos de teclado. Baixe em Aparência e preferências ou em overtraining.app/baixar.",
+    "corpo": "É a mesma conta do navegador, e depois de instalado o aplicativo se atualiza sozinho.\n\n- Baixe em [overtraining.app/baixar](https://www.overtraining.app/baixar).\n- Na primeira vez, o Windows ou o Mac avisa antes de abrir: a página de download diz como seguir.",
+    "prs": []
   },
   {
     "id": "nov-2026-12-chave-pix-na-conta",
