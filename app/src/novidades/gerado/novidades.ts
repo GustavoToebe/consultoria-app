@@ -19,7 +19,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Criar imagem, o botão Alinhar corpos fica junto da prévia, a logo sai numa faixa só dela e os Stories não têm mais faixa preta.",
     "corpo": "- **Alinhar corpos** agora fica embaixo da prévia, sem abrir nenhuma aba. Na primeira vez, uma dica mostra como mexer nas fotos.\n- Sem moldura, a **logo** fica numa faixa embaixo, e não mais em cima da emenda das fotos.\n- Nos **Stories** sem moldura ou com a moldura Escura, o que sobra em volta das fotos leva a própria foto desfocada, nunca uma faixa preta.\n- A imagem que você baixa é igual à prévia, com ou sem moldura.",
-    "prs": []
+    "prs": [
+      662
+    ]
   },
   {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",

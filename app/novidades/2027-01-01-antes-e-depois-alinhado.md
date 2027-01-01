@@ -8,7 +8,7 @@ publico: treinador
 area: Alunos
 para: [ATUALIZACAO_LER]
 status: publicado
-prs: []
+prs: [662]
 resumo: "Em Criar imagem, o botão Alinhar corpos fica junto da prévia, a logo sai numa faixa só dela e os Stories não têm mais faixa preta."
 ---
 - **Alinhar corpos** agora fica embaixo da prévia, sem abrir nenhuma aba. Na primeira vez, uma dica mostra como mexer nas fotos.
