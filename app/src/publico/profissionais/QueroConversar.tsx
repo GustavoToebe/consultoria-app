@@ -20,6 +20,8 @@ import { Texto } from '../../ui/Texto';
 import { useVerificacaoHumana } from '../../ui/useVerificacaoHumana';
 import { VerificacaoHumana } from '../../ui/VerificacaoHumana';
 
+/** O que a folha usa de quem recebe o contato. */
+export type QuemRecebe = Pick<PerfilPublico, 'codigo' | 'nome' | 'marca' | 'textoConsentimento'>;
 interface Recebido { mensagem: string; whatsapp: string | null }
 const VAZIO = { nome: '', whatsapp: '', ciencia: false };
 
@@ -28,7 +30,13 @@ const VAZIO = { nome: '', whatsapp: '', ciencia: false };
  * profissional. O WhatsApp abre por um toque dela (fora do app, sem credencial nenhuma); o app não envia mensagem. O que foi digitado e
  * a resposta ficam aqui: fechar e abrir a folha não perde nada.
  */
-export function QueroConversar({ aberto, aoFechar, perfil }: { aberto: boolean; aoFechar: () => void; perfil: PerfilPublico }) {
+export function QueroConversar({ aberto, aoFechar, perfil, enviar = queroConversar }: {
+  aberto: boolean;
+  aoFechar: () => void;
+  perfil: QuemRecebe;
+  /** Para onde vai o contato: o profissional ou, na página dela, a consultoria. */
+  enviar?: typeof queroConversar;
+}) {
   const { cores } = useTema();
   const [dados, setDados] = useState(VAZIO);
   const [recebido, setRecebido] = useState<Recebido | null>(null);
@@ -36,7 +44,7 @@ export function QueroConversar({ aberto, aoFechar, perfil }: { aberto: boolean; 
   const cor = coresDaMarcaNaPagina(perfil.marca.corPrimaria, cores).botao.fundo;
   return recebido
     ? <Enviado recebido={recebido} nome={perfil.nome} cor={cor} aoFechar={aoFechar} />
-    : <Formulario perfil={perfil} cor={cor} dados={dados} mudarDados={setDados} aoReceber={setRecebido} aoFechar={aoFechar} />;
+    : <Formulario perfil={perfil} enviarContato={enviar} cor={cor} dados={dados} mudarDados={setDados} aoReceber={setRecebido} aoFechar={aoFechar} />;
 }
 
 function Enviado({ recebido, nome, cor, aoFechar }: { recebido: Recebido; nome: string; cor: string; aoFechar: () => void }) {
@@ -58,8 +66,8 @@ function Enviado({ recebido, nome, cor, aoFechar }: { recebido: Recebido; nome: 
 }
 
 /** Montado só com a folha aberta: a verificação humana e a espera do token não sobram de uma abertura para a outra. */
-function Formulario({ perfil, cor, dados, mudarDados, aoReceber, aoFechar }: {
-  perfil: PerfilPublico; cor: string; dados: typeof VAZIO; mudarDados: (d: typeof VAZIO) => void; aoReceber: (r: Recebido) => void; aoFechar: () => void;
+function Formulario({ perfil, enviarContato, cor, dados, mudarDados, aoReceber, aoFechar }: {
+  perfil: QuemRecebe; enviarContato: typeof queroConversar; cor: string; dados: typeof VAZIO; mudarDados: (d: typeof VAZIO) => void; aoReceber: (r: Recebido) => void; aoFechar: () => void;
 }) {
   const verificacao = useVerificacaoHumana();
   const [erros, setErros] = useState<ReturnType<typeof errosDoContato>>({});
@@ -90,7 +98,7 @@ function Formulario({ perfil, cor, dados, mudarDados, aoReceber, aoFechar }: {
     setEnviando(true);
     let falha: unknown;
     try {
-      aoReceber(await queroConversar(perfil.codigo, {
+      aoReceber(await enviarContato(perfil.codigo, {
         nome: dados.nome.trim(), whatsapp: dados.whatsapp, ciencia: dados.ciencia, textoConsentimento: perfil.textoConsentimento,
         turnstileToken: token ?? undefined,
       }));

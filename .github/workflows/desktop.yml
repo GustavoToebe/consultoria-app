@@ -130,8 +130,9 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo check --locked
 
-  # Quem compila roda npm, Expo e os build scripts do Cargo, então não tem segredo nem environment: separar em passos do
-  # mesmo job não isola, um processo ou o PATH plantado num passo alcança o seguinte.
+  # Quem compila roda npm, Expo e os build scripts do Cargo, então não tem segredo de assinatura nem environment: separar em
+  # passos do mesmo job não isola, um processo ou o PATH plantado num passo alcança o seguinte. O único segredo aqui é o
+  # endereço do armazenamento de vídeo, que de todo modo vai dentro do aplicativo.
   # Sem cache restaurado, para o binário distribuído sair só do código e dos locks.
   compilar:
     needs: escopo
@@ -149,9 +150,14 @@ jobs:
         working-directory: app
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
-      - name: Compilar e gerar o instalador (sem segredo)
+      - name: Liberar o armazenamento de vídeo na CSP (sem o segredo, a versão sai sem vídeo)
         working-directory: desktop
-        run: npx --no-install tauri build --ci --bundles nsis -- --locked
+        env:
+          DESKTOP_ARMAZENAMENTO_URL: ${{ secrets.DESKTOP_ARMAZENAMENTO_URL }}
+        run: node scripts/config-armazenamento.mjs "$RUNNER_TEMP/armazenamento.json"
+      - name: Compilar e gerar o instalador (sem segredo de assinatura)
+        working-directory: desktop
+        run: npx --no-install tauri build --ci --bundles nsis --config "$RUNNER_TEMP/armazenamento.json" -- --locked
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-windows-sem-assinatura
@@ -178,12 +184,17 @@ jobs:
         working-directory: app
       - run: npm ci --no-audit --no-fund
         working-directory: desktop
-      - name: Compilar (sem segredo)
+      - name: Liberar o armazenamento de vídeo na CSP (sem o segredo, a versão sai sem vídeo)
+        working-directory: desktop
+        env:
+          DESKTOP_ARMAZENAMENTO_URL: ${{ secrets.DESKTOP_ARMAZENAMENTO_URL }}
+        run: node scripts/config-armazenamento.mjs "$RUNNER_TEMP/armazenamento.json"
+      - name: Compilar (sem segredo de assinatura)
         working-directory: desktop
         env:
           APPLE_SIGNING_IDENTITY: '-' # ad-hoc; nunca no tauri.conf.json
           NODE_OPTIONS: --max-old-space-size=4096 # o Metro estoura o heap padrão no libheif (runner de 7 GB)
-        run: npx --no-install tauri build --ci --target universal-apple-darwin --bundles app,dmg -- --locked
+        run: npx --no-install tauri build --ci --target universal-apple-darwin --bundles app,dmg --config "$RUNNER_TEMP/armazenamento.json" -- --locked
       - name: Empacotar a atualização e conferir o pacote
         working-directory: desktop/src-tauri/target/universal-apple-darwin/release/bundle
         env:

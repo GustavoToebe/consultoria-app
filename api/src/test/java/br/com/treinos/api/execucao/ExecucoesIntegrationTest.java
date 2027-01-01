@@ -558,9 +558,9 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/execucoes/lote", aluno, Map.of("registros", grande), 400);
     }
 
-    /** Chave desligada (22/12): a cor do tipo fica na metodologia do treinador e não vai no pacote (app antigo a recusa). */
+    /** A cor que o treinador escolheu para o tipo na metodologia chega no pacote do aluno. */
     @Test
-    void pacoteDoAlunoNaoLevaACorDoTipoDeSerie() throws Exception {
+    void pacoteDoAlunoLevaACorDoTipoDeSerie() throws Exception {
         JsonNode metodologia = api.get("/receitas?tipo=METODOLOGIA", treinador, 200).get(0);
         String receita = "/receitas/" + metodologia.get("id").asString();
         tools.jackson.databind.node.ObjectNode conteudo = (tools.jackson.databind.node.ObjectNode) metodologia.get("conteudo");
@@ -574,7 +574,7 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get(receita, treinador, 200).at("/conteudo/tipos/0/cor").asString()).isEqualTo("#5B21B6");
         JsonNode tipos = api.get("/aluno/painel", outro, 200).at("/treino/conteudo/metodologia/configuracao/tipos");
         assertThat(tipos.size()).isPositive();
-        assertThat(tipos.valueStream().anyMatch(t -> t.has("cor"))).isFalse();
+        assertThat(tipos.valueStream().map(t -> t.path("cor").asString(""))).contains("#5B21B6");
     }
 
     /**

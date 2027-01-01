@@ -28,6 +28,9 @@ export const AGENDA_ANIVERSARIOS = 'aniversarios';
 /** A cor da agenda dos aniversários é a do bloco unificado (`dominio/agendaItem`). */
 export { COR_DOS_ANIVERSARIOS };
 export const FRASE_NADA_MARCADO = `Nada marcado nos próximos ${DIAS_DOS_PROXIMOS} dias`;
+export const TITULO_DOS_PROXIMOS = `Próximos ${DIAS_DOS_PROXIMOS} dias`;
+/** Antes dos aniversários, quando só há eles. */
+export const FRASE_SEM_COMPROMISSO = 'Nenhum compromisso marcado';
 export const FRASE_DIA_VAZIO = 'Nada marcado neste dia';
 
 /** O que a grade do mês ("AAAA-MM") mostra: do dia 1 ao domingo da última semana (os dias do mês seguinte, apagados). */
@@ -185,8 +188,11 @@ export function itensDaAgendaDoInicio(f: FontesDaAgendaDoInicio): ItemDaAgendaDo
   return [...calendario.map(doCalendario), ...aniversarios].sort(comparar);
 }
 
-/** A lista "Próximos": de hoje a hoje + {@link DIAS_DOS_PROXIMOS}, por dia, até `limite` itens; `total` conta todos. */
-export function proximosDaAgenda(itens: readonly ItemDaAgendaDoInicio[], hoje: string, limite = LIMITE_DA_LISTA): { dias: DiaDaAgendaDoInicio[]; total: number } {
+/**
+ * A lista "Próximos 30 dias": de hoje a hoje + {@link DIAS_DOS_PROXIMOS}, por dia, até `limite` itens; `total` conta todos.
+ * `soAniversarios`: há o que listar, mas nenhum compromisso nem evento nos 30 dias (também os que ficaram além do `limite`).
+ */
+export function proximosDaAgenda(itens: readonly ItemDaAgendaDoInicio[], hoje: string, limite = LIMITE_DA_LISTA): { dias: DiaDaAgendaDoInicio[]; total: number; soAniversarios: boolean } {
   const fim = somarDias(hoje, DIAS_DOS_PROXIMOS);
   // O que começou antes de hoje e ainda não acabou aparece em hoje.
   const todos = itens.filter((i) => i.dataFim >= hoje && i.data <= fim).map((i) => (i.data < hoje ? { ...i, data: hoje } : i)).sort(comparar);
@@ -196,7 +202,7 @@ export function proximosDaAgenda(itens: readonly ItemDaAgendaDoInicio[], hoje: s
     if (dia?.data !== item.data) dias.push(dia = novoDia(item.data, hoje));
     dia.itens.push(item);
   }
-  return { dias, total: todos.length };
+  return { dias, total: todos.length, soAniversarios: todos.length > 0 && todos.every((i) => i.tipo === 'aniversario') };
 }
 
 /** O dia tocado no calendário (o evento de vários dias aparece em cada um): até `limite` itens; `total` conta todos. */

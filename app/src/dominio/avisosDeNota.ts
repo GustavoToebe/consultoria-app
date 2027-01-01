@@ -17,8 +17,16 @@ export const LIMITE_DOS_AVISOS = 50;
 /** Caracteres do trecho na linha (o servidor já corta; aqui cabe numa ou duas linhas do bloco). */
 export const TAMANHO_DO_TRECHO = 90;
 export const TITULO_DAS_NOTAS = 'Notas para ver';
-export const PERIODO_DAS_NOTAS = `Últimos ${DIAS_DOS_AVISOS} dias`;
-export const VAZIO_DAS_NOTAS = `Nenhuma nota para ver nos últimos ${DIAS_DOS_AVISOS} dias.`;
+/** O filtro "Período" (o `dias` da API, de 1 a {@link DIAS_DOS_AVISOS}). */
+export const PERIODOS_DAS_NOTAS = [
+  { dias: DIAS_DOS_AVISOS, rotulo: `Últimos ${DIAS_DOS_AVISOS} dias` },
+  { dias: 7, rotulo: 'Últimos 7 dias' },
+  { dias: 1, rotulo: 'Últimas 24 horas' },
+] as const;
+export const periodoDasNotas = (dias = DIAS_DOS_AVISOS): string => (dias === 1 ? 'Últimas 24 horas' : `Últimos ${dias} dias`);
+const noPeriodo = (dias: number) => (dias === 1 ? 'nas últimas 24 horas' : `nos últimos ${dias} dias`);
+export const vazioDasNotas = (dias = DIAS_DOS_AVISOS): string => `Nenhuma nota para ver ${noPeriodo(dias)}.`;
+export const vazioDasVistas = (dias = DIAS_DOS_AVISOS): string => `Nenhuma nota vista ${noPeriodo(dias)}.`;
 /** Exercício que já não está na versão do plano (o servidor manda o nome nulo). */
 export const EXERCICIO_SEM_NOME = 'Exercício fora do plano';
 /** A nota existe, mas o treino não foi salvo (ou ainda não chegou ao servidor): não há "Ver treino" para abrir. */
@@ -221,13 +229,13 @@ export function opcoesDoFiltro(avisos: readonly AvisoDeNotaNoTreino[], total: nu
  * O resumo no topo do modal: "42 notas · últimos 14 dias"; com filtro, busca ou nota fora do corte da API, "2 de 42 notas · …"; no
  * histórico, "5 notas vistas · …", com "+" na lista cheia (as vistas a API não conta, e pode haver mais fora dela).
  */
-export function resumoDoModal(avisos: readonly AvisoDeNotaNoTreino[], filtro: FiltroDasNotas, busca: string, totalParaVer: number): string {
+export function resumoDoModal(avisos: readonly AvisoDeNotaNoTreino[], filtro: FiltroDasNotas, busca: string, totalParaVer: number, dias = DIAS_DOS_AVISOS): string {
   const visiveis = filtrarNotas(avisos, filtro, busca).length;
   const vistas = filtro === 'vistas';
   const total = vistas ? filtrarNotas(avisos, 'vistas').length : totalParaVer;
   const mais = vistas && total > 0 && avisos.length >= LIMITE_DOS_AVISOS ? '+' : '';
   const nome = `${total === 1 ? 'nota' : 'notas'}${vistas ? (total === 1 ? ' vista' : ' vistas') : ''}`;
-  return `${visiveis === total ? '' : `${visiveis} de `}${total}${mais} ${nome} · últimos ${DIAS_DOS_AVISOS} dias`;
+  return `${visiveis === total ? '' : `${visiveis} de `}${total}${mais} ${nome} · ${periodoDasNotas(dias).toLowerCase()}`;
 }
 
 /** "Marcar 40 como vistas (as 2 de dor continuam na lista)": o que o "Marcar todas como vistas" vai fazer. */

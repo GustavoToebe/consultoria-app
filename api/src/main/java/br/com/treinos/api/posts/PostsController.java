@@ -3,6 +3,7 @@ package br.com.treinos.api.posts;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.arte.FormatoDaArte;
 import br.com.treinos.api.fotos.RespostaDeFoto;
+import br.com.treinos.api.posts.PostDtos.EmAltaResponse;
 import br.com.treinos.api.posts.PostDtos.EstiloPadraoRequest;
 import br.com.treinos.api.posts.PostDtos.ImagemResponse;
 import br.com.treinos.api.posts.PostDtos.PostRequest;
@@ -39,8 +40,10 @@ public class PostsController {
     private final PostsService posts;
     private final ExportacaoDePostService exportacao;
     private final TemasDoDia temas;
+    private final EmAlta emAlta;
 
-    public PostsController(PostsService posts, ExportacaoDePostService exportacao, TemasDoDia temas) {
+    public PostsController(PostsService posts, ExportacaoDePostService exportacao, TemasDoDia temas, EmAlta emAlta) {
+        this.emAlta = emAlta;
         this.posts = posts;
         this.exportacao = exportacao;
         this.temas = temas;
@@ -51,6 +54,13 @@ public class PostsController {
     @GetMapping("/posts/temas")
     public TemasResponse temas() {
         return temas.ultimos();
+    }
+
+    /** Fora do {@code @ExigeAgente}, como os temas: o que já foi guardado continua à vista. */
+    @PreAuthorize("hasAuthority('PERM_POST_ALTERAR')")
+    @GetMapping("/posts/em-alta")
+    public EmAltaResponse emAlta() {
+        return emAlta.ler();
     }
 
     /** "Usar este estilo em tudo". */

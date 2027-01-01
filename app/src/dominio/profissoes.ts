@@ -1,4 +1,4 @@
-import type { Profissoes } from '../api/tipos';
+import type { Profissoes, ProfissoesPreenchidas } from '../api/tipos';
 import { textosDoEndereco, type Parametro } from './filtrosComuns';
 import { grupoDoTexto } from './gruposDaLista';
 import { LIMITES_QUESTIONARIO } from './questionario';
@@ -44,3 +44,14 @@ export function sugestoesDeProfissao(p: Profissoes | null | undefined, atual: st
 
 /** O texto digitado: a profissão já usada com o mesmo nome (sem acento nem caixa) ou o texto como nova; vazio = nada. */
 export const profissaoDoTexto = grupoDoTexto;
+
+/** O que `POST /alunos/profissoes/preencher` exige (lê anamnese e inscrição e grava no cadastro). */
+export const PERMISSOES_PARA_PREENCHER = ['ALUNO_ALTERAR', 'ANAMNESE_LER', 'ALUNO_SENSIVEL_LER', 'INSCRICAO_LER'] as const;
+
+/** O aviso depois de preencher: só quantidades, nunca nome nem profissão. */
+export function textoDoPreenchimento({ pelaAnamnese, pelaInscricao, acimaDoLimite }: ProfissoesPreenchidas): string {
+  const total = pelaAnamnese + pelaInscricao;
+  const feito = total ? `Profissão preenchida em ${total} ${total === 1 ? 'aluno' : 'alunos'}.` : 'Nenhuma profissão nova para preencher.';
+  if (!acimaDoLimite) return feito;
+  return `${feito} ${acimaDoLimite} ${acimaDoLimite === 1 ? 'ficou' : 'ficaram'} sem: a resposta passa de ${PROFISSAO_TAMANHO} caracteres.`;
+}

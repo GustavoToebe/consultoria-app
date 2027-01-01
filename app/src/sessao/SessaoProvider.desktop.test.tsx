@@ -4,6 +4,7 @@ import * as rotas from '../api/rotas';
 import { avisarBancoMaisNovo } from '../desktop/estadoDaAtualizacao';
 import { apagarDadosDaSessaoLocal } from '../dominio/encerrarSessaoLocal';
 import { apagarTodasAsMidiasLocais } from '../offline/arquivoDeMidia';
+import { copiaDoInicio } from '../offline/copiaDoInicio';
 import { varrerFilasRetidas } from '../offline/filasRetidas';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { SessaoProvider, useSessao } from './SessaoProvider';
@@ -44,7 +45,12 @@ jest.mock('../plataforma/ponteDesktop', () => ({
 const mockKv = new Map<string, string>();
 const mockChaves = jest.fn(async () => [...mockKv.keys()]);
 jest.mock('../offline/repositorioDesktop', () => ({
-  chaveValorDesktop: { chaves: () => mockChaves(), ler: async (c: string) => mockKv.get(c) ?? null },
+  chaveValorDesktop: {
+    chaves: () => mockChaves(),
+    ler: async (c: string) => mockKv.get(c) ?? null,
+    gravar: async (c: string, v: string) => void mockKv.set(c, v),
+    apagar: async (cs: string[]) => cs.forEach((c) => mockKv.delete(c)),
+  },
   abrirBancoContaDesktop: (...args: unknown[]) => mockAbrirBanco(...args),
   fecharBancoContaDesktop: (...args: unknown[]) => mockFecharBanco(...args),
   apagarBancoContaDesktop: (...args: unknown[]) => mockApagarBanco(...args),
@@ -319,6 +325,120 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
 
     expect([...apagarDados.mock.calls[0]![0].limpezas]).toEqual([outra]);
     expect(limparAluno).not.toHaveBeenCalled();
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+  });
+
+  it('sessão recusada no meio do uso apaga o que o Início guardou e deixa o resto do banco', async () => {
+    await montar();
+    mockKv.set('copia-inicio:painel:todos:7', '{}');
+    mockKv.set('treinos:treinador-1:rascunho', '{}');
+
+    await recusarNoMeioDoUso();
+
+    expect([...mockKv.keys()]).toEqual(['treinos:treinador-1:rascunho']);
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+  });
+
+  const euCom = (permissoes: string[], soAlunosProprios: boolean) => ({
+    usuario: mockLogin.usuario, marca: mockLogin.marca, termosPendentes: false, termosVersao: '1',
+    permissoes, perfil: { id: 'p1', nome: 'Perfil', acessoTotal: false, soAlunosProprios },
+  }) as never;
+  const ANTES = euCom(['PAINEL_VER', 'ALUNO_LER'], false);
+
+  it.each([
+    ['trava "Só os próprios alunos" ligada', euCom(['PAINEL_VER', 'ALUNO_LER'], true)],
+    ['permissão retirada', euCom(['PAINEL_VER'], false)],
+  ])('%s: a cópia do Início sai, com o app aberto e ao reabrir', async (_, depois) => {
+    const guardar = () => Renderer.act(async () => copiaDoInicio()!.guardar('painel:todos:7', { n: 1 }, 1));
+    const copia = () => [...mockKv.keys()].filter((c) => c.startsWith('copia-inicio:'));
+    jest.mocked(rotas.eu).mockResolvedValueOnce(ANTES);
+    const sessao = await montar();
+    mockKv.set('treinos:treinador-1:rascunho', '{}');
+    await guardar();
+
+    jest.mocked(rotas.eu).mockResolvedValueOnce(depois);
+    await Renderer.act(async () => sessao().recarregarPerfil());
+    expect(copia()).toEqual([]);
+
+    await guardar();
+    jest.mocked(rotas.eu).mockResolvedValueOnce(ANTES);
+    await Renderer.act(async () => montados.splice(0).forEach((m) => m.unmount()));
+    await montar();
+    expect(copia()).toEqual([]);
+    expect(mockKv.has('treinos:treinador-1:rascunho')).toBe(true);
+  });
+
+  it('mesmo acesso ao reabrir: a cópia do Início fica', async () => {
+    jest.mocked(rotas.eu).mockResolvedValueOnce(ANTES).mockResolvedValueOnce(ANTES);
+    await montar();
+    await Renderer.act(async () => copiaDoInicio()!.guardar('painel:todos:7', { n: 1 }, 1));
+    await Renderer.act(async () => montados.splice(0).forEach((m) => m.unmount()));
+    await montar();
+
+    expect(await copiaDoInicio()!.ler('painel:todos:7')).toEqual({ em: 1, dados: { n: 1 } });
+  });
+
+  it('renovação certa e /eu com 5xx na abertura: a cópia do Início não fica para a próxima conta', async () => {
+    await AsyncStorage.setItem('treinos:perfil', JSON.stringify({ usuario: mockLogin.usuario, marca: mockLogin.marca }));
+    jest.mocked(rotas.eu).mockRejectedValueOnce(new ErroApi(503));
+    mockKv.set('copia-inicio:painel:todos:7', '{}');
+
+    const sessao = await montar();
+
+    expect(sessao().situacao).toBe('anonimo');
+    expect(mockKv.size).toBe(0);
+    expect(mockFecharBanco).not.toHaveBeenCalled();
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+  });
+
+  it('sessão recusada ao abrir o app: o perfil salvo só sai depois da cópia (app fechado no meio tenta de novo)', async () => {
+    await AsyncStorage.setItem('treinos:perfil', JSON.stringify({ usuario: mockLogin.usuario, marca: mockLogin.marca }));
+    mockRenovarSessao.mockResolvedValueOnce(null as never);
+    let perfilAoAbrir: string | null = null;
+    mockAbrirBanco.mockImplementationOnce(async () => {
+      perfilAoAbrir = await AsyncStorage.getItem('treinos:perfil');
+      return undefined;
+    });
+
+    await montar();
+
+    expect(perfilAoAbrir).not.toBeNull();
+    expect(await AsyncStorage.getItem('treinos:perfil')).toBeNull();
+  });
+
+  it('outra conta entra por cima: a cópia do Início da anterior sai antes de o banco novo abrir', async () => {
+    const sessao = await montar();
+    mockKv.set('copia-inicio:painel:todos:7', '{}');
+    mockKv.set('treinos:treinador-1:rascunho', '{}');
+    mockAbrirBanco.mockClear();
+    let guardadoAoAbrirNovo: string[] = [];
+    mockAbrirBanco.mockImplementationOnce(async () => {
+      guardadoAoAbrirNovo = [...mockKv.keys()];
+      return {} as never;
+    });
+    const original = mockLogin.usuario;
+    mockLogin.usuario = { ...original, id: 'treinador-2' };
+    jest.mocked(rotas.entrar).mockResolvedValueOnce(mockLogin as never);
+    await Renderer.act(async () => {
+      await sessao().entrar('b@teste.com', 'senha');
+    });
+    mockLogin.usuario = original;
+
+    expect(guardadoAoAbrirNovo).toEqual(['treinos:treinador-1:rascunho']);
+    expect(sessao().usuario?.id).toBe('treinador-2');
+  });
+
+  it('sessão recusada ao abrir o app abre o banco guardado só para apagar a cópia do Início e fecha', async () => {
+    await AsyncStorage.setItem('treinos:perfil', JSON.stringify({ usuario: mockLogin.usuario, marca: mockLogin.marca }));
+    mockRenovarSessao.mockResolvedValueOnce(null as never);
+    mockKv.set('copia-inicio:painel:todos:7', '{}');
+
+    const sessao = await montar();
+
+    expect(sessao().situacao).toBe('anonimo');
+    expect(mockKv.size).toBe(0);
+    expect(mockAbrirBanco).toHaveBeenCalledWith(expect.objectContaining(CONTA));
+    expect(mockFecharBanco).toHaveBeenCalledWith(false);
     expect(mockApagarBanco).not.toHaveBeenCalled();
   });
 
