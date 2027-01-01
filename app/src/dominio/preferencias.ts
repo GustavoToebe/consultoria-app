@@ -118,6 +118,8 @@ export interface Preferencias {
   pdfDieta: PdfDietaPreferida;
   /** Folha "Criar imagem": incluir a logo da consultoria. Sem logo, a caixinha fica desligada. */
   logoNaComparacao: boolean;
+  /** Folha "Criar imagem": a dica da primeira vez (arraste, aproxime, alinhe) já foi vista. */
+  dicaDoEnquadramentoVista: boolean;
   /** Gráfico de peso do treinador: faixas das fases atrás da linha. Ligado por padrão. */
   mostrarFasesDoCiclo: boolean;
   /** Só aluno, só no celular: notificações locais 1 dia e 2 horas antes de cada compromisso. Desligado por padrão. */
@@ -216,6 +218,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   diasSemRegistro: 7,
   pdfDieta: { modo: null, periodo: 'semana', fatores: true },
   logoNaComparacao: true,
+  dicaDoEnquadramentoVista: false,
   mostrarFasesDoCiclo: true,
   lembretesCompromisso: false,
   avisoNoCelular: false,
@@ -319,6 +322,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     diasSemRegistro: typeof o.diasSemRegistro === 'number' && OPCOES_DIAS_SEM_REGISTRO.includes(o.diasSemRegistro) ? o.diasSemRegistro : PREFERENCIAS_PADRAO.diasSemRegistro,
     pdfDieta: pdfDietaDe(o.pdfDieta),
     logoNaComparacao: typeof o.logoNaComparacao === 'boolean' ? o.logoNaComparacao : PREFERENCIAS_PADRAO.logoNaComparacao,
+    dicaDoEnquadramentoVista: o.dicaDoEnquadramentoVista === true,
     mostrarFasesDoCiclo: typeof o.mostrarFasesDoCiclo === 'boolean' ? o.mostrarFasesDoCiclo : PREFERENCIAS_PADRAO.mostrarFasesDoCiclo,
     lembretesCompromisso: typeof o.lembretesCompromisso === 'boolean' ? o.lembretesCompromisso : PREFERENCIAS_PADRAO.lembretesCompromisso,
     avisoNoCelular: typeof o.avisoNoCelular === 'boolean' ? o.avisoNoCelular : PREFERENCIAS_PADRAO.avisoNoCelular,

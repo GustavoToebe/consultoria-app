@@ -16,7 +16,7 @@ export const NOMES_DOS_FORMATOS: Record<FormatoDaArte, string> = { QUADRADO: 'Qu
 const MEDIDAS: Record<FormatoDaArte, string> = { QUADRADO: '1:1', FEED: 'vertical, 4:5', STORIES: '9:16' };
 
 const MOLDURAS: { valor: MolduraDaImagem | null; nome: string; dica: string }[] = [
-  { valor: null, nome: 'Nenhuma', dica: 'As fotos coladas enchem a imagem, com a logo no meio.' },
+  { valor: null, nome: 'Nenhuma', dica: 'As fotos coladas, com a logo numa faixa embaixo.' },
   { valor: 'MARCA', nome: 'Marca', dica: 'Fundo na cor da consultoria, com título.' },
   { valor: 'ESCURA', nome: 'Escura', dica: 'Fundo escuro, com título.' },
   { valor: 'CLARA', nome: 'Clara', dica: 'Fundo branco, com título.' },
@@ -55,6 +55,7 @@ export function AbaDoModelo({ moldura, amostra, formato, todosOsFormatos, comMar
               {medida > 0 ? (
                 <View aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.miniatura, { borderColor: cores.divisor }]}>
                   <PreviaDaArte arte={arte} largura={lado - 2} nome="Exemplo" logoUrl={logoUrl}
+                    desfocada={() => <View style={[StyleSheet.absoluteFill, { backgroundColor: cores.textoSuave }]} />}
                     foto={(i, { backgroundColor: _, ...lugar }) => (
                       <View key={`foto-${i}`} style={[estilos.foto, lugar, { backgroundColor: i === 0 ? cores.bordaCampo : cores.textoSuave }]}>
                         <PersonStanding size={Math.round(lugar.height * 0.6)} color={cores.fundo} strokeWidth={1.5} />

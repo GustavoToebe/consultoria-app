@@ -144,23 +144,25 @@ describe('criar imagem', () => {
     expect(proporcaoDoQuadro([alta, alta], -1)).toBe(2 / 3);
   });
 
-  it('sem moldura as fotos saem coladas enchendo o quadro, com a logo sobre a emenda', () => {
-    const arte = (formato: 'QUADRADO' | 'STORIES', quantidade = 2) => arteDaComparacao(formato, quantidade, {
-      moldura: null, titulo: null, antes: 0, comMarca: true, logoLargura: 100, logoAltura: 40,
+  it('sem moldura as fotos saem coladas, com a logo numa faixa fora delas e sem faixa lisa', () => {
+    const arte = (formato: 'QUADRADO' | 'STORIES', quantidade = 2, comMarca = true) => arteDaComparacao(formato, quantidade, {
+      moldura: null, titulo: null, antes: 0, comMarca, logoLargura: 100, logoAltura: 40,
       nomeDaMarca: 'Equipe Fictícia', corDaMarca: '#E11D48', fonteDaMarca: 'ESPORTIVA', proporcao: 3 / 4,
     }).elementos;
     const quadrado = arte('QUADRADO');
     expect(quadrado.flatMap((e) => (e.tipo === 'foto' ? [e.lugar] : []))).toEqual([
-      { x: 0, y: 0, largura: 540, altura: 1080 }, { x: 540, y: 0, largura: 540, altura: 1080 },
+      { x: 0, y: 0, largura: 540, altura: 964 }, { x: 540, y: 0, largura: 540, altura: 964 },
     ]);
     expect(quadrado.find((e) => e.tipo === 'forma')?.lugar).toMatchObject({ x: 20, y: 20 });
-    expect(quadrado.find((e) => e.tipo === 'logo')?.lugar).toEqual({ x: 410, y: 450, largura: 260, altura: 180 });
-    // No Stories a foto não vira uma tira de 540×1920; com três fotos, a logo sai do corpo da foto do meio.
-    // Só no Stories: a primeira foto desfocada atrás de tudo, sem entrar na conta dos quadros.
+    expect(quadrado.find((e) => e.tipo === 'logo')?.lugar).toEqual({ x: 240, y: 984, largura: 600, altura: 76 });
+    // O que sobra leva a primeira foto desfocada, atrás de tudo; quando as fotos enchem o quadro, não há o que cobrir.
     expect(arte('STORIES')[0]).toEqual({ tipo: 'desfoque', lugar: { x: 0, y: 0, largura: 1080, altura: 1920 }, indice: 0 });
-    expect(quadrado.some((e) => e.tipo === 'desfoque')).toBe(false);
-    expect(arte('STORIES').find((e) => e.tipo === 'foto')?.lugar).toEqual({ x: 0, y: 285, largura: 540, altura: 1350 });
-    expect(arte('QUADRADO', 3).find((e) => e.tipo === 'logo')?.lugar).toMatchObject({ y: 770 });
+    expect(quadrado[0].tipo).toBe('desfoque');
+    expect(arte('QUADRADO', 2, false).some((e) => e.tipo === 'desfoque')).toBe(false);
+    // No Stories a foto não vira uma tira de 540×1920, e a logo fica acima do que o Instagram cobre.
+    expect(arte('STORIES').find((e) => e.tipo === 'foto')?.lugar).toEqual({ x: 0, y: 250, largura: 540, altura: 1310 });
+    expect(arte('STORIES').find((e) => e.tipo === 'logo')?.lugar).toEqual({ x: 240, y: 1584, largura: 600, altura: 86 });
+    expect(arte('STORIES', 2, false).find((e) => e.tipo === 'foto')?.lugar).toEqual({ x: 0, y: 285, largura: 540, altura: 1350 });
   });
 
   it('fundo escuro usa a logo para fundo escuro, quando existe', () => {
