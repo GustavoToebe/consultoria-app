@@ -9,7 +9,7 @@ area: Geral
 para: [AGENTE_USAR]
 status: publicado
 # O número do PR entra aqui antes de publicar.
-prs: []
+prs: [664]
 resumo: "A força do Over fica no topo da conversa, e cada resposta mostra os créditos que gastou. Mudar o treino e Mudar a dieta voltaram ao começo da conversa. Quando ele não faz algo, mostra o botão da tela certa."
 link: /treinador/configuracoes/assistente-de-ia?ver=aparencia
 ---
