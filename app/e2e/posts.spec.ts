@@ -225,6 +225,32 @@ for (const largura of LARGURAS) {
       expect(api.errosDaPagina).toEqual([]);
     });
 
+    test('já tenho o texto: a imagem que não subiu avisa, fica na página com Tentar de novo e não some com o envio seguinte', async ({ page }) => {
+      let envios = 0;
+      const api = await abrir(page, { largura, posts: [], rotas: {
+        'POST /posts/{id}/imagens': (_p, route) => (++envios === 1 ? json(route, { message: 'Não foi possível guardar a imagem.', codigo: 'IMAGEM_INVALIDA' }, 422) : json(route, { id: IMAGEM })),
+      } });
+      await page.getByRole('button', { name: 'Novo post', exact: true }).click();
+      await page.getByRole('button', { name: /^Já tenho o texto/ }).click();
+      const folha = page.getByRole('dialog', { name: 'Já tenho o texto' });
+      await folha.getByLabel('Seu texto').fill('Um\n\nDois\n\nTrês');
+      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Adicionar imagens' }).click()]);
+      await seletor.setFiles(['a', 'b'].map((n) => ({ name: `${n}-ficticia.png`, mimeType: 'image/png', buffer: PNG })));
+      await expect(folha.getByRole('button', { name: 'Tirar a imagem 2' })).toBeVisible();
+      await folha.getByRole('button', { name: /^Montar as páginas/ }).click();
+      await page.getByRole('dialog', { name: 'Conferir' }).getByRole('button', { name: 'Abrir no editor' }).click();
+
+      await expect(page.getByText('A imagem da página 2 não subiu. Tente de novo na página.')).toBeVisible();
+      await expect.poll(() => envios).toBe(2);
+      await expect(page.getByText('Não foi possível guardar a imagem.')).toBeVisible();
+      await page.getByRole('button', { name: 'Tentar de novo' }).click();
+      await expect.poll(() => envios).toBe(3);
+      await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+      await page.getByRole('button', { name: /^Salvar/ }).click();
+      await expect.poll(() => gravados(api).at(-1)).toBe(`PUT /posts/${NOVO}`);
+      expect(api.servidor.guardados()[0].documento.paginas.map((p) => [p.fundo, p.imagemId])).toEqual([['LISO', null], ['IMAGEM', IMAGEM], ['IMAGEM', IMAGEM]]);
+    });
+
     test('já tenho o texto: cola, confere, troca a ordem e abre no editor com a imagem na página', async ({ page }) => {
       const api = await abrir(page, { largura, posts: [] });
       await page.getByRole('button', { name: 'Novo post' }).click();

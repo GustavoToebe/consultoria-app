@@ -123,7 +123,7 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
   const abrir = () => aoUsar({
     titulo: nomeDoTexto(paginas), legenda: dividido.legenda || null,
     // `mexida`: o editor já avisa o que não coube. A imagem entra na página quando terminar de subir.
-    documento: { ...documento, hashtags: dividido.hashtags, paginas: paginas.map((p) => ({ ...p, imagemId: null, fundo: p.imagemId ? 'LISO' : p.fundo, mexida: true })) },
+    documento: { ...documento, hashtags: dividido.hashtags, paginas: paginas.map((p) => ({ ...p, imagemId: null, mexida: true })) },
     fotos: paginas.flatMap((p, pagina) => { const foto = fotos.find((f) => f.id === p.imagemId)?.foto; return foto ? [{ pagina, foto }] : []; }),
   });
   return (

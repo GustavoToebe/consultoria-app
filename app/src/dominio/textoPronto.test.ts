@@ -45,6 +45,28 @@ test.each([
   expect(paginas[0].texto).toBe('corpo');
 });
 
+test.each(['25/12', '24/7', '3/4', '2/2'])('"%s" sozinho na linha é texto, não marca de página', (linha) => {
+  const { paginas } = dividirTexto(`Título\n${linha}\ncorpo`);
+  expect(paginas).toEqual([{ tipo: 'TEXTO', fundo: 'LISO', titulo: 'Título', texto: `${linha} corpo` }]);
+});
+
+test('n/m só marca na sequência a partir de 1, com o mesmo total', () => {
+  const { paginas } = dividirTexto('1/2\nUm\n3/4\n24/7\n2/2\nDois');
+  expect(paginas.map((p) => [p.titulo, p.texto])).toEqual([['Um', '3/4 24/7'], ['Dois', undefined]]);
+});
+
+test.each([
+  ['6. Seis\n7. Sete'],
+  ['3) Três\n2) Dois\n1) Um'],
+])('lista numerada fora de 1, 2, 3 fica como texto, com os números: %j', (lista) => {
+  const [pagina] = dividirTexto(`Título\n${lista}`).paginas;
+  expect([pagina.tipo, pagina.texto]).toEqual(['TEXTO', lista.replace(/\n/g, ' ')]);
+});
+
+test('lista numerada em ordem vira Lista', () => {
+  expect(dividirTexto('Título\n1. Um\n2) Dois').paginas[0].itens).toEqual(['Um', 'Dois']);
+});
+
 test('nada é cortado: título comprido vira texto, texto comprido continua na página seguinte e lista grande fica como texto', () => {
   const frase = 'Esta frase tem um tamanho comum e termina aqui. ';
   const comprido = `Título\n${frase.repeat(25)}\n\n${'palavra '.repeat(30)}\n\nLista\n${Array.from({ length: 9 }, (_, i) => `- item ${i}`).join('\n')}`;

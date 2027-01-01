@@ -134,7 +134,8 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
   const [salvando, setSalvando] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
-  const [envio, setEnvio] = useState<{ alvo: Alvo; enviando: boolean; erro: string | null; pronta?: FotoPronta } | null>(null);
+  // Um estado por lugar: o envio que dá certo não apaga a falha de outra página.
+  const [envios, setEnvios] = useState<Partial<Record<Alvo, { enviando: boolean; erro: string | null; pronta?: FotoPronta }>>>({});
   const [baixando, setBaixando] = useState(false);
   // A sessão de suporte não escreve pela consultoria.
   const comOver = assistenteVisivel(agenteHabilitado, pode) && !suporte;
@@ -159,7 +160,7 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
   const atual = Math.min(escolhida, paginas.length - 1);
   const nome = rascunho.titulo.trim();
   const titulo = nome || 'Post sem nome';
-  const enviando = !!envio?.enviando;
+  const enviando = Object.values(envios).some((e) => e?.enviando);
   const { situacao, perdeAoSair } = situacaoDoPost({ rascunho, base, salvo, guardado });
   const problemas = paginas.map((p) => problemasDaPagina(documento, p, { nome: marca.nome, temLogo: !!logoDaPagina(documento, p, marca) }));
   // ---- Over ----
@@ -183,7 +184,7 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
   const mudarAutor = (mudanca: Partial<AutorDoPost>) =>
     setRascunho((r) => ({ ...r, documento: { ...r.documento, autor: { ...r.documento.autor, ...mudanca } } }));
   /** Troca a lista de páginas e abre uma; o aviso de erro da imagem é da posição antiga. */
-  const trocarPaginas = (novas: PaginaEmEdicao[], abrir: number) => { setEnvio(null); mudarDocumento({ paginas: novas }); setEscolhida(abrir); };
+  const trocarPaginas = (novas: PaginaEmEdicao[], abrir: number) => { setEnvios({}); mudarDocumento({ paginas: novas }); setEscolhida(abrir); };
 
   const apagar = () => {
     const pagina = paginas[atual];
@@ -250,7 +251,7 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
     avisar(textoDoPronto(g), 'sucesso', pagina !== null && antes ? { rotulo: 'Desfazer', aoTocar: () => mudarPagina(pagina, antes) } : undefined);
   };
   /** Aceito, o post está guardado: sair não pergunta e ele continua sendo escrito. */
-  const aceito = (post: Post) => { setGuardado(true); setErro(null); setEnvio(null); setTentouBaixar(false); chegou(post); };
+  const aceito = (post: Post) => { setGuardado(true); setErro(null); setEnvios({}); setTentouBaixar(false); chegou(post); };
   /** O que se resolve na tela, e não na folha do pedido: outro aparelho salvou ou já pediu. */
   const daTela = (e: unknown) => ehConflito(e) || codigoApi(e) === 'POST_GERACAO_EM_ANDAMENTO';
   const semContato = useAcompanharGeracao(emCurso ? salvo!.id : null, chegou);
@@ -328,8 +329,9 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
   }, [idParaOEndereco, aoCriar]);
 
   // ---- Imagem própria ----
+  const marcarEnvio = (alvo: Alvo, envio?: { enviando: boolean; erro: string | null; pronta?: FotoPronta }) => setEnvios((t) => ({ ...t, [alvo]: envio }));
   const enviar = async (alvo: Alvo, pronta: FotoPronta): Promise<boolean> => {
-    setEnvio({ alvo, enviando: true, erro: null });
+    marcarEnvio(alvo, { enviando: true, erro: null });
     try {
       const dados = new FormData();
       await anexarFoto(dados, pronta);
@@ -337,10 +339,10 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
       if (pronta.arquivo) imagens.guardar(imagemId, pronta.arquivo);
       if (alvo === 'autor') mudarAutor({ imagemId });
       else mudarPagina(alvo, { fundo: 'IMAGEM', imagemId });
-      setEnvio(null);
+      marcarEnvio(alvo);
       return true;
     } catch (e) {
-      setEnvio({ alvo, enviando: false, erro: textoDoErro(e), pronta });
+      marcarEnvio(alvo, { enviando: false, erro: textoDoErro(e), pronta });
       return false;
     }
   };
@@ -353,8 +355,10 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
     for (const f of fotos) if (montada.current && !(await enviar(f.pagina, f.foto))) falharam.push(f);
     if (!montada.current || !falharam.length) return;
     setEscolhida(falharam[0].pagina);
-    // Só uma cabe no aviso de tentar de novo: as outras a pessoa escolhe outra vez.
-    if (falharam.length > 1) avisar(`${falharam.length} imagens não subiram. Escolha de novo nas páginas ${falharam.map((f) => f.pagina + 1).join(', ')}.`, 'perigo');
+    setAba('pagina');
+    const onde = falharam.map((f) => f.pagina + 1).sort((a, b) => a - b).join(', ');
+    avisar(falharam.length === 1 ? `A imagem da página ${onde} não subiu. Tente de novo na página.`
+      : `${falharam.length} imagens não subiram. Tente de novo nas páginas ${onde}.`, 'perigo');
   };
   const usar = async (alvo: Alvo, escolher: () => Promise<FotoPronta | null>) => {
     try {
@@ -362,7 +366,7 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
       // Quem saiu enquanto a foto era preparada não ganha um post novo.
       if (pronta && montada.current) await enviar(alvo, pronta);
     } catch (e) {
-      setEnvio({ alvo, enviando: false, erro: e instanceof FotoRecusada ? e.message : textoDoErro(e) });
+      marcarEnvio(alvo, { enviando: false, erro: e instanceof FotoRecusada ? e.message : textoDoErro(e) });
     }
   };
   const escolherImagem = (alvo: Alvo) => void usar(alvo, () => escolherFoto('galeria', LIMITES_DA_IMAGEM_DO_POST));
@@ -372,9 +376,9 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
     return fotos[0] ?? null;
   });
   const envioDe = (alvo: Alvo) => {
-    if (envio?.alvo !== alvo) return { enviando: false, erro: null };
-    const { pronta } = envio;
-    return { enviando: envio.enviando, erro: envio.erro, tentarDeNovo: pronta ? () => void enviar(alvo, pronta) : undefined };
+    const envio = envios[alvo];
+    const pronta = envio?.pronta;
+    return { enviando: !!envio?.enviando, erro: envio?.erro ?? null, tentarDeNovo: pronta ? () => void enviar(alvo, pronta) : undefined };
   };
 
   // ---- Topo ----

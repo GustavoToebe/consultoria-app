@@ -13,15 +13,29 @@ export interface TextoDividido {
 
 /** "Página 1", "Slide 2/5", "Card 3 -": o resto da linha, se houver, já é da página. */
 const COM_NOME = /^(?:p[áa]gina|slide|card|l[âa]mina)\s*\d{1,2}(?:\s*(?:\/|de)\s*\d{1,2})?\s*(?:[:.)\-–—]\s*(.*))?$/i;
-const SO_NUMERO = /^\d{1,2}\s*\/\s*\d{1,2}$/;
+const SO_NUMERO = /^(\d{1,2})\s*\/\s*(\d{1,2})$/;
 const TRACO = /^(?:-{3,}|_{3,}|\*{3,}|={3,})$/;
 const LEGENDA = /^legenda\s*:\s*(.*)$/i;
 const HASHTAGS = /^#[\p{L}\p{N}_]+(?:[\s,;]+#[\p{L}\p{N}_]+)*$/u;
 const ITEM = /^(?:[-•●▪*–]\s+|\d{1,2}[.)]\s+)(.+)$/;
+const NUMERO_DO_ITEM = /^(\d{1,2})[.)]\s/;
+
+/** "1/3" sozinho só é marca na sequência 1/m, 2/m…, que vira traço; "25/12", "24/7" e "3/4" solto são texto. */
+function comMarcasNumeradas(linhas: readonly string[]): string[] {
+  let proxima = 1;
+  let total = 0;
+  return linhas.map((linha) => {
+    const [, n, m] = SO_NUMERO.exec(linha)?.map(Number) ?? [];
+    if (n !== proxima || n > m || (total && m !== total)) return linha;
+    proxima += 1;
+    total = m;
+    return '---';
+  });
+}
 
 /** O que começa uma página: o resto da linha, vazio quando ela só separa; `null` quando é texto comum. */
 function marcaDePagina(linha: string): string | null {
-  if (SO_NUMERO.test(linha) || TRACO.test(linha)) return '';
+  if (TRACO.test(linha)) return '';
   const nome = COM_NOME.exec(linha);
   return nome ? nome[1] ?? '' : null;
 }
@@ -42,8 +56,10 @@ function emPartes(texto: string, maximo: number): string[] {
   return partes;
 }
 
-/** Uma lista só quando o corpo inteiro é de itens que cabem no tipo Lista; senão continua texto, com os marcadores. */
+/** Uma lista só quando o corpo inteiro é de itens que cabem no tipo Lista; senão continua texto, com os marcadores. O tipo Lista
+ *  numera de 1 em diante: numeração que não é 1, 2, 3 fica como texto. */
 function itensDe(linhas: readonly string[]): string[] | null {
+  if (linhas.some((l, i) => Number(NUMERO_DO_ITEM.exec(l)?.[1] ?? i + 1) !== i + 1)) return null;
   const itens = linhas.map((l) => ITEM.exec(l)?.[1].trim() ?? '');
   const cabe = itens.length >= 2 && itens.length <= LIMITES_DO_POST.itensDaLista && itens.every((i) => i && i.length <= LIMITES_DO_POST.itemDaLista);
   return cabe ? itens : null;
@@ -71,7 +87,7 @@ export function comPapeis<P extends Partial<PaginaDoPost>>(paginas: readonly P[]
 }
 
 export function dividirTexto(colado: string): TextoDividido {
-  const linhas = colado.replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+/g, ' ').trim());
+  const linhas = comMarcasNumeradas(colado.replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()));
   const doPost: string[] = [];
   const daLegenda: string[] = [];
   const hashtags: string[] = [];
