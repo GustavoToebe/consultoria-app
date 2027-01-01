@@ -31,6 +31,8 @@ CREATE TABLE cuidado_saude (
     nivel                varchar(12),
     orientacao           varchar(1000),
     anotacao_interna     varchar(1000),
+    -- Observação trazida da lesão antiga: a ficha avisa até o treinador salvar o cuidado.
+    anotacao_a_revisar   boolean NOT NULL DEFAULT false,
     origem               varchar(20)   NOT NULL,
     informado_por        uuid          NOT NULL,
     informado_em         timestamptz   NOT NULL DEFAULT now(),
@@ -95,12 +97,13 @@ CREATE UNIQUE INDEX ux_liberacao_medica_pedido ON liberacao_medica (consultoria_
 -- Cópia das lesões, com o mesmo id. A região vira a da lista só quando é exatamente o texto que o app montava
 -- (dominio/folhaDeLesao); qualquer outro fica em OUTRA com o texto inteiro.
 INSERT INTO cuidado_saude (id, consultoria_id, aluno_id, tipo, o_que, regiao, regiao_texto, lado, inicio, fim, situacao,
-                           em_recuperacao, anotacao_interna, origem, informado_por, informado_em, confirmado_por, confirmado_em)
+                           em_recuperacao, anotacao_interna, anotacao_a_revisar, origem, informado_por, informado_em, confirmado_por, confirmado_em)
 SELECT l.id, l.consultoria_id, l.aluno_id, 'LESAO', l.descricao,
        coalesce(g.regiao, 'OUTRA'), CASE WHEN g.regiao IS NULL THEN l.regiao END, g.lado,
        l.data_inicio, l.data_fim,
        CASE l.situacao WHEN 'RECUPERADA' THEN 'RESOLVIDO' ELSE 'CONFIRMADO' END,
-       l.situacao = 'EM_RECUPERACAO', l.observacao, 'FICHA', l.registrado_por, l.criado_em, l.registrado_por, l.criado_em
+       l.situacao = 'EM_RECUPERACAO', l.observacao,
+       coalesce(btrim(l.observacao), '') <> '' AND l.situacao <> 'RECUPERADA', 'FICHA', l.registrado_por, l.criado_em, l.registrado_por, l.criado_em
 FROM lesao_aluno l
 LEFT JOIN (VALUES
     ('Ombro', 'OMBRO', NULL), ('Ombro direito', 'OMBRO', 'DIREITO'), ('Ombro esquerdo', 'OMBRO', 'ESQUERDO'),

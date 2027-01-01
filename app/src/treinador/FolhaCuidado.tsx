@@ -1,6 +1,6 @@
 import { Check, Search } from 'lucide-react-native';
 import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, TextInput } from 'react-native';
 
 import { alterarCuidado, listarAlimentos, registrarCuidado } from '../api/rotas';
 import type { Alergeno, Alimento, Cuidado, LadoDoCorpo, NivelDoCuidado, RegiaoDoCorpo, TipoDeCuidado } from '../api/tipos';
@@ -61,10 +61,10 @@ function ajudaDoNivel(tipo: TipoDeCuidado | null): string {
  * pessoa mudou o registro (409), nada digitado se perde: o alerta oferece descartar e recarregar. Salvar apagado diz o que
  * falta (`DicaDoBotao`); fechar com alteração pergunta "Sair sem salvar?". Nada disto vai a log: é dado sensível.
  */
-export function FolhaCuidado({ alunoId, cuidado, noNivel, aoFechar, aoSalvar, aoRecarregar }: {
+export function FolhaCuidado({ alunoId, cuidado, foco, aoFechar, aoSalvar, aoRecarregar }: {
   alunoId: string; cuidado: Cuidado | null;
   /** Abre com o foco no Nível ("Definir nível" da lista). */
-  noNivel?: boolean;
+  foco?: 'nivel' | 'orientacao';
   aoFechar: () => void; aoSalvar: () => void;
   /** Descarta o que foi digitado e busca a versão atual (depois de um conflito de edição). */
   aoRecarregar: () => void;
@@ -84,12 +84,14 @@ export function FolhaCuidado({ alunoId, cuidado, noNivel, aoFechar, aoSalvar, ao
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const nivel = useRef<View>(null);
+  const orientacao = useRef<TextInput>(null);
   useEffect(() => {
     // Depois do foco da própria `Folha` (o primeiro controle). shortcut: só na web; no celular a folha abre no topo, trocar se ela aceitar um foco inicial.
-    if (!noNivel || Platform.OS !== 'web') return;
-    const espera = setTimeout(() => (nivel.current as unknown as HTMLElement | null)?.querySelector<HTMLElement>('[role="radio"]')?.focus(), 0);
+    if (!foco || Platform.OS !== 'web') return;
+    const espera = setTimeout(() => (foco === 'orientacao' ? orientacao.current
+      : (nivel.current as unknown as HTMLElement | null)?.querySelector<HTMLElement>('[role="radio"]'))?.focus(), 0);
     return () => clearTimeout(espera);
-  }, [noNivel]);
+  }, [foco]);
 
   const campos = camposDoTipo(form.tipo);
   const comBiblioteca = campos.alimento && pode('BIBLIOTECA_LER');
@@ -252,7 +254,7 @@ export function FolhaCuidado({ alunoId, cuidado, noNivel, aoFechar, aoSalvar, ao
               {form.nivel ? null : <Texto variante="pequeno">{ajudaDoNivel(form.tipo)}</Texto>}
             </View>
             <View style={estilos.texto}>
-              <Campo rotulo="Orientação (opcional)" valor={form.orientacao} aoMudar={(orientacao) => mudar({ orientacao })} maxLength={LIMITE_DA_ORIENTACAO}
+              <Campo ref={orientacao} rotulo="Orientação (opcional)" valor={form.orientacao} aoMudar={(orientacao) => mudar({ orientacao })} maxLength={LIMITE_DA_ORIENTACAO}
                 linhas={3} placeholder="O que respeitar no treino ou na dieta" />
               <ContadorDeCaracteres usados={form.orientacao.length} maximo={LIMITE_DA_ORIENTACAO} />
             </View>

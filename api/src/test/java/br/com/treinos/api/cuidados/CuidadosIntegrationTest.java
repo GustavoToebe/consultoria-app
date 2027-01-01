@@ -109,6 +109,19 @@ class CuidadosIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void anotacaoTrazidaDaLesaoSoDeixaDePedirRevisaoQuandoOTreinadorSalva() throws Exception {
+        Map<String, Object> corpo = lesao();
+        JsonNode criado = api.post(cuidados(), treinador, corpo, 200);
+        assertThat(criado.path("anotacaoARevisar").asBoolean()).isFalse();
+        banco.update("update cuidado_saude set anotacao_a_revisar = true where id = ?::uuid", criado.path("id").asString());
+        assertThat(api.get(cuidados(), treinador, 200).get(0).path("anotacaoARevisar").asBoolean()).isTrue();
+
+        corpo.put("versao", criado.path("versao").asLong());
+        JsonNode salvo = api.put(cuidados() + "/" + criado.path("id").asString(), treinador, corpo, 200);
+        assertThat(salvo.path("anotacaoARevisar").asBoolean()).isFalse();
+    }
+
+    @Test
     void registraEditaResolveERemoveGuardandoOsEventos() throws Exception {
         Map<String, Object> corpo = lesao();
         corpo.put("codigo", "OVOS"); // não é de lesão: sai

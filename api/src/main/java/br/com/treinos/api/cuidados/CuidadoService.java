@@ -112,7 +112,8 @@ public class CuidadoService {
         CuidadoSaude c = buscar(alunoId, id);
         exigirVersao(c, r.versao());
         DadosDoCuidado novos = dados(r, c.getDados());
-        if (novos.equals(c.getDados())) {
+        // Salvar sem mudar nada também é revisar a anotação antiga.
+        if (novos.equals(c.getDados()) && !c.isAnotacaoARevisar()) {
             return resposta(c);
         }
         boolean resolveu = novos.situacao() == Situacao.RESOLVIDO && c.getDados().situacao() != Situacao.RESOLVIDO;

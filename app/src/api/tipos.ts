@@ -1804,6 +1804,8 @@ export interface Cuidado extends Omit<DadosDoCuidado, 'situacao' | 'pedidoId'> {
   confirmadoEm: string | null;
   revisao: number;
   versao: number;
+  /** Observação trazida da lesão antiga que o treinador ainda não revisou. */
+  anotacaoARevisar?: boolean;
 }
 
 /** `GET /alunos/{id}/exportacao/anotacoes-internas`: só a equipe; nunca entregue ao aluno. */

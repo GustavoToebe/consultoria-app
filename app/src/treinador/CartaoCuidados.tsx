@@ -24,7 +24,7 @@ import { CampoData } from '../ui/Campos';
 import { Cartao } from '../ui/Cartao';
 import { Divisor } from '../ui/Divisor';
 import { Esqueleto } from '../ui/Esqueleto';
-import { MensagemErro } from '../ui/Estados';
+import { Alerta, MensagemErro } from '../ui/Estados';
 import { codigoApi, textoDoErro } from '../ui/erros';
 import { IconeBotao } from '../ui/IconeBotao';
 import { ValorEmTexto } from '../ui/ListaDeDados';
@@ -43,9 +43,9 @@ const ICONE_DO_TIPO: Record<TipoDeCuidado, LucideIcon> = {
   CIRURGIA: Scissors, MEDICAMENTO: Pill, GESTACAO_E_POS_PARTO: Baby, OUTRA_RESTRICAO: Ban,
 };
 
-/** O que está aberto por cima do cartão. `noNivel`: a folha já abre no Nível ("Definir nível"). */
+/** O que está aberto por cima do cartão. `foco`: a folha já abre no Nível ("Definir nível") ou na Orientação (anotação antiga a revisar). */
 type Aberto =
-  | { tipo: 'folha'; cuidado: Cuidado | null; noNivel?: boolean }
+  | { tipo: 'folha'; cuidado: Cuidado | null; foco?: 'nivel' | 'orientacao' }
   | { tipo: 'resolver'; cuidado: Cuidado }
   | { tipo: 'excluir'; cuidado: Cuidado };
 
@@ -81,7 +81,7 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
   };
   const acoes: AcoesDaLinha = {
     podeAlterar,
-    aoEditar: (cuidado, noNivel) => setAberto({ tipo: 'folha', cuidado, noNivel }),
+    aoEditar: (cuidado, foco) => setAberto({ tipo: 'folha', cuidado, foco }),
     aoResolver: (cuidado) => setAberto({ tipo: 'resolver', cuidado }),
     aoExcluir: (cuidado) => { setErroExcluir(null); setAberto({ tipo: 'excluir', cuidado }); },
   };
@@ -97,6 +97,15 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
       {dados && !contagem ? <Texto variante="suave">Nenhum cuidado cadastrado</Texto> : null}
       {/* Sem os alertas (A5), o cadastro não pode passar falsa segurança. */}
       {emAberto.length > 0 ? <Texto variante="pequeno">O app ainda não confere o plano com estes cuidados.</Texto> : null}
+      {emAberto.filter((c) => c.anotacaoARevisar).map((c) => (
+        <Alerta key={c.id} tom="atencao" titulo={tituloDoCuidado(c)}
+          texto="Esta anotação é interna e o Over não lê. Se houver restrição de treino, passe para a orientação.">
+          {podeAlterar ? (
+            <Botao rotulo="Passar para a orientação" rotuloAcessivel={`Passar para a orientação: ${nomeCompleto(c)}`} tipo="secundario" tamanho="pequeno"
+              aoTocar={() => acoes.aoEditar(c, 'orientacao')} />
+          ) : null}
+        </Alerta>
+      ))}
       {emAberto.length > 0 ? <TabelaDeCuidados rotulo="Cuidados de saúde" cuidados={emAberto} {...acoes} /> : null}
       {contagem && emAberto.length === 0 ? <Texto variante="suave">Nenhum cuidado ativo.</Texto> : null}
       {resolvidos.length > 0 ? (
@@ -107,7 +116,7 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
       <Divisor />
       <LiberacoesMedicas alunoId={alunoId} podeAlterar={podeAlterar} />
       {aberto?.tipo === 'folha' ? (
-        <FolhaCuidado alunoId={alunoId} cuidado={aberto.cuidado} noNivel={aberto.noNivel} aoFechar={fechar}
+        <FolhaCuidado alunoId={alunoId} cuidado={aberto.cuidado} foco={aberto.foco} aoFechar={fechar}
           aoRecarregar={() => { fechar(); recarregar(); }} aoSalvar={() => pronto(aberto.cuidado ? 'Cuidado salvo.' : 'Cuidado cadastrado.')} />
       ) : null}
       {aberto?.tipo === 'resolver' ? (
@@ -142,7 +151,7 @@ const LARGURA_EM_COLUNAS = 760;
 
 interface AcoesDaLinha {
   podeAlterar: boolean;
-  aoEditar: (c: Cuidado, noNivel?: boolean) => void;
+  aoEditar: (c: Cuidado, foco?: 'nivel' | 'orientacao') => void;
   aoResolver: (c: Cuidado) => void;
   aoExcluir: (c: Cuidado) => void;
 }
@@ -157,7 +166,7 @@ function TabelaDeCuidados({ rotulo, cuidados, ...acoes }: { rotulo: string; cuid
         const selo = seloDoNivel(c);
         return !nivelEfetivo(c) && acoes.podeAlterar ? (
           <View style={estilos.definirNivel}>
-            <Botao rotulo={selo.texto} rotuloAcessivel={`${selo.texto}: ${nomeCompleto(c)}`} tipo="secundario" tamanho="pequeno" aoTocar={() => acoes.aoEditar(c, true)} />
+            <Botao rotulo={selo.texto} rotuloAcessivel={`${selo.texto}: ${nomeCompleto(c)}`} tipo="secundario" tamanho="pequeno" aoTocar={() => acoes.aoEditar(c, 'nivel')} />
           </View>
         ) : <View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} /></View>;
       },

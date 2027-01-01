@@ -75,7 +75,9 @@ class CuidadosDeSaudeMigrationTest extends AbstractIntegrationTest {
                         + "and s.o_que is not distinct from l.descricao and s.anotacao_interna is not distinct from l.observacao "
                         + "and s.inicio is not distinct from l.data_inicio and s.fim is not distinct from l.data_fim "
                         + "and s.informado_por = l.registrado_por and s.informado_em = l.criado_em "
-                        + "and s.confirmado_por = l.registrado_por and s.confirmado_em = l.criado_em")).isEqualTo(String.valueOf(esperadas.size()));
+                        + "and s.confirmado_por = l.registrado_por and s.confirmado_em = l.criado_em "
+                        + "and s.anotacao_a_revisar = (coalesce(btrim(l.observacao), '') <> '' and l.situacao <> 'RECUPERADA')"))
+                        .isEqualTo(String.valueOf(esperadas.size()));
                 asChavesNaoAtravessamConsultoria(c, st);
                 // Apagar o aluno leva os cuidados dele.
                 st.execute("delete from lesao_aluno where aluno_id = '" + ALUNO_B + "'");

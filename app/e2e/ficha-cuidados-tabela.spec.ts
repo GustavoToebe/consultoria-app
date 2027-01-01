@@ -224,3 +224,13 @@ test('estreitar e alargar a janela: a tabela vira cartões e volta a ser tabela'
   }
   expect(errosDaPagina).toEqual([]);
 });
+
+for (const largura of [390, 1280]) {
+  test(`${largura}px: a anotação trazida da lesão antiga pede revisão e o botão leva à orientação`, async ({ page }) => {
+    const antiga = cuidado(TENDINITE.id, { ...TENDINITE, orientacao: null, anotacaoInterna: 'Nota fictícia antiga.', anotacaoARevisar: true });
+    await abrirCuidados(page, { largura, cuidados: [antiga] });
+    await expect(page.getByText('Esta anotação é interna e o Over não lê. Se houver restrição de treino, passe para a orientação.')).toBeVisible();
+    await page.getByRole('button', { name: 'Passar para a orientação: Tendinite, Ombro direito' }).click();
+    await expect(page.getByRole('textbox', { name: 'Orientação (opcional)' })).toBeFocused();
+  });
+}

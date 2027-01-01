@@ -64,14 +64,14 @@ public final class CuidadoDtos {
                                   String nomeDoAlimento, String oQue, Regiao regiao, String regiaoTexto, Lado lado, String gravidadeInformada,
                                   Integer intensidade, LocalDate inicio, LocalDate fim, Situacao situacao, boolean emRecuperacao,
                                   Nivel nivel, String orientacao, String anotacaoInterna, Origem origem, String informadoPor,
-                                  Instant informadoEm, Instant confirmadoEm, int revisao, long versao) {
+                                  Instant informadoEm, Instant confirmadoEm, int revisao, long versao, boolean anotacaoARevisar) {
 
         static CuidadoResponse de(CuidadoSaude c, String informadoPor) {
             DadosDoCuidado d = c.getDados();
             return new CuidadoResponse(c.getId(), d.tipo(), d.codigo(), d.alimentoId(), d.catalogoAlimentoId(), d.grupoDoAlimento(),
                     d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(), d.lado(), d.gravidadeInformada(), d.intensidade(), d.inicio(), d.fim(),
                     d.situacao(), d.emRecuperacao(), d.nivel(), d.orientacao(), d.anotacaoInterna(), c.getOrigem(), informadoPor,
-                    c.getInformadoEm(), c.getConfirmadoEm(), c.getRevisao(), c.getVersao());
+                    c.getInformadoEm(), c.getConfirmadoEm(), c.getRevisao(), c.getVersao(), c.isAnotacaoARevisar());
         }
 
         @Override

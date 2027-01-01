@@ -101,6 +101,10 @@ public class CuidadoSaude {
     @Column(nullable = false)
     private int revisao;
 
+    /** Observação trazida da lesão antiga, que ninguém releu: a ficha avisa até o treinador salvar o cuidado. */
+    @Column(name = "anotacao_a_revisar", nullable = false)
+    private boolean anotacaoARevisar;
+
     @Version
     private long versao;
 
@@ -129,6 +133,11 @@ public class CuidadoSaude {
             revisao++;
         }
         dados = novos;
+        anotacaoARevisar = false;
+    }
+
+    public boolean isAnotacaoARevisar() {
+        return anotacaoARevisar;
     }
 
     public UUID getId() {

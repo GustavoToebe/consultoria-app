@@ -27,7 +27,8 @@ WITH origem AS (
     SELECT l.id, l.consultoria_id, l.aluno_id, l.descricao AS o_que, coalesce(g.regiao, 'OUTRA') AS regiao,
            CASE WHEN g.regiao IS NULL THEN l.regiao END AS regiao_texto, g.lado, l.data_inicio AS inicio, l.data_fim AS fim,
            CASE l.situacao WHEN 'RECUPERADA' THEN 'RESOLVIDO' ELSE 'CONFIRMADO' END AS situacao,
-           l.situacao = 'EM_RECUPERACAO' AS em_recuperacao, l.observacao AS anotacao_interna, l.registrado_por, l.criado_em
+           l.situacao = 'EM_RECUPERACAO' AS em_recuperacao, l.observacao AS anotacao_interna, l.registrado_por, l.criado_em,
+           coalesce(btrim(l.observacao), '') <> '' AND l.situacao <> 'RECUPERADA' AS a_revisar
     FROM lesao_aluno l
     JOIN aluno a ON a.consultoria_id = l.consultoria_id AND a.id = l.aluno_id AND a.anonimizado_em IS NULL
     LEFT JOIN (VALUES
@@ -50,7 +51,7 @@ atualizadas AS (
     -- versao não sobe: o cuidado continua sendo a cópia, e uma segunda volta atrás ainda o atualiza.
     UPDATE cuidado_saude c
     SET o_que = o.o_que, regiao = o.regiao, regiao_texto = o.regiao_texto, lado = o.lado, inicio = o.inicio, fim = o.fim,
-        situacao = o.situacao, em_recuperacao = o.em_recuperacao, anotacao_interna = o.anotacao_interna
+        situacao = o.situacao, em_recuperacao = o.em_recuperacao, anotacao_interna = o.anotacao_interna, anotacao_a_revisar = o.a_revisar
     FROM origem o
     WHERE c.consultoria_id = o.consultoria_id AND c.id = o.id AND c.aluno_id = o.aluno_id AND c.versao = 0
       AND (c.o_que, c.regiao, c.regiao_texto, c.lado, c.inicio, c.fim, c.situacao, c.em_recuperacao, c.anotacao_interna)
@@ -60,9 +61,9 @@ atualizadas AS (
 ),
 inseridas AS (
     INSERT INTO cuidado_saude (id, consultoria_id, aluno_id, tipo, o_que, regiao, regiao_texto, lado, inicio, fim, situacao,
-                               em_recuperacao, anotacao_interna, origem, informado_por, informado_em, confirmado_por, confirmado_em)
+                               em_recuperacao, anotacao_interna, anotacao_a_revisar, origem, informado_por, informado_em, confirmado_por, confirmado_em)
     SELECT o.id, o.consultoria_id, o.aluno_id, 'LESAO', o.o_que, o.regiao, o.regiao_texto, o.lado, o.inicio, o.fim, o.situacao,
-           o.em_recuperacao, o.anotacao_interna, 'FICHA', o.registrado_por, o.criado_em, o.registrado_por, o.criado_em
+           o.em_recuperacao, o.anotacao_interna, o.a_revisar, 'FICHA', o.registrado_por, o.criado_em, o.registrado_por, o.criado_em
     FROM origem o
     WHERE NOT EXISTS (SELECT 1 FROM cuidado_saude c WHERE c.id = o.id)
       AND NOT EXISTS (SELECT 1 FROM auditoria a WHERE a.consultoria_id = o.consultoria_id AND a.acao = 'CUIDADO_REMOVIDO'

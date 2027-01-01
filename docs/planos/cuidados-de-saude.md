@@ -211,6 +211,8 @@ provisórios (V400 em diante) e mudam no merge; as contagens de `FlywayMigration
 - **Auditoria:** resumo fixo ("Cuidado de saúde confirmado"), sem tipo, texto ou região. Nada em log, URL, push ou erro.
 
 ### Migração das lesões
+- (01/01) A observação trazida da lesão entra marcada (`anotacao_a_revisar`), salvo em lesão recuperada: a ficha avisa que a
+  anotação é interna e o Over não lê, com o botão "Passar para a orientação". O aviso some quando o treinador salva o cuidado.
 O mesmo `id` passa para `cuidado_saude`, com tipo LESAO e origem FICHA.
 
 | Hoje | Vira |
