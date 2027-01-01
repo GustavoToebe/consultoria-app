@@ -28,6 +28,8 @@ import { GradeDeAmostras, OpcaoDeAmostra } from '../marca/GradeDeAmostras';
 
 const WEB = Platform.OS === 'web';
 export const NOMES_DO_MODELO: Record<ModeloDeLogo, string> = { MINIMALISTA: 'Minimalista', IMPACTO: 'Impacto', ELEGANTE: 'Elegante', MODERNO: 'Moderno', NEON: 'Neon' };
+/** O modelo que combina com o estilo dos posts; o estilo sem modelo (Manchete e Post de texto) cai no Minimalista. */
+export const modeloDoEstilo = (estilo: string | undefined): ModeloDeLogo => (estilo && estilo in NOMES_DO_MODELO ? estilo as ModeloDeLogo : 'MINIMALISTA');
 const POR_LINHA = 3;
 /** O anel de seleção em volta da prévia, dos dois lados. */
 const ANEL = 8;
@@ -41,8 +43,7 @@ export function FolhaDaLogo({ aoFechar }: { aoFechar: () => void }) {
   const { avisar } = useAviso();
   const { cores } = useTema();
   const podeTrocar = !!perfilEquipe?.acessoTotal && pode('MARCA_ALTERAR');
-  const doEstilo = marca?.estiloDosPosts;
-  const [modelo, setModelo] = useState<ModeloDeLogo>(doEstilo && doEstilo !== 'TEXTO' ? doEstilo : 'MINIMALISTA');
+  const [modelo, setModelo] = useState<ModeloDeLogo>(() => modeloDoEstilo(marca?.estiloDosPosts));
   const [nome, setNome] = useState(marca?.nome ?? '');
   const escrito = nome.trim();
   // O desenho acompanha a digitação sem um pedido por letra.

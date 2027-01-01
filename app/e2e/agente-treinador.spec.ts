@@ -5,6 +5,10 @@ import { erroApi, json, PERMISSOES_TREINADOR } from './api-falsa';
 import { ALUNO_ID } from './editor-inspetor.dados';
 import { CLARO, ESCURO } from '../src/tema/tokens';
 
+// Os dados vão até 21/12/2026 e o relógio fica depois deles, no mesmo ano: na virada a tela passa a escrever o ano nas datas.
+const HOJE = new Date('2026-12-23T12:00:00-03:00');
+test.beforeEach(({ page }) => page.clock.setFixedTime(HOJE));
+
 /**
  * Assistente de IA do treinador (passo 4 de `docs/planos/assistente-operacional-ia.md`): a conversa numa janela junto do balão
  * (PC) ou na folha (celular), os créditos, a proposta de alteração com antes e depois, e a tela em Configurações. O balão está em

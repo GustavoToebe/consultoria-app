@@ -14,6 +14,8 @@ import { CARTAO_MINIMO } from '../src/novidades/regras';
  * "Neste mês" e "Por área") e o feed em grade (2 colunas em 1920, 3 em 2560); 390: a barra de sempre, com o botão "Filtros".
  */
 const HOJE = new Date('2026-12-10T15:00:00Z');
+// As fixtures vão até 09/12/2026: com o relógio solto, num mês sem novidade a coluna do resumo não aparece.
+test.beforeEach(({ page }) => page.clock.setFixedTime(HOJE));
 const busca = (page: Page) => page.getByRole('searchbox', { name: 'Buscar nas novidades' }).or(page.getByRole('textbox', { name: 'Buscar nas novidades' })).first();
 const cartao = (page: Page, id: string) => page.getByTestId(`novidade-${id}`);
 const pontos = (page: Page) => page.getByRole('img', { name: 'Não vista' });

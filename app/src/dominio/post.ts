@@ -9,7 +9,7 @@ import { ajustarTexto, ALTURAS, entrelinhaDoTexto, escreveNaFonte, FORMATOS_DA_A
 export const PAGINAS_MAXIMAS = 10;
 export const LIMITES_DO_POST = {
   titulo: 100, curto: 200, legenda: 2200, tituloDaPagina: 120, textoDaPagina: 500, textoAlternativo: 500, ideia: 500,
-  itensDaLista: 6, itemDaLista: 80, itensDaColuna: 4, itemDaColuna: 60, tituloDaColuna: 30, hashtags: 5, hashtag: 50, nomeDoAutor: 40, arroba: 30,
+  itensDaLista: 6, itemDaLista: 80, feedbacks: 3, feedback: 280, itensDaColuna: 4, itemDaColuna: 60, tituloDaColuna: 30, hashtags: 5, hashtag: 50, nomeDoAutor: 40, arroba: 30,
 } as const;
 export const LIMITES_DA_IMAGEM_DO_POST = { lados: [1920, 1600, 1280, 1080], bytesMaximo: 700_000 } as const;
 /** WCAG 2.2 AA para texto. */
@@ -47,6 +47,7 @@ export const ESTILOS_DO_POST: readonly { valor: EstiloDoPost; rotulo: string; le
   { valor: 'ELEGANTE', rotulo: 'Elegante', letra: 'SERIFADA' },
   { valor: 'MODERNO', rotulo: 'Moderno', letra: 'PADRAO' },
   { valor: 'NEON', rotulo: 'Neon' },
+  { valor: 'MANCHETE', rotulo: 'Manchete', letra: 'PADRAO' },
   { valor: 'TEXTO', rotulo: 'Post de texto', letra: 'PADRAO' },
 ];
 export const TIPOS_DE_PAGINA: readonly { valor: TipoDePagina; rotulo: string }[] = [
@@ -57,7 +58,12 @@ export const TIPOS_DE_PAGINA: readonly { valor: TipoDePagina; rotulo: string }[]
   { valor: 'COMPARACAO', rotulo: 'Comparação' },
   { valor: 'FRASE', rotulo: 'Frase' },
   { valor: 'CHAMADA_FINAL', rotulo: 'Chamada final' },
+  { valor: 'FEEDBACKS', rotulo: 'Feedbacks' },
 ];
+/** Quantos itens a página aceita e o tamanho de cada um: os balões de Feedbacks são poucos e compridos. */
+export const limiteDosItens = (tipo: TipoDePagina): { quantos: number; tamanho: number } => (tipo === 'FEEDBACKS'
+  ? { quantos: LIMITES_DO_POST.feedbacks, tamanho: LIMITES_DO_POST.feedback }
+  : { quantos: LIMITES_DO_POST.itensDaLista, tamanho: LIMITES_DO_POST.itemDaLista });
 export const TAMANHOS_DA_MARCA: readonly { valor: TamanhoDaMarca; rotulo: string }[] = [
   { valor: 'PEQUENA', rotulo: 'Pequena' }, { valor: 'MEDIA', rotulo: 'Média' }, { valor: 'GRANDE', rotulo: 'Grande' }, { valor: 'SO_NOME', rotulo: 'Só o nome' },
 ];
@@ -141,6 +147,7 @@ export const CAMPOS_DO_TIPO: Record<TipoDePagina, readonly ('titulo' | 'texto' |
   COMPARACAO: ['titulo', 'colunas'],
   FRASE: ['titulo', 'texto'],
   CHAMADA_FINAL: ['titulo', 'texto'],
+  FEEDBACKS: ['titulo', 'itens'],
 };
 
 const preenchidos = (itens: readonly string[]) => itens.map(limparTexto).filter(Boolean);
@@ -210,7 +217,7 @@ type Bloco = ({ depois?: number } & (
   | (Itens & { tipo: 'colunas'; entre: number; titulo: Letra; rotulos?: string[]; cartoes?: CartaoDaColuna[]; recuo?: number; raio?: number; cheia?: boolean; divisoria?: { largura: number; cor: Papel } })
 )) | BlocoDeAutor;
 interface Medidas { x: number; largura: number; altura: number; recuoX: number; recuoY: number; nome: Omit<Letra, 'linhas'> }
-interface Enfeite { x: number; largura: number; topo?: number; base?: number; altura?: number; raio: number; cor: Papel; acimaDaMarca?: boolean; halo?: number }
+interface Enfeite { x: number; largura: number; topo?: number; base?: number; altura?: number; raio: number; cor: Papel; acimaDaMarca?: boolean; menosNaUltima?: boolean; halo?: number }
 /** Cada chave está explicada em `scripts/arte/gerar-desenho-do-post.mjs`. */
 interface Desenho {
   margem: number;
@@ -218,7 +225,7 @@ interface Desenho {
   cores: Cores;
   noDestaque: Cores;
   enfeites?: Enfeite[];
-  marca: (Medidas & { espaco: number; raio: number; alinhar?: Alinhamento; tamanhos?: Partial<Record<TamanhoDaMarca, Medidas>> }) | null;
+  marca: (Medidas & { espaco: number; raio: number; alinhar?: Alinhamento; noAlto?: boolean; tamanhos?: Partial<Record<TamanhoDaMarca, Medidas>> }) | null;
   painel: { x: number; largura: number; recuo: number; raio: number; alturaMaxima: number; semFundo?: boolean };
   foto?: { x: number; largura: number; topo: number; base?: number; vao: number; raio: number; meio: 'TOPO' | 'BASE' } | null;
   espaco: number;
@@ -293,6 +300,7 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   const fundo = cor('fundo');
   const campos: Record<Campo, string> = { titulo: limparTexto(p.titulo), texto: limparTexto(p.texto) };
   const { margem } = desenho;
+  let comeco = margem;
   let fim = altura - margem;
   const daMarca: ElementoDaArte[] = [];
   const elementos: ElementoDaArte[] = [];
@@ -470,17 +478,21 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   const { painel } = desenho;
 
   if (d.comMarca && desenho.marca) {
-    const { espaco, raio, alinhar, tamanhos, ...basica } = desenho.marca;
+    const { espaco, raio, alinhar, noAlto, tamanhos, ...basica } = desenho.marca;
     const m = tamanhos?.[d.tamanhoDaMarca] ?? basica;
-    const y = altura - (desenho.pe ?? margem) - m.altura;
+    const y = noAlto ? desenho.pe ?? margem : altura - (desenho.pe ?? margem) - m.altura;
     if (sobreAFoto) daMarca.push({ tipo: 'forma', lugar: { x: m.x, y, largura: m.largura, altura: m.altura }, cor: fundo, raio });
     const lugar = { x: m.x + m.recuoX, y: y + m.recuoY, largura: m.largura - 2 * m.recuoX, altura: m.altura - 2 * m.recuoY };
     const aoLado = alinhar && !sobreAFoto ? { alinhar } : {};
     daMarca.push(comLogo ? { tipo: 'logo', lugar, ...aoLado }
       : elemento({ ...m.nome, linhas: 1, ...aoLado }, marca.nome, lugar.x, lugar.y, lugar.largura, lugar.altura));
-    fim = y - espaco;
+    if (noAlto) comeco = y + m.altura + espaco;
+    else fim = y - espaco;
   }
+  // Pela identidade: duas páginas iguais não são a mesma.
+  const ultima = p === d.paginas.at(-1);
   for (const e of desenho.enfeites ?? []) {
+    if (ultima && e.menosNaUltima) continue;
     const chao = (e.acimaDaMarca ? fim : altura) - (e.base ?? 0);
     const y = e.topo ?? chao - (e.altura ?? 0);
     const alturaDoEnfeite = e.altura ?? chao - y;
@@ -494,7 +506,7 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
 
   const alturaFixa = (b: Bloco): number => (b.tipo === 'forma' || b.tipo === 'autor' ? b.altura : 0);
   const recuo = sobreAFoto ? painel.recuo : 0;
-  const area = fim - margem;
+  const area = fim - comeco;
   // Com imagem o texto não toma a página inteira: a foto precisa aparecer.
   const cabe = (comImagem ? Math.trunc((area * painel.alturaMaxima) / 100) : area) - 2 * recuo;
   const vaos = blocos.map((b, i) => (i === blocos.length - 1 ? 0 : b.depois ?? desenho.espaco));
@@ -521,7 +533,7 @@ function montar(d: DocumentoDoPost, p: PaginaDoPost, formato: FormatoDaArte, mar
   });
   const bloco = partes.reduce((soma, parte) => soma + parte.altura, 0) + vaos.reduce((soma, v) => soma + v, 0) + 2 * recuo;
   const posicao = dividida && p.posicao === 'MEIO' ? dividida.meio : p.posicao;
-  const topo = margem + (posicao === 'TOPO' ? 0 : posicao === 'BASE' ? area - bloco : Math.trunc((area - bloco) / 2));
+  const topo = comeco + (posicao === 'TOPO' ? 0 : posicao === 'BASE' ? area - bloco : Math.trunc((area - bloco) / 2));
   if (dividida) {
     const y = posicao === 'TOPO' ? topo + bloco + dividida.vao : dividida.topo;
     const ate = posicao === 'TOPO' ? fim + (dividida.base ?? 0) : topo - dividida.vao;

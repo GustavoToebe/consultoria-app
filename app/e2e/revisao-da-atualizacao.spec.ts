@@ -199,6 +199,8 @@ for (const largura of [390, 1280, 1920, 3440]) {
   for (const escuro of [false, true]) {
     const tema = escuro ? 'escuro' : 'claro';
     test(`revisão: resumo com o que mudou, feedback, prescrito e respostas (${largura}px, ${tema})`, async ({ page }) => {
+      // Os dados são de 2026 e o relógio fica no mesmo ano: na virada a tela escreve o ano nas datas. Só aqui: parado, ele trava o arrasto das abas.
+      await page.clock.setFixedTime(new Date('2026-12-15T12:00:00-03:00'));
       const { naoTratadas, errosDaPagina } = await abrir(page, largura, largura === 1280 ? 720 : 900, { escuro });
       // O efeito do feedback (D7 de 02/12): saiu do topo da página para o ⓘ do cartão de feedback (11/12).
       await expect(page.getByText(EXPLICACAO, { exact: true }).filter({ visible: true })).toHaveCount(0);

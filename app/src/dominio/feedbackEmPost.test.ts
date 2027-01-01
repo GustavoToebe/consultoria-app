@@ -1,0 +1,53 @@
+import type { ConteudoQuestionario } from '../api/tipos';
+import {
+  avisosDoFeedback, esquecerFeedbacks, feedbacksGuardados, FEEDBACKS_MAXIMOS, guardarFeedbacks, motivoDosFeedbacks, paginasDeFeedbacks, respostasParaOPost,
+} from './feedbackEmPost';
+import { LIMITES_DO_POST } from './post';
+import { cartoesDaSecao } from './respostasDaRevisao';
+
+const LONGA = 'Mês muito bom: consegui manter a rotina quase todos os dias e me senti mais disposto no trabalho.';
+const secao = { perguntas: [
+  { id: 'dia', tipo: 'TEXTO', rotulo: 'Refeição mais difícil', obrigatoria: false },
+  { id: 'nota', tipo: 'NOTA', rotulo: 'Fome', obrigatoria: false },
+  { id: 'curta', tipo: 'TEXTO_LONGO', rotulo: 'Quer contar algo?', obrigatoria: false },
+  { id: 'longa', tipo: 'TEXTO', rotulo: 'Feedback do mês', obrigatoria: false },
+  { id: 'vazia', tipo: 'TEXTO_LONGO', rotulo: 'Dúvidas', obrigatoria: false },
+  { id: 'escondida', tipo: 'TEXTO_LONGO', rotulo: 'Não se aplica', obrigatoria: false },
+] } as unknown as ConteudoQuestionario['secoes'][number];
+
+test('só o que o aluno escreveu com as palavras dele vai para o post', () => {
+  const cartoes = cartoesDaSecao(secao, { dia: 'Jantar', nota: 3, curta: 'Adorei!', longa: LONGA, escondida: 'texto' }, new Set(['escondida']), null);
+  expect(respostasParaOPost(cartoes).map((r) => r.id).sort()).toEqual(['curta', 'longa']);
+  expect(respostasParaOPost(cartoes).find((r) => r.id === 'longa')).toEqual({ id: 'longa', pergunta: 'Feedback do mês', texto: LONGA });
+});
+
+test('avisa do nome do aluno e de medida, sem confundir com outra palavra', () => {
+  expect(avisosDoFeedback('Aqui é a JOÃO, valeu!', 'João dos Santos')).toEqual(['Tem o nome do aluno.']);
+  expect(avisosDoFeedback('Perdi 4,5 kg e 3 cm', 'Ana Lima')).toEqual(['Tem peso ou medida.']);
+  expect(avisosDoFeedback('Gostei dos treinos, foi bacana', 'Ana dos Reis')).toEqual([]);
+  expect(avisosDoFeedback('Treinei 4 dias', null)).toEqual([]);
+});
+
+test('só libera com texto, dentro do limite e com a autorização', () => {
+  const pronto = { textos: ['Muito bom'], guardados: 0, autorizou: true };
+  expect(motivoDosFeedbacks(pronto)).toBeNull();
+  expect(motivoDosFeedbacks({ ...pronto, textos: [] })).toBe('Escolha uma resposta.');
+  expect(motivoDosFeedbacks({ ...pronto, textos: ['  '] })).toBe('Há um texto em branco.');
+  expect(motivoDosFeedbacks({ ...pronto, textos: ['a'.repeat(LIMITES_DO_POST.feedback)] })).toBeNull();
+  expect(motivoDosFeedbacks({ ...pronto, textos: ['a'.repeat(LIMITES_DO_POST.feedback + 1)] })).toMatch(/até 280 letras/);
+  expect(motivoDosFeedbacks({ ...pronto, guardados: FEEDBACKS_MAXIMOS })).toMatch(/até 30 feedbacks/);
+  expect(motivoDosFeedbacks({ ...pronto, autorizou: false })).toBe('Confirme que o aluno autorizou.');
+});
+
+test('três por página, na ordem, sem perder nenhum', () => {
+  expect(paginasDeFeedbacks(['a', 'b', 'c', 'd']).map((p) => [p.tipo, p.itens])).toEqual([['FEEDBACKS', ['a', 'b', 'c']], ['FEEDBACKS', ['d']]]);
+  expect(paginasDeFeedbacks([])).toEqual([]);
+});
+
+test('o que se juntou é de quem juntou, e some ao esquecer', () => {
+  guardarFeedbacks('u1', [' um ', 'dois']);
+  expect(feedbacksGuardados('u1')).toEqual(['um', 'dois']);
+  expect(feedbacksGuardados('u2')).toEqual([]);
+  esquecerFeedbacks();
+  expect(feedbacksGuardados('u1')).toEqual([]);
+});

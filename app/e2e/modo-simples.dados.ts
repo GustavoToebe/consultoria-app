@@ -292,6 +292,8 @@ const PLANO_CRIADO: PlanoDetalhe<ConteudoTreino> = {
  * `primeirosPassos` do `sessao()`): voltar à ficha não apaga o que a tela gravou.
  */
 export async function abrirPasta(page: Page, largura: number, tema: Tema = 'CLARO', preferencias: Record<string, unknown> = {}, padrao?: ModoDoEditor) {
+  // A pasta é de novembro de 2026: o relógio fica no mesmo ano, senão o nome dela passa a trazer o ano.
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00-03:00'));
   await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 900 });
   await page.addInitScript(([u, p]) => {
     try {

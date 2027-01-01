@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /** {@link GoogleCliente} com o HTTP do JDK: tempo máximo curto e sem redirecionamento (o token iria junto). */
@@ -35,6 +36,13 @@ class GoogleClienteHttp implements GoogleCliente {
     private static final String CAMPOS = "id,status,updated,summary,location,start,end,recurrence,recurringEventId,originalStartTime";
     /** 40 páginas de 250: mais que isso numa agenda só de compromissos é defeito, não dado. */
     private static final int PAGINAS_MAXIMO = 40;
+
+    /** Nas outras agendas: nunca descrição, local, convidado, criador, organizador ou anexo. */
+    private static final String CAMPOS_DE_OUTRA = "items(status,eventType,summary,start,end,htmlLink),nextPageToken";
+    private static final int PAGINAS_DE_OUTRA = 4;
+    /** "Abrir no Google" só leva ao Google Agenda. */
+    private static final List<String> LINKS_DA_AGENDA = List.of("https://www.google.com/calendar/",
+            "https://calendar.google.com/");
 
     private final GoogleAgendaProperties propriedades;
     private final HttpClient http;
@@ -199,6 +207,70 @@ class GoogleClienteHttp implements GoogleCliente {
             pagina = corpo.path("nextPageToken").asString("");
         } while (!pagina.isEmpty() && lidos.size() < maximo);
         return Optional.of(lidos);
+    }
+
+    @Override
+    public List<Agenda> agendasProprias(String tokenDeAcesso) {
+        String base = "/users/me/calendarList?minAccessRole=owner&maxResults=250&fields="
+                + codificar("items(id,summary,summaryOverride,backgroundColor,accessRole),nextPageToken");
+        List<Agenda> agendas = new ArrayList<>();
+        paginas(base, tokenDeAcesso, n -> {
+            String id = n.path("id").asString("");
+            if (id.isEmpty() || !"owner".equals(n.path("accessRole").asString(""))) {
+                return;
+            }
+            String nome = n.path("summaryOverride").asString(n.path("summary").asString(""));
+            // O nome da principal é o e-mail da conta.
+            agendas.add(new Agenda(id, nome.isBlank() || nome.equalsIgnoreCase(id) ? "Agenda principal" : nome,
+                    textoOuNulo(n, "backgroundColor")));
+        });
+        return agendas;
+    }
+
+    @Override
+    public Janela eventosDaAgenda(String tokenDeAcesso, String agendaId, Instant de, Instant ate) {
+        String base = eventos(agendaId) + "?singleEvents=true&orderBy=startTime&maxResults=250&timeMin="
+                + codificar(de.toString()) + "&timeMax=" + codificar(ate.toString()) + "&timeZone="
+                + codificar(Fuso.BRASILIA.getId()) + "&fields=" + codificar(CAMPOS_DE_OUTRA);
+        List<DeOutraAgenda> lidos = new ArrayList<>();
+        boolean sobrou = paginas(base, tokenDeAcesso, n -> {
+            // "Local de trabalho" é um marcador do dia, não um compromisso.
+            if ("cancelled".equals(n.path("status").asString(""))
+                    || "workingLocation".equals(n.path("eventType").asString(""))) {
+                return;
+            }
+            Temporal inicio = momento(n.path("start"));
+            Temporal fim = momento(n.path("end"));
+            if (inicio == null || fim == null) {
+                return;
+            }
+            String link = textoOuNulo(n, "htmlLink");
+            lidos.add(new DeOutraAgenda(textoOuNulo(n, "summary"), inicio, fim,
+                    link != null && LINKS_DA_AGENDA.stream().anyMatch(link::startsWith) ? link : null));
+        });
+        return new Janela(lidos, sobrou);
+    }
+
+    /** Passa cada item das páginas (até o teto); {@code true} = ficou página sem ler. */
+    private boolean paginas(String base, String tokenDeAcesso, Consumer<JsonNode> item) {
+        String pagina = "";
+        for (int i = 0; i < PAGINAS_DE_OUTRA; i++) {
+            HttpResponse<String> r = enviar(api(base + (pagina.isEmpty() ? "" : "&pageToken=" + codificar(pagina)),
+                    tokenDeAcesso).GET());
+            exigir2xx(r, new Falha("HTTP_403"));
+            JsonNode corpo = ler(r.body());
+            try {
+                corpo.path("items").forEach(item);
+            } catch (RuntimeException e) {
+                // A mensagem de um erro de leitura traz o texto lido (título, data): sai só o motivo.
+                throw new Falha("RESPOSTA_INVALIDA");
+            }
+            pagina = corpo.path("nextPageToken").asString("");
+            if (pagina.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private JsonNode corpoDaLista(HttpResponse<String> r) {

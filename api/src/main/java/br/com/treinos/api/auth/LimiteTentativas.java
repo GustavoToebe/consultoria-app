@@ -483,6 +483,14 @@ public class LimiteTentativas {
         porUsuario("votos-equipe", usuarioId, 300);
     }
 
+    /**
+     * As outras agendas do Google (listar, escolher, eventos e pedir a autorização): 600 por usuário por hora, balde próprio,
+     * contado antes de qualquer busca. Folgado para trocar de semana várias vezes; segura o laço que gastaria a cota do Google.
+     */
+    public void outrasAgendasDoGoogle(java.util.UUID usuarioId) {
+        porUsuario("google-outras", usuarioId, 600);
+    }
+
     /** Foto de um votante pela equipe: 300 por usuário por hora, balde próprio, contado antes de qualquer checagem (toda tentativa conta). */
     public void fotoDaEquipe(java.util.UUID usuarioId) {
         porUsuario("foto-equipe", usuarioId, 300);
