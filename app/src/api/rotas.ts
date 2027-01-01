@@ -880,12 +880,13 @@ export const gravarDiaDeCiclo = (
     humor?: import("../dominio/cicloMenstrual").HumorDoDia | null;
   },
 ) =>
-  requisicao<import("./tipos").DiaDeCicloApi>(
-    `/aluno/ciclo/dias/${seg(data)}`,
-    { metodo: "PUT", corpo },
-  );
+  // A data vai no corpo: o endereço cai em log, e o dia do ciclo é dado de saúde.
+  requisicao<import("./tipos").DiaDeCicloApi>("/aluno/ciclo/dias", {
+    metodo: "PUT",
+    corpo: { data, ...corpo },
+  });
 export const apagarDiaDeCiclo = (data: string) =>
-  requisicao<void>(`/aluno/ciclo/dias/${seg(data)}`, { metodo: "DELETE" });
+  requisicao<void>("/aluno/ciclo/dias/apagar", { metodo: "POST", corpo: { data } });
 export const cicloDoAluno = (alunoId: string) =>
   requisicao<import("./tipos").CicloDoTreinador>(
     `/alunos/${seg(alunoId)}/ciclo`,

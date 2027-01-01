@@ -92,8 +92,10 @@ public final class CicloDtos {
     public record RegistroRequest(@NotNull UUID id, @NotNull LocalDate inicio, LocalDate fim) { }
 
     /** Substitui o dia inteiro: o que não vier sai. Energia, sono e humor só depois do aceite do texto atual. */
-    public record DiaRequest(@NotNull UUID id, String fluxo, String colica, List<String> sintomas,
+    public record DiaRequest(@NotNull LocalDate data, @NotNull UUID id, String fluxo, String colica, List<String> sintomas,
                              @Size(max = 300) String observacao, String energia, String sono, String humor) { }
+
+    public record DiaApagarRequest(@NotNull LocalDate data) { }
 
     /** "Baixar meus registros": tudo o que está guardado da titular, inclusive desligado ou com outro sexo no cadastro. */
     public record CicloExportado(boolean ativo, CompartilhamentoDoCiclo compartilhamento, Integer consentimentoVersao, Instant consentimentoEm,

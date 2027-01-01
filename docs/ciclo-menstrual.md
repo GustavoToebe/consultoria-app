@@ -24,7 +24,7 @@ O treinador não sabe que ela escolheu Nada: a ficha diz "A aluna não compartil
 ## Registro do dia (E3)
 
 - **Campos:** fluxo (o valor `SANGRAMENTO_LEVE` aparece como "Escape"), cólica, energia (baixa, média, alta), sono (ruim, regular, bom), humor (bem, estável, para baixo, irritada, ansiosa), sintomas e observação. Ondas de calor e Suor noturno entraram. Cansaço, Alteração do sono e Alteração de humor saíram da escolha, continuam legíveis nos dias antigos e a API os aceita, para regravar o dia sem perdê-los.
-- **Gravação:** `PUT /aluno/ciclo/dias/{data}` substitui o dia inteiro. Dia sem nada marcado é apagado.
+- **Gravação:** `PUT /aluno/ciclo/dias` (a data vai no corpo, nunca no endereço, para não cair em log) substitui o dia inteiro; apagar é `POST /aluno/ciclo/dias/apagar`. Dia sem nada marcado é apagado.
 - **Regra no app** (`dominio/registroDoDiaDoCiclo.ts`): um envio por vez por dia, sempre com o último estado; Desfazer volta um passo; o botão principal, a sugestão de início e as recusas do "Salvar período". A tela mostra Salvando, Salvo com Desfazer, ou "Não salvou." com "Tentar de novo"; sair com um dia que não salvou pergunta antes, e nada fica no aparelho. A observação vai ao sair do campo.
 - **Calendário:** tocar num dia troca o dia do registro. "Marcar período" grava uma menstruação já terminada, por toque (primeiro e último dia) ou arrastando (mouse direto; dedo depois de segurar 300 ms).
 - **Início:** um cartão do ciclo por vez: convite ("Agora não" vale em todos os aparelhos), revisão do que o treinador vê (uma vez) ou o atalho com o dia, a fase e a previsão. Só com internet.

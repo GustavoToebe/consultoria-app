@@ -77,14 +77,14 @@ export function rotasDoCiclo(ciclo: { atual: CicloDaAluna }) {
       ciclo.atual = { ...ciclo.atual, registros: (ciclo.atual.registros ?? []).map((r) => r.id === id ? { ...r, ...registro } : r) };
       return json(route, registro);
     },
-    'PUT /aluno/ciclo/dias/{data}': (p: { corpo: unknown; caminho: string }, route: Route) => {
-      const data = p.caminho.split('/').pop() ?? hoje();
-      const dia: DiaDeCicloApi = { ...(p.corpo as DiaDeCicloApi), id: 'dia', data };
+    'PUT /aluno/ciclo/dias': (p: { corpo: unknown }, route: Route) => {
+      const { data } = p.corpo as DiaDeCicloApi;
+      const dia: DiaDeCicloApi = { ...(p.corpo as DiaDeCicloApi), id: 'dia' };
       ciclo.atual = { ...ciclo.atual, dias: [...(ciclo.atual.dias ?? []).filter((d) => d.data !== data), dia] };
       return json(route, dia);
     },
-    'DELETE /aluno/ciclo/dias/{data}': (p: { caminho: string }, route: Route) => {
-      const data = p.caminho.split('/').pop();
+    'POST /aluno/ciclo/dias/apagar': (p: { corpo: unknown }, route: Route) => {
+      const { data } = p.corpo as { data: string };
       ciclo.atual = { ...ciclo.atual, dias: (ciclo.atual.dias ?? []).filter((d) => d.data !== data) };
       return route.fulfill({ status: 204 });
     },

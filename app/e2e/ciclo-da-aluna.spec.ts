@@ -28,7 +28,7 @@ async function abrir(page: Page, ciclo: { atual: CicloDaAluna }, { largura = 390
   await page.clock.setFixedTime(new Date('2027-01-03T12:00:00-03:00'));
   const api = await simularApi(page, { ...(await rotasDaAluna(page, 'FEMININO')), ...rotasDoCiclo(ciclo), ...rotas });
   await page.goto(caminho);
-  return { ...api, dias: () => api.pedidos.filter((p) => p.caminho.startsWith('/aluno/ciclo/dias/')) };
+  return { ...api, dias: () => api.pedidos.filter((p) => p.caminho.startsWith('/aluno/ciclo/dias')) };
 }
 
 const opcao = (page: Page, grupo: string, nome: string) => page.getByRole('radiogroup', { name: grupo }).getByRole('radio', { name: nome, exact: true });
@@ -47,7 +47,8 @@ for (const largura of [390, 1280]) {
     await opcao(page, 'Humor', 'Estável').click();
     await page.getByRole('checkbox', { name: 'Inchaço' }).click();
     await expect.poll(() => ciclo.atual.dias?.[0]).toMatchObject({ fluxo: 'LEVE', energia: 'ALTA', sono: 'BOM', humor: 'ESTAVEL', sintomas: ['INCHACO'] });
-    expect(new Set(dias().map((p) => p.caminho))).toEqual(new Set(['/aluno/ciclo/dias/2027-01-03']));
+    // A data vai no corpo: o endereço não leva o dia do registro.
+    expect(new Set(dias().map((p) => `${p.caminho} ${(p.corpo as { data: string }).data}`))).toEqual(new Set(['/aluno/ciclo/dias 2027-01-03']));
     await page.getByRole('button', { name: 'Desfazer a última marcação' }).click();
     await expect.poll(() => ciclo.atual.dias?.[0]?.sintomas).toEqual([]);
     await expect(page.getByRole('checkbox', { name: 'Inchaço' })).not.toBeChecked();
@@ -70,11 +71,11 @@ for (const largura of [390, 1280]) {
   test(`falha ao salvar: a marcação fica, sair pergunta e Tentar de novo grava (${largura})`, async ({ page }) => {
     const ciclo = ligada();
     let falhar = true;
-    const normal = rotasDoCiclo(ciclo)['PUT /aluno/ciclo/dias/{data}'];
+    const normal = rotasDoCiclo(ciclo)['PUT /aluno/ciclo/dias'];
     const { errosDaPagina } = await abrir(page, ciclo, {
       largura,
       rotas: {
-        'PUT /aluno/ciclo/dias/{data}': (p, route) => (falhar
+        'PUT /aluno/ciclo/dias': (p, route) => (falhar
           ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify(erroApi(500, 'Erro interno.').corpo) }) : normal(p, route)),
       },
     });
@@ -328,7 +329,7 @@ for (const largura of PASTA ? [390, 1280] : []) {
         await page.screenshot({ path: `${PASTA}/${nome}-${largura}-${tema}.png`, animations: 'disabled' });
       };
       const ciclo = ligada({ registros: REGISTROS.slice(1) });
-      await abrir(page, ciclo, { largura, altura: 1000, rotas: { 'PUT /aluno/ciclo/dias/{data}': erroApi(500, 'Erro interno.') } });
+      await abrir(page, ciclo, { largura, altura: 1000, rotas: { 'PUT /aluno/ciclo/dias': erroApi(500, 'Erro interno.') } });
       await opcao(page, 'Fluxo', 'Médio').click();
       await expect(situacao(page, 'Não salvou.')).toBeVisible();
       await semSobreposicao(page);

@@ -276,7 +276,7 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         // Corrigir o fim do que já estava gravado continua valendo. O fluxo do dia também.
         api.put("/aluno/ciclo/registros/" + registro, login,
                 Map.of("id", registro, "inicio", hoje.minusDays(3).toString(), "fim", hoje.minusDays(3).toString()), 200);
-        api.put("/aluno/ciclo/dias/" + hoje, login, Map.of("id", UUID.randomUUID(), "fluxo", "SANGRAMENTO_LEVE"), 200);
+        api.put("/aluno/ciclo/dias", login, noDia(hoje, Map.of("id", UUID.randomUUID(), "fluxo", "SANGRAMENTO_LEVE")), 200);
     }
 
     // ---- consentimento 2 ----
@@ -447,8 +447,8 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/ciclo/ativar", login, corpo, 200);
         api.post("/aluno/ciclo/registros", login, Map.of("id", UUID.randomUUID(), "inicio", hoje.minusDays(4).toString(),
                 "fim", hoje.minusDays(2).toString()), 200);
-        api.put("/aluno/ciclo/dias/" + hoje, login, Map.of("id", UUID.randomUUID(), "fluxo", "INTENSO", "colica", "FORTE",
-                "sintomas", List.of("CANSACO"), "observacao", NOTA), 200);
+        api.put("/aluno/ciclo/dias", login, noDia(hoje, Map.of("id", UUID.randomUUID(), "fluxo", "INTENSO", "colica", "FORTE",
+                "sintomas", List.of("CANSACO"), "observacao", NOTA)), 200);
     }
 
     /** O estado de quem ligou antes da E2: consentimento 1, sem nível, sem data do aceite e sem momento. */
@@ -470,7 +470,7 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
     private JsonNode dia(Map<String, Object> marcado, int status) throws Exception {
         Map<String, Object> corpo = new HashMap<>(marcado);
         corpo.put("id", UUID.randomUUID());
-        return api.put("/aluno/ciclo/dias/" + hoje, login, corpo, status);
+        return api.put("/aluno/ciclo/dias", login, noDia(hoje, corpo), status);
     }
 
     private UUID momentoAtual() throws Exception {
@@ -514,5 +514,13 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         JsonNode ficha = api.get("/alunos/" + alvo, quemEdita, 200);
         api.put("/alunos/" + alvo, quemEdita, Map.of("nome", ficha.path("nome").asString(), "versao", ficha.path("versao").asLong(),
                 "sexo", sexo), 200);
+    }
+
+    /** A data do registro vai no corpo, nunca no endereço (o endereço cai em log). */
+    private static Map<String, Object> noDia(LocalDate data, Map<?, ?> corpo) {
+        Map<String, Object> pedido = new java.util.HashMap<>();
+        corpo.forEach((chave, valor) -> pedido.put((String) chave, valor));
+        pedido.put("data", data.toString());
+        return pedido;
     }
 }
