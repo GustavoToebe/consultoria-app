@@ -44,6 +44,12 @@ describe('ler a fila inteira', () => {
     const lida = await lerFilaInteira((p) => paginar(leituras++ === 0 ? antes : depois, 2)(p));
     expect(lida.map((e) => e.id).sort()).toEqual(['0', '1', '2', '3', 'novo']);
   });
+  it('o aviso que sai no meio da leitura não faz pular o seguinte, mesmo com o total batendo no fim', async () => {
+    const antes = Array.from({ length: 5 }, (_, i) => entrega(String(i)));
+    let pedidos = 0;
+    const lida = await lerFilaInteira((p) => paginar(pedidos++ === 0 ? antes : antes.slice(1), 2)(p));
+    expect(lida.map((e) => e.id).sort()).toEqual(['1', '2', '3', '4']);
+  });
 });
 
 describe('conferir com a fila na hora de enviar', () => {

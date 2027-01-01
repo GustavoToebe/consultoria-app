@@ -57,9 +57,9 @@ export default function NovoAluno() {
             avisar(Object.keys(errosPorCampo(e)).length > 0 || codigoApi(e) === CPF_EM_USO ? 'Corrija os campos marcados.' : textoDoErro(e), 'perigo');
             throw e;
           });
-          // A folha já diz "Aluno cadastrado"; sem nenhuma parte para oferecer, quem diz é o aviso.
+          // Sempre: se a ficha não carregar, é só isto que diz que salvou (e evita cadastrar de novo).
+          avisar('Aluno cadastrado.', 'sucesso');
           const oferecer = partesDeLiberar({ pode, pagamentosHabilitados });
-          if (!oferecer) avisar('Aluno cadastrado.', 'sucesso');
           // Cadastrado: a guarda do formulário ainda está montada, mas não há mais o que perder.
           sairSemPerguntar(() => router.replace(`/treinador/alunos/${aluno.id}${oferecer ? '?liberar=1' : ''}`));
         }}

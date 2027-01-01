@@ -43,19 +43,22 @@ export function separarParaEnviar(fila: readonly EntregaDeAutomacao[], noWhatsap
   return { vao, fora };
 }
 
-/** Todas as páginas. Se a fila andar no meio da leitura (o total não bate), lê de novo: pular um aviso diria que ele saiu. */
+/** Todas as páginas. Se a fila andar no meio da leitura (o total muda ou não bate), lê de novo: pular um aviso diria que ele saiu. */
+// shortcut: uma saída e uma entrada entre duas páginas mantêm o total; só um cursor na API fecharia.
 export async function lerFilaInteira(buscar: (pagina: number) => Promise<PaginaDeEntregas>): Promise<EntregaDeAutomacao[]> {
   let lidos = new Map<string, EntregaDeAutomacao>();
   for (let tentativa = 0; tentativa < 3; tentativa++) {
     lidos = new Map();
     let total = 0;
+    let andou = false;
     for (let pagina = 0; ; pagina++) {
       const p = await buscar(pagina);
       p.itens.forEach((e) => lidos.set(e.id, e));
+      andou ||= pagina > 0 && p.total !== total;
       total = p.total;
       if (p.itens.length === 0 || lidos.size >= total) break;
     }
-    if (lidos.size === total) break;
+    if (!andou && lidos.size === total) break;
   }
   return [...lidos.values()];
 }

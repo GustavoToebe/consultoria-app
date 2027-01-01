@@ -65,7 +65,7 @@ const PACOTE: Receita = {
   conteudo: { planos: [{ titulo: 'Semana A', treino: { sessoes: [{ uid: 't1', nome: 'Treino A', exercicios: [] }] }, dieta: null }] },
 };
 
-interface OpcoesDoCadastro { permissoes?: string[]; aluno?: Partial<AlunoDetalhe>; rotas?: RespostasApi; tema?: Tema }
+interface OpcoesDoCadastro { permissoes?: string[]; aluno?: Partial<AlunoDetalhe>; rotas?: RespostasApi; tema?: Tema; contratos?: boolean }
 async function noCadastro(page: Page, largura: number, o: OpcoesDoCadastro = {}) {
   await page.setViewportSize({ width: largura, height: altura(largura) });
   await usarTema(page, o.tema ?? 'CLARO');
@@ -74,7 +74,7 @@ async function noCadastro(page: Page, largura: number, o: OpcoesDoCadastro = {})
   const aluno = { ...NOVO, ...o.aluno };
   const estado = estadoFinanceiro({ planos: [PLANO], contratacoes: [], cobrancas: [], alunos: [] });
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? TUDO, pagamentosHabilitados: true })),
+    ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? TUDO, pagamentosHabilitados: true, contratosHabilitados: o.contratos })),
     ...rotasDoFinanceiro(estado), ...rotasDoResponsavel(estadoDoResponsavel()),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }] },
@@ -184,6 +184,13 @@ for (const largura of LARGURAS) {
     await gerar.click();
     await expect(api.folha.getByRole('alert')).toBeVisible();
     await capturar(page, `liberar-${largura}-erro`);
+    // A ficha fora do ar logo depois: a folha não vai buscá-la, senão o link (que só aparece agora) se perderia.
+    let buscas = 0;
+    await page.route(`**/alunos/${ID}`, (route) => {
+      if (route.request().resourceType() === 'document') return route.fallback();
+      buscas += 1;
+      return json(route, erroApi(500, 'Fora do ar.').corpo, 500);
+    });
     await gerar.click();
     await expect(api.folha.getByText('Convite pronto. Envie o link: ele só aparece agora.')).toBeVisible();
     await expect(api.folha.getByRole('alert')).toHaveCount(0);
@@ -192,12 +199,24 @@ for (const largura of LARGURAS) {
     expect(endereco).toContain('wa.me/5545999998888');
     expect(endereco).toContain('https://app.exemplo.test/convite');
     expect(endereco).toContain('Válido até 26/10/2026');
+    expect(buscas).toBe(0);
     await capturar(page, `liberar-${largura}-convite`);
     await api.folha.getByRole('button', { name: 'Concluir' }).click();
     // O cartão da ficha já conhece o convite: gerar outro pergunta antes.
     await page.getByRole('tab', { name: 'Ficha do aluno', exact: true }).click();
     await page.getByRole('button', { name: 'Gerar outro convite' }).click();
     await expect(page.getByText('O código e o link anteriores param de funcionar.')).toBeVisible();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura} px: contratar pela folha oferece o contrato digital, como na ficha`, async ({ page }) => {
+    const api = await noCadastro(page, largura, { permissoes: [...TUDO, 'CONTRATO_LER', 'CONTRATO_ALTERAR'], contratos: true });
+    await api.cadastrar();
+    await api.folha.getByRole('button', { name: 'Contratar plano' }).click();
+    await contratar(page, contador());
+    await expect(page).toHaveURL(/aba=contratos/);
+    await expect(api.folha).toHaveCount(0);
+    expect(api.gravacoes()).toEqual(['POST /alunos', `POST /alunos/${ID}/contratacoes`]);
     expect(api.errosDaPagina).toEqual([]);
   });
 

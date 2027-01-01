@@ -409,7 +409,10 @@ export default function FichaAluno() {
               aoSalvar={() => { setMarcando(false); avisar('Compromisso marcado na agenda.', 'sucesso'); }} />
           ) : null}
           {liberando && partes ? (
-            <FolhaLiberarAluno aluno={aluno} partes={partes} aoFechar={() => setLiberando(false)} aoMudarAcesso={recarregar} aoMudarPastas={mudouPastas}
+            <FolhaLiberarAluno aluno={aluno} partes={partes} aoFechar={() => setLiberando(false)} aoMudarPastas={mudouPastas}
+              // Grava no que já está na tela: buscar de novo e falhar desmontaria a folha, e o link só aparece uma vez.
+              aoMudarAcesso={(conviteExpiraEm) => alunoDaApi && definir({ ...alunoDaApi, conviteExpiraEm })}
+              aoGerarContrato={(cId) => { setLiberando(false); depoisDeFecharAsFolhas(() => router.setParams({ aba: 'contratos', gerarContrato: '1', contratacaoId: cId })); }}
               aoMudarFinanceiro={() => setGeracaoFinanceiro((g) => g + 1)} />
           ) : null}
           {menu ? (

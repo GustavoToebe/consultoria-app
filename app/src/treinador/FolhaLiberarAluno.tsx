@@ -27,10 +27,11 @@ import { AplicarAoAluno } from './planejamento/AplicarAoAluno';
  * pacote entra como rascunho e a contratação mantém a revisão dela). Uma folha por vez: esta espera a de dentro fechar e volta
  * dizendo o que foi feito. Não manda nada sozinha.
  */
-export function FolhaLiberarAluno({ aluno, partes, aoFechar, aoMudarAcesso, aoMudarPastas, aoMudarFinanceiro }: {
+export function FolhaLiberarAluno({ aluno, partes, aoFechar, aoMudarAcesso, aoMudarPastas, aoMudarFinanceiro, aoGerarContrato }: {
   aluno: AlunoDetalhe; partes: PartesDeLiberar; aoFechar: () => void;
   /** Convite gerado: a ficha precisa saber, senão o cartão geraria outro sem perguntar. */
-  aoMudarAcesso: () => void; aoMudarPastas: () => void; aoMudarFinanceiro: () => void;
+  aoMudarAcesso: (conviteExpiraEm: string) => void; aoMudarPastas: () => void; aoMudarFinanceiro: () => void;
+  aoGerarContrato: (contratacaoId: string) => void;
 }) {
   const { marca } = useSessao();
   const { avisar } = useAviso();
@@ -40,16 +41,19 @@ export function FolhaLiberarAluno({ aluno, partes, aoFechar, aoMudarAcesso, aoMu
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
+  // Quem responde depois de fechada não fecha a que foi aberta no lugar.
+  const fechar = (qual: typeof aberta) => setAberta((a) => (a === qual ? null : a));
+
   if (aberta === 'pacotes') {
     return <FolhaReceitas tipo="PASTA_PLANO" titulo="Pacote (treino, dieta e mobilidade)" aoFechar={() => setAberta(null)} aoUsar={(r) => setAberta(r)} />;
   }
   if (aberta === 'plano') {
-    return <FolhaDeContratacao alunoId={aluno.id} contratacao={null} aoFechar={() => setAberta(null)}
-      aoMudar={() => { setFeito((f) => ({ ...f, plano: true })); aoMudarFinanceiro(); }} />;
+    return <FolhaDeContratacao alunoId={aluno.id} contratacao={null} aoFechar={() => fechar('plano')}
+      aoMudar={() => { setFeito((f) => ({ ...f, plano: true })); aoMudarFinanceiro(); }} aoGerarContrato={aoGerarContrato} />;
   }
   if (aberta) {
-    return <AplicarAoAluno modelo={aberta} alunoInicial={aluno.id} aoFechar={() => setAberta(null)}
-      aoAplicar={() => { setAberta(null); setFeito((f) => ({ ...f, pacote: true })); aoMudarPastas(); }} />;
+    return <AplicarAoAluno modelo={aberta} alunoInicial={aluno.id} aoFechar={() => fechar(aberta)}
+      aoAplicar={() => { fechar(aberta); setFeito((f) => ({ ...f, pacote: true })); aoMudarPastas(); }} />;
   }
 
   const mensagem = mensagemParaLiberar(aluno, convite, marca?.nome);
@@ -58,7 +62,7 @@ export function FolhaLiberarAluno({ aluno, partes, aoFechar, aoMudarAcesso, aoMu
     setGerando(true);
     setErro(null);
     gerarConvite(aluno.id).then(
-      (c) => { setGerando(false); setConvite(c); aoMudarAcesso(); },
+      (c) => { setGerando(false); setConvite(c); aoMudarAcesso(c.expiraEm); },
       (e: unknown) => { setGerando(false); setErro(traduzirErroDoAcesso(e).mensagem); },
     );
   };
