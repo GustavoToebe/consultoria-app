@@ -88,10 +88,17 @@ test('o rascunho guardado já foi enviado quando a tentativa dele saiu de "envia
   expect(rascunhoJaEnviado('outra', d)).toBe(false);
 });
 
-test('o retrato guardado no aparelho não leva nada dos colegas', () => {
+test('o retrato guardado no aparelho não leva nada dos colegas nem texto da equipe, nem campo fora da lista', () => {
   const linha = { posicao: 1, nome: 'Colega', treinos: 0, voce: false };
-  const d = campeonato({ placar: [linha], revisao: 'anotação', minhasTentativas: [tentativa()] });
-  expect(retratoDoDesafio(d)).toEqual({ ...d, placar: [], paraConferir: [], revisao: null });
+  const recusada = tentativa({ situacao: 'RECUSADA', motivo: 'TEVE_AJUDA', observacao: 'texto da equipe', decididaEm: '2027-01-06T14:00:00Z' });
+  const d = campeonato({ placar: [linha], revisao: 'anotação', minhasTentativas: [recusada], paraValidar: 2 });
+  const comCampoNovo = <T extends object>(o: T) => ({ ...o, campoNovo: 'x' });
+  const retrato = retratoDoDesafio(comCampoNovo({ ...d, marca: comCampoNovo(CARGA), minhasTentativas: [comCampoNovo(recusada)] }));
+  expect(retrato).toEqual({
+    ...d, paraValidar: undefined, placar: [], paraConferir: [], revisao: null,
+    minhasTentativas: [{ ...recusada, motivo: null, observacao: null, decididaEm: null }],
+  });
+  expect(JSON.stringify(retrato)).not.toContain('campoNovo');
 });
 
 test('rascunho vazio não se guarda', () => {

@@ -19,7 +19,8 @@ import { apagarVideosGuardados } from './videosGuardados';
  * campeonato, configuração de fotos, plano, dieta, mobilidade e o
  * que já foi enviado; fica só o que falta enviar (registros, notas, placas, fotos e vídeo do treino), para o mesmo aluno
  * enviar ao entrar de novo (`DIAS_FILA_RETIDA`). Em `excluida` (conta excluída, acesso retirado ou "Sair e apagar deste
- * aparelho") não sobra nada, nem as preferências; se a mídia não sair, o resto sai mesmo assim e a função rejeita.
+ * aparelho") não sobra nada, nem as preferências; se a mídia ou o rascunho não saírem, o resto sai mesmo assim e a função
+ * rejeita (em `sair` e `recusada` a falha é engolida, e o prazo do rascunho o apaga depois).
  * `repositorio` é o já aberto pelo `AlunoProvider`; sem ele (abertura do app com a sessão já recusada) abre o do usuário.
  */
 export async function limparDadosDoAluno(
@@ -42,7 +43,11 @@ export async function limparDadosDoAluno(
     }
   }
   await apagarVideosGuardados(usuarioId).catch(() => undefined);
-  await apagarRascunhosDeTentativa(usuarioId);
+  try {
+    await apagarRascunhosDeTentativa(usuarioId);
+  } catch (erro) {
+    if (motivo === 'excluida') falha ??= { erro };
+  }
   await esquecerConfiguracaoDeFotos(usuarioId);
   const alvo = repositorio ?? abrirRepositorio(usuarioId, novoUid);
   try {
@@ -77,9 +82,9 @@ async function apagarChavesSoltas(usuarioId: string): Promise<void> {
   await asyncStorage.apagar(chaves);
 }
 
-/** "Sair e apagar": foto e vídeo primeiro. Rejeitando, nada mais foi tocado e a pessoa continua na conta. */
+/** "Sair e apagar": rascunho do campeonato, vídeo e foto primeiro. Rejeitando, a fila não foi tocada e a pessoa continua na conta. */
 export async function apagarArquivosDoAluno(usuarioId: string): Promise<void> {
+  await apagarRascunhosDeTentativa(usuarioId);
   await apagarTodasAsMidiasLocais(usuarioId);
   await apagarTodasAsFotosLocais(usuarioId);
-  await apagarRascunhosDeTentativa(usuarioId);
 }

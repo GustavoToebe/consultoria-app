@@ -14,7 +14,8 @@ export interface RascunhoDaTentativa { id: string; cargaKg: number | null; repet
 /**
  * Rascunho da tentativa do campeonato: a memória é o que a tela lê, e o aparelho (`depositoDeRascunhos`) o guarda para
  * sobreviver a fechar o app. Por usuário: outra conta no mesmo navegador nunca o vê. Sai no envio, no "Descartar", ao sair
- * do campeonato e no "Sair". O vídeo da galeria e o do servidor nunca são apagados.
+ * do campeonato, em toda saída da conta, quando o campeonato some da lista e depois de `DIAS_FILA_RETIDA`. O vídeo da
+ * galeria e o do servidor nunca são apagados.
  */
 const rascunhos = new Map<string, RascunhoDaTentativa>();
 export const chaveDaTentativa = (usuarioId: string, desafioId: string) => `${usuarioId}|${desafioId}`;
@@ -22,35 +23,44 @@ export const lerRascunho = (chave: string): RascunhoDaTentativa => rascunhos.get
 
 /** Quem já saiu nesta aba: um formulário ainda na tela não regrava depois da limpeza. */
 const encerrados = new Set<string>();
-// Gravar e apagar em ordem: um apagar nunca é desfeito por uma gravação pedida antes dele.
+// Gravar, ler e apagar em ordem: um apagar nunca é desfeito pelo que foi pedido antes dele. Quem chama vê a falha.
 let fila: Promise<unknown> = Promise.resolve();
-const naFila = (operacao: () => Promise<void>): Promise<void> => {
-  const feita = fila.then(operacao).catch(() => undefined);
-  fila = feita;
+const naFila = <T>(operacao: () => Promise<T>): Promise<T> => {
+  const feita = fila.then(operacao);
+  fila = feita.catch(() => undefined);
   return feita;
 };
 
 export function guardarRascunho(usuarioId: string, desafio: Desafio, r: RascunhoDaTentativa): void {
   if (encerrados.has(usuarioId)) return;
-  rascunhos.set(chaveDaTentativa(usuarioId, desafio.id), r);
+  const chave = chaveDaTentativa(usuarioId, desafio.id);
+  rascunhos.set(chave, r);
   const { video } = r;
-  void naFila(() => (rascunhoVazio(r) ? apagarDoDeposito(usuarioId, desafio.id) : gravarNoDeposito({
-    usuarioId, desafioId: desafio.id, id: r.id, cargaKg: r.cargaKg, repeticoes: r.repeticoes, desafio: retratoDoDesafio(desafio),
-    video: video && { id: video.id, tipo: video.tipo, tamanho: video.tamanho, duracaoSegundos: video.duracaoSegundos, arquivo: video.arquivo },
-  })));
+  // Falha ao gravar não atrapalha: o rascunho segue na memória.
+  naFila(async () => {
+    // Na vez dele, só o mais recente do campeonato vai ao disco; o de quem saiu ou o já esquecido, não.
+    if (encerrados.has(usuarioId) || rascunhos.get(chave) !== r) return;
+    await (rascunhoVazio(r) ? apagarDoDeposito(usuarioId, desafio.id) : gravarNoDeposito({
+      usuarioId, desafioId: desafio.id, id: r.id, cargaKg: r.cargaKg, repeticoes: r.repeticoes, desafio: retratoDoDesafio(desafio), guardadoEm: Date.now(),
+      video: video && { id: video.id, tipo: video.tipo, tamanho: video.tamanho, duracaoSegundos: video.duracaoSegundos, arquivo: video.arquivo },
+    }));
+  }).catch(() => undefined);
 }
 
 /** Traz do aparelho para a memória (sem passar por cima do que já está nela) e devolve os campeonatos que têm rascunho. */
-export async function carregarRascunhos(usuarioId: string): Promise<Desafio[]> {
+export function carregarRascunhos(usuarioId: string): Promise<Desafio[]> {
   encerrados.delete(usuarioId);
-  await fila;
-  const guardados = await lerDoDeposito(usuarioId).catch(() => []);
-  for (const { desafioId, id, cargaKg, repeticoes, video } of guardados) {
-    const chave = chaveDaTentativa(usuarioId, desafioId);
-    if (rascunhos.has(chave)) continue;
-    rascunhos.set(chave, { id, cargaKg, repeticoes, video: video?.arquivo ? { ...video, uri: URL.createObjectURL(video.arquivo) } : null });
-  }
-  return guardados.map((g) => g.desafio);
+  return naFila(async () => {
+    const guardados = await lerDoDeposito(usuarioId).catch(() => []);
+    // "Sair" pedido com a leitura no ar: nada volta.
+    if (encerrados.has(usuarioId)) return [];
+    for (const { desafioId, id, cargaKg, repeticoes, video } of guardados) {
+      const chave = chaveDaTentativa(usuarioId, desafioId);
+      if (rascunhos.has(chave)) continue;
+      rascunhos.set(chave, { id, cargaKg, repeticoes, video: video?.arquivo ? { ...video, uri: URL.createObjectURL(video.arquivo) } : null });
+    }
+    return guardados.map((g) => g.desafio);
+  });
 }
 
 export const temRascunho = (chave: string): boolean => {
@@ -65,20 +75,41 @@ export function soltarVideo(video: MidiaEscolhida | null): void {
   if (video.uri.startsWith(Paths.cache.uri)) apagarMidiaLocal(video.uri);
 }
 
-export function esquecerRascunho(usuarioId: string, desafioId: string): Promise<void> {
-  const chave = chaveDaTentativa(usuarioId, desafioId);
+function tirarDaMemoria(chave: string): void {
   soltarVideo(rascunhos.get(chave)?.video ?? null);
   rascunhos.delete(chave);
-  return naFila(() => apagarDoDeposito(usuarioId, desafioId));
 }
 
-/** "Sair", sessão recusada e conta excluída: tudo do usuário, na memória e no aparelho. */
-export function apagarRascunhosDeTentativa(usuarioId: string): Promise<void> {
-  encerrados.add(usuarioId);
-  for (const [chave, r] of rascunhos) {
-    if (!chave.startsWith(`${usuarioId}|`)) continue;
-    soltarVideo(r.video);
-    rascunhos.delete(chave);
-  }
-  return naFila(() => apagarDoDeposito(usuarioId));
+/** Rejeita quando não apaga do aparelho, e aí o rascunho continua na tela. */
+export function esquecerRascunho(usuarioId: string, desafioId: string): Promise<void> {
+  return naFila(async () => {
+    await apagarDoDeposito(usuarioId, desafioId);
+    tirarDaMemoria(chaveDaTentativa(usuarioId, desafioId));
+  });
 }
+
+/** A lista do servidor chegou: o rascunho de campeonato que saiu dela não fica no aparelho. */
+export async function conciliarRascunhos(usuarioId: string, naLista: readonly string[]): Promise<void> {
+  const prefixo = chaveDaTentativa(usuarioId, '');
+  const vivos = new Set(naLista.map((id) => chaveDaTentativa(usuarioId, id)));
+  for (const chave of [...rascunhos.keys()]) {
+    if (chave.startsWith(prefixo) && !vivos.has(chave)) await esquecerRascunho(usuarioId, chave.slice(prefixo.length));
+  }
+}
+
+/** Toda saída da conta: tudo do usuário, no aparelho e na memória. Rejeita quando não apaga. */
+export async function apagarRascunhosDeTentativa(usuarioId: string): Promise<void> {
+  encerrados.add(usuarioId);
+  try {
+    await naFila(async () => {
+      await apagarDoDeposito(usuarioId);
+      for (const chave of [...rascunhos.keys()]) if (chave.startsWith(chaveDaTentativa(usuarioId, ''))) tirarDaMemoria(chave);
+    });
+  } catch (erro) {
+    encerrados.delete(usuarioId);
+    throw erro;
+  }
+}
+
+/** "Sair e apagar" que falhou: a pessoa continua na conta e o que preencher volta a ser guardado. */
+export const reabilitarRascunhos = (usuarioId: string): void => void encerrados.delete(usuarioId);

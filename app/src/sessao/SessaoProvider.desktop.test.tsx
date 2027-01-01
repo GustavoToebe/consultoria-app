@@ -6,6 +6,8 @@ import { apagarDadosDaSessaoLocal } from '../dominio/encerrarSessaoLocal';
 import { apagarTodasAsMidiasLocais } from '../offline/arquivoDeMidia';
 import { varrerFilasRetidas } from '../offline/filasRetidas';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
+import { apagarRascunhosDeTentativa } from '../offline/rascunhosDeTentativa';
+import { CHAVE_PERFIL } from './chavePerfil';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
 const CHAVE_COMPUTADOR_COMPARTILHADO = 'overtraining:desktop:computador_compartilhado';
@@ -119,6 +121,7 @@ jest.mock('../offline/filasRetidas', () => ({
 }));
 jest.mock('../offline/arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn(async () => undefined) }));
 jest.mock('../offline/limparDadosDoAluno', () => ({ limparDadosDoAluno: jest.fn(async () => undefined), apagarArquivosDoAluno: jest.fn(async () => undefined) }));
+jest.mock('../offline/rascunhosDeTentativa', () => ({ apagarRascunhosDeTentativa: jest.fn(async () => undefined), reabilitarRascunhos: jest.fn() }));
 jest.mock('../offline/arquivosTemporarios', () => ({ apagarArquivosTemporarios: jest.fn() }));
 jest.mock('../pdf/logoEmMemoria', () => ({ limparLogosEmMemoria: jest.fn() }));
 jest.mock('./armazenamentoSeguro', () => ({ lerRefresh: jest.fn(async () => null) }));
@@ -318,6 +321,19 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
     await recusarNoMeioDoUso();
 
     expect([...apagarDados.mock.calls[0]![0].limpezas]).toEqual([outra]);
+    expect(limparAluno).not.toHaveBeenCalled();
+    expect(mockApagarBanco).not.toHaveBeenCalled();
+    // O rascunho do campeonato sai em toda saída da conta.
+    expect(apagarRascunhosDeTentativa).toHaveBeenCalledWith('treinador-1');
+  });
+
+  it('abrir o app com a sessão do aluno já recusada: o rascunho do campeonato sai, o banco fica', async () => {
+    await AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify({ usuario: { id: 'aluno-7', papel: 'ALUNO' } }));
+    mockRenovarSessao.mockResolvedValue(null as never);
+
+    await montar();
+
+    expect(apagarRascunhosDeTentativa).toHaveBeenCalledWith('aluno-7');
     expect(limparAluno).not.toHaveBeenCalled();
     expect(mockApagarBanco).not.toHaveBeenCalled();
   });

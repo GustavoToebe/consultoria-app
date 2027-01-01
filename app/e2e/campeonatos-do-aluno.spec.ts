@@ -301,6 +301,51 @@ for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1366, 'CLARO'],
   });
 }
 
+test('o guardado só aparece com o servidor fora; "Descartar" que falha avisa; campeonato fora da lista leva o rascunho', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const lista = { status: 200, itens: [{ ...SUPINO, participando: true }] as Desafio[] };
+  await montar(page, [], {
+    'GET /aluno/comunidade/desafios': (_p, route) => {
+      if (lista.status === 200) return json(route, lista.itens);
+      const erro = erroApi(lista.status, 'Falha fictícia.', 'FALHA_FICTICIA');
+      return json(route, erro.corpo, erro.status);
+    },
+  });
+  const envio = page.getByRole('dialog', { name: /Enviar marca/ });
+  await abrir(page);
+  await page.getByRole('button', { name: 'Enviar marca' }).click();
+  await envio.getByLabel(/^Carga/).fill('70');
+  await envio.getByLabel('Repetições').fill('2');
+  await expect.poll(() => guardadosNoAparelho(page)).toBe(1);
+
+  // Recusa (acesso, contrato): o guardado não aparece no lugar da lista, e continua no aparelho.
+  lista.status = 403;
+  await abrir(page);
+  await expect(page.getByText('Falha fictícia.')).toBeVisible();
+  await expect(page.getByText('Supino de dezembro')).toHaveCount(0);
+  expect(await guardadosNoAparelho(page)).toBe(1);
+
+  lista.status = 500;
+  await abrir(page);
+  await expect(page.getByText('Supino de dezembro')).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar marca' }).click();
+  await expect(envio.getByLabel(/^Carga/)).toHaveValue('70');
+  await page.evaluate(() => { IDBObjectStore.prototype.delete = () => { throw new DOMException('preso'); }; });
+  await envio.getByRole('button', { name: 'Descartar o que foi preenchido' }).click();
+  const pergunta = page.getByRole('alertdialog', { name: 'Descartar o que foi preenchido?' });
+  await pergunta.getByRole('button', { name: 'Descartar', exact: true }).click();
+  await expect(pergunta.getByText('Não foi possível apagar deste aparelho. Tente de novo.')).toBeVisible();
+  await expect(envio).toHaveCount(1);
+  expect(await guardadosNoAparelho(page)).toBe(1);
+
+  // Recarregar desfaz a troca do IndexedDB; a lista chega sem o campeonato.
+  lista.status = 200;
+  lista.itens = [];
+  await abrir(page);
+  await expect(page.getByText(/^Nenhum campeonato por enquanto/)).toBeVisible();
+  await expect.poll(() => guardadosNoAparelho(page)).toBe(0);
+});
+
 test('o prazo acabou no meio do envio: a API diz por quê e a lista se atualiza', async ({ page }) => {
   const { e } = await montar(page, [{ ...SUPINO, participando: true }], {
     'PUT /aluno/comunidade/desafios/{id}/tentativas/{t}': (_p, route) => {
@@ -315,6 +360,7 @@ test('o prazo acabou no meio do envio: a API diz por quê e a lista se atualiza'
   await envio.getByLabel(/^Carga/).fill('70');
   await envio.getByLabel('Repetições').fill('1');
   await escolherVideo(page, 'Escolher vídeo', 12);
+  await expect(envio.getByText('Vídeo de 0:12')).toBeVisible();
   await envio.getByRole('button', { name: 'Enviar marca' }).click();
   await expect(envio.getByText('Os envios deste campeonato estão fechados.')).toBeVisible();
   await expect(envio.getByRole('button', { name: 'Enviar marca' })).toBeDisabled();

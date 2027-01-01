@@ -34,7 +34,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/aluno/comunidade",
     "video": null,
     "capitulos": [],
-    "resumo": "O que você preencheu para enviar, com o vídeo, fica guardado no aparelho mesmo se o app fechar, até enviar, descartar ou sair da conta.",
+    "resumo": "O que você preencheu para enviar, com o vídeo, fica guardado no aparelho mesmo se o app fechar, até enviar, descartar ou sair da conta, por no máximo 30 dias.",
     "corpo": "- **Onde fica:** em Comunidade, na aba Campeonatos, toque em Enviar marca.\n- **Sem internet:** preencha à vontade; o envio acontece quando a conexão voltar, no seu toque.\n- **Mudou de ideia:** toque em **Descartar**.",
     "prs": [
       666

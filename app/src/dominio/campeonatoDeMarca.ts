@@ -130,5 +130,21 @@ export const rascunhoVazio = (r: { cargaKg: number | null; repeticoes: number | 
 /** O rascunho guardado já chegou à equipe (a resposta se perdeu): a tentativa de mesmo id saiu de `ENVIANDO`. */
 export const rascunhoJaEnviado = (id: string, d: Desafio): boolean => !!d.minhasTentativas?.some((t) => t.id === id && t.situacao !== 'ENVIANDO');
 
-/** O que se guarda do campeonato junto do rascunho, para ele aparecer ao reabrir sem internet: sem nada dos colegas. */
-export const retratoDoDesafio = (d: Desafio): Desafio => ({ ...d, placar: [], paraConferir: [], revisao: null });
+/**
+ * O que se guarda do campeonato junto do rascunho, para ele aparecer ao reabrir sem internet: só o que o cartão e a folha
+ * leem, sem nada dos colegas nem texto da equipe (motivo, observação, revisão). Campo novo da API só vai ao aparelho se entrar aqui.
+ */
+export const retratoDoDesafio = (d: Desafio): Desafio => ({
+  id: d.id, tipo: d.tipo, titulo: d.titulo, descricao: d.descricao, premio: d.premio, empate: d.empate, inicio: d.inicio, fim: d.fim,
+  sincronizaAte: d.sincronizaAte, situacao: d.situacao, podId: null, podNome: d.podNome, participantes: d.participantes, participando: d.participando,
+  premioEntregueEm: d.premioEntregueEm, podeParticipar: d.podeParticipar, mostrarVideo: d.mostrarVideo,
+  marca: d.marca && {
+    exercicioId: d.marca.exercicioId, exercicioNome: d.marca.exercicioNome, criterio: d.marca.criterio, cargaDefinidaKg: d.marca.cargaDefinidaKg,
+    tentativasMaximas: d.marca.tentativasMaximas, placarEscondido: d.marca.placarEscondido, separaPorSexo: d.marca.separaPorSexo,
+  },
+  minhasTentativas: d.minhasTentativas?.map((t) => ({
+    id: t.id, situacao: t.situacao, cargaKg: t.cargaKg, repeticoes: t.repeticoes, cargaValidadaKg: t.cargaValidadaKg,
+    repeticoesValidadas: t.repeticoesValidadas, enviadaEm: t.enviadaEm, temVideo: t.temVideo, motivo: null, observacao: null, decididaEm: null,
+  })),
+  placar: [], paraConferir: [], revisao: null,
+});

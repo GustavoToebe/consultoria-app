@@ -2,13 +2,14 @@ import { WifiOff } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ErroApi } from '../api/cliente';
 import { apagarTentativa, linkDaTentativa, listarDesafiosDoAluno, mostrarVideoDoDesafio, participarDoDesafio, sairDoDesafio } from '../api/comunidade';
 import type { Desafio, MarcaDoDesafio } from '../api/comunidadeTipos';
 import { CartaoDoDesafio } from '../comunidade/CartaoDoDesafio';
 import { motivoSemEnvio, rascunhoJaEnviado, TEXTO_SO_MAIORES } from '../dominio/campeonatoDeMarca';
 import { AVISO_AO_PARTICIPAR, podeParticipar, podeSair } from '../dominio/desafios';
 import { useAluno } from '../offline/AlunoProvider';
-import { carregarRascunhos, chaveDaTentativa, esquecerRascunho, lerRascunho, temRascunho, type RascunhoDaTentativa } from '../offline/rascunhosDeTentativa';
+import { carregarRascunhos, chaveDaTentativa, conciliarRascunhos, esquecerRascunho, lerRascunho, temRascunho, type RascunhoDaTentativa } from '../offline/rascunhosDeTentativa';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { VideoDoTreino } from '../treinador/treinoConcluido/VideoDoTreino';
@@ -67,10 +68,12 @@ export function DesafiosDoAluno() {
   }, [usuarioId]);
   // A confirmação chegou e o app fechou antes da resposta: a tentativa já está na lista, e o rascunho sai.
   useEffect(() => {
-    if (!guardados) return;
-    for (const d of lista.dados ?? []) {
-      if (!enviandoAgora(chaveDaTentativa(usuarioId, d.id)) && rascunhoJaEnviado(lerRascunho(chaveDaTentativa(usuarioId, d.id)).id, d)) void esquecerRascunho(usuarioId, d.id);
+    if (!guardados || !lista.dados) return;
+    for (const d of lista.dados) {
+      if (!enviandoAgora(chaveDaTentativa(usuarioId, d.id)) && rascunhoJaEnviado(lerRascunho(chaveDaTentativa(usuarioId, d.id)).id, d)) void esquecerRascunho(usuarioId, d.id).catch(() => undefined);
     }
+    // Campeonato que saiu da lista leva o rascunho junto. A falha da lista não traz `dados`: nada é apagado.
+    void conciliarRascunhos(usuarioId, lista.dados.map((d) => d.id)).catch(() => undefined);
   }, [lista.dados, guardados, usuarioId]);
 
   // O que está aberto quando um envio termina (o `aberto` daquela hora já é outro).
@@ -125,7 +128,9 @@ export function DesafiosDoAluno() {
   };
 
   const doAparelho = (guardados ?? []).filter((d) => temRascunho(chaveDaTentativa(usuarioId, d.id)));
-  const daTela = lista.dados ?? (doAparelho.length && (!online || lista.erro) ? doAparelho : null);
+  // Como a dieta: o guardado só sem conexão ou com o servidor fora; 4xx (acesso, contrato) nunca o usa.
+  const foraDoAr = lista.erro instanceof ErroApi && (lista.erro.semConexao || lista.erro.status >= 500);
+  const daTela = lista.dados ?? (doAparelho.length && (!online || foraDoAr) ? doAparelho : null);
   if (!daTela) {
     if (!online) return <Vazio Icone={WifiOff} texto="Sem conexão. Os campeonatos aparecem quando o aparelho voltar a ter internet." />;
     if (lista.erro) return <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} />;
@@ -172,7 +177,7 @@ export function DesafiosDoAluno() {
             <CartaoDoDesafio key={d.id} desafio={d} acoes={acoesDe(d)} semPlacar={!lista.dados}
               aoVerVideo={(l) => { if (l.videoTentativaId) abrir({ tipo: 'video', desafioId: d.id, tentativaId: l.videoTentativaId, de: l.voce ? 'Você' : l.nome }); }}>
               {comMarca(d) && d.participando ? (
-                <MinhasTentativas desafio={d} marca={d.marca} aoMostrarVideo={(visivel) => void mudarVideo(d, visivel)}
+                <MinhasTentativas desafio={d} marca={d.marca} doAparelho={!lista.dados} aoMostrarVideo={(visivel) => void mudarVideo(d, visivel)}
                   aoVer={(t) => abrir({ tipo: 'video', desafioId: d.id, tentativaId: t.id, de: 'Você' })}
                   aoApagar={(t) => abrir({ tipo: 'apagar', desafioId: d.id, tentativaId: t.id })} />
               ) : null}
@@ -190,7 +195,7 @@ export function DesafiosDoAluno() {
         aoConfirmar={() => void executar(() => participarDoDesafio(aberto?.desafioId ?? ''), 'Você está no campeonato.')}>{falhaDoPainel}</PainelConfirmacao>
       <PainelConfirmacao visivel={aberto?.tipo === 'sair'} titulo="Sair do campeonato?" mensagem={MENSAGEM_DE_SAIR[alvo?.tipo ?? 'CONSTANCIA']}
         rotuloConfirmar="Sair do campeonato" perigo carregando={ocupado} aoCancelar={fechar}
-        aoConfirmar={() => void executar(async () => { await sairDoDesafio(aberto?.desafioId ?? ''); await esquecerRascunho(usuarioId, aberto?.desafioId ?? ''); }, 'Você saiu do campeonato.')}>{falhaDoPainel}</PainelConfirmacao>
+        aoConfirmar={() => void executar(async () => { await sairDoDesafio(aberto?.desafioId ?? ''); await esquecerRascunho(usuarioId, aberto?.desafioId ?? '').catch(() => undefined); }, 'Você saiu do campeonato.')}>{falhaDoPainel}</PainelConfirmacao>
       <PainelConfirmacao visivel={aberto?.tipo === 'apagar'} titulo="Apagar esta tentativa?" mensagem="A marca e o vídeo são apagados, e a tentativa volta a ficar livre. Não dá para desfazer."
         rotuloConfirmar="Apagar tentativa" perigo carregando={ocupado} aoCancelar={fechar}
         aoConfirmar={() => { if (aberto?.tipo === 'apagar') void executar(() => apagarTentativa(aberto.desafioId, aberto.tentativaId), 'Tentativa apagada.'); }}>{falhaDoPainel}</PainelConfirmacao>

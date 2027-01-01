@@ -47,6 +47,7 @@ export function FolhaDeEnvio({ desafio, marca, usuarioId, online, enviando, erro
   const unidade = useUnidadeDeCarga();
   const [form, setForm] = useState(() => lerRascunho(chaveDaTentativa(usuarioId, desafio.id)));
   const [descartando, setDescartando] = useState(false);
+  const [falhaAoDescartar, setFalhaAoDescartar] = useState<string | null>(null);
   const [erros, setErros] = useState<ErrosDaTentativa>({});
   const [escolhendo, setEscolhendo] = useState(false);
   // O mais recente: o vídeo que chega depois de um `await` não desfaz o que foi digitado enquanto isso.
@@ -97,6 +98,15 @@ export function FolhaDeEnvio({ desafio, marca, usuarioId, online, enviando, erro
     setErros(achados);
     if (Object.keys(achados).length) focarPrimeiroComErro(achados, [['cargaKg', refCarga], ['repeticoes', refRepeticoes], ['video', refVideo]]);
     else aoEnviar(form);
+  };
+
+  // Só fecha depois de apagado: falhando, o painel continua aberto dizendo.
+  const descartar = () => {
+    setFalhaAoDescartar(null);
+    esquecerRascunho(usuarioId, desafio.id).then(
+      () => { setDescartando(false); aoFechar(); },
+      () => setFalhaAoDescartar('Não foi possível apagar deste aparelho. Tente de novo.'),
+    );
   };
 
   const motivo = motivoSemEnvio(desafio) ?? (online ? null : 'Sem conexão com a internet.');
@@ -163,8 +173,9 @@ export function FolhaDeEnvio({ desafio, marca, usuarioId, online, enviando, erro
       {/* Dentro da folha: no iPhone um segundo Modal só abre por cima se nascer do primeiro. */}
       {seletor.folhaDeCorte}
       <PainelConfirmacao visivel={descartando} titulo="Descartar o que foi preenchido?" mensagem="A carga, as repetições e o vídeo escolhido saem deste aparelho. O vídeo da sua galeria continua lá."
-        rotuloConfirmar="Descartar" perigo aoCancelar={() => setDescartando(false)}
-        aoConfirmar={() => { setDescartando(false); void esquecerRascunho(usuarioId, desafio.id); aoFechar(); }} />
+        rotuloConfirmar="Descartar" perigo aoCancelar={() => { setDescartando(false); setFalhaAoDescartar(null); }} aoConfirmar={descartar}>
+        {falhaAoDescartar ? <MensagemDeErro erro={falhaAoDescartar} /> : null}
+      </PainelConfirmacao>
     </Folha>
   );
 }

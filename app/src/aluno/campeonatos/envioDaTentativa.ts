@@ -35,7 +35,8 @@ async function enviar(usuarioId: string, desafioId: string, { id, cargaKg, repet
     if (codigoApi(erro) !== 'TENTATIVA_JA_ENVIADA') throw erro;
   }
   if (video.arquivo) apagarMidiaLocal(video.uri);
-  await esquecerRascunho(usuarioId, desafioId);
+  // Já chegou: falha ao apagar do aparelho não é falha do envio (a lista seguinte tenta de novo).
+  await esquecerRascunho(usuarioId, desafioId).catch(() => undefined);
 }
 
 /** Falha do envio em palavras: a da API ou do arquivo como veio; queda de conexão ou do armazenamento diz que nada se perdeu. */

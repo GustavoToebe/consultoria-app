@@ -42,6 +42,7 @@ import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../trein
 import { recebePushDaEquipe } from '../treinador/push/regraDoPushDoTreinador';
 import { apagarTodasAsMidiasLocais, conciliarMidiasLocais } from '../offline/arquivoDeMidia';
 import { apagarArquivosDoAluno, limparDadosDoAluno } from '../offline/limparDadosDoAluno';
+import { apagarRascunhosDeTentativa, reabilitarRascunhos } from '../offline/rascunhosDeTentativa';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { useHojeEmBrasilia } from '../aluno/useDiaDeHoje';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
@@ -557,6 +558,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           },
           limpezas: guardar ? [...limpezas.current].filter((limpeza) => !limpezasDoAluno.current.has(limpeza)) : limpezas.current,
         });
+        // As limpezas do aluno não rodam ao guardar o banco, mas o rascunho do campeonato sai em toda saída da conta.
+        if (guardar && papel === 'ALUNO' && usuarioId) await apagarRascunhosDeTentativa(usuarioId).catch(() => undefined);
         // Computador compartilhado: foto e vídeo do treino não sobram no disco, qualquer que seja o motivo.
         if (compartilhado && papel === 'ALUNO' && usuarioId) await apagarTodasAsMidiasLocais(usuarioId).catch(() => undefined);
         if (alunoSemProvedor && usuarioId && !guardar) await limparDadosDoAluno(usuarioId, retirado || efetivo === 'excluida' ? 'excluida' : 'recusada').catch(() => undefined);
@@ -638,6 +641,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
           const guardar = ehDesktop() && !retirado && !compartilhado;
           if (compartilhado && dono?.papel === 'ALUNO') await apagarTodasAsMidiasLocais(dono.id).catch(() => undefined);
+          if (dono?.papel === 'ALUNO' && guardar) await apagarRascunhosDeTentativa(dono.id).catch(() => undefined);
           if (dono?.papel === 'ALUNO' && !guardar) await limparDadosDoAluno(dono.id, retirado ? 'excluida' : 'recusada').catch(() => undefined);
           else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
           if (ehDesktop() && salvo) cacheImagensDesktop.limparTudo();
@@ -1022,12 +1026,17 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // "Sair e apagar deste aparelho": apaga com a sessão ainda aberta. Falhou, lança, e a pessoa não sai achando que apagou.
         const apagar = opcoes?.apagar === true && alvo.papel === 'ALUNO' && !!alvo.usuarioId;
         if (apagar) {
-          await apagarArquivosDoAluno(alvo.usuarioId!);
           try {
-            for (const limpar of [...limpezasDoAluno.current]) await limpar(alvo.usuarioId!, 'excluida');
+            await apagarArquivosDoAluno(alvo.usuarioId!);
+            try {
+              for (const limpar of [...limpezasDoAluno.current]) await limpar(alvo.usuarioId!, 'excluida');
+            } catch (erro) {
+              // A pessoa continua na conta: sem isto a próxima foto ficaria só na memória e sumiria calada.
+              await conciliarMidiasLocais(alvo.usuarioId!, async () => []).catch(() => undefined);
+              throw erro;
+            }
           } catch (erro) {
-            // A pessoa continua na conta: sem isto a próxima foto ficaria só na memória e sumiria calada.
-            await conciliarMidiasLocais(alvo.usuarioId!, async () => []).catch(() => undefined);
+            reabilitarRascunhos(alvo.usuarioId!);
             throw erro;
           }
         }

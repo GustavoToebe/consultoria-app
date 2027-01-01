@@ -1,7 +1,7 @@
 import type { Desafio } from '../api/comunidadeTipos';
 import { apagarDoDeposito, gravarNoDeposito, lerDoDeposito } from './depositoDeRascunhos';
 import {
-  apagarRascunhosDeTentativa, carregarRascunhos, chaveDaTentativa, esquecerRascunho, guardarRascunho, lerRascunho, temRascunho,
+  apagarRascunhosDeTentativa, carregarRascunhos, chaveDaTentativa, conciliarRascunhos, esquecerRascunho, guardarRascunho, lerRascunho, temRascunho,
 } from './rascunhosDeTentativa';
 
 jest.mock('expo-file-system', () => ({ Paths: { cache: { uri: 'file:///cache/' } } }));
@@ -52,4 +52,54 @@ test('depois do Sair, um formulário ainda aberto não regrava', async () => {
   await assentar();
   expect(gravarNoDeposito).not.toHaveBeenCalled();
   expect(temRascunho(chaveDaTentativa('u3', 'c1'))).toBe(false);
+});
+
+test('só a última mudança pendente vai ao disco, com a hora; no Sair as pendentes são descartadas', async () => {
+  for (const cargaKg of [1, 2, 3]) guardarRascunho('u4', DESAFIO, { ...PREENCHIDO, cargaKg });
+  await assentar();
+  expect(gravarNoDeposito).toHaveBeenCalledTimes(1);
+  expect(gravarNoDeposito).toHaveBeenCalledWith(expect.objectContaining({ cargaKg: 3, guardadoEm: expect.any(Number) }));
+  jest.mocked(gravarNoDeposito).mockClear();
+  guardarRascunho('u4', DESAFIO, { ...PREENCHIDO, cargaKg: 4 });
+  await apagarRascunhosDeTentativa('u4');
+  expect(gravarNoDeposito).not.toHaveBeenCalled();
+});
+
+test('não apagou: rejeita, o rascunho fica na tela e volta a ser gravado', async () => {
+  const daU5 = chaveDaTentativa('u5', 'c1');
+  guardarRascunho('u5', DESAFIO, PREENCHIDO);
+  for (const apagar of [() => apagarRascunhosDeTentativa('u5'), () => esquecerRascunho('u5', 'c1')]) {
+    jest.mocked(apagarDoDeposito).mockRejectedValueOnce(new Error('preso'));
+    await expect(apagar()).rejects.toThrow('preso');
+    expect(temRascunho(daU5)).toBe(true);
+  }
+  jest.mocked(gravarNoDeposito).mockClear();
+  guardarRascunho('u5', DESAFIO, { ...PREENCHIDO, cargaKg: 90 });
+  await assentar();
+  expect(gravarNoDeposito).toHaveBeenCalledTimes(1);
+});
+
+test('leitura em andamento não traz de volta o que saiu no Sair ou foi esquecido', async () => {
+  const guardado = (usuarioId: string) => ({ usuarioId, desafioId: 'c1', id: 't9', cargaKg: 55, repeticoes: 1, video: null, desafio: DESAFIO, guardadoEm: Date.now() });
+  for (const [usuarioId, apagar] of [['u6', () => apagarRascunhosDeTentativa('u6')], ['u7', () => esquecerRascunho('u7', 'c1')]] as const) {
+    let soltar!: () => void;
+    jest.mocked(lerDoDeposito).mockReturnValueOnce(new Promise((ok) => { soltar = () => ok([guardado(usuarioId)]); }));
+    const leitura = carregarRascunhos(usuarioId);
+    const saida = apagar();
+    await Promise.resolve();
+    soltar();
+    await Promise.all([leitura, saida]);
+    expect(temRascunho(chaveDaTentativa(usuarioId, 'c1'))).toBe(false);
+  }
+});
+
+test('campeonato que saiu da lista leva o rascunho; o dos outros campeonatos e usuários fica', async () => {
+  guardarRascunho('u8', DESAFIO, PREENCHIDO);
+  guardarRascunho('u8', { ...DESAFIO, id: 'c2' }, PREENCHIDO);
+  guardarRascunho('u9', DESAFIO, PREENCHIDO);
+  await conciliarRascunhos('u8', ['c2']);
+  expect(temRascunho(chaveDaTentativa('u8', 'c1'))).toBe(false);
+  expect(temRascunho(chaveDaTentativa('u8', 'c2'))).toBe(true);
+  expect(temRascunho(chaveDaTentativa('u9', 'c1'))).toBe(true);
+  expect(apagarDoDeposito).toHaveBeenLastCalledWith('u8', 'c1');
 });
