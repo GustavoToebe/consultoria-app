@@ -8,7 +8,7 @@ publico: treinador
 area: Alunos
 para: [ALUNO_ALTERAR, REGISTRO_REAGIR]
 status: publicado
-prs: []
+prs: [675]
 resumo: "Ao cadastrar um aluno, envie o acesso, use um pacote e contrate o plano na mesma folha. Nas Automações, envie todos os avisos depois de conferir a lista."
 link: /treinador/alunos
 ---

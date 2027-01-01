@@ -8,7 +8,7 @@ publico: treinador
 area: Alunos
 para: [FINANCEIRO_ALTERAR, CONTRATO_ALTERAR]
 status: publicado
-prs: []
+prs: [675]
 resumo: "Crie uma cobrança pela ficha com o aluno já escolhido e gere contratos direto na tela Contratos."
 link: /treinador/alunos
 ---

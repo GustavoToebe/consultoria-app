@@ -8,6 +8,6 @@ publico: aluno
 area: Geral
 para: []
 status: publicado
-prs: []
+prs: [675]
 resumo: "Tocar em Pagamento em aberto ou em Pausa do acesso, no Início, abre a Conta já em Meu plano, com a cobrança à vista."
 ---

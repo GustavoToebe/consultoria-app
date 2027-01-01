@@ -164,7 +164,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Ao cadastrar um aluno, envie o acesso, use um pacote e contrate o plano na mesma folha. Nas Automações, envie todos os avisos depois de conferir a lista.",
     "corpo": "- **Novo aluno:** depois de salvar, uma folha reúne enviar acesso, usar pacote (entra como rascunho) e contratar plano. Tudo é opcional.\n- **Automações, Para revisar:** Enviar todos no app mostra cada mensagem antes, para você desmarcar quem não deve receber.",
-    "prs": []
+    "prs": [
+      675
+    ]
   },
   {
     "id": "nov-2027-01-marcar-todas",
@@ -203,7 +205,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Crie uma cobrança pela ficha com o aluno já escolhido e gere contratos direto na tela Contratos.",
     "corpo": "- **Ficha, no Plano contratado:** Nova cobrança abre com o aluno já escolhido.\n- **Contratos:** Gerar contrato começa pela escolha do aluno e abre a geração na ficha dele.",
-    "prs": []
+    "prs": [
+      675
+    ]
   },
   {
     "id": "nov-2027-01-pagamento-abre-no-meu-plano",
@@ -220,7 +224,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Tocar em Pagamento em aberto ou em Pausa do acesso, no Início, abre a Conta já em Meu plano, com a cobrança à vista.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      675
+    ]
   },
   {
     "id": "nov-2027-01-profissao-de-quem-respondeu",
