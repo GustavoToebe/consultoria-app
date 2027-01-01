@@ -38,7 +38,7 @@ for (const largura of [390, 1280]) {
         const anel = p.getByRole('button', { name: /^Créditos/ }).locator('[role="progressbar"]');
         await expect(anel).toHaveAttribute('aria-valuenow', '72');
         await p.getByRole('button', { name: 'Créditos: 180' }).click();
-        await expect(page.getByTestId('detalhe-dos-creditos').getByText('72% disponível. 180 de 250 · Renova em 01/01/2027')).toBeVisible();
+        await expect(page.getByTestId('detalhe-dos-creditos').getByText('72% disponível. Restam 180 de 250 créditos. Renovam em 01/01')).toBeVisible();
         await capturar(page, `creditos-${largura}-${tema}`);
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('detalhe-dos-creditos')).toHaveCount(0);
@@ -204,7 +204,7 @@ for (const largura of [390, 1280]) {
     });
 
     for (const tema of ['CLARO', 'ESCURO'] as const) {
-      test(`Configurações: jeito de responder (${tema.toLowerCase()})`, async ({ page }) => {
+      test(`Configurações: força e jeito de responder (${tema.toLowerCase()})`, async ({ page }) => {
         const permissoes = [...PERMISSOES, 'MARCA_ALTERAR'];
         const api = await abrir(page, {
           largura, tema, permissoes, caminho: APARENCIA,
@@ -212,7 +212,7 @@ for (const largura of [390, 1280]) {
             'PUT /agente/configuracao': (p, r) => json(r, { ...OVER, ...(p.corpo as object), versao: 1 }),
           },
         });
-        await expect(page.getByRole('heading', { level: 1, name: 'Aparência do Over' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: 'Força e jeito do Over' })).toBeVisible();
         await expect(page.getByRole('radio', { name: 'Direto' })).toBeChecked();
         await capturar(page, `config-vazia-${largura}-${tema}`, true);
 
@@ -220,17 +220,14 @@ for (const largura of [390, 1280]) {
         await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCount(0);
         await expect(page.getByText(/Até 30 caracteres/)).toHaveCount(0);
         // O símbolo é sempre o do Overtraining: não há aparência para escolher nem imagem para enviar.
-        await expect(page.getByTestId('previa-do-agente').getByTestId('simbolo-do-over')).toBeAttached();
         await expect(page.getByText('Aparência', { exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /imagem/i })).toHaveCount(0);
-        const previa = page.getByTestId('previa-do-agente');
-        await expect(previa.getByText('Exemplo', { exact: true })).toBeVisible();
-        const exemplos = new Set<string>();
-        for (const jeito of ['Direto', 'Detalhista', 'Parceiro']) {
-          await page.getByRole('radio', { name: jeito }).click();
-          exemplos.add(await previa.innerText());
-        }
-        expect(exemplos.size).toBe(3);
+        // As setas andam e escolhem dentro do grupo.
+        await page.getByRole('radio', { name: 'Direto' }).focus();
+        await page.keyboard.press('ArrowDown');
+        await expect(page.getByRole('radio', { name: 'Detalhista' })).toBeChecked();
+        await page.keyboard.press('ArrowDown');
+        await expect(page.getByRole('radio', { name: 'Parceiro' })).toBeFocused();
         await capturar(page, `config-editando-${largura}-${tema}`, true);
         await page.getByRole('button', { name: 'Salvar assistente' }).click();
         await expect(page.getByText('Assistente salvo.')).toBeVisible();
@@ -274,7 +271,7 @@ test('na conversa sem aluno, um toque continua na conversa do aluno citado com o
   let primeira = true;
   const api = await abrir(page, { largura: 390, caminho: CONFIGURACAO, rotas: {
     'POST /agente/conversas/{id}/mensagens': (_p, route) => {
-      const sugestao = primeira ? { alunoSugerido: { id: ALUNO_ID, nome: 'Aluna Fictícia' } } : null;
+      const sugestao = primeira ? { alunosSugeridos: [{ id: ALUNO_ID, nome: 'Aluna Fictícia', planoAtivo: null, ultimoRegistro: null, telefone: null }] } : null;
       primeira = false;
       return json(route, { ...RESPOSTA, proposta: null, resposta: 'Posso continuar na conversa dela.', ...sugestao });
     },

@@ -239,9 +239,9 @@ for (const largura of [390, 1280]) {
       let resta = 1000;
       await abrir(page, { largura, tema, caminho: FICHA, rotas: { 'GET /agente/creditos': (_p, route) => json(route, { ...SALDO, franquiaMensal: 1000, usadosNoCiclo: 1000 - resta, disponivelMensal: resta, saldoAvulso: 0, disponivelTotal: resta, percentualDisponivel: Math.round(resta / 10) }) } });
       for (const [valor, numero, tom, detalhe] of [
-        [1000, '1.000', 'sucesso', '100% disponível. 1.000 de 1.000'], [989, '989', 'sucesso', '98% disponível. 989 de 1.000'], [500, '500', 'sucesso', '50% disponível. 500 de 1.000'],
-        [499, '499', 'atencao', '49% disponível. 499 de 1.000'], [200, '200', 'atencao', '20% disponível. 200 de 1.000'],
-        [199, '199', 'perigo', '19% disponível. 199 de 1.000'], [1, '1', 'perigo', 'Menos de 1% disponível. 1 de 1.000'], [0, '0', 'perigo', 'Sem créditos. 0 de 1.000'],
+        [1000, '1.000', 'sucesso', '100% disponível. Restam 1.000 de 1.000'], [989, '989', 'sucesso', '98% disponível. Restam 989 de 1.000'], [500, '500', 'sucesso', '50% disponível. Restam 500 de 1.000'],
+        [499, '499', 'atencao', '49% disponível. Restam 499 de 1.000'], [200, '200', 'atencao', '20% disponível. Restam 200 de 1.000'],
+        [199, '199', 'perigo', '19% disponível. Restam 199 de 1.000'], [1, '1', 'perigo', 'Menos de 1% disponível. Restam 1 de 1.000'], [0, '0', 'perigo', 'Sem créditos. Restam 0 de 1.000'],
       ] as const) {
         resta = valor;
         await botao(page).click();
@@ -263,7 +263,7 @@ for (const largura of [390, 1280]) {
         await creditos.click();
         const balao = page.getByTestId('detalhe-dos-creditos');
         await expect(balao.getByRole('heading', { name: 'Créditos' })).toBeVisible();
-        await expect(balao).toContainText(`${detalhe} · Renova em 01/01/2027`);
+        await expect(balao).toContainText(`${detalhe} créditos. Renovam em 01/01`);
         await expect(balao.getByRole('progressbar', { name: 'Créditos' }).locator('> *')).toHaveCSS('background-color', rgb(cores[tom]));
         await capturar(page, `creditos-${valor}-${largura}-${tema}`);
         if (valor === 1000) await campo(page).click();

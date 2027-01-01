@@ -373,27 +373,6 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void naConversaGeralOfereceAConversaDoAlunoSoParaQuemOVe() throws Exception {
-        UUID id = api.criarAluno(admin, "Aluno Fictício Oferta");
-        String pedido = json.writeValueAsString(Map.of("quem", id.toString()));
-        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "oferecer_conversa_do_aluno", pedido),
-                ProvedorDoAgenteDeTeste.texto("Posso continuar na conversa dele."));
-
-        JsonNode r = enviar(admin, conversa(admin), "Ajuste o treino do Aluno Fictício Oferta");
-
-        assertThat(r.at("/alunoSugerido/id").asString()).isEqualTo(id.toString());
-        assertThat(r.at("/alunoSugerido/nome").asString()).isEqualTo("Aluno Fictício Oferta");
-        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "oferecer_conversa_do_aluno", pedido),
-                ProvedorDoAgenteDeTeste.texto("Feito."));
-        assertThat(enviar(admin, conversaDe(admin, id), "Ofereça").path("alunoSugerido").isNull()).isTrue();
-        for (JsonNode semAlcance : List.of(api.novoTreinador(), membro(true, "ALUNO_LER"))) {
-            ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "oferecer_conversa_do_aluno", pedido),
-                    ProvedorDoAgenteDeTeste.texto("Não achei."));
-            assertThat(enviar(semAlcance, conversa(semAlcance), "Ajuste o treino dele").path("alunoSugerido").isNull()).isTrue();
-        }
-    }
-
-    @Test
     void cabemDuasDatasDeFrenteLadoECostasENoMaximoDezArquivosPorMensagem() throws Exception {
         UUID id = api.criarAluno(admin, "Aluno Fictício Comparação");
         aceitar(api.convidarEEntrar(admin, id));

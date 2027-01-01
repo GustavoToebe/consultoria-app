@@ -10,6 +10,7 @@ import { aparenciaDoNumero } from './destaqueDoNumero';
 import { FUNCOES_DE_DESTAQUE } from '../dominio/destaque';
 import { coresDoInterruptor } from './interruptor';
 import { coresDoMarcar } from './marcar';
+import { coresDoCartaoNeutro } from './selecao';
 import { CORES_DO_PERFIL } from '../dominio/perfilDaComunidade';
 import { CORES_DO_BALAO } from './editor/coresDoBalao';
 import { CAMADA_DA_FOTO, MARCA_NEUTRA, CODIGOS_DA_COR_DE_ACAO, PALETAS, contraste, coresDaAcao, coresDeDestaque, coresDoBotaoDeAcao, coresDoBotaoPrincipal, corDoTomDoPerfil, marcaParaTexto, tingido, tingidoDaPilula, type Cores, type VarianteDoTema } from '../tema/tokens';
@@ -83,6 +84,19 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     // Pressionado ou hover: `superficie3`.
     expect(contraste(cores.texto, cores.superficie3)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(cores.textoSuave, cores.superficie3)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('EscolhaEmCartoes neutra: texto e gasto ≥ 4,5:1 nos dois estados; contorno do escolhido, círculo e ✓ ≥ 3:1', () => {
+    for (const escolhido of [true, false]) {
+      const { fundo, borda } = coresDoCartaoNeutro(cores, escolhido);
+      // Sem escolha, o mouse em cima leva o fundo a `sobre`.
+      for (const f of [fundo, cores.sobre]) {
+        for (const cor of [cores.texto, cores.textoSuave]) expect(contraste(cor, f)).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(escolhido ? cores.texto : cores.bordaCampo, f)).toBeGreaterThanOrEqual(3);
+      }
+      if (escolhido) for (const s of [fundo, cores.superficie]) expect(contraste(borda, s)).toBeGreaterThanOrEqual(3);
+    }
+    expect(contraste(cores.superficie, cores.texto)).toBeGreaterThanOrEqual(3);
   });
 
   it('Escolha e SeletorDeNota sem resposta: o contorno `bordaCampo` ≥ 3:1 contra o cartão e contra o próprio fundo (`superficie2`, que quase some no escuro)', () => {
