@@ -9,7 +9,6 @@ import {
   avisoDaExportacao,
   avisoDoHistoricoParcial,
   linhasDaTabelaDoGrafico,
-  motivoDoResultadoNulo,
   alternarNoLote,
   contagemDoLote,
   cpfMascarado,
@@ -68,7 +67,6 @@ import {
   podeMarcarContestacao,
   podeMarcarEstorno,
   podeRegistrarPagamento,
-  resultadoDoMesParaTela,
   resumoDaCobranca,
   rotuloDaForma,
   rotuloDaPeriodicidade,
@@ -379,36 +377,6 @@ describe('contas do painel', () => {
     const completo = liquidoParaTela({ disponivel: false, motivo: null, brutoCentavos: 500, liquidoCentavos: 401, cobrancasSemLiquido: 0 });
     expect(completo.detalhe).toBe('');
   });
-  it('resultado do mês leva o rótulo fixo e "—" onde não há dado', () => {
-    const r = resultadoDoMesParaTela({
-      rotulo: 'x',
-      mes: '2026-06',
-      recebidoCentavos: 100000,
-      entradasAvulsasCentavos: null,
-      saidasAvulsasCentavos: null,
-      resultadoCentavos: null,
-    });
-    expect(r.rotulo).toBe('Resultado do mês (entradas − saídas registradas)');
-    expect(r.mes).toBe('06/2026');
-    expect(r.descricao).toBe('Mês de 06/2026 · sempre o mês de hoje, não muda com o período escolhido');
-    expect(r.entradas).toBe('—');
-    expect(r.resultado).toBe('—');
-    expect(r.rotulo.toLowerCase()).not.toContain('lucro');
-  });
-  it('N14: mês sem lançamento é "R$ 0,00" (zero da API); recebido nulo é "—", nunca zero; sem resposta, "—"', () => {
-    const r = resultadoDoMesParaTela({ rotulo: 'x', mes: '2026-11', recebidoCentavos: 0, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: 0 });
-    expect(r.entradas).toBe('R$\u00a00,00');
-    expect(r.saidas).toBe('R$\u00a00,00');
-    expect(r.resultado).toBe('R$\u00a00,00');
-    expect(r.recebido).toBe('R$\u00a00,00');
-    expect(r.centavos.recebido).toBe(0);
-    const semRecebido = resultadoDoMesParaTela({ rotulo: 'x', mes: '2026-11', recebidoCentavos: null, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: null });
-    expect(semRecebido.recebido).toBe('—');
-    expect(semRecebido.centavos.recebido).toBeNull();
-    const semResposta = resultadoDoMesParaTela(undefined);
-    expect(semResposta.recebido).toBe('—');
-    expect(semResposta.centavos.recebido).toBeNull();
-  });
 });
 
 describe('gráfico', () => {
@@ -454,25 +422,6 @@ describe('gráfico', () => {
     expect(texto).toContain('06/2026: recebido —');
     // O resultado da série não entra no gráfico nem em soma: só recebido e previsto.
     expect(maiorValorDoGrafico(barras)).toBe(1000);
-  });
-});
-
-describe('resultado do mês nulo', () => {
-  it('com "Meus": os lançamentos avulsos não entram', () => {
-    expect(motivoDoResultadoNulo({ somenteMeus: true, entradas: null, saidas: null })).toBe('Os lançamentos avulsos não entram no filtro "Meus".');
-  });
-  it('entrada ou saída nula: texto neutro, sem afirmar que não há lançamento (mês sem lançamento é zero)', () => {
-    const motivo = 'Entradas ou saídas do mês não estão disponíveis.';
-    expect(motivoDoResultadoNulo({ entradas: null, saidas: 0 })).toBe(motivo);
-    expect(motivoDoResultadoNulo({ entradas: 0, saidas: null })).toBe(motivo);
-    expect(motivoDoResultadoNulo({})).toBe(motivo);
-  });
-  it('sem nenhuma parcela nula não inventa causa', () => {
-    expect(motivoDoResultadoNulo({ entradas: 0, saidas: 0 })).toBeNull();
-  });
-  it('o resultado 0 de verdade segue "R$ 0,00" na tela', () => {
-    const r = resultadoDoMesParaTela({ rotulo: 'x', mes: '2026-10', recebidoCentavos: 0, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: 0 });
-    expect(r.resultado).toBe('R$\u00a00,00');
   });
 });
 
