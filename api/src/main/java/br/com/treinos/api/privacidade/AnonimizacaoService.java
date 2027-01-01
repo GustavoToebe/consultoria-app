@@ -75,6 +75,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
     private final br.com.treinos.api.aparelhos.AparelhoService aparelhos;
+    private final br.com.treinos.api.academia.AcademiaService academia;
     private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
     private final br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin;
     private final br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao;
@@ -82,6 +83,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.leitura.Leituras leituras;
     private final br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato;
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
+    private final br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -105,13 +107,16 @@ public class AnonimizacaoService {
                                br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
                                br.com.treinos.api.placas.PlacasDoExercicioService placas,
                                br.com.treinos.api.aparelhos.AparelhoService aparelhos,
+                               br.com.treinos.api.academia.AcademiaService academia,
                                br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin,
                                br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                                br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao,
                                br.com.treinos.api.exames.ExameService exames,
                                br.com.treinos.api.leitura.Leituras leituras,
                                br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
-                               br.com.treinos.api.agenda.ReservaDoAluno reservas) {
+                               br.com.treinos.api.agenda.ReservaDoAluno reservas,
+                               br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria) {
+        this.paginaDaConsultoria = paginaDaConsultoria;
         this.reservas = reservas;
         this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
@@ -121,6 +126,7 @@ public class AnonimizacaoService {
         this.codigosDeLogin = codigosDeLogin;
         this.placas = placas;
         this.aparelhos = aparelhos;
+        this.academia = academia;
         this.midiasDasSessoes = midiasDasSessoes;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
@@ -165,7 +171,7 @@ public class AnonimizacaoService {
                     List.of(new ApiError.FieldError("nomeConfirmado", "Digite o nome do aluno exatamente como está no cadastro.")));
         }
         // O telefone do usuário acabou de ser apagado (Usuario.anonimizar): não há o que mostrar.
-        return AlunoDetalhe.de(apagar(aluno), null, null, null, null, null);
+        return AlunoDetalhe.de(apagar(aluno), null, null, null, null, null, null);
     }
 
     /**
@@ -234,6 +240,8 @@ public class AnonimizacaoService {
         leituras.apagarDoAluno(consultoriaId, alunoId);
         fotoPerfil.removerDoAluno(alunoId);
         ciclo.apagarNaAnonimizacao(alunoId);
+        // Página da consultoria (V618/V620): avaliação e antes e depois saem.
+        paginaDaConsultoria.apagarDoAluno(alunoId);
         // Agenda presencial: o aluno sai de todos os compromissos (o de aluno único é apagado) e os avisos dele também.
         agenda.apagarDoAluno(consultoriaId, alunoId);
         // Avisos de "plano liberado" (V106): sem texto nem dado pessoal, mas saem com o resto do rastro do aluno.
@@ -263,6 +271,8 @@ public class AnonimizacaoService {
         placas.apagarDoAluno(consultoriaId, alunoId);
         // Aparelhos (V270): o apelido é texto do aluno; a cópia nas séries é apagada com os textos livres abaixo.
         aparelhos.apagarDoAluno(consultoriaId, alunoId);
+        // Academia do aluno (V609): cadastro de quem não usa mais o app.
+        academia.apagarDoAluno(consultoriaId, alunoId);
         // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
         satisfacao.apagarDoAluno(alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);

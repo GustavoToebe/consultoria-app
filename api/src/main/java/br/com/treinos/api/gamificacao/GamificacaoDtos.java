@@ -2,6 +2,7 @@ package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.comunidade.RegrasDoPerfil.ImpedimentoDoRanking;
 import br.com.treinos.api.gamificacao.regras.Emblema;
+import br.com.treinos.api.gamificacao.regras.EstiloDoElo;
 import br.com.treinos.api.gamificacao.regras.Patente;
 import br.com.treinos.api.gamificacao.regras.Raridade;
 import br.com.treinos.api.gamificacao.regras.Temporada;
@@ -84,11 +85,16 @@ public final class GamificacaoDtos {
     /**
      * Com a gamificação desligada na consultoria, {@code ativa} é falso e o app não mostra cartão, tela nem aviso.
      * {@code avisoDoRanking}: o aluno está no ranking e ainda não viu o aviso.
+     * {@code estiloDoElo}: o que desenhar; {@code estilosDoElo}: os que o aluno pode escolher.
      */
     public record Resumo(boolean ativa, boolean rankingAtivo, long xp, PatenteDto patente, PatenteDto seguinte,
                          SequenciaDto sequencia, boolean participaDoRanking, boolean podeParticipar, boolean avisarEmblemas,
                          Modo modo, TemporadaDto temporada, MolduraDaTemporada molduraDaTemporada,
-                         ImpedimentoDoRanking impedimentoDoRanking, boolean avisoDoRanking) {
+                         ImpedimentoDoRanking impedimentoDoRanking, boolean avisoDoRanking, EstiloDoElo estiloDoElo,
+                         List<EstiloDoElo> estilosDoElo) {
+    }
+
+    public record UsarEstiloDoElo(@NotNull EstiloDoElo estilo) {
     }
 
     /** Secreto não ganho vem sem nome, sem critério e sem progresso. */
@@ -126,18 +132,22 @@ public final class GamificacaoDtos {
     }
 
     /** {@code autorId} é o id de usuário (o do perfil do colega); {@code patente}, o elo atual, mesmo em mês passado. */
-    public record Posicao(int posicao, String nome, long xp, boolean ehVoce, UUID autorId, Rank patente) {
+    public record Posicao(int posicao, String nome, long xp, boolean ehVoce, UUID autorId, Rank patente,
+                          EstiloDoElo estiloDoElo) {
     }
 
     public enum Periodo { TEMPORADA, MES }
 
-    /** A lista só vai para quem participa. {@code voce} nulo = sem XP no período. {@code mes} nulo no da temporada. */
+    /**
+     * A lista só vai para quem participa. {@code voce} nulo = sem XP no período. {@code mes} nulo no da temporada.
+     * {@code preTemporada}: o período {@code TEMPORADA} é o da Pré-temporada (soma tudo até aqui).
+     */
     public record Ranking(String mes, boolean ativo, boolean participa, boolean podeParticipar, List<Posicao> primeiros, Posicao voce,
-                          Periodo periodo, ImpedimentoDoRanking impedimentoDoRanking) {
+                          Periodo periodo, ImpedimentoDoRanking impedimentoDoRanking, boolean preTemporada) {
     }
 
     /** O XP e a posição no perfil, no período em vigor; {@code posicao} nula sem XP nele. */
-    public record RankingNoPerfil(Periodo periodo, long xp, Integer posicao) {
+    public record RankingNoPerfil(Periodo periodo, long xp, Integer posicao, boolean preTemporada) {
     }
 
     public record Participacao(@NotNull Boolean participa) {
@@ -149,7 +159,9 @@ public final class GamificacaoDtos {
     public record DoAluno(Resumo resumo, List<EmblemaDto> emblemas, Historico temporadas) {
     }
 
-    public record Configuracao(@NotNull Boolean gamificacaoAtiva, @NotNull Boolean rankingAtivo) {
+    /** {@code estilosDoElo}: os liberados (o Lapidado sempre); ausente no pedido, ficam como estão. */
+    public record Configuracao(@NotNull Boolean gamificacaoAtiva, @NotNull Boolean rankingAtivo,
+                               List<@NotNull EstiloDoElo> estilosDoElo) {
     }
 
     /**
@@ -190,6 +202,6 @@ public final class GamificacaoDtos {
     /** Exportação LGPD. */
     public record Exportacao(long xp, SequenciaDto sequencia, boolean participaDoRanking, boolean saiuDoRanking, boolean avisarEmblemas,
                              List<Lancamento> extrato, boolean molduraDeTemporada, List<TemporadaDoHistorico> temporadas,
-                             Instant rankingAvisadoEm) {
+                             Instant rankingAvisadoEm, EstiloDoElo estiloDoElo) {
     }
 }

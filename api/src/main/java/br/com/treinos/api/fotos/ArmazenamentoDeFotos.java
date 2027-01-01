@@ -20,9 +20,9 @@ public interface ArmazenamentoDeFotos {
 
     void gravar(String chave, byte[] jpeg);
 
-    /** Para o que não é JPEG (materiais dos Posts: PNG, MP4). */
+    /** O que não é sempre JPEG (comprovante do financeiro): o tipo acompanha o objeto, para o link abrir certo. */
     default void gravar(String chave, byte[] bytes, String contentType) {
-        throw new UnsupportedOperationException();
+        gravar(chave, bytes);
     }
 
     /** GET pré-assinado que o navegador salva com {@code nome} (só letras, números, ponto e hífen) em vez de abrir. */

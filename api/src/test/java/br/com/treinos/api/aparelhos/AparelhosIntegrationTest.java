@@ -117,6 +117,47 @@ class AparelhosIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from aparelho_do_aluno where aluno_id = ?", Integer.class, alunoId)).isZero();
     }
 
+    @Test
+    void pesosDaMaquinaSaoGuardadosOAppAnteriorNaoOsApagaESaemNaExportacao() throws Exception {
+        List<Map<String, Object>> placas = List.of(Map.of("kg", 4.5, "escrito", 10), Map.of("kg", 11, "escrito", 25));
+        Map<String, Object> comPesos = new LinkedHashMap<>(edicao("a1", 0, "Remada baixa", 4));
+        comPesos.put("pesos", Map.of("unidade", "lb", "placas", placas));
+        assertThat(enviar(aluno, comPesos).get("aparelho").get("pesos").get("placas").size()).isEqualTo(2);
+        // Reenvio do mesmo (com 4.50 no lugar de 4.5) não sobe a versão.
+        assertThat(enviar(aluno, comPesos).get("aparelho").get("versao").asInt()).isEqualTo(1);
+        // O app anterior não conhece o campo: edita o cadastro sem ele, e os pesos ficam.
+        JsonNode doAntigo = enviar(aluno, edicao("a1", 1, "Remada", 5));
+        assertThat(doAntigo.get("situacao").asString()).isEqualTo("ACEITO");
+        assertThat(doAntigo.get("aparelho").get("pesos").get("placas").get(1).get("kg").asDouble()).isEqualTo(11.0);
+        // Sobre uma versão antiga e sem mudar mais nada, também não vira conflito.
+        assertThat(enviar(aluno, edicao("a1", 1, "Remada", 5)).get("situacao").asString()).isEqualTo("ACEITO");
+
+        for (Object invalidos : List.of(
+                Map.of("unidade", "st", "placas", placas),
+                Map.of("unidade", "kg", "placas", List.of()),
+                Map.of("unidade", "kg", "placas", List.of(Map.of("kg", 10, "escrito", 10), Map.of("kg", 10, "escrito", 20))),
+                Map.of("unidade", "kg", "placas", List.of(Map.of("kg", 1001, "escrito", 1001))),
+                Map.of("unidade", "kg", "placas", List.of(Map.of("kg", 5.005, "escrito", 5))))) {
+            Map<String, Object> ruim = new LinkedHashMap<>(edicao("a1", 2, "Remada", 5));
+            ruim.put("pesos", invalidos);
+            assertThat(enviar(aluno, ruim).get("situacao").asString()).isEqualTo("RECUSADO");
+        }
+        assertThat(api.get("/alunos/" + alunoId + "/exportacao", treinador, 200).get("aparelhos").toString()).contains("\"escrito\":25");
+    }
+
+    @Test
+    void maquinaQueNaoDivideOPesoFicaGuardadaEOAppAnteriorNaoAApaga() throws Exception {
+        Map<String, Object> marcada = new LinkedHashMap<>(edicao("a1", 0, "Remada baixa", 4));
+        marcada.put("semDivisao", true);
+        assertThat(enviar(aluno, marcada).get("aparelho").get("semDivisao").asBoolean()).isTrue();
+        assertThat(enviar(aluno, edicao("a1", 1, "Remada", 5)).get("aparelho").get("semDivisao").asBoolean()).isTrue();
+        assertThat(api.get("/aluno/aparelhos", aluno, 200).get(0).get("semDivisao").asBoolean()).isTrue();
+        // Voltar atrás vai como falso, não como ausente.
+        Map<String, Object> desfeita = new LinkedHashMap<>(edicao("a1", 2, "Remada", 5));
+        desfeita.put("semDivisao", false);
+        assertThat(enviar(aluno, desfeita).get("aparelho").get("semDivisao").asBoolean()).isFalse();
+    }
+
     private static Map<String, Object> edicao(String id, int versaoBase, String apelido, int banco) {
         return Map.of("id", id, "versaoBase", versaoBase, "apelido", apelido,
                 "ajustes", List.of(Map.of("nome", "Banco", "posicao", banco, "limite", 8)), "perfis", List.of(), "arquivado", false);

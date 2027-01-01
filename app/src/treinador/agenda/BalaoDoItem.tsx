@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { posicaoDoResumo, type RetanguloNaJanela } from '../../dominio/agendaCalendario';
+import { linkParaAbrir } from '../../dominio/links';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -13,6 +14,7 @@ import { PortalDaFolha } from '../../ui/portalDaFolha';
 import { Texto } from '../../ui/Texto';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { AbrirNoGoogle } from '../googleAgenda/PecasDoGoogle';
 import { AcoesDoRetorno, AlunosDoItem, BotaoDaAtualizacao, BotaoDaFicha, BotaoDeEntrar, CabecalhoDoItem, ConfirmacaoDoItem, LinhasDoItem, MensagemDoItem } from './PecasDoItem';
 import { PresencaRapida } from './PresencaDoItem';
 import type { ItemAberto } from './useItemAberto';
@@ -46,8 +48,10 @@ export function BalaoDoItem({ aberto, ancora, aoFechar, aoEditar, aoAbrirDetalhe
   const { item, remover, excluir } = aberto;
   const salvando = aberto.enviando !== null;
   // O nome do diálogo: "Resumo do compromisso", "Resumo do evento", "Aniversário", "Retorno de interessado" ou o nome da agenda extra.
-  const titulo = item.origem === 'ANIVERSARIO' || item.origem === 'EXTRA' || item.origem === 'RETORNO_INTERESSADO' ? nomeDoTipo(item) : `Resumo ${item.origem === 'ATUALIZACAO' ? 'da' : 'do'} ${nomeDoTipo(item).toLowerCase()}`;
+  const titulo = item.origem === 'ANIVERSARIO' || item.origem === 'EXTRA' || item.origem === 'RETORNO_INTERESSADO' || item.origem === 'GOOGLE' ? nomeDoTipo(item) : `Resumo ${item.origem === 'ATUALIZACAO' ? 'da' : 'do'} ${nomeDoTipo(item).toLowerCase()}`;
   const link = aberto.compromisso && !aberto.compromisso.cancelado ? aberto.compromisso.linkChamada : null;
+  // Só o endereço que passa na mesma conferência de quem abre (https); sem ele, sem botão.
+  const noGoogle = linkParaAbrir(aberto.google?.link);
   const icones = <>
     {aoEditar ? <IconeBotao Icone={Pencil} rotulo="Editar" aoTocar={aoEditar} /> : null}
     {aoAbrirDetalhes ? <IconeBotao Icone={SquareArrowOutUpRight} rotulo="Abrir detalhes" aoTocar={aoAbrirDetalhes} /> : null}
@@ -67,8 +71,9 @@ export function BalaoDoItem({ aberto, ancora, aoFechar, aoEditar, aoAbrirDetalhe
     <AlunosDoItem aberto={aberto} />
     <PresencaRapida aberto={aberto} aoAbrirDetalhes={aoAbrirDetalhes} />
     {atualizacao && atualizacao.fase !== 'ENVIADA' && atualizacao.fase !== 'REVISADA' ? <Texto variante="pequeno">A data é o prazo do aluno. Para adiar, ele usa “Vou atrasar” no app dele.</Texto> : null}
-    {!alunoDaFicha && !aberto.retorno && !aoDuplicar && !excluir && !link ? null : <LinhaDeAcoes>
+    {!alunoDaFicha && !aberto.retorno && !aoDuplicar && !excluir && !link && !noGoogle ? null : <LinhaDeAcoes>
       {link ? <BotaoDeEntrar link={link} /> : null}
+      {noGoogle ? <AbrirNoGoogle rotulo="Abrir no Google" endereco={noGoogle} /> : null}
       {atualizacao ? <BotaoDaAtualizacao atualizacao={atualizacao} meus={meus} aoSair={sair} /> : null}
       {aberto.retorno ? <AcoesDoRetorno aberto={aberto} retorno={aberto.retorno} aoSair={sair} /> : null}
       {alunoDaFicha ? <BotaoDaFicha alunoId={alunoDaFicha} /> : null}
@@ -93,10 +98,10 @@ export function BalaoDoItem({ aberto, ancora, aoFechar, aoEditar, aoAbrirDetalhe
  * O cartão do PC: `Modal` transparente (a trava de foco e o Esc são dele), o fundo inteiro fecha no clique e o cartão fica
  * ao lado do bloco (`posicaoDoResumo`), na superfície elevada com o contorno do contêiner, sem sombra. O foco entra no
  * cartão (o leitor de tela lê o nome do diálogo e segue pelo conteúdo). `topo` fica parado enquanto o conteúdo rola. Quem usa:
- * o balão do item, a lista do dia (`ItensDoDia`) e a criação rápida.
+ * o balão do item, a lista do dia (`ItensDoDia`) e a janela "Criar" ao lado do horário (`EditorDaAgenda`).
  */
-export function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc = aoFechar, topo, rodape, testID = 'balao-do-item', children }: {
-  ancora: RetanguloNaJanela; titulo: string; aoFechar: () => void; aoEsc?: () => void; topo?: ReactNode; rodape?: ReactNode; testID?: string; children: ReactNode;
+export function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc = aoFechar, topo, rodape, largura: pedida = LARGURA_DO_BALAO, testID = 'balao-do-item', children }: {
+  ancora: RetanguloNaJanela; titulo: string; aoFechar: () => void; aoEsc?: () => void; topo?: ReactNode; rodape?: ReactNode; largura?: number; testID?: string; children: ReactNode;
 }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
@@ -106,7 +111,7 @@ export function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc = aoFechar, top
   const portal = useId();
   // No react-native-web o `ref` de uma View é o elemento do DOM (o cartão ancorado só existe na web).
   const [elemento, setElemento] = useState<HTMLElement | null>(null);
-  const largura = Math.min(LARGURA_DO_BALAO, width - 2 * FOLGA);
+  const largura = Math.min(pedida, width - 2 * FOLGA);
   const lugar = posicaoDoResumo(ancora, { largura, altura }, { largura: width, altura: height }, FOLGA);
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;

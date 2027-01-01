@@ -7,18 +7,40 @@ import { COR } from './medidas';
 export type Festa = 'natal' | 'ano-novo';
 export type ModoDaAbertura = 'ESCURO' | 'CLARO';
 
-/**
- * Períodos `[de, até)` em Brasília, decididos pelo Gustavo (23/12/2026): Natal até 27/12, Ano Novo de 28/12 a 04/01 e o
- * normal de volta no dia 05/01. Só desta virada: as telas dizem "2027".
- */
-export const PERIODOS_DAS_FESTAS: readonly { festa: Festa; de: string; ate: string }[] = [
-  { festa: 'natal', de: '2026-12-01T00:00:00-03:00', ate: '2026-12-28T00:00:00-03:00' },
-  { festa: 'ano-novo', de: '2026-12-28T00:00:00-03:00', ate: '2027-01-05T00:00:00-03:00' },
-];
+/** O relógio de Brasília (sem horário de verão desde 2019), lido pelos campos UTC. */
+const emBrasilia = (agora: number) => new Date(agora - 3 * 3_600_000);
 
-/** A festa do instante (ms), pelo dia de Brasília e não pelo fuso do aparelho; `null` = telas de sempre. */
-export const festaDoInstante = (agora: number): Festa | null =>
-  PERIODOS_DAS_FESTAS.find((p) => agora >= Date.parse(p.de) && agora < Date.parse(p.ate))?.festa ?? null;
+/**
+ * A festa do instante (ms), pelo dia de Brasília e não pelo fuso do aparelho; `null` = telas de sempre. Vale todo ano
+ * (01/01/2027): Natal de 01/12 a 27/12, Ano Novo de 28/12 a 04/01. O `public/abertura-tema.js` repete a regra.
+ */
+export function festaDoInstante(agora: number): Festa | null {
+  const d = emBrasilia(agora);
+  if (d.getUTCMonth() === 11) return d.getUTCDate() <= 27 ? 'natal' : 'ano-novo';
+  return d.getUTCMonth() === 0 && d.getUTCDate() <= 4 ? 'ano-novo' : null;
+}
+
+/** O ano que a virada comemora: em dezembro, o seguinte. */
+export const anoDaVirada = (agora: number): number => {
+  const d = emBrasilia(agora);
+  return d.getUTCFullYear() + (d.getUTCMonth() === 11 ? 1 : 0);
+};
+
+/**
+ * Ícone da aba (web) com o gorro ou o chapéu. `festa` nula (sem login, ou fora da festa) devolve os ícones de sempre. Os
+ * normais ficam guardados com outro `rel`, senão o navegador prefere o .ico.
+ */
+export function trocarIconeDaAba(doc: Document, festa: Festa | null): void {
+  doc.querySelector('link[data-da-festa]')?.remove();
+  doc.querySelectorAll('link[rel="icon"], link[rel="icon-guardado"]').forEach((l) => l.setAttribute('rel', festa ? 'icon-guardado' : 'icon'));
+  if (!festa) return;
+  const link = doc.createElement('link');
+  link.setAttribute('rel', 'icon');
+  link.setAttribute('type', 'image/svg+xml');
+  link.setAttribute('href', `/favicon-${festa}.svg`);
+  link.setAttribute('data-da-festa', '');
+  doc.head.appendChild(link);
+}
 
 /**
  * O modo que o app usou por último neste aparelho (`TemaProvider`), para a abertura não destoar da tela que vem depois.
@@ -94,18 +116,18 @@ export const ANO_NOVO = {
 } as const;
 
 /** O que muda de texto em cada festa ("Carregando…" e "Sem conexão." continuam). */
-export const TEXTOS_DA_FESTA: Record<Festa, { saudacao: string; demora: string; frases: readonly [string, string, string, string] }> = {
+export const textosDaFesta = (ano: number): Record<Festa, { saudacao: string; demora: string; frases: readonly [string, string, string, string] }> => ({
   natal: {
     saudacao: 'Feliz Natal!',
     demora: 'O trenó atrasou um pouco.',
     frases: ['Aquecendo o peru…', 'Carregando o trenó…', 'Contando os presentes…', 'Quase lá, ho ho ho…'],
   },
   'ano-novo': {
-    saudacao: 'Feliz 2027!',
+    saudacao: `Feliz ${ano}!`,
     demora: 'A virada está demorando.',
-    frases: ['Fechando 2026…', 'Ajustando as metas…', 'Aquecendo para 2027…', 'Quase lá…'],
+    frases: [`Fechando ${ano - 1}…`, 'Ajustando as metas…', `Aquecendo para ${ano}…`, 'Quase lá…'],
   },
-};
+});
 
 /** Gorro e chapéu, em unidades do símbolo de 56×48 (as barras da abertura são 2,25×); ficam acima da barra de cima. */
 export const CHAPEU = {

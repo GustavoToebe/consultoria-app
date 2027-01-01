@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 /**
- * SQL do "Em alta" (V563): {@code em_alta_do_dia} e {@code em_alta_da_equipe}, tabelas globais sem {@code @TenantId} e sem dado de
+ * SQL do "Em alta" (V623): {@code em_alta_do_dia} e {@code em_alta_da_equipe}, tabelas globais sem {@code @TenantId} e sem dado de
  * ninguém. Liberada no {@code ArquiteturaTest}.
  */
 @Component

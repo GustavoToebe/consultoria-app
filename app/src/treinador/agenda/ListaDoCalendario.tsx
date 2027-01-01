@@ -17,6 +17,7 @@ import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { Texto } from '../../ui/Texto';
+import { IconeDoGoogle } from '../googleAgenda/PecasDoGoogle';
 import { type AoAbrirItem, IconeDoTipo, MarcaDoTipo, nomeDoTipo, rotuloDoItem, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone, seloDoItem, useCorDaAgenda } from './itemDaAgenda';
 
 interface Props {
@@ -73,7 +74,7 @@ export function CartaoDoDia({ dia, hoje, nomesDasAgendas, aoAbrir, escolhido = n
   const conta = (origem: ItemDoCalendario['origem']) => dia.itens.filter((i) => i.origem === origem).length;
   return (
     <Cartao style={estilos.noMeio}
-      cabecalho={<CabecalhoDeGrupo titulo={tituloDoDia(dia.data, hoje)} resumo={resumoDoDia(conta('COMPROMISSO'), conta('ATUALIZACAO'), conta('EVENTO'), conta('RETORNO_INTERESSADO'))} />}>
+      cabecalho={<CabecalhoDeGrupo titulo={tituloDoDia(dia.data, hoje)} resumo={resumoDoDia(conta('COMPROMISSO'), conta('ATUALIZACAO'), conta('EVENTO'), conta('RETORNO_INTERESSADO'), conta('GOOGLE'))} />}>
       <ListaDeLinhas>
         {dia.itens.map((item) => <Linha key={`${item.chave}@${dia.data}`} item={item} dia={dia.data} hoje={hoje}
           nomesDasAgendas={nomesDasAgendas} aoAbrir={aoAbrir} escolhido={item.chave === escolhido} />)}
@@ -105,12 +106,16 @@ function Linha({ item, dia, hoje, nomesDasAgendas, aoAbrir, escolhido }: {
 }) {
   const f = item.fonte;
   const corDe = useCorDaAgenda();
+  const { cores } = useTema();
   // No PC o balão se ancora na linha inteira (abre embaixo dela), tocando no texto ou no "Abrir".
   const caixa = useRef<View>(null);
   const abrir = () => aoAbrir(item, caixa.current as unknown as HTMLElement | null);
   const naCaixa = (linha: ReactElement) => <View ref={caixa} collapsable={false}>{linha}</View>;
   // O estado muda o tom da marca, sempre junto do selo escrito (nunca só na cor).
-  const marcador = <MarcaDoTipo cor={item.cor} estado={estadoDoItem(item)}><IconeDoTipo item={item} cor={corDe(item.cor)} /></MarcaDoTipo>;
+  const marcador = <View style={estilos.marcador}>
+    <MarcaDoTipo cor={item.cor} estado={estadoDoItem(item)}><IconeDoTipo item={item} cor={corDe(item.cor)} /></MarcaDoTipo>
+    {item.google ? <IconeDoGoogle size={14} color={cores.textoSuave} /> : null}
+  </View>;
   if (f.origem === 'ATUALIZACAO') {
     const selo = seloDaAtualizacaoNaAgenda(f.atualizacao, hoje);
     // O dia já está no título do cartão: o selo só entra quando diz algo a mais (adiada, atrasada).
@@ -141,6 +146,11 @@ function Linha({ item, dia, hoje, nomesDasAgendas, aoAbrir, escolhido }: {
       aoTocarTextos={abrir}
       acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={abrir} />} />);
   }
+  if (f.origem === 'GOOGLE') {
+    return naCaixa(<LinhaDaLista titulo={`${horarioDoItemDoCalendario(item)} · ${item.titulo}`} metadados={`Do Google, só leitura · ${f.evento.agenda}`} inicio={marcador} marcado={escolhido}
+      aoTocarTextos={abrir}
+      acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={abrir} />} />);
+  }
   const o = f.ocorrencia;
   const partes = ['Evento', o.local, nomesDasAgendas.get(o.agendaId)].filter((p): p is string => !!p);
   return naCaixa(<LinhaDaLista titulo={`${horarioDoItemDoCalendario(item)} · ${item.titulo}`} metadados={partes.join(' · ')} inicio={marcador} marcado={escolhido}
@@ -149,6 +159,7 @@ function Linha({ item, dia, hoje, nomesDasAgendas, aoAbrir, escolhido }: {
 }
 
 const estilos = StyleSheet.create({
+  marcador: { alignItems: 'center', gap: espaco(0.5) },
   // A lista não tem `gap`: o cartão leva o respiro dele e o dia vazio fica compacto, colado na divisória do vizinho.
   noMeio: { marginVertical: espaco(1.5) },
   // Dia sem nada: uma linha só, com a divisória embaixo, no lugar do cartão (o cartão fica para o dia com compromisso).

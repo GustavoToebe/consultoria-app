@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { saldoDoAgente, salvarIdentidadeDoAgente } from '../../api/rotas';
 import type { IdentidadeDoAgente } from '../../api/tipos';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { creditosParaTela, EXEMPLO_DO_JEITO, FORCAS_DO_OVER, NOME_DO_AGENTE, rotuloDaForca, TONS_DO_AGENTE } from '../../dominio/agente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -28,6 +28,7 @@ const FORCA = `Força do ${NOME_DO_AGENTE}`;
 
 /** Como o Over responde à equipe, com uma resposta de exemplo que muda junto. O nome e o símbolo são os mesmos para todos. */
 export function FormularioDaIdentidade({ dados, podeAlterar }: { dados: IdentidadeDoAgente; podeAlterar: boolean }) {
+  const hoje = useHojeEmBrasilia();
   const { cores } = useTema();
   const { avisar } = useAviso();
   const [escolhido, setEscolhido] = useState<IdentidadeDoAgente['tom'] | null>(null);
@@ -38,7 +39,7 @@ export function FormularioDaIdentidade({ dados, podeAlterar }: { dados: Identida
   const forca = forcaEscolhida ?? dados.forca;
   const { pode } = useSessao();
   const saldo = useCarregar(pode('AGENTE_USAR') ? 'agente-creditos' : null, () => saldoDoAgente());
-  const creditos = saldo.dados ? <Texto variante="suave">{`Créditos: ${creditosParaTela(saldo.dados, hojeEmBrasilia()).detalhe}`}</Texto> : null;
+  const creditos = saldo.dados ? <Texto variante="suave">{`Créditos: ${creditosParaTela(saldo.dados, hoje).detalhe}`}</Texto> : null;
   const alterado = tom !== dados.tom || forca !== dados.forca;
   const desfazer = () => { setEscolhido(null); setForcaEscolhida(null); setErro(null); };
 

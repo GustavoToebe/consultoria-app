@@ -68,6 +68,8 @@
     });
   }
   function semAbertura() {
+    // Desktop: a principal nasce escondida e a janela de início já fez a abertura (desktop/src-tauri/src/inicio.rs).
+    if (window.__semAbertura === true) return true;
     return tentar(function () {
       return localStorage.getItem('treinos:semAbertura') === '1';
     }) === true;
@@ -174,6 +176,8 @@
   }
 
   window.__abertura = {
+    // A janela de início do Desktop (inicio-desktop.js) sorteia o carregamento dela pela mesma regra, com outra chave.
+    sortear: sortear,
     pronto: function () {
       try {
         pronto();

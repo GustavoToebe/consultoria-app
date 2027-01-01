@@ -48,7 +48,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'interessados', rotulo: 'Interessados', href: '/treinador/interessados', palavras: ['inscricoes', 'inscricao', 'link de inscricao', 'fila', 'candidatos', 'novos alunos', 'whatsapp', 'captacao'], permissao: null },
   { id: 'vitrine', rotulo: 'Vitrine', href: '/treinador/vitrine', palavras: ['loja', 'produtos', 'itens', 'planilhas', 'roupas', 'preco especial', 'promocao', 'black friday', 'cupom', 'venda'], permissao: null },
   { id: 'posts', rotulo: 'Posts', href: '/treinador/posts', palavras: ['carrossel', 'instagram', 'redes sociais', 'stories', 'feed', 'divulgacao', 'legenda', 'arte', 'imagem', 'marketing'], permissao: null },
-  { id: 'financeiro', rotulo: 'Financeiro', href: '/treinador/financeiro', palavras: ['pagamentos', 'cobrancas', 'recebimentos', 'planos comerciais', 'mensalidade', 'inadimplencia', 'inadimplentes', 'lancamentos', 'lembretes', 'lembrete de cobranca', 'receita', 'caixa', 'baixa', 'pix'], permissao: null },
+  { id: 'financeiro', rotulo: 'Financeiro', href: '/treinador/financeiro', palavras: ['pagamentos', 'cobrancas', 'recebimentos', 'planos comerciais', 'mensalidade', 'inadimplencia', 'inadimplentes', 'lancamentos', 'movimentacoes', 'extrato', 'contas', 'saldo', 'despesas', 'lembretes', 'lembrete de cobranca', 'receita', 'caixa', 'baixa', 'pix'], permissao: null },
   { id: 'contratos', rotulo: 'Contratos', href: '/treinador/contratos', palavras: ['contrato', 'assinatura', 'assinar', 'aceite', 'modelo de contrato', 'prestacao de servico'], permissao: null },
   { id: 'numeros', rotulo: 'Números', href: '/treinador/numeros', palavras: ['relatorio', 'contagem', 'alunos ativos', 'meses', 'no prazo', 'atrasadas'], permissao: null },
   // A Ajuda antes de Configurações (o menu da conta mostra o contrário): perfil sem tela de trabalho cai na Ajuda (`primeiraTela`).
@@ -215,6 +215,7 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   // Telas só de Configurações (27/11): a guarda delas é a da Marca (`rotasDasConfiguracoes`), mas o nome é o delas.
   ['/treinador/configuracoes/contato', 'Contato'],
   ['/treinador/vitrine/perfil-profissional', 'Perfil profissional'],
+  ['/treinador/vitrine/pagina-da-consultoria', 'Página da consultoria'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', 'Padrões do acompanhamento'],
   ['/treinador/configuracoes/editor-de-treino', 'Editor de treino'],
   ['/treinador/configuracoes/reengajamento', 'Aviso para quem sumiu'],
@@ -316,6 +317,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/aluno/exames', '/aluno/conta'],
   ['/aluno/mensagens', '/aluno/conta'],
   ['/aluno/ajuda', '/aluno/conta'],
+  ['/aluno/avaliacao', '/aluno/conta'],
   ['/aluno/termos', '/aluno/conta'],
 ];
 
@@ -341,6 +343,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/coleta-de-avaliacao', 'Coleta de avaliação'],
   ['/treinador/entrar', 'Entrar'],
   ['/aluno/satisfacao', 'Avaliação'],
+  ['/aluno/avaliacao', 'Página da consultoria'],
   ['/aluno/treino', 'Treino'],
   ['/aluno/sessao', 'Treino do dia'],
   ['/aluno/dieta', 'Dieta'],
@@ -357,6 +360,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/mensagens', 'Mensagens'],
   ['/aluno/conta', 'Conta'],
   ['/aluno/notificacoes', 'Notificações'],
+  ['/aluno/conquistas/imagem', 'Imagem da conquista'],
   ['/aluno/conquistas', 'Conquistas'],
   ['/aluno/ajuda', 'Ajuda'],
   ['/aluno/termos', 'Termos e privacidade'],
@@ -369,6 +373,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/redefinir-senha', 'Nova senha'],
   ['/inscricao', 'Inscrição'],
   ['/reservar', 'Agendamento'],
+  ['/retirar-avaliacao', 'Retirar avaliação ou fotos'],
   ['/loja', 'Loja'],
   ['/consultorias', NOME_DA_VITRINE_DE_CONSULTORIAS],
   ['/profissionais', 'Profissionais'],

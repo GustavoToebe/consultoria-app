@@ -1,6 +1,6 @@
 # Atualização automática do Desktop
 
-Situação: Em andamento · Onde: branch desktop-mac-adhoc (sem commit, base 234a8656c) · Atualizado: 29/12/2026 (caminho do macOS no piloto, sem conta da Apple)
+Situação: Em andamento · Onde: branch desktop-inicio-e-seta (sem commit, base a73a5d138) · Atualizado: 29/12/2026 (janela de início e seta na barra, versão 0.2.0)
 
 ## Objetivo
 
@@ -25,19 +25,39 @@ compilação. Instalador 0.1.0 não se distribui.
 | 6 | Assinatura | `require_signed_version`; `download_url` só `https`; `sha256` e `canal` do manifesto são informativos, não proteção | Sessão |
 | 7 | Reversão | Código anterior republicado com número **maior**. Binário antigo diante de banco mais novo recusa abrir o banco sem alterar | Sessão |
 | 8 | macOS no piloto | Universal, assinatura **ad-hoc** (`APPLE_SIGNING_IDENTITY=-`), sem conta paga da Apple; `.app.tar.gz` assinado com a chave do atualizador; mesmo `latest.json` | Gustavo (29/12) |
-| 9 | macOS no estável | Fora até haver conta da Apple: "promover" retira `darwin-*` (retirar, e não recusar, para o Mac não travar o estável do Windows) | Sessão |
+| 9 | macOS no estável | Vai junto: "promover" leva o Mac que passou pelo piloto, mesmo com assinatura ad-hoc (29/12/2026) | Gustavo |
+| 10 | Janela de início | Ao abrir o programa, uma janela pequena procura, baixa e **instala sem perguntar**; a principal carrega **ao lado**, encoberta, e não renova a sessão, não chama a API e não abre o banco até a decisão (portão no Rust). Nunca impede de usar: a busca é esperada até a principal carregar (no máximo 6 s) e segue por trás; o download tem "Abrir agora" depois de 5 s | Gustavo (29/12 e 30/12); o meio, Sessão |
+| 11 | Versão que falhou | Fica guardada (`versaoQueFalhou` em `atualizacao.json`): a janela de início não a instala de novo sozinha. A pessoa pode, pela seta; versão maior volta a entrar sozinha | Sessão |
+| 13 | Primeiro quadro | No Windows, uma capa nativa com a marca (`capa.rs`, imagem de `desktop/scripts/gerar-capa.mjs`) entra antes de tudo e cobre a janelinha até a página desenhar (`inicio_primeiro_desenho`; seguro de 30 s). A principal é revelada já desenhada (`DWMWA_CLOAK`); só então a janelinha e a capa saem | Gustavo (30/12, "nunca preta" e abrir rápido); o meio, Sessão |
+| 14 | Carregamento da janelinha | Os 5 do navegador (copiados do `index.html`, sem as versões de festa), um por abertura sem repetir o anterior, pela regra do `abertura-inicial.js` com chave própria. No download, a barra | Gustavo (30/12) |
+| 15 | Vídeo | Origem do armazenamento no segredo `DESKTOP_ARMAZENAMENTO_URL` do repositório, só em `connect-src` e `media-src`; sem o segredo, sai sem vídeo (31/12). Com o nome do bucket no fim do segredo, a CSP libera só o bucket (01/01) | Gustavo (segredo); o meio, Sessão |
+| 16 | Início guardado | Banco cifrado por conta; sai no "Sair" e na sessão recusada; "Atualizado às 14h05" (31/12) | Gustavo (pedido); sessão recusada, Sessão |
+| 17 | Download | `overtraining.app/baixar` aponta para uma versão já publicada no estável; o app se atualiza ao abrir (31/12) | Sessão |
+| 12 | Aviso com o app aberto | Seta na barra de cima (baixando, pronta). A faixa do pé fica só para falha, alteração não salva, versão mínima e banco mais novo | Gustavo (29/12) |
 
 ## Contrato (Rust ↔ tela)
 
+O portão do início segura `sessao_renovar`, `sessao_requisicao_api` e `banco_apagar_conta` (esperam) e `banco_abrir_conta` (recusa); o primeiro pedido
+segurado é o sinal de que a principal carregou. Antes da decisão ela também não entra na pergunta "salve antes de instalar".
+
 Comandos, só na janela principal: `atualizacao_estado`, `atualizacao_verificar`, `atualizacao_instalar_agora`, `atualizacao_adiar`,
 `atualizacao_instalar_ao_sair(ligado)`, `atualizacao_definir_canal(canal)`. Toda janela: `atualizacao_janela_pronta(pendencias)`.
-A permissão `updater:default` sai de `principal.json`: o JS não fala direto com o plugin.
+A permissão `updater:default` sai de `principal.json`: o JS não fala direto com o plugin. A janela `inicio` só lê
+(`atualizacao_estado`), pede `inicio_abrir_agora` e avisa que desenhou com `inicio_primeiro_desenho`; a principal avisa que
+carregou com `inicio_principal_pronta`.
 
 Evento `overtraining:atualizacao-estado` com `{ fase, versaoAtual, novaVersao?, notas?, progresso?: {baixado, total?}, canal,
-instalarAoSair, erro?: {codigo}, adiadaPor?: [título da janela], versaoMinima? }`; `fase` = `ociosa | verificando | baixando |
+instalarAoSair, erro?: {codigo}, adiadaPor?: [título da janela], versaoMinima?, abrindo? (só a janela de início usa) }`; `fase` = `ociosa | verificando | baixando |
 pronta | preparando | instalando | erro`. Evento `overtraining:atualizacao-preparar` pede a cada janela que salve e responda.
 
-Fluxo: verifica 10 s depois de abrir e a cada 6 h (e no botão) → baixa em segundo plano, guardando em memória os bytes já
+Início (`inicio.rs`, página local `app/public/inicio-desktop.html`, capability `inicio.json` só com escutar eventos): a janela
+`inicio` (300 × 340, sem borda) abre e a busca começa na hora. Versão nova: baixa e instala pelo mesmo `instalar` abaixo. Sem
+novidade, sem internet, erro, prazo vencido, "Abrir agora" ou última instalação não concluída: cria a principal escondida
+(`create: false` no `tauri.conf.json` e no de homologação), espera o aviso dela (até 10 s), mostra e só então destrói a `inicio`.
+Fechar a `inicio` encerra o aplicativo, menos durante a instalação. Instância única, bandeja e Dock focam a `inicio` enquanto ela
+existe. Reabrir pela bandeja não a mostra; abrir com o Windows segue igual a abrir na mão.
+
+Fluxo: verifica ao abrir e a cada 6 h, ou 10 min depois de faltar rede (e no botão) → baixa em segundo plano, guardando em memória os bytes já
 verificados → **pronta** → ao instalar: todas as janelas respondem em 10 s (sem resposta ou com alteração não salva = adia e diz
 qual janela; nunca força) → espera até 5 s por uma renovação de sessão em andamento e impede novas até instalar (não
 conseguiu = volta a `pronta` com `INSTALACAO_FALHOU`) → `instalando`, daqui em diante "Adiar" não cancela → backup do banco quando há conta aberta (falhou = aborta) → grava "versão esperada" → instala (o
@@ -86,6 +106,25 @@ para Aplicativos (aviso nativo). Passo a passo de quem instala e efeito no Chave
     reenviado e o banco é apagado. Reabrindo com rede, só pede login (banco ainda fechado).
   - Sobra em qualquer sistema: resposta do `/auth/refresh` perdida na rede depois de o servidor trocar o token. Não conferido
     se a biblioteca de autenticação tolera o reuso.
+- [ ] 9. Janela de início e seta na barra (0.2.0) — escrito em 29/12; Rust 90/90, clippy limpo e e2e 26/26. App de prova isolado no Windows (build de depuração,
+  escala 100%, identificador, cofre e chave descartáveis): sem versão nova, sem internet, servidor mudo (abre na versão atual depois do prazo de 6 s),
+  download cortado, assinatura inválida, download lento com "Abrir agora", fechar durante a procura, segunda instância e instalador que
+  falha (a abertura seguinte avisa e não reinstala). A principal já aparece com o login pintado. Falta no app instalado: instalar de
+  verdade a partir da janela de início, 125% e 150%, dois monitores e Mac — commit/run: —
+  - Sobra: o app de prova saiu 3 vezes com código 1 logo ao abrir, com processos do WebView2 órfãos da execução derrubada antes. Em 12
+    tentativas de repetir (derrubar e reabrir na hora) abriu sempre; causa não confirmada
+- [ ] 10. Item 11 do plano de 31/12 (0.2.2): capa e principal carregando ao lado da busca, Ctrl+F, Início guardado, vídeo, marca no
+  instalador, página de download — commit/run: —
+  - Provado no Windows em 31/12, com identidade, executável, cofre e chave de prova: instalar, abrir, atualizar **a partir da
+    janela de início** (12 de 13) e desinstalar; as instalações do dono ficaram iguais. Rust 99/99, clippy e fmt limpos.
+  - Abertura até a principal, mediana, já aquecida, sem login e com API de mentira: sem busca 1,56 s → 1,36 s; busca de 4 s
+    5,02 s → 1,71 s. Há execuções acima de 2 s (até 2,9 s), e a primeira de um executável novo passou de 4 s nas duas versões.
+    Partida do computador e abertura já logado não foram medidas.
+  - Antes a janelinha ficava preta até pelo menos 0,9 s; depois a marca aparece em 0,1 s. A principal, fotografada a cada 250 ms
+    em 10 aberturas, não ficou em branco depois de revelada (uma foto em branco, com a janela talvez ainda encoberta, não se repetiu).
+  - A atualização que falhou: o NSIS abortou ("Permissões insuficientes para fechar") porque o app ainda saía. Mitigação em
+    `instalador/ganchos.nsh` (folga de 2 s na atualização); 8 de 8 depois. A falha não se repete sob demanda.
+  - Falta: Mac, 125% e 150%, dois monitores, vídeo contra o armazenamento de verdade e revisão independente.
 - [ ] 6. Revisão independente do updater e do workflow — os 8 achados de perda de dado corrigidos em 28/12; falta o resto — commit/run: 1529a7629
 
 ## Depende do Gustavo
@@ -111,6 +150,7 @@ para Aplicativos (aviso nativo). Passo a passo de quem instala e efeito no Chave
 - Recusa de HTTP provada num build de homologação sem a exceção; o binário de produção segue coberto só por teste unitário.
 - Fila offline no modo normal não segura a instalação: fica no banco e no backup (desenho atual). Só segura quando o dado
   está apenas na memória (computador compartilhado).
+- Na tela de login (sem a barra completa) não há seta: versão que fica pronta ali entra na próxima abertura.
 - Instalador que falha depois de fechar o app não o reabre: a pessoa abre de novo e vê "a última atualização não terminou".
 - Alt+F4 ou fechar pela barra de tarefas numa janela auxiliar não passa pelo X e segue sem pergunta.
 - Sem prova: visualização dividida ligada com formulário alterado; macOS; Windows SmartScreen com instalador baixado.

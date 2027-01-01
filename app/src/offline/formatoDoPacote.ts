@@ -44,6 +44,9 @@ function esforco(v: unknown): boolean {
   return v == null || (objeto(v) && campos(v, ['rir', 'rpe']) && numero(v.rir) && numero(v.rpe));
 }
 
+/** Perfil de resistência prescrito: só o formato de fora é conferido, para mudança dentro dele não apagar o treino salvo. */
+const perfilPrescrito = (v: unknown) => v == null || objeto(v);
+
 /** Carga de uma etapa: da série ou % da WS (docs/series-etapas.md). */
 function cargaDaEtapa(v: unknown): boolean {
   return objeto(v) && campos(v, ['modo', 'percentual']) && ['DA_SERIE', 'PERCENTUAL_WS'].includes(String(v.modo)) && numero(v.percentual);
@@ -135,7 +138,7 @@ function metodologia(v: unknown): boolean {
 function serie(v: unknown): boolean {
   return (
     objeto(v) &&
-    campos(v, ['uid', 'tipo', 'repsMin', 'repsMax', 'amrap', 'carga', 'esforco', 'descansoSegundos', 'tecnica', 'cardio', 'alvoExtra']) &&
+    campos(v, ['uid', 'tipo', 'repsMin', 'repsMax', 'amrap', 'carga', 'esforco', 'descansoSegundos', 'tecnica', 'cardio', 'alvoExtra', 'perfilDeResistencia']) &&
     typeof v.uid === 'string' &&
     texto(v.tipo) &&
     numero(v.repsMin) &&
@@ -146,7 +149,8 @@ function serie(v: unknown): boolean {
     numero(v.descansoSegundos) &&
     tecnica(v.tecnica) &&
     cardio(v.cardio) &&
-    texto(v.alvoExtra)
+    texto(v.alvoExtra) &&
+    perfilPrescrito(v.perfilDeResistencia)
   );
 }
 
@@ -159,13 +163,14 @@ function alternativa(v: unknown): boolean {
 function exercicio(v: unknown): boolean {
   return (
     objeto(v) &&
-    campos(v, ['uid', 'exercicioId', 'nome', 'modalidade', 'videoUrl', 'observacao', 'progressao', 'unidade', 'series', 'cadencia', 'isometriaSegundos', 'grupoUid', 'equipamento', 'alternativas']) &&
+    campos(v, ['uid', 'exercicioId', 'nome', 'modalidade', 'videoUrl', 'observacao', 'progressao', 'unidade', 'series', 'cadencia', 'isometriaSegundos', 'grupoUid', 'equipamento', 'alternativas', 'perfilDeResistencia']) &&
     typeof v.uid === 'string' &&
     lista(v.series, serie) &&
     (v.alternativas == null || (Array.isArray(v.alternativas) && v.alternativas.length <= MAXIMO_DE_ALTERNATIVAS && lista(v.alternativas, alternativa))) &&
     texto(v.grupoUid) &&
     texto(v.equipamento) &&
-    numero(v.isometriaSegundos)
+    numero(v.isometriaSegundos) &&
+    perfilPrescrito(v.perfilDeResistencia)
   );
 }
 
@@ -215,20 +220,26 @@ function anterioresDoPacote(v: unknown): boolean {
   );
 }
 
+function treinoNoFormatoAtual(treino: unknown): boolean {
+  if (treino === null) return true;
+  if (!objeto(treino) || !objeto(treino.conteudo)) return false;
+  const c = treino.conteudo;
+  // Treino por semanas: cada semana também passa pela sessão (sem isto um pacote só com semanas passaria vazio).
+  return (c.metodologia == null || (objeto(c.metodologia) && metodologia(c.metodologia.configuracao))) && lista(c.sessoes, sessao)
+    && (c.semanas == null || lista(c.semanas, (w) => objeto(w) && lista(w.sessoes, sessao)));
+}
+
 /**
  * Aceita somente a estrutura atual (série com `carga`/`esforco`, `tipo` em código, grupos na sessão, combinações na
- * metodologia), tolerando só a forma da `carga` (ver `carga`). Pacote ilegível é descartado e baixado de novo, sem conversão
- * e sem apagar a fila; o repositório marca a recusa para a tela avisar o aluno.
+ * metodologia), tolerando só a forma da `carga` (ver `carga`). Pacote ilegível que chega não substitui o guardado; o
+ * guardado que o app já não lê é descartado. Sem conversão e sem apagar a fila; o repositório marca a recusa para a tela
+ * avisar o aluno.
  */
 export function pacoteNoFormatoAtual(v: unknown): v is PacoteSalvo {
   if (!objeto(v) || typeof v.salvoEm !== 'string' || !objeto(v.pacote)) return false;
   const p = v.pacote;
   if (!objeto(p.configuracao) || typeof p.configuracao.tipoTrabalho !== 'string' || typeof p.configuracao.arredondamentoKg !== 'number') return false;
   if (!recordesDoPacote(p.recordes) || !anterioresDoPacote(p.anteriores)) return false;
-  if (p.treino === null) return true;
-  if (!objeto(p.treino) || !objeto(p.treino.conteudo)) return false;
-  const c = p.treino.conteudo;
-  // Treino por semanas: cada semana também passa pela sessão (sem isto um pacote só com semanas passaria vazio).
-  return (c.metodologia == null || (objeto(c.metodologia) && metodologia(c.metodologia.configuracao))) && lista(c.sessoes, sessao)
-    && (c.semanas == null || lista(c.semanas, (w) => objeto(w) && lista(w.sessoes, sessao)));
+  // A versão nova que espera o treino acabar (`retencao`) também: ilegível, o pacote não entra e não há retenção.
+  return treinoNoFormatoAtual(p.treino) && (p.retencao == null || (objeto(p.retencao) && treinoNoFormatoAtual(p.retencao.treino)));
 }

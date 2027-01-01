@@ -18,7 +18,7 @@ class MaterialRepositorio {
 
     record Arquivo(UUID id, String formato, String tipoDeConteudo, int tamanho) { }
 
-    /** {@code roteiro}: o JSON da base de vídeo (V565); nulo nos demais. */
+    /** {@code roteiro}: o JSON da base de vídeo (V626); nulo nos demais. */
     record Material(UUID id, String titulo, String tipo, String legenda, LocalDate ate, String roteiro) { }
 
     /** Copiado por inteiro, não encerrado e dentro do período ({@code ?} = hoje, duas vezes). */

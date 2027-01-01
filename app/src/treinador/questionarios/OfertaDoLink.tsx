@@ -54,7 +54,7 @@ export function OfertaDoLink({ id, editavel }: { id: string; editavel: boolean }
       <View style={estilos.bloco}>
         <View style={estilos.situacao}>
           <Selo texto={o.ativa ? 'Oferta ativa' : 'Sem oferta'} tipo={o.ativa ? 'sucesso' : 'neutro'} />
-          {o.entradas > 0 ? <Texto variante="pequeno">{`${plural(o.entradas, 'inscrição', 'inscrições')} por oferta`}</Texto> : null}
+          {o.entradas ? <Texto variante="pequeno">{`${plural(o.entradas, 'inscrição', 'inscrições')} por oferta`}</Texto> : null}
         </View>
         {editando ? (
           <FormDaOferta id={id} oferta={o} planos={lerPlanos ? disponiveis : null}

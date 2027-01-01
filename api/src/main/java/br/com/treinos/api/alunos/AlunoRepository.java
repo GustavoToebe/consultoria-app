@@ -85,6 +85,9 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
 
     long countByAtivoTrue();
 
+    /** Os "alunos" da página da consultoria. */
+    long countByAtivoTrueAndAnonimizadoEmIsNull();
+
     /** A profissão de cada aluno (nula = não informada), para as opções do filtro; {@code ativo} e responsável nulos = todos. */
     @Query("select a.profissao from Aluno a where (:ativo is null or a.ativo = :ativo) "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
@@ -128,7 +131,7 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
             + "and a.dataNascimento is not null and (:responsavelId is null or a.responsavelId = :responsavelId)")
     List<NascimentoSemAno> nascimentosSemAnoDoEscopo(UUID responsavelId);
 
-    /** Telefone dos alunos (o do usuário ou, sem acesso, o do cadastro), a mesma regra da ficha; só para o WhatsApp do "Sem registro". */
+    /** Telefone dos alunos (o do usuário ou, sem acesso, o do cadastro), a mesma regra da ficha; para o WhatsApp do "Sem registro", das automações e da lista de alunos. */
     @Query("select new br.com.treinos.api.alunos.TelefoneDoAluno(a.id, coalesce(u.telefone, a.telefoneSemAcesso)) from Aluno a "
             + "left join Usuario u on u.id = a.usuarioId where a.id in :alunoIds")
     List<TelefoneDoAluno> telefones(java.util.Collection<UUID> alunoIds);

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { JanelaDeCorte } from '../../dominio/cortarVideo';
 import type { MidiaEscolhida } from '../../dominio/salvarTreino';
+import { VideoRecusado } from '../../dominio/videoDoExercicio';
 import { cortarVideoDoTreino, escolherVideoDaGaleria, midiaDoVideo, videoPedeCorte, type VideoDaGaleria } from './escolherMidia';
 import { FolhaDeCorte } from './FolhaDeCorte';
 
@@ -11,39 +12,48 @@ import { FolhaDeCorte } from './FolhaDeCorte';
  * limites (`problemaDaMidia`), apaga o cortado que recusar e põe `folhaDeCorte` na tela (dentro da `Folha`, se houver uma aberta).
  */
 export function useVideoComCorte(aoCortar: (cortado: MidiaEscolhida) => void) {
-  // `cortando` = o módulo nativo está cortando o vídeo que espera o trecho.
+  // `cortando` = o corte do vídeo que espera o trecho está rodando. Só na web há progresso e dá para interromper.
   const [paraCortar, setParaCortar] = useState<VideoDaGaleria | null>(null);
   const [cortando, setCortando] = useState(false);
+  const [progresso, setProgresso] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const cancelar = useRef<AbortController | null>(null);
 
   const escolher = async (): Promise<MidiaEscolhida | null> => {
     const v = await escolherVideoDaGaleria();
     if (!v) return null;
-    // Acima de 30 s (e com o módulo de corte): a folha abre e o vídeo só entra depois do corte; senão segue como sempre.
-    if (!videoPedeCorte(v)) return midiaDoVideo(v);
+    // Acima de 30 s (e com como cortar): a folha abre e o vídeo só entra depois do corte; senão segue como sempre.
+    if (!(await videoPedeCorte(v))) return midiaDoVideo(v);
     setErro(null);
     setParaCortar(v);
     return null;
   };
   const usarTrecho = async (janela: JanelaDeCorte) => {
     if (!paraCortar || cortando) return;
+    const controle = new AbortController();
+    cancelar.current = controle;
     setCortando(true);
     setErro(null);
     try {
-      aoCortar(await cortarVideoDoTreino(paraCortar, janela));
+      aoCortar(await cortarVideoDoTreino(paraCortar, janela, setProgresso, controle.signal));
       setParaCortar(null);
-    } catch {
-      setErro('Não deu para cortar o vídeo. Tente de novo ou escolha outro trecho.');
+    } catch (e) {
+      if (!controle.signal.aborted) setErro(e instanceof VideoRecusado && e.motivo === 'grande' ? e.message : 'Não deu para cortar o vídeo. Tente de novo ou escolha outro trecho.');
     } finally {
       setCortando(false);
+      setProgresso(null);
     }
+  };
+  const desistir = () => {
+    cancelar.current?.abort();
+    setParaCortar(null);
   };
 
   return {
     escolher,
     folhaDeCorte: (
       <FolhaDeCorte aberta={paraCortar !== null} uri={paraCortar?.uri ?? ''} duracaoMs={Math.round((paraCortar?.duracaoSegundos ?? 0) * 1000)}
-        cortando={cortando} erro={erro} aoUsar={(j) => void usarTrecho(j)} aoCancelar={() => setParaCortar(null)} />
+        cortando={cortando} progresso={progresso} cancelavel={!!paraCortar?.arquivo} erro={erro} aoUsar={(j) => void usarTrecho(j)} aoCancelar={desistir} />
     ),
   };
 }

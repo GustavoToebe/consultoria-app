@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { CalendarDays, CircleHelp, Inbox, Search, Settings, Sparkles, Wallet } from 'lucide-react-native';
+import { CalendarDays, CircleHelp, Inbox, Search, Settings, Rocket, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -56,7 +56,7 @@ export default function PerfilTreinador() {
           <View style={estilos.lista}>{doNegocio.map(linha)}</View>
         </Cartao>
       ) : null}
-      {busca ? <ItemDeLista titulo="Buscar telas" detalhe="Telas e ações do app; marque as favoritas com a estrela" Icone={Search} aoTocar={busca.abrir} /> : null}
+      {busca ? <ItemDeLista titulo="Buscar telas" detalhe={pode('ALUNO_LER') ? 'Alunos pelo nome, telas e ações; marque as telas favoritas com a estrela' : 'Telas e ações do app; marque as favoritas com a estrela'} Icone={Search} aoTocar={busca.abrir} /> : null}
       {/* Sem nenhum atalho permitido, o cartão some (não fica um cartão vazio). */}
       {pode('AGENDA_LER') || pode('INSCRICAO_LER') || (pagamentosHabilitados && pode('FINANCEIRO_LER')) ? <Cartao titulo="Atalhos" descricao="Páginas do menu que não cabem na barra de baixo.">
         {novas.erro ? <MensagemErro texto={`Não foi possível contar as inscrições novas. ${textoDoErro(novas.erro)}`} erro={novas.erro} tentarDeNovo={novas.recarregar} /> : null}
@@ -74,7 +74,7 @@ export default function PerfilTreinador() {
         <ItemDeLista href="/treinador/configuracoes" Icone={Settings} titulo="Configurações" />
         <ItemDeLista href="/treinador/ajuda" Icone={CircleHelp} titulo="Ajuda" detalhe="Primeiros passos, tutorial e perguntas" />
         {/* A contagem das não vistas mora só no sino (N4, 21/12). */}
-        <ItemDeLista href="/treinador/novidades" Icone={Sparkles} titulo="Novidades" detalhe="O que mudou no app" />
+        <ItemDeLista href="/treinador/novidades" Icone={Rocket} titulo="Novidades" detalhe="O que mudou no app" />
       </View>
       {sair ? (
         <View style={estilos.sair}>

@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -53,6 +54,8 @@ public final class IndiceVersao {
     private final Map<UUID, LocalSerie> series = new HashMap<>();
     /** Tempo e distância pedidos, por série; só as que dizem um dos dois (sem o texto do ritmo). */
     private final Map<UUID, PedidoDoCardio> pedidosDeCardio = new HashMap<>();
+    /** O peso por ponto pedido (perfil de resistência), por série; só as que o têm. */
+    private final Map<UUID, List<ConteudoTreino.PontoDaDivisao>> divisoes = new HashMap<>();
     /** Papel do tipo da série na metodologia da versão; ausente = cardio ou código que a metodologia não tem. */
     private final Map<UUID, ConfiguracaoConsultoria.Papel> papeis = new HashMap<>();
     private final Map<UUID, String> nomesSessao = new HashMap<>();
@@ -127,6 +130,11 @@ public final class IndiceVersao {
                         PedidoDoCardio pedido = PedidoDoCardio.de(x.cardio());
                         if (pedido != null) {
                             pedidosDeCardio.put(x.uid(), pedido);
+                        }
+                        // O perfil da série vale no lugar do do exercício, inteiro.
+                        ConteudoTreino.PerfilPrescrito perfil = x.perfilDeResistencia() != null ? x.perfilDeResistencia() : e.perfilDeResistencia();
+                        if (perfil != null && perfil.divisao() != null && !perfil.divisao().isEmpty()) {
+                            divisoes.put(x.uid(), perfil.divisao());
                         }
                         series.put(x.uid(), new LocalSerie(s.uid(), e.uid(), e.exercicioId(), x.deTrabalho(), unidade,
                                 cardio ? CARDIO : nomeDoTipo(metodologia, x.tipo()), ordem++,
@@ -203,6 +211,14 @@ public final class IndiceVersao {
     /** O que o plano pedia no bloco de cardio desta série; nulo se não diz tempo nem distância. */
     public PedidoDoCardio pedidoDoCardio(UUID serieUid) {
         return pedidosDeCardio.get(serieUid);
+    }
+
+    /**
+     * O peso por ponto que o plano pedia nesta série; nulo se não pedia ou se o aluno fez outro exercício no lugar
+     * ({@code exercicioId} da alternativa ou da troca livre): o pedido é da máquina do exercício do plano.
+     */
+    public List<ConteudoTreino.PontoDaDivisao> divisaoPedida(UUID serieUid, UUID exercicioUid, UUID exercicioId) {
+        return Objects.equals(idsDoPlano.get(exercicioUid), exercicioId) ? divisoes.get(serieUid) : null;
     }
 
     /** As séries da sessão (uid e lugar), na ordem do plano. */

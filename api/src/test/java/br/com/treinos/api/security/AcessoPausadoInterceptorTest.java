@@ -29,6 +29,12 @@ class AcessoPausadoInterceptorTest {
         assertThat(AcessoPausadoInterceptor.permitido("PUT", "/eu/senha")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/gamificacao/ranking/participacao")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/push-token")).isTrue();
+        // Retirar a avaliação e as fotos da página da consultoria.
+        assertThat(AcessoPausadoInterceptor.permitido("GET", "/aluno/avaliacao")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("GET", "/aluno/avaliacao/resultados/" + java.util.UUID.randomUUID())).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/avaliacao")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/avaliacao/fotos")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/avaliacao")).isFalse();
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/termos/aceite")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", COBRANCA + "/link")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/aluno/financeiro/cobrancas/"
@@ -163,6 +169,20 @@ class AcessoPausadoInterceptorTest {
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/aluno/financeiro/cobrancas/123/overtraining-pay/fatura"))
                 .isFalse();
         assertThat(AcessoPausadoInterceptor.permitido("POST", COBRANCA + "/overtraining-pay/pix/x")).isFalse();
+    }
+
+    /** LGPD, como sair do ranking: reduzir (o service barra quem amplia), desligar, apagar e baixar o próprio ciclo. */
+    @Test
+    void oCicloProprioPodeSerReduzidoDesligadoApagadoEBaixado() {
+        for (String rota : new String[]{"GET /aluno/ciclo/exportacao", "PUT /aluno/ciclo/compartilhamento",
+                "POST /aluno/ciclo/desativar", "DELETE /aluno/ciclo"}) {
+            assertThat(AcessoPausadoInterceptor.permitido(metodo(rota), caminho(rota))).as(rota).isTrue();
+            assertThat(AcessoPausadoInterceptor.permitidoComContratoVencido(metodo(rota), caminho(rota))).as(rota).isTrue();
+            assertThat(AcessoPausadoInterceptor.permitido(metodo(rota), caminho(rota) + "/")).as(rota + "/").isFalse();
+            assertThat(AcessoPausadoInterceptor.permitido("PATCH", caminho(rota))).as("PATCH " + caminho(rota)).isFalse();
+        }
+        assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/ciclo/registros/" + UUID.randomUUID())).isFalse();
+        assertThat(AcessoPausadoInterceptor.permitido("POST", "/aluno/ciclo/momentos")).isFalse();
     }
 
     @Test

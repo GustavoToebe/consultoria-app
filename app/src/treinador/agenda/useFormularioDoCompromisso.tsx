@@ -10,7 +10,6 @@ import {
   removerParticipante, SALVAR_MESMO_ASSIM, textoDeAlunosOcupados, textoDoErroDaAgenda,
 } from '../../dominio/agendaPresencial';
 import { errosDaApiNoFormulario } from '../../dominio/agendaCriacao';
-import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
 import { textoDoIntervalo } from '../../dominio/horarioDaAgenda';
 import { errosDosLembretesDaApi, type LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -18,14 +17,15 @@ import { espaco } from '../../tema/tokens';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
-import { CamposDoCompromisso } from './CamposDoCompromisso';
+import { partesDoCompromisso } from './CamposDoCompromisso';
+import type { DaJanela } from './LinhasDoFormulario';
 
 interface Opcoes {
   /** O compromisso em edição; `null` = compromisso novo. */
   compromisso: Compromisso | null;
-  /** O formulário ao abrir (e ao recomeçar a edição). */
+  /** O formulário ao abrir. */
   inicial: () => FormularioDoCompromisso;
-  /** Nome de cada aluno que já vem no formulário (a cópia, a criação rápida). */
+  /** Nome de cada aluno que já vem no formulário (a cópia). */
   nomesDosAlunos?: Readonly<Record<string, string>>;
   /** O formulário está à vista: só então o aviso de aluno ocupado pergunta à API. */
   ativo: boolean;
@@ -42,15 +42,14 @@ const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoCompromisso>> = {
 
 /**
  * O formulário do compromisso com aluno (novo ou edição), fora da folha que o mostra: estado, erros, o aviso de aluno
- * ocupado e de horário do responsável (só avisos, D11/P5), o envio (o 422 no campo certo) e os campos prontos. Usado pelo
+ * ocupado e de horário do responsável (só avisos, D11/P5), o envio (o 422 no campo certo) e as partes prontas (topo, tipo, horário e linhas). Usado pelo
  * `EditorDaAgenda`. A observação é dado sensível: só se edita com `ALUNO_SENSIVEL_ALTERAR`.
  */
 export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAlunos, ativo, hoje, responsaveis, carregados }: Opcoes) {
-  const { pode } = useSessao();
+  const { pode, usuario, googleAgendaHabilitado } = useSessao();
   const comObservacao = pode('ALUNO_SENSIVEL_ALTERAR');
-  const nomesIniciais = () => ({ ...nomesDosAlunos, ...Object.fromEntries((c?.participantes ?? []).map((p) => [p.id, p.nome ?? 'Aluno'])) });
   const [form, setForm] = useState<FormularioDoCompromisso>(inicial);
-  const [nomes, setNomes] = useState<Record<string, string>>(nomesIniciais);
+  const [nomes, setNomes] = useState<Record<string, string>>(() => ({ ...nomesDosAlunos, ...Object.fromEntries((c?.participantes ?? []).map((p) => [p.id, p.nome ?? 'Aluno'])) }));
   const [erros, setErros] = useState<ErrosDoCompromisso>({});
   const [errosDaRepeticao, setErrosDaRepeticao] = useState<ErrosDaRepeticao>({});
   const [errosDosLembretes, setErrosDosLembretes] = useState<ErrosDosLembretes>({});
@@ -77,8 +76,6 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAl
     mudar('lembretes', lembretes);
     setErrosDosLembretes({});
   };
-  /** Volta ao formulário de abrir (o "Editar" de novo), sem erro à vista. */
-  const recomecar = () => { setForm(inicial()); setNomes(nomesIniciais()); limparErros(); };
   /** Troca o formulário inteiro (a troca de tipo da criação leva data, horário, local e observação). */
   const substituir = (f: FormularioDoCompromisso) => { setForm(f); limparErros(); };
 
@@ -100,7 +97,7 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAl
     {falhouOcupados ? <Alerta tom="atencao" texto="Não deu para conferir se os alunos estão livres nesse horário." /> : null}
   </View> : null;
 
-  /** Confere o formulário e devolve o pedido, ou `null` com os erros à vista (o completo abre se o erro está nas notificações). */
+  /** Confere o formulário e devolve o pedido, ou `null` com os erros à vista (a linha com erro abre sozinha). */
   const conferirPedido = (): CompromissoRequest | null => {
     const r = pedidoDoFormulario(form, comObservacao, c ? c.versao : undefined, c?.linkChamada ?? '');
     setErros(r.erros);
@@ -125,7 +122,7 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAl
       return c ? await alterarCompromisso(c.id, corpo, escopo) : await criarCompromisso(corpo);
     } catch (e) {
       // 422 nos lembretes (`lembretesMinutos[i]` = a linha i enviada, a ordem da tela): a mensagem vai ao campo, uma vez (D2),
-      // e o formulário completo abre para ela estar à vista. Outro motivo (ou outro campo junto) fica no rodapé.
+      // e a linha dela abre sozinha. Outro motivo (ou outro campo junto) fica no rodapé.
       // Os outros campos apontados pela API também vão ao campo da tela; o que a tela não mostra, ao rodapé.
       const campos = errosPorCampo(e);
       const daApi = errosDosLembretesDaApi(campos, form.lembretes);
@@ -145,18 +142,16 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAl
 
   const texto = erro ? textoDoErroDaAgenda(erro, hoje, true) ?? textoDoErro(erro) : conferir ? 'Confira os campos destacados.' : null;
   const mensagem = texto ? <MensagemErro texto={texto} erro={erro ?? undefined} /> : null;
-  const campos = (extra: { comRepeticao: boolean; travas: TravasDoEscopo; aoEnviar: () => void }) => (
-    <CamposDoCompromisso form={form} erros={erros} errosDaRepeticao={errosDaRepeticao} mudar={mudar} mudarRepeticao={mudarRepeticao}
-      errosDosLembretes={errosDosLembretes} mudarLembretes={mudarLembretes}
-      nomes={nomes} responsaveis={responsaveis} nomeDoResponsavel={c?.responsavelNome ?? null} comObservacao={comObservacao}
-      comRepeticao={extra.comRepeticao} hoje={hoje} avisos={avisos} travas={extra.travas} aoEnviar={extra.aoEnviar}
-      aoAdicionarAluno={adicionarAluno} aoRemoverAluno={removerAluno} />
-  );
+  const partes = (j: DaJanela) => partesDoCompromisso({
+    form, erros, errosDaRepeticao, mudar, mudarRepeticao, errosDosLembretes, mudarLembretes, nomes, responsaveis, comObservacao, hoje, avisos, noGoogle: googleAgendaHabilitado,
+    nomeDoResponsavel: c?.responsavelNome ?? (form.responsavelId === usuario?.id ? usuario?.nome ?? null : null), responsavelEhVoce: form.responsavelId === usuario?.id,
+    aoAdicionarAluno: adicionarAluno, aoRemoverAluno: removerAluno,
+  }, j);
 
   return {
-    form, nomes, erros, avisos, comObservacao, salvando, mensagem, campos, mudar, adicionarAluno, removerAluno,
+    form, nomes, comObservacao, salvando, mensagem, partes, mudar,
     rotuloDoSalvar: recusadoPorHorario ? 'Salvar mesmo assim' : 'Salvar',
-    recomecar, substituir, limparMensagens, conferirPedido, enviar, mostrarErro: setErro,
+    substituir, conferirPedido, enviar,
   };
 }
 

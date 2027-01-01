@@ -1,6 +1,6 @@
-import type { FiltroDeSituacao, TipoDeLancamento } from '../api/financeiroTipos';
+import type { FiltroDeSituacao, TipoNoExtrato } from '../api/financeiroTipos';
 import {
-  ehId, lista, periodoDoEndereco, periodoParaEndereco, SEM_PERIODO, temPeriodo, textoDoPeriodo, textosDoEndereco, textosParaEndereco, um, validos, type Parametro, type Periodo,
+  ehId, lista, periodoDoEndereco, periodoParaEndereco, SEM_PERIODO, temPeriodo, textoDoPeriodo, um, umId, validos, type Parametro, type Periodo,
 } from './filtrosComuns';
 import { atalhoDasSituacoes } from './atalhosDeCobrancas';
 import { periodoDoMes } from './financeiro';
@@ -10,8 +10,8 @@ import { mesDoPeriodo, type EscolhaDeMes } from './seletorDeMes';
 
 /**
  * Filtros do Financeiro (`docs/planos/filtros-nas-listas.md`, D7, D8 e lote 2): Cobranças (responsável, situações,
- * vencimento, aluno, plano e forma da baixa; a busca pelo aluno mora na tela) e Lançamentos (período, tipo e categorias;
- * a busca na descrição mora na tela). Tudo no endereço, junto do `?aba=`. A rota de cobranças filtra o vencimento por
+ * vencimento, aluno, plano e forma da baixa; a busca pelo aluno mora na tela) e o Extrato de Movimentações (período, conta,
+ * categoria e tipo; a busca mora na tela). Tudo no endereço, junto do `?aba=`. A rota de cobranças filtra o vencimento por
  * `de`/`ate`; os "próximos 7 dias" (`?vencimento=PROXIMOS_7_DIAS`, o mini-cartão "Vencendo" do Início) são de hoje a
  * hoje + 7, a mesma janela do painel. Funções puras.
  */
@@ -251,61 +251,82 @@ export function descricaoDasCobrancas(f: FiltrosDeCobrancas, hoje: string, total
   return `${situacao}${vencimento}: ${total} ${total === 1 ? 'cobrança' : 'cobranças'}, ${ordem}. Toque na linha para abrir.`;
 }
 
-// ---- Lançamentos ----
+// ---- Extrato de Movimentações ----
 
-export const TIPOS_DO_FILTRO: { valor: TipoDeLancamento; rotulo: string }[] = [
+export const TIPOS_DO_EXTRATO: { valor: TipoNoExtrato; rotulo: string }[] = [
   { valor: 'ENTRADA', rotulo: 'Entradas' },
   { valor: 'SAIDA', rotulo: 'Saídas' },
+  { valor: 'TRANSFERENCIA', rotulo: 'Transferências' },
 ];
+/** O valor de `?conta=` que pede o que ficou fora dos saldos. */
+export const SEM_CONTA = 'SEM';
 
-export interface FiltrosDeLancamentos {
+export interface FiltrosDoExtrato {
+  /** Vazio = todos os meses (`?mes=todos`). */
   periodo: Periodo;
-  tipo: TipoDeLancamento | null;
-  /** Categorias (texto livre, como gravadas); vazio = todas. */
-  categorias: string[];
+  /** Id da conta, `SEM` ou todas. */
+  contaId: string | null;
+  categoriaId: string | null;
+  tipo: TipoNoExtrato | null;
+  busca: string;
 }
-export type ChaveDoFiltroDeLancamentos = 'tipo' | 'categoria';
-export const SEM_FILTROS_DE_LANCAMENTOS: FiltrosDeLancamentos = { periodo: SEM_PERIODO, tipo: null, categorias: [] };
-export const CHAVES_DE_LANCAMENTOS = ['de', 'ate', 'tipo', 'categoria'] as const;
+export type ChaveDoFiltroDoExtrato = 'tipo' | 'categoria';
+export const CHAVES_DO_EXTRATO = ['de', 'ate', 'mes', 'conta', 'categoria', 'tipo'] as const;
 
-export function lerLancamentosDoEndereco(q: { de?: Parametro; ate?: Parametro; tipo?: Parametro; categoria?: Parametro }): FiltrosDeLancamentos {
-  return { periodo: periodoDoEndereco(q.de, q.ate), tipo: um(q.tipo, TIPOS_DO_FILTRO), categorias: textosDoEndereco(q.categoria, 60) };
+/** Sem período no endereço, o mês corrente; `?mes=todos` tira o corte. */
+export function lerExtratoDoEndereco(q: Partial<Record<(typeof CHAVES_DO_EXTRATO)[number], Parametro>>, hoje: string): FiltrosDoExtrato {
+  const periodo = periodoDoEndereco(q.de, q.ate);
+  return {
+    periodo: lista(q.mes)[0] === 'todos' ? SEM_PERIODO : temPeriodo(periodo) ? periodo : periodoDoMes(hoje.slice(0, 7)),
+    contaId: lista(q.conta)[0] === SEM_CONTA ? SEM_CONTA : umId(q.conta),
+    categoriaId: umId(q.categoria),
+    tipo: um(q.tipo, TIPOS_DO_EXTRATO),
+    // Nunca vem do endereço: pode ser o nome de um aluno.
+    busca: '',
+  };
 }
 
-export const lancamentosParaEndereco = (f: FiltrosDeLancamentos): Record<string, string> => ({
-  ...periodoParaEndereco(f.periodo),
+export const extratoParaEndereco = (f: FiltrosDoExtrato): Record<string, string> => ({
+  ...(temPeriodo(f.periodo) ? periodoParaEndereco(f.periodo) : { mes: 'todos' }),
+  ...(f.contaId ? { conta: f.contaId } : {}),
+  ...(f.categoriaId ? { categoria: f.categoriaId } : {}),
   ...(f.tipo ? { tipo: f.tipo } : {}),
-  ...(f.categorias.length ? { categoria: textosParaEndereco(f.categorias) } : {}),
 });
 
-export const chaveDosLancamentos = (f: FiltrosDeLancamentos, busca = '') =>
-  JSON.stringify([f.periodo.de, f.periodo.ate, f.tipo, [...f.categorias].sort(), busca.trim()]);
+/** O recorte do uso de uma categoria: sem conta, tipo nem busca, senão o total não bate com o da linha. */
+export const extratoDaCategoria = (categoriaId: string, { de, ate }: { de: string; ate: string }): FiltrosDoExtrato =>
+  ({ periodo: { de, ate }, contaId: null, categoriaId, tipo: null, busca: '' });
 
-/** Só o que veio do painel: o mês (ou o período) é do seletor do topo, que mostra e troca o seu; não vira chip nem conta aqui. */
-export const temFiltroDeLancamentos = (f: FiltrosDeLancamentos) => !!f.tipo || f.categorias.length > 0;
+/** O que vai para a API. */
+export const extratoParaApi = (f: FiltrosDoExtrato) => ({
+  de: f.periodo.de, ate: f.periodo.ate, conta: f.contaId, categoria: f.categoriaId, tipo: f.tipo, busca: f.busca || undefined,
+});
 
-/** O "Limpar filtros" dos lançamentos: tira o do painel e deixa o mês (ou o período) do topo. */
-export const limpoDosLancamentos = (f: FiltrosDeLancamentos): FiltrosDeLancamentos => ({ ...SEM_FILTROS_DE_LANCAMENTOS, periodo: f.periodo });
+/** Só o que veio do painel: mês e conta mostram e trocam o seu no topo; não viram chip nem contam aqui. */
+export const temFiltroDoExtrato = (f: FiltrosDoExtrato) => !!f.tipo || !!f.categoriaId;
+export const limpoDoExtrato = (f: FiltrosDoExtrato): FiltrosDoExtrato => ({ ...f, tipo: null, categoriaId: null });
 
-/** O período em vigor, para o seletor de mês do topo: o do dia 1 ao último é o mês. */
-export function escolhaDosLancamentos({ periodo }: Pick<FiltrosDeLancamentos, 'periodo'>): EscolhaDeMes {
+export function escolhaDoExtrato({ periodo }: Pick<FiltrosDoExtrato, 'periodo'>): EscolhaDeMes {
   const mes = mesDoPeriodo(periodo);
   return mes ? { mes } : temPeriodo(periodo) ? { periodo } : null;
 }
 
-/** Só o período muda. Os lançamentos não têm "Próximos 7 dias": o seletor de lá não o oferece. */
-export function comOPeriodoDosLancamentos(f: FiltrosDeLancamentos, e: EscolhaDeMes): FiltrosDeLancamentos {
+export function comOPeriodoDoExtrato(f: FiltrosDoExtrato, e: EscolhaDeMes): FiltrosDoExtrato {
   return { ...f, periodo: e && 'mes' in e ? periodoDoMes(e.mes) : e && 'periodo' in e ? e.periodo : SEM_PERIODO };
 }
 
-export function chipsDosLancamentos(f: FiltrosDeLancamentos): ChipDoFinanceiro<ChaveDoFiltroDeLancamentos>[] {
+/** O mês do Resultado: o mesmo do Extrato, quando ele mostra um mês inteiro que já começou; senão, o corrente. */
+export function mesDoResultado(f: Pick<FiltrosDoExtrato, 'periodo'>, hoje: string): string {
+  const mes = mesDoPeriodo(f.periodo);
+  return mes && mes <= hoje.slice(0, 7) ? mes : hoje.slice(0, 7);
+}
+
+export function chipsDoExtrato(f: FiltrosDoExtrato, nomeDaCategoria: (id: string) => string | undefined): ChipDoFinanceiro<ChaveDoFiltroDoExtrato>[] {
   return [
-    ...(f.tipo ? [{ chave: 'tipo' as const, texto: `Tipo: ${TIPOS_DO_FILTRO.find((o) => o.valor === f.tipo)?.rotulo ?? f.tipo}` }] : []),
-    ...(f.categorias.length ? [{ chave: 'categoria' as const, texto: `Categoria: ${f.categorias.join(', ')}` }] : []),
+    ...(f.tipo ? [{ chave: 'tipo' as const, texto: `Tipo: ${TIPOS_DO_EXTRATO.find((o) => o.valor === f.tipo)?.rotulo ?? f.tipo}` }] : []),
+    ...(f.categoriaId ? [{ chave: 'categoria' as const, texto: `Categoria: ${nomeDaCategoria(f.categoriaId) ?? 'escolhida'}` }] : []),
   ];
 }
 
-export function semOFiltroDeLancamentos(f: FiltrosDeLancamentos, chave: ChaveDoFiltroDeLancamentos): FiltrosDeLancamentos {
-  if (chave === 'tipo') return { ...f, tipo: null };
-  return { ...f, categorias: [] };
-}
+export const semOFiltroDoExtrato = (f: FiltrosDoExtrato, chave: ChaveDoFiltroDoExtrato): FiltrosDoExtrato =>
+  (chave === 'tipo' ? { ...f, tipo: null } : { ...f, categoriaId: null });

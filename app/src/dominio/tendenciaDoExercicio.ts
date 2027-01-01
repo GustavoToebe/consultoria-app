@@ -15,7 +15,7 @@ import { kgParaTela, textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga'
  * - a tendência compara a melhor série do primeiro e do último dia do período. Com a MESMA carga mandam as repetições (35 kg
  *   × 20 → 35 kg × 12 é queda); com cargas diferentes manda a estimativa, e até 2% de diferença é "estável";
  * - um dia só: "Primeiro registro", sem tendência;
- * - cada posição do seletor de resistência (`montagem.perfil`) só se compara com ela mesma, e sem posição é um grupo próprio:
+ * - cada posição da alavanca de resistência (`montagem.perfil`) só se compara com ela mesma, e sem posição é um grupo próprio:
  *   a lista mostra a do registro mais recente, e o detalhe deixa trocar.
  * A estimativa só compara: nunca vai à tela (os recordes do app seguem sem 1RM, `recordesPessoais` P7).
  * shortcut: Epley exagera acima de ~12 repetições; trocar a fórmula aqui se o Saraiva pedir outra.
@@ -48,7 +48,7 @@ export interface Tendencia {
   ultimo: MarcaDoDia;
 }
 
-/** Os registros do exercício numa posição do seletor de resistência. */
+/** Os registros do exercício numa posição da alavanca de resistência. */
 export interface PosicaoDoExercicio {
   /** O id da posição; '' = sem posição informada. */
   valor: string;
@@ -227,8 +227,8 @@ export function ordenarExercicios(lista: readonly ExercicioNaEvolucao[], ordem: 
 
 /**
  * As datas com recorde pessoal, pela regra que o app já usa (`recordesPessoais`: carga, repetições na mesma carga ou volume da
- * série; o primeiro dia nunca é recorde). Pede o histórico inteiro do exercício, não só o período da tela, e numa posição só do
- * seletor (`naPosicao`).
+ * série; o primeiro dia nunca é recorde). Pede o histórico inteiro do exercício, não só o período da tela, e numa posição só da
+ * alavanca (`naPosicao`).
  */
 export function datasComRecorde(registros: readonly RegistroDoDia[]): ReadonlySet<string> {
   const datas = new Set<string>();
@@ -247,5 +247,4 @@ export const COMO_LEMOS_O_PROGRESSO = [
   'A tendência compara o último dia com o primeiro do período. Com a mesma carga, fazer menos repetições é queda.',
   'Diferença de até 2% entre cargas diferentes conta como estável.',
   'Sem carga (peso do corpo), valem as repetições.',
-  'Cada posição do seletor do aparelho só se compara com ela mesma. A lista mostra a usada por último.',
 ] as const;

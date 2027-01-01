@@ -156,7 +156,7 @@ treinos:
     expo-url: ${TREINOS_PUSH_EXPO_URL:https://exp.host/--/api/v2/push/send}
     expo-token: ${TREINOS_PUSH_EXPO_TOKEN:}
     envio-agendado: ${TREINOS_PUSH_ENVIO_AGENDADO:true}
-  # Sincronização só de ida com o Google Agenda (docs/planos/google-agenda.md). Desligada por padrão: as rotas respondem 503
+  # Sincronização de ida e volta com o Google Agenda (docs/planos/google-agenda.md). Desligada por padrão: as rotas respondem 503
   # GOOGLE_AGENDA_INDISPONIVEL, o job não faz nada e a API sobe sem nenhuma variável abaixo (GET /eu traz googleAgendaHabilitado).
   # Ligada, a subida exige o client id, o client secret e as chaves de cifra, sem valor padrão. O Google devolve a pessoa para
   # {APP_URL}/treinador/google-agenda (cadastre esse endereço no projeto do Google).
@@ -167,6 +167,13 @@ treinos:
     chaves: ${TREINOS_GOOGLE_AGENDA_CHAVES:}
     chave-ativa: ${TREINOS_GOOGLE_AGENDA_CHAVE_ATIVA:}
     envio-agendado: ${TREINOS_GOOGLE_AGENDA_ENVIO_AGENDADO:true}
+    # De quanto em quanto tempo cada conexão é lida (a volta); mínimo 30 s.
+    intervalo-de-leitura-segundos: ${TREINOS_GOOGLE_AGENDA_INTERVALO_SEGUNDOS:300}
+    # "Mostrar minhas outras agendas" (só leitura; docs/planos/google-outras-agendas.md). Pede a chave acima. Desligada: só as
+    # consultorias da lista (ids separados por vírgula; vazia = ninguém). Ligada: todas.
+    outras:
+      habilitado: ${TREINOS_GOOGLE_AGENDA_OUTRAS_HABILITADO:false}
+      consultorias: ${TREINOS_GOOGLE_AGENDA_OUTRAS_CONSULTORIAS:}
   # Avisos pelo WhatsApp oficial da Meta (lembrete de cobrança e compromisso, por modelo aprovado; o aluno autoriza). Desligado por
   # padrão: as rotas respondem 503 WHATSAPP_INDISPONIVEL, nada é enfileirado ou enviado e a API sobe sem nenhuma variável abaixo
   # (GET /eu traz whatsappHabilitado). Ligado, a subida exige as chaves de cifra do token de acesso de cada consultoria, o app
@@ -219,12 +226,12 @@ treinos:
     franquia-entrada: ${TREINOS_AGENTE_FRANQUIA_ENTRADA:1500}
     franquia-completo: ${TREINOS_AGENTE_FRANQUIA_COMPLETO:3000}
     retencao-agendada: ${TREINOS_AGENTE_RETENCAO_AGENDADA:true}
-  # Temas de hoje dos posts (docs/planos/criador-de-posts-24-12.md, B3): uma busca na web por dia, paga pela plataforma, só com o
-  # assistente ligado e com chave. "-" no cron desliga.
   # Vídeo e papel de parede animado dos posts (docs/planos/posts-materiais-e-estilos.md, parte 6c): a pasta do volume dividido com
   # o contêiner de vídeo (video/). Vazia = desligado.
   videos:
     pasta: ${TREINOS_VIDEOS_PASTA:}
+  # Temas de hoje dos posts (docs/planos/criador-de-posts-24-12.md, B3): uma busca na web por dia, paga pela plataforma, só com o
+  # assistente ligado e com chave. "-" no cron desliga.
   posts:
     temas:
       cron: ${TREINOS_POSTS_TEMAS_CRON:0 10 5-23 * * *}
@@ -292,6 +299,9 @@ treinos:
     chave: ${TREINOS_FOTOS_CHAVE:}
     segredo: ${TREINOS_FOTOS_SEGREDO:}
     regiao: ${TREINOS_FOTOS_REGIAO:auto}
+  # Vídeo próprio do treinador no exercício: espaço de cada consultoria. O armazenamento é o das fotos (TREINOS_FOTOS_*).
+  exercicio-video:
+    limite-por-consultoria: ${TREINOS_EXERCICIO_VIDEO_LIMITE:1GB}
   # Agenda presencial: a limpeza diária dos avisos de compromisso (D12) roda sozinha; só os testes a desligam (eles a chamam à mão).
   agenda:
     avisos:

@@ -4,7 +4,7 @@ Situação: Em andamento · Onde: branch `carregamento-natal-ano-novo-23-12` · 
 
 ## Objetivo
 A abertura, o carregamento e as telas de entrada ganham o tema do Natal e do Ano Novo, e a abertura passa a nascer no claro ou
-no escuro da pessoa (antes era sempre escura). O ícone da aba do navegador acompanha a festa. Referência: canvas "Overtraining
+no escuro da pessoa (antes era sempre escura). O ícone da aba do navegador acompanha a festa só depois do login (desde 29/12: o Google lê o ícone das telas públicas, pede endereço estável e não aceita SVG). Referência: canvas "Overtraining
 — telas de carregamento", aprovado pelo Gustavo em 23/12.
 
 ## Decisões
@@ -12,7 +12,7 @@ no escuro da pessoa (antes era sempre escura). O ícone da aba do navegador acom
 | --- | --- | --- | --- |
 | 1 | Natal | da publicação até 27/12/2026 | Gustavo |
 | 2 | Ano Novo | de 28/12/2026 a 04/01/2027; no dia 05/01 volta ao normal | Gustavo |
-| 3 | Só esta virada: as telas dizem "2027" | `PERIODOS_DAS_FESTAS` | Claude |
+| 3 | Vale todo ano (01/01/2027), de 01/12 a 04/01; o ano dos textos é o que começa | `festaDoInstante`, `anoDaVirada` | Gustavo |
 | 4 | O dia é o de Brasília, decidido quando o app abre, sem rede | `festaDoInstante` | Claude |
 | 5 | Vale para aluno, treinador e equipe, em todas as consultorias; a marca e a cor da consultoria não mudam | | Claude |
 | 6 | Claro ou escuro da abertura: o que o app usou por último neste aparelho (`treinos:abertura:modo`); sem ele, o do aparelho | `abertura/visual.ts`, `TemaProvider` | Gustavo (seguir o tema) |
@@ -39,4 +39,4 @@ no escuro da pessoa (antes era sempre escura). O ícone da aba do navegador acom
 - Ícone do app instalado (iPhone e Android): só muda reinstalando ou com APK.
 
 ## O que ficou para trás
-- Depois de 05/01/2027 os enfeites podem sair do código, ou ganhar datas e textos novos para a próxima virada.
+- O `index.html` foi desenhado com "2027"; nas outras viradas o `abertura-tema.js` troca os anos depois de ler o documento.

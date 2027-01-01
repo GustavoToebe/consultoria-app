@@ -27,15 +27,20 @@ public interface AlunoTagRepository extends JpaRepository<AlunoTag, AlunoTag.Cha
     @Query("delete from AlunoTag l where l.consultoriaId = :consultoriaId and l.alunoId = :alunoId and l.tagId in :tagIds")
     int apagar(UUID consultoriaId, UUID alunoId, Collection<UUID> tagIds);
 
-    /** Alunos por tag na consultoria da sessão (inclui inativos; anonimizado não tem ligação). */
+    /**
+     * Alunos por tag na consultoria da sessão (inclui inativos; anonimizado não tem ligação); com {@code responsavelId}, só os
+     * dele (a trava "só os próprios alunos").
+     */
     interface Contagem {
         UUID getTagId();
         long getAlunos();
     }
 
-    @Query("select l.tagId as tagId, count(l) as alunos from AlunoTag l group by l.tagId")
-    List<Contagem> contagens();
+    @Query("select l.tagId as tagId, count(l) as alunos from AlunoTag l where :responsavelId is null "
+            + "or l.alunoId in (select a.id from Aluno a where a.responsavelId = :responsavelId) group by l.tagId")
+    List<Contagem> contagens(UUID responsavelId);
 
-    @Query("select count(l) from AlunoTag l where l.tagId = :tagId")
-    long contarDaTag(UUID tagId);
+    @Query("select count(l) from AlunoTag l where l.tagId = :tagId and (:responsavelId is null "
+            + "or l.alunoId in (select a.id from Aluno a where a.responsavelId = :responsavelId))")
+    long contarDaTag(UUID tagId, UUID responsavelId);
 }

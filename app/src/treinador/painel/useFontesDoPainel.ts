@@ -13,6 +13,7 @@ import { avisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import { listarFilaDeValidacao } from '../../api/comunidade';
 import { painelDaSatisfacao } from '../../api/satisfacao';
 import { chaveDaConsulta, fonteDaConsulta, type ConsultaDoPainel, type Fonte, type FontesDoPainel } from '../../dominio/painelDoInicio';
+import { copiaDoInicio } from '../../offline/copiaDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
 
 type Escopo = 'todos' | 'meus';
@@ -43,8 +44,8 @@ function buscar(c: ConsultaDoPainel): Promise<unknown> {
 }
 
 /** Uma vaga: busca a consulta pedida (ou nada, com `null`). */
-function useVaga(c: ConsultaDoPainel | undefined) {
-  const r = useCarregar<unknown>(c ? chaveDaConsulta(c) : null, () => (c ? buscar(c) : Promise.resolve(null)));
+function useVaga(c: ConsultaDoPainel | undefined, aoVoltar: boolean) {
+  const r = useCarregar<unknown>(c ? chaveDaConsulta(c) : null, () => (c ? buscar(c) : Promise.resolve(null)), { aoVoltar, copia: copiaDoInicio });
   return { ...r, ligada: !!c };
 }
 
@@ -52,7 +53,7 @@ function useVaga(c: ConsultaDoPainel | undefined) {
  * As consultas do painel inteiro (todos os blocos visíveis, o Próximo passo e os Primeiros passos), sem repetir. Devolve a
  * `Fonte` de cada consulta, os dados crus (para as Folhas) e o "atualizar" de um bloco (só as vagas dele) ou de tudo.
  */
-export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[]) {
+export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[], aoVoltar = false) {
   const porVaga = useMemo(() => {
     const m = new Map<Vaga, ConsultaDoPainel>();
     for (const c of consultas) if (!m.has(vagaDe(c))) m.set(vagaDe(c), c);
@@ -60,26 +61,26 @@ export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[]) {
   }, [consultas]);
 
   const vagas: Record<Vaga, ReturnType<typeof useVaga>> = {
-    'painel:todos': useVaga(porVaga.get('painel:todos')),
-    'painel:meus': useVaga(porVaga.get('painel:meus')),
-    'interessados:todos': useVaga(porVaga.get('interessados:todos')),
-    'interessados:meus': useVaga(porVaga.get('interessados:meus')),
-    'recordes:todos': useVaga(porVaga.get('recordes:todos')),
-    'recordes:meus': useVaga(porVaga.get('recordes:meus')),
-    'trocas:todos': useVaga(porVaga.get('trocas:todos')),
-    'trocas:meus': useVaga(porVaga.get('trocas:meus')),
-    'notas:todos': useVaga(porVaga.get('notas:todos')),
-    'notas:meus': useVaga(porVaga.get('notas:meus')),
-    'satisfacao:todos': useVaga(porVaga.get('satisfacao:todos')),
-    'satisfacao:meus': useVaga(porVaga.get('satisfacao:meus')),
-    'inadimplentes:todos': useVaga(porVaga.get('inadimplentes:todos')),
-    'inadimplentes:meus': useVaga(porVaga.get('inadimplentes:meus')),
-    'revisar:todos': useVaga(porVaga.get('revisar:todos')),
-    'revisar:meus': useVaga(porVaga.get('revisar:meus')),
-    'validacao:todos': useVaga(porVaga.get('validacao:todos')),
-    'validacao:meus': useVaga(porVaga.get('validacao:meus')),
-    'financeiro:todos': useVaga(porVaga.get('financeiro:todos')),
-    'financeiro:meus': useVaga(porVaga.get('financeiro:meus')),
+    'painel:todos': useVaga(porVaga.get('painel:todos'), aoVoltar),
+    'painel:meus': useVaga(porVaga.get('painel:meus'), aoVoltar),
+    'interessados:todos': useVaga(porVaga.get('interessados:todos'), aoVoltar),
+    'interessados:meus': useVaga(porVaga.get('interessados:meus'), aoVoltar),
+    'recordes:todos': useVaga(porVaga.get('recordes:todos'), aoVoltar),
+    'recordes:meus': useVaga(porVaga.get('recordes:meus'), aoVoltar),
+    'trocas:todos': useVaga(porVaga.get('trocas:todos'), aoVoltar),
+    'trocas:meus': useVaga(porVaga.get('trocas:meus'), aoVoltar),
+    'notas:todos': useVaga(porVaga.get('notas:todos'), aoVoltar),
+    'notas:meus': useVaga(porVaga.get('notas:meus'), aoVoltar),
+    'satisfacao:todos': useVaga(porVaga.get('satisfacao:todos'), aoVoltar),
+    'satisfacao:meus': useVaga(porVaga.get('satisfacao:meus'), aoVoltar),
+    'inadimplentes:todos': useVaga(porVaga.get('inadimplentes:todos'), aoVoltar),
+    'inadimplentes:meus': useVaga(porVaga.get('inadimplentes:meus'), aoVoltar),
+    'revisar:todos': useVaga(porVaga.get('revisar:todos'), aoVoltar),
+    'revisar:meus': useVaga(porVaga.get('revisar:meus'), aoVoltar),
+    'validacao:todos': useVaga(porVaga.get('validacao:todos'), aoVoltar),
+    'validacao:meus': useVaga(porVaga.get('validacao:meus'), aoVoltar),
+    'financeiro:todos': useVaga(porVaga.get('financeiro:todos'), aoVoltar),
+    'financeiro:meus': useVaga(porVaga.get('financeiro:meus'), aoVoltar),
   };
 
   const fonte = <T>(c: ConsultaDoPainel): Fonte<T> => {
@@ -108,5 +109,9 @@ export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[]) {
     for (const vaga of new Set(cs.map(vagaDe))) vagasAtuais.current[vaga].recarregar();
   }, []);
 
-  return { fonte, dadosDeOutraChave, fontesDe, recarregar };
+  /** De quando é o dado mais antigo na tela (só no app de computador, que guarda o Início). */
+  const datas = Object.values(vagas).flatMap((v) => (v.ligada && v.em ? [v.em] : []));
+  const atualizadoEm = datas.length ? Math.min(...datas) : undefined;
+
+  return { fonte, dadosDeOutraChave, fontesDe, recarregar, atualizadoEm };
 }

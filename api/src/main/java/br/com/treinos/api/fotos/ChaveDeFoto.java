@@ -40,6 +40,11 @@ final class ChaveDeFoto {
         return prefixoDaConsultoria(consultoriaId) + "campeonato/" + videoId + ".mp4";
     }
 
+    /** Vídeo do treinador num exercício (e o envio dele ainda não conferido): {@code consultorias/<c>/exercicios/<id>.mp4}. */
+    static String deExercicio(UUID consultoriaId, UUID videoId) {
+        return prefixoDaConsultoria(consultoriaId) + "exercicios/" + videoId + ".mp4";
+    }
+
     /** Original do exame de sangue: {@code consultorias/<consultoriaId>/exames/<arquivoId>.pdf|jpg} (o id do arquivo do laudo; só UUIDs). */
     static String deExame(UUID consultoriaId, UUID arquivoId, String extensao) {
         return prefixoDaConsultoria(consultoriaId) + "exames/" + arquivoId + "." + extensao;
@@ -48,5 +53,14 @@ final class ChaveDeFoto {
     /** As duas chaves possíveis do arquivo do laudo: a fila de remoção só guarda o id, então quem apaga tenta as duas. */
     static List<String> deExameTodas(UUID consultoriaId, UUID arquivoId) {
         return List.of(deExame(consultoriaId, arquivoId, "pdf"), deExame(consultoriaId, arquivoId, "jpg"));
+    }
+
+    /** Comprovante de um lançamento do financeiro (o id é do servidor). */
+    static String deComprovante(UUID consultoriaId, UUID id, String extensao) {
+        return prefixoDaConsultoria(consultoriaId) + "comprovantes/" + id + "." + extensao;
+    }
+
+    static List<String> deComprovanteTodas(UUID consultoriaId, UUID id) {
+        return List.of(deComprovante(consultoriaId, id, "pdf"), deComprovante(consultoriaId, id, "jpg"));
     }
 }

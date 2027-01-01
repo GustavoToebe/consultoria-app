@@ -202,7 +202,7 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
             <View aria-live="polite">
               <Texto variante="subtitulo"><Texto variante="subtitulo" numerico>{resumo.total}</Texto> {resumo.unidade} · <Texto variante="subtitulo" numerico>{resumo.sensiveis}</Texto> com dado sensível{soAlunosProprios ? ' · só os próprios alunos' : ''}</Texto>
             </View>
-            {base ? <Texto variante="suave">{textoDoUso(base.usuarios)}</Texto> : null}
+            {base && base.usuarios !== null ? <Texto variante="suave">{textoDoUso(base.usuarios)}</Texto> : null}
             <Texto variante="suave" cor={cores.texto}>{EXPLICACAO_CURTA}</Texto>
             <SecaoRecolhivel titulo="Como funciona" nivel={3}>
               {/* R1128-C42: desmarcar só "Criar e editar" deixava a pessoa vendo sem ninguém perceber; o nível de cada recurso aparece embaixo do nome. */}

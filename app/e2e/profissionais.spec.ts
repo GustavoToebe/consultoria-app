@@ -384,6 +384,48 @@ for (const largura of [390, 1280]) {
   }
 }
 
+for (const largura of [390, 1280]) {
+  test(`editor: telefone em texto público avisa e não bloqueia (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { pedidos, errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'VITRINE_LER', 'VITRINE_ALTERAR', 'FINANCEIRO_LER'], vitrineHabilitada: true })),
+      'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+      'GET /perfil-profissional': { corpo: PERFIL },
+      'GET /perfis-profissionais': { corpo: [PERFIL] },
+      'PUT /perfil-profissional': { corpo: { ...PERFIL, versao: 2 } },
+      'GET /perfil-profissional/previa': { corpo: PUBLICO },
+      'GET /perfil-profissional/planos': { corpo: PLANOS },
+      'GET /publico/loja/{codigo}': { corpo: { marca: PUBLICO.marca, itens: [] } },
+    });
+    await page.goto('/treinador/vitrine/perfil-profissional');
+    const aviso = page.getByText('Parece um telefone, e este texto é público.', { exact: false });
+    const apresentacao = page.getByRole('textbox', { name: 'Apresentação' });
+    await expect(apresentacao).toHaveValue(PUBLICO.apresentacao!);
+    // O CREF e o campo do WhatsApp, já preenchidos, não avisam.
+    await expect(aviso).toHaveCount(0);
+    // Tecla a tecla: o aviso entra no meio da digitação sem tirar o foco do campo.
+    await apresentacao.fill('Chame: ');
+    await apresentacao.pressSequentially('(45) 98888-7777 sempre');
+    await expect(aviso).toHaveCount(1);
+    await expect(apresentacao).toBeFocused();
+    await expect(apresentacao).toHaveValue('Chame: (45) 98888-7777 sempre');
+    await page.getByRole('button', { name: 'Adicionar linha' }).click();
+    await page.getByRole('textbox', { name: 'Texto da linha 1' }).fill('Fale no 98888-7777');
+    await expect(aviso).toHaveCount(2);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await capturar(page, `editor-aviso-de-telefone-${largura}`);
+    await page.getByRole('button', { name: 'Salvar perfil' }).click();
+    await expect.poll(() => pedidos.find((p) => p.metodo === 'PUT')?.corpo).toMatchObject({ apresentacao: 'Chame: (45) 98888-7777 sempre' });
+    // O PUT simulado devolve o perfil sem o número: o aviso some junto.
+    await expect(aviso).toHaveCount(0);
+    await apresentacao.fill('Fone 3333-4444');
+    await expect(aviso).toHaveCount(1);
+    await apresentacao.fill('Turmas 2019-2023');
+    await expect(aviso).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 for (const [largura, altura] of [[1366, 768], [1920, 1080], [3440, 1440]]) {
   test(`editor: prévia ao lado com foto e capa (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });

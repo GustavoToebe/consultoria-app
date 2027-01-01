@@ -16,7 +16,7 @@ import { Texto } from '../../ui/Texto';
 
 const COMO_FUNCIONA = [
   { icone: PenLine, texto: `O ${NOME_DO_AGENTE} anota o seu jeito de falar, os assuntos, o formato e o que evitar. Ele não diz qual post foi melhor.` },
-  { icone: ShieldCheck, texto: 'Nome, @ e telefone de outras pessoas não são guardados.' },
+  { icone: ShieldCheck, texto: 'Nome de aluno, @ e telefone são retirados das legendas; confira se sobrou outro nome.' },
   { icone: Coins, texto: 'Gasta créditos: você vê o previsto antes de confirmar.' },
   { icone: CircleCheck, texto: 'Só passa a valer depois de “Usar nos meus posts”.' },
 ] as const;

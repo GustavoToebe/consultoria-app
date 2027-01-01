@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { EventoAuditoria } from '../../api/equipeTipos';
 import { listarAuditoria,pessoasAuditoria } from '../../api/rotas';
 import { atalhoDoEndereco, atalhoParaEndereco, OPCOES_DE_ATALHO, type AtalhoDeAuditoria } from '../../dominio/categoriasDeAuditoria';
@@ -9,7 +10,6 @@ import {
   CHAVES_DO_ENDERECO, chipsDosFiltros, lerDoEndereco, opcoesDePessoa, paraEndereco, pedidoComAtalho, pedidoDaApi, SEM_FILTROS, semEventos, semOFiltro, TAMANHO_MAXIMO_DA_BUSCA,
   type ChaveDoFiltro, type FiltrosDeAuditoria, type ParametrosDoEndereco,
 } from '../../dominio/filtrosDeAuditoria';
-import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { agruparPorDia, juntarPaginas, textoDaContagem } from '../../dominio/resumoDeAuditoria';
 import { useTema } from '../../tema/TemaProvider';
 import { LARGURA_LISTA, espaco } from '../../tema/tokens';
@@ -70,6 +70,7 @@ export function TelaAuditoria() {
 }
 
 function CorpoDaAuditoria() {
+  const hoje = useHojeEmBrasilia();
   const parametros=useLocalSearchParams<Record<keyof ParametrosDoEndereco|'atalho',string>>();
   const filtros=lerDoEndereco(parametros,ACOES_AUDITORIA);
   const atalho=atalhoDoEndereco(parametros.atalho);
@@ -148,7 +149,7 @@ function CorpoDaAuditoria() {
   const lista=itens.length&&dados?(
     <Cartao>
       <View style={desatualizada?estilos.esmaecido:null} pointerEvents={desatualizada?'none':'auto'}>
-        <ListaDeEventos grupos={agruparPorDia(itens,hojeEmBrasilia())} selecionadoId={selecionado?.id??null} aoEscolher={escolher}/>
+        <ListaDeEventos grupos={agruparPorDia(itens,hoje)} selecionadoId={selecionado?.id??null} aoEscolher={escolher}/>
       </View>
       {falhaDoMais?<MensagemErro texto={textoDoErro(falhaDoMais)} erro={falhaDoMais} tentarDeNovo={carregarMais}/>:null}
       {temMais&&!desatualizada?(

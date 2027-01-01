@@ -78,13 +78,13 @@ export function CartaoDaSequencia({ regras, leitor, largura }: { regras: RegrasD
   );
 }
 
-/** "Ranking do mês", ou da temporada. `desligado`: a consultoria desligou (só a equipe lê a explicação nesse caso). */
+/** "Ranking da pré-temporada", ou da temporada. `desligado`: a consultoria desligou (só a equipe lê a explicação nesse caso). */
 export function CartaoDoRanking({ regras, leitor, largura, desligado = false }: {
   regras: RegrasDaGamificacao; leitor: Leitor; largura: number; desligado?: boolean;
 }) {
   const { participantes } = regras.ranking;
   return (
-    <Cartao titulo={regras.modo === 'TEMPORADA' ? 'Ranking da temporada' : 'Ranking do mês'} aoLadoDoTitulo={desligado ? <Selo texto="Desligado" /> : null}
+    <Cartao titulo={regras.modo === 'TEMPORADA' ? 'Ranking da temporada' : 'Ranking da pré-temporada'} aoLadoDoTitulo={desligado ? <Selo texto="Desligado" /> : null}
       resumo={desligado || participantes == null ? undefined : textoDosParticipantes(participantes)}>
       <ListaComIcones compacta colunas="auto" larguraDisponivel={largura}
         itens={comIcones(regrasDoRanking(regras, leitor), [UserCheck, UserX, ListOrdered, Sparkles])} />

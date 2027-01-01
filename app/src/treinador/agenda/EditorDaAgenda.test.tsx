@@ -5,8 +5,9 @@ import { EditorDaAgenda } from './EditorDaAgenda';
 
 /**
  * O editor unificado (30/11) sobre os hooks e as regras de verdade, com a API, a sessão, o tema e as peças de `ui/` trocadas
- * por versões mínimas que expõem rótulo, valor e toque: segmento só ao criar, escopo de série com a data travada, Salvar
- * sem envio duplo, 422 no campo, rascunho que sobrevive ao erro e sem permissão. Só dados fictícios.
+ * por versões mínimas que expõem rótulo, valor e toque: segmento só ao criar, linhas que abrem e guardam, "Mais opções" levando
+ * tudo, escopo de série com a data travada, Salvar sem envio duplo, 422 na linha certa, rascunho que sobrevive ao erro e sem
+ * permissão. A largura do Jest (750) é a do celular; `noPc` troca a casca. Só dados fictícios.
  */
 jest.mock('../../api/rotas', () => ({
   criarCompromisso: jest.fn(), alterarCompromisso: jest.fn(), listarAlunosOcupados: jest.fn(() => Promise.resolve([])),
@@ -34,12 +35,17 @@ const Rotulado = (tipo: string) => (p: { rotulo?: string; descricao?: string; er
 jest.mock('../../ui/Botao', () => ({ Botao: Toque }));
 jest.mock('../../ui/IconeBotao', () => ({ IconeBotao: Toque }));
 jest.mock('../../ui/Folha', () => ({
-  Folha: ({ titulo, children, rodape, statusDoRodape }: { titulo: string; children?: unknown; rodape?: unknown; statusDoRodape?: unknown }) =>
-    h(RN().View, { testID: `folha:${titulo}` }, children, statusDoRodape, rodape),
+  Folha: ({ titulo, faixa, children, rodape, statusDoRodape }: { titulo: string; faixa?: unknown; children?: unknown; rodape?: unknown; statusDoRodape?: unknown }) =>
+    h(RN().View, { testID: `folha:${titulo}` }, faixa, children, statusDoRodape, rodape),
 }));
-jest.mock('../../ui/Grade', () => ({ Grade: passa }));
+jest.mock('./BalaoDoItem', () => ({
+  CartaoAncorado: ({ titulo, children, rodape }: { titulo: string; children?: unknown; rodape?: unknown }) => h(RN().View, { testID: `cartao:${titulo}` }, children, rodape),
+}));
+jest.mock('./CampoDeHora', () => ({ CampoDeHora: Rotulado('hora') }));
+jest.mock('../../ui/CaixaSelecao', () => ({ CaixaSelecao: Rotulado('caixa') }));
+jest.mock('../../ui/FotoDePerfil', () => ({ IniciaisDePerfil: () => null }));
 jest.mock('./itemDaAgenda', () => ({ MarcadorDaAgenda: () => null }));
-jest.mock('../../ui/LinhaDeAcoes', () => ({ LinhaDeAcoes: passa }));
+jest.mock('../../ui/LinhaDeAcoes', () => ({ LinhaDeAcoes: passa, RodapeDeAcoes: passa }));
 jest.mock('../../ui/Esqueleto', () => ({ Esqueleto: ({ texto }: { texto: string }) => h(RN().Text, null, texto) }));
 jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown }) => h(RN().Text, null, children) }));
 jest.mock('../../ui/Estados', () => ({
@@ -77,6 +83,10 @@ async function montar(elemento: unknown) {
   return { raiz, achar, existe, tocar, textos };
 }
 
+const janela = RN().Dimensions.get('window');
+const noPc = () => RN().Dimensions.set({ window: { ...janela, width: 1280, height: 900 } });
+afterEach(() => RN().Dimensions.set({ window: janela }));
+
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.clearAllMocks();
@@ -90,12 +100,45 @@ describe('EditorDaAgenda', () => {
     const segmento = t.achar('escolha:O que criar');
     expect(segmento.props.valor).toBe('evento');
     expect(t.existe('campo:Título')).toBe(true);
-    expect(t.textos()).toContain('Notificações · 1 de 5');
-    // Troca para o compromisso: sem título, com alunos "0 de 20".
+    expect(t.textos()).toContain('30 minutos antes');
+    expect(t.textos()).toContain('Só para você');
+    // Troca para o compromisso: sem título, com o "Adicionar aluno".
     await Renderer.act(async () => { (segmento.props.aoMudar as (v: string) => void)('compromisso'); });
     expect(t.existe('campo:Título')).toBe(false);
-    expect(t.textos()).toContain('Alunos · 0 de 20');
+    expect(t.textos()).toContain('Para o aluno e para você');
     expect(t.existe('lista:Aluno')).toBe(true);
+  });
+
+  it('com o aluno já escolhido (ficha), abre pequeno com ele no compromisso e salva sem procurar de novo', async () => {
+    rotas.criarCompromisso.mockResolvedValue(compromisso());
+    const aoSalvar = jest.fn();
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={aoSalvar} inicial={{ aluno: { id: 'a7', nome: 'Aluna da Ficha' }, data: '2030-11-05', hora: '09:00' }} />);
+    expect(t.achar('escolha:O que criar').props.valor).toBe('compromisso');
+    expect(t.textos()).toContain('Aluna da Ficha');
+    await t.tocar('Salvar');
+    expect(rotas.criarCompromisso.mock.calls[0][0]).toMatchObject({ alunoIds: ['a7'] });
+    expect(aoSalvar).toHaveBeenCalledTimes(1);
+  });
+
+  it('a linha abre os campos no lugar, fechar guarda o que foi digitado e "Mais opções" leva tudo para a janela grande', async () => {
+    noPc();
+    const aoMarcar = jest.fn();
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} aoMarcar={aoMarcar} ancora={{ x: 0, y: 0, w: 10, h: 10 }}
+      inicial={{ data: '2030-11-05', hora: '09:00', duracao: '45' }} />);
+    expect(t.existe('cartao:Criar')).toBe(true);
+    expect(aoMarcar).toHaveBeenLastCalledWith({ faixa: { data: '2030-11-05', inicio: 540, fim: 585 }, nome: 'Novo compromisso · Consulta' });
+    expect(t.existe('campo:Local (opcional)')).toBe(false);
+    await t.tocar('Local: Adicionar local ou link da chamada');
+    await Renderer.act(async () => { (t.achar('campo:Local (opcional)').props.aoMudar as (v: string) => void)('Sala 2'); });
+    await t.tocar('Fechar local');
+    expect(t.existe('campo:Local (opcional)')).toBe(false);
+    expect(t.textos()).toContain('Sala 2');
+    await t.tocar('Mais opções');
+    expect(t.existe('folha:Compromisso com aluno')).toBe(true);
+    expect(t.achar('campo:Local (opcional)').props.valor).toBe('Sala 2');
+    expect(t.achar('hora:Fim').props.texto).toBe('09:45');
+    expect(aoMarcar).toHaveBeenLastCalledWith(null);
+    expect(t.textos()).not.toContain('Mais opções');
   });
 
   it('editar um compromisso de série: sem segmento, "Só este" de partida e a data travada fora dele, com o motivo', async () => {
@@ -105,6 +148,7 @@ describe('EditorDaAgenda', () => {
     expect(t.existe('escolha:O que criar')).toBe(false);
     const escopo = t.achar('escolha:Salvar em');
     expect(escopo.props.valor).toBe('ESTA');
+    await t.tocar('Horário: Ter., 5 de nov. de 2030 · 09:00 – 10:00');
     expect(t.achar('data:Data').props.desabilitado).toBe(false);
     await Renderer.act(async () => { (escopo.props.aoMudar as (v: string) => void)('TODAS'); });
     expect(t.achar('data:Data').props.desabilitado).toBe(true);
@@ -144,6 +188,7 @@ describe('EditorDaAgenda', () => {
     await Renderer.act(async () => { (t.achar('lista:Aluno').props.aoMudar as (id: string) => void)('a1'); });
     await t.tocar('Salvar');
     expect(rotas.criarCompromisso).toHaveBeenCalledTimes(1);
+    // A linha do local estava fechada: o erro a abre.
     expect(t.achar('campo:Local (opcional)').props.erro).toBe('Local recusado.');
     expect(t.textos()).toContain('Aluno Fictício');
     await t.tocar('Salvar');

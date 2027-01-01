@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type {
   Encerramento,
@@ -19,7 +20,6 @@ import {
   origemDaInscricao,
   reabrirInscricao,
 } from '../../api/rotas';
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { chamarDeNovoDaTela, motivoDeChamarDeNovo, textoDeTentativas } from '../../dominio/atendimentoDoDia';
 import { planoDoInteressado, podeGerarCobranca } from '../../dominio/cobrancaDoInteressado';
 import { centavosParaTela, dataHoraParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
@@ -223,6 +223,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   aoRecarregar: () => void;
   aoAbrirOutra: (id: string) => void;
 }) {
+  const hoje = useHojeEmBrasilia();
   const { pode, marca } = useSessao();
   const { avisar } = useAviso();
   const avisoDoPlano = useAvisoDoPlano(aoFechar);
@@ -283,7 +284,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   const [motivoDetalhe, setMotivoDetalhe] = useState('');
   // "Chamar de novo em" é só da desistência: em "Recusada" o campo some e a data não vai.
   const [chamarEm, setChamarEm] = useState('');
-  const chamar = chamarDeNovoDaTela(encerramento === 'DESISTIU' ? chamarEm : '', hojeEmBrasilia());
+  const chamar = chamarDeNovoDaTela(encerramento === 'DESISTIU' ? chamarEm : '', hoje);
   // O dinheiro do link já entrou e não volta sozinho: a API só encerra com esta ciência.
   const pagouOnline = dados.pagamento === 'PAGO_ONLINE';
   const [ciente, setCiente] = useState(false);
@@ -382,7 +383,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   const retornoMaisAntigo = dados.retornos.filter((r) => !r.concluidoEm).map((r) => r.data).sort()[0];
   const abas = [
     { valor: 'atendimento' as const, rotulo: 'Atendimento',
-      detalhe: estaAberta(dados.situacao) && retornoMaisAntigo ? seloDoRetorno(retornoMaisAntigo, hojeEmBrasilia())?.texto : undefined },
+      detalhe: estaAberta(dados.situacao) && retornoMaisAntigo ? seloDoRetorno(retornoMaisAntigo, hoje)?.texto : undefined },
     ...(temRespostas(dados) ? [{ valor: 'inscricao' as const, rotulo: 'Inscrição' }] : []),
     { valor: 'historico' as const, rotulo: 'Proposta e histórico', detalhe: temProposta(proposta) ? 'Com proposta' : undefined },
   ];

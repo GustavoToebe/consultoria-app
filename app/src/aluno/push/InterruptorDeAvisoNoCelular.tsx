@@ -83,9 +83,10 @@ export function InterruptorDeAvisoNoCelular() {
 
 /**
  * Lembrete diário da aluna (V214; desligado até ela ligar). A preferência é da conta e o servidor diz se o lembrete existe para
- * ela (`lembreteDisponivel`): sem resposta ou sem o acompanhamento, nada aparece. Só em memória, nada no aparelho.
+ * ela (`lembreteDisponivel`): sem resposta ou sem o acompanhamento, nada aparece. Só em memória, nada no aparelho. Também nas
+ * Configurações do ciclo, com a `nota` de onde ele chega.
  */
-function InterruptorDoLembrete() {
+export function InterruptorDoLembrete({ nota }: { nota?: string | null } = {}) {
   const { avisar } = useAviso();
   const carga = useCarregar('lembrete-diario', () => obterPreferenciaDoLembrete());
   const ocupado = useRef(false);
@@ -102,5 +103,5 @@ function InterruptorDoLembrete() {
     );
   };
 
-  return <Interruptor rotulo={ROTULO_DO_LEMBRETE_DIARIO} ajuda={AJUDA_DO_LEMBRETE_DIARIO} valor={atual.lembreteDiario} aoMudar={mudar} />;
+  return <Interruptor rotulo={ROTULO_DO_LEMBRETE_DIARIO} ajuda={nota ? `${AJUDA_DO_LEMBRETE_DIARIO} ${nota}` : AJUDA_DO_LEMBRETE_DIARIO} valor={atual.lembreteDiario} aoMudar={mudar} />;
 }

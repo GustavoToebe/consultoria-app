@@ -5,7 +5,7 @@ import type { DocumentoDoPost, EstiloDoPost, PaginaDoPost, Post, TamanhoDaMarca,
 import { contraste } from '../tema/tokens';
 import { ajustarTexto, entrelinhaDoTexto, FORMATOS_DA_ARTE, type Arte, type ElementoDaArte, type TextoDaArte } from './arte';
 import {
-  arrobaDe, arteDoPost, brilhoDe, CAMPOS_DO_TIPO, CLARO, NOITE, comContrasteCorrigido, comEstilo, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, LIMITES_DO_POST, logoDaPagina, logoEscura,
+  arrobaDe, arteDoPost, brilhoDe, CAMPOS_DO_TIPO, CLARO, NOITE, comContrasteCorrigido, comEstilo, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, limiteDosItens, LIMITES_DO_POST, logoDaPagina, logoEscura,
   hashtagsDe, legendaParaColar, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, posicoesDoTexto, postAlterado, problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema, type PostEmEdicao,
 } from './post';
 import { SUGESTOES, sugestoesDoDia } from './sugestoesDePost';
@@ -31,7 +31,7 @@ const PAGINAS: Partial<PaginaDoPost>[] = [
   { titulo: 'Sem imagem escolhida', fundo: 'IMAGEM' },
 ];
 const TIPOS = Object.keys(CAMPOS_DO_TIPO) as TipoDePagina[];
-const ESTILOS: EstiloDoPost[] = ['IMPACTO', 'ELEGANTE', 'MODERNO', 'MINIMALISTA', 'TEXTO', 'NEON'];
+const ESTILOS: EstiloDoPost[] = ['IMPACTO', 'ELEGANTE', 'MODERNO', 'MINIMALISTA', 'TEXTO', 'NEON', 'MANCHETE'];
 /** Palavras de verdade até o tamanho pedido. */
 const ate = (n: number) => LONGO.repeat(3).slice(0, n).trim();
 /** A página de cada tipo com todos os campos, no tamanho pedido (`cheio`: o máximo que a API aceita). */
@@ -43,7 +43,7 @@ function completa(tipo: TipoDePagina, cheio: boolean): Partial<PaginaDoPost> {
     tipo,
     titulo: cheio ? ate(LIMITES_DO_POST.tituloDaPagina) : 'Organize a sua semana',
     texto: cheio ? ate(LIMITES_DO_POST.textoDaPagina) : 'Um passo de cada vez.',
-    itens: cheio ? itens(LIMITES_DO_POST.itensDaLista, LIMITES_DO_POST.itemDaLista) : curto('').itens,
+    itens: cheio ? itens(limiteDosItens(tipo).quantos, limiteDosItens(tipo).tamanho) : curto('').itens,
     colunas: [coluna(tipo === 'COMPARACAO' ? 'Sem agenda' : ''), coluna(tipo === 'COMPARACAO' ? 'Com agenda' : '')],
   };
 }
@@ -65,6 +65,8 @@ const casos = () => [
   ...['#000000', '#FFFFFF', '#F2C94C', '#000080', '#0F766E'].map((destaque) => gerar(documento([{ ...completa('CAPA', false), fundo: 'DESTAQUE' }],
     { estilo: 'NEON', cores: { fundo: '#FFFFFF', texto: '#000000', destaque } }), 'FEED', true)),
   ...(['SO_NOME', 'GRANDE'] as const).map((tamanhoDaMarca) => gerar(documento([completa('LISTA', false)], { estilo: 'TEXTO', tamanhoDaMarca }), 'FEED', true)),
+  // Com outra página depois: a seta da Manchete aparece.
+  ...FORMATOS_DA_ARTE.map((formato) => gerar(documento([completa('CAPA', false), completa('TEXTO', false)], { estilo: 'MANCHETE', formato, cores: paletasDoPost('#C8102E')[1].cores }), formato, true)),
 ];
 
 test('a arte é a mesma do servidor (paridade-post/casos.json)', () => {

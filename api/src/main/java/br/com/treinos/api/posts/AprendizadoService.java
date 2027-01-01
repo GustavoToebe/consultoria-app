@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
  * "Ensinar com os seus posts": a IA lê de 5 a 20 posts que o treinador já publicou (legendas coladas e prints) e devolve o jeito
  * de falar, os assuntos, o formato e o que evitar. <b>Nada é gravado aqui</b>, nem as legendas nem os prints nem o resultado: a
  * pessoa edita e só "Usar nos meus posts" guarda, na seção {@code POSTS} do "Como eu trabalho" (a memória que o Over já tem).
- * O que vem dos posts é dado, nunca instrução, e nada dele vai a log. Cobra créditos pelo que rodou; falha e recusa não cobram.
+ * O que vem dos posts é dado, nunca instrução, e nada dele vai a log. Cobra créditos pelo que rodou, até o máximo previsto; falha e recusa não cobram.
  */
 @Service
 public class AprendizadoService {
@@ -154,7 +154,8 @@ public class AprendizadoService {
                 .map(l -> ReferenciaService.ARROBA.matcher(semDado.apply(l)).replaceAll("").replace('<', ' ').replace('>', ' '))
                 .toList();
         List<byte[]> imagens = prints.stream().map(ImagemParaLeitura::jpeg).toList();
-        int entrada = entrada(limpas.stream().mapToInt(String::length).sum(), imagens.size());
+        // Pelas escritas, como a previsão: o marcador da limpeza pode alongar o texto e a reserva passaria do máximo mostrado.
+        int entrada = entrada(escritas.stream().mapToInt(String::length).sum(), imagens.size());
         ProvedorDoAgente.Pedido pedido = pedido(limpas, imagens);
 
         try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
@@ -165,7 +166,9 @@ public class AprendizadoService {
                 Aprendizado lido = conferir(resposta);
                 BigDecimal gasto = CustoDoAgente.usd(resposta.uso(), ModeloDoOver.HAIKU);
                 long cobrado = transacao.execute(s -> {
-                    long creditado = creditos.liquidar(reserva, CustoDoAgente.creditos(gasto, propriedades));
+                    // O máximo mostrado antes de confirmar é o teto: o que passar dele não é cobrado.
+                    long creditado = creditos.liquidar(reserva,
+                            Math.min(CustoDoAgente.creditos(gasto, propriedades), reserva.total()));
                     auditoria.registrarEvento("POST_APRENDIZADO_LIDO", "CONSULTORIA", TenantContext.get(),
                             "Leu posts com IA para o Over aprender o jeito da consultoria.");
                     return creditado;

@@ -16,7 +16,7 @@ export type TipoDaCriacao = 'compromisso' | 'evento';
 
 export const ROTULOS_DA_CRIACAO: Record<TipoDaCriacao, string> = { compromisso: 'Compromisso com aluno', evento: 'Evento pessoal' };
 
-/** Um formulário já preenchido que abre a janela "Criar": o "Mais opções" da criação rápida e o "Duplicar". */
+/** Um formulário já preenchido que abre a janela grande: o "Duplicar". */
 export interface RascunhoDaCriacao {
   tipo: TipoDaCriacao;
   /** Só o do outro tipo pode faltar: a janela o abre com o dia e a hora do que veio. */
@@ -24,8 +24,6 @@ export interface RascunhoDaCriacao {
   evento?: FormularioDoEvento;
   /** Nome de cada aluno escolhido. */
   nomes?: Readonly<Record<string, string>>;
-  /** Já tem algo digitado pela pessoa: fechar pergunta antes. */
-  alterado: boolean;
 }
 
 /** Cópia avulsa do compromisso, sem quem cancelou (a não ser que todos tenham cancelado). */
@@ -33,14 +31,14 @@ export function copiaDoCompromisso(c: Compromisso): RascunhoDaCriacao {
   const ficaram = c.participantes.filter((p) => p.situacao !== 'CANCELADO');
   const alunos = ficaram.length ? ficaram : c.participantes;
   return {
-    tipo: 'compromisso', alterado: false, nomes: Object.fromEntries(alunos.map((p) => [p.id, p.nome ?? 'Aluno'])),
+    tipo: 'compromisso', nomes: Object.fromEntries(alunos.map((p) => [p.id, p.nome ?? 'Aluno'])),
     compromisso: { ...formularioDoCompromisso(c), alunoIds: alunos.map((p) => p.id) },
   };
 }
 
 /** Cópia avulsa do evento (ou da ocorrência aberta), sem a repetição da série. */
 export const copiaDoEvento = (e: EventoDetalhe): RascunhoDaCriacao =>
-  ({ tipo: 'evento', alterado: false, evento: { ...formularioDoEvento(e), repeticao: { ...SEM_REPETICAO_DO_EVENTO, dias: [] } } });
+  ({ tipo: 'evento', evento: { ...formularioDoEvento(e), repeticao: { ...SEM_REPETICAO_DO_EVENTO, dias: [] } } });
 
 /** Passo do início sugerido: de meia em meia hora, como no Google Agenda. */
 const PASSO_DO_INICIO_SUGERIDO = 30;

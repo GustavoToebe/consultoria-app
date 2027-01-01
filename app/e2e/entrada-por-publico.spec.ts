@@ -352,7 +352,8 @@ test('aba do navegador, manifesto PWA e símbolo vetorial do Overtraining nas en
   await page.goto('/aluno/entrar');
 
   // Links do <head> vindos de public/index.html (sem favicon duplicado).
-  await expect(page.locator('head link[rel="icon"]')).toHaveCount(2);
+  await expect(page.locator('head link[rel="icon"]')).toHaveCount(3);
+  await expect(page.locator('head link[rel="icon"][href="/icon-192.png"][sizes="192x192"]')).toHaveCount(1);
   await expect(page.locator('head link[rel="icon"][href="/favicon.ico"]')).toHaveCount(1);
   await expect(page.locator('head link[rel="icon"][href="/favicon.svg"][type="image/svg+xml"]')).toHaveCount(1);
   await expect(page.locator('head link[rel="apple-touch-icon"][href="/apple-touch-icon.png"]')).toHaveCount(1);
@@ -395,4 +396,31 @@ test('aba do navegador, manifesto PWA e símbolo vetorial do Overtraining nas en
       { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   });
+});
+
+test('overtraining.app sem sessão abre a apresentação, com a campanha do link; o Voltar não prende e quem tem conta no aparelho abre a área', async ({ page, baseURL }) => {
+  await simularApi(page);
+  // O endereço de produção servido pelo app local; a apresentação (`site/`) é outra página, aqui só um título.
+  await page.route('https://overtraining.app/**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.startsWith('/api/')) return route.fallback();
+    return route.fulfill({ response: await route.fetch({ url: new URL(pathname, baseURL).href }) });
+  });
+  await page.route('https://www.overtraining.app/**', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<h1>Apresentação</h1>' }));
+
+  await page.goto('/privacidade');
+  await page.goto('https://overtraining.app/?utm_source=instagram&outro=1');
+  await expect(page.getByRole('heading', { name: 'Apresentação' })).toBeVisible();
+  await expect(page).toHaveURL('https://www.overtraining.app/?utm_source=instagram');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/privacidade$/);
+
+  // O link direto de entrar continua no app.
+  await page.goto('https://overtraining.app/entrar');
+  await expect(page.getByRole('link', { name: 'Área do aluno' })).toBeVisible();
+  // O servidor falhou ao confirmar a sessão (não a recusou): quem tem a conta no aparelho abre a sua área, sem passar pela apresentação.
+  await page.route('**/api/auth/refresh', (route) => json(route, erroApi(503, 'Fora do ar.').corpo, 503));
+  await page.evaluate(() => localStorage.setItem('treinos:perfil', '{"usuario":{"id":"x","papel":"ALUNO"}}'));
+  await page.goto('https://overtraining.app/');
+  await expect(page).toHaveURL(/^https:\/\/overtraining\.app\/aluno/);
 });

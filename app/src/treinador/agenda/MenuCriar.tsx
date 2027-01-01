@@ -23,7 +23,7 @@ const LARGURA_DO_MENU = 260;
 
 /**
  * "Criar" da Agenda (o primário da tela, com a seta do menu; Menu Button da WAI-ARIA APG): um menu com "Compromisso com
- * aluno" e "Evento pessoal", colado ao botão (embaixo, alinhado à direita no cabeçalho ou à esquerda no topo da coluna, sem
+ * aluno" e "Evento pessoal", só ícone e nome (29/12), colado ao botão (embaixo, alinhado à direita no cabeçalho ou à esquerda no topo da coluna, sem
  * sair da janela). Abre com o foco no primeiro item; na web as setas para cima e para baixo andam entre os itens (dando a
  * volta) e Home e End vão às pontas, como num menu do sistema. Fecha com Esc, tocando fora ou escolhendo, e o foco volta ao
  * "Criar". Os dois itens pedem a mesma permissão (`AGENDA_ALTERAR`), então o menu sempre tem os dois.
@@ -87,9 +87,8 @@ export function MenuCriar({ aoCompromisso, aoEvento, aoMudarAberto, naColuna }: 
             style={[estilos.menu, {
               top: ancora.y + ancora.h + espaco(0.5), left: esquerda, backgroundColor: cores.superficie, borderColor: cores.borda, borderWidth: bordas.bloco,
             }]}>
-            <Item refDoItem={primeiro} Icone={UserPlus} rotulo="Compromisso com aluno" descricao="Consulta, retorno ou avaliação" aoTocar={() => fechar(aoCompromisso)} />
-            <View style={[estilos.divisor, { backgroundColor: cores.divisor }]} />
-            <Item refDoItem={segundo} Icone={CalendarPlus} rotulo="Evento pessoal" descricao="Só seu, sem aluno" aoTocar={() => fechar(aoEvento)} />
+            <Item refDoItem={primeiro} Icone={UserPlus} rotulo="Compromisso com aluno" aoTocar={() => fechar(aoCompromisso)} />
+            <Item refDoItem={segundo} Icone={CalendarPlus} rotulo="Evento pessoal" aoTocar={() => fechar(aoEvento)} />
           </View>
         </Modal>
       ) : null}
@@ -97,20 +96,15 @@ export function MenuCriar({ aoCompromisso, aoEvento, aoMudarAberto, naColuna }: 
   );
 }
 
-function Item({ Icone, rotulo, descricao, aoTocar, refDoItem }: {
-  Icone: typeof Plus; rotulo: string; descricao: string; aoTocar: () => void; refDoItem?: RefObject<View | null>;
+function Item({ Icone, rotulo, aoTocar, refDoItem }: {
+  Icone: typeof Plus; rotulo: string; aoTocar: () => void; refDoItem?: RefObject<View | null>;
 }) {
   const { cores } = useTema();
   return (
-    <Pressable ref={refDoItem} role="menuitem" accessibilityLabel={`${rotulo}. ${descricao}`} onPress={aoTocar}
+    <Pressable ref={refDoItem} role="menuitem" onPress={aoTocar}
       style={(e) => [estilos.item, sobre(e) && { backgroundColor: cores.sobre }]}>
-      <View style={[estilos.icone, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
-        <Icone size={20} color={cores.texto} strokeWidth={2} />
-      </View>
-      <View style={estilos.textos}>
-        <Texto style={estilos.rotulo}>{rotulo}</Texto>
-        <Texto variante="pequeno" cor={cores.textoSuave}>{descricao}</Texto>
-      </View>
+      <Icone size={20} color={cores.textoSuave} strokeWidth={2} aria-hidden />
+      <Texto style={estilos.rotulo}>{rotulo}</Texto>
     </Pressable>
   );
 }
@@ -123,10 +117,7 @@ const estilos = StyleSheet.create({
   },
   botaoNaColuna: { alignSelf: 'stretch' },
   rotuloDoBotao: { fontFamily: fontes.semi, fontSize: 15 },
-  menu: { position: 'absolute', width: LARGURA_DO_MENU, borderRadius: RAIO, paddingVertical: espaco(0.5), overflow: 'hidden' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE + espaco(1.5), paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.5) },
-  icone: { width: 36, height: 36, borderRadius: RAIO, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  divisor: { height: 1, marginHorizontal: espaco(1.5) },
-  textos: { flexShrink: 1, gap: 2 },
+  menu: { position: 'absolute', width: LARGURA_DO_MENU, borderRadius: RAIO, padding: espaco(0.75), overflow: 'hidden' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.25), borderRadius: RAIO_CONTROLE },
   rotulo: { fontFamily: fontes.semi },
 });

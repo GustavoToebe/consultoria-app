@@ -4,6 +4,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 import type { CorDaTag, TagDaConsultoria, TagDeAluno } from '../../api/tipos';
 import { contadorDoNome } from '../../dominio/listaDeTags';
 import { MAXIMO_DO_NOME_DA_TAG, nomeDaCor, textoDeRenomear } from '../../dominio/tagsDeAluno';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
 import { Campo } from '../../ui/Campo';
@@ -55,13 +56,14 @@ export function CorpoDoFormularioDaTag({ campo, nome, cor, erro, tag, aoMudarNom
   aoMudarNome: (n: string) => void; aoMudarCor: (c: CorDaTag) => void; aoEnviar: () => void;
 }) {
   const { cores } = useTema();
+  const { soAlunosProprios } = useSessao();
   const [previa, setPrevia] = useState<CorDaTag | null>(null);
   const nomeDaPrevia = nome.trim() || 'Nome da tag';
   return (
     <View style={estilos.uma}>
       <Campo ref={campo} rotulo="Nome" rotuloAcessivel={tag ? `Nome da tag ${tag.nome}` : 'Nome da nova tag'} valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG}
         autoCorrect={false} autoComplete="off" sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erro?.noCampo === 'nome' ? erro.mensagem : null}
-        ajuda={tag ? textoDeRenomear(tag) : undefined} submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoEnviar} aoMudar={aoMudarNome} />
+        ajuda={tag ? textoDeRenomear(soAlunosProprios ? { totalAlunos: null } : tag) : undefined} submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoEnviar} aoMudar={aoMudarNome} />
       <Secao titulo="Cor da tag">
         <CoresDaTag rotulo={tag ? `Cor da tag ${tag.nome}` : 'Cor da nova tag'} valor={cor} nomeDaTag={nomeDaPrevia} aoEscolher={aoMudarCor} aoPrever={setPrevia} />
         {erro?.noCampo === 'cor' ? <Texto variante="pequeno" cor={cores.perigo}>{erro.mensagem}</Texto> : null}

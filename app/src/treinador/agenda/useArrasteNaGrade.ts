@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Platform, type ScrollView, type View } from 'react-native';
 
 import {
-  type FaixaDaGrade, faixaDoItem, faixaEsticada, faixaMarcada, faixaMovida, mesmaFaixa, podeArrastar,
+  type FaixaDaGrade, faixaDoItem, faixaEsticada, faixaMarcada, faixaMovida, mesmaFaixa,
 } from '../../dominio/agendaArraste';
 import type { ItemDoCalendario, RetanguloNaJanela } from '../../dominio/agendaCalendario';
 
@@ -21,6 +21,8 @@ interface Opcoes {
   ate: number;
   itens: readonly ItemDoCalendario[];
   rolagem: RefObject<ScrollView | null>;
+  /** Quais itens saem do lugar. */
+  podeMover: (item: ItemDoCalendario) => boolean;
   aoMarcar?: (faixa: FaixaDaGrade, ancora: RetanguloNaJanela) => void;
   aoMudar?: (item: ItemDoCalendario, faixa: FaixaDaGrade) => void;
 }
@@ -63,7 +65,7 @@ export function useArrasteNaGrade(opcoes: Opcoes) {
       const doItem = e.target.closest<HTMLElement>('[data-item]');
       const naBorda = e.target.closest('[data-borda]') !== null;
       const item = doItem ? atuais.current.itens.find((i) => i.chave === doItem.dataset.item) ?? null : null;
-      if (doItem ? !item || !atuais.current.aoMudar || !podeArrastar(item) : !atuais.current.aoMarcar) return;
+      if (doItem ? !item || !atuais.current.aoMudar || !atuais.current.podeMover(item) : !atuais.current.aoMarcar) return;
 
       const minutoEm = (y: number) => {
         const { de, ate, alturaDaHora } = atuais.current;

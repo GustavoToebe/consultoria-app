@@ -2,7 +2,9 @@ package br.com.treinos.api.posts;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
+import br.com.treinos.api.agente.UsoDoProvedor;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.tenant.TenantContext;
@@ -27,6 +29,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -197,6 +200,24 @@ class AprendizadoIntegrationTest extends AbstractIntegrationTest {
         ProvedorDoAgenteDeTeste.enfileirarFalha();
         enviar(admin, 0, 503, CINCO);
         assertThat(disponivel()).isEqualTo(antes);
+    }
+
+    @Test
+    void naoCobraMaisQueOMaximoMostradoAntesDeConfirmar() throws Exception {
+        String[] legendas = {"Semana organizada", "Bastidores do atendimento", "Mito ou verdade sobre descanso",
+                "Ideias para o dia", "Constância no treino"};
+        int caracteres = Arrays.stream(legendas).mapToInt(String::length).sum();
+        JsonNode previsao = api.get("/posts/aprendizado/previsao?caracteres=" + caracteres + "&prints=0", admin, 200);
+        long maximo = previsao.get("maximo").asLong();
+        long antes = previsao.get("disponivel").asLong();
+        assertThat(antes).isGreaterThan(maximo);
+        // O provedor gastou muito além do previsto.
+        ProvedorDoAgenteDeTeste.enfileirar(new ProvedorDoAgente.Resposta(
+                ProvedorDoAgenteDeTeste.texto("{\"jeitoDeFalar\":[\"Direto\"]}").conteudo(), "end_turn",
+                new UsoDoProvedor(100_000, 1_500, 0, 0)));
+
+        assertThat(enviar(admin, 0, 200, legendas).get("creditos").asLong()).isEqualTo(maximo);
+        assertThat(disponivel()).isEqualTo(antes - maximo);
     }
 
     @Test

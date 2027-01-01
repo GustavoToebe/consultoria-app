@@ -3,6 +3,7 @@ package br.com.treinos.api.auth;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
@@ -40,6 +41,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
      */
     @Query("select u.limiteDeAlunos from Usuario u where u.id = :id and u.consultoriaId = :consultoriaId")
     Optional<Integer> limiteDeAlunos(UUID id, UUID consultoriaId);
+
+    /** Reserva o dia da janela do fim do teste: 1 só para quem chegar primeiro (dois aparelhos ao mesmo tempo ficam em fila na linha). */
+    @Modifying
+    @Query("update Usuario u set u.avisoDoTesteEm = :hoje where u.id = :id and u.consultoriaId = :consultoriaId "
+            + "and (u.avisoDoTesteEm is null or u.avisoDoTesteEm < :hoje)")
+    int reservarAvisoDoTeste(UUID id, UUID consultoriaId, java.time.LocalDate hoje);
 
     /**
      * Todas as contas do e-mail (V146: uma por consultoria, no máximo), da mais antiga para a mais nova. O e-mail já chega

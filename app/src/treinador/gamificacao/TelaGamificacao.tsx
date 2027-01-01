@@ -15,6 +15,7 @@ import { Tela } from '../../ui/Tela';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 import { CartaoDosEmblemas } from './CartaoDosEmblemas';
+import { EstilosDoElo } from './EstilosDoElo';
 import { OQueOAlunoVe } from './OQueOAlunoVe';
 
 /** Área útil em que a explicação abre em duas colunas (os oito elos ainda cabem em linha na metade). */
@@ -22,7 +23,7 @@ const DUAS_COLUNAS = 1240;
 const VAO = espaco(3);
 
 /**
- * Configurações › Gamificação: as duas chaves da consultoria (gravadas ao marcar) com a prévia do aluno e a explicação das
+ * Configurações › Gamificação: as chaves da consultoria (gravadas ao marcar), com a prévia do aluno e os estilos do elo, e a explicação das
  * regras, que continua com a gamificação desligada. Exige `COMUNIDADE_MODERAR`. Todo número vem da API, e o `modo` dela
  * escolhe a regra inteira (permanente ou da temporada).
  */
@@ -41,19 +42,21 @@ function Conteudo() {
   const regras = useCarregar('regras-da-gamificacao', () => obterRegrasDaGamificacao());
   const { avisar } = useAviso();
   const [salvando, setSalvando] = useState(false);
-  const [falha, setFalha] = useState<unknown>(null);
+  /** O erro aparece no cartão da chave que o causou. */
+  const [falha, setFalha] = useState<{ cartao: 'chaves' | 'estilos'; erro: unknown } | null>(null);
   const area = useAreaDaTela().largura;
   // O recuo e o contorno do `Cartao`.
   const recuo = 2 * espaco(useWindowDimensions().width >= LARGURA_MENU_LATERAL ? 2.5 : 2) + 2;
 
-  const salvar = async (nova: ConfiguracaoDaGamificacao) => {
+  const salvar = async (cartao: 'chaves' | 'estilos', nova: ConfiguracaoDaGamificacao) => {
     setSalvando(true);
     setFalha(null);
     try {
-      chaves.definir(await alterarConfiguracaoDaGamificacao(nova));
+      // Ausente no pedido, a API deixa os estilos como estão: ligar uma chave não desfaz a escolha feita noutra tela.
+      chaves.definir(await alterarConfiguracaoDaGamificacao(cartao === 'chaves' ? { ...nova, estilosDoElo: undefined } : nova));
       avisar('Gamificação salva', 'sucesso');
     } catch (erro) {
-      setFalha(erro);
+      setFalha({ cartao, erro });
     } finally {
       setSalvando(false);
     }
@@ -61,7 +64,12 @@ function Conteudo() {
 
   const topo = () => {
     if (chaves.dados && area) {
-      return <OQueOAlunoVe dados={chaves.dados} modo={regras.dados?.modo} semNascimento={regras.dados?.semDataDeNascimento} salvando={salvando} falha={falha} aoSalvar={(v) => void salvar(v)} largura={area - recuo} />;
+      return (
+        <>
+          <OQueOAlunoVe dados={chaves.dados} modo={regras.dados?.modo} semNascimento={regras.dados?.semDataDeNascimento} salvando={salvando} falha={falha?.cartao === 'chaves' ? falha.erro : null} aoSalvar={(v) => void salvar('chaves', v)} largura={area - recuo} />
+          {chaves.dados.estilosDoElo ? <EstilosDoElo dados={chaves.dados} salvando={salvando} falha={falha?.cartao === 'estilos' ? falha.erro : null} aoSalvar={(v) => void salvar('estilos', v)} largura={area - recuo} /> : null}
+        </>
+      );
     }
     return chaves.erro
       ? <MensagemErro texto={textoDoErro(chaves.erro)} erro={chaves.erro} tentarDeNovo={chaves.recarregar} />

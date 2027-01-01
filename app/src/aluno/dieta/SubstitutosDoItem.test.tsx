@@ -1,7 +1,7 @@
 import type { SubstitutoDieta } from '../../api/tipos';
 import { SubstitutosDoItem } from './SubstitutosDoItem';
 
-/** "Pode trocar por (N)" na dieta do aluno: a kcal do substituto só aparece quando o modo de exibição mostra kcal. */
+/** "Pode trocar por N opções" na dieta do aluno: o título da lista vem antes das opções e a kcal do substituto só aparece quando o modo de exibição mostra kcal. */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@rn-primitives/slot', () => jest.requireActual('../primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/label', () => jest.requireActual('../primitivosFalsos.apoioTeste').primitivosFalsos());
@@ -42,23 +42,43 @@ async function montar(substitutos: SubstitutoDieta[] | undefined, comKcal: boole
 }
 
 describe('SubstitutosDoItem', () => {
-  it('com kcal visível e gravada: "ou Macarrão · 110 g · 154 kcal"', async () => {
+  it('fechado, só o botão com a contagem; aberto, o título antes das opções, cada uma com nome e quantidade', async () => {
+    const t = await montar([COM_KCAL, ANTIGO], false);
+    expect(t.texto()).toBe('Pode trocar por 2 opções');
+    const botao = t.arvore.root.findAll((n) => n.props.accessibilityRole === 'button')[0]!;
+    // O nome acessível contém o texto visível (WCAG 2.5.3).
+    expect(botao.props.accessibilityLabel).toBe('Pode trocar por 2 opções: Arroz');
+    await t.abrir();
+    expect(t.texto()).toBe('Pode trocar por 2 opçõesUse um deles no lugar, na quantidade indicadaMacarrão110 gBatata200 g');
+  });
+
+  it('uma opção só: "1 opção"', async () => {
+    expect((await montar([COM_KCAL], false)).texto()).toBe('Pode trocar por 1 opção');
+  });
+
+  it('sem quantidade gravada: "—", nunca um valor inventado', async () => {
+    const t = await montar([{ ...ANTIGO, quantidade: null }], false);
+    await t.abrir();
+    expect(t.texto()).toContain('Batata—');
+  });
+
+  it('com kcal visível e gravada: a kcal ao lado da quantidade', async () => {
     const t = await montar([COM_KCAL], true);
     await t.abrir();
-    expect(t.texto()).toContain('ou Macarrão · 110 g · 154 kcal');
+    expect(t.texto()).toContain('Macarrão110 g154 kcal');
   });
 
   it('modo sem kcal: só a quantidade, sem "kcal" na lista', async () => {
     const t = await montar([COM_KCAL], false);
     await t.abrir();
-    expect(t.texto()).toContain('ou Macarrão · 110 g');
+    expect(t.texto()).toContain('Macarrão110 g');
     expect(t.texto()).not.toContain('kcal');
   });
 
   it('substituto antigo, sem o campo kcal: só a quantidade, mesmo com kcal visível', async () => {
     const t = await montar([ANTIGO], true);
     await t.abrir();
-    expect(t.texto()).toContain('ou Batata · 200 g');
+    expect(t.texto()).toContain('Batata200 g');
     expect(t.texto()).not.toContain('kcal');
   });
 

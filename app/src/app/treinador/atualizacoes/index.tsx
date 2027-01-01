@@ -79,10 +79,10 @@ export default function ListaAtualizacoes() {
   const pagina=escolhida.consulta===consulta?escolhida.pagina:0;
   const irParaPagina=(n:number)=>setEscolhida({consulta,pagina:n});
   // Cache da sessão (só em memória, da conta): voltar da revisão mostra a lista de antes na hora e a revalida por trás.
-  const lista=useCarregarDaSessao(`atualizacoes:${usuario?.id}:${consulta}:${pagina}`,()=>listarAtualizacoesPagina(filtro,pagina,pedido.meus,pedido.filtro,ordem?.valor),{validade:0});
+  const lista=useCarregarDaSessao(`atualizacoes:${usuario?.id}:${consulta}:${pagina}`,()=>listarAtualizacoesPagina(filtro,pagina,pedido.meus,pedido.filtro,ordem?.valor),{validade:0,aoVoltar:true});
   const {recarregar}=lista;
   // Contagem de cada aba com os mesmos filtros da lista; se falhar, as abas ficam sem número (nunca um número errado).
-  const contagem=useCarregarDaSessao(`contagens-atualizacoes:${usuario?.id}:${chave}`,()=>contagensAtualizacoes(pedido.meus,pedido.filtro),{validade:0});
+  const contagem=useCarregarDaSessao(`contagens-atualizacoes:${usuario?.id}:${chave}`,()=>contagensAtualizacoes(pedido.meus,pedido.filtro),{validade:0,aoVoltar:true});
   const contagens:Partial<Record<SituacaoAtualizacao,number>>=contagem.dados??{};
   const recarregarContagens=contagem.recarregar;
   const listaDeResponsaveis=useCarregarDaSessao(`responsaveis-atualizacoes:${usuario?.id}`,()=>responsaveisEquipe(),{validade:0});

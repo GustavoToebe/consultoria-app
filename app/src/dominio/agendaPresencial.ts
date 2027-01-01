@@ -561,12 +561,13 @@ export function diasDaAgenda(de: string, ate: string, hoje: string, compromissos
 }
 
 /** Resumo na faixa do dia: "Nada marcado", "1 compromisso", "2 compromissos · 1 atualização". */
-export function resumoDoDia(compromissos: number, atualizacoes: number, eventos = 0, retornos = 0): string {
+export function resumoDoDia(compromissos: number, atualizacoes: number, eventos = 0, retornos = 0, doGoogle = 0): string {
   const partes: string[] = [];
   if (compromissos > 0) partes.push(`${compromissos} ${compromissos === 1 ? 'compromisso' : 'compromissos'}`);
   if (eventos > 0) partes.push(`${eventos} ${eventos === 1 ? 'evento' : 'eventos'}`);
   if (atualizacoes > 0) partes.push(`${atualizacoes} ${atualizacoes === 1 ? 'atualização' : 'atualizações'}`);
   if (retornos > 0) partes.push(`${retornos} ${retornos === 1 ? 'retorno' : 'retornos'}`);
+  if (doGoogle > 0) partes.push(`${doGoogle} do Google`);
   return partes.length ? partes.join(' · ') : 'Nada marcado';
 }
 
@@ -1105,6 +1106,17 @@ export function pedidoDoFormulario(f: FormularioDoCompromisso, comObservacao: bo
       ...(marcando ? (serie?.repeticao ? { repeticao: serie.repeticao } : {}) : { versao }),
     },
   };
+}
+
+/**
+ * O pedido que só muda o quando (e, se vier, o local) do compromisso gravado: o que foi arrastado na grade e o "Aplicar no
+ * app" do Google. O resto vai como está gravado; quem não passa na conferência volta sem pedido, com os erros.
+ */
+export function pedidoNoHorario(c: Compromisso, onde: { data: string; hora: string; duracaoMinutos: number; local?: string | null }, comObservacao: boolean) {
+  return pedidoDoFormulario({
+    ...formularioDoCompromisso(c), data: dataParaTela(onde.data), hora: onde.hora, duracao: String(onde.duracaoMinutos),
+    ...(onde.local === undefined ? {} : { local: onde.local ?? '' }),
+  }, comObservacao, c.versao, c.linkChamada ?? '');
 }
 
 /** Intervalo do pedido (para o aviso de conflito antes de salvar). */

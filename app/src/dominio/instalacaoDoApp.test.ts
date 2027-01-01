@@ -1,4 +1,5 @@
 import {
+  ofereceBaixarNoComputador,
   apkDaConfiguracao, comoInstalar, dispensaValendo, precisaDaConfiguracao, type AmbienteDaInstalacao,
 } from './instalacaoDoApp';
 
@@ -98,4 +99,12 @@ describe('dispensaValendo ("Agora não" por 30 dias)', () => {
     expect(dispensaValendo('abc', agora)).toBe(false);
     expect(dispensaValendo(String(agora + dia), agora)).toBe(false);
   });
+});
+
+it('o aplicativo de computador só se oferece no Windows e no Mac, nunca no celular ou no iPad', () => {
+  expect(ofereceBaixarNoComputador('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0)).toBe(true);
+  expect(ofereceBaixarNoComputador('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe(true);
+  expect(ofereceBaixarNoComputador('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe(false);
+  expect(ofereceBaixarNoComputador('Mozilla/5.0 (Linux; Android 15)', 5)).toBe(false);
+  expect(ofereceBaixarNoComputador('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)', 5)).toBe(false);
 });

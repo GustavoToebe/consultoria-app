@@ -42,11 +42,12 @@ import { useAlturaDaColunaGrudada } from '../../../ui/useAlturaDaColunaGrudada';
 import { useAreaDaTela } from '../../../ui/useAreaDaTela';
 import { useCarregar } from '../../../ui/useCarregar';
 import { ehConflito } from '../../financeiro/comum';
+import { ComAvisoDeTelefone } from './ComAvisoDeTelefone';
 import { ImagemDoPerfil } from './ImagemDoPerfil';
 import { OfertaDoPerfil } from './OfertaDoPerfil';
 import { PreviaDoPerfil } from './PreviaDoPerfil';
 
-const OPCOES_UF = [{ valor: '', rotulo: 'Não informar' }, ...UFS.map((uf) => ({ valor: uf as string, rotulo: uf as string }))];
+export const OPCOES_UF = [{ valor: '', rotulo: 'Não informar' }, ...UFS.map((uf) => ({ valor: uf as string, rotulo: uf as string }))];
 
 const MARCA_VAZIA = { nome: '', corPrimaria: '', fonteTitulo: 'PADRAO', temaPadrao: 'CLARO', logoUrl: null } as const;
 
@@ -175,7 +176,9 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
   const falta = faltaParaPublicar(perfil);
   const caminho = perfil.codigo ? caminhoDoProfissional(perfil.codigo) : null;
   const texto = (campo: keyof typeof LIMITES_DO_PERFIL, rotulo: string, extra?: { linhas?: number; ajuda?: string }) => (
-    <Campo rotulo={rotulo} valor={r[campo]} aoMudar={(t) => mudar(campo, t)} maxLength={LIMITES_DO_PERFIL[campo]} erro={erros[campo] ?? null} {...extra} />
+    <ComAvisoDeTelefone texto={r[campo]}>
+      <Campo rotulo={rotulo} valor={r[campo]} aoMudar={(t) => mudar(campo, t)} maxLength={LIMITES_DO_PERFIL[campo]} erro={erros[campo] ?? null} {...extra} />
+    </ComAvisoDeTelefone>
   );
 
   const faltando = oQueFaltaNaPagina(r, perfil.temFoto, planos);

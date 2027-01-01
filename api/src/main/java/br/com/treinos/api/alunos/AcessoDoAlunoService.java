@@ -43,11 +43,15 @@ public class AcessoDoAlunoService {
     private final PagamentosDoAluno pagamentos;
     private final CodigoLoginEmailRepositorio codigosDeLogin;
 
+    private final br.com.treinos.api.vitrine.RetiradaPorLinkService retirada;
+
     public AcessoDoAlunoService(AlunoRepository alunos, UsuarioRepository usuarios, AlunoService alunoService,
                                 PasswordEncoder passwordEncoder, AcessoRetirado acessoRetirado, br.com.treinos.api.push.PushService push,
                                 Auditoria auditoria, AvisoDeTrocaDeEmailDeAcesso aviso,
                                 PlatformTransactionManager transacoes, PagamentosDoAluno pagamentos,
-                                CodigoLoginEmailRepositorio codigosDeLogin) {
+                                CodigoLoginEmailRepositorio codigosDeLogin,
+                                br.com.treinos.api.vitrine.RetiradaPorLinkService retirada) {
+        this.retirada = retirada;
         this.codigosDeLogin = codigosDeLogin;
         this.transacao = new TransactionTemplate(transacoes);
         this.pagamentos = pagamentos;
@@ -81,7 +85,12 @@ public class AcessoDoAlunoService {
         if (aluno.getUsuarioId() == null) {
             criarUsuario(aluno, normalizado, hash);
         } else {
+            String anterior = Emails.normalizar(usuarioDe(aluno).getEmail());
             trocarAcesso(aluno.getUsuarioId(), normalizado, hash);
+            // O dono do endereço antigo precisa saber da troca.
+            if (!anterior.equals(normalizado)) {
+                aviso.aoAnteriorDepoisDoCommit(aluno.getConsultoriaId(), anterior, normalizado);
+            }
         }
         return alunoService.detalheDe(aluno);
     }
@@ -123,6 +132,11 @@ public class AcessoDoAlunoService {
         if (novo.equals(anterior)) {
             return new Troca(alunoService.detalheDe(aluno), null);
         }
+        // O link de retirada vai ao e-mail de acesso: trocado sem o aluno poder entrar, ele perderia a avaliação e as fotos.
+        // Com o acesso desativado, o e-mail não muda.
+        if (aluno.getAcessoDesativadoMotivo() == MotivoDoAcessoDesativado.MANUAL) {
+            throw new ConflictException("Reative o acesso antes.", "ACESSO_DESATIVADO");
+        }
         if (usuarios.existeEmailNaConsultoria(usuario.getConsultoriaId(), novo)) {
             throw emailEmUso();
         }
@@ -134,6 +148,7 @@ public class AcessoDoAlunoService {
             throw corrida;
         }
         auditoria.registrarEvento("ALUNO_EMAIL_DE_ACESSO_ALTERADO", "ALUNO", aluno.getId(), RESUMO_EMAIL);
+        retirada.revogar(aluno.getId()); // o link enviado ao endereço antigo não vale mais
         var preparado = aviso.preparar(aluno.getConsultoriaId(), anterior, novo);
         encerrarAcesso(usuario);
         return new Troca(alunoService.detalheDe(aluno), preparado);
@@ -156,9 +171,13 @@ public class AcessoDoAlunoService {
             return alunoService.detalheDe(aluno); // já MANUAL
         }
         aluno.desativarAcesso(quando, MotivoDoAcessoDesativado.MANUAL);
+        boolean entrava = usuario.isAtivo(); // o inativo já recebeu o link de retirada na inativação
         usuario.alterarAtivo(false);
         usuarios.saveAndFlush(usuario);
         auditoria.registrarEvento("ALUNO_ACESSO_DESATIVADO", "ALUNO", aluno.getId(), RESUMO_DESATIVADO);
+        if (entrava) {
+            retirada.aoDesativar(aluno.getId(), usuario.getEmail());
+        }
         encerrarAcesso(usuario);
         return alunoService.detalheDe(aluno);
     }
@@ -186,6 +205,7 @@ public class AcessoDoAlunoService {
         Usuario usuario = motivo == MotivoDoAcessoDesativado.MANUAL ? usuarioDe(aluno) : null;
         alunos.limparAcessoDesativado(aluno.getConsultoriaId(), aluno.getId());
         aluno.reativarAcesso();
+        retirada.revogar(aluno.getId()); // voltou a entrar: retira pelo app
         if (usuario != null) {
             usuario.alterarAtivo(true);
             usuarios.saveAndFlush(usuario);

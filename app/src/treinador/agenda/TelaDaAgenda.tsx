@@ -1,17 +1,21 @@
-import { router, Slot, useGlobalSearchParams } from 'expo-router';
+import { router, Slot, useGlobalSearchParams, usePathname } from 'expo-router';
 import { CalendarDays, ChevronRight, CircleAlert, Keyboard } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import {
   type AcaoDoAtalho, acaoDoAtalho, agruparPorDia, alternarAgendaOculta, ATALHOS_DA_AGENDA, deslocarCalendario, diasDoPeriodo, horariosOcupados, itemDeCompromisso, type ItemDoCalendario,
-  lerEnderecoDoCalendario, modoDaVisao, periodoDaPesquisa, periodoDoCalendario, type RetanguloNaJanela, type VisaoDoCalendario, visaoPadrao,
+  lerEnderecoDoCalendario, minutoDoDiaEmBrasilia, modoDaVisao, periodoDaPesquisa, periodoDoCalendario, type RetanguloNaJanela, type VisaoDoCalendario, visaoPadrao,
 } from '../../dominio/agendaCalendario';
+import { retryAfterDe } from '../../api/cliente';
 import type { FaixaDaGrade } from '../../dominio/agendaArraste';
-import { dicaDaGradeVazia, type RascunhoDaCriacao, type TipoDaCriacao } from '../../dominio/agendaCriacao';
+import { dicaDaGradeVazia, proximoHorarioLivre, type RascunhoDaCriacao, type TipoDaCriacao } from '../../dominio/agendaCriacao';
 import { chaveDoMembro, coresDaEquipe, extrasPermitidas } from '../../dominio/agendaExtras';
-import { hojeEmBrasilia, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
+import { horarioDaFaixa } from '../../dominio/agendaLinhas';
+import { DURACAO_PADRAO, minutosDaHora, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
+import { limiteDasOutras, outrasLigadas, textoDasPendencias } from '../../dominio/googleAgenda';
 import {
   AGENDA_SEM_FILTRO, chipsDaAgenda, comInicioDoTrabalho, enderecoDaAgenda, type ChaveDoFiltroDaAgenda, type ExibicaoDaAgenda, lerFiltrosDaAgenda, type PainelDaAgenda,
   semOFiltroDaAgenda,
@@ -22,9 +26,8 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_LISTA, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
 import { PeriodoDoCalendario, SegmentoDaVisao } from './BarraDoCalendario';
 import { CampoDaBusca, ResultadoDaBusca } from './BuscaDaAgenda';
-import { CriacaoRapida } from './CriacaoRapida';
 import { LARGURA_DO_PAINEL_DO_ITEM, PainelDoItemNaPagina } from './DetalhesDoItem';
-import { EditorDaAgenda } from './EditorDaAgenda';
+import { EditorDaAgenda, type MarcaDaCriacao, type PropsDoEditorDaAgenda } from './EditorDaAgenda';
 import { GradeDeHorarios } from './GradeDeHorarios';
 import { ListaContinua } from './ListaContinua';
 import { CartaoSemData, ListaDoCalendario } from './ListaDoCalendario';
@@ -37,6 +40,10 @@ import { TABULAR } from './NumeroDoDia';
 import { AgendaDaEquipe, PainelDeAgendas, SecaoDaLateral } from './PainelDeAgendas';
 import { useCalendario } from './useCalendario';
 import { useMudancaDeHorario } from './useMudancaDeHorario';
+import { GoogleAgendaNaLateral } from '../googleAgenda/PecasDoGoogle';
+import { pararamSozinhas } from '../googleAgenda/outrasAgendas';
+import { useItensDoGoogle, useSincronizarAoAbrir } from '../googleAgenda/useGoogle';
+import { AtalhoDaReserva } from '../reservaOnline/AtalhoDaReserva';
 import { UmaOpcao } from '../SeletoresDeFiltro';
 import { VisaoDoAno } from './VisaoDoAno';
 import { VisaoDoMes } from './VisaoDoMes';
@@ -45,11 +52,13 @@ import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { ALVOS_DO_TUTORIAL } from '../../dominio/tutorial';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { useVersaoDaSessao } from '../../ui/cacheDaSessao';
 import { Interruptor } from '../../ui/Campos';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro } from '../../ui/Estados';
-import { textoDoErro } from '../../ui/erros';
+import { Alerta, MensagemErro } from '../../ui/Estados';
+import { LinkTexto } from '../../ui/LinkTexto';
+import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { depoisDeFecharAsFolhas, portalDaFolhaDoTopo } from '../../ui/historicoDasFolhas';
 import { propsDeLink } from '../../ui/propsDeLink';
@@ -68,7 +77,21 @@ const ALTURA_MINIMA_DAS_COLUNAS = 480;
 const TOPO_ESTIMADO = 176;
 
 /** O editor aberto (do G3): criar com o tipo, o dia e a hora sugeridos, ou editar um item. `vez` recomeça o editor. */
-type Editor = { vez: number; inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; data?: string; hora?: string; rascunho?: RascunhoDaCriacao }; editar?: ItemDaAgenda };
+type Editor = { vez: number } & Pick<PropsDoEditorDaAgenda, 'inicial' | 'editar' | 'ancora'>;
+
+/** O "Criar" pedido no Dia ou na Semana: espera a grade mostrar o horário sugerido para abrir ao lado dele. */
+type Pendente = { vez: number; tipo: TipoDaCriacao; faixa: FaixaDaGrade };
+
+/** "Mais opções" nasce de um cartão que já saiu: ao fechar, o foco cairia no corpo da página. */
+function focoPerdidoVaiAoCriar() {
+  if (Platform.OS !== 'web') return;
+  setTimeout(() => {
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-label="Criar"]')?.focus();
+  }, 0);
+}
+
+const inicialDaFaixa = (tipo: TipoDaCriacao, faixa: FaixaDaGrade): PropsDoEditorDaAgenda['inicial'] =>
+  ({ tipo: tipo === 'evento' ? 'EVENTO' : 'COMPROMISSO', data: faixa.data, ...horarioDaFaixa(faixa) });
 
 /** A lista de um dia, por cima do calendário (o "+N", o grupo de atualizações ou um dia do Ano). `gatilho` recebe o foco de volta. */
 type DiaAberto = { visao: VisaoDoCalendario; data: string; soAtualizacoes: boolean; ancora: RetanguloNaJanela | null; gatilho: HTMLElement | null };
@@ -97,14 +120,27 @@ function algoPorCima(menuAberto: boolean): boolean {
 }
 
 /**
+ * O layout desenha antes da rota de dentro, e até lá o roteador ainda está no pai, com os parâmetros vazios: a tela abria na
+ * visão padrão e pedia o mês no lugar do que está no endereço (`?visao=`, `?meus=`). Só monta com o endereço já o da Agenda;
+ * depois fica montada, mesmo com outra rota por cima.
+ */
+export function TelaDaAgenda() {
+  const naAgenda = usePathname() === '/treinador/agenda';
+  const [montada, setMontada] = useState(naAgenda);
+  if (naAgenda && !montada) setMontada(true);
+  return <><Slot />{montada ? <Agenda /> : null}</>;
+}
+
+/**
  * Agenda do treinador, no jeito do Google Agenda: Dia, Semana, Mês, Ano e Lista (`?visao=&data=` no endereço), com as fontes
  * juntas: compromissos com alunos (`AGENDA_LER`), eventos pessoais das agendas visíveis, as atualizações que vencem
  * (`ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER`) e os retornos de interessados (`INSCRICAO_LER`). No PC, Dia e Semana são a grade de horários e o mini calendário, as agendas e
  * os filtros ficam à esquerda; no celular, a Lista contínua (22/12) e o painel abre numa folha. Setas e "Hoje" trocam a data sem
  * empilhar passos; trocar de visão e abrir um dia empilham (o voltar desfaz). Atalhos de teclado (só web): `ATALHOS_DA_AGENDA`, na janela do "?". Datas e horas
  * de Brasília. `?novo=1` (atalho da busca) abre a janela de criação no compromisso e `?novo=evento`, no evento; os dois saem
- * do endereço. Criar (agenda: criar unificado, 23/11): o "Criar" fica no topo da coluna da esquerda no PC (no cabeçalho sem
- * ela) e abre o `EditorDaAgenda`, o mesmo do "Editar"; clicar ou arrastar num horário vazio da grade abre a `CriacaoRapida` (22/12). Tocar
+ * do endereço. Criar (29/12): o "Criar" fica no topo da coluna da esquerda no PC (no cabeçalho sem
+ * ela) e abre o `EditorDaAgenda` pequeno; no Dia e na Semana ele nasce ao lado do próximo horário livre, marcado na grade, como ao clicar
+ * ou arrastar num horário vazio. Tocar
  * num item abre o balão (`ItemDaAgendaAberto`); "Abrir detalhes" vai ao painel ao lado do calendário com "Na lateral"
  * e espaço, senão à folha de detalhe (30/11). Uma barra só acima da grade: "Hoje", setas e o
  * período à esquerda; "Filtros" e o segmento da visão à direita.
@@ -113,10 +149,11 @@ function algoPorCima(menuAberto: boolean): boolean {
  * visão continua empilhando no histórico (o voltar desfaz), mas quem troca é só a rota vazia: a coluna da esquerda, a barra e
  * os dados ficam montados. No PC, as colunas têm a altura da janela nas quatro visões e só o conteúdo delas rola.
  */
-export function TelaDaAgenda() {
+function Agenda() {
+  const hoje = useHojeEmBrasilia();
   // Os parâmetros são os da rota de dentro (o layout não os recebe em `useLocalSearchParams`).
   const p = useGlobalSearchParams<Parametros>();
-  const { pode, usuario, offline, pagamentosHabilitados, soAlunosProprios } = useSessao();
+  const { pode, usuario, offline, pagamentosHabilitados, soAlunosProprios, googleAgendaHabilitado } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, modo: modoDoTema } = useTema();
   const permissoes = useMemo(() => ({
     agenda: pode('AGENDA_LER'),
@@ -130,7 +167,6 @@ export function TelaDaAgenda() {
   // Agenda da equipe: quem consulta a equipe (`EQUIPE_LER`) e não está preso aos próprios alunos.
   const verEquipe = permissoes.agenda && permissoes.equipe && pode('EQUIPE_LER') && !soAlunosProprios;
 
-  const hoje = hojeEmBrasilia();
   // Celular × PC é pela janela (abaixo de 768 px há a barra de baixo, como no resto do app); o painel lateral é pelo conteúdo
   // medido, que desconta o menu lateral.
   const { width: larguraDaJanela, height: alturaDaJanela } = useWindowDimensions();
@@ -166,16 +202,23 @@ export function TelaDaAgenda() {
   const [diaTodoAberto, setDiaTodoAberto] = useState(false);
   const [mesDoMini, setMesDoMini] = useState<string | null>(null);
   const corPorResponsavel = verEquipe && preferencias.corPorResponsavel;
+  const google = useItensDoGoogle();
+  const outrasPararam = pararamSozinhas(useVersaoDaSessao());
   const cal = useCalendario(permissoes, {
+    doGoogle: google.itens, outrasDoGoogle: outrasLigadas(google.conexao),
     extrasLigadas: preferencias.agendasExtras, corPorResponsavel,
     diaDoAno: visao === 'ano' ? diaAberto?.data : null, mesDoMini,
     visao, data, meus, membro, situacoes, usuarioId: usuario?.id ?? null, ocultasGravadas: preferencias.agendasOcultas, preferenciasLidas,
   });
   const { recarregarTudo } = cal;
+  // Só os eventos pessoais vêm do Google; compromisso e retorno mudados lá esperam a decisão na tela do Google Agenda.
+  useSincronizarAoAbrir(google.ligada, () => { cal.recarregarEventos(); google.recarregarItens(); });
   // A busca fica só na tela: o texto pode ser o nome de um aluno e não vai para o endereço.
   const [busca, setBusca] = useState('');
   const textoDaBusca = useAtrasado(busca.trim(), 350);
   const buscando = busca.trim() !== '';
+
+  const [pendente, setPendente] = useState<Pendente | null>(null);
 
   // Endereço: setas, "Hoje", mini calendário e o dia do Mês no celular substituem; trocar de visão e abrir um dia empilham.
   // A visão padrão da largura fica fora do endereço.
@@ -188,6 +231,7 @@ export function TelaDaAgenda() {
     const juntos = { ...atual, ...novos };
     const params = Object.fromEntries(Object.entries(juntos).filter(([, v]) => v !== undefined && v !== '')) as Record<string, string>;
     setBusca('');
+    setPendente(null);
     const destino = { pathname: '/treinador/agenda' as const, params };
     if (como === 'push') router.push(destino); else router.replace(destino);
   };
@@ -199,13 +243,37 @@ export function TelaDaAgenda() {
 
   // O editor (criar ou editar; `?novo=` abre e sai do endereço na hora), o item aberto (balão e detalhes) e, no celular, as agendas.
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [marca, setMarca] = useState<MarcaDaCriacao | null>(null);
   // Cada abertura ganha um número novo: o editor começa limpo mesmo no mesmo dia e na mesma hora.
   const vezes = useRef(0);
-  const abrirCriacao = (tipo: TipoDaCriacao, dia: string) => {
+  const abrirEditor = (e: Omit<Editor, 'vez'>) => {
     vezes.current += 1;
-    setEditor({ vez: vezes.current, inicial: { tipo: tipo === 'evento' ? 'EVENTO' : 'COMPROMISSO', data: dia } });
+    setPendente(null);
+    setEditor({ vez: vezes.current, ...e });
   };
   const diaSugerido = data < hoje ? hoje : data;
+  const { de, ate } = periodoDoCalendario(visao, data);
+  // O horário livre do "Criar" não depende do que está à vista: os compromissos vêm sem o filtro por pessoa.
+  const ocupadosParaSugerir = horariosOcupados([...(cal.daJanela ?? []).filter((i) => i.origem !== 'COMPROMISSO'), ...cal.compromissosCarregados.map(itemDeCompromisso)], usuario?.id ?? null);
+  const naGrade = modo === 'grade' && !buscando && Platform.OS === 'web';
+  /** Na grade, abre ao lado do próximo horário livre (indo até o dia dele, se preciso); fora dela, no centro. Devolve se trocou o endereço. */
+  const abrirCriacao = (tipo: TipoDaCriacao): boolean => {
+    if (!naGrade) { abrirEditor({ inicial: { tipo: tipo === 'evento' ? 'EVENTO' : 'COMPROMISSO', data: diaSugerido } }); return false; }
+    const livre = proximoHorarioLivre({
+      data: diaSugerido, hoje, minutoDeAgora: minutoDoDiaEmBrasilia(new Date()), trabalho: preferencias.horarioDeTrabalho, ocupados: ocupadosParaSugerir,
+    });
+    const inicio = minutosDaHora(livre.hora) ?? 0;
+    const sai = livre.data < de || livre.data > ate;
+    if (sai) escolherData(livre.data);
+    vezes.current += 1;
+    setPendente({ vez: vezes.current, tipo, faixa: { data: livre.data, inicio, fim: inicio + DURACAO_PADRAO } });
+    return sai;
+  };
+  // Trocou de visão ou buscou antes de a grade responder: abre no centro.
+  if (pendente && !naGrade) {
+    setPendente(null);
+    setEditor({ vez: pendente.vez, inicial: inicialDaFaixa(pendente.tipo, pendente.faixa) });
+  }
 
   // Atalhos (web, `acaoDoAtalho`): nunca num campo, com algo aberto por cima ou com Ctrl/Alt/Meta.
   const [menuAberto, setMenuAberto] = useState(false);
@@ -215,7 +283,7 @@ export function TelaDaAgenda() {
     else if (a.tipo === 'andar') escolherData(deslocarCalendario(visao, data, a.sentido));
     else if (a.tipo === 'hoje') irParaHoje();
     else if (a.tipo === 'ajuda') setAtalhosAbertos(true);
-    else if (podeAlterar) abrirCriacao('compromisso', diaSugerido);
+    else if (podeAlterar) abrirCriacao('compromisso');
   };
   const aoAtalho = useRef<(a: AcaoDoAtalho) => void>(() => undefined);
   const menuAbertoRef = useRef(menuAberto);
@@ -243,14 +311,9 @@ export function TelaDaAgenda() {
   useEffect(() => { router.setParams({}); }, []);
 
   const abrirRascunho = (rascunho: RascunhoDaCriacao) => {
-    vezes.current += 1;
     setNaPagina(null);
-    setEditor({ vez: vezes.current, inicial: { rascunho } });
+    abrirEditor({ inicial: { rascunho } });
   };
-  // A criação rápida (o cartão ao lado do horário) e a marca dela na grade, que acompanha a hora digitada no cartão.
-  const [rapida, setRapida] = useState<{ faixa: FaixaDaGrade; ancora: RetanguloNaJanela } | null>(null);
-  const [marcada, setMarcada] = useState<FaixaDaGrade | null>(null);
-  const fecharRapida = () => { setRapida(null); setMarcada(null); };
   const [aberto, setAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
   // Detalhes "Na lateral" com a Agenda larga: o painel ao lado do calendário (sem modal).
   const [naPagina, setNaPagina] = useState<ItemDaAgenda | null>(null);
@@ -263,18 +326,18 @@ export function TelaDaAgenda() {
     if (JSON.stringify(exibicao) !== JSON.stringify({ agruparAtualizacoes, horarioDeTrabalho })) escolherPreferencia({ agruparAtualizacoes, horarioDeTrabalho });
     router.setParams(enderecoDaAgenda(f));
   };
+  const abrirPeloEndereco = useRef<(tipo: TipoDaCriacao) => void>(() => undefined);
+  // Ir até o dia sugerido já tira o `novo` do endereço.
+  useEffect(() => { abrirPeloEndereco.current = (tipo) => { if (!abrirCriacao(tipo)) router.setParams({ novo: undefined }); }; });
+  // Na grade, o horário livre só se sabe com os itens do período (ou com o erro deles).
+  const prontoParaCriar = !naGrade || cal.pronto || cal.erros.length > 0;
   useEffect(() => {
-    if ((p.novo !== '1' && p.novo !== 'evento') || !podeAlterar) return;
+    if ((p.novo !== '1' && p.novo !== 'evento') || !podeAlterar || !prontoParaCriar) return;
     let vivo = true;
     const tipo: TipoDaCriacao = p.novo === 'evento' ? 'evento' : 'compromisso';
-    void Promise.resolve().then(() => {
-      if (!vivo) return;
-      vezes.current += 1;
-      setEditor({ vez: vezes.current, inicial: { tipo: tipo === 'evento' ? 'EVENTO' : 'COMPROMISSO', data: diaSugerido } });
-      router.setParams({ novo: undefined });
-    });
+    void Promise.resolve().then(() => { if (vivo) abrirPeloEndereco.current(tipo); });
     return () => { vivo = false; };
-  }, [p.novo, podeAlterar, diaSugerido]);
+  }, [p.novo, podeAlterar, prontoParaCriar]);
   // O item aberto no balão ou nos detalhes fica marcado na grade e na lista (contorno forte).
   const escolhido = aberto?.item.chave ?? (detalhesNaPagina ? naPagina?.chave : null) ?? null;
   // Todo item abre o mesmo balão (ao lado do bloco no PC, numa folha no celular).
@@ -299,9 +362,8 @@ export function TelaDaAgenda() {
   const recarregarItens = () => { cal.recarregarCompromissos(); cal.recarregarEventos(); };
   const editarItem = (item: ItemDaAgenda) => {
     if (item.origem !== 'COMPROMISSO' && item.origem !== 'EVENTO') return;
-    vezes.current += 1;
     setNaPagina(null);
-    setEditor({ vez: vezes.current, editar: item });
+    abrirEditor({ editar: item });
   };
   // As extras guardam as ligadas; as outras, as escondidas.
   const alternar = (chave: string) => (permissoes.extras.some((e) => e.chave === chave)
@@ -312,9 +374,6 @@ export function TelaDaAgenda() {
     pessoas={cal.equipe.map((r) => ({ chave: chaveDoMembro(r.id), nome: r.nome, cor: coresDasPessoas.get(r.id)!, fixa: true, visivel: !cal.ocultas.includes(chaveDoMembro(r.id)) }))}
     aoAlternar={alternar} /> : null;
 
-  const { de, ate } = periodoDoCalendario(visao, data);
-  // O horário livre do "Criar" não depende do que está à vista: os compromissos vêm sem o filtro por pessoa.
-  const ocupadosParaSugerir = horariosOcupados([...(cal.daJanela ?? []).filter((i) => i.origem !== 'COMPROMISSO'), ...cal.compromissosCarregados.map(itemDeCompromisso)], usuario?.id ?? null);
   const nomesDasAgendas = useMemo(() => new Map((cal.agendas ?? []).map((a) => [a.id, a.nome])), [cal.agendas]);
   const mudanca = useMudancaDeHorario({ itens: cal.itens ?? [], hoje, carregados: cal.compromissosCarregados, aoAlterado: recarregarItens });
   const itens = mudanca.itens;
@@ -335,6 +394,9 @@ export function TelaDaAgenda() {
   </SecaoDaLateral> : null;
   const painel = cal.painelDeAgendas.length ? <PainelDeAgendas agendas={cal.painelDeAgendas} pessoais={cal.agendas} carregando={cal.agendasCarregando}
     podeAlterar={podeAlterar} aoAlternar={alternar} aoMudar={() => { cal.recarregarAgendas(); cal.recarregarEventos(); }} /> : null;
+  // Junto das agendas, com a chave ligada e quem vê a Agenda (a mesma permissão das rotas). Na folha, ela fecha antes de sair.
+  const linhaDoGoogle = googleAgendaHabilitado && permissoes.agenda ? <GoogleAgendaNaLateral situacao={google.conexao?.situacao}
+    aoAbrir={(navegar) => { setAgendasAbertas(false); depoisDeFecharAsFolhas(navegar); }} /> : null;
 
   const conteudo = buscando ? <ResultadoDaBusca texto={textoDaBusca} consulta={cal.consultaDeItens(periodoDaPesquisa(hoje), textoDaBusca)} hoje={hoje}
     nomesDasAgendas={nomesDasAgendas} aoAbrir={abrirItem} escolhido={escolhido} /> : !cal.pronto && !cal.erros.length ? <Esqueleto texto="Carregando a agenda" /> : <>
@@ -343,8 +405,9 @@ export function TelaDaAgenda() {
     {modo === 'grade' ? <GradeDeHorarios dias={diasDoPeriodo(de, ate)} itens={itens} hoje={hoje} chaveDoPeriodo={`${visao}:${de}`}
       aoAbrir={abrirItem} aoAbrirDia={visao === 'semana' ? abrirDia : undefined} aoVerDia={verDia} vazio={dicaDoVazio}
       diaTodoAberto={diaTodoAberto} aoAbrirDiaTodo={setDiaTodoAberto}
-      aoCriarNaFaixa={podeAlterar ? (faixa, ancora) => { setNaPagina(null); setMarcada(faixa); setRapida({ faixa, ancora }); } : undefined}
-      aoMudarHorario={podeAlterar ? mudanca.mudar : undefined} marcada={marcada} escolhido={escolhido} /> : null}
+      aoCriarNaFaixa={podeAlterar ? (faixa, ancora) => { setNaPagina(null); abrirEditor({ inicial: inicialDaFaixa('compromisso', faixa), ancora }); } : undefined}
+      revelar={pendente?.faixa} aoRevelar={(ancora) => { if (pendente) { setPendente(null); setEditor({ vez: pendente.vez, inicial: inicialDaFaixa(pendente.tipo, pendente.faixa), ancora }); } }}
+      aoMudarHorario={podeAlterar ? mudanca.mudar : undefined} marcada={marca} escolhido={escolhido} /> : null}
     {modo === 'lista' ? <ListaDoCalendario itens={itens} de={de} ate={ate} hoje={hoje} meus={meus} nomesDasAgendas={nomesDasAgendas}
       semData={cal.semData} aoAbrir={abrirItem} escolhido={escolhido} /> : null}
     {modo === 'proximos' ? <ListaContinua consultar={cal.consultaDeItens} itens={itens} de={de} ate={ate} hoje={hoje} meus={meus} nomesDasAgendas={nomesDasAgendas}
@@ -356,6 +419,8 @@ export function TelaDaAgenda() {
     </> : null}
     {modo === 'ano' && cal.contagem ? <VisaoDoAno ano={Number(data.slice(0, 4))} hoje={hoje} contagem={cal.contagem} aoVerDia={verDia}
       aoAbrirMes={(primeiro) => ir({ visao: 'mes', data: primeiro.slice(0, 7) === hoje.slice(0, 7) ? undefined : primeiro }, 'push')} /> : null}
+    {modo === 'ano' && outrasLigadas(google.conexao) && !membro
+      ? <Texto variante="suave">Seus outros compromissos do Google não entram na contagem do ano. Toque num dia para ver os dele.</Texto> : null}
     {modo === 'ano' && corPorResponsavel && cal.ocultas.some((c) => c.startsWith(chaveDoMembro('')))
       ? <Texto variante="suave" accessibilityLiveRegion="polite">O filtro por pessoa não se aplica ao Ano: as contagens são de toda a equipe.</Texto> : null}
     {comSemData && modo !== 'lista' && modo !== 'proximos' && modo !== 'ano' ? <CartaoSemData semData={cal.semData} meus={meus} /> : null}
@@ -365,6 +430,14 @@ export function TelaDaAgenda() {
     {offline ? <MensagemErro texto="Sem conexão. A agenda precisa de internet; tente de novo quando ela voltar." tentarDeNovo={recarregarTudo} /> : null}
     {offline ? null : cal.erros.map((e) => <MensagemErro key={e.chave} texto={`${NOMES_DAS_FONTES[e.chave] ?? 'Agenda'}: ${textoDoErro(e.erro)}`} erro={e.erro}
       tentarDeNovo={e.tentarDeNovo} />)}
+    {google.ligada && google.conexao?.mudancas ? <Alerta tom="atencao" texto={textoDasPendencias(google.conexao.mudancas)}>
+      <LinkTexto texto="Ver o que mudou" href="/treinador/google-agenda" />
+    </Alerta> : null}
+    {offline ? null : outrasPararam ? <Alerta tom="atencao" texto="Seus outros compromissos do Google pararam de aparecer: o acesso foi retirado no Google.">
+      <LinkTexto texto="Ligar de novo" href="/treinador/google-agenda" />
+    </Alerta> : cal.google.erro || cal.google.incompleto ? <Alerta tom="atencao" texto={cal.google.erro ? ['Seus outros compromissos do Google não carregaram.', limiteDasOutras(codigoApi(cal.google.erro), retryAfterDe(cal.google.erro))].filter(Boolean).join(' ') : 'Alguns dos seus outros compromissos do Google podem não estar aqui.'}>
+      <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" rotuloAcessivel="Tentar de novo: outros compromissos do Google" aoTocar={cal.google.recarregar} style={estilos.noComeco} />
+    </Alerta> : null}
   </>;
   // A barra única: "Hoje", setas e período à esquerda; "Filtros" (com o contador) e a visão à direita. As etiquetas
   // "Filtrando" ficam embaixo da linha inteira. Uma árvore só nas duas larguras (o painel aberto sobrevive à troca).
@@ -376,20 +449,20 @@ export function TelaDaAgenda() {
     antes={<PeriodoDoCalendario visao={visao} data={data} aoDeslocar={(s) => escolherData(deslocarCalendario(visao, data, s))}
       aoHoje={irParaHoje} />}
     depois={<>
-      {lateral || (!painel && !atrasadas) ? null : <Botao rotulo="Agendas" tipo="secundario" Icone={CalendarDays} aoTocar={() => setAgendasAbertas(true)} />}
+      {lateral || (!painel && !atrasadas && !linhaDoGoogle) ? null : <Botao rotulo="Agendas" tipo="secundario" Icone={CalendarDays} aoTocar={() => setAgendasAbertas(true)} />}
       <SegmentoDaVisao visao={visao} aoMudar={mudarVisao} />
     </>} />;
   // PC com a coluna da esquerda: o Criar no topo dela; sem ela (celular, PC estreito), no cabeçalho. Antes de medir a área não há
   // Criar: no cabeçalho ele pulava para a coluna logo em seguida e o menu aberto sumia junto.
   const menuCriar = (naColuna: boolean) => (podeAlterar ? <MenuCriar naColuna={naColuna} aoMudarAberto={setMenuAberto}
-    aoCompromisso={() => abrirCriacao('compromisso', diaSugerido)} aoEvento={() => abrirCriacao('evento', diaSugerido)} /> : undefined);
+    aoCompromisso={() => { abrirCriacao('compromisso'); }} aoEvento={() => { abrirCriacao('evento'); }} /> : undefined);
 
   // PC: no cabeçalho, ao lado do sino (na coluna, a busca empurrava as agendas para fora da primeira tela); celular: em cima da barra.
   const campoDaBusca = <CampoDaBusca valor={busca} aoMudar={setBusca} />;
 
   const barraFina = { dataSet: { rolagemFina: modoDoTema === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
 
-  return <><Slot /><Tela largura={LARGURA_LISTA} bordas={['top']}>
+  return <><Tela largura={LARGURA_LISTA} bordas={['top']}>
     <Cabecalho titulo="Agenda" mostrarMarca="celular" descricao="Seus compromissos com alunos e eventos pessoais, por dia, semana, mês, ano ou em lista. Crie, repita e cancele; o aluno vê no app os compromissos dele." acoes={alturaPresa ? <>
       <View style={estilos.buscaNoCabecalho}>{campoDaBusca}</View>
       {largura === 0 || lateral ? null : menuCriar(false)}
@@ -405,8 +478,10 @@ export function TelaDaAgenda() {
               {menuCriar(true)}
               <MiniCalendario visao={visao} data={data} hoje={hoje} diasComItem={cal.diasComItem} aoEscolher={escolherData} aoFolhear={setMesDoMini} />
               {painel}
+              {linhaDoGoogle}
               {daEquipe}
               {atrasadas}
+              {permissoes.agenda ? <AtalhoDaReserva /> : null}
               {Platform.OS === 'web' ? <Botao rotulo="Atalhos do teclado" tipo="fantasma" tamanho="pequeno" Icone={Keyboard} aoTocar={() => setAtalhosAbertos(true)} /> : null}
             </ScrollView>
           ) : null}
@@ -428,8 +503,10 @@ export function TelaDaAgenda() {
     {lateral ? null : <Folha visivel={agendasAbertas} titulo="Agendas" aoFechar={() => setAgendasAbertas(false)}>
       <View style={estilos.painelDaFolha}>
         {painel}
+        {linhaDoGoogle}
         {daEquipe}
         {atrasadas}
+        {permissoes.agenda ? <AtalhoDaReserva aoAbrir={(navegar) => { setAgendasAbertas(false); depoisDeFecharAsFolhas(navegar); }} /> : null}
       </View>
     </Folha>}
     {diaAberto ? <ItensDoDia data={diaAberto.data} itens={itensDoDiaAberto} erros={cal.errosDoDia} hoje={hoje} ancora={diaAberto.ancora}
@@ -437,12 +514,9 @@ export function TelaDaAgenda() {
     {permissoes.agenda || permissoes.atualizacoes ? <ItemDaAgendaAberto item={atual(aberto?.item ?? null)} ancora={aberto?.ancora} hoje={hoje} agendas={cal.agendas}
       aoFechar={() => setAberto(null)} aoEditar={editarItem} aoDuplicar={podeAlterar ? abrirRascunho : undefined} meus={meus} aoAlterado={aberto?.item.origem === 'RETORNO_INTERESSADO' ? cal.recarregarRetornos : recarregarItens}
       aoAbrirDetalhesNaPagina={detalhesNaPagina ? setNaPagina : undefined} /> : null}
-    {podeAlterar ? <EditorDaAgenda key={editor?.vez ?? 0} visivel={editor !== null} inicial={editor?.inicial} editar={editor?.editar}
+    {podeAlterar ? <EditorDaAgenda key={editor?.vez ?? 0} visivel={editor !== null} inicial={editor?.inicial} editar={editor?.editar} ancora={editor?.ancora} aoMarcar={setMarca}
       responsaveis={cal.equipe} agendas={cal.agendas} carregados={cal.compromissosCarregados} ocupados={ocupadosParaSugerir}
-      aoFechar={() => setEditor(null)} aoSalvar={() => { recarregarItens(); cal.recarregarAgendas(); }} /> : null}
-    {rapida ? <CriacaoRapida faixa={rapida.faixa} ancora={rapida.ancora} hoje={hoje} responsaveis={cal.equipe} agendas={cal.agendas} carregados={cal.compromissosCarregados}
-      aoFechar={fecharRapida} aoMudarFaixa={setMarcada} aoMaisOpcoes={(rascunho) => { fecharRapida(); abrirRascunho(rascunho); }}
-      aoSalvar={() => { recarregarItens(); cal.recarregarAgendas(); }} /> : null}
+      aoFechar={() => { setEditor(null); setMarca(null); focoPerdidoVaiAoCriar(); }} aoSalvar={() => { recarregarItens(); cal.recarregarAgendas(); }} /> : null}
     {mudanca.painel}
     <Folha visivel={atalhosAbertos} titulo="Atalhos da Agenda" aoFechar={() => setAtalhosAbertos(false)}><ListaDeAtalhos /></Folha>
   </Tela></>;
@@ -546,6 +620,7 @@ const estilos = StyleSheet.create({
   textoDasAtrasadas: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
   atalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, borderBottomWidth: 1 },
   tecla: { minWidth: 32, minHeight: 32, paddingHorizontal: espaco(1), alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 4 },
+  noComeco: { alignSelf: 'flex-start' },
   notaDosAtalhos: { marginTop: espaco(1.5) },
   horario: { flexDirection: 'row', gap: espaco(1) },
   hora: { flex: 1, minWidth: 0 },

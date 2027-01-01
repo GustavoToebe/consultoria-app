@@ -5,8 +5,10 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../tema/tokens';
 import { coresDaEdicao } from './selecao';
+import { Selo, type TipoSelo } from './Selo';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
+import { useFaixaDeLargura } from './useFaixaDeLargura';
 
 type Focavel = { focus: () => void };
 
@@ -15,6 +17,12 @@ export interface OpcaoEmCartao<T extends string> {
   titulo: string;
   /** Ao lado do título, só de enfeite (o nome do rádio continua sendo o título). */
   Icone?: LucideIcon;
+  /** Valor em destaque sob o título ("R$ 59,90" + "por mês"); entra na descrição do rádio. */
+  destaque?: { valor: string; sufixo: string };
+  /** Selo dentro do cartão, escolhido ou não; entra na descrição do rádio. */
+  selo?: string;
+  /** Situação do selo (verde, âmbar…); sem ela, o chip neutro. */
+  seloTipo?: TipoSelo;
   /** Uma ou duas linhas sob o título; o leitor de tela a ouve como descrição do rádio (o nome é só o título). */
   descricao?: string;
   /** Mostrado dentro do cartão, abaixo do título, só com a opção escolhida (o campo que a opção pede). Fica fora do rádio. */
@@ -28,6 +36,8 @@ interface Props<T extends string> {
   /** `null` = nada escolhido (o primeiro cartão recebe o Tab). */
   valor: T | null;
   aoMudar: (valor: T) => void;
+  /** Lado a lado, em colunas iguais, quando a área dá {@link MINIMO_DA_COLUNA} para cada; senão, empilhados. */
+  emColunas?: boolean;
   /** Leva o foco ao rádio que está no Tab (o escolhido). */
   ref?: Ref<Focavel | null>;
 }
@@ -36,6 +46,7 @@ interface Props<T extends string> {
 const CIRCULO = 22;
 const VAO = espaco(1.5);
 const web = Platform.OS === 'web';
+const MINIMO_DA_COLUNA = 235;
 
 /**
  * Escolha única em cartões empilhados (30/11, Prazo para assinar): cada cartão tem o rádio, o título e a descrição e, quando
@@ -45,8 +56,10 @@ const web = Platform.OS === 'web';
  * setas movem foco e escolha, Espaço escolhe). As setas ficam em cada rádio, não no grupo: dentro do `conteudo` elas são do
  * campo. Peça diferente do `OpcaoCartao` (seleção neutra, sem conteúdo nem setas) e do `Escolha` (botões lado a lado).
  */
-export function EscolhaEmCartoes<T extends string>({ rotulo, opcoes, valor, aoMudar, ref }: Props<T>) {
+export function EscolhaEmCartoes<T extends string>({ rotulo, opcoes, valor, aoMudar, emColunas, ref }: Props<T>) {
   const { cores } = useTema();
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const lado = !!emColunas && largura >= opcoes.length * MINIMO_DA_COLUNA;
   const id = useId();
   const radios = useRef<(Focavel | null)[]>([]);
   const marcada = opcoes.findIndex((o) => o.valor === valor);
@@ -72,15 +85,16 @@ export function EscolhaEmCartoes<T extends string>({ rotulo, opcoes, valor, aoMu
   return (
     <View style={estilos.grupo}>
       <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
-      <View role="radiogroup" accessibilityLabel={rotulo} style={estilos.lista}>
+      <View role="radiogroup" accessibilityLabel={rotulo} onLayout={emColunas ? aoMedir : undefined} style={[estilos.lista, lado && estilos.colunas]}>
         {opcoes.map((o, i) => {
           const escolhida = i === marcada;
-          const idDaDescricao = o.descricao ? `${id}-${i}` : undefined;
+          const falada = [o.destaque && `${o.destaque.valor} ${o.destaque.sufixo}`, o.descricao, o.selo].filter(Boolean).join('. ');
+          const idDaDescricao = falada ? `${id}-${i}` : undefined;
           // A borda cresce 1 px para dentro: o conteúdo não pula ao escolher.
           const recuo = espaco(1.5) - (escolhida ? 1 : 0);
           return (
             <View key={o.valor} testID="opcao-em-cartao"
-              style={[estilos.cartao, escolhida
+              style={[estilos.cartao, lado && estilos.coluna, escolhida
                 ? { borderColor: cores.acao, borderWidth: 2, backgroundColor: tingido }
                 : { borderColor: cores.bordaCampo, borderWidth: 1, backgroundColor: cores.superficie }]}>
               <Pressable
@@ -91,7 +105,7 @@ export function EscolhaEmCartoes<T extends string>({ rotulo, opcoes, valor, aoMu
                 aria-checked={escolhida}
                 accessibilityLabel={o.titulo}
                 // Descrição: `aria-describedby` na web (o texto à vista); no celular, a dica do leitor de tela.
-                accessibilityHint={web ? undefined : o.descricao}
+                accessibilityHint={web ? undefined : falada || undefined}
                 aria-describedby={web ? idDaDescricao : undefined}
                 tabIndex={i === noTab ? 0 : -1}
                 onPress={() => escolher(i, false)}
@@ -107,7 +121,13 @@ export function EscolhaEmCartoes<T extends string>({ rotulo, opcoes, valor, aoMu
                       <Texto variante="bloco" style={estilos.titulo}>{o.titulo}</Texto>
                     </View>
                   ) : <Texto variante="bloco">{o.titulo}</Texto>}
-                  {o.descricao ? <Texto variante="suave" nativeID={idDaDescricao}>{o.descricao}</Texto> : null}
+                  {falada ? (
+                    <View nativeID={idDaDescricao} style={estilos.detalhes}>
+                      {o.destaque ? <Texto variante="titulo">{o.destaque.valor} <Texto variante="suave">{o.destaque.sufixo}</Texto></Texto> : null}
+                      {o.descricao ? <Texto variante="suave">{o.descricao}</Texto> : null}
+                      {o.selo ? <Selo texto={o.selo} tipo={o.seloTipo} pilula={!o.seloTipo} /> : null}
+                    </View>
+                  ) : null}
                 </View>
               </Pressable>
               {escolhida && o.conteudo ? (
@@ -124,6 +144,9 @@ export function EscolhaEmCartoes<T extends string>({ rotulo, opcoes, valor, aoMu
 const estilos = StyleSheet.create({
   grupo: { gap: espaco(1) },
   lista: { gap: espaco(1) },
+  colunas: { flexDirection: 'row', alignItems: 'stretch' },
+  coluna: { flex: 1, minWidth: 0 },
+  detalhes: { gap: 2, alignItems: 'flex-start' },
   cartao: { borderRadius: RAIO },
   // Os cantos do rádio seguem os do cartão: o anel de foco (`:focus-visible`) acompanha a curva.
   radio: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'flex-start', gap: VAO, borderRadius: RAIO - 1 },

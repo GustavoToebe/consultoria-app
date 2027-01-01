@@ -23,6 +23,7 @@ import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, contraste, corDaAgenda, espaco, fontes, LARGURA_MENU_LATERAL, marcaParaPeca } from '../../tema/tokens';
 import { propsDeLink } from '../../ui/propsDeLink';
+import { IconeDoGoogle } from '../googleAgenda/PecasDoGoogle';
 import { Selo, type TipoSelo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -97,6 +98,10 @@ export function horarioDoItem(item: ItemDoCalendario): string {
  * quando ele diz algo a mais.
  */
 export function rotuloDoItem(item: ItemDoCalendario, hoje: string): string {
+  return `${rotuloSemOGoogle(item, hoje)}${item.google ? ', no Google Agenda' : ''}`;
+}
+
+function rotuloSemOGoogle(item: ItemDoCalendario, hoje: string): string {
   const f = item.fonte;
   if (f.origem === 'COMPROMISSO') {
     const c = f.compromisso;
@@ -107,6 +112,7 @@ export function rotuloDoItem(item: ItemDoCalendario, hoje: string): string {
   }
   if (f.origem === 'EXTRA') return `Abrir ${TIPO_EXTRA[f.extra.tipo].nome.toLowerCase()} ${f.extra.alunoId ? 'de ' : ''}${f.extra.nome}, ${dataSemAnoCorrente(item.data, hoje)}`;
   if (f.origem === 'RETORNO_INTERESSADO') return `Abrir retorno de ${f.retorno.inscricaoNome}, ${dataSemAnoCorrente(item.data, hoje)}${f.retorno.atrasado ? ', atrasado' : ''}`;
+  if (f.origem === 'GOOGLE') return `Abrir evento do Google ${item.titulo}, ${item.diaInteiro ? 'dia inteiro' : horarioDoItemDoCalendario(item)}, agenda ${f.evento.agenda}, só leitura`;
   if (f.origem === 'EVENTO') return `Abrir evento ${item.titulo}, ${item.diaInteiro ? 'dia inteiro' : f.ocorrencia.hora ?? ''}${item.cancelado ? ', cancelado' : ''}`;
   const selo = seloDaAtualizacaoNaAgenda(f.atualizacao, hoje);
   return `Abrir atualização de ${item.titulo}, ${dataSemAnoCorrente(item.data, hoje)}${selo ? `, ${selo.curto}` : ''}`;
@@ -223,6 +229,7 @@ export function MarcaDoTipo({ cor, estado, children }: { cor: CorDaAgenda | stri
  * Texto, faixa e ícones ≥ AA em `contrasteDoBloco.test.ts`. O estado muda o tom (22/12), sempre junto do ícone ou do selo: a
  * atualização atrasada fica em vermelho e a concluída perde o tom da agenda (só a faixa continua). A cor personalizada fica
  * como foi escolhida na faixa; a que quase some no fundo (preto no escuro, branco no claro) ganha um fio em volta do bloco.
+ * `deFora` (outras agendas do Google, 29/12): só o contorno na cor da agenda, sem preenchimento. Cheio é do app; vazado, só leitura.
  */
 export function useCoresDoBloco() {
   const { cores, variante } = useTema();
@@ -230,12 +237,13 @@ export function useCoresDoBloco() {
   return (cor: CorDaAgenda | string, aceso: boolean, escolhido: boolean, estado: EstadoDoItem | null = null) => {
     const faixa = estado === 'atrasada' ? cores.perigo : corDaAgenda(cor, variante);
     const forte = aceso || escolhido;
-    const fundo = estado === 'concluida' && !forte ? cores.superficie : fundoDoBloco(faixa, cores.superficie, forte && estado !== 'concluida', cores.textoSuave);
+    const vazado = estado === 'deFora';
+    const fundo = (estado === 'concluida' || vazado) && !forte ? cores.superficie : fundoDoBloco(faixa, cores.superficie, forte && estado !== 'concluida', cores.textoSuave);
     return {
       backgroundColor: fundo,
-      borderColor: escolhido ? (estado === 'atrasada' ? faixa : corVisivel(cor)) : cores.borda,
+      borderColor: escolhido || vazado ? (estado === 'atrasada' ? faixa : corVisivel(cor)) : cores.borda,
       borderLeftColor: faixa,
-      ...(contraste(faixa, fundo) < 3 ? { boxShadow: `0px 0px 0px 1px ${cores.bordaCampo}` } : null),
+      ...(!vazado && contraste(faixa, fundo) < 3 ? { boxShadow: `0px 0px 0px 1px ${cores.bordaCampo}` } : null),
     };
   };
 }
@@ -252,15 +260,16 @@ const TIPO_EXTRA: Record<TipoDaAgendaExtra, { nome: string; Icone: LucideIcon }>
 export function iconeDoTipo(item: ItemDaAgenda): LucideIcon {
   if (item.origem === 'ANIVERSARIO') return Cake;
   if (item.fonte.origem === 'EXTRA') return TIPO_EXTRA[item.fonte.extra.tipo].Icone;
-  if (item.origem === 'EVENTO') return CalendarDays;
+  if (item.origem === 'EVENTO' || item.origem === 'GOOGLE') return CalendarDays;
   if (item.origem === 'ATUALIZACAO') return ClipboardCheck;
   // O mesmo ícone de Interessados no menu.
   if (item.origem === 'RETORNO_INTERESSADO') return Inbox;
   return item.fonte.origem === 'COMPROMISSO' && item.fonte.compromisso.participantes.length > 1 ? UsersRound : UserRound;
 }
 
-/** O ícone do tipo desenhado (decorativo: o nome acessível do item diz o tipo). */
+/** O ícone do tipo desenhado (decorativo: o nome acessível do item diz o tipo). O que vem do Google leva o "G" no lugar do tipo. */
 export function IconeDoTipo({ item, cor, tamanho = 16 }: { item: ItemDaAgenda; cor: string; tamanho?: number }) {
+  if (item.origem === 'GOOGLE') return <IconeDoGoogle size={tamanho} color={cor} />;
   // `createElement`: o ícone vem de uma tabela, não é um componente criado no render.
   return createElement(iconeDoTipo(item), { size: tamanho, color: cor, strokeWidth: 2.25 });
 }
@@ -270,6 +279,7 @@ export function nomeDoTipo(item: ItemDaAgenda): string {
   if (item.origem === 'ANIVERSARIO') return 'Aniversário';
   if (item.fonte.origem === 'EXTRA') return TIPO_EXTRA[item.fonte.extra.tipo].nome;
   if (item.origem === 'EVENTO') return 'Evento';
+  if (item.origem === 'GOOGLE') return 'Evento do Google';
   if (item.origem === 'ATUALIZACAO') return 'Atualização';
   if (item.origem === 'RETORNO_INTERESSADO') return 'Retorno de interessado';
   return 'Compromisso';
@@ -281,12 +291,15 @@ export function rotuloDoItemDaAgenda(item: ItemDaAgenda, hoje: string): string {
   return rotuloDoItem(item, hoje);
 }
 
+/** Abaixo disto (7 colunas num PC estreito) o "G" tiraria o nome do bloco. */
+const LARGURA_PARA_O_GOOGLE = 96;
+
 interface PropsDoBloco<T extends ItemDaAgenda> {
   item: T;
   hoje: string;
   /** Início: a atualização é link direto para a tela dela (`<a href>`), sem o balão. */
   atualizacaoEhLink?: boolean;
-  aoAbrir: (item: T, origem?: HTMLElement | null) => void;
+  aoAbrir?: (item: T, origem?: HTMLElement | null) => void;
   /** Aberto no balão ou nos detalhes: contorno forte e o fundo mais forte. */
   escolhido?: boolean;
   /**
@@ -328,18 +341,22 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
   const corDoTexto = estado === 'concluida' ? cores.textoSuave : cores.texto;
   // Na grade o dia inteiro já tem a faixa dele; em linha (listas, Início) o evento de dia inteiro escreve "Dia inteiro".
   const horario = !calendario ? null : !calendario.diaInteiro ? horarioDoItem(calendario)
-    : altura === undefined && calendario.origem === 'EVENTO' ? 'Dia inteiro' : null;
+    : altura === undefined && (calendario.origem === 'EVENTO' || calendario.origem === 'GOOGLE') ? 'Dia inteiro' : null;
   const horas = calendario ? horasDoItemDoCalendario(calendario) : null;
   // Compromisso em grupo: "3 alunos" no bloco (A2 do plano); ao passar o mouse ou focar, todos os nomes.
   const alunos = calendario?.fonte.origem === 'COMPROMISSO' ? calendario.fonte.compromisso.participantes.length : 0;
   const nomeInteiro = aberto || statusEmbaixo;
   const titulo = nomeInteiro && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : calendario ? tituloCurto(calendario) : item.titulo;
   const href = atualizacaoEhLink && calendario?.fonte.origem === 'ATUALIZACAO' ? caminhoAtualizacaoTreinador(calendario.fonte.atualizacao, { situacao: 'PROXIMAS', meus: false }) : null;
-  const toque = href ? { accessibilityRole: 'link' as const, ...propsDeLink(href, () => router.push(href)) }
+  // Sem `aoAbrir` é só para olhar: o nome vai inteiro ao leitor, sem botão nem Tab.
+  const toque = !aoAbrir ? { role: 'img' as const, focusable: false, tabIndex: -1 as const } : href ? { accessibilityRole: 'link' as const, ...propsDeLink(href, () => router.push(href)) }
     : { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
   const iconeDoTipoVisto = <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.icone}>
     <IconeDoTipo item={item} cor={corDe(item.cor)} tamanho={TAMANHO_DO_ICONE} />
   </View>;
+  // Decorativo (o nome acessível diz); na coluna muito estreita o título fica com o lugar.
+  const doGoogle = calendario?.google && (altura === undefined || largura >= LARGURA_PARA_O_GOOGLE)
+    ? <View style={estilos.icone}><IconeDoGoogle size={12} color={cores.textoSuave} /></View> : null;
   const tituloVisto = (linhas: number | undefined, comHora: boolean) => (
     <Texto variante="pequeno" cor={corDoTexto} numberOfLines={nomeInteiro ? undefined : linhas}
       style={[estilos.titulo, item.cancelado && estilos.riscado]}>
@@ -364,6 +381,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
         {iconeDoTipoVisto}
         {arranjo.horarioSeparado ? null : icone}
         {tituloVisto(arranjo.linhasDoTitulo, !arranjo.horarioSeparado)}
+        {doGoogle}
       </View>
       {arranjo.status === 'selo' && status ? <View style={estilos.linha}><Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /></View> : null}
     </>;
@@ -381,6 +399,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
         {iconeDoTipoVisto}
         {forma === 'icone' && status ? <IconeDoStatus selo={status} /> : null}
         {tituloVisto(1, false)}
+        {doGoogle}
         {horario && !horaEmCima && !compacto && !embaixo ? <Texto variante="pequeno" cor={corDoTexto} numberOfLines={1} style={[estilos.tabular, estilos.aDireita]}>{horario}</Texto> : null}
         {forma === 'selo' ? <View style={horario && !horaEmCima ? estilos.depoisDaHora : estilos.aDireita}>{seloVisto}</View> : null}
       </View>
@@ -392,7 +411,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
     <Pressable {...toque} accessibilityLabel={rotuloDoItemDaAgenda(item, hoje)}
       onHoverIn={() => mudar(true)} onHoverOut={() => mudar(false)} onFocus={() => mudar(true)} onBlur={() => mudar(false)}
       onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}
-      style={(e) => [altura !== undefined ? estilos.bloco : estilos.blocoEmLinha, compacto && estilos.compacto, coresDe(item.cor, sobre(e), escolhido, estado), aberto && estiloAberto]}>
+      style={(e) => [altura !== undefined ? estilos.bloco : estilos.blocoEmLinha, compacto && estilos.compacto, coresDe(item.cor, sobre(e), escolhido, estado), aberto && estiloAberto, !aoAbrir && CURSOR_DE_QUEM_CONTEM]}>
       {corpo}
     </Pressable>
   );
@@ -421,6 +440,9 @@ const TAMANHO_DO_ICONE = 14;
 const VAO_DA_LINHA = 4;
 /** Onde começa o texto do item compacto (faixa, respiro, ícone do tipo e vão): o "+7" se alinha nele. */
 export const INICIO_DO_TEXTO = LARGURA_DA_FAIXA + espaco(0.5) + TAMANHO_DO_ICONE + VAO_DA_LINHA;
+
+/** O bloco só para olhar segue o cursor da grade (o de arrastar, no que se arrasta). O `inherit` não está no tipo do React Native. */
+const CURSOR_DE_QUEM_CONTEM = (Platform.OS === 'web' ? { cursor: 'inherit' } : {}) as unknown as ViewStyle;
 
 const estilos = StyleSheet.create({
   // A faixa da cor é a borda esquerda (8 px); o que entra já foi medido para caber (`arranjoDoBloco`), com reticências.

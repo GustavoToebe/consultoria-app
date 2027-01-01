@@ -135,9 +135,12 @@ class ArquiteturaTest {
      * primeiro nome dele e o nome do exercício (nunca o texto da nota), apagado quando o envio sai, é cancelado, esgota as tentativas
      * ou vence e na anonimização; o nome do aluno é lido, com consultoria explícita, só para montar esse corpo e o do aviso de atenção);
      * {@code GoogleAgendaRepositorio} (V233, conexão e fila do Google Agenda: o job reserva e encerra de todas as consultorias, sem
-     * tenant; toda consulta e escrita leva {@code consultoria_id} explícito e do compromisso só lê horário, tipo, local e link).
+     * tenant; toda consulta e escrita leva {@code consultoria_id} explícito e do compromisso só lê horário, tipo, local e link; na
+     * ida e volta, V607, também o vínculo, o código de erro e o título do evento pessoal do próprio dono).
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
+            // Extrato de Movimentações: UNION das cobranças pagas, taxas, lançamentos e transferências, paginado; consultoria_id em cada ramo
+            "br.com.treinos.api.pagamentos.ExtratoConsulta",
             "br.com.treinos.api.auth.ContadorBanco",
             // plataforma.refresh_token (sem tenant, só hash e sujeito): marca as sessões de quem perdeu o acesso e acha a marca pelo hash
             "br.com.treinos.api.auth.AcessoRetirado",
@@ -235,7 +238,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> CONTROLLERS_PUBLICOS = Set.of("AuthController", "ConvitePublicoController",
             "MarcaPublicaController", "ConviteEquipePublicoController", "ConfiguracaoPublicaController",
-            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController",
+            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController", "ConsultoriasPublicasController", "RetiradaPorLinkController",
             "WhatsAppWebhookController",
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
@@ -325,6 +328,8 @@ class ArquiteturaTest {
                                 "AlunoMarcacaoDaDietaController",
                                 // Aparelhos do próprio aluno (hasRole ALUNO, sempre o da sessão); a exportação LGPD os lê com REGISTRO_LER.
                                 "AlunoAparelhosController",
+                                // Academia do próprio aluno (hasRole ALUNO, sempre o da sessão); a exportação LGPD a lê com REGISTRO_LER.
+                                "AlunoAcademiaController",
                                 // "Excluir minha conta" (hasRole ALUNO, sempre a conta da sessão, com a senha dela).
                                 "ExclusaoDeContaController",
                                 // Plano comercial e cobranças do próprio aluno (hasRole ALUNO, sempre o da sessão, só leitura).
@@ -350,6 +355,8 @@ class ArquiteturaTest {
                                 "IndicacaoDoAlunoController",
                                 // Vitrine vista pelo próprio aluno, só os itens ativos (hasRole ALUNO); a equipe declara PERM_VITRINE_LER/ALTERAR.
                                 "VitrineAlunoController",
+                                // O próprio aluno retirando avaliação e fotos (hasRole ALUNO).
+                                "RetiradaDaPaginaController",
                                 // Opt-in do próprio aluno aos avisos pelo WhatsApp (hasRole ALUNO, sempre o da sessão); a conexão e os modelos declaram PERM_WHATSAPP_ALTERAR.
                                 "AlunoAvisosPeloWhatsAppController",
                                 // Contratos do próprio aluno: ler e assinar (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_CONTRATO_LER/ALTERAR.
@@ -465,6 +472,9 @@ class ArquiteturaTest {
     void controllerDaVitrineExigeVitrineLojaOuMarketplaceHabilitado() {
         classes().that().areAnnotatedWith(RestController.class)
                 .and().resideInAPackage("br.com.treinos.api.vitrine..")
+                // Retirar consentimento vale com as chaves desligadas; o controller confere as chaves no que liga.
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.vitrine.RetiradaDaPaginaController")
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.vitrine.RetiradaPorLinkController")
                 .should().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeVitrine.class)
                 .orShould().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeLoja.class)
                 .orShould().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeMarketplace.class)

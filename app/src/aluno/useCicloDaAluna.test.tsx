@@ -13,7 +13,8 @@ jest.mock('../api/rotas', () => ({ cicloDaAluna: () => mockCicloDaAluna() }));
 let mockOnline = true;
 jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => ({ online: mockOnline }) }));
 let mockCicloHabilitado = true;
-jest.mock('../sessao/SessaoProvider', () => ({ useSessao: () => ({ cicloHabilitado: mockCicloHabilitado }) }));
+let mockCicloPeloSexo = true;
+jest.mock('../sessao/SessaoProvider', () => ({ useSessao: () => ({ cicloHabilitado: mockCicloHabilitado, cicloPeloSexo: mockCicloPeloSexo }) }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -54,6 +55,7 @@ beforeEach(() => {
   mockCicloDaAluna.mockReset();
   mockOnline = true;
   mockCicloHabilitado = true;
+  mockCicloPeloSexo = true;
 });
 
 describe('useCicloDaAluna', () => {
@@ -84,6 +86,20 @@ describe('useCicloDaAluna', () => {
     const hook = await montar();
     expect(mockCicloDaAluna).not.toHaveBeenCalled();
     expect(hook.atual()).toMatchObject({ habilitado: false, dados: undefined, erro: undefined });
+  });
+
+  // Antes do teste do sexo salvo: aquele aviso vale até o app fechar.
+  it('perfil com outro sexo: nada é consultado, e volta a consultar se ela o muda', async () => {
+    mockCicloPeloSexo = false;
+    mockCicloDaAluna.mockResolvedValue(DADOS);
+    const hook = await montar();
+    expect(mockCicloDaAluna).not.toHaveBeenCalled();
+    expect(hook.atual()).toMatchObject({ habilitado: false, dados: undefined, erro: undefined });
+    await Renderer.act(async () => {
+      avisarQueOSexoMudou();
+    });
+    expect(mockCicloDaAluna).toHaveBeenCalledTimes(1);
+    expect(hook.atual()).toMatchObject({ habilitado: true, dados: DADOS });
   });
 
   it('sexo salvo em "Meus dados": consulta o ciclo de novo', async () => {

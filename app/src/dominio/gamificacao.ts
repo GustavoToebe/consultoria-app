@@ -2,6 +2,7 @@ import type {
   Emblema, FamiliaDoEmblema, ImpedimentoDoRanking, LancamentoDeXp, PatenteDasRegras, PatenteDoAluno, PosicaoNoRanking, Raridade, SequenciaDoAluno,
   Temporada, TemporadaDoHistorico,
 } from '../api/gamificacaoTipos';
+import { nomeDoMes } from './agendaCalendario';
 import { dataParaTela, inteiroComMilhar } from './formatos';
 
 /** Textos e contas de exibição da gamificação. Quem calcula XP, patente e emblema é a API. */
@@ -127,16 +128,6 @@ export function resumoDoXp(lancamentos: readonly LancamentoDeXp[]): { total: num
   };
 }
 
-/** `AAAA-MM` deslocado em meses. */
-export function mesVizinho(mes: string, passo: number): string {
-  const [ano, m] = mes.split('-').map(Number);
-  const total = ano * 12 + (m - 1) + passo;
-  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
-}
-
-const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
-export function nomeDoMes(mes: string): string {
-  const [ano, m] = mes.split('-').map(Number);
-  return `${MESES[m - 1] ?? mes} de ${ano}`;
-}
+/** Em cima do "Este mês" (`AAAA-MM`): o XP é só do mês, o elo não. */
+export const textoDoRankingDoMes = (mes: string, preTemporada: boolean): string =>
+  `Conta só o XP de ${nomeDoMes(Number(mes.split('-')[1]))}. O elo é o da ${preTemporada ? 'pré-temporada' : 'temporada'}.`;

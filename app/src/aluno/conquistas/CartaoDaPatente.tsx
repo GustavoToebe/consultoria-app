@@ -69,7 +69,7 @@ export function CartaoDaPatente({ style, comemoracao }: { style?: StyleProp<View
   return (
     <Cartao titulo="Seu elo" style={style} acoes={largo ? acoes : undefined}>
       <View ref={miolo} collapsable={false}>
-        {comemoracao?.divisao ? <SubiuDeDivisao nova={comemoracao.divisao} aoMostrar={comemoracao.aoMostrar} /> : <PainelDaPatente resumo={dados} />}
+        {comemoracao?.divisao ? <SubiuDeDivisao nova={{ ...comemoracao.divisao, estilo: dados.estiloDoElo }} aoMostrar={comemoracao.aoMostrar} /> : <PainelDaPatente resumo={dados} />}
       </View>
       {!online ? <Texto variante="pequeno">Sem conexão: mostrando o último valor lido.</Texto> : null}
       {largo ? null : acoes}

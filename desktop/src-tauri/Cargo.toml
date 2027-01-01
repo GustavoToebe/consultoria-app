@@ -1,6 +1,6 @@
 [package]
 name = "overtraining-desktop"
-version = "0.1.0"
+version = "0.2.2"
 description = "Aplicativo desktop do Overtraining"
 authors = ["Overtraining"]
 edition = "2024"

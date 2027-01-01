@@ -49,3 +49,21 @@ export function assinar(pedido: PedidoDeAssinatura, chave: string): Promise<Cobr
     limiteMs: 30_000,
   });
 }
+
+/** O que a consultoria já montou, só em números (`GET /minha-conta/resumo`, `CONTA_LER`). */
+export interface ResumoDaConta {
+  /** Os quatro vêm nulos para quem só vê os próprios alunos: são totais da consultoria inteira. */
+  alunos: number | null;
+  equipe: number | null;
+  treinos: number | null;
+  dietas: number | null;
+}
+
+export function resumoDaConta(): Promise<ResumoDaConta> {
+  return requisicao<ResumoDaConta>('/minha-conta/resumo', { semCache: true });
+}
+
+/** Janela do fim do teste: o servidor reserva o dia para esta pessoa; `mostrar` só na primeira vez, em qualquer aparelho. */
+export function reservarAvisoDoTeste(): Promise<{ mostrar: boolean }> {
+  return requisicao<{ mostrar: boolean }>('/minha-conta/aviso-do-teste', { metodo: 'POST' });
+}

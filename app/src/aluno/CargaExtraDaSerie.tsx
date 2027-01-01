@@ -1,5 +1,5 @@
-import { Plus, Repeat, X } from 'lucide-react-native';
-import { useState, type Ref } from 'react';
+import { Keyboard, Pencil, Plus, Repeat, X } from 'lucide-react-native';
+import { useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { cargaDigitada, cargaParaRepetir, leituraDaCarga, semAdicional, type CargaDigitada, type MudancaDaCarga } from '../dominio/cargaDigitada';
@@ -51,7 +51,7 @@ export function BotaoDaCargaExtra({ de, aoTocar }: { de: string; aoTocar: () => 
  * "Carga e ajustes" (`FolhaDoAparelho`); na etapa, em `BlocoDaCargaExtra`. O adicional que veio digitado, em kg ou lb, continua à
  * vista com o mesmo valor; em kg, o primeiro toque na grade o transforma num peso da lista (mesmo total).
  */
-export function CamposDoPino({ de, carga, pesoDaPlacaKg = null, passoKg, comAnilhas = true, campo, aoMudar, aoValidade }: {
+export function CamposDoPino({ de, carga, pesoDaPlacaKg = null, passoKg, comAnilhas = true, campo, aoMudar, aoValidade, pilha, convite }: {
   /** De quem é a carga: "da série 1", "do bloco 2 da série 1". */
   de: string;
   carga: CargaDigitada;
@@ -66,8 +66,13 @@ export function CamposDoPino({ de, carga, pesoDaPlacaKg = null, passoKg, comAnil
   aoMudar: (carga: CargaDigitada) => void;
   /** Texto que não é número no peso ou no adicional: quem salva não pode ignorá-lo. */
   aoValidade?: (ok: boolean) => void;
+  /** A pilha da máquina no lugar do campo; ele volta em "Digitar outro peso" ou sozinho quando o peso não é o de uma placa. */
+  pilha?: { desenho: ReactNode; foraDela: boolean; aoCorrigir: () => void };
+  /** Embaixo do campo, sem os pesos da máquina. */
+  convite?: ReactNode;
 }) {
   const { cores } = useTema();
+  const [digitando, setDigitando] = useState(false);
   const [textoInvalido, setTextoInvalido] = useState(false);
   const [comAdicional] = useState(!carga.anilhas && carga.adicional.valor != null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -96,8 +101,24 @@ export function CamposDoPino({ de, carga, pesoDaPlacaKg = null, passoKg, comAnil
     mudar(proxima);
   };
   const rotulo = emPlacas ? 'Placas no pino' : 'Peso no pino';
+  // Uma vez à vista, o campo fica: digitar "39" passa pelo "3", e ele não pode sumir quando o número bate com uma placa.
+  const comCampo = !pilha || digitando || pilha.foraDela || textoInvalido;
+  const digitar = () => {
+    setDigitando(true);
+    setTimeout(() => (campo as RefObject<TextInput | null> | undefined)?.current?.focus(), 0);
+  };
   return (
     <>
+      {pilha ? (
+        <>
+          {pilha.desenho}
+          <View style={estilos.acoes}>
+            {comCampo ? null : <Botao rotulo="Digitar outro peso" rotuloAcessivel={`Digitar outro peso ${de}`} tipo="fantasma" tamanho="pequeno" Icone={Keyboard} aoTocar={digitar} />}
+            <Botao rotulo="Corrigir os pesos" rotuloAcessivel="Corrigir os pesos da máquina" tipo="fantasma" tamanho="pequeno" Icone={Pencil} aoTocar={pilha.aoCorrigir} />
+          </View>
+        </>
+      ) : null}
+      {comCampo ? (
       <View style={estilos.grupo}>
         <View style={estilos.topo}>
           <Texto variante="rotulo" cor={cores.texto} style={estilos.rotulo}>{rotulo}</Texto>
@@ -113,12 +134,14 @@ export function CamposDoPino({ de, carga, pesoDaPlacaKg = null, passoKg, comAnil
                 valor={carga.placas} aoMudar={(v) => mudar({ ...carga, placas: v })} aoValidade={validar} ajuda={`Cada placa: ${textoDaCarga(pesoDaPlacaKg, 'kg')}`} />
             ) : (
               <CampoNumericoGrande ref={campo} rotulo={rotulo} rotuloOculto rotuloAcessivel={`Peso no pino ${de}, em ${nomeDaUnidade(base.unidade)}`} sufixoColado sufixo={base.unidade}
-                mascara={mascaraDaCarga(base.unidade)} valor={base.valor} aoMudar={(v) => mudar({ ...carga, base: { ...base, valor: v } })} aoValidade={validar} placeholder="—" />
+                mascara={mascaraDaCarga(base.unidade)} valor={base.valor} aoMudar={(v) => { setDigitando(true); mudar({ ...carga, base: { ...base, valor: v } }); }} aoValidade={validar} placeholder="—" />
             )}
           </View>
           {botao(1)}
         </View>
       </View>
+      ) : null}
+      {convite}
       {comAdicional && !carga.anilhas ? (
         <CampoNumericoGrande rotulo="Adicional digitado" rotuloAcessivel={`Adicional ${de}, em ${nomeDaUnidade(adicional.unidade)}`} sufixo={adicional.unidade} mascara={mascaraDaCarga(adicional.unidade)}
           valor={adicional.valor} aoMudar={(v) => mudar({ ...carga, adicional: { ...adicional, valor: v } })} aoValidade={validar} placeholder="—" />

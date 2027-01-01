@@ -26,6 +26,7 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { AbrirNoGoogle, IconeDoGoogle } from '../googleAgenda/PecasDoGoogle';
 import type { ItemAberto } from './useItemAberto';
 import { iconeDoTipo, MarcadorDaAgenda, nomeDoTipo, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone, seloDoItem, useCorDaAgenda } from './itemDaAgenda';
 import { TABULAR } from './NumeroDoDia';
@@ -83,9 +84,25 @@ export function LinhasDoItem({ aberto, comDescricao }: { aberto: ArgumentoDasLin
   const linhas = linhasDoItem(comDescricao ? aberto.campos : { ...aberto.campos, descricao: null });
   return <View style={estilos.linhas}>{linhas.map((l) => (
     <Linha key={l.tipo} linha={l} cor={aberto.item.cor} longa={comDescricao} falado={l.tipo === 'quando' ? aberto.quandoFalado : null} />
-  ))}</View>;
+  ))}{aberto.item.origem === 'GOOGLE' ? <LinhaDoGoogle texto="Só leitura: para mudar, edite no Google. Só você vê aqui." />
+    : aberto.item.origem !== 'ANIVERSARIO' && aberto.item.google === 'SO_LA' ? <LinhaDoGoogle texto="Vem do Google Agenda. Edite no Google."><AbrirNoGoogle /></LinhaDoGoogle>
+      : aberto.item.origem !== 'ANIVERSARIO' && aberto.item.google ? <LinhaDoGoogle texto="Está no Google Agenda" /> : null}</View>;
 }
 type ArgumentoDasLinhas = Pick<ItemAberto, 'campos' | 'item' | 'quandoFalado'>;
+
+/** O item está na agenda "Overtraining" do Google, só se edita lá (no lugar do lápis e da lixeira) ou vem de outra agenda da pessoa. */
+function LinhaDoGoogle({ texto, children }: { texto: string; children?: ReactNode }) {
+  const { cores } = useTema();
+  return (
+    <View style={estilos.linha}>
+      <View style={estilos.icone} aria-hidden importantForAccessibility="no-hide-descendants"><IconeDoGoogle color={cores.textoSuave} /></View>
+      <View style={[estilos.flex, estilos.doGoogle]}>
+        <Texto>{texto}</Texto>
+        {children}
+      </View>
+    </View>
+  );
+}
 
 /** `falado`: o nome acessível no lugar do texto (o "quando" diz "das 9h às 10h" em vez de "09:00 – 10:00"). */
 function Linha({ linha, cor, longa, falado }: { linha: LinhaDoItem; cor: string; longa: boolean; falado: string | null }) {
@@ -267,6 +284,7 @@ const estilos = StyleSheet.create({
   riscado: { textDecorationLine: 'line-through' },
   linhas: { gap: espaco(1.5) },
   linha: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
+  doGoogle: { alignItems: 'flex-start', gap: espaco(1) },
   icone: { width: 16, height: 22, alignItems: 'center', justifyContent: 'center' },
   alunos: { gap: espaco(1) },
   aluno: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },

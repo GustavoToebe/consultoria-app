@@ -6,6 +6,7 @@ import type {
 } from '../src/api/agendaTipos';
 import type { AlunoResumo, AtualizacaoDaLista } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { abrirCriar as abrirJanelaCriar, abrirLinhas, campoDeHora, escolherHora, type TipoDoCriar } from './criarNaAgenda';
 import { fixarHoje } from './aluno';
 import { caixaParada } from './layoutEstavel';
 
@@ -206,13 +207,10 @@ async function escolherVisao(page: Page, rotulo: string) {
   await page.getByRole('radiogroup', { name: 'Visão do calendário' }).getByRole('radio', { name: rotulo, exact: true }).click();
   await expect(botaoDaVisao(page, rotulo)).toBeVisible();
 }
-/** Abre a janela de criação pelo "Criar" (menu com os dois tipos); devolve a folha "Criar". */
-async function abrirCriar(page: Page, tipo: 'Compromisso com aluno' | 'Evento pessoal'): Promise<Locator> {
-  await page.getByRole('button', { name: 'Criar', exact: true }).click();
-  await page.getByRole('menu', { name: 'Criar' }).getByRole('menuitem', { name: new RegExp(`^${tipo}\\.`) }).click();
-  const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
-  await expect(folha).toBeVisible();
-  await expect(folha.getByRole('radio', { name: tipo, exact: true, checked: true })).toBeVisible();
+/** A janela "Criar" com todas as linhas abertas (29/12): aqui o que se confere são os campos. */
+async function abrirCriar(page: Page, tipo: TipoDoCriar): Promise<Locator> {
+  const folha = await abrirJanelaCriar(page, tipo);
+  await abrirLinhas(folha);
   return folha;
 }
 
@@ -226,13 +224,9 @@ async function escolherNaLista(page: Page, onde: Locator, rotulo: string, opcaoE
   await lista.getByRole('radio', { name: opcaoEscolhida, exact: true }).click();
   await expect(lista).toBeHidden();
 }
-/** O início do editor unificado é digitável; a lista de 15 em 15 min é o apoio (o relógio ao lado do campo). */
+/** O início do editor unificado é digitável; a lista de 15 em 15 min é o apoio. */
 async function escolherInicio(page: Page, folha: Locator, hora: string) {
-  await folha.getByRole('button', { name: 'Escolher início na lista', exact: true }).click();
-  const lista = page.getByRole('dialog', { name: 'Início (Brasília)', exact: true });
-  await lista.getByRole('radio', { name: hora, exact: true }).click();
-  await expect(lista).toBeHidden();
-  await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue(hora);
+  await escolherHora(page, folha, 'Início', hora);
 }
 /** A repetição: "Não se repete", "Todo dia", "Toda semana", "Todo mês" na lista; dias úteis e anual em "Personalizar…". */
 async function escolherRepeticao(page: Page, folha: Locator, rotulo: string) {
@@ -594,13 +588,13 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(folha.getByText(PRIVACIDADE, { exact: true })).toBeVisible();
       await expect(folha.getByLabel('Data', { exact: true })).toHaveValue('19/10/2026');
 
-      // Editor unificado (30/11): o formulário inteiro de uma vez (sem painel rápido nem "Mais opções"), a repetição na lista.
-      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(0);
+      // "Mais opções" só no PC (29/12): no celular tudo já está na folha. A repetição fica na linha do horário.
+      await expect(folha.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(celular ? 0 : 1);
       await expect(folha.getByRole('button', { name: 'Repetição: Não se repete. Escolher.', exact: true })).toBeVisible();
-      // O início já vem na próxima meia hora (12:00) e o fim, com a duração padrão (1 h, o atalho marcado).
-      await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('12:00');
-      await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('13:00');
-      await expect(folha.getByRole('radio', { name: '1 h', exact: true, checked: true })).toBeVisible();
+      // O início já vem na próxima meia hora (12:00) e o fim, com a duração padrão (1 h, escrita).
+      await expect(campoDeHora(folha, 'Início')).toHaveValue('12:00');
+      await expect(campoDeHora(folha, 'Fim')).toHaveValue('13:00');
+      await expect(folha.getByText('Segunda · 1 h', { exact: true })).toBeVisible();
       // Sem título (22/12): o "Salvar" fica desabilitado, diz o que falta, e nada vai à API.
       await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
       await expect(folha.getByText('Falta o título')).toBeVisible();
@@ -608,7 +602,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
       await folha.getByLabel('Título', { exact: true }).fill('Estudo de teste');
       await escolherInicio(page, folha, '09:00');
-      await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('10:00');
+      await expect(campoDeHora(folha, 'Fim')).toHaveValue('10:00');
       await escolherRepeticao(page, folha, DIAS_UTEIS);
       await expect(folha.getByText('Feriados não são pulados: cancele só a ocorrência do feriado.', { exact: true })).toBeVisible();
       await expect(opcao(folha, 'Termina', 'Nunca')).toHaveAttribute('aria-checked', 'true');
@@ -909,7 +903,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(folha.getByRole('checkbox', { name: 'Segunda-feira' })).toHaveAttribute('aria-checked', 'true');
       // O que já estava escrito continua.
       await expect(folha.getByLabel('Título', { exact: true })).toHaveValue('Estudo de teste');
-      await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('09:00');
+      await expect(campoDeHora(folha, 'Início')).toHaveValue('09:00');
 
       await folha.getByRole('checkbox', { name: 'Quarta-feira' }).click();
       await expect(folha.getByText('Repete toda segunda e toda quarta, sem fim', { exact: true })).toBeVisible();
@@ -1092,7 +1086,7 @@ test.describe('menu Criar pelo teclado (1280 px)', () => {
     await page.goto('/treinador/agenda');
     const criar = page.getByRole('button', { name: 'Criar', exact: true });
     const compromissoItem = page.getByRole('menuitem', { name: /^Compromisso com aluno/ });
-    const eventoItem = page.getByRole('menuitem', { name: /^Evento pessoal\./ });
+    const eventoItem = page.getByRole('menuitem', { name: 'Evento pessoal', exact: true });
     await criar.click();
     await expect(compromissoItem).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -1167,9 +1161,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(aviso).toBeVisible();
       // Dia inteiro não pergunta e não avisa.
       const antes = cruzamentos(pedidos).length;
-      await folha.getByRole('switch', { name: 'Dia inteiro' }).click();
+      await folha.getByRole('checkbox', { name: 'Dia inteiro' }).click();
       await expect(aviso).toHaveCount(0);
-      await folha.getByRole('switch', { name: 'Dia inteiro' }).click();
+      await folha.getByRole('checkbox', { name: 'Dia inteiro' }).click();
       await expect(aviso).toBeVisible();
       expect(cruzamentos(pedidos).slice(antes).every((c) => !c.diaInteiro)).toBe(true);
 

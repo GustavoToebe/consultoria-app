@@ -398,18 +398,25 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 new String[]{"POST", "/termos/aceite"}, new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/pagar"},
                 new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/asaas/pix"},
                 new String[]{"POST", "/minha-conta/assinatura"},
+                new String[]{"POST", "/minha-conta/aviso-do-teste"},
                 // Equipe: nada de convite, membro ou perfil (senão o operador criaria um Administrador permanente para si).
                 new String[]{"POST", "/agenda/google/autorizacao"}, new String[]{"POST", "/usuarios/convites"}, new String[]{"PUT", "/usuarios/" + i.admin().path("usuario").path("id").asString()},
                 new String[]{"POST", "/perfis"},
                 // Sensíveis, barrados até decisão (SessaoDeSuporte.SENSIVEIS): um de cada grupo.
                 new String[]{"PUT", "/financeiro/formas-de-recebimento"}, new String[]{"PUT", "/financeiro/overtraining-pay"},
                 new String[]{"PUT", "/financeiro/recebimento-online"}, new String[]{"PUT", "/financeiro/kiwify"},
+                new String[]{"POST", "/financeiro/contas"}, new String[]{"PUT", "/financeiro/contas/" + UUID.randomUUID()},
+                new String[]{"POST", "/financeiro/contas/" + UUID.randomUUID() + "/dados"},
+                new String[]{"DELETE", "/financeiro/contas/" + UUID.randomUUID()},
+                new String[]{"POST", "/financeiro/contas/" + UUID.randomUUID() + "/arquivar"},
                 new String[]{"PUT", "/whatsapp/conexao"}, new String[]{"PUT", "/whatsapp/conversas/conexao"},
                 new String[]{"DELETE", "/whatsapp/conversas/conexao"}, new String[]{"PUT", "/alunos/" + aluno + "/acesso"},
                 new String[]{"PUT", "/alunos/" + aluno + "/acesso/email"}, new String[]{"POST", "/alunos/" + aluno + "/convite"},
                 new String[]{"POST", "/alunos/lote/convites"}, new String[]{"POST", "/alunos/lote/acesso/liberar"})) {
             assertThat(status(rota[0], rota[1], sessao)).as(rota[1]).isEqualTo(403);
         }
+        // "Onde cai cada recebimento" não é criar nem editar conta: segue aberto ao suporte.
+        assertThat(status("PUT", "/financeiro/contas/padroes", sessao)).isNotEqualTo(403);
         assertThat(CENTRAL.pedidos).noneMatch(p -> p.caminho().endsWith("/assinatura"));
         assertThat(status("POST", "/auth/logout", sessao)).isNotEqualTo(500);
 
@@ -496,7 +503,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         }
         // Com o acesso do dono, o que o Início pede abre inteiro (nada de 403 para o suporte).
         for (String caminho : List.of("/eu", "/consultoria", "/painel?meus=false&dias=7", "/alunos", "/inscricoes", "/inscricoes/contagens",
-                "/atualizacoes/contagens", "/usuarios", "/auditoria", "/numeros")) {
+                "/atualizacoes/contagens", "/usuarios", "/auditoria", "/numeros", "/minha-conta/resumo")) {
             assertThat(status("GET", caminho, sessao)).as(caminho).isEqualTo(200);
         }
     }

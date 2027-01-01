@@ -3,9 +3,10 @@ import { UserPlus, UserRound } from 'lucide-react-native';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { EtapaAberta, InscricaoResumo, PerguntaDeDestaque } from '../../api/inscricoesTipos';
 import { contagensInscricoes, destaquesDaInscricao, listarInscricoes, profissoesDaFila, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
-import { dataEmBrasilia, hojeEmBrasilia } from '../../dominio/agendaPresencial';
+import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { ROTULO_PASSO_PENDENTE, seloDosPrimeirosPassos, textoDeTentativas } from '../../dominio/atendimentoDoDia';
 import { instanteRelativo } from '../../dominio/datasRelativas';
 import { textoDoDestaque } from '../../dominio/destaquesDaInscricao';
@@ -30,6 +31,7 @@ import {
   temDuplicidade,
 } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { podeChamarApi } from '../../dominio/permissoes';
 import { ALVO_TOQUE, espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { atalhoRespostasProntas } from './AtalhoRespostasProntas';
 import { CartaoLinkInscricao } from './CartaoLinkInscricao';
@@ -116,7 +118,8 @@ export function TelaInteressados({ inscricaoInicial }: {
   /** Link direto `/treinador/interessados/:id`: a lista abre com o detalhe desta inscrição; fechar volta a `/treinador/interessados`. */
   inscricaoInicial?: string;
 } = {}) {
-  const { pode, usuario } = useSessao();
+  const hoje = useHojeEmBrasilia();
+  const { pode, usuario, soAlunosProprios } = useSessao();
   const { width } = useWindowDimensions();
   const abrirWhatsApp = useAbrirWhatsApp();
   // `?situacao=NOVA` vem do contador "Interessados novos" do Início; `?meus=true`, do filtro "Meus" de lá. Os mini-cartões
@@ -124,7 +127,9 @@ export function TelaInteressados({ inscricaoInicial }: {
   // pelas abas leva só a `visao`, então o filtro do endereço sai junto.
   const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; profissao?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; destaque?: string; passoPendente?: string; ordem?: string; retornos?: string; etapas?: string | string[]; abrir?: string }>();
   const { visao: visaoPedida, retornos: retornosPedidos, etapas: etapasPedidas } = parametros;
-  const visao: Visao = VISOES.find((v) => v.valor === visaoPedida)?.valor ?? 'lista';
+  // Os Indicadores somam o funil da consultoria inteira: com a trava, a visão some e o `?visao=` cai na Lista.
+  const visoes = VISOES.filter((v) => v.valor !== 'indicadores' || podeChamarApi('/inscricoes/indicadores', soAlunosProprios));
+  const visao: Visao = visoes.find((v) => v.valor === visaoPedida)?.valor ?? 'lista';
   const soRetornos = visao === 'lista' && retornosPedidos === RETORNOS_ATE_HOJE;
   const etapas = visao === 'kanban' ? etapasDoEndereco(etapasPedidas) : null;
   const lidos = lerDoEndereco(parametros);
@@ -204,7 +209,6 @@ export function TelaInteressados({ inscricaoInicial }: {
     // O WhatsApp acabou de ser registrado: isso já conta como contato na fila e na última atividade.
     if (pedido?.tipo === 'como_foi') recarregar();
   };
-  const hoje = hojeEmBrasilia();
   const retornosDoFiltro = soRetornos && retornos.dados ? retornosAteHoje(retornos.dados, hoje) : undefined;
   // Limpar o filtro do endereço fica na mesma visão e mantém o responsável e a origem de agora.
   const manterEscopo = paraEnderecoSemSituacao(filtrosDaTela);
@@ -243,7 +247,7 @@ export function TelaInteressados({ inscricaoInicial }: {
           aparecerem cedo no celular. */}
       <CartaoLinkInscricao podeAlterar={pode('INSCRICAO_ALTERAR')} responsaveis={responsaveis.dados ?? []}
         destaques={destaques.dados} aoMudarDestaques={(d) => { destaques.definir(d); recarregar(); }} />
-      <Abas abas={VISOES} ativa={visao} aoMudar={setVisao} />
+      <Abas abas={visoes} ativa={visao} aoMudar={setVisao} />
       {visao === 'indicadores' ? <Indicadores /> : soRetornos ? (
         <>
           {/* Retornos do dia (mini-cartão do Início): a fila de retornos só tem o filtro Todos/Meus; busca, responsável,

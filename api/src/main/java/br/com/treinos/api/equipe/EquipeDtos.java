@@ -10,7 +10,7 @@ public final class EquipeDtos {
     public record PerfilRequest(@NotBlank @Size(max=120) String nome,@Size(max=500) String descricao,
                                 @NotNull Set<@NotNull String> permissoes,Boolean ativo,Long versao,Boolean soAlunosProprios) { }
     public record PerfilResponse(UUID id,String nome,String descricao,boolean acessoTotal,boolean sistema,boolean ativo,
-                                 Set<String> permissoes,long usuarios,Long versao,boolean soAlunosProprios) { }
+                                 Set<String> permissoes,Long usuarios,Long versao,boolean soAlunosProprios) { }
     public record UsuarioResponse(UUID id,String nome,String email,UUID perfilId,String perfilNome,boolean ativo,
                                   boolean convitePendente,Instant conviteExpiraEm,Instant ultimoAcesso,Integer limiteDeAlunos) { }
     public record ConviteRequest(@NotBlank @Size(max=120) String nome,@NotBlank @Email @Size(max=254) String email,

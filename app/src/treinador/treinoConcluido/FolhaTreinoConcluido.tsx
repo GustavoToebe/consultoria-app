@@ -2,18 +2,21 @@ import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import { ErroApi } from '../../api/cliente';
 import { cardiosParaTreinador, comparacaoDoTreino, linkDoVideoParaTreinador } from '../../api/rotas';
 import type { CardioDoTreinador, SerieFeita, SessaoConcluidaDoServidor } from '../../api/tipos';
+import { VIDEO_INDISPONIVEL } from '../../dominio/midiaDoTreino';
 import { montagensDoAparelho } from '../../dominio/aparelho';
 import { FEITO_SEM_TEMPO, textoPedidoXFeito } from '../../dominio/evolucaoDoCardio';
 import { linhaDoCardio } from '../../dominio/fichaDoAluno';
-import { hojeIso } from '../../dominio/formatos';
 import { exerciciosDoPainel, gruposDeSeries, textoDoAnterior, type ExercicioDoPainel } from '../../dominio/painelDoTreinoConcluido';
+import { semOQueOQuadroDiz } from '../../dominio/pedidoEFeito';
 import {
   nomeRegistrado, O_QUE_FICA_RESTRITO, ROTULO_DA_NOTA, ROTULO_DO_COMENTARIO, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO, separarMidias, tituloDoTreino,
 } from '../../dominio/treinoConcluidoNaFicha';
 import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';
+import { FEITO_NO_PLANO_ANTERIOR } from '../../dominio/planoConcluido';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -26,12 +29,14 @@ import { LinkTexto } from '../../ui/LinkTexto';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { TextoDoAparelho } from '../../ui/TextoDoAparelho';
 import { useCarregar } from '../../ui/useCarregar';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { pesosDasPlacas } from '../placasNaFicha';
 import { BotaoDeVisto } from './BotaoDeVisto';
 import { FotoDoTreinoAberta, MidiasDoTreino } from './MidiasDoTreino';
 import { ChipsDoTreino, SeloDor } from './PecasDoTreino';
+import { QuadroPedidoEFeito } from './QuadroPedidoEFeito';
 import { useRegistroDoTreino } from './useRegistroDoTreino';
 import { VideoDoTreino } from './VideoDoTreino';
 
@@ -67,6 +72,7 @@ export function FolhaTreinoConcluido({ alunoId, sessao, aoFechar, naMidia, naveg
 
 /** Anterior · "2 de 4" · Próximo e o "Visto": tudo com lugar e largura fixos, para passar de treino em treino sem tirar o mouse do botão. */
 function Rodape({ sessao, navegacao: n, visto }: { sessao: SessaoConcluidaDoServidor; navegacao?: Navegacao; visto?: Visto }) {
+  const hojeDeAgora = useHojeIso();
   const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
   const seta = (passo: -1 | 1) => {
     const anterior = passo === -1;
@@ -89,7 +95,7 @@ function Rodape({ sessao, navegacao: n, visto }: { sessao: SessaoConcluidaDoServ
           {seta(1)}
         </View>
       ) : <View />}
-      {visto ? <BotaoDeVisto sessao={sessao} treino={tituloDoTreino(sessao)} hoje={hojeIso()} salvando={visto.salvando} aoAlternar={visto.aoAlternar} style={largo ? null : estilos.vistoNoCelular} /> : null}
+      {visto ? <BotaoDeVisto sessao={sessao} treino={tituloDoTreino(sessao)} hoje={hojeDeAgora} salvando={visto.salvando} aoAlternar={visto.aoAlternar} style={largo ? null : estilos.vistoNoCelular} /> : null}
     </View>
   );
 }
@@ -101,7 +107,8 @@ const semComparacao = (e: unknown) => e instanceof ErroApi && (e.status === 403 
 const ehCardio = (s: SerieFeita) => s.tipo === 'Cardio' && s.unidade === 'nenhuma';
 
 function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: SessaoConcluidaDoServidor; naMidia: boolean }) {
-  const { restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta, erroDasNotas, regra, verRegras } = useRegistroDoTreino(alunoId, sessao);
+  const hojeDeAgora = useHojeIso();
+  const { restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta, erroDasNotas, regra, verRegras, planoAnterior } = useRegistroDoTreino(alunoId, sessao);
   const sessaoId = sessao.id;
   const comparacao = useCarregar(sessaoId ? `comparacao-treino:${alunoId}:${sessaoId}` : null, () => comparacaoDoTreino(alunoId, sessaoId!));
   // O tempo e a distância do cardio moram noutra rota; só o treino que tem cardio busca.
@@ -124,7 +131,7 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
     return (
       <View style={estilos.secao}>
         <Botao rotulo="Voltar ao treino" tipo="secundario" Icone={ChevronLeft} aoTocar={voltarAoTreino} />
-        {videos[0] ? <VideoDoTreino jaAberto midia={videos[0]} buscarLink={() => linkDoVideoParaTreinador(alunoId, sessaoId, videos[0].id)} /> : <Esqueleto texto="Carregando fotos e vídeo" cartoes={1} />}
+        {videos[0] ? <VideoDoTreino jaAberto midia={videos[0]} textoSemArquivo={VIDEO_INDISPONIVEL} buscarLink={() => linkDoVideoParaTreinador(alunoId, sessaoId, videos[0].id)} /> : <Esqueleto texto="Carregando fotos e vídeo" cartoes={1} />}
       </View>
     );
   }
@@ -133,7 +140,8 @@ function CorpoDoTreino({ alunoId, sessao, naMidia }: { alunoId: string; sessao: 
   const prontos = exercicios && (comparacao.dados || comparacao.erro) && (!temCardio || cardios.dados || cardios.erro) ? exerciciosDoPainel(exercicios, comparacao.dados, sessao.resultado) : null;
   return (
     <View style={estilos.corpo}>
-      <ChipsDoTreino sessao={sessao} hoje={hojeIso()} comQuando />
+      <ChipsDoTreino sessao={sessao} hoje={hojeDeAgora} comQuando />
+      {planoAnterior ? <Texto variante="suave">{FEITO_NO_PLANO_ANTERIOR}</Texto> : null}
 
       {comentario ? <TextoDoAluno rotulo={ROTULO_DO_COMENTARIO} texto={comentario} dor={!!sessao.comentarioComDor} grande /> : null}
 
@@ -182,7 +190,8 @@ function TextoDoAluno({ rotulo, texto, dor, grande }: { rotulo: string; texto: s
 
 /** Um bloco de cardio com ✓: o pedido e o feito, sem nota nem opinião, e o resto do que o aluno registrou. */
 function BlocoDoCardio({ cardio }: { cardio: CardioDoTreinador | undefined }) {
-  const feito = cardio ? linhaDoCardio(cardio, hojeIso()).metadados : FEITO_SEM_TEMPO;
+  const hoje = useHojeIso();
+  const feito = cardio ? linhaDoCardio(cardio, hoje).metadados : FEITO_SEM_TEMPO;
   const comparado = textoPedidoXFeito(cardio?.pedido, cardio);
   return (
     <>
@@ -202,8 +211,9 @@ function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
   const unidade = useUnidadeDeCarga();
   const anterior = textoDoAnterior(e.anterior, unidade);
   const detalhes: [string, string | null][] = [
-    ['Em placas', pesosDasPlacas(e.series)], ['Carga extra', montagensDaCargaExtra(e.series)], ['Aparelho', montagensDoAparelho(e.series, unidade)],
+    ['Em placas', pesosDasPlacas(e.series)], ['Carga extra', montagensDaCargaExtra(e.series)],
   ];
+  const aparelhos = montagensDoAparelho(semOQueOQuadroDiz(e.series), unidade);
   let nota: ReactNode = null;
   if (e.nota?.texto) nota = <TextoDoAluno rotulo={ROTULO_DA_NOTA} texto={e.nota.texto} dor={!!e.nota.dor} />;
   else if (e.nota) nota = <View style={estilos.linha}><Selo texto={SELO_COM_NOTA} /><Texto variante="pequeno">{SEM_PERMISSAO_PARA_O_TEXTO}</Texto></View>;
@@ -222,6 +232,8 @@ function Exercicio({ exercicio: e, cardioDaSerie, primeiro }: {
       {/* Linha própria: ao lado das séries ele parecia ser o "antes" da primeira (o aquecimento). */}
       {anterior && e.series.length ? <Texto variante="pequeno" style={TABULAR}>{anterior}</Texto> : null}
       {detalhes.map(([rotulo, texto]) => (texto ? <Texto key={rotulo} variante="pequeno" style={TABULAR}>{`${rotulo}: ${texto}`}</Texto> : null))}
+      <QuadroPedidoEFeito exercicio={e.nome} series={e.series} />
+      {aparelhos ? <TextoDoAparelho style={TABULAR} texto={aparelhos} /> : null}
       {nota}
     </View>
   );

@@ -24,13 +24,19 @@ import { BarraJanelaPublicaDesktop } from '../desktop/BarraJanelaPublicaDesktop'
 import { ErrorBoundaryDesktop } from '../desktop/ErrorBoundaryDesktop';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
+import { invocarComandoDesktop } from '../plataforma/ponteDesktop';
 import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
+import { trocarIconeDaAba } from '../abertura/festas';
+import { useTelaEsperando } from '../roteador/areas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
+import { repassarRedeAoNetInfo } from '../ui/redeNaWeb';
+import { useFestaAgora } from '../ui/EnfeitesDaFesta';
 import { carregarFamilia } from '../tema/fontesDaMarca';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
 import { AvisoProvider } from '../ui/Aviso';
 import { ComFaixaDeAtualizacao } from '../ui/FaixaDeAtualizacao';
 import { capturaDoGatilho } from '../ui/focoDaFolha';
+import '../ui/focoDoTeclado';
 import { FAMILIAS } from '../ui/MarcaTitulo';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -38,6 +44,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // O index.html do export sai em inglês; leitor de tela e tradutor do navegador precisam saber que é português.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.documentElement.lang = 'pt-BR';
+  repassarRedeAoNetInfo(window);
 }
 
 // Abertura animada só na abertura a frio (abrir o app, carregar a página): voltar do segundo plano ou navegar entre telas
@@ -59,7 +66,8 @@ export default function Raiz() {
   const [sessaoPronta, setSessaoPronta] = useState(false);
   const [aberturaViva, setAberturaViva] = useState(ABERTURA_NO_CELULAR && !aberturaJaFeita);
   const fontesOk = fontesProntas || !!erroFontes;
-  const pronto = fontesOk && sessaoPronta;
+  const telaEsperando = useTelaEsperando();
+  const pronto = fontesOk && sessaoPronta && !telaEsperando;
 
   // A abertura nativa só some depois de a tela JS idêntica estar desenhada (sem salto). Sem a tela JS, some com as fontes.
   const esconderAberturaNativa = useCallback(() => SplashScreen.hideAsync().catch(() => undefined), []);
@@ -69,10 +77,26 @@ export default function Raiz() {
 
   // Web: o HTML acelera a animação (se ainda corre) e sai com fade assim que o app está pronto.
   useEffect(() => {
-    if (Platform.OS !== 'web' || !pronto) return;
+    if (Platform.OS !== 'web' || !pronto) return undefined;
     // Sem o `abertura-inicial.js` (falhou ao carregar), a camada do HTML sairia nunca: tira na mão.
     if (window.__abertura) window.__abertura.pronto();
     else document.getElementById('abertura')?.remove();
+    // Desktop: a principal só aparece agora (`inicio.rs`), quando o quadro sem a camada acima chegou à tela (dois quadros).
+    // O prazo curto vale onde a janela escondida não desenha (macOS). No navegador a ponte recusa sem efeito.
+    let avisado = false;
+    const avisar = () => {
+      if (avisado) return;
+      avisado = true;
+      void invocarComandoDesktop<void>('inicio_principal_pronta').catch(() => undefined);
+    };
+    let quadro = requestAnimationFrame(() => {
+      quadro = requestAnimationFrame(avisar);
+    });
+    const reserva = setTimeout(avisar, 300);
+    return () => {
+      cancelAnimationFrame(quadro);
+      clearTimeout(reserva);
+    };
   }, [pronto]);
 
   const aoTerminarAbertura = useCallback(() => {
@@ -128,12 +152,16 @@ function Conteudo() {
   }, [cores.fundo]);
   // Título da aba do navegador: "Tela · Consultoria" (antes era sempre "Treinos", e várias abas abertas se confundiam).
   const caminho = usePathname();
-  const { marca } = useSessao();
+  const { marca, situacao } = useSessao();
+  const festa = useFestaAgora();
+  useEffect(() => {
+    if (Platform.OS === 'web') trocarIconeDaAba(document, situacao === 'autenticado' ? festa : null);
+  }, [situacao, festa]);
   useEffect(() => {
     // A loja pública põe o próprio título (a marca é a da página, não a de quem está logado).
     if (Platform.OS !== 'web' || caminho.startsWith('/loja/')) return;
-    // O perfil do profissional escreve o próprio título (com o nome dele).
-    if (caminho.startsWith('/profissionais/')) return;
+    // O perfil do profissional e a página da consultoria escrevem o próprio título (com o nome de quem é).
+    if (caminho.startsWith('/profissionais/') || caminho.startsWith('/consultorias/')) return;
     // A vitrine de consultorias e a busca de profissionais são de todos: não levam o nome da consultoria de quem está logado.
     document.title = tituloDaPagina(caminho, caminho === '/consultorias' || caminho === '/profissionais' || caminho.startsWith('/reservar') ? null : marca?.nome);
   }, [caminho, marca?.nome]);

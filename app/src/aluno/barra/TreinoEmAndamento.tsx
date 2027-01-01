@@ -1,7 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { hojeIso } from '../../dominio/formatos';
 import { ehSerieSomenteGuia } from '../../dominio/metodologia';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { exercicioParaVoltar, treinoIniciado, type SerieOpcional, type TreinoIniciado } from '../../dominio/treinoEmAndamento';
@@ -11,6 +10,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { caminhoDaSessao } from '../useSessaoDoDia';
 import { todasAsSessoes } from '../../dominio/semanasDoTreino';
+import { useHojeIso } from '../useDiaDeHoje';
 
 /** O treino em andamento e o que a barra, o "Ainda treinando?" e o "Começar treino" fazem com ele. */
 export interface ValorDoTreinoEmAndamento {
@@ -46,6 +46,7 @@ export const useTreinoEmAndamentoAtual = () => useContext(Contexto);
  * memória: depois de reabrir o app, a barra volta ao primeiro exercício com série por fazer.
  */
 export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode }) {
+  const hoje = useHojeIso();
   const { retornoHabilitado } = useSessao();
   const { pacote, registros, iniciosDoTreino, sessaoConcluidaDe, descartarAndamento } = useAluno();
   const { avisar } = useAviso();
@@ -59,7 +60,6 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
   const treino = pacote?.pacote.treino ?? null;
   const metodologia = treino?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   const guia = useCallback<SerieOpcional>((s, e) => ehSerieSomenteGuia(s, e, metodologia), [metodologia]);
-  const hoje = hojeIso();
   const andamento = useMemo(() => {
     if (!retornoHabilitado || !treino) return null;
     const t = treinoIniciado({

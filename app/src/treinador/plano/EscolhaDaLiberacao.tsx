@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { AJUDA_DO_AVISO, OPCOES_DA_LIBERACAO, rotuloDoAviso, textoDaFaixa, type EscolhaDaLiberacao } from '../../dominio/liberacaoDePlano';
 import { espaco } from '../../tema/tokens';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
@@ -19,6 +20,7 @@ export function EscolhaDaLiberacaoDoPlano({ valor, aoMudar, erro, refData }: {
   erro: string | null;
   refData?: Ref<TextInput>;
 }) {
+  const hoje = useHojeEmBrasilia();
   const agendar = valor.modo === 'agendar';
   return (
     <View style={estilos.bloco}>
@@ -27,7 +29,7 @@ export function EscolhaDaLiberacaoDoPlano({ valor, aoMudar, erro, refData }: {
         <View style={estilos.campo}>
           <CampoData ref={refData} rotulo="Liberar em" valor={valor.dataTexto} erro={erro} aoMudar={(dataTexto) => aoMudar({ ...valor, dataTexto })} />
           {/* Com erro, a mensagem do campo já diz a faixa: a ajuda não se repete. */}
-          <Texto variante="pequeno">{erro ? 'Até lá, o aluno continua com o que já via.' : `${textoDaFaixa()} Até lá, o aluno continua com o que já via.`}</Texto>
+          <Texto variante="pequeno">{erro ? 'Até lá, o aluno continua com o que já via.' : `${textoDaFaixa(hoje)} Até lá, o aluno continua com o que já via.`}</Texto>
         </View>
       ) : null}
       <CaixaSelecao rotulo={rotuloDoAviso(valor.modo)} ajuda={AJUDA_DO_AVISO} marcado={valor.avisar}

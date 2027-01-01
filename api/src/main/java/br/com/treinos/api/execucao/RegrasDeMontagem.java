@@ -2,6 +2,7 @@ package br.com.treinos.api.execucao;
 
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.AjusteDoAparelho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.AnilhaNoSuporte;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.MontagemDoAparelho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.PerfilDeResistencia;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.SuporteDeAnilhas;
@@ -26,6 +27,7 @@ public final class RegrasDeMontagem {
     static final int QUANTIDADE_MAXIMA = 20;
     static final int ROTULO_DO_PERFIL_MAXIMO = 20;
     static final int PERFIS_MAXIMO = 20;
+    static final int PLACAS_DA_PILHA_MAXIMO = 60;
     private static final BigDecimal ANILHA_MAXIMA = new BigDecimal("1000");
 
     private RegrasDeMontagem() {
@@ -55,6 +57,20 @@ public final class RegrasDeMontagem {
         return carga != null && carga.compareTo(lado(m.esquerdo()).add(lado(m.direito()))) == 0;
     }
 
+    /**
+     * Série com etapas: as anilhas valem enquanto há etapa por fazer ou alguma etapa feita, sem carga extra, tem o total delas
+     * (espelho de {@code montagemDasEtapas} em {@code app/src/dominio/etapas.ts}). {@code etapas} já vem conferida (posições
+     * sem repetir); com um lado só não há total.
+     */
+    public static boolean etapasConferem(List<EtapaRegistrada> etapas, int quantas, MontagemDoAparelho m) {
+        if (m.esquerdo().isEmpty() || m.direito().isEmpty() || etapas.size() < quantas) {
+            return true;
+        }
+        BigDecimal total = lado(m.esquerdo()).add(lado(m.direito()));
+        return etapas.stream().anyMatch(e -> "FEITA".equals(e.situacao()) && e.cargaExtra() == null && e.carga() != null
+                && e.carga().compareTo(total) == 0);
+    }
+
     private static BigDecimal lado(List<SuporteDeAnilhas> suportes) {
         return soma(suportes.stream().flatMap(s -> s.anilhas().stream()));
     }
@@ -63,12 +79,37 @@ public final class RegrasDeMontagem {
         return anilhas.map(a -> a.kg().multiply(BigDecimal.valueOf(a.quantidade()))).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** O cadastro do aparelho (apelido, ajustes e posições do seletor), com os mesmos limites da montagem. */
+    /** O cadastro do aparelho (apelido, ajustes e posições da alavanca), com os mesmos limites da montagem. */
     public static boolean cadastroValido(String id, String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis) {
         return texto(id, 64) && texto(apelido, APELIDO_MAXIMO) && cabe(ajustes, AJUSTES_MAXIMO) && cabe(perfis, PERFIS_MAXIMO)
                 && ajustes.stream().allMatch(RegrasDeMontagem::ajusteValido)
                 && perfis.stream().allMatch(p -> texto(p.id(), 64) && texto(p.rotulo(), ROTULO_DO_PERFIL_MAXIMO))
                 && perfis.stream().map(PerfilDeResistencia::id).distinct().count() == perfis.size();
+    }
+
+    /**
+     * A pilha de uma máquina de pino (espelho de {@code app/src/dominio/pilhaDaMaquina.ts}): de 1 a 60 placas, de cima para
+     * baixo, com o peso em kg (até 1000) e o escrito na unidade da máquina (até 2500) sempre crescendo, com até 2 casas.
+     */
+    public static boolean pesosValidos(br.com.treinos.api.aparelhos.AparelhoDtos.PesosDaMaquina pesos) {
+        if (!("kg".equals(pesos.unidade()) || "lb".equals(pesos.unidade()))
+                || !cabe(pesos.placas(), PLACAS_DA_PILHA_MAXIMO) || pesos.placas().isEmpty()) {
+            return false;
+        }
+        double kg = 0;
+        double escrito = 0;
+        for (var p : pesos.placas()) {
+            if (!pesoDaPlaca(p.kg(), 1000) || !pesoDaPlaca(p.escrito(), 2500) || p.kg() <= kg || p.escrito() <= escrito) {
+                return false;
+            }
+            kg = p.kg();
+            escrito = p.escrito();
+        }
+        return true;
+    }
+
+    private static boolean pesoDaPlaca(Double valor, int maximo) {
+        return valor != null && valor > 0 && valor <= maximo && BigDecimal.valueOf(valor).stripTrailingZeros().scale() <= 2;
     }
 
     private static boolean texto(String valor, int maximo) {

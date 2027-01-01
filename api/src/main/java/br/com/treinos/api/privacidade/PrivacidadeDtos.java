@@ -56,7 +56,7 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoExportada> inscricao,
                              br.com.treinos.api.pagamentos.PagamentosDtos.FinanceiroExportado financeiro,
                              FotoPerfilExportada fotoDePerfil,
-                             br.com.treinos.api.ciclo.CicloDtos.CicloExportado cicloMenstrual,
+                             br.com.treinos.api.ciclo.CicloDtos.CicloDoTreinador cicloMenstrual,
                              Secao<br.com.treinos.api.agenda.AgendaDtos.CompromissoExportado> compromissos,
                              Secao<br.com.treinos.api.agenda.AgendaDtos.AvisoExportado> avisosDeCompromisso,
                              Secao<br.com.treinos.api.avaliacoes.AvaliacaoFisicaDtos.AvaliacaoResponse> avaliacoesFisicas,
@@ -97,6 +97,8 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.avaliacoes.ColetaDtos.Coleta> coletasDeAvaliacao,
                              /** Aparelhos do aluno (V270): com {@code REGISTRO_LER}, como as séries, que já trazem a montagem. */
                              Secao<br.com.treinos.api.aparelhos.AparelhoDtos.Aparelho> aparelhos,
+                             /** A academia do aluno (V609), no máximo uma: com {@code REGISTRO_LER}. */
+                             Secao<br.com.treinos.api.academia.AcademiaDtos.Academia> academia,
                              /** O último sinal do "Treinando agora" (no máximo um). */
                              Secao<br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado> ultimoSinalDeTreino,
                              /** Quando o aluno desligou o "Treinando agora"; nulo = ligado. */
@@ -106,7 +108,9 @@ public final class PrivacidadeDtos {
                              /** Reservas online feitas por ele (nome, contato, horário e o aviso de privacidade): com {@code AGENDA_LER}. */
                              Secao<br.com.treinos.api.agenda.ReservaDtos.ReservaExportada> reservas,
                              /** Registros de cardio, inclusive os removidos: com {@code REGISTRO_LER}; batimento, calorias e esforço só com {@code ALUNO_SENSIVEL_LER}. */
-                             Secao<br.com.treinos.api.cardio.CardioDtos.DoTreinador> cardios) { }
+                             Secao<br.com.treinos.api.cardio.CardioDtos.DoTreinador> cardios,
+                             /** Avaliação e "sim" das fotos para a página da consultoria (V618 a V620), com {@code VITRINE_LER}. */
+                             br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.VitrineExportada paginaDaConsultoria) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

@@ -58,6 +58,16 @@ class SessaoMidiaDesligadaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void videoDoExercicioDa503EOUsoDizQueNaoHaArmazenamento() throws Exception {
+        String exercicio = api.post("/exercicios", a.treinador(), Map.of("nome", "Exercício fictício sem bucket", "modalidade", "LIVRE"),
+                200).get("id").asString();
+        JsonNode erro = api.post("/exercicios/" + exercicio + "/video/iniciar", a.treinador(),
+                Map.of("tamanho", 1000, "contentType", "video/mp4", "duracaoSegundos", 5), 503);
+        assertThat(erro.path("codigo").asString()).isEqualTo("FOTOS_INDISPONIVEIS");
+        assertThat(api.get("/exercicios/videos/uso", a.treinador(), 200).path("habilitado").asBoolean()).isFalse();
+    }
+
+    @Test
     void listarEApagarSeguemFuncionandoSemOBucket() throws Exception {
         assertThat(api.get("/aluno/sessoes-concluidas/" + a.sessaoId() + "/midias", a.login(), 200).path("midias")).isEmpty();
         ler(mvc, caminho(a.sessaoId(), UUID.randomUUID()) + "/arquivo", a.login(), 404);

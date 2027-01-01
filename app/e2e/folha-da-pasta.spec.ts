@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, Atualizacao, ItemDeAtualizacao, OcorrenciaDaPasta, PastaResumo, PlanoResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR, type PlanoDaPastaFalsa, type RespostasApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -832,6 +833,25 @@ for (const largura of [390, 1280]) {
   });
 }
 
+// No celular o contador e o interruptor dividem a linha; sem ver a dieta o contador vira "Pelo menos N" e o rótulo
+// não pode virar "Avisar o…".
+for (const largura of [360, 390]) {
+  test(`o "Avisar o aluno" do rodapé aparece inteiro em ${largura}px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await abrir(page, {
+      enviada: false,
+      planos: [{ tipo: 'treino', plano: { ...TREINO, rascunhoAlteradoDepoisDePublicar: true } }, { tipo: 'dieta', plano: RASCUNHO }],
+      permissoes: PERMISSOES.filter((p) => !p.startsWith('DIETA_')),
+    });
+    await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+    const rodape = rodapeDa(page.getByRole('dialog', { name: TITULO }));
+    await expect(rodape.getByText('Pelo menos 1 alteração')).toBeVisible();
+    const rotulo = rodape.getByText('Avisar o aluno', { exact: true });
+    await expect(rotulo).toBeVisible();
+    expect(await rotulo.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
 test('layout do rodapé na folha estreita do PC (900 px): contador e opções na linha 1, o botão na linha 2 na largura toda', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 900 });
   const { errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: { ...TREINO, rascunhoAlteradoDepoisDePublicar: true } }, { tipo: 'dieta', plano: RASCUNHO }] });
@@ -1033,8 +1053,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080], [2560, 1
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: captura(`pasta-iniciar-erro-${sufixo}.png`) });
       await folha.getByRole('button', { name: 'Cancelar' }).click();
-      // Fechar volta no histórico: navegar antes disso aborta o `goto`.
       await expect(folha).toBeHidden();
+      // A folha some antes de a volta no histórico chegar.
+      await historicoAssentado(page);
       const painel = await abrirCopia(page, 'Renovar para o próximo ciclo');
       await painel.getByRole('checkbox', { name: 'Iniciar a pasta nova' }).click();
       await painel.getByRole('button', { name: 'Renovar e agendar' }).click();

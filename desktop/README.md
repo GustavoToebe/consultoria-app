@@ -19,7 +19,7 @@ npm ci
 npm run build:windows
 ```
 
-Gera o instalador oficial `Overtraining_0.1.0_x64-setup.exe` (`identifier: app.overtraining.desktop`) apontando para `https://overtraining.app/api`.
+Gera o instalador oficial `Overtraining_0.2.0_x64-setup.exe` (`identifier: app.overtraining.desktop`) apontando para `https://overtraining.app/api`.
 
 ### Homologação / testes locais (`http://localhost:8088/api`)
 
@@ -49,7 +49,7 @@ cargo test
 
 ## Build, assinatura e notarização (macOS, para quando houver conta da Apple)
 
-Hoje o piloto do Mac sai pelo workflow, com assinatura ad-hoc e sem conta da Apple (ver "Publicação"). O roteiro abaixo é o caminho pago, necessário antes de levar o Mac ao estável.
+Hoje o piloto do Mac sai pelo workflow, com assinatura ad-hoc e sem conta da Apple (ver "Publicação"). O roteiro abaixo é o caminho pago: até lá, o Mac vai ao estável com o aviso de primeira abertura.
 
 1. Gere o bundle em um Mac com certificado **Developer ID Application** instalado no Keychain:
    ```bash
@@ -66,7 +66,7 @@ Hoje o piloto do Mac sai pelo workflow, com assinatura ad-hoc e sem conta da App
 
    ./desktop/scripts/notarizar-macos.sh \
      desktop/src-tauri/target/release/bundle/macos/Overtraining.app \
-     desktop/src-tauri/target/release/bundle/dmg/Overtraining_0.1.0_aarch64.dmg
+     desktop/src-tauri/target/release/bundle/dmg/Overtraining_0.2.0_aarch64.dmg
    ```
 
 ## Publicação
@@ -85,8 +85,12 @@ testes e clippy.
 3. No GitHub, crie o environment `desktop-release` com aprovador obrigatório e restrito à branch `main`, e cadastre **nele**
    (não no repositório) `TAURI_SIGNING_PRIVATE_KEY` (o conteúdo do arquivo) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 4. Publique os redirecionamentos abaixo no proxy.
+5. **Vídeo:** crie o segredo **do repositório** (não do environment: quem compila não passa por ele)
+   `DESKTOP_ARMAZENAMENTO_URL` com o endereço `https` do servidor de onde os links de vídeo da API saem. Só a origem entra na
+   CSP do aplicativo (`scripts/config-armazenamento.mjs`). No armazenamento, o CORS precisa aceitar `PUT` e `GET` das origens
+   `http://tauri.localhost` (Windows) e `tauri://localhost` (macOS). Sem o segredo a versão sai, mas não toca nem envia vídeo.
 
-Nem o build local nem o do workflow precisam da chave privada: quem compila não recebe segredo, e o job `assinar` (runner
+Nem o build local nem o do workflow precisam da chave privada: quem compila não recebe segredo de assinatura, e o job `assinar` (runner
 limpo, só com o CLI do Tauri) assina o instalador pronto com `tauri signer sign --app-version`. A aprovação do environment é
 pedida nesse job.
 
@@ -95,7 +99,7 @@ pedida nesse job.
 1. Suba o `version` do `tauri.conf.json` (única fonte da versão) e leve para a `main`.
 2. **Publicar** (canal piloto): compila, assina (depois da aprovação), confere a assinatura contra a chave pública, cria o
    release `desktop-vX.Y.Z` e aponta o piloto para ele. Com `macos=true`, o mesmo manifesto leva também o Mac.
-3. Depois de homologar no piloto, **promover** a mesma versão: copia o manifesto para o estável, sem recompilar e **sem o Mac**.
+3. Depois de homologar no piloto, **promover** a mesma versão: copia o manifesto para o estável, sem recompilar, com o Mac quando o piloto o levou.
 
 ```bash
 gh workflow run desktop.yml --ref main -f versao=0.2.0 -f macos=true -f notas="O que mudou."
@@ -112,7 +116,7 @@ gh workflow run desktop.yml --ref main -f versao=0.2.0 -f modo=promover
 - **Marque `macos=true` em toda versão que o Mac deva receber.** Versão publicada sem ele não quebra o Mac instalado: ele
   continua na versão que tem, sem erro (a busca diz que não há versão nova), e volta a atualizar na próxima versão com Mac.
   Não ponha `TREINOS_DESKTOP_VERSAO_MINIMA` acima da última versão com Mac.
-- O estável não leva Mac: "promover" retira as entradas `darwin-*`.
+- "promover" leva o Mac ao estável junto com o Windows (decisão de 29/12/2026), mesmo sem conta da Apple.
 - Link da primeira instalação: `https://overtraining.app/downloads/desktop/vX.Y.Z/Overtraining_X.Y.Z_universal.dmg`.
 
 ### Como abrir no Mac pela primeira vez
@@ -127,8 +131,8 @@ Para quem vai usar. O Overtraining de teste ainda não é registrado na Apple, p
    **Abrir Mesmo Assim**. O botão fica disponível por cerca de uma hora depois da tentativa. (No macOS 12:
    Preferências do Sistema > Segurança e Privacidade.)
 5. Confirme e digite a senha do Mac. Das próximas vezes é só abrir normalmente.
-6. Entre na sua conta, abra o menu **Ajuda** > **Sobre e diagnóstico** e ligue **Receber versões de teste**. Sem isso o
-   aplicativo não recebe as atualizações.
+6. Entre na sua conta, abra o menu **Ajuda** > **Sobre e diagnóstico** e ligue **Receber versões de teste** só se o link que você
+   recebeu for de uma versão de teste.
 
 Isso libera **só este aplicativo**. Não desligue a proteção do Mac (Gatekeeper). Se o aviso disser que o app está
 **danificado**, não insista: avise o suporte.
@@ -155,7 +159,12 @@ reverter uma versão ruim, publique o código anterior com número **maior**.
 
 Canal **sem** `latest.json` (envio que falhou no meio): publicar e promover ficam recusados e os aplicativos só deixam de achar
 atualização. Restaure baixando o `piloto.json` da última versão válida daquele canal e reenviando-o como `latest.json` ao release
-`desktop-canal-{canal}` (no estável, antes troque o campo `canal` para `estavel` e apague as entradas `darwin-*`).
+`desktop-canal-{canal}` (no estável, antes troque o campo `canal` para `estavel`).
+
+### Imagens da marca no instalador
+
+`src-tauri/instalador/*.bmp` saem de `node desktop/scripts/gerar-imagens-do-instalador.mjs`. A página pública de download é
+`site/baixar.html`: aponta para uma versão já publicada (o aplicativo se atualiza ao abrir).
 
 ### Endereços e redirecionamentos
 

@@ -29,7 +29,7 @@ jeito do treinador. Oito partes, um pull request por parte, nesta ordem.
     - [x] Servidor, contêiner `video/`, contrato no app e regra pura (branch `posts-video`) — commit/run: —
     - [x] Tela "Com a sua marca" (`treinador/posts/FolhaDoVideo` e `useVideosDaMarca`; e2e `posts-video.spec.ts`) — commit/run: —
     - [ ] Central (contrato em "Parte 6c"); bases do dono; VPS e `deploy.yml` — commit/run: —
-- [x] 7. "Em alta" e "Trazer um link ou print" (V563, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
+- [x] 7. "Em alta" e "Trazer um link ou print" (V623, sem biblioteca nova; branch `posts-parte-7`, detalhes em "Parte 7") — commit/run: —
 - [x] 8. O Over aprende com os posts do treinador — commit/run: —
   - [x] 8a. Servidor, contrato e regra pura (branch `posts-parte-8`, detalhes em "Parte 8") — commit/run: —
   - [x] 8b. Tela (`treinador/posts/FolhaEnsinarPosts`; e2e `posts-ensinar.spec.ts`) — commit/run: —
@@ -161,6 +161,9 @@ Recomendação (decisão do Gustavo): não pôr o ffmpeg dentro do contêiner da
 Contêiner de vídeo separado, com `mem_limit: 768m` e teto de CPU 2, um vídeo por vez, `-preset veryfast`, `-threads 2`,
 `-filter_complex_threads 1`, `rc-lookahead` curto e prazo de 3 minutos.
 
+**Aviso de privacidade (30/12/2026):** os textos das partes 7 ("Print e link de referência") e 8 ("Seus posts") publicam juntos,
+aprovados pelo Gustavo em 30/12. Os dois estão no aviso, na versão 2026-12-30.
+
 ## Parte 6c: vídeo e papel de parede animado (desenho, 30/12/2026)
 
 - **Base:** é um material da Central (tipo `VIDEO` ou `PAPEL_DE_PAREDE`) com um arquivo de formato `BASE` (MP4 até 5 MiB) e, no
@@ -218,6 +221,8 @@ Cor conferida numa faixa da marca: 34,197,94 no PNG e 33,195,92 no MP4 lido como
 no meio viram falha. Não medido: a CPU da VPS e uma gravação de tela real.
 
 ### Decisões desta parte (Claude, a confirmar)
+- A Ajuda (`ajuda/conteudo.ts` e, gerada dela, a do Over) não fala do vídeo: o texto entra junto com a primeira base, para não
+  anunciar o que ainda não aparece (01/01/2027).
 - A base chega pela Central, como material; até a Central mudar, não há como publicá-la.
 - O vídeo pronto fica no volume da VPS, fora do bucket e do backup, e expira em 30 dias (é só gerar de novo).
 - 3 pedidos na fila e 12 por hora por consultoria; parado há 60 min vira falha. Até 10 cenas e 60 s.
@@ -244,7 +249,7 @@ no meio viram falha. Não medido: a CPU da VPS e uma gravação de tela real.
 ### Decisões desta parte (Claude, a confirmar)
 - Menos de 4 vídeos aprovados conta como dia sem resultado: ficam os anteriores.
 - O YouTube só é buscado com o assistente disponível no servidor (a análise é escrita pela IA).
-- Créditos: print 2; notícia com previsão de 14 (tokens mais US$ 0,01 da busca), cobrando o usado. Sem idempotência: a tela trava
+- Créditos: print 2; notícia com previsão de 14 (tokens mais US$ 0,01 da busca), cobrando o usado, sem passar do previsto na tela. Sem idempotência: a tela trava
   o botão.
 - Só com o texto, sem link nem print, o pedido vai direto ao Over sem gastar. Link recusado sem cobrança, com texto escrito, segue
   só com o texto.
@@ -252,7 +257,7 @@ no meio viram falha. Não medido: a CPU da VPS e uma gravação de tela real.
 - Sem item, a seção "Em alta" some; "Trazer um link ou print" continua em "Novo post".
 - A busca na web precisa estar liberada na conta do provedor de IA (já usada pelos Temas de hoje).
 
-### Termos e privacidade: texto proposto (NÃO publicado)
+### Termos e privacidade: texto aprovado em 30/12 (publicado com `Termos.VERSAO` 2026-12-30)
 As regras da API do YouTube pedem isto antes de o recurso ir ao ar. Publicar muda `resources/termos/*.md` e a `Termos.VERSAO`
 (todos aceitam de novo). O Gustavo aprova o texto primeiro; a revisão jurídica continua pendente.
 
@@ -308,7 +313,7 @@ sem migration e sem outro lugar de memória.
 - As travas dos combinados recusam palavras como "público", "publicar" e "regra": a linha da IA com elas é descartada antes de
   aparecer, e a editada pela pessoa dá erro na linha.
 
-### Termos e privacidade: texto proposto (NÃO publicado)
+### Termos e privacidade: texto aprovado em 30/12 (publicado com `Termos.VERSAO` 2026-12-30)
 Junto do texto da parte 7, em "Com quem compartilhamos":
 > **Seus posts.** Em "Ensinar com os seus posts", as legendas e os prints que você envia vão ao provedor de IA para serem lidos e
 > não são guardados. Guardamos só o que você confirmar em "Usar nos meus posts".
@@ -317,11 +322,11 @@ Junto do texto da parte 7, em "Com quem compartilhamos":
 - "Conectar o Instagram" (parte 8): depende da liberação da Meta e não aparece na tela.
 
 ## O que ficou para trás
-- Parte 7: aprovar e publicar o texto de termos e privacidade; depois criar e gravar a chave do YouTube.
+- Parte 7: criar e gravar a chave do YouTube (o texto de termos e privacidade já saiu).
 - Parte 7: a Central passar a mandar `emAlta` no retrato de materiais (outro repositório; sem tela lá ainda).
 - Parte 7: com a chave em produção, conferir `em_alta_do_dia` no dia seguinte.
 - Parte 1: conferir em produção se a busca do dia rodou (tabela `tema_do_dia` e o log "Temas do dia").
 - Parte 4: no celular, conferir num aparelho o "Compartilhar" de imagem e de vídeo (só a web foi testada).
-- Parte 8: aprovar o texto de privacidade proposto em "Parte 8"; conferir uma leitura de verdade (custo e qualidade), que os testes simulam.
+- Parte 8: conferir uma leitura de verdade (custo e qualidade), que os testes simulam.
 - Parte 4: a Central sobe antes do app (sem a rota o job só registra o 404 e mantém o que tem).
 - Parte 4: conferir em produção se `TREINOS_FOTOS_HABILITADO` está ligado; sem o bucket a aba fica vazia.

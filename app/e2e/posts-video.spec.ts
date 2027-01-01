@@ -52,7 +52,7 @@ async function capturar(page: Page, nome: string) {
   if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/${nome}.png` });
 }
 
-for (const largura of [390, 1280] as const) {
+for (const largura of [390, 1366] as const) {
   for (const tema of ['CLARO', 'ESCURO'] as const) {
     test(`${largura}px ${tema}: pede no estilo escolhido, sai, volta no preparo e baixa quando fica pronto`, async ({ page }) => {
       const { api, servidor } = await abrir(page, { largura, tema, rotas: {
@@ -142,7 +142,7 @@ for (const largura of [390, 1280] as const) {
 }
 
 test('o filtro leva o vídeo e o papel animado junto dos materiais', async ({ page }) => {
-  await abrir(page, { largura: 1280 });
+  await abrir(page, { largura: 1366 });
   await expect(page.getByRole('radiogroup', { name: 'Filtrar materiais' }).getByRole('radio')).toHaveText(['Tudo', 'Vídeos', 'Artes', 'Papéis de parede', 'Logos', 'Datas']);
   await page.getByRole('radio', { name: 'Vídeos' }).click();
   await expect(daMarca(page)).toHaveCount(1);
@@ -172,7 +172,7 @@ test('sem contato no preparo, o vídeo continua na tela e a consulta volta sozin
 });
 
 test('arquivo que venceu volta para o botão de preparar', async ({ page }) => {
-  const { servidor } = await abrir(page, { largura: 1280, videos: [video({ IMPACTO: 'PRONTO' })], rotas: {
+  const { servidor } = await abrir(page, { largura: 1366, videos: [video({ IMPACTO: 'PRONTO' })], rotas: {
     'GET /posts/videos/{id}/arquivo': (_p, r) => { servidor.videos = [video()]; return json(r, { message: 'Vídeo não encontrado.', codigo: 'NAO_ENCONTRADO' }, 404); },
   } });
   await expect(cartaoDoVideo(page)).toContainText('Pronto');

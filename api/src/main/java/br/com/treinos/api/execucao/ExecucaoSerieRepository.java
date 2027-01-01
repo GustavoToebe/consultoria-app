@@ -38,6 +38,12 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
 
     List<ExecucaoSerie> findByAlunoIdAndDataBetweenOrderByDataDesc(UUID alunoId, LocalDate de, LocalDate ate);
 
+    /**
+     * Linha que conta como registro do aluno: fica de fora a que só tem a montagem (série com etapas com o peso montado e nada
+     * feito), que não é dia treinado.
+     */
+    String COM_REGISTRO = "(e.concluida = true or e.carga is not null or e.repeticoes is not null or e.montagem is null)";
+
     /** O primeiro dia com registro do aluno (relatório "desde o início"); nulo = nunca registrou. */
     @Query("select min(e.data) from ExecucaoSerie e where e.alunoId = :alunoId")
     LocalDate primeiroDia(UUID alunoId);
@@ -50,17 +56,17 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
             Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
 
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimoRegistro(e.alunoId, max(e.data)) "
-            + "from ExecucaoSerie e where e.alunoId in :alunoIds group by e.alunoId")
+            + "from ExecucaoSerie e where e.alunoId in :alunoIds and " + COM_REGISTRO + " group by e.alunoId")
     List<UltimoRegistro> ultimoRegistro(Collection<UUID> alunoIds);
 
     /** O último registro antes de {@code antes} ("Voltaram a registrar": o dia em que o sumiço começou). */
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimoRegistro(e.alunoId, max(e.data)) "
-            + "from ExecucaoSerie e where e.alunoId in :alunoIds and e.data < :antes group by e.alunoId")
+            + "from ExecucaoSerie e where e.alunoId in :alunoIds and e.data < :antes and " + COM_REGISTRO + " group by e.alunoId")
     List<UltimoRegistro> ultimoRegistroAntes(Collection<UUID> alunoIds, LocalDate antes);
 
     /** Os dias com registro de cada aluno a partir de {@code desde} (sem repetir o dia). */
     @Query("select distinct new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimoRegistro(e.alunoId, e.data) "
-            + "from ExecucaoSerie e where e.alunoId in :alunoIds and e.data >= :desde")
+            + "from ExecucaoSerie e where e.alunoId in :alunoIds and e.data >= :desde and " + COM_REGISTRO)
     List<UltimoRegistro> diasComRegistro(Collection<UUID> alunoIds, LocalDate desde);
 
     /** A sessão (versão e uid) registrada no último dia com registro de cada aluno; dia com duas sessões traz as duas. */
@@ -69,7 +75,8 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
 
     @Query("select distinct new br.com.treinos.api.execucao.ExecucaoSerieRepository$SessaoDoUltimoDia(e.alunoId, e.data, e.planoVersaoId, e.sessaoUid) "
             + "from ExecucaoSerie e where e.alunoId in :alunoIds "
-            + "and e.data = (select max(e2.data) from ExecucaoSerie e2 where e2.alunoId = e.alunoId)")
+            + "and " + COM_REGISTRO + " and e.data = (select max(e2.data) from ExecucaoSerie e2 where e2.alunoId = e.alunoId "
+            + "and (e2.concluida = true or e2.carga is not null or e2.repeticoes is not null or e2.montagem is null))")
     List<SessaoDoUltimoDia> sessoesDoUltimoDia(Collection<UUID> alunoIds);
 
     /** Progresso: séries que contam como trabalho (papel na metodologia da versão), com carga comum registrada. */
@@ -120,7 +127,7 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
 
     /**
      * Recordes da semana: as de antes do período, dos mesmos alunos e exercícios, já agrupadas por aluno, exercício, versão,
-     * série, posição do seletor e carga com a maior repetição (basta para a maior carga, o maior volume e as repetições por carga).
+     * série, posição da alavanca e carga com a maior repetição (basta para a maior carga, o maior volume e as repetições por carga).
      */
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$MelhorRepeticao(e.alunoId, e.exercicioId, "
             + "e.planoVersaoId, e.serieUid, e.perfilId, e.carga, max(e.repeticoes)) from ExecucaoSerie e "
@@ -152,7 +159,7 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
      * mais recentes dos alunos do escopo (o teto vale dentro do escopo, não da consultoria). Vazio = há menos séries que isso.
      */
     @Query("select e.recebidoEm from ExecucaoSerie e where e.consultoriaId = :consultoriaId and e.alunoId in :alunoIds "
-            + "order by e.recebidoEm desc")
+            + "and " + COM_REGISTRO + " order by e.recebidoEm desc")
     List<java.time.Instant> recebidoNaPosicao(UUID consultoriaId, Collection<UUID> alunoIds,
                                               org.springframework.data.domain.Pageable posicao);
 
@@ -162,7 +169,7 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
      */
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$SessaoRecente(e.alunoId, e.data, e.sessaoUid, "
             + "e.planoVersaoId, count(e)) from ExecucaoSerie e where e.consultoriaId = :consultoriaId and e.alunoId in :alunoIds "
-            + "and e.recebidoEm >= :desde group by e.alunoId, e.data, e.sessaoUid, e.planoVersaoId order by max(e.recebidoEm) desc")
+            + "and e.recebidoEm >= :desde and " + COM_REGISTRO + " group by e.alunoId, e.data, e.sessaoUid, e.planoVersaoId order by max(e.recebidoEm) desc")
     List<SessaoRecente> sessoesRecentes(UUID consultoriaId, Collection<UUID> alunoIds, java.time.Instant desde,
                                         org.springframework.data.domain.Pageable teto);
 }

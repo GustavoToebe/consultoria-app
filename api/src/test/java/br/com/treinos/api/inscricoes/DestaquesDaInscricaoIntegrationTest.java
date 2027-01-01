@@ -118,9 +118,8 @@ class DestaquesDaInscricaoIntegrationTest extends CrmDoDiaTesteBase {
         assertThat(api.get("/inscricoes/contagens?destaque=academia:a", travado, 200).path("todas").asLong()).isEqualTo(1);
         assertThat(textos(api.get("/inscricoes?situacao=ACEITA&passoPendente=true", travado, 200).path("itens"), "nome"))
                 .containsExactly("Dele fictício");
-        assertThat(api.get("/inscricoes/indicadores", travado, 200).path("porResposta").get(0).path("opcoes").valueStream()
-                .filter(o -> "a".equals(o.path("valor").asString())).findFirst().orElseThrow()
-                .path("entradas").asLong()).isEqualTo(1);
+        // Os Indicadores somam a consultoria inteira: fechados para quem tem a trava.
+        api.get("/inscricoes/indicadores", travado, 403);
         // Segunda página do filtro de passo pendente.
         JsonNode segunda = api.get("/inscricoes?situacao=ACEITA&passoPendente=true&tamanho=1&pagina=1", admin, 200);
         assertThat(segunda.path("total").asLong()).isEqualTo(2);

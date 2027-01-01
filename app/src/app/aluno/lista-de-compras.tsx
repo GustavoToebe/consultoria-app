@@ -1,5 +1,5 @@
 import { ListaDeComprasDoAluno, type ListaParaPdf } from '../../aluno/ListaDeComprasDoAluno';
-import { useDietaDoAluno } from '../../aluno/useDietaDoAluno';
+import { type DietaSalva, useDietaDoAluno } from '../../aluno/useDietaDoAluno';
 import { ErroApi } from '../../api/cliente';
 import type { ConteudoDieta, VersaoDetalhe } from '../../api/tipos';
 import { normalizarDieta } from '../../dominio/dieta';
@@ -37,12 +37,12 @@ export default function ListaDeComprasAluno() {
       ) : null}
       {!escolhida && !dados && carregando ? <Esqueleto /> : null}
       {(escolhida || dados) && !versao ? <Vazio titulo="Sem dieta" texto="Seu treinador ainda não publicou a dieta deste plano." /> : null}
-      {versao ? <Lista versao={versao} salva={!escolhida && !!dados?.salva} /> : null}
+      {versao ? <Lista versao={versao} salva={(!escolhida && dados?.salva) || false} /> : null}
     </TelaDoAluno>
   );
 }
 
-function Lista({ versao, salva }: { versao: VersaoDetalhe<ConteudoDieta>; salva: boolean }) {
+function Lista({ versao, salva }: { versao: VersaoDetalhe<ConteudoDieta>; salva: DietaSalva }) {
   const { pacote } = useAluno();
   const contato = useContatoDoPdf();
   const pdf = async ({ periodo, opcoes, linhas, itens }: ListaParaPdf) => {
@@ -67,7 +67,7 @@ function Lista({ versao, salva }: { versao: VersaoDetalhe<ConteudoDieta>; salva:
 
   return (
     <>
-      {salva ? <Selo texto="Sem conexão — usando a última dieta salva" tipo="neutro" /> : null}
+      {salva ? <Selo texto={salva === 'servidorFora' ? 'Servidor indisponível — usando a última dieta salva' : 'Sem conexão — usando a última dieta salva'} tipo="neutro" /> : null}
       <Texto variante="suave">
         {tituloDoPlano(versao.titulo, 'dieta', pacote?.pacote.aluno.nome)}
       </Texto>

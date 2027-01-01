@@ -17,14 +17,15 @@ const comDica = (texto: string) => (el: View | null) => {
  * altura em JS aqui (22/12: a medida guardada por linha da grade deixava ~60 px vazios sob o título; guarda em
  * `e2e/cabecalho-dos-cartoes-do-inicio.spec.ts`). `ref`: o passeio aponta para a faixa dos Primeiros passos.
  */
-export const FaixaDoPainel = forwardRef<View, { titulo: string; descricao?: string | null; acoes?: ReactNode; meio?: ReactNode }>(
-  function FaixaDoPainel({ titulo, descricao, acoes, meio }, ref) {
+export const FaixaDoPainel = forwardRef<View, { titulo: string; descricao?: string | null; acoes?: ReactNode; meio?: ReactNode; antes?: ReactNode }>(
+  function FaixaDoPainel({ titulo, descricao, acoes, meio, antes }, ref) {
     const { cores, bordas } = useTema();
     const { width } = useWindowDimensions();
     const recuo = espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2);
     return (
       <View ref={ref} collapsable={false}
         style={[estilos.faixa, { backgroundColor: cores.superficie, borderBottomColor: cores.divisor, borderBottomWidth: bordas.bloco, paddingHorizontal: recuo }]}>
+        {antes ?? null}
         <View style={estilos.textos}>
           <View ref={comDica(titulo)} style={estilos.titulo}><Texto variante="bloco" nivel={2} numberOfLines={1}>{titulo}</Texto></View>
           {descricao ? <View ref={comDica(descricao)} style={estilos.descricao}><Texto variante="pequeno" numberOfLines={1} cor={cores.textoSuave}>{descricao}</Texto></View> : null}

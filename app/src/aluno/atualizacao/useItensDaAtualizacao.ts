@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { ErroApi } from '../../api/cliente';
 import { dietaAluno } from '../../api/rotas';
 import type { Atualizacao, ConteudoDieta, ItensDisponiveis, VersaoDetalhe } from '../../api/tipos';
-import { hojeIso } from '../../dominio/formatos';
 import { fontesDoQuestionario, itensDoQuestionario } from '../../dominio/itensDoPlano';
 import { useAluno } from '../../offline/AlunoProvider';
+import { useHojeIso } from '../useDiaDeHoje';
 
 type Dieta = VersaoDetalhe<ConteudoDieta> | null;
 
@@ -15,6 +15,7 @@ type Dieta = VersaoDetalhe<ConteudoDieta> | null;
  * alguma pergunta usa os alimentos: busca e guarda; sem conexão, a última vista).
  */
 export function useItensDaAtualizacao(atualizacao: Pick<Atualizacao, 'modelo' | 'dataAtualizacao'>): ItensDisponiveis {
+  const hoje = useHojeIso();
   const { pacote, registros, repositorio, online } = useAluno();
   const modelo = atualizacao.modelo;
   const precisaDieta = !!modelo && fontesDoQuestionario(modelo).includes('ALIMENTOS_DA_DIETA');
@@ -41,6 +42,6 @@ export function useItensDaAtualizacao(atualizacao: Pick<Atualizacao, 'modelo' | 
     treino: pacote?.pacote.treino ?? null,
     dieta,
     registros: registros.filter((r) => r.situacao !== 'FALHOU'),
-    dataDaAtualizacao: atualizacao.dataAtualizacao ?? hojeIso(),
+    dataDaAtualizacao: atualizacao.dataAtualizacao ?? hoje,
   });
 }

@@ -1,0 +1,134 @@
+name: e2e (montar e partes)
+
+# Chamado só pelo e2e.yml, que escolhe o que rodar. Fica à parte para a fila da suíte inteira (uma por vez, ou E2E_SUITES) valer para o
+# conjunto, e não para cada parte.
+# `montar` exporta a web uma vez; as partes baixam o build e só testam. A suíte inteira é dividida em E2E_PARTES partes (variável
+# do repositório; vazia = 32) pela duração medida de cada spec (app/scripts/e2e-partes.mjs e e2e-tempos.json; para atualizar, ver o começo de scripts/e2e-tempos.mjs).
+on:
+  workflow_call:
+    inputs:
+      total: { type: string, required: true }
+      partes: { type: string, required: true } # lista JSON: [1,2,...]
+      specs: { type: string, required: false, default: '' } # vazio = suíte inteira
+      grep: { type: string, required: false, default: '' }
+      workers: { type: string, required: false, default: '2' } # workers do Playwright por máquina
+
+permissions:
+  contents: read
+
+jobs:
+  # Fora do `montar`, que as partes esperam: se falhar, a suíte fica vermelha do mesmo jeito.
+  conferir:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Conferir que nenhum spec ficou fora das partes
+        env:
+          # Na suíte inteira, a divisão que rodou (a variável pode mudar enquanto espera na fila); no recorte, a da suíte inteira.
+          E2E_PARTES: ${{ (inputs.specs == '' && inputs.grep == '') && inputs.total || vars.E2E_PARTES || '32' }}
+        run: node scripts/e2e-partes.mjs --conferir "$E2E_PARTES"
+
+  montar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - uses: ./.github/actions/metro-cache # gravado na main pelo e2e-cache.yml
+        id: metro
+      - name: Exportar a web (uma vez para todas as partes)
+        env:
+          CI: '1'
+        run: node scripts/e2e-exportar.mjs dist-e2e-8099
+      # PR que mudou a chave (assets, global.css, dependências) não acha o da main: guarda o seu, montado do zero, para os próximos pushes.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.metro.outputs.achou == ''
+        with:
+          path: /tmp/metro-cache
+          key: ${{ steps.metro.outputs.chave }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-web
+          path: app/dist-e2e-8099/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  e2e:
+    needs: montar
+    runs-on: ubuntu-24.04
+    # Chromium e fontes já vêm na imagem: sem apt, que num espelho parado custava até 12 min por parte (30/12). A versão é a do
+    # `@playwright/test` no package-lock: ao atualizar um, atualize o outro (diferentes, o Chromium não abre e a parte falha).
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      options: --init --ipc=host
+      env:
+        TZ: UTC # como o runner; a imagem traz outro fuso
+    timeout-minutes: 60 # E2E_PARTES: acima do limite de jobs simultâneos da conta (somando os outros da CI), as partes esperam vaga
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ${{ fromJSON(inputs.partes) }}
+    defaults:
+      run:
+        shell: bash # dentro de contêiner o padrão é `sh`
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Sem `cache: npm`: no contêiner o cache da main não serve (outro caminho e compressão), não ganhava tempo e cada PR deixava uma
+      # cópia de ~290 MB na cota de 10 GB, expulsando os outros caches.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: app/.nvmrc
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-web
+          path: app/dist-e2e-8099
+      - name: Testes de tela (parte ${{ matrix.parte }} de ${{ inputs.total }})
+        env:
+          CI: '1'
+          E2E_BUILD_PRONTO: '1'
+          SPECS: ${{ inputs.specs }}
+          FILTRO: ${{ inputs.grep }}
+          PARTE: ${{ matrix.parte }}
+          TOTAL: ${{ inputs.total }}
+          WORKERS: ${{ inputs.workers }}
+        run: |
+          set -o noglob
+          if [ -n "$SPECS" ]; then
+            args=(--shard="$PARTE/$TOTAL")
+            for s in $SPECS; do args+=("$s"); done
+          else
+            lista="$(node scripts/e2e-partes.mjs "$PARTE" "$TOTAL")"
+            mapfile -t args <<< "$lista"
+          fi
+          # Na suíte inteira, parte sem nenhum teste é erro; só a escolha à mão pode cair vazia numa parte.
+          if [ -n "$SPECS$FILTRO" ]; then args+=(--pass-with-no-tests); fi
+          if [ -n "$FILTRO" ]; then args+=(-g "$FILTRO"); fi
+          npx playwright test "${args[@]}" --workers="$WORKERS"
+      - name: Guardar falhas (traços e capturas, só dados fictícios)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-falhas-parte-${{ matrix.parte }}
+          path: app/test-results-e2e-*/
+          retention-days: 7

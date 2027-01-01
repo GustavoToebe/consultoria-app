@@ -39,4 +39,13 @@ class LimiteMarketplaceIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/publico/loja/" + "c".repeat(24)).with(a)).andExpect(status().isNotFound());
         mvc.perform(get("/publico/lojas").with(ip("198.51.100.172"))).andExpect(status().isOk());
     }
+
+    @Test
+    void consultoriasNoMesmoTetoDeListaEDePagina() throws Exception {
+        RequestPostProcessor a = ip("198.51.100.173");
+        mvc.perform(get("/publico/consultorias").with(a)).andExpect(status().isOk());
+        mvc.perform(get("/publico/consultorias/" + "c".repeat(24)).with(a)).andExpect(status().isNotFound());
+        mvc.perform(get("/publico/consultorias/" + "c".repeat(24) + "/avaliacoes").with(a)).andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
+    }
 }

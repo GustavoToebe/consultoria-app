@@ -4,6 +4,10 @@ import type { AlunoDetalhe, AlunoResumo, CicloDaAluna, EuResponse, PastaResumo, 
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 
+// Os dados são de outubro de 2026 (e o spec digita até 31/12/2026) e o relógio fica depois deles, no mesmo ano: na virada a tela passa a escrever o ano nas datas.
+const HOJE = new Date('2026-12-31T12:00:00-03:00');
+test.beforeEach(({ page }) => page.clock.setFixedTime(HOJE));
+
 /**
  * Intervalo de datas como par padrão (`docs/planos/composicao-visual.md`, passos 5 e 6; P2 de `docs/design-e-front.md`
  * 4.6), conferido por posição e tamanho, sem capturas: o `ParDeDatas` (`ui/CamposEmLinha`) no filtro (`CamposDePeriodo`,
@@ -227,7 +231,7 @@ const CASOS: Caso[] = [
       const rotas = await sessaoDeAluno(page);
       const eu = (rotas['GET /eu'] as { corpo: EuResponse }).corpo;
       const ciclo: CicloDaAluna = {
-        disponivel: true, ativo: true, consentimentoVersaoAtual: 1, duracaoHabitual: 28, mostrarFases: true, registros: [], dias: [], textosDasFases: null,
+        disponivel: true, ativo: true, consentimentoVersaoAtual: 2, duracaoHabitual: 28, mostrarFases: true, registros: [], dias: [], textosDasFases: null,
       };
       const respostas: RespostasApi = {
         ...rotas,

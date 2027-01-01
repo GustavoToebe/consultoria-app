@@ -3,6 +3,7 @@ import { AlertCircle, Plus, UserRound } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CobrancaResponse, TotaisDasCobrancas } from '../../api/financeiroTipos';
 import { aluno, exportarCobrancasFiltradas, listarCobrancas, listarInadimplentes, listarPlanosComerciais, mesesDasCobrancas } from '../../api/rotas';
 import {
@@ -12,7 +13,7 @@ import type { AcaoDaLinha, ChaveDaAcaoDaBarra } from '../../dominio/barraDeSelec
 import { competenciaNaLista } from '../../dominio/competenciaNaLista';
 import {
   alternarNoLote, ehPagamentoOnline, emissaoDaCobranca,
-  hojeEmBrasilia, idCurtoDaCobranca, marcarPaginaNoLote, opcoesDePlanoDoFiltro, podeEntrarNoLote,
+  idCurtoDaCobranca, marcarPaginaNoLote, opcoesDePlanoDoFiltro, podeEntrarNoLote,
   referenciaDaCobranca, resumoDaCobranca, ROTULO_ONLINE, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobranca, seloDaCobrancaNaTabela, seloDoTipoDaCobranca,
   temBaixaRegistrada, temDescricaoPropria,
 } from '../../dominio/financeiro';
@@ -151,6 +152,7 @@ const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) 
  * saiu com o modal único do D18).
  */
 export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
+  const hoje = useHojeEmBrasilia();
   const { pode, recebimentoOnlineHabilitado, kiwifyHabilitada, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   const parametros = useLocalSearchParams<{
@@ -159,7 +161,6 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     /** A cobrança aberta no modal (link direto): só o id, nunca dado do aluno. */
     cobranca?: string;
   }>();
-  const hoje = hojeEmBrasilia();
   // Filtro padrão das cobranças (19/11, A receber desde 30/11): sem chave das cobranças no endereço, A receber e o mês atual.
   const filtros = filtrosDaAbaDeCobrancas(parametros, hoje);
   // O atalho é lido das situações (sem chave própria no endereço); combinação do painel = nenhum escolhido.

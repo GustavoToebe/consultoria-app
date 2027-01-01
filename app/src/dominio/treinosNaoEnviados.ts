@@ -1,3 +1,4 @@
+import { DIAS_FILA_RETIDA } from '../offline/repositorioLocal';
 import type { CardioEmAndamento, MarcacaoDoDiaLocal, RegistroCardioLocal, RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
 import { digitadas } from './preenchidas';
 import { referenciaDaChave, type RascunhosDeSerie } from './rascunhoDaSerie';
@@ -6,7 +7,7 @@ import type { MidiaPendente } from './midiaDoTreino';
 
 /**
  * Treinos (dia + sessão) com ao menos um registro ainda não enviado: LOCAL (na fila) ou FALHOU (recusado, esperando
- * "tentar de novo"). É o que "Sair" apagaria; o aviso fala em treinos porque é o que o aluno reconhece, não em séries.
+ * "tentar de novo"). O aviso fala em treinos porque é o que o aluno reconhece, não em séries.
  * A conclusão do treino ainda não enviada conta no mesmo treino (dia + sessão): sem série pendente ela também é um
  * treino não enviado, e com série pendente do mesmo dia e sessão não conta duas vezes.
  */
@@ -21,34 +22,34 @@ export function treinosNaoEnviados(
   return treinos.size;
 }
 
-/** Dias com algum item de mobilidade ainda não enviado (LOCAL ou FALHOU): o que "Sair" também apagaria. */
+/** Dias com algum item de mobilidade ainda não enviado (LOCAL ou FALHOU). */
 export function diasDeMobilidadeNaoEnviados(marcas: readonly Pick<RegistroMobilidadeLocal, 'situacao' | 'data'>[]): number {
   return new Set(marcas.filter((m) => m.situacao !== 'ENVIADO').map((m) => m.data)).size;
 }
 
-/** Dias com água ainda não enviada (LOCAL ou FALHOU): o que "Sair" também apagaria. */
+/** Dias com água ainda não enviada (LOCAL ou FALHOU). */
 export function diasDeAguaNaoEnviados(agua: readonly Pick<RegistroAguaLocal, 'situacao' | 'data'>[]): number {
   return new Set(agua.filter((a) => a.situacao !== 'ENVIADO').map((a) => a.data)).size;
 }
 
-/** Dias de marcação da dieta ainda não enviados (LOCAL ou FALHOU): "Sair" também os apagaria. */
+/** Dias de marcação da dieta ainda não enviados (LOCAL ou FALHOU). */
 export function diasDeMarcacaoNaoEnviados(marcacoes: readonly Pick<MarcacaoDoDiaLocal, 'situacao' | 'data'>[]): number {
   return new Set(marcacoes.filter((x) => x.situacao !== 'ENVIADO').map((x) => x.data)).size;
 }
 
-/** Notas de exercício ainda não enviadas (LOCAL ou FALHOU; a nota apagada ainda não enviada também): "Sair" as apagaria. */
+/** Notas de exercício ainda não enviadas (LOCAL ou FALHOU; a nota apagada ainda não enviada também). */
 export function notasNaoEnviadas(notas: readonly Pick<RegistroNotaLocal, 'situacao'>[]): number {
   return notas.filter((n) => n.situacao !== 'ENVIADO').length;
 }
 
-/** Fotos e vídeos do treino ainda no aparelho (aguardando, enviando ou que falharam): "Sair" apaga o arquivo. */
+/** Fotos e vídeos do treino ainda no aparelho (aguardando, enviando ou que falharam). */
 export function midiasNaoEnviadas(midias: readonly Pick<MidiaPendente, 'tipo' | 'estado'>[]): { fotos: number; videos: number } {
   const fila = midias.filter((m) => m.estado !== 'enviada');
   const fotos = fila.filter((m) => m.tipo === 'FOTO').length;
   return { fotos, videos: fila.length - fotos };
 }
 
-/** O que mais "Sair" apagaria, além de treinos, mobilidade e água. */
+/** O que mais falta enviar, além de treinos, mobilidade e água. */
 export interface OutrosNaoEnviados {
   /** Dias de marcação da dieta. */
   marcacao?: number;
@@ -131,7 +132,7 @@ export function descreverNaoEnviados(
   diasDeMobilidade = 0,
   diasDeAgua = 0,
   { marcacao = 0, notas = 0, fotos = 0, videos = 0, aparelhos = 0, cardios = 0 }: OutrosNaoEnviados = {},
-): { texto: string; enviado: string; esse: string; ele: string; sera: string } | null {
+): { texto: string; enviado: string; esse: string; ele: string; sera: string; vai: string } | null {
   const partes = [
     treinos > 0 ? { texto: contado(treinos, 'treino', 'treinos'), feminino: false, plural: treinos > 1 } : null,
     diasDeMobilidade > 0 ? { texto: `mobilidade de ${dias(diasDeMobilidade)}`, feminino: true, plural: false } : null,
@@ -151,6 +152,7 @@ export function descreverNaoEnviados(
   return {
     texto: textos.length > 2 ? `${textos.slice(0, -1).join(', ')} e ${textos[textos.length - 1]}` : textos.join(' e '),
     enviado: plural ? (feminino ? 'enviadas' : 'enviados') : feminino ? 'enviada' : 'enviado',
+    vai: plural ? 'serão' : 'será',
     esse: registros === 1 ? 'esse registro' : 'esses registros',
     ele: plural ? (feminino ? 'elas' : 'eles') : feminino ? 'ela' : 'ele',
     sera: plural ? (feminino ? 'serão apagadas' : 'serão apagados') : feminino ? 'será apagada' : 'será apagado',
@@ -160,11 +162,41 @@ export function descreverNaoEnviados(
 export const CARDIO_EM_ANDAMENTO = 'um cardio em andamento, ainda não salvo';
 
 /** Texto do painel "Sair da conta?" do aluno; sem nada pendente no aparelho não há aviso. */
-export function avisoAoSairComPendencias(treinos: number, diasDeMobilidade = 0, diasDeAgua = 0, outros: OutrosNaoEnviados = {}): string | null {
+export function avisoAoSairComPendencias(
+  treinos: number,
+  diasDeMobilidade = 0,
+  diasDeAgua = 0,
+  outros: OutrosNaoEnviados = {},
+  /** Computador compartilhado: nada fica no disco depois de sair. */
+  apaga = false,
+): string | null {
   const d = descreverNaoEnviados(treinos, diasDeMobilidade, diasDeAgua, outros);
-  const envio = d ? `Você tem ${d.texto} ainda não ${d.enviado}. Sair apaga ${d.esse}. Conecte-se e sincronize antes, se puder.` : null;
+  const guardado = `fica guardado neste aparelho por até ${DIAS_FILA_RETIDA} dias`;
+  const envio = d
+    ? `Você tem ${d.texto} ainda não ${d.enviado}. ${apaga ? `Sair apaga ${d.esse}. Conecte-se e sincronize antes, se puder.` : `Se sair, o envio ${guardado} e segue quando você entrar de novo.`}`
+    : null;
   const cardio = outros.cardioEmAndamento ? `Você tem ${CARDIO_EM_ANDAMENTO}. Sair o apaga.` : null;
   const texto = textoDosDigitados(outros.digitados);
-  const digitado = texto ? `Você tem ${texto}. Sair ${outros.digitados === 1 ? 'o apaga' : 'os apaga'}: abra o app e salve antes.` : null;
+  const digitado = texto
+    ? `Você tem ${texto}. ${apaga ? `Sair ${outros.digitados === 1 ? 'o apaga' : 'os apaga'}: abra o app e salve antes.` : `Se sair, o que foi digitado ${guardado}.`}`
+    : null;
   return [envio, digitado, cardio].filter(Boolean).join(' ') || null;
+}
+
+/** O que "Sair e apagar deste aparelho" perde; nulo = nada por enviar, e o painel não oferece a opção. */
+export function perdaAoApagar(
+  treinos: number,
+  diasDeMobilidade = 0,
+  diasDeAgua = 0,
+  outros: OutrosNaoEnviados = {},
+): string | null {
+  const d = descreverNaoEnviados(treinos, diasDeMobilidade, diasDeAgua, outros);
+  const digitado = textoDosDigitados(outros.digitados);
+  if (!d && !digitado) return null;
+  const fila = d ? `${d.texto} não ${d.vai} ${d.enviado}.` : null;
+  return [
+    fila && fila.charAt(0).toUpperCase() + fila.slice(1),
+    digitado && `Você ${d ? 'também ' : ''}perde ${digitado}.`,
+    outros.cardioEmAndamento ? 'O cardio em andamento também é apagado.' : null,
+  ].filter(Boolean).join(' ');
 }

@@ -1,13 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
-import type { Rank } from '../api/gamificacaoTipos';
+import type { EstiloDoElo, Rank } from '../api/gamificacaoTipos';
 import { useTema } from '../tema/TemaProvider';
 import { PatenteComEnfeites, tonsDaPatente } from '../ui/EnfeitesDaPatente';
 import { useIdDaTinta } from '../ui/Patente';
 
 /** O elo grande do topo do perfil: os enfeites dele sobre um brilho parado na cor da pedra. Decorativo: o nome está escrito ao lado. */
-export function EloComBrilho({ elo, tamanho }: { elo: Rank; tamanho: number }) {
+export function EloComBrilho({ elo, estilo, tamanho }: { elo: Rank; estilo?: EstiloDoElo; tamanho: number }) {
   const { modo } = useTema();
   const id = useIdDaTinta();
   const { luz } = tonsDaPatente(elo.codigo, modo);
@@ -22,7 +22,7 @@ export function EloComBrilho({ elo, tamanho }: { elo: Rank; tamanho: number }) {
         </Defs>
         <Circle r={100} fill={`url(#${id})`} />
       </Svg>
-      <PatenteComEnfeites patente={elo} tamanho={tamanho} />
+      <PatenteComEnfeites patente={elo} estilo={estilo} tamanho={tamanho} />
     </View>
   );
 }

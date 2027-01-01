@@ -115,9 +115,9 @@ for (const tema of TEMAS) for (const largura of LARGURAS) {
     await expect(page.getByText(NOTA_QUE_SAIU)).toHaveCount(0);
     await capturar(page, `financeiro-historico-parcial-${sufixo}`);
 
-    // Aberta direto na aba Lançamentos (que lê o painel para o resultado do mês).
+    // Aberta direto em Movimentações (o Extrato tem os totais dele).
     await page.goto('/treinador/financeiro?aba=lancamentos');
-    await expect(page.getByRole('heading', { name: /^Resultado do mês/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Novo lançamento' })).toBeVisible();
     await expect(page.getByText(/limpeza anterior/)).toHaveCount(0);
     await expect(page.getByText(NOTA_QUE_SAIU)).toHaveCount(0);
     await capturar(page, `lancamentos-historico-parcial-${sufixo}`);
@@ -160,7 +160,7 @@ for (const parcial of [false, true]) {
 const PLANO = { id: 'b0000000-0000-4000-8000-000000000001', nome: 'Consultoria mensal', valorCentavos: 15_000, periodicidade: 'MENSAL' as const, arquivado: false, criadoEm: '2026-10-01T12:00:00Z', versao: 0, tempoMinimoMeses: null, regraDeSaida: null, linkDePagamento: null, incluiTreino: true, incluiDieta: true };
 const PARCIAL: Painel = { ...PAINEL_COM_DADOS, historicoFinanceiroParcial: true };
 const DADOS_DAS_ABAS = { planos: [PLANO], cobrancas: [COBRANCA_ATRASADA] };
-const ABAS_COM_VALORES = [['visao', 'Recebido no período'], ['cobrancas', 'Aluna Atrasada'], ['planos', 'Consultoria mensal'], ['lancamentos', 'Resultado do mês']] as const;
+const ABAS_COM_VALORES = [['visao', 'Recebido no período'], ['cobrancas', 'Aluna Atrasada'], ['planos', 'Consultoria mensal'], ['lancamentos', 'Novo lançamento']] as const;
 const painelCom = (status: number, codigo: string | null) => (_p: unknown, route: Parameters<typeof json>[0]) => json(route, erroApi(status, 'Falha.', codigo).corpo, status);
 
 for (const [aba, conteudo] of ABAS_COM_VALORES) {
@@ -203,28 +203,30 @@ for (const aba of ['cobrancas', 'planos'] as const) {
   });
 }
 
-test('Exportar CSV: explica a coluna historico_financeiro_parcial só com o campo true e o arquivo baixa sem alteração', async ({ page }) => {
-  const csv = 'aluno;valor\nFulano;10,00\n';
+test('Exportar em CSV: explica a coluna historico_financeiro_parcial só com o campo true e o arquivo baixa sem alteração', async ({ page }) => {
+  const csv = 'data;valor\r\n2026-10-02;10,00\r\n';
   const { pedidos, errosDaPagina } = await abrir(page, PARCIAL, {
-    extra: { 'GET /financeiro/exportacao': (_p, route) => route.fulfill({ status: 200, contentType: 'text/csv', body: csv }) },
+    extra: { 'GET /financeiro/exportacao/extrato': (_p, route) => route.fulfill({ status: 200, contentType: 'text/csv', body: csv }) },
   });
-  await page.getByRole('button', { name: 'Exportar CSV' }).click();
-  const folha = page.getByRole('dialog', { name: 'Exportar CSV' });
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+  const folha = page.getByRole('dialog', { name: 'Exportar' });
+  await folha.getByRole('radio', { name: 'CSV para planilha' }).click();
+  await folha.getByRole('button', { name: 'Resultado', exact: true }).click();
   await expect(folha.getByText(AVISO_EXPORTACAO_PARCIAL, { exact: true })).toBeVisible();
   await expect(folha.getByRole('alert')).toHaveCount(0);
-  expect(pedidos.some((p) => p.caminho === '/financeiro/exportacao')).toBe(false);
+  expect(pedidos.some((p) => p.caminho.startsWith('/financeiro/exportacao'))).toBe(false);
   await capturar(page, 'exportar-csv-explicacao');
-  const [baixado] = await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar CSV' }).click()]);
+  const [baixado] = await Promise.all([page.waitForEvent('download'), folha.getByRole('button', { name: 'Baixar' }).click()]);
   const conteudo = (await (await import('node:fs/promises')).readFile((await baixado.path())!, 'utf8')).replace(/^﻿/, '');
   expect(conteudo).toBe(csv);
   expect(errosDaPagina).toEqual([]);
 });
 
 for (const [nome, painel] of [['false', { ...PAINEL_COM_DADOS, historicoFinanceiroParcial: false }], ['ausente', PAINEL_COM_DADOS]] as const) {
-  test(`Exportar CSV (${nome}): sem explicação`, async ({ page }) => {
+  test(`Exportar em CSV (${nome}): sem explicação`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, painel);
-    await page.getByRole('button', { name: 'Exportar CSV' }).click();
-    await expect(page.getByRole('dialog', { name: 'Exportar CSV' })).toBeVisible();
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Exportar' }).getByRole('radio', { name: 'CSV para planilha' }).click();
     await expect(page.getByText(/historico_financeiro_parcial/)).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
@@ -237,7 +239,7 @@ for (const aba of ['visao', 'cobrancas', 'planos', 'lancamentos'] as const) {
       rota: `/treinador/financeiro?aba=${aba}`,
       extra: {
         'GET /financeiro/painel': indisponivel, 'GET /financeiro/cobrancas': indisponivel, 'GET /financeiro/planos': indisponivel,
-        'GET /financeiro/lancamentos': indisponivel, 'GET /financeiro/inadimplentes/por-aluno': indisponivel, 'GET /financeiro/visao-geral': indisponivel,
+        'GET /financeiro/extrato': indisponivel, 'GET /financeiro/contas': indisponivel, 'GET /financeiro/categorias': indisponivel, 'GET /financeiro/inadimplentes/por-aluno': indisponivel, 'GET /financeiro/visao-geral': indisponivel,
       },
     });
     await expect(page.getByText('Recurso desativado', { exact: true }).first()).toBeVisible();

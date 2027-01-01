@@ -244,6 +244,8 @@ pub struct RequisicaoHttpInterna {
     pub autorizacao: Option<String>,
     pub aceita: Option<String>,
     pub chave_idempotencia: Option<String>,
+    /// Vai em `X-Dono-Do-Envio`; a API só o usa para recusar o envio de outra conta.
+    pub dono_do_envio: Option<String>,
     pub sem_cache: bool,
     pub corpo: CorpoHttpInterno,
     pub timeout_ms: u64,
@@ -319,6 +321,13 @@ impl TransporteHttp for TransporteReqwest {
                 })?;
                 builder =
                     builder.header(HeaderName::from_static(CABECALHO_IDEMPOTENCIA_NOME), valor);
+            }
+
+            if let Some(dono) = requisicao.dono_do_envio {
+                let valor = HeaderValue::from_str(&dono).map_err(|_| {
+                    ErroTransporte::Interno("Cabeçalho X-Dono-Do-Envio inválido.".to_string())
+                })?;
+                builder = builder.header(HeaderName::from_static("x-dono-do-envio"), valor);
             }
 
             if requisicao.sem_cache {
@@ -436,6 +445,8 @@ pub struct EntradaRequisicaoApi {
     pub limite_ms: Option<u64>,
     #[serde(default)]
     pub usuario_esperado: Option<String>,
+    #[serde(default)]
+    pub dono_do_envio: Option<String>,
     #[serde(default, alias = "chave_idempotencia")]
     pub chave_idempotencia: Option<String>,
 }
@@ -745,6 +756,7 @@ impl EstadoSessao {
                         autorizacao: token_anterior,
                         aceita: Some("application/json".to_string()),
                         chave_idempotencia: None,
+                        dono_do_envio: None,
                         sem_cache: true,
                         corpo,
                         timeout_ms: TIMEOUT_LOGOUT_MS,
@@ -809,12 +821,21 @@ impl EstadoSessao {
                 .and_then(|g| g.usuario_id.clone())
         });
 
+        // O token é um só para todas as janelas: o envio de quem já saiu não vai com o login de outra pessoa.
+        if self.de_outra_conta(&entrada) {
+            return Ok((
+                resposta_erro_rede("SEM_CONEXAO", MENSAGEM_SEM_CONEXAO.to_string()),
+                None,
+            ));
+        }
+
         let primeira_resposta = match self
             .enviar_uma_vez(
                 metodo,
                 url.as_str(),
                 entrada.aceita.as_deref(),
                 chave_idempotencia.as_deref(),
+                entrada.dono_do_envio.as_deref(),
                 entrada.sem_cache,
                 corpo.clone(),
                 timeout_ms,
@@ -853,6 +874,12 @@ impl EstadoSessao {
                 .await?
             {
                 DesfechoRenovacaoInterna::Renovada { evento, .. } => {
+                    if self.de_outra_conta(&entrada) {
+                        return Ok((
+                            resposta_erro_rede("SEM_CONEXAO", MENSAGEM_SEM_CONEXAO.to_string()),
+                            evento,
+                        ));
+                    }
                     // No máximo 1 repetição autorizada por requisição.
                     let segunda_resposta = match self
                         .enviar_uma_vez(
@@ -860,6 +887,7 @@ impl EstadoSessao {
                             url.as_str(),
                             entrada.aceita.as_deref(),
                             chave_idempotencia.as_deref(),
+                            entrada.dono_do_envio.as_deref(),
                             entrada.sem_cache,
                             corpo,
                             timeout_ms,
@@ -923,6 +951,21 @@ impl EstadoSessao {
         }
 
         self.finalizar_resposta(&entrada.caminho, entrada.binario, primeira_resposta)
+    }
+
+    /// Quem a WebView diz que é o dono do pedido não é quem está com a sessão. Sem um dos dois, não há o que comparar.
+    fn de_outra_conta(&self, entrada: &EntradaRequisicaoApi) -> bool {
+        let esperado = entrada.dono_do_envio.as_deref().or(if entrada.sem_renovar {
+            None
+        } else {
+            entrada.usuario_esperado.as_deref()
+        });
+        let atual = self
+            .metadados
+            .read()
+            .ok()
+            .and_then(|g| g.usuario_id.clone());
+        matches!((esperado, atual.as_deref()), (Some(e), Some(a)) if e != a)
     }
 
     /// Renova a sessão sob demanda (ex.: abertura fria ou retorno online), compartilhando o mesmo single-flight.
@@ -1024,6 +1067,7 @@ impl EstadoSessao {
                 autorizacao: None,
                 aceita: Some("application/json".to_string()),
                 chave_idempotencia: None,
+                dono_do_envio: None,
                 sem_cache: true,
                 corpo: CorpoHttpInterno::Json(json!({ "refreshToken": registro.refresh_token })),
                 timeout_ms: TIMEOUT_PADRAO_MS,
@@ -1131,6 +1175,7 @@ impl EstadoSessao {
         url: &str,
         aceita: Option<&str>,
         chave_idempotencia: Option<&str>,
+        dono_do_envio: Option<&str>,
         sem_cache: bool,
         corpo: CorpoHttpInterno,
         timeout_ms: u64,
@@ -1143,6 +1188,7 @@ impl EstadoSessao {
                 autorizacao,
                 aceita: aceita.map(str::to_string),
                 chave_idempotencia: chave_idempotencia.map(str::to_string),
+                dono_do_envio: dono_do_envio.map(str::to_string),
                 sem_cache,
                 corpo,
                 timeout_ms,
@@ -1634,6 +1680,7 @@ pub async fn sessao_requisicao_api(
     estado: State<'_, EstadoSessao>,
     entrada: EntradaRequisicaoApi,
 ) -> Result<RespostaApiDesktop, ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
     let (resposta, evento) = estado.executar_requisicao(entrada).await?;
     emitir_evento_sessao(&app, evento);
     Ok(resposta)
@@ -1645,6 +1692,7 @@ pub async fn sessao_renovar(
     estado: State<'_, EstadoSessao>,
     usuario_esperado: Option<String>,
 ) -> Result<RespostaRenovacaoDesktop, ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
     let (resposta, evento) = estado
         .renovar_sessao_comando(usuario_esperado.as_deref())
         .await?;
@@ -1773,8 +1821,61 @@ mod tests {
             sem_cache: false,
             limite_ms: None,
             usuario_esperado: None,
+            dono_do_envio: None,
             chave_idempotencia: None,
         }
+    }
+
+    #[test]
+    fn leva_o_dono_do_envio_ate_o_transporte() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_| async { Ok(resposta_json(200, json!({}))) });
+            let sessao = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte.clone(),
+            );
+            let entrada: EntradaRequisicaoApi = serde_json::from_value(json!({
+                "caminho": "/aluno/agua", "donoDoEnvio": "aluno-ficticio"
+            }))
+            .unwrap();
+            sessao.executar_requisicao(entrada).await.unwrap();
+            assert_eq!(
+                transporte.chamadas()[0].dono_do_envio.as_deref(),
+                Some("aluno-ficticio")
+            );
+        });
+    }
+
+    #[test]
+    fn pedido_de_quem_nao_esta_com_a_sessao_nem_sai() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_| async {
+                Ok(resposta_json(
+                    200,
+                    json!({ "accessToken": "a", "refreshToken": "r", "usuario": { "id": "outra-pessoa" } }),
+                ))
+            });
+            let sessao = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte.clone(),
+            );
+            let mut login = entrada_get("/auth/login");
+            login.metodo = "POST".to_string();
+            login.sem_renovar = true;
+            sessao.executar_requisicao(login).await.unwrap();
+
+            let mut comum = entrada_get("/aluno/agua");
+            comum.usuario_esperado = Some("aluno-ficticio".to_string());
+            let mut com_dono = entrada_get("/aluno/agua");
+            com_dono.dono_do_envio = Some("aluno-ficticio".to_string());
+            for entrada in [comum, com_dono] {
+                let (resposta, _) = sessao.executar_requisicao(entrada).await.unwrap();
+                assert_eq!(resposta.status, 0);
+            }
+            assert_eq!(transporte.chamadas().len(), 1);
+        });
     }
 
     #[test]

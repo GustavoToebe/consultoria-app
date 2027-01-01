@@ -27,6 +27,10 @@ concurrency:
   group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'producao' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Onde as imagens são publicadas. Sem a variável, o endereço de sempre; ela só é criada na mudança para a organização.
+  REGISTRO: ${{ vars.REGISTRO_IMAGENS || 'ghcr.io/gustavotoebe' }}
+
 jobs:
   # Economia de minutos (19/10, os 3.000 do plano chegaram a 90% no dia 19): (1) só a parte que mudou desde o último deploy
   # que deu certo (api/ ou app/) é testada, construída e publicada (.github/scripts/partes-mudadas.sh); (2) no push da main,
@@ -41,15 +45,26 @@ jobs:
     outputs:
       api: ${{ steps.p.outputs.api }}
       app: ${{ steps.p.outputs.app }}
+      # Só o ajuda-do-assistente.json mudou na API: o testar-api roda só os testes que leem o arquivo.
+      api-so-ajuda: ${{ steps.p.outputs.api-so-ajuda }}
       reaproveitar-api: ${{ steps.r.outputs.api }}
       reaproveitar-app: ${{ steps.r.outputs.app }}
       # Rótulos da imagem da API para o atualizar.sh da Central (troca de slot sem queda só com migration compatível).
       migracao-compat: ${{ steps.p.outputs.migracao-compat }}
       migracao-base: ${{ steps.p.outputs.migracao-base }}
+      # Lista JSON da matrix do testar-api-grupo ([1,2,3,4]).
+      api-grupos: ${{ steps.g.outputs.lista }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+      - id: g
+        name: Grupos dos testes da API (variável API_GRUPOS; vazia = 4)
+        env:
+          GRUPOS: ${{ vars.API_GRUPOS || '4' }}
+        run: |
+          [[ "$GRUPOS" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$GRUPOS" -le 256 ] || { echo "::error::API_GRUPOS deve ser um inteiro de 1 a 256: '$GRUPOS'"; exit 1; }
+          echo "lista=[$(seq -s, 1 "$GRUPOS")]" >> "$GITHUB_OUTPUT"
       - name: Testes dos scripts de CI (só no pull request)
         if: github.event_name == 'pull_request'
         run: |
@@ -59,6 +74,7 @@ jobs:
           bash .github/scripts/classificar-migrations.test.sh
           bash .github/scripts/vigia-dos-testes.test.sh
           bash .github/scripts/api-grupos.test.sh
+          bash .github/scripts/imagem-pronta.test.sh
       - name: Migrations novas com número acima da maior da main (só no pull request)
         if: github.event_name == 'pull_request'
         env:
@@ -87,10 +103,14 @@ jobs:
         name: Esta árvore já passou nos testes de um pull request?
         env:
           GH_TOKEN: ${{ github.token }}
+          SO_AJUDA: ${{ steps.p.outputs.api-so-ajuda }}
         run: |
           api=nao; app=nao
           if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
             api="$(bash .github/scripts/arvore-ja-testada.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" deploy.yml testar-api || echo nao)"
+            if [ "$api" != sim ] && [ "$SO_AJUDA" = true ]; then
+              api="$(bash .github/scripts/arvore-ja-testada.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" deploy.yml testar-api-ajuda || echo nao)"
+            fi
             app="$(bash .github/scripts/arvore-ja-testada.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" deploy.yml testar-app || echo nao)"
           fi
           echo "api=$([ "$api" = sim ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -98,17 +118,28 @@ jobs:
 
   # A suíte levava 28 min numa máquina só (23/12). Agora roda em grupos, cada um na sua máquina com o seu Postgres, divididos pelo tempo
   # de cada classe (.github/scripts/api-grupos.sh; classe nova entra sozinha). Cada grupo entrega a cobertura (jacoco.exec) e os nomes das
-  # classes que rodou; o testar-api junta e faz o resto do `mvn verify`. Para mudar a quantidade, mude só a lista da matrix.
-  testar-api-grupo:
+  # classes que rodou; o testar-api junta e faz o resto do `mvn verify`. A quantidade vem da variável API_GRUPOS do repositório (vazia = 4).
+  # Antes dos grupos, uma máquina só baixa as dependências e grava o cache (maven-cache.yml).
+  testar-api-maven:
     needs: escopo
-    if: needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true'
+    if: needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true' && needs.escopo.outputs.api-so-ajuda != 'true'
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/maven-cache.yml
+    secrets:
+      GH_PACKAGES_READ_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN }}
+
+  testar-api-grupo:
+    needs: [escopo, testar-api-maven]
+    if: needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true' && needs.escopo.outputs.api-so-ajuda != 'true'
     permissions:
       contents: read
       packages: read
     strategy:
       fail-fast: false # as falhas de todos os grupos aparecem na mesma rodada
       matrix:
-        grupo: [1, 2, 3, 4]
+        grupo: ${{ fromJSON(needs.escopo.outputs.api-grupos) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -117,12 +148,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
-          cache-dependency-path: api/pom.xml
           server-id: github
           server-username-env-var: GITHUB_ACTOR
           server-password-env-var: GITHUB_TOKEN
           settings-path: ${{ runner.temp }}/maven
+      # Só o maven-cache.yml grava: um job que só compila gravaria o repositório pela metade na mesma chave.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('api/pom.xml', '.github/workflows/maven-cache.yml') }}
       - name: Espelho do Docker Hub (o pull anônimo do ryuk/postgres dá 401/500 intermitente)
         run: |
           # shortcut: espelho público sem segredo; se o Docker Hub não voltar a falhar, remover
@@ -157,6 +191,9 @@ jobs:
   # Fecha o `mvn verify`: nenhuma classe de teste de fora, cobertura mínima sobre a soma dos grupos e o pacote do jar. O nome é o que o
   # reaproveitamento de árvore, as imagens e a publicação conhecem. `always()`: grupo que falhou tem de deixar este job VERMELHO, nunca
   # pulado (as imagens aceitam teste pulado).
+  # Atalho (`api-so-ajuda`): sem grupos, só os testes que leem o JSON e sem cobertura. A árvore aprovada leva outro nome
+  # (`testar-api-ajuda`), que o escopo só aceita se no push a mudança também for só o JSON: a base lá é o último deploy verde, que pode ser
+  # mais antigo que a do pull request, e essa aprovação não pode pular a suíte de mudança de api/ ainda não publicada.
   testar-api:
     needs: [escopo, testar-api-grupo]
     if: always() && needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true'
@@ -167,6 +204,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Todos os grupos passaram?
+        if: needs.escopo.outputs.api-so-ajuda != 'true'
         env:
           RESULTADO: ${{ needs.testar-api-grupo.result }}
         run: |
@@ -177,20 +215,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
-          cache-dependency-path: api/pom.xml
           server-id: github
           server-username-env-var: GITHUB_ACTOR
           server-password-env-var: GITHUB_TOKEN
           settings-path: ${{ runner.temp }}/maven
+      # Só o maven-cache.yml grava: um job que só compila gravaria o repositório pela metade na mesma chave.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('api/pom.xml', '.github/workflows/maven-cache.yml') }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.escopo.outputs.api-so-ajuda != 'true'
         with:
           pattern: api-grupo-*
           path: ${{ runner.temp }}/saida
           merge-multiple: true
       - name: Toda classe de teste rodou em algum grupo
+        if: needs.escopo.outputs.api-so-ajuda != 'true'
         run: bash .github/scripts/api-grupos.sh conferir "$RUNNER_TEMP/saida"
       - name: Cobertura mínima e pacote (o resto do mvn verify)
+        if: needs.escopo.outputs.api-so-ajuda != 'true'
         working-directory: api
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
@@ -200,6 +244,26 @@ jobs:
           mkdir -p target
           cat "$RUNNER_TEMP"/saida/jacoco-*.exec > target/jacoco.exec
           mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q verify -Dmaven.test.skip=true
+      # Atalho do JSON da ajuda: as duas classes que leem o arquivo (sem Spring nem Docker; `test` não chega à cobertura do `verify`)...
+      - name: Testes que leem o ajuda-do-assistente.json
+        if: needs.escopo.outputs.api-so-ajuda == 'true'
+        working-directory: api
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+        run: mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q test -Dtest=FerramentasDeAjudaTest,ValidadorDaRespostaTest
+      # ...e o do app, que confere se ele está em dia com o conteudo.ts (o testar-app só roda quando app/ muda).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: needs.escopo.outputs.api-so-ajuda == 'true'
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: O JSON está em dia com o conteudo.ts
+        if: needs.escopo.outputs.api-so-ajuda == 'true'
+        working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          npm test -- src/ajuda/paraOAssistente.test.ts
       - name: Registrar a árvore aprovada (pull request)
         id: arvore
         if: github.event_name == 'pull_request'
@@ -211,14 +275,19 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: aprovado-testar-api-${{ steps.arvore.outputs.arvore }}
+          name: aprovado-testar-api${{ needs.escopo.outputs.api-so-ajuda == 'true' && '-ajuda' || '' }}-${{ steps.arvore.outputs.arvore }}
           path: ${{ runner.temp }}/aprovado.txt
           retention-days: 30
           overwrite: true
 
-  testar-app:
+  # Tipos, lint e jest, cada um na sua máquina (npm run typecheck|lint|test).
+  testar-app-passo:
     needs: escopo
     if: needs.escopo.outputs.app == 'true' && needs.escopo.outputs.reaproveitar-app != 'true'
+    strategy:
+      fail-fast: false # as falhas dos três aparecem na mesma rodada
+      matrix:
+        passo: [typecheck, lint, test]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -226,21 +295,23 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: app/.nvmrc
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - name: Tipos
-        run: npm run typecheck
-      - name: Lint
-        run: npm run lint
-      - name: Testes
-        run: npm test
-      # Cobre as bibliotecas JS do bundle, que a varredura da imagem não enxerga. O Trivy lê só as
-      # dependências de produção do lock (as de desenvolvimento ficam de fora); `uses` ignora o
-      # working-directory acima, então os caminhos partem da raiz do repositório.
+      - run: npm run ${{ matrix.passo }}
+
+  # Cobre as bibliotecas JS do bundle, que a varredura da imagem não enxerga. O Trivy lê só as
+  # dependências de produção do lock (as de desenvolvimento ficam de fora).
+  testar-app-trivy:
+    needs: escopo
+    if: needs.escopo.outputs.app == 'true' && needs.escopo.outputs.reaproveitar-app != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Vulnerabilidades das dependências (Trivy, package-lock.json)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -251,6 +322,23 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+
+  # O nome é o que o reaproveitamento de árvore, as imagens e a publicação conhecem. `always()`: passo que falhou tem de deixar este job
+  # VERMELHO, nunca pulado (as imagens aceitam teste pulado).
+  testar-app:
+    needs: [escopo, testar-app-passo, testar-app-trivy]
+    if: always() && needs.escopo.outputs.app == 'true' && needs.escopo.outputs.reaproveitar-app != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tipos, lint, testes e Trivy passaram?
+        env:
+          PASSOS: ${{ needs.testar-app-passo.result }}
+          TRIVY: ${{ needs.testar-app-trivy.result }}
+        run: |
+          echo "testar-app-passo: $PASSOS; testar-app-trivy: $TRIVY"
+          [ "$PASSOS" = success ] && [ "$TRIVY" = success ]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Registrar a árvore aprovada (pull request)
         id: arvore
         if: github.event_name == 'pull_request'
@@ -268,8 +356,11 @@ jobs:
           overwrite: true
 
   # As imagens são construídas aqui, uma vez, e a VPS só baixa. Na main publicam
-  # ghcr.io/gustavotoebe/consultoria-api|web:<12 primeiros caracteres do commit>; no disparo manual em outra branch só
+  # $REGISTRO/consultoria-api|web:<12 primeiros caracteres do commit>; no disparo manual em outra branch só
   # constroem e varrem. O Trivy roda antes da publicação (HIGH/CRITICAL com correção publicada bloqueia; exceções em .trivyignore).
+  # A definição (contexto, rótulos, Trivy) está em .github/actions/imagem.
+  # Com a variável IMAGENS_NA_SUITE = true, o push na main primeiro tenta publicar a imagem que o pull request já montou e varreu
+  # (.github/scripts/imagem-pronta.sh); qualquer dúvida constrói aqui, como sem a variável.
   imagem-api:
     needs: [escopo, testar-api, testar-app]
     # Testes pulados só valem quando o escopo deu certo (parte sem mudança ou árvore já aprovada no pull request).
@@ -278,6 +369,7 @@ jobs:
       && contains(fromJSON('["success","skipped"]'), needs.testar-api.result) && contains(fromJSON('["success","skipped"]'), needs.testar-app.result)
     permissions:
       contents: read
+      actions: read
       packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -294,42 +386,41 @@ jobs:
           # As duas pastas (SQL e Java); a maior pelo número da versão. A conta mora no script (a mesma dá o rótulo da base no escopo).
           migracao="$(bash .github/scripts/classificar-migrations.sh --rotulo HEAD)"
           echo "migracao=$migracao" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Construir a imagem da API (sem publicar)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./api
-          load: true
-          # Já com a tag final: o que vai ao GHCR é esta imagem, a mesma que o Trivy varre (nada é construído de novo).
-          tags: ghcr.io/gustavotoebe/consultoria-api:${{ steps.meta.outputs.sha }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            br.plataforma.migration-ultima=${{ steps.meta.outputs.migracao }}
-            br.plataforma.migration-compat=${{ needs.escopo.outputs.migracao-compat }}
-            br.plataforma.migration-compat-base=${{ needs.escopo.outputs.migracao-base }}
-          secrets: |
-            gh_token=${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
-      - name: Varredura de vulnerabilidades (Trivy)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ghcr.io/gustavotoebe/consultoria-api:${{ steps.meta.outputs.sha }}
-          trivyignores: .trivyignore
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-      - name: Entrar no GHCR
-        if: github.ref == 'refs/heads/main'
+      - name: Entrar no GHCR (para buscar a imagem pronta)
+        if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        continue-on-error: true
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publicar a imagem da API (a mesma que foi varrida)
-        if: github.ref == 'refs/heads/main'
-        run: docker push "ghcr.io/gustavotoebe/consultoria-api:${{ steps.meta.outputs.sha }}"
+      - name: Publicar a imagem já montada no pull request (se for a mesma)
+        id: pronta
+        if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Toda parte que mudou tem a aprovação dos testes para esta árvore.
+          TESTADA: ${{ (needs.escopo.outputs.api != 'true' || needs.escopo.outputs.reaproveitar-api == 'true') && (needs.escopo.outputs.app != 'true' || needs.escopo.outputs.reaproveitar-app == 'true') }}
+          # O que a main calcula desde a ÚLTIMA publicação: a imagem pronta precisa trazer os mesmos rótulos.
+          MIGRACAO: ${{ steps.meta.outputs.migracao }}
+          MIGRACAO_COMPAT: ${{ needs.escopo.outputs.migracao-compat }}
+          MIGRACAO_BASE: ${{ needs.escopo.outputs.migracao-base }}
+        run: echo "promovida=$(bash .github/scripts/imagem-pronta.sh api)" >> "$GITHUB_OUTPUT"
+      - name: Construir, varrer e publicar
+        if: steps.pronta.outputs.promovida != 'sim'
+        uses: ./.github/actions/imagem
+        with:
+          parte: api
+          referencia: ${{ env.REGISTRO }}/consultoria-api:${{ steps.meta.outputs.sha }}
+          publicar: ${{ github.ref == 'refs/heads/main' }}
+          guardar-cache: 'true'
+          token-pacotes: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          migracao: ${{ steps.meta.outputs.migracao }}
+          migracao-compat: ${{ needs.escopo.outputs.migracao-compat }}
+          migracao-base: ${{ needs.escopo.outputs.migracao-base }}
 
   imagem-web:
     needs: [escopo, testar-api, testar-app]
@@ -338,6 +429,7 @@ jobs:
       && contains(fromJSON('["success","skipped"]'), needs.testar-api.result) && contains(fromJSON('["success","skipped"]'), needs.testar-app.result)
     permissions:
       contents: read
+      actions: read
       packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -346,39 +438,32 @@ jobs:
       - name: Tag
         id: meta
         run: echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Construir a imagem da web (sem publicar)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./app
-          # Pasta do script que baixa as fotos dos exercícios do catálogo na construção (app/Dockerfile).
-          build-contexts: |
-            catalogo=./scripts/catalogo
-          load: true
-          # Já com a tag final: o que vai ao GHCR é esta imagem, a mesma que o Trivy varre (nada é construído de novo).
-          tags: ghcr.io/gustavotoebe/consultoria-web:${{ steps.meta.outputs.sha }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-      - name: Varredura de vulnerabilidades (Trivy)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ghcr.io/gustavotoebe/consultoria-web:${{ steps.meta.outputs.sha }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
-      - name: Entrar no GHCR
-        if: github.ref == 'refs/heads/main'
+      - name: Entrar no GHCR (para buscar a imagem pronta)
+        if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        continue-on-error: true
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publicar a imagem da web (a mesma que foi varrida)
-        if: github.ref == 'refs/heads/main'
-        run: docker push "ghcr.io/gustavotoebe/consultoria-web:${{ steps.meta.outputs.sha }}"
+      - name: Publicar a imagem já montada no pull request (se for a mesma)
+        id: pronta
+        if: vars.IMAGENS_NA_SUITE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTADA: ${{ (needs.escopo.outputs.api != 'true' || needs.escopo.outputs.reaproveitar-api == 'true') && (needs.escopo.outputs.app != 'true' || needs.escopo.outputs.reaproveitar-app == 'true') }}
+        run: echo "promovida=$(bash .github/scripts/imagem-pronta.sh web)" >> "$GITHUB_OUTPUT"
+      - name: Construir, varrer e publicar
+        if: steps.pronta.outputs.promovida != 'sim'
+        uses: ./.github/actions/imagem
+        with:
+          parte: web
+          referencia: ${{ env.REGISTRO }}/consultoria-web:${{ steps.meta.outputs.sha }}
+          publicar: ${{ github.ref == 'refs/heads/main' }}
+          guardar-cache: 'true'
 
   publicar:
     needs: [imagem-api, imagem-web]

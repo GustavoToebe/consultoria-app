@@ -19,7 +19,7 @@ import { Selo, type TipoSelo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import type { useCarregar } from '../../ui/useCarregar';
-import { FolhaDaLogo } from './FolhaDaLogo';
+import { FolhaDaLogo, modeloDoEstilo } from './FolhaDaLogo';
 import { FolhaDoMaterial } from './FolhaDoMaterial';
 import { FolhaDoPapelDeParede } from './FolhaDoPapelDeParede';
 import { FolhaDoVideo } from './FolhaDoVideo';
@@ -68,7 +68,7 @@ export function AbaMateriais({ lista, videos, estilo, largura }: {
   const videosNoFiltro = materiaisDoFiltro(videos.lista, filtro);
   const comLogo = filtro === 'TUDO' || filtro === 'LOGO';
   const comPapel = filtro === 'TUDO' || filtro === 'PAPEL_DE_PAREDE';
-  const destaque = (v: VideoDaMarca) => versaoEmDestaque(v, videos.pedidos[v.id] ?? (estilo && estilo !== 'TEXTO' ? estilo : 'MINIMALISTA'));
+  const destaque = (v: VideoDaMarca) => versaoEmDestaque(v, videos.pedidos[v.id] ?? modeloDoEstilo(estilo));
   const videoAtual = videos.lista.find((v) => v.id === videoAberto?.id);
   const { capa } = capasPorLinha(largura);
 

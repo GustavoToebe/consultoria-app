@@ -7,6 +7,7 @@ import { ajustePadrao, girarAjuste, moverPorTeclado, zoomPorPasso, type Geometri
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, type Resposta, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { pngDeTeste } from './fotoDeTeste';
+import { historicoAssentado } from './historico';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -95,7 +96,7 @@ for (const largura of [390, 1280, 3440]) {
     // Fechar a Folha volta a entrada dela no histórico (`history.go`, assíncrono); recarregar antes do `popstate` aborta a
     // navegação (ERR_ABORTED). Espera a entrada da Folha sair do histórico.
     await expect(page.getByRole('dialog', { name: 'Criar imagem' })).toHaveCount(0);
-    await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+    await historicoAssentado(page);
 
     await page.route(`**/api/alunos/${ALUNO_ID}`, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
@@ -623,7 +624,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
       // Reabrir: o rascunho continua. `0` restaura a primeira; "Restaurar enquadramento" a segunda; o pedido sai sem `ajustes`.
       await expect(dialogo).toHaveCount(0);
-      await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+      await historicoAssentado(page);
       await abrirCriar(page);
       await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 125%');
       await primeira.focus();
@@ -1079,7 +1080,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
     // Reabrir e tocar em "Alinhar corpos": os pontos já existem, então alinha direto e desliga a foto inteira.
     await expect(dialogo).toHaveCount(0);
-    await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+    await historicoAssentado(page);
     await abrirCriar(page);
     await abrirMaisAjustes(dialogo);
     await dialogo.getByRole('button', { name: 'Alinhar corpos' }).click();
@@ -1139,7 +1140,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     falha = 'api';
     await page.keyboard.press('Escape');
     await expect(dialogo).toHaveCount(0);
-    await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+    await historicoAssentado(page);
     await page.getByRole('button', { name: 'Criar imagem' }).click();
     await expect(tentar).toBeVisible();
     await abrirAba(dialogo, 'Ajustar');

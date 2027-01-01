@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, ABAIXO_DAS_TRES_COLUNAS, abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, formularioEmLinha, larguraMaximaDasColunas, ordemNumaColuna, acompanhamentoEmDuasPilhas, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, ABAIXO_DAS_TRES_COLUNAS, abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, comMoveisNoLugar, emDuasColunas, evolucaoEmDuasPilhas, formularioEmLinha, larguraMaximaDasColunas, lugarQueEquilibra, ordemNumaColuna, acompanhamentoEmDuasPilhas, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -78,11 +78,11 @@ describe('colunasDaFicha', () => {
 
   // Regra mudada em 08/12 ("sem faixa vazia"): antes a do meio vazia voltava às duas, que na ultralarga paravam em 1400 px.
   it('a coluna do meio vazia (sem financeiro nem lesões): três colunas iguais, a direita das duas dividida; abaixo de três, 3:2', () => {
-    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato', 'redes'], ['acompanhamento', 'objetivo'], ['acessoAoApp', 'prazoDeAcesso']]);
+    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato'], ['acompanhamento', 'objetivo', 'redes'], ['acessoAoApp', 'prazoDeAcesso']]);
     const SEM_O_MEIO: BlocoDaFicha[] = ['dadosDoAluno', 'acessoAoApp'];
     const tres = [
-      { secoes: ['identificacao', 'contato', 'redes'], blocos: [], proporcao: 1 },
-      { secoes: ['acompanhamento', 'objetivo'], blocos: [], proporcao: 1 },
+      { secoes: ['identificacao', 'contato'], blocos: [], proporcao: 1 },
+      { secoes: ['acompanhamento', 'objetivo', 'redes'], blocos: [], proporcao: 1 },
       { secoes: [], blocos: ['acessoAoApp'], proporcao: 1 },
     ];
     expect(colunasDaAbaDados('larga', 2272, VAO, SEM_O_MEIO)).toEqual(tres);
@@ -211,5 +211,40 @@ describe('colunasDaFicha', () => {
     // Sem os dados sensíveis o Objetivo não aparece: estica a seção de antes.
     expect(pecaQueEstica({ secoes: ['acompanhamento', 'objetivo'], blocos: [], proporcao: 1 }, false, (s) => s !== 'objetivo')).toBe('acompanhamento');
     expect(pecaQueEstica({ secoes: ['identificacao'], blocos: [], proporcao: 1 }, true, todas)).toBeNull();
+  });
+
+  describe('peças móveis: as colunas terminam perto (30/12)', () => {
+    const duas = colunasDaAbaDados('normal', 928, VAO, TODOS)!;
+    const tres = colunasDaAbaDados('larga', 2272, VAO, TODOS)!;
+    const pecas = (c: { secoes: string[]; blocos: string[] }[]) => c.map((k) => [...k.secoes, ...k.blocos]);
+
+    it('sem plano ativo em 16:9: o Prazo de acesso vai para baixo do Plano contratado', () => {
+      const lugar = lugarQueEquilibra(duas, {}, [1008, 1575], { objetivo: 430, prazoDeAcesso: 226 }, VAO);
+      expect(lugar.prazoDeAcesso).toBe(0);
+      expect(pecas(comMoveisNoLugar(duas, lugar))).toEqual([
+        ['identificacao', 'contato', 'redes', 'planoContratado', 'prazoDeAcesso'], ['acompanhamento', 'objetivo', 'acessoAoApp'],
+      ]);
+      // Medindo de novo com ela já trocada, a escolha é a mesma (não fica indo e voltando).
+      expect(lugarQueEquilibra(duas, lugar, [1258, 1325], { objetivo: 430, prazoDeAcesso: 226 }, VAO)).toEqual(lugar);
+    });
+
+    it('com plano ativo as colunas já fecham: fica o arranjo de sempre', () => {
+      expect(lugarQueEquilibra(duas, {}, [1477, 1522], { objetivo: 414, prazoDeAcesso: 207 }, VAO)).toEqual({});
+      expect(comMoveisNoLugar(duas, {})).toEqual(duas);
+    });
+
+    it('sem plano em 21:9: a coluna do meio recebe o Objetivo e o Prazo', () => {
+      const lugar = lugarQueEquilibra(tres, {}, [1179, 359, 994], { objetivo: 375, prazoDeAcesso: 207 }, VAO);
+      expect(pecas(comMoveisNoLugar(tres, lugar))).toEqual([
+        ['identificacao', 'contato', 'redes'], ['objetivo', 'planoContratado', 'lesoes', 'prazoDeAcesso'],
+        ['acompanhamento', 'acessoAoApp'],
+      ]);
+    });
+
+    it('peça que não aparece (sem os dados sensíveis) não conta, e nenhuma coluna fica vazia', () => {
+      expect(lugarQueEquilibra(duas, {}, [1008, 1121], { prazoDeAcesso: 226 }, VAO)).toEqual({});
+      const soPrazo = [{ secoes: [], blocos: ['planoContratado' as const], proporcao: 3 }, { secoes: [], blocos: ['prazoDeAcesso' as const], proporcao: 2 }];
+      expect(lugarQueEquilibra(soPrazo, {}, [100, 900], { prazoDeAcesso: 900 }, VAO)).toEqual({});
+    });
   });
 });

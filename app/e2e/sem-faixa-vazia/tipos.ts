@@ -5,7 +5,7 @@ import type { RespostasApi } from '../api-falsa';
 import type { Resolucao } from './base';
 
 /**
- * Uma rota do painel do treinador no teste-guarda "sem faixa vazia" (`e2e/sem-faixa-vazia.spec.ts`).
+ * Uma rota do painel do treinador no teste-guarda "sem faixa vazia" (`e2e/sem-faixa-vazia/guarda.ts`).
  * Uma rota de arquivo com parâmetro (`[id]`, `[item]`) pode ter várias entradas (um caminho por tipo de conteúdo).
  */
 export interface RotaDoPainel {
@@ -70,4 +70,9 @@ export interface RotaDoPainel {
    * 1366×650, notebook pequeno e com pouca altura).
    */
   resolucoesExtras?: Resolucao[];
+  /**
+   * A tela guarda o que calculou num tamanho (não acompanha o redimensionamento): o guarda a reabre em cada um. Diga o porquê
+   * no comentário da entrada. Rota com `depoisDeAbrir` ou `modal` já reabre sem isto.
+   */
+  reabrirAoRedimensionar?: boolean;
 }

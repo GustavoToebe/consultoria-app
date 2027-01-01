@@ -1,8 +1,9 @@
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { Permitido } from '../ui/Permitido';
 import { propsDeLink } from '../ui/propsDeLink';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
 import { router, type Href } from 'expo-router';
-import { CalendarClock, CalendarCog, Copy, Ellipsis, FileDown, Pencil, Send, Trash2, Users } from 'lucide-react-native';
+import { CalendarClock, CalendarCog, Copy, Ellipsis, FileDown, FolderInput, Pencil, Send, Trash2, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -10,9 +11,10 @@ import { excluirPlano, criarPlano, listarPlanos, listarReceitas, replicarPlano, 
 import type { ConteudoDieta, PastaResumo, PlanoResumo, TipoPlano } from '../api/tipos';
 import { normalizarDieta } from '../dominio/dieta';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
-import { dataParaTela, hojeIso } from '../dominio/formatos';
+import { dataParaTela } from '../dominio/formatos';
 import { rotuloDoNovoPlano, tituloDaFolhaDaPasta, vazioDoTipo } from '../dominio/folhaDaPasta';
 import { linhaDoPlano } from '../dominio/linhaDoPlano';
+import { acaoDeMover } from '../dominio/moverPlano';
 import { proximoPeriodo } from '../dominio/periodo';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -75,15 +77,18 @@ export function podeCriarPlano(tipo: TipoPlano, pode: (codigo: string) => boolea
  * texto pequeno, e à direita "Editar" e o ⋯. O "+ Novo …" mora no cabeçalho do cartão de quem chama (que controla `novo`). Aba vazia diz que não há e oferece o mesmo "Novo". Criar (em branco, receita ou cópia), PDF
  * e replicar. `geracao` muda quando a pasta muda o período.
  */
-export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, carga, aoMudarLiberacao, novo: { aberto: novo, aoMudar: setNovo } }: {
+export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, carga, aoMudarLiberacao, aoMover, novo: { aberto: novo, aoMudar: setNovo } }: {
   tipo: TipoPlano; alunoId: string; pasta: PastaResumo; geracao?: number; aoNavegar?: () => void;
   /** Depois de "Alterar data" ou "Liberar agora": a lista de pastas recarrega (o selo da linha vem do `PastaResumo`). */
   aoMudarLiberacao?: () => void;
+  /** "Mover para outra pasta": quem chama tem as pastas e abre a folha; sem ele, a ação não aparece. */
+  aoMover?: (p: PlanoResumo) => void;
   /** Lista já carregada por quem chama (a Folha da pasta divide a mesma com o "Publicar tudo"); sem ela, o cartão busca. */
   carga?: CargaDosPlanos;
   /** "Novo …" controlado por quem chama (o botão fica no cabeçalho de "Planos desta pasta"); aqui só a folha do plano novo e o do vazio. */
   novo: { aberto: boolean; aoMudar: (aberto: boolean) => void };
 }) {
+  const hoje = useHojeIso();
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const propria = useCarregarDaFicha(carga ? null : `${tipo}:${alunoId}:${geracao}`, () => listarPlanos(tipo, alunoId));
@@ -130,11 +135,11 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
     agendavel(p) ? { rotulo: 'Liberar agora', detalhe: 'Antecipa a data: o aluno passa a ver esta versão já.', Icone: Send, aoTocar: () => setLiberando(p) } : null,
     p.versaoPublicada > 0 && temFuncionalidade('PDF') ? { rotulo: 'Baixar PDF', detalhe: 'Da versão publicada.', Icone: FileDown, aoTocar: () => void pdf(p) } : null,
     escritaLiberada && podeAlterar ? { rotulo: p.pastaId ? 'Duplicar nesta pasta' : 'Replicar para o próximo ciclo', detalhe: 'Cria um rascunho com o conteúdo do editor, inclusive o que não foi publicado.', Icone: Copy, aoTocar: () => setReplicando(p) } : null,
+    aoMover && escritaLiberada && podeAlterar && pode('PASTA_ALTERAR') ? { rotulo: 'Mover para outra pasta', ...acaoDeMover(p, hoje), Icone: FolderInput, aoTocar: () => aoMover(p) } : null,
     escritaLiberada && podeAlterar && pode('ALUNO_LER') ? { rotulo: 'Copiar para outro aluno', Icone: Users, aoTocar: () => setCopiando(p) } : null,
     podeAlterar ? { rotulo: 'Excluir plano', Icone: Trash2, perigo: true, aoTocar: () => setExcluir(p) } : null,
   ];
 
-  const hoje = hojeIso();
   return (
     <View style={estilos.painel}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
@@ -181,7 +186,7 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
           aoFechar={() => setPdfDieta(null)}
           conteudo={conteudoPdf}
           versao={pdfDieta?.versaoPublicada ?? null}
-          aoBaixar={async (lista, variacaoUid) => { if (pdfDieta) await gerarPdfDoPlano('dieta', pdfDieta, undefined, lista, undefined, variacaoUid); }}
+          aoBaixar={async (lista, variacaoUid) => { if (pdfDieta) return gerarPdfDoPlano('dieta', pdfDieta, undefined, lista, undefined, variacaoUid); }}
         />
       ) : null}
       <PainelConfirmacao visivel={!!excluir} titulo={`Excluir “${excluir?.titulo ?? ''}”?`} mensagem="O plano sai da lista e deixa de estar ativo. As versões publicadas e o histórico de registros são preservados." rotuloConfirmar="Excluir plano" perigo aoCancelar={() => setExcluir(null)} aoConfirmar={() => {

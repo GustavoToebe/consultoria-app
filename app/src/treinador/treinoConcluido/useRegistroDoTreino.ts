@@ -43,8 +43,9 @@ export function useRegistroDoTreino(alunoId: string, sessao: SessaoConcluidaDoSe
   const notasProntas = restrito || notas.dados !== undefined || notas.erro !== undefined;
   const trocasProntas = trocas.dados !== undefined || trocas.erro !== undefined;
   const exercicios = exec.dados && notasProntas && trocasProntas ? exerciciosDoTreino(exec.dados, sessao, notas.dados?.notas ?? [], trocas.dados?.trocas ?? []) : null;
+  const planoAnterior = !!exec.dados?.some((d) => d.data === sessao.data && d.sessoes.some((s) => s.sessaoUid === sessao.sessaoUid && s.planoAnterior));
   return {
-    restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta,
+    restrito, exec, notas, midias, comMidias, exercicios, aberta, setAberta, planoAnterior,
     erroDasNotas: notas.erro && !semNotas(notas.erro) ? notas.erro : undefined,
     regra: sessao.comNota ? textoDaRegraNotaNoTreino(notas.dados?.regraNotaNoTreino) : null,
     // O link das regras só para quem abre a tela delas (mesma guarda da rota: `dominio/permissoes`).

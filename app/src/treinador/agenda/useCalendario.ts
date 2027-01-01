@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AgendaPessoal, Compromisso, DiaDoResumo, OcorrenciaDeEvento, SituacaoCompromisso } from '../../api/agendaTipos';
 import type { RetornoPendente } from '../../api/inscricoesTipos';
-import type { AtualizacaoDaLista } from '../../api/tipos';
+import type { AtualizacaoDaLista, EventosDoGoogle, ItensGoogleAgenda } from '../../api/tipos';
 import {
   extrasDaAgenda, listarAgendasPessoais, listarAtualizacoes, listarCompromissos, listarEventos, painelTreinador, responsaveisEquipe, resumoDaAgenda, retornosPendentes,
 } from '../../api/rotas';
@@ -13,8 +13,10 @@ import {
   atualizacoesDaBusca, atualizacoesSemData, contagemDoAno, contagemPorDia, type ContagemDoDia, itensDoPeriodo, type ItemDoCalendario, janelaDaBusca, janelaNaFaixa, janelasVizinhas, mesclarItens,
   periodoDoCalendario, type PeriodoDoCalendario, retornosDaBusca, type VisaoDoCalendario,
 } from '../../dominio/agendaCalendario';
+import { marcarDoGoogle } from '../../dominio/googleAgenda';
 import { buscarDaSessao, envelhecerDaSessao, esquecerDaSessao, lerNaVersao, preCarregar, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
 import { useCarregar } from '../../ui/useCarregar';
+import { algumIncompleto, eventosDoPeriodo, trazerPorTras } from '../googleAgenda/outrasAgendas';
 
 /** As chaves da Agenda no cache da sessão (só em memória, limpo ao sair da conta). */
 const CACHE = 'agenda:';
@@ -85,6 +87,10 @@ export interface FiltrosDoCalendario {
   diaDoAno?: string | null;
   /** O mês folheado no mini calendário (`AAAA-MM-DD`): o ano dele também fica carregado, para os pontinhos. */
   mesDoMini?: string | null;
+  /** Os itens que estão no Google (`useItensDoGoogle`), para o ícone e para não editar o que é de lá. */
+  doGoogle?: ItensGoogleAgenda;
+  /** "Ver meus outros compromissos" ligada (`outrasLigadas`): os das outras agendas do Google da própria pessoa. */
+  outrasDoGoogle?: boolean;
   /** A leitura das preferências terminou: antes disso `ocultasGravadas` é o padrão e nada que dependa dele é pedido. */
   preferenciasLidas: boolean;
 }
@@ -108,6 +114,10 @@ function useListaDeExtras(daApi: ExtraDaAgenda[] | undefined, comFeriados: boole
  * Sem piscar (21/12): Dia, Semana e Mês usam a mesma janela, a grade do mês (`janelaDaBusca`), guardada no cache da sessão
  * (só em memória); trocar entre elas não busca nada. Com a tela pronta, a janela anterior, a próxima e o ano ficam
  * carregados, para as setas e o Ano serem imediatos. O guardado que venceu aparece e é revalidado por trás.
+ *
+ * As outras agendas do Google (29/12, só leitura) são um acréscimo como as extras: a tela não espera por elas, a falha não derruba
+ * o resto e a janela vizinha não é pedida de antemão (cada pedido é uma ida ao Google). Ficam fora da busca e da contagem do Ano, e
+ * somem com outro membro no filtro (são só de quem conectou).
  *
  * Os pontinhos do mini calendário (22/12) saem do que já está carregado (a janela aberta e o ano), sem pedido próprio.
  */
@@ -192,6 +202,13 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const chaveExtras = buscaExtras ? chaveX : null;
   const extras = useCarregarDaSessao(chaveExtras, buscarX);
 
+  const versao = useVersaoDaSessao();
+  const verGoogle = lidas && permissoes.agenda && !!f.outrasDoGoogle && !f.membro;
+  const googleDe = (j: PeriodoDoCalendario) => eventosDoPeriodo(j, versao);
+  const [chaveG, buscarG] = googleDe(janelaDosItens ?? janela);
+  const chaveGoogle = verGoogle && janelaDosItens ? chaveG : null;
+  const google = useCarregarDaSessao(chaveGoogle, buscarG);
+
   const equipe = useCarregar(permissoes.equipe && (permissoes.agenda || permissoes.atualizacoes) ? 'agenda-equipe' : null, () => responsaveisEquipe());
   const painel = useCarregar(permissoes.atualizacoes && permissoes.painel && !f.membro ? `agenda-painel:${f.meus}` : null, () => painelTreinador(f.meus));
 
@@ -207,21 +224,21 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   // As extras são um acréscimo: a tela não espera por elas.
   const extrasCarregadas = doRecorte(chaveExtras, extras);
   const listaExtras = useListaDeExtras(extrasCarregadas, comFeriados, janela.de, janela.ate);
+  const doGoogleNaJanela = doRecorte(chaveGoogle, google)?.eventos ?? NADA;
   const idsDaEquipe = (equipe.dados ?? []).map((r) => r.id).join(',');
   const coresDosResponsaveis = useMemo(() => (f.corPorResponsavel && idsDaEquipe ? coresDaEquipe(idsDaEquipe.split(',')) : null),
     [f.corPorResponsavel, idsDaEquipe]);
 
   // A janela buscada é maior que o Dia e a Semana: a tela recebe só o que toca o período aberto.
   const daJanela: ItemDoCalendario[] | undefined = useMemo(() => (listaCompromissos && listaEventos && listaAtualizacoes && listaRetornos
-    ? mesclarItens({ compromissos: listaCompromissos, eventos: listaEventos, atualizacoes: listaAtualizacoes, retornos: listaRetornos, extras: listaExtras, agendas: pessoais ?? [], ocultas, coresDosResponsaveis })
-    : undefined), [listaCompromissos, listaEventos, listaAtualizacoes, listaRetornos, listaExtras, pessoais, ocultas, coresDosResponsaveis]);
+    ? marcarDoGoogle(mesclarItens({ compromissos: listaCompromissos, eventos: listaEventos, atualizacoes: listaAtualizacoes, retornos: listaRetornos, extras: listaExtras, doGoogle: doGoogleNaJanela, agendas: pessoais ?? [], ocultas, coresDosResponsaveis }), f.doGoogle)
+    : undefined), [listaCompromissos, listaEventos, listaAtualizacoes, listaRetornos, listaExtras, doGoogleNaJanela, pessoais, ocultas, coresDosResponsaveis, f.doGoogle]);
   const itens = useMemo(() => (daJanela ? itensDoPeriodo(daJanela, de, ate) : undefined), [daJanela, de, ate]);
   const semData = useMemo(() => (listaAtualizacoes ? atualizacoesSemData(listaAtualizacoes) : NADA), [listaAtualizacoes]);
   const contagem: Map<string, ContagemDoDia> | undefined = ano && diasDoResumo && listaAtualizacoes && listaRetornos
     ? contagemDoAno(diasDoResumo, listaAtualizacoes, { ocultas, semEventos: escolha.semEventos }, listaExtras, listaRetornos) : undefined;
 
   // Pontinhos do mini calendário: os dias da janela aberta e, já carregado por trás, o ano da data (e o do mês folheado).
-  const versao = useVersaoDaSessao();
   const anosDoMini = [...new Set([f.data, f.mesDoMini ?? f.data].map((d) => d.slice(0, 4)))].map((a) => janelaDaBusca('ano', `${a}-01-01`));
   const diasComItem = new Set([
     ...(daJanela ? contagemPorDia(daJanela).keys() : []),
@@ -255,9 +272,9 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const pronto = ano ? contagem !== undefined : itens !== undefined;
   // Com erro numa fonte, o que chegou das outras ainda aparece (a fonte que falhou fica vazia, com a mensagem acima).
   const comFalha = erros.length > 0;
-  const itensMostrados = itens ?? (comFalha || errosDoDia.length ? itensDoPeriodo(mesclarItens({
-    compromissos: listaCompromissos ?? [], eventos: listaEventos ?? [], atualizacoes: listaAtualizacoes ?? [], retornos: listaRetornos ?? [], extras: listaExtras, agendas: pessoais ?? [], ocultas, coresDosResponsaveis,
-  }), de, ate) : undefined);
+  const itensMostrados = itens ?? (comFalha || errosDoDia.length ? itensDoPeriodo(marcarDoGoogle(mesclarItens({
+    compromissos: listaCompromissos ?? [], eventos: listaEventos ?? [], atualizacoes: listaAtualizacoes ?? [], retornos: listaRetornos ?? [], extras: listaExtras, doGoogle: doGoogleNaJanela, agendas: pessoais ?? [], ocultas, coresDosResponsaveis,
+  }), f.doGoogle), de, ate) : undefined);
   const contagemMostrada = contagem ?? (ano && comFalha ? contagemDoAno(diasDoResumo ?? [], listaAtualizacoes ?? [], { ocultas, semEventos: escolha.semEventos }, listaExtras, listaRetornos) : undefined);
 
   // O que fica carregado por trás: a janela anterior e a próxima (as setas) e, fora do Ano, o ano da data (trocar para o Ano).
@@ -283,9 +300,12 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
     if (!lidas || (permissoes.agenda && !agendasLidas && !agendas.erro)) return null;
     const j = busca ? periodo : janelaDaBusca('mes', periodo.de);
     const [c, e, a, i, x] = [compromissosDe(j), eventosDe(j), atualizacoesDe(j), retornosDe(j), extrasDe(j)];
+    // Chegam depois da página: `juntar` lê o que já veio e a tela redesenha quando o Google responde.
+    const g = verGoogle && !busca ? googleDe(j) : null;
     return {
-      recorte: [buscaCompromissos && c[0], buscaEventos && e[0], buscaAtualizacoes && a[0], buscaRetornos && i[0], buscaExtras && x[0], comFeriados, periodo.de, periodo.ate, busca, !!coresDosResponsaveis].join('|'), mudancas,
+      recorte: [buscaCompromissos && c[0], buscaEventos && e[0], buscaAtualizacoes && a[0], buscaRetornos && i[0], buscaExtras && x[0], g?.[0], comFeriados, periodo.de, periodo.ate, busca, !!coresDosResponsaveis].join('|'), mudancas,
       buscar: async () => {
+        if (g) trazerPorTras(g);
         const [compromissosDoPeriodo, eventosDoPeriodo, atualizacoesDoPeriodo, retornosDoPeriodo, extrasDoPeriodo] = await Promise.all([
           !buscaCompromissos ? [] : busca ? listarCompromissos({ ...j, responsavel, situacoes: f.situacoes, busca }) : buscarDaSessao(...c),
           !buscaEventos ? [] : busca ? listarEventos({ ...j, agendas: escolha.ids, busca }) : buscarDaSessao(...e),
@@ -298,7 +318,7 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
           retornos: busca ? retornosDaBusca(retornosDoPeriodo, busca) : retornosDoPeriodo,
           extras: [...extrasDoPeriodo, ...(comFeriados && !busca ? feriadosDoPeriodo(j.de, j.ate) : [])] };
       },
-      juntar: (fontes) => itensDoPeriodo(mesclarItens({ ...fontes, agendas: pessoais ?? [], ocultas, coresDosResponsaveis }), periodo.de, periodo.ate),
+      juntar: (fontes) => itensDoPeriodo(marcarDoGoogle(mesclarItens({ ...fontes, doGoogle: g ? lerNaVersao<EventosDoGoogle>(g[0], versao)?.eventos : undefined, agendas: pessoais ?? [], ocultas, coresDosResponsaveis }), f.doGoogle), periodo.de, periodo.ate),
     };
   };
 
@@ -310,6 +330,7 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const { recarregar: recResumo } = resumo;
   const { recarregar: recPainel } = painel;
   const { recarregar: recExtras } = extras;
+  const { recarregar: recGoogle } = google;
   // Uma mudança pode cair em qualquer janela (série, outro mês): as guardadas da fonte saem, a aberta segue na tela até a
   // resposta nova e as vizinhas voltam a ser carregadas.
   const recarregarFontes = useCallback((fontes: readonly string[], recarregar: readonly (() => void)[]) => {
@@ -321,9 +342,10 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const recarregarCompromissos = useCallback(() => recarregarFontes(['c', 'r'], [recCompromissos, recResumo]), [recarregarFontes, recCompromissos, recResumo]);
   const recarregarEventos = useCallback(() => recarregarFontes(['e', 'r'], [recEventos, recResumo]), [recarregarFontes, recEventos, recResumo]);
   const recarregarRetornos = useCallback(() => recarregarFontes(['i'], [recRetornos]), [recarregarFontes, recRetornos]);
+  const recarregarGoogle = useCallback(() => recarregarFontes(['g'], [recGoogle]), [recarregarFontes, recGoogle]);
   const recarregarTudo = useCallback(() => {
-    recarregarFontes(['c', 'e', 'a', 'i', 'r', 'x'], [recAgendas, recCompromissos, recEventos, recAtualizacoes, recRetornos, recResumo, recPainel, recExtras]);
-  }, [recarregarFontes, recAgendas, recCompromissos, recEventos, recAtualizacoes, recRetornos, recResumo, recPainel, recExtras]);
+    recarregarFontes(['c', 'e', 'a', 'i', 'r', 'x', 'g'], [recAgendas, recCompromissos, recEventos, recAtualizacoes, recRetornos, recResumo, recPainel, recExtras, recGoogle]);
+  }, [recarregarFontes, recAgendas, recCompromissos, recEventos, recAtualizacoes, recRetornos, recResumo, recPainel, recExtras, recGoogle]);
 
   return {
     de, ate, responsavel, pronto,
@@ -347,6 +369,8 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
     equipeCarregando: equipe.carregando,
     atrasadas: permissoes.atualizacoes && !f.membro ? resumoDeAtrasadas(painel.dados?.atualizacoesAtrasadas) : null,
     erros,
+    /** As outras agendas do Google: à parte dos `erros`, porque a falha delas não é da agenda. Na Lista, vale qualquer página aberta. */
+    google: { erro: google.erro, incompleto: verGoogle && (f.visao === 'lista' ? algumIncompleto(versao) : !!doRecorte(chaveGoogle, google)?.incompleto), recarregar: recarregarGoogle },
     recarregarTudo,
     recarregarAgendas: recAgendas,
     recarregarCompromissos,

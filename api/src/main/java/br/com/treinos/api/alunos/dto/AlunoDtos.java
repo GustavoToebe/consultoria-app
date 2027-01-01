@@ -134,7 +134,13 @@ public final class AlunoDtos {
                               /** {@code MANUAL} ou {@code ATRASO} com o acesso ao app desativado (V100/V104); nulo = acesso normal. */
                               String acessoDesativadoMotivo,
                               /** Maior atraso em dias entre as cobranças vencidas; nulo sem vencida ou sem {@code FINANCEIRO_LER}. */
-                              Integer diasDeAtraso) {
+                              Integer diasDeAtraso,
+                              /** O mesmo da ficha (ALUNO_LER), para o WhatsApp na linha da lista; dado pessoal, fora do {@code toString}. */
+                              String telefone) {
+        @Override
+        public String toString() {
+            return "AlunoResumo[" + id + "]";
+        }
     }
 
     public record PaginaAlunos(List<AlunoResumo> itens, long total) {
@@ -202,14 +208,18 @@ public final class AlunoDtos {
                                Boolean semIaNaSaude,
                                /** Profissão (V401), com {@code ALUNO_LER}; omitida quando não informada. */
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                               String profissao) {
+                               String profissao,
+                               /** App usado por último (V369); com {@code ALUNO_LER}. Omitido sem registro ou sem como afirmar. */
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               br.com.treinos.api.versao.SituacaoDoApp appDoAluno) {
         /**
          * {@code usuario} é o do aluno (o chamador o busca pelo {@code usuarioId}); nulo se ele ainda não tem acesso. Dele
          * saem o telefone e o e-mail de login (com {@code ALUNO_LER}) e se a senha provisória do treinador ainda não foi trocada.
          */
         public static AlunoDetalhe de(Aluno a, br.com.treinos.api.auth.Usuario usuario,
                                       br.com.treinos.api.comunidade.ComunidadePod pod, UltimoPlanoPublicado ultimoPlano,
-                                      PlanosAtivos planosAtivos, List<TagResumo> tags) {
+                                      PlanosAtivos planosAtivos, List<TagResumo> tags,
+                                      br.com.treinos.api.versao.SituacaoDoApp appDoAluno) {
             boolean conviteValido = a.getConviteExpiraEm() != null && a.getConviteExpiraEm().isAfter(Instant.now());
             boolean sensivel = br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_SENSIVEL_LER");
             boolean ler = br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_LER");
@@ -239,7 +249,8 @@ public final class AlunoDtos {
                     br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER") ? a.isPausaAutomaticaNunca() : null,
                     ler && usuario != null && !a.isAnonimizado() && usuario.temSenha(),
                     sensivel ? a.isSemIaNaSaude() : null,
-                    ler ? a.getProfissao() : null);
+                    ler ? a.getProfissao() : null,
+                    ler && !a.isAnonimizado() ? appDoAluno : null);
         }
     }
 

@@ -3,6 +3,7 @@ import { CalendarPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import type { BlocosDoFormulario, ConfiguracaoDaAvaliacao } from '../../api/avaliacaoFisicaTipos';
 import { opcoesDeQuestionario, pedirColetaDeAvaliacao, salvarConfiguracaoDaAvaliacao } from '../../api/rotas';
 import { OPCOES_DE_UNIDADE, rotuloDaMedida, VISTAS } from '../../dominio/avaliacaoFisica';
@@ -87,6 +88,7 @@ const SEM_QUESTIONARIO = '';
 export function FolhaPedirColeta({ alunoId, config, aoFechar, aoPedido }: {
   alunoId: string; config: ConfiguracaoDaAvaliacao; aoFechar: () => void; aoPedido: (programada: boolean) => void;
 }) {
+  const hoje = useHojeIso();
   const { pode } = useSessao();
   const router = useRouter();
   const [valor, setValor] = useState<BlocosDoFormulario>(config);
@@ -99,7 +101,7 @@ export function FolhaPedirColeta({ alunoId, config, aoFechar, aoPedido }: {
   const dataIso = dataDaTela(quando);
   const erros = errosPorCampo(erro);
   // A anamnese sai na hora, então não acompanha um pedido programado.
-  const programada = (dataIso ?? '') > hojeIso();
+  const programada = (dataIso ?? '') > hoje;
   const pedir = () => {
     setEnviando(true);
     setErro(null);

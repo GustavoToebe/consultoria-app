@@ -28,6 +28,7 @@ import { Folha } from '../ui/Folha';
 import { IconeBotao } from '../ui/IconeBotao';
 import { larguraDaData } from '../ui/larguraDaData';
 import { Texto } from '../ui/Texto';
+import { TextoDoAparelho } from '../ui/TextoDoAparelho';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { useCarregar } from '../ui/useCarregar';
 
@@ -131,7 +132,7 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
           <Texto variante="suave">Sem registro anterior deste exercício.</Texto>
         )}
         {pesos.length ? <Texto numerico variante="pequeno">Em placas: {pesos.map((p) => textoDoPesoDaPlaca(p, 'kg')).join(', ')}.</Texto> : null}
-        {aparelhos ? <Texto numerico variante="pequeno">Aparelho: {aparelhos}</Texto> : null}
+        {aparelhos ? <TextoDoAparelho numerico texto={aparelhos} /> : null}
       </View>
       {recordes && exercicioId ? (
         <View style={estilos.secao}>
@@ -194,7 +195,7 @@ function PorData({ exercicioId, nome }: { exercicioId: string; nome: string }) {
   const aviso = avisoDoGrafico(pontos.length, preferencias.graficos, 'ALUNO');
   return (
     <>
-      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição do seletor" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
+      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Máquina" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
       <Texto variante="suave" numerico>{resumo ?? 'Sem registros com carga.'}</Texto>
       {preferencias.graficos && pontos.length >= 2 ? (
         <GraficoDoProgresso nome={nome} pontos={pontos} unidade={unidade} notas={notas} />

@@ -55,12 +55,12 @@ export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 
 /**
  * Três colunas sem o financeiro nem as lesões (a do meio das `TRES_COLUNAS_DA_FICHA` vazia; 08/12, regra "sem faixa vazia"):
- * as seções da esquerda das duas e a coluna da direita delas (`COLUNAS_DA_FICHA.direita`) dividida em duas, terços iguais. Antes a aba voltava às duas e,
+ * Identificação e Contato, depois o resto das seções (as Redes aqui desde 29/12: com os avisos pelo WhatsApp no Contato a primeira ficava alta demais) e a coluna da direita delas (`COLUNAS_DA_FICHA.direita`) dividida em duas, terços iguais. Antes a aba voltava às duas e,
  * na `ultralarga`, elas paravam no teto do editor de campos com mais da metade da tela vazia à direita.
  */
 export const TRES_COLUNAS_SEM_O_MEIO: readonly (readonly PecaDaAbaDados[])[] = [
-  ['identificacao', 'contato', 'redes'],
-  ['acompanhamento', 'objetivo'],
+  ['identificacao', 'contato'],
+  ['acompanhamento', 'objetivo', 'redes'],
   ['acessoAoApp', 'prazoDeAcesso'],
 ];
 
@@ -101,6 +101,66 @@ export function colunasDaAbaDados(faixa: FaixaDeLargura, largura: number, vao: n
     tirarSecoes(coluna(COLUNAS_DA_FICHA.esquerda, blocos, PROPORCAO_DAS_COLUNAS.esquerda)),
     tirarSecoes(coluna(COLUNAS_DA_FICHA.direita, blocos, PROPORCAO_DAS_COLUNAS.direita)),
   ];
+}
+
+/**
+ * Peças que podem trocar de coluna para as colunas terminarem perto uma da outra (30/12, Gustavo: sem plano ativo a esquerda
+ * acabava até ~570 px antes em 16:9, e a do meio, até ~820 px em 21:9). As outras têm lugar fixo.
+ */
+export const PECAS_MOVEIS = ['objetivo', 'prazoDeAcesso'] as const;
+export type PecaMovel = (typeof PECAS_MOVEIS)[number];
+/** A coluna de cada peça móvel; a que falta fica no lugar do arranjo. */
+export type LugarDasMoveis = Readonly<Partial<Record<PecaMovel, number>>>;
+/** Só troca de coluna se a diferença entre as alturas cair mais que isto (px): por menos, vale o lugar de sempre. */
+export const GANHO_MINIMO_DA_TROCA = 48;
+
+const pecasDaColuna = (c: ColunaDaAbaDados): PecaDaAbaDados[] => [...c.secoes, ...c.blocos];
+const temPeca = (c: ColunaDaAbaDados, p: PecaDaAbaDados) => pecasDaColuna(c).includes(p);
+
+/** O arranjo com as peças móveis no lugar escolhido (no fim da pilha de blocos ou de seções da coluna de destino). */
+export function comMoveisNoLugar(colunas: readonly ColunaDaAbaDados[], lugar: LugarDasMoveis): ColunaDaAbaDados[] {
+  return colunas.map((c, i) => {
+    const fica = (p: PecaDaAbaDados) => {
+      const destino = lugar[p as PecaMovel];
+      return destino === undefined || destino >= colunas.length || destino === i;
+    };
+    const chegam = PECAS_MOVEIS.filter((p) => lugar[p] === i && !temPeca(c, p) && colunas.some((k) => temPeca(k, p)));
+    return {
+      ...c,
+      secoes: [...c.secoes.filter(fica), ...chegam.filter((p): p is Extract<PecaMovel, SecaoDosDados> => ehSecao(p))],
+      blocos: [...c.blocos.filter(fica), ...chegam.filter((p): p is Exclude<PecaMovel, SecaoDosDados> => !ehSecao(p))],
+    };
+  });
+}
+
+/**
+ * Onde pôr as peças móveis para as colunas terminarem mais perto. `alturas`: o fim de cada coluna como está na tela (com as
+ * móveis em `atual`); `moveis`: a altura das que existem. Sem ganho de `GANHO_MINIMO_DA_TROCA` sobre o arranjo, `{}`. Nunca
+ * esvazia uma coluna. O cartão sozinho numa coluna já estica até a base (a altura dela é a da mais alta).
+ */
+export function lugarQueEquilibra(arranjo: readonly ColunaDaAbaDados[], atual: LugarDasMoveis, alturas: readonly number[],
+  moveis: Readonly<Partial<Record<PecaMovel, number>>>, vao: number): LugarDasMoveis {
+  const existem = PECAS_MOVEIS.filter((p) => (moveis[p] ?? 0) > 0 && arranjo.some((c) => temPeca(c, p)));
+  const deSempre = existem.map((p) => arranjo.findIndex((c) => temPeca(c, p)));
+  const fixas = alturas.map((a) => a);
+  const quantas = arranjo.map((c) => pecasDaColuna(c).length);
+  existem.forEach((p, k) => { fixas[atual[p] ?? deSempre[k]] -= moveis[p]! + vao; quantas[deSempre[k]] -= 1; });
+  const diferenca = (onde: readonly number[]) => {
+    const fim = [...fixas];
+    onde.forEach((c, k) => { fim[c] += moveis[existem[k]]! + vao; });
+    return Math.max(...fim) - Math.min(...fim);
+  };
+  let melhor = deSempre;
+  const tentar = (onde: number[]) => {
+    if (onde.length === existem.length) {
+      if (quantas.every((n, c) => n + onde.filter((x) => x === c).length > 0) && diferenca(onde) < diferenca(melhor)) melhor = onde;
+      return;
+    }
+    arranjo.forEach((_, c) => tentar([...onde, c]));
+  };
+  tentar([]);
+  if (diferenca(deSempre) - diferenca(melhor) <= GANHO_MINIMO_DA_TROCA) return {};
+  return Object.fromEntries(existem.map((p, k) => [p, melhor[k]]));
 }
 
 /**

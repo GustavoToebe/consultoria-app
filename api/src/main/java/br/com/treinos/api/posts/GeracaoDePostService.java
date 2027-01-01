@@ -265,6 +265,10 @@ public class GeracaoDePostService {
             if (pagina < 0 || pagina >= paginas.size()) {
                 throw new NaoEncontradoException("Página não encontrada.");
             }
+            // O que o aluno escreveu não vai para a IA.
+            if (paginas.get(pagina).tipo() == TipoDePagina.FEEDBACKS) {
+                throw invalido(List.of(new ApiError.FieldError("pagina", "A página de feedbacks não vai para a IA: edite o texto.")));
+            }
             ForcaDoOver forca = forca(r.forca(), post.situacao() == null ? null : servico.estado(post).forca());
             String mensagem = pedidoDeRefazer(post, paginas, pagina);
             // O assunto da página que se refaz vem primeiro: a busca usa só as primeiras palavras.
@@ -692,8 +696,13 @@ public class GeracaoDePostService {
     }
 
     static boolean citaPessoa(String valor, List<String> nomes) {
+        return temContato(valor) || nomes.stream().anyMatch(palavras(valor)::contains);
+    }
+
+    /** Telefone, e-mail ou documento no meio do texto livre; também usado pela página pública da consultoria. */
+    public static boolean temContato(String valor) {
         String corrido = ESPACOS.matcher(valor).replaceAll(" ");
-        return CONTATO.matcher(DATA.matcher(corrido).replaceAll("data")).find() || nomes.stream().anyMatch(palavras(valor)::contains);
+        return CONTATO.matcher(DATA.matcher(corrido).replaceAll("data")).find();
     }
 
     private static void conferir(List<ApiError.FieldError> erros, String campo, String valor, int maximo, List<String> nomes) {

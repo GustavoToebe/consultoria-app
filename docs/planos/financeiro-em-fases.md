@@ -101,9 +101,9 @@ Tudo atrás de `@ExigePagamentos` e das permissões de hoje (`FINANCEIRO_LER` + 
 - [ ] 3.2 Eduzz e Inter automáticos — só quando um cliente for usar (D4, nível 2); um fornecedor por vez, depois da Kiwify.
 
 ## Fora do escopo (com o motivo)
-- Plano de contas, conta contábil e rateio: é coisa de contador; as categorias de lançamento bastam.
+- Conta contábil, partida dobrada, centro de custo e rateio: é coisa de contador. **Reaberto em 29/12:** entra um plano de contas simples, com categorias prontas, e contas para o saldo registrado ([financeiro-movimentacoes.md](financeiro-movimentacoes.md)); isso substitui o "as categorias de lançamento bastam" de 17/11.
 - Boleto, CNAB e homologação bancária: o recebimento é por link (InfinitePay ou link próprio) e Pix.
-- Conciliação OFX, cheque e várias contas bancárias: custo alto, uso quase nulo para treinador.
+- Conciliação OFX e cheque: custo alto, uso quase nulo para treinador. Várias contas (banco, dinheiro, recebimento), só com o saldo registrado no app e sem ligação com o banco, entram em [financeiro-movimentacoes.md](financeiro-movimentacoes.md) (29/12).
 - Mais relatórios e gráficos: já tem mais do que um treinador sozinho usa.
 - Nota fiscal: é outro mundo (prefeitura, certificado digital).
 - Processo judicial.

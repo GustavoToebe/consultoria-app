@@ -44,7 +44,8 @@ public class BaixaEmLote {
 
     private ResultadoDoItem um(ItemDoLote item, BaixaEmLoteRequest r, String observacao, UUID usuarioId) {
         try {
-            boolean gravou = baixaManual.baixar(item.cobrancaId(), r.data(), r.forma(), observacao, item.versao(), usuarioId);
+            boolean gravou = baixaManual.baixar(item.cobrancaId(), r.data(), r.forma(), observacao, item.versao(), usuarioId,
+                    r.contaId());
             // Já paga antes (online ou por outro membro): continua paga com a forma e a data de antes; a tela avisa.
             return new ResultadoDoItem(item.cobrancaId(), true, gravou ? null : JA_ESTAVA_PAGA);
         } catch (RuntimeException e) {

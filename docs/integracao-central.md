@@ -177,6 +177,12 @@ como o `GET /minha-conta`). Sem a integração (fonte local) as duas respondem `
 
 `GET /minha-conta` já traz o que a tela precisa: `contratacao.situacaoComercial` (`TRIAL`, `BLOQUEADA`...), `vigenteAte` (último
 dia do teste) e `planoNome`, preenchidos pela Central; o motivo do bloqueio está em `GET /eu` (`bloqueio.motivo`). Nada mudou no DTO.
+**O que já foi montado (29/12/2026):** `GET /minha-conta/resumo` (`CONTA_LER`, leitura local, sem Central) → `{alunos, equipe, treinos, dietas}`,
+só contagem: alunos ativos e equipe pela mesma conta que aplica o limite; treinos e dietas são os planos de alunos e os modelos não
+removidos (com a trava "só os próprios alunos" os quatro vão nulos e a tela omite; `GET /minha-conta/consumo` vem sem itens). Vale no teste encerrado; fica **fora** da lista do pagamento em atraso. A tela do fim mostra os números e, pela contagem de
+alunos e equipe, escolhe o menor plano que comporta os dois; falhou ou sem os números, a tela aparece sem eles. Com o fluxo do WhatsApp (o de hoje),
+nome, preço e limites vêm de `app/src/dominio/planos.ts`. Testes: `TesteEncerradoIntegrationTest`.
+
 **Quem assina:** só o administrador (perfil de acesso total, `PermissoesDoUsuario.administrador`). `GET /minha-conta/planos` e o resto de
 `/minha-conta/**` seguem por `CONTA_LER`, mas `POST /minha-conta/assinatura` responde `403 PERMISSAO_NEGADA` com texto próprio do app (nunca
 o da Central) a quem tem só `CONTA_LER`; o app já só oferece o botão a quem tem `acessoTotal` (`dominio/assinatura.acessoAoAssinar`). A
@@ -384,7 +390,7 @@ fora disso `400 DADOS_INVALIDOS`). Resposta `201 {codigo,urlAcesso,expiraEm}` co
   `/auth/suporte/sair`), `/eu/**`, `/termos/**`, `/minha-conta/**` (fatura da Central), `/usuarios/**` e `/perfis/**` (convite, membro,
   perfil: senão o operador criaria um Administrador permanente para si) em `CONTA_E_EQUIPE`; e, até o Gustavo decidir, a lista
   `SENSIVEIS`: formas de recebimento, Overtraining Pay, recebimento online, Kiwify, conexão do WhatsApp, `PUT /alunos/{id}/acesso`,
-  `PUT /alunos/{id}/acesso/email`, `POST /alunos/{id}/convite`, `POST /alunos/lote/convites` e `POST /alunos/lote/acesso/liberar`. O
+  `PUT /alunos/{id}/acesso/email`, `POST /alunos/{id}/convite`, `POST /alunos/lote/convites`, `POST /alunos/lote/acesso/liberar` e, nas contas do financeiro, criar (`POST /financeiro/contas`), editar (`PUT /financeiro/contas/{id}`; `padroes` segue aberto), copiar os dados (`POST /financeiro/contas/{id}/dados`), arquivar (`POST /financeiro/contas/{id}/arquivar`) e excluir (`DELETE /financeiro/contas/{id}`). O
   acesso automático pelo e-mail (`AcessoAutomaticoDoAluno.liberarPeloEmail`) também não roda em suporte: cadastro, edição do e-mail e
   importações salvam o aluno sem acesso, sem erro. Nunca vê
   outra consultoria (o `TenantContext` vem do código). O `GET /eu` traz o usuário técnico como "Suporte — operador", o perfil
@@ -427,7 +433,7 @@ O operador escreve, agenda e arquiva comunicados no painel da Central; o app **b
 
 `posts/MateriaisDaCentral` busca `GET /integracao/v1/produtos/{produto}/materiais` e os bytes de cada arquivo novo, no mesmo desenho dos comunicados (seção 5.4), a cada `treinos.materiais.intervalo-ms` (padrão 10 min; atraso inicial `treinos.materiais.atraso-inicial-ms`, 60 s). Só com `TREINOS_INTEGRACAO_ATIVA=true` **e** `TREINOS_FOTOS_HABILITADO=true`; sem um dos dois, a aba fica vazia. Cada arquivo é conferido (tamanho, SHA-256, primeiros bytes) e copiado para o bucket em `materiais/<material>/<arquivo>`; o material só aparece com todos copiados. O que some do retrato sai do bucket e das tabelas globais `material` e `material_arquivo` (V561). Falha de rede, 4xx/5xx ou resposta sem a lista mantém o que está guardado; item fora do contrato é descartado inteiro. Teste: `MateriaisIntegrationTest`.
 
-**`roteiro` e o arquivo `BASE` (parte 6c, V565):** a base de um vídeo ou de um papel de parede animado é um arquivo do material com `formato` `BASE`, só `video/mp4`, em `VIDEO` ou `PAPEL_DE_PAREDE`; no `VIDEO` o item precisa do campo `roteiro` válido (`posts/RoteiroDeVideo`; formato em `docs/planos/posts-materiais-e-estilos.md`, parte 6c), senão é descartado inteiro. A base nunca é listada nem baixada pelo treinador. **A Central ainda não envia nenhum dos dois.**
+**`roteiro` e o arquivo `BASE` (parte 6c, V626):** a base de um vídeo ou de um papel de parede animado é um arquivo do material com `formato` `BASE`, só `video/mp4`, em `VIDEO` ou `PAPEL_DE_PAREDE`; no `VIDEO` o item precisa do campo `roteiro` válido (`posts/RoteiroDeVideo`; formato em `docs/planos/posts-materiais-e-estilos.md`, parte 6c), senão é descartado inteiro. A base nunca é listada nem baixada pelo treinador. **A Central ainda não envia nenhum dos dois.**
 
 **`emAlta` (opcional, parte 7 dos Posts):** o mesmo retrato pode trazer `emAlta: [{rede, titulo, porQue, comoAdaptar, link, data, validoAte}]`, os escolhidos pela equipe para a seção "Em alta": `rede` `YOUTUBE`, `INSTAGRAM` ou `TIKTOK`; `titulo` até 120, `porQue` até 400, `comoAdaptar` até 600 caracteres; `link` `https`; `data` e `validoAte` em `AAAA-MM-DD`; no máximo 12. Sem o campo, fica o que estava; lista vazia apaga; item fora do contrato é descartado. Não depende do bucket (`posts/EmAlta`). **A Central ainda não envia o campo.**
 

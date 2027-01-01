@@ -7,6 +7,7 @@ import {
   AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, diasDosAniversariosDaAgenda, type FonteDaAgendaDoInicio, itensDaAgendaDoInicio,
   ocultasDoInicio, periodoDaAgendaDoInicio, periodoDoMesNaGrade,
 } from '../../dominio/agendaDoInicio';
+import { copiaDoInicio } from '../../offline/copiaDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
 
 type Situacao = 'fora' | 'carregando' | 'falhou' | 'pronta';
@@ -28,6 +29,8 @@ export interface OpcoesDaAgendaDoInicio {
   verAniversarios: boolean;
   /** A preferência `agendasOcultas` como está gravada (a mesma da tela Agenda). */
   ocultasGravadas: readonly string[];
+  /** Buscar de novo na volta ao app (falso com algo aberto para editar). */
+  aoVoltar: boolean;
 }
 
 /**
@@ -38,8 +41,11 @@ export interface OpcoesDaAgendaDoInicio {
  */
 export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   const { de, ate } = periodoDaAgendaDoInicio(o.hoje);
+  // O mês folheado fica sem cópia: leria a do mês de hoje.
+  const semCopia = { aoVoltar: o.aoVoltar };
+  const opcoes = { ...semCopia, copia: copiaDoInicio };
 
-  const agendas = useCarregar(o.ligada ? 'inicio:agenda:agendas' : null, () => listarAgendasPessoais());
+  const agendas = useCarregar(o.ligada ? 'inicio:agenda:agendas' : null, () => listarAgendasPessoais(), opcoes);
   const pessoais: AgendaPessoal[] | null = agendas.erro ? null : agendas.dados ?? null;
   const ocultas = useMemo(() => ocultasDoInicio(o.ocultasGravadas, pessoais), [o.ocultasGravadas, pessoais]);
   const escolha = pessoais ? agendasParaBuscar(pessoais, ocultas) : null;
@@ -49,24 +55,24 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   const responsavel = o.meus ? o.usuarioId : null;
   const verCompromissos = o.ligada && !semResponsavel && !ocultas.includes(AGENDA_COMPROMISSOS);
   const chaveC = verCompromissos ? `inicio:agenda:c:${de}:${ate}:${responsavel ?? ''}` : null;
-  const compromissos = useCarregar(chaveC, () => listarCompromissos({ de, ate, responsavel }));
+  const compromissos = useCarregar(chaveC, () => listarCompromissos({ de, ate, responsavel }), opcoes);
 
   const idsDasAgendas = escolha?.ids.join(',') ?? '';
   const verEventos = o.ligada && !!escolha && !escolha.semEventos;
   const chaveE = verEventos ? `inicio:agenda:e:${de}:${ate}:${idsDasAgendas}` : null;
-  const eventos = useCarregar(chaveE, () => listarEventos({ de, ate, agendas: escolha?.ids ?? [] }));
+  const eventos = useCarregar(chaveE, () => listarEventos({ de, ate, agendas: escolha?.ids ?? [] }), opcoes);
 
   const diasA = diasDosAniversariosDaAgenda(o.hoje);
   const chaveA = o.ligada && o.verAniversarios && !ocultas.includes(AGENDA_ANIVERSARIOS) ? `inicio:agenda:a:${o.meus}:${diasA}` : null;
-  const aniversarios = useCarregar(chaveA, () => aniversariantesDosAlunos(diasA, o.meus));
+  const aniversarios = useCarregar(chaveA, () => aniversariantesDosAlunos(diasA, o.meus), opcoes);
 
   // O mês folheado no calendário (AAAA-MM). O de hoje já veio no pedido de cima.
   const [mes, irParaMes] = useState(() => o.hoje.slice(0, 7));
   const folheado = mes === o.hoje.slice(0, 7) ? null : periodoDoMesNaGrade(mes);
   const chaveCM = folheado && verCompromissos ? `inicio:agenda:c:${folheado.de}:${folheado.ate}:${responsavel ?? ''}` : null;
-  const compromissosDoMes = useCarregar(chaveCM, () => listarCompromissos({ ...(folheado ?? { de, ate }), responsavel }));
+  const compromissosDoMes = useCarregar(chaveCM, () => listarCompromissos({ ...(folheado ?? { de, ate }), responsavel }), semCopia);
   const chaveEM = folheado && verEventos ? `inicio:agenda:e:${folheado.de}:${folheado.ate}:${idsDasAgendas}` : null;
-  const eventosDoMes = useCarregar(chaveEM, () => listarEventos({ ...(folheado ?? { de, ate }), agendas: escolha?.ids ?? [] }));
+  const eventosDoMes = useCarregar(chaveEM, () => listarEventos({ ...(folheado ?? { de, ate }), agendas: escolha?.ids ?? [] }), semCopia);
   const sitCM = situacaoDe(chaveCM, compromissosDoMes);
   const sitEM = situacaoDe(chaveEM, eventosDoMes);
 

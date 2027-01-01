@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
+import { useHojeIso } from '../aluno/useDiaDeHoje';
 import { execucoesDoAluno, listarPastas, listarPlanos, mobilidadeFeitaDoAluno, pastaVigenteDoAluno, versaoPlano } from '../api/rotas';
 import type { ConteudoTreino, PastaResumo } from '../api/tipos';
-import { hojeIso } from '../dominio/formatos';
 import { frequenciaDe, planejarFrequencia, resumoDaFrequencia, treinosPrevistosNaSemana, type Frequencia } from '../dominio/frequencia';
 import { diasComAlgoFeito } from '../dominio/mobilidadeFeita';
+import { FEITO_NO_PLANO_ANTERIOR } from '../dominio/planoConcluido';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Cartao } from '../ui/Cartao';
 import { CartaoDeIndicador } from '../ui/CartaoDeIndicador';
@@ -42,16 +43,21 @@ export function consultaDoAcompanhamento(alunoId: string, hoje: string, lerRegis
   };
 }
 
-/** A mobilidade feita na semana e na passada (nula sem plano de mobilidade publicado na pasta vigente). */
+/**
+ * A mobilidade feita na semana e na passada (nula sem plano de mobilidade publicado na pasta vigente, a não ser que o aluno
+ * tenha marcado no plano anterior nesses dias).
+ */
 export function consultaDaMobilidadeFeita(alunoId: string, pastaId: string, hoje: string) {
   return {
     chave: `mobilidade-feita:${alunoId}:${pastaId}:${hoje}`,
     buscar: async () => {
       const planos = await listarPlanos('mobilidade', alunoId);
-      if (!planos.some((p) => p.pastaId === pastaId && p.ativo && p.versaoPublicada > 0)) return null;
+      if (!planos.length) return null;
       const { semana, semanaPassada } = planejarFrequencia(hoje, null);
       const marcas = await mobilidadeFeitaDoAluno(alunoId, semanaPassada.de, hoje);
-      return { naSemana: diasComAlgoFeito(marcas, semana.de, semana.ate), semanaPassada: diasComAlgoFeito(marcas, semanaPassada.de, semanaPassada.ate) };
+      const doPlanoAnterior = diasComAlgoFeito(marcas.filter((m) => m.planoAnterior), semanaPassada.de, hoje);
+      if (!doPlanoAnterior && !planos.some((p) => p.pastaId === pastaId && p.ativo && p.versaoPublicada > 0)) return null;
+      return { naSemana: diasComAlgoFeito(marcas, semana.de, semana.ate), semanaPassada: diasComAlgoFeito(marcas, semanaPassada.de, semanaPassada.ate), doPlanoAnterior };
     },
   };
 }
@@ -75,9 +81,9 @@ export function consultaDosTreinosPrevistos(alunoId: string, pastaId: string) {
  * treinos da semana, da semana passada e da pasta (e o último registro da semana e da pasta), mais a lista de pastas. `geracao` muda quando a ficha altera as pastas.
  */
 export function useAcompanhamentoDoAluno(alunoId: string, geracao = 0) {
+  const hoje = useHojeIso();
   const { pode } = useSessao();
   const lerRegistros = pode('REGISTRO_LER');
-  const hoje = hojeIso();
   const c = consultaDoAcompanhamento(alunoId, hoje, lerRegistros, geracao);
   const carga = useCarregarDaFicha(c.chave, c.buscar);
   // A busca anterior continua na tela até a nova chegar: só vale a do aluno em tela.
@@ -98,12 +104,12 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
   /** Cresce até a base de quem o contém (a linha das contagens, ou o fim de uma pilha da ficha); `false` no meio de uma pilha. */
   esticar?: boolean;
 }) {
+  const hoje = useHojeIso();
   const { pode } = useSessao();
   const destaques = useDestaques();
   const { dados, erro, recarregar } = acompanhamento;
   const f = dados?.frequencia ?? null;
   const vigente = dados?.pasta ?? null;
-  const hoje = hojeIso();
   // Sem permissão, sem o resumo da ficha (o erro dele já aparece aqui) ou sem pasta vigente, nada a buscar.
   const cMob = vigente ? consultaDaMobilidadeFeita(alunoId, vigente.id, hoje) : null;
   const mob = useCarregarDaFicha(comMobilidade && cMob && !erro ? cMob.chave : null, () => cMob!.buscar());
@@ -131,6 +137,9 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
         </View>
       ) : null}
       {resumo && !resumo.comPasta ? <Texto variante="suave">{resumo.pasta}</Texto> : null}
+      {resumo && comMobilidade && mob.dados?.doPlanoAnterior ? (
+        <Texto variante="pequeno" numerico>{`${FEITO_NO_PLANO_ANTERIOR}: ${mob.dados.doPlanoAnterior} ${mob.dados.doPlanoAnterior === 1 ? 'dia' : 'dias'} de mobilidade.`}</Texto>
+      ) : null}
       {mob.erro && !erro ? <MensagemErro texto={textoDoErro(mob.erro)} erro={mob.erro} tentarDeNovo={mob.recarregar} /> : null}
     </Cartao>
   );

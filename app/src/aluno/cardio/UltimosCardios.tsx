@@ -3,7 +3,6 @@ import { ChevronRight, HeartPulse, Pencil, Share2, Trash2 } from 'lucide-react-n
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { rotuloDoRitmo } from '../../dominio/evolucaoDoCardio';
 import { camposDoTipo, distanciaDoRegistro, ritmoDoRegistro, tempoDoCardio, textosDoRegistro } from '../../dominio/registroDeCardio';
 import { useAluno } from '../../offline/AlunoProvider';
@@ -21,6 +20,7 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { useHojeEmBrasilia } from '../useDiaDeHoje';
 import { alvoDoRegistro, caminhoDaImagem, diaDoCardio, origemEData, rotuloDoTipo, type AlvoDoCardio } from './alvoDoCardio';
 import { QuadroDoCardio } from './IconeDoCardio';
 import { useExcluirCardio } from './useExcluirCardio';
@@ -36,11 +36,11 @@ const resumo = (c: RegistroCardioLocal) =>
 
 /** "Últimos" da casa do cardio: os dos últimos 60 dias (o Histórico tem os cartões dele). Tocar abre o detalhe com as ações. */
 export function UltimosCardios({ registrar, aoVerEvolucao }: { registrar: (alvo: AlvoDoCardio) => void; aoVerEvolucao: () => void }) {
+  const hoje = useHojeEmBrasilia();
   const { cardios, falhasDeCardio, tentarDeNovo, carregando } = useAluno();
   const [todos, setTodos] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
   const { pedirExclusao, painel } = useExcluirCardio();
-  const hoje = hojeEmBrasilia();
   const lista = [...cardios].sort((a, b) => b.data.localeCompare(a.data) || b.alteradoEm.localeCompare(a.alteradoEm));
   const visiveis = todos ? lista : lista.slice(0, PRIMEIROS);
   return (
@@ -119,7 +119,7 @@ function DetalheDoCardio({ cardio, aoFechar, aoEditar, aoExcluir }: {
       {c.situacao === 'FALHOU' || c.situacao === 'LOCAL' ? (
         <View style={estilos.situacao}>
           <Situacao cardio={c} />
-          {c.situacao === 'FALHOU' && c.motivo ? <Texto variante="pequeno">{c.motivo}</Texto> : null}
+          {c.situacao === 'FALHOU' && c.motivo ? <Texto>{c.motivo}</Texto> : null}
         </View>
       ) : null}
     </Folha>

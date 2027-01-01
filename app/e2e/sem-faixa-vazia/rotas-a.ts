@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { fixarHoje } from '../aluno';
 import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
@@ -5,6 +7,7 @@ import { API_DA_AGENDA, API_DA_COMUNIDADE, NOMES_DA_AGENDA } from './dados-a/age
 import { API_DA_BIBLIOTECA, prepararBiblioteca } from './dados-a/biblioteca';
 import { API_DA_CONTA } from './dados-a/conta';
 import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
+import { GOOGLE_COM_MUDANCAS, GOOGLE_CONECTADO, GOOGLE_DESCONECTADO } from './dados-a/google-agenda';
 import { API_DA_RESERVA, API_DO_RELATORIO } from './dados-a/relatorio-e-reserva';
 import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
@@ -24,6 +27,9 @@ const MARGEM_DO_PAPEL = 'margem branca e fim em branco das folhas A4 da prévia 
 const eu = { permissoes: [...ACESSO_TOTAL, 'AGENDA_ALTERAR', 'ALUNO_ANONIMIZAR', 'ALUNO_EXPORTAR', 'ATUALIZACAO_RESPONDER', 'COMUNIDADE_MODERAR', 'CONTRATO_ALTERAR', 'REGISTRO_REAGIR', 'REGRA_ATENCAO_ALTERAR'] };
 const comRelogio = { preparar: fixarHoje, eu };
 const NOVIDADES_ADIADAS = { 'GET /novidades/estado': { corpo: { vistas: ['nov-teste-correcao-dieta'], adiadoHoje: true } } };
+// As fixtures de Novidades são de novembro e dezembro de 2026: o relógio diz quanto o mês de hoje tem de novidade (coluna do resumo).
+const novidadesEm = (dia: string) => (page: Page) => page.clock.setFixedTime(new Date(`${dia}T12:00:00-03:00`));
+const EM_DEZEMBRO = novidadesEm('2026-12-15');
 const SEM_NO_PERFIL_RESTRITO = ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'CONTRATO_LER', 'ALUNO_SENSIVEL_LER', 'ALUNO_SENSIVEL_ALTERAR', 'ANAMNESE_LER', 'ANAMNESE_ALTERAR'];
 const EU_RESTRITO = { permissoes: eu.permissoes.filter((p) => !SEM_NO_PERFIL_RESTRITO.includes(p)) };
 const alunos = { api: API_INICIO_E_ALUNOS, ...comRelogio };
@@ -96,7 +102,7 @@ export const ROTAS_A: RotaDoPainel[] = [
   })),
   { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Respostas', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, pronta: /Semana corrida no trabalho/ },
   { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Evolução', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=evolucao`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, pronta: /5 atualizações enviadas/ },
-  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Prescrição no envio', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=prescricao`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, pronta: /Treino de outubro · versão/ },
+  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Prescrição no envio', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=prescricao`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, pronta: /^Treino de outubro/ },
   // "Ver ao lado" lembrado neste aparelho: de 1600 de janela, a prescrição ao lado das Respostas; abaixo, as Respostas de sempre.
   { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Prescrição ao lado', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}`, api: API_DA_REVISAO, eu,
     preparar: async (page) => { await fixarHoje(page); await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: ['revisao:prescricao-ao-lado'] })), TREINADOR.id); },
@@ -145,7 +151,9 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/minha-conta', nome: 'Assinatura e faturas', caminho: '/treinador/minha-conta', api: API_DA_CONTA, ...comRelogio, pronta: /Consultoria Fictícia LTDA/ },
   { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
   { arquivo: 'treinador/reserva-online', nome: 'Reserva online', eu, caminho: '/treinador/reserva-online', api: API_DA_RESERVA, pronta: 'Consulta on-line' },
-  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda', eu: { googleAgendaHabilitado: true }, caminho: '/treinador/google-agenda', api: { 'GET /agenda/google': { corpo: { situacao: 'DESCONECTADA' } } }, pronta: 'Conectar ao Google' },
+  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda', eu: { ...eu, googleAgendaHabilitado: true }, caminho: '/treinador/google-agenda', api: GOOGLE_DESCONECTADO, pronta: 'Conectar ao Google' },
+  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda · Conectado', eu: { ...eu, googleAgendaHabilitado: true }, preparar: fixarHoje, caminho: '/treinador/google-agenda', api: GOOGLE_CONECTADO, pronta: 'Sincronizar agora' },
+  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda · Conectado com mudanças', eu: { ...eu, googleAgendaHabilitado: true }, preparar: fixarHoje, caminho: '/treinador/google-agenda', api: GOOGLE_COM_MUDANCAS, pronta: 'Consulta de Ana Fictícia mudou no Google' },
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },
   // Com um assunto aberto (11/12): índice à esquerda, o artigo e, na área larga, "Nesta página" e as perguntas frequentes.
@@ -153,13 +161,15 @@ export const ROTAS_A: RotaDoPainel[] = [
     pronta: (page) => page.getByRole('heading', { name: 'Financeiro (cobrar seus alunos)', level: 2, exact: true }),
     // Gustavo, 11/12: as margens dos dois lados do grupo de leitura centrado (artigo + "Nesta página") ficam por decisão.
     excecao: 'texto corrido de leitura (teto de ~760 px do docs/design-e-front.md): o artigo e o "Nesta página" ficam centrados entre o índice e as perguntas, com a sobra em margens iguais dos dois lados', soASobra: true },
+  // `reabrirAoRedimensionar` nas telas de Novidades: elas marcam os itens como vistos enquanto abertas, e a página
+  // redimensionada mostraria menos "não vistas" que a recém-aberta.
   // Novidades (fixtures fictícias do build do e2e; o acesso total vê também as 12 de volume de dezembro): na largura toda,
   // filtros | feed em grade | resumo, desde 14/12 sem exceção. A lista com uma já vista, um item aberto (vídeo) e a janela de entrada.
-  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
-  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, reabrirAoRedimensionar: true, preparar: EM_DEZEMBRO, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, reabrirAoRedimensionar: true, preparar: EM_DEZEMBRO, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
   // Aberta pela linha "Novidades da semana" do sino, e o painel do sino aberto na aba dela (22/12).
-  { arquivo: 'treinador/novidades', nome: 'Novidades · Uma semana', eu, caminho: '/treinador/novidades?semana=2026-11-30', api: NOVIDADES_ADIADAS, pronta: 'Editor de treino fictício mais rápido' },
-  { arquivo: 'treinador/novidades', nome: 'Novidades · Painel do sino', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS,
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Uma semana', eu, reabrirAoRedimensionar: true, preparar: EM_DEZEMBRO, caminho: '/treinador/novidades?semana=2026-11-30', api: NOVIDADES_ADIADAS, pronta: 'Editor de treino fictício mais rápido' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Painel do sino', eu, preparar: EM_DEZEMBRO, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS,
     pronta: 'Correção fictícia na dieta',
     depoisDeAbrir: async (page) => {
       await page.getByRole('button', { name: /^Notificações/ }).first().click();
@@ -172,3 +182,9 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
     excecao: 'texto corrido de leitura: um documento por vez (abas) numa coluna de até 720 px, com índice e notas ao lado, num bloco centralizado de no máximo 1400 px; a sobra fica dos dois lados', soASobra: true },
 ];
+
+/** Mês com pouca novidade (em novembro as fixtures têm uma só): sem a coluna do resumo, que ficaria quase vazia. No fim da lista, para não mudar as partes. */
+export const ROTA_DAS_NOVIDADES_EM_MES_FRACO: RotaDoPainel = {
+  arquivo: 'treinador/novidades', nome: 'Novidades · Mês com uma novidade', eu, reabrirAoRedimensionar: true, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS,
+  preparar: novidadesEm('2026-11-25'), pronta: 'Correção fictícia na dieta',
+};

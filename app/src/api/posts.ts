@@ -12,17 +12,17 @@ export type PosicaoDoTexto = 'TOPO' | 'MEIO' | 'BASE';
 
 /**
  * `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. No `NEON` o fundo é quase preto e o texto claro,
- * sejam quais forem as cores do post: o destaque vira o brilho.
+ * sejam quais forem as cores do post: o destaque vira o brilho. `MANCHETE`: título grande, marca no alto e a seta para passar.
  */
-export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'NEON' | 'MINIMALISTA' | 'TEXTO';
-export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL';
+export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'NEON' | 'MANCHETE' | 'MINIMALISTA' | 'TEXTO';
+export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL' | 'FEEDBACKS';
 export type TamanhoDaMarca = 'PEQUENA' | 'MEDIA' | 'GRANDE' | 'SO_NOME';
 /** Quem assina o "Post de texto". Nome vazio = o da consultoria; `arroba` sem o "@"; `imagemId` é uma imagem do post. */
 export interface AutorDoPost { nome: string; arroba: string; imagemId: string | null }
 export interface ColunaDaPagina { titulo: string; itens: string[] }
 
 /**
- * O que sai na arte depende do tipo: `itens` na lista; `colunas` (nenhuma ou duas) na comparação e no Mito x Realidade; `texto`
+ * O que sai na arte depende do tipo: `itens` na lista e nos feedbacks (um balão cada); `colunas` (nenhuma ou duas) na comparação e no Mito x Realidade; `texto`
  * nos demais; o título em todos. O que o tipo não desenha fica guardado, para trocar o tipo sem perder.
  */
 export interface PaginaDoPost {
@@ -136,7 +136,7 @@ export const previsaoDaReferencia = () => requisicao<PrevisaoDaReferencia>('/pos
  * `REFERENCIA_NAO_LIDA`, `REFERENCIA_RECUSADA` ou `REFERENCIA_INVALIDA` não cobram; 409 `CREDITOS_IA_ESGOTADOS`.
  */
 export const lerReferencia = (dados: FormData) =>
-  requisicao<{ resumo: string; creditos: number }>('/posts/referencia', { metodo: 'POST', corpoBruto: dados, limiteMs: 90_000, semRepetir: true });
+  requisicao<{ resumo: string; creditos: number }>('/posts/referencia', { metodo: 'POST', corpoBruto: dados, limiteMs: 120_000, semRepetir: true });
 /**
  * "Ensinar com os seus posts" (`POST_ALTERAR`, `AGENTE_USAR` e `MARCA_ALTERAR`; assistente ligado). `caracteres`: soma das
  * legendas; `maximo` é o teto do que o envio pode custar.

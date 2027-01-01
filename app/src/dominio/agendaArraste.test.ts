@@ -23,6 +23,10 @@ describe('podeArrastar', () => {
     expect(podeArrastar(compromisso('1', '09:00', '10:00'))).toBe(true);
     expect(podeArrastar(evento('09:00', '10:00'))).toBe(true);
   });
+  it('o que só se edita no Google não; o que está nas duas agendas, sim', () => {
+    expect(podeArrastar({ ...evento('09:00', '10:00'), google: 'SO_LA' })).toBe(false);
+    expect(podeArrastar({ ...evento('09:00', '10:00'), google: 'SINCRONIZADO' })).toBe(true);
+  });
   it('a atualização nunca (a data é o prazo do aluno), nem o dia inteiro, o já realizado, a falta, o cancelado e o que vira o dia', () => {
     const atualizacao = itemDeAtualizacao({ id: 'x', alunoId: 'a1', nomeAluno: 'Ana', dataAtualizacao: DIA } as never)!;
     expect(podeArrastar(atualizacao)).toBe(false);

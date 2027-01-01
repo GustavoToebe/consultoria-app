@@ -104,11 +104,11 @@ public final class PagamentosDtos {
 
     /**
      * {@code jurosDoParcelamento} é nulo quando não há credencial. {@code linksDeInteressadosAbertos}: os que a InfinitePay continua
-     * aceitando mesmo depois de trocar ou remover a conta, para a tela avisar antes.
+     * aceitando mesmo depois de trocar ou remover a conta, para a tela avisar antes (nulo com a trava "só os próprios alunos").
      */
     public record RecebimentoOnlineResponse(boolean habilitado, boolean configurado, String infiniteTag,
                                             boolean apiKeyConfigurada, Long versao, String jurosDoParcelamento,
-                                            long linksDeInteressadosAbertos) { }
+                                            Long linksDeInteressadosAbertos) { }
 
     /**
      * O que o app lê da URL de volta da InfinitePay (order_nsu, transaction_nsu, slug, capture_method). Vale só como "consulte
@@ -325,7 +325,9 @@ public final class PagamentosDtos {
             @NotNull LocalDate data,
             @NotNull FormaDePagamento forma,
             @Size(max = 300) String observacao,
-            @NotNull Long versao) { }
+            @NotNull Long versao,
+            /** "Entrou na conta"; nula = a padrão da forma. */
+            UUID contaId) { }
 
     /** Desfazer a baixa e cancelar a cobrança: motivo obrigatório, versão conferida. */
     public record MotivoRequest(@NotBlank @Size(max = 300) String motivo, @NotNull Long versao) { }
@@ -369,7 +371,8 @@ public final class PagamentosDtos {
             @NotNull @Size(min = 1, max = BaixaEmLote.MAXIMO_DE_ITENS) List<@NotNull @Valid ItemDoLote> itens,
             @NotNull LocalDate data,
             @NotNull FormaDePagamento forma,
-            @Size(max = 300) String observacao) { }
+            @Size(max = 300) String observacao,
+            UUID contaId) { }
 
     public record ItemDoLote(@NotNull UUID cobrancaId, @NotNull Long versao) { }
 
@@ -494,16 +497,50 @@ public final class PagamentosDtos {
 
     // ---- Lançamentos avulsos ----
 
+    /**
+     * {@code pedidoId}: o mesmo de novo devolve o que já foi gravado (outro conteúdo, 409); sem ele (app instalado), grava
+     * sempre. {@code situacao} nula: ao criar, pago (saída com data futura, a pagar); ao editar, a que já tem, e conta, para
+     * quem, forma e observação omitidos ficam como estão. {@code categoria} em texto vira a categoria cadastrada,
+     * quando não vem {@code categoriaId}. {@code data}: quando saiu ou entrou; a pagar, o vencimento. {@code repeticao} e
+     * {@code parcelas} só valem ao criar; {@code escopo}, ao editar um item que se repete (nulo = só este).
+     */
     public record LancamentoRequest(
             @NotNull LocalDate data,
             @NotBlank @Size(max = 120) String descricao,
             @NotNull @Positive @Max(VALOR_MAXIMO) Long valorCentavos,
             @NotNull TipoDeLancamento tipo,
             @Size(max = 60) String categoria,
-            Long versao) { }
+            Long versao,
+            UUID pedidoId,
+            UUID categoriaId,
+            UUID contaId,
+            SituacaoDeLancamento situacao,
+            Repeticao repeticao,
+            Integer parcelas,
+            EscopoDoLancamento escopo,
+            @Size(max = 120) String paraQuem,
+            FormaDePagamento forma,
+            @Size(max = 300) String observacao) {
 
+        /** Descrição, fornecedor e observação nunca vão a log. */
+        @Override
+        public String toString() {
+            return "LancamentoRequest[tipo=" + tipo + ", pedidoId=" + pedidoId + "]";
+        }
+    }
+
+    /** {@code repeticao}, {@code parcela} e {@code parcelas} nulos quando o lançamento não se repete. */
     public record LancamentoResponse(UUID id, LocalDate data, String descricao, long valorCentavos, TipoDeLancamento tipo,
-                                     String categoria, Instant criadoEm, Long versao) { }
+                                     String categoria, Instant criadoEm, Long versao, UUID categoriaId, UUID contaId,
+                                     SituacaoDeLancamento situacao, LocalDate vencimento, String paraQuem, FormaDePagamento forma,
+                                     String observacao, boolean temComprovante, Repeticao repeticao, Integer parcela,
+                                     Integer parcelas) {
+
+        @Override
+        public String toString() {
+            return "LancamentoResponse[id=" + id + "]";
+        }
+    }
 
     public record PaginaLancamentos(List<LancamentoResponse> itens, long total, int pagina) { }
 
@@ -559,8 +596,11 @@ public final class PagamentosDtos {
     public record ResultadoDoMes(String rotulo, String mes, Long recebidoCentavos, Long entradasAvulsasCentavos,
                                  Long saidasAvulsasCentavos, Long resultadoCentavos) { }
 
-    /** Na Fase 1 não há taxa conhecida: o líquido é sempre indisponível e nada é descontado. */
-    public record Liquido(boolean disponivel, String motivo, Long brutoCentavos) { }
+    /**
+     * Só o que tem valor informado, sem estimar: {@code liquidoCentavos} soma o líquido gravado nas cobranças pagas do período,
+     * menos a retenção da plataforma (nulo sem nenhum; {@code disponivel} é sempre falso, para o app instalado) e {@code cobrancasSemLiquido} conta as pagas que ficaram de fora. {@code brutoCentavos}: o recebido.
+     */
+    public record Liquido(boolean disponivel, String motivo, Long brutoCentavos, Long liquidoCentavos, long cobrancasSemLiquido) { }
 
     /**
      * {@code historicoFinanceiroParcial}: só informativo, não muda nenhum valor nem declara período completo.
