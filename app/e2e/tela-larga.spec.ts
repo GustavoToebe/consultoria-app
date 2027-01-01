@@ -506,7 +506,7 @@ test('capturas visuais em 1920 px (Automática), 3440 px (Automática) e 3440 px
     await capturar(page, `${prefixo}-ajuda`);
 
     await page.goto('/treinador/financeiro');
-    await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recebido no período' })).toBeVisible();
     await capturar(page, `${prefixo}-financeiro`);
 
     if (c.incluirImportacao) {

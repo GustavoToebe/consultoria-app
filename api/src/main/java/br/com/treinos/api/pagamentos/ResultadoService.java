@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** O resultado de um mês por categoria, em regime de caixa, comparado com o mês anterior. */
+/** O resultado de um mês por categoria, em regime de caixa, comparado com outro anterior (sem pedido, o mês antes). */
 @Service
 public class ResultadoService {
 
@@ -36,10 +36,18 @@ public class ResultadoService {
 
     @Transactional(readOnly = true)
     public Resultado doMes(String pedido) {
+        return doMes(pedido, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Resultado doMes(String pedido, String comparar) {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         YearMonth atual = YearMonth.from(hoje);
         YearMonth mes = mes(pedido, atual);
-        YearMonth antes = mes.minusMonths(1);
+        YearMonth antes = comparar == null || comparar.isBlank() ? mes.minusMonths(1) : mes(comparar, atual);
+        if (!antes.isBefore(mes)) {
+            throw new BadRequestException("Mês inválido.");
+        }
         var periodo = new PagamentosDtos.Periodo(mes.atDay(1), mes.equals(atual) ? hoje : mes.atEndOfMonth());
         var periodoAnterior = new PagamentosDtos.Periodo(antes.atDay(1), antes.atEndOfMonth());
 

@@ -1,13 +1,13 @@
 import { router, type Href } from 'expo-router';
-import { ArrowRight, Banknote, ClipboardCheck, FileSignature, Funnel, type LucideIcon, Plus, RefreshCw, SquareArrowOutUpRight, TriangleAlert } from 'lucide-react-native';
+import { ArrowRight, Banknote, FileSignature, type LucideIcon, Plus, RefreshCw, SquareArrowOutUpRight, TriangleAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { AgendaPessoal } from '../../api/agendaTipos';
 import type { AgendaDoPainel } from '../../dominio/agendaCalendario';
 import {
-  diaDaAgenda, type DiaDaAgendaDoInicio, type DiaDoMesDaAgenda, enderecoDoDiaNaAgenda, FRASE_DIA_VAZIO, FRASE_NADA_MARCADO, type ItemDaAgendaDoInicio,
-  mesDaAgenda, proximosDaAgenda,
+  diaDaAgenda, type DiaDaAgendaDoInicio, type DiaDoMesDaAgenda, enderecoDoDiaNaAgenda, FRASE_DIA_VAZIO, FRASE_NADA_MARCADO, FRASE_SEM_COMPROMISSO,
+  type ItemDaAgendaDoInicio, mesDaAgenda, proximosDaAgenda, TITULO_DOS_PROXIMOS,
 } from '../../dominio/agendaDoInicio';
 import { somarDias } from '../../dominio/formatos';
 import { outroMes, tituloDoMes } from '../../dominio/mapaDeTreinos';
@@ -25,7 +25,7 @@ import { DiaDaGrade, MesEmGrade } from '../../ui/MesEmGrade';
 import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { RodapeVerTodos } from './RodapeVerTodos';
+import { FunilComContador } from './FunilComContador';
 import type { AgendaDoInicio } from './useAgendaDoInicio';
 
 /** Até onde o calendário anda (os mesmos anos da tela Agenda). */
@@ -40,7 +40,6 @@ interface Props {
   podeCriar: boolean;
   /** Só os meus compromissos: segue nos links para a Agenda. */
   meus: boolean;
-  enderecoCompleto: string;
   /** Abre o editor, no dia tocado. */
   aoCriar: (data: string) => void;
   aoAbrirItem: (item: ItemDaAgenda, origem: HTMLElement | null) => void;
@@ -50,7 +49,7 @@ interface Props {
 
 /**
  * Corpo do bloco "Agenda" do Início (21/12): o calendário do mês (a mesma `MesEmGrade` dos "Dias de treino" do aluno), com
- * até três pontos por dia na cor de cada agenda, a lista "Próximos" (30 dias, até 5 itens, por dia) e o resumo de prazos, só
+ * até três pontos por dia na cor de cada agenda, a lista "Próximos 30 dias" (até 5 itens, por dia) e o resumo de prazos, só
  * com contagens. Tocar num dia troca a lista pelos itens dele, com "Marcar neste dia". No cartão largo o calendário fica à
  * esquerda; no estreito e no celular, em cima. A altura é a do conteúdo, sem rolagem por dentro; lado a lado, as duas colunas
  * terminam juntas.
@@ -73,7 +72,7 @@ export function CartaoAgendaDoInicio(p: Props) {
   );
 }
 
-function CalendarioEProximos({ hoje, agenda, resumo, podeCriar, meus, enderecoCompleto, aoCriar, aoAbrirItem, aoTentarDeNovo }: Props) {
+function CalendarioEProximos({ hoje, agenda, resumo, podeCriar, meus, aoCriar, aoAbrirItem, aoTentarDeNovo }: Props) {
   const { cores } = useTema();
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const { mes, situacaoDoMes } = agenda;
@@ -120,7 +119,7 @@ function CalendarioEProximos({ hoje, agenda, resumo, podeCriar, meus, enderecoCo
           {selecionado ? (
             <DiaTocado data={selecionado} hoje={hoje} itens={agenda.itensDoMes} carregando={situacaoDoMes === 'carregando'} podeCriar={podeCriar} meus={meus}
               aoCriar={aoCriar} aoAbrirItem={aoAbrirItem} aoVoltar={() => setEscolhida(null)} />
-          ) : <Proximos itens={agenda.itens} hoje={hoje} enderecoCompleto={enderecoCompleto} aoAbrirItem={aoAbrirItem} />}
+          ) : <Proximos itens={agenda.itens} hoje={hoje} incompleta={!!agenda.aviso} espalhar={resumoEmbaixo} aoAbrirItem={aoAbrirItem} />}
           {resumoEmbaixo ? null : <Resumo {...resumo} aoTentarDeNovo={aoTentarDeNovo} />}
         </View>
       </View>
@@ -129,17 +128,16 @@ function CalendarioEProximos({ hoje, agenda, resumo, podeCriar, meus, enderecoCo
   );
 }
 
-function Proximos({ itens, hoje, enderecoCompleto, aoAbrirItem }: {
-  itens: readonly ItemDaAgendaDoInicio[]; hoje: string; enderecoCompleto: string; aoAbrirItem: Props['aoAbrirItem'];
+function Proximos({ itens, hoje, incompleta, espalhar, aoAbrirItem }: {
+  itens: readonly ItemDaAgendaDoInicio[]; hoje: string; /** Uma fonte falhou: não dá para afirmar que não há compromisso. */ incompleta: boolean; /** Sem o resumo embaixo dela, os dias vão até a base do calendário. */ espalhar: boolean; aoAbrirItem: Props['aoAbrirItem'];
 }) {
-  const { dias, total } = proximosDaAgenda(itens, hoje);
+  const { dias, soAniversarios } = proximosDaAgenda(itens, hoje);
   return (
-    <View style={estilos.secao}>
-      <Topo titulo="Próximos" />
+    <View style={[estilos.secao, espalhar ? estilos.espalhada : null]}>
+      <Topo titulo={TITULO_DOS_PROXIMOS} />
+      {soAniversarios && !incompleta ? <Texto variante="suave">{FRASE_SEM_COMPROMISSO}</Texto> : null}
       {dias.length ? dias.map((d) => <LinhaDoDia key={d.data} dia={d} hoje={hoje} comTitulo aoAbrirItem={aoAbrirItem} />)
         : <Texto variante="suave">{FRASE_NADA_MARCADO}</Texto>}
-      <RodapeVerTodos rotulo="Ver agenda completa" complemento={total ? `${total} ${total === 1 ? 'item' : 'itens'} nos próximos 30 dias` : undefined}
-        aoTocar={() => router.push(enderecoCompleto as Href)} />
     </View>
   );
 }
@@ -173,7 +171,7 @@ function DiaTocado({ data, hoje, itens, carregando, podeCriar, meus, aoCriar, ao
 function Topo({ titulo, acao, aoTocar }: { titulo: string; acao?: string; aoTocar?: () => void }) {
   return (
     <View style={estilos.topo}>
-      <Texto variante="subtitulo" nivel={3} accessibilityLiveRegion="polite" style={estilos.encolhe}>{titulo}</Texto>
+      <Texto variante="subtitulo" numerico nivel={3} accessibilityLiveRegion="polite" style={estilos.encolhe}>{titulo}</Texto>
       {acao && aoTocar ? <Botao rotulo={acao} tipo="fantasma" tamanho="pequeno" aoTocar={aoTocar} /> : null}
     </View>
   );
@@ -203,7 +201,7 @@ function Pontos({ cores }: { cores: DiaDoMesDaAgenda['cores'] }) {
   return <View style={estilos.pontos}>{cores.map((c) => <View key={c} style={[estilos.ponto, { backgroundColor: corDe(c) }]} />)}</View>;
 }
 
-const ICONE_DO_RESUMO: Record<LinhaDoResumo['tipo'], LucideIcon> = { atualizacoes: ClipboardCheck, cobrancas: Banknote, contratos: FileSignature };
+const ICONE_DO_RESUMO: Record<LinhaDoResumo['tipo'], LucideIcon> = { cobrancas: Banknote, contratos: FileSignature };
 
 /** Os prazos que o app já tem, uma linha por tipo: a contagem e o link; o detalhe (com nomes) fica na tela própria. */
 function Resumo({ linhas, falhou, emFaixa = false, aoTentarDeNovo }: Props['resumo'] & { emFaixa?: boolean; aoTentarDeNovo: () => void }) {
@@ -246,19 +244,11 @@ function AvisoComTentar({ texto, aoTentarDeNovo }: { texto: string; aoTentarDeNo
 export function AcoesDaAgenda({ podeCriar, abrir, rotuloDoFiltro, filtrosAtivos, aoCriar, aoFiltrar }: {
   podeCriar: boolean; abrir: string; rotuloDoFiltro: string; filtrosAtivos: number; aoCriar: () => void; aoFiltrar: () => void;
 }) {
-  const { cores } = useTema();
   return (
     <>
       {podeCriar ? <Botao rotulo="Marcar" rotuloAcessivel="Marcar na agenda" tipo="acao" Icone={Plus} aoTocar={aoCriar} /> : null}
       <IconeBotao Icone={SquareArrowOutUpRight} rotulo="Abrir agenda" dica="Abrir agenda" aoTocar={() => router.push(abrir as Href)} />
-      <View>
-        <IconeBotao Icone={Funnel} rotulo={rotuloDoFiltro} dica="Filtrar a agenda" moldura={filtrosAtivos > 0} aoTocar={aoFiltrar} />
-        {filtrosAtivos ? (
-          <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[estilos.contador, { backgroundColor: cores.texto }]}>
-            <Texto variante="pequeno" numerico cor={cores.superficie} style={estilos.numeroDoContador}>{filtrosAtivos}</Texto>
-          </View>
-        ) : null}
-      </View>
+      <FunilComContador rotulo={rotuloDoFiltro} dica="Filtrar a agenda" ativos={filtrosAtivos} aoTocar={aoFiltrar} />
     </>
   );
 }
@@ -306,7 +296,7 @@ const ITENS_PARA_O_RESUMO_DESCER = 4;
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
   // Lado a lado quando cabem os 7 dias de 44 px, o vão e a lista (~564 px de miolo); senão a lista desce. Sem medir, sem salto.
-  // Esticadas: a mais curta leva o rodapé dela (legenda ou "Ver agenda completa") até a base da outra (regra "sem faixa vazia").
+  // Esticadas: a legenda vai até a base da outra coluna (regra "sem faixa vazia").
   partes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', justifyContent: 'center', columnGap: espaco(3), rowGap: espaco(2) },
   calendario: { flexGrow: 1, flexShrink: 1, flexBasis: 7 * ALVO_TOQUE, minWidth: 0, maxWidth: 448, gap: espaco(1) },
   apoio: { flexGrow: 3, flexShrink: 1, flexBasis: 232, minWidth: 0, gap: espaco(2) },
@@ -315,6 +305,7 @@ const estilos = StyleSheet.create({
   pontos: { height: espaco(1.25), flexDirection: 'row', alignItems: 'center', gap: 2 },
   ponto: { width: 6, height: 6, borderRadius: 3 },
   secao: { flexGrow: 1, gap: espaco(1) },
+  espalhada: { justifyContent: 'space-between' },
   // A ação fantasma encosta o texto dela na borda direita da coluna.
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE, marginRight: -espaco(1) },
   encolhe: { flexShrink: 1 },
@@ -328,7 +319,5 @@ const estilos = StyleSheet.create({
   linhaDoResumo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, borderRadius: RAIO_CONTROLE },
   textoDoResumo: { flex: 1, minWidth: 0 },
   aviso: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1) },
-  contador: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
-  numeroDoContador: { fontSize: 12, lineHeight: 16 },
   filtro: { gap: espaco(2) },
 });

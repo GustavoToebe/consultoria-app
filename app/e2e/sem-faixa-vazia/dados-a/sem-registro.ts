@@ -12,6 +12,7 @@ const ITENS: AlunoSemRegistroCompleto[] = NOMES.slice(10, 16).map((nome, i) => (
   planoDesde: i === 5 ? '2026-10-06' : null, avisoEnviadoEm: i % 3 === 0 ? '2026-10-12T13:00:00Z' : null, telefone: i % 2 ? '(45) 99999-0001' : null,
   pasta: i % 2 ? { id: `p${i}`, titulo: 'Pasta de outubro' } : null, responsavel: i % 3 ? { id: 'u1', nome: 'Treinadora fictícia' } : null,
   tags: i === 0 ? [{ id: TAGS[0].id, nome: TAGS[0].nome, cor: TAGS[0].cor }] : [],
+  motivo: i === 5 ? 'NAO_REGISTROU' : i === 2 ? 'NUNCA_ENTROU' : 'PAROU',
 }));
 
 export const TELA_SEM_REGISTRO: TelaSemRegistro = {

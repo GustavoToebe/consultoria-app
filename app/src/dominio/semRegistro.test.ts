@@ -1,11 +1,11 @@
 import type { AlunoSemRegistroCompleto } from '../api/semRegistro';
 import {
-  ajudaDaTela, csvDoSemRegistro, faixasDoSemRegistro, FILTROS_VAZIOS, gruposDoSemRegistro, itensDaTela, limiteDoSemRegistroNoBloco, linkDoLembrete,
+  ajudaDaTela, contagemPorMotivo, csvDoSemRegistro, doMotivo, mensagemDoLembrete, faixasDoSemRegistro, FILTROS_VAZIOS, gruposDoSemRegistro, itensDaTela, limiteDoSemRegistroNoBloco, linkDoLembrete,
   linhasDoSemRegistro, NENHUM_RESPONSAVEL, regraDoSemRegistro, rotuloDoLembrete, soOsMeus, vazioDoSemRegistro, voltaramDaTela,
 } from './semRegistro';
 
 const aluno = (o: Partial<AlunoSemRegistroCompleto> & Pick<AlunoSemRegistroCompleto, 'id' | 'nome' | 'dias'>): AlunoSemRegistroCompleto => ({
-  ultimoRegistro: null, ultimaSessao: null, planoDesde: null, avisoEnviadoEm: null, telefone: null, pasta: null, responsavel: null, tags: [], ...o,
+  ultimoRegistro: null, ultimaSessao: null, planoDesde: null, motivo: 'PAROU', avisoEnviadoEm: null, telefone: null, pasta: null, responsavel: null, tags: [], ...o,
 });
 
 describe('semRegistro', () => {
@@ -93,8 +93,8 @@ describe('semRegistro', () => {
 
   it('exporta CSV sem telefone, com ; e aspas quando precisa', () => {
     const csv = csvDoSemRegistro([aluno({ id: '1', nome: 'Ana; Souza', dias: 9, telefone: '(45) 99999-8888', avisoEnviadoEm: '2026-12-01T13:00:00Z' })]);
-    expect(csv.split('\n')[0]).toBe('aluno;dias_sem_registro;ultimo_treino;sessao;plano_desde;pasta;responsavel;aviso_enviado_em');
-    expect(csv.split('\n')[1]).toBe('"Ana; Souza";9;;;;;;2026-12-01');
+    expect(csv.split('\n')[0]).toBe('aluno;dias_sem_registro;ultimo_treino;sessao;plano_desde;pasta;responsavel;aviso_enviado_em;motivo');
+    expect(csv.split('\n')[1]).toBe('"Ana; Souza";9;;;;;;2026-12-01;Parou');
     expect(csv).not.toContain('99999');
   });
 });
@@ -103,5 +103,39 @@ describe('rotuloDoLembrete', () => {
   it('sem telefone, o motivo vai no nome do botão', () => {
     expect(rotuloDoLembrete('Ana', true)).toBe('Lembrar Ana no WhatsApp');
     expect(rotuloDoLembrete('Ana', false)).toBe('Lembrar Ana no WhatsApp (sem telefone no cadastro)');
+  });
+});
+
+describe('semRegistro por motivo', () => {
+  const itens = [
+    aluno({ id: '1', nome: 'Ana', dias: 30, motivo: 'NUNCA_ENTROU', planoDesde: '2026-11-14' }),
+    aluno({ id: '2', nome: 'Bia', dias: 20, motivo: 'NAO_REGISTROU', planoDesde: '2026-11-24' }),
+    aluno({ id: '3', nome: 'Caio', dias: 10, ultimoRegistro: '2026-12-04' }),
+    aluno({ id: '4', nome: 'Duda', dias: 9, motivo: 'NUNCA_ENTROU', ultimoRegistro: '2026-12-05' }),
+  ];
+
+  it('cada linha diz o motivo', () => {
+    expect(linhasDoSemRegistro(itens, { hoje: '2026-12-14', faixas: faixasDoSemRegistro(3) }).map((l) => l.ultimo)).toEqual([
+      'Nunca entrou no app · plano desde 14/11',
+      'Entrou, nunca registrou · plano desde 24/11',
+      'Último treino: 04/12',
+      'Nunca entrou no app · último treino 05/12',
+    ]);
+  });
+
+  it('filtra e conta por motivo', () => {
+    expect(doMotivo(itens, 'NUNCA_ENTROU').map((a) => a.id)).toEqual(['1', '4']);
+    expect(doMotivo(itens, '')).toHaveLength(4);
+    expect(contagemPorMotivo(itens).map((o) => [o.valor, o.rotulo])).toEqual([
+      ['', 'Todos · 4'], ['NUNCA_ENTROU', 'Nunca entrou · 2'], ['NAO_REGISTROU', 'Entrou e não registrou · 1'], ['PAROU', 'Parou · 1'],
+    ]);
+  });
+
+  it('cada motivo tem o próprio texto de WhatsApp; o de quem parou é o do Aviso para quem sumiu', () => {
+    const textos = (['NUNCA_ENTROU', 'NAO_REGISTROU', 'PAROU'] as const).map((m) => mensagemDoLembrete(m, 'Aviso da consultoria'));
+    expect(new Set(textos).size).toBe(3);
+    expect(textos[2]).toBe('Aviso da consultoria');
+    const link = linkDoLembrete({ nome: 'Ana Souza', telefone: '(45) 99999-8888', motivo: 'NUNCA_ENTROU' }, 'Aviso da consultoria');
+    expect(decodeURIComponent(link!)).toContain('Oi, Ana! Seu treino já está no app, mas você ainda não entrou.');
   });
 });

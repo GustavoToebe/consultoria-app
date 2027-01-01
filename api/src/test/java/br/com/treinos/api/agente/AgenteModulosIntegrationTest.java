@@ -233,7 +233,7 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
         String daCarteira = feliz(responsavel, "ver_desafios").conversa();
         assertThat(oculta(responsavel, daCarteira)).isFalse();
         jdbc.update("update aluno set responsavel_id = ?::uuid where id = ?", usuarioId(admin), ana.id());
-        assertThat(oculta(responsavel, daCarteira)).isTrue();
+        api.get("/agente/conversas/" + daCarteira, responsavel, 404);
 
         String doAdmin = feliz(admin, "ver_desafios").conversa();
         api.patch("/alunos/" + ana.id() + "/situacao", admin, Map.of("ativo", false), 200);

@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 
 import { listarAlunos, listarPastas, listarPlanos } from '../api/rotas';
 import type { TipoPlano } from '../api/tipos';
 import { dadosEmDia } from '../dominio/dadosEmDia';
 import { destinosParaAplicar, SEM_PASTA_PARA_APLICAR, unicaPastaAberta } from '../dominio/modelos';
 import { useSessao } from '../sessao/SessaoProvider';
+import { LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Escolha } from '../ui/Escolha';
 import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
@@ -97,6 +99,8 @@ export function useEscolhaDeAlunoEPasta({ alunoInicial, excluirAlunoId, soAluno 
 /** Aluno (a não ser que venha fixo) e, depois dele, o destino da cópia. */
 export function EscolhaDeAlunoEPasta({ escolha }: { escolha: ReturnType<typeof useEscolhaDeAlunoEPasta> }) {
   const { alunos, pastas, destinos } = escolha;
+  // No celular o nome da pasta não cabe no botão: o aviso logo acima já o diz.
+  const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   return (
     <>
       {!escolha.alunoInicial ? (
@@ -129,7 +133,8 @@ export function EscolhaDeAlunoEPasta({ escolha }: { escolha: ReturnType<typeof u
           {escolha.alunoId && !escolha.carregandoPastas && !destinos.semDestino ? <Escolha rotulo="Onde a cópia entra" valor={escolha.destinoEscolhido ? escolha.destino : null} opcoes={destinos.opcoes} aoMudar={escolha.escolherPasta} /> : null}
           {destinos.sugerida && escolha.destinoEscolhido && !escolha.destino ? (
             <Alerta tom="atencao" texto={`Este aluno já tem a pasta ${destinos.sugerida.titulo}. A pasta nova fica separada.`}>
-              <Botao rotulo={`Usar a pasta ${destinos.sugerida.titulo}`} tipo="secundario" aoTocar={() => escolha.escolherPasta(destinos.sugerida!.id)} />
+              <Botao rotulo={celular ? 'Usar esta pasta' : `Usar a pasta ${destinos.sugerida.titulo}`}
+                rotuloAcessivel={celular ? `Usar esta pasta: ${destinos.sugerida.titulo}` : undefined} tipo="secundario" aoTocar={() => escolha.escolherPasta(destinos.sugerida!.id)} />
             </Alerta>
           ) : null}
           {escolha.alunoId && !escolha.carregandoPastas && destinos.semDestino ? <Texto>{SEM_PASTA_PARA_APLICAR}</Texto> : null}

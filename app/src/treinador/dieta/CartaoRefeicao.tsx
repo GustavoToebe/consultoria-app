@@ -54,7 +54,7 @@ import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
 import { LinhaDeContagens, type Contagem } from '../plano/SeloContagem';
 import { rotuloSalvarComo } from '../planejamento/modelos';
 import { AbasDeOpcao, type ReordenarOpcoes } from './AbasDeOpcao';
-import { AlimentosDaOpcao } from './AlimentosDaOpcao';
+import { AlimentosDaOpcao, type ParaOutraRefeicao } from './AlimentosDaOpcao';
 import { colunasDaComparacao, larguraDaTabela, largurasDasColunas } from './colunasDoAlimento';
 import { ComparacaoDasOpcoes } from './ComparacaoDasOpcoes';
 import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
@@ -149,6 +149,8 @@ interface Props {
   aoTrocarAlimento?: (uid: string) => void;
   /** Alça de arrastar (`ui/ArrasteDaLista`) no começo do cabeçalho, no cartão empilhado. */
   alca?: ReactNode;
+  /** Para onde um alimento desta refeição pode ir (arraste e ⋯). */
+  paraOutraRefeicao?: ParaOutraRefeicao;
   /** Na coluna do editor (duas colunas): o cartão estica até a base da linha, como o "Total do dia" ao lado. */
   preencher?: boolean;
 }
@@ -347,6 +349,7 @@ export function CartaoRefeicao(p: Props) {
       aoMudarItens={(fn) => mudarItens(indiceAberto, fn)}
       aoEscolherAlimento={() => p.aoEscolherAlimento(indiceAberto)}
       aoTrocarAlimento={p.aoTrocarAlimento}
+      paraOutraRefeicao={p.paraOutraRefeicao}
       aoRemoverItem={p.aoRemoverItem ? (ii, nome) => p.aoRemoverItem!(indiceAberto, ii, nome) : undefined}
     />
   ) : null;

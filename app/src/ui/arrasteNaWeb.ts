@@ -119,6 +119,8 @@ export interface CamadaDoArraste {
   mover: (dx: number, dy: number) => void;
   /** Linha guia de 2 px (coordenadas da janela) ou nenhuma. */
   guia: (caixa: CaixaDoItem | null) => void;
+  /** O tracejado passa a marcar este nó (um destino fora da lista); nulo volta ao lugar do item. */
+  sobre: (no: unknown) => void;
   /** `voar`: a cópia encaixa no lugar onde o item está agora (o novo, ou o de antes se nada mudou) e some; `sumir`: some já. */
   terminar: (fim: 'voar' | 'sumir', reduzido: boolean) => void;
 }
@@ -146,13 +148,18 @@ export function abrirCamada(no: unknown, cores: CoresDaCamada, { lista = false, 
   const espaco = caixaFixa({ border: lista ? `2px dashed ${cores.acao}` : `1px dashed ${cores.bordaCampo}`, borderRadius: `${RAIO_DA_COPIA}px` });
   espaco.setAttribute('data-espaco-do-arraste', '');
   posicionar(espaco, inicio);
-  const acompanhar = () => { const agora = caixaNaWeb(no); if (agora) posicionar(espaco, agora); };
+  let marcado: unknown = null;
+  const acompanhar = () => { const agora = caixaNaWeb(marcado ?? no); if (agora) posicionar(espaco, agora); };
+  const sobre = (alvo: unknown) => {
+    marcado = alvo;
+    acompanhar();
+  };
   const linha = caixaFixa({ backgroundColor: cores.acao, borderRadius: '1px', display: 'none' });
   const guia = (c: CaixaDoItem | null) => {
     linha.style.display = c ? 'block' : 'none';
     if (c) posicionar(linha, c);
   };
-  if (teclado) return { mover: acompanhar, guia, terminar: () => { espaco.remove(); linha.remove(); } };
+  if (teclado) return { mover: acompanhar, guia, sobre, terminar: () => { espaco.remove(); linha.remove(); } };
   const copia = no.cloneNode(true);
   if (!naWeb(copia)) { espaco.remove(); linha.remove(); return null; }
   // O clone leva o atributo `value` dos campos, não o que foi digitado: copia o valor de agora.
@@ -202,6 +209,7 @@ export function abrirCamada(no: unknown, cores: CoresDaCamada, { lista = false, 
       acompanhar();
     },
     guia: (c) => { if (aberta) guia(c); },
+    sobre: (alvo) => { if (aberta) sobre(alvo); },
     terminar: (fim, reduzido) => {
       fechar();
       if (fim === 'sumir' || reduzido) return devolver();
@@ -220,12 +228,13 @@ export function abrirCamada(no: unknown, cores: CoresDaCamada, { lista = false, 
 
 const rola = (valor: string) => valor === 'auto' || valor === 'scroll';
 
-/** O ancestral mais próximo que rola na vertical (o inspetor do editor tem rolagem própria), ou a página. */
-function rolavelDe(no: HTMLElement): HTMLElement {
-  for (let p = no.parentElement; p; p = p.parentElement) {
-    if (rola(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p;
+/** Os ancestrais que rolam na vertical, do mais próximo (o inspetor do editor tem rolagem própria) à página. */
+function rolaveisDe(no: HTMLElement): HTMLElement[] {
+  const todos: HTMLElement[] = [];
+  for (let p = no.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+    if (rola(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) todos.push(p);
   }
-  return document.documentElement;
+  return [...todos, document.documentElement];
 }
 
 /** A faixa que rola de lado (as abas e os chips no celular), se houver. */
@@ -240,34 +249,57 @@ function faixaRolavelDe(no: HTMLElement): HTMLElement | null {
  * Rolagem automática perto da borda de cima ou de baixo da área que rola, enquanto o ponteiro estiver lá (um laço por
  * quadro: com o mouse parado não há evento de movimento); com `deLado` (as listas), também nas pontas da faixa horizontal.
  * `aoRolar` roda a cada rolagem, também a da roda do mouse no meio do arraste, para o destino ser recalculado com as medidas novas. Nulo fora da web.
+ *
+ * `fora` (destinos fora da lista): quando a área de dentro já chegou ao fim, rola a de fora (a página), para alcançar a
+ * aba da sessão ou a refeição que ficou acima; sobre um destino (`sobre`) ela para. A área e a fileira dos destinos (a
+ * coluna das refeições, as abas no celular) também andam, com o ponteiro nelas.
  */
-export function rolagemAutomatica(no: unknown, aoRolar: () => void, deLado = false): { ponteiro: (x: number, y: number) => void; parar: () => void } | null {
+export function rolagemAutomatica(no: unknown, aoRolar: () => void, deLado = false, fora?: { no: unknown; sobre: () => boolean }): { ponteiro: (x: number, y: number) => void; parar: () => void } | null {
   if (!naWeb(no)) return null;
-  const alvo = rolavelDe(no);
+  const proprios = fora ? rolaveisDe(no) : rolaveisDe(no).slice(0, 1);
+  const dosDestinos = fora && naWeb(fora.no) ? rolaveisDe(fora.no).filter((a) => !proprios.includes(a)) : [];
+  const alvos = [...dosDestinos, ...proprios];
   const faixa = deLado ? faixaRolavelDe(no) : null;
-  const pagina = alvo === document.documentElement;
-  const area = () => {
-    if (pagina) return { topo: 0, base: window.innerHeight };
+  const faixaDeFora = fora && naWeb(fora.no) ? faixaRolavelDe(fora.no) : null;
+  const pagina = (alvo: HTMLElement) => alvo === document.documentElement;
+  const area = (alvo: HTMLElement) => {
+    if (pagina(alvo)) return { topo: 0, base: window.innerHeight };
     const r = alvo.getBoundingClientRect();
     return { topo: Math.max(0, r.top), base: Math.min(window.innerHeight, r.bottom) };
   };
+  const cabe = (alvo: HTMLElement, v: number) => (v < 0 ? alvo.scrollTop > 0 : alvo.scrollTop + alvo.clientHeight < alvo.scrollHeight - 1);
   let ponto: { x: number; y: number } | null = null;
   let quadro = 0;
   const passo = () => {
     quadro = 0;
     if (ponto === null) return;
-    const v = passoDaRolagem(ponto.y, area());
-    const r = faixa?.getBoundingClientRect();
-    const h = r ? passoDaRolagem(ponto.x, { topo: r.left, base: r.right }) : 0;
-    if (!v && !h) return;
-    if (faixa) faixa.scrollLeft += h;
-    if (pagina) window.scrollBy(0, v);
-    else alvo.scrollTop += v;
+    const { x, y } = ponto;
+    let v = 0;
+    const parado = fora?.sobre() ?? false;
+    const alvo = alvos.find((a) => {
+      const dele = dosDestinos.includes(a);
+      const r = dele ? a.getBoundingClientRect() : null;
+      if (r ? x < r.left || x > r.right : parado) return false;
+      v = passoDaRolagem(y, area(a));
+      // Uma área só: como sempre, mesmo no fim dela.
+      return v !== 0 && (!fora || cabe(a, v));
+    });
+    const deLadoEm = (f: HTMLElement | null, soDentro: boolean) => {
+      const r = f?.getBoundingClientRect();
+      if (!f || !r || (soDentro && (y < r.top || y > r.bottom))) return false;
+      const h = passoDaRolagem(x, { topo: r.left, base: r.right });
+      f.scrollLeft += h;
+      return h !== 0;
+    };
+    const andouDeLado = [deLadoEm(faixa, false), deLadoEm(faixaDeFora, true)].some(Boolean);
+    if (!alvo && !andouDeLado) return;
+    if (alvo && pagina(alvo)) window.scrollBy(0, v);
+    else if (alvo) alvo.scrollTop += v;
     quadro = requestAnimationFrame(passo);
   };
   document.addEventListener('scroll', aoRolar, true);
   // Os itens trocam de lugar embaixo do ponteiro: a ancoragem do navegador seguia um deles e a página pulava uma altura inteira.
-  alvo.style.setProperty('overflow-anchor', 'none');
+  alvos.forEach((a) => a.style.setProperty('overflow-anchor', 'none'));
   return {
     ponteiro: (x, y) => {
       ponto = { x, y };
@@ -279,7 +311,7 @@ export function rolagemAutomatica(no: unknown, aoRolar: () => void, deLado = fal
       quadro = 0;
       document.removeEventListener('scroll', aoRolar, true);
       // Dois quadros, como a cópia: soltar ainda redesenha a lista na ordem nova.
-      requestAnimationFrame(() => requestAnimationFrame(() => alvo.style.removeProperty('overflow-anchor')));
+      requestAnimationFrame(() => requestAnimationFrame(() => alvos.forEach((a) => a.style.removeProperty('overflow-anchor'))));
     },
   };
 }

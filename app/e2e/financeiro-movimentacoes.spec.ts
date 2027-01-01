@@ -593,6 +593,18 @@ for (const largura of [390, 1280]) {
     });
   }
 
+  test(`Resultado em ${largura}px: "Comparar com" troca o mês da comparação`, async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrir(page, RESULTADO, { largura, estado: COM_RESULTADO() });
+    await expect(page.getByText(/A comparação é com setembro inteiro\.$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Comparação: Comparar com setembro. Escolher.' }).click();
+    await page.getByRole('option', { name: 'Comparar com agosto' }).click();
+    await expect(page.getByText(/A comparação é com agosto inteiro\.$/)).toBeVisible();
+    expect(pedidos.filter((p) => p.caminho === '/financeiro/resultado').at(-1)?.busca.get('comparar')).toBe('2026-08');
+    await semRolagemLateral(page);
+    await foto(page, `resultado-comparar-${largura}`);
+    expect(errosDaPagina).toEqual([]);
+  });
+
   test(`Resultado em ${largura}px: a falha oferece tentar de novo; mês sem dado é "—", nunca zero; mês sem movimento diz isso`, async ({ page }) => {
     let falhar = true;
     const estado = estadoFinanceiro(COM_RESULTADO());

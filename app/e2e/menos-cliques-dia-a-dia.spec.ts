@@ -487,7 +487,7 @@ async function perfil(page: Page, permissoes: string[], favoritos: string[] = []
   await janela(page, 390, TREINADOR.id, tema);
   await page.addInitScript(([id, f]) => localStorage.setItem(`treinos:${id}:favoritos`, f), [TREINADOR.id, JSON.stringify(favoritos)] as const);
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes, pagamentosHabilitados: true })), ...PAINEL_BASE, 'GET /satisfacao/{id}': erroApi(404, 'Sem dado.', 'NAO_ENCONTRADO'),
+    ...(await sessao(page, TREINADOR, { permissoes, pagamentosHabilitados: true, contratosHabilitados: true })), ...PAINEL_BASE, 'GET /satisfacao/{id}': erroApi(404, 'Sem dado.', 'NAO_ENCONTRADO'),
   });
   await page.goto('/treinador/perfil');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

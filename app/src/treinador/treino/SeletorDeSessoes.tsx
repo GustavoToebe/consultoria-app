@@ -5,7 +5,7 @@ import type { Sessao } from '../../api/tipos';
 import { partesDaSessao } from '../../dominio/abasDasSessoes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
-import { useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { DestinoDeArraste, type DestinosDeArraste, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { ChipArrastavel } from '../../ui/ChipArrastavel';
 import { FaixaDeChips } from '../../ui/FaixaDeChips';
 import { sobre } from '../../ui/sobre';
@@ -25,6 +25,8 @@ interface Props {
    * alça nem arraste. Devolve o Desfazer do aviso.
    */
   aoMover?: (de: number, para: number) => () => void;
+  /** As outras abas recebem um exercício arrastado da lista (o "Mover para outra sessão"). */
+  destinosDeArraste?: DestinosDeArraste;
 }
 
 /**
@@ -34,7 +36,7 @@ interface Props {
  * erro e "+ Sessão" tracejado no fim. Os totais do plano ficam no cabeçalho "Sessões" (`ContadoresDoTreino`) e os da
  * sessão aberta, no cabeçalho dela (`CartaoSessao`).
  */
-export function SeletorDeSessoes({ sessoes, selecionada, comProblema, aoSelecionar, aoAdicionar, aoMover }: Props) {
+export function SeletorDeSessoes({ sessoes, selecionada, comProblema, aoSelecionar, aoAdicionar, aoMover, destinosDeArraste }: Props) {
   const { cores } = useTema();
   // Os chips quebram linha no PC (`linhas`); no celular são uma fileira só, que a mesma regra atende.
   const arraste = useArrasteDaLista({ total: aoMover ? sessoes.length : 0, eixo: 'linhas', folga: espaco(0.5), aoSoltar: (de, para) => aoMover?.(de, para) });
@@ -52,7 +54,11 @@ export function SeletorDeSessoes({ sessoes, selecionada, comProblema, aoSelecion
               // Soltar depois de arrastar não vale também como clique.
               aoTocar={() => { if (!arraste.arrastouHaPouco()) aoSelecionar(s.uid); }} />
           );
-          return <ChipArrastavel key={s.uid} arraste={arraste} indice={i} aberta={s.uid === selecionada}>{chip}</ChipArrastavel>;
+          return (
+            <ChipArrastavel key={s.uid} arraste={arraste} indice={i} aberta={s.uid === selecionada}>
+              {destinosDeArraste ? <DestinoDeArraste destinos={destinosDeArraste} chave={s.uid}>{chip}</DestinoDeArraste> : chip}
+            </ChipArrastavel>
+          );
         })}
         {aoAdicionar ? <Pressable
           accessibilityRole="button"

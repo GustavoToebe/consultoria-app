@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
@@ -10,13 +10,16 @@ import { paraSetParams } from '../../dominio/filtrosComuns';
 import { CHAVES_DO_EXTRATO, comOPeriodoDoExtrato, extratoDaCategoria, extratoParaEndereco, lerExtratoDoEndereco, mesDoResultado } from '../../dominio/filtrosDoFinanceiro';
 import { periodoDoMes } from '../../dominio/financeiro';
 import { centavosParaTela } from '../../dominio/formatos';
+import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
 import {
-  comparacao, comparadoCom, linhasDoResultado, mesDoResultadoPorExtenso, nomeDoMesDoResultado, textoDaComparacao, type LinhaDoResultado,
+  comparacao, comparadoCom, linhasDoResultado, mesDoResultadoPorExtenso, nomeDoMesComparado, nomeDoMesDoResultado, opcoesDeComparacao, textoDaComparacao, type LinhaDoResultado,
 } from '../../dominio/movimentacoes';
+import { mesVizinho } from '../../dominio/seletorDeMes';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { propsDeLink } from '../../ui/propsDeLink';
@@ -27,15 +30,18 @@ import { useCarregar } from '../../ui/useCarregar';
 import { ResumoDeValores, semMoeda } from './ResumoDeValores';
 
 /**
- * Resultado do mês de Movimentações: quanto entrou, quanto saiu, o que sobrou e o que ficou na consultoria, por categoria e ao lado do
- * mês anterior. Tudo somado pela API, pela data em que o dinheiro entrou ou saiu. O mês é o do Extrato (as mesmas chaves do endereço),
+ * Resultado do mês de Movimentações: quanto entrou, quanto saiu, o que sobrou e o que ficou na consultoria, por categoria e ao lado de
+ * um mês anterior (sem escolha, o imediato). Tudo somado pela API, pela data em que o dinheiro entrou ou saiu. O mês é o do Extrato (as mesmas chaves do endereço),
  * então trocar de parte não o perde; tocar numa categoria abre o Extrato dela naquele mês. Sem dado é "—", nunca zero.
  */
 export function ResultadoPorCategoria({ mudancas }: { /** Sobe quando algo muda fora daqui: busca de novo. */ mudancas: number }) {
   const hoje = useHojeEmBrasilia();
   const filtros = lerExtratoDoEndereco(useLocalSearchParams<Partial<Record<(typeof CHAVES_DO_EXTRATO)[number], string>>>(), hoje);
   const mes = mesDoResultado(filtros, hoje);
-  const leitura = useCarregar(`resultado|${mes}|${mudancas}`, () => resultadoDoFinanceiro(mes));
+  // Quantos meses antes é a comparação: trocar o mês mantém a distância ("o mesmo mês do ano passado").
+  const [atras, setAtras] = useState(1);
+  const comparado = mesVizinho(mes, -atras);
+  const leitura = useCarregar(`resultado|${mes}|${atras}|${mudancas}`, () => resultadoDoFinanceiro(mes, atras > 1 ? comparado : undefined));
   const { recarregar } = leitura;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
@@ -50,6 +56,9 @@ export function ResultadoPorCategoria({ mudancas }: { /** Sobe quando algo muda 
       <View style={estilos.topo}>
         <SeletorDeMes rotulo="Mês do resultado" escolha={{ mes }} hoje={hoje} ateOMes={hoje.slice(0, 7)} cheio={celular}
           aoEscolher={(e) => router.setParams(paraSetParams(CHAVES_DO_EXTRATO, extratoParaEndereco(comOPeriodoDoExtrato(filtros, e))))} />
+        <View style={celular ? estilos.compararCheio : estilos.comparar}>
+          <EscolhaSuspensa<number> rotulo="Comparação" titulo="Comparar com" semBusca rotuloFora valor={atras} opcoes={opcoesDeComparacao(mes)} aoMudar={setAtras} />
+        </View>
       </View>
       {leitura.erro ? <MensagemErro texto={textoDoErro(leitura.erro)} erro={leitura.erro} tentarDeNovo={recarregar} /> : null}
       {!dados && leitura.carregando ? <Esqueleto /> : null}
@@ -60,7 +69,7 @@ export function ResultadoPorCategoria({ mudancas }: { /** Sobe quando algo muda 
               <Quadro dados={dados} linhas={linhas} />
             </Cartao>
           ) : dados.totais ? (
-            <Vazio titulo="Nada entrou nem saiu" texto={`Sem movimentação em ${mesDoResultadoPorExtenso(dados.mes)} nem no mês anterior.`} />
+            <Vazio titulo="Nada entrou nem saiu" texto={`Sem movimentação em ${mesDoResultadoPorExtenso(dados.mes)} nem em ${nomeDoMesComparado(dados.mes, dados.periodoAnterior.de)}.`} />
           ) : (
             <Vazio titulo="Sem dado deste mês" texto={`A consultoria ainda não usava o app em ${mesDoResultadoPorExtenso(dados.mes)}, e nada foi registrado com essa data.`} />
           )}
@@ -70,8 +79,8 @@ export function ResultadoPorCategoria({ mudancas }: { /** Sobe quando algo muda 
   );
 }
 
-function Totais({ dados: { totais, totaisAnteriores, periodoAnterior } }: { dados: ResultadoDoFinanceiro }) {
-  const anterior = nomeDoMesDoResultado(periodoAnterior.de);
+function Totais({ dados: { mes, totais, totaisAnteriores, periodoAnterior } }: { dados: ResultadoDoFinanceiro }) {
+  const anterior = nomeDoMesComparado(mes, periodoAnterior.de);
   const parte = (rotulo: string, campo: 'receitasCentavos' | 'despesasCentavos' | 'resultadoCentavos', tom?: 'sucesso' | 'perigo') =>
     ({ rotulo, valorCentavos: totais?.[campo] ?? null, tom, detalhe: totais && totaisAnteriores ? comparadoCom(comparacao(totais[campo], totaisAnteriores[campo]), anterior) : undefined });
   return <ResumoDeValores partes={[parte('Receitas', 'receitasCentavos', 'sucesso'), parte('Despesas', 'despesasCentavos', 'perigo'), parte('Sobrou', 'resultadoCentavos')]} />;
@@ -81,14 +90,16 @@ function Totais({ dados: { totais, totaisAnteriores, periodoAnterior } }: { dado
 function Quadro({ dados, linhas }: { dados: ResultadoDoFinanceiro; linhas: readonly LinhaDoResultado[] }) {
   const { cores } = useTema();
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
-  const [mes, anterior] = [nomeDoMesDoResultado(dados.mes), nomeDoMesDoResultado(dados.periodoAnterior.de)];
+  const [mes, anterior] = [nomeDoMesDoResultado(dados.mes), nomeDoMesComparado(dados.mes, dados.periodoAnterior.de)];
+  // No alto da coluna não cabe "dezembro de 2025": o ano vira "12/2025".
+  const noAlto = anterior === nomeDoMesDoResultado(dados.periodoAnterior.de) ? anterior : rotuloDoMesNumerico(dados.periodoAnterior.de.slice(0, 7));
   const tom = (l: LinhaDoResultado) => (l.tipo === 'retirada' ? cores.atencao : l.grupo === 'RECEITA' ? cores.sucesso : l.grupo === 'DESPESA' ? cores.perigo : cores.texto);
   const comSeta = celular && linhas.some((l) => l.categoriaId);
   return (
     <View role="list" aria-label={`Resultado de ${mesDoResultadoPorExtenso(dados.mes)}`}>
       <View style={[estilos.colunas, celular && estilos.vaoNoCelular]} aria-hidden>
         <Texto variante="pequeno" numberOfLines={1} style={[estilos.valor, celular && estilos.valorNoCelular]}>{mes}</Texto>
-        <Texto variante="pequeno" numberOfLines={1} style={[estilos.anterior, celular && estilos.anteriorNoCelular]}>{anterior}</Texto>
+        <Texto variante="pequeno" numberOfLines={1} style={[estilos.anterior, celular && estilos.anteriorNoCelular]}>{noAlto}</Texto>
         {comSeta ? <View style={estilos.seta} /> : null}
       </View>
       {linhas.map((l, i) => {
@@ -142,6 +153,8 @@ function Quadro({ dados, linhas }: { dados: ResultadoDoFinanceiro; linhas: reado
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
+  comparar: { width: 280 },
+  compararCheio: { width: '100%' },
   esmaecido: { opacity: 0.6 },
   colunas: { flexDirection: 'row', justifyContent: 'flex-end', gap: espaco(1.5), paddingBottom: espaco(0.5) },
   linha: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingVertical: espaco(0.5) },

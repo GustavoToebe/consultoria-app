@@ -8,7 +8,7 @@ import type { Alimento, CatalogoAlimento, ConteudoDieta, Receita, Refeicao, Resu
 import { uidsComProblema } from '../../dominio/caminhos';
 import type { AbaDosComplementos } from '../../dominio/complementosDaDieta';
 import { LARGURA_TOTAL_NA_ULTRALARGA, larguraDoTotalNaColuna } from '../../dominio/colunasDaDieta';
-import { comNomesPadrao, itensSemValorNoTotal, nomeDaOpcao, novaRefeicao, normalizarDieta, reletrarOpcoes } from '../../dominio/dieta';
+import { comNomesPadrao, itensSemValorNoTotal, moverAlimentoParaRefeicao, opcaoNaFrase, nomeDaOpcao, novaRefeicao, normalizarDieta, reletrarOpcoes } from '../../dominio/dieta';
 import { abaDoProblema, complementosNoIndice, type EscolhaDaDieta, escolhaValida } from '../../dominio/indiceDaDieta';
 import { mover, remover, substituir } from '../../dominio/editorTreino';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
@@ -23,7 +23,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { useTema } from '../../tema/TemaProvider';
-import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/ArrasteDaLista';
+import { AlcaDeArraste, DestinoDeArraste, ItemArrastavel, ListaArrastavel, useDestinosDeArraste } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -59,7 +59,7 @@ import { trilhaDoPlano } from '../plano/trilha';
 import { usePlanoEditor } from '../plano/usePlanoEditor';
 import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
-import { CartaoRefeicao, contagensDasRefeicoes, idDaRefeicao, tituloDaRefeicao } from './CartaoRefeicao';
+import { CartaoRefeicao, contagensDasRefeicoes, idDaRefeicao, tituloDaRefeicao, contagemDaRefeicao } from './CartaoRefeicao';
 import { ComplementoNoEditor, ComplementosDaDieta } from './ComplementosDaDieta';
 import { ComplementosEmLeitura } from './ComplementosEmLeitura';
 import { ConfiguracaoDoPlanoDaDieta } from './ConfiguracaoDoPlanoDaDieta';
@@ -183,6 +183,9 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   const [folha, setFolha] = useState<FolhaDaDieta | null>(null);
   // `refeicaoDaOpcao`/`indiceDaRefeicao`: onde o aviso aparece empilhado (no lugar do que saiu, para o Desfazer ficar à vista).
   const [desfazer, setDesfazer] = useState<(Desfazer<ConteudoDieta> & OndeDesfazer) | null>(null);
+  // As refeições na tela, onde um alimento arrastado também cai, e o que acabou de chegar a uma delas.
+  const refeicoesDeDestino = useDestinosDeArraste();
+  const [alimentoQueChegou, setAlimentoQueChegou] = useState<string | null>(null);
   // Porção da embalagem dos produtos escolhidos nesta abertura, só para referência ao escrever a dose (não é gravada).
   const [porcoes, setPorcoes] = useState<Record<string, string>>({});
   // Largura medida da linha das colunas (lista | refeição | total): decide a 3ª coluna (`larguraDoTotalNaColuna`).
@@ -253,6 +256,32 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
     editor.alterarConteudo((a) => comNomesPadrao(mudanca(a)), { rotulo });
     avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editor.alterarConteudo(volta) });
   };
+
+  // Alimento para outra refeição (arrastado ou pelo ⋯), dentro da seção aberta. O Desfazer do aviso volta só esta mudança;
+  // o da barra sai, porque o conteúdo que ela guarda é de antes.
+  const moverAlimento = (itemUid: string, paraUid: string) => {
+    const i = refs.findIndex((r) => r.uid === paraUid);
+    const item = refs.flatMap((r) => r.opcoes.flatMap((o) => o.itens)).find((x) => x.uid === itemUid);
+    if (i < 0 || !item) return;
+    const opcao = refs[i].opcoes.length > 1 ? ` (${opcaoNaFrase(refs[i].opcoes[0].rotulo)})` : '';
+    const rotulo = `“${item.nome || 'Alimento'}” movido para ${tituloDaRefeicao(refs[i], i)}${opcao}.`;
+    setDesfazer(null);
+    setAlimentoQueChegou(itemUid);
+    editor.alterarConteudo((a) => comNomesPadrao(naSecao(a, (lista) => moverAlimentoParaRefeicao(lista, itemUid, paraUid))), { rotulo });
+    avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editor.desfazer(rotulo) });
+  };
+  const titulosDasRefeicoes = refs.map(tituloDaRefeicao);
+  const paraOutraRefeicao = (uid: string) => ({
+    nos: refeicoesDeDestino.nos,
+    chegou: alimentoQueChegou,
+    aoMover: moverAlimento,
+    destinos: refs.flatMap((r, i) => (r.uid === uid ? [] : [{
+      chave: r.uid,
+      // Duas com o mesmo nome se distinguem pela posição.
+      nome: titulosDasRefeicoes.indexOf(titulosDasRefeicoes[i]) === titulosDasRefeicoes.lastIndexOf(titulosDasRefeicoes[i]) ? titulosDasRefeicoes[i] : `${titulosDasRefeicoes[i]} (refeição ${i + 1})`,
+      detalhe: r.opcoes.length > 1 ? `Entra na ${opcaoNaFrase(r.opcoes[0].rotulo)}.` : contagemDaRefeicao(r),
+    }])),
+  });
 
   const titulo = modelo ? tituloDoModelo(unica ? 'REFEICAO' : 'PLANO_DIETA') : tituloDoPlanoDoAluno('dieta', nomeDoAluno);
   // No modelo o nome é o título (o tipo fica na trilha); sem nome, o título genérico e o campo aberto.
@@ -408,6 +437,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
             comProblema={comErro}
             irPara={linhaDaPendencia}
             alimentos={porId}
+            paraOutraRefeicao={paraOutraRefeicao(r.uid)}
             aviso={avisoNaRefeicao && desfazer?.refeicaoDaOpcao === r.uid ? barra : undefined}
             avisoDoAlimento={desfazer?.doAlimento}
             aoAbrir={noInspetor || unica ? undefined : () => { setLinhaDaPendencia(null); refeicoesAbertas.alternar(r.uid); }}
@@ -479,7 +509,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
                 esquerdo={
                   <View style={estilos.listaDesktop}>
                     {refs.length === 0 ? vazio : (
-                      <ListaDeRefeicoes leitura={!!leitura} refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
+                      <ListaDeRefeicoes destinos={leitura ? undefined : refeicoesDeDestino} leitura={!!leitura} refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
                         aoSoltar={soltarRefeicao} />
                     )}
                     {adicionar}
@@ -508,7 +538,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
                 aoEscolher: () => { escolherRefeicao(r.uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); },
               }))}>
                 {refs.length === 0 ? vazio : (
-                  <ListaDeRefeicoes leitura={!!leitura} refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
+                  <ListaDeRefeicoes destinos={leitura ? undefined : refeicoesDeDestino} leitura={!!leitura} refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
                     aoSoltar={soltarRefeicao} />
                 )}
                 {adicionar}
@@ -529,7 +559,11 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
             <ListaArrastavel total={leitura ? 0 : refs.length} aoSoltar={soltarRefeicao}>{(arraste) => <>
               {refs.flatMap((r, ri) => {
                 if (leitura) return [cartao(r, ri, false)];
-                const item = <ItemArrastavel key={r.uid} arraste={arraste} indice={ri}>{cartao(r, ri, false, <AlcaDeArraste arraste={arraste} indice={ri} />)}</ItemArrastavel>;
+                const item = (
+                  <ItemArrastavel key={r.uid} arraste={arraste} indice={ri}>
+                    <DestinoDeArraste destinos={refeicoesDeDestino} chave={r.uid}>{cartao(r, ri, false, <AlcaDeArraste arraste={arraste} indice={ri} />)}</DestinoDeArraste>
+                  </ItemArrastavel>
+                );
                 return ri === avisoNoLugar ? [barra, item] : [item];
               })}
             </>}</ListaArrastavel>

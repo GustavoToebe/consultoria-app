@@ -1,6 +1,6 @@
 # Antes e depois: alinhar os corpos (Frente A)
 
-Situação: Em andamento (código, regras e Ajuda feitos; falta o lote e a CI) · Onde: branch fotos-alinhar-corpos · Atualizado: 28/12/2026
+Situação: Em andamento (AD-1 a AD-4 na `main`; AD-5 feito, falta o PR e a CI) · Onde: branch comparacao-de-fotos · Atualizado: 01/01/2027
 
 Fonte: pedido do Gustavo de 27/12 (Frente A, "Criar imagem") e código em `13e0a7778`. Os números de linha valem nessa base;
 reconferir depois do merge dos PRs em publicação.
@@ -41,7 +41,7 @@ fora do corpo. O ajuste passa a ser feito na própria foto, sem aba escondida.
 | D2 | Proporção do quadro (largura ÷ altura) | média aritmética das proporções das fotos da imagem, já giradas, presa em [2/3, 4/5] com 2 fotos e [1/2, 3/4] com 3 ou 4. A mesma nos três formatos, com e sem moldura | proposta deste plano |
 | D3 | Quem calcula a proporção | os dois lados, pela mesma regra e casos de paridade (o servidor lê as dimensões do arquivo). Assim as imagens do carrossel que não foram abertas saem iguais à prévia | proposta deste plano |
 | D4 | "Ver a foto inteira" | `fotoInteira` por imagem: o quadro toma a proporção daquela foto, presa em [0,45, 1,8] | proposta deste plano |
-| D5 | Sem moldura | fundo `#111111`, sem título, fotos de ponta a ponta na largura, logo em faixa própria embaixo | **recusada em 28/12:** o Gustavo pediu de volta as fotos coladas enchendo o quadro, com a logo sobre a emenda; no Stories, o que sobra em cima e embaixo leva a primeira foto desfocada (regra em `docs/regras/api-aluno-ficha-e-dados.md`, "Comparação de fotos") |
+| D5 | Sem moldura | fundo `#111111`, sem título, fotos de ponta a ponta na largura, logo em faixa própria embaixo | **recusada em 28/12:** o Gustavo pediu de volta as fotos coladas enchendo o quadro, com a logo sobre a emenda; no Stories, o que sobra em cima e embaixo leva a primeira foto desfocada. **Refeita em 31/12 (plano único, item 17):** as fotos seguem coladas, e a logo volta para uma faixa própria embaixo, fora da emenda, com o fundo desfocado em vez do `#111111` (regra em `docs/regras/api-aluno-ficha-e-dados.md`, "Comparação de fotos") |
 | D6 | Fotos numa fileira só | como hoje; sem grade 2×2 | **Gustavo confirma** |
 | D7 | Texto do 2º ponto | rótulo com "costas", "lado", "lateral" ou "perfil": "Toque no cós do short"; com "frente": "Toque no umbigo"; sem nenhum: "Toque no umbigo (de costas ou de lado, no cós do short)" | proposta deste plano |
 | D8 | Toque na foto | na comparação, só escolhe e mostra os controles; não centraliza mais no ponto | proposta deste plano |
@@ -168,6 +168,14 @@ também alterado por PR aberto.
     `node scripts/guias/gerar-ajuda-do-assistente.mjs`); `docs/regras/api-aluno-ficha-e-dados.md` [PR], item "Comparação de
     fotos"; `docs/design-e-front.md` (trecho da folha, ~linhas 755-780); `docs/planos/README.md` [PR] (situação e commits).
   - Testes: `jest paraOAssistente`.
+- [x] **AD-5. Voltar ao combinado (plano único de 31/12, item 17)** (`executor-front`) — feito em 01/01/2027, ainda sem commit; run: —
+  - "Alinhar corpos", o resultado e o motivo junto da prévia, fora da aba Ajustar; dica da primeira vez de volta
+    (`criar/AlinharJuntoDaPrevia.tsx`, `dicaDoEnquadramentoVista`).
+  - Logo em faixa própria sem moldura, e a primeira foto desfocada onde sobrava faixa lisa (`LayoutDaComparacao`,
+    `dominio/comparacaoDeFotos.ts`, `arte-casos.json`).
+  - Imagem baixada igual à prévia: `api/src/test/resources/paridade-comparacao/` (fotos desenhadas), conferida na API real
+    (`oArquivoEODaPrevia`) e na tela (e2e, em 390 e 1366). O teste achou e levou a corrigir, na
+    prévia, o fundo desfocado ampliado e o espaço entre as letras do título.
 
 Depois: suítes completas no lote de integração. Um revisor confere a mudança de contrato (sem migration, auth ou tenant
 novos, não pede trio).
@@ -187,8 +195,7 @@ novos, não pede trio).
   alinhar no "Comparar" do visualizador e nas fotos do relatório em PDF.
 
 ## O que ficou para trás
-- Não verificado: nativo (Android e iOS: toques, arrasto, pinça e lupa no aparelho); API real x prévia (o alinhamento na
-  imagem gerada não foi comparado com a tela; há só os casos de paridade do layout); 3 ou 4 fotos no "Alinhar corpos" na tela
+- Não verificado: nativo (Android e iOS: toques, arrasto, pinça e lupa no aparelho); 3 ou 4 fotos no "Alinhar corpos" na tela
   (a conta tem teste em `dominio/alinhamento.test.ts`).
 - Logo para fundo escuro na comparação (ver Riscos).
 - `main` adiantada em relação à branch: conflito em `app/src/dominio/preferencias.test.ts` e, com o AD-4, na linha "Comparação de
