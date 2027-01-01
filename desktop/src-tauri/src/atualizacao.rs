@@ -145,15 +145,16 @@ struct Preferencias {
     instalar_ao_sair: bool,
     versao_esperada: Option<String>,
     versao_que_falhou: Option<String>,
-    /// "Instalar ao sair" e "Iniciar com o sistema" já foram ligados uma vez neste computador: daí em diante vale a
-    /// escolha da pessoa.
+    /// "Instalar ao sair" e "Iniciar com o sistema" já foram decididos neste computador: daí em diante vale a escolha da
+    /// pessoa.
     padroes_aplicados: bool,
 }
 
 impl Preferencias {
-    /// Primeira abertura neste computador: o que ajuda nasce ligado. Devolve se há o que ligar no sistema.
-    fn aplicar_padroes(&mut self) -> bool {
-        if self.padroes_aplicados {
+    /// Primeira abertura neste computador: o que ajuda nasce ligado. Devolve se há o que ligar no sistema. Quem já usava o
+    /// aplicativo fica como está: o arquivo antigo não diz se "desligado" foi escolha, e escolha não se desfaz.
+    fn aplicar_padroes(&mut self, ja_usava: bool) -> bool {
+        if self.padroes_aplicados || ja_usava {
             return false;
         }
         self.padroes_aplicados = true;
@@ -992,12 +993,13 @@ pub fn iniciar(app: &AppHandle) -> Result<(), ErroDesktop> {
             )
         })?
         .join("atualizacao.json");
+    let ja_usava = arquivo.exists();
     let mut preferencias = ler_preferencias(&arquivo);
     // Em desenvolvimento e homologação não: ligaria o executável da pasta de compilação junto com o Windows. No Mac, fora de
     // Aplicativos, fica para quando o aplicativo estiver no lugar: o caminho registrado deixaria de existir.
     let mudou_padroes = app.state::<ConfigDesktop>().ambiente == AmbienteDesktop::Producao
         && !executando_fora_de_aplicativos()
-        && preferencias.aplicar_padroes();
+        && preferencias.aplicar_padroes(ja_usava);
     if mudou_padroes {
         // Política da empresa ou antivírus pode recusar: o interruptor aparece desligado e a pessoa tenta por ele.
         let _ = app.autolaunch().enable();
@@ -1356,17 +1358,23 @@ mod tests {
 
     #[test]
     fn padroes_ligam_uma_vez_e_depois_vale_a_escolha() {
-        // Arquivo de uma versão anterior, sem a marca: também liga uma vez.
+        let mut preferencias = Preferencias::default();
+        assert!(preferencias.aplicar_padroes(false));
+        assert!(preferencias.instalar_ao_sair);
+
+        preferencias.instalar_ao_sair = false;
+        assert!(!preferencias.aplicar_padroes(false));
+        assert!(!preferencias.instalar_ao_sair);
+    }
+
+    #[test]
+    fn quem_ja_usava_nao_tem_nada_religado() {
         let mut preferencias: Preferencias =
             serde_json::from_str(r#"{"canal":"piloto","instalarAoSair":false}"#)
                 .expect("deve ler o arquivo antigo");
-        assert!(preferencias.aplicar_padroes());
-        assert!(preferencias.instalar_ao_sair);
-        assert_eq!(preferencias.canal, Canal::Piloto);
-
-        preferencias.instalar_ao_sair = false;
-        assert!(!preferencias.aplicar_padroes());
+        assert!(!preferencias.aplicar_padroes(true));
         assert!(!preferencias.instalar_ao_sair);
+        assert_eq!(preferencias.canal, Canal::Piloto);
     }
 
     #[test]
