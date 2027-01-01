@@ -27,7 +27,7 @@ import { AlcaDeArraste, DestinoDeArraste, ItemArrastavel, ListaArrastavel, useDe
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../../ui/Estados';
+import { Carregando, MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { FolhaPdfDieta } from '../../ui/FolhaPdfDieta';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -152,7 +152,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   // Medicação e ergogênicos é dado sensível: sem ERGOGENICO_LER a lista nem é pedida; modelos nunca a levam.
   const veErgogenicos = !modelo && pode('ERGOGENICO_LER');
   const editaErgogenicos = veErgogenicos && pode('ERGOGENICO_ALTERAR');
-  const ergogenicosDaBiblioteca = useCarregarDaSessao(!leitura && veErgogenicos && editaErgogenicos ? CHAVE_DOS_ERGOGENICOS : null, () => listarErgogenicos()).dados ?? [];
+  const cargaDosErgogenicos = useCarregarDaSessao(!leitura && veErgogenicos && editaErgogenicos ? CHAVE_DOS_ERGOGENICOS : null, () => listarErgogenicos());
+  const ergogenicosDaBiblioteca = cargaDosErgogenicos.dados ?? [];
   const daBiblioteca = new Map<string, Alimento>(alimentos.map((a) => [a.id, a]));
   // Alimentos da TACO que a dieta usa sem cópia na biblioteca (17/12): entram só no mapa de consulta (recalcular, nome),
   // nunca na lista das folhas. O escolhido agora já está no cache (a folha grava); os de uma dieta gravada vêm numa chamada
@@ -597,6 +598,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
         alimentosIndisponiveis={!!cargaDosAlimentos.erro && !cargaDosAlimentos.dados}
         suplementos={suplementosDaBiblioteca}
         ergogenicos={ergogenicosDaBiblioteca}
+        semSuplementos={semLista(cargaDosSuplementos)}
+        semErgogenicos={semLista(cargaDosErgogenicos)}
         mudar={mudar}
         mudarRefeicoes={mudarRefeicoes}
         comDesfazer={comDesfazer}
@@ -784,3 +787,7 @@ const estilos = StyleSheet.create({
   tituloDasRefeicoes: { flexShrink: 1 },
   cabecalhoRefeicoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
 });
+
+/** A biblioteca a caminho ou com erro, para as folhas de escolher; com a lista na mão, nada. */
+const semLista = (c: { dados?: unknown; erro?: unknown; recarregar: () => void }) => (c.dados ? null
+  : c.erro ? <MensagemErro texto={textoDoErro(c.erro)} erro={c.erro} tentarDeNovo={c.recarregar} /> : <Carregando texto="Carregando a biblioteca…" />);

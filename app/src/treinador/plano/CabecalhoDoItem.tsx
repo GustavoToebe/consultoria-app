@@ -95,7 +95,7 @@ export function CabecalhoDoItem({ titulo, alca, contexto, resumo, contagens, det
 }
 
 /** Abaixo desta largura de janela a alça sai do lado do título (a mesma medida das opções da refeição). */
-const TELA_ESTREITA = 480;
+export const TELA_ESTREITA = 480;
 
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },

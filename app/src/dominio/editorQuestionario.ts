@@ -4,6 +4,7 @@ import type {
 } from '../api/tipos';
 import { mover, remover, substituir } from './editorTreino';
 import { controlaCondicao, type DestinoOferecido, LIMITES_QUESTIONARIO as L, temEfeitoNoCadastro, temOpcoes, TIPO_DO_DESTINO, TIPOS_FORA_DA_INSCRICAO, type ProblemaDoQuestionario } from './questionario';
+import { moverPara } from './reordenar';
 import { novoUid } from './uid';
 
 /**
@@ -334,6 +335,9 @@ export const alterarDescricaoDaSecao = (c: ConteudoQuestionario, secao: number, 
   ({ ...c, secoes: c.secoes.map((s, i) => (i === secao ? { ...s, descricao } : s)) });
 export const removerSecao = (c: ConteudoQuestionario, secao: number) => ({ ...c, secoes: remover(c.secoes, secao) });
 export const moverSecao = (c: ConteudoQuestionario, secao: number, delta: -1 | 1) => ({ ...c, secoes: mover(c.secoes, secao, delta) });
+/** O soltar do arraste: o mesmo que tocar na seta até chegar lá. */
+export const levarSecao = (c: ConteudoQuestionario, de: number, para: number): ConteudoQuestionario => ({ ...c, secoes: moverPara(c.secoes, de, para) });
+export const levarPergunta = (c: ConteudoQuestionario, secao: number, de: number, para: number) => comPerguntas(c, secao, (ps) => moverPara(ps, de, para));
 
 /** Instruções do topo do formulário. */
 export const alterarInstrucoes = (c: ConteudoQuestionario, instrucoes: string[]): ConteudoQuestionario => ({ ...c, instrucoes });

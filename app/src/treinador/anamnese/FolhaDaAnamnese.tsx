@@ -1,13 +1,13 @@
 import { Ban, CheckCheck, ChevronDown, ChevronUp, ClipboardCheck, Clock, Link2, RefreshCw, Send, Smartphone, type LucideIcon } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
 import { aplicarAlteracaoDaAnamnese, baixarFotoDaAnamnese, descartarAlteracaoDaAnamnese, detalheAnamnese, revisarAnamnese } from '../../api/rotas';
 import type { AlteracaoDoCadastro, AnamneseDetalhe, ConteudoQuestionario } from '../../api/tipos';
 import { QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
 import {
-  permissaoDeLeituraDoDestino, permissaoDoDestino, ROTULO_DO_DESTINO, seloDaAlteracao, seloDaAnamnese, textoDoValor,
+  cadastroMudou, permissaoDeLeituraDoDestino, permissaoDoDestino, ROTULO_DO_DESTINO, seloDaAlteracao, seloDaAnamnese, textoDoAplicarTodas, textoDoValor,
 } from '../../dominio/anamnese';
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { COMO_O_ALUNO_RESPONDE, linhaDoEnvioNoModal, marcosDaAnamnese, resumoDoQueFoiEnviado, type MarcoDaAnamnese } from '../../dominio/modalDaAnamnese';
@@ -147,6 +147,8 @@ function LinhaDoTempo({ marcos }: { marcos: MarcoDaAnamnese[] }) {
  * O que a anamnese fez no cadastro: preenchido no envio (campo vazio), aplicado, descartado ou, quando o cadastro já
  * tinha outro valor, "Para revisar" com o atual ao lado do proposto. Aplicar e descartar pedem confirmação no painel e
  * exigem também a permissão do campo (sem ela, só a leitura). A resposta original continua logo abaixo, nas respostas.
+ * "Aplicar todas ao cadastro" (01/01/2027) aparece com duas ou mais que a pessoa pode alterar: uma confirmação só, com o antes e o
+ * depois de cada uma. Antes de aplicar, relê a anamnese: se o cadastro mudou desde a confirmação, nada é aplicado e ela é pedida de novo.
  */
 function AlteracoesDoCadastro({ anamnese: a, podeAlterar, aoMudar, aoConflito }: {
   anamnese: AnamneseDetalhe; podeAlterar: boolean; aoMudar: (novo: AnamneseDetalhe) => void; aoConflito: () => void;
@@ -154,11 +156,58 @@ function AlteracoesDoCadastro({ anamnese: a, podeAlterar, aoMudar, aoConflito }:
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const [confirmar, setConfirmar] = useState<{ alteracao: AlteracaoDoCadastro; acao: 'aplicar' | 'descartar' } | null>(null);
+  const [confirmarTodas, setConfirmarTodas] = useState(false);
+  /** O segundo toque chega antes de o botão redesenhar. */
+  const enviando = useRef(false);
   const [ocupado, setOcupado] = useState(false);
   // CPF e endereço são dado sensível mesmo só para ler (a API já limita a lista a quem lê a anamnese, que depende dessa permissão).
   const alteracoes = (a.alteracoes ?? []).filter((x) => pode(permissaoDeLeituraDoDestino(x.destino)));
   const podeAgirEm = (x: AlteracaoDoCadastro) => podeAlterar && pode(permissaoDoDestino(x.destino));
   const pendentes = alteracoes.filter((x) => x.situacao === 'PENDENTE').length;
+  const aplicaveis = alteracoes.filter((x) => x.situacao === 'PENDENTE' && podeAgirEm(x));
+  const deFora = alteracoes.filter((x) => x.situacao === 'PENDENTE' && !podeAgirEm(x));
+  // shortcut: uma chamada por alteração (a API só aplica uma de cada vez; são no máximo os campos do cadastro); trocar por uma rota de lote se a API ganhar uma.
+  const aplicarTodas = async () => {
+    let agora: AnamneseDetalhe;
+    try {
+      agora = await detalheAnamnese(a.id);
+    } catch (e) {
+      // Nada saiu daqui: não há o que reler.
+      avisar(`${textoDoAplicarTodas(0, [])} ${textoDoErro(e)}`, 'perigo');
+      return;
+    }
+    if (cadastroMudou(aplicaveis, agora.alteracoes)) {
+      // A confirmação fecha em vez de trocar os valores embaixo do dedo: um segundo toque confirmaria o que ninguém leu.
+      aoMudar(agora);
+      avisar('O cadastro mudou enquanto você conferia. Nada foi aplicado: confira os valores e confirme de novo.', 'atencao');
+      return;
+    }
+    let novo: AnamneseDetalhe | null = null;
+    let erro: unknown = null;
+    const faltaram: AlteracaoDoCadastro[] = [];
+    for (const [i, x] of aplicaveis.entries()) {
+      try {
+        novo = await aplicarAlteracaoDaAnamnese(a.id, x.id);
+      } catch (e) {
+        erro ??= e;
+        // 409 é só daquele campo (o CPF de outra conta, a alteração que outra pessoa resolveu): as outras seguem. O resto (sem conexão, sem permissão) para aqui.
+        if (!(e instanceof ErroApi && e.status === 409)) { faltaram.push(...aplicaveis.slice(i)); break; }
+        faltaram.push(x);
+      }
+    }
+    // Relê a ficha; com erro, a anamnese também: a alteração pode ter entrado e só a resposta ter caído.
+    aoMudar(novo ?? agora);
+    const texto = textoDoAplicarTodas(aplicaveis.length - faltaram.length, faltaram.map((x) => x.destino));
+    if (!erro) return avisar(texto, 'sucesso');
+    avisar(`${texto} ${textoDoErro(erro)}`, 'perigo');
+    aoConflito();
+  };
+  const confirmarTodasElas = () => {
+    if (enviando.current) return;
+    enviando.current = true;
+    setOcupado(true);
+    void aplicarTodas().finally(() => { enviando.current = false; setOcupado(false); setConfirmarTodas(false); });
+  };
   const agir = () => {
     if (!confirmar) return;
     const { alteracao, acao } = confirmar;
@@ -176,8 +225,9 @@ function AlteracoesDoCadastro({ anamnese: a, podeAlterar, aoMudar, aoConflito }:
   return <View style={estilos.bloco}>
     <Texto variante="secao">Cadastro do aluno</Texto>
     <Texto variante="suave">{pendentes
-      ? 'A anamnese trouxe valores diferentes dos que já estão no cadastro. Nada foi trocado: aplique ou descarte cada um.'
+      ? `A anamnese trouxe valores diferentes dos que já estão no cadastro. Nada muda sem você: ${aplicaveis.length > 1 ? 'aplique todos de uma vez ou decida um por um' : 'aplique ou descarte cada um'}.`
       : 'Respostas que alimentam o cadastro. Campo vazio é preenchido no envio; nada é trocado sem você aplicar.'}</Texto>
+    {aplicaveis.length > 1 ? <LinhaDeAcoes><Botao rotulo="Aplicar todas ao cadastro" tipo="acao" aoTocar={() => setConfirmarTodas(true)} /></LinhaDeAcoes> : null}
     {alteracoes.map((x) => <View key={x.id} style={estilos.alteracao}>
       <View style={estilos.selos}>
         <Texto variante="rotulo">{ROTULO_DO_DESTINO[x.destino]}</Texto>
@@ -201,6 +251,18 @@ function AlteracoesDoCadastro({ anamnese: a, podeAlterar, aoMudar, aoConflito }:
         : 'O cadastro fica como está. A resposta continua guardada na anamnese.') : ''}
       rotuloConfirmar={confirmar?.acao === 'aplicar' ? 'Aplicar' : 'Descartar'} perigo={confirmar?.acao === 'descartar'} carregando={ocupado}
       aoCancelar={() => setConfirmar(null)} aoConfirmar={agir} />
+    <PainelConfirmacao visivel={confirmarTodas} titulo={`Aplicar ${aplicaveis.length} alterações ao cadastro?`} rotuloConfirmar="Aplicar todas" carregando={ocupado}
+      aoCancelar={() => { if (!ocupado) setConfirmarTodas(false); }} aoConfirmar={confirmarTodasElas}>
+      <ScrollView style={estilos.listaDaConfirmacao}>
+        <View role="list" style={estilos.bloco} testID="alteracoes-a-aplicar">
+          {aplicaveis.map((x) => <View key={x.id} role="listitem" style={estilos.alteracao}>
+            <Texto variante="rotulo">{ROTULO_DO_DESTINO[x.destino]}</Texto>
+            <Texto>{`“${textoDoValor(x.destino, x.valorAtual)}” passa a ser “${textoDoValor(x.destino, x.valor)}”.`}</Texto>
+          </View>)}
+        </View>
+      </ScrollView>
+      {deFora.length ? <Texto variante="suave">{`Fica de fora, porque seu perfil não permite alterar: ${deFora.map((x) => ROTULO_DO_DESTINO[x.destino]).join(', ')}.`}</Texto> : null}
+    </PainelConfirmacao>
   </View>;
 }
 
@@ -208,6 +270,8 @@ const estilos = StyleSheet.create({
   bloco: { gap: espaco(1.5) },
   selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
   alteracao: { gap: espaco(0.5) },
+  // Muitos campos num celular baixo: rola a lista, os botões ficam à vista.
+  listaDaConfirmacao: { maxHeight: 320 },
   caixa: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1.5) },
   cabecalhoDaCaixa: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexWrap: 'wrap' },
   textos: { flex: 1, minWidth: 0, gap: 2 },

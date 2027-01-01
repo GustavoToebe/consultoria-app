@@ -43,6 +43,28 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-arrastar-perguntas-e-paginas",
+    "data": "2027-01-01",
+    "titulo": "Arraste perguntas, seções e páginas do post",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "QUESTIONARIO_ALTERAR",
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No questionário e nos posts, a ordem muda arrastando pela alça. As setas continuam.",
+    "corpo": "- **Questionário:** seções, perguntas e opções.\n- **Posts:** as páginas do carrossel, pela miniatura.\n- Depois de soltar, **Desfazer** volta a ordem de antes.",
+    "prs": [
+      674
+    ]
+  },
+  {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
     "data": "2027-01-01",
     "titulo": "Escolha a cor de cada tipo de série",
@@ -61,6 +83,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       665
+    ]
+  },
+  {
+    "id": "nov-2027-01-ficha-com-menos-toques",
+    "data": "2027-01-01",
+    "titulo": "Ficha do aluno com menos toques",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Setas para o próximo aluno da lista, convite direto no WhatsApp e as alterações da anamnese aplicadas de uma vez.",
+    "corpo": "- **Aluno anterior e próximo:** na ficha aberta pela lista de Alunos, as setas andam na mesma ordem, com a mesma busca e os mesmos filtros, e mantêm a aba.\n- **Convidar pelo WhatsApp:** no Acesso ao app, gera o convite e abre a conversa com a mensagem pronta. Quem envia é você.\n- **Aplicar todas ao cadastro:** na anamnese com duas ou mais alterações para revisar, uma confirmação mostra o antes e o depois de cada uma.",
+    "prs": [
+      674
     ]
   },
   {
@@ -223,6 +266,48 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       668
+    ]
+  },
+  {
+    "id": "nov-2027-01-varios-suplementos-de-uma-vez",
+    "data": "2027-01-01",
+    "titulo": "Adicione vários suplementos de uma vez na dieta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Dieta",
+    "para": [
+      "DIETA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em 'Suplemento da biblioteca', marque todos os que quer e adicione de uma vez, como nos alimentos.",
+    "corpo": "- As marcas continuam quando você muda a busca, e o rodapé mostra os nomes marcados.\n- **Ergogênico da biblioteca** funciona do mesmo jeito.\n- A dose, o horário e a observação continuam por sua conta.",
+    "prs": [
+      674
+    ]
+  },
+  {
+    "id": "nov-2027-01-visto-e-proximo",
+    "data": "2027-01-01",
+    "titulo": "Dê o visto e passe para o próximo treino num toque",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [
+      "REGISTRO_REAGIR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/treinos-concluidos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No Início, em Treinos concluídos, o treino aberto agora tem Marcar como visto e Visto e próximo.",
+    "corpo": "- **Visto e próximo** marca o treino aberto e já mostra o seguinte da lista. No último, marca e fecha.\n- **Marcar como visto** continua podendo ser desfeito: toque de novo.\n- É o mesmo visto da ficha do aluno.",
+    "prs": [
+      674
     ]
   },
   {
