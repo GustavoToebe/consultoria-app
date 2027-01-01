@@ -1,6 +1,6 @@
 {
   "name": "overtraining-desktop",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Aplicativo desktop do Overtraining (Tauri 2 + Rust)",
   "scripts": {

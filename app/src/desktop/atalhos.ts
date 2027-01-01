@@ -8,6 +8,7 @@ export type CategoriaDeAtalho = 'geral' | 'navegacao' | 'editores' | 'janelas';
 
 export type IdAtalhoDesktop =
   | 'busca-global'
+  | 'buscar-na-tela'
   | 'salvar-rascunho'
   | 'imprimir-pdf'
   | 'nova-aba'
@@ -112,6 +113,14 @@ export const CATALOGO_DE_ATALHOS: readonly DefinicaoDeAtalho[] = [
     rotulo: 'Busca global',
     descricao: 'Abrir a busca rápida de telas e ações',
     windows: { tecla: 'k', primario: true },
+    funcionaEmCampo: true,
+  },
+  {
+    id: 'buscar-na-tela',
+    categoria: 'geral',
+    rotulo: 'Buscar nesta tela',
+    descricao: 'Achar um texto na tela aberta (Enter vai ao próximo, Shift+Enter ao anterior)',
+    windows: { tecla: 'f', primario: true },
     funcionaEmCampo: true,
   },
   {
