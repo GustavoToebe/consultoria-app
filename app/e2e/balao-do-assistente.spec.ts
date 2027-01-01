@@ -169,6 +169,8 @@ for (const largura of [390, 1280]) {
     await botao(page).click();
     await campo(page).fill('Troque o supino');
     await enviar(page).click();
+    // Lido de uma vez, sem repetir: o foco já está no campo quando o botão apaga, senão o Esc logo em seguida cai fora.
+    expect(await campo(page).evaluate((el) => el === document.activeElement)).toBe(true);
     await expect(painel(page, largura).getByRole('status', { name: 'Respondendo' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Parar de esperar a resposta' })).toBeVisible();
     await capturar(page, `pensando-${largura}`);

@@ -679,6 +679,9 @@ for (const largura of [390, 1280]) {
     const realce = botao.getByTestId('realce-do-ver-todos');
     const lista = page.getByRole('dialog', { name: 'Notas para ver' });
     const TRANSPARENTE = 'rgba(0, 0, 0, 0)';
+    // Até medir a largura as colunas ficam invisíveis e o cartão ainda é montado de novo: rolar antes pega um botão que já saiu.
+    await expect(page.getByRole('list').filter({ has: page.getByRole('button', { name: /Ver treino$/ }) }).last().locator('> div')).toHaveCSS('opacity', '1');
+    await caixaParada(botao);
     await botao.scrollIntoViewIfNeeded();
     await expect(realce).toHaveCSS('border-top-color', TRANSPARENTE);
     await expect(realce).toHaveCSS('background-color', TRANSPARENTE);
