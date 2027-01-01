@@ -119,7 +119,7 @@ function CalendarioEProximos({ hoje, agenda, resumo, podeCriar, meus, aoCriar, a
           {selecionado ? (
             <DiaTocado data={selecionado} hoje={hoje} itens={agenda.itensDoMes} carregando={situacaoDoMes === 'carregando'} podeCriar={podeCriar} meus={meus}
               aoCriar={aoCriar} aoAbrirItem={aoAbrirItem} aoVoltar={() => setEscolhida(null)} />
-          ) : <Proximos itens={agenda.itens} hoje={hoje} incompleta={!!agenda.aviso} aoAbrirItem={aoAbrirItem} />}
+          ) : <Proximos itens={agenda.itens} hoje={hoje} incompleta={!!agenda.aviso} espalhar={resumoEmbaixo} aoAbrirItem={aoAbrirItem} />}
           {resumoEmbaixo ? null : <Resumo {...resumo} aoTentarDeNovo={aoTentarDeNovo} />}
         </View>
       </View>
@@ -128,12 +128,12 @@ function CalendarioEProximos({ hoje, agenda, resumo, podeCriar, meus, aoCriar, a
   );
 }
 
-function Proximos({ itens, hoje, incompleta, aoAbrirItem }: {
-  itens: readonly ItemDaAgendaDoInicio[]; hoje: string; /** Uma fonte falhou: não dá para afirmar que não há compromisso. */ incompleta: boolean; aoAbrirItem: Props['aoAbrirItem'];
+function Proximos({ itens, hoje, incompleta, espalhar, aoAbrirItem }: {
+  itens: readonly ItemDaAgendaDoInicio[]; hoje: string; /** Uma fonte falhou: não dá para afirmar que não há compromisso. */ incompleta: boolean; /** Sem o resumo embaixo dela, os dias vão até a base do calendário. */ espalhar: boolean; aoAbrirItem: Props['aoAbrirItem'];
 }) {
   const { dias, soAniversarios } = proximosDaAgenda(itens, hoje);
   return (
-    <View style={estilos.secao}>
+    <View style={[estilos.secao, espalhar ? estilos.espalhada : null]}>
       <Topo titulo={TITULO_DOS_PROXIMOS} />
       {soAniversarios && !incompleta ? <Texto variante="suave">{FRASE_SEM_COMPROMISSO}</Texto> : null}
       {dias.length ? dias.map((d) => <LinhaDoDia key={d.data} dia={d} hoje={hoje} comTitulo aoAbrirItem={aoAbrirItem} />)
@@ -305,6 +305,7 @@ const estilos = StyleSheet.create({
   pontos: { height: espaco(1.25), flexDirection: 'row', alignItems: 'center', gap: 2 },
   ponto: { width: 6, height: 6, borderRadius: 3 },
   secao: { flexGrow: 1, gap: espaco(1) },
+  espalhada: { justifyContent: 'space-between' },
   // A ação fantasma encosta o texto dela na borda direita da coluna.
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE, marginRight: -espaco(1) },
   encolhe: { flexShrink: 1 },
