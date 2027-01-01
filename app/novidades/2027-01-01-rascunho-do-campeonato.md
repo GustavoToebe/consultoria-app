@@ -8,7 +8,7 @@ publico: aluno
 area: Geral
 para: []
 status: publicado
-prs: []
+prs: [666]
 resumo: "O que você preencheu para enviar, com o vídeo, fica guardado no aparelho mesmo se o app fechar, até enviar, descartar ou sair da conta."
 link: /aluno/comunidade
 ---

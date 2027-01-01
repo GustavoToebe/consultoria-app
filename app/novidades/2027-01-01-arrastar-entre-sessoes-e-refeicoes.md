@@ -8,7 +8,7 @@ publico: treinador
 area: Treino
 para: []
 status: publicado
-prs: []
+prs: [666]
 resumo: "A mesma alça que muda a ordem agora leva o exercício até a aba de outra sessão e o alimento até outra refeição, com Desfazer."
 ---
 - **Treino:** segure a alça do exercício e solte na aba da sessão. Ele entra no fim dela, e o dia de cada sessão continua o mesmo.
