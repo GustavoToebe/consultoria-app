@@ -85,8 +85,9 @@ const DA_LISTA: AnamneseResumo = {
   id: ANAMNESE, situacao: 'ENVIADA', questionarioNome: 'Anamnese fictícia', questionarioVersaoNumero: 1, atribuidaEm: '2026-10-16T12:00:00Z', enviadaEm: '2026-10-18T12:00:00Z', revisadaEm: null,
   dispensadaEm: null, dispensaMotivo: null, alteracoesParaRevisar: 4, versao: 2,
 };
-async function anamnese(page: Page, largura: number, { tema, sensivel = true, falha }: { tema?: Tema; sensivel?: boolean; falha?: { id: string; status: number; codigo: string } } = {}) {
+async function anamnese(page: Page, largura: number, { tema, sensivel = true, falha }: { tema?: Tema; sensivel?: boolean; falha?: { id: string; status: number; codigo: string; /** A alteração entrou e só a resposta se perdeu. */ entrou?: boolean } } = {}) {
   await janela(page, largura, tema);
+  let foraDoAr = false;
   let atual: AnamneseDetalhe = {
     id: ANAMNESE, alunoId: idDe(1), nomeAluno: resumo(1).nome, situacao: 'ENVIADA', questionarioVersaoId: 'v1', questionarioVersaoNumero: 1, questionarioNome: 'Anamnese fictícia',
     modelo: { formato: 2, instrucoes: [], secoes: [{ uid: 's1', titulo: 'Dados', perguntas: ALTERACOES.map((a) => ({ id: a.perguntaId, tipo: 'TEXTO', rotulo: `Pergunta ${a.perguntaId}`, obrigatoria: false })) }] },
@@ -98,11 +99,12 @@ async function anamnese(page: Page, largura: number, { tema, sensivel = true, fa
     ...(await sessao(page, TREINADOR, { permissoes })), ...ROTAS_DE_BASE,
     [`GET /alunos/${idDe(1)}`]: { corpo: detalhe(1) },
     [`GET /alunos/${idDe(1)}/anamneses`]: { corpo: [DA_LISTA] },
-    [`GET /anamneses/${ANAMNESE}`]: (_p, route) => json(route, atual),
+    [`GET /anamneses/${ANAMNESE}`]: (_p, route) => (foraDoAr ? json(route, { message: 'Serviço fora do ar.', codigo: 'INDISPONIVEL' }, 503) : json(route, atual)),
     'POST /anamneses/{id}/alteracoes/{alteracaoId}/aplicar': (p, route) => {
       const id = p.caminho.split('/').at(-2)!;
-      if (falha?.id === id) return json(route, { message: 'Outra conta já usa este valor.', codigo: falha.codigo }, falha.status);
+      if (falha?.id === id && !falha.entrou) return json(route, { message: 'Outra conta já usa este valor.', codigo: falha.codigo }, falha.status);
       atual = { ...atual, versao: atual.versao + 1, alteracoes: atual.alteracoes!.map((x) => (x.id === id ? { ...x, situacao: 'APLICADA', resolvidaEm: '2026-10-19T12:00:00Z', resolvidaPorNome: TREINADOR.nome } : x)) };
+      if (falha?.id === id) return json(route, { message: 'Serviço fora do ar.', codigo: falha.codigo }, falha.status);
       return json(route, atual);
     },
   });
@@ -111,7 +113,9 @@ async function anamnese(page: Page, largura: number, { tema, sensivel = true, fa
   const folha = page.getByRole('dialog').first();
   await expect(botao(folha, 'Aplicar ao cadastro').first()).toBeVisible();
   const aplicados = () => api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/aplicar')).length;
-  return { ...api, folha, aplicados };
+  /** Outra pessoa muda o telefone do cadastro, ou o servidor cai, com a confirmação já aberta. */
+  const mudarTelefone = (texto: string) => { atual = { ...atual, alteracoes: atual.alteracoes!.map((x) => (x.destino === 'TELEFONE' ? { ...x, valorAtual: { texto } } as AlteracaoDoCadastro : x)) }; };
+  return { ...api, folha, aplicados, mudarTelefone, cair: () => { foraDoAr = true; } };
 }
 
 for (const largura of [390, 1366]) {
@@ -178,8 +182,56 @@ test('anamnese: erro que não é do campo para no primeiro; sem a permissão do 
   await botao(semSensivel.folha, 'Aplicar todas ao cadastro').click();
   await expect(page.getByRole('alertdialog', { name: 'Aplicar 2 alterações ao cadastro?' })).toBeVisible();
   await expect(page.getByTestId('alteracoes-a-aplicar').getByText('CPF', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^Fica de fora, porque seu perfil não permite alterar: .*CPF.*\.$/)).toBeVisible();
+  await foto(page, 'anamnese-fica-de-fora-1366');
   await botao(page, 'Aplicar todas').click();
   await expect.poll(semSensivel.aplicados).toBe(2);
+});
+
+test('anamnese: o cadastro que mudou com a confirmação aberta não recebe nada sem uma confirmação nova', async ({ page }) => {
+  const { folha, aplicados, mudarTelefone } = await anamnese(page, 390);
+  await botao(folha, 'Aplicar todas ao cadastro').click();
+  mudarTelefone('(11) 90000-0009');
+  await botao(page, 'Aplicar todas').click();
+  const mudou = aviso(page, /^O cadastro mudou enquanto você conferia\. Nada foi aplicado/);
+  await expect(mudou).toBeVisible();
+  await expect(mudou).not.toContainText('90000');
+  expect(aplicados()).toBe(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(folha.getByText('No cadastro: (11) 90000-0009')).toBeVisible();
+  await foto(page, 'anamnese-cadastro-mudou-390');
+  // A confirmação nova mostra o valor de agora.
+  await botao(folha, 'Aplicar todas ao cadastro').click();
+  await expect(page.getByTestId('alteracoes-a-aplicar').getByText('“(11) 90000-0009” passa a ser “(11) 90000-0001”.')).toBeVisible();
+  await botao(page, 'Aplicar todas').click();
+  await expect(aviso(page, '4 alterações aplicadas ao cadastro.')).toBeVisible();
+  expect(aplicados()).toBe(4);
+});
+
+test('anamnese: a resposta que se perde no meio relê a anamnese e a ficha; o toque duplo não aplica duas vezes', async ({ page }) => {
+  const { folha, aplicados, pedidos } = await anamnese(page, 390, { falha: { id: ALTERACOES[1].id, status: 503, codigo: 'INDISPONIVEL', entrou: true } });
+  await expect(folha.getByText(/Nada muda sem você: aplique todos de uma vez ou decida um por um\.$/)).toBeVisible();
+  const leituras = (caminho: string) => pedidos.filter((p) => p.metodo === 'GET' && p.caminho.endsWith(caminho)).length;
+  const fichas = leituras(`/alunos/${idDe(1)}`);
+  await botao(folha, 'Aplicar todas ao cadastro').click();
+  await botao(page, 'Aplicar todas').evaluate((b: HTMLElement) => { b.click(); b.click(); });
+  // A Profissão entrou: o aviso não pode dizer que não foi aplicada.
+  await expect(aviso(page, /^1 alteração aplicada ao cadastro\. Sem confirmação: Profissão, Objetivo, CPF\./)).toBeVisible();
+  expect(aplicados()).toBe(2);
+  // A segunda entrou, apesar do erro: depois de reler, só as outras duas continuam para revisar.
+  await expect(botao(folha, 'Aplicar ao cadastro')).toHaveCount(2);
+  await expect.poll(() => leituras(`/alunos/${idDe(1)}`)).toBeGreaterThan(fichas);
+  await foto(page, 'anamnese-resposta-perdida-390');
+});
+
+test('anamnese: sem conseguir conferir o cadastro, nada é aplicado', async ({ page }) => {
+  const { folha, aplicados, cair } = await anamnese(page, 1366);
+  await botao(folha, 'Aplicar todas ao cadastro').click();
+  cair();
+  await botao(page, 'Aplicar todas').click();
+  await expect(aviso(page, /^Nenhuma alteração aplicada\./)).toBeVisible();
+  expect(aplicados()).toBe(0);
+  await expect(botao(folha, 'Aplicar todas ao cadastro')).toBeVisible();
 });
 
 // ---- Treinos concluídos: visto e próximo ----
@@ -194,7 +246,9 @@ const treino = (n: number, nome: string, data: string): TreinoConcluidoDaLista =
   sessaoDiaSemana: 1, seriesFeitas: 3, seriesPrevistas: 3, recordes: [], comObservacao: false,
 });
 const TREINOS = [treino(1, 'Costas', '2026-10-19'), treino(2, 'Pernas', '2026-10-18'), treino(3, 'Peito', '2026-10-17')];
-async function concluidos(page: Page, largura: number, { tema, pode = true, erro = false }: { tema?: Tema; pode?: boolean; erro?: boolean } = {}) {
+async function concluidos(page: Page, largura: number, { tema, pode = true, erro = false, exercicios }: {
+  tema?: Tema; pode?: boolean; erro?: boolean; /** Chamado antes de responder os exercícios: segura (promessa) ou diz `false` para falhar. */ exercicios?: (alunoId: string) => Promise<boolean>;
+} = {}) {
   await janela(page, largura, tema);
   const periodo = { de: '2026-10-13', ate: '2026-10-19' };
   const api = await simularApi(page, {
@@ -202,8 +256,9 @@ async function concluidos(page: Page, largura: number, { tema, pode = true, erro
     ...ROTAS_DE_BASE,
     'GET /treinos-concluidos': { corpo: { ...periodo, totalDoPeriodo: 3, total: 3, pagina: 0, tamanho: 20, alunos: TREINOS.map((t) => t.aluno), itens: TREINOS } },
     'GET /alunos/{id}': { corpo: detalhe(1) },
-    'GET /alunos/{id}/execucoes': (p, route) => {
+    'GET /alunos/{id}/execucoes': async (p, route) => {
       const t = TREINOS.find((x) => p.caminho.includes(x.aluno.id))!;
+      if (exercicios && !(await exercicios(t.aluno.id))) return json(route, { message: 'Serviço fora do ar.', codigo: 'INDISPONIVEL' }, 503);
       return json(route, [{ data: t.sessao.data, sessoes: [{ sessaoUid: t.sessao.sessaoUid, sessao: t.sessao.sessaoNome, planoVersaoId: VERSAO, exercicios: [{ exercicioUid: 'ex', exercicioId: 'e', nome: `Exercício de ${t.sessao.sessaoNome}`,
         series: [1, 2, 3].map((k) => ({ id: `r${k}`, serieUid: `r${k}`, tipo: 'Working', papel: 'TRABALHO', trabalho: true, carga: 30, unidade: 'kg', repeticoes: 10, concluida: true, observacao: null })) }] }] }]);
     },
@@ -256,6 +311,7 @@ for (const largura of [390, 1366]) {
     await botao(modal, 'Treino anterior').click();
     await expect(botao(modal, /Costas.*Visto por .* hoje\. Tocar desfaz\./)).toBeVisible();
     await botao(modal, 'Visto e próximo treino').click();
+    await expect(modal.getByText('Exercício de Pernas')).toBeVisible();
     await botao(modal, 'Visto e próximo treino').click();
     await expect(modal.getByText('Exercício de Peito')).toBeVisible();
     await foto(page, `visto-e-fechar-${largura}`);
@@ -290,6 +346,70 @@ test('visto: marcar e tirar no próprio treino; erro diz qual treino ficou sem o
   if (!(await modal.isVisible())) await linhaDoTreino(page, 1).click();
   await expect(botao(modal, 'Próximo treino')).toBeVisible();
   await expect(modal.getByRole('button', { name: /visto/i })).toHaveCount(0);
+});
+
+test('visto e próximo: espera os exercícios do treino aberto; se não carregam, diz por quê e não marca', async ({ page }) => {
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => { soltar = ok; });
+  let caiu = true;
+  const { vistos } = await concluidos(page, 390, {
+    exercicios: async (aluno) => {
+      if (aluno === idDe(2)) await espera;
+      return !(aluno === idDe(3) && caiu);
+    },
+  });
+  const modal = page.getByRole('dialog');
+  const passar = botao(modal, 'Visto e próximo treino');
+  await linhaDoTreino(page, 1).click();
+  await passar.click();
+  await expect(modal.getByText(resumo(2).nome)).toBeVisible();
+  await expect(passar).toBeDisabled();
+  await foto(page, 'visto-carregando-390');
+  await passar.click({ force: true });
+  await expect(modal.getByText(resumo(2).nome)).toBeVisible();
+  expect(vistos()).toHaveLength(1);
+  soltar();
+  await expect(modal.getByText('Exercício de Pernas')).toBeVisible();
+  await passar.click();
+
+  const fechar = botao(modal, 'Visto e fechar o treino');
+  await expect(modal.getByText('Os exercícios não carregaram.')).toBeVisible();
+  await expect(fechar).toBeDisabled();
+  await foto(page, 'visto-sem-exercicios-390');
+  expect(vistos()).toHaveLength(2);
+  caiu = false;
+  await botao(modal, 'Tentar de novo').click();
+  await expect(modal.getByText('Exercício de Peito')).toBeVisible();
+  await fechar.click();
+  await expect(modal).toHaveCount(0);
+  await expect.poll(() => vistos().length).toBe(3);
+});
+
+test('visto e próximo: o duplo clique marca um treino só; pelo teclado dá para seguir sem perder o foco', async ({ page }) => {
+  const { vistos } = await concluidos(page, 1366);
+  const modal = page.getByRole('dialog');
+  const passar = botao(modal, 'Visto e próximo treino');
+  await linhaDoTreino(page, 1).click();
+  await expect(modal.getByText('Exercício de Costas')).toBeVisible();
+  await expect(passar).toBeEnabled();
+  // O segundo toque chega assim que os exercícios do próximo aparecem, como num duplo clique com a resposta na hora.
+  await passar.evaluate(async (b: HTMLElement) => {
+    const quadro = () => new Promise((ok) => { requestAnimationFrame(ok); });
+    b.click();
+    while (!document.body.innerText.includes('Exercício de Pernas')) await quadro();
+    await quadro();
+    document.querySelector<HTMLElement>('[aria-label="Visto e próximo treino"]')?.click();
+    await quadro();
+  });
+  await expect(modal.getByText('Exercício de Pernas')).toBeVisible();
+  await expect.poll(() => vistos().length).toBe(1);
+
+  await expect(passar).toBeEnabled();
+  await passar.focus();
+  await page.keyboard.press('Enter');
+  await expect(modal.getByText('Exercício de Peito')).toBeVisible();
+  await expect(botao(modal, 'Visto e fechar o treino')).toBeFocused();
+  await expect.poll(() => vistos().length).toBe(2);
 });
 
 // ---- Acesso ao app: convidar pelo WhatsApp ----
@@ -356,6 +476,26 @@ for (const largura of [390, 1366]) {
     await (await outra).waitForURL(/5511900000001/);
     expect(convites()).toBe(3);
     expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const caminho of ['Gerar convite', 'Convidar pelo WhatsApp']) {
+  test(`convite (${caminho}): trocar de aba e voltar continua pedindo confirmação para gerar outro`, async ({ page }) => {
+    const { cartao, convites } = await acesso(page, 390);
+    await botao(cartao, caminho).click();
+    await expect(cartao.getByText(LINK_DO_CONVITE)).toBeVisible();
+    expect(convites()).toBe(1);
+    for (const outro of ['Gerar outro convite', 'Convidar pelo WhatsApp']) {
+      await page.getByRole('tab', { name: 'Resumo', exact: true }).click();
+      await expect(cartao).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Ficha do aluno', exact: true }).click();
+      await expect(cartao.getByText(/^Válido até/)).toBeVisible();
+      await expect(cartao.getByText(LINK_DO_CONVITE)).toHaveCount(0);
+      await botao(cartao, outro).click();
+      await expect(page.getByText(/^O código e o link anteriores param de funcionar\./)).toBeVisible();
+      await botao(page, 'Cancelar').click();
+    }
+    expect(convites()).toBe(1);
   });
 }
 

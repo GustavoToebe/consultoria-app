@@ -146,11 +146,24 @@ export function textoParaRevisar(n: number | null | undefined): string | null {
 }
 
 /**
+ * O que a pessoa confirmou deixou de valer: o cadastro tem outro valor, ou a alteração já foi resolvida, desde que a confirmação
+ * mostrou o antes e o depois.
+ */
+export function cadastroMudou(confirmadas: readonly AlteracaoDoCadastro[], agora: readonly AlteracaoDoCadastro[] | null | undefined): boolean {
+  return confirmadas.some((x) => {
+    const y = agora?.find((z) => z.id === x.id);
+    return y?.situacao !== 'PENDENTE' || JSON.stringify(y.valorAtual ?? null) !== JSON.stringify(x.valorAtual ?? null);
+  });
+}
+
+/**
  * O aviso do "Aplicar todas ao cadastro": quantas entraram e o nome das que não. Só o nome do campo, nunca o valor.
  */
 export function textoDoAplicarTodas(aplicadas: number, faltaram: readonly DestinoNoPerfil[]): string {
   const feito = aplicadas === 0 ? 'Nenhuma alteração aplicada.' : aplicadas === 1 ? '1 alteração aplicada ao cadastro.' : `${aplicadas} alterações aplicadas ao cadastro.`;
-  return faltaram.length ? `${feito} Não deu para aplicar: ${faltaram.map((d) => ROTULO_DO_DESTINO[d]).join(', ')}.` : feito;
+  if (!faltaram.length) return feito;
+  // A resposta pode ter se perdido com a alteração já feita: sem nenhuma confirmada, não afirma que nada entrou.
+  return `${aplicadas ? `${feito} ` : ''}Sem confirmação: ${faltaram.map((d) => ROTULO_DO_DESTINO[d]).join(', ')}.`;
 }
 
 // ---------------------------------------------------------------- link de uso único (04/12, D8 e D9)

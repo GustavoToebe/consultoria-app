@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { CircleAlert, CircleCheck, MessageSquareText, Trophy, type LucideIcon } from 'lucide-react-native';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { TreinoConcluidoDaLista } from '../../api/tipos';
@@ -47,6 +47,10 @@ import { useRegistroDoTreino } from '../treinoConcluido/useRegistroDoTreino';
 
 /** Largura do registro no PC (11/12, pedido do Gustavo: ~900): cabem os cinco números numa linha e as séries em selos. */
 const LARGURA_DO_REGISTRO = 900;
+/** O treino aberto e se os exercícios dele já estão na tela: só assim o "Visto e próximo" vale. */
+type NaTela = { chave: string; exercicios: 'carregando' | 'visiveis' | 'erro' };
+/** Tempo com os exercícios à vista antes de o "Visto e próximo" valer: o segundo toque de um duplo clique cai antes disso. */
+const ESPERA_DO_PROXIMO_MS = 600;
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 /**
@@ -54,7 +58,7 @@ const TABULAR = { fontVariant: ['tabular-nums' as const] };
  * de 900 px (tela cheia no celular) com o aluno, a sessão e a data no cabeçalho, os números do treino em quadros, os
  * recordes, a observação do aluno, os exercícios com as séries nos selos da "Prescrição no envio" e as notas destacadas, e
  * as fotos e o vídeo. "Anterior" e "Próximo" (e ← →) passam pelos treinos da página aberta, na ordem e com os filtros da
- * lista, sem fechar. Com a permissão da ficha, "Marcar como visto" e, a principal, "Visto e próximo" (no último, "Visto e fechar"). Os mesmos dados e permissões da folha da ficha (`useRegistroDoTreino`); nada do aluno vai a log.
+ * lista, sem fechar. Com a permissão da ficha, "Marcar como visto" e, a principal, "Visto e próximo" (no último, "Visto e fechar"), que só vale com os exercícios do treino aberto na tela. Os mesmos dados e permissões da folha da ficha (`useRegistroDoTreino`); nada do aluno vai a log.
  */
 export function ModalDoTreinoConcluido({ treino, visto, posicao, total, numero, totalDaLista, aoIr, aoFechar }: {
   treino: TreinoConcluidoDaLista | null;
@@ -78,11 +82,22 @@ export function ModalDoTreinoConcluido({ treino, visto, posicao, total, numero, 
     <Botao key="fechar" tipo="secundario" rotulo="Fechar" aoTocar={aoFechar} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
   ];
   const t = treino;
+  const [naTela, setNaTela] = useState<NaTela | null>(null);
+  const exercicios = t && naTela?.chave === chaveDaLinha(t) ? naTela.exercicios : 'carregando';
+  const vistoEProximo = useRef<View>(null);
+  const passou = useRef(false);
+  // Desabilitado enquanto o próximo carrega, o botão perde o foco: quem passou por ele, no teclado, continua nele.
+  useEffect(() => {
+    if (exercicios !== 'visiveis' || !passou.current) return;
+    passou.current = false;
+    if (Platform.OS === 'web' && !document.activeElement?.closest('button, a, input')) (vistoEProximo.current as unknown as HTMLElement | null)?.focus();
+  }, [exercicios]);
   const acoesDoVisto = t && visto ? [
     <BotaoDeVisto key="visto" sessao={t.sessao} treino={`${sessaoDaLinha(t)}, ${t.aluno.nome}`} hoje={visto.hoje} salvando={visto.salvando} aoAlternar={visto.aoAlternar}
       style={largo ? undefined : estilos.vistoNoCelular} />,
-    <Botao key="visto-e-proximo" rotulo={proximo ? 'Visto e próximo' : 'Visto e fechar'} rotuloAcessivel={proximo ? 'Visto e próximo treino' : 'Visto e fechar o treino'}
-      aoTocar={visto.aoVerEPassar} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
+    <Botao key="visto-e-proximo" ref={vistoEProximo} rotulo={proximo ? 'Visto e próximo' : 'Visto e fechar'} rotuloAcessivel={proximo ? 'Visto e próximo treino' : 'Visto e fechar o treino'}
+      desabilitado={exercicios !== 'visiveis'} motivo={exercicios === 'erro' ? 'Os exercícios não carregaram.' : undefined}
+      aoTocar={() => { passou.current = true; visto.aoVerEPassar(); }} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
   ] : null;
   return (
     <Folha visivel={!!t} titulo={t?.aluno.nome ?? 'Treino'} subtitulo={t ? `${sessaoDaLinha(t)} · ${dataParaTela(t.sessao.data)}` : undefined}
@@ -96,7 +111,7 @@ export function ModalDoTreinoConcluido({ treino, visto, posicao, total, numero, 
           <View style={estilos.acoesNoCelular}>{acoes}</View>
         </View>
       )}>
-      {t ? <CorpoDoRegistro key={chaveDaLinha(t)} treino={t} largo={largo} aoIr={aoIr} anterior={anterior} proximo={proximo} /> : null}
+      {t ? <CorpoDoRegistro key={chaveDaLinha(t)} treino={t} largo={largo} aoIr={aoIr} anterior={anterior} proximo={proximo} aoMudarNaTela={setNaTela} /> : null}
     </Folha>
   );
 }
@@ -119,14 +134,20 @@ function setaDeOutroControle(alvo: EventTarget | null): boolean {
   return !!el?.closest?.('input, textarea, select, video, [contenteditable="true"], [role="slider"], [role="tablist"], [role="radiogroup"], [role="listbox"]');
 }
 
-function CorpoDoRegistro({ treino: t, largo, aoIr, anterior, proximo }: {
-  treino: TreinoConcluidoDaLista; largo: boolean; aoIr: (passo: -1 | 1) => void; anterior: boolean; proximo: boolean;
+function CorpoDoRegistro({ treino: t, largo, aoIr, anterior, proximo, aoMudarNaTela }: {
+  treino: TreinoConcluidoDaLista; largo: boolean; aoIr: (passo: -1 | 1) => void; anterior: boolean; proximo: boolean; aoMudarNaTela: (v: NaTela) => void;
 }) {
   const { cores } = useTema();
   const sessao = t.sessao;
   const r = useRegistroDoTreino(t.aluno.id, sessao);
   const { rolarAte } = useRolagem();
   const fotoAberta = r.aberta !== null;
+  const chave = chaveDaLinha(t);
+  const exercicios = r.exec.erro ? 'erro' : r.exercicios ? 'visiveis' : 'carregando';
+  useEffect(() => {
+    const relogio = setTimeout(() => aoMudarNaTela({ chave, exercicios }), exercicios === 'visiveis' ? ESPERA_DO_PROXIMO_MS : 0);
+    return () => clearTimeout(relogio);
+  }, [chave, exercicios, aoMudarNaTela]);
   // ← → passam de treino (só na web, que tem teclado; a foto aberta e os controles com seta própria ficam com a seta).
   useEffect(() => {
     if (Platform.OS !== 'web' || fotoAberta) return;

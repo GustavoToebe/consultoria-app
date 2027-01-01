@@ -27,6 +27,7 @@ import { abrirLinkExterno } from '../ui/abrirLinkExterno';
 import { abrirPagamento as abrirEmOutraAba } from '../ui/abrirPagamento';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
+import { lerDaSessao } from '../ui/cacheDaSessao';
 import { Campo } from '../ui/Campo';
 import { CampoSenha } from '../ui/CampoSenha';
 import { Cartao } from '../ui/Cartao';
@@ -43,6 +44,7 @@ import { Texto } from '../ui/Texto';
 import { FolhaAlterarEmailDeAcesso } from './FolhaAlterarEmailDeAcesso';
 import { FolhaDeAcoes } from './FolhaDeAcoes';
 import { useCarregarDaFicha } from './cacheDaFicha';
+import { chaveDoAluno } from './plano/cacheDosPlanos';
 import { copiarOuFalhar } from '../ui/copiarOuFalhar';
 
 /**
@@ -108,6 +110,12 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
     return () => clearTimeout(t);
   }, [copiada]);
 
+  /** O convite fica também no aluno guardado: o cartão que remonta (outra aba, outro aluno) sabe que já há um e pede a confirmação. */
+  const guardarConvite = (c: ConviteGerado) => {
+    setConvite(c);
+    // O guardado, e não o `aluno` de quando o pedido saiu: ele pode ter sido salvo no meio.
+    aoAlterar({ ...(lerDaSessao<AlunoDetalhe>(chaveDoAluno(aluno.id)) ?? aluno), conviteExpiraEm: c.expiraEm });
+  };
   const gerar = () => {
     setConfirmar(null);
     setGerando('gerar');
@@ -115,7 +123,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
     gerarConvite(aluno.id).then(
       (c) => {
         setGerando(null);
-        setConvite(c);
+        guardarConvite(c);
       },
       (e: unknown) => {
         setGerando(null);
@@ -131,7 +139,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
     setErro(null);
     const buscar = async () => {
       const c = await gerarConvite(aluno.id);
-      setConvite(c);
+      guardarConvite(c);
       const texto = mensagemDoConvite({ nome: aluno.nome, consultoria: marca?.nome, link: c.link, validade: validadeCurta(c.expiraEm) ?? dataHoraParaTela(c.expiraEm) });
       return { url: linkDoWhatsAppComTexto(aluno.telefone, texto) ?? '' };
     };
