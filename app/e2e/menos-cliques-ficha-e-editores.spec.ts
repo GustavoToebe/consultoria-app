@@ -710,17 +710,22 @@ for (const largura of [390, 1366]) {
     anotar('Questionário: levar a 3ª seção para o começo', largura, setas.total(), arraste.total());
 
     // Pergunta: a 2ª vai para a 5ª posição (três toques na seta ou um arraste).
-    const original = await perguntasNaTela(page);
+    // Do questionário, não da tela: logo depois do "Desfazer" a pergunta que saiu ainda pode estar desenhada uma segunda vez.
+    // No PC a prévia ao lado repete a lista inteira.
+    const naTela = (lista: string[]) => (celular ? lista : [...lista, ...lista]);
+    const original = QUESTIONARIO.secoes.flatMap((s) => s.perguntas.map((p) => p.rotulo));
+    await expect.poll(() => perguntasNaTela(page)).toEqual(naTela(original));
     const primeira = (n: number) => page.getByRole('button', { name: new RegExp(`^Reordenar a pergunta, posição ${n} de 12`) });
     const nasSetas = contador();
     for (const n of [2, 3, 4]) await nasSetas.toque(botao(page, `Descer a pergunta ${n}`).first());
-    const movida = await perguntasNaTela(page);
-    expect(movida.indexOf(original[1])).toBe(4);
+    const movida = [...original];
+    movida.splice(4, 0, ...movida.splice(1, 1));
+    await expect.poll(() => perguntasNaTela(page)).toEqual(naTela(movida));
     for (const n of [5, 4, 3]) await botao(page, `Subir a pergunta ${n}`).first().click();
-    await expect.poll(() => perguntasNaTela(page)).toEqual(original);
+    await expect.poll(() => perguntasNaTela(page)).toEqual(naTela(original));
     await foto(page, `questionario-${largura}`);
     await arrastar(page, primeira(2), primeira(5), 'depois', 'y', async () => foto(page, `questionario-arrastando-pergunta-${largura}`), primeira(4));
-    await expect.poll(() => perguntasNaTela(page)).toEqual(movida);
+    await expect.poll(() => perguntasNaTela(page)).toEqual(naTela(movida));
     anotar('Questionário: levar uma pergunta 3 lugares', largura, nasSetas.total(), 1);
 
     // Opção, com a pergunta aberta.
