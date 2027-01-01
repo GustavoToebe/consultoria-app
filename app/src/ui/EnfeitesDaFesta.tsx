@@ -3,7 +3,7 @@ import { AppState, StyleSheet, View } from 'react-native';
 import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, Path, Polygon, RadialGradient, Rect, Stop, Text as TextoSvg } from 'react-native-svg';
 
-import { ANO_NOVO, CHAO, CHAPEU, estrela, festaDoInstante, type Festa, LACO, type ModoDaAbertura, NATAL, PINHEIRO, raiosDoFogo, sorteioFixo } from '../abertura/festas';
+import { ANO_NOVO, anoDaVirada, CHAO, CHAPEU, estrela, festaDoInstante, type Festa, LACO, type ModoDaAbertura, NATAL, PINHEIRO, raiosDoFogo, sorteioFixo } from '../abertura/festas';
 import { COR } from '../abertura/medidas';
 
 /*
@@ -212,6 +212,7 @@ export function LacoDoPresente({ modo }: { modo: ModoDaAbertura }) {
 
 function AnoNovo({ largura, altura, modo, animar, miolo, topoSeguro = 0 }: Props) {
   const c = ANO_NOVO[modo];
+  const [ano] = useState(() => anoDaVirada(Date.now()));
   const vermelho = COR.marca;
   const lado = recuoDoLado(largura);
   const larguraDoAno = Math.min(largura, 760, Math.max(320, largura * 0.42));
@@ -236,7 +237,7 @@ function AnoNovo({ largura, altura, modo, animar, miolo, topoSeguro = 0 }: Props
     <>
       {altura > 560 && (
         <Svg width={larguraDoAno} height={(larguraDoAno * 118) / 390} viewBox="0 700 390 118" style={[estilos.solto, { left: (largura - larguraDoAno) / 2, bottom: 26 }]} {...decorativo}>
-          <TextoSvg x={195} y={806} textAnchor="middle" fontSize={130} fontWeight="700" letterSpacing={2} fill={c.ouro} fillOpacity={0.07} stroke={c.ouro} strokeOpacity={c.contornoDoAno} strokeWidth={1.5}>2027</TextoSvg>
+          <TextoSvg x={195} y={806} textAnchor="middle" fontSize={130} fontWeight="700" letterSpacing={2} fill={c.ouro} fillOpacity={0.07} stroke={c.ouro} strokeOpacity={c.contornoDoAno} strokeWidth={1.5}>{ano}</TextoSvg>
         </Svg>
       )}
       {fogos.map((f, i) => <Fogo key={i} {...f} animar={animar} />)}

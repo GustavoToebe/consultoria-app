@@ -833,6 +833,25 @@ for (const largura of [390, 1280]) {
   });
 }
 
+// No celular o contador e o interruptor dividem a linha; sem ver a dieta o contador vira "Pelo menos N" e o rótulo
+// não pode virar "Avisar o…".
+for (const largura of [360, 390]) {
+  test(`o "Avisar o aluno" do rodapé aparece inteiro em ${largura}px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await abrir(page, {
+      enviada: false,
+      planos: [{ tipo: 'treino', plano: { ...TREINO, rascunhoAlteradoDepoisDePublicar: true } }, { tipo: 'dieta', plano: RASCUNHO }],
+      permissoes: PERMISSOES.filter((p) => !p.startsWith('DIETA_')),
+    });
+    await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+    const rodape = rodapeDa(page.getByRole('dialog', { name: TITULO }));
+    await expect(rodape.getByText('Pelo menos 1 alteração')).toBeVisible();
+    const rotulo = rodape.getByText('Avisar o aluno', { exact: true });
+    await expect(rotulo).toBeVisible();
+    expect(await rotulo.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
 test('layout do rodapé na folha estreita do PC (900 px): contador e opções na linha 1, o botão na linha 2 na largura toda', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 900 });
   const { errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: { ...TREINO, rascunhoAlteradoDepoisDePublicar: true } }, { tipo: 'dieta', plano: RASCUNHO }] });
