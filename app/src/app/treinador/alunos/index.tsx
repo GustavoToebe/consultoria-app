@@ -54,6 +54,7 @@ import { CabecalhoDasColunas, LARGURA_DAS_COLUNAS, LinhaDaLista, ListaDeLinhas, 
 import { Selo } from '../../../ui/Selo';
 import { Tela } from '../../../ui/Tela';
 import { Texto } from '../../../ui/Texto';
+import { guardarPercurso } from '../../../ui/percursoDaLista';
 import { useAtrasado } from '../../../ui/useCarregar';
 import { useCarregarDaSessao } from '../../../ui/cacheDaSessao';
 import { BolinhaDoGrupo, CelulaDoAluno, estiloDoUltimo, GradeDeGrupos } from '../../../treinador/GruposDaLista';
@@ -164,6 +165,11 @@ export default function Alunos() {
   // Grupos da página que veio (D1): Para revisar, Atrasados, Em dia e Sem pasta com período; grupo vazio não aparece. Na ordem
   // por atraso, um grupo só: agrupar pela atualização embaralharia a ordem que o servidor mandou.
   const grupos = agruparAlunos(dados?.itens ?? [], veAtualizacao && filtros.ordem !== 'ATRASO');
+  // As setas de aluno da ficha andam nesta mesma lista: a ordem da tela, com a busca e os filtros.
+  const lembrarOPercurso = (alunoId: string) => guardarPercurso({
+    busca: termo, filtros: pedidoDaApi(filtros, usuario?.id), agrupada: veAtualizacao && filtros.ordem !== 'ATRASO', pagina, tamanho: TAMANHO_PAGINA,
+    total: dados?.total ?? 0, ids: grupos.flatMap((g) => g.itens.map((a) => a.id)), atual: alunoId,
+  });
   // Sem ver atualizações a API manda `atualizacao` nula (coluna "—" em toda linha); sem REGISTRO_LER, "Último registro" não existe (N2).
   const colunas = colunasDaLista(COLUNAS, { atualizacao: veAtualizacao, registro: veRegistro });
   // A entrada em cascata segue a ordem da tela, de um grupo para o outro.
@@ -186,7 +192,7 @@ export default function Alunos() {
         {g.itens.map((a, i) => (
           <EntradaEmCascata key={a.id} indice={inicios[gi] + i} animar={animar}>
             <LinhaAluno aluno={a} colunas={colunas} responsavel={nomeDoResponsavel(a.responsavelId)} podeEditar={podeEditar} veRegistro={veRegistro} veFinanceiro={pode('FINANCEIRO_LER')}
-              selecionando={selecionando} marcado={marcados.has(a.id)} aoMarcar={() => alternar(a.id)} />
+              selecionando={selecionando} marcado={marcados.has(a.id)} aoMarcar={() => alternar(a.id)} aoIrParaAFicha={() => lembrarOPercurso(a.id)} />
           </EntradaEmCascata>
         ))}
       </ListaDeLinhas>
@@ -316,6 +322,8 @@ interface PropsDaLinhaAluno {
   selecionando: boolean;
   marcado: boolean;
   aoMarcar: () => void;
+  /** Antes de abrir a ficha por aqui: guarda a ordem da lista para as setas de aluno. */
+  aoIrParaAFicha: () => void;
 }
 
 /** Quantos botões a linha tem ao lado: WhatsApp, abrir em janela (só no aplicativo de computador) e lápis. */
@@ -328,7 +336,7 @@ const botoesDaLinha = (podeEditar: boolean, whatsApp: boolean) => Number(whatsAp
  * o lápis (editar cadastro) ficam antes da seta, fora do link. No PC a linha é linha de tabela (divisória e realce, sem caixa). No Selecionar a linha inteira
  * vira a caixa de marcar (sem link, sem botões).
  */
-function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFinanceiro, selecionando, marcado, aoMarcar }: PropsDaLinhaAluno) {
+function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFinanceiro, selecionando, marcado, aoMarcar, aoIrParaAFicha }: PropsDaLinhaAluno) {
   const { pode } = useSessao();
   const { width } = useWindowDimensions();
   const atualizacao = aluno.atualizacao ? statusAtualizacaoTreinador(aluno.atualizacao) : null;
@@ -393,7 +401,7 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
       ) : null}
       {podeEditar ? (
         <IconeBotao moldura Icone={Pencil} rotulo={`Editar cadastro de ${aluno.nome}`}
-          aoTocar={() => router.push({ pathname: '/treinador/alunos/[id]', params: { id: aluno.id, editar: '1' } })} />
+          aoTocar={() => { aoIrParaAFicha(); router.push({ pathname: '/treinador/alunos/[id]', params: { id: aluno.id, editar: '1' } }); }} />
       ) : null}
     </View>
   ) : undefined;
@@ -404,7 +412,7 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
       selos={selos}
       colunas={comColunas}
       href={ficha}
-      aoAbrir={() => router.push(ficha)}
+      aoAbrir={() => { aoIrParaAFicha(); router.push(ficha); }}
       // Parou em cima: o cabeçalho e o Resumo da ficha já vêm para o cache da sessão (texto D, 15/12).
       aoPararEmCima={() => preCarregarResumoDaFicha(aluno.id, pode)}
       rotulo={rotulo}

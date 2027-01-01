@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
-import { espaco } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { coresDoDesabilitado } from '../ui/desabilitado';
 import { DesenhoDaCaixa } from '../ui/LinhaDaLista';
+import { sobre } from '../ui/sobre';
 
 /**
  * Marcar vários itens numa folha e adicionar de uma vez (31/12, `docs/planos/menos-cliques.md`, D7): a seleção, a caixa da linha e o
@@ -56,7 +57,24 @@ export function ComCaixa({ marcado, desabilitado = false, children }: { marcado:
   );
 }
 
+/** A linha inteira como caixa de marcar, nas folhas simples (suplemento e ergogênico): caixa à esquerda e os textos ao lado. */
+export function LinhaDeMarcar({ rotulo, marcado, aoAlternar, children }: { rotulo: string; marcado: boolean; aoAlternar: () => void; children: ReactNode }) {
+  const { cores } = useTema();
+  // O react-native-web só trata o Espaço em botão; numa caixa de marcar ele é a tecla esperada (e rolaria a folha).
+  const espacoMarca = Platform.OS === 'web' ? {
+    onKeyDown: (e: { key: string; repeat?: boolean; preventDefault: () => void }) => { if (e.key === ' ') { e.preventDefault(); if (!e.repeat) aoAlternar(); } },
+  } as object : null;
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={rotulo} accessibilityState={{ checked: marcado }} aria-checked={marcado} onPress={aoAlternar} {...espacoMarca}
+      style={(e) => [estilos.opcao, { borderColor: marcado ? cores.bordaCampo : cores.borda, backgroundColor: marcado ? cores.superficie3 : sobre(e) ? cores.sobre : cores.superficie }]}>
+      <ComCaixa marcado={marcado}><View style={estilos.textos}>{children}</View></ComCaixa>
+    </Pressable>
+  );
+}
+
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
+  opcao: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), minHeight: ALVO_TOQUE },
+  textos: { flex: 1, minWidth: 0, gap: 2 },
   desabilitada: { width: 24, height: 24, borderWidth: 1, borderRadius: 4 },
 });

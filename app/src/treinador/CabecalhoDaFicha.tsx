@@ -42,19 +42,21 @@ interface Props {
   aoMarcarCompromisso?: () => void;
   /** As abas da ficha, 20 px abaixo da linha do nome, na mesma borda esquerda. */
   abas?: ReactNode;
+  /** "Aluno anterior" e "Próximo aluno" (`SetasDeAluno`), na linha da trilha; recebe se cabe o "3 de 34". */
+  setas?: (comTexto: boolean) => ReactNode;
   /** O toque no chip do plano publicado: abre a aba Planos (sem isto, o chip não é clicável). */
   aoAbrirPlanos?: () => void;
 }
 
 /**
  * Cabeçalho da ficha do aluno (18/11, `docs/planos/ficha-do-aluno-cabecalho.md`), próprio da ficha (o `ui/Cabecalho` das
- * outras telas não muda). Linha 1: a seta sem moldura e a trilha "Alunos › nome". Linha 2, 16 px abaixo: foto de 56 px, o
+ * outras telas não muda). Linha 1: a seta sem moldura, a trilha "Alunos › nome" e, na ficha aberta pela lista, as setas de aluno. Linha 2, 16 px abaixo: foto de 56 px, o
  * nome (o único h1) e os chips das datas (`chipsDoCabecalho`, 14/12: tempo relativo, data completa na dica); à direita o selo, o WhatsApp (só com
  * telefone válido), o "Marcar compromisso" (só o ícone quando desce) e o ⋯, que
  * descem para baixo do nome quando o cabeçalho tem menos de 600 px. Linha 3, 20 px abaixo: as abas. Foto, nome, abas e
  * cartões partem da mesma borda esquerda.
  */
-export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, aoMarcarCompromisso, abas, aoAbrirPlanos }: Props) {
+export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, aoMarcarCompromisso, abas, setas, aoAbrirPlanos }: Props) {
   const hoje = useHojeEmBrasilia();
   const { offline, pode } = useSessao();
   const { cores } = useTema();
@@ -113,9 +115,10 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, aoMarcarC
           <Texto variante="suave" accessible={false}>›</Texto>
           <Texto variante="suave" numberOfLines={1} style={[estilos.atual, { color: cores.texto }]}>{nome}</Texto>
         </View>
-        {offline ? <View style={estilos.semConexao}><Selo texto="Sem conexão" tipo="neutro" Icone={WifiOff} /></View> : null}
+        {setas?.(emLinha)}
+        {offline ? <View style={setas ? null : estilos.semConexao}><Selo texto="Sem conexão" tipo="neutro" Icone={WifiOff} /></View> : null}
         {/* O sino no canto de cima à direita, como no `ui/Cabecalho` das outras telas do treinador (N4, 21/12). */}
-        {fixo ? <View style={offline ? null : estilos.semConexao}>{fixo}</View> : null}
+        {fixo ? <View style={offline || setas ? null : estilos.semConexao}>{fixo}</View> : null}
       </View>
       <View style={[estilos.linha2, emLinha ? estilos.centrada : estilos.noTopo, balaoAberto && estilos.porCima]}>
         {foto}

@@ -1,24 +1,16 @@
 import { usePathname } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { listarAlunos } from '../../api/rotas';
-import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
-import { contextoDaRota, distincoesDaLista, gruposDePedidos, type GrupoDePedidos, type PedidoPronto } from '../../dominio/agente';
-import { dadosEmDia } from '../../dominio/dadosEmDia';
+import { contextoDaRota, gruposDePedidos, type GrupoDePedidos, type PedidoPronto } from '../../dominio/agente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
-import { Campo } from '../../ui/Campo';
+import { espaco, fontes, RAIO } from '../../tema/tokens';
 import { useFestaAgora } from '../../ui/EnfeitesDaFesta';
-import { textoDoErro } from '../../ui/erros';
-import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../../ui/Estados';
 import { ItemDeLista } from '../../ui/ItemDeLista';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { useAtrasado, useCarregar } from '../../ui/useCarregar';
+import { EscolhaDoAluno } from '../EscolhaDoAluno';
 import { focarNaConversa, idDoGrupo, useAgente } from './agente';
 import { GARANTIAS, ICONES_DOS_GRUPOS } from './icones';
 import { SimboloDoOver } from './SimboloDoOver';
@@ -45,7 +37,7 @@ export function ComecoDaConversa() {
   if (aberto && passo?.pedido) {
     const { pedido } = passo;
     return (
-      <EscolhaDoAluno aoEscolher={(a) => {
+      <EscolhaDoAluno semAlunos="Cadastre um aluno em Alunos para pedir algo sobre ele." aoEscolher={(a) => {
         escolherAluno(a);
         irAoPasso({ grupo: aberto.chave });
         usar(pedido, a.nome);
@@ -99,39 +91,6 @@ function Grupos({ grupos, nome, aoAbrir }: { grupos: GrupoDePedidos[]; nome: str
         </View>
       ) : null}
       <ListaComIcones compacta itens={GARANTIAS} />
-    </View>
-  );
-}
-
-/** A mesma lista da tela Alunos (ativos, 30 por vez), com o nome e, no nome repetido, o que separa um do outro: escolher põe o aluno no contexto. */
-function EscolhaDoAluno({ aoEscolher }: { aoEscolher: (aluno: { id: string; nome: string }) => void }) {
-  const { width } = useWindowDimensions();
-  const hoje = useHojeEmBrasilia();
-  const [busca, setBusca] = useState('');
-  const termo = useAtrasado(busca.trim());
-  const alunos = useCarregar(`agente-alunos:${termo}`, () => listarAlunos({ busca: termo }));
-  const dados = dadosEmDia(alunos.dados, alunos.carregando);
-  const resultado = () => {
-    if (alunos.erro) return <MensagemErro texto={`Não deu para carregar os alunos. ${textoDoErro(alunos.erro)}`} erro={alunos.erro} tentarDeNovo={alunos.recarregar} />;
-    if (!dados) return <Esqueleto texto="Carregando alunos" cartoes={3} />;
-    if (!dados.itens.length) {
-      return termo ? <Vazio nivel={3} titulo="Nenhum aluno encontrado" texto="Confira o nome. A busca olha só os alunos ativos." />
-        : <Vazio nivel={3} titulo="Nenhum aluno ativo" texto="Cadastre um aluno em Alunos para pedir algo sobre ele." />;
-    }
-    const distincoes = distincoesDaLista(dados.itens, hoje);
-    return (
-      <>
-        <View role="list" aria-label="Alunos" style={estilos.lista}>
-          {dados.itens.map((a) => <View key={a.id} role="listitem"><ItemDeLista titulo={a.nome} detalhe={distincoes.get(a.id)} aoTocar={() => aoEscolher({ id: a.id, nome: a.nome })} /></View>)}
-        </View>
-        {dados.total > dados.itens.length ? <Texto variante="pequeno">{`${dados.itens.length} de ${dados.total}. Digite o nome para achar os outros.`}</Texto> : null}
-      </>
-    );
-  };
-  return (
-    <View style={estilos.comeco}>
-      <Campo rotulo="Buscar aluno" valor={busca} aoMudar={setBusca} autoFocus={width >= LARGURA_MENU_LATERAL} autoCorrect={false} autoComplete="off" returnKeyType="search" />
-      {resultado()}
     </View>
   );
 }

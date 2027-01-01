@@ -94,7 +94,7 @@ export const ativarRegra = (id: string) => requisicao<RegraDeAutomacao>(`/automa
 export const pausarRegra = (id: string) => requisicao<RegraDeAutomacao>(`/automacoes/regras/${seg(id)}/pausar`, { metodo: 'POST' });
 export const excluirRegra = (id: string) => requisicao<void>(`/automacoes/regras/${seg(id)}`, { metodo: 'DELETE' });
 
-export const paraRevisar = (pagina: number) => requisicao<PaginaDeEntregas>(`/automacoes/revisar?pagina=${pagina}`);
+export const paraRevisar = (pagina: number, sinal?: AbortSignal) => requisicao<PaginaDeEntregas>(`/automacoes/revisar?pagina=${pagina}`, { sinal });
 export const historicoDeEntregas = (filtro: FiltroDoHistorico, pagina: number) =>
   requisicao<PaginaDeEntregas>(`/automacoes/historico?filtro=${filtro}&pagina=${pagina}`);
 export const proximosDaRegra = (id: string) => requisicao<ProximosDestinatarios>(`/automacoes/regras/${seg(id)}/proximos`);

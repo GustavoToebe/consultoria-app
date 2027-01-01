@@ -1,12 +1,14 @@
 import { Plus, TriangleAlert } from 'lucide-react-native';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { DocumentoDoPost } from '../../api/posts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
 import { PAGINAS_MAXIMAS, type MarcaDoPost } from '../../dominio/post';
+import { moverPara } from '../../dominio/reordenar';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
+import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { coresDaEdicao } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
@@ -15,14 +17,16 @@ import { PreviaDaPagina } from './PreviaDaPagina';
 
 const LARGURA = 72;
 /** A miniatura com a borda dela, a folga e o contorno do item. */
-const larguraDoItem = (miniatura: number) => miniatura + 2 + 2 * espaco(0.5) + 4;
+const larguraDaPagina = (miniatura: number) => miniatura + 2 + 2 * espaco(0.5) + 4;
+/** Mais a alça de arrastar, à esquerda; o lugar dela fica mesmo sem alça, para a tira não andar quando a segunda página chega. */
+const larguraDoItem = (miniatura: number) => LARGURA_DA_ALCA + larguraDaPagina(miniatura);
 /** A coluna com a miniatura no mínimo e o lugar da barra de rolagem. */
 export const LARGURA_DA_COLUNA_DE_PAGINAS = larguraDoItem(LARGURA) + espaco(1.5);
 /** Quanto a miniatura em pé pode crescer com o que sobra na mesa. */
 const CRESCE_ATE = 48;
 
 /** Todas as páginas na ordem do arquivo, com o número e o alerta das que têm problema: em coluna ao lado da prévia (com `altura`) ou deitada embaixo dela. */
-export function TiraDePaginas({ documento, atual, comProblema, marca, altura, sobra = 0, travada, baixar, aoEscolher, aoAdicionar }: {
+export function TiraDePaginas({ documento, atual, comProblema, marca, altura, sobra = 0, travada, baixar, aoEscolher, aoMover, aoAdicionar }: {
   documento: DocumentoDoPost;
   atual: number;
   comProblema: readonly boolean[];
@@ -35,6 +39,8 @@ export function TiraDePaginas({ documento, atual, comProblema, marca, altura, so
   travada: string | null;
   baixar: (imagemId: string) => Promise<Blob>;
   aoEscolher: (i: number) => void;
+  /** Arrastar a página para outro lugar; as setas da barra de ações fazem o mesmo. */
+  aoMover: (de: number, para: number) => void;
   aoAdicionar: () => void;
 }) {
   const { cores, modo, preferencias } = useTema();
@@ -52,6 +58,13 @@ export function TiraDePaginas({ documento, atual, comProblema, marca, altura, so
     const lugar = Math.max(0, (atual - 1) * passo);
     rolagem.current?.scrollTo({ x: emPe ? 0 : lugar, y: emPe ? lugar : 0, animated: false });
   }, [atual, total, emPe, passo]);
+  // A página não tem id: a chave acompanha o arraste, senão a cópia encaixaria no lugar de onde saiu e as miniaturas piscariam.
+  const [ordem, setOrdem] = useState<readonly number[]>([]);
+  const chaves = ordem.length === total ? ordem : documento.paginas.map((_, i) => i);
+  const arraste = useArrasteDaLista({
+    total: travada === null ? total : 0, eixo: emPe ? 'vertical' : 'horizontal', folga: espaco(emPe ? 0.25 : 0.5),
+    aoSoltar: (de, para) => { setOrdem(moverPara(chaves, de, para)); aoMover(de, para); },
+  });
   const edicao = coresDaEdicao(cores);
   // Em pé, ela termina junto com a página ao lado: a marca diz isso ao guarda de rolagem interna (e2e).
   const fina = { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema', ...(emPe && { rolagemNaAlturaDoVizinho: 'sim' }) } } as object;
@@ -70,7 +83,8 @@ export function TiraDePaginas({ documento, atual, comProblema, marca, altura, so
           {documento.paginas.map((pagina, i) => {
             const aberta = i === atual;
             return (
-              <View role="listitem" key={i} style={doItem}>
+              <View role="listitem" key={chaves[i]} style={doItem}><ItemArrastavel arraste={arraste} indice={i} style={estilos.item}>
+                <AlcaDeArraste arraste={arraste} indice={i} rotulo="Reordenar a página" />
                 <Pressable accessibilityRole="button" aria-current={aberta ? 'page' : undefined} accessibilityState={{ selected: aberta }}
                   accessibilityLabel={`Página ${i + 1} de ${total}${aberta ? ', aberta' : ''}${comProblema[i] ? ', com alerta' : ''}`} onPress={() => aoEscolher(i)}
                   style={(estado) => [estilos.pagina, { borderColor: aberta ? edicao.borda : sobre(estado) ? cores.bordaCampo : 'transparent', backgroundColor: aberta ? edicao.fundo : 'transparent' }]}>
@@ -82,7 +96,7 @@ export function TiraDePaginas({ documento, atual, comProblema, marca, altura, so
                     <Texto variante="pequeno" cor={cores.texto} style={aberta ? estilos.forte : undefined}>{String(i + 1).padStart(2, '0')}</Texto>
                   </View>
                 </Pressable>
-              </View>
+              </ItemArrastavel></View>
             );
           })}
         </View>
@@ -98,6 +112,7 @@ const estilos = StyleSheet.create({
   rolagemEmPe: { flexGrow: 0, flexShrink: 1 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   coluna: { gap: espaco(0.5) },
+  item: { flexDirection: 'row', justifyContent: 'flex-end' },
   pagina: { padding: espaco(0.5), borderWidth: 2, borderRadius: RAIO_CONTROLE, gap: espaco(0.5) },
   miniatura: { borderWidth: 1, borderRadius: 6, overflow: 'hidden' },
   numero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.5) },

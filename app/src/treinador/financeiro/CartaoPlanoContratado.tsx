@@ -1,4 +1,4 @@
-import { ChevronRight, Plus } from 'lucide-react-native';
+import { ChevronRight, Plus, Receipt } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -36,6 +36,7 @@ import { ICONE_DO_SELO } from '../iconesDosSelos';
 import { SituacaoDaCobranca } from './AbaCobrancas';
 import { avisoDeConflito, ehConflito } from './comum';
 import { ContratoNoCartao } from './ContratoNoCartao';
+import { FolhaDaCobrancaAvulsa } from './FolhaDaCobrancaAvulsa';
 import { FolhaDeContratacao } from './FolhaDeContratacao';
 import { FolhaDeEncerrar } from './FolhaDeEncerrar';
 import { FolhaPagamentoDoSaldo } from './FolhaPagamentoDoSaldo';
@@ -63,7 +64,8 @@ function rotuloDaCobranca(c: CobrancaResponse): string {
  * últimas 3 cobranças numa tabela compacta (as colunas das Cobranças do Financeiro) com "Ver todas no Financeiro" já
  * filtrado pelo aluno, e o responsável financeiro numa linha própria. Com `FINANCEIRO_ALTERAR`: contrata, altera, troca de
  * plano, pausa, retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
- * O valor da cobrança nunca é digitado aqui: sai do plano ou da contratação, no servidor.
+ * O valor da mensalidade nunca é digitado aqui: sai do plano ou da contratação, no servidor. "Nova cobrança" (01/01) abre a
+ * avulsa do Financeiro com este aluno já escolhido, com ou sem plano; só a confirmação de lá gera.
  */
 export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, telefoneAluno, dataNascimento: _dataNascimento, alunoAcessoMotivo, aoAlterarAluno, aoGerarContrato, esticar }: {
   /** Último cartão de uma coluna da ficha: cresce até a base da linha (09/12, sem faixa vazia embaixo das colunas). */
@@ -71,7 +73,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   alunoId: string;
   ativo: boolean;
   anonimizado: boolean;
-  alunoNome?: string;
+  alunoNome: string;
   telefoneAluno?: string | null;
   dataNascimento?: string | null;
   alunoAcessoMotivo?: AlunoDetalhe['acessoDesativadoMotivo'];
@@ -98,6 +100,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   // A contratação de quando abriu: se a recarga depois da troca falhar, a folha continua mostrando o resultado.
   const [trocando, setTrocando] = useState<ContratacaoResponse | null>(null);
   const [pagandoSaldo, setPagandoSaldo] = useState(false);
+  const [novaCobranca, setNovaCobranca] = useState(false);
 
   const lista = contratacoes.dados;
   const vigente = lista?.find((c) => c.situacao !== 'ENCERRADA') ?? null;
@@ -143,7 +146,12 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
 
   return (
     <Cartao titulo="Plano contratado" descricao="O plano comercial deste aluno com você." style={esticar ? estilos.esticar : undefined}
-      acoes={podeContratar ? <Botao rotulo="Contratar plano" tipo="acao" Icone={Plus} aoTocar={() => setFormulario('contratar')} /> : undefined}>
+      acoes={podeAlterar && ativo ? (
+        <>
+          <Botao rotulo="Nova cobrança" tipo="secundario" Icone={Receipt} aoTocar={() => setNovaCobranca(true)} />
+          {podeContratar ? <Botao rotulo="Contratar plano" tipo="acao" Icone={Plus} aoTocar={() => setFormulario('contratar')} /> : null}
+        </>
+      ) : undefined}>
       {contratacoes.erro ? <MensagemErro texto={textoDoErro(contratacoes.erro)} erro={contratacoes.erro} tentarDeNovo={recarregarContratacoes} /> : null}
       {!lista && contratacoes.carregando ? <Esqueleto /> : null}
       {lista && !vigente ? (
@@ -233,6 +241,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
         <FolhaDeContratacao alunoId={alunoId} contratacao={formulario === 'alterar' ? vigente : null}
           aoFechar={() => setFormulario(null)} aoMudar={recarregar} aoGerarContrato={aoGerarContrato} />
       ) : null}
+      {novaCobranca ? <FolhaDaCobrancaAvulsa aluno={{ id: alunoId, nome: alunoNome }} aoFechar={() => setNovaCobranca(false)} aoGerar={recarregar} /> : null}
       {idAberto ? (
         // ← → andam pelas "Últimas cobranças" quando a aberta é uma delas; a do contrato (ou a do saldo) fica sozinha.
         <ModalDaCobranca cobrancaId={idAberto} cobrancas={cobrancas.dados} erro={cobrancas.erro} aoTentarDeNovo={recarregarCobrancas}

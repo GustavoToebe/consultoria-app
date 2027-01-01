@@ -5,7 +5,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 - [Ramos e planos com situação vencida](ramos.md) · Foto de 31/12: o que ainda está fora da main e o que já pode sair.
 - [Letra legível no app do aluno](letra-legivel-no-app-do-aluno-30-12.md) · Em andamento (branch `aluno-letra-legivel`; falta a CI). Recado do treinador numa peça só, trocas da dieta em botão e lista, e nada que o aluno precise ler em cinza ou menor que 15 px.
-- [Menos cliques no dia a dia](menos-cliques.md) · Em andamento (branch `menos-cliques-2-7`): achar e abrir o aluno e dois filtros à vista já na `main`; começar treino e marcar refeição no Início, vários alimentos de uma vez, "Enviar e abrir a próxima", "Registrar pagamento" na linha e atalhos do Perfil prontos para revisar.
+- [Menos cliques no dia a dia](menos-cliques.md) · Em andamento (branch `menos-cliques-5-10`): o resto já na `main`; faltam subir "Nova cobrança" na ficha, "Gerar contrato" em Contratos, pendência de pagamento direto no Meu plano, folha "Aluno cadastrado" e "Enviar todos no app" nas Automações.
 - [Tempos de entrega](tempos-de-entrega.md) · Em andamento: três tempos nos próximos dez lotes e, depois, o piloto do cache do build.
 - [Financeiro: Novo lançamento e Categorias](financeiro-lancamento-categorias.md) · Concluído (#634, publicado em 31/12): novo lançamento, categorias com o uso do mês e contas com banco. A chave Pix mascarada na conta vem depois.
 - [Versão do app e bloqueio do APK antigo](versao-do-app-e-bloqueio-de-apk.md) · Em andamento (PR #587 no ar, desligado; ficha e Ajustes na branch `bloqueio-de-versao-resto`). Falta, com o Gustavo: testar num APK antigo, ligar, decidir onde vai a contagem por versão e quando voltar o APK.

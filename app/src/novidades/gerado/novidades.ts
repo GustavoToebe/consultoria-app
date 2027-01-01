@@ -43,6 +43,28 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-arrastar-perguntas-e-paginas",
+    "data": "2027-01-01",
+    "titulo": "Arraste perguntas, seções e páginas do post",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "QUESTIONARIO_ALTERAR",
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No questionário e nos posts, a ordem muda arrastando pela alça. As setas continuam.",
+    "corpo": "- **Questionário:** seções, perguntas e opções.\n- **Posts:** as páginas do carrossel, pela miniatura.\n- Depois de soltar, **Desfazer** volta a ordem de antes.",
+    "prs": [
+      674
+    ]
+  },
+  {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
     "data": "2027-01-01",
     "titulo": "Escolha a cor de cada tipo de série",
@@ -61,6 +83,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       665
+    ]
+  },
+  {
+    "id": "nov-2027-01-ficha-com-menos-toques",
+    "data": "2027-01-01",
+    "titulo": "Ficha do aluno com menos toques",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Setas para o próximo aluno da lista, convite direto no WhatsApp e as alterações da anamnese aplicadas de uma vez.",
+    "corpo": "- **Aluno anterior e próximo:** na ficha aberta pela lista de Alunos, as setas andam na mesma ordem, com a mesma busca e os mesmos filtros, e mantêm a aba.\n- **Convidar pelo WhatsApp:** no Acesso ao app, gera o convite e abre a conversa com a mensagem pronta. Quem envia é você.\n- **Aplicar todas ao cadastro:** na anamnese com duas ou mais alterações para revisar, uma confirmação mostra o antes e o depois de cada uma.",
+    "prs": [
+      674
     ]
   },
   {
@@ -104,6 +147,28 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-liberar-aluno-e-avisos-de-uma-vez",
+    "data": "2027-01-01",
+    "titulo": "Libere o aluno e envie os avisos de uma vez",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_ALTERAR",
+      "REGISTRO_REAGIR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao cadastrar um aluno, envie o acesso, use um pacote e contrate o plano na mesma folha. Nas Automações, envie todos os avisos depois de conferir a lista.",
+    "corpo": "- **Novo aluno:** depois de salvar, uma folha reúne enviar acesso, usar pacote (entra como rascunho) e contratar plano. Tudo é opcional.\n- **Automações, Para revisar:** Enviar todos no app mostra cada mensagem antes, para você desmarcar quem não deve receber.",
+    "prs": [
+      675
+    ]
+  },
+  {
     "id": "nov-2027-01-marcar-todas",
     "data": "2027-01-01",
     "titulo": "No treino: marque as séries de uma vez e leve o peso para as próximas",
@@ -120,6 +185,47 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       668
+    ]
+  },
+  {
+    "id": "nov-2027-01-menos-toques-cobranca-e-contrato",
+    "data": "2027-01-01",
+    "titulo": "Menos toques na cobrança e no contrato",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "FINANCEIRO_ALTERAR",
+      "CONTRATO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Crie uma cobrança pela ficha com o aluno já escolhido e gere contratos direto na tela Contratos.",
+    "corpo": "- **Ficha, no Plano contratado:** Nova cobrança abre com o aluno já escolhido.\n- **Contratos:** Gerar contrato começa pela escolha do aluno e abre a geração na ficha dele.",
+    "prs": [
+      675
+    ]
+  },
+  {
+    "id": "nov-2027-01-pagamento-abre-no-meu-plano",
+    "data": "2027-01-01",
+    "titulo": "O aviso de pagamento abre direto em Meu plano",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Tocar em Pagamento em aberto ou em Pausa do acesso, no Início, abre a Conta já em Meu plano, com a cobrança à vista.",
+    "corpo": "",
+    "prs": [
+      675
     ]
   },
   {
@@ -243,6 +349,48 @@ export const NOVIDADES: readonly Novidade[] = [
     "resumo": "Na ficha do aluno, Trocar plano mostra o antes e o depois da contratação e de cada cobrança em aberto, e só grava quando você confirma. Na Visão geral do Financeiro, o recebido por plano agora fecha com o total, com a linha Avulsas e acordos.",
     "corpo": "- Escolha se o valor novo vale **no próximo ciclo** ou **agora**. Treino e dieta mudam na hora, nas duas opções.\n- Cobranças pagas e vencidas não mudam.\n- Se a primeira cobrança do plano novo ficar longe, a data aparece em destaque antes de confirmar.",
     "prs": []
+  },
+  {
+    "id": "nov-2027-01-varios-suplementos-de-uma-vez",
+    "data": "2027-01-01",
+    "titulo": "Adicione vários suplementos de uma vez na dieta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Dieta",
+    "para": [
+      "DIETA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em 'Suplemento da biblioteca', marque todos os que quer e adicione de uma vez, como nos alimentos.",
+    "corpo": "- As marcas continuam quando você muda a busca, e o rodapé mostra os nomes marcados.\n- **Ergogênico da biblioteca** funciona do mesmo jeito.\n- A dose, o horário e a observação continuam por sua conta.",
+    "prs": [
+      674
+    ]
+  },
+  {
+    "id": "nov-2027-01-visto-e-proximo",
+    "data": "2027-01-01",
+    "titulo": "Dê o visto e passe para o próximo treino num toque",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [
+      "REGISTRO_REAGIR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/treinos-concluidos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No Início, em Treinos concluídos, o treino aberto agora tem Marcar como visto e Visto e próximo.",
+    "corpo": "- **Visto e próximo** marca o treino aberto e já mostra o seguinte da lista. No último, marca e fecha.\n- **Marcar como visto** continua podendo ser desfeito: toque de novo.\n- É o mesmo visto da ficha do aluno.",
+    "prs": [
+      674
+    ]
   },
   {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",

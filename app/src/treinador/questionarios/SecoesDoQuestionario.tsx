@@ -1,16 +1,17 @@
 import { ArrowDown, ArrowUp, ChevronsDownUp, ChevronsUpDown, Copy, Plus, Trash2 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ConteudoQuestionario, FinalidadeQuestionario, PerguntaAtualizacao, TipoPergunta } from '../../api/tipos';
 import {
-  acoesRapidas, aceitaObrigatoria, adicionarPergunta, adicionarPrimeiraPergunta, adicionarRapido, adicionarSecao, alterarCondicaoDaSecao, alterarDescricaoDaSecao, alterarPergunta, alterarSecao, duplicarPerguntaNaSecao, moverParaSecao, moverPergunta, moverSecao,
+  acoesRapidas, aceitaObrigatoria, adicionarPergunta, adicionarPrimeiraPergunta, adicionarRapido, adicionarSecao, alterarCondicaoDaSecao, alterarDescricaoDaSecao, alterarPergunta, alterarSecao, duplicarPerguntaNaSecao, levarPergunta, levarSecao, moverParaSecao, moverPergunta, moverSecao,
   editorVazio, novaPergunta, podeAdicionar, podeAdicionarSecao, podeDuplicar, removerPergunta, removerSecao, resumoDosItens, ROTULO_DO_TIPO, ROTULO_MAIS_TIPOS, textoDaCondicao,
   type ProblemasAgrupados,
 } from '../../dominio/editorQuestionario';
 import { escalaDaNota, LIMITES_QUESTIONARIO as L, maximoDeFotos } from '../../dominio/questionario';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
+import { AlcaDeArraste, ItemArrastavel, useArrasteDaLista, type ArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
@@ -21,7 +22,8 @@ import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
-import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { CabecalhoDoItem, TELA_ESTREITA } from '../plano/CabecalhoDoItem';
 import { colunasDasPerguntas } from '../../dominio/colunasDoQuestionario';
 import { chaveDaSecao, idDoBloco, quantasPerguntas } from '../../dominio/indiceDoQuestionario';
 import { chaveDaPergunta } from '../../dominio/resumoDoQuestionario';
@@ -48,7 +50,8 @@ interface Props {
 
 /**
  * Seções e perguntas do questionário (molde: `SecoesDeMobilidade`). Cada pergunta é um cartão recolhível, como o
- * exercício no treino; PESO e Data só uma vez, FOTOS até 6. Nada é salvo aqui: o pai guarda o rascunho.
+ * exercício no treino; PESO e Data só uma vez, FOTOS até 6. Nada é salvo aqui: o pai guarda o rascunho. Seções e perguntas mudam de
+ * lugar pelas setas ou pela alça ⠿ (01/01/2027); pergunta só dentro da seção dela (para outra, "Mover para a seção").
  */
 export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAbertas, aoAlternar, aoAlternarTodas, aoAbrir, problemas, somenteLeitura, finalidade = 'ATUALIZACAO', aoEditarSecao }: Props) {
   const { cores } = useTema();
@@ -58,6 +61,8 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
   const perguntaARemover = removerPerguntaDe ? c.secoes[removerPerguntaDe.secao]?.perguntas[removerPerguntaDe.pergunta] : undefined;
   const secaoARemover = removerSecaoN === null ? undefined : c.secoes[removerSecaoN];
   const novaSecaoPermissao = podeAdicionarSecao(c);
+
+  const arraste = useArrasteDaLista({ total: somenteLeitura ? 0 : c.secoes.length, folga: espaco(1), aoSoltar: (de, para) => aoMudar((x) => levarSecao(x, de, para)) });
 
   // Pergunta recém-criada: o foco vai ao texto dela (a pessoa já começa a digitar) depois de o cartão aberto entrar na página.
   const [focar, setFocar] = useState<string | null>(null);
@@ -104,7 +109,8 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
     {c.secoes.map((sec, si) => {
       const mudar = (m: (x: ConteudoQuestionario) => ConteudoQuestionario) => { aoEditarSecao?.(si); aoMudar(m); };
       // `nativeID`: destino do índice da tela larga (rolagem, foco e seção visível); o `Cartao` não o recebe.
-      return <View key={sec.uid ?? si} nativeID={idDoBloco(chaveDaSecao(si))} collapsable={false}><Cartao nivel={3} titulo={sec.titulo || `Seção ${si + 1}`} descricao={quantasPerguntas(sec.perguntas.length)}
+      return <ItemArrastavel key={sec.uid ?? si} arraste={arraste} indice={si}><View nativeID={idDoBloco(chaveDaSecao(si))} collapsable={false}><Cartao nivel={3} titulo={sec.titulo || `Seção ${si + 1}`} descricao={quantasPerguntas(sec.perguntas.length)}
+      marcador={arraste.ativo ? <AlcaDeArraste arraste={arraste} indice={si} rotulo={`Reordenar a seção ${sec.titulo || si + 1}`} /> : undefined}
       acoes={!somenteLeitura && c.secoes.length > 1 ? <View style={estilos.setas}>
         <IconeBotao Icone={ArrowUp} rotulo={`Subir a seção ${si + 1}`} desabilitado={si === 0} aoTocar={() => aoMudar((x) => moverSecao(x, si, -1))} />
         <IconeBotao Icone={ArrowDown} rotulo={`Descer a seção ${si + 1}`} desabilitado={si === c.secoes.length - 1} aoTocar={() => aoMudar((x) => moverSecao(x, si, 1))} />
@@ -122,8 +128,8 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
           própria altura; a ordem segue a leitura (esquerda para a direita, de cima para baixo). As linhas saem equilibradas
           e cada uma divide a largura toda (09/12, `ultimaLinha="esticar"`): a última linha incompleta deixava uma coluna
           acabando antes das outras, com a vaga vazia ao lado. */}
-      {sec.perguntas.length ? <Grade gap={espaco(2)} alinhar="inicio" ultimaLinha="esticar" colunas={(largura) => colunasDasPerguntas(largura, espaco(2))}>
-      {sec.perguntas.map((p, pi) => <CartaoDaPergunta key={p.id} pergunta={p} conteudo={c} posicao={pi} total={sec.perguntas.length}
+      {sec.perguntas.length ? <PerguntasDaSecao total={somenteLeitura ? 0 : sec.perguntas.length} aoSoltar={(de, para) => mudar((x) => levarPergunta(x, si, de, para))}>
+      {(daSecao) => sec.perguntas.map((p, pi) => <ItemArrastavel key={p.id} arraste={daSecao} indice={pi}><CartaoDaPergunta pergunta={p} arraste={daSecao} conteudo={c} posicao={pi} total={sec.perguntas.length}
         aberta={estaAberta(p.id)} problemas={problemas.porPergunta.get(p.id) ?? []} secoes={c.secoes.map((s, i) => ({ i, titulo: s.titulo || `Seção ${i + 1}` }))} secaoAtual={si}
         somenteLeitura={somenteLeitura} finalidade={finalidade} podeDuplicar={podeDuplicar(c, si, pi).pode}
         aoAlternar={() => { aoEditarSecao?.(si); aoAlternar(p.id); }}
@@ -131,11 +137,11 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
         aoMover={(d) => mudar((x) => moverPergunta(x, si, pi, d))}
         aoDuplicar={() => mudar((x) => duplicarPerguntaNaSecao(x, si, pi))}
         aoMoverParaSecao={(para) => mudar((x) => moverParaSecao(x, { secao: si, pergunta: pi }, para))}
-        aoRemover={() => setRemoverPerguntaDe({ secao: si, pergunta: pi })} />)}
-      </Grade> : null}
+        aoRemover={() => setRemoverPerguntaDe({ secao: si, pergunta: pi })} /></ItemArrastavel>)}
+      </PerguntasDaSecao> : null}
       {somenteLeitura ? null : <FaixaRapida titulo={sec.titulo || `Seção ${si + 1}`} acoes={acoesRapidas(finalidade, c, si)} maisTipos={podeAdicionar(c, si, 'TEXTO')}
         aoAdicionar={(tipo) => adicionarJa(si, tipo)} aoMaisTipos={() => setAdicionarEm(si)} />}
-    </Cartao></View>;
+    </Cartao></View></ItemArrastavel>;
     })}
     {problemas.gerais.map((g) => <Texto key={g.caminho + g.mensagem} variante="pequeno" cor={cores.perigo}>{g.mensagem}</Texto>)}
     {somenteLeitura ? null : <LinhaDeAcoes>
@@ -158,6 +164,14 @@ export function SecoesDoQuestionario({ conteudo: c, aoMudar, estaAberta, todasAb
   </>;
 }
 
+/** A grade das perguntas com o arraste dela: numa coluna o destino é pela metade da altura; em duas ou três, pela linha. */
+function PerguntasDaSecao({ total, aoSoltar, children }: { total: number; aoSoltar: (de: number, para: number) => void; children: (arraste: ArrasteDaLista) => ReactNode }) {
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const colunas = (l: number) => colunasDasPerguntas(l, espaco(2));
+  const arraste = useArrasteDaLista({ total, aoSoltar, folga: espaco(1), eixo: colunas(largura) > 1 ? 'linhas' : 'vertical' });
+  return <View onLayout={aoMedir}><Grade gap={espaco(2)} alinhar="inicio" ultimaLinha="esticar" colunas={colunas}>{children(arraste)}</Grade></View>;
+}
+
 /**
  * Rodapé da seção (D11): os tipos mais usados em 1 clique e "Mais tipos…", que abre a galeria inteira (o "Adicionar
  * pergunta" de antes, que continua sendo o nome dela para o leitor de tela). Tipo que não cabe mais fica desabilitado com
@@ -177,9 +191,9 @@ function FaixaRapida({ titulo, acoes, maisTipos, aoAdicionar, aoMaisTipos }: {
   </View>;
 }
 
-function CartaoDaPergunta({ pergunta: p, conteudo, posicao, total, aberta, problemas, secoes, secaoAtual, somenteLeitura, finalidade, podeDuplicar: duplicavel,
+function CartaoDaPergunta({ pergunta: p, arraste, conteudo, posicao, total, aberta, problemas, secoes, secaoAtual, somenteLeitura, finalidade, podeDuplicar: duplicavel,
   aoAlternar, aoMudar, aoMover, aoDuplicar, aoMoverParaSecao, aoRemover }: {
-  pergunta: PerguntaAtualizacao; conteudo: ConteudoQuestionario; posicao: number; total: number; aberta: boolean; problemas: string[];
+  pergunta: PerguntaAtualizacao; arraste: ArrasteDaLista; conteudo: ConteudoQuestionario; posicao: number; total: number; aberta: boolean; problemas: string[];
   secoes: { i: number; titulo: string }[]; secaoAtual: number; somenteLeitura?: boolean; finalidade: FinalidadeQuestionario; podeDuplicar: boolean;
   aoAlternar: () => void; aoMudar: (parcial: Partial<PerguntaAtualizacao>) => void; aoMover: (d: -1 | 1) => void;
   aoDuplicar: () => void; aoMoverParaSecao: (para: number) => void; aoRemover: () => void;
@@ -188,6 +202,8 @@ function CartaoDaPergunta({ pergunta: p, conteudo, posicao, total, aberta, probl
   // "opcional" só onde existe a escolha (INFORMATIVO, por exemplo, não é nem uma coisa nem outra).
   const resumo = [resumoDoTipo(p), aceitaObrigatoria(p.tipo) ? (p.obrigatoria ? 'obrigatória' : 'opcional') : null, p.destaque ? 'no resumo' : null,
     p.mostrarSe ? 'com condição' : null, p.imagemId ? 'com imagem' : null].filter(Boolean).join(' · ');
+  // No celular o título divide a linha com quatro botões: o resumo e a alça descem para a linha de baixo.
+  const estreita = useWindowDimensions().width < TELA_ESTREITA;
   const outras = secoes.filter((s) => s.i !== secaoAtual).map((s) => ({ valor: String(s.i), rotulo: s.titulo }));
   // Mesma gramática dos outros editores: setas ↑↓ movem, chevron abre, lixeira remove (antes as setas ficavam no rodapé).
   // Aberta = em edição: sobe para a superfície do cartão com o contorno forte (o "escolhido sobe" do segmento; a de
@@ -195,7 +211,8 @@ function CartaoDaPergunta({ pergunta: p, conteudo, posicao, total, aberta, probl
   // contorno. O número da pergunta é contexto neutro, fora do título.
   // `nativeID`: destino do link de problema do índice (rolagem e foco).
   return <View nativeID={idDoBloco(chaveDaPergunta(p.id))} collapsable={false} style={[estilos.pergunta, { backgroundColor: aberta ? cores.superficie : cores.superficie2, borderColor: problemas.length ? cores.perigo : aberta ? cores.bordaCampo : cores.divisor }]}>
-    <CabecalhoDoItem titulo={p.rotulo || 'Pergunta sem texto'} contexto={`Pergunta ${posicao + 1}`} resumo={resumo} aberto={aberta} aoAlternar={aoAlternar} nomeDoItem={`a pergunta ${posicao + 1}`}
+    <CabecalhoDoItem alca={arraste.ativo ? <AlcaDeArraste arraste={arraste} indice={posicao} rotulo="Reordenar a pergunta" /> : undefined} titulo={p.rotulo || 'Pergunta sem texto'} contexto={`Pergunta ${posicao + 1}`} resumo={estreita ? undefined : resumo}
+      detalhe={estreita ? <Texto variante="suave" numerico>{resumo}</Texto> : undefined} aberto={aberta} aoAlternar={aoAlternar} nomeDoItem={`a pergunta ${posicao + 1}`}
       selo={problemas.length ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
       posicao={posicao} total={total} aoMover={somenteLeitura ? undefined : aoMover}
       remover={somenteLeitura ? undefined : <IconeBotao Icone={Trash2} rotulo={`Remover a pergunta ${posicao + 1}`} aoTocar={aoRemover} />} />
