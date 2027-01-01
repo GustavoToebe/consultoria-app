@@ -145,6 +145,54 @@ test('"Marcar todas" sem internet grava só o digitado, uma vez por série, e "D
   expect(api.errosDaPagina).toEqual([]);
 });
 
+/** O último envio de cada série, na ordem em que as séries chegaram: repetições e se ficou feita. */
+const ultimos = (enviados: RegistroEnvio[]) => [...new Map(enviados.map((r) => [r.serieUid, r])).values()].map((r) => [r.repeticoes, r.concluida]);
+
+test('"Desfazer" de "Marcar todas" não mexe na série corrigida depois', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await page.getByRole('button', { name: /^Marcar as 3 séries por fazer/ }).click();
+  await expect.poll(() => api.enviados.length).toBe(3);
+  await page.getByRole('button', { name: 'Editar série 1', exact: true }).click();
+  await reps(page, 1).fill('12');
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(() => ultimos(api.enviados)).toEqual([[12, true], [null, false], [null, false]]);
+  await expect(reps(page, 1)).toHaveValue('12');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('"Desfazer" de "Marcar todas" não apaga o digitado na série desmarcada depois', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await page.getByRole('button', { name: /^Marcar as 3 séries por fazer/ }).click();
+  await expect.poll(() => api.enviados.length).toBe(3);
+  await marcar(page, 2).click();
+  await carga(page, 2).fill('50');
+  await reps(page, 2).fill('8');
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(() => ultimos(api.enviados).map(([, feita]) => feita)).toEqual([false, false, false]);
+  await expect(carga(page, 2)).toHaveValue('50');
+  await expect(reps(page, 2)).toHaveValue('8');
+  await esconder(page);
+  await expect.poll(() => ultimos(api.enviados)).toEqual([[null, false], [8, true], [null, false]]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('"Desfazer" de "Série 1 salva" não mexe na série corrigida depois', async ({ page }) => {
+  const api = await abrir(page);
+  await page.goto(EXERCICIO);
+  await digitar(page, 1, '40', '10');
+  await abrirSerie(page, 2);
+  await expect(page.getByText('Série 1 salva', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Editar série 1', exact: true }).click();
+  await reps(page, 1).fill('12');
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await page.waitForTimeout(3000);
+  expect(ultimos(api.enviados)).toEqual([[12, true]]);
+  await expect(reps(page, 1)).toHaveValue('12');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 test('"Usar nas próximas" preenche as seguintes sem marcar: nada delas é enviado', async ({ page }) => {
   const api = await abrir(page);
   await page.goto(EXERCICIO);

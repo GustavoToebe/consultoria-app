@@ -208,18 +208,18 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
 
   /**
    * "Marcar todas": grava as séries de uma vez (sem descanso nem aviso de recorde) e avisa com "Desfazer", que desmarca só as
-   * que esta ação marcou, com os mesmos valores. Todas entram na fila do aparelho antes de esperar a primeira, para a troca
+   * que esta ação marcou e o aluno não mexeu depois. Todas entram na fila do aparelho antes de esperar a primeira, para a troca
    * de série não salvar o mesmo rascunho de novo.
    */
   const marcarTodas = async (e: ExercicioPlano, series: readonly SerieParaMarcar[]) => {
     if (!treino || !sessao) return;
     const dados = series.map((s) => dadosDoRegistro(e, s.serieUid, s.dados));
     const resultados = await Promise.allSettled(dados.map((d) => aluno.registrar(d)));
-    const marcadas = dados.filter((_, i) => resultados[i]!.status === 'fulfilled');
+    const marcadas = resultados.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
     const falha = resultados.find((r) => r.status === 'rejected');
     const desfazer = marcadas.length ? {
       rotulo: 'Desfazer',
-      aoTocar: () => void Promise.all(marcadas.map((d) => aluno.registrar({ ...d, concluida: false }))).catch(() => avisar('Não foi possível desfazer. Desmarque a série na tela.', 'perigo')),
+      aoTocar: () => void aluno.desfazerMarcacoes(marcadas).catch(() => avisar('Não foi possível desfazer. Desmarque a série na tela.', 'perigo')),
     } : undefined;
     if (falha) avisar(textoDoErro(falha.reason), 'perigo', desfazer);
     else avisar(marcadas.length === 1 ? '1 série marcada' : `${marcadas.length} séries marcadas`, 'sucesso', desfazer);
