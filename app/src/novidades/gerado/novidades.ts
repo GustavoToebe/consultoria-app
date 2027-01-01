@@ -19,7 +19,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Movimentações, Resultado, o Comparar com deixa escolher um dos 12 meses anteriores, como o mesmo mês do ano passado. O resultado do mês saiu da Visão geral, que repetia esta tela.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      667
+    ]
   },
   {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",

@@ -8,7 +8,7 @@ publico: treinador
 area: Financeiro
 para: [FINANCEIRO_LER]
 status: publicado
-prs: []
+prs: [667]
 resumo: "Em Movimentações, Resultado, o Comparar com deixa escolher um dos 12 meses anteriores, como o mesmo mês do ano passado. O resultado do mês saiu da Visão geral, que repetia esta tela."
 link: /treinador/financeiro?aba=lancamentos&parte=resultado
 ---
