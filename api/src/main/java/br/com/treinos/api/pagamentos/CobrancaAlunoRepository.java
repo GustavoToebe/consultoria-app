@@ -254,6 +254,9 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
                 CobrancaAluno.Tipo.MENSALIDADE, situacao);
     }
 
+    /** Todas as mensalidades (ou outro tipo) da contratação, em qualquer situação (troca de plano). */
+    List<CobrancaAluno> findByContratacaoIdAndTipo(UUID contratacaoId, CobrancaAluno.Tipo tipo);
+
     /** Para reajustar: travadas, para a escrita da entidade não passar por cima do id que o checkout gravou. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CobrancaAluno c where c.contratacaoId = :contratacaoId and c.tipo = :tipo "
@@ -557,6 +560,12 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "where c.situacao = :paga and c.pagoEm between :de and :ate "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId) group by p.id, p.nome order by p.nome, p.id")
     List<PorPlano> pagasPorPlano(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId);
+
+    /** O complemento de {@link #pagasPorPlano}: as pagas sem contratação (avulsa e acordo), que não têm plano. */
+    @Query("select sum(c.valorCentavos) as total, count(c) as quantidade from CobrancaAluno c "
+            + "join Aluno a on a.id = c.alunoId where c.situacao = :paga and c.contratacaoId is null "
+            + "and c.pagoEm between :de and :ate and (:responsavelId is null or a.responsavelId = :responsavelId)")
+    Soma pagasSemContratacao(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId);
 
     long countByContaIdIsNullAndSituacao(CobrancaAluno.Situacao situacao);
 

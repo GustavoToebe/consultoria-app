@@ -9,7 +9,14 @@ import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.pagamentos.PagamentosDtos.AlterarContratacaoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ContratacaoResponse;
+import br.com.treinos.api.pagamentos.PagamentosDtos.AcaoNaCobranca;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ContratarRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.EfeitoDaTroca;
+import br.com.treinos.api.pagamentos.PagamentosDtos.MotivoDeManter;
+import br.com.treinos.api.pagamentos.PagamentosDtos.MudancaNaCobranca;
+import br.com.treinos.api.pagamentos.PagamentosDtos.TermosDaContratacao;
+import br.com.treinos.api.pagamentos.PagamentosDtos.TrocaDePlanoResponse;
+import br.com.treinos.api.pagamentos.PagamentosDtos.TrocarPlanoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PreviaDeGeracao;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PreviaDeGeracaoRequest;
 import br.com.treinos.api.web.Buscas;
@@ -19,11 +26,17 @@ import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Contratar, alterar, pausar e retomar (encerrar é do {@link EncerramentoDaContratacao}). Toda operação que muda a contratação trava aluno e contratação nessa
@@ -43,10 +56,13 @@ public class ContratacaoService {
     private final ContratoFechadoService fechados;
     private final Auditoria auditoria;
     private final ContasDaBaixa contas;
+    private final CobrancaAutomatica automatica;
 
     ContratacaoService(AlunoRepository alunos, PlanoComercialRepository planos, ContratacaoAlunoRepository contratacoes,
                        CobrancaAlunoRepository cobrancas, Travas travas, GeradorDeCobrancas gerador,
-                       ContratoFechadoService fechados, Auditoria auditoria, ContasDaBaixa contas) {
+                       ContratoFechadoService fechados, Auditoria auditoria, ContasDaBaixa contas,
+                       CobrancaAutomatica automatica) {
+        this.automatica = automatica;
         this.contas = contas;
         this.alunos = alunos;
         this.planos = planos;
@@ -191,6 +207,176 @@ public class ContratacaoService {
                     CalendarioDeCobranca.vencimento(aberta.getCompetencia(), r.diaVencimento(), hoje));
         }
         return resposta(contratacoes.saveAndFlush(c), plano.getNome());
+    }
+
+    /** Troca o plano comercial sem encerrar e recriar; as regras estão em {@link #trocar}. */
+    @Transactional
+    public TrocaDePlanoResponse trocarPlano(UUID id, TrocarPlanoRequest r) {
+        TrocaDePlanoResponse feita = trocar(id, r);
+        auditoria.registrarEvento("CONTRATACAO_PLANO_TROCADO", "CONTRATACAO", id, "Trocou o plano comercial de uma contratação.");
+        return feita;
+    }
+
+    /**
+     * A prévia é a própria troca, desfeita no fim: mesmas recusas e mesmo resultado, sem uma segunda conta para divergir. Por
+     * isso nada em {@link #trocar} pode ter efeito fora da transação.
+     */
+    @Transactional
+    public TrocaDePlanoResponse previaDaTroca(UUID id, TrocarPlanoRequest r) {
+        TrocaDePlanoResponse feita = trocar(id, r);
+        TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        return new TrocaDePlanoResponse(null, feita.antes(), feita.depois(), feita.cobrancas());
+    }
+
+    /**
+     * Só contratação recorrente ATIVA, fora da Kiwify automática e do contrato fechado. Mexe só nas mensalidades ABERTAS que não
+     * venceram; pagas, vencidas e com desconto ficam; {@code PROXIMO_CICLO} deixa também a do ciclo em curso (competência até
+     * hoje). O plano aplicado (treino e dieta) é o da contratação, então muda na hora. Mudando a periodicidade, a grade nova
+     * começa na primeira refeita ou, sem nenhuma, no fim do período coberto (o calendário deduz o fim do período pela
+     * periodicidade da contratação, e âncora sem cobrança abriria um buraco). A que está na grade nova é refeita, a de fora é
+     * cancelada e cada vaga da grade até a maior competência existente é criada (ou reaberta, se foi uma troca que a cancelou):
+     * a rotina só anda para depois da maior, e vaga pulada sairia de graça. Cancelada à mão continua ocupando a vaga.
+     */
+    private TrocaDePlanoResponse trocar(UUID id, TrocarPlanoRequest r) {
+        ContratacaoAluno c = travas.daContratacao(id).contratacao();
+        exigirNaoEncerrada(c);
+        if (c.fechado()) {
+            throw new ConflictException("Contrato fechado não troca de plano: encerre o contrato.", "CONTRATO_FECHADO_NAO_ALTERA");
+        }
+        if (c.getSituacao() != ContratacaoAluno.Situacao.ATIVA) {
+            throw new ConflictException("Retome a contratação antes de trocar o plano.", "CONTRATACAO_NAO_ATIVA");
+        }
+        if (!c.recorrente()) {
+            throw new ConflictException("Só a contratação recorrente troca de plano.", "CONTRATACAO_NAO_RECORRENTE");
+        }
+        conferirVersao(c, r.versao());
+        PlanoComercial atual = planos.findById(c.getPlanoComercialId())
+                .orElseThrow(() -> new NaoEncontradoException("Plano comercial não encontrado."));
+        PlanoComercial novo = planos.findById(r.planoComercialId())
+                .orElseThrow(() -> new NaoEncontradoException("Plano comercial não encontrado."));
+        if ((atual.isKiwifyAssinatura() || novo.isKiwifyAssinatura()) && automatica.ativa()) {
+            throw new ConflictException("Mensalidade cobrada pela Kiwify não troca de plano por aqui.", "COBRANCA_AUTOMATICA");
+        }
+        if (novo.isArquivado()) {
+            throw new ConflictException("Plano arquivado não pode ser contratado.", "PLANO_COMERCIAL_ARQUIVADO");
+        }
+        if (novo.getId().equals(atual.getId())) {
+            throw new ConflictException("O aluno já está neste plano.", "PLANO_JA_CONTRATADO");
+        }
+        if (!novo.getPeriodicidade().recorrente()) {
+            throw new ConflictException("A troca é entre planos recorrentes.", "PLANO_NAO_RECORRENTE");
+        }
+        long valor = r.valorCentavos() == null ? novo.getValorCentavos() : r.valorCentavos();
+        String motivo = motivoDoValor(valor, novo.getValorCentavos(), r.motivoValor());
+        int dia = r.diaVencimento() != null ? r.diaVencimento() : c.getDiaVencimento();
+        boolean mudaGrade = novo.getPeriodicidade() != c.getPeriodicidade();
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+
+        List<CobrancaAluno> aVencer = cobrancas
+                .aVencerTravadas(c.getId(), CobrancaAluno.Tipo.MENSALIDADE, CobrancaAluno.Situacao.ABERTA, hoje).stream()
+                .filter(m -> !m.vencimentoDaDivida().isBefore(hoje))
+                .sorted(Comparator.comparing(CobrancaAluno::getCompetencia)).toList();
+        List<CobrancaAluno> alvo = aVencer.stream().filter(m -> motivoDeManter(m, r.efeito(), hoje) == null).toList();
+
+        // Uma por competência (índice único), canceladas incluídas.
+        Map<LocalDate, CobrancaAluno> porCompetencia = cobrancas
+                .findByContratacaoIdAndTipo(c.getId(), CobrancaAluno.Tipo.MENSALIDADE).stream()
+                .collect(Collectors.toMap(CobrancaAluno::getCompetencia, Function.identity()));
+        int passo = novo.getPeriodicidade().meses();
+        LocalDate ancora = c.getAncora();
+        if (mudaGrade && !alvo.isEmpty()) {
+            LocalDate primeira = alvo.get(0).getCompetencia();
+            ancora = primeira;
+            // Período à frente que não será refeito: a grade nova o sobreporia.
+            List<CobrancaAluno> presas = porCompetencia.values().stream()
+                    .filter(m -> m.getCompetencia().isAfter(primeira) && !alvo.contains(m)
+                            && !CobrancaAluno.NAO_COBREM_PERIODO.contains(m.getSituacao()))
+                    .toList();
+            if (presas.stream().anyMatch(m -> m.getSituacao() == CobrancaAluno.Situacao.ABERTA
+                    && m.getValorOriginalCentavos() != null)) {
+                throw new ConflictException("Há cobrança com desconto depois da primeira a refazer: cancele essa cobrança antes "
+                        + "de mudar a periodicidade.", "COBRANCA_COM_DESCONTO");
+            }
+            if (!presas.isEmpty()) {
+                throw new ConflictException("Há mensalidade já paga ou renegociada de um período à frente: não dá para mudar a "
+                        + "periodicidade sem sobrepor esse período.", "CONTRATACAO_COM_COBRANCA_ADIANTADA");
+            }
+        } else if (mudaGrade) {
+            LocalDate maiorCoberta = cobrancas.maiorCompetenciaCoberta(c.getId(), CobrancaAluno.NAO_COBREM_PERIODO).orElse(null);
+            ancora = CalendarioDeCobranca.ancoraDaRetomada(hoje, c.getPeriodicidade(), c.getAncora(), maiorCoberta);
+            if (ancora.isBefore(c.getInicio())) {
+                ancora = c.getInicio();
+            }
+            // Vaga ocupada anda pelo período ANTIGO (o que ela cobriria), para não pular um período novo inteiro.
+            while (porCompetencia.containsKey(ancora) && !porCompetencia.get(ancora).canceladaPelaTroca()) {
+                ancora = ancora.plusMonths(c.getPeriodicidade().meses());
+            }
+        }
+
+        TermosDaContratacao antes = termos(c, atual);
+        // O tempo mínimo não se recalcula pelo plano novo: fica o da contratação, e só plano mensal tem.
+        c.trocarPlano(novo, valor, motivo, dia,
+                novo.getPeriodicidade() == PeriodoDoPlano.MENSAL ? c.getMinimoAte() : null, ancora);
+
+        List<MudancaNaCobranca> mudancas = new ArrayList<>();
+        for (CobrancaAluno m : aVencer) {
+            MotivoDeManter manter = motivoDeManter(m, r.efeito(), hoje);
+            AcaoNaCobranca acao = AcaoNaCobranca.MANTIDA;
+            long valorAntes = m.getValorCentavos();
+            LocalDate vencimentoAntes = m.getVencimento();
+            boolean gerado = false;
+            if (manter == null && mudaGrade && !CalendarioDeCobranca.naGrade(ancora, passo, m.getCompetencia())) {
+                acao = AcaoNaCobranca.CANCELADA;
+                gerado = m.getLinkUrl() != null || m.getAsaasCobrancaId() != null;
+                m.cancelarPelaTroca();
+            } else if (manter == null) {
+                LocalDate vencimento = CalendarioDeCobranca.vencimento(m.getCompetencia(), dia, hoje);
+                if (valor == valorAntes && vencimento.equals(vencimentoAntes)) {
+                    manter = MotivoDeManter.SEM_MUDANCA;
+                } else {
+                    acao = AcaoNaCobranca.REFEITA;
+                    gerado = m.getLinkUrl() != null || (m.getAsaasCobrancaId() != null && valor != valorAntes);
+                    m.refazerPeloPlano(valor, vencimento);
+                }
+            }
+            boolean cancelada = acao == AcaoNaCobranca.CANCELADA;
+            mudancas.add(new MudancaNaCobranca(m.getId(), m.getCompetencia(), acao, manter, valorAntes, vencimentoAntes,
+                    cancelada ? null : m.getValorCentavos(), cancelada ? null : m.getVencimento(), gerado));
+        }
+        contratacoes.saveAndFlush(c);
+        cobrancas.flush();
+        if (mudaGrade) {
+            LocalDate maior = porCompetencia.keySet().stream().max(Comparator.naturalOrder()).orElse(ancora);
+            LocalDate competencia = ancora;
+            for (int n = 1; n == 1 || !competencia.isAfter(maior); competencia = ancora.plusMonths((long) n++ * passo)) {
+                CobrancaAluno vaga = porCompetencia.get(competencia);
+                if (vaga == null) {
+                    vaga = gerador.primeira(c, competencia);
+                } else if (vaga.canceladaPelaTroca()) {
+                    vaga.reabrirPelaTroca(valor, CalendarioDeCobranca.vencimento(competencia, dia, hoje));
+                } else {
+                    continue;
+                }
+                mudancas.add(new MudancaNaCobranca(null, competencia, AcaoNaCobranca.CRIADA, null, null, null,
+                        vaga.getValorCentavos(), vaga.getVencimento(), false));
+            }
+            cobrancas.flush();
+            mudancas.sort(Comparator.comparing(MudancaNaCobranca::competencia));
+        }
+        return new TrocaDePlanoResponse(resposta(c, novo.getNome()), antes, termos(c, novo), List.copyOf(mudancas));
+    }
+
+    /** Por que a troca não mexe nesta aberta a vencer; nulo = mexe. */
+    private static MotivoDeManter motivoDeManter(CobrancaAluno m, EfeitoDaTroca efeito, LocalDate hoje) {
+        if (m.getValorOriginalCentavos() != null) {
+            return MotivoDeManter.COM_DESCONTO;
+        }
+        return efeito == EfeitoDaTroca.PROXIMO_CICLO && !m.getCompetencia().isAfter(hoje) ? MotivoDeManter.CICLO_EM_CURSO : null;
+    }
+
+    private static TermosDaContratacao termos(ContratacaoAluno c, PlanoComercial plano) {
+        return new TermosDaContratacao(plano.getId(), plano.getNome(), c.getPeriodicidade(), c.getValorCentavos(),
+                c.getDiaVencimento(), c.getMinimoAte(), plano.isIncluiTreino(), plano.isIncluiDieta());
     }
 
     @Transactional

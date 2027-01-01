@@ -128,11 +128,16 @@ final class CalendarioDeCobranca {
      * mês curto não deixa dias descobertos) ou, se vier de uma grade antiga (antes de uma retomada), {@code competência + passo}.
      */
     static LocalDate fimDoPeriodo(LocalDate ancora, long passo, LocalDate competencia) {
-        long meses = ChronoUnit.MONTHS.between(YearMonth.from(ancora), YearMonth.from(competencia));
-        if (meses >= 0 && meses % passo == 0 && ancora.plusMonths(meses).equals(competencia)) {
-            return ancora.plusMonths(meses + passo);
+        if (naGrade(ancora, passo, competencia)) {
+            return ancora.plusMonths(ChronoUnit.MONTHS.between(YearMonth.from(ancora), YearMonth.from(competencia)) + passo);
         }
         return competencia.plusMonths(passo);
+    }
+
+    /** A competência é {@code âncora + n·passo} (n ≥ 0). */
+    static boolean naGrade(LocalDate ancora, long passo, LocalDate competencia) {
+        long meses = ChronoUnit.MONTHS.between(YearMonth.from(ancora), YearMonth.from(competencia));
+        return meses >= 0 && meses % passo == 0 && ancora.plusMonths(meses).equals(competencia);
     }
 
     /**

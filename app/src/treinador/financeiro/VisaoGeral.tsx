@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { painelFinanceiro, visaoGeralDoFinanceiro } from '../../api/rotas';
 import {
-  ATALHOS_DE_PERIODO, cartoesDoPainel, DEFINICOES_DO_PAINEL, definicaoDoPainel, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS,
+  ATALHOS_DE_PERIODO, cartoesDoPainel, chaveDoPlano, DEFINICOES_DO_PAINEL, definicaoDoPainel, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS,
   liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
@@ -129,7 +129,7 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
       </Cartao>
       <Cartao titulo="Por plano" style={estilos.esticar}>
         {dados.porPlano.length === 0 ? <Texto variante="suave">Nenhum pagamento recebido no período.</Texto> : (
-          <Tabela rotulo="Recebido por plano" linhas={dados.porPlano} chave={(p) => p.planoId} larguraMinima={300} colunas={[
+          <Tabela rotulo="Recebido por plano" linhas={dados.porPlano} chave={chaveDoPlano} larguraMinima={300} colunas={[
             { chave: 'plano', titulo: 'Plano', principal: true, flex: 1.4, render: (p) => <Texto numberOfLines={2}>{p.nome}</Texto> },
             { chave: 'cobrancas', titulo: 'Cobranças', alinhar: 'direita', render: (p) => <Texto numerico>{contagemParaTela(p.cobrancas)}</Texto> },
             { chave: 'valor', titulo: 'Valor', alinhar: 'direita', largura: 110, render: (p) => <Texto numerico>{centavosParaTela(p.valorCentavos)}</Texto> },

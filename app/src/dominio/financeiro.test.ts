@@ -24,6 +24,8 @@ import {
   totalDoLote,
   atrasoParaTela,
   competenciaDaCobranca,
+  chaveDoPlano,
+  resumoDoPorPlano,
   seloDaCobrancaNaTabela,
   AVISO_LIQUIDO,
   AVISO_RETORNO_DO_PAGAMENTO,
@@ -1103,5 +1105,19 @@ describe('ações de pagamento do aluno (formas de recebimento, D7)', () => {
     expect(comoPagar('ios', false, { pagarNoIos: false, pagarNoAndroid: true }, 'AVULSA', op)).toBe('informar');
     expect(acoesDePagamentoDoAluno('android', false, { pagarNoAndroid: true }, 'MENSALIDADE', op)).toEqual(['PAGAR_OVERTRAINING_PAY']);
     expect(comoPagar('ios', false, { pagarNoIos: true }, 'MENSALIDADE', op)).toBe('botao');
+  });
+});
+
+describe('recebido por plano', () => {
+  const linhas = [
+    { planoId: 'p1', nome: 'Mensal', cobrancas: 2, valorCentavos: 20_000 },
+    { planoId: null, nome: 'Avulsas e acordos', cobrancas: 1, valorCentavos: 3_333 },
+  ];
+  it('a linha sem plano tem chave própria e o total confirma quando bate com o Recebido', () => {
+    expect(linhas.map(chaveDoPlano)).toEqual(['p1', 'avulsas-e-acordos']);
+    expect(resumoDoPorPlano(linhas, 23_333)).toBe('Total: R$\u00a0233,33 em 3 cobranças, igual ao Recebido no período.');
+    expect(resumoDoPorPlano(linhas, 23_334)).toBe('Total: R$\u00a0233,33 em 3 cobranças.');
+    expect(resumoDoPorPlano([linhas[1]], null)).toBe('Total: R$\u00a033,33 em 1 cobrança.');
+    expect(resumoDoPorPlano([], 0)).toBeNull();
   });
 });
