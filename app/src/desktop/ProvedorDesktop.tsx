@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { esvaziarDeposito } from '../offline/depositoDeRascunhos';
 import {
   fecharBancoContaDesktop,
   obterResumoFilaDesktop,
@@ -574,7 +575,8 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
 
   const aoAlterarComputadorCompartilhado = useCallback(async (ativo: boolean) => {
     if (ativo) {
-      await fecharBancoContaDesktop(true);
+      // O rascunho do campeonato gravado antes de ligar o modo também sai do disco.
+      await Promise.all([fecharBancoContaDesktop(true), esvaziarDeposito()]);
     }
   }, []);
 

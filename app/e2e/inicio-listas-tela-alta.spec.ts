@@ -40,7 +40,7 @@ const SEM_REGISTRO: TelaSemRegistro = {
   dias: 7, total: 31, voltaram: [], avisosEnviados7Dias: 0, mensagem: 'Oi, {primeiro_nome}!',
   itens: Array.from({ length: 31 }, (_, i) => ({
     id: idDe(100 + i), nome: nome(100 + i), ultimoRegistro: '2026-10-05', ultimaSessao: null, planoDesde: null, dias: 14, avisoEnviadoEm: null,
-    telefone: null, pasta: null, responsavel: null, tags: [],
+    telefone: null, pasta: null, responsavel: null, tags: [], motivo: 'PAROU' as const,
   })),
 };
 const RECORDES: RecordesDaSemana = { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] };

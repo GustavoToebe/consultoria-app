@@ -160,8 +160,10 @@ Constância 48 h depois do fim.
 
 ## O que ficou para trás
 - Sem teste em Android nem em iOS, e sem vídeo real: o que foi conferido está nos e2e `campeonatos-do-aluno` e `campeonatos-do-treinador` (ca7051b22).
-- Rascunho do envio só em memória: o preenchido some se o app fechar, mas o passo 3 pede que ele fique guardado sem internet. Falta persistir.
+- Resolvido (01/01, branch `arraste-e-rascunho`): o rascunho do envio fica no IndexedDB `treinos-campeonato`
+  (`offline/rascunhosDeTentativa`), por usuário, e sai no envio, no "Descartar", ao sair do campeonato e no "Sair". No app nativo
+  (aposentado) segue só em memória.
 - O treinador não abre pelo placar o vídeo de uma tentativa já validada; só pela fila "Para validar".
 - "Validar" na fila não pede confirmação. Decidir se pede.
-- Vídeos de campeonato **cancelado** continuam guardados (o pedido só manda remover recusado e apagado). Decidir com o Gustavo.
+- Vídeos de campeonato **cancelado** continuam guardados (o pedido só manda remover recusado e apagado). Decidido no plano de 31/12: continuam guardados.
 - O link de envio vale 5 min e permite regravar o objeto do mesmo tamanho depois do "confirmar" (mesmo limite do vídeo do treino).

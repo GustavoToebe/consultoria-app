@@ -74,8 +74,8 @@ function EstadoDaFonte({ carregando, erro, vazio, textoVazio, recarregar, acaoVa
 const RASCUNHO_VAZIO: RascunhoDoPost = { tipo: TIPO_PADRAO_DO_POST, texto: '' };
 
 /**
- * Comunidade do aluno: mural do time, aulões, campeonatos, o elo, o ranking e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
- * sem conexão a tela só avisa (os campeonatos já lidos ficam à vista, para o aluno preencher a marca e enviar depois). O nome do autor chega montado pela API (a escolha dele, V085); tocar num autor que é aluno abre o perfil dele.
+ * Comunidade do aluno: mural do time, aulões, campeonatos, o elo, o ranking e os colegas com perfil visível. Tudo vem da API e, fora o rascunho do envio
+ * de campeonato (`offline/rascunhosDeTentativa`), nada fica no aparelho: sem conexão a tela avisa, e os campeonatos já lidos ou com rascunho ficam à vista. O nome do autor chega montado pela API (a escolha dele, V085); tocar num autor que é aluno abre o perfil dele.
  */
 export default function ComunidadeAluno() {
   const { online } = useAluno();

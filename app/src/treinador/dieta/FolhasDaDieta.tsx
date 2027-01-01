@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { criarReceita, salvarPlanoComoReceita } from '../../api/rotas';
 import type { Alimento, ConteudoDieta, ErgogenicoDaBiblioteca, Refeicao, SuplementoDaBiblioteca } from '../../api/tipos';
 import { textoDoResumoDaDieta, trazerDietaLida } from '../../dominio/importarDietaDeTexto';
@@ -66,6 +68,9 @@ interface Props {
   alimentosIndisponiveis: boolean;
   suplementos: SuplementoDaBiblioteca[];
   ergogenicos: ErgogenicoDaBiblioteca[];
+  /** O que aparece no lugar da lista enquanto ela carrega ou quando falha. */
+  semSuplementos: ReactNode;
+  semErgogenicos: ReactNode;
   mudar: (parcial: Partial<ConteudoDieta>) => void;
   mudarRefeicoes: (fn: (r: ConteudoDieta['refeicoes']) => ConteudoDieta['refeicoes']) => void;
   /** `refeicaoDaOpcao`: o "Desfazer" aparece na refeição (empilhado), perto do que mudou. */
@@ -104,14 +109,14 @@ export function FolhasDaDieta(p: Props) {
         <FolhaAlimentos criarNaMontagem
           alimentos={p.alimentos}
           aoFechar={fechar}
-          aoEscolher={(alimento) => {
+          aoAdicionar={(escolhidos) => {
             const { refeicao: ri, opcao: oi } = folha;
             fechar();
             p.mudarRefeicoes((lista) => {
               const r = lista[ri];
               const o = r?.opcoes[oi];
               if (!o) return lista;
-              return substituir(lista, ri, { ...r, opcoes: substituir(r.opcoes, oi, { ...o, itens: [...o.itens, novoItem(alimento)] }) });
+              return substituir(lista, ri, { ...r, opcoes: substituir(r.opcoes, oi, { ...o, itens: [...o.itens, ...escolhidos.map((a) => novoItem(a))] }) });
             });
           }}
         />
@@ -140,13 +145,17 @@ export function FolhasDaDieta(p: Props) {
       return (
         <FolhaSuplementos
           suplementos={p.suplementos}
+          semLista={p.semSuplementos}
           aoFechar={fechar}
-          aoEscolher={(s) => {
+          aoAdicionar={(escolhidos) => {
             fechar();
-            const linha = linhaDeSuplementacao(s, novoUid());
-            const porcao = descricaoDaPorcao(s);
-            if (porcao !== SEM_DADO) p.aoPorcao(linha.uid, porcao);
-            p.mudar({ suplementacao: [...c.suplementacao, linha] });
+            const linhas = escolhidos.map((s) => {
+              const linha = linhaDeSuplementacao(s, novoUid());
+              const porcao = descricaoDaPorcao(s);
+              if (porcao !== SEM_DADO) p.aoPorcao(linha.uid, porcao);
+              return linha;
+            });
+            p.mudar({ suplementacao: [...c.suplementacao, ...linhas] });
           }}
         />
       );
@@ -154,10 +163,11 @@ export function FolhasDaDieta(p: Props) {
       return (
         <FolhaErgogenicos
           itens={p.ergogenicos}
+          semLista={p.semErgogenicos}
           aoFechar={fechar}
-          aoEscolher={(e) => {
+          aoAdicionar={(escolhidos) => {
             fechar();
-            p.mudar({ ergogenicos: [...(c.ergogenicos ?? []), linhaDeErgogenico(e, novoUid())] });
+            p.mudar({ ergogenicos: [...(c.ergogenicos ?? []), ...escolhidos.map((e) => linhaDeErgogenico(e, novoUid()))] });
           }}
         />
       );

@@ -14,7 +14,7 @@ import { competenciaNaLista } from '../../dominio/competenciaNaLista';
 import {
   alternarNoLote, ehPagamentoOnline, emissaoDaCobranca,
   idCurtoDaCobranca, marcarPaginaNoLote, opcoesDePlanoDoFiltro, podeEntrarNoLote,
-  referenciaDaCobranca, resumoDaCobranca, ROTULO_ONLINE, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobranca, seloDaCobrancaNaTabela, seloDoTipoDaCobranca,
+  podeRegistrarPagamento, referenciaDaCobranca, resumoDaCobranca, ROTULO_ONLINE, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobranca, seloDaCobrancaNaTabela, seloDoTipoDaCobranca,
   temBaixaRegistrada, temDescricaoPropria,
 } from '../../dominio/financeiro';
 import { paraSetParams } from '../../dominio/filtrosComuns';
@@ -86,6 +86,11 @@ const JUSTA = { vao: 5, aluno: 80, situacao: 160 };
 /** A caixa do lote (44 + 12 de recuo) e o ⋯ das ações (44 + 4 de recuo, `Tabela.fim`); com o ⋯ a linha não tem recuo à direita. */
 const LADOS_DA_LINHA = ALVO_TOQUE + espaco(1.5) + ALVO_TOQUE + espaco(0.5);
 const VAOS = 9;
+/** O "Registrar pagamento" da linha na medida folgada (31/12), antes do ⋯; na justa, "Registrar" ocupa a coluna Pagamento. */
+const LARGURA_DO_REGISTRAR = 156;
+/** O rótulo "Registrar" e o recuo dos lados do botão: só o rótulo cresce com a letra ampliada. */
+const ROTULO_CURTO = 58;
+const RECUO_DO_BOTAO = 24;
 const larguraDas = (m: typeof FOLGADA) =>
   MINIMOS.id + m.aluno + MINIMOS.competencia + 3 * MINIMOS.data + MINIMOS.valor + m.situacao + VAOS * m.vao + LADOS_DA_LINHA;
 /** 1376 px: a partir daqui, a medida folgada. */
@@ -139,7 +144,7 @@ const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) 
  * "Registrar pagamento (N)" (abre a revisão obrigatória, `FolhaDoLote`), gerar links, lembrar no WhatsApp, renegociar,
  * exportar e cancelar (`useAcoesEmLote`); o que não cabe vai para "Mais". Quando ela sai da tela ao rolar, uma barra compacta
  * flutua no rodapé (só na web), com um espaço do mesmo tamanho no fim da lista para nunca cobrir a última linha. No fim de
- * cada linha, o ⋯ (`MenuDaCobranca`) faz o mesmo com uma cobrança só, mais "Mudar vencimento". Trocar de página mantém a
+ * cada linha, o "Registrar pagamento" à vista (31/12: abre a mesma revisão, com a mesma confirmação) e o ⋯ (`MenuDaCobranca`) fazem o mesmo com uma cobrança só, mais "Mudar vencimento". Trocar de página mantém a
  * seleção. Seleção × filtros (D9, `selecaoDepoisDosFiltros`): aplicar filtros diferentes (painel, ✕ do chip, "Limpar
  * filtros") ou mudar a busca limpa a seleção, com aviso; aplicar os mesmos filtros e Cancelar/X/Esc/fundo do painel não
  * mexem nela. Assim o lote nunca leva cobrança que a lista não mostra.
@@ -194,7 +199,6 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   const { cores, fatorTexto } = useTema();
   // A largura da própria lista decide a medida das colunas (folgada ou justa).
   const { largura: larguraDaLista, aoMedir: aoMedirLista } = useFaixaDeLargura();
-  const medida = larguraDaLista >= escalar(LARGURA_FOLGADA, fatorTexto) ? FOLGADA : JUSTA;
   // Os filtros vão junto da resposta: enquanto a nova não chega, a lista, a legenda e o vazio à vista são os destes. A lista é
   // buscada também com a de alunos à vista: as contagens dos segmentos vêm nela.
   const lista = useCarregarDaSessao(`cobrancas:${chaveDasCobrancas(filtros, busca)}|${hoje}|${pagina}`, async () => {
@@ -300,6 +304,15 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     else if (acao === 'EXPORTAR') acoes.exportar(lista);
     else acoes.pedirCancelamento(lista);
   };
+  // O "Registrar pagamento" da linha ocupa lugar só quando alguma cobrança da página pode recebê-lo. Na justa não sobra largura para mais uma
+  // coluna: ele fica na do Pagamento, que na cobrança em aberto não tem o que mostrar, e a coluna vai para junto do ⋯. Empilhada em cartões, o
+  // Pagamento continua dentro do cartão, com o rótulo.
+  const comRegistrar = comLote && dados.itens.some(podeRegistrarPagamento);
+  const medida = larguraDaLista >= escalar(LARGURA_FOLGADA + (comRegistrar ? LARGURA_DO_REGISTRAR : 0), fatorTexto) ? FOLGADA : JUSTA;
+  // Com a letra ampliada o "Registrar" passa da largura da data: a coluna cresce com ele, e sem lugar para isso a lista vira cartões.
+  const larguraNoPagamento = Math.max(MINIMOS.data, escalar(ROTULO_CURTO, fatorTexto) + RECUO_DO_BOTAO);
+  const larguraMinima = LARGURA_DA_TABELA + (comRegistrar ? larguraNoPagamento - MINIMOS.data : 0);
+  const noPagamento = comRegistrar && medida === JUSTA && larguraDaLista >= larguraMinima;
   const agirNaLinha = (acao: AcaoDaLinha, c: CobrancaResponse) => {
     if (desatualizada) return;
     if (acao === 'REGISTRAR') setRevisaoDaLinha([c]);
@@ -398,7 +411,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
           <Texto variante="suave">{descricaoDasCobrancas(vista, hoje, dados.total)}</Texto>
           <View style={esmaecida ? estilos.esmaecido : null} pointerEvents={desatualizada ? 'none' : 'auto'} aria-busy={desatualizada}
             onLayout={aoMedirLista}>
-            <ListaOuTabela rotulo="Cobranças" linhas={dados.itens} chave={(c) => c.id} aoTocar={(c) => abrir(c.id)} larguraMinima={LARGURA_DA_TABELA}
+            <ListaOuTabela rotulo="Cobranças" linhas={dados.itens} chave={(c) => c.id} aoTocar={(c) => abrir(c.id)} larguraMinima={larguraMinima}
               vao={medida === FOLGADA ? FOLGADA.vao : vaoDaJusta(larguraDaLista)} alinharLinhas="topo"
               // Como o selo do tipo: a entrada e a parcela do contrato fechado são cobranças do contrato, não avulsa nem acordo.
               rotuloDaLinha={(c) => `Abrir ${seloDoTipoDaCobranca(c.tipo, c.contratacaoId) ? rotuloDoTipoDaCobranca(c.tipo).toLowerCase() : 'cobrança'} de ${c.alunoNome ?? 'aluno'}`}
@@ -411,6 +424,11 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
               selecionada={comLote ? (c) => marcadas.has(c.id) : undefined}
               // O ⋯ só para quem altera; a cobrança sem ação nenhuma (paga, cancelada) fica com a coluna vazia.
               fim={comLote ? (c) => <MenuDaCobranca cobranca={c} comLink={recebimentoOnlineHabilitado} aoAgir={agirNaLinha} /> : undefined}
+              larguraDaAcao={noPagamento ? larguraNoPagamento : escalar(LARGURA_DO_REGISTRAR, fatorTexto)} tituloDaAcao={noPagamento ? 'Pagamento' : undefined}
+              acao={comRegistrar ? (c) => (podeRegistrarPagamento(c) ? (
+                <Botao tamanho="pequeno" tipo="secundario" rotulo={celular || !noPagamento ? 'Registrar pagamento' : 'Registrar'}
+                  rotuloAcessivel={`Registrar pagamento de ${c.alunoNome ?? 'aluno'}, ${referenciaDaCobranca(c)}`} aoTocar={() => agirNaLinha('REGISTRAR', c)} />
+              ) : noPagamento && !celular ? <PagamentoDaCobranca cobranca={c} comForma={false} /> : null) : undefined}
               item={(c) => {
                 const selo = seloDaCobranca(c);
                 const doTipo = seloDoTipoDaCobranca(c.tipo, c.contratacaoId);
@@ -436,7 +454,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
                 { chave: 'vencimento', titulo: 'Vencimento', flex: 1, minimo: MINIMOS.data, render: (c) => <Texto numerico numberOfLines={1}>{dataParaTela(c.vencimento)}</Texto> },
                 { chave: 'emissao', titulo: 'Emissão', flex: 1, minimo: MINIMOS.data, render: (c) => <Texto numerico numberOfLines={1}>{dataOuNada(emissaoDaCobranca(c))}</Texto> },
                 // Folgada: mais largura, para a forma da baixa caber ao lado da data (linha de uma altura só).
-                { chave: 'pagamento', titulo: 'Pagamento', flex: medida === FOLGADA ? 1.8 : 1, minimo: MINIMOS.data, render: (c) => <PagamentoDaCobranca cobranca={c} comForma={medida === FOLGADA} /> },
+                ...(noPagamento ? [] : [{ chave: 'pagamento', titulo: 'Pagamento', flex: medida === FOLGADA ? 1.8 : 1, minimo: MINIMOS.data, render: (c: CobrancaResponse) => <PagamentoDaCobranca cobranca={c} comForma={medida === FOLGADA} /> }]),
                 // Valor nunca corta com reticências: um valor maior que a coluna quebra a linha.
                 { chave: 'valor', titulo: 'Valor', flex: 1, minimo: MINIMOS.valor, alinhar: 'direita', render: (c) => <Texto numerico>{centavosParaTela(c.valorCentavos)}</Texto> },
                 { chave: 'situacao', titulo: 'Situação', largura: medida.situacao, render: (c) => <SituacaoDaCobranca cobranca={c} compacta={medida === JUSTA} /> },

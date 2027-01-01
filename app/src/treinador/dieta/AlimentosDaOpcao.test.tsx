@@ -71,12 +71,15 @@ const item = (uid: string, nome: string, extra: Partial<ItemDieta> = {}): ItemDi
 const OPCAO: OpcaoRefeicao = { uid: 'a', rotulo: 'A', itens: [item('arroz', 'Arroz fictício'), item('salada', 'Salada fictícia', { manual: true, quantidade: null })] };
 
 function ComEstado({ inicial, comProblema = new Set<string>(), irPara = null, largura = 0, aoEscolher = () => undefined }: {
-  inicial: OpcaoRefeicao; comProblema?: Set<string>; irPara?: { uids: string[]; vez: number } | null; largura?: number; aoEscolher?: () => void;
+  inicial: OpcaoRefeicao; comProblema?: Set<string>; irPara?: { uids: string[]; vez: number } | null; largura?: number;
+  /** Recebe o `aoMudarItens`, como a folha que entrega os escolhidos. */
+  aoEscolher?: (mudar: (fn: (itens: ItemDieta[]) => ItemDieta[]) => void) => void;
 }) {
   const [o, setO] = useState(inicial);
+  const mudar = (fn: (itens: ItemDieta[]) => ItemDieta[]) => setO((x) => ({ ...x, itens: fn(x.itens) }));
   return (
     <AlimentosDaOpcao opcao={o} larguraDisponivel={largura} larguras={largurasDasColunas(largura)} varias={false} comProblema={comProblema} irPara={irPara} alimentos={new Map()}
-      aoMudarItens={(fn) => setO((x) => ({ ...x, itens: fn(x.itens) }))} aoEscolherAlimento={aoEscolher} aoTrocarAlimento={() => undefined}
+      aoMudarItens={mudar} aoEscolherAlimento={() => aoEscolher(mudar)} aoTrocarAlimento={() => undefined}
     />
   );
 }
@@ -152,6 +155,13 @@ describe('AlimentosDaOpcao: linhas expansíveis', () => {
     tocar(a, 'Item manual');
     expect(linhas(a)).toHaveLength(3);
     expect(abertas(a)).toEqual(['Item sem nome']);
+  });
+
+  it('entrando vários de uma vez, abre o primeiro deles', () => {
+    const a = montar({ inicial: OPCAO, aoEscolher: (mudar) => mudar((lista) => [...lista, item('feijao', 'Feijão fictício'), item('ovo', 'Ovo fictício')]) });
+    tocar(a, 'Novo alimento');
+    expect(linhas(a)).toHaveLength(4);
+    expect(abertas(a)).toEqual(['Feijão fictício']);
   });
 
   it('problema da validação não abre nada sozinho; a pendência clicada abre o alimento dela (11/12)', () => {

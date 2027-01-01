@@ -3,6 +3,68 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-antes-e-depois-alinhado",
+    "data": "2027-01-01",
+    "titulo": "Antes e depois: alinhar os corpos ficou à mão",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ATUALIZACAO_LER"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Criar imagem, o botão Alinhar corpos fica junto da prévia, a logo sai numa faixa só dela e os Stories não têm mais faixa preta.",
+    "corpo": "- **Alinhar corpos** agora fica embaixo da prévia, sem abrir nenhuma aba. Na primeira vez, uma dica mostra como mexer nas fotos.\n- Sem moldura, a **logo** fica numa faixa embaixo, e não mais em cima da emenda das fotos.\n- Nos **Stories** sem moldura ou com a moldura Escura, o que sobra em volta das fotos leva a própria foto desfocada, nunca uma faixa preta.\n- A imagem que você baixa é igual à prévia, com ou sem moldura.",
+    "prs": [
+      662
+    ]
+  },
+  {
+    "id": "nov-2027-01-arrastar-entre-grupos",
+    "data": "2027-01-01",
+    "titulo": "Arraste o exercício para outra sessão e o alimento para outra refeição",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A mesma alça que muda a ordem agora leva o exercício até a aba de outra sessão e o alimento até outra refeição, com Desfazer.",
+    "corpo": "- **Treino:** segure a alça do exercício e solte na aba da sessão. Ele entra no fim dela, e o dia de cada sessão continua o mesmo.\n- **Dieta:** solte o alimento sobre outra refeição, ou use **Mover para outra refeição…** no ⋯. Ele entra no fim da primeira opção, com os mesmos valores.\n- **Sem mouse:** pegue a alça com Espaço e siga com as setas até passar da última posição.\n- **Soltou errado:** toque em **Desfazer**. O plano publicado só muda quando você publicar.",
+    "prs": [
+      666
+    ]
+  },
+  {
+    "id": "nov-2027-01-arrastar-perguntas-e-paginas",
+    "data": "2027-01-01",
+    "titulo": "Arraste perguntas, seções e páginas do post",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "QUESTIONARIO_ALTERAR",
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No questionário e nos posts, a ordem muda arrastando pela alça. As setas continuam.",
+    "corpo": "- **Questionário:** seções, perguntas e opções.\n- **Posts:** as páginas do carrossel, pela miniatura.\n- Depois de soltar, **Desfazer** volta a ordem de antes.",
+    "prs": [
+      674
+    ]
+  },
+  {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
     "data": "2027-01-01",
     "titulo": "Escolha a cor de cada tipo de série",
@@ -21,6 +83,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       665
+    ]
+  },
+  {
+    "id": "nov-2027-01-ficha-com-menos-toques",
+    "data": "2027-01-01",
+    "titulo": "Ficha do aluno com menos toques",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Setas para o próximo aluno da lista, convite direto no WhatsApp e as alterações da anamnese aplicadas de uma vez.",
+    "corpo": "- **Aluno anterior e próximo:** na ficha aberta pela lista de Alunos, as setas andam na mesma ordem, com a mesma busca e os mesmos filtros, e mantêm a aba.\n- **Convidar pelo WhatsApp:** no Acesso ao app, gera o convite e abre a conversa com a mensagem pronta. Quem envia é você.\n- **Aplicar todas ao cadastro:** na anamnese com duas ou mais alterações para revisar, uma confirmação mostra o antes e o depois de cada uma.",
+    "prs": [
+      674
     ]
   },
   {
@@ -84,6 +167,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2027-01-marcar-todas",
+    "data": "2027-01-01",
+    "titulo": "No treino: marque as séries de uma vez e leve o peso para as próximas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno",
+    "video": null,
+    "capitulos": [],
+    "resumo": "\"Usar nas próximas\" preenche as séries iguais com o que você digitou. \"Marcar todas\" marca as que faltam sem inventar peso nem repetição, e dá para desfazer.",
+    "corpo": "",
+    "prs": [
+      668
+    ]
+  },
+  {
     "id": "nov-2027-01-menos-toques-cobranca-e-contrato",
     "data": "2027-01-01",
     "titulo": "Menos toques na cobrança e no contrato",
@@ -142,6 +244,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-rascunho-do-campeonato",
+    "data": "2027-01-01",
+    "titulo": "A marca do campeonato não se perde sem internet",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno/comunidade",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que você preencheu para enviar, com o vídeo, fica guardado no aparelho mesmo se o app fechar, até enviar, descartar ou sair da conta, por no máximo 30 dias.",
+    "corpo": "- **Onde fica:** em Comunidade, na aba Campeonatos, toque em Enviar marca.\n- **Sem internet:** preencha à vontade; o envio acontece quando a conexão voltar, no seu toque.\n- **Mudou de ideia:** toque em **Descartar**.",
+    "prs": [
+      666
+    ]
+  },
+  {
     "id": "nov-2027-01-resultado-comparar-com",
     "data": "2027-01-01",
     "titulo": "Resultado do mês: escolha com qual mês comparar",
@@ -181,6 +302,69 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       665
+    ]
+  },
+  {
+    "id": "nov-2027-01-sem-registro-por-motivo",
+    "data": "2027-01-01",
+    "titulo": "Sem registro agora mostra o motivo de cada aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "REGISTRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/sem-registro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Nunca entrou no app, entrou e não registrou, ou parou: filtre por motivo e chame no WhatsApp com um texto próprio para cada caso.",
+    "corpo": "",
+    "prs": [
+      668
+    ]
+  },
+  {
+    "id": "nov-2027-01-varios-suplementos-de-uma-vez",
+    "data": "2027-01-01",
+    "titulo": "Adicione vários suplementos de uma vez na dieta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Dieta",
+    "para": [
+      "DIETA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em 'Suplemento da biblioteca', marque todos os que quer e adicione de uma vez, como nos alimentos.",
+    "corpo": "- As marcas continuam quando você muda a busca, e o rodapé mostra os nomes marcados.\n- **Ergogênico da biblioteca** funciona do mesmo jeito.\n- A dose, o horário e a observação continuam por sua conta.",
+    "prs": [
+      674
+    ]
+  },
+  {
+    "id": "nov-2027-01-visto-e-proximo",
+    "data": "2027-01-01",
+    "titulo": "Dê o visto e passe para o próximo treino num toque",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [
+      "REGISTRO_REAGIR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/treinos-concluidos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No Início, em Treinos concluídos, o treino aberto agora tem Marcar como visto e Visto e próximo.",
+    "corpo": "- **Visto e próximo** marca o treino aberto e já mostra o seguinte da lista. No último, marca e fecha.\n- **Marcar como visto** continua podendo ser desfeito: toque de novo.\n- É o mesmo visto da ficha do aluno.",
+    "prs": [
+      674
     ]
   },
   {
@@ -243,6 +427,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-comecar-treino-no-inicio",
+    "data": "2026-12-31",
+    "titulo": "Começar o treino e marcar a refeição direto no Início",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No Início, 'Começar treino' abre o primeiro exercício num toque, e o cartão da Dieta traz a próxima refeição com o ✓ para marcar ali mesmo.",
+    "corpo": "- **Começar treino:** no cartão Hoje, vai direto ao primeiro exercício. Para conferir antes, **Ver a lista** fica ao lado.\n- **Próxima refeição:** aparece no cartão da Dieta quando a marcação está ligada e a refeição tem horário. Tocar de novo desmarca.",
+    "prs": [
+      670
+    ]
+  },
+  {
     "id": "nov-2026-12-compartilhar-com-estilo",
     "data": "2026-12-31",
     "titulo": "O aluno compartilha o treino e as conquistas em sete estilos",
@@ -283,6 +486,27 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-enviar-e-abrir-a-proxima",
+    "data": "2026-12-31",
+    "titulo": "Enviar o feedback e já abrir a próxima atualização",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Atualizações",
+    "para": [
+      "ATUALIZACAO_RESPONDER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/atualizacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao revisar pela lista de Atualizações, 'Enviar e abrir a próxima' envia o feedback e abre a seguinte num toque só. 'Enviar feedback' continua ao lado.",
+    "corpo": "Quando a fila acaba, o feedback é enviado e o app avisa \"Nada mais para revisar\".",
+    "prs": [
+      670
+    ]
+  },
+  {
     "id": "nov-2026-12-estilo-do-elo",
     "data": "2026-12-31",
     "titulo": "O aluno escolhe o estilo do próprio elo",
@@ -318,6 +542,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "Se o aluno treinou sem internet e você já tinha mudado o plano, o que ele marcou chega mesmo assim (por até 60 dias). Quando a pasta antiga foi finalizada, o que ele fez nos dias seguintes aparece na ficha como **Feito no plano anterior**. Com o plano novo no aparelho, ele termina o treino que já tinha começado e não começa outro no antigo.",
     "prs": [
       654
+    ]
+  },
+  {
+    "id": "nov-2026-12-mais-atalhos-no-perfil",
+    "data": "2026-12-31",
+    "titulo": "Mais atalhos no Perfil, com as suas favoritas primeiro",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/perfil",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No celular, Perfil › Atalhos agora leva também a Contratos, Números, Comunidade, Posts, Vitrine, Automações, Satisfação e Sem registro, conforme o seu perfil.",
+    "corpo": "As telas que você marca com a estrela em **Buscar telas** aparecem primeiro.",
+    "prs": [
+      670
     ]
   },
   {
@@ -418,6 +661,27 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-registrar-pagamento-na-linha",
+    "data": "2026-12-31",
+    "titulo": "Registrar pagamento direto na linha da cobrança",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Cobranças, o botão de registrar o pagamento agora fica na linha, e o Financeiro abre na última aba que você usou.",
+    "corpo": "- A revisão e a confirmação continuam: nada é registrado com um toque só.\n- A última aba fica guardada neste aparelho.",
+    "prs": [
+      670
+    ]
+  },
+  {
     "id": "nov-2026-12-resultado-do-mes",
     "data": "2026-12-31",
     "titulo": "Resultado do mês por categoria no Financeiro",
@@ -457,6 +721,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Responsável:** continua dando para escolher outra pessoa da equipe.\n- **Reagendar:** ao tirar o responsável, o retorno passa para quem salvou.",
     "prs": [
       653
+    ]
+  },
+  {
+    "id": "nov-2026-12-varios-alimentos-de-uma-vez",
+    "data": "2026-12-31",
+    "titulo": "Adicione vários alimentos de uma vez na dieta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Dieta",
+    "para": [
+      "DIETA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em 'Novo alimento', marque todos os alimentos que quer e adicione de uma vez, como já era nos exercícios.",
+    "corpo": "- As marcas continuam quando você muda a busca ou os filtros, e o rodapé mostra os nomes marcados.\n- O primeiro já abre para ajustar a quantidade.\n- **Trocar alimento** continua um por vez.",
+    "prs": [
+      670
     ]
   },
   {
