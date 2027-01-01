@@ -8,6 +8,7 @@ publico: treinador
 area: Financeiro
 para: [FINANCEIRO_LER]
 status: publicado
+prs: [665]
 resumo: "A segunda conta no mesmo banco já vem com o número no nome, como \"Caixa 2\". E o Saldo inicial diz de que dia é o valor pedido."
 link: /treinador/financeiro
 ---

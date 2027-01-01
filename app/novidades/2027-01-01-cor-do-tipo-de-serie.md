@@ -8,6 +8,7 @@ publico: treinador
 area: Treino
 para: [MODELO_ALTERAR]
 status: publicado
+prs: [665]
 resumo: "Na metodologia, abra um tipo de série e escolha a cor dele. A mesma cor aparece no treino e no app do aluno; \"Voltar à cor padrão\" desfaz."
 link: /treinador/planejamento
 ---

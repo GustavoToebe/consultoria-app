@@ -19,7 +19,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Na metodologia, abra um tipo de série e escolha a cor dele. A mesma cor aparece no treino e no app do aluno; \"Voltar à cor padrão\" desfaz.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      665
+    ]
   },
   {
     "id": "nov-2027-01-inicio-notas-e-agenda",
@@ -36,7 +38,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Notas para ver, o filtro escolhe o período e tocar numa nota abre o treino já no exercício dela. A Agenda do Início mostra os Próximos 30 dias e avisa quando neles só há aniversários.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      665
+    ]
   },
   {
     "id": "nov-2027-01-profissao-de-quem-respondeu",
@@ -55,7 +59,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Interessados, o menu ⋯ tem \"Preencher profissão de quem já respondeu\": o app usa a anamnese e a inscrição e não troca o que já está preenchido.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      665
+    ]
   },
   {
     "id": "nov-2027-01-segunda-conta-e-saldo",
@@ -74,7 +80,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "A segunda conta no mesmo banco já vem com o número no nome, como \"Caixa 2\". E o Saldo inicial diz de que dia é o valor pedido.",
     "corpo": "",
-    "prs": []
+    "prs": [
+      665
+    ]
   },
   {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",
