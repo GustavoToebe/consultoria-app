@@ -59,6 +59,7 @@ import { abrirRepositorio } from './abrirRepositorio';
 import { fundirComServidor, registrosDoServidor, trocarPeriodo } from './execucoesDoServidor';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
 import { conciliarVideosGuardados } from './videosGuardados';
+import { comMarcaDeSemDivisao } from '../dominio/maquinaSemDivisao';
 import { chavesDoTreino, comContextoDoPlano, digitadas, ehDeAgora, registroDaPreenchida, type SerieDigitada } from '../dominio/preenchidas';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, referenciaDaChave, semRascunhosDaSerie, type MudancaDoRascunho, type RascunhoDaSerie, type ReferenciaDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import { apagarMidiaLocal, apagarTodasAsMidiasLocais, conciliarMidiasLocais, guardarMidiaLocal } from './arquivoDeMidia';
@@ -996,10 +997,12 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // O que ficou como falha por pasta concluída volta para a fila sozinho, só aqui na abertura (D6 revista em 29/12).
       // Depois do descarte, e sem a conclusão fora da janela: nada volta para ser apagado sem aviso.
       .then(() => repositorio.reenviarRecusadosDaPastaConcluida(inicioDaJanelaDeConclusao(hojeDoCiclo()))).catch(() => undefined)
-      .then(() => Promise.all([repositorio.lerPacote(), repositorio.listar(), repositorio.lerCargasDeTrabalho(),repositorio.lerAtualizacao(),repositorio.lerMobilidade(),repositorio.listarMobilidade(),repositorio.lerDemonstracoes(),repositorio.listarSessoesConcluidas(),repositorio.lerIniciosDoTreino(),repositorio.listarAgua(),repositorio.listarMarcacoesDaDieta(),repositorio.lerPreferenciaDeMarcacao()])).then(
+      .then(() => Promise.all([repositorio.lerPacote(), repositorio.listar(), repositorio.lerCargasDeTrabalho(),repositorio.lerAtualizacao(),repositorio.lerMobilidade(),repositorio.listarMobilidade(),repositorio.lerDemonstracoes(),repositorio.listarSessoesConcluidas(),repositorio.lerIniciosDoTreino(),repositorio.listarAgua(),repositorio.listarMarcacoesDaDieta(),repositorio.lerPreferenciaDeMarcacao(),
+        // Junto: o que ficou digitado é salvo logo depois e precisa saber se a máquina divide o peso.
+        repositorio.lerAparelhos().catch((): AparelhoLocal[] => [])])).then(
       async (lidos) => [...lidos, await repositorio.lerPacoteRecusado()] as const,
     ).then(
-      ([p, r, c, a, m, ml, dem, cl, ini, ag, mc, pf, recusado]) => {
+      ([p, r, c, a, m, ml, dem, cl, ini, ag, mc, pf, ap, recusado]) => {
         if (!vivo) return;
         setPacoteRecusado(recusado);
         setAguaLocal(ag);
@@ -1010,7 +1013,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         void repositorio.listarNotas().then(setNotasLocais, () => undefined);
         void repositorio.lerPreferenciaDeAgua().then((pa) => vivo && pa && !mudancasNaAgua.current && setPreferenciaDeAguaLocal(pa), () => undefined);
         void repositorio.listarMidias().then(setMidiasLocais, () => undefined);
-        void repositorio.lerAparelhos().then(setAparelhos, () => undefined);
+        setAparelhos(ap);
         void repositorio.listarCardios().then(setCardiosLocais, () => undefined);
         void repositorio.lerCardioEmAndamento().then((e) => vivo && setCardioEmAndamento((agora) => agora ?? e), () => undefined);
         void repositorio.lerUltimasNotas().then((u) => vivo && setUltimasNotas((agora) => (agora.length ? agora : u)), () => undefined);
@@ -1131,13 +1134,20 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   useEffect(() => () => void repositorio.fechar(), [repositorio]);
 
   const envioAgendado = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // As máquinas e o plano de agora, para a marca "Máquina sem esse ajuste" sair igual no ✓ e na série salva sozinha.
+  const paraMarcar = useRef<{ aparelhos: AparelhoLocal[]; treino: PacoteSalvo['pacote']['treino'] | null }>({ aparelhos: [], treino: null });
+  useEffect(() => { paraMarcar.current = { aparelhos, treino: pacote?.pacote.treino ?? null }; }, [aparelhos, pacote]);
+  // O que já está concluído (deste aparelho ou do servidor), lido na hora por quem salva sozinho.
+  const registrosRef = useRef<RegistroLocal[]>([]);
+  useEffect(() => { registrosRef.current = fundirComServidor(registros, doServidor); }, [registros, doServidor]);
   const registrar = useCallback(
     async (dados: DadosRegistro) => {
       // Marcar em data futura nunca vale (a conclusão a recusa); desmarcar vale, para mover o treino de volta a hoje.
       if (dados.concluida && dados.data > hojeIso()) throw new Error('Não dá para marcar série em data futura.');
       if (dados.concluida && !podeGravarNoTreino(pacote?.pacote, dados)) throw new ErroApi(409, 'PLANO_NOVO', SO_TERMINAR);
       const existiam = rascunhosRef.current;
-      const registro = await repositorio.registrar(dados);
+      const antes = registrosRef.current.find((r) => r.concluida && r.planoVersaoId === dados.planoVersaoId && r.serieUid === dados.serieUid && r.data === dados.data);
+      const registro = await repositorio.registrar(comMarcaDeSemDivisao(dados, paraMarcar.current.aparelhos, paraMarcar.current.treino, antes?.montagem));
       // O repositório já apagou o rascunho da série; aqui só o estado da tela o acompanha.
       esquecerGravados(dados, existiam);
       // A primeira série feita do treino marca o início (só no aparelho, uma vez); falha aqui não atrapalha o registro.
@@ -1156,9 +1166,6 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio, recarregarRegistros, sincronizar, esquecerGravados, pacote],
   );
 
-  // O que já está concluído (deste aparelho ou do servidor), lido na hora por quem salva sozinho.
-  const registrosRef = useRef<RegistroLocal[]>([]);
-  useEffect(() => { registrosRef.current = fundirComServidor(registros, doServidor); }, [registros, doServidor]);
   const salvarPreenchidas = useCallback(
     async (quais: (ref: ReferenciaDaSerie, r: RascunhoDaSerie) => boolean = () => true, revisadas = false): Promise<SerieSalva[]> => {
       const existiam = rascunhosRef.current;
@@ -1167,7 +1174,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       const alvos = digitadas(existiam, feita, (ref, r) => ref.data <= hoje && quais(ref, r)).filter((s) => revisadas || s.situacao === 'COMPLETA');
       // Todas entram na fila do aparelho agora, sem esperar uma pela outra: a página pode estar fechando.
       const salvas = (await Promise.all(alvos.map(async (s): Promise<SerieSalva | null> => {
-        const dados = registroDaPreenchida(s.chave, s.rascunho, (id) => placasDe(placasRef.current.porExercicio, id));
+        const preenchida = registroDaPreenchida(s.chave, s.rascunho, (id) => placasDe(placasRef.current.porExercicio, id));
+        const dados = preenchida && comMarcaDeSemDivisao(preenchida, paraMarcar.current.aparelhos, paraMarcar.current.treino);
         // Falhou ao gravar: o rascunho continua no aparelho e a próxima vez tenta de novo.
         const registro = dados && podeGravarNoTreino(pacote?.pacote, dados) && await repositorio.registrarPreenchida(dados, { chave: s.chave, em: s.rascunho.em }).catch(() => null);
         if (!registro) return null;
@@ -1216,7 +1224,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
 
   const mudarAparelhos = useCallback(
     async (mudar: (atuais: AparelhoLocal[]) => AparelhoLocal[]) => {
-      setAparelhos(await repositorio.alterarAparelhos(mudar));
+      const novos = await repositorio.alterarAparelhos(mudar);
+      // Já vale para a série gravada logo em seguida, antes de a tela se refazer.
+      paraMarcar.current = { ...paraMarcar.current, aparelhos: novos };
+      setAparelhos(novos);
       if (envioAgendado.current) clearTimeout(envioAgendado.current);
       envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
     },

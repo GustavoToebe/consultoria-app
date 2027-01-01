@@ -353,6 +353,9 @@ class AlunoCadastroIntegrationTest extends AbstractIntegrationTest {
         String id = criado.path("id").asString();
         assertThat(criado.path("telefone").asString()).isEqualTo("(45) 99999-7777");
         assertThat(telefoneSemAcesso(id)).isEqualTo("(45) 99999-7777");
+        // A lista traz o mesmo telefone da ficha, para o WhatsApp da linha.
+        assertThat(api.get("/alunos?situacao=TODOS", treinador, 200).path("itens").get(0).path("telefone").asString())
+                .isEqualTo("(45) 99999-7777");
 
         // Editar troca; nulo não mexe; em branco apaga.
         Map<String, Object> outro = corpo("Aluno Fictício", null, null);

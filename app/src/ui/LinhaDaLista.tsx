@@ -7,7 +7,7 @@ import { mesmaTela } from '../dominio/mesmaTela';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import {
-  BORDA_DA_LINHA, DIREITA_DO_BOTAO_AO_LADO, ESPACO_ENTRE_COLUNAS, estiloDaColuna, LARGURA_DO_BOTAO_AO_LADO, margensDoCabecalho, RECUO_DA_LINHA,
+  BORDA_DA_LINHA, DIREITA_DO_BOTAO_AO_LADO, ESPACO_ENTRE_COLUNAS, estiloDaColuna, larguraDosBotoesAoLado, margensDoCabecalho, RECUO_DA_LINHA,
   type ColunaDaLista,
 } from './colunasDaLista';
 import { useSaidaGuardada } from './GuardaDeSaida';
@@ -71,6 +71,8 @@ export type LinhaComLink = Base & {
    * repetir nada. Ocupa `LARGURA_AO_LADO`, que o `CabecalhoDasColunas aoLado` desconta.
    */
   aoLado?: ReactNode;
+  /** Quantos botões cabem no `aoLado` (padrão 1), o mesmo número do cabeçalho: sem reservar, o segundo cobriria o nome. */
+  botoesAoLado?: number;
 };
 /**
  * A linha tem botões à direita (no celular, embaixo); `aoTocarTextos` faz tocar no nome agir também (Catálogo).
@@ -215,7 +217,7 @@ export function LinhaDaLista(p: PropsDaLinha) {
         <View style={[estilos.linkConteudo, apagado]}>
           {miolo}
           {/* O lugar do botão ao lado: o link fica vazio ali e o botão fica por cima, antes da seta. */}
-          {p.aoLado ? <View style={estilos.lugarDoAoLado} /> : null}
+          {p.aoLado ? <View style={[estilos.lugarDoAoLado, { width: larguraDosBotoesAoLado(p.botoesAoLado ?? 1) }]} /> : null}
           <View testID="seta-da-linha" style={estilos.fixo}><ChevronRight size={20} color={cores.textoSuave} /></View>
         </View>
       </Pressable>
@@ -284,7 +286,7 @@ function Celulas({ definicao, celulas }: { definicao: readonly ColunaDaLista[]; 
  * esquerda no Selecionar; ação ao lado e seta fora dele), para as colunas caírem no mesmo lugar. É só visual: o nome
  * acessível de cada linha já diz o que ela mostra.
  */
-export function CabecalhoDasColunas({ colunas, marcar, aoLado }: { colunas: readonly ColunaDaLista[]; marcar?: boolean; aoLado?: boolean }) {
+export function CabecalhoDasColunas({ colunas, marcar, aoLado }: { colunas: readonly ColunaDaLista[]; marcar?: boolean; aoLado?: boolean | number }) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
   if (width < LARGURA_DAS_COLUNAS) return null;
@@ -401,7 +403,7 @@ const estilos = StyleSheet.create({
   cabecalho: { paddingBottom: espaco(1.25), borderBottomWidth: 1 },
   // O lugar do botão ao lado, dentro do link e vazio; o botão fica por cima dele (`box-none`: o toque em volta do botão,
   // acima e abaixo, continua chegando ao link).
-  lugarDoAoLado: { width: LARGURA_DO_BOTAO_AO_LADO, flexShrink: 0 },
+  lugarDoAoLado: { flexShrink: 0 },
   aoLado: { position: 'absolute', top: 0, bottom: 0, right: DIREITA_DO_BOTAO_AO_LADO, justifyContent: 'center', pointerEvents: 'box-none' },
   alvoDaCaixa: { width: ALVO_TOQUE, height: ALVO_TOQUE, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
   caixa: { width: 24, height: 24, borderWidth: 1, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },

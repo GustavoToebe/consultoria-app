@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ExercicioPlano, PerfilPrescrito } from '../../api/tipos';
 import { exercicio, serie } from '../../dominio/exemplosDeTreino.apoioTeste';
-import { LinhaDoPerfilDaSerie, PerfilDoExercicio } from './PerfilDeResistencia';
+import { ForaDaBiblioteca, LinhaDoPerfilDaSerie, PerfilDoExercicio } from './PerfilDeResistencia';
 
 /** Perfil de resistência no editor: nada preenchido, só os três pontos (sem alavanca), o pedido do exercício em todas as séries e o "Mudar só nesta". */
 const marcador = (tipo: string) => (p: object) => require('react').createElement(require('react-native').View, { testID: tipo, props: p });
@@ -12,6 +12,7 @@ jest.mock('../../ui/AjusteDeCarga', () => ({ BotaoDePasso: marcador('passo') }))
 jest.mock('../../ui/Botao', () => ({ Botao: marcador('botao') }));
 jest.mock('../../ui/Campo', () => ({ Campo: marcador('campo') }));
 jest.mock('../../ui/Campos', () => ({ CampoNumerico: marcador('campo') }));
+jest.mock('../../ui/Estados', () => ({ Alerta: ({ texto, children }: { texto: string; children?: unknown }) => require('react').createElement(require('react-native').View, null, require('react').createElement(require('react-native').Text, null, texto), children) }));
 jest.mock('../../ui/InterruptorComMotivo', () => ({ InterruptorComMotivo: marcador('interruptor') }));
 jest.mock('../../ui/TresPontos', () => ({ CURVA_DA_RESISTENCIA: {}, CurvaDaResistencia: () => null, TresPontos: marcador('desenho') }));
 jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children) }));
@@ -20,9 +21,9 @@ jest.mock('./CamposBasicos', () => ({ ErroDoCampo: marcador('erro') }));
 jest.mock('./LinhaDoFormulario', () => ({ LinhaDoFormulario: passa }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
-type Props = { rotulo: string; valor: unknown; aoMudar: (v: unknown) => void; aoTocar: () => void; aoAjustar: () => void };
+type Props = { rotulo: string; valor: unknown; aoMudar: (v: unknown) => void; aoTocar: () => void; aoAjustar: () => void; desabilitado?: boolean };
 
-const MAQUINA = 'Máquina com três pontos de anilha';
+const MAQUINA = 'Máquina com pontos de anilha';
 const P: PerfilPrescrito = { divisao: [{ nome: 'Em cima', percentual: 70 }, { nome: 'Embaixo', percentual: 30 }] };
 const supino = (extra: Partial<ExercicioPlano> = {}) => exercicio('e', { series: [serie('s1'), serie('s2'), serie('s3')], ...extra });
 
@@ -69,6 +70,44 @@ describe('PerfilDoExercicio', () => {
     expect([outro.todos('desenho'), outro.textos().filter((x) => x.startsWith('Pesa'))]).toEqual([[], []]);
   });
 
+  it('de 2 a 6 pontos: o novo entra no fim pedindo nome, muda de lugar e sai sem redistribuir; só com três há atalhos e desenho', () => {
+    const t = doExercicio(supino());
+    t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(true));
+    t.fazer('botao', 'Descendente', (x) => x.aoTocar());
+    t.fazer('botao', 'Adicionar ponto', (x) => x.aoTocar());
+    expect(t.atual().perfilDeResistencia?.divisao?.map((p) => [p.nome, p.percentual])).toEqual([['Em cima', 100], ['No meio', 0], ['Embaixo', 0], ['', null]]);
+    expect(t.rotulos('campo')).toContain('Nome do ponto 4');
+    expect([t.todos('desenho'), t.textos().filter((x) => /^Pesa|^Começar/.test(x)), t.rotulos('botao').filter((x) => /^(Descendente|U invertido|Ascendente)/.test(x))]).toEqual([[], [], []]);
+    t.fazer('campo', 'Nome do ponto 4', (x) => x.aoMudar('Apoio'));
+    const doPonto = (nome: string, i: number) => Renderer.act(() => t.todos('botao').filter((x) => x.rotulo === nome)[i]!.aoTocar());
+    doPonto('Subir', 3);
+    expect(t.atual().perfilDeResistencia?.divisao?.map((p) => p.nome)).toEqual(['Em cima', 'No meio', 'Apoio', 'Embaixo']);
+    doPonto('Remover', 0);
+    expect(t.atual().perfilDeResistencia?.divisao?.map((p) => [p.nome, p.percentual])).toEqual([['No meio', 0], ['Apoio', null], ['Embaixo', 0]]);
+    expect(t.textos()).toContain('Faltam 100%');
+    expect(t.todos('desenho')).toHaveLength(1);
+    doPonto('Remover', 0);
+    expect(t.rotulos('botao')).not.toContain('Remover');
+    for (let i = 0; i < 4; i++) t.fazer('botao', 'Adicionar ponto', (x) => x.aoTocar());
+    expect(t.atual().perfilDeResistencia?.divisao).toHaveLength(6);
+    expect(t.todos('botao').find((x) => x.rotulo === 'Adicionar ponto')!.desabilitado).toBe(true);
+  });
+
+  it('fora da biblioteca: o aviso aparece ao pedir a divisão; o botão, só com permissão', () => {
+    const aoSalvar = jest.fn();
+    const fora = (valor: { aoSalvar?: () => void }) => montar(supino({ exercicioId: null }), (x, mudar) => <ForaDaBiblioteca value={valor}><PerfilDoExercicio exercicio={x} aoMudar={mudar} /></ForaDaBiblioteca>);
+    const aviso = /não está na biblioteca/;
+    const t = fora({ aoSalvar });
+    expect(t.textos().some((x) => aviso.test(x))).toBe(false);
+    t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(true));
+    expect(t.textos().some((x) => aviso.test(x))).toBe(true);
+    t.fazer('botao', 'Adicionar à biblioteca', (x) => x.aoTocar());
+    expect(aoSalvar).toHaveBeenCalledTimes(1);
+    const semPermissao = fora({});
+    semPermissao.fazer('interruptor', MAQUINA, (x) => x.aoMudar(true));
+    expect([semPermissao.textos().some((x) => aviso.test(x)), semPermissao.rotulos('botao').includes('Adicionar à biblioteca')]).toEqual([true, false]);
+  });
+
   it('o do exercício vale para todas as séries; a que tem o seu não muda, e o painel avisa', () => {
     const [a, b, c] = supino().series;
     const t = doExercicio(supino({ series: [a, { ...b, perfilDeResistencia: P }, c] }));
@@ -85,7 +124,7 @@ it('LinhaDoPerfilDaSerie: vale o do exercício até pedir outro; desligar não f
   const t = montar(supino({ perfilDeResistencia: P }), (e, mudar) => (
     <LinhaDoPerfilDaSerie series={[e.series[0]]} doExercicio={e.perfilDeResistencia} aoSoNuma={jest.fn()}
       aoMudar={(p) => mudar({ ...e, series: [{ ...e.series[0], perfilDeResistencia: p?.divisao ? p : undefined }, ...e.series.slice(1)] })} />));
-  expect(t.textos()).toContain('Vale o do exercício: 70% em cima · 30% embaixo');
+  expect(t.textos()).toContain('Vale o do exercício: 70%\u00a0em cima · 30%\u00a0embaixo');
   t.fazer('botao', 'Mudar só nesta', (x) => x.aoTocar());
   expect(t.atual().series[0].perfilDeResistencia).toEqual(P);
   t.fazer('interruptor', MAQUINA, (x) => x.aoMudar(false));

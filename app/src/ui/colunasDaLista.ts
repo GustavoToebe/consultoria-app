@@ -1,4 +1,4 @@
-import { espaco } from '../tema/tokens';
+import { ALVO_TOQUE, espaco } from '../tema/tokens';
 
 /**
  * Colunas de uma `ListaDeLinhas` (a lista de alunos, D2 de `docs/planos/telas-do-aluno-visual.md`): no PC as células de
@@ -30,6 +30,10 @@ export const LARGURA_DA_CAIXA = 24;
 export const LARGURA_DO_BOTAO_AO_LADO = 40;
 /** O que a ação ao lado ocupa na linha: o botão e o espaço até a seta, que fica depois dele. */
 export const LARGURA_AO_LADO = LARGURA_DO_BOTAO_AO_LADO + RECUO_DA_LINHA;
+/** Espaço entre os alvos quando há mais de um botão ao lado (Alunos: WhatsApp e lápis). */
+export const VAO_DOS_BOTOES_AO_LADO = espaco(0.5);
+/** O lugar vazio que o link deixa para `quantos` botões ao lado. */
+export const larguraDosBotoesAoLado = (quantos: number) => LARGURA_DO_BOTAO_AO_LADO + (quantos - 1) * (ALVO_TOQUE + VAO_DOS_BOTOES_AO_LADO);
 /**
  * Distância do botão ao lado até a borda direita da linha: o recuo do link, a seta e o espaço entre os dois. O botão fica
  * por cima do link (irmão dele, nunca dentro), no lugar que o link deixa vazio antes da seta.
@@ -42,9 +46,9 @@ export function estiloDaColuna(c: ColunaDaLista) {
 
 /**
  * Espaços fixos do cabeçalho, antes e depois das colunas, iguais aos da linha: no Selecionar a caixa fica à esquerda;
- * fora dele, a ação ao lado (se houver) e a seta do link, por último, ficam à direita.
+ * fora dele, a ação ao lado (se houver; o número diz quantas) e a seta do link, por último, ficam à direita.
  */
-export function margensDoCabecalho({ marcar, aoLado }: { marcar?: boolean; aoLado?: boolean }): { antes: number; depois: number } {
+export function margensDoCabecalho({ marcar, aoLado }: { marcar?: boolean; aoLado?: boolean | number }): { antes: number; depois: number } {
   if (marcar) return { antes: LARGURA_DA_CAIXA + RECUO_DA_LINHA, depois: 0 };
-  return { antes: 0, depois: RECUO_DA_LINHA + LARGURA_DA_SETA + (aoLado ? LARGURA_AO_LADO : 0) };
+  return { antes: 0, depois: RECUO_DA_LINHA + LARGURA_DA_SETA + (aoLado ? larguraDosBotoesAoLado(Number(aoLado)) + RECUO_DA_LINHA : 0) };
 }

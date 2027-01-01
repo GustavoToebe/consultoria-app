@@ -7,7 +7,6 @@ import { alterarAluno, definirIaNaSaude, escolherQuestionarioDoAluno, opcoesDeQu
 import type { AlunoDetalhe, MetaDoPeso } from '../api/tipos';
 import { enderecoParaLeitura, NAO_INFORMADO, NOTA_TELEFONE_SEM_ACESSO, SECOES_DO_ALUNO } from '../dominio/cadastroDoAluno';
 import { pecaQueEstica, SECOES_DOS_DADOS, type SecaoDosDados } from '../dominio/colunasDaFicha';
-import { linkParaFalarComOTreinador } from '../dominio/contatoDaConsultoria';
 import { dataParaTela } from '../dominio/formatos';
 import { OPCOES_DA_META, textoDaMeta } from '../dominio/metaDoPesoNaFicha';
 import { pesoComCasas } from '../dominio/variacaoDoPeso';
@@ -19,7 +18,6 @@ import { redesDaFicha } from '../dominio/redesNaFicha';
 import { rotuloDoSexo } from '../dominio/sexo';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
-import { abrirLinkExterno } from '../ui/abrirLinkExterno';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { Interruptor } from '../ui/Campos';
@@ -28,11 +26,11 @@ import { MensagemErro } from '../ui/Estados';
 import { codigoApi, textoDoErro } from '../ui/erros';
 import { AvisoSairSemSalvar, useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { IconeBotao } from '../ui/IconeBotao';
-import { IconeWhatsApp } from '../ui/IconeWhatsApp';
 import { LinkTexto } from '../ui/LinkTexto';
 import { LinhaDeDado, ListaDeDados, SubtituloDeDados } from '../ui/ListaDeDados';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { BotaoDoWhatsApp } from './BotaoDoWhatsApp';
 import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
 import { LinhaDoCicloNaFicha } from './ciclo/CicloNaFicha';
 import { LinhaDaInscricaoNaFicha, useInscricaoDaFicha } from './InscricaoNaFicha';
@@ -340,8 +338,7 @@ function VerNoFinanceiro({ alunoId }: { alunoId: string }) {
 }
 
 /**
- * Contato do aluno (18/11): "Copiar e-mail", "Copiar telefone" e "Abrir WhatsApp" (`wa.me/<DDI e número>` fora do app, sem
- * token e sem texto pronto; o número é o de `linkParaFalarComOTreinador`: Brasil com DDD, 55 na frente, ou o DDI gravado de
+ * Contato do aluno (18/11): "Copiar e-mail", "Copiar telefone" e "Abrir WhatsApp" (`BotaoDoWhatsApp`; o número é o de `linkParaFalarComOTreinador`: Brasil com DDD, 55 na frente, ou o DDI gravado de
  * outro país, `+595 981123456` abre `wa.me/595981123456`). Sem valor nada aparece; telefone
  * que não vira número de WhatsApp fica só com o copiar. Copiar avisa se o navegador recusou.
  */
@@ -354,17 +351,13 @@ export function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {
   const texto = valor?.trim();
   if (!texto) return null;
   const oQue = tipo === 'email' ? 'E-mail' : 'Telefone';
-  const whatsapp = tipo === 'telefone' && comWhatsapp ? linkParaFalarComOTreinador(texto) : null;
   const copiar = () => {
     void copiarTexto(texto).then((ok) => avisar(ok ? `${oQue} copiado.` : 'Não foi possível copiar. Selecione e copie à mão.', ok ? 'sucesso' : 'perigo'));
   };
   return (
     <View style={estilos.botoes}>
       <IconeBotao Icone={Copy} moldura compacto rotulo={`Copiar ${oQue.toLowerCase()} de ${nome}`} aoTocar={copiar} />
-      {whatsapp ? (
-        <IconeBotao Icone={IconeWhatsApp} moldura compacto rotulo={`Abrir WhatsApp de ${nome}`}
-          aoTocar={() => { void abrirLinkExterno(whatsapp).then((ok) => { if (!ok) avisar('Não foi possível abrir o WhatsApp. Copie o telefone e chame pelo aplicativo.', 'perigo'); }); }} />
-      ) : null}
+      {tipo === 'telefone' && comWhatsapp ? <BotaoDoWhatsApp telefone={texto} compacto rotulo={`Abrir WhatsApp de ${nome}`} /> : null}
     </View>
   );
 }

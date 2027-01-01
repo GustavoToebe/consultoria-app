@@ -41,6 +41,8 @@ export interface MontagemDoAparelho {
   direito: SuporteDeAnilhas[];
   /** Só em registro antigo: a posição da alavanca daquele dia. */
   perfil?: PerfilDeResistencia | null;
+  /** O treinador pediu o peso por ponto e, naquele dia, a máquina não dividia (`dominio/maquinaSemDivisao`). */
+  semDivisao?: boolean;
 }
 
 export const APELIDO_MAXIMO = 40;
@@ -120,7 +122,7 @@ export function lerMontagem(qualquer: unknown): MontagemDoAparelho | null {
   if ((subtotalDoLado(esquerdo) ?? 0) + (subtotalDoLado(direito) ?? 0) > CARGA_MAXIMA_KG) return null;
   const perfil = lerPerfil(o.perfil);
   if (o.perfil != null && !perfil) return null;
-  return { aparelhoId: o.aparelhoId, apelido: o.apelido, ajustes, esquerdo, direito, ...(perfil && { perfil }) };
+  return { aparelhoId: o.aparelhoId, apelido: o.apelido, ajustes, esquerdo, direito, ...(perfil && { perfil }), ...(o.semDivisao === true && { semDivisao: true }) };
 }
 
 /**
@@ -233,9 +235,11 @@ export function chaveDoRecorde(exercicioId: string, montagem: unknown): string {
   return grupo ? `${exercicioId}|${grupo}` : exercicioId;
 }
 
+export const MAQUINA_SEM_ESSE_AJUSTE = 'Máquina sem esse ajuste';
+
 /** "Inclinado A · Banco 4/8 · Encosto 2/3 · 57,5 kg por lado • 115 kg de anilhas". */
 export function textoDaMontagem(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): string {
-  return [m.apelido, ...m.ajustes.map(textoDoAjuste), m.perfil ? textoDoPerfil(m.perfil) : null, resumoDasAnilhas(m, unidade)?.texto].filter(Boolean).join(' · ');
+  return [m.apelido, ...m.ajustes.map(textoDoAjuste), m.perfil ? textoDoPerfil(m.perfil) : null, m.semDivisao ? MAQUINA_SEM_ESSE_AJUSTE : null, resumoDasAnilhas(m, unidade)?.texto].filter(Boolean).join(' · ');
 }
 
 /**
@@ -338,6 +342,8 @@ export interface Aparelho {
   ajustes?: AjusteDoAparelho[];
   /** As placas da pilha, na máquina de pino; ausente = o aluno não informou. */
   pesos?: PesosDaMaquina;
+  /** O aluno disse que ela não divide o peso entre pontos; ausente = não disse. */
+  semDivisao?: boolean;
   /** Última montagem confirmada por exercício da biblioteca. */
   ultimas: Record<string, UltimaMontagem>;
 }
@@ -396,6 +402,7 @@ export function maquinaDoExercicio(aparelhos: readonly Aparelho[], exercicioId: 
 }
 
 export const SEM_VAGA_DE_MAQUINA = `Você chegou ao limite de ${APARELHOS_MAXIMO} máquinas. Os pesos não foram salvos.`;
+export const SEM_VAGA_PARA_A_ESCOLHA = `Você chegou ao limite de ${APARELHOS_MAXIMO} máquinas. A escolha não foi salva.`;
 export const semVagaDeMaquina = (aparelhos: readonly Aparelho[], id: string) => aparelhos.length >= APARELHOS_MAXIMO && !aparelhos.some((a) => a.id === id);
 
 /** Guarda as placas da máquina; a que ainda não existia entra na lista (cheia, não entra: o servidor recusaria). */
@@ -403,6 +410,13 @@ export function comPesos(aparelhos: readonly Aparelho[], maquina: { id: string; 
   if (aparelhos.some((a) => a.id === maquina.id)) return aparelhos.map((a) => (a.id === maquina.id ? { ...a, pesos, arquivado: false } : a));
   return aparelhos.length >= APARELHOS_MAXIMO ? [...aparelhos]
     : [...aparelhos, { id: maquina.id, apelido: maquina.apelido.slice(0, APELIDO_MAXIMO), arquivado: false, pesos, ultimas: {} }];
+}
+
+/** Guarda (ou desfaz) "Minha máquina não divide o peso"; a máquina que ainda não existia entra na lista, com o mesmo teto. */
+export function comSemDivisao(aparelhos: readonly Aparelho[], maquina: { id: string; apelido: string }, semDivisao: boolean): Aparelho[] {
+  if (aparelhos.some((a) => a.id === maquina.id)) return aparelhos.map((a) => (a.id === maquina.id ? { ...a, semDivisao, arquivado: false } : a));
+  return aparelhos.length >= APARELHOS_MAXIMO ? [...aparelhos]
+    : [...aparelhos, { id: maquina.id, apelido: maquina.apelido.slice(0, APELIDO_MAXIMO), arquivado: false, semDivisao, ultimas: {} }];
 }
 
 /** O nome na lista: o que o aluno deu ou, no automático ("Máquina 1"), o do exercício em que ela é usada. */
@@ -450,7 +464,8 @@ export function normalizarAparelhos(valor: unknown): Aparelho[] {
     const perfis = Array.isArray(o.perfis) ? o.perfis.slice(0, PERFIS_MAXIMO).map(lerPerfil).filter((p) => p !== null) : null;
     const ajustes = lista(o.ajustes, AJUSTES_MAXIMO, lerAjuste);
     const pesos = normalizarPesos(o.pesos);
-    saida.push({ id: o.id, apelido: o.apelido, arquivado: o.arquivado === true, ...(perfis && { perfis }), ...(ajustes && { ajustes }), ...(pesos && { pesos }), ultimas });
+    saida.push({ id: o.id, apelido: o.apelido, arquivado: o.arquivado === true, ...(perfis && { perfis }), ...(ajustes && { ajustes }), ...(pesos && { pesos }),
+      ...(typeof o.semDivisao === 'boolean' && { semDivisao: o.semDivisao }), ultimas });
   }
   return saida;
 }
