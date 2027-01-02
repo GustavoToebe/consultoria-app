@@ -3265,6 +3265,28 @@ export const trocarPlanoDaContratacao = (id: string, corpo: import("./financeiro
     metodo: "POST",
     corpo,
   });
+/** As próximas mensalidades, em aberto; a prévia não grava. */
+export const previaDoAdiantamento = (id: string, corpo: import("./financeiroTipos").AdiantarRequest) =>
+  requisicao<import("./financeiroTipos").AdiantamentoResponse>(`/contratacoes/${seg(id)}/adiantar/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const adiantarMensalidades = (id: string, corpo: import("./financeiroTipos").AdiantarRequest) =>
+  requisicao<import("./financeiroTipos").AdiantamentoResponse>(`/contratacoes/${seg(id)}/adiantar`, {
+    metodo: "POST",
+    corpo,
+  });
+/** Renovar a parcela única; a prévia não grava. */
+export const previaDaRenovacao = (id: string, corpo: import("./financeiroTipos").RenovarRequest) =>
+  requisicao<import("./financeiroTipos").RenovacaoResponse>(`/contratacoes/${seg(id)}/renovar/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const renovarContratacao = (id: string, corpo: import("./financeiroTipos").RenovarRequest) =>
+  requisicao<import("./financeiroTipos").RenovacaoResponse>(`/contratacoes/${seg(id)}/renovar`, {
+    metodo: "POST",
+    corpo,
+  });
 export const mudarSituacaoDaContratacao = (
   id: string,
   acao: "pausar" | "retomar",

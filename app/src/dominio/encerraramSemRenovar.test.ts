@@ -1,7 +1,7 @@
 import { grupoEncerraramSemRenovar } from './encerraramSemRenovar';
 
 const item = (n: number, termino: string, nome: string | null = `Aluno ${n}`) => ({
-  contratacaoId: `c${n}`, alunoId: `a${n}`, alunoNome: nome, terminoVigencia: termino, valorCentavos: 70_000 + n,
+  contratacaoId: `c${n}`, alunoId: `a${n}`, alunoNome: nome, terminoVigencia: termino, valorCentavos: 70_000 + n, renovavel: true,
 });
 
 describe('grupo "Encerraram sem renovar"', () => {

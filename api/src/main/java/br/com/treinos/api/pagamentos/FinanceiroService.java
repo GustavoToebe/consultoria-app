@@ -392,7 +392,8 @@ public class FinanceiroService {
             nomes.put(a.getId(), a.getNome());
         }
         List<EncerradoSemRenovar> itens = mostradas.stream().map(c -> new EncerradoSemRenovar(c.getId(), c.getAlunoId(),
-                nomes.get(c.getAlunoId()), termino.get(c.getId()), c.getValorCentavos())).toList();
+                nomes.get(c.getAlunoId()), termino.get(c.getId()), c.getValorCentavos(),
+                !c.fechado())).toList();
         return new VisaoGeralResponse(renovacoesCount, renovacoesCentavos, projecaoAnual, encerradas.size(), itens);
     }
 
