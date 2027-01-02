@@ -98,7 +98,7 @@ function Conteudo() {
   /** A escolha do título enquanto grava; falhou, volta ao gravado. */
   const [titulo, setTitulo] = useState<boolean | null>(null);
   /** A espera da volta do Google. `outras` nulo: ainda lendo qual das duas permissões saiu daqui. */
-  const [espera, setEspera] = useState<{ outras: boolean | null; fim: 'ok' | 'falha' | null } | null>(() => (retorno ? { outras: null, fim: null } : null));
+  const [espera, setEspera] = useState<{ outras: boolean | null; fim: 'ok' | 'falha' | null; aviso?: string } | null>(() => (retorno ? { outras: null, fim: null } : null));
   const terminar = (fim: 'ok' | 'falha') => setEspera((e) => e && { ...e, fim });
 
   useEffect(() => {
@@ -113,8 +113,9 @@ function Conteudo() {
       : conectarGoogleAgenda(retorno.codigo, retorno.estado).then((c) => {
         guardarConexao(c);
         esquecerQuePararam();
-        terminar('ok');
-        avisar(outrasLigadas(c) ? 'Opção ligada. Escolha as agendas que quer ver.' : 'Google Agenda conectado.', 'sucesso');
+        // O aviso sai junto com a espera: por cima dela ele tampava a linha verde.
+        const aviso = outrasLigadas(c) ? 'Opção ligada. Escolha as agendas que quer ver.' : 'Google Agenda conectado.';
+        setEspera((e) => e && { ...e, fim: 'ok', aviso });
       }, (e: unknown) => {
         setDoRetorno({ ...problemaDoErro(e), motivo: codigoApi(e) ?? null });
         terminar('falha');
@@ -127,9 +128,12 @@ function Conteudo() {
   const avisoPronto = espera?.fim === 'falha' && !!(conexao || dados.erro);
   useEffect(() => {
     if (espera?.fim !== 'ok' && !avisoPronto) return undefined;
-    const t = setTimeout(() => setEspera(null), avisoPronto ? 0 : PRONTO_MS);
+    const t = setTimeout(() => {
+      setEspera(null);
+      if (espera?.aviso) avisar(espera.aviso, 'sucesso');
+    }, avisoPronto ? 0 : PRONTO_MS);
     return () => clearTimeout(t);
-  }, [espera?.fim, avisoPronto]);
+  }, [espera?.fim, espera?.aviso, avisoPronto, avisar]);
   const sobreposta = espera ? (
     <EsperaDeConexao icone={ICONE_DO_GOOGLE_AGENDA} pronto={espera.fim === 'ok'} {...textosDaEspera(espera)} />
   ) : null;
