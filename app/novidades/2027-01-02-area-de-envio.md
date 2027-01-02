@@ -5,7 +5,7 @@ titulo: "Enviar imagens ficou igual em todas as telas"
 tipo: melhoria
 destaque: false
 publico: treinador
-area: Posts
+area: Geral
 status: publicado
 resumo: "Em Já tenho o texto, em Ensinar com os seus posts e nas importações, há uma área só para escolher ou soltar os arquivos, com miniaturas e o erro escrito ali mesmo."
 link: /treinador/posts
