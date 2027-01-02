@@ -373,6 +373,20 @@ const TREINADOR: Guia = {
       ],
     },
     {
+      id: 'foco',
+      titulo: 'Foco, temporizadores e alarmes (aplicativo de computador)',
+      itens: [
+        { titulo: 'Onde fica', texto: 'Só no aplicativo de computador, no menu, em Acompanhamento, com quatro abas: Foco, Temporizador, Alarmes e Cronômetro. No navegador e no celular não aparece. Fechar a janela ou o programa não perde nada do que você criou.' },
+        { titulo: 'Sessão de foco', texto: 'Escolha a duração (15, 25, 50 minutos ou outra), a pausa e, se quiser, uma tarefa, e toque em **Começar o foco**. Dá para pausar, continuar e encerrar antes: os minutos feitos contam.\n\nNo fim você pode concluir a tarefa, fazer a pausa ou começar mais uma sessão.' },
+        { titulo: 'Avisos durante o foco', texto: 'Os avisos do Overtraining (tarefas e outros) ficam guardados e aparecem juntos quando o foco acaba. Alarmes e temporizadores tocam sempre.\n\n! O Overtraining não silencia os avisos dos outros programas. Para isso, use o modo Não incomodar do próprio computador.' },
+        { titulo: 'Minutos de hoje e meta', texto: 'O quadro **Hoje** mostra os minutos de foco do dia, os de ontem e quantos dias seguidos você fez foco. **Mudar meta** troca a meta do dia. Só você vê esses números, e eles não dão XP. Ficam neste computador: em outro, a conta começa do zero.' },
+        { titulo: 'Temporizadores', texto: 'Já vêm prontos os de 1, 3, 5 e 10 minutos. Em **Novo temporizador** você cria o seu; o lápis muda e a lixeira exclui. Vários podem contar ao mesmo tempo. Quando o tempo acaba, o som toca até você **Parar**, por no máximo 5 minutos.' },
+        { titulo: 'Alarmes', texto: 'Em **Novo alarme**, diga a hora (a do computador), um nome, se quiser, e se toca só uma vez ou nos dias da semana que você marcar. A chave liga e desliga sem apagar. Quando toca, **Parar** encerra e **Adiar 5 min** toca de novo depois.\n\n! O alarme só toca com o computador ligado e o Overtraining aberto, mesmo minimizado. **Iniciar com o sistema**, na aba Alarmes, abre o programa junto com o computador. Se ele estava fechado ou o computador suspenso, o alarme não toca atrasado: aparece um aviso dizendo qual não tocou.' },
+        { titulo: 'Cronômetro', texto: '**Iniciar**, **Pausar** e **Marcar volta**, que anota o tempo de cada volta. **Zerar** aparece com ele pausado e apaga as voltas.' },
+        { titulo: 'Ao sair da conta', texto: 'Depois de **Sair**, nada toca nem aparece até você entrar de novo; os alarmes continuam guardados neste computador, protegidos. Em um computador marcado como compartilhado, tudo isto é apagado ao sair.' },
+      ],
+    },
+    {
       id: 'comunidade',
       titulo: 'Comunidade (vídeos e mural)',
       itens: [

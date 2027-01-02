@@ -80,6 +80,7 @@ import {
 } from './gerenciadorDeAbas';
 import { abrirEmNovaJanela, fecharJanelaAtual } from './gerenciadorDeJanelas';
 import { fecharEstaJanela, sairDoOvertraining } from './prepararJanela';
+import { mudarModoDoRelogio } from './relogioDesktop';
 import {
   contarPendenciasResumo,
   estaOnlineNavegador,
@@ -574,6 +575,9 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
   }, []);
 
   const aoAlterarComputadorCompartilhado = useCallback(async (ativo: boolean) => {
+    // O relógio antes: passa para a memória (ou volta ao disco) com o foco e os alarmes em andamento. Falhando,
+    // não segura a limpeza: a próxima abertura no modo compartilhado apaga o que ficou no disco.
+    await mudarModoDoRelogio(ativo).catch(() => undefined);
     if (ativo) {
       // O rascunho do campeonato gravado antes de ligar o modo também sai do disco.
       await Promise.all([fecharBancoContaDesktop(true), esvaziarDeposito()]);

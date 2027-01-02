@@ -79,7 +79,7 @@ function normalizarErroComando(erro: unknown): ErroPonteDesktop {
 }
 
 const COMANDO_QUE_GRAVA =
-  /^(banco_(kv_gravar|kv_remover|rascunho_salvar|fila_atualizar_estado)|sessao_(renovar|definir_tokens|encerrar)|arquivos_salvar_como)$/;
+  /^(banco_(kv_gravar|kv_remover|rascunho_salvar|fila_atualizar_estado)|relogio_agir|sessao_(renovar|definir_tokens|encerrar)|arquivos_salvar_como)$/;
 
 function ehGravacao(comando: string, args?: Record<string, unknown>): boolean {
   if (comando !== 'sessao_requisicao_api') return COMANDO_QUE_GRAVA.test(comando);
