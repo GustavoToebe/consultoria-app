@@ -298,6 +298,10 @@ export function rodapeDaFolha({ conta, mexeuNaCarga, mexeuNosAjustes, numero }: 
 
 // ---- Da última vez ----
 
+/** Com o peso já digitado, o que ainda dá para repetir da última vez: a máquina e os ajustes, sem as anilhas. `null` sem ajuste anotado. */
+export const soOsAjustes = (m: MontagemDoAparelho | null): MontagemDoAparelho | null =>
+  (m?.ajustes.length ? { ...m, esquerdo: [], direito: [] } : null);
+
 interface SerieRegistrada { carga: number | null; etapas?: unknown; cargaExtra?: unknown; montagem?: unknown; concluida?: boolean }
 
 /**

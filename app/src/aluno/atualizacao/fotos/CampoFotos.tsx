@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { Camera, Crop, FolderOpen, ImagePlus, X } from 'lucide-react-native';
+import { ArrowLeftRight, Camera, Crop, FolderOpen, ImagePlus, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { baixarFotoDoAluno } from '../../../api/rotas';
 import type { PerguntaAtualizacao, RespostaAtualizacao } from '../../../api/tipos';
@@ -12,6 +12,7 @@ import {
 import { maximoDeFotos } from '../../../dominio/questionario';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, RAIO } from '../../../tema/tokens';
+import { FolhaDeAcoes } from '../../../treinador/FolhaDeAcoes';
 import { Botao } from '../../../ui/Botao';
 import { Alerta } from '../../../ui/Estados';
 import { Folha } from '../../../ui/Folha';
@@ -23,6 +24,7 @@ import { Texto } from '../../../ui/Texto';
 import { useControleDeFotos, type ItemDeFoto } from './ControleDeFotos';
 import { FolhaAjustarFoto } from './FolhaAjustarFoto';
 import { uriDaFotoLocal } from './fotosLocais';
+import type { OrigemDaFoto } from './prepararFoto';
 
 const MINIATURA = 96;
 
@@ -50,7 +52,9 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
   const { width } = useWindowDimensions();
   const [ampliada, setAmpliada] = useState<{ item: ItemDeFoto; titulo: string } | null>(null);
   const [removendo, setRemovendo] = useState<ItemDeFoto | null>(null);
-  // Nome da foto reaberta pelo "Ajustar" (a recém-escolhida usa o lugar que ela vai ocupar).
+  // Celular: a foto em troca, enquanto a pessoa escolhe entre a galeria e a câmera.
+  const [trocando, setTrocando] = useState<ItemDeFoto | null>(null);
+  // Nome da foto reaberta pelo "Ajustar" ou em troca (a recém-escolhida usa o lugar que ela vai ocupar).
   const [nomeReaberto, setNomeReaberto] = useState<string | null>(null);
   const enviadas = idsDeFotos(valor);
   const locais = controle?.locais[p.id] ?? [];
@@ -141,7 +145,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
   const bloqueado = vagas === 0 || semConexao;
   // Com lugares, uma foto por toque: a galeria com várias vagas marcaria várias e a ordem da escolha decidiria o lugar.
   const anexarAte = comLugares ? itens.length + 1 : limite;
-  // Uma foto só (ou todos os lugares preenchidos): os botões somem (trocar = remover e anexar de novo); com várias, ficam com o motivo.
+  // Uma foto só (ou todos os lugares preenchidos): os botões somem (quem quer outra usa o "Trocar" da foto); com várias, ficam com o motivo.
   const mostrarBotoes = comLugares ? vagas > 0 : !(limite === 1 && vagas === 0);
   const proximo = espacos.find((e) => e.proximo);
   const remover = (item: ItemDeFoto, nome: string) => (
@@ -158,6 +162,19 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
       motivo={item.tipo === 'enviada' && !controle.online ? 'Precisa de internet.' : undefined}
       aoTocar={() => { setNomeReaberto(nome); void ajuste.abrir(p.id, item); }} />
   ) : null);
+  const trocar = (item: ItemDeFoto, nome: string) => (ajuste ? (
+    <Botao rotulo="Trocar" rotuloAcessivel={`Trocar a foto: ${nome}`} tipo="fantasma" tamanho="pequeno" Icone={ArrowLeftRight}
+      desabilitado={controle.ocupado || (item.tipo === 'enviada' && !controle.online)}
+      motivo={item.tipo === 'enviada' && !controle.online ? 'Precisa de internet.' : undefined}
+      aoTocar={() => {
+        setNomeReaberto(nome);
+        if (controle.guardaNoAparelho) setTrocando(item);
+        else void ajuste.trocarItem(p.id, item, 'galeria');
+      }} />
+  ) : null);
+  // No celular o seletor e a câmera não abrem enquanto o Modal da folha ainda está saindo (iOS).
+  const trocarPor = (item: ItemDeFoto, origem: OrigemDaFoto) => () =>
+    (Platform.OS === 'web' ? void ajuste?.trocarItem(p.id, item, origem) : setTimeout(() => void ajuste?.trocarItem(p.id, item, origem), 350));
   return (
     <View style={estilos.pergunta}>
       {cabecalho}
@@ -169,15 +186,16 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
         <Texto>{TEXTO_DO_GUIA}</Texto>
         <View style={estilos.grade}>
           {espacos.map((e, i) => espacoDoGuia(e, i, MINIATURA, { proximo: e.proximo, semFoto: '' }, e.item ? (
-            <View style={estilos.acoesDaFoto}>{ajustar(e.item, e.nome)}{e.removivel ? remover(e.item, e.nome) : null}</View>
+            <View style={estilos.acoesDaFoto}>{trocar(e.item, e.nome)}{ajustar(e.item, e.nome)}{e.removivel ? remover(e.item, e.nome) : null}</View>
           ) : undefined))}
         </View>
-        {itens.length > 1 ? <Texto>Para refazer uma foto, remova antes as que vêm depois dela.</Texto> : null}
+        {itens.length > 1 && !ajuste ? <Texto>Para refazer uma foto, remova antes as que vêm depois dela.</Texto> : null}
       </> : itens.length ? (
         <View style={estilos.grade}>
           {itens.map((item, i) => (
             <View key={chaveDe(item)} style={estilos.celula}>
               {miniatura(item, MINIATURA, () => setAmpliada({ item, titulo: 'Foto' }))}
+              {trocar(item, `${p.rotulo.trim() || 'Foto'} ${i + 1}`)}
               {ajustar(item, `${p.rotulo.trim() || 'Foto'} ${i + 1}`)}
               <Pressable accessibilityRole="button" accessibilityLabel="Remover esta foto" onPress={() => setRemovendo(item)}
                 hitSlop={8} style={[estilos.remover, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
@@ -191,7 +209,8 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
       {erroAqui && !emAjusteAqui ? (
         <Alerta tom="perigo" texto={erroAqui.texto}>
           {erroAqui.motivo === 'seletor' ? <>
-            <Botao rotulo="Escolher pelos arquivos" tipo="secundario" Icone={FolderOpen} aoTocar={() => void controle.anexar(p.id, 'arquivos', anexarAte)} />
+            <Botao rotulo="Escolher pelos arquivos" tipo="secundario" Icone={FolderOpen}
+              aoTocar={() => void (erroAqui.trocando && ajuste ? ajuste.trocarItem(p.id, erroAqui.trocando, 'arquivos') : controle.anexar(p.id, 'arquivos', anexarAte))} />
             {controle.semRascunho ? null : <Texto>Se não abrir, feche o app e abra de novo. Suas respostas ficam salvas.</Texto>}
           </> : null}
         </Alerta>
@@ -217,6 +236,12 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
           aoTrocar={() => void ajuste.trocar()}
           aoFechar={ajuste.fechar}
         />
+      ) : null}
+      {trocando ? (
+        <FolhaDeAcoes titulo="Trocar foto" aoFechar={() => setTrocando(null)} acoes={[
+          { rotulo: 'Escolher da galeria', Icone: ImagePlus, aoTocar: trocarPor(trocando, 'galeria') },
+          { rotulo: 'Tirar foto', Icone: Camera, aoTocar: trocarPor(trocando, 'camera') },
+        ]} />
       ) : null}
       <PainelConfirmacao visivel={removendo !== null} titulo="Remover esta foto?"
         mensagem={removendo?.tipo === 'local' ? 'Ela sai deste aparelho.' : 'Ela é apagada do servidor e não volta.'}

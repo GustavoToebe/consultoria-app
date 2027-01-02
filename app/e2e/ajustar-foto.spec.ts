@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { AnamneseDetalhe, ConteudoQuestionario, PerguntaAtualizacao } from '../src/api/tipos';
-import { json, simularApi } from './api-falsa';
+import { erroApi, json, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { caixaParada } from './layoutEstavel';
 
@@ -15,6 +15,7 @@ const ANAMNESE_ID = 'n0000000-0000-4000-8000-000000000031';
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
 const FOTO_1 = 'f0000000-0000-4000-8000-000000000031';
 const FOTO_2 = 'f0000000-0000-4000-8000-000000000032';
+const FOTO_3 = 'f0000000-0000-4000-8000-000000000033';
 
 const FOTOS: PerguntaAtualizacao = { id: 'corpo', tipo: 'FOTOS', rotulo: 'Fotos do período', obrigatoria: false, max: 2, lugares: ['Frente', 'Costas'] };
 const MODELO: ConteudoQuestionario = { formato: 2, instrucoes: [], secoes: [{ uid: 's1', titulo: 'Fotos', perguntas: [FOTOS] }] };
@@ -81,21 +82,26 @@ async function lerJpeg(page: Page, jpeg: Buffer) {
   }, jpeg.toString('base64'));
 }
 
-async function abrirAnamnese(page: Page, largura: number, altura = 900) {
+/** `falharNa`: o servidor recusa (422) a n-ésima subida. */
+async function abrirAnamnese(page: Page, largura: number, altura = 900, falharNa = 0) {
   await page.setViewportSize({ width: largura, height: altura });
   const subidas: Buffer[] = [];
-  const ids = [FOTO_1, FOTO_2];
+  const ids = [FOTO_1, FOTO_2, FOTO_3];
+  let tentativas = 0;
+  const recusa = erroApi(422, 'Foto recusada.', 'FOTO_INVALIDA');
   const api = await simularApi(page, {
     ...(await sessaoDeAluno(page)),
     'GET /aluno/fotos/configuracao': { corpo: { habilitado: true, maximoPorPergunta: 6, bytesMaximo: 1_000_000, porDia: 12 } },
     'GET /aluno/anamnese': { corpo: PENDENTE },
     'POST /aluno/fotos': (_p, route) => {
+      if (++tentativas === falharNa) return json(route, recusa.corpo, recusa.status);
       subidas.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
       return json(route, { id: ids[subidas.length - 1] });
     },
     // A foto enviada volta como subiu (o "Ajustar" da lista baixa a original).
     [`GET /aluno/fotos/${FOTO_1}`]: (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpegDoCorpo(subidas[0]) }),
     [`GET /aluno/fotos/${FOTO_2}`]: (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpegDoCorpo(subidas[1]) }),
+    [`GET /aluno/fotos/${FOTO_3}`]: (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpegDoCorpo(subidas[2]) }),
     [`DELETE /aluno/fotos/${FOTO_1}`]: (_p, route) => route.fulfill({ status: 204 }),
   });
   await page.goto('/aluno/anamnese');
@@ -103,8 +109,8 @@ async function abrirAnamnese(page: Page, largura: number, altura = 900) {
   return { ...api, subidas };
 }
 
-async function escolher(page: Page, jpeg: Buffer) {
-  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Adicionar foto' }).click()]);
+async function escolher(page: Page, jpeg: Buffer, botao = 'Adicionar foto') {
+  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: botao, exact: true }).click()]);
   await seletor.setFiles({ name: 'foto-ficticia.jpg', mimeType: 'image/jpeg', buffer: jpeg });
 }
 
@@ -159,6 +165,38 @@ for (const largura of [390, 1280]) {
     // A foto continua na Frente e a Costas segue como a próxima.
     await expect(page.getByLabel('Foto: Frente', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Próxima foto: Costas')).toBeVisible();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1366]) {
+  // Antes eram 8 toques (por leitura, não medidos): remover Costas e Frente (2 cada) e anexar as duas de novo (2 cada).
+  test(`"Trocar" põe outra foto no lugar da primeira em 2 toques, sem mexer na segunda; a subida que falha deixa a antiga (${largura}px)`, async ({ page }) => {
+    const { subidas, pedidos, naoTratadas, errosDaPagina } = await abrirAnamnese(page, largura, 900, 3);
+    const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+    const usar = folha.getByRole('button', { name: 'Usar foto' });
+    const apagadas = () => pedidos.filter((p) => p.metodo === 'DELETE').map((p) => p.caminho);
+    for (const lugar of ['Frente', 'Costas']) {
+      await escolher(page, await jpegEmDuasCores(page));
+      await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
+      await usar.click();
+      await expect(page.getByRole('button', { name: `Trocar a foto: ${lugar}`, exact: true })).toBeVisible();
+    }
+    await expect(page.getByText(/^Para refazer uma foto/)).toHaveCount(0);
+
+    await escolher(page, await jpegEmDuasCores(page, 400, 300), 'Trocar a foto: Frente');
+    await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
+    await usar.click();
+    await expect(folha.getByRole('alert')).toBeVisible();
+    expect(apagadas()).toEqual([]);
+    // A foto escolhida continua na folha: tentar de novo não pede o arquivo outra vez.
+    await usar.click();
+    await expect(folha).toHaveCount(0);
+    await expect.poll(apagadas).toEqual([`/aluno/fotos/${FOTO_1}`]);
+    expect(await lerJpeg(page, jpegDoCorpo(subidas[2]))).toMatchObject({ largura: 400, altura: 300 });
+    for (const lugar of ['Frente', 'Costas']) await expect(page.getByLabel(`Foto: ${lugar}`, { exact: true }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

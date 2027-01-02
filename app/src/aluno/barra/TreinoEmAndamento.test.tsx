@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { act, create } from 'react-test-renderer';
 
+import type { Sessao } from '../../api/tipos';
 import type { SerieEmFoco } from '../../dominio/treinoForaDoApp';
-import { ProvedorDoTreinoEmAndamento, useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from './TreinoEmAndamento';
+import { ProvedorDoTreinoEmAndamento, useContinuarTreino, useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from './TreinoEmAndamento';
 
 import { router } from 'expo-router';
 
@@ -97,5 +98,35 @@ describe('ProvedorDoTreinoEmAndamento: voltar ao treino', () => {
     expect(router.push).not.toHaveBeenCalled();
     act(() => valorAtual().voltarAoTreino('e1'));
     expect(router.push).toHaveBeenCalledWith('/aluno/sessao/s1/e1?data=2026-12-04');
+  });
+});
+
+describe('useContinuarTreino: o "Continuar treino" do Início', () => {
+  const continuar: { atual: ReturnType<typeof useContinuarTreino> | null } = { atual: null };
+  function Cartao() {
+    const v = useContinuarTreino('v1', '2026-12-04');
+    useEffect(() => { continuar.atual = v; });
+    return null;
+  }
+  const SESSAO = { uid: 's1', nome: 'A', exercicios: [
+    { uid: 'e1', nome: 'Supino', series: [{ uid: 'a1' }, { uid: 'a2' }] }, { uid: 'e2', nome: 'Remada', series: [{ uid: 'b1' }] },
+  ] } as unknown as Sessao;
+  beforeEach(() => {
+    mockInicios = { 'v1|s1|2026-12-04': new Date().toISOString() };
+    mockCaminho = '/aluno';
+    jest.mocked(router.push).mockClear();
+  });
+
+  it('abre direto o exercício em que o aluno estava', () => {
+    act(() => { create(<ProvedorDoTreinoEmAndamento><Espiao /><Cartao /></ProvedorDoTreinoEmAndamento>); });
+    act(() => valorAtual().marcarExercicio('s1', '2026-12-04', 'e2'));
+    act(() => continuar.atual!(SESSAO));
+    expect(router.push).toHaveBeenCalledWith('/aluno/sessao/s1/e2?data=2026-12-04');
+  });
+
+  it('sem o provedor do treino em andamento, abre a lista do dia', () => {
+    act(() => { create(<Cartao />); });
+    act(() => continuar.atual!(SESSAO));
+    expect(router.push).toHaveBeenCalledWith('/aluno/sessao/s1?data=2026-12-04');
   });
 });

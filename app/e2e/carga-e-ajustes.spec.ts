@@ -56,6 +56,22 @@ test('"Usar" da última vez vale como digitado: com as repetições a série sal
   expect(api.errosDaPagina).toEqual([]);
 });
 
+for (const largura of [390, 1366]) test(`peso digitado antes: "Usar ajustes" traz os ajustes num toque e não mexe no peso (${largura} px)`, async ({ page }) => {
+  const api = await comUltimaVez(page, { carga: 50, montagem: maquina() }, { largura });
+  await carga(page, 1).fill('62');
+  const usarAjustes = naSerie(page, 1).getByRole('button', { name: 'Usar ajustes Banco 4 na série 1', exact: true });
+  await expect(naSerie(page, 1).getByText('Da última vez')).toBeVisible();
+  await usarAjustes.click();
+  await expect(usarAjustes).toHaveCount(0);
+  await expect(carga(page, 1)).toHaveValue('62');
+  await expect(naSerie(page, 1).getByText(/Banco 4/)).toBeVisible();
+  await semRolagemHorizontal(page);
+  await reps(page, 1).fill('8');
+  await abrirSerie(page, 2);
+  await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 62, repeticoes: 8, montagem: { aparelhoId: 'a1', ajustes: [{ nome: 'Banco', posicao: 4 }] } });
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 test('adicional antigo digitado em libra continua com o mesmo valor, e a grade explica por que não soma', async ({ page }) => {
   const extra = { base: { valor: 50, unidade: 'kg' }, adicional: { valor: 5, unidade: 'lb' } };
   const api = await comUltimaVez(page, { carga: 52.27, cargaExtra: extra, montagem: null });

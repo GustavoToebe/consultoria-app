@@ -1,6 +1,7 @@
 import { router, usePathname } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import type { Sessao } from '../../api/tipos';
 import { ehSerieSomenteGuia } from '../../dominio/metodologia';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { exercicioParaVoltar, treinoIniciado, type SerieOpcional, type TreinoIniciado } from '../../dominio/treinoEmAndamento';
@@ -29,7 +30,7 @@ export interface ValorDoTreinoEmAndamento {
   /** A tela do exercício publica a série ativa (só em memória, como `marcarExercicio`); `null` = tudo feito neste exercício. */
   publicarSerieEmFoco: (serie: SerieEmFoco | null) => void;
   /** Volta para a execução, no exercício em que o aluno estava (ou no primeiro por fazer). */
-  voltarAoTreino: (exercicioUid: string | null, treino?: TreinoIniciado & { versaoId: string }) => void;
+  voltarAoTreino: (exercicioUid: string | null, treino?: Pick<TreinoIniciado, 'sessao' | 'data'> & { versaoId: string }) => void;
   /** "Descartar treino em andamento": tira só o andamento, as séries e as notas ficam (ponte `descartarAndamento`); devolve se descartou. */
   descartar: (treino?: TreinoIniciado & { versaoId: string }) => Promise<boolean>;
 }
@@ -38,6 +39,15 @@ const Contexto = createContext<ValorDoTreinoEmAndamento | null>(null);
 
 /** Fora do layout do aluno (prévia do treinador, testes) não há treino em andamento. */
 export const useTreinoEmAndamentoAtual = () => useContext(Contexto);
+
+/** "Continuar treino" do Início: o mesmo caminho da barra, direto ao exercício em que o aluno estava. Sem o provedor, a lista do dia. */
+export function useContinuarTreino(versaoId: string, data: string) {
+  const contexto = useTreinoEmAndamentoAtual();
+  return (sessao: Sessao) => {
+    if (contexto) contexto.voltarAoTreino(contexto.exercicioAtual(sessao.uid, data), { sessao, data, versaoId });
+    else router.push(caminhoDaSessao(sessao.uid, data));
+  };
+}
 
 /**
  * Treino em andamento do aluno (pedido de 30/11, referência Hevy), calculado num ponto só, no layout: a barra acima da

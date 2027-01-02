@@ -67,7 +67,7 @@ async function abrir(page: Page, ligada = true) {
 const peso = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
 const marcar = (page: Page, n: number) => fazerSerie(page, n);
-/** F3 (30/11): o "Concluir treino" abre a tela cheia "Salvar treino"; o botão de salvar fica no topo dela. */
+/** F3 (30/11): o "Concluir treino" abre a tela cheia "Salvar treino"; o botão de salvar fica sempre à vista (rodapé no celular). */
 const salvarTreino = (page: Page) => page.getByRole('button', { name: 'Salvar treino', exact: true });
 const cartao = (page: Page) => page.getByRole('img', { name: /^Cartão do treino/ });
 

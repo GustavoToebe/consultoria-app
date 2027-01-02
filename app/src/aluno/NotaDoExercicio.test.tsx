@@ -64,6 +64,18 @@ it('salva ao sair do campo (sem espaços nas pontas) e fecha', async () => {
   expect(aoFechar).toHaveBeenCalled();
 });
 
+it('"Salvar" grava e fecha; o campo perdendo o foco no mesmo toque não grava de novo', async () => {
+  const { dados, salvar } = nota();
+  const { r, aoFechar } = painel(dados, true);
+  act(() => campo(r).props.aoMudar('Pegada fechada'));
+  const botao = r.root.findByType('Botao' as never);
+  expect(botao.props).toMatchObject({ rotulo: 'Salvar', rotuloAcessivel: 'Salvar nota' });
+  await act(async () => { campo(r).props.onBlur(); botao.props.aoTocar(); });
+  expect(salvar).toHaveBeenCalledTimes(1);
+  expect(salvar).toHaveBeenCalledWith('Pegada fechada');
+  expect(aoFechar).toHaveBeenCalled();
+});
+
 it('em branco apaga a nota; sem mudança não grava', async () => {
   const comNota = nota({ texto: 'Pegada fechada' });
   const a = painel(comNota.dados, true);

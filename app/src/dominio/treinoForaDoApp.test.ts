@@ -183,7 +183,7 @@ describe('primeiro plano e toque', () => {
     expect(reacaoAoToque(aviso, 'proxima-serie')).toEqual({ tipo: 'ABRIR_NO_TREINO' });
     expect(reacaoAoToque(aviso, 'mais-30')).toEqual({ tipo: 'MAIS_DESCANSO', segundos: 30 });
     expect(reacaoAoToque({ tipo: 'treino-fixa' }, 'concluir-serie')).toEqual({ tipo: 'IGNORAR' });
-    expect(reacaoAoToque({ compromisso: true }, 'mais-30')).toEqual({ tipo: 'IGNORAR' });
+    expect(reacaoAoToque({ tipo: 'compromisso' }, 'mais-30')).toEqual({ tipo: 'IGNORAR' });
     expect(reacaoAoToque(null, 'x')).toEqual({ tipo: 'IGNORAR' });
   });
   it('fixa ao vivo: corpo e "Concluir série" abrem o treino; "+15 s" e "Pular descanso" mexem no descanso; o resto é ignorado', () => {

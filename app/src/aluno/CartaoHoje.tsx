@@ -19,10 +19,12 @@ import { useMovimentoReduzido } from '../ui/useMovimentoReduzido';
 
 interface Props {
   estado: EstadoDoHoje;
-  /** "Ver a lista" e "Continuar treino →": só abrem a lista do dia, nada inicia nem conclui. */
+  /** "Ver a lista": só abre a lista do dia, nada inicia nem conclui. */
   aoVerTreino: () => void;
   /** "Começar treino": começa e abre o primeiro exercício por fazer. Sem ele (nenhum por fazer), só "Ver a lista". */
   aoComecar?: () => void;
+  /** "Continuar treino →": volta ao exercício em que o aluno estava (o mesmo da barra). */
+  aoContinuar?: () => void;
   /** "Escolher treino" (plano sem dia fixo): leva às divisões da semana. */
   aoEscolher: () => void;
   /** Falha ao carregar o plano: texto da API e "Tentar de novo". */
@@ -31,7 +33,7 @@ interface Props {
   proximo?: string | null;
   /** Treino de hoje já concluído (N3): o cartão diz isso, com o resultado, e a ação vira "Ver resumo". `texto` vem de `textoDoHojeConcluido`. */
   concluido?: { texto: string; aoVerResumo: () => void } | null;
-  /** Treino de hoje começado e não concluído: "1 de 6 séries feitas" no lugar da contagem e a ação vira "Continuar treino" (o mesmo destino). */
+  /** Treino de hoje começado e não concluído: "1 de 6 séries feitas" no lugar da contagem e a ação vira "Continuar treino" (`aoContinuar`). */
   emAndamento?: string | null;
   /** Com o treino em andamento: o "Descartar treino em andamento" (`DescartarTreinoEmAndamento`), embaixo do botão. */
   descarte?: ReactNode;
@@ -43,10 +45,10 @@ interface Props {
  * "Hoje" no início do aluno: o cartão é neutro em todo estado (superfície e `divisor`, Gustavo, 25/11: sem cartão pintado
  * nem faixa); no treino do dia e no plano sem dia fixo a marca fica só no rótulo ("TREINO C", `marcaTexto`) e no botão,
  * o único primário da tela (desenho do `Botao` primário, fundo `marcaPeca`). O cartão não é mais
- * todo um toque: a ação é o "Começar treino", com o "Ver a lista" (secundário) ao lado para consultar antes.
+ * todo um toque: a ação é o "Começar treino" (ou "Continuar treino"), com o "Ver a lista" (secundário) ao lado para consultar antes.
  * Falha ao carregar nunca é mostrada como "treino não publicado".
  */
-export function CartaoHoje({ estado, aoVerTreino, aoComecar, aoEscolher, erro, proximo, concluido, emAndamento, descarte, comExercicios = false }: Props) {
+export function CartaoHoje({ estado, aoVerTreino, aoComecar, aoContinuar, aoEscolher, erro, proximo, concluido, emAndamento, descarte, comExercicios = false }: Props) {
   const { cores, marcaTexto, marcaPeca, preferencias } = useTema();
   const reduzido = useMovimentoReduzido();
   // O contorno do `Cartao` (`divisor`; `bordaCampo` no contraste alto), para o Hoje não ficar mais apagado que os vizinhos.
@@ -96,6 +98,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoComecar, aoEscolher, erro, p
   const treino = estado.tipo === 'treino';
   const andamento = treino && !concluido ? emAndamento ?? null : null;
   const comecar = treino && !concluido && !andamento ? aoComecar : undefined;
+  const seguir = andamento ? aoContinuar : comecar;
   const rotuloDoBotao = treino ? (concluido ? 'Ver resumo →' : andamento ? 'Continuar treino →' : comecar ? 'Começar treino' : 'Ver a lista') : 'Escolher treino';
   const rotuloAcessivel = treino
     ? `${concluido ? 'Ver resumo do treino' : andamento ? 'Continuar treino' : rotuloDoBotao}: ${estado.sessao.nome}`
@@ -114,7 +117,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoComecar, aoEscolher, erro, p
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={rotuloAcessivel}
-          onPress={treino ? (concluido ? concluido.aoVerResumo : comecar ?? aoVerTreino) : aoEscolher}
+          onPress={treino ? (concluido ? concluido.aoVerResumo : seguir ?? aoVerTreino) : aoEscolher}
           style={(estado) => [
             estilos.botao,
             !reduzido && Platform.OS === 'web' ? estilos.transicao : null,
@@ -123,7 +126,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoComecar, aoEscolher, erro, p
           ]}>
           <Texto style={[estilos.botaoTexto, { color: textoDoBotao }]}>{rotuloDoBotao}</Texto>
         </Pressable>
-        {treino && comecar ? <Botao rotulo="Ver a lista" rotuloAcessivel={`Ver a lista: ${estado.sessao.nome}`} tipo="secundario" aoTocar={aoVerTreino} /> : null}
+        {treino && seguir ? <Botao rotulo="Ver a lista" rotuloAcessivel={`Ver a lista: ${estado.sessao.nome}`} tipo="secundario" aoTocar={aoVerTreino} /> : null}
         {andamento ? descarte : null}
       </View>
     </View>

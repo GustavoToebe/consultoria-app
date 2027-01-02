@@ -1,5 +1,6 @@
 import { CalendarDays, Video } from 'lucide-react-native';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { CompromissoDoAluno, ConfirmacaoDePresenca } from '../api/agendaTipos';
@@ -14,13 +15,14 @@ import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { textoDoErro } from '../ui/erros';
 import { Escolha } from '../ui/Escolha';
+import { useRolagem } from '../ui/RolagemComTopo';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { useCompromissosDoAluno, useRecarregarCompromissosAoFocar } from './compromissos/CompromissosDoAlunoProvider';
 import { SecaoDoInicio } from './SecaoDoInicio';
 import { useHojeEmBrasilia } from './useDiaDeHoje';
 
-/** Destino do toque num aviso de compromisso (`useRolagem().rolarAte`). */
+/** Destino do toque num aviso de compromisso (`/aluno?secao=compromissos`, `useRolagem().rolarAte`). */
 export const CHAVE_DOS_COMPROMISSOS = 'compromissos-do-aluno';
 
 /**
@@ -29,11 +31,23 @@ export const CHAVE_DOS_COMPROMISSOS = 'compromissos-do-aluno';
  * "Entrar" na chamada. Cancelado aparece com o selo, para o aluno saber que não vai acontecer. Sem compromisso, sem internet ou com erro, o bloco some (nada fica no aparelho; a
  * lista vem do `CompromissosDoAlunoProvider`, que também alimenta os avisos, o ponto e os lembretes).
  */
-export function CartaoCompromissos() {
+export function CartaoCompromissos({ assentou }: {
+  /** O que fica acima já tem os dados (não cresce mais). */
+  assentou: boolean;
+}) {
   const hoje = useHojeEmBrasilia();
   const { compromissos } = useCompromissosDoAluno();
   useRecarregarCompromissosAoFocar();
   const itens = compromissos ?? [];
+  const { secao } = useLocalSearchParams<{ secao?: string }>();
+  const { rolarAte } = useRolagem();
+  const chegou = secao === 'compromissos' && itens.length > 0;
+  // Como o "Meu plano" da conta: rola quando chega, de novo quando assenta, e aí tira o parâmetro para um segundo toque valer.
+  useEffect(() => {
+    if (!chegou) return;
+    rolarAte([CHAVE_DOS_COMPROMISSOS]);
+    if (assentou) router.setParams({ secao: undefined });
+  }, [chegou, assentou, rolarAte]);
   if (!itens.length) return null;
   return (
     <AlvoDeRolagem chave={CHAVE_DOS_COMPROMISSOS}>

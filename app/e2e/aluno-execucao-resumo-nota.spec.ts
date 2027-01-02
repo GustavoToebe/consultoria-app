@@ -127,7 +127,7 @@ for (const largura of [390, 1280]) {
       await capturar(page, 'nota-vazia', largura, tema);
       await campo.fill('Pegada fechada, cotovelo ok');
       await expect(page.getByText('27/300', { exact: true })).toBeVisible();
-      // Sair do campo salva (sem botão extra).
+      // Sair do campo salva; o "Salvar" ao lado faz o mesmo (conferido mais abaixo).
       await campo.blur();
       await expect(page.getByRole('button', { name: 'Editar nota de Supino de teste', exact: true })).toBeVisible();
       await expect(page.getByText('Nota ✓', { exact: true })).toBeVisible();
@@ -139,7 +139,8 @@ for (const largura of [390, 1280]) {
       await gravada.click();
       await expect(campo).toHaveValue('Pegada fechada, cotovelo ok');
       await campo.fill('');
-      await campo.blur();
+      await page.getByRole('button', { name: 'Salvar nota', exact: true }).click();
+      await expect(campo).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Adicionar nota de Supino de teste', exact: true })).toBeVisible();
       await expect(gravada).toHaveCount(0);
 

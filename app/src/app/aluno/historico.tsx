@@ -44,7 +44,7 @@ import type { RegistroLocal } from '../../offline/repositorioLocal';
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
 import { documentoCargas } from '../../pdf/pdfCargas';
-import { fontes } from '../../tema/tokens';
+import { espaco, fontes } from '../../tema/tokens';
 import { CargasPorDivisao } from '../../treinador/CargasPorDivisao';
 import { CartaoAvaliacaoFisica } from '../../treinador/CartaoAvaliacaoFisica';
 import { CartaoPeso } from '../../treinador/CartaoPeso';
@@ -52,6 +52,7 @@ import { CartaoProgresso } from '../../treinador/CartaoProgresso';
 import { type VisaoRegistros } from '../../treinador/CartaoRegistros';
 import { Escolha } from '../../ui/Escolha';
 import { Abas } from '../../ui/Abas';
+import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { useAviso } from '../../ui/Aviso';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { Botao } from '../../ui/Botao';
@@ -64,6 +65,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
+import { useRolagem } from '../../ui/RolagemComTopo';
 import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { BarraDosRegistros } from '../../aluno/historico/BarraDosRegistros';
 import { ColunasDoHistorico } from '../../aluno/historico/ColunasDoHistorico';
@@ -84,7 +86,8 @@ import { todasAsSessoes } from '../../dominio/semanasDoTreino';
  *
  * Na web com o menu lateral (`docs/planos/aluno-web-layout.md`, seção 7) os cartões se dividem em abas no topo, Treinos,
  * Corpo e Atualizações, cada uma com o seu arranjo (`dominio/abasDoHistorico`); a aba mora no endereço (`?aba=`) e trocar é
- * um passo do histórico do navegador (o voltar a desfaz). No celular, a coluna única de sempre. Contêiner do treinador
+ * um passo do histórico do navegador (o voltar a desfaz). No celular, a coluna única de sempre, sem abas: o `?aba=corpo` do
+ * "Nova avaliação pedida" rola até a Avaliação física. Contêiner do treinador
  * (27/11): divisões, semanas e linhas das Atualizações nas colunas que cabem na largura medida, até 2 na normal e na larga
  * e 3 na ultralarga (`dominio/colunasDoHistorico`): em 1280 as Atualizações já abrem duas, e os Registros, ao lado do
  * Progresso, ficam em uma. O Corpo (28/11) é a `CorpoDoHistorico`: Peso | Fotos e, embaixo, a Avaliação na largura toda.
@@ -262,6 +265,7 @@ export default function HistoricoAluno() {
     fotos: <CartaoFotos />,
     atualizacoes: <HistoricoAtualizacoes />,
   };
+  if (!emAbas) blocos.avaliacao = <AlvoDeRolagem chave={CHAVE_DA_AVALIACAO}>{blocos.avaliacao}</AlvoDeRolagem>;
   const mostrar = (lista: readonly BlocoDoHistorico[]) => lista.map((b) => <Fragment key={b}>{blocos[b]}</Fragment>);
   const arranjo = ARRANJO_DA_ABA[aba];
 
@@ -285,9 +289,35 @@ export default function HistoricoAluno() {
           )}
         </>
       ) : (
-        mostrar(ORDEM_NUMA_COLUNA)
+        <ColunaUnica irAAvaliacao={aba === 'corpo'}>{mostrar(ORDEM_NUMA_COLUNA)}</ColunaUnica>
       )}
     </TelaDoAluno>
+  );
+}
+
+const CHAVE_DA_AVALIACAO = 'avaliacao-no-historico';
+/** Depois disto, o que ainda chegar não mexe mais na tela. */
+const PRAZO_PARA_ASSENTAR_MS = 5000;
+
+/**
+ * Coluna única com `irAAvaliacao`: rola até a Avaliação e de novo a cada bloco que termina de carregar (cada cartão busca os
+ * próprios dados e empurra os de baixo), até o aluno tocar na tela ou o prazo acabar.
+ */
+function ColunaUnica({ irAAvaliacao, children }: { irAAvaliacao: boolean; children: ReactNode }) {
+  const { rolarAte } = useRolagem();
+  const indo = useRef(irAAvaliacao);
+  useEffect(() => {
+    if (!irAAvaliacao) return;
+    indo.current = true;
+    rolarAte([CHAVE_DA_AVALIACAO]);
+    const fim = setTimeout(() => { indo.current = false; }, PRAZO_PARA_ASSENTAR_MS);
+    return () => clearTimeout(fim);
+  }, [irAAvaliacao, rolarAte]);
+  const parar = () => { indo.current = false; };
+  return (
+    <View style={estilos.coluna} onTouchStart={parar} onPointerDown={parar} onLayout={() => { if (indo.current) rolarAte([CHAVE_DA_AVALIACAO]); }}>
+      {children}
+    </View>
   );
 }
 
@@ -301,6 +331,7 @@ function agrupar(lista: RegistroLocal[]): [string, RegistroLocal[]][] {
 }
 
 const estilos = StyleSheet.create({
+  coluna: { gap: espaco(3) },
   linha: { gap: 2 },
   forte: { fontFamily: fontes.semi },
 });

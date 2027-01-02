@@ -13,6 +13,7 @@ import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { Texto } from '../ui/Texto';
+import { useContinuarTreino } from './barra/TreinoEmAndamento';
 import { DescartarTreinoEmAndamento } from './DescartarTreinoEmAndamento';
 import { caminhoDaSessao } from './useSessaoDoDia';
 import { todasAsSessoes } from '../dominio/semanasDoTreino';
@@ -48,12 +49,13 @@ export function useTreinoEmAndamento(versaoId: string | null, conteudo: Conteudo
 }
 
 /**
- * "Treino em andamento" no Início, com "Continuar", que abre a lista do dia. Só quando o treino começado não é o do
+ * "Treino em andamento" no Início, com "Continuar", que volta ao exercício em que o aluno estava, e "Ver a lista". Só quando o treino começado não é o do
  * cartão Hoje (outra divisão, treino em dia de descanso, plano sem dia fixo): sendo o mesmo, o próprio Hoje vira
  * "Continuar treino" e a faixa não repete o botão. Neutra e secundária: o primário do Início é o cartão Hoje.
  */
 export function FaixaTreinoEmAndamento({ andamento, hoje, versaoId }: { andamento: TreinoEmAndamento; hoje: string; versaoId: string }) {
   const { sessao, texto } = andamento;
+  const continuar = useContinuarTreino(versaoId, hoje);
   return (
     <Cartao>
       <View style={estilos.linha}>
@@ -67,8 +69,9 @@ export function FaixaTreinoEmAndamento({ andamento, hoje, versaoId }: { andament
           rotuloAcessivel={`Continuar treino: ${sessao.nome}`}
           tipo="secundario"
           Icone={Play}
-          aoTocar={() => router.push(caminhoDaSessao(sessao.uid, hoje))}
+          aoTocar={() => continuar(sessao)}
         />
+        <Botao rotulo="Ver a lista" rotuloAcessivel={`Ver a lista: ${sessao.nome}`} tipo="secundario" aoTocar={() => router.push(caminhoDaSessao(sessao.uid, hoje))} />
         <DescartarTreinoEmAndamento versaoId={versaoId} sessaoUid={sessao.uid} nome={sessao.nome} data={hoje} />
       </View>
     </Cartao>

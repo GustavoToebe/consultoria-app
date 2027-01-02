@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Check, Trash2 } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View, type TextInput } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Configuracao, ExercicioPlano, Sessao } from '../../api/tipos';
 import { exercicioEhDeMaquina } from '../../dominio/cargaEmPlacas';
@@ -27,7 +28,8 @@ import { apagarVideoCortado } from '../../../modules/cortar-video';
 import { useAluno } from '../../offline/AlunoProvider';
 import type { RegistroLocal } from '../../offline/repositorioLocal';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco, LARGURA_LEITURA_DO_ALUNO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -90,13 +92,16 @@ type Pergunta = { tipo: 'invalidas'; series: SerieComNumeroInvalido[] } | { tipo
  * "Salvar treino" (F3 de `docs/planos/execucao-e-fim-do-treino-30-11.md`): tela cheia aberta pelo "Concluir treino", com
  * nome, resumo e resultado, comentário e esforço, fotos e vídeo, início e duração, e "Descartar treino". Grava no aparelho
  * na hora (funciona sem internet; a mídia entra na fila e sobe depois) e vai para a comemoração. O que o aluno escreve fica
- * num rascunho em memória enquanto ele volta ao treino. O comentário é dado do aluno: nunca vai a aviso, log ou erro.
+ * num rascunho em memória enquanto ele volta ao treino. No celular o "Salvar treino" fica num rodapé fixo (item 68); com o menu
+ * lateral, no cabeçalho. O comentário é dado do aluno: nunca vai a aviso, log ou erro.
  */
 export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, diaDe, rascunhoDe }: Props) {
   const aluno = useAluno();
   const { usuario } = useSessao();
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
+  const { cores } = useTema();
+  const noCelular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const chave = chaveDoRascunho(usuario?.id ?? '', versaoId, sessao.uid, data);
   const feita = (uid: string) => !!registroDe(uid)?.concluida;
   const contagem = contagemDeSeries(sessao, feita, metodologia);
@@ -363,16 +368,21 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const preenchidas = pergunta?.tipo === 'preenchidas' ? pergunta.series : [];
   const listadas = pergunta?.tipo === 'invalidas' ? pergunta.series : [];
 
+  // Um só na tela: no rodapé fixo do celular ou no cabeçalho.
+  const botaoSalvar = (
+    <Botao rotulo={noCelular ? 'Salvar treino' : 'Salvar'} rotuloAcessivel="Salvar treino" Icone={Check} cheio={noCelular} carregando={salvando}
+      desabilitado={semNadaParaMarcar && !invalidas.length} motivo={motivoSemSeries(sessao, feita)} aoTocar={salvar} />
+  );
+
   return (
-    <Tela bordas={['top', 'bottom']} largura={LARGURA_DO_FORMULARIO}>
+    <View style={estilos.raiz}>
+    <Tela bordas={noCelular ? ['top'] : ['top', 'bottom']} largura={LARGURA_DO_FORMULARIO}>
       <Cabecalho
         titulo="Salvar treino"
         subtitulo={`${nomeComDia(sessao)} · ${dataParaTela(data)}`}
         voltar={caminhoDaSessao(sessao.uid, data)}
         acoesNaLinha
-        // "Salvar" curto; o nome acessível repete o objeto (começa pelo texto visível). Em 390 px ele desce para a linha de baixo,
-        // à direita: a base de 320 px do título no `Cabecalho` (acoesNaLinha) só deixa os dois juntos a partir de ~440 px.
-        acoes={<Botao rotulo="Salvar" rotuloAcessivel="Salvar treino" Icone={Check} carregando={salvando} desabilitado={semNadaParaMarcar && !invalidas.length} motivo={motivoSemSeries(sessao, feita)} aoTocar={salvar} />}
+        acoes={noCelular ? undefined : botaoSalvar}
       />
       {/* Aqui o treino é enviado: o rodapé do aluno não tem o selo na execução, então o "aguardando envio" fica no topo. */}
       <SeloSincronizacao noRodape />
@@ -409,7 +419,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
           />
         </Cartao>
         <View style={estilos.descartar}>
-          <Botao rotulo="Descartar treino" tipo="perigo" Icone={Trash2} aoTocar={() => setPergunta({ tipo: 'descartar' })} />
+          <Botao rotulo="Descartar treino" tipo="fantasma" aoTocar={() => setPergunta({ tipo: 'descartar' })} />
           <Texto>Apaga as séries marcadas, as notas dos exercícios e as fotos e o vídeo escolhidos deste treino. Não dá para desfazer.</Texto>
         </View>
       </View>
@@ -442,10 +452,19 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
       />
       {video.folhaDeCorte}
     </Tela>
+    {noCelular ? (
+      <SafeAreaView edges={['bottom']} style={[estilos.rodape, { backgroundColor: cores.superficie, borderTopColor: cores.divisor }]}>
+        <View style={estilos.noRodape}>{botaoSalvar}</View>
+      </SafeAreaView>
+    ) : null}
+    </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  blocos: { gap: espaco(2), paddingBottom: espaco(4) },
+  raiz: { flex: 1 },
+  rodape: { borderTopWidth: 1 },
+  noRodape: { width: '100%', maxWidth: LARGURA_DO_FORMULARIO, alignSelf: 'center', paddingHorizontal: espaco(2), paddingVertical: espaco(1) },
+  blocos: { gap: espaco(2), paddingBottom: espaco(2) },
   descartar: { gap: espaco(1), alignItems: 'flex-start', marginTop: espaco(1) },
 });

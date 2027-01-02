@@ -75,7 +75,7 @@ export function reagendarLembretesDeCompromisso(usuarioId:string,compromissos:re
       if(encerrados.has(usuarioId))return;
       await Notifications.scheduleNotificationAsync({
         identifier:identificadorDoLembreteDeCompromisso(usuarioId,lembrete),
-        content:{title:TITULO_DO_LEMBRETE_DE_COMPROMISSO,body:lembrete.texto,data:{compromisso:true},sound:false},
+        content:{title:TITULO_DO_LEMBRETE_DE_COMPROMISSO,body:lembrete.texto,data:{tipo:'compromisso'},sound:false},
         trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:lembrete.data,channelId:CANAL},
       });
     }
