@@ -30,7 +30,8 @@ export function LinhaRegistrosGuardados({ online }: { online: boolean }) {
 
 function FolhaDosRegistros({ aoFechar }: { aoFechar: () => void }) {
   const { dados, erro, recarregar } = useCarregar('aluno-registros-guardados', () => exportarMeuCiclo());
-  const tem = [dados?.momentos, dados?.registros, dados?.dias].some((lista) => (lista ?? []).length > 0);
+  // O aceite também é dado guardado: ela pode ter ativado sem nunca registrar um dia.
+  const tem = dados?.consentimentoVersao != null || [dados?.momentos, dados?.registros, dados?.dias].some((lista) => (lista ?? []).length > 0);
   return (
     <Folha visivel titulo="Registros guardados" aoFechar={aoFechar}>
       {!dados ? (erro ? <MensagemErro texto={textoDoErro(erro)} tentarDeNovo={recarregar} /> : <Esqueleto texto="Procurando registros" cartoes={1} />)

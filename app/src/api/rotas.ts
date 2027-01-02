@@ -937,7 +937,7 @@ export const dispensarConviteDoCiclo = () =>
   requisicao<void>("/aluno/ciclo/convite/dispensar", { metodo: "POST" });
 /** O arquivo é da titular: não passa por tela nem fica em memória além do download. */
 export const exportarMeuCiclo = () =>
-  requisicao<Pick<import("./tipos").CicloDaAluna, "momentos" | "registros" | "dias">>("/aluno/ciclo/exportacao");
+  requisicao<Pick<import("./tipos").CicloDaAluna, "momentos" | "registros" | "dias" | "consentimentoVersao">>("/aluno/ciclo/exportacao");
 
 /** 404 = sem foto. */
 export const baixarFotoDePerfil = () =>
