@@ -13,13 +13,13 @@ import { BaixarOuApagar } from '../ciclo/BaixarOuApagar';
 import { LinhaDaConta } from './SecaoDaConta';
 
 /**
- * Quem registrou o ciclo e hoje tem outro sexo no cadastro ainda pode levar embora ou apagar (LGPD). O perfil não diz se há registro, então
+ * Quem registrou o ciclo e hoje não vê o módulo (outro sexo no cadastro, ou o módulo desligado) ainda pode levar embora ou apagar (LGPD). O perfil não diz se há registro, então
  * a linha é neutra, aparece para todos desse caso e só consulta depois do toque: nada na Conta sugere o ciclo a quem nunca usou.
  */
 export function LinhaRegistrosGuardados({ online }: { online: boolean }) {
   const { cicloHabilitado, cicloPeloSexo, offline } = useSessao();
   const [aberta, setAberta] = useState(false);
-  if (!cicloHabilitado || cicloPeloSexo || !online || offline) return null;
+  if ((cicloHabilitado && cicloPeloSexo) || !online || offline) return null;
   return (
     <>
       <LinhaDaConta titulo="Registros de recursos desligados" resumo="Baixe ou apague o que ficou guardado" Icone={Archive} aoTocar={() => setAberta(true)} />

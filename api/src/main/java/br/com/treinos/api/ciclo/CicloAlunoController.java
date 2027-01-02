@@ -4,8 +4,6 @@ import br.com.treinos.api.security.AcessoPausadoInterceptor;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.plataforma.comum.web.ForbiddenException;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -80,13 +78,6 @@ public class CicloAlunoController {
     }
 
     @PreAuthorize("hasRole('ALUNO')")
-    @DeleteMapping("/aluno/ciclo")
-    @ResponseStatus(NO_CONTENT)
-    public void apagarTudo(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        ciclo.apagarTudo(aluno(eu));
-    }
-
-    @PreAuthorize("hasRole('ALUNO')")
     @PutMapping("/aluno/ciclo/dias")
     public CicloDtos.DiaCiclo gravarDia(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid CicloDtos.DiaRequest pedido) {
         return ciclo.gravarDia(aluno(eu), pedido.data(), pedido);
@@ -129,12 +120,6 @@ public class CicloAlunoController {
     @ResponseStatus(NO_CONTENT)
     public void dispensarConvite(@AuthenticationPrincipal UsuarioAutenticado eu) {
         ciclo.dispensarConvite(aluno(eu));
-    }
-
-    @PreAuthorize("hasRole('ALUNO')")
-    @GetMapping("/aluno/ciclo/exportacao")
-    public ResponseEntity<CicloDtos.CicloExportado> exportar(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ciclo.exportar(aluno(eu)));
     }
 
     private static UUID aluno(UsuarioAutenticado eu) {
