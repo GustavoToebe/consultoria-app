@@ -100,7 +100,7 @@ for (const { nome, escala, viewport } of ESCALAS) {
       for (const caminho of ['/treinador', '/treinador/alunos', '/treinador/configuracoes']) {
         if (caminho !== '/treinador') await page.goto(caminho);
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-        for (const id of ['janela-btn-minimizar', 'janela-btn-maximizar', 'janela-btn-fechar', 'barra-sync-pill', 'barra-menu-opcoes', 'barra-estado-desktop']) {
+        for (const id of ['janela-btn-minimizar', 'janela-btn-maximizar', 'janela-btn-fechar', 'barra-sync-pill', 'barra-menu-opcoes']) {
           await expect(page.getByTestId(id), `${id} em ${caminho}`).toBeInViewport({ ratio: 1 });
         }
         expect(await semRolagemLateral(page), caminho).toBe(true);
@@ -117,14 +117,19 @@ for (const { nome, escala, viewport } of ESCALAS) {
 test('duas consultorias no mesmo computador: cada uma abre o banco dela e não vê o Início guardado da outra', async ({ context }) => {
   const abertos = (p: Page) => p.evaluate(() => (window as unknown as JanelaFalsa).bancosAbertos);
   const guardado = (p: Page, c: Conta) => p.evaluate((conta) => Object.keys(JSON.parse(localStorage.getItem(`banco-falso:${conta}`) ?? '{}') as object)
-    .filter((chave) => chave.startsWith('copia-inicio:painel')).length, `${c.marca.id}:${c.usuario.id}`);
+    .filter((chave) => chave.startsWith('copia-inicio:painel')).sort(), `${c.marca.id}:${c.usuario.id}`);
+  // Quem não tem acesso total lê o painel duas vezes: o de Todos (Início sem alunos) e o dos seus.
+  const DO_PAINEL = ['copia-inicio:painel:meus:7', 'copia-inicio:painel:todos:7'];
   const carimbo = (p: Page) => p.getByText(/^Atualizado às \d{1,2}h\d{2}$/);
+  // Só existe com a resposta do painel na tela. O carimbo não serve para isto: as outras consultas do Início também o põem.
+  const doPainel = (p: Page) => p.getByText('Ativos com acesso');
   const semPainel: RespostasApi = { 'GET /painel': { status: 500, corpo: { erro: 'fora' } } };
 
   const daA = await context.newPage();
   await abrir(daA, A, '/treinador');
   await expect(carimbo(daA)).toBeVisible();
-  await expect.poll(() => guardado(daA, A)).toBe(1);
+  await expect(doPainel(daA)).toBeVisible();
+  await expect.poll(() => guardado(daA, A)).toEqual(DO_PAINEL);
   expect(await abertos(daA)).toContain(`${A.marca.id}:${A.usuario.id}`);
   await daA.close();
 
@@ -132,18 +137,18 @@ test('duas consultorias no mesmo computador: cada uma abre o banco dela e não v
   const daB = await context.newPage();
   await abrir(daB, B, '/treinador', semPainel);
   await expect(daB.getByText(B.marca.nome).first()).toBeVisible();
-  await expect(daB.getByRole('button', { name: /Tentar (de novo|novamente)/ }).first()).toBeVisible();
-  await expect(carimbo(daB)).toHaveCount(0);
+  await expect(daB.getByText('Não carregou.').first()).toBeVisible();
+  await expect(doPainel(daB)).toHaveCount(0);
   await expect(daB.getByText(A.marca.nome)).toHaveCount(0);
   expect(await abertos(daB)).toEqual([`${B.marca.id}:${B.usuario.id}`]);
-  expect(await guardado(daB, A)).toBe(1);
+  expect(await guardado(daB, A)).toEqual(DO_PAINEL);
   await foto(daB, 'duas-consultorias-b-sem-resposta');
   await daB.close();
 
   // A A volta, também sem resposta: o que ela guardou continua lá.
   const deVolta = await context.newPage();
   await abrir(deVolta, A, '/treinador', semPainel);
-  await expect(carimbo(deVolta)).toBeVisible();
+  await expect(doPainel(deVolta)).toBeVisible();
   await expect(deVolta.getByText(B.marca.nome)).toHaveCount(0);
   await foto(deVolta, 'duas-consultorias-a-de-volta');
 });

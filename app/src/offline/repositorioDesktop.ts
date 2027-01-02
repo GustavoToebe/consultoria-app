@@ -187,9 +187,8 @@ export function apagarBancoContaDesktop({ consultoriaId, usuarioId }: ContaDoBan
 export interface SituacaoDoBancoEmDisco {
   /** Segundos desde 1970 (relógio deste computador). */
   ultimaAutorizacaoOnlineUtc: number | null;
-  /** Itens da fila e rascunhos que o servidor não tem. */
+  /** Itens da fila, rascunhos que o servidor não tem e o chave-valor fora da cópia do Início. */
   porEnviar: number;
-  chaves: string[];
 }
 
 /** Lê o banco de uma conta sem abri-la. Nulo = está aberta ou não há arquivo. */

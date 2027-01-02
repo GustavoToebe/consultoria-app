@@ -391,11 +391,10 @@ async function apagarCopiasSemUso(): Promise<void> {
     try {
       const banco = await situacaoDoBancoDesktop(conta);
       if (!banco) continue;
-      const prefixo = prefixoDoUsuario(usuarioId);
       const sinais = {
         ultimoUso: banco.ultimaAutorizacaoOnlineUtc === null ? null : banco.ultimaAutorizacaoOnlineUtc * 1000,
         agoraPc: Date.now(),
-        esperandoEnvio: banco.porEnviar > 0 || CHAVES_DA_FILA_RETIDA.some((nome) => banco.chaves.includes(`${prefixo}${nome}`)),
+        esperandoEnvio: banco.porEnviar > 0,
       };
       // O servidor só é consultado quando o relógio do PC já diz que venceu.
       if (!copiaSemUsoDeveSair({ ...sinais, agoraServidor: sinais.agoraPc })) continue;

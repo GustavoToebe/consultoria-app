@@ -257,9 +257,8 @@ pub struct InfoBancoAberto {
 #[serde(rename_all = "camelCase")]
 pub struct SituacaoBancoEmDisco {
     pub ultima_autorizacao_online_utc: Option<i64>,
-    /// Itens da fila e rascunhos que o servidor ainda não tem.
+    /// Itens da fila, rascunhos que o servidor ainda não tem e o chave-valor fora da cópia do Início (na dúvida conta).
     pub por_enviar: u64,
-    pub chaves: Vec<String>,
 }
 
 /// Nome do serviço no cofre nativo do SO para a chave de criptografia do banco local.
@@ -1635,18 +1634,17 @@ fn ler_banco_em_disco(caminho: &Path) -> Result<Option<SituacaoBancoEmDisco>, Er
             |linha| linha.get(0),
         )
         .map_err(falha)?;
-    let por_enviar = u64::try_from(contar_por_enviar(&conexao).map_err(falha)?).unwrap_or(u64::MAX);
-    let mut consulta = conexao
-        .prepare("SELECT chave FROM kv_registros")
+    let no_chave_valor: i64 = conexao
+        .query_row(
+            "SELECT COUNT(*) FROM kv_registros WHERE chave NOT LIKE 'copia-inicio:%'",
+            [],
+            |linha| linha.get(0),
+        )
         .map_err(falha)?;
-    let chaves = consulta
-        .query_map([], |linha| linha.get(0))
-        .and_then(|linhas| linhas.collect::<rusqlite::Result<Vec<String>>>())
-        .map_err(falha)?;
+    let por_enviar = contar_por_enviar(&conexao).map_err(falha)? + no_chave_valor;
     Ok(Some(SituacaoBancoEmDisco {
         ultima_autorizacao_online_utc,
-        por_enviar,
-        chaves,
+        por_enviar: u64::try_from(por_enviar).unwrap_or(u64::MAX),
     }))
 }
 
@@ -1720,8 +1718,9 @@ pub fn limpar_banco_conta(
     let hash_conta = hash_opaco_conta(ambiente, consultoria_id, usuario_id)?;
     let servico = nome_servico_cofre_banco(ambiente);
     let caminho = diretorio_bancos.join(format!("{hash_conta}.sqlite3"));
-    remover_arquivos_sqlite(&caminho)?;
+    // Backups antes: se falhar, o banco continua em disco e a próxima abertura tenta de novo.
     remover_backups_conta(diretorio_bancos, &hash_conta)?;
+    remover_arquivos_sqlite(&caminho)?;
     provedor_chave.apagar(servico, &hash_conta)?;
     Ok(())
 }
@@ -2581,8 +2580,12 @@ mod tests {
                  VALUES ('r1', 'plano_treino', 'p1', x'00', 'salvo_local', 1)",
             ),
             (
+                "com-chave-valor",
+                "INSERT INTO kv_registros (chave, valor_cifrado, atualizado_em) VALUES ('treinos:usuario-1:registros', x'00', 1)",
+            ),
+            (
                 "limpa",
-                "INSERT INTO kv_registros (chave, valor_cifrado, atualizado_em) VALUES ('treinos:usuario-1:registros', x'00', 1);
+                "INSERT INTO kv_registros (chave, valor_cifrado, atualizado_em) VALUES ('copia-inicio:painel:todos:7', x'00', 1);
                  INSERT INTO rascunhos (id, tipo, recurso_id, payload_cifrado, estado, atualizado_em)
                  VALUES ('r2', 'plano_treino', 'p2', x'00', 'sincronizado', 1)",
             ),
@@ -2605,7 +2608,8 @@ mod tests {
 
         assert_eq!(situacao("com-fila").unwrap().por_enviar, 1);
         assert_eq!(situacao("com-rascunho").unwrap().por_enviar, 1);
-        for consultoria in ["com-fila", "com-rascunho"] {
+        assert_eq!(situacao("com-chave-valor").unwrap().por_enviar, 1);
+        for consultoria in ["com-fila", "com-rascunho", "com-chave-valor"] {
             assert!(!apagar(consultoria));
             assert!(arquivo(consultoria).exists());
         }
@@ -2617,10 +2621,6 @@ mod tests {
         let limpa = situacao("limpa").unwrap();
         assert_eq!(limpa.ultima_autorizacao_online_utc, Some(1_000));
         assert_eq!(limpa.por_enviar, 0);
-        assert_eq!(
-            limpa.chaves,
-            vec!["treinos:usuario-1:registros".to_string()]
-        );
         assert!(apagar("limpa"));
         assert!(!arquivo("limpa").exists());
         let hash = hash_opaco_conta(amb, "limpa", "usuario-1").unwrap();
@@ -2640,6 +2640,36 @@ mod tests {
                 .is_err()
         );
         assert!(arquivo("limpa").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn falha_ao_apagar_backup_deixa_o_banco_para_a_proxima_tentativa() {
+        let dir = diretorio_temporario_teste("backup_preso");
+        let provedor = Arc::new(ProvedorChaveMemoria::default());
+        let estado = EstadoBanco::com_provedor(provedor.clone());
+        let amb = AmbienteDesktop::Dev;
+        estado
+            .abrir_conta(&dir, amb, "consultoria-1", "usuario-1", false)
+            .unwrap();
+        // Fecha a conexão: no Windows o arquivo aberto não sai.
+        drop(estado);
+        let hash = hash_opaco_conta(amb, "consultoria-1", "usuario-1").unwrap();
+        let arquivo = dir.join(format!("{hash}.sqlite3"));
+        // `backups` como arquivo: a listagem falha em qualquer sistema.
+        let _ = fs::remove_dir_all(dir.join("backups"));
+        fs::write(dir.join("backups"), b"").unwrap();
+        let limpar =
+            || limpar_banco_conta(&dir, amb, "consultoria-1", "usuario-1", provedor.as_ref());
+
+        assert!(limpar().is_err());
+        assert!(arquivo.exists());
+        assert!(provedor.contem(nome_servico_cofre_banco(amb), &hash));
+
+        fs::remove_file(dir.join("backups")).unwrap();
+        limpar().unwrap();
+        assert!(!arquivo.exists());
 
         let _ = fs::remove_dir_all(&dir);
     }

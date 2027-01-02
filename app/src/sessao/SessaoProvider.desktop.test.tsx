@@ -44,7 +44,7 @@ jest.mock('../plataforma/ambiente', () => ({
 jest.mock('../plataforma/ponteDesktop', () => ({
   invocarComandoDesktop: (...args: unknown[]) => mockInvocarComando(...args),
 }));
-type Banco = { ultimaAutorizacaoOnlineUtc: number | null; porEnviar: number; chaves: string[] } | null;
+type Banco = { ultimaAutorizacaoOnlineUtc: number | null; porEnviar: number } | null;
 const mockSituacaoDoBanco = jest.fn(async (..._args: unknown[]): Promise<Banco> => null);
 const mockApagarSemPendencia = jest.fn(async (..._args: unknown[]) => true);
 const mockHoraDoServidor = jest.fn(async (): Promise<number | null> => null);
@@ -788,7 +788,7 @@ describe('SessaoProvider — cópia sem uso há 90 dias no desktop', () => {
   const OUTRA = { consultoriaId: 'consultoria-2', usuarioId: 'treinador-2' };
   const DIA = 86_400_000;
   const banco = (dias: number, parte: Partial<NonNullable<Banco>> = {}): Banco =>
-    ({ ultimaAutorizacaoOnlineUtc: Math.floor((Date.now() - dias * DIA) / 1000), porEnviar: 0, chaves: [], ...parte });
+    ({ ultimaAutorizacaoOnlineUtc: Math.floor((Date.now() - dias * DIA) / 1000), porEnviar: 0, ...parte });
 
   /** O banco de outra consultoria ficou no disco (sessão recusada); ninguém entra agora. */
   async function abrirCom(situacao: Banco, { marca = '', servidor = Date.now() as number | null } = {}) {
@@ -815,8 +815,7 @@ describe('SessaoProvider — cópia sem uso há 90 dias no desktop', () => {
 
   it.each([
     ['usada há 89 dias', banco(89)],
-    ['item na fila ou rascunho', banco(400, { porEnviar: 1 })],
-    ['fila no chave-valor', banco(400, { chaves: ['treinos:treinador-2:registros'] })],
+    ['algo por enviar (fila, rascunho ou chave-valor: quem conta é o Rust)', banco(400, { porEnviar: 1 })],
     ['sem autorização gravada', banco(400, { ultimaAutorizacaoOnlineUtc: null })],
     ['conta aberta ou sem arquivo', null],
   ])('%s: fica', async (_, situacao) => {

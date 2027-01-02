@@ -23,8 +23,8 @@
 | B | 7 | 0 | 0 | 0 | 0 | 7 |
 | C | 3 | 10 | 0 | 0 | 0 | 13 |
 | D | 0 | 0 | 5 | 5 | 11 | 21 |
-| E | 0 | 3 | 9 | 0 | 0 | 12 |
-| Total | 33 | 13 | 14 | 5 | 11 | 76 |
+| E | 0 | 7 | 5 | 0 | 0 | 12 |
+| Total | 33 | 17 | 10 | 5 | 11 | 76 |
 
 ## A. Abertura de tela
 
@@ -124,7 +124,7 @@ Estado local do ramo `desktop-provas-33`, sem commit na data. Não se instalou n
 
 | ID | Cenário | Evidência | Situação |
 |---|---|---|---|
-| E01 | Regra dos 90 dias: nada sai com envio esperando, sem ler as pendências, sem hora do servidor ou só com o relógio do PC adiantado | `dominio/copiaSemUso.test.ts` (escrito; não rodou até o fim) | ⚪ |
+| E01 | Regra dos 90 dias: nada sai com envio esperando, sem ler as pendências, sem hora do servidor ou só com o relógio do PC adiantado | `dominio/copiaSemUso.test.ts` (passou em 02/01) | 🧪 |
 | E02 | Cópia sem uso em SQLite real no disco: linha na fila e rascunho não enviado seguram; a conta aberta não sai; apagar uma não toca na outra; arquivo ilegível fica | Rust `copia_sem_uso_so_sai_sem_nada_por_enviar_e_sem_tocar_na_conta_aberta` (cofre em memória) | 🧪 |
 | E03 | Duas consultorias: arquivo e chave separados no disco | Rust `isolamento_fisico_e_criptografico_entre_contas_e_consultorias` | 🧪 |
 
@@ -132,9 +132,9 @@ Estado local do ramo `desktop-provas-33`, sem commit na data. Não se instalou n
 
 | ID | Cenário | O que foi simulado | Situação |
 |---|---|---|---|
-| E04 | Abertura do app apaga a cópia sem uso e a marca dela; mantém nos casos de dúvida | Comandos do Rust e hora do servidor falsos (`SessaoProvider.desktop.test.tsx`; escrito, não rodou) | ⚪ |
-| E05 | Escala 125% e 150% (1920×1080) e parte visível de 1366×768 a 125%: Início, Alunos, Configurações e menu; barras e botões da janela dentro da tela, sem rolagem lateral | Web no Chromium com Tauri falso, pixels do CSS e `deviceScaleFactor` (`e2e/desktop-escala-e-consultorias.spec.ts`; escrito, não rodou) | ⚪ |
-| E06 | Duas consultorias no mesmo computador: cada uma abre o banco dela, o Início guardado de uma não aparece na outra e volta para a dona | Mesmo spec, não rodou; o banco por conta é falso (o isolamento real é o E03) | ⚪ |
+| E04 | Abertura do app apaga a cópia sem uso e a marca dela; mantém nos casos de dúvida | Comandos do Rust e hora do servidor falsos (`SessaoProvider.desktop.test.tsx`, passou em 02/01) | 🧪 |
+| E05 | Escala 125% e 150% (1920×1080) e parte visível de 1366×768 a 125%: Início, Alunos, Configurações e menu; barra superior e botões da janela dentro da tela, sem rolagem lateral | Web no Chromium com Tauri falso, pixels do CSS e `deviceScaleFactor` (`e2e/desktop-escala-e-consultorias.spec.ts`; passou 5 vezes seguidas no PC em 02/01) | 🧪 |
+| E06 | Duas consultorias no mesmo computador: cada uma abre o banco dela, o Início guardado de uma não aparece na outra e volta para a dona | Mesmo spec (passou 5 vezes seguidas no PC em 02/01); o banco por conta é falso (o isolamento real é o E03) e a troca é sem "Sair", sessão recusada ou outra conta por cima, que apagariam a cópia | 🧪 |
 | E07 | Dois monitores: janela volta para a área visível quando o monitor some, e fica onde estava quando continua | Áreas de monitor inventadas (testes Rust `ajusta_geometria_quando_monitor_secundario_foi_desconectado` e `preserva_geometria_quando_monitor_secundario_continua_ativo`) | 🧪 |
 
 ### E3. Não testado
