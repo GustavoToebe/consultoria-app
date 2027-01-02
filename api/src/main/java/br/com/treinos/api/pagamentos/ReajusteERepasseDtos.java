@@ -17,7 +17,9 @@ public final class ReajusteERepasseDtos {
     /** A confirmação: o valor visto e tudo o que a prévia disse que mudaria. */
     public record ReajusteRequest(Long valorCentavos, List<Visto> contratacoes, List<Visto> cobrancas) { }
 
-    public enum MantidaNoReajuste { OUTRO_VALOR, COM_DESCONTO, PAGA_EM_PARTE, PAGAMENTO_EM_ANDAMENTO }
+    public enum MantidaNoReajuste {
+        OUTRO_VALOR, COM_DESCONTO, PAGA_EM_PARTE, PAGAMENTO_EM_ANDAMENTO, CANCELAMENTO_FALHOU
+    }
 
     public enum ForaDoReajuste { VALOR_COMBINADO, PAUSADA, PERIODICIDADE_DIFERENTE, CONTRATO_FECHADO, DESCONTO_MAIOR }
 
