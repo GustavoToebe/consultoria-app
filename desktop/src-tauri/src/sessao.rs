@@ -1578,11 +1578,13 @@ fn rota_emite_sessao(caminho: &str) -> bool {
         path,
         "/auth/login"
             | "/auth/login/escolher"
+            | "/auth/otp/verificar"
             | "/auth/refresh"
             | "/auth/cadastro-confirmar"
             | "/auth/cadastro-treinador/confirmar"
             | "/auth/trocar-senha"
             | "/eu/senha"
+            | "/eu/senha/criar"
             | "/eu/mfa/ativar"
             | "/eu/mfa/desativar"
             | "/publico/convites/aceitar"
@@ -1781,6 +1783,10 @@ mod tests {
         let mut corpo = serde_json::json!({ "accessToken": "a", "refreshToken": "r" });
         assert!(extrair_e_sanitizar_tokens("/auth/login/escolher", &mut corpo).is_some());
         assert!(corpo.get("refreshToken").is_none());
+
+        for rota in ["/auth/otp/verificar", "/eu/senha/criar"] {
+            assert!(rota_emite_sessao(rota), "{rota}");
+        }
     }
 
     type ManipuladorMock =
