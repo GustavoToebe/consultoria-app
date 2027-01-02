@@ -3,6 +3,46 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-ciclo-da-aluna",
+    "data": "2027-01-02",
+    "titulo": "Ciclo menstrual: um resumo do que você registrou",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Alunos",
+    "para": [],
+    "status": "rascunho",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na tela do ciclo, o Resumo mostra quanto duram os seus ciclos e o que você mais marcou em cada fase. Você continua escolhendo o que o seu treinador vê.",
+    "corpo": "- O acompanhamento é opcional, e só você liga, registra e apaga.\n- O resumo aparece a partir de três ciclos completos e é só a contagem do que você registrou.\n- O seu treinador só vê o resumo se você escolher Tudo.",
+    "prs": [
+      688
+    ]
+  },
+  {
+    "id": "nov-2027-01-ciclo-refeito",
+    "data": "2027-01-02",
+    "titulo": "Ciclo menstrual: a aluna escolhe o que você vê, agora com resumo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Alunos, na ficha, a linha Ciclo menstrual mostra o que a aluna liberou. Se ela escolheu Tudo, Ver ciclo traz também o resumo dos ciclos dela.",
+    "corpo": "- Só a aluna liga, registra e apaga, e ela escolhe o que você vê: nada, só o momento e a fase, ou tudo. Ela pode mudar quando quiser.\n- Com Tudo e três ciclos completos, o resumo mostra a duração do ciclo e da menstruação, os últimos seis ciclos e o que ela mais marcou em cada fase.\n- Quem já usava o ciclo só aparece para você depois de escolher de novo o que mostrar.\n- Sem a permissão de ver dados sensíveis, nada disso aparece.\n- Fase e previsão são estimativas pelos registros dela. O ciclo só informa: não muda treino, dieta nem carga.",
+    "prs": [
+      688
+    ]
+  },
+  {
     "id": "nov-2027-01-desconto-e-pagamento-parcial",
     "data": "2027-01-02",
     "titulo": "Desconto nas próximas mensalidades e pagamento parcial",

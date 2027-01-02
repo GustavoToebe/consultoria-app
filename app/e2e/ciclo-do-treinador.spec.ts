@@ -118,7 +118,11 @@ for (const largura of LARGURAS) {
 
       await page.getByRole('button', { name: 'Ver ciclo' }).click();
       const aberta = folha(page);
-      await expect(aberta.getByText('de 28 a 30, em 3 ciclos')).toBeVisible();
+      await expect(aberta.getByText('Últimos 3 ciclos')).toBeVisible();
+      const resumo = aberta.getByTestId('resumo-do-ciclo');
+      await expect(resumo.getByText('de 28 a 30')).toBeVisible();
+      await expect(resumo.getByText('O que ela mais marcou')).toBeVisible();
+      await expect(resumo.getByText('Inchaço: 1 dia')).toBeVisible();
       await expect(aberta.getByTestId('dia-do-ciclo')).toContainText('Nada registrado neste dia.');
       await aberta.getByRole('button', { name: /^02 de janeiro de 2027/ }).click();
       await expect(aberta.getByTestId('dia-do-ciclo')).toContainText('Registro de 02/01/2027');
@@ -163,7 +167,9 @@ for (const largura of LARGURAS) {
     await page.getByRole('button', { name: 'Ver ciclo' }).click();
     const aberta = folha(page);
     await expect(aberta.getByText('26/12/2026 a 30/12/2026')).toBeVisible();
-    await expect(aberta.getByText(/sintoma|Fluxo|Observação|Momentos|Duração|Com registro|Nada registrado/)).toHaveCount(0);
+    await expect(aberta.getByText(/sintoma|Fluxo|Observação|Momentos|Duração|Resumo|mais marcou|Com registro|Nada registrado/)).toHaveCount(0);
+    await expect(aberta.getByTestId('resumo-do-ciclo')).toHaveCount(0);
+    await capturar(page, `item25-treinador-sem-resumo-${largura}`);
     await expect(aberta.getByRole('button', { name: /^\d{2} de / })).toHaveCount(0);
     await expect(aberta.getByRole('img', { name: '03 de janeiro de 2027, hoje, Folicular, estimativa' })).toBeVisible();
     await capturar(page, `folha-fase-${largura}`);
@@ -234,6 +240,24 @@ for (const largura of LARGURAS) {
     await expect(page.getByText('Dia 9 · Folicular, estimativa')).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
   });
+}
+
+for (const largura of [390, 1366]) {
+  for (const tema of TEMAS) {
+    test(`resumo na folha do treinador, só com Tudo (${largura}, ${tema})`, async ({ page }) => {
+      const api = await montar(page, largura, TUDO, { tema });
+      await abrirFicha(page);
+      await page.getByRole('button', { name: 'Ver ciclo' }).click();
+      const resumo = folha(page).getByTestId('resumo-do-ciclo');
+      await expect(resumo.getByRole('img', { name: 'Ciclo iniciado em 29/10: 30 dias, menstruação de 5 dias' })).toBeVisible();
+      await expect(resumo.getByText('Inchaço: 1 dia')).toBeVisible();
+      await folha(page).getByText('Últimos 3 ciclos').scrollIntoViewIfNeeded();
+      await semEstourar(page);
+      await capturar(page, `item25-treinador-resumo-${largura}-${tema}`);
+      expect(api.escritas()).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
 }
 
 test('sem registro recente: o cartão diz isso, sem faixa', async ({ page }) => {
