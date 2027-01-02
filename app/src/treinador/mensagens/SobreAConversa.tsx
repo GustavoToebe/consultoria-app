@@ -49,7 +49,7 @@ export function SobreAConversa({ conversa, aoMudar, aoEsconder, irPara }: Props)
 }
 
 function Conteudo({ conversa, sobre, aoMudar, aoEsconder, irPara }: Props & { sobre: Sobre }) {
-  const { pode } = useSessao();
+  const { pode, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   const hoje = useHojeEmBrasilia();
   const [ocupado, setOcupado] = useState(false);
@@ -63,7 +63,7 @@ function Conteudo({ conversa, sobre, aoMudar, aoEsconder, irPara }: Props & { so
 
   const { alunoId, inscricaoId, aluno, interessado, atualizacao, observacoes } = sobre;
   const nome = aluno?.nome ?? interessado?.nome ?? nomeDaConversa(conversa);
-  const linhas = linhasDoSobre(sobre, hoje);
+  const linhas = linhasDoSobre(sobre, hoje, soAlunosProprios);
   const ficha = alunoId && pode('ALUNO_LER') ? `/treinador/alunos/${alunoId}` : null;
 
   return (

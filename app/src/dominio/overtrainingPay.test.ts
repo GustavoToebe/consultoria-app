@@ -31,6 +31,7 @@ const estadoValido = (extra: Partial<EstadoFormularioOvertrainingPay> = {}): Est
   bairro: 'Bairro Fictício',
   dataNascimento: '10/03/1985',
   tipoEmpresa: '',
+  site: '',
   rendaMensalCentavos: 800_000,
   repasseAutomatico: true,
   versao: null,
@@ -215,6 +216,15 @@ describe('estadoInicialOvertrainingPay e validarFormularioOvertrainingPay', () =
       expect(r.erros.dataNascimento).toBeTruthy();
       expect(r.erros.rendaMensalCentavos).toBeTruthy();
     }
+  });
+
+  it('o site próprio é opcional e só vai na criação da conta', () => {
+    const vazio = validarFormularioOvertrainingPay(estadoValido({ site: '   ' }));
+    expect(vazio.ok && vazio.corpo).not.toHaveProperty('site');
+    const com = validarFormularioOvertrainingPay(estadoValido({ site: ' www.seusite.exemplo.invalid ' }));
+    expect(com.ok && com.corpo.site).toBe('www.seusite.exemplo.invalid');
+    const alteracao = validarFormularioOvertrainingPay(estadoValido({ versao: 1, site: 'www.seusite.exemplo.invalid' }));
+    expect(alteracao.ok && alteracao.corpo).not.toHaveProperty('site');
   });
 
   it('na criação pede telefone, data de nascimento (PF) e tipo de empresa (PJ); na alteração, o endereço numa linha', () => {

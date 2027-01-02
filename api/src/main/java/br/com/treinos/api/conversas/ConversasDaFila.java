@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -72,6 +73,7 @@ public class ConversasDaFila {
     private final JsonMapper json;
     private final TransactionTemplate transacao;
     private final boolean agendada;
+    private final AtomicBoolean rodando = new AtomicBoolean();
     private final ContaLocalRepositorio contas;
     private final List<EnvioPorTipo> envios;
 
@@ -100,15 +102,19 @@ public class ConversasDaFila {
         this.agendada = agendada;
     }
 
-    @Scheduled(fixedDelay = 2_000, initialDelay = 10_000)
+    // cron, e não fixedDelay: com threads virtuais só o cron roda fora da thread única do agendador, e o envio espera a Meta.
+    @Scheduled(cron = "*/2 * * * * *")
     void rodarAgendado() {
-        if (!agendada) {
+        // O cron não espera a rodada anterior terminar: uma por vez.
+        if (!agendada || !rodando.compareAndSet(false, true)) {
             return;
         }
         try {
             rodar();
         } catch (RuntimeException e) {
             LOG.warn("Conversas do WhatsApp falharam ({}).", e.getClass().getSimpleName());
+        } finally {
+            rodando.set(false);
         }
     }
 

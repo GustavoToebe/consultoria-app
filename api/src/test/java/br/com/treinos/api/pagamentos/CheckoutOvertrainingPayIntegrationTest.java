@@ -745,6 +745,11 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         assertThat(ASAAS.requisicoes("/payments").getLast().corpo().has("callback")).isFalse();
         assertThat(urlDaFatura(fatura)).isEqualTo("https://sandbox.asaas.com/i/" + pix);
         assertThat(asaasIdNoBanco(cobrancaId)).isEqualTo(pix);
+
+        // Abrir o cartão de novo reaproveita: nenhum pedido novo, nenhuma segunda cobrança.
+        api.post("/aluno/financeiro/cobrancas/" + cobrancaId + "/overtraining-pay/fatura", alunoLogin,
+                Map.of("cpfPagador", CPF_VALIDO), 200);
+        assertThat(postsEmPayments()).isEqualTo(postsAntes + 2);
     }
 
     @Test
@@ -1198,6 +1203,222 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
     private String situacaoNaFila(String asaasId) {
         return jdbc.queryForObject("select situacao from cancelamento_asaas_pendente where consultoria_id = ? "
                 + "and asaas_cobranca_id = ?", String.class, consultoria, asaasId);
+    }
+
+    // ---- reajuste em lote com checkout já gerado ----
+
+    private record ComPix(UUID alunoId, UUID cobrancaId, String asaasId) { }
+
+    private void mudarPrecoDoPlano(UUID planoId, long valor) throws Exception {
+        for (JsonNode p : api.get("/financeiro/planos", admin, 200)) {
+            if (p.get("id").asString().equals(planoId.toString())) {
+                api.put("/financeiro/planos/" + planoId, admin, Map.of("nome", p.get("nome").asString(), "valorCentavos", valor,
+                        "periodicidade", "MENSAL", "versao", p.get("versao").asLong()), 200);
+            }
+        }
+    }
+
+    /** Aluno no plano (um novo, se {@code planoId} é nulo) com o Pix já gerado na primeira mensalidade. */
+    private ComPix comPix(UUID planoId) throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Fictício " + UUID.randomUUID());
+        JsonNode login = api.convidarEEntrar(admin, alunoId);
+        if (planoId == null) {
+            contratarMensal(alunoId, 10000L);
+        } else {
+            LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+            api.post("/alunos/" + alunoId + "/contratacoes", admin, Map.of("planoComercialId", planoId.toString(),
+                    "inicio", hoje.toString(), "diaVencimento", hoje.getDayOfMonth()), 200);
+        }
+        UUID cobrancaId = jdbc.queryForObject("select id from cobranca_aluno where aluno_id = ? and situacao = 'ABERTA' "
+                + "order by vencimento limit 1", UUID.class, alunoId);
+        return new ComPix(alunoId, cobrancaId, gerarPix(login, cobrancaId));
+    }
+
+    private UUID planoDoAluno(UUID alunoId) {
+        return jdbc.queryForObject("select plano_comercial_id from contratacao_aluno where aluno_id = ?", UUID.class, alunoId);
+    }
+
+    private JsonNode previaDoReajuste(UUID planoId) throws Exception {
+        return api.post("/financeiro/planos/" + planoId + "/reajustar/previa", admin, Map.of(), 200);
+    }
+
+    private JsonNode reajustar(UUID planoId, JsonNode previa) throws Exception {
+        List<Map<String, Object>> contratacoes = new java.util.ArrayList<>();
+        List<Map<String, Object>> linhas = new java.util.ArrayList<>();
+        for (JsonNode c : previa.get("contratacoes")) {
+            contratacoes.add(Map.of("id", c.get("contratacaoId").asString(), "versao", c.get("versao").asLong()));
+            for (JsonNode m : c.get("cobrancas")) {
+                if (m.get("mantida").isNull()) {
+                    linhas.add(Map.of("id", m.get("cobrancaId").asString(), "versao", m.get("versao").asLong()));
+                }
+            }
+        }
+        return api.post("/financeiro/planos/" + planoId + "/reajustar", admin, Map.of("valorCentavos",
+                previa.get("valorNovoCentavos").asLong(), "contratacoes", contratacoes, "cobrancas", linhas), 200);
+    }
+
+    private static JsonNode linhaDe(JsonNode reajuste, UUID cobrancaId) {
+        for (JsonNode c : reajuste.get("contratacoes")) {
+            for (JsonNode m : c.get("cobrancas")) {
+                if (m.get("cobrancaId").asString().equals(cobrancaId.toString())) {
+                    return m;
+                }
+            }
+        }
+        throw new AssertionError("cobrança fora do resultado");
+    }
+
+    private long valorNoBanco(UUID cobrancaId) {
+        return jdbc.queryForObject("select valor_centavos from cobranca_aluno where id = ?", Long.class, cobrancaId);
+    }
+
+    private int chamadas(String metodo, String asaasId) {
+        return (int) ASAAS.requisicoes("/payments/" + asaasId).stream().filter(r -> metodo.equals(r.metodo())).count();
+    }
+
+    @Test
+    void reajusteEmLoteCancelaOCheckoutPendenteEAplicaOValorNovo() throws Exception {
+        ComPix um = comPix(null);
+        UUID planoId = planoDoAluno(um.alunoId());
+        mudarPrecoDoPlano(planoId, 13000L);
+        int antes = ASAAS.requisicoes().size();
+
+        JsonNode previa = previaDoReajuste(planoId);
+
+        // A prévia não fala com o provedor e não grava nada.
+        assertThat(ASAAS.requisicoes()).hasSize(antes);
+        assertThat(linhaDe(previa, um.cobrancaId()).get("mantida").isNull()).isTrue();
+        assertThat(linhaDe(previa, um.cobrancaId()).get("pagamentoGeradoDeixaDeValer").asBoolean()).isTrue();
+
+        JsonNode feito = reajustar(planoId, previa);
+
+        assertThat(linhaDe(feito, um.cobrancaId()).get("mantida").isNull()).isTrue();
+        assertThat(chamadas("GET", um.asaasId())).isEqualTo(1);
+        assertThat(chamadas("DELETE", um.asaasId())).isEqualTo(1);
+        assertThat(ASAAS.statusDoPagamento(um.asaasId())).isEqualTo("DELETED");
+        assertThat(valorNoBanco(um.cobrancaId())).isEqualTo(13000L);
+        assertThat(asaasIdNoBanco(um.cobrancaId())).isNull();
+        cancelamentos.processarPendentes();
+        assertThat(naFila(um.asaasId())).isZero();
+
+        // Repetir o mesmo pedido não volta ao provedor.
+        int depois = ASAAS.requisicoes().size();
+        assertThat(reajustar(planoId, previa).get("repetido").asBoolean()).isTrue();
+        assertThat(ASAAS.requisicoes()).hasSize(depois);
+        assertThat(ASAAS.violacoes()).isEmpty();
+    }
+
+    @Test
+    void reajusteEmLoteNaoMexeNaCobrancaPagaOuEmAnaliseNoProvedor() throws Exception {
+        ComPix paga = comPix(null);
+        UUID planoId = planoDoAluno(paga.alunoId());
+        ComPix analise = comPix(planoId);
+        ComPix pendente = comPix(planoId);
+        ASAAS.marcarPago(paga.asaasId());
+        ASAAS.marcarStatus(analise.asaasId(), "AWAITING_RISK_ANALYSIS");
+        mudarPrecoDoPlano(planoId, 13000L);
+
+        JsonNode feito = reajustar(planoId, previaDoReajuste(planoId));
+
+        for (ComPix intacta : List.of(paga, analise)) {
+            assertThat(linhaDe(feito, intacta.cobrancaId()).get("mantida").asString()).isEqualTo("PAGAMENTO_EM_ANDAMENTO");
+            assertThat(valorNoBanco(intacta.cobrancaId())).isEqualTo(10000L);
+            assertThat(asaasIdNoBanco(intacta.cobrancaId())).isEqualTo(intacta.asaasId());
+            assertThat(chamadas("DELETE", intacta.asaasId())).isZero();
+        }
+        assertThat(valorNoBanco(pendente.cobrancaId())).isEqualTo(13000L);
+        assertThat(ASAAS.statusDoPagamento(pendente.asaasId())).isEqualTo("DELETED");
+    }
+
+    @Test
+    void reajusteEmLoteComCancelamentoRecusadoMantemACobrancaEDizNoResultado() throws Exception {
+        ComPix um = comPix(null);
+        UUID planoId = planoDoAluno(um.alunoId());
+        mudarPrecoDoPlano(planoId, 13000L);
+        ASAAS.recusarExclusoes(true);
+
+        JsonNode feito = reajustar(planoId, previaDoReajuste(planoId));
+
+        assertThat(linhaDe(feito, um.cobrancaId()).get("mantida").asString()).isEqualTo("CANCELAMENTO_FALHOU");
+        assertThat(valorNoBanco(um.cobrancaId())).isEqualTo(10000L);
+        assertThat(asaasIdNoBanco(um.cobrancaId())).isEqualTo(um.asaasId());
+        assertThat(naFila(um.asaasId())).isZero();
+    }
+
+    @Test
+    void reajusteEmLoteComAsaasForaParaDeChamarENaoMexeEmNenhumaComCheckout() throws Exception {
+        ComPix um = comPix(null);
+        UUID planoId = planoDoAluno(um.alunoId());
+        ComPix dois = comPix(planoId);
+        mudarPrecoDoPlano(planoId, 13000L);
+        ASAAS.falharProximasExclusoes(1);
+
+        JsonNode feito = reajustar(planoId, previaDoReajuste(planoId));
+
+        for (ComPix c : List.of(um, dois)) {
+            assertThat(linhaDe(feito, c.cobrancaId()).get("mantida").asString()).isEqualTo("CANCELAMENTO_FALHOU");
+            assertThat(valorNoBanco(c.cobrancaId())).isEqualTo(10000L);
+        }
+        assertThat(chamadas("DELETE", um.asaasId()) + chamadas("DELETE", dois.asaasId())).isEqualTo(1);
+    }
+
+    @Test
+    void reajusteEmLoteNaoMexeNaCobrancaQueGanhouOutroCheckoutNoMeio() throws Exception {
+        ComPix um = comPix(null);
+        UUID planoId = planoDoAluno(um.alunoId());
+        mudarPrecoDoPlano(planoId, 13000L);
+        JsonNode previa = previaDoReajuste(planoId);
+        // "Outra aba" gravou outro checkout enquanto o lote apagava o que tinha visto.
+        ASAAS.aoExcluirPagamento(id -> jdbc.update("update cobranca_aluno set asaas_cobranca_id = 'pay_outra_aba' where id = ?",
+                um.cobrancaId()));
+
+        JsonNode feito = reajustar(planoId, previa);
+
+        assertThat(linhaDe(feito, um.cobrancaId()).get("mantida").asString()).isEqualTo("PAGAMENTO_EM_ANDAMENTO");
+        assertThat(valorNoBanco(um.cobrancaId())).isEqualTo(10000L);
+        assertThat(asaasIdNoBanco(um.cobrancaId())).isEqualTo("pay_outra_aba");
+    }
+
+    // ---- site da subconta nova ----
+
+    private List<JsonNode> contasCriadas() {
+        return ASAAS.requisicoes("/accounts").stream().map(AsaasFalsa.Requisicao::corpo).toList();
+    }
+
+    private Map<String, Object> subcontaNova(String site) {
+        Map<String, Object> sub = new LinkedHashMap<>(Map.of("tipoPessoa", "PF", "documento", "12345678901",
+                "nomeTitular", "Treinador Site", "emailFinanceiro", "site@teste.local", "telefone", "41999991111",
+                "cep", "80010000", "endereco", "Rua Fictícia", "numeroEndereco", "100", "bairro", "Bairro Fictício",
+                "rendaMensalCentavos", 1500000L));
+        sub.put("dataNascimento", "1985-03-10");
+        sub.put("site", site);
+        return sub;
+    }
+
+    @Test
+    void subcontaNovaLevaOEnderecoDoAppComoSiteEAQueJaExisteNaoEAlterada() throws Exception {
+        assertThat(contasCriadas()).singleElement()
+                .satisfies(c -> assertThat(c.path("site").asString()).isEqualTo("https://app.teste.local"));
+
+        Map<String, Object> alteracao = subcontaNova("https://www.outro.exemplo.invalid");
+        alteracao.put("versao", api.get(ROTA_CONFIG, admin, 200).get("versao").asLong());
+        api.put(ROTA_CONFIG, admin, alteracao, 200);
+
+        assertThat(contasCriadas()).hasSize(1);
+    }
+
+    @Test
+    void siteProprioDoTreinadorValeNaCriacaoEInvalidoNaoCriaConta() throws Exception {
+        JsonNode outro = api.novoTreinador();
+        for (String invalido : List.of("semponto", "ftp://meusite.com.br", "https://usuario@meusite.com.br", "meu site.com")) {
+            JsonNode erro = api.put(ROTA_CONFIG, outro, subcontaNova(invalido), 422);
+            assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("site");
+        }
+        assertThat(contasCriadas()).hasSize(1);
+
+        api.put(ROTA_CONFIG, outro, subcontaNova(" www.meusite.exemplo.invalid "), 200);
+
+        assertThat(contasCriadas().getLast().path("site").asString()).isEqualTo("https://www.meusite.exemplo.invalid");
     }
 
     private int subcontas() {

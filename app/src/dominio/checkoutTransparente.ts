@@ -167,6 +167,9 @@ export function dataUriQrCodeBase64(base64: string | null | undefined): string |
   return `data:image/png;base64,${limpo}`;
 }
 
+/** A página da fatura no Asaas (os mesmos hosts que a API aceita). */
+export const ehFaturaDoAsaas = (url: string): boolean => /^https:\/\/(www|sandbox)\.asaas\.com\//.test(url);
+
 /**
  * Medidas da janela da página de pagamento, no meio da janela do app (`window.open`). No celular o navegador ignora e abre
  * uma aba por cima; no app instalado, uma aba do sistema.

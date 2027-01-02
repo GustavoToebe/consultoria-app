@@ -11,8 +11,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -83,6 +85,53 @@ public class CancelamentoDeCobrancaAsaas {
             }
         }
         return lote.size();
+    }
+
+    /** O que aconteceu com a cobrança do Asaas que se quis apagar na hora. */
+    enum Desfecho { CANCELADA, COM_PAGAMENTO, FALHOU }
+
+    /**
+     * Reajuste em lote: apaga agora, fora de transação, as cobranças do Asaas (id nosso → id de lá), consultando cada uma logo
+     * antes. Só a pendente ou vencida é apagada; a paga, em análise ou em situação desconhecida fica. Sem resposta do Asaas, para
+     * de chamar: as que faltam ficam como falha, sem somar um tempo limite por aluno.
+     * shortcut: uma por vez dentro do pedido do treinador; com centenas de checkouts abertos num plano, ir para a fila.
+     */
+    Map<UUID, Desfecho> cancelarAgora(UUID consultoriaId, Map<UUID, String> porCobranca) {
+        Map<UUID, Desfecho> desfechos = new HashMap<>();
+        String apiKey = null;
+        try {
+            apiKey = porCobranca.isEmpty() ? null : apiKeyDa(consultoriaId);
+        } catch (RuntimeException e) {
+            // Credencial que não se lê é falha de cancelamento, não do reajuste inteiro.
+            LOG.warn("Cancelamento no Asaas sem a chave da subconta ({}).", e.getClass().getSimpleName());
+        }
+        boolean semResposta = apiKey == null;
+        for (var pedido : porCobranca.entrySet()) {
+            Desfecho desfecho = Desfecho.FALHOU;
+            if (!semResposta) {
+                try {
+                    desfecho = cancelarUma(apiKey, pedido.getValue());
+                } catch (RuntimeException e) {
+                    LOG.warn("Cancelamento no Asaas não concluído ({}).", e.getClass().getSimpleName());
+                    semResposta = true;
+                }
+            }
+            desfechos.put(pedido.getKey(), desfecho);
+        }
+        return desfechos;
+    }
+
+    private Desfecho cancelarUma(String apiKey, String asaasId) {
+        String situacao;
+        try {
+            situacao = asaasCliente.consultarCobranca(apiKey, asaasId).status().toUpperCase(Locale.ROOT);
+        } catch (AsaasCliente.NaoExisteNoProvedor e) {
+            return Desfecho.CANCELADA;
+        }
+        if (APAGAVEIS.contains(situacao)) {
+            return asaasCliente.excluirCobranca(apiKey, asaasId) ? Desfecho.CANCELADA : Desfecho.FALHOU;
+        }
+        return ENCERRADAS.contains(situacao) ? Desfecho.CANCELADA : Desfecho.COM_PAGAMENTO;
     }
 
     private void processar(Pendente pedido) {
