@@ -113,10 +113,10 @@ function Acabou({ foco }: { foco: FocoDoRelogio }) {
   const fimDaPausa = foco.fase === 'FIM_DA_PAUSA';
   const feita = !!dados?.find((t) => t.id === tarefa?.id)?.concluidaEm;
   const comPausa = !fimDaPausa && !!pausaMinutos;
-  const concluirTarefa = async () => {
+  const concluirTarefa = async (id: string) => {
     setConcluindo(true);
     try {
-      await concluir(tarefa!.id);
+      await concluir(id);
       avisar('Tarefa concluída.', 'sucesso');
     } catch (e) {
       avisar(`Não deu para concluir a tarefa. ${textoDoErro(e)}`, 'perigo');
@@ -131,7 +131,7 @@ function Acabou({ foco }: { foco: FocoDoRelogio }) {
           <View style={estilos.daTarefa}>
             <Texto style={estilos.titulo}>{tarefa.titulo}</Texto>
             {feita ? <Texto variante="suave">Tarefa concluída</Texto>
-              : <Botao rotulo="Concluir a tarefa" tipo="secundario" Icone={Check} carregando={concluindo} aoTocar={() => void concluirTarefa()} />}
+              : <Botao rotulo="Concluir a tarefa" tipo="secundario" Icone={Check} carregando={concluindo} aoTocar={() => void concluirTarefa(tarefa.id)} />}
           </View>
         ) : null}
       </View>

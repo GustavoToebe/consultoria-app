@@ -21,7 +21,6 @@ const SALTO_DA_HORA_MS: i64 = 2_000;
 const SALTO_DO_TIQUE_MS: i64 = 10_000;
 const ADIAR_MS: i64 = 5 * 60_000;
 const MINUTO_MS: i64 = 60_000;
-const DIA_MS: i64 = 24 * 60 * MINUTO_MS;
 const MAXIMO_DE_ITENS: usize = 50;
 const MAXIMO_DE_VOLTAS: usize = 999;
 const NOME_MAXIMO: usize = 60;
@@ -943,6 +942,7 @@ mod tests {
 
     const SEGUNDO: i64 = 1000;
     const HORA: i64 = 60 * MINUTO_MS;
+    const DIA_MS: i64 = 24 * HORA;
 
     fn as_horas(texto: &str) -> Agora {
         let local = NaiveDateTime::parse_from_str(texto, "%Y-%m-%d %H:%M:%S").unwrap();

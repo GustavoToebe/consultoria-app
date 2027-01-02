@@ -1,6 +1,7 @@
 // GERADO por scripts/icones-lucide.cjs (rode `node scripts/icones-lucide.cjs` ao importar um ícone novo): só os ícones usados, para o bundle
 // da web não levar o pacote inteiro. Não editar à mão.
 export { default as Activity } from 'lucide-react-native/icons/activity';
+export { default as AlarmClock } from 'lucide-react-native/icons/alarm-clock';
 export { default as AlertCircle } from 'lucide-react-native/icons/circle-alert';
 export { default as AlertTriangle } from 'lucide-react-native/icons/triangle-alert';
 export { default as AlignLeft } from 'lucide-react-native/icons/text-align-start';
@@ -96,6 +97,7 @@ export { default as Clock } from 'lucide-react-native/icons/clock';
 export { default as CloudOff } from 'lucide-react-native/icons/cloud-off';
 export { default as CloudUpload } from 'lucide-react-native/icons/cloud-upload';
 export { default as Code } from 'lucide-react-native/icons/code';
+export { default as Coffee } from 'lucide-react-native/icons/coffee';
 export { default as Coins } from 'lucide-react-native/icons/coins';
 export { default as Columns2 } from 'lucide-react-native/icons/columns-2';
 export { default as Columns3 } from 'lucide-react-native/icons/columns-3';

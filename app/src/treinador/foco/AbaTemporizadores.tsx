@@ -42,7 +42,7 @@ export function AbaTemporizadores({ visao: { temporizadores } }: { visao: VisaoD
       ) : <Cartao><Vazio Icone={Hourglass} nivel={2} titulo="Nenhum temporizador" texto="Crie um com o tempo que você mais usa. Dá para deixar vários contando juntos." acao={novo} /></Cartao>}
       {folha ? <FolhaDoTemporizador temporizador={folha.temporizador} aoFechar={() => setFolha(null)} /> : null}
       <PainelConfirmacao visivel={!!excluindo} titulo="Excluir este temporizador?" mensagem={excluindo ? `${nomeDo(excluindo)}${excluindo.contagem ? ' está em andamento e para de contar' : ' sai da lista'}.` : undefined} rotuloConfirmar="Excluir" perigo
-        aoCancelar={() => setExcluindo(null)} aoConfirmar={() => { void agir({ tipo: 'TEMPORIZADOR_EXCLUIR', id: excluindo!.id }); setExcluindo(null); }} />
+        aoCancelar={() => setExcluindo(null)} aoConfirmar={() => { if (excluindo) void agir({ tipo: 'TEMPORIZADOR_EXCLUIR', id: excluindo.id }); setExcluindo(null); }} />
     </>
   );
 }

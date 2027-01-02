@@ -57,11 +57,12 @@ Evidência do passo 1b (01/01/2027, estado local sem commit, mesma validade): `e
 1366 px, claro e escuro) 21 de 21 e mais 5 vezes (105 de 105); specs da ficha, do menu, da Ajuda e da atualização do programa 237 de 237
 (10 pulados); a guarda de rotas (`sem-faixa-vazia`); jest das áreas mexidas, typecheck e lint dos arquivos. Não aberto no programa real.
 
-Evidência do passo 2 (02/01/2027, estado local sem commit, base 456433b90; vale até mudar o código do relógio): **incompleta**. Passaram o
-typecheck, o lint dos arquivos mudados e 51 suítes do jest (527 testes) das áreas mexidas, estas antes do último ajuste (foco no primeiro
-erro dos formulários). **Não rodaram, por falta de memória no PC:** `cargo test` (a única tentativa parou em 3 erros de tipo, corrigidos e
-ainda não recompilados), `cargo clippy` e `e2e/desktop-foco.spec.ts`. Nenhuma tela foi vista renderizada e nada foi aberto no programa real.
-Não mesclar antes de esses três passarem e de as capturas serem conferidas.
+Evidência do passo 2 (02/01/2027, sobre a d0959681, correções sem commit; vale até mudar o código do relógio): **incompleta**. A primeira CI
+da #687 passou em 11 dos 21 casos de `e2e/desktop-foco.spec.ts` (sessão inteira, cronômetro, não tocou, fim em outra tela, erro ao abrir,
+menu, navegador) e achou quatro defeitos, corrigidos: `excluindo!.id` lido no desenho pelo React Compiler derrubava Temporizador e Alarmes;
+faltavam dois ícones em `lucideUsados`; o dia era lido no desenho; constante do Rust usada só nos testes. Depois disso passaram typecheck,
+lint e 23 suítes do jest (229 testes). **Não rodaram no PC, por falta de memória:** `cargo clippy`, `cargo test` e a e2e; ficam para a CI.
+As telas não foram conferidas em captura e nada foi aberto no programa real.
 
 ## Foco e relógio: como funciona
 - `desktop/src-tauri/src/relogio_motor.rs`: a regra pura (foco, temporizadores, alarmes, cronômetro, o que se perdeu), sem relógio próprio:

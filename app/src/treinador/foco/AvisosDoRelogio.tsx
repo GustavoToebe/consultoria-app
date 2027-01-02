@@ -3,8 +3,9 @@ import { AlarmClock, BellOff, CircleCheck, type LucideIcon } from 'lucide-react-
 import { useEffect, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import { acompanharRelogio, useRelogio } from '../../desktop/relogioDesktop';
-import { hojeIso, plural } from '../../dominio/formatos';
+import { plural } from '../../dominio/formatos';
 import { tituloDoPerdido, tituloDoToque } from '../../dominio/relogio';
 import { ehDesktop } from '../../plataforma/ambiente';
 import { lerComputadorCompartilhadoDesktop, useSessao } from '../../sessao/SessaoProvider';
@@ -34,6 +35,7 @@ export function AvisosDoRelogio() {
 function Cartoes() {
   const { visao } = useRelogio();
   const agir = useAgirNoRelogio();
+  const hoje = useHojeIso();
   const noFoco = usePathname() === '/treinador/foco';
   const { width, height } = useWindowDimensions();
   const { tocando = [], perdidos = [], foco = null, avisos = [] } = visao ?? {};
@@ -58,9 +60,9 @@ function Cartoes() {
             </Cartaozinho>
           ) : null}
           {perdidos.length ? (
-            <Cartaozinho Icone={BellOff} titulo={perdidos.length === 1 ? tituloDoPerdido(perdidos[0], hojeIso()) : `${perdidos.length} avisos não tocaram`}
+            <Cartaozinho Icone={BellOff} titulo={perdidos.length === 1 ? tituloDoPerdido(perdidos[0], hoje) : `${perdidos.length} avisos não tocaram`}
               texto={`${perdidos.length === 1 && perdidos[0].nome ? `${perdidos[0].nome}. ` : ''}O computador estava suspenso ou com o Overtraining fechado.`}
-              itens={perdidos.length > 1 ? perdidos.map((p) => ({ id: p.id, texto: [tituloDoPerdido(p, hojeIso()), p.nome].filter(Boolean).join(' · ') })) : undefined}>
+              itens={perdidos.length > 1 ? perdidos.map((p) => ({ id: p.id, texto: [tituloDoPerdido(p, hoje), p.nome].filter(Boolean).join(' · ') })) : undefined}>
               <Botao rotulo="Entendi" tipo="secundario" aoTocar={() => void agir({ tipo: 'PERDIDOS_FECHAR' })} />
             </Cartaozinho>
           ) : null}

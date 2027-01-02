@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Switch } from '../../components/ui/switch';
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { useRelogio } from '../../desktop/relogioDesktop';
 import { horaValida, opcoesDoInicio } from '../../dominio/agendaPresencial';
-import { hojeIso } from '../../dominio/formatos';
 import { type AlarmeDoRelogio, descricaoDoAlarme, emOrdemDeHora, ITENS_MAXIMO, NOME_MAXIMO, type VisaoDoRelogio } from '../../dominio/relogio';
 import { invocarComandoDesktop } from '../../plataforma/ponteDesktop';
 import { useTema } from '../../tema/TemaProvider';
@@ -47,7 +47,7 @@ export function AbaAlarmes({ visao: { alarmes } }: { visao: VisaoDoRelogio }) {
       ) : <Cartao><Vazio Icone={AlarmClock} nivel={2} titulo="Nenhum alarme" texto="Crie um para uma hora de hoje ou para os dias da semana que você escolher." acao={novo} /></Cartao>}
       {folha ? <FolhaDoAlarme alarme={folha.alarme} aoFechar={() => setFolha(null)} /> : null}
       <PainelConfirmacao visivel={!!excluindo} titulo="Excluir este alarme?" mensagem={excluindo ? `O alarme das ${excluindo.hora}${excluindo.nome ? ` (${excluindo.nome})` : ''} sai da lista.` : undefined} rotuloConfirmar="Excluir" perigo
-        aoCancelar={() => setExcluindo(null)} aoConfirmar={() => { void agir({ tipo: 'ALARME_EXCLUIR', id: excluindo!.id }); setExcluindo(null); }} />
+        aoCancelar={() => setExcluindo(null)} aoConfirmar={() => { if (excluindo) void agir({ tipo: 'ALARME_EXCLUIR', id: excluindo.id }); setExcluindo(null); }} />
     </>
   );
 }
@@ -81,6 +81,7 @@ function Aberto({ compartilhado }: { compartilhado: boolean }) {
 function CartaoDoAlarme({ alarme: a, aoEditar, aoExcluir }: { alarme: AlarmeDoRelogio; aoEditar: () => void; aoExcluir: () => void }) {
   const agir = useAgirNoRelogio();
   const { cores } = useTema();
+  const hoje = useHojeIso();
   const nome = `alarme das ${a.hora}${a.nome ? `, ${a.nome}` : ''}`;
   return (
     <Cartao style={estilos.cheio}>
@@ -91,7 +92,7 @@ function CartaoDoAlarme({ alarme: a, aoEditar, aoExcluir }: { alarme: AlarmeDoRe
       <View style={estilos.base}>
         <View style={estilos.textos}>
           {a.nome ? <Texto>{a.nome}</Texto> : null}
-          <Texto variante="suave">{a.ligado || a.adiadoAte ? descricaoDoAlarme(a, hojeIso()) : `${descricaoDoAlarme(a, hojeIso())} · desligado`}</Texto>
+          <Texto variante="suave">{`${descricaoDoAlarme(a, hoje)}${a.ligado || a.adiadoAte ? '' : ' · desligado'}`}</Texto>
         </View>
         <View style={estilos.icones}>
           <IconeBotao Icone={Pencil} rotulo={`Editar o ${nome}`} aoTocar={aoEditar} />
