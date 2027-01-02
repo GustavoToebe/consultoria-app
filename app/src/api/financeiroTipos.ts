@@ -186,6 +186,71 @@ export interface TrocaDePlanoResponse {
   cobrancas: MudancaNaCobranca[];
 }
 
+/**
+ * `POST /contratacoes/{id}/adiantar` e `/adiantar/previa` (`FINANCEIRO_ALTERAR`): gera as próximas 1 a 6 mensalidades, em
+ * aberto (nada é cobrado nem enviado). A confirmação manda a `primeiraCompetencia` que a prévia mostrou: repetir devolve as
+ * mesmas, sem gerar outras (`repetido`).
+ */
+export interface AdiantarRequest {
+  quantidade: number;
+  versao: number;
+  /** Obrigatória na confirmação; a prévia a ignora. */
+  primeiraCompetencia?: string;
+}
+
+export interface CobrancaGerada {
+  /** Nulo na prévia. */
+  cobrancaId: string | null;
+  competencia: string;
+  vencimento: string;
+  valorCentavos: number;
+}
+
+export interface GrupoDeAbertasDaContratacao { quantidade: number; valorCentavos: number }
+
+export interface AdiantamentoResponse {
+  novas: CobrancaGerada[];
+  /** As mensalidades que já estavam em aberto (inclusive vencidas) antes do pedido. */
+  jaEmAberto: CobrancaGerada[];
+  /** Soma das `novas`. */
+  totalCentavos: number;
+  abertasAntes: GrupoDeAbertasDaContratacao;
+  abertasDepois: GrupoDeAbertasDaContratacao;
+  repetido: boolean;
+}
+
+/**
+ * `POST /contratacoes/{id}/renovar` e `/renovar/previa` (`FINANCEIRO_ALTERAR`): só parcela única. Encerra a contratação e
+ * abre o ciclo seguinte com o mesmo plano. A confirmação manda o `valorCentavos` que a prévia mostrou (mudou = 409
+ * `VALOR_DA_RENOVACAO_MUDOU`).
+ */
+export interface RenovarRequest {
+  versao: number;
+  /** Obrigatório na confirmação; a prévia o ignora. */
+  valorCentavos?: number;
+}
+
+export interface CicloDaContratacao {
+  planoComercialId: string;
+  planoNome: string;
+  periodicidade: PeriodoDoPlano;
+  valorCentavos: number;
+  diaVencimento: number;
+  inicio: string;
+  terminoVigencia: string;
+}
+
+export interface RenovacaoResponse {
+  /** A contratação nova; nula na prévia. */
+  contratacao: ContratacaoResponse | null;
+  antes: CicloDaContratacao;
+  depois: CicloDaContratacao;
+  /** A cobrança do ciclo novo. */
+  cobranca: CobrancaGerada;
+  /** Mensalidades da contratação anterior que seguem em aberto. */
+  abertasQueContinuam: GrupoDeAbertasDaContratacao;
+}
+
 /** Como a contratação cobra (D1): ausente no corpo do contratar = `RECORRENTE`. */
 export type ModoDeCobranca = 'RECORRENTE' | 'PARCELADO_FIXO' | 'SALDO_ABERTO';
 
@@ -877,6 +942,8 @@ export interface EncerradoSemRenovar {
   /** AAAA-MM-DD: o fim do único ciclo (início + 1 mês). */
   terminoVigencia: string;
   valorCentavos: number;
+  /** Parcela única: "Renovar" vale. Contrato fechado também entra na lista e não se renova. */
+  renovavel: boolean;
 }
 
 export interface Painel {
