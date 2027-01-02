@@ -2269,6 +2269,7 @@ pub async fn banco_apagar_conta(
         &usuario_id,
     )?;
     emitir_sync_estado(&app, &ResumoFilaSync::vazio());
+    crate::painel::limpar(&app);
     relogio
 }
 
@@ -2328,6 +2329,7 @@ pub fn banco_fechar_conta(
     // Com `limpar_arquivos` a pessoa continua na conta (ligou o computador compartilhado): o relógio já passou à memória.
     if !limpar_arquivos {
         relogio::fechar(&app);
+        crate::painel::limpar(&app);
     }
 
     if let Some(banco) = banco_removido

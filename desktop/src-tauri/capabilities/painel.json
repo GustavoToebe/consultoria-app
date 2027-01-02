@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "painel",
+  "description": "Painel flutuante: só escuta eventos; os comandos do aplicativo que ele chama são limitados em painel.rs",
+  "windows": ["painel"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

@@ -33,7 +33,7 @@ export function gruposDeTarefas(tarefas: readonly Tarefa[], hoje: string): Grupo
 }
 
 /** "ontem", "18:00" (hoje), "amanhã", "quinta · 09:30" (até 6 dias) ou "08/01". */
-function quando({ data, hora }: Tarefa, hoje: string): string | null {
+function quando({ data, hora }: Pick<Tarefa, 'data' | 'hora'>, hoje: string): string | null {
   if (!data) return null;
   if (data === hoje) return hora ?? 'hoje';
   const dia = data === somarDias(hoje, -1) ? 'ontem'
@@ -44,7 +44,7 @@ function quando({ data, hora }: Tarefa, hoje: string): string | null {
 }
 
 /** A linha de baixo do título: a pessoa (sem acesso, só o tipo) e o quando. */
-export function legendaDaTarefa(tarefa: Tarefa, hoje: string): string {
+export function legendaDaTarefa(tarefa: Pick<Tarefa, 'pessoa' | 'data' | 'hora'>, hoje: string): string {
   const { pessoa } = tarefa;
   const nome = pessoa && (pessoa.nome ?? (pessoa.tipo === 'ALUNO' ? 'Aluno' : 'Interessado'));
   return [nome, quando(tarefa, hoje)].filter(Boolean).join(' · ');

@@ -20,6 +20,7 @@ use crate::atualizacao;
 use crate::config::{AmbienteDesktop, ConfigDesktop};
 use crate::erro::{ErroDesktop, sanitizar_mensagem};
 use crate::inicio::LABEL_JANELA_INICIO;
+use crate::painel;
 
 /// Evento emitido quando o usuário aciona "Verificar atualizações" pela bandeja ou menu nativo.
 pub const EVENTO_VERIFICAR_ATUALIZACOES: &str = "overtraining:verificar-atualizacoes";
@@ -42,6 +43,7 @@ const ID_MENU_VERIFICAR_ATUALIZACOES: &str = "sistema_verificar_atualizacoes";
 #[cfg(target_os = "macos")]
 const ID_MENU_DIAGNOSTICO: &str = "sistema_diagnostico";
 const ID_MENU_ENCERRAR: &str = "sistema_encerrar";
+const ID_MENU_PAINEL: &str = "sistema_painel";
 #[cfg(target_os = "macos")]
 const ID_MENU_FECHAR_JANELA: &str = "sistema_fechar_janela";
 #[cfg(target_os = "macos")]
@@ -101,6 +103,11 @@ impl EstadoSistema {
     pub fn deve_ocultar_ao_fechar(&self) -> bool {
         !self.encerrando_app.load(Ordering::SeqCst)
             && self.manter_em_segundo_plano.load(Ordering::SeqCst)
+    }
+
+    /// Falso depois que o encerramento começou.
+    pub fn em_execucao(&self) -> bool {
+        !self.encerrando_app.load(Ordering::SeqCst)
     }
 
     pub fn definir_segundo_plano(&self, ativo: bool) {
@@ -232,6 +239,9 @@ pub fn configurar_bandeja_e_menu(app: &tauri::App) -> Result<(), ErroDesktop> {
     let item_abrir = MenuItemBuilder::with_id(ID_MENU_ABRIR, "Abrir Overtraining")
         .build(app)
         .map_err(|_| ErroDesktop::Interno("Falha ao criar item de menu da bandeja.".to_string()))?;
+    let item_painel = MenuItemBuilder::with_id(ID_MENU_PAINEL, "Painel flutuante")
+        .build(app)
+        .map_err(|_| ErroDesktop::Interno("Falha ao criar item do painel.".to_string()))?;
     let item_atualizar =
         MenuItemBuilder::with_id(ID_MENU_VERIFICAR_ATUALIZACOES, "Verificar atualizações")
             .build(app)
@@ -247,7 +257,13 @@ pub fn configurar_bandeja_e_menu(app: &tauri::App) -> Result<(), ErroDesktop> {
         .map_err(|_| ErroDesktop::Interno("Falha ao criar separador da bandeja.".to_string()))?;
 
     let menu_bandeja = MenuBuilder::new(app)
-        .items(&[&item_abrir, &item_atualizar, &separador, &item_encerrar])
+        .items(&[
+            &item_abrir,
+            &item_painel,
+            &item_atualizar,
+            &separador,
+            &item_encerrar,
+        ])
         .build()
         .map_err(|_| ErroDesktop::Interno("Falha ao montar menu da bandeja.".to_string()))?;
 
@@ -349,6 +365,7 @@ pub fn configurar_bandeja_e_menu(app: &tauri::App) -> Result<(), ErroDesktop> {
         ID_MENU_ABRIR => {
             focar_janela_principal(app_handle);
         }
+        ID_MENU_PAINEL => painel::abrir_depois(app_handle),
         ID_MENU_VERIFICAR_ATUALIZACOES => {
             focar_janela_principal(app_handle);
             let _ = app_handle.emit(EVENTO_VERIFICAR_ATUALIZACOES, ());
@@ -397,6 +414,10 @@ pub(crate) fn ligar_janela_principal(janela: &WebviewWindow) {
     let app_handle = janela.app_handle().clone();
     let janela_ref = janela.clone();
     janela.on_window_event(move |evento| {
+        // Sem a principal o painel não tem quem busque, e seguraria o programa aberto.
+        if matches!(evento, WindowEvent::Destroyed) {
+            painel::destruir(&app_handle);
+        }
         if let WindowEvent::CloseRequested { api, .. } = evento
             && let Some(estado) = app_handle.try_state::<EstadoSistema>()
             && estado.deve_ocultar_ao_fechar()
@@ -473,6 +494,7 @@ pub fn sistema_notificar(
         .map(sanitizar_mensagem)
         .unwrap_or_else(|| "Você tem uma nova atualização no Overtraining.".to_string());
 
+    // Guardado para o fim do foco, o aviso aparece inteiro dentro do programa; o olho vale para a notificação.
     if crate::relogio::guardar_aviso(&app, &titulo_seguro, &corpo_seguro) {
         return Ok(ResultadoNotificacao {
             enviada: false,
@@ -481,6 +503,11 @@ pub fn sistema_notificar(
         });
     }
 
+    let corpo_seguro = if painel::nomes_escondidos(&app) {
+        "Abra o Overtraining para ver.".to_string()
+    } else {
+        corpo_seguro
+    };
     mostrar_notificacao(&app, &titulo_seguro, &corpo_seguro, false)?;
 
     Ok(ResultadoNotificacao {

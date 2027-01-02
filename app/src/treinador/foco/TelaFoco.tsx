@@ -11,6 +11,7 @@ import { AbaAlarmes } from './AbaAlarmes';
 import { AbaCronometro } from './AbaCronometro';
 import { AbaFoco } from './AbaFoco';
 import { AbaTemporizadores } from './AbaTemporizadores';
+import { BotaoDoPainel } from '../painelFlutuante/BotaoDoPainel';
 
 const ABAS = [
   { valor: 'foco', rotulo: 'Foco' },
@@ -31,7 +32,7 @@ export function TelaFoco() {
   const Painel = PAINEIS[ativa];
   return (
     <Tela bordas={['top']}>
-      <Cabecalho titulo="Foco" descricao="Sessões de foco, temporizadores, alarmes e cronômetro. Tudo fica guardado neste computador e só você vê." />
+      <Cabecalho titulo="Foco" descricao="Sessões de foco, temporizadores, alarmes e cronômetro. Tudo fica guardado neste computador e só você vê." acoes={<BotaoDoPainel />} />
       {falhou && !tentando ? <MensagemErro texto="Não deu para abrir o relógio neste computador." tentarDeNovo={() => void tentar()} /> : null}
       {visao?.naoGuardado ? <Alerta tom="atencao" titulo="A última mudança ainda não foi guardada" texto="Não feche o programa: ele continua tentando. Veja se há espaço livre no disco." /> : null}
       {visao ? (

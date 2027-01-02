@@ -17,6 +17,7 @@ import {
   PREFERENCIAS_PADRAO,
   type Preferencias,
 } from '../dominio/preferencias';
+import type { AparenciaDoPainel } from '../dominio/painelFlutuante';
 import { criarModoDoEditorDaConta, efeitosDoAparelho } from '../offline/modoDoEditorDaConta';
 import { useSessao } from '../sessao/SessaoProvider';
 import { definirIntensidadeDaVibracao } from '../ui/vibrar';
@@ -91,6 +92,67 @@ interface ValorTema {
 
 const Contexto = createContext<ValorTema | null>(null);
 
+/** As cores e medidas que saem das preferências, da marca e do aparelho. */
+function aparenciaDoTema(preferencias: Preferencias, daMarca: { temaPadrao?: Tema | null; corPrimaria?: string | null } | null | undefined, esquemaDoAparelho: ReturnType<typeof useColorScheme>) {
+  const doAparelho: Tema = esquemaDoAparelho === 'light' ? 'CLARO' : 'ESCURO';
+  // Tela pública (sem consultoria conhecida) segue o aparelho; logado, o padrão é o da marca do treinador.
+  const doTreinador: Tema = daMarca?.temaPadrao ?? doAparelho;
+  // A preferência da pessoa (Escuro, Claro, variações de tom ou Sistema) vence a paleta da consultoria; o modo sai da paleta.
+  const codigo: Tema =
+    preferencias.tema === 'SISTEMA'
+      ? doAparelho
+      : preferencias.tema === 'CONSULTORIA'
+        ? doTreinador
+        : (preferencias.tema as Tema);
+  const { cores: base, modo, variante } = paletaDe(codigo);
+  const marca = daMarca?.corPrimaria ?? MARCA_NEUTRA;
+  const semAcao = coresComBordasReforcadas(coresComContraste(base, preferencias.contraste, modo !== 'CLARO'), preferencias.bordasReforcadas);
+  // Cor de ação escolhida em Ajustes (índigo por padrão), ajustada para 4,5:1 no cartão deste tema.
+  const cores = { ...semAcao, ...coresDaAcao(preferencias.corDeAcao, semAcao, variante, marca, preferencias.corDeAcaoPersonalizada) };
+  return {
+    modo,
+    variante,
+    cores,
+    vidro: vidroDe(modo),
+    bordas: espessurasDasBordas(preferencias.bordasReforcadas),
+    marca,
+    sobreMarca: textoSobre(marca),
+    // Contra a superfície de pior contraste: `superficie3` é a mais clara no escuro e a mais escura no claro.
+    marcaTexto: marcaParaTexto(marca, cores.superficie3),
+    marcaHover: marcaAoPassar(marca),
+    marcaPeca: marcaParaPeca(marca, [cores.superficie3, cores.fundo, cores.painel, cores.superficie]),
+    identificacao: { ...coresDeIdentificacao(cores, variante), AGUA: corDaAgua(cores, variante) },
+    fatorTexto: fatorDoTexto(preferencias.tamanhoTexto),
+  };
+}
+
+function useTemaNoCss({ modo, cores, marca }: Pick<ValorTema, 'modo' | 'cores' | 'marca'>) {
+  useEffect(() => {
+    const tema = modo === 'CLARO' ? 'light' : 'dark';
+    Uniwind.setTheme(tema);
+    Uniwind.updateCSSVariables(tema, variaveisDoTema(cores, marca));
+  }, [modo, cores, marca]);
+}
+
+const NADA = () => undefined;
+
+/** O painel flutuante do app de computador não tem sessão: a aparência vem no resumo que a janela principal publica. */
+export function TemaDoPainel({ aparencia, children }: { aparencia: AparenciaDoPainel | null; children: ReactNode }) {
+  const esquemaDoAparelho = useColorScheme();
+  const valor = useMemo<ValorTema>(() => {
+    const preferencias: Preferencias = { ...PREFERENCIAS_PADRAO, ...aparencia?.preferencias };
+    return {
+      ...aparenciaDoTema(preferencias, aparencia, esquemaDoAparelho),
+      preferencias,
+      preferenciasLidas: true,
+      escolherPreferencia: NADA,
+      restaurarPadrao: NADA,
+    };
+  }, [aparencia, esquemaDoAparelho]);
+  useTemaNoCss(valor);
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
+}
+
 export function TemaProvider({ children }: { children: ReactNode }) {
   const sessao = useSessao();
   const usuarioId = sessao.usuario?.id ?? null;
@@ -162,49 +224,16 @@ export function TemaProvider({ children }: { children: ReactNode }) {
     });
   }, [sync, offline]);
 
-  const valor = useMemo<ValorTema>(() => {
-    const doAparelho: Tema = esquemaDoAparelho === 'light' ? 'CLARO' : 'ESCURO';
-    // Tela pública (sem consultoria conhecida) segue o aparelho; logado, o padrão é o da marca do treinador.
-    const doTreinador: Tema = sessao.marca?.temaPadrao ?? doAparelho;
-    // A preferência da pessoa (Escuro, Claro, variações de tom ou Sistema) vence a paleta da consultoria; o modo sai da paleta.
-    const codigo: Tema =
-      preferencias.tema === 'SISTEMA'
-        ? doAparelho
-        : preferencias.tema === 'CONSULTORIA'
-          ? doTreinador
-          : (preferencias.tema as Tema);
-    const { cores: base, modo, variante } = paletaDe(codigo);
-    const marca = sessao.marca?.corPrimaria ?? MARCA_NEUTRA;
-    const semAcao = coresComBordasReforcadas(coresComContraste(base, preferencias.contraste, modo !== 'CLARO'), preferencias.bordasReforcadas);
-    // Cor de ação escolhida em Ajustes (índigo por padrão), ajustada para 4,5:1 no cartão deste tema.
-    const cores = { ...semAcao, ...coresDaAcao(preferencias.corDeAcao, semAcao, variante, marca, preferencias.corDeAcaoPersonalizada) };
-    return {
-      modo,
-      variante,
-      cores,
-      vidro: vidroDe(modo),
-      bordas: espessurasDasBordas(preferencias.bordasReforcadas),
-      marca,
-      sobreMarca: textoSobre(marca),
-      // Contra a superfície de pior contraste: `superficie3` é a mais clara no escuro e a mais escura no claro.
-      marcaTexto: marcaParaTexto(marca, cores.superficie3),
-      marcaHover: marcaAoPassar(marca),
-      marcaPeca: marcaParaPeca(marca, [cores.superficie3, cores.fundo, cores.painel, cores.superficie]),
-      identificacao: { ...coresDeIdentificacao(cores, variante), AGUA: corDaAgua(cores, variante) },
-      preferencias,
-      preferenciasLidas,
-      fatorTexto: fatorDoTexto(preferencias.tamanhoTexto),
-      escolherPreferencia: gravar,
-      // A academia e o tipo de equipamento são cadastro do aluno, não aparência: "Restaurar padrão" não os apaga.
-      restaurarPadrao: () => gravar({ ...PREFERENCIAS_PADRAO, academia: preferencias.academia, tipoDeEquipamentoPorExercicio: preferencias.tipoDeEquipamentoPorExercicio, academiaNaConta: preferencias.academiaNaConta }),
-    };
-  }, [preferencias, preferenciasLidas, sessao.marca, esquemaDoAparelho, gravar]);
+  const valor = useMemo<ValorTema>(() => ({
+    ...aparenciaDoTema(preferencias, sessao.marca, esquemaDoAparelho),
+    preferencias,
+    preferenciasLidas,
+    escolherPreferencia: gravar,
+    // A academia e o tipo de equipamento são cadastro do aluno, não aparência: "Restaurar padrão" não os apaga.
+    restaurarPadrao: () => gravar({ ...PREFERENCIAS_PADRAO, academia: preferencias.academia, tipoDeEquipamentoPorExercicio: preferencias.tipoDeEquipamentoPorExercicio, academiaNaConta: preferencias.academiaNaConta }),
+  }), [preferencias, preferenciasLidas, sessao.marca, esquemaDoAparelho, gravar]);
 
-  useEffect(() => {
-    const tema = valor.modo === 'CLARO' ? 'light' : 'dark';
-    Uniwind.setTheme(tema);
-    Uniwind.updateCSSVariables(tema, variaveisDoTema(valor.cores, valor.marca));
-  }, [valor.modo, valor.cores, valor.marca]);
+  useTemaNoCss(valor);
 
   // A próxima abertura (tela de carregamento) nasce no mesmo claro ou escuro. Quem segue o aparelho, e quem não
   // entrou, não grava nada.

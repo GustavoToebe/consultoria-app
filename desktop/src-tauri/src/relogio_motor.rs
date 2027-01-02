@@ -361,6 +361,20 @@ pub enum Acao {
     CronometroZerar,
 }
 
+impl Acao {
+    /// O que o painel flutuante pode pedir.
+    pub fn eh_do_foco(&self) -> bool {
+        matches!(
+            self,
+            Self::FocoIniciar { .. }
+                | Self::FocoPausar
+                | Self::FocoRetomar
+                | Self::FocoEncerrar
+                | Self::PausaIniciar
+        )
+    }
+}
+
 fn invalido(mensagem: &str) -> ErroDesktop {
     ErroDesktop::ConfiguracaoInvalida(mensagem.to_string())
 }

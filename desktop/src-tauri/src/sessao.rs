@@ -1749,8 +1749,10 @@ pub async fn sessao_encerrar(
     if let Some(estado_janelas) = app.try_state::<crate::janelas::EstadoJanelas>() {
         estado_janelas.limpar_sessao();
     }
+    // O painel fica: sem sessão ele só mostra "Entre no Overtraining".
+    crate::painel::limpar(&app);
     for (label, janela) in app.webview_windows() {
-        if label != crate::janelas::LABEL_JANELA_PRINCIPAL {
+        if label != crate::janelas::LABEL_JANELA_PRINCIPAL && label != crate::painel::LABEL_PAINEL {
             let _ = janela.close();
         }
     }

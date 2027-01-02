@@ -11,6 +11,7 @@ use tauri::{
 use uuid::Uuid;
 
 use crate::erro::ErroDesktop;
+use crate::painel::LABEL_PAINEL;
 use crate::sistema::{EstadoSistema, emitir_visibilidade_janela_principal};
 use crate::verificacao::PREFIXO_LABEL_VERIFICACAO;
 
@@ -282,6 +283,11 @@ pub fn validar_transferencia_aba(
             "Não é possível transferir uma aba para a própria janela de origem.".to_string(),
         ));
     }
+    if destino_limpo == LABEL_PAINEL {
+        return Err(ErroDesktop::ConfiguracaoInvalida(
+            "O painel não recebe abas.".to_string(),
+        ));
+    }
     if aba_json.len() > TAMANHO_MAXIMO_ABA_JSON_BYTES {
         return Err(ErroDesktop::ConfiguracaoInvalida(
             "Os dados da aba excedem o tamanho máximo permitido para transferência.".to_string(),
@@ -360,6 +366,11 @@ pub fn validar_label_janela(label: &str) -> Result<String, ErroDesktop> {
     if limpo == LABEL_JANELA_PRINCIPAL {
         return Err(ErroDesktop::NaoAutorizado(
             "Não é permitido recriar a janela principal como auxiliar.".to_string(),
+        ));
+    }
+    if limpo == LABEL_PAINEL {
+        return Err(ErroDesktop::NaoAutorizado(
+            "Identificador reservado ao painel.".to_string(),
         ));
     }
     // A janela com este prefixo fica fora da coordenação de salvamento antes de atualizar.
@@ -455,8 +466,21 @@ pub fn ajustar_geometria_aos_monitores(
     geom: GeometriaJanela,
     monitores: &[AreaMonitor],
 ) -> GeometriaJanela {
-    let largura_base = geom.largura.max(LARGURA_MINIMA_JANELA);
-    let altura_base = geom.altura.max(ALTURA_MINIMA_JANELA);
+    ajustar_geometria_com_minimos(
+        geom,
+        monitores,
+        (LARGURA_MINIMA_JANELA, ALTURA_MINIMA_JANELA),
+    )
+}
+
+/// A mesma conta com o tamanho mínimo de quem chama: a barra do painel é bem menor que uma janela.
+pub fn ajustar_geometria_com_minimos(
+    geom: GeometriaJanela,
+    monitores: &[AreaMonitor],
+    (largura_minima, altura_minima): (u32, u32),
+) -> GeometriaJanela {
+    let largura_base = geom.largura.max(largura_minima);
+    let altura_base = geom.altura.max(altura_minima);
 
     let Some(principal) = monitores.first().copied() else {
         return GeometriaJanela {
@@ -475,10 +499,10 @@ pub fn ajustar_geometria_aos_monitores(
         .unwrap_or(principal);
 
     let largura = largura_base
-        .min(monitor_destino.largura.max(LARGURA_MINIMA_JANELA))
+        .min(monitor_destino.largura.max(largura_minima))
         .min(monitor_destino.largura);
     let altura = altura_base
-        .min(monitor_destino.altura.max(ALTURA_MINIMA_JANELA))
+        .min(monitor_destino.altura.max(altura_minima))
         .min(monitor_destino.altura);
 
     let largura_efetiva = largura.max(1);
@@ -533,10 +557,13 @@ fn janela_visivel_no_monitor(geom: GeometriaJanela, monitor: AreaMonitor) -> boo
     let sobreposicao_y = (jan_y2.min(mon_y2) - jan_y1.max(mon_y1)).max(0);
 
     // Exige pelo menos 120x60 px visíveis e barra de título dentro do eixo vertical do monitor.
-    sobreposicao_x >= 120 && sobreposicao_y >= 60 && jan_y1 >= mon_y1 && jan_y1 < mon_y2 - 32
+    sobreposicao_x >= 120
+        && sobreposicao_y >= i64::from(geom.altura.min(60))
+        && jan_y1 >= mon_y1
+        && jan_y1 < mon_y2 - 32
 }
 
-fn coletar_monitores_ativos(app: &AppHandle) -> Vec<AreaMonitor> {
+pub(crate) fn coletar_monitores_ativos(app: &AppHandle) -> Vec<AreaMonitor> {
     let Ok(monitores) = app.available_monitors() else {
         return Vec::new();
     };
@@ -986,7 +1013,7 @@ pub fn janelas_listar_alvos_encaixe(
     let mut alvos = Vec::new();
 
     for (label, janela) in app.webview_windows() {
-        if label == label_atual {
+        if label == label_atual || label == LABEL_PAINEL {
             continue;
         }
         if !janela.is_visible().unwrap_or(false) || janela.is_minimized().unwrap_or(false) {
@@ -1014,6 +1041,7 @@ mod tests {
     #[test]
     fn janela_auxiliar_nao_usa_o_prefixo_da_verificacao() {
         assert!(validar_label_janela(" verificacao-1 ").is_err());
+        assert!(validar_label_janela("painel").is_err());
         assert!(validar_label_janela("ovt-aux-1").is_ok());
     }
 
