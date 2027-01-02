@@ -172,6 +172,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // nos testes que abrem uma aba só e não conferem as outras.
     'GET /alunos/{id}/anamneses': { corpo: [] },
     'GET /alunos/{id}/cuidados': { corpo: [] },
+    'GET /alunos/{id}/cuidados/alimentos': { corpo: { restrito: false, alergias: [], semAlerta: [], alimentos: [] } },
     'GET /alunos/{id}/liberacoes-medicas': { corpo: { arquivoHabilitado: true, liberacoes: [] } },
     'GET /alunos/{id}/avaliacoes-fisicas': { corpo: [] },
     'GET /alunos/{id}/pesos': { corpo: [] },

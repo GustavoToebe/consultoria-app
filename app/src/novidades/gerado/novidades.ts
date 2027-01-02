@@ -3,6 +3,23 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-alergenos-na-dieta",
+    "data": "2027-01-02",
+    "titulo": "A dieta avisa o alérgeno do aluno no próprio alimento",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Com alergia ou intolerância na ficha, a dieta mostra Contém no alimento e, no que não foi conferido, pede para ver o rótulo. A classificação foi feita por IA, sem nutricionista.",
+    "corpo": "- Vale no editor e na dieta do aluno, também sem internet.\n- Alimento que você criou, renomeou ou escreveu à mão fica como **não conferido**.\n- Para publicar mantendo um alimento com alerta, você confirma, e fica registrado.",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-desconto-e-pagamento-parcial",
     "data": "2027-01-02",
     "titulo": "Desconto nas próximas mensalidades e pagamento parcial",

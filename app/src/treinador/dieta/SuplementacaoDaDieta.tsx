@@ -3,10 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Suplemento } from '../../api/tipos';
+import { SUPLEMENTO_ESCRITO } from '../../dominio/alergenos';
 import { faltaNoSuplemento, LIMITES_DOS_COMPLEMENTOS, linhasDoNome, nomeSemQuebra } from '../../dominio/complementosDaDieta';
 import { linkParaAbrir } from '../../dominio/links';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { useAviso } from '../../ui/Aviso';
@@ -64,6 +66,7 @@ export function SuplementacaoDaDieta({ itens, porcoes, veBiblioteca, aoMudar, ao
         <Texto variante="suave">Nenhum suplemento ainda. Escolha da biblioteca (vêm o nome, o link e o cupom) ou escreva um manual.</Texto>
       ) : (
         <View style={estilos.itens} role="group" accessibilityLabel="Suplementação da dieta">
+          <AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} />
           {modo === 'tabela' ? <CabecalhoDasColunas /> : null}
           {itens.map((s, i) => (
             <ItemArrastavel key={s.uid} arraste={arraste} indice={i}>

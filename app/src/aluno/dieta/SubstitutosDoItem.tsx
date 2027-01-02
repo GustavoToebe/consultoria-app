@@ -7,6 +7,7 @@ import { numeroParaTela } from '../../dominio/formatos';
 import { quantidadeDoSubstituto } from '../../dominio/substitutos';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 
@@ -38,7 +39,10 @@ export function SubstitutosDoItem({ substitutos, nome, comKcal }: { substitutos:
           <View role="list" aria-label={`Opções para trocar ${nome}`}>
             {substitutos.map((s, i) => (
               <View key={`${s.alimentoId ?? s.nome}-${i}`} role="listitem" style={[estilos.opcao, { borderTopColor: cores.divisor }]}>
-                <Texto numerico style={estilos.nome}>{s.nome.trim() || 'Alimento'}</Texto>
+                <View style={estilos.alimento}>
+                  <Texto numerico style={estilos.forte}>{s.nome.trim() || 'Alimento'}</Texto>
+                  <AlertaDeAlergeno itens={[s]} />
+                </View>
                 <View style={estilos.valores}>
                   <Texto numerico style={estilos.quantidade}>{quantidadeDoSubstituto(s)}</Texto>
                   {comKcal && s.kcal != null ? <Texto variante="pequeno" numerico>{`${numeroParaTela(s.kcal, 0)} kcal`}</Texto> : null}
@@ -60,7 +64,8 @@ const estilos = StyleSheet.create({
   rotulo: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
   lista: { borderTopWidth: 1, paddingHorizontal: espaco(1.25), paddingTop: espaco(1), gap: espaco(1) },
   opcao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), borderTopWidth: 1, paddingVertical: espaco(1) },
-  nome: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
+  alimento: { flex: 1, minWidth: 0, gap: 2 },
+  forte: { fontFamily: fontes.semi },
   valores: { flexShrink: 0, maxWidth: '50%', alignItems: 'flex-end' },
   quantidade: { fontFamily: fontes.negrito, fontSize: 18, lineHeight: 24, textAlign: 'right' },
 });

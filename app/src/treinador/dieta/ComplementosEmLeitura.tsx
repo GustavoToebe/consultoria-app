@@ -3,10 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ConteudoDieta } from '../../api/tipos';
+import { SUPLEMENTO_ESCRITO } from '../../dominio/alergenos';
 import type { AbaDosComplementos } from '../../dominio/complementosDaDieta';
 import { TITULO_DO_COMPLEMENTO } from '../../dominio/indiceDaDieta';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -60,6 +62,8 @@ export function ComplementosEmLeitura({ conteudo: c, outros, bloco }: {
       case 'suplementacao': return (
         <Cartao titulo={TITULO_DO_COMPLEMENTO.suplementacao} style={estilo}>
           {c.suplementacao.length === 0 ? <Texto variante="suave">Nenhum suplemento.</Texto> : (
+            <>
+            <AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} />
             <Lista rotulo="Suplementos da dieta">
               {c.suplementacao.map((s, i) => {
                 const nome = s.nome.trim() || 'Suplemento sem nome';
@@ -70,6 +74,7 @@ export function ComplementosEmLeitura({ conteudo: c, outros, bloco }: {
                 );
               })}
             </Lista>
+            </>
           )}
         </Cartao>
       );

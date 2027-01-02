@@ -6,6 +6,7 @@ import { normalizarObservacaoDoItem } from '../../dominio/dieta';
 import { partesDaQuantidade } from '../../dominio/medidaCaseira';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, type CorDeIdentificacao } from '../../tema/tokens';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { Texto } from '../../ui/Texto';
 import { ValoresDaDieta, type ValoresComFibra } from '../../ui/ValoresDaDieta';
 import { PilulaDaQuantidade } from '../PilulaDaQuantidade';
@@ -35,6 +36,7 @@ export function ItemDaRefeicao({ item, cor, visiveis, valores }: {
         <PilulaDaQuantidade numero={quantidade} resto={unidade || null} cor={cor.cor} fundo={cor.fundo}
           rotuloAcessivel={`Quantidade: ${unidade ? `${quantidade} ${unidade}` : quantidade}`} />
       </View>
+      <AlertaDeAlergeno itens={[item]} />
       {/* A observação do treinador sobre o alimento (lote 30/11): só se mostra, nada é calculado; vazia não aparece. */}
       <RecadoDoTreinador texto={observacao} testID="observacao-do-alimento" />
       <SubstitutosDoItem substitutos={item.substitutos} nome={item.nome} comKcal={visiveis.kcal} />

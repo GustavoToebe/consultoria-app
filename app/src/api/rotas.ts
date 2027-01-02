@@ -138,6 +138,7 @@ import type {
   SituacaoDoAlunoRequest,
 } from "./agendaTipos";
 import type {
+  AlergenosDaDieta,
   DominioDeEmail,
   Profissoes,
   ProfissoesPreenchidas,
@@ -2223,6 +2224,10 @@ export const registrarPeso = (
 // Cuidados de saúde e liberações médicas (só a equipe; ALUNO_SENSIVEL_LER, e para gravar também ALUNO_SENSIVEL_ALTERAR).
 export const listarCuidados = (alunoId: string) =>
   requisicao<Cuidado[]>(`/alunos/${seg(alunoId)}/cuidados`);
+
+/** Alimentos que o aluno não pode (sem ALUNO_SENSIVEL_LER, sem o motivo); pede DIETA_LER. */
+export const alergenosDoAluno = (alunoId: string) =>
+  requisicao<AlergenosDaDieta>(`/alunos/${seg(alunoId)}/cuidados/alimentos`);
 
 export const registrarCuidado = (alunoId: string, dados: DadosDoCuidado) =>
   requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados`, {

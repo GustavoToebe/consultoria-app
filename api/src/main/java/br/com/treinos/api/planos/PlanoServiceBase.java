@@ -101,6 +101,15 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
 
     protected abstract ResultadoValidacao validar(C conteudo, LocalDate inicio, LocalDate fim);
 
+    /** A validação do plano de um aluno: a dieta acrescenta o aviso do que ele não pode comer. Padrão: só o conteúdo. */
+    protected ResultadoValidacao validarDoAluno(P plano, C conteudo) {
+        return validar(conteudo, plano.getInicio(), plano.getFim());
+    }
+
+    /** Publicação que passou pela validação, com os avisos já confirmados; na mesma transação. */
+    protected void aoPublicar(P plano, C conteudo, UUID usuarioId) {
+    }
+
     /**
      * Conteúdo como sai nas respostas do treinador (detalhe, versão): o plano pode esconder o que o perfil não vê.
      * Nunca vale para o que vai ao aluno ({@code versaoAtiva}, {@code versaoLiberadaDaPasta}). Padrão: igual.
@@ -207,7 +216,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
     @Transactional(readOnly = true)
     public ResultadoValidacao validar(UUID id) {
         P plano = buscar(id);
-        return validar(ler(plano.getRascunho()), plano.getInicio(), plano.getFim());
+        return validarDoAluno(plano, ler(plano.getRascunho()));
     }
 
     /**
@@ -225,7 +234,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         }
         if (plano.isArquivado()) throw new BadRequestException("Este plano foi removido da lista.");
         C conteudo = ler(plano.getRascunho());
-        ResultadoValidacao resultado = validar(conteudo, plano.getInicio(), plano.getFim());
+        ResultadoValidacao resultado = validarDoAluno(plano, conteudo);
         if (resultado.temErros()) {
             throw new ValidacaoException("O plano tem erros que impedem a publicação.", "PLANO_INVALIDO",
                     ResultadoValidacao.comoCampos(resultado.erros()));
@@ -245,6 +254,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
                         TituloDoPlanoPublicado.de(p.getTitulo(), "Plano", nomeDoAluno)));
             }
         }
+        aoPublicar(plano, conteudo, usuarioId);
         Instant agora = Instant.now();
         int numero = plano.getVersaoPublicada() + 1;
         versoes.save(novaVersao(plano, numero, escrever(paraPublicar(conteudo)), usuarioId, agora));

@@ -86,11 +86,50 @@ public final class CuidadoDtos {
     public record CuidadoExportado(UUID id, Tipo tipo, Alergeno codigo, String grupoDoAlimento, String nomeDoAlimento, String oQue, Regiao regiao,
                                    String regiaoTexto, Lado lado, String gravidadeInformada, Integer intensidade, LocalDate inicio,
                                    LocalDate fim, Situacao situacao, boolean emRecuperacao, Nivel nivel, String orientacao,
-                                   Origem origem, Instant informadoEm, Instant confirmadoEm, List<EventoExportado> eventos) {
+                                   Origem origem, Instant informadoEm, Instant confirmadoEm, List<EventoExportado> eventos,
+                                   List<MantidoExportado> mantidos) {
 
         @Override
         public String toString() {
             return "CuidadoExportado[***]";
+        }
+    }
+
+    /** O treinador publicou a dieta mantendo este alimento, com o alerta deste cuidado. */
+    public record MantidoExportado(UUID planoId, UUID alimentoId, Instant criadoEm) { }
+
+    /**
+     * Um alimento que o aluno não pode. {@code contem} vem da classificação e só vale se o nome mostrado ainda for {@code nome}
+     * (renomeado = não conferido); {@code sempre} é alergia ao próprio alimento ou grupo. Os dois vazios: há restrição, sem o
+     * motivo (quem não vê dados sensíveis). {@code naoUsar}: algum dos cuidados é "Não usar" (a cor do aviso).
+     */
+    public record AlimentoComAlergeno(UUID alimentoId, String nome, List<String> contem, List<String> sempre, boolean naoUsar) {
+
+        @Override
+        public String toString() {
+            return "AlimentoComAlergeno[***]";
+        }
+    }
+
+    /**
+     * O que o app precisa para avisar na dieta, inclusive sem internet. {@code alergias}: o que vira "Não conferido" no
+     * alimento que não contém. {@code semAlerta}: cuidados só escritos, que não geram alerta automático. Não existe "não
+     * contém": o que não está aqui é não conferido.
+     */
+    public record AlergenosDaDieta(boolean restrito, List<String> alergias, List<String> semAlerta,
+                                   List<AlimentoComAlergeno> alimentos) {
+
+        static final AlergenosDaDieta NADA = new AlergenosDaDieta(false, List.of(), List.of(), List.of());
+
+        /** Sem ALUNO_SENSIVEL_LER: o alerta aparece, o motivo não sai do servidor. */
+        AlergenosDaDieta semMotivo() {
+            return new AlergenosDaDieta(true, List.of(), List.of(),
+                    alimentos.stream().map(a -> new AlimentoComAlergeno(a.alimentoId(), a.nome(), List.of(), List.of(), false)).toList());
+        }
+
+        @Override
+        public String toString() {
+            return "AlergenosDaDieta[***]";
         }
     }
 

@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { buscarNaTaco } from '../../api/rotas';
 import type { Alimento, CatalogoAlimento, ItemDieta } from '../../api/tipos';
+import { avisosDeAlergeno } from '../../dominio/alergenos';
 import { LEGENDA_DO_TRACO, temTracoNaLinha, textoMostrando } from '../../dominio/catalogo';
 import {
   type ImpedimentoDoCandidato, impedimentoDoCandidato, macroPredominante, rotuloDoAdicionarSubstitutos, semOAlimentoAtual, TEXTO_DO_IMPEDIMENTO, textoDaSelecaoDeSubstitutos, vagasDeSubstituto,
@@ -31,6 +32,7 @@ import { espaco, RAIO } from '../../tema/tokens';
 import { gravarNaSessao, lerDaSessao } from '../../ui/cacheDaSessao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
+import { AlertaDeAlergeno, useAlergenosDaDieta } from '../../ui/AlertaDeAlergeno';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
@@ -110,6 +112,7 @@ export function FolhaAlimentos({
 }) {
   const { cores } = useTema();
   const { pode } = useSessao();
+  const alertas = useAlertasDaEscolha();
   const [criar, setCriar] = useState<string | null>(null);
   // O substituto abre em "Mais parecido com o atual" (18/12).
   const [ordem, setOrdem] = useState<OrdemDosAlimentos>(substitutoDe ? 'parecido' : 'nome');
@@ -173,7 +176,7 @@ export function FolhaAlimentos({
       rotuloDaOpcao={(a) => {
         const previa = troca(a) ?? contaDoSubstituto(a);
         const motivo = impedimento(a);
-        return [a.nome, origemDoAlimento(a), previa && (previa.bloqueio ?? textoDaTroca(previa)), ...(previa?.avisos ?? []), motivo ? TEXTO_DO_IMPEDIMENTO[motivo].toLowerCase() : ''].filter(Boolean).join(', ');
+        return [a.nome, origemDoAlimento(a), ...alertas(a), previa && (previa.bloqueio ?? textoDaTroca(previa)), ...(previa?.avisos ?? []), motivo ? TEXTO_DO_IMPEDIMENTO[motivo].toLowerCase() : ''].filter(Boolean).join(', ');
       }}
       linha={(a, { ativa, marcado }) => {
         const previa = troca(a) ?? contaDoSubstituto(a);
@@ -186,11 +189,11 @@ export function FolhaAlimentos({
           </View>
         );
         if (previa) {
-          return <CartaoDoCandidato nome={a.nome} icone={substitutoDe ? <ComCaixa marcado={marcado} desabilitado={!!motivo}>{icone}</ComCaixa> : icone} troca={previa} ativa={ativa}
+          return <CartaoDoCandidato aviso={<AlertaDaEscolha alimento={a} />} nome={a.nome} icone={substitutoDe ? <ComCaixa marcado={marcado} desabilitado={!!motivo}>{icone}</ComCaixa> : icone} troca={previa} ativa={ativa}
             selos={[origemDoAlimento(a), ...(a.marca ? [a.marca] : []), ...(a.criadoNaMontagem ? ['Criado na montagem'] : []), ...(motivo && motivo !== 'limite' ? [TEXTO_DO_IMPEDIMENTO[motivo]] : [])]} />;
         }
         return (
-          <LinhaDaLista titulo={a.nome} marcado={ativa} valores={<ValoresNaEscolha alimento={a} />}
+          <LinhaDaLista titulo={a.nome} marcado={ativa} valores={<><ValoresNaEscolha alimento={a} /><AlertaDaEscolha alimento={a} /></>}
             selos={[{ texto: origemDoAlimento(a), tipo: 'neutro' }, ...(a.marca ? [{ texto: a.marca, tipo: 'neutro' as const }] : []), ...(a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : [])]}
             inicio={varios ? <ComCaixa marcado={marcado}>{icone}</ComCaixa> : icone} />
         );
@@ -282,6 +285,7 @@ export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, itemAtual, al
 }) {
   const { cores } = useTema();
   const { pode } = useSessao();
+  const alertas = useAlertasDaEscolha();
   const termo = useAtrasado(busca.trim(), 300);
   const chave = pode('BIBLIOTECA_LER') && termo.length >= BUSCA_MINIMA_DA_TACO ? `taco:busca:${termo}` : null;
   const carga = useCarregar(chave, () => buscarNaTaco(termo));
@@ -319,13 +323,13 @@ export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, itemAtual, al
           return (
             <Pressable key={c.id} accessibilityRole={selecao ? 'checkbox' : 'button'} accessibilityState={selecao ? { checked: marcado, disabled: !!motivo } : undefined}
               aria-checked={selecao ? marcado : undefined}
-              accessibilityLabel={[c.nome, SELO_DA_TACO, previa && (previa.bloqueio ?? textoDaTroca(previa)), ...(previa?.avisos ?? []), motivo ? TEXTO_DO_IMPEDIMENTO[motivo].toLowerCase() : ''].filter(Boolean).join(', ')}
+              accessibilityLabel={[c.nome, SELO_DA_TACO, ...alertas(a), previa && (previa.bloqueio ?? textoDaTroca(previa)), ...(previa?.avisos ?? []), motivo ? TEXTO_DO_IMPEDIMENTO[motivo].toLowerCase() : ''].filter(Boolean).join(', ')}
               disabled={selecao ? !!motivo : !!previa?.bloqueio} onPress={() => escolher(c)}>
               {previa ? (
-                <CartaoDoCandidato nome={c.nome} icone={selecao ? <ComCaixa marcado={marcado} desabilitado={!!motivo}>{icone}</ComCaixa> : icone} troca={previa} ativa={false}
+                <CartaoDoCandidato aviso={<AlertaDaEscolha alimento={a} />} nome={c.nome} icone={selecao ? <ComCaixa marcado={marcado} desabilitado={!!motivo}>{icone}</ComCaixa> : icone} troca={previa} ativa={false}
                   selos={[SELO_DA_TACO, ...(motivo && motivo !== 'limite' ? [TEXTO_DO_IMPEDIMENTO[motivo]] : [])]} />
               ) : (
-                <LinhaDaLista titulo={c.nome} valores={<ValoresDoAlimento alimento={c} tracos={c.tracos} sodio={sodioNaTela(c)} />}
+                <LinhaDaLista titulo={c.nome} valores={<><ValoresDoAlimento alimento={c} tracos={c.tracos} sodio={sodioNaTela(c)} /><AlertaDaEscolha alimento={a} /></>}
                   selos={[{ texto: SELO_DA_TACO, tipo: 'neutro' }]} inicio={selecao ? <ComCaixa marcado={marcado}>{icone}</ComCaixa> : icone} />
               )}
             </Pressable>
@@ -336,6 +340,17 @@ export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, itemAtual, al
       <Texto variante="pequeno">{[CITACAO_DA_TACO, NOTA_DO_CARBOIDRATO_DA_TACO, itens.some(temTracoNaLinhaComSodio) ? `${LEGENDA_DO_TRACO}.` : null].filter(Boolean).join(' · ')}</Texto>
     </View>
   );
+}
+
+/** Na escolha só o que alerta: "Não conferido" em cada linha da biblioteca só faria ruído. */
+function AlertaDaEscolha({ alimento }: { alimento: Alimento }) {
+  return <AlertaDeAlergeno itens={[{ alimentoId: alimento.id, nome: alimento.nome }]} soAlertas />;
+}
+
+/** O mesmo alerta em texto, para o rótulo da linha (que substitui o conteúdo no leitor de tela). */
+function useAlertasDaEscolha() {
+  const dados = useAlergenosDaDieta();
+  return (a: Alimento) => avisosDeAlergeno([{ alimentoId: a.id, nome: a.nome }], dados).filter((x) => x.tom !== 'neutro').map((x) => x.texto);
 }
 
 /** "Por 100 g · 128 kcal" e P, C, G e Fibra com as marcas, numa linha; sem kcal, a porção (ou "—"), como na Biblioteca. */

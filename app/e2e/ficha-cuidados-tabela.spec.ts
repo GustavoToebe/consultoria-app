@@ -33,7 +33,7 @@ for (const largura of [390, 1280]) {
   test(`${largura}px: a confirmar primeiro e tingido, ativos pelo nível, resolvidos recolhidos, orientação e anotação`, async ({ page }) => {
     const { errosDaPagina } = await abrirCuidados(page, { largura, cuidados: TODOS });
     await expect(page.getByText('3 ativos · 4 no total', { exact: true })).toBeVisible();
-    await expect(page.getByText('O app ainda não confere o plano com estes cuidados.', { exact: true })).toBeVisible();
+    await expect(page.getByText('O app não confere treino nem mobilidade com estes cuidados. Na dieta, confira sempre o rótulo.', { exact: true })).toBeVisible();
     const [dor, alergia, tendinite] = [itemDe(page, largura, 'Falta confirmar'), itemDe(page, largura, 'Amendoim'), itemDe(page, largura, 'Tendinite')];
     const ys = [(await caixaDe(dor)).y, (await caixaDe(alergia)).y, (await caixaDe(tendinite)).y];
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
@@ -78,7 +78,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Nenhum cuidado cadastrado', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Cadastrar/ })).toHaveCount(1);
     await expect(page.getByText(/no total/)).toHaveCount(0);
-    await expect(page.getByText(/ainda não confere o plano/)).toHaveCount(0);
+    await expect(page.getByText(/não confere treino nem mobilidade/)).toHaveCount(0);
     if (process.env.CAPTURAS) {
       await page.getByRole('heading', { name: 'Cuidados de saúde' }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await page.screenshot({ path: `${process.env.CAPTURAS}/vazio-${largura}.png` });

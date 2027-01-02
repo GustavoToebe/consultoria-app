@@ -13,6 +13,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { type ArrasteDaLista, ItemArrastavel, LARGURA_DA_ALCA } from '../../ui/ArrasteDaLista';
 import { useAviso } from '../../ui/Aviso';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
@@ -251,6 +252,8 @@ export function LinhaDoAlimento(p: Props) {
         </Pressable>
         <IconeBotao Icone={Ellipsis} rotulo={`Mais ações de ${nome}`} aoTocar={() => setMenu(true)} />
       </ItemArrastavel>
+      {/* Fora do botão da linha (o rótulo dele calaria o texto no leitor de tela). */}
+      <View style={estilos.alergeno}><AlertaDeAlergeno itens={[item]} /></View>
       {aberta ? (
         <View nativeID={idDoEditor} role="region" aria-label={`Editando ${item.nome || 'item sem nome'}`}>
           <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade} semValor={semValor} focarSaida={p.focarSaida} focarQuantidade={p.focarQuantidade}
@@ -556,6 +559,8 @@ const estilos = StyleSheet.create({
   // Alça, botão da linha e ⋯ lado a lado, com o vão das colunas (o cabeçalho e o total repetem a conta).
   linha: { flexDirection: 'row', alignItems: 'center', gap: VAO_DA_TABELA },
   alca: { width: LARGURA_DA_ALCA, alignSelf: 'stretch', justifyContent: 'center' },
+  // Começa embaixo do nome, depois da alça.
+  alergeno: { paddingLeft: LARGURA_DA_ALCA + VAO_DA_TABELA },
   botao: { flex: 1, minWidth: 0, minHeight: ALVO_TOQUE, justifyContent: 'center', paddingVertical: espaco(0.5), borderRadius: RAIO_CONTROLE },
   linhaDaTabela: { flexDirection: 'row', alignItems: 'center', gap: VAO_DA_TABELA },
   colunaDoNome: { flex: 1, minWidth: 0 },

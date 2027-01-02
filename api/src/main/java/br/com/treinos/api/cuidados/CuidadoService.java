@@ -17,6 +17,7 @@ import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoExportado;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoRequest;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoResponse;
 import br.com.treinos.api.cuidados.CuidadoDtos.EventoExportado;
+import br.com.treinos.api.cuidados.CuidadoDtos.MantidoExportado;
 import br.com.treinos.api.cuidados.CuidadoDtos.ResolverRequest;
 import br.com.treinos.api.cuidados.CuidadoSaude.Lado;
 import br.com.treinos.api.cuidados.CuidadoSaude.Regiao;
@@ -51,17 +52,20 @@ public class CuidadoService {
 
     private final CuidadoSaudeRepository cuidados;
     private final CuidadoEventoRepository eventos;
+    private final CuidadoDispensaRepository dispensas;
     private final AlunoRepository alunos;
     private final AlimentoRepository alimentos;
     private final CatalogoAlimentoRepository catalogo;
     private final UsuarioRepository usuarios;
     private final Auditoria auditoria;
 
-    public CuidadoService(CuidadoSaudeRepository cuidados, CuidadoEventoRepository eventos, AlunoRepository alunos,
+    public CuidadoService(CuidadoSaudeRepository cuidados, CuidadoEventoRepository eventos, CuidadoDispensaRepository dispensas,
+                          AlunoRepository alunos,
                           AlimentoRepository alimentos, CatalogoAlimentoRepository catalogo, UsuarioRepository usuarios,
                           Auditoria auditoria) {
         this.cuidados = cuidados;
         this.eventos = eventos;
+        this.dispensas = dispensas;
         this.alunos = alunos;
         this.alimentos = alimentos;
         this.catalogo = catalogo;
@@ -148,12 +152,17 @@ public class CuidadoService {
                 .findByCuidadoIdInOrderByCriadoEmAsc(doAluno.stream().map(CuidadoSaude::getId).toList()).stream()
                 .collect(Collectors.groupingBy(CuidadoEvento::getCuidadoId,
                         Collectors.mapping(e -> new EventoExportado(e.getTipo(), e.getCriadoEm()), Collectors.toList())));
+        Map<UUID, List<MantidoExportado>> mantidos = dispensas
+                .findByCuidadoIdInOrderByCriadoEmAsc(doAluno.stream().map(CuidadoSaude::getId).toList()).stream()
+                .collect(Collectors.groupingBy(CuidadoDispensa::getCuidadoId, Collectors.mapping(
+                        x -> new MantidoExportado(x.getPlanoId(), x.getAlimentoId(), x.getCriadoEm()), Collectors.toList())));
         return doAluno.stream().map(c -> {
             DadosDoCuidado d = c.getDados();
             return new CuidadoExportado(c.getId(), d.tipo(), d.codigo(), d.grupoDoAlimento(), d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(),
                     d.lado(), d.gravidadeInformada(), d.intensidade(), d.inicio(), d.fim(), d.situacao(), d.emRecuperacao(), d.nivel(),
                     d.orientacao(), c.getOrigem(), c.getInformadoEm(), c.getConfirmadoEm(),
-                    porCuidado.getOrDefault(c.getId(), List.of()));
+                    porCuidado.getOrDefault(c.getId(), List.of()),
+                    mantidos.getOrDefault(c.getId(), List.of()));
         }).toList();
     }
 

@@ -26,8 +26,8 @@ export function useItensDaAtualizacao(atualizacao: Pick<Atualizacao, 'modelo' | 
     (async (): Promise<Dieta> => {
       if (online) {
         try {
-          const { dieta: nova } = await dietaAluno();
-          if (nova) await repositorio.salvarDieta(nova).catch(() => undefined);
+          const { dieta: nova, ...daPasta } = await dietaAluno();
+          if (nova) await repositorio.salvarDieta({ ...nova, ...daPasta }).catch(() => undefined);
           return nova;
         } catch (e) {
           if (!(e instanceof ErroApi && e.semConexao)) return repositorio.lerDieta().catch(() => null);

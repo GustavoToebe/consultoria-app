@@ -43,6 +43,7 @@ import { vezNoGrupo } from '../../dominio/vezNoGrupo';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_EDITOR, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
+import { ComAlergenosDoAluno } from '../dieta/ComAlergenosDoAluno';
 import { Abas } from '../../ui/Abas';
 import { AjudaDoCabecalho } from '../../ui/AjudaDoCabecalho';
 import { ProvedorDoFundoDaArea } from '../../ui/fundoDaArea';
@@ -500,7 +501,11 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
         {fatores.erro ? <MensagemErro texto={textoDoErro(fatores.erro)} erro={fatores.erro} tentarDeNovo={fatores.recarregar} /> : null}
         {!fatores.erro && !prontos ? <Esqueleto /> : null}
         {versao ? <SeletorDoDia {...dia} /> : null}
-        {versao ? <DietaDoAluno data={dia.data} versao={versao} salva={false} previa largo aguaNoCartao={!!meta} lado={agua} aoAbrirLista={() => setNaLista(true)} /> : null}
+        {versao ? (
+          <ComAlergenosDoAluno alunoId={estado.plano.alunoId ?? null}>
+            <DietaDoAluno data={dia.data} versao={versao} salva={false} previa largo aguaNoCartao={!!meta} lado={agua} aoAbrirLista={() => setNaLista(true)} />
+          </ComAlergenosDoAluno>
+        ) : null}
       </Entrada>
     </FolhaDaPrevia>
   );

@@ -7,6 +7,7 @@ import br.com.treinos.api.biblioteca.AlimentoRepository;
 import br.com.treinos.api.biblioteca.BibliotecaService;
 import br.com.treinos.api.biblioteca.GrupoDoAlimento;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.FatoresDoAlimento;
+import br.com.treinos.api.cuidados.AlertasDaDietaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.PlanoServiceBase;
@@ -19,6 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,14 +38,16 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
     private final ValidadorDieta validador;
     private final AlimentoRepository alimentos;
     private final BibliotecaService biblioteca;
+    private final AlertasDaDietaService alertas;
 
-    public PlanoDietaService(PlanoDietaRepository planos, PlanoDietaVersaoRepository versoes, AlunoRepository alunos, PastaRepository pastas, JsonMapper json, ReceitaService receitas, ValidadorDieta validador, AlimentoRepository alimentos, BibliotecaService biblioteca) {
+    public PlanoDietaService(PlanoDietaRepository planos, PlanoDietaVersaoRepository versoes, AlunoRepository alunos, PastaRepository pastas, JsonMapper json, ReceitaService receitas, ValidadorDieta validador, AlimentoRepository alimentos, BibliotecaService biblioteca, AlertasDaDietaService alertas) {
         super(planos, versoes, alunos, pastas, json, ConteudoDieta.class, "Plano de dieta");
         this.dietas = planos;
         this.receitas = receitas;
         this.validador = validador;
         this.alimentos = alimentos;
         this.biblioteca = biblioteca;
+        this.alertas = alertas;
     }
 
     /** Sugestões do campo Objetivo do editor: o que a consultoria já usou, dentro do escopo de quem pede. */
@@ -160,5 +164,25 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
     @Override
     protected ResultadoValidacao validar(ConteudoDieta conteudo, LocalDate inicio, LocalDate fim) {
         return validador.validar(conteudo, inicio, fim);
+    }
+
+    /** Sem o alérgeno nem o nome do alimento: dado de saúde não vai em mensagem de erro. O editor mostra o motivo na linha. */
+    private static final String AVISO_DE_ALERTA = "Há um alimento com alerta de cuidado de saúde. Publicar mantém o alimento e fica registrado.";
+
+    @Override
+    protected ResultadoValidacao validarDoAluno(PlanoDieta plano, ConteudoDieta conteudo) {
+        ResultadoValidacao base = super.validarDoAluno(plano, conteudo);
+        if (plano.getAlunoId() == null) {
+            return base;
+        }
+        List<ResultadoValidacao.Problema> avisos = new ArrayList<>(base.avisos());
+        alertas.pendentes(plano.getAlunoId(), plano.getId(), conteudo).stream().map(AlertasDaDietaService.Pendencia::caminho).distinct()
+                .forEach(caminho -> avisos.add(new ResultadoValidacao.Problema(caminho, AVISO_DE_ALERTA)));
+        return new ResultadoValidacao(base.erros(), List.copyOf(avisos));
+    }
+
+    @Override
+    protected void aoPublicar(PlanoDieta plano, ConteudoDieta conteudo, UUID usuarioId) {
+        alertas.registrarMantidos(plano.getAlunoId(), plano.getId(), conteudo, usuarioId);
     }
 }

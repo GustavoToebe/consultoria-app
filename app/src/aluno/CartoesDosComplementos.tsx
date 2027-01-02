@@ -4,12 +4,14 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ItemErgogenico, Suplemento } from '../api/tipos';
 import { agruparPorHorario, espacarUnidades, partesDaDose } from '../dominio/complementosDoAluno';
+import { SUPLEMENTO_ESCRITO } from '../dominio/alergenos';
 import { cabeNaCaixinha, doseNaTela, leituraDoComplemento } from '../dominio/doseDoSuplemento';
 import { duasColunasCom } from '../dominio/grade';
 import { linkParaAbrir } from '../dominio/links';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
 import { CupomDoProduto, VerProduto } from '../ui/AcoesDoProduto';
+import { AlertaDeAlergeno } from '../ui/AlertaDeAlergeno';
 import { Cartao } from '../ui/Cartao';
 import { Grade } from '../ui/Grade';
 import { Texto } from '../ui/Texto';
@@ -47,7 +49,7 @@ export function CartoesDosComplementos({ ergogenicos, suplementacao, esticar = f
   }
   if (suplementacao.length) {
     cartoes.push(
-      <CartaoDoComplemento key="suplementacao" titulo="Suplementação" itens={suplementacao} style={estilo}
+      <CartaoDoComplemento key="suplementacao" titulo="Suplementação" itens={suplementacao} style={estilo} aviso={<AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} />}
         detalhe={(s) => (s.observacao?.trim() ? <RecadoDoTreinador texto={espacarUnidades(s.observacao.trim())} /> : null)}
         acoes={(s) => (
           <>
@@ -67,12 +69,14 @@ export function CartoesDosComplementos({ ergogenicos, suplementacao, esticar = f
   );
 }
 
-function CartaoDoComplemento<T extends { uid: string; nome: string; dose: string; horario: string }>({ titulo, itens, detalhe, acoes, style }: {
+function CartaoDoComplemento<T extends { uid: string; nome: string; dose: string; horario: string }>({ titulo, itens, detalhe, acoes, style, aviso }: {
+  aviso?: ReactNode;
   titulo: string; itens: T[]; detalhe: (item: T) => ReactNode; acoes?: (item: T) => ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const { cores } = useTema();
   return (
     <Cartao titulo={titulo} marcador={<Pill size={20} color={cores.textoSuave} aria-hidden />} style={style}>
+      {aviso}
       <View style={estilos.grupos}>
         {agruparPorHorario(itens).map((g) => (
           <View key={g.horario ?? ''} style={estilos.grupo}>

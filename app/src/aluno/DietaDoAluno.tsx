@@ -3,7 +3,7 @@ import { Check, Droplet, FileDown, ShoppingCart } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import type { ConteudoDieta, Refeicao, VariacaoDaDieta, VersaoDetalhe } from '../api/tipos';
+import type { AlergenosDaDieta, ConteudoDieta, Refeicao, VariacaoDaDieta, VersaoDetalhe } from '../api/tipos';
 import { arranjoPrincipalComApoio, larguraDoApoioDaFaixa } from '../dominio/arranjoPrincipalComApoio';
 import { corDaRefeicao } from '../dominio/corDaSerie';
 import { algumItemComFibra, algumValorParcial, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
@@ -19,6 +19,7 @@ import { refeicoesDoDia, textoDosDiasCurtos, variacaoDoDia, variacaoMostrada } f
 import type { DadosPdfDieta } from '../pdf/pdfDieta';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
+import { AlergenosNoAlto, AlertaDeAlergeno, ProvedorDeAlergenos } from '../ui/AlertaDeAlergeno';
 import { AlvoDeRolagem } from '../ui/AlvoDeRolagem';
 import { Botao } from '../ui/Botao';
 import { BotaoMarcar } from '../ui/BotaoMarcar';
@@ -116,7 +117,9 @@ function AvisaAberto({ chave, definir }: { chave: keyof Abertos; definir: Dispat
  */
 export function DietaDoAluno(props: PropsDaDieta) {
   const emPrevia = useEmPrevia() || !!props.previa;
-  return emPrevia ? <CorpoDaDieta {...props} previa fonte="previa" /> : <DietaComMarcacao {...props} />;
+  const corpo = emPrevia ? <CorpoDaDieta {...props} previa fonte="previa" /> : <DietaComMarcacao {...props} />;
+  // Os alertas vêm junto da dieta do aluno; na prévia do treinador (sem a prop), do provedor de quem a abriu.
+  return props.alergenos === undefined ? corpo : <ProvedorDeAlergenos dados={props.alergenos}>{corpo}</ProvedorDeAlergenos>;
 }
 
 /** A aba Dieta do aluno: a marcação vem do `AlunoProvider`; numa pasta escolhida para consulta, sem marcação (como a mobilidade). */
@@ -130,6 +133,7 @@ function DietaComMarcacao(props: PropsDaDieta) {
 interface PropsDaDieta {
   versao: VersaoDetalhe<ConteudoDieta>;
   salva: DietaSalva;
+  alergenos?: AlergenosDaDieta | null;
   aguaNoCartao?: boolean;
   previa?: boolean;
   /** O dia escolhido (AAAA-MM-DD); sem ele, hoje. */
@@ -271,6 +275,7 @@ function CorpoDaDieta({
   const pilhaDoCelular = (
     <>
       {selo}
+      <AlergenosNoAlto />
       {plano}
       {orientacoes(true)}
       {observacoes(true)}
@@ -305,6 +310,7 @@ function CorpoDaDieta({
     const principal = (
       <>
         {selo}
+        <AlergenosNoAlto />
         {variacao}
         {emLinhas(refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro comFibra={comFibra} visiveis={visiveis} marcacao={marcacao} />))}
         {textos || suplementosEMedicacao ? <View style={estilos.refeicoes}>{textos}{suplementosEMedicacao}</View> : null}
@@ -402,6 +408,8 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis, ma
             aoAbrir={(v) => setEscolhida(Number(v))}
           />
         ) : null}
+        {/* O prato (a opção): com um item só, o aviso dele já diz tudo. */}
+        {opcao && opcao.itens.length > 1 ? <AlertaDeAlergeno itens={opcao.itens} /> : null}
         {opcao?.itens.map((i) => (
           <ItemDaRefeicao key={i.uid} item={i} cor={cor} visiveis={visiveis} valores={valores([i])} />
         ))}
