@@ -370,6 +370,8 @@ Entrando antes da publicação da PR #554, os alunos aceitam uma vez só. A part
 
 ## Publicação da A1 (junto com a etapa 3 do ciclo, 31/12)
 
+**Feita em 02/01/2027, 01:16** (#671, merge 81a013225, execução 53246366042): ensaio numa cópia, backup conferido, contagem de lesões igual depois. Ciclo desligado.
+
 Uma parada só, na hora de menos uso. Antes: ensaio numa cópia do banco, backup conferido e a contagem abaixo. Se o ciclo ou os
 cuidados falharem no ensaio ou na CI, não publicar nenhum dos dois.
 

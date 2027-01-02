@@ -3,6 +3,9 @@ package br.com.treinos.api.posts;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.MinioDeTeste;
+import br.com.treinos.api.auth.LimiteTentativas;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.consultoria.LogoRepositorio;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.fotos.ArmazenamentoDeFotos;
 import br.com.treinos.api.integracao.CentralClient;
@@ -19,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.util.FileSystemUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -27,8 +31,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -38,6 +47,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -61,7 +72,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "treinos.integracao.central-url=http://central.invalida",
         "treinos.integracao.saida-agendada=false",
         // O job de verdade não pode correr por fora dos testes, que o montam à mão.
-        "treinos.materiais.atraso-inicial-ms=86400000"
+        "treinos.materiais.atraso-inicial-ms=86400000",
+        "treinos.videos.pasta=target/videos-de-teste"
 })
 class MateriaisIntegrationTest extends AbstractIntegrationTest {
 
@@ -76,6 +88,9 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ObjectProvider<ArmazenamentoDeFotos> armazenamento;
     @Autowired private PlatformTransactionManager transacoes;
     @Autowired private EmAlta emAlta;
+    @Autowired private ConsultoriaRepository consultorias;
+    @Autowired private LogoRepositorio logos;
+    @Autowired private LimiteTentativas limite;
 
     private final Map<String, CentralClient.Resposta> central = new java.util.HashMap<>();
     /** O que acontece enquanto a Central de mentira atende um caminho. */
@@ -86,6 +101,7 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
     void preparar() {
         api = new ApiDeTeste(mvc, json);
         jdbc.update("delete from material");
+        apagarPasta(VIDEOS);
     }
 
     /** Retrato vazio: tira do banco e do bucket, que são das classes todas. */
@@ -168,12 +184,7 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
         api.post("/posts/materiais/" + id(divergente) + "/arquivos/" + arquivoId(divergente, "FEED") + "/link", admin, null, 404);
 
         // Sem a permissão dos posts, 403.
-        String perfil = api.post("/perfis", admin, Map.of("nome", "Sem posts",
-                "permissoes", CatalogoPermissoes.comDependencias(Set.of("VITRINE_LER"))), 200).get("id").asString();
-        JsonNode convite = api.post("/usuarios/convites", admin,
-                Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
-        JsonNode sem = api.post("/publico/convites-equipe/aceitar", null,
-                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        JsonNode sem = semPosts(admin);
         api.get("/posts/materiais", sem, 403);
         api.post("/posts/materiais/" + id(ultimoDia) + "/arquivos/" + arquivoId(ultimoDia, "FEED") + "/link", sem, null, 403);
     }
@@ -257,6 +268,223 @@ class MateriaisIntegrationTest extends AbstractIntegrationTest {
         retratoCru("{\"materiais\":[],\"emAlta\":[]}");
         job().buscar();
         assertThat(api.get("/posts/em-alta", admin, 200).get("itens")).isEmpty();
+    }
+
+    // ---- Vídeo e papel animado com a marca: a base é um material com o arquivo BASE (parte 6c) ----
+
+    private static final Path VIDEOS = Path.of("target/videos-de-teste");
+    /** O pior caso aceito: 10 cenas e 60 s, com um título no limite de letras. */
+    private static final Map<String, Object> ROTEIRO = Map.of("cenas", IntStream.range(0, 10).mapToObj(i -> Map.of(
+            "inicio", i * 5.7, "fim", (i + 1) * 5.7, "titulo", i == 0 ? "Marque cada série, sem papel: 100% 'fácil'; [ok], sem medo"
+                    : "Cena " + (i + 1))).toList(), "encerramento", 3);
+
+    @Test
+    void pedeOVideoUmaVezGuardaPorMarcaEMostraOAndamento() throws Exception {
+        Map<String, Object> video = comRoteiro(item("Treino no app", "VIDEO", null, null, arquivo("BASE", "video/mp4", MP4)));
+        assertThat(rodar(video)).isOne();
+        UUID material = id(video);
+        JsonNode admin = api.novoTreinador();
+        UUID consultoria = consultoriaDe(admin);
+        jdbc.update("update consultoria set rede_instagram = 'https://instagram.com/studio.ficticio', logo = ?, "
+                + "logo_tipo = 'image/png', cor_primaria = '#22C55E' where id = ?", logoFicticia(), consultoria);
+
+        // Só a base: não é material para baixar, e o arquivo dela não sai por link.
+        assertThat(api.get("/posts/materiais", admin, 200)).isEmpty();
+        api.post("/posts/materiais/" + material + "/arquivos/" + arquivoId(video, "BASE") + "/link", admin, null, 404);
+
+        JsonNode lista = api.get("/posts/videos", admin, 200);
+        assertThat(lista).hasSize(1);
+        assertThat(lista.get(0).get("versoes")).hasSize(5).allMatch(v -> v.get("situacao").asString().equals("NOVO"));
+        api.post("/posts/videos/" + material + "/pedido", admin, Map.of(), 422);
+        baixar(admin, material, "?modelo=IMPACTO", 404);
+
+        Map<String, Object> impacto = Map.of("modelo", "IMPACTO");
+        assertThat(api.post("/posts/videos/" + material + "/pedido", admin, impacto, 200).get("situacao").asString()).isEqualTo("PREPARANDO");
+        Path pedido = unico("fila");
+        assertThat(pedido.getFileName().toString()).startsWith(consultoria + "." + material + ".IMPACTO.");
+        // Fundo, um título por cena e a cena final.
+        assertThat(nomes(pedido)).containsExactlyInAnyOrderElementsOf(Stream.concat(Stream.of("base.mp4", "filtro.txt"),
+                IntStream.range(0, 12).mapToObj(i -> i + ".png")).toList());
+        assertThat(Files.readAllBytes(pedido.resolve("base.mp4"))).isEqualTo(MP4);
+        // Nada do que alguém escreveu chega ao filtro.
+        assertThat(Files.readString(pedido.resolve("filtro.txt"))).doesNotContain("treino", "Marque", "studio", "%");
+        guardarExemplo(pedido, "video-de-exemplo");
+
+        // Pedir de novo não duplica; a lista continua dizendo que está preparando.
+        api.post("/posts/videos/" + material + "/pedido", admin, impacto, 200);
+        assertThat(listar("fila")).hasSize(1);
+        assertThat(situacao(admin, "IMPACTO")).isEqualTo("PREPARANDO");
+
+        // O contêiner termina.
+        Files.createDirectories(VIDEOS.resolve("prontos"));
+        Files.write(VIDEOS.resolve("prontos").resolve(pedido.getFileName() + ".mp4"), MP4);
+        FileSystemUtils.deleteRecursively(pedido);
+        assertThat(situacao(admin, "IMPACTO")).isEqualTo("PRONTO");
+        assertThat(api.post("/posts/videos/" + material + "/pedido", admin, impacto, 200).get("situacao").asString()).isEqualTo("PRONTO");
+        var baixado = baixar(admin, material, "?modelo=IMPACTO", 200);
+        assertThat(baixado.getContentType()).isEqualTo("video/mp4");
+        assertThat(baixado.getContentAsByteArray()).isEqualTo(MP4);
+
+        // Outra consultoria vê o mesmo material, mas não o vídeo desta.
+        JsonNode outra = api.novoTreinador();
+        assertThat(situacao(outra, "IMPACTO")).isEqualTo("NOVO");
+        baixar(outra, material, "?modelo=IMPACTO", 404);
+
+        // Mudou a marca: gera de novo, e o antigo sai.
+        jdbc.update("update consultoria set cor_primaria = '#C0392B' where id = ?", consultoria);
+        assertThat(situacao(admin, "IMPACTO")).isEqualTo("NOVO");
+        baixar(admin, material, "?modelo=IMPACTO", 404);
+        api.post("/posts/videos/" + material + "/pedido", admin, impacto, 200);
+        assertThat(listar("prontos")).isEmpty();
+    }
+
+    @Test
+    void falhaOuPedidoParadoDeixaTentarDeNovoEAFilaTemTeto() throws Exception {
+        Map<String, Object> video = comRoteiro(item("Treino no app", "VIDEO", null, null, arquivo("BASE", "video/mp4", MP4)));
+        rodar(video);
+        String pedir = "/posts/videos/" + id(video) + "/pedido";
+        JsonNode admin = api.novoTreinador();
+        Map<String, Object> impacto = Map.of("modelo", "IMPACTO");
+
+        api.post(pedir, admin, impacto, 200);
+        Path pedido = unico("fila");
+        // Parado na fila: o contêiner não está atendendo.
+        Files.setLastModifiedTime(pedido, FileTime.from(Instant.now().minus(Duration.ofHours(2))));
+        assertThat(situacao(admin, "IMPACTO")).isEqualTo("FALHOU");
+        api.post(pedir, admin, impacto, 200);
+        assertThat(situacao(admin, "IMPACTO")).isEqualTo("PREPARANDO");
+
+        // O contêiner falhou.
+        FileSystemUtils.deleteRecursively(pedido);
+        Files.createDirectories(VIDEOS.resolve("falhas"));
+        Files.createFile(VIDEOS.resolve("falhas").resolve(pedido.getFileName()));
+        assertThat(situacao(admin, "IMPACTO")).isEqualTo("FALHOU");
+        api.post(pedir, admin, impacto, 200);
+        assertThat(situacao(admin, "IMPACTO")).isEqualTo("PREPARANDO");
+        assertThat(listar("falhas")).isEmpty();
+
+        api.post(pedir, admin, Map.of("modelo", "NEON"), 200);
+        api.post(pedir, admin, Map.of("modelo", "MODERNO"), 200);
+        assertThat(api.post(pedir, admin, Map.of("modelo", "ELEGANTE"), 429).get("codigo").asString()).isEqualTo("VIDEO_FILA_CHEIA");
+        // O que já está a caminho não conta de novo, e a fila cheia de um não trava o outro.
+        api.post(pedir, admin, impacto, 200);
+        api.post(pedir, api.novoTreinador(), impacto, 200);
+
+        JsonNode sem = semPosts(admin);
+        api.get("/posts/videos", sem, 403);
+        api.post(pedir, sem, impacto, 403);
+        baixar(sem, id(video), "?modelo=IMPACTO", 403);
+    }
+
+    @Test
+    void papelAnimadoNaoTemEstiloEBaseForaDoContratoEDescartada() throws Exception {
+        Map<String, Object> papel = item("Ondas", "PAPEL_DE_PAREDE", null, null, arquivo("BASE", "video/mp4", MP4));
+        Map<String, Object> semRoteiro = item("Sem roteiro", "VIDEO", null, null, arquivo("BASE", "video/mp4", MP4));
+        Map<String, Object> roteiroRuim = item("Roteiro ruim", "VIDEO", null, null, arquivo("BASE", "video/mp4", MP4));
+        roteiroRuim.put("roteiro", Map.of("cenas", List.of(Map.of("inicio", 3, "fim", 1, "titulo", "x"))));
+        Map<String, Object> baseNaArte = item("Base na arte", "ARTE", null, null, arquivo("BASE", "video/mp4", MP4));
+        assertThat(rodar(papel, semRoteiro, roteiroRuim, baseNaArte)).isOne();
+
+        JsonNode admin = api.novoTreinador();
+        JsonNode lista = api.get("/posts/videos", admin, 200);
+        assertThat(lista).hasSize(1);
+        assertThat(lista.get(0).get("tipo").asString()).isEqualTo("PAPEL_DE_PAREDE");
+        assertThat(lista.get(0).get("versoes")).hasSize(1);
+        assertThat(lista.get(0).get("versoes").get(0).get("modelo").isNull()).isTrue();
+
+        api.post("/posts/videos/" + id(papel) + "/pedido", admin, Map.of(), 200);
+        Path pedido = unico("fila");
+        assertThat(nomes(pedido)).containsExactlyInAnyOrder("base.mp4", "filtro.txt");
+        guardarExemplo(pedido, "video-de-exemplo-papel");
+
+        // Sem a pasta do contêiner, nada aparece.
+        var desligado = new VideosDaMarcaService(null, new FilaDeVideos("", Clock.systemUTC()), consultorias, logos, limite, json);
+        assertThat(desligado.listar()).isEmpty();
+        assertThatThrownBy(() -> desligado.pedir(id(papel), null)).isInstanceOf(NaoEncontradoException.class);
+        assertThatThrownBy(() -> desligado.arquivo(id(papel), null)).isInstanceOf(NaoEncontradoException.class);
+    }
+
+    private JsonNode semPosts(JsonNode admin) throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Sem posts",
+                "permissoes", CatalogoPermissoes.comDependencias(Set.of("VITRINE_LER"))), 200).get("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin,
+                Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    private static byte[] logoFicticia() throws Exception {
+        var imagem = new java.awt.image.BufferedImage(400, 200, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g = imagem.createGraphics();
+        g.setColor(java.awt.Color.WHITE);
+        g.fillOval(100, 0, 200, 200);
+        g.dispose();
+        var saida = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(imagem, "png", saida);
+        return saida.toByteArray();
+    }
+
+    private static Map<String, Object> comRoteiro(Map<String, Object> item) {
+        item.put("roteiro", ROTEIRO);
+        return item;
+    }
+
+    private UUID consultoriaDe(JsonNode login) {
+        return jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
+    }
+
+    private String situacao(JsonNode login, String modelo) throws Exception {
+        for (JsonNode v : api.get("/posts/videos", login, 200).get(0).get("versoes")) {
+            if (v.get("modelo").asString().equals(modelo)) {
+                return v.get("situacao").asString();
+            }
+        }
+        return null;
+    }
+
+    private org.springframework.mock.web.MockHttpServletResponse baixar(JsonNode login, UUID material, String consulta, int esperado)
+            throws Exception {
+        return mvc.perform(get("/posts/videos/" + material + "/arquivo" + consulta)
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().is(esperado)).andReturn().getResponse();
+    }
+
+    private static List<Path> listar(String pasta) throws Exception {
+        Path p = VIDEOS.resolve(pasta);
+        if (!Files.exists(p)) {
+            return List.of();
+        }
+        try (var itens = Files.list(p)) {
+            return itens.toList();
+        }
+    }
+
+    private static Path unico(String pasta) throws Exception {
+        List<Path> itens = listar(pasta);
+        assertThat(itens).hasSize(1);
+        return itens.getFirst();
+    }
+
+    private static List<String> nomes(Path pasta) throws Exception {
+        try (var itens = Files.list(pasta)) {
+            return itens.map(p -> p.getFileName().toString()).toList();
+        }
+    }
+
+    /** A pasta de trabalho de verdade, para conferir à mão com o ffmpeg do contêiner ({@code video/}). */
+    private static void guardarExemplo(Path pedido, String nome) throws Exception {
+        Path destino = Path.of("target", nome);
+        apagarPasta(destino);
+        FileSystemUtils.copyRecursively(pedido, destino);
+    }
+
+    private static void apagarPasta(Path pasta) {
+        try {
+            FileSystemUtils.deleteRecursively(pasta);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private void retratoCru(String corpo) {

@@ -44,6 +44,10 @@ public class PostException extends ApiException {
         return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, "Escolha o estilo e o aparelho.", "PAPEL_INVALIDO");
     }
 
+    static PostException video() {
+        return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, "Escolha o estilo do vídeo.", "VIDEO_SEM_ESTILO");
+    }
+
     static PostException semRevisao() {
         return new PostException(HttpStatus.CONFLICT, "Confira o texto que a IA escreveu antes de baixar.", "POST_SEM_REVISAO");
     }

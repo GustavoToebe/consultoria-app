@@ -101,7 +101,7 @@ final class ArteDoPapelDeParede {
         return new Arte(w, h, fundo, List.copyOf(em));
     }
 
-    private static String escrevivel(String nome, FonteDaArte fonte) {
+    static String escrevivel(String nome, FonteDaArte fonte) {
         StringBuilder saida = new StringBuilder();
         TextoDaArte.limpar(nome).chars().filter(c -> c == ' ' || fonte.escreve(String.valueOf((char) c)))
                 .forEach(c -> saida.append((char) c));

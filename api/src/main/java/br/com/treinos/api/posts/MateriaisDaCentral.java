@@ -56,12 +56,15 @@ public class MateriaisDaCentral {
     static final int MAXIMO_DE_ITENS = 100;
     static final int BYTES_MAXIMOS = 5 * 1024 * 1024;
     private static final Set<String> TIPOS = Set.of("VIDEO", "ARTE", "PAPEL_DE_PAREDE", "LOGO");
-    private static final Set<String> FORMATOS = Set.of("STORIES", "FEED", "COMPUTADOR", "CELULAR", "CLARO", "ESCURO", "CAPA");
+    private static final Set<String> FORMATOS = Set.of("STORIES", "FEED", "COMPUTADOR", "CELULAR", "CLARO", "ESCURO", "CAPA", "BASE");
+
+    private static final Set<String> TIPOS_COM_BASE = Set.of("VIDEO", "PAPEL_DE_PAREDE");
 
     record ArquivoDoItem(UUID id, String formato, String tipoDeConteudo, int tamanho, String sha256) { }
 
+    /** {@code roteiro} só no vídeo com base ({@code BASE}): o JSON já conferido ({@link RoteiroDeVideo}). */
     record Item(UUID id, String titulo, String tipo, String legenda, LocalDate apareceDe, LocalDate apareceAte,
-                Instant publicadoEm, List<ArquivoDoItem> arquivos) { }
+                Instant publicadoEm, List<ArquivoDoItem> arquivos, String roteiro) { }
 
     /** Lê fora da thread da rodada, para o prazo total poder cortar um corpo parado. */
     private static final ExecutorService LEITURA = Executors.newVirtualThreadPerTaskExecutor();
@@ -274,13 +277,21 @@ public class MateriaisDaCentral {
                 String sha256 = a.path("sha256").asString("");
                 if (!FORMATOS.contains(formato) || !formatos.add(formato) || tamanho < 1 || tamanho > BYTES_MAXIMOS
                         || !sha256.matches("[0-9a-f]{64}") || !Set.of("image/jpeg", "image/png", "video/mp4").contains(conteudo)
-                        || (formato.equals("CAPA") && conteudo.equals("video/mp4"))) {
+                        || (formato.equals("CAPA") && conteudo.equals("video/mp4"))
+                        || (formato.equals("BASE") && (!conteudo.equals("video/mp4") || !TIPOS_COM_BASE.contains(tipo)))) {
                     return Optional.empty();
                 }
                 arquivos.add(new ArquivoDoItem(UUID.fromString(a.path("id").asString("")), formato, conteudo, tamanho, sha256));
             }
+            String roteiro = null;
+            if (tipo.equals("VIDEO") && formatos.contains("BASE")) {
+                if (RoteiroDeVideo.ler(no.path("roteiro")).isEmpty()) {
+                    return Optional.empty();
+                }
+                roteiro = no.path("roteiro").toString();
+            }
             return Optional.of(new Item(UUID.fromString(no.path("id").asString("")), titulo, tipo, legenda, data(no, "apareceDe"),
-                    data(no, "apareceAte"), Instant.parse(no.path("publicadoEm").asString("")), arquivos));
+                    data(no, "apareceAte"), Instant.parse(no.path("publicadoEm").asString("")), arquivos, roteiro));
         } catch (IllegalArgumentException | DateTimeParseException e) {
             return Optional.empty();
         }

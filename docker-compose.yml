@@ -56,6 +56,8 @@ services:
       TREINOS_POSTS_TEMAS_CRON: ${TREINOS_POSTS_TEMAS_CRON:-0 10 5-23 * * *}
       # "Em alta" dos posts: chave da YouTube Data API v3. Vazia = sem busca automática.
       TREINOS_YOUTUBE_API_KEY: ${TREINOS_YOUTUBE_API_KEY:-}
+      # Vídeo e papel animado dos posts: vazio = desligado. Para ligar: /videos aqui e COMPOSE_PROFILES=video (serviço `video`).
+      TREINOS_VIDEOS_PASTA: ${TREINOS_VIDEOS_PASTA:-}
       TREINOS_CADASTRO_ABERTO: ${TREINOS_CADASTRO_ABERTO:-false}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8081}
       APP_URL: ${APP_URL:-http://localhost:8088}
@@ -158,6 +160,8 @@ services:
       TREINOS_TESTE_GRATIS_AVISOS_AGENDADOS: ${TREINOS_TESTE_GRATIS_AVISOS_AGENDADOS:-true}
       # Laudo de exame pela IA: desligado até o dono ligar (também exige as variáveis TREINOS_IA_* de envio e a chave).
       TREINOS_EXAMES_LEITURA_IA: ${TREINOS_EXAMES_LEITURA_IA:-false}
+    volumes:
+      - dados-videos:/videos
     depends_on:
       db:
         condition: service_healthy
@@ -167,6 +171,25 @@ services:
       timeout: 3s
       start_period: 60s
       retries: 12
+
+  # Monta os vídeos com a marca, um por vez, com o ffmpeg fora do contêiner da API (só no perfil "video"). Sem rede e sem
+  # segredo: conversa com a API só pelos arquivos do volume (video/trabalhador.sh).
+  video:
+    build:
+      context: ./video
+    profiles: [video]
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 2
+    pids_limit: 128
+    volumes:
+      - dados-videos:/videos
 
   # Bucket S3 local para as fotos da atualização (só no perfil "fotos"; sem ele nada sobe). Imagem do Chainguard porque o
   # minio/minio saiu do Docker Hub. Não publica porta: só a API fala com ele.
@@ -243,3 +266,4 @@ secrets:
 volumes:
   dados-db:
   dados-fotos:
+  dados-videos:
