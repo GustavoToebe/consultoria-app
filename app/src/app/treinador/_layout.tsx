@@ -15,6 +15,7 @@ import { ICONES_DAS_TELAS } from '../../treinador/iconesDasTelas';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
 import { AvisosDoRelogio } from '../../treinador/foco/AvisosDoRelogio';
+import { PublicadorDoPainel } from '../../treinador/painelFlutuante/PublicadorDoPainel';
 import { AvisosDeTarefas } from '../../treinador/tarefas/AvisosDeTarefas';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
 import { BotaoDasMensagens } from '../../treinador/mensagens/BotaoDasMensagens';
@@ -220,6 +221,8 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
       <LembretesDoTreinador />
       <AvisosDeTarefas />
       <AvisosDoRelogio />
+      <PublicadorDoPainel paraRevisar={verAtualizacoes ? contadores?.atualizacoesParaRevisar ?? null : null}
+        naoLidas={pode('WHATSAPP_CONVERSAS_VER') ? naoLidas : null} interessados={verInscricoes ? contadores?.inscricoesNovas ?? null : null} />
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>

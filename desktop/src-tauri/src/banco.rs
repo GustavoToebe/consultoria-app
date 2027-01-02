@@ -2069,7 +2069,7 @@ impl EstadoBanco {
         ambiente: AmbienteDesktop,
         consultoria_id: &str,
         usuario_id: &str,
-    ) -> Result<(), ErroDesktop> {
+    ) -> Result<bool, ErroDesktop> {
         let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id).ok();
         let mut guarda = self.ativo.lock().map_err(|_| {
             ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
@@ -2079,8 +2079,9 @@ impl EstadoBanco {
             .is_some_and(|b| Some(&b.hash_conta) != hash.as_ref())
         {
             *guarda = None;
+            return Ok(true);
         }
-        Ok(())
+        Ok(false)
     }
 
     /// Apaga a conta pelo id, aberta ou não: na abertura do app nenhum banco está aberto, e no "Sair" outra janela
@@ -2223,7 +2224,10 @@ pub fn banco_abrir_conta(
     }
     let _ = ambiente;
     let ambiente_efetivo = config.ambiente;
-    estado.fechar_outra_conta(ambiente_efetivo, &consultoria_id, &usuario_id)?;
+    // Entrou outra conta por cima, sem "Sair": o painel não pode seguir com o resumo da anterior.
+    if estado.fechar_outra_conta(ambiente_efetivo, &consultoria_id, &usuario_id)? {
+        crate::painel::limpar(&app);
+    }
     relogio::fechar_se_outra(
         &app,
         &hash_opaco_conta(ambiente_efetivo, &consultoria_id, &usuario_id)?,
@@ -2269,6 +2273,7 @@ pub async fn banco_apagar_conta(
         &usuario_id,
     )?;
     emitir_sync_estado(&app, &ResumoFilaSync::vazio());
+    crate::painel::limpar(&app);
     relogio
 }
 
@@ -2328,6 +2333,7 @@ pub fn banco_fechar_conta(
     // Com `limpar_arquivos` a pessoa continua na conta (ligou o computador compartilhado): o relógio já passou à memória.
     if !limpar_arquivos {
         relogio::fechar(&app);
+        crate::painel::limpar(&app);
     }
 
     if let Some(banco) = banco_removido

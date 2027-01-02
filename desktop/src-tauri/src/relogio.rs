@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use chrono::{Local, Utc};
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::banco::{
     BancoConta, EstadoBanco, ProvedorChaveBanco, ProvedorChaveSistema, hash_opaco_conta,
@@ -20,6 +20,7 @@ use crate::banco::{
 };
 use crate::config::{AmbienteDesktop, ConfigDesktop};
 use crate::erro::{ErroDesktop, sanitizar_mensagem};
+use crate::painel::{self, LABEL_PAINEL};
 use crate::relogio_motor::{Acao, Agora, Evento, Motor, Tipo};
 use crate::sessao::EstadoSessao;
 use crate::sistema::mostrar_notificacao;
@@ -283,8 +284,10 @@ fn agora() -> Agora {
 }
 
 /// Título e corpo da notificação. Nada disto vai a log.
-fn texto_do_evento(evento: &Evento) -> (String, String) {
+fn texto_do_evento(evento: &Evento, sem_nomes: bool) -> (String, String) {
+    let escondido = |nome: &str| if sem_nomes { "" } else { nome }.to_string();
     let com_nome = |hora: &str, nome: &str| {
+        let nome = escondido(nome);
         if nome.is_empty() {
             hora.to_string()
         } else {
@@ -298,7 +301,7 @@ fn texto_do_evento(evento: &Evento) -> (String, String) {
                 "Abra o Overtraining para parar ou adiar.".to_string(),
             ),
             Tipo::Temporizador => (
-                format!("Temporizador: {nome}"),
+                com_rotulo("Temporizador", &escondido(nome)),
                 "O tempo acabou. Abra o Overtraining para parar o som.".to_string(),
             ),
         },
@@ -311,7 +314,7 @@ fn texto_do_evento(evento: &Evento) -> (String, String) {
                 ),
             ),
             Tipo::Temporizador => (
-                format!("Temporizador não tocou: {nome}"),
+                com_rotulo("Temporizador não tocou", &escondido(nome)),
                 format!(
                     "Ele terminou às {hora}, com o computador suspenso ou o Overtraining fechado."
                 ),
@@ -332,11 +335,19 @@ fn texto_do_evento(evento: &Evento) -> (String, String) {
     }
 }
 
+fn com_rotulo(rotulo: &str, nome: &str) -> String {
+    if nome.is_empty() {
+        rotulo.to_string()
+    } else {
+        format!("{rotulo}: {nome}")
+    }
+}
+
 /// Direto na notificação, sem a deduplicação de 60 s de `sistema_notificar`: cada disparo é um aviso.
 fn anunciar(app: &AppHandle, visao: &Value, eventos: &[Evento]) {
     let _ = app.emit(EVENTO_RELOGIO, visao);
     for evento in eventos {
-        let (titulo, corpo) = texto_do_evento(evento);
+        let (titulo, corpo) = texto_do_evento(evento, painel::nomes_escondidos(app));
         let com_som = !matches!(evento, Evento::NaoTocou { .. });
         let _ = mostrar_notificacao(
             app,
@@ -448,6 +459,13 @@ pub(crate) fn guardar_aviso(app: &AppHandle, titulo: &str, corpo: &str) -> bool 
     visao.is_some()
 }
 
+/// O retrato de agora, para o painel que acabou de abrir; nada com o relógio fechado.
+pub(crate) fn visao_atual(app: &AppHandle) -> Option<Value> {
+    let estado = app.try_state::<EstadoRelogio>()?;
+    let guarda = estado.trancar().ok()?;
+    guarda.as_ref().map(|aberto| aberto.visao(agora()))
+}
+
 #[tauri::command]
 pub fn relogio_abrir(
     app: AppHandle,
@@ -480,9 +498,15 @@ pub fn relogio_abrir(
 #[tauri::command]
 pub fn relogio_agir(
     app: AppHandle,
+    janela: WebviewWindow,
     estado: State<'_, EstadoRelogio>,
     acao: Acao,
 ) -> Result<Value, ErroDesktop> {
+    if janela.label() == LABEL_PAINEL && !acao.eh_do_foco() {
+        return Err(ErroDesktop::NaoAutorizado(
+            "O painel só cuida do foco.".to_string(),
+        ));
+    }
     let passo = estado.agir(acao, agora())?;
     anunciar(&app, &passo.visao, &passo.eventos);
     passo.recusa.map_or(Ok(passo.visao), Err)
@@ -719,11 +743,37 @@ mod tests {
 
     #[test]
     fn alarme_perdido_diz_a_hora_e_nao_promete_som() {
-        let (titulo, _) = texto_do_evento(&Evento::NaoTocou {
-            tipo: Tipo::Alarme,
-            nome: String::new(),
-            hora: "07:00".into(),
-        });
+        let (titulo, _) = texto_do_evento(
+            &Evento::NaoTocou {
+                tipo: Tipo::Alarme,
+                nome: String::new(),
+                hora: "07:00".into(),
+            },
+            false,
+        );
         assert_eq!(titulo, "Alarme das 07:00 não tocou");
+    }
+
+    #[test]
+    fn com_nomes_escondidos_a_notificacao_nao_leva_o_nome() {
+        for tipo in [Tipo::Alarme, Tipo::Temporizador] {
+            for evento in [
+                Evento::Tocou {
+                    tipo,
+                    nome: "Ligar para Fulano".into(),
+                    hora: "07:00".into(),
+                },
+                Evento::NaoTocou {
+                    tipo,
+                    nome: "Ligar para Fulano".into(),
+                    hora: "07:00".into(),
+                },
+            ] {
+                let (titulo, corpo) = texto_do_evento(&evento, true);
+                assert!(!format!("{titulo} {corpo}").contains("Fulano"), "{titulo}");
+                let (titulo, corpo) = texto_do_evento(&evento, false);
+                assert!(format!("{titulo} {corpo}").contains("Fulano"), "{titulo}");
+            }
+        }
     }
 }

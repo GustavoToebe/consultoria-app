@@ -21,6 +21,10 @@ pub enum ErroDesktop {
     #[error("{0}")]
     VerificacaoNaoConcluida(String),
 
+    /// Resposta da janela principal a um pedido do painel flutuante; a mensagem aparece como está.
+    #[error("{0}")]
+    PedidoDoPainel(String),
+
     /// Versão antiga do aplicativo diante de um banco local gravado por uma mais nova.
     #[error(
         "Os dados deste computador foram gravados por uma versão mais nova do Overtraining. Atualize o aplicativo; nada foi alterado."
@@ -37,6 +41,7 @@ impl ErroDesktop {
             Self::NaoAutorizado(_) => "NAO_AUTORIZADO",
             Self::Interno(_) => "ERRO_INTERNO",
             Self::VerificacaoNaoConcluida(_) => "VERIFICACAO_NAO_CONCLUIDA",
+            Self::PedidoDoPainel(_) => "PEDIDO_DO_PAINEL",
             Self::BancoMaisNovo => "BANCO_MAIS_NOVO",
         }
     }

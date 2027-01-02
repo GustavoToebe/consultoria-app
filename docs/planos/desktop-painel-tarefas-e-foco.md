@@ -38,12 +38,18 @@ Na web e no celular não há menu, rota nem aviso de nada disso. As imagens de r
 | D24 | Parar e Adiar | No cartão dentro do programa, em toda janela; a notificação do sistema não tem botões | implementação |
 | D25 | Encerrar antes do fim | Os minutos feitos contam | implementação |
 | D26 | Meta do dia | Começa em 60 min | implementação (confirmar) |
+| D27 | "Fixado" do painel | Alfinete liga e desliga o "por cima dos outros programas"; ligado no primeiro uso | implementação (confirmar) |
+| D28 | Compromissos do painel | Só compromissos da agenda (sem eventos pessoais), de hoje a 7 dias, no máximo 4; Administrador vê os de todos, os demais os próprios | implementação (confirmar) |
+| D29 | Olho | Compromisso vira "Aluno" ou "N alunos", tarefa vira "Tarefa", pessoa vira "Aluno" ou "Interessado", nome de temporizador some; o corpo de toda notificação do sistema vira "Abra o Overtraining para ver" (o aviso guardado no foco, dentro do programa, fica inteiro) | implementação (confirmar) |
+| D30 | Painel ao abrir o programa | Reaparece só se estava aberto, depois de a janela principal aparecer. Fechar ou esconder a principal na bandeja não fecha o painel; destruir a principal, sim | implementação |
+| D31 | Resumo sem internet | O último fica no banco cifrado da conta (junto da cópia do Início) e sai no "Sair" e na troca de permissão | implementação |
+| D32 | Clique no painel com folha ou pergunta aberta na principal | A janela só vem à frente, sem trocar de tela: a folha não entra na guarda do "Sair sem salvar?" e o que foi escrito se perderia | implementação (confirmar) |
 
 ## Passos
 - [x] 1. Tarefas: banco, API, regras, dados do app e aviso no computador — na `main`, com as telas em `dd329461f`
 - [x] 1b. Tarefas: telas (página, folha da tarefa, menu, "Criar tarefa" na ficha) — `dd329461f`
 - [ ] 2. Foco e relógio (Rust conta pelo horário de término; banco local por conta) — escrito na branch, sem commit; falta testar (evidência abaixo)
-- [ ] 3. Painel flutuante (janela Tauri, capability própria, olho esconde nomes e títulos, medir CPU e memória) — commit/run: —
+- [ ] 3. Painel flutuante (janela Tauri, capability própria, olho esconde nomes e títulos, medir CPU e memória) — escrito na branch `desktop-painel-32`, sem commit; **CPU e memória não medidas**
 - [ ] 4. Música, só Windows (`GlobalSystemMediaTransportControlsSessionManager`; se precisar do crate `windows`, avisar versão e quanto o instalador cresce antes) — commit/run: —
 
 Nenhum passo gera, assina, promove ou publica versão do programa.
@@ -63,6 +69,16 @@ menu, navegador) e achou quatro defeitos, corrigidos: `excluindo!.id` lido no de
 faltavam dois ícones em `lucideUsados`; o dia era lido no desenho; constante do Rust usada só nos testes. Depois disso passaram typecheck,
 lint e 23 suítes do jest (229 testes). **Não rodaram no PC, por falta de memória:** `cargo clippy`, `cargo test` e a e2e; ficam para a CI.
 As telas não foram conferidas em captura e nada foi aberto no programa real.
+
+Evidência do passo 3 (02/01/2027, estado local sem commit sobre a `fd405fe9f`; vence se o código mudar ou a `main` for juntada):
+`e2e/desktop-painel.spec.ts` (Tauri simulado; painel em 360×540 e barra em 340×60, claro e escuro; principal em 390 e 1366) 14 de 14 e mais
+5 vezes (70 de 70), e `desktop-tarefas` e `desktop-foco` 42 de 42, **antes da última correção** (compromissos que ficavam depois de perder a
+permissão, no `PublicadorDoPainel`) e da semente do relógio no spec. Depois dela: 31 suítes do jest ligadas, 228 testes (domínio, tarefas,
+Ajuda, desktop, publicador), typecheck,
+lint dos arquivos e `cargo clippy --all-targets -- -D warnings`. `cargo test` com 142 passando (1 ignorado). Não rodaram no PC, por falta de memória, e ficam para a CI: a e2e na
+versão final (o spec do painel e as 22 telas diretas do `testes-afetados.mjs`) e o jest inteiro ligado (241 arquivos). **Nada foi aberto no programa real:** por cima dos outros, fora da barra de tarefas, sem roubar o foco, bandeja, monitor que sumiu,
+notificação escondida, reabrir o programa, CPU e memória só se conferem no Windows instalado. Falta a revisão independente e os PDFs dos guias
+(regerados no lote).
 
 ## Foco e relógio: como funciona
 - `desktop/src-tauri/src/relogio_motor.rs`: a regra pura (foco, temporizadores, alarmes, cronômetro, o que se perdeu), sem relógio próprio:
@@ -109,8 +125,15 @@ As telas não foram conferidas em captura e nada foi aberto no programa real.
 - Estados: carregando, erro, sem internet, lista vazia, título longo, pessoa sem acesso.
 - Texto da Ajuda (`ajuda/conteudo.ts`) e PDFs dos guias entram junto da tela.
 
+## Painel flutuante: como funciona
+- `desktop/src-tauri/src/painel.rs`: a janela `painel` (sem moldura, fora da barra de tarefas, sem roubar o foco), preferências e posição
+  em `painel.json`, o resumo só em memória e o repasse dos pedidos. A janela é local e o ACL do Tauri libera comando do app a toda janela
+  local: por isso o `invoke_handler` (`lib.rs`) só deixa o painel chamar `COMANDOS_DO_PAINEL`. `capabilities/painel.json` só ouve eventos.
+- A janela principal (`treinador/painelFlutuante/PublicadorDoPainel`) busca com as consultas que já existem, publica o resumo e executa os
+  pedidos; o painel (`JanelaDoPainel`, `AbasDoPainel`) não tem sessão nem rotas e não chama a API. Foco: comandos do Rust direto.
+- O que entra no resumo é escolhido campo a campo em `dominio/painelFlutuante`.
+
 ## Notas para os próximos passos
-- Painel: uma só janela, tipo novo em `janelas.rs`, sem arquivos, tokens nem banco; quem busca é a principal. Sem peso, saúde, dieta nem cobrança.
 - Música: nada do que toca sai do computador nem vai a log; preferência para desligar. Mac: sem promessa, registrar o que se descobrir.
 
 ## Fora do escopo

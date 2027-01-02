@@ -6,6 +6,7 @@ pub mod config;
 pub mod erro;
 pub mod inicio;
 pub mod janelas;
+pub mod painel;
 pub mod relogio;
 pub mod relogio_motor;
 pub mod sessao;
@@ -13,6 +14,7 @@ pub mod sistema;
 pub mod verificacao;
 
 use serde::Serialize;
+use tauri::ipc::Invoke;
 use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -33,6 +35,7 @@ use crate::banco::{
     banco_verificar_desbloqueio_offline,
 };
 use crate::config::{AmbienteDesktop, ConfigDesktop};
+use crate::erro::ErroDesktop;
 use crate::inicio::{inicio_abrir_agora, inicio_primeiro_desenho, inicio_principal_pronta};
 use crate::janelas::{
     EstadoJanelas, aba_consumir_handoff, aba_destacar_para_janela, aba_transferir_para_janela,
@@ -40,6 +43,10 @@ use crate::janelas::{
     janela_alternar_maximizar, janela_alternar_tela_cheia, janela_definir_zoom,
     janela_estado_chrome, janela_fechar, janela_iniciar_arraste, janela_minimizar,
     janelas_listar_alvos_encaixe, liberar_lock_edicao, propagar_atualizacao_dados,
+};
+use crate::painel::{
+    painel_abrir, painel_abrir_principal, painel_ajustar, painel_fechar, painel_ler, painel_limpar,
+    painel_pedir, painel_publicar, painel_responder,
 };
 use crate::relogio::{EstadoRelogio, relogio_abrir, relogio_agir};
 use crate::sessao::{
@@ -91,6 +98,87 @@ pub fn executar() {
     let estado_janelas = EstadoJanelas::novo();
     let estado_arquivos = EstadoArquivos::novo();
     let estado_sistema = EstadoSistema::novo();
+    let comandos: fn(Invoke) -> bool = tauri::generate_handler![
+        obter_info_ambiente,
+        ping_desktop,
+        inicio_abrir_agora,
+        inicio_primeiro_desenho,
+        inicio_principal_pronta,
+        sessao_requisicao_api,
+        sessao_renovar,
+        sessao_estado,
+        sessao_definir_tokens,
+        sessao_encerrar,
+        sessao_configurar_api_url,
+        banco_abrir_conta,
+        banco_fechar_conta,
+        banco_apagar_conta,
+        banco_situacao_em_disco,
+        banco_apagar_sem_pendencia,
+        banco_kv_ler,
+        banco_kv_gravar,
+        banco_kv_remover,
+        banco_kv_listar_chaves,
+        banco_rascunho_salvar,
+        banco_rascunho_ler,
+        banco_rascunho_listar,
+        banco_fila_listar,
+        banco_fila_atualizar_estado,
+        banco_fila_resumo,
+        banco_so_na_memoria,
+        banco_registrar_autorizacao_online,
+        banco_verificar_desbloqueio_offline,
+        banco_backup_pre_migracao,
+        relogio_abrir,
+        relogio_agir,
+        abrir_janela_auxiliar,
+        focar_janela,
+        fechar_janela_atual,
+        adquirir_lock_edicao,
+        liberar_lock_edicao,
+        propagar_atualizacao_dados,
+        janela_iniciar_arraste,
+        janela_alternar_maximizar,
+        janela_minimizar,
+        janela_fechar,
+        janela_definir_zoom,
+        janela_alternar_tela_cheia,
+        janela_estado_chrome,
+        aba_destacar_para_janela,
+        aba_consumir_handoff,
+        aba_transferir_para_janela,
+        janelas_listar_alvos_encaixe,
+        arquivos_selecionar,
+        arquivos_ler_bloco,
+        arquivos_cancelar,
+        arquivos_salvar_como,
+        arquivos_mostrar_na_pasta,
+        arquivos_otimizar_imagem,
+        sistema_abrir_link_externo,
+        sistema_definir_segundo_plano,
+        sistema_encerrar_app,
+        sistema_notificar,
+        sistema_gerar_diagnostico,
+        atualizacao_estado,
+        atualizacao_verificar,
+        atualizacao_instalar_agora,
+        atualizacao_adiar,
+        atualizacao_instalar_ao_sair,
+        atualizacao_definir_canal,
+        atualizacao_janela_pronta,
+        verificacao_humana_resolver,
+        verificacao_humana_posicionar,
+        verificacao_humana_cancelar,
+        painel_abrir,
+        painel_fechar,
+        painel_ler,
+        painel_ajustar,
+        painel_publicar,
+        painel_limpar,
+        painel_pedir,
+        painel_responder,
+        painel_abrir_principal,
+    ];
 
     tauri::Builder::default()
         .manage(estado_banco)
@@ -130,6 +218,7 @@ pub fn executar() {
                     as Box<dyn std::error::Error>
             })?;
 
+            painel::iniciar(app.handle());
             configurar_bandeja_e_menu(app).map_err(|erro| {
                 Box::new(std::io::Error::other(erro.mensagem_segura()))
                     as Box<dyn std::error::Error>
@@ -139,78 +228,19 @@ pub fn executar() {
             relogio::iniciar(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            obter_info_ambiente,
-            ping_desktop,
-            inicio_abrir_agora,
-            inicio_primeiro_desenho,
-            inicio_principal_pronta,
-            sessao_requisicao_api,
-            sessao_renovar,
-            sessao_estado,
-            sessao_definir_tokens,
-            sessao_encerrar,
-            sessao_configurar_api_url,
-            banco_abrir_conta,
-            banco_fechar_conta,
-            banco_apagar_conta,
-            banco_situacao_em_disco,
-            banco_apagar_sem_pendencia,
-            banco_kv_ler,
-            banco_kv_gravar,
-            banco_kv_remover,
-            banco_kv_listar_chaves,
-            banco_rascunho_salvar,
-            banco_rascunho_ler,
-            banco_rascunho_listar,
-            banco_fila_listar,
-            banco_fila_atualizar_estado,
-            banco_fila_resumo,
-            banco_so_na_memoria,
-            banco_registrar_autorizacao_online,
-            banco_verificar_desbloqueio_offline,
-            banco_backup_pre_migracao,
-            relogio_abrir,
-            relogio_agir,
-            abrir_janela_auxiliar,
-            focar_janela,
-            fechar_janela_atual,
-            adquirir_lock_edicao,
-            liberar_lock_edicao,
-            propagar_atualizacao_dados,
-            janela_iniciar_arraste,
-            janela_alternar_maximizar,
-            janela_minimizar,
-            janela_fechar,
-            janela_definir_zoom,
-            janela_alternar_tela_cheia,
-            janela_estado_chrome,
-            aba_destacar_para_janela,
-            aba_consumir_handoff,
-            aba_transferir_para_janela,
-            janelas_listar_alvos_encaixe,
-            arquivos_selecionar,
-            arquivos_ler_bloco,
-            arquivos_cancelar,
-            arquivos_salvar_como,
-            arquivos_mostrar_na_pasta,
-            arquivos_otimizar_imagem,
-            sistema_abrir_link_externo,
-            sistema_definir_segundo_plano,
-            sistema_encerrar_app,
-            sistema_notificar,
-            sistema_gerar_diagnostico,
-            atualizacao_estado,
-            atualizacao_verificar,
-            atualizacao_instalar_agora,
-            atualizacao_adiar,
-            atualizacao_instalar_ao_sair,
-            atualizacao_definir_canal,
-            atualizacao_janela_pronta,
-            verificacao_humana_resolver,
-            verificacao_humana_posicionar,
-            verificacao_humana_cancelar,
-        ])
+        .invoke_handler(move |invoke| {
+            // A capability não cobre os comandos do aplicativo: o painel é barrado aqui.
+            if !painel::comando_permitido(
+                invoke.message.webview_ref().label(),
+                invoke.message.command(),
+            ) {
+                invoke.resolver.reject(ErroDesktop::NaoAutorizado(
+                    "Comando não permitido para esta janela.".to_string(),
+                ));
+                return true;
+            }
+            comandos(invoke)
+        })
         .build(tauri::generate_context!())
         .expect("Erro ao executar o aplicativo desktop do Overtraining")
         .run(|app, evento| {

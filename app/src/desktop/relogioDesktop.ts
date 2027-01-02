@@ -65,6 +65,14 @@ export function acompanharRelogio(daConta: ContaDoBancoDesktop, lerCompartilhado
   };
 }
 
+/** O painel flutuante só escuta: quem abre e fecha o relógio é a janela principal. */
+export async function escutarRelogio(lerAgora: () => Promise<VisaoDoRelogio | null>): Promise<() => void> {
+  const soltar = await ouvirEventoDesktop<VisaoDoRelogio | null>(EVENTO_DO_RELOGIO, receber);
+  const visao = await lerAgora();
+  if (visao) receber(visao);
+  return soltar;
+}
+
 /** Tentar de novo depois de a abertura falhar. */
 export async function reabrirRelogio(): Promise<void> {
   mudar({ falhou: false });

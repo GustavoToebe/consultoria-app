@@ -22,6 +22,7 @@ use crate::config::{AmbienteDesktop, ConfigDesktop};
 use crate::erro::ErroDesktop;
 use crate::inicio::LABEL_JANELA_INICIO;
 use crate::janelas::LABEL_JANELA_PRINCIPAL;
+use crate::painel::LABEL_PAINEL;
 use crate::sessao::EstadoSessao;
 use crate::sistema::{EstadoSistema, executando_fora_de_aplicativos};
 use crate::verificacao::PREFIXO_LABEL_VERIFICACAO;
@@ -712,6 +713,7 @@ fn janelas_abertas(app: &AppHandle) -> Vec<(String, String)> {
         .filter(|(label, _)| {
             label != LABEL_JANELA_INICIO
                 && (decidido || label != LABEL_JANELA_PRINCIPAL)
+                && label != LABEL_PAINEL
                 && !label.starts_with(PREFIXO_LABEL_VERIFICACAO)
         })
         .map(|(label, janela)| {

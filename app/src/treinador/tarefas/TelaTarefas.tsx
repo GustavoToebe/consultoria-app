@@ -20,6 +20,7 @@ import { MostrarMais, useMostrarMais } from '../../ui/MostrarMais';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
+import { BotaoDoPainel } from '../painelFlutuante/BotaoDoPainel';
 import { FolhaDaTarefa } from './FolhaDaTarefa';
 import { LinhaDaTarefa } from './LinhaDaTarefa';
 import { usePedidoDaTarefa } from './usePedidoDaTarefa';
@@ -109,7 +110,7 @@ export function TelaTarefas() {
 
   return (
     <Tela bordas={['top']} largura={LARGURA_LISTA}>
-      <Cabecalho titulo="Tarefas" descricao="A sua lista do que fazer, ligada ou não a um aluno ou interessado. Só você vê. As concluídas saem da lista depois de 90 dias." />
+      <Cabecalho titulo="Tarefas" descricao="A sua lista do que fazer, ligada ou não a um aluno ou interessado. Só você vê. As concluídas saem da lista depois de 90 dias." acoes={<BotaoDoPainel />} />
       {erro ? <MensagemErro texto={`${dados ? 'Não deu para atualizar as tarefas.' : 'Não deu para carregar as tarefas.'} ${textoDoErro(erro)}`} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!grupos ? (erro ? null : <Esqueleto texto="Carregando tarefas" cartoes={1} />) : (
         <Cartao style={estilos.cartao}>
