@@ -110,7 +110,9 @@ public final class PrivacidadeDtos {
                              /** Registros de cardio, inclusive os removidos: com {@code REGISTRO_LER}; batimento, calorias e esforço só com {@code ALUNO_SENSIVEL_LER}. */
                              Secao<br.com.treinos.api.cardio.CardioDtos.DoTreinador> cardios,
                              /** Avaliação e "sim" das fotos para a página da consultoria (V618 a V620), com {@code VITRINE_LER}. */
-                             br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.VitrineExportada paginaDaConsultoria) { }
+                             br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.VitrineExportada paginaDaConsultoria,
+                             /** Tarefas ligadas ao aluno: só as de quem exporta (a de outro membro ninguém mais lê). */
+                             Secao<br.com.treinos.api.tarefas.TarefaDtos.TarefaExportada> tarefas) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

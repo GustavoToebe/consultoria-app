@@ -40,6 +40,7 @@ public final class SessaoDeSuporte {
     /**
      * Nunca pelo suporte: a conta do usuário técnico (nome, senha, MFA, push, termos, Google Agenda), as sessões de autenticação, a fatura do cliente
      * com a Central e a equipe (convite, membros, perfis: senão o operador criaria um Administrador permanente para si).
+     * Tarefas são lista pessoal e sem auditoria própria.
      */
     static final List<RequestMatcher> CONTA_E_EQUIPE = List.of(
             CAMINHO.matcher("/auth/**"), CAMINHO.matcher("/eu"), CAMINHO.matcher("/eu/**"),
@@ -47,7 +48,8 @@ public final class SessaoDeSuporte {
             CAMINHO.matcher("/minha-conta"), CAMINHO.matcher("/minha-conta/**"),
             CAMINHO.matcher("/usuarios"), CAMINHO.matcher("/usuarios/**"), CAMINHO.matcher("/perfis"), CAMINHO.matcher("/perfis/**"),
             // A conta do Google é pessoal: o operador não liga a dele ao usuário técnico.
-            CAMINHO.matcher("/agenda/google/**"));
+            CAMINHO.matcher("/agenda/google/**"),
+            CAMINHO.matcher("/tarefas"), CAMINHO.matcher("/tarefas/**"));
 
     /**
      * Dinheiro, WhatsApp e acesso do aluno: barrados até o Gustavo decidir (recomendação da revisão de segurança, 10/12). Para

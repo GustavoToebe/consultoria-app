@@ -10,7 +10,7 @@ import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import type { ArranjoDoHorario, Digitacao } from './PecasDoFormulario';
 
-export type ChaveDaLinha = 'horario' | 'tipo' | 'local' | 'link' | 'notas' | 'notificacoes' | 'pessoa';
+export type ChaveDaLinha = 'horario' | 'tipo' | 'local' | 'link' | 'notas' | 'notificacoes' | 'pessoa' | 'repeticao';
 
 export interface LinhaDoFormulario {
   chave: ChaveDaLinha;

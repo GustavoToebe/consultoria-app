@@ -14,6 +14,10 @@ import br.com.treinos.api.pagamentos.PagamentosDtos.PreviaDoEncerramento;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ResumoDaSaidaDoAluno;
 import br.com.treinos.api.pagamentos.PagamentosDtos.TrocaDePlanoResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.TrocarPlanoRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.RenovarRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.RenovacaoResponse;
+import br.com.treinos.api.pagamentos.PagamentosDtos.AdiantarRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.AdiantamentoResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.VersaoRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -107,6 +111,33 @@ public class ContratacaoController {
     @PostMapping("/contratacoes/{id}/trocar-plano/previa")
     public TrocaDePlanoResponse previaDaTroca(@PathVariable UUID id, @Valid @RequestBody TrocarPlanoRequest r) {
         return contratacoes.previaDaTroca(id, r);
+    }
+
+    /** As próximas mensalidades, em aberto. 201 na primeira vez; repetir o mesmo pedido devolve as mesmas, em 200. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/adiantar")
+    public ResponseEntity<AdiantamentoResponse> adiantar(@PathVariable UUID id, @Valid @RequestBody AdiantarRequest r) {
+        AdiantamentoResponse feito = contratacoes.adiantar(id, r);
+        return ResponseEntity.status(feito.repetido() ? HttpStatus.OK : HttpStatus.CREATED).body(feito);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/adiantar/previa")
+    public AdiantamentoResponse previaDoAdiantamento(@PathVariable UUID id, @Valid @RequestBody AdiantarRequest r) {
+        return contratacoes.previaDoAdiantamento(id, r);
+    }
+
+    /** Encerra a parcela única e abre o ciclo seguinte. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/renovar")
+    public RenovacaoResponse renovar(@PathVariable UUID id, @Valid @RequestBody RenovarRequest r) {
+        return contratacoes.renovar(id, r);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/renovar/previa")
+    public RenovacaoResponse previaDaRenovacao(@PathVariable UUID id, @Valid @RequestBody RenovarRequest r) {
+        return contratacoes.previaDaRenovacao(id, r);
     }
 
     @PreAuthorize(ALTERAR)

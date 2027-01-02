@@ -380,7 +380,10 @@ class ArquiteturaTest {
                                 // usuário da sessão; item de outro usuário é 404); sem permissão granular.
                                 "NotificacoesController",
                                 // Patente, emblemas, extrato e ranking do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe lê no GamificacaoController.
-                                "AlunoGamificacaoController").contains(c.getSimpleName())))
+                                "AlunoGamificacaoController",
+                                // Tarefas do próprio membro (hasRole TREINADOR, sempre o usuário da sessão; a de outro é 404): todo membro tem as suas;
+                                // ligar a um aluno ou interessado confere ALUNO_LER ou INSCRICAO_LER e o escopo no serviço.
+                                "TarefaController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ContratacaoResponse, EfeitoDaTroca, TrocaDePlanoResponse, TrocarPlanoRequest } from '../../api/financeiroTipos';
-import { ErroApi } from '../../api/cliente';
 import { listarPlanosComerciais, previaDaTrocaDePlano, trocarPlanoDaContratacao } from '../../api/rotas';
 import { LIMITES, rotuloDaPeriodicidade, validarContratacao } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, centavosParaTela } from '../../dominio/formatos';
@@ -19,7 +18,7 @@ import { CampoNumerico } from '../../ui/Campos';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
-import { codigoApi, erroDeConexao, errosPorCampo, separarErros, textoDoErro } from '../../ui/erros';
+import { codigoApi, errosPorCampo, separarErros, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { OpcaoCartao } from '../../ui/OpcaoCartao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
@@ -27,7 +26,8 @@ import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { CampoMoeda, ehConflito } from './comum';
+import { CampoMoeda, ehConflito, semResposta, useFocoNaResposta } from './comum';
+import { TermosAntesEDepois } from './TermosAntesEDepois';
 
 /** A partir desta largura do corpo, o formulário e o antes e depois ficam lado a lado. */
 const LARGURA_LADO_A_LADO = 820;
@@ -37,9 +37,6 @@ const CALCULANDO = 'Calculando o antes e o depois…';
 const MENSAGEM_DO_CONFLITO = 'A contratação mudou desde que você abriu esta janela, talvez pela sua própria troca. Confira o plano e as cobranças antes de trocar de novo.';
 
 const PRECO_MUDOU = 'O valor do plano mudou enquanto você conferia. Nada foi trocado: confira o antes e depois com o valor novo.';
-
-/** Rede caiu ou o proxy respondeu no lugar da API (5xx sem `codigo`): a troca pode ter sido feita. O resto é recusa: nada mudou. */
-const semResposta = (e: unknown) => !(e instanceof ErroApi) || erroDeConexao(e) || (e.status >= 500 && codigoApi(e) === null);
 
 /**
  * Trocar o plano comercial sem encerrar a contratação (01/01/2027, `docs/planos/financeiro-24-1-troca-de-plano.md`). Tudo o
@@ -71,15 +68,7 @@ export function FolhaTrocarPlano({ contratacao, aoFechar, aoMudar }: {
   const [feita, setFeita] = useState<TrocaDePlanoResponse | null>(null);
   // O segundo toque chega antes de a tela redesenhar: sem a trava sairiam dois pedidos.
   const ocupado = useRef(false);
-  // Confirmar desabilita o botão que tinha o foco, e quem abriu a confirmação pode ter saído da tela: o foco vai para a
-  // resposta, depois (`setTimeout`) que a trava de foco da confirmação sai.
-  const destinoDoFoco = useRef<View>(null);
-  const respondeu = !enviando && (!!feita || perdida || !!recusa);
-  useEffect(() => {
-    if (!respondeu || Platform.OS !== 'web') return;
-    const espera = setTimeout(() => destinoDoFoco.current?.focus(), 0);
-    return () => clearTimeout(espera);
-  }, [respondeu]);
+  const destinoDoFoco = useFocoNaResposta(!enviando && (!!feita || perdida || !!recusa));
   const { largura, aoMedir } = useFaixaDeLargura();
   const janela = useWindowDimensions().width;
   // Antes da primeira medida, a largura que a folha terá: sem isto ela abria empilhada e pulava para duas colunas.
@@ -246,11 +235,7 @@ function AntesEDepois({ resposta, hoje }: { resposta: TrocaDePlanoResponse; hoje
   return (
     <>
       {distante ? <Alerta tom="atencao" titulo={distante.titulo} texto={distante.texto} /> : null}
-      <Tabela rotulo="Contratação, antes e depois" linhas={termos} chave={(t) => t.rotulo} larguraMinima={280} alinharLinhas="topo" colunas={[
-        { chave: 'termo', titulo: 'Contratação', render: (t) => <Texto variante="suave">{t.rotulo}</Texto> },
-        { chave: 'antes', titulo: 'Antes', render: (t) => <Texto variante="suave" numerico>{t.antes}</Texto> },
-        { chave: 'depois', titulo: 'Depois', render: (t) => <Texto variante={t.mudou ? undefined : 'suave'} numerico style={t.mudou ? estilos.forte : null}>{t.depois}</Texto> },
-      ]} />
+      <TermosAntesEDepois termos={termos} />
       <View style={estilos.grupo}>
         <Texto variante="secao" nivel={3}>Cobranças em aberto</Texto>
         <Texto variante="pequeno">{AVISO_DAS_INTOCADAS}</Texto>

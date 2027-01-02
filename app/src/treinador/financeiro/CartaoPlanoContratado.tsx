@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
+import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CobrancaResponse, ContratacaoResponse } from '../../api/financeiroTipos';
 import type { AlunoDetalhe } from '../../api/tipos';
 import { listarCobrancasDoAluno, listarContratacoesDoAluno, mudarSituacaoDaContratacao } from '../../api/rotas';
@@ -11,6 +12,7 @@ import {
   seloDaCobranca, seloDaContratacao, seloDoTipoDaCobranca, textoDeAbertasQueContinuam,
 } from '../../dominio/financeiro';
 import { repeteAPeriodicidade, ultimasCobrancas, valorPorPeriodo, vigenciaDaContratacao } from '../../dominio/fichaDados';
+import { pagaParaRenovar, podeAdiantar, podeRenovar } from '../../dominio/renovarEAdiantar';
 import { planoPodeTerMinimo } from '../../dominio/saidaDoPlano';
 import { primeiroNome } from '../../dominio/inscricoes';
 import { linkDoWhatsApp, MOTIVO_SEM_TELEFONE } from '../../dominio/lembretesDeCobranca';
@@ -36,10 +38,12 @@ import { ICONE_DO_SELO } from '../iconesDosSelos';
 import { SituacaoDaCobranca } from './AbaCobrancas';
 import { avisoDeConflito, ehConflito } from './comum';
 import { ContratoNoCartao } from './ContratoNoCartao';
+import { FolhaAdiantar } from './FolhaAdiantar';
 import { FolhaDaCobrancaAvulsa } from './FolhaDaCobrancaAvulsa';
 import { FolhaDeContratacao } from './FolhaDeContratacao';
 import { FolhaDeEncerrar } from './FolhaDeEncerrar';
 import { FolhaPagamentoDoSaldo } from './FolhaPagamentoDoSaldo';
+import { FolhaRenovar } from './FolhaRenovar';
 import { FolhaTrocarPlano } from './FolhaTrocarPlano';
 import { ListaOuTabela } from './ListaOuTabela';
 import { ModalDaCobranca } from './ModalDaCobranca';
@@ -63,7 +67,7 @@ function rotuloDaCobranca(c: CobrancaResponse): string {
  * (barra decorativa com o texto equivalente; âmbar com 15 dias ou menos, vermelha vencida), os detalhes numa `ListaDeDados`, as
  * últimas 3 cobranças numa tabela compacta (as colunas das Cobranças do Financeiro) com "Ver todas no Financeiro" já
  * filtrado pelo aluno, e o responsável financeiro numa linha própria. Com `FINANCEIRO_ALTERAR`: contrata, altera, troca de
- * plano, pausa, retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
+ * plano, adianta mensalidade, renova a parcela única, pausa, retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
  * O valor da mensalidade nunca é digitado aqui: sai do plano ou da contratação, no servidor. "Nova cobrança" (01/01) abre a
  * avulsa do Financeiro com este aluno já escolhido, com ou sem plano; só a confirmação de lá gera.
  */
@@ -99,6 +103,9 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   const [mudando, setMudando] = useState<string | null>(null);
   // A contratação de quando abriu: se a recarga depois da troca falhar, a folha continua mostrando o resultado.
   const [trocando, setTrocando] = useState<ContratacaoResponse | null>(null);
+  const [adiantando, setAdiantando] = useState<ContratacaoResponse | null>(null);
+  /** O id da contratação renovada: depois de renovar, a vigente é outra. */
+  const [renovando, setRenovando] = useState<string | null>(null);
   const [pagandoSaldo, setPagandoSaldo] = useState(false);
   const [novaCobranca, setNovaCobranca] = useState(false);
 
@@ -112,8 +119,13 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   const temCobranca = (cobrancas.dados?.length ?? 0) > 0;
   const idAberto = cobrancaAberta ?? (abrirAoCarregar && cobrancas.dados?.some((c) => c.id === abrirAoCarregar) ? abrirAoCarregar : null);
   const podeContratar = !!lista && !vigente && podeAlterar && ativo;
-  // Só onde a API aceita a troca (recorrente, ativa, sem contrato fechado, com as três permissões).
-  const podeTrocar = podeAlterar && pode('FINANCEIRO_LER') && pode('ALUNO_LER') && vigente?.situacao === 'ATIVA' && !vigente.contrato && vigente.periodicidade !== 'PARCELA_UNICA';
+  const hoje = useHojeEmBrasilia();
+  // Trocar, adiantar e renovar pedem as três permissões.
+  const podeMudarOPlano = podeAlterar && pode('FINANCEIRO_LER') && pode('ALUNO_LER');
+  // Só onde a API aceita a troca (recorrente, ativa, sem contrato fechado).
+  const podeTrocar = podeMudarOPlano && vigente?.situacao === 'ATIVA' && !vigente.contrato && vigente.periodicidade !== 'PARCELA_UNICA';
+  // Quem pagou a parcela única ficou sem plano vigente: renova a partir da que o pagamento encerrou.
+  const paga = podeMudarOPlano && ativo && lista && !vigente ? pagaParaRenovar(lista, cobrancas.dados ?? [], hoje) : null;
   const situacao = vigente ? seloDaContratacao(vigente.situacao) : null;
   // Contrato fechado (`docs/planos/contrato-fechado.md`): indicadores, barra, atraso e as cobranças do contrato no lugar do valor por período.
   const contrato = vigente?.contrato ?? null;
@@ -157,6 +169,12 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
       {lista && !vigente ? (
         <View style={estilos.bloco}>
           <Texto variante="suave">Nenhum plano comercial contratado.{anteriores > 0 ? ` ${anteriores} ${anteriores === 1 ? 'contratação encerrada' : 'contratações encerradas'}.` : ''}</Texto>
+          {paga ? (
+            <>
+              <Texto>{`Último plano: ${paga.planoNome ?? 'Plano'}, parcela única já paga.`}</Texto>
+              <LinhaDeAcoes><Botao rotulo="Renovar" tipo="secundario" aoTocar={() => setRenovando(paga.id)} /></LinhaDeAcoes>
+            </>
+          ) : null}
           {podeAlterar && !ativo ? <Texto variante="pequeno">Reative o aluno para contratar um plano.</Texto> : null}
         </View>
       ) : null}
@@ -172,6 +190,8 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
                 {/* shortcut: "Alterar" (reajuste das abertas) fica escondido no contrato fechado (D11); trocar quando o contrato fechado tiver edição própria. */}
                 {contrato ? null : <Botao rotulo="Alterar" tipo="secundario" aoTocar={() => setFormulario('alterar')} />}
                 {podeTrocar ? <Botao rotulo="Trocar plano" tipo="secundario" aoTocar={() => setTrocando(vigente)} /> : null}
+                {podeMudarOPlano && podeAdiantar(vigente) ? <Botao rotulo="Adiantar mensalidade" tipo="secundario" aoTocar={() => setAdiantando(vigente)} /> : null}
+                {podeMudarOPlano && podeRenovar(vigente, hoje) ? <Botao rotulo="Renovar" tipo="secundario" aoTocar={() => setRenovando(vigente.id)} /> : null}
                 {/* shortcut: "Pausar"/"Retomar" ficam escondidos no contrato fechado (não há mensalidade a suspender e pausado trava o saldo e os lembretes); trocar se o contrato fechado ganhar pausa própria. */}
                 {!contrato && vigente.situacao === 'ATIVA' ? <Botao rotulo="Pausar" tipo="secundario" aoTocar={() => setConfirmando('pausar')} /> : null}
                 {!contrato && vigente.situacao === 'PAUSADA' ? <Botao rotulo="Retomar" tipo="secundario" carregando={mudando === 'retomar'} aoTocar={() => mudarSituacao('retomar', 'Contratação retomada.')} /> : null}
@@ -259,6 +279,8 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
         <FolhaPagamentoDoSaldo contratacao={vigente} contrato={contrato} aoFechar={() => setPagandoSaldo(false)} aoMudar={recarregar} aoAbrirCobranca={setAbrirAoCarregar} />
       ) : null}
       {trocando ? <FolhaTrocarPlano contratacao={vigente?.id === trocando.id ? vigente : trocando} aoFechar={() => setTrocando(null)} aoMudar={recarregar} /> : null}
+      {adiantando ? <FolhaAdiantar contratacao={vigente?.id === adiantando.id ? vigente : adiantando} aoFechar={() => setAdiantando(null)} aoMudar={recarregar} /> : null}
+      {renovando ? <FolhaRenovar alunoId={alunoId} alunoNome={alunoNome} contratacaoId={renovando} aoFechar={() => setRenovando(null)} aoMudar={recarregar} /> : null}
       {confirmando === 'encerrar' && vigente ? (
         <FolhaDeEncerrar contratacao={vigente} aoFechar={() => setConfirmando(null)} aoMudar={recarregar} />
       ) : null}
