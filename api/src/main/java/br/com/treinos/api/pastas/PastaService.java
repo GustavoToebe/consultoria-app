@@ -482,7 +482,7 @@ public class PastaService {
     private static final Set<String> RESTRICOES_DA_PUBLICACAO = Set.of(
             "plano_treino_versao_plano_id_numero_key", "plano_dieta_versao_plano_id_numero_key",
             "plano_mobilidade_versao_plano_id_numero_key", "ux_plano_treino_ativo", "ux_plano_dieta_ativo",
-            "ux_plano_mobilidade_ativo");
+            "ux_plano_mobilidade_ativo", "ux_cuidado_dispensa");
 
     /** Só olha o nome da restrição, nunca a mensagem do banco. */
     static boolean violouVersaoDoPlano(DataIntegrityViolationException e) {

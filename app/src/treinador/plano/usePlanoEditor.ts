@@ -650,6 +650,9 @@ function resultadoDoErro(erro: unknown): ResultadoDoItem {
  * Publica agora (e avisa o aluno, o padrão da API) um plano da pasta que NÃO é o aberto: salva antes o que está só na
  * sessão e publica com a versão que a tela conhece (`versao` da lista, se ele nunca foi aberto aqui).
  */
+/** Os avisos vão todos: a confirmação assina cada alerta, e o de saúde vem por último. Só os erros são cortados. */
+export const problemasNaLinha = (r: ResultadoDoItem): Problema[] => (r.tipo === 'avisos' ? r.avisos : r.tipo === 'erros' ? r.erros.slice(0, 5) : []);
+
 export async function publicarItemDaPasta(tipo: TipoPlano, planoId: string, versaoDaLista: number, confirmarAvisos: boolean): Promise<ResultadoDoItem> {
   const chave = chaveDoItem(tipo, planoId);
   if (lerItem(chave)?.pendente && !(await salvarItemDaPasta(chave))) {

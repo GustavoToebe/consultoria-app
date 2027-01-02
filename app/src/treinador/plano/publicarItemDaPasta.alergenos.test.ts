@@ -1,5 +1,5 @@
 import { publicarPlano } from '../../api/rotas';
-import { publicarItemDaPasta } from './usePlanoEditor';
+import { problemasNaLinha, publicarItemDaPasta } from './usePlanoEditor';
 
 jest.mock('../../api/cliente', () => ({
   ErroApi: class ErroApi extends Error {
@@ -31,4 +31,10 @@ it('a confirmação devolve a assinatura dos alertas que a pessoa viu, e ela nã
   expect(await publicarItemDaPasta('dieta', 'p1', 1, false)).toEqual({ tipo: 'avisos', avisos: [{ caminho: aviso.field, mensagem: aviso.message }] });
   expect((await publicarItemDaPasta('dieta', 'p1', 1, true)).tipo).toBe('publicado');
   expect(publicar).toHaveBeenLastCalledWith('dieta', 'p1', 1, true, undefined, 'abc');
+});
+
+it('na confirmação nenhum aviso fica de fora: o alerta de saúde vem por último', () => {
+  const avisos = Array.from({ length: 8 }, (_, i) => ({ caminho: `a${i}`, mensagem: `aviso ${i}` }));
+  expect(problemasNaLinha({ tipo: 'avisos', avisos })).toHaveLength(8);
+  expect(problemasNaLinha({ tipo: 'erros', erros: avisos })).toHaveLength(5);
 });

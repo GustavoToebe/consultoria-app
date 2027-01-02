@@ -50,11 +50,10 @@ export function avisosDeAlergeno(itens: readonly AlimentoNoPlano[], dados: Alerg
       || (!!item.suplemento && chave(item.nome).startsWith(`${chave(alimento.nome)} (`)));
     const doItem = alimento && mesmoNome ? alimento.contem : [];
     // Escrito à mão não tem alimento: o grupo dele é o que há para cruzar.
-    const doGrupo = !item.alimentoId && item.grupo ? dados.grupos?.find((g) => chave(g.grupo) === chave(item.grupo!)) : undefined;
-    if (doGrupo) {
-      cuidados.add(doGrupo.grupo);
-      naoUsar ||= doGrupo.naoUsar;
-    }
+    // Pode haver dois cuidados no mesmo grupo (alergia e intolerância): vale o mais forte.
+    const doGrupo = !item.alimentoId && item.grupo ? dados.grupos?.filter((g) => chave(g.grupo) === chave(item.grupo!)) ?? [] : [];
+    doGrupo.forEach((g) => cuidados.add(g.grupo));
+    naoUsar ||= doGrupo.some((g) => g.naoUsar);
     doItem.forEach((r) => contem.add(r));
     dados.alergias.filter((r) => !doItem.includes(r)).forEach((r) => faltam.add(r));
     alimento?.sempre.forEach((c) => cuidados.add(c));
