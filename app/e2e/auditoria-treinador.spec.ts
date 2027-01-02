@@ -229,7 +229,8 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   // +2 de 24/12: o aluno liga e desliga o "Treinando agora" (`TREINO_AO_VIVO_LIGADO`, `TREINO_AO_VIVO_DESLIGADO`).
   // +1 de 28/12: profissão preenchida pelas respostas (`ALUNO_PROFISSOES_PREENCHIDAS`).
   // +4 de 01/01: resultado da vitrine criado e removido, fotos na página autorizadas e revogadas.
-  expect(ultimo().getAll('acao').length).toBe(114);
+  // +7 dos cuidados de saúde (`CUIDADO_*`, 5) e da liberação médica (`LIBERACAO_MEDICA_*`, 2).
+  expect(ultimo().getAll('acao').length).toBe(121);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });
