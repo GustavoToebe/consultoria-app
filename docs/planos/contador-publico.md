@@ -14,7 +14,7 @@ A página de download mostra quantos treinadores e alunos usam o Overtraining. S
 ## Passos
 - [ ] 1. Rota `GET /publico/numeros` com cache e limite — commit/run: —
 - [ ] 2. Revisão independente — —
-- [ ] 3. Ligar: repassar as variáveis no servidor e listar as contas internas a excluir — —
+- [ ] 3. Ligar: repassar as variáveis no servidor, listar as contas internas a excluir e decidir se precisa de um mínimo de consultorias ou de número arredondado (com poucas, o total revela o tamanho de cada uma) — —
 
 ## Fora do escopo
 - Qualquer outro número ou detalhe por consultoria.

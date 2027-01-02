@@ -1,8 +1,10 @@
 package br.com.treinos.api.numerospublicos;
 
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.sql.Date;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -12,7 +14,7 @@ import java.util.stream.Collectors;
  * Conta só consultoria com plano liberado e {@code ATIVA} ou {@code INADIMPLENTE}: teste grátis, bloqueada, cancelada e sem linha
  * de direitos ficam de fora. Também ficam as do seed de demonstração e as da lista {@code TREINOS_NUMEROS_PUBLICOS_EXCLUIR}
  * (contas internas, que o banco não distingue). Treinador é o usuário da equipe ativo, sem o técnico do suporte, uma vez por
- * e-mail; aluno é o ativo, não anonimizado e com o acesso ao app não desativado.
+ * e-mail; aluno é o ativo, não anonimizado com o acesso ao app não desativado e sem prazo de teste vencido.
  */
 @Component
 public class NumerosPublicosRepositorio {
@@ -31,7 +33,9 @@ public class NumerosPublicosRepositorio {
                 (select count(distinct lower(u.email)) from usuario u join contadas c on c.consultoria_id = u.consultoria_id
                   where u.papel = 'TREINADOR' and u.ativo and not u.tecnico) as treinadores,
                 (select count(*) from aluno a join contadas c on c.consultoria_id = a.consultoria_id
-                  where a.ativo and a.anonimizado_em is null and a.acesso_desativado_em is null) as alunos
+                  where a.ativo and a.anonimizado_em is null and a.acesso_desativado_em is null
+                    and not (a.acesso_ate < ? and (""" + PoliticaDeAcesso.PRAZO_VALE + """
+            ))) as alunos
             """;
 
     private final JdbcTemplate jdbc;
@@ -42,6 +46,6 @@ public class NumerosPublicosRepositorio {
 
     public Numeros contar(List<UUID> excluidas) {
         return jdbc.queryForObject(CONTAGEM, (rs, n) -> new Numeros(rs.getInt("treinadores"), rs.getInt("alunos")),
-                excluidas.stream().map(UUID::toString).collect(Collectors.joining(",")));
+                excluidas.stream().map(UUID::toString).collect(Collectors.joining(",")), Date.valueOf(PoliticaDeAcesso.hoje()));
     }
 }

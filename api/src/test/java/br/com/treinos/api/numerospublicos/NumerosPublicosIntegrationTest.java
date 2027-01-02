@@ -44,6 +44,7 @@ class NumerosPublicosIntegrationTest extends AbstractIntegrationTest {
         aluno(ativa, false, null); // inativo
         aluno(ativa, true, "anonimizado_em");
         aluno(ativa, true, "acesso_desativado_em");
+        aluno(ativa, true, "prazo_vencido");
 
         UUID atrasada = consultoria("INADIMPLENTE", true);
         treinador(atrasada, emDuas.toUpperCase(java.util.Locale.ROOT), true, false); // mesma pessoa: uma vez só
@@ -115,6 +116,8 @@ class NumerosPublicosIntegrationTest extends AbstractIntegrationTest {
             jdbc.update("update aluno set anonimizado_em = now() where id = ?", id);
         } else if ("acesso_desativado_em".equals(marca)) {
             jdbc.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'MANUAL' where id = ?", id);
+        } else if ("prazo_vencido".equals(marca)) {
+            jdbc.update("update aluno set acesso_ate = current_date - 2, acesso_definido_em = now(), acesso_origem = 'TESTE' where id = ?", id);
         }
     }
 }
