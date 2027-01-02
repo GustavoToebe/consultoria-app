@@ -19,7 +19,8 @@ duas vezes, link antigo baixando o valor errado e a geração mensal.
 | P4 | Desfazer | "Desfazer baixa" na linha paga devolve o valor à original (aberta) e cancela a linha. Com a original aberta, estornar e contestar a linha são recusados | Execução, **a confirmar** |
 | P5 | Estorno depois de quitada | Estornar a linha paga segue a regra de hoje: não recria dívida | Execução, **a confirmar** |
 | P6 | Cancelar o resto | Permitido: perdoa o que falta; o que entrou continua pago | Execução, **a confirmar** |
-| D1 | O que são as "próximas N" | As mensalidades abertas que não venceram, sem desconto nem parcial, e depois as que ainda vão ser geradas (fica pendente na contratação). N de 1 a 12 | Execução, **a confirmar** |
+| P7 | Estornar a parte com o resto em acordo aberto | Segue a P5, e a dívida cai: de 100, pagos 40 e o resto (60) em acordo, estornar os 40 deixa só os 60 a receber | Execução, **a confirmar** |
+| D1 | O que são as "próximas N" | As mensalidades abertas que não venceram, sem desconto nem parcial, e depois as que ainda vão ser geradas (fica pendente na contratação). A vencida com a data empurrada e a que nasce já vencida não recebem nem gastam. N de 1 a 12 | Execução, **a confirmar** |
 | D2 | Quem aceita desconto por N | Recorrente `ATIVA`, fora da Kiwify automática. Contrato fechado, acordo e parcela única não | Execução, **a confirmar** |
 | D3 | Enquanto há pendente | Um por vez; troca de plano recusada; alterar o valor para menos que o desconto é recusado | Execução, **a confirmar** |
 | D4 | Cancelar o desconto | Só o pendente; o que já recebeu desconto continua | Execução, **a confirmar** |

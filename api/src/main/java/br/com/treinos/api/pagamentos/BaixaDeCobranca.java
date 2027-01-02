@@ -133,7 +133,9 @@ public class BaixaDeCobranca {
             return resultado(t, false);
         }
         if (parte.getSituacao() != CobrancaAluno.Situacao.PAGA) {
-            throw new ConflictException("Só uma cobrança paga pode ter a baixa desfeita.", "COBRANCA_NAO_PAGA");
+            throw new ConflictException(parte.getSituacao() == CobrancaAluno.Situacao.CONTESTADA
+                    ? "Este pagamento está contestado: use Manter paga e depois desfaça a baixa."
+                    : "Só uma cobrança paga pode ter a baixa desfeita.", "COBRANCA_NAO_PAGA");
         }
         CobrancaAluno original = cobrancas.buscarParaAlterar(parte.getParcialDeId()).orElseThrow(Travas::cobrancaNaoEncontrada);
         if (original.getSituacao() != CobrancaAluno.Situacao.ABERTA || original.getAsaasCobrancaId() != null) {
@@ -151,8 +153,9 @@ public class BaixaDeCobranca {
     private void exigirSemRestoAberto(CobrancaAluno c) {
         if (c.getParcialDeId() != null && cobrancas.findById(c.getParcialDeId())
                 .filter(o -> o.getSituacao() == CobrancaAluno.Situacao.ABERTA).isPresent()) {
-            throw new ConflictException("Este é um pagamento parcial de uma cobrança em aberto: use Desfazer a baixa.",
-                    "PAGAMENTO_PARCIAL");
+            String saida = c.getSituacao() == CobrancaAluno.Situacao.CONTESTADA
+                    ? "use Manter paga e depois Desfazer a baixa." : "use Desfazer a baixa.";
+            throw new ConflictException("Este é um pagamento parcial de uma cobrança em aberto: " + saida, "PAGAMENTO_PARCIAL");
         }
     }
 

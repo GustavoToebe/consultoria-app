@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.treinos.api.web.Fuso;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -102,9 +103,9 @@ class GeradorDeCobrancas {
         return Optional.of(cobrancas.save(nova));
     }
 
-    /** O desconto pendente (V630) entra na mensalidade ao nascer; a que a Kiwify cobra sai cheia e não o consome. */
+    /** O desconto pendente (V630) entra na mensalidade ao nascer; a da Kiwify e a que nasce vencida saem cheias e não o consomem. */
     private void descontar(ContratacaoAluno contratacao, CobrancaAluno nova) {
-        if (!contratacao.temDescontoPendente() || automatica.eh(nova)) {
+        if (!contratacao.temDescontoPendente() || automatica.eh(nova) || nova.vencida(LocalDate.now(Fuso.BRASILIA))) {
             return;
         }
         Long valor = contratacao.valorComDesconto(nova.getValorCentavos());

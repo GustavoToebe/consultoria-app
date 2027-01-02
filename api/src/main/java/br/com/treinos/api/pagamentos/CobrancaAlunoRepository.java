@@ -509,9 +509,11 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
 
     /**
      * Tudo o que foi cobrado no intervalo de vencimento, menos as situações {@code fora} (cancelada e renegociada: a original
-     * renegociada vira as parcelas do acordo e contaria em dobro): a base da inadimplência.
+     * renegociada vira as parcelas do acordo e contaria em dobro): a base da inadimplência. A linha de um parcial soma no valor,
+     * mas não na quantidade: é pedaço de uma cobrança já contada.
      */
-    @Query("select sum(c.valorCentavos) as total, count(c) as quantidade from CobrancaAluno c "
+    @Query("select sum(c.valorCentavos) as total, count(case when c.parcialDeId is null then 1 end) as quantidade "
+            + "from CobrancaAluno c "
             + "join Aluno a on a.id = c.alunoId where c.situacao not in :fora and c.vencimento between :de and :ate "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
     Soma cobradoPorVencimento(Collection<CobrancaAluno.Situacao> fora, LocalDate de, LocalDate ate, UUID responsavelId);

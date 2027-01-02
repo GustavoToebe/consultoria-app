@@ -441,6 +441,35 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
         assertThat(valores(aluno)).containsExactly(7_000L);
     }
 
+    @Test
+    void naInadimplenciaPorContagemOParcialNaoContaComoOutraCobranca() throws Exception {
+        UUID aluno = aluno();
+        contratar(aluno, plano("MENSAL", 10_000));
+        jdbc.update("update cobranca_aluno set vencimento = ? where aluno_id = ?::uuid", hoje.minusDays(1), aluno.toString());
+        pagarParte(mensalidades(aluno).get(0), 4_000);
+
+        assertThat(api.get("/financeiro/numeros", admin, 200).get("inadimplenciaPercentual").asDouble()).isEqualTo(100.0);
+    }
+
+    @Test
+    void parteContestadaComAOriginalReabertaDizComoSair() throws Exception {
+        UUID aluno = aluno();
+        contratar(aluno, plano("MENSAL", 10_000));
+        JsonNode feito = pagarParte(mensalidades(aluno).get(0), 4_000);
+        JsonNode resto = feito.get("cobranca");
+        baixar(resto, 200);
+        JsonNode contestada = acao(feito.get("recebimento"), "contestar", 200);
+        acao(atual(aluno, resto), "desfazer-baixa", 200);
+
+        JsonNode recusa = acao(contestada, "estornar", 409);
+        assertThat(codigo(recusa)).isEqualTo("PAGAMENTO_PARCIAL");
+        assertThat(recusa.toString()).contains("Manter paga");
+        assertThat(acao(contestada, "desfazer-baixa", 409).toString()).contains("Manter paga");
+
+        acao(acao(contestada, "manter-paga", 200), "desfazer-baixa", 200);
+        conferirTotais(0, 10_000);
+    }
+
     // ---- desconto nas próximas N ----
 
     private static Map<String, Object> pedidoDeDesconto(JsonNode contratacao, int quantidade, Long valor, Integer percentual) {
@@ -595,6 +624,43 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
         JsonNode parcelaUnica = contratar(unico, plano("PARCELA_UNICA", 5_000));
         assertThat(codigo(api.post(rotaDoDesconto(parcelaUnica) + "/previa", admin, pedidoDeDesconto(parcelaUnica, 1, 100L, null),
                 409))).isEqualTo("CONTRATACAO_NAO_RECORRENTE");
+    }
+
+    @Test
+    void aAbertaComDividaVencidaEDataEmpurradaNaoRecebeNemGastaODesconto() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratar(aluno, plano("MENSAL", 10_000));
+        jdbc.update("update cobranca_aluno set vencimento = ? where aluno_id = ?::uuid", hoje.minusDays(1), aluno.toString());
+        JsonNode c = mensalidades(aluno).get(0);
+        api.post("/cobrancas/" + id(c) + "/vencimento", admin,
+                Map.of("vencimento", hoje.plusDays(3).toString(), "versao", c.get("versao").asLong()), 200);
+
+        JsonNode feito = api.post(rotaDoDesconto(contratacao), admin, confirmacao(contratacao, 1, 3_000L, null), 201);
+
+        assertThat(feito.get("pendentes").asInt()).isEqualTo(1);
+        assertThat(valores(aluno)).containsExactly(10_000L);
+    }
+
+    @Test
+    void aQueNasceJaVencidaNaoConsomeODescontoPendente() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratar(aluno, plano("MENSAL", 10_000));
+        // Rotina atrasada três meses: só a mensalidade de três meses atrás existe.
+        jdbc.update("update contratacao_aluno set inicio = (inicio - interval '3 months')::date, "
+                + "ancora = (ancora - interval '3 months')::date where aluno_id = ?::uuid", aluno.toString());
+        jdbc.update("update cobranca_aluno set competencia = (competencia - interval '3 months')::date, "
+                + "vencimento = (vencimento - interval '3 months')::date where aluno_id = ?::uuid", aluno.toString());
+
+        Map<String, Object> corpo = confirmacao(contratacao, 2, 3_000L, null);
+        JsonNode previa = api.post(rotaDoDesconto(contratacao) + "/previa", admin, corpo, 200);
+        assertThat(previa.get("cobrancas")).hasSize(2);
+        assertThat(previa.get("totalDepoisCentavos").asLong()).isEqualTo(14_000);
+        api.post(rotaDoDesconto(contratacao), admin, corpo, 201);
+
+        rotina.rodarNa(consultoriaDe(aluno), hoje);
+
+        assertThat(valores(aluno)).containsExactly(10_000L, 10_000L, 10_000L, 7_000L);
+        assertThat(contratacao(aluno).get("desconto").get("restantes").asInt()).isEqualTo(1);
     }
 
     @Test

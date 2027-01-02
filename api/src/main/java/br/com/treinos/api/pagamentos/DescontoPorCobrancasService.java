@@ -88,11 +88,17 @@ public class DescontoPorCobrancasService {
         List<ItemDoDesconto> itens = aplicar(c, r, UUID.randomUUID());
         int pendentes = c.getDescontoRestantes();
         LocalDate retomadaEm = contaLocal.cobrancasRetomadasEm(c.getConsultoriaId());
-        for (int n = 0; n < pendentes; n++) {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        for (int n = 0; n < pendentes; ) {
             var nova = gerador.adiantar(c, retomadaEm).orElse(null);
             if (nova == null) {
                 break;
             }
+            // A que nasce já vencida (rotina atrasada) não leva o desconto e fica fora da prévia.
+            if (nova.getVencimento().isBefore(hoje)) {
+                continue;
+            }
+            n++;
             long antes = nova.getValorOriginalCentavos() == null ? nova.getValorCentavos() : nova.getValorOriginalCentavos();
             itens.add(new ItemDoDesconto(null, null, nova.getCompetencia(), nova.getVencimento(), antes, nova.getValorCentavos(),
                     null, false));
@@ -125,10 +131,15 @@ public class DescontoPorCobrancasService {
         String motivo = Buscas.opcional(r.motivo());
         List<ItemDoDesconto> itens = new ArrayList<>();
         int aplicadas = 0;
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         for (CobrancaAluno m : cobrancas.aVencerTravadas(c.getId(), CobrancaAluno.Tipo.MENSALIDADE,
-                CobrancaAluno.Situacao.ABERTA, LocalDate.now(Fuso.BRASILIA))) {
+                CobrancaAluno.Situacao.ABERTA, hoje)) {
             if (aplicadas == r.quantidade()) {
                 break;
+            }
+            // Dívida já vencida com a data empurrada: como ao alterar e trocar o plano, não é "próxima".
+            if (m.vencimentoDaDivida().isBefore(hoje)) {
+                continue;
             }
             MantidaSemDesconto mantida = mantida(m);
             long antes = m.getValorCentavos();
