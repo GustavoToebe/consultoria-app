@@ -357,6 +357,18 @@ const TREINADOR: Guia = {
       ],
     },
     {
+      id: 'tarefas',
+      titulo: 'Tarefas (aplicativo de computador)',
+      itens: [
+        { titulo: 'Onde fica', texto: 'Só no aplicativo de computador, no menu, em Acompanhamento. No navegador e no celular as tarefas não aparecem. O aplicativo se baixa em **Aparência e preferências**.' },
+        { titulo: 'Criar uma tarefa', texto: 'Escreva no campo **Nova tarefa** e aperte Enter: ela entra em Sem data e o campo fica pronto para a próxima.\n\nEm **Mais opções** você põe o dia e a hora, a repetição, o aluno ou interessado e uma observação. Na ficha do aluno, o botão **Criar tarefa** já abre com ele escolhido.' },
+        { titulo: 'Concluir e desfazer', texto: 'Toque na bolinha para concluir. O aviso que aparece tem **Desfazer**; depois dele, abra **Concluídas** e toque na bolinha de novo. As concluídas saem da lista 90 dias depois.\n\nNão há excluir: o que não precisa mais ser feito, conclua.' },
+        { titulo: 'Repetir', texto: 'Uma tarefa pode repetir todo dia, toda semana (nos dias que você marcar) ou todo mês. Ao concluir, a próxima entra na lista, na primeira data depois de hoje. No mensal, o mês que não tem o dia é pulado.' },
+        { titulo: 'Aviso na hora', texto: 'Tarefa com hora vira uma notificação do computador quando a hora chega, com o aplicativo aberto. Com ele fechado, não há aviso.' },
+        { titulo: 'Quem vê', texto: 'Só você vê as suas tarefas; nem o Administrador vê as dos outros. Se você perder o acesso ao aluno ou interessado, a tarefa continua, sem o nome. Sem internet, não dá para criar nem concluir.' },
+      ],
+    },
+    {
       id: 'comunidade',
       titulo: 'Comunidade (vídeos e mural)',
       itens: [

@@ -4053,3 +4053,17 @@ export const corrigirTrechoDaFonte = (id: string, trechoId: string, corpo: Pick<
   requisicao<import("./tipos").TrechoDaFonte>(`/agente/fontes/${seg(id)}/trechos/${seg(trechoId)}`, { metodo: "PUT", corpo });
 export const excluirFonte = (id: string) =>
   requisicao<void>(`/agente/fontes/${seg(id)}`, { metodo: "DELETE" });
+
+// ---- Tarefas do treinador (só no app de computador) ----
+
+export const listarTarefas = () => requisicao<import("./tipos").Tarefa[]>("/tarefas");
+/** Idempotente pelo `pedidoId`. */
+export const criarTarefa = (corpo: import("./tipos").TarefaNova) =>
+  requisicao<import("./tipos").Tarefa>("/tarefas", { metodo: "POST", corpo });
+export const alterarTarefa = (id: string, corpo: import("./tipos").TarefaDados & { versao: number }) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}`, { metodo: "PUT", corpo });
+/** Idempotente; se a tarefa se repete, a API cria só a próxima. */
+export const concluirTarefa = (id: string) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/concluir`, { metodo: "POST" });
+export const reabrirTarefa = (id: string) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/reabrir`, { metodo: "POST" });

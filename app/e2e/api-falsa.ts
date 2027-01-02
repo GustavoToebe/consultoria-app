@@ -203,6 +203,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /primeiros-passos': { corpo: { feitos: [], dispensado: false, alunoId: null, plano: null } },
     'PUT /primeiros-passos/marcas/{marca}': { status: 204 },
     'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
+    // Tarefas: só o app de computador pede (o aviso do layout do treinador, `e2e/desktop-atualizacao.spec.ts`).
+    'GET /tarefas': { corpo: [] },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
     // O cartão "Contas a pagar" do Início (quem vê o financeiro): sem nada a pagar, ele não aparece.
