@@ -615,6 +615,11 @@ test('aluno vê os próximos compromissos no Início, só leitura', async ({ pag
   await expect(page.getByText('Cancelado', { exact: true })).toBeVisible();
   // Só leitura: nada de marcar, remarcar ou cancelar.
   await expect(page.getByRole('button', { name: /compromisso/i })).toHaveCount(0);
+  // O toque no aviso abre o Início já nos compromissos, e o parâmetro sai do endereço para o próximo toque valer.
+  await page.setViewportSize({ width: 390, height: 560 });
+  await page.goto('/aluno?secao=compromissos');
+  await expect(page.getByText('Seus compromissos')).toBeInViewport();
+  await expect(page).toHaveURL(/\/aluno$/);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

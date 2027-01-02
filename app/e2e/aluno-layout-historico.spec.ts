@@ -5,7 +5,7 @@ import type { AvaliacaoFisica } from '../src/api/avaliacaoFisicaTipos';
 import type { Atualizacao, DiaDeTreino, PastaDoAluno, ProgressoPonto, RegistroPeso } from '../src/api/tipos';
 import { medidasVazias } from '../src/dominio/avaliacaoFisica';
 import { somarDias } from '../src/dominio/formatos';
-import { ALUNO, erroApi, sessao, simularApi, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, sessao, simularApi, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
 
 /**
@@ -103,8 +103,8 @@ const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentEl
 /** Quantas colunas distintas (x arredondado a 8 px) os elementos ocupam. */
 const colunasDe = async (locs: Locator[]) => new Set(await Promise.all(locs.map(async (l) => Math.round((await caixa(l)).x / 8)))).size;
 
-test('390: sem abas, todos os cartões numa coluna, com Peso, Avaliação e Fotos no fim (o ?aba= do endereço é ignorado)', async ({ page }) => {
-  const { errosDaPagina } = await abrir(page, 390, '/aluno/historico?aba=corpo');
+test('390: sem abas, todos os cartões numa coluna, com Peso, Avaliação e Fotos no fim', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 390);
   await expect(abaDaTela(page, 'Corpo')).toHaveCount(0);
   const nomes = ['Atualizações', 'Registros e cargas', 'Progresso por exercício', 'Peso', 'Avaliação física', 'Fotos'];
   const caixas = [];
@@ -114,6 +114,18 @@ test('390: sem abas, todos os cartões numa coluna, com Peso, Avaliação e Foto
     expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThan(2);
   }
   expect(await semRolagemDeLado(page)).toBe(true);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('390: o aviso "Nova avaliação pedida" (?aba=corpo) cai na Avaliação física, mesmo com dados demorando acima dela', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 390, '/aluno/historico?aba=corpo', {
+    altura: 844, ricos: true,
+    extra: { 'GET /aluno/execucoes': async (_p, route) => { await new Promise((r) => setTimeout(r, 800)); await json(route, DIAS_RICOS); } },
+  });
+  await expect(page.getByText('Exercício sae1', { exact: true }).or(page.getByText('Peito e tríceps', { exact: true })).first()).toBeAttached();
+  await expect(titulo(page, 'Avaliação física')).toBeInViewport();
+  await expect(titulo(page, 'Atualizações')).not.toBeInViewport();
+  await expect(abaDaTela(page, 'Corpo')).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 

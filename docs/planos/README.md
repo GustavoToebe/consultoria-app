@@ -3,6 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
+- [Menos atrito do aluno, pacote A](menos-atrito-pacote-a.md) · Em andamento (branch `menos-atrito-pacote-a`; falta a CI). Seguir sem pular o descanso, salvar o treino de ontem, voltar direto ao exercício, trocar uma foto no lugar dela e avisos que abrem a tela certa.
 - [App de computador: tarefas, foco, painel e música](desktop-painel-tarefas-e-foco.md) · Em andamento (Tarefas na `main`; Foco e relógio escrito na branch `desktop-foco-32`, faltando testar; faltam Painel e Música).
 - [Ramos e planos com situação vencida](ramos.md) · Foto de 31/12: o que ainda está fora da main e o que já pode sair.
 - [Letra legível no app do aluno](letra-legivel-no-app-do-aluno-30-12.md) · Em andamento (branch `aluno-letra-legivel`; falta a CI). Recado do treinador numa peça só, trocas da dieta em botão e lista, e nada que o aluno precise ler em cinza ou menor que 15 px.

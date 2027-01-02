@@ -29,11 +29,12 @@ export const TEXTO_FOTO_ANTIGA_PENDENTE = 'Uma foto trocada ainda não foi apaga
 
 /**
  * A foto no "Ajustar foto". `nova`: acabou de ser escolhida (já reduzida e sem EXIF) e ainda não entrou na pergunta; as
- * outras escolhidas de uma vez esperam em `depois`. `lista`: reaberta da lista, entra no lugar dela.
+ * outras escolhidas de uma vez esperam em `depois`. `lista`: reaberta da lista (ou a `outra` escolhida no "Trocar"), entra
+ * no lugar dela.
  */
 type EmAjuste =
   | { tipo: 'nova'; chave: string; perguntaId: string; foto: FotoPronta; origem: OrigemDaFoto; teto: number; depois: FotoPronta[] }
-  | { tipo: 'lista'; chave: string; perguntaId: string; foto: FotoPronta; item: ItemDeFoto; descartar: () => Promise<void> };
+  | { tipo: 'lista'; chave: string; perguntaId: string; foto: FotoPronta; item: ItemDeFoto; outra?: boolean; descartar: () => Promise<void> };
 export interface EstadoDasFotos { respostas: RespostasAtualizacao; locais: FotosLocais }
 
 interface Entrada {
@@ -62,8 +63,8 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
   const [emAjuste, setEmAjuste] = useState<EmAjuste | null>(null);
   // Recusa da foto (formato, tamanho, leitura, falha ao cobrir ou subir): fica perto da foto, não num aviso solto.
   const [erroDaFoto, setErroDaFoto] = useState<ErroDaFoto | null>(null);
-  const mostrarErro = (perguntaId: string, erro: unknown) =>
-    setErroDaFoto(erro instanceof FotoRecusada ? { perguntaId, texto: erro.message, motivo: erro.motivo } : { perguntaId, texto: textoDoErro(erro) });
+  const mostrarErro = (perguntaId: string, erro: unknown, trocando?: ItemDeFoto) =>
+    setErroDaFoto(erro instanceof FotoRecusada ? { perguntaId, texto: erro.message, motivo: erro.motivo, trocando } : { perguntaId, texto: textoDoErro(erro) });
   const configuracao = useCarregar(`${usuarioId}:${online}`, () => buscarConfiguracaoDeFotos(usuarioId, online));
   const habilitado = configuracao.carregando ? null : configuracao.dados ? configuracao.dados.habilitado : null;
   const maximo = configuracao.dados?.maximoPorPergunta ?? 6;
@@ -101,7 +102,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     const teto = Math.min(limite, maximo);
     const vagas = vagasDeFoto(enviadas.length, (locais[perguntaId] ?? []).length, teto);
     if (vagas === 0) {
-      avisar(teto === 1 ? 'Esta pergunta aceita uma foto. Remova a atual para trocar.' : `Esta pergunta aceita até ${teto} fotos.`);
+      avisar(teto === 1 ? 'Esta pergunta aceita uma foto. Use "Trocar" na foto atual.' : `Esta pergunta aceita até ${teto} fotos.`);
       return;
     }
     if (!fotosLocaisDisponiveis && !online) {
@@ -223,7 +224,8 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
         // A original reduzida só sai depois de a ajustada estar guardada (uma falha deixa tentar de novo).
         if (ajustada) await apagarTemporaria(atual.foto.uri);
       } else {
-        if (ajustada) await substituir(atual.perguntaId, atual.item, ajustada);
+        // Sem mexer: a reaberta fica como está; a outra escolhida entra como veio.
+        if (ajustada || atual.outra) await substituir(atual.perguntaId, atual.item, ajustada ?? atual.foto);
         await atual.descartar();
       }
       ajustada = null;
@@ -289,6 +291,26 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     }
   };
 
+  /** "Trocar" na lista: a foto escolhida abre o ajuste e, no "Usar foto", entra no lugar da antiga (`substituir`). */
+  const trocarItem = async (perguntaId: string, item: ItemDeFoto, origem: OrigemDaFoto) => {
+    if (!editavel || ocupado || emAjuste || !destino) return;
+    if (!online && (item.tipo === 'enviada' || !fotosLocaisDisponiveis)) {
+      avisar('Conecte-se à internet para trocar uma foto já enviada.');
+      return;
+    }
+    setOcupado(true);
+    setErroDaFoto(null);
+    try {
+      const { fotos: [foto], recusa } = await escolherFotos(origem, 1);
+      if (foto) setEmAjuste({ tipo: 'lista', chave: novoUid(), perguntaId, foto, item, outra: true, descartar: () => apagarTemporaria(foto.uri) });
+      if (recusa) setErroDaFoto({ perguntaId, texto: recusa });
+    } catch (erro) {
+      mostrarErro(perguntaId, erro, item);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
   /**
    * No envio: sobe as fotos que estão no aparelho, uma a uma, e as troca por ids nas respostas (o rascunho é regravado a
    * cada foto, então uma falha no meio não perde as que já subiram). Devolve as respostas completas; lança o erro da
@@ -340,6 +362,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
       abrir: abrirAjuste,
       usar: usarAjuste,
       trocar: trocarFotoDoAjuste,
+      trocarItem,
       fechar: fecharAjuste,
     },
   };

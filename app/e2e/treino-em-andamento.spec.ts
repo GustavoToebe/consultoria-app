@@ -70,7 +70,7 @@ const TEMAS = [undefined, 'AREIA', 'ESCURO'] as const;
 for (const largura of [390, 1280]) {
   for (const tema of TEMAS) {
     const nomeDoTema = tema?.toLowerCase() ?? 'claro';
-    test(`treino de hoje começado: o Hoje vira "Continuar treino", sem faixa repetida, e abre a lista do dia (${largura} px, ${nomeDoTema})`, async ({ page }) => {
+    test(`treino de hoje começado: o Hoje vira "Continuar treino", sem faixa repetida, e volta ao exercício (${largura} px, ${nomeDoTema})`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 844 });
       const api = await abrir(page, { tema });
       // Sem série marcada: o Hoje de sempre, sem faixa.
@@ -83,10 +83,10 @@ for (const largura of [390, 1280]) {
       // Sai da execução pela navegação do app.
       await sairParaOInicio(page);
       await expect(continuar(page)).toBeVisible();
-      // Um botão só para a lista do dia: sem a faixa, sem o "Começar treino" e sem o "Ver a lista".
+      // Um "Continuar" só: sem a faixa e sem o "Começar treino"; o "Ver a lista" fica ao lado (item 68).
       await expect(faixa(page)).toHaveCount(0);
       await expect(verTreino(page)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Ver a lista/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Ver a lista: Peito e tríceps', exact: true })).toBeVisible();
       await expect(algumContinuar(page)).toHaveCount(1);
       await expect(page.getByText('1 de 6 séries feitas', { exact: true })).toBeVisible();
       // Plano de um treino só, começado: "1 de 1 treino" sem comemorar ao lado de "1 de 6 séries feitas".
@@ -106,13 +106,15 @@ for (const largura of [390, 1280]) {
       await page.goto('/aluno');
       await expect(continuar(page)).toBeVisible();
       await continuar(page).click();
-      await expect(page).toHaveURL(LISTA);
+      // Sem o exercício em memória, o primeiro com série por fazer.
+      await expect(page).toHaveURL(EXERCICIO);
+      await expect(serie(page, 1)).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
     });
   }
 }
 
-test('sem internet o "Continuar treino" aparece e abre a lista (dados do aparelho)', async ({ page }) => {
+test('sem internet o "Continuar treino" aparece e volta ao exercício (dados do aparelho)', async ({ page }) => {
   const api = await abrir(page);
   await page.goto(EXERCICIO);
   await expect(serie(page, 1)).toBeVisible();
@@ -122,8 +124,8 @@ test('sem internet o "Continuar treino" aparece e abre a lista (dados do aparelh
   await sairParaOInicio(page);
   await expect(continuar(page)).toBeVisible();
   await continuar(page).click();
-  await expect(page).toHaveURL(LISTA);
-  await expect(page.getByLabel('1 série feita', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(EXERCICIO);
+  await expect(serie(page, 1)).toBeChecked();
   await page.context().setOffline(false);
   expect(api.errosDaPagina).toEqual([]);
 });
@@ -158,6 +160,9 @@ for (const largura of [390, 1280]) {
     expect(hoje!.y + hoje!.height).toBeLessThanOrEqual(844);
     await page.screenshot({ path: captura(`treino-em-andamento-outra-divisao-${largura}.png`) });
     await continuar(page, 'Costas e bíceps').click();
+    await expect(page).toHaveURL('/aluno/sessao/sy/sye1?data=2026-10-19');
+    await page.goBack();
+    await page.getByRole('button', { name: 'Ver a lista: Costas e bíceps', exact: true }).click();
     await expect(page).toHaveURL('/aluno/sessao/sy?data=2026-10-19');
     expect(api.errosDaPagina).toEqual([]);
   });

@@ -1,3 +1,5 @@
+import { DESTINO_DA_PESQUISA } from './satisfacao';
+
 /**
  * Aviso no celular quando um compromisso muda (push do Expo; plano `docs/planos/push-do-expo.md`). Regras puras: a camada
  * nativa (`aluno/push/pushNativo`) só obtém o token do aparelho e as rotas só o enviam à API.
@@ -30,6 +32,27 @@ export function plataformaDoPush(os: string): PlataformaDoPush | null {
 
 export function tokenDePushValido(token: unknown): token is string {
   return typeof token === 'string' && token.length <= TOKEN_TAMANHO_MAXIMO && FORMATO_DO_TOKEN.test(token);
+}
+
+/** O treino: quem navega atualiza o plano antes (o aviso chega com o plano novo ainda fora do aparelho). */
+export const DESTINO_DO_TREINO = '/aluno/treino';
+
+/** Código do push (`TipoDePush` da API) ou do lembrete local → a tela do assunto. */
+const DESTINOS = new Map<unknown, string>([
+  ['plano', DESTINO_DO_TREINO],
+  ['treino', DESTINO_DO_TREINO],
+  ['compromisso', '/aluno?secao=compromissos'],
+  ['atualizacao', '/aluno/atualizacao'],
+  ['registro', '/aluno/ciclo'],
+  ['satisfacao', DESTINO_DA_PESQUISA],
+  ['mensagem', '/aluno/mensagens'],
+  ['conquistas', '/aluno/conquistas'],
+]);
+
+/** Onde o toque num aviso do aluno abre. Só o toque no corpo (ação padrão); tipo desconhecido só abre o app (`null`). */
+export function destinoDoToqueDoAluno(dados: unknown, acao: string, acaoPadrao: string): string | null {
+  if (acao !== acaoPadrao || !dados || typeof dados !== 'object') return null;
+  return DESTINOS.get((dados as { tipo?: unknown }).tipo) ?? null;
 }
 
 /**

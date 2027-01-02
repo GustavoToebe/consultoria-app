@@ -37,6 +37,7 @@ import { daSemana, quantasSemanas, semanaSugerida } from '../../dominio/semanasD
 import { textoDoHojeConcluido } from '../../dominio/conclusaoNaTela';
 import { primeiroPorFazer } from '../../dominio/semana';
 import { diaDaSemana } from '../../dominio/formatos';
+import { useContinuarTreino } from '../../aluno/barra/TreinoEmAndamento';
 import { dietaNoInicio, estadoDoHoje, proximoTreino, TEXTO_PLANO_NOVO_RECUSADO } from '../../dominio/inicioDoAluno';
 import { useAluno } from '../../offline/AlunoProvider';
 import { CartaoInstalarPwa } from '../../pwa/CartaoInstalarPwa';
@@ -102,6 +103,7 @@ export default function InicioAluno() {
   const andamento = useTreinoEmAndamento(treino?.versaoId ?? null, completo, hoje);
   // Subiu de patente e não viu (fechou antes, estava sem internet): comemora aqui, uma vez, fora de treino e com a fila enviada.
   const comemoracao = useComemoracaoDaPatente(online && retornoHabilitado && pendentes === 0 ? 'novidades-no-inicio' : null, { ocupado: !!andamento, divisaoSoAVista: true, comFimDeTemporada: true });
+  const continuar = useContinuarTreino(treino?.versaoId ?? '', hoje);
   const andamentoNoHoje = !!andamento && estadoHoje.tipo === 'treino' && estadoHoje.sessao.uid === andamento.sessao.uid;
 
   // Na web larga (`largo`) a vitrine leva o "Ver tudo" no cabeçalho do cartão e o Hoje, a Dieta e a Água ganham o desenho
@@ -119,6 +121,7 @@ export default function InicioAluno() {
             hoje={hoje}
             concluido={concluido}
             emAndamento={andamentoNoHoje ? andamento.texto : null}
+            aoContinuar={andamentoNoHoje ? () => continuar(andamento.sessao) : undefined}
             descarte={andamentoNoHoje && treino ? <DescartarTreinoEmAndamento versaoId={treino.versaoId} sessaoUid={andamento.sessao.uid} nome={andamento.sessao.nome} data={hoje} /> : null}
             carregando={semPacote && carregando}
             comExercicios={largo}
@@ -139,7 +142,7 @@ export default function InicioAluno() {
       // se o treinador pôs meta, o cartão não mostra uma que pode trocar na tela.
       case 'agua': return dietaDoPlano !== undefined ? <CartaoAguaDoDia compacto botoesCheios={largo} metaLitros={dietaDoPlano?.conteudo.aguaLitros ?? null} /> : null;
       case 'pendencias': return pacote ? <ParaFazer estreito={largo} /> : null;
-      case 'compromissos': return <CartaoCompromissos />;
+      case 'compromissos': return <CartaoCompromissos assentou={!semPacote && !dieta.carregando} />;
       case 'semana': return pacote ? <ProgressoSemana hoje={hoje} treinoEmAndamento={andamentoNoHoje} /> : null;
       case 'nivel': return <CartaoDaPatente comemoracao={comemoracao} />;
       case 'vitrine': return largo ? <CartaoVitrineLarga itens={vitrine} /> : <CartaoVitrineDoInicio itens={vitrine} />;
@@ -267,6 +270,7 @@ function SecaoHojeDoInicio({
   hoje,
   concluido,
   emAndamento,
+  aoContinuar,
   descarte,
   carregando,
   comExercicios,
@@ -277,6 +281,7 @@ function SecaoHojeDoInicio({
   hoje: string;
   concluido: { texto: string; aoVerResumo: () => void } | null;
   emAndamento: string | null;
+  aoContinuar?: () => void;
   descarte: ReactNode;
   carregando: boolean;
   comExercicios: boolean;
@@ -294,6 +299,7 @@ function SecaoHojeDoInicio({
           proximo={proximo}
           concluido={concluido}
           emAndamento={emAndamento}
+          aoContinuar={aoContinuar}
           descarte={descarte}
           comExercicios={comExercicios}
           erro={erro}

@@ -31,12 +31,20 @@ export interface AjusteDasFotos {
    */
   usar: (tamanho: Tamanho | null, enquadramento: Enquadramento, cobertura?: Cobertura | null) => Promise<void>;
   trocar: () => Promise<void>;
+  /** "Trocar" na lista: escolhe outra foto, que passa pelo ajuste e entra no lugar desta; a antiga só sai depois. */
+  trocarItem: (perguntaId: string, item: ItemDeFoto, origem: OrigemDaFoto) => Promise<void>;
   /** Descarta a foto em ajuste (recém-escolhida não entra; reaberta fica como estava). */
   fechar: () => void;
 }
 
 /** Por que a última foto não entrou, na pergunta em que aconteceu (fica perto da foto até a próxima tentativa). */
-export interface ErroDaFoto { perguntaId: string; texto: string; motivo?: MotivoDaRecusa }
+export interface ErroDaFoto {
+  perguntaId: string;
+  texto: string;
+  motivo?: MotivoDaRecusa;
+  /** A foto que estava sendo trocada: a nova tentativa troca a mesma, em vez de acrescentar outra. */
+  trocando?: ItemDeFoto;
+}
 
 /**
  * O que a pergunta FOTOS precisa do formulário da atualização do aluno. Sem este contexto (tela do treinador) a pergunta

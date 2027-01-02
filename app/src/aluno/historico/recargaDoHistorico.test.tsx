@@ -48,6 +48,8 @@ jest.mock('../../ui/Cabecalho', () => ({ Cabecalho: () => null }));
 jest.mock('../../ui/BarraDeFiltros', () => ({ BarraDeFiltros: () => null, GrupoDoPainel: () => null }));
 jest.mock('../../ui/Escolha', () => ({ Escolha: () => null }));
 jest.mock('../../ui/Abas', () => ({ Abas: () => null }));
+jest.mock('../../ui/RolagemComTopo', () => ({ useRolagem: () => ({ rolarAte: () => undefined }) }));
+jest.mock('../../ui/AlvoDeRolagem', () => ({ AlvoDeRolagem: ({ children }: { children: unknown }) => children }));
 jest.mock('../../ui/NoPlano', () => ({ NoPlano: () => null }));
 jest.mock('../../ui/PrincipalComApoio', () => ({ PrincipalComApoio: () => null }));
 jest.mock('../../ui/Botao', () => ({ Botao: () => null }));

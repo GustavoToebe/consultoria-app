@@ -58,7 +58,7 @@ export function reagendarLembretesAtualizacao(usuarioId:string,atualizacao:Atual
       if(encerrados.has(usuarioId))return;
       await Notifications.scheduleNotificationAsync({
         identifier:`${prefixo(usuarioId)}${lembrete.chave}`,
-        content:{title:'Sua atualização',body:lembrete.texto,data:{atualizacao:true},sound:false},
+        content:{title:'Sua atualização',body:lembrete.texto,data:{tipo:'atualizacao'},sound:false},
         trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:lembrete.data,channelId:CANAL},
       });
     }

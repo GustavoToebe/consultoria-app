@@ -97,7 +97,8 @@ for (const largura of [390, 1280]) {
   test(`descanso: "−15", "+15" e "Pular" com pelo menos 44 × 44 px (${largura} px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 844 });
     await fixarHoje(page);
-    const sessoes = [sessaoFalsa('sx', 'Treino curto', 1, 1)];
+    // Dois exercícios: a última série do treino não inicia descanso (item 68).
+    const sessoes = [sessaoFalsa('sx', 'Treino curto', 1, 2)];
     sessoes[0]!.exercicios[0]!.series = sessoes[0]!.exercicios[0]!.series.map((s) => ({ ...s, descansoSegundos: 60 }));
     await simularApi(page, {
       ...(await sessaoDeAlunoComTreino(page, sessoes)),

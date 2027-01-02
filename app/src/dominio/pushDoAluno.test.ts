@@ -1,5 +1,5 @@
 import {
-  criarRenovacaoDoPush, deveRegistrarAoAbrir, INTERVALO_RENOVACAO_DO_PUSH_MS, oferecerAvisoNoCelular, plataformaDoPush,
+  criarRenovacaoDoPush, destinoDoToqueDoAluno, deveRegistrarAoAbrir, INTERVALO_RENOVACAO_DO_PUSH_MS, oferecerAvisoNoCelular, plataformaDoPush,
   tokenDePushValido,
 } from './pushDoAluno';
 
@@ -24,6 +24,30 @@ describe('tokenDePushValido', () => {
     expect(tokenDePushValido(`ExponentPushToken[${'a'.repeat(200)}]`)).toBe(false);
     expect(tokenDePushValido(null)).toBe(false);
     expect(tokenDePushValido(42)).toBe(false);
+  });
+});
+
+describe('destinoDoToqueDoAluno', () => {
+  const PADRAO = 'expo.modules.notifications.actions.DEFAULT';
+  it.each([
+    ['plano', '/aluno/treino'],
+    ['treino', '/aluno/treino'],
+    ['compromisso', '/aluno?secao=compromissos'],
+    ['atualizacao', '/aluno/atualizacao'],
+    ['registro', '/aluno/ciclo'],
+    ['satisfacao', '/aluno/satisfacao'],
+    ['mensagem', '/aluno/mensagens'],
+    ['conquistas', '/aluno/conquistas'],
+  ])('%s abre %s', (tipo, destino) => {
+    expect(destinoDoToqueDoAluno({ tipo }, PADRAO, PADRAO)).toBe(destino);
+  });
+  it('tipo que o app não conhece, outra ação ou dado estranho: nada', () => {
+    expect(destinoDoToqueDoAluno({ tipo: 'versao' }, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueDoAluno({ tipo: 'constructor' }, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueDoAluno({}, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueDoAluno({ tipo: 'plano' }, 'outra', PADRAO)).toBeNull();
+    expect(destinoDoToqueDoAluno(null, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueDoAluno('plano', PADRAO, PADRAO)).toBeNull();
   });
 });
 

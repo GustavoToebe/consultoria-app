@@ -389,9 +389,9 @@ export default function ExercicioDaSessao() {
       </View>
     </Tela>
     </View>
-    {/* Fixa embaixo, fora da rolagem: o descanso (azul) quando conta, senão o "Próximo" (na web larga, na coluna das séries). */}
+    {/* Fixa embaixo, fora da rolagem: o descanso (azul) quando conta, senão o "Próximo" (na web larga, na coluna das séries); com o exercício completo, os dois. */}
     {/* Sem a navegação de baixo na execução (30/11), a barra fica colada no fim, acima da barra de gestos e do indicador. */}
-    <SafeAreaView edges={['bottom']}><BarraDescanso proximo={conteudoDaBarra} coluna={colunaDaBarra} /></SafeAreaView>
+    <SafeAreaView edges={['bottom']}><BarraDescanso proximo={conteudoDaBarra} completo={completo} coluna={colunaDaBarra} /></SafeAreaView>
     </AlvoDoVidro>
     <AvisoDeRecorde aviso={aviso} aoFechar={fecharAviso} alvo={alvoDoVidro} />
     <PublicaSerieEmFoco exercicio={e} sessaoUid={sessao.uid} data={data} dia={dia} />

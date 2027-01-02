@@ -2,9 +2,9 @@ import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { registrarPushToken } from '../../api/rotas';
 import { INTERVALO_RENOVACAO_DO_PUSH_MS } from '../../dominio/pushDoAluno';
-import { ouvirToqueDaSatisfacao } from '../satisfacao/toqueDaSatisfacao';
 import { obterPushDoAparelho, pushPermitido } from './pushNativo';
 import { SincronizarPush } from './SincronizarPush';
+import { ouvirToqueNoAviso } from './toqueNoAviso';
 
 /**
  * Renovação do token de push pela área do aluno: ao montar e ao voltar para a frente (no máximo uma vez a cada 24 h), só com
@@ -25,7 +25,9 @@ jest.mock('./pushNativo', () => ({
 const mockNavegar = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockNavegar(...a) } }));
 const mockPararToque = jest.fn();
-jest.mock('../satisfacao/toqueDaSatisfacao', () => ({ ouvirToqueDaSatisfacao: jest.fn(async () => mockPararToque) }));
+const mockAtualizarPlano = jest.fn(async () => undefined);
+jest.mock('../../offline/AlunoProvider', () => ({ useAluno: () => ({ atualizarPlano: mockAtualizarPlano }) }));
+jest.mock('./toqueNoAviso', () => ({ ouvirToqueNoAviso: jest.fn(async () => mockPararToque) }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -121,15 +123,23 @@ it('falha ao registrar não escapa e a próxima volta antes de 24 h não tenta d
 it('o toque no push do convite abre a pesquisa, mesmo com o aviso desligado, e para de ouvir ao sair', async () => {
   mockLigado = false;
   const raiz = await montar();
-  expect(ouvirToqueDaSatisfacao).toHaveBeenCalledTimes(1);
-  jest.mocked(ouvirToqueDaSatisfacao).mock.calls[0][0]('/aluno/satisfacao');
+  expect(ouvirToqueNoAviso).toHaveBeenCalledTimes(1);
+  jest.mocked(ouvirToqueNoAviso).mock.calls[0][0]('/aluno/satisfacao');
   expect(mockNavegar).toHaveBeenCalledWith('/aluno/satisfacao');
+  expect(mockAtualizarPlano).not.toHaveBeenCalled();
   await Renderer.act(async () => raiz.unmount());
   expect(mockPararToque).toHaveBeenCalled();
+});
+
+it('o toque no aviso de plano novo busca o plano e abre o Treino', async () => {
+  await montar();
+  jest.mocked(ouvirToqueNoAviso).mock.calls[0][0]('/aluno/treino');
+  expect(mockAtualizarPlano).toHaveBeenCalledTimes(1);
+  expect(mockNavegar).toHaveBeenCalledWith('/aluno/treino');
 });
 
 it('na web não ouve o toque', async () => {
   Platform.OS = 'web';
   await montar();
-  expect(ouvirToqueDaSatisfacao).not.toHaveBeenCalled();
+  expect(ouvirToqueNoAviso).not.toHaveBeenCalled();
 });

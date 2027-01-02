@@ -4,6 +4,8 @@ import { BarraDoTreinoEmAndamento } from './BarraDoTreinoEmAndamento';
 
 let mockBarraNoApp = true;
 let mockEm: unknown = null;
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('./TreinoEmAndamento', () => ({ useTreinoEmAndamentoAtual: () => mockEm }));
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({ cores: { superficie: '#fff', superficie2: '#eee', divisor: '#ccc', perigo: '#f00', texto: '#000' }, marcaPeca: '#0a0', preferencias: { barraNoApp: mockBarraNoApp } }),
@@ -41,6 +43,7 @@ const noAr = () => {
 describe('BarraDoTreinoEmAndamento', () => {
   beforeEach(() => {
     mockBarraNoApp = true;
+    mockPush.mockClear();
     mockEm = { andamento: ANDAMENTO, exercicioAtual: () => null, voltarAoTreino: jest.fn(), descartar: jest.fn() };
   });
 
@@ -51,6 +54,29 @@ describe('BarraDoTreinoEmAndamento', () => {
   it('com a preferência "barra no app" desligada não aparece (o treino segue em andamento)', () => {
     mockBarraNoApp = false;
     expect(noAr()).toBe(false);
+  });
+
+  const tocarNoMiolo = () => {
+    let tela!: ReturnType<typeof create>;
+    act(() => { tela = create(<BarraDoTreinoEmAndamento />); });
+    act(() => tela.root.findAll((n) => typeof n.props.onPress === 'function')[0]!.props.onPress());
+    act(() => tela.unmount());
+  };
+
+  it('treino de ontem: o toque abre "Salvar treino" daquele dia, não o resumo vazio', () => {
+    const voltarAoTreino = jest.fn();
+    mockEm = { andamento: { ...ANDAMENTO, data: '2026-12-03' }, exercicioAtual: () => null, voltarAoTreino, descartar: jest.fn() };
+    tocarNoMiolo();
+    expect(mockPush).toHaveBeenCalledWith('/aluno/sessao/s1/salvar?data=2026-12-03');
+    expect(voltarAoTreino).not.toHaveBeenCalled();
+  });
+
+  it('treino de hoje: o toque volta ao treino', () => {
+    const voltarAoTreino = jest.fn();
+    mockEm = { andamento: ANDAMENTO, exercicioAtual: () => null, voltarAoTreino, descartar: jest.fn() };
+    tocarNoMiolo();
+    expect(voltarAoTreino).toHaveBeenCalledWith(null);
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('sem treino em andamento não aparece', () => {

@@ -1,6 +1,6 @@
 import { StickyNote, StickyNotePlus } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { contadorDaNota, NOTA_MAXIMA, normalizarNota, notaPertoDoLimite, validarNota } from '../dominio/notaDoExercicio';
 import { useTema } from '../tema/TemaProvider';
@@ -51,7 +51,7 @@ export function BotaoDaNota({ nome, comNota, aberto, aoTocar }: { nome: string; 
 }
 
 /**
- * O campo da nota (aberto) ou a nota gravada em texto secundário (fechado; toque para editar). Salva ao sair do campo e
+ * O campo da nota (aberto) ou a nota gravada em texto secundário (fechado; toque para editar). Salva no "Salvar", ao sair do campo e
  * ao desmontar (o "Próximo" troca de tela sem passar pelo blur no celular): nada digitado se perde. Em branco = apagar.
  * A nota da última vez fica apagada dentro do campo vazio ("Última vez: …"), do aparelho: funciona sem internet.
  */
@@ -87,12 +87,17 @@ export function PainelDaNota({ nota, aberto, aoAbrir, aoFechar }: {
   useEffect(() => () => gravarPendente(pendente.current), []);
 
   const abrir = () => aoAbrir();
+  // O toque no "Salvar" também tira o foco do campo: a segunda chamada espera a primeira e nada sai em dobro.
+  const emCurso = useRef(false);
   const sair = async () => {
+    if (emCurso.current) return;
     const v = validarNota(rascunho);
     if (!v.valida) return setErro(v.problema);
     if (v.texto === nota.texto) return aoFechar();
+    emCurso.current = true;
     setSalvando(true);
     const r = await nota.salvar(v.texto).catch(() => ({ ok: false as const, problema: ERRO_AO_GUARDAR }));
+    emCurso.current = false;
     setSalvando(false);
     if (!r.ok) return setErro(r.problema);
     setErro(null);
@@ -117,11 +122,13 @@ export function PainelDaNota({ nota, aberto, aoAbrir, aoFechar }: {
           erro={erro}
         />
         <View style={estilos.rodape}>
-          <Texto variante="pequeno" accessibilityLiveRegion="polite">{salvando ? 'Guardando…' : 'Salva ao sair do campo.'}</Texto>
+          <Texto variante="pequeno" accessibilityLiveRegion="polite" style={estilos.aviso}>{salvando ? 'Guardando…' : 'Também salva ao sair do campo.'}</Texto>
           <Texto variante="pequeno" numerico cor={perto ? cores.atencao : undefined}
             accessibilityLabel={`${rascunho.length} de ${NOTA_MAXIMA} caracteres`}>
             {contadorDaNota(rascunho)}
           </Texto>
+          <Botao rotulo="Salvar" rotuloAcessivel="Salvar nota" tipo="secundario" tamanho="pequeno" carregando={salvando}
+            aoTocar={() => { void sair(); Keyboard.dismiss(); }} />
         </View>
       </View>
     );
@@ -147,7 +154,8 @@ function gravarPendente(p: { texto: string; salvar: DadosDaNotaDoExercicio['salv
 
 const estilos = StyleSheet.create({
   painel: { gap: espaco(0.5) },
-  rodape: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco(1) },
+  rodape: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  aviso: { flex: 1, minWidth: 0 },
   // Recuo de 8 para o fundo do mouse em cima não colar no texto; a margem negativa mantém o texto na borda dos botões.
   gravada: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE, paddingVertical: espaco(0.5), paddingHorizontal: espaco(1), marginHorizontal: -espaco(1) },
   visto: { flexDirection: 'row', paddingTop: espaco(0.5) },

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { arquivarAparelho, comCadastro, comSemDivisao, lembrarMontagem, temAnilhas, totalDaMontagem, type MontagemDoAparelho } from '../dominio/aparelho';
 import { cargaDigitada, leituraDaCarga, semAdicional, type MudancaDaCarga } from '../dominio/cargaDigitada';
-import { daUltimaVez, registroParaRepetir, resumoDaLinha } from '../dominio/cargaEAjustes';
+import { daUltimaVez, registroParaRepetir, resumoDaLinha, resumoDosAjustes, soOsAjustes } from '../dominio/cargaEAjustes';
 import type { TipoDeEquipamento } from '../dominio/cargasPossiveis';
 import { soNosPontos, type PesoPorPonto } from '../dominio/pesoPorPonto';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
@@ -48,7 +48,8 @@ export interface CargaDaMontagem {
 /**
  * "Carga e ajustes" na série, a única entrada da máquina, das anilhas e da carga extra. Sem nada, um botão; com registro para
  * repetir e a série vazia, o cartão "Da última vez" ("Usar" põe tudo num toque, como carga digitada pelo aluno; tocar no resto
- * abre a folha nele); depois de usar, uma linha com o resumo. Peso digitado à mão fica no campo: o cartão não passa por cima.
+ * abre a folha nele); depois de usar, uma linha com o resumo. Peso digitado à mão fica no campo: o cartão
+ * passa a oferecer só os ajustes ("Usar ajustes"), que não mexem nele.
  * Na máquina de três pontos (`porPonto`) quem fala é a `FaixaDosPontos`.
  */
 export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior, aparelho, montagem, passoKg, carga, porPonto, aoMudar }: CargaEAjustesDoExercicio & {
@@ -83,6 +84,8 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
   const sugerida = repetir?.montagem ?? null;
   // Anilhas fora dos pontos do treinador ("Suporte 1") não têm onde aparecer: ficam a máquina e os ajustes.
   const guardada = soNosPontos(sugerida, porPonto?.divisao);
+  const ajustes = carga.digitada && !gravada ? soOsAjustes(guardada) : null;
+  const textoDosAjustes = ajustes && resumoDosAjustes(ajustes.ajustes);
   // Peso digitado à mão ou já montado: a divisão sugerida sai da faixa e da folha.
   const divisaoSugerida = porPonto?.sugestao && !carga.digitada && !(montagem && temAnilhas(montagem)) ? porPonto.sugestao : null;
   // Na máquina e nos ajustes que a série já tiver.
@@ -118,30 +121,35 @@ export function AparelhoDaSerie({ numero, exercicio, modalidade, tipo, anterior,
   const abrir = () => setAberta(true);
   const titulo = anterior?.deHoje ? `Da série ${numero - 1}` : 'Da última vez';
 
+  const cartaoDaUltima = (texto: string, rotulo: string, aoUsar: () => void) => (
+    <View style={[estilos.caixa, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${titulo}: ${texto}. Abrir ${nome.toLowerCase()}`} onPress={abrir}
+        style={(estado) => [estilos.abrir, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
+        <Texto variante="pequeno">{titulo}</Texto>
+        <Texto style={estilos.texto}>{texto}</Texto>
+      </Pressable>
+      <Botao rotulo={rotulo} rotuloAcessivel={`${rotulo} ${texto} na série ${numero}`} tipo="secundario" aoTocar={aoUsar} />
+    </View>
+  );
+  // Sem carga na mudança: o peso digitado fica como está.
+  const cartaoDosAjustes = ajustes && textoDosAjustes ? cartaoDaUltima(textoDosAjustes, 'Usar ajustes', () => usar(ajustes, null)) : null;
+
   return (
     <View testID={`carga-e-ajustes-${numero}`} style={estilos.bloco}>
       {aparelho && aparelhos.some((a) => a.conflito) ? <Texto variante="pequeno">Uma máquina tem duas versões: abra para escolher qual fica.</Texto> : null}
-      {porPonto ? (
+      {porPonto ? (<>
         <FaixaDosPontos numero={numero} divisao={porPonto.divisao} sugestao={divisaoSugerida} montagem={deAgora(montagem)} aoAbrir={abrir}
           aoUsarSugestao={() => usar(montagemSugerida, { carga: divisaoSugerida!.totalKg, cargaExtra: null, placas: null })}
           anterior={cartao && guardada && temAnilhas(guardada) ? { titulo, montagem: guardada, aoUsar: () => usar(guardada, cartao.mudanca) } : null} />
-      ) : linha ? (
+        {cartaoDosAjustes}
+      </>) : linha ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`${nome}: ${linha}`} onPress={abrir}
           style={(estado) => [estilos.caixa, estilos.linha, { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie2, borderColor: cores.divisor }]}>
           <SlidersHorizontal size={18} color={cores.texto} strokeWidth={2} />
           <Texto style={[estilos.texto, estilos.cresce]}>{linha}</Texto>
           <ChevronRight size={18} color={cores.textoSuave} />
         </Pressable>
-      ) : cartao ? (
-        <View style={[estilos.caixa, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${titulo}: ${cartao.texto}. Abrir ${nome.toLowerCase()}`} onPress={abrir}
-            style={(estado) => [estilos.abrir, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
-            <Texto variante="pequeno">{titulo}</Texto>
-            <Texto style={estilos.texto}>{cartao.texto}</Texto>
-          </Pressable>
-          <Botao rotulo="Usar" rotuloAcessivel={`Usar ${cartao.texto} na série ${numero}`} tipo="secundario" aoTocar={() => usar(cartao.montagem, cartao.mudanca)} />
-        </View>
-      ) : (
+      ) : cartao ? cartaoDaUltima(cartao.texto, 'Usar', () => usar(cartao.montagem, cartao.mudanca)) : cartaoDosAjustes ?? (
         <View style={estilos.botao}>
           <Botao rotulo="Carga e ajustes" rotuloAcessivel={nome} tipo="fantasma" tamanho="pequeno" Icone={SlidersHorizontal} aoTocar={abrir} />
         </View>

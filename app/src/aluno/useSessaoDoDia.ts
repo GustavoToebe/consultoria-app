@@ -21,7 +21,7 @@ import { ultimaVez } from '../dominio/seriesAnteriores';
 import { useAluno } from '../offline/AlunoProvider';
 import type { SituacaoDaData } from '../dominio/datasDaDivisao';
 import { useSessao } from '../sessao/SessaoProvider';
-import { descansoAoMarcar } from './descansoDoGrupo';
+import { acabaOTreino, descansoAoMarcar } from './descansoDoGrupo';
 import type { DadosSerie } from './ExercicioAluno';
 import { useNomesDaTrocaLivre } from './nomesDaTrocaLivre';
 import { todasAsSessoes } from '../dominio/semanasDoTreino';
@@ -197,9 +197,10 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
       ? recordesDe(e, { serieUid, carga: dados.carga, repeticoes: dados.repeticoes, concluida: true, placas: dados.placas, pesoDaPlacaKg: dados.pesoDaPlacaKg, cargaExtra: dados.cargaExtra, montagem: dados.montagem })[serieUid] ?? []
       : [];
     // Descanso da série, ou o do grupo quando a marcação fecha uma volta (superset, circuito...); ver `descansoAoMarcar`.
-    const descanso = dados.concluida
-      ? descansoAoMarcar({ sessao, exercicioUid: e.uid, serieUid, concluida: (uid) => !!registroDe(uid)?.concluida, metodologia: config.metodologia })
-      : null;
+    const marcacao = { sessao, serieUid, concluida: estaFeita, metodologia: config.metodologia };
+    const descanso = dados.concluida ? descansoAoMarcar({ ...marcacao, exercicioUid: e.uid }) : null;
+    // A última série do treino encerra também o descanso que ainda corria: depois dela só falta concluir.
+    if (dados.concluida && !estaFeita(serieUid) && acabaOTreino(marcacao)) aluno.pularDescanso();
     // O descanso final só começa se, ao fim da gravação, nenhuma pausa ou descanso mais novo tiver sido iniciado.
     const reserva = descanso ? aluno.reservarDescanso() : undefined;
     void aluno.registrar(dados).then(() => { if (descanso) aluno.iniciarDescanso(descanso, undefined, { reserva }); }).catch(erro => avisar(textoDoErro(erro), 'perigo'));

@@ -16,7 +16,8 @@ import { Texto } from '../../ui/Texto';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { useDuracaoAoVivo } from '../ResumoAoVivo';
 import { useRouter } from 'expo-router';
-import { caminhoDaConclusao, useSessaoDoDia } from '../useSessaoDoDia';
+import { caminhoDoSalvar } from '../salvar/rascunhoDoSalvar';
+import { useSessaoDoDia } from '../useSessaoDoDia';
 import { useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from './TreinoEmAndamento';
 
 export const PERGUNTA_DO_DESCARTE = 'Descartar o treino em andamento?';
@@ -27,7 +28,7 @@ export const AVISO_DO_DESCARTE = 'O treino deixa de ficar em andamento. As séri
  * Barra do treino em andamento (pedido de 30/11, referência Hevy), logo acima da navegação de baixo em todas as telas do
  * aluno fora da execução (o layout decide onde): a seta volta à execução no exercício em que o aluno estava, o miolo mostra
  * a bolinha pulsando, "Treino" e a duração ao vivo (a mesma conta do resumo, pelo horário de início) e o exercício atual, e
- * a lixeira descarta com confirmação. A preferência `barraNoApp` desligada a esconde. Tocar fora da lixeira também volta ao treino. Região "Treino em andamento"; o pulso e
+ * a lixeira descarta com confirmação. Treino de ontem esquecido aberto: a seta e o miolo abrem a tela "Salvar treino" daquele dia. A preferência `barraNoApp` desligada a esconde. Tocar fora da lixeira também volta ao treino. Região "Treino em andamento"; o pulso e
  * a entrada somem com "Reduzir animações".
  */
 export function BarraDoTreinoEmAndamento() {
@@ -51,15 +52,15 @@ function Barra({ contexto, andamento }: { contexto: ValorDoTreinoEmAndamento; an
   const contagem = doDia ? contagemDoExercicio(doDia, (uid) => dia.estaFeita(uid) || dia.estaPreenchida(uid), dia.config.metodologia) : null;
   const detalhe = !doDia ? andamento.sessao.nome : contagem?.total ? `${doDia.nome} · ${contagem.feitas} de ${contagem.total} ${contagem.total === 1 ? 'série' : 'séries'}` : doDia.nome;
   const router = useRouter();
-  // Treino de ontem esquecido aberto: a acao direta leva a tela de salvar daquele dia.
+  // Treino de ontem esquecido aberto: vai direto à tela de salvar daquele dia.
   const deOntem = andamento.data < dia.hoje;
-  const voltar = () => (deOntem ? router.push(caminhoDaConclusao(andamento.sessao.uid, andamento.data)) : contexto.voltarAoTreino(atual?.uid ?? null));
+  const voltar = () => (deOntem ? router.push(caminhoDoSalvar(andamento.sessao.uid, andamento.data)) : contexto.voltarAoTreino(atual?.uid ?? null));
   return (
     <Animated.View entering={reduzido ? undefined : FadeInDown.duration(200).reduceMotion(ReduceMotion.System)}
       role="region" aria-label="Treino em andamento" testID="barra-do-treino"
       style={[estilos.barra, { backgroundColor: cores.superficie, borderTopColor: cores.divisor }]}>
-      <IconeBotao Icone={ChevronUp} rotulo="Voltar ao treino" aoTocar={voltar} />
-      <Pressable accessibilityRole="button" accessibilityLabel={`Abrir o treino: ${detalhe}`} onPress={voltar}
+      <IconeBotao Icone={ChevronUp} rotulo={deOntem ? 'Salvar o treino de ontem' : 'Voltar ao treino'} aoTocar={voltar} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`${deOntem ? 'Treino de ontem não concluído. Abrir para salvar' : 'Abrir o treino'}: ${detalhe}`} onPress={voltar}
         style={(estado) => [estilos.miolo, { backgroundColor: sobre(estado) ? cores.superficie2 : 'transparent' }]}>
         <View style={estilos.linha}>
           <Pulso cor={marcaPeca} reduzido={reduzido} />

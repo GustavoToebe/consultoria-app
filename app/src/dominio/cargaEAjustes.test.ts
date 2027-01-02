@@ -1,7 +1,7 @@
 import { formularioDaMontagem, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas } from './aparelho';
 import {
   aoLigarLadosIguais, comAnilhaNaPilha, comUnidadeNoPino, contaDoPino, contaDosLados, daUltimaVez, erroDoNovoAjuste, ladosIguais, maquinaNova, maquinasDoExercicio, mesmosLados,
-  montagemDaFolha, partesDaFolha, registroParaRepetir, resumoDaLinha, resumoDosAjustes, rodapeDaFolha, usaSuportes,
+  montagemDaFolha, partesDaFolha, registroParaRepetir, resumoDaLinha, resumoDosAjustes, rodapeDaFolha, soOsAjustes, usaSuportes,
 } from './cargaEAjustes';
 import { cargaDigitada } from './cargaDigitada';
 import { serie } from './exemplosDeTreino.apoioTeste';
@@ -28,6 +28,14 @@ it('alavanca de um registro antigo: nem o cartão nem o "Repetir" levam a posiç
   const s = serie('a');
   expect(repeticaoDaAnterior(s, { ...s, uid: 'b' }, { carga: 40, repeticoes: 6, montagem: antiga }, false)!.montagem).toEqual(montagem());
   expect(repeticaoDaUltimaVez({ tipo: '', ordem: 1, carga: 40, repeticoes: 6, etapas: null, montagem: antiga }, false, null)!.montagem).toEqual(montagem());
+});
+
+it('só os ajustes: as anilhas da última vez não vêm junto do peso digitado; sem ajuste anotado, nada', () => {
+  const m = soOsAjustes(montagem({ esquerdo: lado([20, 1]), direito: lado([20, 1]) }));
+  expect(m).toEqual(montagem());
+  expect(resumoDosAjustes(m!.ajustes)).toBe('Banco 4 · Encosto 2');
+  expect(soOsAjustes(montagem({ ajustes: [], esquerdo: lado([20, 1]) }))).toBeNull();
+  expect(soOsAjustes(null)).toBeNull();
 });
 
 describe('total e conta', () => {
