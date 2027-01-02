@@ -59,6 +59,7 @@ Outro agente, que não fez, lê a mudança procurando erro antes de seguir. Obri
 | 30/12 | Colunas iguais na ficha (#610) | A tabela de lesões pulava à vista e o e2e `ficha-lesoes-tabela` falhou no lote | 4: não se rodou a e2e de todas as telas que usam a peça | Script de afetados |
 | 30/12 | Correção do salto das colunas (#609) | "Abrir acesso ao app" rolava uma vez e a troca de coluna tirava o bloco da tela | 4: a correção subiu sem rodar `acesso-aluno` | Script de afetados; a rolagem espera as colunas assentarem |
 | 30/12 | Rolagem que espera as colunas (#609) | Na tela estreita (uma coluna) o `?secao=acesso` ficava preso no endereço; `cadastro-aluno` falhou na CI | 4: a correção não foi testada em 390 px | Segunda vez do mesmo tipo: **falta automatizar** (o script de afetados rodar sozinho antes do push) |
+| 02/01 | Autorização de uso do texto do aluno (#685), e antes Cuidados (#671) | Ação nova na auditoria e a e2e seguia contando o número antigo; só a suíte inteira acusou | 4: o script de afetados não ligava a ação nova a esse spec | O jest `categoriasDeAuditoria` confere o número que a e2e espera |
 
 ## Correção urgente
 Erro no ar pode pular o lote, mas **não** pula o teste que falhava, a revisão e a CI verde.
