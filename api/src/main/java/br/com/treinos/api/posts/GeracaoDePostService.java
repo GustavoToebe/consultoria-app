@@ -133,7 +133,7 @@ public class GeracaoDePostService {
                          List<TrechoParaPost> fontes) {
     }
 
-    private record Trabalho(UUID consultoria, UUID post, Instant marca, Plano plano, EstadoDaGeracao.Anterior anterior) {
+    private record Trabalho(UUID consultoria, UUID post, Instant marca, Plano plano) {
     }
 
     private record Inicio(PostResponse pronta, Trabalho trabalho) {
@@ -246,6 +246,8 @@ public class GeracaoDePostService {
         entrar(eu);
         int paginas = validar(r);
         return disparar(id, r.chave(), r.versao(), post -> {
+            // O post inteiro é trocado: quem não vê o texto de aluno que está nele não o apaga.
+            servico.exigirLeitura(post);
             ForcaDoOver forca = forca(r.forca(), null);
             String mensagem = pedido(r, paginas);
             List<TrechoParaPost> lidos = fontes.paraPosts(
@@ -330,7 +332,7 @@ public class GeracaoDePostService {
         EstadoDaGeracao.Anterior anterior = anterior(post);
         Instant marca = post.comecarGeracao(chave,
                 json.writeValueAsString(EstadoDaGeracao.inicio(plano.pagina(), plano.paginas(), null, anterior, plano.forca())));
-        return new Inicio(null, new Trabalho(TenantContext.get(), id, marca, plano, anterior));
+        return new Inicio(null, new Trabalho(TenantContext.get(), id, marca, plano));
     }
 
     /** O que o post tem, para voltar se a geração não der certo; nulo se está em branco. */
@@ -358,8 +360,9 @@ public class GeracaoDePostService {
         creditos.exigirParaAForca(t.plano().forca(), minimo(t.plano().paginas(), modelo));
         CreditosDoAgente.Reserva reserva = creditos.reservar(
                 custo(entrada(!t.plano().fontes().isEmpty()), tetoDeSaida(t.plano().paginas(), modelo), modelo));
-        post.andamento(Situacao.GERANDO, json.writeValueAsString(
-                EstadoDaGeracao.inicio(t.plano().pagina(), t.plano().paginas(), reserva.leitura(), t.anterior(), t.plano().forca())));
+        // O anterior é o do banco, já com o post travado: a anonimização pode ter tirado texto de aluno desde o começo.
+        post.andamento(Situacao.GERANDO, json.writeValueAsString(EstadoDaGeracao.inicio(t.plano().pagina(), t.plano().paginas(),
+                reserva.leitura(), servico.estado(post).anterior(), t.plano().forca())));
         auditoria.registrarEvento("POST_EDITORIAL_ESCRITO_COM_IA", "POST_EDITORIAL", t.post(),
                 t.plano().pagina() == null ? "Pediu um post à IA." : "Pediu à IA para refazer uma página de post.");
         return new Aceito(servico.resposta(post), reserva);

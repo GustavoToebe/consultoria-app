@@ -145,21 +145,29 @@ Preços da tabela da Anthropic em 24/12/2026; a busca na web precisa estar ligad
 Em toda entrega: provedor simulado, duas consultorias, sem permissão, falha, sem créditos, pedido repetido; `docs/regras`, Ajuda e auditoria.
 
 ## Item 45: o aluno autoriza o uso do que escreveu
-Servidor e regra pura feitos (01/01/2027, branch `posts-autorizacao-45`, sem commit). As telas não: `FEEDBACK_EM_POST_LIGADO` segue falso.
-Testes do que mudou verdes (classes Java da área, jest ligado, typecheck, e2e de posts); falta a revisão por outro agente.
+Servidor e regra pura feitos (01/01/2027, branch `posts-autorizacao-45`, commit `cfb18a655`). As telas não: `FEEDBACK_EM_POST_LIGADO` segue falso.
+A revisão por outro agente bloqueou (7 achados); as correções e a confirmação do trecho (02/01/2027) ainda estão sem commit e pedem nova revisão. Classes Java tocadas verdes; typecheck do app fica para o lote.
 
-**Decidido (pela opção mais restritiva; confirmar com o Gustavo):**
+**Decidido (pela opção mais restritiva; o que está nas "Regras aprovadas" abaixo o Gustavo já confirmou):**
 - Uma chave por aluno, desligada para todos, como o uso de imagem. Alternativa ainda mais restrita, não feita: autorizar atualização por atualização.
 - Só o próprio aluno grava. Equipe e suporte não. Mudar o texto (`VERSAO_DO_TEXTO`) pede novo aceite.
-- Não vale para aluno inativo, com acesso desativado ou prazo encerrado (não consegue retirar), nem para atualização não enviada.
+- Não vale para aluno inativo, com acesso desativado ou prazo encerrado, nem para atualização não enviada.
+- Retirar passa com acesso pausado, prazo encerrado ou contrato vencido; autorizar, não (como as fotos da página).
 - Vale para as atualizações já enviadas e as próximas; o texto diz isso.
 - Retirada: não salva nem baixa post com o texto; o que já foi baixado não volta. O post não é apagado sozinho.
-- Anonimização: as páginas com texto do aluno saem dos posts (a página inteira, mesmo com balões de outro).
+- Anonimização: cada página com texto do aluno vira uma em branco no mesmo lugar (a página inteira, mesmo com balões de outro).
+- Perfil "só os próprios alunos": 404 no texto de aluno de outro. Quem não pode ler (suporte, sem permissão, perfil travado) recebe a página
+  sem o texto e não salva nem pede o post inteiro à IA por cima.
 - O suporte não usa texto de aluno em post (salvar ou baixar).
 
-**Texto proposto (a confirmar pelo Gustavo e pela revisão jurídica):** "Autorizo a consultoria a usar o que escrevi nas minhas atualizações,
-inclusive nas que já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O texto pode ser encurtado ou ajustado. Posso retirar
-quando quiser; o que já foi baixado ou publicado não some sozinho."
+**Texto aprovado pelo Gustavo (02/01/2027, versão 1):** "Autorizo a consultoria a usar trechos do que escrevi nas minhas atualizações,
+inclusive nas que já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O trecho pode ser encurtado, sem mudar o sentido.
+Autorizar é opcional e não muda nada no meu acompanhamento. Posso retirar quando quiser; o que já foi baixado ou publicado não some
+sozinho."
+
+**Regras aprovadas (02/01/2027):** opção separada dos Termos, desligada por padrão, com data e versão gravadas; retirar é tão fácil quanto
+autorizar; sem autorização a API recusa; o texto do aluno nunca vai para a IA; antes de criar o post, o treinador confirma que o trecho não
+fala de saúde, medicação ou exame nem identifica o aluno (a API exige quando o post ganha uma origem).
 
 **Contrato para a tela**
 | Rota | Quem | Corpo → resposta |
@@ -167,11 +175,16 @@ quando quiser; o que já foi baixado ou publicado não some sozinho."
 | `GET /aluno/feedback-em-post` | aluno | → `{autorizadoEm, versao, texto}`; `autorizadoEm` nulo = desligado |
 | `PUT /aluno/feedback-em-post` | aluno | `{autorizado, versao}` → o mesmo; 409 `FEEDBACK_EM_POST_TEXTO_DESATUALIZADO`: recarregar |
 | `GET /atualizacoes/{id}/feedback-em-post` | `POST_ALTERAR`, `ATUALIZACAO_LER`, `ALUNO_SENSIVEL_LER` | → `{autorizado}`; suporte: falso; outra consultoria: 404 |
-| `POST`/`PUT /posts` | `POST_ALTERAR` | `documento.paginas[].origens` (ids de atualização, até 6); 409 `FEEDBACK_EM_POST_NAO_AUTORIZADO`, 403, 404 |
+| `POST`/`PUT /posts` | `POST_ALTERAR` | `documento.paginas[].origens` (ids de atualização, até 6) e `trechoConferido` (booleano); 409 `FEEDBACK_EM_POST_NAO_AUTORIZADO`, 422 `FEEDBACK_EM_POST_SEM_CONFIRMACAO`, 403, 404 |
 | `GET /posts/{id}` | `POST_ALTERAR` | `feedbackSemAutorizacao` |
 | `POST /posts/{id}/exportar` | `POST_ALTERAR` | as mesmas recusas do salvar |
 
 Rotas do app prontas: `feedbackEmPost`, `definirFeedbackEmPost`, `feedbackEmPostDaAtualizacao`. `paginasDeFeedbacks` já leva as origens.
+
+`trechoConferido`: na raiz do corpo, ao lado de `versao`. Só `true` vale, e só é exigido quando o documento traz uma origem que o post
+salvo ainda não tinha (no `POST`, qualquer origem). A tela marca numa caixa desmarcada ("Conferi: o trecho não fala de saúde, medicação ou
+exame, nem identifica o aluno") antes de criar o post ou de juntar um texto novo. Não fica gravado. Mover ou editar o que já tem origem não
+pede de novo.
 
 **Estados das telas (falta fazer)**
 - Aluno, junto de "Uso das suas fotos": desligado (texto e botão de autorizar), ligado (data e "Retirar"), carregando, erro, texto novo.
@@ -179,8 +192,15 @@ Rotas do app prontas: `feedbackEmPost`, `definirFeedbackEmPost`, `feedbackEmPost
 - Editor com `feedbackSemAutorizacao`: aviso, baixar e "Copiar legenda" desligados, e "Apagar as páginas do aluno". A resposta não traz quem retirou.
 - Ligar `FEEDBACK_EM_POST_LIGADO`, escrever a Ajuda e a novidade, e trocar o aviso da página Feedbacks.
 
-**Limites:** texto digitado ou colado à mão não tem origem e não é conferido, e quem mandar o mesmo texto à API sem `origens` também escapa
-(a API confia na origem que recebe); a API não barra o nome do aluno escrito pela equipe (a tela avisa). Membro só com `POST_ALTERAR` não salva
+**Condições para ligar `FEEDBACK_EM_POST_LIGADO`**
+- Telas acima prontas, com a Ajuda, a novidade e a caixa de confirmação do trecho.
+- A tela do aluno pausado, encerrado ou com contrato vencido precisa chegar à opção (a API já libera o `GET` e a retirada).
+- Página com texto escondido chega vazia e com `origens`: a tela precisa dizer isso, e não só mostrar a página em branco.
+- Aceitar os limites abaixo.
+
+**Limites:** texto digitado ou colado à mão não tem origem e não é conferido; `POST /posts` novo, ou `PUT` com o texto mudado, sem `origens`
+também escapa (só o texto que volta igual numa página do mesmo post herda a origem: copiado para a legenda ou para o nome do post não
+leva origem e não sai na anonimização); a API não barra o nome do aluno escrito pela equipe (a tela avisa). Membro só com `POST_ALTERAR` não salva
 nem baixa post com texto de aluno. Como no uso de imagem, quem define a senha
 provisória do aluno conseguiria entrar na conta dele e autorizar.
 

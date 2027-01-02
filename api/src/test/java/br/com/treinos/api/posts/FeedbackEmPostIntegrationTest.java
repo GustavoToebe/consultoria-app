@@ -3,8 +3,11 @@ package br.com.treinos.api.posts;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.agente.CreditosDoAgente;
+import br.com.treinos.api.agente.ProvedorDoAgente;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
+import br.com.treinos.api.fotos.FotosDeTeste;
 import br.com.treinos.api.integracao.SuporteRepositorio;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,10 +16,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.awt.Color;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -25,9 +33,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -41,6 +56,8 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate banco;
     @Autowired private SuporteRepositorio suportes;
+    @Autowired private PlatformTransactionManager transacoes;
+    @MockitoSpyBean private CreditosDoAgente creditos;
 
     private ApiDeTeste api;
     private JsonNode treinador;
@@ -100,6 +117,7 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         r.put("documento", Map.of("formato", "FEED", "fonte", "PADRAO",
                 "cores", Map.of("fundo", "#111318", "texto", "#FFFFFF", "destaque", "#C8102E"), "comMarca", false, "paginas", paginas));
         r.put("versao", versao);
+        r.put("trechoConferido", true);
         return r;
     }
 
@@ -121,7 +139,11 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode membro(Set<String> permissoes) throws Exception {
-        String perfil = api.post("/perfis", treinador, Map.of("nome", "Perfil " + UUID.randomUUID(),
+        return membro(permissoes, false);
+    }
+
+    private JsonNode membro(Set<String> permissoes, boolean soAlunosProprios) throws Exception {
+        String perfil = api.post("/perfis", treinador, Map.of("nome", "Perfil " + UUID.randomUUID(), "soAlunosProprios", soAlunosProprios,
                 "permissoes", CatalogoPermissoes.comDependencias(permissoes)), 200).get("id").asString();
         JsonNode convite = api.post("/usuarios/convites", treinador,
                 Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
@@ -137,16 +159,67 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         return api.post("/auth/suporte/trocar", null, Map.of("codigo", codigo), 200);
     }
 
+    private void responsavel(JsonNode membro) {
+        banco.update("update aluno set responsavel_id = ?::uuid where id = ?", membro.path("usuario").path("id").asString(), aluna.id());
+    }
+
+    private void anonimizar() throws Exception {
+        api.patch("/alunos/" + aluna.id() + "/situacao", treinador, Map.of("ativo", false), 200);
+        api.post("/alunos/" + aluna.id() + "/anonimizar", treinador, Map.of("nomeConfirmado", aluna.nome()), 200);
+    }
+
+    private String situacaoDaGeracao(String id) throws Exception {
+        return api.get("/posts/" + id, treinador, 200).path("geracao").path("situacao").asString();
+    }
+
+    private String guardado(String id) {
+        return banco.queryForObject("select documento::text || coalesce(geracao::text, '') from post_editorial where id = ?::uuid",
+                String.class, id);
+    }
+
+    private static <T> CompletableFuture<T> emOutraThread(Callable<T> acao) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return acao.call();
+            } catch (Exception e) {
+                throw new CompletionException(e);
+            }
+        });
+    }
+
+    /**
+     * A anonimização trava a consultoria e depois os posts. Quem salva tem de travar na mesma ordem: enquanto espera a
+     * consultoria, não pode já estar segurando o post.
+     */
+    private void esperaAConsultoriaSemSegurarOPost(String post, Callable<?> pedido) throws Exception {
+        UUID consultoria = banco.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, aluna.id());
+        CompletableFuture<?> resposta = new TransactionTemplate(transacoes).execute(status -> {
+            banco.queryForList("select id from consultoria where id = ? for no key update", consultoria);
+            var outra = emOutraThread(pedido);
+            await().pollInSameThread().until(() -> banco.queryForObject("select count(*) from pg_locks l where not l.granted "
+                    + "and pg_backend_pid() = any(pg_blocking_pids(l.pid))", Integer.class) > 0);
+            banco.queryForList("select id from post_editorial where id = ?::uuid for no key update nowait", post);
+            return outra;
+        });
+        resposta.get(20, TimeUnit.SECONDS);
+    }
+
     private long auditorias(String acao) {
         return banco.queryForObject("select count(*) from auditoria where acao = ? and entidade_id = ?", Long.class, acao, aluna.id());
     }
 
     @Test
     void nasceDesligadaSoOPropriaAlunoAutorizaERetira() throws Exception {
+        JsonNode ficha = api.get("/alunos/" + aluna.id(), treinador, 200);
+        assertThat(ficha.has("feedbackEmPostAutorizadoEm")).isFalse();
+        assertThat(ficha.has("feedbackEmPostVersao")).isFalse();
         JsonNode inicio = api.get(MEU, aluna.login(), 200);
         assertThat(inicio.path("autorizadoEm").isNull()).isTrue();
         assertThat(inicio.path("versao").asInt()).isEqualTo(FeedbackEmPostService.VERSAO_DO_TEXTO);
-        assertThat(inicio.path("texto").asString()).isEqualTo(FeedbackEmPostService.TEXTO);
+        assertThat(inicio.path("texto").asString()).isEqualTo("Autorizo a consultoria a usar trechos do que escrevi nas minhas "
+                + "atualizações, inclusive nas que já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O trecho pode "
+                + "ser encurtado, sem mudar o sentido. Autorizar é opcional e não muda nada no meu acompanhamento. Posso retirar "
+                + "quando quiser; o que já foi baixado ou publicado não some sozinho.");
         assertThat(daParaUsar(treinador, aluna)).isFalse();
         assertThat(criar(treinador, 409, List.of(doAluno(aluna.atualizacao()))).path("codigo").asString())
                 .isEqualTo("FEEDBACK_EM_POST_NAO_AUTORIZADO");
@@ -177,7 +250,7 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         assertThat(salvo.path("documento").path("paginas").get(0).path("origens")).hasSize(2);
         exportar(id, 200);
         JsonNode cadastro = api.get("/alunos/" + aluna.id() + "/exportacao", treinador, 200).path("cadastro");
-        assertThat(cadastro.path("feedbackEmPostAutorizadoEm").isNull()).isFalse();
+        assertThat(cadastro.has("feedbackEmPostAutorizadoEm")).isTrue();
         assertThat(cadastro.path("feedbackEmPostVersao").asInt()).isEqualTo(FeedbackEmPostService.VERSAO_DO_TEXTO);
 
         // Retirou: o que já estava salvo não baixa nem salva com o texto; sem a página dele, volta a salvar.
@@ -259,14 +332,227 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         banco.update("update post_editorial set geracao = jsonb_set(geracao, '{anterior}', jsonb_build_object('paginas', "
                 + "documento->'paginas', 'escritoPorIa', false)) where id = ?::uuid", id);
 
-        api.patch("/alunos/" + aluna.id() + "/situacao", treinador, Map.of("ativo", false), 200);
-        api.post("/alunos/" + aluna.id() + "/anonimizar", treinador, Map.of("nomeConfirmado", aluna.nome()), 200);
+        anonimizar();
 
         assertThat(banco.queryForObject("select string_agg(documento::text || coalesce(geracao::text, ''), ' ') from post_editorial "
                 + "where id in (?::uuid, ?::uuid)", String.class, id, soDele)).doesNotContain("Gostei muito").doesNotContain(aluna.atualizacao());
-        assertThat(api.get("/posts/" + id, treinador, 200).path("documento").path("paginas")).hasSize(1);
+        // A página do aluno vira uma em branco no mesmo lugar: quem estiver escrevendo por índice não erra de página.
+        JsonNode paginas = api.get("/posts/" + id, treinador, 200).path("documento").path("paginas");
+        assertThat(paginas).hasSize(2);
+        assertThat(paginas.get(0).path("titulo").asString()).isEmpty();
+        assertThat(paginas.get(0).path("itens")).isEmpty();
         assertThat(api.get("/posts/" + soDele, treinador, 200).path("documento").path("paginas")).hasSize(1);
         assertThat(banco.queryForObject("select count(*) from aluno where id = ? and feedback_em_post_autorizado_em is null "
                 + "and feedback_em_post_versao is null", Integer.class, aluna.id())).isEqualTo(1);
+    }
+
+    @Test
+    void perfilTravadoSoUsaOTextoDosPropriosAlunos() throws Exception {
+        autorizar(aluna, true);
+        JsonNode travado = membro(Set.of("POST_ALTERAR", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"), true);
+        JsonNode salvo = criar(treinador, 200, List.of(doAluno(aluna.atualizacao())));
+        String id = salvo.path("id").asString();
+
+        assertThat(criar(travado, 404, List.of(doAluno(aluna.atualizacao()))).toString()).contains("Atualização não encontrada.");
+        api.put("/posts/" + id, travado, corpo(salvo.path("versao").asLong(), List.of(doAluno(aluna.atualizacao()))), 404);
+        mvc.perform(post("/posts/" + id + "/exportar?formato=FEED").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(travado)))
+                .andExpect(status().isNotFound());
+
+        responsavel(travado);
+        criar(travado, 200, List.of(doAluno(aluna.atualizacao())));
+    }
+
+    @Test
+    void textoQueVoltaIgualSemOrigemHerdaAOrigem() throws Exception {
+        autorizar(aluna, true);
+        Map<String, Object> daAluna = pagina("FEEDBACKS", "Feedbacks", List.of("Gostei muito do mês"), aluna.atualizacao());
+        JsonNode salvo = criar(treinador, 200, List.of(daAluna));
+        String id = salvo.path("id").asString();
+
+        // Mesmo texto, em outra página, outro tipo e outro campo, sem origem. O "Feedbacks" do app não prova nada.
+        JsonNode outra = api.put("/posts/" + id, treinador, corpo(salvo.path("versao").asLong(), List.of(
+                pagina("TEXTO", "Feedbacks", List.of("Só da equipe")),
+                pagina("FRASE", "Gostei muito do mês", List.of()))), 200);
+        JsonNode paginas = outra.path("documento").path("paginas");
+        assertThat(paginas.get(0).path("origens")).isEmpty();
+        assertThat(paginas.get(1).path("origens").toString()).contains(aluna.atualizacao());
+
+        autorizar(aluna, false);
+        api.put("/posts/" + id, treinador, corpo(outra.path("versao").asLong(),
+                List.of(pagina("LISTA", "Outro título", List.of("Gostei muito do mês")))), 409);
+    }
+
+    @Test
+    void acessoPausadoRetiraMasNaoAutoriza() throws Exception {
+        autorizar(aluna, true);
+        banco.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'ATRASO' where id = ?", aluna.id());
+        // Retirar é tão fácil quanto autorizar: a tela ainda lê o estado.
+        assertThat(api.get(MEU, aluna.login(), 200).path("autorizadoEm").isNull()).isFalse();
+        assertThat(api.put(MEU, aluna.login(), Map.of("autorizado", false), 200).path("autorizadoEm").isNull()).isTrue();
+        assertThat(api.put(MEU, aluna.login(), Map.of("autorizado", true, "versao", FeedbackEmPostService.VERSAO_DO_TEXTO), 403)
+                .path("codigo").asString()).isEqualTo("ACESSO_PAUSADO_POR_ATRASO");
+    }
+
+    @Test
+    void quemNaoPodeLerNaoVeOTextoNemOApaga() throws Exception {
+        autorizar(aluna, true);
+        JsonNode salvo = criar(treinador, 200, List.of(doAluno(aluna.atualizacao()), pagina("TEXTO", "Da equipe", List.of())));
+        String id = salvo.path("id").asString();
+        long versao = salvo.path("versao").asLong();
+        JsonNode soPosts = membro(Set.of("POST_ALTERAR"));
+        JsonNode travado = membro(Set.of("POST_ALTERAR", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"), true);
+
+        for (JsonNode quem : List.of(soPosts, travado, suporte())) {
+            JsonNode lido = api.get("/posts/" + id, quem, 200);
+            assertThat(lido.toString()).contains("Da equipe").doesNotContain("Gostei muito").doesNotContain("Título do feedback");
+            assertThat(lido.path("documento").path("paginas").get(0).path("origens")).hasSize(1);
+            assertThat(api.get("/posts", quem, 200).toString()).doesNotContain("Gostei muito").doesNotContain("Título do feedback");
+            // Salvar por cima sem a página (ou sem a origem) apagaria o que a pessoa nem vê.
+            api.put("/posts/" + id, quem, corpo(versao, List.of(pagina("TEXTO", "Da equipe", List.of()))), 403);
+            assertThat(guardado(id)).contains("Gostei muito");
+        }
+        api.post("/posts/" + id + "/gerar", membro(Set.of("POST_ALTERAR", "AGENTE_USAR")), Map.of("chave", UUID.randomUUID(), "versao", versao,
+                "ideia", "Rotina de treino", "paginas", 1), 403);
+        assertThat(guardado(id)).contains("Gostei muito");
+
+        responsavel(travado);
+        assertThat(api.get("/posts/" + id, travado, 200).toString()).contains("Gostei muito");
+        assertThat(api.get("/posts/" + id, treinador, 200).toString()).contains("Gostei muito");
+    }
+
+    @Test
+    void salvarEEnviarImagemTravamAConsultoriaAntesDoPost() throws Exception {
+        autorizar(aluna, true);
+        JsonNode salvo = criar(treinador, 200, List.of(doAluno(aluna.atualizacao())));
+        String id = salvo.path("id").asString();
+        esperaAConsultoriaSemSegurarOPost(id, () -> api.put("/posts/" + id, treinador,
+                corpo(salvo.path("versao").asLong(), List.of(doAluno(aluna.atualizacao()))), 200));
+        byte[] jpeg = FotosDeTeste.comMetadados(FotosDeTeste.jpeg(Color.GREEN));
+        esperaAConsultoriaSemSegurarOPost(id, () -> mvc.perform(multipart("/posts/" + id + "/imagens")
+                .file(new MockMultipartFile("arquivo", "foto.jpg", "image/jpeg", jpeg))
+                .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(treinador))).andExpect(status().isOk()));
+    }
+
+    @Test
+    void anonimizarNaoTravaPostSemTextoDoAluno() throws Exception {
+        String id = criar(treinador, 200, List.of(pagina("TEXTO", "Da equipe", List.of()))).path("id").asString();
+        new TransactionTemplate(transacoes).executeWithoutResult(status -> {
+            banco.queryForList("select id from post_editorial where id = ?::uuid for no key update", id);
+            emOutraThread(() -> {
+                anonimizar();
+                return null;
+            }).orTimeout(20, TimeUnit.SECONDS).join();
+        });
+    }
+
+    @Test
+    void anonimizarDuranteORefazerNaoErraAPagina() throws Exception {
+        autorizar(aluna, true);
+        JsonNode salvo = criar(treinador, 200, List.of(doAluno(aluna.atualizacao()), pagina("TEXTO", "Da equipe", List.of())));
+        String id = salvo.path("id").asString();
+        CountDownLatch chegou = new CountDownLatch(1);
+        CountDownLatch liberar = new CountDownLatch(1);
+        ProvedorDoAgenteDeTeste.FLUXOS.add((pedido, aoTexto) -> {
+            chegou.countDown();
+            try {
+                assertThat(liberar.await(20, TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            aoTexto.accept("{\"tipo\":\"TEXTO\",\"titulo\":\"Outro texto\"}");
+            return ProvedorDoAgenteDeTeste.texto("");
+        });
+        api.post("/posts/" + id + "/paginas/1/refazer", treinador,
+                Map.of("chave", UUID.randomUUID(), "versao", salvo.path("versao").asLong()), 200);
+        assertThat(chegou.await(20, TimeUnit.SECONDS)).isTrue();
+        anonimizar();
+        liberar.countDown();
+
+        await().until(() -> !"GERANDO".equals(situacaoDaGeracao(id)));
+        assertThat(situacaoDaGeracao(id)).isEqualTo("CONCLUIDA");
+        JsonNode paginas = api.get("/posts/" + id, treinador, 200).path("documento").path("paginas");
+        assertThat(paginas).hasSize(2);
+        assertThat(paginas.get(1).path("titulo").asString()).isEqualTo("Outro texto");
+        assertThat(guardado(id)).doesNotContain("Gostei muito");
+    }
+
+    @Test
+    void anonimizarEntreOPedidoEAReservaNaoDevolveOTexto() throws Exception {
+        autorizar(aluna, true);
+        JsonNode salvo = criar(treinador, 200, List.of(pagina("TEXTO", "Da equipe", List.of()), doAluno(aluna.atualizacao())));
+        String id = salvo.path("id").asString();
+        doAnswer(chamada -> {
+            emOutraThread(() -> {
+                anonimizar();
+                return null;
+            }).get(20, TimeUnit.SECONDS);
+            return chamada.callRealMethod();
+        }).when(creditos).ocuparTurno();
+        // Uma página chega e a resposta é cortada: a geração falha e o post volta ao que era.
+        ProvedorDoAgenteDeTeste.enfileirar(new ProvedorDoAgente.Resposta(
+                ProvedorDoAgenteDeTeste.texto("{\"tipo\":\"TEXTO\",\"titulo\":\"Outro texto\"}").conteudo(), "max_tokens",
+                ProvedorDoAgenteDeTeste.USO));
+        api.post("/posts/" + id + "/paginas/0/refazer", treinador,
+                Map.of("chave", UUID.randomUUID(), "versao", salvo.path("versao").asLong()), 200);
+
+        await().until(() -> "FALHOU".equals(situacaoDaGeracao(id)));
+        assertThat(guardado(id)).contains("Da equipe").doesNotContain("Gostei muito").doesNotContain(aluna.atualizacao());
+    }
+
+    @Test
+    void origemNovaPedeAConfirmacaoDoTrecho() throws Exception {
+        autorizar(aluna, true);
+        Map<String, Object> semConfirmar = corpo(null, List.of(doAluno(aluna.atualizacao())));
+        semConfirmar.remove("trechoConferido");
+        assertThat(api.post("/posts", treinador, semConfirmar, 422).path("codigo").asString())
+                .isEqualTo("FEEDBACK_EM_POST_SEM_CONFIRMACAO");
+        semConfirmar.put("trechoConferido", false);
+        api.post("/posts", treinador, semConfirmar, 422);
+
+        JsonNode salvo = criar(treinador, 200, List.of(doAluno(aluna.atualizacao())));
+        String id = salvo.path("id").asString();
+        // A origem que o post já tinha não pede de novo.
+        Map<String, Object> deNovo = corpo(salvo.path("versao").asLong(), List.of(doAluno(aluna.atualizacao())));
+        deNovo.remove("trechoConferido");
+        long versao = api.put("/posts/" + id, treinador, deNovo, 200).path("versao").asLong();
+
+        Aluna outra = alunaComAtualizacao("Zuleica Fictícia");
+        autorizar(outra, true);
+        Map<String, Object> comOutra = corpo(versao, List.of(doAluno(aluna.atualizacao(), outra.atualizacao())));
+        comOutra.remove("trechoConferido");
+        api.put("/posts/" + id, treinador, comOutra, 422);
+        comOutra.put("trechoConferido", true);
+        api.put("/posts/" + id, treinador, comOutra, 200);
+    }
+
+    @Test
+    void tituloRepetidoNaoPassaAOrigemDeUmaPaginaAOutra() throws Exception {
+        autorizar(aluna, true);
+        Aluna outra = alunaComAtualizacao("Zuleica Fictícia");
+        autorizar(outra, true);
+        List<Map<String, Object>> enviadas = List.of(
+                pagina("FEEDBACKS", "O que dizem", List.of("Gostei muito do mês"), aluna.atualizacao()),
+                pagina("FEEDBACKS", "O que dizem", List.of("Rendi mais no treino"), outra.atualizacao()),
+                pagina("TEXTO", "O que dizem", List.of("Só da equipe")));
+        JsonNode salvo = criar(treinador, 200, enviadas);
+
+        JsonNode paginas = api.put("/posts/" + salvo.path("id").asString(), treinador,
+                corpo(salvo.path("versao").asLong(), enviadas), 200).path("documento").path("paginas");
+        assertThat(paginas.get(0).path("origens")).hasSize(1);
+        assertThat(paginas.get(1).path("origens")).hasSize(1);
+        assertThat(paginas.get(2).path("origens")).isEmpty();
+    }
+
+    @Test
+    void textoQueVoltaNoTituloDaColunaHerdaAOrigem() throws Exception {
+        autorizar(aluna, true);
+        JsonNode salvo = criar(treinador, 200, List.of(doAluno(aluna.atualizacao())));
+        Map<String, Object> colunada = pagina("COMPARACAO", "Antes e depois", List.of());
+        colunada.put("colunas", List.of(Map.of("titulo", "Gostei muito do mês", "itens", List.of()),
+                Map.of("titulo", "Outra", "itens", List.of())));
+
+        JsonNode paginas = api.put("/posts/" + salvo.path("id").asString(), treinador,
+                corpo(salvo.path("versao").asLong(), List.of(colunada)), 200).path("documento").path("paginas");
+        assertThat(paginas.get(0).path("origens").toString()).contains(aluna.atualizacao());
     }
 }

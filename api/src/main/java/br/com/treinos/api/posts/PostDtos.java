@@ -13,8 +13,12 @@ public final class PostDtos {
     private PostDtos() {
     }
 
-    /** {@code versao}: ausente ao criar, obrigatória ao salvar. */
-    public record PostRequest(String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento, Long versao) {
+    /**
+     * {@code versao}: ausente ao criar, obrigatória ao salvar. {@code trechoConferido}: quem salva confirma que o texto de aluno
+     * não fala de saúde, medicação ou exame nem o identifica; exigido só quando o post ganha uma origem.
+     */
+    public record PostRequest(String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento, Long versao,
+                              Boolean trechoConferido) {
     }
 
     /**

@@ -97,9 +97,8 @@ public class PostsService {
     public List<PostResumo> listar() {
         return posts.todos().stream().map(p -> {
             DocumentoDoPost d = documento(p);
-            return new PostResumo(p.getId(), p.getTitulo(), d.paginas().size(), new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(),
-                    d.cores(), d.comMarca(), d.tamanhoDaMarca(), d.autor(), d.hashtags(), d.paginas().subList(0, 1)),
-                    p.getAtualizadoEm(), p.getVersao());
+            return new PostResumo(p.getId(), p.getTitulo(), d.paginas().size(),
+                    feedback.visivel(d.comPaginas(d.paginas().subList(0, 1))), p.getAtualizadoEm(), p.getVersao());
         }).toList();
     }
 
@@ -125,6 +124,7 @@ public class PostsService {
         Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
         // Depois da trava: a anonimização a segura enquanto varre os posts, e um post novo não pode escapar dela.
         feedback.exigirAutorizado(v.documento());
+        feedback.exigirConferencia(v.documento(), Set.of(), r.trechoConferido());
         if (posts.count() >= POSTS) {
             throw new ConflictException("A consultoria pode guardar até " + POSTS + " posts. Apague um antes.", "POSTS_LIMITE");
         }
@@ -136,15 +136,16 @@ public class PostsService {
     /** Ordem das recusas: 404, 409 de geração em andamento, 409 de versão, 422. */
     @Transactional
     public PostResponse alterar(UUID id, PostRequest r) {
+        // Consultoria antes do post, na ordem da anonimização (que segura a consultoria e depois trava os posts).
+        Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
         PostEditorial post = travado(id);
         exigirParado(post);
         exigirVersao(post, r.versao());
-        ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r));
-        // A mesma trava do criar, só quando há texto de aluno.
-        if (v.documento().paginas().stream().anyMatch(p -> !p.origens().isEmpty())) {
-            consultorias.travar(TenantContext.get());
-        }
+        DocumentoDoPost salvo = documento(post);
+        ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r, salvo.paginas()));
         feedback.exigirAutorizado(v.documento());
+        feedback.exigirLeitura(salvo);
+        feedback.exigirConferencia(v.documento(), FeedbackEmPostService.origens(salvo), r.trechoConferido());
         manterSeMorreu(post);
         Set<UUID> usadas = conferirImagens(v.documento(), new HashSet<>(imagens.idsDoPost(id)));
         post.alterar(v);
@@ -185,7 +186,15 @@ public class PostsService {
     }
 
     List<Alerta> alertas(PostEditorial post) {
-        return post.isEscritoPorIa() ? RevisaoDoPost.alertas(documento(post), post.getLegenda(), textosDaIa(post)) : List.of();
+        return alertas(post, documento(post));
+    }
+
+    private List<Alerta> alertas(PostEditorial post, DocumentoDoPost d) {
+        return post.isEscritoPorIa() ? RevisaoDoPost.alertas(d, post.getLegenda(), textosDaIa(post)) : List.of();
+    }
+
+    void exigirLeitura(PostEditorial post) {
+        feedback.exigirLeitura(documento(post));
     }
 
     /** Salvar ou conferir o que está na tela decide pelo que está nela: a geração morta fecha sem desfazer nada. */
@@ -226,13 +235,13 @@ public class PostsService {
     /** Guarda a imagem no post; ela só aparece quando o rascunho salvo apontar para ela. */
     @Transactional
     public UUID enviarImagem(UUID id, byte[] recebido) {
+        // Consultoria antes do post (ordem da anonimização); ela também impede que envios juntos passem do teto.
+        Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
         Exigir.existe(posts.buscarParaAlterar(id), PostsService::naoEncontrado);
         byte[] jpeg = limpar(recebido);
         if (imagens.idsDoPost(id).size() >= IMAGENS_POR_POST) {
             throw PostException.imagensDemais(IMAGENS_POR_POST);
         }
-        // Trava a consultoria: envios juntos em posts diferentes não passam do teto.
-        Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
         if (imagens.count() >= IMAGENS_POR_CONSULTORIA) {
             throw PostException.imagensDaConsultoria(IMAGENS_POR_CONSULTORIA);
         }
@@ -257,9 +266,12 @@ public class PostsService {
     }
 
     PostResponse resposta(PostEditorial p) {
-        return new PostResponse(p.getId(), p.getTitulo(), p.getObjetivo(), p.getPublico(), p.getLegenda(), documento(p),
-                p.getAtualizadoEm(), p.getVersao(), geracao(p), p.isEscritoPorIa(), p.getRevisadoEm(), alertas(p),
-                feedback.semAutorizacao(documento(p)));
+        DocumentoDoPost d = documento(p);
+        // O alerta leva o trecho: sai do mesmo documento que a pessoa pode ver.
+        DocumentoDoPost visivel = feedback.visivel(d);
+        return new PostResponse(p.getId(), p.getTitulo(), p.getObjetivo(), p.getPublico(), p.getLegenda(), visivel,
+                p.getAtualizadoEm(), p.getVersao(), geracao(p), p.isEscritoPorIa(), p.getRevisadoEm(), alertas(p, visivel),
+                feedback.semAutorizacao(d));
     }
 
     private Geracao geracao(PostEditorial p) {

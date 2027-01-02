@@ -156,10 +156,10 @@ export const previsaoDoAprendizado = (caracteres: number, prints: number) =>
 export const aprenderComPosts = (dados: FormData) =>
   requisicao<Aprendizado>('/posts/aprendizado', { metodo: 'POST', corpoBruto: dados, limiteMs: 150_000, semRepetir: true });
 /** 422 `POST_INVALIDO` com `fieldErrors`; 409 `POSTS_LIMITE`. */
-export const criarPost = (corpo: DadosDoPost) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
+export const criarPost = (corpo: DadosDoPost & { trechoConferido?: boolean }) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
 export const buscarPost = (id: string) => requisicao<Post>(`/posts/${seg(id)}`);
 /** 409 `CONFLITO_EDICAO` quando outro aparelho salvou antes. */
-export const salvarPost = (id: string, corpo: DadosDoPost & { versao: number }) =>
+export const salvarPost = (id: string, corpo: DadosDoPost & { versao: number; trechoConferido?: boolean }) =>
   requisicao<Post>(`/posts/${seg(id)}`, { metodo: 'PUT', corpo });
 export const excluirPost = (id: string, versao: number) => requisicao<void>(`/posts/${seg(id)}?versao=${versao}`, { metodo: 'DELETE' });
 /** `arquivo` em multipart. A imagem só vale no post depois de salvar o rascunho que aponta para ela. */

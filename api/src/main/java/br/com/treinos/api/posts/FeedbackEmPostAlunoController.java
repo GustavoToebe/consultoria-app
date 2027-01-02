@@ -1,5 +1,6 @@
 package br.com.treinos.api.posts;
 
+import br.com.treinos.api.security.AcessoPausadoInterceptor;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -19,9 +20,11 @@ public class FeedbackEmPostAlunoController {
     }
 
     private final FeedbackEmPostService servico;
+    private final AcessoPausadoInterceptor travas;
 
-    public FeedbackEmPostAlunoController(FeedbackEmPostService servico) {
+    public FeedbackEmPostAlunoController(FeedbackEmPostService servico, AcessoPausadoInterceptor travas) {
         this.servico = servico;
+        this.travas = travas;
     }
 
     @PreAuthorize("hasRole('ALUNO')")
@@ -30,9 +33,13 @@ public class FeedbackEmPostAlunoController {
         return servico.doAluno(eu);
     }
 
+    /** Retirar passa mesmo com o acesso pausado ou encerrado; autorizar, não. */
     @PreAuthorize("hasRole('ALUNO')")
     @PutMapping("/aluno/feedback-em-post")
     public FeedbackEmPostService.Autorizacao definir(@AuthenticationPrincipal UsuarioAutenticado eu, @Valid @RequestBody Pedido pedido) {
+        if (pedido.autorizado()) {
+            travas.exigirSemTrava(eu);
+        }
         return servico.definir(eu, pedido.autorizado(), pedido.versao());
     }
 }

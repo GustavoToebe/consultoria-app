@@ -1,9 +1,11 @@
 package br.com.treinos.api.posts;
 
+import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.atualizacoes.Atualizacao;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
@@ -17,6 +19,7 @@ import br.com.treinos.api.posts.DocumentoDoPost.TipoDePagina;
 import br.com.treinos.api.security.SessaoDeSuporte;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -41,10 +44,11 @@ public class FeedbackEmPostService {
 
     /** Mudou o texto: suba o número. Quem aceitou o anterior volta a não autorizado até aceitar o novo. */
     static final int VERSAO_DO_TEXTO = 1;
-    /** Proposta, a confirmar pelo Gustavo (e a revisão jurídica). */
-    static final String TEXTO = "Autorizo a consultoria a usar o que escrevi nas minhas atualizações, inclusive nas que já enviei, "
-            + "em posts de divulgação, sem o meu nome e sem a minha foto. O texto pode ser encurtado ou ajustado. Posso retirar "
-            + "quando quiser; o que já foi baixado ou publicado não some sozinho.";
+    /** Aprovado pelo Gustavo: mudar uma palavra é texto novo. */
+    static final String TEXTO = "Autorizo a consultoria a usar trechos do que escrevi nas minhas atualizações, inclusive nas que "
+            + "já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O trecho pode ser encurtado, sem mudar o sentido. "
+            + "Autorizar é opcional e não muda nada no meu acompanhamento. Posso retirar quando quiser; o que já foi baixado ou "
+            + "publicado não some sozinho.";
 
     /** {@code autorizadoEm} nulo = não autorizado (nunca, retirado ou o texto mudou). */
     public record Autorizacao(Instant autorizadoEm, int versao, String texto) {
@@ -57,12 +61,14 @@ public class FeedbackEmPostService {
     private final AlunoRepository alunos;
     private final AtualizacaoRepository atualizacoes;
     private final PoliticaDeAcesso politica;
+    private final AlunosDoEscopo escopo;
     private final PostEditorialRepository posts;
     private final Auditoria auditoria;
     private final JsonMapper json;
 
     public FeedbackEmPostService(AlunoRepository alunos, AtualizacaoRepository atualizacoes, PoliticaDeAcesso politica,
-                                 PostEditorialRepository posts, Auditoria auditoria, JsonMapper json) {
+                                 PostEditorialRepository posts, Auditoria auditoria, JsonMapper json, AlunosDoEscopo escopo) {
+        this.escopo = escopo;
         this.alunos = alunos;
         this.atualizacoes = atualizacoes;
         this.politica = politica;
@@ -106,7 +112,7 @@ public class FeedbackEmPostService {
      * Antes de salvar ou baixar um post com texto de aluno. Roda na transação de quem chama.
      *
      * @throws AccessDeniedException no suporte ou sem permissão de ler o que o aluno respondeu
-     * @throws NaoEncontradoException origem que não é uma atualização desta consultoria
+     * @throws NaoEncontradoException origem que não é uma atualização desta consultoria, ou de aluno fora do perfil travado
      * @throws ConflictException 409 {@code FEEDBACK_EM_POST_NAO_AUTORIZADO}
      */
     void exigirAutorizado(DocumentoDoPost documento) {
@@ -120,11 +126,62 @@ public class FeedbackEmPostService {
         AcessoAtual.exigir("ATUALIZACAO_LER");
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
         for (UUID id : origens) {
-            if (!vale(atualizacao(id))) {
+            Atualizacao a = atualizacao(id);
+            // Antes do 409: quem não alcança o aluno não fica sabendo se ele autorizou.
+            if (!alcanca(a)) {
+                throw semAtualizacao();
+            }
+            if (!vale(a)) {
                 throw new ConflictException("O aluno não autorizou usar o que escreveu em posts.",
                         "FEEDBACK_EM_POST_NAO_AUTORIZADO");
             }
         }
+    }
+
+    /**
+     * O post como quem pede pode vê-lo: as páginas com texto de aluno que ele não lê (suporte, sem permissão ou aluno fora do
+     * perfil travado) saem sem o texto. As {@code origens} ficam, e salvar de volta cai na recusa de {@link #exigirAutorizado}.
+     */
+    DocumentoDoPost visivel(DocumentoDoPost d) {
+        return d.comPaginas(d.paginas().stream().map(p -> podeLer(p) ? p : new Pagina(p.tipo(), "", "", List.of(), List.of(), "",
+                p.fundo(), p.imagemId(), p.foco(), p.posicao(), p.origens())).toList());
+    }
+
+    /** Antes de escrever por cima de um post salvo: quem não vê o texto não o apaga. */
+    void exigirLeitura(DocumentoDoPost salvo) {
+        if (!salvo.paginas().stream().allMatch(this::podeLer)) {
+            throw new AccessDeniedException("Este post tem texto de aluno que você não pode ler.");
+        }
+    }
+
+    private boolean podeLer(Pagina p) {
+        if (p.origens().isEmpty()) {
+            return true;
+        }
+        if (suporte() || !AcessoAtual.pode("ATUALIZACAO_LER") || !AcessoAtual.pode("ALUNO_SENSIVEL_LER")) {
+            return false;
+        }
+        // Com o perfil travado, origem que sumiu também esconde: não há como saber de quem era.
+        return !AlunosDoEscopo.ativo()
+                || p.origens().stream().allMatch(id -> atualizacoes.findById(id).filter(this::alcanca).isPresent());
+    }
+
+    private boolean alcanca(Atualizacao a) {
+        return escopo.alcancaTodos(List.of(a.getAlunoId()));
+    }
+
+    /**
+     * Origem que o post ainda não tinha só entra com quem salva confirmando o trecho. {@code antes} são as páginas salvas.
+     *
+     * @throws ValidacaoException 422 {@code FEEDBACK_EM_POST_SEM_CONFIRMACAO}
+     */
+    void exigirConferencia(DocumentoDoPost novo, Set<UUID> antes, Boolean conferido) {
+        if (Boolean.TRUE.equals(conferido) || antes.containsAll(origens(novo))) {
+            return;
+        }
+        String mensagem = "Confirme que o trecho não fala de saúde, medicação ou exame, nem identifica o aluno.";
+        throw new ValidacaoException(mensagem, "FEEDBACK_EM_POST_SEM_CONFIRMACAO",
+                List.of(new ApiError.FieldError("trechoConferido", mensagem)));
     }
 
     /** O post guarda texto de aluno que hoje não vale (retirou, saiu ou a atualização sumiu). */
@@ -133,23 +190,28 @@ public class FeedbackEmPostService {
     }
 
     /**
-     * Anonimização: as páginas com texto do aluno saem dos posts, inclusive da cópia guardada para desfazer a escrita da IA.
-     * O post nunca fica sem página.
+     * Anonimização: cada página com texto do aluno vira uma em branco no mesmo lugar (a IA refaz página pelo índice), inclusive
+     * na cópia guardada para desfazer a escrita dela. Só trava os posts que têm a origem: quem chama já tem a consultoria, que
+     * segura quem cria e salva.
      */
     @Transactional
     public void esquecer(Set<UUID> doAluno) {
         if (doAluno.isEmpty()) {
             return;
         }
-        for (UUID id : posts.ids()) {
-            PostEditorial post = posts.buscarParaAlterar(id).orElse(null);
+        List<String> procurados = doAluno.stream().map(UUID::toString).toList();
+        for (Object[] guardado : posts.conteudos()) {
+            String texto = guardado[1] + " " + guardado[2];
+            if (procurados.stream().noneMatch(texto::contains)) {
+                continue;
+            }
+            PostEditorial post = posts.buscarParaAlterar((UUID) guardado[0]).orElse(null);
             if (post == null) {
                 continue;
             }
             DocumentoDoPost d = json.readValue(post.getDocumento(), DocumentoDoPost.class);
             if (!Collections.disjoint(origens(d), doAluno)) {
-                post.trocarDocumento(json.writeValueAsString(new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(), d.cores(),
-                        d.comMarca(), d.tamanhoDaMarca(), d.autor(), d.hashtags(), semEles(d.paginas(), doAluno))));
+                post.trocarDocumento(json.writeValueAsString(d.comPaginas(semEles(d.paginas(), doAluno))));
             }
             if (post.getGeracao() == null) {
                 continue;
@@ -163,17 +225,21 @@ public class FeedbackEmPostService {
     }
 
     private static List<Pagina> semEles(List<Pagina> paginas, Set<UUID> doAluno) {
-        List<Pagina> restantes = paginas.stream().filter(p -> Collections.disjoint(p.origens(), doAluno)).toList();
-        return restantes.isEmpty() ? List.of(new Pagina(TipoDePagina.TEXTO, "", "", List.of(), List.of(), "", Fundo.LISO, null,
-                Foco.CENTRO, Posicao.MEIO, List.of())) : restantes;
+        Pagina emBranco = new Pagina(TipoDePagina.TEXTO, "", "", List.of(), List.of(), "", Fundo.LISO, null, Foco.CENTRO,
+                Posicao.MEIO, List.of());
+        return paginas.stream().map(p -> Collections.disjoint(p.origens(), doAluno) ? p : emBranco).toList();
     }
 
-    private static Set<UUID> origens(DocumentoDoPost d) {
+    static Set<UUID> origens(DocumentoDoPost d) {
         return d.paginas().stream().flatMap(p -> p.origens().stream()).collect(Collectors.toSet());
     }
 
     private Atualizacao atualizacao(UUID id) {
-        return atualizacoes.findById(id).orElseThrow(() -> new NaoEncontradoException("Atualização não encontrada."));
+        return atualizacoes.findById(id).orElseThrow(FeedbackEmPostService::semAtualizacao);
+    }
+
+    private static NaoEncontradoException semAtualizacao() {
+        return new NaoEncontradoException("Atualização não encontrada.");
     }
 
     /** Vale agora: atualização enviada, e aluno que autorizou o texto atual e ainda consegue entrar no app para retirar. */

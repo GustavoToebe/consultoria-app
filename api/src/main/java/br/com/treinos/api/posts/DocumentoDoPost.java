@@ -20,6 +20,10 @@ public record DocumentoDoPost(Estilo estilo, FormatoDaArte formato, FonteDaArte 
         hashtags = hashtags == null ? List.of() : hashtags;
     }
 
+    DocumentoDoPost comPaginas(List<Pagina> outras) {
+        return new DocumentoDoPost(estilo, formato, fonte, cores, comMarca, tamanhoDaMarca, autor, hashtags, outras);
+    }
+
     /**
      * {@code TEXTO} é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. No {@code NEON} o fundo é quase preto e o
      * texto claro, sejam quais forem as cores do post: o destaque vira o brilho. {@code MANCHETE}: título grande, marca no alto
