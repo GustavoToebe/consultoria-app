@@ -3,6 +3,23 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-cartao-sem-sair-do-app",
+    "data": "2027-01-02",
+    "titulo": "A página do cartão abre por cima do app",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Financeiro",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Pagar no app, Pagar com cartão abre a página do Asaas por cima do app. O app confere o pagamento sozinho.",
+    "corpo": "- Você informa o cartão só na página do Asaas. O app não recebe nem guarda os dados dele.\n- Fechou sem pagar? A cobrança continua em aberto.",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-desconto-e-pagamento-parcial",
     "data": "2027-01-02",
     "titulo": "Desconto nas próximas mensalidades e pagamento parcial",

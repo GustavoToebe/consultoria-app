@@ -9,9 +9,11 @@ type Avisar = (mensagem: string, tipo?: 'sucesso' | 'atencao' | 'perigo' | 'neut
  * Abre a página de pagamento fora do app (`abrirPagamento`: só https, sem token) e diz à pessoa o que aconteceu. Devolve `true`
  * se abriu; erro da API sobe para quem chamou tratar. A baixa nunca vem daqui: a tela confere a situação ao voltar.
  */
-export async function abrirPagamentoComAviso(buscar: BuscarLinkDePagamento, avisar: Avisar, rotulo: string): Promise<boolean> {
-  const resultado = await abrirPagamento(buscar);
+export async function abrirPagamentoComAviso(buscar: BuscarLinkDePagamento, avisar: Avisar, rotulo: string, porCima = false): Promise<boolean> {
+  const resultado = await abrirPagamento(buscar, undefined, porCima);
   if (resultado === 'aberta') {
+    // Por cima, quem chamou mostra o estado na própria tela; "outra aba, volte para esta" não valeria.
+    if (porCima) return true;
     avisar(
       Platform.OS === 'web'
         ? 'Abrimos o pagamento em outra aba. Quando terminar, volte para esta.'

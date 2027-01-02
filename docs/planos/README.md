@@ -184,6 +184,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Cartão sem sair do app (item 29): página do Asaas por cima do app e volta em "Conferindo o pagamento" | [cartao-sem-sair-do-app.md](cartao-sem-sair-do-app.md) | branch `cartao-sem-sair-29` | Em andamento: código pronto; e2e e integração Java não rodaram no PC (memória), ficam para a CI; falta revisão independente | 02/01 |
 | Mudar o repositório para a organização (mais suítes ao mesmo tempo) | [mudanca-para-organizacao.md](mudanca-para-organizacao.md) | `plano-mudanca-organizacao` | Aprovado; teste na organização feito; nada transferido | 31/12 |
 | CI e publicação mais rápidas, sem custo | [ci-mais-rapida-31-12.md](ci-mais-rapida-31-12.md) | branch `ci-rodada-4` | Itens 1 a 4 prontos; item 5 espera plano e ok | 31/12/2026 |
 | Mover treino, dieta e mobilidade para outra pasta do mesmo aluno | [mover-plano-de-pasta.md](mover-plano-de-pasta.md) | branch `mover-para-outra-pasta` | Em andamento: feito, falta revisão e lote | 30/12 |
@@ -545,6 +546,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Cartão sem sair do app, domínio no Asaas (02/01/2027):** a volta automática depende de o endereço do app estar cadastrado na subconta do treinador (`site`), que a API não informa; sem isso o pagamento funciona e a fatura não volta sozinha. Origem: [cartao-sem-sair-do-app.md](cartao-sem-sair-do-app.md). Próximo: Gustavo.
 - **App de computador, Tarefas (01/01/2027):** falta, se o Gustavo quiser, a rota de apagar tarefa (D14). Não conferido no programa real se o aviso sai com a janela escondida na bandeja. Origem: [desktop-painel-tarefas-e-foco.md](desktop-painel-tarefas-e-foco.md). Próximo: coordenador.
 - **Posts, item 45 (02/01/2027):** API, telas, Ajuda e novidade prontas na branch `posts-autorizacao-45`, com texto e decisões aprovados e menor de 18 tratado; faltam publicar e a revisão jurídica (o aviso de privacidade ainda não cita o uso do texto do aluno em posts). Origem: [criador-de-posts-24-12.md](criador-de-posts-24-12.md). Próximo: Gustavo.
 - **Mover plano: a pasta da época (31/12/2026):** revisão das atualizações e Números seguem a pasta em que o plano está hoje; guardar a pasta por versão pede migration (hoje só há o aviso na confirmação). Origem: [mover-plano-de-pasta.md](mover-plano-de-pasta.md). Próximo: Gustavo, se o aviso não bastar.
