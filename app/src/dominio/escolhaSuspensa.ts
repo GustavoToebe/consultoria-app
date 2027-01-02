@@ -31,11 +31,15 @@ export function comDigitado<T>(visiveis: readonly OpcaoSuspensa<T>[], todas: rea
   return existente ? [existente, ...resto] : [...resto, doTexto];
 }
 
-/** O destaque começa na opção escolhida, se ela estiver visível; senão na primeira (ou -1 sem opções). */
-export function destaqueInicial<T>(visiveis: readonly OpcaoSuspensa<T>[], valor: T): number {
+/**
+ * O destaque começa na opção escolhida, se ela estiver visível; senão na primeira (ou -1 sem opções). Sem busca (`semBusca`) e sem
+ * nada escolhido, -1: a primeira destacada pareceria escolhida (com busca, ela é o que o Enter escolhe).
+ */
+export function destaqueInicial<T>(visiveis: readonly OpcaoSuspensa<T>[], valor: T, semBusca = false): number {
   if (visiveis.length === 0) return -1;
   const i = visiveis.findIndex((o) => o.valor === valor);
-  return i >= 0 ? i : 0;
+  if (i >= 0) return i;
+  return semBusca ? -1 : 0;
 }
 
 /** Seta para baixo/cima anda uma opção e para nas pontas; Home e End vão às pontas. Outras teclas não mexem. */

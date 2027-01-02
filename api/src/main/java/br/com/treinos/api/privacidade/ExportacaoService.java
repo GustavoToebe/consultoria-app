@@ -12,9 +12,11 @@ import br.com.treinos.api.execucao.HistoricoService;
 import br.com.treinos.api.execucao.PesoService;
 import br.com.treinos.api.alunos.FotoPerfilService;
 import br.com.treinos.api.fotos.FotoService;
-import br.com.treinos.api.lesoes.LesaoService;
+import br.com.treinos.api.cuidados.CuidadoService;
+import br.com.treinos.api.cuidados.LiberacaoMedicaService;
 import br.com.treinos.api.mobilidade.PlanoMobilidadeService;
 import br.com.treinos.api.pastas.PastaRepository;
+import br.com.treinos.api.privacidade.PrivacidadeDtos.AnotacoesInternas;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.AtualizacaoExportada;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.Exportacao;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.PastaExportada;
@@ -52,7 +54,8 @@ public class ExportacaoService {
     private final br.com.treinos.api.treinoaovivo.TreinoAoVivoRepository aoVivo;
     private final br.com.treinos.api.notas.NotaDeExercicioService notasDeExercicio;
     private final PesoService pesos;
-    private final LesaoService lesoes;
+    private final CuidadoService cuidados;
+    private final LiberacaoMedicaService liberacoes;
     private final AtualizacaoRepository atualizacoes;
     private final FotoService fotos;
     private final FotoPerfilService fotoPerfil;
@@ -95,7 +98,8 @@ public class ExportacaoService {
                              br.com.treinos.api.mobilidade.MobilidadeRegistroService mobilidadeRegistros,
                              br.com.treinos.api.sessoesconcluidas.SessaoConcluidaService sessoesConcluidas,
                              br.com.treinos.api.notas.NotaDeExercicioService notasDeExercicio,
-                             PesoService pesos, LesaoService lesoes, AtualizacaoRepository atualizacoes,
+                             PesoService pesos, CuidadoService cuidados, LiberacaoMedicaService liberacoes,
+                             AtualizacaoRepository atualizacoes,
                              FotoService fotos, FotoPerfilService fotoPerfil,
                              br.com.treinos.api.anamneses.AnamneseService anamneses, InscricaoDoAluno inscricao,
                              br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos, JsonMapper json,
@@ -168,12 +172,20 @@ public class ExportacaoService {
         this.sessoesConcluidas = sessoesConcluidas;
         this.notasDeExercicio = notasDeExercicio;
         this.pesos = pesos;
-        this.lesoes = lesoes;
+        this.cuidados = cuidados;
+        this.liberacoes = liberacoes;
         this.atualizacoes = atualizacoes;
         this.fotos = fotos;
         this.fotoPerfil = fotoPerfil;
         this.json = json;
         this.ciclo = ciclo;
+    }
+
+    /** Arquivo à parte, só para a equipe (decisão 7). Não é readOnly, como {@link #exportar}. */
+    @Transactional
+    @Auditar(acao = "ALUNO_EXPORTADO", entidade = "ALUNO", resumo = "Exportou as anotações internas de um aluno.")
+    public AnotacoesInternas exportarAnotacoesInternas(UUID alunoId) {
+        return new AnotacoesInternas(alunoId, Instant.now(), cuidados.anotacoesInternas(alunoId));
     }
 
     // Não é readOnly: a auditoria grava na mesma transação.
@@ -220,7 +232,13 @@ public class ExportacaoService {
         var aguaDoDia = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "agua", omitidas,
                 () -> agua.completoDoAluno(alunoId));
         var peso = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "pesos", omitidas, () -> pesos.listar(alunoId));
-        var lesao = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "lesoes", omitidas, () -> lesoes.listar(alunoId));
+        var cuidadosDeSaude = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "cuidadosDeSaude", omitidas, () -> cuidados.exportar(alunoId));
+        // A anotação interna não vai neste arquivo, que é o que se entrega ao aluno: sai à parte, só para a equipe (decisão 7).
+        if (cuidadosDeSaude != null && !cuidados.anotacoesInternas(alunoId).isEmpty()) {
+            omitidas.add("cuidadosDeSaude.anotacaoInterna");
+        }
+        var liberacoesMedicas = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "liberacoesMedicas", omitidas,
+                () -> liberacoes.exportar(alunoId));
         // Mesma permissão da rota que mostra as avaliações ao treinador (GET /alunos/{id}/avaliacoes-fisicas).
         var avaliacaoFisica = secao(AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "avaliacoesFisicas", omitidas,
                 () -> avaliacoesFisicas.listar(alunoId));
@@ -323,7 +341,7 @@ public class ExportacaoService {
         var vitrine = AcessoAtual.pode("VITRINE_LER") ? paginaDaConsultoria.exportar(alunoId) : null;
         var tarefasDoAluno = secao(true, "tarefas", omitidas, () -> tarefas.exportar(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
-                registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
+                registros, mobilidadeFeita, sessaoConcluida, peso, cuidadosDeSaude, liberacoesMedicas, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, versoes, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
                 mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, academiaDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios, vitrine, tarefasDoAluno);

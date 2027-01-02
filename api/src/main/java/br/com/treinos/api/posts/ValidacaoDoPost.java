@@ -5,12 +5,18 @@ import br.com.treinos.api.posts.DocumentoDoPost.Autor;
 import br.com.treinos.api.posts.DocumentoDoPost.Coluna;
 import br.com.treinos.api.posts.DocumentoDoPost.Fundo;
 import br.com.treinos.api.posts.DocumentoDoPost.Pagina;
+import br.com.treinos.api.posts.DocumentoDoPost.TipoDePagina;
 import br.com.treinos.api.posts.PostDtos.PostRequest;
 import br.com.treinos.api.web.ValidacaoException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Regras do rascunho: tamanhos, cores e páginas. Texto vazio é válido (rascunho); só o que quebraria a arte é recusado. */
 final class ValidacaoDoPost {
@@ -45,12 +51,19 @@ final class ValidacaoDoPost {
     }
 
     private final List<ApiError.FieldError> erros = new ArrayList<>();
+    private final List<Pagina> comOrigem;
 
-    private ValidacaoDoPost() {
+    private ValidacaoDoPost(List<Pagina> salvas) {
+        this.comOrigem = salvas.stream().filter(p -> !p.origens().isEmpty()).toList();
     }
 
     static Valido validar(PostRequest r) {
-        return new ValidacaoDoPost().conferir(r);
+        return validar(r, List.of());
+    }
+
+    /** {@code salvas}: as páginas que o post tem hoje, de onde o texto de aluno que volta igual herda a origem. */
+    static Valido validar(PostRequest r, List<Pagina> salvas) {
+        return new ValidacaoDoPost(salvas).conferir(r);
     }
 
     private Valido conferir(PostRequest r) {
@@ -88,14 +101,48 @@ final class ValidacaoDoPost {
                 erro(campo, "Informe fundo, foco e posição da página.");
                 continue;
             }
-            paginas.add(new Pagina(p.tipo(), vazioSeNulo(texto(campo + ".titulo", p.titulo(), TITULO_DA_PAGINA)),
+            Pagina limpa = new Pagina(p.tipo(), vazioSeNulo(texto(campo + ".titulo", p.titulo(), TITULO_DA_PAGINA)),
                     vazioSeNulo(texto(campo + ".texto", p.texto(), TEXTO_DA_PAGINA)),
                     itens(campo + ".itens", p.itens(), ITENS_DA_LISTA, ITEM_GUARDADO), colunas(campo + ".colunas", p.colunas()),
                     vazioSeNulo(texto(campo + ".textoAlternativo", p.textoAlternativo(), TEXTO_ALTERNATIVO)),
-                    p.fundo(), p.fundo() == Fundo.IMAGEM ? p.imagemId() : null, p.foco(), p.posicao()));
+                    p.fundo(), p.fundo() == Fundo.IMAGEM ? p.imagemId() : null, p.foco(), p.posicao(), p.origens());
+            paginas.add(new Pagina(limpa.tipo(), limpa.titulo(), limpa.texto(), limpa.itens(), limpa.colunas(),
+                    limpa.textoAlternativo(), limpa.fundo(), limpa.imagemId(), limpa.foco(), limpa.posicao(),
+                    origens(campo + ".origens", Stream.concat(limpa.origens().stream(), herdadas(limpa)).toList())));
         }
         return new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(), d.cores(), d.comMarca(), d.tamanhoDaMarca(), autor(d.autor()),
                 hashtags(d.hashtags()), List.copyOf(paginas));
+    }
+
+    /**
+     * O texto de uma página salva com origem que reaparece igual, em qualquer campo ou página, leva a origem junto: mandar sem
+     * {@code origens} não o libera. Não provam o que se repete de página em página e passaria a origem de uma para outra: o título
+     * salvo de página {@code FEEDBACKS} (ou o "Feedbacks" que o app põe) e o título de coluna salvo.
+     */
+    private Stream<UUID> herdadas(Pagina nova) {
+        Set<String> escritos = Stream.concat(Stream.concat(Stream.of(nova.titulo()), nova.colunas().stream().map(Coluna::titulo)),
+                corpo(nova)).collect(Collectors.toSet());
+        return comOrigem.stream().filter(salva -> provas(salva).anyMatch(t -> !t.isEmpty() && escritos.contains(t)))
+                .flatMap(salva -> salva.origens().stream());
+    }
+
+    private static Stream<String> provas(Pagina salva) {
+        boolean proprio = salva.tipo() != TipoDePagina.FEEDBACKS && !"Feedbacks".equals(salva.titulo());
+        return proprio ? Stream.concat(Stream.of(salva.titulo()), corpo(salva)) : corpo(salva);
+    }
+
+    /** Os textos da página, fora os títulos. */
+    private static Stream<String> corpo(Pagina p) {
+        return Stream.of(Stream.of(p.texto(), p.textoAlternativo()), p.itens().stream(),
+                p.colunas().stream().flatMap(c -> c.itens().stream())).flatMap(t -> t);
+    }
+
+    private List<UUID> origens(String campo, List<UUID> origens) {
+        List<UUID> limpas = origens.stream().filter(Objects::nonNull).distinct().toList();
+        if (limpas.size() > ITENS_DA_LISTA) {
+            erro(campo, "Junte até " + ITENS_DA_LISTA + " atualizações por página.");
+        }
+        return limpas;
     }
 
     /** Item em branco sai. */

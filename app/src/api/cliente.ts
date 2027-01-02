@@ -175,6 +175,8 @@ let semRenovacao = false;
  * cada tentativa e desiste se mudou, para nunca mandar o pedido de A com o token de B (nem o de A depois do "Sair").
  */
 let geracaoDaSessao = 0;
+/** Para quem guarda envio para depois: compare com a de quando o guardou. A renovação da mesma pessoa não a muda. */
+export const geracaoAtualDaSessao = () => geracaoDaSessao;
 let canceladorEventoDesktop: (() => void) | null = null;
 let ouvinteDesktopIniciado = false;
 let encerrandoVoluntariamente = false;
@@ -949,8 +951,9 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
 /** "Sem conexão" que veio do prazo do próprio cliente (o pedido pode estar sendo processado): não repete. */
 const porPrazoEsgotado = new WeakSet<object>();
 
-/** O laudo (anexar arquivo e ler): o único envio acima de 1 MB, aqui como no proxy e no `LimiteDeUploadFilter`. */
+/** O laudo (anexar arquivo e ler) e a liberação médica: os únicos envios acima de 1 MB, como no proxy e no `LimiteDeUploadFilter`. */
 const ENVIO_DE_LAUDO = /\/exames\/([^/]+\/arquivos|leituras)$/;
+const ENVIO_DE_LIBERACAO = /\/liberacoes-medicas$/;
 
 /**
  * 413 sem o limite no texto: o proxy responde sem corpo JSON e a API diz só `CORPO_EXCEDIDO`. Os dois viram o mesmo erro, com o
@@ -961,6 +964,7 @@ function corpoDoEnvioGrande(corpo: unknown, caminho: string, comArquivo: boolean
   if (codigo && codigo !== 'CORPO_EXCEDIDO') return corpo;
   const message = ENVIO_DE_LAUDO.test(caminho)
     ? 'O arquivo é grande demais. O limite é de 10 MB por arquivo e 20 MB somados na leitura do laudo.'
+    : ENVIO_DE_LIBERACAO.test(caminho) ? 'O arquivo é grande demais. O limite é de 10 MB.'
     : `${comArquivo ? 'O arquivo é grande demais' : 'O conteúdo é grande demais para enviar'}. O limite é de 1 MB.`;
   return { codigo: 'CORPO_EXCEDIDO', message };
 }

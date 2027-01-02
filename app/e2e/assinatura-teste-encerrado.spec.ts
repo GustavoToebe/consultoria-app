@@ -18,6 +18,7 @@ const LARGURAS = [390, 1280] as const;
 const TEMAS = ['CLARO', 'ESCURO'] as const;
 const COBRANCA_ID = 'c0000000-0000-4000-8000-000000000701';
 const MENSAGEM_EQUIPE = 'O período de teste desta consultoria terminou. Fale com o administrador da consultoria.';
+const TITULO_DA_EQUIPE = 'O teste desta consultoria acabou';
 const MENSAGEM_ALUNO = 'O acesso do seu treinador está suspenso. Fale com ele.';
 /** Rotas que a API abre para o Administrador com o teste encerrado (mais as públicas que a web pede sozinha). */
 const LIBERADAS = /^\/(eu|auth\/refresh|auth\/logout|minha-conta(\/.*)?|actuator\/health|publico\/configuracao)$/;
@@ -496,8 +497,10 @@ for (const largura of LARGURAS) {
     const api = await simularApi(page, {
       'POST /auth/login': (pedido, route) => {
         const email = (pedido.corpo as { email?: string }).email ?? '';
-        const mensagem = email.startsWith('aluno') ? MENSAGEM_ALUNO : MENSAGEM_EQUIPE;
-        return json(route, erroApi(403, mensagem, 'ACESSO_BLOQUEADO', [{ field: 'TESTE_ENCERRADO', message: mensagem }]).corpo, 403);
+        const aluno = email.startsWith('aluno');
+        const mensagem = aluno ? MENSAGEM_ALUNO : MENSAGEM_EQUIPE;
+        return json(route, erroApi(403, mensagem, 'ACESSO_BLOQUEADO',
+          [{ field: 'TESTE_ENCERRADO', message: mensagem }, ...(aluno ? [{ field: 'PAPEL', message: 'ALUNO' }] : [])]).corpo, 403);
       },
     });
 
@@ -505,8 +508,7 @@ for (const largura of LARGURAS) {
     await page.getByLabel('E-mail').fill('equipe@exemplo.test');
     await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-1');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Acesso suspenso' })).toBeVisible();
-    await expect(page.getByText(MENSAGEM_EQUIPE)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: TITULO_DA_EQUIPE })).toBeVisible();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${PASTA}/entrada-equipe-bloqueada-${largura}.png`, fullPage: true });
     await page.getByRole('button', { name: 'Entrar com outra conta' }).click();
@@ -516,7 +518,7 @@ for (const largura of LARGURAS) {
     await page.getByLabel('E-mail').fill('aluno@exemplo.test');
     await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-1');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    await expect(page.getByText(MENSAGEM_ALUNO)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Seu acesso está pausado' })).toBeVisible();
     await expect(page.getByText(/cobran|pagamento|assin/i)).toHaveCount(0);
     await page.screenshot({ path: `${PASTA}/entrada-aluno-bloqueada-${largura}.png`, fullPage: true });
     expect(api.errosDaPagina).toEqual([]);
@@ -535,8 +537,7 @@ for (const largura of LARGURAS) {
       'GET /painel': erroApi(401, 'Sessão expirada.'),
     });
     await page.goto('/treinador');
-    await expect(page.getByRole('heading', { level: 1, name: 'Acesso suspenso' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(MENSAGEM_EQUIPE)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: TITULO_DA_EQUIPE })).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(/\/treinador\/entrar/);
     // Uma abertura e uma renovação recusada: nada de renovar em laço.
     await page.waitForTimeout(1500);

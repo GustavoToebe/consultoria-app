@@ -24,7 +24,10 @@ interface Props<T> {
   aoMudar: (valor: T) => void;
   /** Nome da lista (diálogo no PC, título da folha no celular); padrão o rótulo. */
   titulo?: string;
-  /** Lista curta, sem busca: o foco vai à opção escolhida e as setas, Home, End, Enter e Espaço andam e escolhem. */
+  /**
+   * Lista curta, sem busca: o foco vai à opção escolhida e as setas, Home, End, Enter e Espaço andam e escolhem. Sem nada escolhido,
+   * o foco fica na própria lista (nenhuma opção destacada) e a seta para baixo vai à primeira.
+   */
   semBusca?: boolean;
   /** Rótulo do campo de busca; padrão "Buscar campo" (a importação). */
   rotuloDaBusca?: string;
@@ -181,20 +184,21 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
   const alturaDaBusca = semBusca ? 0 : alturaMedida;
   const visiveisDoFiltro = (t: string) => comDigitado(filtrar ? filtrar(t) : filtrarOpcoesSuspensas(opcoes, t), opcoes, digitado ? digitado.opcao(t) : null);
   const visiveis = visiveisDoFiltro(filtro);
-  const [destaque, setDestaque] = useState(() => destaqueInicial(visiveis, valor));
+  const [destaque, setDestaque] = useState(() => destaqueInicial(visiveis, valor, semBusca));
   const atual = Math.min(destaque, visiveis.length - 1);
   const prefixo = `opcao-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const busca = useRef<TextInput>(null);
   const itens = useRef<(View | null)[]>([]);
-  // A busca (ou, sem busca, a opção escolhida) já abre focada; o `autoFocus` sozinho perde para o foco que o `Modal`
-  // põe no painel ao abrir.
-  const [primeiroFoco] = useState(() => Math.max(destaqueInicial(visiveis, valor), 0));
+  // A busca (ou, sem busca, a opção escolhida; sem nenhuma, a lista) já abre focada; o `autoFocus` sozinho perde para o foco que o
+  // `Modal` põe no painel ao abrir.
+  const caixaDaLista = useRef<View>(null);
+  const [primeiroFoco] = useState(() => destaqueInicial(visiveis, valor, semBusca));
   const tentativasDeFoco = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
     // Tenta de novo (30, 120 e 300 ms) enquanto o foco não pousou: uma lista que monta devagar (os países com bandeira) ou o `Modal`
     // de uma folha podem ficar com o foco depois do primeiro quadro. Janela curta, para não roubar o foco de quem já navega.
-    const alvo = () => (semBusca ? itens.current[primeiroFoco] : busca.current) as unknown as HTMLElement | null;
+    const alvo = () => (semBusca ? itens.current[primeiroFoco] ?? caixaDaLista.current : busca.current) as unknown as HTMLElement | null;
     const ativo = () => (globalThis as { document?: { activeElement: unknown } }).document?.activeElement;
     const tentativas = [30, 120, 300].map((ms) => setTimeout(() => {
       const el = alvo();
@@ -259,7 +263,7 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
   );
   const lista = (
     // `listbox` não está no tipo `Role` do RN, mas o react-native-web o repassa.
-    <View {...({ role: 'listbox' } as object)} aria-label={rotulo}>
+    <View ref={caixaDaLista} {...({ role: 'listbox', tabIndex: semBusca && primeiroFoco < 0 ? -1 : undefined } as object)} aria-label={rotulo}>
       {visiveis.length === 0 ? <Texto variante="suave" style={estilos.vazio} accessibilityLiveRegion="polite">{textoVazio}</Texto> : null}
       {visiveis.map((o, i) => {
         const escolhida = o.valor === valor;

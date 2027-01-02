@@ -35,7 +35,8 @@ FROM eclipse-temurin:25-jre-alpine
 # RUN não muda sozinho e o cache guardaria o pacote antigo. Troque a data, como em app/Dockerfile.
 ARG ALPINE_ATUALIZADO_EM=2026-12-22
 RUN : "${ALPINE_ATUALIZADO_EM}" && apk upgrade --no-cache && apk add --no-cache 'libexpat>=2.10.0-r0' 'openssl>=3.5.10-r0' fontconfig font-dejavu
-RUN addgroup -S treinos && adduser -S treinos -G treinos
+# Número fixo: o contêiner de vídeo (video/Dockerfile) usa o mesmo, para os dois gravarem no volume /videos.
+RUN addgroup -S -g 10001 treinos && adduser -S -u 10001 treinos -G treinos && install -d -o treinos -g treinos /videos
 WORKDIR /app
 COPY --from=build /src/target/treinos-api-*.jar app.jar
 USER treinos

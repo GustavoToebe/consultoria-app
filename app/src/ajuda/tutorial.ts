@@ -91,7 +91,7 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
     resumo: 'Tudo de um aluno numa tela: dados, acesso ao app, pastas de plano e progresso.',
     pontos: [
       { icone: MousePointerClick, texto: 'Abra pela lista de Alunos, tocando no aluno.' },
-      { icone: ContactRound, texto: 'Dados, acesso ao app e lesões.' },
+      { icone: ContactRound, texto: 'Dados, acesso ao app e cuidados de saúde.' },
       { icone: Folder, texto: 'As pastas de plano, com as atualizações do aluno dentro de cada uma.' },
       { icone: TrendingUp, texto: 'Frequência, progresso por exercício, peso e avaliação física.' },
       { icone: ClipboardList, texto: 'A evolução das respostas das atualizações.' },

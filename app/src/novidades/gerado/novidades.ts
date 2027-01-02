@@ -3,6 +3,27 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-feedback-do-aluno-em-post",
+    "data": "2027-01-02",
+    "titulo": "Use em um post o que o aluno escreveu, com a autorização dele",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/atualizacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na atualização de quem autorizou, Usar em um post leva as respostas escritas para a página Feedbacks. O aluno autoriza no app dele, em Conta, Privacidade, Uso do que você escreve.",
+    "corpo": "- Começa desligado para todos: só o aluno liga, com 18 anos ou mais e a data de nascimento no cadastro, e ele retira quando quiser.\n- Antes de criar o post, você confere que o trecho não fala de saúde, medicação ou exame nem identifica o aluno.\n- Se o aluno retirar, o post avisa e só baixa depois de você apagar as páginas com texto de aluno.",
+    "prs": [
+      685
+    ]
+  },
+  {
     "id": "nov-2027-01-adiantar-e-renovar",
     "data": "2027-01-01",
     "titulo": "Adiante mensalidades e renove a parcela única",
@@ -433,6 +454,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-tela-do-fim-do-teste",
+    "data": "2027-01-01",
+    "titulo": "Fim do teste: a equipe e o aluno agora sabem o que houve e com quem falar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A equipe lê que o teste acabou e que nada foi apagado. O aluno lê só que o acesso está pausado, com um botão para falar com você.",
+    "corpo": "- O aluno não vê nada sobre teste, plano ou pagamento.\n- O botão **Falar com o treinador** aparece quando a consultoria tem WhatsApp cadastrado.\n- Quem cuida da assinatura continua vendo os planos.",
+    "prs": [
+      682
+    ]
+  },
+  {
     "id": "nov-2027-01-trazer-alimentos",
     "data": "2027-01-01",
     "titulo": "Traga a sua planilha de alimentos pelo Trazer pronto",
@@ -633,6 +673,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": [
       634
     ]
+  },
+  {
+    "id": "nov-2026-12-cuidados-de-saude",
+    "data": "2026-12-31",
+    "titulo": "Alergias, lesões, dores e liberação médica num lugar só na ficha",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O cartão Cuidados de saúde substitui o histórico de lesões na ficha do aluno. As lesões já registradas continuam lá. O app ainda não confere o plano com estes cuidados.",
+    "corpo": "- Em **Cadastrar**, escolha o tipo: alergia, intolerância, lesão, dor, condição de saúde, cirurgia, medicamento, gestação ou outra restrição.\n- A **liberação médica** fica no pé do cartão, com data, validade e anexo.\n- A anotação interna é só da equipe.",
+    "prs": []
   },
   {
     "id": "nov-2026-12-enviar-e-abrir-a-proxima",

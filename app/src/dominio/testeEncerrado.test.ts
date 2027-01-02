@@ -1,7 +1,9 @@
 import { ErroApi } from '@plataforma/web';
 
 import { perfilDoEu } from './perfilDaSessao';
-import { bloqueioDaEntrada, bloqueioDoTeste, ehAtrasoDePagamento, ehTesteEncerrado, soParaAssinar } from './testeEncerrado';
+import {
+  bloqueioDaEntrada, bloqueioDoTeste, ehAtrasoDePagamento, ehTesteEncerrado, MENSAGEM_DO_ALUNO_PAUSADO, soParaAssinar, TEXTOS_DO_FIM_NA_ENTRADA,
+} from './testeEncerrado';
 import type { EuResponse } from '../api/tipos';
 
 const EQUIPE = 'O período de teste desta consultoria terminou. Fale com o administrador da consultoria.';
@@ -62,4 +64,10 @@ describe('teste encerrado', () => {
     expect(bloqueioDaEntrada(new ErroApi(403, 'PERMISSAO_NEGADA', 'x'), 'TREINADOR')).toBeNull();
     expect(bloqueioDaEntrada(null, 'TREINADOR')).toBeNull();
   });
+});
+
+it('a tela do aluno e a mensagem pronta não falam de teste, plano nem dinheiro', () => {
+  const { titulo, subtitulo, itens } = TEXTOS_DO_FIM_NA_ENTRADA.aluno;
+  expect([titulo, subtitulo, ...itens, MENSAGEM_DO_ALUNO_PAUSADO].join(' '))
+    .not.toMatch(/teste|plano|pag(ar|amento)|cobran|assin|fatura|regulariz|venc|R\$/i);
 });

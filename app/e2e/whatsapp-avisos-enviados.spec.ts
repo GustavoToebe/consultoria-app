@@ -230,7 +230,7 @@ async function abrirFicha(page: Page, largura: number, tema: Tema, avisos: Aviso
     'GET /responsaveis': { corpo: [] },
     'GET /questionarios/opcoes': { corpo: [] },
     [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
-    [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ID}/cuidados`]: { corpo: [] },
   }, extra);
   await page.goto(`/treinador/alunos/${ID}?aba=ficha`);
   await expect(page.getByRole('heading', { name: 'Dados do aluno' })).toBeVisible();

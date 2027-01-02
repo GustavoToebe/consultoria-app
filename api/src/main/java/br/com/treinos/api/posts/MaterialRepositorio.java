@@ -18,7 +18,8 @@ class MaterialRepositorio {
 
     record Arquivo(UUID id, String formato, String tipoDeConteudo, int tamanho) { }
 
-    record Material(UUID id, String titulo, String tipo, String legenda, LocalDate ate) { }
+    /** {@code roteiro}: o JSON da base de vídeo (V629); nulo nos demais. */
+    record Material(UUID id, String titulo, String tipo, String legenda, LocalDate ate, String roteiro) { }
 
     /** Copiado por inteiro, não encerrado e dentro do período ({@code ?} = hoje, duas vezes). */
     private static final String VISIVEL = "m.copiado_em is not null and m.encerrado_em is null "
@@ -32,9 +33,10 @@ class MaterialRepositorio {
 
     /** Registra o material ainda oculto, para todo objeto que for ao bucket já ter linha que o apague depois. */
     void reservar(MateriaisDaCentral.Item m) {
-        jdbc.update("insert into material (id, titulo, tipo, legenda, aparece_de, aparece_ate, publicado_em) "
-                        + "values (?, ?, ?, ?, ?, ?, ?) on conflict (id) do nothing",
-                m.id(), m.titulo(), m.tipo(), m.legenda(), data(m.apareceDe()), data(m.apareceAte()), Timestamp.from(m.publicadoEm()));
+        jdbc.update("insert into material (id, titulo, tipo, legenda, aparece_de, aparece_ate, publicado_em, roteiro) "
+                        + "values (?, ?, ?, ?, ?, ?, ?, ?) on conflict (id) do nothing",
+                m.id(), m.titulo(), m.tipo(), m.legenda(), data(m.apareceDe()), data(m.apareceAte()), Timestamp.from(m.publicadoEm()),
+                m.roteiro());
         for (MateriaisDaCentral.ArquivoDoItem a : m.arquivos()) {
             jdbc.update("insert into material_arquivo (id, material_id, formato, tipo_de_conteudo, tamanho) values (?, ?, ?, ?, ?) "
                     + "on conflict do nothing", a.id(), m.id(), a.formato(), a.tipoDeConteudo(), a.tamanho());
@@ -73,10 +75,10 @@ class MaterialRepositorio {
     }
 
     List<Material> visiveis(LocalDate hoje) {
-        return jdbc.query("select m.id, m.titulo, m.tipo, m.legenda, m.aparece_ate from material m where " + VISIVEL
+        return jdbc.query("select m.id, m.titulo, m.tipo, m.legenda, m.aparece_ate, m.roteiro from material m where " + VISIVEL
                         + " order by m.publicado_em desc, m.id",
                 (rs, n) -> new Material(rs.getObject("id", UUID.class), rs.getString("titulo"), rs.getString("tipo"),
-                        rs.getString("legenda"), rs.getObject("aparece_ate", LocalDate.class)),
+                        rs.getString("legenda"), rs.getObject("aparece_ate", LocalDate.class), rs.getString("roteiro")),
                 Date.valueOf(hoje), Date.valueOf(hoje));
     }
 

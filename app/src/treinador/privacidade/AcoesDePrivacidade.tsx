@@ -1,10 +1,10 @@
-import { Download, UserX } from 'lucide-react-native';
+import { Download, Lock, UserX } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { anonimizarAluno, exportarAluno } from '../../api/rotas';
+import { anonimizarAluno, exportarAluno, exportarAnotacoesInternas } from '../../api/rotas';
 import type { AlunoDetalhe } from '../../api/tipos';
-import { nomeConfere, nomeDoArquivoDeExportacao, textoDaExportacao } from '../../dominio/privacidade';
+import { nomeConfere, nomeDoArquivoDeExportacao, PREFIXO_DAS_ANOTACOES, textoDaExportacao } from '../../dominio/privacidade';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -20,7 +20,8 @@ interface Props {
 }
 
 /**
- * Exportar os dados do aluno e anonimizar o aluno que saiu (LGPD). Os dois pedem confirmação e são auditados pela API
+ * Exportar os dados do aluno, baixar à parte as anotações internas dos cuidados de saúde (só a equipe com dado sensível; nunca
+ * vão no arquivo do aluno) e anonimizar o aluno que saiu (LGPD). Todos pedem confirmação e são auditados pela API
  * sem conteúdo. Anonimizar só aparece com o aluno inativo, e a confirmação exige digitar o nome.
  */
 export function AcoesDePrivacidade({ aluno, aoAnonimizar }: Props) {
@@ -28,11 +29,13 @@ export function AcoesDePrivacidade({ aluno, aoAnonimizar }: Props) {
   const { avisar } = useAviso();
   const [exportando, setExportando] = useState(false);
   const [confirmaExportar, setConfirmaExportar] = useState(false);
+  const [confirmaAnotacoes, setConfirmaAnotacoes] = useState(false);
   const [confirmaAnonimizar, setConfirmaAnonimizar] = useState(false);
   const [anonimizando, setAnonimizando] = useState(false);
   const [digitado, setDigitado] = useState('');
 
   const podeExportar = pode('ALUNO_EXPORTAR');
+  const podeExportarAnotacoes = podeExportar && pode('ALUNO_SENSIVEL_LER');
   const podeAnonimizar = pode('ALUNO_ANONIMIZAR') && !aluno.ativo && !aluno.anonimizado;
   if (!podeExportar && !podeAnonimizar) return null;
 
@@ -51,6 +54,26 @@ export function AcoesDePrivacidade({ aluno, aoAnonimizar }: Props) {
           setConfirmaExportar(false);
           avisar(textoDoErro(e), 'perigo');
         },
+      );
+  };
+
+  const exportarAnotacoes = () => {
+    setExportando(true);
+    const terminar = (mensagem: string, tom: 'sucesso' | 'neutro' | 'perigo') => {
+      setExportando(false);
+      setConfirmaAnotacoes(false);
+      avisar(mensagem, tom);
+    };
+    exportarAnotacoesInternas(aluno.id)
+      .then(async (dados) => {
+        if (dados.anotacoes.length === 0) return false;
+        await baixarJson(nomeDoArquivoDeExportacao(new Date(), PREFIXO_DAS_ANOTACOES), textoDaExportacao(dados));
+        return true;
+      })
+      .then(
+        (gerou) => (gerou ? terminar('Arquivo gerado. É só da equipe: não entregue ao aluno.', 'sucesso')
+          : terminar('Este aluno não tem anotação interna. Nenhum arquivo foi gerado.', 'neutro')),
+        (e: unknown) => terminar(textoDoErro(e), 'perigo'),
       );
   };
 
@@ -80,12 +103,15 @@ export function AcoesDePrivacidade({ aluno, aoAnonimizar }: Props) {
   return (
     <View style={estilos.botoes}>
       {podeExportar ? <Botao rotulo="Exportar dados" tipo="secundario" Icone={Download} aoTocar={() => setConfirmaExportar(true)} /> : null}
+      {podeExportarAnotacoes ? (
+        <Botao rotulo="Anotações internas (só equipe)" tipo="secundario" Icone={Lock} aoTocar={() => setConfirmaAnotacoes(true)} />
+      ) : null}
       {podeAnonimizar ? <Botao rotulo="Anonimizar" tipo="perigoTexto" Icone={UserX} aoTocar={() => setConfirmaAnonimizar(true)} /> : null}
 
       <PainelConfirmacao
         visivel={confirmaExportar}
         titulo="Exportar os dados deste aluno?"
-        mensagem="O arquivo reúne cadastro, planos publicados, registros, peso, lesões e atualizações, e tem dados pessoais e de saúde. A exportação fica registrada na auditoria."
+        mensagem="O arquivo reúne cadastro, planos publicados, registros, peso, cuidados de saúde, liberações médicas e atualizações, e tem dados pessoais e de saúde. As anotações internas da equipe não entram. A exportação fica registrada na auditoria."
         rotuloConfirmar="Exportar"
         carregando={exportando}
         aoConfirmar={exportar}
@@ -93,9 +119,19 @@ export function AcoesDePrivacidade({ aluno, aoAnonimizar }: Props) {
       />
 
       <PainelConfirmacao
+        visivel={confirmaAnotacoes}
+        titulo="Baixar as anotações internas?"
+        mensagem="O arquivo traz só as anotações da equipe nos cuidados de saúde. É para uso interno: não entregue ao aluno. O download fica registrado na auditoria."
+        rotuloConfirmar="Baixar só para a equipe"
+        carregando={exportando}
+        aoConfirmar={exportarAnotacoes}
+        aoCancelar={() => setConfirmaAnotacoes(false)}
+      />
+
+      <PainelConfirmacao
         visivel={confirmaAnonimizar}
         titulo="Anonimizar este aluno?"
-        mensagem="Isso não tem volta. Nome, e-mail, objetivo, observações, peso, lesões, respostas e feedback das atualizações, observações dos registros e a dieta são apagados, e o acesso ao app é encerrado. Pastas, treinos e as cargas e repetições registradas ficam, só para as contagens."
+        mensagem="Isso não tem volta. Nome, e-mail, objetivo, observações, peso, cuidados de saúde e liberações médicas, respostas e feedback das atualizações, observações dos registros e a dieta são apagados, e o acesso ao app é encerrado. Pastas, treinos e as cargas e repetições registradas ficam, só para as contagens."
         rotuloConfirmar="Anonimizar"
         perigo
         carregando={anonimizando}
