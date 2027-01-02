@@ -1,6 +1,6 @@
 # Teste grátis: contagem, avisos e tela do fim
 
-Situação: Em andamento (PRs 1 e 2 na `main`, #602; PR 3 e a parte de API/regra do PR 4 implementadas, sem commit) · Onde: branch `teste-gratis-pr3` · Atualizado: 01/01/2027
+Situação: Em andamento (PRs 1 e 2 na `main`, #602; PR 3 e a parte de API/regra do PR 4 na `main`, #678; telas do PR 4 prontas, sem commit) · Onde: branch `teste-gratis-pr4` · Atualizado: 01/01/2027
 
 ## Objetivo
 Quem está no teste de 7 dias vê quanto falta, é avisado antes do fim e, no fim, encontra o que montou e os planos. Pedido do Gustavo de 29/12 (três imagens).
@@ -37,7 +37,7 @@ Quem está no teste de 7 dias vê quanto falta, é avisado antes do fim e, no fi
 - [ ] 1. PR 1: rota de contagem, planos para tocar (tela do fim e Assinatura e faturas), mensagem do WhatsApp, linha do Pay, prazo que zera com o app aberto — commit/run: sem commit. Verificado em 29/12 no PC (base `dd05da3b9`): Java das classes da área, jest relacionado, e2e `assinatura-teste-encerrado` nos modos WhatsApp e online, `tarja-teste-gratis`, `assinatura-e-faturas` e `minha-conta-asaas`; capturas em 390, 1280, 1440 e 1920, claro e escuro. Falta a CI e revisão independente
 - [ ] 2. PR 2: cartão do Início e janela dos 2 dias e do último dia — commit/run: sem commit. Verificações de 29/12 no PC no relatório da entrega; falta a CI e revisão independente (migration V472, número provisório)
 - [ ] 3. PR 3: e-mail, notificação e sino ao administrador (`integracao/AvisosDoTeste`, `push/PushDoTeste`), sem migration — commit/run: sem commit. Verificações de 01/01/2027 no relatório da entrega; falta CI, revisão independente e reconferir na Central (`origin/main`) que ela segue sem aviso automático de fim de teste
-- [ ] 4. PR 4 (API e regra prontas, sem commit; faltam as telas, contrato acima): telas da equipe ("O teste desta consultoria acabou") e do aluno ("Seu acesso está pausado", "Falar com o treinador" só após senha correta e com contato público); registro offline do aluno preservado e enviado na volta; sem enfeites de fim de ano. O momento do bloqueio não muda — commit/run: —
+- [x] 4. PR 4 (API e regra no #678; telas em `ui/FimDoTesteNaEntrada`, na entrada e nos dois convites): telas da equipe ("O teste desta consultoria acabou") e do aluno ("Seu acesso está pausado", "Falar com o treinador" só após senha correta e com contato público); registro offline do aluno preservado e enviado na volta; sem enfeites de fim de ano. O momento do bloqueio não muda — commit/run: sem commit. Verificações de 01/01/2027 no relatório da entrega (e2e `fim-do-teste-na-entrada`; capturas `item28-*` em 390 e 1366, claro e escuro); faltam a CI e a revisão independente
 
 ## Conferido para o PR 3
 - Central (`origin/main`, 29/12, `c5449cf`): não há envio de e-mail nem aviso automático de fim de teste no código; o job das 03:00 só bloqueia. Conferir de novo antes do PR 3 (os comunicados são manuais).
