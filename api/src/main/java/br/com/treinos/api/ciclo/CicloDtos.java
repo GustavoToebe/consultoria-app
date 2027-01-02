@@ -33,7 +33,8 @@ public final class CicloDtos {
     /**
      * O que a própria aluna lê. {@code momentos}: do mais novo ao mais antigo, o primeiro é o atual. {@code consentimentoVersao}: a
      * que ela aceitou; {@code revisaoPendente}: ligada com uma versão antiga do texto. {@code avisoDeRevisaoNoInicio}: o aviso de revisar
-     * aparece uma vez no Início e sai por {@code POST /aluno/ciclo/convite/dispensar}, como o convite.
+     * aparece uma vez no Início e sai por {@code POST /aluno/ciclo/convite/dispensar}, como o convite. {@code compartilhamentoEm}:
+     * quando ela escolheu o nível; não existe na resposta da equipe.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CicloDaAluna(boolean disponivel, Boolean ativo, Integer consentimentoVersaoAtual,
@@ -41,10 +42,10 @@ public final class CicloDtos {
                                List<RegistroCiclo> registros, List<DiaCiclo> dias, TextosDasFases textosDasFases,
                                List<MomentoDoCiclo> momentos, CompartilhamentoDoCiclo compartilhamento,
                                Integer consentimentoVersao, Boolean revisaoPendente, Boolean mostrarConvite,
-                               Boolean avisoDeRevisaoNoInicio) {
+                               Boolean avisoDeRevisaoNoInicio, Instant compartilhamentoEm) {
 
         public static CicloDaAluna indisponivel() {
-            return new CicloDaAluna(false, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            return new CicloDaAluna(false, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -98,7 +99,7 @@ public final class CicloDtos {
     public record DiaApagarRequest(@NotNull LocalDate data) { }
 
     /** "Baixar meus registros": tudo o que está guardado da titular, inclusive desligado ou com outro sexo no cadastro. */
-    public record CicloExportado(boolean ativo, CompartilhamentoDoCiclo compartilhamento, Integer consentimentoVersao, Instant consentimentoEm,
-                                 Instant ativadoEm, Integer duracaoHabitual, boolean mostrarFases, List<MomentoDoCiclo> momentos,
+    public record CicloExportado(boolean ativo, CompartilhamentoDoCiclo compartilhamento, Instant compartilhamentoEm,
+                                 Integer consentimentoVersao, Instant consentimentoEm, Instant ativadoEm, Integer duracaoHabitual, boolean mostrarFases, List<MomentoDoCiclo> momentos,
                                  List<RegistroCiclo> registros, List<DiaCiclo> dias) { }
 }

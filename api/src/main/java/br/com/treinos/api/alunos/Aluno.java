@@ -241,6 +241,11 @@ public class Aluno {
     @Column(name = "ciclo_compartilhamento")
     private br.com.treinos.api.ciclo.CompartilhamentoDoCiclo cicloCompartilhamento;
 
+    /** Quando ela escolheu o nível acima (V640). Nulo para quem nunca escolheu; só ela lê. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "ciclo_compartilhamento_em")
+    private Instant cicloCompartilhamentoEm;
+
     /** Quando ela aceitou a versão gravada (V542): com a versão, é a prova do aceite. */
     @OptimisticLock(excluded = true)
     @Column(name = "ciclo_consentimento_em")
@@ -637,6 +642,10 @@ public class Aluno {
         return cicloCompartilhamento;
     }
 
+    public Instant getCicloCompartilhamentoEm() {
+        return cicloCompartilhamentoEm;
+    }
+
     public Instant getCicloConsentimentoEm() {
         return cicloConsentimentoEm;
     }
@@ -650,11 +659,13 @@ public class Aluno {
         if (this.cicloAtivadoEm == null) this.cicloAtivadoEm = quando;
         this.cicloConsentimentoVersao = versaoConsentimento;
         this.cicloConsentimentoEm = quando;
-        this.cicloCompartilhamento = nivel;
+        compartilharCiclo(nivel, quando);
         dispensarConviteDoCiclo(quando);
     }
 
-    public void compartilharCiclo(br.com.treinos.api.ciclo.CompartilhamentoDoCiclo nivel) {
+    /** A data é a da escolha que vale: repetir o mesmo nível não a muda. */
+    public void compartilharCiclo(br.com.treinos.api.ciclo.CompartilhamentoDoCiclo nivel, Instant quando) {
+        if (nivel != this.cicloCompartilhamento || this.cicloCompartilhamentoEm == null) this.cicloCompartilhamentoEm = quando;
         this.cicloCompartilhamento = nivel;
     }
 
@@ -666,6 +677,7 @@ public class Aluno {
     public void desligarCiclo() {
         this.cicloAtivadoEm = null;
         this.cicloCompartilhamento = null;
+        this.cicloCompartilhamentoEm = null;
     }
 
     public void configurarCiclo(Integer duracaoHabitual, boolean mostrarFases) {

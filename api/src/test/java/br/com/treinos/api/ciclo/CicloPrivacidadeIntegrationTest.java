@@ -300,11 +300,12 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void quemJaUsavaContinuaComTudoReduzSemAceitarERevisaSemPerder() throws Exception {
+    void quemJaUsavaNaoMostraNadaAEquipeAteEscolherERevisaSemPerder() throws Exception {
         comoNoTextoAntigo();
         JsonNode antes = api.get("/aluno/ciclo", login, 200);
         assertThat(antes.path("revisaoPendente").asBoolean()).isTrue();
-        assertThat(antes.path("compartilhamento").asString()).isEqualTo("TUDO");
+        assertThat(antes.path("compartilhamento").asString()).isEqualTo("NADA");
+        assertThat(antes.has("compartilhamentoEm")).isFalse();
         assertThat(antes.path("mostrarConvite").asBoolean()).isFalse();
         assertThat(antes.path("avisoDeRevisaoNoInicio").asBoolean()).isTrue();
         // O aviso do Início aparece uma vez; a revisão continua pendente na tela do ciclo.
@@ -312,14 +313,10 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         JsonNode visto = api.get("/aluno/ciclo", login, 200);
         assertThat(visto.path("avisoDeRevisaoNoInicio").asBoolean()).isFalse();
         assertThat(visto.path("revisaoPendente").asBoolean()).isTrue();
-        JsonNode lido = daEquipe();
-        assertThat(lido.path("momento").isNull()).isTrue();
-        assertThat(lido.path("dias")).hasSize(1);
+        assertThat(daEquipe().toString()).isEqualTo(FECHADO);
+        assertThat(dataGravada()).isNull();
 
         assertThat(codigo(momento("POST", UUID.randomUUID(), "GESTANTE", hoje, 409))).isEqualTo("CICLO_CONSENTIMENTO_DESATUALIZADO");
-        nivel("MOMENTO_E_FASE", 200);
-        assertThat(daEquipe().has("dias")).isFalse();
-        assertThat(daEquipe().path("registros")).hasSize(1);
         assertThat(codigo(nivel("TUDO", 409))).isEqualTo("CICLO_CONSENTIMENTO_DESATUALIZADO");
         nivel("NADA", 200);
         assertThat(codigo(nivel("MOMENTO_E_FASE", 409))).isEqualTo("CICLO_CONSENTIMENTO_DESATUALIZADO");
@@ -337,12 +334,58 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void semNivelGravadoSoOTextoAntigoValeTudo() throws Exception {
-        comoNoTextoAntigo();
-        for (String versao : new String[] {"null", "2"}) {
-            banco.update("update aluno set ciclo_consentimento_versao = " + versao + " where id = ?", aluna);
-            assertThat(daEquipe().toString()).as("versão " + versao).isEqualTo(FECHADO);
+    void semADataDaEscolhaAEquipeNaoVeNada() throws Exception {
+        comDados("TUDO");
+        banco.update("update aluno set ciclo_compartilhamento_em = null where id = ?", aluna);
+        assertThat(daEquipe().toString()).isEqualTo(FECHADO);
+        assertThat(exportadoPelaEquipe().toString()).isEqualTo(FECHADO);
+        JsonNode dela = api.get("/aluno/ciclo", login, 200);
+        assertThat(dela.path("compartilhamento").asString()).isEqualTo("NADA");
+        assertThat(dela.path("revisaoPendente").asBoolean()).isTrue();
+        assertThat(dela.path("dias")).hasSize(1);
+        api.post("/aluno/ciclo/ativar", login, ApiDeTeste.ligarOCiclo("TUDO"), 200);
+        assertThat(daEquipe().path("dias")).hasSize(1);
+    }
+
+    // ---- a autorização: o nível que ela escolheu, com a data (E4) ----
+
+    @Test
+    void aEscolhaTemDataQueSoElaLeEValeNaLeituraSeguinte() throws Exception {
+        comDados("TUDO");
+        assertThat(api.get("/aluno/ciclo", login, 200).path("compartilhamentoEm").isString()).isTrue();
+        assertThat(api.get("/aluno/ciclo/exportacao", login, 200).path("compartilhamentoEm").isString()).isTrue();
+        // A equipe não lê a data: nem na ficha, nem no ciclo, nem no arquivo, em nível nenhum.
+        for (String nivel : List.of("TUDO", "MOMENTO_E_FASE", "NADA")) {
+            nivel(nivel, 200);
+            assertThat(daEquipe().toString() + api.get("/alunos/" + aluna, treinador, 200)
+                    + api.get("/alunos/" + aluna + "/exportacao", treinador, 200)).as(nivel).doesNotContain("compartilhamento");
         }
+
+        dataDaEscolha("2020-01-01 12:00:00+00");
+        nivel("NADA", 200); // o mesmo nível não muda a data
+        api.post("/aluno/ciclo/ativar", login, ApiDeTeste.ligarOCiclo("NADA"), 200);
+        assertThat(dataGravada()).startsWith("2020-01-01");
+        nivel("TUDO", 200); // autorizou de novo: data de agora
+        assertThat(dataGravada()).doesNotStartWith("2020-01-01");
+        assertThat(daEquipe().path("dias")).hasSize(1);
+        nivel("MOMENTO_E_FASE", 200); // revogou: a leitura seguinte já não tem os dias
+        assertThat(daEquipe().has("dias")).isFalse();
+
+        api.post("/aluno/ciclo/desativar", login, Map.of(), 200);
+        assertThat(dataGravada()).isNull();
+    }
+
+    @Test
+    void comATravaDosProprioNaoLeOCicloDaAlunaDeOutro() throws Exception {
+        comDados("TUDO");
+        JsonNode perfil = api.post("/perfis", treinador, Map.of("nome", "Perfil ciclo " + UUID.randomUUID(), "soAlunosProprios", true,
+                "permissoes", List.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR")), 200);
+        JsonNode convite = api.post("/usuarios/convites", treinador, Map.of("nome", "Membro fictício", "email",
+                ApiDeTeste.emailUnico("membro"), "perfilId", perfil.path("id").asString()), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        assertThat(api.get("/alunos/" + aluna + "/ciclo", travado, 404).toString()).doesNotContain(NOTA);
+        assertThat(api.get("/alunos/" + aluna + "/exportacao", travado, 404).toString()).doesNotContain(NOTA);
     }
 
     // ---- desligar, trocar o sexo, apagar e baixar ----
@@ -403,7 +446,7 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
     void baixarTrazTudoMesmoSemCompartilhar() throws Exception {
         comDados("NADA");
         JsonNode arquivo = api.get("/aluno/ciclo/exportacao", login, 200);
-        assertThat(arquivo.propertyNames()).containsExactlyInAnyOrder("ativo", "compartilhamento", "consentimentoVersao", "consentimentoEm",
+        assertThat(arquivo.propertyNames()).containsExactlyInAnyOrder("ativo", "compartilhamento", "compartilhamentoEm", "consentimentoVersao", "consentimentoEm",
                 "ativadoEm", "duracaoHabitual", "mostrarFases", "momentos", "registros", "dias");
         assertThat(arquivo.path("compartilhamento").asString()).isEqualTo("NADA");
         assertThat(arquivo.path("consentimentoVersao").asInt()).isEqualTo(2);
@@ -456,7 +499,15 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         comDados("TUDO");
         banco.update("delete from ciclo_momento where aluno_id = ?", aluna);
         banco.update("update aluno set ciclo_consentimento_versao = 1, ciclo_consentimento_em = null, ciclo_compartilhamento = null, "
-                + "ciclo_convite_dispensado_em = null where id = ?", aluna);
+                + "ciclo_compartilhamento_em = null, ciclo_convite_dispensado_em = null where id = ?", aluna);
+    }
+
+    private void dataDaEscolha(String quando) {
+        banco.update("update aluno set ciclo_compartilhamento_em = ?::timestamptz where id = ?", quando, aluna);
+    }
+
+    private String dataGravada() {
+        return banco.queryForObject("select ciclo_compartilhamento_em::text from aluno where id = ?", String.class, aluna);
     }
 
     private void semSobra() {
@@ -464,7 +515,7 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
             assertThat(banco.queryForObject("select count(*) from " + tabela + " where aluno_id = ?", Integer.class, aluna)).as(tabela).isZero();
         }
         assertThat(banco.queryForMap("select ciclo_ativado_em, ciclo_consentimento_versao, ciclo_consentimento_em, ciclo_compartilhamento, "
-                + "ciclo_duracao_habitual from aluno where id = ?", aluna).values()).containsOnlyNulls();
+                + "ciclo_compartilhamento_em, ciclo_duracao_habitual from aluno where id = ?", aluna).values()).containsOnlyNulls();
     }
 
     private JsonNode dia(Map<String, Object> marcado, int status) throws Exception {
