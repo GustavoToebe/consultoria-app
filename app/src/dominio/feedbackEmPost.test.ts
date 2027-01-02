@@ -69,6 +69,9 @@ test('recortar e colar entre balões de donos diferentes deixa a página sem don
   expect(comItens(p, ['Gostei muito do mês', B]).origensDosItens).toEqual(['x', 'y']);
   expect(comItens(p, [A, `${B} Muito!`]).origensDosItens).toEqual(['x', 'y']);
   expect(comItens(p, [A, 'Rendi bem mais no treino de perna.']).origensDosItens).toEqual(['x', 'y']);
+  // Balão de A tirado no X e o texto colado no de B: a página continua misturada pela origem.
+  const semA = novaPagina({ tipo: 'FEEDBACKS', itens: [B], origens: ['x', 'y'], origensDosItens: ['y'] });
+  expect(comItens(semA, [A]).origensDosItens).toEqual([]);
   // Um dono só: não há com quem confundir.
   const so = novaPagina({ itens: [A, B], origens: ['x'], origensDosItens: ['x', 'x'] });
   expect(comItens(so, ['', B]).origensDosItens).toEqual(['x', 'x']);

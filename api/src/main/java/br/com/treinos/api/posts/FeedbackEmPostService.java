@@ -62,6 +62,7 @@ public class FeedbackEmPostService {
 
     /** Cópia menor que isto fora dos balões é frase comum da equipe, e fica. */
     private static final int TRECHO_MINIMO = 15;
+    private static final int PEDACO_MINIMO = 5;
     private static final String TITULO_NEUTRO = "Novo post";
 
     /**
@@ -269,10 +270,10 @@ public class FeedbackEmPostService {
             List<Pagina> paginas = semEles(d.paginas(), doAluno, soOsBaloes);
             List<Pagina> anteriores = semEles(antes, doAluno, soOsBaloes);
             Set<String> sairam = new HashSet<>();
-            lembrarOQueSaiu(sairam, d.paginas(), paginas);
-            lembrarOQueSaiu(sairam, antes, anteriores);
+            lembrarOQueSaiu(sairam, d.paginas(), paginas, doAluno);
+            lembrarOQueSaiu(sairam, antes, anteriores, doAluno);
 
-            paginas = semCopias(paginas, sairam, doAluno);
+            paginas = semCopias(d.paginas(), paginas, sairam, doAluno);
             String titulo = repete(post.getTitulo(), sairam) ? TITULO_NEUTRO : post.getTitulo();
             String legenda = repete(post.getLegenda(), sairam) ? null : post.getLegenda();
             if (!paginas.equals(d.paginas()) || !titulo.equals(post.getTitulo()) || !Objects.equals(legenda, post.getLegenda())) {
@@ -281,7 +282,7 @@ public class FeedbackEmPostService {
             if (anterior == null) {
                 continue;
             }
-            anteriores = semCopias(anteriores, sairam, doAluno);
+            anteriores = semCopias(antes, anteriores, sairam, doAluno);
             String legendaAnterior = repete(anterior.legenda(), sairam) ? null : anterior.legenda();
             if (!anteriores.equals(antes) || !Objects.equals(legendaAnterior, anterior.legenda())) {
                 post.andamento(post.situacaoGravada(), json.writeValueAsString(e.comAnterior(anteriores, legendaAnterior)));
@@ -299,10 +300,20 @@ public class FeedbackEmPostService {
                 List.of(), List.of());
     }
 
-    private static void lembrarOQueSaiu(Set<String> sairam, List<Pagina> antes, List<Pagina> depois) {
+    static void lembrarOQueSaiu(Set<String> sairam, List<Pagina> antes, List<Pagina> depois, Set<UUID> doAluno) {
         for (int i = 0; i < antes.size(); i++) {
             Set<String> ficou = ValidacaoDoPost.provas(depois.get(i)).map(FeedbackEmPostService::semEnfeite)
                     .collect(Collectors.toSet());
+            // O balão de outro aluno ou da equipe não vira "cópia" quando a página sai inteira.
+            List<UUID> donos = antes.get(i).origensDosItens();
+            if (donos.size() == antes.get(i).itens().size()) {
+                boolean temDele = donos.stream().anyMatch(d -> d != null && doAluno.contains(d));
+                for (int j = 0; j < donos.size(); j++) {
+                    if ((donos.get(j) == null) ? temDele : !doAluno.contains(donos.get(j))) {
+                        ficou.add(semEnfeite(antes.get(i).itens().get(j)));
+                    }
+                }
+            }
             ValidacaoDoPost.provas(antes.get(i)).map(FeedbackEmPostService::semEnfeite)
                     .filter(t -> t.length() >= TRECHO_MINIMO && !ficou.contains(t)).forEach(sairam::add);
         }
@@ -317,10 +328,10 @@ public class FeedbackEmPostService {
         return campo != null && sairam.stream().anyMatch(semEnfeite(campo)::contains);
     }
 
-    /** O título da página costuma ser um pedaço da frase: vale contém ou está contido. */
-    private static String tituloSemCopia(String titulo, Set<String> sairam) {
+    /** Na página de onde o balão saiu, o título costuma ser um pedaço da frase: ali vale também "está contido". */
+    static String tituloSemCopia(String titulo, Set<String> sairam, boolean deOndeSaiu) {
         String limpo = semEnfeite(titulo);
-        boolean copia = repete(titulo, sairam) || limpo.length() >= TRECHO_MINIMO && sairam.stream().anyMatch(t -> t.contains(limpo));
+        boolean copia = repete(titulo, sairam) || (deOndeSaiu && limpo.length() >= PEDACO_MINIMO && sairam.stream().anyMatch(t -> t.contains(limpo)));
         return copia ? "" : titulo;
     }
 
@@ -329,16 +340,18 @@ public class FeedbackEmPostService {
     }
 
     /** O balão marcado como de outro aluno é o que ele escreveu, e fica. */
-    private static List<Pagina> semCopias(List<Pagina> paginas, Set<String> sairam, Set<UUID> doAluno) {
+    private static List<Pagina> semCopias(List<Pagina> originais, List<Pagina> paginas, Set<String> sairam, Set<UUID> doAluno) {
         if (sairam.isEmpty()) {
             return paginas;
         }
-        return paginas.stream().map(p -> {
+        return IntStream.range(0, paginas.size()).mapToObj(n -> {
+            Pagina p = paginas.get(n);
             List<UUID> donos = p.origensDosItens();
             boolean marcada = donos.size() == p.itens().size();
-            List<Integer> ficam = IntStream.range(0, p.itens().size()).filter(i -> marcada && donos.get(i) != null
-                    && !doAluno.contains(donos.get(i)) || !repete(p.itens().get(i), sairam)).boxed().toList();
-            return new Pagina(p.tipo(), tituloSemCopia(p.titulo(), sairam), semCopia(p.texto(), sairam),
+            List<Integer> ficam = IntStream.range(0, p.itens().size()).filter(i -> (marcada && donos.get(i) != null
+                    && !doAluno.contains(donos.get(i))) || !repete(p.itens().get(i), sairam)).boxed().toList();
+            return new Pagina(p.tipo(), tituloSemCopia(p.titulo(), sairam, !Collections.disjoint(originais.get(n).origens(), doAluno)),
+                    semCopia(p.texto(), sairam),
                     ficam.stream().map(p.itens()::get).toList(),
                     p.colunas().stream().map(c -> new DocumentoDoPost.Coluna(semCopia(c.titulo(), sairam),
                             c.itens().stream().filter(t -> !repete(t, sairam)).toList())).toList(),

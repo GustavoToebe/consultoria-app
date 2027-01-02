@@ -84,7 +84,7 @@ export function comItens(p: PaginaDoPost, itens: string[], removido?: number): P
   if (!p.origensDosItens?.length) return { itens };
   const donos = p.origensDosItens.filter((_, i) => i !== removido);
   const antes = p.itens.filter((_, i) => i !== removido);
-  if (new Set(donos).size > 1 && donos.some((d, i) => d && trocado(antes[i] ?? '', itens[i] ?? ''))) return { itens, origensDosItens: [] };
+  if (new Set([...donos, ...(p.origens ?? [])]).size > 1 && donos.some((d, i) => d && trocado(antes[i] ?? '', itens[i] ?? ''))) return { itens, origensDosItens: [] };
   return { itens, origensDosItens: itens.map((_, i) => donos[i] ?? null) };
 }
 
