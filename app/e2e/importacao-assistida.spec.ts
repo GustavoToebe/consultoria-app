@@ -1452,6 +1452,8 @@ async function abrirMigracao(page: Page, tema = 'CLARO') {
     'GET /importacoes': { corpo: { itens: [], total: 0, pagina: 0, tamanho: 30 } },
     'GET /questionarios/opcoes': { corpo: [{ id: 'q1', nome: 'Anamnese de teste', padrao: true }] },
     'GET /importacoes/assistidas/anamneses/{q}/perguntas': { corpo: [{ id: 'p1', rotulo: 'Você fuma?', tipo: 'SIM_NAO' }] },
+    [`POST ${BASE}`]: { corpo: { ...recebendo, arquivos: [] } },
+    [`POST ${BASE}/{id}/arquivos`]: { corpo: recebendo.arquivos[0] },
     [`GET ${BASE}`]: { corpo: [] },
     [`GET ${BASE}/{id}`]: responder,
     [`PUT ${BASE}/{id}/revisao`]: { status: 200 },
@@ -1529,6 +1531,16 @@ for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'],
       await page.getByRole('button', { name: 'Colar texto' }).click();
       await expect(page).toHaveURL(/trazer=treinos/);
       await expect(page.getByRole('textbox', { name: /^Texto colado/ })).toBeVisible();
+    });
+
+    test('na lista de importações: soltar arquivo na área leva à conferência e ele sobe', async ({ page }) => {
+      const api = await abrirMigracao(page, tema);
+      await page.goto('/treinador/importacao');
+      const area = page.getByTestId('area-da-entrada');
+      await expect(area.getByRole('button', { name: 'Escolher arquivos' })).toBeVisible();
+      await area.dispatchEvent('drop', { dataTransfer: await arquivosArrastados(page, ['treino.pdf']) });
+      await expect(page).toHaveURL(/importacao\/assistida/);
+      await expect.poll(() => api.pedidos.some((p) => p.metodo === 'POST' && /\/arquivos$/.test(p.caminho))).toBe(true);
     });
   });
 }

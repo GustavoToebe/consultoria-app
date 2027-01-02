@@ -2,6 +2,7 @@
 import { Platform, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import { AreaDeEnvio } from '../ui/AreaDeEnvio';
 import {
   formatarTamanhoArquivo,
   ZonaSoltarArquivos,
@@ -65,6 +66,9 @@ beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
+const TEXTOS = { oQue: 'os arquivos', formatos: 'XLSX ou CSV', limite: 'até 900 KB' };
+const area = (r: ReactTestRenderer) => r.root.findByType(AreaDeEnvio).props;
+
 function renderizar(elemento: React.ReactElement): ReactTestRenderer {
   let r!: ReactTestRenderer;
   act(() => {
@@ -101,36 +105,16 @@ describe('desktop/ZonaSoltarArquivos', () => {
     expect(formatarTamanhoArquivo(1536 * 1024)).toBe('1,5 MB');
   });
 
-  it('suporta dragover, dragleave e drop na web sem disparar envio automático até confirmação explícita', () => {
+  it('usa a AreaDeEnvio; soltar na web não dispara envio até a confirmação explícita', () => {
     const aoConfirmar = jest.fn();
-    const r = renderizar(<ZonaSoltarArquivos aoConfirmar={aoConfirmar} />);
+    const r = renderizar(<ZonaSoltarArquivos {...TEXTOS} aoConfirmar={aoConfirmar} />);
 
-    const area = r.root.findByProps({ testID: 'zona-soltar-area' });
-    const preventDefault = jest.fn();
-    const stopPropagation = jest.fn();
-
-    act(() => {
-      area.props.onDragOver({
-        preventDefault,
-        stopPropagation,
-        dataTransfer: { dropEffect: '' },
-      });
-    });
-    expect(preventDefault).toHaveBeenCalled();
-    expect(coletarTextos(r)).toContain('Solte os arquivos para adicionar à prévia');
-
-    act(() => {
-      area.props.onDragLeave({ preventDefault, stopPropagation });
-    });
-    expect(coletarTextos(r)).toContain('Arraste e solte arquivos aqui');
+    // A área é a peça do app, com os textos de quem usa.
+    expect(area(r)).toMatchObject({ ...TEXTOS, varios: true, botao: 'Selecionar arquivos' });
 
     const arquivoFake = { name: 'alunos-turma.xlsx', size: 4096 } as File;
     act(() => {
-      area.props.onDrop({
-        preventDefault,
-        stopPropagation,
-        dataTransfer: { files: [arquivoFake] },
-      });
+      area(r).aoSoltar([arquivoFake]);
     });
 
     // Nunca dispara envio automático ao soltar
@@ -172,17 +156,16 @@ describe('desktop/ZonaSoltarArquivos', () => {
     const filtros = [{ nome: 'Documentos', extensoes: ['pdf', 'csv'] }];
     const r = renderizar(
       <ZonaSoltarArquivos
+        {...TEXTOS}
         aoConfirmar={aoConfirmar}
         aoCancelar={aoCancelar}
         filtros={filtros}
       />,
     );
 
-    const botaoSelecionar = r.root.find(
-      (n) => n.props.testID === 'zona-soltar-selecionar' && typeof n.props.onPress === 'function',
-    );
+    expect(area(r).botao).toBe('Selecionar no computador');
     await act(async () => {
-      await botaoSelecionar.props.onPress();
+      area(r).aoEscolher();
     });
 
     expect(mockSelecionarArquivosDesktop).toHaveBeenCalledWith({
@@ -219,28 +202,22 @@ describe('desktop/ZonaSoltarArquivos', () => {
     expect(r.root.findAllByProps({ testID: 'zona-soltar-previa' })).toHaveLength(0);
   });
 
-  it('ignora arquivos fora dos filtros aceitos e exibe aviso sem confirmar', () => {
+  it('ignora arquivos fora dos filtros aceitos e diz o nome dentro da área, sem confirmar', () => {
     const aoConfirmar = jest.fn();
     const r = renderizar(
       <ZonaSoltarArquivos
+        {...TEXTOS}
         aoConfirmar={aoConfirmar}
         filtros={[{ nome: 'Planilhas', extensoes: ['xlsx', 'csv'] }]}
       />,
     );
 
-    const area = r.root.findByProps({ testID: 'zona-soltar-area' });
     act(() => {
-      area.props.onDrop({
-        preventDefault: jest.fn(),
-        stopPropagation: jest.fn(),
-        dataTransfer: {
-          files: [{ name: 'programa.exe', size: 1024 } as File],
-        },
-      });
+      area(r).aoSoltar([{ name: 'programa.exe', size: 1024 } as File]);
     });
 
     expect(aoConfirmar).not.toHaveBeenCalled();
     expect(r.root.findAllByProps({ testID: 'zona-soltar-previa' })).toHaveLength(0);
-    expect(r.root.findAllByProps({ testID: 'zona-soltar-aviso' }).length).toBeGreaterThan(0);
+    expect(area(r).erros).toEqual([{ nome: 'programa.exe', motivo: 'Este formato não é aceito. Envie XLSX ou CSV.' }]);
   });
 });

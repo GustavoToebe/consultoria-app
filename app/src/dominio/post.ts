@@ -12,6 +12,9 @@ export const LIMITES_DO_POST = {
   itensDaLista: 6, itemDaLista: 80, feedbacks: 3, feedback: 280, itensDaColuna: 4, itemDaColuna: 60, tituloDaColuna: 30, hashtags: 5, hashtag: 50, nomeDoAutor: 40, arroba: 30,
 } as const;
 export const LIMITES_DA_IMAGEM_DO_POST = { lados: [1920, 1600, 1280, 1080], bytesMaximo: 700_000 } as const;
+/** O que a área de envio diz: o teto é do que sobe, depois de o aparelho reduzir; o original pode ser maior. */
+export const FORMATOS_DA_IMAGEM_DO_POST = 'JPG, PNG ou HEIC';
+export const LIMITE_DAS_IMAGENS_DO_POST = `até ${PAGINAS_MAXIMAS} imagens; o app reduz cada uma a ${LIMITES_DA_IMAGEM_DO_POST.bytesMaximo / 1000} KB`;
 /** WCAG 2.2 AA para texto. */
 export const CONTRASTE_MINIMO = 4.5;
 

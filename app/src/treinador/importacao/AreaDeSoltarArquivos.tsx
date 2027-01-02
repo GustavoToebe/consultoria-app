@@ -51,7 +51,6 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
   escolhido?: Escolhido;
   erros?: readonly ErroDoEnvio[];
 }) {
-  const { cores } = useTema();
   const [convertendoDesktop, setConvertendoDesktop] = useState(false);
   const [erroDesktop, setErroDesktop] = useState<string | null>(null);
   const filtrosDesktop = useMemo(
@@ -67,6 +66,9 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
   );
   if (escolhido) return <ArquivoDaVez {...escolhido} aoEscolher={aoEscolher} aoSoltar={aoSoltar} enviando={enviando} travada={ocupado || bloqueada} />;
   const motivo = bloqueada ? MENSAGEM_FORA_DO_TESTE : espera ?? 'Aguarde a ação em andamento terminar.';
+  const formatos = umSo?.formatos ?? (comImagem ? FORMATOS_DA_IMPORTACAO_COM_IMAGEM : FORMATOS_DA_IMPORTACAO);
+  const limite = umSo?.limite ?? LIMITES_DA_IMPORTACAO;
+  const dica = umSo ? null : <Texto variante="pequeno" style={estilos.centro}>{comImagem ? DICA_DO_LOTE : 'PDF escaneado, sem texto selecionável, é sinalizado na leitura.'}</Texto>;
   if (ehDesktop() && !bloqueada) {
     const confirmarDesktop = async (itens: ArquivoPendenteImportacao[]) => {
       if (ocupado || convertendoDesktop) return;
@@ -83,38 +85,29 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
         setConvertendoDesktop(false);
       }
     };
-    const formatosTexto = umSo?.formatos ?? (comImagem ? FORMATOS_DA_IMPORTACAO_COM_IMAGEM : FORMATOS_DA_IMPORTACAO);
-    const limiteTexto = umSo?.limite ?? LIMITES_DA_IMPORTACAO;
     return (
-      <View testID="area-de-soltar" style={estilos.desktopContainer}>
+      <View testID="area-de-soltar">
         <ZonaSoltarArquivos
           multiplos={!umSo}
           filtros={filtrosDesktop}
-          titulo={umSo ? 'Arraste o arquivo aqui' : 'Arraste os arquivos aqui'}
-          descricao={`${formatosTexto} · ${limiteTexto}`}
+          oQue={umSo ? 'o arquivo' : 'os arquivos'}
+          formatos={formatos}
+          limite={limite}
           rotuloConfirmar={umSo ? 'Enviar arquivo' : 'Enviar arquivos'}
           carregando={enviando || convertendoDesktop}
           desabilitado={ocupado && !enviando}
-          aoConfirmar={confirmarDesktop}
-        />
-        {erroDesktop ? (
-          <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite" style={estilos.centro}>
-            {erroDesktop}
-          </Texto>
-        ) : null}
-        {aoColar ? (
-          <LinhaDeAcoes style={estilos.botoes}>
-            <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText} aoTocar={aoColar} />
-          </LinhaDeAcoes>
-        ) : null}
-        {aviso}
-        {umSo ? null : <Texto variante="pequeno" style={estilos.centro}>{comImagem ? DICA_DO_LOTE : 'PDF escaneado, sem texto selecionável, é sinalizado na leitura.'}</Texto>}
+          erros={erroDesktop ? [{ motivo: erroDesktop }] : erros}
+          acoes={aoColar ? <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText} aoTocar={aoColar} /> : null}
+          aoConfirmar={confirmarDesktop}>
+          {aviso}
+          {dica}
+        </ZonaSoltarArquivos>
       </View>
     );
   }
   return (
     <AreaDeEnvio testID="area-de-soltar" Icone={FileUp} varios={!umSo} oQue={umSo ? 'o arquivo' : 'os arquivos'} botao={umSo ? 'Escolher arquivo' : 'Escolher arquivos'}
-      formatos={umSo?.formatos ?? (comImagem ? FORMATOS_DA_IMPORTACAO_COM_IMAGEM : FORMATOS_DA_IMPORTACAO)} limite={umSo?.limite ?? LIMITES_DA_IMPORTACAO}
+      formatos={formatos} limite={limite}
       aoEscolher={aoEscolher} aoSoltar={aoSoltar} carregando={enviando} desabilitada={bloqueada || (ocupado && !enviando)} motivo={motivo} erros={erros}
       acoes={<>
         {aoCamera ? <Botao rotulo="Tirar foto" tipo="secundario" Icone={Camera} desabilitado={bloqueada || ocupado} motivo={motivo} aoTocar={aoCamera} /> : null}
@@ -123,7 +116,7 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
           desabilitado={bloqueada} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={aoColar} /> : null}
       </>}>
       {aviso}
-      {umSo ? null : <Texto variante="pequeno" style={estilos.centro}>{comImagem ? DICA_DO_LOTE : 'PDF escaneado, sem texto selecionável, é sinalizado na leitura.'}</Texto>}
+      {dica}
     </AreaDeEnvio>
   );
 }
@@ -159,7 +152,6 @@ const estilos = StyleSheet.create({
   },
   dados: { gap: espaco(0.25), maxWidth: '100%' },
   centro: { textAlign: 'center' },
-  desktopContainer: { gap: espaco(1.5) },
   // Empilhados no celular, os dois botões ficam no eixo da área, como o texto.
   botoes: { justifyContent: 'center' },
 });

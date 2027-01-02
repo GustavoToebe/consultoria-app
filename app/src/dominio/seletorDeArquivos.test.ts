@@ -1,4 +1,4 @@
-import { CANCELAMENTO_NA_HORA_MS, seletorNaoAbriu } from './seletorDeArquivos';
+import { CANCELAMENTO_NA_HORA_MS, nomesDosArquivos, seletorNaoAbriu } from './seletorDeArquivos';
 
 describe('seletor que não abriu × pessoa que desistiu', () => {
   it('cancelou na hora e a página não saiu da frente: não abriu', () => {
@@ -13,4 +13,10 @@ describe('seletor que não abriu × pessoa que desistiu', () => {
   it('demorou a cancelar: a pessoa fechou, mesmo sem sinal de foco', () => {
     expect(seletorNaoAbriu({ ms: CANCELAMENTO_NA_HORA_MS, saiuDaFrente: false })).toBe(false);
   });
+});
+
+it('nomes do que não coube: até três por extenso; daí em diante, dois e a conta', () => {
+  expect(nomesDosArquivos(['a.png'])).toBe('a.png');
+  expect(nomesDosArquivos(['a.png', 'b.png', 'c.png'])).toBe('a.png, b.png, c.png');
+  expect(nomesDosArquivos(['a.png', 'b.png', 'c.png', 'd.png'])).toBe('a.png, b.png e mais 2');
 });

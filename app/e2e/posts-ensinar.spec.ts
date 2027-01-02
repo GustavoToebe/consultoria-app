@@ -89,7 +89,7 @@ async function lerTudo(page: Page) {
   await previsto(page).getByRole('button', { name: 'Ler e gastar créditos' }).click();
 }
 async function escolherPrints(page: Page, imagens: Buffer[]) {
-  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha(page).getByRole('button', { name: 'Escolher prints' }).click()]);
+  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha(page).getByRole('button', { name: /^(Escolher|Adicionar mais) prints$/ }).click()]);
   await seletor.setFiles(imagens.map((buffer, i) => ({ name: `print-${i + 1}.png`, mimeType: 'image/png', buffer })));
 }
 
@@ -149,6 +149,8 @@ for (const largura of LARGURAS) {
       await escolherPrints(page, [pngDeCor(400, [40, 120, 90]), pngDeCor(400, [120, 60, 40])]);
       await expect(folha(page).getByText('2 prints escolhidos')).toBeVisible();
       await expect(ler(page)).toBeEnabled();
+      // Com prints, a grade toma o lugar da área (`ui/EnvioDeImagens`).
+      await expect(folha(page).getByTestId('area-de-envio')).toHaveCount(0);
       await folha(page).getByRole('button', { name: 'Tirar o print 2' }).click();
       await expect(folha(page).getByText('Envie pelo menos 5 posts (há 4).')).toBeVisible();
       await escolherPrints(page, [pngDeCor(400, [30, 60, 140])]);

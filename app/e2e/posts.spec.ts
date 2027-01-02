@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { DadosDoPost, GeracaoDoPost, Post, TemaDeHoje } from '../src/api/posts';
 import { hojeEmBrasilia } from '../src/dominio/financeiro';
@@ -170,6 +170,77 @@ async function escolherTipo(page: Page, tipo: string) {
 
 const semRolagemLateral = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
+async function soltarImagens(page: Page, alvo: Locator, nomes: string[]) {
+  const dataTransfer = await page.evaluateHandle(({ lista, png }) => {
+    const d = new DataTransfer();
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+    for (const nome of lista) d.items.add(nome.endsWith('.txt') ? new File(['texto ficticio'], nome, { type: 'text/plain' }) : new File([bytes], nome, { type: 'image/png' }));
+    return d;
+  }, { lista: nomes, png: PNG.toString('base64') });
+  await alvo.dispatchEvent('dragenter', { dataTransfer });
+  await alvo.dispatchEvent('drop', { dataTransfer });
+}
+
+for (const [largura, altura] of [[390, 844], [1366, 768], [1920, 1080]] as const) for (const tema of ['CLARO', 'ESCURO'] as const) {
+  test(`já tenho o texto em ${largura}px (${tema}): a área de envio padrão, a grade e o que não entrou com o nome`, async ({ page }) => {
+    const api = await abrir(page, { largura, tema, posts: [] });
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.getByRole('button', { name: 'Novo post', exact: true }).click();
+    await page.getByRole('button', { name: /^Já tenho o texto/ }).click();
+    const folha = page.getByRole('dialog', { name: 'Já tenho o texto' });
+    const area = folha.getByTestId('area-de-envio');
+    const grade = folha.getByTestId('area-de-envio-grade');
+    const montar = folha.getByRole('button', { name: /^Montar as páginas/ });
+    const tirar = folha.getByRole('button', { name: /^Tirar a imagem/ });
+    await expect(folha.getByText('Imagens (opcional)', { exact: true })).toBeVisible();
+    await expect(folha.getByText('Uma por página, na ordem, a partir da segunda.', { exact: true })).toBeVisible();
+    await expect(area.getByText(largura < 768 ? 'Escolha as imagens' : 'Arraste as imagens aqui', { exact: true })).toBeVisible();
+    await expect(area.getByText('JPG, PNG ou HEIC · até 10 imagens; o app reduz cada uma a 700 KB', { exact: true })).toBeVisible();
+    await expect(montar).toBeInViewport({ ratio: 1 });
+    // No notebook, a área inteira cabe sem rolar.
+    if (largura === 1366) await expect(area).toBeInViewport({ ratio: 1 });
+    await folha.getByLabel('Seu texto').fill('Anote o treino\n\nCarga e repetições\n\nO que mudou na semana\n\nSalve para o próximo');
+    await capturar(page, `0-imagens-${largura}-${tema}`);
+
+    await soltarImagens(page, area, ['nota-ficticia.txt']);
+    await expect(area.getByRole('alert').getByText('nota-ficticia.txt', { exact: true })).toBeVisible();
+    await area.scrollIntoViewIfNeeded();
+    await capturar(page, `erro-formato-${largura}-${tema}`);
+
+    await soltarImagens(page, area, ['a.png', 'b.png']);
+    await expect(tirar).toHaveCount(2);
+    await expect(area).toHaveCount(0);
+    await expect(grade).toBeFocused();
+    await soltarImagens(page, grade, ['c.png']);
+    await expect(tirar).toHaveCount(3);
+    await expect(grade.getByRole('alert')).toHaveCount(0);
+    await expect(montar).toBeInViewport({ ratio: 1 });
+    await expect(montar).toBeEnabled();
+    const mais = grade.getByRole('button', { name: 'Adicionar mais imagens' });
+    await mais.scrollIntoViewIfNeeded();
+    const [ultima, quadro] = [(await grade.getByRole('img', { name: 'Imagem 3' }).boundingBox())!, (await mais.boundingBox())!];
+    expect(quadro.y >= ultima.y + ultima.height || quadro.x >= ultima.x + ultima.width).toBe(true);
+    await capturar(page, `3-imagens-${largura}-${tema}`);
+
+    // Pelo botão, mais do que cabe: as dez entram e os nomes que sobraram aparecem.
+    const [seletor] = await Promise.all([page.waitForEvent('filechooser'), mais.click()]);
+    expect(seletor.isMultiple()).toBe(true);
+    await seletor.setFiles(Array.from({ length: 9 }, (_, i) => ({ name: `lote-${i + 1}.png`, mimeType: 'image/png', buffer: PNG })));
+    await expect(tirar).toHaveCount(10);
+    await expect(grade.getByRole('alert')).toContainText('lote-8.png, lote-9.png');
+    await expect(grade.getByRole('alert')).toContainText('O post tem até 10 imagens.');
+    await expect(mais).toBeDisabled();
+    await grade.scrollIntoViewIfNeeded();
+    await capturar(page, `erro-quantidade-${largura}-${tema}`);
+    // Cheia, soltar não some em silêncio.
+    await soltarImagens(page, grade, ['outra.png']);
+    await expect(grade.getByRole('alert')).toContainText('outra.png');
+    await semRolagemLateral(page);
+    expect(gravados(api)).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
 for (const largura of LARGURAS) {
   test.describe(`${largura}px`, () => {
     test('de uma sugestão: troca imagem e paleta, salva, reabre e baixa nos três formatos', async ({ page }) => {
@@ -234,7 +305,7 @@ for (const largura of LARGURAS) {
       await page.getByRole('button', { name: /^Já tenho o texto/ }).click();
       const folha = page.getByRole('dialog', { name: 'Já tenho o texto' });
       await folha.getByLabel('Seu texto').fill('Um\n\nDois\n\nTrês');
-      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Adicionar imagens' }).click()]);
+      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher imagens' }).click()]);
       await seletor.setFiles(['a', 'b'].map((n) => ({ name: `${n}-ficticia.png`, mimeType: 'image/png', buffer: PNG })));
       await expect(folha.getByRole('button', { name: 'Tirar a imagem 2' })).toBeVisible();
       await folha.getByRole('button', { name: /^Montar as páginas/ }).click();
@@ -262,7 +333,7 @@ for (const largura of LARGURAS) {
       await expect(folha.getByText('Vai dar 4 páginas.')).toBeVisible();
       // Sem o Over não há o que ajustar.
       await expect(folha.getByRole('button', { name: /^Ajustar com o/ })).toHaveCount(0);
-      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Adicionar imagens' }).click()]);
+      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher imagens' }).click()]);
       await seletor.setFiles({ name: 'foto-ficticia.png', mimeType: 'image/png', buffer: PNG });
       await expect(folha.getByRole('button', { name: 'Tirar a imagem 1' })).toBeVisible();
       await capturar(page, `texto-pronto-colar-${largura}`);
@@ -278,6 +349,7 @@ for (const largura of LARGURAS) {
       // Voltar guarda o texto e as imagens.
       await conferir.getByRole('button', { name: 'Voltar ao texto' }).click();
       await expect(folha.getByLabel('Seu texto')).toHaveValue(/Sem registro/);
+      await expect(folha.getByTestId('area-de-envio-grade')).not.toBeFocused();
       await montar.click();
       await conferir.getByRole('button', { name: 'Abrir no editor' }).click();
       await expect(conferir).toBeHidden();

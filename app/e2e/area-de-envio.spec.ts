@@ -5,6 +5,7 @@ import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
 import { caixaParada } from './layoutEstavel';
+import { simularTauri } from './tauri-falso';
 
 /**
  * A área de enviar arquivo (`ui/AreaDeEnvio`, docs/planos/area-de-envio.md): clicar, teclado e soltar; o que não entra diz o nome e o
@@ -23,14 +24,16 @@ const MODELO: Receita = {
   conteudo: { objetivo: null, orientacoes: null, metodologia: { id: null, nome: 'Metodologia fictícia', configuracao: structuredClone(CONFIGURACAO_PADRAO) }, sessoes: [] } as unknown as ConteudoTreino,
 };
 
-async function preparar(page: Page, largura: number, tema = 'CLARO') {
+async function preparar(page: Page, largura: number, tema: 'CLARO' | 'ESCURO' = 'CLARO', desktop = false) {
   await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : largura >= 2560 ? 1440 : 900 });
   await page.addInitScript(([id, prefs]) => { try { localStorage.setItem(`treinos:${id}:preferencias`, prefs); } catch { /* quadro sem armazenamento */ } },
     [TREINADOR.id, JSON.stringify({ tema, contraste: 'PADRAO' })] as const);
+  const entrada = await sessao(page, TREINADOR, {
+    permissoes: [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'FOTO_HISTORICA_ALTERAR', 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER'], migracaoAssistidaHabilitada: true, importacaoPorImagemHabilitada: true,
+  });
+  if (desktop) await simularTauri(page, entrada, tema);
   return simularApi(page, {
-    ...(await sessao(page, TREINADOR, {
-      permissoes: [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'FOTO_HISTORICA_ALTERAR', 'MODELO_LER', 'MODELO_ALTERAR', 'BIBLIOTECA_LER'], migracaoAssistidaHabilitada: true, importacaoPorImagemHabilitada: true,
-    })),
+    ...entrada,
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
@@ -174,6 +177,27 @@ for (const largura of [390, 1280]) {
     await page.screenshot({ path: info.outputPath(`treino-erro-${largura}.png`) });
     // Nada subiu.
     expect(pedidos.filter((p) => p.metodo === 'POST' && /importacoes|leituras|fotos/.test(p.caminho))).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const tema of ['CLARO', 'ESCURO'] as const) {
+  test(`app de computador: a mesma área, o recusado com o nome e nada vai sem confirmar (${tema})`, async ({ page }, info) => {
+    const { pedidos, errosDaPagina } = await preparar(page, 1366, tema, true);
+    const { folha } = await abrirTreino(page);
+    const area = folha.getByTestId('zona-soltar-area');
+    await expect(area.getByText('Arraste o arquivo aqui', { exact: true })).toBeVisible();
+    await expect(area.getByRole('button', { name: 'Selecionar no computador' })).toBeVisible();
+    expect(await area.evaluate((e) => { const s = getComputedStyle(e); return [s.borderTopStyle, s.borderTopWidth]; })).toEqual(['dashed', '2px']);
+    await page.screenshot({ path: info.outputPath(`desktop-vazia-${tema}.png`) });
+    await soltar(page, area, [{ name: 'programa-ficticio.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('x') }]);
+    await expect(area.getByRole('alert').getByText('programa-ficticio.exe', { exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`desktop-erro-${tema}.png`) });
+    await soltar(page, area, [{ name: 'treino-ficticio.pdf', mimeType: 'application/pdf', buffer: Buffer.from('x') }]);
+    await expect(folha.getByTestId('zona-soltar-previa').getByText('treino-ficticio.pdf', { exact: true })).toBeVisible();
+    await expect(area.getByRole('alert')).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`desktop-previa-${tema}.png`) });
+    expect(pedidos.filter((p) => p.metodo === 'POST' && /importacoes|leituras/.test(p.caminho))).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }

@@ -1,15 +1,14 @@
-import { Image } from 'expo-image';
 import { CircleCheck, Coins, ImageUp, PenLine, ShieldCheck, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { FotoPronta } from '../../aluno/atualizacao/fotos/prepararFoto';
 import { NOME_DO_AGENTE } from '../../dominio/agente';
-import { erroDaLegenda } from '../../dominio/aprenderComPosts';
+import { erroDaLegenda, MAXIMO_DE_POSTS } from '../../dominio/aprenderComPosts';
 import { plural } from '../../dominio/formatos';
-import { useTema } from '../../tema/TemaProvider';
-import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
-import { AreaDeEnvio, ErrosDoEnvio, type ErroDoEnvio } from '../../ui/AreaDeEnvio';
+import { espaco } from '../../tema/tokens';
+import type { ErroDoEnvio } from '../../ui/AreaDeEnvio';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
+import { EnvioDeImagens } from '../../ui/EnvioDeImagens';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
@@ -38,7 +37,6 @@ export function PassoDosPosts({ legendas, prints, vagas, leImagem, travado, prep
   aoSoltar: (arquivos: File[]) => void;
   aoTirarPrint: (indice: number) => void;
 }) {
-  const { cores } = useTema();
   return (
     <View style={estilos.corpo}>
       <ListaComIcones compacta itens={COMO_FUNCIONA} />
@@ -52,21 +50,11 @@ export function PassoDosPosts({ legendas, prints, vagas, leImagem, travado, prep
       {leImagem ? (
         <View role="group" aria-label="Prints" style={estilos.grupo}>
           <Texto variante="rotulo" aria-live="polite">{prints.length ? plural(prints.length, 'print escolhido', 'prints escolhidos') : 'Prints dos seus posts'}</Texto>
-          {prints.length ? (
-            <View role="list" style={estilos.prints}>
-              {prints.map((p, i) => (
-                <View key={i} role="listitem" style={estilos.print}>
-                  <Image source={{ uri: p.uri }} contentFit="cover" contentPosition="top" accessibilityLabel={`Print ${i + 1}`}
-                    style={[estilos.imagem, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]} />
-                  <IconeBotao Icone={X} rotulo={`Tirar o print ${i + 1}`} desabilitado={travado} motivo={ESPERE} aoTocar={() => aoTirarPrint(i)} />
-                </View>
-              ))}
-            </View>
+          {prints.length || vagas > 0 ? (
+            <EnvioDeImagens Icone={ImageUp} oQue="os prints" botao="Escolher prints" formatos="JPG ou PNG" limite={`até ${plural(vagas, 'imagem', 'imagens')}`}
+              imagens={prints.map((p, i) => ({ chave: String(i), uri: p.uri }))} rotuloDaGrade="Prints escolhidos" nome="Print" rotuloDeTirar="Tirar o print" rotuloDoMais="Adicionar mais prints" aoTirar={aoTirarPrint}
+              cheia={vagas > 0 ? undefined : `São até ${MAXIMO_DE_POSTS} posts.`} carregando={preparando} desabilitada={travado} motivo={ESPERE} erros={erros} aoEscolher={aoEscolher} aoSoltar={aoSoltar} />
           ) : null}
-          {vagas > 0 ? (
-            <AreaDeEnvio Icone={ImageUp} oQue="os prints" botao="Escolher prints" formatos="JPG ou PNG" limite={`até ${plural(vagas, 'imagem', 'imagens')}`} varios
-              carregando={preparando} desabilitada={travado} motivo={ESPERE} erros={erros} aoEscolher={aoEscolher} aoSoltar={aoSoltar} />
-          ) : <ErrosDoEnvio erros={erros} />}
           <Texto variante="pequeno">O print vai inteiro ao provedor de IA: não envie um com nome, foto ou dado de aluno. Legendas e prints não ficam guardados.</Texto>
         </View>
       ) : <Texto variante="pequeno">A leitura de print está desligada: cole as legendas. Elas vão ao provedor de IA e não ficam guardadas.</Texto>}
@@ -77,7 +65,4 @@ export function PassoDosPosts({ legendas, prints, vagas, leImagem, travado, prep
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(3) },
   grupo: { gap: espaco(1.5) },
-  prints: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
-  print: { alignItems: 'center' },
-  imagem: { width: 72, height: 96, borderWidth: 1, borderRadius: RAIO_CONTROLE },
 });

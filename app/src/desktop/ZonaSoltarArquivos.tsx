@@ -1,10 +1,11 @@
-import { AlertCircle, FileText, FolderOpen, Upload, X } from 'lucide-react-native';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { FileText, FileUp, X } from 'lucide-react-native';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ehDesktop } from '../plataforma/ambiente';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
+import { AreaDeEnvio, type ErroDoEnvio } from '../ui/AreaDeEnvio';
 import { Botao } from '../ui/Botao';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
@@ -43,10 +44,15 @@ export interface ZonaSoltarArquivosProps {
   filtros?: FiltroArquivoDesktop[];
   /** Permite selecionar vários arquivos. Padrão: `true`. */
   multiplos?: boolean;
-  /** Título exibido dentro da área de soltar. */
-  titulo?: string;
-  /** Descrição auxiliar exibida dentro da área de soltar. */
-  descricao?: string;
+  /** O que se envia, com artigo ("a planilha"), os formatos e o limite: os textos da `ui/AreaDeEnvio`. */
+  oQue: string;
+  formatos: string;
+  limite: string;
+  /** O que quem usa recusou depois de confirmar; aparece dentro da área. */
+  erros?: readonly ErroDoEnvio[];
+  /** Outras entradas ao lado do botão ("Colar texto") e avisos embaixo dos formatos. */
+  acoes?: ReactNode;
+  children?: ReactNode;
   /** Rótulo do botão de confirmação. Padrão: `'Confirmar e continuar'`. */
   rotuloConfirmar?: string;
   /** Rótulo do botão de cancelar/limpar. Padrão: `'Cancelar'`. */
@@ -58,15 +64,6 @@ export interface ZonaSoltarArquivosProps {
   /** Limite máximo de arquivos mantidos na prévia (opcional). */
   maximoArquivos?: number;
   testID?: string;
-}
-
-interface EventoDragWeb {
-  preventDefault?: () => void;
-  stopPropagation?: () => void;
-  dataTransfer?: {
-    files?: ArrayLike<File> | FileList;
-    dropEffect?: string;
-  };
 }
 
 let sequenciaIdLocal = 0;
@@ -127,7 +124,7 @@ function montarAcceptHtml(filtros?: FiltroArquivoDesktop[]): string | undefined 
 }
 
 /**
- * Zona de arrastar e soltar (web) + seleção nativa (`selecionarArquivosDesktop` no desktop)
+ * A `ui/AreaDeEnvio` com a seleção nativa (`selecionarArquivosDesktop` no desktop)
  * para importação de arquivos no Overtraining.
  * Exibe prévia com nome, tamanho e remoção individual, e nunca dispara envio automático ao soltar:
  * exige confirmação explícita do usuário via `aoConfirmar`.
@@ -137,8 +134,12 @@ export function ZonaSoltarArquivos({
   aoCancelar,
   filtros,
   multiplos = true,
-  titulo = 'Arraste e solte arquivos aqui',
-  descricao,
+  oQue,
+  formatos,
+  limite,
+  erros = [],
+  acoes,
+  children,
   rotuloConfirmar = 'Confirmar e continuar',
   rotuloCancelar = 'Cancelar',
   carregando = false,
@@ -148,10 +149,8 @@ export function ZonaSoltarArquivos({
 }: ZonaSoltarArquivosProps) {
   const { cores, bordas } = useTema();
   const [arquivos, setArquivos] = useState<ArquivoPendenteImportacao[]>([]);
-  const [arrastando, setArrastando] = useState(false);
   const [selecionando, setSelecionando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const contadorDragRef = useRef(0);
+  const [recusados, setRecusados] = useState<readonly ErroDoEnvio[]>([]);
 
   const inativo = desabilitado || carregando || selecionando;
   const noDesktop = ehDesktop();
@@ -160,44 +159,25 @@ export function ZonaSoltarArquivos({
     [filtros],
   );
 
-  const textoDescricao = useMemo(() => {
-    if (descricao) return descricao;
-    if (extensoesPermitidas) {
-      const lista = Array.from(extensoesPermitidas)
-        .map((e) => e.toUpperCase())
-        .join(', ');
-      return `Formatos aceitos: ${lista}. Os arquivos só são enviados após sua confirmação.`;
-    }
-    return 'Os arquivos selecionados aparecem na prévia e só são enviados após sua confirmação.';
-  }, [descricao, extensoesPermitidas]);
-
   const incorporarArquivos = useCallback(
     (novos: ArquivoPendenteImportacao[]) => {
       if (novos.length === 0) return;
 
-      let ignoradosPorTipo = 0;
+      const foraDoFormato: ErroDoEnvio[] = [];
       const validos: ArquivoPendenteImportacao[] = [];
 
       for (const item of novos) {
         if (extensoesPermitidas) {
           const ext = (item.extensao ?? extrairExtensao(item.nome))?.toLowerCase();
           if (!ext || !extensoesPermitidas.has(ext)) {
-            ignoradosPorTipo += 1;
+            foraDoFormato.push({ nome: item.nome, motivo: `Este formato não é aceito. Envie ${formatos}.` });
             continue;
           }
         }
         validos.push(item);
       }
 
-      if (ignoradosPorTipo > 0) {
-        setAviso(
-          ignoradosPorTipo === 1
-            ? '1 arquivo foi ignorado por não estar em um formato aceito.'
-            : `${ignoradosPorTipo} arquivos foram ignorados por não estarem em um formato aceito.`,
-        );
-      } else {
-        setAviso(null);
-      }
+      setRecusados(foraDoFormato);
 
       if (validos.length === 0) return;
 
@@ -209,12 +189,12 @@ export function ZonaSoltarArquivos({
         return combinados;
       });
     },
-    [extensoesPermitidas, maximoArquivos, multiplos],
+    [extensoesPermitidas, formatos, maximoArquivos, multiplos],
   );
 
   const abrirSeletor = useCallback(async () => {
     if (inativo) return;
-    setAviso(null);
+    setRecusados([]);
 
     if (noDesktop) {
       setSelecionando(true);
@@ -235,7 +215,7 @@ export function ZonaSoltarArquivos({
           incorporarArquivos(convertidos);
         }
       } catch {
-        setAviso('Não foi possível abrir o seletor de arquivos do sistema.');
+        setRecusados([{ motivo: 'Não foi possível abrir o seletor de arquivos do sistema.' }]);
       } finally {
         setSelecionando(false);
       }
@@ -266,75 +246,26 @@ export function ZonaSoltarArquivos({
     }
   }, [filtros, inativo, incorporarArquivos, multiplos, noDesktop]);
 
-  const tratarDragOver = useCallback(
-    (evento: EventoDragWeb) => {
-      if (inativo) return;
-      evento.preventDefault?.();
-      evento.stopPropagation?.();
-      if (evento.dataTransfer) {
-        evento.dataTransfer.dropEffect = 'copy';
-      }
-      if (!arrastando) {
-        setArrastando(true);
-      }
-    },
-    [arrastando, inativo],
-  );
-
-  const tratarDragEnter = useCallback(
-    (evento: EventoDragWeb) => {
-      if (inativo) return;
-      evento.preventDefault?.();
-      evento.stopPropagation?.();
-      contadorDragRef.current += 1;
-      setArrastando(true);
-    },
-    [inativo],
-  );
-
-  const tratarDragLeave = useCallback((evento: EventoDragWeb) => {
-    evento.preventDefault?.();
-    evento.stopPropagation?.();
-    contadorDragRef.current = Math.max(0, contadorDragRef.current - 1);
-    if (contadorDragRef.current === 0) {
-      setArrastando(false);
-    }
-  }, []);
-
-  const tratarDrop = useCallback(
-    (evento: EventoDragWeb) => {
-      evento.preventDefault?.();
-      evento.stopPropagation?.();
-      contadorDragRef.current = 0;
-      setArrastando(false);
-
-      if (inativo) return;
-
-      const brutos = evento.dataTransfer?.files;
-      if (!brutos || brutos.length === 0) return;
-
-      const lista = Array.from(brutos);
-      const convertidos: ArquivoPendenteImportacao[] = lista.map((file) => ({
-        id: proximoIdLocal(),
-        nome: file.name,
-        tamanhoBytes: typeof file.size === 'number' ? file.size : undefined,
-        extensao: extrairExtensao(file.name),
-        origem: 'arrastar_soltar',
-        arquivoWeb: file,
-      }));
-      incorporarArquivos(convertidos);
-    },
-    [inativo, incorporarArquivos],
-  );
+  const soltar = (soltos: File[]) => {
+    if (inativo) return;
+    incorporarArquivos(soltos.map((file) => ({
+      id: proximoIdLocal(),
+      nome: file.name,
+      tamanhoBytes: file.size,
+      extensao: extrairExtensao(file.name),
+      origem: 'arrastar_soltar',
+      arquivoWeb: file,
+    })));
+  };
 
   const removerArquivo = useCallback((id: string) => {
     setArquivos((anteriores) => anteriores.filter((item) => item.id !== id));
-    setAviso(null);
+    setRecusados([]);
   }, []);
 
   const cancelarSelecao = useCallback(() => {
     setArquivos([]);
-    setAviso(null);
+    setRecusados([]);
     aoCancelar?.();
   }, [aoCancelar]);
 
@@ -343,86 +274,25 @@ export function ZonaSoltarArquivos({
     void aoConfirmar(arquivos);
   }, [aoConfirmar, arquivos, inativo]);
 
-  const eventosDragWeb =
-    Platform.OS === 'web'
-      ? ({
-          onDragEnter: tratarDragEnter,
-          onDragOver: tratarDragOver,
-          onDragLeave: tratarDragLeave,
-          onDrop: tratarDrop,
-        } as Record<string, unknown>)
-      : undefined;
-
   return (
     <View style={estilos.container} testID={testID}>
-      <View
-        {...eventosDragWeb}
+      <AreaDeEnvio
         testID="zona-soltar-area"
-        accessibilityRole="none"
-        style={[
-          estilos.areaSoltar,
-          {
-            backgroundColor: arrastando ? cores.acaoSuave : cores.superficie2,
-            borderColor: arrastando ? cores.acao : cores.borda,
-            borderWidth: arrastando ? 2 : Math.max(1, bordas.bloco),
-            opacity: desabilitado ? 0.6 : 1,
-          },
-        ]}
-      >
-        <View
-          style={[
-            estilos.iconeCirculo,
-            {
-              backgroundColor: arrastando ? cores.superficie : cores.superficie3,
-              borderColor: arrastando ? cores.acao : cores.divisor,
-            },
-          ]}
-        >
-          <Upload
-            size={22}
-            color={arrastando ? cores.acao : cores.textoSuave}
-            strokeWidth={1.8}
-          />
-        </View>
-
-        <View style={estilos.textosArea}>
-          <Texto variante="corpo" style={estilos.tituloArea}>
-            {arrastando ? 'Solte os arquivos para adicionar à prévia' : titulo}
-          </Texto>
-          <Texto variante="pequeno" cor="suave" style={estilos.descricaoArea}>
-            {textoDescricao}
-          </Texto>
-        </View>
-
-        <Botao
-          testID="zona-soltar-selecionar"
-          rotulo={noDesktop ? 'Selecionar no computador' : 'Selecionar arquivos'}
-          tipo="acao"
-          Icone={FolderOpen}
-          aoTocar={() => void abrirSeletor()}
-          desabilitado={inativo}
-          carregando={selecionando}
-        />
-      </View>
-
-      {aviso ? (
-        <View
-          testID="zona-soltar-aviso"
-          accessibilityRole="alert"
-          style={[
-            estilos.bannerAviso,
-            {
-              backgroundColor: cores.atencaoSuave,
-              borderColor: cores.atencao,
-            },
-          ]}
-        >
-          <AlertCircle size={16} color={cores.atencao} strokeWidth={2} />
-          <Texto variante="pequeno" style={[estilos.textoAviso, { color: cores.atencao }]}>
-            {aviso}
-          </Texto>
-        </View>
-      ) : null}
+        Icone={FileUp}
+        oQue={oQue}
+        botao={noDesktop ? 'Selecionar no computador' : 'Selecionar arquivos'}
+        formatos={formatos}
+        limite={limite}
+        varios={multiplos}
+        aoEscolher={() => void abrirSeletor()}
+        aoSoltar={soltar}
+        carregando={carregando || selecionando}
+        desabilitada={desabilitado}
+        motivo="Aguarde a ação em andamento terminar."
+        erros={recusados.length ? recusados : erros}
+        acoes={acoes}>
+        {children}
+      </AreaDeEnvio>
 
       {arquivos.length > 0 ? (
         <View
@@ -523,48 +393,6 @@ export function ZonaSoltarArquivos({
 const estilos = StyleSheet.create({
   container: {
     gap: espaco(2),
-  },
-  areaSoltar: {
-    borderRadius: RAIO_CONTROLE,
-    borderStyle: 'dashed',
-    paddingVertical: espaco(4),
-    paddingHorizontal: espaco(3),
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: espaco(2),
-  },
-  iconeCirculo: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textosArea: {
-    alignItems: 'center',
-    gap: espaco(0.5),
-    maxWidth: 420,
-  },
-  tituloArea: {
-    fontFamily: fontes.semi,
-    textAlign: 'center',
-  },
-  descricaoArea: {
-    textAlign: 'center',
-  },
-  bannerAviso: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espaco(1),
-    paddingVertical: espaco(1.25),
-    paddingHorizontal: espaco(1.5),
-    borderRadius: RAIO_CONTROLE,
-    borderWidth: 1,
-  },
-  textoAviso: {
-    flex: 1,
-    fontFamily: fontes.medio,
   },
   cartaoPrevia: {
     borderRadius: RAIO_CONTROLE,

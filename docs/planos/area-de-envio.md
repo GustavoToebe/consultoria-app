@@ -1,6 +1,6 @@
 # Área de enviar arquivo: um componente só
 
-Situação: Em andamento · Onde: branch `area-de-envio-23-12` · Atualizado: 23/12/2026
+Situação: Em andamento · Onde: branch `area-de-envio-23-12` · Atualizado: 02/01/2027
 
 ## Objetivo
 Toda tela que envia arquivo ou foto usa a mesma área do "Trazer treino pronto" (`ui/AreaDeEnvio`): mesma altura, mesmo botão, a
@@ -22,6 +22,7 @@ Toda tela que envia arquivo ou foto usa a mesma área do "Trazer treino pronto" 
 - [x] 2. "Adicionar fotos antigas" — commit/run: — (feito no código, sem commit em 23/12)
 - [x] 3. Exame, planilha, PDF do contrato e logo — commit/run: — (feito no código, sem commit em 23/12)
 - [x] 4. Testes (jest, e2e com guarda de 360 a 3440) e documentos — commit/run: — (feito no código, sem commit em 23/12)
+- [x] 5. Posts, app de computador e lista de importações (02/01) — commit/run: — (feito no código, sem commit em 02/01)
 
 ## Telas que enviam arquivo ou foto
 
@@ -43,6 +44,12 @@ Toda tela que envia arquivo ou foto usa a mesma área do "Trazer treino pronto" 
 | Foto na publicação do mural | Mantida | Ação da barra do texto, não área de envio |
 | Salvar treino (fotos e vídeo do aluno) e foto do cartão do treino concluído | Mantida | Bloco de mídia com câmera, galeria e corte de vídeo próprios |
 | Importar texto do contrato (modelo) | Mantida | Lista de origens (Word, PDF, colar), não é área nem botão solto |
+| Posts: "Já tenho o texto" | Trocada (02/01) | Tinha quadradinho tracejado próprio; agora `ui/EnvioDeImagens` |
+| Posts: "Ensinar com os seus posts" | Trocada (02/01) | Já usava a área, mas a grade dos prints era própria e a área seguia embaixo dela |
+| App de computador (`desktop/ZonaSoltarArquivos`) | Trocada (02/01) | Área própria; ficam o seletor do sistema, a prévia e a confirmação |
+| Lista de importações: "Trazer alunos, treinos e avaliações" | Trocada (02/01) | Botões soltos, sem soltar; Foto, Galeria e Colar texto ao lado do botão da área |
+| Comprovante, liberação médica, fontes do Over, logo para fundo escuro, referência de post, alimentos prontos, vídeo do exercício | Já nasceram com a peça | Criadas depois de 23/12 |
+| Fotos da coleta e da avaliação (`ui/EspacosDeFoto`), imagem da página e autor do post, perfil da Vitrine | Mantida | Um lugar por posição ou quadro pequeno de formulário |
 
 ## Encontro com o PR #506 (lote 5)
 Resolvido no merge (23/12): fica o fluxo do lote 5 (leitura única, "Trocar" e "Remover") com a `ui/AreaDeEnvio`, sem `flexGrow`: a área tem a altura
