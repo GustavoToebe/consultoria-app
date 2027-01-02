@@ -157,6 +157,8 @@ export interface EstadoFormularioOvertrainingPay {
   bairro: string;
   dataNascimento: string;
   tipoEmpresa: TipoDeEmpresa | '';
+  /** Site próprio do titular, opcional e só na criação; em branco a API manda o endereço do app. */
+  site: string;
   rendaMensalCentavos: number | null;
   repasseAutomatico: boolean;
   versao: number | null;
@@ -174,6 +176,7 @@ export type CampoOvertrainingPay =
   | 'bairro'
   | 'dataNascimento'
   | 'tipoEmpresa'
+  | 'site'
   | 'rendaMensalCentavos';
 
 export type ErrosOvertrainingPay = Partial<Record<CampoOvertrainingPay, string>>;
@@ -193,6 +196,7 @@ export function estadoInicialOvertrainingPay(dados: OvertrainingPayConfigRespons
     bairro: '',
     dataNascimento: '',
     tipoEmpresa: '',
+    site: '',
     rendaMensalCentavos: dados?.rendaMensalCentavos ?? null,
     repasseAutomatico: dados?.repasseAutomatico ?? true,
     versao: dados?.versao ?? null,
@@ -275,6 +279,9 @@ export function validarFormularioOvertrainingPay(e: EstadoFormularioOvertraining
 
   if (Object.keys(erros).length > 0) return { ok: false, erros };
 
+  // O servidor confere o endereço; só vai na criação (conta que já existe não muda).
+  const site = criando ? e.site.trim() : '';
+
   const corpo: OvertrainingPayConfigRequest = {
     tipoPessoa: e.tipoPessoa,
     ...(documentoNormalizado ? { documento: documentoNormalizado } : {}),
@@ -287,6 +294,7 @@ export function validarFormularioOvertrainingPay(e: EstadoFormularioOvertraining
         endereco,
         numeroEndereco,
         bairro,
+        ...(site ? { site } : {}),
         ...(dataNascimento ? { dataNascimento } : {}),
         ...(e.tipoPessoa === 'PJ' && e.tipoEmpresa ? { tipoEmpresa: e.tipoEmpresa } : {}),
       }

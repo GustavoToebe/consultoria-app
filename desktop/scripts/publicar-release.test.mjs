@@ -59,6 +59,7 @@ function repositorioFalso() {
     releases,
     lerRelease: (tag) => (releases.has(tag) ? { assets: [...releases.get(tag).keys()] } : null),
     baixar: (tag, nome) => releases.get(tag).get(nome),
+    baixarArquivo: (tag, nome, destino) => fs.writeFileSync(destino, releases.get(tag).get(nome)),
     criar(tag, arquivos) {
       assert.ok(!releases.has(tag), `release ${tag} criado duas vezes`);
       releases.set(tag, new Map(arquivos.map((a) => [path.basename(a), fs.readFileSync(a, 'utf8')])));

@@ -64,6 +64,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos;
     private final JsonMapper json;
     private final br.com.treinos.api.ciclo.CicloMenstrualService ciclo;
+    private final br.com.treinos.api.ciclo.CicloProperties cicloNaPlataforma;
     private final br.com.treinos.api.agenda.AgendaService agenda;
     private final br.com.treinos.api.agenda.AvisosDeCompromissoService avisosDeCompromisso;
     private final br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas;
@@ -104,7 +105,7 @@ public class ExportacaoService {
                              FotoService fotos, FotoPerfilService fotoPerfil,
                              br.com.treinos.api.anamneses.AnamneseService anamneses, InscricaoDoAluno inscricao,
                              br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos, JsonMapper json,
-                             br.com.treinos.api.ciclo.CicloMenstrualService ciclo,
+                             br.com.treinos.api.ciclo.CicloMenstrualService ciclo, br.com.treinos.api.ciclo.CicloProperties cicloNaPlataforma,
                              br.com.treinos.api.agenda.AgendaService agenda,
                              br.com.treinos.api.agenda.AvisosDeCompromissoService avisosDeCompromisso,
                              br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas,
@@ -182,6 +183,7 @@ public class ExportacaoService {
         this.fotoPerfil = fotoPerfil;
         this.json = json;
         this.ciclo = ciclo;
+        this.cicloNaPlataforma = cicloNaPlataforma;
     }
 
     /** Arquivo à parte, só para a equipe (decisão 7). Não é readOnly, como {@link #exportar}. */
@@ -262,8 +264,10 @@ public class ExportacaoService {
         }
         var fotoDePerfil = fotoPerfil.atualizadaEm(alunoId).map(PrivacidadeDtos.FotoPerfilExportada::new).orElse(null);
         // Só o que a aluna escolheu mostrar, o mesmo corte da ficha: "Nada" sai igual a quem não usa. O completo é dela (GET /aluno/ciclo/exportacao).
-        var cicloMenstrual = AcessoAtual.pode("ALUNO_SENSIVEL_LER") ? ciclo.exportarParaAEquipe(alunoId) : null;
-        if (cicloMenstrual == null) {
+        // Com o módulo desligado na plataforma, a seção não faz parte deste arquivo nem entra nas omitidas.
+        var cicloMenstrual = cicloNaPlataforma.habilitado() && AcessoAtual.pode("ALUNO_SENSIVEL_LER")
+                ? ciclo.exportarParaAEquipe(alunoId) : null;
+        if (cicloMenstrual == null && cicloNaPlataforma.habilitado()) {
             omitidas.add("cicloMenstrual");
         }
         // Compromissos da agenda presencial do aluno (situação dele, sem os nomes dos outros; observação só se ele é o
