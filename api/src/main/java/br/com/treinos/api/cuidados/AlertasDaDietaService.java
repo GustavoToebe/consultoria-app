@@ -6,20 +6,32 @@ import br.com.treinos.api.biblioteca.AlimentoRepository;
 import br.com.treinos.api.biblioteca.CatalogoAlimento;
 import br.com.treinos.api.biblioteca.CatalogoAlimentoRepository;
 import br.com.treinos.api.biblioteca.Exercicio;
+import br.com.treinos.api.biblioteca.GrupoDoAlimento;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.FatoresDoAlimento;
 import br.com.treinos.api.cuidados.CruzamentoDeAlergenos.Comida;
 import br.com.treinos.api.cuidados.CruzamentoDeAlergenos.Cuidado;
 import br.com.treinos.api.cuidados.CruzamentoDeAlergenos.Motivo;
 import br.com.treinos.api.cuidados.CuidadoDtos.AlergenosDaDieta;
 import br.com.treinos.api.cuidados.CuidadoDtos.AlimentoComAlergeno;
+import br.com.treinos.api.cuidados.CuidadoDtos.GrupoComCuidado;
 import br.com.treinos.api.cuidados.CuidadoSaude.Alergeno;
 import br.com.treinos.api.dieta.ConteudoDieta;
+import br.com.treinos.api.dieta.PlanoDietaRepository;
+import br.com.treinos.api.dieta.PlanoDietaVersaoRepository;
+import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,17 +39,21 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Alertas de alérgeno na dieta: o que o aluno não pode comer, calculado na hora (nada é gravado dentro do plano). Número fixo
- * de consultas, qualquer que seja o tamanho do plano. Chave {@code TREINOS_CUIDADOS_ALERTAS}, ligada por padrão: desligada,
+ * de consultas, qualquer que seja o tamanho do plano (o corte sem dado sensível lê cada plano de dieta do aluno). Chave {@code TREINOS_CUIDADOS_ALERTAS}, ligada por padrão: desligada,
  * nenhum aviso e nenhuma confirmação. Dado de saúde: nada vai a log, auditoria nem mensagem de erro.
  */
 @Service
 public class AlertasDaDietaService {
 
-    /** Um lugar do conteúdo (item ou substituto) que a publicação ainda precisa confirmar. */
-    public record Pendencia(String caminho, UUID alimentoId, UUID cuidadoId, int revisao) {
+    /**
+     * Um lugar do conteúdo (item, substituto ou suplemento) que a publicação ainda precisa confirmar. {@code onde} é a
+     * posição para ler ("Refeição 1, item 2"), sem nome de alimento nem alérgeno.
+     */
+    public record Pendencia(String caminho, String onde, UUID alimentoId, UUID cuidadoId, int revisao) {
     }
 
     private final boolean ligados;
@@ -47,10 +63,17 @@ public class AlertasDaDietaService {
     private final AlimentoRepository alimentos;
     private final CatalogoAlimentoRepository catalogo;
     private final ClassificacaoDeAlergenos classificacao;
+    private final PlanoDietaRepository planos;
+    private final PlanoDietaVersaoRepository versoes;
+    private final JsonMapper json;
 
     public AlertasDaDietaService(@Value("${treinos.cuidados.alertas:true}") boolean ligados, CuidadoSaudeRepository cuidados,
                                  CuidadoDispensaRepository dispensas, AlunoRepository alunos, AlimentoRepository alimentos,
-                                 CatalogoAlimentoRepository catalogo, ClassificacaoDeAlergenos classificacao) {
+                                 CatalogoAlimentoRepository catalogo, ClassificacaoDeAlergenos classificacao,
+                                 PlanoDietaRepository planos, PlanoDietaVersaoRepository versoes, JsonMapper json) {
+        this.planos = planos;
+        this.versoes = versoes;
+        this.json = json;
         this.ligados = ligados;
         this.cuidados = cuidados;
         this.dispensas = dispensas;
@@ -62,7 +85,9 @@ public class AlertasDaDietaService {
 
     /**
      * Para o editor do treinador: todo alimento da biblioteca e do catálogo que o aluno não pode, para o seletor, a troca e o
-     * rascunho ainda não salvo. Sem {@code veSaude} vai só quais alimentos têm restrição, sem o motivo.
+     * rascunho ainda não salvo. Sem {@code veSaude} vai só quais ids dos planos de dieta do aluno têm restrição, sem nome
+     * nem motivo: a lista da biblioteca inteira diria qual é a alergia. Deduzir pelos itens marcados da própria dieta é
+     * aceito (D7).
      */
     @Transactional(readOnly = true)
     public AlergenosDaDieta paraEquipe(UUID alunoId, boolean veSaude) {
@@ -73,9 +98,10 @@ public class AlertasDaDietaService {
         if (doAluno.isEmpty()) {
             return AlergenosDaDieta.NADA;
         }
-        Map<UUID, Comida> comidas = comidas(catalogo.findAll(), alimentos.findAll());
-        AlergenosDaDieta tudo = resposta(doAluno, comidas);
-        return veSaude ? tudo : tudo.semMotivo();
+        if (veSaude) {
+            return resposta(doAluno, comidas(catalogo.findAll(), alimentos.findAll()));
+        }
+        return resposta(doAluno, comidas(idsDosPlanos(alunoId))).semMotivo();
     }
 
     /** Para o próprio aluno, só dos alimentos destes conteúdos; nulo sem cuidado que marque alimento. */
@@ -97,29 +123,56 @@ public class AlertasDaDietaService {
         }
         Set<String> mantidos = dispensas.findByPlanoId(planoId).stream()
                 .map(d -> chave(d.getCuidadoId(), d.getCuidadoRevisao(), d.getAlimentoId())).collect(Collectors.toSet());
-        Map<UUID, Comida> comidas = comidas(ids(conteudo));
-        Map<UUID, List<Motivo>> motivos = comidas.values().stream().collect(Collectors.toMap(Comida::id,
-                x -> CruzamentoDeAlergenos.motivos(x, doAluno, classificacao::de)));
+        List<Lugar> lugares = lugares(conteudo);
+        Map<UUID, Comida> comidas = new HashMap<>(comidas(ids(lugares)));
+        // Escrito à mão não tem alimento: cruza só pelo grupo, com um id derivado do texto (o que fica em cuidado_dispensa).
+        lugares.stream().filter(l -> l.grupoManual() != null).forEach(l -> comidas.put(l.alimentoId(),
+                new Comida(l.alimentoId(), null, l.grupoManual(), false)));
         List<Pendencia> saida = new ArrayList<>();
-        for (Lugar l : lugares(conteudo)) {
+        for (Lugar l : lugares) {
             Comida comida = comidas.get(l.alimentoId());
             if (comida == null) {
                 continue;
             }
-            for (Motivo m : motivos.get(comida.id())) {
-                boolean vale = !m.peloNome() || CruzamentoDeAlergenos.mesmoNome(l.nome(), comida.nome());
+            for (Motivo m : CruzamentoDeAlergenos.motivos(comida, doAluno, classificacao::de)) {
+                boolean vale = !m.peloNome() || (l.suplemento() ? CruzamentoDeAlergenos.mesmoSuplemento(l.nome(), comida.nome())
+                        : CruzamentoDeAlergenos.mesmoNome(l.nome(), comida.nome()));
                 if (vale && !mantidos.contains(chave(m.cuidadoId(), m.revisao(), comida.id()))) {
-                    saida.add(new Pendencia(l.caminho(), comida.id(), m.cuidadoId(), m.revisao()));
+                    saida.add(new Pendencia(l.caminho(), l.onde(), comida.id(), m.cuidadoId(), m.revisao()));
                 }
             }
         }
         return saida;
     }
 
-    /** O treinador confirmou e publicou: fica registrado quem manteve o quê. Na mesma transação da publicação. */
+    /**
+     * Resumo do que o treinador precisa ter visto para confirmar (cuidado, revisão e alimento; sem plano nem posição, que
+     * mudam entre duas tentativas de copiar a pasta). Nulo sem pendência.
+     */
+    public static String assinatura(List<Pendencia> pendencias) {
+        if (pendencias.isEmpty()) {
+            return null;
+        }
+        String vistas = pendencias.stream().map(p -> chave(p.cuidadoId(), p.revisao(), p.alimentoId())).distinct().sorted()
+                .collect(Collectors.joining(","));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(vistas.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * O treinador confirmou e publicou: fica registrado quem manteve o quê. Na mesma transação da publicação. {@code vista}
+     * é a assinatura confirmada: se um cuidado mudou no meio, nada é registrado nem publicado.
+     */
     @Transactional
-    public void registrarMantidos(UUID alunoId, UUID planoId, ConteudoDieta conteudo, UUID usuarioId) {
-        pendentes(alunoId, planoId, conteudo).stream()
+    public void registrarMantidos(UUID alunoId, UUID planoId, ConteudoDieta conteudo, String vista, UUID usuarioId) {
+        List<Pendencia> pendencias = pendentes(alunoId, planoId, conteudo);
+        if (!pendencias.isEmpty() && !assinatura(pendencias).equals(vista)) {
+            throw new ConflictException("Os cuidados do aluno mudaram. Publique de novo e confira os avisos.", "CONFLITO_EDICAO");
+        }
+        pendencias.stream()
                 .collect(Collectors.toMap(p -> chave(p.cuidadoId(), p.revisao(), p.alimentoId()), p -> p, (a, b) -> a, LinkedHashMap::new))
                 .values().forEach(p -> dispensas.save(
                         new CuidadoDispensa(p.cuidadoId(), p.revisao(), planoId, p.alimentoId(), usuarioId)));
@@ -138,8 +191,13 @@ public class AlertasDaDietaService {
     }
 
     private AlergenosDaDieta resposta(List<Cuidado> doAluno, Map<UUID, Comida> comidas) {
-        List<String> alergias = doAluno.stream().map(c -> c.dados().codigo()).filter(Objects::nonNull).distinct().sorted()
-                .map(Alergeno::rotulo).toList();
+        // Os alérgenos primeiro; depois os alimentos e grupos escolhidos, que nos outros itens viram "Não conferido".
+        List<String> alergias = Stream.concat(
+                doAluno.stream().map(c -> c.dados().codigo()).filter(Objects::nonNull).distinct().sorted().map(Alergeno::rotulo),
+                doAluno.stream().map(Cuidado::dados)
+                        .filter(d -> d.codigo() == null && !CruzamentoDeAlergenos.semAlerta(d))
+                        .map(CruzamentoDeAlergenos::rotulo).filter(Objects::nonNull).sorted())
+                .distinct().toList();
         List<String> semAlerta = doAluno.stream().filter(c -> CruzamentoDeAlergenos.semAlerta(c.dados()))
                 .map(c -> c.dados().nomeDoAlimento() != null ? c.dados().nomeDoAlimento() : c.dados().oQue())
                 .filter(Objects::nonNull).distinct().sorted().toList();
@@ -151,7 +209,23 @@ public class AlertasDaDietaService {
                         motivos.stream().anyMatch(Motivo::naoUsar)));
             }
         }
-        return new AlergenosDaDieta(false, alergias, semAlerta, achados);
+        List<GrupoComCuidado> grupos = doAluno.stream().map(Cuidado::dados).filter(d -> d.grupoDoAlimento() != null)
+                .map(d -> new GrupoComCuidado(d.grupoDoAlimento(), CruzamentoDeAlergenos.naoUsar(d))).distinct().toList();
+        return new AlergenosDaDieta(false, alergias, semAlerta, achados, grupos);
+    }
+
+    /** Os alimentos dos planos de dieta do aluno: rascunhos e versões publicadas. */
+    private Set<UUID> idsDosPlanos(UUID alunoId) {
+        Set<UUID> saida = new HashSet<>();
+        for (var plano : planos.findByAlunoIdOrderByCriadoEmDesc(alunoId)) {
+            saida.addAll(ids(ler(plano.getRascunho())));
+            versoes.findByPlanoIdOrderByNumeroAsc(plano.getId()).forEach(v -> saida.addAll(ids(ler(v.getConteudo()))));
+        }
+        return saida;
+    }
+
+    private ConteudoDieta ler(String conteudo) {
+        return json.readValue(conteudo, ConteudoDieta.class);
     }
 
     private static List<String> rotulos(List<Motivo> motivos, boolean peloNome) {
@@ -164,7 +238,7 @@ public class AlertasDaDietaService {
             return Map.of();
         }
         List<Alimento> daBiblioteca = alimentos.findAllById(ids);
-        Set<UUID> faltam = new java.util.HashSet<>(ids);
+        Set<UUID> faltam = new HashSet<>(ids);
         daBiblioteca.forEach(a -> faltam.remove(a.getId()));
         return comidas(catalogo.findAllById(faltam), daBiblioteca);
     }
@@ -180,24 +254,39 @@ public class AlertasDaDietaService {
         return saida;
     }
 
-    private record Lugar(String caminho, UUID alimentoId, String nome) {
+    /** {@code grupoManual}: preenchido no item escrito à mão que tem grupo ({@code alimentoId} é então derivado do texto). */
+    private record Lugar(String caminho, String onde, UUID alimentoId, String nome, String grupoManual, boolean suplemento) {
     }
 
     private static Set<UUID> ids(ConteudoDieta conteudo) {
-        return lugares(conteudo).stream().map(Lugar::alimentoId).collect(Collectors.toSet());
+        return ids(lugares(conteudo));
     }
 
-    /** Itens e substitutos com alimento, na raiz e nas variações, com o caminho no formato do {@code ValidadorDieta}. */
+    /** Só os ids que existem no banco (o derivado do item escrito à mão fica de fora). */
+    private static Set<UUID> ids(List<Lugar> lugares) {
+        return lugares.stream().filter(l -> l.grupoManual() == null).map(Lugar::alimentoId).collect(Collectors.toSet());
+    }
+
+    /** Itens, substitutos (raiz e variações) e suplementos com alimento, com o caminho no formato do {@code ValidadorDieta}. */
     private static List<Lugar> lugares(ConteudoDieta conteudo) {
         List<Lugar> saida = new ArrayList<>();
-        refeicoes(saida, "refeicoes", conteudo.refeicoesOuVazio());
+        refeicoes(saida, "refeicoes", "", conteudo.refeicoesOuVazio());
         for (int v = 0; v < conteudo.variacoes().size(); v++) {
-            refeicoes(saida, "variacoes[" + v + "].refeicoes", conteudo.variacoes().get(v).refeicoesOuVazio());
+            refeicoes(saida, "variacoes[" + v + "].refeicoes", "Variação " + (v + 1) + ", ",
+                    conteudo.variacoes().get(v).refeicoesOuVazio());
+        }
+        var suplementos = conteudo.suplementacaoOuVazio();
+        for (int s = 0; s < suplementos.size(); s++) {
+            var suplemento = suplementos.get(s);
+            if (suplemento.alimentoId() != null) {
+                saida.add(new Lugar("suplementacao[" + s + "]", "Suplemento " + (s + 1), suplemento.alimentoId(), suplemento.nome(),
+                        null, true));
+            }
         }
         return saida;
     }
 
-    private static void refeicoes(List<Lugar> saida, String raiz, List<ConteudoDieta.Refeicao> refeicoes) {
+    private static void refeicoes(List<Lugar> saida, String raiz, String prefixo, List<ConteudoDieta.Refeicao> refeicoes) {
         for (int r = 0; r < refeicoes.size(); r++) {
             var opcoes = refeicoes.get(r).opcoesOuVazio();
             for (int o = 0; o < opcoes.size(); o++) {
@@ -205,13 +294,20 @@ public class AlertasDaDietaService {
                 for (int i = 0; i < itens.size(); i++) {
                     var item = itens.get(i);
                     String caminho = raiz + "[" + r + "].opcoes[" + o + "].itens[" + i + "]";
+                    String onde = prefixo + "Refeição " + (r + 1) + (opcoes.size() > 1 ? ", opção " + (o + 1) : "") + ", item " + (i + 1);
                     if (item.alimentoId() != null) {
-                        saida.add(new Lugar(caminho, item.alimentoId(), item.nome()));
+                        saida.add(new Lugar(caminho, onde, item.alimentoId(), item.nome(), null, false));
+                    } else if (GrupoDoAlimento.normalizar(item.grupo()) != null) {
+                        String grupo = GrupoDoAlimento.normalizar(item.grupo());
+                        String texto = "manual:" + (item.nome() == null ? "" : CruzamentoDeAlergenos.chave(item.nome())) + "|" + grupo;
+                        saida.add(new Lugar(caminho, onde, UUID.nameUUIDFromBytes(texto.getBytes(StandardCharsets.UTF_8)), item.nome(),
+                                grupo, false));
                     }
                     for (int s = 0; s < item.substitutos().size(); s++) {
                         var troca = item.substitutos().get(s);
                         if (troca.alimentoId() != null) {
-                            saida.add(new Lugar(caminho + ".substitutos[" + s + "]", troca.alimentoId(), troca.nome()));
+                            saida.add(new Lugar(caminho + ".substitutos[" + s + "]", onde + ", substituto " + (s + 1), troca.alimentoId(),
+                                    troca.nome(), null, false));
                         }
                     }
                 }

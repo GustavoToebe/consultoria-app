@@ -101,5 +101,6 @@ function Dieta({ data, versao, alergenos, salva, aguaNoCartao, lado }: { data: s
       }),
     );
   };
-  return <DietaDoAluno data={data} versao={versao} alergenos={alergenos ?? null} salva={salva} aguaNoCartao={aguaNoCartao} aoBaixarPdf={pdf} largo lado={lado} />;
+  // `undefined` = guardada antes dos alertas (o servidor sempre manda o campo): não é o mesmo que "sem cuidado".
+  return <DietaDoAluno data={data} versao={versao} alergenos={alergenos ?? null} semConferirAlergenos={alergenos === undefined} salva={salva} aguaNoCartao={aguaNoCartao} aoBaixarPdf={pdf} largo lado={lado} />;
 }

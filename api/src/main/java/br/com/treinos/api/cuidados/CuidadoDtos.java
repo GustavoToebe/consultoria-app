@@ -8,6 +8,7 @@ import br.com.treinos.api.cuidados.CuidadoSaude.Regiao;
 import br.com.treinos.api.cuidados.CuidadoSaude.Situacao;
 import br.com.treinos.api.cuidados.CuidadoSaude.Tipo;
 import br.com.treinos.api.biblioteca.GrupoDoAlimento;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -96,18 +97,28 @@ public final class CuidadoDtos {
     }
 
     /** O treinador publicou a dieta mantendo este alimento, com o alerta deste cuidado. */
-    public record MantidoExportado(UUID planoId, UUID alimentoId, Instant criadoEm) { }
+    public record MantidoExportado(UUID planoId, UUID alimentoId, String nomeDoAlimento, Instant criadoEm) { }
 
     /**
      * Um alimento que o aluno não pode. {@code contem} vem da classificação e só vale se o nome mostrado ainda for {@code nome}
      * (renomeado = não conferido); {@code sempre} é alergia ao próprio alimento ou grupo. Os dois vazios: há restrição, sem o
-     * motivo (quem não vê dados sensíveis). {@code naoUsar}: algum dos cuidados é "Não usar" (a cor do aviso).
+     * motivo nem o {@code nome} (quem não vê dados sensíveis). {@code naoUsar}: algum dos cuidados é "Não usar" (a cor do aviso).
      */
-    public record AlimentoComAlergeno(UUID alimentoId, String nome, List<String> contem, List<String> sempre, boolean naoUsar) {
+    public record AlimentoComAlergeno(UUID alimentoId, @JsonInclude(JsonInclude.Include.NON_NULL) String nome, List<String> contem,
+                                      List<String> sempre, boolean naoUsar) {
 
         @Override
         public String toString() {
             return "AlimentoComAlergeno[***]";
+        }
+    }
+
+    /** Cuidado com um grupo de alimentos: marca o item escrito à mão desse grupo, que não tem alimento para cruzar. */
+    public record GrupoComCuidado(String grupo, boolean naoUsar) {
+
+        @Override
+        public String toString() {
+            return "GrupoComCuidado[***]";
         }
     }
 
@@ -117,14 +128,14 @@ public final class CuidadoDtos {
      * contém": o que não está aqui é não conferido.
      */
     public record AlergenosDaDieta(boolean restrito, List<String> alergias, List<String> semAlerta,
-                                   List<AlimentoComAlergeno> alimentos) {
+                                   List<AlimentoComAlergeno> alimentos, List<GrupoComCuidado> grupos) {
 
-        static final AlergenosDaDieta NADA = new AlergenosDaDieta(false, List.of(), List.of(), List.of());
+        static final AlergenosDaDieta NADA = new AlergenosDaDieta(false, List.of(), List.of(), List.of(), List.of());
 
-        /** Sem ALUNO_SENSIVEL_LER: o alerta aparece, o motivo não sai do servidor. */
+        /** Sem ALUNO_SENSIVEL_LER: o alerta aparece, o motivo não sai do servidor (nem o nome do alimento, que o diria). */
         AlergenosDaDieta semMotivo() {
-            return new AlergenosDaDieta(true, List.of(), List.of(),
-                    alimentos.stream().map(a -> new AlimentoComAlergeno(a.alimentoId(), a.nome(), List.of(), List.of(), false)).toList());
+            return new AlergenosDaDieta(true, List.of(), List.of(), alimentos.stream()
+                    .map(a -> new AlimentoComAlergeno(a.alimentoId(), null, List.of(), List.of(), false)).toList(), List.of());
         }
 
         @Override

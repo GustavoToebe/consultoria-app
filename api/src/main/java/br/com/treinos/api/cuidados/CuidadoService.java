@@ -152,10 +152,13 @@ public class CuidadoService {
                 .findByCuidadoIdInOrderByCriadoEmAsc(doAluno.stream().map(CuidadoSaude::getId).toList()).stream()
                 .collect(Collectors.groupingBy(CuidadoEvento::getCuidadoId,
                         Collectors.mapping(e -> new EventoExportado(e.getTipo(), e.getCriadoEm()), Collectors.toList())));
-        Map<UUID, List<MantidoExportado>> mantidos = dispensas
-                .findByCuidadoIdInOrderByCriadoEmAsc(doAluno.stream().map(CuidadoSaude::getId).toList()).stream()
+        List<CuidadoDispensa> dispensados = dispensas
+                .findByCuidadoIdInOrderByCriadoEmAsc(doAluno.stream().map(CuidadoSaude::getId).toList());
+        Map<UUID, String> comidas = nomesDasComidas(dispensados.stream().map(CuidadoDispensa::getAlimentoId).collect(Collectors.toSet()));
+        Map<UUID, List<MantidoExportado>> mantidos = dispensados.stream()
                 .collect(Collectors.groupingBy(CuidadoDispensa::getCuidadoId, Collectors.mapping(
-                        x -> new MantidoExportado(x.getPlanoId(), x.getAlimentoId(), x.getCriadoEm()), Collectors.toList())));
+                        x -> new MantidoExportado(x.getPlanoId(), x.getAlimentoId(),
+                                comidas.getOrDefault(x.getAlimentoId(), "Item escrito à mão"), x.getCriadoEm()), Collectors.toList())));
         return doAluno.stream().map(c -> {
             DadosDoCuidado d = c.getDados();
             return new CuidadoExportado(c.getId(), d.tipo(), d.codigo(), d.grupoDoAlimento(), d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(),
@@ -164,6 +167,17 @@ public class CuidadoService {
                     porCuidado.getOrDefault(c.getId(), List.of()),
                     mantidos.getOrDefault(c.getId(), List.of()));
         }).toList();
+    }
+
+    /** Alimento da consultoria ou do catálogo; o que não está em nenhum é o item escrito à mão (id derivado do texto). */
+    private Map<UUID, String> nomesDasComidas(Set<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, String> saida = new java.util.HashMap<>();
+        catalogo.findAllById(ids).forEach(c -> saida.put(c.getId(), c.getNome()));
+        alimentos.findAllById(ids).forEach(a -> saida.put(a.getId(), a.getNome()));
+        return saida;
     }
 
     /** Só os cuidados com anotação interna (decisão 7). O título segue {@code tituloDoCuidado} do app. */

@@ -344,13 +344,13 @@ export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, itemAtual, al
 
 /** Na escolha só o que alerta: "Não conferido" em cada linha da biblioteca só faria ruído. */
 function AlertaDaEscolha({ alimento }: { alimento: Alimento }) {
-  return <AlertaDeAlergeno itens={[{ alimentoId: alimento.id, nome: alimento.nome }]} soAlertas />;
+  return <AlertaDeAlergeno itens={[{ alimentoId: alimento.id || null, nome: alimento.nome, grupo: alimento.grupo }]} soAlertas />;
 }
 
 /** O mesmo alerta em texto, para o rótulo da linha (que substitui o conteúdo no leitor de tela). */
 function useAlertasDaEscolha() {
   const dados = useAlergenosDaDieta();
-  return (a: Alimento) => avisosDeAlergeno([{ alimentoId: a.id, nome: a.nome }], dados).filter((x) => x.tom !== 'neutro').map((x) => x.texto);
+  return (a: Alimento) => avisosDeAlergeno([{ alimentoId: a.id || null, nome: a.nome, grupo: a.grupo }], dados).filter((x) => x.tom !== 'neutro').map((x) => x.texto);
 }
 
 /** "Por 100 g · 128 kcal" e P, C, G e Fibra com as marcas, numa linha; sem kcal, a porção (ou "—"), como na Biblioteca. */

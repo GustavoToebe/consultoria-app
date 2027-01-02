@@ -1,5 +1,6 @@
 import type { AlergenosDaDieta, AlimentoComAlergeno } from '../api/tipos';
-import { avisoGeralDeAlergeno, avisosDeAlergeno, TEXTO_DA_RESTRICAO, TEXTO_DO_ALUNO_RESTRITO } from './alergenos';
+import { avisoGeralDeAlergeno, avisosDeAlergeno, separarAssinatura, suplementoNoPlano, TEXTO_DA_RESTRICAO, TEXTO_DO_ALUNO_RESTRITO } from './alergenos';
+import { normalizarDieta } from './dieta';
 
 const alimento = (alimentoId: string, nome: string, contem: string[], mais: Partial<AlimentoComAlergeno> = {}): AlimentoComAlergeno =>
   ({ alimentoId, nome, contem, sempre: [], naoUsar: true, ...mais });
@@ -34,6 +35,36 @@ test('renomeado ou digitado à mão não está conferido; a alergia ao próprio 
   const d = dados(['Leite'], [alimento('q', 'Queijo fictício', ['Leite'], { sempre: ['Queijo fictício'] })]);
   expect(textos([item('q', 'Pasta de outra coisa')], d)).toEqual(['Cuidado registrado: Queijo fictício', 'Não conferido para leite, veja o rótulo']);
   expect(textos([item(null, 'Queijo fictício')], d)).toEqual(['Não conferido para leite, veja o rótulo']);
+});
+
+test('alergia a um alimento: os outros ficam "Não conferido para X" e ele não repete', () => {
+  const d = dados(['Camarão cru'], [alimento('c', 'Camarão cru', [], { sempre: ['Camarão cru'] })]);
+  expect(textos([item('c', 'Camarão cru')], d)).toEqual(['Cuidado registrado: Camarão cru']);
+  expect(textos([item('x', 'Camarão no champagne')], d)).toEqual(['Não conferido para camarão cru, veja o rótulo']);
+  // No prato, o que já saiu como cuidado não volta como não conferido.
+  expect(textos([item('c', 'Camarão cru'), arroz], d)).toEqual(['Cuidado registrado: Camarão cru']);
+});
+
+test('escrito à mão com o grupo do cuidado marca; com alimento, quem manda é o servidor', () => {
+  const d = dados(['Frutas'], [], { grupos: [{ grupo: 'Frutas', naoUsar: true }] });
+  expect(avisosDeAlergeno([{ ...item(null, 'Fruta da casa'), grupo: 'frutas' }], d)).toEqual([{ tom: 'perigo', texto: 'Cuidado registrado: Frutas' }]);
+  expect(textos([{ ...item(null, 'Arroz da casa'), grupo: 'Cereais' }], d)).toEqual(['Não conferido para frutas, veja o rótulo']);
+  expect(textos([{ ...item('a', 'Arroz'), grupo: 'Frutas' }], d)).toEqual(['Não conferido para frutas, veja o rótulo']);
+});
+
+test('suplemento da biblioteca: a marca junto do nome não é renomear; o alimentoId sobrevive ao editor', () => {
+  const d = dados(['Leite'], [alimento('w', 'Whey Fictício', ['Leite'])]);
+  const linha = { alimentoId: 'w', nome: 'Whey Fictício (Marca X)' };
+  expect(textos([suplementoNoPlano(linha)], d)).toEqual(['Contém leite']);
+  expect(textos([suplementoNoPlano({ ...linha, nome: 'Outra coisa' })], d)).toEqual(['Não conferido para leite, veja o rótulo']);
+  expect(textos([item('w', 'Whey Fictício (Marca X)')], d)).toEqual(['Não conferido para leite, veja o rótulo']);
+  expect(normalizarDieta({ suplementacao: [linha] }).suplementacao[0].alimentoId).toBe('w');
+});
+
+test('a assinatura dos alertas sai da lista de avisos antes de ir para a tela', () => {
+  const aviso = { field: 'refeicoes[0].opcoes[0].itens[0]', message: 'aviso' };
+  expect(separarAssinatura([aviso, { field: 'assinaturaDosAlertas', message: 'abc' }])).toEqual({ assinatura: 'abc', campos: [aviso] });
+  expect(separarAssinatura([aviso])).toEqual({ assinatura: undefined, campos: [aviso] });
 });
 
 test('vermelho só com "Não usar"; não conferido é neutro', () => {

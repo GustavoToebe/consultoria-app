@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type React
 import { Platform, StyleSheet, View } from 'react-native';
 
 import type { AlergenosDaDieta, ConteudoDieta, Refeicao, VariacaoDaDieta, VersaoDetalhe } from '../api/tipos';
+import { TEXTO_DA_DIETA_SEM_CONFERIR } from '../dominio/alergenos';
 import { arranjoPrincipalComApoio, larguraDoApoioDaFaixa } from '../dominio/arranjoPrincipalComApoio';
 import { corDaRefeicao } from '../dominio/corDaSerie';
 import { algumItemComFibra, algumValorParcial, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
@@ -119,7 +120,9 @@ export function DietaDoAluno(props: PropsDaDieta) {
   const emPrevia = useEmPrevia() || !!props.previa;
   const corpo = emPrevia ? <CorpoDaDieta {...props} previa fonte="previa" /> : <DietaComMarcacao {...props} />;
   // Os alertas vêm junto da dieta do aluno; na prévia do treinador (sem a prop), do provedor de quem a abriu.
-  return props.alergenos === undefined ? corpo : <ProvedorDeAlergenos dados={props.alergenos}>{corpo}</ProvedorDeAlergenos>;
+  return props.alergenos === undefined ? corpo : (
+    <ProvedorDeAlergenos dados={props.alergenos} falhou={props.semConferirAlergenos ? TEXTO_DA_DIETA_SEM_CONFERIR : null}>{corpo}</ProvedorDeAlergenos>
+  );
 }
 
 /** A aba Dieta do aluno: a marcação vem do `AlunoProvider`; numa pasta escolhida para consulta, sem marcação (como a mobilidade). */
@@ -134,6 +137,8 @@ interface PropsDaDieta {
   versao: VersaoDetalhe<ConteudoDieta>;
   salva: DietaSalva;
   alergenos?: AlergenosDaDieta | null;
+  /** A dieta veio sem a informação de alérgenos (guardada antes dela): a tela diz que não conferiu. */
+  semConferirAlergenos?: boolean;
   aguaNoCartao?: boolean;
   previa?: boolean;
   /** O dia escolhido (AAAA-MM-DD); sem ele, hoje. */

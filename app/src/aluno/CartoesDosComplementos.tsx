@@ -4,7 +4,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ItemErgogenico, Suplemento } from '../api/tipos';
 import { agruparPorHorario, espacarUnidades, partesDaDose } from '../dominio/complementosDoAluno';
-import { SUPLEMENTO_ESCRITO } from '../dominio/alergenos';
+import { SUPLEMENTO_ESCRITO, suplementoNoPlano } from '../dominio/alergenos';
 import { cabeNaCaixinha, doseNaTela, leituraDoComplemento } from '../dominio/doseDoSuplemento';
 import { duasColunasCom } from '../dominio/grade';
 import { linkParaAbrir } from '../dominio/links';
@@ -38,7 +38,7 @@ export function CartoesDosComplementos({ ergogenicos, suplementacao, esticar = f
   const estilo = esticar ? estilos.esticado : undefined;
   if (ergogenicos.length) {
     cartoes.push(
-      <CartaoDoComplemento key="ergogenicos" titulo="Medicação e ergogênicos" itens={ergogenicos} style={estilo} detalhe={(e) => (
+      <CartaoDoComplemento key="ergogenicos" titulo="Medicação e ergogênicos" itens={ergogenicos} style={estilo} aviso={<AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} />} detalhe={(e) => (
         <>
           {e.principioAtivo ? <Texto numerico>{e.principioAtivo}</Texto> : null}
           {e.prescricao ? <Texto numerico>Prescrição: {e.prescricao}</Texto> : null}
@@ -49,8 +49,14 @@ export function CartoesDosComplementos({ ergogenicos, suplementacao, esticar = f
   }
   if (suplementacao.length) {
     cartoes.push(
-      <CartaoDoComplemento key="suplementacao" titulo="Suplementação" itens={suplementacao} style={estilo} aviso={<AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} />}
-        detalhe={(s) => (s.observacao?.trim() ? <RecadoDoTreinador texto={espacarUnidades(s.observacao.trim())} /> : null)}
+      <CartaoDoComplemento key="suplementacao" titulo="Suplementação" itens={suplementacao} style={estilo}
+        aviso={suplementacao.some((s) => !s.alimentoId) ? <AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} /> : null}
+        detalhe={(s) => (
+          <>
+            {s.alimentoId ? <AlertaDeAlergeno itens={[suplementoNoPlano(s)]} /> : null}
+            {s.observacao?.trim() ? <RecadoDoTreinador texto={espacarUnidades(s.observacao.trim())} /> : null}
+          </>
+        )}
         acoes={(s) => (
           <>
             {linkParaAbrir(s.link) ? <VerProduto link={s.link} /> : null}

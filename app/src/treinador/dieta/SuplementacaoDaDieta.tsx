@@ -3,12 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Suplemento } from '../../api/tipos';
-import { SUPLEMENTO_ESCRITO } from '../../dominio/alergenos';
+import { avisosDeAlergeno, SUPLEMENTO_ESCRITO, suplementoNoPlano } from '../../dominio/alergenos';
 import { faltaNoSuplemento, LIMITES_DOS_COMPLEMENTOS, linhasDoNome, nomeSemQuebra } from '../../dominio/complementosDaDieta';
 import { linkParaAbrir } from '../../dominio/links';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
-import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
+import { AlertaDeAlergeno, useAlergenosDaDieta } from '../../ui/AlertaDeAlergeno';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { useAviso } from '../../ui/Aviso';
@@ -66,7 +66,7 @@ export function SuplementacaoDaDieta({ itens, porcoes, veBiblioteca, aoMudar, ao
         <Texto variante="suave">Nenhum suplemento ainda. Escolha da biblioteca (vêm o nome, o link e o cupom) ou escreva um manual.</Texto>
       ) : (
         <View style={estilos.itens} role="group" accessibilityLabel="Suplementação da dieta">
-          <AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} />
+          {itens.some((s) => !s.alimentoId) ? <AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} /> : null}
           {modo === 'tabela' ? <CabecalhoDasColunas /> : null}
           {itens.map((s, i) => (
             <ItemArrastavel key={s.uid} arraste={arraste} indice={i}>
@@ -120,6 +120,7 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
   aoMoverPara: (para: number) => void;
   aoRemover: () => void;
 }) {
+  const dadosDeAlergeno = useAlergenosDaDieta();
   const { cores, fatorTexto } = useTema();
   const { avisar } = useAviso();
   const [menu, setMenu] = useState(false);
@@ -171,6 +172,9 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
   // Embaixo do nome: o cupom (vem da biblioteca; tirar fica no ⋯), o link que a API recusaria e o nome que falta; a dose
   // que falta fica embaixo da dose.
   const seloDaFalta = (qual: string) => (falta === qual ? <View style={estilos.selo}><Selo texto={falta} tipo="atencao" /></View> : null);
+  const alerta = s.alimentoId ? <AlertaDeAlergeno itens={[suplementoNoPlano(s)]} /> : null;
+  // O rótulo do cartão fechado substitui o conteúdo no leitor de tela: o alerta vai nele também.
+  const alertasNoRotulo = s.alimentoId ? avisosDeAlergeno([suplementoNoPlano(s)], dadosDeAlergeno).map((a) => `, ${a.texto}`).join('') : '';
   const sobreONome = (
     <>
       {s.cupom ? <Texto variante="pequeno">Cupom: <Texto variante="pequeno" style={NUMERICO}>{s.cupom}</Texto></Texto> : null}
@@ -189,6 +193,7 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
           <View style={[estilos.colunaDaAlca, estilos.noMeio]}>{alca}</View>
           <View style={[estilos.colunaDoNome, estilos.celula]}>
             {campoNome}
+            {alerta}
             {sobreONome}
           </View>
           <View style={[estilos.colunaDaDose, estilos.celula]}>{campoDose}{seloDaFalta('Falta a dose')}</View>
@@ -208,7 +213,7 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
       <View style={estilos.linhaDoCartao}>
         <View style={estilos.colunaDaAlca}>{alca}</View>
         <Pressable accessibilityRole="button" aria-expanded={aberto}
-          accessibilityLabel={`Suplemento ${n} de ${total}: ${s.nome.trim() || 'sem nome'}${resumo ? `, ${resumo}` : ''}${falta ? `, ${falta.toLowerCase()}` : ''}. ${aberto ? 'Fechar edição' : 'Editar'}`}
+          accessibilityLabel={`Suplemento ${n} de ${total}: ${s.nome.trim() || 'sem nome'}${resumo ? `, ${resumo}` : ''}${falta ? `, ${falta.toLowerCase()}` : ''}${alertasNoRotulo}. ${aberto ? 'Fechar edição' : 'Editar'}`}
           onPress={aoAlternar} style={estilos.botaoDoCartao}>
           {(estado) => (
             <View style={[estilos.resumoDoCartao, sobre(estado) && !aberto ? { backgroundColor: cores.superficie3 } : null]}>
@@ -218,6 +223,7 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
               </View>
               {aberto ? null : (
                 <View style={estilos.detalheDoCartao}>
+                  {alerta}
                   {resumo ? <Texto variante="suave">{resumo}</Texto> : null}
                   {s.cupom ? <Texto variante="pequeno">Cupom: <Texto variante="pequeno" style={NUMERICO}>{s.cupom}</Texto></Texto> : null}
                   {linkInvalido ? <View style={estilos.selo}><Selo texto="Link inválido: tire o link no ⋯" tipo="perigo" Icone={CircleAlert} /></View> : null}
@@ -237,6 +243,7 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
           {seloDaFalta('Falta a dose')}
           {campoHorario}
           {campoObservacao}
+          {alerta}
           {sobreONome}
         </View>
       ) : null}

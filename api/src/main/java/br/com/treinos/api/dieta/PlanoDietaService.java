@@ -176,13 +176,14 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
             return base;
         }
         List<ResultadoValidacao.Problema> avisos = new ArrayList<>(base.avisos());
-        alertas.pendentes(plano.getAlunoId(), plano.getId(), conteudo).stream().map(AlertasDaDietaService.Pendencia::caminho).distinct()
-                .forEach(caminho -> avisos.add(new ResultadoValidacao.Problema(caminho, AVISO_DE_ALERTA)));
-        return new ResultadoValidacao(base.erros(), List.copyOf(avisos));
+        var pendencias = alertas.pendentes(plano.getAlunoId(), plano.getId(), conteudo);
+        pendencias.stream().map(p -> new ResultadoValidacao.Problema(p.caminho(), p.onde() + ": " + AVISO_DE_ALERTA)).distinct()
+                .forEach(avisos::add);
+        return new ResultadoValidacao(base.erros(), List.copyOf(avisos), AlertasDaDietaService.assinatura(pendencias));
     }
 
     @Override
-    protected void aoPublicar(PlanoDieta plano, ConteudoDieta conteudo, UUID usuarioId) {
-        alertas.registrarMantidos(plano.getAlunoId(), plano.getId(), conteudo, usuarioId);
+    protected void aoPublicar(PlanoDieta plano, ConteudoDieta conteudo, String assinaturaDosAlertas, UUID usuarioId) {
+        alertas.registrarMantidos(plano.getAlunoId(), plano.getId(), conteudo, assinaturaDosAlertas, usuarioId);
     }
 }

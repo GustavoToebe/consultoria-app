@@ -2726,7 +2726,7 @@ export const atualizarPasta = (id: string, dados: DadosPasta) =>
  */
 export const replicarPasta = (
   id: string,
-  dados: DadosPasta & { finalizarOrigem?: boolean; iniciar?: boolean; avisarAluno?: boolean; confirmarAvisos?: boolean },
+  dados: DadosPasta & { finalizarOrigem?: boolean; iniciar?: boolean; avisarAluno?: boolean; confirmarAvisos?: boolean; assinaturaDosAlertas?: string },
 ) =>
   requisicao<PastaResumo>(`/pastas/${seg(id)}/replicar`, {
     metodo: "POST",
@@ -2811,10 +2811,11 @@ export const publicarPlano = <C>(
   versao: number,
   confirmarAvisos: boolean,
   liberacao: CorpoDaLiberacao = {},
+  assinaturaDosAlertas?: string,
 ) =>
   requisicao<PlanoDetalhe<C>>(`/${seg(prefixo(tipo))}/${seg(id)}/publicar`, {
     metodo: "POST",
-    corpo: { versao, confirmarAvisos, ...liberacao },
+    corpo: { versao, confirmarAvisos, ...liberacao, ...(assinaturaDosAlertas ? { assinaturaDosAlertas } : {}) },
   });
 
 export const replicarPlano = <C>(

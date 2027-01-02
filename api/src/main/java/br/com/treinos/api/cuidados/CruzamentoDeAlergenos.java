@@ -62,26 +62,39 @@ final class CruzamentoDeAlergenos {
                 }
                 continue;
             }
-            // Alergia a um alimento ou a um grupo: vale o item em si, mesmo renomeado no plano.
+            // Alergia a um alimento ou a um grupo: vale o item em si, mesmo renomeado no plano. O mesmo nome com outro id
+            // (cópia, cadastro do treinador) também marca.
             boolean temAlimento = d.alimentoId() != null || d.catalogoAlimentoId() != null;
             boolean oAlimento = comida.id().equals(d.alimentoId()) || comida.id().equals(d.catalogoAlimentoId())
-                    || (temAlimento && comida.doSistema() && mesmoNome(comida.nome(), d.nomeDoAlimento()));
-            boolean doGrupo = d.grupoDoAlimento() != null && Objects.equals(d.grupoDoAlimento(), comida.grupo());
+                    || (temAlimento && mesmoNome(comida.nome(), d.nomeDoAlimento()));
+            boolean doGrupo = mesmoNome(d.grupoDoAlimento(), comida.grupo());
             if (oAlimento || doGrupo) {
-                saida.add(new Motivo(c.id(), c.revisao(), d.nomeDoAlimento() != null ? d.nomeDoAlimento() : d.grupoDoAlimento(), false,
-                        naoUsar(d)));
+                saida.add(new Motivo(c.id(), c.revisao(), rotulo(d), false, naoUsar(d)));
             }
         }
         return saida;
     }
 
+    /** Como o cuidado aparece no aviso: o alérgeno, ou o nome do alimento ou do grupo escolhido. */
+    static String rotulo(DadosDoCuidado d) {
+        if (d.codigo() != null) {
+            return d.codigo().rotulo();
+        }
+        return d.nomeDoAlimento() != null ? d.nomeDoAlimento() : d.grupoDoAlimento();
+    }
+
     /** Sem nível definido, alergia é "Não usar" e intolerância "Com cuidado" (decisão 2 dos cuidados). */
-    private static boolean naoUsar(DadosDoCuidado d) {
+    static boolean naoUsar(DadosDoCuidado d) {
         return d.nivel() == null ? d.tipo() == Tipo.ALERGIA_ALIMENTAR : d.nivel() == Nivel.NAO_USAR;
     }
 
     static boolean mesmoNome(String a, String b) {
         return a != null && b != null && chave(a).equals(chave(b));
+    }
+
+    /** A linha da suplementação leva a marca ("Nome (Marca)"): continua sendo o mesmo produto. */
+    static boolean mesmoSuplemento(String naLinha, String nome) {
+        return mesmoNome(naLinha, nome) || (naLinha != null && nome != null && chave(naLinha).startsWith(chave(nome) + " ("));
     }
 
     static String chave(String nome) {

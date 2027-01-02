@@ -308,7 +308,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     if (!r) naoTratadas.push(chave);
     const { status = 200, corpo: resposta = undefined } = r ?? erroApi(404, 'Não encontrado.', 'NAO_ENCONTRADO');
     if (status === 204 || resposta === undefined) return route.fulfill({ status: status === 200 ? 204 : status });
-    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(resposta) });
+    return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(comoAApi(resposta)) });
   });
   semRespostaSemRede(page);
   return { naoTratadas, pedidos, errosDaPagina };
@@ -331,9 +331,12 @@ function semRespostaSemRede(page: Page) {
   };
 }
 
+/** Como a API: a resposta com `dieta` sempre traz `alergenos` (nulo sem cuidado); sem o campo é a cópia de antes dele. */
+const comoAApi = (corpo: unknown) => (corpo && typeof corpo === 'object' && 'dieta' in corpo && !('alergenos' in corpo) ? { ...corpo, alergenos: null } : corpo);
+
 /** Responde JSON a partir de uma função de pedido (atalho para `route.fulfill`). */
 export function json(route: Route, corpo: unknown, status = 200) {
-  return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) });
+  return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(comoAApi(corpo)) });
 }
 
 /**

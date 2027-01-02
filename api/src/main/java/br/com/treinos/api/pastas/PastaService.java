@@ -29,6 +29,7 @@ import br.com.treinos.api.planos.PlanoRepositorio;
 import br.com.treinos.api.planos.PlanoServiceBase;
 import br.com.treinos.api.planos.liberacao.LiberacaoDePlano;
 import br.com.treinos.api.planos.dto.PlanoDtos.PlanoResumo;
+import br.com.treinos.api.planos.ResultadoValidacao;
 import br.com.treinos.api.planos.dto.PlanoDtos.PublicarRequest;
 import br.com.treinos.api.web.ValidacaoException;
 import br.com.treinos.api.pastas.PastaDtos.PastaRequest;
@@ -249,7 +250,8 @@ public class PastaService {
         Map<UUID, Long> versoes = planosDaPasta(nova.getId()).stream()
                 .collect(java.util.stream.Collectors.toMap(a -> a.plano().getId(), a -> a.plano().getVersao()));
         LocalDate liberarEm = r.inicio() != null && r.inicio().isAfter(FaixaDeData.hoje()) ? r.inicio() : null;
-        publicarTudo(nova.getId(), Boolean.TRUE.equals(r.confirmarAvisos()), versoes, usuarioId, liberarEm, r.avisarAluno());
+        publicarTudo(nova.getId(), Boolean.TRUE.equals(r.confirmarAvisos()), versoes, usuarioId, liberarEm, r.avisarAluno(),
+                r.assinaturaDosAlertas());
         return resumo(nova);
     }
 
@@ -413,7 +415,7 @@ public class PastaService {
      */
     @Transactional
     public PublicarPastaResposta publicarTudo(UUID id, boolean confirmarAvisos, Map<UUID, Long> versoes, UUID usuarioId) {
-        return publicarTudo(id, confirmarAvisos, versoes, usuarioId, null, null);
+        return publicarTudo(id, confirmarAvisos, versoes, usuarioId, null, null, null);
     }
 
     /**
@@ -424,7 +426,7 @@ public class PastaService {
      */
     @Transactional
     public PublicarPastaResposta publicarTudo(UUID id, boolean confirmarAvisos, Map<UUID, Long> versoes, UUID usuarioId,
-                                              LocalDate liberarEm, Boolean avisarAluno) {
+                                              LocalDate liberarEm, Boolean avisarAluno, String assinaturaDosAlertas) {
         buscarAtiva(id);
         LiberacaoDePlano.exigirDataValida(liberarEm, FaixaDeData.hoje());
         List<Alvo> alvos = planosDaPasta(id);
@@ -434,8 +436,15 @@ public class PastaService {
         exigirVersoesDaTela(aPublicar, versoes);
         List<FieldError> erros = new ArrayList<>();
         List<FieldError> avisos = new ArrayList<>();
+        // Só a dieta tem alerta, e há no máximo uma pendente na pasta: uma assinatura basta.
+        String assinatura = null;
+        boolean alertaNaoVisto = false;
         for (Alvo a : aPublicar) {
             var resultado = a.servico().validar(a.plano().getId());
+            if (resultado.assinaturaDosAlertas() != null) {
+                assinatura = resultado.assinaturaDosAlertas();
+                alertaNaoVisto = resultado.alertaNaoVisto(assinaturaDosAlertas);
+            }
             resultado.erros().forEach(p -> erros.add(new FieldError(campo(a, p.caminho()), p.mensagem())));
             resultado.avisos().forEach(p -> avisos.add(new FieldError(campo(a, p.caminho()), p.mensagem())));
         }
@@ -443,7 +452,8 @@ public class PastaService {
             throw new ValidacaoException("Há planos com erros que impedem a publicação. Nada foi publicado.",
                     "PLANO_INVALIDO", erros);
         }
-        if (!avisos.isEmpty() && !confirmarAvisos) {
+        if (!avisos.isEmpty() && (!confirmarAvisos || alertaNaoVisto)) {
+            if (assinatura != null) avisos.add(new FieldError(ResultadoValidacao.CAMPO_DA_ASSINATURA, assinatura));
             throw new ValidacaoException("Confira os avisos antes de publicar. Nada foi publicado.", "CONFIRMAR_AVISOS", avisos);
         }
         // Antes de publicar: depois, os publicados também deixam de ter alteração pendente.
@@ -454,7 +464,8 @@ public class PastaService {
         try {
             for (Alvo a : aPublicar) {
                 var publicado = a.servico().publicar(a.plano().getId(),
-                        new PublicarRequest(versoes.get(a.plano().getId()), confirmarAvisos, liberarEm, avisarAluno), usuarioId);
+                        new PublicarRequest(versoes.get(a.plano().getId()), confirmarAvisos, liberarEm, avisarAluno, assinaturaDosAlertas),
+                        usuarioId);
                 publicados.add(new PlanoPublicadoNaPasta(a.tipo(), a.plano().getId(), publicado.plano().versaoPublicada(),
                         publicado.plano().liberarEm()));
             }

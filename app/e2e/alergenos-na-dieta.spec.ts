@@ -30,6 +30,7 @@ const ALERGENOS: AlergenosDaDieta = {
 };
 const CONTEM = 'Contém leite';
 const NAO_CONFERIDO = 'Não conferido para leite, veja o rótulo';
+const SEM_CONFERIR = 'Não foi possível conferir os alérgenos desta dieta. Conecte à internet para atualizar e veja os rótulos.';
 const NO_ALTO = 'Cuidado sem alerta automático: corante fictício. Veja o rótulo.';
 
 const versao: VersaoDetalhe<ConteudoDieta> = {
@@ -69,6 +70,24 @@ for (const largura of [390, 1366]) {
     await expect(page.getByText(CONTEM, { exact: true })).toHaveCount(2);
     await expect(page.getByText(NAO_CONFERIDO, { exact: true })).toHaveCount(2);
     expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`dieta guardada sem a informação de alérgenos diz que não conferiu (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    let semRede = false;
+    // Sem o campo, como a cópia que ficou no aparelho antes dos alertas (`route.fulfill` direto: a API falsa o completaria).
+    await simularApi(page, {
+      ...(await sessaoDeAluno(page)),
+      'GET /aluno/dieta': (_pedido, route) => (semRede ? semInternet(page, route)
+        : route.fulfill({ json: { dieta: versao, pastaConcluidaEm: null, pastaAtual: true } })),
+      'GET /aluno/pesos': { corpo: [] },
+    });
+    await page.goto('/aluno/dieta');
+    await expect(page.getByText(SEM_CONFERIR, { exact: true })).toBeVisible();
+    semRede = true;
+    await page.reload();
+    await expect(page.getByText(SEM_CONFERIR, { exact: true })).toBeVisible();
+    expect(await semRolagemDeLado(page)).toBe(true);
   });
 
   test(`editor da dieta avisa o treinador no alimento e no prato (${largura}px)`, async ({ page }) => {

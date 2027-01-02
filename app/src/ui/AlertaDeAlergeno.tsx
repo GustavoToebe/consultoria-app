@@ -12,11 +12,12 @@ import { Texto } from './Texto';
 /**
  * Alertas de alérgeno na dieta (do aluno, do editor e das leituras): a tela põe os dados no contexto e cada alimento, prato
  * ou suplemento mostra o seu aviso, sempre com ícone e texto. Sem dados (sem cuidado, chave desligada) nada aparece.
- * `falhou`: a busca da equipe deu erro; o silêncio pareceria "pode comer", então a tela diz que não conferiu.
+ * `falhou`: o texto de quando não deu para conferir (busca que falhou, dieta guardada sem os alertas); o silêncio pareceria
+ * "pode comer", então a tela diz que não conferiu.
  */
-const Contexto = createContext<{ dados: AlergenosDaDieta | null; falhou: boolean }>({ dados: null, falhou: false });
+const Contexto = createContext<{ dados: AlergenosDaDieta | null; falhou: string | null }>({ dados: null, falhou: null });
 
-export function ProvedorDeAlergenos({ dados, falhou = false, children }: { dados: AlergenosDaDieta | null; falhou?: boolean; children: ReactNode }) {
+export function ProvedorDeAlergenos({ dados, falhou = null, children }: { dados: AlergenosDaDieta | null; falhou?: string | null; children: ReactNode }) {
   return <Contexto.Provider value={{ dados, falhou }}>{children}</Contexto.Provider>;
 }
 
@@ -46,7 +47,7 @@ export function AlertaDeAlergeno({ itens, soAlertas = false }: { itens: readonly
 /** O aviso do alto da dieta: busca que falhou, restrição sem motivo ou cuidado sem alerta automático. */
 export function AlergenosNoAlto() {
   const { dados, falhou } = useContext(Contexto);
-  const texto = falhou ? 'Não foi possível conferir os alérgenos deste aluno.' : avisoGeralDeAlergeno(dados);
+  const texto = falhou ?? avisoGeralDeAlergeno(dados);
   return texto ? <Alerta tom="atencao" texto={texto} /> : null;
 }
 

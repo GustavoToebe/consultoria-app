@@ -85,9 +85,30 @@ class AlergenosNaDietaIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode publicar(String plano, boolean confirmar, int esperado) throws Exception {
+        return publicar(plano, confirmar, null, esperado);
+    }
+
+    private JsonNode publicar(String plano, boolean confirmar, String assinatura, int esperado) throws Exception {
         long versao = api.get("/planos-dieta/" + plano, treinador, 200).path("plano").path("versao").asLong();
-        return api.post("/planos-dieta/" + plano + "/publicar", treinador,
-                Map.of("versao", versao, "confirmarAvisos", confirmar), esperado);
+        Map<String, Object> corpo = new java.util.HashMap<>(Map.of("versao", versao, "confirmarAvisos", confirmar));
+        if (assinatura != null) {
+            corpo.put("assinaturaDosAlertas", assinatura);
+        }
+        return api.post("/planos-dieta/" + plano + "/publicar", treinador, corpo, esperado);
+    }
+
+    /** Como a tela: lê o 422, guarda a assinatura dos alertas e confirma com ela. */
+    private void publicarConfirmando(String plano) throws Exception {
+        publicar(plano, true, assinaturaDe(publicar(plano, false, 422)), 200);
+    }
+
+    private static String assinaturaDe(JsonNode erro) {
+        for (JsonNode campo : erro.path("fieldErrors")) {
+            if (campo.path("field").asString().equals("assinaturaDosAlertas")) {
+                return campo.path("message").asString();
+            }
+        }
+        return null;
     }
 
     private int mantidos() {
@@ -127,10 +148,15 @@ class AlergenosNaDietaIntegrationTest extends AbstractIntegrationTest {
                 .contains("refeicoes[0].opcoes[0].itens[0]", "refeicoes[0].opcoes[0].itens[0].substitutos[0]")
                 .doesNotContain("refeicoes[0].opcoes[0].itens[1]");
         // Dado de saúde: a mensagem de erro não diz o alérgeno nem o alimento.
-        assertThat(publicar(plano, false, 422).toString()).contains("CONFIRMAR_AVISOS").doesNotContain("Leite", "Peixes", "Queijo", "Tilápia");
+        JsonNode recusa = publicar(plano, false, 422);
+        assertThat(recusa.toString()).contains("CONFIRMAR_AVISOS", "Refeição 1, item 1: ", "Refeição 1, item 1, substituto 1: ")
+                .doesNotContain("Leite", "Peixes", "Queijo", "Tilápia");
+        // Confirmar sem ter visto os alertas (sem assinatura ou com outra) não publica nem registra.
+        publicar(plano, true, 422);
+        publicar(plano, true, "0".repeat(64), 422);
         assertThat(mantidos()).isZero();
 
-        publicar(plano, true, 200);
+        publicar(plano, true, assinaturaDe(recusa), 200);
         assertThat(mantidos()).isEqualTo(3); // queijo (leite) e tilápia (leite e peixes)
 
         JsonNode resposta = api.get("/aluno/dieta", aluno, 200);
@@ -149,7 +175,77 @@ class AlergenosNaDietaIntegrationTest extends AbstractIntegrationTest {
         publicar(plano, false, 422);
 
         JsonNode exportado = api.get("/alunos/" + alunoId + "/exportacao", treinador, 200).path("cuidadosDeSaude");
-        assertThat(exportado.toString()).contains("\"mantidos\":[{");
+        assertThat(exportado.toString()).contains("\"mantidos\":[{", "\"nomeDoAlimento\":\"" + TILAPIA + "\"");
+    }
+
+    @Test
+    void alertaNovoEntreOAvisoEAConfirmacaoPedeDeNovo() throws Exception {
+        alergia("LEITE");
+        String plano = planoCom(dieta(item(copiado(QUEIJO), QUEIJO), item(doCatalogo(TILAPIA), TILAPIA)));
+        String vista = assinaturaDe(publicar(plano, false, 422));
+
+        alergia("PEIXES");
+
+        JsonNode recusa = publicar(plano, true, vista, 422);
+        assertThat(assinaturaDe(recusa)).isNotNull().isNotEqualTo(vista);
+        assertThat(mantidos()).isZero();
+        publicar(plano, true, assinaturaDe(recusa), 200);
+    }
+
+    @Test
+    void copiarAPastaIniciandoPedeEAceitaAMesmaAssinatura() throws Exception {
+        alergia("LEITE");
+        String hoje = java.time.LocalDate.now(br.com.treinos.api.web.Fuso.BRASILIA).toString();
+        String fim = java.time.LocalDate.now(br.com.treinos.api.web.Fuso.BRASILIA).plusDays(30).toString();
+        String pasta = api.post("/alunos/" + alunoId + "/pastas", treinador,
+                Map.of("titulo", "Plano 1", "inicio", hoje, "fim", fim), 200).path("id").asString();
+        JsonNode plano = api.post("/alunos/" + alunoId + "/planos-dieta", treinador, Map.of("titulo", "Dieta", "pastaId", pasta), 200);
+        api.put("/planos-dieta/" + plano.path("plano").path("id").asString() + "/rascunho", treinador,
+                ApiDeTeste.rascunho("Dieta", dieta(item(copiado(QUEIJO), QUEIJO)), plano.path("plano").path("versao").asLong()), 200);
+        Map<String, Object> copia = new java.util.HashMap<>(
+                Map.of("titulo", "Cópia", "inicio", hoje, "fim", fim, "iniciar", true, "confirmarAvisos", true));
+
+        String vista = assinaturaDe(api.post("/pastas/" + pasta + "/replicar", treinador, copia, 422));
+        assertThat(vista).isNotNull();
+        copia.put("assinaturaDosAlertas", vista);
+        api.post("/pastas/" + pasta + "/replicar", treinador, copia, 200);
+        assertThat(mantidos()).isEqualTo(1);
+    }
+
+    @Test
+    void alergiaAUmAlimentoOuGrupoAvisaNosDemaisEMarcaOItemEscritoAMao() throws Exception {
+        api.post("/alunos/" + alunoId + "/cuidados", treinador, Map.of("tipo", "ALERGIA_ALIMENTAR",
+                "catalogoAlimentoId", doCatalogo(QUEIJO)), 200);
+        api.post("/alunos/" + alunoId + "/cuidados", treinador, Map.of("tipo", "INTOLERANCIA", "grupoDoAlimento", "Frutas"), 200);
+        var manual = new ConteudoDieta.Item(UUID.randomUUID(), null, "Fruta da casa", BigDecimal.valueOf(100), "g", BigDecimal.TEN,
+                BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, true,
+                null, null, "Frutas", null, null);
+        String plano = planoCom(dieta(manual));
+
+        JsonNode alergenos = api.get("/alunos/" + alunoId + "/cuidados/alimentos", treinador, 200);
+        assertThat(textos(alergenos.path("alergias"))).containsExactly("Frutas", QUEIJO);
+        assertThat(alergenos.path("grupos").path(0).path("grupo").asString()).isEqualTo("Frutas");
+
+        JsonNode recusa = publicar(plano, false, 422);
+        assertThat(recusa.toString()).contains("Refeição 1, item 1: ").doesNotContain("Frutas", "Fruta da casa");
+        publicar(plano, true, assinaturaDe(recusa), 200);
+        assertThat(mantidos()).isEqualTo(1);
+        publicar(plano, false, 200); // já mantido
+    }
+
+    @Test
+    void suplementoDaBibliotecaComSimPedeConfirmacao() throws Exception {
+        alergia("LEITE");
+        var linha = banco.queryForMap("select id, nome, marca from alimento where consultoria_id = ? and tipo = 'SUPLEMENTO' "
+                + "and nome = 'Whey Protein Concentrado - Killer Whey 900g'", consultoria);
+        String naLinha = linha.get("marca") == null ? (String) linha.get("nome") : linha.get("nome") + " (" + linha.get("marca") + ")";
+        var suplemento = new ConteudoDieta.Suplemento(UUID.randomUUID(), naLinha, null, null, null, null, null, (UUID) linha.get("id"));
+        String plano = planoCom(new ConteudoDieta(null, null, null, dieta(item(null, "Arroz")).refeicoes(), List.of(), null, List.of(suplemento)));
+
+        JsonNode recusa = publicar(plano, false, 422);
+        assertThat(recusa.toString()).contains("Suplemento 1: ").doesNotContain("Killer", "Leite");
+        publicar(plano, true, assinaturaDe(recusa), 200);
+        assertThat(mantidos()).isEqualTo(1);
     }
 
     @Test
@@ -178,7 +274,13 @@ class AlergenosNaDietaIntegrationTest extends AbstractIntegrationTest {
         JsonNode completo = api.get(rota, treinador, 200);
         assertThat(textos(achado(completo, queijo).path("contem"))).containsExactly("Leite");
 
+        // Fora dos planos de dieta do aluno nada vai; no modo restrito, nenhum nome.
+        assertThat(api.get(rota, membro, 200).path("alimentos")).isEmpty();
+        planoCom(dieta(item(queijo, QUEIJO)));
+
         JsonNode restrito = api.get(rota, membro, 200);
+        assertThat(restrito.path("alimentos")).hasSize(1);
+        assertThat(restrito.toString()).doesNotContain("\"nome\"", "Queijo", "Iogurte");
         assertThat(restrito.path("restrito").asBoolean()).isTrue();
         assertThat(restrito.path("alergias")).isEmpty();
         assertThat(achado(restrito, queijo).path("contem")).isEmpty();
@@ -203,7 +305,7 @@ class AlergenosNaDietaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void consultaDeImpactoRodaEContaSemIdentificarNinguem() throws Exception {
         alergia("LEITE");
-        publicar(planoCom(dieta(item(copiado(QUEIJO), QUEIJO))), true, 200);
+        publicarConfirmando(planoCom(dieta(item(copiado(QUEIJO), QUEIJO))));
         String sql = Files.readString(Path.of("../scripts/manutencao/impacto-alergenos.sql"), StandardCharsets.UTF_8);
         String consulta = sql.substring(sql.indexOf("WITH classificacao"), sql.indexOf("COMMIT;"));
 

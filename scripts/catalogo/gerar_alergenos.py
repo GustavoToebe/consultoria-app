@@ -27,6 +27,9 @@ COLUNAS = {
     "Aipo": "AIPO", "Moluscos": "MOLUSCOS", "Trigo-sarraceno": "TRIGO_SARRACENO", "Lactose": "LACTOSE", "Glúten": "GLUTEN",
 }
 
+# A planilha revisada traz este nome sem as vírgulas do catálogo (V027); sem a troca, o alimento ficaria sem alerta.
+NOMES = {"Queijo parmesão ralado": "Queijo, parmesão, ralado"}
+
 M = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 RID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
@@ -77,6 +80,7 @@ def ler(caminho):
             sys.exit(f"Colunas que faltam na planilha: {sorted(faltam)}")
         for l in linhas[inicio + 1:]:
             nome = (l.get(0) or "").strip()
+            nome = NOMES.get(nome, nome)
             if not nome:
                 continue
             sim = {codigo for titulo, codigo in COLUNAS.items() if (l.get(cabecalho[titulo]) or "").strip() == "Sim"}

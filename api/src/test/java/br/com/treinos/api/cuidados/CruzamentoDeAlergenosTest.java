@@ -87,6 +87,31 @@ class CruzamentoDeAlergenosTest {
     }
 
     @Test
+    void alergiaAoAlimentoMarcaOMesmoNomeComOutroId() {
+        Cuidado aoCamarao = new Cuidado(UUID.randomUUID(), 1,
+                dados(Tipo.ALERGIA_ALIMENTAR, null, UUID.randomUUID(), null, "Camarão cru", Situacao.CONFIRMADO, null));
+
+        assertThat(rotulos(new Comida(UUID.randomUUID(), " camarão CRU ", null, false), aoCamarao)).containsExactly("Camarão cru");
+        assertThat(rotulos(new Comida(UUID.randomUUID(), "Camarão no champagne", null, false), aoCamarao)).isEmpty();
+    }
+
+    @Test
+    void grupoEscritoComOutraCaixaContinuaOMesmoGrupo() {
+        Cuidado aoGrupo = new Cuidado(UUID.randomUUID(), 1,
+                dados(Tipo.INTOLERANCIA, null, null, "Frutas", "Frutas", Situacao.CONFIRMADO, null));
+
+        assertThat(rotulos(new Comida(UUID.randomUUID(), null, "frutas", false), aoGrupo)).containsExactly("Frutas");
+    }
+
+    @Test
+    void suplementoComAMarcaNaLinhaContinuaOMesmoProduto() {
+        assertThat(CruzamentoDeAlergenos.mesmoSuplemento("Whey Fictício (Marca X)", "Whey Fictício")).isTrue();
+        assertThat(CruzamentoDeAlergenos.mesmoSuplemento("whey fictício", "Whey Fictício")).isTrue();
+        assertThat(CruzamentoDeAlergenos.mesmoSuplemento("Creatina", "Whey Fictício")).isFalse();
+        assertThat(CruzamentoDeAlergenos.mesmoSuplemento("Whey Fictício vegano", "Whey Fictício")).isFalse();
+    }
+
+    @Test
     void soEntraAlergiaEIntoleranciaEmAbertoQueNaoSejaSoInformar() {
         assertThat(CruzamentoDeAlergenos.entra(dados(Tipo.ALERGIA_ALIMENTAR, Alergeno.LEITE, null, null, "x", Situacao.INFORMADO, null))).isTrue();
         assertThat(CruzamentoDeAlergenos.entra(dados(Tipo.INTOLERANCIA, Alergeno.LACTOSE, null, null, null, Situacao.CONFIRMADO, Nivel.COM_CUIDADO))).isTrue();
