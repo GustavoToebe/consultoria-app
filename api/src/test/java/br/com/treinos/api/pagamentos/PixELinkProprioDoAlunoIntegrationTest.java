@@ -213,6 +213,34 @@ class PixELinkProprioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         assertThat(meu.get("plano").get("linkDePagamento").asString()).isEqualTo(LINK);
     }
 
+    /** O link do plano cobra sempre o preço do plano: com parcial, desconto ou valor combinado ele cobraria a mais ou a menos. */
+    @Test
+    void linkProprioSoValeNaCobrancaComOPrecoDoPlano() throws Exception {
+        for (String mudanca : new String[]{"desconto", "pagamento-parcial"}) {
+            UUID id = api.criarAluno(admin, "Aluno Valor Mudado " + UUID.randomUUID());
+            contratar(id, plano(LINK, 15_000));
+            JsonNode aluno = api.convidarEEntrar(admin, id);
+            formas(false, true, false);
+            assertThat(formasDoAluno(aluno)).containsExactly("LINK_PROPRIO", "MANUAL");
+            assertThat(aceitaLinkProprio(aluno)).isTrue();
+
+            JsonNode c = cobrancaAberta(id);
+            Map<String, Object> corpo = new LinkedHashMap<>(Map.of("valorCentavos", 1_000, "versao", c.get("versao").asLong()));
+            boolean parcial = mudanca.startsWith("pagamento");
+            if (parcial) {
+                corpo.putAll(Map.of("pedidoId", UUID.randomUUID().toString(), "data", hoje.toString(), "forma", "DINHEIRO"));
+            }
+            api.post("/cobrancas/" + c.get("id").asString() + "/" + mudanca, admin, corpo, parcial ? 201 : 200);
+
+            assertThat(aceitaLinkProprio(aluno)).as(mudanca).isFalse();
+            assertThat(formasDoAluno(aluno)).as(mudanca).containsExactly("MANUAL");
+        }
+    }
+
+    private boolean aceitaLinkProprio(JsonNode aluno) throws Exception {
+        return api.get("/aluno/financeiro", aluno, 200).get("abertas").get(0).get("aceitaLinkProprio").asBoolean();
+    }
+
     @Test
     void linkProprioDesligadoNasFormasTiraOLinkDoPlanoDoAluno() throws Exception {
         UUID id = api.criarAluno(admin, "Aluno Sem Link Ligado " + UUID.randomUUID());

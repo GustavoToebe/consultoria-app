@@ -348,14 +348,14 @@ const linkRecusado = (route: Route) => json(route, {
 
 /**
  * As formas que se aplicam ao aluno, como o servidor (`FormasDePagamentoDoAluno.decidir`): InfinitePay com a forma ligada e o
- * recebimento online pronto; link próprio com a forma ligada e o plano com link; Pix ligado e configurado com alguma aberta.
+ * recebimento online pronto; link próprio com a forma ligada e alguma mensalidade no preço do plano com link; Pix ligado e configurado com alguma aberta.
  */
-function formasDoAluno(estado: EstadoFinanceiro, planoTemLink: boolean): FormaDeRecebimento[] {
+function formasDoAluno(estado: EstadoFinanceiro, algumaAceitaLink: boolean): FormaDeRecebimento[] {
   const f = estado.formas;
   const algumaAberta = estado.cobrancas.some((c) => c.situacao === 'ABERTA');
   return [
     ...(f.infinitePay && estado.pagamentoOnline ? ['INFINITEPAY' as const] : []),
-    ...(f.linkProprio && planoTemLink ? ['LINK_PROPRIO' as const] : []),
+    ...(f.linkProprio && algumaAceitaLink ? ['LINK_PROPRIO' as const] : []),
     ...(f.pix && f.pixConfig && algumaAberta ? ['PIX' as const] : []),
     'MANUAL' as const,
   ];
@@ -1411,7 +1411,12 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
     'POST /cobrancas/{id}/manter-paga': (p, route) => marcar(p, route, ['CONTESTADA'], 'PAGA', 'COBRANCA_NAO_CONTESTADA'),
     'GET /aluno/financeiro': (_p, route) => {
       const vigente = estado.contratacoes.find((x) => x.situacao !== 'ENCERRADA') ?? null;
+      const plano = estado.planos.find((x) => x.id === vigente?.planoComercialId);
+      const linkDoPlano = plano?.linkDePagamento ?? null;
+      // O link cobra o preço do plano: com parcial, desconto ou valor combinado a API não o oferece.
+      const aceitaLink = (c: CobrancaResponse) => !!linkDoPlano && c.situacao === 'ABERTA' && c.tipo === 'MENSALIDADE' && !c.cobrancaAutomatica && c.valorCentavos === plano?.valorCentavos;
       const doAluno = (c: CobrancaResponse): CobrancaDoAluno => ({
+        aceitaLinkProprio: aceitaLink(c),
         id: c.id, competencia: c.competencia, vencimento: c.vencimento, valorCentavos: c.valorCentavos, situacao: c.situacao, vencida: c.vencida,
         forma: c.forma, pagoEm: c.pagoEm, tipo: c.tipo, descricao: c.descricao,
         // Contrato fechado: a API marca a cobrança dele (sem selo de tipo para o aluno).
@@ -1419,7 +1424,6 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
         // Kiwify (D18): a marca vem da cobrança, como a API calcula na leitura.
         ...(c.cobrancaAutomatica ? { cobrancaAutomatica: c.cobrancaAutomatica } : {}),
       });
-      const linkDoPlano = vigente ? (estado.planos.find((x) => x.id === vigente.planoComercialId)?.linkDePagamento ?? null) : null;
       const corpo: FinanceiroDoAluno = {
         plano: vigente
           ? {
@@ -1431,7 +1435,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
         abertas: estado.cobrancas.filter((c) => c.situacao === 'ABERTA').map(doAluno),
         historico: estado.cobrancas.filter((c) => c.situacao !== 'ABERTA').map(doAluno),
         pagamentoOnline: estado.pagamentoOnline,
-        formasDePagamento: formasDoAluno(estado, !!linkDoPlano),
+        formasDePagamento: formasDoAluno(estado, estado.cobrancas.some(aceitaLink)),
       };
       return json(route, corpo);
     },

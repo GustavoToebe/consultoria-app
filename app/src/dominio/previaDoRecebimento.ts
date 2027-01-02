@@ -42,7 +42,7 @@ export function financeiroDeExemplo(situacao: SituacaoDaPrevia, f: FormasNaTela,
   const { estado } = f;
   const online = infinitePayVale(f);
   const pay = overtrainingPayVale(f);
-  const aberta = cobrancaDeExemplo(hoje, DIAS_ATE_VENCER[situacao]);
+  const aberta = { ...cobrancaDeExemplo(hoje, DIAS_ATE_VENCER[situacao]), aceitaLinkProprio: estado.linkProprio };
   const paga = situacao === 'PAGA';
   const formas: FormaDeRecebimento[] = [
     ...(online ? ['INFINITEPAY' as const] : []),

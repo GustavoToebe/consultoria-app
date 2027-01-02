@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -102,6 +103,9 @@ public class BaixaDeCobranca {
     public Resultado desfazerBaixa(UUID cobrancaId, String motivo, Long versaoEsperada) {
         Travas.DaCobranca t = travas.daCobrancaDeAlunoQueSaiu(cobrancaId);
         CobrancaAluno c = t.cobranca();
+        if (c.getParcialDeId() != null) {
+            return desfazerParcial(t, motivo, versaoEsperada);
+        }
         if (c.getSituacao() == CobrancaAluno.Situacao.ABERTA) {
             return resultado(t, false);
         }
@@ -118,6 +122,51 @@ public class BaixaDeCobranca {
         conferirVersao(c, versaoEsperada);
         c.reabrir(motivo);
         return resultado(t, true);
+    }
+
+    /**
+     * Desfazer um pagamento parcial (V631): o valor volta para a cobrança aberta e a linha paga vira CANCELADA (reabri-la criaria
+     * uma segunda dívida). Só com a original aberta e sem pagamento em andamento no provedor. Já desfeito: nada muda.
+     */
+    private Resultado desfazerParcial(Travas.DaCobranca t, String motivo, Long versaoEsperada) {
+        CobrancaAluno parte = t.cobranca();
+        if (parte.getSituacao() == CobrancaAluno.Situacao.CANCELADA) {
+            return resultado(t, false);
+        }
+        if (parte.getSituacao() != CobrancaAluno.Situacao.PAGA) {
+            throw new ConflictException(parte.getSituacao() == CobrancaAluno.Situacao.CONTESTADA
+                    ? "Este pagamento está contestado: use Manter paga e depois desfaça a baixa."
+                    : "Só uma cobrança paga pode ter a baixa desfeita.", "COBRANCA_NAO_PAGA");
+        }
+        CobrancaAluno original = cobrancas.buscarParaAlterar(parte.getParcialDeId()).orElseThrow(Travas::cobrancaNaoEncontrada);
+        if (original.getSituacao() != CobrancaAluno.Situacao.ABERTA) {
+            throw new ConflictException(original.getSituacao() == CobrancaAluno.Situacao.PAGA
+                    && CobrancaAluno.MANUAL.equals(original.getProvedor())
+                    ? "A cobrança deste pagamento parcial já foi paga: desfaça antes a baixa dela. Se o dinheiro voltou ao aluno, use "
+                    + "Marcar estorno."
+                    : "A cobrança deste pagamento parcial já não está em aberto. Se o dinheiro voltou ao aluno, use Marcar estorno.",
+                    "PARCIAL_NAO_DESFAZIVEL");
+        }
+        if (original.getAsaasCobrancaId() != null) {
+            throw new ConflictException("A cobrança deste pagamento parcial tem um pagamento em andamento: tente de novo quando ele "
+                    + "terminar.", "PARCIAL_NAO_DESFAZIVEL");
+        }
+        conferirVersao(parte, versaoEsperada);
+        original.devolverParte(parte.getValorCentavos());
+        parte.reabrir(motivo);
+        parte.cancelar(motivo);
+        return resultado(t, true);
+    }
+
+    /** A original da linha de um parcial, travada. Ainda aberta, a parte se desfaz (o valor volta para ela); estornar sumiria com a dívida. */
+    private Optional<CobrancaAluno> originalForaDeAberto(CobrancaAluno c) {
+        Optional<CobrancaAluno> original = Optional.ofNullable(c.getParcialDeId()).flatMap(cobrancas::buscarParaAlterar);
+        if (original.filter(o -> o.getSituacao() == CobrancaAluno.Situacao.ABERTA).isPresent()) {
+            String saida = c.getSituacao() == CobrancaAluno.Situacao.CONTESTADA
+                    ? "use Manter paga e depois Desfazer a baixa." : "use Desfazer a baixa.";
+            throw new ConflictException("Este é um pagamento parcial de uma cobrança em aberto: " + saida, "PAGAMENTO_PARCIAL");
+        }
+        return original;
     }
 
     /**
@@ -158,8 +207,10 @@ public class BaixaDeCobranca {
             throw new ConflictException("Só uma cobrança paga ou contestada pode ser marcada como estornada.",
                     "COBRANCA_NAO_PAGA");
         }
+        Optional<CobrancaAluno> original = originalForaDeAberto(c);
         conferirVersao(c, versaoEsperada);
         c.estornar(motivo);
+        original.ifPresent(o -> o.estornarParte(c.getValorCentavos()));
         return resultado(t, true);
     }
 
@@ -176,6 +227,7 @@ public class BaixaDeCobranca {
             return resultado(t, false);
         }
         exigirPaga(c);
+        originalForaDeAberto(c);
         conferirVersao(c, versaoEsperada);
         c.contestar(motivo);
         return resultado(t, true);
