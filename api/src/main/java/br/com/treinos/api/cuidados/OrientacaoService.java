@@ -3,6 +3,7 @@ package br.com.treinos.api.cuidados;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.cuidados.CuidadoDtos.OrientacaoRequest;
 import br.com.treinos.api.cuidados.CuidadoDtos.OrientacaoResponse;
 import br.com.treinos.api.cuidados.OrientacaoDeCuidado.Alvo;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -28,10 +30,12 @@ public class OrientacaoService {
 
     private final OrientacaoDeCuidadoRepository orientacoes;
     private final Auditoria auditoria;
+    private final ExercicioRepository exercicios;
 
-    public OrientacaoService(OrientacaoDeCuidadoRepository orientacoes, Auditoria auditoria) {
+    public OrientacaoService(OrientacaoDeCuidadoRepository orientacoes, Auditoria auditoria, ExercicioRepository exercicios) {
         this.orientacoes = orientacoes;
         this.auditoria = auditoria;
+        this.exercicios = exercicios;
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +58,10 @@ public class OrientacaoService {
         String marcas = r.alvoTipo() == Alvo.ALERGENO || r.evitarMarcas() == null ? null
                 : MARCAS.stream().filter(r.evitarMarcas()::contains).collect(Collectors.joining(","));
         marcas = marcas == null || marcas.isEmpty() ? null : marcas;
-        if (texto == null && evitar == null && preferir == null && marcas == null && r.nivelPadrao() == null) {
+        String evitados = r.alvoTipo() == Alvo.ALERGENO ? null : exercicios(r.evitarExercicios(), "evitarExercicios");
+        String preferidos = r.alvoTipo() == Alvo.ALERGENO ? null : exercicios(r.preferirExercicios(), "preferirExercicios");
+        if (texto == null && evitar == null && preferir == null && marcas == null && evitados == null && preferidos == null
+                && r.nivelPadrao() == null) {
             if (atual != null) {
                 orientacoes.delete(atual);
                 auditar();
@@ -62,11 +69,25 @@ public class OrientacaoService {
         } else {
             var o = atual == null ? new OrientacaoDeCuidado(r.alvoTipo(), r.alvoCodigo()) : atual;
             o.escrever(texto, r.nivelPadrao(), evitar, preferir, marcas, usuarioId);
+            o.ligar(evitados, preferidos);
             orientacoes.saveAndFlush(o);
             auditar();
         }
         orientacoes.flush();
         return listar();
+    }
+
+    /** Os ids para gravar; o de outra consultoria (ou inexistente) é recusado ({@code @TenantId} não o acha). */
+    private String exercicios(List<UUID> ids, String campo) {
+        if (ids == null || ids.isEmpty()) {
+            return null;
+        }
+        Set<UUID> unicos = new LinkedHashSet<>(ids);
+        if (exercicios.findAllById(unicos).size() != unicos.size()) {
+            throw new ValidacaoException("Escolha um exercício da biblioteca.", "CUIDADO_INVALIDO",
+                    List.of(new ApiError.FieldError(campo, "Escolha um exercício da biblioteca.")));
+        }
+        return unicos.stream().map(UUID::toString).collect(Collectors.joining(","));
     }
 
     /** Resumo fixo: nem o alvo nem o texto vão à auditoria. */
@@ -89,6 +110,7 @@ public class OrientacaoService {
 
     private static OrientacaoResponse resposta(OrientacaoDeCuidado o) {
         return new OrientacaoResponse(o.getAlvoTipo(), o.getAlvoCodigo(), o.getTexto(), o.getNivelPadrao(), o.getEvitar(), o.getPreferir(),
-                o.getEvitarMarcas() == null ? List.of() : List.of(o.getEvitarMarcas().split(",")), o.getVersao());
+                o.getEvitarMarcas() == null ? List.of() : List.of(o.getEvitarMarcas().split(",")),
+                Orientacoes.ids(o.getEvitarExercicios()), Orientacoes.ids(o.getPreferirExercicios()), o.getVersao());
     }
 }

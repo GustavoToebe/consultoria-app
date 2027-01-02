@@ -11,6 +11,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { MensagemDeErro } from '../../ui/Campo';
+import { AlertaDeCuidado } from '../../ui/AlertaDeCuidado';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
@@ -63,6 +64,7 @@ export function AlternativasDoExercicio({ exercicio: e, erros, aoMudar, aoAdicio
             <Botao rotulo="Adicionar alternativa" rotuloAcessivel={`Adicionar alternativa a ${nome}`} tipo="acao" Icone={Plus}
               aoTocar={aoAdicionar} desabilitado={!!motivo} motivo={motivo ?? undefined} />
           </View>
+          {lista.map((a, i) => <AlertaDeCuidado key={`cuidado-${i}`} exercicioId={a.exercicioId} nome={a.nome} />)}
           {lista.map((a, i) => {
             const erro = erroDaLinha(i);
             return erro ? <MensagemDeErro key={`erro-${i}`} erro={`${a.nome || 'Alternativa sem nome'}: ${erro}`} /> : null;

@@ -57,13 +57,20 @@ public class PlanoTreinoService extends PlanoServiceBase<PlanoTreino, PlanoTrein
         if (plano.getAlunoId() == null) {
             return base;
         }
-        var pendencias = alertas.pendentes(plano.getAlunoId(), conteudo);
+        var pendencias = alertas.pendentes(plano.getAlunoId(), plano.getId(), conteudo);
         if (pendencias.isEmpty()) {
             return base;
         }
         List<ResultadoValidacao.Problema> avisos = new java.util.ArrayList<>(base.avisos());
-        pendencias.forEach(p -> avisos.add(new ResultadoValidacao.Problema(p.caminho(), p.onde() + ": " + AVISO_DE_CUIDADO)));
-        return new ResultadoValidacao(base.erros(), List.copyOf(avisos), base.assinaturaDosAlertas());
+        pendencias.stream().map(p -> new ResultadoValidacao.Problema(p.caminho(), p.onde() + ": " + AVISO_DE_CUIDADO)).distinct()
+                .forEach(avisos::add);
+        return new ResultadoValidacao(base.erros(), List.copyOf(avisos), AlertasDoTreinoService.assinatura(pendencias));
+    }
+
+    @Override
+    protected void aoPublicar(PlanoTreino plano, ConteudoTreino conteudo, String assinaturaDosAlertas, UUID usuarioId) {
+        alertas.registrarMantidos(plano.getId(), alertas.pendentes(plano.getAlunoId(), plano.getId(), conteudo),
+                assinaturaDosAlertas, br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_SENSIVEL_LER"), usuarioId);
     }
 
     /**

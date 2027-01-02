@@ -37,6 +37,7 @@ import { NumerosDoTrilho, TrilhoDoPainel } from '../plano/TrilhoDoPainel';
 import { AbasDasSecoes } from './AbasDasSecoes';
 import { focarCampoDaMobilidade } from './irAoCampoDaMobilidade';
 import { CamposDoItem } from './ItemDeMobilidade';
+import { AlertaDeMovimento, useAvisoDeMovimento } from '../../ui/AlertaDeCuidado';
 import { PreviaAoVivoDaMobilidade, PreviaDaMobilidade } from './PreviaDaMobilidade';
 import { contagensDaMobilidade, ResumoDaMobilidade } from './ResumoDaMobilidade';
 
@@ -92,6 +93,7 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
   const tres = useTresColunas();
   const { cores, bordas } = useTema();
   const { avisar } = useAviso();
+  const avisoDe = useAvisoDeMovimento();
   const mudar = (c: ConteudoMobilidade) => { if (!leitura) aoMudar?.(c); };
   const [secaoUid, setSecaoUid] = useEstadoDaAba<string | null>('secao', null);
   const [itemUid, setItemUid] = useEstadoDaAba<string | null>('item', null);
@@ -197,9 +199,10 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
   const linhaDoItem = (it: ItemMobilidade, indice: number, alca: ReactNode) => (
     <ItemDaListaDoEditor numero={indice + 1} titulo={nomeDoItem(it, indice)} linha={it.prescricao.trim() || '—'} escolhido={it.uid === escolhido}
       comProblema={comErro.has(it.uid)} selo={comErro.has(it.uid) ? { texto: 'Corrigir', tipo: 'perigo' } : undefined} alca={alca} leitura={leitura}
+      aviso={<AlertaDeMovimento nome={it.nome} />}
       rotulo={[`Item ${indice + 1} de ${secao?.itens.length ?? 0}: ${nomeDoItem(it, indice)}`, it.prescricao.trim() || 'sem prescrição',
         estadoDoVideo(it.videoUrl) === 'valido' ? 'com vídeo' : estadoDoVideo(it.videoUrl) === 'invalido' ? 'link de vídeo inválido' : null,
-        it.observacao.trim() ? 'com observação' : null, comErro.has(it.uid) ? 'corrigir' : null].filter(Boolean).join(', ')}
+        it.observacao.trim() ? 'com observação' : null, avisoDe(it.nome)?.texto ?? null, comErro.has(it.uid) ? 'corrigir' : null].filter(Boolean).join(', ')}
       aoEscolher={() => escolherItem(it.uid)} />
   );
 

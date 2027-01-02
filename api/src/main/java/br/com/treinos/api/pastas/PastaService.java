@@ -50,11 +50,17 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -436,14 +442,12 @@ public class PastaService {
         exigirVersoesDaTela(aPublicar, versoes);
         List<FieldError> erros = new ArrayList<>();
         List<FieldError> avisos = new ArrayList<>();
-        // Só a dieta tem alerta, e há no máximo uma pendente na pasta: uma assinatura basta.
-        String assinatura = null;
-        boolean alertaNaoVisto = false;
+        // Cada plano com alerta de cuidado tem a própria assinatura; a pasta devolve uma só, que resume todas.
+        Map<UUID, String> assinaturas = new LinkedHashMap<>();
         for (Alvo a : aPublicar) {
             var resultado = a.servico().validar(a.plano().getId());
             if (resultado.assinaturaDosAlertas() != null) {
-                assinatura = resultado.assinaturaDosAlertas();
-                alertaNaoVisto = resultado.alertaNaoVisto(assinaturaDosAlertas);
+                assinaturas.put(a.plano().getId(), resultado.assinaturaDosAlertas());
             }
             resultado.erros().forEach(p -> erros.add(new FieldError(campo(a, p.caminho()), p.mensagem())));
             resultado.avisos().forEach(p -> avisos.add(new FieldError(campo(a, p.caminho()), p.mensagem())));
@@ -452,7 +456,8 @@ public class PastaService {
             throw new ValidacaoException("Há planos com erros que impedem a publicação. Nada foi publicado.",
                     "PLANO_INVALIDO", erros);
         }
-        if (!avisos.isEmpty() && (!confirmarAvisos || alertaNaoVisto)) {
+        String assinatura = daPasta(assinaturas.values());
+        if (!avisos.isEmpty() && (!confirmarAvisos || (assinatura != null && !assinatura.equals(assinaturaDosAlertas)))) {
             if (assinatura != null) avisos.add(new FieldError(ResultadoValidacao.CAMPO_DA_ASSINATURA, assinatura));
             throw new ValidacaoException("Confira os avisos antes de publicar. Nada foi publicado.", "CONFIRMAR_AVISOS", avisos);
         }
@@ -464,7 +469,8 @@ public class PastaService {
         try {
             for (Alvo a : aPublicar) {
                 var publicado = a.servico().publicar(a.plano().getId(),
-                        new PublicarRequest(versoes.get(a.plano().getId()), confirmarAvisos, liberarEm, avisarAluno, assinaturaDosAlertas),
+                        new PublicarRequest(versoes.get(a.plano().getId()), confirmarAvisos, liberarEm, avisarAluno,
+                                assinaturas.get(a.plano().getId())),
                         usuarioId);
                 publicados.add(new PlanoPublicadoNaPasta(a.tipo(), a.plano().getId(), publicado.plano().versaoPublicada(),
                         publicado.plano().liberarEm()));
@@ -479,10 +485,23 @@ public class PastaService {
     }
 
     /** Restrições que uma publicação simultânea do mesmo plano fere: versão única do plano e plano ativo único do aluno. */
+    /** Uma assinatura vai como está; várias (dieta, treino e mobilidade) viram uma, do mesmo tamanho. Nula sem alerta. */
+    private static String daPasta(Collection<String> assinaturas) {
+        if (assinaturas.size() <= 1) {
+            return assinaturas.stream().findFirst().orElse(null);
+        }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(String.join(",", assinaturas).getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static final Set<String> RESTRICOES_DA_PUBLICACAO = Set.of(
             "plano_treino_versao_plano_id_numero_key", "plano_dieta_versao_plano_id_numero_key",
             "plano_mobilidade_versao_plano_id_numero_key", "ux_plano_treino_ativo", "ux_plano_dieta_ativo",
-            "ux_plano_mobilidade_ativo", "ux_cuidado_dispensa");
+            "ux_plano_mobilidade_ativo", "ux_cuidado_dispensa", "ux_cuidado_mantido");
 
     /** Só olha o nome da restrição, nunca a mensagem do banco. */
     static boolean violouVersaoDoPlano(DataIntegrityViolationException e) {

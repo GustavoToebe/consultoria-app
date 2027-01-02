@@ -1,6 +1,7 @@
 import type { CondicaoPergunta, ConteudoQuestionario, ItemDaLista, ItemEscolhido, ItensDisponiveis, PerguntaAtualizacao, RespostaAtualizacao, RespostasAtualizacao } from '../api/tipos';
 import { cpfValido } from '@plataforma/web';
 
+import { TIPOS as TIPOS_DE_CUIDADO } from './cuidados';
 import { CAMPOS_DO_ENDERECO, errosDoEndereco } from './cadastroDoAluno';
 import { dataNaFaixa, regraDaPerguntaData } from './datasValidas';
 import { hojeIso } from './formatos';
@@ -146,6 +147,8 @@ export const itensDaResposta = (valor: RespostaAtualizacao | undefined): ItemEsc
 /** Guarda os itens escolhidos como resposta (`RespostaAtualizacao` não os lista na união: ver `ItemEscolhido`). */
 export const respostaDeItens = (itens: readonly ItemEscolhido[]): RespostaAtualizacao => itens as unknown as RespostaAtualizacao;
 
+export const MAXIMO_DE_CUIDADOS_NA_ANAMNESE = 20;
+
 /** Uma resposta (já presente) respeita o tipo e os limites da pergunta. Mesmas regras do `ValidadorAtualizacao`. `itens`: só o ITENS_DO_PLANO a usa. */
 export function respostaValida(p: PerguntaAtualizacao, v: unknown, hoje: string = hojeIso(), itens: ItensDisponiveis = {}) {
   switch (p.tipo) {
@@ -167,6 +170,9 @@ export function respostaValida(p: PerguntaAtualizacao, v: unknown, hoje: string 
     case 'EMAIL': return emailValido(v);
     case 'GRADE': return gradeValida(p, v);
     case 'ENDERECO': return enderecoValido(v);
+    case 'CUIDADOS_DE_SAUDE':
+      return Array.isArray(v) && v.length <= MAXIMO_DE_CUIDADOS_NA_ANAMNESE
+        && (v as unknown[]).every((c) => typeof c === 'object' && c !== null && TIPOS_DE_CUIDADO.some((t) => t.valor === (c as { tipo?: unknown }).tipo));
     case 'ACEITE': return v === true;
     case 'ITENS_DO_PLANO': return 'limpa' in conferirItens(p, v, itens);
     default: return false;
@@ -245,7 +251,8 @@ export function avaliarRespostas(
         continue;
       }
       if (!respondidaNaPergunta(p, v)) {
-        if (p.obrigatoria) erros[p.id] = 'Preencha este campo.';
+        // Cuidados de saúde nunca é obrigatória: sem nada a informar, fica em branco.
+        if (p.obrigatoria && p.tipo !== 'CUIDADOS_DE_SAUDE') erros[p.id] = 'Preencha este campo.';
         continue;
       }
       if (p.tipo === 'GRADE' && p.obrigatoria && gradeValida(p, v) && Object.keys(v as object).length < (p.linhas ?? []).length) {

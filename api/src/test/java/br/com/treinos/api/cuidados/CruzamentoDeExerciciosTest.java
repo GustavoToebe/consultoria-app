@@ -79,6 +79,29 @@ class CruzamentoDeExerciciosTest {
     }
 
     @Test
+    void exercicioLigadoNaOrientacaoAvisaMesmoSemClassificacao() {
+        UUID proprio = UUID.randomUUID();
+        var o = new OrientacaoDeCuidado(Alvo.REGIAO, "JOELHO");
+        o.escrever(null, Nivel.NAO_USAR, null, null, null, UUID.randomUUID());
+        o.ligar(proprio.toString(), null);
+        var ligadas = new Orientacoes(List.of(o));
+        var dado = lesao(Tipo.LESAO, Regiao.JOELHO, Situacao.CONFIRMADO, null);
+        assertThat(CruzamentoDeExercicios.motivos(proprio, null, List.of(cuidado(dado)), ligadas)).singleElement().satisfies(m -> {
+            assertThat(m.como()).isEqualTo(Como.ITEM);
+            assertThat(m.naoUsar()).isTrue();
+        });
+        assertThat(CruzamentoDeExercicios.motivos(UUID.randomUUID(), null, List.of(cuidado(dado)), ligadas)).isEmpty();
+    }
+
+    @Test
+    void osMovimentosDaMobilidadeTemClassificacaoPropria() throws IOException {
+        var classificacao = new ClassificacaoDeExercicios(JsonMapper.builder().build());
+        assertThat(classificacao.movimentos()).hasSize(27);
+        assertThat(classificacao.deMobilidade("  Círculos de TORNOZELO ").principais()).containsExactly(Regiao.TORNOZELO);
+        assertThat(classificacao.deMobilidade("Alongamento escrito à mão")).isNull();
+    }
+
+    @Test
     void semClassificacaoNaoHaOQueCruzarEOArquivoSoTemOEsperado() throws IOException {
         var classificacao = new ClassificacaoDeExercicios(JsonMapper.builder().build());
         assertThat(classificacao.de("Exercício inventado")).isNull();

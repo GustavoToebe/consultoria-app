@@ -1904,6 +1904,9 @@ export interface OrientacaoDeCuidado {
   evitar: string | null;
   preferir: string | null;
   evitarMarcas: MarcaDeExercicio[];
+  /** Exercícios ligados (não vale para alérgeno): avisam como os da região. */
+  evitarExercicios?: string[];
+  preferirExercicios?: string[];
   versao: number;
 }
 
@@ -1913,13 +1916,18 @@ export interface AlertasDoTreino {
   cuidados: {
     id: string; titulo: string; nivel: NivelDoCuidado | null; informadoPor: string | null; origem: OrigemDoCuidado; informadoEm: string;
     orientacao: string | null; orientacaoDaConsultoria: string | null;
+    preferidos?: { exercicioId: string; nome: string }[];
   }[];
   /** Lesão ou dor em região sem exercício classificado: não gera aviso. */
   semAlerta: string[];
-  exercicios: { exercicioId: string; naoUsar: boolean; motivos: { cuidadoId: string; como: 'PRINCIPAL' | 'APOIO' | 'MARCA'; detalhe: string }[] }[];
+  exercicios: { exercicioId: string; naoUsar: boolean; motivos: MotivoNoAviso[] }[];
   /** Exercícios sem classificação: "Regiões não informadas". */
   semRegioes: string[];
+  /** Movimentos da mobilidade a conferir; `nome` em minúsculas, sem espaço nas pontas. */
+  movimentos?: { nome: string; naoUsar: boolean; motivos: MotivoNoAviso[] }[];
 }
+
+export interface MotivoNoAviso { cuidadoId: string; como: 'PRINCIPAL' | 'APOIO' | 'MARCA' | 'ITEM'; detalhe: string }
 
 /** `GET /alunos/{id}/exportacao/anotacoes-internas`: só a equipe; nunca entregue ao aluno. */
 export interface ExportacaoDasAnotacoes {
@@ -2137,6 +2145,8 @@ export interface PainelAluno {
   ultimasCargasLivres?: Record<string, UltimaCarga>;
   /** `instrucoesTreino` falta em pacote salvo antes desta versão. */
   configuracao: ConfiguracaoAluno;
+  /** Exercícios que o aluno não escolhe sozinho na troca (cuidado de saúde), sem o motivo; ausente sem nenhum. */
+  exerciciosBloqueados?: string[];
   /** Por `exercicioId` do plano: o tipo do cardio. Sem a chave (pacote antigo, exercício sem tipo) o aluno escolhe no resumo. */
   tiposDeCardio?: Record<string, TipoDeCardio>;
   /**
@@ -2722,7 +2732,9 @@ export type RespostasAtualizacao = Record<string, RespostaAtualizacao>;
 /** Mesmos valores de `TipoPergunta` no Java (`questionarios/TipoPergunta`). */
 export type TipoPergunta = 'DATA_AUTOMATICA' | 'PESO' | 'NOTA' | 'TEXTO' | 'TEXTO_LONGO' | 'NOTAS_POR_DIA' | 'FOTOS'
   | 'ESCOLHA_UNICA' | 'MULTIPLA_ESCOLHA' | 'NUMERO' | 'SIM_NAO'
-  | 'DATA' | 'TELEFONE' | 'EMAIL' | 'GRADE' | 'ENDERECO' | 'ACEITE' | 'INFORMATIVO' | 'ITENS_DO_PLANO';
+  | 'DATA' | 'TELEFONE' | 'EMAIL' | 'GRADE' | 'ENDERECO' | 'ACEITE' | 'INFORMATIVO' | 'ITENS_DO_PLANO'
+  /** Só na anamnese; a resposta é `CuidadoInformado[]`. */
+  | 'CUIDADOS_DE_SAUDE';
 /** ITENS_DO_PLANO: de onde vêm os itens da lista (versão liberada da pasta e registros do aluno). */
 export type FonteDeItens = 'ALIMENTOS_DA_DIETA' | 'EXERCICIOS_DO_TREINO' | 'DIAS_TREINADOS';
 /** ITENS_DO_PLANO: se cada item leva um motivo escrito pelo aluno; ausente = `NENHUM`. */

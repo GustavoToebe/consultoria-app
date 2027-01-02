@@ -32,6 +32,7 @@ export const ROTULO_DO_TIPO: Record<TipoPergunta, string> = {
   ACEITE: 'Aceite de regras',
   INFORMATIVO: 'Texto ou imagem (sem resposta)',
   ITENS_DO_PLANO: 'Itens do plano do aluno',
+  CUIDADOS_DE_SAUDE: 'Cuidados de saúde',
 };
 
 /** Tipos do menu "Adicionar pergunta". PESO e DATA_AUTOMATICA são únicos; FOTOS vai até `perguntasFotos` por questionário. */
@@ -47,6 +48,7 @@ export const TIPOS_PARA_ADICIONAR: readonly { tipo: TipoPergunta; descricao: str
   { tipo: 'TELEFONE', descricao: 'Telefone com DDD.' },
   { tipo: 'EMAIL', descricao: 'Endereço de e-mail.' },
   { tipo: 'GRADE', descricao: 'Linhas e colunas que você define; o aluno marca uma coluna em cada linha (ex.: frequência de cada item).' },
+  { tipo: 'CUIDADOS_DE_SAUDE', descricao: 'O aluno informa alergias, lesões, dores, condições, cirurgias e medicamentos. Cada item vira um cuidado para a equipe confirmar. Só uma por questionário.', soAnamnese: true },
   { tipo: 'ENDERECO', descricao: 'CEP, rua, número, complemento, bairro, cidade e UF, todos opcionais. Pode alimentar o endereço do cadastro.', soAnamnese: true },
   { tipo: 'ACEITE', descricao: 'Um texto (regras da consultoria) e a frase que o aluno marca para aceitar.' },
   { tipo: 'INFORMATIVO', descricao: 'Só texto e/ou imagem para o aluno ler, sem resposta (orientação, referência).' },
@@ -87,6 +89,7 @@ export const EXEMPLO_DO_TIPO: Record<TipoPergunta, string> = {
   ENDERECO: 'CEP, rua, cidade e UF',
   FOTOS: 'Frente, lado e costas',
   ITENS_DO_PLANO: 'Quais alimentos quer trocar?',
+  CUIDADOS_DE_SAUDE: 'Alergia, lesão, condição...',
   INFORMATIVO: 'Orientação sem resposta',
   ACEITE: 'Li e concordo com as regras',
 };
@@ -100,6 +103,7 @@ const GRUPOS_DE_TIPOS: readonly { rotulo: string; tipos: readonly TipoPergunta[]
   { rotulo: 'Escolher', tipos: ['SIM_NAO', 'ESCOLHA_UNICA', 'MULTIPLA_ESCOLHA', 'GRADE'] },
   { rotulo: 'Números e notas', tipos: ['NOTA', 'NOTAS_POR_DIA', 'NUMERO', 'PESO'] },
   { rotulo: 'Datas e contato', tipos: ['DATA', 'DATA_AUTOMATICA', 'TELEFONE', 'EMAIL', 'ENDERECO'] },
+  { rotulo: 'Saúde', tipos: ['CUIDADOS_DE_SAUDE'] },
   { rotulo: 'Fotos', tipos: ['FOTOS'] },
   { rotulo: 'Do plano do aluno', tipos: ['ITENS_DO_PLANO'] },
   { rotulo: 'Texto e aceite', tipos: ['INFORMATIVO', 'ACEITE'] },
@@ -149,8 +153,8 @@ export const ITENS_DA_PREVIA: ItensDisponiveis = {
 
 const COM_DESTAQUE: readonly TipoPergunta[] = ['NOTA', 'NUMERO', 'SIM_NAO', 'ESCOLHA_UNICA'];
 const COM_AJUDA_AUTOMATICA: readonly TipoPergunta[] = ['TEXTO', 'NUMERO'];
-const SEM_OBRIGATORIA: readonly TipoPergunta[] = ['DATA_AUTOMATICA', 'INFORMATIVO'];
-const UNICOS: readonly TipoPergunta[] = ['PESO', 'DATA_AUTOMATICA'];
+const SEM_OBRIGATORIA: readonly TipoPergunta[] = ['DATA_AUTOMATICA', 'INFORMATIVO', 'CUIDADOS_DE_SAUDE'];
+const UNICOS: readonly TipoPergunta[] = ['PESO', 'DATA_AUTOMATICA', 'CUIDADOS_DE_SAUDE'];
 
 export const aceitaDestaque = (tipo: TipoPergunta) => COM_DESTAQUE.includes(tipo);
 export const aceitaAjudaAutomatica = (tipo: TipoPergunta, finalidade: FinalidadeQuestionario = 'ATUALIZACAO') =>
@@ -466,7 +470,7 @@ export interface ModeloPronto { codigo: ModeloDeFabrica; finalidade: FinalidadeQ
 export const MODELOS_PRONTOS: readonly ModeloPronto[] = [
   { codigo: 'PADRAO', finalidade: 'ATUALIZACAO', nome: 'Atualização padrão', descricao: 'O questionário de atualização que já vem pronto no sistema.' },
   { codigo: 'ANAMNESE_COMPLETA', finalidade: 'ANAMNESE', nome: 'Anamnese completa', descricao: 'Dados e rotina, histórico de treino, saúde e lesões, hábitos alimentares e fotos iniciais. Já alimenta o cadastro do aluno.' },
-  { codigo: 'ANAMNESE_ESSENCIAL', finalidade: 'ANAMNESE', nome: 'Anamnese essencial', descricao: 'Curta, com cerca de 10 perguntas essenciais e os destinos básicos no cadastro.' },
+  { codigo: 'ANAMNESE_ESSENCIAL', finalidade: 'ANAMNESE', nome: 'Anamnese essencial', descricao: 'Curta, só com as perguntas essenciais e os destinos básicos no cadastro.' },
   { codigo: 'INSCRICAO_CAPTACAO', finalidade: 'INSCRICAO', nome: 'Captação completa', descricao: 'Perguntas de qualificação para a página "Quero ser aluno".' },
   { codigo: 'INSCRICAO_FICHA_RAPIDA', finalidade: 'INSCRICAO', nome: 'Ficha rápida', descricao: 'Só contato e o plano combinado, para preencher logo depois da conversa no WhatsApp.' },
 ];

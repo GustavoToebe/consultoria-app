@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { AlertasDoTreino } from '../api/tipos';
 import { NIVEIS } from '../dominio/cuidados';
-import { avisoDoExercicio, origemDoCuidado } from '../dominio/minhaSaude';
+import { avisoDoExercicio, avisoDoMovimento, type AvisoDoExercicio, origemDoCuidado } from '../dominio/minhaSaude';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { Alerta } from './Estados';
@@ -28,16 +28,31 @@ export function useAlertasDaEscolha() {
   return (exercicioId: string) => (dados?.semRegioes.includes(exercicioId) ? null : avisoDoExercicio(dados, exercicioId));
 }
 
-export function AlertaDeCuidado({ exercicioId }: { exercicioId: string | null | undefined }) {
-  const { cores } = useTema();
+/** Na lista de itens da mobilidade: o aviso de cada movimento pelo nome. */
+export function useAvisoDeMovimento() {
+  const { dados } = useContext(Contexto);
+  return (nome: string) => avisoDoMovimento(dados, nome);
+}
+
+/** `nome`: dito antes do texto quando o aviso não está na linha do próprio item (as alternativas). */
+export function AlertaDeCuidado({ exercicioId, nome }: { exercicioId: string | null | undefined; nome?: string }) {
   const aviso = useAvisoDeCuidado(exercicioId);
-  if (!aviso) return null;
+  return aviso ? <Aviso aviso={aviso} nome={nome} /> : null;
+}
+
+export function AlertaDeMovimento({ nome }: { nome: string }) {
+  const aviso = useAvisoDeMovimento()(nome);
+  return aviso ? <Aviso aviso={aviso} /> : null;
+}
+
+function Aviso({ aviso, nome }: { aviso: AvisoDoExercicio; nome?: string }) {
+  const { cores } = useTema();
   const cor = aviso.forte ? cores.perigo : aviso.discreto ? cores.textoSuave : cores.atencao;
   const Icone = aviso.discreto ? CircleHelp : TriangleAlert;
   return (
     <View style={estilos.linha} testID="alerta-de-cuidado">
       <Icone size={14} color={cor} strokeWidth={2.25} style={estilos.icone} aria-hidden />
-      <Texto variante="pequeno" cor={cor} style={estilos.texto}>{aviso.texto}</Texto>
+      <Texto variante="pequeno" cor={cor} style={estilos.texto}>{nome ? `${nome}: ${aviso.texto}` : aviso.texto}</Texto>
     </View>
   );
 }
@@ -47,7 +62,7 @@ export function CuidadosNoAlto() {
   const { dados, falhou } = useContext(Contexto);
   if (falhou) return <Alerta tom="atencao" texto="Não foi possível conferir os cuidados deste aluno." />;
   if (!dados) return null;
-  if (dados.restrito) return dados.exercicios.length ? <Alerta tom="atencao" texto="Há restrições para este aluno. Fale com o responsável." /> : null;
+  if (dados.restrito) return dados.exercicios.length || dados.movimentos?.length ? <Alerta tom="atencao" texto="Há restrições para este aluno. Fale com o responsável." /> : null;
   if (!dados.cuidados.length && !dados.semAlerta.length) return null;
   return (
     <View style={estilos.alto} testID="cuidados-do-aluno">
@@ -57,11 +72,12 @@ export function CuidadosNoAlto() {
           <Texto>{[c.titulo, NIVEIS.find((n) => n.valor === c.nivel)?.rotulo].filter(Boolean).join(' · ')}</Texto>
           {c.orientacao ? <Texto variante="pequeno">Orientação para este aluno: {c.orientacao}</Texto> : null}
           {c.orientacaoDaConsultoria ? <Texto variante="pequeno">Orientação da consultoria: {c.orientacaoDaConsultoria}</Texto> : null}
+          {c.preferidos?.length ? <Texto variante="pequeno">Preferir: {c.preferidos.map((p) => p.nome).join(', ')}</Texto> : null}
           <Texto variante="suave">{origemDoCuidado(c)}</Texto>
         </View>
       ))}
       {dados.semAlerta.length ? <Texto variante="pequeno">Sem aviso automático no treino: {dados.semAlerta.join(', ')}.</Texto> : null}
-      {dados.cuidados.length ? <Texto variante="suave">Regiões dos exercícios: classificação técnica.</Texto> : null}
+      {dados.cuidados.length ? <Texto variante="suave">Regiões de exercícios e movimentos: classificação técnica.</Texto> : null}
     </View>
   );
 }

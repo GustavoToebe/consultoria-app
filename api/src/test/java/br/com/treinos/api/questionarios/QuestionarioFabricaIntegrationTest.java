@@ -94,9 +94,10 @@ class QuestionarioFabricaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void anamneseEssencialTemCercaDeDezPerguntas() throws Exception {
+    void anamneseEssencialECurtaEPerguntaOsCuidados() throws Exception {
         JsonNode q = criar("ANAMNESE_ESSENCIAL", "ANAMNESE", 200);
-        assertThat(perguntas(q).size()).isBetween(8, 12);
+        assertThat(perguntas(q).size()).isBetween(6, 10);
+        assertThat(perguntas(q).stream().map(p -> p.path("tipo").asString())).containsOnlyOnce("CUIDADOS_DE_SAUDE");
     }
 
     @Test
@@ -143,8 +144,7 @@ class QuestionarioFabricaIntegrationTest extends AbstractIntegrationTest {
         respostas.put("peso", 70.5);
         respostas.put("objetivo", "Objetivo fictício da fábrica");
         respostas.put("dias_semana", "o2");
-        respostas.put("lesao", false);
-        respostas.put("restricao", false);
+        respostas.put("cuidados", java.util.List.of(Map.of("tipo", "LESAO", "regiao", "JOELHO", "lado", "DIREITO")));
         api.post("/publico/anamneses/enviar", null, Map.of("codigo", codigo,
                 "questionarioVersaoId", consulta.path("questionarioVersaoId").asString(), "respostas", respostas), 204);
 
@@ -153,5 +153,10 @@ class QuestionarioFabricaIntegrationTest extends AbstractIntegrationTest {
         assertThat(ficha.path("dataNascimento").asString()).isEqualTo("1990-05-20");
         assertThat(ficha.path("objetivo").asString()).isEqualTo("Objetivo fictício da fábrica");
         assertThat(api.get("/alunos/" + aluno + "/pesos", treinador, 200)).hasSize(1);
+        // Pelo link e sem login: o cuidado nasce "Falta confirmar" e diz que veio do aluno, não de quem enviou o link.
+        JsonNode cuidado = api.get("/alunos/" + aluno + "/cuidados", treinador, 200).get(0);
+        assertThat(cuidado.path("situacao").asString()).isEqualTo("INFORMADO");
+        assertThat(cuidado.path("origem").asString()).isEqualTo("ALUNO");
+        assertThat(cuidado.path("informadoPor").asString()).isEqualTo("Aluno Fictício Fábrica");
     }
 }

@@ -79,6 +79,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-cuidados-anamnese-e-mobilidade",
+    "data": "2027-01-02",
+    "titulo": "Cuidados de saúde na anamnese e aviso na mobilidade",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento/orientacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A anamnese pergunta os cuidados de saúde, a mobilidade avisa por região e o aluno não troca sozinho para um exercício marcado para não usar.",
+    "corpo": "- A anamnese ganhou a pergunta **Cuidados de saúde**. O que o aluno adiciona chega para você confirmar.\n- O editor de mobilidade oferece os movimentos da biblioteca e avisa a região a conferir.\n- Publicar com um item marcado para não usar pede confirmação, e fica registrado quem manteve.\n- Na troca do dia, o aluno vê **Fale com seu treinador** no exercício marcado para não usar.\n- Nas **Orientações de cuidado**, dá para ligar exercícios a evitar e a preferir.\n\nO app mostra o que foi informado e por quem. Quem decide é você.",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-cuidados-do-aluno",
     "data": "2027-01-02",
     "titulo": "O aluno informa dor e alergia, e o treino avisa por região",

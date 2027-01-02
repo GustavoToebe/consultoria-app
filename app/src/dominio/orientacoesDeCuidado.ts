@@ -11,9 +11,12 @@ export interface FormDaOrientacao {
   evitar: string;
   preferir: string;
   evitarMarcas: MarcaDeExercicio[];
+  evitarExercicios: string[];
+  preferirExercicios: string[];
 }
 
 export const LIMITE_DA_LISTA_DA_ORIENTACAO = 500;
+export const MAXIMO_DE_EXERCICIOS_LIGADOS = 20;
 
 export const MARCAS: readonly { valor: MarcaDeExercicio; rotulo: string }[] = [
   { valor: 'IMPACTO', rotulo: 'Impacto' },
@@ -34,12 +37,14 @@ export function alvosDaOrientacao(tipo: AlvoDaOrientacao): { codigo: string; rot
 
 export const formDaOrientacao = (o: OrientacaoDeCuidado | undefined): FormDaOrientacao => ({
   texto: o?.texto ?? '', nivelPadrao: o?.nivelPadrao ?? null, evitar: o?.evitar ?? '', preferir: o?.preferir ?? '', evitarMarcas: o?.evitarMarcas ?? [],
+  evitarExercicios: o?.evitarExercicios ?? [], preferirExercicios: o?.preferirExercicios ?? [],
 });
 
-/** Tudo vazio apaga a orientação no servidor. Alérgeno não cruza com exercício: sem marcas. */
+/** Tudo vazio apaga a orientação no servidor. Alérgeno não cruza com exercício: sem marcas nem exercícios ligados. */
 export const corpoDaOrientacao = (alvoTipo: AlvoDaOrientacao, alvoCodigo: string, f: FormDaOrientacao, versao: number | null) => ({
   alvoTipo, alvoCodigo, texto: f.texto.trim() || null, nivelPadrao: f.nivelPadrao, evitar: f.evitar.trim() || null,
   preferir: f.preferir.trim() || null, evitarMarcas: alvoTipo === 'ALERGENO' ? [] : f.evitarMarcas, versao,
+  evitarExercicios: alvoTipo === 'ALERGENO' ? [] : f.evitarExercicios, preferirExercicios: alvoTipo === 'ALERGENO' ? [] : f.preferirExercicios,
 });
 
 /** "Não usar · Orientação escrita · Evitar: Impacto"; nulo sem nada escrito. */
@@ -50,5 +55,7 @@ export function resumoDaOrientacao(o: OrientacaoDeCuidado | undefined): string |
     o.nivelPadrao ? NIVEIS.find((n) => n.valor === o.nivelPadrao)!.rotulo : null,
     o.texto || o.evitar || o.preferir ? 'Orientação escrita' : null,
     marcas.length ? `Marcas: ${marcas.join(', ')}` : null,
+    o.evitarExercicios?.length ? `Exercícios a evitar: ${o.evitarExercicios.length}` : null,
+    o.preferirExercicios?.length ? `Exercícios a preferir: ${o.preferirExercicios.length}` : null,
   ].filter(Boolean).join(' · ') || null;
 }

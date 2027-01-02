@@ -72,20 +72,11 @@ public final class ModelosDeQuestionarioFabrica {
                                 "Academia", "Em casa", "Ao ar livre", "Outro lugar"),
                         textoLongo("treino_obs", "Quer contar mais sobre o seu histórico de treino?", false, null))),
                 secao("saude-lesoes", "Saúde e lesões", List.of(
-                        simNao("lesao", "Você tem ou já teve alguma lesão?", true, null, null),
-                        textoLongo("lesao_quais", "Qual foi a lesão e há quanto tempo?", true, null, quando("lesao")),
-                        simNao("dor", "Você sente dor ao se exercitar?", true, null, null),
-                        texto("dor_onde", "Em que lugar do corpo?", true, null, quando("dor")),
-                        simNao("medicamento", "Você usa algum medicamento de uso contínuo?", true, null, null),
-                        texto("medicamento_quais", "Qual medicamento?", true, null, quando("medicamento")),
-                        simNao("cirurgia", "Você já fez alguma cirurgia?", true, null, null),
-                        texto("cirurgia_quais", "Qual cirurgia e quando?", true, null, quando("cirurgia")),
+                        cuidados(),
                         simNao("liberacao", "Você tem liberação médica para praticar atividade física?", false, null, null))),
                 secao("habitos-alimentares", "Hábitos alimentares", List.of(
                         escolha("refeicoes", "Quantas refeições você faz por dia?", false, null,
                                 "1 a 2 refeições", "3 refeições", "4 a 5 refeições", "6 refeições ou mais"),
-                        simNao("restricao", "Você tem alguma restrição ou alergia alimentar?", true, null, null),
-                        texto("restricao_quais", "Qual restrição ou alergia?", true, null, quando("restricao")),
                         escolha("agua", "Quanta água você bebe por dia?", false, null,
                                 "Menos de 1 litro", "De 1 a 2 litros", "De 2 a 3 litros", "Mais de 3 litros"),
                         simNao("suplemento", "Você usa algum suplemento?", false, null, null),
@@ -103,10 +94,7 @@ public final class ModelosDeQuestionarioFabrica {
                         escolha("dias_semana", "Quantos dias por semana você pode treinar?", false, null,
                                 "1 a 2 dias", "3 dias", "4 dias", "5 dias ou mais")))),
                 secao("saude-e-restricoes", "Saúde e restrições", List.of(
-                        simNao("lesao", "Você tem ou já teve alguma lesão?", true, null, null),
-                        textoLongo("lesao_quais", "Qual foi a lesão e há quanto tempo?", true, null, quando("lesao")),
-                        simNao("restricao", "Você tem alguma restrição ou alergia alimentar?", true, null, null),
-                        texto("restricao_quais", "Qual restrição ou alergia?", true, null, quando("restricao")),
+                        cuidados(),
                         textoLongo("observacao", "Algo mais que a equipe deva saber?", false, null))));
     }
 
@@ -199,6 +187,13 @@ public final class ModelosDeQuestionarioFabrica {
 
     private static Pergunta multipla(String id, String rotulo, boolean obrigatoria, String ajuda, String... opcoes) {
         return montar(id, TipoPergunta.MULTIPLA_ESCOLHA, rotulo, obrigatoria, ajuda, opcoesDe(opcoes), null, null, null, null, null, null);
+    }
+
+    /** Lesão, dor, medicamento, cirurgia e restrição alimentar numa pergunta só: cada item vira um cuidado. */
+    private static Pergunta cuidados() {
+        return montar("cuidados", TipoPergunta.CUIDADOS_DE_SAUDE, "Cuidados de saúde", false,
+                "Alergia, intolerância, lesão, dor, condição, cirurgia, medicamento ou outra restrição. Sem nada a informar, deixe em branco.",
+                null, null, null, null, null, null, null);
     }
 
     private static Pergunta informativo(String id, String rotulo, String texto) {

@@ -1,7 +1,7 @@
-import type { AlertasDoTreino, Cuidado, CuidadoDoAluno, CuidadoInformado, OrigemDoCuidado, RelatoDeDor, SituacaoDoCuidado } from '../api/tipos';
+import type { AlertasDoTreino, Cuidado, CuidadoDoAluno, CuidadoInformado, MotivoNoAviso, OrigemDoCuidado, RelatoDeDor, SituacaoDoCuidado } from '../api/tipos';
 import type { TipoSelo } from '../ui/Selo';
 import { dataEmBrasilia } from './agendaPresencial';
-import { camposDoTipo, REGIOES, temLado } from './cuidados';
+import { camposDoTipo, REGIOES, rotuloDoTipo, temLado, textoDaRegiao, tituloDoCuidado } from './cuidados';
 import { dataParaTela } from './formatos';
 
 /**
@@ -31,6 +31,14 @@ export function situacaoParaOAluno(s: SituacaoDoCuidado): { texto: string; tipo:
 export const podeEditarMeuCuidado = (c: Pick<CuidadoDoAluno, 'situacao'>): boolean => c.situacao === 'INFORMADO';
 export const podePedirCorrecao = (c: Pick<CuidadoDoAluno, 'situacao' | 'correcaoPedida'>): boolean =>
   !c.correcaoPedida && (c.situacao === 'CONFIRMADO' || c.situacao === 'RESOLVIDO');
+
+/** "Joelho dolorido · Lesão ou dor · Joelho direito": o cuidado respondido na anamnese, numa linha. */
+export function textoDoInformado(c: CuidadoInformado): string {
+  const titulo = tituloDoCuidado({ tipo: c.tipo, codigo: c.codigo ?? null, nomeDoAlimento: c.nomeDoAlimento ?? null, oQue: c.oQue ?? null, grupoDoAlimento: null });
+  const regiao = textoDaRegiao({ regiao: c.regiao ?? null, regiaoTexto: c.regiaoTexto ?? null, lado: c.lado ?? null });
+  const partes = [rotuloDoTipo(c.tipo), regiao, c.nomeDoAlimento || c.codigo ? c.oQue : null];
+  return [titulo, ...partes.filter((t) => t && t !== titulo)].join(' · ');
+}
 
 /** O corpo do envio (só os campos do tipo) ou o que falta preencher. */
 export function analisarMeuCuidado(f: CuidadoInformado): { corpo: CuidadoInformado | null; motivo: string | null } {
@@ -74,7 +82,18 @@ export function avisoDoExercicio(alertas: AlertasDoTreino | null | undefined, ex
     return alertas && exercicioId && alertas.semRegioes.includes(exercicioId)
       ? { forte: false, discreto: true, texto: 'Regiões não informadas' } : null;
   }
-  if (alertas.restrito) return { forte: false, discreto: false, texto: 'Há uma restrição para este item. Fale com o responsável.' };
+  return avisoDoAchado(alertas.restrito, achado);
+}
+
+/** O mesmo para o movimento da mobilidade, pelo nome (os da biblioteca; escrito à mão não avisa). */
+export function avisoDoMovimento(alertas: AlertasDoTreino | null | undefined, nome: string): AvisoDoExercicio | null {
+  const chave = nome.trim().toLowerCase();
+  const achado = alertas?.movimentos?.find((m) => m.nome === chave);
+  return alertas && achado ? avisoDoAchado(alertas.restrito, achado) : null;
+}
+
+function avisoDoAchado(restrito: boolean, achado: { naoUsar: boolean; motivos: MotivoNoAviso[] }): AvisoDoExercicio {
+  if (restrito) return { forte: false, discreto: false, texto: 'Há uma restrição para este item. Fale com o responsável.' };
   const discreto = achado.motivos.every((m) => m.como === 'APOIO');
   const partes = [...new Set(achado.motivos.map((m) => (m.como === 'APOIO' ? `${m.detalhe} (apoio)` : m.detalhe)))].join(', ');
   return { forte: achado.naoUsar, discreto, texto: `${partes}: ${achado.naoUsar ? 'não usar' : discreto ? 'confira' : 'com cuidado'}` };

@@ -1,5 +1,6 @@
 package br.com.treinos.api.atualizacoes;
 
+import br.com.treinos.api.cuidados.CuidadosDaAnamnese;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.alunos.RegrasDoEndereco;
@@ -106,7 +107,8 @@ public class ValidadorAtualizacao {
                     v = endereco.endereco() == null ? json.missingNode() : enderecoEmJson(endereco.endereco());
                 }
                 if (vazio(v)) {
-                    if (p.path("obrigatoria").asBoolean(false)) {
+                    // Cuidados de saúde nunca é obrigatória: quem não tem nada a informar deixa em branco.
+                    if (p.path("obrigatoria").asBoolean(false) && !CuidadosDaAnamnese.TIPO.equals(tipo)) {
                         erros.add(new ApiError.FieldError(id, "Preencha este campo."));
                     }
                     continue;
@@ -114,6 +116,16 @@ public class ValidadorAtualizacao {
                 if ("GRADE".equals(tipo) && p.path("obrigatoria").asBoolean(false) && gradeValida(p, v)
                         && v.size() < p.path("linhas").size()) {
                     erros.add(new ApiError.FieldError(id, "Responda todas as linhas."));
+                    continue;
+                }
+                if (CuidadosDaAnamnese.TIPO.equals(tipo)) {
+                    var lista = CuidadosDaAnamnese.limpar(json, v);
+                    if (lista == null) {
+                        erros.add(new ApiError.FieldError(id, "Confira o formato e os limites deste campo."));
+                        continue;
+                    }
+                    limpas.set(id, lista);
+                    visiveis.put(id, lista);
                     continue;
                 }
                 if ("ITENS_DO_PLANO".equals(tipo)) {

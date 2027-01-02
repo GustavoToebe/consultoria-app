@@ -69,7 +69,9 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     /** Contato e documento não vão ao provedor; o resto da lista não é resposta. */
     private static final Set<String> TIPOS_FORA = Set.of("TELEFONE", "EMAIL", "ENDERECO", "INFORMATIVO", "ACEITE",
-            "DATA_AUTOMATICA", "ITENS_DO_PLANO");
+            "DATA_AUTOMATICA", "ITENS_DO_PLANO",
+            // Os cuidados o assistente lê pela ferramenta própria, depois que a equipe os registra.
+            "CUIDADOS_DE_SAUDE");
     private static final Set<String> DESTINOS_FORA = Set.of("NOME", "TELEFONE", "EMAIL", "CPF", "ENDERECO");
 
     private final AlunosDoEscopo escopo;

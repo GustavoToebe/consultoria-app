@@ -1,5 +1,5 @@
 import type { AlertasDoTreino } from '../api/tipos';
-import { analisarMeuCuidado, avisoDoExercicio, origemDoCuidado, podePedirCorrecao, situacaoParaOAluno } from './minhaSaude';
+import { analisarMeuCuidado, avisoDoExercicio, avisoDoMovimento, textoDoInformado, origemDoCuidado, podePedirCorrecao, situacaoParaOAluno } from './minhaSaude';
 
 const alertas: AlertasDoTreino = {
   restrito: false, cuidados: [], semAlerta: [], semRegioes: ['sem'],
@@ -38,5 +38,19 @@ describe('minha saúde', () => {
     expect(avisoDoExercicio(alertas, 'sem')?.texto).toBe('Regiões não informadas');
     expect(avisoDoExercicio(alertas, 'x')).toBeNull();
     expect(avisoDoExercicio({ ...alertas, restrito: true }, 'a')?.texto).toContain('Há uma restrição');
+  });
+});
+
+describe('mobilidade e anamnese', () => {
+  it('avisa o movimento pelo nome, sem ligar para caixa e espaço', () => {
+    const comMovimento: AlertasDoTreino = { ...alertas, movimentos: [{ nome: 'gato-vaca', naoUsar: true, motivos: [{ cuidadoId: 'c', como: 'PRINCIPAL', detalhe: 'Lombar' }] }] };
+    expect(avisoDoMovimento(comMovimento, ' Gato-Vaca ')?.texto).toBe('Lombar: não usar');
+    expect(avisoDoMovimento(comMovimento, 'Lunge')).toBeNull();
+    expect(avisoDoMovimento({ ...comMovimento, restrito: true }, 'Gato-vaca')?.texto).toContain('Fale com o responsável');
+  });
+
+  it('resume o cuidado respondido numa linha, sem repetir o título', () => {
+    expect(textoDoInformado({ tipo: 'LESAO', regiao: 'JOELHO', lado: 'DIREITO' })).toBe('Lesão ou dor · Joelho direito');
+    expect(textoDoInformado({ tipo: 'ALERGIA_ALIMENTAR', nomeDoAlimento: 'Kiwi', oQue: 'coceira' })).toContain('coceira');
   });
 });

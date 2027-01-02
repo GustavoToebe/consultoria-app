@@ -1,12 +1,14 @@
+import { Plus, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { orientacoesDeCuidado, salvarOrientacao } from '../../api/rotas';
+import { listarExercicios, orientacoesDeCuidado, salvarOrientacao } from '../../api/rotas';
 import type { AlvoDaOrientacao, OrientacaoDeCuidado } from '../../api/tipos';
 import { LIMITE_DA_ORIENTACAO, NIVEIS } from '../../dominio/cuidados';
 import {
-  alvosDaOrientacao, corpoDaOrientacao, formDaOrientacao, LIMITE_DA_LISTA_DA_ORIENTACAO, MARCAS, resumoDaOrientacao, type FormDaOrientacao,
+  alvosDaOrientacao, corpoDaOrientacao, formDaOrientacao, LIMITE_DA_LISTA_DA_ORIENTACAO, MARCAS, MAXIMO_DE_EXERCICIOS_LIGADOS, resumoDaOrientacao,
+  type FormDaOrientacao,
 } from '../../dominio/orientacoesDeCuidado';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
@@ -15,6 +17,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
@@ -23,9 +26,12 @@ import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { Grade } from '../../ui/Grade';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { CHAVE_DOS_EXERCICIOS } from '../plano/cacheDosPlanos';
+import { FolhaBiblioteca } from '../treino/FolhaBiblioteca';
 
 const ABAS: { valor: AlvoDaOrientacao; rotulo: string }[] = [
   { valor: 'ALERGENO', rotulo: 'Alergias e intolerâncias' },
@@ -113,6 +119,12 @@ export function TelaOrientacoes() {
                 aoMudar={(nivelPadrao) => mudar({ nivelPadrao })} />
               <Campo rotulo="Evitar" valor={aberta.form.evitar} aoMudar={(evitar) => mudar({ evitar })} maxLength={LIMITE_DA_LISTA_DA_ORIENTACAO} linhas={2} />
               <Campo rotulo="Preferir" valor={aberta.form.preferir} aoMudar={(preferir) => mudar({ preferir })} maxLength={LIMITE_DA_LISTA_DA_ORIENTACAO} linhas={2} />
+              {aba !== 'ALERGENO' && pode('BIBLIOTECA_LER') ? (
+                <>
+                  <ExerciciosLigados titulo="Exercícios a evitar" ids={aberta.form.evitarExercicios} aoMudar={(evitarExercicios) => mudar({ evitarExercicios })} />
+                  <ExerciciosLigados titulo="Exercícios a preferir" ids={aberta.form.preferirExercicios} aoMudar={(preferirExercicios) => mudar({ preferirExercicios })} />
+                </>
+              ) : null}
               {aba !== 'ALERGENO' ? (
                 <View>
                   <Texto variante="rotulo">Avisar nos exercícios com estas marcas</Texto>
@@ -143,7 +155,40 @@ export function TelaOrientacoes() {
   );
 }
 
+/** Exercícios da biblioteca ligados à orientação: "evitar" avisa no treino como a região; "preferir" aparece no alto dele. */
+function ExerciciosLigados({ titulo, ids, aoMudar }: { titulo: string; ids: string[]; aoMudar: (ids: string[]) => void }) {
+  const [escolhendo, setEscolhendo] = useState(false);
+  const { dados } = useCarregarDaSessao(ids.length ? CHAVE_DOS_EXERCICIOS : null, () => listarExercicios());
+  const cheio = ids.length >= MAXIMO_DE_EXERCICIOS_LIGADOS;
+  return (
+    <View style={estilos.ligados}>
+      <Texto variante="rotulo">{titulo}</Texto>
+      {ids.map((id) => {
+        const nome = dados?.find((e) => e.id === id)?.nome ?? 'Exercício';
+        return (
+          <View key={id} style={estilos.linha}>
+            <Texto style={estilos.texto}>{nome}</Texto>
+            <IconeBotao compacto Icone={X} rotulo={`Remover de ${titulo.toLowerCase()}: ${nome}`} aoTocar={() => aoMudar(ids.filter((x) => x !== id))} />
+          </View>
+        );
+      })}
+      <View style={estilos.linha}>
+        <Botao rotulo="Escolher" rotuloAcessivel={`Escolher ${titulo.toLowerCase()}`} tipo="secundario" tamanho="pequeno" Icone={Plus}
+          aoTocar={() => setEscolhendo(true)} desabilitado={cheio} motivo={cheio ? `Até ${MAXIMO_DE_EXERCICIOS_LIGADOS}` : undefined} />
+      </View>
+      {escolhendo ? (
+        <FolhaBiblioteca visivel multiplo soDaBiblioteca aoFechar={() => setEscolhendo(false)} aoEscolher={(escolhidos) => {
+          setEscolhendo(false);
+          const novos = escolhidos.flatMap((e) => ('id' in e && e.id ? [e.id] : []));
+          aoMudar([...new Set([...ids, ...novos])].slice(0, MAXIMO_DE_EXERCICIOS_LIGADOS));
+        }} />
+      ) : null}
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
+  ligados: { gap: espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   texto: { flex: 1, minWidth: 0 },
   campos: { gap: espaco(2) },

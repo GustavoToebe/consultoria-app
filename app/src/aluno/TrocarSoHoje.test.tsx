@@ -33,7 +33,8 @@ jest.mock('../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
 let mockSessao = { alunoTrocaLivre: true, recarregarPerfil: jest.fn(() => Promise.resolve()) };
 jest.mock('../sessao/SessaoProvider', () => ({ useSessao: () => mockSessao }));
 let mockOnline = true;
-jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => ({ online: mockOnline }) }));
+let mockBloqueados: string[] | undefined;
+jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => ({ online: mockOnline, pacote: { pacote: { exerciciosBloqueados: mockBloqueados } } }) }));
 const mockGuardar = jest.fn();
 jest.mock('./nomesDaTrocaLivre', () => ({ useNomesDaTrocaLivre: () => ({ nomes: {}, guardar: mockGuardar }) }));
 const mockBuscar = jest.fn();
@@ -52,6 +53,7 @@ let arvores: import('react-test-renderer').ReactTestRenderer[] = [];
 beforeEach(() => {
   mockSessao = { alunoTrocaLivre: true, recarregarPerfil: jest.fn(() => Promise.resolve()) };
   mockOnline = true;
+  mockBloqueados = undefined;
   mockBuscar.mockReset();
   mockGuardar.mockReset();
   mockAvisar.mockReset();
@@ -77,6 +79,15 @@ async function montar(principal: ExercicioPlano, extra: { doDia?: ExercicioPlano
   const esperarBusca = () => Renderer.act(async () => { jest.advanceTimersByTime(350); await Promise.resolve(); });
   return { arvore, aoEscolher, comRotulo, tocar, texto, esperarBusca };
 }
+
+describe('cuidado de saúde', () => {
+  it('a alternativa bloqueada fica à vista, desabilitada, sem dizer o motivo', async () => {
+    mockBloqueados = ['leg'];
+    const t = await montar(COM_ALTERNATIVA);
+    await t.tocar('Trocar exercício');
+    expect(t.comRotulo('Leg press. Fale com seu treinador')[0]!.props.accessibilityState.disabled).toBe(true);
+  });
+});
 
 describe('quando a ação aparece', () => {
   it('sem alternativas e com a opção desligada: nada (como antes)', async () => {

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { buscarExerciciosParaTroca } from '../api/rotas';
 import type { ExercicioParaTroca } from '../api/tipos';
-import { motivoDaBusca, TEXTO_BUSCA_SEM_CONEXAO, TEXTO_BUSCA_VAZIA, TEXTO_TROCA_LIVRE_DESLIGADA } from '../dominio/trocaLivre';
+import { motivoDaBusca, motivoSemTroca, TEXTO_BUSCA_SEM_CONEXAO, TEXTO_BUSCA_VAZIA, TEXTO_TROCA_LIVRE_DESLIGADA } from '../dominio/trocaLivre';
 import { useAluno } from '../offline/AlunoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../tema/tokens';
@@ -30,7 +30,7 @@ export function FolhaDeBuscaDeExercicio({ titulo, paraExercicioId, aoEscolher, a
   aoFechar: () => void;
   aoDesligada: () => void;
 }) {
-  const { online } = useAluno();
+  const { online, pacote } = useAluno();
   const [texto, setTexto] = useState('');
   const termo = useAtrasado(texto.trim(), 300);
   const busca = useCarregar(online ? termo : null, (q) =>
@@ -46,7 +46,7 @@ export function FolhaDeBuscaDeExercicio({ titulo, paraExercicioId, aoEscolher, a
   else if (busca.erro) corpo = <MensagemErro texto={textoDoErro(busca.erro)} erro={busca.erro} tentarDeNovo={busca.recarregar} />;
   else if (!busca.dados) corpo = <Carregando texto="Buscando exercícios" />;
   else if (!busca.dados.length) corpo = <Vazio texto={TEXTO_BUSCA_VAZIA} />;
-  else corpo = <Resultados lista={busca.dados} ocupada={busca.carregando} aoEscolher={aoEscolher} />;
+  else corpo = <Resultados lista={busca.dados} bloqueados={pacote?.pacote.exerciciosBloqueados} ocupada={busca.carregando} aoEscolher={aoEscolher} />;
 
   return (
     <Folha visivel titulo={titulo} aoFechar={aoFechar}>
@@ -59,21 +59,28 @@ export function FolhaDeBuscaDeExercicio({ titulo, paraExercicioId, aoEscolher, a
   );
 }
 
-/** Os resultados como lista de botões: nome e, embaixo, o grupo muscular (quando a biblioteca tem). */
-function Resultados({ lista, ocupada, aoEscolher }: { lista: ExercicioParaTroca[]; ocupada: boolean; aoEscolher: (e: ExercicioParaTroca) => void }) {
+/** Os resultados como lista de botões: nome e, embaixo, o grupo muscular (quando a biblioteca tem). O que o aluno não escolhe sozinho fica à vista, sem botão ativo. */
+function Resultados({ lista, bloqueados, ocupada, aoEscolher }: {
+  lista: ExercicioParaTroca[]; bloqueados?: string[]; ocupada: boolean; aoEscolher: (e: ExercicioParaTroca) => void;
+}) {
   const { cores } = useTema();
   return (
     <View role="list" aria-label="Exercícios encontrados" aria-busy={ocupada} style={estilos.lista}>
-      {lista.map((e) => (
-        <View role="listitem" key={e.id}>
-          <Pressable accessibilityRole="button" accessibilityLabel={e.grupoMuscular ? `${e.nome}, ${e.grupoMuscular}` : e.nome}
-            onPress={() => aoEscolher(e)}
-            style={(estado) => [estilos.item, { borderColor: cores.divisor, backgroundColor: sobre(estado) ? cores.superficie2 : cores.superficie }]}>
-            <Texto variante="bloco">{e.nome}</Texto>
-            {e.grupoMuscular ? <Texto variante="suave">{e.grupoMuscular}</Texto> : null}
-          </Pressable>
-        </View>
-      ))}
+      {lista.map((e) => {
+        const motivo = motivoSemTroca(bloqueados, e.id);
+        const detalhe = motivo ?? e.grupoMuscular;
+        return (
+          <View role="listitem" key={e.id}>
+            <Pressable accessibilityRole="button" accessibilityLabel={detalhe ? `${e.nome}, ${detalhe}` : e.nome}
+              accessibilityState={{ disabled: !!motivo }} disabled={!!motivo}
+              onPress={() => aoEscolher(e)}
+              style={(estado) => [estilos.item, { borderColor: cores.divisor, backgroundColor: motivo || sobre(estado) ? cores.superficie2 : cores.superficie }]}>
+              <Texto variante="bloco" cor={motivo ? 'suave' : undefined}>{e.nome}</Texto>
+              {detalhe ? <Texto variante="suave">{detalhe}</Texto> : null}
+            </Pressable>
+          </View>
+        );
+      })}
     </View>
   );
 }

@@ -7957,5 +7957,230 @@
     }
    ]
   }
+ },
+ {
+  "nome": "cuidados_lista_ok",
+  "modelo": {
+   "secoes": [
+    {
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "c",
+       "obrigatoria": true
+      }
+     ]
+    }
+   ]
+  },
+  "respostas": {
+   "c": [
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    }
+   ]
+  },
+  "camposComErro": []
+ },
+ {
+  "nome": "cuidados_obrigatoria_em_branco_sem_erro",
+  "modelo": {
+   "secoes": [
+    {
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "c",
+       "obrigatoria": true
+      }
+     ]
+    }
+   ]
+  },
+  "respostas": {},
+  "camposComErro": []
+ },
+ {
+  "nome": "cuidados_tipo_inexistente",
+  "modelo": {
+   "secoes": [
+    {
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "c",
+       "obrigatoria": true
+      }
+     ]
+    }
+   ]
+  },
+  "respostas": {
+   "c": [
+    {
+     "tipo": "OUTRO_QUALQUER"
+    }
+   ]
+  },
+  "camposComErro": [
+   "c"
+  ]
+ },
+ {
+  "nome": "cuidados_que_nao_e_lista",
+  "modelo": {
+   "secoes": [
+    {
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "c",
+       "obrigatoria": true
+      }
+     ]
+    }
+   ]
+  },
+  "respostas": {
+   "c": "joelho"
+  },
+  "camposComErro": [
+   "c"
+  ]
+ },
+ {
+  "nome": "cuidados_demais",
+  "modelo": {
+   "secoes": [
+    {
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "c",
+       "obrigatoria": true
+      }
+     ]
+    }
+   ]
+  },
+  "respostas": {
+   "c": [
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    },
+    {
+     "tipo": "LESAO",
+     "regiao": "JOELHO",
+     "lado": "DIREITO"
+    }
+   ]
+  },
+  "camposComErro": [
+   "c"
+  ]
  }
 ]

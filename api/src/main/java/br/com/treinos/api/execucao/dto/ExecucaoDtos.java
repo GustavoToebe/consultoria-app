@@ -297,7 +297,10 @@ public final class ExecucaoDtos {
                               br.com.treinos.api.anteriores.SeriesAnterioresService.AnterioresDoPacote anteriores,
                               /** Por {@code exercicioId} do plano (e das alternativas): o tipo do cardio. Chave no topo: app antigo a ignora. */
                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-                              Map<UUID, br.com.treinos.api.biblioteca.Exercicio.TipoDeCardio> tiposDeCardio) {
+                              Map<UUID, br.com.treinos.api.biblioteca.Exercicio.TipoDeCardio> tiposDeCardio,
+                              /** Cuidados: o que o aluno não escolhe sozinho na troca (só ids). Chave no topo, como a de cima. */
+                              @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                              List<UUID> exerciciosBloqueados) {
     }
 
     /**

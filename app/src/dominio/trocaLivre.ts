@@ -16,6 +16,10 @@ export const NOME_DA_TROCA_DESCONHECIDA = 'Outro exercício';
 /** Nomes guardados no aparelho: os mais recentes primeiro, até este número. */
 export const MAXIMO_DE_NOMES_GUARDADOS = 200;
 
+/** Cuidado de saúde: o aluno não escolhe sozinho este exercício na troca, e a tela não diz o motivo. */
+export const motivoSemTroca = (bloqueados: readonly string[] | undefined, exercicioId: string): string | null =>
+  (bloqueados?.includes(exercicioId) ? 'Fale com seu treinador' : null);
+
 /** O exercício da busca como alternativa: sem vídeo (a troca livre não traz o da biblioteca). */
 export function alternativaDaBusca(e: Pick<ExercicioParaTroca, 'id' | 'nome'>): AlternativaDeExercicio {
   return { exercicioId: e.id, nome: e.nome, videoUrl: null };

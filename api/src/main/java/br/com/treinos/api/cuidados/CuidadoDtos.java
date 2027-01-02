@@ -153,14 +153,16 @@ public final class CuidadoDtos {
     public record OrientacaoRequest(
             @NotNull OrientacaoDeCuidado.Alvo alvoTipo, @NotNull @Size(max = 30) String alvoCodigo, @Size(max = 1000) String texto,
             Nivel nivelPadrao, @Size(max = 500) String evitar, @Size(max = 500) String preferir,
-            @Size(max = 3) List<String> evitarMarcas, Long versao) { }
+            @Size(max = 3) List<String> evitarMarcas, @Size(max = 20) List<@NotNull UUID> evitarExercicios,
+            @Size(max = 20) List<@NotNull UUID> preferirExercicios, Long versao) { }
 
     public record OrientacaoResponse(OrientacaoDeCuidado.Alvo alvoTipo, String alvoCodigo, String texto, Nivel nivelPadrao,
-                                     String evitar, String preferir, List<String> evitarMarcas, long versao) { }
+                                     String evitar, String preferir, List<String> evitarMarcas, List<UUID> evitarExercicios,
+                                     List<UUID> preferirExercicios, long versao) { }
 
     /** Um cuidado citado nos avisos do treino; {@code nivel} já é o que vale (o do aluno ou o padrão da consultoria). */
     public record CuidadoNoAviso(UUID id, String titulo, Nivel nivel, String informadoPor, Origem origem, Instant informadoEm,
-                                 String orientacao, String orientacaoDaConsultoria) {
+                                 String orientacao, String orientacaoDaConsultoria, List<ItemPreferido> preferidos) {
 
         @Override
         public String toString() {
@@ -168,7 +170,10 @@ public final class CuidadoDtos {
         }
     }
 
-    /** {@code como}: PRINCIPAL, APOIO ou MARCA; {@code detalhe} é a região ou a marca. */
+    /** Exercício que a orientação da consultoria prefere para este cuidado. */
+    public record ItemPreferido(UUID exercicioId, String nome) { }
+
+    /** {@code como}: PRINCIPAL, APOIO, MARCA ou ITEM; {@code detalhe} é a região, a marca ou a lista de evitar. */
     public record MotivoNoAviso(UUID cuidadoId, String como, String detalhe) {
 
         @Override
@@ -185,9 +190,18 @@ public final class CuidadoDtos {
         }
     }
 
-    /** {@code restrito}: quem não vê dados sensíveis recebe só os ids. {@code semRegioes}: exercícios sem classificação. */
+    /** Movimento da mobilidade, pelo nome em minúsculas e sem espaços nas pontas. */
+    public record MovimentoComAviso(String nome, boolean naoUsar, List<MotivoNoAviso> motivos) {
+
+        @Override
+        public String toString() {
+            return "MovimentoComAviso[***]";
+        }
+    }
+
+    /** {@code restrito}: quem não vê dados sensíveis recebe só os ids e nomes. {@code semRegioes}: exercícios sem classificação. */
     public record AlertasDoTreino(boolean restrito, List<CuidadoNoAviso> cuidados, List<String> semAlerta,
-                                  List<ExercicioComAviso> exercicios, List<UUID> semRegioes) {
+                                  List<ExercicioComAviso> exercicios, List<UUID> semRegioes, List<MovimentoComAviso> movimentos) {
 
         @Override
         public String toString() {
@@ -211,7 +225,7 @@ public final class CuidadoDtos {
                                    String regiaoTexto, Lado lado, String gravidadeInformada, Integer intensidade, LocalDate inicio,
                                    LocalDate fim, Situacao situacao, boolean emRecuperacao, Nivel nivel, String orientacao,
                                    Origem origem, Instant informadoEm, Instant confirmadoEm, List<EventoExportado> eventos,
-                                   List<MantidoExportado> mantidos) {
+                                   List<MantidoExportado> mantidos, List<ItemMantidoExportado> exerciciosMantidos) {
 
         @Override
         public String toString() {
@@ -221,6 +235,9 @@ public final class CuidadoDtos {
 
     /** O treinador publicou a dieta mantendo este alimento, com o alerta deste cuidado. */
     public record MantidoExportado(UUID planoId, UUID alimentoId, String nomeDoAlimento, Instant criadoEm) { }
+
+    /** O treinador publicou o treino ou a mobilidade mantendo este item, com o alerta deste cuidado. */
+    public record ItemMantidoExportado(UUID planoId, String item, Instant criadoEm) { }
 
     /**
      * Um alimento que o aluno não pode. {@code contem} vem da classificação e só vale se o nome mostrado ainda for {@code nome}

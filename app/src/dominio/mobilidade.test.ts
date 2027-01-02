@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import {
+  MOVIMENTOS_DA_BIBLIOTECA,
   adicionarItem, aplicarModeloDeMobilidade, AVISO_DO_LINK_INVALIDO, estadoDoVideo, excluirSecaoPedeConfirmacao, itemParaTela,
   mobilidadeParaApi, mobilidadeParaExibir, mobilidadeSemItens, mobilidadeValida, moverItem, moverSecao, normalizarMobilidade, novaSecaoMobilidade, OBSERVACAO_DO_ITEM_MAXIMO,
   removerItem, resumoDaSecao, secaoValida, temAbaMobilidade, TEXTO_DO_VIDEO_ADICIONADO,
@@ -144,4 +148,9 @@ describe('mobilidade do aluno', () => {
     expect(itemParaTela({ uid: 'a', nome: 'X', prescricao: null, videoUrl: null, observacao: '  ' }).observacao).toBeNull();
     expect(itemParaTela({ uid: 'a', nome: 'X', prescricao: null, videoUrl: null, observacao: null }).observacao).toBeNull();
   });
+});
+
+it('os movimentos oferecidos são os que a API classifica', () => {
+  const api = JSON.parse(readFileSync(resolve(__dirname, '../../../api/src/main/resources/regioes/classificacao.json'), 'utf8')) as { mobilidade: Record<string, unknown> };
+  expect([...MOVIMENTOS_DA_BIBLIOTECA].sort()).toEqual(Object.keys(api.mobilidade).sort());
 });

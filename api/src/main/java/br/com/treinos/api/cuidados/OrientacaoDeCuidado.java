@@ -50,6 +50,13 @@ public class OrientacaoDeCuidado {
     @Column(name = "evitar_marcas")
     private String evitarMarcas;
 
+    /** Ids de exercícios da biblioteca separados por vírgula (V682): os a evitar geram aviso; os preferidos só aparecem. */
+    @Column(name = "evitar_exercicios")
+    private String evitarExercicios;
+
+    @Column(name = "preferir_exercicios")
+    private String preferirExercicios;
+
     @Column(name = "alterado_por", nullable = false)
     private UUID alteradoPor;
 
@@ -75,6 +82,19 @@ public class OrientacaoDeCuidado {
         this.evitarMarcas = evitarMarcas;
         this.alteradoPor = usuarioId;
         this.alteradoEm = Instant.now();
+    }
+
+    void ligar(String evitar, String preferir) {
+        this.evitarExercicios = evitar;
+        this.preferirExercicios = preferir;
+    }
+
+    String getEvitarExercicios() {
+        return evitarExercicios;
+    }
+
+    String getPreferirExercicios() {
+        return preferirExercicios;
     }
 
     Alvo getAlvoTipo() {

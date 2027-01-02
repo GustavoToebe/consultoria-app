@@ -48,8 +48,13 @@ class EntregaDaOferta {
         var rascunho = treinos.salvarRascunho(novo.plano().id(), new SalvarRascunhoRequest<>(titulo, novo.plano().inicio(),
                 novo.plano().fim(), receitas.paraCopiar(json.readValue(oferta.getModeloConteudo(), ConteudoTreino.class)),
                 novo.plano().versao()));
-        // Exercício apagado da biblioteca depois de aprovada a oferta deixa o plano em rascunho, sem derrubar a aprovação.
-        if (!oferta.isPublicarModelo() || treinos.validar(novo.plano().id()).temErros()) {
+        // Exercício apagado da biblioteca depois de aprovada a oferta, ou cuidado de saúde a conferir (quem decide é o
+        // treinador, na publicação), deixa o plano em rascunho, sem derrubar a aprovação.
+        if (!oferta.isPublicarModelo()) {
+            return "RASCUNHO";
+        }
+        var validacao = treinos.validar(novo.plano().id());
+        if (validacao.temErros() || validacao.assinaturaDosAlertas() != null) {
             return "RASCUNHO";
         }
         treinos.publicar(novo.plano().id(), new PublicarRequest(rascunho.plano().versao(), true), usuarioId);

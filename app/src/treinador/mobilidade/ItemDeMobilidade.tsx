@@ -8,11 +8,13 @@ import { itemAbertoEmGrade, VAO_DA_GRADE_DO_ITEM } from '../../dominio/colunasDa
 import { escalar } from '../../dominio/preferencias';
 import { inteiroComMilhar } from '../../dominio/formatos';
 import {
-  AVISO_DO_LINK_INVALIDO, estadoDoVideo, type ItemMobilidade, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, TEXTO_DO_VIDEO_ADICIONADO,
+  AVISO_DO_LINK_INVALIDO, estadoDoVideo, type ItemMobilidade, MOVIMENTOS_DA_BIBLIOTECA, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida,
+  TEXTO_DO_VIDEO_ADICIONADO,
 } from '../../dominio/mobilidade';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
+import { AlertaDeMovimento } from '../../ui/AlertaDeCuidado';
 import { useAviso } from '../../ui/Aviso';
 import { Campo } from '../../ui/Campo';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
@@ -20,6 +22,7 @@ import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { ContadorDeCaracteres } from '../../ui/ContadorDeCaracteres';
+import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { miniaturaDoYoutube } from '../biblioteca/VideoDoExercicioEditor';
 import { LARGURA_DO_NOME_DA_LINHA, LinhaDoFormulario } from '../treino/LinhaDoFormulario';
 
@@ -49,6 +52,11 @@ export function CamposDoItem({ item: it, numero: n, focar, larguraDaLista, aoMud
       <View style={estilos.campo}>
         {leitura ? <Valor texto={it.nome} vazio="Sem nome" /> : <Campo rotulo="Nome" rotuloOculto rotuloAcessivel={`Nome do item ${n}`} valor={it.nome} maxLength={120} placeholder="Ex.: Gato-vaca"
           autoFocus={focar} erro={it.nome.trim() ? null : 'Informe o nome.'} aoMudar={(v) => aoMudar({ nome: v })} />}
+        {leitura ? null : (
+          <EscolhaEmFolha<string | null> rotulo={`Movimento do item ${n}`} titulo="Movimentos da biblioteca" soTexto valor={null} rotuloDoValor="Escolher da biblioteca"
+            opcoes={MOVIMENTOS_DA_BIBLIOTECA.map((m) => ({ valor: m, rotulo: m }))} aoMudar={(v) => { if (v) aoMudar({ nome: v }); }} />
+        )}
+        <AlertaDeMovimento nome={it.nome} />
       </View>
     </LinhaDoFormulario>
   );

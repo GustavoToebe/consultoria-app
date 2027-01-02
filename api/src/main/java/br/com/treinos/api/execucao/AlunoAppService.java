@@ -8,6 +8,7 @@ import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.consultoria.MarcaService;
 import br.com.treinos.api.cuidados.AlertasDaDietaService;
+import br.com.treinos.api.cuidados.AlertasDoTreinoService;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.mobilidade.PlanoMobilidadeService;
 import br.com.treinos.api.receitas.ConteudoMobilidade;
@@ -74,12 +75,14 @@ public class AlunoAppService {
     private final PlanoAnterior planoAnterior;
     private final ExercicioRepository biblioteca;
     private final AlertasDaDietaService alertas;
+    private final AlertasDoTreinoService alertasDoTreino;
 
     public AlunoAppService(AlunoRepository alunos, PlanoTreinoService treinos, PlanoDietaService dietas,
                            PlanoMobilidadeService mobilidades, HistoricoService historico, MarcaService marcas, PastaRepository pastas,
                            AtualizacaoService atualizacoes, RecordesService recordes, SeriesAnterioresService anteriores,
                            RetornoProperties retorno, PlanoAnterior planoAnterior, ExercicioRepository biblioteca,
-                           AlertasDaDietaService alertas) {
+                           AlertasDaDietaService alertas, AlertasDoTreinoService alertasDoTreino) {
+        this.alertasDoTreino = alertasDoTreino;
         this.alertas = alertas;
         this.biblioteca = biblioteca;
         this.planoAnterior = planoAnterior;
@@ -126,7 +129,8 @@ public class AlunoAppService {
                 cargas.porUid(),
                 new ConfiguracaoAluno(config.arredondamentoKg(), config.tipoTrabalho(), config.instrucoesTreino(),
                         config.regraDeProgressaoEfetiva()), Instant.now(),
-                semNome(atualizacoes.atualDoAluno(alunoId)), melhores, ultimaVez, tiposDeCardio);
+                semNome(atualizacoes.atualDoAluno(alunoId)), melhores, ultimaVez, tiposDeCardio,
+                treino == null ? List.of() : alertasDoTreino.bloqueadosNaTroca(alunoId));
     }
 
     /**

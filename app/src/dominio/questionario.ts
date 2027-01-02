@@ -97,16 +97,16 @@ const ID = /^[A-Za-z0-9_-]{1,40}$/;
 /** Id de imagem: UUID em minúsculas, como a API devolve (igual a `LimitesQuestionario.IMAGEM_PADRAO`). */
 const IMAGEM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const TIPOS_DE_PERGUNTA: readonly TipoPergunta[] = ['DATA_AUTOMATICA', 'PESO', 'NOTA', 'TEXTO', 'TEXTO_LONGO', 'NOTAS_POR_DIA', 'FOTOS',
-  'ESCOLHA_UNICA', 'MULTIPLA_ESCOLHA', 'NUMERO', 'SIM_NAO', 'DATA', 'TELEFONE', 'EMAIL', 'GRADE', 'ENDERECO', 'ACEITE', 'INFORMATIVO', 'ITENS_DO_PLANO'];
+  'ESCOLHA_UNICA', 'MULTIPLA_ESCOLHA', 'NUMERO', 'SIM_NAO', 'DATA', 'TELEFONE', 'EMAIL', 'GRADE', 'ENDERECO', 'ACEITE', 'INFORMATIVO', 'ITENS_DO_PLANO', 'CUIDADOS_DE_SAUDE'];
 const TIPOS = TIPOS_DE_PERGUNTA;
 const COM_DESTAQUE: readonly TipoPergunta[] = ['NOTA', 'NUMERO', 'SIM_NAO', 'ESCOLHA_UNICA'];
 const COM_AJUDA_AUTOMATICA: readonly TipoPergunta[] = ['TEXTO', 'NUMERO'];
-const UNICOS: readonly TipoPergunta[] = ['PESO', 'DATA_AUTOMATICA'];
+const UNICOS: readonly TipoPergunta[] = ['PESO', 'DATA_AUTOMATICA', 'CUIDADOS_DE_SAUDE'];
 /**
  * Tipos fora da página pública de inscrição (D5 de `docs/planos/inscricao-com-perguntas-proprias.md`): quem preenche ainda
  * não é aluno nem tem login. Mesmo conjunto de `ValidadorQuestionario.FORA_DA_INSCRICAO` no Java.
  */
-export const TIPOS_FORA_DA_INSCRICAO: readonly TipoPergunta[] = ['FOTOS', 'ENDERECO', 'PESO', 'NOTAS_POR_DIA', 'DATA_AUTOMATICA', 'ITENS_DO_PLANO'];
+export const TIPOS_FORA_DA_INSCRICAO: readonly TipoPergunta[] = ['FOTOS', 'ENDERECO', 'PESO', 'NOTAS_POR_DIA', 'DATA_AUTOMATICA', 'ITENS_DO_PLANO', 'CUIDADOS_DE_SAUDE'];
 /** A página pública não mostra imagem (D6). */
 const SEM_IMAGEM_NA_INSCRICAO = 'A página de inscrição não mostra imagem.';
 /** Tipo de pergunta que alimenta cada campo do cadastro (igual a `DestinoNoPerfil` do Java). */
@@ -280,7 +280,7 @@ function pergunta(p: PerguntaAtualizacao, cp: string, estado: Estado, erro: Erro
   if (p.tipo == null || !TIPOS.includes(p.tipo)) { erro(`${cp}.tipo`, 'Falta o tipo.'); return; }
   if (p.id != null && !estado.anteriores.has(p.id)) estado.anteriores.set(p.id, p);
   if (estado.finalidade === 'ANAMNESE' && (p.tipo === 'DATA_AUTOMATICA' || p.tipo === 'ITENS_DO_PLANO')) erro(`${cp}.tipo`, 'Este tipo só vale no questionário de atualização.');
-  if (estado.finalidade === 'ATUALIZACAO' && p.tipo === 'ENDERECO') erro(`${cp}.tipo`, 'Este tipo só vale no questionário de anamnese.');
+  if (estado.finalidade === 'ATUALIZACAO' && (p.tipo === 'ENDERECO' || p.tipo === 'CUIDADOS_DE_SAUDE')) erro(`${cp}.tipo`, 'Este tipo só vale no questionário de anamnese.');
   if (estado.finalidade === 'INSCRICAO' && TIPOS_FORA_DA_INSCRICAO.includes(p.tipo)) erro(`${cp}.tipo`, 'Este tipo não vale no formulário de inscrição.');
   if (UNICOS.includes(p.tipo) && estado.tipos.has(p.tipo)) erro(`${cp}.tipo`, 'Este tipo só pode aparecer uma vez.');
   if (p.tipo === 'FOTOS' && ++estado.fotos > L.perguntasFotos) erro(`${cp}.tipo`, `No máximo ${L.perguntasFotos} perguntas de fotos.`);

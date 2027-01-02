@@ -1,6 +1,8 @@
 package br.com.treinos.api.mobilidade;
 
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.cuidados.AlertasDoTreinoService;
+import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.PlanoServiceBase;
 import br.com.treinos.api.planos.ResultadoValidacao;
@@ -11,6 +13,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -19,13 +23,40 @@ public class PlanoMobilidadeService
 
     private final ReceitaService receitas;
     private final ValidadorMobilidade validador;
+    private final AlertasDoTreinoService alertas;
 
     public PlanoMobilidadeService(PlanoMobilidadeRepository planos, PlanoMobilidadeVersaoRepository versoes,
                                   AlunoRepository alunos, PastaRepository pastas, JsonMapper json,
-                                  ReceitaService receitas, ValidadorMobilidade validador) {
+                                  ReceitaService receitas, ValidadorMobilidade validador, AlertasDoTreinoService alertas) {
         super(planos, versoes, alunos, pastas, json, ConteudoMobilidade.class, "Plano de mobilidade");
         this.receitas = receitas;
         this.validador = validador;
+        this.alertas = alertas;
+    }
+
+    /** Sem nome do movimento, região nem cuidado: o motivo a equipe lê no editor, com a permissão. */
+    private static final String AVISO_DE_CUIDADO = "Há um movimento com alerta de cuidado de saúde. Publicar mantém o movimento.";
+
+    @Override
+    protected ResultadoValidacao validarDoAluno(PlanoMobilidade plano, ConteudoMobilidade conteudo) {
+        ResultadoValidacao base = super.validarDoAluno(plano, conteudo);
+        if (plano.getAlunoId() == null) {
+            return base;
+        }
+        var pendencias = alertas.pendentesDaMobilidade(plano.getAlunoId(), plano.getId(), conteudo);
+        if (pendencias.isEmpty()) {
+            return base;
+        }
+        List<ResultadoValidacao.Problema> avisos = new ArrayList<>(base.avisos());
+        pendencias.stream().map(p -> new ResultadoValidacao.Problema(p.caminho(), p.onde() + ": " + AVISO_DE_CUIDADO)).distinct()
+                .forEach(avisos::add);
+        return new ResultadoValidacao(base.erros(), List.copyOf(avisos), AlertasDoTreinoService.assinatura(pendencias));
+    }
+
+    @Override
+    protected void aoPublicar(PlanoMobilidade plano, ConteudoMobilidade conteudo, String assinaturaDosAlertas, UUID usuarioId) {
+        alertas.registrarMantidos(plano.getId(), alertas.pendentesDaMobilidade(plano.getAlunoId(), plano.getId(), conteudo),
+                assinaturaDosAlertas, AcessoAtual.pode("ALUNO_SENSIVEL_LER"), usuarioId);
     }
 
     @Override

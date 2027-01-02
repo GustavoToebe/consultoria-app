@@ -1,6 +1,6 @@
 import { ErroApi } from '@plataforma/web';
 
-import { alternativaDaBusca, comNomeGuardado, juntarNomes, lerNomesGuardados, MAXIMO_DE_NOMES_GUARDADOS, motivoDaBusca } from './trocaLivre';
+import { alternativaDaBusca, comNomeGuardado, juntarNomes, lerNomesGuardados, MAXIMO_DE_NOMES_GUARDADOS, motivoDaBusca, motivoSemTroca } from './trocaLivre';
 
 describe('troca livre: regras puras', () => {
   it('o exercício da busca vira alternativa sem vídeo', () => {
@@ -35,4 +35,10 @@ describe('troca livre: regras puras', () => {
   it('juntar: o que está na memória (mais novo) vence o gravado', () => {
     expect(juntarNomes({ a: 'A novo' }, { a: 'A velho', b: 'B' })).toEqual({ a: 'A novo', b: 'B' });
   });
+});
+
+it('o exercício com cuidado não é escolhido pelo aluno, e o texto não diz o motivo', () => {
+  expect(motivoSemTroca(['a'], 'a')).toBe('Fale com seu treinador');
+  expect(motivoSemTroca(['a'], 'b')).toBeNull();
+  expect(motivoSemTroca(undefined, 'a')).toBeNull();
 });

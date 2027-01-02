@@ -65,6 +65,40 @@ export function mobilidadeParaApi(c: ConteudoMobilidade) {
 }
 
 /**
+ * Movimentos que o editor oferece pelo nome (o texto livre continua). São os da classificação de regiões da API
+ * (`regioes/classificacao.json`, o teste confere): escolhido um deles, o aviso de cuidado funciona.
+ */
+export const MOVIMENTOS_DA_BIBLIOTECA: readonly string[] = [
+  '90/90 de quadril',
+  '90/90 de quadril com transição',
+  'Adutor no chão com perna estendida',
+  'Afundo dinâmico com extensão de quadril',
+  'Agachamento profundo com apoio',
+  'Agachamento profundo com elevação de braço',
+  'Alongamento do flexor de quadril semi-ajoelhado',
+  'Alongamento peitoral na parede com braço flexionado',
+  'Balanço de pernas (frontal e lateral)',
+  'Cachorro olhando para baixo alternando calcanhares',
+  'Cossack squat com apoio',
+  'Círculos amplos de ombro',
+  'Círculos de ombro e abertura peitoral',
+  'Círculos de tornozelo',
+  'Deslizamento na parede (Wall slide)',
+  'Deslocamento escapular no quatro apoios',
+  'Elevação Y-T-W deitado no chão',
+  'Extensão torácica no solo com braços estendidos',
+  'Gato-vaca',
+  'Gato-vaca com foco torácico',
+  'Passada com rotação de tronco',
+  'Passada com rotação torácica',
+  'Ponte de glúteo com pausa no topo',
+  'Respiração profunda em agachamento profundo com apoio',
+  'Rotação de tronco no quatro apoios',
+  'Rotação interna e externa de ombro no solo',
+  'Rotação torácica no quatro apoios',
+];
+
+/**
  * Sem seção nem item escrito (o plano vazio vira uma seção em branco no `normalizarMobilidade`): a visualização mostra o
  * vazio em vez de uma "Seção 1" com um item sem nome. As orientações não contam: elas têm o cartão próprio.
  */

@@ -14,7 +14,7 @@ let mockContador = 0;
 jest.mock('./uid', () => ({ novoUid: () => `uid-${++mockContador}` }));
 
 const TODOS: TipoPergunta[] = ['DATA_AUTOMATICA', 'PESO', 'NOTA', 'TEXTO', 'TEXTO_LONGO', 'NOTAS_POR_DIA', 'FOTOS', 'ESCOLHA_UNICA', 'MULTIPLA_ESCOLHA', 'NUMERO', 'SIM_NAO',
-  'DATA', 'TELEFONE', 'EMAIL', 'GRADE', 'ENDERECO', 'ACEITE', 'INFORMATIVO', 'ITENS_DO_PLANO'];
+  'DATA', 'TELEFONE', 'EMAIL', 'GRADE', 'ENDERECO', 'ACEITE', 'INFORMATIVO', 'ITENS_DO_PLANO', 'CUIDADOS_DE_SAUDE'];
 const p = (id: string, tipo: TipoPergunta = 'TEXTO', extra: Partial<PerguntaAtualizacao> = {}): PerguntaAtualizacao => ({ id, tipo, rotulo: `Pergunta ${id}`, obrigatoria: false, ...extra });
 const base = (): ConteudoQuestionario => ({
   formato: 2, instrucoes: [],
@@ -56,8 +56,8 @@ describe('fábricas', () => {
       const preenchida = { ...nova, rotulo: 'Texto', opcoes: rotular(nova.opcoes), linhas: rotular(nova.linhas), colunas: rotular(nova.colunas),
         texto: tipo === 'ACEITE' ? 'Regras fictícias.' : nova.texto };
       const c: ConteudoQuestionario = { instrucoes: [], secoes: [{ uid: 'x', titulo: 'Seção', perguntas: [preenchida] }] };
-      // O endereço só existe na anamnese; os demais valem na atualização.
-      const finalidade = tipo === 'ENDERECO' ? 'ANAMNESE' : 'ATUALIZACAO';
+      // O endereço e os cuidados de saúde só existem na anamnese; os demais valem na atualização.
+      const finalidade = tipo === 'ENDERECO' || tipo === 'CUIDADOS_DE_SAUDE' ? 'ANAMNESE' : 'ATUALIZACAO';
       expect(errosDoQuestionario(paraApi(c, finalidade), finalidade)).toEqual([]);
     }
   });
@@ -268,9 +268,9 @@ describe('descrição do local', () => {
 });
 
 describe('anamnese', () => {
-  it('a anamnese não oferece a data da atualização; a atualização oferece tudo, menos o endereço', () => {
+  it('a anamnese não oferece a data da atualização; a atualização oferece tudo, menos o endereço e os cuidados de saúde', () => {
     expect(tiposParaAdicionar('ANAMNESE').map((t) => t.tipo)).not.toContain('DATA_AUTOMATICA');
-    expect(tiposParaAdicionar('ATUALIZACAO')).toHaveLength(TODOS.length - 1);
+    expect(tiposParaAdicionar('ATUALIZACAO')).toHaveLength(TODOS.length - 2);
     expect(tiposParaAdicionar('ANAMNESE')).toHaveLength(TODOS.length - 2);
   });
   it('grade nasce com uma linha e duas colunas; aceite obrigatório com a frase pronta', () => {

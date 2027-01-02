@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import type { ExercicioParaTroca, ExercicioPlano } from '../api/tipos';
 import { podeTrocarPorQualquerExercicio } from '../dominio/cargaEmPlacas';
-import { alternativaDaBusca, TEXTO_BUSCA_SEM_CONEXAO } from '../dominio/trocaLivre';
+import { alternativaDaBusca, motivoSemTroca, TEXTO_BUSCA_SEM_CONEXAO } from '../dominio/trocaLivre';
 import { useAluno } from '../offline/AlunoProvider';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useAviso } from '../ui/Aviso';
@@ -38,7 +38,8 @@ export function TrocarSoHoje({ principal, doDia, podeTrocar, aoEscolher, outroDi
 }) {
   const { avisar } = useAviso();
   const { alunoTrocaLivre, recarregarPerfil } = useSessao();
-  const { online } = useAluno();
+  const { online, pacote } = useAluno();
+  const bloqueados = pacote?.pacote.exerciciosBloqueados;
   const { guardar } = useNomesDaTrocaLivre();
   const [aberta, setAberta] = useState<'opcoes' | 'busca' | null>(null);
   // 403 `TROCA_LIVRE_DESLIGADA` (o treinador desligou depois): some já, sem esperar o perfil recarregado.
@@ -89,6 +90,7 @@ export function TrocarSoHoje({ principal, doDia, podeTrocar, aoEscolher, outroDi
                     key={a.exercicioId}
                     titulo={a.nome}
                     descricao="Alternativa"
+                    motivo={motivoSemTroca(bloqueados, a.exercicioId)}
                     selecionada={doDia.exercicioId === a.exercicioId}
                     aoEscolher={() => escolher(a.exercicioId, a.nome)}
                   />

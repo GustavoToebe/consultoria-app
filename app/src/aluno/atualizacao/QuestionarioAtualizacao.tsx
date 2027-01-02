@@ -43,6 +43,7 @@ import { CampoFotos } from './fotos/CampoFotos';
 import { ImagemDaPergunta } from './ImagemDaPergunta';
 import { LeituraDasRespostas } from './LeituraDasRespostas';
 import { CampoItensDoPlano } from './CampoItensDoPlano';
+import { CampoCuidados } from './CampoCuidados';
 import { OpcoesComImagem } from './OpcoesComImagem';
 
 /** Página da anamnese: a seção (índice em `modelo.secoes`) e a posição dela entre as visíveis. */
@@ -213,6 +214,7 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
   </View>;
   // O rascunho guarda só os ids dos itens; o nome vem da lista.
   if (!aoMudar) return <Leitura p={p} valor={p.tipo === 'ITENS_DO_PLANO' ? comNomesDaLista(valor, lista) : valor} ajuda={ajudaTexto} />;
+  if (p.tipo === 'CUIDADOS_DE_SAUDE') return <CampoCuidados valor={valor} rotulo={p.rotulo} ajuda={ajudaTexto} erro={erro} aoMudar={aoMudar} />;
   if (p.tipo === 'ITENS_DO_PLANO') return <CampoItensDoPlano p={p} valor={valor} lista={lista} rotulo={rotulo} ajuda={ajudaTexto} erro={erro} aoMudar={aoMudar} />;
   if (p.tipo === 'PESO') return <CampoNumerico rotulo={rotulo} valor={typeof valor === 'number' ? valor : null}
     aoMudar={aoMudar} ajuda={['Em kg, de 20 a 400, com uma casa decimal.', nota].filter(Boolean).join(' ')} erro={erro} />;

@@ -23,7 +23,12 @@ public enum TipoPergunta {
      * motivo opcional. Só na atualização. A resposta é {@code [{id, motivo?}]}; o servidor confere cada id contra a versão
      * publicada da pasta e grava o {@code nome} (ver {@code atualizacoes.ItensDoPlano}).
      */
-    ITENS_DO_PLANO;
+    ITENS_DO_PLANO,
+    /**
+     * Alergia, lesão, dor e o resto, no mesmo formato do "Minha saúde" (ver {@code cuidados.CuidadosDaAnamnese}). Só na
+     * anamnese e nunca obrigatória; cada item vira um cuidado "Falta confirmar".
+     */
+    CUIDADOS_DE_SAUDE;
 
     public boolean temOpcoes() {
         return this == ESCOLHA_UNICA || this == MULTIPLA_ESCOLHA;

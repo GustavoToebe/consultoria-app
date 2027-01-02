@@ -18,6 +18,8 @@ import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.cuidados.CuidadoService;
+import br.com.treinos.api.cuidados.CuidadosDaAnamnese;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.fotos.FotoService;
 import br.com.treinos.api.pastas.PastaVigente;
@@ -70,6 +72,7 @@ public class AnamneseService {
     private final Auditoria auditoria;
     private final PerfilDaAnamnese perfil;
     private final JsonMapper json;
+    private final CuidadoService cuidados;
     private final String appUrl;
 
     public AnamneseService(AnamneseRepository anamneses, AlunoRepository alunos, QuestionarioService questionarios,
@@ -77,7 +80,7 @@ public class AnamneseService {
                            QuestionarioImagemService imagens, ValidadorAtualizacao validador, FotoService fotos,
                            UsuarioRepository usuarios, AtualizacaoRepository atualizacoes,
                            br.com.treinos.api.atualizacoes.AtualizacaoItemRepository itensDeAtualizacao, PastaVigente pastaVigente,
-                           Auditoria auditoria, PerfilDaAnamnese perfil, JsonMapper json,
+                           Auditoria auditoria, PerfilDaAnamnese perfil, JsonMapper json, CuidadoService cuidados,
                            @Value("${treinos.app-url}") String appUrl) {
         this.appUrl = appUrl.endsWith("/") ? appUrl.substring(0, appUrl.length() - 1) : appUrl;
         this.anamneses = anamneses;
@@ -95,6 +98,7 @@ public class AnamneseService {
         this.auditoria = auditoria;
         this.perfil = perfil;
         this.json = json;
+        this.cuidados = cuidados;
     }
 
     // ---------------------------------------------------------------- equipe
@@ -333,6 +337,10 @@ public class AnamneseService {
         a.enviar(json.writeValueAsString(respostas), Instant.now());
         Anamnese gravada = anamneses.saveAndFlush(a);
         ligarFotos(modelo, respostas, gravada.getAlunoId(), gravada.getId());
+        var informados = CuidadosDaAnamnese.pedidos(json, modelo, respostas, gravada.getId());
+        if (!informados.isEmpty()) {
+            cuidados.informarDaAnamnese(gravada.getAlunoId(), informados, registradoPor);
+        }
         auditar(doSistema, "ANAMNESE_ENVIADA", gravada,
                 doSistema ? "O aluno enviou as respostas da anamnese pelo link." : "Enviou as respostas da anamnese.");
         if (perfil.aplicarNoEnvio(gravada, modelo, respostas, registradoPor, hoje)) {

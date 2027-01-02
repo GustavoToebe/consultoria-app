@@ -10785,5 +10785,114 @@
   },
   "erros": [],
   "avisos": []
+ },
+ {
+  "nome": "cuidados_na_anamnese",
+  "conteudo": {
+   "formato": 2,
+   "instrucoes": [],
+   "secoes": [
+    {
+     "uid": "s1",
+     "titulo": "Geral",
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "Cuidados de saúde",
+       "obrigatoria": false
+      }
+     ]
+    }
+   ]
+  },
+  "erros": [],
+  "avisos": [],
+  "finalidade": "ANAMNESE"
+ },
+ {
+  "nome": "cuidados_repetido",
+  "conteudo": {
+   "formato": 2,
+   "instrucoes": [],
+   "secoes": [
+    {
+     "uid": "s1",
+     "titulo": "Geral",
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "Cuidados de saúde",
+       "obrigatoria": false
+      },
+      {
+       "id": "d",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "Cuidados de saúde",
+       "obrigatoria": false
+      }
+     ]
+    }
+   ]
+  },
+  "erros": [
+   "secoes[0].perguntas[1].tipo"
+  ],
+  "avisos": [],
+  "finalidade": "ANAMNESE"
+ },
+ {
+  "nome": "cuidados_na_atualizacao",
+  "conteudo": {
+   "formato": 2,
+   "instrucoes": [],
+   "secoes": [
+    {
+     "uid": "s1",
+     "titulo": "Geral",
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "Cuidados de saúde",
+       "obrigatoria": false
+      }
+     ]
+    }
+   ]
+  },
+  "erros": [
+   "secoes[0].perguntas[0].tipo"
+  ],
+  "avisos": [
+   "secoes"
+  ]
+ },
+ {
+  "nome": "cuidados_na_inscricao",
+  "conteudo": {
+   "formato": 2,
+   "instrucoes": [],
+   "secoes": [
+    {
+     "uid": "s1",
+     "titulo": "Geral",
+     "perguntas": [
+      {
+       "id": "c",
+       "tipo": "CUIDADOS_DE_SAUDE",
+       "rotulo": "Cuidados de saúde",
+       "obrigatoria": false
+      }
+     ]
+    }
+   ]
+  },
+  "erros": [
+   "secoes[0].perguntas[0].tipo"
+  ],
+  "avisos": [],
+  "finalidade": "INSCRICAO"
  }
 ]

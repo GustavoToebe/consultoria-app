@@ -4,19 +4,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { alterarMeuCuidado, informarCuidado, meusCuidados, pedirCorrecaoDoCuidado } from '../../api/rotas';
 import type { CuidadoDoAluno, CuidadoInformado } from '../../api/tipos';
-import {
-  alergenosDoTipo, camposDoTipo, LADOS, LIMITE_DA_REGIAO, LIMITE_DO_NOME_DO_ALIMENTO, LIMITE_DO_QUE, REGIOES, rotuloDoTipo, temLado,
-  textoDaRegiao, tituloDoCuidado, TIPOS,
-} from '../../dominio/cuidados';
+import { rotuloDoTipo, textoDaRegiao, tituloDoCuidado } from '../../dominio/cuidados';
 import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
 import { dataParaTela } from '../../dominio/formatos';
-import { analisarMeuCuidado, origemDoCuidado, podeEditarMeuCuidado, podePedirCorrecao, regiaoSemAviso, situacaoParaOAluno } from '../../dominio/minhaSaude';
-import { novoUid } from '../../dominio/uid';
+import { analisarMeuCuidado, origemDoCuidado, podeEditarMeuCuidado, podePedirCorrecao, situacaoParaOAluno } from '../../dominio/minhaSaude';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
-import { CampoData } from '../../ui/Campos';
-import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
@@ -24,6 +18,7 @@ import { Folha } from '../../ui/Folha';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { CamposDoMeuCuidado, cuidadoEmBranco } from './CamposDoMeuCuidado';
 
 type Tela = { qual: 'lista' } | { qual: 'form'; cuidado: CuidadoDoAluno | null } | { qual: 'correcao'; cuidado: CuidadoDoAluno };
 
@@ -33,7 +28,7 @@ const inicial = (c: CuidadoDoAluno | null): CuidadoInformado => c
     tipo: c.tipo, codigo: c.codigo, nomeDoAlimento: c.codigo ? '' : c.nomeDoAlimento ?? '', oQue: c.oQue ?? '', regiao: c.regiao,
     regiaoTexto: c.regiaoTexto ?? '', lado: c.lado, gravidadeInformada: c.gravidadeInformada ?? '', inicio: dataParaTela(c.inicio), versao: c.versao,
   }
-  : { tipo: 'ALERGIA_ALIMENTAR', nomeDoAlimento: '', oQue: '', regiaoTexto: '', gravidadeInformada: '', inicio: '', pedidoId: novoUid() };
+  : cuidadoEmBranco();
 
 /**
  * "Minha saúde" (`docs/planos/cuidados-de-saude.md`, A2): o que está registrado sobre o aluno, com a situação, a orientação e
@@ -82,37 +77,12 @@ export function DetalheMinhaSaude({ online, aoFechar }: { online: boolean; aoFec
     </View>
   ) : undefined;
 
-  const campos = camposDoTipo(form.tipo);
   return (
     <Folha visivel lateral detalhe titulo="Minha saúde" aoFechar={aoFechar} rodape={rodape}
       statusDoRodape={falha ? <MensagemErro texto={textoDoErro(falha)} /> : undefined}>
       <View testID="minha-saude" style={estilos.bloco}>
         {tela.qual === 'form' ? (
-          <>
-            <Escolha rotulo="O que é" chips valor={form.tipo} opcoes={TIPOS.map((t) => ({ valor: t.valor, rotulo: t.rotulo }))}
-              aoMudar={(tipo) => mudar({ tipo, codigo: null })} />
-            {campos.regiao ? (
-              <>
-                <Escolha rotulo="Região" chips valor={form.regiao ?? null} opcoes={REGIOES.map((r) => ({ valor: r.valor, rotulo: r.rotulo }))}
-                  aoMudar={(regiao) => mudar({ regiao })} />
-                {form.regiao === 'OUTRA' ? <Campo rotulo="Qual região?" valor={form.regiaoTexto ?? ''} aoMudar={(regiaoTexto) => mudar({ regiaoTexto })} maxLength={LIMITE_DA_REGIAO} /> : null}
-                {form.regiao && temLado(form.regiao) ? (
-                  <Escolha rotulo="Lado" chips limpavel valor={form.lado ?? null} opcoes={LADOS.map((l) => ({ valor: l.valor, rotulo: l.rotulo }))}
-                    aoMudar={(lado) => mudar({ lado })} />
-                ) : null}
-                {regiaoSemAviso(form.regiao) ? <Texto variante="pequeno">Este cuidado não gera aviso automático no treino.</Texto> : null}
-              </>
-            ) : null}
-            {campos.alimento ? (
-              <>
-                <Escolha rotulo="Da lista" chips limpavel valor={form.codigo ?? null} opcoes={alergenosDoTipo(form.tipo)} aoMudar={(codigo) => mudar({ codigo })} />
-                {!form.codigo ? <Campo rotulo="Ou escreva o alimento" valor={form.nomeDoAlimento ?? ''} aoMudar={(nomeDoAlimento) => mudar({ nomeDoAlimento })}
-                  maxLength={LIMITE_DO_NOME_DO_ALIMENTO} ajuda="Alimento escrito não gera aviso automático" /> : null}
-              </>
-            ) : null}
-            <Campo rotulo="Detalhe" valor={form.oQue ?? ''} aoMudar={(oQue) => mudar({ oQue })} maxLength={LIMITE_DO_QUE} linhas={3} />
-            <CampoData rotulo="Desde (opcional)" nome="Início do cuidado" regra="REGISTRO" valor={form.inicio ?? ''} aoMudar={(v) => mudar({ inicio: v })} />
-          </>
+          <CamposDoMeuCuidado form={form} mudar={mudar} />
         ) : tela.qual === 'correcao' ? (
           <>
             <Texto variante="subtitulo">{tituloDoCuidado(tela.cuidado)}</Texto>

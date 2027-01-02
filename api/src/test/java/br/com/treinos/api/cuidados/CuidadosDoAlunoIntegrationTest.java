@@ -2,13 +2,16 @@ package br.com.treinos.api.cuidados;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.treino.ConteudoTreino;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -24,6 +27,7 @@ class CuidadosDoAlunoIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate banco;
 
     private ApiDeTeste api;
     private JsonNode treinador;
@@ -134,5 +138,52 @@ class CuidadosDoAlunoIntegrationTest extends AbstractIntegrationTest {
             assertThat(e.path("naoUsar").asBoolean()).isTrue();
         });
         assertThat(alertas.path("semRegioes").toString()).contains(proprio.toString());
+    }
+
+    @Test
+    void publicarMantendoFicaRegistradoEOAlunoNaoTrocaPorEleSozinho() throws Exception {
+        UUID agachamento = UUID.fromString(api.post("/exercicios", treinador,
+                Map.of("nome", "Agachamento livre com barra", "modalidade", "LIVRE"), 200).path("id").asString());
+        UUID proprio = UUID.fromString(api.post("/exercicios", treinador,
+                Map.of("nome", "Exercício ligado fictício", "modalidade", "LIVRE"), 200).path("id").asString());
+        api.put("/planejamento/orientacoes", treinador, Map.of("alvoTipo", "REGIAO", "alvoCodigo", "JOELHO", "nivelPadrao",
+                "NAO_USAR", "evitarExercicios", List.of(proprio), "preferirExercicios", List.of(agachamento)), 200);
+        api.put("/planejamento/orientacoes", api.novoTreinador(), Map.of("alvoTipo", "REGIAO", "alvoCodigo", "JOELHO",
+                "evitarExercicios", List.of(proprio)), 422);
+        JsonNode criado = informar(UUID.randomUUID());
+        api.post("/alunos/" + alunoId + "/cuidados/" + criado.path("id").asString() + "/confirmar", treinador,
+                Map.of("versao", criado.path("versao").asLong()), 200);
+
+        JsonNode alertas = api.get("/alunos/" + alunoId + "/cuidados/exercicios", treinador, 200);
+        assertThat(alertas.path("cuidados").get(0).path("preferidos").get(0).path("exercicioId").asString())
+                .isEqualTo(agachamento.toString());
+        assertThat(alertas.path("exercicios")).anySatisfy(e -> {
+            assertThat(e.path("exercicioId").asString()).isEqualTo(proprio.toString());
+            assertThat(e.path("naoUsar").asBoolean()).isTrue();
+        });
+        assertThat(alertas.path("movimentos")).isNotEmpty();
+
+        ObjectNode arvore = (ObjectNode) json.valueToTree(ApiDeTeste.treino().conteudo());
+        ((ObjectNode) arvore.get("sessoes").get(0).get("exercicios").get(0)).put("exercicioId", proprio.toString());
+        ConteudoTreino conteudo = json.treeToValue(arvore, ConteudoTreino.class);
+        JsonNode plano = api.post("/alunos/" + alunoId + "/planos-treino", treinador, Map.of("titulo", "Treino fictício"), 200);
+        String rota = "/planos-treino/" + plano.path("plano").path("id").asString();
+        api.put(rota + "/rascunho", treinador,
+                ApiDeTeste.rascunho("Treino fictício", conteudo, plano.path("plano").path("versao").asLong()), 200);
+        long versao = api.get(rota, treinador, 200).path("plano").path("versao").asLong();
+        String assinatura = null;
+        for (JsonNode campo : api.post(rota + "/publicar", treinador, Map.of("versao", versao, "confirmarAvisos", true), 422)
+                .path("fieldErrors")) {
+            if (campo.path("field").asString().equals("assinaturaDosAlertas")) {
+                assinatura = campo.path("message").asString();
+            }
+        }
+        assertThat(assinatura).isNotNull();
+        api.post(rota + "/publicar", treinador,
+                Map.of("versao", versao, "confirmarAvisos", true, "assinaturaDosAlertas", assinatura), 200);
+        assertThat(banco.queryForObject("select count(*) from cuidado_mantido where item_id = ?", Integer.class, proprio)).isOne();
+        // O treinador manteve no plano, mas a troca do aluno continua sem os marcados.
+        assertThat(api.get("/aluno/painel", aluno, 200).path("exerciciosBloqueados").toString())
+                .contains(proprio.toString(), agachamento.toString());
     }
 }

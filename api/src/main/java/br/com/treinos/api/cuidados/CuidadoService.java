@@ -29,6 +29,7 @@ import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoExportado;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoRequest;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoResponse;
 import br.com.treinos.api.cuidados.CuidadoDtos.EventoExportado;
+import br.com.treinos.api.cuidados.CuidadoDtos.ItemMantidoExportado;
 import br.com.treinos.api.cuidados.CuidadoDtos.MantidoExportado;
 import br.com.treinos.api.cuidados.CuidadoDtos.ResolverRequest;
 import br.com.treinos.api.cuidados.CuidadoSaude.Lado;
@@ -41,6 +42,7 @@ import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -72,6 +74,7 @@ public class CuidadoService {
     private final CuidadoSaudeRepository cuidados;
     private final CuidadoEventoRepository eventos;
     private final CuidadoDispensaRepository dispensas;
+    private final CuidadoMantidoRepository mantidosDoTreino;
     private final AlunoRepository alunos;
     private final AlimentoRepository alimentos;
     private final CatalogoAlimentoRepository catalogo;
@@ -85,7 +88,8 @@ public class CuidadoService {
                           AlunoRepository alunos,
                           AlimentoRepository alimentos, CatalogoAlimentoRepository catalogo, UsuarioRepository usuarios,
                           Auditoria auditoria, ExercicioRepository exercicios, LiberacaoMedicaRepository liberacoes,
-                          AlunosDoEscopo escopo) {
+                          AlunosDoEscopo escopo, CuidadoMantidoRepository mantidosDoTreino) {
+        this.mantidosDoTreino = mantidosDoTreino;
         this.exercicios = exercicios;
         this.liberacoes = liberacoes;
         this.escopo = escopo;
@@ -115,7 +119,7 @@ public class CuidadoService {
                 : exercicios.findAllById(ids).stream().collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
         return lista.stream().map(c -> {
             List<CuidadoEvento> doCuidado = porCuidado.getOrDefault(c.getId(), List.of());
-            return CuidadoResponse.de(c, nomes.get(c.getInformadoPor()), doCuidado.stream()
+            return CuidadoResponse.de(c, quemInformou(c, nomes), doCuidado.stream()
                     .filter(e -> e.getTipo() == CuidadoEvento.Tipo.DOR_RELATADA)
                     .map(e -> new Relato(e.getEm(), e.getIntensidade(), e.getExercicioId() == null ? null : nomeDoExercicio.get(e.getExercicioId()))).toList(),
                     correcaoPendente(doCuidado));
@@ -221,13 +225,17 @@ public class CuidadoService {
                 .collect(Collectors.groupingBy(CuidadoDispensa::getCuidadoId, Collectors.mapping(
                         x -> new MantidoExportado(x.getPlanoId(), x.getAlimentoId(),
                                 comidas.getOrDefault(x.getAlimentoId(), "Item escrito à mão"), x.getCriadoEm()), Collectors.toList())));
+        Map<UUID, List<ItemMantidoExportado>> itensMantidos = mantidosDoTreino
+                .findByCuidadoIdInOrderByCriadoEmAsc(doAluno.stream().map(CuidadoSaude::getId).toList()).stream()
+                .collect(Collectors.groupingBy(CuidadoMantido::getCuidadoId, Collectors.mapping(
+                        x -> new ItemMantidoExportado(x.getPlanoId(), x.getItemNome(), x.getCriadoEm()), Collectors.toList())));
         return doAluno.stream().map(c -> {
             DadosDoCuidado d = c.getDados();
             return new CuidadoExportado(c.getId(), d.tipo(), d.codigo(), d.grupoDoAlimento(), d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(),
                     d.lado(), d.gravidadeInformada(), d.intensidade(), d.inicio(), d.fim(), d.situacao(), d.emRecuperacao(), d.nivel(),
                     d.orientacao(), c.getOrigem(), c.getInformadoEm(), c.getConfirmadoEm(),
                     porCuidado.getOrDefault(c.getId(), List.of()),
-                    mantidos.getOrDefault(c.getId(), List.of()));
+                    mantidos.getOrDefault(c.getId(), List.of()), itensMantidos.getOrDefault(c.getId(), List.of()));
         }).toList();
     }
 
@@ -338,7 +346,7 @@ public class CuidadoService {
         List<CuidadoSaude> lista = cuidados.doAluno(alunoId);
         Map<UUID, String> nomes = nomes(lista.stream().map(CuidadoSaude::getInformadoPor).collect(Collectors.toSet()));
         Map<UUID, List<CuidadoEvento>> porCuidado = eventosDe(lista);
-        return lista.stream().map(c -> doAlunoResposta(c, nomes.get(c.getInformadoPor()),
+        return lista.stream().map(c -> doAlunoResposta(c, quemInformou(c, nomes),
                 correcaoPendente(porCuidado.getOrDefault(c.getId(), List.of())) != null)).toList();
     }
 
@@ -354,7 +362,25 @@ public class CuidadoService {
             eventos.save(new CuidadoEvento(feito.getId(), CuidadoEvento.Tipo.INFORMADO, usuarioId));
             auditoria.registrarEvento("CUIDADO_REGISTRADO", "CUIDADO", feito.getId(), "Registrou um cuidado de saúde.");
         }
-        return doAlunoResposta(feito, nomes(Set.of(feito.getInformadoPor())).get(feito.getInformadoPor()), false);
+        return doAlunoResposta(feito, quemInformou(feito, nomes(Set.of(feito.getInformadoPor()))), false);
+    }
+
+    /**
+     * O que o aluno marcou na pergunta "Cuidados de saúde" da anamnese, na transação do envio (a auditoria é a do envio).
+     * {@code autorId}: o usuário do aluno ou, no link sem login, quem enviou a anamnese; a tela mostra sempre o aluno.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void informarDaAnamnese(UUID alunoId, List<CuidadoDoAlunoRequest> pedidos, UUID autorId) {
+        exigirAlunoParaGravar(alunoId);
+        for (CuidadoDoAlunoRequest r : pedidos) {
+            if (cuidados.findByAlunoIdAndPedidoId(alunoId, r.pedidoId()).isPresent()) {
+                continue;
+            }
+            exigirEspaco(alunoId);
+            CuidadoSaude c = cuidados.saveAndFlush(CuidadoSaude.informado(alunoId, dados(comoPedido(r, null), null), Origem.ALUNO,
+                    autorId, Instant.now(), r.pedidoId()));
+            eventos.save(new CuidadoEvento(c.getId(), CuidadoEvento.Tipo.INFORMADO, autorId));
+        }
     }
 
     /** Só enquanto "Falta confirmar"; depois, o aluno pede correção. */
@@ -370,7 +396,7 @@ public class CuidadoService {
         cuidados.saveAndFlush(c);
         eventos.save(new CuidadoEvento(id, CuidadoEvento.Tipo.INFORMADO, usuarioId));
         auditoria.registrarEvento("CUIDADO_ALTERADO", "CUIDADO", id, "Alterou um cuidado de saúde.");
-        return doAlunoResposta(c, nomes(Set.of(c.getInformadoPor())).get(c.getInformadoPor()), false);
+        return doAlunoResposta(c, quemInformou(c, nomes(Set.of(c.getInformadoPor()))), false);
     }
 
     @Transactional
@@ -534,7 +560,13 @@ public class CuidadoService {
     }
 
     private CuidadoResponse resposta(CuidadoSaude c) {
-        return CuidadoResponse.de(c, nomes(Set.of(c.getInformadoPor())).get(c.getInformadoPor()));
+        return CuidadoResponse.de(c, quemInformou(c, nomes(Set.of(c.getInformadoPor()))));
+    }
+
+    /** O que veio do aluno é dele, mesmo quando o link sem login foi gravado em nome de quem enviou a anamnese. */
+    private String quemInformou(CuidadoSaude c, Map<UUID, String> equipe) {
+        return c.getOrigem() == Origem.FICHA ? equipe.get(c.getInformadoPor())
+                : alunos.findById(c.getAlunoId()).map(Aluno::getNome).orElse(null);
     }
 
     /** Quem informou, só de gente desta consultoria ({@code Usuario} não tem {@code @TenantId}). */

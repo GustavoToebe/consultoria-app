@@ -366,6 +366,13 @@ Frase para acrescentar em "Cuidados de saúde" (decisão 8):
 > existe uma restrição, sem o motivo. Durante o treino, você também pode informar uma dor, com a região e a intensidade. A
 > equipe pode guardar anotações de trabalho sobre esses cuidados.
 
+Proposta para a próxima versão do aviso (02/01, mobilidade, anamnese, registro de quem manteve e troca), a aprovar pelo
+Gustavo; o texto da API não foi mudado:
+
+> Você também pode informar esses cuidados ao responder a anamnese. O aplicativo os compara também com os movimentos de
+> mobilidade do seu plano. Quando a equipe mantém um item com aviso, fica registrado quem manteve e quando, e esse registro
+> entra na exportação dos seus dados. Um exercício com aviso pode ficar indisponível para você trocar sozinho.
+
 Entrando antes da publicação da PR #554, os alunos aceitam uma vez só. A parte do ciclo é tratada em `ciclo-refeito.md`.
 
 ## Publicação da A1 (junto com a etapa 3 do ciclo, 31/12)
@@ -488,6 +495,8 @@ regra mudou.
     Início (fora da grade de blocos; abre a ficha, sem ações na própria linha) e a pergunta do ciclo (E6). **Falta:** o tipo de
     pergunta "Cuidados de saúde" na anamnese, na atualização e nos modelos de fábrica, e o cartão "A anamnese cita uma
     restrição". Falta também a revisão separada (saúde e banco).
+  - 02/01, resto do item 27 (branch `cuidados-27-resto`, sem commit): pergunta `CUIDADOS_DE_SAUDE` na anamnese e nos dois
+    modelos de anamnese de fábrica. Segue faltando a pergunta na atualização e o cartão "A anamnese cita uma restrição".
   - Testes API: anotação interna nunca na resposta do aluno; publicado não muda; tipo novo recusado na inscrição; reenvio
     da dor não duplica; aluno não edita confirmado nem vê o de outro.
   - Testes app: paridade do validador de questionário. E2e: informar, confirmar, descartar com motivo; dor sem internet.
@@ -497,6 +506,11 @@ regra mudou.
     no editor do treino, com confirmação ao publicar (região principal ou marca com "Não usar"). **Falta:** mobilidade,
     "Manter mesmo assim" e substitutos no exercício, bloquear a troca pelo aluno (decisão 6) e itens ou grupos ligados na
     orientação (hoje é texto).
+  - 02/01, resto do item 27 (branch `cuidados-27-resto`, sem commit; V682): mobilidade com os 27 movimentos e aviso,
+    publicação confirmada com registro em `cuidado_mantido` ("Manter mesmo assim" sem motivo digitado), bloqueio na troca do
+    aluno e exercícios ligados (evitar e preferir) na orientação. Substituir é o "Trocar exercício" que já existe; as
+    alternativas também avisam. Não feito: grupos musculares ou alimentos ligados; marca para o treinador da troca offline.
+    Falta a revisão separada (saúde e banco).
   - Testes: o do aluno vence o padrão; "evitar impacto" alerta; nada vem preenchido; outra consultoria 404. E2e: criar,
     aplicar e ajustar em um aluno.
 - [ ] Ligar os alertas em produção, só com a classificação revisada enviada pelo Gustavo e depois do relatório de impacto — commit/run: —

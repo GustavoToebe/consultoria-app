@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /** As orientações da consultoria vistas por um cuidado: a que vale, o nível padrão e o que evitar. Regra pura. */
@@ -40,6 +41,21 @@ final class Orientacoes {
         }
         OrientacaoDeCuidado o = para(d);
         return o == null ? null : o.getNivelPadrao();
+    }
+
+    Set<UUID> evitarExercicios(DadosDoCuidado d) {
+        OrientacaoDeCuidado o = para(d);
+        return o == null ? Set.of() : Set.copyOf(ids(o.getEvitarExercicios()));
+    }
+
+    List<UUID> preferirExercicios(DadosDoCuidado d) {
+        OrientacaoDeCuidado o = para(d);
+        return o == null ? List.of() : ids(o.getPreferirExercicios());
+    }
+
+    static List<UUID> ids(String separadosPorVirgula) {
+        return separadosPorVirgula == null ? List.of()
+                : Arrays.stream(separadosPorVirgula.split(",")).map(UUID::fromString).toList();
     }
 
     Set<String> evitarMarcas(DadosDoCuidado d) {

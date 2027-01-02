@@ -50,14 +50,14 @@ public class ValidadorQuestionario {
     private static final Set<String> SIM_NAO_VALORES = Set.of("sim", "nao");
     private static final Set<TipoPergunta> COM_DESTAQUE = EnumSet.of(NOTA, NUMERO, SIM_NAO, ESCOLHA_UNICA);
     private static final Set<TipoPergunta> COM_AJUDA_AUTOMATICA = EnumSet.of(TEXTO, NUMERO);
-    private static final Set<TipoPergunta> UNICOS = EnumSet.of(PESO, DATA_AUTOMATICA);
+    private static final Set<TipoPergunta> UNICOS = EnumSet.of(PESO, DATA_AUTOMATICA, TipoPergunta.CUIDADOS_DE_SAUDE);
     /**
      * Tipos fora da página pública de inscrição (D5): quem preenche ainda não é aluno nem tem login, então nada de foto,
      * endereço, peso, notas da semana ou data da atualização. Mesmo conjunto de {@code TIPOS_FORA_DA_INSCRICAO} em
      * {@code app/src/dominio/questionario.ts}.
      */
     public static final Set<TipoPergunta> FORA_DA_INSCRICAO = EnumSet.of(FOTOS, TipoPergunta.ENDERECO, PESO, NOTAS_POR_DIA,
-            DATA_AUTOMATICA, ITENS_DO_PLANO);
+            DATA_AUTOMATICA, ITENS_DO_PLANO, TipoPergunta.CUIDADOS_DE_SAUDE);
     /** ITENS_DO_PLANO: de onde vêm os itens. Cada fonte é lida da versão publicada da pasta da atualização. */
     public static final Set<String> FONTES_DE_ITENS = Set.of("ALIMENTOS_DA_DIETA", "EXERCICIOS_DO_TREINO", "DIAS_TREINADOS");
     /** ITENS_DO_PLANO: se cada item leva um motivo (texto do aluno). Ausente = {@code NENHUM}. */
@@ -227,7 +227,8 @@ public class ValidadorQuestionario {
         if (estado.finalidade == Finalidade.ANAMNESE && (tipo == DATA_AUTOMATICA || tipo == ITENS_DO_PLANO)) {
             c.erro(cp + ".tipo", "Este tipo só vale no questionário de atualização.");
         }
-        if (estado.finalidade == Finalidade.ATUALIZACAO && tipo == TipoPergunta.ENDERECO) {
+        if (estado.finalidade == Finalidade.ATUALIZACAO
+                && (tipo == TipoPergunta.ENDERECO || tipo == TipoPergunta.CUIDADOS_DE_SAUDE)) {
             c.erro(cp + ".tipo", "Este tipo só vale no questionário de anamnese.");
         }
         if (estado.finalidade == Finalidade.INSCRICAO && FORA_DA_INSCRICAO.contains(tipo)) {

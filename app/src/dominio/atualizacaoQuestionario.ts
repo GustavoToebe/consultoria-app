@@ -1,10 +1,11 @@
 import type {
-  Atualizacao, ConteudoQuestionario, ItensDisponiveis, PerguntaAtualizacao, RespostaAtualizacao, RespostasAtualizacao, TipoPergunta,
+  Atualizacao, ConteudoQuestionario, CuidadoInformado, ItensDisponiveis, PerguntaAtualizacao, RespostaAtualizacao, RespostasAtualizacao, TipoPergunta,
 } from '../api/tipos';
 import type { RascunhoAtualizacao } from '../offline/repositorioLocal';
 import { enderecoDaResposta, enderecoParaLeitura } from './cadastroDoAluno';
 import type { AjusteDoArranjo } from './listaDeDados';
 import { dataParaTela, numeroParaTela } from './formatos';
+import { textoDoInformado } from './minhaSaude';
 import { escalaDaNota, LIMITES_QUESTIONARIO, rotuloDoMotivo, semResposta, TIPOS_DE_PERGUNTA } from './questionario';
 import { avaliarRespostas, respondida, respondidaNaPergunta, respostaValida } from './respostasAtualizacao';
 
@@ -54,6 +55,8 @@ export function textoDaResposta(p: PerguntaAtualizacao, valor: RespostaAtualizac
     }
     case 'ENDERECO': return enderecoParaLeitura(enderecoDaResposta(valor)) ?? SEM_DADO;
     case 'ITENS_DO_PLANO': return textoDosItens(p, valor);
+    case 'CUIDADOS_DE_SAUDE':
+      return Array.isArray(valor) && valor.length ? (valor as unknown as CuidadoInformado[]).map(textoDoInformado).join('\n') : SEM_DADO;
     default: return SEM_DADO;
   }
 }
@@ -170,7 +173,8 @@ export function respostaLida(p: PerguntaAtualizacao, valor: RespostaAtualizacao 
     case 'TEXTO_LONGO':
     case 'EMAIL':
     case 'ACEITE':
-    case 'ENDERECO': {
+    case 'ENDERECO':
+    case 'CUIDADOS_DE_SAUDE': {
       const texto = textoDaResposta(p, valor);
       if (texto === SEM_DADO) return { forma: 'vazia' };
       return { forma: 'texto', texto, numerico: tipo === 'PESO' || tipo === 'NUMERO' || tipo === 'DATA' || tipo === 'TELEFONE' };

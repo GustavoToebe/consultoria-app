@@ -1,5 +1,5 @@
 import {
-  AlignLeft, Calendar, CalendarCheck, Camera, CircleCheck, CircleDot, ClipboardList, FileCheck, Gauge, Grid3x3, Hash, Info, ListChecks, Mail, MapPin, Phone,
+  AlignLeft, Calendar, CalendarCheck, Camera, CircleCheck, CircleDot, ClipboardList, FileCheck, Gauge, Grid3x3, Hash, HeartPulse, Info, ListChecks, Mail, MapPin, Phone,
   Rows3, Scale, Type, type LucideIcon,
 } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -15,7 +15,7 @@ import { Texto } from '../../ui/Texto';
 const ICONE_DO_TIPO: Record<TipoPergunta, LucideIcon> = {
   TEXTO: Type, TEXTO_LONGO: AlignLeft, SIM_NAO: CircleCheck, ESCOLHA_UNICA: CircleDot, MULTIPLA_ESCOLHA: ListChecks, GRADE: Grid3x3,
   NOTA: Gauge, NOTAS_POR_DIA: Rows3, NUMERO: Hash, PESO: Scale, DATA: Calendar, DATA_AUTOMATICA: CalendarCheck, TELEFONE: Phone, EMAIL: Mail,
-  ENDERECO: MapPin, FOTOS: Camera, ITENS_DO_PLANO: ClipboardList, INFORMATIVO: Info, ACEITE: FileCheck,
+  ENDERECO: MapPin, CUIDADOS_DE_SAUDE: HeartPulse, FOTOS: Camera, ITENS_DO_PLANO: ClipboardList, INFORMATIVO: Info, ACEITE: FileCheck,
 };
 
 /**
