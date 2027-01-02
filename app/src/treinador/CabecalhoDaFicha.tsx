@@ -80,7 +80,7 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, aoMarcarC
     <View style={[estilos.lateral, !emLinha && estilos.lateralEmbaixo]}>
       {/* Na caixa, o `alignSelf` do selo não o tira do centro da linha do ⋯. */}
       {situacao ? <View><Selo texto={situacao.texto} tipo={situacao.tipo} ponto={situacao.ponto} /></View> : null}
-      {aluno ? <BotaoDoWhatsApp telefone={aluno.telefone} rotulo={`Conversar com ${nome} no WhatsApp`} dica="Abrir WhatsApp" /> : null}
+      {aluno ? <BotaoDoWhatsApp telefone={aluno.telefone} alunoId={aluno.id} rotulo={`Conversar com ${nome} no WhatsApp`} dica="Abrir WhatsApp" /> : null}
       {aoMarcarCompromisso ? (
         emLinha ? <Botao rotulo="Marcar compromisso" tipo="secundario" Icone={CalendarPlus} aoTocar={aoMarcarCompromisso} />
           : <IconeBotao Icone={CalendarPlus} moldura rotulo="Marcar compromisso" aoTocar={aoMarcarCompromisso} />

@@ -4,12 +4,16 @@ import br.com.treinos.api.conversas.ConversasDtos.ArquivarRequest;
 import br.com.treinos.api.conversas.ConversasDtos.BuscarRequest;
 import br.com.treinos.api.conversas.ConversasDtos.ContadoresResponse;
 import br.com.treinos.api.conversas.ConversasDtos.ConversaResumo;
+import br.com.treinos.api.conversas.ConversasDtos.CriarInteressadoRequest;
 import br.com.treinos.api.conversas.ConversasDtos.EnviarRequest;
 import br.com.treinos.api.conversas.ConversasDtos.Filtro;
 import br.com.treinos.api.conversas.ConversasDtos.ListaResponse;
 import br.com.treinos.api.conversas.ConversasDtos.MensagemResponse;
 import br.com.treinos.api.conversas.ConversasDtos.MensagensResponse;
+import br.com.treinos.api.conversas.ConversasDtos.PorCadastroRequest;
+import br.com.treinos.api.conversas.ConversasDtos.PorCadastroResponse;
 import br.com.treinos.api.conversas.ConversasDtos.SituacaoResponse;
+import br.com.treinos.api.conversas.ConversasDtos.SobreResponse;
 import br.com.treinos.api.conversas.ConversasDtos.VincularRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -39,9 +43,11 @@ public class ConversasController {
     private static final String RESPONDER = "hasAuthority('PERM_WHATSAPP_CONVERSAS_RESPONDER')";
 
     private final ConversasService servico;
+    private final SobreAConversaService sobre;
 
-    public ConversasController(ConversasService servico) {
+    public ConversasController(ConversasService servico, SobreAConversaService sobre) {
         this.servico = servico;
+        this.sobre = sobre;
     }
 
     @PreAuthorize(VER)
@@ -120,12 +126,39 @@ public class ConversasController {
         servico.arquivar(eu.usuarioId(), id, r.arquivada());
     }
 
-    /** O dono confirma a sugestão de interessado; devolve a conversa já ligada. */
-    @PreAuthorize(RESPONDER + " and hasAuthority('PERM_INSCRICAO_LER')")
+    /** Liga à mão (aluno ou interessado) ou, com o corpo vazio, desfaz; devolve a conversa como ficou. */
+    @PreAuthorize(RESPONDER)
     @PutMapping("/whatsapp/conversas/{id}/vinculo")
     public ResponseEntity<ConversaResumo> vincular(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
-                                                   @Valid @RequestBody VincularRequest r) {
-        return semCache(servico.vincular(eu.usuarioId(), id, r.inscricaoId()));
+                                                   @RequestBody VincularRequest r) {
+        return semCache(servico.vincular(eu.usuarioId(), id, r.alunoId(), r.inscricaoId()));
+    }
+
+    @PreAuthorize(VER)
+    @GetMapping("/whatsapp/conversas/{id}/sobre")
+    public ResponseEntity<SobreResponse> sobre(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        return semCache(sobre.de(eu.usuarioId(), id));
+    }
+
+    @PreAuthorize(RESPONDER)
+    @PostMapping("/whatsapp/conversas/{id}/esconder")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void esconder(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        servico.esconder(eu.usuarioId(), id);
+    }
+
+    @PreAuthorize(RESPONDER + " and hasAuthority('PERM_INSCRICAO_ALTERAR') and hasAuthority('PERM_INSCRICAO_LER')")
+    @PostMapping("/whatsapp/conversas/{id}/interessado")
+    public ResponseEntity<ConversaResumo> criarInteressado(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                                           @Valid @RequestBody CriarInteressadoRequest r) {
+        return semCache(servico.criarInteressado(eu.usuarioId(), id, r.nome()));
+    }
+
+    @PreAuthorize(VER)
+    @PostMapping("/whatsapp/conversas/por-cadastro")
+    public ResponseEntity<PorCadastroResponse> porCadastro(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                           @RequestBody PorCadastroRequest r) {
+        return semCache(servico.porCadastro(eu.usuarioId(), r.alunoId(), r.inscricaoId()));
     }
 
     private static <T> ResponseEntity<T> semCache(T corpo) {

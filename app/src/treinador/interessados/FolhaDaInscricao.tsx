@@ -424,7 +424,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
 
   const contato = podeAlterar && estaAberta(dados.situacao) && pedido && 'pedidoId' in pedido ? pedido : null;
   const perguntarComoFoi = () => aoPedir(pedidoDeContato('como_foi'));
-  const abrirConversa = () => abrirWhatsApp(dados, () => { perguntarComoFoi(); aoRecarregar(); });
+  const abrirConversa = () => abrirWhatsApp(dados, () => { perguntarComoFoi(); aoRecarregar(); }, aoFechar);
 
   return (
     <View style={estilos.corpo}>

@@ -12,6 +12,7 @@ import { LinhaDeDado, ListaDeDados } from '../ui/ListaDeDados';
 import { QuadradoDaRede } from '../ui/RedesSociais';
 import { Texto } from '../ui/Texto';
 import { copiarTexto } from './financeiro/comum';
+import { useAbrirNasMensagens } from './mensagens/abrirPeloCadastro';
 
 const WEB = Platform.OS === 'web';
 
@@ -22,31 +23,35 @@ const WEB = Platform.OS === 'web';
  * acessível e no `title` da web; à direita, o "Copiar" do Telefone. Sem nenhuma, "Nenhuma rede informada" no tom do
  * "Não informado". Peça própria só porque a `LinhaDeDado` não tem valor tocável; nenhuma cor nem medida nova.
  */
-export function RedesDaFicha({ linhas }: { linhas: LinhaDeRede[] }) {
+export function RedesDaFicha({ linhas, alunoId }: { linhas: LinhaDeRede[]; alunoId: string }) {
   if (!linhas.length) return <Texto variante="suave">{NENHUMA_REDE}</Texto>;
   return (
     <ListaDeDados>
       {linhas.map((linha) => (
         <LinhaDeDado key={linha.marca} rotulo={linha.nome} valor={linha.identificador} vazio={NAO_INFORMADO}
-          conteudo={<AbrirRede linha={linha} />} acoes={<View style={estilos.acoes}><CopiarRede linha={linha} /></View>} />
+          conteudo={<AbrirRede linha={linha} alunoId={alunoId} />} acoes={<View style={estilos.acoes}><CopiarRede linha={linha} /></View>} />
       ))}
     </ListaDeDados>
   );
 }
 
 /** O quadrado neon da rede (o do editor, decorativo) e o identificador sublinhado (o desenho do `LinkTexto`), num alvo de 44 de altura. */
-function AbrirRede({ linha }: { linha: LinhaDeRede }) {
+function AbrirRede({ linha, alunoId }: { linha: LinhaDeRede; alunoId: string }) {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  const nasMensagens = useAbrirNasMensagens();
   // O react-native-web não repassa `title`: vai direto no elemento (como a `dica` da `LinhaDeDado`).
   const comTitulo = (el: View | null) => {
     if (WEB && el && 'setAttribute' in el && typeof el.setAttribute === 'function') el.setAttribute('title', linha.identificador);
   };
   const falha = linha.marca === 'whatsapp' ? 'Não foi possível abrir o WhatsApp. Copie o telefone e chame pelo aplicativo.' : 'Não foi possível abrir o link. Tente de novo.';
+  const fora = () => { void abrirLinkExterno(linha.url).then((ok) => { if (!ok) avisar(falha, 'perigo'); }); };
+  // Com as Mensagens ligadas, o WhatsApp abre a conversa dentro do app.
+  const abrir = linha.marca === 'whatsapp' && nasMensagens ? () => nasMensagens({ cadastro: { alunoId }, fora }) : fora;
   // Papel de botão, como a fileira antiga: no react-native-web um link sem `href` não responde ao Enter.
   return (
     <Pressable ref={comTitulo} accessibilityRole="button" accessibilityLabel={nomeDaLinhaDeRede(linha, WEB)} style={estilos.abrir}
-      onPress={() => { void abrirLinkExterno(linha.url).then((ok) => { if (!ok) avisar(falha, 'perigo'); }); }}>
+      onPress={abrir}>
       <QuadradoDaRede marca={linha.marca} pequeno />
       <Texto numberOfLines={1} numerico={linha.marca === 'whatsapp'} style={[estilos.identificador, { color: cores.texto }]}>{linha.identificador}</Texto>
     </Pressable>
