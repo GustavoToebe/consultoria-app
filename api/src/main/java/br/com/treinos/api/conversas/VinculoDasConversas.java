@@ -84,7 +84,10 @@ public class VinculoDasConversas {
     }
 
     /** Pelo telefone do cadastro do aluno ou pelo da inscrição aceita que o trouxe. */
-    private Set<UUID> alunosDoNumero(String telefone) {
+    Set<UUID> alunosDoNumero(String telefone) {
+        if (curto(telefone)) {
+            return Set.of();
+        }
         Set<String> mesmos = NumeroDoWhatsApp.variantes(telefone);
         Set<UUID> alunos = new HashSet<>();
         for (Object[] a : conversas.alunosComFinal(fim(telefone))) {
@@ -95,6 +98,21 @@ public class VinculoDasConversas {
         inscricoes(telefone, Set.of(SituacaoInscricao.ACEITA)).stream().map(InscricaoDoTelefone::alunoId)
                 .filter(Objects::nonNull).forEach(alunos::add);
         return alunos;
+    }
+
+    /** Os do cadastro do aluno e os das inscrições dele, com e sem o nono dígito. */
+    Set<String> telefonesDoAluno(UUID alunoId) {
+        Set<String> telefones = new HashSet<>();
+        for (Object[] a : conversas.telefonesDoCadastro(alunoId)) {
+            telefones.addAll(formas((String) a[0]));
+            telefones.addAll(formas((String) a[1]));
+        }
+        conversas.inscricaoDoAluno(alunoId).forEach(i -> telefones.addAll(formas((String) i[1])));
+        return telefones;
+    }
+
+    static Set<String> formas(String telefone) {
+        return NumeroDoWhatsApp.de(telefone).map(NumeroDoWhatsApp::variantes).orElse(Set.of());
     }
 
     private static boolean curto(String telefone) {

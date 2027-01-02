@@ -124,6 +124,13 @@ public class Conversa {
         atualizadoEm = agora();
     }
 
+    /** Volta a ser sem cadastro: só o dono vê. */
+    void desvincular() {
+        alunoId = null;
+        inscricaoId = null;
+        atualizadoEm = agora();
+    }
+
     void marcarLida(boolean lida) {
         naoLidas = lida ? 0 : Math.max(1, naoLidas);
         atualizadoEm = agora();

@@ -356,6 +356,7 @@ export { default as UserMinus } from 'lucide-react-native/icons/user-minus';
 export { default as UserPlus } from 'lucide-react-native/icons/user-plus';
 export { default as UserRound } from 'lucide-react-native/icons/user-round';
 export { default as UserRoundCheck } from 'lucide-react-native/icons/user-round-check';
+export { default as UserSearch } from 'lucide-react-native/icons/user-search';
 export { default as UserX } from 'lucide-react-native/icons/user-x';
 export { default as Users } from 'lucide-react-native/icons/users';
 export { default as UsersRound } from 'lucide-react-native/icons/users-round';

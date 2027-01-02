@@ -227,7 +227,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
             <Par rotulo="E-mail" valor={aluno.email} acoes={aluno.email?.trim() ? <BotoesDeContato tipo="email" valor={aluno.email} nome={aluno.nome} /> : undefined} />
             <Par rotulo="Telefone" valor={aluno.telefone} numerico
               nota={!aluno.temAcesso && !aluno.anonimizado ? NOTA_TELEFONE_SEM_ACESSO : undefined}
-              acoes={telefone ? <BotoesDeContato tipo="telefone" valor={telefone} nome={aluno.nome} comWhatsapp={!redes.whatsappNoCartao} /> : undefined} />
+              acoes={telefone ? <BotoesDeContato tipo="telefone" valor={telefone} nome={aluno.nome} comWhatsapp={!redes.whatsappNoCartao} alunoId={aluno.id} /> : undefined} />
             {sensivel ? <Par rotulo="Endereço" valor={enderecoParaLeitura(aluno.endereco)} /> : null}
             {aluno.anonimizado ? null : <LinhaDosAvisosNaFicha alunoId={aluno.id} />}
           </ListaDeDados>
@@ -235,7 +235,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
     ),
     redes: (estilo) => (
         <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={estilo}>
-          <RedesDaFicha linhas={redes.linhas} />
+          <RedesDaFicha linhas={redes.linhas} alunoId={aluno.id} />
         </Cartao>
     ),
     acompanhamento: (estilo) => (
@@ -342,10 +342,12 @@ function VerNoFinanceiro({ alunoId }: { alunoId: string }) {
  * outro país, `+595 981123456` abre `wa.me/595981123456`). Sem valor nada aparece; telefone
  * que não vira número de WhatsApp fica só com o copiar. Copiar avisa se o navegador recusou.
  */
-export function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {
+export function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true, alunoId }: {
   tipo: 'email' | 'telefone'; valor: string | null | undefined; nome: string;
   /** `false` com rede no cartão "Redes sociais": o WhatsApp mora numa linha dele. */
   comWhatsapp?: boolean;
+  /** Na ficha: o `BotaoDoWhatsApp` abre a conversa nas Mensagens quando elas estão ligadas. */
+  alunoId?: string;
 }) {
   const { avisar } = useAviso();
   const texto = valor?.trim();
@@ -357,7 +359,7 @@ export function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {
   return (
     <View style={estilos.botoes}>
       <IconeBotao Icone={Copy} moldura compacto rotulo={`Copiar ${oQue.toLowerCase()} de ${nome}`} aoTocar={copiar} />
-      {tipo === 'telefone' && comWhatsapp ? <BotaoDoWhatsApp telefone={texto} compacto rotulo={`Abrir WhatsApp de ${nome}`} /> : null}
+      {tipo === 'telefone' && comWhatsapp ? <BotaoDoWhatsApp telefone={texto} compacto alunoId={alunoId} rotulo={`Abrir WhatsApp de ${nome}`} /> : null}
     </View>
   );
 }
