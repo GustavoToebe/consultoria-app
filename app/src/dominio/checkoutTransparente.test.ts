@@ -4,12 +4,25 @@ import {
   erroCpfCnpjPagador,
   erroCpfPagador,
   formatarPercentualBps,
+  janelaPorCima,
   mascaraCpf,
   mascaraCpfCnpj,
   validarCnpj,
   validarCpf,
   validarCpfCnpj,
 } from './checkoutTransparente';
+
+describe('janela da página de pagamento por cima do app', () => {
+  it('no computador fica no meio da janela do app', () => {
+    expect(janelaPorCima({ x: 0, y: 0, largura: 1366, altura: 768 })).toBe('popup,width=480,height=720,left=443,top=24');
+    // Janela do app no segundo monitor: a de pagamento nasce sobre ela.
+    expect(janelaPorCima({ x: 1920, y: 100, largura: 1280, altura: 900 })).toBe('popup,width=480,height=720,left=2320,top=190');
+  });
+
+  it('nunca passa do tamanho da janela do app', () => {
+    expect(janelaPorCima({ x: 0, y: 0, largura: 390, altura: 640 })).toBe('popup,width=390,height=640,left=0,top=0');
+  });
+});
 
 describe('máscaras de documento do pagamento no app', () => {
   it('CPF e CPF/CNPJ', () => {

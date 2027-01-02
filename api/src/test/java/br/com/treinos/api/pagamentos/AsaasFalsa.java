@@ -88,6 +88,8 @@ public final class AsaasFalsa implements AutoCloseable {
     private volatile java.util.function.Consumer<String> aoCriarPagamento;
     private volatile boolean chaveRecusada;
     private volatile boolean exclusaoRecusada;
+    private volatile boolean callbackRecusado;
+    private final AtomicInteger criacoesQueFalham = new AtomicInteger();
 
     public AsaasFalsa() {
         try {
@@ -123,6 +125,20 @@ public final class AsaasFalsa implements AutoCloseable {
         aoCriarPagamento = null;
         chaveRecusada = false;
         exclusaoRecusada = false;
+        callbackRecusado = false;
+        criacoesQueFalham.set(0);
+    }
+
+    /** {@code POST /payments} com {@code callback} responde 400, como conta sem o domínio cadastrado: nada é criado. */
+    public AsaasFalsa recusarCallback(boolean recusar) {
+        this.callbackRecusado = recusar;
+        return this;
+    }
+
+    /** As próximas {@code n} criações ({@code POST /payments}) respondem 503. */
+    public AsaasFalsa falharProximasCriacoes(int n) {
+        criacoesQueFalham.set(n);
+        return this;
     }
 
     /** Consultar ou apagar uma cobrança responde 401, como com a chave não aceita. */
@@ -453,6 +469,14 @@ public final class AsaasFalsa implements AutoCloseable {
         }
         if (!problemas.isEmpty()) {
             falhar(troca, "/payments", problemas);
+            return;
+        }
+        if (criacoesQueFalham.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+            responder(troca, 503, "{\"errors\":[{\"description\":\"indisponivel\"}]}");
+            return;
+        }
+        if (callbackRecusado && corpo.has("callback")) {
+            responder(troca, 400, "{\"errors\":[{\"description\":\"dominio nao cadastrado\"}]}");
             return;
         }
         java.util.function.Consumer<String> gancho = aoCriarPagamento;

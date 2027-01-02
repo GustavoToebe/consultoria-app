@@ -8,7 +8,7 @@ import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { type DietaSalva, useDietaDoAluno } from '../../aluno/useDietaDoAluno';
 import { ErroApi } from '../../api/cliente';
 import { pesosAluno } from '../../api/rotas';
-import type { ConteudoDieta, VersaoDetalhe } from '../../api/tipos';
+import type { AlergenosDaDieta, ConteudoDieta, VersaoDetalhe } from '../../api/tipos';
 import { dietaDoPlanoAnterior, normalizarDieta } from '../../dominio/dieta';
 import { useAluno } from '../../offline/AlunoProvider';
 import { imprimir } from '../../pdf/imprimir';
@@ -51,7 +51,7 @@ export default function DietaAluno() {
       {temDieta ? null : agua(false)}
       {escolhida ? (
         escolhida.planos.dieta ? (
-          <Dieta data={dia.data} versao={escolhida.planos.dieta} salva={false} aguaNoCartao={!!dados?.dieta?.conteudo.aguaLitros && dados.dieta.id === escolhida.planos.dieta.id}
+          <Dieta data={dia.data} versao={escolhida.planos.dieta} alergenos={escolhida.planos.alergenos} salva={false} aguaNoCartao={!!dados?.dieta?.conteudo.aguaLitros && dados.dieta.id === escolhida.planos.dieta.id}
             lado={agua} />
         ) : (
           <Vazio titulo="Sem dieta neste plano" texto="Este plano só tem treino publicado." />
@@ -65,13 +65,13 @@ export default function DietaAluno() {
       ) : null}
       {escolhida ? null : !dados && carregando ? <Esqueleto /> : null}
       {escolhida ? null : dados && !dados.dieta ? <Vazio titulo="Sem plano de dieta" texto="Seu treinador ainda não publicou a dieta." /> : null}
-      {!escolhida && dados?.dieta ? <Dieta data={dia.data} versao={dados.dieta} salva={dados.salva} aguaNoCartao={!!dados.dieta.conteudo.aguaLitros} lado={agua} /> : null}
+      {!escolhida && dados?.dieta ? <Dieta data={dia.data} versao={dados.dieta} alergenos={dados.dieta.alergenos} salva={dados.salva} aguaNoCartao={!!dados.dieta.conteudo.aguaLitros} lado={agua} /> : null}
     </TelaDoAluno>
   );
 }
 
 /** A dieta do aluno com o PDF montado pelo pacote (marca e nome do aluno) e o peso dele, que só o servidor tem. */
-function Dieta({ data, versao, salva, aguaNoCartao, lado }: { data: string; versao: VersaoDetalhe<ConteudoDieta>; salva: DietaSalva; aguaNoCartao: boolean; lado: (noApoio: boolean) => ReactNode }) {
+function Dieta({ data, versao, alergenos, salva, aguaNoCartao, lado }: { data: string; versao: VersaoDetalhe<ConteudoDieta>; alergenos?: AlergenosDaDieta | null; salva: DietaSalva; aguaNoCartao: boolean; lado: (noApoio: boolean) => ReactNode }) {
   const { pacote } = useAluno();
   const contato = useContatoDoPdf();
   const { avisar } = useAviso();
@@ -101,5 +101,6 @@ function Dieta({ data, versao, salva, aguaNoCartao, lado }: { data: string; vers
       }),
     );
   };
-  return <DietaDoAluno data={data} versao={versao} salva={salva} aguaNoCartao={aguaNoCartao} aoBaixarPdf={pdf} largo lado={lado} />;
+  // `undefined` = guardada antes dos alertas (o servidor sempre manda o campo): não é o mesmo que "sem cuidado".
+  return <DietaDoAluno data={data} versao={versao} alergenos={alergenos ?? null} semConferirAlergenos={alergenos === undefined} salva={salva} aguaNoCartao={aguaNoCartao} aoBaixarPdf={pdf} largo lado={lado} />;
 }

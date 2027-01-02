@@ -86,7 +86,8 @@
           "savePhotosPermission": "O Overtraining salva na sua galeria só a imagem do treino que você escolher baixar.",
           "granularPermissions": ["photo"]
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "runtimeVersion": {
       "policy": "fingerprint"

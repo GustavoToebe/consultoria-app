@@ -48,3 +48,27 @@ describe('useDietaDoAluno: quando usa a dieta salva', () => {
     expect(tela.erro).toBeInstanceOf(ErroApi);
   });
 });
+
+describe('useDietaDoAluno: os alertas de alérgeno ficam no aparelho', () => {
+  const alergenos = { restrito: false, alergias: ['Leite'], semAlerta: [], alimentos: [] };
+
+  it('guarda os alertas junto da dieta, e sem conexão a salva continua com eles', async () => {
+    mockDieta.mockResolvedValue({ dieta: { id: 'd1' }, pastaConcluidaEm: null, pastaAtual: true, alergenos });
+    mockRepositorio.lerDieta.mockResolvedValue(null);
+    let montado!: import('react-test-renderer').ReactTestRenderer;
+    await Renderer.act(async () => {
+      montado = Renderer.create(<Sonda aoRender={guardar} />);
+    });
+    await Renderer.act(async () => montado.unmount());
+    const guardada = { id: 'd1', pastaConcluidaEm: null, pastaAtual: true, alergenos };
+    expect(mockRepositorio.salvarDieta).toHaveBeenLastCalledWith(guardada);
+
+    mockDieta.mockRejectedValue(new ErroApi(0, 'X', 'x'));
+    mockRepositorio.lerDieta.mockResolvedValue(guardada);
+    await Renderer.act(async () => {
+      montado = Renderer.create(<Sonda aoRender={guardar} />);
+    });
+    await Renderer.act(async () => montado.unmount());
+    expect(tela.dados).toEqual({ dieta: guardada, salva: 'semConexao' });
+  });
+});

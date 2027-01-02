@@ -2,7 +2,7 @@ import { CalendarClock, Save } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { PlanoResumo, Problema, ResultadoValidacao, TipoPlano } from '../../api/tipos';
+import type { PlanoResumo, ResultadoValidacao, TipoPlano } from '../../api/tipos';
 import {
   contagemPublicavel, itensParaPublicar, MOTIVO_NADA_A_PUBLICAR_NA_PASTA, resumoDosResultados, ROTULO_DO_TIPO, rotuloDoPublicarAlteracoes,
   textoDoResultado, type ItemDaPasta, type ResultadoDoItem,
@@ -23,7 +23,7 @@ import { Texto } from '../../ui/Texto';
 import { BotaoDividido } from '../BotaoDePublicarDaPasta';
 import { usePlanosDaPasta } from '../usePlanosDaPasta';
 import { chaveDoItem, useItensDaSessao } from './sessaoDaPasta';
-import { falhaDoItemDaPasta, publicarItemDaPasta, salvarItemDaPasta, type ResultadoPublicacao, type usePlanoEditor } from './usePlanoEditor';
+import { falhaDoItemDaPasta, problemasNaLinha, publicarItemDaPasta, salvarItemDaPasta, type ResultadoPublicacao, type usePlanoEditor } from './usePlanoEditor';
 
 type Editor<C> = ReturnType<typeof usePlanoEditor<C>>;
 
@@ -124,7 +124,6 @@ export function PublicarAlteracoesDaPasta<C>({ tipo, editor, plano, pendentes, m
   };
 
   const comAvisos = (linhas ?? []).filter((l) => l.resultado.tipo === 'avisos').map((l) => l.item);
-  const avisosDe = (r: ResultadoDoItem): Problema[] => (r.tipo === 'avisos' ? r.avisos : r.tipo === 'erros' ? r.erros : []);
 
   return (
     <>
@@ -173,7 +172,7 @@ export function PublicarAlteracoesDaPasta<C>({ tipo, editor, plano, pendentes, m
                     tipo={l.resultado.tipo === 'publicado' ? 'sucesso' : l.resultado.tipo === 'avisos' ? 'atencao' : 'perigo'} />
                 </View>
                 <Texto variante="pequeno">{textoDoResultado(l.resultado)}</Texto>
-                {avisosDe(l.resultado).slice(0, 5).map((p, k) => <Texto key={k} variante="pequeno">• {p.mensagem}</Texto>)}
+                {problemasNaLinha(l.resultado).map((p, k) => <Texto key={k} variante="pequeno">• {p.mensagem}</Texto>)}
               </View>
             ))}
           </View>

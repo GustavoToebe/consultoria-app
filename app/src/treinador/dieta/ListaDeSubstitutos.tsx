@@ -16,6 +16,7 @@ import {
 import { chaveDoItemDaTaco } from '../../dominio/taco';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { AlcaDeArraste, type ArrasteDaLista, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Grade } from '../../ui/Grade';
@@ -138,6 +139,7 @@ function LinhaDoSubstituto({ s, indice, cartao, altura, arraste, origem, diferen
           <Texto variante="pequeno" cor={cores.atencao} numberOfLines={1} style={estilos.textoDoAviso}>{aviso}</Texto>
         </View>
       ) : null}
+      <AlertaDeAlergeno itens={[s]} />
       <View testID="macros-do-substituto"><ValoresDaDieta totais={totais} inicio semKcal /></View>
     </View>
   );

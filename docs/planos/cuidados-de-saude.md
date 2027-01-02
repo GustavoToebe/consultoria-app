@@ -39,7 +39,7 @@ O app não diagnostica, não prescreve e não decide. Nível e orientação são
 | --- | --- | --- | --- |
 | D1 | Tipos, campos, situações e níveis | Os do pedido, sem retirar nenhum | Gustavo, 24/12 |
 | D2 | Ordem e corte | A1, A3, A5, A2, A4; uma branch por entrega | Gustavo, 24/12 |
-| D3 | Alertas em produção | Desligados até a classificação revisada chegar | Gustavo, 24/12 |
+| D3 | Alertas em produção | Desligados até a classificação revisada chegar. Na dieta, substituída em 02/01 ([alergenos-na-dieta.md](alergenos-na-dieta.md), A1 e A3) | Gustavo, 24/12 |
 | D4 | "Nenhum da lista" e falta de dado | Nunca viram "seguro", "liberado" ou "não contém" | Gustavo, 24/12 |
 | D5 | Alergia e intolerância informadas | Já alertam antes de confirmar | Gustavo, 24/12 |
 | D6 | "Não usar" em aberto ao publicar | Uma confirmação com lista e motivo; não bloqueia | Gustavo, 24/12 |

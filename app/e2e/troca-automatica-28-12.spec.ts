@@ -78,13 +78,23 @@ function contarCargas(page: Page) {
   return contagem;
 }
 
+const MINUTO = 60_000;
+
+/**
+ * Pula o relógio sem `clock.fastForward`: ele corre junto com o timer de tempo real do próprio relógio falso e às vezes a
+ * hora volta o salto inteiro, parando os `setInterval` do app (Playwright 1.56.1).
+ */
+async function passarTempo(page: Page, ms: number) {
+  await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + ms);
+}
+
 /** O app vai para o segundo plano, o tempo passa e ele volta. */
-async function segundoPlano(page: Page, tempo = '03:00') {
+async function segundoPlano(page: Page, ms = 3 * MINUTO) {
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await page.clock.fastForward(tempo);
+  await passarTempo(page, ms);
   await page.evaluate(() => {
     delete (document as unknown as { hidden?: boolean }).hidden;
     document.dispatchEvent(new Event('visibilitychange'));
@@ -156,7 +166,7 @@ test('aberta por dias e duas versões seguidas: troca na volta e na próxima tel
   // Dois dias parado em segundo plano, com deploy no meio.
   deploy.versao = 'aaaaaaaaaaaa';
   const recarregou = page.waitForEvent('load');
-  await segundoPlano(page, '48:00:00');
+  await segundoPlano(page, 48 * 60 * MINUTO);
   await recarregou;
   await expect.poll(() => emUso(page)).toBe('aaaaaaaaaaaa');
   await expect(page).toHaveURL(`${deploy.url}/treinador/alunos/novo`);
@@ -172,7 +182,7 @@ test('aberta por dias e duas versões seguidas: troca na volta e na próxima tel
   await expect(outra.getByRole('heading', { name: 'Alunos', level: 1 })).toBeVisible();
 
   // Segundo deploy: a próxima troca de tela abre o destino já na versão nova.
-  await page.clock.fastForward('06:00');
+  await passarTempo(page, 6 * MINUTO);
   await tocar(page);
   deploy.versao = 'bbbbbbbbbbbb';
   await conferir(page);
@@ -208,7 +218,7 @@ test('editor com alteração não troca; a barra só aparece depois de 30 minuto
   await segundoPlano(page);
   await page.waitForTimeout(3000);
   await expect(barra(page)).toHaveCount(0);
-  await page.clock.fastForward('31:00');
+  await passarTempo(page, 31 * MINUTO);
   await expect(barra(page)).toBeVisible();
   await page.screenshot({ path: 'test-results/troca-automatica-barra.png' });
   expect(cargas.n).toBe(0);
@@ -264,7 +274,7 @@ test('sem internet só troca na volta; HTML velho ou conexão lenta com a pessoa
   const assentados = await caches();
 
   // Outra versão no `/version.json`, mas o HTML que chega ainda é o velho: não recarrega nem apaga nada.
-  await page.clock.fastForward('06:00');
+  await passarTempo(page, 6 * MINUTO);
   await tocar(page);
   deploy.versao = 'bbbbbbbbbbbb';
   deploy.html = 'aaaaaaaaaaaa';
@@ -282,7 +292,7 @@ test('sem internet só troca na volta; HTML velho ou conexão lenta com a pessoa
   deploy.html = null;
   deploy.atraso = 3000;
   await page.evaluate(() => window.caches.keys().then((n) => Promise.all(n.map((c) => window.caches.delete(c)))));
-  await page.clock.fastForward('06:00');
+  await passarTempo(page, 6 * MINUTO);
   await tocar(page);
   const pacotesAntes = pacotes();
   await segundoPlano(page);

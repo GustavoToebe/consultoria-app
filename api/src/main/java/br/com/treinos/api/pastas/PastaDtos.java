@@ -32,7 +32,7 @@ public final class PastaDtos {
      */
     public record ReplicarPastaRequest(@NotBlank @Size(max = 120) String titulo, LocalDate inicio, LocalDate fim,
                                        Boolean finalizarOrigem, Boolean iniciar, Boolean avisarAluno,
-                                       Boolean confirmarAvisos) {
+                                       Boolean confirmarAvisos, @Size(max = 64) String assinaturaDosAlertas) {
     }
 
     /**
@@ -72,9 +72,9 @@ public final class PastaDtos {
      * {@code avisarAluno}: avisa o aluno (aviso no app e push) quando liberar; ausente = avisa.
      */
     public record PublicarPastaRequest(boolean confirmarAvisos, @NotNull Map<UUID, @NotNull Long> versoes,
-                                       LocalDate liberarEm, Boolean avisarAluno) {
+                                       LocalDate liberarEm, Boolean avisarAluno, @Size(max = 64) String assinaturaDosAlertas) {
         public PublicarPastaRequest(boolean confirmarAvisos, Map<UUID, Long> versoes) {
-            this(confirmarAvisos, versoes, null, null);
+            this(confirmarAvisos, versoes, null, null, null);
         }
     }
 

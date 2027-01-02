@@ -185,6 +185,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Cartão sem sair do app (item 29): página do Asaas por cima do app e volta em "Conferindo o pagamento" | [cartao-sem-sair-do-app.md](cartao-sem-sair-do-app.md) | branch `cartao-sem-sair-29` | Em andamento: código pronto; e2e e integração Java não rodaram no PC (memória), ficam para a CI; falta revisão independente | 02/01 |
 | Mudar o repositório para a organização (mais suítes ao mesmo tempo) | [mudanca-para-organizacao.md](mudanca-para-organizacao.md) | `plano-mudanca-organizacao` | Aprovado; teste na organização feito; nada transferido | 31/12 |
 | CI e publicação mais rápidas, sem custo | [ci-mais-rapida-31-12.md](ci-mais-rapida-31-12.md) | branch `ci-rodada-4` | Itens 1 a 4 prontos; item 5 espera plano e ok | 31/12/2026 |
 | Mover treino, dieta e mobilidade para outra pasta do mesmo aluno | [mover-plano-de-pasta.md](mover-plano-de-pasta.md) | branch `mover-para-outra-pasta` | Em andamento: feito, falta revisão e lote | 30/12 |
@@ -196,6 +197,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Vitrines: página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V617 a V623) | [pagina-da-consultoria.md](pagina-da-consultoria.md) | branch `publicar-textos-7-8` (PR #617) | Em andamento: servidor, telas e textos aprovados (30/12) prontos; textos das partes 7 e 8 dos Posts aprovados (30/12); publicação junto dos [posts](posts-materiais-e-estilos.md) | 01/01 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Cuidados de saúde, com alerta explicado ao montar treino, dieta e mobilidade (pedido do Gustavo, 24/12) | [cuidados-de-saude.md](cuidados-de-saude.md) | branch `planos-saude-e-ciclo` | Plano aprovado (pacote de 29/12); em andamento | 25/12 |
+| Alérgenos na dieta: "Contém" e "Não conferido" no alimento (item 26, pedido de 02/01) | [alergenos-na-dieta.md](alergenos-na-dieta.md) | branch `cuidados-alergenos-26` | Em andamento: código pronto, falta revisão, números de impacto e decisão sobre o Batel |
 | Ciclo menstrual refeito (pedido do Gustavo, 24/12) | [ciclo-refeito.md](ciclo-refeito.md) | branch `planos-saude-e-ciclo` | Plano aprovado (pacote de 29/12); em andamento | 25/12 |
 | Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador-pr2` | Em andamento: link com nome pronto, falta a regra da prévia no proxy de produção | 01/01/2027 |
 | Mensagens: o WhatsApp do treinador dentro do app (conversas, conexão própria, conversas antigas), em 7 PRs, com a chave desligada | [whatsapp-conversas.md](whatsapp-conversas.md) | branch `mensagens-t002` (junta `mensagens-conversas` e `mensagens-telas`) | T-002, telas de texto e mídia (T-003) escritas, juntadas à `main` (V632 a V634), chave desligada; faltam revisão separada (migration, tenant, permissão, webhook, LGPD) e a fila de lotes | 02/01/2027 |
@@ -547,6 +549,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Cartão sem sair do app, domínio no Asaas (02/01/2027):** a volta automática depende de o endereço do app estar cadastrado na subconta do treinador (`site`), que a API não informa; sem isso o pagamento funciona e a fatura não volta sozinha. Origem: [cartao-sem-sair-do-app.md](cartao-sem-sair-do-app.md). Próximo: Gustavo.
 - **App de computador, Tarefas (01/01/2027):** falta, se o Gustavo quiser, a rota de apagar tarefa (D14). Não conferido no programa real se o aviso sai com a janela escondida na bandeja. Origem: [desktop-painel-tarefas-e-foco.md](desktop-painel-tarefas-e-foco.md). Próximo: coordenador.
 - **App de computador, Foco e relógio (02/01/2027):** conferir no programa real o som e a notificação com a janela escondida na bandeja, a suspensão de verdade e o Mac; confirmar D18, D19, D21 e D26. Origem: [desktop-painel-tarefas-e-foco.md](desktop-painel-tarefas-e-foco.md). Próximo: Gustavo.
 - **Posts, item 45 (02/01/2027):** API, telas, Ajuda e novidade prontas na branch `posts-autorizacao-45`, com texto e decisões aprovados e menor de 18 tratado; faltam publicar e a revisão jurídica (o aviso de privacidade ainda não cita o uso do texto do aluno em posts). Origem: [criador-de-posts-24-12.md](criador-de-posts-24-12.md). Próximo: Gustavo.

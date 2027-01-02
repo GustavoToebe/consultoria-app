@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import type { FinanceiroDoAluno } from '../src/api/financeiroTipos';
 import { ALUNO, json, sessao, simularApi, type RespostasApi } from './api-falsa';
@@ -10,8 +10,8 @@ import { fixarHoje, sessaoDeAluno } from './aluno';
  * abre FolhaCheckoutTransparente sem sair do app ->
  * pede CPF quando ausente -> gera QR Code Pix + Copia e Cola ->
  * confirma via polling ("Pagamento confirmado!") +
- * cartão pela página de pagamento do Asaas: "Pagar com cartão" abre a URL https fora do app e, ao voltar, o app confere a
- * situação. Nenhum campo de cartão existe no app.
+ * cartão pela página de pagamento do Asaas: "Pagar com cartão" abre a URL https por cima do app, que volta por
+ * `/pagamento-conferindo` e fecha sozinha; só a situação da API confirma. Nenhum campo de cartão existe no app.
  */
 
 const PASTA_SWARM = 'C:/Users/gusta/.gemini/antigravity/brain/b355d9f2-0cd6-4d13-b55f-caccceb70abe';
@@ -23,7 +23,7 @@ const COBRANCA_A_VENCER_ID = 'c0000000-0000-4000-8000-000000000102';
 const URL_DA_FATURA = 'https://pagamento.asaas.exemplo.invalid/i/fatura-ficticia';
 
 const TEMAS = ['ESCURO', 'CLARO', 'AREIA'] as const;
-const LARGURAS = [390, 1280] as const;
+const LARGURAS = [390, 1366] as const;
 
 type FinanceiroDoAlunoOvertraining = FinanceiroDoAluno & {
   overtrainingPayDisponivel: boolean;
@@ -185,12 +185,11 @@ async function abrirContaAlunoComOvertrainingPay(page: Page, cpfCadastrado = fal
 }
 
 for (const largura of LARGURAS) {
-  test(`aluno em ${largura}px: parcela vencida de Contrato Fechado -> Pix com CPF + polling e cartão pela página do Asaas`, async ({ page, context }) => {
+  test(`aluno em ${largura}px: parcela vencida de Contrato Fechado -> Pix com CPF + polling e cartão pela página do Asaas`, async ({ page, context, baseURL }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await definirTema(page, 'CLARO');
     await areaDeTransferencia(page);
-    await context.route('https://pagamento.asaas.exemplo.invalid/**', (route) =>
-      route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Fatura Asaas</title><p>Pagamento externo</p>' }));
+    await paginaDoAsaas(context, baseURL);
     const { api, pixPedidos, faturaPedidos, fatura, obterConsultasSituacao } = await abrirContaAlunoComOvertrainingPay(page, false);
 
     // 1. Parcela vencida de Contrato Fechado visível e abre Checkout Transparente sem sair do app
@@ -244,10 +243,15 @@ for (const largura of LARGURAS) {
     expect(await popup.evaluate(() => window.opener)).toBeNull();
     expect(faturaPedidos).toHaveLength(1);
     expect(faturaPedidos[0] ?? null).toBeNull();
-    await expect(folhaCartao.getByText(/Aguardando pagamento/)).toBeVisible();
+    await expect(folhaCartao.getByText(/Conferindo o pagamento/)).toBeVisible();
 
-    // 5. Ao voltar ao app, confere a situação com a rota situacao e confirma quando PAGA
-    await popup.close();
+    // 5. A página do Asaas volta pela rota do app, que se fecha sozinha; a volta não confirma nada. A janela da volta é do
+    // mesmo navegador, então renova a mesma sessão: recusada (401), ela apagaria o perfil salvo e esta aba sairia da conta.
+    await simularApi(popup, { ...(await sessaoDeAluno(popup)), ...(await sessao(popup, ALUNO, { pagamentosHabilitados: true })) });
+    await Promise.all([popup.waitForEvent('close'), popup.getByRole('link', { name: 'Pagar' }).click()]);
+    await expect(folhaCartao.getByText('Pagamento confirmado!')).toHaveCount(0);
+
+    // 6. Confirma só quando a rota situacao diz PAGA
     const antes = fatura.consultas;
     fatura.paga = true;
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -280,3 +284,85 @@ for (const tema of TEMAS) {
     });
   }
 }
+
+/** Faz as vezes da fatura do Asaas: "Pagar" leva ao endereço de volta, como o `callback` de verdade. */
+async function paginaDoAsaas(context: BrowserContext, baseURL: string | undefined) {
+  await context.route('https://pagamento.asaas.exemplo.invalid/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: `<title>Fatura Asaas</title><a href="${baseURL}/pagamento-conferindo">Pagar</a>` }));
+}
+
+async function abrirFolhaDoCartao(page: Page) {
+  await page.getByRole('button', { name: /Pagar agora: Parcela 3\/6/i }).click();
+  return page.getByRole('dialog', { name: 'Pagamento no app' });
+}
+
+for (const largura of LARGURAS) {
+  test(`cartão em ${largura}px: dois toques pedem uma fatura e fechar sem pagar deixa a cobrança em aberto`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await paginaDoAsaas(context, baseURL);
+    const { api, faturaPedidos, fatura } = await abrirContaAlunoComOvertrainingPay(page, true);
+    const folha = await abrirFolhaDoCartao(page);
+    const janelas: Page[] = [];
+    page.on('popup', (p) => janelas.push(p));
+    // A fatura demora um pouco, como a de verdade: o segundo toque chega com o primeiro pedido ainda no ar.
+    await page.route('**/overtraining-pay/fatura', async (route) => {
+      await new Promise((ok) => setTimeout(ok, 300));
+      await route.fallback();
+    });
+
+    await folha.getByRole('button', { name: 'Pagar com cartão' }).dblclick();
+    await expect.poll(() => janelas.length).toBe(1);
+    await janelas[0].waitForURL(URL_DA_FATURA);
+    await janelas[0].close();
+
+    await expect(folha.getByText(/a cobrança continua em aberto/)).toBeVisible();
+    await expect.poll(() => fatura.consultas, { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect(folha.getByText('Pagamento confirmado!')).toHaveCount(0);
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: test.info().outputPath(`cartao-conferindo-${largura}.png`) });
+    await folha.getByRole('button', { name: /Fechar/ }).first().click();
+    await expect(page.getByText('Parcela 3/6')).toBeVisible();
+    expect(faturaPedidos).toHaveLength(1);
+    expect(janelas).toHaveLength(1);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`volta do pagamento em ${largura}px, aberta à mão e sem sessão: só "Conferindo o pagamento"`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const api = await simularApi(page, {});
+    // Com história na aba o navegador não deixa o script fechá-la, como numa aba em que a pessoa digitou o endereço.
+    await page.goto('/privacidade');
+    await page.goto('/pagamento-conferindo?status=CONFIRMED&cobrancaId=forjada');
+
+    await expect(page.getByRole('heading', { name: 'Conferindo o pagamento' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ir para a minha conta' })).toBeVisible();
+    await expect(page.getByText(/confirmado/i)).toHaveCount(0);
+    await expect(page).toHaveURL(/pagamento-conferindo/);
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: test.info().outputPath(`volta-${largura}.png`) });
+    expect(api.pedidos.filter((p) => p.metodo !== 'GET' && !p.caminho.startsWith('/auth/'))).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('janela por cima bloqueada: o cartão abre na aba de sempre', async ({ page, context, baseURL }) => {
+  await page.addInitScript(() => {
+    const abrir = window.open.bind(window);
+    window.open = (url, alvo, medidas) => {
+      if (!medidas) return abrir(url, alvo);
+      (window as unknown as { __medidas?: string }).__medidas = medidas;
+      return null;
+    };
+  });
+  await paginaDoAsaas(context, baseURL);
+  const { faturaPedidos } = await abrirContaAlunoComOvertrainingPay(page, true);
+  const folha = await abrirFolhaDoCartao(page);
+
+  const [aba] = await Promise.all([
+    page.waitForEvent('popup'),
+    folha.getByRole('button', { name: 'Pagar com cartão' }).click(),
+  ]);
+  await aba.waitForURL(URL_DA_FATURA);
+  expect(await page.evaluate(() => (window as unknown as { __medidas?: string }).__medidas)).toMatch(/^popup,width=/);
+  expect(faturaPedidos).toHaveLength(1);
+});

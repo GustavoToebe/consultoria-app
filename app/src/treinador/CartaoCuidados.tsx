@@ -96,7 +96,7 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
       {/* Vazio em uma linha (30/12): o bloco alto desequilibrava as colunas da ficha. */}
       {dados && !contagem ? <Texto variante="suave">Nenhum cuidado cadastrado</Texto> : null}
       {/* Sem os alertas (A5), o cadastro não pode passar falsa segurança. */}
-      {emAberto.length > 0 ? <Texto variante="pequeno">O app ainda não confere o plano com estes cuidados.</Texto> : null}
+      {emAberto.length > 0 ? <Texto variante="pequeno">O app não confere treino nem mobilidade com estes cuidados. Na dieta, confira sempre o rótulo.</Texto> : null}
       {emAberto.filter((c) => c.anotacaoARevisar).map((c) => (
         <Alerta key={c.id} tom="atencao" titulo={tituloDoCuidado(c)}
           texto="Esta anotação é interna e o Over não lê. Se houver restrição de treino, passe para a orientação.">

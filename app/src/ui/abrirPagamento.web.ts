@@ -1,3 +1,4 @@
+import { janelaPorCima } from '../dominio/checkoutTransparente';
 import { linkParaAbrir } from '../dominio/links';
 import type { BuscarLinkDePagamento, ResultadoDoPagamento, TextosDaEspera } from './abrirPagamentoTipos';
 
@@ -9,9 +10,14 @@ import type { BuscarLinkDePagamento, ResultadoDoPagamento, TextosDaEspera } from
  *
  * Sem `noopener` (com ele `window.open` devolve `null` e não dá para navegar a aba depois): o `opener` é zerado à mão
  * antes de sair do nosso site, para a página de pagamento não alcançar o app.
+ *
+ * `porCima` (fatura do Asaas) pede uma janela menor sobre o app; se ela não abrir, vale a aba de sempre.
  */
-export async function abrirPagamento(buscar: BuscarLinkDePagamento, espera: TextosDaEspera = { titulo: 'Pagamento', texto: 'Abrindo o pagamento...' }): Promise<ResultadoDoPagamento> {
-  const aba = window.open('about:blank', '_blank');
+export async function abrirPagamento(buscar: BuscarLinkDePagamento, espera: TextosDaEspera = { titulo: 'Pagamento', texto: 'Abrindo o pagamento...' }, porCima = false): Promise<ResultadoDoPagamento> {
+  const janela = porCima
+    ? window.open('about:blank', '_blank', janelaPorCima({ x: window.screenX, y: window.screenY, largura: window.outerWidth, altura: window.outerHeight }))
+    : null;
+  const aba = janela ?? window.open('about:blank', '_blank');
   if (!aba) return 'bloqueada';
   try {
     aba.opener = null;

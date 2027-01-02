@@ -22,6 +22,7 @@ import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.ValidacaoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -50,6 +51,8 @@ public class CheckoutTransparenteAsaasService {
     private static final Logger log = LoggerFactory.getLogger(CheckoutTransparenteAsaasService.class);
     private static final DateTimeFormatter MES = DateTimeFormatter.ofPattern("MM/yyyy");
     private static final Set<String> HOSTS_DA_FATURA = Set.of("www.asaas.com", "sandbox.asaas.com");
+    /** Rota pública do app para onde a página do Asaas volta: só mostra que estamos conferindo, nunca dá baixa. */
+    static final String CAMINHO_DA_VOLTA = "/pagamento-conferindo";
     // Cobranças que o Asaas ainda aceita pagar; o resto (paga, em análise, estornada, apagada) não é reaproveitado.
     private static final Set<String> REAPROVEITAVEIS = Set.of("PENDING", "OVERDUE");
     private static final Set<String> EM_CONFIRMACAO = Set.of("RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH",
@@ -69,6 +72,7 @@ public class CheckoutTransparenteAsaasService {
     private final FilaDeCancelamentoAsaas fila;
     private final TransactionTemplate leitura;
     private final TransactionTemplate escrita;
+    private final String urlDaVolta;
 
     public CheckoutTransparenteAsaasService(CobrancaAlunoRepository cobrancas, SubcontaAsaasRepository subcontas,
                                             ClienteAsaasAlunoRepository clientesAsaas,
@@ -76,7 +80,8 @@ public class CheckoutTransparenteAsaasService {
                                             FormasDeRecebimentoService formas, CobrancaAutomatica automatica,
                                             CifraDePagamento cifra, AsaasCliente asaasCliente,
                                             ContaLocalRepositorio contasLocais, CalculadorDeSplitAsaas calculadorDeSplit,
-                                            FilaDeCancelamentoAsaas fila, PlatformTransactionManager transacoes) {
+                                            FilaDeCancelamentoAsaas fila, PlatformTransactionManager transacoes,
+                                            @Value("${treinos.app-url}") String appUrl) {
         this.cobrancas = cobrancas;
         this.subcontas = subcontas;
         this.clientesAsaas = clientesAsaas;
@@ -92,6 +97,7 @@ public class CheckoutTransparenteAsaasService {
         this.leitura = new TransactionTemplate(transacoes);
         this.leitura.setReadOnly(true);
         this.escrita = new TransactionTemplate(transacoes);
+        this.urlDaVolta = appUrl.replaceAll("/+$", "") + CAMINHO_DA_VOLTA;
     }
 
     public PixAlunoResponse gerarPix(UsuarioAutenticado eu, UUID cobrancaId, GerarPixAlunoRequest req) {
@@ -252,7 +258,8 @@ public class CheckoutTransparenteAsaasService {
         LocalDate vencimentoEfetivo = ctx.vencimento().isBefore(hoje) ? hoje : ctx.vencimento();
         AsaasCliente.CobrancaPixCriada criada = asaasCliente.criarCobrancaDoAluno(ctx.apiKey(),
                 new AsaasCliente.PedidoPixAsaas(customerId, ctx.valorCentavos(), vencimentoEfetivo,
-                        ctx.descricao(), cobrancaId.toString(), ctx.walletIdSubconta(), ctx.split().splits()));
+                        ctx.descricao(), cobrancaId.toString(), ctx.walletIdSubconta(), ctx.split().splits()),
+                urlDaVolta);
         if (!registrarIdAsaas(cobrancaId, ctx, criada.paymentId(), anteriorPagavel)) {
             return usarDaVencedora(ctx, cobrancaId, criada.paymentId());
         }
