@@ -47,8 +47,8 @@ Medição do Gustavo em 29/12: cerca de 30 min por execução, 10.057 testes, 10
 |---|---|---|
 | V1 | `scripts/e2e-partes.mjs`: arredondar as fatias para cima (a `sem-faixa-vazia` tem 1.038 testes, 16% do tempo, e só 2 fatias, cerca de 25 min cada) e atualizar o `e2e-tempos.json` (40 specs sem tempo) | feito (branch e2e-mais-rapida, e949b0069): a divisão já dava 3 fatias; o ganho veio dos tempos novos (parte mais lenta prevista 29,4 -> 19,3 min) |
 | V2 | `sem-faixa-vazia`: abrir cada tela uma vez por estado do menu e só mudar o tamanho da janela, com as mesmas medidas e resoluções; provar que ainda reprova uma faixa vazia de propósito | feito (29/12, branch e2e-velocidade, sem push): local, 2 workers, fatias 1 e 2 de 2.141 s para 1.448 s (mesma máquina, carga variável); 0 diferença de medida em 4.476 chaves; faixa de propósito reprovada em 1920 numa página redimensionada; falta a fatia 3 da versão final (vai na CI). O tempo do spec no e2e-tempos.json (3.895 s) é estimativa: regravar com o log do primeiro run verde |
-| V3 | Comparar 2 e 3 workers na CI (máquinas de 4 núcleos); ficar com 3 só se as falhas não aumentarem | preparado (31/12, branch ci-mais-rapida): entrada `workers` no disparo manual do `e2e.yml`; falta rodar as duas e comparar falhas e instáveis |
-| V4 | Passar de 16 para 32 partes quando o Gustavo confirmar o GitHub Pro (40 jobs) | feito (31/12, branch ci-mais-rapida), falta a CI provar |
+| V3 | Comparar 2 e 3 workers na CI (máquinas de 4 núcleos); ficar com 3 só se as falhas não aumentarem | feito (31/12): 3 workers foi mais rápido, mas falhou a mais em 2 de 3 voltas; ficam 2 |
+| V4 | Passar de 16 para 32 partes quando o Gustavo confirmar o GitHub Pro (40 jobs) | feito e medido (02/01): suíte de 25,9 para 14,3 min |
 | V5 | Consertar a causa dos testes que falham e passam sozinhos, sem tirar teste nem afrouxar asserção | a fazer |
 
 ## E2E: rascunho reduzido e suíte só no lote (pedido de 30/12/2026, PR #612)

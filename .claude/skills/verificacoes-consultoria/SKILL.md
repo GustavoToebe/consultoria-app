@@ -7,14 +7,13 @@ description: O que rodar antes de entregar no consultoria-app e as regras de CI,
 O `AGENTS.md` do repositório é a fonte e vence esta lista.
 
 ## O que rodar, pelo que mudou
-| Mudou | Rode |
+**Nenhum teste roda no PC (Gustavo, 02/01):** nada de jest, typecheck, e2e ou `mvn`. Testes rodam no GitHub, no PR em rascunho
+(`docs/regras/fluxo-de-entrega.md`).
+
+| Mudou | No PC |
 | --- | --- |
-| `api/` | `mvn verify` em `api/` (JDK 25 no `JAVA_HOME`, Docker ligado para o Testcontainers) |
-| `app/` | `npm run typecheck && npm run lint && npm test` em `app/` |
-| Tela da web | o e2e da tela: `npm run e2e -- e2e/<tela>.spec.ts` em `app/` |
+| `app/` | `npx eslint <arquivos mexidos>` em `app/` |
 | Dependência do app | `npx expo install --check` e `npx expo-doctor` (`@plataforma/web` é a exceção documentada) |
-| `scripts/` | `node --test` do script mexido |
-| `.github/scripts/` | os `*.test.sh` da pasta |
 | Texto da Ajuda (`ajuda/conteudo.ts`) | `node scripts/guias/gerar.mjs` e versione os PDFs |
 | Regra do questionário | `node scripts/questionario/gerar-fixtures.mjs` (fixture não se edita à mão) |
 
@@ -29,7 +28,7 @@ Saída grande vai ao `executor-rapido` para filtrar: falha, arquivo:linha e mens
 - Só dados fictícios. Serviço externo é sempre de mentira (servidor do JDK, MinIO do Testcontainers).
 
 ## E2E (Playwright, `app/e2e/`)
-- Na CI (`e2e.yml`), PR em rascunho roda só os specs afetados; a suíte inteira roda fora de rascunho, e só o check `suite-inteira` libera o merge (`docs/regras/fluxo-de-entrega.md`). No PC, rode o da tela antes e depois de mexer nela; tela nova ganha caso, em 390 e 1280 px.
+- Na CI (`e2e.yml`), PR em rascunho roda só os specs afetados; a suíte inteira roda fora de rascunho, e só o check `suite-inteira` libera o merge (`docs/regras/fluxo-de-entrega.md`). Tela nova ganha caso, em 390 e 1280 px.
 - A API é simulada em `e2e/api-falsa.ts`: rota não simulada vira 404 em `naoTratadas`, exceção da página vai para
   `errosDaPagina`. Só dados fictícios.
 - `app/node_modules` em link de outro worktree: monte com
@@ -39,8 +38,8 @@ Saída grande vai ao `executor-rapido` para filtrar: falha, arquivo:linha e mens
 - Use o Chromium já instalado (`PW_CHROMIUM`). Não baixe browser novo.
 
 ## CI e deploy
-- Os minutos do Actions são contados. Testes locais verdes antes de subir, commits juntos e **um push por lote**.
-- Nunca dispare workflow à mão nem reexecute job que falhou sem corrigir a causa.
+- Commits juntos e **um push por entrega pronta**.
+- Nunca dispare workflow à mão (exceção: o disparo com `specs` do "Falhou" em `fluxo-de-entrega.md`) nem reexecute job que falhou sem corrigir a causa.
 - Push só de `*.md` ou `docs/` não roda a CI.
 - A CI testa e publica só a parte que mudou (`.github/scripts/partes-mudadas.sh`) e não repete teste que já passou
   no PR com a mesma árvore (`arvore-ja-testada.sh`). Na dúvida, os scripts mandam testar tudo; mexeu neles, rode os

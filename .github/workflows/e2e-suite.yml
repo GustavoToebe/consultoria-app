@@ -82,7 +82,8 @@ jobs:
       options: --init --ipc=host
       env:
         TZ: UTC # como o runner; a imagem traz outro fuso
-    timeout-minutes: 60 # E2E_PARTES: acima do limite de jobs simultâneos da conta (somando os outros da CI), as partes esperam vaga
+    # 90: rascunho que roda todos os specs vai em 6 partes, cerca de 52 min em média e mais de 70 na parte mais lenta.
+    timeout-minutes: 90 # E2E_PARTES: acima do limite de jobs simultâneos da conta (somando os outros da CI), as partes esperam vaga
     strategy:
       fail-fast: false
       matrix:
