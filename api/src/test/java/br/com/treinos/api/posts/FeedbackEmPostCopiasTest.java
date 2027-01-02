@@ -27,6 +27,6 @@ class FeedbackEmPostCopiasTest {
     void pedacoCurtoSoSaiDoTituloDaPaginaDeOndeOBalaoSaiu() {
         Set<String> sairam = Set.of("rendi mais este mês no treino de pernas");
         assertThat(FeedbackEmPostService.tituloSemCopia("Rendi mais", sairam, true)).isEmpty();
-        assertThat(FeedbackEmPostService.tituloSemCopia("Treino de pernas", sairam, false)).isEqualTo("Treino de pernas");
+        assertThat(FeedbackEmPostService.tituloSemCopia("de pernas", sairam, false)).isEqualTo("de pernas");
     }
 }

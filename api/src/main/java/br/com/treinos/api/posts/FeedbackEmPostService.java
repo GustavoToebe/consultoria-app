@@ -302,7 +302,7 @@ public class FeedbackEmPostService {
 
     static void lembrarOQueSaiu(Set<String> sairam, List<Pagina> antes, List<Pagina> depois, Set<UUID> doAluno) {
         for (int i = 0; i < antes.size(); i++) {
-            Set<String> ficou = ValidacaoDoPost.provas(depois.get(i)).map(FeedbackEmPostService::semEnfeite)
+            Set<String> ficou = ValidacaoDoPost.provas(depois.get(i)).filter(Objects::nonNull).map(FeedbackEmPostService::semEnfeite)
                     .collect(Collectors.toSet());
             // O balão de outro aluno ou da equipe não vira "cópia" quando a página sai inteira.
             List<UUID> donos = antes.get(i).origensDosItens();
@@ -314,7 +314,7 @@ public class FeedbackEmPostService {
                     }
                 }
             }
-            ValidacaoDoPost.provas(antes.get(i)).map(FeedbackEmPostService::semEnfeite)
+            ValidacaoDoPost.provas(antes.get(i)).filter(Objects::nonNull).map(FeedbackEmPostService::semEnfeite)
                     .filter(t -> t.length() >= TRECHO_MINIMO && !ficou.contains(t)).forEach(sairam::add);
         }
     }
@@ -328,10 +328,10 @@ public class FeedbackEmPostService {
         return campo != null && sairam.stream().anyMatch(semEnfeite(campo)::contains);
     }
 
-    /** Na página de onde o balão saiu, o título costuma ser um pedaço da frase: ali vale também "está contido". */
+    /** O título costuma ser um pedaço da frase: vale também "está contido", com mínimo menor na página de onde o balão saiu. */
     static String tituloSemCopia(String titulo, Set<String> sairam, boolean deOndeSaiu) {
         String limpo = semEnfeite(titulo);
-        boolean copia = repete(titulo, sairam) || (deOndeSaiu && limpo.length() >= PEDACO_MINIMO && sairam.stream().anyMatch(t -> t.contains(limpo)));
+        boolean copia = repete(titulo, sairam) || (limpo.length() >= (deOndeSaiu ? PEDACO_MINIMO : TRECHO_MINIMO) && sairam.stream().anyMatch(t -> t.contains(limpo)));
         return copia ? "" : titulo;
     }
 

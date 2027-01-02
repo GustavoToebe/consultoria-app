@@ -78,7 +78,7 @@ test('recortar e colar entre balões de donos diferentes deixa a página sem don
 });
 
 test('o item em branco sai com o dono dele, e página sem texto de aluno não leva donos', () => {
-  const marca = { nome: 'Fictícia', corPrimaria: null, corSecundaria: null, fonteTitulo: null, logoUrl: null };
+  const marca = { nome: 'Fictícia', corPrimaria: '#C8102E', fonteTitulo: 'PADRAO', logoUrl: null } as const;
   const com = (mudanca: Parameters<typeof novaPagina>[0]) => dadosDoPost(novoPost(marca, { titulo: 't', paginas: [mudanca!] })).documento.paginas[0];
   expect(com({ tipo: 'FEEDBACKS', itens: ['a', ' ', 'b'], origens: ['x', 'y'], origensDosItens: ['x', null, 'y'] }))
     .toMatchObject({ itens: ['a', 'b'], origensDosItens: ['x', 'y'] });
