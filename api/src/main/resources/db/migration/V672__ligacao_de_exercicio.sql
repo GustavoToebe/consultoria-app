@@ -15,6 +15,8 @@ CREATE TABLE ligacao_de_exercicio (
     exercicio_id   uuid         NOT NULL,
     criada_por     uuid         NOT NULL,
     criada_em      timestamptz  NOT NULL,
+    -- Só no modelo: os uids dos itens que esta ligação marcou (o desfazer tira só esses).
+    itens          uuid[],
     desfeita_por   uuid,
     desfeita_em    timestamptz,
     CONSTRAINT ck_ligacao_de_exercicio_onde CHECK (
@@ -22,10 +24,10 @@ CREATE TABLE ligacao_de_exercicio (
         OR (receita_id IS NOT NULL AND aluno_id IS NULL AND plano_id IS NULL))
 );
 
--- Um nome ativo por plano e por modelo (dois treinadores confirmando juntos não ligam duas vezes).
+-- Um nome ativo por plano; no modelo, um por nome e exercício (dois treinadores confirmando juntos não ligam duas vezes).
 CREATE UNIQUE INDEX ux_ligacao_de_exercicio_plano ON ligacao_de_exercicio (consultoria_id, plano_id, nome_chave, cardio)
     WHERE desfeita_em IS NULL AND plano_id IS NOT NULL;
-CREATE UNIQUE INDEX ux_ligacao_de_exercicio_receita ON ligacao_de_exercicio (consultoria_id, receita_id, nome_chave, cardio)
+CREATE UNIQUE INDEX ux_ligacao_de_exercicio_receita ON ligacao_de_exercicio (consultoria_id, receita_id, nome_chave, cardio, exercicio_id)
     WHERE desfeita_em IS NULL AND receita_id IS NOT NULL;
 CREATE INDEX ix_ligacao_de_exercicio_plano ON ligacao_de_exercicio (consultoria_id, plano_id);
 CREATE INDEX ix_ligacao_de_exercicio_aluno ON ligacao_de_exercicio (consultoria_id, aluno_id);

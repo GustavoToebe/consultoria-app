@@ -54,9 +54,10 @@ public class PlanoTreinoService extends PlanoServiceBase<PlanoTreino, PlanoTrein
      */
     @Override
     protected ConteudoTreino paraGravarRascunho(ConteudoTreino novo, ConteudoTreino atual, PlanoTreino plano) {
-        // O editor devolve o id que veio da ligação: o conteúdo gravado não o carrega, para o desfazer continuar valendo.
+        // O editor devolve o id que veio da ligação: o conteúdo gravado não o carrega, para o desfazer continuar valendo. Só as
+        // ativas: o editor aberto antes de um desfazer nem chega aqui (o desfazer sobe a versão do plano: 409).
         novo = RegrasDeLigacao.retirar(novo, atual,
-                ligacoes.queOEditorPodeDevolver(plano.getId(), plano.getRascunhoAlteradoEm()));
+                ligacoes.doPlano(plano.getId()).stream().filter(RegrasDeLigacao.Ligacao::ativa).toList());
         List<ResultadoValidacao.Problema> bloqueados = intervaladoBloqueado(novo);
         if (!bloqueados.isEmpty()) {
             throw new ValidacaoException(INTERVALADO_DESLIGADO, "PLANO_INVALIDO", ResultadoValidacao.comoCampos(bloqueados));

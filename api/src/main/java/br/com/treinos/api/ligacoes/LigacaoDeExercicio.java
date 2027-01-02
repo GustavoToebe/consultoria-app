@@ -6,9 +6,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 /** Uma ligação por nome num plano do aluno ({@code planoId}) ou num modelo ({@code receitaId}). Nunca é apagada ao desfazer. */
@@ -51,6 +56,11 @@ public class LigacaoDeExercicio {
     @Column(name = "criada_em", nullable = false, updatable = false)
     private Instant criadaEm;
 
+    /** Só no modelo: os uids dos itens que esta ligação marcou. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(columnDefinition = "uuid[]")
+    private List<UUID> itens;
+
     @Column(name = "desfeita_por")
     private UUID desfeitaPor;
 
@@ -86,6 +96,16 @@ public class LigacaoDeExercicio {
     /** A cópia de um plano nasce ligada, com registro próprio; quem e quando seguem os da original (o dia vale para os pontos). */
     LigacaoDeExercicio para(UUID outroAlunoId, UUID outroPlanoId) {
         return noPlano(outroAlunoId, outroPlanoId, nome, nomeChave, cardio, exercicioId, criadaPor, criadaEm);
+    }
+
+    void marcar(Collection<UUID> uids) {
+        List<UUID> todos = new ArrayList<>(getItens());
+        todos.addAll(uids);
+        this.itens = todos;
+    }
+
+    List<UUID> getItens() {
+        return itens == null ? List.of() : itens;
     }
 
     void desfazer(UUID quem, Instant quando) {

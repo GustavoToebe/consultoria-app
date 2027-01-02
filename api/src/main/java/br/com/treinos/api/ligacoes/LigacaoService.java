@@ -54,7 +54,8 @@ import java.util.stream.Collectors;
 
 /**
  * Lista os nomes sem ligação, liga em lote e desfaz. O treinador confirma por nome; o servidor grava aluno por aluno, só
- * nos treinos que existem agora, e etiqueta o que o aluno já registrou neles. O plano e a versão publicada não mudam.
+ * nos treinos que existem agora, e etiqueta o que o aluno já registrou neles. O conteúdo do plano e a versão publicada
+ * não mudam (desfazer só sobe a versão de edição do plano, para o editor aberto recarregar).
  * shortcut: lê os planos da consultoria inteira a cada chamada; se pesar (centenas de alunos), guardar os nomes numa
  * tabela atualizada ao salvar e publicar.
  */
@@ -222,13 +223,17 @@ public class LigacaoService {
                 mexidos.add(alunoId);
             }
             for (ModelosDeTreino.Modelo m : comONome) {
-                // O modelo ganhou de novo um item com um nome já ligado nele: a linha antiga dá lugar à nova.
-                ativasDosModelos.stream().filter(l -> l.getReceitaId().equals(m.id()) && l.regra().nome().equals(nome))
-                        .forEach(l -> l.desfazer(eu.usuarioId(), agora));
-                ligacoes.flush();
-                LigacaoDeExercicio l = ligacoes.save(LigacaoDeExercicio.noModelo(m.id(), semLigacao(m.treinos()).get(nome), chave,
-                        item.cardio(), exercicioId, eu.usuarioId(), agora));
-                modelos.alterar(m.receita(), c -> RegrasDeLigacao.aplicar(c, List.of(l.regra())));
+                Set<UUID> marcados = new HashSet<>();
+                // Sem o id da linha (que a marcação não usa): ela só é gravada depois de saber o que marcou.
+                var regra = new RegrasDeLigacao.Ligacao(null, chave, item.cardio(), exercicioId, true);
+                modelos.alterar(m.receita(), c -> RegrasDeLigacao.marcar(c, regra, marcados));
+                // O modelo ganhou de novo um item com um nome já ligado ao mesmo exercício: a mesma linha passa a contá-lo.
+                LigacaoDeExercicio l = ativasDosModelos.stream().filter(a -> a.getReceitaId().equals(m.id())
+                                && a.regra().nome().equals(nome) && a.getExercicioId().equals(exercicioId))
+                        .findFirst().orElseGet(() -> LigacaoDeExercicio.noModelo(m.id(), semLigacao(m.treinos()).get(nome),
+                                chave, item.cardio(), exercicioId, eu.usuarioId(), agora));
+                l.marcar(marcados);
+                ligacoes.save(l);
             }
             auditoria.registrarEvento(ACAO_LIGAR, "EXERCICIO", exercicioId,
                     "Ligou um nome do treino a um exercício da biblioteca.");
@@ -267,6 +272,7 @@ public class LigacaoService {
                 .collect(Collectors.toMap(ModelosDeTreino.Modelo::id, m -> m));
         Instant agora = Instant.now();
         Set<UUID> mexidos = new HashSet<>();
+        Set<UUID> planosMexidos = new HashSet<>();
         List<Desfeito> resultados = new ArrayList<>();
         for (ItemParaDesfazer item : r.itens()) {
             Nome nome = new Nome(RegrasDeLigacao.chave(item.nome()), item.cardio());
@@ -283,10 +289,11 @@ public class LigacaoService {
             for (LigacaoDeExercicio l : linhas) {
                 ModelosDeTreino.Modelo m = l.getReceitaId() == null ? null : dosModelos.get(l.getReceitaId());
                 if (m != null) {
-                    // shortcut: tira o id de todo item com este nome e exercício no modelo, inclusive um que já o tinha antes
-                    // da ligação; guardar os uids ligados se isso aparecer.
-                    modelos.alterar(m.receita(), c -> RegrasDeLigacao.retirar(c, ConteudoTreino.vazio(), List.of(l.regra())));
+                    modelos.alterar(m.receita(), c -> RegrasDeLigacao.desmarcar(c, l.regra(), l.getItens()));
                     emModelos++;
+                }
+                if (l.getPlanoId() != null) {
+                    planosMexidos.add(l.getPlanoId());
                 }
                 l.desfazer(eu.usuarioId(), agora);
             }
@@ -295,6 +302,9 @@ public class LigacaoService {
                         "Desfez a ligação de um nome do treino com a biblioteca.");
             }
             resultados.add(new Desfeito(item.nome(), item.cardio(), item.exercicioId(), porAluno.size(), emModelos, series));
+        }
+        if (!planosMexidos.isEmpty()) {
+            planos.subirVersao(eu.consultoriaId(), planosMexidos);
         }
         mexidos.forEach(a -> indices.esquecerDoAluno(eu.consultoriaId(), a));
         return new Desfeitos(resultados);

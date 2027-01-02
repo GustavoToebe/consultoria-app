@@ -3,9 +3,7 @@ package br.com.treinos.api.ligacoes;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -31,20 +29,6 @@ public class LigacoesDosPlanos {
 
     public List<RegrasDeLigacao.Ligacao> doPlano(UUID planoId) {
         return planoId == null ? List.of() : dos(List.of(planoId)).getOrDefault(planoId, List.of());
-    }
-
-    /**
-     * O que um rascunho gravado desde {@code rascunhoAlteradoEm} pode estar devolvendo: as ativas e as desfeitas depois (o
-     * editor aberto antes do desfazer ainda tem o id).
-     */
-    public List<RegrasDeLigacao.Ligacao> queOEditorPodeDevolver(UUID planoId, Instant rascunhoAlteradoEm) {
-        List<RegrasDeLigacao.Ligacao> lista = new ArrayList<>();
-        for (LigacaoDeExercicio l : ligacoes.findByPlanoIdIn(List.of(planoId))) {
-            if (l.getDesfeitaEm() == null || l.getDesfeitaEm().isAfter(rascunhoAlteradoEm)) {
-                lista.add(l.regra());
-            }
-        }
-        return lista;
     }
 
     /** Replicar e copiar: o plano novo nasce com as ligações ativas da origem, em linhas próprias. */

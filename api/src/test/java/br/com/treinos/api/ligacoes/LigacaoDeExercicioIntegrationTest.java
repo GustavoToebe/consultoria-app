@@ -222,6 +222,58 @@ class LigacaoDeExercicioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void editorAbertoAntesDeDesfazerLevaConflitoENaoRegravaOExercicio() throws Exception {
+        ligar(DIGITADO, alvo);
+        String caminho = "/planos-treino/" + planoId;
+        JsonNode aberto = api.get(caminho, treinador, 200);
+        Object antigo = ApiDeTeste.rascunho("Plano de teste", aberto.get("rascunho"), aberto.get("plano").get("versao").asLong());
+
+        desfazer(DIGITADO, alvo);
+
+        // O primeiro e o segundo salvar do editor antigo: nenhum passa.
+        assertThat(api.put(caminho + "/rascunho", treinador, antigo, 409).get("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        assertThat(api.put(caminho + "/rascunho", treinador, antigo, 409).get("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        JsonNode recarregado = api.get(caminho, treinador, 200);
+        assertThat(recarregado.get("rascunho").get("sessoes").get(0).get("exercicios").get(0).path("exercicioId").asString(null))
+                .isNull();
+        // Escolher o mesmo exercício à mão depois de recarregar vale e fica gravado.
+        api.put(caminho + "/rascunho", treinador, ApiDeTeste.rascunho("Plano de teste", aberto.get("rascunho"),
+                recarregado.get("plano").get("versao").asLong()), 200);
+        assertThat(jdbc.queryForObject("select rascunho::text from plano_treino where id = ?::uuid", String.class, planoId))
+                .contains(alvo.toString());
+    }
+
+    @Test
+    void desfazerNoModeloPreservaOQueJaEstavaEscolhido() throws Exception {
+        UUID escolhidoUid = UUID.randomUUID();
+        UUID digitadoNoB = UUID.randomUUID();
+        String modeloId = api.post("/receitas", treinador, Map.of("tipo", "PLANO_TREINO", "nome", "Modelo de dois treinos",
+                "conteudo", new ConteudoTreino("Objetivo fictício", null, List.of(
+                        sessao("Treino A", item(escolhidoUid, alvo)), sessao("Treino B", item(digitadoNoB, null))))), 200)
+                .get("id").asString();
+        String noA = "select conteudo->'sessoes'->0->'exercicios'->0->>'exercicioId' from receita where nome = "
+                + "'Modelo de dois treinos' and consultoria_id = (select consultoria_id from aluno where id = ?)";
+        String noB = noA.replace("'sessoes'->0", "'sessoes'->1");
+
+        ligar(DIGITADO, alvo);
+        assertThat(jdbc.queryForObject(noB, String.class, alunoId)).isEqualTo(alvo.toString());
+        // Mais um item digitado com o mesmo nome no modelo já ligado: ligar de novo soma na mesma linha.
+        String noC = noA.replace("'sessoes'->0", "'sessoes'->2");
+        api.put("/receitas/" + modeloId + "/conteudo", treinador, Map.of("nome", "Modelo de dois treinos", "versao",
+                api.get("/receitas/" + modeloId, treinador, 200).get("versao").asLong(), "conteudo",
+                new ConteudoTreino("Objetivo fictício", null, List.of(sessao("Treino A", item(escolhidoUid, alvo)),
+                        sessao("Treino B", item(digitadoNoB, alvo)), sessao("Treino C", item(UUID.randomUUID(), null))))), 200);
+        ligar(DIGITADO, alvo);
+        assertThat(jdbc.queryForObject("select cardinality(itens) from ligacao_de_exercicio where receita_id = ?::uuid "
+                + "and desfeita_em is null", Integer.class, modeloId)).isEqualTo(2);
+        desfazer(DIGITADO, alvo);
+
+        assertThat(jdbc.queryForObject(noA, String.class, alunoId)).isEqualTo(alvo.toString());
+        assertThat(jdbc.queryForObject(noB, String.class, alunoId)).isNull();
+        assertThat(jdbc.queryForObject(noC, String.class, alunoId)).isNull();
+    }
+
+    @Test
     void catalogoEntraNaBibliotecaUmaVezSoEOModeloGanhaOExercicio() throws Exception {
         JsonNode doCatalogo = null;
         for (JsonNode c : api.get("/ligacoes-de-exercicio/catalogo", treinador, 200)) {
@@ -316,6 +368,15 @@ class LigacaoDeExercicioIntegrationTest extends AbstractIntegrationTest {
                 "kg", List.of(Serie.de(outroSerie, "WORKING", 3, 8, Carga.de("CARGA_TRABALHO"))));
         return new ConteudoTreino("Objetivo fictício", null,
                 List.of(new Sessao(sessaoUid, "Treino A", 1, "TREINO", null, null, null, List.of(digitado, outro))));
+    }
+
+    private static Sessao sessao(String nome, ExercicioPlano exercicio) {
+        return new Sessao(UUID.randomUUID(), nome, null, "TREINO", null, null, null, List.of(exercicio));
+    }
+
+    private static ExercicioPlano item(UUID uid, UUID exercicioId) {
+        return new ExercicioPlano(uid, exercicioId, DIGITADO, "MAQUINA", null, null, true, "kg",
+                List.of(Serie.de(UUID.randomUUID(), "WORKING", 3, 8, Carga.de("CARGA_TRABALHO"))));
     }
 
     private Map<String, Object> registro(UUID id, UUID exercicioUid, UUID serieUid, String carga, LocalDate data,

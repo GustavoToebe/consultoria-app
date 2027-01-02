@@ -56,6 +56,28 @@ public final class RegrasDeLigacao {
     }
 
     /**
+     * No modelo o id vai para o conteúdo: liga os itens sem exercício com o nome de {@code ligacao} e junta os uids deles em
+     * {@code marcados} (item sem uid ganha um), para o desfazer tirar só esses.
+     */
+    static ConteudoTreino marcar(ConteudoTreino conteudo, Ligacao ligacao, Collection<UUID> marcados) {
+        return conteudo.comExercicios(e -> {
+            if (!ligacao.nome().equals(nomeSemLigacao(e))) {
+                return e;
+            }
+            UUID uid = e.uid() == null ? UUID.randomUUID() : e.uid();
+            marcados.add(uid);
+            return e.comSeries(uid, e.series()).comExercicioId(ligacao.exercicioId());
+        });
+    }
+
+    /** O desfazer do modelo: tira o exercício só dos itens marcados que seguem com o mesmo nome, tipo e exercício. */
+    static ConteudoTreino desmarcar(ConteudoTreino conteudo, Ligacao ligacao, Collection<UUID> marcados) {
+        return conteudo.comExercicios(e -> e.uid() != null && marcados.contains(e.uid())
+                && ligacao.exercicioId().equals(e.exercicioId()) && ligacao.cardio() == e.deCardio()
+                && ligacao.chave().equals(chave(e.nome())) ? e.comExercicioId(null) : e);
+    }
+
+    /**
      * Antes de gravar o rascunho: o editor devolve o que recebeu, e o id que veio de uma ligação de {@code ligacoes} não pode
      * ser gravado no conteúdo. Fica o id que o item (mesmo uid) já tinha gravado em {@code atual}.
      */

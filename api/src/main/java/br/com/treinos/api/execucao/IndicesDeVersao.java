@@ -67,6 +67,15 @@ public class IndicesDeVersao {
     };
     /** Sobe a cada esquecimento: leitura que começou antes não grava o que leu. Guardado por {@code this}. */
     private long geracao;
+    /**
+     * Alunos com mudança em transação aberta: o índice deles não é guardado, para quem esperava a trava não achar o antigo
+     * entre o commit e o {@code afterCompletion}. Guardado por {@code this}.
+     * shortcut: só nesta instância; com mais de uma, o esquecimento precisa avisar as outras.
+     */
+    private final Map<Dono, Integer> emMudanca = new HashMap<>();
+
+    private record Dono(UUID consultoriaId, UUID alunoId) {
+    }
 
     @Autowired
     public IndicesDeVersao(PlanoTreinoVersaoRepository versoes, PlanoTreinoRepository planos, JsonMapper json,
@@ -113,7 +122,11 @@ public class IndicesDeVersao {
         lidos.forEach((id, l) -> indices.put(id, l.indice()));
         synchronized (this) {
             if (geracao == lidaNa) {
-                lidos.forEach((id, l) -> lru.put(new Chave(l.consultoriaId(), id), l.indice()));
+                lidos.forEach((id, l) -> {
+                    if (!emMudanca.containsKey(new Dono(l.consultoriaId(), l.indice().alunoId()))) {
+                        lru.put(new Chave(l.consultoriaId(), id), l.indice());
+                    }
+                });
             }
         }
         return indices;
@@ -121,18 +134,29 @@ public class IndicesDeVersao {
 
     /**
      * Esquece os índices das versões do aluno (anonimização: o texto livre e o título mudam; mover plano: a pasta muda).
-     * Esquece agora e de novo ao fim da transação, para a leitura de outra requisição entre os dois não deixar o conteúdo antigo no LRU.
+     * Esquece agora e de novo ao fim da transação; entre os dois, o índice do aluno é lido do banco a cada vez.
      */
     public void esquecerDoAluno(UUID consultoriaId, UUID alunoId) {
-        esquecerAgora(consultoriaId, alunoId);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    esquecerAgora(consultoriaId, alunoId);
-                }
-            });
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            esquecerAgora(consultoriaId, alunoId);
+            return;
         }
+        Dono dono = new Dono(consultoriaId, alunoId);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                encerrar(dono);
+            }
+        });
+        synchronized (this) {
+            emMudanca.merge(dono, 1, Integer::sum);
+            esquecerAgora(consultoriaId, alunoId);
+        }
+    }
+
+    private synchronized void encerrar(Dono dono) {
+        emMudanca.computeIfPresent(dono, (d, abertas) -> abertas == 1 ? null : abertas - 1);
+        esquecerAgora(dono.consultoriaId(), dono.alunoId());
     }
 
     private synchronized void esquecerAgora(UUID consultoriaId, UUID alunoId) {

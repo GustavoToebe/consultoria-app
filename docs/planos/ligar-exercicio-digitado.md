@@ -21,7 +21,7 @@ O nome digitado no treino passa a valer como exercício da biblioteca (históric
 - [x] 2. Etiqueta nas séries antigas, recordes e pontos — commit/run: —
 - [x] 3. App do aluno (pacote no meio do treino; id desfeito) — commit/run: —
 - [ ] 4. Tela do treinador: nomes sem ligação, sugestão (`dominio/sugestaoDaLigacao`), confirmação, desfazer, aviso de troca livre
-  desligada e de dois nomes no mesmo exercício; "Lembrar para as próximas vezes" desligado por padrão — commit/run: —
+  desligada e de dois nomes no mesmo exercício; "Lembrar para as próximas vezes" desligado por padrão; depois de desfazer, recarregar os planos e modelos (a versão sobe) — commit/run: —
 - [ ] 5. Importação e "Colar treino", aviso no editor — commit/run: —
 
 ## Fora do escopo

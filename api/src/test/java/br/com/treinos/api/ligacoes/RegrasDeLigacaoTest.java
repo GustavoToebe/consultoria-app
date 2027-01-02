@@ -6,6 +6,7 @@ import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -66,6 +67,20 @@ class RegrasDeLigacaoTest {
                 ex(UUID.randomUUID(), SUPINO, "Supino inclinado", null), ex(UUID.randomUUID(), OUTRO, "Supino", null));
 
         assertThat(ids(RegrasDeLigacao.retirar(novo, atual, ligacoes))).containsExactly(null, SUPINO, SUPINO, OUTRO);
+    }
+
+    @Test
+    void noModeloODesfazerTiraSoOQueALigacaoMarcou() {
+        Ligacao ligacao = ligacao("Supino", false, SUPINO);
+        // A já tinha o exercício escolhido; B e o sem uid só têm o nome digitado.
+        ConteudoTreino c = treino(ex(A, SUPINO, "Supino", null), ex(B, null, "Supino", null), ex(null, null, "Supino", null));
+        List<UUID> marcados = new ArrayList<>();
+
+        ConteudoTreino ligado = RegrasDeLigacao.marcar(c, ligacao, marcados);
+
+        assertThat(ids(ligado)).containsExactly(SUPINO, SUPINO, SUPINO);
+        assertThat(marcados).hasSize(2).contains(B).doesNotContain(A).doesNotContainNull();
+        assertThat(ids(RegrasDeLigacao.desmarcar(ligado, ligacao, marcados))).containsExactly(SUPINO, null, null);
     }
 
     @Test
