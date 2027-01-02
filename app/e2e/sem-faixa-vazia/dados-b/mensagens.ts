@@ -1,4 +1,4 @@
-import type { ConversaResumo, MensagemDaConversa } from '../../../src/api/tipos';
+import type { ConversaResumo, MensagemDaConversa, SobreAConversa } from '../../../src/api/tipos';
 import { erroApi, json, type PedidoFalso, type RespostasApi } from '../../api-falsa';
 
 /** Mensagens do WhatsApp (grupo B): conversas fictícias, com "hoje" em 19/10/2026, 12:00 de Brasília (`fixarHoje`). */
@@ -100,6 +100,16 @@ export function servidorDeConversas({ conversas = CONVERSAS, mensagens = { [ANA.
       const nome = c.sugestoes.find((s) => s.inscricaoId === inscricaoId)?.nome ?? c.nome;
       return mudar(c, { vinculo: 'INTERESSADO', inscricaoId, nome, sugestoes: [] });
     }),
+    // "Sobre o aluno": abre sozinho na coluna (tela larga) ou pelo botão de informações.
+    'GET /whatsapp/conversas/{id}/sobre': comConversa((c): SobreAConversa => ({
+      vinculo: c.vinculo, alunoId: c.alunoId, inscricaoId: c.inscricaoId, podeDesfazer: c.vinculo !== 'SEM_CADASTRO', candidatos: [],
+      ...(c.alunoId ? {
+        aluno: { nome: c.nome ?? 'Pessoa Fictícia', desde: '2026-03-07' },
+        ultimoTreino: { data: '2026-10-19', sessao: 'Treino A', series: 18 },
+        plano: { nome: 'Plano trimestral', proximoVencimento: '2026-11-05', diasDeAtraso: null },
+        compromisso: { inicio: null, tipo: null },
+      } : {}),
+    })),
     'PUT /whatsapp/conversas/{id}/lida': comConversa((c) => { mudar(c, { naoLidas: 0 }); }),
     'PUT /whatsapp/conversas/{id}/nao-lida': comConversa((c) => { mudar(c, { naoLidas: Math.max(1, c.naoLidas) }); }),
     'PUT /whatsapp/conversas/{id}/arquivada': comConversa((c, p) => { mudar(c, { arquivada: (p.corpo as { arquivada: boolean }).arquivada }); }),

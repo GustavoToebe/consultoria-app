@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
-import { Archive, ArchiveRestore, ContactRound, Ellipsis, Link2, MailOpen, MessageCircleOff } from 'lucide-react-native';
+import { Archive, ArchiveRestore, ContactRound, Ellipsis, Info, Link2, MailOpen, MessageCircleOff, X } from 'lucide-react-native';
 import { useContext, useRef, useState } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { ConversaResumo, SituacaoDaConexaoDoWhatsApp } from '../../api/tipos';
 import { linhaDaPessoa, nomeDaConversa, nomeNoCirculo, respostaLivreAte } from '../../dominio/mensagens';
@@ -14,12 +14,14 @@ import { textoDoErro } from '../../ui/erros';
 import { Carregando, MensagemErro, Vazio } from '../../ui/Estados';
 import { FolgaDoBalao } from '../../ui/Flutuante';
 import { Folha } from '../../ui/Folha';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { Mensagens, type RolagemDasMensagens } from './Mensagens';
 import { Resposta } from './Resposta';
+import { SobreAConversa, tituloDoSobre } from './SobreAConversa';
 import { useConversa } from './useConversa';
 import { useSemInternet } from './useSemInternet';
 
@@ -29,11 +31,14 @@ interface Props {
   emFolha: boolean;
   /** Com espaço, o atalho da ficha fica à vista; sem, vai para o menu ⋯. */
   comEspaco: boolean;
+  /** Há largura para o "Sobre o aluno" ao lado; sem ela, ele abre por cima, num toque. */
+  comColuna: boolean;
   situacao: SituacaoDaConexaoDoWhatsApp | undefined;
   aoMudar: (c: ConversaResumo) => void;
   aoFechar: () => void;
   aoArquivar: (c: ConversaResumo, arquivar: boolean) => void;
   aoMarcarNaoLida: (c: ConversaResumo) => void;
+  aoEsconder: (c: ConversaResumo) => void;
 }
 
 /** O cadastro de quem escreve, para quem pode abri-lo. */
@@ -44,15 +49,19 @@ function cadastroDa(c: ConversaResumo, pode: (codigo: string) => boolean): { rot
 }
 
 /** Uma conversa: quem é, as mensagens e o campo de responder. Montar com `key` no id. */
-export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar, aoFechar, aoArquivar, aoMarcarNaoLida }: Props) {
+export function ConversaAberta({ inicial, emFolha, comEspaco, comColuna, situacao, aoMudar, aoFechar, aoArquivar, aoMarcarNaoLida, aoEsconder }: Props) {
   const { cores } = useTema();
   const { pode } = useSessao();
   const offline = useSemInternet();
   const c = useConversa(inicial, aoMudar);
   const { conversa } = c;
   const [menu, setMenu] = useState(false);
+  // Nulo = o padrão: a coluna aberta quando cabe, a folha fechada quando não.
+  const [sobre, setSobre] = useState<boolean | null>(null);
+  const sobreAberto = sobre ?? comColuna;
+  const folga = useContext(FolgaDoBalao);
   // O balão do assistente mora à direita da coluna, logo acima do rodapé; na folha do celular ele não aparece.
-  const comBalao = useContext(FolgaDoBalao) > 0 && !emFolha;
+  const comBalao = folga > 0 && !emFolha && !(comColuna && sobreAberto);
   const rolagem = useRef<RolagemDasMensagens>(null);
   const responde = pode('WHATSAPP_CONVERSAS_RESPONDER');
   const { avisar } = useAviso();
@@ -64,15 +73,27 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
   };
   const cadastro = cadastroDa(conversa, pode);
   const nome = nomeDaConversa(conversa);
-  const irAoCadastro = () => { if (cadastro) { if (emFolha) aoFechar(); router.push(cadastro.href); } };
+  const irPara = (href: Href) => {
+    if (!comColuna) setSobre(false);
+    if (emFolha) aoFechar();
+    depoisDeFecharAsFolhas(() => router.push(href));
+  };
+  const irAoCadastro = () => { if (cadastro) irPara(cadastro.href); };
+  // Com a coluna aberta, o atalho da ficha já está nela e o topo fica para o nome.
+  const atalhoNoTopo = !emFolha && comEspaco && !(comColuna && sobreAberto);
+  const titulo = tituloDoSobre(conversa.vinculo);
+  const painel = <SobreAConversa conversa={conversa} aoMudar={() => { void c.reler(); }} aoEsconder={() => aoEsconder(conversa)} irPara={irPara} />;
+  // Já durante a carga, para a coluna não entrar depois e apertar as mensagens.
+  const comPainel = !c.indisponivel;
 
   const acoes = (
     <View style={estilos.acoes}>
-      {cadastro && !emFolha && comEspaco ? <Botao rotulo={cadastro.rotulo} tipo="secundario" tamanho="pequeno" cheio={false} Icone={ContactRound} aoTocar={irAoCadastro} /> : null}
+      {cadastro && atalhoNoTopo ? <Botao rotulo={cadastro.rotulo} tipo="secundario" tamanho="pequeno" cheio={false} Icone={ContactRound} aoTocar={irAoCadastro} /> : null}
+      {comPainel ? <IconeBotao Icone={Info} rotulo={titulo} dica={titulo} moldura={emFolha} aoTocar={() => setSobre(!sobreAberto)} /> : null}
       <IconeBotao Icone={Ellipsis} rotulo="Mais opções da conversa" dica="Mais opções" moldura={emFolha} aoTocar={() => setMenu(true)} />
       {menu ? (
         <FolhaDeAcoes titulo={nome} aoFechar={() => setMenu(false)} acoes={[
-          cadastro && (emFolha || !comEspaco) && { rotulo: cadastro.rotulo, Icone: ContactRound, aoTocar: irAoCadastro },
+          cadastro && !atalhoNoTopo && { rotulo: cadastro.rotulo, Icone: ContactRound, aoTocar: irAoCadastro },
           { rotulo: 'Marcar como não lida', detalhe: 'Fecha a conversa e deixa para ler depois.', Icone: MailOpen, aoTocar: () => aoMarcarNaoLida(conversa) },
           responde && (conversa.arquivada
             ? { rotulo: 'Desarquivar', detalhe: 'Volta para a lista de conversas.', Icone: ArchiveRestore, aoTocar: () => aoArquivar(conversa, false) }
@@ -101,7 +122,7 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
         <View key={s.inscricaoId} style={estilos.sugestao}>
           <View style={estilos.textosDaSugestao}>
             <Texto variante="subtitulo">Mesmo telefone da inscrição de {s.nome}</Texto>
-            <Texto variante="pequeno">{s.jaEhAluno ? 'Ligando, a conversa passa a ser do aluno.' : 'Ligando, quem vê interessados passa a ver a conversa.'} Não dá para desfazer pelo app.</Texto>
+            <Texto variante="pequeno">{s.jaEhAluno ? 'Ligando, a conversa passa a ser do aluno.' : 'Ligando, quem vê interessados passa a ver a conversa.'} Só o dono do WhatsApp desfaz.</Texto>
           </View>
           <Botao rotulo={s.jaEhAluno ? 'Ligar ao aluno' : 'Ligar ao interessado'} tipo="secundario" tamanho="pequeno" cheio={false} Icone={Link2} carregando={ligando}
             aoTocar={() => ligar(s.inscricaoId)} />
@@ -119,10 +140,12 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
         rodape={rodape ?? undefined}>
         {/* A folha tem a própria rolagem: a conversa cobre a área dela inteira, sem o recuo, e só ela rola. */}
         <View style={estilos.naFolha}><View style={estilos.cobre}>{corpo}</View></View>
+        {comPainel && sobreAberto ? <Folha visivel titulo={titulo} aoFechar={() => setSobre(false)}>{painel}</Folha> : null}
       </Folha>
     );
   }
   return (
+    <View style={estilos.ladoALado}>
     <View role="region" aria-label={`Conversa com ${nome}`} style={estilos.raiz}>
       <View style={[estilos.topo, { borderBottomColor: cores.divisor }]}>
         <IniciaisDePerfil nome={nomeNoCirculo(conversa)} tamanho={40} />
@@ -135,6 +158,16 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
       {corpo}
       {rodape ? <View testID="responder" style={[estilos.responder, RODAPE_NA_WEB, { borderTopColor: cores.divisor, backgroundColor: cores.superficie }]}>{rodape}</View> : null}
     </View>
+    {comPainel && sobreAberto ? (comColuna ? (
+      <View role="region" aria-label={titulo} style={[estilos.sobre, { borderLeftColor: cores.divisor }]}>
+        <View style={[estilos.topo, { borderBottomColor: cores.divisor }]}>
+          <View style={estilos.pessoa}><Texto variante="subtitulo" nivel={2}>{titulo}</Texto></View>
+          <IconeBotao Icone={X} rotulo={`Fechar ${titulo}`} aoTocar={() => setSobre(false)} />
+        </View>
+        <ScrollView contentContainerStyle={[estilos.sobreCorpo, { paddingBottom: espaco(2) + folga }]}>{painel}</ScrollView>
+      </View>
+    ) : <Folha visivel titulo={titulo} aoFechar={() => setSobre(false)}>{painel}</Folha>) : null}
+    </View>
   );
 }
 
@@ -142,7 +175,10 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
 const RODAPE_NA_WEB = { position: 'sticky', bottom: 0 } as unknown as ViewStyle;
 
 const estilos = StyleSheet.create({
-  raiz: { flex: 1, minHeight: 0 },
+  ladoALado: { flex: 1, minHeight: 0, flexDirection: 'row' },
+  raiz: { flex: 1, minWidth: 0, minHeight: 0 },
+  sobre: { width: 320, minHeight: 0, borderLeftWidth: 1 },
+  sobreCorpo: { padding: espaco(2) },
   topo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), paddingLeft: espaco(2), paddingRight: espaco(1), paddingVertical: espaco(1), borderBottomWidth: 1, minHeight: 64 },
   pessoa: { flex: 1, minWidth: 0 },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), flexShrink: 0 },
