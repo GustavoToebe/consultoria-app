@@ -135,7 +135,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "O painel da consultoria só aceita contas da equipe, e a área do aluno só contas de aluno. Na outra tela, o aviso é o de e-mail ou senha inválidos.",
     "corpo": "- Você e sua equipe entram em **overtraining.app/treinador/entrar**.\n- O aluno entra em **overtraining.app/aluno/entrar**.\n- Se alguém usar a tela do outro público, é só tocar no link que fica abaixo do formulário.",
-    "prs": []
+    "prs": [
+      706
+    ]
   },
   {
     "id": "nov-2027-01-feedback-do-aluno-em-post",
