@@ -26,6 +26,11 @@ public interface TarefaRepository extends JpaRepository<Tarefa, UUID> {
 
     Optional<Tarefa> findByDonoIdAndGeradaDeId(UUID donoId, UUID geradaDeId);
 
+    /** O aluno da tarefa (direto ou pela inscrição que virou ele), sem carregar a linha: é o que se trava antes dela. */
+    @Query("select coalesce(t.alunoId, (select i.alunoId from Inscricao i where i.id = t.inscricaoId)) from Tarefa t "
+            + "where t.id = :id and t.donoId = :donoId")
+    Optional<UUID> alunoDaTarefa(@Param("id") UUID id, @Param("donoId") UUID donoId);
+
     /** Trava a linha: dois toques na bolinha ficam em série. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Tarefa t where t.id = :id and t.donoId = :donoId")

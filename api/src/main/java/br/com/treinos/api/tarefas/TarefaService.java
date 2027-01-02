@@ -106,10 +106,20 @@ public class TarefaService {
         return resposta(tarefas.saveAndFlush(tarefa));
     }
 
-    /** Idempotente. Se repete, nasce a próxima, uma vez só por origem. */
+    /**
+     * Idempotente. Se repete, nasce a próxima, uma vez só por origem. O aluno é travado ANTES da tarefa (a ordem da
+     * anonimização): sem isso a próxima podia nascer enquanto ela apagava as dele.
+     */
     @Transactional
     public TarefaResponse concluir(UUID dono, UUID id) {
+        var aluno = tarefas.alunoDaTarefa(id, dono);
+        aluno.ifPresent(alunos::buscarParaAlterar);
         Tarefa tarefa = tarefas.travar(id, dono).orElseThrow(TarefaService::naoEncontrada);
+        // Religada a outro aluno entre a leitura e a trava: a próxima nasceria sem ele travado.
+        if (!aluno.equals(tarefas.alunoDaTarefa(id, dono))) {
+            throw new ConflictException("Esta tarefa foi alterada em outra janela. Recarregue para ver a versão atual.",
+                    "CONFLITO_EDICAO");
+        }
         if (tarefa.getConcluidaEm() == null) {
             tarefa.concluir(Instant.now().truncatedTo(ChronoUnit.MICROS));
             if (tarefa.getRepeticao() != Repeticao.NUNCA && tarefas.findByDonoIdAndGeradaDeId(dono, id).isEmpty()) {
@@ -179,7 +189,8 @@ public class TarefaService {
             throw invalido("inscricaoId", "Escolha o aluno ou o interessado, não os dois.");
         }
         if (alunoId != null) {
-            Aluno aluno = alunos.findById(alunoId).filter(a -> AcessoAtual.pode("ALUNO_LER") && AlunosDoEscopo.alcanca(a))
+            // Travado: a anonimização em curso apaga as tarefas dele, e esta não pode nascer depois.
+            Aluno aluno = alunos.buscarParaAlterar(alunoId).filter(a -> AcessoAtual.pode("ALUNO_LER") && AlunosDoEscopo.alcanca(a))
                     .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
             if (aluno.isAnonimizado()) {
                 throw new ConflictException("Este aluno foi anonimizado e não pode ganhar tarefas.", "ALUNO_ANONIMIZADO");

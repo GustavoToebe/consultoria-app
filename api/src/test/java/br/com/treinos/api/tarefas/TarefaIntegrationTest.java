@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,6 +24,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,6 +39,7 @@ class TarefaIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate banco;
     @Autowired private RetencaoDeTarefas retencao;
+    @Autowired private DataSource fonte;
     private ApiDeTeste api;
     private JsonNode admin;
     private String emailDoAdmin;
@@ -42,6 +49,35 @@ class TarefaIntegrationTest extends AbstractIntegrationTest {
         api = new ApiDeTeste(mvc, json);
         emailDoAdmin = ApiDeTeste.emailUnico("treinador");
         admin = api.cadastrarTreinador(emailDoAdmin);
+    }
+
+    /**
+     * Segura o aluno como a anonimização (trava e marca), solta o pedido e só apaga as tarefas e confirma depois que ele
+     * parou na trava: se não parar, gravaria por cima do apagado.
+     */
+    private void comAAnonimizacaoEmCurso(String aluno, Callable<JsonNode> pedido) throws Exception {
+        // A conexão fecha antes do executor: numa falha, o pedido parado é solto em vez de segurar o teste.
+        try (ExecutorService outro = Executors.newSingleThreadExecutor(); Connection trava = fonte.getConnection()) {
+            trava.setAutoCommit(false);
+            var comandos = trava.createStatement();
+            var r = comandos.executeQuery("select pg_backend_pid()");
+            r.next();
+            int pid = r.getInt(1);
+            comandos.executeUpdate("update aluno set anonimizado_em = now() where id = '" + UUID.fromString(aluno) + "'");
+
+            var resposta = outro.submit(pedido);
+            long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            while (!resposta.isDone() && System.nanoTime() < limite && banco.queryForObject(
+                    "select count(*) from pg_stat_activity where ? = any(pg_blocking_pids(pid))", Integer.class, pid) == 0) {
+                Thread.sleep(20);
+            }
+            assertThat(resposta.isDone()).as("o pedido tem de esperar a trava do aluno").isFalse();
+
+            comandos.executeUpdate("delete from tarefa where aluno_id = '" + aluno + "' or inscricao_id in "
+                    + "(select id from inscricao where aluno_id = '" + aluno + "')");
+            trava.commit();
+            resposta.get(20, TimeUnit.SECONDS);
+        }
     }
 
     private static Map<String, Object> corpo(String titulo, Object... pares) {
@@ -215,6 +251,30 @@ class TarefaIntegrationTest extends AbstractIntegrationTest {
         var ultima = api.get("/tarefas", admin, 200).get(3);
         assertThat(ultima.path("data").asString()).isEqualTo(hoje.plusWeeks(1).toString());
         assertThat(ultima.path("diasDaSemana").get(0).asString()).isEqualTo(hoje.getDayOfWeek().name());
+    }
+
+    @Test
+    void criarDuranteAAnonimizacaoEsperaERecusa() throws Exception {
+        String aluno = alunoDe(admin, "Aluno Fictício");
+
+        comAAnonimizacaoEmCurso(aluno, () -> api.post("/tarefas", admin, corpo("T", "alunoId", aluno), 409));
+
+        assertThat(quantas("aluno_id = ?::uuid", aluno)).isZero();
+    }
+
+    @Test
+    void concluirDuranteAAnonimizacaoNaoDeixaAProxima() throws Exception {
+        String direto = alunoDe(admin, "Aluno Direto Fictício");
+        String daInscricao = alunoDe(admin, "Aluno Inscrito Fictício");
+        String inscricao = interessadoDe(admin);
+        var tarefaDireta = criar(admin, corpo("T", "alunoId", direto, "data", "2027-03-10", "repeticao", "DIARIA"));
+        var tarefaDaInscricao = criar(admin, corpo("T", "inscricaoId", inscricao, "data", "2027-03-10", "repeticao", "DIARIA"));
+        banco.update("update inscricao set situacao = 'ACEITA', aluno_id = ?::uuid where id = ?::uuid", daInscricao, inscricao);
+
+        comAAnonimizacaoEmCurso(direto, () -> api.post("/tarefas/" + id(tarefaDireta) + "/concluir", admin, null, 404));
+        comAAnonimizacaoEmCurso(daInscricao, () -> api.post("/tarefas/" + id(tarefaDaInscricao) + "/concluir", admin, null, 404));
+
+        assertThat(quantas("consultoria_id = ?", consultoriaDe(admin))).isZero();
     }
 
     @Test

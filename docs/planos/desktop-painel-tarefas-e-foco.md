@@ -27,6 +27,8 @@ Na web e no celular não há menu, rota nem aviso de nada disso. As imagens de r
 | D13 | Aviso de tarefa com hora | Notificação do computador enquanto o programa está aberto (inclusive na bandeja). Passou do horário com o programa fechado ou suspenso, não avisa atrasado (tolerância de 5 min) | implementação |
 | D14 | Excluir tarefa | Não existe rota nem botão: o pedido não descreve | pendente (Gustavo) |
 | D15 | Atrasada | Pela data: ontem ou antes. A de hoje com a hora já passada continua em Hoje | imagem de referência |
+| D16 | Hora ou repetição sem dia | Preenche o dia de hoje na folha, em vez de mostrar erro | implementação |
+| D17 | Aluno inativo | Pode ganhar tarefa pela ficha; o anonimizado não. A escolha de aluno na folha lista só os ativos | implementação |
 
 ## Passos
 - [ ] 1. Tarefas: banco, API, regras, dados do app e aviso no computador — commit/run: —
@@ -41,6 +43,10 @@ Evidência do passo 1 (01/01/2027, estado local sem commit, base `c49ed4747`; ve
 `RepeticaoTest` e `TarefaIntegrationTest` 5 vezes, mais `Flyway`, `PapeisBanco`, `LimpezaDaProducao`, `Privacidade`,
 `CicloPrivacidade`, `Arquitetura` e `TravaDosAlunosProprios`; app com os testes das tarefas 5 vezes, typecheck, lint dos arquivos
 mudados e `e2e/desktop-atualizacao.spec.ts` (38 de 38). Suítes completas ficam para a CI. Falta a revisão independente.
+
+Evidência do passo 1b (01/01/2027, estado local sem commit, mesma validade): `e2e/desktop-tarefas.spec.ts` (Tauri simulado; 390, 1280 e
+1366 px, claro e escuro) 21 de 21 e mais 5 vezes (105 de 105); specs da ficha, do menu, da Ajuda e da atualização do programa 237 de 237
+(10 pulados); a guarda de rotas (`sem-faixa-vazia`); jest das áreas mexidas, typecheck e lint dos arquivos. Não aberto no programa real.
 
 ## Contrato das Tarefas (para a tela)
 
@@ -89,5 +95,5 @@ mudados e `e2e/desktop-atualizacao.spec.ts` (38 de 38). Suítes completas ficam 
 - Delegar tarefa; excluir tarefa (D14); fila offline de tarefas; qualquer publicação do programa.
 
 ## O que ficou para trás
-- Telas das Tarefas (passo 1b) e Ajuda.
+- A busca global não acha Tarefas: o catálogo dela (`dominio/telas`) é o mesmo da web, onde a tela não existe.
 - Tarefa que cita o nome do aluno no título sem estar ligada a ele não é apagada na anonimização.

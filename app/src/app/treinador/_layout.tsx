@@ -35,6 +35,7 @@ import { PainelDoTreinador } from '../../ui/painelDoTreinador';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
 import { ProvedorDesktop } from '../../desktop/ProvedorDesktop';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { GUIAS } from '../../ajuda/conteudo';
 import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
@@ -61,6 +62,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Atualizações', href: '/treinador/atualizacoes', caminho: '/treinador/atualizacoes', Icone: ICONES_DAS_TELAS.atualizacoes, soLateral: true },
   { rotulo: 'Sem registro', href: '/treinador/sem-registro', caminho: '/treinador/sem-registro', Icone: ICONES_DAS_TELAS['sem-registro'], soLateral: true },
   { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: ICONES_DAS_TELAS.agenda, soLateral: true },
+  { rotulo: 'Tarefas', href: '/treinador/tarefas', caminho: '/treinador/tarefas', Icone: ICONES_DAS_TELAS.tarefas, soLateral: true },
   { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: ICONES_DAS_TELAS.comunidade, soLateral: true },
   { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: ICONES_DAS_TELAS.satisfacao, soLateral: true },
   { rotulo: 'Automações', href: '/treinador/automacoes', caminho: '/treinador/automacoes', Icone: ICONES_DAS_TELAS.automacoes, soLateral: true },
@@ -194,7 +196,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
     if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados?'inferior':false};
     return i;
   };
-  const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
+  const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&(i.caminho!=='/treinador/tarefas'||(ehDesktop()&&!suporte))&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
   // Na web, Configurações, Ajuda e Novidades moram no menu da conta (14/12). O tablet nativo, sem o cartão, os mantém no
   // rodapé do menu lateral; a busca e o celular não mudam.
   const atalhosDaConta=web?itensDoMenu.filter(i=>i.rodape&&!i.soCelular):[];

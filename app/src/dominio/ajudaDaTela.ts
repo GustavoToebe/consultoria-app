@@ -43,6 +43,7 @@ const SECAO_DA_TELA: Readonly<Record<string, string | null>> = {
   '/treinador/regras-de-atencao': 'regras-de-atencao',
   '/treinador/reserva-online': 'agendas-e-eventos#reserva-online',
   '/treinador/satisfacao': 'satisfacao',
+  '/treinador/tarefas': 'tarefas',
   '/treinador/termos': 'privacidade',
   '/treinador/treinos': 'planos',
   '/treinador/treinos-concluidos': 'treinos-concluidos',

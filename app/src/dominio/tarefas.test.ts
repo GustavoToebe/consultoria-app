@@ -1,5 +1,8 @@
 import type { Tarefa } from '../api/tipos';
-import { gruposDeTarefas, legendaDaTarefa, tarefasParaAvisar, TOLERANCIA_DO_AVISO_MS } from './tarefas';
+import {
+  analisarTarefa, diasDaTarefa, type FormularioDaTarefa, formularioDaTarefa, gruposDeTarefas, legendaDaTarefa, mudarHora, mudarRepeticao, resumoDaRepeticaoDaTarefa,
+  resumoDoQuando, tarefasParaAvisar, tirarData, TOLERANCIA_DO_AVISO_MS,
+} from './tarefas';
 
 // 01/01/2027 é sexta.
 const HOJE = '2027-01-01';
@@ -79,5 +82,70 @@ describe('tarefasParaAvisar', () => {
   it('sem hora ou concluída não avisa', () => {
     expect(avisar(hora, undefined, undefined, tarefa('2', { data: HOJE }))).toEqual([]);
     expect(avisar(hora, undefined, undefined, { ...alvo, concluidaEm: '2027-01-01T20:00:00Z' })).toEqual([]);
+  });
+});
+
+describe('a folha da tarefa', () => {
+  const form = (extra: Partial<FormularioDaTarefa> = {}): FormularioDaTarefa => ({ ...formularioDaTarefa(null), titulo: 'Ligar', ...extra });
+  const erros = (extra: Partial<FormularioDaTarefa>) => analisarTarefa(form(extra), HOJE).erros;
+
+  it('só o título basta', () => {
+    expect(analisarTarefa(form({ titulo: '  Ligar ' }), HOJE).dados).toEqual({
+      titulo: 'Ligar', observacao: null, data: null, hora: null, repeticao: 'NUNCA', diasDaSemana: [], alunoId: null, inscricaoId: null,
+    });
+  });
+
+  it('abrir e salvar sem mexer devolve a mesma tarefa, com a pessoa', () => {
+    const t = tarefa('a', {
+      data: '2027-01-08', hora: '09:30', observacao: 'Levar o contrato', repeticao: 'SEMANAL', diasDaSemana: ['MONDAY', 'FRIDAY'],
+      pessoa: { tipo: 'INTERESSADO', id: 'i1', nome: 'Marina' },
+    });
+    expect(analisarTarefa(formularioDaTarefa(t), HOJE).dados).toEqual({
+      titulo: t.titulo, observacao: t.observacao, data: t.data, hora: t.hora, repeticao: 'SEMANAL', diasDaSemana: ['MONDAY', 'FRIDAY'],
+      alunoId: null, inscricaoId: 'i1',
+    });
+  });
+
+  it('pessoa sem acesso vai nula, para a API manter o vínculo', () => {
+    const { dados } = analisarTarefa(form({ pessoa: { tipo: 'ALUNO', id: null, nome: null } }), HOJE);
+    expect(dados).toMatchObject({ alunoId: null, inscricaoId: null });
+  });
+
+  it('diz o que falta em cada campo', () => {
+    expect(erros({ titulo: ' ' })).toEqual({ titulo: 'Escreva o que precisa ser feito.' });
+    expect(erros({ titulo: 'a'.repeat(201) })).toHaveProperty('titulo');
+    expect(erros({ observacao: 'a'.repeat(2001) })).toHaveProperty('observacao');
+    expect(erros({ data: '08/01' })).toEqual({ data: 'Complete a data: DD/MM/AAAA.' });
+    expect(erros({ data: '31/02/2027' })).toEqual({ data: 'Data inválida.' });
+    expect(erros({ data: '08/01/2027', hora: '18:' })).toHaveProperty('hora');
+    expect(erros({ hora: '18:00' })).toEqual({ hora: 'Escolha o dia para marcar a hora.' });
+    expect(erros({ repeticao: 'DIARIA' })).toEqual({ repeticao: 'Escolha o dia para repetir.' });
+    expect(erros({ data: '08/01/2027', repeticao: 'SEMANAL', dias: [] })).toHaveProperty('diasDaSemana');
+  });
+
+  it('data atrasada pode ser salva', () => expect(erros({ data: '01/12/2026' })).toBeNull());
+
+  it('hora completa sem dia é hoje; pela metade ainda não', () => {
+    expect(mudarHora(form(), '18:00', HOJE)).toMatchObject({ data: '01/01/2027', hora: '18:00' });
+    expect(mudarHora(form(), '18:', HOJE).data).toBe('');
+    expect(mudarHora(form({ data: '08/01/2027' }), '18:00', HOJE).data).toBe('08/01/2027');
+  });
+
+  it('repetir sem dia começa hoje; o dia da semana acompanha a data até alguém escolher', () => {
+    const semanal = mudarRepeticao(form(), 'SEMANAL', HOJE);
+    expect(semanal.data).toBe('01/01/2027');
+    expect(diasDaTarefa(semanal)).toEqual(['FRIDAY']);
+    expect(diasDaTarefa({ ...semanal, data: '03/01/2027' })).toEqual(['SUNDAY']);
+    expect(diasDaTarefa({ ...semanal, data: '04/01/2027', dias: ['TUESDAY'] })).toEqual(['TUESDAY']);
+    expect(tirarData({ ...semanal, hora: '10:00' })).toMatchObject({ data: '', hora: '', repeticao: 'NUNCA', dias: null });
+  });
+
+  it('resume o quando e a repetição', () => {
+    const quando = (data: string, hora = '') => resumoDoQuando(form({ data, hora }), HOJE);
+    expect([quando('01/01/2027', '18:00'), quando('02/01/2027'), quando('31/12/2026'), quando('08/01/2027', '09:30'), quando('08/')])
+      .toEqual(['Hoje, às 18:00', 'Amanhã', 'Ontem', 'Sexta-feira, 08/01/2027, às 09:30', null]);
+    const repete = (extra: Partial<FormularioDaTarefa>) => resumoDaRepeticaoDaTarefa(form({ data: '08/01/2027', ...extra }));
+    expect([repete({}), repete({ repeticao: 'DIARIA' }), repete({ repeticao: 'MENSAL' }), repete({ repeticao: 'SEMANAL', dias: ['WEDNESDAY', 'MONDAY'] })])
+      .toEqual([null, 'Todo dia', 'Todo mês, no dia 8', 'Toda semana: Seg e Qua']);
   });
 });
