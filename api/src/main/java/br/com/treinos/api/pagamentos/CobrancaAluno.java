@@ -234,6 +234,32 @@ public class CobrancaAluno {
         this.vencimentoOriginal = null;
     }
 
+    /** Motivo de quem a troca de plano cancelou: só essa a troca seguinte reabre, se a vaga voltar à grade. */
+    private static final String CANCELADA_PELA_TROCA = "Plano trocado: a periodicidade mudou.";
+
+    void cancelarPelaTroca() {
+        cancelar(CANCELADA_PELA_TROCA);
+    }
+
+    boolean canceladaPelaTroca() {
+        return situacao == Situacao.CANCELADA && CANCELADA_PELA_TROCA.equals(motivo);
+    }
+
+    void reabrirPelaTroca(long valorCentavos, LocalDate vencimento) {
+        this.situacao = Situacao.ABERTA;
+        this.motivo = null;
+        this.valorCentavos = valorCentavos;
+        this.vencimento = vencimento;
+        this.vencimentoOriginal = null;
+        ajustada(null);
+    }
+
+    /** Troca de plano: como {@link #reajustar}, e o link do provedor sai. Quem chama só passa aberta sem desconto que muda. */
+    void refazerPeloPlano(long valorCentavos, LocalDate vencimento) {
+        reajustar(valorCentavos, vencimento);
+        ajustada(null);
+    }
+
     /**
      * O vencimento da dívida: o original quando o treinador empurrou a data, senão o atual. Decide o que é "a vencer" ao cancelar
      * por saída (inativar, encerrar contrato) e ao reajustar: a cobrança de período já usado não vira futura por ter a data mudada.

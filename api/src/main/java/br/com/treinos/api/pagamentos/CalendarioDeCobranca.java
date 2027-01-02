@@ -34,7 +34,7 @@ final class CalendarioDeCobranca {
             throw new IllegalArgumentException("Parcela única não tem próxima competência.");
         }
         long passo = periodo.meses();
-        LocalDate piso = maiorCoberta == null ? null : fimDoPeriodo(ancora, passo, maiorCoberta);
+        LocalDate piso = maiorCoberta == null ? null : fimDoCoberto(ancora, passo, maiorCoberta);
         for (long n = 0;; n++) {
             LocalDate competencia = ancora.plusMonths(n * passo);
             if ((maior == null || competencia.isAfter(maior)) && (piso == null || !competencia.isBefore(piso))) {
@@ -100,7 +100,7 @@ final class CalendarioDeCobranca {
         if (maiorCoberta == null || !periodo.recorrente()) {
             return hoje;
         }
-        LocalDate livre = fimDoPeriodo(ancora, periodo.meses(), maiorCoberta);
+        LocalDate livre = fimDoCoberto(ancora, periodo.meses(), maiorCoberta);
         return livre.isAfter(hoje) ? livre : hoje;
     }
 
@@ -128,11 +128,24 @@ final class CalendarioDeCobranca {
      * mês curto não deixa dias descobertos) ou, se vier de uma grade antiga (antes de uma retomada), {@code competência + passo}.
      */
     static LocalDate fimDoPeriodo(LocalDate ancora, long passo, LocalDate competencia) {
-        long meses = ChronoUnit.MONTHS.between(YearMonth.from(ancora), YearMonth.from(competencia));
-        if (meses >= 0 && meses % passo == 0 && ancora.plusMonths(meses).equals(competencia)) {
-            return ancora.plusMonths(meses + passo);
+        if (naGrade(ancora, passo, competencia)) {
+            return ancora.plusMonths(ChronoUnit.MONTHS.between(YearMonth.from(ancora), YearMonth.from(competencia)) + passo);
         }
         return competencia.plusMonths(passo);
+    }
+
+    /**
+     * Até onde vai o coberto. Toda âncora nova nasce no fim do coberto ou depois, então a cobrança anterior à âncora é de uma
+     * grade antiga, talvez de outra periodicidade (troca de plano): ela cobre até a âncora, nunca pela periodicidade nova.
+     */
+    static LocalDate fimDoCoberto(LocalDate ancora, long passo, LocalDate maiorCoberta) {
+        return maiorCoberta.isBefore(ancora) ? ancora : fimDoPeriodo(ancora, passo, maiorCoberta);
+    }
+
+    /** A competência é {@code âncora + n·passo} (n ≥ 0). */
+    static boolean naGrade(LocalDate ancora, long passo, LocalDate competencia) {
+        long meses = ChronoUnit.MONTHS.between(YearMonth.from(ancora), YearMonth.from(competencia));
+        return meses >= 0 && meses % passo == 0 && ancora.plusMonths(meses).equals(competencia);
     }
 
     /**

@@ -6,7 +6,7 @@ data: 2026-12-31
 titulo: "Frase curta do que mudou, do ponto de vista de quem usa"   # até 120
 tipo: novidade                      # novidade, melhoria ou correcao
 destaque: false                     # true = janela ao entrar no painel e linha própria no sino; as outras vão na linha da semana
-publico: treinador                  # treinador (padrão), aluno ou interno (só aqui: não chega ao app)
+publico: treinador                  # obrigatório: treinador, aluno ou interno (só aqui: não chega ao app)
 area: Alunos                        # uma das áreas de AREAS_DAS_NOVIDADES (src/novidades/leitura.ts): Treino, nunca Treinos
 para: []                            # códigos de permissão (ex.: [FINANCEIRO_LER]); vazio = todos os treinadores
 status: rascunho                    # rascunho (só em dev e prévia) ou publicado (produção)

@@ -65,6 +65,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-avisos-no-sino",
+    "data": "2027-01-01",
+    "titulo": "Mais avisos no sino, e você escolhe quais",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/ajustes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O sino avisa atraso na atualização, contrato assinado e cobrança paga online. Em Aparência e preferências você liga e desliga os seus.",
+    "corpo": "- Também dá para desligar a resposta de aluno às mensagens e o interessado novo.\n- Cada pessoa só vê o que o perfil dela permite.\n- Os avisos novos aparecem só no sino, sem notificação no celular.",
+    "prs": [
+      677
+    ]
+  },
+  {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
     "data": "2027-01-01",
     "titulo": "Escolha a cor de cada tipo de série",
@@ -348,6 +367,48 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "",
     "prs": [
       668
+    ]
+  },
+  {
+    "id": "nov-2027-01-trazer-alimentos",
+    "data": "2027-01-01",
+    "titulo": "Traga a sua planilha de alimentos pelo Trazer pronto",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Biblioteca",
+    "para": [
+      "BIBLIOTECA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/biblioteca",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Biblioteca › Alimentos, o botão Trazer pronto lê a sua planilha ou o texto copiado dela, mostra o que achou e só então grava.",
+    "corpo": "- Quem já está na biblioteca com o mesmo nome fica como está.\n- A TACO já está no app: não precisa trazer.",
+    "prs": [
+      677
+    ]
+  },
+  {
+    "id": "nov-2027-01-trocar-plano-sem-encerrar",
+    "data": "2027-01-01",
+    "titulo": "Troque o plano do aluno sem encerrar a contratação",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na ficha do aluno, Trocar plano mostra o antes e o depois da contratação e de cada cobrança em aberto, e só grava quando você confirma. Na Visão geral do Financeiro, o recebido por plano agora fecha com o total, com a linha Avulsas e acordos.",
+    "corpo": "- Escolha se o valor novo vale **no próximo ciclo** ou **agora**. Treino e dieta mudam na hora, nas duas opções.\n- Cobranças pagas e vencidas não mudam.\n- Se a primeira cobrança do plano novo ficar longe, a data aparece em destaque antes de confirmar.",
+    "prs": [
+      676
     ]
   },
   {

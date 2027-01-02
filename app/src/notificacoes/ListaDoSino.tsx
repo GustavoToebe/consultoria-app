@@ -1,5 +1,5 @@
 import {
-  Award, Bell, CalendarDays, CirclePause, Dumbbell, Ellipsis, FlaskConical, Mail, MailOpen, Megaphone, MessageCircle, MessageSquareText, RotateCcw, Smile, Rocket,
+  Award, Bell, CalendarDays, CircleCheck, CirclePause, Dumbbell, Ellipsis, FileSignature, FlaskConical, Mail, MailOpen, Megaphone, MessageCircle, MessageSquareText, RotateCcw, Smile, Rocket,
   TriangleAlert, Trophy, UserPlus, Wallet, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -30,6 +30,8 @@ const ICONES: Record<IconeDoSino, LucideIcon> = {
   novidade: Rocket,
   sino: Bell,
   interessado: UserPlus,
+  contrato: FileSignature,
+  pago: CircleCheck,
 };
 
 /** Situação (âmbar pede ação, vermelho é atraso) ou categoria, como no resto do app; o tipo desconhecido fica neutro. */
@@ -42,6 +44,8 @@ function corDoIcone(icone: IconeDoSino, { cores, identificacao }: ReturnType<typ
     case 'treino': case 'novidade': case 'interessado': return identificacao.AZUL;
     case 'comunicado': case 'desafio': case 'mensagem': case 'conquista': return identificacao.INDIGO;
     case 'satisfacao': return identificacao.MAGENTA;
+    case 'contrato': return identificacao.VIOLETA;
+    case 'pago': return { cor: cores.sucesso, fundo: cores.sucessoSuave };
     default: return { cor: cores.textoSuave, fundo: cores.superficie3 };
   }
 }

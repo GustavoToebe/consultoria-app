@@ -61,6 +61,7 @@ export const AREAS_DAS_NOVIDADES: readonly string[] = [
 ];
 
 const CHAVES = ['id', 'data', 'titulo', 'tipo', 'destaque', 'publico', 'area', 'para', 'status', 'link', 'video', 'capitulos', 'resumo', 'prs'];
+const PRIMEIRA_QUE_DIZ_O_PUBLICO = '2027-01-02';
 export const TITULO_MAXIMO = 120;
 export const RESUMO_MAXIMO = 400;
 
@@ -235,6 +236,8 @@ export function lerNovidade(nomeDoArquivo: string, conteudo: string): Leitura {
   if (typeof destaque !== 'boolean') problemas.push('destaque: true ou false');
   const publico = (texto(campos.publico) ?? 'treinador') as PublicoDaNovidade;
   if (!PUBLICOS.includes(publico)) problemas.push('publico: treinador, aluno ou interno');
+  // As já publicadas não dizem para quem são e continuam do treinador; a nova tem de dizer.
+  else if (campos.publico === undefined && data >= PRIMEIRA_QUE_DIZ_O_PUBLICO) problemas.push(`publico: obrigatório (${PUBLICOS.join(', ')})`);
   const area = texto(campos.area) ?? '';
   if (!area) problemas.push(`area: obrigatória (${AREAS_DAS_NOVIDADES.join(', ')})`);
   else if (!AREAS_DAS_NOVIDADES.includes(area)) problemas.push(`area: "${area}" não é uma área válida; use uma de ${AREAS_DAS_NOVIDADES.join(', ')} (ou inclua a nova em AREAS_DAS_NOVIDADES)`);
