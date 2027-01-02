@@ -342,6 +342,8 @@ class ContratosIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select assinado_em::text from contrato_aluno where id = ?::uuid", String.class, id))
                 .isEqualTo(assinadoEm);
         assertThat(contar("select count(*) from auditoria where acao = 'CONTRATO_ASSINADO' and entidade_id = ?::uuid", id)).isEqualTo(1);
+        // Um aviso no sino, mesmo assinando de novo (item 31).
+        assertThat(contar("select count(*) from notificacao where tipo = 'CONTRATO_ASSINADO' and chave = ?", id)).isEqualTo(1);
 
         // A equipe vê as evidências; assinado não se cancela.
         JsonNode daEquipe = api.get("/contratos/" + id, admin, 200);

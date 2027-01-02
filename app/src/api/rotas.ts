@@ -287,6 +287,7 @@ import type {
   VersaoDetalhe,
   PreferenciaDoLembrete,
   PreferenciasDePush,
+  PreferenciasDoSino,
   ReengajamentoConfiguracao,
   RegrasDeAtencaoResposta,
   RegrasDoAlunoResposta,
@@ -736,6 +737,13 @@ export const obterPreferenciasDePush = () =>
   requisicao<PreferenciasDePush>("/eu/preferencias-de-push");
 export const salvarPreferenciasDePush = (corpo: PreferenciasDePush) =>
   requisicao<PreferenciasDePush>("/eu/preferencias-de-push", {
+    metodo: "PUT",
+    corpo,
+  });
+export const obterPreferenciasDoSino = () =>
+  requisicao<PreferenciasDoSino>("/notificacoes/preferencias");
+export const salvarPreferenciasDoSino = (corpo: Partial<PreferenciasDoSino>) =>
+  requisicao<PreferenciasDoSino>("/notificacoes/preferencias", {
     metodo: "PUT",
     corpo,
   });
