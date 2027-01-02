@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import * as WebBrowser from 'expo-web-browser';
 import { CheckCircle2, Copy, CreditCard, Lock, QrCode, ShieldCheck, Zap } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, View } from 'react-native';
@@ -39,8 +40,9 @@ interface Props {
 
 /**
  * Pagamento do aluno pelo Overtraining Pay: Pix imediato com QR Code dentro do app e cartão pela página de pagamento do
- * Asaas, aberta no navegador (`/overtraining-pay/fatura`). O app nunca vê nem guarda dado de cartão. Com o Pix gerado ou a
- * página do cartão aberta, a situação é conferida a cada 4 s e na volta ao app; PAGA fecha o ciclo e atualiza a lista.
+ * Asaas, aberta por cima do app (`/overtraining-pay/fatura`), que volta pela rota `/pagamento-conferindo`. O app nunca vê nem
+ * guarda dado de cartão. Com o Pix gerado ou a página do cartão aberta, a situação é conferida a cada 4 s e na volta ao app;
+ * PAGA fecha o ciclo e atualiza a lista.
  */
 export function FolhaCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar, aoConfirmarPagamento }: Props) {
   return (
@@ -101,6 +103,8 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
         .then((res) => {
           if (!ativo) return;
           if (res.situacao === 'PAGA') {
+            // Só o iOS deixa o app fechar o navegador que abriu por cima.
+            if (Platform.OS === 'ios') Promise.resolve(WebBrowser.dismissBrowser()).catch(() => undefined);
             setConfirmado(true);
             aoConfirmarRef.current();
           }
@@ -191,11 +195,19 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
     }
     ocupadoRef.current = true;
     setAbrindoFatura(true);
-    abrirPagamentoComAviso(() => faturaOvertrainingPay(cobranca.id, precisaDoCpf ? somenteDigitos(cpfPix) : undefined), avisar, 'Pagar com cartão')
+    const jaAberta = faturaAberta;
+    // A conferência começa com o link na mão: no iOS a espera de abrir só termina quando a pessoa fecha o navegador.
+    const buscar = () => faturaOvertrainingPay(cobranca.id, precisaDoCpf ? somenteDigitos(cpfPix) : undefined)
+      .then((res) => {
+        setFaturaAberta(true);
+        return res;
+      });
+    abrirPagamentoComAviso(buscar, avisar, 'Pagar com cartão', true)
       .then((aberta) => {
-        if (aberta) setFaturaAberta(true);
+        setFaturaAberta(jaAberta || aberta);
       })
       .catch((erro: unknown) => {
+        setFaturaAberta(jaAberta);
         setErroGeral(textoDoErro(erro));
       })
       .finally(() => {
@@ -306,7 +318,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
           <View style={[estilos.bloco, estilos.cartao, { borderTopColor: cores.divisor }]}>
             <Texto variante="secao">Cartão de crédito</Texto>
             <ListaComIcones itens={[
-              { icone: Lock, texto: 'Com cartão, você paga na página segura do Asaas, no navegador.' },
+              { icone: Lock, texto: 'Com cartão, você paga na página segura do Asaas, que abre por cima do app.' },
               { icone: ShieldCheck, texto: 'O app não recebe nem guarda os dados do cartão.' },
             ]} />
             <Botao
@@ -319,7 +331,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
             />
             {faturaAberta ? (
               <Texto style={estilos.centralizado}>
-                Aguardando pagamento... Ao voltar para o app, conferimos sozinhos.
+                Conferindo o pagamento. Se você fechou sem pagar, a cobrança continua em aberto.
               </Texto>
             ) : null}
           </View>

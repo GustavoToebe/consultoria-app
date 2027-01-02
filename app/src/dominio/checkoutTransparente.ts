@@ -166,3 +166,14 @@ export function dataUriQrCodeBase64(base64: string | null | undefined): string |
   if (limpo.startsWith('data:image/')) return limpo;
   return `data:image/png;base64,${limpo}`;
 }
+
+/**
+ * Medidas da janela da página de pagamento, no meio da janela do app (`window.open`). No celular o navegador ignora e abre
+ * uma aba por cima; no app instalado, uma aba do sistema.
+ */
+export function janelaPorCima(app: { x: number; y: number; largura: number; altura: number }): string {
+  const largura = Math.min(480, app.largura);
+  const altura = Math.min(720, app.altura);
+  const meio = (inicio: number, total: number, janela: number) => Math.round(inicio + (total - janela) / 2);
+  return `popup,width=${largura},height=${altura},left=${meio(app.x, app.largura, largura)},top=${meio(app.y, app.altura, altura)}`;
+}
