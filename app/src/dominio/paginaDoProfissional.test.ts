@@ -114,6 +114,8 @@ describe('página do profissional', () => {
     expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(svg).toContain('viewBox="0 0 10 10" width="100" height="100"');
     expect(svg).toContain('fill="#ffffff"');
+    // Módulo em pixels inteiros: 10 módulos não cabem em 95, vai a 100.
+    expect(svgDoQr([1, 0, 0, 1], 95)).toContain('width="100" height="100"');
     expect(svg).toContain('<path d="M4 4h1v1h-1zM5 5h1v1h-1z" fill="#000000"/>');
   });
 });

@@ -90,9 +90,13 @@ export function erroDoEndereco(nome: string): string | null {
     : `Use de ${minimo} a ${maximo} letras sem acento ou números, com hífen só entre as palavras.`;
 }
 
-/** O QR como arquivo SVG, para baixar: `modulos` vem do `toQR` do link. Fundo branco sempre, como o `ui/CodigoQr`. */
-export function svgDoQr(modulos: ArrayLike<number>, tamanho = 1024): string {
+/**
+ * O QR como arquivo SVG, para baixar: `modulos` vem do `toQR` do link. Fundo branco sempre, como o `ui/CodigoQr`. A medida é a
+ * primeira a partir de `minimo` em que cada módulo ocupa pixels inteiros (senão o PNG sai com riscos entre eles).
+ */
+export function svgDoQr(modulos: ArrayLike<number>, minimo = 1024): string {
   const { caminho, lado } = caminhoDoQr(modulos);
+  const tamanho = lado * Math.ceil(minimo / lado);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lado} ${lado}" width="${tamanho}" height="${tamanho}">`
     + `<rect width="${lado}" height="${lado}" fill="#ffffff"/><path d="${caminho}" fill="#000000"/></svg>`;
 }

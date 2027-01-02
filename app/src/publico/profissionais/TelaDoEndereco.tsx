@@ -1,10 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { enderecoPublico } from '../../api/profissionais';
 import { NAO_ENCONTRADA, ROTULO_TENTAR_DE_NOVO } from '../../dominio/loja';
-import { caminhoDoEndereco, enderecoDigitado, erroDoEndereco } from '../../dominio/paginaDoProfissional';
+import { enderecoDigitado, erroDoEndereco } from '../../dominio/paginaDoProfissional';
 import { CAMINHO_DA_BUSCA, falhaPublica } from '../../dominio/profissionais';
+import { tituloDaPagina } from '../../dominio/telas';
 import { LARGURA_LEITURA_DO_ALUNO } from '../../tema/tokens';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { LinksDosTermos } from '../../ui/LinksDosTermos';
@@ -24,13 +26,20 @@ export default function TelaDoEndereco() {
   const digitado = enderecoDigitado(bruto ?? '');
   const nome = erroDoEndereco(digitado) ? null : digitado;
   const destino = useCarregar(nome ? `endereco:${nome}` : null, () => enderecoPublico(nome ?? ''));
-  const achado = destino.dadosDeOutraChave ? undefined : destino.dados;
+  // O link antigo já trouxe o nome atual: trocar o endereço não volta ao esqueleto.
+  const achado = destino.dadosDeOutraChave && destino.dados?.endereco !== nome ? undefined : destino.dados;
+  const falhou = !nome || !!destino.erro;
 
   useEffect(() => {
-    if (achado && achado.endereco !== bruto) router.replace(caminhoDoEndereco(achado.endereco));
+    if (achado && achado.endereco !== bruto) router.setParams({ nome: achado.endereco });
   }, [achado, bruto]);
 
-  if (!nome || destino.erro) {
+  // Achado, quem escreve o título é a página (com o nome da pessoa).
+  useEffect(() => {
+    if (falhou && Platform.OS === 'web') document.title = tituloDaPagina('/profissionais', null);
+  }, [falhou]);
+
+  if (falhou) {
     const falha = nome ? falhaPublica(destino.erro) : { ...NAO_ENCONTRADA, podeTentarDeNovo: false };
     return (
       <TelaPublica titulo={falha.titulo} subtitulo={falha.texto}>
