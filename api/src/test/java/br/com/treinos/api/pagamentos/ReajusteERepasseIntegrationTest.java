@@ -378,7 +378,7 @@ class ReajusteERepasseIntegrationTest extends AbstractIntegrationTest {
     private JsonNode avulsa(UUID aluno, long valor) throws Exception {
         api.post("/financeiro/cobrancas-avulsas", admin, Map.of("pedidoId", UUID.randomUUID().toString(), "alunoIds",
                 List.of(aluno.toString()), "descricao", "Cobrança fictícia", "valorCentavos", valor, "parcelas", 1,
-                "vencimento", hoje.toString()), 201);
+                "primeiroVencimento", hoje.toString()), 201);
         return cobrancas(aluno).stream().filter(c -> c.get("valorCentavos").asLong() == valor
                 && "ABERTA".equals(c.get("situacao").asString())).findFirst().orElseThrow();
     }
