@@ -312,12 +312,12 @@ test('treinador 1280 px: com o aviso ainda carregando, as seções já aparecem;
   await expect(secao(page, AVISOS)).toHaveCount(0);
   soltar();
   await expect(page.getByRole('switch', { name: 'Avisar quando a atualização de um aluno tiver pontos de atenção' })).toBeChecked();
-  await expect(page.getByRole('switch', { name: 'Interessado novo', exact: true })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Interessado (novo ou que pagou)', exact: true })).toBeChecked();
   const colunas = await colunasEstaveis(page, 'preferencias');
-  // 15/12: ordem fixa por faixa: o cartão entra no lugar dele (o fim da primeira coluna em 1280) sem mover os outros, com o
+  // 15/12: ordem fixa por faixa: o cartão entra no lugar dele (o fim da segunda coluna em 1280, com o sino na primeira) sem mover os outros, com o
   // vão padrão.
   const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
-  expect(colunas.map((c) => c.pecas), resumo).toEqual([['tema', 'navegador', 'avisos'], ['leitura', 'treino', 'layout', 'sino']]);
+  expect(colunas.map((c) => c.pecas), resumo).toEqual([['tema', 'treino', 'sino'], ['leitura', 'navegador', 'layout', 'avisos']]);
   await conferirVaosEntreCartoes(page, 'preferencias-', 16);
   expect(errosDaPagina).toEqual([]);
 });
