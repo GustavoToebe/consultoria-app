@@ -10,7 +10,8 @@ menu e janela ao entrar). Comece copiando o `modelo.md`, que explica cada campo.
   com `status: publicado` (a `main` é a produção); rascunho fica só para o que ainda não vai subir.
 - **Destaque:** `destaque: true` põe a novidade na janela ao entrar no painel (uma por vez). No sino ela tem
   linha própria; as demais entram na linha "Novidades da semana", que abre a página naquele período.
-- **Público:** `publico: treinador` (o padrão), `aluno` ou `interno`. O painel mostra só as de `treinador`; `interno` fica só neste
+- **Público:** `publico: treinador`, `aluno` ou `interno`, obrigatório nas datadas de 02/01/2027 em diante (as anteriores sem o
+  campo seguem como `treinador`). O painel mostra só as de `treinador`; `interno` fica só neste
   arquivo (não entra no módulo gerado) e `aluno` espera a tela de novidades do aluno.
 - **Para quem:** `para: [FINANCEIRO_LER]` mostra só a quem tem a permissão (qualquer uma da lista); vazio = todos.
 - **Visto:** fica no servidor por usuário (`GET /novidades/estado`, `POST /novidades/vistas`, `POST /novidades/nao-vistas`,

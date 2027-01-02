@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { iniciarLeituraDoPlano, leiturasDoPlano, type AlvoDoPlano, type EtapaDaLeitura, type LeituraDto, type PropostaDoPlano } from '../../../api/leituras';
 import { RecusaDaLeitura } from '../../../dominio/arquivoNoEditor';
@@ -7,23 +7,20 @@ import { BYTES_POR_ARQUIVO, IA_BLOQUEADA, SEM_CREDITOS_IA } from '../../../domin
 import { motivoDoArquivo, type AbaDaOrigem } from '../../../dominio/trazerPronto';
 import { acompanharLeitura, esquecerLeitura, leituraPendente } from '../../../servicos/leitura';
 import { useSessao } from '../../../sessao/SessaoProvider';
-import { ALVO_TOQUE, espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL } from '../../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL } from '../../../tema/tokens';
 import { Botao } from '../../../ui/Botao';
 import { Alerta } from '../../../ui/Estados';
-import { IndicadorDeEtapas, modoDasEtapas } from '../../../ui/IndicadorDeEtapas';
-import { Folha } from '../../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../../ui/ListaComIcones';
-import { RolagemComTopo } from '../../../ui/RolagemComTopo';
 import { Texto } from '../../../ui/Texto';
 import { useFecharComAviso } from '../../../comunidade/useFecharComAviso';
 import { arquivoSolto, escolherArquivoDoEditor, type ArquivoDoEditor } from '../escolherArquivoDoEditor';
 import { formulario } from '../formularioDaImportacao';
 import { EsperaDaLeitura } from './EsperaDaLeitura';
+import { JanelaDoTrazer, type PassoDoTrazer } from './JanelaDoTrazer';
 import { PassoOrigem, type EstadoDoArquivo } from './PassoOrigem';
 
-type Passo = 'origem' | 'conferir' | 'pronto';
+type Passo = PassoDoTrazer;
 const SEM_CREDITOS_NA_CONFERENCIA = 'Os créditos de IA acabaram: fica o que o sistema reconheceu.';
-const PASSOS = [{ etapa: 'origem', rotulo: 'Origem' }, { etapa: 'conferir', rotulo: 'Conferir' }, { etapa: 'pronto', rotulo: 'Pronto' }] as const;
 
 /**
  * "Trazer pronto" (22/12, `docs/planos/trazer-pronto-22-12.md`): a janela única dos editores da pasta, em três passos (Origem →
@@ -34,8 +31,7 @@ const PASSOS = [{ etapa: 'origem', rotulo: 'Origem' }, { etapa: 'conferir', rotu
  * Arquivo e texto com sobra vão à leitura única (`/leituras`). O texto é lido na hora no aparelho; a IA só completa o que
  * faltou e dá para voltar à leitura anterior. Fechar não cancela: ao reabrir, a leitura guardada aparece.
  *
- * No PC a janela tem uma altura só, nas duas abas e nos três passos: o miolo é fixo (`ALTURA_DO_MIOLO`, até o que cabe na
- * tela) e o que passa rola dentro dele. No celular a folha já ocupa a tela inteira e rola com o rodapé fixo.
+ * A janela em si (etapas, altura fixa no PC, foco) é a `JanelaDoTrazer`, a mesma dos alimentos da biblioteca.
  */
 export function FolhaTrazerPronto<L>({
   titulo, rotuloDoTexto, exemplo, comArquivo, comecarPeloTexto, espera, avisoDaBiblioteca, alvo, alunoId, chaveDaLeitura, lerTexto, nadaNoTexto, daProposta, sobrou, aoLer,
@@ -81,9 +77,8 @@ export function FolhaTrazerPronto<L>({
   const { emTeste, importacaoPorImagemHabilitada } = useSessao();
   const comImagem = importacaoPorImagemHabilitada;
   const podeCompletar = comArquivo && !emTeste;
-  const janela = useWindowDimensions();
   // O mesmo corte da `Folha`: daqui para cima ela é centralizada, na altura do conteúdo.
-  const noCentro = janela.width >= LARGURA_MENU_LATERAL;
+  const noCentro = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
   const [passo, setPasso] = useState<Passo>('origem');
   const [aba, setAba] = useState<AbaDaOrigem>(!comArquivo || comecarPeloTexto || emTeste ? 'texto' : 'arquivo');
   const [texto, setTexto] = useState('');
@@ -91,7 +86,6 @@ export function FolhaTrazerPronto<L>({
   const [arquivo, setArquivo] = useState<EstadoDoArquivo>({ estado: 'parado' });
   // O texto que está na conferência (`null` = veio do arquivo ou nada lido): voltar sem mexer nele não desfaz o que foi conferido.
   const [textoLido, setTextoLido] = useState<string | null>(null);
-  const [largura, setLargura] = useState(0);
   // A leitura em curso: começar outra, desistir ou fechar descarta a resposta que chegar depois.
   const vez = useRef(0);
   const desistidas = useRef(new Set<number>());
@@ -156,15 +150,6 @@ export function FolhaTrazerPronto<L>({
     setCorrendo(null);
     descartar();
   };
-
-  // O passo novo recebe o foco (o botão que o abriu sumiu do rodapé) e o leitor de tela diz onde a pessoa está.
-  const corpo = useRef<View>(null);
-  const passoFocado = useRef<Passo>('origem');
-  useEffect(() => {
-    if (passoFocado.current === passo) return;
-    passoFocado.current = passo;
-    if (Platform.OS === 'web') (corpo.current as unknown as HTMLElement | null)?.focus?.();
-  }, [passo]);
 
   const { fechar, aviso } = useFecharComAviso(true, texto.trim() !== '' || arquivo.estado === 'lido' || passo !== 'origem', aoFechar);
 
@@ -329,43 +314,19 @@ export function FolhaTrazerPronto<L>({
   );
 
   return (
-    <Folha visivel titulo={titulo} largura={LARGURA_FOLHA_LARGA} telaCheiaNoCelular aoFechar={fechar} rodape={acoes}
+    <JanelaDoTrazer titulo={titulo} passo={passo} aoAbrirPasso={setPasso} rodape={acoes} aoFechar={fechar}
       // Sempre com uma linha: no celular ela fica acima dos botões, e aparecer ou sumir mudaria a altura do rodapé.
-      statusDoRodape={passo === 'origem' && correndo ? <EsperaDaLeitura etapa={correndo.etapa} desde={correndo.desde} />
+      status={passo === 'origem' && correndo ? <EsperaDaLeitura etapa={correndo.etapa} desde={correndo.desde} />
         : <Texto variante="pequeno" aria-live="polite" accessibilityLiveRegion="polite">{motivo ?? ' '}</Texto>}
-      faixa={(
-        <View onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}>
-          <IndicadorDeEtapas etapas={PASSOS} atual={passo} modo={modoDasEtapas(largura, true)} rotuloDaLista="Etapas do Trazer pronto" aoAbrir={setPasso} />
-        </View>
-      )}>
-      <View ref={corpo} role="group" aria-label={`Etapa ${PASSOS.find((p) => p.etapa === passo)?.rotulo}`} tabIndex={-1}
-        style={[noCentro ? [estilos.miolo, alturaDoMiolo(janela.height)] : estilos.corpo, SEM_ANEL]}>
-        {noCentro ? <RolagemComTopo key={passo} preencher reservarBarra contentContainerStyle={estilos.dentroDoMiolo}>{conteudo}</RolagemComTopo> : conteudo}
-      </View>
-      {children}
-      {aviso}
-    </Folha>
+      porCima={<>{children}{aviso}</>}>
+      {conteudo}
+    </JanelaDoTrazer>
   );
 }
-
-/** O corpo só recebe foco pelo código (troca de passo): sem anel, como o título das telas, e sem rolar para fora o respiro do topo. */
-const SEM_ANEL = Platform.OS === 'web' ? ({ outlineWidth: 0, scrollMarginTop: espaco(2) } as unknown as ViewStyle) : null;
-
-/** O miolo da janela no PC: as abas, a entrada, a lista e o aviso cabem sem rolar. */
-const ALTURA_DO_MIOLO = 570;
-/** O que a `Folha` põe em volta dele: título, etapas e rodapé. Ela vai até 90% da janela. */
-const EM_VOLTA_DO_MIOLO = 200;
-/** Na web, no CSS (a janela redimensionada não espera o React); no tablet, pela janela. */
-const alturaDoMiolo = (janela: number) => (Platform.OS === 'web'
-  ? { height: `min(${ALTURA_DO_MIOLO}px, calc(90vh - ${EM_VOLTA_DO_MIOLO}px))` } as unknown as ViewStyle
-  : { height: Math.min(ALTURA_DO_MIOLO, janela * 0.9 - EM_VOLTA_DO_MIOLO) });
 
 const estilos = StyleSheet.create({
   lugarDoConferir: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
   centro: { textAlign: 'center' },
   corpo: { gap: espaco(2) },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  // A margem anula o recuo da `Folha`: a barra de rolagem fica na borda da janela e o recuo passa para dentro.
-  miolo: { margin: -espaco(2) },
-  dentroDoMiolo: { flexGrow: 1, gap: espaco(2), padding: espaco(2) },
 });

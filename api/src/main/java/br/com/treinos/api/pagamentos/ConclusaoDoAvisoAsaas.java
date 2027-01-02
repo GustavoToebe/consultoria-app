@@ -3,6 +3,7 @@ package br.com.treinos.api.pagamentos;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conta.DireitosLocais;
+import br.com.treinos.api.notificacoes.AvisosParaAEquipe;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.DadosDoPagamento;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.Reservado;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.Travado;
@@ -72,6 +73,7 @@ class ConclusaoDoAvisoAsaas {
     private final Travas travas;
     private final BaixaDeCobranca baixa;
     private final Auditoria auditoria;
+    private final AvisosParaAEquipe avisosDaEquipe;
     private final ContaLocalRepositorio contasLocais;
     private final CalculadorDeSplitAsaas calculadorDeSplit;
     private final ConclusaoDoPreAceite preAceite;
@@ -79,7 +81,9 @@ class ConclusaoDoAvisoAsaas {
     ConclusaoDoAvisoAsaas(AvisoDePagamentoRepositorio avisos, SubcontaAsaasRepository subcontas,
                           CifraDePagamento cifra, CobrancaAlunoRepository cobrancas, Travas travas,
                           BaixaDeCobranca baixa, Auditoria auditoria, ContaLocalRepositorio contasLocais,
-                          CalculadorDeSplitAsaas calculadorDeSplit, ConclusaoDoPreAceite preAceite) {
+                          CalculadorDeSplitAsaas calculadorDeSplit, ConclusaoDoPreAceite preAceite,
+                          AvisosParaAEquipe avisosDaEquipe) {
+        this.avisosDaEquipe = avisosDaEquipe;
         this.avisos = avisos;
         this.subcontas = subcontas;
         this.cifra = cifra;
@@ -236,6 +240,7 @@ class ConclusaoDoAvisoAsaas {
         if (res.mudou()) {
             auditoria.registrarDoSistema(aviso.consultoriaId(), "PAGAMENTO_ONLINE_CONFIRMADO", "COBRANCA",
                     cobrancaId, RESUMO_CONFIRMADO);
+            avisosDaEquipe.cobrancaPaga(res.cobranca().getAlunoId(), cobrancaId);
             return abatimento(aviso, cobrancaId, cobranca.getValorCentavos(), walletIdSubconta);
         }
         return Optional.empty();

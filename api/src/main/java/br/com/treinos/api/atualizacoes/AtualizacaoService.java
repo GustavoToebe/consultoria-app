@@ -96,6 +96,7 @@ public class AtualizacaoService {
     private final br.com.treinos.api.auditoria.Auditoria auditoria;
     private final jakarta.persistence.EntityManager entityManager;
     private final ApplicationEventPublisher eventos;
+    private final br.com.treinos.api.notificacoes.AvisosParaAEquipe avisos;
 
     public AtualizacaoService(AtualizacaoRepository atualizacoes, AtualizacaoItemRepository itens, QuestionarioResolver questionarios,
             PastaRepository pastas, PastaVigente vigente, AlunoRepository alunos,
@@ -103,7 +104,9 @@ public class AtualizacaoService {
             br.com.treinos.api.auth.UsuarioRepository usuarios, FotoService fotos,
             br.com.treinos.api.equipe.MembrosDoFiltro membros, ItensDoPlanoService itensDoPlano, AtencaoDaAtualizacao atencao,
             br.com.treinos.api.push.PushService push, br.com.treinos.api.auditoria.Auditoria auditoria,
-            jakarta.persistence.EntityManager entityManager, ApplicationEventPublisher eventos) {
+            jakarta.persistence.EntityManager entityManager, ApplicationEventPublisher eventos,
+            br.com.treinos.api.notificacoes.AvisosParaAEquipe avisos) {
+        this.avisos = avisos;
         this.eventos = eventos;
         this.entityManager = entityManager;
         this.atencao = atencao; this.push = push; this.auditoria = auditoria;
@@ -245,7 +248,9 @@ public class AtualizacaoService {
                     + DATA_BR.format(data.plusDays(RegrasAtualizacao.DIAS_MAXIMOS_DE_ATRASO)) + ".");
         }
         atual.avisarAtraso(r.novaData(),Buscas.opcional(r.motivo()),Instant.now());
-        return detalhe(pasta,atualizacoes.saveAndFlush(atual));
+        Atualizacao salva = atualizacoes.saveAndFlush(atual);
+        avisos.atrasoAvisado(alunoId, salva.getId(), r.novaData());
+        return detalhe(pasta,salva);
     }
     @Transactional(readOnly = true)
     public List<Detalhe> historico(UsuarioAutenticado eu) { return doAluno(AlunoAppService.alunoDaSessao(eu)); }
