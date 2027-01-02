@@ -16,6 +16,9 @@ public interface PostEditorialRepository extends JpaRepository<PostEditorial, UU
     @Query("select p from PostEditorial p order by p.atualizadoEm desc, p.id")
     List<PostEditorial> todos();
 
+    @Query("select p.id from PostEditorial p")
+    List<UUID> ids();
+
     /** Sem carregar o post: quem for encerrá-lo trava e lê depois. */
     @Query("select count(p) > 0 from PostEditorial p where p.id = :id and p.geracaoSituacao = :gerando and p.geracaoEm < :limite")
     boolean geracaoParada(UUID id, Situacao gerando, Instant limite);

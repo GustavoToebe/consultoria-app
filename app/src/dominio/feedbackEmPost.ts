@@ -9,9 +9,12 @@ import { LIMITES_DO_POST, PAGINAS_MAXIMAS } from './post';
  */
 export interface RespostaParaOPost { id: string; pergunta: string; texto: string }
 
+/** Um texto escolhido e a atualização (`origem`) de onde ele saiu: sem a origem a API não tem como conferir a autorização. */
+export interface FeedbackDoAluno { texto: string; origem: string }
+
 /**
- * Desligado: o único consentimento que o aluno registra é o das fotos ("Uso das suas fotos"), que não cobre o texto, e a caixa
- * marcada pelo treinador não fica guardada. Ligar (e voltar com a Ajuda e a novidade) quando houver autorização registrada.
+ * Desligado até as telas do item 45 (`docs/planos/criador-de-posts-24-12.md`): a do aluno autorizar e a da revisão mostrar o
+ * estado. Ligar junto com elas, a Ajuda e a novidade. A API já recusa o texto de quem não autorizou.
  */
 export const FEEDBACK_EM_POST_LIGADO: boolean = false;
 /** Quantos feedbacks cabem num post só de feedbacks. */
@@ -45,17 +48,20 @@ export function motivoDosFeedbacks({ textos, guardados, autorizou }: { textos: r
   return autorizou ? null : 'Confirme que o aluno autorizou.';
 }
 
-/** Três balões por página, na ordem em que foram escolhidos. */
-export function paginasDeFeedbacks(textos: readonly string[]): Partial<PaginaDoPost>[] {
+/** Três balões por página, na ordem em que foram escolhidos; a página leva as origens dos balões dela. */
+export function paginasDeFeedbacks(feedbacks: readonly FeedbackDoAluno[]): Partial<PaginaDoPost>[] {
   const por = LIMITES_DO_POST.feedbacks;
-  return Array.from({ length: Math.ceil(textos.length / por) }, (_, i) => ({ tipo: 'FEEDBACKS', titulo: 'Feedbacks', itens: textos.slice(i * por, (i + 1) * por) }));
+  return Array.from({ length: Math.ceil(feedbacks.length / por) }, (_, i) => {
+    const daPagina = feedbacks.slice(i * por, (i + 1) * por);
+    return { tipo: 'FEEDBACKS', titulo: 'Feedbacks', itens: daPagina.map((f) => f.texto), origens: [...new Set(daPagina.map((f) => f.origem))] };
+  });
 }
 
-let guardado: { usuarioId: string; textos: string[] } | null = null;
+let guardado: { usuarioId: string; feedbacks: FeedbackDoAluno[] } | null = null;
 
 /** O que esta pessoa já juntou, de um ou mais alunos; o de outro login no mesmo aparelho não aparece. */
-export const feedbacksGuardados = (usuarioId: string): readonly string[] => (guardado?.usuarioId === usuarioId ? guardado.textos : []);
-export function guardarFeedbacks(usuarioId: string, textos: readonly string[]) {
-  guardado = { usuarioId, textos: textos.map((t) => t.trim()) };
+export const feedbacksGuardados = (usuarioId: string): readonly FeedbackDoAluno[] => (guardado?.usuarioId === usuarioId ? guardado.feedbacks : []);
+export function guardarFeedbacks(usuarioId: string, feedbacks: readonly FeedbackDoAluno[]) {
+  guardado = { usuarioId, feedbacks: feedbacks.map((f) => ({ texto: f.texto.trim(), origem: f.origem })) };
 }
 export function esquecerFeedbacks() { guardado = null; }

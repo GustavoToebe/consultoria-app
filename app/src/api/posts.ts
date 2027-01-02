@@ -37,6 +37,8 @@ export interface PaginaDoPost {
   imagemId: string | null;
   foco: FocoDaImagem;
   posicao: PosicaoDoTexto;
+  /** As atualizações de onde saiu texto de aluno que está na página; a API confere a autorização ao salvar e ao baixar. */
+  origens?: string[];
 }
 
 /** Em `#RRGGBB`: cor de arquivo, não de tela. */
@@ -93,6 +95,8 @@ export interface Post extends DadosDoPost {
   escritoPorIa: boolean;
   revisadoEm: string | null;
   alertas: AlertaDoPost[];
+  /** Há texto de aluno que hoje não pode ser usado: não baixa, não copia a legenda e só salva sem ele. */
+  feedbackSemAutorizacao?: boolean;
 }
 
 /** `capa`: o documento só com a primeira página. */

@@ -30,8 +30,9 @@ const COMO_FUNCIONA = [
  * o que se guarda fica só na memória (`dominio/feedbackEmPost`) até o post ser criado. Nada sai daqui sem a confirmação de que o
  * aluno autorizou.
  */
-export function FolhaFeedbackEmPost({ usuarioId, nomeDoAluno, disponiveis, escolhida, aoFechar }: {
+export function FolhaFeedbackEmPost({ usuarioId, atualizacaoId, nomeDoAluno, disponiveis, escolhida, aoFechar }: {
   usuarioId: string;
+  atualizacaoId: string;
   nomeDoAluno: string | null;
   disponiveis: readonly RespostaParaOPost[];
   /** A resposta do botão tocado: já vem marcada. */
@@ -52,7 +53,7 @@ export function FolhaFeedbackEmPost({ usuarioId, nomeDoAluno, disponiveis, escol
     guardarFeedbacks(usuarioId, restantes);
     setGuardados(restantes);
   };
-  const guardar = () => guardarFeedbacks(usuarioId, [...guardados, ...escolhidos]);
+  const guardar = () => guardarFeedbacks(usuarioId, [...guardados, ...escolhidos.map((texto) => ({ texto, origem: atualizacaoId }))]);
   const escolherOutro = () => {
     guardar();
     aoFechar();
@@ -85,7 +86,7 @@ export function FolhaFeedbackEmPost({ usuarioId, nomeDoAluno, disponiveis, escol
         {guardados.length ? (
           <View role="list" aria-label="Já guardados" style={estilos.grupo}>
             <Texto variante="rotulo" cor={cores.texto}>Já guardados</Texto>
-            {guardados.map((texto, i) => (
+            {guardados.map(({ texto }, i) => (
               <View role="listitem" key={`${i}:${texto}`} style={[estilos.guardado, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
                 <Texto numberOfLines={2} style={estilos.textos}>{texto}</Texto>
                 <IconeBotao Icone={X} rotulo={`Tirar o feedback ${i + 1}`} dica="Tirar" aoTocar={() => tirar(i)} />

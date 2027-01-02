@@ -53,15 +53,17 @@ public record DocumentoDoPost(Estilo estilo, FormatoDaArte formato, FonteDaArte 
     /**
      * O que sai na arte depende do tipo: {@code itens} na lista; {@code colunas} (nenhuma ou duas) na comparação e no Mito x
      * Realidade; {@code texto} nos demais; o título em todos. O que o tipo não desenha fica guardado, para trocar o tipo sem
-     * perder. {@code imagemId} só com {@link Fundo#IMAGEM}; nula enquanto a imagem não foi escolhida.
+     * perder. {@code imagemId} só com {@link Fundo#IMAGEM}; nula enquanto a imagem não foi escolhida. {@code origens}: as
+     * atualizações de onde saiu texto de aluno que está na página; vazia no que a equipe escreveu ({@link FeedbackEmPostService}).
      */
     public record Pagina(TipoDePagina tipo, String titulo, String texto, List<String> itens, List<Coluna> colunas,
-                         String textoAlternativo, Fundo fundo, UUID imagemId, Foco foco, Posicao posicao) {
+                         String textoAlternativo, Fundo fundo, UUID imagemId, Foco foco, Posicao posicao, List<UUID> origens) {
 
         public Pagina {
             tipo = tipo == null ? TipoDePagina.TEXTO : tipo;
             itens = itens == null ? List.of() : itens;
             colunas = colunas == null ? List.of() : colunas;
+            origens = origens == null ? List.of() : origens;
         }
     }
 }

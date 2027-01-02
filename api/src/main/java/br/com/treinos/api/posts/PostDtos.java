@@ -17,10 +17,13 @@ public final class PostDtos {
     public record PostRequest(String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento, Long versao) {
     }
 
-    /** {@code alertas} só em post escrito pela IA. {@code geracao} nula: nunca pediram texto à IA para este post. */
+    /**
+     * {@code alertas} só em post escrito pela IA. {@code geracao} nula: nunca pediram texto à IA para este post.
+     * {@code feedbackSemAutorizacao}: há texto de aluno que hoje não pode ser usado; não baixa nem salva com ele.
+     */
     public record PostResponse(UUID id, String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento,
                                Instant atualizadoEm, long versao, Geracao geracao, boolean escritoPorIa, Instant revisadoEm,
-                               List<Alerta> alertas) {
+                               List<Alerta> alertas, boolean feedbackSemAutorizacao) {
     }
 
     /** Cartão da lista: {@code capa} é o documento só com a primeira página. */

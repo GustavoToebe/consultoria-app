@@ -10,6 +10,8 @@ import br.com.treinos.api.web.ValidacaoException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** Regras do rascunho: tamanhos, cores e páginas. Texto vazio é válido (rascunho); só o que quebraria a arte é recusado. */
@@ -92,10 +94,19 @@ final class ValidacaoDoPost {
                     vazioSeNulo(texto(campo + ".texto", p.texto(), TEXTO_DA_PAGINA)),
                     itens(campo + ".itens", p.itens(), ITENS_DA_LISTA, ITEM_GUARDADO), colunas(campo + ".colunas", p.colunas()),
                     vazioSeNulo(texto(campo + ".textoAlternativo", p.textoAlternativo(), TEXTO_ALTERNATIVO)),
-                    p.fundo(), p.fundo() == Fundo.IMAGEM ? p.imagemId() : null, p.foco(), p.posicao()));
+                    p.fundo(), p.fundo() == Fundo.IMAGEM ? p.imagemId() : null, p.foco(), p.posicao(),
+                    origens(campo + ".origens", p.origens())));
         }
         return new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(), d.cores(), d.comMarca(), d.tamanhoDaMarca(), autor(d.autor()),
                 hashtags(d.hashtags()), List.copyOf(paginas));
+    }
+
+    private List<UUID> origens(String campo, List<UUID> origens) {
+        List<UUID> limpas = origens.stream().filter(Objects::nonNull).distinct().toList();
+        if (limpas.size() > ITENS_DA_LISTA) {
+            erro(campo, "Junte até " + ITENS_DA_LISTA + " atualizações por página.");
+        }
+        return limpas;
     }
 
     /** Item em branco sai. */

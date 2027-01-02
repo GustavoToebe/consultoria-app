@@ -172,7 +172,7 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoT
   // As respostas em cartões (lote 2 de `docs/planos/atualizacoes-pontos-de-atencao.md`); as fotos ficam só no Resumo.
   const respostas=(esticarUltimo:boolean)=><>{resumo}<RespostasDaRevisao modelo={modelo} dataAtualizacao={a.dataAtualizacao} respostas={a.respostas??{}}
     atencao={pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)?a.atencao??[]:[]} esticarUltimo={esticarUltimo} aoUsarEmPost={FEEDBACK_EM_POST_LIGADO&&pode('POST_ALTERAR')&&!suporte?setEmPost:undefined} />
-    {emPost&&usuario?<FolhaFeedbackEmPost key={a.id} usuarioId={usuario.id} nomeDoAluno={a.nomeAluno} {...emPost} aoFechar={()=>setEmPost(null)} />:null}</>;
+    {emPost&&usuario&&a.id?<FolhaFeedbackEmPost key={a.id} usuarioId={usuario.id} atualizacaoId={a.id} nomeDoAluno={a.nomeAluno} {...emPost} aoFechar={()=>setEmPost(null)} />:null}</>;
   const rotulos:Record<AbaDaRevisao,string>={respostas:'Respostas',evolucao:'Evolução',prescricao:tituloDaPrescricao};
   const abas=aba.abas.length>1?<Abas abas={aba.abas.map(valor=>({valor,rotulo:rotulos[valor]}))} ativa={aba.ativa}
     aoMudar={(valor)=>router.setParams({aba:valor==='respostas'?undefined:valor})} />:null;

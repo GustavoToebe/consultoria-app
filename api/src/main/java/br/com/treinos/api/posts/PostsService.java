@@ -61,9 +61,12 @@ public class PostsService {
     private final Auditoria auditoria;
     private final JsonMapper json;
     private final CreditosDoAgente creditos;
+    private final FeedbackEmPostService feedback;
 
     public PostsService(PostEditorialRepository posts, PostImagemRepository imagens, ConsultoriaRepository consultorias,
-                        LimiteTentativas limite, Auditoria auditoria, JsonMapper json, CreditosDoAgente creditos) {
+                        LimiteTentativas limite, Auditoria auditoria, JsonMapper json, CreditosDoAgente creditos,
+                        FeedbackEmPostService feedback) {
+        this.feedback = feedback;
         this.posts = posts;
         this.imagens = imagens;
         this.consultorias = consultorias;
@@ -120,6 +123,8 @@ public class PostsService {
         ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r));
         conferirImagens(v.documento(), Set.of());
         Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
+        // Depois da trava: a anonimização a segura enquanto varre os posts, e um post novo não pode escapar dela.
+        feedback.exigirAutorizado(v.documento());
         if (posts.count() >= POSTS) {
             throw new ConflictException("A consultoria pode guardar até " + POSTS + " posts. Apague um antes.", "POSTS_LIMITE");
         }
@@ -135,6 +140,11 @@ public class PostsService {
         exigirParado(post);
         exigirVersao(post, r.versao());
         ValidacaoDoPost.Valido v = comJson(ValidacaoDoPost.validar(r));
+        // A mesma trava do criar, só quando há texto de aluno.
+        if (v.documento().paginas().stream().anyMatch(p -> !p.origens().isEmpty())) {
+            consultorias.travar(TenantContext.get());
+        }
+        feedback.exigirAutorizado(v.documento());
         manterSeMorreu(post);
         Set<UUID> usadas = conferirImagens(v.documento(), new HashSet<>(imagens.idsDoPost(id)));
         post.alterar(v);
@@ -248,7 +258,8 @@ public class PostsService {
 
     PostResponse resposta(PostEditorial p) {
         return new PostResponse(p.getId(), p.getTitulo(), p.getObjetivo(), p.getPublico(), p.getLegenda(), documento(p),
-                p.getAtualizadoEm(), p.getVersao(), geracao(p), p.isEscritoPorIa(), p.getRevisadoEm(), alertas(p));
+                p.getAtualizadoEm(), p.getVersao(), geracao(p), p.isEscritoPorIa(), p.getRevisadoEm(), alertas(p),
+                feedback.semAutorizacao(documento(p)));
     }
 
     private Geracao geracao(PostEditorial p) {

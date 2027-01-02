@@ -542,6 +542,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Posts, item 45 (01/01/2027):** API e regra da autorização do aluno prontas; faltam as telas, a Ajuda, a novidade, o ok do Gustavo no texto e nas decisões e a revisão jurídica (aviso de privacidade não alterado; aluno menor de idade não tratado). Origem: [criador-de-posts-24-12.md](criador-de-posts-24-12.md). Próximo: Gustavo.
 - **Mover plano: a pasta da época (31/12/2026):** revisão das atualizações e Números seguem a pasta em que o plano está hoje; guardar a pasta por versão pede migration (hoje só há o aviso na confirmação). Origem: [mover-plano-de-pasta.md](mover-plano-de-pasta.md). Próximo: Gustavo, se o aviso não bastar.
 - **Exportar e excluir consultoria (30/12/2026):** não há rota nem tela para exportar ou excluir uma consultoria inteira; é frente própria. Origem: decisão do Gustavo de 30/12/2026 no Financeiro, Contas. Próximo: Gustavo.
 - **Agenda, teste instável (30/12/2026):** `agenda-calendario.spec.ts:815` falha às vezes (o pedido do mês chega antes do pedido do ano), também na `main`: 4 de 60 em `098686775`. Causa não investigada. Origem: [financeiro-lancamento-categorias.md](financeiro-lancamento-categorias.md). Próximo: coordenador.

@@ -40,13 +40,15 @@ test('só libera com texto, dentro do limite e com a autorização', () => {
 });
 
 test('três por página, na ordem, sem perder nenhum', () => {
-  expect(paginasDeFeedbacks(['a', 'b', 'c', 'd']).map((p) => [p.tipo, p.itens])).toEqual([['FEEDBACKS', ['a', 'b', 'c']], ['FEEDBACKS', ['d']]]);
+  const de = (texto: string, origem: string) => ({ texto, origem });
+  expect(paginasDeFeedbacks([de('a', 'x'), de('b', 'y'), de('c', 'x'), de('d', 'z')]).map((p) => [p.tipo, p.itens, p.origens]))
+    .toEqual([['FEEDBACKS', ['a', 'b', 'c'], ['x', 'y']], ['FEEDBACKS', ['d'], ['z']]]);
   expect(paginasDeFeedbacks([])).toEqual([]);
 });
 
 test('o que se juntou é de quem juntou, e some ao esquecer', () => {
-  guardarFeedbacks('u1', [' um ', 'dois']);
-  expect(feedbacksGuardados('u1')).toEqual(['um', 'dois']);
+  guardarFeedbacks('u1', [{ texto: ' um ', origem: 'x' }, { texto: 'dois', origem: 'y' }]);
+  expect(feedbacksGuardados('u1')).toEqual([{ texto: 'um', origem: 'x' }, { texto: 'dois', origem: 'y' }]);
   expect(feedbacksGuardados('u2')).toEqual([]);
   esquecerFeedbacks();
   expect(feedbacksGuardados('u1')).toEqual([]);

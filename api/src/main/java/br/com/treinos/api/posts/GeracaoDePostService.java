@@ -266,7 +266,7 @@ public class GeracaoDePostService {
                 throw new NaoEncontradoException("Página não encontrada.");
             }
             // O que o aluno escreveu não vai para a IA.
-            if (paginas.get(pagina).tipo() == TipoDePagina.FEEDBACKS) {
+            if (paginas.get(pagina).tipo() == TipoDePagina.FEEDBACKS || !paginas.get(pagina).origens().isEmpty()) {
                 throw invalido(List.of(new ApiError.FieldError("pagina", "A página de feedbacks não vai para a IA: edite o texto.")));
             }
             ForcaDoOver forca = forca(r.forca(), post.situacao() == null ? null : servico.estado(post).forca());
@@ -275,7 +275,7 @@ public class GeracaoDePostService {
             List<TrechoParaPost> lidos = fontes.paraPosts(Stream.concat(
                     Stream.concat(Stream.of(post.getTitulo()), RevisaoDoPost.campos(pagina, paginas.get(pagina)).stream()
                             .map(RevisaoDoPost.Campo::valor)),
-                    paginas.stream().map(Pagina::titulo)).filter(Objects::nonNull).toList());
+                    paginas.stream().filter(p -> p.origens().isEmpty()).map(Pagina::titulo)).filter(Objects::nonNull).toList());
             return new Plano(pagina, 1, forca, mensagem + blocoDasFontes(lidos), paginas, lidos);
         });
     }
@@ -572,7 +572,7 @@ public class GeracaoDePostService {
         Fundo fundo = !existia && visual.fundo() == Fundo.IMAGEM ? Fundo.LISO : visual.fundo();
         return new Pagina(tipo, titulo, texto, itens, List.copyOf(colunas), aparar(o.path("textoAlternativo"), ALTERNATIVO), fundo,
                 existia ? visual.imagemId() : null, visual.foco() == null ? Foco.CENTRO : visual.foco(),
-                visual.posicao() == null ? Posicao.MEIO : visual.posicao());
+                visual.posicao() == null ? Posicao.MEIO : visual.posicao(), List.of());
     }
 
     private static List<String> hashtags(JsonNode lista) {
@@ -738,7 +738,8 @@ public class GeracaoDePostService {
                 .append(semTag(post.getTitulo()));
         conferir(erros, "titulo", post.getTitulo(), ValidacaoDoPost.TITULO_DO_POST, nomes);
         for (int i = 0; i < paginas.size(); i++) {
-            if (i != pagina) {
+            // Nem o título de página com texto de aluno vai para a IA.
+            if (i != pagina && paginas.get(i).origens().isEmpty()) {
                 texto.append("\nTítulo da página ").append(i + 1).append(": ").append(semTag(paginas.get(i).titulo()));
                 conferir(erros, "documento.paginas[" + i + "].titulo", paginas.get(i).titulo(), ValidacaoDoPost.TITULO_DA_PAGINA,
                         nomes);

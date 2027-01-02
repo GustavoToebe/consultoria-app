@@ -144,6 +144,46 @@ Preços da tabela da Anthropic em 24/12/2026; a busca na web precisa estar ligad
 
 Em toda entrega: provedor simulado, duas consultorias, sem permissão, falha, sem créditos, pedido repetido; `docs/regras`, Ajuda e auditoria.
 
+## Item 45: o aluno autoriza o uso do que escreveu
+Servidor e regra pura feitos (01/01/2027, branch `posts-autorizacao-45`, sem commit). As telas não: `FEEDBACK_EM_POST_LIGADO` segue falso.
+Testes do que mudou verdes (classes Java da área, jest ligado, typecheck, e2e de posts); falta a revisão por outro agente.
+
+**Decidido (pela opção mais restritiva; confirmar com o Gustavo):**
+- Uma chave por aluno, desligada para todos, como o uso de imagem. Alternativa ainda mais restrita, não feita: autorizar atualização por atualização.
+- Só o próprio aluno grava. Equipe e suporte não. Mudar o texto (`VERSAO_DO_TEXTO`) pede novo aceite.
+- Não vale para aluno inativo, com acesso desativado ou prazo encerrado (não consegue retirar), nem para atualização não enviada.
+- Vale para as atualizações já enviadas e as próximas; o texto diz isso.
+- Retirada: não salva nem baixa post com o texto; o que já foi baixado não volta. O post não é apagado sozinho.
+- Anonimização: as páginas com texto do aluno saem dos posts (a página inteira, mesmo com balões de outro).
+- O suporte não usa texto de aluno em post (salvar ou baixar).
+
+**Texto proposto (a confirmar pelo Gustavo e pela revisão jurídica):** "Autorizo a consultoria a usar o que escrevi nas minhas atualizações,
+inclusive nas que já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O texto pode ser encurtado ou ajustado. Posso retirar
+quando quiser; o que já foi baixado ou publicado não some sozinho."
+
+**Contrato para a tela**
+| Rota | Quem | Corpo → resposta |
+| --- | --- | --- |
+| `GET /aluno/feedback-em-post` | aluno | → `{autorizadoEm, versao, texto}`; `autorizadoEm` nulo = desligado |
+| `PUT /aluno/feedback-em-post` | aluno | `{autorizado, versao}` → o mesmo; 409 `FEEDBACK_EM_POST_TEXTO_DESATUALIZADO`: recarregar |
+| `GET /atualizacoes/{id}/feedback-em-post` | `POST_ALTERAR`, `ATUALIZACAO_LER`, `ALUNO_SENSIVEL_LER` | → `{autorizado}`; suporte: falso; outra consultoria: 404 |
+| `POST`/`PUT /posts` | `POST_ALTERAR` | `documento.paginas[].origens` (ids de atualização, até 6); 409 `FEEDBACK_EM_POST_NAO_AUTORIZADO`, 403, 404 |
+| `GET /posts/{id}` | `POST_ALTERAR` | `feedbackSemAutorizacao` |
+| `POST /posts/{id}/exportar` | `POST_ALTERAR` | as mesmas recusas do salvar |
+
+Rotas do app prontas: `feedbackEmPost`, `definirFeedbackEmPost`, `feedbackEmPostDaAtualizacao`. `paginasDeFeedbacks` já leva as origens.
+
+**Estados das telas (falta fazer)**
+- Aluno, junto de "Uso das suas fotos": desligado (texto e botão de autorizar), ligado (data e "Retirar"), carregando, erro, texto novo.
+- Revisão: "Usar em um post" só com `autorizado`; sem isso, dizer que o aluno não autorizou e que é ele quem liga. Tirar a caixa "O aluno autorizou".
+- Editor com `feedbackSemAutorizacao`: aviso, baixar e "Copiar legenda" desligados, e "Apagar as páginas do aluno". A resposta não traz quem retirou.
+- Ligar `FEEDBACK_EM_POST_LIGADO`, escrever a Ajuda e a novidade, e trocar o aviso da página Feedbacks.
+
+**Limites:** texto digitado ou colado à mão não tem origem e não é conferido, e quem mandar o mesmo texto à API sem `origens` também escapa
+(a API confia na origem que recebe); a API não barra o nome do aluno escrito pela equipe (a tela avisa). Membro só com `POST_ALTERAR` não salva
+nem baixa post com texto de aluno. Como no uso de imagem, quem define a senha
+provisória do aluno conseguiria entrar na conta dele e autorizar.
+
 ## Fora do escopo
 - Publicar em rede social, gerar imagem por IA.
 

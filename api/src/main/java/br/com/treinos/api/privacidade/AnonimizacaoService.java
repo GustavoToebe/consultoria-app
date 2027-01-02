@@ -62,6 +62,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.anamneses.AnamneseService anamneses;
     private final br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos;
     private final br.com.treinos.api.ciclo.CicloMenstrualService ciclo;
+    private final br.com.treinos.api.posts.FeedbackEmPostService feedbackEmPost;
     private final br.com.treinos.api.agenda.AgendaService agenda;
     private final br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas;
     private final br.com.treinos.api.agua.AguaDoDiaService agua;
@@ -93,6 +94,7 @@ public class AnonimizacaoService {
                                br.com.treinos.api.anamneses.AnamneseService anamneses,
                                br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos,
                                br.com.treinos.api.ciclo.CicloMenstrualService ciclo,
+                               br.com.treinos.api.posts.FeedbackEmPostService feedbackEmPost,
                                br.com.treinos.api.agenda.AgendaService agenda,
                                br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas,
                                br.com.treinos.api.agua.AguaDoDiaService agua,
@@ -143,6 +145,7 @@ public class AnonimizacaoService {
         this.anamneses = anamneses;
         this.pagamentos = pagamentos;
         this.ciclo = ciclo;
+        this.feedbackEmPost = feedbackEmPost;
         this.alunos = alunos;
         this.consultorias = consultorias;
         this.usuarios = usuarios;
@@ -218,7 +221,10 @@ public class AnonimizacaoService {
         agua.apagarDoAluno(consultoriaId, alunoId);
         // Alimentos que o aluno marcou da dieta e a preferência de marcar (dado de dieta): saem inteiros.
         marcacoesDaDieta.apagarDoAluno(consultoriaId, alunoId);
-        atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId).forEach(a -> a.limparDadosPessoais());
+        var respondidas = atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId);
+        respondidas.forEach(a -> a.limparDadosPessoais());
+        // O que ele escreveu e virou página de post (item 45) sai dos posts.
+        feedbackEmPost.esquecer(respondidas.stream().map(a -> a.getId()).collect(java.util.stream.Collectors.toSet()));
         // Pontos de atenção (V112): dado derivado de saúde; a atualização fica, então o cascade não roda. Com a chave desligada também.
         atencao.apagarDoAluno(consultoriaId, alunoId);
         anamneses.anonimizarDoAluno(alunoId);
