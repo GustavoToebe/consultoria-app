@@ -519,12 +519,15 @@ public class ContratacaoService {
      */
     private RenovacaoResponse trocarDeCiclo(UUID id, RenovarRequest r, Long valorVisto) {
         ContratacaoAluno c = travas.daContratacao(id).contratacao();
-        exigirNaoEncerrada(c);
+        boolean quitada = encerradaPeloPagamento(c);
+        if (!quitada) {
+            exigirNaoEncerrada(c);
+        }
         if (c.fechado()) {
             throw new ConflictException("Contrato fechado não se renova: encerre e contrate de novo.",
                     "CONTRATO_FECHADO_NAO_ALTERA");
         }
-        if (c.getSituacao() != ContratacaoAluno.Situacao.ATIVA) {
+        if (!quitada && c.getSituacao() != ContratacaoAluno.Situacao.ATIVA) {
             throw new ConflictException("Retome a contratação antes de renovar.", "CONTRATACAO_NAO_ATIVA");
         }
         if (c.getPeriodicidade().recorrente()) {
@@ -538,6 +541,11 @@ public class ContratacaoService {
         conferirVersao(c, r.versao());
         PlanoComercial plano = planos.findById(c.getPlanoComercialId())
                 .orElseThrow(() -> new NaoEncontradoException("Plano comercial não encontrado."));
+        // A contratação nova nasce com a periodicidade de hoje do plano: editado para recorrente, cobraria todo período.
+        if (plano.getPeriodicidade().recorrente()) {
+            throw new ConflictException("Este plano passou a ser cobrado todo período: contrate-o de novo pela ficha.",
+                    "PLANO_NAO_E_MAIS_PARCELA_UNICA");
+        }
         long valor = c.getMotivoValor() == null ? plano.getValorCentavos() : c.getValorCentavos();
         if (valorVisto != null && valorVisto != valor) {
             throw new ConflictException("O valor da renovação mudou: confira de novo.", "VALOR_DA_RENOVACAO_MUDOU");
@@ -548,11 +556,15 @@ public class ContratacaoService {
         LocalDate seguinte = antes.terminoVigencia().plusDays(1);
         boolean atrasada = seguinte.isBefore(hoje);
         // Quem vencia no dia do início continua vencendo nele: com o dia antigo, o ciclo deslocado venceria só no fim.
-        int dia = atrasada && c.getDiaVencimento() == c.getInicio().getDayOfMonth() ? hoje.getDayOfMonth() : c.getDiaVencimento();
+        boolean venciaNoInicio =
+                Math.min(c.getDiaVencimento(), c.getInicio().lengthOfMonth()) == c.getInicio().getDayOfMonth();
+        int dia = atrasada && venciaNoInicio ? hoje.getDayOfMonth() : c.getDiaVencimento();
 
         // A antiga sai antes: o Hibernate insere antes de atualizar e o índice único de vigente recusaria a nova.
-        c.encerrar(Instant.now());
-        contratacoes.saveAndFlush(c);
+        if (!quitada) {
+            c.encerrar(Instant.now());
+            contratacoes.saveAndFlush(c);
+        }
         // Chamada interna de propósito: sem o proxy não há o evento CONTRATACAO_CRIADA (a renovação audita o dela).
         ContratacaoResponse nova = contratar(c.getAlunoId(), new ContratarRequest(plano.getId(), valor, c.getMotivoValor(),
                 atrasada ? hoje : seguinte, dia, false, false, null, null, null, null), null);
@@ -561,6 +573,17 @@ public class ContratacaoService {
                 .findByContratacaoIdAndTipo(nova.id(), CobrancaAluno.Tipo.MENSALIDADE).get(0));
         return new RenovacaoResponse(nova, antes, ciclo(contratacoes.findById(nova.id()).orElseThrow(), plano, hoje),
                 cobranca, abertas);
+    }
+
+    /**
+     * Dar baixa na parcela única encerra a contratação: quem pagou renova a partir dela, desde que seja a última do aluno
+     * (renovada ou contratada de novo, esta deixa de ser).
+     */
+    private boolean encerradaPeloPagamento(ContratacaoAluno c) {
+        return !c.isVigente() && !c.fechado() && !c.getPeriodicidade().recorrente()
+                && contratacoes.findByAlunoIdOrderByCriadoEmDescIdDesc(c.getAlunoId()).get(0).getId().equals(c.getId())
+                && cobrancas.findByContratacaoIdAndTipo(c.getId(), CobrancaAluno.Tipo.MENSALIDADE).stream()
+                        .anyMatch(m -> m.getSituacao() == CobrancaAluno.Situacao.PAGA);
     }
 
     private static CicloDaContratacao ciclo(ContratacaoAluno c, PlanoComercial plano, LocalDate hoje) {

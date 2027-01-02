@@ -473,6 +473,39 @@ class RenovarEAdiantarIntegrationTest extends AbstractIntegrationTest {
         assertThat(contratacoes(aluno)).extracting(c -> c.get("situacao").asString()).containsExactly("ATIVA");
     }
 
+    @Test
+    void quemPagouAParcelaUnicaRenovaUmaVez() throws Exception {
+        UUID aluno = aluno();
+        JsonNode contratacao = contratar(aluno, plano("PARCELA_UNICA", 70_000), hoje.minusDays(10));
+        baixar(cobrancas(aluno).get(0));
+        JsonNode encerrada = contratacoes(aluno).get(0);
+        assertThat(encerrada.get("situacao").asString()).isEqualTo("ENCERRADA");
+
+        JsonNode feita = api.post(rota(encerrada, "renovar"), admin, renovacao(encerrada, 70_000L), 200);
+
+        assertThat(feita.get("depois").get("inicio").asString()).isEqualTo(hoje.minusDays(10).plusMonths(1).toString());
+        assertThat(contratacoes(aluno)).hasSize(2);
+        assertThat(cobrancas(aluno)).hasSize(2);
+        // Já não é a última do aluno: não renova de novo a partir dela.
+        assertThat(codigo(api.post(rota(encerrada, "renovar"), admin, renovacao(encerrada, 70_000L), 409)))
+                .isEqualTo("CONTRATACAO_ENCERRADA");
+        assertThat(contratacao.get("id")).isEqualTo(encerrada.get("id"));
+    }
+
+    @Test
+    void planoQuePassouASerRecorrenteNaoSeRenova() throws Exception {
+        UUID aluno = aluno();
+        JsonNode plano = plano("PARCELA_UNICA", 70_000);
+        JsonNode contratacao = contratar(aluno, plano, hoje.minusDays(10));
+        api.put("/financeiro/planos/" + plano.get("id").asString(), admin, Map.of("nome", plano.get("nome").asString(),
+                "valorCentavos", 70_000, "periodicidade", "MENSAL", "versao", plano.get("versao").asLong()), 200);
+
+        assertThat(codigo(api.post(rota(contratacao, "renovar"), admin, renovacao(contratacao, 70_000L), 409)))
+                .isEqualTo("PLANO_NAO_E_MAIS_PARCELA_UNICA");
+        assertThat(contratacoes(aluno)).extracting(c -> c.get("situacao").asString()).containsExactly("ATIVA");
+        assertThat(cobrancas(aluno)).hasSize(1);
+    }
+
     // ---- quem pode ----
 
     @Test
