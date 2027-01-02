@@ -66,6 +66,8 @@ export interface PerfilProfissional {
   planoDestacadoId: string | null;
   temCapa: boolean;
   capaAtualizadaEm: string | null;
+  /** O nome do link `/t/<endereco>` em uso; trocar é `escolherEndereco`, à parte de "Salvar". */
+  endereco: string | null;
 }
 
 export interface PlanoDoPerfil {
@@ -112,6 +114,8 @@ export interface PerfilPublico {
   /** Sem capa, a página usa a cor da consultoria (`marca.corPrimaria`). */
   temCapa: boolean;
   capaAtualizadaEm: string | null;
+  /** O nome do link `/t/<endereco>`; nulo sem um escolhido. */
+  endereco: string | null;
 }
 
 export interface CartaoDoProfissional {
@@ -163,6 +167,10 @@ export const buscarProfissionais = (filtros: FiltrosDeProfissionais, pagina: num
 export const perfilPublicoDoProfissional = (codigo: string) =>
   requisicao<PerfilPublico>(`/publico/profissionais/${seg(codigo)}`, { semRenovar: true });
 
+/** Para onde um `/t/<nome>` leva; `endereco` é o nome atual (diferente do pedido num link antigo). 404 como a página. */
+export const enderecoPublico = (nome: string) =>
+  requisicao<{ codigo: string; endereco: string }>(`/publico/enderecos/${seg(nome)}`, { semRenovar: true });
+
 /** Largura pedida à API nas imagens públicas (4G); sem ela vai o arquivo inteiro. */
 export type LarguraDaImagem = 480 | 800 | 1200;
 
@@ -195,6 +203,12 @@ export const queroConversar = (codigo: string, corpo: {
 export const meuPerfilProfissional = () => requisicao<PerfilProfissional>('/perfil-profissional');
 export const salvarPerfilProfissional = (corpo: PerfilProfissionalCorpo) =>
   requisicao<PerfilProfissional>('/perfil-profissional', { metodo: 'PUT', corpo });
+/**
+ * Escolhe o link com nome (o perfil precisa estar salvo; não pede `versao` nem muda a dele). Formato, reservado, em uso e o
+ * limite de 5 por pessoa voltam como 422 em `fieldErrors.endereco`. Os nomes anteriores seguem levando à página.
+ */
+export const escolherEndereco = (endereco: string) =>
+  requisicao<PerfilProfissional>('/perfil-profissional/endereco', { metodo: 'PUT', corpo: { endereco } });
 export const excluirPerfilProfissional = () => requisicao<void>('/perfil-profissional', { metodo: 'DELETE' });
 /** Publicar exige perfil completo (422); retirar vale sempre, na hora. */
 export const publicarPerfilProfissional = (publicado: boolean) =>
