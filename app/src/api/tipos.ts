@@ -3596,6 +3596,25 @@ export interface EnvioDeMidiaIniciado {
 // Mensagens · T-004
 
 // Mensagens · T-005
+/** `GET /whatsapp/conversas/{id}/sobre`: cada bloco vem só com a permissão da rota de origem; dentro dele, nulo = não há. */
+export interface SobreAConversa {
+  vinculo: VinculoDaConversa;
+  alunoId: string | null;
+  inscricaoId: string | null;
+  /** Só o dono desfaz o vínculo. */
+  podeDesfazer: boolean;
+  /** Sem cadastro: os alunos (que a pessoa alcança) com o mesmo telefone. */
+  candidatos: { alunoId: string; nome: string }[];
+  aluno?: { nome: string; desde: string };
+  interessado?: { nome: string; situacao: import("./inscricoesTipos").SituacaoInscricao };
+  ultimoTreino?: { data: string | null; sessao: string | null; series: number | null };
+  atualizacao?: { id: string | null; data: string | null; esperandoRevisao: boolean };
+  plano?: { nome: string | null; proximoVencimento: string | null; diasDeAtraso: number | null };
+  compromisso?: { inicio: string | null; tipo: import("./agendaTipos").TipoDeCompromisso | null };
+  observacoes?: { texto: string | null };
+}
+/** O cadastro de onde se abre uma conversa ou ao qual ela se liga. */
+export type CadastroDaConversa = { alunoId: string } | { inscricaoId: string };
 
 // Mensagens · T-006
 

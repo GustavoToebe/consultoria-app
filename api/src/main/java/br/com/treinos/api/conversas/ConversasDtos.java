@@ -1,5 +1,9 @@
 package br.com.treinos.api.conversas;
 
+import br.com.treinos.api.agenda.TipoDeCompromisso;
+import br.com.treinos.api.inscricoes.SituacaoInscricao;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -7,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 /** Corpos e respostas das conversas. O token de acesso só entra. */
 public final class ConversasDtos {
@@ -120,7 +125,86 @@ public final class ConversasDtos {
     public record ArquivarRequest(@NotNull Boolean arquivada) {
     }
 
-    public record VincularRequest(@NotNull UUID inscricaoId) {
+    /** Um dos dois liga; os dois vazios desfazem o vínculo. */
+    public record VincularRequest(UUID alunoId, UUID inscricaoId) {
+    }
+
+    /** Exatamente um dos dois. */
+    public record PorCadastroRequest(UUID alunoId, UUID inscricaoId) {
+    }
+
+    /** Nulo: não há conversa que quem pede veja. */
+    public record PorCadastroResponse(UUID conversaId) {
+    }
+
+    public record CriarInteressadoRequest(@NotBlank @Size(max = 120) String nome) {
+        @Override
+        public String toString() {
+            return "CriarInteressadoRequest[...]";
+        }
+    }
+
+    /**
+     * "Sobre o aluno". Cada bloco só vem para quem tem a permissão da rota de origem: sem ela, o campo não existe na resposta
+     * (bloco presente e vazio = pode ver e não há o quê). {@code candidatos}: alunos com o telefone de uma conversa sem cadastro.
+     */
+    public record SobreResponse(Vinculo vinculo, UUID alunoId, UUID inscricaoId, boolean podeDesfazer, List<Candidato> candidatos,
+                                @JsonInclude(JsonInclude.Include.NON_NULL) SobreAluno aluno,
+                                @JsonInclude(JsonInclude.Include.NON_NULL) SobreInteressado interessado,
+                                @JsonInclude(JsonInclude.Include.NON_NULL) UltimoTreino ultimoTreino,
+                                @JsonInclude(JsonInclude.Include.NON_NULL) UltimaAtualizacao atualizacao,
+                                @JsonInclude(JsonInclude.Include.NON_NULL) PlanoDoAluno plano,
+                                @JsonInclude(JsonInclude.Include.NON_NULL) ProximoCompromisso compromisso,
+                                @JsonInclude(JsonInclude.Include.NON_NULL) Observacoes observacoes) {
+        @Override
+        public String toString() {
+            return "SobreResponse[" + vinculo + "]";
+        }
+    }
+
+    public record Candidato(UUID alunoId, String nome) {
+        @Override
+        public String toString() {
+            return "Candidato[" + alunoId + "]";
+        }
+    }
+
+    public record SobreAluno(String nome, LocalDate desde) {
+        @Override
+        public String toString() {
+            return "SobreAluno[...]";
+        }
+    }
+
+    public record SobreInteressado(String nome, SituacaoInscricao situacao) {
+        @Override
+        public String toString() {
+            return "SobreInteressado[...]";
+        }
+    }
+
+    /** {@code data} nula: nenhum treino concluído nos últimos 90 dias. */
+    public record UltimoTreino(LocalDate data, String sessao, Long series) {
+    }
+
+    /** {@code data} nula: o aluno ainda não enviou nenhuma. */
+    public record UltimaAtualizacao(UUID id, LocalDate data, boolean esperandoRevisao) {
+    }
+
+    /** {@code nome} nulo: sem plano ativo. {@code diasDeAtraso} nulo: em dia. */
+    public record PlanoDoAluno(String nome, LocalDate proximoVencimento, Long diasDeAtraso) {
+    }
+
+    /** {@code inicio} nulo: nada marcado. */
+    public record ProximoCompromisso(Instant inicio, TipoDeCompromisso tipo) {
+    }
+
+    /** As observações da ficha (dado sensível). */
+    public record Observacoes(String texto) {
+        @Override
+        public String toString() {
+            return "Observacoes[...]";
+        }
     }
 
     public record MensagemDoWhatsAppExportada(String telefoneDoContato, boolean daConsultoria, Tipo tipo, String texto,

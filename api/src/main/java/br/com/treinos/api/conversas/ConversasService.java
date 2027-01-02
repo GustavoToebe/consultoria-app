@@ -1,6 +1,10 @@
 package br.com.treinos.api.conversas;
 
 import br.com.plataforma.comum.web.ApiError;
+import br.com.plataforma.comum.web.ConflictException;
+import br.com.plataforma.comum.web.ForbiddenException;
+import br.com.treinos.api.alunos.Aluno;
+import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
@@ -15,6 +19,7 @@ import br.com.treinos.api.conversas.ConversasDtos.ListaResponse;
 import br.com.treinos.api.conversas.ConversasDtos.MensagemResponse;
 import br.com.treinos.api.conversas.ConversasDtos.MensagensResponse;
 import br.com.treinos.api.conversas.ConversasDtos.Origem;
+import br.com.treinos.api.conversas.ConversasDtos.PorCadastroResponse;
 import br.com.treinos.api.conversas.ConversasDtos.Previa;
 import br.com.treinos.api.conversas.ConversasDtos.Situacao;
 import br.com.treinos.api.conversas.ConversasDtos.SituacaoDaMensagem;
@@ -24,6 +29,8 @@ import br.com.treinos.api.conversas.ConversasDtos.Tipo;
 import br.com.treinos.api.conversas.ConversasDtos.UsoDoMes;
 import br.com.treinos.api.conversas.ConversasDtos.Vinculo;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.inscricoes.InscricaoDtos.CriarInscricaoManualRequest;
+import br.com.treinos.api.inscricoes.InscricaoService;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -37,7 +44,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -82,10 +91,17 @@ public class ConversasService {
     private final Auditoria auditoria;
     private final ContaLocalRepositorio contas;
     private final AnexosDasMensagens anexos;
+    private final ConversaEscondidaRepository escondidas;
+    private final AlunoRepository alunos;
+    private final InscricaoService inscricoes;
 
     ConversasService(ConversaRepository conversas, MensagemRepository mensagens, ConexaoDeConversasRepository conexoes,
                      ConsultoriaRepository consultorias, UsuarioRepository usuarios, CifraDasConversas cifra, FilaDasConversas fila,
-                     VinculoDasConversas vinculo, Auditoria auditoria, ContaLocalRepositorio contas, AnexosDasMensagens anexos) {
+                     VinculoDasConversas vinculo, Auditoria auditoria, ContaLocalRepositorio contas, AnexosDasMensagens anexos,
+                     ConversaEscondidaRepository escondidas, AlunoRepository alunos, InscricaoService inscricoes) {
+        this.escondidas = escondidas;
+        this.alunos = alunos;
+        this.inscricoes = inscricoes;
         this.anexos = anexos;
         this.contas = contas;
         this.vinculo = vinculo;
@@ -147,19 +163,133 @@ public class ConversasService {
         return detalhe(q, visivel(q, id));
     }
 
-    /** Só liga o que o telefone sugere agora a quem pede, e só conversa sem cadastro (que só o dono vê). */
+    /**
+     * Liga a um aluno ou interessado da consultoria (só conversa sem cadastro, que só o dono vê) ou, sem nenhum, desfaz. Desfazer
+     * é só do dono: a conversa volta a ser dele.
+     */
     @Transactional
-    public ConversaResumo vincular(UUID eu, UUID id, UUID inscricaoId) {
+    public ConversaResumo vincular(UUID eu, UUID id, UUID alunoId, UUID inscricaoId) {
         Conversa conversa = paraAlterar(eu, id);
         Quem q = quem(eu);
-        VinculoDasConversas.InscricaoDoTelefone escolhida = sugeridas(q, conversa).stream()
-                .filter(i -> i.id().equals(inscricaoId)).findFirst()
-                .orElseThrow(() -> new NaoEncontradoException("Essa sugestão não vale mais."));
-        vinculo.ligar(conversa, escolhida);
-        auditoria.registrarEvento("WHATSAPP_CONVERSA_VINCULADA", "WHATSAPP_CONVERSA", conversa.getId(),
-                "Ligou uma conversa do WhatsApp a um cadastro.");
+        boolean ligada = conversa.getAlunoId() != null || conversa.getInscricaoId() != null;
+        if (alunoId == null && inscricaoId == null) {
+            if (ligada) {
+                if (!conversa.getDonoId().equals(eu)) {
+                    throw new ForbiddenException("Só quem conectou o WhatsApp pode desfazer o vínculo.", "PERMISSAO_NEGADA");
+                }
+                conversa.desvincular();
+                auditoria.registrarEvento("WHATSAPP_CONVERSA_DESVINCULADA", "WHATSAPP_CONVERSA", conversa.getId(),
+                        "Desfez o vínculo de uma conversa do WhatsApp.");
+            }
+            return detalhe(q, visivel(q, id));
+        }
+        if (alunoId != null && inscricaoId != null) {
+            throw invalido("alunoId", "Escolha um cadastro só.");
+        }
+        if (inscricaoId != null && !q.interessados()) {
+            throw new ForbiddenException("Seu perfil não vê interessados.", "PERMISSAO_NEGADA");
+        }
+        if (ligada) {
+            throw new NaoEncontradoException("Essa conversa já está ligada. Desfaça o vínculo antes.");
+        }
+        if (inscricaoId != null) {
+            Object[] inscricao = contatoDaInscricao(inscricaoId);
+            UUID aluno = (UUID) inscricao[1];
+            if (aluno != null) {
+                exigirAluno(aluno);
+            }
+            vinculo.ligar(conversa, new VinculoDasConversas.InscricaoDoTelefone(inscricaoId, aluno));
+        } else {
+            exigirAluno(alunoId);
+            conversa.vincularAluno(alunoId);
+        }
+        auditarVinculo(conversa);
         // A trava dos próprios alunos vale também para o resultado: se deixou de ver, nada é gravado.
         return detalhe(q, visivel(q, id));
+    }
+
+    /** O contato pessoal sai das Mensagens de todos; só o sem cadastro, que é só do dono. */
+    @Transactional
+    public void esconder(UUID eu, UUID id) {
+        Conversa conversa = paraAlterar(eu, id);
+        if (conversa.getAlunoId() != null || conversa.getInscricaoId() != null) {
+            throw new ConflictException("Só dá para esconder conversa sem cadastro. Desfaça o vínculo antes.",
+                    "WHATSAPP_CONVERSA_COM_CADASTRO");
+        }
+        escondidas.save(new ConversaEscondida(conversa.getId()));
+        auditoria.registrarEvento("WHATSAPP_CONVERSA_ESCONDIDA", "WHATSAPP_CONVERSA", conversa.getId(),
+                "Escondeu uma conversa do WhatsApp.");
+    }
+
+    /**
+     * Cria o interessado com o telefone da conversa (nunca do corpo) e liga, na mesma transação. O id da conversa é o do pedido:
+     * repetir devolve a mesma inscrição.
+     */
+    @Transactional
+    public ConversaResumo criarInteressado(UUID eu, UUID id, String nome) {
+        Conversa conversa = paraAlterar(eu, id);
+        Quem q = quem(eu);
+        if (conversa.getInscricaoId() != null) {
+            return detalhe(q, conversa);
+        }
+        if (conversa.getAlunoId() != null) {
+            throw new ConflictException("Essa conversa já é de um aluno.", "WHATSAPP_CONVERSA_COM_CADASTRO");
+        }
+        // A Meta costuma mandar o número brasileiro sem o nono dígito: o cadastro quer a forma completa.
+        String telefone = VinculoDasConversas.formas(conversa.getContatoTelefone() == null ? null : "+" + conversa.getContatoTelefone())
+                .stream().max(Comparator.comparingInt(String::length)).orElseThrow(ConversasException::semTelefone);
+        var criada = inscricoes.criarManual(new CriarInscricaoManualRequest(UUID.randomUUID(), nome, "+" + telefone, null, null,
+                null, null, null, null, null), eu).inscricao();
+        vinculo.ligar(conversa, new VinculoDasConversas.InscricaoDoTelefone(criada.id(), criada.alunoId()));
+        auditarVinculo(conversa);
+        return detalhe(q, visivel(q, id));
+    }
+
+    /** Para o "Abrir WhatsApp" da ficha e de Interessados: o id vai no corpo, nunca no endereço. */
+    @Transactional(readOnly = true)
+    public PorCadastroResponse porCadastro(UUID eu, UUID alunoId, UUID inscricaoId) {
+        if ((alunoId == null) == (inscricaoId == null)) {
+            throw invalido("alunoId", "Escolha um cadastro só.");
+        }
+        Quem q = quem(eu);
+        Set<String> telefones = new HashSet<>();
+        UUID aluno = alunoId;
+        if (inscricaoId != null) {
+            if (!q.interessados()) {
+                throw new ForbiddenException("Seu perfil não vê interessados.", "PERMISSAO_NEGADA");
+            }
+            Object[] inscricao = contatoDaInscricao(inscricaoId);
+            telefones.addAll(VinculoDasConversas.formas((String) inscricao[0]));
+            aluno = (UUID) inscricao[1];
+        }
+        if (aluno != null) {
+            exigirAluno(aluno);
+            telefones.addAll(vinculo.telefonesDoAluno(aluno));
+        }
+        telefones.add("-"); // a consulta não aceita lista vazia
+        UUID nenhum = new UUID(0, 0);
+        List<Conversa> achadas = conversas.doCadastro(q.id(), q.travado(), q.interessados(), aluno == null ? nenhum : aluno,
+                inscricaoId == null ? nenhum : inscricaoId, telefones, Limit.of(1));
+        return new PorCadastroResponse(achadas.isEmpty() ? null : achadas.getFirst().getId());
+    }
+
+    private Object[] contatoDaInscricao(UUID id) {
+        return conversas.contatoDaInscricao(id).stream().findFirst()
+                .orElseThrow(() -> new NaoEncontradoException("Interessado não encontrado."));
+    }
+
+    /** Da consultoria, dentro da trava dos próprios alunos (senão 404) e não anonimizado. */
+    private void exigirAluno(UUID alunoId) {
+        Aluno aluno = alunos.findById(alunoId).filter(a -> AlunosDoEscopo.alcanca(a))
+                .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        if (aluno.isAnonimizado()) {
+            throw new ConflictException("Este aluno foi anonimizado.", "ALUNO_ANONIMIZADO");
+        }
+    }
+
+    private void auditarVinculo(Conversa c) {
+        auditoria.registrarEvento("WHATSAPP_CONVERSA_VINCULADA", "WHATSAPP_CONVERSA", c.getId(),
+                "Ligou uma conversa do WhatsApp a um cadastro.");
     }
 
     /** Sem {@code depois}, uma página para trás a partir de {@code antes}; com ele, o que chegou ou mudou desde então. */

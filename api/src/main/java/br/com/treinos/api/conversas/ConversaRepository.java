@@ -17,17 +17,18 @@ import java.util.UUID;
  * Consultas das conversas, todas filtradas pela consultoria da sessão ({@code @TenantId}). {@link #VISIVEL} é a única regra de quem
  * vê: sem cadastro (inclusive a que só tem sugestão de interessado), só o dono do número; de aluno, a equipe (com a trava "só os
  * próprios alunos", só o responsável); de
- * interessado, quem também vê inscrições.
+ * interessado, quem também vê inscrições. A escondida pelo dono não aparece a ninguém.
  */
 interface ConversaRepository extends JpaRepository<Conversa, UUID> {
 
     String VISIVEL = """
-            ((c.alunoId is null and c.inscricaoId is null and c.donoId = :eu)
+            (not exists (select 1 from ConversaEscondida h where h.conversaId = c.id)
+             and ((c.alunoId is null and c.inscricaoId is null and c.donoId = :eu)
              or (c.alunoId is not null and (:travado = false
                  or c.alunoId in (select a.id from Aluno a where a.responsavelId = :eu)))
              or (:interessados = true and c.inscricaoId is not null and (:travado = false
                  or c.inscricaoId in (select i.id from Inscricao i where i.alunoId is null
-                     or i.alunoId in (select a2.id from Aluno a2 where a2.responsavelId = :eu)))))
+                     or i.alunoId in (select a2.id from Aluno a2 where a2.responsavelId = :eu))))))
             """;
 
     @Query("select c from Conversa c where c.id = :id and " + VISIVEL)
@@ -59,6 +60,16 @@ interface ConversaRepository extends JpaRepository<Conversa, UUID> {
 
     @Query("select count(c) from Conversa c where c.arquivadaEm is null and c.naoLidas > 0 and " + VISIVEL)
     long naoLidas(@Param("eu") UUID eu, @Param("travado") boolean travado, @Param("interessados") boolean interessados);
+
+    /** A conversa de um cadastro: a ligada a ele primeiro; senão, a sem cadastro com o telefone dele. */
+    @Query("select c from Conversa c where " + VISIVEL + """
+             and (c.alunoId = :aluno or c.inscricaoId = :inscricao
+                  or (c.alunoId is null and c.inscricaoId is null and c.contatoTelefone in :telefones))
+            order by case when c.alunoId is null and c.inscricaoId is null then 1 else 0 end, c.ultimaMensagemEm desc, c.id desc
+            """)
+    List<Conversa> doCadastro(@Param("eu") UUID eu, @Param("travado") boolean travado, @Param("interessados") boolean interessados,
+                              @Param("aluno") UUID aluno, @Param("inscricao") UUID inscricao,
+                              @Param("telefones") Collection<String> telefones, Limit limite);
 
     /**
      * D13: as conversas daquele número cujo dono está desativado passam a quem o reconectou, também as já ligadas, que voltam a ser
@@ -97,6 +108,10 @@ interface ConversaRepository extends JpaRepository<Conversa, UUID> {
 
     @Query("select i.id, i.whatsapp from Inscricao i where i.alunoId = :aluno")
     List<Object[]> inscricaoDoAluno(@Param("aluno") UUID aluno);
+
+    /** {@code [whatsapp, alunoId]} da inscrição. */
+    @Query("select i.whatsapp, i.alunoId from Inscricao i where i.id = :id")
+    List<Object[]> contatoDaInscricao(@Param("id") UUID id);
 
     @Query("select a.id, a.nome from Aluno a where a.id in :ids")
     List<Object[]> nomesDosAlunos(@Param("ids") Collection<UUID> ids);
