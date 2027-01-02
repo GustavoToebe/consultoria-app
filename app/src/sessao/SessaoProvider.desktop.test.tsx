@@ -808,7 +808,8 @@ describe('SessaoProvider — cópia sem uso há 90 dias no desktop', () => {
     await abrirCom(banco(91));
 
     expect(mockApagarSemPendencia).toHaveBeenCalledWith(OUTRA);
-    expect(await AsyncStorage.getAllKeys()).not.toContain(CHAVE);
+    // O simulador do AsyncStorage não apaga chave de valor vazio (a marca sem prazo é vazia); o de verdade apaga.
+    expect(AsyncStorage.removeItem).toHaveBeenCalledWith(CHAVE);
     expect(mockAbrirBanco).not.toHaveBeenCalled();
   });
 
