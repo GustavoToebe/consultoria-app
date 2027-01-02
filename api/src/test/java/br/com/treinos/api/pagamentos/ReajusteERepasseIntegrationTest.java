@@ -494,4 +494,137 @@ class ReajusteERepasseIntegrationTest extends AbstractIntegrationTest {
         api.put(caminho, admin, Collections.singletonMap("percentual", null), 204);
         assertThat(linha(api.get("/financeiro/repasse", admin, 200), idDoUsuario(ana)).get("percentual").isNull()).isTrue();
     }
+
+    // ---- meses fechados ----
+
+    private final YearMonth passado = YearMonth.from(hoje).minusMonths(1);
+
+    private JsonNode pagarEm(UUID aluno, long valor, LocalDate data) throws Exception {
+        JsonNode c = avulsa(aluno, valor);
+        return api.post("/cobrancas/" + id(c) + "/baixa-manual", admin, Map.of("data", data.toString(), "forma",
+                "DINHEIRO", "versao", c.get("versao").asLong()), 200);
+    }
+
+    private JsonNode repasseDe(YearMonth mes) throws Exception {
+        return api.get("/financeiro/repasse?mes=" + mes, admin, 200);
+    }
+
+    /** "recebido/percentual/repasse" da linha, com "-" no que a API manda nulo. */
+    private String resumo(YearMonth mes, JsonNode quem) throws Exception {
+        JsonNode l = linha(repasseDe(mes), quem == null ? null : idDoUsuario(quem));
+        JsonNode p = l.get("percentual");
+        return l.get("recebidoCentavos").asLong() + "/" + (p.isNull() ? "-" : p.decimalValue().stripTrailingZeros()
+                .toPlainString()) + "/" + (l.get("repasseCentavos").isNull() ? "-" : l.get("repasseCentavos").asLong());
+    }
+
+    /** Porcentagem que já valia antes de qualquer troca (o estado no dia da migration). */
+    private void porcentagemDeSempre(JsonNode quem, int percentual) {
+        jdbc.update("update usuario set repasse_percentual = ? where id = ?::uuid", percentual, idDoUsuario(quem));
+    }
+
+    private int guardados(String coluna, Object id) {
+        Integer n = jdbc.queryForObject("select count(*) from repasse_anterior where " + coluna + " = ?::uuid",
+                Integer.class, id.toString());
+        return n == null ? 0 : n;
+    }
+
+    private void editarResponsavel(UUID aluno, JsonNode quem) throws Exception {
+        long versao = api.get("/alunos/" + aluno, admin, 200).get("versao").asLong();
+        api.put("/alunos/" + aluno, admin, Map.of("nome", "Aluno Fictício " + aluno, "responsavelId", idDoUsuario(quem), "versao",
+                versao), 200);
+    }
+
+    private void trocarEmLote(UUID aluno, JsonNode quem) throws Exception {
+        api.post("/alunos/lote/responsavel", admin, Map.of("alunoIds", List.of(aluno), "responsavelId", idDoUsuario(quem)), 200);
+    }
+
+    @Test
+    void trocarResponsavelOuPorcentagemNaoMudaMesFechado() throws Exception {
+        JsonNode ana = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        JsonNode bia = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        porcentagemDeSempre(ana, 10);
+        porcentagemDeSempre(bia, 50);
+        UUID editado = alunoDe(ana);
+        UUID emLote = alunoDe(ana);
+        UUID semDono = alunoDe(null);
+        LocalDate antes = passado.atDay(1);
+        JsonNode estornada = pagarEm(editado, 1_000, antes);
+        pagarEm(emLote, 2_000, antes);
+        pagarEm(semDono, 400, antes);
+        pagarEm(editado, 100, hoje);
+        pagarEm(emLote, 200, hoje);
+        pagarEm(semDono, 40, hoje);
+
+        editarResponsavel(editado, bia);
+        trocarEmLote(emLote, bia);
+        trocarEmLote(semDono, bia);
+        porcentagem(ana, "90");
+        porcentagem(bia, "20");
+        // Segunda troca no mesmo mês: o que vale para o mês fechado continua sendo o de antes da primeira.
+        porcentagem(bia, "30");
+        editarResponsavel(editado, ana);
+        editarResponsavel(editado, bia);
+
+        assertThat(resumo(passado, ana)).isEqualTo("3000/10/300");
+        assertThat(resumo(passado, bia)).isEqualTo("0/50/0");
+        assertThat(resumo(passado, null)).isEqualTo("400/-/-");
+        assertThat(resumo(YearMonth.from(hoje), bia)).isEqualTo("340/30/102");
+        assertThat(resumo(YearMonth.from(hoje), ana)).isEqualTo("0/90/0");
+        // A prévia de um mês fechado não promete o que salvar não faz.
+        assertThat(api.post("/financeiro/repasse/" + idDoUsuario(ana) + "/previa?mes=" + passado, admin,
+                Map.of("percentual", "99"), 200).get("repasseCentavos").asLong()).isEqualTo(300);
+
+        // Pagamento lançado depois, com data do mês fechado, e estorno: caem no dono e na porcentagem daquele mês.
+        pagarEm(editado, 500, antes);
+        assertThat(resumo(passado, ana)).isEqualTo("3500/10/350");
+        acao(estornada, "estornar");
+        assertThat(resumo(passado, ana)).isEqualTo("2500/10/250");
+        assertThat(resumo(passado, bia)).isEqualTo("0/50/0");
+    }
+
+    @Test
+    void cadaMesLeOValorQueValiaNeleECriarAlunoNaoGuardaNada() throws Exception {
+        JsonNode ana = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        JsonNode bia = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        JsonNode estranho = api.novoTreinador();
+        porcentagemDeSempre(ana, 10);
+        String criado = api.post("/alunos", admin, Map.of("nome", "Aluno Fictício criado", "responsavelId",
+                idDoUsuario(ana)), 200).get("id").asString();
+        assertThat(guardados("aluno_id", criado)).isZero();
+        UUID aluno = UUID.fromString(criado);
+        pagarEm(aluno, 1_000, passado.atDay(1));
+        pagarEm(aluno, 2_000, passado.minusMonths(2).atDay(1));
+        // Histórico de trocas antigas: até três meses atrás o aluno era da Bia, e a Ana recebia 5% até então.
+        String consultoria = jdbc.queryForObject("select consultoria_id::text from usuario where id = ?::uuid", String.class,
+                idDoUsuario(ana));
+        jdbc.update("insert into repasse_anterior (consultoria_id, ate_mes, aluno_id, responsavel_id) "
+                + "values (?::uuid, ?::date, ?::uuid, ?::uuid)", consultoria, passado.minusMonths(2).atDay(1).toString(),
+                aluno.toString(), idDoUsuario(bia));
+        jdbc.update("insert into repasse_anterior (consultoria_id, ate_mes, membro_id, percentual) "
+                + "values (?::uuid, ?::date, ?::uuid, 5)", consultoria, passado.minusMonths(2).atDay(1).toString(),
+                idDoUsuario(ana));
+
+        assertThat(resumo(passado.minusMonths(2), bia)).isEqualTo("2000/-/-");
+        assertThat(resumo(passado.minusMonths(2), ana)).isEqualTo("0/5/0");
+        assertThat(resumo(passado, ana)).isEqualTo("1000/10/100");
+        assertThat(repasseDe(passado.minusMonths(2)).get("recebidoCentavos").asLong()).isEqualTo(2_000);
+        assertThat(api.get("/financeiro/repasse?mes=" + passado, estranho, 200).toString()).doesNotContain(idDoUsuario(ana));
+
+        // Quem não pode mudar não deixa registro, nem a outra consultoria.
+        JsonNode financeiro = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER", "FINANCEIRO_ALTERAR", "EQUIPE_LER"),
+                false);
+        api.put("/financeiro/repasse/" + idDoUsuario(bia), financeiro, Map.of("percentual", "100"), 403);
+        api.put("/financeiro/repasse/" + idDoUsuario(bia), estranho, Map.of("percentual", "100"), 404);
+        api.post("/alunos/lote/responsavel", estranho, Map.of("alunoIds", List.of(aluno), "responsavelId",
+                estranho.get("usuario").get("id").asString()), 404);
+        assertThat(guardados("membro_id", idDoUsuario(bia))).isZero();
+        assertThat(guardados("aluno_id", aluno)).isEqualTo(1);
+
+        // Apagar um aluno (desfazer da importação) leva o histórico dele junto.
+        UUID apagado = aluno();
+        trocarEmLote(apagado, bia);
+        assertThat(guardados("aluno_id", apagado)).isEqualTo(1);
+        jdbc.update("delete from aluno where id = ?::uuid", apagado.toString());
+        assertThat(guardados("aluno_id", apagado)).isZero();
+    }
 }

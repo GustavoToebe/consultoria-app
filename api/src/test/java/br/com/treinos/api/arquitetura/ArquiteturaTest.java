@@ -141,6 +141,8 @@ class ArquiteturaTest {
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             // Extrato de Movimentações: UNION das cobranças pagas, taxas, lançamentos e transferências, paginado; consultoria_id em cada ramo
             "br.com.treinos.api.pagamentos.ExtratoConsulta",
+            // V671: o que valia antes de cada troca do repasse (on conflict do nothing e distinct on); consultoria_id em tudo
+            "br.com.treinos.api.pagamentos.HistoricoDoRepasse",
             "br.com.treinos.api.auth.ContadorBanco",
             // plataforma.refresh_token (sem tenant, só hash e sujeito): marca as sessões de quem perdeu o acesso e acha a marca pelo hash
             "br.com.treinos.api.auth.AcessoRetirado",

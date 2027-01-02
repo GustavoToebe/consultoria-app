@@ -84,6 +84,7 @@ public class AlunoService {
     private final br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp;
     private final br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid;
     private final br.com.treinos.api.vitrine.RetiradaPorLinkService retirada;
+    private final br.com.treinos.api.pagamentos.HistoricoDoRepasse historicoDoRepasse;
 
     public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
@@ -100,7 +101,9 @@ public class AlunoService {
                         RegistroCardioRepository cardios,
                         br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp,
                         br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid,
-                        br.com.treinos.api.vitrine.RetiradaPorLinkService retirada) {
+                        br.com.treinos.api.vitrine.RetiradaPorLinkService retirada,
+                        br.com.treinos.api.pagamentos.HistoricoDoRepasse historicoDoRepasse) {
+        this.historicoDoRepasse = historicoDoRepasse;
         this.retirada = retirada;
         this.versoesDoApp = versoesDoApp;
         this.bloqueioDoAndroid = bloqueioDoAndroid;
@@ -472,6 +475,7 @@ public class AlunoService {
         }
         UUID anterior=aluno.getResponsavelId();
         definirResponsavel(aluno,r.responsavelId());
+        guardarResponsavelAnterior(aluno,anterior);
         if(!java.util.Objects.equals(anterior,aluno.getResponsavelId()))
             auditoria.registrarEvento("ALUNO_RESPONSAVEL_ALTERADO","ALUNO",aluno.getId(),"Alterou o responsável do aluno.");
         var depois = fotografia(aluno);
@@ -675,6 +679,13 @@ public class AlunoService {
         UUID quem = auth != null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu ? eu.usuarioId() : null;
         push.avisarNovoResponsavel(br.com.treinos.api.tenant.TenantContext.get(), responsavel, quem,
                 br.com.treinos.api.push.TipoDePush.ALUNO_RECEBIDO, alunoIds);
+    }
+
+    /** Depois de trocar o responsável de quem já existia: o repasse dos meses fechados continua com o {@code anterior}. */
+    public void guardarResponsavelAnterior(Aluno aluno, UUID anterior) {
+        if (!java.util.Objects.equals(anterior, aluno.getResponsavelId())) {
+            historicoDoRepasse.responsavelAte(aluno.getId(), anterior);
+        }
     }
 
     /** Responsável tem de ser treinador ativo da mesma consultoria; sem id, não muda nada. Usado também pelo lote. */

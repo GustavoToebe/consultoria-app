@@ -339,7 +339,11 @@ class GravadorDaImportacao {
         if (gravar) {
             atual.alterarDados(nome, email, objetivo, observacoes, dias);
             if (responsavel != null && config.mapeado("responsavel") && !leitura(linha, config, "responsavel").vazio()) {
+                UUID anterior = atual.getResponsavelId();
                 atual.alterarResponsavel(responsavel);
+                if (!novos.containsKey(atual)) { // o que a própria planilha criou não tem mês fechado
+                    alunoService.guardarResponsavelAnterior(atual, anterior);
+                }
             }
             if (config.mapeado("cpf") && !leitura(linha, config, "cpf").vazio()) {
                 atual.alterarCpf(cpf);
