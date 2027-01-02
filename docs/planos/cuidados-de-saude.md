@@ -435,8 +435,8 @@ regra mudou.
     Colunas em 2560 e 3440: a sobra fica em 214 px (limite 240) e quem desce para a coluna do Plano passou a ser o "Objetivo e
     observações", não o "Prazo de acesso" (com o cartão novo, o Prazo ali passaria do limite). O spec mudou por isso; se o
     Gustavo quiser o Prazo embaixo do Plano também nessas larguras, o cartão vazio teria de ser bem mais baixo (mede 240 px; o antigo, de lesões, cerca de 131).
-  - 01/01: junção com a `main` (que vai até a V623): a migration virou **V627** (a V617 passou a ser da página da consultoria) e a
-    do ciclo, que entrou em seguida, é a V628; 291 migrations com as duas.
+  - 01/01 e 02/01: nas junções com a `main` os números mudaram duas vezes; valem **V627** (cuidados) e **V628** (ciclo), porque a
+    `main` já usa até a V626; 291 migrations com as duas.
   - Tabelas, migração das lesões, rotas, cartão e folha da ficha, liberação médica, `ver_cuidados_aluno`, fila "Para
     validar", importação completa.
   - 30/12, correções antes de publicar (sem commit): nome do alimento em coluna própria na V612 e obrigatório em alergia
@@ -500,6 +500,8 @@ regra mudou.
 - APK novo e VPS: com o Gustavo.
 
 ## O que ficou para trás
+- Excluir um cuidado copiado não apaga a linha original em `lesao_aluno` (revisão de 02/01): apagar junto, ou dar data curta para o DROP.
+- Fila "Para validar": lesão em recuperação passou a avisar como lesão ativa; confirmar se é o desejado.
 - Entrada desta frente em `docs/planos/README.md`: com a sessão que integrar.
 - Revisão humana da classificação, com os 259 itens sem dado e os textos vagos de suplemento.
 - Conferir a revisão da norma de alérgenos antes da A3.

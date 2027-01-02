@@ -134,8 +134,8 @@ Escolhas onde o plano não dizia (a confirmar):
 
 ### Publicação da E3, junto com os cuidados (A1) (31/12)
 
-Junção com a `main` e com os cuidados (01/01/2027): a migration do ciclo é a **V628** e a dos cuidados, a **V627** (a `main` vai até a
-V623); 288 migrations. Conferir a `main` na hora do merge: o Flyway roda sem `out-of-order`, então migration menor que ainda não
+Junção com a `main` e com os cuidados (01/01/2027): a migration do ciclo é a **V628** e a dos cuidados, a **V627** (em 02/01 a `main` já vai até a
+V626); 291 migrations. Conferir a `main` na hora do merge: o Flyway roda sem `out-of-order`, então migration menor que ainda não
 subiu precisa ir antes ou trocar de número. Uma parada só, na hora de menos uso, depois de ensaio numa cópia do banco e backup
 conferido. A chave do ciclo continua desligada.
 

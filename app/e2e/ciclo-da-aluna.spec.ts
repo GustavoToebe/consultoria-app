@@ -355,5 +355,5 @@ test('Início em 390: com o atalho, o botão do treino de hoje continua na prime
   await simularApi(page, { ...comTreino, 'GET /eu': base['GET /eu'], ...rotasDoCiclo(ciclo) });
   await page.goto('/aluno');
   await expect(page.getByTestId('atalho-do-ciclo')).toBeVisible();
-  await expect(page.getByText('Ver meu treino →')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Começar treino', { exact: true })).toBeInViewport({ ratio: 1 });
 });
