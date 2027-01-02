@@ -61,6 +61,30 @@ public final class PostDtos {
                                String forca) {
     }
 
+    /**
+     * "Ajustar com o Over" o texto colado. {@code chave}: uma por texto; repetir não cobra de novo. {@code paginas}: as do post
+     * para onde o texto vai, só para recusar post de feedback.
+     */
+    public record AjusteRequest(UUID chave, String texto, List<PaginaDoAjuste> paginas) {
+
+        @Override
+        public String toString() {
+            return "AjusteRequest[chave=" + chave + "]";
+        }
+    }
+
+    public record PaginaDoAjuste(DocumentoDoPost.TipoDePagina tipo, List<UUID> origens) {
+    }
+
+    /** O texto proposto, para a pessoa comparar com o dela. Nada é gravado. */
+    public record AjusteResponse(String texto, long creditos) {
+
+        @Override
+        public String toString() {
+            return "AjusteResponse[creditos=" + creditos + "]";
+        }
+    }
+
     /** {@code forca} nula: a do post. */
     public record RefazerRequest(UUID chave, Long versao, String forca) {
     }

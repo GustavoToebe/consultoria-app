@@ -1,6 +1,6 @@
 import type { CicloCompartilhado, DiaDeCicloApi } from '../api/tipos';
 import {
-  cicloNaAtualizacao, duracoesDoCiclo, faixaDasSemanas, leituraDoDia, linhasDoDia, resumoDeHoje, sintomasNoPeriodo, sintomasRecentes, textoDaFase, textoDoTrecho,
+  cicloNaAtualizacao, faixaDasSemanas, leituraDoDia, linhasDoDia, resumoDeHoje, sintomasNoPeriodo, sintomasRecentes, textoDaFase, textoDoTrecho,
 } from './cicloDoTreinador';
 import type { ConfigDoCiclo } from './cicloMenstrual';
 
@@ -47,19 +47,7 @@ describe('a linha da ficha por nível', () => {
   });
 });
 
-describe('resumo e dia', () => {
-  it('durações registradas, sem a que ela informou', () => {
-    expect(duracoesDoCiclo(TUDO, config(TUDO))).toEqual({ ciclo: { media: 29, menor: 28, maior: 30, quantos: 3 }, menstruacao: 5 });
-    const um = { ...TUDO, duracaoHabitual: 28, registros: REGISTROS.slice(-1) };
-    expect(duracoesDoCiclo(um, config(um))).toEqual({ ciclo: null, menstruacao: 5 });
-  });
-  it('trocar de momento recomeça a conta, e fora do Ciclo natural não há', () => {
-    const voltou: CicloCompartilhado = { ...TUDO, momentos: [
-      { id: 'a', tipo: 'CICLO_NATURAL', inicio: '2026-09-20' }, { id: 'b', tipo: 'SEM_MENSTRUAR', inicio: '2026-11-05' }, { id: 'c', tipo: 'CICLO_NATURAL', inicio: '2026-11-20' }] };
-    expect(duracoesDoCiclo(voltou, config(voltou))?.ciclo).toEqual({ media: 28, menor: 28, maior: 28, quantos: 1 });
-    const gestante: CicloCompartilhado = { ...TUDO, momentos: [{ id: 'a', tipo: 'GESTANTE', inicio: '2027-01-01' }] };
-    expect(duracoesDoCiclo(gestante, config(gestante))).toBeNull();
-  });
+describe('o dia', () => {
   it('o dia lista só o que ela registrou, com energia, sono e humor quando vierem', () => {
     expect(linhasDoDia(undefined)).toEqual([]);
     expect(linhasDoDia(dia(HOJE, { observacao: '  ' }))).toEqual([]);

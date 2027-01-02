@@ -11,6 +11,7 @@ import {
   AJUDA_MOSTRAR_FASES, comoMudarMomento, configDoCiclo, ehCicloNatural, faltaNoMomento, NIVEIS_DO_CICLO, registroEmAndamento, textoDoMomento,
   type CompartilhamentoDoCiclo,
 } from '../../dominio/cicloMenstrual';
+import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -126,6 +127,7 @@ function OQueOTreinadorVe({ dados, agir }: { dados: CicloDaAluna; agir: Agir }) 
   return (
     <View style={estilos.bloco}>
       <EscolhaEmCartoes rotulo="O que meu treinador vê" opcoes={opcoes} valor={nivel} aoMudar={setNivel} />
+      {dados.compartilhamentoEm ? <Texto variante="suave" numerico>Escolhido em {dataParaTela(hojeEmBrasilia(new Date(dados.compartilhamentoEm)))}.</Texto> : null}
       <Botao rotulo="Salvar o que ele vê" tipo="secundario" desabilitado={nivel === atual} carregando={ocupado}
         aoTocar={() => { setOcupado(true); void agir(compartilharCiclo(nivel), 'Escolha salva.').then(() => setOcupado(false)); }} />
     </View>

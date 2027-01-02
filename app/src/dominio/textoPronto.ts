@@ -1,4 +1,5 @@
 import type { PaginaDoPost, TipoDePagina } from '../api/posts';
+import { inteiroComMilhar } from './formatos';
 import { hashtagsDe, LIMITES_DO_POST, PAGINAS_MAXIMAS } from './post';
 
 /**
@@ -135,4 +136,27 @@ export function motivoDoTexto({ paginas, legenda }: TextoDividido, imagens: numb
   if (legenda.length > LIMITES_DO_POST.legenda) return `A legenda tem ${legenda.length} caracteres, e o limite é ${LIMITES_DO_POST.legenda}.`;
   if (imagens > paginas.length) return `Há mais imagens (${imagens}) do que páginas (${paginas.length}). Tire algumas.`;
   return null;
+}
+
+// ---- "Ajustar com o Over" ----
+
+/** O mesmo limite e a mesma conta de páginas da API (`AjusteDoTextoService`). */
+const LIMITE_DO_AJUSTE = 6000;
+export const paginasDoAjuste = (texto: string): number => Math.min(PAGINAS_MAXIMAS, Math.max(1, Math.ceil(texto.trim().length / 400)));
+
+/** Por que não dá para pedir o ajuste deste texto; `null` libera. */
+export function motivoDoAjuste(texto: string): string | null {
+  const { length } = texto.trim();
+  if (!length) return 'Cole o texto do post primeiro.';
+  return length > LIMITE_DO_AJUSTE ? `O texto tem ${inteiroComMilhar(length)} caracteres, e o ajuste vai até ${inteiroComMilhar(LIMITE_DO_AJUSTE)}.` : null;
+}
+
+/** Post com o que o aluno escreveu não vai para a IA. */
+export const podeAjustar = (paginas: readonly Pick<PaginaDoPost, 'tipo' | 'origens'>[]): boolean =>
+  !paginas.some((p) => p.tipo === 'FEEDBACKS' || !!p.origens?.length);
+
+/** A mesma chave enquanto o texto é o mesmo: repetir depois de cair a internet não cobra duas vezes. */
+export function tentativaDoAjuste(anterior: { chave: string; texto: string } | null, texto: string, novaChave: () => string) {
+  const limpo = texto.trim();
+  return anterior?.texto === limpo ? anterior : { chave: novaChave(), texto: limpo };
 }

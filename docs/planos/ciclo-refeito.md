@@ -167,7 +167,7 @@ levar só os números.
 | C1 | Momentos | Ciclo natural, Anticoncepcional hormonal, Gestante, Pós-parto, Menopausa, Sem menstruar, Prefiro não dizer; com início e histórico | Gustavo, 24/12 |
 | C2 | Fase e previsão | Só no Ciclo natural, sempre em intervalo | Gustavo, 24/12 |
 | C3 | Níveis | Nada, Só o momento e a fase, Tudo; o servidor corta os campos | Gustavo, 24/12 |
-| C4 | Quem já usa | Continua como está (nível Tudo) e recebe aviso para revisar | Gustavo, 24/12 |
+| C4 | Quem já usa | Para ela continua como está e recebe aviso para revisar; para o treinador conta como Nada até ela escolher (revisto em 02/01/2027) | Gustavo, 24/12 |
 | C5 | Estimativa | Continua só no app, em regra pura; a API não calcula fase | Gustavo, 24/12 |
 | C6 | Nenhuma opção de nível vem marcada ao ligar | Ela escolhe; o botão só habilita depois | plano |
 | C7 | Campos novos (momento, energia, sono, humor) | Só depois do aceite da versão 2 | plano |
@@ -426,6 +426,39 @@ Frase para **trocar** o item "Ciclo menstrual (opcional)" antes de a versão sai
 > pelo assistente de inteligência artificial. Se você aceitar, a gestação ou o pós-parto também entra nos seus cuidados de saúde e segue as regras
 > deles. Você pode desligar e apagar quando quiser.
 
+### E4, resumo e autorização (02/01/2027)
+
+Escolhas onde o plano não dizia (a confirmar):
+- **A autorização do resumo é o nível "Tudo"** que ela já escolhe (dela, separada de ligar, revogável na engrenagem), agora com data (V640).
+  Não há uma segunda chave só para o resumo: com Tudo o treinador já recebe os dias de onde ele sai. A data só ela vê (D3).
+- Nível sem data de escolha conta como Nada para a equipe, na ficha e na exportação (decidido em 02/01, revê a C4): quem ligou antes não
+  aparece até escolher, e a tela pede a escolha.
+- Contagem por fase só nos ciclos fechados que entram nas barras; o ciclo aberto fica de fora.
+- Sintomas e cólica (as três intensidades juntas); fluxo, energia, sono e humor não contam. Até cinco por fase.
+- Fora do Ciclo natural, os sintomas desde o início do momento atual.
+- Com "Mostrar fases" desligado, a contagem sai sem fase.
+- O treinador, com menos de três ciclos, deixa de ver a duração de um ou dois (antes, na E5, aparecia).
+- Barras desenhadas com `View`: `ui/GraficoBarras` é o gráfico do Financeiro (recebido e previsto).
+- Nas três colunas o resumo fica sob o anel.
+- A novidade do treinador sai publicada (a chave é ligada logo depois do deploy); a da aluna fica em rascunho, sem tela que a mostre.
+- O item do ciclo entrou no PDF do treinador; no da aluna não, porque o arquivo é o mesmo para todos (B5).
+
+### Roteiro de teste com consultoria fictícia
+
+Ambiente local (`docker compose up -d --build`, `TREINOS_CICLO_HABILITADO=true` só no `.env` local). Dados inventados.
+
+1. Crie a consultoria "Consultoria Teste Aurora" e duas alunas fictícias, Ana e Bia, com sexo Feminino e acesso ao app.
+2. Crie dois membros: um com ver aluno **sem** dado sensível; outro com dado sensível e "só os próprios alunos", responsável só pela Bia.
+3. Como Ana: ligue o ciclo escolhendo **Nada**. Em "Registrar outra data", crie menstruações de 5 dias com início há 104, 76, 46 e 18 dias.
+   Marque cólica e um sintoma em três dias dentro desses períodos. Confira o Resumo: três ciclos, 29 dias, de 28 a 30.
+4. Como treinador: ficha da Ana diz "A aluna não compartilha o ciclo", igual à da Bia, que não ligou. Confira também a pasta, os editores, o
+   arquivo de "Exportar dados" e a Auditoria: nada do ciclo.
+5. Como Ana: engrenagem, escolha **Só o momento e a fase** e salve. Como treinador: "Ver ciclo" abre sem Resumo, sem dias e sem sintomas.
+6. Como Ana: escolha **Tudo**. A folha mostra "Escolhido em" com a data de hoje. Como treinador: o Resumo aparece igual ao dela; a data não.
+7. Como o membro sem dado sensível: nada do ciclo na ficha. Como o membro travado: a ficha da Ana não abre (404).
+8. Como Ana: volte para **Nada**. Como treinador, reabra a ficha: a frase do passo 4 volta.
+9. Como Ana: desligue e apague tudo. Nada sobra para ela nem para o treinador.
+
 ## Passos
 
 Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em paralelo; E6 quando a frente A permitir.
@@ -451,8 +484,11 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
   - API: dia só com energia; valores inválidos; sintomas antigos legíveis; aceite da versão 2 exigido.
   - E2e: "Começou hoje" e "Terminou hoje"; marcar, "Salvo", Desfazer; falha e nova tentativa; arrastar o período e o caminho sem arrastar; dia futuro; cada momento
     sem fase; teclado; convite dispensado não volta; nada do ciclo no armazenamento do navegador; oito larguras, claro e escuro.
-- [ ] E4. **Resumo** (`ciclo-e4-resumo`): duração, barras e sintomas por fase — commit/run: —
+- [ ] E4. **Resumo** (branch `ciclo-e4-25`): duração, barras e sintomas por fase, para ela e, com Tudo, para o treinador; data da escolha (V640). Código pronto no worktree, sem commit; falta verificar — commit/run: —
   - Executor: `executor` (contagem), depois `executor-front`. Jest: menos de três ciclos, fase sem registro, momento sem fase. E2e: vazio e cheio.
+  - Rodado em 02/01/2027, antes de "sem data conta como Nada": jest ligado (297 suítes, 3098 testes) e cinco classes Java (Ciclo*, OverNaoLe, PapeisBanco).
+  - Depois da mudança: `tsc`, eslint dos arquivos mexidos, jest de novidades e ajuda e `mvn test-compile`.
+  - Pendente, para a CI (`pesado.sh` saída 75): as classes Java `Ciclo*`, `FlywayMigrationIntegrationTest`, `ArquiteturaTest`, `PrivacidadeIntegrationTest`, `FerramentasDeAjudaTest` e `TravaDosAlunosPropriosCoberturaTest`, os e2e do ciclo, as capturas em 390 e 1366, o roteiro acima e a revisão independente.
 - [x] E5. **Treinador** (branch `ciclo-e5`): ficha, folha, faixa das próximas semanas, gráfico e revisão, sem mudança no servidor — commit/run: — (no worktree, aguarda o lote)
   - Executor: `executor-front`. Jest: textos por nível. E2e: cada nível em cada lugar da tabela; sem permissão; o plano não muda ao tocar na faixa.
 - [ ] E6. **Ligação com os cuidados** (`ciclo-e6-cuidados`), depois do cadastro da frente A — commit/run: —

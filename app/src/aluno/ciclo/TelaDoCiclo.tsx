@@ -9,6 +9,7 @@ import { ehCicloDesligado } from '../../dominio/cicloDesligado';
 import { AVISO_DA_ESTIMATIVA, configDoCiclo, ehCicloNatural } from '../../dominio/cicloMenstrual';
 import { colunasPorCelula } from '../../dominio/colunasPorCelula';
 import { botaoDoCiclo, diaMarcado, diasDaTela, sugereInicio } from '../../dominio/registroDoDiaDoCiclo';
+import { resumoDoCiclo } from '../../dominio/resumoDoCiclo';
 import { novoUid } from '../../dominio/uid';
 import { espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -20,6 +21,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ciclosDoResumo, ResumoDoCiclo } from '../../ui/ResumoDoCiclo';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
@@ -81,7 +83,7 @@ function Ativar({ dados, aoSalvar }: { dados: CicloDaAluna; aoSalvar: (dados: Ci
   );
 }
 
-/** Quem já usava com o texto antigo: nada muda até ela revisar. */
+/** Quem já usava com o texto antigo: para ela nada muda; o treinador não vê nada até ela escolher. */
 function AvisoDeRevisao({ dados, abrir, aoSalvar }: { dados: CicloDaAluna; abrir: boolean; aoSalvar: (dados: CicloDaAluna) => void }) {
   const [aberto, setAberto] = useState(abrir);
   return (
@@ -142,6 +144,8 @@ function Conteudo({ dados, aoRecarregar, aoConfigurar }: { dados: CicloDaAluna; 
     // Numa coluna só, o registro do dia tocado está acima, fora da vista.
     if (tocou && colunas === 1) rolarAte([ALVO_DO_REGISTRO]);
   };
+  const resumo = resumoDoCiclo(registros, dias, config);
+  const quantosCiclos = ciclosDoResumo(resumo);
   const pecas: PecaMedida[] = [
     { chave: 'anel', coluna: 0, conteudo: (
       <CartaoDoAnel dados={dados} config={config} ocupado={ocupado} aoComecar={comecar} aoTerminar={terminar} aoOutraData={() => setOutraData(true)} aoMudarMomento={aoConfigurar} />
@@ -157,6 +161,12 @@ function Conteudo({ dados, aoRecarregar, aoConfigurar }: { dados: CicloDaAluna; 
     { chave: 'calendario', coluna: tres ? 2 : 1, conteudo: (
       <CalendarioDaAluna registros={registros} dias={dias} config={config} dia={data} aoEscolherDia={escolherDia}
         aoSalvarPeriodo={(pedido) => agir(pedido, 'Período registrado.')} />
+    ) },
+    // Nas três colunas o resumo fica sob o anel, que é o bloco mais curto.
+    { chave: 'resumo', coluna: tres ? 0 : 1, conteudo: (
+      <Cartao titulo="Resumo" acoes={quantosCiclos ? <Texto variante="suave">{quantosCiclos}</Texto> : undefined}>
+        <ResumoDoCiclo resumo={resumo} voz="ALUNA" />
+      </Cartao>
     ) },
     { chave: 'historico', coluna: tres ? 2 : 1, conteudo: (
       <HistoricoDoCiclo registros={registros} aoEditar={setEditando} aoExcluir={(id) => void agir(apagarRegistroDeCiclo(id), 'Ciclo excluído.')}

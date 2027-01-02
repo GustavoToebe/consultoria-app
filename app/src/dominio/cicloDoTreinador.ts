@@ -1,7 +1,7 @@
 import type { CicloCompartilhado, DiaDeCicloApi, TextosDasFases } from '../api/tipos';
 import {
-  cicloNaturalNaData, configDoCiclo, contarSintomas, diferencaEmDias, duracoesDosCiclos, ehCicloNatural, faseNaData, fasesNoPeriodo, janelasPrevistas,
-  mediaDaMenstruacao, momentoNaData, PREVISAO_DA_MENSTRUACAO, previsaoDoCiclo, ROTULO_DA_COLICA, ROTULO_DA_FASE, ROTULO_DO_FLUXO, ROTULO_DO_MOMENTO,
+  configDoCiclo, contarSintomas, diferencaEmDias, ehCicloNatural, faseNaData, fasesNoPeriodo, janelasPrevistas,
+  momentoNaData, PREVISAO_DA_MENSTRUACAO, previsaoDoCiclo, ROTULO_DA_COLICA, ROTULO_DA_FASE, ROTULO_DO_FLUXO, ROTULO_DO_MOMENTO,
   ROTULO_DO_SINTOMA, segmentosDoPeriodo, textoDaContagem, textoDaPrevisao, textoDoMomentoInformado,
   type ConfigDoCiclo, type FaseDoCiclo, type LeituraDaFase, type SegmentoDaFaixa,
 } from './cicloMenstrual';
@@ -53,24 +53,6 @@ export function sintomasRecentes(dias: readonly DiaDeCicloApi[] | undefined, hoj
 }
 
 export const emDias = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`;
-
-export interface DuracoesDoCiclo {
-  ciclo: { media: number; menor: number; maior: number; quantos: number } | null;
-  menstruacao: number | null;
-}
-
-/** Durações registradas no período de Ciclo natural em curso; a duração que ela informou não entra. Nulo fora dele. */
-export function duracoesDoCiclo(dados: CicloCompartilhado, config: ConfigDoCiclo): DuracoesDoCiclo | null {
-  const natural = cicloNaturalNaData(dados.registros, config.momentos, config.hoje);
-  if (!natural) return null;
-  const ciclos = duracoesDosCiclos(natural.registros);
-  return {
-    ciclo: ciclos.length === 0 ? null : {
-      media: Math.round(ciclos.reduce((a, b) => a + b, 0) / ciclos.length), menor: Math.min(...ciclos), maior: Math.max(...ciclos), quantos: ciclos.length,
-    },
-    menstruacao: mediaDaMenstruacao(natural.registros),
-  };
-}
 
 // shortcut: energia, sono e humor chegam com a E3; lá, trocar estes três pelos rótulos de `cicloMenstrual` e tirar o tipo daqui.
 const ROTULO_DA_SENSACAO: Record<string, string> = {

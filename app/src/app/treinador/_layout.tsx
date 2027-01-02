@@ -14,6 +14,7 @@ import { Alerta } from '../../ui/Estados';
 import { ICONES_DAS_TELAS } from '../../treinador/iconesDasTelas';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
+import { AvisosDoRelogio } from '../../treinador/foco/AvisosDoRelogio';
 import { AvisosDeTarefas } from '../../treinador/tarefas/AvisosDeTarefas';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
 import { BotaoDasMensagens } from '../../treinador/mensagens/BotaoDasMensagens';
@@ -58,6 +59,7 @@ import { AoLadoDoAgente, ProvedorDoAgente } from '../../treinador/agente/Provedo
  * fio). A barra do celular leva Início, Alunos, Planejamento, Biblioteca e Perfil; o resto abre pelo Início (Atualizações) ou
  * pelo Perfil, que tem os atalhos, Configurações, Ajuda e Novidades.
  */
+const SO_NO_COMPUTADOR: readonly string[] = ['/treinador/tarefas', '/treinador/foco'];
 // Ordem, grupo, rodapé e `tambem` de cada item vêm de MENU_DO_TREINADOR (dominio/gruposDoMenu), a mesma fonte da legenda da busca (D24).
 const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Início', href: '/treinador', caminho: '/treinador', Icone: ICONES_DAS_TELAS.inicio, exato: true, tambemNoCelular: telasDaOrigem('/treinador') },
@@ -67,6 +69,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Sem registro', href: '/treinador/sem-registro', caminho: '/treinador/sem-registro', Icone: ICONES_DAS_TELAS['sem-registro'], soLateral: true },
   { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: ICONES_DAS_TELAS.agenda, soLateral: true },
   { rotulo: 'Tarefas', href: '/treinador/tarefas', caminho: '/treinador/tarefas', Icone: ICONES_DAS_TELAS.tarefas, soLateral: true },
+  { rotulo: 'Foco', href: '/treinador/foco', caminho: '/treinador/foco', Icone: ICONES_DAS_TELAS.foco, soLateral: true },
   { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: ICONES_DAS_TELAS.comunidade, soLateral: true },
   { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: ICONES_DAS_TELAS.satisfacao, soLateral: true },
   { rotulo: 'Automações', href: '/treinador/automacoes', caminho: '/treinador/automacoes', Icone: ICONES_DAS_TELAS.automacoes, soLateral: true },
@@ -206,7 +209,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
     if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados?'inferior':false};
     return i;
   };
-  const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&(i.caminho!=='/treinador/tarefas'||(ehDesktop()&&!suporte))&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
+  const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&(!SO_NO_COMPUTADOR.includes(i.caminho)||(ehDesktop()&&!suporte))&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
   // Na web, Configurações, Ajuda e Novidades moram no menu da conta (14/12). O tablet nativo, sem o cartão, os mantém no
   // rodapé do menu lateral; a busca e o celular não mudam.
   const atalhosDaConta=web?itensDoMenu.filter(i=>i.rodape&&!i.soCelular):[];
@@ -216,6 +219,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
       <SemInicio />
       <LembretesDoTreinador />
       <AvisosDeTarefas />
+      <AvisosDoRelogio />
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>

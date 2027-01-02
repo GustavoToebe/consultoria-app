@@ -3,6 +3,46 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-ciclo-da-aluna",
+    "data": "2027-01-02",
+    "titulo": "Ciclo menstrual: um resumo do que você registrou",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Alunos",
+    "para": [],
+    "status": "rascunho",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na tela do ciclo, o Resumo mostra quanto duram os seus ciclos e o que você mais marcou em cada fase. Você continua escolhendo o que o seu treinador vê.",
+    "corpo": "- O acompanhamento é opcional, e só você liga, registra e apaga.\n- O resumo aparece a partir de três ciclos completos e é só a contagem do que você registrou.\n- O seu treinador só vê o resumo se você escolher Tudo.",
+    "prs": [
+      688
+    ]
+  },
+  {
+    "id": "nov-2027-01-ciclo-refeito",
+    "data": "2027-01-02",
+    "titulo": "Ciclo menstrual: a aluna escolhe o que você vê, agora com resumo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Alunos, na ficha, a linha Ciclo menstrual mostra o que a aluna liberou. Se ela escolheu Tudo, Ver ciclo traz também o resumo dos ciclos dela.",
+    "corpo": "- Só a aluna liga, registra e apaga, e ela escolhe o que você vê: nada, só o momento e a fase, ou tudo. Ela pode mudar quando quiser.\n- Com Tudo e três ciclos completos, o resumo mostra a duração do ciclo e da menstruação, os últimos seis ciclos e o que ela mais marcou em cada fase.\n- Quem já usava o ciclo só aparece para você depois de escolher de novo o que mostrar.\n- Sem a permissão de ver dados sensíveis, nada disso aparece.\n- Fase e previsão são estimativas pelos registros dela. O ciclo só informa: não muda treino, dieta nem carga.",
+    "prs": [
+      688
+    ]
+  },
+  {
     "id": "nov-2027-01-desconto-e-pagamento-parcial",
     "data": "2027-01-02",
     "titulo": "Desconto nas próximas mensalidades e pagamento parcial",
@@ -42,6 +82,46 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- Começa desligado para todos: só o aluno liga, com 18 anos ou mais e a data de nascimento no cadastro, e ele retira quando quiser.\n- Antes de criar o post, você confere que o trecho não fala de saúde, medicação ou exame nem identifica o aluno.\n- Se o aluno retirar, o post avisa e só baixa depois de você apagar as páginas com texto de aluno.",
     "prs": [
       685
+    ]
+  },
+  {
+    "id": "nov-2027-01-foco-e-relogio",
+    "data": "2027-01-02",
+    "titulo": "Foco, temporizadores e alarmes no aplicativo de computador",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O aplicativo de computador ganhou a tela Foco, com sessões de foco, temporizadores, alarmes e cronômetro.",
+    "corpo": "Fica no menu, em Acompanhamento. Fechar a janela ou o programa não perde nada do que você criou.\n\n- Faça uma sessão de foco de 15, 25, 50 minutos ou outra, ligada a uma tarefa se quiser, e acompanhe a meta do dia.\n- Durante o foco, os avisos do Overtraining ficam guardados e aparecem juntos no fim.\n- Crie alarmes para uma vez ou para os dias da semana. Eles tocam com o aplicativo aberto, mesmo minimizado.",
+    "prs": [
+      687
+    ]
+  },
+  {
+    "id": "nov-2027-01-posts-over-ajusta",
+    "data": "2027-01-02",
+    "titulo": "Posts: peça ao Over para ajustar o seu texto",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/posts",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Já tenho o texto, Ajustar com o Over encurta e corrige o que você colou para caber nas páginas. Você compara o antes e o depois e só então decide.",
+    "corpo": "- **Onde fica:** em Posts, toque em Novo post, escolha Já tenho o texto e cole o texto.\n- **Você decide:** o seu texto só muda se você tocar em Usar o ajustado.\n- **Créditos:** a tela mostra o previsto antes. Se falhar, nada é cobrado.\n- **Quem vê:** quem cria posts e usa o assistente. Post com texto de aluno não vai para a IA.",
+    "prs": [
+      690
     ]
   },
   {

@@ -387,6 +387,8 @@ export interface CicloDaAluna {
   momentos?: MomentoDoCicloApi[] | null;
   /** O que o treinador vê hoje. */
   compartilhamento?: import('../dominio/cicloMenstrual').CompartilhamentoDoCiclo | null;
+  /** Instante em que ela escolheu o nível; ausente para quem nunca escolheu. A equipe não recebe. */
+  compartilhamentoEm?: string | null;
   /** A versão do texto que ela aceitou. */
   consentimentoVersao?: number | null;
   /** Ligada com um texto antigo: o app convida a revisar, sem desligar nada. */

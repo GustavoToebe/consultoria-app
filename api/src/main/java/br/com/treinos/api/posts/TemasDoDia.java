@@ -26,11 +26,15 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -229,6 +233,17 @@ public class TemasDoDia {
 
     static boolean improprio(String texto) {
         return FiltroDeConteudo.bloqueia(texto) || IMPROPRIO.matcher(comparavel(texto)).find();
+    }
+
+    /** O que há de impróprio, termo a termo: diz o que um texto trouxe que o outro não tinha. */
+    static Set<String> termosImproprios(String texto) {
+        // Em uma linha só: juntar duas linhas não pode fazer um termo parecer novo.
+        Set<String> termos = IMPROPRIO.matcher(ESPACOS.matcher(comparavel(texto)).replaceAll(" ")).results().map(MatchResult::group)
+                .collect(Collectors.toCollection(HashSet::new));
+        if (FiltroDeConteudo.bloqueia(texto)) {
+            termos.add("filtro");
+        }
+        return termos;
     }
 
     /** Sem acento e em minúsculas, como as listas estão escritas. */

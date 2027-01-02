@@ -240,6 +240,7 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   ['/treinador/receitas', 'Planejamento'],
   // Fora do CATALOGO de propósito: a tela só existe no app de computador, e o catálogo é o da web também.
   ['/treinador/tarefas', 'Tarefas'],
+  ['/treinador/foco', 'Foco'],
   ['/treinador/perfil', 'Perfil'],
   ['/treinador/meus-dados', 'Meus dados'],
   ['/treinador/seguranca', 'Segurança'],
@@ -287,6 +288,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/sem-registro', '/treinador'],
   ['/treinador/agenda', '/treinador'],
   ['/treinador/tarefas', '/treinador'],
+  ['/treinador/foco', '/treinador'],
   ['/treinador/numeros', '/treinador'],
   ['/treinador/financeiro', '/treinador/perfil'],
   ['/treinador/interessados', '/treinador/perfil'],

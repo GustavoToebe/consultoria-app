@@ -72,7 +72,7 @@ public class GeracaoDePostService {
 
     static final int IDEIA = 500;
     /** O sistema e o pedido, com folga: só para os créditos previstos e reservados. */
-    private static final int ENTRADA_ESTIMADA = 2000;
+    static final int ENTRADA_ESTIMADA = 2000;
     /** O teto dos trechos das fontes (12 mil caracteres), em tokens, com folga. */
     private static final int ENTRADA_DAS_FONTES = 4000;
     /** Tantas palavras seguidas iguais às de uma fonte é cópia: a resposta é recusada. */
@@ -202,7 +202,7 @@ public class GeracaoDePostService {
     }
 
     /** A pedida; sem ela, a que o post já usou; sem nenhuma, a da consultoria. */
-    private ForcaDoOver forca(String pedida, ForcaDoOver doPost) {
+    ForcaDoOver forca(String pedida, ForcaDoOver doPost) {
         ForcaDoOver escolhida = ForcaDoOver.ler(pedida);
         if (escolhida != null) return escolhida;
         return doPost != null ? doPost : memoria.identidade().forca();
@@ -212,7 +212,7 @@ public class GeracaoDePostService {
         return motores.motor(forca, MotoresDoOver.Uso.POST).modelo();
     }
 
-    private long minimo(int paginas, ModeloDoOver modelo) {
+    long minimo(int paginas, ModeloDoOver modelo) {
         return custo(ENTRADA_ESTIMADA, 300 + 250 * paginas, modelo);
     }
 
@@ -220,7 +220,7 @@ public class GeracaoDePostService {
      * O raciocínio do modelo conta na saída e resposta cortada é falha sem cobrança: a folga é larga (3.200 para refazer uma
      * página, 9.500 para dez; o texto de dez páginas fica em torno de 3.000). O Opus raciocina mais: 6.700 e 13.000.
      */
-    private static int tetoDeSaida(int paginas, ModeloDoOver modelo) {
+    static int tetoDeSaida(int paginas, ModeloDoOver modelo) {
         return (modelo == ModeloDoOver.OPUS ? 6000 : 2500) + 700 * paginas;
     }
 
@@ -228,11 +228,11 @@ public class GeracaoDePostService {
         return ENTRADA_ESTIMADA + (comFontes ? ENTRADA_DAS_FONTES : 0);
     }
 
-    private long custo(int entrada, int saida, ModeloDoOver modelo) {
+    long custo(int entrada, int saida, ModeloDoOver modelo) {
         return creditosDe(new UsoDoProvedor(entrada, saida, 0, 0), modelo);
     }
 
-    private long creditosDe(UsoDoProvedor uso, ModeloDoOver modelo) {
+    long creditosDe(UsoDoProvedor uso, ModeloDoOver modelo) {
         return CustoDoAgente.creditos(CustoDoAgente.usd(uso, modelo), propriedades);
     }
 
@@ -282,7 +282,7 @@ public class GeracaoDePostService {
         });
     }
 
-    private void entrar(UsuarioAutenticado eu) {
+    void entrar(UsuarioAutenticado eu) {
         if (eu.suporte()) {
             throw new AccessDeniedException("O suporte não usa o assistente.");
         }
@@ -650,7 +650,7 @@ public class GeracaoDePostService {
         }
     }
 
-    private void garantirLinha() {
+    void garantirLinha() {
         try {
             creditos.garantirLinha();
         } catch (DataAccessException | TransactionException e) {
@@ -680,7 +680,7 @@ public class GeracaoDePostService {
         return paginas;
     }
 
-    private static ValidacaoException invalido(List<ApiError.FieldError> erros) {
+    static ValidacaoException invalido(List<ApiError.FieldError> erros) {
         return new ValidacaoException("Confira o pedido.", "POST_PEDIDO_INVALIDO", erros);
     }
 
@@ -708,7 +708,7 @@ public class GeracaoDePostService {
         return CONTATO.matcher(DATA.matcher(corrido).replaceAll("data")).find();
     }
 
-    private static void conferir(List<ApiError.FieldError> erros, String campo, String valor, int maximo, List<String> nomes) {
+    static void conferir(List<ApiError.FieldError> erros, String campo, String valor, int maximo, List<String> nomes) {
         if (valor == null) {
             return;
         }
@@ -775,7 +775,7 @@ public class GeracaoDePostService {
     }
 
     /** O texto da pessoa não fecha o bloco do pedido. */
-    private static String semTag(String texto) {
+    static String semTag(String texto) {
         return texto.strip().replace('<', ' ').replace('>', ' ');
     }
 }

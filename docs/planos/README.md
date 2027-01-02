@@ -3,7 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
-- [App de computador: tarefas, foco, painel e música](desktop-painel-tarefas-e-foco.md) · Em andamento (branch `desktop-tarefas`: Tarefas com banco, API, regras, aviso e telas; faltam Foco, Painel e Música).
+- [App de computador: tarefas, foco, painel e música](desktop-painel-tarefas-e-foco.md) · Em andamento (Tarefas na `main`; Foco e relógio escrito na branch `desktop-foco-32`, faltando testar; faltam Painel e Música).
 - [Ramos e planos com situação vencida](ramos.md) · Foto de 31/12: o que ainda está fora da main e o que já pode sair.
 - [Letra legível no app do aluno](letra-legivel-no-app-do-aluno-30-12.md) · Em andamento (branch `aluno-letra-legivel`; falta a CI). Recado do treinador numa peça só, trocas da dieta em botão e lista, e nada que o aluno precise ler em cinza ou menor que 15 px.
 - [Menos cliques no dia a dia](menos-cliques.md) · Em andamento (branch `menos-cliques-5-10`): o resto já na `main`; faltam subir "Nova cobrança" na ficha, "Gerar contrato" em Contratos, pendência de pagamento direto no Meu plano, folha "Aluno cadastrado" e "Enviar todos no app" nas Automações.
@@ -26,6 +26,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Antes e depois: alinhar os corpos](antes-e-depois-alinhar.md) · Em andamento (na `main` até o AD-4; AD-5 na branch `comparacao-de-fotos`, falta o PR e a CI). Toque no pescoço e no umbigo alinha os corpos, ajuste na própria foto, "Ver a foto inteira" e zoom sem faixa vazia no quadro.
 - [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
 - [Posts: materiais e estilos](posts-materiais-e-estilos.md) · Em andamento (partes 1 a 3 feitas, 2 e 3 fora da main; partes 4, 5 e 7 feitas, fora da main; a 7 espera a chave do YouTube; parte 8 feita, fora da main; 6c com o servidor, o contêiner de vídeo e a tela prontos, desligada: faltam a Central, as bases e a VPS). Temas de hoje que não somem, força do Over, Neon, Materiais, logo, vídeo, "Em alta" e aprender com os posts.
+- [Posts: Over ajusta o texto (item 46)](posts-over-ajusta-46.md) · Em andamento (02/01): código e testes na branch `posts-over-ajusta-46`, sem commit; falta revisão e entrar em lote.
 - [Criador de posts](criador-de-posts-24-12.md) · Planejando (24/12; aguarda o ok). Quatro estilos, do tema ao carrossel, revisão antes de baixar e temas de hoje.
 - [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Entregue; faltam decisões. Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
 - [Cardio C2: evolução do cardio](cardio-evolucao.md) · Em execução (branch `cardio-evolucao`; C2-00 a C2-05 feitos, sem commit). Aluno e treinador veem a evolução do cardio, o pedido × feito, emblemas de cardio sem XP e o Over lê os registros.
@@ -547,6 +548,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 ## Pendências soltas
 
 - **App de computador, Tarefas (01/01/2027):** falta, se o Gustavo quiser, a rota de apagar tarefa (D14). Não conferido no programa real se o aviso sai com a janela escondida na bandeja. Origem: [desktop-painel-tarefas-e-foco.md](desktop-painel-tarefas-e-foco.md). Próximo: coordenador.
+- **App de computador, Foco e relógio (02/01/2027):** conferir no programa real o som e a notificação com a janela escondida na bandeja, a suspensão de verdade e o Mac; confirmar D18, D19, D21 e D26. Origem: [desktop-painel-tarefas-e-foco.md](desktop-painel-tarefas-e-foco.md). Próximo: Gustavo.
 - **Posts, item 45 (02/01/2027):** API, telas, Ajuda e novidade prontas na branch `posts-autorizacao-45`, com texto e decisões aprovados e menor de 18 tratado; faltam publicar e a revisão jurídica (o aviso de privacidade ainda não cita o uso do texto do aluno em posts). Origem: [criador-de-posts-24-12.md](criador-de-posts-24-12.md). Próximo: Gustavo.
 - **Mover plano: a pasta da época (31/12/2026):** revisão das atualizações e Números seguem a pasta em que o plano está hoje; guardar a pasta por versão pede migration (hoje só há o aviso na confirmação). Origem: [mover-plano-de-pasta.md](mover-plano-de-pasta.md). Próximo: Gustavo, se o aviso não bastar.
 - **Exportar e excluir consultoria (30/12/2026):** não há rota nem tela para exportar ou excluir uma consultoria inteira; é frente própria. Origem: decisão do Gustavo de 30/12/2026 no Financeiro, Contas. Próximo: Gustavo.

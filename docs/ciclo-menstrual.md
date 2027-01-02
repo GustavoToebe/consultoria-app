@@ -15,11 +15,14 @@ A API guarda o momento, as datas, fluxo, cólica, sintomas, energia, sono, humor
 | Momento atual, duração habitual, mostrar fases | não | sim | sim |
 | Início e fim da menstruação | não | só do período natural em curso | 24 meses |
 | Fluxo, cólica, sintomas, energia, sono, humor, observação | não | não | 24 meses |
+| Resumo dos ciclos | não | não | sim |
 | Histórico de momentos | não | não | sim |
+
+**A autorização é o nível, com data** (`aluno.ciclo_compartilhamento_em`, V640): grava quando ela escolhe um nível diferente do que valia; repetir o mesmo não muda; desligar, trocar o sexo, apagar tudo e anonimizar limpam. Só a aluna lê (tela e exportação dela); a equipe nunca recebe a data. **Sem a data, para a equipe vale Nada**, em toda leitura: quem ligou antes só aparece depois de escolher de novo, e `GET /aluno/ciclo` responde Nada com `revisaoPendente`. Reduzir vale na leitura seguinte.
 
 O treinador não sabe que ela escolheu Nada: a ficha diz "A aluna não compartilha o ciclo" para as duas. A exportação que a equipe baixa segue o mesmo corte; a aluna baixa tudo em "Baixar meus registros".
 
-**Consentimento, versão 2** (`TEXTO_DO_CONSENTIMENTO` no app, `CicloMenstrual.VERSAO_CONSENTIMENTO` na API): quem ligou com a versão 1 continua como estava, com o nível Tudo, e vê o aviso para revisar. Até revisar, só pode reduzir o nível, e não registra energia, sono nem humor. O aviso de revisão aparece uma vez no Início.
+**Consentimento, versão 2** (`TEXTO_DO_CONSENTIMENTO` no app, `CicloMenstrual.VERSAO_CONSENTIMENTO` na API): quem ligou com a versão 1 mantém os registros e a tela, vê o aviso para revisar, e o treinador não vê nada até ela escolher. Até revisar, não amplia o nível nem registra energia, sono ou humor. O aviso de revisão aparece uma vez no Início.
 
 ## Registro do dia (E3)
 
@@ -29,6 +32,15 @@ O treinador não sabe que ela escolheu Nada: a ficha diz "A aluna não compartil
 - **Calendário:** tocar num dia troca o dia do registro. "Marcar período" grava uma menstruação já terminada, por toque (primeiro e último dia) ou arrastando (mouse direto; dedo depois de segurar 300 ms).
 - **Início:** um cartão do ciclo por vez: convite ("Agora não" vale em todos os aparelhos), revisão do que o treinador vê (uma vez) ou o atalho com o dia, a fase e a previsão. Só com internet.
 - **Baixar e apagar com o acompanhamento desligado:** na seção Ciclo menstrual da Conta. Com outro sexo no cadastro, na linha "Registros de recursos desligados" da Privacidade, que só consulta depois do toque.
+
+## Resumo (E4)
+
+Regra pura em `app/src/dominio/resumoDoCiclo.ts`, desenho em `ui/ResumoDoCiclo.tsx`, o mesmo para a aluna e para o treinador com Tudo. Sem rota nova: sai dos registros e dos dias que a resposta já traz.
+
+- Só a partir de **três ciclos que contam** no período de Ciclo natural em curso; antes, "Registre mais ciclos para ver".
+- Duração média do ciclo (e do menor ao maior) e da menstruação, e uma barra por ciclo, os seis últimos.
+- Os cinco mais marcados em cada fase, só a contagem de dias: sintomas e cólica (as três intensidades numa linha). Fluxo, energia, sono e humor não entram. Conta só os ciclos fechados; fase sem registro não aparece.
+- Fora do Ciclo natural: só os sintomas desde o início do momento, sem fase e sem duração. Com "Mostrar fases" desligado, a contagem sai sem fase.
 
 ## Estimativa, só no app
 
@@ -55,7 +67,7 @@ Exemplo: inícios em 01/10, 29/10, 28/11 e 26/12 (ciclos de 28, 30 e 28 dias), m
 Textos e regras por nível em `app/src/dominio/cicloDoTreinador.ts`. Campo que não veio na resposta não vira texto, nem de vazio.
 
 - **Ficha, Dados do aluno:** dia, fase, momento e previsão; com Tudo, os sintomas dos últimos 7 dias. Falha do servidor diz isso, com "Tentar de novo".
-- **"Ver ciclo":** calendário e menstruações; com Tudo, também durações registradas (a que ela informou não entra), o dia tocado e os momentos.
+- **"Ver ciclo":** calendário e menstruações; com Tudo, também o resumo (a duração que ela informou não entra), o dia tocado e os momentos.
 - **Pasta e editores de treino e dieta, "Ciclo nas próximas semanas":** 42 dias a partir de hoje, qualquer que seja o período do plano. Tocar numa fase mostra
   as datas e o texto da consultoria; nada muda no plano. Em outro momento, só o momento informado.
 - **Peso:** o interruptor das fases só aparece com menstruação registrada na resposta.
@@ -63,4 +75,4 @@ Textos e regras por nível em `app/src/dominio/cicloDoTreinador.ts`. Campo que n
 
 ## O que fica de fora
 
-Não há lembrete nem notificação da menstruação prevista (existe só o lembrete diário genérico de registro, opt-in: `docs/planos/lembrete-diario-do-ciclo.md`). O treinador não registra data nem sintoma. Não há gráfico de sintomas nem relação automática entre sintoma e fase. Nada do ciclo fica no aparelho. O app não ajusta treino nem dieta por fase.
+Não há lembrete nem notificação da menstruação prevista (existe só o lembrete diário genérico de registro, opt-in: `docs/planos/lembrete-diario-do-ciclo.md`). O treinador não registra data nem sintoma. O resumo só conta dias por fase: não há gráfico que relacione sintoma com carga ou rendimento nem interpretação. Nada do ciclo fica no aparelho. O app não ajusta treino nem dieta por fase.
