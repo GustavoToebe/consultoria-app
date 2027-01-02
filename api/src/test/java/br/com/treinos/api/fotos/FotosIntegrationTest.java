@@ -157,7 +157,7 @@ class FotosIntegrationTest extends AbstractIntegrationTest {
         // O bucket é dividido com a mídia do treino concluído (treino/<id>.jpg ou .mp4) com o vídeo de campeonato e com o vídeo do exercício: toda chave só de UUIDs.
         String uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
         assertThat(MinioDeTeste.chaves()).contains(chave(foto)).allSatisfy(chave -> assertThat(chave).matches(
-                "consultorias/" + uuid + "/(fotos/" + uuid + "\\.jpg|treino/" + uuid + "\\.(jpg|mp4)|exames/" + uuid + "\\.(jpg|pdf)|campeonato/" + uuid + "\\.mp4|exercicios/" + uuid + "\\.mp4)"));
+                "consultorias/" + uuid + "/(fotos/" + uuid + "\\.jpg|treino/" + uuid + "\\.(jpg|mp4)|exames/" + uuid + "\\.(jpg|pdf)|campeonato/" + uuid + "\\.mp4|exercicios/" + uuid + "\\.mp4|mensagens/" + uuid + ")"));
         assertThat(linha(foto).get("atualizacao_id")).as("pendente até o envio").isNull();
 
         // O aluno vê a própria foto, sem cache.

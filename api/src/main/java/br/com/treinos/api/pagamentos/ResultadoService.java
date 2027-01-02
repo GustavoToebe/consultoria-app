@@ -75,7 +75,7 @@ public class ResultadoService {
                 semMes ? null : totais(noMes), semAnterior ? null : totais(noAnterior), categorias);
     }
 
-    private static YearMonth mes(String pedido, YearMonth atual) {
+    static YearMonth mes(String pedido, YearMonth atual) {
         if (pedido == null || pedido.isBlank()) {
             return atual;
         }
