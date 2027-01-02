@@ -56,6 +56,11 @@ public class AsaasCliente {
         private static final long serialVersionUID = 1L;
     }
 
+    /** 400: o Asaas recusou o pedido, então nada foi criado. */
+    public static final class PedidoRecusado extends ProvedorIndisponivelException {
+        private static final long serialVersionUID = 1L;
+    }
+
     /** 404: não existe nesta conta. */
     public static final class NaoExisteNoProvedor extends ProvedorIndisponivelException {
         private static final long serialVersionUID = 1L;
@@ -233,7 +238,7 @@ public class AsaasCliente {
     }
 
     public CobrancaPixCriada criarCobrancaPix(String apiKeySubconta, PedidoPixAsaas pedido) {
-        return criarCobranca(apiKeySubconta, pedido, "PIX");
+        return criarCobranca(apiKeySubconta, pedido, "PIX", null);
     }
 
     /**
@@ -241,10 +246,29 @@ public class AsaasCliente {
      * app nunca recebe dado de cartão; o QR Code Pix da mesma cobrança vem de {@link #consultarQrCodePix}.
      */
     public CobrancaPixCriada criarCobrancaDoAluno(String apiKeySubconta, PedidoPixAsaas pedido) {
-        return criarCobranca(apiKeySubconta, pedido, "UNDEFINED");
+        return criarCobranca(apiKeySubconta, pedido, "UNDEFINED", null);
     }
 
-    private CobrancaPixCriada criarCobranca(String apiKeySubconta, PedidoPixAsaas pedido, String billingType) {
+    /**
+     * Como {@link #criarCobrancaDoAluno(String, PedidoPixAsaas)}, com o endereço para onde a página da fatura volta depois de
+     * pagar (só https). O Asaas só aceita o domínio cadastrado na conta: recusado o pedido (400, nada foi criado), cria sem
+     * ele, porque a volta é conforto e o pagamento não pode depender dela. Falha de rede ou 5xx não repete.
+     */
+    public CobrancaPixCriada criarCobrancaDoAluno(String apiKeySubconta, PedidoPixAsaas pedido, String urlDeRetorno) {
+        String retorno = urlDeRetorno.startsWith("https://") ? urlDeRetorno : null;
+        try {
+            return criarCobranca(apiKeySubconta, pedido, "UNDEFINED", retorno);
+        } catch (PedidoRecusado e) {
+            if (retorno == null) {
+                throw e;
+            }
+            log.warn("Asaas: pedido com endereço de volta recusado (400); tentando sem ele.");
+            return criarCobranca(apiKeySubconta, pedido, "UNDEFINED", null);
+        }
+    }
+
+    private CobrancaPixCriada criarCobranca(String apiKeySubconta, PedidoPixAsaas pedido, String billingType,
+                                            String urlDeRetorno) {
         exigirForaDeTransacao();
         if (pedido.valorCentavos() < VALOR_MINIMO_CENTAVOS) {
             throw new IllegalArgumentException("Valor mínimo para cobrança no Asaas é R$ 5,00.");
@@ -261,6 +285,9 @@ public class AsaasCliente {
             corpo.put("externalReference", pedido.referenciaExterna());
         }
         adicionarSplits(corpo, pedido.walletIdSubconta(), pedido.splits());
+        if (urlDeRetorno != null) {
+            corpo.putObject("callback").put("successUrl", urlDeRetorno).put("autoRedirect", true);
+        }
 
         JsonNode pagamento = postar("/payments", apiKeySubconta, corpo, "criação de cobrança");
         String paymentId = texto(pagamento, "id");
@@ -437,6 +464,7 @@ public class AsaasCliente {
                 if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                     log.warn("Asaas: {} respondeu {}.", operacao, resp.statusCode());
                     throw switch (resp.statusCode()) {
+                        case 400 -> new PedidoRecusado();
                         case 401, 403 -> new CredencialRecusada();
                         case 404 -> new NaoExisteNoProvedor();
                         default -> new ProvedorIndisponivelException();

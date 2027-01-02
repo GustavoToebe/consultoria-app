@@ -62,7 +62,7 @@ public class CicloMenstrualService {
             return CicloDtos.CicloDaAluna.indisponivel();
         }
         LocalDate desde = hoje().minusMonths(24);
-        boolean revisaoPendente = aluno.getCicloAtivadoEm() != null && !aceitouOTextoAtual(aluno);
+        boolean revisaoPendente = aluno.getCicloAtivadoEm() != null && (!aceitouOTextoAtual(aluno) || aluno.getCicloCompartilhamentoEm() == null);
         return new CicloDtos.CicloDaAluna(true, aluno.getCicloAtivadoEm() != null, CicloMenstrual.VERSAO_CONSENTIMENTO,
                 aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
                 registros.findByAlunoIdAndInicioGreaterThanEqualOrderByInicioDesc(alunoId, desde).stream().map(this::registro).toList(),
@@ -72,7 +72,8 @@ public class CicloMenstrualService {
                 aluno.getCicloAtivadoEm() == null && aluno.getCicloConsentimentoVersao() == null
                         && aluno.getCicloConviteDispensadoEm() == null,
                 // Quem está ligada nunca viu o convite: a mesma dispensa serve para o aviso de revisão.
-                revisaoPendente && aluno.getCicloConviteDispensadoEm() == null);
+                revisaoPendente && aluno.getCicloConviteDispensadoEm() == null,
+                aluno.getCicloCompartilhamentoEm());
     }
 
     @Transactional(readOnly = true)
@@ -81,18 +82,11 @@ public class CicloMenstrualService {
         return paraAEquipe(aluno, hoje().minusMonths(24));
     }
 
-    /**
-     * O único lugar que decide o que vale: desligada ou outro sexo, nada; sem escolha gravada, tudo só para quem está ligada com o
-     * primeiro texto de consentimento (que dizia isso), senão nada.
-     */
+    /** O único lugar que decide o que vale: sem a data da escolha dela, desligada ou outro sexo, nada. */
     private static CompartilhamentoDoCiclo nivel(Aluno aluno) {
-        if (aluno.getSexo() != Sexo.FEMININO || aluno.getCicloAtivadoEm() == null) {
-            return CompartilhamentoDoCiclo.NADA;
-        }
-        if (aluno.getCicloCompartilhamento() != null) {
-            return aluno.getCicloCompartilhamento();
-        }
-        return Integer.valueOf(1).equals(aluno.getCicloConsentimentoVersao()) ? CompartilhamentoDoCiclo.TUDO : CompartilhamentoDoCiclo.NADA;
+        boolean escolheu = aluno.getSexo() == Sexo.FEMININO && aluno.getCicloAtivadoEm() != null && aluno.getCicloCompartilhamentoEm() != null
+                && aluno.getCicloCompartilhamento() != null;
+        return escolheu ? aluno.getCicloCompartilhamento() : CompartilhamentoDoCiclo.NADA;
     }
 
     /** O corte do que a equipe lê, na ficha e na exportação. "Nada" não consulta nada e sai igual a quem não usa. */
@@ -156,7 +150,7 @@ public class CicloMenstrualService {
             antesDeAmpliar.run();
             exigirTextoAtual(aluno);
         }
-        aluno.compartilharCiclo(novo);
+        aluno.compartilharCiclo(novo, Instant.now());
         return daAluna(alunoId);
     }
 
@@ -372,7 +366,8 @@ public class CicloMenstrualService {
     @Transactional(readOnly = true)
     public CicloDtos.CicloExportado exportar(UUID alunoId) {
         Aluno aluno = buscar(alunoId);
-        return new CicloDtos.CicloExportado(aluno.getCicloAtivadoEm() != null, nivel(aluno), aluno.getCicloConsentimentoVersao(),
+        return new CicloDtos.CicloExportado(aluno.getCicloAtivadoEm() != null, nivel(aluno), aluno.getCicloCompartilhamentoEm(),
+                aluno.getCicloConsentimentoVersao(),
                 aluno.getCicloConsentimentoEm(), aluno.getCicloAtivadoEm(), aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
                 momentosDe(alunoId),
                 registros.findByAlunoIdOrderByInicioAsc(alunoId).stream().map(this::registro).toList(),

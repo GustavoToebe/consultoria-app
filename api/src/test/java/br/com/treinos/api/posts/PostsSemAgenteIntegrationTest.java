@@ -47,5 +47,6 @@ class PostsSemAgenteIntegrationTest extends AbstractIntegrationTest {
                         "posicao", "MEIO")))), 200).get("id").asString();
         api.get("/posts/" + id, admin, 200);
         api.get("/posts/geracao/consumo", admin, 503);
+        api.post("/posts/ajuste", admin, Map.of("chave", java.util.UUID.randomUUID(), "texto", "Texto fictício", "paginas", List.of()), 503);
     }
 }

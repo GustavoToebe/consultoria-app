@@ -3,10 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ConteudoDieta } from '../../api/tipos';
+import { SUPLEMENTO_ESCRITO, suplementoNoPlano } from '../../dominio/alergenos';
 import type { AbaDosComplementos } from '../../dominio/complementosDaDieta';
 import { TITULO_DO_COMPLEMENTO } from '../../dominio/indiceDaDieta';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -60,28 +62,35 @@ export function ComplementosEmLeitura({ conteudo: c, outros, bloco }: {
       case 'suplementacao': return (
         <Cartao titulo={TITULO_DO_COMPLEMENTO.suplementacao} style={estilo}>
           {c.suplementacao.length === 0 ? <Texto variante="suave">Nenhum suplemento.</Texto> : (
+            <>
+            {c.suplementacao.some((s) => !s.alimentoId) ? <AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} /> : null}
             <Lista rotulo="Suplementos da dieta">
               {c.suplementacao.map((s, i) => {
                 const nome = s.nome.trim() || 'Suplemento sem nome';
                 return (
                   <Item key={s.uid} primeiro={i === 0} titulo={nome} linhas={[linha(s.dose, s.horario) ?? '—', s.observacao, s.cupom ? `Cupom: ${s.cupom.trim()}` : null]}>
+                    {s.alimentoId ? <AlertaDeAlergeno itens={[suplementoNoPlano(s)]} /> : null}
                     {s.link ? <View style={estilos.link}><Botao rotulo="Abrir link" rotuloAcessivel={`Abrir link de ${nome}`} tipo="fantasma" Icone={ExternalLink} aoTocar={() => abrir(s.link ?? '')} /></View> : null}
                   </Item>
                 );
               })}
             </Lista>
+            </>
           )}
         </Cartao>
       );
       case 'outros': return (
         <Cartao titulo={TITULO_DO_COMPLEMENTO.outros} descricao="Medicação e ergogênicos." style={estilo}>
           {!outros?.length ? <Texto variante="suave">Nenhum item.</Texto> : (
+            <>
+            <AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} />
             <Lista rotulo="Medicação e ergogênicos da dieta">
               {outros.map((e, i) => (
                 <Item key={e.uid} primeiro={i === 0} titulo={e.nome.trim() || 'Item sem nome'}
                   linhas={[linha(e.principioAtivo, e.concentracao), linha(e.dose, e.horario) ?? '—', e.prescricao, e.observacao]} />
               ))}
             </Lista>
+            </>
           )}
         </Cartao>
       );

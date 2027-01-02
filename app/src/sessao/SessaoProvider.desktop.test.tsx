@@ -217,7 +217,7 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
 
     // "Sair" apaga o banco da conta
     await Renderer.act(async () => sessao().sair());
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, false);
     expect(sessao().situacao).toBe('anonimo');
   });
 
@@ -240,7 +240,7 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
     });
 
     await Renderer.act(async () => sessao().sair());
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, false);
   });
 
   async function recusarNoMeioDoUso() {
@@ -265,7 +265,8 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
     mockFimDefinitivo = fim;
     await recusarNoMeioDoUso();
 
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    // Acesso retirado leva também o foco e os alarmes; o "Sair" (aqui ou em outra aba) só os cala.
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, fim === 'retirado');
     expect(apagarDados).toHaveBeenLastCalledWith(expect.objectContaining({ motivo: fim === 'retirado' ? 'excluida' : 'sair' }));
     expect(sessao().situacao).toBe('anonimo');
   });
@@ -305,7 +306,7 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
 
     await montar();
 
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, false);
     expect(mockApagarBanco.mock.invocationCallOrder[0]!).toBeLessThan(mockAbrirBanco.mock.invocationCallOrder[0]!);
     expect(await AsyncStorage.getItem(CHAVE_A_APAGAR)).toBeNull();
   });
@@ -321,6 +322,15 @@ describe('SessaoProvider — ciclo de vida do banco SQLite no desktop', () => {
     await montar();
     expect(mockApagarBanco).toHaveBeenCalledTimes(2);
     expect(await AsyncStorage.getItem(CHAVE_A_APAGAR)).toBeNull();
+  });
+
+  it('a marca que leva os alarmes não é rebaixada pelo "Sair" seguinte', async () => {
+    const sessao = await montar();
+    await AsyncStorage.setItem(CHAVE_A_APAGAR, 'relogio');
+
+    await Renderer.act(async () => sessao().sair());
+
+    expect(mockApagarBanco).toHaveBeenLastCalledWith(CONTA, true);
   });
 
   it('aluno recusado: a limpeza dos dados dele não roda, as outras sim', async () => {
@@ -577,7 +587,7 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
 
     await Renderer.act(async () => sessao().sair());
 
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, false);
     expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
   });
 
@@ -623,7 +633,7 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
 
     await Renderer.act(async () => sessao().sair({ apagar: true }));
 
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, true);
     expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
   });
 
@@ -634,7 +644,7 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
 
     await montar();
 
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, false);
     expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('treinador-1');
   });
 
@@ -675,7 +685,7 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
 
     await montar();
 
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, false);
   });
 
   it('a marca vazia do login não vira prazo vazio: "Sair" com envio pendente anota a data', async () => {
@@ -733,7 +743,7 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
     await Renderer.act(async () => sessao().sair());
 
     expect(mockAbrirBanco).toHaveBeenCalledWith(expect.objectContaining({ computadorCompartilhado: true }));
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, false);
     expect(apagarTodasAsMidiasLocais).toHaveBeenCalledWith('treinador-1');
     expect(await AsyncStorage.getItem(CHAVE_RETIDO)).toBeNull();
   });
@@ -755,7 +765,7 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
       await exclusao;
     });
 
-    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA);
+    expect(mockApagarBanco).toHaveBeenCalledWith(CONTA, true);
     expect(limparAluno).toHaveBeenCalledWith('treinador-1', 'excluida');
   });
 

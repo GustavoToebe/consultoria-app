@@ -88,7 +88,7 @@ export const NIVEIS_DO_CICLO: readonly { valor: CompartilhamentoDoCiclo; titulo:
     valor: 'MOMENTO_E_FASE', titulo: 'Só o momento e a fase',
     descricao: 'O momento, as datas da menstruação, o dia, a fase e a previsão. Sem fluxo, sintomas e observações.',
   },
-  { valor: 'TUDO', titulo: 'Tudo', descricao: 'Inclui fluxo, sintomas, como você se sentiu, observações e o histórico de momentos.' },
+  { valor: 'TUDO', titulo: 'Tudo', descricao: 'Inclui fluxo, sintomas, como você se sentiu, observações, o resumo dos ciclos e o histórico de momentos.' },
 ];
 
 export const AJUDA_MOSTRAR_FASES =
@@ -212,14 +212,17 @@ export interface IntervaloDoCiclo {
   origem: 'REGISTROS' | 'INFORMADA';
 }
 
-/** Em dias, os ciclos que contam: os seis últimos. */
-export function duracoesDosCiclos(registros: readonly RegistroDeCiclo[]): number[] {
+/** Os ciclos que contam (os seis últimos), do mais antigo ao mais novo: o registro que abriu cada um e os dias até o seguinte. */
+export function ciclosQueContam(registros: readonly RegistroDeCiclo[]): { registro: RegistroDeCiclo; dias: number }[] {
   const lista = ordenados(registros);
   return lista.slice(1)
-    .map((r, i) => diferencaEmDias(lista[i].inicio, r.inicio))
-    .filter((dias) => dias >= CICLO_QUE_CONTA.minimo && dias <= CICLO_QUE_CONTA.maximo)
+    .map((r, i) => ({ registro: lista[i], dias: diferencaEmDias(lista[i].inicio, r.inicio) }))
+    .filter(({ dias }) => dias >= CICLO_QUE_CONTA.minimo && dias <= CICLO_QUE_CONTA.maximo)
     .slice(-CICLOS_CONSIDERADOS);
 }
+
+/** Em dias, os ciclos que contam. */
+export const duracoesDosCiclos = (registros: readonly RegistroDeCiclo[]): number[] => ciclosQueContam(registros).map((c) => c.dias);
 
 /** O ciclo mais curto e o mais longo esperados. Nunca iguais: a previsão não sai em data única. */
 export function intervaloDoCiclo(registros: readonly RegistroDeCiclo[], habitual: number | null): IntervaloDoCiclo | null {

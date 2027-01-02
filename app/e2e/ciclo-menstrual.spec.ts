@@ -475,37 +475,35 @@ test('Meus dados: sem o sexo informado, diz que o ciclo depende do campo', async
   await expect(frase).toHaveCount(0);
 });
 
-/** Ligada com o texto antigo: a API responde o nível Tudo e pede a revisão. */
+/** Ligada com o texto antigo: sem a data da escolha, a API responde Nada e pede a revisão. */
 function cicloDoTextoAntigo(): { atual: CicloDaAluna } {
   return {
     atual: {
-      ...cicloInicial(), ativo: true, duracaoHabitual: 28, registros: CICLOS_28_30_28, compartilhamento: 'TUDO', consentimentoVersao: 1,
+      ...cicloInicial(), ativo: true, duracaoHabitual: 28, registros: CICLOS_28_30_28, compartilhamento: 'NADA', consentimentoVersao: 1,
       revisaoPendente: true, mostrarConvite: false,
     },
   };
 }
 
 for (const largura of [390, 1280]) {
-  test(`quem já usava vê o aviso, nada muda, e revisar guarda os registros (${largura})`, async ({ page }) => {
+  test(`quem já usava vê o aviso, o treinador nada vê até escolher, e revisar guarda os registros (${largura})`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const ciclo = cicloDoTextoAntigo();
     const { pedidos, errosDaPagina } = await simularApi(page, { ...(await rotasDaAluna(page, 'FEMININO')), ...rotasDoCiclo(ciclo) });
     await page.goto('/aluno/ciclo');
     await expect(page.getByText('Agora você escolhe o que o seu treinador vê.')).toBeVisible();
-    await expect(page.getByText('Hoje: Tudo', { exact: true })).toBeVisible();
+    await expect(page.getByText('Hoje: Nada', { exact: true })).toBeVisible();
     await expect(page.getByText('Dia 9', { exact: true })).toBeVisible();
     await expect(noAnel(page).getByText('Folicular', { exact: true })).toBeVisible();
     expect(pedidos.filter((p) => p.metodo !== 'GET' && p.caminho.includes('/ciclo'))).toEqual([]);
 
-    // Antes de revisar: o momento não aparece nas configurações, e reduzir o nível já vale.
+    // Antes de revisar: o momento não aparece nas configurações, e não há nível acima de Nada para escolher.
     await page.getByRole('button', { name: 'Configurações do ciclo' }).click();
     const configuracoes = page.getByRole('dialog', { name: 'Configurações do ciclo' });
     await expect(configuracoes.getByRole('button', { name: 'Baixar meus registros' })).toBeVisible();
     await expect(configuracoes.getByRole('button', { name: 'Mudar momento' })).toHaveCount(0);
-    await configuracoes.getByRole('radio', { name: 'Nada' }).click();
-    expect(pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
-    await configuracoes.getByRole('button', { name: 'Salvar o que ele vê' }).click();
-    await expect.poll(() => ciclo.atual.compartilhamento).toBe('NADA');
+    await expect(configuracoes.getByRole('radio')).toHaveCount(1);
+    await expect(configuracoes.getByRole('button', { name: 'Salvar o que ele vê' })).toBeDisabled();
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Revisar', exact: true }).click();

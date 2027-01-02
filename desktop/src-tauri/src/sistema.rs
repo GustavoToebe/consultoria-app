@@ -72,6 +72,8 @@ pub struct DiagnosticoDesktop {
 pub struct ResultadoNotificacao {
     pub enviada: bool,
     pub deduplicada: bool,
+    /// Há foco rodando: aparece junto dos outros quando ele terminar.
+    pub guardada: bool,
 }
 
 /// Estado do módulo de sistema (deduplicação de notificações e segundo plano na bandeja).
@@ -453,6 +455,7 @@ pub fn sistema_notificar(
         return Ok(ResultadoNotificacao {
             enviada: false,
             deduplicada: true,
+            guardada: false,
         });
     }
 
@@ -470,18 +473,37 @@ pub fn sistema_notificar(
         .map(sanitizar_mensagem)
         .unwrap_or_else(|| "Você tem uma nova atualização no Overtraining.".to_string());
 
-    app.notification()
-        .builder()
-        .title(&titulo_seguro)
-        .body(&corpo_seguro)
-        .show()
-        .map_err(|_| {
-            ErroDesktop::Interno("Não foi possível exibir a notificação do sistema.".to_string())
-        })?;
+    if crate::relogio::guardar_aviso(&app, &titulo_seguro, &corpo_seguro) {
+        return Ok(ResultadoNotificacao {
+            enviada: false,
+            deduplicada: false,
+            guardada: true,
+        });
+    }
+
+    mostrar_notificacao(&app, &titulo_seguro, &corpo_seguro, false)?;
 
     Ok(ResultadoNotificacao {
         enviada: true,
         deduplicada: false,
+        guardada: false,
+    })
+}
+
+/// A notificação do computador, sem deduplicar: quem chama já sabe que é uma vez só. No Windows ela é muda (o som do
+/// relógio é dele); no macOS leva o som do sistema quando `com_som`.
+pub(crate) fn mostrar_notificacao(
+    app: &AppHandle,
+    titulo: &str,
+    corpo: &str,
+    com_som: bool,
+) -> Result<(), ErroDesktop> {
+    let mut aviso = app.notification().builder().title(titulo).body(corpo);
+    if cfg!(target_os = "macos") && com_som {
+        aviso = aviso.sound("Glass");
+    }
+    aviso.show().map_err(|_| {
+        ErroDesktop::Interno("Não foi possível exibir a notificação do sistema.".to_string())
     })
 }
 

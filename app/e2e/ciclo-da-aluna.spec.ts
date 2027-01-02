@@ -32,6 +32,10 @@ async function abrir(page: Page, ciclo: { atual: CicloDaAluna }, { largura = 390
 }
 
 const opcao = (page: Page, grupo: string, nome: string) => page.getByRole('radiogroup', { name: grupo }).getByRole('radio', { name: nome, exact: true });
+/** `E2E_CAPTURAS=<pasta>` grava as telas para a crítica visual. */
+async function capturar(page: Page, nome: string) {
+  if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/${nome}.png`, animations: 'disabled' });
+}
 const dia = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome} de janeiro de 2027`) });
 const situacao = (page: Page, texto: string) => page.getByTestId('ciclo-registro').getByText(texto, { exact: true });
 
@@ -186,7 +190,7 @@ for (const [tipo, nome] of [
 
 test('sem revisar o consentimento: energia, sono e humor não aparecem nem vão no pedido', async ({ page }) => {
   const antigo: DiaDeCicloApi = { id: 'd1', data: '2027-01-02', fluxo: null, colica: null, sintomas: ['CANSACO'], observacao: null };
-  const ciclo = ligada({ revisaoPendente: true, avisoDeRevisaoNoInicio: true, consentimentoVersao: 1, compartilhamento: 'TUDO', momentos: [], dias: [antigo] });
+  const ciclo = ligada({ revisaoPendente: true, avisoDeRevisaoNoInicio: true, consentimentoVersao: 1, compartilhamento: 'NADA', momentos: [], dias: [antigo] });
   const { dias } = await abrir(page, ciclo);
   await expect(page.getByText('Agora você escolhe o que o seu treinador vê.')).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: /Energia|Sono|Humor/ })).toHaveCount(0);
@@ -257,9 +261,9 @@ for (const largura of [390, 1280]) {
 }
 
 test('Início: o aviso de revisão abre a revisão e não volta', async ({ page }) => {
-  const ciclo = ligada({ revisaoPendente: true, avisoDeRevisaoNoInicio: true, consentimentoVersao: 1, compartilhamento: 'TUDO', momentos: [] });
+  const ciclo = ligada({ revisaoPendente: true, avisoDeRevisaoNoInicio: true, consentimentoVersao: 1, compartilhamento: 'NADA', momentos: [] });
   await abrir(page, ciclo, { caminho: '/aluno' });
-  await expect(page.getByTestId('aviso-revisao-do-ciclo').getByText('Hoje: Tudo')).toBeVisible();
+  await expect(page.getByTestId('aviso-revisao-do-ciclo').getByText('Hoje: Nada')).toBeVisible();
   await page.getByRole('button', { name: 'Revisar o que o treinador vê do ciclo' }).click();
   await expect(page.getByRole('dialog', { name: 'Revisar o acompanhamento' })).toBeVisible();
   expect(ciclo.atual.avisoDeRevisaoNoInicio).toBe(false);
@@ -267,6 +271,48 @@ test('Início: o aviso de revisão abre a revisão e não volta', async ({ page 
   await expect(page.getByTestId('atalho-do-ciclo')).toBeVisible();
   await expect(page.getByTestId('aviso-revisao-do-ciclo')).toHaveCount(0);
 });
+
+// ---- Resumo (E4) ----
+
+for (const largura of [390, 1366]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`resumo: durações, os últimos ciclos e o que mais marcou por fase (${largura}, ${tema})`, async ({ page }) => {
+      const dias: DiaDeCicloApi[] = [
+        { id: 'd1', data: '2026-10-01', fluxo: 'MEDIO', colica: 'FORTE', sintomas: ['INCHACO'], observacao: null },
+        { id: 'd2', data: '2026-10-29', fluxo: null, colica: 'LEVE', sintomas: [], observacao: null },
+        { id: 'd3', data: '2026-11-25', fluxo: null, colica: null, sintomas: ['INCHACO', 'SENSIBILIDADE_NAS_MAMAS', 'DOR_DE_CABECA', 'MAIS_FOME', 'DOR_LOMBAR'], observacao: null },
+      ];
+      await page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, p), [ALUNO.id, JSON.stringify({ tema })]);
+      const ciclo = ligada({ compartilhamento: 'TUDO', compartilhamentoEm: '2027-01-02T15:00:00Z', dias });
+      const { errosDaPagina } = await abrir(page, ciclo, { largura, altura: largura < 800 ? 844 : 900 });
+      const cartao = page.getByTestId('ciclo-resumo');
+      await expect(cartao.getByText('Últimos 3 ciclos')).toBeVisible();
+      await expect(cartao.getByText('29 dias')).toBeVisible();
+      await expect(cartao.getByText('de 28 a 30')).toBeVisible();
+      await expect(cartao.getByRole('img', { name: 'Ciclo iniciado em 29/10: 30 dias, menstruação de 5 dias' })).toBeVisible();
+      await expect(cartao.getByText('Cólica: 2 dias · Inchaço: 1 dia')).toBeVisible();
+      await expect(cartao.getByText('Lútea', { exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await cartao.scrollIntoViewIfNeeded();
+      await capturar(page, `item25-aluna-resumo-${largura}-${tema}`);
+
+      await page.getByRole('button', { name: 'Configurações do ciclo' }).click();
+      const folha = page.getByRole('dialog', { name: 'Configurações do ciclo' });
+      await folha.getByText('Escolhido em 02/01/2027.').scrollIntoViewIfNeeded();
+      await capturar(page, `item25-aluna-autorizacao-${largura}-${tema}`);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+
+  test(`resumo com menos de três ciclos pede mais registros (${largura})`, async ({ page }) => {
+    await abrir(page, ligada({ registros: REGISTROS.slice(0, 2) }), { largura });
+    const cartao = page.getByTestId('ciclo-resumo');
+    await expect(cartao.getByText('Registre mais ciclos para ver.')).toBeVisible();
+    await expect(cartao.getByText(/Últimos|mais marcou/)).toHaveCount(0);
+    await cartao.scrollIntoViewIfNeeded();
+    await capturar(page, `item25-aluna-resumo-vazio-${largura}`);
+  });
+}
 
 // ---- Larguras e temas ----
 
@@ -278,7 +324,7 @@ const PASTA = process.env.CICLO_CAPTURAS;
 
 async function semSobreposicao(page: Page) {
   await expect(async () => {
-    const caixas = (await Promise.all(['anel', 'registro', 'aviso', 'calendario', 'historico'].map((c) => page.getByTestId(`ciclo-${c}`).boundingBox()))).filter((c) => c !== null);
+    const caixas = (await Promise.all(['anel', 'registro', 'aviso', 'calendario', 'resumo', 'historico'].map((c) => page.getByTestId(`ciclo-${c}`).boundingBox()))).filter((c) => c !== null);
     for (const a of caixas) for (const b of caixas) if (a !== b && Math.round(a.x) === Math.round(b.x) && a.y <= b.y) expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
   }).toPass({ timeout: 5000 });
 }
@@ -288,7 +334,7 @@ for (const [largura, colunas] of [[360, 1], [390, 1], [430, 1], [1280, 2], [1366
     await abrir(page, ligada({ dias: COM_REGISTRO }), { largura, altura: largura < 800 ? 844 : 900 });
     await expect(page.getByText('Dia 9', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    const caixas = async () => Promise.all(['anel', 'registro', 'aviso', 'calendario', 'historico'].map(async (c) => (await page.getByTestId(`ciclo-${c}`).boundingBox())!));
+    const caixas = async () => Promise.all(['anel', 'registro', 'aviso', 'calendario', 'resumo', 'historico'].map(async (c) => (await page.getByTestId(`ciclo-${c}`).boundingBox())!));
     await expect.poll(async () => new Set((await caixas()).map((c) => Math.round(c.x))).size).toBe(colunas);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     // Os cartões da mesma coluna não se sobrepõem, depois de a peça medir as alturas.

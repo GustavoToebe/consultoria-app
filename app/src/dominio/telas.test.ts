@@ -237,7 +237,7 @@ describe('favoritos e legenda da busca', () => {
   it('todo item do menu lateral tem a tela no catálogo, no mesmo grupo, e toda tela do catálogo cai num lugar do menu', () => {
     for (const lugar of MENU_DO_TREINADOR) {
       if (lugar.caminho === '/treinador/perfil') continue; // só no celular e no tablet nativo; as telas dele estão no catálogo
-      if (lugar.caminho === '/treinador/tarefas') continue; // só no app de computador: o catálogo também é o da web
+      if (['/treinador/tarefas', '/treinador/foco'].includes(lugar.caminho)) continue; // só no app de computador: o catálogo também é o da web
       const tela = TELAS.find((t) => !t.acao && t.href === lugar.caminho);
       expect(tela).toBeDefined();
       expect(tela?.secao).toBe(lugar.grupo ?? lugar.rodape ?? null);
@@ -344,7 +344,7 @@ describe('voltar e item aceso fora da barra inferior', () => {
   });
   it('lista as telas que acendem cada origem', () => {
     expect(telasDaOrigem('/aluno/conta')).toEqual(['/aluno/ciclo', '/aluno/exames', '/aluno/mensagens', '/aluno/ajuda', '/aluno/avaliacao', '/aluno/termos']);
-    expect(telasDaOrigem('/treinador')).toEqual(['/treinador/atualizacoes', '/treinador/mensagens', '/treinador/sem-registro', '/treinador/agenda', '/treinador/tarefas', '/treinador/numeros']);
+    expect(telasDaOrigem('/treinador')).toEqual(['/treinador/atualizacoes', '/treinador/mensagens', '/treinador/sem-registro', '/treinador/agenda', '/treinador/tarefas', '/treinador/foco', '/treinador/numeros']);
     expect(voltarAutomatico('/treinador/numeros', true)).toBe('/treinador');
     expect(voltarAutomatico('/treinador/agenda', true)).toBe('/treinador');
     expect(voltarAutomatico('/treinador/agenda', false)).toBeUndefined();
@@ -376,7 +376,7 @@ describe('título da aba do navegador', () => {
     expect(tituloDaPagina('/cadastro-confirmar', null)).toBe('Confirmar cadastro · Overtraining');
     expect(tituloDaPagina('/retirar-avaliacao', null)).toBe('Retirar avaliação ou fotos · Overtraining');
     expect(tituloDaPagina('/inscricao/abc', 'Saraiva Team')).toBe('Inscrição · Saraiva Team');
-    expect(tituloDaPagina('/consultorias', null)).toBe('Vitrine de consultorias · Overtraining');
+    expect(tituloDaPagina('/consultorias', null)).toBe('Consultorias · Overtraining');
     expect(tituloDaPagina('/loja/abc', null)).toBe('Loja · Overtraining');
   });
   it('páginas públicas de privacidade, termos e exclusão da conta têm título, mas não entram na busca de telas', () => {

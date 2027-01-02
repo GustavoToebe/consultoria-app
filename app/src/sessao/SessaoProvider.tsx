@@ -246,7 +246,7 @@ interface ValorSessao {
 /** Mesma chave persistida por `TelaSobreEDiagnostico` para o modo computador compartilhado no desktop. */
 const CHAVE_COMPUTADOR_COMPARTILHADO = 'overtraining:desktop:computador_compartilhado';
 
-async function lerComputadorCompartilhadoDesktop(): Promise<boolean> {
+export async function lerComputadorCompartilhadoDesktop(): Promise<boolean> {
   try {
     return (await AsyncStorage.getItem(CHAVE_COMPUTADOR_COMPARTILHADO)) === 'true';
   } catch {
@@ -340,14 +340,20 @@ async function filaNoBanco(usuarioId: string): Promise<{ desde?: string } | null
   }
 }
 
-async function marcarBancoAApagar(conta: ContaDoBancoDesktop): Promise<void> {
-  await AsyncStorage.setItem(chaveDoBancoAApagar(conta), '1').catch(() => undefined);
+/** A marca que leva também o foco e os alarmes (conta excluída, acesso retirado). No "Sair" eles ficam guardados. */
+const COM_RELOGIO = 'relogio';
+
+async function marcarBancoAApagar(conta: ContaDoBancoDesktop, comRelogio = false): Promise<void> {
+  const chave = chaveDoBancoAApagar(conta);
+  // A marca que leva tudo não vira a menor: o "Sair" pode vir depois dela.
+  if (!comRelogio && (await AsyncStorage.getItem(chave).catch(() => null)) === COM_RELOGIO) return;
+  await AsyncStorage.setItem(chave, comRelogio ? COM_RELOGIO : '1').catch(() => undefined);
 }
 
 /** As marcas só saem com o banco apagado; falhando, a próxima abertura tenta de novo. */
 async function apagarBancoMarcado(conta: ContaDoBancoDesktop): Promise<void> {
   try {
-    await apagarBancoContaDesktop(conta);
+    await apagarBancoContaDesktop(conta, (await AsyncStorage.getItem(chaveDoBancoAApagar(conta))) === COM_RELOGIO);
     await AsyncStorage.removeItem(chaveDoBancoAApagar(conta));
     await AsyncStorage.removeItem(chaveDoBancoRetido(conta));
     await esquecerFilaRetida(conta.usuarioId);
@@ -414,10 +420,10 @@ async function apagarCopiasSemUso(): Promise<void> {
  * Fecha o banco SQLite da conta no desktop; com `apagar`, remove arquivos e chave do cofre pelo id da conta (o banco pode
  * não estar aberto: abertura do app, ou outra janela já o fechou). Fora do desktop (`!ehDesktop()`), é no-op completo.
  */
-async function encerrarBancoDesktop(conta: ContaDoBancoDesktop | null, apagar: boolean): Promise<void> {
+async function encerrarBancoDesktop(conta: ContaDoBancoDesktop | null, apagar: boolean, comRelogio = false): Promise<void> {
   if (!ehDesktop()) return;
   if (apagar && conta) {
-    await marcarBancoAApagar(conta);
+    await marcarBancoAApagar(conta, comRelogio);
     await apagarBancoMarcado(conta);
     return;
   }
@@ -606,7 +612,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       let apagar = apagarBanco || retirado || (efetivo === 'sair' && (papel !== 'ALUNO' || (compartilhado && !alunoSemProvedor)));
       const retem = ehDesktop() && !apagar && !compartilhado && efetivo === 'sair';
       // Marcado antes de a credencial sair: se o app fechar no meio, a próxima abertura termina.
-      if (ehDesktop() && apagar && conta) await marcarBancoAApagar(conta);
+      if (ehDesktop() && apagar && conta) await marcarBancoAApagar(conta, apagarBanco || retirado);
       if (retem && conta) await marcarBancoRetido(conta);
       try {
         await apagarDadosDaSessaoLocal({
@@ -639,7 +645,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         }
         // Banco que fica (sessão recusada, "Sair" com fila): a cópia do Início não fica com ele.
         if (!apagar) await apagarCopiaDoInicio().catch(() => undefined);
-        await encerrarBancoDesktop(conta, apagar);
+        await encerrarBancoDesktop(conta, apagar, apagarBanco || retirado);
         // Mesmo se apagar falhar, a pessoa sai: manter a tela aberta com a sessão morta é pior.
         limparLogosEmMemoria();
         esquecerFeedbacks();
@@ -701,7 +707,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           const dono = anterior?.usuario;
           const retirado = fimDefinitivoDaSessao() === 'retirado';
           // Antes de o perfil salvo sair: é dele que vem a conta.
-          if (retirado) await encerrarBancoDesktop(contaDoBanco(anterior), true);
+          if (retirado) await encerrarBancoDesktop(contaDoBanco(anterior), true, true);
           const compartilhado = ehDesktop() && (await lerComputadorCompartilhadoDesktop());
           const guardar = ehDesktop() && !retirado && !compartilhado;
           const contaAnterior = contaDoBanco(anterior);
@@ -1081,7 +1087,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (!encerrando.current && perfilAtual.current?.usuario.id !== alvo.usuarioId) {
           if (alvo.usuarioId) await limparDadosDoAluno(alvo.usuarioId, 'excluida').catch(() => undefined);
           if (ehDesktop() && alvo.conta) {
-            await marcarBancoAApagar(alvo.conta);
+            await marcarBancoAApagar(alvo.conta, true);
             await apagarBancosPendentes();
           }
           return;

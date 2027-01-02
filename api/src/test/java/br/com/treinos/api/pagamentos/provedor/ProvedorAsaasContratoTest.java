@@ -2,24 +2,29 @@ package br.com.treinos.api.pagamentos.provedor;
 
 import br.com.treinos.api.pagamentos.AsaasFalsa;
 import br.com.treinos.api.pagamentos.AsaasProperties;
+import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** O adaptador do Asaas cumpre integralmente {@link ProvedorContratoTest}. */
 class ProvedorAsaasContratoTest extends ProvedorContratoTest {
 
     private static AsaasFalsa falsa;
     private static ProvedorAsaas provedor;
+    private static AsaasCliente cliente;
     private static final UUID REFERENCIA_FIXA = UUID.randomUUID();
     private String paymentIdExistente;
 
@@ -28,7 +33,8 @@ class ProvedorAsaasContratoTest extends ProvedorContratoTest {
         falsa = new AsaasFalsa();
         AsaasProperties props = new AsaasProperties(true, falsa.url(), "chave-matriz-teste",
                 "https://api.teste.local", "wal_matriz", "wal_socio", 3500, false);
-        provedor = new ProvedorAsaas(new AsaasCliente(props));
+        cliente = new AsaasCliente(props);
+        provedor = new ProvedorAsaas(cliente);
     }
 
     @AfterAll
@@ -70,6 +76,47 @@ class ProvedorAsaasContratoTest extends ProvedorContratoTest {
     @Override
     protected RequisicaoDeWebhook webhookAdulterado() {
         return new RequisicaoDeWebhook(Map.of(), "{\"event\":\"DESCONHECIDO\"}".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void cobrancaDoAlunoLevaOEnderecoDeVoltaSoEmHttps() {
+        criar("https://app.teste.local/pagamento-conferindo");
+        assertThat(ultimoCorpo().path("callback").path("successUrl").asString())
+                .isEqualTo("https://app.teste.local/pagamento-conferindo");
+        assertThat(ultimoCorpo().path("callback").path("autoRedirect").asBoolean(false)).isTrue();
+
+        criar("http://localhost:8088/pagamento-conferindo");
+        assertThat(ultimoCorpo().has("callback")).isFalse();
+    }
+
+    @Test
+    void enderecoDeVoltaRecusadoCriaACobrancaSemEle() {
+        falsa.recusarCallback(true);
+
+        assertThat(criar("https://app.teste.local/pagamento-conferindo").paymentId()).isNotBlank();
+
+        assertThat(falsa.requisicoes("/payments")).hasSize(2);
+        assertThat(ultimoCorpo().has("callback")).isFalse();
+    }
+
+    @Test
+    void asaasForaDoArNaoRepeteACriacao() {
+        falsa.falharProximasCriacoes(1);
+
+        assertThatThrownBy(() -> criar("https://app.teste.local/pagamento-conferindo"))
+                .isInstanceOf(ProvedorIndisponivelException.class);
+
+        assertThat(falsa.requisicoes("/payments")).hasSize(1);
+    }
+
+    private AsaasCliente.CobrancaPixCriada criar(String urlDeRetorno) {
+        return cliente.criarCobrancaDoAluno("chave-subconta-teste", new AsaasCliente.PedidoPixAsaas("cus_fake_1", 20000L,
+                LocalDate.now(Fuso.BRASILIA).plusDays(5), "Mensalidade", REFERENCIA_FIXA.toString(), "wal_sub_1", List.of()),
+                urlDeRetorno);
+    }
+
+    private JsonNode ultimoCorpo() {
+        return falsa.requisicoes("/payments").getLast().corpo();
     }
 
     @Test

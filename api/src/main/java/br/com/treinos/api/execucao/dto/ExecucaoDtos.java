@@ -1,6 +1,7 @@
 package br.com.treinos.api.execucao.dto;
 
 import br.com.treinos.api.consultoria.MarcaPublica;
+import br.com.treinos.api.cuidados.CuidadoDtos.AlergenosDaDieta;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.receitas.ConteudoMobilidade;
 import br.com.treinos.api.planos.dto.PlanoDtos.VersaoDetalhe;
@@ -309,7 +310,7 @@ public final class ExecucaoDtos {
 
     /** Planos publicados de uma pasta; cada um é nulo quando a pasta não tem aquele tipo publicado. */
     public record PlanosDaPasta(UUID pastaId, TreinoAtual treino, VersaoDetalhe<ConteudoDieta> dieta,
-                                VersaoDetalhe<ConteudoMobilidade> mobilidade) {
+                                VersaoDetalhe<ConteudoMobilidade> mobilidade, AlergenosDaDieta alergenos) {
     }
 
     /**
@@ -325,6 +326,7 @@ public final class ExecucaoDtos {
      * {@code dieta} nula = sem plano de dieta publicado (aí {@code pastaAtual} é verdadeiro). Pasta como na mobilidade:
      * {@code pastaAtual} falso = a dieta é de outra pasta que não a atual do aluno (plano anterior, nova ainda não publicada).
      */
-    public record DietaAtual(VersaoDetalhe<ConteudoDieta> dieta, Instant pastaConcluidaEm, boolean pastaAtual) {
+    public record DietaAtual(VersaoDetalhe<ConteudoDieta> dieta, Instant pastaConcluidaEm, boolean pastaAtual,
+                             AlergenosDaDieta alergenos) {
     }
 }

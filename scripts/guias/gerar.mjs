@@ -63,7 +63,8 @@ const blocos = (texto) => blocosDoTexto(semCiclo(texto)).map((b) => {
 function html(guia) {
   const passos = (lista) => lista.map((p, i) => `<li><b>${esc(p.titulo)}</b><br>${esc(semCiclo(p.texto))}</li>`).join('');
   // Regra de 28/11 (tudo liberado): ciclo, retorno, vitrine, loja e contratos nascem ligados, então o guia traz as seções deles.
-  const secoes = secoesDoGuia(guia, true, true, true, true)
+  // O item do ciclo só no guia do treinador: o do aluno é um arquivo para todos, e a aluna é a única que pode ver o assunto (B5).
+  const secoes = secoesDoGuia(guia, true, true, true, true, false, false, { ciclo: guia === GUIAS.treinador })
     .map((s) => `<h2>${esc(s.titulo)}</h2>${s.itens.map((i) => `<h3>${esc(i.titulo)}</h3>${blocos(i.texto)}`).join('')}`)
     .join('');
   const perguntas = guia.perguntas.map((p) => `<h3>${esc(p.pergunta)}</h3>${blocos(p.resposta)}`).join('');

@@ -3,7 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
-- [App de computador: tarefas, foco, painel e música](desktop-painel-tarefas-e-foco.md) · Em andamento (branch `desktop-tarefas`: Tarefas com banco, API, regras, aviso e telas; faltam Foco, Painel e Música).
+- [App de computador: tarefas, foco, painel e música](desktop-painel-tarefas-e-foco.md) · Em andamento (Tarefas na `main`; Foco e relógio escrito na branch `desktop-foco-32`, faltando testar; faltam Painel e Música).
 - [Ramos e planos com situação vencida](ramos.md) · Foto de 31/12: o que ainda está fora da main e o que já pode sair.
 - [Letra legível no app do aluno](letra-legivel-no-app-do-aluno-30-12.md) · Em andamento (branch `aluno-letra-legivel`; falta a CI). Recado do treinador numa peça só, trocas da dieta em botão e lista, e nada que o aluno precise ler em cinza ou menor que 15 px.
 - [Menos cliques no dia a dia](menos-cliques.md) · Em andamento (branch `menos-cliques-5-10`): o resto já na `main`; faltam subir "Nova cobrança" na ficha, "Gerar contrato" em Contratos, pendência de pagamento direto no Meu plano, folha "Aluno cadastrado" e "Enviar todos no app" nas Automações.
@@ -26,6 +26,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Antes e depois: alinhar os corpos](antes-e-depois-alinhar.md) · Em andamento (na `main` até o AD-4; AD-5 na branch `comparacao-de-fotos`, falta o PR e a CI). Toque no pescoço e no umbigo alinha os corpos, ajuste na própria foto, "Ver a foto inteira" e zoom sem faixa vazia no quadro.
 - [Over do treinador: fontes, método e montagem de plano](over-do-treinador-24-12.md) · Planejando (24/12; aguarda o ok). Arquivos do treinador com citação, "Como eu trabalho", sugestões e treino e dieta em rascunho.
 - [Posts: materiais e estilos](posts-materiais-e-estilos.md) · Em andamento (partes 1 a 3 feitas, 2 e 3 fora da main; partes 4, 5 e 7 feitas, fora da main; a 7 espera a chave do YouTube; parte 8 feita, fora da main; 6c com o servidor, o contêiner de vídeo e a tela prontos, desligada: faltam a Central, as bases e a VPS). Temas de hoje que não somem, força do Over, Neon, Materiais, logo, vídeo, "Em alta" e aprender com os posts.
+- [Posts: Over ajusta o texto (item 46)](posts-over-ajusta-46.md) · Em andamento (02/01): código e testes na branch `posts-over-ajusta-46`, sem commit; falta revisão e entrar em lote.
 - [Criador de posts](criador-de-posts-24-12.md) · Planejando (24/12; aguarda o ok). Quatro estilos, do tema ao carrossel, revisão antes de baixar e temas de hoje.
 - [Plano único dos 18 vídeos (E1 a E7)](videos-plano-unico-23-12.md) · Entregue; faltam decisões. Contagem de sessões, montagem sincronizada, acompanhamento ao vivo, relatório, importação, avaliações, inscrição, captação, agenda e editor de posts.
 - [Cardio C2: evolução do cardio](cardio-evolucao.md) · Em execução (branch `cardio-evolucao`; C2-00 a C2-05 feitos, sem commit). Aluno e treinador veem a evolução do cardio, o pedido × feito, emblemas de cardio sem XP e o Over lê os registros.
@@ -184,6 +185,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Cartão sem sair do app (item 29): página do Asaas por cima do app e volta em "Conferindo o pagamento" | [cartao-sem-sair-do-app.md](cartao-sem-sair-do-app.md) | branch `cartao-sem-sair-29` | Em andamento: código pronto; e2e e integração Java não rodaram no PC (memória), ficam para a CI; falta revisão independente | 02/01 |
 | Mudar o repositório para a organização (mais suítes ao mesmo tempo) | [mudanca-para-organizacao.md](mudanca-para-organizacao.md) | `plano-mudanca-organizacao` | Aprovado; teste na organização feito; nada transferido | 31/12 |
 | CI e publicação mais rápidas, sem custo | [ci-mais-rapida-31-12.md](ci-mais-rapida-31-12.md) | branch `ci-rodada-4` | Itens 1 a 4 prontos; item 5 espera plano e ok | 31/12/2026 |
 | Mover treino, dieta e mobilidade para outra pasta do mesmo aluno | [mover-plano-de-pasta.md](mover-plano-de-pasta.md) | branch `mover-para-outra-pasta` | Em andamento: feito, falta revisão e lote | 30/12 |
@@ -195,6 +197,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Vitrines: página da consultoria, lista de consultorias, avaliação do aluno e antes e depois (V617 a V623) | [pagina-da-consultoria.md](pagina-da-consultoria.md) | branch `publicar-textos-7-8` (PR #617) | Em andamento: servidor, telas e textos aprovados (30/12) prontos; textos das partes 7 e 8 dos Posts aprovados (30/12); publicação junto dos [posts](posts-materiais-e-estilos.md) | 01/01 |
 | WhatsApp: histórico dos avisos | [whatsapp-historico-dos-avisos.md](whatsapp-historico-dos-avisos.md) | api e app | Em andamento: servidor e telas prontos, falta integrar | 29/12 |
 | Cuidados de saúde, com alerta explicado ao montar treino, dieta e mobilidade (pedido do Gustavo, 24/12) | [cuidados-de-saude.md](cuidados-de-saude.md) | branch `planos-saude-e-ciclo` | Plano aprovado (pacote de 29/12); em andamento | 25/12 |
+| Alérgenos na dieta: "Contém" e "Não conferido" no alimento (item 26, pedido de 02/01) | [alergenos-na-dieta.md](alergenos-na-dieta.md) | branch `cuidados-alergenos-26` | Em andamento: código pronto, falta revisão, números de impacto e decisão sobre o Batel |
 | Ciclo menstrual refeito (pedido do Gustavo, 24/12) | [ciclo-refeito.md](ciclo-refeito.md) | branch `planos-saude-e-ciclo` | Plano aprovado (pacote de 29/12); em andamento | 25/12 |
 | Página pública do treinador: busca e perfil refeitos e, depois, link com nome (pedido do Gustavo, 28/12) | [pagina-do-treinador.md](pagina-do-treinador.md) | branch `pagina-do-treinador-pr2` | Em andamento: link com nome pronto, falta a regra da prévia no proxy de produção | 01/01/2027 |
 | Mensagens: o WhatsApp do treinador dentro do app (conversas, conexão própria, conversas antigas), em 7 PRs, com a chave desligada | [whatsapp-conversas.md](whatsapp-conversas.md) | branch `mensagens-t002` (junta `mensagens-conversas` e `mensagens-telas`) | T-002, telas de texto e mídia (T-003) na `main` (V632 a V634); T-005 ("Sobre o aluno", V670) na branch `mensagens-t005`; chave desligada; faltam revisão separada (migration, tenant, permissão, webhook, LGPD) e a fila de lotes | 02/01/2027 |
@@ -546,7 +549,9 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Cartão sem sair do app, domínio no Asaas (02/01/2027):** a volta automática depende de o endereço do app estar cadastrado na subconta do treinador (`site`), que a API não informa; sem isso o pagamento funciona e a fatura não volta sozinha. Origem: [cartao-sem-sair-do-app.md](cartao-sem-sair-do-app.md). Próximo: Gustavo.
 - **App de computador, Tarefas (01/01/2027):** falta, se o Gustavo quiser, a rota de apagar tarefa (D14). Não conferido no programa real se o aviso sai com a janela escondida na bandeja. Origem: [desktop-painel-tarefas-e-foco.md](desktop-painel-tarefas-e-foco.md). Próximo: coordenador.
+- **App de computador, Foco e relógio (02/01/2027):** conferir no programa real o som e a notificação com a janela escondida na bandeja, a suspensão de verdade e o Mac; confirmar D18, D19, D21 e D26. Origem: [desktop-painel-tarefas-e-foco.md](desktop-painel-tarefas-e-foco.md). Próximo: Gustavo.
 - **Posts, item 45 (02/01/2027):** API, telas, Ajuda e novidade prontas na branch `posts-autorizacao-45`, com texto e decisões aprovados e menor de 18 tratado; faltam publicar e a revisão jurídica (o aviso de privacidade ainda não cita o uso do texto do aluno em posts). Origem: [criador-de-posts-24-12.md](criador-de-posts-24-12.md). Próximo: Gustavo.
 - **Mover plano: a pasta da época (31/12/2026):** revisão das atualizações e Números seguem a pasta em que o plano está hoje; guardar a pasta por versão pede migration (hoje só há o aviso na confirmação). Origem: [mover-plano-de-pasta.md](mover-plano-de-pasta.md). Próximo: Gustavo, se o aviso não bastar.
 - **Exportar e excluir consultoria (30/12/2026):** não há rota nem tela para exportar ou excluir uma consultoria inteira; é frente própria. Origem: decisão do Gustavo de 30/12/2026 no Financeiro, Contas. Próximo: Gustavo.

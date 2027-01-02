@@ -7,6 +7,7 @@ import { ErroApi } from '../api/cliente';
 import type { CorpoDaLiberacao } from '../api/liberacaoDePlano';
 import { publicarPasta } from '../api/rotas';
 import type { PastaResumo, TipoPlano } from '../api/tipos';
+import { separarAssinatura } from '../dominio/alergenos';
 import { AJUDA_DA_PUBLICACAO, avisoDosTiposSemAcesso, contagemDasAlteracoes, dicaDoAvisoDaPasta, motivoDosProblemas, pendentesDaPasta, seloDaDataEscolhida, textoDasAlteracoes } from '../dominio/folhaDaPasta';
 import { corpoDaLiberacao, destinoDoErro, erroDoCampo, type EscolhaDaLiberacao } from '../dominio/liberacaoDePlano';
 import { linhaDoPlano } from '../dominio/linhaDoPlano';
@@ -57,7 +58,7 @@ type Resultado =
    * nunca as de uma recarga posterior. Mexer na liberação (data, Agora/Agendar, Avisar) tira os avisos: a pessoa publica
    * de novo com a liberação que a tela mostra.
    */
-  | { tipo: 'avisos'; grupos: ProblemasPorPlano[]; versoes: Versoes; liberacao: CorpoDaLiberacao }
+  | { tipo: 'avisos'; grupos: ProblemasPorPlano[]; versoes: Versoes; liberacao: CorpoDaLiberacao; assinatura?: string }
   | { tipo: 'conflito' }
   | { tipo: 'duplicados'; texto: string }
   | { tipo: 'falha'; texto: string };
@@ -166,7 +167,7 @@ export function usePublicarDaPasta({
   // Antes da primeira medida, a largura da folha menos o respiro: o rodapé não nasce em duas linhas para virar uma depois.
   const estreito = (larguraMedida || Math.min(LARGURA_EDITOR, janela) - espaco(4)) < LARGURA_DA_LINHA_UNICA;
 
-  const publicar = async (confirmarAvisos: boolean, dosAvisos?: { versoes: Versoes; liberacao: CorpoDaLiberacao }, daVez: EscolhaDaLiberacao = escolha) => {
+  const publicar = async (confirmarAvisos: boolean, dosAvisos?: { versoes: Versoes; liberacao: CorpoDaLiberacao; assinatura?: string }, daVez: EscolhaDaLiberacao = escolha) => {
     if (!pasta || !situacao.podePublicar || motivoDoErro) return;
     let liberacao = dosAvisos?.liberacao;
     if (!liberacao) {
@@ -184,7 +185,8 @@ export function usePublicarDaPasta({
     // A lista do clique: a recarga depois de publicar já traz o plano novo e perderia quem foi pulado.
     const planosDoClique = planos;
     try {
-      const r = await publicarPasta(pasta.id, { confirmarAvisos, versoes, ...liberacao });
+      const r = await publicarPasta(pasta.id, { confirmarAvisos, versoes, ...liberacao,
+        ...(dosAvisos?.assinatura ? { assinaturaDosAlertas: dosAvisos.assinatura } : {}) });
       setResultado(null);
       const pulados = textoDosPuladosAgendados(r.pulados, planosDoClique);
       avisar(pulados ? `${resumoDaPublicacao(r)} ${pulados}` : resumoDaPublicacao(r), 'sucesso');
@@ -208,8 +210,9 @@ export function usePublicarDaPasta({
       } else if (e instanceof ErroApi && e.codigo === 'PLANOS_PENDENTES_DUPLICADOS') {
         setResultado({ tipo: 'duplicados', texto: textoDosPendentesDuplicados(e.campos, planos) ?? textoDoErro(e) });
       } else if (e instanceof ErroApi && (e.codigo === 'PLANO_INVALIDO' || e.codigo === 'CONFIRMAR_AVISOS')) {
-        const grupos = agruparProblemasPorPlano(e.campos, planos ?? { treino: null, dieta: null, mobilidade: null });
-        setResultado(e.codigo === 'PLANO_INVALIDO' ? { tipo: 'erros', grupos, chave: JSON.stringify(versoes) } : { tipo: 'avisos', grupos, versoes, liberacao });
+        const { assinatura, campos } = separarAssinatura(e.campos);
+        const grupos = agruparProblemasPorPlano(campos, planos ?? { treino: null, dieta: null, mobilidade: null });
+        setResultado(e.codigo === 'PLANO_INVALIDO' ? { tipo: 'erros', grupos, chave: JSON.stringify(versoes) } : { tipo: 'avisos', grupos, versoes, liberacao, assinatura });
       } else {
         setResultado({ tipo: 'falha', texto: e instanceof ErroApi ? textoDoErroDaPublicacao({ status: e.status, codigo: e.codigo, mensagem: textoDoErro(e) }) : textoDoErro(e) });
       }
@@ -341,7 +344,7 @@ export function usePublicarDaPasta({
           <ListaPorPlano grupos={resultado.grupos} tom="atencao" aoAbrir={abrir} />
           <LinhaDeAcoes>
             <Botao rotulo="Publicar mesmo assim" tipo="secundario" Icone={Send} carregando={publicando}
-              desabilitado={!!motivo} motivo={motivo ?? undefined} aoTocar={() => void publicar(true, { versoes: resultado.versoes, liberacao: resultado.liberacao })} />
+              desabilitado={!!motivo} motivo={motivo ?? undefined} aoTocar={() => void publicar(true, { versoes: resultado.versoes, liberacao: resultado.liberacao, assinatura: resultado.assinatura })} />
             <Botao rotulo="Cancelar" tipo="fantasma" desabilitado={publicando} aoTocar={() => setResultado(null)} />
           </LinhaDeAcoes>
         </Alerta>

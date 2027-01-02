@@ -6,6 +6,8 @@ pub mod config;
 pub mod erro;
 pub mod inicio;
 pub mod janelas;
+pub mod relogio;
+pub mod relogio_motor;
 pub mod sessao;
 pub mod sistema;
 pub mod verificacao;
@@ -39,6 +41,7 @@ use crate::janelas::{
     janela_estado_chrome, janela_fechar, janela_iniciar_arraste, janela_minimizar,
     janelas_listar_alvos_encaixe, liberar_lock_edicao, propagar_atualizacao_dados,
 };
+use crate::relogio::{EstadoRelogio, relogio_abrir, relogio_agir};
 use crate::sessao::{
     EstadoSessao, sessao_configurar_api_url, sessao_definir_tokens, sessao_encerrar, sessao_estado,
     sessao_renovar, sessao_requisicao_api,
@@ -94,6 +97,7 @@ pub fn executar() {
         .manage(estado_janelas)
         .manage(estado_arquivos)
         .manage(estado_sistema)
+        .manage(EstadoRelogio::novo())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             focar_janela_principal(app);
         }))
@@ -132,6 +136,7 @@ pub fn executar() {
             })?;
             avisar_se_fora_de_aplicativos(app.handle());
             inicio::iniciar(app.handle(), capa);
+            relogio::iniciar(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -165,6 +170,8 @@ pub fn executar() {
             banco_registrar_autorizacao_online,
             banco_verificar_desbloqueio_offline,
             banco_backup_pre_migracao,
+            relogio_abrir,
+            relogio_agir,
             abrir_janela_auxiliar,
             focar_janela,
             fechar_janela_atual,

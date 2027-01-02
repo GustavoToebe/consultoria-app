@@ -1,6 +1,8 @@
 package br.com.treinos.api.posts;
 
 import br.com.treinos.api.agente.ExigeAgente;
+import br.com.treinos.api.posts.PostDtos.AjusteRequest;
+import br.com.treinos.api.posts.PostDtos.AjusteResponse;
 import br.com.treinos.api.posts.PostDtos.ConsumoResponse;
 import br.com.treinos.api.posts.PostDtos.GerarRequest;
 import br.com.treinos.api.posts.PostDtos.PostResponse;
@@ -23,9 +25,18 @@ import java.util.UUID;
 public class GeracaoDePostController {
 
     private final GeracaoDePostService geracao;
+    private final AjusteDoTextoService ajuste;
 
-    public GeracaoDePostController(GeracaoDePostService geracao) {
+    public GeracaoDePostController(GeracaoDePostService geracao, AjusteDoTextoService ajuste) {
         this.geracao = geracao;
+        this.ajuste = ajuste;
+    }
+
+    /** Devolve o texto proposto na própria resposta; nada é gravado no post. */
+    @PreAuthorize("hasAuthority('PERM_POST_ALTERAR') and hasAuthority('PERM_AGENTE_USAR')")
+    @PostMapping("/posts/ajuste")
+    public AjusteResponse ajustar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody AjusteRequest request) {
+        return ajuste.ajustar(eu, request);
     }
 
     @PreAuthorize("hasAuthority('PERM_POST_ALTERAR') and hasAuthority('PERM_AGENTE_USAR')")
