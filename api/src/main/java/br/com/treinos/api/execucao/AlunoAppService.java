@@ -54,11 +54,10 @@ import java.util.stream.Collectors;
 public class AlunoAppService {
 
     /**
-     * Chave desligada (22/12): o treino vai ao aluno sem a cor do tipo de série, porque o app instalado antes da OTA que a
-     * tolera recusa a chave {@code cor} e descarta o plano offline. Ligar só com a OTA/APK nos aparelhos, junto de
-     * {@code COR_DO_TIPO_LIGADA} em {@code app/src/dominio/coresDeSerie.ts} (o seletor do treinador).
+     * O treino vai ao aluno com a cor do tipo de série (ligada em 01/01/2027, com o app já tolerando a chave {@code cor}).
+     * Anda junto de {@code COR_DO_TIPO_LIGADA} em {@code app/src/dominio/coresDeSerie.ts} (o seletor do treinador).
      */
-    private static final boolean COR_DO_TIPO_NO_ALUNO = false;
+    private static final boolean COR_DO_TIPO_NO_ALUNO = true;
 
     private final AlunoRepository alunos;
     private final PlanoTreinoService treinos;

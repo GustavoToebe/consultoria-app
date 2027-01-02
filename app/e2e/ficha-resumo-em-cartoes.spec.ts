@@ -52,7 +52,7 @@ async function abrir(page: Page, o: { largura: number; atualizacao: Atualizacao 
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
     [`GET /alunos/${ALUNO_ID}/pastas/vigente`]: { corpo: { pasta } },
     [`GET /alunos/${ALUNO_ID}/atividade-recente`]: { corpo: { itens: [] } },

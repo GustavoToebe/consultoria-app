@@ -80,5 +80,6 @@ export const ROTAS_C: RotaDoPainel[] = [
   ...ITENS.map(([id, titulo]) => daConfiguracao(id, titulo)),
   { arquivo: 'treinador/marca', nome: 'Marca (rota inteira)', caminho: '/treinador/marca', api: DADOS_DOS_ITENS.marca as RespostasApi | undefined, pronta: h1('Marca') },
   { arquivo: 'treinador/receitas', nome: 'Receitas (redireciona)', caminho: '/treinador/receitas', pronta: /Planejamento/, excecao: 'só redireciona para o Planejamento, que tem as próprias entradas' },
+  { arquivo: 'treinador/tarefas', nome: 'Tarefas (redireciona)', caminho: '/treinador/tarefas', pronta: /Início/, excecao: 'só existe no app de computador; na web redireciona para o Início, que tem a própria entrada' },
   { arquivo: 'treinador/regras-de-atencao', nome: 'Regras de atenção (rota inteira)', caminho: '/treinador/regras-de-atencao', api: DADOS_DOS_ITENS['regras-de-atencao'] as RespostasApi | undefined, pronta: h1('Regras de atenção') },
 ];

@@ -1,5 +1,5 @@
 import type { Atualizacao } from '../api/tipos';
-import { atrasoEmTexto, EXPLICACAO_DA_REVISAO, explicacaoDaRevisao, DIAS_MAXIMOS_PARA_CONTAR_ATRASO, desdeQuandoAtrasou, statusAtualizacao, atualizacaoDaPasta, caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, faseAtualizacao, filaDosParametros, filtroDaFila, formularioSomenteLeitura, limitesNovaDataAtraso, linkCartaoAtualizacao, mostrarCartaoAtualizacao, novaDataAtrasoValida, emDias, fraseDeTreinosNoPeriodo, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador, seloDaAtualizacaoDaPasta, dataDaAtualizacaoDaPasta } from './atualizacao';
+import { atrasoEmTexto, EXPLICACAO_DA_REVISAO, explicacaoDaRevisao, DIAS_MAXIMOS_PARA_CONTAR_ATRASO, desdeQuandoAtrasou, statusAtualizacao, atualizacaoDaPasta, caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, faseAtualizacao, filaDosParametros, filtroDaFila, formularioSomenteLeitura, limitesNovaDataAtraso, linkCartaoAtualizacao, mostrarCartaoAtualizacao, novaDataAtrasoValida, emDias, fraseDeTreinosNoPeriodo, pontosDeAtencaoVisiveis, proximaDaFila, seguinteDaFila, statusAtualizacaoTreinador, seloDaAtualizacaoDaPasta, dataDaAtualizacaoDaPasta } from './atualizacao';
 
 describe('datas da atualização iguais às do servidor', () => {
   it.each([['2026-10-05','NENHUMA',4,0],['2026-10-06','AVISO',3,0],['2026-10-07','AVISO',2,0],
@@ -140,6 +140,14 @@ describe('revisão em fila', () => {
     expect(proximaDaFila(itens, null)?.id).toBe('a1');
     expect(proximaDaFila([{ id: 'a1' }], 'a1')).toBeNull();
     expect(proximaDaFila([], 'a1')).toBeNull();
+  });
+
+  it('ao enviar, a seguinte é a de depois da atual (não volta à pulada); no fim, a primeira que sobrou', () => {
+    const itens = [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }];
+    expect(seguinteDaFila(itens, 'a2')?.id).toBe('a3');
+    expect(seguinteDaFila(itens, 'a3')?.id).toBe('a1');
+    expect(seguinteDaFila(itens, 'fora-da-lista')?.id).toBe('a1');
+    expect(seguinteDaFila([{ id: 'a1' }], 'a1')).toBeNull();
   });
 });
 

@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
  * devolve o foco por script, e o navegador desenha o anel também para quem abriu com o mouse.
  *
  * `data-ponteiro` na raiz: o último gesto foi o mouse ou o dedo; qualquer tecla (menos Shift, Ctrl, Alt e Meta sozinhas) o tira. O
- * `global.css` o usa para a `Escolha` não ganhar o anel de quem só clicou (o Shift do Win+Shift+S acendia o `:focus-visible`).
+ * `global.css` o usa para não desenhar o anel em quem só clicou. O `_layout` importa este arquivo, então vale desde a abertura.
  */
 let peloTeclado = false;
 if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {

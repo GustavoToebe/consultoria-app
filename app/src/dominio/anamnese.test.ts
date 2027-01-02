@@ -1,5 +1,5 @@
 import {
-  haQuantoTempo, linhaDeEnvio, mostrarCartaoAnamnese, notaDoCadastro, permissaoDeLeituraDoDestino, permissaoDoDestino, respostasIniciais, seloDaAlteracao, seloDaAnamnese, seloNaFicha, temPendente, textoDoValor, textoParaRevisar,
+  cadastroMudou, haQuantoTempo, linhaDeEnvio, mostrarCartaoAnamnese, notaDoCadastro, permissaoDeLeituraDoDestino, permissaoDoDestino, respostasIniciais, seloDaAlteracao, seloDaAnamnese, seloNaFicha, temPendente, textoDoAplicarTodas, textoDoValor, textoParaRevisar,
 } from './anamnese';
 
 describe('anamnese', () => {
@@ -79,6 +79,23 @@ describe('anamnese', () => {
       expect(textoParaRevisar(0)).toBeNull();
       expect(textoParaRevisar(1)).toBe('1 alteração do cadastro para revisar');
       expect(textoParaRevisar(2)).toBe('2 alterações do cadastro para revisar');
+    });
+
+    it('o aviso do "Aplicar todas" conta as que entraram e só diz o nome do campo das que não', () => {
+      expect(textoDoAplicarTodas(3, [])).toBe('3 alterações aplicadas ao cadastro.');
+      expect(textoDoAplicarTodas(1, ['CPF', 'ENDERECO'])).toBe('1 alteração aplicada ao cadastro. Sem confirmação: CPF, Endereço.');
+      expect(textoDoAplicarTodas(0, ['TELEFONE'])).toBe('Sem confirmação: Telefone.');
+      expect(textoDoAplicarTodas(0, [])).toBe('Nenhuma alteração aplicada.');
+    });
+
+    it('o que foi confirmado deixa de valer com outro valor no cadastro ou a alteração já resolvida', () => {
+      const alteracao = (id: string, atual: string | null, situacao = 'PENDENTE') => ({ id, destino: 'TELEFONE', valor: { texto: 'novo' }, valorAtual: atual === null ? null : { texto: atual }, situacao }) as never;
+      const confirmadas = [alteracao('a', 'antigo'), alteracao('b', null)];
+      expect(cadastroMudou(confirmadas, [alteracao('b', null), alteracao('a', 'antigo'), alteracao('c', 'outra')])).toBe(false);
+      expect(cadastroMudou(confirmadas, [alteracao('a', 'trocado'), alteracao('b', null)])).toBe(true);
+      expect(cadastroMudou(confirmadas, [alteracao('a', 'antigo'), alteracao('b', 'preenchido')])).toBe(true);
+      expect(cadastroMudou(confirmadas, [alteracao('a', 'antigo', 'APLICADA'), alteracao('b', null)])).toBe(true);
+      expect(cadastroMudou(confirmadas, null)).toBe(true);
     });
   });
 });

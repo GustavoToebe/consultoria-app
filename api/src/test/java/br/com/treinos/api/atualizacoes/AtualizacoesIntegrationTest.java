@@ -194,6 +194,8 @@ class AtualizacoesIntegrationTest extends AbstractIntegrationTest {
                 Map.of("pastaId",pastaAtual(),"novaData",hoje.plusDays(2),"motivo","Motivo fictício"),200);
         assertThat(aviso.path("fase").asString()).isEqualTo("ABERTA");
         assertThat(aviso.path("diasDeAtraso").asLong()).isZero();
+        // Aviso no sino da equipe (item 31), sem o motivo que o aluno escreveu.
+        assertThat(api.get("/notificacoes", treinador, 200).path("itens").toString()).contains("ATRASO_AVISADO").doesNotContain("Motivo fictício");
         assertThat(api.get("/atualizacoes?situacao=AVISARAM_ATRASO",treinador,200)).hasSize(1);
         assertThat(api.get("/atualizacoes?situacao=ATRASADAS",treinador,200)).isEmpty();
         assertThat(api.get("/atualizacoes?situacao=PROXIMAS",treinador,200)).hasSize(1);

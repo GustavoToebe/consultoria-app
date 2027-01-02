@@ -22,7 +22,8 @@ beforeEach(() => {
   preparar.mockResolvedValue(pronto);
   iniciar.mockResolvedValue({ mensagemId: 'm1', urlDeEnvio: 'https://bucket.ficticio.test/envio' });
   concluir.mockResolvedValue({ id: 'm1' } as never);
-  global.fetch = subida = jest.fn(() => Promise.resolve({ status: 200 }));
+  subida = jest.fn(() => Promise.resolve({ status: 200 }));
+  global.fetch = subida as unknown as typeof fetch;
   guardarGravacao('c1', novaGravacao(new Blob(['webm ficticio']), 12));
 });
 

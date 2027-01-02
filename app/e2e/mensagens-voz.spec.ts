@@ -43,10 +43,6 @@ async function abrirAna(page: Page, { largura = 1280, tema, rotas, antes }: Opco
   });
   if (antes) await page.addInitScript(antes);
   const subidos: Buffer[] = [];
-  await page.route(`${BUCKET}/**`, (route) => {
-    if (route.request().method() === 'PUT') subidos.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
-    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'PUT', 'access-control-allow-headers': '*' } });
-  });
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, ...PERMISSOES_DAS_MENSAGENS], whatsappConversasHabilitado: true })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -58,6 +54,11 @@ async function abrirAna(page: Page, { largura = 1280, tema, rotas, antes }: Opco
       importada: false, enviadaEm: '2026-10-19T15:00:01Z', editadaEm: null, apagadaEm: null, midia: { conversaId: ANA.id, tipoMime: 'audio/ogg', bytes: 9000, nome: null, pronta: true },
     } satisfies MensagemDaConversa),
     ...rotas,
+  });
+  // Depois do `simularApi`, que aborta todo host de fora: no Playwright o último `route` vence.
+  await page.route(`${BUCKET}/**`, (route) => {
+    if (route.request().method() === 'PUT') subidos.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'PUT', 'access-control-allow-headers': '*' } });
   });
   await page.goto('/treinador/mensagens');
   await page.getByRole('list', { name: 'Conversas' }).getByRole('button', { name: /^Ana Fictícia/ }).click();

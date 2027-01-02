@@ -34,6 +34,9 @@ treinos:
   posts:
     temas:
       cron: "-"
+    # Idem para o "Em alta"; a chave do YouTube fica vazia (a classe dele aponta para um servidor local de mentira).
+    em-alta:
+      cron: "-"
   # A rotina da gamificação só roda quando o teste chama.
   gamificacao:
     job-agendado: false
@@ -129,9 +132,15 @@ treinos:
   agenda:
     avisos:
       limpeza-agendada: false
+  # A limpeza das tarefas concluídas fica desligada: o teste chama RetencaoDeTarefas.limpar à mão.
+  tarefas:
+    limpeza-agendada: false
   # A retenção diária do sino fica desligada: o teste chama RetencaoDeNotificacoes.limpar à mão.
   notificacoes:
     limpeza-agendada: false
+  # Avisos do fim do teste grátis: o teste chama AvisosDoTeste.rodar à mão.
+  teste-gratis:
+    avisos-agendados: false
   # A rotina diária do reengajamento fica desligada: o teste chama RotinaDeReengajamento.rodar à mão.
   reengajamento:
     agendado: false

@@ -90,7 +90,7 @@ async function preparar(page: Page, o: { largura: number; altura?: number; tema?
     'GET /alunos': { corpo: { itens: o.alunos ?? [], total: (o.alunos ?? []).length } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: o.ficha ?? FICHA },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: SEM_ATUALIZACAO },
     [`GET /alunos/${ALUNO_ID}/execucoes`]: { corpo: [] },

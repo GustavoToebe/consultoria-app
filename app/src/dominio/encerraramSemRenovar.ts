@@ -18,6 +18,8 @@ export interface LinhaEncerrada {
   /** "Encerrado em 13/11/2026": o selo âmbar da linha. */
   selo: string;
   rotulo: string;
+  /** Parcela única; o contrato fechado também entra na lista e não se renova. */
+  renovavel: boolean;
 }
 
 export interface GrupoEncerraram {
@@ -41,7 +43,7 @@ export function grupoEncerraramSemRenovar(
       const nome = i.alunoNome ?? '—';
       const selo = `Encerrado em ${dataParaTela(i.terminoVigencia)}`;
       return {
-        chave: i.contratacaoId, alunoId: i.alunoId, titulo: nome, detalhe: centavosParaTela(i.valorCentavos), selo,
+        chave: i.contratacaoId, alunoId: i.alunoId, renovavel: i.renovavel, titulo: nome, detalhe: centavosParaTela(i.valorCentavos), selo,
         rotulo: `Abrir ficha de ${i.alunoNome ?? 'aluno'}, plano ${selo.toLocaleLowerCase('pt-BR')}, ${centavosParaTela(i.valorCentavos)}`,
       };
     }),

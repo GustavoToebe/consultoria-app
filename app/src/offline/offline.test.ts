@@ -618,6 +618,38 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
         expect((await repo.registrarPreenchida(dados, { chave, em: EM }))?.alteradoEm).toBe(EM);
       });
     });
+
+    describe('desfazerMarcacao: só volta o que a ação gravou e ninguém mexeu', () => {
+      const dados = serie('s1', { data: HOJE, carga: 40, repeticoes: 10 });
+
+      it('desmarca a intacta, mesmo já enviada, com o mesmo id e de volta à fila', async () => {
+        const repo = aparelho('u1');
+        const gravado = await repo.registrar(dados);
+        await repo.aplicarResultados([gravado], [{ id: gravado.id, situacao: 'ACEITO', motivo: null }]);
+        expect(await repo.desfazerMarcacao(gravado)).toMatchObject({ id: gravado.id, carga: 40, repeticoes: 10, concluida: false, situacao: 'LOCAL' });
+        expect(await repo.pendentes()).toHaveLength(1);
+        // Segundo toque: o registro já não é o da ação.
+        expect(await repo.desfazerMarcacao(gravado)).toBeNull();
+      });
+
+      it('corrigida depois: fica o valor novo', async () => {
+        const repo = aparelho('u1');
+        const gravado = await repo.registrar(dados);
+        await repo.registrar({ ...dados, repeticoes: 12 });
+        expect(await repo.desfazerMarcacao(gravado)).toBeNull();
+        expect((await repo.listar())[0]).toMatchObject({ repeticoes: 12, concluida: true });
+      });
+
+      it('digitado depois na série: o rascunho fica e o registro não muda', async () => {
+        const repo = aparelho('u1');
+        const gravado = await repo.registrar(dados);
+        // A digitação entra na fila antes do "Desfazer".
+        const [, desfeito] = await Promise.all([repo.salvarRascunhoDeSerie(chaveDoRascunhoDaSerie(ref), { carga: 50, repeticoes: 8 }, EM), repo.desfazerMarcacao(gravado)]);
+        expect(desfeito).toBeNull();
+        expect((await repo.lerRascunhosDeSerie())[chaveDoRascunhoDaSerie(ref)]).toMatchObject({ carga: 50, repeticoes: 8 });
+        expect((await repo.listar())[0]).toMatchObject({ carga: 40, concluida: true });
+      });
+    });
   });
 
   describe('sessão recusada pelo servidor: guarda só a fila de envio', () => {

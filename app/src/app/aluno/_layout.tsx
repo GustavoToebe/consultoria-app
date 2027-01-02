@@ -15,6 +15,7 @@ import { telasDaOrigem } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { ProvedorDaBarraAoRolar } from '../../ui/BarraAoRolar';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
+import { GuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
@@ -142,7 +143,8 @@ function LayoutAlunoCompleto() {
                       {/* A carga é kg em todo lugar; só a tela do aluno a mostra e a recebe em lb, se ele escolheu (Preferências). */}
                       <ProvedorDaUnidadeDeCarga>
                         <ProvedorDesktop papel="aluno">
-                          {travado ? <AreaTravada /> : <MenuAluno />}
+                          {/* O registro do dia do ciclo que ainda não salvou pergunta antes de sair. */}
+                          {travado ? <AreaTravada /> : <GuardaDeSaida><MenuAluno /></GuardaDeSaida>}
                         </ProvedorDesktop>
                       </ProvedorDaUnidadeDeCarga>
                     </ContratosDoAlunoProvider>

@@ -1,4 +1,4 @@
-import { nomeConfere, nomeDoArquivoDeExportacao, textoDaExportacao } from './privacidade';
+import { nomeConfere, nomeDoArquivoDeExportacao, PREFIXO_DAS_ANOTACOES, textoDaExportacao } from './privacidade';
 
 describe('anonimizar: nome digitado', () => {
   it('ignora espaços nas pontas e a caixa, mas não aceita vazio nem outro nome', () => {
@@ -13,6 +13,7 @@ describe('anonimizar: nome digitado', () => {
 describe('exportar dados', () => {
   it('o nome do arquivo leva só a data', () => {
     expect(nomeDoArquivoDeExportacao(new Date(2026, 9, 5))).toBe('dados-do-aluno-2026-10-05.json');
+    expect(nomeDoArquivoDeExportacao(new Date(2026, 9, 5), PREFIXO_DAS_ANOTACOES)).toBe('so-equipe-anotacoes-internas-2026-10-05.json');
   });
   it('o texto é JSON identado', () => {
     expect(textoDaExportacao({ a: 1 })).toBe('{\n  "a": 1\n}');

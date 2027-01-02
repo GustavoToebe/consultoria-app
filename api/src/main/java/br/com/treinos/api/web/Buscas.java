@@ -1,6 +1,8 @@
 package br.com.treinos.api.web;
 
 import java.text.Normalizer;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -57,6 +59,16 @@ public final class Buscas {
             limpo = limpo.substring(0, 100);
         }
         return "%" + limpo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    }
+
+    /**
+     * As palavras de um campo de busca único ("Cidade, objetivo ou nome"): sem acento, separadas por espaço, vírgula ou barra, até
+     * seis. Com alguma de três letras ou mais, as menores ("de", "em", a UF) não contam.
+     */
+    public static List<String> palavras(String texto) {
+        List<String> todas = Arrays.stream(semAcento(texto).split("[ ,/]+")).filter(t -> !t.isEmpty()).toList();
+        List<String> longas = todas.stream().filter(t -> t.length() > 2).toList();
+        return (longas.isEmpty() ? todas : longas).stream().limit(6).toList();
     }
 
     /** Texto opcional: vazio vira {@code null}, o resto vai sem espaços nas pontas. */

@@ -7,6 +7,8 @@ import br.com.treinos.api.consultoria.RemetenteDaConsultoria;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -52,6 +54,21 @@ public class AvisoDeTrocaDeEmailDeAcesso {
                         "Se você não esperava essa mudança, fale com a sua equipe."),
                 mensagem(novo, nome, remetente, "Este endereço de e-mail passou a ser o de acesso à sua conta no app", "por decisão da sua equipe.",
                         "Use-o para entrar no app. Sua senha não mudou."));
+    }
+
+    /** Só o endereço antigo, depois do commit: no "definir acesso" a senha também muda, e o texto do novo não vale. */
+    public void aoAnteriorDepoisDoCommit(UUID consultoriaId, String anterior, String novo) {
+        Preparado preparado = preparar(consultoriaId, anterior, novo);
+        if (preparado == null) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                // Fora da thread da requisição: o provedor lento não segura a resposta nem a conexão.
+                Thread.ofVirtual().name("aviso-de-acesso").start(() -> tentar(preparado.envio(), preparado.anterior()));
+            }
+        });
     }
 
     /**

@@ -205,7 +205,7 @@ const FICHA: AlunoDetalhe = {
 const DA_FICHA: RespostasApi = {
   [`GET /alunos/${ID}`]: { corpo: FICHA },
   [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
-  [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
+  [`GET /alunos/${ID}/cuidados`]: { corpo: [] },
   [`GET /alunos/${ID}/pastas`]: { corpo: [] },
   [`GET /alunos/${ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
 };

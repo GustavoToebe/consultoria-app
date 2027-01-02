@@ -11,6 +11,7 @@ import { semCargaNaSerieIlegivel } from '../dominio/modoDeCarga';
 import { normalizarTreino } from '../dominio/editorTreino';
 import { grupoDaMontagem } from '../dominio/aparelho';
 import { chaveDaBaseDoDia, exercicioDoDia, foiTrocado, podeTrocarNoDia } from '../dominio/exercicioDoDia';
+import type { SerieParaMarcar } from '../dominio/marcarTodas';
 import { contextoDaSerie, situacaoDaPreenchida } from '../dominio/preenchidas';
 import { rascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie } from '../dominio/rascunhoDaSerie';
 import { recordesDoExercicio, seriesComRecorde, type Recorde } from '../dominio/recordesPessoais';
@@ -157,27 +158,17 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   const ultimaVezDe = (e: ExercicioPlano) =>
     treino ? ultimaVez({ anteriores: anterioresDoPacote, exercicio: e, versaoId: treino.versaoId, data, registros: aluno.registros, exerciciosDaVersao, metodologia: config.metodologia }) : null;
 
-  /** Grava a série e devolve os recordes que ela bate (vazio se nenhum), para a tela avisar na hora. */
-  const registrar = (e: ExercicioPlano, serieUid: string, dadosDaTela: DadosSerie): Recorde[] => {
-    if (!treino || !sessao) return [];
+  /** O registro que a série vira, com o que o servidor recusaria já tirado. Só com treino e sessão carregados. */
+  const dadosDoRegistro = (e: ExercicioPlano, serieUid: string, dadosDaTela: DadosSerie) => {
     // Série de forma de carga que o app não lê: o ✓ e as repetições valem, a carga nunca (garantia única da regra, mesmo
     // que a tela deixasse passar um número).
     const d = semCargaNaSerieIlegivel(e.series.find((s) => s.uid === serieUid) ?? { carga: null }, dadosDaTela);
     // Placas só com carga (placas × peso): sem carga o servidor recusaria as placas, e a série volta a ficar sem nada.
     const placas = d.carga != null && d.placas != null ? { placas: d.placas, pesoDaPlacaKg: d.pesoDaPlacaKg ?? null } : { placas: null, pesoDaPlacaKg: null };
-    const novos = d.concluida
-      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true, ...placas, cargaExtra: d.cargaExtra ?? null, montagem: d.montagem ?? null })[serieUid] ?? []
-      : [];
     const serie = e.series.find((s) => s.uid === serieUid);
-    // Descanso da série, ou o do grupo quando a marcação fecha uma volta (superset, circuito...); ver `descansoAoMarcar`.
-    const descanso = d.concluida
-      ? descansoAoMarcar({ sessao, exercicioUid: e.uid, serieUid, concluida: (uid) => !!registroDe(uid)?.concluida, metodologia: config.metodologia })
-      : null;
-    // O descanso final só começa se, ao fim da gravação, nenhuma pausa ou descanso mais novo tiver sido iniciado.
-    const reserva = descanso ? aluno.reservarDescanso() : undefined;
-    void aluno.registrar({
-      planoVersaoId: treino.versaoId,
-      sessaoUid: sessao.uid,
+    return {
+      planoVersaoId: treino!.versaoId,
+      sessaoUid: sessao!.uid,
       exercicioUid: e.uid,
       serieUid,
       exercicioId: e.exercicioId,
@@ -195,9 +186,43 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
       cargaExtra: d.carga != null ? (d.cargaExtra ?? null) : null,
       // O repositório tira as anilhas quando a carga não é o total delas.
       montagem: d.montagem ?? null,
-    }).then(
-() => { if (descanso) aluno.iniciarDescanso(descanso, undefined, { reserva }); }).catch(erro => avisar(textoDoErro(erro), 'perigo'));
+    };
+  };
+
+  /** Grava a série e devolve os recordes que ela bate (vazio se nenhum), para a tela avisar na hora. */
+  const registrar = (e: ExercicioPlano, serieUid: string, dadosDaTela: DadosSerie): Recorde[] => {
+    if (!treino || !sessao) return [];
+    const dados = dadosDoRegistro(e, serieUid, dadosDaTela);
+    const novos = dados.concluida
+      ? recordesDe(e, { serieUid, carga: dados.carga, repeticoes: dados.repeticoes, concluida: true, placas: dados.placas, pesoDaPlacaKg: dados.pesoDaPlacaKg, cargaExtra: dados.cargaExtra, montagem: dados.montagem })[serieUid] ?? []
+      : [];
+    // Descanso da série, ou o do grupo quando a marcação fecha uma volta (superset, circuito...); ver `descansoAoMarcar`.
+    const descanso = dados.concluida
+      ? descansoAoMarcar({ sessao, exercicioUid: e.uid, serieUid, concluida: (uid) => !!registroDe(uid)?.concluida, metodologia: config.metodologia })
+      : null;
+    // O descanso final só começa se, ao fim da gravação, nenhuma pausa ou descanso mais novo tiver sido iniciado.
+    const reserva = descanso ? aluno.reservarDescanso() : undefined;
+    void aluno.registrar(dados).then(() => { if (descanso) aluno.iniciarDescanso(descanso, undefined, { reserva }); }).catch(erro => avisar(textoDoErro(erro), 'perigo'));
     return novos;
+  };
+
+  /**
+   * "Marcar todas": grava as séries de uma vez (sem descanso nem aviso de recorde) e avisa com "Desfazer", que desmarca só as
+   * que esta ação marcou e o aluno não mexeu depois. Todas entram na fila do aparelho antes de esperar a primeira, para a troca
+   * de série não salvar o mesmo rascunho de novo.
+   */
+  const marcarTodas = async (e: ExercicioPlano, series: readonly SerieParaMarcar[]) => {
+    if (!treino || !sessao) return;
+    const dados = series.map((s) => dadosDoRegistro(e, s.serieUid, s.dados));
+    const resultados = await Promise.allSettled(dados.map((d) => aluno.registrar(d)));
+    const marcadas = resultados.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    const falha = resultados.find((r) => r.status === 'rejected');
+    const desfazer = marcadas.length ? {
+      rotulo: 'Desfazer',
+      aoTocar: () => void aluno.desfazerMarcacoes(marcadas).catch(() => avisar('Não foi possível desfazer. Desmarque a série na tela.', 'perigo')),
+    } : undefined;
+    if (falha) avisar(textoDoErro(falha.reason), 'perigo', desfazer);
+    else avisar(marcadas.length === 1 ? '1 série marcada' : `${marcadas.length} séries marcadas`, 'sucesso', desfazer);
   };
 
   /** Onde mora o rascunho da série (`dominio/rascunhoDaSerie`): versão, exercício do plano e do dia, série e data do treino. */
@@ -247,6 +272,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     ultimaCarga,
     cargaFeitaHoje,
     registrar,
+    marcarTodas,
     recordesDe,
     recordesNoDia,
     ultimaVezDe,

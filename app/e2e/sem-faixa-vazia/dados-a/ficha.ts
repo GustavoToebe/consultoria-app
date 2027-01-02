@@ -1,14 +1,15 @@
 import type { AvaliacaoFisica } from '../../../src/api/avaliacaoFisicaTipos';
 import type { CobrancaResponse, ContratacaoResponse } from '../../../src/api/financeiroTipos';
-import type { AlunoDetalhe, Atualizacao, DiaDeTreino, EvolucaoRespostas, ItemDeAtividade, Lesao, MarcacoesDaDieta, PastaResumo, PlanoResumo, RegistroPeso } from '../../../src/api/tipos';
+import type { AlunoDetalhe, Atualizacao, DiaDeTreino, EvolucaoRespostas, ItemDeAtividade, MarcacoesDaDieta, PastaResumo, PlanoResumo, RegistroPeso } from '../../../src/api/tipos';
 import { SESSOES_COM_DIAS } from '../../aluno';
 import { ALUNO, erroApi, type RespostasApi } from '../../api-falsa';
 import { BIBLIOTECA } from '../../editor-inspetor.dados';
 import { ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from '../../financeiro-falso';
+import { ALERGIA, cuidado, DOR_INFORMADA, ENTORSE, liberacao, TENDINITE } from '../../cuidados-falsos';
 
 /**
  * Ficha do aluno (todas as abas) do teste-guarda "sem faixa vazia" (grupo A), a partir de `tela-larga-ficha.spec.ts`, com
- * mais pastas, lesões, medidas e registros. Relógio em 19/10/2026 (`fixarHoje`). Só dados fictícios.
+ * mais pastas, cuidados de saúde, medidas e registros. Relógio em 19/10/2026 (`fixarHoje`). Só dados fictícios.
  */
 export const ID_DA_FICHA = ALUNO_FINANCEIRO_ID;
 const ID = ID_DA_FICHA;
@@ -89,15 +90,12 @@ const ATIVIDADE: ItemDeAtividade[] = [
   { tipo: 'PLANO_PUBLICADO', titulo: 'Plano publicado', quando: new Date(agora - 18 * 86_400_000).toISOString(), destino: { tipo: 'PASTA', id: PASTA_ATUAL.id } },
 ];
 
-const lesao = (id: string, regiao: string, p: Partial<Lesao> = {}): Lesao => ({
-  id, regiao, descricao: null, dataInicio: null, dataFim: null, situacao: 'RECUPERADA', observacao: null, ...p,
-});
-const LESOES = [
-  lesao('l1', 'Ombro direito', { descricao: 'Tendinite', situacao: 'ATIVA', dataInicio: '2026-10-01', observacao: 'Evitar desenvolvimento acima da cabeça até a liberação do fisioterapeuta.' }),
-  lesao('l2', 'Joelho esquerdo', { descricao: 'Entorse leve', dataInicio: '2026-03-01', dataFim: '2026-05-15' }),
-  lesao('l3', 'Lombar', { descricao: 'Desconforto após terra', dataInicio: '2025-11-10', dataFim: '2025-12-20' }),
-  lesao('l4', 'Punho esquerdo', { descricao: 'Sobrecarga', dataInicio: '2025-06-01', dataFim: '2025-07-01' }),
+const CUIDADOS = [
+  DOR_INFORMADA, ALERGIA, TENDINITE, ENTORSE,
+  cuidado('c-lombar', { oQue: 'Desconforto após terra', regiao: 'LOMBAR', situacao: 'RESOLVIDO', inicio: '2025-11-10', fim: '2025-12-20' }),
+  cuidado('c-punho', { oQue: 'Sobrecarga', regiao: 'PUNHO', lado: 'ESQUERDO', situacao: 'RESOLVIDO', inicio: '2025-06-01', fim: '2025-07-01' }),
 ];
+const LIBERACOES = [liberacao('lib1', { validade: '2027-03-10', arquivoTipo: 'PDF' }), liberacao('lib2', { data: '2025-09-01', validade: '2026-09-01' })];
 
 const CONTRATACAO: ContratacaoResponse = {
   id: 'e0000000-0000-4000-8000-0000000000d1', alunoId: ID, planoComercialId: 'b0000000-0000-4000-8000-0000000000d1',
@@ -127,7 +125,8 @@ export function apiDaFicha(): RespostasApi {
     'GET /consultoria': { corpo: { marca: null, versao: 1, diasAtualizacaoPadrao: 30 } },
     [`GET /alunos/${ID}`]: { corpo: FICHA },
     [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
-    [`GET /alunos/${ID}/lesoes`]: { corpo: LESOES },
+    [`GET /alunos/${ID}/cuidados`]: { corpo: CUIDADOS },
+    [`GET /alunos/${ID}/liberacoes-medicas`]: { corpo: { arquivoHabilitado: true, liberacoes: LIBERACOES } },
     [`GET /alunos/${ID}/pastas`]: { corpo: PASTAS },
     [`GET /alunos/${ID}/pastas/vigente`]: { corpo: { pasta: PASTA_ATUAL } },
     [`GET /alunos/${ID}/planos-treino`]: { corpo: PASTAS.map((p, i) => plano(`t${i}`, `Treino de ${MESES[i]}`, p.id)) },

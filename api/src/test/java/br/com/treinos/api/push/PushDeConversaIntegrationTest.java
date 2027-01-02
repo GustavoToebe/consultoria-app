@@ -87,7 +87,7 @@ class PushDeConversaIntegrationTest extends AbstractIntegrationTest {
                 "telefone", telefone), 200).path("id").asString());
         JsonNode colega = membro(Set.of("ALUNO_LER"), false);
         jdbc.update("update aluno set responsavel_id = ?::uuid where id = ?", colega.path("usuario").path("id").asString(), aluno);
-        String perfil = perfil(Set.of("WHATSAPP_CONVERSAS_VER"), true);
+        String perfil = perfil(Set.of("ALUNO_LER", "WHATSAPP_CONVERSAS_VER"), true);
         jdbc.update("update usuario set perfil_id = ?::uuid where id = ?::uuid", perfil, admin.path("usuario").path("id").asString());
 
         receber("55" + telefone.replaceAll("\\D", ""));

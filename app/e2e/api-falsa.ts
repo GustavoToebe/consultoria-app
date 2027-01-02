@@ -103,6 +103,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const mapa: RespostasApi = {
     'GET /actuator/health': { corpo: { status: 'UP' } },
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
+    // "Avisos no sino" em Aparência e preferências (V626): tudo ligado; o `avisos-do-sino.spec.ts` troca.
+    'GET /notificacoes/preferencias': { corpo: { atraso: true, mensagem: true, contrato: true, cobrancaPaga: true, interessado: true } },
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
     // Só contagens, na tela do fim do teste e nos planos; o `assinatura-teste-encerrado.spec.ts` troca.
@@ -111,6 +113,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'POST /minha-conta/aviso-do-teste': { corpo: { mostrar: false } },
     'GET /aluno/cardios': { corpo: [] },
     'GET /aluno/execucoes': { corpo: [] },
+    // O ciclo da aluna: sem ele nos testes que não o conferem (o Início pergunta quando o perfil diz que está ligado).
+    'GET /aluno/ciclo': { corpo: { disponivel: false } },
+    'POST /aluno/ciclo/convite/dispensar': { status: 204 },
     // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
     'POST /aluno/treino-ao-vivo': { status: 204 },
     'GET /aluno/treino-ao-vivo/preferencia': { corpo: { ligado: true } },
@@ -142,6 +147,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /consultoria/gamificacao': { corpo: { gamificacaoAtiva: true, rankingAtivo: true } },
     'GET /consultoria/gamificacao/regras': { corpo: regrasDaEquipe() },
     // Coleções dos vídeos (V088): nenhuma nos testes que não conferem isso (sem elas, a tela não mostra o filtro por coleção).
+    // O "Em alta" dos Posts: vazio (a seção some); o `posts-em-alta.spec.ts` troca.
+    'GET /posts/em-alta': { corpo: { data: null, atualizadoEm: null, itens: [] } },
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
@@ -159,7 +166,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12, `treinador/preCarregarDaFicha`): listas vazias
     // nos testes que abrem uma aba só e não conferem as outras.
     'GET /alunos/{id}/anamneses': { corpo: [] },
-    'GET /alunos/{id}/lesoes': { corpo: [] },
+    'GET /alunos/{id}/cuidados': { corpo: [] },
+    'GET /alunos/{id}/liberacoes-medicas': { corpo: { arquivoHabilitado: true, liberacoes: [] } },
     'GET /alunos/{id}/avaliacoes-fisicas': { corpo: [] },
     'GET /alunos/{id}/pesos': { corpo: [] },
     'GET /alunos/{id}/fotos': { corpo: [] },
@@ -199,6 +207,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /primeiros-passos': { corpo: { feitos: [], dispensado: false, alunoId: null, plano: null } },
     'PUT /primeiros-passos/marcas/{marca}': { status: 204 },
     'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
+    // Tarefas: só o app de computador pede (o aviso do layout do treinador, `e2e/desktop-atualizacao.spec.ts`).
+    'GET /tarefas': { corpo: [] },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
     // O cartão "Contas a pagar" do Início (quem vê o financeiro): sem nada a pagar, ele não aparece.
@@ -397,7 +407,8 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
   const contagens: RespostasApi = usuario.papel === 'TREINADOR'
     ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] },
       'GET /inscricoes/para-fazer': { corpo: { itens: [], total: 0 } }, 'GET /inscricoes/destaques': { corpo: { escolhidas: [], disponiveis: [] } } }
-    : {};
+    // Nada na página da consultoria: as telas de acesso pausado e encerrado perguntam, para oferecer a retirada.
+    : { 'GET /aluno/avaliacao': { corpo: { paginaPublicada: false, nomeCurto: '', iniciais: '', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [] } } };
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }
 

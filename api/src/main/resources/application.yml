@@ -37,7 +37,7 @@ spring:
       papelApp: ${PLATAFORMA_PAPEL_APP:}
   servlet:
     multipart:
-      # Teto do servidor para o original do exame (10 MiB; POST .../exames/{id}/arquivos). Só o exame passa de 1 MiB: nas demais rotas
+      # Teto do servidor para o original do exame (10 MiB; POST .../exames/{id}/arquivos). Só o exame e o anexo da liberação médica passam de 1 MiB: nas demais rotas
       # multipart o LimiteDeUploadFilter mantém o limite de 1 MiB (cabe a foto de atualização, FotoService.BYTES_MAXIMO; o logo da
       # consultoria continua limitado a 512 KiB no MarcaService). max-request-size dá folga para o envelope do multipart.
       max-file-size: 10MB
@@ -45,6 +45,9 @@ spring:
       max-request-size: 21MB
 
 treinos:
+  # Avisos do fim do teste grátis ao administrador (e-mail, notificação e sino; 9h às 20h de Brasília). Só os testes desligam o job.
+  teste-gratis:
+    avisos-agendados: ${TREINOS_TESTE_GRATIS_AVISOS_AGENDADOS:true}
   exames:
     # Desligada até a revisão de LGPD (decisão do Gustavo, 21/12): o laudo inteiro iria ao provedor. Só tem efeito com as chaves de IA.
     leitura-ia: ${TREINOS_EXAMES_LEITURA_IA:false}
@@ -169,6 +172,11 @@ treinos:
     envio-agendado: ${TREINOS_GOOGLE_AGENDA_ENVIO_AGENDADO:true}
     # De quanto em quanto tempo cada conexão é lida (a volta); mínimo 30 s.
     intervalo-de-leitura-segundos: ${TREINOS_GOOGLE_AGENDA_INTERVALO_SEGUNDOS:300}
+    # "Mostrar minhas outras agendas" (só leitura; docs/planos/google-outras-agendas.md). Pede a chave acima. Desligada: só as
+    # consultorias da lista (ids separados por vírgula; vazia = ninguém). Ligada: todas.
+    outras:
+      habilitado: ${TREINOS_GOOGLE_AGENDA_OUTRAS_HABILITADO:false}
+      consultorias: ${TREINOS_GOOGLE_AGENDA_OUTRAS_CONSULTORIAS:}
   # Avisos pelo WhatsApp oficial da Meta (lembrete de cobrança e compromisso, por modelo aprovado; o aluno autoriza). Desligado por
   # padrão: as rotas respondem 503 WHATSAPP_INDISPONIVEL, nada é enfileirado ou enviado e a API sobe sem nenhuma variável abaixo
   # (GET /eu traz whatsappHabilitado). Ligado, a subida exige as chaves de cifra do token de acesso de cada consultoria, o app
@@ -226,6 +234,10 @@ treinos:
   posts:
     temas:
       cron: ${TREINOS_POSTS_TEMAS_CRON:0 10 5-23 * * *}
+    # "Em alta" (docs/planos/posts-materiais-e-estilos.md, parte 7): chave da YouTube Data API v3, só no servidor, nunca no git.
+    # Vazia = a busca automática não existe (nada é chamado) e a seção mostra só os itens da Central.
+    youtube:
+      chave: ${TREINOS_YOUTUBE_API_KEY:}
   # Cardio intervalado novo (docs/planos/cardio-e-hiit.md, D16). Ligado por padrão desde 30/11 (o APK com o timer já está nos
   # aparelhos de teste; a regra "tudo ligado" não tem mais exceção de lançamento). false desliga: o app do aluno antigo recusa o
   # pacote offline com as chaves novas do cardio (modo, protocolo, aquecimento...), então desligado, salvar o rascunho ou

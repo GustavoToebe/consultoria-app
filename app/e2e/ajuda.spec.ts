@@ -226,12 +226,12 @@ for (const [largura, comPerguntas] of [[1920, false], [2560, true], [3440, true]
   });
 }
 
-test('treinador em 3440: as 14 perguntas em sanfona à direita, e a busca filtra os assuntos e as perguntas', async ({ page }) => {
+test('treinador em 3440: as 15 perguntas em sanfona à direita, e a busca filtra os assuntos e as perguntas', async ({ page }) => {
   const { errosDaPagina } = await abrirTreinador(page, 3440);
   const coluna = perguntasAoLado(page);
   await expect(coluna.getByRole('heading', { name: 'Perguntas frequentes', level: 2 })).toBeVisible();
-  await expect(coluna.getByText('14 perguntas')).toBeVisible();
-  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(14);
+  await expect(coluna.getByText('15 perguntas')).toBeVisible();
+  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(15);
   // Abrir uma pergunta mostra a resposta; tocar de novo fecha.
   const primeira = coluna.getByRole('button', { name: 'Editei um plano e o aluno ainda vê o antigo.' });
   await primeira.click();
@@ -245,11 +245,11 @@ test('treinador em 3440: as 14 perguntas em sanfona à direita, e a busca filtra
   await campoDaBusca(page).fill('senha');
   await expect(resultados(page).getByRole('link').first()).toBeVisible();
   await expect(resultados(page).getByText('Perguntas frequentes', { exact: true })).toHaveCount(0);
-  await expect(coluna.getByText(/^\d+ de 14$/)).toBeVisible();
+  await expect(coluna.getByText(/^\d+ de 15$/)).toBeVisible();
   const achadas = coluna.getByRole('button', { expanded: true });
   await expect(achadas.first()).toBeVisible();
   await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(0);
-  expect(await achadas.count()).toBeLessThan(14);
+  expect(await achadas.count()).toBeLessThan(15);
   await page.screenshot({ path: captura('ajuda-treinador-3440-busca.png') });
 
   // Nada casa: o vazio na coluna principal e na das perguntas.
@@ -257,7 +257,7 @@ test('treinador em 3440: as 14 perguntas em sanfona à direita, e a busca filtra
   await expect(page.getByText('Nenhum resultado', { exact: true }).first()).toBeVisible();
   await expect(coluna.getByText('Nenhuma pergunta com essa busca.')).toBeVisible();
   await page.getByRole('button', { name: 'Limpar busca' }).click();
-  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(14);
+  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(15);
 
   // O endereço de uma pergunta (vindo da busca numa tela menor) abre a página inicial com aquela pergunta aberta na coluna.
   await page.goto('/treinador/ajuda?secao=perguntas&topico=o-aluno-nao-consegue-entrar', { waitUntil: 'domcontentloaded' });
@@ -272,7 +272,7 @@ test('treinador em 3440 com a "Largura do conteúdo" Limitada (1800): a coluna d
   await expect(artigo(page, 'Começar a usar')).toBeVisible();
   const coluna = perguntasAoLado(page);
   await expect(coluna).toBeVisible();
-  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(14);
+  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(15);
   await expect(page.getByRole('button', { name: /^Perguntas frequentes, \d+ tópicos$/ })).toHaveCount(0);
   const bloco = await caixaDe(page.getByTestId('bloco-da-ajuda'));
   expect(Math.abs(bloco.width - 1800)).toBeLessThanOrEqual(1);
@@ -524,13 +524,13 @@ for (const largura of [1280, 1920] as const) {
 test('pedido 11/12 em 1920 com o menu recolhido: perguntas frequentes na altura da área, abrindo e fechando, com as setas alinhadas', async ({ page }) => {
   const { errosDaPagina } = await abrirTreinador(page, 1920, { menuRecolhido: true });
   const coluna = perguntasAoLado(page);
-  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(14);
+  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(15);
   await expect(indice(page)).toHaveCount(0);
   // Página inicial: centro e perguntas; a coluna termina junto com o centro ou na base da janela.
   await lateraisSemFaixa(page, 1);
   // A seta de cada pergunta (a de título longo, que quebra linha, também) na mesma posição horizontal, à direita.
   const direitas = await coluna.getByRole('button').evaluateAll((botoes) => botoes.map((b) => b.querySelector('svg')!.getBoundingClientRect().right));
-  expect(direitas).toHaveLength(14);
+  expect(direitas).toHaveLength(15);
   expect(Math.max(...direitas) - Math.min(...direitas)).toBeLessThanOrEqual(2);
   const caixaDaColuna = await caixaDe(coluna);
   expect(caixaDaColuna.x + caixaDaColuna.width - Math.max(...direitas)).toBeLessThan(48);

@@ -12,7 +12,8 @@ import { ANA, PERMISSOES_DAS_MENSAGENS, servidorDeConversas } from './sem-faixa-
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-const BUCKET = 'https://bucket.ficticio.test';
+// O host que a CSP de teste (`deploy-local/Caddyfile`) libera.
+const BUCKET = 'https://bucket.exemplo.invalid';
 const NOME = 'avaliacao-ficticia-com-um-nome-bem-comprido-para-quebrar.pdf';
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -32,9 +33,6 @@ const MENSAGENS: MensagemDaConversa[] = [
 async function abrirAna(page: Page, largura: number) {
   await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 768 });
   await fixarHoje(page);
-  await page.route(`${BUCKET}/**`, (route) => route.fulfill(route.request().url().endsWith('/foto')
-    ? { contentType: 'image/png', body: PIXEL }
-    : { contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="documento.pdf"' }, body: '%PDF-1.4' }));
   const rota = (n: number, caminho: string) => ({
     [`GET /whatsapp/conversas/${ANA.id}/mensagens/${MENSAGENS[n].id}/midia`]: (_p: unknown, route: Parameters<typeof json>[0]) => json(route, { url: `${BUCKET}/${caminho}`, expiraEm: '2026-10-19T15:05:00Z' }),
   });
@@ -46,6 +44,10 @@ async function abrirAna(page: Page, largura: number) {
     ...rota(0, 'foto'),
     ...rota(1, 'documento'),
   });
+  // Depois do `simularApi`, que aborta todo host de fora: no Playwright o último `route` vence.
+  await page.route(`${BUCKET}/**`, (route) => route.fulfill(route.request().url().endsWith('/foto')
+    ? { contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PIXEL }
+    : { contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="documento.pdf"' }, body: '%PDF-1.4' }));
   await page.goto('/treinador/mensagens');
   await page.getByRole('list', { name: 'Conversas' }).getByRole('button', { name: /^Ana Fictícia/ }).click();
   return api;

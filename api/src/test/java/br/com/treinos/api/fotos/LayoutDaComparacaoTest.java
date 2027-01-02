@@ -29,28 +29,34 @@ class LayoutDaComparacaoTest {
         }
     }
 
-    /** Sem moldura: as fotos coladas enchem o quadro, com a logo sobre a emenda; no Stories, sem virar tira. */
+    /** Sem moldura: as fotos coladas de ponta a ponta, com a logo na faixa de baixo, a mesma de quando há moldura. */
     @Test
-    void semMolduraAsFotosEnchemOQuadro() {
-        confereColadas(FormatoDaArte.QUADRADO, 2, new Retangulo(540, 0, 540, 1080), new Retangulo(410, 450, 260, 180));
-        confereColadas(FormatoDaArte.FEED, 2, new Retangulo(540, 0, 540, 1350), new Retangulo(410, 585, 260, 180));
-        confereColadas(FormatoDaArte.STORIES, 2, new Retangulo(540, 285, 540, 1350), new Retangulo(410, 870, 260, 180));
-        // Número ímpar: no meio estaria o corpo da foto central, e a logo vai para o pé.
-        confereColadas(FormatoDaArte.QUADRADO, 3, new Retangulo(720, 90, 360, 900), new Retangulo(410, 770, 260, 180));
-        confereColadas(FormatoDaArte.QUADRADO, 4, new Retangulo(810, 202, 270, 675), new Retangulo(410, 449, 260, 180));
+    void semMolduraALogoFicaNaFaixaDeBaixo() {
+        confereColadas(FormatoDaArte.QUADRADO, 2, new Retangulo(540, 0, 540, 964), new Retangulo(240, 984, 600, 76));
+        confereColadas(FormatoDaArte.FEED, 2, new Retangulo(540, 0, 540, 1214), new Retangulo(240, 1236, 600, 92));
+        confereColadas(FormatoDaArte.STORIES, 2, new Retangulo(540, 250, 540, 1310), new Retangulo(240, 1584, 600, 86));
+        confereColadas(FormatoDaArte.QUADRADO, 3, new Retangulo(720, 32, 360, 900), new Retangulo(240, 984, 600, 76));
+        confereColadas(FormatoDaArte.STORIES, 4, new Retangulo(810, 567, 270, 675), new Retangulo(240, 1584, 600, 86));
+    }
+
+    /** Sem logo não há faixa: duas fotos enchem o Quadrado e o Feed; no Stories, sem virar tira. */
+    @Test
+    void semMolduraESemLogoAsFotosEnchemOQuadro() {
+        confereColadas(FormatoDaArte.QUADRADO, 2, new Retangulo(540, 0, 540, 1080), null);
+        confereColadas(FormatoDaArte.FEED, 2, new Retangulo(540, 0, 540, 1350), null);
+        confereColadas(FormatoDaArte.STORIES, 2, new Retangulo(540, 285, 540, 1350), null);
+        confereColadas(FormatoDaArte.FEED, 3, new Retangulo(720, 225, 360, 900), null);
     }
 
     private static void confereColadas(FormatoDaArte formato, int quantidade, Retangulo ultima, Retangulo logo) {
-        Arte arte = LayoutDaComparacao.arte(formato, quantidade, opcoes(null, true, 100, 0.75));
-        assertThat(arte.fundo()).isEqualTo("#111111");
-        // Só no Stories: a primeira foto desfocada atrás de tudo, sem entrar na conta dos quadros.
-        assertThat(arte.elementos().getFirst() instanceof Arte.Desfoque).isEqualTo(formato == FormatoDaArte.STORIES);
+        Arte arte = LayoutDaComparacao.arte(formato, quantidade, opcoes(null, logo != null, 100, 0.75));
         assertThat(arte.lugaresDasFotos().getFirst()).isEqualTo(new Retangulo(0, ultima.y(), ultima.largura(), ultima.altura()));
         assertThat(arte.lugaresDasFotos().getLast()).isEqualTo(ultima);
-        assertThat(arte.elementos()).filteredOn(Arte.Logo.class::isInstance).map(e -> ((Arte.Logo) e).lugar()).containsExactly(logo);
+        assertThat(arte.elementos()).filteredOn(Arte.Logo.class::isInstance).map(e -> ((Arte.Logo) e).lugar())
+                .containsExactlyElementsOf(logo == null ? List.of() : List.of(logo));
     }
 
-    /** Todas as combinações: fotos iguais e dentro do quadro, etiqueta inteira na foto; com moldura, título, logo e nome sem tocar nelas. */
+    /** Todas as combinações: fotos iguais e dentro do quadro, etiqueta inteira na foto; título, logo e nome sem tocar nelas; nunca uma faixa lisa. */
     @Test
     void nadaCobreAFoto() {
         List<LayoutDaComparacao.Moldura> molduras = new ArrayList<>(Arrays.asList(LayoutDaComparacao.Moldura.values()));
@@ -97,15 +103,14 @@ class LayoutDaComparacaoTest {
             } else if (elemento instanceof Arte.Texto t) {
                 assertThat(fotos).as(caso).noneMatch(f -> cruza(f, t.lugar()));
             } else if (elemento instanceof Arte.Logo l) {
-                if (moldura != null) {
-                    assertThat(fotos).as(caso).noneMatch(f -> cruza(f, l.lugar()));
-                } else {
-                    assertThat(l.lugar().y() > fotos.getFirst().y() + 72
-                            && l.lugar().y() + l.lugar().altura() < fotos.getFirst().y() + fotos.getFirst().altura()).as(caso).isTrue();
-                }
+                assertThat(fotos).as(caso).noneMatch(f -> cruza(f, l.lugar()));
             }
         }
         assertThat(etiquetas).as(caso).isEqualTo(quantidade == 2 ? 2 : 0);
+        // O que sobra em volta das fotos leva a primeira delas desfocada, atrás de tudo: sem moldura e na Escura do Stories.
+        boolean sobra = moldura == null ? fotos.getFirst().altura() < formato.altura()
+                : moldura == LayoutDaComparacao.Moldura.ESCURA && formato == FormatoDaArte.STORIES;
+        assertThat(arte.elementos().getFirst() instanceof Arte.Desfoque).as(caso).isEqualTo(sobra);
     }
 
     private static boolean cruza(Retangulo a, Retangulo b) {

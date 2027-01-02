@@ -114,12 +114,12 @@ test('com dieta e água, anamnese e atualização atrasada: a ordem é Hoje → 
   await expect(page.getByRole('button', { name: 'Ver dieta' })).toBeVisible();
   await expect(refeicoes).not.toContainText('3,0 L');
 
-  // Hoje: rótulo, nome, contagem, o botão primário e a nota.
+  // Hoje: rótulo, nome, contagem, o botão primário e o secundário ao lado (31/12).
   await expect(page.getByRole('heading', { name: 'Hoje', level: 2, exact: true })).toBeVisible();
   await expect(page.getByText('TREINO A')).toBeVisible();
   await expect(page.getByText('5 exercícios').first()).toBeVisible();
-  await expect(page.getByText('Consulte a lista antes de começar.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Começar treino: Peito e tríceps', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ver a lista: Peito e tríceps', exact: true })).toBeVisible();
 
   // Pendências: anamnese neutra e atualização atrasada (a única em vermelho), com a contagem.
   await expect(page.getByRole('heading', { name: 'Suas pendências' })).toBeVisible();
@@ -162,9 +162,9 @@ test('no celular (390px) o início é uma coluna só: Hoje → Dieta → Água �
   expect(y).toEqual([...y].sort((a, b) => a - b));
 });
 
-test('"Ver meu treino" abre a lista do dia de hoje', async ({ page }) => {
+test('"Ver a lista" abre a lista do dia de hoje', async ({ page }) => {
   await abrirInicio(page);
-  await page.getByRole('button', { name: /^Ver meu treino/ }).click();
+  await page.getByRole('button', { name: /^Ver a lista/ }).click();
   await expect(page).toHaveURL(/\/aluno\/sessao\/sa\?data=2026-10-19$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segunda · Peito e tríceps');
 });
@@ -183,7 +183,7 @@ test('N3: treino de hoje concluído: o cartão diz "Treino concluído · …" e 
     },
   });
   await expect(page.getByText('Treino concluído · Fiz tudo · 52 min', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Começar treino|Ver a lista)/ })).toHaveCount(0);
   await page.getByRole('button', { name: /^Ver resumo do treino/ }).click();
   await expect(page).toHaveURL(/\/aluno\/sessao\/sa\/concluido\?data=2026-10-19$/);
   await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
@@ -203,10 +203,10 @@ test('a divisão de outro dia abre hoje e a tela do dia deixa escolher uma data 
   await expect(page.getByText('Você está registrando o treino de')).toBeVisible();
 });
 
-test('no celular (390 px) o botão "Ver meu treino" aparece na primeira tela, com a dieta numa linha só', async ({ page }) => {
+test('no celular (390 px) o botão "Começar treino" aparece na primeira tela, com a dieta numa linha só', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await abrirInicio(page);
-  const botao = page.getByRole('button', { name: /^Ver meu treino/ });
+  const botao = page.getByRole('button', { name: /^Começar treino/ });
   await expect(botao).toBeVisible();
   const caixa = await caixaParada(botao);
   expect(caixa!.y + caixa!.height).toBeLessThanOrEqual(844 - 64);
@@ -265,7 +265,7 @@ test('falha ao carregar a dieta oferece "Tentar de novo" e não diz que não foi
 test('dia de descanso: "Hoje é dia de descanso." e nenhum botão de treino', async ({ page }) => {
   await abrirInicio(page, { sessoes: [sessaoFalsa('sb', 'Costas e bíceps', 3, 4), sessaoFalsa('sc', 'Pernas', 5, 6)] });
   await expect(page.getByText('Hoje é dia de descanso.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Começar treino|Ver a lista)/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Divisões da semana' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Treino', exact: true }).click();
   await expect(divisao(page, /^Divisão A, Costas e bíceps, Quarta · 4 exercícios$/)).toBeVisible();
@@ -328,7 +328,7 @@ test('plano sem dia fixo: "Qual é o treino de hoje?" e "Escolher treino" abre a
   await abrirInicio(page, { sessoes: [sessaoFalsa('sa', 'Corpo todo 1', null, 5), sessaoFalsa('sb', 'Corpo todo 2', null, 4)] });
   await expect(page.getByText('Qual é o treino de hoje?')).toBeVisible();
   await expect(page.getByText('TREINO A')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Ver meu treino' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Começar treino|Ver a lista)/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Divisões da semana' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Escolher treino' }).click();
   await expect(page).toHaveURL(/\/aluno\/treino$/);

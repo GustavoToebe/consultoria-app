@@ -4,7 +4,6 @@ import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 
 import type { AvisoDeNotaNoTreino, AvisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import type { SessaoConcluidaDoServidor } from '../../api/tipos';
-import type { TamanhoDoBloco } from '../../dominio/painelBlocos';
 import type { Fonte } from '../../dominio/painelDoInicio';
 import { CartaoNotasNoTreino } from './CartaoNotasNoTreino';
 
@@ -85,8 +84,8 @@ jest.mock('../../ui/Folha', () => ({
     visivel ? require('react').createElement(require('react-native').View, { testID: 'folha', accessibilityLabel: titulo }, faixa, children) : null,
 }));
 jest.mock('../treinoConcluido/FolhaTreinoConcluido', () => ({
-  FolhaTreinoConcluido: ({ alunoId, sessao, aoFechar }: { alunoId: string; sessao: { id: string } | null; aoFechar: () => void }) =>
-    sessao ? require('react').createElement(require('react-native').Pressable, { testID: 'ver-treino', accessibilityLabel: `${alunoId}:${sessao.id}`, onPress: aoFechar }) : null,
+  FolhaTreinoConcluido: ({ alunoId, sessao, aoFechar, exercicioUid }: { alunoId: string; sessao: { id: string } | null; aoFechar: () => void; exercicioUid?: string }) =>
+    sessao ? require('react').createElement(require('react-native').Pressable, { testID: 'ver-treino', accessibilityLabel: `${alunoId}:${sessao.id}`, exercicioUid, onPress: aoFechar }) : null,
 }));
 jest.mock('../../api/rotas', () => ({
   sessoesConcluidasDoAlunoParaTreinador: (...a: [string, string, string]) => mockSessoes(...a),
@@ -106,10 +105,10 @@ function aviso(id: string, alunoNome: string, criadoEm: string, extra: Partial<A
 const pronta = (avisos: AvisoDeNotaNoTreino[], totalParaVer = avisos.filter((a) => !a.vistoEm).length): Fonte<AvisosDeNotaNoTreino> =>
   ({ situacao: 'pronta', dados: { avisos, totalParaVer } });
 
-function montar(fonte: Fonte<AvisosDeNotaNoTreino>, extra: { tamanho?: TamanhoDoBloco; aoAtualizar?: () => void } = {}) {
+function montar(fonte: Fonte<AvisosDeNotaNoTreino>, extra: { dias?: number; aoAtualizar?: () => void } = {}) {
   let r!: ReactTestRenderer;
   Renderer.act(() => {
-    r = Renderer.create(<CartaoNotasNoTreino fonte={fonte} tamanho={extra.tamanho ?? 2} hoje={HOJE} aoAtualizar={extra.aoAtualizar ?? (() => undefined)} />);
+    r = Renderer.create(<CartaoNotasNoTreino fonte={fonte} dias={extra.dias} hoje={HOJE} aoAtualizar={extra.aoAtualizar ?? (() => undefined)} />);
   });
   return r;
 }
@@ -158,6 +157,11 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     expect(textos(montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z', { vistoEm: '2026-11-30T13:00:00Z' })])))).toContain('Nenhuma nota para ver nos últimos 14 dias.');
   });
 
+  test('o período escolhido vale nos textos do cartão e do modal', () => {
+    expect(textos(montar(pronta([]), { dias: 7 }))).toContain('Nenhuma nota para ver nos últimos 7 dias.');
+    expect(textos(montar(pronta([]), { dias: 1 }))).toContain('Nenhuma nota para ver nas últimas 24 horas.');
+  });
+
   test('não carregou: erro com "Tentar de novo"', () => {
     const tentar = jest.fn();
     const erro = montar({ situacao: 'falhou' }, { aoAtualizar: tentar }).root.findByProps({ testID: 'erro' });
@@ -190,7 +194,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
 
   test('uma coluna mostra 3 alunos; "Ver todas as notas (N)" abre a folha com todas; com a lista cortada em 50, o N é o total da API', () => {
     const muitas = Array.from({ length: 4 }, (_, i) => aviso(`x${i}`, `Aluno${i}`, `2026-11-30T0${i}:00:00Z`));
-    const r = montar(pronta(muitas), { tamanho: 1 });
+    const r = montar(pronta(muitas));
     expect(linhas(r)).toHaveLength(3);
     const ver = r.root.findByProps({ testID: 'ver-todas' });
     expect(ver.props.accessibilityLabel).toBe('Ver todas as notas (4)');
@@ -215,6 +219,8 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     expect(mockSessoes).toHaveBeenCalledWith('al-Ana', '2026-11-30', '2026-11-30');
     const folha = r.root.findByProps({ testID: 'ver-treino' });
     expect(folha.props.accessibilityLabel).toBe('al-Ana:s1');
+    // A folha sabe de qual exercício é a nota, para rolar até ele.
+    expect(folha.props.exercicioUid).toBe('ex-a1');
     Renderer.act(() => folha.props.onPress());
     expect(r.root.findAllByProps({ testID: 'ver-treino' })).toHaveLength(0);
     expect(atualizar).toHaveBeenCalledTimes(1);
@@ -269,7 +275,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     const cortada = aviso('a1', 'Ana', '2026-11-30T12:00:00Z', { trecho: 'Senti o joelho na descida e não consegui subir a carga…' });
     const curta = aviso('b1', 'Bruno', '2026-11-30T11:00:00Z');
     const enchimento = [aviso('c1', 'Caio', '2026-11-30T10:00:00Z'), aviso('d1', 'Davi', '2026-11-30T09:00:00Z')];
-    const r = montar(pronta([cortada, curta, ...enchimento]), { tamanho: 1 });
+    const r = montar(pronta([cortada, curta, ...enchimento]));
     // No cartão do painel: só o trecho, sem o botão.
     expect(r.root.findAllByProps({ testID: 'botao-Ver nota inteira' })).toHaveLength(0);
     Renderer.act(() => r.root.findByProps({ testID: 'ver-todas' }).props.onPress());
@@ -288,14 +294,14 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     expect(textos(r)).toContain(`“${inteira}”`);
 
     // Sem permissão: a ficha devolve o texto nulo; fica o trecho e a razão curta.
-    const r2 = montar(pronta([cortada, curta, ...enchimento]), { tamanho: 1 });
+    const r2 = montar(pronta([cortada, curta, ...enchimento]));
     Renderer.act(() => r2.root.findByProps({ testID: 'ver-todas' }).props.onPress());
     mockNotas.mockResolvedValueOnce({ notas: [{ sessaoUid: 'sessao-a', exercicioUid: 'ex-a1', data: '2026-11-30', texto: null }] });
     await tocar(r2.root.findAllByProps({ testID: 'botao-Ver nota inteira' }).filter((n) => typeof n.props.onPress === 'function')[0]);
     expect(textos(r2)).toEqual(expect.arrayContaining(['“Senti o joelho na descida e não consegui subir a carga…”', 'Sem permissão para ver a nota inteira.']));
 
     // 403 da ficha: o mesmo (trecho e razão curta), sem alerta vermelho.
-    const r3 = montar(pronta([cortada, curta, ...enchimento]), { tamanho: 1 });
+    const r3 = montar(pronta([cortada, curta, ...enchimento]));
     Renderer.act(() => r3.root.findByProps({ testID: 'ver-todas' }).props.onPress());
     mockNotas.mockRejectedValueOnce(Object.assign(new Error('Proibido'), { status: 403 }));
     await tocar(r3.root.findAllByProps({ testID: 'botao-Ver nota inteira' }).filter((n) => typeof n.props.onPress === 'function')[0]);
@@ -348,7 +354,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     const r = montar(pronta([
       aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('b1', 'Bruno', '2026-11-29T12:00:00Z'), aviso('c1', 'Caio', '2026-11-28T12:00:00Z'),
       aviso('d1', 'Davi', '2026-11-27T12:00:00Z'),
-    ]), { tamanho: 1 });
+    ]));
     Renderer.act(() => r.root.findByProps({ testID: 'ver-todas' }).props.onPress());
     expect(r.root.findAllByProps({ testID: 'confirmar-todas' })).toHaveLength(0);
     Renderer.act(() => r.root.findByProps({ testID: 'botao-Marcar todas como vistas' }).props.onPress());
@@ -377,7 +383,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     const r = montar(pronta([
       aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('a2', 'Ana', '2026-11-30T11:00:00Z', { exercicioNome: 'Supino', dor: true }),
       aviso('b1', 'Bruno', '2026-11-29T12:00:00Z'), aviso('c1', 'Caio', '2026-11-28T12:00:00Z'), aviso('d1', 'Davi', '2026-11-27T12:00:00Z'),
-    ]), { tamanho: 1 });
+    ]));
     abrirModal(r);
     // Só dor: nada para marcar.
     Renderer.act(() => porId(r, 'filtro-dor')[0].props.onPress());
@@ -393,7 +399,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
 
   test('a que o servidor manteve por falar em dor volta para a lista e fica fora do "Desfazer"', async () => {
     mockMarcarTodas.mockResolvedValue({ marcadas: 3, mantidasPorDor: ['b1'] });
-    const r = montar(pronta(['Ana', 'Bruno', 'Caio', 'Davi'].map((n, i) => aviso(`${n[0].toLowerCase()}1`, n, `2026-11-30T1${i}:00:00Z`))), { tamanho: 1 });
+    const r = montar(pronta(['Ana', 'Bruno', 'Caio', 'Davi'].map((n, i) => aviso(`${n[0].toLowerCase()}1`, n, `2026-11-30T1${i}:00:00Z`))));
     abrirModal(r);
     await tocar(porId(r, 'botao-Marcar todas como vistas')[0]);
     await tocar(porId(r, 'confirmar-todas')[0]);
@@ -406,7 +412,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
   test('já vistas: quem viu e quando, e "Voltar para a lista" devolve a nota e a contagem na hora', async () => {
     const vista = aviso('v1', 'Vera', '2026-11-30T12:00:00Z', { vistoEm: '2026-11-30T18:02:00Z', vistoPorNome: 'Saraiva' });
     const paraVer = ['Ana', 'Bruno', 'Caio', 'Davi'].map((n) => aviso(n, n, '2026-11-30T10:00:00Z'));
-    const r = montar(pronta([vista, ...paraVer]), { tamanho: 1 });
+    const r = montar(pronta([vista, ...paraVer]));
     expect(textos(r)).toContain('Ver todas as notas (4)');
     abrirModal(r);
     Renderer.act(() => porId(r, 'filtro-vistas')[0].props.onPress());
@@ -418,7 +424,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
 
   test('sem REGISTRO_REAGIR não há "Marcar como vista" nem "Marcar todas" (a nota continua abrindo o treino)', () => {
     mockPodeReagir = false;
-    const r = montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('b1', 'Bruno', '2026-11-29T12:00:00Z')]), { tamanho: 1 });
+    const r = montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('b1', 'Bruno', '2026-11-29T12:00:00Z')]));
     expect(r.root.findAllByProps({ testID: 'botao-Marcar como vista' })).toHaveLength(0);
     expect(linhas(r)).toHaveLength(2);
   });

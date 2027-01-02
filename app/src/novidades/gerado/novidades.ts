@@ -3,6 +3,520 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-adiantar-e-renovar",
+    "data": "2027-01-01",
+    "titulo": "Adiante mensalidades e renove a parcela única",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na ficha do aluno, Adiantar mensalidade gera de 1 a 6 mensalidades antes da hora, e Renovar abre o próximo ciclo da parcela única. Os dois mostram o antes e o depois, e nada é cobrado nem enviado na hora.",
+    "corpo": "- **Adiantar mensalidade** mostra as novas, o que já estava em aberto e o total antes de confirmar.\n- **Renovar** também aparece em \"Encerraram sem renovar\", na Visão geral do Financeiro, e na ficha de quem já pagou a parcela única.",
+    "prs": [
+      680
+    ]
+  },
+  {
+    "id": "nov-2027-01-antes-e-depois-alinhado",
+    "data": "2027-01-01",
+    "titulo": "Antes e depois: alinhar os corpos ficou à mão",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ATUALIZACAO_LER"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Criar imagem, o botão Alinhar corpos fica junto da prévia, a logo sai numa faixa só dela e os Stories não têm mais faixa preta.",
+    "corpo": "- **Alinhar corpos** agora fica embaixo da prévia, sem abrir nenhuma aba. Na primeira vez, uma dica mostra como mexer nas fotos.\n- Sem moldura, a **logo** fica numa faixa embaixo, e não mais em cima da emenda das fotos.\n- Nos **Stories** sem moldura ou com a moldura Escura, o que sobra em volta das fotos leva a própria foto desfocada, nunca uma faixa preta.\n- A imagem que você baixa é igual à prévia, com ou sem moldura.",
+    "prs": [
+      662
+    ]
+  },
+  {
+    "id": "nov-2027-01-arrastar-entre-grupos",
+    "data": "2027-01-01",
+    "titulo": "Arraste o exercício para outra sessão e o alimento para outra refeição",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A mesma alça que muda a ordem agora leva o exercício até a aba de outra sessão e o alimento até outra refeição, com Desfazer.",
+    "corpo": "- **Treino:** segure a alça do exercício e solte na aba da sessão. Ele entra no fim dela, e o dia de cada sessão continua o mesmo.\n- **Dieta:** solte o alimento sobre outra refeição, ou use **Mover para outra refeição…** no ⋯. Ele entra no fim da primeira opção, com os mesmos valores.\n- **Sem mouse:** pegue a alça com Espaço e siga com as setas até passar da última posição.\n- **Soltou errado:** toque em **Desfazer**. O plano publicado só muda quando você publicar.",
+    "prs": [
+      666
+    ]
+  },
+  {
+    "id": "nov-2027-01-arrastar-perguntas-e-paginas",
+    "data": "2027-01-01",
+    "titulo": "Arraste perguntas, seções e páginas do post",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "QUESTIONARIO_ALTERAR",
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No questionário e nos posts, a ordem muda arrastando pela alça. As setas continuam.",
+    "corpo": "- **Questionário:** seções, perguntas e opções.\n- **Posts:** as páginas do carrossel, pela miniatura.\n- Depois de soltar, **Desfazer** volta a ordem de antes.",
+    "prs": [
+      674
+    ]
+  },
+  {
+    "id": "nov-2027-01-avisos-do-fim-do-teste",
+    "data": "2027-01-01",
+    "titulo": "O fim do teste grátis agora chega por e-mail e notificação",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "CONTA_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/minha-conta",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O administrador é avisado quando faltam 2 dias, no último dia e quando o teste acaba, com o botão para escolher o plano.",
+    "corpo": "- Cada aviso chega uma vez, só para o administrador da consultoria.\n- Quem já escolheu um plano não recebe.",
+    "prs": [
+      678
+    ]
+  },
+  {
+    "id": "nov-2027-01-avisos-no-sino",
+    "data": "2027-01-01",
+    "titulo": "Mais avisos no sino, e você escolhe quais",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/ajustes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O sino avisa atraso na atualização, contrato assinado e cobrança paga online. Em Aparência e preferências você liga e desliga os seus.",
+    "corpo": "- Também dá para desligar a resposta de aluno às mensagens e o interessado novo.\n- Cada pessoa só vê o que o perfil dela permite.\n- Os avisos novos aparecem só no sino, sem notificação no celular.",
+    "prs": [
+      677
+    ]
+  },
+  {
+    "id": "nov-2027-01-cor-do-tipo-de-serie",
+    "data": "2027-01-01",
+    "titulo": "Escolha a cor de cada tipo de série",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [
+      "MODELO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na metodologia, abra um tipo de série e escolha a cor dele. A mesma cor aparece no treino e no app do aluno; \"Voltar à cor padrão\" desfaz.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-ficha-com-menos-toques",
+    "data": "2027-01-01",
+    "titulo": "Ficha do aluno com menos toques",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Setas para o próximo aluno da lista, convite direto no WhatsApp e as alterações da anamnese aplicadas de uma vez.",
+    "corpo": "- **Aluno anterior e próximo:** na ficha aberta pela lista de Alunos, as setas andam na mesma ordem, com a mesma busca e os mesmos filtros, e mantêm a aba.\n- **Convidar pelo WhatsApp:** no Acesso ao app, gera o convite e abre a conversa com a mensagem pronta. Quem envia é você.\n- **Aplicar todas ao cadastro:** na anamnese com duas ou mais alterações para revisar, uma confirmação mostra o antes e o depois de cada uma.",
+    "prs": [
+      674
+    ]
+  },
+  {
+    "id": "nov-2027-01-forca-e-jeito-do-over",
+    "data": "2027-01-01",
+    "titulo": "Força do Over mais clara, e o caminho quando ele não faz",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "AGENTE_USAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/configuracoes/assistente-de-ia?ver=aparencia",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A força do Over fica no topo da conversa, e cada resposta mostra os créditos que gastou. Mudar o treino e Mudar a dieta voltaram ao começo da conversa. Quando ele não faz algo, mostra o botão da tela certa.",
+    "corpo": "- **Força e jeito do Over**, em Configurações › Assistente de IA: a força de um lado, com o gasto de cada uma e os créditos que restam, e o jeito de responder do outro.\n- **Na conversa**, o botão no topo troca a força só daquela conversa. **No post**, a força e o gasto previsto aparecem antes de gerar.\n- **Mudar o treino** e **Mudar a dieta**: o Over mostra a proposta, e você toca em **Aplicar no rascunho** ou **Recusar**. Nada muda antes disso.\n- **Dois alunos com o mesmo nome:** ele mostra a lista, com o que separa um do outro, e você escolhe.",
+    "prs": [
+      664
+    ]
+  },
+  {
+    "id": "nov-2027-01-inicio-notas-e-agenda",
+    "data": "2027-01-01",
+    "titulo": "Início: período nas notas e agenda mais limpa",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Notas para ver, o filtro escolhe o período e tocar numa nota abre o treino já no exercício dela. A Agenda do Início mostra os Próximos 30 dias e avisa quando neles só há aniversários.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-liberar-aluno-e-avisos-de-uma-vez",
+    "data": "2027-01-01",
+    "titulo": "Libere o aluno e envie os avisos de uma vez",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_ALTERAR",
+      "REGISTRO_REAGIR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao cadastrar um aluno, envie o acesso, use um pacote e contrate o plano na mesma folha. Nas Automações, envie todos os avisos depois de conferir a lista.",
+    "corpo": "- **Novo aluno:** depois de salvar, uma folha reúne enviar acesso, usar pacote (entra como rascunho) e contratar plano. Tudo é opcional.\n- **Automações, Para revisar:** Enviar todos no app mostra cada mensagem antes, para você desmarcar quem não deve receber.",
+    "prs": [
+      675
+    ]
+  },
+  {
+    "id": "nov-2027-01-link-com-nome",
+    "data": "2027-01-01",
+    "titulo": "Sua página de profissional com o seu nome no link",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "VITRINE_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/vitrine/perfil-profissional",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Vitrine, Perfil profissional, escolha um link como overtraining.app/t/seu-nome. Ele mostra nome e imagem ao ser colado no WhatsApp e no Instagram e tem QR code para baixar.",
+    "corpo": "- O endereço é único e o link antigo, o do código, continua funcionando.\n- Se você trocar o nome, os anteriores continuam seus e levam à página nova.",
+    "prs": [
+      679
+    ]
+  },
+  {
+    "id": "nov-2027-01-marcar-todas",
+    "data": "2027-01-01",
+    "titulo": "No treino: marque as séries de uma vez e leve o peso para as próximas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno",
+    "video": null,
+    "capitulos": [],
+    "resumo": "\"Usar nas próximas\" preenche as séries iguais com o que você digitou. \"Marcar todas\" marca as que faltam sem inventar peso nem repetição, e dá para desfazer.",
+    "corpo": "",
+    "prs": [
+      668
+    ]
+  },
+  {
+    "id": "nov-2027-01-menos-toques-cobranca-e-contrato",
+    "data": "2027-01-01",
+    "titulo": "Menos toques na cobrança e no contrato",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "FINANCEIRO_ALTERAR",
+      "CONTRATO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Crie uma cobrança pela ficha com o aluno já escolhido e gere contratos direto na tela Contratos.",
+    "corpo": "- **Ficha, no Plano contratado:** Nova cobrança abre com o aluno já escolhido.\n- **Contratos:** Gerar contrato começa pela escolha do aluno e abre a geração na ficha dele.",
+    "prs": [
+      675
+    ]
+  },
+  {
+    "id": "nov-2027-01-pagamento-abre-no-meu-plano",
+    "data": "2027-01-01",
+    "titulo": "O aviso de pagamento abre direto em Meu plano",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Tocar em Pagamento em aberto ou em Pausa do acesso, no Início, abre a Conta já em Meu plano, com a cobrança à vista.",
+    "corpo": "",
+    "prs": [
+      675
+    ]
+  },
+  {
+    "id": "nov-2027-01-profissao-de-quem-respondeu",
+    "data": "2027-01-01",
+    "titulo": "Preencher a profissão de quem já respondeu",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Interessados",
+    "para": [
+      "ALUNO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/interessados",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Interessados, o menu ⋯ tem \"Preencher profissão de quem já respondeu\": o app usa a anamnese e a inscrição e não troca o que já está preenchido.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-rascunho-do-campeonato",
+    "data": "2027-01-01",
+    "titulo": "A marca do campeonato não se perde sem internet",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/aluno/comunidade",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que você preencheu para enviar, com o vídeo, fica guardado no aparelho mesmo se o app fechar, até enviar, descartar ou sair da conta, por no máximo 30 dias.",
+    "corpo": "- **Onde fica:** em Comunidade, na aba Campeonatos, toque em Enviar marca.\n- **Sem internet:** preencha à vontade; o envio acontece quando a conexão voltar, no seu toque.\n- **Mudou de ideia:** toque em **Descartar**.",
+    "prs": [
+      666
+    ]
+  },
+  {
+    "id": "nov-2027-01-resultado-comparar-com",
+    "data": "2027-01-01",
+    "titulo": "Resultado do mês: escolha com qual mês comparar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro?aba=lancamentos&parte=resultado",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Movimentações, Resultado, o Comparar com deixa escolher um dos 12 meses anteriores, como o mesmo mês do ano passado. O resultado do mês saiu da Visão geral, que repetia esta tela.",
+    "corpo": "",
+    "prs": [
+      667
+    ]
+  },
+  {
+    "id": "nov-2027-01-segunda-conta-e-saldo",
+    "data": "2027-01-01",
+    "titulo": "Contas: nome da segunda conta do mesmo banco",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A segunda conta no mesmo banco já vem com o número no nome, como \"Caixa 2\". E o Saldo inicial diz de que dia é o valor pedido.",
+    "corpo": "",
+    "prs": [
+      665
+    ]
+  },
+  {
+    "id": "nov-2027-01-sem-registro-por-motivo",
+    "data": "2027-01-01",
+    "titulo": "Sem registro agora mostra o motivo de cada aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "REGISTRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/sem-registro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Nunca entrou no app, entrou e não registrou, ou parou: filtre por motivo e chame no WhatsApp com um texto próprio para cada caso.",
+    "corpo": "",
+    "prs": [
+      668
+    ]
+  },
+  {
+    "id": "nov-2027-01-tarefas-no-computador",
+    "data": "2027-01-01",
+    "titulo": "Tarefas no aplicativo de computador",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O aplicativo de computador tem a sua lista de tarefas, com dia, hora, repetição e o aluno ligado a cada uma.",
+    "corpo": "Fica no menu, em Acompanhamento, e só você vê a sua lista.\n\n- Escreva e aperte Enter para criar; toque na bolinha para concluir.\n- Com hora, o computador avisa quando ela chega, com o aplicativo aberto.\n- Na ficha do aluno, **Criar tarefa** já abre com ele escolhido.",
+    "prs": [
+      681
+    ]
+  },
+  {
+    "id": "nov-2027-01-trazer-alimentos",
+    "data": "2027-01-01",
+    "titulo": "Traga a sua planilha de alimentos pelo Trazer pronto",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Biblioteca",
+    "para": [
+      "BIBLIOTECA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/biblioteca",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Biblioteca › Alimentos, o botão Trazer pronto lê a sua planilha ou o texto copiado dela, mostra o que achou e só então grava.",
+    "corpo": "- Quem já está na biblioteca com o mesmo nome fica como está.\n- A TACO já está no app: não precisa trazer.",
+    "prs": [
+      677
+    ]
+  },
+  {
+    "id": "nov-2027-01-trocar-plano-sem-encerrar",
+    "data": "2027-01-01",
+    "titulo": "Troque o plano do aluno sem encerrar a contratação",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na ficha do aluno, Trocar plano mostra o antes e o depois da contratação e de cada cobrança em aberto, e só grava quando você confirma. Na Visão geral do Financeiro, o recebido por plano agora fecha com o total, com a linha Avulsas e acordos.",
+    "corpo": "- Escolha se o valor novo vale **no próximo ciclo** ou **agora**. Treino e dieta mudam na hora, nas duas opções.\n- Cobranças pagas e vencidas não mudam.\n- Se a primeira cobrança do plano novo ficar longe, a data aparece em destaque antes de confirmar.",
+    "prs": [
+      676
+    ]
+  },
+  {
+    "id": "nov-2027-01-varios-suplementos-de-uma-vez",
+    "data": "2027-01-01",
+    "titulo": "Adicione vários suplementos de uma vez na dieta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Dieta",
+    "para": [
+      "DIETA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em 'Suplemento da biblioteca', marque todos os que quer e adicione de uma vez, como nos alimentos.",
+    "corpo": "- As marcas continuam quando você muda a busca, e o rodapé mostra os nomes marcados.\n- **Ergogênico da biblioteca** funciona do mesmo jeito.\n- A dose, o horário e a observação continuam por sua conta.",
+    "prs": [
+      674
+    ]
+  },
+  {
+    "id": "nov-2027-01-visto-e-proximo",
+    "data": "2027-01-01",
+    "titulo": "Dê o visto e passe para o próximo treino num toque",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Treino",
+    "para": [
+      "REGISTRO_REAGIR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/treinos-concluidos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No Início, em Treinos concluídos, o treino aberto agora tem Marcar como visto e Visto e próximo.",
+    "corpo": "- **Visto e próximo** marca o treino aberto e já mostra o seguinte da lista. No último, marca e fecha.\n- **Marcar como visto** continua podendo ser desfeito: toque de novo.\n- É o mesmo visto da ficha do aluno.",
+    "prs": [
+      674
+    ]
+  },
+  {
     "id": "nov-2026-12-achar-e-abrir-o-aluno",
     "data": "2026-12-31",
     "titulo": "Menos toques para achar e abrir o aluno",
@@ -24,6 +538,23 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-app-de-computador",
+    "data": "2026-12-31",
+    "titulo": "Overtraining para Windows e Mac",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O Overtraining tem aplicativo de computador, com abas e atalhos de teclado. Baixe em Aparência e preferências ou em overtraining.app/baixar.",
+    "corpo": "É a mesma conta do navegador, e depois de instalado o aplicativo se atualiza sozinho.\n\n- Baixe em [overtraining.app/baixar](https://www.overtraining.app/baixar).\n- Na primeira vez, o Windows ou o Mac avisa antes de abrir: a página de download diz como seguir.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-chave-pix-na-conta",
     "data": "2026-12-31",
     "titulo": "A chave Pix aparece no cadastro da conta",
@@ -42,6 +573,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "Em **Dados para receber**, a conta mostra a sua chave Pix, com parte escondida, para você conferir sem sair dali. Para trocar, use **Alterar em Recebimento**.",
     "prs": [
       642
+    ]
+  },
+  {
+    "id": "nov-2026-12-comecar-treino-no-inicio",
+    "data": "2026-12-31",
+    "titulo": "Começar o treino e marcar a refeição direto no Início",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "No Início, 'Começar treino' abre o primeiro exercício num toque, e o cartão da Dieta traz a próxima refeição com o ✓ para marcar ali mesmo.",
+    "corpo": "- **Começar treino:** no cartão Hoje, vai direto ao primeiro exercício. Para conferir antes, **Ver a lista** fica ao lado.\n- **Próxima refeição:** aparece no cartão da Dieta quando a marcação está ligada e a refeição tem horário. Tocar de novo desmarca.",
+    "prs": [
+      670
     ]
   },
   {
@@ -85,6 +635,46 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-cuidados-de-saude",
+    "data": "2026-12-31",
+    "titulo": "Alergias, lesões, dores e liberação médica num lugar só na ficha",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O cartão Cuidados de saúde substitui o histórico de lesões na ficha do aluno. As lesões já registradas continuam lá. O app ainda não confere o plano com estes cuidados.",
+    "corpo": "- Em **Cadastrar**, escolha o tipo: alergia, intolerância, lesão, dor, condição de saúde, cirurgia, medicamento, gestação ou outra restrição.\n- A **liberação médica** fica no pé do cartão, com data, validade e anexo.\n- A anotação interna é só da equipe.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-enviar-e-abrir-a-proxima",
+    "data": "2026-12-31",
+    "titulo": "Enviar o feedback e já abrir a próxima atualização",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Atualizações",
+    "para": [
+      "ATUALIZACAO_RESPONDER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/atualizacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ao revisar pela lista de Atualizações, 'Enviar e abrir a próxima' envia o feedback e abre a seguinte num toque só. 'Enviar feedback' continua ao lado.",
+    "corpo": "Quando a fila acaba, o feedback é enviado e o app avisa \"Nada mais para revisar\".",
+    "prs": [
+      670
+    ]
+  },
+  {
     "id": "nov-2026-12-estilo-do-elo",
     "data": "2026-12-31",
     "titulo": "O aluno escolhe o estilo do próprio elo",
@@ -120,6 +710,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "Se o aluno treinou sem internet e você já tinha mudado o plano, o que ele marcou chega mesmo assim (por até 60 dias). Quando a pasta antiga foi finalizada, o que ele fez nos dias seguintes aparece na ficha como **Feito no plano anterior**. Com o plano novo no aparelho, ele termina o treino que já tinha começado e não começa outro no antigo.",
     "prs": [
       654
+    ]
+  },
+  {
+    "id": "nov-2026-12-mais-atalhos-no-perfil",
+    "data": "2026-12-31",
+    "titulo": "Mais atalhos no Perfil, com as suas favoritas primeiro",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/perfil",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No celular, Perfil › Atalhos agora leva também a Contratos, Números, Comunidade, Posts, Vitrine, Automações, Satisfação e Sem registro, conforme o seu perfil.",
+    "corpo": "As telas que você marca com a estrela em **Buscar telas** aparecem primeiro.",
+    "prs": [
+      670
     ]
   },
   {
@@ -220,6 +829,27 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-registrar-pagamento-na-linha",
+    "data": "2026-12-31",
+    "titulo": "Registrar pagamento direto na linha da cobrança",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Cobranças, o botão de registrar o pagamento agora fica na linha, e o Financeiro abre na última aba que você usou.",
+    "corpo": "- A revisão e a confirmação continuam: nada é registrado com um toque só.\n- A última aba fica guardada neste aparelho.",
+    "prs": [
+      670
+    ]
+  },
+  {
     "id": "nov-2026-12-resultado-do-mes",
     "data": "2026-12-31",
     "titulo": "Resultado do mês por categoria no Financeiro",
@@ -259,6 +889,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Responsável:** continua dando para escolher outra pessoa da equipe.\n- **Reagendar:** ao tirar o responsável, o retorno passa para quem salvou.",
     "prs": [
       653
+    ]
+  },
+  {
+    "id": "nov-2026-12-varios-alimentos-de-uma-vez",
+    "data": "2026-12-31",
+    "titulo": "Adicione vários alimentos de uma vez na dieta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Dieta",
+    "para": [
+      "DIETA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em 'Novo alimento', marque todos os alimentos que quer e adicione de uma vez, como já era nos exercícios.",
+    "corpo": "- As marcas continuam quando você muda a busca ou os filtros, e o rodapé mostra os nomes marcados.\n- O primeiro já abre para ajustar a quantidade.\n- **Trocar alimento** continua um por vez.",
+    "prs": [
+      670
     ]
   },
   {

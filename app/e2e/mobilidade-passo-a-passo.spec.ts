@@ -339,7 +339,7 @@ test('com treino hoje: Início com o cartão depois do Hoje, "Começar treino" n
   const base = await sessaoDeAlunoComTreino(page, [sessaoFalsa('sa', 'Peito e tríceps', 1, 6)]);
   await abrir(page, { base, caminho: '/aluno', doServidor: [feito('soltura', 'gato'), feito('soltura', 'ombro'), feito('quadril', 'cocoras')] });
   const cartao = page.getByRole('link', { name: 'Mobilidade, 3 de 4 feitos hoje. Continuar' });
-  const treino = page.getByRole('button', { name: /^Ver meu treino/ });
+  const treino = page.getByRole('button', { name: /^Começar treino/ });
   const [y, yTreino] = [(await caixaParada(cartao))!, (await caixaParada(treino))!];
   expect(yTreino.y + yTreino.height).toBeLessThanOrEqual(844);
   expect(y.y).toBeGreaterThan(yTreino.y);
@@ -368,11 +368,11 @@ test('aba Treino no celular: o cartão no topo, antes das divisões, no lugar da
 test('Início sem o cartão: sem mobilidade publicada, fora do período ou com falha ao buscar', async ({ page }) => {
   const base = await sessaoDeAlunoComTreino(page, [sessaoFalsa('sa', 'Peito e tríceps', 1, 6)]);
   await abrir(page, { base, caminho: '/aluno', extra: { 'GET /aluno/mobilidade': erroApi(404, 'Sem mobilidade publicada.') } });
-  await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Começar treino/ })).toBeVisible();
   await expect(page.getByTestId('cartao-mobilidade')).toHaveCount(0);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await abrir(page, { base, caminho: '/aluno', extra: { 'GET /aluno/mobilidade': { corpo: { mobilidade: { ...versaoCom(CONTEUDO), inicio: '2026-08-01', fim: '2026-08-31' } } } } });
-  await expect(page.getByRole('button', { name: /^Ver meu treino/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Começar treino/ })).toBeVisible();
   await expect(page.getByTestId('cartao-mobilidade')).toHaveCount(0);
 });
 

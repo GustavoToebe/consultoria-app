@@ -21,7 +21,7 @@ export interface ItemDoCelular {
  * lado do toque da linha, nunca dentro dele (botão dentro de botão some para o leitor de tela). `selecionada` (as
  * Cobranças marcadas): seleção neutra do app (fundo `sobre`, sem borda nem cor de ação, D18.3); a caixa marcada continua dizendo o estado.
  */
-export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar, rotuloDaLinha, larguraMinima = 760, inicio, fim, selecionada, vao, alinharLinhas }: {
+export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar, rotuloDaLinha, larguraMinima = 760, inicio, fim, acao, larguraDaAcao = 0, tituloDaAcao, selecionada, vao, alinharLinhas }: {
   rotulo: string;
   linhas: readonly T[];
   chave: (linha: T) => string;
@@ -32,6 +32,12 @@ export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar
   larguraMinima?: number;
   inicio?: (linha: T) => ReactNode;
   fim?: (linha: T) => ReactNode;
+  /** A ação mais usada da linha, à vista e fora do toque (31/12, "Registrar pagamento"): antes do `fim` na tabela, embaixo do cartão no celular. */
+  acao?: (linha: T) => ReactNode;
+  /** Largura reservada para a `acao` na tabela (igual em toda linha, também na que não a tem). */
+  larguraDaAcao?: number;
+  /** Cabeçalho da coluna, quando a `acao` divide o lugar com um dado (o "Pagamento" das Cobranças na largura justa). */
+  tituloDaAcao?: string;
   selecionada?: (linha: T) => boolean;
   /** Espaço entre as colunas da tabela (`Tabela.vao`). */
   vao?: number;
@@ -58,7 +64,7 @@ export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar
           return (
             <View key={chave(l)} style={[estilos.comLados, selecionada ? estilos.comMarca : null, marcada ? { backgroundColor: cores.sobre } : null]}>
               {inicio ? <View style={estilos.lado}>{inicio(l)}</View> : null}
-              <View style={estilos.resto}>{linha}</View>
+              <View style={estilos.resto}>{linha}{acao?.(l)}</View>
               {fim ? <View style={estilos.lado}>{fim(l)}</View> : null}
             </View>
           );
@@ -67,10 +73,16 @@ export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar
     );
   }
   return <Tabela rotulo={rotulo} larguraMinima={larguraMinima} linhas={linhas} chave={chave} colunas={colunas}
-    aoTocarLinha={aoTocar} rotuloDaLinha={rotuloDaLinha} inicio={inicio} fim={fim} selecionada={selecionada} vao={vao} alinharLinhas={alinharLinhas} />;
+    aoTocarLinha={aoTocar} rotuloDaLinha={rotuloDaLinha} inicio={inicio} selecionada={selecionada} vao={vao} alinharLinhas={alinharLinhas}
+    fim={acao && fim ? (l) => <View style={estilos.acaoEFim}><View style={{ width: larguraDaAcao }}>{acao(l)}</View>{fim(l)}</View> : fim} tituloDoFim={tituloDaAcao} larguraDoFim={acao ? larguraDaAcao + LARGURA_DO_FIM : undefined} />;
 }
 
+/** A coluna do ⋯ na `Tabela` (o alvo de 44 e o recuo de 4) e o vão de 4 entre a `acao` e ele. */
+const LARGURA_DO_FIM = ALVO_TOQUE + espaco(1);
+
 const estilos = StyleSheet.create({
+  // Largura e altura cheias: na linha sem o ⋯ (paga), o conteúdo da `acao` fica na mesma coluna e na mesma altura das outras.
+  acaoEFim: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), width: '100%', minHeight: ALVO_TOQUE },
   comLados: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   // Mesmo recuo e raio marcada ou não, para o cartão não andar ao marcar.
   comMarca: { borderRadius: RAIO, padding: espaco(0.5) },

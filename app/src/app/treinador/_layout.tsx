@@ -1,9 +1,8 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, GalleryHorizontalEnd, House, Inbox, MessagesSquare, NotebookTabs, Settings, UsersRound, Smile, Rocket, Store, UserX, Wallet, Zap } from 'lucide-react-native';
-
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { esquecerDestinoDoLink } from '../../dominio/destinoDoLink';
 import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
 import { primeiraTelaPermitida } from '../../dominio/primeiraTela';
 import { telasDaOrigem, telasPermitidas } from '../../dominio/telas';
@@ -12,13 +11,15 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Alerta } from '../../ui/Estados';
+import { ICONES_DAS_TELAS } from '../../treinador/iconesDasTelas';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
+import { AvisosDeTarefas } from '../../treinador/tarefas/AvisosDeTarefas';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
 import { BotaoDasMensagens } from '../../treinador/mensagens/BotaoDasMensagens';
 import { useContadorDeConversas, useManterContadorDeConversas } from '../../treinador/mensagens/contador';
 import { podeAcessarTela } from '../../dominio/permissoes';
-import { GuardaDePermissao } from '../../ui/Permitido';
+import { GuardaDePermissao, useCaminhoDaTela } from '../../ui/Permitido';
 import { useAviso } from '../../ui/Aviso';
 import { TarjaDoTeste } from '../../treinador/conta/TarjaDoTeste';
 import { JanelaDoFimDoTeste } from '../../treinador/conta/JanelaDoFimDoTeste';
@@ -37,6 +38,7 @@ import { PainelDoTreinador } from '../../ui/painelDoTreinador';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
 import { ProvedorDesktop } from '../../desktop/ProvedorDesktop';
+import { ehDesktop } from '../../plataforma/ambiente';
 import { GUIAS } from '../../ajuda/conteudo';
 import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
@@ -58,29 +60,30 @@ import { AoLadoDoAgente, ProvedorDoAgente } from '../../treinador/agente/Provedo
  */
 // Ordem, grupo, rodapé e `tambem` de cada item vêm de MENU_DO_TREINADOR (dominio/gruposDoMenu), a mesma fonte da legenda da busca (D24).
 const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
-  { rotulo: 'Início', href: '/treinador', caminho: '/treinador', Icone: House, exato: true, tambemNoCelular: telasDaOrigem('/treinador') },
-  { rotulo: 'Alunos', href: '/treinador/alunos', caminho: '/treinador/alunos', Icone: ContactRound },
-  { rotulo: 'Atualizações', href: '/treinador/atualizacoes', caminho: '/treinador/atualizacoes', Icone: ClipboardCheck, soLateral: true },
-  { rotulo: 'Mensagens', href: '/treinador/mensagens', caminho: '/treinador/mensagens', Icone: MessagesSquare, soLateral: true },
-  { rotulo: 'Sem registro', href: '/treinador/sem-registro', caminho: '/treinador/sem-registro', Icone: UserX, soLateral: true },
-  { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: CalendarDays, soLateral: true },
-  { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: UsersRound, soLateral: true },
-  { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: Smile, soLateral: true },
-  { rotulo: 'Automações', href: '/treinador/automacoes', caminho: '/treinador/automacoes', Icone: Zap, soLateral: true },
-  { rotulo: 'Planejamento', rotuloCurto: 'Planos', href: '/treinador/planejamento', caminho: '/treinador/planejamento', Icone: NotebookTabs },
-  { rotulo: 'Biblioteca', href: '/treinador/biblioteca', caminho: '/treinador/biblioteca', Icone: BookOpen },
-  { rotulo: 'Interessados', href: '/treinador/interessados', caminho: '/treinador/interessados', Icone: Inbox, soLateral: true },
-  { rotulo: 'Vitrine', href: '/treinador/vitrine', caminho: '/treinador/vitrine', Icone: Store, soLateral: true },
-  { rotulo: 'Posts', href: '/treinador/posts', caminho: '/treinador/posts', Icone: GalleryHorizontalEnd, soLateral: true },
-  { rotulo: 'Financeiro', href: '/treinador/financeiro', caminho: '/treinador/financeiro', Icone: Wallet, soLateral: true },
-  { rotulo: 'Contratos', href: '/treinador/contratos', caminho: '/treinador/contratos', Icone: FileSignature, soLateral: true },
-  { rotulo: 'Números', href: '/treinador/numeros', caminho: '/treinador/numeros', Icone: ChartColumn, soLateral: true },
+  { rotulo: 'Início', href: '/treinador', caminho: '/treinador', Icone: ICONES_DAS_TELAS.inicio, exato: true, tambemNoCelular: telasDaOrigem('/treinador') },
+  { rotulo: 'Alunos', href: '/treinador/alunos', caminho: '/treinador/alunos', Icone: ICONES_DAS_TELAS.alunos },
+  { rotulo: 'Atualizações', href: '/treinador/atualizacoes', caminho: '/treinador/atualizacoes', Icone: ICONES_DAS_TELAS.atualizacoes, soLateral: true },
+  { rotulo: 'Mensagens', href: '/treinador/mensagens', caminho: '/treinador/mensagens', Icone: ICONES_DAS_TELAS.mensagens, soLateral: true },
+  { rotulo: 'Sem registro', href: '/treinador/sem-registro', caminho: '/treinador/sem-registro', Icone: ICONES_DAS_TELAS['sem-registro'], soLateral: true },
+  { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: ICONES_DAS_TELAS.agenda, soLateral: true },
+  { rotulo: 'Tarefas', href: '/treinador/tarefas', caminho: '/treinador/tarefas', Icone: ICONES_DAS_TELAS.tarefas, soLateral: true },
+  { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: ICONES_DAS_TELAS.comunidade, soLateral: true },
+  { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: ICONES_DAS_TELAS.satisfacao, soLateral: true },
+  { rotulo: 'Automações', href: '/treinador/automacoes', caminho: '/treinador/automacoes', Icone: ICONES_DAS_TELAS.automacoes, soLateral: true },
+  { rotulo: 'Planejamento', rotuloCurto: 'Planos', href: '/treinador/planejamento', caminho: '/treinador/planejamento', Icone: ICONES_DAS_TELAS.planejamento },
+  { rotulo: 'Biblioteca', href: '/treinador/biblioteca', caminho: '/treinador/biblioteca', Icone: ICONES_DAS_TELAS.biblioteca },
+  { rotulo: 'Interessados', href: '/treinador/interessados', caminho: '/treinador/interessados', Icone: ICONES_DAS_TELAS.interessados, soLateral: true },
+  { rotulo: 'Vitrine', href: '/treinador/vitrine', caminho: '/treinador/vitrine', Icone: ICONES_DAS_TELAS.vitrine, soLateral: true },
+  { rotulo: 'Posts', href: '/treinador/posts', caminho: '/treinador/posts', Icone: ICONES_DAS_TELAS.posts, soLateral: true },
+  { rotulo: 'Financeiro', href: '/treinador/financeiro', caminho: '/treinador/financeiro', Icone: ICONES_DAS_TELAS.financeiro, soLateral: true },
+  { rotulo: 'Contratos', href: '/treinador/contratos', caminho: '/treinador/contratos', Icone: ICONES_DAS_TELAS.contratos, soLateral: true },
+  { rotulo: 'Números', href: '/treinador/numeros', caminho: '/treinador/numeros', Icone: ICONES_DAS_TELAS.numeros, soLateral: true },
   // Rodapé do menu lateral (acima da conta); no celular os três abrem pelo Perfil.
-  { rotulo: 'Configurações', rotuloCurto: 'Ajustes', href: '/treinador/configuracoes', caminho: '/treinador/configuracoes', Icone: Settings, soLateral: true },
-  { rotulo: 'Ajuda', href: '/treinador/ajuda', caminho: '/treinador/ajuda', Icone: CircleHelp, soLateral: true },
-  { rotulo: 'Novidades', href: '/treinador/novidades', caminho: '/treinador/novidades', Icone: Rocket, soLateral: true },
+  { rotulo: 'Configurações', rotuloCurto: 'Ajustes', href: '/treinador/configuracoes', caminho: '/treinador/configuracoes', Icone: ICONES_DAS_TELAS.configuracoes, soLateral: true },
+  { rotulo: 'Ajuda', href: '/treinador/ajuda', caminho: '/treinador/ajuda', Icone: ICONES_DAS_TELAS.ajuda, soLateral: true },
+  { rotulo: 'Novidades', href: '/treinador/novidades', caminho: '/treinador/novidades', Icone: ICONES_DAS_TELAS.novidades, soLateral: true },
   // A conta no rodapé do menu lateral é só da web; num tablet nativo largo o Perfil fica no rodapé do menu lateral.
-  { rotulo: 'Perfil', href: '/treinador/perfil', caminho: '/treinador/perfil', Icone: CircleUserRound, soCelular: Platform.OS === 'web',
+  { rotulo: 'Perfil', href: '/treinador/perfil', caminho: '/treinador/perfil', Icone: ICONES_DAS_TELAS.perfil, soCelular: Platform.OS === 'web',
     tambemNoCelular: [...telasDaOrigem('/treinador/perfil'), ...telasDaOrigem('/treinador/configuracoes')] },
 ]);
 
@@ -93,7 +96,7 @@ const web = Platform.OS === 'web';
 const TOPO = <View style={{ flexDirection: 'row' }}><BotaoDasMensagens /><BotaoDoAgente /><SinoDoCabecalho /></View>;
 
 function SemInicio() {
-  const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=usePathname();
+  const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=useCaminhoDaTela();
   const administrador=!!perfilEquipe?.acessoTotal;
   if(caminho!=='/treinador'||podeAcessarTela(caminho,pode,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios)) return null;
   const destino=primeiraTelaPermitida(telasPermitidas(pode,undefined,funcionalidadesDoPlano,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios));
@@ -113,6 +116,8 @@ export default function LayoutTreinador() {
   // "Continuar"). Decidido no próprio render, porque num efeito a árvore já teria sido desmontada. Quem abre o app já
   // bloqueado vai direto à tela do fim.
   const dentro=!!usuario;
+  // O link "Escolher plano" do e-mail já cumpriu o papel quando a área abre com sessão (mesmo que a tela recuse o perfil).
+  useEffect(()=>{if(dentro) esquecerDestinoDoLink();},[dentro]);
   const [visto,setVisto]=useState({dentro,testeEncerrado});
   const [seguraEm,setSeguraEm]=useState<string|null>(null);
   if(visto.dentro!==dentro||visto.testeEncerrado!==testeEncerrado){
@@ -201,7 +206,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
     if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados?'inferior':false};
     return i;
   };
-  const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
+  const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&(i.caminho!=='/treinador/tarefas'||(ehDesktop()&&!suporte))&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
   // Na web, Configurações, Ajuda e Novidades moram no menu da conta (14/12). O tablet nativo, sem o cartão, os mantém no
   // rodapé do menu lateral; a busca e o celular não mudam.
   const atalhosDaConta=web?itensDoMenu.filter(i=>i.rodape&&!i.soCelular):[];
@@ -210,6 +215,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
       {/* Passeio pelo menu no primeiro acesso (depois dos termos, que a GuardaDePapel cobra); revisto pela Ajuda. */}
       <SemInicio />
       <LembretesDoTreinador />
+      <AvisosDeTarefas />
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>

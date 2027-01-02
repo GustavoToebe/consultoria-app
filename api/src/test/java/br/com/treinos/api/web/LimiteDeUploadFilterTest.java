@@ -54,6 +54,20 @@ class LimiteDeUploadFilterTest {
     }
 
     @Test
+    void oAnexoDaLiberacaoMedicaPassaDeUmMiB() throws Exception {
+        assertThat(enviar("/alunos/a1/liberacoes-medicas", "multipart/form-data; boundary=x", 10 * UM_MIB).getStatus()).isEqualTo(200);
+
+        verify(cadeia).doFilter(any(), any());
+    }
+
+    @Test
+    void osPrintsParaOOverAprenderPassamDeUmMiB() throws Exception {
+        assertThat(enviar("/posts/aprendizado", "multipart/form-data; boundary=x", 10 * UM_MIB).getStatus()).isEqualTo(200);
+
+        verify(cadeia).doFilter(any(), any());
+    }
+
+    @Test
     void corpoQueNaoEMultipartNaoEDesteFiltro() throws Exception {
         assertThat(enviar("/aluno/fotos", "application/json", 2 * UM_MIB).getStatus()).isEqualTo(200);
 

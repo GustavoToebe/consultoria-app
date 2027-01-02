@@ -206,6 +206,7 @@ class ConversasMidiaIntegrationTest extends WhatsAppIntegrationTestBase {
 
         assertThat(api.get("/alunos/" + aluno.id() + "/exportacao", admin, 200).path("conversasDoWhatsApp").path("itens").get(0)
                 .path("texto").asString()).contains(NOME, "application/pdf");
+        api.patch("/alunos/" + aluno.id() + "/situacao", admin, Map.of("ativo", false), 200);
         api.post("/alunos/" + aluno.id() + "/anonimizar", admin, Map.of("nomeConfirmado", nome), 200);
         midias.rodar();
 

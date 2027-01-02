@@ -1,6 +1,6 @@
 # Ciclo menstrual refeito (frente B)
 
-Situação: Aprovado (pacote de 29/12), em andamento · Onde: branches `ciclo-e1` (E1) e `ciclo-e2` (E2) · Atualizado: 29/12/2026
+Situação: Aprovado (pacote de 29/12), em andamento · Onde: branches `ciclo-e1` (E1), `ciclo-e2` (E2) e `ciclo-e3` (E3) · Atualizado: 29/12/2026
 
 Fonte: pedido do Gustavo de 24/12, frente B. Código conferido em 25/12 sobre `13e0a7778` (`main`). Independe da frente A
 (`cuidados-de-saude.md`); a única ligação entre as duas é a entrega E6.
@@ -93,6 +93,73 @@ Escolhas da E2 onde o plano não dizia (a confirmar):
 - Baixar e apagar com o ciclo desligado ou com outro sexo no cadastro existem na API; pela tela, ficam para a E3 (com outro sexo a rota hoje volta para a Conta).
 - Convite do Início: coluna, rota e `mostrarConvite` prontos; o cartão, o atalho com anel e o aviso de revisão no Início ficam para a E3.
 - Voltar a API para antes da E2 ignora os níveis (mostra tudo ou nada). Com a chave desligada em produção não há efeito; depois de liberar, não voltar.
+
+### E3, API e regra (29/12, sobre `84b3caf32`)
+
+Feito: V611, os campos na API, `dominio/registroDoDiaDoCiclo.ts`, `anelDoCiclo`, tipos e rotas. Falta a tela.
+
+**O que para no merge (D5).** A V628 (era V611) refaz dois CHECK de `ciclo_dia`, tabela que já existe: pela regra do
+`classificar-migrations.sh` ela é `quebra` (conferir depois do commit; o script só enxerga o que está commitado) e o `atualizar.sh`
+da Central (`trocar_slot_da_api`, modo `parar-antes`, lido em `origin/main` no commit `cd26310`) para e remove o slot no ar **antes**
+de subir o novo.
+- **Para, cerca de 1 minuto:** toda a `/api` do Overtraining, para todas as consultorias: entrar, abrir e salvar qualquer tela, páginas
+  públicas que consultam a API (inscrição, vitrine), webhooks recebidos (InfinitePay, Kiwify, Asaas, WhatsApp, Central) e as rotinas
+  agendadas. O treino registrado nesse intervalo fica na fila do aparelho e vai depois; o ciclo não tem fila: a tela mostra que não
+  salvou e ela tenta de novo. O tempo é quase todo a subida da API, não o `ALTER`.
+- **Segue no ar:** o script só mexe no serviço da API do Overtraining; site (arquivos estáticos), banco, Central e Servirea não são
+  parados.
+- **Se a API nova não ficar saudável** (espera de até 180 s): o Overtraining fica sem API e nada é registrado. A volta é
+  `bash deploy/recriar.sh consultoria api`, não o `rollback.sh`. O código anterior roda sobre o banco já migrado (só há coluna nova
+  e CHECK mais folgado). Se a E2 for no mesmo deploy, a release registrada é anterior a ela e **ignora os níveis de
+  compartilhamento**: só é seguro voltar com a chave do ciclo desligada.
+- **Hora e ordem:** quem escolhe a hora do merge é o Gustavo. Se a V541 e a V542 forem no mesmo deploy, entram juntas na parada.
+  A Parte H pede juntar aqui, se der, a parada da cópia das lesões.
+- **Número:** a V543 virou **V611** no merge com o lote 6 (30/12); V541 e V542 já estão na `main`. Na revisão: fila do dia presa à
+  sessão, `CicloMomento` segura o "Desfazer" da importação, faixas do gráfico de peso sem sobreposição e "Meu momento" em lista.
+
+Escolhas onde o plano não dizia (a confirmar):
+- Os três sintomas aposentados continuam aceitos pela API (regravar um dia antigo não pode perdê-los). Os dois novos não pedem o
+  aceite 2 (só energia, sono e humor, como diz C7).
+- "Aviso de revisão uma vez no Início": `avisoDeRevisaoNoInicio` usa a coluna e a rota do convite, sem migration.
+- "Começou hoje" some quando hoje já está num período registrado (a API recusaria).
+- Janela de previsão fora de 21 a 45 dias: "A estimativa sai da faixa de 21 a 45 dias. Por isso não mostramos a fase."
+- A sugestão de início vale para qualquer fluxo, inclusive Escape.
+- Início: um cartão do ciclo por vez, no fim dos avisos (revisão no lugar do atalho até ela revisar ou fechar). O convite só some com "Agora não" ou ao ligar.
+- Desligada com registros guardados: baixar e apagar ficam na seção Ciclo menstrual da Conta. Com outro sexo no cadastro, a linha neutra "Registros de
+  recursos desligados", em Privacidade, só consulta depois do toque. Ela aparece para todo aluno que não é Feminino, porque o `GET /eu` não diz se há registro.
+- Com a chave da plataforma desligada a API responde 503 em tudo: não há como baixar nem apagar pela tela.
+- As opções de fluxo, cólica, energia e sono usam a `Escolha` segmentada do app (a imagem mostra caixas separadas).
+- Três colunas a partir da faixa larga (1600 px de área): anel; registro; calendário e histórico. O resumo entra na E4.
+- A `GuardaDeSaida` passou a existir no layout do aluno: o dia que não salvou pergunta antes de sair da tela.
+
+### Publicação da E3, junto com os cuidados (A1) (31/12)
+
+Junção com a `main` e com os cuidados (01/01/2027): a migration do ciclo é a **V628** e a dos cuidados, a **V627** (em 02/01 a `main` já vai até a
+V626); 291 migrations. Conferir a `main` na hora do merge: o Flyway roda sem `out-of-order`, então migration menor que ainda não
+subiu precisa ir antes ou trocar de número. Uma parada só, na hora de menos uso, depois de ensaio numa cópia do banco e backup
+conferido. A chave do ciclo continua desligada.
+
+- **Volta:** corrigir para a frente. Voltar a versão só se a API nova não abrir: volta a imagem anterior da API e a do site; o
+  banco fica migrado, sem desfazer migration e sem restaurar backup (há só coluna nova e CHECK mais folgado). Com a anterior no
+  ar, o ciclo fica desligado. Com os cuidados no mesmo deploy, seguir também a volta de `docs/planos/cuidados-de-saude.md`.
+
+**Contagem de lesões (só leitura, só números, sem dado de aluno).** Antes da parada:
+
+```sql
+SELECT consultoria_id, count(*) AS lesoes FROM lesao_aluno GROUP BY ROLLUP (consultoria_id) ORDER BY consultoria_id NULLS LAST;
+```
+
+Depois da API nova no ar (a linha com `consultoria_id` vazio é o total):
+
+```sql
+SELECT l.consultoria_id, count(*) AS lesoes, count(c.id) AS copiadas
+FROM lesao_aluno l
+LEFT JOIN cuidado_saude c ON c.id = l.id AND c.consultoria_id = l.consultoria_id AND c.aluno_id = l.aluno_id
+GROUP BY ROLLUP (l.consultoria_id) ORDER BY l.consultoria_id NULLS LAST;
+```
+
+Vale quando `lesoes` é igual ao de antes e `copiadas` é igual a `lesoes`, no total e em cada consultoria. Diferente: parar e
+levar só os números.
 
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
@@ -378,7 +445,7 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
     que leia o ciclo; lembrete em cada momento e desligado junto.
   - Jest: fase só no Ciclo natural; troca de momento reinicia a conta; sem momento informado.
   - E2e: ligar escolhendo nível; quem já usa vê o aviso e nada muda; masculino, Outro e não informado sem nada do ciclo; Meus dados explica.
-- [ ] E3. **Tela da aluna** (`ciclo-e3-tela`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia` — commit/run: —
+- [x] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra em 9f0ad63ba (migration hoje V628); tela pronta no worktree, aguarda o lote — commit/run: —
   - Executor: `executor` (migration, campos e regra de salvar), depois `executor-front`.
   - Jest: fila de salvar (um por vez, vale o último), Desfazer, dia vazio apaga, seleção do período.
   - API: dia só com energia; valores inválidos; sintomas antigos legíveis; aceite da versão 2 exigido.

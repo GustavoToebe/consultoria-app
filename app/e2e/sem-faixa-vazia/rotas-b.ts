@@ -257,7 +257,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   },
 
   // Editor de posts (24/12): a lista e o editor na aba Página e na mais curta, a Legenda (de 2560 em diante os três painéis ficam lado a lado, sem abas).
-  { arquivo: 'treinador/posts/index', nome: 'Posts', caminho: '/treinador/posts', ...posts, pronta: '12 rascunhos guardados na consultoria.' },
+  { arquivo: 'treinador/posts/index', nome: 'Posts', caminho: '/treinador/posts', ...posts, eu: { ...posts.eu, agenteHabilitado: true }, pronta: '12 rascunhos guardados na consultoria.' },
   { arquivo: 'treinador/posts/[id]', nome: 'Posts · Novo', caminho: '/treinador/posts/novo', ...posts, pronta: 'Título da página',
     faixaAceitaEm: Object.fromEntries(['1920×1080', '2560×1080', '3440×1440'].flatMap((tela) => ['aberto', 'recolhido'].map((menu) => [`${tela} · ${menu}`, 'coluna das miniaturas de um post novo: só há uma página, e a coluna enche com as que forem incluídas']))) },
   { arquivo: 'treinador/posts/[id]', nome: 'Posts · Editor', caminho: `/treinador/posts/${POST_ABERTO.id}`, ...posts, pronta: 'Título da página' },
@@ -271,6 +271,12 @@ export const ROTAS_B: RotaDoPainel[] = [
       oferta: [{ icone: 'TREINO', texto: 'Treino novo todo mês' }], planoDestacadoId: null, versao: 1 } }, 'GET /perfis-profissionais': { corpo: [] },
       'GET /perfil-profissional/previa': erroApi(503, 'Falha fictícia.', 'INDISPONIVEL'),
       'GET /perfil-profissional/planos': { corpo: [{ id: 'a0000000-0000-4000-8000-000000000001', nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 20000 }] } }, pronta: 'Nome que aparece' },
+  { arquivo: 'treinador/vitrine/pagina-da-consultoria', nome: 'Página da consultoria', caminho: '/treinador/vitrine/pagina-da-consultoria', eu: { marketplaceHabilitado: true },
+    api: { 'GET /vitrine/consultoria': { corpo: { publicada: true, codigo: 'codigo-ficticio', apresentacao: 'Apresentação fictícia.', especialidades: 'Musculação', atendeOnline: true, atendePresencial: false, cidade: null, uf: null,
+      atendeDesde: 2020, mostrarAlunos: true, mostrarPreco: false, secoes: ['RESULTADOS', 'AVALIACOES', 'EQUIPE'], temCapa: false, capaAtualizadaEm: null, versao: 1 } },
+      'GET /vitrine/consultoria/avaliacoes': { corpo: { notas: { media: 5, total: 1, porNota: [1, 0, 0, 0, 0] }, avaliacoes: [
+        { id: 'a0000000-0000-4000-8000-000000000001', nota: 5, texto: 'Texto fictício da avaliação.', nome: 'Aluno', escolhida: true, atualizadaEm: '2026-12-20T12:00:00Z' }] } },
+      'GET /vitrine/consultoria/resultados': { corpo: [] } }, pronta: 'Texto fictício da avaliação.' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
   { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · sem domínio', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },
     api: { 'GET /consultoria/dominio-de-email': { corpo: { configurado: false, registros: [] } } }, pronta: 'Seu domínio' },

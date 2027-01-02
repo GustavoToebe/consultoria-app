@@ -119,6 +119,16 @@ test('fim do teste: escolhe o plano pelo teclado e o WhatsApp sai com o plano e 
   expect(api.errosDaPagina).toEqual([]);
 });
 
+test('o "Escolher plano" do e-mail leva aos planos depois de entrar', async ({ page }) => {
+  const login = (await sessao(page, TREINADOR, ADMINISTRADOR))['POST /auth/refresh'];
+  await abrirBloqueado(page, { 'POST /auth/refresh': erroApi(401, 'Sessão expirada.'), 'POST /auth/login': login });
+  await page.goto('/treinador/minha-conta?de=aviso');
+  await page.getByLabel('E-mail').fill('equipe@exemplo.test');
+  await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-1');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL(/\/treinador\/minha-conta/);
+});
+
 test('teste em curso: a mensagem de Assinatura e faturas diz até quando vai', async ({ page }) => {
   test.skip(ONLINE);
   await guardarAbertos(page);

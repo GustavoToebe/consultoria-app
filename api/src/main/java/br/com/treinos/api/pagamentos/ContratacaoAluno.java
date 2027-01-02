@@ -36,10 +36,10 @@ public class ContratacaoAluno {
     private UUID consultoriaId;
     @Column(name = "aluno_id", nullable = false, updatable = false)
     private UUID alunoId;
-    @Column(name = "plano_comercial_id", nullable = false, updatable = false)
+    @Column(name = "plano_comercial_id", nullable = false)
     private UUID planoComercialId;
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private PeriodoDoPlano periodicidade;
     @Column(name = "valor_centavos", nullable = false)
     private long valorCentavos;
@@ -101,6 +101,15 @@ public class ContratacaoAluno {
         this.motivoValor = motivoValor;
         this.diaVencimento = diaVencimento;
         this.minimoAte = minimoAte;
+    }
+
+    /** Troca de plano: plano, periodicidade, condições e a âncora da grade nova; início e situação não mudam. */
+    void trocarPlano(PlanoComercial plano, long valorCentavos, String motivoValor, int diaVencimento, LocalDate minimoAte,
+                     LocalDate ancora) {
+        this.planoComercialId = plano.getId();
+        this.periodicidade = plano.getPeriodicidade();
+        this.ancora = ancora;
+        alterar(valorCentavos, motivoValor, diaVencimento, minimoAte);
     }
 
     /** Contratar copia o mínimo do plano; o plano alterado depois não muda a contratação (como o valor). */

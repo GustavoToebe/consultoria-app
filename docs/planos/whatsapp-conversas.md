@@ -95,7 +95,7 @@ Situação: Em andamento · Onde: worktree `consultoria-app-msg-t002-texto`, ram
   (`MetaCliente.VERSAO_DA_API`); os exemplos novos usam `v27.0`. Conferir o prazo da `v23.0` antes de ligar.
 
 ## Banco
-- V640 e V641 (PR 2; eram V620/V621 e, antes, a V451; números provisórios; classificador: `compativel`): `whatsapp_conversas_evento` (caixa do webhook) com a coluna
+- V632 e V633 (PR 2; eram V640/V641, V620/V621 e, antes, a V451; classificador: `compativel`) e V634 `whatsapp_midia` (T-003; era V642): `whatsapp_conversas_evento` (caixa do webhook) com a coluna
   `whatsapp_conversas_conexao.recebe_desde` (`NOT NULL DEFAULT now()`, desde quando a mensagem é aceita), e `whatsapp_conversas_envio`
   (fila de envio). Uma tabela nova com FK por arquivo.
 - V441 `whatsapp_conversas_conexao`, V442 `whatsapp_conversa`, V443 `whatsapp_mensagem`: já na `main` (PR 1), **não renumerar nem editar**;
@@ -156,8 +156,8 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 
 **Regras para todas**
 - Migration só com **tabela nova** (coluna ou índice nas tabelas das conversas sai `quebra`), uma por arquivo, no número reservado.
-  **A CI recusa número menor ou igual à maior da `main`:** se a ordem de merge não for V640, V641, T-003 ... T-007 (ou se entrar antes
-  outra frente com número maior), renumere no merge e acerte os totais (hoje 280; V616 a V625 são de outras entregas).
+  **A CI recusa número menor ou igual à maior da `main`:** se a ordem de merge não for V632, V633, V634, T-004 ... T-007 (ou se entrar antes
+  outra frente com número maior), renumere no merge e acerte os totais (hoje 294; os números de T-004 a T-007 são provisórios).
 - Cada parte cria os próprios controller, service, DTOs, classe da Meta, teste Java, `app/src/dominio/*`, componente e spec e2e. Nada
   novo em `ConversasController`, `ConversasDtos` ou `e2e/mensagens.spec.ts`, salvo o dono abaixo.
 - Toda conversa é achada por `ConversasService.visivel`/`paraAlterar` (nunca `findById`): 404 para quem não vê. Rota nova com
@@ -172,11 +172,11 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 
 | Parte | Tabela (migration) | Rotas novas (`/whatsapp/conversas`) | Só ela escreve (além dos arquivos novos) |
 |---|---|---|---|
-| T-003 mídia | `whatsapp_midia` (V642) | `GET /{id}/mensagens/{mensagemId}/midia` (VER) → `{url, expiraEm}`; `POST /{id}/midias` (RESPONDER) `{idDoAparelho, tipoMime, bytes, nome, legenda}` → `{mensagemId, urlDeEnvio}`; `POST /{id}/midias/{mensagemId}/concluir` → `Mensagem` | `AnexosDasMensagens`, `AplicadorDeEventos`, `PrivacidadeDasConversas`, `ConteudoDeMidia.tsx`, `anexos.tsx`, `Mensagens.tsx` |
-| T-004 antigas | `whatsapp_conversas_sincronizacao` (V643) | `GET /historico` (VER) → `{situacao: NENHUMA\|PEDIDA\|TRAZENDO\|CONCLUIDA\|RECUSADA\|FALHOU, progresso, contatos, conversas}`; `POST /historico` (Administrador, até 24 h da conexão) | `RecebimentoDaMeta`, `ConversasDaFila`, `FilaDasConversas`, `TrazendoAsAntigas.tsx` |
-| T-005 sobre | `whatsapp_conversa_escondida` (V644) | `GET /{id}/sobre` (VER); `PUT /{id}/vinculo` `{alunoId}` ou `{inscricaoId}` ou vazio (desfaz); `POST /{id}/esconder`; `POST /{id}/interessado`; `POST /por-cadastro` `{alunoId\|inscricaoId}` → `{conversaId}` | `ConversasController`, `ConversasService`, `ConversasDtos` (menos `MensagemResponse`), `VinculoDasConversas`, `Conversa`, `ConversaRepository`, `SobreAConversa.tsx`, `ConversaAberta.tsx`, `ListaDeConversas.tsx`, `TelaMensagens.tsx`, os "Abrir WhatsApp" da ficha e de Interessados |
-| T-006 responder | `whatsapp_resposta_pronta` (V645) | `GET\|POST /respostas`, `PUT\|DELETE /respostas/{respostaId}` (RESPONDER); `GET /modelos`; `POST /{id}/modelos` `{idDoAparelho, nome, idioma, variaveis}` → `Mensagem` | `Resposta.tsx`, `respostasProntas.tsx`, `Mensagem` (fábrica do `MODELO`) |
-| T-007 conectar | `whatsapp_conversas_cadastro` (V646) | `POST /conexao/inicio` → `{state, appId, configId}`; `POST /conexao/cadastro` `{codigo, state, wabaId, phoneNumberId}` → conexão (Administrador) | `ConexaoDeConversasService`, `ConexaoDeConversasController`, `ConexaoDeConversas`, `ConversasProperties`, `configurar.tsx`, `AntesDeConectar.tsx` |
+| T-003 mídia | `whatsapp_midia` (V634) | `GET /{id}/mensagens/{mensagemId}/midia` (VER) → `{url, expiraEm}`; `POST /{id}/midias` (RESPONDER) `{idDoAparelho, tipoMime, bytes, nome, legenda}` → `{mensagemId, urlDeEnvio}`; `POST /{id}/midias/{mensagemId}/concluir` → `Mensagem` | `AnexosDasMensagens`, `AplicadorDeEventos`, `PrivacidadeDasConversas`, `ConteudoDeMidia.tsx`, `anexos.tsx`, `Mensagens.tsx` |
+| T-004 antigas | `whatsapp_conversas_sincronizacao` (V635) | `GET /historico` (VER) → `{situacao: NENHUMA\|PEDIDA\|TRAZENDO\|CONCLUIDA\|RECUSADA\|FALHOU, progresso, contatos, conversas}`; `POST /historico` (Administrador, até 24 h da conexão) | `RecebimentoDaMeta`, `ConversasDaFila`, `FilaDasConversas`, `TrazendoAsAntigas.tsx` |
+| T-005 sobre | `whatsapp_conversa_escondida` (V636) | `GET /{id}/sobre` (VER); `PUT /{id}/vinculo` `{alunoId}` ou `{inscricaoId}` ou vazio (desfaz); `POST /{id}/esconder`; `POST /{id}/interessado`; `POST /por-cadastro` `{alunoId\|inscricaoId}` → `{conversaId}` | `ConversasController`, `ConversasService`, `ConversasDtos` (menos `MensagemResponse`), `VinculoDasConversas`, `Conversa`, `ConversaRepository`, `SobreAConversa.tsx`, `ConversaAberta.tsx`, `ListaDeConversas.tsx`, `TelaMensagens.tsx`, os "Abrir WhatsApp" da ficha e de Interessados |
+| T-006 responder | `whatsapp_resposta_pronta` (V637) | `GET\|POST /respostas`, `PUT\|DELETE /respostas/{respostaId}` (RESPONDER); `GET /modelos`; `POST /{id}/modelos` `{idDoAparelho, nome, idioma, variaveis}` → `Mensagem` | `Resposta.tsx`, `respostasProntas.tsx`, `Mensagem` (fábrica do `MODELO`) |
+| T-007 conectar | `whatsapp_conversas_cadastro` (V638) | `POST /conexao/inicio` → `{state, appId, configId}`; `POST /conexao/cadastro` `{codigo, state, wabaId, phoneNumberId}` → conexão (Administrador) | `ConexaoDeConversasService`, `ConexaoDeConversasController`, `ConexaoDeConversas`, `ConversasProperties`, `configurar.tsx`, `AntesDeConectar.tsx` |
 
 **Pontos de encaixe já criados**
 - Envio por tipo: `conversas/EnvioPorTipo` (bean com `tipo()` e `preparar(...)`; o texto fica na própria fila). T-003 e T-006
@@ -210,7 +210,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 | T-001 | Plano, chave, banco e conexão (token manual, `account_update`) | — | Feito, falta revisão separada | Testes de isolamento e permissão verdes | 29/12, sem commit: 127 testes das classes da área verdes (`mvn test` filtrado; a lista de descrições do Flyway foi corrigida e a classe rodou de novo) |
 | T-002 | Receber e enviar texto, lista e conversa | T-001 | Feito, falta revisão separada | Webhook repetido, fora de ordem e de número desconhecido não duplica nem derruba; anonimizar, excluir conta e exportar cobrem as conversas | 29/12, sem commit: `mvn test` filtrado, 244 testes das classes da área; 4 falharam (texto cifrado sem a consultoria na conversa nova, 3; lista de seções omitidas na exportação, 1), corrigidos e as 2 classes rodaram verdes. 01/01/2027, com a `main` `36f621a9c` juntada, sem commit: 440 testes Java das classes ligadas com 2 falhas (SQL nativo da D13 e telefone fictício do teste do `PARTNER_REMOVED`), corrigidas; `ArquiteturaTest` e `Conversas*` rodaram de novo, verdes. Typecheck, lint, jest relacionado (16455), e2e das telas mexidas (253, 2 pulados) e, depois dos ajustes da tela, `mensagens.spec.ts` (43), chave desligada e sem permissão 120 vezes e a guarda de faixa das Mensagens (10) |
 | T-002b | Telas: lista e conversa com texto | T-002 | Feito, falta revisão separada | Com a chave desligada ou sem permissão nada aparece e nenhum pedido sai; nada da conversa em endereço, título ou aparelho | 29/12, sem commit, sobre `b31043c70`: `e2e/mensagens.spec.ts` 37 verdes (390, 1280, 1440 e 1920 px; claro e escuro; API simulada); guarda de faixa vazia, ⓘ da tela e menu no PC, 33 verdes; jest relacionado, 437 verdes; `FerramentasDeAjudaTest`, 5 verdes. Não visto: iOS e Android, temas areia e contraste alto, API de verdade. Capturas fora do repositório |
-| T-003 | Mídia | T-002 | A fazer | Bucket privado, sem metadados, tipos e tamanho limitados | — |
+| T-003 | Mídia | T-002 | Escrita (`be3e6454a`) e juntada à `main`; o botão de anexar (`useAnexos`) ainda não está em nenhuma tela, entra com o "+" do T-006; falta revisão separada | Bucket privado, sem metadados, tipos e tamanho limitados | — |
 | T-004 | Conversas antigas | T-002 | A fazer | Três fases fora de ordem, recusa, reinício no meio | — |
 | T-005a | Inscrição como sugestão que o dono liga (D19) e consultoria suspensa sem gravar (D23) | T-002b | Feito, falta revisão separada | Só aluno liga sozinho; suspensa não guarda evento; outra consultoria segue recebendo | 30/12, correções da revisão sem commit: 119 testes Java (`Conversas*`, `WhatsApp*`, `Privacidade*`, `ExclusaoDeConta*`, `ArquiteturaTest`) e `dominio/mensagens` (15) verdes. Antes, em `b8839a073`: 98 testes Java (`Conversas*`, `WhatsApp*`, `ArquiteturaTest`, `FerramentasDeAjudaTest`) e `e2e/mensagens.spec.ts` (39) verdes; capturas a 390 e 1280 px, tema claro |
 | T-005 | Sobre o aluno, sem cadastro, ficha e Interessados (falta a escolha livre do vínculo e desfazer) | T-002 | A fazer | Sem cadastro só o dono vê; dois com o mesmo número, pergunta | — |
@@ -257,7 +257,14 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
   quem vê, pontos de encaixe e o contrato de T-003 a T-007. V620 e V621 mantidas, total 275.
 - 01/01/2027: `main` juntada (sem commit), V620/V621 renumeradas para V640/V641 (total 280), reservas de T-003 a T-007 movidas para
   V642 a V646 e D13 resolvida.
-- **No merge:** se a `main` já tiver migration acima de V640 (há V700 em outra frente), renumerar V640 e V641 antes, com os totais nos testes.
+- 02/01/2027: `main` (até V628) juntada com a T-003; V640/V641/V642 renumeradas para V632/V633/V634 (total 294); `conversas.FilaDaMidia` no
+  `ArquiteturaTest`; Mensagens nos atalhos do Perfil e no mapa de ícones das telas.
+- 02/01/2027, verificação sobre a junção (sem commit): typecheck, lint (0 erros), jest de `dominio/` e das áreas tocadas, 225 testes Java da área
+  (as duas classes corrigidas rodaram de novo, sozinhas) e os specs `mensagens`, `mensagens-midia`, `mensagens-voz`, menu, Ajuda e sem faixa vazia. O
+  `be3e6454a` derrubava a conversa no app exportado (`ui/lucideUsados.ts` sem `Mic`) e a foto vinha direto do bucket, que a CSP barra: agora é `blob:`
+  (`ui/ImagemProtegida`).
+- **Antes de ligar a chave:** o bucket de produção precisa aceitar CORS de GET da origem do app e estar em `connect-src` e `media-src` da CSP.
+- **No merge:** se a `main` já tiver migration acima de V632, renumerar as três antes, com os totais nos testes.
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 a T-007 pelo contrato.
   `lint`, `jest` inteiro e `mvn verify` inteiro ficam para o lote.
 - Vale enquanto: a documentação da Meta acima (29 e 30/12/2026) e o lote 6 como base. V441 a V443 são definitivas (já na `main`).

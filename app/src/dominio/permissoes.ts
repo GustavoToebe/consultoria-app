@@ -101,7 +101,7 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   // Editor do item (`…/:id/editar`): a regra da visualização mais o *_ALTERAR. Antes dos prefixos, que só pedem o *_LER.
   const editor=editorDoCaminho(caminho);
   if(editor) return tem(editor.alterar)&&podeAcessarTela(editor.visualizacao,tem,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios);
-  if(['/treinador/perfil','/treinador/meus-dados','/treinador/seguranca','/treinador/ajustes','/treinador/ajuda','/treinador/novidades','/treinador/termos','/treinador/configuracoes'].includes(caminho)) return true;
+  if(['/treinador/perfil','/treinador/meus-dados','/treinador/seguranca','/treinador/ajustes','/treinador/ajuda','/treinador/novidades','/treinador/termos','/treinador/configuracoes','/treinador/tarefas'].includes(caminho)) return true;
   if(caminho==='/treinador/comunidade') return tem('TREINO_LER');
   if(caminho==='/treinador/minha-conta') return tem('CONTA_LER');
   if(caminho==='/treinador') return tem('PAINEL_VER');

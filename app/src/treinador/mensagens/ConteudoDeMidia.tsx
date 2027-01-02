@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Download, FileText, Image as IconeDaFoto, type LucideIcon, Play, Smartphone } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
@@ -9,11 +8,12 @@ import type { MensagemDaConversa, MidiaDaMensagem } from '../../api/tipos';
 import { nomeDoTipo } from '../../dominio/mensagens';
 import { tamanhoDoArquivo } from '../../dominio/midiaDaConversa';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, RAIO } from '../../tema/tokens';
+import { espaco, fontes } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { textoDoErro } from '../../ui/erros';
 import { MensagemErro } from '../../ui/Estados';
+import { ImagemProtegida } from '../../ui/ImagemProtegida';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { VideoDoTreino } from '../treinoConcluido/VideoDoTreino';
@@ -52,11 +52,7 @@ function Cabecalho({ Icone, titulo, detalhe }: { Icone: LucideIcon; titulo: stri
 function Arquivo({ mensagem: m, midia }: { mensagem: MensagemDaConversa; midia: MidiaDaMensagem }) {
   const buscar = () => linkDaMidia(midia.conversaId, m.id);
   if (m.tipo === 'IMAGEM' || m.tipo === 'FIGURINHA') {
-    return (
-      <NoToque rotulo="Ver foto" Icone={IconeDaFoto} chave={`foto:${m.id}`} buscar={buscar}>
-        {(url) => <Image source={{ uri: url }} cachePolicy="none" contentFit="contain" accessibilityLabel="Foto da conversa" style={estilos.foto} />}
-      </NoToque>
-    );
+    return <Foto chave={`conversa-foto:${m.id}`} buscar={buscar} />;
   }
   if (m.tipo === 'VIDEO') {
     return <View style={estilos.largo}><VideoDoTreino midia={{ id: m.id, duracaoSegundos: null }} buscarLink={buscar} /></View>;
@@ -65,6 +61,18 @@ function Arquivo({ mensagem: m, midia }: { mensagem: MensagemDaConversa; midia: 
     return <NoToque rotulo="Ouvir áudio" Icone={Play} chave={`audio:${m.id}`} buscar={buscar}>{(url) => <Tocador url={url} />}</NoToque>;
   }
   return <Documento midia={midia} buscar={buscar} />;
+}
+
+/** Os bytes vêm do endereço curto para um `blob:`: a CSP não aceita imagem direto do bucket. Tentar de novo pede outro endereço. */
+function Foto({ chave, buscar }: { chave: string; buscar: () => Promise<{ url: string }> }) {
+  const [ver, setVer] = useState(false);
+  if (!ver) return <Botao rotulo="Ver foto" tipo="secundario" tamanho="pequeno" cheio={false} Icone={IconeDaFoto} aoTocar={() => setVer(true)} />;
+  const carregar = async () => {
+    const r = await fetch((await buscar()).url, { credentials: 'omit', cache: 'no-store' });
+    if (!r.ok) throw new Error('A foto não chegou.');
+    return r.blob();
+  };
+  return <ImagemProtegida chave={chave} carregar={carregar} descricao="Foto da conversa" tamanho={LARGURA} ajuste="contain" />;
 }
 
 /** O botão e, depois do toque, o conteúdo. Cada tentativa pede um endereço novo (o anterior vence). */
@@ -118,6 +126,5 @@ const estilos = StyleSheet.create({
   nome: { fontFamily: fontes.medio },
   coluna: { alignItems: 'flex-start', gap: espaco(0.75), maxWidth: '100%' },
   largo: { width: LARGURA, maxWidth: '100%' },
-  foto: { width: LARGURA, maxWidth: '100%', aspectRatio: 1, borderRadius: RAIO },
   audio: { width: LARGURA, maxWidth: '100%', height: 56 },
 });

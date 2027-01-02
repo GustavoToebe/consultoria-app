@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { esvaziarDeposito } from '../offline/depositoDeRascunhos';
 import {
   fecharBancoContaDesktop,
   obterResumoFilaDesktop,
@@ -37,6 +38,7 @@ import {
 } from './barraJanelaDesktop';
 import type { EstadoSincronizacaoDesktop } from './BarraDeEstadoDesktop';
 import { BarraSuperiorDesktop } from './BarraSuperiorDesktop';
+import { BuscaNaTela } from './BuscaNaTela';
 import { cacheImagensDesktop } from './cacheImagensDesktop';
 import {
   abaAnterior,
@@ -275,6 +277,9 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
   const [pendencias, setPendencias] = useState(0);
   const [ehHomologacao, setEhHomologacao] = useState(false);
   const [zoomFator, setZoomFator] = useState(1);
+  /** Ctrl+F: 0 = fechada; cada atalho soma um, para o foco voltar ao campo. */
+  const [buscaNaTela, setBuscaNaTela] = useState(0);
+  const conteudoRef = useRef<View>(null);
   const [janelaVisivel, setJanelaVisivel] = useState(() =>
     typeof document !== 'undefined' && typeof document.hidden === 'boolean'
       ? !document.hidden
@@ -570,7 +575,8 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
 
   const aoAlterarComputadorCompartilhado = useCallback(async (ativo: boolean) => {
     if (ativo) {
-      await fecharBancoContaDesktop(true);
+      // O rascunho do campeonato gravado antes de ligar o modo também sai do disco.
+      await Promise.all([fecharBancoContaDesktop(true), esvaziarDeposito()]);
     }
   }, []);
 
@@ -652,6 +658,9 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
     () => ({
       'guia-atalhos': () => {
         abrirModalAtalhos();
+      },
+      'buscar-na-tela': () => {
+        setBuscaNaTela((n) => n + 1);
       },
       'imprimir-pdf': () => {
         if (typeof window !== 'undefined' && typeof window.print === 'function') {
@@ -1023,7 +1032,8 @@ function ProvedorDesktopAtivo({ children, papel = 'treinador' }: ProvedorDesktop
         aoFecharJanela={() => fecharEstaJanela(() => invocarComandoDesktop<void>('janela_fechar'))}
       />
 
-      <View style={estilos.conteudo}>
+      <View ref={conteudoRef} style={estilos.conteudo}>
+        {buscaNaTela ? <BuscaNaTela raiz={conteudoRef} gatilho={buscaNaTela} aoFechar={() => setBuscaNaTela(0)} /> : null}
         {estadoAbas.divisao.ativa ? (
           <Suspense fallback={<>{children}</>}>
             <VisualizacaoDivididaDesktopLazy

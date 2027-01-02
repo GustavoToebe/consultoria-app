@@ -46,7 +46,7 @@ async function abrir(page: Page, o: { largura?: number; ficha?: AlunoDetalhe; ur
     'GET /questionarios/opcoes': { corpo: [] },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: o.ficha ?? FICHA },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/atividade-recente`]: { corpo: { itens: [] } },
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: SEM_ATUALIZACAO },

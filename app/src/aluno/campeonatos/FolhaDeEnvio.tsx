@@ -4,7 +4,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 
 import type { Desafio, MarcaDoDesafio } from '../../api/comunidadeTipos';
 import {
-  errosDaTentativa, formatoDeVideoAceito, motivoSemEnvio, oQueVale, prazoDoEnvio, semCarga, tentativasUsadas, VIDEO_DE_OUTRO_FORMATO, type ErrosDaTentativa,
+  errosDaTentativa, formatoDeVideoAceito, motivoSemEnvio, oQueVale, prazoDoEnvio, rascunhoVazio, semCarga, tentativasUsadas, VIDEO_DE_OUTRO_FORMATO, type ErrosDaTentativa,
 } from '../../dominio/campeonatoDeMarca';
 import { problemaDaMidia, type MidiaEscolhida } from '../../dominio/salvarTreino';
 import { textoDaDuracaoAoVivo } from '../../dominio/treinoAoVivo';
@@ -15,6 +15,7 @@ import { Botao } from '../../ui/Botao';
 import { MensagemDeErro } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { focarPrimeiroComErro } from '../../ui/erros';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { FotoRecusada } from '../atualizacao/fotos/prepararFoto';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
@@ -22,13 +23,13 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { useVideoComCorte } from '../salvar/useVideoComCorte';
-import { guardarRascunho, lerRascunho, soltarVideo, type RascunhoDaTentativa } from './envioDaTentativa';
+import { chaveDaTentativa, esquecerRascunho, guardarRascunho, lerRascunho, soltarVideo, type RascunhoDaTentativa } from '../../offline/rascunhosDeTentativa';
 
 interface Props {
   desafio: Desafio;
   marca: MarcaDoDesafio;
-  /** Chave do rascunho em memória (`chaveDaTentativa`). */
-  chave: string;
+  /** Dono do rascunho guardado no aparelho. */
+  usuarioId: string;
   online: boolean;
   enviando: boolean;
   /** Falha do último envio; o que foi preenchido continua aqui. */
@@ -39,12 +40,14 @@ interface Props {
 
 /**
  * "Enviar marca": carga, repetições e o vídeo (o seletor e o corte do vídeo do treino). Monta só aberta; o que se preenche fica no
- * rascunho em memória a cada mudança. Fechar durante o envio não o interrompe. Sem internet dá para preencher, nunca para enviar.
+ * rascunho guardado no aparelho a cada mudança. Fechar durante o envio não o interrompe. Sem internet dá para preencher, nunca para enviar.
  */
-export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, aoEnviar, aoFechar }: Props) {
+export function FolhaDeEnvio({ desafio, marca, usuarioId, online, enviando, erro, aoEnviar, aoFechar }: Props) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
-  const [form, setForm] = useState(() => lerRascunho(chave));
+  const [form, setForm] = useState(() => lerRascunho(chaveDaTentativa(usuarioId, desafio.id)));
+  const [descartando, setDescartando] = useState(false);
+  const [falhaAoDescartar, setFalhaAoDescartar] = useState<string | null>(null);
   const [erros, setErros] = useState<ErrosDaTentativa>({});
   const [escolhendo, setEscolhendo] = useState(false);
   // O mais recente: o vídeo que chega depois de um `await` não desfaz o que foi digitado enquanto isso.
@@ -57,7 +60,7 @@ export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, ao
 
   const mudar = (parcial: Partial<RascunhoDaTentativa>) => {
     atual.current = { ...atual.current, ...parcial };
-    guardarRascunho(chave, atual.current);
+    guardarRascunho(usuarioId, desafio, atual.current);
     setForm(atual.current);
     setErros((antes) => ({ ...antes, ...Object.fromEntries(Object.keys(parcial).map((k) => [k, undefined])) }));
   };
@@ -97,6 +100,15 @@ export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, ao
     else aoEnviar(form);
   };
 
+  // Só fecha depois de apagado: falhando, o painel continua aberto dizendo.
+  const descartar = () => {
+    setFalhaAoDescartar(null);
+    esquecerRascunho(usuarioId, desafio.id).then(
+      () => { setDescartando(false); aoFechar(); },
+      () => setFalhaAoDescartar('Não foi possível apagar deste aparelho. Tente de novo.'),
+    );
+  };
+
   const motivo = motivoSemEnvio(desafio) ?? (online ? null : 'Sem conexão com a internet.');
   return (
     <Folha visivel titulo="Enviar marca" subtitulo={desafio.titulo} aoFechar={aoFechar}
@@ -109,7 +121,7 @@ export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, ao
       <View style={estilos.blocos}>
         {online ? null : (
           <Alerta tom="atencao" titulo="Sem conexão"
-            texto="Você pode preencher agora, mas a marca só vai quando a internet voltar e você tocar em Enviar marca. O que preencheu fica aqui enquanto o app estiver aberto." />
+            texto="Você pode preencher agora, mas a marca só vai quando a internet voltar e você tocar em Enviar marca. O que preencheu continua aqui para enviar depois." />
         )}
         <View style={estilos.bloco}>
           <Texto variante="bloco">{`${marca.exercicioNome} · ${oQueVale(marca, unidade)}`}</Texto>
@@ -146,6 +158,11 @@ export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, ao
           {erros.video ? <MensagemDeErro erro={erros.video} /> : null}
           <Texto>MP4 ou MOV, de até 30 segundos e 25 MB. Só a equipe vê, a não ser que você escolha mostrar aos participantes.</Texto>
         </View>
+        {rascunhoVazio(form) ? null : (
+          <LinhaDeAcoes>
+            <Botao rotulo="Descartar" rotuloAcessivel="Descartar o que foi preenchido" tipo="secundario" Icone={Trash2} desabilitado={enviando} aoTocar={() => setDescartando(true)} />
+          </LinhaDeAcoes>
+        )}
         {desafio.descricao ? (
           <View style={estilos.bloco}>
             <Texto variante="secao" nivel={3}>Regras</Texto>
@@ -155,6 +172,10 @@ export function FolhaDeEnvio({ desafio, marca, chave, online, enviando, erro, ao
       </View>
       {/* Dentro da folha: no iPhone um segundo Modal só abre por cima se nascer do primeiro. */}
       {seletor.folhaDeCorte}
+      <PainelConfirmacao visivel={descartando} titulo="Descartar o que foi preenchido?" mensagem="A carga, as repetições e o vídeo escolhido saem deste aparelho. O vídeo da sua galeria continua lá."
+        rotuloConfirmar="Descartar" perigo aoCancelar={() => { setDescartando(false); setFalhaAoDescartar(null); }} aoConfirmar={descartar}>
+        {falhaAoDescartar ? <MensagemDeErro erro={falhaAoDescartar} /> : null}
+      </PainelConfirmacao>
     </Folha>
   );
 }

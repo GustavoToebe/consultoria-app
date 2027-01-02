@@ -112,6 +112,7 @@ function rotuloSemOGoogle(item: ItemDoCalendario, hoje: string): string {
   }
   if (f.origem === 'EXTRA') return `Abrir ${TIPO_EXTRA[f.extra.tipo].nome.toLowerCase()} ${f.extra.alunoId ? 'de ' : ''}${f.extra.nome}, ${dataSemAnoCorrente(item.data, hoje)}`;
   if (f.origem === 'RETORNO_INTERESSADO') return `Abrir retorno de ${f.retorno.inscricaoNome}, ${dataSemAnoCorrente(item.data, hoje)}${f.retorno.atrasado ? ', atrasado' : ''}`;
+  if (f.origem === 'GOOGLE') return `Abrir evento do Google ${item.titulo}, ${item.diaInteiro ? 'dia inteiro' : horarioDoItemDoCalendario(item)}, agenda ${f.evento.agenda}, só leitura`;
   if (f.origem === 'EVENTO') return `Abrir evento ${item.titulo}, ${item.diaInteiro ? 'dia inteiro' : f.ocorrencia.hora ?? ''}${item.cancelado ? ', cancelado' : ''}`;
   const selo = seloDaAtualizacaoNaAgenda(f.atualizacao, hoje);
   return `Abrir atualização de ${item.titulo}, ${dataSemAnoCorrente(item.data, hoje)}${selo ? `, ${selo.curto}` : ''}`;
@@ -228,6 +229,7 @@ export function MarcaDoTipo({ cor, estado, children }: { cor: CorDaAgenda | stri
  * Texto, faixa e ícones ≥ AA em `contrasteDoBloco.test.ts`. O estado muda o tom (22/12), sempre junto do ícone ou do selo: a
  * atualização atrasada fica em vermelho e a concluída perde o tom da agenda (só a faixa continua). A cor personalizada fica
  * como foi escolhida na faixa; a que quase some no fundo (preto no escuro, branco no claro) ganha um fio em volta do bloco.
+ * `deFora` (outras agendas do Google, 29/12): só o contorno na cor da agenda, sem preenchimento. Cheio é do app; vazado, só leitura.
  */
 export function useCoresDoBloco() {
   const { cores, variante } = useTema();
@@ -235,12 +237,13 @@ export function useCoresDoBloco() {
   return (cor: CorDaAgenda | string, aceso: boolean, escolhido: boolean, estado: EstadoDoItem | null = null) => {
     const faixa = estado === 'atrasada' ? cores.perigo : corDaAgenda(cor, variante);
     const forte = aceso || escolhido;
-    const fundo = estado === 'concluida' && !forte ? cores.superficie : fundoDoBloco(faixa, cores.superficie, forte && estado !== 'concluida', cores.textoSuave);
+    const vazado = estado === 'deFora';
+    const fundo = (estado === 'concluida' || vazado) && !forte ? cores.superficie : fundoDoBloco(faixa, cores.superficie, forte && estado !== 'concluida', cores.textoSuave);
     return {
       backgroundColor: fundo,
-      borderColor: escolhido ? (estado === 'atrasada' ? faixa : corVisivel(cor)) : cores.borda,
+      borderColor: escolhido || vazado ? (estado === 'atrasada' ? faixa : corVisivel(cor)) : cores.borda,
       borderLeftColor: faixa,
-      ...(contraste(faixa, fundo) < 3 ? { boxShadow: `0px 0px 0px 1px ${cores.bordaCampo}` } : null),
+      ...(!vazado && contraste(faixa, fundo) < 3 ? { boxShadow: `0px 0px 0px 1px ${cores.bordaCampo}` } : null),
     };
   };
 }
@@ -257,15 +260,16 @@ const TIPO_EXTRA: Record<TipoDaAgendaExtra, { nome: string; Icone: LucideIcon }>
 export function iconeDoTipo(item: ItemDaAgenda): LucideIcon {
   if (item.origem === 'ANIVERSARIO') return Cake;
   if (item.fonte.origem === 'EXTRA') return TIPO_EXTRA[item.fonte.extra.tipo].Icone;
-  if (item.origem === 'EVENTO') return CalendarDays;
+  if (item.origem === 'EVENTO' || item.origem === 'GOOGLE') return CalendarDays;
   if (item.origem === 'ATUALIZACAO') return ClipboardCheck;
   // O mesmo ícone de Interessados no menu.
   if (item.origem === 'RETORNO_INTERESSADO') return Inbox;
   return item.fonte.origem === 'COMPROMISSO' && item.fonte.compromisso.participantes.length > 1 ? UsersRound : UserRound;
 }
 
-/** O ícone do tipo desenhado (decorativo: o nome acessível do item diz o tipo). */
+/** O ícone do tipo desenhado (decorativo: o nome acessível do item diz o tipo). O que vem do Google leva o "G" no lugar do tipo. */
 export function IconeDoTipo({ item, cor, tamanho = 16 }: { item: ItemDaAgenda; cor: string; tamanho?: number }) {
+  if (item.origem === 'GOOGLE') return <IconeDoGoogle size={tamanho} color={cor} />;
   // `createElement`: o ícone vem de uma tabela, não é um componente criado no render.
   return createElement(iconeDoTipo(item), { size: tamanho, color: cor, strokeWidth: 2.25 });
 }
@@ -275,6 +279,7 @@ export function nomeDoTipo(item: ItemDaAgenda): string {
   if (item.origem === 'ANIVERSARIO') return 'Aniversário';
   if (item.fonte.origem === 'EXTRA') return TIPO_EXTRA[item.fonte.extra.tipo].nome;
   if (item.origem === 'EVENTO') return 'Evento';
+  if (item.origem === 'GOOGLE') return 'Evento do Google';
   if (item.origem === 'ATUALIZACAO') return 'Atualização';
   if (item.origem === 'RETORNO_INTERESSADO') return 'Retorno de interessado';
   return 'Compromisso';
@@ -336,7 +341,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
   const corDoTexto = estado === 'concluida' ? cores.textoSuave : cores.texto;
   // Na grade o dia inteiro já tem a faixa dele; em linha (listas, Início) o evento de dia inteiro escreve "Dia inteiro".
   const horario = !calendario ? null : !calendario.diaInteiro ? horarioDoItem(calendario)
-    : altura === undefined && calendario.origem === 'EVENTO' ? 'Dia inteiro' : null;
+    : altura === undefined && (calendario.origem === 'EVENTO' || calendario.origem === 'GOOGLE') ? 'Dia inteiro' : null;
   const horas = calendario ? horasDoItemDoCalendario(calendario) : null;
   // Compromisso em grupo: "3 alunos" no bloco (A2 do plano); ao passar o mouse ou focar, todos os nomes.
   const alunos = calendario?.fonte.origem === 'COMPROMISSO' ? calendario.fonte.compromisso.participantes.length : 0;

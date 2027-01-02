@@ -1,8 +1,8 @@
 import { requisicao } from './cliente';
 
 /**
- * Avisos de nota no treino (D7 e D15, regra de atenção `NOTA_NO_TREINO`): `GET /notas-de-exercicio/avisos?meus=` (`REGISTRO_LER`;
- * 503 `REGRAS_ATENCAO_INDISPONIVEIS` com a chave das regras desligada). Últimos 14 dias, alunos ativos, até 50, vistos e não
+ * Avisos de nota no treino (D7 e D15, regra de atenção `NOTA_NO_TREINO`): `GET /notas-de-exercicio/avisos?meus=&dias=` (`REGISTRO_LER`;
+ * 503 `REGRAS_ATENCAO_INDISPONIVEIS` com a chave das regras desligada). Últimos 14 dias (ou `dias`, de 1 a 14), alunos ativos, até 50, vistos e não
  * vistos: os não vistos com dor primeiro, depois do mais novo ao mais antigo. Vem só o `trecho` (cortado no servidor), nulo sem `ALUNO_SENSIVEL_LER`: nunca o texto inteiro (D7, mantido pelo
  * Gustavo em 21/12). A nota inteira se busca ao abrir, em `notasDeExercicioDoAlunoParaTreinador` (`GET /alunos/{id}/notas-de-exercicio`). Dado do aluno: nunca em log nem em aviso.
  */
@@ -49,6 +49,8 @@ export const desfazerNotaVista = (id: string) => requisicao<void>(`/notas-de-exe
 export const marcarNotasVistas = (ids: readonly string[]) =>
   requisicao<{ marcadas: number; mantidasPorDor: string[] }>('/notas-de-exercicio/avisos/vistas', { metodo: 'POST', corpo: { ids } });
 
-/** `meus=true`: só os alunos de quem está logado (o critério de "Meus alunos"). */
-export const avisosDeNotaNoTreino = (meus: boolean) =>
-  requisicao<AvisosDeNotaNoTreino>(`/notas-de-exercicio/avisos${meus ? '?meus=true' : ''}`);
+/** `meus=true`: só os alunos de quem está logado (o critério de "Meus alunos"). `dias`: o filtro "Período", de 1 a 14 (o padrão). */
+export const avisosDeNotaNoTreino = (meus: boolean, dias = 14) => {
+  const q = [meus ? 'meus=true' : '', dias === 14 ? '' : `dias=${dias}`].filter(Boolean).join('&');
+  return requisicao<AvisosDeNotaNoTreino>(`/notas-de-exercicio/avisos${q ? `?${q}` : ''}`);
+};

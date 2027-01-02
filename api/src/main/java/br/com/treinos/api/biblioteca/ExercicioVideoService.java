@@ -7,6 +7,7 @@ import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExercicioResponse;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.LinkDoVideoDoExercicio;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.UsoDosVideos;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.fotos.FotoException;
 import br.com.treinos.api.fotos.SessaoMidiaDtos.LinkDoVideo;
 import br.com.treinos.api.fotos.SessaoMidiaDtos.PedidoDeVideo;
 import br.com.treinos.api.fotos.SessaoMidiaDtos.VideoIniciado;
@@ -128,6 +129,12 @@ public class ExercicioVideoService {
         VideoCurto.VideoConferido video;
         try {
             video = armazenamento.conferirDeExercicio(envio.consultoriaId(), envio.envioId(), envio.tamanho());
+        } catch (FotoException falha) {
+            // Outro confirmar do mesmo envio pode ter publicado e apagado o arquivo entre a conferência e a leitura.
+            if (leitura.execute(s -> videos.findById(videoId).map(ExercicioVideo::estaOk).orElse(false))) {
+                return leitura.execute(s -> biblioteca.responder(exercicioAtivo(exercicioId)));
+            }
+            throw falha;
         } catch (SessaoMidiaException recusado) {
             // Outro confirmar do mesmo envio pode ter publicado, e apagado o arquivo, enquanto este lia.
             ExercicioResponse feito = escrita.execute(s -> {

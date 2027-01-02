@@ -39,7 +39,7 @@ const INADIMPLENTES: Inadimplente[] = Array.from({ length: 12 }, (_, i) => ({
 
 const RENOVACOES = {
   renovacoesProximasCount: 4, renovacoesProximasCentavos: 90_000, projecaoAnualCentavos: 1_440_000, encerraramSemRenovarCount: 2,
-  encerraramSemRenovar: [1, 2].map((n) => ({ contratacaoId: id('e', n), ...aluno(n), terminoVigencia: '2026-10-16', valorCentavos: 70_000 })),
+  encerraramSemRenovar: [1, 2].map((n) => ({ contratacaoId: id('e', n), ...aluno(n), terminoVigencia: '2026-10-16', valorCentavos: 70_000, renovavel: true })),
 };
 
 /** Planos comerciais com volume (redesenho de 15/12): 30 planos, internos, com link e mínimo, para a tabela longa. */

@@ -19,8 +19,8 @@ const classificacao = (m: MarcaDoDesafio) => `${m.separaPorSexo ? 'Geral, femini
  * Um campeonato como o aluno o vê (a equipe tem o `CartaoDoCampeonato`): o que é dele primeiro (`children`), as regras, o prazo e o
  * placar; `acoes` é de quem usa.
  */
-export function CartaoDoDesafio({ desafio, acoes, children, aoVerVideo }: {
-  desafio: Desafio; acoes?: ReactNode; children?: ReactNode; aoVerVideo: (l: ColocadoNoDesafio) => void;
+export function CartaoDoDesafio({ desafio, acoes, children, aoVerVideo, semPlacar = false }: {
+  desafio: Desafio; acoes?: ReactNode; children?: ReactNode; aoVerVideo: (l: ColocadoNoDesafio) => void; semPlacar?: boolean;
 }) {
   const unidade = useUnidadeDeCarga();
   const selo = seloDoDesafio(desafio.situacao);
@@ -50,7 +50,7 @@ export function CartaoDoDesafio({ desafio, acoes, children, aoVerVideo }: {
       </ListaDeDados>
       {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
       {/* A API só manda o placar a quem participa. */}
-      {desafio.placar.length || (marca && desafio.participando) ? <PlacarDoAluno desafio={desafio} aoVerVideo={aoVerVideo} /> : null}
+      {!semPlacar && (desafio.placar.length || (marca && desafio.participando)) ? <PlacarDoAluno desafio={desafio} aoVerVideo={aoVerVideo} /> : null}
     </Cartao>
   );
 }

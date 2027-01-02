@@ -1,7 +1,7 @@
 import type { PropostaDoPlano, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
 import {
   assistenteVisivel, alunoEmFoco, alunoFixado, ALUNO_DA_CONVERSA, contextoDaRota, conversaRelida, creditosParaTela, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
-  modoDaConversa, pedidoChegou, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, situacaoDaProposta, SEM_RESPOSTA, trocaDaResposta,
+  modoDaConversa, pedidoChegou, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, situacaoDaProposta, SEM_RESPOSTA, creditosDaResposta, distincaoDoAluno, distincoesDaLista, podePedirMudanca, TONS_DO_AGENTE, trocaDaResposta,
   podeAlterarPreferencias, podeVerPreferencias, FORCAS_DO_OVER, rotuloDaForca, semCreditoNaForca, CONVERSA_INDISPONIVEL, PEDIDO_OCULTO, RESPOSTA_OCULTA, tituloDaConversa,
 } from './agente';
 
@@ -18,12 +18,16 @@ const resposta = (p: Partial<RespostaDoAgente> = {}): RespostaDoAgente => ({
 });
 
 it('a oferta de continuar na conversa do aluno leva o pedido e sobrevive à releitura', () => {
-  const aluno = { id: 'a1', nome: 'Aluno Fictício' };
-  const troca = trocaDaResposta('Ajuste o treino', resposta({ alunoSugerido: aluno }));
-  expect(troca[0].oferta).toBeUndefined();
-  expect(troca[1].oferta).toEqual({ aluno, pedido: 'Ajuste o treino' });
+  const alunos = [{ id: 'a1', nome: 'Aluno Fictício', planoAtivo: null, ultimoRegistro: null, telefone: null }];
+  const destino = { tela: 'COBRANCAS' as const, alunoId: null, aluno: null };
+  const troca = trocaDaResposta('Ajuste o treino', resposta({ alunosSugeridos: alunos, destino }));
+  expect([troca[0].oferta, troca[0].destino, troca[0].creditos]).toEqual([undefined, undefined, undefined]);
+  expect(troca[1]).toMatchObject({ oferta: { alunos, pedido: 'Ajuste o treino' }, destino, creditos: 3 });
+  const vazia = trocaDaResposta('Oi', resposta({ alunosSugeridos: [], destino: null, creditos: { ...resposta().creditos, consumidos: 0 } }))[1];
+  expect([vazia.oferta, vazia.destino, vazia.creditos]).toEqual([undefined, undefined, undefined]);
   const c = { id: 'c1', alunoContextoId: null, forca: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', citacoes: [], proposta: null })) };
-  expect(conversaRelida(c, troca)[1].oferta).toEqual(troca[1].oferta);
+  expect(conversaRelida(c, troca)[1]).toMatchObject({ oferta: troca[1].oferta, destino });
+  expect(conversaRelida({ ...c, mensagens: c.mensagens.map((m) => ({ ...m, creditos: 38 })) }, [])[1].creditos).toBe(38);
 });
 
 it('o cartão "Guardar isso?" e o que a pessoa decidiu sobrevivem à releitura', () => {
@@ -46,11 +50,11 @@ it('aparece só com a chave e a permissão', () => {
 
 describe('créditos', () => {
   it('texto e tom pelo que resta', () => {
-    expect(creditosParaTela(saldo(), '2026-12-21')).toEqual({ tom: 'sucesso', fracao: 0.72, numero: '180', resumo: '72% disponível', detalhe: '180 de 250 · Renova em 01/01/2027' });
+    expect(creditosParaTela(saldo())).toEqual({ tom: 'sucesso', fracao: 0.72, numero: '180', resumo: '72% disponível', restam: 'Restam 180 de 250 créditos', renovam: 'Renovam em 01/01' });
   });
   it('verde da metade para cima, amarelo até 20%, vermelho abaixo; o arco é o que resta, e nunca 100% depois de usar', () => {
-    const mil = (disponivelTotal: number) => creditosParaTela(saldo({ franquiaMensal: 1000, saldoAvulso: 0, disponivelTotal, percentualDisponivel: 100 }), '2026-12-21');
-    expect(mil(1000)).toMatchObject({ tom: 'sucesso', fracao: 1, numero: '1.000', resumo: '100% disponível', detalhe: '1.000 de 1.000 · Renova em 01/01/2027' });
+    const mil = (disponivelTotal: number) => creditosParaTela(saldo({ franquiaMensal: 1000, saldoAvulso: 0, disponivelTotal, percentualDisponivel: 100 }));
+    expect(mil(1000)).toMatchObject({ tom: 'sucesso', fracao: 1, numero: '1.000', resumo: '100% disponível', restam: 'Restam 1.000 de 1.000 créditos' });
     expect(mil(999)).toMatchObject({ tom: 'sucesso', fracao: 0.999, numero: '999', resumo: '99% disponível' });
     expect(mil(500)).toMatchObject({ tom: 'sucesso', fracao: 0.5, resumo: '50% disponível' });
     expect(mil(499)).toMatchObject({ tom: 'atencao', fracao: 0.499, resumo: '49% disponível' });
@@ -61,10 +65,11 @@ describe('créditos', () => {
     expect(mil(0)).toMatchObject({ tom: 'perigo', fracao: 0, numero: '0', resumo: 'Sem créditos' });
   });
   it('esgotado, quase esgotado, sem franquia e só avulso', () => {
-    expect(creditosParaTela(saldo({ disponivelTotal: 0, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'perigo', resumo: 'Sem créditos' });
-    expect(creditosParaTela(saldo({ disponivelTotal: 1, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'perigo', resumo: 'Menos de 1% disponível' });
-    expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 0, disponivelTotal: 0 }), '2026-12-21').detalhe).toBe('A consultoria ainda não tem créditos do assistente');
-    expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 1200, disponivelTotal: 1200, percentualDisponivel: 100 }), '2026-12-21').detalhe).toBe('1.200 de 1.200');
+    expect(creditosParaTela(saldo({ disponivelTotal: 0, percentualDisponivel: 0 }))).toMatchObject({ tom: 'perigo', resumo: 'Sem créditos' });
+    expect(creditosParaTela(saldo({ disponivelTotal: 1, percentualDisponivel: 0 }))).toMatchObject({ tom: 'perigo', resumo: 'Menos de 1% disponível' });
+    expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 0, disponivelTotal: 0 })).restam).toBe('A consultoria ainda não tem créditos do assistente');
+    expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 1200, disponivelTotal: 1200, percentualDisponivel: 100 }))).toMatchObject({ restam: 'Restam 1.200 de 1.200 créditos', renovam: null });
+    expect([creditosDaResposta(1), creditosDaResposta(1038)]).toEqual(['1 crédito', '1.038 créditos']);
   });
   it('a resposta atualiza o que sobrou e mantém franquia e renovação', () => {
     expect(saldoDepoisDaResposta(saldo(), resposta().creditos)).toEqual(saldo({ usadosNoCiclo: 73, disponivelMensal: 127, disponivelTotal: 177, percentualDisponivel: 71 }));
@@ -148,21 +153,32 @@ describe('grupos de pedidos da tela inicial', () => {
   const chaves = (plano: 'treino' | 'dieta' | 'mobilidade' | null, pode: (c: string) => boolean) => gruposDePedidos(plano, pode).map((g) => g.chave);
   const rotulos = (pode: (c: string) => boolean) => gruposDePedidos(null, pode).flatMap((g) => g.pedidos.map((p) => p.rotulo));
 
-  it('com tudo liberado são os quatro, cada um com 2 ou 3 pedidos, e nenhum pede alteração', () => {
+  it('com tudo liberado são os seis, cada um com 2 ou 3 pedidos; só os de mudar exigem alterar', () => {
     const grupos = gruposDePedidos(null, tudo);
-    expect(grupos.map((g) => g.titulo)).toEqual(['Treino', 'Dieta', 'Biblioteca', 'Dúvidas do app']);
+    expect(grupos.map((g) => g.titulo)).toEqual(['Treino', 'Dieta', 'Mudar o treino', 'Mudar a dieta', 'Biblioteca', 'Dúvidas do app']);
     expect(grupos.every((g) => g.frase && g.pedidos.length >= 2 && g.pedidos.length <= 3)).toBe(true);
-    for (const p of grupos.flatMap((g) => g.pedidos)) {
-      expect(p.exige.every((c) => c.endsWith('_LER'))).toBe(true);
-      expect(p.texto('Ana Souza')).toMatch(/^(Resuma|Revise|Quais|Como|Onde|O que) /);
+    for (const g of grupos) {
+      const altera = { mudarTreino: 'TREINO_ALTERAR', mudarDieta: 'DIETA_ALTERAR' }[g.chave as string];
+      for (const p of g.pedidos) {
+        expect(p.exige.filter((c) => !c.endsWith('_LER'))).toEqual(altera ? [altera] : []);
+        expect(p.texto('Ana Souza')).toMatch(altera ? /^(Quero (trocar|ajustar)|Monte) / : /^(Resuma|Revise|Quais|Como|Onde|O que) /);
+      }
     }
   });
-  it('no treino e na dieta, o grupo daquele plano vem primeiro e os outros ficam na ordem', () => {
-    expect(chaves('treino', tudo)).toEqual(['treino', 'dieta', 'biblioteca', 'duvidas']);
-    expect(chaves('dieta', tudo)).toEqual(['dieta', 'treino', 'biblioteca', 'duvidas']);
+  it('mudar o treino e a dieta: só para quem altera aquele plano', () => {
+    const sem = (...codigos: string[]) => (c: string) => !codigos.includes(c);
+    expect(chaves(null, sem('TREINO_ALTERAR'))).toEqual(['treino', 'dieta', 'mudarDieta', 'biblioteca', 'duvidas']);
+    expect(chaves(null, sem('DIETA_ALTERAR'))).toEqual(['treino', 'dieta', 'mudarTreino', 'biblioteca', 'duvidas']);
+    // Sem a biblioteca não há exercício para pôr no lugar: sobra só o ajuste.
+    expect(gruposDePedidos(null, sem('BIBLIOTECA_LER')).find((g) => g.chave === 'mudarTreino')?.pedidos.map((p) => p.rotulo)).toEqual(['Ajustar séries e repetições']);
+    expect([tudo, sem('TREINO_ALTERAR', 'DIETA_ALTERAR')].map(podePedirMudanca)).toEqual([true, false]);
+  });
+  it('no treino e na dieta, os grupos daquele plano vêm primeiro e os outros ficam na ordem', () => {
+    expect(chaves('treino', tudo)).toEqual(['treino', 'mudarTreino', 'dieta', 'mudarDieta', 'biblioteca', 'duvidas']);
+    expect(chaves('dieta', tudo)).toEqual(['dieta', 'mudarDieta', 'treino', 'mudarTreino', 'biblioteca', 'duvidas']);
     expect(chaves('mobilidade', tudo)).toEqual(chaves(null, tudo));
     // Sem poder ver a dieta, estar na dieta não traz o grupo de volta.
-    expect(chaves('dieta', (c) => c !== 'DIETA_LER')).toEqual(['treino', 'biblioteca', 'duvidas']);
+    expect(chaves('dieta', (c) => c !== 'DIETA_LER')).toEqual(['treino', 'mudarTreino', 'biblioteca', 'duvidas']);
   });
   it('sem permissão, o pedido some e o grupo sem pedido também', () => {
     // A Ajuda não pede permissão: a dúvida do app sobra sempre.
@@ -188,8 +204,8 @@ describe('grupos de pedidos da tela inicial', () => {
 });
 
 it('o guia só explica o botão que existe naquele tamanho de tela', () => {
-  expect(botoesDoGuia('folha', false, false)).toEqual(['creditos', 'novaConversa', 'mais', 'fechar', 'contexto', 'forca', 'enviar']);
-  expect(botoesDoGuia('flutuante', true, false)).toEqual(['creditos', 'novaConversa', 'mais', 'expandir', 'minimizar', 'contexto', 'forca', 'enviar']);
+  expect(botoesDoGuia('folha', false, false)).toEqual(['forca', 'fechar', 'creditos', 'novaConversa', 'mais', 'contexto', 'enviar']);
+  expect(botoesDoGuia('flutuante', true, false)).toEqual(['forca', 'minimizar', 'creditos', 'novaConversa', 'mais', 'expandir', 'contexto', 'enviar']);
   expect(botoesDoGuia('coluna', true, true)).toContain('recolher');
 });
 
@@ -225,7 +241,24 @@ describe('proposta de alteração', () => {
   });
 });
 
+describe('alunos com o mesmo nome', () => {
+  const nada = { planoAtivo: null, ultimoRegistro: null, telefone: null };
+  it('mostra o que separa um do outro, e do telefone só o final', () => {
+    expect(distincaoDoAluno({ planoAtivo: 'Hipertrofia', ultimoRegistro: '2026-12-30', telefone: '(11) 90000-1234' }, '2027-01-01')).toBe('Em uso: Hipertrofia · Último registro em 30/12/2026 · Telefone com final 1234');
+    expect(distincaoDoAluno(nada, '2027-01-01')).toBe('Sem treino em uso, registro ou telefone para mostrar');
+  });
+  it('na lista, só o nome repetido ganha a linha, sem contar acento, maiúscula nem espaço', () => {
+    const aluno = (id: string, nome: string, telefone: string) => ({ id, nome, planoAtivo: null, ultimoRegistro: null, telefone });
+    const linhas = distincoesDaLista([aluno('1', 'José Fictício', '11900000001'), aluno('2', 'jose  ficticio', '11900000002'), aluno('3', 'José', '11900000003')], '2027-01-01');
+    expect([...linhas]).toEqual([['1', 'Telefone com final 0001'], ['2', 'Telefone com final 0002']]);
+  });
+});
+
 describe('força do Over', () => {
+  it('cada força diz o gasto à parte, e o jeito não fala de força', () => {
+    expect(FORCAS_DO_OVER.map((f) => f.gasto)).toEqual(['Gasta menos créditos', 'Recomendado', 'Gasta bem mais créditos']);
+    expect(TONS_DO_AGENTE.map((t) => t.rotulo)).toEqual(['Direto', 'Detalhista', 'Parceiro']);
+  });
   it('três forças, sem nome de modelo na tela', () => {
     expect(FORCAS_DO_OVER.map((f) => f.rotulo)).toEqual(['Rápido', 'Equilibrado', 'Forte']);
     expect(rotuloDaForca('EQUILIBRADO')).toBe('Equilibrado');
