@@ -4,13 +4,15 @@
  *
  *   conferir  recusa o pedido antes de compilar ou de pedir aprovação (não grava nada)
  *   publicar  cria o release `desktop-vX.Y.Z` e aponta o canal piloto para ele
- *   promover  copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar, com o macOS quando o piloto o levou
+ *   promover  copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar, com o macOS quando o piloto o levou,
+ *             e atualiza as cópias de nome fixo (OvertrainingSetup.exe e Overtraining.dmg) da página de download
  *
  * Lê do ambiente: MODO, VERSAO, CANAL, NOTAS, ARTEFATOS (pasta com os instaladores e os .sig), MACOS (`true` publica
  * também o macOS), GITHUB_REPOSITORY, GITHUB_SHA e GH_TOKEN (usado pelo `gh`).
  */
 
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,6 +47,8 @@ export function repositorioNoGitHub(repo, executar = execFileSync) {
       }
     },
     baixar: (tag, nome) => gh(['release', 'download', tag, '-R', repo, '-p', nome, '-O', '-']),
+    // `baixar` lê texto: instalador é binário e vai direto para o disco.
+    baixarArquivo: (tag, nome, destino) => gh(['release', 'download', tag, '-R', repo, '-p', nome, '-O', destino]),
     criar(tag, arquivos, { titulo, notas, alvo }) {
       const args = ['release', 'create', tag, ...arquivos, '-R', repo, '--title', titulo, '--notes-file', '-', '--latest=false'];
       gh(alvo ? [...args, '--target', alvo] : args, notas);
@@ -106,13 +110,14 @@ function comArquivoJson(nome, dados, usar) {
   fs.rmSync(pasta, { recursive: true });
 }
 
-function apontarCanal(repositorio, canal, manifesto, alvo) {
+/** As `copias` vão antes do manifesto: se uma falhar, o canal não mudou e repetir resolve. */
+function apontarCanal(repositorio, canal, manifesto, alvo, copias = []) {
   comArquivoJson('latest.json', manifesto, (arquivo) => {
     if (repositorio.lerRelease(tagDoCanal(canal))) {
-      repositorio.enviar(tagDoCanal(canal), arquivo);
+      for (const copia of [...copias, arquivo]) repositorio.enviar(tagDoCanal(canal), copia);
     } else {
       // Na primeira vez o release já nasce com o manifesto.
-      repositorio.criar(tagDoCanal(canal), [arquivo], {
+      repositorio.criar(tagDoCanal(canal), [...copias, arquivo], {
         titulo: `Desktop: canal ${canal}`,
         notas: `Manifesto do canal ${canal}. Não apagar: os aplicativos instalados leem daqui.`,
         alvo,
@@ -167,8 +172,27 @@ export function promover(repositorio, { versao, alvo }, conf) {
   if (manifesto.version !== versao) {
     throw new Error(`O manifesto do release diz ${manifesto.version}, não ${versao}.`);
   }
+
+  // Links fixos da página de download: os mesmos instaladores, com nome sem versão, no release do canal estável.
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'nome-fixo-'));
+  const copiar = (original, nomeFixo) => {
+    const destino = path.join(pasta, nomeFixo);
+    repositorio.baixarArquivo(tagDaVersao(versao), original, destino);
+    return destino;
+  };
+  const exe = copiar(`${conf.productName}_${versao}_x64-setup.exe`, 'OvertrainingSetup.exe');
+  if (crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex') !== manifesto.platforms['windows-x86_64'].sha256) {
+    throw new Error('O instalador do release não é o que o piloto homologou (sha256 diferente).');
+  }
+  const copias = [exe];
+  // Versão sem Mac não mexe no .dmg: o link dele segue na última versão estável que teve Mac.
+  if (manifesto.platforms['darwin-aarch64']) {
+    copias.push(copiar(`${conf.productName}_${versao}_universal.dmg`, 'Overtraining.dmg'));
+  }
+
   // O Mac vai junto (decisão do Gustavo, 29/12/2026), mesmo com a assinatura ad-hoc, sem conta da Apple.
-  apontarCanal(repositorio, 'estavel', { ...manifesto, canal: 'estavel' }, alvo);
+  apontarCanal(repositorio, 'estavel', { ...manifesto, canal: 'estavel' }, alvo, copias);
+  fs.rmSync(pasta, { recursive: true });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

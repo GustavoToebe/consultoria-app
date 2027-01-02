@@ -82,8 +82,16 @@ testes e clippy.
    npx tauri signer generate -w ~/.tauri/overtraining.key
    ```
 2. Grave a **chave pública** (`.key.pub`) em `plugins.updater.pubkey` do `src-tauri/tauri.conf.json`.
-3. No GitHub, crie o environment `desktop-release` com aprovador obrigatório e restrito à branch `main`, e cadastre **nele**
-   (não no repositório) `TAURI_SIGNING_PRIVATE_KEY` (o conteúdo do arquivo) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+3. No GitHub, crie dois environments, os dois restritos à branch `main`:
+   - `desktop-release`, **sem** aprovador: cadastre **nele** (não no repositório) `TAURI_SIGNING_PRIVATE_KEY` (o conteúdo do
+     arquivo) e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Usado para assinar (publicar no piloto) e testar a chave.
+   - `desktop-estavel`, **com aprovador obrigatório** e sem segredos: é a aprovação do "promover".
+
+   **Ordem da mudança** (hoje a aprovação está no `desktop-release`): (a) crie o `desktop-estavel` com aprovador e a branch
+   `main`; (b) leve o workflow novo para a `main`; (c) cancele as execuções de "promover" que estejam esperando aprovação e apague
+   as antigas de versão maior que a do estável ("Re-run" usa o workflow antigo, que aponta para `desktop-release`); (d) só então
+   tire o aprovador do `desktop-release`, mantendo a restrição à `main`. **Não rode "promover" antes de (a):** o GitHub cria sozinho,
+   sem proteção, um environment que não existe; o workflow novo se recusa a promover sem o aprovador obrigatório.
 4. Publique os redirecionamentos abaixo no proxy.
 5. **Vídeo:** crie o segredo **do repositório** (não do environment: quem compila não passa por ele)
    `DESKTOP_ARMAZENAMENTO_URL` com o endereço `https` do servidor de onde os links de vídeo da API saem. Só a origem entra na
@@ -91,15 +99,19 @@ testes e clippy.
    `http://tauri.localhost` (Windows) e `tauri://localhost` (macOS). Sem o segredo a versão sai, mas não toca nem envia vídeo.
 
 Nem o build local nem o do workflow precisam da chave privada: quem compila não recebe segredo de assinatura, e o job `assinar` (runner
-limpo, só com o CLI do Tauri) assina o instalador pronto com `tauri signer sign --app-version`. A aprovação do environment é
-pedida nesse job.
+limpo, só com o CLI do Tauri) assina o instalador pronto com `tauri signer sign --app-version`.
 
 ### Cada versão
 
+"Publicar" e "promover" só rodam a partir da `main`.
+
 1. Suba o `version` do `tauri.conf.json` (única fonte da versão) e leve para a `main`.
-2. **Publicar** (canal piloto): compila, assina (depois da aprovação), confere a assinatura contra a chave pública, cria o
-   release `desktop-vX.Y.Z` e aponta o piloto para ele. Com `macos=true`, o mesmo manifesto leva também o Mac.
-3. Depois de homologar no piloto, **promover** a mesma versão: copia o manifesto para o estável, sem recompilar, com o Mac quando o piloto o levou.
+2. **Publicar** (só canal piloto): compila, assina, confere a assinatura contra a chave pública, cria o release
+   `desktop-vX.Y.Z` e aponta o piloto para ele. Com `macos=true`, o mesmo manifesto leva também o Mac. Versão pronta e verde
+   vai para o piloto sem perguntar ao Gustavo, avisando depois o que mudou.
+3. Depois de homologar no piloto, **promover** a mesma versão, **só quando o Gustavo disser "pode promover"**: pede a
+   aprovação do `desktop-estavel`, copia o manifesto para o estável, sem recompilar, com o Mac quando o piloto o levou, e
+   atualiza os instaladores de nome fixo. É o único caminho para o estável.
 
 ```bash
 gh workflow run desktop.yml --ref main -f versao=0.2.0 -f macos=true -f notas="O que mudou."
@@ -110,7 +122,7 @@ gh workflow run desktop.yml --ref main -f versao=0.2.0 -f modo=promover
 
 - Um pacote universal (Apple Silicon e Intel, macOS 12 ou mais novo) com assinatura **ad-hoc**. Nenhum segredo da Apple.
 - `compilar-macos` (sem segredo) gera o `.dmg` (primeira instalação) e o `.app.tar.gz` (atualização); o job `assinar` assina
-  o `.app.tar.gz` com a mesma chave do atualizador. É uma aprovação só para Windows e Mac.
+  o `.app.tar.gz` com a mesma chave do atualizador. É um job só para assinar Windows e Mac.
 - No manifesto, `darwin-aarch64` e `darwin-x86_64` apontam para o mesmo pacote. Com o Mac pedido e qualquer artefato dele
   faltando, **nada** é publicado, nem o Windows.
 - **Marque `macos=true` em toda versão que o Mac deva receber.** Versão publicada sem ele não quebra o Mac instalado: ele
@@ -145,7 +157,7 @@ Se tiver negado algum, **não feche o aplicativo**: deixe-o aberto, com a intern
 próximo aviso. Se você já fechou, abra o Overtraining de novo com a internet ligada. Se o problema continuar, avise o
 suporte.
 
-Para conferir a chave e a senha sem compilar nem publicar (assina um arquivo de teste e confere com a chave pública; pede aprovação):
+Para conferir a chave e a senha sem compilar nem publicar (assina um arquivo de teste e confere com a chave pública):
 
 ```bash
 gh workflow run desktop.yml --ref main -f versao=0.0.0 -f modo=testar-chave
@@ -164,7 +176,19 @@ atualização. Restaure baixando o `piloto.json` da última versão válida daqu
 ### Imagens da marca no instalador
 
 `src-tauri/instalador/*.bmp` saem de `node desktop/scripts/gerar-imagens-do-instalador.mjs`. A página pública de download é
-`site/baixar.html`: aponta para uma versão já publicada (o aplicativo se atualiza ao abrir).
+`site/baixar.html`.
+
+### Links fixos de download
+
+Sempre entregam a versão do estável, sem editar o site a cada versão, e não passam pelo proxy:
+
+- Windows: `https://github.com/<dono>/consultoria-app/releases/download/desktop-canal-estavel/OvertrainingSetup.exe`
+- Mac: `https://github.com/<dono>/consultoria-app/releases/download/desktop-canal-estavel/Overtraining.dmg`
+
+São cópias que o "promover" anexa ao release do canal estável; o atualizador continua nos arquivos com a versão no nome.
+Eles só existem a partir da primeira promoção feita com este roteiro. Promover uma versão sem Mac mantém o `.dmg` anterior
+(a última estável com Mac). Durante a troca o link fica fora do ar por instantes; se a promoção falhar no meio, rode-a de
+novo (se o canal tiver ficado sem `latest.json`, restaure-o antes, como em "Cada versão").
 
 ### Endereços e redirecionamentos
 
@@ -195,4 +219,4 @@ Não apague os releases `desktop-canal-*` nem o de uma versão apontada por um c
 
 Num terminal seu, na raiz do repositório: `node desktop/scripts/criar-chave-atualizador.mjs`. Pede a senha, guarda a chave em
 `%USERPROFILE%\.overtraining-desktop`, grava a pública no `tauri.conf.json` e envia os dois segredos ao environment
-`desktop-release` (já criado: só a `main`, com aprovação). Guarde cópia da chave e da senha fora do computador.
+`desktop-release` (já criado: só a `main`). Guarde cópia da chave e da senha fora do computador.

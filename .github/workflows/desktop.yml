@@ -2,10 +2,11 @@ name: Desktop (testar e publicar)
 
 # Separado do deploy da web e da API, e de propósito SEM `push`: nada é compilado nem publicado sozinho.
 # - Pull request que mexe em desktop/: testes e clippy, sem nenhum segredo.
-# - Publicar (só manual, na main, com aprovação no environment `desktop-release`): compila, assina e aponta o canal piloto.
-#   O macOS (input `macos`) sai com assinatura ad-hoc, sem conta da Apple, e só no piloto.
-# - Promover (idem): copia para o estável o manifesto de uma versão que passou pelo piloto, sem recompilar, com o macOS quando o piloto o levou.
-# - Testar a chave (idem): assina um arquivo de teste e confere com a chave pública; não compila nem publica.
+# - Publicar (só manual, na main): compila, assina (environment `desktop-release`, dos segredos) e aponta o canal piloto.
+#   O macOS (input `macos`) sai com assinatura ad-hoc, sem conta da Apple.
+# - Promover (só manual, na main, com aprovação no environment `desktop-estavel`): é o único que grava no estável. Copia para ele o
+#   manifesto de uma versão que passou pelo piloto, sem recompilar, com o macOS quando o piloto o levou, e os instaladores de nome fixo.
+# - Testar a chave (só manual, na main, `desktop-release`): assina um arquivo de teste e confere com a chave pública; não publica.
 # Como publicar, segredos e redirecionamentos do proxy: desktop/README.md.
 on:
   pull_request:
@@ -23,7 +24,7 @@ on:
       canal:
         description: 'Canal de publicação nova (o estável só recebe por "promover")'
         type: choice
-        options: [piloto, estavel]
+        options: [piloto]
         default: piloto
       notas:
         description: 'Novidades (públicas, aparecem no aplicativo)'
@@ -54,6 +55,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       desktop: ${{ steps.mudou.outputs.desktop }}
     steps:
@@ -82,6 +84,14 @@ jobs:
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then echo "Publicação só a partir da main."; exit 1; fi
           node desktop/scripts/publicar-release.mjs conferir
+      # Environment que não existe o GitHub cria sozinho, sem aprovação: sem revisor obrigatório, "promover" não começa.
+      - name: Conferir a aprovação do estável
+        if: github.event_name == 'workflow_dispatch' && inputs.modo == 'promover'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          regras="$(gh api "repos/$GITHUB_REPOSITORY/environments/desktop-estavel" --jq '[.protection_rules[].type] | join(",")')" || regras=
+          if [[ ",$regras," != *,required_reviewers,* ]]; then echo "O environment desktop-estavel precisa existir com revisor obrigatório antes de promover."; exit 1; fi
 
   testar:
     needs: escopo
@@ -136,7 +146,7 @@ jobs:
   # Sem cache restaurado, para o binário distribuído sair só do código e dos locks.
   compilar:
     needs: escopo
-    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'publicar'
+    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'publicar' && github.ref == 'refs/heads/main'
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -169,7 +179,7 @@ jobs:
   # pronto daqui (o artefato não guardaria a permissão de execução); a assinatura do atualizador vem no job `assinar`.
   compilar-macos:
     needs: escopo
-    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'publicar' && inputs.macos
+    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'publicar' && inputs.macos && github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -267,7 +277,7 @@ jobs:
   # Sem a chave de assinatura e sem código de terceiros: é o único passo que grava nos releases.
   publicar:
     needs: assinar
-    if: ${{ !cancelled() && needs.assinar.result == 'success' }}
+    if: ${{ !cancelled() && needs.assinar.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -295,10 +305,10 @@ jobs:
 
   promover:
     needs: escopo
-    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'promover'
+    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'promover' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: desktop-release
+    environment: desktop-estavel
     permissions:
       contents: write
     steps:
