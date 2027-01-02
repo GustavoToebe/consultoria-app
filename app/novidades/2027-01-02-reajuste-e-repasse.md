@@ -13,4 +13,4 @@ link: /treinador/financeiro?aba=planos
 prs: [686]
 ---
 - **Reajustar alunos** fica no menu do plano. Pagas e vencidas não mudam, e nada é cobrado nem enviado. Pagamento já gerado e não pago é cancelado antes de mudar o valor.
-- **Repasse** é só um relatório: a porcentagem de cada membro sobre o recebido dos alunos dele. Nada é pago nem lançado. Só o Administrador muda a porcentagem, do mês atual em diante: trocar a porcentagem ou o responsável não muda mês fechado.
+- **Repasse** é só um relatório: a porcentagem de cada membro sobre o recebido dos alunos dele. Nada é pago nem lançado. Só o Administrador muda a porcentagem. Na primeira de cada membro, você escolhe a partir de qual mês ela vale; depois, trocar a porcentagem ou o responsável não muda mês fechado.

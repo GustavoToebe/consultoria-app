@@ -3,15 +3,17 @@
  * calculado aqui. Sem React.
  */
 import type {
-  LinhaDoRepasse, MantidaNoReajuste, MotivoForaDoReajuste, PlanoResponse, ReajusteRequest, ReajusteResponse, RepasseResponse,
+  LinhaDoRepasse, MantidaNoReajuste, MesDoRepasse, MotivoForaDoReajuste, PlanoResponse, ReajusteRequest, ReajusteResponse, RepasseResponse,
 } from '../api/financeiroTipos';
 import { centavosParaTela, dataParaTela } from './formatos';
+import { mesDoResultadoPorExtenso } from './movimentacoes';
 
 export const AVISO_DO_REAJUSTE =
   'Leva o preço atual do plano a quem já o contratou, nas mensalidades que ainda não venceram e nas próximas. Pagas e vencidas não mudam. Pagamento já gerado e não pago é cancelado antes. Nada é cobrado nem enviado.';
 export const AVISO_DO_REPASSE =
-  'Porcentagem sobre o que foi recebido no mês dos alunos de cada responsável. Mês anterior ao atual é fechado: trocar o responsável ou a porcentagem não o muda. É só um relatório: nada é pago nem lançado.';
+  'Porcentagem sobre o que foi recebido no mês dos alunos de cada responsável. Mês anterior ao atual é fechado: trocar o responsável ou a porcentagem não o muda (só a primeira porcentagem de um membro pode valer desde antes). É só um relatório: nada é pago nem lançado.';
 export const REAJUSTE_SEM_NINGUEM = 'Nenhuma contratação muda. Para reajustar, edite antes o valor do plano.';
+export const AJUDA_DOS_MESES = 'Vale do mês escolhido em diante. Depois de salvar, mudar não altera mês fechado.';
 export const PERCENTUAL_INVALIDO = 'De 0 a 100, com até 2 casas.';
 
 const MANTIDA: Record<MantidaNoReajuste, string> = {
@@ -103,3 +105,17 @@ const linhaDoRepasse = (l: LinhaDoRepasse) => ({
 });
 
 export const repasseParaTela = (r: RepasseResponse) => r.linhas.map(linhaDoRepasse);
+
+/**
+ * "A partir de qual mês?" (primeira definição): os meses como a API manda, o atual primeiro. Com a resposta de outra
+ * porcentagem (`emDia` falso) o repasse vira traço, nunca o número velho.
+ */
+export const mesesDoRepasseParaTela = (meses: MesDoRepasse[], emDia: boolean) => meses.map((m, i) => {
+  const nome = mesDoResultadoPorExtenso(m.mes);
+  return {
+    valor: m.mes,
+    titulo: `${nome.charAt(0).toUpperCase()}${nome.slice(1)}${i === 0 ? ' (mês atual)' : ''}`,
+    descricao: m.repasseCentavos === null ? 'Nenhum pagamento até agora. Repasse —'
+      : `Recebido ${centavosParaTela(m.recebidoCentavos)}. Repasse ${textoDoRepasse(emDia ? m.repasseCentavos : null)}`,
+  };
+});

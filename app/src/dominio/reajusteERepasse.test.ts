@@ -1,6 +1,6 @@
 import type { ReajusteResponse, RepasseResponse } from '../api/financeiroTipos';
 import {
-  avisoDasMantidas, confirmacaoDoReajuste, percentualDigitado, podeReajustar, reajusteParaTela, repasseParaTela, resumoDoReajuste,
+  avisoDasMantidas, confirmacaoDoReajuste, percentualDigitado, podeReajustar, reajusteParaTela, repasseParaTela, resumoDoReajuste, mesesDoRepasseParaTela,
 } from './reajusteERepasse';
 
 const NB = '\u00a0';
@@ -67,4 +67,19 @@ test('repasse na tela: sem porcentagem é traço, nunca zero', () => {
     ['Ana', '1 aluno pagou', '33,33%', `R$${NB}34,35`, `R$${NB}11,45`],
     ['Sem responsável', '2 alunos pagaram', '—', `R$${NB}0,07`, '—'],
   ]);
+});
+
+test('primeira porcentagem: o mês atual vem marcado na frente e cada mês mostra o valor da API', () => {
+  expect(mesesDoRepasseParaTela([
+    { mes: '2027-01', recebidoCentavos: 0, repasseCentavos: null },
+    { mes: '2026-12', recebidoCentavos: 3_435, repasseCentavos: 1_145 },
+  ], true)).toEqual([
+    { valor: '2027-01', titulo: 'Janeiro de 2027 (mês atual)', descricao: 'Nenhum pagamento até agora. Repasse —' },
+    { valor: '2026-12', titulo: 'Dezembro de 2026', descricao: `Recebido R$${NB}34,35. Repasse R$${NB}11,45` },
+  ]);
+});
+
+test('primeira porcentagem: enquanto a API recalcula, o valor velho não aparece', () => {
+  expect(mesesDoRepasseParaTela([{ mes: '2027-01', recebidoCentavos: 3_435, repasseCentavos: 1_145 }], false)[0].descricao)
+    .toBe(`Recebido R$${NB}34,35. Repasse —`);
 });

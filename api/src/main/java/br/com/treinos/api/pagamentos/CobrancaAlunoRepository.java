@@ -588,6 +588,10 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "where c.situacao = :paga and c.pagoEm between :de and :ate group by a.id, a.responsavelId")
     List<PagasDoAluno> pagasPorAluno(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate);
 
+    /** Os dias com pagamento até {@code ate}: em que meses houve recebimento (repasse). */
+    @Query("select distinct c.pagoEm from CobrancaAluno c where c.situacao = :paga and c.pagoEm <= :ate")
+    List<LocalDate> diasComPagamento(CobrancaAluno.Situacao paga, LocalDate ate);
+
     long countByContaIdIsNullAndSituacao(CobrancaAluno.Situacao situacao);
 
     /** Quantas das ids são cobranças desta consultoria. */

@@ -2,7 +2,7 @@ package br.com.treinos.api.pagamentos;
 
 import br.com.treinos.api.consultoria.MarcaService;
 import br.com.treinos.api.security.UsuarioAutenticado;
-import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.LinhaDoRepasse;
+import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.PreviaDoRepasse;
 import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.ReajusteRequest;
 import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.ReajusteResponse;
 import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.RepasseResponse;
@@ -60,8 +60,8 @@ public class ReajusteERepasseController {
 
     @PreAuthorize(DEFINIR_REPASSE)
     @PostMapping("/financeiro/repasse/{usuarioId}/previa")
-    public LinhaDoRepasse previaDoRepasse(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID usuarioId,
-                                          @RequestParam(required = false) String mes, @RequestBody JsonNode corpo) {
+    public PreviaDoRepasse previaDoRepasse(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID usuarioId,
+                                            @RequestParam(required = false) String mes, @RequestBody JsonNode corpo) {
         marcas.exigirAdministrador(eu.usuarioId());
         return repasse.previa(usuarioId, mes, RepasseService.percentualDoCorpo(corpo));
     }
@@ -72,7 +72,7 @@ public class ReajusteERepasseController {
                                                @RequestBody JsonNode corpo) {
         // Só o Administrador define (senão quem altera o financeiro definiria a própria porcentagem).
         marcas.exigirAdministrador(eu.usuarioId());
-        repasse.definir(usuarioId, RepasseService.percentualDoCorpo(corpo));
+        repasse.definir(usuarioId, RepasseService.percentualDoCorpo(corpo), RepasseService.mesDoCorpo(corpo));
         return ResponseEntity.noContent().build();
     }
 }
