@@ -256,6 +256,8 @@ for (const largura of [390, 1366]) {
     await botao(page, 'Editar o alarme das 07:00, Primeiro aluno').click();
     const editar = page.getByRole('dialog', { name: 'Editar alarme' });
     await expect(editar.getByText('Salvar liga o alarme de novo.')).toBeVisible();
+    // No PC o foco entra em Hora e a lista abre por cima das opções (`CampoDeHora`): sai do campo como quem usa o teclado.
+    await editar.getByLabel('Hora', { exact: true }).press('Tab');
     await editar.getByRole('radio', { name: 'Só uma vez' }).click();
     await editar.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText('Uma vez, hoje')).toBeVisible();
