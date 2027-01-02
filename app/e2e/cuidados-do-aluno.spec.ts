@@ -153,7 +153,7 @@ for (const largura of LARGURAS) {
 const meu = (id: string, p: Partial<CuidadoDoAluno> = {}): CuidadoDoAluno => ({
   id, tipo: 'LESAO', codigo: null, nomeDoAlimento: null, oQue: 'Tendinite', regiao: 'OMBRO', regiaoTexto: null, lado: 'DIREITO', gravidadeInformada: null,
   intensidade: null, inicio: '2026-10-01', situacao: 'CONFIRMADO', orientacao: null, origem: 'FICHA', informadoPor: 'Treinador Exemplo',
-  informadoEm: '2026-10-01T12:00:00Z', versao: 1, correcaoPedida: false, ...p,
+  informadoEm: '2026-10-01T12:00:00Z', versao: 1, correcaoPedida: false, grupoDoAlimento: null, ...p,
 });
 
 async function conta(page: Page, largura: number, rotas: RespostasApi) {

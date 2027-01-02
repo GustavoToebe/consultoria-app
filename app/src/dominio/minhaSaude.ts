@@ -23,7 +23,7 @@ export const textoDoRelato = (r: RelatoDeDor): string =>
 /** Para o aluno: o descartado é "Encerrado pela equipe", sem o motivo. */
 export function situacaoParaOAluno(s: SituacaoDoCuidado): { texto: string; tipo: TipoSelo } {
   if (s === 'INFORMADO') return { texto: 'Falta confirmar', tipo: 'atencao' };
-  if (s === 'CONFIRMADO') return { texto: 'Visto pela equipe', tipo: 'info' };
+  if (s === 'CONFIRMADO') return { texto: 'Visto pela equipe', tipo: 'informacao' };
   if (s === 'RESOLVIDO') return { texto: 'Resolvido', tipo: 'neutro' };
   return { texto: 'Encerrado pela equipe', tipo: 'neutro' };
 }

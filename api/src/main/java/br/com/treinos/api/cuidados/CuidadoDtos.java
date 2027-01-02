@@ -123,7 +123,7 @@ public final class CuidadoDtos {
     public record CuidadoDoAluno(UUID id, Tipo tipo, Alergeno codigo, String nomeDoAlimento, String oQue, Regiao regiao,
                                  String regiaoTexto, Lado lado, String gravidadeInformada, Integer intensidade, LocalDate inicio,
                                  Situacao situacao, String orientacao, Origem origem, String informadoPor, Instant informadoEm,
-                                 long versao, boolean correcaoPedida) {
+                                 long versao, boolean correcaoPedida, String grupoDoAlimento) {
 
         @Override
         public String toString() {

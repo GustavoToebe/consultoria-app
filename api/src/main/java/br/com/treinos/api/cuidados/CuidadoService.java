@@ -422,7 +422,7 @@ public class CuidadoService {
         DadosDoCuidado d = c.getDados();
         return new CuidadoDoAluno(c.getId(), d.tipo(), d.codigo(), d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(), d.lado(),
                 d.gravidadeInformada(), d.intensidade(), d.inicio(), d.situacao(), d.situacao() == Situacao.DESCARTADO ? null : d.orientacao(),
-                c.getOrigem(), informadoPor, c.getInformadoEm(), c.getVersao(), correcao);
+                c.getOrigem(), informadoPor, c.getInformadoEm(), c.getVersao(), correcao, d.grupoDoAlimento());
     }
 
     /** O que o aluno cria tem teto: o mesmo das liberações. */

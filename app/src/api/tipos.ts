@@ -1872,6 +1872,7 @@ export interface CuidadoDoAluno {
   informadoEm: string;
   versao: number;
   correcaoPedida: boolean;
+  grupoDoAlimento: string | null;
 }
 
 export interface DorRelatada {

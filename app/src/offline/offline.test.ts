@@ -14,7 +14,7 @@ import { prepararEsquema, VERSAO_ESQUEMA } from './banco';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { BATIMENTO_E_CALORIAS_LIBERADOS } from '../dominio/registroDeCardio';
 import { iniciarTimer, pausarTimer, retomarTimer, segundosFeitos } from '../dominio/cardio';
-import type { RegistroCardio } from '../api/tipos';
+import type { DorRelatada, RegistroCardio } from '../api/tipos';
 import { cardiosLidosDoServidor, cardiosParaDescartar, cardiosParaMoverParaHoje, fundirCardios, serieDoCardio } from './cardiosDoServidor';
 import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosCardio, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
@@ -3089,7 +3089,7 @@ describe.each(implementacoes)('plano anterior na fila de envio – %s', (_nome, 
 
 // "Senti dor" (cuidados A2): fica no aparelho sem internet, vai uma vez e sobrevive à sessão recusada.
 describe.each(implementacoes)('relato de dor na fila – %s', (_nome, criarAparelho) => {
-  const dor = { pedidoId: 'dor-1', regiao: 'JOELHO' as const, regiaoTexto: null, lado: null, intensidade: 7, data: '2026-10-19', exercicioId: null };
+  const dor: DorRelatada = { pedidoId: 'dor-1', regiao: 'JOELHO', regiaoTexto: null, lado: null, intensidade: 7, data: '2026-10-19', exercicioId: null };
   const comDor = (repo: RepositorioLocal, enviarDor: (d: typeof dor) => Promise<void>) =>
     new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, enviarDor);
 
