@@ -3,6 +3,8 @@ package br.com.treinos.api.agente;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.tenant.TenantContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -14,10 +16,13 @@ import java.time.Instant;
 /**
  * Retenção das conversas do assistente (texto de pergunta e resposta, rascunho de antes de cada alteração): cada mensagem sai 90 dias
  * depois de escrita (alterações em cascata), mesmo em conversa ainda usada, e a conversa antiga sem mensagem sai junto. Uma consultoria por vez, cada uma na própria transação dentro do {@link TenantContext},
- * como as outras limpezas diárias. Na mesma passada apura o resultado das propostas. Só o total é devolvido; nada em log.
+ * como as outras limpezas diárias. Depois da limpeza, em transação própria, apura o resultado das propostas. Só o total é
+ * devolvido; em log, no máximo a classe de um erro.
  */
 @Component
 public class AgenteRetencao {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AgenteRetencao.class);
 
     private final ConsultoriaRepository consultorias;
     private final ConversasDoAgente conversas;
@@ -47,11 +52,17 @@ public class AgenteRetencao {
         Instant limite = agora.minus(Duration.ofDays(propriedades.getRetencaoDias()));
         int total = 0;
         for (Consultoria c : consultorias.findAll()) {
-            Integer apagadas = TenantContext.executarComo(c.getId(), () -> transacao.execute(status -> {
-                propostas.apurar(agora);
-                return conversas.apagarAntesDe(limite);
-            }));
+            Integer apagadas = TenantContext.executarComo(c.getId(), () -> transacao.execute(status -> conversas.apagarAntesDe(limite)));
             total += apagadas == null ? 0 : apagadas;
+            // à parte e depois: não mexe no que a limpeza apagou em cascata, e uma falha aqui não a desfaz nem para as outras
+            try {
+                TenantContext.executarComo(c.getId(), () -> transacao.execute(status -> {
+                    propostas.apurar(agora);
+                    return null;
+                }));
+            } catch (RuntimeException e) {
+                LOG.warn("Falha ao apurar o resultado das propostas: {}", e.getClass().getSimpleName());
+            }
         }
         return total;
     }

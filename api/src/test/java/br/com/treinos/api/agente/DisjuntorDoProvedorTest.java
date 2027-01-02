@@ -48,8 +48,10 @@ class DisjuntorDoProvedorTest {
         passar(Duration.ofSeconds(59));
         assertThat(d.liberar()).isFalse();
         passar(Duration.ofSeconds(1));
+        assertThat(d.pausado()).isFalse(); // olhar não gasta o teste
         assertThat(d.liberar()).isTrue(); // a chamada de teste
         assertThat(d.liberar()).isFalse(); // só ela
+        assertThat(d.pausado()).isTrue();
         // o teste que não teve resposta (sem crédito, parado) não trava: passado o minuto, outro pode tentar
         passar(Duration.ofMinutes(1));
         assertThat(d.liberar()).isTrue();

@@ -20,6 +20,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -61,6 +62,11 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
 
     @Override
     public Resposta completar(Pedido pedido) {
+        return completarComParada(pedido, () -> false);
+    }
+
+    @Override
+    public Resposta completarComParada(Pedido pedido, BooleanSupplier parou) {
         String chave = exigirChave();
         long inicio = System.nanoTime();
         Duration tempo = tempoDaChamada(pedido);
@@ -74,8 +80,11 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
         if (propriedades.isNovaTentativa() && espera.compareTo(FalhaPassageiraDoProvedor.TETO_DA_ESPERA) < 0
                 && sobra.compareTo(SOBRA_MINIMA) >= 0) {
             pausar(espera);
-            Tentativa segunda = tentar(chave, sobra.compareTo(tempo) < 0 ? sobra : tempo, corpo);
-            if (segunda.resposta() != null) return segunda.resposta();
+            // tocou em Parar durante a espera: a segunda chamada não sai
+            if (!parou.getAsBoolean()) {
+                Tentativa segunda = tentar(chave, sobra.compareTo(tempo) < 0 ? sobra : tempo, corpo);
+                if (segunda.resposta() != null) return segunda.resposta();
+            }
         }
         disjuntor.falhou();
         throw new AgenteProvedorIndisponivelException();

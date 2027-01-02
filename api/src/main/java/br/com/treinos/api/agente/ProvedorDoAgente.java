@@ -4,6 +4,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 
 import java.time.Duration;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -50,6 +51,11 @@ public interface ProvedorDoAgente {
 
     /** Falha de rede, tempo esgotado, 429/5xx ou recusa do provedor: {@link AgenteProvedorIndisponivelException}. */
     Resposta completar(Pedido pedido);
+
+    /** A mesma chamada, para o turno que a pessoa pode parar: {@code parou} é conferido antes de uma nova tentativa. */
+    default Resposta completarComParada(Pedido pedido, BooleanSupplier parou) {
+        return completar(pedido);
+    }
 
     /**
      * A mesma chamada em fluxo: {@code aoTexto} recebe o texto conforme ele chega, na thread de quem chamou; a resposta devolvida

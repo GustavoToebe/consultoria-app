@@ -265,7 +265,7 @@ public class AgenteService {
                 if (atendido.isPresent()) return repetida(conversaId, atendido.get());
             }
             // provedor em pausa: nada é gravado nem reservado
-            if (!disjuntor.liberar()) throw new AgenteForaDoArException();
+            if (disjuntor.pausado()) throw new AgenteForaDoArException();
             try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
                 return responder(conversaId, texto, alunoEmFoco, eu.usuarioId(), nivel == SuspensaoDoAgente.Nivel.SO_CONSULTA, forca,
                         escolhida, pedidoId);
@@ -305,7 +305,16 @@ public class AgenteService {
     private RespostaDoAgente responder(UUID conversaId, String texto, UUID alunoEmFoco, UUID usuarioId, boolean soConsulta,
                                        ForcaDoOver forca, ForcaDoOver escolhida, UUID pedidoId) {
         long inicio = System.nanoTime();
-        BooleanSupplier parou = () -> pedidoId != null && conversas.paradaPedida(conversaId, pedidoId);
+        // sem conseguir conferir, é "não parou": o turno segue e é concluído
+        BooleanSupplier parou = () -> {
+            if (pedidoId == null) return false;
+            try {
+                return conversas.paradaPedida(conversaId, pedidoId);
+            } catch (DataAccessException | TransactionException e) {
+                LOG.warn("Falha ao conferir o Parar: {}", e.getClass().getSimpleName());
+                return false;
+            }
+        };
         var instrucao = PromptDoAgente.instrucao(propriedades.isInstrucaoAnterior());
         // antes de gravar a mensagem nova, para o que se escreve agora não entrar na conta; nulo = o histórico não é reenviado
         Proveniencia anterior = acesso.visiveis(List.of(conversaId)).get(conversaId);
@@ -363,10 +372,12 @@ public class AgenteService {
             // o histórico já segue na primeira chamada: nada vai ao provedor se o acesso caiu desde que ele foi lido
             revogado = !vigia.continua(ctx.alunosCitados());
             parada = parou.getAsBoolean();
+            // a chamada de teste da pausa só é gasta aqui: já com a reserva e com o que chamar; se outro a levou, devolve tudo
+            if (!revogado && !parada && !disjuntor.liberar()) throw new AgenteProvedorIndisponivelException();
             var assunto = revogado || parada
                     ? new ClassificadorDeAssunto.Classificacao(ClassificadorDeAssunto.Assunto.CONSULTA, null, UsoDoProvedor.ZERO)
                     : classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
-                            .map(AgenteMensagem::getTexto).toList(), texto);
+                            .map(AgenteMensagem::getTexto).toList(), texto, parou);
             tokens = tokens.mais(assunto.uso());
             classificacao = CustoDoAgente.usd(assunto.uso(), MotoresDoOver.Motor.PADRAO.modelo());
             if (soConsulta || assunto.assunto() != ClassificadorDeAssunto.Assunto.ALTERACAO) ctx.soConsultar();
@@ -415,7 +426,7 @@ public class AgenteService {
                 // o prazo é conferido acima, antes de cada HTTP, e o que sobra limita o tempo da chamada (nunca passa do total)
                 var pedido = new ProvedorDoAgente.Pedido(instrucao.sistema(), sistemaDaConsultoria, ferramentas, mensagens,
                         tetoDaRodada(motor.modelo()), Duration.ofNanos(limiteDeTempo - System.nanoTime()), motor);
-                var r = provedor.completar(pedido);
+                var r = provedor.completarComParada(pedido, parou);
                 voltas++;
                 modeloUsado = motor.modelo().id();
                 motivoDaParada = r.paradaPor();

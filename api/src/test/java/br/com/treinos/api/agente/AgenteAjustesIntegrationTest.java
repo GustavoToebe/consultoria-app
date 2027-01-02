@@ -295,6 +295,25 @@ class AgenteAjustesIntegrationTest extends AbstractIntegrationTest {
         assertThat(resultado(vencida)).isEqualTo("VENCIDA");
     }
 
+    @Test
+    void propostaVencidaEMensagemAlemDoPrazoSaemNaMesmaLimpeza() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Limpeza");
+        ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
+        String plano = api.publicarTreino(admin, aluno, treino.conteudo()).at("/plano/id").asString();
+        String antiga = conversa(aluno);
+        String apagada = propor(antiga, plano, treino, "Nota fictícia antiga");
+        String recente = propor(conversa(aluno), plano, treino, "Nota fictícia recente");
+        jdbc.update("update agente_mensagem set criado_em = now() - interval '400 days' where conversa_id = ?::uuid", antiga);
+        jdbc.update("update agente_proposta_de_plano set expira_em = now() - interval '1 second' where id in (?::uuid, ?::uuid)",
+                apagada, recente);
+
+        retencao.limpar(Instant.now());
+
+        assertThat(jdbc.queryForObject("select count(*) from agente_mensagem where conversa_id = ?::uuid", Long.class, antiga)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from agente_proposta_de_plano where id = ?::uuid", Long.class, apagada)).isZero();
+        assertThat(resultado(recente)).isEqualTo("VENCIDA");
+    }
+
     private String propor(String conversa, String plano, ApiDeTeste.TreinoDeTeste treino, String nota) throws Exception {
         String entrada = json.writeValueAsString(Map.of("planoId", plano, "sessaoUid", treino.sessaoUid(), "observacao", nota));
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t" + UUID.randomUUID(), "alterar_cabecalho_sessao", entrada),

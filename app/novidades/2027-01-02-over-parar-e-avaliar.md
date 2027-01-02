@@ -14,4 +14,4 @@ prs: []
 ---
 - **Parar:** enquanto ele responde, toque em Parar. Ele não faz nova consulta à IA e escreve "Você parou.".
 - **Avaliar:** no "Não ajudou", escolha o motivo e, se quiser, escreva um comentário, sem dados de aluno.
-- **Fora do ar:** quando a IA não responde, o aviso aparece e nenhum crédito é gasto. As telas seguem funcionando.
+- **Fora do ar:** quando a IA não responde, aparece um aviso e as telas seguem funcionando. Se nada chegou a ser gasto, nenhum crédito é cobrado.
