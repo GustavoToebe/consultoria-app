@@ -85,7 +85,7 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
         ) : <Botao rotulo="Montar as páginas" desabilitado={motivo !== null} motivo={motivo ?? undefined} aoTocar={montar} />}>
         {proposta ? <CompararAjuste proposta={proposta} /> : (
         <View style={estilos.corpo}>
-          <Campo rotulo="Seu texto" valor={texto} aoMudar={(t) => { setTexto(t); ajuste.limparErro(); }} linhas={6} editable={!ajuste.ajustando}
+          <Campo rotulo="Seu texto" valor={texto} aoMudar={(t) => { setTexto(t); ajuste.limparErro(); }} linhas={5} editable={!ajuste.ajustando}
             ajuda="Uma linha em branco começa outra página. Também vale “Página 1”, “Slide 1” ou “1/10”. Com “Legenda:” no fim, o resto vai para a legenda." />
           {comAjuste && texto.trim() ? <PedirAjuste texto={texto} ajuste={ajuste} aoPedir={() => void ajuste.ajustar(base.paginas)} /> : null}
           <View style={estilos.grupo}>
