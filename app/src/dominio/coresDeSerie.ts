@@ -10,11 +10,10 @@ import { avaliarMarca, PALETAS, type AvaliacaoDaMarca, type Paleta } from './pal
  */
 
 /**
- * Chave desligada (22/12): esconde o seletor de cor do tipo na Metodologia. O app instalado antes da OTA que tolera `cor`
- * (`offline/formatoDoPacote`) descarta o plano offline. Ligar só com a OTA/APK nos aparelhos, junto de
- * `COR_DO_TIPO_NO_ALUNO` em `AlunoAppService` (API).
+ * Mostra o seletor de cor do tipo na Metodologia. Ligada em 01/01/2027, com o app já tolerando `cor` no pacote
+ * (`offline/formatoDoPacote`); anda junto de `COR_DO_TIPO_NO_ALUNO` em `AlunoAppService` (API).
  */
-export const COR_DO_TIPO_LIGADA: boolean = false;
+export const COR_DO_TIPO_LIGADA: boolean = true;
 
 export type CorHex = `#${string}`;
 

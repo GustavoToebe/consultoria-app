@@ -3,6 +3,7 @@ package br.com.treinos.api.contratos;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.notificacoes.AvisosParaAEquipe;
 import br.com.treinos.api.consultoria.MarcaService;
 import br.com.treinos.api.contratos.ContratoAluno.Origem;
 import br.com.treinos.api.contratos.ContratoDtos.AssinarContratoPublicoRequest;
@@ -47,10 +48,12 @@ public class ContratoPublicoAcoes {
     private final RenderizadorPdfContrato renderizadorPdf;
     private final ContratoModeloService modelos;
     private final PasswordEncoder encoder;
+    private final AvisosParaAEquipe avisos;
 
     public ContratoPublicoAcoes(ContratoAlunoRepository contratos, ContratoArquivoRepository arquivos, PagamentosDoAluno pagamentos,
                                 MarcaService marcas, Auditoria auditoria, RenderizadorPdfContrato renderizadorPdf,
-                                ContratoModeloService modelos, PasswordEncoder encoder) {
+                                ContratoModeloService modelos, PasswordEncoder encoder, AvisosParaAEquipe avisos) {
+        this.avisos = avisos;
         this.contratos = contratos;
         this.arquivos = arquivos;
         this.pagamentos = pagamentos;
@@ -146,6 +149,7 @@ public class ContratoPublicoAcoes {
         }
         auditoria.registrarDoSistema(TenantContext.get(), "CONTRATO_ASSINADO", "CONTRATO", c.getId(),
                 "Assinou um contrato pelo link do responsável.");
+        avisos.contratoAssinado(c.getAlunoId(), c.getId());
         return new ContratoPublicoAssinado(c.getTitulo(), c.getTexto(), c.getSha256(), c.getAssinadoEm(), c.getAssinanteNome());
     }
 

@@ -397,7 +397,7 @@ test('baixa manual: "Entrou na conta" começa na conta da forma, acompanha a tro
     ...COMPLETO(), padroes: [{ origem: 'PIX_DIRETO', contaId: CONTA_BANCO.id }], cobrancas: [{ ...COBRANCA_ATRASADA }], inadimplentes: [INADIMPLENTE],
   } });
   await page.getByRole('button', { name: /^Ações da cobrança de Aluna Atrasada/ }).click();
-  await page.getByRole('button', { name: /^Registrar pagamento/ }).click();
+  await page.getByRole('dialog', { name: /^Aluna Atrasada · / }).getByRole('button', { name: /^Registrar pagamento/ }).click();
   const folha = page.getByRole('dialog', { name: 'Revisar pagamentos' });
   await expect(folha.getByRole('button', { name: 'Entrou na conta: Banco Fictício. Escolher.' })).toBeVisible();
   await foto(page, 'baixa-entrou-na-conta');
@@ -448,7 +448,7 @@ test('"só os próprios alunos": a aba não existe nem pelo endereço, e nada de
   await expect(page.getByRole('tab', { name: 'Movimentações' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Cobranças' }).click();
   await page.getByRole('button', { name: /^Ações da cobrança de Aluna Atrasada/ }).click();
-  await page.getByRole('button', { name: /^Registrar pagamento/ }).click();
+  await page.getByRole('dialog', { name: /^Aluna Atrasada · / }).getByRole('button', { name: /^Registrar pagamento/ }).click();
   await expect(page.getByRole('dialog', { name: 'Revisar pagamentos' })).toBeVisible();
   await expect(page.getByText('Entrou na conta')).toHaveCount(0);
   expect(pedidos.filter((p) => /\/financeiro\/(contas|extrato|a-pagar|lancamentos|transferencias|categorias|resultado)/.test(p.caminho))).toEqual([]);
@@ -592,6 +592,18 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
   }
+
+  test(`Resultado em ${largura}px: "Comparar com" troca o mês da comparação`, async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrir(page, RESULTADO, { largura, estado: COM_RESULTADO() });
+    await expect(page.getByText(/A comparação é com setembro inteiro\.$/)).toBeVisible();
+    await page.getByRole('button', { name: 'Comparação: Comparar com setembro. Escolher.' }).click();
+    await page.getByRole('option', { name: 'Comparar com agosto' }).click();
+    await expect(page.getByText(/A comparação é com agosto inteiro\.$/)).toBeVisible();
+    expect(pedidos.filter((p) => p.caminho === '/financeiro/resultado').at(-1)?.busca.get('comparar')).toBe('2026-08');
+    await semRolagemLateral(page);
+    await foto(page, `resultado-comparar-${largura}`);
+    expect(errosDaPagina).toEqual([]);
+  });
 
   test(`Resultado em ${largura}px: a falha oferece tentar de novo; mês sem dado é "—", nunca zero; mês sem movimento diz isso`, async ({ page }) => {
     let falhar = true;

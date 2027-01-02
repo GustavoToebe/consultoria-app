@@ -45,6 +45,9 @@ spring:
       max-request-size: 21MB
 
 treinos:
+  # Avisos do fim do teste grátis ao administrador (e-mail, notificação e sino; 9h às 20h de Brasília). Só os testes desligam o job.
+  teste-gratis:
+    avisos-agendados: ${TREINOS_TESTE_GRATIS_AVISOS_AGENDADOS:true}
   exames:
     # Desligada até a revisão de LGPD (decisão do Gustavo, 21/12): o laudo inteiro iria ao provedor. Só tem efeito com as chaves de IA.
     leitura-ia: ${TREINOS_EXAMES_LEITURA_IA:false}

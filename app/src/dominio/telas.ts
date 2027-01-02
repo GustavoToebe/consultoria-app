@@ -138,9 +138,11 @@ export function telasPermitidas(
   administrador = false,
   vitrineHabilitada = false,
   soAlunosProprios = false,
+  contratosHabilitados = true,
 ): TelaDoCatalogo[] {
   return telas.filter(
     (t) =>
+      (t.id !== 'contratos' || contratosHabilitados) &&
       podeAcessarTela(caminhoDoHref(t.href), pode, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios) &&
       (t.permissao === null || pode(t.permissao)) &&
       (t.funcionalidade === undefined || temFuncionalidade(liberadas, t.funcionalidade)),
@@ -235,6 +237,8 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   ['/treinador/dietas', 'Plano de dieta'],
   ['/treinador/mobilidades', 'Plano de mobilidade'],
   ['/treinador/receitas', 'Planejamento'],
+  // Fora do CATALOGO de propósito: a tela só existe no app de computador, e o catálogo é o da web também.
+  ['/treinador/tarefas', 'Tarefas'],
   ['/treinador/perfil', 'Perfil'],
   ['/treinador/meus-dados', 'Meus dados'],
   ['/treinador/seguranca', 'Segurança'],
@@ -280,10 +284,13 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/atualizacoes', '/treinador'],
   ['/treinador/sem-registro', '/treinador'],
   ['/treinador/agenda', '/treinador'],
+  ['/treinador/tarefas', '/treinador'],
   ['/treinador/numeros', '/treinador'],
   ['/treinador/financeiro', '/treinador/perfil'],
   ['/treinador/interessados', '/treinador/perfil'],
   ['/treinador/posts', '/treinador/perfil'],
+  ['/treinador/comunidade', '/treinador/perfil'],
+  ['/treinador/vitrine', '/treinador/perfil'],
   ['/treinador/contratos', '/treinador/perfil'],
   ['/treinador/satisfacao', '/treinador/perfil'],
   ['/treinador/automacoes', '/treinador/perfil'],

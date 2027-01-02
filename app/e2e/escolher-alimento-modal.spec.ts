@@ -163,9 +163,16 @@ test('adicionar alimento: lista com ícone, origem e macros; painel com contagen
   // A busca pega cada palavra no nome ou no grupo.
   await folha.getByRole('textbox', { name: 'Buscar alimento' }).fill('arroz casa');
   await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome]);
+  // Tocar marca (31/12): a folha só fecha no "Adicionar", e a marca continua ao limpar a busca.
   await opcao(page, ARROZ_CASA.nome).click();
+  await folha.getByRole('textbox', { name: 'Buscar alimento' }).fill('');
+  await expect(opcao(page, ARROZ_CASA.nome)).toHaveAttribute('aria-selected', 'true');
+  await opcao(page, AZEITE.nome).click();
+  await expect(folha.getByText(`2 marcados: ${ARROZ_CASA.nome}, ${AZEITE.nome}`, { exact: true })).toBeVisible();
+  await folha.getByRole('button', { name: 'Adicionar 2 alimentos', exact: true }).click();
   await expect(folha).toHaveCount(0);
   await expect(linha(page, ARROZ_CASA.nome)).toBeVisible();
+  await expect(linha(page, AZEITE.nome)).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

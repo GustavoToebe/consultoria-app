@@ -736,7 +736,7 @@ for (const largura of [390, 1280]) {
     await expect(pasta).toBeVisible();
     await expect(proxima).toBeVisible();
     // Fora da coluna do feedback e acima das abas.
-    await expect(apoio(page).getByRole('button', { name: /Abrir pasta|próxima/ })).toHaveCount(0);
+    await expect(apoio(page).getByRole('button', { name: /Abrir pasta|Abrir a próxima atualização/ })).toHaveCount(0);
     const abas = (await caixaParada(page.getByRole('tab', { name: 'Respostas', exact: true })))!;
     expect((await caixaParada(pasta))!.y + 44).toBeLessThanOrEqual(abas.y);
     if (largura === 1280) {

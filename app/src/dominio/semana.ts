@@ -57,6 +57,10 @@ export function contagemDoExercicio(
   return { total: contadas.length, feitas: contadas.filter((s) => feita(s.uid)).length };
 }
 
+/** O primeiro exercício por fazer: para onde vão o "Começar treino" do Início e o "Começar/Continuar" da lista do dia. */
+export const primeiroPorFazer = <E extends Pick<ExercicioPlano, 'series'>>(exercicios: readonly E[], feita: (serieUid: string) => boolean, metodologia?: Configuracao | null): E | undefined =>
+  exercicios.find((e) => !exercicioConcluido(e, feita, metodologia));
+
 /** O exercício está concluído pela contagem da D6 (a mesma do título e da faixa). */
 export function exercicioConcluido(
   e: Pick<ExercicioPlano, 'series'>,

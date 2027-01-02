@@ -49,7 +49,7 @@ Entre os passos 1 e 3 o Over fica só de consulta.
 - Limite conhecido: a conferência vê a forma do texto, não se o que ele afirma está certo. Valores em dinheiro ainda vêm no texto.
 
 ## Passo 6: o que entrou (detalhe em `docs/regras/api-integracoes-e-plataforma.md` e `api-aluno-ficha-e-dados.md`)
-- Contrato: `proposta.consideracoes: [{dado, origem}]`, `alunoSugerido: {id, nome}` na resposta, `AlunoDetalhe.semIaNaSaude` e `PUT /alunos/{id}/ia-nos-dados-de-saude {naoUsar}`.
+- Contrato: `proposta.consideracoes: [{dado, origem}]`, `alunoSugerido: {id, nome}` na resposta (01/01/2027: virou a lista `alunosSugeridos`), `AlunoDetalhe.semIaNaSaude` e `PUT /alunos/{id}/ia-nos-dados-de-saude {naoUsar}`.
 - A proteção contra instrução em texto do aluno é o que já valia: texto lido é dado, ferramenta com permissão e escopo da pessoa, prévia completa, clique, só rascunho e Desfazer.
 - Portão único do dado de saúde: `alunos/SaudeNaIa` (aceite, ativo, acesso ligado, opção da ficha), nas ferramentas, no histórico que leu saúde, na leitura de exame e no "Trazer pronto" do plano de um aluno.
 - Lembrete na conversa: com o aluno em foco barrado pelo portão, o campo avisa para não escrever dados de saúde dele (`GET /agente/alunos/{alunoId}/saude`, só `bloqueada`).

@@ -65,6 +65,8 @@ interface Props<T> {
   fim?: (linha: T) => ReactNode;
   /** Nome do cabeçalho (vazio na tela) da coluna `fim`, para o leitor de tela. Padrão "Ações". */
   rotuloDoFim?: string;
+  /** Título à vista da coluna `fim`, quando ela também mostra um dado (31/12, "Pagamento" nas Cobranças justas). */
+  tituloDoFim?: string;
   /** Largura da coluna `fim` quando ela tem mais de um controle (15/12: "Abrir na ficha" e ⋯); padrão, um alvo de 44 px. */
   larguraDoFim?: number;
   /**
@@ -86,7 +88,7 @@ export const LARGURA_TABELA = 520;
  * empilhados no celular, cada um com os pares "rótulo: valor" (nenhuma coluna some, nada rola na horizontal). A
  * coluna `principal` é o título do cartão e a coluna `acao` fica no canto dele.
  */
-export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABELA, detalhe, rotulo, aoTocarLinha, rotuloDaLinha, inicio, fim, rotuloDoFim = 'Ações', larguraDoFim, vao, alinharLinhas, larguraMaxima, tingida, selecionada, preencher, rolarDepoisDe }: Props<T>) {
+export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABELA, detalhe, rotulo, aoTocarLinha, rotuloDaLinha, inicio, fim, rotuloDoFim = 'Ações', tituloDoFim, larguraDoFim, vao, alinharLinhas, larguraMaxima, tingida, selecionada, preencher, rolarDepoisDe }: Props<T>) {
   const { cores, bordas, variante, modo, preferencias } = useTema();
   const [largura, setLargura] = useState<number | null>(null);
   const empilhada = largura !== null && largura < larguraMinima;
@@ -119,7 +121,9 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
           )}
         </View>
       ))}
-      {fim ? <View role="columnheader" aria-label={rotuloDoFim} style={[estilos.fim, larguraDoFim ? { width: larguraDoFim } : null]} /> : null}
+      {fim ? <View role="columnheader" aria-label={tituloDoFim ? `${tituloDoFim} e ${rotuloDoFim.toLowerCase()}` : rotuloDoFim} style={[estilos.fim, larguraDoFim ? { width: larguraDoFim } : null, tituloDoFim ? estilos.fimComTitulo : null]}>
+        {tituloDoFim ? <Texto variante="secao">{tituloDoFim}</Texto> : null}
+      </View> : null}
     </View>
   );
   const fileiras = (quais: readonly T[]) => quais.map((l, i) => {
@@ -279,6 +283,7 @@ const estilos = StyleSheet.create({
   semRecuo: { paddingLeft: 0 },
   semRecuoAoFim: { paddingRight: 0 },
   // Coluna do `fim`: o ⋯ de 44 px e 4 de recuo à direita (o desenho do ícone já fica para dentro do alvo de 44).
+  fimComTitulo: { alignItems: 'flex-start' },
   fim: { width: ALVO_TOQUE + espaco(0.5), paddingRight: espaco(0.5), alignItems: 'flex-end', justifyContent: 'center', flexShrink: 0 },
   // O cartão marcado: borda esquerda de 3 px, com o recuo da esquerda 2 px menor para o conteúdo não andar.
   valorPar: { flex: 1, alignItems: 'flex-start' },

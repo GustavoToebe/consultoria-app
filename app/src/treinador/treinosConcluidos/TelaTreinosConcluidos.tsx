@@ -3,7 +3,8 @@ import { ChevronRight, CircleAlert, CircleCheck, MessageSquareText, Trophy } fro
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { treinosConcluidos } from '../../api/rotas';
+import { useHojeIso } from '../../aluno/useDiaDeHoje';
+import { desmarcarTreinoVisto, marcarTreinoVisto, treinosConcluidos } from '../../api/rotas';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import type { TreinoConcluidoDaLista } from '../../api/tipos';
 import {
@@ -17,7 +18,9 @@ import { textoDaDuracaoDoTreino } from '../../dominio/treinoConcluidoNaFicha';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
+import { useAviso } from '../../ui/Aviso';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { esquecerDaSessao } from '../../ui/cacheDaSessao';
 import { Cartao } from '../../ui/Cartao';
 import { ChipsDeUmaOpcao, ChipsMultiplos } from '../../ui/ChipsDeFiltro';
 import { BORDA_DA_LINHA, ESPACO_ENTRE_COLUNAS, estiloDaColuna, LARGURA_DA_SETA, RECUO_DA_LINHA, type ColunaDaLista } from '../../ui/colunasDaLista';
@@ -60,7 +63,8 @@ const COLUNAS: readonly ColunaDaLista[] = [
  * leitura num modal (`ModalDoTreinoConcluido`, 11/12), que passa pelos treinos da página sem fechar. Selos em chip na cor
  * (recordes na cor de conquista, a do quadro "Recordes" do Início; observação em âmbar), séries em verde completas e âmbar
  * incompletas, sempre com o texto e o ícone. A guarda da rota e a API pedem `REGISTRO_LER` + `ALUNO_LER`; a API só devolve
- * alunos que a pessoa alcança.
+ * alunos que a pessoa alcança. Com `REGISTRO_REAGIR`, o treino aberto tem "Marcar como visto" e "Visto e próximo" (01/01/2027), o mesmo
+ * visto da ficha.
  */
 export function TelaTreinosConcluidos() {
   const parametros = useLocalSearchParams<{ meus?: string; aluno?: string; tag?: string; recorde?: string; observacao?: string; pagina?: string }>();
@@ -70,7 +74,12 @@ export function TelaTreinosConcluidos() {
   // O treino aberto pela chave: os vizinhos (Anterior/Próximo) e a ordem são os da página carregada, com os filtros da lista.
   const [aberto, setAberto] = useState<string | null>(null);
   const largo = useWindowDimensions().width >= LARGURA_DAS_COLUNAS;
-  const { retornoHabilitado } = useSessao();
+  const { retornoHabilitado, pode, usuario } = useSessao();
+  const { avisar } = useAviso();
+  const hoje = useHojeIso();
+  // O visto dado aqui, por cima do que a página trouxe: o "Visto e próximo" não espera a resposta, e duas que se cruzam não se apagam.
+  const [vistos, setVistos] = useState<Readonly<Record<string, { vistoEm: string | null; vistoPorNome: string | null }>>>({});
+  const [salvando, setSalvando] = useState<readonly string[]>([]);
   const dados = carga.dados;
   const velha = carga.dadosDeOutraChave;
 
@@ -90,6 +99,35 @@ export function TelaTreinosConcluidos() {
     const vizinho = itens[posicao + passo];
     if (vizinho) setAberto(chaveDaLinha(vizinho));
   };
+  const doModal = posicao >= 0 ? itens[posicao] : null;
+  const idDoModal = doModal?.sessao.id;
+  const treinoDoModal = doModal && idDoModal && vistos[idDoModal] ? { ...doModal, sessao: { ...doModal.sessao, ...vistos[idDoModal] } } : doModal;
+  const gravarVisto = async (t: TreinoConcluidoDaLista, sessaoId: string, marcar: boolean) => {
+    setSalvando((s) => [...s, sessaoId]);
+    try {
+      if (!marcar) await desmarcarTreinoVisto(t.aluno.id, sessaoId);
+      const vistoEm = marcar ? (await marcarTreinoVisto(t.aluno.id, sessaoId)).vistoEm : null;
+      setVistos((v) => ({ ...v, [sessaoId]: { vistoEm, vistoPorNome: marcar ? usuario?.nome ?? null : null } }));
+      // A ficha deste aluno lê a mesma marca.
+      esquecerDaSessao(`treinos-concluidos:${t.aluno.id}:`);
+    } catch (e) {
+      // O treino vai no aviso: com o "Visto e próximo", o aberto já é outro.
+      avisar(`${marcar ? 'Não deu para marcar como visto' : 'Não deu para tirar o visto'}: ${sessaoDaLinha(t)}, ${t.aluno.nome}. ${textoDoErro(e)}`, 'perigo');
+    } finally {
+      setSalvando((s) => s.filter((x) => x !== sessaoId));
+    }
+  };
+  const visto = treinoDoModal && idDoModal && pode('REGISTRO_REAGIR') ? {
+    hoje,
+    salvando: salvando.includes(idDoModal),
+    aoAlternar: () => void gravarVisto(treinoDoModal, idDoModal, !treinoDoModal.sessao.vistoEm),
+    // O já visto só passa adiante: aqui nunca se desmarca.
+    aoVerEPassar: () => {
+      if (!treinoDoModal.sessao.vistoEm && !salvando.includes(idDoModal)) void gravarVisto(treinoDoModal, idDoModal, true);
+      if (posicao < itens.length - 1) ir(1);
+      else setAberto(null);
+    },
+  } : undefined;
   const opcoesDeTag = [{ valor: TODOS, rotulo: 'Todas as tags' }, ...(tags.dados ?? []).map((t) => ({ valor: t.id, rotulo: t.nome }))];
 
   const corpo = () => {
@@ -136,7 +174,7 @@ export function TelaTreinosConcluidos() {
         {corpo()}
         {dados && !velha ? <Paginacao total={dados.total} pagina={f.pagina} aoMudar={(n) => router.setParams({ pagina: n > 1 ? String(n) : undefined })} rotulo="Paginação dos treinos concluídos" alvo={ALVO} /> : null}
       </Cartao>
-      <ModalDoTreinoConcluido treino={posicao >= 0 ? itens[posicao] : null} posicao={posicao} total={itens.length}
+      <ModalDoTreinoConcluido treino={treinoDoModal} visto={visto} posicao={posicao} total={itens.length}
         numero={(f.pagina - 1) * TAMANHO_DA_PAGINA + posicao + 1} totalDaLista={dados?.total ?? itens.length} aoIr={ir} aoFechar={() => setAberto(null)} />
     </Tela>
   );

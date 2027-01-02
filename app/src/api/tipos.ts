@@ -2835,6 +2835,8 @@ export interface FatoDeAtencao {
 }
 /** `GET|PUT /eu/preferencias-de-push`: os avisos no celular do membro da equipe (pontos de atenção, interessados e retornos). */
 export interface PreferenciasDePush { atencao: boolean; inscricao: boolean; inscricaoPaga: boolean; retornos: boolean }
+/** `GET|PUT /notificacoes/preferencias`: o que o membro quer ver no próprio sino. */
+export interface PreferenciasDoSino { atraso: boolean; mensagem: boolean; contrato: boolean; cobrancaPaga: boolean; interessado: boolean }
 /** `GET|PUT /aluno/preferencias-de-push`: o lembrete diário da aluna (V214). `lembreteDisponivel` falso = não oferecer. */
 export interface PreferenciaDoLembrete { lembreteDiario: boolean; lembreteDisponivel: boolean }
 /** Etapa 2 (C8): a exceção do aluno numa regra; nula = vale a regra geral. */
@@ -3241,14 +3243,25 @@ export interface CitacaoDoAgente {
   pagina: number | null;
 }
 
+/** `planoAtivo`, `ultimoRegistro` e `telefone` distinguem quem tem o mesmo nome. Dado pessoal: nunca em log nem no aparelho. */
+export interface AlunoSugerido { id: string; nome: string; planoAtivo: string | null; ultimoRegistro: string | null; telefone: string | null }
+
+/** Espelho de `DestinoNoApp` da API; o endereço de cada uma está em `dominio/destinoDoOver`. */
+export type TelaDoDestino =
+  | 'PLANOS_DO_ALUNO' | 'CADASTRO_DO_ALUNO' | 'ACESSO_DO_ALUNO' | 'COBRANCAS' | 'COMO_EU_TRABALHO' | 'NOVO_ALUNO' | 'AGENDA' | 'BIBLIOTECA' | 'PLANEJAMENTO' | 'POSTS' | 'EQUIPE';
+/** `alunoId` e `aluno` só nas telas de um aluno. */
+export interface DestinoDoAgente { tela: TelaDoDestino; alunoId: string | null; aluno: string | null }
+
 export interface RespostaDoAgente {
   mensagemId: string;
   resposta: string;
   /** Vazia quando a resposta não usou fonte. */
   citacoes: CitacaoDoAgente[];
   proposta: PropostaDoPlano | null;
-  /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele. */
-  alunoSugerido?: { id: string; nome: string } | null;
+  /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele; mais de um = ela escolhe qual. */
+  alunosSugeridos?: AlunoSugerido[];
+  /** A tela que faz o que o assistente não faz; não volta numa conversa relida. */
+  destino?: DestinoDoAgente | null;
   /** O cartão "Guardar isso?": nada foi gravado, e ele não volta numa conversa relida. */
   combinado?: CombinadoDoAgente | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
@@ -3260,8 +3273,8 @@ export interface ConversaDoAgente {
   alunoContextoId: string | null;
   /** A força trocada nesta conversa; nula = a da consultoria. */
   forca: ForcaDoOver | null;
-  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
+  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. `creditos`: o que a resposta gastou; nulo quando nada. */
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null; creditos?: number | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */
@@ -3409,4 +3422,48 @@ export interface UsoDasCategorias {
   ate: string;
   /** Só as que já tiveram movimento; zerada = nada neste mês. */
   categorias: { categoriaId: string; quantidade: number; valorCentavos: number }[];
+}
+
+// ---- Tarefas do treinador (app de computador) ----
+
+export type RepeticaoDaTarefa = 'NUNCA' | 'DIARIA' | 'SEMANAL' | 'MENSAL';
+
+export type DiaDaTarefa = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+/** `id` e `nome` nulos: quem vê perdeu o acesso à pessoa (sem nome e sem link). */
+export interface PessoaDaTarefa {
+  tipo: 'ALUNO' | 'INTERESSADO';
+  id: string | null;
+  nome: string | null;
+}
+
+/** `GET /tarefas`: só as de quem pede. `data` AAAA-MM-DD e `hora` HH:MM, de Brasília. */
+export interface Tarefa {
+  id: string;
+  titulo: string;
+  observacao: string | null;
+  data: string | null;
+  hora: string | null;
+  repeticao: RepeticaoDaTarefa;
+  diasDaSemana: DiaDaTarefa[];
+  pessoa: PessoaDaTarefa | null;
+  concluidaEm: string | null;
+  versao: number;
+}
+
+/** O que se escreve numa tarefa: no máximo um entre `alunoId` e `inscricaoId`; os dois nulos mantêm o vínculo que não se vê. */
+export interface TarefaDados {
+  titulo: string;
+  observacao?: string | null;
+  data?: string | null;
+  hora?: string | null;
+  repeticao?: RepeticaoDaTarefa;
+  diasDaSemana?: DiaDaTarefa[];
+  alunoId?: string | null;
+  inscricaoId?: string | null;
+}
+
+/** `pedidoId` (`novoUid()`): o mesmo na nova tentativa não cria outra. */
+export interface TarefaNova extends TarefaDados {
+  pedidoId: string;
 }

@@ -144,6 +144,23 @@ for (const largura of [390, 1366]) {
   });
 }
 
+for (const largura of [390, 1366]) {
+  test(`segunda conta do mesmo banco vem com número, e a ajuda do saldo diz de que dia é o valor (${largura}px)`, async ({ page }) => {
+    await abrir(page, { largura, estado: { contas: [NUBANK] } });
+    await expect(page.getByRole('button', { name: 'Ações de Nubank' })).toBeVisible();
+    await page.getByRole('button', { name: /Nova conta|Cadastrar conta/ }).first().click();
+    const folha = page.getByRole('dialog', { name: 'Nova conta' });
+    await folha.getByRole('button', { name: 'Banco: Escolher.' }).click();
+    await page.getByLabel('Buscar por nome ou código').fill('nubank');
+    await page.keyboard.press('Enter');
+    await expect(folha.getByLabel('Nome', { exact: true })).toHaveValue('Nubank 2');
+    await expect(folha.getByText('Quanto tem na conta hoje. Em branco, começa em zero.', { exact: true })).toBeVisible();
+    await folha.getByLabel('Contar a partir de').fill('01/10/2026');
+    await expect(folha.getByText('Quanto tinha em 01/10. Em branco, começa em zero.', { exact: true })).toBeVisible();
+    await semRolagemLateral(page);
+  });
+}
+
 test('"Outro banco" não vai no pedido, e o nome fica por conta da pessoa', async ({ page }) => {
   const { enviados } = await abrir(page);
   await page.getByRole('button', { name: 'Nova conta' }).click();

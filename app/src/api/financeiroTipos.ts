@@ -136,6 +136,121 @@ export interface ContratacaoResponse {
   contrato?: ResumoDoContrato | null;
 }
 
+/**
+ * `POST /contratacoes/{id}/trocar-plano` e `/trocar-plano/previa` (mesmo corpo; `FINANCEIRO_ALTERAR`). A periodicidade é a do
+ * plano novo. `valorCentavos` ausente = o do plano novo (diferente dele exige `motivoValor`); `diaVencimento` ausente = o atual.
+ */
+export type EfeitoDaTroca = 'PROXIMO_CICLO' | 'IMEDIATO';
+
+export interface TrocarPlanoRequest {
+  planoComercialId: string;
+  valorCentavos?: number;
+  motivoValor?: string;
+  diaVencimento?: number;
+  efeito: EfeitoDaTroca;
+  versao: number;
+}
+
+export interface TermosDaContratacao {
+  planoComercialId: string;
+  planoNome: string;
+  periodicidade: PeriodoDoPlano;
+  valorCentavos: number;
+  diaVencimento: number;
+  minimoAte: string | null;
+  incluiTreino: boolean;
+  incluiDieta: boolean;
+}
+
+/** Só as mensalidades abertas que ainda não venceram (e a que a troca cria): pagas e vencidas não aparecem nem mudam. */
+export interface MudancaNaCobranca {
+  /** Nulo na `CRIADA`. */
+  cobrancaId: string | null;
+  competencia: string;
+  acao: 'REFEITA' | 'CANCELADA' | 'CRIADA' | 'MANTIDA';
+  /** Só na `MANTIDA`. */
+  motivo: 'CICLO_EM_CURSO' | 'COM_DESCONTO' | 'SEM_MUDANCA' | null;
+  valorAntesCentavos: number | null;
+  vencimentoAntes: string | null;
+  valorDepoisCentavos: number | null;
+  vencimentoDepois: string | null;
+  /** Havia link ou pagamento gerado no provedor e ele sai do app (na InfinitePay o link antigo ainda aceita pagamento). */
+  pagamentoGeradoDeixaDeValer: boolean;
+}
+
+export interface TrocaDePlanoResponse {
+  /** Nula na prévia. */
+  contratacao: ContratacaoResponse | null;
+  antes: TermosDaContratacao;
+  depois: TermosDaContratacao;
+  cobrancas: MudancaNaCobranca[];
+}
+
+/**
+ * `POST /contratacoes/{id}/adiantar` e `/adiantar/previa` (`FINANCEIRO_ALTERAR`): gera as próximas 1 a 6 mensalidades, em
+ * aberto (nada é cobrado nem enviado). A confirmação manda a `primeiraCompetencia` que a prévia mostrou: repetir devolve as
+ * mesmas, sem gerar outras (`repetido`).
+ */
+export interface AdiantarRequest {
+  quantidade: number;
+  versao: number;
+  /** Obrigatória na confirmação; a prévia a ignora. */
+  primeiraCompetencia?: string;
+}
+
+export interface CobrancaGerada {
+  /** Nulo na prévia. */
+  cobrancaId: string | null;
+  competencia: string;
+  vencimento: string;
+  valorCentavos: number;
+}
+
+export interface GrupoDeAbertasDaContratacao { quantidade: number; valorCentavos: number }
+
+export interface AdiantamentoResponse {
+  novas: CobrancaGerada[];
+  /** As mensalidades que já estavam em aberto (inclusive vencidas) antes do pedido. */
+  jaEmAberto: CobrancaGerada[];
+  /** Soma das `novas`. */
+  totalCentavos: number;
+  abertasAntes: GrupoDeAbertasDaContratacao;
+  abertasDepois: GrupoDeAbertasDaContratacao;
+  repetido: boolean;
+}
+
+/**
+ * `POST /contratacoes/{id}/renovar` e `/renovar/previa` (`FINANCEIRO_ALTERAR`): só parcela única. Encerra a contratação e
+ * abre o ciclo seguinte com o mesmo plano. A confirmação manda o `valorCentavos` que a prévia mostrou (mudou = 409
+ * `VALOR_DA_RENOVACAO_MUDOU`).
+ */
+export interface RenovarRequest {
+  versao: number;
+  /** Obrigatório na confirmação; a prévia o ignora. */
+  valorCentavos?: number;
+}
+
+export interface CicloDaContratacao {
+  planoComercialId: string;
+  planoNome: string;
+  periodicidade: PeriodoDoPlano;
+  valorCentavos: number;
+  diaVencimento: number;
+  inicio: string;
+  terminoVigencia: string;
+}
+
+export interface RenovacaoResponse {
+  /** A contratação nova; nula na prévia. */
+  contratacao: ContratacaoResponse | null;
+  antes: CicloDaContratacao;
+  depois: CicloDaContratacao;
+  /** A cobrança do ciclo novo. */
+  cobranca: CobrancaGerada;
+  /** Mensalidades da contratação anterior que seguem em aberto. */
+  abertasQueContinuam: GrupoDeAbertasDaContratacao;
+}
+
 /** Como a contratação cobra (D1): ausente no corpo do contratar = `RECORRENTE`. */
 export type ModoDeCobranca = 'RECORRENTE' | 'PARCELADO_FIXO' | 'SALDO_ABERTO';
 
@@ -762,8 +877,9 @@ export interface PorForma {
   valorCentavos: number;
 }
 
+/** A linha "Avulsas e acordos" (pagas sem contratação) tem `planoId` nulo: as linhas somam o "Recebido". */
 export interface PorPlano {
-  planoId: string;
+  planoId: string | null;
   nome: string;
   cobrancas: number;
   valorCentavos: number;
@@ -826,6 +942,8 @@ export interface EncerradoSemRenovar {
   /** AAAA-MM-DD: o fim do único ciclo (início + 1 mês). */
   terminoVigencia: string;
   valorCentavos: number;
+  /** Parcela única: "Renovar" vale. Contrato fechado também entra na lista e não se renova. */
+  renovavel: boolean;
 }
 
 export interface Painel {

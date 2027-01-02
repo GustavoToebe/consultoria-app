@@ -568,4 +568,125 @@ class ProfissionaisIntegrationTest extends AbstractIntegrationTest {
         api.delete(MEU, c.admin(), 204);
         api.get(BUSCA + "/" + proprio, null, 404);
     }
+
+    // ---- Link com nome (/t/nome) ----
+
+    private static final String ENDERECO = "/perfil-profissional/endereco";
+    private static final String NOMES = "/publico/enderecos/";
+
+    private JsonNode escolher(JsonNode sessao, String nome, int esperado) throws Exception {
+        return api.put(ENDERECO, sessao, Map.of("endereco", nome), esperado);
+    }
+
+    private static void assertRecusado(JsonNode resposta) {
+        assertThat(resposta.get("codigo").asString()).isEqualTo("PERFIL_PROFISSIONAL_INVALIDO");
+        assertThat(resposta.path("fieldErrors").toString()).contains("endereco");
+    }
+
+    @Test
+    void enderecoReservadoOuDeOutroEhRecusadoEOAntigoLevaAoNovo() throws Exception {
+        Conta a = conta();
+        Conta b = conta();
+        String antigo = "ana-" + id;
+        String novo = "nova-" + id;
+        assertRecusado(escolher(a.admin(), antigo, 422)); // sem perfil salvo
+        String codigo = publicado(a, "Endereço A " + id).get("codigo").asString();
+        publicado(b, "Endereço B " + id);
+        assertRecusado(escolher(a.admin(), "admin", 422));
+        assertRecusado(escolher(a.admin(), "<script>", 422));
+
+        assertThat(escolher(a.admin(), "Ana-" + id, 200).get("endereco").asString()).isEqualTo(antigo);
+        escolher(a.admin(), antigo, 200); // repetir não grava nem audita
+        assertRecusado(escolher(b.admin(), antigo, 422));
+        assertRecusado(escolher(b.admin(), "ana" + id, 422)); // o hífen não faz outro endereço
+        assertThat(api.get(NOMES + antigo, null, 200).get("codigo").asString()).isEqualTo(codigo);
+        assertThat(api.get(BUSCA + "/" + codigo, null, 200).get("endereco").asString()).isEqualTo(antigo);
+
+        escolher(a.admin(), novo, 200);
+        JsonNode velho = api.get(NOMES + antigo, null, 200);
+        assertThat(velho.get("codigo").asString()).isEqualTo(codigo);
+        assertThat(velho.get("endereco").asString()).isEqualTo(novo);
+        assertRecusado(escolher(b.admin(), antigo, 422)); // o antigo continua da dona
+        assertThat(api.get("/perfis-profissionais", a.admin(), 200).toString()).contains(novo);
+        // Volta ao próprio nome antigo.
+        assertThat(escolher(a.admin(), antigo, 200).get("endereco").asString()).isEqualTo(antigo);
+        assertThat(api.get(NOMES + novo, null, 200).get("endereco").asString()).isEqualTo(antigo);
+        assertThat(jdbc.queryForObject("select count(*) from auditoria where consultoria_id = ? "
+                + "and acao = 'PERFIL_PROFISSIONAL_ENDERECO_ALTERADO'", Integer.class, a.consultoria())).isEqualTo(3);
+
+        for (int i = 3; i <= 5; i++) {
+            escolher(a.admin(), "extra" + i + "-" + id, 200);
+        }
+        assertRecusado(escolher(a.admin(), "sexto-" + id, 422));
+        escolher(a.admin(), novo, 200);
+
+        // Excluir o perfil não libera o nome para outra pessoa; recriar o perfil o traz de volta.
+        api.delete(MEU, a.admin(), 204);
+        api.get(NOMES + novo, null, 404);
+        assertRecusado(escolher(b.admin(), novo, 422));
+        assertThat(api.put(MEU, a.admin(), corpo("Endereço A " + id), 200).get("endereco").asString()).isEqualTo(novo);
+    }
+
+    @Test
+    void enderecoEhSoDoDonoComPermissaoENuncaDoSuporte() throws Exception {
+        Conta c = conta();
+        publicado(c, "Dono " + id);
+        escolher(c.admin(), "dono-" + id, 200);
+        escolher(suporte(c), "outro-" + id, 403);
+        escolher(membro(c, Set.of("VITRINE_LER")), "outro-" + id, 403);
+
+        JsonNode colega = membro(c, Set.of("VITRINE_ALTERAR"));
+        Map<String, Object> corpo = corpo("Colega " + id);
+        corpo.put("mostrarPlanos", false);
+        assertThat(api.put(MEU, colega, corpo, 200).get("endereco").isNull()).isTrue();
+        assertRecusado(escolher(colega, "dono-" + id, 422)); // nem dentro da mesma consultoria
+    }
+
+    private MvcResult previa(String nome, int esperado) throws Exception {
+        MvcResult resposta = mvc.perform(get(NOMES + nome + "/previa").header(HttpHeaders.ACCEPT, "text/html")).andReturn();
+        assertThat(resposta.getResponse().getStatus()).isEqualTo(esperado);
+        assertThat(resposta.getResponse().getContentType()).startsWith("text/html");
+        return resposta;
+    }
+
+    private String htmlDaPrevia(String nome) throws Exception {
+        return previa(nome, 200).getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void previaSemLoginMostraNomeELogoEscapadosESomeComOPerfil() throws Exception {
+        Conta c = conta();
+        String maldoso = "\"><script>x()</script> " + id;
+        String codigo = publicado(c, maldoso).get("codigo").asString();
+        String nome = "previa-" + id;
+        escolher(c.admin(), nome, 200);
+
+        String semImagem = htmlDaPrevia(nome);
+        assertThat(semImagem).doesNotContain("<script").contains("&quot;&gt;&lt;script&gt;x()&lt;/script&gt; " + id)
+                .contains("Musculação, Corrida · Consultoria Fictícia " + id)
+                .containsPattern("og:url\" content=\"http[^\"]*/t/" + nome + "\"")
+                .containsPattern("og:image\" content=\"http[^\"]*/icon-512.png\"")
+                // Nada que a página só mostra depois, nem identificador interno.
+                .doesNotContain("98888").doesNotContain(c.consultoria().toString());
+
+        enviar(c.admin(), MEU + "/foto", jpeg(1000, 1000));
+        assertThat(htmlDaPrevia(nome)).contains("/api/publico/profissionais/" + codigo + "/foto?largura=800");
+        jdbc.update("update consultoria set logo_tipo = 'image/png', logo_versao = 1 where id = ?", c.consultoria());
+        assertThat(htmlDaPrevia(nome)).contains("/api/publico/marcas/" + c.consultoria() + "/logo?v=1");
+        // O link antigo aponta a prévia para o nome atual.
+        escolher(c.admin(), "previa2-" + id, 200);
+        assertThat(htmlDaPrevia(nome)).contains("/t/previa2-" + id);
+
+        previa("nao-existe-" + id, 404);
+        api.put(PUBLICACAO, c.admin(), Map.of("publicado", false), 200);
+        previa(nome, 404);
+        api.get(NOMES + nome, null, 404);
+        api.put(PUBLICACAO, c.admin(), Map.of("publicado", true), 200);
+        jdbc.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, confirmado_em) values (?, ?, 1, 'BLOQUEADA', false, 'PLANO_FICTICIO', 'Plano Fictício', now())""",
+                c.consultoria(), UUID.randomUUID());
+        previa(nome, 404);
+        api.get(NOMES + nome, null, 404);
+    }
 }

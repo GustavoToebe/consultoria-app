@@ -20,6 +20,10 @@ public interface AgenteEnvolvidosRepository extends Repository<AgenteMensagem, U
             + " where m.conversaId in :conversaIds")
     List<Object[]> dasConversas(Collection<UUID> conversaIds);
 
+    /** Dos ids citados numa conversa, as inscrições que têm aluno: {@code [inscricaoId, alunoId]}. */
+    @Query("select i.id, i.alunoId from Inscricao i where i.id in :ids and i.alunoId is not null")
+    List<Object[]> inscricoesComAluno(Collection<UUID> ids);
+
     /**
      * Para a exportação do aluno: as conversas em que ele foi o foco, que uma ferramenta o citou (também pela inscrição de quando era
      * interessado) ou que mudaram um plano dele. {@code [criadoEm, nome de quem conversou]}.

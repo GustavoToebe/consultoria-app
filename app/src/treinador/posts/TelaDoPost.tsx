@@ -17,6 +17,7 @@ import {
   type PaginaEmEdicao, type PostEmEdicao,
 } from '../../dominio/post';
 import { comOQueChegou, escrevendo, nomeDaIdeia, numerosSemFonte, textoDoNumero, textoDoPronto } from '../../dominio/geracaoDoPost';
+import { moverPara } from '../../dominio/reordenar';
 import { postNoServidor, salvoHoje, situacaoDoPost } from '../../dominio/postNoServidor';
 import { SUGESTOES } from '../../dominio/sugestoesDePost';
 import { postDoTema } from '../../dominio/temasDeHoje';
@@ -446,9 +447,11 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
   const alturaMaxima = aoLado ? alturaAoLado : Math.max(240, Math.min(420, janela.height * 0.42));
   const mesa = paginasNaMesa({ largura: centro, alturaMaxima, proporcao: LARGURA_DA_ARTE / ALTURAS[documento.formato], alturaFixa: !aoLado });
   const adicionar = () => { trocarPaginas([...paginas, novaPagina()], paginas.length); setAba('pagina'); };
+  // A página aberta continua aberta, esteja ela na que andou ou numa das que deram lugar.
+  const levarPagina = (de: number, para: number) => trocarPaginas(moverPara(paginas, de, para), moverPara(paginas.map((_, i) => i), de, para).indexOf(atual));
   const tira = (
     <TiraDePaginas documento={documento} atual={atual} comProblema={aVista.map((p, i) => p.length > 0 || numerosDaPagina(i).length > 0)} marca={marca} baixar={imagens.baixar} travada={travada} sobra={mesa.sobra}
-      altura={aoLado ? mesa.altura + espaco(1) + ALVO_TOQUE : undefined} aoEscolher={setEscolhida}
+      altura={aoLado ? mesa.altura + espaco(1) + ALVO_TOQUE : undefined} aoEscolher={setEscolhida} aoMover={levarPagina}
       aoAdicionar={adicionar} />
   );
   const acoesDaPagina = (

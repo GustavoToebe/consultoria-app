@@ -1,4 +1,4 @@
-import { PencilLine } from 'lucide-react-native';
+import { PencilLine, Utensils } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { moverPara } from '../../dominio/reordenar';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { AlcaDeArraste, useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import type { AcaoDoMenu } from '../FolhaDeAcoes';
 import { focarCampoDaLinhaAberta } from '../../ui/focarCampoDaLinhaAberta';
 import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -24,6 +25,17 @@ import { estiloDaColuna, LinhaDoAlimento } from './LinhaDoAlimento';
 /** Nenhum alimento aberto ("Fechar edição", tocar na linha aberta): nunca é uid de item (`novoUid` gera UUID). */
 const NENHUM_ABERTO = 'nenhum-alimento-aberto';
 
+/** Para onde um alimento vai fora desta refeição: arrastado até ela ou pelo ⋯. */
+export interface ParaOutraRefeicao {
+  /** Os nós dos destinos na tela (`useDestinosDeArraste`). */
+  nos: ReadonlyMap<string, View>;
+  /** As outras refeições da seção aberta; `nome` não se repete (é a chave na folha de ações). */
+  destinos: { chave: string; nome: string; detalhe: string }[];
+  aoMover: (itemUid: string, paraUid: string) => void;
+  /** O alimento que acabou de chegar de outra refeição: não abre sozinho nem puxa o foco, como um novo faria. */
+  chegou: string | null;
+}
+
 /**
  * A opção aberta (30/11, alimentos como linhas expansíveis, no padrão das séries do treino): "Alimentos (N)", o cabeçalho
  * das colunas (tabela), uma `LinhaDoAlimento` por item (uma aberta por vez; todas nascem recolhidas (11/12); o alimento
@@ -32,7 +44,7 @@ const NENHUM_ABERTO = 'nenhum-alimento-aberto';
  * tabela). Teclado na lista (APG Accordion): setas, Home e End movem o foco entre as linhas; Enter e Espaço abrem e fecham.
  */
 export function AlimentosDaOpcao({
-  opcao, podeSalvarNaBiblioteca, larguraDisponivel, larguras, varias, comProblema, irPara, alimentos, aoMudarItens, aoEscolherAlimento, aoTrocarAlimento, aoRemoverItem,
+  opcao, podeSalvarNaBiblioteca, larguraDisponivel, larguras, varias, comProblema, irPara, alimentos, aoMudarItens, aoEscolherAlimento, aoTrocarAlimento, aoRemoverItem, paraOutraRefeicao: outra,
 }: {
   opcao: OpcaoRefeicao;
   /** Largura medida da opção (a do editor, sem colunas): decide entre a tabela e a linha empilhada. */
@@ -52,6 +64,7 @@ export function AlimentosDaOpcao({
   aoEscolherAlimento: () => void;
   aoTrocarAlimento?: (uid: string) => void;
   aoRemoverItem?: (itemIndice: number, nomeItem: string) => void;
+  paraOutraRefeicao?: ParaOutraRefeicao;
 }) {
   // Com várias opções, o nome acessível diz a qual delas o botão serve (o texto visível é o mesmo em cada aba).
   const naOpcao = varias ? ` na ${opcaoNaFrase(opcao.rotulo)}` : '';
@@ -63,7 +76,14 @@ export function AlimentosDaOpcao({
   const biblioteca = useMemo(() => [...alimentos.values()], [alimentos]);
   const web = Platform.OS === 'web';
   // Arrastar o alimento pela alça (18/11): a mesma regra da seta, de uma casa em uma (`moverPara`).
-  const arraste = useArrasteDaLista({ total: itens.length, folga: 3, aoSoltar: (de, para) => aoMudarItens((lista) => moverPara(lista, de, para)) });
+  const arraste = useArrasteDaLista({
+    total: itens.length, folga: 3, aoSoltar: (de, para) => aoMudarItens((lista) => moverPara(lista, de, para)),
+    fora: outra?.destinos.length ? { nos: outra.nos, destinos: outra.destinos, grupo: 'outra refeição', aoSoltar: (de, uid) => outra.aoMover(itens[de].uid, uid) } : undefined,
+  });
+  const moverDeRefeicao = (itemUid: string): AcaoDoMenu | null => (outra?.destinos.length ? {
+    rotulo: 'Mover para outra refeição…', detalhe: 'Vai para o fim da refeição escolhida.', Icone: Utensils, aoTocar: () => undefined,
+    opcoes: outra.destinos.map((d) => ({ rotulo: d.nome, detalhe: d.detalhe, aoTocar: () => outra.aoMover(itemUid, d.chave) })),
+  } : null);
 
   // O alimento aberto é estado da tela: nada abre por padrão (11/12); nulo e o sentinela = nenhum.
   const [guardado, setGuardado] = useState<string | null>(null);
@@ -78,13 +98,13 @@ export function AlimentosDaOpcao({
   const focarSaidas = (uid: string) => setSaida((s) => ({ uid, vez: (s?.vez ?? 0) + 1 }));
   const medida = larguraDisponivel > 0;
   useEffect(() => { if (focar && medida) focarCampoDaLinhaAberta(raiz.current, focar.pendencia, focar.quantidade); }, [focar, medida]);
-  // Item novo (da busca, manual ou de volta pelo Desfazer) abre sozinho; o aberto que saiu fecha tudo (não abre o vizinho).
+  // Item novo (da busca, manual ou de volta pelo Desfazer) abre sozinho, o primeiro quando entram vários; o aberto que saiu fecha tudo (não abre o vizinho).
   // Pela chave da lista: reordenar não abre nem fecha nada.
   const chave = uids.join('|');
   const [conhecidos, setConhecidos] = useState(chave);
   if (chave !== conhecidos) {
     const antes = conhecidos ? conhecidos.split('|') : [];
-    const novo = uids.filter((u) => !antes.includes(u)).at(-1);
+    const novo = uids.find((u) => !antes.includes(u) && u !== outra?.chegou);
     const abertoAntes = abertoDe(guardado, antes);
     setConhecidos(chave);
     if (novo) { setGuardado(novo); setFocar({ uid: novo, pendencia: false, quantidade: !!itens.find((i) => i.uid === novo)?.nome }); }
@@ -158,6 +178,7 @@ export function AlimentosDaOpcao({
             alca={<AlcaDeArraste arraste={arraste} indice={ii} />}
             nomes={itens.map((x) => x.nome)}
             arraste={arraste}
+            moverDeRefeicao={moverDeRefeicao(item.uid)}
             registrar={(no) => { linhas.current[ii] = no; }}
             teclado={web ? ({ onKeyDown: aoTecla(ii) } as object) : {}}
           />

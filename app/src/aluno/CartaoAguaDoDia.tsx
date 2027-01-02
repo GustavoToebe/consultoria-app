@@ -43,7 +43,7 @@ import { useHojeEmBrasilia } from './useDiaDeHoje';
  * é a do treinador ("Água por dia" da dieta, com "Meta definida pelo seu treinador"), senão a do aluno; sem nenhuma, só o
  * que tomou, sem barra, e o convite para definir a meta. O dia é o `data` que a aba Dieta escolheu (um seletor só para a
  * água e as refeições, `dieta/DiaDaDieta`); sem ele, o "hoje" de Brasília (o do servidor). A gota, a barra e o contorno e ícone do botão de somar usam a cor da água (`identificacao.AGUA`): categoria,
- * sem cor de alerta nem comemoração, o app não julga quanto o aluno tomou. `compacto` (o Início, onde o "Ver meu treino"
+ * sem cor de alerta nem comemoração, o app não julga quanto o aluno tomou. `compacto` (o Início, onde o "Começar treino"
  * precisa caber na primeira tela do celular) é sempre de hoje, só com o botão do recipiente; a aba Dieta tem o cartão inteiro.
  */
 export function CartaoAguaDoDia(props: PropsDaAgua) {

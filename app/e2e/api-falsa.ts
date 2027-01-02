@@ -103,6 +103,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const mapa: RespostasApi = {
     'GET /actuator/health': { corpo: { status: 'UP' } },
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
+    // "Avisos no sino" em Aparência e preferências (V626): tudo ligado; o `avisos-do-sino.spec.ts` troca.
+    'GET /notificacoes/preferencias': { corpo: { atraso: true, mensagem: true, contrato: true, cobrancaPaga: true, interessado: true } },
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
     // Só contagens, na tela do fim do teste e nos planos; o `assinatura-teste-encerrado.spec.ts` troca.
@@ -205,6 +207,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /primeiros-passos': { corpo: { feitos: [], dispensado: false, alunoId: null, plano: null } },
     'PUT /primeiros-passos/marcas/{marca}': { status: 204 },
     'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
+    // Tarefas: só o app de computador pede (o aviso do layout do treinador, `e2e/desktop-atualizacao.spec.ts`).
+    'GET /tarefas': { corpo: [] },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
     // O cartão "Contas a pagar" do Início (quem vê o financeiro): sem nada a pagar, ele não aparece.

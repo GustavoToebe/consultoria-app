@@ -290,6 +290,7 @@ import type {
   VersaoDetalhe,
   PreferenciaDoLembrete,
   PreferenciasDePush,
+  PreferenciasDoSino,
   ReengajamentoConfiguracao,
   RegrasDeAtencaoResposta,
   RegrasDoAlunoResposta,
@@ -739,6 +740,13 @@ export const obterPreferenciasDePush = () =>
   requisicao<PreferenciasDePush>("/eu/preferencias-de-push");
 export const salvarPreferenciasDePush = (corpo: PreferenciasDePush) =>
   requisicao<PreferenciasDePush>("/eu/preferencias-de-push", {
+    metodo: "PUT",
+    corpo,
+  });
+export const obterPreferenciasDoSino = () =>
+  requisicao<PreferenciasDoSino>("/notificacoes/preferencias");
+export const salvarPreferenciasDoSino = (corpo: Partial<PreferenciasDoSino>) =>
+  requisicao<PreferenciasDoSino>("/notificacoes/preferencias", {
     metodo: "PUT",
     corpo,
   });
@@ -3301,6 +3309,39 @@ export const alterarContratacao = (
     metodo: "PUT",
     corpo,
   });
+/** O que a troca de plano faria, sem gravar (recusa com os mesmos erros da troca). */
+export const previaDaTrocaDePlano = (id: string, corpo: import("./financeiroTipos").TrocarPlanoRequest) =>
+  requisicao<import("./financeiroTipos").TrocaDePlanoResponse>(`/contratacoes/${seg(id)}/trocar-plano/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const trocarPlanoDaContratacao = (id: string, corpo: import("./financeiroTipos").TrocarPlanoRequest) =>
+  requisicao<import("./financeiroTipos").TrocaDePlanoResponse>(`/contratacoes/${seg(id)}/trocar-plano`, {
+    metodo: "POST",
+    corpo,
+  });
+/** As próximas mensalidades, em aberto; a prévia não grava. */
+export const previaDoAdiantamento = (id: string, corpo: import("./financeiroTipos").AdiantarRequest) =>
+  requisicao<import("./financeiroTipos").AdiantamentoResponse>(`/contratacoes/${seg(id)}/adiantar/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const adiantarMensalidades = (id: string, corpo: import("./financeiroTipos").AdiantarRequest) =>
+  requisicao<import("./financeiroTipos").AdiantamentoResponse>(`/contratacoes/${seg(id)}/adiantar`, {
+    metodo: "POST",
+    corpo,
+  });
+/** Renovar a parcela única; a prévia não grava. */
+export const previaDaRenovacao = (id: string, corpo: import("./financeiroTipos").RenovarRequest) =>
+  requisicao<import("./financeiroTipos").RenovacaoResponse>(`/contratacoes/${seg(id)}/renovar/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const renovarContratacao = (id: string, corpo: import("./financeiroTipos").RenovarRequest) =>
+  requisicao<import("./financeiroTipos").RenovacaoResponse>(`/contratacoes/${seg(id)}/renovar`, {
+    metodo: "POST",
+    corpo,
+  });
 export const mudarSituacaoDaContratacao = (
   id: string,
   acao: "pausar" | "retomar",
@@ -3523,9 +3564,9 @@ export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
 export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
-/** Resultado por categoria de um mês (`AAAA-MM`; sem ele, o corrente), comparado com o anterior. */
-export const resultadoDoFinanceiro = (mes?: string) =>
-  requisicao<ResultadoDoFinanceiro>(`/financeiro/resultado${consultaFinanceiro({ mes })}`);
+/** Resultado por categoria de um mês (`AAAA-MM`; sem ele, o corrente), comparado com `comparar` (sem ele, o anterior). */
+export const resultadoDoFinanceiro = (mes?: string, comparar?: string) =>
+  requisicao<ResultadoDoFinanceiro>(`/financeiro/resultado${consultaFinanceiro({ mes, comparar })}`);
 /** O mesmo resultado em CSV, como texto. 429 depois de 30 por hora. */
 export const exportarResultadoDoFinanceiro = (mes?: string) =>
   requisicao<string>(`/financeiro/exportacao/resultado${consultaFinanceiro({ mes })}`, { aceita: "text/csv" });
@@ -4059,3 +4100,17 @@ export const corrigirTrechoDaFonte = (id: string, trechoId: string, corpo: Pick<
   requisicao<import("./tipos").TrechoDaFonte>(`/agente/fontes/${seg(id)}/trechos/${seg(trechoId)}`, { metodo: "PUT", corpo });
 export const excluirFonte = (id: string) =>
   requisicao<void>(`/agente/fontes/${seg(id)}`, { metodo: "DELETE" });
+
+// ---- Tarefas do treinador (só no app de computador) ----
+
+export const listarTarefas = () => requisicao<import("./tipos").Tarefa[]>("/tarefas");
+/** Idempotente pelo `pedidoId`. */
+export const criarTarefa = (corpo: import("./tipos").TarefaNova) =>
+  requisicao<import("./tipos").Tarefa>("/tarefas", { metodo: "POST", corpo });
+export const alterarTarefa = (id: string, corpo: import("./tipos").TarefaDados & { versao: number }) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}`, { metodo: "PUT", corpo });
+/** Idempotente; se a tarefa se repete, a API cria só a próxima. */
+export const concluirTarefa = (id: string) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/concluir`, { metodo: "POST" });
+export const reabrirTarefa = (id: string) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/reabrir`, { metodo: "POST" });

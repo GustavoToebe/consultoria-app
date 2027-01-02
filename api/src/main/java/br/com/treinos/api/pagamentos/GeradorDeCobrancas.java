@@ -67,6 +67,12 @@ class GeradorDeCobrancas {
         return criadas;
     }
 
+    /** A próxima competência antes da hora (adiantar): a mesma da rotina, sem olhar vencimento. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Optional<CobrancaAluno> adiantar(ContratacaoAluno contratacao, LocalDate retomadaEm) {
+        return proxima(contratacao, retomadaEm);
+    }
+
     /**
      * A próxima competência depois da maior que existe (e nunca antes do fim do período da última que cobre período);
      * nada para contratação parada, encerrada ou parcela única.

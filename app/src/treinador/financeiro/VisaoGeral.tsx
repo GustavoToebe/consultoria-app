@@ -1,22 +1,24 @@
 import { useFocusEffect } from 'expo-router';
-import { CalendarClock, CalendarRange, CalendarX, Filter, HandCoins, Percent, Receipt, Repeat, Scale, TriangleAlert } from 'lucide-react-native';
+import { CalendarClock, CalendarRange, CalendarX, HandCoins, Percent, Receipt, Repeat, TriangleAlert } from 'lucide-react-native';
 import { Children, isValidElement, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { painelFinanceiro, visaoGeralDoFinanceiro } from '../../api/rotas';
 import {
-  ATALHOS_DE_PERIODO, cartoesDoPainel, DEFINICOES_DO_PAINEL, definicaoDoPainel, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS,
+  ATALHOS_DE_PERIODO, cartoesDoPainel, chaveDoPlano, DEFINICOES_DO_PAINEL, definicaoDoPainel, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS, resumoDoPorPlano,
   liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
 import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, quebrasNaColunaDeApoio, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
-import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram } from '../../dominio/encerraramSemRenovar';
+import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram, type LinhaEncerrada } from '../../dominio/encerraramSemRenovar';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
 import { contagemParaTela } from '../../dominio/numeros';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
@@ -36,22 +38,26 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EscolhaResponsabilidade, type Responsabilidade } from '../EscolhaResponsabilidade';
+import { FolhaRenovar } from './FolhaRenovar';
 import { InadimplentesPorAluno } from './InadimplentesPorAluno';
-import { ResultadoDoMes } from './ResultadoDoMes';
 
 /**
  * Visão geral do financeiro (`GET /financeiro/painel`, só `FINANCEIRO_LER`). Todo número vem pronto da API em centavos;
  * a tela só formata. Valor nulo aparece como "—" (nunca zero inventado). Inadimplência, previsto e atrasado
  * "consideram as cobranças já geradas". O líquido é "indisponível": nenhuma taxa é descontada nem estimada.
  * Ordem do uso: os números do período, quem está com cobrança vencida (a lista que pede ação), o mês a mês (recebido e
- * movimento), renovações, próximos recebimentos e líquido, o resultado do mês, as quebras (forma e plano) e o "como
+ * movimento), renovações, próximos recebimentos e líquido, as quebras (forma e plano) e o "como
  * calculamos". Blocos da mesma linha dividem a largura medida (`LinhaDeBlocos`); sem largura, empilham nessa ordem.
  */
 export function VisaoGeral({ escopo, aoMudarEscopo }: {
   escopo: Responsabilidade;
   aoMudarEscopo: (v: Responsabilidade) => void;
 }) {
+  const { pode } = useSessao();
   const hoje = useHojeEmBrasilia();
+  // Aqui, e não na lista: depois de renovar, a linha (ou o grupo inteiro) sai e a folha ainda mostra o resultado.
+  const [renovando, setRenovando] = useState<LinhaEncerrada | null>(null);
+  const podeRenovar = pode('FINANCEIRO_ALTERAR') && pode('ALUNO_LER');
   const [atalho, setAtalho] = useState<AtalhoDePeriodo>('6m');
   const periodo = useMemo(() => periodoDoPainel(atalho, hoje), [atalho, hoje]);
   const meus = escopo === 'meus';
@@ -65,10 +71,10 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
   useFocusEffect(useCallback(() => { recarregarPainel(); recarregarRenovacoes(); }, [recarregarPainel, recarregarRenovacoes]));
   const { largura: larguraDaVisao, aoMedir: aoMedirVisao } = useFaixaDeLargura();
   const comApoio = visaoGeralComColunaDeApoio(larguraDaVisao);
-  // Alturas da inadimplência (com a lista) e das previsões, para escolher a coluna das quebras (`quebrasNaColunaDeApoio`).
-  const [alturaDaInadimplencia, setAlturaDaInadimplencia] = useState(0);
+  // Alturas da principal (inadimplência e mês a mês) e das previsões, para escolher a coluna das quebras (`quebrasNaColunaDeApoio`).
+  const [alturaDaPrincipal, setAlturaDaPrincipal] = useState(0);
   const [alturaDasPrevisoes, setAlturaDasPrevisoes] = useState(0);
-  const quebrasNoApoio = comApoio && quebrasNaColunaDeApoio(alturaDaInadimplencia, alturaDasPrevisoes);
+  const quebrasNoApoio = comApoio && quebrasNaColunaDeApoio(alturaDaPrincipal, alturaDasPrevisoes);
   // Uma baixa ou renegociação na lista muda os números do período e o cartão "Vencidas": o painel é buscado de novo.
   const inadimplencia = dados ? (
     <>
@@ -103,7 +109,7 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
             <CampoLeitura rotulo="Valor dessas renovações" valor={centavosParaTela(renovacoes.dados.renovacoesProximasCentavos)} numerico />
             <CampoLeitura rotulo="Projeção anual" valor={centavosParaTela(renovacoes.dados.projecaoAnualCentavos)} numerico />
           </CamposEmLinha>
-          <EncerraramSemRenovar grupo={grupoEncerraramSemRenovar(renovacoes.dados)} />
+          <EncerraramSemRenovar grupo={grupoEncerraramSemRenovar(renovacoes.dados)} aoRenovar={podeRenovar ? setRenovando : undefined} />
         </Cartao>
       ) : null}
       <Cartao titulo="Próximos recebimentos" descricao={`O previsto ${NOTA_CONSIDERA_GERADAS}.`} style={estilos.esticar}>
@@ -117,10 +123,6 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
       <Liquido liquido={dados.liquido} />
     </LinhaDeBlocos>
   ) : null;
-  // O resultado do mês não acompanha o filtro de período: a pílula junto ao título diz isso antes da descrição.
-  const resultado = dados ? (
-    <ResultadoDoMes resultado={dados.resultadoDoMes} somenteMeus={dados.somenteMeus} periodo="Mês atual" style={comApoio && !quebrasNoApoio ? estilos.esticar : null} />
-  ) : null;
   const quebras = dados ? (
     <LinhaDeBlocos nome="quebras" minimo={quebrasNoApoio ? Infinity : MINIMO_TABELA} preencher={comApoio}>
       <Cartao titulo="Por forma de pagamento" style={estilos.esticar}>
@@ -132,14 +134,16 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
           ]} />
         )}
       </Cartao>
+      {/* A última linha, "Avulsas e acordos" (sem plano), fecha a soma com o cartão "Recebido": o total fica embaixo. */}
       <Cartao titulo="Por plano" style={estilos.esticar}>
         {dados.porPlano.length === 0 ? <Texto variante="suave">Nenhum pagamento recebido no período.</Texto> : (
-          <Tabela rotulo="Recebido por plano" linhas={dados.porPlano} chave={(p) => p.planoId} larguraMinima={300} colunas={[
+          <Tabela rotulo="Recebido por plano" linhas={dados.porPlano} chave={chaveDoPlano} larguraMinima={300} colunas={[
             { chave: 'plano', titulo: 'Plano', principal: true, flex: 1.4, render: (p) => <Texto numberOfLines={2}>{p.nome}</Texto> },
             { chave: 'cobrancas', titulo: 'Cobranças', alinhar: 'direita', render: (p) => <Texto numerico>{contagemParaTela(p.cobrancas)}</Texto> },
             { chave: 'valor', titulo: 'Valor', alinhar: 'direita', largura: 110, render: (p) => <Texto numerico>{centavosParaTela(p.valorCentavos)}</Texto> },
           ]} />
         )}
+        {dados.porPlano.length > 0 ? <Texto variante="suave" numerico>{resumoDoPorPlano(dados.porPlano, dados.cartoes.recebidoCentavos)}</Texto> : null}
       </Cartao>
     </LinhaDeBlocos>
   ) : null;
@@ -167,29 +171,34 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
             ))}
           </GradeDeIndicadores>
           {/* Tela larga (24/11; por proporção em 08/12): com espaço para a coluna de apoio, o que pede ação e o mês a mês ficam
-              à esquerda (três partes) e as previsões e o resultado do mês empilham à direita (uma parte), em vez de sobrar uma
+              à esquerda (três partes) e as previsões empilham à direita (uma parte), em vez de sobrar uma
               faixa vazia ao lado. As quebras (forma e plano) vão para a coluna mais curta sem elas (09/12, sem faixa embaixo das
               colunas): com a lista de quem deve longa, para a direita (antes a de apoio acabava ~930 px antes); curta, embaixo do
               mês a mês. As duas colunas têm a altura da mais alta e o último bloco de cada uma cresce até a base. */}
           {comApoio ? (
             <View style={estilos.duasColunas} testID="visao-com-coluna-de-apoio">
               <View style={estilos.colunaPrincipal}>
-                <View style={estilos.coluna} onLayout={(e) => setAlturaDaInadimplencia(e.nativeEvent.layout.height)}>{inadimplencia}</View>
-                {mensal}
+                <View style={[estilos.coluna, quebrasNoApoio && estilos.esticar]} onLayout={(e) => setAlturaDaPrincipal(e.nativeEvent.layout.height)}>
+                  {inadimplencia}
+                  {mensal}
+                </View>
                 {quebrasNoApoio ? null : quebras}
               </View>
               <View style={estilos.colunaDeApoio}>
                 <View onLayout={(e) => setAlturaDasPrevisoes(e.nativeEvent.layout.height)}>{previsoes}</View>
-                {resultado}
                 {quebrasNoApoio ? quebras : null}
               </View>
             </View>
           ) : (
-            <>{inadimplencia}{mensal}{previsoes}{resultado}{quebras}</>
+            <>{inadimplencia}{mensal}{previsoes}{quebras}</>
           )}
           <GlossarioDeMetricas titulo="Como calculamos estes números" chave="financeiro" metricas={METRICAS_DO_PAINEL}
             limites={{ titulo: 'Períodos e limites dos dados', itens: LIMITES_COM_ICONE }} />
         </>
+      ) : null}
+      {renovando ? (
+        <FolhaRenovar alunoId={renovando.alunoId} alunoNome={renovando.titulo} contratacaoId={renovando.chave} aoFechar={() => setRenovando(null)}
+          aoMudar={() => { recarregarPainel(); recarregarRenovacoes(); }} />
       ) : null}
     </View>
   );
@@ -233,10 +242,10 @@ function LinhaDeBlocos({ nome, minimo, preencher = false, children }: { nome: st
 
 /**
  * "Encerraram sem renovar": abaixo das renovações, no mesmo cartão e separado por uma divisória. Parcela única que passou do
- * término há até 30 dias; cada linha abre a ficha do aluno e leva o selo âmbar "Encerrado em dd/mm/aaaa". Sem ninguém, não
- * aparece (`grupo` nulo).
+ * término há até 30 dias; cada linha abre a ficha do aluno e leva o selo âmbar "Encerrado em dd/mm/aaaa", com "Renovar" ao
+ * lado (fora do link) em quem pode. Sem ninguém, não aparece (`grupo` nulo).
  */
-function EncerraramSemRenovar({ grupo }: { grupo: GrupoEncerraram | null }) {
+function EncerraramSemRenovar({ grupo, aoRenovar }: { grupo: GrupoEncerraram | null; aoRenovar?: (l: LinhaEncerrada) => void }) {
   const { cores, bordas } = useTema();
   if (!grupo) return null;
   return (
@@ -251,9 +260,14 @@ function EncerraramSemRenovar({ grupo }: { grupo: GrupoEncerraram | null }) {
         <View accessibilityRole="list" accessibilityLabel={TITULO_ENCERRARAM} style={estilos.lista}>
           {grupo.linhas.map((l) => (
             // O selo vai embaixo do valor (e não à direita): no celular, ao lado, ele espremia o nome em três linhas.
-            <ItemDeLista key={l.chave} titulo={l.titulo} detalhe={l.detalhe} numerico href={`/treinador/alunos/${l.alunoId}?aba=ficha`} rotulo={l.rotulo}>
-              <View style={estilos.seloDoGrupo}><Selo texto={l.selo} tipo="atencao" /></View>
-            </ItemDeLista>
+            <View key={l.chave} style={estilos.linhaDoGrupo}>
+              <View style={estilos.itemDoGrupo}>
+                <ItemDeLista titulo={l.titulo} detalhe={l.detalhe} numerico href={`/treinador/alunos/${l.alunoId}?aba=ficha`} rotulo={l.rotulo}>
+                  <View style={estilos.seloDoGrupo}><Selo texto={l.selo} tipo="atencao" /></View>
+                </ItemDeLista>
+              </View>
+              {aoRenovar && l.renovavel ? <Botao rotulo="Renovar" rotuloAcessivel={`Renovar plano de ${l.titulo}`} tipo="secundario" style={estilos.renovar} aoTocar={() => aoRenovar(l)} /> : null}
+            </View>
           ))}
         </View>
         {grupo.resto > 0 ? <Texto variante="suave">{`e mais ${grupo.resto} ${grupo.resto === 1 ? 'plano' : 'planos'}`}</Texto> : null}
@@ -324,8 +338,8 @@ const METRICAS_DO_PAINEL: readonly MetricaDoGlossario[] = DEFINICOES_DO_PAINEL.m
 function Dica({ termo }: { termo: TermoDoPainel }) {
   return <DicaDaMetrica termo={termo} texto={definicaoDoPainel(termo)} />;
 }
-/** Os `LIMITES_DOS_DADOS`, na ordem do domínio: geradas, resultado do mês e o filtro "Meus" (14/12, `ui/ListaComIcones`). */
-const LIMITES_COM_ICONE = comIcones(LIMITES_DOS_DADOS, [Receipt, Scale, Filter]);
+/** Os `LIMITES_DOS_DADOS` (14/12, `ui/ListaComIcones`). */
+const LIMITES_COM_ICONE = comIcones(LIMITES_DOS_DADOS, [Receipt]);
 /** A `NOTA_VENCEU_NO_PERIODO`: o que entra neste número e como ele difere do cartão Vencidas. */
 const DO_VENCEU_NO_PERIODO = comIcones(NOTA_VENCEU_NO_PERIODO, [CalendarRange, Receipt]);
 
@@ -343,9 +357,14 @@ const estilos = StyleSheet.create({
   textoCorrido: { maxWidth: LARGURA_FORMULARIO },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1.5), alignItems: 'flex-end' },
   caber: { flexShrink: 1, maxWidth: '100%' },
-  lista: { gap: espaco(1) },
+  // O dobro do vão entre o item e o "Renovar" dele: no celular, com os vãos iguais, o botão parecia do item de baixo.
+  lista: { gap: espaco(2) },
   esticar: { flexGrow: 1 },
   encerraram: { gap: espaco(1) },
+  // O botão fica ao lado do item quando cabe; no celular, embaixo (ao lado espremia o nome).
+  linhaDoGrupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  renovar: { alignSelf: 'center' },
+  itemDoGrupo: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0 },
   seloDoGrupo: { flexDirection: 'row', marginTop: espaco(0.5) },
   tituloDoGrupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1), rowGap: espaco(0.25) },
 });

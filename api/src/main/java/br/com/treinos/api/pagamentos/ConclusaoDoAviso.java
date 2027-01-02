@@ -1,6 +1,7 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.notificacoes.AvisosParaAEquipe;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.DadosDoPagamento;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.Reservado;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.Travado;
@@ -91,11 +92,14 @@ class ConclusaoDoAviso {
     private final Travas travas;
     private final BaixaDeCobranca baixa;
     private final Auditoria auditoria;
+    private final AvisosParaAEquipe avisosDaEquipe;
     private final ConclusaoDoPreAceite preAceite;
 
     ConclusaoDoAviso(AvisoDePagamentoRepositorio avisos, CredencialPagamentoRepository credenciais, CifraDePagamento cifra,
                      CobrancaAlunoRepository cobrancas, Travas travas, BaixaDeCobranca baixa, Auditoria auditoria,
-                     ConclusaoDoPreAceite preAceite) {
+                     ConclusaoDoPreAceite preAceite,
+                     AvisosParaAEquipe avisosDaEquipe) {
+        this.avisosDaEquipe = avisosDaEquipe;
         this.avisos = avisos;
         this.credenciais = credenciais;
         this.cifra = cifra;
@@ -280,8 +284,11 @@ class ConclusaoDoAviso {
             return;
         }
         // A API não devolve a data do pagamento: vale o dia em que a consulta o viu (Brasília).
-        baixa.baixarDoProvedor(cobrancaId, new Baixa(PROVEDOR, consulta.forma(), LocalDate.now(Fuso.BRASILIA), null, null,
+        var baixada = baixa.baixarDoProvedor(cobrancaId, new Baixa(PROVEDOR, consulta.forma(), LocalDate.now(Fuso.BRASILIA), null, null,
                 null, aviso.transacao()));
+        if (baixada.mudou()) {
+            avisosDaEquipe.cobrancaPaga(baixada.cobranca().getAlunoId(), cobrancaId);
+        }
         avisos.encerrar(aviso.consultoriaId(), aviso.id(), "APLICADO", null, amount, cobrancaId, dados);
         auditoria.registrarDoSistema(aviso.consultoriaId(), "PAGAMENTO_ONLINE_CONFIRMADO", "COBRANCA", cobrancaId,
                 RESUMO_CONFIRMADO);

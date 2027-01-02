@@ -413,6 +413,11 @@ export interface RepositorioLocal {
    * instante da DIGITAÇÃO: se outro aparelho gravou a série depois, o servidor fica com a dele. `null` = não era mais o mesmo.
    */
   registrarPreenchida(dados: DadosRegistro, rascunho: { chave: string; em: string }): Promise<RegistroLocal | null>;
+  /**
+   * O "Desfazer" de uma marcação: desmarca só se o registro ainda é o que ela gravou (`id` e `alteradoEm`) e a série não tem
+   * rascunho, conferindo na mesma operação que grava; senão, devolve nulo e não mexe em nada.
+   */
+  desfazerMarcacao(gravado: Pick<RegistroLocal, 'id' | 'alteradoEm'>): Promise<RegistroLocal | null>;
   /** Até `limite` pendentes (LOCAL), os mais antigos primeiro. */
   pendentes(limite?: number): Promise<RegistroLocal[]>;
   /**
@@ -828,6 +833,15 @@ export class RepositorioChaveValor implements RepositorioLocal {
       if (this.encerrado) return null;
       const atual = podarRascunhos(await this.lerJson<unknown>('rascunhosDeSerie', {}), '')[rascunho.chave];
       return atual?.em === rascunho.em ? this.gravarRegistro(dados, instanteDaDigitacao(rascunho.em, this.agora())) : null;
+    });
+  }
+
+  desfazerMarcacao(gravado: Pick<RegistroLocal, 'id' | 'alteradoEm'>): Promise<RegistroLocal | null> {
+    return this.emFila(async () => {
+      const atual = (await this.lerJson<RegistroLocal[]>('registros', [])).find((r) => r.id === gravado.id);
+      if (atual?.alteradoEm !== gravado.alteradoEm) return null;
+      const rascunhos = podarRascunhos(await this.lerJson<unknown>('rascunhosDeSerie', {}), '');
+      return semRascunhosDaSerie(rascunhos, atual) === rascunhos ? this.gravarRegistro({ ...atual, concluida: false }, this.agora()) : null;
     });
   }
 

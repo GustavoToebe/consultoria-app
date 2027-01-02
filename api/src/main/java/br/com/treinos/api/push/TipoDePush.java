@@ -81,7 +81,14 @@ public enum TipoDePush {
      */
     INSCRICAO_RECEBIDA("Você agora é o responsável", "Abra o app para ver os interessados.", "interessado"),
     /** O mesmo, por alunos (V411). */
-    ALUNO_RECEBIDO("Você agora é o responsável", "Abra o app para ver os alunos.", "responsavel");
+    ALUNO_RECEBIDO("Você agora é o responsável", "Abra o app para ver os alunos.", "responsavel"),
+    /**
+     * Fim do teste grátis, só ao administrador: saem direto ({@link PushDoTeste}), fora da fila, uma vez por pessoa. Texto fixo,
+     * sem nome nem valor.
+     */
+    TESTE_FALTAM_2_DIAS("Faltam 2 dias do teste", "Escolha um plano para não parar.", "teste"),
+    TESTE_ULTIMO_DIA("Último dia do teste", "Escolha um plano para não parar.", "teste"),
+    TESTE_ACABOU("Seu teste acabou", "Escolha um plano para voltar.", "teste");
 
     private final String titulo;
     private final String corpo;
@@ -93,11 +100,11 @@ public enum TipoDePush {
         this.codigoNoApp = codigoNoApp;
     }
 
-    String titulo() {
+    public String titulo() {
         return titulo;
     }
 
-    String corpo() {
+    public String corpo() {
         return corpo;
     }
 
@@ -118,7 +125,8 @@ public enum TipoDePush {
             case MENSAGEM -> "/aluno/mensagens";
             case EMBLEMAS -> "/aluno/conquistas";
             case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO,
-                 ATUALIZE_O_APP, INSCRICAO_NOVA, INSCRICAO_PAGA, RETORNOS_DO_DIA, INSCRICAO_RECEBIDA, ALUNO_RECEBIDO -> null;
+                 ATUALIZE_O_APP, INSCRICAO_NOVA, INSCRICAO_PAGA, RETORNOS_DO_DIA, INSCRICAO_RECEBIDA, ALUNO_RECEBIDO,
+                 TESTE_FALTAM_2_DIAS, TESTE_ULTIMO_DIA, TESTE_ACABOU -> null;
         };
     }
 

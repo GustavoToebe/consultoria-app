@@ -8,7 +8,7 @@ import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { DATA_DA_LISTA_DE_BANCOS } from '../../dominio/bancos';
 import {
-  bancoEDados, buscarBancos, errosDosDados, LIMITES_DOS_DADOS, nomeAoTrocarBanco, OPCOES_DE_BANCO, ROTULO_DA_MODALIDADE, temDadosGuardados, type FormularioDosDados,
+  ajudaDoSaldoInicial, bancoEDados, buscarBancos, errosDosDados, LIMITES_DOS_DADOS, nomeAoTrocarBanco, OPCOES_DE_BANCO, ROTULO_DA_MODALIDADE, temDadosGuardados, type FormularioDosDados,
 } from '../../dominio/contaBancaria';
 import { hojeEmBrasilia, LIMITES } from '../../dominio/financeiro';
 import { centavosDaTela, centavosParaCampo, dataDaTela, dataParaTela } from '../../dominio/formatos';
@@ -46,8 +46,10 @@ const NA_TELA = ['nome', 'saldoInicialCentavos', 'dataInicial', 'bancoCodigo', '
  * os dados para copiar. Na edição a folha só sabe o que há guardado (a API não manda os dados na lista): em branco mantém. O mesmo
  * conteúdo reenviado leva o mesmo `pedidoId`, então repetir depois de uma queda não cria outra conta.
  */
-export function FolhaDaConta({ conta, aoMudar, aoFechar, comAtalho }: {
+export function FolhaDaConta({ conta, contas, aoMudar, aoFechar, comAtalho }: {
   conta: ContaFinanceira | null;
+  /** As que já existem: a segunda do mesmo banco nasce como "Caixa 2". */
+  contas?: readonly ContaFinanceira[];
   /** Algo mudou no servidor; com `salva`, a conta criada ou alterada. */
   aoMudar: (salva?: ContaFinanceira) => void;
   aoFechar: () => void;
@@ -89,6 +91,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar, comAtalho }: {
   }, [noPc]);
 
   const comBanco = tipo !== 'DINHEIRO';
+  const outras = (contas ?? []).filter((c) => c.id !== conta?.id);
   const guardado = !remover && conta ? conta.dados : null;
   const formulario = { nome, saldo, negativo, dataInicial: dataDaTela(data) ?? null };
   const locais: Record<string, string> = { ...errosDaConta(formulario, hoje), ...(comBanco ? errosDosDados(dados) : null) };
@@ -144,7 +147,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar, comAtalho }: {
   const ao = <T,>(definir: (v: T) => void) => (v: T) => { definir(v); setMexeu(true); setErro(null); };
   // O nome que veio do banco não serve para o dinheiro em mãos: sai com o banco e volta com ele.
   const trocarTipo = (novo: TipoDeConta) => {
-    if (!conta) setNome(nomeAoTrocarBanco(nome, comBanco ? banco : '', novo === 'DINHEIRO' ? '' : banco));
+    if (!conta) setNome(nomeAoTrocarBanco(nome, comBanco ? banco : '', novo === 'DINHEIRO' ? '' : banco, outras));
     setTentou(false);
     setTipo(novo);
   };
@@ -170,7 +173,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar, comAtalho }: {
         <ComRotulo rotulo="Banco (opcional)">
           <EscolhaSuspensa ref={refBanco} rotulo="Banco" titulo="Banco" rotuloFora valor={banco} semEscolha="Escolher" erro={erros.bancoCodigo}
             opcoes={OPCOES_DE_BANCO} filtrar={(texto) => buscarBancos(texto, banco)} rotuloDaBusca="Buscar por nome ou código" iconeDaOpcao={(o) => <SeloDoBanco pequeno codigo={o.valor} tipo={tipo} />}
-            aoMudar={ao((novo: string) => { setNome(nomeAoTrocarBanco(nome, banco, novo)); setBanco(novo); })} />
+            aoMudar={ao((novo: string) => { setNome(nomeAoTrocarBanco(nome, banco, novo, outras)); setBanco(novo); })} />
           <Texto variante="pequeno">{`Lista do Banco Central do Brasil, de ${dataParaTela(DATA_DA_LISTA_DE_BANCOS)}.`}</Texto>
         </ComRotulo>
       ) : temDadosGuardados(conta) || conta?.bancoCodigo ? (
@@ -179,7 +182,7 @@ export function FolhaDaConta({ conta, aoMudar, aoFechar, comAtalho }: {
       {comBanco && trocouSoOBanco ? <Alerta tom="atencao" texto="A agência e o número guardados são do banco anterior. Escreva os novos ou apague os guardados em “Dados para receber”." /> : null}
       <Campo ref={refNome} rotulo="Nome" valor={nome} aoMudar={ao(setNome)} maxLength={LIMITES.categoria} erro={erros.nome} ajuda="Como você reconhece esta conta no app." />
       <CamposEmLinha minimo={210}>
-        <CampoMoeda ref={refSaldo} mascara rotulo="Saldo inicial" texto={saldo} aoMudar={ao(setSaldo)} erro={erros.saldoInicialCentavos} ajuda="Quanto havia no primeiro dia. Em branco, começa em zero." />
+        <CampoMoeda ref={refSaldo} mascara rotulo="Saldo inicial" texto={saldo} aoMudar={ao(setSaldo)} erro={erros.saldoInicialCentavos} ajuda={ajudaDoSaldoInicial(formulario.dataInicial, hoje)} />
         <CampoData ref={refData} rotulo="Contar a partir de" valor={data} aoMudar={ao(setData)} erro={erros.dataInicial} />
       </CamposEmLinha>
       {negativo || centavosDaTela(saldo) !== null ? <CaixaSelecao semMoldura rotulo="A conta estava no vermelho" marcado={negativo} aoMudar={ao(setNegativo)} /> : null}

@@ -3,3 +3,6 @@ User-agent: *
 Disallow: /treinador
 Disallow: /aluno
 Disallow: /api
+# Menos as imagens da prévia de um link com nome (/t/nome): o robô do Facebook respeita este arquivo.
+Allow: /api/publico/marcas/
+Allow: /api/publico/profissionais/*/foto

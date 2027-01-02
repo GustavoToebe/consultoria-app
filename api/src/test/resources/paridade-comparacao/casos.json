@@ -1,0 +1,154 @@
+[
+ {
+  "nome": "stories-sem-moldura",
+  "pedido": {
+   "formato": "STORIES",
+   "comLogo": true,
+   "imagens": [
+    {
+     "fotoIds": [
+      "antes",
+      "depois"
+     ]
+    }
+   ],
+   "etiquetas": true,
+   "ajustes": [
+    {
+     "fotoId": "depois",
+     "zoom": 1.4375000000000009,
+     "centroX": 0.5,
+     "centroY": 0.4808695652173913,
+     "rotacao": 0
+    }
+   ]
+  }
+ },
+ {
+  "nome": "stories-marca",
+  "pedido": {
+   "formato": "STORIES",
+   "comLogo": true,
+   "imagens": [
+    {
+     "fotoIds": [
+      "antes",
+      "depois"
+     ]
+    }
+   ],
+   "etiquetas": true,
+   "ajustes": [
+    {
+     "fotoId": "antes",
+     "zoom": 1,
+     "centroX": 0.5,
+     "centroY": 0.5137499999999999,
+     "rotacao": 0
+    },
+    {
+     "fotoId": "depois",
+     "zoom": 1.703703703703704,
+     "centroX": 0.5,
+     "centroY": 0.4904347826086956,
+     "rotacao": 0
+    }
+   ],
+   "moldura": "MARCA",
+   "titulo": "40 dias de evolução"
+  }
+ },
+ {
+  "nome": "stories-escura",
+  "pedido": {
+   "formato": "STORIES",
+   "comLogo": true,
+   "imagens": [
+    {
+     "fotoIds": [
+      "antes",
+      "depois"
+     ]
+    }
+   ],
+   "etiquetas": true,
+   "ajustes": [
+    {
+     "fotoId": "antes",
+     "zoom": 1,
+     "centroX": 0.5,
+     "centroY": 0.5137499999999999,
+     "rotacao": 0
+    },
+    {
+     "fotoId": "depois",
+     "zoom": 1.703703703703704,
+     "centroX": 0.5,
+     "centroY": 0.4904347826086956,
+     "rotacao": 0
+    }
+   ],
+   "moldura": "ESCURA",
+   "titulo": "40 dias de evolução"
+  }
+ },
+ {
+  "nome": "feed-sem-moldura",
+  "pedido": {
+   "formato": "FEED",
+   "comLogo": true,
+   "imagens": [
+    {
+     "fotoIds": [
+      "antes",
+      "depois"
+     ]
+    }
+   ],
+   "etiquetas": true,
+   "ajustes": [
+    {
+     "fotoId": "depois",
+     "zoom": 1.4375000000000004,
+     "centroX": 0.5,
+     "centroY": 0.48086956521739127,
+     "rotacao": 0
+    }
+   ]
+  }
+ },
+ {
+  "nome": "quadrado-clara-girada",
+  "pedido": {
+   "formato": "QUADRADO",
+   "comLogo": true,
+   "imagens": [
+    {
+     "fotoIds": [
+      "antes",
+      "depois"
+     ]
+    }
+   ],
+   "etiquetas": true,
+   "ajustes": [
+    {
+     "fotoId": "antes",
+     "zoom": 1.5,
+     "centroX": 0.5133333333333333,
+     "centroY": 0.55625,
+     "rotacao": 0
+    },
+    {
+     "fotoId": "depois",
+     "zoom": 1.5,
+     "centroX": 0.43333333333333335,
+     "centroY": 0.5118518518518519,
+     "rotacao": 90
+    }
+   ],
+   "moldura": "CLARA",
+   "titulo": "40 dias de evolução"
+  }
+ }
+]

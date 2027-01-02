@@ -1,14 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { CircleCheck, Clock, Download, Hash, List, TriangleAlert } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { painelFinanceiro } from '../../api/rotas';
+import { abaAoAbrir, type AbaDoFinanceiro } from '../../dominio/abasDoFinanceiro';
 import { REGRAS_DOS_SEGMENTOS } from '../../dominio/atalhosDeCobrancas';
 import { periodoDoMes } from '../../dominio/financeiro';
 import { podeChamarApi } from '../../dominio/permissoes';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { type Responsabilidade } from '../../treinador/EscolhaResponsabilidade';
 import { AbaCobrancas } from '../../treinador/financeiro/AbaCobrancas';
@@ -26,9 +28,7 @@ import { comIcones } from '../../ui/ListaComIcones';
 import { Tela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
 
-type Aba = 'visao' | 'cobrancas' | 'planos' | 'lancamentos' | 'lembretes' | 'recebimento';
-
-const ABAS: { valor: Aba; rotulo: string }[] = [
+const ABAS: { valor: AbaDoFinanceiro; rotulo: string }[] = [
   { valor: 'visao', rotulo: 'Visão geral' },
   { valor: 'cobrancas', rotulo: 'Cobranças' },
   { valor: 'planos', rotulo: 'Planos' },
@@ -57,11 +57,20 @@ export default function FinanceiroDoTreinador() {
   const { aba: abaPedida, meus } = useLocalSearchParams<{ aba?: string; meus?: string }>();
   // Com "só os próprios alunos" a API fecha Movimentações: a aba some, e o endereço digitado cai na Visão geral.
   const abas = ABAS.filter((a) => a.valor !== 'lancamentos' || podeChamarApi('/financeiro/lancamentos', soAlunosProprios));
-  const aba: Aba = abas.find((a) => a.valor === abaPedida)?.valor ?? 'visao';
+  const { preferencias, preferenciasLidas, escolherPreferencia } = useTema();
+  const ultima = preferencias.ultimaAbaDoFinanceiro;
+  const aba = abaAoAbrir({ pedida: abaPedida, meus: meus === 'true', ultima, permitidas: abas.map((a) => a.valor) });
+  // Sem aba no endereço, ele passa a dizer a última usada (troca, não empilha): o voltar entre abas continua certo. Com aba, ela vira a última.
+  const semEndereco = !abaPedida && meus !== 'true';
+  useEffect(() => {
+    if (!preferenciasLidas) return;
+    if (semEndereco) router.setParams({ aba });
+    else if (aba === abaPedida && aba !== ultima) escolherPreferencia({ ultimaAbaDoFinanceiro: aba });
+  }, [aba, abaPedida, escolherPreferencia, preferenciasLidas, semEndereco, ultima]);
   // Com alteração não salva (Lembretes, Recebimento), trocar de aba pergunta antes: a rota é a mesma, então o `beforeRemove`
   // da guarda não dispara sozinho (lembretes e recebimento, 19/11).
   const { confirmar } = useSaidaGuardada();
-  const setAba = (valor: Aba) => { if (valor !== aba) confirmar(() => router.push({ pathname: '/treinador/financeiro', params: { aba: valor } })); };
+  const setAba = (valor: AbaDoFinanceiro) => { if (valor !== aba) confirmar(() => router.push({ pathname: '/treinador/financeiro', params: { aba: valor } })); };
   const [escopo, setEscopo] = useState<Responsabilidade>(meus === 'true' ? 'meus' : 'todos');
   const [exportando, setExportando] = useState(false);
   const podeAlterar = pode('FINANCEIRO_ALTERAR');
@@ -83,7 +92,8 @@ export default function FinanceiroDoTreinador() {
           não pode trocar sozinha e perguntar de novo. */}
       <Abas abas={abas} ativa={aba} aoMudar={setAba} ativacao="manual" vao={espaco(3)}>
       <View style={{ gap: espaco(2) }}>
-        {aba === 'visao' ? <VisaoGeral escopo={escopo} aoMudarEscopo={setEscopo} /> : null}
+        {/* Ainda sem saber a última usada, nenhuma aba é montada: a Visão geral piscaria. */}
+        {aba === 'visao' && (preferenciasLidas || !semEndereco) ? <VisaoGeral escopo={escopo} aoMudarEscopo={setEscopo} /> : null}
         {aba === 'cobrancas' ? <AbaCobrancas podeAlterar={podeAlterar} /> : null}
         {aba === 'planos' ? <AbaPlanos podeAlterar={podeAlterar} /> : null}
         {aba === 'lancamentos' ? <AbaMovimentacoes podeAlterar={podeAlterar} /> : null}
