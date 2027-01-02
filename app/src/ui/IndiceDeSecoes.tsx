@@ -61,6 +61,8 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   fixo?: number;
   alturaMaxima?: number;
+  /** Altura do conteúdo ao lado: o cartão grudado para também no fim da linha dele, senão o `sticky` o empurra para cima. */
+  alturaDaLinha?: number;
   papel?: 'button' | 'link';
   /** A lista rola com a barra fina do app (`data-rolagem-fina` do `global.css`), não a nativa com setas (o editor de mobilidade, 11/12). */
   rolagemFina?: boolean;
@@ -75,12 +77,12 @@ function posicaoNoIndice(itens: readonly ItemDeSecao[], i: number): { n: number;
   return item.numero === undefined ? null : { n: numeradas.indexOf(item) + 1, total: numeradas.length };
 }
 
-export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, alturaMaxima = Number.POSITIVE_INFINITY, papel = 'button', rolagemFina = false }: Props) {
+export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, alturaMaxima = Number.POSITIVE_INFINITY, alturaDaLinha, papel = 'button', rolagemFina = false }: Props) {
   const { cores, bordas, modo, preferencias } = useTema();
   // O `dataSet` do react-native-web vira `data-*` no DOM; clara no escuro com "Barras de rolagem escuras" desligada.
   const barra: object = rolagemFina ? { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } : {};
   const fora = useRef<View>(null);
-  const teto = useTetoNaJanela(fixo, fora);
+  const teto = useTetoNaJanela(fixo, fora, alturaDaLinha);
   // `sticky` não está no tipo do React Native; o react-native-web o passa direto ao CSS.
   const grudado = teto === undefined ? null : ({ position: 'sticky', top: fixo, maxHeight: Math.min(teto, alturaMaxima) } as unknown as ViewStyle);
   const aqui = posicaoNoIndice(itens, atual);
