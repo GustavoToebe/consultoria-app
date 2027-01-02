@@ -69,6 +69,9 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
             new Recurso("/cobrancas/acordos/{acordoId}", "acordoId", "AcordoDeCobranca", "Acordo não encontrado."),
             new Recurso("/contratacoes/{id}", "id", "ContratacaoAluno", "Contratação não encontrada."),
             new Recurso("/contratos/{id}", "id", "ContratoAluno", "Contrato não encontrado."),
+            // Conversa do WhatsApp: a de aluno de outro responsável some; a sem aluno é conferida no serviço (dono ou interessado).
+            new Recurso("/whatsapp/conversas/{id}", "id", "select c.alunoId from Conversa c where c.id = :id", Dono.ALUNO_SE_HOUVER,
+                    "Conversa não encontrada."),
             // "Visto" do aviso da nota no treino (PUT/DELETE .../{id}/visto); o lote (.../vistas) confere os alunos no serviço.
             new Recurso("/notas-de-exercicio/avisos/{id}", "id", "AvisoNotaNoTreino", "Nota não encontrada."),
             new Recurso("/automacoes/entregas/{id}", "id", "EntregaDeAutomacao", "Mensagem não encontrada."),

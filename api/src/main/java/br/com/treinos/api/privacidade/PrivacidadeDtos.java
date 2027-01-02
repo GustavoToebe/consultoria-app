@@ -118,7 +118,9 @@ public final class PrivacidadeDtos {
                              /** Avaliação e "sim" das fotos para a página da consultoria (V618 a V620), com {@code VITRINE_LER}. */
                              br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.VitrineExportada paginaDaConsultoria,
                              /** Tarefas ligadas ao aluno: só as de quem exporta (a de outro membro ninguém mais lê). */
-                             Secao<br.com.treinos.api.tarefas.TarefaDtos.TarefaExportada> tarefas) { }
+                             Secao<br.com.treinos.api.tarefas.TarefaDtos.TarefaExportada> tarefas,
+                             /** Conversas do WhatsApp do aluno, com o texto: com {@code WHATSAPP_CONVERSAS_VER}, nunca em sessão de suporte. */
+                             Secao<br.com.treinos.api.conversas.ConversasDtos.MensagemDoWhatsAppExportada> conversasDoWhatsApp) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

@@ -35,6 +35,7 @@ const SECAO_DA_TELA: Readonly<Record<string, string | null>> = {
   '/treinador/interessados': 'interessados',
   // Sem tópico: Contato e Padrões do acompanhamento (Configurações) caem aqui e não são o tópico "Marca".
   '/treinador/marca': 'consultoria',
+  '/treinador/mensagens': 'mensagens',
   '/treinador/mobilidades': 'planos',
   '/treinador/planejamento': 'planos',
   // O editor de questionário serve à atualização, à anamnese e à inscrição: nenhuma seção é a dele.

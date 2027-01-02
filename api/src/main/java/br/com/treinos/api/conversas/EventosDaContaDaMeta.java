@@ -41,9 +41,11 @@ public class EventosDaContaDaMeta {
         switch (evento) {
             case "PARTNER_REMOVED" -> {
                 String motivo = valor.path("disconnection_info").path("reason").asString("");
-                repositorio.desconectar(conta, MOTIVOS_DA_REMOCAO.contains(motivo) ? motivo : evento, quando);
+                // A conta pode ter vários números: com o número no evento, só a conexão dele cai.
+                repositorio.desconectar(conta, valor.path("phone_number").asString("").replaceAll("\\D", ""),
+                        MOTIVOS_DA_REMOCAO.contains(motivo) ? motivo : evento, quando);
             }
-            case "ACCOUNT_DELETED" -> repositorio.desconectar(conta, evento, quando);
+            case "ACCOUNT_DELETED" -> repositorio.desconectar(conta, "", evento, quando);
             // Offboarded guarda o token: a mesma conta pode voltar (ACCOUNT_RECONNECTED).
             case "ACCOUNT_OFFBOARDED", "ACCOUNT_RESTRICTION", "ACCOUNT_VIOLATION" ->
                     repositorio.mudarSituacao(conta, Situacao.ATENCAO, evento, quando);

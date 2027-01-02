@@ -55,6 +55,11 @@ public enum TipoDePush {
      */
     MENSAGEM("Nova mensagem", "Abra o app para ler.", "mensagem"),
     /**
+     * À equipe, quando chega mensagem numa conversa do WhatsApp que estava em dia. Sai direto
+     * ({@link PushDeReengajamento#avisarConversa}); sem nome nem conteúdo.
+     */
+    CONVERSA("Nova mensagem", "Abra o app para ler.", "conversa"),
+    /**
      * Ao aluno que ganhou emblema (gamificação, V230): um aviso por sincronização, com quantos estão por ver. Nunca o nome do
      * emblema (a família Diário diria que ele registra dieta ou água).
      */
@@ -124,7 +129,7 @@ public enum TipoDePush {
             case SATISFACAO -> "/aluno/satisfacao";
             case MENSAGEM -> "/aluno/mensagens";
             case EMBLEMAS -> "/aluno/conquistas";
-            case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO,
+            case REENGAJAMENTO, CONVERSA, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO,
                  ATUALIZE_O_APP, INSCRICAO_NOVA, INSCRICAO_PAGA, RETORNOS_DO_DIA, INSCRICAO_RECEBIDA, ALUNO_RECEBIDO,
                  TESTE_FALTAM_2_DIAS, TESTE_ULTIMO_DIA, TESTE_ACABOU -> null;
         };
