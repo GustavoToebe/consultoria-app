@@ -1,5 +1,6 @@
 package br.com.treinos.api.treino;
 
+import br.com.treinos.api.cuidados.AlertasDoTreinoService;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
@@ -33,15 +34,36 @@ public class PlanoTreinoService extends PlanoServiceBase<PlanoTreino, PlanoTrein
     static final String INTERVALADO_DESLIGADO = "O cardio intervalado ainda não está liberado nesta consultoria.";
 
     private final CardioProperties cardio;
+    private final AlertasDoTreinoService alertas;
 
     public PlanoTreinoService(PlanoTreinoRepository planos, PlanoTreinoVersaoRepository versoes,
                               AlunoRepository alunos, PastaRepository pastas, JsonMapper json, ReceitaService receitas,
-                              ValidadorTreino validador, ExercicioRepository exercicios, CardioProperties cardio) {
+                              ValidadorTreino validador, ExercicioRepository exercicios, CardioProperties cardio,
+                              AlertasDoTreinoService alertas) {
         super(planos, versoes, alunos, pastas, json, ConteudoTreino.class, "Plano de treino");
         this.receitas = receitas;
         this.validador = validador;
         this.exercicios = exercicios;
         this.cardio = cardio;
+        this.alertas = alertas;
+    }
+
+    /** Sem nome de exercício, região nem cuidado: o motivo a equipe lê no editor, com a permissão. */
+    private static final String AVISO_DE_CUIDADO = "Há um exercício com alerta de cuidado de saúde. Publicar mantém o exercício.";
+
+    @Override
+    protected ResultadoValidacao validarDoAluno(PlanoTreino plano, ConteudoTreino conteudo) {
+        ResultadoValidacao base = super.validarDoAluno(plano, conteudo);
+        if (plano.getAlunoId() == null) {
+            return base;
+        }
+        var pendencias = alertas.pendentes(plano.getAlunoId(), conteudo);
+        if (pendencias.isEmpty()) {
+            return base;
+        }
+        List<ResultadoValidacao.Problema> avisos = new java.util.ArrayList<>(base.avisos());
+        pendencias.forEach(p -> avisos.add(new ResultadoValidacao.Problema(p.caminho(), p.onde() + ": " + AVISO_DE_CUIDADO)));
+        return new ResultadoValidacao(base.erros(), List.copyOf(avisos), base.assinaturaDosAlertas());
     }
 
     /**

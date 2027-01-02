@@ -2,6 +2,7 @@ import { BookPlus, Ellipsis, MessageSquareText } from 'lucide-react-native';
 import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { AlertaDeCuidado } from '../../ui/AlertaDeCuidado';
 import type { Configuracao, ExercicioPlano, Grupo } from '../../api/tipos';
 import { resumoDaLinhaAvancada, rotuloDoGrupoSimples } from '../../dominio/listaSimples';
 import { linhaSimples, motivosAvancados } from '../../dominio/modoSimples';
@@ -183,6 +184,7 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
         <IconeBotao Icone={Ellipsis} rotulo={`Mais ações de ${nome}`} aoTocar={() => { if (!p.selecionado) p.aoSelecionar(); p.aoAbrirMenu(); }} />
       </View>
       {p.empilhado ? <View style={estilos.baixo}>{direita}</View> : null}
+      <AlertaDeCuidado exercicioId={e.exercicioId} />
       {avancado ? null : <View style={estilos.mensagens}><ErroDoCampo mensagem={erro} /><AvisoDoCampo mensagem={aviso} /></View>}
     </View>
   );

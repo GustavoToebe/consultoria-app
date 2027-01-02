@@ -27,7 +27,7 @@ import {
   placasDoAluno,
   apagarMidiaDaSessao,
 } from '../api/rotas';
-import type { AguaRegistrada, PreferenciaDeAgua, RefeicaoMarcada, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
+import type { AguaRegistrada, PreferenciaDeAgua, RefeicaoMarcada, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor, DorRelatada } from '../api/tipos';
 import type { Aparelho } from '../dominio/aparelho';
 import { comPendencias, fundirDoServidor as fundirAparelhos, resolverConflito, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import { fundirAgua, type DiaDeAguaDoAluno } from '../dominio/aguaDoDia';
@@ -262,6 +262,8 @@ interface ValorAluno {
   falhasDeAgua: RegistroAguaLocal[];
   /** Grava a água do dia na hora (o total e a lista inteira das marcações) e entra na mesma fila de envio. */
   marcarAgua: (dados: DadosAgua) => Promise<void>;
+  /** "Senti dor": grava no aparelho e envia na fila, com ou sem internet. */
+  relatarDor: (dor: DorRelatada) => Promise<void>;
   /**
    * Marcação de alimentos da dieta (preferência "Marcar alimentos da dieta" e os dias marcados): grava no aparelho na hora,
    * entra na mesma fila de envio e o dia do aparelho ganha do servidor. Em prévia a tela é quem decide não gravar.
@@ -940,9 +942,10 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         repositorio.lerAparelhos(),
         repositorio.pendentesCardios(1),
       ]);
+      const dores = await repositorio.pendentesDor();
       // Depois de sair da tela do aluno não há nova tentativa: a fila sai quando o dono voltar.
       if (!montado.current) return;
-      if (dosAparelhos.some((a) => a.situacao === 'LOCAL') || series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL' || preferenciaDeAgua?.situacao === 'LOCAL' || cardios.length) {
+      if (dosAparelhos.some((a) => a.situacao === 'LOCAL') || series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL' || preferenciaDeAgua?.situacao === 'LOCAL' || cardios.length || dores.length) {
         const ms = ESPERAS_MS[Math.min(falhasSeguidas.current, ESPERAS_MS.length - 1)];
         falhasSeguidas.current++;
         espera.current = setTimeout(() => void sincronizar(), ms);
@@ -1257,6 +1260,15 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
     },
     [repositorio, recarregarRegistros, sincronizar],
+  );
+
+  const relatarDor = useCallback(
+    async (dor: DorRelatada) => {
+      await repositorio.registrarDor(dor);
+      if (envioAgendado.current) clearTimeout(envioAgendado.current);
+      envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
+    },
+    [repositorio, sincronizar],
   );
 
   const gravarDia = useCallback(
@@ -1693,6 +1705,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       aguaNoAparelho: aguaLocal,
       falhasDeAgua: aguaLocal.filter((r) => r.situacao === 'FALHOU'),
       marcarAgua,
+      relatarDor,
       preferenciaDeAgua,
       definirPreferenciaDeAgua,
       marcacaoDaDieta,
@@ -1755,7 +1768,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       tentarDeNovo,
       atualizarPlano,
     };
-  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, recusaDeComecar, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, desfazerMarcacoes, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano, enviarAntesDeSair]);
+  }, [cardiosLocais, cardiosRemotos, salvarCardio, cardioEmAndamento, definirCardioEmAndamento, aparelhos, alterarAparelhos, resolverConflitoDoAparelho, placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, relatarDor, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, recusaDeComecar, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, apagarMidiaEnviada, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, desfazerMarcacoes, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, salvarPreenchidas, descartarRascunhos, sincronizar, tentarDeNovo, atualizarPlano, enviarAntesDeSair]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

@@ -3,7 +3,7 @@ import { anotarEnvio, aposEnvio, edicoesPendentes, type EdicaoDoAparelho, type R
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehRotaNovaIndisponivel } from '../dominio/rotaNovaIndisponivel';
-import type { LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeAguaEnvio, PreferenciaDeMarcacaoEnvio, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, RegistroCardio } from '../api/tipos';
+import type { LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeAguaEnvio, PreferenciaDeMarcacaoEnvio, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, RegistroCardio, DorRelatada } from '../api/tipos';
 import { paraEnvio, paraEnvioAgua, paraEnvioCardio, paraEnvioMarcacaoDoDia, paraEnvioMobilidade, paraEnvioNota, paraEnvioSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 
 export type ResultadoSincronizacao =
@@ -96,6 +96,8 @@ export class Sincronizador {
     private readonly enviarAparelhos?: (edicoes: EdicaoDoAparelho[]) => Promise<{ resultados: ResultadoDoAparelho[] }>,
     /** Sem ela os cardios ficam LOCAL. */
     private readonly enviarCardios?: (registros: RegistroCardio[]) => Promise<LoteResponse>,
+    /** Sem ela os relatos de dor ficam LOCAL. */
+    private readonly enviarDor?: (dor: DorRelatada) => Promise<void>,
   ) {}
 
   /** Há um envio em andamento: quem chamar agora só espera por ele. */
@@ -224,7 +226,30 @@ export class Sincronizador {
       );
       if (cardios.tipo !== 'ok') return cardios;
     }
+    const dasDores = await this.enviarDoresPendentes();
+    if (dasDores) return dasDores;
     return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + marcacoes.enviados + conclusoes.enviados + notas.enviados + cardios.enviados };
+  }
+
+  /**
+   * Uma por vez, por último: recusa fica na fila (nada some calado) e não segura o resto.
+   * shortcut: um relato recusado para sempre (teto, aluno inativo) é reenviado a cada sincronização e o erro volta; dar a ele o
+   * estado FALHOU com "Descartar", como o das séries, se acontecer.
+   */
+  private async enviarDoresPendentes(): Promise<ResultadoSincronizacao | null> {
+    if (!this.enviarDor) return null;
+    let recusa: ResultadoSincronizacao | null = null;
+    for (const dor of await this.repositorio.pendentesDor()) {
+      try {
+        await this.enviarDor(dor);
+      } catch (erro) {
+        if (interrompeOCiclo(erro)) return { tipo: 'semConexao' };
+        recusa ??= { tipo: 'erro', mensagem: erro instanceof Error ? erro.message : 'Não foi possível enviar.' };
+        continue;
+      }
+      await this.repositorio.removerDor(dor.pedidoId);
+    }
+    return recusa;
   }
 
   private async enviarAparelhosPendentes(): Promise<ResultadoSincronizacao | null> {

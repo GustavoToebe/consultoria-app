@@ -11,7 +11,7 @@ import { redesPreenchidas, type LinkDeRede } from './redesSociais';
 // nos domínios dele (meusDados, perfilDaComunidade, financeiro); aqui ficam a ordem das seções, os resumos das linhas, a
 // máscara de leitura do CPF e o que o "Salvar" do Meu perfil manda.
 
-export type ChaveDaSecao = 'perfil' | 'consultoria' | 'plano' | 'contratos' | 'convite' | 'app' | 'privacidade' | 'seguranca' | 'perigo';
+export type ChaveDaSecao = 'perfil' | 'consultoria' | 'saude' | 'plano' | 'contratos' | 'convite' | 'app' | 'privacidade' | 'seguranca' | 'perigo';
 
 /**
  * Os cartões da Conta na ordem de leitura (04/12): a do DOM, a do celular e a das colunas empilhadas da web. `coluna` prende
@@ -23,6 +23,7 @@ export type ChaveDaSecao = 'perfil' | 'consultoria' | 'plano' | 'contratos' | 'c
 export const SECOES_DA_CONTA: readonly { chave: ChaveDaSecao; titulo: string; coluna?: number }[] = [
   { chave: 'perfil', titulo: 'Perfil', coluna: 0 },
   { chave: 'consultoria', titulo: 'Sua consultoria', coluna: 1 },
+  { chave: 'saude', titulo: 'Saúde' },
   { chave: 'plano', titulo: 'Meu plano' },
   { chave: 'contratos', titulo: 'Meus contratos' },
   { chave: 'convite', titulo: 'Convidar um amigo' },
@@ -39,8 +40,8 @@ export const SECOES_DA_CONTA: readonly { chave: ChaveDaSecao; titulo: string; co
  * (ausente = não existe); a zona de perigo só com sessão no servidor (`perigo`; ausente = existe). Perfil, App, Privacidade
  * e Conta sempre têm linha (a foto, Aparência, Página da consultoria, Sair).
  */
-export function secoesVisiveis(existe: { plano: boolean; convite: boolean; contratos?: boolean; consultoria?: boolean; perigo?: boolean }) {
-  const visivel: Record<string, boolean> = { contratos: false, consultoria: false, perigo: true, ...existe };
+export function secoesVisiveis(existe: { plano: boolean; convite: boolean; saude?: boolean; contratos?: boolean; consultoria?: boolean; perigo?: boolean }) {
+  const visivel: Record<string, boolean> = { contratos: false, consultoria: false, saude: true, perigo: true, ...existe };
   return SECOES_DA_CONTA.filter((s) => (s.chave in visivel ? visivel[s.chave] : true));
 }
 

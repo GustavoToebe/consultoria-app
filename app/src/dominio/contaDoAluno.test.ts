@@ -9,9 +9,9 @@ const LIDO: PreferenciasLidas = { perfilReservado: false, reservadoEfetivo: fals
 describe('secoesVisiveis', () => {
   it('na ordem de leitura de 04/12, com Perfil, App, Privacidade, Conta e a zona de perigo por último', () => {
     expect(secoesVisiveis({ plano: true, convite: true, consultoria: true }).map((s) => s.chave))
-      .toEqual(['perfil', 'consultoria', 'plano', 'convite', 'app', 'privacidade', 'seguranca', 'perigo']);
+      .toEqual(['perfil', 'consultoria', 'saude', 'plano', 'convite', 'app', 'privacidade', 'seguranca', 'perigo']);
     expect(secoesVisiveis({ plano: false, convite: false }).map((s) => s.chave))
-      .toEqual(['perfil', 'app', 'privacidade', 'seguranca', 'perigo']);
+      .toEqual(['perfil', 'saude', 'app', 'privacidade', 'seguranca', 'perigo']);
   });
 
   it('a zona de perigo some sem sessão no servidor (modo offline); "Conta" (Trocar senha, Sair) fica', () => {
@@ -29,7 +29,7 @@ describe('secoesVisiveis', () => {
 
   it('"Meus contratos" vem depois de "Meu plano" e só com existe.contratos', () => {
     expect(secoesVisiveis({ plano: true, convite: true, contratos: true }).map((s) => s.chave))
-      .toEqual(['perfil', 'plano', 'contratos', 'convite', 'app', 'privacidade', 'seguranca', 'perigo']);
+      .toEqual(['perfil', 'saude', 'plano', 'contratos', 'convite', 'app', 'privacidade', 'seguranca', 'perigo']);
     expect(secoesVisiveis({ plano: true, convite: true, contratos: false }).map((s) => s.chave)).not.toContain('contratos');
     // Ausente = não existe (contratos e "Sua consultoria").
     expect(secoesVisiveis({ plano: true, convite: true }).map((s) => s.chave)).not.toContain('contratos');

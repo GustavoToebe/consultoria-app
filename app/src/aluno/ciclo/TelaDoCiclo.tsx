@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { alterarRegistroDeCiclo, apagarRegistroDeCiclo, gravarRegistroDeCiclo } from '../../api/rotas';
 import type { CicloDaAluna, RegistroDeCicloApi } from '../../api/tipos';
 import { ehCicloDesligado } from '../../dominio/cicloDesligado';
-import { AVISO_DA_ESTIMATIVA, configDoCiclo, ehCicloNatural } from '../../dominio/cicloMenstrual';
+import { AVISO_DA_ESTIMATIVA, configDoCiclo, ehCicloNatural, type TipoDeMomento } from '../../dominio/cicloMenstrual';
 import { colunasPorCelula } from '../../dominio/colunasPorCelula';
 import { botaoDoCiclo, diaMarcado, diasDaTela, sugereInicio } from '../../dominio/registroDoDiaDoCiclo';
 import { resumoDoCiclo } from '../../dominio/resumoDoCiclo';
@@ -35,6 +35,7 @@ import { CartaoDoAnel, Nota } from './CartaoDoAnel';
 import { FolhaDeConfiguracoes } from './FolhaDeConfiguracoes';
 import { FolhaDeLigar, textoDoNivelAtual } from './FolhaDeLigar';
 import { FolhaRegistro, HistoricoDoCiclo } from './HistoricoDoCiclo';
+import { CUIDADO_DO_MOMENTO, OferecerCuidado } from './OferecerCuidado';
 import { RegistroDoDia } from './RegistroDoDia';
 import { useFilaDoDia } from './useFilaDoDia';
 
@@ -49,6 +50,7 @@ const ALVO_DO_REGISTRO = 'registro-do-dia';
 export function TelaDoCiclo({ revisar }: { revisar: boolean }) {
   const ciclo = useCicloDaAluna();
   const [configurar, setConfigurar] = useState(false);
+  const [oferecer, setOferecer] = useState<string | null>(null);
   // A nova consulta que falha apaga os dados do `useCarregar`: com o último, a tela fica e o registro que não salvou não se perde.
   const [ultimo, setUltimo] = useState(ciclo.dados);
   if (ciclo.dados && ciclo.dados !== ultimo) setUltimo(ciclo.dados);
@@ -56,6 +58,13 @@ export function TelaDoCiclo({ revisar }: { revisar: boolean }) {
   if (!ciclo.habilitado || (dados && !dados.disponivel)) return <Redirect href="/aluno/conta" />;
   const aoLigar = (novo: CicloDaAluna) => { ciclo.definir(novo); ciclo.recarregar(); };
   const ligado = dados?.ativo === true;
+  // Gestante ou pós-parto recém-escolhido: a pergunta abre sozinha, no lugar da folha de onde veio.
+  const aoEscolherMomento = (tipo: TipoDeMomento) => {
+    const oQue = CUIDADO_DO_MOMENTO[tipo];
+    if (!oQue) return;
+    setConfigurar(false);
+    setOferecer(oQue);
+  };
   return (
     <TelaDoAluno bordas={['top']}>
       <Cabecalho titulo="Ciclo menstrual" voltar="/aluno/conta"
@@ -64,34 +73,39 @@ export function TelaDoCiclo({ revisar }: { revisar: boolean }) {
       {!ciclo.online ? <Alerta tom="atencao" texto={ligado ? 'Precisa de conexão. Sem internet nada é salvo.' : 'Precisa de conexão.'} /> : null}
       {ciclo.online && dados && ciclo.erro ? <MensagemErro texto={textoDoErro(ciclo.erro)} tentarDeNovo={ciclo.recarregar} /> : null}
       {ciclo.online && !dados ? (ciclo.erro ? <MensagemErro texto={textoDoErro(ciclo.erro)} tentarDeNovo={ciclo.recarregar} /> : <Esqueleto texto="Carregando seu ciclo" cartoes={2} />) : null}
-      {ciclo.online && dados && !ligado ? <Ativar dados={dados} aoSalvar={aoLigar} /> : null}
-      {ligado && dados.revisaoPendente ? <AvisoDeRevisao dados={dados} abrir={revisar} aoSalvar={aoLigar} /> : null}
+      {ciclo.online && dados && !ligado ? <Ativar dados={dados} aoSalvar={aoLigar} aoEscolherMomento={aoEscolherMomento} /> : null}
+      {ligado && dados.revisaoPendente ? <AvisoDeRevisao dados={dados} abrir={revisar} aoSalvar={aoLigar} aoEscolherMomento={aoEscolherMomento} /> : null}
       {ligado ? <Conteudo dados={dados} aoRecarregar={ciclo.recarregar} aoConfigurar={() => setConfigurar(true)} /> : null}
-      {ligado && configurar ? <FolhaDeConfiguracoes dados={dados} aoFechar={() => setConfigurar(false)} aoMudar={ciclo.recarregar} /> : null}
+      {ligado && configurar ? <FolhaDeConfiguracoes dados={dados} aoFechar={() => setConfigurar(false)} aoMudar={ciclo.recarregar} aoEscolherMomento={aoEscolherMomento} /> : null}
+      {oferecer ? <OferecerCuidado oQue={oferecer} aoFechar={() => setOferecer(null)} /> : null}
     </TelaDoAluno>
   );
 }
 
-function Ativar({ dados, aoSalvar }: { dados: CicloDaAluna; aoSalvar: (dados: CicloDaAluna) => void }) {
+type AoEscolherMomento = (tipo: TipoDeMomento) => void;
+
+function Ativar({ dados, aoSalvar, aoEscolherMomento }: { dados: CicloDaAluna; aoSalvar: (dados: CicloDaAluna) => void; aoEscolherMomento: AoEscolherMomento }) {
   const [aberto, setAberto] = useState(false);
   return (
     <Cartao titulo="Acompanhamento desligado">
       <Texto>O acompanhamento é opcional, e você escolhe o que o seu treinador vê. Dá para desligar e apagar quando quiser.</Texto>
       <Botao rotulo="Ativar acompanhamento" aoTocar={() => setAberto(true)} />
-      {aberto ? <FolhaDeLigar dados={dados} aoFechar={() => setAberto(false)} aoSalvar={(d) => { setAberto(false); aoSalvar(d); }} /> : null}
+      {aberto ? <FolhaDeLigar dados={dados} aoFechar={() => setAberto(false)} aoSalvar={(d) => { setAberto(false); aoSalvar(d); }} aoEscolherMomento={aoEscolherMomento} /> : null}
     </Cartao>
   );
 }
 
 /** Quem já usava com o texto antigo: para ela nada muda; o treinador não vê nada até ela escolher. */
-function AvisoDeRevisao({ dados, abrir, aoSalvar }: { dados: CicloDaAluna; abrir: boolean; aoSalvar: (dados: CicloDaAluna) => void }) {
+function AvisoDeRevisao({ dados, abrir, aoSalvar, aoEscolherMomento }: {
+  dados: CicloDaAluna; abrir: boolean; aoSalvar: (dados: CicloDaAluna) => void; aoEscolherMomento: AoEscolherMomento;
+}) {
   const [aberto, setAberto] = useState(abrir);
   return (
     <Cartao>
       <Texto variante="bloco" nivel={2}>Agora você escolhe o que o seu treinador vê.</Texto>
       <Texto>{textoDoNivelAtual(dados)}</Texto>
       <Botao rotulo="Revisar" tipo="secundario" aoTocar={() => setAberto(true)} />
-      {aberto ? <FolhaDeLigar dados={dados} aoFechar={() => setAberto(false)} aoSalvar={(d) => { setAberto(false); aoSalvar(d); }} /> : null}
+      {aberto ? <FolhaDeLigar dados={dados} aoFechar={() => setAberto(false)} aoSalvar={(d) => { setAberto(false); aoSalvar(d); }} aoEscolherMomento={aoEscolherMomento} /> : null}
     </Cartao>
   );
 }

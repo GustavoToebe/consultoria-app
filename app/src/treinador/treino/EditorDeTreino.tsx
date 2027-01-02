@@ -61,6 +61,8 @@ import { EditorDoGrupo, GrupoNaLista } from '../../treinador/treino/CartaoGrupo'
 import { novoUid } from '../../dominio/uid';
 import { CartaoSessao } from '../../treinador/treino/CartaoSessao';
 import { FolhaBiblioteca } from '../../treinador/treino/FolhaBiblioteca';
+import { CuidadosNoAlto } from '../../ui/AlertaDeCuidado';
+import { ComCuidadosDoAluno } from './ComCuidadosDoAluno';
 import { FolhaAdicionarNaBiblioteca, type AoVincularNaBiblioteca } from './FolhaAdicionarNaBiblioteca';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { FolhaCriarGrupo } from '../../treinador/treino/FolhaCriarGrupo';
@@ -670,6 +672,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}
       {modelo ? null : <FaixaDoPlanoDoAluno tipo="treino" alunoId={estado.plano.alunoId} semFrase />}
       {modelo ? null : <CartaoDasProximasSemanas alunoId={estado.plano.alunoId} />}
+      <CuidadosNoAlto />
       {modelo && !leitura ? <SobreOModeloDoEditor editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {leitura?.antes}
       <View nativeID={ID_DA_CONFIGURACAO}>
@@ -1064,7 +1067,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
         previa={modelo ? previaDoModelo : () => ({ tipo: 'treino', estado: { ...estado, conteudo: cheio } })}
         pdf={modelo ? undefined : { versao: p.versaoPublicada, gerar: async () => { await gerarPdfDoPlano('treino', p, cheio, undefined, unidade); } }}
         editar={leitura.editar}>
-        {corpo}
+        <ComCuidadosDoAluno alunoId={modelo ? null : p.alunoId}>{corpo}</ComCuidadosDoAluno>
       </TelaDaVisualizacao>
     );
   }
@@ -1072,9 +1075,11 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // de conteúdo da moldura (11/12), que tem o cabeçalho, o seletor da pasta e o cartão da atualização e não desmonta na troca.
   return (
     <ContextoDosBlocosNovos value={blocosNovos}>
-      {modelo
-        ? <TelaDoEditor colunas tresDesde="larga" cabecalhoRola cabecalho={cabecalho} barra={cabecalhoUnico ? null : topoDoModelo(false)}>{corpo}</TelaDoEditor>
-        : <ConteudoDaMoldura colunas tresDesde="larga">{topoDoAluno}{corpo}</ConteudoDaMoldura>}
+      <ComCuidadosDoAluno alunoId={modelo ? null : estado.plano.alunoId}>
+        {modelo
+          ? <TelaDoEditor colunas tresDesde="larga" cabecalhoRola cabecalho={cabecalho} barra={cabecalhoUnico ? null : topoDoModelo(false)}>{corpo}</TelaDoEditor>
+          : <ConteudoDaMoldura colunas tresDesde="larga">{topoDoAluno}{corpo}</ConteudoDaMoldura>}
+      </ComCuidadosDoAluno>
     </ContextoDosBlocosNovos>
   );
 }

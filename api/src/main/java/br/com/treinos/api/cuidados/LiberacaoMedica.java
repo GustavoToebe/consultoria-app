@@ -65,6 +65,10 @@ public class LiberacaoMedica {
         return id;
     }
 
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
     public LocalDate getData() {
         return data;
     }

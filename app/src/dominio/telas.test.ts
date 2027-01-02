@@ -18,7 +18,7 @@ describe('catálogo de telas', () => {
     const tudo = telasPermitidas(com(ADMIN));
     expect(ids(tudo)).toEqual(expect.arrayContaining(['inicio', 'novo-aluno', 'novo-modelo', 'convidar-membro', 'atualizacoes-revisar', 'auditoria']));
     const assistente = telasPermitidas(com(['PAINEL_VER', 'ALUNO_LER', 'BIBLIOTECA_LER', 'MODELO_LER']));
-    expect(ids(assistente)).toEqual(['inicio', 'alunos', 'planejamento', 'biblioteca', 'numeros', 'ajuda', 'configuracoes', 'novidades', 'meus-dados', 'seguranca', 'ajustes', 'termos', 'metodologias']);
+    expect(ids(assistente)).toEqual(['inicio', 'alunos', 'planejamento', 'biblioteca', 'numeros', 'ajuda', 'configuracoes', 'novidades', 'meus-dados', 'seguranca', 'ajustes', 'termos', 'metodologias', 'orientacoes-de-cuidado']);
     expect(ids(telasPermitidas(com([])))).toEqual(['ajuda', 'configuracoes', 'novidades', 'meus-dados', 'seguranca', 'ajustes', 'termos']);
   });
 

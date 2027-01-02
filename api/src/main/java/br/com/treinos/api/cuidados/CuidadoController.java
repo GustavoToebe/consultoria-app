@@ -2,6 +2,7 @@ package br.com.treinos.api.cuidados;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.cuidados.CuidadoDtos.AlergenosDaDieta;
+import br.com.treinos.api.cuidados.CuidadoDtos.AlertasDoTreino;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoRequest;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoResponse;
 import br.com.treinos.api.cuidados.CuidadoDtos.LiberacaoResponse;
@@ -9,6 +10,8 @@ import br.com.treinos.api.cuidados.CuidadoDtos.LiberacoesResponse;
 import br.com.treinos.api.cuidados.CuidadoDtos.ResolverRequest;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.exames.RegrasDoExame;
+import br.com.treinos.api.cuidados.CuidadoDtos.ParaRevisar;
+import br.com.treinos.api.cuidados.CuidadoDtos.RevisaoRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,7 +36,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** Cuidados de saúde e liberações médicas do aluno, só para a equipe da consultoria (o aluno não tem rota na A1). */
+/** Cuidados de saúde e liberações médicas, pela equipe; as rotas do próprio aluno estão no {@link AlunoCuidadoController}. */
 @RestController
 public class CuidadoController {
 
@@ -43,8 +46,11 @@ public class CuidadoController {
     private final CuidadoService cuidados;
     private final LiberacaoMedicaService liberacoes;
     private final AlertasDaDietaService alertas;
+    private final AlertasDoTreinoService treino;
 
-    public CuidadoController(CuidadoService cuidados, LiberacaoMedicaService liberacoes, AlertasDaDietaService alertas) {
+    public CuidadoController(CuidadoService cuidados, LiberacaoMedicaService liberacoes, AlertasDaDietaService alertas,
+                             AlertasDoTreinoService treino) {
+        this.treino = treino;
         this.alertas = alertas;
         this.cuidados = cuidados;
         this.liberacoes = liberacoes;
@@ -61,6 +67,12 @@ public class CuidadoController {
     @GetMapping("/alunos/{alunoId}/cuidados/alimentos")
     public AlergenosDaDieta alimentos(@PathVariable UUID alunoId) {
         return alertas.paraEquipe(alunoId, AcessoAtual.pode("ALUNO_SENSIVEL_LER"));
+    }
+
+    @PreAuthorize("hasAuthority('PERM_TREINO_LER')")
+    @GetMapping("/alunos/{alunoId}/cuidados/exercicios")
+    public AlertasDoTreino exercicios(@PathVariable UUID alunoId) {
+        return treino.paraEquipe(alunoId, AcessoAtual.pode("ALUNO_SENSIVEL_LER"));
     }
 
     @PreAuthorize(ALTERAR)
@@ -89,6 +101,27 @@ public class CuidadoController {
     public ResponseEntity<Void> excluir(@PathVariable UUID alunoId, @PathVariable UUID id) {
         cuidados.excluir(alunoId, id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/alunos/{alunoId}/cuidados/{id}/confirmar")
+    public CuidadoResponse confirmar(@PathVariable UUID alunoId, @PathVariable UUID id, @RequestBody @Valid RevisaoRequest request,
+                                     @AuthenticationPrincipal UsuarioAutenticado eu) {
+        return cuidados.confirmar(alunoId, id, request, eu.usuarioId());
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/alunos/{alunoId}/cuidados/{id}/descartar")
+    public ResponseEntity<Void> descartar(@PathVariable UUID alunoId, @PathVariable UUID id, @RequestBody @Valid RevisaoRequest request,
+                                          @AuthenticationPrincipal UsuarioAutenticado eu) {
+        cuidados.descartar(alunoId, id, request, eu.usuarioId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize(LER)
+    @GetMapping("/cuidados/para-revisar")
+    public List<ParaRevisar> paraRevisar() {
+        return cuidados.paraRevisar();
     }
 
     @PreAuthorize(LER)

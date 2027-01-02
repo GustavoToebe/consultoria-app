@@ -484,11 +484,19 @@ regra mudou.
 - [ ] A2. **De onde vem** (`cuidados-a2-origens`) — commit/run: —
   - Tipo de pergunta, modelos de fábrica, atualização, Minha saúde, Senti dor, confirmação, bloco do Início e "A anamnese
     cita uma restrição".
+  - 02/01, feito na pasta de trabalho (sem commit; V680): Minha saúde, Senti dor (com fila), confirmar e descartar, cartão do
+    Início (fora da grade de blocos; abre a ficha, sem ações na própria linha) e a pergunta do ciclo (E6). **Falta:** o tipo de
+    pergunta "Cuidados de saúde" na anamnese, na atualização e nos modelos de fábrica, e o cartão "A anamnese cita uma
+    restrição". Falta também a revisão separada (saúde e banco).
   - Testes API: anotação interna nunca na resposta do aluno; publicado não muda; tipo novo recusado na inscrição; reenvio
     da dor não duplica; aluno não edita confirmado nem vê o de outro.
   - Testes app: paridade do validador de questionário. E2e: informar, confirmar, descartar com motivo; dor sem internet.
 - [ ] A4. **Orientações da consultoria** (`cuidados-a4-orientacoes`) — commit/run: —
   - Tela no Planejamento, nível padrão, evitar e preferir, ajuste por aluno e entrada na regra.
+  - 02/01, feito na pasta de trabalho (sem commit; V681): tela, nível padrão, evitar, preferir, marcas e o aviso de exercício
+    no editor do treino, com confirmação ao publicar (região principal ou marca com "Não usar"). **Falta:** mobilidade,
+    "Manter mesmo assim" e substitutos no exercício, bloquear a troca pelo aluno (decisão 6) e itens ou grupos ligados na
+    orientação (hoje é texto).
   - Testes: o do aluno vence o padrão; "evitar impacto" alerta; nada vem preenchido; outra consultoria 404. E2e: criar,
     aplicar e ajustar em um aluno.
 - [ ] Ligar os alertas em produção, só com a classificação revisada enviada pelo Gustavo e depois do relatório de impacto — commit/run: —

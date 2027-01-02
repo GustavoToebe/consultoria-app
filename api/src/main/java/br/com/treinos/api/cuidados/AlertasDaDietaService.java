@@ -65,12 +65,15 @@ public class AlertasDaDietaService {
     private final ClassificacaoDeAlergenos classificacao;
     private final PlanoDietaRepository planos;
     private final PlanoDietaVersaoRepository versoes;
+    private final OrientacaoDeCuidadoRepository orientacoes;
     private final JsonMapper json;
 
     public AlertasDaDietaService(@Value("${treinos.cuidados.alertas:true}") boolean ligados, CuidadoSaudeRepository cuidados,
                                  CuidadoDispensaRepository dispensas, AlunoRepository alunos, AlimentoRepository alimentos,
                                  CatalogoAlimentoRepository catalogo, ClassificacaoDeAlergenos classificacao,
-                                 PlanoDietaRepository planos, PlanoDietaVersaoRepository versoes, JsonMapper json) {
+                                 PlanoDietaRepository planos, PlanoDietaVersaoRepository versoes, JsonMapper json,
+                                 OrientacaoDeCuidadoRepository orientacoes) {
+        this.orientacoes = orientacoes;
         this.planos = planos;
         this.versoes = versoes;
         this.json = json;
@@ -186,8 +189,11 @@ public class AlertasDaDietaService {
         if (!ligados) {
             return List.of();
         }
-        return cuidados.doAluno(alunoId).stream().filter(c -> CruzamentoDeAlergenos.entra(c.getDados()))
-                .map(c -> new Cuidado(c.getId(), c.getRevisao(), c.getDados())).toList();
+        // O nível do aluno vence o padrão da orientação da consultoria; sem os dois, vale o de alergia e intolerância.
+        Orientacoes daConsultoria = new Orientacoes(orientacoes.findAll());
+        return cuidados.doAluno(alunoId).stream()
+                .map(c -> new Cuidado(c.getId(), c.getRevisao(), c.getDados().comNivel(daConsultoria.nivel(c.getDados()))))
+                .filter(c -> CruzamentoDeAlergenos.entra(c.dados())).toList();
     }
 
     private AlergenosDaDieta resposta(List<Cuidado> doAluno, Map<UUID, Comida> comidas) {

@@ -3,7 +3,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Copy, Ellipsis, Library, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Copy, Ellipsis, HeartPulse, Library, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { alterarReceita, criarReceita, duplicarReceita, excluirReceita, listarPastasModelos, listarReceitas } from '../../api/rotas';
 import type { Receita, TipoReceita } from '../../api/tipos';
@@ -195,7 +195,9 @@ export function TelaPlanejamento() {
   return <Tela bordas={['top']} largura={LARGURA_LISTA}>
     {/* A explicação da página vai no ⓘ do cabeçalho; nas abas de modelo o apoio é a descrição do tipo, no cartão ("Aplicar" já diz
         que cria uma cópia para o aluno), e nas de questionário a frase da aba. */}
-    <Cabecalho titulo="Planejamento" mostrarMarca="celular" descricao={emAtualizacao
+    <Cabecalho titulo="Planejamento" mostrarMarca="celular"
+      acoes={veModelos ? <Botao rotulo="Orientações de cuidado" tipo="secundario" Icone={HeartPulse} aoTocar={() => router.push('/treinador/planejamento/orientacoes')} /> : undefined}
+      descricao={emAtualizacao
       ? (emInscricao ? 'Monte as perguntas da página "Quero ser aluno", embaixo dos campos fixos.' : emAnamnese ? 'Monte as anamneses que você envia ao aluno pela ficha dele.' : 'Monte os questionários de atualização que o aluno responde a cada período.')
       : 'Treinos, dietas, mobilidade e pacotes que você reaproveita, organizados em coleções. Crie um modelo e aplique ao aluno, que recebe uma cópia sem ligação com ele.'} />
     {/* Treino, Dieta, Mobilidade, Formulários e Pacotes (10/12): cada aba só com a permissão dela; os modelos pedem MODELO_LER

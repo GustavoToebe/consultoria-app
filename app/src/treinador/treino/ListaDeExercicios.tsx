@@ -2,6 +2,7 @@ import { Dumbbell, HeartPulse, Plus } from 'lucide-react-native';
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AlertaDeCuidado, useAvisoDeCuidado } from '../../ui/AlertaDeCuidado';
 import type { Configuracao, ExercicioPlano } from '../../api/tipos';
 import { agrupar } from '../../dominio/agrupamento';
 import { blocoContinuo, resumoDaLista } from '../../dominio/cardio';
@@ -143,11 +144,13 @@ export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, 
     ? `Cardio · ${resumoDaLista(e.series.map((s) => s.cardio ?? blocoContinuo()))}`
     : linhaDoExercicio(e, config)), [e, config]);
   const nome = e.nome || 'sem nome';
+  const cuidado = useAvisoDeCuidado(e.exercicioId);
   return (
     <ItemDaListaDoEditor numero={posicao + 1} titulo={nome} selo={selo} linha={linha.replace(/(\d) (s|min)(?![a-zà-ú])/g, '$1\u00a0$2')} escolhido={escolhido}
       Icone={e.modalidade === 'CARDIO' ? HeartPulse : undefined}
+      aviso={<AlertaDeCuidado exercicioId={e.exercicioId} />}
       comProblema={!semPendencias && (comProblema || estado.tipo === 'perigo')} aoEscolher={aoEscolher} alca={alca} leitura={semPendencias}
-      rotulo={`Exercício ${posicao + 1} de ${total}: ${nome}${selo ? `, ${selo.texto}` : ''}. ${linha}`} />
+      rotulo={`Exercício ${posicao + 1} de ${total}: ${nome}${selo ? `, ${selo.texto}` : ''}. ${linha}${cuidado ? `. ${cuidado.texto}` : ''}`} />
   );
 }
 

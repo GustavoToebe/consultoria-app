@@ -17,6 +17,11 @@ public interface CuidadoSaudeRepository extends JpaRepository<CuidadoSaude, UUID
     @Query("select c from CuidadoSaude c where c.alunoId = :alunoId order by c.dados.inicio desc nulls last, c.informadoEm desc")
     List<CuidadoSaude> doAluno(UUID alunoId);
 
+    /** O que ninguém confirmou e o que pode ter pedido de correção, da consultoria inteira. */
+    @Query("select c from CuidadoSaude c where c.dados.situacao = br.com.treinos.api.cuidados.CuidadoSaude$Situacao.INFORMADO or "
+            + "exists (select 1 from CuidadoEvento e where e.cuidadoId = c.id and e.tipo = br.com.treinos.api.cuidados.CuidadoEvento$Tipo.CORRECAO_PEDIDA)")
+    List<CuidadoSaude> paraRevisar();
+
     Optional<CuidadoSaude> findByIdAndAlunoId(UUID id, UUID alunoId);
 
     Optional<CuidadoSaude> findByAlunoIdAndPedidoId(UUID alunoId, UUID pedidoId);

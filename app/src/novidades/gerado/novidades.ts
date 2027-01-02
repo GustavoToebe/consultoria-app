@@ -79,6 +79,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-cuidados-do-aluno",
+    "data": "2027-01-02",
+    "titulo": "O aluno informa dor e alergia, e o treino avisa por região",
+    "tipo": "novidade",
+    "destaque": true,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/planejamento/orientacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O que o aluno informa chega no Início para você confirmar, o editor do treino avisa por região e a consultoria escreve as próprias orientações.",
+    "corpo": "- O aluno informa pelo app, em Conta › Saúde, e registra **Senti dor** no exercício.\n- No Início, **Cuidados para revisar** mostra o que falta confirmar.\n- No editor do treino, o exercício avisa a região a conferir. As regiões vêm de uma classificação técnica do catálogo.\n- Em Planejamento, **Orientações de cuidado** guarda o texto da sua consultoria.\n\nO app mostra o que foi informado e por quem. Quem decide é você.",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-desconto-e-pagamento-parcial",
     "data": "2027-01-02",
     "titulo": "Desconto nas próximas mensalidades e pagamento parcial",

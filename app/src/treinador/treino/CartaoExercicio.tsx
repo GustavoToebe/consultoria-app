@@ -2,6 +2,7 @@ import { ArrowLeftRight, BookPlus, CalendarDays, ChevronDown, ChevronUp, Ellipsi
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { AlertaDeCuidado } from '../../ui/AlertaDeCuidado';
 import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, MedidaDeCardio, VideoProprio } from '../../api/tipos';
 import { descreverSeries } from '../../dominio/agrupamento';
 import { resumoDosExtras } from '../../dominio/camposDaSerie';
@@ -303,6 +304,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
             <Texto variante="bloco" style={estilos.nome}>{e.nome || 'sem nome'}</Texto>
             {estado.tipo !== 'sucesso' && !leitura ? <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} /> : null}
           </View>
+          <AlertaDeCuidado exercicioId={e.exercicioId} />
           {/* Fechado, o resumo e os atributos; aberto, eles estão nos próprios campos logo abaixo. "Fora da biblioteca" não
               tem campo: fica também aberto. */}
           {!p.aberto || (p.direta && p.aoAbrir) ? resumo.map((r, i) => <Texto key={i} variante="suave">{r}</Texto>) : null}
