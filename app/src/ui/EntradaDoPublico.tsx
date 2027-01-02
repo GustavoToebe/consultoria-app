@@ -5,7 +5,7 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 import { bloqueioDaUltimaRenovacao, ErroApi, esquecerBloqueioDaRenovacao, retryAfterDe } from '../api/cliente';
 import { configuracaoPublica, solicitarCodigoDeAcesso } from '../api/rotas';
 import type { ContaDaEscolha, EscolhaDeConta, Papel } from '../api/tipos';
-import { avisoDeEntradaErrada, TEXTOS_DA_ENTRADA } from '../dominio/entradaPorPublico';
+import { TEXTOS_DA_ENTRADA } from '../dominio/entradaPorPublico';
 import { descricaoDaConta, escolhaVencida, TEXTO_ESCOLHA_VENCIDA } from '../dominio/escolhaDeConta';
 import { normalizarCodigo, pedeCodigoMfa } from '../dominio/mfa';
 import {
@@ -96,15 +96,14 @@ function EntradaBloqueada({ mensagem, aoVoltar }: { mensagem: string; aoVoltar: 
 }
 
 /**
- * Formulário de entrar com senha (o de sempre): o mesmo para os dois públicos, só textos e links mudam. O público não vai à
- * API nem dá papel: depois do login a área abre pelo papel da conta, com um aviso se a entrada era a do outro público.
+ * Formulário de entrar com senha (o de sempre): o mesmo para os dois públicos, só textos e links mudam. O público vai no
+ * login e a API só aceita conta desse papel (a do outro responde como senha errada); o público não dá papel.
  * Símbolo e nome do produto: a marca do treinador só aparece depois do login.
  */
 function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo, aoBloquear }: {
   publico: Papel; email: string; aoMudarEmail: (email: string) => void; aoUsarCodigo?: () => void; aoBloquear: (erro: unknown) => void;
 }) {
   const sessao = useSessao();
-  const { avisar } = useAviso();
   const verificacao = useVerificacaoHumana();
   const textos = TEXTOS_DA_ENTRADA[publico];
   const [senha, setSenha] = useState('');
@@ -126,8 +125,6 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo,
   const voltouDaEscolha = useRef(false);
   // O estado só muda no próximo render: dois Enter seguidos passariam os dois. A trava é imediata.
   const travaDoEnvio = useRef(false);
-  // O login foi feito nesta tela (não é quem já chegou logado): só então avisa da entrada errada.
-  const entrouAqui = useRef(false);
   const refEmail = useRef<TextInput>(null);
   const refSenha = useRef<TextInput>(null);
   const refCodigo = useRef<TextInput>(null);
@@ -145,15 +142,6 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo,
     voltouDaEscolha.current = false;
     refSenha.current?.focus();
   }, [escolha]);
-  const papelDaConta = sessao.situacao === 'autenticado' ? sessao.usuario?.papel : undefined;
-  useEffect(() => {
-    if (!papelDaConta || !entrouAqui.current) return;
-    entrouAqui.current = false;
-    if (ehDesktop() && papelDaConta === 'ALUNO') return;
-    const aviso = avisoDeEntradaErrada(publico, papelDaConta);
-    if (aviso) avisar(aviso);
-  }, [papelDaConta, publico, avisar]);
-
   if (sessao.situacao === 'autenticado') {
     // O início abre a área pelo papel da conta (o do servidor), não pelo endereço desta entrada.
     return <Redirect href="/" />;
@@ -198,24 +186,19 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo,
     setErro(null);
     setCampos({});
     let falha: unknown;
-    // Marcado antes: a sessão pode virar "autenticado" (e o efeito do aviso rodar) antes de o `await` voltar. Quem escolheu a
-    // conta no "Entrar como" já sabe qual área abre: sem o aviso da entrada errada.
-    entrouAqui.current = !daEscolha;
     const codigoMfa = pedirCodigo ? normalizarCodigo(codigo) : undefined;
     try {
       if (daEscolha) {
         await sessao.escolherConta(daEscolha.token, daEscolha.usuarioId, codigoMfa, criarSenha ? novaSenha : undefined);
       } else {
-        const varias = await sessao.entrar(email, senha, codigoMfa, token ?? undefined, criarSenha ? novaSenha : undefined);
+        const varias = await sessao.entrar(email, senha, codigoMfa, token ?? undefined, criarSenha ? novaSenha : undefined, publico);
         if (varias) {
-          entrouAqui.current = false;
           setEscolha(varias);
           return;
         }
       }
       router.replace('/');
     } catch (e) {
-      entrouAqui.current = false;
       falha = e;
       if (bloqueioDaEntrada(e, publico)) {
         aoBloquear(e);

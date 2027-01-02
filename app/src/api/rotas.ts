@@ -38,6 +38,7 @@ import type {
   DefinirContaRequest,
   EscopoDoLancamento,
   PadraoDoRecebimento,
+  Papel,
   PaginaTransferencias,
   Transferencia,
   TransferenciaRequest,
@@ -1040,6 +1041,7 @@ export const marcarAtualizacaoRevisada = (id: string, versao: number) =>
 /**
  * `turnstileToken`: token de uso único do widget, só quando a verificação humana está ligada (vale no 1º envio e no do MFA).
  * `novaSenha`: só no passo "Crie sua senha" (a `senha` é a provisória que o treinador passou).
+ * `publico`: o da tela de entrada; conta de outro papel responde como senha errada.
  */
 export const entrar = (
   email: string,
@@ -1047,6 +1049,7 @@ export const entrar = (
   codigoMfa?: string,
   turnstileToken?: string,
   novaSenha?: string,
+  publico?: Papel,
 ) =>
   requisicao<RespostaDeEntrada>("/auth/login", {
     metodo: "POST",
@@ -1056,6 +1059,7 @@ export const entrar = (
       ...(codigoMfa ? { codigoMfa } : {}),
       ...(turnstileToken ? { turnstileToken } : {}),
       ...(novaSenha ? { novaSenha } : {}),
+      ...(publico ? { publico } : {}),
     },
     semRenovar: true,
   });
