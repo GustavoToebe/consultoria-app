@@ -15,7 +15,8 @@ jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => mockSessao }));
 jest.mock('../../offline/AlunoProvider', () => ({ useAluno: () => ({ online: mockOnline, tentarDeNovo: () => Promise.resolve() }) }));
 jest.mock('./ContratosDoAlunoProvider', () => ({ useContratosDoAluno: () => mockContratos, useRecarregarContratosAoFocar: () => undefined }));
-jest.mock('../useAvisoAoSair', () => ({ useAvisoAoSair: () => null }));
+jest.mock('../SairDoAluno', () => ({ SairDoAluno: () => null }));
+jest.mock('../RetiradaDoFeedback', () => ({ RetiradaDoFeedback: () => null }));
 const texto = (t: string) => require('react').createElement(require('react-native').Text, null, t);
 const passa = ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children);
 jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: string }) => texto(children ?? '') }));
@@ -25,7 +26,6 @@ jest.mock('../../ui/Botao', () => ({
 }));
 jest.mock('../../ui/Tela', () => ({ Tela: passa }));
 jest.mock('../../ui/LinhaDeAcoes', () => ({ LinhaDeAcoes: passa }));
-jest.mock('../../ui/ConfirmarSaida', () => ({ ConfirmarSaida: () => null }));
 jest.mock('../../ui/Esqueleto', () => ({ Esqueleto: () => texto('carregando') }));
 jest.mock('../../ui/Estados', () => ({
   Alerta: ({ texto: t }: { texto: string }) => texto(t),

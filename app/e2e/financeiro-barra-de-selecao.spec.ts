@@ -133,7 +133,9 @@ for (const largura of [1280, 390]) {
 
   test(`⋯ da linha em ${largura}px: as ações da cobrança, na ordem, e cada uma abre o mesmo caminho do lote`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    const { pedidos, errosDaPagina } = await abrir(page, comCobrancas());
+    const estado = comCobrancas();
+    estado.cobrancas = estado.cobrancas.map((c) => (c.id === CAIO.id ? { ...c, recebidoEmParteCentavos: 4_000 } : c));
+    const { pedidos, errosDaPagina } = await abrir(page, estado);
     const menuDoCaio = page.getByRole('button', { name: /^Ações da cobrança de Caio Teste/ });
     await menuDoCaio.click();
     const menu = page.getByRole('dialog', { name: /^Caio Teste · / });
@@ -159,6 +161,7 @@ for (const largura of [1280, 390]) {
     await menu.getByRole('button', { name: /^Cancelar/ }).click();
     const confirmar = page.getByRole('alertdialog', { name: 'Cancelar 1 cobrança?' });
     await expect(confirmar).toContainText('R$ 200,00');
+    await expect(confirmar).toContainText(/Os R\$\s40,00 já recebidos em parte continuam pagos\./);
     await confirmar.getByRole('button', { name: 'Cancelar 1 cobrança' }).click();
     await expect(page.getByRole('dialog', { name: 'Resultado do cancelamento' })).toBeVisible();
     const envio = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/cobrancas/cancelar-em-lote');

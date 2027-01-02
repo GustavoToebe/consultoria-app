@@ -369,6 +369,9 @@ export interface DiaDeCicloApi {
   colica: string | null;
   sintomas: string[];
   observacao: string | null;
+  energia?: import('../dominio/cicloMenstrual').EnergiaDoDia | null;
+  sono?: import('../dominio/cicloMenstrual').SonoDoDia | null;
+  humor?: import('../dominio/cicloMenstrual').HumorDoDia | null;
 }
 
 export interface CicloDaAluna {
@@ -390,6 +393,8 @@ export interface CicloDaAluna {
   revisaoPendente?: boolean | null;
   /** Convite do Início (E3): nunca ligou e não tocou em "Agora não". */
   mostrarConvite?: boolean | null;
+  /** Aviso de revisão no Início (E3), uma vez: sai com `dispensarConviteDoCiclo`. */
+  avisoDeRevisaoNoInicio?: boolean | null;
 }
 
 export interface MomentoDoCicloApi {
@@ -460,6 +465,8 @@ export interface AlunoResumo {
   atualizacao?: SituacaoDaAtualizacao | null;
   /** Tags do aluno (`docs/planos/tags-de-aluno.md`); a API sempre manda a lista (vazia sem tags); opcional aqui só para não quebrar as fixtures antigas, leia com `?? []`. */
   tags?: TagDeAluno[];
+  /** O mesmo da ficha, para o WhatsApp da linha da lista; nulo sem telefone. Dado pessoal: nunca em log nem no aparelho. */
+  telefone?: string | null;
 }
 
 /** Cor livre da tag: hex `#RRGGBB` em maiúsculas (a API normaliza; fora do formato, 422 `TAG_INVALIDA` em `cor`). Atalhos e chip: `dominio/tagsDeAluno.COR_DAS_TAGS` e `dominio/corDaTag`. */
@@ -617,6 +624,9 @@ export interface AlunoDetalhe {
   telegram?: string | null;
   /** Quando o aluno autorizou o uso das fotos. Ausente ou nulo = não autorizado. Só com `ALUNO_SENSIVEL_LER`. */
   usoDeImagemAutorizadoEm?: string | null;
+  /** Quando o aluno autorizou usar em posts o que escreveu, e a versão do texto aceito. */
+  feedbackEmPostAutorizadoEm?: string | null;
+  feedbackEmPostVersao?: number | null;
   /** `MASCULINO`, `FEMININO` ou `OUTRO`. Ausente ou nulo = não informado. Lê com `ALUNO_LER`. */
   sexo?: string | null;
   /** `AAAA-MM-DD`, opcional; só a equipe a lê (`ALUNO_LER`). Nunca vai a tela de colega, log nem outro aluno. */
@@ -721,17 +731,33 @@ export interface Exercicio {
   imagens: string[];
   /** Quando a imagem ou GIF próprio foi enviado; nulo = não tem. Os bytes só pela rota autenticada. */
   imagemPropriaEm: string | null;
+  /** Vídeo que a equipe enviou; o endereço só pela rota `/video/link`, no toque. */
+  videoProprio?: VideoProprio | null;
   /** Só em `CARDIO` (docs/planos/cardio-e-hiit.md); opcional até a API (passo P1) devolver. */
   tipoDeCardio?: TipoDeCardio | null;
   /** Só em `CARDIO`; vazio fora dele. Exercício antigo vem com as duas. */
   medidasDeCardio?: MedidaDeCardio[];
 }
 
-/** O que o aluno pode mostrar de um exercício do plano dele (só entram os que têm alguma imagem). */
+/** Vídeo próprio do exercício. `videoId` muda a cada envio: é a chave da cópia no aparelho. */
+export interface VideoProprio {
+  videoId: string;
+  /** Bytes. */
+  tamanho: number;
+  duracaoSegundos: number;
+  enviadoEm: string;
+}
+
+/** Quanto os vídeos da consultoria ocupam. `habilitado` falso = envio desligado no servidor. */
+export interface UsoDosVideos { usadoBytes: number; limiteBytes: number; habilitado: boolean }
+
+/** O que o aluno pode mostrar de um exercício do plano dele (só entram os que têm imagem ou vídeo próprio). */
 export interface DemonstracaoDoAluno {
   exercicioId: string;
   imagens: string[];
   imagemPropriaEm: string | null;
+  /** Ausente na lista guardada no aparelho antes de existir. */
+  videoProprio?: VideoProprio | null;
 }
 
 export interface ExercicioRequest {
@@ -1137,6 +1163,21 @@ export interface Serie {
   tecnica?: Tecnica | null;
   cardio?: Cardio | null;
   alvoExtra?: string | null;
+  /** Perfil de resistência só desta série: vale no lugar do do exercício. Ausente = segue o exercício. */
+  perfilDeResistencia?: PerfilPrescrito | null;
+}
+
+/** Um ponto da divisão do peso; `percentual` nulo = ainda não digitado. */
+export interface PontoDaDivisao {
+  nome: string;
+  percentual?: number | null;
+}
+
+/** O que o treinador pede de perfil de resistência (`dominio/perfilDeResistencia`). Campo ausente = não pedido. */
+export interface PerfilPrescrito {
+  divisao?: PontoDaDivisao[] | null;
+  /** Recado para o aluno (até 120). */
+  recado?: string | null;
 }
 
 export type TipoDeTecnica =
@@ -1252,6 +1293,8 @@ export interface ExercicioPlano {
   equipamento?: string | null;
   /** Até 3 trocas que o aluno pode fazer só naquele dia (`dominio/exercicioDoDia`); ausente = sem alternativa. */
   alternativas?: AlternativaDeExercicio[];
+  /** Perfil de resistência de todas as séries; a série pode ter o próprio. */
+  perfilDeResistencia?: PerfilPrescrito | null;
 }
 
 export interface Sessao {
@@ -1446,6 +1489,8 @@ export interface PastaResumo {
    * o app novo lê `atualizacoes`. Sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
    */
   questionarioId?: string | null;
+  /** O aluno já enviou alguma atualização desta pasta (quem lê só a pasta não lê as atualizações). */
+  atualizacaoRespondida?: boolean;
   /** Menor data de liberação entre os planos agendados da pasta (bloco E); nulo = nenhum agendado ou resposta sem o cálculo. */
   liberarEm?: string | null;
   /** As atualizações vivas da pasta (V152); toda pasta nasce com a lista padrão da consultoria. */
@@ -1538,6 +1583,11 @@ export interface PesoSugeridoDaPasta {
   data: string | null;
 }
 
+/** `POST /planos-{tipo}/{id}/mover`. `origemVazia`: a pasta de onde o plano saiu ficou sem plano nenhum. */
+export interface MoverPlanoResposta {
+  plano: PlanoResumo;
+  origemVazia: boolean;
+}
 export interface PlanoResumo {
   id: string;
   alunoId: string;
@@ -1687,8 +1737,10 @@ export interface SerieFeita {
   cargaExtra?: CargaExtra | null;
   /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho ou sem `ALUNO_SENSIVEL_LER`. */
   montagem?: MontagemDoAparelho | null;
-  /** Posição da alavanca de resistência, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
+  /** O grupo de comparação: a máquina e, em registro antigo, a posição da alavanca, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
   perfilId?: string | null;
+  /** O peso por ponto que o plano executado pedia nesta série; ausente = não pedia, foi outro exercício no lugar ou sem `ALUNO_SENSIVEL_LER`. */
+  divisaoPedida?: PontoDaDivisao[] | null;
 }
 
 export interface DiaDeTreino {
@@ -1697,6 +1749,8 @@ export interface DiaDeTreino {
     sessaoUid: string;
     sessao: string;
     planoVersaoId: string;
+    /** Alguma série foi feita no plano antigo que ainda estava no aparelho (`dominio/planoConcluido`). */
+    planoAnterior?: boolean;
     exercicios: { exercicioUid: string; exercicioId: string | null; nome: string; grupoMuscular?: string | null; series: SerieFeita[] }[];
   }[];
 }
@@ -1711,20 +1765,85 @@ export interface ProgressoPonto {
   perfil?: string | null;
 }
 
-export type SituacaoLesao = 'ATIVA' | 'EM_RECUPERACAO' | 'RECUPERADA';
+// ---- Cuidados de saúde (V627; espelho de `CuidadoDtos.java`). Dado de saúde: só na tela, nunca em log, URL ou mensagem. ----
 
-/** Lesão do histórico do aluno (dado sensível: só na tela, nunca em log). */
-export interface Lesao {
-  id: string;
-  regiao: string;
-  descricao: string | null;
-  dataInicio: string | null;
-  dataFim: string | null;
-  situacao: SituacaoLesao;
-  observacao: string | null;
+export type TipoDeCuidado =
+  | 'ALERGIA_ALIMENTAR' | 'INTOLERANCIA' | 'OUTRA_ALERGIA' | 'LESAO' | 'DOR' | 'CONDICAO_DE_SAUDE' | 'CIRURGIA' | 'MEDICAMENTO'
+  | 'GESTACAO_E_POS_PARTO' | 'OUTRA_RESTRICAO';
+export type SituacaoDoCuidado = 'INFORMADO' | 'CONFIRMADO' | 'RESOLVIDO' | 'DESCARTADO';
+export type NivelDoCuidado = 'NAO_USAR' | 'COM_CUIDADO' | 'SO_INFORMAR';
+export type RegiaoDoCorpo =
+  | 'OMBRO' | 'COTOVELO' | 'PUNHO' | 'CERVICAL' | 'TORACICA' | 'LOMBAR' | 'QUADRIL' | 'JOELHO' | 'TORNOZELO' | 'PE' | 'OUTRA';
+export type LadoDoCorpo = 'DIREITO' | 'ESQUERDO' | 'AMBOS';
+export type Alergeno =
+  | 'TRIGO' | 'TRIGO_SARRACENO' | 'CENTEIO' | 'CEVADA' | 'AVEIA' | 'CRUSTACEOS' | 'OVOS' | 'PEIXES' | 'AMENDOIM' | 'SOJA' | 'LEITE' | 'AMENDOA'
+  | 'AVELA' | 'CASTANHA_DE_CAJU' | 'CASTANHA_DO_PARA' | 'MACADAMIA' | 'NOZES' | 'PECA' | 'PISTACHE' | 'PINOLI'
+  | 'CASTANHA_PORTUGUESA' | 'GERGELIM' | 'TREMOCO' | 'MOSTARDA' | 'AIPO' | 'MOLUSCOS' | 'LACTOSE' | 'GLUTEN';
+
+/** Corpo do cadastro e da edição (a edição leva também a `versao` lida). A equipe só grava Confirmado e Resolvido. */
+export interface DadosDoCuidado {
+  tipo: TipoDeCuidado;
+  codigo: Alergeno | null;
+  alimentoId: string | null;
+  catalogoAlimentoId: string | null;
+  grupoDoAlimento: string | null;
+  /** Em alergia alimentar é obrigatório. Com item escolhido o servidor grava o nome dele; sem item, vale o que vai aqui. */
+  nomeDoAlimento: string | null;
+  /** O detalhe, à parte do nome do alimento. */
+  oQue: string | null;
+  regiao: RegiaoDoCorpo | null;
+  regiaoTexto: string | null;
+  lado: LadoDoCorpo | null;
+  gravidadeInformada: string | null;
+  /** 0 a 10, só em dor. */
+  intensidade: number | null;
+  inicio: string | null;
+  fim: string | null;
+  situacao: 'CONFIRMADO' | 'RESOLVIDO';
+  emRecuperacao: boolean;
+  nivel: NivelDoCuidado | null;
+  orientacao: string | null;
+  /** Só a equipe vê. */
+  anotacaoInterna: string | null;
+  /** Só no cadastro: nasce ao abrir a folha e vai igual no reenvio, que não duplica. */
+  pedidoId?: string;
 }
 
-export type DadosLesao = Omit<Lesao, 'id'>;
+export interface Cuidado extends Omit<DadosDoCuidado, 'situacao' | 'pedidoId'> {
+  id: string;
+  situacao: SituacaoDoCuidado;
+  origem: 'FICHA';
+  informadoPor: string | null;
+  informadoEm: string;
+  confirmadoEm: string | null;
+  revisao: number;
+  versao: number;
+  /** Observação trazida da lesão antiga que o treinador ainda não revisou. */
+  anotacaoARevisar?: boolean;
+}
+
+/** `GET /alunos/{id}/exportacao/anotacoes-internas`: só a equipe; nunca entregue ao aluno. */
+export interface ExportacaoDasAnotacoes {
+  alunoId: string;
+  geradoEm: string;
+  anotacoes: { cuidadoId: string; tipo: TipoDeCuidado; titulo: string; situacao: SituacaoDoCuidado; anotacaoInterna: string }[];
+}
+
+export interface LiberacaoMedica {
+  id: string;
+  data: string | null;
+  validade: string | null;
+  /** Só com anexo, que se baixa pela rota do arquivo. */
+  arquivoTipo: 'PDF' | 'JPEG' | null;
+  registradoPor: string | null;
+  criadoEm: string;
+}
+
+export interface LiberacoesDoAluno {
+  /** Sem o bucket ligado, só dá para registrar com a data. */
+  arquivoHabilitado: boolean;
+  liberacoes: LiberacaoMedica[];
+}
 
 export interface RegistroPeso {
   id: string;
@@ -1762,7 +1881,7 @@ export interface UltimaCarga {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
-  /** Posição da alavanca de resistência naquele registro; nulo/ausente = sem informação. */
+  /** Máquina e, em registro antigo, posição da alavanca naquele registro; nulo/ausente = sem informação. */
   perfilId?: string | null;
 }
 
@@ -1894,6 +2013,11 @@ export interface PainelAluno {
   configuracao: ConfiguracaoAluno;
   /** Por `exercicioId` do plano: o tipo do cardio. Sem a chave (pacote antigo, exercício sem tipo) o aluno escolhe no resumo. */
   tiposDeCardio?: Record<string, TipoDeCardio>;
+  /**
+   * Só no aparelho, nunca vem da API: há versão nova e `treino` ainda é a anterior, por causa do treino em andamento
+   * (`dominio/pacoteNoTreino`). `terminar` são os `sessao|data` já começados; `treino` é o que entra depois.
+   */
+  retencao?: { terminar: string[]; treino: TreinoAtual };
   geradoEm: string;
 }
 
@@ -1934,6 +2058,8 @@ export interface CardioDoTreinador extends RegistroCardio {
   doPlano: boolean;
   exercicioNome: string | null;
   restrito: boolean;
+  /** Cardio do plano feito no plano antigo que ainda estava no aparelho. */
+  planoAnterior?: boolean;
   /** O que a versão executada pedia; nulo no avulso ou se o bloco não diz tempo nem distância. */
   pedido?: PedidoDoCardio | null;
 }
@@ -2026,6 +2152,8 @@ export interface RegistroMobilidadeFeito {
   itemUid: string;
   data: string;
   feito: boolean;
+  /** Marcado no plano antigo que ainda estava no aparelho. */
+  planoAnterior?: boolean;
 }
 
 /** Uma marcação de água do dia (18/12, `docs/planos/agua-recipientes-18-12.md`): `hora` é instante ISO em UTC, `ml` 1 a 5000. */
@@ -2425,15 +2553,15 @@ export type SituacaoEnvio = 'ACEITO' | 'IGNORADO_ANTIGO' | 'RECUSADO';
 
 export interface LoteResponse {
   /**
-   * `codigo` só numa recusa tratada à parte (`PASTA_CONCLUIDA`, `dominio/planoConcluido`; `SEM_SERIES_MARCADAS` na conclusão
-   * sem série, `dominio/conclusaoComSeries`, definitiva como toda RECUSADO); nas outras é nulo.
+   * `codigo` só numa recusa tratada à parte (`SEM_SERIES_MARCADAS` na conclusão sem série, `dominio/conclusaoComSeries`,
+   * definitiva como toda RECUSADO); nas outras é nulo.
    */
   resultados: { id: string; situacao: SituacaoEnvio; motivo: string | null; codigo?: string | null }[];
 }
 
 /**
  * `GET /aluno/mobilidade`: a versão vigente e a pasta dela (`pastaConcluidaEm` nulo = aberta ou sem pasta; `pastaAtual`),
- * para travar a marcação sem internet pela regra do servidor (`dominio/planoConcluido.travadoPelaConclusao`).
+ * para a tela não oferecer o plano anterior, mesmo sem internet (`dominio/planoConcluido.travadoPelaConclusao`).
  */
 export interface MobilidadeAtual {
   mobilidade: VersaoDetalhe<ConteudoMobilidadeApi>;
@@ -2443,7 +2571,7 @@ export interface MobilidadeAtual {
 
 /**
  * `GET /aluno/dieta`: a dieta vigente (nula = sem dieta publicada) e a pasta dela, como na mobilidade. `pastaAtual` falso =
- * dieta de um plano anterior (a pasta atual do aluno ainda não tem dieta publicada): a tela Dieta avisa.
+ * dieta de outra pasta que não a atual; a tela Dieta só avisa com essa pasta concluída (`dietaDoPlanoAnterior`).
  */
 export interface DietaAtual {
   dieta: VersaoDetalhe<ConteudoDieta> | null;
@@ -2710,6 +2838,8 @@ export interface FatoDeAtencao {
 }
 /** `GET|PUT /eu/preferencias-de-push`: os avisos no celular do membro da equipe (pontos de atenção, interessados e retornos). */
 export interface PreferenciasDePush { atencao: boolean; inscricao: boolean; inscricaoPaga: boolean; retornos: boolean }
+/** `GET|PUT /notificacoes/preferencias`: o que o membro quer ver no próprio sino. */
+export interface PreferenciasDoSino { atraso: boolean; mensagem: boolean; contrato: boolean; cobrancaPaga: boolean; interessado: boolean }
 /** `GET|PUT /aluno/preferencias-de-push`: o lembrete diário da aluna (V214). `lembreteDisponivel` falso = não oferecer. */
 export interface PreferenciaDoLembrete { lembreteDiario: boolean; lembreteDisponivel: boolean }
 /** Etapa 2 (C8): a exceção do aluno numa regra; nula = vale a regra geral. */
@@ -2736,7 +2866,7 @@ export interface QuestionarioResumo {
   id: string; nome: string; descricao: string | null; finalidade: FinalidadeQuestionario; padrao: boolean; arquivado: boolean;
   /** 0 = nunca publicado. */
   versaoPublicada: number; publicadoEm: string | null; alteradoDesdePublicacao: boolean;
-  rascunhoAlteradoEm: string | null; uso: UsoQuestionario;
+  rascunhoAlteradoEm: string | null; uso: UsoQuestionario | null;
   /** Link público (só finalidade INSCRICAO; a escrita é de `/questionarios/{id}/link`, com `INSCRICAO_ALTERAR`). */
   codigoPublico?: string | null; publicoAberto?: boolean | null; responsavelPadraoId?: string | null; proximoQuestionarioId?: string | null;
   textoApresentacao?: string | null; camposOcultos?: string[]; linkVersao?: number;
@@ -2940,7 +3070,7 @@ export interface IdentidadeDoAgente {
 }
 
 export type CategoriaDaPreferencia = 'TREINO' | 'DIETA' | 'APELIDO' | 'ESTILO';
-export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS';
+export type SecaoDoMetodo = 'DIVISAO' | 'VOLUME' | 'DESCANSO' | 'TECNICAS' | 'EXERCICIOS' | 'DIETA' | 'JEITO_DE_FALAR' | 'OUTROS' | 'POSTS';
 /** Um combinado do "Como eu trabalho", como `POST /agente/preferencias` o devolve. */
 export interface PreferenciaDoAgente {
   id: string;
@@ -3116,14 +3246,25 @@ export interface CitacaoDoAgente {
   pagina: number | null;
 }
 
+/** `planoAtivo`, `ultimoRegistro` e `telefone` distinguem quem tem o mesmo nome. Dado pessoal: nunca em log nem no aparelho. */
+export interface AlunoSugerido { id: string; nome: string; planoAtivo: string | null; ultimoRegistro: string | null; telefone: string | null }
+
+/** Espelho de `DestinoNoApp` da API; o endereço de cada uma está em `dominio/destinoDoOver`. */
+export type TelaDoDestino =
+  | 'PLANOS_DO_ALUNO' | 'CADASTRO_DO_ALUNO' | 'ACESSO_DO_ALUNO' | 'COBRANCAS' | 'COMO_EU_TRABALHO' | 'NOVO_ALUNO' | 'AGENDA' | 'BIBLIOTECA' | 'PLANEJAMENTO' | 'POSTS' | 'EQUIPE';
+/** `alunoId` e `aluno` só nas telas de um aluno. */
+export interface DestinoDoAgente { tela: TelaDoDestino; alunoId: string | null; aluno: string | null }
+
 export interface RespostaDoAgente {
   mensagemId: string;
   resposta: string;
   /** Vazia quando a resposta não usou fonte. */
   citacoes: CitacaoDoAgente[];
   proposta: PropostaDoPlano | null;
-  /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele. */
-  alunoSugerido?: { id: string; nome: string } | null;
+  /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele; mais de um = ela escolhe qual. */
+  alunosSugeridos?: AlunoSugerido[];
+  /** A tela que faz o que o assistente não faz; não volta numa conversa relida. */
+  destino?: DestinoDoAgente | null;
   /** O cartão "Guardar isso?": nada foi gravado, e ele não volta numa conversa relida. */
   combinado?: CombinadoDoAgente | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
@@ -3135,8 +3276,8 @@ export interface ConversaDoAgente {
   alunoContextoId: string | null;
   /** A força trocada nesta conversa; nula = a da consultoria. */
   forca: ForcaDoOver | null;
-  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
+  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. `creditos`: o que a resposta gastou; nulo quando nada. */
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null; creditos?: number | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */
@@ -3202,6 +3343,34 @@ export interface ConexaoGoogleAgenda {
   /** Quantas mudanças do Google esperam decisão. */
   mudancas: number;
   falha: FalhaGoogleAgenda | null;
+  /** "Ver meus outros compromissos". Nulo: a consultoria não está liberada e a tela não mostra nada da opção. */
+  outrasAgendas?: { ligadas: boolean } | null;
+}
+
+/** Uma agenda do Google da qual a pessoa é dona. `id` é opaco (nunca o do Google). */
+export interface OutraAgendaGoogle {
+  id: string;
+  nome: string;
+  cor: string | null;
+  escolhida: boolean;
+}
+
+/** Compromisso de uma agenda escolhida, só leitura. No dia inteiro `inicio` e `fim` são datas, e o fim não entra. */
+export interface EventoDoGoogle {
+  titulo: string | null;
+  inicio: string;
+  fim: string;
+  diaInteiro: boolean;
+  /** O nome da agenda. */
+  agenda: string;
+  cor: string | null;
+  link: string | null;
+}
+
+export interface EventosDoGoogle {
+  eventos: EventoDoGoogle[];
+  /** Alguma agenda não respondeu ou tem compromissos demais no período. */
+  incompleto: boolean;
 }
 
 export interface HorarioGoogleAgenda {
@@ -3248,6 +3417,58 @@ export interface AcessoDoAluno {
   /** Só com o Financeiro ligado e `FINANCEIRO_LER`; `renovaEm` é o fim do ciclo (exclusivo). */
   contrato: { plano: string | null; modo: string; renovaEm: string | null; recorrente: boolean } | null;
   financeiroVisivel: boolean;
+}
+
+/** `GET /financeiro/categorias/uso`: o realizado no mês corrente, igual ao Extrato filtrado pela categoria entre `de` e `ate`. */
+export interface UsoDasCategorias {
+  de: string;
+  ate: string;
+  /** Só as que já tiveram movimento; zerada = nada neste mês. */
+  categorias: { categoriaId: string; quantidade: number; valorCentavos: number }[];
+}
+
+// ---- Tarefas do treinador (app de computador) ----
+
+export type RepeticaoDaTarefa = 'NUNCA' | 'DIARIA' | 'SEMANAL' | 'MENSAL';
+
+export type DiaDaTarefa = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+/** `id` e `nome` nulos: quem vê perdeu o acesso à pessoa (sem nome e sem link). */
+export interface PessoaDaTarefa {
+  tipo: 'ALUNO' | 'INTERESSADO';
+  id: string | null;
+  nome: string | null;
+}
+
+/** `GET /tarefas`: só as de quem pede. `data` AAAA-MM-DD e `hora` HH:MM, de Brasília. */
+export interface Tarefa {
+  id: string;
+  titulo: string;
+  observacao: string | null;
+  data: string | null;
+  hora: string | null;
+  repeticao: RepeticaoDaTarefa;
+  diasDaSemana: DiaDaTarefa[];
+  pessoa: PessoaDaTarefa | null;
+  concluidaEm: string | null;
+  versao: number;
+}
+
+/** O que se escreve numa tarefa: no máximo um entre `alunoId` e `inscricaoId`; os dois nulos mantêm o vínculo que não se vê. */
+export interface TarefaDados {
+  titulo: string;
+  observacao?: string | null;
+  data?: string | null;
+  hora?: string | null;
+  repeticao?: RepeticaoDaTarefa;
+  diasDaSemana?: DiaDaTarefa[];
+  alunoId?: string | null;
+  inscricaoId?: string | null;
+}
+
+/** `pedidoId` (`novoUid()`): o mesmo na nova tentativa não cria outra. */
+export interface TarefaNova extends TarefaDados {
+  pedidoId: string;
 }
 
 /** Mensagens (conversas pelo WhatsApp dentro do app, `ConversasDtos`): só com `whatsappConversasHabilitado`. */
@@ -3300,6 +3521,7 @@ export interface MensagemDaConversa {
   enviadaEm: string;
   editadaEm: string | null;
   apagadaEm: string | null;
+  midia?: MidiaDaMensagem | null;
 }
 
 export interface PaginaDeMensagens {
@@ -3314,6 +3536,27 @@ export interface PaginaDeMensagens {
 // Cada parte das Mensagens acrescenta só embaixo da própria âncora (docs/planos/whatsapp-conversas.md).
 
 // Mensagens · T-003
+/** O arquivo da mensagem; `pronta` = já dá para abrir. Sem ele, só no celular. */
+export interface MidiaDaMensagem {
+  conversaId: string;
+  tipoMime: string;
+  bytes: number;
+  nome: string | null;
+  pronta: boolean;
+}
+export interface PedidoDeMidia {
+  /** Repetir com o mesmo não duplica. */
+  idDoAparelho: string;
+  tipoMime: string;
+  bytes: number;
+  nome?: string;
+  legenda?: string;
+}
+export interface EnvioDeMidiaIniciado {
+  mensagemId: string;
+  /** Endereço do bucket para o PUT; nulo = o arquivo já tinha chegado. */
+  urlDeEnvio: string | null;
+}
 
 // Mensagens · T-004
 

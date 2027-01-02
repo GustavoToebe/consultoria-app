@@ -2,6 +2,7 @@ package br.com.treinos.api.execucao;
 
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.AjusteDoAparelho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.AnilhaNoSuporte;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.MontagemDoAparelho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.PerfilDeResistencia;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.SuporteDeAnilhas;
@@ -40,6 +41,22 @@ class RegrasDeMontagemTest {
         assertThat(RegrasDeMontagem.cargaConfere(null, montagem(LADO, List.of()))).isTrue();
         assertThat(RegrasDeMontagem.temAnilhas(montagem(List.of(), List.of()))).isFalse();
         assertThat(RegrasDeMontagem.cargaConfere(new BigDecimal("60"), montagem(List.of(), List.of()))).isTrue();
+    }
+
+    /** Mesmos casos de {@code montagemDasEtapas} em {@code app/src/dominio/montagemNasEtapas.test.ts}. */
+    @Test
+    void nasEtapasAsAnilhasValemEnquantoHaPorFazerOuAlgumaFeitaUsaOTotal() {
+        MontagemDoAparelho m = montagem(LADO, LADO);
+        assertThat(RegrasDeMontagem.etapasConferem(List.of(), 2, m)).isTrue();
+        assertThat(RegrasDeMontagem.etapasConferem(List.of(feita(1, "100")), 2, m)).isTrue();
+        assertThat(RegrasDeMontagem.etapasConferem(List.of(feita(1, "100"), feita(2, "115.00")), 2, m)).isTrue();
+        assertThat(RegrasDeMontagem.etapasConferem(List.of(feita(1, "100"), feita(2, "100")), 2, m)).isFalse();
+        assertThat(RegrasDeMontagem.etapasConferem(List.of(feita(1, null), feita(2, null)), 2, m)).isFalse();
+        assertThat(RegrasDeMontagem.etapasConferem(List.of(feita(1, "1"), feita(2, "1")), 2, montagem(LADO, List.of()))).isTrue();
+    }
+
+    private static EtapaRegistrada feita(int posicao, String carga) {
+        return new EtapaRegistrada(posicao, 3, carga == null ? null : new BigDecimal(carga), "FEITA");
     }
 
     @Test

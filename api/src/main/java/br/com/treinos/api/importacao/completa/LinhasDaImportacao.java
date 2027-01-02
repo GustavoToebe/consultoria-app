@@ -97,9 +97,12 @@ public interface LinhasDaImportacao extends Repository<Importacao, UUID> {
                     or exists (select 1 from AnamnesePendencia x where x.alunoId = :aluno)
                     or exists (select 1 from AvaliacaoFisica x where x.alunoId = :aluno)
                     or exists (select 1 from LesaoAluno x where x.alunoId = :aluno)
+                    or exists (select 1 from CuidadoSaude x where x.alunoId = :aluno)
+                    or exists (select 1 from LiberacaoMedica x where x.alunoId = :aluno)
                     or exists (select 1 from AguaDoDia x where x.alunoId = :aluno)
                     or exists (select 1 from CicloDia x where x.alunoId = :aluno)
                     or exists (select 1 from CicloRegistro x where x.alunoId = :aluno)
+                    or exists (select 1 from CicloMomento x where x.alunoId = :aluno)
                     or exists (select 1 from MobilidadeRegistro x where x.alunoId = :aluno)
                     or exists (select 1 from SessaoConcluida x where x.alunoId = :aluno)
                     or exists (select 1 from SessaoConcluidaVisto x where x.alunoId = :aluno)
@@ -118,6 +121,9 @@ public interface LinhasDaImportacao extends Repository<Importacao, UUID> {
 
     @Query("select i.exercicioId from ExercicioImagem i where i.exercicioId in :ids")
     List<UUID> exerciciosComImagem(Collection<UUID> ids);
+
+    @Query("select v.exercicioId from ExercicioVideo v where v.situacao = 'OK' and v.exercicioId in :ids")
+    List<UUID> exerciciosComVideo(Collection<UUID> ids);
 
     /**
      * Conteúdos (JSON) onde um exercício pode aparecer: rascunhos de treino, versões publicadas e modelos. Em fluxo, aos

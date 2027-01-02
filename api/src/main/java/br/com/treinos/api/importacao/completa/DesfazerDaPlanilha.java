@@ -47,7 +47,7 @@ import java.util.stream.Stream;
 /**
  * "Desfazer" de uma importação da planilha completa: apaga só o que ninguém mexeu de um jeito que importe e diz o que
  * ficou e por quê. Ordem: planos (só os nunca publicados), pastas (só sem plano nenhum), pesos, exercícios (só sem uso
- * em plano, versão publicada, modelo, registro ou imagem própria) e alunos (sem registro de treino, sem compromisso, sem
+ * em plano, versão publicada, modelo, registro, imagem ou vídeo próprio) e alunos (sem registro de treino, sem compromisso, sem
  * nenhuma outra tabela ligada a ele (responsável financeiro, tags, WhatsApp, conquistas, cobranças…), com o cadastro como a
  * importação o gravou e sem acesso ao app ou com o acesso que a própria importação criou e nunca foi usado, que sai junto:
  * ver {@link #contaDaImportacaoNuncaUsada}). Cada item é apagado na sua própria transação curta: o que o
@@ -187,6 +187,8 @@ public class DesfazerDaPlanilha {
         Set<UUID> emUso = ler(() -> {
             Set<UUID> usados = new HashSet<>(linhas.exerciciosComExecucao(ids));
             usados.addAll(linhas.exerciciosComImagem(ids));
+            // Apagar o exercício levaria a linha do vídeo e deixaria o arquivo no bucket.
+            usados.addAll(linhas.exerciciosComVideo(ids));
             try (Stream<String> rascunhos = linhas.rascunhosDeTreino(); Stream<String> versoes = linhas.versoesDeTreino();
                  Stream<String> modelos = linhas.modelos()) {
                 citados(rascunhos, ids, usados);
@@ -223,13 +225,11 @@ public class DesfazerDaPlanilha {
             String motivo = !pode ? "SEM_PERMISSAO" : ler(() -> motivoParaFicar(a));
             if (motivo != null) {
                 r.ficou("ALUNO", a.getId(), motivo);
-            } else if (a.getUsuarioId() == null) {
-                apagar("ALUNO", a.getId(), () -> alunos.deleteById(a.getId()), r);
-            } else if (!AcessoAtual.pode("ALUNO_CONVITE")) {
+            } else if (a.getUsuarioId() != null && !AcessoAtual.pode("ALUNO_CONVITE")) {
                 // Apagar a conta de acesso é mexer no acesso do aluno: o resto do código pede ALUNO_CONVITE para isso.
                 r.ficou("ALUNO", a.getId(), "SEM_PERMISSAO");
             } else {
-                apagarComAConta(a, r);
+                apagarAluno(a, r);
             }
         }
     }
@@ -275,32 +275,41 @@ public class DesfazerDaPlanilha {
     }
 
     /**
-     * O aluno e a conta que a importação criou, numa transação: trava o aluno e depois o usuário (o login espera), confere tudo de
-     * novo e desliga a ligação circular aluno ↔ usuário antes de apagar os dois. Se algo mudou desde a conferência (entrou, pediu
-     * o código, o cadastro foi salvo), nada é apagado e o aluno fica com {@code COM_ACESSO}. O evento é o
-     * {@code IMPORTACAO_DESFEITA} do fim, como os demais itens.
+     * O aluno (e a conta que a importação criou, se houver), numa transação: trava o aluno e depois o usuário (o login espera),
+     * confere tudo de novo com o aluno travado (quem grava cuidado ou liberação também o trava, e o cascade os levaria) e, com
+     * conta, desliga a ligação circular aluno ↔ usuário antes de apagar os dois. Se algo mudou desde a conferência, nada é
+     * apagado. O evento é o {@code IMPORTACAO_DESFEITA} do fim, como os demais itens.
      */
-    private void apagarComAConta(Aluno lido, Relatorio r) {
+    private void apagarAluno(Aluno lido, Relatorio r) {
         UUID id = lido.getId();
         try {
-            boolean apagou = Boolean.TRUE.equals(escrita.execute(s -> {
+            String motivo = escrita.execute(s -> {
                 Aluno a = alunos.buscarParaAlterar(id).orElse(null);
-                Usuario u = a == null || a.getUsuarioId() == null ? null : usuarios.buscarParaAlterar(a.getUsuarioId()).orElse(null);
-                if (a == null || !Objects.equals(a.getVersao(), lido.getVersao()) || !contaDaImportacaoNuncaUsada(a, u)) {
-                    return false;
+                if (a == null) {
+                    return "EM_USO";
                 }
-                a.ligarUsuario(null);
-                alunos.saveAndFlush(a);
-                usuarios.delete(u);
-                usuarios.flush();
+                Usuario u = a.getUsuarioId() == null ? null : usuarios.buscarParaAlterar(a.getUsuarioId()).orElse(null);
+                if (lido.getUsuarioId() != null && !Objects.equals(a.getVersao(), lido.getVersao())) {
+                    return "COM_ACESSO";
+                }
+                String agora = motivoParaFicar(a);
+                if (agora != null) {
+                    return agora;
+                }
+                if (u != null) {
+                    a.ligarUsuario(null);
+                    alunos.saveAndFlush(a);
+                    usuarios.delete(u);
+                    usuarios.flush();
+                }
                 alunos.delete(a);
                 alunos.flush();
-                return true;
-            }));
-            if (apagou) {
+                return null;
+            });
+            if (motivo == null) {
                 r.apagou("ALUNO");
             } else {
-                r.ficou("ALUNO", id, "COM_ACESSO");
+                r.ficou("ALUNO", id, motivo);
             }
         } catch (DataIntegrityViolationException e) {
             r.ficou("ALUNO", id, "EM_USO");

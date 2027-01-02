@@ -1,5 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
-import { aguaValida, passoDaAgua, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, itemSemValor, soFaltaFibra, linksDoAviso, textoDoChipSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
+import { aguaValida, passoDaAgua, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, itemSemValor, soFaltaFibra, linksDoAviso, textoDoChipSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, dietaDoPlanoAnterior, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes, moverAlimentoParaRefeicao } from './dieta';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from './formatos';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
@@ -276,6 +276,14 @@ describe('formatos', () => {
     expect(numeroParaTela(28.8, 1)).toBe('28,8');
     expect(numeroParaTela(null)).toBe('—');
   });
+});
+
+test('faixa do plano anterior: só com a pasta da dieta concluída e fora da atual', () => {
+  const concluida = '2026-10-12T15:00:00Z';
+  expect(dietaDoPlanoAnterior({ pastaAtual: false, pastaConcluidaEm: concluida })).toBe(true);
+  expect(dietaDoPlanoAnterior({ pastaAtual: false, pastaConcluidaEm: null })).toBe(false);
+  expect(dietaDoPlanoAnterior({ pastaAtual: true, pastaConcluidaEm: concluida })).toBe(false);
+  expect(dietaDoPlanoAnterior({})).toBe(false);
 });
 
 describe('água por dia (reunião de 17/10)', () => {
@@ -746,5 +754,27 @@ describe('observação do alimento (lote 30/11)', () => {
     const item = { ...novoItem(pao), observacao: 'Sem casca' };
     expect(recalcularItem({ ...item, quantidade: 30 }, pao).observacao).toBe('Sem casca');
     expect(trocarAlimento(item, { ...pao, id: 'arroz', nome: 'Arroz fictício' }).observacao).toBe('Sem casca');
+  });
+});
+
+describe('moverAlimentoParaRefeicao', () => {
+  const item = (uid: string) => ({ uid, nome: uid, quantidade: 100, kcal: 10, substitutos: [] });
+  const refeicao = (uid: string, ...opcoes: string[][]) => ({ uid, opcoes: opcoes.map((itens, i) => ({ uid: `${uid}-${i}`, itens: itens.map(item) })) }) as unknown as Refeicao;
+  const uidsDe = (r: Refeicao) => r.opcoes.map((o) => o.itens.map((x) => x.uid));
+
+  it('sai da opção em que está e entra no fim da primeira opção da outra, sem recalcular', () => {
+    const lista = [refeicao('cafe', ['pao'], ['ovo', 'aveia']), refeicao('almoco', ['arroz'], ['batata']), refeicao('jantar', [])];
+    const nova = moverAlimentoParaRefeicao(lista, 'ovo', 'almoco');
+    expect(uidsDe(nova[0])).toEqual([['pao'], ['aveia']]);
+    expect(uidsDe(nova[1])).toEqual([['arroz', 'ovo'], ['batata']]);
+    expect(nova[1].opcoes[0].itens[1]).toBe(lista[0].opcoes[1].itens[0]);
+    expect(nova[2]).toBe(lista[2]);
+  });
+
+  it('mesma refeição, alimento ou destino inexistente: a mesma lista', () => {
+    const lista = [refeicao('cafe', ['pao']), refeicao('almoco', ['arroz'])];
+    expect(moverAlimentoParaRefeicao(lista, 'pao', 'cafe')).toBe(lista);
+    expect(moverAlimentoParaRefeicao(lista, 'sumiu', 'almoco')).toBe(lista);
+    expect(moverAlimentoParaRefeicao(lista, 'pao', 'sumiu')).toBe(lista);
   });
 });

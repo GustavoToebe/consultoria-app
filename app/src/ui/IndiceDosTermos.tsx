@@ -81,9 +81,10 @@ export function useSecaoVisivel(ids: readonly string[]) {
 export function IndiceDosTermos({ secoes }: { secoes: readonly SecaoDoDocumento[] }) {
   const { rolarAte } = useRolagem();
   const { atual, marcar } = useSecaoVisivel(secoes.map((s) => s.id));
+  const alturaMaxima = useAlturaDaColunaGrudada();
   if (!secoes.length) return null;
   return (
-    <IndiceDeSecoes itens={itensDoIndice(secoes)} atual={atual} aria="Nesta página" fixo={espaco(2)} style={{ width: LARGURA_DO_INDICE_DOS_TERMOS }}
+    <IndiceDeSecoes itens={itensDoIndice(secoes)} atual={atual} aria="Nesta página" fixo={espaco(2)} alturaMaxima={alturaMaxima} style={{ width: LARGURA_DO_INDICE_DOS_TERMOS }}
       aoEscolher={(i) => {
         marcar(i);
         rolarAte([secoes[i].id]);

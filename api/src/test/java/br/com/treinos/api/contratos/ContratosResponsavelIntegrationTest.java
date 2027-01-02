@@ -343,6 +343,8 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
         assertThat(daEquipe.get("link").isNull()).isTrue();
         exigirOMesmo404(codigo);
         assertThat(contar("select count(*) from auditoria where acao = 'CONTRATO_ASSINADO' and entidade_id = ?::uuid", id)).isEqualTo(1);
+        // A rota pública também avisa a equipe no sino (item 31).
+        assertThat(contar("select count(*) from notificacao where tipo = 'CONTRATO_ASSINADO' and chave = ?", id)).isEqualTo(1);
 
         // Nada do código, do CPF, do nome nem do texto em log ou na auditoria.
         String logs = log.list.stream().map(ILoggingEvent::getFormattedMessage).collect(Collectors.joining("\n"));

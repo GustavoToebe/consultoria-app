@@ -218,7 +218,8 @@ const estilos = StyleSheet.create({
   valorEmLinha: { flex: 1, minWidth: 0 },
   // A ação é pequena (`Botao tamanho="pequeno"`, `IconeBotao compacto`): desenho de 32 no alvo de 44. O alvo entra 6 px no
   // respiro, o desenho fica a 8 do fio, como o texto, e a linha com botão tem os mesmos 48 da sem botão.
-  acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), marginVertical: -espaco(0.75), marginLeft: 'auto', flexShrink: 0 },
+  // Dois botões que não cabem lado a lado no celular quebram de linha em vez de sair da tela.
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: espaco(0.5), marginVertical: -espaco(0.75), marginLeft: 'auto', flexShrink: 0, maxWidth: '100%' },
   // A linha de ajuda ocupa a largura toda, abaixo do valor e da ação.
   ajuda: { flexBasis: '100%' },
 });

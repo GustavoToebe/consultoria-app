@@ -233,6 +233,18 @@ class CalculoDaSaidaTest {
     }
 
     @Test
+    void trimestrePagoAntesDeVirarMensalCobreAteAAncora() {
+        ContratacaoAluno c = mensal(10_000, "2027-01-01", 1, "2027-06-01");
+        // A âncora da grade mensal nasce no fim do trimestre já pago.
+        c.retomar(d("2027-04-01"));
+
+        Calculo k = calcular(c, "2027-02-15", paga(c, "2027-01-01", 30_000));
+
+        assertThat(k.mesVigenteCoberto()).isTrue();
+        assertThat(opcao(CalculoDaSaida.opcoes(c, k), OpcaoDeSaida.VIGENTE).disponivel()).isFalse();
+    }
+
+    @Test
     void periodicidadeNaoMensalNaoEhElegivel() {
         ContratacaoAluno c = contratacao(PeriodoDoPlano.TRIMESTRAL, 30_000, "2027-01-10", 10, "2027-12-10");
         CobrancaAluno vencida = aberta(c, "2027-01-10", 30_000);

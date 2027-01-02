@@ -13,11 +13,13 @@ import type { JanelaDoCardio } from './JanelaDoCardio';
 let mockEmAndamento: CardioEmAndamento | null = null;
 let mockCardios: RegistroCardioLocal[] = [];
 let mockRedesenhar = () => {};
+let mockRecusa: string | null = null;
+const mockAvisar = jest.fn();
 const mockSalvar = jest.fn((_: DadosCardio) => Promise.resolve());
 const mockPacote = { pacote: { treino: { versaoId: 'v1', conteudo: { sessoes: [{ uid: 'ses', exercicios: [{ uid: 'ex', series: [] }] }] } }, tiposDeCardio: { cat: 'ESTEIRA' } } };
 jest.mock('../../offline/AlunoProvider', () => ({
   useAluno: () => ({
-    pacote: mockPacote, cardios: mockCardios, registros: [], registrar: () => Promise.resolve(), cardioEmAndamento: mockEmAndamento, salvarCardio: mockSalvar,
+    pacote: mockPacote, cardios: mockCardios, registros: [], registrar: () => Promise.resolve(), cardioEmAndamento: mockEmAndamento, salvarCardio: mockSalvar, recusaDeComecar: () => mockRecusa,
     definirCardioEmAndamento: (e: CardioEmAndamento | null) => { mockEmAndamento = e; mockRedesenhar(); return Promise.resolve(); },
   }),
 }));
@@ -32,7 +34,7 @@ jest.mock('./JanelaDoCardio', () => ({
   },
 }));
 jest.mock('expo-router', () => ({ router: { push: () => undefined, replace: () => undefined } }));
-jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: () => undefined }) }));
+jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: (...a: unknown[]) => mockAvisar(...a) }) }));
 // No jest o `expo-crypto` não gera nada.
 jest.mock('../../dominio/uid', () => ({ novoUid: () => 'id-novo' }));
 jest.mock('../../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
@@ -78,6 +80,7 @@ let arvore: ReactTestRenderer | null = null;
 beforeEach(() => {
   jest.useFakeTimers();
   mockEmAndamento = null; mockCardios = []; mockJanela = null; mockSalvar.mockClear();
+  mockRecusa = null; mockAvisar.mockClear();
 });
 afterEach(async () => {
   await Renderer.act(async () => arvore?.unmount());
@@ -104,6 +107,14 @@ async function montar(cardio: Cardio, { feita = false, execucao = `v1|b1|${DIA}`
 }
 
 describe('bloco de cardio do aluno', () => {
+  it('com o plano novo no aparelho, o cronômetro do plano antigo nem começa', async () => {
+    mockRecusa = 'Há um plano novo.';
+    const t = await montar(CONTINUO);
+    await t.tocar('Começar cardio do bloco 1');
+    expect(mockEmAndamento).toBeNull();
+    expect(mockAvisar).toHaveBeenCalledWith('Há um plano novo.', 'perigo');
+  });
+
   it('contínuo: começar guarda o cronômetro com o vínculo do plano e abre a tela cheia; finalizar para o relógio e abre o "Como foi?" com o tempo', async () => {
     const t = await montar(CONTINUO);
     await t.tocar('Começar cardio do bloco 1');

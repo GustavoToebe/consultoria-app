@@ -5,6 +5,8 @@ import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.Carga;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
+import br.com.treinos.api.treino.ConteudoTreino.PerfilPrescrito;
+import br.com.treinos.api.treino.ConteudoTreino.PontoDaDivisao;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 import br.com.treinos.api.treino.ConteudoTreino.Tecnica;
@@ -220,17 +222,19 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(serie.get("montagem").get("apelido").asString()).isEqualTo("Inclinado A");
         assertThat(serie.get("montagem").get("ajustes").get(0).get("posicao").asInt()).isEqualTo(4);
         assertThat(serie.get("montagem").get("direito").get(0).get("anilhas").get(1).get("kg").decimalValue()).isEqualByComparingTo("17.5");
+        // O nome do ponto daquele dia volta com a série: o histórico o mostra mesmo que o treinador renomeie depois.
+        assertThat(serie.get("montagem").get("direito").get(0).get("nome").asString()).isEqualTo("Superior");
 
         assertThat(situacoes(enviar(registro(id, ws, "60", quando.plusSeconds(5))))).containsExactly("ACEITO");
         assertThat(jdbc.queryForMap("select montagem from execucao_serie where id = ?", id).get("montagem")).isNull();
     }
 
     /**
-     * Perfil de resistência (passo 5): a série guarda a posição do seletor como estava no dia; progresso e recordes não misturam
+     * Perfil de resistência (passo 5): a série guarda a posição da alavanca como estava no dia; progresso e recordes não misturam
      * posições, e o nome da posição (texto do aluno) só sai para quem lê dado sensível.
      */
     @Test
-    void posicaoDoSeletorFicaNaSerieESeparaProgressoERecordes() throws Exception {
+    void posicaoDaAlavancaFicaNaSerieESeparaProgressoERecordes() throws Exception {
         Instant agora = Instant.now();
         Map<String, Object> naCinco = registro(UUID.randomUUID(), ws, "65", agora);
         naCinco.put("data", hoje.minusDays(2).toString());
@@ -265,7 +269,7 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
      * aluno do histórico sem montagem. Outra máquina continua à parte.
      */
     @Test
-    void primeiraMaquinaSemSeletorNaoSeparaDoHistoricoSemMontagem() throws Exception {
+    void primeiraMaquinaSemAlavancaNaoSeparaDoHistoricoSemMontagem() throws Exception {
         Instant agora = Instant.now();
         Map<String, Object> antes = registro(UUID.randomUUID(), ws, "65", agora);
         antes.put("data", hoje.minusDays(2).toString());
@@ -291,6 +295,44 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(enviar(outra))).containsExactly("ACEITO");
         assertThat(api.get("/aluno/painel", aluno, 200).get("recordes").get("exercicios").propertyNames())
                 .containsExactlyInAnyOrder(exercicioId.toString(), exercicioId + "|a2");
+    }
+
+    /**
+     * Pedido × feito: a série volta com o peso por ponto que o plano pedia e com "a máquina não divide", guardados separados. A
+     * montagem só com a máquina (sem anilhas) é aceita, e sem {@code ALUNO_SENSIVEL_LER} nenhum dos dois sai.
+     */
+    @Test
+    void historicoTrazOPesoPorPontoPedidoEAMaquinaQueNaoDivide() throws Exception {
+        alunoId = api.criarAluno(treinador, "Aluno Fictício Pontos");
+        ExercicioPlano remada = new ExercicioPlano(exercicio, exercicioId, "Remada fictícia", "MAQUINA", null, null, true, "kg",
+                List.of(Serie.de(ws, "WORKING", 6, 8, Carga.de("CARGA_TRABALHO")), Serie.de(cluster, "WORKING", 6, 8, Carga.de("CARGA_TRABALHO"))
+                        .comPerfil(new PerfilPrescrito(null, "sem divisão nesta"))))
+                .comPerfil(new PerfilPrescrito(List.of(new PontoDaDivisao("Em cima", 70), new PontoDaDivisao("Embaixo", 30)), null));
+        api.publicarTreino(treinador, alunoId, new ConteudoTreino(null, null, List.of(new Sessao(sessao, "Segunda - Costas", 1,
+                "TREINO", null, null, null, List.of(remada)))));
+        aluno = api.convidarEEntrar(treinador, alunoId);
+        versaoId = api.get("/aluno/painel", aluno, 200).get("treino").get("versaoId").asString();
+        Map<String, Object> semDivisao = registro(UUID.randomUUID(), ws, "80", Instant.now());
+        Map<String, Object> maquina = new LinkedHashMap<>(comMaquina("padrao-" + exercicioId));
+        maquina.put("semDivisao", true);
+        semDivisao.put("montagem", maquina);
+        assertThat(situacoes(enviar(semDivisao, registro(UUID.randomUUID(), cluster, "60", Instant.now())))).containsExactly("ACEITO", "ACEITO");
+
+        String rota = "/alunos/" + alunoId + "/execucoes";
+        JsonNode series = api.get(rota, treinador, 200).get(0).get("sessoes").get(0).get("exercicios").get(0).get("series");
+        assertThat(series.get(0).get("montagem").get("semDivisao").asBoolean()).isTrue();
+        assertThat(series.get(0).get("divisaoPedida").valueStream().map(p -> p.get("nome").asString() + " " + p.get("percentual").asInt()))
+                .containsExactly("Em cima 70", "Embaixo 30");
+        assertThat(series.get(1).has("divisaoPedida")).isFalse();
+
+        UUID usuario = UUID.fromString(treinador.path("usuario").path("id").asString());
+        // Quem lê registros sem ALUNO_SENSIVEL_LER: o Assistente, com REGISTRO_LER a mais.
+        jdbc.update("update usuario u set perfil_id=p.id from perfil p where u.id=? and p.consultoria_id=u.consultoria_id"
+                + " and p.nome='Assistente'", usuario);
+        jdbc.update("insert into perfil_permissao(perfil_id, codigo) select perfil_id, 'REGISTRO_LER' from usuario where id=?", usuario);
+        JsonNode semPermissao = api.get(rota, treinador, 200).get(0).get("sessoes").get(0).get("exercicios").get(0).get("series").get(0);
+        assertThat(semPermissao.path("montagem").isObject()).isFalse();
+        assertThat(semPermissao.has("divisaoPedida")).isFalse();
     }
 
     private static Map<String, Object> comMaquina(String aparelhoId) {

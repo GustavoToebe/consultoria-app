@@ -134,6 +134,123 @@ export interface ContratacaoResponse {
   minimoAte: string | null;
   /** Contrato fechado (`docs/planos/contrato-fechado.md`): nulo ou ausente no recorrente. Toda conta é do servidor. */
   contrato?: ResumoDoContrato | null;
+  /** Desconto pendente nas próximas a gerar; nulo sem ele (e nunca vai ao aluno). Opcional só no tipo. */
+  desconto?: DescontoPendente | null;
+}
+
+/**
+ * `POST /contratacoes/{id}/trocar-plano` e `/trocar-plano/previa` (mesmo corpo; `FINANCEIRO_ALTERAR`). A periodicidade é a do
+ * plano novo. `valorCentavos` ausente = o do plano novo (diferente dele exige `motivoValor`); `diaVencimento` ausente = o atual.
+ */
+export type EfeitoDaTroca = 'PROXIMO_CICLO' | 'IMEDIATO';
+
+export interface TrocarPlanoRequest {
+  planoComercialId: string;
+  valorCentavos?: number;
+  motivoValor?: string;
+  diaVencimento?: number;
+  efeito: EfeitoDaTroca;
+  versao: number;
+}
+
+export interface TermosDaContratacao {
+  planoComercialId: string;
+  planoNome: string;
+  periodicidade: PeriodoDoPlano;
+  valorCentavos: number;
+  diaVencimento: number;
+  minimoAte: string | null;
+  incluiTreino: boolean;
+  incluiDieta: boolean;
+}
+
+/** Só as mensalidades abertas que ainda não venceram (e a que a troca cria): pagas e vencidas não aparecem nem mudam. */
+export interface MudancaNaCobranca {
+  /** Nulo na `CRIADA`. */
+  cobrancaId: string | null;
+  competencia: string;
+  acao: 'REFEITA' | 'CANCELADA' | 'CRIADA' | 'MANTIDA';
+  /** Só na `MANTIDA`. */
+  motivo: 'CICLO_EM_CURSO' | 'COM_DESCONTO' | 'PAGA_EM_PARTE' | 'SEM_MUDANCA' | null;
+  valorAntesCentavos: number | null;
+  vencimentoAntes: string | null;
+  valorDepoisCentavos: number | null;
+  vencimentoDepois: string | null;
+  /** Havia link ou pagamento gerado no provedor e ele sai do app (na InfinitePay o link antigo ainda aceita pagamento). */
+  pagamentoGeradoDeixaDeValer: boolean;
+}
+
+export interface TrocaDePlanoResponse {
+  /** Nula na prévia. */
+  contratacao: ContratacaoResponse | null;
+  antes: TermosDaContratacao;
+  depois: TermosDaContratacao;
+  cobrancas: MudancaNaCobranca[];
+}
+
+/**
+ * `POST /contratacoes/{id}/adiantar` e `/adiantar/previa` (`FINANCEIRO_ALTERAR`): gera as próximas 1 a 6 mensalidades, em
+ * aberto (nada é cobrado nem enviado). A confirmação manda a `primeiraCompetencia` que a prévia mostrou: repetir devolve as
+ * mesmas, sem gerar outras (`repetido`).
+ */
+export interface AdiantarRequest {
+  quantidade: number;
+  versao: number;
+  /** Obrigatória na confirmação; a prévia a ignora. */
+  primeiraCompetencia?: string;
+}
+
+export interface CobrancaGerada {
+  /** Nulo na prévia. */
+  cobrancaId: string | null;
+  competencia: string;
+  vencimento: string;
+  valorCentavos: number;
+}
+
+export interface GrupoDeAbertasDaContratacao { quantidade: number; valorCentavos: number }
+
+export interface AdiantamentoResponse {
+  novas: CobrancaGerada[];
+  /** As mensalidades que já estavam em aberto (inclusive vencidas) antes do pedido. */
+  jaEmAberto: CobrancaGerada[];
+  /** Soma das `novas`. */
+  totalCentavos: number;
+  abertasAntes: GrupoDeAbertasDaContratacao;
+  abertasDepois: GrupoDeAbertasDaContratacao;
+  repetido: boolean;
+}
+
+/**
+ * `POST /contratacoes/{id}/renovar` e `/renovar/previa` (`FINANCEIRO_ALTERAR`): só parcela única. Encerra a contratação e
+ * abre o ciclo seguinte com o mesmo plano. A confirmação manda o `valorCentavos` que a prévia mostrou (mudou = 409
+ * `VALOR_DA_RENOVACAO_MUDOU`).
+ */
+export interface RenovarRequest {
+  versao: number;
+  /** Obrigatório na confirmação; a prévia o ignora. */
+  valorCentavos?: number;
+}
+
+export interface CicloDaContratacao {
+  planoComercialId: string;
+  planoNome: string;
+  periodicidade: PeriodoDoPlano;
+  valorCentavos: number;
+  diaVencimento: number;
+  inicio: string;
+  terminoVigencia: string;
+}
+
+export interface RenovacaoResponse {
+  /** A contratação nova; nula na prévia. */
+  contratacao: ContratacaoResponse | null;
+  antes: CicloDaContratacao;
+  depois: CicloDaContratacao;
+  /** A cobrança do ciclo novo. */
+  cobranca: CobrancaGerada;
+  /** Mensalidades da contratação anterior que seguem em aberto. */
+  abertasQueContinuam: GrupoDeAbertasDaContratacao;
 }
 
 /** Como a contratação cobra (D1): ausente no corpo do contratar = `RECORRENTE`. */
@@ -248,6 +365,81 @@ export interface ResumoDaSaidaDoAluno {
 
 // ---- Cobrança ----
 
+/** Desconto nas próximas mensalidades ainda a gerar; `valorCentavos` ou `percentual`, o outro nulo. */
+export interface DescontoPendente {
+  pedidoId: string;
+  valorCentavos: number | null;
+  percentual: number | null;
+  quantidade: number;
+  restantes: number;
+}
+
+/**
+ * `POST /contratacoes/{id}/desconto` e `/desconto/previa` (`FINANCEIRO_ALTERAR`). Exatamente um de `valorCentavos` (o desconto)
+ * ou `percentual`. `pedidoId` e `vistas` (as abertas que a prévia descontou) só na confirmação: repetir o pedido devolve 200.
+ */
+export interface DescontoPorNRequest {
+  quantidade: number;
+  valorCentavos?: number;
+  percentual?: number;
+  motivo?: string;
+  versao: number;
+  pedidoId?: string;
+  vistas?: { cobrancaId: string; versao: number }[];
+}
+
+export type MantidaSemDesconto = 'COM_DESCONTO' | 'PAGA_EM_PARTE' | 'PAGAMENTO_EM_ANDAMENTO';
+
+export interface ItemDoDesconto {
+  /** Nulos = ainda vai ser gerada. */
+  cobrancaId: string | null;
+  versao: number | null;
+  competencia: string;
+  vencimento: string;
+  valorAntesCentavos: number;
+  valorDepoisCentavos: number;
+  /** Preenchida = não muda e não conta entre as N. */
+  mantida: MantidaSemDesconto | null;
+  pagamentoGeradoDeixaDeValer: boolean;
+}
+
+export interface DescontoPorNResponse {
+  /** Nula na prévia. */
+  contratacao: ContratacaoResponse | null;
+  cobrancas: ItemDoDesconto[];
+  /** Quantas das N ainda vão nascer com desconto. */
+  pendentes: number;
+  totalAntesCentavos: number;
+  totalDepoisCentavos: number;
+  repetido: boolean;
+}
+
+/** `POST /cobrancas/{id}/pagamento-parcial/previa` `{valorCentavos}`: só leitura. */
+export interface PreviaDoParcial {
+  valorAtualCentavos: number;
+  recebidoCentavos: number;
+  restanteCentavos: number;
+  vencimento: string;
+  jaRecebidoCentavos: number;
+  linkDeixaDeValer: boolean;
+}
+
+/** `POST /cobrancas/{id}/pagamento-parcial`: `pedidoId` nasce ao abrir a folha; o mesmo de novo não lança outra vez. */
+export interface ParcialRequest {
+  pedidoId: string;
+  versao: number;
+  valorCentavos: number;
+  data: string;
+  forma: FormaDePagamento;
+  observacao?: string | null;
+  contaId?: string | null;
+}
+
+export interface ParcialResponse {
+  cobranca: CobrancaResponse;
+  recebimento: CobrancaResponse;
+}
+
 export interface BaixaManualRequest {
   data: string;
   forma: FormaDePagamento;
@@ -299,9 +491,15 @@ export interface CobrancaResponse {
   acordoId?: string | null;
   /** `KIWIFY` = mensalidade cobrada pela Kiwify (D18); nulo ou ausente = não. */
   cobrancaAutomatica?: CobrancaAutomatica | null;
-  /** Preenchidos na primeira mudança de valor (desconto) ou de vencimento; nulo = nunca ajustada. Opcionais só no tipo (fixtures antigas). */
+  /** Preenchidos na primeira mudança de valor (desconto) ou de vencimento; nulo = nunca ajustada. O valor inclui as partes já recebidas. Opcionais só no tipo (fixtures antigas). */
   valorOriginalCentavos?: number | null;
   vencimentoOriginal?: string | null;
+  /** Na linha paga de um pagamento parcial: a cobrança que segue aberta. */
+  parcialDeId?: string | null;
+  /** A situação dela: `ABERTA`, a linha só se desfaz; nas demais, só se estorna ou contesta. */
+  parcialDeSituacao?: SituacaoDaCobranca | null;
+  /** Quanto a cobrança já recebeu em partes; o `valorCentavos` dela é o resto. */
+  recebidoEmParteCentavos?: number | null;
   /** Se a equipe pode mudar o vencimento e dar desconto, cada um com o seu motivo (Kiwify, pagamento em andamento, contrato fechado, acordo). */
   ajuste?: AjusteDaCobranca;
 }
@@ -313,6 +511,9 @@ export interface AjusteDaCobranca {
   /** "Dar desconto"; falso também na parcela de contrato fechado ou de acordo (só o vencimento muda). */
   descontoPermitido: boolean;
   descontoMotivo: string | null;
+  /** "Pagamento parcial"; só mensalidade e avulsa abertas. Opcional só no tipo (fixtures antigas). */
+  parcialPermitido?: boolean;
+  parcialMotivo?: string | null;
 }
 
 /** `POST /cobrancas/{id}/vencimento`. `vencimento` AAAA-MM-DD, de hoje até 1 ano; `motivo` opcional (até 300, nunca ao aluno). */
@@ -566,6 +767,41 @@ export interface ItensSemConta {
   lancamentoIds: string[];
 }
 
+// ---- Resultado do mês ----
+
+export interface TotaisDoResultado {
+  receitasCentavos: number;
+  /** Taxas incluídas. */
+  despesasCentavos: number;
+  /** Receitas menos despesas; a retirada do dono fica fora. */
+  resultadoCentavos: number;
+  retiradasCentavos: number;
+}
+
+export interface CategoriaDoResultado {
+  categoriaId: string | null;
+  /** Nulo = lançamento sem categoria. */
+  categoria: string | null;
+  grupo: GrupoDeCategoria;
+  valorCentavos: number;
+  /** Nulo = o mês anterior não tem dado. */
+  anteriorCentavos: number | null;
+}
+
+export interface ResultadoDoFinanceiro {
+  /** `AAAA-MM`. */
+  mes: string;
+  /** Mês corrente, somado só até hoje; o anterior vem sempre inteiro. */
+  parcial: boolean;
+  periodo: { de: string; ate: string };
+  periodoAnterior: { de: string; ate: string };
+  /** Nulo = mês sem dado (anterior à consultoria e sem nada); o mesmo no anterior. */
+  totais: TotaisDoResultado | null;
+  totaisAnteriores: TotaisDoResultado | null;
+  /** Por grupo (receita, despesa, retirada), da maior para a menor. */
+  categorias: CategoriaDoResultado[];
+}
+
 // ---- Contas, transferências e categorias (Movimentações) ----
 
 export type TipoDeConta = 'BANCO' | 'DINHEIRO' | 'RECEBIMENTO';
@@ -578,7 +814,19 @@ export interface ContaRequest {
   saldoInicialCentavos: number;
   dataInicial: string;
   versao?: number | null;
+  /** Sempre no POST: o mesmo id com o mesmo conteúdo não cria outra conta. */
+  pedidoId?: string;
+  /** Três dígitos (`dominio/bancos`). Aqui e em `dados`: omitido mantém, vazio apaga. "Em mãos" apaga tudo. */
+  bancoCodigo?: string;
+  dados?: Partial<Record<'titular' | 'agencia' | 'numero', string>> & { modalidade?: ModalidadeDaConta | '' };
+  /** Apaga os dados guardados (não o banco); o que vier em `dados` entra no lugar. */
+  removerDados?: boolean;
 }
+
+export type ModalidadeDaConta = 'CORRENTE' | 'POUPANCA' | 'PAGAMENTO';
+
+/** Os dados inteiros: só por `POST /financeiro/contas/{id}/dados`, que fica na auditoria. */
+export interface DadosDaConta { titular: string | null; agencia: string | null; numero: string | null; modalidade: ModalidadeDaConta | null }
 
 export interface ContaFinanceira {
   id: string;
@@ -592,6 +840,9 @@ export interface ContaFinanceira {
   /** Com movimentação, só arquivar. */
   temMovimentacao: boolean;
   versao: number;
+  bancoCodigo: string | null;
+  /** Só o que há guardado: nunca o titular, a agência nem o número inteiro. */
+  dados: { temTitular: boolean; temAgencia: boolean; finalDaConta: string | null; modalidade: ModalidadeDaConta | null };
 }
 
 export interface PadraoDoRecebimento {
@@ -712,8 +963,9 @@ export interface PorForma {
   valorCentavos: number;
 }
 
+/** A linha "Avulsas e acordos" (pagas sem contratação) tem `planoId` nulo: as linhas somam o "Recebido". */
 export interface PorPlano {
-  planoId: string;
+  planoId: string | null;
   nome: string;
   cobrancas: number;
   valorCentavos: number;
@@ -776,6 +1028,8 @@ export interface EncerradoSemRenovar {
   /** AAAA-MM-DD: o fim do único ciclo (início + 1 mês). */
   terminoVigencia: string;
   valorCentavos: number;
+  /** Parcela única: "Renovar" vale. Contrato fechado também entra na lista e não se renova. */
+  renovavel: boolean;
 }
 
 export interface Painel {
@@ -885,6 +1139,8 @@ export interface CobrancaDoAluno {
   cobrancaAutomatica?: CobrancaAutomatica | null;
   /** Cobrança de contrato fechado ("Entrada", "Parcela k/n", "Pagamento do saldo"): a descrição é o rótulo, sem selo de tipo. */
   doContrato?: boolean;
+  /** O link do plano cobra exatamente este valor. Falso ou ausente (parcial, desconto, valor combinado): o link não é oferecido. */
+  aceitaLinkProprio?: boolean;
 }
 
 /**
@@ -927,7 +1183,7 @@ export interface RecebimentoOnline {
   jurosDoParcelamento: JurosDoParcelamento | null;
   versao: number | null;
   /** Links de interessados que a InfinitePay continua aceitando mesmo se a conta for trocada ou removida. */
-  linksDeInteressadosAbertos: number;
+  linksDeInteressadosAbertos: number | null;
 }
 
 /** `TREINADOR` (ele absorve os juros) só vale com a API Key configurada. */

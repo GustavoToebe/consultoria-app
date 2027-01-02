@@ -17,9 +17,13 @@ import {
   type PaginaEmEdicao, type PostEmEdicao,
 } from '../../dominio/post';
 import { comOQueChegou, escrevendo, nomeDaIdeia, numerosSemFonte, textoDoNumero, textoDoPronto } from '../../dominio/geracaoDoPost';
+import { moverPara } from '../../dominio/reordenar';
 import { postNoServidor, salvoHoje, situacaoDoPost } from '../../dominio/postNoServidor';
 import { SUGESTOES } from '../../dominio/sugestoesDePost';
 import { postDoTema } from '../../dominio/temasDeHoje';
+import {
+  esquecerFeedbacks, feedbacksGuardados, paginasDeFeedbacks, SEM_AUTORIZACAO_DO_ALUNO, SEM_CONFERIR_O_TRECHO, semTextoDeAluno, temTextoDeAluno, textoEscondido,
+} from '../../dominio/feedbackEmPost';
 import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -53,9 +57,11 @@ import { AbaDaLegenda } from './AbaDaLegenda';
 import { AbaDaPagina } from './AbaDaPagina';
 import { AcoesDaPagina } from './AcoesDaPagina';
 import { AvisoDaFalha, AvisoDeConferir } from './AvisosDoOver';
+import { AvisoDeConferirOTrecho, AvisoDeTextoEscondido, AvisoSemAutorizacao, ehDoFeedback } from './AvisosDoFeedback';
 import { apagarAoSair } from './descarte';
 import { FolhaBaixarPost } from './FolhaBaixarPost';
 import { FolhaCriarComOver, type PedidoDaFolha } from './FolhaCriarComOver';
+import { FolhaTextoPronto, type LugarDaFoto, type PostDoTexto } from './FolhaTextoPronto';
 import { imagensDoPost } from './imagensDoPost';
 import { LugarDaPagina } from './LugarDaPagina';
 import { PaginasSendoEscritas } from './PaginasSendoEscritas';
@@ -83,16 +89,22 @@ const ESPERE_A_IMAGEM = 'Aguarde a imagem terminar de enviar.';
 
 /**
  * `sugestao`: por onde o post novo começa. `escrever`: já abre a folha do Over. `ideia`: o tema que vai preenchido nela; sem
- * `escrever`, a primeira linha vira o título da primeira página. `aoCriar`: o post novo foi salvo e tem endereço.
+ * `escrever`, a primeira linha vira o título da primeira página. `colar`: já abre "Já tenho o texto". `comFeedbacks`: começa com o que foi juntado nas atualizações. `aoCriar`: o post novo foi salvo e tem endereço.
  */
-interface Novo { sugestao?: string; ideia?: string; escrever?: boolean; aoCriar: (id: string) => void }
+interface Novo { sugestao?: string; ideia?: string; escrever?: boolean; colar?: boolean; comFeedbacks?: boolean; aoCriar: (id: string) => void }
 
 export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
   const marca = useMarcaDoPost();
+  const { usuario } = useSessao();
+  const [feedbacks] = useState(() => (novo.comFeedbacks && usuario ? feedbacksGuardados(usuario.id) : []));
+  // Já está no editor: o próximo post não começa com os mesmos.
+  useEffect(() => { if (feedbacks.length) esquecerFeedbacks(); }, [feedbacks]);
   const post = useCarregar(id === POST_NOVO ? null : id, buscarPost);
   if (id === POST_NOVO) {
     const base = novoPost(marca, SUGESTOES.find((s) => s.id === novo.sugestao) ?? (novo.ideia && !novo.escrever ? postDoTema(novo.ideia) : { titulo: NOME_DO_POST_NOVO }));
-    return <EditorDoPost inicial={null} base={base} {...novo} />;
+    // O que veio dos alunos entra como mudança, não como base: sair sem salvar pergunta antes.
+    const comeco = feedbacks.length ? novoPost(marca, { titulo: 'Feedbacks', paginas: paginasDeFeedbacks(feedbacks) }) : undefined;
+    return <EditorDoPost inicial={null} base={base} comeco={comeco} {...novo} />;
   }
   if (post.dados) return <EditorDoPost inicial={post.dados} base={post.dados} />;
   return (
@@ -104,7 +116,7 @@ export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
 }
 
 /** O rascunho mora aqui; `salvo` é o que está no servidor, onde o post novo só entra quando precisa (`postNoServidor`). */
-function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoCriar }: { inicial: Post | null; base: DadosDoPost } & Partial<Novo>) {
+function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = false, colar = false, aoCriar }: { inicial: Post | null; base: DadosDoPost; comeco?: DadosDoPost } & Partial<Novo>) {
   const { agenteHabilitado, pode, suporte } = useSessao();
   const relerSaldo = useAgente()?.relerSaldo;
   const { cores } = useTema();
@@ -113,11 +125,11 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   const janela = useWindowDimensions();
   const { largura, aoMedir } = useFaixaDeLargura();
   const [base] = useState(() => rascunhoDe(baseInicial));
-  const [servidor] = useState(() => postNoServidor({ criar: criarPost, salvar: salvarPost, excluir: excluirPost }, inicial));
+  const [servidor] = useState(() => postNoServidor({ criar: criarPost, salvar: salvarPost, excluir: excluirPost }, inicial, comeco !== undefined));
   const [imagens] = useState(() => imagensDoPost(() => servidor.atual()?.id ?? ''));
   const [salvo, setSalvo] = useState(inicial);
   const [guardado, setGuardado] = useState(inicial !== null);
-  const [rascunho, setRascunho] = useState<PostEmEdicao>(base);
+  const [rascunho, setRascunho] = useState<PostEmEdicao>(() => (comeco ? rascunhoDe(comeco) : base));
   const [escolhida, setEscolhida] = useState(0);
   const [aba, setAba] = useState<Aba>('pagina');
   const [editandoNome, setEditandoNome] = useState(false);
@@ -126,11 +138,13 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   const [salvando, setSalvando] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
-  const [envio, setEnvio] = useState<{ alvo: Alvo; enviando: boolean; erro: string | null; pronta?: FotoPronta } | null>(null);
+  // Um estado por lugar: o envio que dá certo não apaga a falha de outra página.
+  const [envios, setEnvios] = useState<Partial<Record<Alvo, { enviando: boolean; erro: string | null; pronta?: FotoPronta }>>>({});
   const [baixando, setBaixando] = useState(false);
   // A sessão de suporte não escreve pela consultoria.
   const comOver = assistenteVisivel(agenteHabilitado, pode) && !suporte;
   const [pedindoPost, setPedindoPost] = useState(escrever && comOver);
+  const [colando, setColando] = useState(colar);
   /** O nome que saiu da ideia: uma ideia nova pode trocá-lo; o que a pessoa escreveu, não. */
   const [nomeDoOver, setNomeDoOver] = useState<string | null>(null);
   const [refazer, setRefazer] = useState<{ aberto: boolean; pedindo: boolean; erro: unknown }>({ aberto: false, pedindo: false, erro: null });
@@ -150,7 +164,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   const atual = Math.min(escolhida, paginas.length - 1);
   const nome = rascunho.titulo.trim();
   const titulo = nome || 'Post sem nome';
-  const enviando = !!envio?.enviando;
+  const enviando = Object.values(envios).some((e) => e?.enviando);
   const { situacao, perdeAoSair } = situacaoDoPost({ rascunho, base, salvo, guardado });
   const problemas = paginas.map((p) => problemasDaPagina(documento, p, { nome: marca.nome, temLogo: !!logoDaPagina(documento, p, marca) }));
   // ---- Over ----
@@ -162,10 +176,17 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   const faltaConferir = !!salvo?.escritoPorIa && (!salvo.revisadoEm || numeros.length > 0);
   const falhou = geracao && (geracao.situacao === 'FALHOU' || geracao.situacao === 'RECUSADA') && geracao.chave !== falhaVista ? geracao : null;
 
+  // ---- Texto de aluno ----
+  // Só a API sabe se a página veio em branco porque a pessoa não pode ler ou porque alguém a esvaziou.
+  const escondidas = (salvo?.paginasEscondidas ?? []).map((i) => i + 1);
+  const recusado = codigoApi(erro) === SEM_AUTORIZACAO_DO_ALUNO;
+  const semAutorizacao = !escondidas.length && (recusado || !!salvo?.feedbackSemAutorizacao) && paginas.some(temTextoDeAluno);
+  const travaDoAluno = escondidas.length ? 'Este post tem texto de aluno que você não pode ver.' : semAutorizacao ? 'Apague antes as páginas com texto de aluno.' : null;
+
   // Página em branco não é erro: o alerta espera a pessoa mexer nela ou tentar baixar. O texto da IA já vem escrito.
   const aVista = problemas.map((p, i) => (tentouBaixar || salvo?.escritoPorIa || paginas[i].mexida ? p : []));
   const numerosDaPagina = (i: number) => numeros.filter((n) => n.pagina === i).map(textoDoNumero);
-  const motivoParaNaoSalvar = enviando ? ESPERE_A_IMAGEM : !nome ? 'Dê um nome ao post para salvar.' : hashtagsDemais(documento.hashtags) ? `Deixe até ${LIMITES_DO_POST.hashtags} hashtags para salvar.` : null;
+  const motivoParaNaoSalvar = escondidas.length ? travaDoAluno : enviando ? ESPERE_A_IMAGEM : !nome ? 'Dê um nome ao post para salvar.' : hashtagsDemais(documento.hashtags) ? `Deixe até ${LIMITES_DO_POST.hashtags} hashtags para salvar.` : null;
 
   const mudar = (mudanca: Partial<DadosDoPost>) => setRascunho((r) => ({ ...r, ...mudanca }));
   const mudarDocumento = (mudanca: Partial<PostEmEdicao['documento']>) => setRascunho((r) => ({ ...r, documento: { ...r.documento, ...mudanca } }));
@@ -174,7 +195,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   const mudarAutor = (mudanca: Partial<AutorDoPost>) =>
     setRascunho((r) => ({ ...r, documento: { ...r.documento, autor: { ...r.documento.autor, ...mudanca } } }));
   /** Troca a lista de páginas e abre uma; o aviso de erro da imagem é da posição antiga. */
-  const trocarPaginas = (novas: PaginaEmEdicao[], abrir: number) => { setEnvio(null); mudarDocumento({ paginas: novas }); setEscolhida(abrir); };
+  const trocarPaginas = (novas: PaginaEmEdicao[], abrir: number) => { setEnvios({}); mudarDocumento({ paginas: novas }); setEscolhida(abrir); };
 
   const apagar = () => {
     const pagina = paginas[atual];
@@ -188,6 +209,15 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
     });
   };
 
+  const apagarTextoDeAluno = () => {
+    const quantas = paginas.filter(temTextoDeAluno).length;
+    setErro(null);
+    trocarPaginas(semTextoDeAluno(paginas), 0);
+    avisar(`${quantas === 1 ? '1 página apagada' : `${quantas} páginas apagadas`}. Confira se a legenda não repete o texto.`, 'neutro', {
+      rotulo: 'Desfazer', aoTocar: () => trocarPaginas(paginas, atual),
+    });
+  };
+
   // ---- Servidor ----
   /** O post como o servidor o devolveu vira a base do que se salva depois. */
   const receber = (post: Post) => { servidor.trocar(post); setSalvo(post); };
@@ -198,13 +228,17 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
     setSalvo((s) => s ?? post);
     return post.id;
   };
+  /** A versão por cima da qual a pessoa aceitou gravar, até o post ser salvo: conferir o trecho não a faz decidir de novo. */
+  const versaoAceita = useRef<number | undefined>(undefined);
   /** O id do post salvo, ou `null`. `versao`: a do servidor, quando a pessoa mantém a dela por cima do que outro aparelho salvou. */
   const salvar = async (versao?: number): Promise<string | null> => {
     if (motivoParaNaoSalvar) return null;
     setSalvando(true);
     setErro(null);
+    versaoAceita.current = versao;
     try {
       const post = await servidor.salvar(rascunho, versao);
+      versaoAceita.current = undefined;
       setSalvo(post);
       setGuardado(true);
       return post.id;
@@ -216,6 +250,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
     }
   };
   const salvarEAvisar = async (versao?: number) => { if (await salvar(versao)) avisar('Rascunho salvo.', 'sucesso'); };
+  const conferiOTrecho = () => { servidor.conferir(); void salvarEAvisar(versaoAceita.current); };
   const manterOMeu = async () => {
     try { await salvarEAvisar((await buscarPost(salvo!.id)).versao); } catch (e) { setErro(e); }
   };
@@ -241,9 +276,9 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
     avisar(textoDoPronto(g), 'sucesso', pagina !== null && antes ? { rotulo: 'Desfazer', aoTocar: () => mudarPagina(pagina, antes) } : undefined);
   };
   /** Aceito, o post está guardado: sair não pergunta e ele continua sendo escrito. */
-  const aceito = (post: Post) => { setGuardado(true); setErro(null); setEnvio(null); setTentouBaixar(false); chegou(post); };
-  /** O que se resolve na tela, e não na folha do pedido: outro aparelho salvou ou já pediu. */
-  const daTela = (e: unknown) => ehConflito(e) || codigoApi(e) === 'POST_GERACAO_EM_ANDAMENTO';
+  const aceito = (post: Post) => { setGuardado(true); setErro(null); setEnvios({}); setTentouBaixar(false); chegou(post); };
+  /** O que se resolve na tela, e não na folha do pedido: outro aparelho salvou ou já pediu, ou o texto é de aluno. */
+  const daTela = (e: unknown) => ehConflito(e) || ehDoFeedback(e) || codigoApi(e) === 'POST_GERACAO_EM_ANDAMENTO';
   const semContato = useAcompanharGeracao(emCurso ? salvo!.id : null, chegou);
 
   const gerar = async ({ chave, ...pedido }: PedidoDaFolha) => {
@@ -310,7 +345,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   // Salvo pela primeira vez, o endereço passa a ser o do post (recarregar e copiar o link funcionam). Espera a pergunta de saída
   // e a folha devolverem as entradas delas no histórico; saindo, quem navega é a guarda. Duas vezes porque ao baixar são duas
   // voltas (a da guarda e a da folha), e a segunda só é pedida depois que a primeira chega.
-  const idParaOEndereco = aoCriar && guardado && !perdeAoSair && !baixando && !pedindoPost && !refazer.aberto && !saindo ? salvo?.id : undefined;
+  const idParaOEndereco = aoCriar && guardado && !perdeAoSair && !baixando && !pedindoPost && !colando && !refazer.aberto && !saindo ? salvo?.id : undefined;
   useEffect(() => {
     if (!idParaOEndereco) return;
     let vivo = true;
@@ -319,8 +354,9 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   }, [idParaOEndereco, aoCriar]);
 
   // ---- Imagem própria ----
-  const enviar = async (alvo: Alvo, pronta: FotoPronta) => {
-    setEnvio({ alvo, enviando: true, erro: null });
+  const marcarEnvio = (alvo: Alvo, envio?: { enviando: boolean; erro: string | null; pronta?: FotoPronta }) => setEnvios((t) => ({ ...t, [alvo]: envio }));
+  const enviar = async (alvo: Alvo, pronta: FotoPronta): Promise<boolean> => {
+    marcarEnvio(alvo, { enviando: true, erro: null });
     try {
       const dados = new FormData();
       await anexarFoto(dados, pronta);
@@ -328,10 +364,26 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
       if (pronta.arquivo) imagens.guardar(imagemId, pronta.arquivo);
       if (alvo === 'autor') mudarAutor({ imagemId });
       else mudarPagina(alvo, { fundo: 'IMAGEM', imagemId });
-      setEnvio(null);
+      marcarEnvio(alvo);
+      return true;
     } catch (e) {
-      setEnvio({ alvo, enviando: false, erro: textoDoErro(e), pronta });
+      marcarEnvio(alvo, { enviando: false, erro: textoDoErro(e), pronta });
+      return false;
     }
+  };
+  /** O texto colado vira o post, e as imagens sobem uma por uma. A que falhar fica na página dela, com Tentar de novo. */
+  const usarTexto = async ({ fotos, ...mudanca }: PostDoTexto) => {
+    setColando(false);
+    setRascunho((r) => ({ ...r, ...mudanca }));
+    setEscolhida(0);
+    const falharam: LugarDaFoto[] = [];
+    for (const f of fotos) if (montada.current && !(await enviar(f.pagina, f.foto))) falharam.push(f);
+    if (!montada.current || !falharam.length) return;
+    setEscolhida(falharam[0].pagina);
+    setAba('pagina');
+    const onde = falharam.map((f) => f.pagina + 1).sort((a, b) => a - b).join(', ');
+    avisar(falharam.length === 1 ? `A imagem da página ${onde} não subiu. Tente de novo na página.`
+      : `${falharam.length} imagens não subiram. Tente de novo nas páginas ${onde}.`, 'perigo');
   };
   const usar = async (alvo: Alvo, escolher: () => Promise<FotoPronta | null>) => {
     try {
@@ -339,7 +391,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
       // Quem saiu enquanto a foto era preparada não ganha um post novo.
       if (pronta && montada.current) await enviar(alvo, pronta);
     } catch (e) {
-      setEnvio({ alvo, enviando: false, erro: e instanceof FotoRecusada ? e.message : textoDoErro(e) });
+      marcarEnvio(alvo, { enviando: false, erro: e instanceof FotoRecusada ? e.message : textoDoErro(e) });
     }
   };
   const escolherImagem = (alvo: Alvo) => void usar(alvo, () => escolherFoto('galeria', LIMITES_DA_IMAGEM_DO_POST));
@@ -349,16 +401,16 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
     return fotos[0] ?? null;
   });
   const envioDe = (alvo: Alvo) => {
-    if (envio?.alvo !== alvo) return { enviando: false, erro: null };
-    const { pronta } = envio;
-    return { enviando: envio.enviando, erro: envio.erro, tentarDeNovo: pronta ? () => void enviar(alvo, pronta) : undefined };
+    const envio = envios[alvo];
+    const pronta = envio?.pronta;
+    return { enviando: !!envio?.enviando, erro: envio?.erro ?? null, tentarDeNovo: pronta ? () => void enviar(alvo, pronta) : undefined };
   };
 
   // ---- Topo ----
   const travada = enviando ? ESPERE_A_IMAGEM : espereOOver;
   const noCelular = janela.width < LARGURA_MENU_LATERAL;
   const estado = (
-    <IndicadorDeSalvamento situacao={salvando ? 'salvando' : erro && !ehConflito(erro) ? 'erro' : situacao} salvoAs={salvoHoje(salvo?.atualizadoEm)} />
+    <IndicadorDeSalvamento situacao={salvando ? 'salvando' : erro && !ehConflito(erro) && !ehDoFeedback(erro) ? 'erro' : situacao} salvoAs={salvoHoje(salvo?.atualizadoEm)} />
   );
   const motivoDoSalvar = motivoParaNaoSalvar ?? espereOOver ?? (situacao === 'salvo' ? 'Já está salvo.' : null);
   const botaoSalvar = (
@@ -368,18 +420,20 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
         motivo={motivoParaNaoSalvar ?? espereOOver ? noBotao : undefined} aoTocar={() => void salvarEAvisar()} />}
     </DicaDoBotao>
   );
+  const motivoDoOver = espereOOver ?? (escondidas.length ? travaDoAluno : null);
   const nomeAberto = editandoNome || !nome;
-  // No celular o motivo de esperar o Over aparece uma vez só, no Salvar da barra de baixo; aqui vai no nome lido.
+  // No celular o motivo de esperar o Over (no Salvar) e o do texto de aluno (no aviso) já estão na tela; aqui vão no nome lido.
+  const motivoDoBaixar = travada ?? travaDoAluno;
   const acoes = (
     <LinhaDeAcoes>
       {comOver ? (
-        <DicaDoBotao rotulo={`Criar com o ${NOME_DO_AGENTE}`} motivo={espereOOver ?? undefined}>
-          {(noBotao) => <Botao rotulo={`Criar com o ${NOME_DO_AGENTE}`} rotuloAcessivel={noBotao ? `Criar com o ${NOME_DO_AGENTE}. ${noBotao}` : undefined} Icone={Sparkles} tipo="secundario" desabilitado={espereOOver !== null} aoTocar={() => setPedindoPost(true)} />}
+        <DicaDoBotao rotulo={`Criar com o ${NOME_DO_AGENTE}`} motivo={motivoDoOver ?? undefined}>
+          {(noBotao) => <Botao rotulo={`Criar com o ${NOME_DO_AGENTE}`} rotuloAcessivel={noBotao ? `Criar com o ${NOME_DO_AGENTE}. ${noBotao}` : undefined} Icone={Sparkles} tipo="secundario" desabilitado={motivoDoOver !== null} aoTocar={() => setPedindoPost(true)} />}
         </DicaDoBotao>
       ) : null}
       {noCelular ? null : botaoSalvar}
-      <DicaDoBotao rotulo="Baixar imagens" motivo={travada ?? undefined}>
-        {(noBotao) => <Botao rotulo="Baixar" rotuloAcessivel={noBotao && espereOOver ? `Baixar imagens. ${noBotao}` : 'Baixar imagens'} Icone={Download} tipo={noCelular ? 'secundario' : 'primario'} desabilitado={travada !== null} motivo={espereOOver ? undefined : noBotao}
+      <DicaDoBotao rotulo="Baixar imagens" motivo={motivoDoBaixar ?? undefined}>
+        {(noBotao) => <Botao rotulo="Baixar" rotuloAcessivel={noBotao && !enviando ? `Baixar imagens. ${noBotao}` : 'Baixar imagens'} Icone={Download} tipo={noCelular ? 'secundario' : 'primario'} desabilitado={motivoDoBaixar !== null} motivo={enviando ? noBotao : undefined}
           aoTocar={() => void abrirBaixar()} />}
       </DicaDoBotao>
     </LinhaDeAcoes>
@@ -411,7 +465,10 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   const moldura = 2 * RECUO + 2;
   const comMiniaturas = moldura + LARGURA_DA_COLUNA_DE_PAGINAS + RECUO;
   // Inteira na janela, com a fila de ações: empilhada, sobra lugar para a tira e o começo das opções.
-  const comAvisos = !!semContatoDito || !!falhou || (faltaConferir && !emCurso);
+  // Um problema por vez: sem poder usar o texto do aluno, conferir o do Over não libera nada.
+  const pedeConferir = faltaConferir && !emCurso && !travaDoAluno;
+  const avisoDoAluno = escondidas.length ? <AvisoDeTextoEscondido paginas={escondidas} /> : semAutorizacao && !recusado ? <AvisoSemAutorizacao aoApagar={apagarTextoDeAluno} /> : null;
+  const comAvisos = !!semContatoDito || !!falhou || pedeConferir || !!avisoDoAluno;
   const alturaAoLado = Math.max(320, janela.height - EM_VOLTA_DA_PAGINA - (comAvisos ? avisos : 0));
   const { aoLado, colunas, painel } = arranjoDoEditorDePost({ largura, alturaMaxima: alturaAoLado, moldura: comMiniaturas });
   const larguraDaMesa = aoLado ? largura - colunas * (painel + VAO) : largura;
@@ -419,9 +476,11 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
   const alturaMaxima = aoLado ? alturaAoLado : Math.max(240, Math.min(420, janela.height * 0.42));
   const mesa = paginasNaMesa({ largura: centro, alturaMaxima, proporcao: LARGURA_DA_ARTE / ALTURAS[documento.formato], alturaFixa: !aoLado });
   const adicionar = () => { trocarPaginas([...paginas, novaPagina()], paginas.length); setAba('pagina'); };
+  // A página aberta continua aberta, esteja ela na que andou ou numa das que deram lugar.
+  const levarPagina = (de: number, para: number) => trocarPaginas(moverPara(paginas, de, para), moverPara(paginas.map((_, i) => i), de, para).indexOf(atual));
   const tira = (
     <TiraDePaginas documento={documento} atual={atual} comProblema={aVista.map((p, i) => p.length > 0 || numerosDaPagina(i).length > 0)} marca={marca} baixar={imagens.baixar} travada={travada} sobra={mesa.sobra}
-      altura={aoLado ? mesa.altura + espaco(1) + ALVO_TOQUE : undefined} aoEscolher={setEscolhida}
+      altura={aoLado ? mesa.altura + espaco(1) + ALVO_TOQUE : undefined} aoEscolher={setEscolhida} aoMover={levarPagina}
       aoAdicionar={adicionar} />
   );
   const acoesDaPagina = (
@@ -429,14 +488,14 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
       aoMover={(sentido) => trocarPaginas(moverPagina(paginas, atual, atual + sentido), atual + sentido)}
       aoDuplicar={() => trocarPaginas(duplicarPagina(paginas, atual), atual + 1)}
       aoApagar={apagar}
-      refazer={comOver ? { motivo: travada ?? motivoParaNaoSalvar ?? (escritoNaPagina(paginas[atual]) ? null : 'Escreva algo na página primeiro.'), aoTocar: () => setRefazer({ aberto: true, pedindo: false, erro: null }) } : undefined} />
+      refazer={comOver && paginas[atual].tipo !== 'FEEDBACKS' && !temTextoDeAluno(paginas[atual]) ? { motivo: travada ?? motivoParaNaoSalvar ?? (escritoNaPagina(paginas[atual]) ? null : 'Escreva algo na página primeiro.'), aoTocar: () => setRefazer({ aberto: true, pedindo: false, erro: null }) } : undefined} />
   );
   const vizinhas = vizinhasDaPagina(atual, paginas.length);
 
   const paineis: Record<Aba, { titulo: string; conteudo: ReactNode }> = {
     pagina: {
       titulo: `Página ${atual + 1}`,
-      conteudo: refazendo === atual ? <Texto variante="suave">{`O ${NOME_DO_AGENTE} está refazendo esta página. As outras continuam abertas para editar.`}</Texto> : (
+      conteudo: refazendo === atual ? <Texto variante="suave">{`O ${NOME_DO_AGENTE} está refazendo esta página. As outras continuam abertas para editar.`}</Texto> : escondidas.length && textoEscondido(paginas[atual]) ? <Texto variante="suave">O texto desta página é de um aluno, e você não pode ver.</Texto> : (
         <AbaDaPagina key={atual} documento={documento} indice={atual} problemas={aVista[atual]} numeros={numerosDaPagina(atual)} baixar={imagens.baixar}
           envio={envioDe(atual)}
           alternativoAberto={alternativoAberto} aoAbrirAlternativo={setAlternativoAberto}
@@ -452,7 +511,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
       ),
     },
     legenda: { titulo: 'Legenda', conteudo: <AbaDaLegenda legenda={rascunho.legenda ?? ''} hashtags={documento.hashtags} linhas={colunas === 3 ? 22 : undefined} numeros={numeros.filter((n) => n.pagina === null).map(textoDoNumero)}
-      motivoParaNaoCopiar={faltaConferir ? `Confira o texto do ${NOME_DO_AGENTE} para copiar.` : null} aoMudar={(legenda) => mudar({ legenda })} aoMudarHashtags={(hashtags) => mudarDocumento({ hashtags })} /> },
+      motivoParaNaoCopiar={travaDoAluno ?? (faltaConferir ? `Confira o texto do ${NOME_DO_AGENTE} para copiar.` : null)} aoMudar={(legenda) => mudar({ legenda })} aoMudarHashtags={(hashtags) => mudarDocumento({ hashtags })} /> },
   };
   const camposComErro = erro ? Object.values(errosPorCampo(erro)) : [];
 
@@ -468,12 +527,18 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
     <Alerta tom="atencao" titulo={`O ${NOME_DO_AGENTE} já está escrevendo este post`} texto="O pedido veio de outra aba ou aparelho. Acompanhar troca o que está nesta tela pelo que ele escrever.">
       <LinhaDeAcoes><Botao rotulo="Acompanhar" tipo="secundario" aoTocar={() => void abrirOOutro()} /></LinhaDeAcoes>
     </Alerta>
-  ) : erro ? <MensagemErro texto={[textoDoErro(erro), ...camposComErro].join(' ')} erro={erro} /> : null;
+  ) : recusado ? (semAutorizacao ? <AvisoSemAutorizacao aoApagar={apagarTextoDeAluno} /> : null)
+    : codigoApi(erro) === SEM_CONFERIR_O_TRECHO ? <AvisoDeConferirOTrecho carregando={salvando} aoConferir={conferiOTrecho} />
+    : erro ? <MensagemErro texto={[textoDoErro(erro), ...camposComErro].join(' ')} erro={erro} /> : null;
 
   // A `key` mantém a folha montada quando o editor dá lugar ao andamento: depois de uma falha, a ideia digitada continua nela.
   const folhaDoOver = comOver ? (
     <FolhaCriarComOver key="over" visivel={pedindoPost} ideiaInicial={ideia} rascunho={rascunho} marca={marca} baixar={imagens.baixar} bloqueio={nome ? motivoParaNaoSalvar : enviando ? ESPERE_A_IMAGEM : null}
       aoMudar={mudar} aoMudarDocumento={mudarDocumento} aoGerar={gerar} aoFechar={() => setPedindoPost(false)} />
+  ) : null;
+
+  const folhaDoTexto = colando ? (
+    <FolhaTextoPronto documento={documento} marca={marca} comOver={comOver} aoUsar={(p) => void usarTexto(p)} aoFechar={() => setColando(false)} />
   ) : null;
 
   if (emCurso && emCurso.pagina === null) {
@@ -494,7 +559,8 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
         <View style={estilos.empilhado} onLayout={(e) => setAvisos(e.nativeEvent.layout.height + VAO)}>
           {semContatoDito ? <Alerta tom="atencao" texto={semContatoDito} /> : null}
           {falhou ? <AvisoDaFalha geracao={falhou} aoTentar={comOver ? tentarDeNovo : undefined} aoDispensar={() => setFalhaVista(falhou.chave)} /> : null}
-          {faltaConferir && !emCurso ? <AvisoDeConferir numeros={numeros.length} carregando={salvando} aoConferir={() => void abrirBaixar()} /> : null}
+          {avisoDoAluno}
+          {pedeConferir ? <AvisoDeConferir numeros={numeros.length} carregando={salvando} aoConferir={() => void abrirBaixar()} /> : null}
         </View>
       ) : null}
 
@@ -555,6 +621,7 @@ function EditorDoPost({ inicial, base: baseInicial, ideia, escrever = false, aoC
         conferir={faltaConferir ? salvo : null} semPoderConferir={suporte ? 'Só a equipe da consultoria confere o texto.' : null} aoReceber={adotar} aoFalhar={setErro} aoEditar={editarNoEditor} />
       <PainelRefazer visivel={refazer.aberto} numero={atual + 1} pedindo={refazer.pedindo} erro={refazer.erro} forcaDoPost={geracao?.forca} aoConfirmar={(forca) => void refazerEsta(forca)} aoCancelar={() => setRefazer({ aberto: false, pedindo: false, erro: null })} />
       {folhaDoOver}
+      {folhaDoTexto}
     </TelaDoEditor>
   );
 }

@@ -25,6 +25,7 @@ import { useAnotarAquecimento } from '../../../../aluno/useAnotarAquecimento';
 import { useSairDaExecucao } from '../../../../aluno/useSairDaExecucao';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
+import { abrirVideoDoExercicio } from '../../../../offline/videoDoExercicioDoAluno';
 import { useAluno, useAparelhosDoAluno, usePlacasDoExercicio } from '../../../../offline/AlunoProvider';
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
 import type { ExercicioPlano } from '../../../../api/tipos';
@@ -74,7 +75,7 @@ export default function ExercicioDaSessao() {
   const { uid, exercicio: exercicioUid, data: dataDaRota } = useLocalSearchParams<{ uid: string; exercicio: string; data?: string }>();
   const dia = useSessaoDoDia(uid, dataDaRota);
   useTelaAcesa();
-  const { online, iniciarDescanso, cancelarDescansoDe, demonstracoes, sessaoConcluidaDe, notaDoExercicio, vistoDaNota, ultimaNotaDoExercicio, salvarNotaDoExercicio } = useAluno();
+  const { online, iniciarDescanso, cancelarDescansoDe, demonstracoes, repositorio, sessaoConcluidaDe, notaDoExercicio, vistoDaNota, ultimaNotaDoExercicio, salvarNotaDoExercicio } = useAluno();
   const { retornoHabilitado } = useSessao();
   const anotar = useAnotarAquecimento();
   const { sessao, data } = dia;
@@ -120,7 +121,7 @@ export default function ExercicioDaSessao() {
   const sair = useSairDaExecucao(voltar);
   // "Digitou, salvou" (28/12): trocou de série ou de exercício, ou saiu da tela, o preenchido vira registro (sem descanso).
   const salvarSozinho = useSalvarSozinho();
-  const { comecar, painel } = useComecarTreino();
+  const { comecar, recusado, painel } = useComecarTreino();
   const mesmoTreino = andamento?.andamento?.sessao.uid === uid && andamento?.andamento?.data === data;
   const outroTreino = !!andamento?.andamento && !mesmoTreino && data === dia.hoje;
   useEffect(() => () => salvarSozinho(), [salvarSozinho, uid, data, exercicioUid]);
@@ -168,6 +169,7 @@ export default function ExercicioDaSessao() {
       ? noGrupo.descansoAposSegundos
       : ((aFazer?.descansoSegundos || e.series.find((s) => s.descansoSegundos)?.descansoSegundos) ?? null);
   const demonstracao = e.exercicioId ? demonstracoes.find((d) => d.exercicioId === e.exercicioId) ?? null : null;
+  const videoDaEquipe = e.exercicioId ? demonstracao?.videoProprio : null;
   const recordesNoDia = textoDaContagem(dia.recordesNoDia);
   const resumoDoDia = `${feitasNoDia} de ${totalNoDia} ${totalNoDia === 1 ? 'série feita' : 'séries feitas'} neste treino.${recordesNoDia ? ` ${recordesNoDia}.` : ''}`;
   // B5 (30/10): tudo marcado e ainda não concluído, "Revisar e concluir treino" vira o primário do rodapé e o "Próximo"
@@ -183,6 +185,8 @@ export default function ExercicioDaSessao() {
   const perguntarPeloOutro = () => { if (outroTreino) comecar({ sessaoUid: sessao.uid, data }, dia.comecar); };
   /** Primeiro número digitado: o treino começa sozinho. Peso ajustado na guia, com a anotação desligada, não é treino. */
   const digitar = (serieUid: string, mudanca: Parameters<typeof dia.salvarRascunho>[2]) => {
+    // Plano novo já no aparelho: avisa e não guarda o digitado, que nunca seria salvo.
+    if (recusado({ sessaoUid: sessao.uid, data })) return;
     dia.salvarRascunho(e, serieUid, mudanca);
     const serie = e.series.find((s) => s.uid === serieUid);
     const comNumero = mudanca?.carga != null || mudanca?.repeticoes != null || mudanca?.placas != null || !!mudanca?.etapas?.length;
@@ -197,6 +201,7 @@ export default function ExercicioDaSessao() {
   };
   const registrarSerie = (serieUid: string, d: Parameters<typeof dia.registrar>[2]) => {
     const jaFeita = !!dia.registroDe(serieUid)?.concluida;
+    if (d.concluida && !jaFeita && recusado({ sessaoUid: sessao.uid, data })) return;
     if (d.concluida && !jaFeita) perguntarPeloOutro();
     const recordes = dia.registrar(e, serieUid, d);
     // Só ao marcar como feita (editar uma série já feita não repete o aviso; a medalha continua na série).
@@ -206,8 +211,16 @@ export default function ExercicioDaSessao() {
     }
   };
 
+  const marcarTodas = (series: Parameters<typeof dia.marcarTodas>[1]) => {
+    if (recusado({ sessaoUid: sessao.uid, data })) return;
+    perguntarPeloOutro();
+    void dia.marcarTodas(e, series);
+  };
+
   const cardio = ehExercicioDeCardio(e);
   const comHistorico = temHistorico(e, cardio);
+  // Antes das duas medidas não se sabe o arranjo: desenhar agora e trocar depois remonta o que já foi tocado ou digitado.
+  const medido = area !== null && !!larguraDaRota;
   const colunas = colunasDoExercicio(area, faixaDeLargura(larguraDaRota), { proximo: !!proximo, historico: comHistorico });
   const emColunas = colunas !== null;
   const completo = !falta(e);
@@ -236,7 +249,9 @@ export default function ExercicioDaSessao() {
   // Web larga: a barra fixa fica na largura da coluna das séries, com o Anterior à esquerda e o Próximo à direita.
   const colunaNoBloco = colunas ? colunaDasSeriesNoBloco(colunas) : null;
   const colunaDaBarra = bloco && colunaNoBloco ? { esquerda: bloco.esquerda + colunaNoBloco.esquerda, largura: colunaNoBloco.largura } : null;
-  const conteudoDaBarra = emColunas
+  const conteudoDaBarra = !medido
+    ? null
+    : emColunas
     ? botaoDoProximo || botaoDoAnterior
       ? (
         // Até o bloco ser medido (posição na janela), recuado pela coluna do exercício.
@@ -257,8 +272,8 @@ export default function ExercicioDaSessao() {
       <View style={estilos.nome}>
         <View style={estilos.nomeTexto}>
           <TituloDoExercicio nome={e.nome} />
-          {trocado ? <Texto numerico variante="suave">{data === dia.hoje ? 'Só hoje' : `Só em ${dataCurta(data)}`} · no lugar de {principal.nome}</Texto> : null}
-          {data !== dia.hoje ? <Texto numerico variante="suave">Registro de {dataCurta(data)}</Texto> : null}
+          {trocado ? <Texto numerico>{data === dia.hoje ? 'Só hoje' : `Só em ${dataCurta(data)}`} · no lugar de {principal.nome}</Texto> : null}
+          {data !== dia.hoje ? <Texto numerico>Registro de {dataCurta(data)}</Texto> : null}
         </View>
         <TrocarSoHoje principal={principal} doDia={e} podeTrocar={dia.podeTrocar(principal)} outroDia={data === dia.hoje ? undefined : dataCurta(data)}
           aoEscolher={(exercicioId) => setEscolha({ chave: chaveDaEscolha, exercicioId })} />
@@ -334,7 +349,7 @@ export default function ExercicioDaSessao() {
     <Tela bordas={[]}>
       <View ref={blocoMedido} style={estilos.conteudo} onLayout={(ev) => { setArea(ev.nativeEvent.layout.width); medirBloco(); }}>
         {/* Só depois de medir: desenhar em uma coluna e trocar para duas remontava as séries e apagava o que o aluno já digitava. */}
-        {area === null || !larguraDaRota ? null : (<>
+        {!medido ? null : (<>
           {emColunas ? null : cabecalho}
           <ExercicioAluno
             acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
@@ -352,6 +367,7 @@ export default function ExercicioDaSessao() {
             config={dia.config}
             aoMudarCargaDoDia={(c) => dia.salvarCargaDoDia(e, c)}
             aoRegistrar={registrarSerie}
+            aoMarcarTodas={marcarTodas}
             recordes={dia.recordesDe(e)}
             ultimaVez={dia.ultimaVezDe(e)}
             aoIniciarPausa={iniciarDescanso}
@@ -361,6 +377,7 @@ export default function ExercicioDaSessao() {
             anotarAquecimento={anotar.ligado}
             aoAnotarAquecimento={anotar.mudar}
             demonstracao={demonstracao}
+            videoProprio={videoDaEquipe ? { ...videoDaEquipe, buscar: () => abrirVideoDoExercicio(repositorio.usuarioId, e.exercicioId!, videoDaEquipe.videoId) } : null}
             nota={nota}
             emColunas={emColunas ? {
               topo: cabecalho, fim, proximo: cartaoDoProximo, historico: historicoAberto,

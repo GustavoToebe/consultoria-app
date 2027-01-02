@@ -41,13 +41,21 @@ class FotoRemocaoRepositorio {
         }
     }
 
+    /** Há mídia do treino não apagada com este id (reenviado depois de um descarte): o objeto do treino é dela e não sai. */
+    boolean ehDeMidiaViva(ObjetoDeFoto objeto) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from sessao_midia where id = ? and consultoria_id = ? and apagada_em is null)",
+                Boolean.class, objeto.fotoId(), objeto.consultoriaId()));
+    }
+
     /**
      * Remoção marcada ANTES de o objeto ir ao bucket: se o processo cair entre o envio e o registro, a fila o apaga depois de
-     * {@code quando}. Quem registra o arquivo desmarca com {@link #concluir}, na mesma transação.
+     * {@code quando}. Quem registra o arquivo desmarca com {@link #concluir}, na mesma transação. Item que já existe fica para a data
+     * mais distante das duas.
      */
     void agendar(ObjetoDeFoto objeto, Instant quando) {
         jdbc.update("insert into foto_remocao (objeto, consultoria_id, proxima_tentativa) values (?, ?, ?) "
-                + "on conflict (objeto) do nothing",
+                + "on conflict (objeto) do update set proxima_tentativa = greatest(foto_remocao.proxima_tentativa, excluded.proxima_tentativa)",
                 objeto.fotoId(), objeto.consultoriaId(), em(quando));
     }
 
@@ -115,12 +123,14 @@ class FotoRemocaoRepositorio {
      * que é única por id). Devolve só sim ou não.
      */
     boolean ehIdDeFotoDeAtualizacao(UUID id) {
-        // Inclui o id de uma foto antiga, o de um arquivo de exame e o nome do vídeo de uma tentativa de campeonato (visível na URL de
-        // quem assiste): tudo sai pela fila e o id da mídia vem do aparelho.
+        // Inclui o id de uma foto antiga, o de um arquivo de exame, o de uma liberação médica e o nome do vídeo de uma tentativa de campeonato ou de um exercício
+        // (visíveis na URL de quem assiste): tudo sai pela fila e o id da mídia vem do aparelho.
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from atualizacao_foto where id = ?) "
                 + "or exists (select 1 from foto_historica where id = ?) or exists (select 1 from exame_arquivo where id = ?) "
                 + "or exists (select 1 from campeonato_tentativa where video_id = ?) "
-                + "or exists (select 1 from avaliacao_foto where id = ?)", Boolean.class, id, id, id, id, id));
+                + "or exists (select 1 from avaliacao_foto where id = ?) or exists (select 1 from exercicio_video where id = ?) "
+                + "or exists (select 1 from liberacao_medica where id = ?)",
+                Boolean.class, id, id, id, id, id, id, id));
     }
 
     long naFila() {

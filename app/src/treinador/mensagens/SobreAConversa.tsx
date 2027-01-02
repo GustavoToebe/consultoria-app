@@ -10,7 +10,6 @@ import { seloDaSituacao } from '../../dominio/inscricoes';
 import { nomeDaConversa, nomeNoCirculo } from '../../dominio/mensagens';
 import { alunoDesde, linhasDoSobre } from '../../dominio/sobreAConversa';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -109,7 +108,7 @@ function Conteudo({ conversa, sobre, aoMudar, aoEsconder, irPara }: Props & { so
         ? <SemCadastro conversa={conversa} candidatos={sobre.candidatos} ocupado={ocupado} fazer={fazer} aoMudar={aoMudar} aoEsconder={() => setConfirmar('esconder')} />
         : null}
 
-      <PainelConfirmacao visivel={confirmar === 'desfazer'} titulo="Desfazer o vínculo?" mensagem="A conversa volta a ser de um número sem cadastro, que só o dono da consultoria vê."
+      <PainelConfirmacao visivel={confirmar === 'desfazer'} titulo="Desfazer o vínculo?" mensagem="A conversa volta a ser de um número sem cadastro, que só quem conectou o WhatsApp vê."
         rotuloConfirmar="Desfazer vínculo" perigo carregando={ocupado} aoCancelar={() => setConfirmar(null)} aoConfirmar={() => fazer(vincularCadastro(conversa.id, {}), aoMudar)} />
       <PainelConfirmacao visivel={confirmar === 'esconder'} titulo="Esconder esta conversa?" mensagem="Ela sai das Mensagens e não avisa mais. As mensagens novas continuam sendo guardadas, sem aparecer. Não dá para trazer de volta pelo app."
         rotuloConfirmar="Esconder" perigo carregando={ocupado} aoCancelar={() => setConfirmar(null)} aoConfirmar={() => fazer(esconderConversa(conversa.id), aoEsconder)} />

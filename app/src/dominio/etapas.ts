@@ -1,5 +1,6 @@
 import type { CargaDaEtapa, EtapaRegistrada, OrigemDaReferencia, Retomada, Serie } from '../api/tipos';
 import { faixa } from './agrupamento';
+import { lerMontagem, montagemUsada, temAnilhas, totalDaMontagem, type MontagemDoAparelho } from './aparelho';
 import { arredondar } from './cargas';
 import { blocosValidos } from './blocos';
 import { somaDaCargaExtra, textoDaCarga, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
@@ -240,11 +241,16 @@ export interface RegistroAtual {
   concluida?: boolean;
   referenciaCarga?: number | null;
   referenciaOrigem?: OrigemDaReferencia | null;
+  /** O peso de cada ponto (perfil de resistência), um só para a série. */
+  montagem?: MontagemDoAparelho | null;
 }
 
 export type AcaoNaEtapa =
   // Com `cargaExtra` válida, a carga da etapa é a soma dela (o `carga` da ação é ignorado).
-  | { tipo: 'FEITA'; posicao: number; repeticoes: number | null; carga: number | null; cargaExtra?: CargaExtra | null }
+  // `montagem`: a divisão sugerida que veio junto com a carga; só entra se o aluno ainda não montou a dele.
+  | { tipo: 'FEITA'; posicao: number; repeticoes: number | null; carga: number | null; cargaExtra?: CargaExtra | null; montagem?: MontagemDoAparelho | null }
+  // O peso de cada ponto, montado uma vez. `seguemASerie`: as posições sem carga própria, as que usam essa montagem.
+  | { tipo: 'MONTAR'; montagem: MontagemDoAparelho | null; seguemASerie: readonly number[] }
   // `cargaExtra` nulo tira a composição; ausente, ela fica enquanto a carga não mudar.
   | { tipo: 'EDITAR'; posicao: number; repeticoes?: number | null; carga?: number | null; cargaExtra?: CargaExtra | null }
   | { tipo: 'NAO_REALIZADA'; posicao: number }
@@ -256,6 +262,27 @@ export type AcaoNaEtapa =
 export interface GravacaoDeEtapas extends RegistroDeEtapas {
   carga: number | null;
   repeticoes: number | null;
+  /** Ausente = a série não tem montagem. */
+  montagem?: MontagemDoAparelho;
+}
+
+/**
+ * A montagem por ponto de uma série com etapas: as anilhas valem enquanto há etapa por fazer ou alguma etapa feita tem o total
+ * delas; sem nenhuma que use, ficam só a máquina e os ajustes (o servidor recusaria). Espelho de `RegrasDeMontagem.etapasConferem`.
+ */
+export function montagemDasEtapas(montagem: MontagemDoAparelho | null | undefined, etapas: readonly EtapaRegistrada[], quantas: number): MontagemDoAparelho | null {
+  if (!montagem) return null;
+  return todasComSituacao(etapas, quantas) ? montagemUsada(montagem, etapas) : montagem;
+}
+
+/**
+ * "O peso por ponto vale só para as etapas com 200 kg": só quando alguma etapa (feita ou digitada) tem outra carga.
+ * `cargas`: a de cada etapa; vazia não conta.
+ */
+export function avisoDoPesoPorPonto(montagem: MontagemDoAparelho | null | undefined, cargas: readonly (number | null | undefined)[], blocos: boolean, unidade: UnidadeDeCarga = 'kg'): string | null {
+  const total = montagem ? totalDaMontagem(montagem) : null;
+  if (total === null || cargas.every((c) => c == null || c === total)) return null;
+  return `O peso por ponto vale só para ${blocos ? 'os blocos' : 'as etapas'} com ${textoDaCarga(total, unidade)}. ${blocos ? 'Nos outros' : 'Nas outras'} fica só o total.`;
 }
 
 /**
@@ -288,6 +315,8 @@ function mesmoRegistro(registro: RegistroAtual | null | undefined, local: Gravac
   if (!registro) return false;
   if (!!registro.concluida !== local.concluida) return false;
   if ((registro.referenciaCarga ?? null) !== local.referenciaCarga || (registro.referenciaOrigem ?? null) !== local.referenciaOrigem) return false;
+  // `lerMontagem` dos dois lados: o que volta do aparelho pode trazer as chaves em outra ordem.
+  if (JSON.stringify(lerMontagem(registro.montagem)) !== JSON.stringify(lerMontagem(local.montagem))) return false;
   const deles = [...(registro.etapas ?? [])].sort((a, b) => a.posicao - b.posicao);
   const nossas = [...local.etapas].sort((a, b) => a.posicao - b.posicao);
   if (deles.length !== nossas.length) return false;
@@ -318,8 +347,21 @@ export function aplicarAcao(
   let concluida = !!atual?.concluida;
   let referenciaCarga = atual?.referenciaCarga ?? null;
   let referenciaOrigem = atual?.referenciaOrigem ?? null;
+  let montagem = atual?.montagem ?? null;
   switch (acao.tipo) {
+    case 'MONTAR': {
+      // Com etapa por fazer, o montado vale dali em diante: o que já foi feito não muda (o aluno pode só estar baixando a
+      // carga). Sem nenhuma por fazer é correção do feito: as que usavam o peso de antes (sem montagem antes, o da última
+      // feita, que a folha mostrou) acompanham.
+      const usam = (e: EtapaRegistrada) => e.situacao === 'FEITA' && acao.seguemASerie.includes(e.posicao) && !e.cargaExtra;
+      const antes = (montagem && totalDaMontagem(montagem)) ?? etapas.filter((e) => usam(e) && e.carga != null).at(-1)?.carga;
+      const novo = acao.montagem && totalDaMontagem(acao.montagem);
+      if (novo != null && antes != null && todasComSituacao(etapas, quantas)) etapas = etapas.map((e) => (usam(e) && e.carga === antes ? { ...e, carga: novo } : e));
+      montagem = acao.montagem;
+      break;
+    }
     case 'FEITA':
+      if (acao.montagem && !(montagem && temAnilhas(montagem))) montagem = acao.montagem;
       etapas = comEtapa(etapas, { posicao: acao.posicao, repeticoes: acao.repeticoes, situacao: 'FEITA', ...cargaDaAcao(acao.carga, acao.cargaExtra) });
       if (referenciaCarga == null && referenciaAgora) {
         referenciaCarga = referenciaAgora.valor;
@@ -359,7 +401,8 @@ export function aplicarAcao(
     referenciaCarga = null;
     referenciaOrigem = null;
   }
-  return { etapas, concluida, referenciaCarga, referenciaOrigem, carga: cargaComum(etapas), repeticoes: totalDasEtapas(etapas, quantas) };
+  const fica = montagemDasEtapas(montagem, etapas, quantas);
+  return { etapas, concluida, referenciaCarga, referenciaOrigem, carga: cargaComum(etapas), repeticoes: totalDasEtapas(etapas, quantas), ...(fica && { montagem: fica }) };
 }
 
 /**

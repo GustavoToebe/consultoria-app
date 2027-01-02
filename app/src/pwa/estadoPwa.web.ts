@@ -70,7 +70,8 @@ function ehOrigemPwa(): boolean {
 // Com a barra de título do app (Window Controls Overlay, PC) o modo é outro, mas o app continua instalado.
 const MODO_INSTALADO = '(display-mode: standalone), (display-mode: window-controls-overlay)';
 
-function estaInstalado(): boolean {
+/** O app aberto pela tela inicial (ou instalado no PC), fora da aba do navegador. */
+export function estaInstalado(): boolean {
   if (typeof window === 'undefined') return false;
   const modoStandalone =
     typeof window.matchMedia === 'function' &&

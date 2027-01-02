@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
+import { historicoAssentado } from './historico';
+
 /** O seletor de mês do Financeiro (`ui/SeletorDeMes`): popover no PC e folha no celular, os dois um diálogo com o nome do seletor. */
 export const painelDoMes = (page: Page, seletor = 'Mês de vencimento') => page.getByRole('dialog', { name: seletor });
 export const nomeDoMes = (page: Page, seletor = 'Mês de vencimento') => page.getByRole('button', { name: new RegExp(`^${seletor}: .*Escolher\\.$`) });
@@ -17,5 +19,5 @@ export async function escolherMes(page: Page, rotulo: string, seletor?: string) 
   const painel = await abrirSeletorDeMes(page, seletor);
   await painel.getByRole('button', { name: new RegExp(`^${rotulo}(,|$)`) }).click();
   await expect(painel).toHaveCount(0);
-  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+  await historicoAssentado(page);
 }

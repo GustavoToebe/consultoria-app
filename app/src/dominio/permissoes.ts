@@ -86,7 +86,7 @@ export const telaForaDaTrava=(caminho:string)=>TELAS_FORA_DA_TRAVA.some((t)=>cam
  * e categorias) fecham com `ESCOPO_SO_ALUNOS_PROPRIOS`: rotas que respondem 403 ao perfil com a trava, subrotas juntas. Com a
  * trava, o app esconde o que as chama (cartão de Conferências, "Exportar CSV", "Exportar selecionadas") em vez de pedir e falhar.
  */
-const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/financeiro/lancamentos','/financeiro/contas','/financeiro/transferencias','/financeiro/categorias','/financeiro/extrato','/financeiro/a-pagar','/importacoes','/auditoria','/satisfacao/pedir'];
+const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/financeiro/lancamentos','/financeiro/contas','/financeiro/transferencias','/financeiro/categorias','/financeiro/extrato','/financeiro/a-pagar','/financeiro/resultado','/inscricoes/indicadores','/importacoes','/auditoria','/satisfacao/pedir'];
 export const podeChamarApi=(caminho:string,soAlunosProprios:boolean)=>!soAlunosProprios||!API_FORA_DA_TRAVA.some((r)=>caminho===r||caminho.startsWith(`${r}/`));
 
 /**
@@ -101,7 +101,7 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   // Editor do item (`…/:id/editar`): a regra da visualização mais o *_ALTERAR. Antes dos prefixos, que só pedem o *_LER.
   const editor=editorDoCaminho(caminho);
   if(editor) return tem(editor.alterar)&&podeAcessarTela(editor.visualizacao,tem,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios);
-  if(['/treinador/perfil','/treinador/meus-dados','/treinador/seguranca','/treinador/ajustes','/treinador/ajuda','/treinador/novidades','/treinador/termos','/treinador/configuracoes'].includes(caminho)) return true;
+  if(['/treinador/perfil','/treinador/meus-dados','/treinador/seguranca','/treinador/ajustes','/treinador/ajuda','/treinador/novidades','/treinador/termos','/treinador/configuracoes','/treinador/tarefas'].includes(caminho)) return true;
   if(caminho==='/treinador/comunidade') return tem('TREINO_LER');
   if(caminho==='/treinador/minha-conta') return tem('CONTA_LER');
   if(caminho==='/treinador') return tem('PAINEL_VER');

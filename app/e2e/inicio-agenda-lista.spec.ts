@@ -12,7 +12,7 @@ import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resp
 import { PAINEL_COM_DADOS } from './financeiro-falso';
 
 /**
- * Cartão "Agenda" do Início (pedido de 21/12): o calendário do mês com os pontos na cor de cada agenda, "Próximos" (30 dias, até 5
+ * Cartão "Agenda" do Início (pedido de 21/12): o calendário do mês com os pontos na cor de cada agenda, "Próximos 30 dias" (até 5
  * itens, por dia) e o resumo de prazos só com contagens. Calendário à esquerda no cartão largo, em cima no estreito e no celular.
  * "Marcar" na faixa (e "Marcar neste dia" ao tocar num dia) abre o editor, tocar no item abre o balão, o funil escolhe Todos/Só os
  * meus e as agendas, e uma fonte que falha não derruba as outras. Relógio em 19/10/2026 (segunda), meio-dia de Brasília. Só dados
@@ -105,7 +105,7 @@ const dia = (page: Page, rotulo: string) => cartao(page).getByRole('list', { nam
 /** O dia no calendário: "domingo, 25 de outubro, 1 item". */
 const casa = (page: Page, data: string) => cartao(page).getByRole('button', { name: new RegExp(`^[^:]+, ${data}(,|$)`) });
 
-/** O resumo cheio: 35 atualizações, 4 cobranças e 1 contrato. */
+/** O resumo cheio: 4 cobranças e 1 contrato. As 35 atualizações do painel não entram no resumo da Agenda. */
 const COM_RESUMO: Pick<Cenario, 'permissoes' | 'eu' | 'extra'> = {
   permissoes: [...TODAS, 'ATUALIZACAO_LER', 'FINANCEIRO_LER', 'CONTRATO_LER', 'REGISTRO_LER', 'TREINO_LER'],
   eu: { pagamentosHabilitados: true, contratosHabilitados: true, retornoHabilitado: true },
@@ -137,15 +137,18 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
       await expect(casa(page, '19 de outubro')).toHaveAccessibleName('segunda-feira, 19 de outubro, 1 item, hoje');
       await expect(casa(page, '1 de novembro')).toHaveAccessibleName('domingo, 1 de novembro, 1 item');
       // O resumo: contagem e link, sem nomes.
-      await expect(cartao(page).getByRole('link', { name: '35 atualizações nos próximos 7 dias' })).toBeVisible();
+      await expect(cartao(page).getByRole('heading', { name: 'Próximos 30 dias', level: 3 })).toBeVisible();
       await expect(cartao(page).getByRole('link', { name: '4 cobranças vencem nos próximos 7 dias' })).toBeVisible();
+      await expect(cartao(page).getByRole('link', { name: /atualiza/ })).toHaveCount(0);
+      await expect(cartao(page).getByRole('button', { name: /^Ver agenda completa/ })).toHaveCount(0);
+      await expect(cartao(page).getByText('Nenhum compromisso marcado', { exact: true })).toHaveCount(0);
       await expect(cartao(page).getByRole('link', { name: '1 contrato termina este mês' })).toHaveAttribute('href', /\/treinador\/contratos$/);
       // Um botão de criar só; sem "Atualizar".
       await expect(cartao(page).getByRole('button', { name: /^Marcar/ })).toHaveCount(1);
       await expect(cartao(page).getByRole('button', { name: /^Atualizar/ })).toHaveCount(0);
       // Alvo de 44 px nos itens e nas linhas do resumo.
       expect((await itemAna(page).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-      expect((await cartao(page).getByRole('link', { name: /^35 atualizações/ }).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+      expect((await cartao(page).getByRole('link', { name: /^4 cobranças/ }).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
       // Um pedido por fonte cobre o mês e os 30 dias (18/11); Meus leva o próprio id.
       const c = pedidos.filter((p) => p.caminho === '/agenda/compromissos');
       expect(c.map((p) => [p.busca.get('de'), p.busca.get('ate'), p.busca.get('responsavel')])).toEqual([['2026-10-01', '2026-11-18', TREINADOR.id]]);
@@ -224,7 +227,7 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
       await expect(cartao(page).getByText('Nada marcado nos próximos 30 dias', { exact: true })).toBeVisible();
       await expect(cartao(page).getByText(/^Nada/)).toHaveCount(1);
       await expect(cartao(page).getByText('Outubro 2026', { exact: true })).toBeVisible();
-      await expect(cartao(page).getByRole('link', { name: /^35 atualizações/ })).toBeVisible();
+      await expect(cartao(page).getByRole('link', { name: /^4 cobranças/ })).toBeVisible();
       await expect(cartao(page).getByRole('button', { name: /^Marcar/ })).toHaveCount(1);
       await cartao(page).scrollIntoViewIfNeeded();
       await capturar(page, `inicio-agenda-vazia-${largura}-${t}`);
@@ -234,13 +237,28 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
   }
 }
 
-test('12 itens: mostra 5 e o "Ver agenda completa" diz quantos são', async ({ page }) => {
+test('12 itens: mostra 5, e o ícone "Abrir agenda" leva à tela', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await abrir(page, { compromissos: emDias(12), extra: SEM_OUTROS });
   await expect(cartao(page).getByRole('button', { name: /^Abrir compromisso de / })).toHaveCount(5);
-  await cartao(page).getByRole('button', { name: 'Ver agenda completa: 12 itens nos próximos 30 dias', exact: true }).click();
+  await expect(cartao(page).getByRole('button', { name: /^Ver agenda completa/ })).toHaveCount(0);
+  await cartao(page).getByRole('button', { name: 'Abrir agenda', exact: true }).click();
   await expect(page).toHaveURL(/\/treinador\/agenda/);
 });
+
+for (const [largura, altura] of [[390, 844], [1366, 768]] as const) {
+  test(`só aniversários nos 30 dias: "Nenhum compromisso marcado" vem antes deles (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    const { errosDaPagina } = await abrir(page, { extra: { 'GET /agenda/compromissos': { corpo: [] }, 'GET /agenda/eventos': { corpo: [] } } });
+    const frase = cartao(page).getByText('Nenhum compromisso marcado', { exact: true });
+    await expect(frase).toBeVisible();
+    const aniversario = cartao(page).getByRole('button', { name: /^Abrir aniversário de Bia Fictícia/ });
+    expect((await frase.boundingBox())!.y).toBeLessThan((await aniversario.boundingBox())!.y);
+    await cartao(page).scrollIntoViewIfNeeded();
+    await capturar(page, `inicio-agenda-so-aniversarios-${largura}`);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
 
 test('em 21/12 o compromisso de janeiro aparece nos Próximos, e folhear busca só o mês novo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -281,8 +299,8 @@ test('teclado: a grade é uma parada só e as setas andam pelos dias', async ({ 
 test('resumo: sem o Financeiro não há cobrança nem contrato (nem o pedido), e zero não aparece', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos } = await abrir(page, { ...COM_RESUMO, permissoes: [...TODAS, 'ATUALIZACAO_LER', 'CONTRATO_LER'] });
-  await expect(cartao(page).getByRole('link')).toHaveCount(1);
-  await expect(cartao(page).getByRole('link', { name: '35 atualizações nos próximos 7 dias' })).toBeVisible();
+  await expect(itemAna(page)).toBeVisible();
+  await expect(cartao(page).getByRole('link')).toHaveCount(0);
   expect(pedidos.some((p) => p.caminho.startsWith('/financeiro'))).toBe(false);
 });
 
@@ -304,7 +322,7 @@ for (const [largura, altura] of [[390, 844], [1280, 720], [1366, 768], [1920, 10
     for (const quantos of [0, 1, 12]) {
       await abrir(page, { ...COM_RESUMO, ordemDeFabrica: true, compromissos: emDias(quantos), extra: { ...COM_RESUMO.extra, ...SEM_OUTROS } });
       await expect(quantos ? cartao(page).getByRole('button', { name: /^Abrir compromisso de / }).first() : cartao(page).getByText('Nada marcado nos próximos 30 dias')).toBeVisible();
-      await expect(cartao(page).getByRole('link', { name: /^35 atualizações/ })).toBeVisible();
+      await expect(cartao(page).getByRole('link', { name: /^4 cobranças/ })).toBeVisible();
       const medir = () => cartao(page).evaluate((el) => {
         const caixa = el.getBoundingClientRect();
         const alvos = [...el.querySelectorAll<HTMLElement>('a, button, [role="button"], [dir="auto"]')].map((n) => n.getBoundingClientRect()).filter((r) => r.height > 0);

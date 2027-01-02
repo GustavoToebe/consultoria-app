@@ -18,6 +18,7 @@ import {
   House,
   Inbox,
   MessagesSquare,
+  ListChecks,
   Minus,
   NotebookTabs,
   Pin,
@@ -91,6 +92,7 @@ const ICONES_ABA: Record<IconeAbaDesktop, LucideIcon> = {
   alunos: ContactRound,
   ficha: UserRound,
   agenda: CalendarDays,
+  tarefas: ListChecks,
   treino: Dumbbell,
   dieta: Salad,
   mobilidade: Activity,
@@ -1199,7 +1201,8 @@ const estilos = StyleSheet.create({
   },
   botaoControleJanela: {
     width: 42,
-    height: 40,
+    // A barra tem 40 com a borda de baixo dentro: altura fixa de 40 sai da janela por meio pixel.
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },

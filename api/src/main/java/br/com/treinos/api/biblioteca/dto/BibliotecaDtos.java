@@ -19,6 +19,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Contratos HTTP da biblioteca. Agrupados aqui por serem curtos e só usados pelos controllers dela. */
@@ -52,18 +53,37 @@ public final class BibliotecaDtos {
      * {@code imagens}: caminhos relativos das fotos do exercício do catálogo de onde este veio (vazio = nenhuma); o app
      * as pede ao proxy da web, a API nunca as serve. {@code imagemPropriaEm}: quando o treinador enviou imagem ou GIF
      * próprio (nulo = não há; serve também para o app renovar a imagem trocada). {@code tipoDeCardio} nulo = não
-     * informado; {@code medidasDeCardio} vazia fora do {@code CARDIO}.
+     * informado; {@code medidasDeCardio} vazia fora do {@code CARDIO}. {@code videoProprio}: o vídeo do treinador no bucket
+     * (nulo = não há); o endereço para tocar é pedido à parte, nunca vai na lista.
      */
     public record ExercicioResponse(UUID id, String nome, String grupoMuscular, String equipamento,
                                     String modalidade, String videoUrl, String observacoes, String origem,
                                     List<String> imagens, Instant imagemPropriaEm, String tipoDeCardio,
-                                    List<String> medidasDeCardio, boolean criadoNaMontagem, Exercicio.Finalidade finalidade) {
-        public static ExercicioResponse de(Exercicio e, List<String> imagens, Instant imagemPropriaEm) {
+                                    List<String> medidasDeCardio, boolean criadoNaMontagem, Exercicio.Finalidade finalidade,
+                                    VideoProprio videoProprio) {
+        public static ExercicioResponse de(Exercicio e, List<String> imagens, Instant imagemPropriaEm,
+                                           VideoProprio videoProprio) {
             return new ExercicioResponse(e.getId(), e.getNome(), e.getGrupoMuscular(), e.getEquipamento(),
                     e.getModalidade().name(), e.getVideoUrl(), e.getObservacoes(), e.getOrigem().name(),
                     imagens, imagemPropriaEm, e.getTipoDeCardio() == null ? null : e.getTipoDeCardio().name(),
-                    e.getMedidasDeCardio().stream().map(Enum::name).toList(), e.isCriadoNaMontagem(), e.getFinalidade());
+                    e.getMedidasDeCardio().stream().map(Enum::name).toList(), e.isCriadoNaMontagem(), e.getFinalidade(), videoProprio);
         }
+    }
+
+    /** {@code videoId} muda a cada envio: serve de chave da cópia no aparelho. */
+    public record VideoProprio(UUID videoId, int tamanho, int duracaoSegundos, Instant enviadoEm) {
+    }
+
+    /** O app faz um PUT em {@code urlPut} com exatamente estes cabeçalhos e o arquivo inteiro, e depois confirma o {@code videoId}. */
+    public record EnvioDeVideoIniciado(UUID videoId, String urlPut, Map<String, String> cabecalhos, Instant expiraEm) {
+    }
+
+    /** Leitura de 5 min, pedida só no toque; nunca em log nem em cache. */
+    public record LinkDoVideoDoExercicio(UUID videoId, String url, Instant expiraEm) {
+    }
+
+    /** Espaço dos vídeos de exercício da consultoria, em bytes. {@code habilitado}: há armazenamento para enviar e tocar. */
+    public record UsoDosVideos(long usadoBytes, long limiteBytes, boolean habilitado) {
     }
 
     /**

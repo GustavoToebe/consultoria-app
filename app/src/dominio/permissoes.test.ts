@@ -202,10 +202,11 @@ describe('trava "Só os próprios alunos" (D7 da API, decisão de 01/12)', () =>
   });
 
   it('não chama as rotas da API que a trava fecha (conferências, exportação e Movimentações do Financeiro inclusive)', () => {
-    for (const r of ['/financeiro/conferencias', '/financeiro/conferencias/c1/conferido', '/financeiro/exportacao', '/financeiro/exportacao/selecionadas', '/financeiro/lancamentos', '/financeiro/contas', '/financeiro/transferencias', '/financeiro/categorias', '/financeiro/extrato', '/financeiro/a-pagar', '/financeiro/numeros', '/financeiro/alunos-em-atraso', '/numeros', '/auditoria', '/importacoes', '/satisfacao/pedir', '/satisfacao/pedir/previa']) {
+    for (const r of ['/financeiro/conferencias', '/financeiro/conferencias/c1/conferido', '/financeiro/exportacao', '/financeiro/exportacao/selecionadas', '/financeiro/lancamentos', '/financeiro/contas', '/financeiro/transferencias', '/financeiro/categorias', '/financeiro/extrato', '/financeiro/a-pagar', '/financeiro/resultado', '/financeiro/exportacao/resultado', '/financeiro/numeros', '/financeiro/alunos-em-atraso', '/numeros', '/auditoria', '/importacoes', '/satisfacao/pedir', '/satisfacao/pedir/previa']) {
       expect(podeChamarApi(r, true)).toBe(false);
       expect(podeChamarApi(r, false)).toBe(true);
     }
+    for (const r of ['/financeiro/lancamentos', '/financeiro/lancamentos/categorias', '/inscricoes/indicadores']) expect(podeChamarApi(r, true)).toBe(false);
     for (const r of ['/financeiro/cobrancas', '/financeiro/painel', '/financeiro/inadimplentes/por-aluno', '/financeiro/exportacaox']) expect(podeChamarApi(r, true)).toBe(true);
   });
 });

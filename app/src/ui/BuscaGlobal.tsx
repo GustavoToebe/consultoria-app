@@ -1,14 +1,18 @@
-import { router, type Href } from 'expo-router';
+import { router, usePathname, type Href } from 'expo-router';
 import { Search, Star } from 'lucide-react-native';
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Pressable, StyleSheet, View, type PressableProps, type TextInput } from 'react-native';
 
+import { listarAlunos } from '../api/rotas';
 import { acaoDoAtalho } from '../dominio/atalhosDoMenu';
-import { atalhosPadrao, buscarTelas, favoritosVisiveis, legendaDaTela, telasPermitidas, type TelaDoCatalogo } from '../dominio/telas';
+import { atalhosPadrao, buscarTelas, favoritosVisiveis, legendaDaTela, semAcento, telasPermitidas, type TelaDoCatalogo } from '../dominio/telas';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
+import { useAlunosRecentes } from './alunosRecentes';
 import { Campo } from './Campo';
+import { textoDoErro } from './erros';
+import { MensagemErro } from './Estados';
 import { Folha } from './Folha';
 import { useSaidaGuardada } from './GuardaDeSaida';
 import { ATALHO_DA_BUSCA, BotaoDoTopo, useMenuLateral } from './Navegacao';
@@ -16,17 +20,21 @@ import { useAlvoDoPasseio } from './Passeio';
 import { propsDeLink } from './propsDeLink';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
+import { useAtrasado, useCarregar } from './useCarregar';
 import { useFavoritos } from './useFavoritos';
 import { useTeclado } from './usoWeb';
 
-const Contexto = createContext<{ abrir: () => void } | null>(null);
+const Contexto = createContext<{ abrir: () => void; favoritos: readonly string[] } | null>(null);
 
-/** Abre a busca global (o "Buscar" do menu lateral e o "Buscar telas" do Perfil no celular); `null` fora do provedor. */
+/** Alunos por busca: cabem na folha junto das telas; passando disso, a pessoa digita mais do nome. */
+const ALUNOS_POR_BUSCA = 8;
+
+/** Abre a busca global (o "Buscar" do menu lateral e, no celular, a lupa do Início e o "Buscar telas" do Perfil) e diz as telas favoritas (os atalhos do Perfil); `null` fora do provedor. */
 export const useBuscaGlobal = () => useContext(Contexto);
 
 /**
- * Dona da busca global do treinador (guia de 11/11, D2 e D6): uma `Folha` só, aberta pelo "Buscar" do menu lateral, pelo
- * "Buscar telas" do Perfil e por Ctrl+K / Cmd+K em qualquer tela (web). Os favoritos ficam lidos aqui, fora da folha, para a
+ * Dona da busca global do treinador (guia de 11/11, D2 e D6): uma `Folha` só, aberta pelo "Buscar" do menu lateral, pela
+ * lupa do Início no celular, pelo "Buscar telas" do Perfil e por Ctrl+K / Cmd+K em qualquer tela (web). Os favoritos ficam lidos aqui, fora da folha, para a
  * lista não piscar ao abrir. Fechar desmonta o conteúdo: reabrir começa com o campo vazio.
  */
 export function ProvedorDaBuscaGlobal({ children }: { children: ReactNode }) {
@@ -41,7 +49,7 @@ export function ProvedorDaBuscaGlobal({ children }: { children: ReactNode }) {
     else setAberta(true);
     return true;
   });
-  const valor = useMemo(() => ({ abrir: () => setAberta(true) }), []);
+  const valor = useMemo(() => ({ abrir: () => setAberta(true), favoritos }), [favoritos]);
   const fechar = () => setAberta(false);
   return (
     <Contexto.Provider value={valor}>
@@ -79,11 +87,16 @@ export function BotaoDaBusca() {
   );
 }
 
+/** Uma linha da lista: tela ou ação do catálogo, ou aluno. `favorito` só na tela (ação e aluno não viram favorito). */
+interface Resultado { chave: string; rotulo: string; legenda: string; href?: Href; abrir: () => void; favorito?: string }
+
 /**
- * Conteúdo da folha: o campo e a lista. Campo vazio mostra os favoritos (ou, sem nenhum, atalhos do dia a dia); digitando,
- * as telas e ações do catálogo (`dominio/telas.ts`) que o perfil pode abrir. Cada tela tem a estrela de favorito ao lado
- * (ação não vira favorito). Nunca lista o catálogo inteiro agrupado. Com o foco no campo, setas escolhem e Enter abre;
- * Esc fecha pela própria folha. Não procura alunos pelo nome.
+ * Conteúdo da folha: o campo e a lista. Campo vazio mostra os últimos alunos abertos (`alunosRecentes`, só em memória) e os
+ * favoritos (ou, sem nenhum, atalhos do dia a dia); digitando, as telas e ações do catálogo (`dominio/telas.ts`) que o perfil
+ * pode abrir e, embaixo, os alunos pelo nome (31/12; com `ALUNO_LER`, 2 letras ou mais, pela mesma lista da API que já
+ * respeita quem só vê os próprios). As telas vêm antes porque são na hora: a resposta dos alunos não troca de lugar o que o
+ * Enter ou o clique ia abrir. Cada tela tem a estrela de favorito ao lado. Nunca lista o catálogo inteiro agrupado. Com o
+ * foco no campo, setas escolhem e Enter abre; Esc fecha pela própria folha.
  */
 function PainelDaBusca({ campo, favoritos, alternar, aoFechar }: {
   campo: RefObject<TextInput | null>;
@@ -91,27 +104,58 @@ function PainelDaBusca({ campo, favoritos, alternar, aoFechar }: {
   alternar: (id: string) => void;
   aoFechar: () => void;
 }) {
-  const { cores } = useTema();
-  const { pode, perfilEquipe, soAlunosProprios, funcionalidadesDoPlano, pagamentosHabilitados, vitrineHabilitada } = useSessao();
+  const { pode, perfilEquipe, soAlunosProprios, funcionalidadesDoPlano, pagamentosHabilitados, vitrineHabilitada, contratosHabilitados } = useSessao();
   const administrador = !!perfilEquipe?.acessoTotal;
   const permitidas = useMemo(
-    () => telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios),
-    [pode, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios],
+    () => telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios, contratosHabilitados),
+    [pode, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios, contratosHabilitados],
   );
+  const comAlunos = pode('ALUNO_LER');
   const [texto, setTexto] = useState('');
   const [ativo, setAtivo] = useState(0);
   const [noCampo, setNoCampo] = useState(false);
   const { confirmar } = useSaidaGuardada();
+  const caminho = usePathname();
+  const recentes = useAlunosRecentes();
 
-  const digitando = texto.trim().length > 0;
-  const marcados = favoritosVisiveis(favoritos, permitidas);
-  const resultados = digitando ? buscarTelas(texto, permitidas) : marcados.length > 0 ? marcados : atalhosPadrao(permitidas);
-  const indice = Math.min(ativo, Math.max(resultados.length - 1, 0));
+  // Quem abre a busca vai digitar: o foco entra no campo também no celular, onde a `Folha` o poria no X (o tique espera por ela).
+  useEffect(() => {
+    const relogio = setTimeout(() => campo.current?.focus(), 0);
+    return () => clearTimeout(relogio);
+  }, [campo]);
 
-  const abrir = (tela: TelaDoCatalogo) => {
-    aoFechar();
-    confirmar(() => router.navigate(tela.href as Href));
+  const termo = texto.trim();
+  const digitando = termo.length > 0;
+  const procura = comAlunos && termo.length >= 2;
+  const pedido = useAtrasado(termo);
+  const busca = useCarregar(comAlunos && pedido.length >= 2 ? `busca-alunos:${pedido}` : null,
+    () => listarAlunos({ busca: pedido, situacao: 'TODOS', tamanho: ALUNOS_POR_BUSCA }));
+  const emDia = pedido === termo && !busca.carregando;
+  const falhou = procura && emDia && !!busca.erro;
+  const procurando = procura && !emDia;
+  // Enquanto a resposta nova não chega ficam só os de antes que ainda têm o texto: a lista não pisca nem mostra o nome errado.
+  const achados = procura && !busca.erro ? (busca.dados?.itens ?? []).filter((a) => emDia || semAcento(a.nome).includes(semAcento(termo))) : [];
+  const total = procura && emDia ? busca.dados?.total ?? 0 : 0;
+
+  const linhaDoAluno = (a: { id: string; nome: string; ativo?: boolean }): Resultado => {
+    const href = `/treinador/alunos/${a.id}` as const;
+    return {
+      chave: `aluno:${a.id}`, rotulo: a.nome, legenda: a.ativo === false ? 'Aluno inativo' : 'Aluno', href,
+      // `push`: a ficha de outro aluno nasce do zero, e o voltar retorna à de antes. A que já está aberta só fecha a busca.
+      abrir: () => { aoFechar(); if (caminho !== href) confirmar(() => router.push(href)); },
+    };
   };
+  const linhaDaTela = (t: TelaDoCatalogo): Resultado => ({
+    chave: t.id, rotulo: t.rotulo, legenda: legendaDaTela(t), href: t.acao ? undefined : (t.href as Href), favorito: t.acao ? undefined : t.id,
+    abrir: () => { aoFechar(); confirmar(() => router.navigate(t.href as Href)); },
+  });
+
+  const marcados = favoritosVisiveis(favoritos, permitidas);
+  const telas = (digitando ? buscarTelas(texto, permitidas) : marcados.length > 0 ? marcados : atalhosPadrao(permitidas)).map(linhaDaTela);
+  const alunos = (digitando ? achados : comAlunos ? recentes.filter((a) => caminho !== `/treinador/alunos/${a.id}`) : []).map(linhaDoAluno);
+  // Na ordem da tela: é por ela que as setas andam.
+  const resultados = digitando ? [...telas, ...alunos] : [...alunos, ...telas];
+  const indice = Math.min(ativo, Math.max(resultados.length - 1, 0));
 
   // Setas e Enter só aceleram quando o foco está no campo; fora dele, Tab percorre os links e as estrelas.
   useTeclado(noCampo, ({ key }) => {
@@ -120,24 +164,34 @@ function PainelDaBusca({ campo, favoritos, alternar, aoFechar }: {
       return true;
     }
     if (key === 'Enter' && resultados[indice]) {
-      abrir(resultados[indice]);
+      resultados[indice].abrir();
       return true;
     }
     return undefined;
   });
 
-  const situacao = digitando
-    ? resultados.length === 0 ? 'Nada encontrado. Tente outra palavra.' : `${resultados.length} ${resultados.length === 1 ? 'resultado' : 'resultados'}`
-    : marcados.length > 0 ? 'Favoritos' : 'Atalhos';
+  const quantos = telas.length + Math.max(total, alunos.length);
+  const situacao = quantos > 0 ? `${quantos} ${quantos === 1 ? 'resultado' : 'resultados'}`
+    : procurando ? 'Procurando alunos…'
+      : falhou ? 'Nenhuma tela encontrada.' : 'Nada encontrado. Tente outra palavra.';
+
+  const daLista = {
+    indice: noCampo ? indice : null, favoritos, aoApontar: setAtivo,
+    aoFavoritar: (id: string, favorita: boolean) => {
+      alternar(id);
+      // Sem texto, a linha do favorito desmarcado some: o foco volta ao campo em vez de cair no fim da página.
+      if (!digitando && favorita) campo.current?.focus();
+    },
+  };
 
   return (
     <View style={estilos.painel}>
       <Campo
         ref={campo}
-        rotulo="Tela ou ação"
-        rotuloAcessivel="Buscar tela ou ação"
+        rotulo={comAlunos ? 'Aluno, tela ou ação' : 'Tela ou ação'}
+        rotuloAcessivel={comAlunos ? 'Buscar aluno, tela ou ação' : 'Buscar tela ou ação'}
         role="searchbox"
-        placeholder="Ex.: alunos, faturas, novo modelo"
+        placeholder={comAlunos ? 'Ex.: nome do aluno, faturas' : 'Ex.: alunos, faturas, novo modelo'}
         valor={texto}
         aoMudar={(t) => {
           setTexto(t);
@@ -148,58 +202,92 @@ function PainelDaBusca({ campo, favoritos, alternar, aoFechar }: {
         autoCorrect={false}
         autoComplete="off"
       />
-      <View style={estilos.cabeca}>
-        <Texto variante={digitando ? 'suave' : 'rotulo'} accessibilityLiveRegion="polite">{situacao}</Texto>
-        {!digitando && marcados.length === 0 ? (
-          <Texto variante="pequeno">Marque a estrela de uma tela para ela aparecer aqui.</Texto>
-        ) : null}
-      </View>
-      <View style={estilos.lista}>
-        {resultados.map((tela, i) => {
-          const favorita = favoritos.includes(tela.id);
-          return (
-            <View key={tela.id} style={estilos.linha}>
-              <LinkDeTela
-                href={tela.acao ? undefined : (tela.href as Href)}
-                navegar={() => abrir(tela)}
-                accessibilityLabel={`${tela.rotulo}, ${legendaDaTela(tela)}`}
-                onHoverIn={() => setAtivo(i)}
-                style={(estado) => [
-                  estilos.resultado,
-                  sobre(estado) && { backgroundColor: cores.superficie2 },
-                  noCampo && i === indice && { backgroundColor: cores.sobre },
-                ]}>
-                <Texto style={estilos.nome} numberOfLines={1}>{tela.rotulo}</Texto>
-                <Texto variante="pequeno" numberOfLines={1}>{legendaDaTela(tela)}</Texto>
-              </LinkDeTela>
-              {tela.acao ? (
-                <View style={estilos.semEstrela} />
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={favorita ? `Tirar ${tela.rotulo} dos favoritos` : `Favoritar ${tela.rotulo}`}
-                  onPress={() => {
-                    alternar(tela.id);
-                    // Sem texto, a linha do favorito desmarcado some: o foco volta ao campo em vez de cair no fim da página.
-                    if (!digitando && favorita) campo.current?.focus();
-                  }}
-                  style={(estado) => [estilos.estrela, sobre(estado) && { backgroundColor: cores.superficie2 }]}>
-                  <Star size={20} color={favorita ? cores.atencao : cores.textoSuave} fill={favorita ? cores.atencao : 'transparent'} strokeWidth={2} />
-                </Pressable>
-              )}
+      {digitando ? (
+        <>
+          <Texto variante="suave" accessibilityLiveRegion="polite">{situacao}</Texto>
+          {telas.length > 0 ? <ListaDaBusca itens={telas} aPartirDe={0} {...daLista} /> : null}
+          {alunos.length > 0 ? (
+            <View style={estilos.grupo}>
+              <Texto variante="rotulo">Alunos</Texto>
+              <ListaDaBusca itens={alunos} aPartirDe={telas.length} {...daLista} />
+              {total > alunos.length ? <Texto variante="pequeno">{`Mostrando ${alunos.length} de ${total} alunos. Digite mais do nome.`}</Texto> : null}
             </View>
-          );
-        })}
-      </View>
+          ) : null}
+          {falhou ? <MensagemErro texto={`Não foi possível procurar alunos. ${textoDoErro(busca.erro)}`} erro={busca.erro} tentarDeNovo={busca.recarregar} /> : null}
+        </>
+      ) : (
+        <>
+          {alunos.length > 0 ? (
+            <View style={estilos.grupo}>
+              <Texto variante="rotulo">Últimos alunos</Texto>
+              <ListaDaBusca itens={alunos} aPartirDe={0} {...daLista} />
+            </View>
+          ) : null}
+          <View style={estilos.grupo}>
+            <View style={estilos.cabeca}>
+              <Texto variante="rotulo" accessibilityLiveRegion="polite">{marcados.length > 0 ? 'Favoritos' : 'Atalhos'}</Texto>
+              {marcados.length === 0 ? <Texto variante="pequeno">Marque a estrela de uma tela para ela aparecer aqui.</Texto> : null}
+            </View>
+            <ListaDaBusca itens={telas} aPartirDe={alunos.length} {...daLista} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** Um grupo de resultados; `aPartirDe` é o lugar do primeiro na lista inteira, por onde as setas andam (`indice`; nulo = foco fora do campo). */
+function ListaDaBusca({ itens, aPartirDe, indice, favoritos, aoApontar, aoFavoritar }: {
+  itens: readonly Resultado[]; aPartirDe: number; indice: number | null; favoritos: readonly string[];
+  aoApontar: (indice: number) => void; aoFavoritar: (id: string, favorita: boolean) => void;
+}) {
+  return (
+    <View style={estilos.lista}>
+      {itens.map((r, i) => (
+        <LinhaDaBusca key={r.chave} resultado={r} ativo={aPartirDe + i === indice} aoApontar={() => aoApontar(aPartirDe + i)}
+          favorita={!!r.favorito && favoritos.includes(r.favorito)} aoFavoritar={aoFavoritar} />
+      ))}
+    </View>
+  );
+}
+
+/** Uma linha: o nome e onde fica (ou "Aluno"), e a estrela nas telas. */
+function LinhaDaBusca({ resultado: r, ativo, favorita, aoApontar, aoFavoritar }: {
+  resultado: Resultado; ativo: boolean; favorita: boolean; aoApontar: () => void; aoFavoritar: (id: string, favorita: boolean) => void;
+}) {
+  const { cores } = useTema();
+  const { favorito } = r;
+  return (
+    <View style={estilos.linha}>
+      <LinkDaBusca
+        href={r.href}
+        navegar={r.abrir}
+        accessibilityLabel={`${r.rotulo}, ${r.legenda}`}
+        onHoverIn={aoApontar}
+        style={(estado) => [estilos.resultado, sobre(estado) && { backgroundColor: cores.superficie2 }, ativo && { backgroundColor: cores.sobre }]}>
+        <Texto style={estilos.nome} numberOfLines={1}>{r.rotulo}</Texto>
+        <Texto variante="pequeno" numberOfLines={1}>{r.legenda}</Texto>
+      </LinkDaBusca>
+      {favorito ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={favorita ? `Tirar ${r.rotulo} dos favoritos` : `Favoritar ${r.rotulo}`}
+          onPress={() => aoFavoritar(favorito, favorita)}
+          style={(estado) => [estilos.estrela, sobre(estado) && { backgroundColor: cores.superficie2 }]}>
+          <Star size={20} color={favorita ? cores.atencao : cores.textoSuave} fill={favorita ? cores.atencao : 'transparent'} strokeWidth={2} />
+        </Pressable>
+      ) : (
+        <View style={estilos.semEstrela} />
+      )}
     </View>
   );
 }
 
 /**
- * Resultado da busca. Tela (com `href`) é link (`<a href>` na web, abre em outra guia com Ctrl/Cmd); ação segue como
+ * Resultado da busca. Tela e aluno (com `href`) são link (`<a href>` na web, abre em outra guia com Ctrl/Cmd); ação segue como
  * botão. A navegação entra por prop e só é chamada no clique (regra do React Compiler).
  */
-function LinkDeTela({ href, navegar, ...resto }: PressableProps & { href?: Href; navegar: () => void }) {
+function LinkDaBusca({ href, navegar, ...resto }: PressableProps & { href?: Href; navegar: () => void }) {
   return <Pressable {...resto} {...(href ? propsDeLink(href, navegar) : { accessibilityRole: 'button' as const, onPress: navegar })} />;
 }
 
@@ -208,6 +296,7 @@ const estilos = StyleSheet.create({
   rotuloTrilho: { alignSelf: 'stretch', textAlign: 'center', fontSize: 12, lineHeight: 16, fontFamily: fontes.medio },
   painel: { gap: espaco(1.5) },
   cabeca: { gap: 2 },
+  grupo: { gap: espaco(0.75) },
   lista: { gap: 2 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   resultado: { flex: 1, minWidth: 0, minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE },

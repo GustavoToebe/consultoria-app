@@ -104,11 +104,11 @@ public final class PagamentosDtos {
 
     /**
      * {@code jurosDoParcelamento} é nulo quando não há credencial. {@code linksDeInteressadosAbertos}: os que a InfinitePay continua
-     * aceitando mesmo depois de trocar ou remover a conta, para a tela avisar antes.
+     * aceitando mesmo depois de trocar ou remover a conta, para a tela avisar antes (nulo com a trava "só os próprios alunos").
      */
     public record RecebimentoOnlineResponse(boolean habilitado, boolean configurado, String infiniteTag,
                                             boolean apiKeyConfigurada, Long versao, String jurosDoParcelamento,
-                                            long linksDeInteressadosAbertos) { }
+                                            Long linksDeInteressadosAbertos) { }
 
     /**
      * O que o app lê da URL de volta da InfinitePay (order_nsu, transaction_nsu, slug, capture_method). Vale só como "consulte
@@ -194,7 +194,129 @@ public final class PagamentosDtos {
                                       int diaVencimento, ContratacaoAluno.Situacao situacao, Instant encerradaEm,
                                       Instant criadoEm, Long versao,
                                       LocalDate terminoVigencia, Long diasRestantesVigencia, String alertaRenovacao,
-                                      LocalDate minimoAte, ContratoDaContratacao contrato) { }
+                                      LocalDate minimoAte, ContratoDaContratacao contrato, DescontoPendente desconto) { }
+
+    // ---- Desconto nas próximas N mensalidades ----
+
+    /** O que falta aplicar nas próximas a gerar; {@code valorCentavos} ou {@code percentual}, o outro nulo. */
+    public record DescontoPendente(UUID pedidoId, Long valorCentavos, BigDecimal percentual, int quantidade, int restantes) { }
+
+    /** Uma cobrança que a prévia mostrou como a descontar: a confirmação só vale se continuam as mesmas. */
+    public record CobrancaVista(@NotNull UUID cobrancaId, @NotNull Long versao) { }
+
+    /**
+     * {@code pedidoId} e {@code vistas} só na confirmação. Exatamente um de {@code valorCentavos} (o desconto) ou
+     * {@code percentual}; o valor final é conta do servidor. {@code motivo} é texto do treinador: nunca em log.
+     */
+    public record DescontoPorNRequest(@NotNull @Min(1) @Max(12) Integer quantidade, Long valorCentavos, BigDecimal percentual,
+                                      @Size(max = 300) String motivo, UUID pedidoId, @NotNull Long versao,
+                                      @Size(max = 100) List<@NotNull @Valid CobrancaVista> vistas) {
+
+        @Override
+        public String toString() {
+            return "DescontoPorNRequest";
+        }
+    }
+
+    public record CancelarDescontoRequest(@NotNull UUID pedidoId) { }
+
+    /** Por que uma aberta a vencer não recebe o desconto (e não conta entre as N). */
+    public enum MantidaSemDesconto { COM_DESCONTO, PAGA_EM_PARTE, PAGAMENTO_EM_ANDAMENTO }
+
+    /** {@code cobrancaId} e {@code versao} nulos = ainda vai ser gerada; {@code mantida} preenchida = não muda. */
+    public record ItemDoDesconto(UUID cobrancaId, Long versao, LocalDate competencia, LocalDate vencimento, long valorAntesCentavos,
+                                 long valorDepoisCentavos, MantidaSemDesconto mantida, boolean pagamentoGeradoDeixaDeValer) { }
+
+    /** {@code pendentes}: quantas das N ainda vão nascer com desconto. Na prévia {@code contratacao} é nula. */
+    public record DescontoPorNResponse(ContratacaoResponse contratacao, List<ItemDoDesconto> cobrancas, int pendentes,
+                                       long totalAntesCentavos, long totalDepoisCentavos, boolean repetido) { }
+
+    // ---- Pagamento parcial ----
+
+    public record PreviaDoParcialRequest(Long valorCentavos) { }
+
+    public record PreviaDoParcial(long valorAtualCentavos, long recebidoCentavos, long restanteCentavos, LocalDate vencimento,
+                                  long jaRecebidoCentavos, boolean linkDeixaDeValer) { }
+
+    /** {@code pedidoId} nasce quando a tela abre: o mesmo de novo não lança outra vez. */
+    public record ParcialRequest(@NotNull UUID pedidoId, @NotNull Long versao, @NotNull Long valorCentavos, @NotNull LocalDate data,
+                                 @NotNull FormaDePagamento forma, @Size(max = 300) String observacao, UUID contaId) {
+
+        @Override
+        public String toString() {
+            return "ParcialRequest";
+        }
+    }
+
+    /** {@code cobranca} é a que segue aberta com o resto; {@code recebimento}, a linha paga. */
+    public record ParcialResponse(CobrancaResponse cobranca, CobrancaResponse recebimento) { }
+
+    // ---- Adiantar mensalidade e renovar ----
+
+    /**
+     * Corpo de {@code POST /contratacoes/{id}/adiantar} e da prévia. {@code primeiraCompetencia} é a que a prévia mostrou:
+     * obrigatória na confirmação (é a idempotência, porque adiantar não muda a versão), ignorada na prévia.
+     */
+    public record AdiantarRequest(@NotNull @Min(1) @Max(6) Integer quantidade, @NotNull Long versao,
+                                  LocalDate primeiraCompetencia) { }
+
+    /** {@code cobrancaId} é nulo na prévia. */
+    public record CobrancaGerada(UUID cobrancaId, LocalDate competencia, LocalDate vencimento, long valorCentavos) { }
+
+    /**
+     * {@code jaEmAberto}: as mensalidades abertas antes do pedido; {@code totalCentavos}: a soma das {@code novas};
+     * {@code repetido}: as {@code novas} já existiam e nada foi gravado.
+     */
+    public record AdiantamentoResponse(List<CobrancaGerada> novas, List<CobrancaGerada> jaEmAberto, long totalCentavos,
+                                       GrupoDeAbertas abertasAntes, GrupoDeAbertas abertasDepois, boolean repetido) { }
+
+    /** {@code valorCentavos} é o que a prévia mostrou: obrigatório na confirmação, só conferido, nunca usado como valor. */
+    public record RenovarRequest(@NotNull Long versao, Long valorCentavos) { }
+
+    public record CicloDaContratacao(UUID planoComercialId, String planoNome, PeriodoDoPlano periodicidade,
+                                     long valorCentavos, int diaVencimento, LocalDate inicio, LocalDate terminoVigencia) { }
+
+    /** {@code contratacao} (a nova) é nula na prévia. */
+    public record RenovacaoResponse(ContratacaoResponse contratacao, CicloDaContratacao antes, CicloDaContratacao depois,
+                                    CobrancaGerada cobranca, GrupoDeAbertas abertasQueContinuam) { }
+
+    // ---- Troca de plano ----
+
+    /** Quando a troca de plano passa a valer nas mensalidades abertas que ainda não venceram. */
+    public enum EfeitoDaTroca { PROXIMO_CICLO, IMEDIATO }
+
+    /**
+     * Corpo de {@code POST /contratacoes/{id}/trocar-plano} e da prévia. A periodicidade é a do plano novo;
+     * {@code valorCentavos} ausente = o do plano novo; {@code diaVencimento} ausente = o atual; {@code motivoValor} é texto do
+     * treinador (nunca em log) e só vale com valor diferente do plano.
+     */
+    public record TrocarPlanoRequest(
+            @NotNull UUID planoComercialId,
+            @Positive @Max(VALOR_MAXIMO) Long valorCentavos,
+            @Size(max = 200) String motivoValor,
+            @Min(1) @Max(31) Integer diaVencimento,
+            @NotNull EfeitoDaTroca efeito,
+            @NotNull Long versao) { }
+
+    /** Os termos da contratação de um lado da troca; {@code incluiTreino}/{@code incluiDieta} são os do plano. */
+    public record TermosDaContratacao(UUID planoComercialId, String planoNome, PeriodoDoPlano periodicidade, long valorCentavos,
+                                      int diaVencimento, LocalDate minimoAte, boolean incluiTreino, boolean incluiDieta) { }
+
+    public enum AcaoNaCobranca { REFEITA, CANCELADA, CRIADA, MANTIDA }
+
+    public enum MotivoDeManter { CICLO_EM_CURSO, COM_DESCONTO, PAGA_EM_PARTE, SEM_MUDANCA }
+
+    /**
+     * Uma mensalidade aberta que ainda não venceu (ou a que a troca cria, sem id e sem "antes"). {@code motivo} só na MANTIDA;
+     * {@code pagamentoGeradoDeixaDeValer}: havia link ou cobrança no provedor e ela sai.
+     */
+    public record MudancaNaCobranca(UUID cobrancaId, LocalDate competencia, AcaoNaCobranca acao, MotivoDeManter motivo,
+                                    Long valorAntesCentavos, LocalDate vencimentoAntes, Long valorDepoisCentavos,
+                                    LocalDate vencimentoDepois, boolean pagamentoGeradoDeixaDeValer) { }
+
+    /** {@code contratacao} é nula na prévia. Pagas e vencidas não aparecem: não mudam. */
+    public record TrocaDePlanoResponse(ContratacaoResponse contratacao, TermosDaContratacao antes, TermosDaContratacao depois,
+                                       List<MudancaNaCobranca> cobrancas) { }
 
     // ---- Contrato fechado (V098) ----
 
@@ -344,6 +466,8 @@ public final class PagamentosDtos {
      * Kiwify, calculada na leitura e só com a chave ligada e a credencial configurada (senão nulo). {@code valorOriginalCentavos}
      * e {@code vencimentoOriginal} (V124) são os de antes do primeiro desconto ou da primeira mudança de vencimento (nulos = nunca
      * ajustada) e {@code ajuste} diz se a cobrança pode ser ajustada agora ({@link AjusteDeCobrancaService#motivoSemAjuste}).
+     * {@code parcialDeSituacao}: na linha de um pagamento parcial, a situação da original; ABERTA só se desfaz, nas demais só se
+     * estorna ou contesta.
      */
     public record CobrancaResponse(UUID id, UUID contratacaoId, UUID alunoId, String alunoNome, String planoNome,
                                    LocalDate competencia, LocalDate vencimento, long valorCentavos,
@@ -353,7 +477,8 @@ public final class PagamentosDtos {
                                    Instant criadoEm, String idExterno, String alunoCpf, CobrancaAluno.Tipo tipo,
                                    String descricao, UUID acordoId, String cobrancaAutomatica,
                                    Long valorOriginalCentavos, LocalDate vencimentoOriginal,
-                                   AjusteDeCobrancaDtos.Ajuste ajuste) {
+                                   AjusteDeCobrancaDtos.Ajuste ajuste, UUID parcialDeId, Long recebidoEmParteCentavos,
+                                   CobrancaAluno.Situacao parcialDeSituacao) {
 
         @Override
         public String toString() {
@@ -646,7 +771,7 @@ public final class PagamentosDtos {
             List<EncerradoSemRenovar> encerraramSemRenovar) { }
 
     public record EncerradoSemRenovar(UUID contratacaoId, UUID alunoId, String alunoNome, LocalDate terminoVigencia,
-                                      long valorCentavos) { }
+                                      long valorCentavos, boolean renovavel) { }
 
     // ---- Aluno ----
 
@@ -666,11 +791,12 @@ public final class PagamentosDtos {
      * de plano com assinatura pela Kiwify (só com a chave ligada e a credencial configurada; senão nulo): o aluno não a paga por
      * aqui (sem "Pagar", link, Pix nem forma). {@code doContrato} (V098) é verdadeiro na entrada, na parcela e no pagamento do saldo de
      * um contrato fechado (AVULSA ou RENEGOCIACAO ligadas à contratação): a tela não os rotula "Avulsa" nem "Acordo".
+     * {@code aceitaLinkProprio}: o link do plano cobra exatamente o valor desta cobrança; falso com parcial, desconto ou valor combinado.
      */
     public record CobrancaDoAluno(UUID id, LocalDate competencia, LocalDate vencimento, long valorCentavos,
                                   CobrancaAluno.Situacao situacao, boolean vencida, FormaDePagamento forma,
                                   LocalDate pagoEm, CobrancaAluno.Tipo tipo, String descricao, String cobrancaAutomatica,
-                                  boolean doContrato) { }
+                                  boolean doContrato, boolean aceitaLinkProprio) { }
 
     /** {@code pagamentoOnline}: o aluno pode pedir o link de pagamento (módulo, InfinitePay e credencial do treinador). A Tag nunca vem. */
     public record FinanceiroDoAluno(PlanoDoAluno plano, List<CobrancaDoAluno> abertas, List<CobrancaDoAluno> historico,
@@ -706,12 +832,15 @@ public final class PagamentosDtos {
     public record ContratacaoExportada(UUID id, String planoNome, PeriodoDoPlano periodicidade, long valorCentavos,
                                        String motivoValor, LocalDate inicio, int diaVencimento,
                                        ContratacaoAluno.Situacao situacao, Instant encerradaEm, Instant criadoEm,
-                                       LocalDate minimoAte, ModoDeCobranca modoCobranca, Long valorTotalCentavos) { }
+                                       LocalDate minimoAte, ModoDeCobranca modoCobranca, Long valorTotalCentavos,
+                                       Long descontoValorCentavos, BigDecimal descontoPercentual, Short descontoQuantidade,
+                                       Short descontoRestantes, String descontoMotivo) { }
 
     public record CobrancaExportada(UUID id, UUID contratacaoId, LocalDate competencia, LocalDate vencimento,
                                     long valorCentavos, CobrancaAluno.Situacao situacao, FormaDePagamento forma,
                                     String provedor, LocalDate pagoEm, String observacao, String motivo,
-                                    CobrancaAluno.Tipo tipo, String descricao, UUID acordoId) { }
+                                    CobrancaAluno.Tipo tipo, String descricao, UUID acordoId, UUID parcialDeId,
+                                    Long recebidoEmParteCentavos) { }
 
     /** Lembrete de cobrança na exportação: tipo, situação e datas (a linha não guarda endereço nem texto). */
     public record LembreteExportado(UUID cobrancaId, TipoDeLembrete tipo, LembreteDeCobranca.Situacao situacao,

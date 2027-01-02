@@ -12,17 +12,17 @@ export type PosicaoDoTexto = 'TOPO' | 'MEIO' | 'BASE';
 
 /**
  * `TEXTO` é o "Post de texto": foto ou logo, nome e @, sem a marca no pé. No `NEON` o fundo é quase preto e o texto claro,
- * sejam quais forem as cores do post: o destaque vira o brilho.
+ * sejam quais forem as cores do post: o destaque vira o brilho. `MANCHETE`: título grande, marca no alto e a seta para passar.
  */
-export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'NEON' | 'MINIMALISTA' | 'TEXTO';
-export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL';
+export type EstiloDoPost = 'IMPACTO' | 'ELEGANTE' | 'MODERNO' | 'NEON' | 'MANCHETE' | 'MINIMALISTA' | 'TEXTO';
+export type TipoDePagina = 'CAPA' | 'TEXTO' | 'LISTA' | 'MITO_REALIDADE' | 'COMPARACAO' | 'FRASE' | 'CHAMADA_FINAL' | 'FEEDBACKS';
 export type TamanhoDaMarca = 'PEQUENA' | 'MEDIA' | 'GRANDE' | 'SO_NOME';
 /** Quem assina o "Post de texto". Nome vazio = o da consultoria; `arroba` sem o "@"; `imagemId` é uma imagem do post. */
 export interface AutorDoPost { nome: string; arroba: string; imagemId: string | null }
 export interface ColunaDaPagina { titulo: string; itens: string[] }
 
 /**
- * O que sai na arte depende do tipo: `itens` na lista; `colunas` (nenhuma ou duas) na comparação e no Mito x Realidade; `texto`
+ * O que sai na arte depende do tipo: `itens` na lista e nos feedbacks (um balão cada); `colunas` (nenhuma ou duas) na comparação e no Mito x Realidade; `texto`
  * nos demais; o título em todos. O que o tipo não desenha fica guardado, para trocar o tipo sem perder.
  */
 export interface PaginaDoPost {
@@ -37,6 +37,8 @@ export interface PaginaDoPost {
   imagemId: string | null;
   foco: FocoDaImagem;
   posicao: PosicaoDoTexto;
+  /** As atualizações de onde saiu texto de aluno que está na página; a API confere a autorização ao salvar e ao baixar. */
+  origens?: string[];
 }
 
 /** Em `#RRGGBB`: cor de arquivo, não de tela. */
@@ -93,6 +95,10 @@ export interface Post extends DadosDoPost {
   escritoPorIa: boolean;
   revisadoEm: string | null;
   alertas: AlertaDoPost[];
+  /** Há texto de aluno que hoje não pode ser usado: não baixa, não copia a legenda e só salva sem ele. */
+  feedbackSemAutorizacao?: boolean;
+  /** Índices das páginas que vieram em branco porque a pessoa não pode ler o texto do aluno: o post não salva nem baixa. */
+  paginasEscondidas?: number[];
 }
 
 /** `capa`: o documento só com a primeira página. */
@@ -103,6 +109,19 @@ export interface PedidoDePost { chave: string; versao: number; ideia: string; ob
 export type CategoriaDeTema = 'TREINO' | 'ALIMENTACAO' | 'ROTINA' | 'MERCADO';
 /** Assunto de hoje com a fonte, igual para todas as consultorias. `dataDaFonte` (`AAAA-MM-DD`) é nula quando a busca não diz. */
 export interface TemaDeHoje { titulo: string; resumo: string; categoria: CategoriaDeTema; link: string; dataDaFonte: string | null }
+
+export type OrigemEmAlta = 'EQUIPE' | 'YOUTUBE';
+export type RedeEmAlta = 'YOUTUBE' | 'INSTAGRAM' | 'TIKTOK';
+/** Um item do "Em alta". `porQue` e `comoAdaptar` são texto do Overtraining. `canal`: só no vídeo do YouTube. `data`: publicação do vídeo ou dia da escolha. */
+export interface ItemEmAlta { origem: OrigemEmAlta; rede: RedeEmAlta; titulo: string; porQue: string; comoAdaptar: string; link: string; canal: string | null; data: string }
+/** Os da equipe primeiro. `data` e `atualizadoEm`: os da busca no YouTube; nulos sem vídeo na lista. */
+export interface EmAlta { data: string | null; atualizadoEm: string | null; itens: ItemEmAlta[] }
+/** `leImagem` falso: a leitura de imagem está desligada no servidor. */
+export interface PrevisaoDaReferencia { creditosDoPrint: number; creditosDoLink: number; disponivel: number; leImagem: boolean }
+
+export interface PrevisaoDoAprendizado { minimo: number; maximo: number; disponivel: number; leImagem: boolean }
+/** O que a IA achou nos posts, sem rótulo, para a pessoa editar. `creditos`: o cobrado. */
+export interface Aprendizado { jeitoDeFalar: string[]; assuntos: string[]; formatos: string[]; evitar: string[]; creditos: number }
 
 /** Faixa de créditos de um pedido e quanto a consultoria ainda tem. */
 export interface ConsumoDaEscrita { minimo: number; maximo: number; disponivel: number; forca: ForcaDoOver }
@@ -115,11 +134,34 @@ export const usarEstiloEmTudo = (estilo: EstiloDoPost) => requisicao<void>('/pos
 export const listarPosts = () => requisicao<ResumoDoPost[]>('/posts');
 /** Até 8; vazia quando a busca do dia não trouxe nada. Não depende do assistente ligado. */
 export const temasDeHoje = () => requisicao<{ data: string | null; atualizadoEm: string | null; temas: TemaDeHoje[] }>('/posts/temas');
+/** Vazia sem item válido. Não depende do assistente ligado. */
+export const emAlta = () => requisicao<EmAlta>('/posts/em-alta');
+export const previsaoDaReferencia = () => requisicao<PrevisaoDaReferencia>('/posts/referencia');
+/**
+ * `dados`: FormData com `arquivo` (o print) ou `link` (uma notícia). Repetir lê e cobra de novo. 422 `REFERENCIA_PEDE_PRINT`,
+ * `REFERENCIA_NAO_LIDA`, `REFERENCIA_RECUSADA` ou `REFERENCIA_INVALIDA` não cobram; 409 `CREDITOS_IA_ESGOTADOS`.
+ */
+export const lerReferencia = (dados: FormData) =>
+  requisicao<{ resumo: string; creditos: number }>('/posts/referencia', { metodo: 'POST', corpoBruto: dados, limiteMs: 120_000, semRepetir: true });
+/**
+ * "Ensinar com os seus posts" (`POST_ALTERAR`, `AGENTE_USAR` e `MARCA_ALTERAR`; assistente ligado). `caracteres`: soma das
+ * legendas; `maximo` é o teto do que o envio pode custar.
+ */
+export const previsaoDoAprendizado = (caracteres: number, prints: number) =>
+  requisicao<PrevisaoDoAprendizado>(`/posts/aprendizado/previsao?caracteres=${caracteres}&prints=${prints}`);
+/**
+ * `dados`: FormData com um campo `legenda` por legenda e um `arquivo` (JPG ou PNG) por print, de 5 a 20 posts ao todo; o envio
+ * inteiro não passa de 6 MiB (`dominio/aprenderComPosts.bytesPorPrint`). Nada é gravado: para valer, salve com `salvarSecaoDoMetodo('POSTS', ...)` (`dominio/aprenderComPosts`). Repetir lê e
+ * cobra de novo. 422 `APRENDIZADO_INVALIDO`, `APRENDIZADO_RECUSADO`, `APRENDIZADO_PRINT_DESLIGADO` ou `FONTE_*`; 409
+ * `CREDITOS_IA_ESGOTADOS`; 429 `DESENHO_OCUPADO`; 502 `POST_IA_FALHOU`. Falha e recusa não cobram.
+ */
+export const aprenderComPosts = (dados: FormData) =>
+  requisicao<Aprendizado>('/posts/aprendizado', { metodo: 'POST', corpoBruto: dados, limiteMs: 150_000, semRepetir: true });
 /** 422 `POST_INVALIDO` com `fieldErrors`; 409 `POSTS_LIMITE`. */
-export const criarPost = (corpo: DadosDoPost) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
+export const criarPost = (corpo: DadosDoPost & { trechoConferido?: boolean }) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
 export const buscarPost = (id: string) => requisicao<Post>(`/posts/${seg(id)}`);
 /** 409 `CONFLITO_EDICAO` quando outro aparelho salvou antes. */
-export const salvarPost = (id: string, corpo: DadosDoPost & { versao: number }) =>
+export const salvarPost = (id: string, corpo: DadosDoPost & { versao: number; trechoConferido?: boolean }) =>
   requisicao<Post>(`/posts/${seg(id)}`, { metodo: 'PUT', corpo });
 export const excluirPost = (id: string, versao: number) => requisicao<void>(`/posts/${seg(id)}?versao=${versao}`, { metodo: 'DELETE' });
 /** `arquivo` em multipart. A imagem só vale no post depois de salvar o rascunho que aponta para ela. */
@@ -192,3 +234,32 @@ export const previasDePapel = () =>
   requisicao<{ modelo: ModeloDeLogo; formato: TelaDoPapel; arte: Arte; logoEscura: boolean }[]>('/posts/papeis-de-parede');
 export const pngDoPapel = (modelo: ModeloDeLogo, formato: TelaDoPapel) =>
   requisicao<Blob>('/posts/papeis-de-parede/arquivo', { metodo: 'POST', corpo: { modelo, formato }, binario: true, aceita: 'image/png', limiteMs: 60_000 });
+
+// ---- Vídeo e papel de parede animado com a marca ("Com a sua marca"), montados pelo servidor numa fila ----
+
+/** `NOVO`: ainda não pedido (ou a marca mudou depois do último). */
+export type SituacaoDoVideo = 'NOVO' | 'PREPARANDO' | 'PRONTO' | 'FALHOU';
+/** `modelo` nulo = papel de parede, que não tem estilo. */
+export interface VersaoDoVideo {
+  modelo: ModeloDeLogo | null;
+  situacao: SituacaoDoVideo;
+}
+/** `id`, capa (`capaDoMaterial`) e legenda são os do material. */
+export interface VideoDaMarca {
+  id: string;
+  titulo: string;
+  tipo: 'VIDEO' | 'PAPEL_DE_PAREDE';
+  legenda: string | null;
+  ate: string | null;
+  temCapa: boolean;
+  versoes: VersaoDoVideo[];
+}
+
+/** Vazia sem base publicada ou com os vídeos desligados no servidor: sem item, nada aparece. Consulte de novo enquanto houver `PREPARANDO`. */
+export const listarVideos = () => requisicao<VideoDaMarca[]>('/posts/videos');
+/** Começa (ou tenta de novo); pronto ou a caminho volta como está. 429 `VIDEO_FILA_CHEIA` (3 na fila) ou limite por hora. */
+export const pedirVideo = (id: string, modelo: ModeloDeLogo | null) =>
+  requisicao<VersaoDoVideo>(`/posts/videos/${seg(id)}/pedido`, { metodo: 'POST', corpo: { modelo } });
+/** O MP4 pronto; 404 enquanto não houver. */
+export const arquivoDoVideo = (id: string, modelo: ModeloDeLogo | null) =>
+  requisicao<Blob>(`/posts/videos/${seg(id)}/arquivo${modelo ? `?modelo=${modelo}` : ''}`, { binario: true, aceita: 'video/mp4', limiteMs: 120_000 });

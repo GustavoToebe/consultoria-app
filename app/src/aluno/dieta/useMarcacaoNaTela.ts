@@ -20,22 +20,24 @@ export interface MarcacaoNaTela {
 const nada = () => undefined;
 
 /**
- * A marcação por refeição na Dieta e no Início do aluno: as refeições marcadas do dia de Brasília (que vira sozinho à
- * meia-noite) e o toque, pelas regras de `dominio/marcacaoDaDieta`. Cada toque grava o dia inteiro (`gravarDia`), sem aviso:
+ * A marcação por refeição na Dieta e no Início do aluno: as refeições marcadas do dia (`data`, o escolhido na Dieta; sem ele,
+ * o de Brasília, que vira sozinho à meia-noite) e o toque, pelas regras de `dominio/marcacaoDaDieta`. Cada toque grava o dia inteiro (`gravarDia`), sem aviso:
  * tocar de novo desmarca. Nulo = sem marcação nesta tela (desligada, dieta de outro dia ou de outra pasta).
  */
-export function useMarcacaoNaTela(fonte: FonteDaMarcacao, refeicoes: Refeicao[], permitida: boolean): MarcacaoNaTela | null {
+export function useMarcacaoNaTela(fonte: FonteDaMarcacao, refeicoes: Refeicao[], permitida: boolean, data?: string): MarcacaoNaTela | null {
   const agora = useAgoraDaMarcacao(refeicoes.map((r) => r.horario ?? '').filter(Boolean));
   if (!fonte || !permitida) return null;
   if (fonte === 'previa') return { previa: true, marcadas: [], faltas: [], alternar: nada };
   if (!fonte.ativa) return null;
 
-  const data = diaDaMarcacao(agora);
-  const marcadas = fonte.diaDaMarcacao(data).refeicoesMarcadas;
+  const hoje = diaDaMarcacao(agora);
+  const dia = data ?? hoje;
+  const marcadas = fonte.diaDaMarcacao(dia).refeicoesMarcadas;
   return {
     previa: false,
     marcadas,
-    faltas: queFaltou(refeicoes, marcadas, agora),
-    alternar: (r) => fonte.gravarDia(data, alternarRefeicao(marcadas, r), refeicoesDoDiaMarcado(refeicoes)),
+    // O lembrete do que faltou é pelo relógio: só faz sentido em hoje.
+    faltas: dia === hoje ? queFaltou(refeicoes, marcadas, agora) : [],
+    alternar: (r) => fonte.gravarDia(dia, alternarRefeicao(marcadas, r), refeicoesDoDiaMarcado(refeicoes)),
   };
 }

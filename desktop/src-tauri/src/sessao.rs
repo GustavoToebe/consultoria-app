@@ -8,7 +8,7 @@ use std::time::Duration;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_PADRAO;
 use reqwest::header::{
-    ACCEPT, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, HeaderName, HeaderValue,
+    ACCEPT, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, DATE, HeaderName, HeaderValue,
 };
 use reqwest::multipart::{Form, Part};
 use reqwest::redirect::Policy;
@@ -244,6 +244,8 @@ pub struct RequisicaoHttpInterna {
     pub autorizacao: Option<String>,
     pub aceita: Option<String>,
     pub chave_idempotencia: Option<String>,
+    /// Vai em `X-Dono-Do-Envio`; a API só o usa para recusar o envio de outra conta.
+    pub dono_do_envio: Option<String>,
     pub sem_cache: bool,
     pub corpo: CorpoHttpInterno,
     pub timeout_ms: u64,
@@ -254,6 +256,8 @@ pub struct RequisicaoHttpInterna {
 pub struct RespostaHttpInterna {
     pub status: u16,
     pub content_type: Option<String>,
+    /// Cabeçalho `Date`: a hora do servidor.
+    pub data: Option<String>,
     pub corpo: Vec<u8>,
 }
 
@@ -319,6 +323,13 @@ impl TransporteHttp for TransporteReqwest {
                 })?;
                 builder =
                     builder.header(HeaderName::from_static(CABECALHO_IDEMPOTENCIA_NOME), valor);
+            }
+
+            if let Some(dono) = requisicao.dono_do_envio {
+                let valor = HeaderValue::from_str(&dono).map_err(|_| {
+                    ErroTransporte::Interno("Cabeçalho X-Dono-Do-Envio inválido.".to_string())
+                })?;
+                builder = builder.header(HeaderName::from_static("x-dono-do-envio"), valor);
             }
 
             if requisicao.sem_cache {
@@ -388,6 +399,11 @@ impl TransporteHttp for TransporteReqwest {
                 .get(CONTENT_TYPE)
                 .and_then(|v| v.to_str().ok())
                 .map(str::to_string);
+            let data = resposta
+                .headers()
+                .get(DATE)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string);
             let corpo = resposta
                 .bytes()
                 .await
@@ -401,6 +417,7 @@ impl TransporteHttp for TransporteReqwest {
             Ok(RespostaHttpInterna {
                 status,
                 content_type,
+                data,
                 corpo,
             })
         })
@@ -436,6 +453,8 @@ pub struct EntradaRequisicaoApi {
     pub limite_ms: Option<u64>,
     #[serde(default)]
     pub usuario_esperado: Option<String>,
+    #[serde(default)]
+    pub dono_do_envio: Option<String>,
     #[serde(default, alias = "chave_idempotencia")]
     pub chave_idempotencia: Option<String>,
 }
@@ -465,6 +484,9 @@ pub struct RespostaApiDesktop {
     pub erro_rede_codigo: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub erro_rede_mensagem: Option<String>,
+    /// Hora do servidor (cabeçalho `Date`); confirma o relógio do computador antes de apagar cópia sem uso.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_servidor: Option<String>,
 }
 
 /// Resposta do comando `sessao_estado` (sem nunca expor tokens).
@@ -745,6 +767,7 @@ impl EstadoSessao {
                         autorizacao: token_anterior,
                         aceita: Some("application/json".to_string()),
                         chave_idempotencia: None,
+                        dono_do_envio: None,
                         sem_cache: true,
                         corpo,
                         timeout_ms: TIMEOUT_LOGOUT_MS,
@@ -809,12 +832,21 @@ impl EstadoSessao {
                 .and_then(|g| g.usuario_id.clone())
         });
 
+        // O token é um só para todas as janelas: o envio de quem já saiu não vai com o login de outra pessoa.
+        if self.de_outra_conta(&entrada) {
+            return Ok((
+                resposta_erro_rede("SEM_CONEXAO", MENSAGEM_SEM_CONEXAO.to_string()),
+                None,
+            ));
+        }
+
         let primeira_resposta = match self
             .enviar_uma_vez(
                 metodo,
                 url.as_str(),
                 entrada.aceita.as_deref(),
                 chave_idempotencia.as_deref(),
+                entrada.dono_do_envio.as_deref(),
                 entrada.sem_cache,
                 corpo.clone(),
                 timeout_ms,
@@ -853,6 +885,12 @@ impl EstadoSessao {
                 .await?
             {
                 DesfechoRenovacaoInterna::Renovada { evento, .. } => {
+                    if self.de_outra_conta(&entrada) {
+                        return Ok((
+                            resposta_erro_rede("SEM_CONEXAO", MENSAGEM_SEM_CONEXAO.to_string()),
+                            evento,
+                        ));
+                    }
                     // No máximo 1 repetição autorizada por requisição.
                     let segunda_resposta = match self
                         .enviar_uma_vez(
@@ -860,6 +898,7 @@ impl EstadoSessao {
                             url.as_str(),
                             entrada.aceita.as_deref(),
                             chave_idempotencia.as_deref(),
+                            entrada.dono_do_envio.as_deref(),
                             entrada.sem_cache,
                             corpo,
                             timeout_ms,
@@ -923,6 +962,21 @@ impl EstadoSessao {
         }
 
         self.finalizar_resposta(&entrada.caminho, entrada.binario, primeira_resposta)
+    }
+
+    /// Quem a WebView diz que é o dono do pedido não é quem está com a sessão. Sem um dos dois, não há o que comparar.
+    fn de_outra_conta(&self, entrada: &EntradaRequisicaoApi) -> bool {
+        let esperado = entrada.dono_do_envio.as_deref().or(if entrada.sem_renovar {
+            None
+        } else {
+            entrada.usuario_esperado.as_deref()
+        });
+        let atual = self
+            .metadados
+            .read()
+            .ok()
+            .and_then(|g| g.usuario_id.clone());
+        matches!((esperado, atual.as_deref()), (Some(e), Some(a)) if e != a)
     }
 
     /// Renova a sessão sob demanda (ex.: abertura fria ou retorno online), compartilhando o mesmo single-flight.
@@ -1024,6 +1078,7 @@ impl EstadoSessao {
                 autorizacao: None,
                 aceita: Some("application/json".to_string()),
                 chave_idempotencia: None,
+                dono_do_envio: None,
                 sem_cache: true,
                 corpo: CorpoHttpInterno::Json(json!({ "refreshToken": registro.refresh_token })),
                 timeout_ms: TIMEOUT_PADRAO_MS,
@@ -1131,6 +1186,7 @@ impl EstadoSessao {
         url: &str,
         aceita: Option<&str>,
         chave_idempotencia: Option<&str>,
+        dono_do_envio: Option<&str>,
         sem_cache: bool,
         corpo: CorpoHttpInterno,
         timeout_ms: u64,
@@ -1143,6 +1199,7 @@ impl EstadoSessao {
                 autorizacao,
                 aceita: aceita.map(str::to_string),
                 chave_idempotencia: chave_idempotencia.map(str::to_string),
+                dono_do_envio: dono_do_envio.map(str::to_string),
                 sem_cache,
                 corpo,
                 timeout_ms,
@@ -1165,6 +1222,7 @@ impl EstadoSessao {
                     status: 204,
                     ok: true,
                     content_type: resposta.content_type,
+                    data_servidor: resposta.data,
                     corpo_json: None,
                     corpo_texto: None,
                     corpo_base64: None,
@@ -1184,6 +1242,7 @@ impl EstadoSessao {
                     status: resposta.status,
                     ok: true,
                     content_type: resposta.content_type,
+                    data_servidor: resposta.data,
                     corpo_json: None,
                     corpo_texto: None,
                     corpo_base64: Some(BASE64_PADRAO.encode(&resposta.corpo)),
@@ -1209,6 +1268,7 @@ impl EstadoSessao {
                     status: resposta.status,
                     ok,
                     content_type: resposta.content_type,
+                    data_servidor: resposta.data,
                     corpo_json: Some(valor_json),
                     corpo_texto: None,
                     corpo_base64: None,
@@ -1228,6 +1288,7 @@ impl EstadoSessao {
                 status: resposta.status,
                 ok,
                 content_type: resposta.content_type,
+                data_servidor: resposta.data,
                 corpo_json: None,
                 corpo_texto: if texto.is_empty() { None } else { Some(texto) },
                 corpo_base64: None,
@@ -1499,6 +1560,7 @@ fn resposta_erro_rede(codigo: &str, mensagem: String) -> RespostaApiDesktop {
         status: 0,
         ok: false,
         content_type: None,
+        data_servidor: None,
         corpo_json: None,
         corpo_texto: None,
         corpo_base64: None,
@@ -1634,6 +1696,7 @@ pub async fn sessao_requisicao_api(
     estado: State<'_, EstadoSessao>,
     entrada: EntradaRequisicaoApi,
 ) -> Result<RespostaApiDesktop, ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
     let (resposta, evento) = estado.executar_requisicao(entrada).await?;
     emitir_evento_sessao(&app, evento);
     Ok(resposta)
@@ -1645,6 +1708,7 @@ pub async fn sessao_renovar(
     estado: State<'_, EstadoSessao>,
     usuario_esperado: Option<String>,
 ) -> Result<RespostaRenovacaoDesktop, ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
     let (resposta, evento) = estado
         .renovar_sessao_comando(usuario_esperado.as_deref())
         .await?;
@@ -1746,6 +1810,7 @@ mod tests {
         RespostaHttpInterna {
             status,
             content_type: Some("application/json".to_string()),
+            data: None,
             corpo: serde_json::to_vec(&valor).unwrap(),
         }
     }
@@ -1773,8 +1838,61 @@ mod tests {
             sem_cache: false,
             limite_ms: None,
             usuario_esperado: None,
+            dono_do_envio: None,
             chave_idempotencia: None,
         }
+    }
+
+    #[test]
+    fn leva_o_dono_do_envio_ate_o_transporte() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_| async { Ok(resposta_json(200, json!({}))) });
+            let sessao = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte.clone(),
+            );
+            let entrada: EntradaRequisicaoApi = serde_json::from_value(json!({
+                "caminho": "/aluno/agua", "donoDoEnvio": "aluno-ficticio"
+            }))
+            .unwrap();
+            sessao.executar_requisicao(entrada).await.unwrap();
+            assert_eq!(
+                transporte.chamadas()[0].dono_do_envio.as_deref(),
+                Some("aluno-ficticio")
+            );
+        });
+    }
+
+    #[test]
+    fn pedido_de_quem_nao_esta_com_a_sessao_nem_sai() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_| async {
+                Ok(resposta_json(
+                    200,
+                    json!({ "accessToken": "a", "refreshToken": "r", "usuario": { "id": "outra-pessoa" } }),
+                ))
+            });
+            let sessao = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte.clone(),
+            );
+            let mut login = entrada_get("/auth/login");
+            login.metodo = "POST".to_string();
+            login.sem_renovar = true;
+            sessao.executar_requisicao(login).await.unwrap();
+
+            let mut comum = entrada_get("/aluno/agua");
+            comum.usuario_esperado = Some("aluno-ficticio".to_string());
+            let mut com_dono = entrada_get("/aluno/agua");
+            com_dono.dono_do_envio = Some("aluno-ficticio".to_string());
+            for entrada in [comum, com_dono] {
+                let (resposta, _) = sessao.executar_requisicao(entrada).await.unwrap();
+                assert_eq!(resposta.status, 0);
+            }
+            assert_eq!(transporte.chamadas().len(), 1);
+        });
     }
 
     #[test]
@@ -2007,6 +2125,7 @@ mod tests {
                     return Ok(RespostaHttpInterna {
                         status: 204,
                         content_type: None,
+                        data: None,
                         corpo: Vec::new(),
                     });
                 }
@@ -2163,6 +2282,7 @@ mod tests {
                 Ok(RespostaHttpInterna {
                     status: 302,
                     content_type: None,
+                    data: None,
                     corpo: Vec::new(),
                 })
             });
@@ -2241,6 +2361,7 @@ mod tests {
             Ok(RespostaHttpInterna {
                 status: 204,
                 content_type: None,
+                data: None,
                 corpo: Vec::new(),
             })
         });
@@ -2310,6 +2431,33 @@ mod tests {
             assert_eq!(
                 deserializada.chave_idempotencia.as_deref(),
                 Some("chave-camel-1")
+            );
+        });
+    }
+
+    #[test]
+    fn devolve_a_hora_do_servidor_do_cabecalho_date() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_req| async move {
+                Ok(RespostaHttpInterna {
+                    data: Some("Fri, 01 Jan 2027 12:00:00 GMT".to_string()),
+                    ..resposta_json(200, json!({ "status": "UP" }))
+                })
+            });
+            let estado = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte,
+            );
+
+            let (resp, _) = estado
+                .executar_requisicao(entrada_get("/actuator/health"))
+                .await
+                .unwrap();
+
+            assert_eq!(
+                resp.data_servidor.as_deref(),
+                Some("Fri, 01 Jan 2027 12:00:00 GMT")
             );
         });
     }
@@ -2507,6 +2655,7 @@ mod tests {
         RespostaHttpInterna {
             status,
             content_type: Some("text/html; charset=UTF-8".to_string()),
+            data: None,
             corpo: b"<!DOCTYPE html><title>Just a moment...</title>".to_vec(),
         }
     }

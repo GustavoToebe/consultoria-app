@@ -35,15 +35,15 @@ public final class FormasDePagamentoDoAluno {
 
     /**
      * @param infinitePayPronta a regra de hoje do {@code pagamentoOnline}: módulo da InfinitePay ligado e credencial do treinador
-     * @param planoTemLink      o plano comercial da cobrança tem {@code linkDePagamento}
+     * @param algumaAceitaLink  alguma mensalidade em aberto tem o preço do plano, e o plano tem {@code linkDePagamento}
      * @param cobrancaAberta    a cobrança está ABERTA (o Pix só vale para ela)
      */
-    public static List<Forma> decidir(Ligadas ligadas, boolean infinitePayPronta, boolean planoTemLink, boolean cobrancaAberta) {
+    public static List<Forma> decidir(Ligadas ligadas, boolean infinitePayPronta, boolean algumaAceitaLink, boolean cobrancaAberta) {
         List<Forma> formas = new ArrayList<>(4);
         if (ligadas.infinitePay() && infinitePayPronta) {
             formas.add(Forma.INFINITEPAY);
         }
-        if (ligadas.linkProprio() && planoTemLink) {
+        if (ligadas.linkProprio() && algumaAceitaLink) {
             formas.add(Forma.LINK_PROPRIO);
         }
         if (ligadas.pix() != null && cobrancaAberta) {

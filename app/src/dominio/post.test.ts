@@ -5,8 +5,8 @@ import type { DocumentoDoPost, EstiloDoPost, PaginaDoPost, Post, TamanhoDaMarca,
 import { contraste } from '../tema/tokens';
 import { ajustarTexto, entrelinhaDoTexto, FORMATOS_DA_ARTE, type Arte, type ElementoDaArte, type TextoDaArte } from './arte';
 import {
-  arrobaDe, arteDoPost, brilhoDe, CAMPOS_DO_TIPO, CLARO, NOITE, comContrasteCorrigido, comEstilo, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, LIMITES_DO_POST, logoDaPagina, logoEscura,
-  hashtagsDe, legendaParaColar, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, posicoesDoTexto, postAlterado, problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema, type PostEmEdicao,
+  arrobaDe, arteDoPost, brilhoDe, CAMPOS_DO_TIPO, CLARO, NOITE, comContrasteCorrigido, comEstilo, contrasteBaixo, dadosDoPost, duplicarPagina, escritoNaPagina, limiteDosItens, LIMITES_DO_POST, logoDaPagina, logoEscura,
+  hashtagsDe, legendaParaColar, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, posicoesDoTexto, postAlterado, problemasDaPagina, rascunhoDe, textosDoConsumo, textoDoProblema, type PostEmEdicao,
 } from './post';
 import { SUGESTOES, sugestoesDoDia } from './sugestoesDePost';
 
@@ -31,7 +31,7 @@ const PAGINAS: Partial<PaginaDoPost>[] = [
   { titulo: 'Sem imagem escolhida', fundo: 'IMAGEM' },
 ];
 const TIPOS = Object.keys(CAMPOS_DO_TIPO) as TipoDePagina[];
-const ESTILOS: EstiloDoPost[] = ['IMPACTO', 'ELEGANTE', 'MODERNO', 'MINIMALISTA', 'TEXTO', 'NEON'];
+const ESTILOS: EstiloDoPost[] = ['IMPACTO', 'ELEGANTE', 'MODERNO', 'MINIMALISTA', 'TEXTO', 'NEON', 'MANCHETE'];
 /** Palavras de verdade até o tamanho pedido. */
 const ate = (n: number) => LONGO.repeat(3).slice(0, n).trim();
 /** A página de cada tipo com todos os campos, no tamanho pedido (`cheio`: o máximo que a API aceita). */
@@ -43,7 +43,7 @@ function completa(tipo: TipoDePagina, cheio: boolean): Partial<PaginaDoPost> {
     tipo,
     titulo: cheio ? ate(LIMITES_DO_POST.tituloDaPagina) : 'Organize a sua semana',
     texto: cheio ? ate(LIMITES_DO_POST.textoDaPagina) : 'Um passo de cada vez.',
-    itens: cheio ? itens(LIMITES_DO_POST.itensDaLista, LIMITES_DO_POST.itemDaLista) : curto('').itens,
+    itens: cheio ? itens(limiteDosItens(tipo).quantos, limiteDosItens(tipo).tamanho) : curto('').itens,
     colunas: [coluna(tipo === 'COMPARACAO' ? 'Sem agenda' : ''), coluna(tipo === 'COMPARACAO' ? 'Com agenda' : '')],
   };
 }
@@ -65,6 +65,8 @@ const casos = () => [
   ...['#000000', '#FFFFFF', '#F2C94C', '#000080', '#0F766E'].map((destaque) => gerar(documento([{ ...completa('CAPA', false), fundo: 'DESTAQUE' }],
     { estilo: 'NEON', cores: { fundo: '#FFFFFF', texto: '#000000', destaque } }), 'FEED', true)),
   ...(['SO_NOME', 'GRANDE'] as const).map((tamanhoDaMarca) => gerar(documento([completa('LISTA', false)], { estilo: 'TEXTO', tamanhoDaMarca }), 'FEED', true)),
+  // Com outra página depois: a seta da Manchete aparece.
+  ...FORMATOS_DA_ARTE.map((formato) => gerar(documento([completa('CAPA', false), completa('TEXTO', false)], { estilo: 'MANCHETE', formato, cores: paletasDoPost('#C8102E')[1].cores }), formato, true)),
 ];
 
 test('a arte é a mesma do servidor (paridade-post/casos.json)', () => {
@@ -283,8 +285,8 @@ test('nomes de arquivo e consumo', () => {
   expect(nomeDoArquivo('Vagas de março!', 'FEED', 1)).toBe('vagas-de-marco-feed.jpg');
   expect(nomeDoArquivo('Vagas', 'STORIES', 3)).toBe('vagas-stories.zip');
   expect(nomeDoArquivo('🙂', null, 1)).toBe('post.zip');
-  expect(textoDoConsumo({ minimo: 1, maximo: 2 })).toBe('Gasta de 1 a 2 créditos');
-  expect(textoDoConsumo({ minimo: 1, maximo: 1 })).toBe('Gasta 1 crédito');
+  expect(textosDoConsumo({ minimo: 22, maximo: 79, disponivel: 1240 })).toEqual({ previsto: 'Previsto: de 22 a 79 créditos', saldo: 'Você tem 1.240. Só cobra o que usar' });
+  expect(textosDoConsumo({ minimo: 1, maximo: 1, disponivel: 5 }).previsto).toBe('Previsto: 1 crédito');
 });
 
 describe('sugestões', () => {
@@ -304,4 +306,14 @@ describe('sugestões', () => {
       expect(JSON.stringify(s)).not.toMatch(/em alta|viral|tend[êe]ncia|mais curtid|emagre|caloria|\bdor\b|les[ãa]o|suplement|rem[ée]dio|—/i);
     }
   });
+});
+
+test('a origem do texto de aluno sobrevive a salvar, reabrir e duplicar; a lista vazia da API não conta como mudança', () => {
+  const base = novoPost({ corPrimaria: '#C8102E', fonteTitulo: 'PADRAO' } as Parameters<typeof novoPost>[0],
+    { titulo: 'Post fictício', paginas: [{ tipo: 'FEEDBACKS', itens: ['Muito bom'], origens: ['x'] }, { tipo: 'TEXTO' }] });
+  expect(dadosDoPost(base).documento.paginas.map((p) => p.origens)).toEqual([['x'], undefined]);
+  expect(rascunhoDe(base).documento.paginas[0].origens).toEqual(['x']);
+  expect(duplicarPagina(base.documento.paginas, 0)[1].origens).toEqual(['x']);
+  const daApi = { ...base, documento: { ...base.documento, paginas: base.documento.paginas.map((p) => ({ ...p, origens: p.origens ?? [] })) } };
+  expect(postAlterado(rascunhoDe(daApi), daApi)).toBe(false);
 });

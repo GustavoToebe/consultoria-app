@@ -15,9 +15,9 @@ import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.execucao.RegistroPeso;
 import br.com.treinos.api.execucao.RegistroPesoRepository;
-import br.com.treinos.api.lesoes.LesaoAluno.Situacao;
-import br.com.treinos.api.lesoes.LesaoDtos.LesaoRequest;
-import br.com.treinos.api.lesoes.LesaoService;
+import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoRequest;
+import br.com.treinos.api.cuidados.CuidadoSaude;
+import br.com.treinos.api.cuidados.CuidadoService;
 import br.com.treinos.api.mobilidade.PlanoMobilidadeService;
 import br.com.treinos.api.pastas.PastaDtos.PastaRequest;
 import br.com.treinos.api.pastas.PastaPlano;
@@ -112,8 +112,8 @@ public class SeedHistoricoDemo {
 
     private enum Situacao5 { MEIO, ABERTA, AVISO, ATRASADA, ENVIADA_ONTEM }
 
-    private record Lesao(String regiao, String descricao, int inicioHaDias, Integer fimHaDias, Situacao situacao,
-                         String observacao) {
+    private record Lesao(CuidadoSaude.Regiao regiao, CuidadoSaude.Lado lado, String descricao, int inicioHaDias, Integer fimHaDias,
+                         boolean emRecuperacao, String observacao) {
     }
 
     /**
@@ -128,22 +128,22 @@ public class SeedHistoricoDemo {
             new Perfil("Ana Ribeiro", List.of(FB, FB, FB, ABC, ABC), List.of(1, 1, 2, 2, 2), List.of(0, 0, 1, 1, 1),
                     Situacao5.MEIO, 12, "Mobilidade matinal", null),
             new Perfil("Bruno Costa", List.of(AB, AB, AB, AB, ABCDE), List.of(2, 2, 3, 3, 3), List.of(1, 1, 1, 3, 3),
-                    Situacao5.ABERTA, 1, null, new Lesao("Ombro direito",
-                    "Desconforto leve ao elevar o braço acima da cabeça.", 40, null, Situacao.EM_RECUPERACAO,
+                    Situacao5.ABERTA, 1, null, new Lesao(CuidadoSaude.Regiao.OMBRO,
+                    CuidadoSaude.Lado.DIREITO, "Desconforto leve ao elevar o braço acima da cabeça.", 40, null, true,
                     "Evitar desenvolvimento pesado até melhorar.")),
             new Perfil("Carla Mendes", List.of(PPL1, PPL1, PPL2, PPL2, PPL3), List.of(3, 4, 4, 4, 5), List.of(0, 0, 0, 2, 2),
                     Situacao5.AVISO, 3, null, null),
             new Perfil("Diego Alves", List.of(ABCDE, ABCDE, ABCDE, PPL4, PPL4), List.of(4, 5, 5, 6, 6), List.of(1, 1, 3, 3, 3),
                     Situacao5.ATRASADA, -2, "Pré-treino de pernas", null),
             new Perfil("Eduarda Lima", List.of(FB, AB, AB, AB, AB), List.of(5, 6, 6, 7, 7), List.of(0, 0, 1, 1, 1),
-                    Situacao5.ENVIADA_ONTEM, 0, null, new Lesao("Joelho esquerdo",
-                    "Dor ao agachar fundo, já resolvida.", 150, 90, Situacao.RECUPERADA, "Liberada para treinar normalmente.")),
+                    Situacao5.ENVIADA_ONTEM, 0, null, new Lesao(CuidadoSaude.Regiao.JOELHO,
+                    CuidadoSaude.Lado.ESQUERDO, "Dor ao agachar fundo, já resolvida.", 150, 90, false, "Liberada para treinar normalmente.")),
             new Perfil("Felipe Rocha", List.of(ABC, ABC, ABC, ABC, ABCDE), List.of(6, 7, 7, 8, 8), List.of(2, 2, 2, 4, 4),
                     Situacao5.MEIO, 20, "Lombar e cadeia posterior", null),
             new Perfil("Gabriela Nunes", List.of(PPL2, PPL2, PPL2, FB, FB), List.of(7, 8, 8, 9, 9), List.of(0, 1, 1, 1, 1),
                     Situacao5.ABERTA, 1, null, null),
             new Perfil("Henrique Souza", List.of(AB, ABC, ABC, ABC, ABC), List.of(8, 9, 9, 10, 10), List.of(3, 3, 3, 3, 4),
-                    Situacao5.MEIO, 10, null, new Lesao("Lombar", "Incômodo ao fazer terra.", 20, null, Situacao.ATIVA,
+                    Situacao5.MEIO, 10, null, new Lesao(CuidadoSaude.Regiao.LOMBAR, null, "Incômodo ao fazer terra.", 20, null, false,
                     "Carga reduzida nos exercícios de dobradiça.")),
             new Perfil("Isabela Martins", List.of(FB, FB, PPL5, PPL5, PPL5), List.of(9, 10, 10, 1, 1), List.of(0, 0, 0, 1, 1),
                     Situacao5.MEIO, 16, "Pós-treino global", null),
@@ -170,7 +170,7 @@ public class SeedHistoricoDemo {
     private final PlanoDietaService dietas;
     private final PlanoMobilidadeService mobilidades;
     private final ReceitaService receitas;
-    private final LesaoService lesoes;
+    private final CuidadoService cuidados;
     private final UsuarioRepository usuarios;
     private final RegistroPesoRepository pesoRepo;
     private final AtualizacaoRepository atualizacaoRepo;
@@ -182,7 +182,7 @@ public class SeedHistoricoDemo {
 
     public SeedHistoricoDemo(AlunoService alunos, ConviteService convites, PastaService pastas, PastaRepository pastaRepo,
                              PlanoTreinoService treinos, PlanoDietaService dietas, PlanoMobilidadeService mobilidades,
-                             ReceitaService receitas, LesaoService lesoes, UsuarioRepository usuarios,
+                             ReceitaService receitas, CuidadoService cuidados, UsuarioRepository usuarios,
                              RegistroPesoRepository pesoRepo, AtualizacaoRepository atualizacaoRepo,
                              QuestionarioResolver questionarios, ValidadorAtualizacao validadorAtualizacao,
                              ExecucaoUpsert execucoes, TransactionTemplate tx, JsonMapper json) {
@@ -194,7 +194,7 @@ public class SeedHistoricoDemo {
         this.dietas = dietas;
         this.mobilidades = mobilidades;
         this.receitas = receitas;
-        this.lesoes = lesoes;
+        this.cuidados = cuidados;
         this.usuarios = usuarios;
         this.pesoRepo = pesoRepo;
         this.atualizacaoRepo = atualizacaoRepo;
@@ -318,8 +318,10 @@ public class SeedHistoricoDemo {
         }
         if (p.lesao() != null) {
             Lesao l = p.lesao();
-            lesoes.criar(aluno, new LesaoRequest(l.regiao(), l.descricao(), hoje.minusDays(l.inicioHaDias()),
-                    l.fimHaDias() == null ? null : hoje.minusDays(l.fimHaDias()), l.situacao(), l.observacao()), treinador);
+            cuidados.criar(aluno, new CuidadoRequest(CuidadoSaude.Tipo.LESAO, null, null, null, null, null, l.descricao(), l.regiao(), null,
+                    l.lado(), null, null, hoje.minusDays(l.inicioHaDias()), l.fimHaDias() == null ? null : hoje.minusDays(l.fimHaDias()),
+                    l.fimHaDias() == null ? CuidadoSaude.Situacao.CONFIRMADO : CuidadoSaude.Situacao.RESOLVIDO, l.emRecuperacao(), null,
+                    null, l.observacao(), null, null), treinador);
         }
         NavigableMap<LocalDate, BigDecimal> pesos = pesoSemanal(idx, fins.get(0).minusDays(29), hoje, fins);
         int atualizacoes = fecharPastas(idx, p, aluno, pastasIds, fins, hoje, pesos, treinador, modeloAtualizacao);
@@ -432,7 +434,7 @@ public class SeedHistoricoDemo {
                 boolean concluida = rnd.nextInt(50) != 0;
                 if (execucoes.gravar(new ExecucaoUpsert.Linha(UUID.randomUUID(), consultoria, aluno, versaoId, s.uid(),
                         e.uid(), x.uid(), e.exercicioId(), x.deTrabalho(), d, carga, "kg",
-                        reps, concluida, null, quando, x.deTrabalho(), null, null, null, null, null, null, null))) {
+                        reps, concluida, null, quando, x.deTrabalho(), null, null, null, null, null, null, null, false))) {
                     gravadas++;
                 }
             }

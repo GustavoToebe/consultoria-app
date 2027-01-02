@@ -234,6 +234,13 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
                 Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
     }
 
+    private int paraValidarNoCartao(JsonNode quem, String campeonato) throws Exception {
+        for (JsonNode d : api.get(EQUIPE, quem, 200)) {
+            if (campeonato.equals(d.get("id").asString())) return d.get("paraValidar").asInt();
+        }
+        throw new AssertionError("campeonato fora da lista");
+    }
+
     private int status(MockHttpServletRequestBuilder pedido, JsonNode login, Object corpo) {
         try {
             pedido.header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login));
@@ -327,6 +334,10 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
         JsonNode falta = api.post(EQUIPE + "/" + id + "/encerrar", admin, Map.of(), 409);
         assertThat(falta.get("codigo").asString()).isEqualTo("TENTATIVAS_PENDENTES");
         assertThat(falta.toString()).contains("Falta validar 1 tentativa antes de encerrar.");
+        // Com a trava "só os próprios alunos", o aviso sai sem número.
+        JsonNode travado = membro(Set.of("TREINO_LER", "COMUNIDADE_MODERAR"), true, ApiDeTeste.emailUnico("travado"));
+        assertThat(api.post(EQUIPE + "/" + id + "/encerrar", travado, Map.of(), 409).toString())
+                .contains("Ainda há tentativas a validar antes de encerrar.");
         api.put(tentativa(id, UUID.randomUUID()), logins.get(BIA), envio("120", 1), 409);
         // Enviada a tempo, validada depois do fim: conta.
         validar(pendente);
@@ -448,7 +459,7 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
         inscrever(BIA, id);
         UUID daAna = enviar(ANA, id, "100", 1);
         UUID daBia = enviar(BIA, id, "90", 1);
-        api.post("/alunos/" + alunos.get(ANA) + "/lesoes", admin, Map.of("regiao", "Ombro", "situacao", "ATIVA"), 200);
+        api.post("/alunos/" + alunos.get(ANA) + "/cuidados", admin, Map.of("tipo", "LESAO", "regiao", "OMBRO"), 200);
 
         // Colega: não envia por cima, não apaga e não abre.
         api.put(tentativa(id, daAna), logins.get(BIA), envio("100", 1), 404);
@@ -479,6 +490,9 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
         String email = ApiDeTeste.emailUnico("travado");
         JsonNode travado = membro(Set.of("TREINO_LER", "COMUNIDADE_MODERAR"), true, email);
         jdbc.update("update aluno set responsavel_id = (select id from usuario where email = ?) where id = ?", email, alunos.get(BIA));
+        // A contagem do cartão é só dos próprios alunos, como a fila.
+        assertThat(paraValidarNoCartao(travado, id)).isEqualTo(1);
+        assertThat(paraValidarNoCartao(admin, id)).isEqualTo(2);
         JsonNode dele = api.get(FILA, travado, 200);
         assertThat(dele.get("total").asInt()).isEqualTo(1);
         assertThat(dele.at("/itens/0/id").asString()).isEqualTo(daBia.toString());

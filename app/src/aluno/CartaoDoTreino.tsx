@@ -14,11 +14,15 @@ import {
   type NumeroDoCartao,
   type Proporcao,
 } from '../dominio/cartaoDoTreino';
+import { conteudoFalado, type ConteudoDoCartao } from '../dominio/conteudoDoCartao';
+import { NOME_DA_RARIDADE } from '../dominio/gamificacao';
 import { LAYOUTS_DO_CARTAO, listaDoCartao, MAXIMO_NA_LISTA, type DiaDaSemanaNoCartao, type LayoutDoCartao, type ListaDoCartao } from '../dominio/layoutsDoCartao';
 import { contraste } from '../tema/tokens';
 import {
   alturaDoDesenho, coluna, compor, consultoriaNoCartao, escritor, icone, LARGURA, linha, MARGEM, rodapeOvertraining, UTIL, VERMELHO, type Bloco, type Parada, type Parte,
 } from './cartao/blocosDoCartao';
+import { EmblemaNoSvg } from './cartao/estilos/EmblemaNoSvg';
+import { Destaque } from './cartao/estilos/meio';
 import { SvgDoCartao } from './cartao/SvgDoCartao';
 
 /** `id` do elemento que envolve o cartão: na web a imagem sai do `<svg>` dentro dele. */
@@ -47,6 +51,8 @@ export interface DadosDoCartao {
   sequencia: string | null;
   /** O símbolo e "Overtraining" no rodapé (D8). */
   via: boolean;
+  /** O que Conquistas e Elo escrevem; sem ele, os dois saem como o clássico. */
+  conteudo?: ConteudoDoCartao | null;
 }
 
 const DOURADO = '#F2C94C';
@@ -66,6 +72,8 @@ const ESCURECIMENTO: Record<LayoutDoCartao, { topo: Parada[]; folga: number; bas
   lista: { topo: [[0, 0.72]], folga: 59, base: 0.78, sombra: 0.6 },
   melhores: { topo: [[0, 0.45], [96, 0]], folga: 74, base: 0.8, sombra: 0.65 },
   semana: { topo: [[0, 0.45], [96, 0]], folga: 66, base: 0.8, sombra: 0.65 },
+  conquistas: { topo: [[0, 0.55], [141, 0]], folga: 138, base: 0.88, sombra: 0.6 },
+  elo: { topo: [[0, 0.55], [141, 0]], folga: 138, base: 0.88, sombra: 0.6 },
 };
 
 const TROFEU = 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4';
@@ -123,7 +131,47 @@ function desenhar(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao
 
   const montar = (meio: Bloco, pe: (Bloco | null)[], vao: number): Desenho => ({ ...compor({ consultoria, meio, pe, vao, altura, naFoto }), topo, exercicios: 0 });
 
-  if (layout === 'classico') return montar(tituloCheio(44, 14, 0.85), [numeros(12), rodape], 16);
+  if ((layout === 'conquistas' || layout === 'elo') && d.conteudo) {
+    const { titulo, descricao, meio, rodape: linhaDeBaixo } = d.conteudo;
+    const alto = altura > 500;
+    const mostrados = meio?.tipo === 'emblemas' ? meio.emblemas : [];
+    const mais = meio?.tipo === 'emblemas' ? meio.mais : null;
+    // Na foto, os emblemas (ou o elo) ficam ao lado do texto, embaixo: no meio, cobririam o rosto.
+    const aoLado = naFoto && !!meio;
+    const lado = aoLado ? (mostrados.length > 1 ? 44 : 88) : mostrados.length > 1 ? (alto ? 84 : 64) : alto ? 196 : 124;
+    const daFigura = lado * Math.max(1, mostrados.length) + 6 * Math.max(0, mostrados.length - 1);
+    const lugar = naFoto ? {} : { x: LARGURA / 2, ancora: 'middle' as const };
+    const util = aoLado ? UTIL - daFigura - 12 : UTIL;
+    let figura: Bloco | null = null;
+    if (mostrados.length > 1 && aoLado) {
+      figura = { altura: lado, desenhar: (y) => mostrados.map((e, i) => <EmblemaNoSvg key={e.tipo} face={e} x={LARGURA - MARGEM - daFigura + i * (lado + 6)} y={y} lado={lado} />) };
+    } else if (mostrados.length > 1) {
+      const passo = (UTIL - (mais ? 40 : 0)) / mostrados.length;
+      const nomes = mostrados.map((e, i) => cabendo(e.titulo, passo - 8, { tamanho: 12, peso: 600, x: MARGEM + passo * (i + 0.5), ancora: 'middle' }, 2));
+      figura = coluna(8, [
+        linha([
+          { altura: lado, desenhar: (y) => mostrados.map((e, i) => <EmblemaNoSvg key={e.tipo} face={e} x={MARGEM + passo * (i + 0.5) - lado / 2} y={y} lado={lado} />) },
+          ...(mais ? [t(mais, { tamanho: 15, peso: 700, x: LARGURA - MARGEM, ancora: 'end' })] : []),
+        ]),
+        // Pelo topo: um nome de duas linhas não desce os vizinhos.
+        { altura: Math.max(...nomes.map((n) => n.altura)), desenhar: (y) => nomes.map((n) => n.desenhar(y)) },
+      ]);
+    } else if (meio?.tipo === 'emblemas' || meio?.tipo === 'elo') {
+      const cx = aoLado ? LARGURA - MARGEM - lado / 2 : LARGURA / 2;
+      figura = { altura: lado, desenhar: (y) => <Destaque meio={meio} cx={cx} cy={y + lado / 2} lado={lado} folga={1} fundo={fundo === 'claro' ? 'CLARO' : 'ESCURO'} /> };
+    }
+    const etiqueta = layout === 'elo' ? 'ELO ATUAL' : mostrados.length === 1 ? `EMBLEMA · ${NOME_DA_RARIDADE[mostrados[0]!.raridade].toLocaleUpperCase('pt-BR')}` : null;
+    const textos = coluna(6, [
+      etiqueta ? t(etiqueta, { tamanho: 11, peso: 700, entreLetras: 0.2, ...lugar, ...apoio(0.85) }) : null,
+      cabendo(titulo, util, { tamanho: 40, peso: 800, linha: 1.05, ...lugar }, mostrados.length > 1 ? 1 : 2),
+      descricao ? cabendo(descricao, util, { tamanho: 14, linha: 1.35, ...lugar, ...apoio(0.9) }, 2) : null,
+    ]);
+    const nomesNaFoto = aoLado && mostrados.length > 1 ? cabendo([...mostrados.map((e) => e.titulo), ...(mais ? [mais] : [])].join(' · '), UTIL, { tamanho: 14, linha: 1.35, ...apoio(0.9) }, 2) : null;
+    const centro = aoLado && figura ? coluna(8, [linha([textos, figura]), nomesNaFoto]) : coluna(22, [figura, textos]);
+    return montar(centro, [cabendo(linhaDeBaixo, UTIL, { tamanho: 13, ...lugar, ...apoio(0.85) }), rodape], 16);
+  }
+
+  if (layout === 'classico' || layout === 'conquistas' || layout === 'elo') return montar(tituloCheio(44, 14, 0.85), [numeros(12), rodape], 16);
 
   if (layout === 'lista') {
     const inicio = TOPO + lado + 18;
@@ -243,6 +291,9 @@ export const inicioDosTextosNaFoto = (dados: DadosDoCartao, layout: LayoutDoCart
  * aparecem, com as séries feitas por tipo ("Cadeira flexora: 1 Aquecimento, 2 FS, 3 WS"), e "e mais N exercícios".
  */
 export function rotuloDoCartao(dados: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao, proporcao: Proporcao): string {
+  const nome = LAYOUTS_DO_CARTAO.find((l) => l.id === layout)!.rotulo;
+  const comeco = `Cartão do treino, layout ${nome}, fundo ${ROTULO_DO_FUNDO[fundo]}, ${ROTULO_DA_PROPORCAO[proporcao]}`;
+  if ((layout === 'conquistas' || layout === 'elo') && dados.conteudo) return `${comeco}: ${conteudoFalado(dados.conteudo)}.`;
   const partes = [`${dados.titulo}, ${dados.linhaDoTreino}`];
   const numeros = dados.numeros.filter((n) => layout === 'classico' || layout === 'lista' || n.rotulo === 'Duração' || (layout === 'semana' && n.rotulo === 'Volume'));
   if (numeros.length) partes.push(numeros.map((n) => n.falado).join(', '));
@@ -255,12 +306,11 @@ export function rotuloDoCartao(dados: DadosDoCartao, layout: LayoutDoCartao, fun
   }
   if (layout === 'melhores') partes.push(`Melhores séries: ${dados.melhores.map((m) => `${m.nome} ${m.serie}${m.recorde ? ' (recorde)' : ''}`).join('; ')}`);
   if (layout === 'semana') partes.push(`Treinos em ${dados.dias.filter((d) => d.treinou).length} dos últimos 7 dias${dados.sequencia ? `, ${dados.sequencia}` : ''}`);
-  const nome = LAYOUTS_DO_CARTAO.find((l) => l.id === layout)!.rotulo;
-  return `Cartão do treino, layout ${nome}, fundo ${ROTULO_DO_FUNDO[fundo]}, ${ROTULO_DA_PROPORCAO[proporcao]}: ${partes.join('. ')}. ${dados.nomeDaConsultoria}.`;
+  return `${comeco}: ${partes.join('. ')}. ${dados.nomeDaConsultoria}.`;
 }
 
 /**
- * O cartão do treino concluído em SVG, 9:16 ou 4:5, nos quatro layouts aprovados em 21/12: a logo e o nome da consultoria
+ * O cartão do treino concluído em SVG, 9:16 ou 4:5, nos quatro layouts aprovados em 21/12 e em Conquistas e Elo (31/12): a logo e o nome da consultoria
  * em cima, o que o layout mostra embaixo e "Overtraining" no rodapé. O mesmo desenho é a prévia na tela (escalado) e a
  * imagem que sai: no celular por `toDataURL` do `Svg` (`ref`), na web pelo `<svg>` dentro de `ID_DO_CARTAO`. Sem peso
  * corporal, medidas, dieta nem o nome do aluno. Cores e fonte fixas: é uma imagem, não segue o tema.

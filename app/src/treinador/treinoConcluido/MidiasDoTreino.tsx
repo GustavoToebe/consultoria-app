@@ -6,6 +6,7 @@ import { ErroApi } from '../../api/cliente';
 import { arquivoDaFotoParaTreinador, linkDoVideoParaTreinador } from '../../api/rotas';
 import type { MidiaDaSessao, MidiasDaSessaoResponse } from '../../api/tipos';
 import { gradeDasMiniaturas } from '../../dominio/gradeDeFotos';
+import { FOTO_INDISPONIVEL, VIDEO_INDISPONIVEL } from '../../dominio/midiaDoTreino';
 import { rotuloDaFoto, separarMidias } from '../../dominio/treinoConcluidoNaFicha';
 import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -55,12 +56,12 @@ export function MidiasDoTreino({ alunoId, sessaoId, lista, aoAbrirFoto }: {
             <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`Abrir ${rotuloDaFoto(i, fotos.length).toLowerCase()}`}
               onPress={() => aoAbrirFoto({ fotos, indice: i })} style={estilos.miniatura}>
               <ImagemProtegida chave={`treino-foto:${f.id}`} carregar={() => arquivoDaFotoParaTreinador(alunoId, sessaoId, f.id)}
-                descricao={rotuloDaFoto(i, fotos.length)} tamanho={grade.tamanho} altura={Math.round(grade.tamanho / PROPORCAO)} dentroDeBotao />
+                descricao={rotuloDaFoto(i, fotos.length)} tamanho={grade.tamanho} altura={Math.round(grade.tamanho / PROPORCAO)} dentroDeBotao textoSemArquivo={FOTO_INDISPONIVEL} />
             </Pressable>
           ))}
         </View>
       ) : null}
-      {videos.map((v) => <VideoDoTreino key={v.id} midia={v} buscarLink={() => linkDoVideoParaTreinador(alunoId, sessaoId, v.id)} />)}
+      {videos.map((v) => <VideoDoTreino key={v.id} midia={v} textoSemArquivo={VIDEO_INDISPONIVEL} buscarLink={() => linkDoVideoParaTreinador(alunoId, sessaoId, v.id)} />)}
     </View>
   );
 }
@@ -86,7 +87,7 @@ export function FotoDoTreinoAberta({ alunoId, sessaoId, abertas, aoMudar, aoVolt
       </View>
       {largura > 0 ? (
         <ImagemProtegida chave={`treino-foto-grande:${foto.id}`} carregar={() => arquivoDaFotoParaTreinador(alunoId, sessaoId, foto.id)}
-          descricao={titulo} tamanho={largura} altura={Math.min(Math.round(largura / PROPORCAO), 640)} ajuste="contain" />
+          descricao={titulo} tamanho={largura} altura={Math.min(Math.round(largura / PROPORCAO), 640)} ajuste="contain" textoSemArquivo={FOTO_INDISPONIVEL} />
       ) : null}
       {fotos.length > 1 ? (
         <View style={estilos.linha}>

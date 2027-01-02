@@ -106,11 +106,11 @@ export function ConteudoDoAcessoPausado({
         <View style={estilos.acoes}>
           <ContatoDoAcessoPausado whatsapp={whatsapp} email={email} mensagem={mensagem} principal />
           {/* Com o Pix na linha da cobrança, a forma já está na tela: a frase de "combinar" o contradiria. */}
-          {podePagar && acoesDoCartao.length === 0 ? <Texto variante="suave">{TEXTO_SEM_LINK}</Texto> : null}
+          {podePagar && acoesDoCartao.length === 0 ? <Texto>{TEXTO_SEM_LINK}</Texto> : null}
         </View>
       );
     }
-    return <Texto variante="suave">{TEXTO_SEM_VENCIDA}</Texto>;
+    return <Texto>{TEXTO_SEM_VENCIDA}</Texto>;
   };
 
   const subtitulo = !podePagar
@@ -121,7 +121,7 @@ export function ConteudoDoAcessoPausado({
     <>
       <View style={estilos.cabecalho}>
         <Texto variante="titulo" nivel={1}>Seu acesso está pausado</Texto>
-        <Texto variante="suave">{subtitulo}</Texto>
+        <Texto>{subtitulo}</Texto>
       </View>
 
       {falha ? falha : !dados && carregando ? (
@@ -134,7 +134,7 @@ export function ConteudoDoAcessoPausado({
               {acaoPrincipal()}
               <View style={estilos.acoes}>
                 {botaoVerificar}
-                {avisoPendente ? <Texto variante="suave" accessibilityLiveRegion="polite" aria-live="polite">{avisoPendente}</Texto> : null}
+                {avisoPendente ? <Texto accessibilityLiveRegion="polite" aria-live="polite">{avisoPendente}</Texto> : null}
               </View>
             </View>
           </Cartao>

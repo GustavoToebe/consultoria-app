@@ -140,13 +140,16 @@ function ancora({ lugar, alinhar }: TextoDaArte): { x: number; ancorado: 'start'
   return { x: lugar.x + lugar.largura / 2, ancorado: 'middle' };
 }
 
+/** Sem isto o Chromium no Linux mede a letra no tamanho da tela e arredonda cada avanço: o texto sai com outra largura que a do arquivo. */
+const MEDIDA_DO_ARQUIVO = { textRendering: 'geometricPrecision' };
+
 /** As linhas na linha de base do arquivo (SVG: o `Text` do React Native não deixa escolher a base). O `nome` do grupo já as lê. */
 function LinhasDeTexto({ fonte, cor, brilho, tamanho, linhas, x, ancorado, largura, altura, proporcao }: {
   fonte: FonteDaArte; cor: string; brilho?: BrilhoDaArte; tamanho: number; linhas: { texto: string; base: number }[]; x: number; ancorado: 'start' | 'middle' | 'end'; largura: number; altura: number; proporcao: string;
 }) {
   const familia = useFamiliaCarregada(FAMILIAS_DA_ARTE[fonte]);
   const escrever = (traco: object) => linhas.map((linha, i) => (
-    <SvgTexto key={i} x={x} y={linha.base} fontSize={tamanho} fontFamily={familia} textAnchor={ancorado} {...traco}>{linha.texto}</SvgTexto>
+    <SvgTexto key={i} x={x} y={linha.base} fontSize={tamanho} fontFamily={familia} textAnchor={ancorado} {...MEDIDA_DO_ARQUIVO} {...traco}>{linha.texto}</SvgTexto>
   ));
   return (
     <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>

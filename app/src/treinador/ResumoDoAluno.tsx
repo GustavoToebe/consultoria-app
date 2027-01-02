@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { ChevronRight, CircleAlert, Plus, TriangleAlert } from 'lucide-react-native';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useHojeIso } from '../aluno/useDiaDeHoje';
@@ -28,11 +29,12 @@ import { textoDoErro } from '../ui/erros';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
+import { AtalhosDosPlanos } from './AtalhosDosPlanos';
 import { AtividadeRecente } from './AtividadeRecente';
 import type { useAcompanhamentoDoAluno } from './CartaoFrequencia';
 import { CartaoGamificacaoDoAluno } from './gamificacao/CartaoGamificacaoDoAluno';
 import { ICONE_DO_SELO } from './iconesDosSelos';
-import { AvisoDeLesoesNoResumo, UltimaMedicao } from './PesoELesoesNoResumo';
+import { AvisoDeCuidadosNoResumo, UltimaMedicao } from './PesoECuidadosNoResumo';
 import { usePlanosDaPasta, type CargaDosPlanos } from './usePlanosDaPasta';
 import { useCarregarDaFicha, useRevalidarAoVoltar } from './cacheDaFicha';
 
@@ -92,10 +94,12 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
   const selo = a ? statusAtualizacaoTreinador(a, hoje) : null;
   const f = dados?.frequencia ?? null;
   const treinos = f ? treinosDoResumo(f, periodoDaSemana(hoje).inicio, hoje) : null;
-  // Sem pasta vigente, as listas de planos (as mesmas rotas e permissões da aba Planos) dizem qual pasta aberta só tem
-  // rascunho. Lista que falhou, não chegou ou que a pessoa não lê deixa a pasta como "aberta".
+  // As listas de planos (as mesmas rotas e permissões da aba Planos) servem os botões Treino, Dieta e Mobilidade da pasta em
+  // uso (a vigente ou a única aberta) e, sem pasta vigente, dizem qual pasta aberta só tem rascunho. Lista que falhou, não chegou ou que a pessoa não lê deixa a pasta como "aberta".
   const abertas = dados && !pasta ? dados.pastas.filter((p) => !p.concluidaEm) : [];
-  const { cargas } = usePlanosDaPasta(aluno.id, abertas[0]?.id ?? null, 0);
+  const emUso = pasta ?? (abertas.length === 1 ? abertas[0] : null);
+  const [geracaoDosPlanos, setGeracaoDosPlanos] = useState(0);
+  const { cargas, planos, falhou: listasQueFalharam } = usePlanosDaPasta(aluno.id, (emUso ?? abertas[0])?.id ?? null, geracaoDosPlanos);
   const lista = (c: CargaDosPlanos) => (c.erro ? null : c.dados ?? null);
   const listas = { treino: lista(cargas.treino), dieta: lista(cargas.dieta), mobilidade: lista(cargas.mobilidade) };
   const rascunhos = new Set(abertas.filter((p) => pastaSoComRascunho(planosDaPasta(p.id, listas, temFuncionalidade('MOBILIDADE')))).map((p) => p.id));
@@ -160,7 +164,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
         ) : null}
       </Cartao>
 
-      {tresColunas && sensivel ? <AvisoDeLesoesNoResumo alunoId={aluno.id} aoVerLesoes={() => aoAbrirAba('ficha')} /> : null}
+      {tresColunas && sensivel ? <AvisoDeCuidadosNoResumo alunoId={aluno.id} aoVerCuidados={() => aoAbrirAba('ficha')} /> : null}
 
       {/* Planejamento e medição lado a lado no PC; em ultralarga, Atividade recente entra como 3ª coluna. */}
       <View style={estilos.linha}>
@@ -191,6 +195,16 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
                   ) : null}
                 </>
               ) : planejamento.linha ? <Texto>{planejamento.linha}</Texto> : null}
+              {emUso && planos && abas.includes('planos') ? (
+                <AtalhosDosPlanos alunoId={aluno.id} pasta={emUso} planos={planos} cargas={cargas} falhou={listasQueFalharam}
+                  aoAbrirPasta={() => aoAbrirPasta(emUso.id)} aoCriar={() => setGeracaoDosPlanos((g) => g + 1)} />
+              ) : null}
+              {/* Sem pasta nenhuma, o plano começa por ela: leva à aba Planos, onde está o "Nova pasta". */}
+              {!dados?.pastas.length && !pasta && pode('PASTA_ALTERAR') && abas.includes('planos') ? (
+                <View style={estilos.atalho}>
+                  <Botao rotulo="Criar a primeira pasta" tipo="secundario" Icone={Plus} aoTocar={() => aoAbrirAba('planos')} />
+                </View>
+              ) : null}
               {planejamento.atalho && abas.includes('planos') ? (
                 <View style={estilos.atalho}>
                   <Botao rotulo={planejamento.atalho.rotulo} tipo="fantasma" Icone={ChevronRight} aoTocar={() => {
@@ -207,7 +221,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
         {tresColunas ? <AtividadeRecente alunoId={aluno.id} aoAbrirPasta={(p) => confirmar(() => aoAbrirPasta(p))} style={estilos.bloco} emColuna /> : null}
       </View>
 
-      {!tresColunas && sensivel ? <AvisoDeLesoesNoResumo alunoId={aluno.id} aoVerLesoes={() => aoAbrirAba('ficha')} /> : null}
+      {!tresColunas && sensivel ? <AvisoDeCuidadosNoResumo alunoId={aluno.id} aoVerCuidados={() => aoAbrirAba('ficha')} /> : null}
       {!tresColunas ? <AtividadeRecente alunoId={aluno.id} aoAbrirPasta={(p) => confirmar(() => aoAbrirPasta(p))} /> : null}
 
       <CartaoGamificacaoDoAluno alunoId={aluno.id} />

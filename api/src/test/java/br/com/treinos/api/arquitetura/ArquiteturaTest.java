@@ -164,6 +164,7 @@ class ArquiteturaTest {
             "br.com.treinos.api.posts.TemaDoDiaRepositorio",
             // V561: materiais da Central (tabelas globais, gravadas pelo job sem TenantContext; o treinador só lê)
             "br.com.treinos.api.posts.MaterialRepositorio",
+            "br.com.treinos.api.posts.EmAltaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             // V368: registro de cardio (upsert pela chave natural ou pelo id, consultoria e aluno explícitos)
             "br.com.treinos.api.cardio.CardioUpsert",
@@ -194,6 +195,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.vitrine.VitrinePublicaRepositorio",
             // V290: busca pública de profissionais, entre consultorias (só perfil publicado; junções por consultoria_id)
             "br.com.treinos.api.profissionais.ProfissionaisBusca",
+            // V625: o link com nome é único entre consultorias (on conflict); toda leitura e escrita filtra consultoria_id
+            "br.com.treinos.api.profissionais.EnderecoDoPerfilRepositorio",
             // V350/V351: link público de reserva e credencial de gerenciar (descobre só a consultoria, antes de abrir a sessão nela)
             "br.com.treinos.api.agenda.ReservaBusca",
             "br.com.treinos.api.pagamentos.VerificacaoDasCredenciais",
@@ -218,6 +221,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.conversas.EventosDaContaRepositorio",
             // Caixa de eventos e fila de envio das conversas: webhook e jobs rodam sem TenantContext; escrita com consultoria_id
             "br.com.treinos.api.conversas.FilaDasConversas",
+            // V634: o job da mídia roda sem TenantContext e só tira ids; a única escrita (linha sem mensagem) leva consultoria_id
+            "br.com.treinos.api.conversas.FilaDaMidia",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
             "br.com.treinos.api.whatsapp.VerificacaoDasConexoes",
             // Domínio de e-mail: o endereço verificado (lido também pelo job, com a consultoria explícita) e o "já é de outra
@@ -239,7 +244,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> CONTROLLERS_PUBLICOS = Set.of("AuthController", "ConvitePublicoController",
             "MarcaPublicaController", "ConviteEquipePublicoController", "ConfiguracaoPublicaController",
-            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController",
+            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController", "EnderecoPublicoController", "ConsultoriasPublicasController", "RetiradaPorLinkController",
             "WhatsAppWebhookController",
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
@@ -343,7 +348,7 @@ class ArquiteturaTest {
                                 "AlunoExamesController",
                                 // "Meus dados" (cadastro, telefone, endereço, sexo e CPF vazio) e ciclo da própria aluna (hasRole ALUNO, sempre a da sessão).
                                 // A leitura do treinador declara PERM_ALUNO_LER e PERM_ALUNO_SENSIVEL_LER.
-                                "MeusDadosDoAlunoController", "CicloAlunoController",
+                                "MeusDadosDoAlunoController", "CicloAlunoController", "FeedbackEmPostAlunoController",
                                 // Próximos compromissos da agenda presencial do próprio aluno e o "Vou"/"Não posso" dele (hasRole ALUNO, sempre o da sessão).
                                 "AlunoCompromissosController",
                                 // Avisos de compromisso do próprio aluno (hasRole ALUNO, sempre o da sessão): os não vistos e marcar como visto.
@@ -356,6 +361,8 @@ class ArquiteturaTest {
                                 "IndicacaoDoAlunoController",
                                 // Vitrine vista pelo próprio aluno, só os itens ativos (hasRole ALUNO); a equipe declara PERM_VITRINE_LER/ALTERAR.
                                 "VitrineAlunoController",
+                                // O próprio aluno retirando avaliação e fotos (hasRole ALUNO).
+                                "RetiradaDaPaginaController",
                                 // Opt-in do próprio aluno aos avisos pelo WhatsApp (hasRole ALUNO, sempre o da sessão); a conexão e os modelos declaram PERM_WHATSAPP_ALTERAR.
                                 "AlunoAvisosPeloWhatsAppController",
                                 // Contratos do próprio aluno: ler e assinar (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_CONTRATO_LER/ALTERAR.
@@ -377,7 +384,10 @@ class ArquiteturaTest {
                                 // usuário da sessão; item de outro usuário é 404); sem permissão granular.
                                 "NotificacoesController",
                                 // Patente, emblemas, extrato e ranking do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe lê no GamificacaoController.
-                                "AlunoGamificacaoController").contains(c.getSimpleName())))
+                                "AlunoGamificacaoController",
+                                // Tarefas do próprio membro (hasRole TREINADOR, sempre o usuário da sessão; a de outro é 404): todo membro tem as suas;
+                                // ligar a um aluno ou interessado confere ALUNO_LER ou INSCRICAO_LER e o escopo no serviço.
+                                "TarefaController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {
@@ -471,6 +481,9 @@ class ArquiteturaTest {
     void controllerDaVitrineExigeVitrineLojaOuMarketplaceHabilitado() {
         classes().that().areAnnotatedWith(RestController.class)
                 .and().resideInAPackage("br.com.treinos.api.vitrine..")
+                // Retirar consentimento vale com as chaves desligadas; o controller confere as chaves no que liga.
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.vitrine.RetiradaDaPaginaController")
+                .and().doNotHaveFullyQualifiedName("br.com.treinos.api.vitrine.RetiradaPorLinkController")
                 .should().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeVitrine.class)
                 .orShould().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeLoja.class)
                 .orShould().beAnnotatedWith(br.com.treinos.api.vitrine.ExigeMarketplace.class)
@@ -613,7 +626,7 @@ class ArquiteturaTest {
             "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
             "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno",
-            "LesaoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
+            "CuidadoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
             "TreinosConcluidosService.frequencia",
             // plano novo: a metodologia padrão da consultoria e a normalização pura de texto (sem banco)
             "ReceitaService.metodologiaPadrao", "MemoriaDoAgente.normalizar");

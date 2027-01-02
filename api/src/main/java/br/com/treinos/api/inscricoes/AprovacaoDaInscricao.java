@@ -60,15 +60,17 @@ public class AprovacaoDaInscricao {
     private final EntregaDaOferta entrega;
     private final PoliticaDeAcesso politica;
     private final br.com.treinos.api.conversas.VinculoDasConversas conversasDoWhatsApp;
+    private final DetalheDaInscricao detalhes;
 
     AprovacaoDaInscricao(InscricaoRepository inscricoes, InscricaoService base, HistoricoDaInscricao historico,
                                 AnamneseService anamneses, QuestionarioService questionarios,
                                 ContratacaoDaAprovacao contratacoes, CobrancaOnlineDaInscricao cobrancaOnline,
                                 ConsultoriaRepository consultorias, Auditoria auditoria,
                                 PagamentosProperties pagamentos, OfertaDeInscricaoService ofertas, EntregaDaOferta entrega,
-                                PoliticaDeAcesso politica,
+                                PoliticaDeAcesso politica, DetalheDaInscricao detalhes,
                                 br.com.treinos.api.conversas.VinculoDasConversas conversasDoWhatsApp) {
         this.conversasDoWhatsApp = conversasDoWhatsApp;
+        this.detalhes = detalhes;
         this.ofertas = ofertas;
         this.entrega = entrega;
         this.politica = politica;
@@ -131,7 +133,7 @@ public class AprovacaoDaInscricao {
         if (entregar) EntregaDaOferta.exigirPermissoes();
         String informado = Buscas.opcional(r.email());
         String email = informado != null ? informado : i.getEmail();
-        InscricaoService.exigirEmailSemAluno(inscricoes, email);
+        InscricaoService.exigirEmailSemAluno(inscricoes, detalhes, email);
 
         AlunoDetalhe aluno = base.cadastrarAluno(i, email);
         String de = i.getSituacao().name();

@@ -5,11 +5,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { FeedbackAtualizacao } from '../../../aluno/atualizacao/FeedbackAtualizacao';
 import { ErroApi } from '../../../api/cliente';
-import { atualizacaoDoAluno, detalheAtualizacao, listarAtualizacoesPagina, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
+import { atualizacaoDoAluno, detalheAtualizacao, feedbackEmPostDaAtualizacao, listarAtualizacoesPagina, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
 import type { Atualizacao } from '../../../api/tipos';
 import { apoioGruda, arranjoPrincipalComApoio, TOPO_DO_APOIO, VAO_DA_PRINCIPAL } from '../../../dominio/arranjoPrincipalComApoio';
 import { ordemDaLista } from '../../../dominio/filtrosDeAtualizacoes';
-import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, explicacaoDaRevisao, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
+import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, explicacaoDaRevisao, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, seguinteDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../../dominio/datasRelativas';
 import { dataParaTela } from '../../../dominio/formatos';
 import { abaDaRevisao, alturaMinimaDoFeedback, apoioDaRevisao, verAoLadoDisponivel, type AbaDaRevisao } from '../../../dominio/revisaoDaAtualizacao';
@@ -24,6 +24,8 @@ import { usePainelRecolhivel } from '../../../treinador/plano/PainelRecolhivel';
 import { blocosDaEvolucaoDaRevisao, EvolucaoDaRevisao } from '../../../treinador/revisao/EvolucaoDaRevisao';
 import { MudancasDaAtualizacao } from '../../../treinador/revisao/MudancasDaAtualizacao';
 import { ACAO_DO_TOPO, PrescritoDaAtualizacao } from '../../../treinador/revisao/PrescritoDaAtualizacao';
+import { FEEDBACK_EM_POST_LIGADO, type RespostaParaOPost } from '../../../dominio/feedbackEmPost';
+import { FolhaFeedbackEmPost } from '../../../treinador/posts/FolhaFeedbackEmPost';
 import { RespostasDaRevisao } from '../../../treinador/revisao/RespostasDaRevisao';
 import { Abas } from '../../../ui/Abas';
 import { useAteABaseDaJanela } from '../../../ui/ateABaseDaJanela';
@@ -64,7 +66,9 @@ const SOBRE_O_FEEDBACK = 'O aluno vê o texto na tela de atualização.';
  * tablet, redimensionar a janela) não perde o que foi digitado. O "Próxima ›" respeita o filtro `comAtencao` da lista.
  */
 export default function AtualizacaoTreinador() {
-  return <Tela largura={LARGURA_LISTA} bordas={['top']}><RevisaoDaAtualizacao /></Tela>;
+  const {id}=useLocalSearchParams<Params>();
+  // Cada atualização da fila monta a tela de novo: abre no topo, sem o conflito nem o "Nada mais para revisar" da anterior.
+  return <Tela key={id} largura={LARGURA_LISTA} bordas={['top']}><RevisaoDaAtualizacao /></Tela>;
 }
 
 function RevisaoDaAtualizacao() {
@@ -99,7 +103,7 @@ function RevisaoDaAtualizacao() {
     {detalhe.erro?<MensagemErro texto={textoDoErro(detalhe.erro)} erro={detalhe.erro} tentarDeNovo={detalhe.recarregar} />:null}
     {detalhe.carregando&&!a?<Esqueleto />:null}
     {a?.modelo&&largura>0
-      ?<Corpo atualizacao={a} definir={detalhe.definir} recarregar={detalhe.recarregar} largura={largura} faixa={faixa} abaDaUrl={aba} avisoNoTopo={acabou} />
+      ?<Corpo atualizacao={a} definir={detalhe.definir} recarregar={detalhe.recarregar} largura={largura} faixa={faixa} abaDaUrl={aba} avisoNoTopo={acabou} fila={acabou?null:fila} aoAcabar={()=>setAcabou(true)} />
       :a&&!a.modelo&&!detalhe.carregando?<Vazio titulo="Sem atualização" texto="Não há pasta vigente com data de atualização." />:null}
   </View>;
 }
@@ -107,13 +111,19 @@ function RevisaoDaAtualizacao() {
 interface RascunhoDoFeedback { chave: string; editando: boolean; texto: string }
 const rascunhoInicial = (a: Atualizacao): RascunhoDoFeedback => ({ chave: `${a.id}:${a.versao}`, editando: !a.feedback, texto: a.feedback?.texto ?? '' });
 
-function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoTopo}: {
+function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoTopo,fila,aoAcabar}: {
   atualizacao:Atualizacao;definir:(a:Atualizacao)=>void;recarregar:()=>void;largura:number;
   faixa:ReturnType<typeof useFaixaDaTela>;abaDaUrl:string|undefined;
   /** "Nada mais para revisar" acima do corpo: a linha desce e o topo dela é relido. */
   avisoNoTopo:boolean;
+  fila:FilaDeAtualizacoes|null;aoAcabar:()=>void;
 }) {
-  const {pode,regrasAtencaoHabilitada}=useSessao();
+  const {pode,regrasAtencaoHabilitada,suporte,usuario}=useSessao();
+  const [emPost,setEmPost]=useState<{disponiveis:RespostaParaOPost[];escolhida:string}|null>(null);
+  const podeUsarEmPost=FEEDBACK_EM_POST_LIGADO&&!suporte&&!!a.enviadaEm&&pode('POST_ALTERAR')&&pode('ATUALIZACAO_LER')&&pode('ALUNO_SENSIVEL_LER');
+  const autorizacao=useCarregar(podeUsarEmPost?a.id:null,feedbackEmPostDaAtualizacao);
+  // A resposta do aluno anterior da fila nunca vale para este; em erro, o botão some sem dizer que ele não autorizou.
+  const autorizou=autorizacao.dadosDeOutraChave?undefined:autorizacao.dados?.autorizado;
   const janela=useWindowDimensions();
   // Rascunho do feedback acima das composições; volta ao gravado quando a atualização (ou a versão dela) muda.
   const [guardado,setRascunho]=useState<RascunhoDoFeedback>(()=>rascunhoInicial(a));
@@ -147,7 +157,7 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoT
   const tituloDaPrescricao=tituloDoPrescrito(a.enviadaEm);
 
   const feedback=a.enviadaEm?(pode('ATUALIZACAO_RESPONDER')
-    ?<EditorFeedback atualizacao={a} rascunho={rascunho} aoMudar={setRascunho} aoSalvar={definir} recarregar={recarregar} />
+    ?<EditorFeedback atualizacao={a} rascunho={rascunho} aoMudar={setRascunho} aoSalvar={definir} recarregar={recarregar} fila={fila} aoAcabar={aoAcabar} />
     :a.feedback?<FeedbackAtualizacao feedback={a.feedback} style={estilos.cresce}/>
       // Sem a permissão e sem feedback a coluna ficava vazia: diz o que falta e por quê.
       :<Cartao titulo="Feedback para o aluno" style={estilos.cresce}><Texto variante="suave">Ainda sem feedback. Seu perfil não tem permissão para responder atualizações.</Texto></Cartao>):null;
@@ -165,7 +175,8 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoT
   // A leitura das respostas (a do `QuestionarioAtualizacao` sem formulário); ao lado da prescrição, o último cartão estica.
   // As respostas em cartões (lote 2 de `docs/planos/atualizacoes-pontos-de-atencao.md`); as fotos ficam só no Resumo.
   const respostas=(esticarUltimo:boolean)=><>{resumo}<RespostasDaRevisao modelo={modelo} dataAtualizacao={a.dataAtualizacao} respostas={a.respostas??{}}
-    atencao={pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)?a.atencao??[]:[]} esticarUltimo={esticarUltimo} /></>;
+    atencao={pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)?a.atencao??[]:[]} esticarUltimo={esticarUltimo} aoUsarEmPost={autorizou?setEmPost:undefined} semAutorizacao={autorizou===false} />
+    {emPost&&usuario&&a.id?<FolhaFeedbackEmPost key={a.id} usuarioId={usuario.id} atualizacaoId={a.id} nomeDoAluno={a.nomeAluno} {...emPost} aoFechar={()=>setEmPost(null)} />:null}</>;
   const rotulos:Record<AbaDaRevisao,string>={respostas:'Respostas',evolucao:'Evolução',prescricao:tituloDaPrescricao};
   const abas=aba.abas.length>1?<Abas abas={aba.abas.map(valor=>({valor,rotulo:rotulos[valor]}))} ativa={aba.ativa}
     aoMudar={(valor)=>router.setParams({aba:valor==='respostas'?undefined:valor})} />:null;
@@ -222,13 +233,19 @@ const estilos=StyleSheet.create({
   titulo:{flexShrink:1},
 });
 
-function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
+function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar,fila,aoAcabar}: {
   atualizacao:Atualizacao;rascunho:RascunhoDoFeedback;aoMudar:(r:RascunhoDoFeedback)=>void;aoSalvar:(a:Atualizacao)=>void;recarregar:()=>void;
+  /** A lista de onde o treinador veio: com ela, "Enviar e abrir a próxima" é o principal. */
+  fila:FilaDeAtualizacoes|null;aoAcabar:()=>void;
 }) {
   const {pode}=useSessao();
   const {editando,texto}=rascunho;
   const mudar=(parte:Partial<RascunhoDoFeedback>)=>aoMudar({...rascunho,...parte});
-  const [ocupado,setOcupado]=useState(false);
+  const [enviando,setEnviando]=useState<'so-enviar'|'e-abrir'|null>(null);
+  const ocupado=enviando!==null;
+  // Saiu da tela com o envio em curso: a resposta não abre outra por cima de onde a pessoa está.
+  const naTela=useRef(true);
+  useEffect(()=>{naTela.current=true;return ()=>{naTela.current=false;};},[]);
   const [conflito,setConflito]=useState(false);
   const [marcando,setMarcando]=useState(false);
   const idDoContador=useId();
@@ -246,17 +263,24 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
       else avisar(textoDoErro(erro),'perigo');
     }finally{setMarcando(false);}
   };
-  const salvar=async()=>{
+  const salvar=async(eAbrir?:FilaDeAtualizacoes)=>{
     if(!texto.trim()){avisar('Escreva o feedback antes de enviar.','perigo');return;}
     if(!a.id||a.versao==null){avisar('Não foi possível enviar: a atualização não veio completa. Recarregue a tela e tente de novo.','perigo');return;}
-    setOcupado(true);
+    setEnviando(eAbrir?'e-abrir':'so-enviar');
     try {
+      // Antes de enviar: respondida, ela sai da lista e o lugar dela se perde. Falha aqui não segura o envio.
+      const seguinte=eAbrir?await itensDaFila(eAbrir).then((itens)=>seguinteDaFila(itens,a.id)).catch(()=>undefined):undefined;
       const resultado=await responderAtualizacao(a.id,texto,a.versao);
-      aoSalvar(resultado);atualizarContadoresDoMenu();avisar('Feedback enviado.','sucesso');
+      aoSalvar(resultado);atualizarContadoresDoMenu();
+      if(eAbrir&&seguinte===undefined)avisar('Feedback enviado. Não foi possível abrir a próxima: toque em "Próxima ›".','atencao');
+      else avisar('Feedback enviado.','sucesso');
+      if(!eAbrir||!naTela.current)return;
+      if(seguinte)router.replace(caminhoAtualizacaoTreinador(seguinte,eAbrir) as never);
+      else if(seguinte===null)aoAcabar();
     }catch(erro){
       if(erro instanceof ErroApi && erro.status===409)setConflito(true);
       else avisar(textoDoErro(erro),'perigo');
-    }finally{setOcupado(false);}
+    }finally{setEnviando(null);}
   };
   if(!editando)return <>
     <FeedbackAtualizacao feedback={a.feedback} style={estilos.cresce} />
@@ -265,6 +289,7 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
   // O motivo de cada botão desabilitado vai na dica dele (no celular, escrito embaixo): nenhuma linha solta entre os dois.
   const motivoDoEnviar=conflito?'Recarregue antes de enviar.':!texto.trim()?'Escreva o feedback.':undefined;
   const motivoDoMarcar=conflito?'Recarregue antes de marcar.':texto.trim()?'Envie o feedback ou apague o texto.':undefined;
+  const emFila=a.feedback?null:fila;
   const comMarcar=a.fase==='ENVIADA'&&!!a.id;
   // Lado a lado sem quebrar a fila: na coluna de 360 o "Marcar como revisada" quebra o rótulo em duas linhas e o "Enviar"
   // acompanha a altura dele. Só com a dica (web com o menu lateral); no celular o motivo fica embaixo do botão e cada um tem a sua.
@@ -276,10 +301,14 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
       <ContadorDeCaracteres usados={texto.length} maximo={FEEDBACK_MAXIMO} nativeID={idDoContador} />
     </View>
     {conflito?<MensagemErro texto="Outra pessoa alterou; recarregue." tentarDeNovo={recarregar} />:null}
-    {/* Enviar (principal) e marcar (secundário) lado a lado, na mesma fila e da mesma altura. */}
+    {/* Veio de uma lista e ainda sem feedback: o principal envia e segue; o "Enviar feedback" fica, secundário, ao lado do marcar. */}
+    {emFila?<Permitido codigo="ATUALIZACAO_RESPONDER"><DicaDoBotao rotulo="Enviar e abrir a próxima" motivo={motivoDoEnviar}>
+      {(noBotao)=><Botao rotulo="Enviar e abrir a próxima" cheio={width<LARGURA_MENU_LATERAL} carregando={enviando==='e-abrir'} desabilitado={!!motivoDoEnviar||marcando||ocupado} motivo={noBotao} aoTocar={()=>void salvar(emFila)} />}
+    </DicaDoBotao></Permitido>:null}
+    {/* Enviar e marcar (secundário) lado a lado, na mesma fila e da mesma altura. */}
     <LinhaDeAcoes style={estilos.fila}>
       <Permitido codigo="ATUALIZACAO_RESPONDER"><View style={estilos.fixo}><DicaDoBotao rotulo="Enviar feedback" motivo={motivoDoEnviar}>
-        {(noBotao)=><Botao rotulo="Enviar feedback" carregando={ocupado} desabilitado={!!motivoDoEnviar||marcando} motivo={noBotao} style={mesmaAltura} aoTocar={()=>void salvar()} />}
+        {(noBotao)=><Botao rotulo="Enviar feedback" tipo={emFila?'secundario':'primario'} carregando={enviando==='so-enviar'} desabilitado={!!motivoDoEnviar||marcando||ocupado} motivo={emFila?undefined:noBotao} style={mesmaAltura} aoTocar={()=>void salvar()} />}
       </DicaDoBotao></View></Permitido>
       {/* Com texto digitado, marcar perderia o rascunho (ele volta ao gravado quando a versão muda): envie ou apague antes. */}
       {comMarcar?<Permitido codigo="ATUALIZACAO_RESPONDER"><View style={estilos.encolhe} onLayout={(e)=>setAlturaDoMarcar(Math.round(e.nativeEvent.layout.height))}>
@@ -310,6 +339,8 @@ function CartaoComDica({titulo,rotuloDaDica,dica,children}:{titulo:string;rotulo
 }
 
 
+const itensDaFila=async(fila:FilaDeAtualizacoes)=>(await listarAtualizacoesPagina(fila.situacao,0,fila.meus,filtroDaFila(fila),ordemDaLista(fila.situacao,fila.ordem)?.valor)).itens;
+
 /**
  * "Próxima ›" da revisão em fila: busca a lista de onde o treinador veio, na mesma ordem, e abre a primeira que não é esta, trocando a
  * tela (replace) para o voltar não acumular uma por atualização revisada. No fim da lista, avisa a tela (`aoAcabar`).
@@ -320,8 +351,7 @@ function ProximaDaFila({fila,idAtual,aoAcabar}:{fila:FilaDeAtualizacoes;idAtual:
   const proxima=async()=>{
     setBuscando(true);
     try {
-      const pagina=await listarAtualizacoesPagina(fila.situacao,0,fila.meus,filtroDaFila(fila),ordemDaLista(fila.situacao,fila.ordem)?.valor);
-      const item=proximaDaFila(pagina.itens,idAtual);
+      const item=proximaDaFila(await itensDaFila(fila),idAtual);
       if(item)router.replace(caminhoAtualizacaoTreinador(item,fila) as never);
       else aoAcabar();
     }catch(erro){avisar(textoDoErro(erro),'perigo');}

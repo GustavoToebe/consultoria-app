@@ -73,6 +73,32 @@ class KiwifyCobrancaAutomaticaIntegrationTest extends KiwifyDeTeste {
     }
 
     @Test
+    void aMensalidadeDaKiwifyNaoTrocaDePlano() throws Exception {
+        Conta conta = novaConta();
+        Assinante a = novoAssinante(conta);
+        JsonNode contratacao = api.get("/alunos/" + a.aluno() + "/contratacoes", conta.login(), 200).get(0);
+        String outro = api.post("/financeiro/planos", conta.login(), Map.of("nome", "Plano comum " + UUID.randomUUID(),
+                "valorCentavos", 12_000, "periodicidade", "MENSAL"), 200).get("id").asString();
+
+        JsonNode erro = api.post("/contratacoes/" + contratacao.get("id").asString() + "/trocar-plano/previa", conta.login(),
+                Map.of("planoComercialId", outro, "efeito", "IMEDIATO", "versao", contratacao.get("versao").asLong()), 409);
+
+        assertThat(erro.get("codigo").asString()).isEqualTo("COBRANCA_AUTOMATICA");
+    }
+
+    @Test
+    void aMensalidadeDaKiwifyNaoSeAdianta() throws Exception {
+        Conta conta = novaConta();
+        Assinante a = novoAssinante(conta);
+        JsonNode contratacao = api.get("/alunos/" + a.aluno() + "/contratacoes", conta.login(), 200).get(0);
+
+        JsonNode erro = api.post("/contratacoes/" + contratacao.get("id").asString() + "/adiantar/previa", conta.login(),
+                Map.of("quantidade", 1, "versao", contratacao.get("versao").asLong()), 409);
+
+        assertThat(erro.get("codigo").asString()).isEqualTo("COBRANCA_AUTOMATICA");
+    }
+
+    @Test
     void semLinkNemPixParaAEquipeNemParaOAluno() throws Exception {
         Conta conta = novaConta();
         Assinante a = novoAssinante(conta);

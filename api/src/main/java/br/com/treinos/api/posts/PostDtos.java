@@ -13,21 +13,29 @@ public final class PostDtos {
     private PostDtos() {
     }
 
-    /** {@code versao}: ausente ao criar, obrigatória ao salvar. */
-    public record PostRequest(String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento, Long versao) {
+    /**
+     * {@code versao}: ausente ao criar, obrigatória ao salvar. {@code trechoConferido}: quem salva confirma que o texto de aluno
+     * não fala de saúde, medicação ou exame nem o identifica; exigido só quando o post ganha uma origem.
+     */
+    public record PostRequest(String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento, Long versao,
+                              Boolean trechoConferido) {
     }
 
-    /** {@code alertas} só em post escrito pela IA. {@code geracao} nula: nunca pediram texto à IA para este post. */
+    /**
+     * {@code alertas} só em post escrito pela IA. {@code geracao} nula: nunca pediram texto à IA para este post.
+     * {@code feedbackSemAutorizacao}: há texto de aluno que hoje não pode ser usado; não baixa nem salva com ele;
+     * falso para quem não lê todas as páginas. {@code paginasEscondidas}: índices das que saíram em branco por isso.
+     */
     public record PostResponse(UUID id, String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento,
                                Instant atualizadoEm, long versao, Geracao geracao, boolean escritoPorIa, Instant revisadoEm,
-                               List<Alerta> alertas) {
+                               List<Alerta> alertas, boolean feedbackSemAutorizacao, List<Integer> paginasEscondidas) {
     }
 
     /** Cartão da lista: {@code capa} é o documento só com a primeira página. */
     public record PostResumo(UUID id, String titulo, int paginas, DocumentoDoPost capa, Instant atualizadoEm, long versao) {
     }
 
-    /** "Usar este estilo em tudo": um dos cinco estilos (o "Post de texto" não). */
+    /** "Usar este estilo em tudo": um dos estilos (o "Post de texto" não). */
     public record EstiloPadraoRequest(String estilo) {
     }
 
@@ -89,5 +97,53 @@ public final class PostDtos {
 
     /** Antes de gastar: faixa de créditos de um pedido, quanto a consultoria ainda tem e a força da conta. */
     public record ConsumoResponse(long minimo, long maximo, long disponivel, ForcaDoOver forca) {
+    }
+
+    public enum OrigemEmAlta { EQUIPE, YOUTUBE }
+
+    public enum RedeEmAlta { YOUTUBE, INSTAGRAM, TIKTOK }
+
+    /**
+     * Um item do "Em alta". {@code porQue} e {@code comoAdaptar}: textos nossos. No {@code YOUTUBE}, {@code titulo}, {@code canal} e
+     * {@code data} são os do vídeo, como a API devolveu; no {@code EQUIPE}, {@code data} é o dia da escolha e {@code canal} é nulo.
+     */
+    public record ItemEmAlta(OrigemEmAlta origem, RedeEmAlta rede, String titulo, String porQue, String comoAdaptar, String link,
+                             String canal, LocalDate data) {
+    }
+
+    /** Os da equipe primeiro. {@code data} e {@code atualizadoEm}: os da busca no YouTube; nulos sem vídeo na lista. */
+    public record EmAltaResponse(LocalDate data, Instant atualizadoEm, List<ItemEmAlta> itens) {
+    }
+
+    /**
+     * Antes de gastar em "Trazer um link ou print": o previsto de cada caminho e o saldo. {@code leImagem} falso = a leitura de
+     * imagem está desligada no servidor.
+     */
+    public record PrevisaoDaReferencia(long creditosDoPrint, long creditosDoLink, long disponivel, boolean leImagem) {
+    }
+
+    /** O que a IA entendeu do print ou da notícia, com as palavras dela, para a pessoa conferir antes de escrever o post. */
+    public record ReferenciaResponse(String resumo, long creditos) {
+
+        @Override
+        public String toString() {
+            return "ReferenciaResponse[creditos=" + creditos + "]";
+        }
+    }
+
+    /** Antes de gastar em "Ensinar com os seus posts": {@code maximo} é o teto deste envio. */
+    public record PrevisaoDoAprendizado(long minimo, long maximo, long disponivel, boolean leImagem) {
+    }
+
+    /**
+     * O que a IA achou nos posts, sem rótulo, para a pessoa editar. Nada está gravado. {@code creditos}: o cobrado.
+     */
+    public record Aprendizado(List<String> jeitoDeFalar, List<String> assuntos, List<String> formatos, List<String> evitar,
+                              long creditos) {
+
+        @Override
+        public String toString() {
+            return "Aprendizado[creditos=" + creditos + "]";
+        }
     }
 }

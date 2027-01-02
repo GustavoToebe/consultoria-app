@@ -679,6 +679,9 @@ for (const largura of [390, 1280]) {
     const realce = botao.getByTestId('realce-do-ver-todos');
     const lista = page.getByRole('dialog', { name: 'Notas para ver' });
     const TRANSPARENTE = 'rgba(0, 0, 0, 0)';
+    // Até medir a largura as colunas ficam invisíveis e o cartão ainda é montado de novo: rolar antes pega um botão que já saiu.
+    await expect(page.getByRole('list').filter({ has: page.getByRole('button', { name: /Ver treino$/ }) }).last().locator('> div')).toHaveCSS('opacity', '1');
+    await caixaParada(botao);
     await botao.scrollIntoViewIfNeeded();
     await expect(realce).toHaveCSS('border-top-color', TRANSPARENTE);
     await expect(realce).toHaveCSS('background-color', TRANSPARENTE);
@@ -716,6 +719,50 @@ for (const largura of [390, 1280]) {
     await expect(lista).toHaveCount(0);
     await expect(botao).toBeFocused();
     await expect(realce).not.toHaveCSS('border-top-color', TRANSPARENTE);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1366]) {
+  test(`o funil abre o filtro: o período busca de novo e o contador diz quantos filtros valem (${largura}px)`, async ({ page }) => {
+    const api = await preparar(page, { largura });
+    await page.goto('/treinador');
+    // Sem rolar antes: o cartão remonta enquanto o Início carrega, e o clique já espera e rola.
+    await page.getByRole('button', { name: 'Filtrar as notas: só os meus alunos, últimos 14 dias', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Filtrar as notas' });
+    await folha.getByRole('radio', { name: 'Últimos 7 dias' }).click();
+    await expect.poll(() => api.buscas.at(-1)).toBe('meus=true&dias=7');
+    await capturar(page, `filtro-${largura}`);
+    await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(folha).toHaveCount(0);
+    await expect(page.getByTestId('bloco-do-inicio-notas').getByText('Últimos 7 dias · Só os meus alunos', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filtrar as notas: só os meus alunos, últimos 7 dias', exact: true })).toBeVisible();
+    // O contador (Meus + Período) fica por cima do funil, fora do botão.
+    await expect(page.getByTestId('bloco-do-inicio-notas').getByText('2', { exact: true })).toBeVisible();
+    await semRolagemHorizontal(page);
+    await capturar(page, `periodo-${largura}`);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`tocar na linha abre o treino já no exercício da nota, mesmo no fim de um treino longo (${largura}px)`, async ({ page }) => {
+    const nomes = ['Agachamento livre', 'Leg press', 'Cadeira extensora', 'Mesa flexora', 'Stiff', 'Panturrilha em pé', 'Desenvolvimento', 'Elevação lateral',
+      'Remada baixa', 'Puxada alta', 'Rosca direta', 'Tríceps na polia', 'Crucifixo', 'Abdominal', 'Supino reto'];
+    const longo: DiaDeTreino[] = [{
+      ...DIAS[0], sessoes: [{
+        ...DIAS[0].sessoes[0], exercicios: nomes.map((nome, i) => ({
+          ...DIAS[0].sessoes[0].exercicios[0], exercicioUid: nome === 'Supino reto' ? 'e1' : `x${i}`, exercicioId: `ex${i}`, nome,
+          series: [1, 2, 3].map((n) => ({ ...DIAS[0].sessoes[0].exercicios[0].series[0], id: `s${i}-${n}`, serieUid: `su${i}-${n}` })),
+        })),
+      }],
+    }];
+    const api = await preparar(page, { largura, rotas: { [`GET /alunos/${ANA_ID}/execucoes`]: { corpo: longo } } });
+    await page.goto('/treinador');
+    await linhaDaAna(page).click();
+    const treino = page.getByRole('dialog', { name: 'Peito pesado' });
+    await expect(treino.getByText(TRECHO)).toBeInViewport();
+    // O treino é mais alto que a janela: sem a rolagem, o primeiro exercício é que estaria à vista.
+    await expect(treino.getByText('Agachamento livre', { exact: true })).not.toBeInViewport();
+    await capturar(page, `rolou-${largura}`);
     expect(api.errosDaPagina).toEqual([]);
   });
 }

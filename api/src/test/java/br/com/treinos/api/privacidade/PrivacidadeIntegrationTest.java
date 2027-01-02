@@ -68,7 +68,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         popular();
     }
 
-    /** Pasta com treino e dieta publicados, registro com observação, peso, lesão e uma atualização com feedback. */
+    /** Pasta com treino e dieta publicados, registro com observação, peso, cuidado de saúde e uma atualização com feedback. */
     private void popular() throws Exception {
         String pasta = api.post("/alunos/" + alunoId + "/pastas", admin, Map.of("titulo", "Pasta de " + NOME,
                 "inicio", hoje.minusDays(26), "fim", hoje.plusDays(1)), 200).get("id").asString();
@@ -115,8 +115,9 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
 
         api.post("/alunos/" + alunoId + "/pesos", admin,
                 Map.of("data", hoje.minusDays(3), "pesoKg", "79.90", "observacao", "Obs de peso fictícia"), 200);
-        api.post("/alunos/" + alunoId + "/lesoes", admin,
-                Map.of("regiao", "Ombro direito", "descricao", "Dor fictícia", "dataInicio", "2026-03-01", "situacao", "ATIVA"), 200);
+        api.post("/alunos/" + alunoId + "/cuidados", admin,
+                Map.of("tipo", "LESAO", "regiao", "OMBRO", "lado", "DIREITO", "oQue", "Dor fictícia", "inicio", "2026-03-01",
+                        "anotacaoInterna", "Nota interna fictícia"), 200);
 
         JsonNode atual = api.get("/aluno/atualizacao", loginDoAluno, 200);
         JsonNode enviada = api.post("/aluno/atualizacao/enviar", loginDoAluno, Map.of("pastaId", atual.get("pastaId").asString(),
@@ -210,7 +211,10 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(resposta.getHeader("Cache-Control")).contains("no-store");
         JsonNode dados = json.readTree(resposta.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
 
-        assertThat(dados.get("secoesOmitidas")).isEmpty();
+        // A anotação interna da equipe nunca vai no arquivo entregue ao aluno.
+        assertThat(dados.get("secoesOmitidas").valueStream().map(JsonNode::asString))
+                .containsExactly("cuidadosDeSaude.anotacaoInterna");
+        assertThat(dados.toString()).doesNotContain("Nota interna fictícia");
         assertThat(dados.get("cadastro").get("nome").asString()).isEqualTo(NOME);
         assertThat(dados.get("cadastro").get("objetivo").asString()).isEqualTo(OBJETIVO);
         assertThat(dados.get("pastas").get("itens")).hasSize(1);
@@ -219,7 +223,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
                 .hasSize(1);
         assertThat(dados.get("registros").toString()).contains("Dor leve");
         assertThat(dados.get("pesos").get("itens").size()).isGreaterThanOrEqualTo(2);
-        assertThat(dados.get("lesoes").get("itens")).hasSize(1);
+        assertThat(dados.get("cuidadosDeSaude").get("itens")).hasSize(1);
         assertThat(dados.get("atualizacoes").get("itens").get(0).get("feedback").asString()).isEqualTo("Feedback fictício");
         assertThat(dados.get("pastas").get("truncado").asBoolean()).isFalse();
 
@@ -546,14 +550,15 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
                 .containsExactlyInAnyOrder("treinos", "dietas", "mobilidades", "registros", "mobilidadeRegistros", "sessoesConcluidas", "notasDeExercicio", "avisosDeNotaNoTreino",
                         "atualizacoes", "anamneses", "inscricao", "financeiro", "compromissos", "avisosDeCompromisso", "agua", "contratos",
                         "comunidade", "regrasDeAtencao", "placasDosExercicios", "aparelhos", "academia", "ultimoSinalDeTreino", "satisfacao", "marcacoesDaDieta", "preferenciaDeAgua", "fotosHistoricas", "exames", "mensagensDasAutomacoes", "gamificacao", "reservas", "cardios",
-                        "avisosPeloWhatsApp.cobranca", "conversasDoWhatsApp");
+                        "avisosPeloWhatsApp.cobranca", "cuidadosDeSaude.anotacaoInterna",
+                        "paginaDaConsultoria", "conversasDoWhatsApp");
         assertThat(dados.has("treinos")).isFalse();
         assertThat(dados.has("anamneses")).isFalse();
         assertThat(dados.has("dietas")).isFalse();
         assertThat(dados.has("registros")).isFalse();
         assertThat(dados.has("atualizacoes")).isFalse();
         assertThat(dados.get("pesos").get("itens")).isNotEmpty();
-        assertThat(dados.get("lesoes").get("itens")).hasSize(1);
+        assertThat(dados.get("cuidadosDeSaude").get("itens")).hasSize(1);
 
         // Com a dieta mas sem ERGOGENICO_LER, a medicação não sai.
         JsonNode comDieta = membro("Exportador com dieta",
@@ -657,7 +662,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
 
         // Apagado.
         assertThat(jdbc.queryForObject("select perfil_recordes is null from aluno where id = ?::uuid", Boolean.class, id)).isTrue();
-        for (String tabela : List.of("registro_peso", "lesao_aluno", "plano_dieta")) {
+        for (String tabela : List.of("registro_peso", "cuidado_saude", "plano_dieta")) {
             assertThat(jdbc.queryForObject("select count(*) from " + tabela + " where aluno_id = ?::uuid", Integer.class, id))
                     .as(tabela).isZero();
         }
@@ -705,10 +710,10 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.post("/alunos/" + alunoId + "/anonimizar", admin, Map.of("nomeConfirmado", NOME), 409)
                 .get("codigo").asString()).isEqualTo("ALUNO_ANONIMIZADO");
         api.post("/alunos/" + alunoId + "/convite", admin, null, 409);
-        // Nada de dado de saúde novo num cadastro anonimizado (peso, lesão, pasta, plano).
+        // Nada de dado de saúde novo num cadastro anonimizado (peso, cuidado de saúde, pasta, plano).
         for (var gravar : List.<Map.Entry<String, Map<String, Object>>>of(
                 Map.entry("/pesos", Map.of("data", hoje.minusDays(1), "pesoKg", "70.00")),
-                Map.entry("/lesoes", Map.of("regiao", "Joelho", "dataInicio", "2026-03-01", "situacao", "ATIVA")),
+                Map.entry("/cuidados", Map.of("tipo", "LESAO", "regiao", "JOELHO")),
                 Map.entry("/pastas", Map.of("titulo", "Período fictício")),
                 Map.entry("/planos-treino", Map.of("titulo", "Treino fictício")))) {
             assertThat(api.post("/alunos/" + alunoId + gravar.getKey(), admin, gravar.getValue(), 409).get("codigo").asString())
@@ -718,7 +723,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         // A exportação do anonimizado não tem o que foi apagado.
         String exportado = api.get("/alunos/" + alunoId + "/exportacao", admin, 200).toString();
         for (String texto : List.of("Maria", emailDoAluno, OBJETIVO, "Observação fictícia", "Dor leve", "Obs de peso", "Feedback fictício",
-                "Ombro")) {
+                "OMBRO", "Dor fictícia")) {
             assertThat(exportado).as(texto).doesNotContain(texto);
         }
 

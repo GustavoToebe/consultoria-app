@@ -6,6 +6,7 @@ import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import { aluno as buscarAluno, alterarSituacaoAluno, consultoria as buscarConsultoria } from '../../../api/rotas';
 import { comMotivoVisivel } from '../../../dominio/acessoAoApp';
+import { partesDeLiberar } from '../../../dominio/liberarAluno';
 import { cicloDoAluno } from '../../../dominio/periodo';
 import { acompanhamentoEmDuasPilhas, evolucaoEmDuasPilhas } from '../../../dominio/colunasDaFicha';
 import { ABAS_DA_FICHA, abaDaUrl, abaParaEditar, abaParaPasta, abasVisiveis, blocosDaAba, mostraMobilidade, type AbaDaFicha, type BlocoDaFicha } from '../../../dominio/fichaDoAluno';
@@ -28,7 +29,12 @@ import { FolhaDeEncerrar } from '../../../treinador/financeiro/FolhaDeEncerrar';
 import { CartaoTreinosConcluidos } from '../../../treinador/CartaoTreinosConcluidos';
 import { CartaoTrocasDeExercicio } from '../../../treinador/CartaoTrocasDeExercicio';
 import { FolhaDeAcoes } from '../../../treinador/FolhaDeAcoes';
+import { FolhaLiberarAluno } from '../../../treinador/FolhaLiberarAluno';
 import { FotoDePerfilEditavel } from '../../../treinador/FotoDePerfilEditavel';
+import { EditorDaAgenda } from '../../../treinador/agenda/EditorDaAgenda';
+import { FolhaDaTarefa } from '../../../treinador/tarefas/FolhaDaTarefa';
+import { ehDesktop } from '../../../plataforma/ambiente';
+import { SetasDeAluno } from '../../../treinador/SetasDeAluno';
 import { ResumoDoAluno } from '../../../treinador/ResumoDoAluno';
 import { CartaoPeso } from '../../../treinador/CartaoPeso';
 import { CartaoAvaliacaoFisica } from '../../../treinador/CartaoAvaliacaoFisica';
@@ -38,12 +44,14 @@ import { periodoInicial, SeletorDePeriodo } from '../../../treinador/evolucao/Se
 import { CartaoEsforcoEDuracao } from '../../../treinador/treinoConcluido/CartaoEsforcoEDuracao';
 import { CartaoPastas, useRenovarPasta } from '../../../treinador/CartaoPastas';
 import { CartaoAnamnese } from '../../../treinador/anamnese/CartaoAnamnese';
+import { CartaoCuidados } from '../../../treinador/CartaoCuidados';
 import { BlocosDaFicha, type ColunaDaFicha } from '../../../treinador/BlocosDaFicha';
 import { CartaoPlanoContratado } from '../../../treinador/financeiro/CartaoPlanoContratado';
 import { CartaoContratos } from '../../../treinador/contratos/CartaoContratos';
 import { DadosDoAluno } from '../../../treinador/DadosDoAluno';
 import { AcoesDePrivacidade } from '../../../treinador/privacidade/AcoesDePrivacidade';
 import { Abas } from '../../../ui/Abas';
+import { esquecerAluno, lembrarAluno } from '../../../ui/alunosRecentes';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { useSaidaGuardada } from '../../../ui/GuardaDeSaida';
@@ -52,6 +60,7 @@ import { MensagemErro } from '../../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../../ui/erros';
 import { depoisDeFecharAsFolhas, usePassoNoHistorico } from '../../../ui/historicoDasFolhas';
 import { useAvisoDoPlano } from '../../../ui/useAvisoDoPlano';
+import { usePercursoDoAluno } from '../../../ui/percursoDaLista';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { ColunasMedidas } from '../../../aluno/inicio/ColunasMedidas';
 import { Tela } from '../../../ui/Tela';
@@ -74,12 +83,19 @@ import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 /** Quanto a aba aberta espera antes de pré-carregar as outras (a dela vai primeiro na rede). */
 const ESPERA_DO_PRE_CARREGAMENTO = 800;
 
-export default function FichaAluno() {
-  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido } = useLocalSearchParams<{
-    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string;
+/** Outro aluno é outra ficha: as setas trocam o id sem sair da rota, e nada do aluno de antes (período, pasta pedida, edição) pode ficar. */
+export default function RotaDaFicha() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <FichaAluno key={id} />;
+}
+
+function FichaAluno() {
+  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido, liberar } = useLocalSearchParams<{
+    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string; liberar?: string;
   }>();
-  const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados } = useSessao();
+  const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados, suporte } = useSessao();
   const { confirmar } = useSaidaGuardada();
+  const { avisar } = useAviso();
   const contexto = { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados };
   const visiveis = abasVisiveis(contexto);
   // `?editar=1` e `?pastaId=` mandam na aba até saírem do endereço (quem os consome grava a aba junto, para não voltar ao Resumo).
@@ -121,6 +137,16 @@ export default function FichaAluno() {
   const verTudo = periodoDaAba.escolha === 'TUDO' ? undefined : () => setPeriodoDaAba({ ...periodoInicial('TUDO'), mexeu: true });
   const naEvolucao = { periodo: periodoDaAba.periodo, aoVerTudo: verTudo };
   const renovacao = useRenovarPasta(aluno ? cicloDoAluno(aluno.diasAtualizacao, padrao) : null, mudouPastas);
+  // Os últimos alunos abertos da busca global (31/12); o anonimizado sai da lista.
+  const nomeParaLembrar = aluno && !aluno.anonimizado ? aluno.nome : null;
+  const chegouId = aluno?.id;
+  useEffect(() => {
+    if (!chegouId) return;
+    if (nomeParaLembrar === null) esquecerAluno(chegouId);
+    else lembrarAluno({ id: chegouId, nome: nomeParaLembrar });
+  }, [chegouId, nomeParaLembrar]);
+  const [marcando, setMarcando] = useState(false);
+  const [criandoTarefa, setCriandoTarefa] = useState(false);
   const [menu, setMenu] = useState(false);
   const [confirmarSituacao, setConfirmarSituacao] = useState(false);
   // `?pastaId=` ("Voltar à pasta", "Abrir pasta" da atualização, a atividade recente) abre a Folha da pasta na aba Planos e
@@ -169,6 +195,20 @@ export default function FichaAluno() {
     });
     return () => { vivo = false; };
   }, [editar, alunoChegou, podeEditar]);
+  // `?liberar=1` (o "Salvar aluno" do cadastro) abre a folha de enviar acesso, usar pacote e contratar plano, e sai do endereço antes
+  // de ela entrar no histórico, como o `?editar=1`.
+  const [liberando, setLiberando] = useState(false);
+  const partes = aluno?.ativo && !aluno.anonimizado ? partesDeLiberar({ pode, pagamentosHabilitados }) : null;
+  useEffect(() => {
+    if (liberar !== '1' || !alunoChegou) return;
+    let vivo = true;
+    void Promise.resolve().then(() => {
+      if (!vivo) return;
+      router.setParams({ liberar: undefined });
+      setTimeout(() => setLiberando(true), 0);
+    });
+    return () => { vivo = false; };
+  }, [liberar, alunoChegou]);
   // `setParams` e não `push`: o push remonta a ficha (busca tudo de novo). Com o cadastro aberto e alterado, a troca pergunta
   // antes. Sair de Planos esquece a pasta pedida, senão a Folha reabriria ao voltar. Saindo da edição, o endereço só muda
   // depois de a entrada dela sair do histórico (senão a volta desfaria a troca de aba); vale também logo depois do Salvar,
@@ -210,6 +250,12 @@ export default function FichaAluno() {
     return () => { vivo = false; };
   }, [gerarContrato, contratacaoId, aba]);
 
+  const percurso = usePercursoDoAluno(id);
+  const irParaOAluno = (outro: string) => {
+    setEditando(false);
+    depoisDeFecharAsFolhas(() => router.replace({ pathname: '/treinador/alunos/[id]', params: { id: outro, aba } }));
+  };
+
   const [folhaDaFoto, setFolhaDaFoto] = useState(false);
   // Largura da área da ficha, medida no cabeçalho (que existe antes de o aluno chegar): as pilhas do Acompanhamento e da
   // Evolução e as três colunas do Resumo já nascem no arranjo certo, sem montar numa coluna e remontar em duas (o que
@@ -224,12 +270,14 @@ export default function FichaAluno() {
   const acessoRef = useRef<View>(null);
   // O bloco só monta depois de a aba medir a largura (`BlocosDaFicha`): a rolagem espera ele aparecer.
   const [acessoMedido, setAcessoMedido] = useState(0);
+  // As colunas ainda podem trocar peças de lugar depois da primeira rolagem: rola de novo quando assentam, e só então tira o `?secao`.
+  const [colunasAssentadas, setColunasAssentadas] = useState(false);
   useEffect(() => {
     if (secao !== 'acesso' || aba !== 'ficha' || !alunoChegou || !acessoRef.current) return;
     // shortcut: só a web rola até o bloco; no celular a aba abre no topo, rolar exige o ScrollView da Tela.
     if (Platform.OS === 'web') (acessoRef.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'start' });
-    router.setParams({ secao: undefined });
-  }, [secao, aba, alunoChegou, acessoMedido]);
+    if (colunasAssentadas) router.setParams({ secao: undefined });
+  }, [secao, aba, alunoChegou, acessoMedido, colunasAssentadas]);
   const temMenu = !!aluno &&((pode('ALUNO_ALTERAR') && !aluno.anonimizado) || pode('ALUNO_EXPORTAR') || (pode('ALUNO_ANONIMIZAR') && !aluno.ativo && !aluno.anonimizado));
 
   // `esticar`: o último cartão de uma coluna dos Dados ou de uma pilha do Acompanhamento ou da Evolução cresce até a base da linha (09/12; 11/12 Treinos e Recordes);
@@ -286,8 +334,8 @@ export default function FichaAluno() {
           pedidoDeGeracao={pedidoDeContrato} contratoInicialId={contratoPedido ?? null} />;
       case 'anamnese':
         return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} esticar={esticar} />;
-      // As lesões são do `BlocosDaFicha`: ele as busca uma vez e põe as ativas no topo quando a aba fica numa coluna.
-      case 'lesoes': return null;
+      case 'cuidados':
+        return <CartaoCuidados alunoId={a.id} anonimizado={a.anonimizado} esticar={esticar} />;
     }
   };
 
@@ -301,7 +349,7 @@ export default function FichaAluno() {
     }
     const lista = blocosDaAba(aba, contexto);
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
-    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
+    if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} aoAssentar={setColunasAssentadas} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
     const seletor = aba === 'evolucao' ? (
       <View style={estilos.topoDaEvolucao}>
         <View style={estilos.periodo}><SeletorDePeriodo valor={periodoDaAba} aoMudar={(p) => setPeriodoDaAba({ ...p, mexeu: true })} /></View>
@@ -355,7 +403,10 @@ export default function FichaAluno() {
       {/* zIndex 1: o balão do ⓘ do cabeçalho passa por cima dos cartões, que vêm depois (cada `View` da web é um contexto de empilhamento). */}
       <View onLayout={aoMedir} style={{ zIndex: 1 }}>
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
+        aoMarcarCompromisso={aluno?.ativo && !aluno.anonimizado && pode('AGENDA_ALTERAR') ? () => setMarcando(true) : undefined}
+        aoCriarTarefa={ehDesktop() && !suporte && aluno && !aluno.anonimizado ? () => setCriandoTarefa(true) : undefined}
         aoAbrirPlanos={visiveis.includes('planos') ? () => setAba('planos') : undefined}
+        setas={percurso ? (comTexto) => <SetasDeAluno percurso={percurso} comTexto={comTexto} guardar={confirmar} aoIr={irParaOAluno} /> : undefined}
         foto={aluno ? (
           <FotoDePerfilEditavel alunoId={aluno.id} alunoNome={aluno.nome} anonimizado={aluno.anonimizado} aoAnonimizado={recarregar}
             folhaAberta={folhaDaFoto} aoMudarFolha={setFolhaDaFoto} />
@@ -373,6 +424,21 @@ export default function FichaAluno() {
               remontar no arranjo certo (busca tudo de novo). Um quadro sem conteúdo, nunca um salto. */}
           {mediu ? conteudoDaAba(aluno) : null}
           {renovacao.painel}
+          {marcando ? (
+            <EditorDaAgenda visivel aoFechar={() => setMarcando(false)} inicial={{ aluno: { id: aluno.id, nome: aluno.nome } }}
+              aoSalvar={() => { setMarcando(false); avisar('Compromisso marcado na agenda.', 'sucesso'); }} />
+          ) : null}
+          {criandoTarefa ? (
+            <FolhaDaTarefa inicial={{ pessoa: { tipo: 'ALUNO', id: aluno.id, nome: aluno.nome } }} aoFechar={() => setCriandoTarefa(false)}
+              aoSalvar={() => { setCriandoTarefa(false); avisar('Tarefa criada.', 'sucesso', { rotulo: 'Ver tarefas', aoTocar: () => confirmar(() => router.navigate('/treinador/tarefas')) }); }} />
+          ) : null}
+          {liberando && partes ? (
+            <FolhaLiberarAluno aluno={aluno} partes={partes} aoFechar={() => setLiberando(false)} aoMudarPastas={mudouPastas}
+              // Grava no que já está na tela: buscar de novo e falhar desmontaria a folha, e o link só aparece uma vez.
+              aoMudarAcesso={(conviteExpiraEm) => alunoDaApi && definir({ ...alunoDaApi, conviteExpiraEm })}
+              aoGerarContrato={(cId) => { setLiberando(false); depoisDeFecharAsFolhas(() => router.setParams({ aba: 'contratos', gerarContrato: '1', contratacaoId: cId })); }}
+              aoMudarFinanceiro={() => setGeracaoFinanceiro((g) => g + 1)} />
+          ) : null}
           {menu ? (
             <FolhaDeAcoes titulo={aluno.nome} aoFechar={() => setMenu(false)} acoes={[
               // A mesma Folha do círculo da foto (D4): quem usa o toque também acha a troca aqui.
@@ -515,7 +581,11 @@ function RolagemPorAba({ aba, paraUmaSecao }: { aba: AbaDaFicha; paraUmaSecao: b
       if (Math.abs(posicao() - y) > 2 && tentativas < 20) relogio = setTimeout(tentar, 50);
     };
     const quadro = requestAnimationFrame(tentar);
-    return () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
+    const soltar = () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
+    // Ao primeiro toque, clique, roda ou tecla a rolagem passa a ser da pessoa: insistir desfazia o "rolar até o aviso de erro".
+    const gestos = Platform.OS === 'web' ? (['pointerdown', 'wheel', 'keydown'] as const) : [];
+    gestos.forEach((g) => window.addEventListener(g, soltar, true));
+    return () => { soltar(); gestos.forEach((g) => window.removeEventListener(g, soltar, true)); };
   }, [aba, paraUmaSecao, posicao, rolarPara]);
   return null;
 }

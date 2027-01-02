@@ -29,10 +29,12 @@ import type {
   ContaRequest,
   Contas,
   ContasAPagar,
+  DadosDaConta,
   FiltroDoExtrato,
   ItensSemConta,
   PagarRequest,
   PaginaDoExtrato,
+  ResultadoDoFinanceiro,
   DefinirContaRequest,
   EscopoDoLancamento,
   PadraoDoRecebimento,
@@ -218,8 +220,11 @@ import type {
   PainelTreinador,
   CopiaDePlano,
   PlanoDetalhe,
-  DadosLesao,
-  Lesao,
+  Cuidado,
+  DadosDoCuidado,
+  ExportacaoDasAnotacoes,
+  LiberacaoMedica,
+  LiberacoesDoAluno,
   PastaResumo,
   PastaVigenteResposta,
   CopiarPastaRequest,
@@ -285,6 +290,7 @@ import type {
   VersaoDetalhe,
   PreferenciaDoLembrete,
   PreferenciasDePush,
+  PreferenciasDoSino,
   ReengajamentoConfiguracao,
   RegrasDeAtencaoResposta,
   RegrasDoAlunoResposta,
@@ -292,9 +298,12 @@ import type {
   SalvarRegrasDeAtencao,
   PrescricaoDaAtualizacao,
   ConexaoGoogleAgenda,
+  EventosDoGoogle,
   ItensGoogleAgenda,
   MudancaGoogleAgenda,
+  OutraAgendaGoogle,
   RecusaGoogleAgenda,
+  UsoDasCategorias,
 } from "./tipos";
 
 /**
@@ -734,6 +743,13 @@ export const salvarPreferenciasDePush = (corpo: PreferenciasDePush) =>
     metodo: "PUT",
     corpo,
   });
+export const obterPreferenciasDoSino = () =>
+  requisicao<PreferenciasDoSino>("/notificacoes/preferencias");
+export const salvarPreferenciasDoSino = (corpo: Partial<PreferenciasDoSino>) =>
+  requisicao<PreferenciasDoSino>("/notificacoes/preferencias", {
+    metodo: "PUT",
+    corpo,
+  });
 /** Token do aparelho do membro da equipe (C7; o do aluno é `/aluno/push-token`): só no corpo, idempotente. */
 export const registrarPushTokenDoTreinador = (
   token: string,
@@ -872,14 +888,19 @@ export const gravarDiaDeCiclo = (
     colica: string | null;
     sintomas: string[];
     observacao: string | null;
+    /** Só depois do aceite do texto atual. O PUT substitui o dia inteiro: o que não for mandado sai. */
+    energia?: import("../dominio/cicloMenstrual").EnergiaDoDia | null;
+    sono?: import("../dominio/cicloMenstrual").SonoDoDia | null;
+    humor?: import("../dominio/cicloMenstrual").HumorDoDia | null;
   },
 ) =>
-  requisicao<import("./tipos").DiaDeCicloApi>(
-    `/aluno/ciclo/dias/${seg(data)}`,
-    { metodo: "PUT", corpo },
-  );
+  // A data vai no corpo: o endereço cai em log, e o dia do ciclo é dado de saúde.
+  requisicao<import("./tipos").DiaDeCicloApi>("/aluno/ciclo/dias", {
+    metodo: "PUT",
+    corpo: { data, ...corpo },
+  });
 export const apagarDiaDeCiclo = (data: string) =>
-  requisicao<void>(`/aluno/ciclo/dias/${seg(data)}`, { metodo: "DELETE" });
+  requisicao<void>("/aluno/ciclo/dias/apagar", { metodo: "POST", corpo: { data } });
 export const cicloDoAluno = (alunoId: string) =>
   requisicao<import("./tipos").CicloDoTreinador>(
     `/alunos/${seg(alunoId)}/ciclo`,
@@ -910,9 +931,12 @@ export const apagarMomentoDoCiclo = (id: string) =>
     `/aluno/ciclo/momentos/${seg(id)}`,
     { metodo: "DELETE" },
   );
+/** "Agora não" no convite, e o aviso de revisão já visto. Vale em todos os aparelhos. */
+export const dispensarConviteDoCiclo = () =>
+  requisicao<void>("/aluno/ciclo/convite/dispensar", { metodo: "POST" });
 /** O arquivo é da titular: não passa por tela nem fica em memória além do download. */
 export const exportarMeuCiclo = () =>
-  requisicao<unknown>("/aluno/ciclo/exportacao");
+  requisicao<Pick<import("./tipos").CicloDaAluna, "momentos" | "registros" | "dias">>("/aluno/ciclo/exportacao");
 
 /** 404 = sem foto. */
 export const baixarFotoDePerfil = () =>
@@ -971,6 +995,18 @@ export const definirUsoDeImagem = (autorizado: boolean) =>
     metodo: "PUT",
     corpo: { autorizado },
   });
+/** "Uso do que você escreve" (item 45): só o próprio aluno lê e grava. `autorizadoEm` nulo = desligado; `texto` é o que se aceita. `podeAutorizar` falso (menor de 18 ou sem data de nascimento): só retira. */
+export interface FeedbackEmPost { autorizadoEm: string | null; versao: number; texto: string; podeAutorizar: boolean }
+export const feedbackEmPost = () =>
+  requisicao<FeedbackEmPost>("/aluno/feedback-em-post");
+export const definirFeedbackEmPost = (autorizado: boolean, versao?: number) =>
+  requisicao<FeedbackEmPost>("/aluno/feedback-em-post", {
+    metodo: "PUT",
+    corpo: { autorizado, versao },
+  });
+/** Para a revisão da atualização: dá para usar em um post o que este aluno escreveu? */
+export const feedbackEmPostDaAtualizacao = (id: string) =>
+  requisicao<{ autorizado: boolean }>(`/atualizacoes/${seg(id)}/feedback-em-post`);
 export const gerarComparacao = (alunoId: string, pedido: PedidoDeComparacao) =>
   requisicao<Blob>(`/alunos/${seg(alunoId)}/fotos/comparacao`, {
     metodo: "POST",
@@ -1229,6 +1265,7 @@ export const excluirMinhaConta = (
       ...(typeof credencial === "string" ? { senha: credencial } : credencial),
       confirmacao,
     },
+    valeSemSessao: true,
   });
 /** Envia o código de 6 dígitos ao e-mail do aluno para confirmar a exclusão (202; `ALUNO`; mesmo limite do login). */
 export const pedirCodigoParaExcluirConta = () =>
@@ -1247,6 +1284,13 @@ export const configuracaoPublica = (semCache = false) =>
       semRenovar: true,
       semCache,
     },
+  );
+
+/** Chamada leve só para saber se a API responde: sem sessão e sem repetir. Quem decide é `aoResponderApi`, não o resultado. */
+export const conferirConexao = () =>
+  requisicao<unknown>("/actuator/health", { semRenovar: true, semCache: true, limiteMs: 8000 }).then(
+    () => undefined,
+    () => undefined,
   );
 
 // ---- Convite (público) ----
@@ -1679,6 +1723,17 @@ export const listarMudancasGoogleAgenda = () => requisicao<MudancaGoogleAgenda[]
 export const manterMudancaGoogleAgenda = (itemId: string) =>
   requisicao<void>(`/agenda/google/mudancas/${seg(itemId)}/manter`, { metodo: "POST" });
 export const listarItensGoogleAgenda = () => requisicao<ItensGoogleAgenda>("/agenda/google/itens");
+/** As outras agendas (só leitura, só para quem conectou). A volta do Google usa `conectarGoogleAgenda` e `registrarRecusaGoogleAgenda`. */
+export const autorizarOutrasAgendasGoogle = () => requisicao<{ url: string }>("/agenda/google/outras/autorizacao", { metodo: "POST" });
+export const listarOutrasAgendasGoogle = () => requisicao<OutraAgendaGoogle[]>("/agenda/google/outras/agendas");
+/** Até 20; vazio = nenhuma. */
+export const escolherOutrasAgendasGoogle = (escolhidas: readonly string[]) =>
+  requisicao<OutraAgendaGoogle[]>("/agenda/google/outras/agendas", { metodo: "PUT", corpo: { escolhidas } });
+/** Até 62 dias por pedido. */
+export const listarEventosDoGoogle = ({ de, ate }: { de: string; ate: string }) =>
+  requisicao<EventosDoGoogle>(`/agenda/google/outras/eventos?de=${de}&ate=${ate}`);
+/** Desliga e apaga o que foi lido; a agenda "Overtraining" continua conectada. */
+export const desligarOutrasAgendasGoogle = () => requisicao<void>("/agenda/google/outras", { metodo: "DELETE" });
 
 // ---- Treinador: calendário (agendas pessoais e eventos sem aluno; AGENDA_LER / AGENDA_ALTERAR) ----
 
@@ -1986,6 +2041,10 @@ export const tagsEmLote = (
 export const exportarAluno = (id: string) =>
   requisicao<Record<string, unknown>>(`/alunos/${seg(id)}/exportacao`);
 
+/** As anotações internas dos cuidados de saúde, à parte: só para a equipe, nunca para o aluno. */
+export const exportarAnotacoesInternas = (id: string) =>
+  requisicao<ExportacaoDasAnotacoes>(`/alunos/${seg(id)}/exportacao/anotacoes-internas`);
+
 export const anonimizarAluno = (id: string, nomeConfirmado: string) =>
   requisicao<AlunoDetalhe>(`/alunos/${seg(id)}/anonimizar`, {
     metodo: "POST",
@@ -2161,23 +2220,55 @@ export const registrarPeso = (
     corpo: dados,
   });
 
-export const listarLesoes = (alunoId: string) =>
-  requisicao<Lesao[]>(`/alunos/${seg(alunoId)}/lesoes`);
+// Cuidados de saúde e liberações médicas (só a equipe; ALUNO_SENSIVEL_LER, e para gravar também ALUNO_SENSIVEL_ALTERAR).
+export const listarCuidados = (alunoId: string) =>
+  requisicao<Cuidado[]>(`/alunos/${seg(alunoId)}/cuidados`);
 
-export const registrarLesao = (alunoId: string, dados: DadosLesao) =>
-  requisicao<Lesao>(`/alunos/${seg(alunoId)}/lesoes`, {
+export const registrarCuidado = (alunoId: string, dados: DadosDoCuidado) =>
+  requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados`, {
     metodo: "POST",
     corpo: dados,
   });
 
-export const alterarLesao = (alunoId: string, id: string, dados: DadosLesao) =>
-  requisicao<Lesao>(`/alunos/${seg(alunoId)}/lesoes/${seg(id)}`, {
+/** `versao` é a que veio na leitura: 409 `CONFLITO_EDICAO` se outra pessoa gravou no meio. */
+export const alterarCuidado = (alunoId: string, id: string, dados: DadosDoCuidado & { versao: number }) =>
+  requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}`, {
     metodo: "PUT",
     corpo: dados,
   });
 
-export const excluirLesao = (alunoId: string, id: string) =>
-  requisicao<void>(`/alunos/${seg(alunoId)}/lesoes/${seg(id)}`, {
+/** `fim` nulo mantém o que já havia. */
+export const resolverCuidado = (alunoId: string, id: string, dados: { fim: string | null; versao: number }) =>
+  requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}/resolver`, {
+    metodo: "POST",
+    corpo: dados,
+  });
+
+export const excluirCuidado = (alunoId: string, id: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}`, {
+    metodo: "DELETE",
+  });
+
+export const listarLiberacoes = (alunoId: string) =>
+  requisicao<LiberacoesDoAluno>(`/alunos/${seg(alunoId)}/liberacoes-medicas`);
+
+/** Multipart com `data`, `validade` (ISO), `arquivo` (PDF ou JPEG, até 10 MB) e `pedidoId`; data ou arquivo tem de vir. */
+export const registrarLiberacao = (alunoId: string, dados: FormData) =>
+  requisicao<LiberacaoMedica>(`/alunos/${seg(alunoId)}/liberacoes-medicas`, {
+    metodo: "POST",
+    corpoBruto: dados,
+    limiteMs: 180000,
+  });
+
+export const baixarAnexoDaLiberacao = (alunoId: string, id: string) =>
+  requisicao<Blob>(`/alunos/${seg(alunoId)}/liberacoes-medicas/${seg(id)}/arquivo`, {
+    binario: true,
+    aceita: "application/pdf,image/jpeg",
+    limiteMs: 180000,
+  });
+
+export const excluirLiberacao = (alunoId: string, id: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/liberacoes-medicas/${seg(id)}`, {
     metodo: "DELETE",
   });
 
@@ -2257,6 +2348,22 @@ export const baixarImagemDoExercicio = (id: string) =>
     binario: true,
     limiteMs: 30000,
   });
+// ---- Vídeo próprio do exercício: o arquivo vai do aparelho direto ao bucket (`urlPut`), sem token nem cookie nossos ----
+
+export const usoDosVideosDosExercicios = () =>
+  requisicao<import("./tipos").UsoDosVideos>("/exercicios/videos/uso");
+export const iniciarVideoDoExercicio = (id: string, corpo: IniciarVideoRequest) =>
+  requisicao<IniciarVideoResponse & { videoId: string }>(`/exercicios/${seg(id)}/video/iniciar`, { metodo: "POST", corpo });
+/** O servidor baixa e confere o arquivo. Repetir devolve o mesmo resultado. */
+export const confirmarVideoDoExercicio = (id: string, videoId: string) =>
+  requisicao<Exercicio>(`/exercicios/${seg(id)}/video/${seg(videoId)}/confirmar`, { metodo: "POST", limiteMs: 60000 });
+export const removerVideoDoExercicio = (id: string) =>
+  requisicao<Exercicio>(`/exercicios/${seg(id)}/video`, { metodo: "DELETE" });
+/** Leitura de 5 min, pedida só no toque; nunca guardada. */
+export const linkDoVideoDoExercicio = (id: string) =>
+  requisicao<LinkDoVideo & { videoId: string }>(`/exercicios/${seg(id)}/video/link`);
+export const linkDoVideoDoExercicioDoAluno = (id: string) =>
+  requisicao<LinkDoVideo & { videoId: string }>(`/aluno/exercicios/${seg(id)}/video/link`);
 /** Aluno: o que há para mostrar dos exercícios dos planos dele. */
 export const demonstracoesDoAluno = () =>
   requisicao<DemonstracaoDoAluno[]>("/aluno/exercicios/demonstracoes");
@@ -2764,7 +2871,8 @@ export const marcarAvisoDeCompromissoVisto = (id: string) =>
     metodo: "POST",
   });
 
-export const painelAluno = () => requisicao<PainelAluno>("/aluno/painel");
+/** `perfilDeResistencia`: este app conhece o campo; sem o parâmetro o servidor o tira do treino, para o app antigo não recusar o pacote. */
+export const painelAluno = () => requisicao<PainelAluno>("/aluno/painel?perfilDeResistencia=true");
 
 export const pastasDoAluno = () => requisicao<PastaDoAluno[]>("/aluno/pastas");
 
@@ -3047,8 +3155,15 @@ export const salvarPastaComoModelo = (
     metodo: "POST",
     corpo: { nome, descricao },
   });
-export const excluirPasta = (id: string) =>
-  requisicao<void>(`/pastas/${seg(id)}`, { metodo: "DELETE" });
+/** `somenteVazia`: a API recusa (409 `PASTA_COM_PLANOS`) se a pasta ganhou um plano nesse meio tempo. */
+export const excluirPasta = (id: string, somenteVazia = false) =>
+  requisicao<void>(`/pastas/${seg(id)}${somenteVazia ? "?somenteVazia=true" : ""}`, { metodo: "DELETE" });
+/** O `inicio` e o `fim` são os que a confirmação mostrou: se a pasta mudou de período, a API recusa. */
+export const moverPlano = (tipo: TipoPlano, id: string, destino: { id: string; inicio: string | null; fim: string | null }, versao: number) =>
+  requisicao<import("./tipos").MoverPlanoResposta>(`/${seg(prefixo(tipo))}/${seg(id)}/mover`, {
+    metodo: "POST",
+    corpo: { pastaId: destino.id, versao, inicio: destino.inicio, fim: destino.fim },
+  });
 export const excluirPlano = (tipo: TipoPlano, id: string) =>
   requisicao<void>(`/${seg(prefixo(tipo))}/${seg(id)}`, { metodo: "DELETE" });
 
@@ -3204,6 +3319,64 @@ export const alterarContratacao = (
 ) =>
   requisicao<ContratacaoResponse>(`/contratacoes/${seg(id)}`, {
     metodo: "PUT",
+    corpo,
+  });
+/** O que a troca de plano faria, sem gravar (recusa com os mesmos erros da troca). */
+export const previaDaTrocaDePlano = (id: string, corpo: import("./financeiroTipos").TrocarPlanoRequest) =>
+  requisicao<import("./financeiroTipos").TrocaDePlanoResponse>(`/contratacoes/${seg(id)}/trocar-plano/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const trocarPlanoDaContratacao = (id: string, corpo: import("./financeiroTipos").TrocarPlanoRequest) =>
+  requisicao<import("./financeiroTipos").TrocaDePlanoResponse>(`/contratacoes/${seg(id)}/trocar-plano`, {
+    metodo: "POST",
+    corpo,
+  });
+/** As próximas mensalidades, em aberto; a prévia não grava. */
+export const previaDoAdiantamento = (id: string, corpo: import("./financeiroTipos").AdiantarRequest) =>
+  requisicao<import("./financeiroTipos").AdiantamentoResponse>(`/contratacoes/${seg(id)}/adiantar/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const previaDoDescontoPorCobrancas = (id: string, corpo: import("./financeiroTipos").DescontoPorNRequest) =>
+  requisicao<import("./financeiroTipos").DescontoPorNResponse>(`/contratacoes/${seg(id)}/desconto/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const darDescontoPorCobrancas = (id: string, corpo: import("./financeiroTipos").DescontoPorNRequest) =>
+  requisicao<import("./financeiroTipos").DescontoPorNResponse>(`/contratacoes/${seg(id)}/desconto`, {
+    metodo: "POST",
+    corpo,
+  });
+export const cancelarDescontoPorCobrancas = (id: string, pedidoId: string) =>
+  requisicao<import("./financeiroTipos").ContratacaoResponse>(`/contratacoes/${seg(id)}/desconto/cancelar`, {
+    metodo: "POST",
+    corpo: { pedidoId },
+  });
+export const previaDoPagamentoParcial = (id: string, valorCentavos: number) =>
+  requisicao<import("./financeiroTipos").PreviaDoParcial>(`/cobrancas/${seg(id)}/pagamento-parcial/previa`, {
+    metodo: "POST",
+    corpo: { valorCentavos },
+  });
+export const registrarPagamentoParcial = (id: string, corpo: import("./financeiroTipos").ParcialRequest) =>
+  requisicao<import("./financeiroTipos").ParcialResponse>(`/cobrancas/${seg(id)}/pagamento-parcial`, {
+    metodo: "POST",
+    corpo,
+  });
+export const adiantarMensalidades = (id: string, corpo: import("./financeiroTipos").AdiantarRequest) =>
+  requisicao<import("./financeiroTipos").AdiantamentoResponse>(`/contratacoes/${seg(id)}/adiantar`, {
+    metodo: "POST",
+    corpo,
+  });
+/** Renovar a parcela única; a prévia não grava. */
+export const previaDaRenovacao = (id: string, corpo: import("./financeiroTipos").RenovarRequest) =>
+  requisicao<import("./financeiroTipos").RenovacaoResponse>(`/contratacoes/${seg(id)}/renovar/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const renovarContratacao = (id: string, corpo: import("./financeiroTipos").RenovarRequest) =>
+  requisicao<import("./financeiroTipos").RenovacaoResponse>(`/contratacoes/${seg(id)}/renovar`, {
+    metodo: "POST",
     corpo,
   });
 export const mudarSituacaoDaContratacao = (
@@ -3415,12 +3588,9 @@ export const definirPausaAutomatica = (alunoId: string, nunca: boolean) =>
     metodo: "PUT",
     corpo: { nunca },
   });
-/** CSV como texto (cobranças e lançamentos do período). 422 se passar de 5.000 linhas. */
-export const exportarFinanceiro = (de: string, ate: string) =>
-  requisicao<string>(
-    `/financeiro/exportacao${consultaFinanceiro({ de, ate })}`,
-    { aceita: "text/csv" },
-  );
+/** CSV do extrato do período, como texto, sem nome de aluno. 422 se passar de 5.000 linhas. */
+export const exportarExtratoDoFinanceiro = (de: string, ate: string) =>
+  requisicao<string>(`/financeiro/exportacao/extrato${consultaFinanceiro({ de, ate })}`, { aceita: "text/csv" });
 
 /** O extrato: pagamentos, lançamentos, transferências e taxas, paginado e somado pelo servidor. */
 export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
@@ -3431,6 +3601,12 @@ export const extratoDoFinanceiro = (filtro: FiltroDoExtrato = {}) => {
   return requisicao<PaginaDoExtrato>(`/financeiro/extrato?${q.toString()}`);
 };
 export const contasAPagar = () => requisicao<ContasAPagar>("/financeiro/a-pagar");
+/** Resultado por categoria de um mês (`AAAA-MM`; sem ele, o corrente), comparado com `comparar` (sem ele, o anterior). */
+export const resultadoDoFinanceiro = (mes?: string, comparar?: string) =>
+  requisicao<ResultadoDoFinanceiro>(`/financeiro/resultado${consultaFinanceiro({ mes, comparar })}`);
+/** O mesmo resultado em CSV, como texto. 429 depois de 30 por hora. */
+export const exportarResultadoDoFinanceiro = (mes?: string) =>
+  requisicao<string>(`/financeiro/exportacao/resultado${consultaFinanceiro({ mes })}`, { aceita: "text/csv" });
 export const pagarLancamento = (id: string, corpo: PagarRequest) =>
   requisicao<LancamentoResponse>(`/financeiro/lancamentos/${seg(id)}/pagar`, { metodo: "POST", corpo });
 export const desfazerPagamentoDoLancamento = (id: string, versao: number) =>
@@ -3466,6 +3642,9 @@ export const criarConta = (corpo: ContaRequest) =>
   requisicao<ContaFinanceira>("/financeiro/contas", { metodo: "POST", corpo });
 export const alterarConta = (id: string, corpo: ContaRequest) =>
   requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}`, { metodo: "PUT", corpo });
+/** "Copiar dados": a única leitura com titular, agência e número (ALTERAR; fica na auditoria). */
+export const dadosDaConta = (id: string) =>
+  requisicao<DadosDaConta>(`/financeiro/contas/${seg(id)}/dados`, { metodo: "POST" });
 export const arquivarConta = (id: string, arquivar: boolean) =>
   requisicao<ContaFinanceira>(`/financeiro/contas/${seg(id)}/${arquivar ? "arquivar" : "desarquivar"}`, { metodo: "POST" });
 export const excluirConta = (id: string, versao: number) =>
@@ -3485,6 +3664,7 @@ export const alterarTransferencia = (id: string, corpo: TransferenciaRequest) =>
 export const excluirTransferencia = (id: string, versao: number) =>
   requisicao<void>(`/financeiro/transferencias/${seg(id)}${consultaFinanceiro({ versao })}`, { metodo: "DELETE" });
 export const categoriasDoFinanceiro = () => requisicao<Categoria[]>("/financeiro/categorias");
+export const usoDasCategorias = () => requisicao<UsoDasCategorias>("/financeiro/categorias/uso");
 export const criarCategoria = (corpo: CategoriaRequest) =>
   requisicao<Categoria>("/financeiro/categorias", { metodo: "POST", corpo });
 export const alterarCategoria = (id: string, corpo: CategoriaRequest) =>
@@ -3958,6 +4138,20 @@ export const corrigirTrechoDaFonte = (id: string, trechoId: string, corpo: Pick<
 export const excluirFonte = (id: string) =>
   requisicao<void>(`/agente/fontes/${seg(id)}`, { metodo: "DELETE" });
 
+// ---- Tarefas do treinador (só no app de computador) ----
+
+export const listarTarefas = () => requisicao<import("./tipos").Tarefa[]>("/tarefas");
+/** Idempotente pelo `pedidoId`. */
+export const criarTarefa = (corpo: import("./tipos").TarefaNova) =>
+  requisicao<import("./tipos").Tarefa>("/tarefas", { metodo: "POST", corpo });
+export const alterarTarefa = (id: string, corpo: import("./tipos").TarefaDados & { versao: number }) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}`, { metodo: "PUT", corpo });
+/** Idempotente; se a tarefa se repete, a API cria só a próxima. */
+export const concluirTarefa = (id: string) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/concluir`, { metodo: "POST" });
+export const reabrirTarefa = (id: string) =>
+  requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/reabrir`, { metodo: "POST" });
+
 /** Mensagens (WhatsApp). Ver: WHATSAPP_CONVERSAS_VER; enviar e arquivar: WHATSAPP_CONVERSAS_RESPONDER. 503 com a chave desligada. */
 export const conversasDoWhatsApp = (filtro: import("./tipos").FiltroDasConversas, cursor?: string) =>
   requisicao<import("./tipos").PaginaDeConversas>(`/whatsapp/conversas?filtro=${filtro}${cursor ? `&cursor=${seg(cursor)}` : ""}`);
@@ -3989,6 +4183,13 @@ export const arquivarConversa = (id: string, arquivada: boolean) =>
 // Cada parte das Mensagens acrescenta só embaixo da própria âncora (docs/planos/whatsapp-conversas.md).
 
 // Mensagens · T-003
+/** Endereço de 5 minutos do bucket: pedido no toque, usado fora do cliente da API (sem token nem cookie). */
+export const linkDaMidia = (id: string, mensagemId: string) =>
+  requisicao<{ url: string; expiraEm: string }>(`/whatsapp/conversas/${seg(id)}/mensagens/${seg(mensagemId)}/midia`);
+export const iniciarEnvioDeMidia = (id: string, corpo: import("./tipos").PedidoDeMidia) =>
+  requisicao<import("./tipos").EnvioDeMidiaIniciado>(`/whatsapp/conversas/${seg(id)}/midias`, { metodo: "POST", corpo });
+export const concluirEnvioDeMidia = (id: string, mensagemId: string) =>
+  requisicao<import("./tipos").MensagemDaConversa>(`/whatsapp/conversas/${seg(id)}/midias/${seg(mensagemId)}/concluir`, { metodo: "POST" });
 
 // Mensagens · T-004
 

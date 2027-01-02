@@ -1,8 +1,8 @@
-import { ShieldCheck } from 'lucide-react-native';
+import { FileText, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CUIDADO_NO_COMBINADO } from '../../../ajuda/conteudo';
+import { CUIDADO_NO_COMBINADO, SO_NOS_POSTS } from '../../../ajuda/conteudo';
 import type { ComoEuTrabalho, TextoDaSecao } from '../../../api/tipos';
 import { exemploDaSecao, linhasDoTexto, TEXTO_MAXIMO_DO_COMBINADO } from '../../../dominio/comoEuTrabalho';
 import { espaco } from '../../../tema/tokens';
@@ -48,7 +48,7 @@ export function EditorDaSecao({ metodo, secao, texto, conflito, erro, aoEscrever
         placeholder={exemploDaSecao(metodo, secao.secao)} erro={erro && 'campo' in erro ? erro.campo : null}
         ajuda={`Um por linha, até ${TEXTO_MAXIMO_DO_COMBINADO} caracteres cada.`} />
       {erro && 'geral' in erro ? <MensagemErro texto={`A seção não foi salva. ${textoDoErro(erro.geral)}`} erro={erro.geral} /> : null}
-      <ListaComIcones compacta itens={[{ icone: ShieldCheck, texto: CUIDADO_NO_COMBINADO }]} />
+      <ListaComIcones compacta itens={[...(secao.secao === 'POSTS' ? [{ icone: FileText, texto: SO_NOS_POSTS }] : []), { icone: ShieldCheck, texto: CUIDADO_NO_COMBINADO }]} />
     </View>
   );
 }

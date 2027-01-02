@@ -24,7 +24,10 @@ interface Props<T> {
   aoMudar: (valor: T) => void;
   /** Nome da lista (diálogo no PC, título da folha no celular); padrão o rótulo. */
   titulo?: string;
-  /** Lista curta, sem busca: o foco vai à opção escolhida e as setas, Home, End, Enter e Espaço andam e escolhem. */
+  /**
+   * Lista curta, sem busca: o foco vai à opção escolhida e as setas, Home, End, Enter e Espaço andam e escolhem. Sem nada escolhido,
+   * o foco fica na própria lista (nenhuma opção destacada) e a seta para baixo vai à primeira.
+   */
   semBusca?: boolean;
   /** Rótulo do campo de busca; padrão "Buscar campo" (a importação). */
   rotuloDaBusca?: string;
@@ -35,6 +38,11 @@ interface Props<T> {
    * opções, vale a de lá, no topo; senão vai no fim (`comDigitado`). A regra do texto é de quem chama (`dominio/`).
    */
   digitado?: { opcao: (texto: string) => OpcaoSuspensa<T> | null; maxLength?: number };
+  /**
+   * Lista grande demais para abrir inteira (463 bancos): devolve só o que aparece para o texto da busca ('' = ao abrir), e `opcoes`
+   * segue com todas, para o botão achar o rótulo do valor. Sem isto, filtra `opcoes` aqui.
+   */
+  filtrar?: (texto: string) => OpcaoSuspensa<T>[];
   /** Linhas do valor no botão fechado; padrão 1. Mais quando o fim do valor (um fator, por exemplo) não pode sumir. */
   linhasDoValor?: number;
   /**
@@ -80,7 +88,7 @@ const ALTURA_DA_BUSCA = 92;
  */
 export function EscolhaSuspensa<T extends string | number | null>({
   rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho, rotuloFora,
-  iconeDaOpcao, focarDepoisDeEscolher, semEscolha, erro, aoSair, ref,
+  iconeDaOpcao, focarDepoisDeEscolher, semEscolha, erro, aoSair, filtrar, ref,
 }: Props<T>) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -148,7 +156,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
       {erro ? <ErroDaEscolha erro={erro} nome={nome} /> : null}
       {aberta ? (
         <Lista ancora={aberta === 'folha' ? null : aberta} rotulo={titulo ?? rotulo} valor={valor} opcoes={opcoes} aoFechar={() => fechar()}
-          semBusca={!!semBusca} rotuloDaBusca={rotuloDaBusca ?? 'Buscar campo'} textoVazio={textoVazio ?? 'Nenhum campo encontrado.'} digitado={digitado}
+          semBusca={!!semBusca} rotuloDaBusca={rotuloDaBusca ?? 'Buscar campo'} textoVazio={textoVazio ?? 'Nenhum campo encontrado.'} digitado={digitado} filtrar={filtrar}
           iconeDaOpcao={iconeDaOpcao} aoEscolher={(v) => { aoMudar(v); fechar(true); }} />
       ) : null}
     </>
@@ -165,31 +173,32 @@ function DoGatilho({ gatilho, abrir, aberta }: GatilhoDaEscolha & { gatilho: (g:
   return <>{gatilho({ abrir, aberta })}</>;
 }
 
-function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado, iconeDaOpcao }: {
+function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado, filtrar, iconeDaOpcao }: {
   ancora: Ancora | null; rotulo: string; valor: T; opcoes: readonly OpcaoSuspensa<T>[]; aoEscolher: (valor: T) => void; aoFechar: () => void;
-  semBusca: boolean; rotuloDaBusca: string; textoVazio: string; digitado?: Props<T>['digitado']; iconeDaOpcao?: Props<T>['iconeDaOpcao'];
+  semBusca: boolean; rotuloDaBusca: string; textoVazio: string; digitado?: Props<T>['digitado']; filtrar?: Props<T>['filtrar']; iconeDaOpcao?: Props<T>['iconeDaOpcao'];
 }) {
   const { cores } = useTema();
   const { width, height } = useWindowDimensions();
   const [filtro, setFiltro] = useState('');
   const [alturaMedida, setAlturaDaBusca] = useState(ALTURA_DA_BUSCA);
   const alturaDaBusca = semBusca ? 0 : alturaMedida;
-  const visiveisDoFiltro = (t: string) => comDigitado(filtrarOpcoesSuspensas(opcoes, t), opcoes, digitado ? digitado.opcao(t) : null);
+  const visiveisDoFiltro = (t: string) => comDigitado(filtrar ? filtrar(t) : filtrarOpcoesSuspensas(opcoes, t), opcoes, digitado ? digitado.opcao(t) : null);
   const visiveis = visiveisDoFiltro(filtro);
-  const [destaque, setDestaque] = useState(() => destaqueInicial(visiveis, valor));
+  const [destaque, setDestaque] = useState(() => destaqueInicial(visiveis, valor, semBusca));
   const atual = Math.min(destaque, visiveis.length - 1);
   const prefixo = `opcao-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const busca = useRef<TextInput>(null);
   const itens = useRef<(View | null)[]>([]);
-  // A busca (ou, sem busca, a opção escolhida) já abre focada; o `autoFocus` sozinho perde para o foco que o `Modal`
-  // põe no painel ao abrir.
-  const [primeiroFoco] = useState(() => Math.max(destaqueInicial(visiveis, valor), 0));
+  // A busca (ou, sem busca, a opção escolhida; sem nenhuma, a lista) já abre focada; o `autoFocus` sozinho perde para o foco que o
+  // `Modal` põe no painel ao abrir.
+  const caixaDaLista = useRef<View>(null);
+  const [primeiroFoco] = useState(() => destaqueInicial(visiveis, valor, semBusca));
   const tentativasDeFoco = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
     // Tenta de novo (30, 120 e 300 ms) enquanto o foco não pousou: uma lista que monta devagar (os países com bandeira) ou o `Modal`
     // de uma folha podem ficar com o foco depois do primeiro quadro. Janela curta, para não roubar o foco de quem já navega.
-    const alvo = () => (semBusca ? itens.current[primeiroFoco] : busca.current) as unknown as HTMLElement | null;
+    const alvo = () => (semBusca ? itens.current[primeiroFoco] ?? caixaDaLista.current : busca.current) as unknown as HTMLElement | null;
     const ativo = () => (globalThis as { document?: { activeElement: unknown } }).document?.activeElement;
     const tentativas = [30, 120, 300].map((ms) => setTimeout(() => {
       const el = alvo();
@@ -254,7 +263,7 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
   );
   const lista = (
     // `listbox` não está no tipo `Role` do RN, mas o react-native-web o repassa.
-    <View {...({ role: 'listbox' } as object)} aria-label={rotulo}>
+    <View ref={caixaDaLista} {...({ role: 'listbox', tabIndex: semBusca && primeiroFoco < 0 ? -1 : undefined } as object)} aria-label={rotulo}>
       {visiveis.length === 0 ? <Texto variante="suave" style={estilos.vazio} accessibilityLiveRegion="polite">{textoVazio}</Texto> : null}
       {visiveis.map((o, i) => {
         const escolhida = o.valor === valor;

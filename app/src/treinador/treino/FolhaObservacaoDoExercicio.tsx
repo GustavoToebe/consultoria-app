@@ -11,6 +11,7 @@ import { CampoNumerico } from '../../ui/Campos';
 import { Folha, LARGURA_FOLHA } from '../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
+import { ForaDaBiblioteca, PerfilDoExercicio } from './PerfilDeResistencia';
 
 const SOBRE_A_EXECUCAO: ItemComIcone[] = [
   { icone: Timer, texto: 'Cadência: descida-pausa embaixo-subida-pausa em cima, em segundos; X = o mais rápido possível.' },
@@ -30,13 +31,15 @@ export function observacaoDoTexto(texto: string): string | null {
 }
 
 /**
- * "Observação para o aluno" do ⋯ da linha do Simples (os campos do `CartaoExercicio`). Na musculação traz também cadência e
- * isometria, para não sumirem do Simples (a linha não tem onde mostrá-las). Cada mudança vai direto ao plano; "Concluir" só fecha.
+ * "Observação para o aluno" do ⋯ da linha do Simples (os campos do `CartaoExercicio`). Na musculação traz também cadência,
+ * isometria e perfil de resistência, para não sumirem do Simples (a linha não tem onde mostrá-las). Cada mudança vai direto ao plano; "Concluir" só fecha.
  */
-export function FolhaObservacaoDoExercicio({ exercicio: e, erros = {}, aoMudar, aoFechar }: {
+export function FolhaObservacaoDoExercicio({ exercicio: e, erros = {}, aoMudar, aoSalvarNaBiblioteca, aoFechar }: {
   exercicio: ExercicioPlano;
   erros?: Problemas;
   aoMudar: (e: ExercicioPlano) => void;
+  /** Exercício fora da biblioteca, com permissão de mexer nela: o botão do aviso do perfil de resistência. */
+  aoSalvarNaBiblioteca?: () => void;
   aoFechar: () => void;
 }) {
   const mudar = (parcial: Partial<ExercicioPlano>) => aoMudar({ ...e, ...parcial });
@@ -62,6 +65,9 @@ export function FolhaObservacaoDoExercicio({ exercicio: e, erros = {}, aoMudar, 
         {comExecucao ? (
           <ListaComIcones itens={SOBRE_A_EXECUCAO} />
         ) : null}
+        {comExecucao ? <ForaDaBiblioteca value={e.exercicioId === null ? { aoSalvar: aoSalvarNaBiblioteca } : null}>
+          <PerfilDoExercicio exercicio={e} noSimples aoMudar={aoMudar} />
+        </ForaDaBiblioteca> : null}
       </View>
     </Folha>
   );

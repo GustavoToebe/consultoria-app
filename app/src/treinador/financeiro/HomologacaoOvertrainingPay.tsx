@@ -107,7 +107,8 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
   // Sem versão a conta ainda não existe: a criação pede o que o provedor exige.
   const criando = estado.versao === null;
   const comoFunciona = <ComoFuncionaOAsaas resumido={dados.situacao === 'ATIVA'} />;
-  const liquidadasTexto = dados.cobrancasLiquidadas === 1
+  // Sem o total (trava "só os próprios alunos"), sem o selo.
+  const liquidadasTexto = dados.cobrancasLiquidadas === null ? null : dados.cobrancasLiquidadas === 1
     ? '1 cobrança liquidada'
     : `${dados.cobrancasLiquidadas} cobranças liquidadas`;
 
@@ -235,7 +236,7 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
         acoes={(
           <View style={estilos.acoesTopo}>
             <Selo texto={selo.texto} tipo={selo.tipo} />
-            <Selo texto={liquidadasTexto} tipo="neutro" />
+            {liquidadasTexto ? <Selo texto={liquidadasTexto} tipo="neutro" /> : null}
           </View>
         )}
         rodape={podeAlterar ? (

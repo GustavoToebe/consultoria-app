@@ -69,6 +69,9 @@ public class RegistroCardio {
     @Column(nullable = false)
     private boolean removido;
 
+    @Column(name = "plano_anterior", nullable = false)
+    private boolean planoAnterior;
+
     @Column(name = "alterado_no_aparelho_em", nullable = false)
     private Instant alteradoNoAparelhoEm;
 
@@ -79,6 +82,10 @@ public class RegistroCardio {
     UUID getExercicioUid() { return exercicioUid; }
     UUID getSerieUid() { return serieUid; }
     UUID getExercicioId() { return exercicioId; }
+
+    boolean isPlanoAnterior() {
+        return planoAnterior;
+    }
 
     /** {@code restrito}: sem batimento, calorias e esforço. */
     CardioDtos.Registro registro(boolean restrito) {

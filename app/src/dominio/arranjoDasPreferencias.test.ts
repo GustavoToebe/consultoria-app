@@ -37,6 +37,10 @@ describe('pecasPorColuna (ordem fixa por faixa, 15/12)', () => {
   it('peça ausente sai do lugar sem mover as outras; peça desconhecida vai para o fim da última coluna', () => {
     const semAvisos = TODAS.filter((c) => c !== 'avisos');
     expect(pecasPorColuna(semAvisos, 2)).toEqual([['tema', 'navegador', 'layout'], ['leitura', 'treino']]);
+    // Com o "Avisos no sino" (01/01): em duas colunas o Treino vai para a primeira; os que carregam depois fecham colunas.
+    expect(pecasPorColuna([...TODAS, 'sino'], 2)).toEqual([['tema', 'treino', 'sino'], ['leitura', 'navegador', 'layout', 'avisos']]);
+    expect(pecasPorColuna([...semAvisos, 'sino'], 2)).toEqual([['tema', 'navegador', 'layout'], ['leitura', 'treino', 'sino']]);
+    expect(pecasPorColuna([...TODAS, 'cor', 'sino'], 3)).toEqual([['tema', 'cor', 'sino'], ['leitura', 'avisos'], ['navegador', 'treino', 'layout']]);
     expect(pecasPorColuna([...TODAS, 'novo'], 3)[2]).toEqual(['navegador', 'treino', 'layout', 'novo']);
   });
 });

@@ -56,6 +56,9 @@ export const ALUNO: UsuarioResumo = {
 };
 
 /** Permissões do perfil Treinador que as telas testadas usam. */
+/** O termo aprovado, versão 1, como a API o manda (`FeedbackEmPostService.TEXTO`). */
+export const TERMO_DO_FEEDBACK = 'Autorizo a consultoria a usar trechos do que escrevi nas minhas atualizações, inclusive nas que já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O trecho pode ser encurtado, sem mudar o sentido. Autorizar é opcional e não muda nada no meu acompanhamento. Posso retirar quando quiser; o que já foi baixado ou publicado não some sozinho.';
+
 export const PERMISSOES_TREINADOR = [
   'PAINEL_VER', 'ALUNO_LER', 'ALUNO_ALTERAR', 'ALUNO_CONVITE', 'ALUNO_SENSIVEL_LER', 'ALUNO_SENSIVEL_ALTERAR',
   'INSCRICAO_LER', 'INSCRICAO_ALTERAR', 'ANAMNESE_LER', 'ANAMNESE_ALTERAR', 'QUESTIONARIO_LER',
@@ -103,6 +106,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const mapa: RespostasApi = {
     'GET /actuator/health': { corpo: { status: 'UP' } },
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
+    // "Avisos no sino" em Aparência e preferências (V626): tudo ligado; o `avisos-do-sino.spec.ts` troca.
+    'GET /notificacoes/preferencias': { corpo: { atraso: true, mensagem: true, contrato: true, cobrancaPaga: true, interessado: true } },
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
     // Só contagens, na tela do fim do teste e nos planos; o `assinatura-teste-encerrado.spec.ts` troca.
@@ -111,6 +116,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'POST /minha-conta/aviso-do-teste': { corpo: { mostrar: false } },
     'GET /aluno/cardios': { corpo: [] },
     'GET /aluno/execucoes': { corpo: [] },
+    // O ciclo da aluna: sem ele nos testes que não o conferem (o Início pergunta quando o perfil diz que está ligado).
+    'GET /aluno/ciclo': { corpo: { disponivel: false } },
+    'POST /aluno/ciclo/convite/dispensar': { status: 204 },
     // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
     'POST /aluno/treino-ao-vivo': { status: 204 },
     'GET /aluno/treino-ao-vivo/preferencia': { corpo: { ligado: true } },
@@ -135,12 +143,17 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/comunidade/perfil/recordes': { corpo: { escolhidos: [], opcoes: [] } },
     'PUT /aluno/comunidade/perfil/recordes': { corpo: { escolhidos: [], opcoes: [] } },
     'GET /aluno/gamificacao/emblemas': { corpo: [] },
+    'GET /aluno/gamificacao/extrato': { corpo: { itens: [], temMais: false } },
     'GET /aluno/gamificacao/regras': { corpo: REGRAS_DO_ALUNO },
     // Ficha e Configurações do treinador: desligada nos testes que não conferem isso (o cartão da ficha some).
     'GET /alunos/{id}/gamificacao': { corpo: { resumo: { ...RESUMO_SEM_TREINO, ativa: false }, emblemas: [], temporadas: SEM_TEMPORADAS } },
     'GET /consultoria/gamificacao': { corpo: { gamificacaoAtiva: true, rankingAtivo: true } },
     'GET /consultoria/gamificacao/regras': { corpo: regrasDaEquipe() },
     // Coleções dos vídeos (V088): nenhuma nos testes que não conferem isso (sem elas, a tela não mostra o filtro por coleção).
+    // O "Em alta" dos Posts: vazio (a seção some); o `posts-em-alta.spec.ts` troca.
+    'GET /posts/em-alta': { corpo: { data: null, atualizadoEm: null, itens: [] } },
+    // Vídeo e papel animado com a marca: sem base publicada, nada aparece; o `posts-video.spec.ts` troca.
+    'GET /posts/videos': { corpo: [] },
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
@@ -158,7 +171,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12, `treinador/preCarregarDaFicha`): listas vazias
     // nos testes que abrem uma aba só e não conferem as outras.
     'GET /alunos/{id}/anamneses': { corpo: [] },
-    'GET /alunos/{id}/lesoes': { corpo: [] },
+    'GET /alunos/{id}/cuidados': { corpo: [] },
+    'GET /alunos/{id}/liberacoes-medicas': { corpo: { arquivoHabilitado: true, liberacoes: [] } },
     'GET /alunos/{id}/avaliacoes-fisicas': { corpo: [] },
     'GET /alunos/{id}/pesos': { corpo: [] },
     'GET /alunos/{id}/fotos': { corpo: [] },
@@ -198,6 +212,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /primeiros-passos': { corpo: { feitos: [], dispensado: false, alunoId: null, plano: null } },
     'PUT /primeiros-passos/marcas/{marca}': { status: 204 },
     'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
+    // Tarefas: só o app de computador pede (o aviso do layout do treinador, `e2e/desktop-atualizacao.spec.ts`).
+    'GET /tarefas': { corpo: [] },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
     // O cartão "Contas a pagar" do Início (quem vê o financeiro): sem nada a pagar, ele não aparece.
@@ -227,6 +243,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
         versao: null,
       },
     },
+    // Vídeo próprio do exercício: envio desligado nos testes que não conferem isso (o `exercicio-video.spec.ts` troca).
+    'GET /exercicios/videos/uso': { corpo: { usadoBytes: 0, limiteBytes: 1_073_741_824, habilitado: false } },
     // Categorias da vitrine: nenhuma nos testes que não conferem isso (o `e2e/vitrine-categorias.spec.ts` troca).
     'GET /vitrine/categorias': { corpo: [] },
     // A Metodologia mostra a troca livre da consultoria (lê o `GET /consultoria`); o teste que grava usa `rotasDaConsultoria`.
@@ -291,7 +309,25 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     if (status === 204 || resposta === undefined) return route.fulfill({ status: status === 200 ? 204 : status });
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(resposta) });
   });
+  semRespostaSemRede(page);
   return { naoTratadas, pedidos, errosDaPagina };
+}
+
+/**
+ * `setOffline(true)` não cala os mocks de `page.route`, e para o app qualquer resposta da API é "a internet voltou"
+ * (`aoResponderApi`). Sem rede a API falsa cai junto, inclusive as rotas que o spec registrou por cima: o abort é a
+ * rota mais nova enquanto durar.
+ */
+function semRespostaSemRede(page: Page) {
+  const daApi = (url: URL) => /^\/(api|actuator)\//.test(url.pathname);
+  const cair = (route: Route) => route.abort('internetdisconnected');
+  const contexto = page.context();
+  const setOffline = contexto.setOffline.bind(contexto);
+  contexto.setOffline = async (semRede) => {
+    await page.unroute(daApi, cair);
+    if (semRede) await page.route(daApi, cair);
+    await setOffline(semRede);
+  };
 }
 
 /** Responde JSON a partir de uma função de pedido (atalho para `route.fulfill`). */
@@ -376,7 +412,10 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
   const contagens: RespostasApi = usuario.papel === 'TREINADOR'
     ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] },
       'GET /inscricoes/para-fazer': { corpo: { itens: [], total: 0 } }, 'GET /inscricoes/destaques': { corpo: { escolhidas: [], disponiveis: [] } } }
-    : {};
+    // Nada na página da consultoria: as telas de acesso pausado e encerrado perguntam, para oferecer a retirada.
+    : { 'GET /aluno/avaliacao': { corpo: { paginaPublicada: false, nomeCurto: '', iniciais: '', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [] } },
+      // A Conta e as telas de bloqueio perguntam: desligado, como nasce (item 45).
+      'GET /aluno/feedback-em-post': { corpo: { autorizadoEm: null, versao: 1, texto: TERMO_DO_FEEDBACK, podeAutorizar: true } } };
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }
 

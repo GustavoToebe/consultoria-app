@@ -10,7 +10,7 @@ import {
   type PerfilProfissional,
 } from '../../../api/profissionais';
 import { mascaraDeMoeda } from '../../../dominio/formatos';
-import { oQueFaltaNaPagina, previaAoVivo, type ItemQueFalta } from '../../../dominio/paginaDoProfissional';
+import { caminhoDoEndereco, linkDoProfissional, oQueFaltaNaPagina, previaAoVivo, type ItemQueFalta } from '../../../dominio/paginaDoProfissional';
 import {
   caminhoDoProfissional, corpoDoPerfil, faltaParaPublicar, LIMITES_DO_PERFIL, perfilMudou, rascunhoDoPerfil, situacaoDaConferencia,
   type RascunhoDoPerfil,
@@ -43,11 +43,12 @@ import { useAreaDaTela } from '../../../ui/useAreaDaTela';
 import { useCarregar } from '../../../ui/useCarregar';
 import { ehConflito } from '../../financeiro/comum';
 import { ComAvisoDeTelefone } from './ComAvisoDeTelefone';
+import { EnderecoDaPagina } from './EnderecoDaPagina';
 import { ImagemDoPerfil } from './ImagemDoPerfil';
 import { OfertaDoPerfil } from './OfertaDoPerfil';
 import { PreviaDoPerfil } from './PreviaDoPerfil';
 
-const OPCOES_UF = [{ valor: '', rotulo: 'Não informar' }, ...UFS.map((uf) => ({ valor: uf as string, rotulo: uf as string }))];
+export const OPCOES_UF = [{ valor: '', rotulo: 'Não informar' }, ...UFS.map((uf) => ({ valor: uf as string, rotulo: uf as string }))];
 
 const MARCA_VAZIA = { nome: '', corPrimaria: '', fonteTitulo: 'PADRAO', temaPadrao: 'CLARO', logoUrl: null } as const;
 
@@ -83,16 +84,18 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
   const [salvando, setSalvando] = useState(false);
   const [publicando, setPublicando] = useState(false);
   const [gravandoImagem, setGravandoImagem] = useState(false);
+  const [gravandoEndereco, setGravandoEndereco] = useState(false);
   const [previa, setPrevia] = useState(false);
   const mudou = perfilMudou(r, perfil);
   const salvo = perfil.id !== null;
-  const { copiar } = useLinkDaPagina(perfil.codigo ?? '', perfil.nomePublico);
+  const { copiar } = useLinkDaPagina(perfil.codigo ?? '', perfil.nomePublico,
+    (c, origem) => linkDoProfissional(c, origem, perfil.endereco));
   // Marca, loja, horários e texto do consentimento só o servidor sabe; sem eles (perfil novo ou falha) a prévia usa o que há aqui.
   const doServidor = useCarregar(salvo ? `previa-do-perfil:${perfil.versao}` : null, () => previaDoPerfilProfissional());
   const listaDePlanos = useCarregar(pode('FINANCEIRO_LER') ? 'planos-do-perfil' : null, () => planosDoPerfilProfissional());
   const planos = listaDePlanos.dados ?? null;
   const aoVivo = previaAoVivo({ previa: doServidor.dados ?? null, marca: marca ?? MARCA_VAZIA, gravado: perfil, rascunho: r, planos });
-  const ocupado = salvando || publicando || gravandoImagem;
+  const ocupado = salvando || publicando || gravandoImagem || gravandoEndereco;
 
   const mudar = <K extends keyof RascunhoDoPerfil>(campo: K, valor: RascunhoDoPerfil[K]) => {
     setR((atual) => ({ ...atual, [campo]: valor }));
@@ -174,7 +177,7 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
   };
 
   const falta = faltaParaPublicar(perfil);
-  const caminho = perfil.codigo ? caminhoDoProfissional(perfil.codigo) : null;
+  const caminho = perfil.codigo ? (perfil.endereco ? caminhoDoEndereco(perfil.endereco) : caminhoDoProfissional(perfil.codigo)) : null;
   const texto = (campo: keyof typeof LIMITES_DO_PERFIL, rotulo: string, extra?: { linhas?: number; ajuda?: string }) => (
     <ComAvisoDeTelefone texto={r[campo]}>
       <Campo rotulo={rotulo} valor={r[campo]} aoMudar={(t) => mudar(campo, t)} maxLength={LIMITES_DO_PERFIL[campo]} erro={erros[campo] ?? null} {...extra} />
@@ -291,10 +294,10 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
         )}
         <LinhaDeAcoes>
           {perfil.publicado ? (
-            <Botao rotulo="Retirar do ar" tipo="perigoTexto" carregando={publicando} desabilitado={salvando} aoTocar={() => void publicar(false)} />
+            <Botao rotulo="Retirar do ar" tipo="perigoTexto" carregando={publicando} desabilitado={salvando || gravandoEndereco} aoTocar={() => void publicar(false)} />
           ) : (
-            <Botao rotulo="Publicar perfil" carregando={publicando} desabilitado={!!falta || mudou || salvando}
-              motivo={falta ?? 'Salve as alterações antes de publicar.'} aoTocar={() => void publicar(true)} />
+            <Botao rotulo="Publicar perfil" carregando={publicando} desabilitado={!!falta || mudou || salvando || gravandoEndereco}
+              motivo={gravandoEndereco ? SALVANDO_O_ENDERECO : falta ?? 'Salve as alterações antes de publicar.'} aoTocar={() => void publicar(true)} />
           )}
           {aoLado ? null : <Botao rotulo="Ver prévia" tipo="secundario" Icone={Eye} aoTocar={() => setPrevia(true)} />}
           <Botao rotulo="Ver minha página" tipo="secundario" Icone={ExternalLink} desabilitado={!perfil.publicado || !caminho} motivo="Publique para abrir."
@@ -304,6 +307,10 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
         </LinhaDeAcoes>
       </Cartao>
 
+      {/* Só o endereço da resposta: com a `versao` dela, o rascunho daqui passaria por cima do que outra aba salvou. */}
+      <EnderecoDaPagina key={perfil.id} perfil={perfil} ocupado={ocupado} aoOcupar={setGravandoEndereco}
+        aoSalvar={(endereco) => definir({ ...perfil, endereco })} />
+
       {erro ? <MensagemErro texto={erro} /> : null}
 
       <ColunasLivres itens={BLOCOS} chave={(b) => b.chave} peso={(b) => b.peso} colunas={colunas} vao={espaco(2)}>
@@ -312,7 +319,7 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
 
       <LinhaDeAcoes alinhar="fim">
         {salvo ? <Botao rotulo="Excluir perfil" tipo="perigoTexto" desabilitado={ocupado} aoTocar={() => setExcluindo(true)} /> : null}
-        <Botao rotulo="Salvar perfil" carregando={salvando} desabilitado={(salvo && !mudou) || publicando} motivo="Nada mudou."
+        <Botao rotulo="Salvar perfil" carregando={salvando} desabilitado={(salvo && !mudou) || publicando || gravandoEndereco} motivo={gravandoEndereco ? SALVANDO_O_ENDERECO : 'Nada mudou.'}
           aoTocar={() => void salvar()} />
       </LinhaDeAcoes>
     </View>
@@ -345,6 +352,7 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
   );
 }
 
+const SALVANDO_O_ENDERECO = 'Salvando o endereço.';
 const TEXTO_DA_PREVIA = 'Com o que está no formulário agora, mesmo sem salvar.';
 /** `sticky`, `contain` e `min()` existem no react-native-web (CSS), mas não no tipo do React Native. */
 const grudada = (altura: number) =>

@@ -8,6 +8,7 @@ import type { AlternativaDeExercicio, ConteudoTreino, ExercicioPlano, Receita, R
 import { adicionarAlternativa, alternativasDepoisDaTroca } from '../../dominio/alternativasDoExercicio';
 import { exerciciosForaDaBiblioteca, foraDaBiblioteca, textoDoVinculo, vincularNaBiblioteca } from '../../dominio/adicionarNaBiblioteca';
 import { sessaoTodaSimples } from '../../dominio/abasDasSessoes';
+import { semPerfilDoExercicio } from '../../dominio/perfilDeResistencia';
 import { trocarEmTodasAsSessoes } from '../../dominio/trocarEmTodasAsSessoes';
 import { uidsComProblema } from '../../dominio/caminhos';
 import {
@@ -74,7 +75,7 @@ import { nomeDaCombinacao } from '../../dominio/metodologia';
 import { descansoSoDoGrupo } from '../../dominio/textoDoGrupo';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
-import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/ArrasteDaLista';
+import { AlcaDeArraste, type ForaDaLista, ItemArrastavel, ListaArrastavel, useDestinosDeArraste } from '../../ui/ArrasteDaLista';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -139,6 +140,8 @@ interface TrocaPendente {
   apagadas: number;
   /** As alternativas saem junto (são do tipo antigo). */
   alternativasApagadas: number;
+  /** O exercício que sai tem perfil de resistência: a troca o apaga. */
+  perdeOPerfil: boolean;
 }
 
 /** "Trocar em todas as sessões" esperando a confirmação; `trocados` e `sessoes` são a prévia da contagem. */
@@ -148,6 +151,8 @@ interface TrocaEmTodas {
   nova: AlternativaDeExercicio;
   trocados: number;
   sessoes: number;
+  /** O exercício que sai tem perfil de resistência: a troca o apaga. */
+  perdeOPerfil: boolean;
 }
 
 const contar = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
@@ -175,6 +180,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // "Trazer pronto" (22/12): a janela abre pelo botão ou, vinda do atalho da Importação, já na chegada e em "Colar texto"
   // (`?colar=1`, consumido ao abrir para o voltar não ter passo sobrando).
   const [trazendo, setTrazendo] = useState<AbaDaOrigem | null>(null);
+  // As abas das sessões, onde um exercício arrastado também cai.
+  const abasDasSessoes = useDestinosDeArraste();
   useEffect(() => {
     if (colar !== '1') return;
     let vivo = true;
@@ -229,7 +236,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // No cache da sessão: a troca entre os editores não busca a biblioteca de novo (o seletor a pré-carrega).
   // Na visualização, só para quem pode ler a biblioteca (sem ela, sem grupo muscular nem miniatura).
   const biblioteca = useCarregarDaSessao(leitura && !pode('BIBLIOTECA_LER') ? null : CHAVE_DOS_EXERCICIOS, () => listarExercicios());
-  const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
+  const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, videoProprio: x.videoProprio, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
   // O grupo muscular da biblioteca, para o Resumo da sessão e o da semana (a mesma regra, `resumoDoTreino`).
   const grupoMuscularDe = (e: ExercicioPlano) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null);
 
@@ -583,9 +590,21 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       // A prévia da contagem sai da própria regra; ao confirmar ela roda de novo sobre o conteúdo daquela hora.
       const { trocados } = trocarEmTodasAsSessoes(cheio, e.exercicioId, nova);
       const sessoes = todasAsSessoes(cheio).filter((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId)).length;
-      setTrocaEmTodas({ principalId: e.exercicioId, principalNome: e.nome || 'o exercício', nova, trocados, sessoes });
+      const perdeOPerfil = todasAsSessoes(cheio).some((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId && semPerfilDoExercicio(x) !== x));
+      setTrocaEmTodas({ principalId: e.exercicioId, principalNome: e.nome || 'o exercício', nova, trocados, sessoes, perdeOPerfil });
     },
     aoAdicionarNaBiblioteca: podeAdicionar && foraDaBiblioteca(e) ? () => setFolha({ tipo: 'adicionarBiblioteca', exercicios: [e] }) : undefined,
+  });
+
+  /** Arrastar o exercício até a aba de outra sessão: a mesma função (e o mesmo Desfazer) do "Mover para outra sessão…" do ⋯. */
+  const paraOutraSessao = (sessao: Sessao): ForaDaLista | undefined => (leitura || destinos.length === 0 ? undefined : {
+    nos: abasDasSessoes.nos,
+    grupo: 'outra sessão',
+    destinos: destinos.flatMap((d, i) => (d.atual ? [] : [{ chave: c.sessoes[i].uid, nome: d.rotulo }])),
+    aoSoltar: (de, uid) => {
+      const e = sessao.exercicios[de];
+      propsDoExercicio(sessao, e, de, !!e.grupoUid, true).aoMoverParaSessao?.(c.sessoes.findIndex((s) => s.uid === uid));
+    },
   });
 
   // Traz as sessões conferidas para o rascunho (`trazerParaOEditor`: vira o conteúdo do vazio ou entra no fim); o aviso traz o Desfazer.
@@ -692,6 +711,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
             aoSelecionar={(uid) => { fecharSeries(); setSelecionadaUid(uid); }}
             aoAdicionar={leitura ? undefined : adicionarSessao}
             aoMover={leitura ? undefined : soltarSessao}
+            destinosDeArraste={leitura ? undefined : abasDasSessoes}
           />
         </View>
       )}
@@ -705,7 +725,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           {unica ? null : <BotaoDoBloco rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setFolha({ tipo: 'modelos' })} />}
         </BlocoAdicionar>
       ) : null}
-      {sessaoAtual ? <ComColunas>{(duas, tres) => <ListaArrastavel total={sessaoAtual.exercicios.length} aoSoltar={soltarExercicio}>{(arraste) => {
+      {sessaoAtual ? <ComColunas>{(duas, tres) => <ListaArrastavel total={sessaoAtual.exercicios.length} aoSoltar={soltarExercicio} fora={paraOutraSessao(sessaoAtual)}>{(arraste) => {
         // Com um grupo de exercícios escolhido, nenhum exercício fica realçado e o inspetor mostra o grupo.
         const escolhido = grupoEscolhido ? null : escolhidoEm(duas);
         let noInspetor: PropsDoInspetor | null = null;
@@ -827,6 +847,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
             ) : simples ? (
               <ListaSimples
                 sessao={sessaoAtual}
+                paraOutraSessao={paraOutraSessao(sessaoAtual)}
                 config={config}
                 propsDe={(e, ei) => {
                   const q = propsDoExercicio(sessaoAtual, e, ei, !!e.grupoUid, true);
@@ -952,26 +973,32 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           const base = { ...atual, ...d.campos, observacao: atual.observacao || observacaoDaMontagem(escolhidos[0]) };
           // A alternativa igual ao novo principal sai; de ou para cardio saem todas (outro tipo; a API recusaria).
           const novo = alternativasDepoisDaTroca(d.modalidade === atual.modalidade ? base : comModalidade(base, d.modalidade), atual.modalidade);
+          // A troca tira o perfil de resistência: avisa na hora, com "Desfazer".
+          const perdeOPerfil = semPerfilDoExercicio(atual) !== atual;
           // De ou para cardio as séries não servem mais: pergunta antes de apagar.
           if (trocaApagaSeries(atual, d.modalidade)) {
-            setTrocaPendente({ sessaoUid: sessao.uid, exercicioUid: atual.uid, novo, apagadas: atual.series.length, alternativasApagadas: atual.alternativas?.length ?? 0 });
+            setTrocaPendente({ sessaoUid: sessao.uid, exercicioUid: atual.uid, novo, apagadas: atual.series.length, alternativasApagadas: atual.alternativas?.length ?? 0, perdeOPerfil });
             return;
           }
-          mudarExercicios(si, (lista) => substituir(lista, ei, novo));
+          if (perdeOPerfil) comDesfazerNoAviso(`Exercício trocado por “${novo.nome || 'sem nome'}”; o perfil de resistência saiu.`, (a) => trocarExercicioPorUid(a, sessao.uid, atual.uid, novo));
+          else mudarExercicios(si, (lista) => substituir(lista, ei, novo));
         }}
       />
       {trocaPendente ? (
         <PainelConfirmacao
           visivel
           titulo="Trocar o exercício apaga as séries?"
-          mensagem={`O novo exercício ${trocaPendente.novo.modalidade === 'CARDIO' ? 'é de cardio' : 'não é de cardio'}, e a prescrição de cardio é outra. ${trocaPendente.apagadas === 1 ? 'A série atual será apagada' : `As ${trocaPendente.apagadas} séries atuais serão apagadas`}${trocaPendente.alternativasApagadas ? `, e ${trocaPendente.alternativasApagadas === 1 ? 'a alternativa de troca também' : `as ${trocaPendente.alternativasApagadas} alternativas de troca também`}` : ''}. Dá para desfazer logo depois.`}
+          mensagem={`O novo exercício ${trocaPendente.novo.modalidade === 'CARDIO' ? 'é de cardio' : 'não é de cardio'}, e a prescrição de cardio é outra. ${trocaPendente.apagadas === 1 ? 'A série atual será apagada' : `As ${trocaPendente.apagadas} séries atuais serão apagadas`}${trocaPendente.alternativasApagadas ? `, e ${trocaPendente.alternativasApagadas === 1 ? 'a alternativa de troca também' : `as ${trocaPendente.alternativasApagadas} alternativas de troca também`}` : ''}.${trocaPendente.perdeOPerfil ? ' O perfil de resistência também sai.' : ''} Dá para desfazer logo depois.`}
           rotuloConfirmar="Apagar séries e trocar"
           perigo
           aoCancelar={() => setTrocaPendente(null)}
           aoConfirmar={() => {
             const t = trocaPendente;
             setTrocaPendente(null);
-            comDesfazer(`Exercício trocado por “${t.novo.nome || 'sem nome'}”; séries apagadas.`, (a) => trocarExercicioPorUid(a, t.sessaoUid, t.exercicioUid, t.novo));
+            const aplicar = (a: ConteudoTreino) => trocarExercicioPorUid(a, t.sessaoUid, t.exercicioUid, t.novo);
+            const rotulo = `Exercício trocado por “${t.novo.nome || 'sem nome'}”; séries apagadas`;
+            if (t.perdeOPerfil) comDesfazerNoAviso(`${rotulo} e o perfil de resistência saiu.`, aplicar);
+            else comDesfazer(`${rotulo}.`, aplicar);
           }}
         />
       ) : null}
@@ -993,14 +1020,16 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
         <PainelConfirmacao
           visivel
           titulo={`Trocar em todas as sessões ${modelo ? 'deste modelo' : 'deste plano'}?`}
-          mensagem={`“${trocaEmTodas.principalNome}” vira “${trocaEmTodas.nova.nome}” em ${contar(trocaEmTodas.trocados, 'exercício', 'exercícios')} (${contar(trocaEmTodas.sessoes, 'sessão', 'sessões')}). Onde “${trocaEmTodas.nova.nome}” era alternativa, “${trocaEmTodas.principalNome}” fica no lugar dela. As séries não mudam. ${modelo ? '' : 'Muda só o rascunho: o aluno vê depois de publicar. '}Dá para desfazer logo depois.`}
+          mensagem={`“${trocaEmTodas.principalNome}” vira “${trocaEmTodas.nova.nome}” em ${contar(trocaEmTodas.trocados, 'exercício', 'exercícios')} (${contar(trocaEmTodas.sessoes, 'sessão', 'sessões')}). Onde “${trocaEmTodas.nova.nome}” era alternativa, “${trocaEmTodas.principalNome}” fica no lugar dela. As séries não mudam. ${trocaEmTodas.perdeOPerfil ? 'O perfil de resistência desses exercícios sai. ' : ''}${modelo ? '' : 'Muda só o rascunho: o aluno vê depois de publicar. '}Dá para desfazer logo depois.`}
           rotuloConfirmar="Trocar em todas as sessões"
           aoCancelar={() => setTrocaEmTodas(null)}
           aoConfirmar={() => {
             const t = trocaEmTodas;
             setTrocaEmTodas(null);
             // Em todas as semanas: direto no plano inteiro, fora da vista da semana.
-            editorDoPlano.alterarConteudo((a) => trocarEmTodasAsSessoes(a, t.principalId, t.nova).conteudo, { rotulo: `“${t.principalNome}” trocado por “${t.nova.nome}” em todas as sessões.` });
+            const rotulo = `“${t.principalNome}” trocado por “${t.nova.nome}” em todas as sessões${t.perdeOPerfil ? '; o perfil de resistência saiu' : ''}.`;
+            editorDoPlano.alterarConteudo((a) => trocarEmTodasAsSessoes(a, t.principalId, t.nova).conteudo, { rotulo });
+            if (t.perdeOPerfil) avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editorDoPlano.desfazer(rotulo) });
           }}
         />
       ) : null}

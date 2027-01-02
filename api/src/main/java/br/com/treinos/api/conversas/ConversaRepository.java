@@ -3,6 +3,7 @@ package br.com.treinos.api.conversas;
 import br.com.treinos.api.inscricoes.SituacaoInscricao;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -69,6 +70,17 @@ interface ConversaRepository extends JpaRepository<Conversa, UUID> {
     List<Conversa> doCadastro(@Param("eu") UUID eu, @Param("travado") boolean travado, @Param("interessados") boolean interessados,
                               @Param("aluno") UUID aluno, @Param("inscricao") UUID inscricao,
                               @Param("telefones") Collection<String> telefones, Limit limite);
+
+    /**
+     * D13: as conversas daquele número cujo dono está desativado passam a quem o reconectou, também as já ligadas, que voltam a ser
+     * "sem cadastro" se o aluno ou a inscrição for apagado.
+     */
+    @Modifying
+    @Query("update Conversa c set c.donoId = :novo, c.atualizadoEm = current_timestamp "
+            + "where c.consultoriaId = :consultoria and c.phoneNumberId = :numero "
+            + "and c.donoId in (select u.id from Usuario u where u.ativo = false)")
+    int passarDeDonoDesativado(@Param("consultoria") UUID consultoria, @Param("numero") String phoneNumberId,
+                               @Param("novo") UUID novoDono);
 
     Optional<Conversa> findByPhoneNumberIdAndContatoTelefone(String phoneNumberId, String contatoTelefone);
 

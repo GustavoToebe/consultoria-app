@@ -176,6 +176,8 @@
   }
 
   window.__abertura = {
+    // A janela de início do Desktop (inicio-desktop.js) sorteia o carregamento dela pela mesma regra, com outra chave.
+    sortear: sortear,
     pronto: function () {
       try {
         pronto();

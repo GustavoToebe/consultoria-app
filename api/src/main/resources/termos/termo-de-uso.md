@@ -20,6 +20,12 @@ sobre o seu treino e a sua dieta são do seu treinador e suas.
 Não tente acessar dados de outras pessoas, não use o aplicativo para fins ilegais e não tente burlar a segurança ou
 sobrecarregar o serviço.
 
+**Para a consultoria, na página pública.** Publicar apenas o que o aluno autorizou, manter verdadeiras as informações da
+página, não criar avaliações em nome de alunos fictícios e não pôr contato ou documento nos textos.
+
+**Vídeos do YouTube.** A seção "Em alta" dos Posts mostra vídeos obtidos pelos Serviços de API do YouTube (YouTube API
+Services). Ao usar essa seção, você concorda com os Termos de Serviço do YouTube: https://www.youtube.com/t/terms
+
 ## 5. Disponibilidade
 Fazemos o possível para manter o serviço no ar, mas ele pode ficar indisponível para manutenção ou por falhas. O
 registro de séries feito sem internet fica guardado no aparelho e é enviado quando a conexão voltar.

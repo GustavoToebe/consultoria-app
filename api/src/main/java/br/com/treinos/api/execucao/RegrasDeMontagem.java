@@ -2,6 +2,7 @@ package br.com.treinos.api.execucao;
 
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.AjusteDoAparelho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.AnilhaNoSuporte;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.MontagemDoAparelho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.PerfilDeResistencia;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.SuporteDeAnilhas;
@@ -56,6 +57,20 @@ public final class RegrasDeMontagem {
         return carga != null && carga.compareTo(lado(m.esquerdo()).add(lado(m.direito()))) == 0;
     }
 
+    /**
+     * Série com etapas: as anilhas valem enquanto há etapa por fazer ou alguma etapa feita, sem carga extra, tem o total delas
+     * (espelho de {@code montagemDasEtapas} em {@code app/src/dominio/etapas.ts}). {@code etapas} já vem conferida (posições
+     * sem repetir); com um lado só não há total.
+     */
+    public static boolean etapasConferem(List<EtapaRegistrada> etapas, int quantas, MontagemDoAparelho m) {
+        if (m.esquerdo().isEmpty() || m.direito().isEmpty() || etapas.size() < quantas) {
+            return true;
+        }
+        BigDecimal total = lado(m.esquerdo()).add(lado(m.direito()));
+        return etapas.stream().anyMatch(e -> "FEITA".equals(e.situacao()) && e.cargaExtra() == null && e.carga() != null
+                && e.carga().compareTo(total) == 0);
+    }
+
     private static BigDecimal lado(List<SuporteDeAnilhas> suportes) {
         return soma(suportes.stream().flatMap(s -> s.anilhas().stream()));
     }
@@ -64,7 +79,7 @@ public final class RegrasDeMontagem {
         return anilhas.map(a -> a.kg().multiply(BigDecimal.valueOf(a.quantidade()))).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** O cadastro do aparelho (apelido, ajustes e posições do seletor), com os mesmos limites da montagem. */
+    /** O cadastro do aparelho (apelido, ajustes e posições da alavanca), com os mesmos limites da montagem. */
     public static boolean cadastroValido(String id, String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis) {
         return texto(id, 64) && texto(apelido, APELIDO_MAXIMO) && cabe(ajustes, AJUSTES_MAXIMO) && cabe(perfis, PERFIS_MAXIMO)
                 && ajustes.stream().allMatch(RegrasDeMontagem::ajusteValido)

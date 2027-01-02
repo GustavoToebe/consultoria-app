@@ -29,12 +29,16 @@ import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
 import { trocarIconeDaAba } from '../abertura/festas';
 import { useTelaEsperando } from '../roteador/areas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
+import { repassarRedeAoNetInfo } from '../ui/redeNaWeb';
 import { useFestaAgora } from '../ui/EnfeitesDaFesta';
 import { carregarFamilia } from '../tema/fontesDaMarca';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
 import { AvisoProvider } from '../ui/Aviso';
 import { ComFaixaDeAtualizacao } from '../ui/FaixaDeAtualizacao';
 import { capturaDoGatilho } from '../ui/focoDaFolha';
+import '../ui/focoDoTeclado';
+// Anota o link "Escolher plano" do e-mail antes de a guarda redirecionar para a entrada.
+import '../dominio/destinoDoLink';
 import { FAMILIAS } from '../ui/MarcaTitulo';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -42,6 +46,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // O index.html do export sai em inglês; leitor de tela e tradutor do navegador precisam saber que é português.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.documentElement.lang = 'pt-BR';
+  repassarRedeAoNetInfo(window);
 }
 
 // Abertura animada só na abertura a frio (abrir o app, carregar a página): voltar do segundo plano ou navegar entre telas
@@ -78,10 +83,22 @@ export default function Raiz() {
     // Sem o `abertura-inicial.js` (falhou ao carregar), a camada do HTML sairia nunca: tira na mão.
     if (window.__abertura) window.__abertura.pronto();
     else document.getElementById('abertura')?.remove();
-    // Desktop: a principal nasce escondida e só agora aparece (`inicio.rs`), depois de um respiro para pintar sem a camada
-    // acima. No navegador a ponte recusa sem efeito.
-    const aviso = setTimeout(() => void invocarComandoDesktop<void>('inicio_principal_pronta').catch(() => undefined), 100);
-    return () => clearTimeout(aviso);
+    // Desktop: a principal só aparece agora (`inicio.rs`), quando o quadro sem a camada acima chegou à tela (dois quadros).
+    // O prazo curto vale onde a janela escondida não desenha (macOS). No navegador a ponte recusa sem efeito.
+    let avisado = false;
+    const avisar = () => {
+      if (avisado) return;
+      avisado = true;
+      void invocarComandoDesktop<void>('inicio_principal_pronta').catch(() => undefined);
+    };
+    let quadro = requestAnimationFrame(() => {
+      quadro = requestAnimationFrame(avisar);
+    });
+    const reserva = setTimeout(avisar, 300);
+    return () => {
+      cancelAnimationFrame(quadro);
+      clearTimeout(reserva);
+    };
   }, [pronto]);
 
   const aoTerminarAbertura = useCallback(() => {
@@ -145,8 +162,8 @@ function Conteudo() {
   useEffect(() => {
     // A loja pública põe o próprio título (a marca é a da página, não a de quem está logado).
     if (Platform.OS !== 'web' || caminho.startsWith('/loja/')) return;
-    // O perfil do profissional escreve o próprio título (com o nome dele).
-    if (caminho.startsWith('/profissionais/')) return;
+    // O perfil do profissional e a página da consultoria escrevem o próprio título (com o nome de quem é).
+    if (['/profissionais/', '/consultorias/', '/t/'].some((pagina) => caminho.startsWith(pagina))) return;
     // A vitrine de consultorias e a busca de profissionais são de todos: não levam o nome da consultoria de quem está logado.
     document.title = tituloDaPagina(caminho, caminho === '/consultorias' || caminho === '/profissionais' || caminho.startsWith('/reservar') ? null : marca?.nome);
   }, [caminho, marca?.nome]);

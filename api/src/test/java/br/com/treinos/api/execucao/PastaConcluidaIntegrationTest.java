@@ -25,10 +25,10 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Trava da pasta concluída (D6 de {@code docs/planos/pedidos-saraiva-01-12.md}): o registro de treino ou de mobilidade com
- * data DEPOIS do dia da conclusão (Brasília) volta {@code RECUSADO} com {@code codigo PASTA_CONCLUIDA}, mas só quando a
- * pasta já não é a atual do aluno. A concluída que ainda é a atual segue aceitando (D5), o que foi feito até o dia da
- * conclusão é aceito mesmo sincronizado depois, o resto do lote passa e outra consultoria continua sem acesso.
+ * Feito no plano anterior (D6 de {@code docs/planos/pedidos-saraiva-01-12.md}, revista em 29/12): o que o aluno fez no plano
+ * antigo que ainda estava no aparelho é aceito na versão executada. Com data DEPOIS do dia da conclusão (Brasília) e a pasta
+ * já fora de atual, sai marcado para o treinador; a concluída que ainda é a atual (D5) e o que foi feito até o dia da
+ * conclusão não marcam. Outro aluno e outra consultoria continuam sem acesso.
  */
 @AutoConfigureMockMvc
 class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
@@ -82,46 +82,71 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(treinos.at("/resultados/0").hasNonNull("codigo")).isFalse();
         assertThat(situacoes(enviarMobilidade(aluno, List.of(item(UUID.randomUUID(), versaoMobilidade, hoje)))))
                 .containsExactly("ACEITO");
+
+        // Publicada a nova depois, o que foi feito enquanto a antiga era a atual não ganha a marca.
+        publicar("planos-treino", novaPasta("Plano 2"), treino.conteudo());
+        assertThat(marcadas("execucao_serie")).isZero();
+        assertThat(marcadas("mobilidade_registro")).isZero();
     }
 
+    /**
+     * O caso do dono: o aluno fica sem internet, o treinador conclui a pasta e publica outra, o aluno treina no dia seguinte
+     * com o plano antigo e só depois a internet volta. Nada se perde, e reenviar não duplica.
+     */
     @Test
-    void depoisDaConclusaoESemSerAAtualRecusaSoODepoisEORestoDoLotePassa() throws Exception {
+    void offlineComOPlanoAntigoNadaSePerdeEFicaMarcado() throws Exception {
         finalizarHaTresDias();
         // A pasta nova publica o treino e vira a atual; a mobilidade ativa segue sendo a da pasta concluída.
-        String nova = novaPasta("Plano 2");
-        publicar("planos-treino", nova, treino.conteudo());
+        publicar("planos-treino", novaPasta("Plano 2"), treino.conteudo());
         String versaoNova = api.get("/aluno/painel", aluno, 200).get("treino").get("versaoId").asString();
-        JsonNode pacote = api.get("/aluno/mobilidade", aluno, 200);
-        assertThat(pacote.get("pastaAtual").asBoolean()).isFalse();
-        assertThat(pacote.get("pastaConcluidaEm").isNull()).isFalse();
+        assertThat(versaoNova).isNotEqualTo(versaoTreino);
+        assertThat(api.get("/aluno/mobilidade", aluno, 200).get("pastaAtual").asBoolean()).isFalse();
 
-        UUID depois = UUID.randomUUID();
-        JsonNode treinos = enviarTreino(aluno, List.of(
-                serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(4)),
-                serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(3)),
-                serie(depois, versaoTreino, hoje.minusDays(2)),
-                serie(UUID.randomUUID(), versaoNova, hoje.minusDays(2))));
-        // Antes e no próprio dia da conclusão: aceito, mesmo chegando depois (treino offline não se perde).
-        assertThat(situacoes(treinos)).containsExactly("ACEITO", "ACEITO", "RECUSADO", "ACEITO");
-        assertThat(treinos.at("/resultados/2/codigo").asString()).isEqualTo("PASTA_CONCLUIDA");
-        assertThat(treinos.at("/resultados/2/motivo").asString()).contains("concluída");
-        assertThat(treinos.at("/resultados/0").hasNonNull("codigo")).isFalse();
-        assertThat(jdbc.queryForObject("select count(*) from execucao_serie where id = ?", Integer.class, depois)).isZero();
+        LocalDate diaSeguinte = hoje.minusDays(2);
+        UUID serieDepois = UUID.randomUUID();
+        List<Map<String, Object>> series = List.of(serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(3)),
+                serie(serieDepois, versaoTreino, diaSeguinte));
+        List<Map<String, Object>> itens = List.of(item(UUID.randomUUID(), versaoMobilidade, diaSeguinte));
+        Map<String, Object> conclusao = conclusao(versaoTreino, diaSeguinte);
 
-        UUID itemDepois = UUID.randomUUID();
-        JsonNode itens = enviarMobilidade(aluno, List.of(
-                item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(4)),
-                item(itemDepois, versaoMobilidade, hoje.minusDays(2))));
-        assertThat(situacoes(itens)).containsExactly("ACEITO", "RECUSADO");
-        assertThat(itens.at("/resultados/1/codigo").asString()).isEqualTo("PASTA_CONCLUIDA");
-        // O recusado por pasta concluída não é gravado: reabrir a pasta deixa o mesmo registro entrar.
-        assertThat(jdbc.queryForObject("select count(*) from mobilidade_registro where id = ?", Integer.class, itemDepois))
-                .isZero();
+        JsonNode treinos = enviarTreino(aluno, series);
+        assertThat(situacoes(treinos)).containsExactly("ACEITO", "ACEITO");
+        assertThat(treinos.at("/resultados/1").hasNonNull("codigo")).isFalse();
+        assertThat(situacoes(enviarMobilidade(aluno, itens))).containsExactly("ACEITO");
+        assertThat(situacoes(api.post("/aluno/sessoes-concluidas", aluno, Map.of("registros", List.of(conclusao)), 200)))
+                .containsExactly("ACEITO");
+
+        // Na versão que o aluno fez de verdade, e marcado só o que é depois do dia da conclusão.
+        assertThat(jdbc.queryForObject("select plano_versao_id::text from execucao_serie where id = ?", String.class, serieDepois))
+                .isEqualTo(versaoTreino);
+        assertThat(marcadas("execucao_serie")).isEqualTo(1);
+        assertThat(marcadas("mobilidade_registro")).isEqualTo(1);
+        JsonNode dias = api.get("/alunos/" + alunoId + "/execucoes", treinador, 200);
+        assertThat(dias.valueStream().map(d -> d.at("/sessoes/0/planoAnterior").asBoolean()).toList())
+                .containsExactly(true, false);
+        assertThat(api.get("/alunos/" + alunoId + "/mobilidade/registros", treinador, 200).at("/0/planoAnterior").asBoolean())
+                .isTrue();
+
+        // O aparelho reenvia: não duplica nem perde a marca, mesmo depois de uma terceira pasta virar a atual.
+        publicar("planos-treino", novaPasta("Plano 3", hoje), treino.conteudo());
+        assertThat(situacoes(enviarTreino(aluno, series))).containsExactly("IGNORADO_ANTIGO", "IGNORADO_ANTIGO");
+        assertThat(situacoes(enviarTreino(aluno, List.of(serie(serieDepois, versaoTreino, diaSeguinte)))))
+                .containsExactly("ACEITO");
+        assertThat(situacoes(enviarMobilidade(aluno, itens))).containsExactly("IGNORADO_ANTIGO");
+        assertThat(situacoes(api.post("/aluno/sessoes-concluidas", aluno, Map.of("registros", List.of(conclusao)), 200)))
+                .containsExactly("IGNORADO_ANTIGO");
+        assertThat(jdbc.queryForObject("select count(*) from sessao_concluida where aluno_id = ?", Integer.class, alunoId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from execucao_serie where aluno_id = ?", Integer.class, alunoId))
+                .isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from mobilidade_registro where aluno_id = ?", Integer.class, alunoId))
+                .isEqualTo(1);
+        assertThat(marcadas("execucao_serie")).isEqualTo(1);
     }
 
     /** "Copiar e agendar" com "Finalizar": o treino offline na pasta antiga até a nova começar chega depois da liberação. */
     @Test
-    void novaAgendadaAceitaAteODiaEmQueElaComecaMesmoSincronizadoDepoisDaLiberacao() throws Exception {
+    void novaAgendadaMarcaDoDiaEmQueElaComecaEmDiante() throws Exception {
         finalizarHaTresDias();
         String nova = novaPasta("Plano 2", hoje.minusDays(1));
         JsonNode plano = api.post("/alunos/" + alunoId + "/planos-treino", treinador,
@@ -135,15 +160,17 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
                 hoje.plusDays(1));
         assertThat(api.get("/aluno/mobilidade", aluno, 200).get("pastaAtual").asBoolean()).isFalse();
 
-        // Entre a conclusão e o início da nova, e no próprio dia do início: aceito. Depois dele: recusado.
+        // Entre a conclusão e o início da nova: sem marca. Do dia do início em diante: marcado.
         assertThat(situacoes(enviarTreino(aluno, List.of(
                 serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(2)),
                 serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(1)),
-                serie(UUID.randomUUID(), versaoTreino, hoje))))).containsExactly("ACEITO", "ACEITO", "RECUSADO");
+                serie(UUID.randomUUID(), versaoTreino, hoje))))).containsExactly("ACEITO", "ACEITO", "ACEITO");
         assertThat(situacoes(enviarMobilidade(aluno, List.of(
                 item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(2)),
                 item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(1)),
-                item(UUID.randomUUID(), versaoMobilidade, hoje))))).containsExactly("ACEITO", "ACEITO", "RECUSADO");
+                item(UUID.randomUUID(), versaoMobilidade, hoje))))).containsExactly("ACEITO", "ACEITO", "ACEITO");
+        assertThat(marcadas("execucao_serie")).isEqualTo(2);
+        assertThat(marcadas("mobilidade_registro")).isEqualTo(2);
     }
 
     /** A dieta ativa leva a pasta como a mobilidade: de plano anterior (pasta concluída, outra atual), o app mostra a faixa. */
@@ -188,13 +215,18 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void outraConsultoriaNaoAcessaNemDescobreQueAPastaFoiConcluida() throws Exception {
+    void outroAlunoEOutraConsultoriaNaoRegistramNaVersao() throws Exception {
         finalizarHaTresDias();
         publicar("planos-treino", novaPasta("Plano 2"), treino.conteudo());
 
         JsonNode outroTreinador = api.novoTreinador();
         UUID alunoDeFora = api.criarAluno(outroTreinador, "Aluno de fora");
         JsonNode deFora = api.convidarEEntrar(outroTreinador, alunoDeFora);
+        JsonNode colega = api.convidarEEntrar(treinador, api.criarAluno(treinador, "Colega Fictício"));
+        assertThat(situacoes(enviarTreino(colega, List.of(serie(UUID.randomUUID(), versaoTreino, hoje)))))
+                .containsExactly("RECUSADO");
+        assertThat(situacoes(enviarMobilidade(colega, List.of(item(UUID.randomUUID(), versaoMobilidade, hoje)))))
+                .containsExactly("RECUSADO");
 
         JsonNode treinos = enviarTreino(deFora, List.of(serie(UUID.randomUUID(), versaoTreino, hoje.plusDays(1))));
         assertThat(situacoes(treinos)).containsExactly("RECUSADO");
@@ -259,6 +291,22 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
         r.put("feito", true);
         r.put("alteradoNoAparelhoEm", Instant.now().toString());
         return r;
+    }
+
+    private Map<String, Object> conclusao(String versao, LocalDate data) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", UUID.randomUUID().toString());
+        r.put("planoVersaoId", versao);
+        r.put("sessaoUid", treino.sessaoUid().toString());
+        r.put("data", data.toString());
+        r.put("concluida", true);
+        r.put("resultado", "PARCIAL");
+        r.put("alteradoNoAparelhoEm", Instant.now().toString());
+        return r;
+    }
+
+    private int marcadas(String tabela) {
+        return jdbc.queryForObject("select count(*) from " + tabela + " where aluno_id = ? and plano_anterior", Integer.class, alunoId);
     }
 
     private JsonNode enviarTreino(JsonNode login, List<Map<String, Object>> registros) throws Exception {

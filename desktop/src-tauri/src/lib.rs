@@ -1,6 +1,7 @@
 pub mod arquivos;
 pub mod atualizacao;
 pub mod banco;
+pub mod capa;
 pub mod config;
 pub mod erro;
 pub mod inicio;
@@ -22,14 +23,15 @@ use crate::atualizacao::{
     atualizacao_instalar_ao_sair, atualizacao_janela_pronta, atualizacao_verificar,
 };
 use crate::banco::{
-    EstadoBanco, banco_abrir_conta, banco_apagar_conta, banco_backup_pre_migracao,
-    banco_fechar_conta, banco_fila_atualizar_estado, banco_fila_listar, banco_fila_resumo,
-    banco_kv_gravar, banco_kv_ler, banco_kv_listar_chaves, banco_kv_remover, banco_rascunho_ler,
-    banco_rascunho_listar, banco_rascunho_salvar, banco_registrar_autorizacao_online,
-    banco_so_na_memoria, banco_verificar_desbloqueio_offline,
+    EstadoBanco, banco_abrir_conta, banco_apagar_conta, banco_apagar_sem_pendencia,
+    banco_backup_pre_migracao, banco_fechar_conta, banco_fila_atualizar_estado, banco_fila_listar,
+    banco_fila_resumo, banco_kv_gravar, banco_kv_ler, banco_kv_listar_chaves, banco_kv_remover,
+    banco_rascunho_ler, banco_rascunho_listar, banco_rascunho_salvar,
+    banco_registrar_autorizacao_online, banco_situacao_em_disco, banco_so_na_memoria,
+    banco_verificar_desbloqueio_offline,
 };
 use crate::config::{AmbienteDesktop, ConfigDesktop};
-use crate::inicio::{inicio_abrir_agora, inicio_principal_pronta};
+use crate::inicio::{inicio_abrir_agora, inicio_primeiro_desenho, inicio_principal_pronta};
 use crate::janelas::{
     EstadoJanelas, aba_consumir_handoff, aba_destacar_para_janela, aba_transferir_para_janela,
     abrir_janela_auxiliar, adquirir_lock_edicao, fechar_janela_atual, focar_janela,
@@ -104,6 +106,9 @@ pub fn executar() {
             None,
         ))
         .setup(|app| {
+            // Antes de tudo (preferências, cofre, bandeja e WebView2): a marca já na tela. Depois da instância única,
+            // que é um plugin e já encerrou a segunda abertura.
+            let capa = capa::mostrar();
             let identificador = app.config().identifier.as_str();
             let config =
                 ConfigDesktop::carregar_com_identificador(identificador).map_err(|erro| {
@@ -126,13 +131,14 @@ pub fn executar() {
                     as Box<dyn std::error::Error>
             })?;
             avisar_se_fora_de_aplicativos(app.handle());
-            inicio::iniciar(app.handle());
+            inicio::iniciar(app.handle(), capa);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             obter_info_ambiente,
             ping_desktop,
             inicio_abrir_agora,
+            inicio_primeiro_desenho,
             inicio_principal_pronta,
             sessao_requisicao_api,
             sessao_renovar,
@@ -143,6 +149,8 @@ pub fn executar() {
             banco_abrir_conta,
             banco_fechar_conta,
             banco_apagar_conta,
+            banco_situacao_em_disco,
+            banco_apagar_sem_pendencia,
             banco_kv_ler,
             banco_kv_gravar,
             banco_kv_remover,

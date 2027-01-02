@@ -101,6 +101,7 @@ describe('toque na notificação', () => {
     expect(destinoDoToque(resposta('1', { tipo: 'cobranca' }), 'padrao')).toBe('/treinador/financeiro?aba=cobrancas&situacao=VENCIDA');
     expect(destinoDoToque(resposta('1', { tipo: 'pausa' }), 'padrao')).toBe('/treinador/alunos?emAtraso=true');
     expect(destinoDoToque(resposta('1', { tipo: 'conversa' }), 'padrao')).toBe('/treinador/mensagens');
+    expect(destinoDoToque(resposta('1', { tipo: 'teste' }), 'padrao')).toBe('/treinador/minha-conta');
     expect(destinoDoToque(resposta('1', { tipo: 'toString' }), 'padrao')).toBeNull();
   });
 

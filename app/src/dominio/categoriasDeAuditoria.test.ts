@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { ACOES_AUDITORIA } from '../treinador/equipe/acoesAuditoria';
 import {
   ACOES_DE_LOGIN, acoesCombinadas, acoesDoAtalho, atalhoDoEndereco, atalhoParaEndereco, categoriaDaAcao, CODIGOS_DA_CATEGORIA,
@@ -44,7 +47,13 @@ describe('categorias da auditoria', () => {
     // +3 em Alunos (Over, 24/12): lesões e respostas de atualização lidas pelo assistente (`LESAO_LIDA_POR_IA`, `ATUALIZACAO_LIDA_POR_IA`) e a opção da ficha sobre IA com dados de saúde (`ALUNO_IA_NA_SAUDE_ALTERADA`).
     // +1 em Alunos: a profissão preenchida pelas respostas (`ALUNO_PROFISSOES_PREENCHIDAS`, 28/12).
     // +8 em Financeiro: contas, transferências e categorias das Movimentações (29/12).
-    expect(tamanhos).toEqual({ ALUNOS: 110, PLANOS: 35, FINANCEIRO: 72, EQUIPE: 12 });
+    // +1 em Planos: o plano movido para outra pasta (`PLANO_MOVIDO`); +2: vídeo próprio do exercício enviado e removido.
+    // +7 em Alunos: cuidados de saúde (`CUIDADO_*`, 5) e liberação médica (`LIBERACAO_MEDICA_*`, 2); as `LESAO_*` ficam pelo histórico.
+    // +1 em Financeiro: a troca de plano da contratação (`CONTRATACAO_PLANO_TROCADO`).
+    // +2 em Alunos: o aluno autoriza e retira o uso do que escreveu em posts (`FEEDBACK_EM_POST_*`, 01/01/2027).
+        // +2 em Financeiro: a renovação da parcela única e as mensalidades adiantadas.
+    // +3 em Financeiro: o pagamento parcial e o desconto nas próximas mensalidades, dado e cancelado.
+    expect(tamanhos).toEqual({ ALUNOS: 123, PLANOS: 38, FINANCEIRO: 79, EQUIPE: 12 });
     for (const n of Object.values(tamanhos)) expect(n).toBeLessThanOrEqual(150);
     expect(ACOES_DE_LOGIN.length).toBeLessThanOrEqual(50);
   });
@@ -88,5 +97,11 @@ describe('atalhos', () => {
   it('Sem logins: acaoExceto sem o filtro Ação; com ele, a acao já sem os logins e sem acaoExceto', () => {
     expect(pedidoComAtalho(SEM_FILTROS, 'SEM_LOGINS', ACOES_AUDITORIA)).toEqual({ acaoExceto: ['LOGIN_SUCESSO', 'LOGIN_BLOQUEADO'] });
     expect(pedidoComAtalho({ ...SEM_FILTROS, acoes: ['LOGIN_SUCESSO', 'ALUNO_CRIADO'] }, 'SEM_LOGINS', ACOES_AUDITORIA)).toEqual({ acao: ['ALUNO_CRIADO'] });
+  });
+
+  // O número do e2e já ficou velho duas vezes (01/01 e 02/01/2027) e só aparecia na suíte inteira.
+  it('o e2e do atalho "Alunos" conta as mesmas ações', () => {
+    const spec = fs.readFileSync(path.join(__dirname, '../../e2e/auditoria-treinador.spec.ts'), 'utf8');
+    expect(spec).toContain(`getAll('acao').length).toBe(${acoesDoAtalho('ALUNOS', ACOES_AUDITORIA)!.length});`);
   });
 });

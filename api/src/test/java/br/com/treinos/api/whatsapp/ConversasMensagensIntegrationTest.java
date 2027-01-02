@@ -818,4 +818,55 @@ class ConversasMensagensIntegrationTest extends WhatsAppIntegrationTestBase {
         assertThat(linha.get("motivo")).isEqualTo("DONO_DESATIVADO");
         assertThat(linha.get("token_cifrado")).isNull();
     }
+
+    @Test
+    void semCadastroDeDonoDesativadoPassaAQuemReconectaOMesmoNumero() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        String telefone = telefoneQualquer();
+        receber(texto(telefone, wamid(), "oi"));
+        fila.rodar();
+        JsonNode segundo = outroAdministrador();
+
+        // Outra consultoria com conversa antiga no MESMO número (fica livre ao desconectar), também de dono desativado.
+        JsonNode outra = novaConsultoria();
+        UUID deFora = UUID.fromString(outra.path("usuario").path("id").asString());
+        UUID conversaDeFora = UUID.randomUUID();
+        jdbc.update("insert into whatsapp_conversa (id, consultoria_id, phone_number_id, dono_id, contato_telefone) "
+                + "values (?, ?, ?, ?, '5545900000009')", conversaDeFora, consultoriaDe(outra), numero, deFora);
+        jdbc.update("update usuario set ativo = false where id = ?", deFora);
+
+        // Dono ainda ativo: reconectar o mesmo número não entrega a conversa a outro Administrador.
+        api.delete("/whatsapp/conversas/conexao", segundo, 204);
+        conectarNumero(segundo, numero);
+        assertThat(conversas(segundo)).isEmpty();
+
+        api.put("/usuarios/" + admin.path("usuario").path("id").asString(), segundo,
+                Map.of("nome", "Dono fictício", "perfilId", perfilAdministrador(), "ativo", false), 200);
+        conectarNumero(segundo, idDaMeta());
+        assertThat(conversas(segundo)).isEmpty();
+        assertThat(auditorias(consultoria, "WHATSAPP_CONVERSAS_DONO_ALTERADO")).isZero();
+
+        conectarNumero(segundo, numero);
+        assertThat(conversas(segundo)).singleElement()
+                .satisfies(c -> assertThat(c.path("telefone").asString()).isEqualTo(telefone));
+        assertThat(auditorias(consultoria, "WHATSAPP_CONVERSAS_DONO_ALTERADO")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from auditoria a where a.consultoria_id = ? and a::text like ?",
+                Integer.class, consultoria, "%" + telefone + "%")).isZero();
+        assertThat(jdbc.queryForObject("select dono_id from whatsapp_conversa where id = ?", UUID.class, conversaDeFora))
+                .isEqualTo(deFora);
+    }
+
+    private void conectarNumero(JsonNode quem, String phoneNumberId) throws Exception {
+        META.numeroNaConta(phoneNumberId, "+55 45 90000-1234");
+        Map<String, Object> pedido = new LinkedHashMap<>();
+        pedido.put("phoneNumberId", phoneNumberId);
+        pedido.put("wabaId", idDaMeta());
+        pedido.put("accessToken", token);
+        JsonNode versao = api.get("/whatsapp/conversas/conexao", quem, 200).path("versao");
+        if (versao.isNumber()) {
+            pedido.put("versao", versao.asLong());
+        }
+        api.put("/whatsapp/conversas/conexao", quem, pedido, 200);
+    }
 }

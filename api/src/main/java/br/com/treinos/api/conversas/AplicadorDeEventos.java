@@ -32,9 +32,11 @@ class AplicadorDeEventos {
     private final MensagemRepository mensagens;
     private final VinculoDasConversas vinculo;
     private final CifraDasConversas cifra;
+    private final AnexosDasMensagens anexos;
 
     AplicadorDeEventos(ConversaRepository conversas, MensagemRepository mensagens, VinculoDasConversas vinculo,
-                       CifraDasConversas cifra) {
+                       CifraDasConversas cifra, AnexosDasMensagens anexos) {
+        this.anexos = anexos;
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.vinculo = vinculo;
@@ -103,6 +105,7 @@ class AplicadorDeEventos {
             }
             if (apagada) {
                 original.apagar(quando);
+                anexos.soltar(original.getId());
             } else {
                 original.editar(cifrado, quando);
             }
@@ -120,6 +123,7 @@ class AplicadorDeEventos {
         if (apagada) {
             return;
         }
+        anexos.receber(nova, conteudo);
         if (peloCelular) {
             conversa.enviou(quando);
         } else {

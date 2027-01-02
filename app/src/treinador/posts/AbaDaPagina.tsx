@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { ColunaDaPagina, DocumentoDoPost, FocoDaImagem, PaginaDoPost, PosicaoDoTexto, TipoDePagina } from '../../api/posts';
-import { CAMPOS_DO_TIPO, colunasDaPagina, LIMITES_DO_POST, posicoesDoTexto, textoDoProblema, TIPOS_DE_PAGINA, type ProblemaDaPagina } from '../../dominio/post';
+import { CAMPOS_DO_TIPO, colunasDaPagina, limiteDosItens, LIMITES_DO_POST, posicoesDoTexto, textoDoProblema, TIPOS_DE_PAGINA, type ProblemaDaPagina } from '../../dominio/post';
+import { temTextoDeAluno } from '../../dominio/feedbackEmPost';
 import { quantosNumeros } from '../../dominio/geracaoDoPost';
 import { espaco } from '../../tema/tokens';
 import { AreaDeFoto } from '../../ui/AreaDeFoto';
@@ -11,6 +12,7 @@ import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta } from '../../ui/Estados';
 import { ImagemProtegida } from '../../ui/ImagemProtegida';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
+import { Texto } from '../../ui/Texto';
 import { ItensDaPagina } from './ItensDaPagina';
 
 const FOCOS: { valor: FocoDaImagem; rotulo: string }[] = [
@@ -56,13 +58,16 @@ export function AbaDaPagina({ documento, indice, problemas, numeros, envio, alte
       {numeros.length ? <Alerta tom="perigo" titulo={quantosNumeros(numeros.length)} texto={numeros.join('\n')} /> : null}
       {problemas.length ? <Alerta tom="atencao" titulo={`Confira a página ${indice + 1}`} texto={problemas.map(textoDoProblema).join('\n')} /> : null}
       <EscolhaSuspensa rotulo="Tipo da página" semBusca valor={tipo} opcoes={TIPOS_DE_PAGINA} aoMudar={(novo) => aoMudar({ tipo: novo })} />
+      {temTextoDeAluno(pagina) ? <Texto variante="suave">Texto de aluno. Você pode encurtar, sem mudar o sentido. O app confere a autorização ao salvar e ao baixar.</Texto>
+        : tipo === 'FEEDBACKS' ? <Alerta tom="atencao" titulo="Peça autorização ao aluno" texto="O app só confere o que vem da atualização, pelo botão Usar em um post. Para o que você digitar ou colar aqui, peça antes ao aluno. Tire nome, saúde, peso e medida." /> : null}
       <Campo rotulo={rotulos?.titulo ?? 'Título da página'} valor={pagina.titulo} aoMudar={(titulo) => aoMudar({ titulo })} maxLength={LIMITES_DO_POST.tituloDaPagina} linhas={2} />
       {campos.includes('texto') ? (
         <Campo rotulo={rotulos?.texto ?? 'Texto da página'} valor={pagina.texto} aoMudar={(texto) => aoMudar({ texto })} maxLength={LIMITES_DO_POST.textoDaPagina} linhas={rotulos ? 2 : 4}
           ajuda={rotulos?.ajuda ?? `${pagina.texto.length} de ${LIMITES_DO_POST.textoDaPagina}. Texto curto sai maior na imagem.`} />
       ) : null}
       {campos.includes('itens') ? (
-        <ItensDaPagina rotulo="Itens da lista" itens={pagina.itens} maximo={LIMITES_DO_POST.itensDaLista} tamanho={LIMITES_DO_POST.itemDaLista} aoMudar={(itens) => aoMudar({ itens })} />
+        <ItensDaPagina rotulo={tipo === 'FEEDBACKS' ? 'Feedbacks' : 'Itens da lista'} itens={pagina.itens} maximo={limiteDosItens(tipo).quantos} tamanho={limiteDosItens(tipo).tamanho}
+          linhasPorItem={tipo === 'FEEDBACKS' ? 3 : undefined} aoMudar={(itens) => aoMudar({ itens })} />
       ) : null}
       {campos.includes('colunas') ? <Colunas pagina={pagina} aoMudar={(colunas) => aoMudar({ colunas })} /> : null}
       <Escolha rotulo="Fundo" distribuida="larguraToda" valor={pagina.fundo} aoMudar={(fundo) => aoMudar({ fundo })}

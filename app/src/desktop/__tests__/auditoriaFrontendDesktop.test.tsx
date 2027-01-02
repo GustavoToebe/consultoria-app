@@ -318,12 +318,13 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
     await tocar('confirmar-piloto');
     expect(mockInvocarComando).toHaveBeenCalledWith('atualizacao_definir_canal', { canal: 'piloto' });
 
-    // A1: ativar computador compartilhado chama callback e exibe aviso imediato em português
+    // A1: desligar "Guardar dados neste computador" (ligado por padrão) ativa o computador compartilhado, chama callback e exibe aviso imediato em português
     const toggle = r.root.find(
       (n) =>
-        n.props.testID === 'toggle-computador-compartilhado' &&
+        n.props.testID === 'toggle-guardar-dados' &&
         typeof n.props.onPress === 'function',
     );
+    expect(toggle.props['aria-checked'] ?? toggle.props.accessibilityState?.checked).toBe(true);
     await act(async () => {
       toggle.props.onPress();
       await Promise.resolve();
@@ -331,7 +332,7 @@ describe('desktop — auditoria independente (C3, A1, A5, A6, M3)', () => {
     });
     expect(aoAlterarComputadorCompartilhado).toHaveBeenCalledWith(true);
     const aviso = r.root.findByProps({ testID: 'sobre-aviso-computador-compartilhado' });
-    expect(String(aviso.props.children)).toContain('aplicado imediatamente');
+    expect(String(aviso.props.children)).toContain('saem na próxima abertura do app');
 
     // M3: copiar diagnóstico agenda timer que é limpo no unmount sem warnings
     const spyClearTimeout = jest.spyOn(globalThis, 'clearTimeout');

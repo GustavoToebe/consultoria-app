@@ -5,6 +5,7 @@ import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 import * as rotas from '../api/rotas';
 import type { ConvitePublico } from '../api/tipos';
 import { codigoDoFragmento } from '../dominio/linkDeConvite';
+import { bloqueioDaEntrada, bloqueioDoTeste } from '../dominio/testeEncerrado';
 import { CartaoInstalarPwa } from '../pwa/CartaoInstalarPwa';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Campo } from '../ui/Campo';
@@ -12,6 +13,7 @@ import { CampoSenha } from '../ui/CampoSenha';
 import { Cartao } from '../ui/Cartao';
 import { MensagemErro } from '../ui/Estados';
 import { erroDeSenhaNoCampo, focarPrimeiroComErro, separarErros } from '../ui/erros';
+import { FimDoTesteNaEntrada } from '../ui/FimDoTesteNaEntrada';
 import { LinkTexto } from '../ui/LinkTexto';
 import { BotaoPublico, TelaPublica } from '../ui/TelaPublica';
 import { useSemFragmentoNoEndereco } from '../ui/useSemFragmentoNoEndereco';
@@ -37,6 +39,7 @@ export default function Convite() {
   const [senha, setSenha] = useState('');
   const [confirmar, setConfirmar] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [fimDoTeste, setFimDoTeste] = useState<ReturnType<typeof bloqueioDoTeste>>(null);
 
   /** Consulta o convite; só muda o estado na resposta, e nada se a tela já fechou. */
   const buscar = useCallback((valor: string, ativo: () => boolean) => {
@@ -105,8 +108,18 @@ export default function Convite() {
       await sessao.aceitarConvite(codigo.trim().toUpperCase(), email, senha);
       router.replace('/');
     } catch (e) {
+      const fim = bloqueioDoTeste(e);
+      if (fim) {
+        setFimDoTeste(fim);
+        return;
+      }
+      // Consultoria bloqueada por outro motivo: só a mensagem.
+      const bloqueio = bloqueioDaEntrada(e, 'ALUNO');
       const senhaRecusada = erroDeSenhaNoCampo(e);
-      if (senhaRecusada) {
+      if (bloqueio) {
+        setCampos({});
+        setErro(bloqueio);
+      } else if (senhaRecusada) {
         const locais = { senha: senhaRecusada };
         setCampos(locais);
         setErro(null);
@@ -122,6 +135,8 @@ export default function Convite() {
       setEnviando(false);
     }
   };
+
+  if (fimDoTeste) return <FimDoTesteNaEntrada {...fimDoTeste} marca={convite?.consultoria} aoVoltar={() => router.replace('/aluno/entrar')} />;
 
   return (
     <TelaPublica comFundo

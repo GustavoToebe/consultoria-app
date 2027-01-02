@@ -9,7 +9,7 @@ use base64::engine::general_purpose::STANDARD as BASE64_PADRAO;
 use chrono::Utc;
 use rand::RngCore;
 use rand::rngs::OsRng;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -250,6 +250,15 @@ pub struct InfoBancoAberto {
     pub computador_compartilhado: bool,
     pub versao_esquema: i64,
     pub resumo_fila: ResumoFilaSync,
+}
+
+/// O que se sabe de um banco em disco sem abrir a conta: estados e chaves do KV são texto claro, o cofre não entra.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SituacaoBancoEmDisco {
+    pub ultima_autorizacao_online_utc: Option<i64>,
+    /// Itens da fila, rascunhos que o servidor ainda não tem e o chave-valor fora da cópia do Início (na dúvida conta).
+    pub por_enviar: u64,
 }
 
 /// Nome do serviço no cofre nativo do SO para a chave de criptografia do banco local.
@@ -1559,17 +1568,9 @@ impl BancoConta {
             self.fazer_backup_seguro()?;
             return Ok(true);
         }
-        let so_na_memoria: i64 = self
-            .conexao
-            .query_row(
-                "SELECT (SELECT COUNT(*) FROM fila_sincronizacao)
-                      + (SELECT COUNT(*) FROM rascunhos WHERE estado <> 'sincronizado')",
-                [],
-                |linha| linha.get(0),
-            )
-            .map_err(|_| {
-                ErroDesktop::Interno("Falha ao conferir pendências do banco local.".to_string())
-            })?;
+        let so_na_memoria = contar_por_enviar(&self.conexao).map_err(|_| {
+            ErroDesktop::Interno("Falha ao conferir pendências do banco local.".to_string())
+        })?;
         Ok(so_na_memoria == 0)
     }
 
@@ -1599,6 +1600,52 @@ impl BancoConta {
 
         Ok(())
     }
+}
+
+/// Itens da fila (em qualquer estado) e rascunhos que o servidor ainda não tem.
+fn contar_por_enviar(conexao: &Connection) -> rusqlite::Result<i64> {
+    conexao.query_row(
+        "SELECT (SELECT COUNT(*) FROM fila_sincronizacao)
+              + (SELECT COUNT(*) FROM rascunhos WHERE estado <> 'sincronizado')",
+        [],
+        |linha| linha.get(0),
+    )
+}
+
+/// Lê o banco de uma conta sem abri-la para uso. `None` = não há arquivo. Qualquer dúvida é erro: quem chama não apaga.
+fn ler_banco_em_disco(caminho: &Path) -> Result<Option<SituacaoBancoEmDisco>, ErroDesktop> {
+    if !caminho.exists() {
+        return Ok(None);
+    }
+    let falha = |_| ErroDesktop::Interno("Falha ao conferir o banco local em disco.".to_string());
+    // Sem `CREATE`; escrita só porque o WAL que um fechamento abrupto deixa precisa ser lido.
+    let conexao =
+        Connection::open_with_flags(caminho, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(falha)?;
+    let versao: i64 = conexao
+        .query_row("PRAGMA user_version", [], |linha| linha.get(0))
+        .map_err(falha)?;
+    if versao > VERSAO_ESQUEMA_ATUAL {
+        return Err(ErroDesktop::BancoMaisNovo);
+    }
+    let ultima_autorizacao_online_utc = conexao
+        .query_row(
+            "SELECT ultima_autorizacao_online_utc FROM metadados_sessao WHERE id = 1",
+            [],
+            |linha| linha.get(0),
+        )
+        .map_err(falha)?;
+    let no_chave_valor: i64 = conexao
+        .query_row(
+            "SELECT COUNT(*) FROM kv_registros WHERE chave NOT LIKE 'copia-inicio:%'",
+            [],
+            |linha| linha.get(0),
+        )
+        .map_err(falha)?;
+    let por_enviar = contar_por_enviar(&conexao).map_err(falha)? + no_chave_valor;
+    Ok(Some(SituacaoBancoEmDisco {
+        ultima_autorizacao_online_utc,
+        por_enviar: u64::try_from(por_enviar).unwrap_or(u64::MAX),
+    }))
 }
 
 /// Cópia consistente (`VACUUM INTO`) em `backups/`, com retenção por conta. Devolve o nome do arquivo.
@@ -1631,8 +1678,32 @@ fn copiar_banco(
             )
         })?;
 
+    if tirar_copia_do_inicio(&caminho_destino).is_err() {
+        let _ = fs::remove_file(&caminho_destino);
+        return Err(ErroDesktop::Interno(
+            "Falha ao concluir o backup consistente do banco local.".to_string(),
+        ));
+    }
+
     aplicar_retencao_backups(&dir_backups, hash_conta, MAXIMO_BACKUPS_POR_CONTA)?;
     Ok(nome_arquivo)
+}
+
+/// A cópia do Início sai na sessão recusada e na troca de conta; a cópia de segurança não a leva.
+fn tirar_copia_do_inicio(caminho: &Path) -> rusqlite::Result<()> {
+    let copia = Connection::open(caminho)?;
+    // Backup anterior à migração de um banco ainda sem tabelas.
+    let tem_kv: bool = copia.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'kv_registros')",
+        [],
+        |linha| linha.get(0),
+    )?;
+    if tem_kv {
+        // `VACUUM`: a linha apagada não fica em página livre do arquivo.
+        copia
+            .execute_batch("DELETE FROM kv_registros WHERE chave LIKE 'copia-inicio:%'; VACUUM;")?;
+    }
+    Ok(())
 }
 
 /// Limpa arquivos SQLite (`.sqlite3`, `-wal`, `-shm`, `-journal`), backups pré-migração
@@ -1647,8 +1718,9 @@ pub fn limpar_banco_conta(
     let hash_conta = hash_opaco_conta(ambiente, consultoria_id, usuario_id)?;
     let servico = nome_servico_cofre_banco(ambiente);
     let caminho = diretorio_bancos.join(format!("{hash_conta}.sqlite3"));
-    remover_arquivos_sqlite(&caminho)?;
+    // Backups antes: se falhar, o banco continua em disco e a próxima abertura tenta de novo.
     remover_backups_conta(diretorio_bancos, &hash_conta)?;
+    remover_arquivos_sqlite(&caminho)?;
     provedor_chave.apagar(servico, &hash_conta)?;
     Ok(())
 }
@@ -2028,6 +2100,54 @@ impl EstadoBanco {
         )
     }
 
+    /// `None` = a conta está aberta (em uso) ou não tem banco em disco. Não fecha nem abre o banco ativo.
+    fn situacao_em_disco(
+        &self,
+        diretorio_bancos: &Path,
+        ambiente: AmbienteDesktop,
+        consultoria_id: &str,
+        usuario_id: &str,
+    ) -> Result<Option<SituacaoBancoEmDisco>, ErroDesktop> {
+        let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id)?;
+        let guarda = self.ativo.lock().map_err(|_| {
+            ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
+        })?;
+        if guarda.as_ref().is_some_and(|b| b.hash_conta == hash) {
+            return Ok(None);
+        }
+        ler_banco_em_disco(&diretorio_bancos.join(format!("{hash}.sqlite3")))
+    }
+
+    /// Cópia sem uso: apaga só se a conta não estiver aberta e o banco, relido agora, não tiver nada por enviar. Tudo sob
+    /// o mesmo lock, para ninguém abrir e gravar no meio.
+    fn apagar_sem_pendencia(
+        &self,
+        diretorio_bancos: &Path,
+        ambiente: AmbienteDesktop,
+        consultoria_id: &str,
+        usuario_id: &str,
+    ) -> Result<bool, ErroDesktop> {
+        let hash = hash_opaco_conta(ambiente, consultoria_id, usuario_id)?;
+        let guarda = self.ativo.lock().map_err(|_| {
+            ErroDesktop::Interno("Falha ao sincronizar acesso ao banco de dados local.".to_string())
+        })?;
+        if guarda.as_ref().is_some_and(|b| b.hash_conta == hash) {
+            return Ok(false);
+        }
+        let caminho = diretorio_bancos.join(format!("{hash}.sqlite3"));
+        if !ler_banco_em_disco(&caminho)?.is_some_and(|s| s.por_enviar == 0) {
+            return Ok(false);
+        }
+        limpar_banco_conta(
+            diretorio_bancos,
+            ambiente,
+            consultoria_id,
+            usuario_id,
+            self.provedor_chave.as_ref(),
+        )?;
+        Ok(true)
+    }
+
     /// Do banco aberto agora (um só no processo), não do que cada janela pediu.
     fn so_na_memoria(&self) -> bool {
         self.ativo.lock().is_ok_and(|guarda| {
@@ -2088,6 +2208,11 @@ pub fn banco_abrir_conta(
     usuario_id: String,
     computador_compartilhado: bool,
 ) -> Result<InfoBancoAberto, ErroDesktop> {
+    if !crate::inicio::decidido(&app) {
+        return Err(ErroDesktop::NaoAutorizado(
+            "O aplicativo ainda está abrindo.".to_string(),
+        ));
+    }
     let _ = ambiente;
     let ambiente_efetivo = config.ambiente;
     estado.fechar_outra_conta(ambiente_efetivo, &consultoria_id, &usuario_id)?;
@@ -2109,13 +2234,14 @@ pub fn banco_abrir_conta(
 }
 
 #[tauri::command]
-pub fn banco_apagar_conta(
+pub async fn banco_apagar_conta(
     app: AppHandle,
     estado: State<'_, EstadoBanco>,
     config: State<'_, ConfigDesktop>,
     consultoria_id: String,
     usuario_id: String,
 ) -> Result<(), ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
     if let Some(estado_sessao) = app.try_state::<EstadoSessao>() {
         let resumo = estado_sessao.resumo_estado()?;
         validar_conta_com_sessao(&resumo, &consultoria_id, &usuario_id)?;
@@ -2129,6 +2255,42 @@ pub fn banco_apagar_conta(
     )?;
     emitir_sync_estado(&app, &ResumoFilaSync::vazio());
     Ok(())
+}
+
+// Os dois abaixo servem à regra da cópia sem uso, que roda com outra conta (ou nenhuma) na sessão: por isso não há
+// `validar_conta_com_sessao`. Não devolvem conteúdo e só apagam banco sem nada por enviar.
+#[tauri::command]
+pub async fn banco_situacao_em_disco(
+    app: AppHandle,
+    estado: State<'_, EstadoBanco>,
+    config: State<'_, ConfigDesktop>,
+    consultoria_id: String,
+    usuario_id: String,
+) -> Result<Option<SituacaoBancoEmDisco>, ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
+    estado.situacao_em_disco(
+        &resolver_diretorio_bancos(&app)?,
+        config.ambiente,
+        &consultoria_id,
+        &usuario_id,
+    )
+}
+
+#[tauri::command]
+pub async fn banco_apagar_sem_pendencia(
+    app: AppHandle,
+    estado: State<'_, EstadoBanco>,
+    config: State<'_, ConfigDesktop>,
+    consultoria_id: String,
+    usuario_id: String,
+) -> Result<bool, ErroDesktop> {
+    crate::inicio::aguardar_decisao(&app).await;
+    estado.apagar_sem_pendencia(
+        &resolver_diretorio_bancos(&app)?,
+        config.ambiente,
+        &consultoria_id,
+        &usuario_id,
+    )
 }
 
 #[tauri::command]
@@ -2383,6 +2545,133 @@ mod tests {
         // Troca de AAD (chave ou tabela diferente) deve falhar
         assert!(decifrar_payload(&chave, TABELA_KV, "chave-2", &cifrado).is_err());
         assert!(decifrar_payload(&chave, TABELA_RASCUNHOS, "chave-1", &cifrado).is_err());
+    }
+
+    #[test]
+    fn copia_sem_uso_so_sai_sem_nada_por_enviar_e_sem_tocar_na_conta_aberta() {
+        let dir = diretorio_temporario_teste("sem_uso");
+        let provedor = Arc::new(ProvedorChaveMemoria::default());
+        let estado = EstadoBanco::com_provedor(provedor.clone());
+        let amb = AmbienteDesktop::Dev;
+        let situacao = |consultoria: &str| {
+            estado
+                .situacao_em_disco(&dir, amb, consultoria, "usuario-1")
+                .unwrap()
+        };
+        let apagar = |consultoria: &str| {
+            estado
+                .apagar_sem_pendencia(&dir, amb, consultoria, "usuario-1")
+                .unwrap()
+        };
+        let arquivo = |consultoria: &str| {
+            let hash = hash_opaco_conta(amb, consultoria, "usuario-1").unwrap();
+            dir.join(format!("{hash}.sqlite3"))
+        };
+        // Cada consultoria com um tipo de sobra; a última, limpa.
+        for (consultoria, sql) in [
+            (
+                "com-fila",
+                "INSERT INTO fila_sincronizacao (id, chave_idempotencia, metodo, caminho_api, payload_cifrado, estado, criado_em, atualizado_em)
+                 VALUES ('f1', 'k1', 'PUT', '/x', x'00', 'conflito', 1, 1)",
+            ),
+            (
+                "com-rascunho",
+                "INSERT INTO rascunhos (id, tipo, recurso_id, payload_cifrado, estado, atualizado_em)
+                 VALUES ('r1', 'plano_treino', 'p1', x'00', 'salvo_local', 1)",
+            ),
+            (
+                "com-chave-valor",
+                "INSERT INTO kv_registros (chave, valor_cifrado, atualizado_em) VALUES ('treinos:usuario-1:registros', x'00', 1)",
+            ),
+            (
+                "limpa",
+                "INSERT INTO kv_registros (chave, valor_cifrado, atualizado_em) VALUES ('copia-inicio:painel:todos:7', x'00', 1);
+                 INSERT INTO rascunhos (id, tipo, recurso_id, payload_cifrado, estado, atualizado_em)
+                 VALUES ('r2', 'plano_treino', 'p2', x'00', 'sincronizado', 1)",
+            ),
+        ] {
+            estado
+                .abrir_conta(&dir, amb, consultoria, "usuario-1", false)
+                .unwrap();
+            estado
+                .com_banco_mut(|banco| {
+                    banco.registrar_autorizacao_online(1_000)?;
+                    banco.conexao.execute_batch(sql).unwrap();
+                    Ok(())
+                })
+                .unwrap();
+        }
+
+        // "limpa" é a aberta: nem a situação sai, nem o banco.
+        assert_eq!(situacao("limpa"), None);
+        assert!(!apagar("limpa"));
+
+        assert_eq!(situacao("com-fila").unwrap().por_enviar, 1);
+        assert_eq!(situacao("com-rascunho").unwrap().por_enviar, 1);
+        assert_eq!(situacao("com-chave-valor").unwrap().por_enviar, 1);
+        for consultoria in ["com-fila", "com-rascunho", "com-chave-valor"] {
+            assert!(!apagar(consultoria));
+            assert!(arquivo(consultoria).exists());
+        }
+
+        // Outra conta na tela: a limpa sai, e a consulta não fecha nem troca o banco ativo.
+        estado
+            .abrir_conta(&dir, amb, "com-fila", "usuario-1", false)
+            .unwrap();
+        let limpa = situacao("limpa").unwrap();
+        assert_eq!(limpa.ultima_autorizacao_online_utc, Some(1_000));
+        assert_eq!(limpa.por_enviar, 0);
+        assert!(apagar("limpa"));
+        assert!(!arquivo("limpa").exists());
+        let hash = hash_opaco_conta(amb, "limpa", "usuario-1").unwrap();
+        assert!(!provedor.contem(nome_servico_cofre_banco(amb), &hash));
+        assert_eq!(
+            estado.com_banco_mut(|b| b.resumo_fila()).unwrap().conflitos,
+            1
+        );
+
+        // Sem arquivo não há o que dizer nem apagar; ilegível é erro, e o arquivo fica.
+        assert_eq!(situacao("limpa"), None);
+        assert!(!apagar("limpa"));
+        fs::write(arquivo("limpa"), b"nao e um banco").unwrap();
+        assert!(
+            estado
+                .apagar_sem_pendencia(&dir, amb, "limpa", "usuario-1")
+                .is_err()
+        );
+        assert!(arquivo("limpa").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn falha_ao_apagar_backup_deixa_o_banco_para_a_proxima_tentativa() {
+        let dir = diretorio_temporario_teste("backup_preso");
+        let provedor = Arc::new(ProvedorChaveMemoria::default());
+        let estado = EstadoBanco::com_provedor(provedor.clone());
+        let amb = AmbienteDesktop::Dev;
+        estado
+            .abrir_conta(&dir, amb, "consultoria-1", "usuario-1", false)
+            .unwrap();
+        // Fecha a conexão: no Windows o arquivo aberto não sai.
+        drop(estado);
+        let hash = hash_opaco_conta(amb, "consultoria-1", "usuario-1").unwrap();
+        let arquivo = dir.join(format!("{hash}.sqlite3"));
+        // `backups` como arquivo: a listagem falha em qualquer sistema.
+        let _ = fs::remove_dir_all(dir.join("backups"));
+        fs::write(dir.join("backups"), b"").unwrap();
+        let limpar =
+            || limpar_banco_conta(&dir, amb, "consultoria-1", "usuario-1", provedor.as_ref());
+
+        assert!(limpar().is_err());
+        assert!(arquivo.exists());
+        assert!(provedor.contem(nome_servico_cofre_banco(amb), &hash));
+
+        fs::remove_file(dir.join("backups")).unwrap();
+        limpar().unwrap();
+        assert!(!arquivo.exists());
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -3069,6 +3358,36 @@ mod tests {
         );
 
         drop(banco_b);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backup_nao_leva_a_copia_do_inicio() {
+        let dir = diretorio_temporario_teste("backup_sem_copia");
+        let banco = BancoConta::abrir(
+            &dir,
+            AmbienteDesktop::Dev,
+            "consultoria-1",
+            "usuario-1",
+            false,
+            &ProvedorChaveMemoria::default(),
+        )
+        .expect("deve abrir banco");
+        banco.kv_gravar("copia-inicio:painel", "{}").unwrap();
+        banco.kv_gravar("treinos:rascunho", "{}").unwrap();
+
+        let nome = banco.fazer_backup_seguro().expect("backup").nome_arquivo;
+
+        let chaves: String = Connection::open(dir.join("backups").join(nome))
+            .unwrap()
+            .query_row("SELECT group_concat(chave) FROM kv_registros", [], |l| {
+                l.get(0)
+            })
+            .unwrap();
+        assert_eq!(chaves, "treinos:rascunho");
+        assert!(banco.kv_ler("copia-inicio:painel").unwrap().is_some());
+
+        drop(banco);
         let _ = fs::remove_dir_all(&dir);
     }
 

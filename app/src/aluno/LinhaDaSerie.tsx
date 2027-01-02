@@ -1,8 +1,8 @@
-import { Check, Pencil, Repeat, Timer, TriangleAlert, X } from 'lucide-react-native';
+import { Check, CopyPlus, Pencil, Repeat, Timer, TriangleAlert, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Configuracao, Serie } from '../api/tipos';
+import type { Configuracao, PerfilPrescrito, Serie } from '../api/tipos';
 import { lerMontagem, temAnilhas, totalDaMontagem } from '../dominio/aparelho';
 import { avisoDeSerieSemCarga, textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
 import { erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, podeTerCargaExtra, textoDasPlacas, textoDoRegistro } from '../dominio/cargaEmPlacas';
@@ -15,6 +15,8 @@ import { erroDeLimite, textoDaSituacao } from '../dominio/preenchidas';
 import type { MudancaDoRascunho, ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
 import type { repeticaoDaAnterior, repeticaoDaUltimaVez } from '../dominio/repetirSerie';
+import { pedidoParaOAluno } from '../dominio/perfilDeResistencia';
+import { cabeNosPontos, type PesoPorPonto } from '../dominio/pesoPorPonto';
 import { metaDaLinhaDaSerie, repsRapidas } from '../dominio/telaDoExercicio';
 import { lerCargaExtra, numeroDaCarga, textoDaCarga, textoDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
@@ -37,6 +39,7 @@ import { FaixaDeProgressao } from './FaixaDeProgressao';
 import { LinhaFechadaDaSerie } from './LinhaFechadaDaSerie';
 import { MarcarSerie } from './MarcarSerie';
 import { BotaoDaSerie, CabecalhoDaSerie, LinhaDoUltimoRegistro, RepsRapidas } from './PartesDaSerie';
+import { ComecoDoRecado, RecadoDoTreinador } from './RecadoDoTreinador';
 import { selosDaSerie, textosDaSerie } from './serieDoAluno';
 
 /**
@@ -89,8 +92,11 @@ export function LinhaDaSerie({
   ultimaDoExercicioAnterior,
   modalidade,
   cargaEAjustes,
+  perfil,
+  porPonto,
   exercicio,
   online,
+  nasProximas = null,
 }: {
   calculada: SerieCalculada;
   indice: number;
@@ -132,9 +138,15 @@ export function LinhaDaSerie({
   modalidade: string | null | undefined;
   /** O tipo de equipamento, o que repetir da última vez e a memória de máquinas (`AparelhoDaSerie`). */
   cargaEAjustes: CargaEAjustesDoExercicio;
+  /** O perfil de resistência pedido para esta série. */
+  perfil: PerfilPrescrito | null;
+  /** O peso de cada ponto da máquina (`dominio/pesoPorPonto`); nulo = o pedido não divide o peso, ou não há onde lançar. */
+  porPonto: PesoPorPonto | null;
   exercicio: string;
   /** Há internet? Diz a situação da série ("Salva, aguardando internet"); ausente (prévia) = sem a linha. */
   online?: boolean;
+  /** "Usar nas próximas": preenche (sem marcar) as seguintes com o digitado aqui; nulo = nada para copiar. */
+  nasProximas?: { rotuloAcessivel: string; aplicar: () => void } | null;
 }) {
   const { cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -184,6 +196,9 @@ export function LinhaDaSerie({
   const montagemAtual = lerMontagem(feita ? registro.montagem : aberto?.montagem);
   // Anilhas de um lado só não têm total: o ✓ não pode gravar com elas o peso sugerido, que é o dos dois.
   const umLadoSo = !!montagemAtual && temAnilhas(montagemAtual) && totalDaMontagem(montagemAtual) == null;
+  // Montagem gravada fora dos pontos ("Suporte 1") ou com carga extra: a série segue como foi lançada, com o pedido em texto.
+  const pontos = porPonto && !semCampoDePeso && !emPlacasNaLinha && !extraAtual && (!montagemAtual || cabeNosPontos(montagemAtual, porPonto.divisao)) ? porPonto : null;
+  const pedido = pedidoParaOAluno(perfil, !!pontos);
   const s = calculada.serie;
   const numero = indice + 1;
   const daSerie = `da série ${numero}`;
@@ -251,7 +266,10 @@ export function LinhaDaSerie({
   };
   const marcar = () => {
     const gravar = marcarSerie(entrada);
-    const comMontagem = gravar && { ...gravar, ...(extraAtual && { cargaExtra: extraAtual }), ...(montagemAtual && { montagem: montagemAtual }) };
+    // O ✓ com a carga sugerida leva a divisão que a faixa mostra, na máquina que a série já tiver.
+    const sugerida = pontos?.sugestao && valores.cargaEhSugestao && !(montagemAtual && temAnilhas(montagemAtual)) ? pontos.sugestao.montagem : null;
+    const montagem = sugerida && montagemAtual ? { ...montagemAtual, esquerdo: sugerida.esquerdo, direito: sugerida.direito } : sugerida ?? montagemAtual;
+    const comMontagem = gravar && { ...gravar, ...(extraAtual && { cargaExtra: extraAtual }), ...(montagem && { montagem }) };
     if (comMontagem) aoRegistrar(emPlacasNaLinha ? comPlacas(comMontagem, pesoDaLinha) : comMontagem);
     // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.
     if (feita) aoAbrir();
@@ -317,6 +335,7 @@ export function LinhaDaSerie({
     return (
       <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
         <LinhaFechadaDaSerie titulo={`Série ${numero}`} tipo={selos.tipo} previa={previa} aoAbrir={aoAbrir} />
+        <ComecoDoRecado texto={textos.alvoExtra} aoAbrir={aoAbrir} />
         {linhaDaSituacao}
         {registro?.situacao === 'FALHOU' ? <Texto numerico variante="pequeno" cor={cores.perigo}>Não enviado: {registro.motivo}</Texto> : null}
       </CartaoDaSerie>
@@ -330,22 +349,25 @@ export function LinhaDaSerie({
       {avisoDasReps ? <FaixaDeProgressao texto={avisoDasReps} forma="rodape" /> : null}
     </>
   ) : null;
-  const temRodape = editando || anterior != null || rapidas.length > 0 || (!!repetir && !feita);
+  const temRodape = editando || anterior != null || rapidas.length > 0 || (!feita && (!!repetir || !!nasProximas));
 
   return (
     <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={feita} ativa={aberta} editando={editando} compacto={resumida} rodape={avisoNaBase}>
       {resumida ? (
-        <View style={estilos.linhaFeita}>
-          {/* O corpo da linha toca para editar; quem usa leitor de tela ou teclado tem o lápis com o nome, então o corpo fica fora. */}
-          <Pressable accessible={false} tabIndex={-1} onPress={editar} style={estilos.corpoDaFeita}>
-            <View style={estilos.cabecalhoEsq}>
-              <CabecalhoDaSerie compacto numero={numero} tipo={selos.tipo} tecnica={selos.tecnica} recordes={recordes} registro={null} />
-            </View>
-            <Texto numerico style={estilos.resumo} cor={cores.texto} accessibilityLabel={`Série ${numero} feita: ${resumo}`}>{resumo}</Texto>
-          </Pressable>
-          <BotaoDaSerie compacto Icone={Pencil} rotuloAcessivel={`Editar série ${numero}`} aoTocar={editar} />
-          <MarcarSerie compacto estado="FEITA" numero={numero} ultimaDoExercicio={ultimaDoExercicio} aoTocar={marcar} />
-        </View>
+        <>
+          <View style={estilos.linhaFeita}>
+            {/* O corpo da linha toca para editar; quem usa leitor de tela ou teclado tem o lápis com o nome, então o corpo fica fora. */}
+            <Pressable accessible={false} tabIndex={-1} onPress={editar} style={estilos.corpoDaFeita}>
+              <View style={estilos.cabecalhoEsq}>
+                <CabecalhoDaSerie compacto numero={numero} tipo={selos.tipo} tecnica={selos.tecnica} recordes={recordes} registro={null} />
+              </View>
+              <Texto numerico style={estilos.resumo} cor={cores.texto} accessibilityLabel={`Série ${numero} feita: ${resumo}`}>{resumo}</Texto>
+            </Pressable>
+            <BotaoDaSerie compacto Icone={Pencil} rotuloAcessivel={`Editar série ${numero}`} aoTocar={editar} />
+            <MarcarSerie compacto estado="FEITA" numero={numero} ultimaDoExercicio={ultimaDoExercicio} aoTocar={marcar} />
+          </View>
+          <ComecoDoRecado texto={textos.alvoExtra} aoAbrir={editar} />
+        </>
       ) : (
         <>
           <AlvoDoFoco ref={alvoDoFoco} rotulo={editando ? `Editando a série ${numero}` : `Série ${numero} aberta`} />
@@ -355,8 +377,8 @@ export function LinhaDaSerie({
             </View>
             {meta ? <Texto numerico style={estilos.meta} cor={cores.texto}>{meta}</Texto> : null}
           </View>
-          {textos.alvoExtra ? <Texto numerico variante="pequeno">Observação desta série: {textos.alvoExtra}</Texto> : null}
-          {textos.amrap ? <Texto numerico variante="pequeno">AMRAP: faça o máximo de repetições que conseguir e anote quantas fez.</Texto> : null}
+          <RecadoDoTreinador texto={textos.alvoExtra} />
+          {textos.amrap ? <Texto numerico>AMRAP: faça o máximo de repetições que conseguir e anote quantas fez.</Texto> : null}
           {textos.tecnica ? (
             <View style={estilos.tecnica}>
               <Texto numerico style={estilos.tecnicaTexto}>{textos.tecnica}</Texto>
@@ -365,10 +387,11 @@ export function LinhaDaSerie({
               ) : null}
             </View>
           ) : null}
+          {pedido.map((t) => <Texto key={t} numerico variante="pequeno">{t}</Texto>)}
           <View style={estilos.linhaDosCampos} onLayout={(e) => setLinhaEstreita(e.nativeEvent.layout.width < LINHA_ESTREITA)}>
             {semCampoDePeso ? (
               <View style={estilos.semPeso}>
-                <Texto variante="pequeno">{cargaIlegivel ? 'Carga: atualize o app para ver' : 'Sem carga'}</Texto>
+                <Texto>{cargaIlegivel ? 'Carga: atualize o app para ver' : 'Sem carga'}</Texto>
               </View>
             ) : comExtra ? (
               <View style={estilos.peso}><SomaDaCargaExtra de={daSerie} cargaKg={somaKg} /></View>
@@ -418,9 +441,9 @@ export function LinhaDaSerie({
             )}
           </View>
           {textoDoErro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoErro}</Texto> : null}
-          {podeExtra && !comExtra && !feita ? <CargasQueDaParaMontar numero={numero} calculada={calculada} aoUsar={(kg) => mudar({ carga: kg, placas: null })} /> : null}
+          {podeExtra && !comExtra && !feita && !pontos ? <CargasQueDaParaMontar numero={numero} calculada={calculada} aoUsar={(kg) => mudar({ carga: kg, placas: null })} /> : null}
           {!semCampoDePeso && (cargaEAjustes.aparelho || mostraExtra) ? (
-            <AparelhoDaSerie numero={numero} exercicio={exercicio} modalidade={modalidade} {...cargaEAjustes} montagem={montagemAtual} passoKg={arredondamentoKg}
+            <AparelhoDaSerie numero={numero} exercicio={exercicio} modalidade={modalidade} {...cargaEAjustes} montagem={montagemAtual} passoKg={arredondamentoKg} porPonto={pontos}
               carga={{
                 podeExtra: mostraExtra, valor: valores.carga, digitada: valores.carga != null && !valores.cargaEhSugestao,
                 pesoDaPlacaKg: emPlacasNaLinha ? pesoDaLinha : null, extra: extraAtual,
@@ -434,8 +457,8 @@ export function LinhaDaSerie({
                 else mudar({ montagem, carga: nova.carga, cargaExtra: nova.cargaExtra, placas: null });
               }} />
           ) : null}
-          {avisoDoMarcar ? <Texto numerico variante="pequeno">As séries seguintes usam este peso depois que esta série for salva.</Texto> : null}
-          {semCargaNaSerie ? <Texto variante="pequeno" cor={cores.texto} accessibilityLiveRegion="polite">{semCargaNaSerie}</Texto> : null}
+          {avisoDoMarcar ? <Texto numerico>As séries seguintes usam este peso depois que esta série for salva.</Texto> : null}
+          {semCargaNaSerie ? <Texto accessibilityLiveRegion="polite">{semCargaNaSerie}</Texto> : null}
           {avisoDasReps ? <FaixaDeProgressao texto={avisoDasReps} forma="caixa" /> : null}
           {temRodape ? (
             // Uma linha só na base: à esquerda o "Último" (ou o "Cancelar" da edição), à direita os chips e o "Repetir anterior".
@@ -449,6 +472,9 @@ export function LinhaDaSerie({
                 {rapidas.length ? <RepsRapidas numeros={rapidas} numero={numero} selecionado={reps} aoEscolher={(n) => { validar(cargaInvalida, false); mudar({ repeticoes: n }); }} /> : null}
                 {repetirUltimaVez && !feita ? (
                   <Botao rotulo="Repetir" rotuloAcessivel={`Repetir a última vez na série ${numero}, sem marcar`} tipo="fantasma" tamanho="pequeno" Icone={Repeat} aoTocar={() => preencherUltimaVez(repetirUltimaVez)} />
+                ) : null}
+                {nasProximas && !feita ? (
+                  <Botao rotulo="Usar nas próximas" rotuloAcessivel={nasProximas.rotuloAcessivel} tipo="fantasma" tamanho="pequeno" Icone={CopyPlus} aoTocar={nasProximas.aplicar} />
                 ) : null}
                 {repetir && !feita ? (
                   <Botao rotulo={repetir.rotulo} rotuloAcessivel={`${repetir.rotulo} da série ${indice} e marcar a série ${numero} como feita`} tipo="fantasma" tamanho="pequeno" Icone={Repeat}
@@ -474,7 +500,7 @@ const estilos = StyleSheet.create({
   // Eixo único: título à esquerda, a meta tabular à direita na mesma linha (quebra só quando não cabe).
   cabecalho: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.5) },
   cabecalhoEsq: { flexShrink: 1, minWidth: 0 },
-  meta: { marginLeft: 'auto', fontFamily: fontes.semi, fontSize: 14, lineHeight: 20, textAlign: 'right', flexShrink: 1 },
+  meta: { marginLeft: 'auto', fontFamily: fontes.semi, textAlign: 'right', flexShrink: 1 },
   linhaFeita: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   corpoDaFeita: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.25) },
   resumo: { marginLeft: 'auto', fontFamily: fontes.negrito, fontSize: 16, lineHeight: 22, textAlign: 'right' },

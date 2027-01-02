@@ -1,5 +1,5 @@
 import type { Serie } from '../api/tipos';
-import { montagemDaSerie, type MontagemDoAparelho } from './aparelho';
+import { montagemDaSerie, semPosicao, type MontagemDoAparelho } from './aparelho';
 import { foiEmPlacas, placasExatas, textoDasPlacas } from './cargaEmPlacas';
 import type { SerieAnteriorComPlacas } from './seriesAnteriores';
 import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, textoDoComponente, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
@@ -15,7 +15,9 @@ export function mesmaPrescricao(a: Serie, b: Serie): boolean {
     canonico(semModoNenhum(a)) === canonico(semModoNenhum(b)) &&
     canonico(a.esforco) === canonico(b.esforco) &&
     canonico(a.tecnica) === canonico(b.tecnica) &&
-    canonico(a.cardio) === canonico(b.cardio)
+    canonico(a.cardio) === canonico(b.cardio) &&
+    // O pedido próprio da série: repetir copia a divisão do peso da anterior, que seria a de outro pedido.
+    canonico(a.perfilDeResistencia) === canonico(b.perfilDeResistencia)
   );
 }
 
@@ -77,7 +79,7 @@ export function repeticaoDaAnterior(
   const partes: string[] = [];
   if (carga !== null) partes.push(placas !== null ? `${textoDasPlacas(placas)}${cargaExtra ? ` + ${textoDoComponente(cargaExtra.adicional)}` : ''}` : cargaExtra ? textoDaCargaExtra(cargaExtra) : textoDaCarga(carga, unidade));
   if (repeticoes !== null) partes.push(carga !== null ? `× ${repeticoes}` : `${repeticoes} ${repeticoes === 1 ? 'rep' : 'reps'}`);
-  return { carga, repeticoes, placas, pesoDaPlacaKg: placas !== null ? registroAnterior.pesoDaPlacaKg as number : null, cargaExtra, montagem: montagemDaSerie(registroAnterior.montagem, { carga, semAnilhas: placas !== null || cargaExtra !== null }), rotulo: `Repetir ${partes.join(' ')}` };
+  return { carga, repeticoes, placas, pesoDaPlacaKg: placas !== null ? registroAnterior.pesoDaPlacaKg as number : null, cargaExtra, montagem: montagemDaSerie(semPosicao(registroAnterior.montagem ?? null), { carga, semAnilhas: placas !== null || cargaExtra !== null }), rotulo: `Repetir ${partes.join(' ')}` };
 }
 
 /**
@@ -98,9 +100,38 @@ export function repeticaoDaUltimaVez(anterior: SerieAnteriorComPlacas | null, se
     if (base == null) return null;
     const placas = placasExatas(base, pesoDaPlacaKg);
     if (placas == null) return null;
-    return { carga, repeticoes, placas, pesoDaPlacaKg, cargaExtra, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: true }) };
+    return { carga, repeticoes, placas, pesoDaPlacaKg, cargaExtra, montagem: montagemDaSerie(semPosicao(anterior.montagem ?? null), { carga, semAnilhas: true }) };
   }
-  return { carga, repeticoes, placas: null, pesoDaPlacaKg: null, cargaExtra, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: cargaExtra !== null }) };
+  return { carga, repeticoes, placas: null, pesoDaPlacaKg: null, cargaExtra, montagem: montagemDaSerie(semPosicao(anterior.montagem ?? null), { carga, semAnilhas: cargaExtra !== null }) };
+}
+
+/**
+ * "Usar nas próximas" (`docs/planos/digitou-salvou.md`): o que o aluno digitou nesta série, para os campos das seguintes com
+ * a mesma prescrição. Só preenche (quem marca é o ✓), e não passa por cima do que ele mesmo digitou: só a série vazia ou a
+ * que já é cópia (`repetido`) recebe. Vazio = nada para copiar ou já está tudo igual.
+ */
+export function usarNasProximas(
+  series: readonly Serie[],
+  indice: number,
+  origem: NonNullable<Parameters<typeof repeticaoDaAnterior>[2]>,
+  o: {
+    valoresDe: (serieUid: string) => { carga: number | null; repeticoes: number | null; placas?: number | null; repetido?: boolean } | null | undefined;
+    /** Por fazer, com campos (sem etapas nem só de guia). */
+    recebe: (serie: Serie) => boolean;
+    semCarga: boolean;
+    unidade?: UnidadeDeCarga;
+    emPlacas?: boolean;
+  },
+): { serie: Serie; numero: number; repeticao: Repeticao }[] {
+  return series.flatMap((serie, i) => {
+    if (i <= indice || !o.recebe(serie)) return [];
+    const repeticao = repeticaoDaAnterior(series[indice], serie, origem, o.semCarga, o.unidade, o.emPlacas);
+    if (!repeticao) return [];
+    const v = o.valoresDe(serie.uid);
+    const vazia = !v || (v.carga == null && v.repeticoes == null && v.placas == null);
+    if (!vazia && (!v.repetido || (v.carga === repeticao.carga && v.repeticoes === repeticao.repeticoes))) return [];
+    return [{ serie, numero: i + 1, repeticao }];
+  });
 }
 
 /** Carga `NENHUMA` sem parâmetros é o mesmo que não ter carga. */

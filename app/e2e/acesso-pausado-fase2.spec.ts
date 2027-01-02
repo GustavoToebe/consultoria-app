@@ -115,7 +115,7 @@ async function rotasDoTreinador(page: Page, aluno: () => AlunoDetalhe, permissoe
     'GET /alunos': (_p, route) => json(route, { itens: [resumoLista()], total: 1 }),
     [`GET /alunos/${ALUNO_ID}`]: (_p, route) => json(route, aluno()),
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: { status: 404, corpo: { status: 404, message: 'Sem foto.', codigo: 'NAO_ENCONTRADO' } },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/contratacao`]: { status: 204 },
     [`GET /alunos/${ALUNO_ID}/contratacoes`]: { corpo: [] },
@@ -362,6 +362,7 @@ for (const largura of [390, 1280]) {
 
     test('Treinador sem FINANCEIRO_LER: o ATRASO aparece como "Acesso desativado" (lista, cabeçalho e cartão), nunca "pausado" nem cobrança vencida, sem ações de pausa', async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 900 });
+      await fixarHoje(page);
       const aluno: AlunoDetalhe = { ...ALUNO_DETALHE_BASE, acessoDesativadoEm: '2026-10-18T12:00:00Z', acessoDesativadoMotivo: 'ATRASO' };
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
         ...(await rotasDoTreinador(page, () => aluno, PERMISSOES_TREINADOR)),

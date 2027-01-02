@@ -7,9 +7,10 @@ import { horaEmBrasilia } from '../../dominio/agendaPresencial';
 import { TAMANHO_DO_BALAO } from '../../dominio/balaoDoAgente';
 import { plural } from '../../dominio/formatos';
 import { autorDaMensagem, ehTexto, type LinhaDaConversa, motivoDoEnvio, SITUACOES } from '../../dominio/mensagens';
+import { falhaDoArquivo } from '../../dominio/midiaDaConversa';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -98,7 +99,9 @@ function Balao({ linha, podeReenviar, aoTentarDeNovo }: { linha: Extract<LinhaDa
   const nossa = m.origem !== 'CONTATO';
   const hora = horaEmBrasilia(m.enviadaEm);
   const autor = autorDaMensagem(m, usuario?.id);
-  const motivo = motivoDoEnvio(m);
+  // Falha do próprio arquivo: reenviar a mensagem não resolve, escolhe-se o arquivo de novo.
+  const doArquivo = falhaDoArquivo(m);
+  const motivo = doArquivo ?? motivoDoEnvio(m);
   const Icone = nossa ? ICONES[m.situacao] : undefined;
   const cor = m.situacao === 'NAO_ENVIADA' ? cores.perigo : m.situacao === 'CONFERIR' ? cores.atencao : cores.textoSuave;
   // Entregue e lida têm o mesmo desenho: a palavra diz qual é (a cor sozinha não diria).
@@ -122,7 +125,7 @@ function Balao({ linha, podeReenviar, aoTentarDeNovo }: { linha: Extract<LinhaDa
       {motivo ? (
         <View style={[estilos.falha, nossa && estilos.nossa]}>
           <Texto variante="pequeno" cor={cores.texto} style={estilos.textoDaFalha}>{motivo}</Texto>
-          {podeReenviar ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} style={estilos.repetir} aoTocar={() => aoTentarDeNovo(m, noAparelho)} /> : null}
+          {podeReenviar && !doArquivo ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} style={estilos.repetir} aoTocar={() => aoTentarDeNovo(m, noAparelho)} /> : null}
         </View>
       ) : null}
     </View>
@@ -142,7 +145,7 @@ const NA_WEB = { flex: 1, flexDirection: 'column-reverse' } as ViewStyle;
 const estilos = StyleSheet.create({
   area: { flex: 1, minHeight: 0 },
   rolagem: { flex: 1 },
-  conteudo: { width: '100%', maxWidth: LARGURA_EDITOR, alignSelf: 'center', padding: espaco(2), gap: espaco(1) },
+  conteudo: { padding: espaco(2), gap: espaco(1) },
   comBalao: { paddingRight: TAMANHO_DO_BALAO + espaco(3) },
   antigas: { alignItems: 'center', gap: espaco(1), paddingBottom: espaco(1) },
   dia: { alignSelf: 'center', borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1.5), paddingVertical: 2, marginVertical: espaco(1), overflow: 'hidden' },

@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
  *
  * <p>Pausa por atraso ({@code aluno.acesso_desativado_motivo = 'ATRASO'}, V104; Fase 2, decisão manual do treinador): o aluno
  * continua entrando e mantendo sessão, mas só acessa a lista fechada de rotas necessárias para consultar sua situação, aceitar
- * termos, gerenciar conta/push, assinar contrato, regularizar o pagamento, sair do ranking e reduzir, desligar, apagar ou
- * baixar o próprio ciclo menstrual. Qualquer outra rota devolve 403 {@code ACESSO_PAUSADO_POR_ATRASO}.
+ * termos, gerenciar conta/push, assinar contrato, regularizar o pagamento, sair do ranking, retirar o uso das fotos e do
+ * feedback em posts e reduzir, desligar, apagar ou baixar o próprio ciclo menstrual. Qualquer outra rota devolve 403 {@code ACESSO_PAUSADO_POR_ATRASO}.
  */
 @Component
 public class AcessoPausadoInterceptor implements HandlerInterceptor {
@@ -43,6 +43,8 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
     /** Overtraining Pay: Pix no app e fatura do Asaas (cartão fora do app); sem eles o aluno pausado não consegue regularizar. */
     private static final Pattern OVERTRAINING_PAY = Pattern.compile("^/aluno/financeiro/cobrancas/" + UUID_REGEX + "/overtraining-pay/(pix|fatura)$");
     private static final Pattern SITUACAO_COBRANCA = Pattern.compile("^/aluno/financeiro/cobrancas/" + UUID_REGEX + "/situacao$");
+
+    private static final Pattern RESULTADO_DO_ALUNO = Pattern.compile("^/aluno/avaliacao/resultados/" + UUID_REGEX + "$");
 
     private final AlunoRepository alunos;
     private final TravaPorContrato trava;
@@ -134,15 +136,20 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
                     || "/aluno/contratacao".equals(caminho)
                     || "/aluno/meus-dados".equals(caminho)
                     || "/aluno/ciclo/exportacao".equals(caminho)
+                    || "/aluno/avaliacao".equals(caminho)
+                    || "/aluno/feedback-em-post".equals(caminho)
+                    || RESULTADO_DO_ALUNO.matcher(caminho).matches()
                     || SITUACAO_COBRANCA.matcher(caminho).matches();
         }
         if ("PUT".equals(metodo)) {
-            // Sair do ranking e reduzir o que a equipe vê do ciclo (LGPD); o controller barra quem pede para entrar ou ampliar.
+            // Sair do ranking, reduzir o que a equipe vê do ciclo e retirar as fotos da página da consultoria e o uso do feedback em posts (LGPD); o controller barra quem pede para entrar ou ampliar.
             return "/eu/senha".equals(caminho) || "/aluno/gamificacao/ranking/participacao".equals(caminho)
-                    || "/aluno/ciclo/compartilhamento".equals(caminho);
+                    || "/aluno/ciclo/compartilhamento".equals(caminho)
+                    || "/aluno/avaliacao/fotos".equals(caminho) || "/aluno/feedback-em-post".equals(caminho);
         }
         if ("DELETE".equals(metodo)) {
-            return "/aluno/push-token".equals(caminho) || "/aluno/ciclo".equals(caminho);
+            return "/aluno/push-token".equals(caminho) || "/aluno/ciclo".equals(caminho)
+                    || "/aluno/avaliacao".equals(caminho);
         }
         if ("POST".equals(metodo)) {
             return "/termos/aceite".equals(caminho)

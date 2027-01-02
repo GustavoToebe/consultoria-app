@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { CircleAlert, CircleCheck, MessageSquareText, Trophy, type LucideIcon } from 'lucide-react-native';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { TreinoConcluidoDaLista } from '../../api/tipos';
 import { ROTULO_DO_RESULTADO } from '../../dominio/conclusaoNaTela';
 import { dataParaTela } from '../../dominio/formatos';
 import { textoDoRecorde } from '../../dominio/recordesPessoais';
+import { FEITO_NO_PLANO_ANTERIOR } from '../../dominio/planoConcluido';
 import {
   comRecorde, nomeRegistrado, O_QUE_FICA_RESTRITO, ROTULO_DA_NOTA, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO, selosDasSeriesFeitas,
   textoDaDuracaoDoTreino, textoDoInicio, type ExercicioDoTreino,
@@ -31,17 +32,25 @@ import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { fundoPintado } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
+import { TextoDoAparelho } from '../../ui/TextoDoAparelho';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { SeloDaSerieNaTela } from './SeloDaSerieNaTela';
 import { pesosDasPlacas } from '../placasNaFicha';
 import { montagensDoAparelho } from '../../dominio/aparelho';
+import { semOQueOQuadroDiz } from '../../dominio/pedidoEFeito';
 import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';
 
+import { BotaoDeVisto } from '../treinoConcluido/BotaoDeVisto';
 import { FotoDoTreinoAberta, MidiasDoTreino } from '../treinoConcluido/MidiasDoTreino';
+import { QuadroPedidoEFeito } from '../treinoConcluido/QuadroPedidoEFeito';
 import { useRegistroDoTreino } from '../treinoConcluido/useRegistroDoTreino';
 
 /** Largura do registro no PC (11/12, pedido do Gustavo: ~900): cabem os cinco números numa linha e as séries em selos. */
 const LARGURA_DO_REGISTRO = 900;
+/** O treino aberto e se os exercícios dele já estão na tela: só assim o "Visto e próximo" vale. */
+type NaTela = { chave: string; exercicios: 'carregando' | 'visiveis' | 'erro' };
+/** Tempo com os exercícios à vista antes de o "Visto e próximo" valer: o segundo toque de um duplo clique cai antes disso. */
+const ESPERA_DO_PROXIMO_MS = 600;
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 /**
@@ -49,10 +58,12 @@ const TABULAR = { fontVariant: ['tabular-nums' as const] };
  * de 900 px (tela cheia no celular) com o aluno, a sessão e a data no cabeçalho, os números do treino em quadros, os
  * recordes, a observação do aluno, os exercícios com as séries nos selos da "Prescrição no envio" e as notas destacadas, e
  * as fotos e o vídeo. "Anterior" e "Próximo" (e ← →) passam pelos treinos da página aberta, na ordem e com os filtros da
- * lista, sem fechar. Os mesmos dados e permissões da folha da ficha (`useRegistroDoTreino`); nada do aluno vai a log.
+ * lista, sem fechar. Com a permissão da ficha, "Marcar como visto" e, a principal, "Visto e próximo" (no último, "Visto e fechar"), que só vale com os exercícios do treino aberto na tela. Os mesmos dados e permissões da folha da ficha (`useRegistroDoTreino`); nada do aluno vai a log.
  */
-export function ModalDoTreinoConcluido({ treino, posicao, total, numero, totalDaLista, aoIr, aoFechar }: {
+export function ModalDoTreinoConcluido({ treino, visto, posicao, total, numero, totalDaLista, aoIr, aoFechar }: {
   treino: TreinoConcluidoDaLista | null;
+  /** O "Visto" do treino aberto; sem a permissão (`REGISTRO_REAGIR`), nada. */
+  visto?: { hoje: string; salvando: boolean; aoAlternar: () => void; aoVerEPassar: () => void };
   /** Lugar do treino na página aberta (0 = o primeiro) e quantos ela tem: Anterior/Próximo andam aqui dentro. */
   posicao: number; total: number;
   /** O número do treino na lista inteira, com os filtros (1 = o primeiro da página 1), e o total dela: "Treino 21 de 40". */
@@ -71,14 +82,36 @@ export function ModalDoTreinoConcluido({ treino, posicao, total, numero, totalDa
     <Botao key="fechar" tipo="secundario" rotulo="Fechar" aoTocar={aoFechar} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
   ];
   const t = treino;
+  const [naTela, setNaTela] = useState<NaTela | null>(null);
+  const exercicios = t && naTela?.chave === chaveDaLinha(t) ? naTela.exercicios : 'carregando';
+  const vistoEProximo = useRef<View>(null);
+  const passou = useRef(false);
+  // Desabilitado enquanto o próximo carrega, o botão perde o foco: quem passou por ele, no teclado, continua nele.
+  useEffect(() => {
+    if (exercicios !== 'visiveis' || !passou.current) return;
+    passou.current = false;
+    if (Platform.OS === 'web' && !document.activeElement?.closest('button, a, input')) (vistoEProximo.current as unknown as HTMLElement | null)?.focus();
+  }, [exercicios]);
+  const acoesDoVisto = t && visto ? [
+    <BotaoDeVisto key="visto" sessao={t.sessao} treino={`${sessaoDaLinha(t)}, ${t.aluno.nome}`} hoje={visto.hoje} salvando={visto.salvando} aoAlternar={visto.aoAlternar}
+      style={largo ? undefined : estilos.vistoNoCelular} />,
+    <Botao key="visto-e-proximo" ref={vistoEProximo} rotulo={proximo ? 'Visto e próximo' : 'Visto e fechar'} rotuloAcessivel={proximo ? 'Visto e próximo treino' : 'Visto e fechar o treino'}
+      desabilitado={exercicios !== 'visiveis'} motivo={exercicios === 'erro' ? 'Os exercícios não carregaram.' : undefined}
+      aoTocar={() => { passou.current = proximo; visto.aoVerEPassar(); }} cheio={largo ? undefined : false} style={largo ? undefined : estilos.acaoNoCelular} />,
+  ] : null;
   return (
     <Folha visivel={!!t} titulo={t?.aluno.nome ?? 'Treino'} subtitulo={t ? `${sessaoDaLinha(t)} · ${dataParaTela(t.sessao.data)}` : undefined}
       iconeDoTitulo={t ? <IniciaisDePerfil nome={t.aluno.nome} tamanho={40} /> : null}
       acaoNoTopo={t && largo ? <AbrirFicha alunoId={t.aluno.id} /> : null}
       largura={LARGURA_DO_REGISTRO} telaCheiaNoCelular aoFechar={aoFechar}
       statusDoRodape={totalDaLista > 1 && largo ? <Texto variante="suave" style={TABULAR}>{`Treino ${numero} de ${totalDaLista}`}</Texto> : null}
-      rodape={largo ? acoes : <View style={estilos.acoesNoCelular}>{acoes}</View>}>
-      {t ? <CorpoDoRegistro key={chaveDaLinha(t)} treino={t} largo={largo} aoIr={aoIr} anterior={anterior} proximo={proximo} /> : null}
+      rodape={largo ? [...acoes, ...(acoesDoVisto ?? [])] : (
+        <View style={estilos.rodapeNoCelular}>
+          {acoesDoVisto ? <View style={estilos.acoesNoCelular}>{acoesDoVisto}</View> : null}
+          <View style={estilos.acoesNoCelular}>{acoes}</View>
+        </View>
+      )}>
+      {t ? <CorpoDoRegistro key={chaveDaLinha(t)} treino={t} largo={largo} aoIr={aoIr} anterior={anterior} proximo={proximo} aoMudarNaTela={setNaTela} /> : null}
     </Folha>
   );
 }
@@ -101,14 +134,20 @@ function setaDeOutroControle(alvo: EventTarget | null): boolean {
   return !!el?.closest?.('input, textarea, select, video, [contenteditable="true"], [role="slider"], [role="tablist"], [role="radiogroup"], [role="listbox"]');
 }
 
-function CorpoDoRegistro({ treino: t, largo, aoIr, anterior, proximo }: {
-  treino: TreinoConcluidoDaLista; largo: boolean; aoIr: (passo: -1 | 1) => void; anterior: boolean; proximo: boolean;
+function CorpoDoRegistro({ treino: t, largo, aoIr, anterior, proximo, aoMudarNaTela }: {
+  treino: TreinoConcluidoDaLista; largo: boolean; aoIr: (passo: -1 | 1) => void; anterior: boolean; proximo: boolean; aoMudarNaTela: (v: NaTela) => void;
 }) {
   const { cores } = useTema();
   const sessao = t.sessao;
   const r = useRegistroDoTreino(t.aluno.id, sessao);
   const { rolarAte } = useRolagem();
   const fotoAberta = r.aberta !== null;
+  const chave = chaveDaLinha(t);
+  const exercicios = r.exec.erro ? 'erro' : r.exercicios ? 'visiveis' : 'carregando';
+  useEffect(() => {
+    const relogio = setTimeout(() => aoMudarNaTela({ chave, exercicios }), exercicios === 'visiveis' ? ESPERA_DO_PROXIMO_MS : 0);
+    return () => clearTimeout(relogio);
+  }, [chave, exercicios, aoMudarNaTela]);
   // ← → passam de treino (só na web, que tem teclado; a foto aberta e os controles com seta própria ficam com a seta).
   useEffect(() => {
     if (Platform.OS !== 'web' || fotoAberta) return;
@@ -134,6 +173,7 @@ function CorpoDoRegistro({ treino: t, largo, aoIr, anterior, proximo }: {
     <View style={estilos.corpo}>
       {largo ? null : <AbrirFicha alunoId={t.aluno.id} />}
       {nome ? <Texto variante="suave">{`O aluno registrou como “${nome}”.`}</Texto> : null}
+      {r.planoAnterior ? <Texto variante="suave">{FEITO_NO_PLANO_ANTERIOR}</Texto> : null}
 
       <View style={estilos.numeros}>
         <View style={estilos.quadros}>
@@ -295,7 +335,7 @@ function CartaoDoExercicio({ exercicio: e, recorde, corDoRecorde }: { exercicio:
   const unidade = useUnidadeDeCarga();
   const pesos = pesosDasPlacas(e.series);
   const extras = montagensDaCargaExtra(e.series);
-  const aparelhos = montagensDoAparelho(e.series, unidade);
+  const aparelhos = montagensDoAparelho(semOQueOQuadroDiz(e.series), unidade);
   const selos = selosDasSeriesFeitas(e.series, unidade);
   return (
     <View role="listitem" style={[estilos.exercicio, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
@@ -309,7 +349,8 @@ function CartaoDoExercicio({ exercicio: e, recorde, corDoRecorde }: { exercicio:
       {selos.length ? <View style={estilos.selos}>{selos.map((s) => <SeloDaSerieNaTela key={s.chave} selo={s} />)}</View> : null}
       {pesos ? <Texto variante="pequeno" style={TABULAR}>Em placas: {pesos}</Texto> : null}
       {extras ? <Texto variante="pequeno" style={TABULAR}>Carga extra: {extras}</Texto> : null}
-      {aparelhos ? <Texto variante="pequeno" style={TABULAR}>Aparelho: {aparelhos}</Texto> : null}
+      <QuadroPedidoEFeito exercicio={e.nome} series={e.series} />
+      {aparelhos ? <TextoDoAparelho style={TABULAR} texto={aparelhos} /> : null}
       {e.nota ? (
         e.nota.texto ? <BlocoDoAluno rotulo={ROTULO_DA_NOTA} texto={e.nota.texto} /> : (
           <View style={estilos.semTexto}>
@@ -354,5 +395,9 @@ const estilos = StyleSheet.create({
   },
   rotuloDoLink: { fontFamily: fontes.semi, fontSize: 15 },
   acoesNoCelular: { flexDirection: 'row', gap: espaco(1), alignSelf: 'stretch' },
-  acaoNoCelular: { flexGrow: 1, flexBasis: 0 },
+  rodapeNoCelular: { gap: espaco(1), alignSelf: 'stretch' },
+  // Divide a fila com o "Visto e próximo": em 320 px o rótulo maior ainda cabe.
+  vistoNoCelular: { width: undefined, flexGrow: 1, flexBasis: espaco(20), flexShrink: 1 },
+  // Um terço para cada, com o motivo embaixo ou não: com base 0 o botão com motivo perdia o recuo e cortava o "Anterior".
+  acaoNoCelular: { flexGrow: 1, flexBasis: '30%' },
 });

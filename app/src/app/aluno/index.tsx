@@ -21,6 +21,7 @@ import { ProgressoSemana } from '../../aluno/ProgressoSemana';
 import { AvisoDoRanking } from '../../aluno/inicio/AvisoDoRanking';
 import { AvisosDoInicio } from '../../aluno/inicio/AvisosDoInicio';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
+import { useProximaRefeicao } from '../../aluno/inicio/useProximaRefeicao';
 import { CartaoVitrineLarga } from '../../aluno/inicio/CartaoVitrineLarga';
 import { LembreteDaDietaNoInicio } from '../../aluno/inicio/LembreteDaDietaNoInicio';
 import { CartaoSatisfacao } from '../../aluno/satisfacao/CartaoSatisfacao';
@@ -29,10 +30,12 @@ import { useVitrineDoAluno } from '../../aluno/vitrine/useVitrineDoAluno';
 import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
 import { useDiaDeHojeEmBrasilia, useHojeEmBrasilia, useHojeIso, useRelogio } from '../../aluno/useDiaDeHoje';
 import { useDietaDoAluno } from '../../aluno/useDietaDoAluno';
-import { caminhoDaConclusao, caminhoDaSessao } from '../../aluno/useSessaoDoDia';
+import { caminhoDaConclusao, caminhoDaSessao, useSessaoDoDia } from '../../aluno/useSessaoDoDia';
+import { useComecarTreino } from '../../aluno/barra/useComecarTreino';
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { daSemana, quantasSemanas, semanaSugerida } from '../../dominio/semanasDoTreino';
 import { textoDoHojeConcluido } from '../../dominio/conclusaoNaTela';
+import { primeiroPorFazer } from '../../dominio/semana';
 import { diaDaSemana } from '../../dominio/formatos';
 import { dietaNoInicio, estadoDoHoje, proximoTreino, TEXTO_PLANO_NOVO_RECUSADO } from '../../dominio/inicioDoAluno';
 import { useAluno } from '../../offline/AlunoProvider';
@@ -83,6 +86,7 @@ export default function InicioAluno() {
   const diaDaDieta = useDiaDeHojeEmBrasilia();
   const horaDeAgora = useRelogio(() => horaEmBrasilia(new Date()));
   const estadoDaDieta = dietaNoInicio({ conteudo: dietaDoPlano === undefined ? undefined : dietaDoPlano?.conteudo ?? null, erro: !!dieta.erro, dia: diaDaDieta });
+  const refeicaoDoInicio = useProximaRefeicao(dietaDoPlano?.conteudo, diaDaDieta, horaDeAgora);
   const semPacote = !pacote;
   const dia = diaDaSemana(new Date(`${hoje}T12:00:00`));
   const estadoHoje = estadoDoHoje({ conteudo, dia, carregando: semPacote && carregando, erro: semPacote && !carregando && !!erroPacote, recusado: semPacote && pacoteRecusado });
@@ -126,8 +130,8 @@ export default function InicioAluno() {
         return (
           <>
             {largo
-              ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} exibicao={dietaDoPlano?.conteudo.exibicaoValores} />
-              : <CartaoDietaDoInicio estado={estadoDaDieta} aoTentarDeNovo={dieta.recarregar} />}
+              ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} exibicao={dietaDoPlano?.conteudo.exibicaoValores} proxima={refeicaoDoInicio} />
+              : <CartaoDietaDoInicio estado={estadoDaDieta} aoTentarDeNovo={dieta.recarregar} proxima={refeicaoDoInicio} />}
             <LembreteDaDietaNoInicio conteudo={dietaDoPlano?.conteudo} dia={diaDaDieta} />
           </>
         );
@@ -253,7 +257,10 @@ const estilos = StyleSheet.create({
   mapaCheio: { width: LARGURA_DO_MAPA_CHEIO },
 });
 
-/** Título "Hoje" e o cartão do dia. "Escolher treino" abre a aba Treino, onde estão as divisões. */
+/**
+ * Título "Hoje" e o cartão do dia. "Começar treino" faz o mesmo que o da lista do dia (`useComecarTreino`: pergunta com outro treino em
+ * andamento e recusa na versão antiga do plano) e abre o primeiro exercício por fazer. "Escolher treino" abre a aba Treino.
+ */
 function SecaoHojeDoInicio({
   estado,
   proximo,
@@ -275,6 +282,10 @@ function SecaoHojeDoInicio({
   comExercicios: boolean;
   erro?: { texto: string; aoTentarDeNovo: () => void; causa?: unknown };
 }) {
+  const dia = useSessaoDoDia(estado.tipo === 'treino' ? estado.sessao.uid : undefined, hoje);
+  const { comecar, painel } = useComecarTreino();
+  const { sessao, estaFeita, config } = dia;
+  const pendente = sessao && primeiroPorFazer(sessao.exercicios.map((e) => dia.diaDe(e)), estaFeita, config.metodologia);
   return (
     <SecaoDoInicio titulo="Hoje" direita={<BotaoDoCardio noTituloDaSecao />}>
       {carregando && estado.tipo === 'carregando' ? <Esqueleto texto="Carregando seu treino" cartoes={1} /> : (
@@ -287,9 +298,14 @@ function SecaoHojeDoInicio({
           comExercicios={comExercicios}
           erro={erro}
           aoVerTreino={() => estado.tipo === 'treino' && router.push(caminhoDaSessao(estado.sessao.uid, hoje))}
+          aoComecar={sessao && pendente ? () => comecar({ sessaoUid: sessao.uid, data: hoje }, () => {
+            dia.comecar();
+            router.push(caminhoDaSessao(sessao.uid, hoje, pendente.uid));
+          }) : undefined}
           aoEscolher={() => router.push('/aluno/treino')}
         />
       )}
+      {painel}
     </SecaoDoInicio>
   );
 }

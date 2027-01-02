@@ -364,6 +364,7 @@ test('teclado nas linhas, "Fechar edição" devolve o foco e o alimento novo ent
 
   await page.getByRole('button', { name: 'Novo alimento', exact: true }).click();
   await page.getByRole('option', { name: new RegExp(`^${FRANGO.nome},`) }).click();
+  await page.getByRole('dialog', { name: 'Escolher alimento' }).getByRole('button', { name: 'Adicionar alimento', exact: true }).click();
   await expect(linhas(page)).toHaveCount(5);
   await expect(page.getByRole('region', { name: `Editando ${FRANGO.nome}` })).toHaveCount(1);
   expect(naoTratadas).toEqual([]);

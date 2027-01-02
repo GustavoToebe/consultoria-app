@@ -47,7 +47,8 @@ public class CobrancaAluno {
 
     /**
      * O dinheiro não ficou: cancelada e estornada não cobrem período (a contestada cobre, até o banco decidir). A RENEGOCIADA também
-     * cobre: o valor foi para as parcelas do acordo, e a competência não nasce de novo.
+     * cobre: o valor foi para as parcelas do acordo, e a competência não nasce de novo. A que já recebeu parte cobre em qualquer
+     * situação ({@link #cobrePeriodo()}): cobrar o período de novo seria cobrar a mais.
      */
     public static final Set<Situacao> NAO_COBREM_PERIODO = Set.of(Situacao.CANCELADA, Situacao.ESTORNADA);
 
@@ -93,6 +94,12 @@ public class CobrancaAluno {
     private Long valorOriginalCentavos;
     @Column(name = "vencimento_original")
     private LocalDate vencimentoOriginal;
+    /** V631: na linha paga de um pagamento parcial, a cobrança que segue aberta com o resto; nulo nas demais. */
+    @Column(name = "parcial_de_id", updatable = false)
+    private UUID parcialDeId;
+    /** V631: quanto esta cobrança já recebeu em partes (cada uma numa linha própria); nulo = nada. */
+    @Column(name = "recebido_em_parte_centavos")
+    private Long recebidoEmParteCentavos;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Situacao situacao;
@@ -162,6 +169,11 @@ public class CobrancaAluno {
         this.provedor = MANUAL;
     }
 
+    /** O mesmo filtro das consultas de período do {@link CobrancaAlunoRepository}. */
+    boolean cobrePeriodo() {
+        return recebidoEmParteCentavos != null || !NAO_COBREM_PERIODO.contains(situacao);
+    }
+
     /** Cobrança de saída: o valor é o confirmado no encerramento (não o da contratação) e a competência é a data dele. */
     static CobrancaAluno saida(ContratacaoAluno contratacao, LocalDate competencia, LocalDate vencimento,
                                long valorCentavos) {
@@ -219,12 +231,58 @@ public class CobrancaAluno {
     }
 
     /**
+     * A linha paga de um pagamento parcial: AVULSA sem competência (não ocupa a vaga da mensalidade nem entra na geração), com a
+     * contratação e o vencimento da original, para o plano e o mês baterem nas listas. Quem chama dá a baixa em seguida.
+     */
+    static CobrancaAluno parcialDe(CobrancaAluno original, UUID pedidoId, String descricao, long valorCentavos) {
+        CobrancaAluno c = avulsa(pedidoId, original.alunoId, 1, descricao, valorCentavos, original.vencimento);
+        c.contratacaoId = original.contratacaoId;
+        c.parcialDeId = original.id;
+        return c;
+    }
+
+    /**
+     * Entrou parte do valor: a cobrança segue aberta com o resto, no mesmo vencimento. Numa já ajustada o original baixa junto (a
+     * diferença continua sendo o desconto). O link e a cobrança do provedor eram do valor antigo e saem.
+     */
+    void receberParte(long parte) {
+        mudarPorParte(-parte);
+    }
+
+    /** Desfazer o parcial: o valor volta para a cobrança. */
+    void devolverParte(long parte) {
+        mudarPorParte(parte);
+    }
+
+    /**
+     * A parte foi estornada com esta já fora de aberto: sai do recebido sem voltar ao valor (estorno não recria dívida), então o
+     * período deixa de contar como coberto quando nada ficou com o treinador. O original guarda o valor cheio, como num desconto:
+     * se esta for reaberta, o reajuste do plano não a refaz.
+     */
+    void estornarParte(long parte) {
+        valorOriginalCentavos = (valorOriginalCentavos == null ? valorCentavos : valorOriginalCentavos) + parte;
+        long recebido = recebidoEmParteCentavos - parte;
+        recebidoEmParteCentavos = recebido > 0 ? recebido : null;
+    }
+
+    private void mudarPorParte(long delta) {
+        orfanarAsaas();
+        valorCentavos += delta;
+        if (valorOriginalCentavos != null) {
+            valorOriginalCentavos += delta;
+        }
+        long recebido = (recebidoEmParteCentavos == null ? 0 : recebidoEmParteCentavos) - delta;
+        recebidoEmParteCentavos = recebido > 0 ? recebido : null;
+        ajustada(null);
+    }
+
+    /**
      * Valor e vencimento novos de uma aberta ainda não vencida (alteração da contratação). A data volta a ser a da contratação e o
      * vencimento original some ("vencia em" ficaria falso). A que recebeu desconto ({@code valorOriginalCentavos} preenchido) guarda o
-     * valor dado pelo treinador e o original dele: o reajuste do plano não desfaz um desconto.
+     * valor dado pelo treinador e o original dele: o reajuste do plano não desfaz um desconto. A que recebeu parte guarda o resto.
      */
     void reajustar(long valorCentavos, LocalDate vencimento) {
-        if (valorOriginalCentavos == null) {
+        if (valorOriginalCentavos == null && recebidoEmParteCentavos == null) {
             if (valorCentavos != this.valorCentavos) {
                 orfanarAsaas();
             }
@@ -232,6 +290,32 @@ public class CobrancaAluno {
         }
         this.vencimento = vencimento;
         this.vencimentoOriginal = null;
+    }
+
+    /** Motivo de quem a troca de plano cancelou: só essa a troca seguinte reabre, se a vaga voltar à grade. */
+    private static final String CANCELADA_PELA_TROCA = "Plano trocado: a periodicidade mudou.";
+
+    void cancelarPelaTroca() {
+        cancelar(CANCELADA_PELA_TROCA);
+    }
+
+    boolean canceladaPelaTroca() {
+        return situacao == Situacao.CANCELADA && CANCELADA_PELA_TROCA.equals(motivo);
+    }
+
+    void reabrirPelaTroca(long valorCentavos, LocalDate vencimento) {
+        this.situacao = Situacao.ABERTA;
+        this.motivo = null;
+        this.valorCentavos = valorCentavos;
+        this.vencimento = vencimento;
+        this.vencimentoOriginal = null;
+        ajustada(null);
+    }
+
+    /** Troca de plano: como {@link #reajustar}, e o link do provedor sai. Quem chama só passa aberta sem desconto que muda. */
+    void refazerPeloPlano(long valorCentavos, LocalDate vencimento) {
+        reajustar(valorCentavos, vencimento);
+        ajustada(null);
     }
 
     /**
@@ -357,7 +441,8 @@ public class CobrancaAluno {
         this.linkUrl = null;
         this.linkSlug = null;
         this.linkValidoAte = null;
-        if (tipo == Tipo.AVULSA) {
+        // A descrição do parcial é fixa do servidor: não há o que apagar.
+        if (tipo == Tipo.AVULSA && parcialDeId == null) {
             this.descricao = DESCRICAO_ANONIMIZADA;
         }
     }
@@ -414,6 +499,8 @@ public class CobrancaAluno {
     public LocalDate getVencimento() { return vencimento; }
     public Long getValorOriginalCentavos() { return valorOriginalCentavos; }
     public LocalDate getVencimentoOriginal() { return vencimentoOriginal; }
+    public UUID getParcialDeId() { return parcialDeId; }
+    public Long getRecebidoEmParteCentavos() { return recebidoEmParteCentavos; }
     public Situacao getSituacao() { return situacao; }
     public Tipo getTipo() { return tipo; }
     public FormaDePagamento getForma() { return forma; }

@@ -9,6 +9,7 @@ import type { PlataformaDoApp } from './financeiro';
 import { centavosDaTela, centavosParaTela } from './formatos';
 import { PERIODICIDADES } from './inscricoes';
 import { ORIGEM_PUBLICA_DO_APP } from './loja';
+import { caminhoDoQr } from './mfa';
 import { caminhoDoProfissional, mostraPreco, precoDoPerfil, type RascunhoDoPerfil } from './profissionais';
 
 /** Regras da busca e da página pública do profissional refeitas (pedido de 28/12, `docs/planos/pagina-do-treinador.md`). */
@@ -67,9 +68,38 @@ export function secoesDoPerfil(p: PerfilPublico, produtos: number): SecaoDoPerfi
   return tem.filter(([, sim]) => sim).map(([secao]) => secao);
 }
 
-/** `codigo` é o do perfil; o link com nome (PR 2) troca só aqui. Na web a tela passa a origem atual. */
-export const linkDoProfissional = (codigo: string, origem: string = ORIGEM_PUBLICA_DO_APP): string =>
-  `${origem.replace(/\/+$/, '')}${caminhoDoProfissional(codigo)}`;
+/** O link com nome (`/t/nome`) quando há um escolhido; senão o do código. Na web a tela passa a origem atual. */
+export const linkDoProfissional = (codigo: string, origem: string = ORIGEM_PUBLICA_DO_APP, endereco?: string | null): string =>
+  `${origem.replace(/\/+$/, '')}${endereco ? caminhoDoEndereco(endereco) : caminhoDoProfissional(codigo)}`;
+
+// ---- O link com nome (espelho do formato em `EnderecoDoPerfil`, na API; reservado e repetido só ela sabe) ----
+
+export const LETRAS_DO_ENDERECO = { minimo: 3, maximo: 40 };
+
+export const caminhoDoEndereco = (nome: string): `/t/${string}` => `/t/${nome}`;
+
+/** O que se digita vira endereço na hora; o hífen do fim fica, para dar tempo de escrever a palavra seguinte. */
+export const enderecoDigitado = (texto: string): string =>
+  texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-{2,}/g, '-').replace(/^-/, '')
+    .slice(0, LETRAS_DO_ENDERECO.maximo);
+
+export function erroDoEndereco(nome: string): string | null {
+  const { minimo, maximo } = LETRAS_DO_ENDERECO;
+  return nome.length >= minimo && nome.length <= maximo && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(nome)
+    ? null
+    : `Use de ${minimo} a ${maximo} letras sem acento ou números, com hífen só entre as palavras.`;
+}
+
+/**
+ * O QR como arquivo SVG, para baixar: `modulos` vem do `toQR` do link. Fundo branco sempre, como o `ui/CodigoQr`. A medida é a
+ * primeira a partir de `minimo` em que cada módulo ocupa pixels inteiros (senão o PNG sai com riscos entre eles).
+ */
+export function svgDoQr(modulos: ArrayLike<number>, minimo = 1024): string {
+  const { caminho, lado } = caminhoDoQr(modulos);
+  const tamanho = lado * Math.ceil(minimo / lado);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lado} ${lado}" width="${tamanho}" height="${tamanho}">`
+    + `<rect width="${lado}" height="${lado}" fill="#ffffff"/><path d="${caminho}" fill="#000000"/></svg>`;
+}
 
 // ---- A edição ----
 
@@ -130,6 +160,7 @@ export function previaAoVivo({ previa, marca, gravado, rascunho: r, planos }: {
     codigoDaLoja: previa?.codigoDaLoja ?? null,
     atendimentos: previa?.atendimentos ?? [],
     textoConsentimento: previa?.textoConsentimento ?? '',
+    endereco: gravado.endereco,
   };
 }
 

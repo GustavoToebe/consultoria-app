@@ -19,7 +19,7 @@ public final class QuestionarioDtos {
 
     public enum Origem { VAZIO, FABRICA }
 
-    /** Quantos alunos e pastas o escolheram e quantos envios (atualizações enviadas ou anamneses atribuídas) usaram alguma versão dele. */
+    /** Quantos alunos e pastas o escolheram e quantos envios (atualizações enviadas ou anamneses atribuídas) usaram alguma versão dele. Nulo para quem só vê os próprios alunos. */
     public record Uso(long alunos, long pastas, long envios) { }
 
     public record QuestionarioResumo(UUID id, String nome, String descricao, Finalidade finalidade, boolean padrao, boolean arquivado,

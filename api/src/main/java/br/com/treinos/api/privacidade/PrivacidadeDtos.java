@@ -5,7 +5,8 @@ import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.DiaDeTreino;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.PesoResponse;
-import br.com.treinos.api.lesoes.LesaoDtos.LesaoResponse;
+import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoExportado;
+import br.com.treinos.api.cuidados.CuidadoDtos.LiberacaoResponse;
 import br.com.treinos.api.mobilidade.MobilidadeRegistroDtos.RegistroMobilidadeFeito;
 import br.com.treinos.api.planos.dto.PlanoDtos.PlanoPublicado;
 import br.com.treinos.api.receitas.ConteudoMobilidade;
@@ -38,6 +39,10 @@ public final class PrivacidadeDtos {
                                        /* Pontos de atenção do envio (V112): tipo, perguntaId, limiteVigente e valorObservado. */
                                        List<br.com.treinos.api.atencao.AvaliadorDeAtencao.Fato> atencao) { }
 
+    /** Arquivo à parte, só para a equipe: a anotação interna dos cuidados de saúde (decisão 7 do plano). */
+    public record AnotacoesInternas(UUID alunoId, Instant geradoEm,
+                                    List<br.com.treinos.api.cuidados.CuidadoDtos.AnotacaoInterna> anotacoes) { }
+
     /**
      * Tudo o que a consultoria guarda do aluno e que quem exporta pode ler. Seção que a pessoa não pode ler fica fora
      * ({@code null}) e vem listada em {@code secoesOmitidas}; rascunhos de plano não entram.
@@ -50,7 +55,8 @@ public final class PrivacidadeDtos {
                              Secao<PlanoPublicado<ConteudoMobilidade>> mobilidades,
                              Secao<DiaDeTreino> registros, Secao<RegistroMobilidadeFeito> mobilidadeRegistros,
                              Secao<br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessaoConcluidaLinha> sessoesConcluidas,
-                             Secao<PesoResponse> pesos, Secao<LesaoResponse> lesoes,
+                             Secao<PesoResponse> pesos, Secao<CuidadoExportado> cuidadosDeSaude,
+                             Secao<LiberacaoResponse> liberacoesMedicas,
                              Secao<AtualizacaoExportada> atualizacoes,
                              Secao<br.com.treinos.api.anamneses.AnamneseDtos.AnamneseExportada> anamneses,
                              Secao<br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoExportada> inscricao,
@@ -109,6 +115,10 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.agenda.ReservaDtos.ReservaExportada> reservas,
                              /** Registros de cardio, inclusive os removidos: com {@code REGISTRO_LER}; batimento, calorias e esforço só com {@code ALUNO_SENSIVEL_LER}. */
                              Secao<br.com.treinos.api.cardio.CardioDtos.DoTreinador> cardios,
+                             /** Avaliação e "sim" das fotos para a página da consultoria (V618 a V620), com {@code VITRINE_LER}. */
+                             br.com.treinos.api.vitrine.ConsultoriaPublicaDtos.VitrineExportada paginaDaConsultoria,
+                             /** Tarefas ligadas ao aluno: só as de quem exporta (a de outro membro ninguém mais lê). */
+                             Secao<br.com.treinos.api.tarefas.TarefaDtos.TarefaExportada> tarefas,
                              /** Conversas do WhatsApp do aluno, com o texto: com {@code WHATSAPP_CONVERSAS_VER}, nunca em sessão de suporte. */
                              Secao<br.com.treinos.api.conversas.ConversasDtos.MensagemDoWhatsAppExportada> conversasDoWhatsApp) { }
 

@@ -90,11 +90,11 @@ export function IndiceDaAjuda({ entradas, atual, aoEscolher, largura, teto }: {
  * questionário e nos Termos), com o que está à vista destacado ao rolar, parado ao rolar e nunca além da base da janela.
  * Sem número (os tópicos não são numerados no artigo); cada item é um link até o tópico.
  */
-export function NestaPagina({ topicos, atual, aoEscolher, largura }: {
-  topicos: readonly { id: string; titulo: string }[]; atual: number; aoEscolher: (indice: number) => void; largura: number;
+export function NestaPagina({ topicos, atual, aoEscolher, largura, teto }: {
+  topicos: readonly { id: string; titulo: string }[]; atual: number; aoEscolher: (indice: number) => void; largura: number; teto?: number;
 }) {
   return <IndiceDeSecoes itens={topicos.map((t) => ({ chave: t.id, titulo: t.titulo }))} atual={atual} aoEscolher={aoEscolher}
-    aria="Nesta página" papel="link" fixo={espaco(2)} style={{ width: largura }} />;
+    aria="Nesta página" papel="link" fixo={espaco(2)} alturaDaLinha={teto ? Math.max(teto, MINIMO_DO_FIXO) : undefined} style={{ width: largura }} />;
 }
 
 /** O cartão da coluna lateral (índice e perguntas): ocupa a altura da coluna e só a lista rola. */

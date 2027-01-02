@@ -469,7 +469,8 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1.5) },
   linhaQueQuebra: { flexWrap: 'wrap' },
   opcoes: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: espaco(2) },
-  opcoesQueQuebram: { flexBasis: '100%' },
+  // Sem caber (contador "Pelo menos N"), o aviso desce para a linha de baixo em vez de cortar o rótulo.
+  opcoesQueQuebram: { flexBasis: '100%', flexWrap: 'wrap', rowGap: espaco(0.5) },
   // O botão não encolhe; um motivo longo embaixo dele (pendentes duplicados) quebra em 480 px em vez de espremer as opções.
   // Agendado, o chip da data (164) + o botão dividido (~270) cabem nos 480.
   acoes: { flexShrink: 0, maxWidth: 480, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: espaco(1) },

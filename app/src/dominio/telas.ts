@@ -139,9 +139,11 @@ export function telasPermitidas(
   administrador = false,
   vitrineHabilitada = false,
   soAlunosProprios = false,
+  contratosHabilitados = true,
 ): TelaDoCatalogo[] {
   return telas.filter(
     (t) =>
+      (t.id !== 'contratos' || contratosHabilitados) &&
       podeAcessarTela(caminhoDoHref(t.href), pode, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios) &&
       (t.permissao === null || pode(t.permissao)) &&
       (t.funcionalidade === undefined || temFuncionalidade(liberadas, t.funcionalidade)),
@@ -216,6 +218,7 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   // Telas só de Configurações (27/11): a guarda delas é a da Marca (`rotasDasConfiguracoes`), mas o nome é o delas.
   ['/treinador/configuracoes/contato', 'Contato'],
   ['/treinador/vitrine/perfil-profissional', 'Perfil profissional'],
+  ['/treinador/vitrine/pagina-da-consultoria', 'Página da consultoria'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', 'Padrões do acompanhamento'],
   ['/treinador/configuracoes/editor-de-treino', 'Editor de treino'],
   ['/treinador/configuracoes/reengajamento', 'Aviso para quem sumiu'],
@@ -235,6 +238,8 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   ['/treinador/dietas', 'Plano de dieta'],
   ['/treinador/mobilidades', 'Plano de mobilidade'],
   ['/treinador/receitas', 'Planejamento'],
+  // Fora do CATALOGO de propósito: a tela só existe no app de computador, e o catálogo é o da web também.
+  ['/treinador/tarefas', 'Tarefas'],
   ['/treinador/perfil', 'Perfil'],
   ['/treinador/meus-dados', 'Meus dados'],
   ['/treinador/seguranca', 'Segurança'],
@@ -281,10 +286,13 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/mensagens', '/treinador'],
   ['/treinador/sem-registro', '/treinador'],
   ['/treinador/agenda', '/treinador'],
+  ['/treinador/tarefas', '/treinador'],
   ['/treinador/numeros', '/treinador'],
   ['/treinador/financeiro', '/treinador/perfil'],
   ['/treinador/interessados', '/treinador/perfil'],
   ['/treinador/posts', '/treinador/perfil'],
+  ['/treinador/comunidade', '/treinador/perfil'],
+  ['/treinador/vitrine', '/treinador/perfil'],
   ['/treinador/contratos', '/treinador/perfil'],
   ['/treinador/satisfacao', '/treinador/perfil'],
   ['/treinador/automacoes', '/treinador/perfil'],
@@ -318,6 +326,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/aluno/exames', '/aluno/conta'],
   ['/aluno/mensagens', '/aluno/conta'],
   ['/aluno/ajuda', '/aluno/conta'],
+  ['/aluno/avaliacao', '/aluno/conta'],
   ['/aluno/termos', '/aluno/conta'],
 ];
 
@@ -343,6 +352,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/coleta-de-avaliacao', 'Coleta de avaliação'],
   ['/treinador/entrar', 'Entrar'],
   ['/aluno/satisfacao', 'Avaliação'],
+  ['/aluno/avaliacao', 'Página da consultoria'],
   ['/aluno/treino', 'Treino'],
   ['/aluno/sessao', 'Treino do dia'],
   ['/aluno/dieta', 'Dieta'],
@@ -359,6 +369,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/mensagens', 'Mensagens'],
   ['/aluno/conta', 'Conta'],
   ['/aluno/notificacoes', 'Notificações'],
+  ['/aluno/conquistas/imagem', 'Imagem da conquista'],
   ['/aluno/conquistas', 'Conquistas'],
   ['/aluno/ajuda', 'Ajuda'],
   ['/aluno/termos', 'Termos e privacidade'],
@@ -371,6 +382,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/redefinir-senha', 'Nova senha'],
   ['/inscricao', 'Inscrição'],
   ['/reservar', 'Agendamento'],
+  ['/retirar-avaliacao', 'Retirar avaliação ou fotos'],
   ['/loja', 'Loja'],
   ['/consultorias', NOME_DA_VITRINE_DE_CONSULTORIAS],
   ['/profissionais', 'Profissionais'],

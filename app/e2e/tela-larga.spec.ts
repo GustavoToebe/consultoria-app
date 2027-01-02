@@ -318,7 +318,7 @@ async function prepararAmbiente(
     [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [{ id: 'p1', data: '2026-10-15', pesoKg: 80.5, variacao: null, observacao: null }] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/atividade-recente`]: { corpo: { itens: ATIVIDADE } },
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: SEM_ATUALIZACAO },
@@ -506,7 +506,7 @@ test('capturas visuais em 1920 px (Automática), 3440 px (Automática) e 3440 px
     await capturar(page, `${prefixo}-ajuda`);
 
     await page.goto('/treinador/financeiro');
-    await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recebido no período' })).toBeVisible();
     await capturar(page, `${prefixo}-financeiro`);
 
     if (c.incluirImportacao) {

@@ -408,6 +408,22 @@ export function comNomesPadrao(conteudo: ConteudoDieta): ConteudoDieta {
   return { ...conteudo, refeicoes, variacoes };
 }
 
+/**
+ * Alimento arrastado (ou movido pelo ⋯) para outra refeição: sai da opção em que está e entra no fim da primeira opção (a
+ * que conta no total do dia) da outra, como está: mesmo uid, valores e substitutos, sem recalcular. Mesma refeição, alimento
+ * ou destino que não existe: a mesma lista.
+ */
+export function moverAlimentoParaRefeicao(refeicoes: Refeicao[], itemUid: string, paraUid: string): Refeicao[] {
+  const de = refeicoes.find((r) => r.opcoes.some((o) => o.itens.some((i) => i.uid === itemUid)));
+  const item = de?.opcoes.flatMap((o) => o.itens).find((i) => i.uid === itemUid);
+  if (!de || !item || de.uid === paraUid || !refeicoes.some((r) => r.uid === paraUid && r.opcoes.length > 0)) return refeicoes;
+  return refeicoes.map((r) => {
+    if (r === de) return { ...r, opcoes: r.opcoes.map((o) => (o.itens.includes(item) ? { ...o, itens: o.itens.filter((i) => i !== item) } : o)) };
+    if (r.uid === paraUid) return { ...r, opcoes: r.opcoes.map((o, i) => (i === 0 ? { ...o, itens: [...o.itens, item] } : o)) };
+    return r;
+  });
+}
+
 export function novoItem(alimento?: Alimento): ItemDieta {
   if (!alimento) {
     return {
@@ -697,3 +713,10 @@ export function textoEscolhaDasOpcoes(rotulos: string[]): string | null {
   const lista = `${nomes.slice(0, -1).join(', ')} ou ${nomes[nomes.length - 1]}`;
   return `Escolha uma das opções: ${lista}.`;
 }
+
+/**
+ * A faixa "dieta do plano anterior": só com a pasta dela concluída e já não sendo a atual. Dieta em outra pasta ainda aberta é a
+ * dieta em uso (30/12); cópia salva no aparelho antes dos campos não avisa.
+ */
+export const dietaDoPlanoAnterior = (d: { pastaAtual?: boolean; pastaConcluidaEm?: string | null } | null | undefined): boolean =>
+  d?.pastaAtual === false && !!d.pastaConcluidaEm;

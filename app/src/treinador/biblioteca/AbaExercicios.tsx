@@ -51,7 +51,7 @@ const estilos = StyleSheet.create({
  * filtra a `FolhaBiblioteca` e soma no `ResumoDaSemana`; inativar não toca no plano, que guarda a cópia (`ExercicioPlano`).
  */
 const SOBRE_OS_EXERCICIOS: readonly ItemComIcone[] = [
-  { icone: CirclePlay, texto: 'A imagem aparece no treino do aluno; o vídeo vai junto quando você escolhe o exercício.' },
+  { icone: CirclePlay, texto: 'A imagem e o vídeo próprio aparecem no treino do aluno; o link do YouTube vai junto quando você escolhe o exercício.' },
   { icone: ListFilter, texto: 'Grupo muscular e modalidade filtram a escolha; o grupo soma as séries no Resumo da semana.' },
   { icone: Archive, texto: 'Tirar da biblioteca não muda os planos que já usam o exercício.' },
 ];
@@ -199,7 +199,7 @@ export function AbaExercicios({ buscaInicial = '' }: { buscaInicial?: string }) 
           inicial={editando === 'novo' ? null : editando}
           aoTirar={editando === 'novo' ? undefined : () => { const alvo = editando; setEditando(null); setInativar(alvo); }}
           aoFechar={() => setEditando(null)}
-          aoImagemMudou={recarregar}
+          aoImagemMudou={() => { recarregar(); listaInteira.recarregar(); }}
           todos={todos} erroDaBiblioteca={listaInteira.erro}
           aoSalvar={() => {
             setEditando(null);

@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { AlunoDetalhe, Lesao, RegistroPeso } from '../src/api/tipos';
+import type { AlunoDetalhe, DadosDoCuidado, RegistroPeso } from '../src/api/tipos';
+import { cuidado, escolherTipo } from './cuidados-falsos';
 import { fixarHoje } from './aluno';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
- * Datas válidas (C76, reunião de 30/10), campos de REGISTRO da ficha: peso, lesão e avaliação física. Ano 0261 e data
+ * Datas válidas (C76, reunião de 30/10), campos de REGISTRO da ficha: peso, cuidado de saúde e avaliação física. Ano 0261 e data
  * futura são recusados com a mensagem no próprio campo e o botão de salvar travado (na avaliação, o Salvar confere ao
  * tocar e não chama a API). O relógio fica em 19/10/2026 para o "futuro" ser sempre o mesmo. As datas de pasta (início
  * em 0261) e de compromisso estão em `pasta-periodo.spec.ts` e `agenda-presencial.spec.ts`; a pasta que se finaliza,
@@ -27,14 +28,14 @@ async function abrirFicha(page: Page, aba: 'evolucao' | 'ficha') {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/avaliacoes-fisicas`]: { corpo: [] },
     [`POST /alunos/${ALUNO_ID}/pesos`]: (p, route) => {
       const c = p.corpo as { data: string; pesoKg: number };
       const novo: RegistroPeso = { id: 'r1', data: c.data, pesoKg: c.pesoKg, variacao: null, observacao: null };
       return json(route, [novo]);
     },
-    [`POST /alunos/${ALUNO_ID}/lesoes`]: (p, route) => json(route, { id: 'l1', ...(p.corpo as Omit<Lesao, 'id'>) }),
+    [`POST /alunos/${ALUNO_ID}/cuidados`]: (p, route) => json(route, cuidado('c1', p.corpo as DadosDoCuidado)),
   });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=${aba}`);
   return api;
@@ -78,10 +79,11 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('lesão: início em 0261 e fim no futuro são recusados nos campos, com o Salvar travado; datas passadas passam', async ({ page }) => {
+    test('cuidado de saúde: início em 0261 e fim no futuro são recusados nos campos, com o Salvar travado; datas passadas passam', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrirFicha(page, 'ficha');
-      await page.getByRole('button', { name: 'Registrar lesão' }).click();
-      const folha = page.getByRole('dialog', { name: 'Registrar lesão' });
+      await page.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+      const folha = page.getByRole('dialog', { name: 'Cadastrar cuidado de saúde' });
+      await escolherTipo(page, folha, 'Lesão');
       const salvar = folha.getByRole('button', { name: 'Salvar', exact: true });
       const inicio = folha.getByLabel('Início (opcional)');
       const fim = folha.getByLabel('Fim (opcional)');
@@ -91,16 +93,16 @@ for (const largura of [390, 1280]) {
 
       await inicio.fill('05/05/0261');
       await expect(inicio).toHaveValue('05/05/0261');
-      await expect(folha.getByText(`Início da lesão: ${FAIXA_DE_REGISTRO}`)).toBeVisible();
+      await expect(folha.getByText(`Início do cuidado: ${FAIXA_DE_REGISTRO}`)).toBeVisible();
       await expect(salvar).toBeDisabled();
 
       await inicio.fill('05/03/2025');
       await expect(salvar).toBeEnabled();
-      // O Fim só é editável com a situação Recuperada (folha de lesão, 26/11: desabilitado com dica).
-      await expect(fim).not.toBeEditable();
-      await folha.getByRole('radio', { name: 'Recuperada' }).click();
+      // O Fim só aparece com a situação Resolvido.
+      await expect(fim).toHaveCount(0);
+      await folha.getByRole('radio', { name: 'Resolvido' }).click();
       await fim.fill('20/10/2026');
-      await expect(folha.getByText(`Fim da lesão: ${FAIXA_DE_REGISTRO}`)).toBeVisible();
+      await expect(folha.getByText(`Fim do cuidado: ${FAIXA_DE_REGISTRO}`)).toBeVisible();
       await expect(salvar).toBeDisabled();
 
       await fim.fill('19/10/2026');
@@ -108,9 +110,9 @@ for (const largura of [390, 1280]) {
       await expect(salvar).toBeEnabled();
       await salvar.click();
       await expect(folha).toHaveCount(0);
-      const envios = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/lesoes`);
+      const envios = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/cuidados`);
       expect(envios).toHaveLength(1);
-      expect(envios[0].corpo).toMatchObject({ regiao: 'Ombro direito', dataInicio: '2025-03-05', dataFim: '2026-10-19', situacao: 'RECUPERADA' });
+      expect(envios[0].corpo).toMatchObject({ tipo: 'LESAO', regiao: 'OMBRO', lado: 'DIREITO', inicio: '2025-03-05', fim: '2026-10-19', situacao: 'RESOLVIDO' });
       expect(errosDaPagina).toEqual([]);
     });
 

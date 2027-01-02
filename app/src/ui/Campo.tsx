@@ -94,7 +94,7 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
         {...resto}
         ref={(no) => { entrada.current = no; entregarRef(resto.ref, no); }}
         accessibilityLabel={rotuloAcessivel ?? rotulo}
-        accessibilityHint={erro ?? ajuda ?? ajudaForaDoCampo?.texto}
+        accessibilityHint={erro ?? ([ajudaForaDoCampo?.texto, ajuda].filter(Boolean).join(' ') || undefined)}
         // O RN não tipa `aria-describedby`; o react-native-web o leva ao `input`.
         {...(ajudaForaDoCampo ? ({ 'aria-describedby': ajudaForaDoCampo.id } as object) : null)}
         aria-invalid={!!erro}

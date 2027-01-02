@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { Desafio, TentativaDoCampeonato } from '../src/api/comunidadeTipos';
 import { sessaoDeAluno } from './aluno';
@@ -83,6 +83,8 @@ const semRolagemLateral = async (page: Page) =>
 for (const largura of [390, 1280]) {
   test(`lê as regras, aceita, envia a marca com vídeo e acompanha a decisão (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: ALTURA(largura) });
+    // Sem codificador de vídeo, o longo é recusado; o corte na web é do `cortar-video.spec`.
+    await page.addInitScript(() => { Reflect.deleteProperty(window, 'VideoEncoder'); });
     const { api, e, envios } = await montar(page, [SUPINO]);
     await abrir(page);
     await expect(page.getByRole('tab', { name: 'Campeonatos' })).toBeVisible();
@@ -168,6 +170,38 @@ for (const largura of [390, 1280]) {
   });
 }
 
+// Sem o endereço do armazenamento no `connect-src` o envio não sai; sem ele no `media-src` o vídeo não toca (deploy-local/Caddyfile).
+test('com a CSP ligada, o vídeo sobe direto ao bucket e toca de lá', async ({ page }) => {
+  const violacoes: string[] = [];
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) violacoes.push(m.text()); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { e } = await montar(page, [{ ...SUPINO, participando: true }]);
+  const tocados: string[] = [];
+  await page.route(`${BUCKET}/video.mp4`, (route) => {
+    tocados.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'audio/wav', body: arquivoDe(2) });
+  });
+  await abrir(page);
+  await page.getByRole('button', { name: 'Enviar marca' }).click();
+  const envio = page.getByRole('dialog', { name: /Enviar marca/ });
+  await envio.getByLabel(/^Carga/).fill('70');
+  await envio.getByLabel('Repetições').fill('1');
+  await escolherVideo(page, 'Escolher vídeo', 2);
+  await expect(envio.getByText('Vídeo de 0:02')).toBeVisible();
+  await envio.getByRole('button', { name: 'Enviar marca' }).click();
+  await expect.poll(() => e.bucket.length + violacoes.length).toBeGreaterThan(0);
+  expect(violacoes).toEqual([]);
+  await expect(page.getByText('Aguardando validação')).toBeVisible();
+
+  await page.getByRole('button', { name: /^Ver vídeo de/ }).click();
+  const video = page.getByRole('dialog', { name: /Vídeo da marca/ }).locator('video');
+  await expect.poll(() => tocados.length + violacoes.length).toBeGreaterThan(0);
+  expect(violacoes).toEqual([]);
+  await video.evaluate((v: HTMLVideoElement) => { v.muted = true; return v.play(); });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  expect(violacoes).toEqual([]);
+});
+
 test('o bucket recusa: nada se perde e a mesma tentativa é reenviada; sem internet dá para preencher, não para enviar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { envios } = await montar(page, [{ ...SUPINO, participando: true }], {}, [503]);
@@ -200,6 +234,118 @@ test('o bucket recusa: nada se perde e a mesma tentativa é reenviada; sem inter
   expect(envios()[0].caminho).toBe(envios()[1].caminho);
 });
 
+/** Rascunhos do envio no aparelho (`offline/depositoDeRascunhos.web`). */
+const guardadosNoAparelho = (page: Page) => page.evaluate(() => new Promise<number>((resolver, rejeitar) => {
+  const pedido = indexedDB.open('treinos-campeonato');
+  pedido.onupgradeneeded = () => pedido.result.createObjectStore('rascunhos');
+  pedido.onerror = () => rejeitar(pedido.error);
+  pedido.onsuccess = () => {
+    const contagem = pedido.result.transaction('rascunhos').objectStore('rascunhos').count();
+    contagem.onsuccess = () => { pedido.result.close(); resolver(contagem.result); };
+  };
+}));
+
+for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1366, 'CLARO'], [1366, 'ESCURO']] as const) {
+  test(`fechar o app sem internet e voltar mantém o rascunho; "Descartar" e "Sair" apagam (${largura}, ${tema})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: ALTURA(largura) });
+    await page.addInitScript(({ id, t }) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), { id: ALUNO.id, t: tema });
+    await montar(page, [{ ...SUPINO, participando: true, placar: PLACAR }]);
+    // Sem rede de verdade: nenhuma chamada da API responde e o navegador já abre dizendo que está sem internet.
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('e2e-sem-rede')) Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    });
+    const daApi = (url: URL) => /^\/(api|actuator)\//.test(url.pathname);
+    const cair = (route: Route) => route.abort('internetdisconnected');
+    const envio = page.getByRole('dialog', { name: /Enviar marca/ });
+    const preencher = async () => {
+      await page.getByRole('button', { name: 'Enviar marca' }).click();
+      await envio.getByLabel(/^Carga/).fill('70');
+      await envio.getByLabel('Repetições').fill('2');
+      await escolherVideo(page, 'Escolher vídeo', 12);
+      await expect(envio.getByText('Vídeo de 0:12')).toBeVisible();
+      await expect.poll(() => guardadosNoAparelho(page)).toBe(1);
+    };
+    await abrir(page);
+    await preencher();
+
+    await page.evaluate(() => sessionStorage.setItem('e2e-sem-rede', '1'));
+    await page.route(daApi, cair);
+    await page.goto('/aluno');
+    await page.getByRole('link', { name: 'Comunidade' }).first().click();
+    await page.getByRole('tab', { name: 'Campeonatos' }).click();
+    await expect(page.getByText('Supino de dezembro')).toBeVisible();
+    await page.getByRole('button', { name: 'Enviar marca' }).click();
+    await expect(envio.getByLabel(/^Carga/)).toHaveValue('70');
+    await expect(envio.getByLabel('Repetições')).toHaveValue('2');
+    await expect(envio.getByText('Vídeo de 0:12')).toBeVisible();
+    await expect(envio.getByRole('button', { name: 'Enviar marca' })).toBeDisabled();
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/item20-rascunho-sem-internet-${largura}-${tema.toLowerCase()}.png` });
+
+    await envio.getByRole('button', { name: 'Descartar o que foi preenchido' }).click();
+    const pergunta = page.getByRole('alertdialog', { name: 'Descartar o que foi preenchido?' });
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/item20-descartar-${largura}-${tema.toLowerCase()}.png` });
+    await pergunta.getByRole('button', { name: 'Descartar', exact: true }).click();
+    await expect(envio).toHaveCount(0);
+    await expect.poll(() => guardadosNoAparelho(page)).toBe(0);
+
+    await page.evaluate(() => sessionStorage.removeItem('e2e-sem-rede'));
+    await page.unroute(daApi, cair);
+    await abrir(page);
+    await preencher();
+    await envio.getByRole('button', { name: 'Fechar', exact: true }).last().click();
+    await page.getByRole('link', { name: 'Início', exact: true }).click();
+    await page.getByRole('link', { name: 'Minha conta', exact: true }).click();
+    await page.getByRole('button', { name: 'Sair', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Sair', exact: true }).click();
+    await expect.poll(() => guardadosNoAparelho(page)).toBe(0);
+  });
+}
+
+test('o guardado só aparece com o servidor fora; "Descartar" que falha avisa; campeonato fora da lista leva o rascunho', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const lista = { status: 200, itens: [{ ...SUPINO, participando: true }] as Desafio[] };
+  await montar(page, [], {
+    'GET /aluno/comunidade/desafios': (_p, route) => {
+      if (lista.status === 200) return json(route, lista.itens);
+      const erro = erroApi(lista.status, 'Falha fictícia.', 'FALHA_FICTICIA');
+      return json(route, erro.corpo, erro.status);
+    },
+  });
+  const envio = page.getByRole('dialog', { name: /Enviar marca/ });
+  await abrir(page);
+  await page.getByRole('button', { name: 'Enviar marca' }).click();
+  await envio.getByLabel(/^Carga/).fill('70');
+  await envio.getByLabel('Repetições').fill('2');
+  await expect.poll(() => guardadosNoAparelho(page)).toBe(1);
+
+  // Recusa (acesso, contrato): o guardado não aparece no lugar da lista, e continua no aparelho.
+  lista.status = 403;
+  await abrir(page);
+  await expect(page.getByText('Falha fictícia.')).toBeVisible();
+  await expect(page.getByText('Supino de dezembro')).toHaveCount(0);
+  expect(await guardadosNoAparelho(page)).toBe(1);
+
+  lista.status = 500;
+  await abrir(page);
+  await expect(page.getByText('Supino de dezembro')).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar marca' }).click();
+  await expect(envio.getByLabel(/^Carga/)).toHaveValue('70');
+  await page.evaluate(() => { IDBObjectStore.prototype.delete = () => { throw new DOMException('preso'); }; });
+  await envio.getByRole('button', { name: 'Descartar o que foi preenchido' }).click();
+  const pergunta = page.getByRole('alertdialog', { name: 'Descartar o que foi preenchido?' });
+  await pergunta.getByRole('button', { name: 'Descartar', exact: true }).click();
+  await expect(pergunta.getByText('Não foi possível apagar deste aparelho. Tente de novo.')).toBeVisible();
+  await expect(envio).toHaveCount(1);
+  expect(await guardadosNoAparelho(page)).toBe(1);
+
+  // Recarregar desfaz a troca do IndexedDB; a lista chega sem o campeonato.
+  lista.status = 200;
+  lista.itens = [];
+  await abrir(page);
+  await expect(page.getByText(/^Nenhum campeonato por enquanto/)).toBeVisible();
+  await expect.poll(() => guardadosNoAparelho(page)).toBe(0);
+});
+
 test('o prazo acabou no meio do envio: a API diz por quê e a lista se atualiza', async ({ page }) => {
   const { e } = await montar(page, [{ ...SUPINO, participando: true }], {
     'PUT /aluno/comunidade/desafios/{id}/tentativas/{t}': (_p, route) => {
@@ -214,6 +360,7 @@ test('o prazo acabou no meio do envio: a API diz por quê e a lista se atualiza'
   await envio.getByLabel(/^Carga/).fill('70');
   await envio.getByLabel('Repetições').fill('1');
   await escolherVideo(page, 'Escolher vídeo', 12);
+  await expect(envio.getByText('Vídeo de 0:12')).toBeVisible();
   await envio.getByRole('button', { name: 'Enviar marca' }).click();
   await expect(envio.getByText('Os envios deste campeonato estão fechados.')).toBeVisible();
   await expect(envio.getByRole('button', { name: 'Enviar marca' })).toBeDisabled();

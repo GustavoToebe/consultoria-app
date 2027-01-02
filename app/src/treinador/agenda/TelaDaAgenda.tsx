@@ -1,4 +1,4 @@
-import { router, Slot, useGlobalSearchParams } from 'expo-router';
+import { router, Slot, useGlobalSearchParams, usePathname } from 'expo-router';
 import { CalendarDays, ChevronRight, CircleAlert, Keyboard } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
@@ -8,13 +8,14 @@ import {
   type AcaoDoAtalho, acaoDoAtalho, agruparPorDia, alternarAgendaOculta, ATALHOS_DA_AGENDA, deslocarCalendario, diasDoPeriodo, horariosOcupados, itemDeCompromisso, type ItemDoCalendario,
   lerEnderecoDoCalendario, minutoDoDiaEmBrasilia, modoDaVisao, periodoDaPesquisa, periodoDoCalendario, type RetanguloNaJanela, type VisaoDoCalendario, visaoPadrao,
 } from '../../dominio/agendaCalendario';
+import { retryAfterDe } from '../../api/cliente';
 import type { FaixaDaGrade } from '../../dominio/agendaArraste';
 import { dicaDaGradeVazia, proximoHorarioLivre, type RascunhoDaCriacao, type TipoDaCriacao } from '../../dominio/agendaCriacao';
 import { chaveDoMembro, coresDaEquipe, extrasPermitidas } from '../../dominio/agendaExtras';
 import { horarioDaFaixa } from '../../dominio/agendaLinhas';
 import { DURACAO_PADRAO, minutosDaHora, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
-import { textoDasPendencias } from '../../dominio/googleAgenda';
+import { limiteDasOutras, outrasLigadas, textoDasPendencias } from '../../dominio/googleAgenda';
 import {
   AGENDA_SEM_FILTRO, chipsDaAgenda, comInicioDoTrabalho, enderecoDaAgenda, type ChaveDoFiltroDaAgenda, type ExibicaoDaAgenda, lerFiltrosDaAgenda, type PainelDaAgenda,
   semOFiltroDaAgenda,
@@ -40,6 +41,7 @@ import { AgendaDaEquipe, PainelDeAgendas, SecaoDaLateral } from './PainelDeAgend
 import { useCalendario } from './useCalendario';
 import { useMudancaDeHorario } from './useMudancaDeHorario';
 import { GoogleAgendaNaLateral } from '../googleAgenda/PecasDoGoogle';
+import { pararamSozinhas } from '../googleAgenda/outrasAgendas';
 import { useItensDoGoogle, useSincronizarAoAbrir } from '../googleAgenda/useGoogle';
 import { AtalhoDaReserva } from '../reservaOnline/AtalhoDaReserva';
 import { UmaOpcao } from '../SeletoresDeFiltro';
@@ -50,12 +52,13 @@ import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { ALVOS_DO_TUTORIAL } from '../../dominio/tutorial';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { useVersaoDaSessao } from '../../ui/cacheDaSessao';
 import { Interruptor } from '../../ui/Campos';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { LinkTexto } from '../../ui/LinkTexto';
-import { textoDoErro } from '../../ui/erros';
+import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { depoisDeFecharAsFolhas, portalDaFolhaDoTopo } from '../../ui/historicoDasFolhas';
 import { propsDeLink } from '../../ui/propsDeLink';
@@ -117,6 +120,18 @@ function algoPorCima(menuAberto: boolean): boolean {
 }
 
 /**
+ * O layout desenha antes da rota de dentro, e até lá o roteador ainda está no pai, com os parâmetros vazios: a tela abria na
+ * visão padrão e pedia o mês no lugar do que está no endereço (`?visao=`, `?meus=`). Só monta com o endereço já o da Agenda;
+ * depois fica montada, mesmo com outra rota por cima.
+ */
+export function TelaDaAgenda() {
+  const naAgenda = usePathname() === '/treinador/agenda';
+  const [montada, setMontada] = useState(naAgenda);
+  if (naAgenda && !montada) setMontada(true);
+  return <><Slot />{montada ? <Agenda /> : null}</>;
+}
+
+/**
  * Agenda do treinador, no jeito do Google Agenda: Dia, Semana, Mês, Ano e Lista (`?visao=&data=` no endereço), com as fontes
  * juntas: compromissos com alunos (`AGENDA_LER`), eventos pessoais das agendas visíveis, as atualizações que vencem
  * (`ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER`) e os retornos de interessados (`INSCRICAO_LER`). No PC, Dia e Semana são a grade de horários e o mini calendário, as agendas e
@@ -134,7 +149,7 @@ function algoPorCima(menuAberto: boolean): boolean {
  * visão continua empilhando no histórico (o voltar desfaz), mas quem troca é só a rota vazia: a coluna da esquerda, a barra e
  * os dados ficam montados. No PC, as colunas têm a altura da janela nas quatro visões e só o conteúdo delas rola.
  */
-export function TelaDaAgenda() {
+function Agenda() {
   const hoje = useHojeEmBrasilia();
   // Os parâmetros são os da rota de dentro (o layout não os recebe em `useLocalSearchParams`).
   const p = useGlobalSearchParams<Parametros>();
@@ -188,8 +203,9 @@ export function TelaDaAgenda() {
   const [mesDoMini, setMesDoMini] = useState<string | null>(null);
   const corPorResponsavel = verEquipe && preferencias.corPorResponsavel;
   const google = useItensDoGoogle();
+  const outrasPararam = pararamSozinhas(useVersaoDaSessao());
   const cal = useCalendario(permissoes, {
-    doGoogle: google.itens,
+    doGoogle: google.itens, outrasDoGoogle: outrasLigadas(google.conexao),
     extrasLigadas: preferencias.agendasExtras, corPorResponsavel,
     diaDoAno: visao === 'ano' ? diaAberto?.data : null, mesDoMini,
     visao, data, meus, membro, situacoes, usuarioId: usuario?.id ?? null, ocultasGravadas: preferencias.agendasOcultas, preferenciasLidas,
@@ -403,6 +419,8 @@ export function TelaDaAgenda() {
     </> : null}
     {modo === 'ano' && cal.contagem ? <VisaoDoAno ano={Number(data.slice(0, 4))} hoje={hoje} contagem={cal.contagem} aoVerDia={verDia}
       aoAbrirMes={(primeiro) => ir({ visao: 'mes', data: primeiro.slice(0, 7) === hoje.slice(0, 7) ? undefined : primeiro }, 'push')} /> : null}
+    {modo === 'ano' && outrasLigadas(google.conexao) && !membro
+      ? <Texto variante="suave">Seus outros compromissos do Google não entram na contagem do ano. Toque num dia para ver os dele.</Texto> : null}
     {modo === 'ano' && corPorResponsavel && cal.ocultas.some((c) => c.startsWith(chaveDoMembro('')))
       ? <Texto variante="suave" accessibilityLiveRegion="polite">O filtro por pessoa não se aplica ao Ano: as contagens são de toda a equipe.</Texto> : null}
     {comSemData && modo !== 'lista' && modo !== 'proximos' && modo !== 'ano' ? <CartaoSemData semData={cal.semData} meus={meus} /> : null}
@@ -414,6 +432,11 @@ export function TelaDaAgenda() {
       tentarDeNovo={e.tentarDeNovo} />)}
     {google.ligada && google.conexao?.mudancas ? <Alerta tom="atencao" texto={textoDasPendencias(google.conexao.mudancas)}>
       <LinkTexto texto="Ver o que mudou" href="/treinador/google-agenda" />
+    </Alerta> : null}
+    {offline ? null : outrasPararam ? <Alerta tom="atencao" texto="Seus outros compromissos do Google pararam de aparecer: o acesso foi retirado no Google.">
+      <LinkTexto texto="Ligar de novo" href="/treinador/google-agenda" />
+    </Alerta> : cal.google.erro || cal.google.incompleto ? <Alerta tom="atencao" texto={cal.google.erro ? ['Seus outros compromissos do Google não carregaram.', limiteDasOutras(codigoApi(cal.google.erro), retryAfterDe(cal.google.erro))].filter(Boolean).join(' ') : 'Alguns dos seus outros compromissos do Google podem não estar aqui.'}>
+      <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" rotuloAcessivel="Tentar de novo: outros compromissos do Google" aoTocar={cal.google.recarregar} style={estilos.noComeco} />
     </Alerta> : null}
   </>;
   // A barra única: "Hoje", setas e período à esquerda; "Filtros" (com o contador) e a visão à direita. As etiquetas
@@ -439,7 +462,7 @@ export function TelaDaAgenda() {
 
   const barraFina = { dataSet: { rolagemFina: modoDoTema === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
 
-  return <><Slot /><Tela largura={LARGURA_LISTA} bordas={['top']}>
+  return <><Tela largura={LARGURA_LISTA} bordas={['top']}>
     <Cabecalho titulo="Agenda" mostrarMarca="celular" descricao="Seus compromissos com alunos e eventos pessoais, por dia, semana, mês, ano ou em lista. Crie, repita e cancele; o aluno vê no app os compromissos dele." acoes={alturaPresa ? <>
       <View style={estilos.buscaNoCabecalho}>{campoDaBusca}</View>
       {largura === 0 || lateral ? null : menuCriar(false)}
@@ -597,6 +620,7 @@ const estilos = StyleSheet.create({
   textoDasAtrasadas: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
   atalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, borderBottomWidth: 1 },
   tecla: { minWidth: 32, minHeight: 32, paddingHorizontal: espaco(1), alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 4 },
+  noComeco: { alignSelf: 'flex-start' },
   notaDosAtalhos: { marginTop: espaco(1.5) },
   horario: { flexDirection: 'row', gap: espaco(1) },
   hora: { flex: 1, minWidth: 0 },

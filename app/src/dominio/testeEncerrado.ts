@@ -27,10 +27,37 @@ export function ehAtrasoDePagamento(erro: unknown): boolean {
   return ehBloqueioCom(erro, MOTIVO_ATRASO_PAGAMENTO);
 }
 
+/**
+ * O 403 do teste encerrado para as telas do fim: se é aluno e, só na entrada com senha ou código, o WhatsApp público da
+ * consultoria (para o "Falar com o treinador"; sem ele, o botão não aparece). `null` se o erro é outro.
+ */
+export function bloqueioDoTeste(erro: unknown): { aluno: boolean; whatsappDoTreinador: string | null } | null {
+  if (!ehTesteEncerrado(erro)) return null;
+  const campo = (nome: string) => (erro as ErroApi).campos.find((c) => c.field === nome)?.message || null;
+  return { aluno: campo('PAPEL') === 'ALUNO', whatsappDoTreinador: campo('WHATSAPP_DO_TREINADOR') };
+}
+
 function ehBloqueioCom(erro: unknown, motivo: string): boolean {
   return erro instanceof ErroApi && erro.status === 403 && erro.codigo === CODIGO_ACESSO_BLOQUEADO
     && erro.campos[0]?.field === motivo;
 }
+
+/** Textos da tela do fim na entrada. A do aluno nunca fala de teste, plano ou dinheiro. */
+export const TEXTOS_DO_FIM_NA_ENTRADA = {
+  equipe: {
+    titulo: 'O teste desta consultoria acabou',
+    subtitulo: 'Para voltar a usar, fale com o administrador da consultoria.',
+    itens: ['Nada foi apagado: alunos, treinos e dietas estão guardados.', 'Quando o acesso voltar, é só entrar de novo.'],
+  },
+  aluno: {
+    titulo: 'Seu acesso está pausado',
+    subtitulo: 'Para voltar a usar o app, fale com o seu treinador.',
+    itens: ['O treino que o seu treinador montou está guardado.', 'Quando o acesso voltar, é só entrar de novo.'],
+  },
+} as const;
+
+/** Texto pronto do "Falar com o treinador" dessa tela (sem falar de cobrança, ao contrário da pausa por atraso). */
+export const MENSAGEM_DO_ALUNO_PAUSADO = 'Oi! Meu acesso ao app está pausado. Pode me ajudar?';
 
 /** Texto de reserva quando o servidor não manda mensagem (o servidor sempre manda; isto só evita tela vazia). */
 const TEXTO_PADRAO: Record<Papel, string> = {

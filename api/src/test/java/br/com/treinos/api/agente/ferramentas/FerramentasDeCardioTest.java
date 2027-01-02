@@ -55,7 +55,7 @@ class FerramentasDeCardioTest {
         var registro = new CardioDtos.Registro(UUID.randomUUID(), LocalDate.of(2026, 12, 21), "ESTEIRA", null, null, null, null,
                 null, 1800, 5000, new BigDecimal("2.5"), new BigDecimal("7"), 33, 151, 420, 8, false, Instant.now());
         when(cardios.paraTreinador(any(), any(), any()))
-                .thenReturn(List.of(new CardioDtos.DoTreinador(registro, false, null, false, null)));
+                .thenReturn(List.of(new CardioDtos.DoTreinador(registro, false, null, false, null, false)));
 
         JsonNode r = ferramenta.executor().executar(Dados.objeto().put("alunoId", aluno.toString()), new ContextoDoAgente(null, ""));
 

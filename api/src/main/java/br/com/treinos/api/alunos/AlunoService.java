@@ -83,6 +83,7 @@ public class AlunoService {
     private final RelogioDaGamificacao relogio;
     private final br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp;
     private final br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid;
+    private final br.com.treinos.api.vitrine.RetiradaPorLinkService retirada;
 
     public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
@@ -98,7 +99,9 @@ public class AlunoService {
                         br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio,
                         RegistroCardioRepository cardios,
                         br.com.treinos.api.versao.VersaoDoAppRepositorio versoesDoApp,
-                        br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid) {
+                        br.com.treinos.api.versao.BloqueioDoAndroid bloqueioDoAndroid,
+                        br.com.treinos.api.vitrine.RetiradaPorLinkService retirada) {
+        this.retirada = retirada;
         this.versoesDoApp = versoesDoApp;
         this.bloqueioDoAndroid = bloqueioDoAndroid;
         this.cardios = cardios;
@@ -192,12 +195,14 @@ public class AlunoService {
         Map<UUID, List<TagResumo>> tagsDosAlunos = ids.isEmpty() ? Map.of() : tags.dosAlunos(ids); // uma consulta por lote, sem N+1
         Map<UUID, Integer> diasDeAtraso = br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER")
                 ? atraso.maiorAtraso(ids, hoje) : Map.of(); // uma consulta pela página, sem N+1
+        Map<UUID, String> telefones = ids.isEmpty() ? Map.of() : alunos.telefones(ids).stream().filter(t -> t.telefone() != null)
+                .collect(Collectors.toMap(TelefoneDoAluno::alunoId, TelefoneDoAluno::telefone)); // uma consulta pela página
         List<AlunoResumo> itens = daPagina.stream().map(a -> {
             PlanoTreino p = planoAtivo.get(a.getId());
             return new AlunoResumo(a.getId(), a.getNome(), a.isAtivo(), a.getUsuarioId() != null,
                     (p == null || !br.com.treinos.api.equipe.AcessoAtual.pode("TREINO_LER")) ? null : new PlanoAtivoResumo(p.getId(), p.getTitulo()), br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER") ? ultimo.get(a.getId()) : null,a.getResponsavelId(),
                     situacoes.get(a.getId()), tagsDosAlunos.getOrDefault(a.getId(), List.of()),
-                    MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()), diasDeAtraso.get(a.getId()));
+                    MotivoDoAcessoDesativado.paraEquipe(a.getAcessoDesativadoMotivo()), diasDeAtraso.get(a.getId()), telefones.get(a.getId()));
         }).toList();
         return new PaginaAlunos(itens, total);
     }
@@ -588,6 +593,9 @@ public class AlunoService {
         // de antes de um "Desativar acesso". Lido antes de mudar a ficha para não forçar o flush no meio; quem chama trava o aluno.
         boolean desativadoPelaEquipe = alunos.motivoDoAcessoDesativado(aluno.getId()) == MotivoDoAcessoDesativado.MANUAL;
         aluno.alterarSituacao(ativo, Instant.now());
+        if (ativo) {
+            retirada.revogar(aluno.getId()); // voltou: o link antigo não pode valer numa inativação seguinte
+        }
         if (!ativo) {
             agenda.cancelarFuturosDoAluno(aluno.getId()); // antes das sessões: o que vem depois delas não se desfaz
             // Libera a vaga no pod da comunidade; reativar não devolve (a equipe atribui de novo).
@@ -596,7 +604,13 @@ public class AlunoService {
         if (aluno.getUsuarioId() != null) {
             // Acesso desativado pela equipe (MANUAL) não volta com a situação do aluno: só "Reativar acesso" libera o usuário.
             // A pausa por atraso (ATRASO) não mexe no login e também sobrevive a inativar e reativar: só quitar ou "Reativar acesso" a tira.
-            usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> u.alterarAtivo(ativo && !desativadoPelaEquipe));
+            usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> {
+                // Só na passagem de quem entrava para quem não entra: repetir, ou já desativado, não manda outro link.
+                if (!ativo && u.isAtivo()) {
+                    retirada.aoDesativar(aluno.getId(), u.getEmail());
+                }
+                u.alterarAtivo(ativo && !desativadoPelaEquipe);
+            });
             if (!ativo) {
                 push.apagarDoUsuario(aluno.getConsultoriaId(), aluno.getUsuarioId());
                 usuarios.findById(aluno.getUsuarioId()).ifPresent(acessoRetirado::encerrarSessoes);

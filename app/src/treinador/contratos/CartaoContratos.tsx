@@ -103,9 +103,11 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   const podeGerar = pode('CONTRATO_ALTERAR') && !anonimizado && !desligado;
 
   // Abre a folha de geração automaticamente quando pedido externamente (`?gerarContrato=1`).
+  // Espera a lista e a medida: ao chegarem, o cartão vira mestre-detalhe e remontaria a folha, perdendo o que já foi escolhido.
+  const assentado = largura > 0 && (!!lista.dados || !!lista.erro);
   const vezVista = useRef(0);
   useEffect(() => {
-    if (!pedidoDeGeracao || pedidoDeGeracao.vez === 0 || pedidoDeGeracao.vez === vezVista.current) return;
+    if (!assentado || !pedidoDeGeracao || pedidoDeGeracao.vez === 0 || pedidoDeGeracao.vez === vezVista.current) return;
     vezVista.current = pedidoDeGeracao.vez;
     if (!podeGerar || !ativo) return;
     let vivo = true;
@@ -115,7 +117,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
       setGerar(true);
     });
     return () => { vivo = false; };
-  }, [pedidoDeGeracao, podeGerar, ativo]);
+  }, [assentado, pedidoDeGeracao, podeGerar, ativo]);
 
   const selecionado = contratos.find((c) => c.id === selecionadoId) ?? contratos[0] ?? null;
 
@@ -182,6 +184,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
       {gerar ? (
         <FolhaGerarContrato
           alunoId={alunoId}
+          alunoNome={alunoNome}
           dataNascimento={dataNascimento}
           contratacaoInicialId={contratacaoInicialId}
           aoFechar={() => { setGerar(false); setContratacaoInicialId(null); }}

@@ -4,6 +4,7 @@ import type { AlunoDetalhe } from '../src/api/tipos';
 import { CLARO } from '../src/tema/tokens';
 import { ALUNO, erroApi, json, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { historicoAssentado } from './historico';
 import { caixaParada } from './layoutEstavel';
 
 const rgbCss = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -28,30 +29,35 @@ const acessoDoAluno = (page: Page) => page.getByLabel('Acesso ao app', { exact: 
 /** A linha da lista de dados do cartão pelo rótulo: confere em qual linha cada ação está (05/12). */
 const linhaDe = (acesso: Locator, rotulo: string) => acesso.getByRole('listitem').filter({ has: acesso.page().getByText(rotulo, { exact: true }) });
 
-test('Resumo de quem não entra no app: "Abrir acesso ao app" leva ao bloco do acesso, sem gerar convite nem senha', async ({ page }) => {
-  const pasta = { id: 'f0000000-0000-4000-8000-0000000000a1', alunoId: ALUNO_ID, titulo: 'Pasta fictícia', inicio: null, fim: null, concluidaEm: null };
-  const { pedidos, errosDaPagina } = await simularApi(page, {
-    ...(await sessao(page, TREINADOR)),
-    ...ROTAS_DA_FICHA,
-    [`GET /alunos/${ALUNO_ID}`]: { corpo: SEM_CONTA },
-    // Com pasta, o passo de cima ("crie a primeira pasta") não vale e sobra o do acesso.
-    [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
+// 390 (uma coluna) e 1280 (duas): nas duas a rolagem chega ao bloco e o endereço fica limpo.
+// Na estreita o `?secao=acesso` já ficou preso uma vez (30/12).
+for (const largura of [390, 1280]) {
+  test(`${largura}px: Resumo de quem não entra no app: "Abrir acesso ao app" leva ao bloco do acesso, sem gerar convite nem senha`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 720 });
+    const pasta = { id: 'f0000000-0000-4000-8000-0000000000a1', alunoId: ALUNO_ID, titulo: 'Pasta fictícia', inicio: null, fim: null, concluidaEm: null };
+    const { pedidos, errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR)),
+      ...ROTAS_DA_FICHA,
+      [`GET /alunos/${ALUNO_ID}`]: { corpo: SEM_CONTA },
+      // Com pasta, o passo de cima ("crie a primeira pasta") não vale e sobra o do acesso.
+      [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
+    });
+    await page.goto(`/treinador/alunos/${ALUNO_ID}`);
+    await expect(page.getByText('O aluno ainda não entra no app. Abra o acesso e escolha como convidar.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir acesso ao app', exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'Ficha do aluno', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(/[?&]aba=ficha/);
+    await expect(page).not.toHaveURL(/secao=/);
+    const acesso = acessoDoAluno(page);
+    await expect(acesso).toBeInViewport();
+    // ficha: acesso ao app (24/11): o convite na linha Convite e o e-mail e senha na linha Senha; nada foi enviado.
+    await expect(acesso.getByLabel('Convite: —')).toBeVisible();
+    await expect(acesso.getByRole('button', { name: 'Gerar convite' })).toBeVisible();
+    await expect(acesso.getByRole('button', { name: 'Definir e-mail e senha' })).toBeVisible();
+    expect(pedidos.filter((p) => p.metodo !== 'GET' && p.caminho !== '/auth/refresh')).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
   });
-  await page.goto(`/treinador/alunos/${ALUNO_ID}`);
-  await expect(page.getByText('O aluno ainda não entra no app. Abra o acesso e escolha como convidar.', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Abrir acesso ao app', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'Ficha do aluno', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/[?&]aba=ficha/);
-  await expect(page).not.toHaveURL(/secao=/);
-  const acesso = acessoDoAluno(page);
-  await expect(acesso).toBeInViewport();
-  // ficha: acesso ao app (24/11): o convite na linha Convite e o e-mail e senha na linha Senha; nada foi enviado.
-  await expect(acesso.getByLabel('Convite: —')).toBeVisible();
-  await expect(acesso.getByRole('button', { name: 'Gerar convite' })).toBeVisible();
-  await expect(acesso.getByRole('button', { name: 'Definir e-mail e senha' })).toBeVisible();
-  expect(pedidos.filter((p) => p.metodo !== 'GET' && p.caminho !== '/auth/refresh')).toEqual([]);
-  expect(errosDaPagina).toEqual([]);
-});
+}
 
 test('aluno sem conta: define e-mail e senha gerada, mostra o e-mail em uso no campo e a senha uma vez', async ({ page }) => {
   let tentativas = 0;
@@ -145,30 +151,30 @@ test('aluno com conta: "Definir nova senha" fica na linha Senha (fora do ⋯) e 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('cartão de lesões vazio segue o formato dos outros cartões da ficha', async ({ page }) => {
+test('cartão dos cuidados de saúde vazio segue o formato dos outros cartões da ficha', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   const { errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR)),
     ...ROTAS_DA_FICHA,
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: SEM_CONTA },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
   });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
   const cartaoDe = (nome: string) => page.getByRole('heading', { name: nome }).locator('xpath=ancestor::div[3]');
-  const lesoes = cartaoDe('Histórico de lesões');
-  // ficha: o histórico fica embaixo das duas colunas (24/11), na largura delas somadas: começa onde o Contato começa e é mais largo.
+  const cuidados = cartaoDe('Cuidados de saúde');
+  // ficha: os cuidados ficam embaixo das duas colunas (24/11), na largura delas somadas: começa onde o Contato começa e é mais largo.
   const peso = cartaoDe('Contato e endereço');
-  // ficha do aluno: dados (23/11): sem a descrição fixa; a contagem só existe com lesões.
-  await expect(lesoes.getByText('Nenhuma lesão registrada.')).toBeVisible();
-  await expect(lesoes.getByRole('button', { name: 'Registrar lesão' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Histórico de lesões, (recolhido|expandido)/ })).toHaveCount(0);
-  await expect(page.getByRole('progressbar', { name: 'Carregando lesões' })).toHaveCount(0);
-  const lesoesBox = await caixaParada(lesoes);
+  // ficha do aluno: dados (23/11): sem a descrição fixa; a contagem só existe com cuidados.
+  await expect(cuidados.getByText('Nenhum cuidado cadastrado')).toBeVisible();
+  await expect(cuidados.getByRole('button', { name: 'Cadastrar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Cuidados de saúde, (recolhido|expandido)/ })).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Carregando cuidados de saúde' })).toHaveCount(0);
+  const cuidadosBox = await caixaParada(cuidados);
   const pesoBox = await caixaParada(peso);
-  expect(lesoesBox && pesoBox).toBeTruthy();
-  expect(Math.abs(lesoesBox!.x - pesoBox!.x)).toBeLessThan(2);
-  expect(lesoesBox!.width).toBeGreaterThan(pesoBox!.width * 1.4);
+  expect(cuidadosBox && pesoBox).toBeTruthy();
+  expect(Math.abs(cuidadosBox!.x - pesoBox!.x)).toBeLessThan(2);
+  expect(cuidadosBox!.width).toBeGreaterThan(pesoBox!.width * 1.4);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -193,7 +199,7 @@ test('aluno aguardando o primeiro acesso: "Definir nova senha" na linha Senha; i
   await expect(menu.getByRole('button', { name: /^Gerar link de convite/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   // O Esc fecha a folha pelo histórico (volta a entrada dela): recarregar antes de a volta chegar abortava o reload.
-  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+  await historicoAssentado(page);
 
   ficha = { ...SEM_CONTA, ativo: false };
   // Sem esperar o `load` (fontes e imagens): na bateria com 4 workers ele chegou a passar de 60 s; a ficha nova é esperada logo abaixo.

@@ -15,6 +15,7 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { textoDoErro } from '../../ui/erros';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Alerta, Vazio } from '../../ui/Estados';
+import { Permitido } from '../../ui/Permitido';
 import { Selo } from '../../ui/Selo';
 import { Tela } from '../../ui/Tela';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
@@ -33,7 +34,7 @@ import { useSemInternet } from './useSemInternet';
 /** A lista (320) e uma conversa em que o balão ainda respira: abaixo disso é uma de cada vez. */
 const LARGURA_DAS_DUAS = 720;
 /** Com a lista, a conversa e "Sobre o aluno" (T-005) lado a lado; abaixo disso a terceira não aparece ao lado. */
-const LARGURA_DAS_TRES = 1060;
+const LARGURA_DAS_TRES = 1280;
 
 /**
  * Mensagens (`/treinador/mensagens`): as conversas do WhatsApp da consultoria e a conversa aberta. Com espaço, lado a lado; no
@@ -41,7 +42,8 @@ const LARGURA_DAS_TRES = 1060;
  * o endereço, o título da aba ou o aparelho.
  */
 export function TelaMensagens() {
-  return <Tela rolar={false} bordas={['top']}><Conteudo /></Tela>;
+  // Além da guarda da rota: ela decide pelo caminho, e num instante da carga a tela montava e pedia as conversas sem permissão.
+  return <Tela rolar={false} bordas={['top']}><Permitido codigo="WHATSAPP_CONVERSAS_VER"><Conteudo /></Permitido></Tela>;
 }
 
 function Conteudo() {

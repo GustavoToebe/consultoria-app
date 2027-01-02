@@ -12,6 +12,7 @@
 # Saída: uma linha em stdout, `sim` ou `nao`; o motivo vai para stderr. NA DÚVIDA É SEMPRE `nao` (roda tudo, como antes):
 # API fora, resposta estranha, nome inesperado, artefato expirado ou de outro lugar. O script nunca falha o job.
 # Variável GH: o comando `gh` (os testes trocam por um falso).
+# Variável EXECUCAO_EM (opcional): arquivo que recebe `<execução> <árvore>` da aprovação aceita (o imagem-pronta.sh baixa o artefato).
 set -uo pipefail
 GH="${GH:-gh}"
 
@@ -32,7 +33,7 @@ for job in "$@"; do
   nome="aprovado-${job}-${arvore}"
   lista="$($GH api "repos/$repo/actions/artifacts?name=${nome}&per_page=30" 2>/dev/null)" || nao "API fora ao listar artefatos"
   execucoes="$(printf '%s' "$lista" | jq -r --arg n "$nome" \
-    '[.artifacts[] | select(.name == $n and .expired == false) | .workflow_run.id | select(. != null)] | unique | .[]' 2>/dev/null)" \
+    '[.artifacts[] | select(.name == $n and .expired == false) | .workflow_run.id | select(. != null)] | unique | reverse | .[]' 2>/dev/null)" \
     || nao "resposta de artefatos ilegível"
   achou=0
   for execucao in $execucoes; do
@@ -42,6 +43,7 @@ for job in "$@"; do
       '.event == "pull_request" and .path == $fluxo and .repository.full_name == $repo and .head_repository.full_name == $repo' \
       >/dev/null 2>&1; then
       achou=1
+      [ -z "${EXECUCAO_EM:-}" ] || echo "$execucao $arvore" > "$EXECUCAO_EM"
       break
     fi
   done

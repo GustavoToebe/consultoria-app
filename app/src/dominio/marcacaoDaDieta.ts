@@ -1,6 +1,7 @@
 import type { MarcacaoDoDia, Refeicao, RefeicaoDoDiaMarcado, RefeicaoMarcada } from '../api/tipos';
 import { somar } from './dieta';
 import { hojeEmBrasilia } from './financeiro';
+import { proximaRefeicao } from './resumoDoInicio';
 
 /**
  * Marcação da dieta (18/12): o aluno marca a REFEIÇÃO como feita (um toque no check do cabeçalho; o item a item saiu). Regras
@@ -40,6 +41,31 @@ export function refeicoesFeitas(refeicoes: Refeicao[], marcadas: RefeicaoMarcada
   const com = refeicoes.filter(refeicaoComItens);
   return { feitas: com.filter((r) => refeicaoMarcada(marcadas, r.uid)).length, total: com.length };
 }
+
+/** Por que um dia não aceita marcar. */
+export type TravaDoDia = 'ANTES_DO_INICIO' | 'OUTRA_VERSAO';
+
+/**
+ * Dia **passado** que não aceita marcar: anterior ao início da dieta em uso, ou já marcado com outra dieta (o que está gravado
+ * não é o daquele dia nesta, e marcar gravaria o dia inteiro por cima). Hoje sempre aceita. `refeicoes`: as da dieta naquele
+ * dia da semana; `inicio` nulo = sem limite.
+ */
+export function travaDoDia(dia: MarcacaoDoDia, hoje: string, inicio: string | null, refeicoes: Refeicao[]): TravaDoDia | null {
+  if (dia.data >= hoje) return null;
+  if (inicio && dia.data < inicio) return 'ANTES_DO_INICIO';
+  if (!dia.refeicoesMarcadas.length) return null;
+  const daDieta = new Set(refeicoesDoDiaMarcado(refeicoes).map((r) => r.uid));
+  // Sem as refeições gravadas (registro sem elas), valem só as marcadas.
+  const mesmas = !dia.refeicoes.length || (dia.refeicoes.length === daDieta.size && dia.refeicoes.every((r) => daDieta.has(r.uid)));
+  return mesmas && dia.refeicoesMarcadas.every((m) => daDieta.has(m.refeicaoUid)) ? null : 'OUTRA_VERSAO';
+}
+
+/** O que está gravado no dia, com o nome que a refeição tinha na marcação (não o da dieta de agora). */
+export const marcadasDoRegistro = (dia: MarcacaoDoDia): { refeicaoUid: string; nome: string; kcal: number | null }[] =>
+  dia.refeicoesMarcadas.map((m) => {
+    const i = dia.refeicoes.findIndex((r) => r.uid === m.refeicaoUid);
+    return { refeicaoUid: m.refeicaoUid, nome: i < 0 ? 'Refeição' : nomeDaRefeicao(dia.refeicoes[i], i + 1), kcal: m.kcal };
+  });
 
 export interface ValoresMarcados {
   kcal: number;
@@ -129,6 +155,18 @@ export function queFaltou(refeicoes: Refeicao[], marcadas: RefeicaoMarcada[], ag
     if (!anterior || !refeicaoComItens(r) || refeicaoMarcada(marcadas, r.uid)) return [];
     return [{ refeicaoUid: r.uid, numero: i + 1, nome: nomeDaRefeicao(r, i + 1), horario: r.horario ?? null, kcal: marcadaDaRefeicao(r).kcal }];
   });
+}
+
+/**
+ * A próxima refeição do dia, para marcar no Início (`agora` = "HH:MM" de Brasília): a de `proximaRefeicao`, só quando tem
+ * item. Nenhuma sem horário (não se adivinha a ordem do dia); a que passou sem marcar fica com `queFaltou`.
+ */
+export function proximaParaMarcar(refeicoes: Refeicao[], agora: string): QueFaltou | null {
+  const uid = proximaRefeicao(refeicoes, agora);
+  const i = refeicoes.findIndex((r) => r.uid === uid);
+  const r = refeicoes[i];
+  if (!r || !refeicaoComItens(r)) return null;
+  return { refeicaoUid: r.uid, numero: i + 1, nome: nomeDaRefeicao(r, i + 1), horario: r.horario, kcal: marcadaDaRefeicao(r).kcal };
 }
 
 /** "Faltou: Pré-treino" (sem tom de bronca). */

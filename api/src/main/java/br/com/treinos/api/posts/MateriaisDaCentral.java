@@ -42,8 +42,9 @@ import java.util.concurrent.locks.ReentrantLock;
  * Busca periódica dos materiais da Central (contrato v1, 6.11), no mesmo desenho dos comunicados: a API chama por HMAC, o retrato
  * é revalidado e falha mantém o que já tem. Os arquivos novos são conferidos (tamanho, SHA-256 e primeiros bytes) e copiados para
  * o bucket; o material só aparece com todos copiados. O que sumiu do retrato é apagado do bucket e do banco. Só existe com a
- * integração ligada; sem bucket (fotos desligadas) não faz nada. A tarefa roda em thread própria: o agendador tem uma thread só,
- * a mesma dos conciliadores de pagamento, do push, do WhatsApp e da agenda.
+ * integração ligada; sem bucket (fotos desligadas) não copia nada. A tarefa roda em thread própria: o agendador tem uma thread só,
+ * a mesma dos conciliadores de pagamento, do push, do WhatsApp e da agenda. O mesmo retrato traz, opcional, o {@code emAlta} da
+ * equipe ({@link EmAlta}), que não depende do bucket.
  */
 @Component
 @ConditionalOnProperty(name = "treinos.integracao.ativa", havingValue = "true")
@@ -55,12 +56,15 @@ public class MateriaisDaCentral {
     static final int MAXIMO_DE_ITENS = 100;
     static final int BYTES_MAXIMOS = 5 * 1024 * 1024;
     private static final Set<String> TIPOS = Set.of("VIDEO", "ARTE", "PAPEL_DE_PAREDE", "LOGO");
-    private static final Set<String> FORMATOS = Set.of("STORIES", "FEED", "COMPUTADOR", "CELULAR", "CLARO", "ESCURO", "CAPA");
+    private static final Set<String> FORMATOS = Set.of("STORIES", "FEED", "COMPUTADOR", "CELULAR", "CLARO", "ESCURO", "CAPA", "BASE");
+
+    private static final Set<String> TIPOS_COM_BASE = Set.of("VIDEO", "PAPEL_DE_PAREDE");
 
     record ArquivoDoItem(UUID id, String formato, String tipoDeConteudo, int tamanho, String sha256) { }
 
+    /** {@code roteiro} só no vídeo com base ({@code BASE}): o JSON já conferido ({@link RoteiroDeVideo}). */
     record Item(UUID id, String titulo, String tipo, String legenda, LocalDate apareceDe, LocalDate apareceAte,
-                Instant publicadoEm, List<ArquivoDoItem> arquivos) { }
+                Instant publicadoEm, List<ArquivoDoItem> arquivos, String roteiro) { }
 
     /** Lê fora da thread da rodada, para o prazo total poder cortar um corpo parado. */
     private static final ExecutorService LEITURA = Executors.newVirtualThreadPerTaskExecutor();
@@ -75,9 +79,12 @@ public class MateriaisDaCentral {
     private final JsonMapper json;
     private final TransactionTemplate transacao;
     private final ReentrantLock rodando = new ReentrantLock();
+    private final EmAlta emAlta;
 
     MateriaisDaCentral(CentralClient central, IntegracaoProperties propriedades, MaterialRepositorio repositorio,
-                       ObjectProvider<ArmazenamentoDeFotos> armazenamento, JsonMapper json, PlatformTransactionManager transacoes) {
+                       ObjectProvider<ArmazenamentoDeFotos> armazenamento, JsonMapper json, PlatformTransactionManager transacoes,
+                       EmAlta emAlta) {
+        this.emAlta = emAlta;
         this.central = central;
         this.propriedades = propriedades;
         this.repositorio = repositorio;
@@ -99,7 +106,7 @@ public class MateriaisDaCentral {
     /** Uma rodada. Nunca lança. Devolve quantos do retrato estão copiados, ou -1 se não houve retrato (nada mudou). */
     public int buscar() {
         ArmazenamentoDeFotos bucket = armazenamento.getIfAvailable();
-        if (bucket == null || !rodando.tryLock()) {
+        if (!rodando.tryLock()) {
             return -1;
         }
         try {
@@ -107,6 +114,10 @@ public class MateriaisDaCentral {
             CentralClient.Resposta resposta = baixar(base);
             if (!resposta.sucesso()) {
                 LOG.warn("Busca de materiais: a Central respondeu {}; mantém o que está guardado.", resposta.status());
+                return -1;
+            }
+            receberEmAlta(resposta.corpo());
+            if (bucket == null) {
                 return -1;
             }
             List<Item> retrato = lerRetrato(resposta.corpo());
@@ -131,6 +142,18 @@ public class MateriaisDaCentral {
             return -1;
         } finally {
             rodando.unlock();
+        }
+    }
+
+    /** Sem o campo, fica o que estava; erro aqui não derruba os materiais. */
+    private void receberEmAlta(byte[] corpo) {
+        try {
+            JsonNode lista = json.readTree(corpo).path("emAlta");
+            if (lista.isArray()) {
+                emAlta.receberDaEquipe(lista);
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Em alta da Central não lido ({}).", e.getClass().getSimpleName());
         }
     }
 
@@ -254,13 +277,21 @@ public class MateriaisDaCentral {
                 String sha256 = a.path("sha256").asString("");
                 if (!FORMATOS.contains(formato) || !formatos.add(formato) || tamanho < 1 || tamanho > BYTES_MAXIMOS
                         || !sha256.matches("[0-9a-f]{64}") || !Set.of("image/jpeg", "image/png", "video/mp4").contains(conteudo)
-                        || (formato.equals("CAPA") && conteudo.equals("video/mp4"))) {
+                        || (formato.equals("CAPA") && conteudo.equals("video/mp4"))
+                        || (formato.equals("BASE") && (!conteudo.equals("video/mp4") || !TIPOS_COM_BASE.contains(tipo)))) {
                     return Optional.empty();
                 }
                 arquivos.add(new ArquivoDoItem(UUID.fromString(a.path("id").asString("")), formato, conteudo, tamanho, sha256));
             }
+            String roteiro = null;
+            if (tipo.equals("VIDEO") && formatos.contains("BASE")) {
+                if (RoteiroDeVideo.ler(no.path("roteiro")).isEmpty()) {
+                    return Optional.empty();
+                }
+                roteiro = no.path("roteiro").toString();
+            }
             return Optional.of(new Item(UUID.fromString(no.path("id").asString("")), titulo, tipo, legenda, data(no, "apareceDe"),
-                    data(no, "apareceAte"), Instant.parse(no.path("publicadoEm").asString("")), arquivos));
+                    data(no, "apareceAte"), Instant.parse(no.path("publicadoEm").asString("")), arquivos, roteiro));
         } catch (IllegalArgumentException | DateTimeParseException e) {
             return Optional.empty();
         }

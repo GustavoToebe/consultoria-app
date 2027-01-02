@@ -1,5 +1,5 @@
 import { PortalHost } from '@rn-primitives/portal';
-import { Check, ChevronRight, MessageSquare, Play, Undo2, X } from 'lucide-react-native';
+import { Check, ChevronRight, Play, Undo2, X } from 'lucide-react-native';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -10,12 +10,13 @@ import { passosDaMobilidade, primeiroQueFalta, proximoPasso, type PassoDaMobilid
 import { useFocoDoDialogo } from '../../fotos/VisualizadorDeFotos';
 import { semPapelNoModal } from '../../ui/Folha';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { useMargemDaJanela } from '../../ui/FaixaDeAtualizacao';
 import { useFolhaNoHistorico } from '../../ui/historicoDasFolhas';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
+import { RecadoDoTreinador } from '../RecadoDoTreinador';
 import { useTelaAcesa } from '../useTelaAcesa';
 import { FimDaMobilidade } from './FimDaMobilidade';
 import { RelogioDoPasso } from './RelogioDoPasso';
@@ -167,12 +168,7 @@ function Exercicio({ passo, feito, largo }: { passo: PassoDaMobilidade; feito: b
       ) : null}
     </View>
   );
-  const observacao = passo.observacao ? (
-    <View style={[estilos.observacao, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
-      <MessageSquare size={18} color={cores.textoSuave} aria-hidden />
-      <Texto variante="suave" style={estilos.corrido}>{passo.observacao}</Texto>
-    </View>
-  ) : null;
+  const observacao = <RecadoDoTreinador texto={passo.observacao} />;
   const lado = largo && !centro && !!video;
   return (
     <ScrollView ref={rolagem} style={estilos.area} contentContainerStyle={[estilos.conteudo, lado ? estilos.conteudoLargo : null, largo ? estilos.noMeio : null]}>
@@ -216,8 +212,6 @@ const estilos = StyleSheet.create({
   textoCentrado: { textAlign: 'center' },
   dose: { fontFamily: fontes.semi, fontSize: 22, lineHeight: 30, marginTop: espaco(0.5) },
   feito: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), marginTop: espaco(0.5) },
-  observacao: { flexDirection: 'row', gap: espaco(1.25), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.75) },
-  corrido: { flex: 1, maxWidth: LARGURA_TEXTO_CORRIDO },
   rodape: { borderTopWidth: 1, paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
   botoes: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: espaco(1) },
   pilha: { gap: espaco(1) },

@@ -509,12 +509,15 @@ fn fora_de_aplicativos(executavel: &Path) -> bool {
         })
 }
 
+/// Só no macOS; no Windows é sempre `false`. `cfg!` e não `#[cfg]`: o Windows também compila e testa.
+pub fn executando_fora_de_aplicativos() -> bool {
+    cfg!(target_os = "macos")
+        && std::env::current_exe().is_ok_and(|executavel| fora_de_aplicativos(&executavel))
+}
+
 /// Só no macOS: fora de Aplicativos a atualização automática não consegue trocar o aplicativo.
 pub fn avisar_se_fora_de_aplicativos(app: &AppHandle) {
-    // `cfg!` e não `#[cfg]`: o Windows também compila e testa.
-    if cfg!(target_os = "macos")
-        && std::env::current_exe().is_ok_and(|executavel| fora_de_aplicativos(&executavel))
-    {
+    if executando_fora_de_aplicativos() {
         app.dialog()
             .message(
                 "Feche o Overtraining, arraste-o para a pasta Aplicativos e abra de lá. \

@@ -10,6 +10,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.util.HexFormat;
+import java.util.UUID;
 
 /**
  * Limita as tentativas das rotas públicas que não são o login (o login é do módulo de autenticação da plataforma:
@@ -28,6 +29,8 @@ import java.util.HexFormat;
  */
 @Component
 public class LimiteTentativas {
+
+    private static final int RETIRADAS_POR_EMAIL_DIA = 5;
 
     private final ContadorBanco contador;
     private final int leiturasPorHora;
@@ -130,6 +133,22 @@ public class LimiteTentativas {
 
     public void convite(String ip) {
         porIp("convite-ip", ip, limites.conviteIp());
+    }
+
+    /** Página pública de retirada da avaliação (pedir o link e usar): balde próprio, com o teto do convite. */
+    public void retiradaDeAvaliacao(String ip) {
+        porIp("retirada-avaliacao-ip", ip, limites.conviteIp());
+    }
+
+    /** Pedidos do link de retirada por e-mail em 24 h: não lança, quem chama responde igual sem enviar. */
+    public boolean retiradaPorEmailCabe(String emailNormalizado) {
+        return contador.tentar(chave("retirada-email-dia", emailNormalizado), clock.millis(), 86_400_000L).tentativas()
+                <= RETIRADAS_POR_EMAIL_DIA;
+    }
+
+    /** Aviso de "fotos liberadas": 3 por aluno por dia; acima disso a escolha vale, só o e-mail não sai. */
+    public boolean avisoDeFotosCabe(UUID alunoId) {
+        return contador.tentar(chave("aviso-de-fotos-dia", alunoId.toString()), clock.millis(), 86_400_000L).tentativas() <= 3;
     }
 
     /** Pedido de código de login do aluno por e-mail: por IP, 429 com {@code Retry-After}. */
@@ -412,6 +431,11 @@ public class LimiteTentativas {
         porUsuario("importacao-confirmacao", usuarioId, 10);
     }
 
+    /** Vídeo ou papel animado com a marca: 12 pedidos novos por consultoria por hora (cada um ocupa o contêiner até 3 min). */
+    public void pedidoDeVideo(java.util.UUID consultoriaId) {
+        porUsuario("video-da-marca", consultoriaId, 12);
+    }
+
     /** Imagem de comparação de fotos: 60 por usuário por hora. A janela é desta ação, não a das rotas públicas. */
     public void comparacaoDeFotos(java.util.UUID usuarioId) {
         long agora = clock.millis();
@@ -419,6 +443,16 @@ public class LimiteTentativas {
         if (estado.tentativas() > 60) {
             throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
         }
+    }
+
+    /** CSV do resultado do financeiro: 30 por usuário por hora. */
+    public void exportacaoDoResultado(java.util.UUID usuarioId) {
+        porUsuario("financeiro-resultado", usuarioId, 30);
+    }
+
+    /** CSV do extrato (até 5.000 linhas): 30 por usuário por hora. */
+    public void exportacaoDoExtrato(java.util.UUID usuarioId) {
+        porUsuario("financeiro-extrato", usuarioId, 30);
     }
 
     /** Baixar as imagens de um post: 60 por usuário por hora (cada uma desenha até 30 imagens). */
@@ -473,6 +507,14 @@ public class LimiteTentativas {
         porUsuario("votos-equipe", usuarioId, 300);
     }
 
+    /**
+     * As outras agendas do Google (listar, escolher, eventos e pedir a autorização): 600 por usuário por hora, balde próprio,
+     * contado antes de qualquer busca. Folgado para trocar de semana várias vezes; segura o laço que gastaria a cota do Google.
+     */
+    public void outrasAgendasDoGoogle(java.util.UUID usuarioId) {
+        porUsuario("google-outras", usuarioId, 600);
+    }
+
     /** Foto de um votante pela equipe: 300 por usuário por hora, balde próprio, contado antes de qualquer checagem (toda tentativa conta). */
     public void fotoDaEquipe(java.util.UUID usuarioId) {
         porUsuario("foto-equipe", usuarioId, 300);
@@ -516,6 +558,13 @@ public class LimiteTentativas {
     public boolean capaDaComunidadeCabe(java.util.UUID consultoriaId, int limite) {
         long agora = clock.millis();
         var estado = contador.tentar(chave("capa-comunidade", consultoriaId.toString()), agora, 86_400_000L);
+        return estado.tentativas() <= limite;
+    }
+
+    /** Vídeo do exercício: {@code limite} envios por consultoria em 24 h, nas mesmas regras de {@link #capaDaComunidadeCabe}. */
+    public boolean videoDeExercicioCabe(java.util.UUID consultoriaId, int limite) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("video-exercicio", consultoriaId.toString()), agora, 86_400_000L);
         return estado.tentativas() <= limite;
     }
 

@@ -3,16 +3,18 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { SubstitutoDieta } from '../../api/tipos';
-import { textoDoSubstituto } from '../../dominio/substitutos';
+import { numeroParaTela } from '../../dominio/formatos';
+import { quantidadeDoSubstituto } from '../../dominio/substitutos';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 
 /**
- * "Pode trocar por (N)" embaixo do alimento na dieta do aluno (D3, lote 3A): um chip que abre a lista dos substitutos com a
- * quantidade equivalente ("Macarrão · 110 g"). Nome e quantidade; a kcal ("· 154 kcal") só quando o modo de exibição da dieta
- * mostra kcal (`comKcal`) e o substituto a tem gravada; nunca macros. Não soma em nada (é só alternativa).
+ * "Pode trocar por 3 opções" embaixo do alimento na dieta do aluno (D3, lote 3A; redesenho de 30/12: o aluno não percebia o
+ * chip de 28 px nem a letra miúda): um botão de 44 px na largura do item, com contorno de controle. Aberto, o título diz o que
+ * fazer e cada opção é uma linha com o nome em destaque e a quantidade forte ao lado. A kcal, de apoio, só quando o modo de
+ * exibição da dieta mostra kcal (`comKcal`) e o substituto a tem gravada; nunca macros. Não soma em nada (é só alternativa).
  * Disclosure (APG): `aria-expanded` no botão. Sem substitutos, nada aparece. Não marca nada: a marcação é da refeição (18/12).
  */
 export function SubstitutosDoItem({ substitutos, nome, comKcal }: { substitutos: SubstitutoDieta[] | undefined; nome: string; comKcal: boolean }) {
@@ -20,22 +22,30 @@ export function SubstitutosDoItem({ substitutos, nome, comKcal }: { substitutos:
   const [aberto, setAberto] = useState(false);
   if (!substitutos?.length) return null;
   const Seta = aberto ? ChevronUp : ChevronDown;
+  const rotulo = `Pode trocar por ${substitutos.length} ${substitutos.length === 1 ? 'opção' : 'opções'}`;
   return (
-    <View style={estilos.bloco}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Pode trocar ${nome} por ${substitutos.length} ${substitutos.length === 1 ? 'alimento' : 'alimentos'}`}
-        aria-expanded={aberto} accessibilityState={{ expanded: aberto }} onPress={() => setAberto((a) => !a)} style={estilos.alvo}>
-        {(st) => (
-          <View style={[estilos.chip, { borderColor: cores.borda, backgroundColor: sobre(st) ? cores.sobre : cores.superficie2 }]}>
-            <ArrowLeftRight size={14} color={cores.textoSuave} strokeWidth={2} />
-            <Texto variante="pequeno" cor={cores.texto}>{`Pode trocar por (${substitutos.length})`}</Texto>
-            <Seta size={14} color={cores.textoSuave} strokeWidth={2} />
-          </View>
-        )}
+    <View style={[estilos.bloco, { borderColor: cores.bordaCampo }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${rotulo}: ${nome}`}
+        aria-expanded={aberto} accessibilityState={{ expanded: aberto }} onPress={() => setAberto((a) => !a)}
+        style={(st) => [estilos.botao, aberto ? estilos.botaoAberto : null, { backgroundColor: sobre(st) ? cores.sobre : cores.superficie2 }]}>
+        <ArrowLeftRight size={18} color={cores.texto} strokeWidth={2} aria-hidden />
+        <Texto numerico style={estilos.rotulo}>{rotulo}</Texto>
+        <Seta size={20} color={cores.texto} strokeWidth={2} aria-hidden />
       </Pressable>
       {aberto ? (
-        <View style={estilos.lista} testID="substitutos-do-alimento">
-          {substitutos.map((s, i) => <Texto key={`${s.alimentoId ?? s.nome}-${i}`} variante="pequeno" numerico>{`ou ${textoDoSubstituto(s, comKcal)}`}</Texto>)}
-          <Texto variante="pequeno" cor="suave">Use um deles no lugar, na quantidade indicada.</Texto>
+        <View style={[estilos.lista, { borderTopColor: cores.divisor }]} testID="substitutos-do-alimento">
+          <Texto variante="bloco" nivel={3}>Use um deles no lugar, na quantidade indicada</Texto>
+          <View role="list" aria-label={`Opções para trocar ${nome}`}>
+            {substitutos.map((s, i) => (
+              <View key={`${s.alimentoId ?? s.nome}-${i}`} role="listitem" style={[estilos.opcao, { borderTopColor: cores.divisor }]}>
+                <Texto numerico style={estilos.nome}>{s.nome.trim() || 'Alimento'}</Texto>
+                <View style={estilos.valores}>
+                  <Texto numerico style={estilos.quantidade}>{quantidadeDoSubstituto(s)}</Texto>
+                  {comKcal && s.kcal != null ? <Texto variante="pequeno" numerico>{`${numeroParaTela(s.kcal, 0)} kcal`}</Texto> : null}
+                </View>
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
     </View>
@@ -43,9 +53,14 @@ export function SubstitutosDoItem({ substitutos, nome, comKcal }: { substitutos:
 }
 
 const estilos = StyleSheet.create({
-  bloco: { gap: espaco(0.5), alignItems: 'flex-start' },
-  // O desenho tem 28 px; o alvo, 44.
-  alvo: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: 28, paddingHorizontal: espaco(1), borderWidth: 1, borderRadius: RAIO_CONTROLE },
-  lista: { gap: 2, paddingLeft: espaco(1) },
+  bloco: { alignSelf: 'stretch', borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  // Os cantos são do botão, sem `overflow: hidden` no bloco: cortaria o anel de foco do teclado.
+  botao: { borderRadius: RAIO_CONTROLE - 1, minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.25), paddingVertical: espaco(0.75) },
+  botaoAberto: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  rotulo: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
+  lista: { borderTopWidth: 1, paddingHorizontal: espaco(1.25), paddingTop: espaco(1), gap: espaco(1) },
+  opcao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), borderTopWidth: 1, paddingVertical: espaco(1) },
+  nome: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
+  valores: { flexShrink: 0, maxWidth: '50%', alignItems: 'flex-end' },
+  quantidade: { fontFamily: fontes.negrito, fontSize: 18, lineHeight: 24, textAlign: 'right' },
 });

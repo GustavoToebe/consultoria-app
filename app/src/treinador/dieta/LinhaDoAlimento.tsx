@@ -70,6 +70,8 @@ interface Props {
   /** A alça de arrastar (nada com um item só), fora do botão da linha. */
   alca: ReactNode;
   arraste: ArrasteDaLista;
+  /** "Mover para outra refeição…" do ⋯ (nulo: não há outra). */
+  moverDeRefeicao?: AcaoDoMenu | null;
   /** O nó do botão da linha, para as setas, o Home e o End moverem o foco entre os alimentos e o "Fechar edição" devolvê-lo. */
   registrar: (no: View | null) => void;
   /** `onKeyDown` da linha na web (setas, Home e End). */
@@ -163,7 +165,7 @@ export function LinhaDoAlimento(p: Props) {
     : null;
   const excluir: AcaoDoMenu = { rotulo: 'Excluir alimento', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: p.aoRemover };
   const acoesDoMenu = [renomear, restaurar, ...acoesDeMover({ nome, posicao: p.posicao, total: p.total, aoMover: p.aoMover,
-    aoMoverPara: (para) => p.arraste.moverPara(p.posicao, para), nomes: p.nomes }), excluir]
+    aoMoverPara: (para) => p.arraste.moverPara(p.posicao, para), nomes: p.nomes }), p.moverDeRefeicao ?? null, excluir]
     .filter((a): a is AcaoDoMenu => a !== null);
   // O leitor ouve a linha numa frase só (o que se vê dentro do botão não é lido de novo).
   const rotuloDaLinha = [
@@ -269,7 +271,7 @@ export function LinhaDoAlimento(p: Props) {
       {folhaDoSubstituto && p.biblioteca ? (
         <FolhaAlimentos criarNaMontagem titulo="Adicionar substituto" alimentos={p.biblioteca}
           substitutoDe={item}
-          aoAdicionarSubstitutos={(lista, manter) => { p.aoMudar({ ...item, substitutos: comNovosSubstitutos(item, lista, manter) }); setFolhaDoSubstituto(false); }}
+          aoAdicionar={(lista, manter) => { p.aoMudar({ ...item, substitutos: comNovosSubstitutos(item, lista, manter) }); setFolhaDoSubstituto(false); }}
           aoFechar={() => setFolhaDoSubstituto(false)} />
       ) : null}
       {salvarNaBiblioteca && item.manual && p.podeSalvarNaBiblioteca ? (

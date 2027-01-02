@@ -1,7 +1,7 @@
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { exercicio, serie, sessao } from './exemplosDeTreino.apoioTeste';
 import { contagemDeSeries } from './conclusaoDoTreino';
-import { contagemDoExercicio, serieContaNaContagem, seriesDaContagem, totalDeSeries, totalDoExercicio } from './semana';
+import { contagemDoExercicio, primeiroPorFazer, serieContaNaContagem, seriesDaContagem, sessoesDaSemana, totalDeSeries, totalDoExercicio } from './semana';
 
 // 2 aquecimentos + 1 preparação + 4 de trabalho (2 WORKING, 1 TOP_SET, 1 BACK_OFF) em dois exercícios.
 const a = exercicio('a', {
@@ -21,6 +21,13 @@ describe('contagem "x de y séries" só com trabalho e pós-trabalho (D6)', () =
     expect(totalDeSeries(treino)).toBe(7);
     expect(serieContaNaContagem(serie('x', { tipo: 'INVENTADO' }), CONFIGURACAO_PADRAO)).toBe(true);
     expect(serieContaNaContagem(serie('x', { tipo: null }), CONFIGURACAO_PADRAO)).toBe(true);
+  });
+
+  it('o primeiro por fazer pula o exercício já concluído (o aquecimento não segura) e some com tudo feito', () => {
+    const feita = (...uids: string[]) => (uid: string) => uids.includes(uid);
+    expect(primeiroPorFazer(treino.exercicios, feita(), CONFIGURACAO_PADRAO)?.uid).toBe(a.uid);
+    expect(primeiroPorFazer(treino.exercicios, feita('a4', 'a5'), CONFIGURACAO_PADRAO)?.uid).toBe(b.uid);
+    expect(primeiroPorFazer(treino.exercicios, feita('a4', 'a5', 'b1', 'b2'), CONFIGURACAO_PADRAO)).toBeUndefined();
   });
 
   it('as séries feitas também só contam as de trabalho', () => {
@@ -50,5 +57,13 @@ describe('contagem "x de y séries" só com trabalho e pós-trabalho (D6)', () =
   it('exercício só de aquecimento não tem série na contagem', () => {
     const so = exercicio('so', { series: [serie('w1', { tipo: 'WARM_UP' })] });
     expect(contagemDoExercicio(so, () => true, CONFIGURACAO_PADRAO)).toEqual({ total: 0, feitas: 0 });
+  });
+});
+
+describe('ordem das sessões para o aluno (tela, "Ver como o aluno" e PDF)', () => {
+  it('a de dia fixo segue o dia; a ordem do arraste vale para as sem dia, que vão no fim', () => {
+    const s = (uid: string, diaSemana: number | null) => sessao(uid, [], [], { diaSemana });
+    const sessoes = [s('livre-b', null), s('qui', 4), s('livre-a', null), s('seg', 1)];
+    expect(sessoesDaSemana({ objetivo: null, orientacoes: null, sessoes }).map((x) => x.uid)).toEqual(['seg', 'qui', 'livre-b', 'livre-a']);
   });
 });

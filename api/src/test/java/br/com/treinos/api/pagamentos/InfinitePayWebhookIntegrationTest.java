@@ -238,7 +238,7 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Map<String, Object> cobrancaNoBanco(CobrancaDeTeste c) {
-        return jdbc.queryForMap("select situacao, forma, provedor, id_externo, pago_em, baixa_por, versao from cobranca_aluno "
+        return jdbc.queryForMap("select situacao, forma, provedor, id_externo, pago_em, baixa_por, versao, valor_centavos from cobranca_aluno "
                 + "where id = ?::uuid", c.id());
     }
 
@@ -664,6 +664,9 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         assertThat(cobrancasDe(conta, cobranca.aluno(), null)).hasSize(cobrancasDepoisDaBaixa);
         assertThat(cobrancaNoBanco(cobranca).get("versao")).isEqualTo(versao);
         assertThat(auditorias(conta, "PAGAMENTO_ONLINE_CONFIRMADO")).isEqualTo(1);
+        // Um aviso no sino por cobrança, mesmo com o webhook repetido (item 31).
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where tipo = 'COBRANCA_PAGA' and chave = ?", Integer.class,
+                cobranca.id())).isEqualTo(1);
         assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("APLICADO");
         assertThat(inteiro(avisoNoBanco(conta, transacao), "revisao")).isEqualTo(3);
     }
@@ -739,6 +742,25 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(avisoNoBanco(conta, outra).get("motivo")).isEqualTo("VALOR_DIFERENTE");
         assertThat(cobrancaNoBanco(comLink).get("situacao")).isEqualTo("ABERTA");
+    }
+
+    @Test
+    void linkAntigoPagoDepoisDeUmPagamentoParcialVaiParaConferirSemBaixarORestante() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste cobranca = novaCobranca(conta);
+        api.post("/cobrancas/" + cobranca.id() + "/pagamento-parcial", conta.login(), Map.of("pedidoId", UUID.randomUUID().toString(),
+                "versao", cobrancaApi(cobranca).get("versao").asLong(), "valorCentavos", 5_000, "data", hoje.toString(),
+                "forma", "DINHEIRO"), 201);
+        FALSA.valorDaConsulta(VALOR);
+        String transacao = transacao();
+
+        avisar(cobranca, transacao);
+        rodar();
+
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("CONFERIR");
+        assertThat(avisoNoBanco(conta, transacao).get("motivo")).isEqualTo("VALOR_DIFERENTE");
+        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
+        assertThat(((Number) cobrancaNoBanco(cobranca).get("valor_centavos")).longValue()).isEqualTo(VALOR - 5_000);
     }
 
     @Test

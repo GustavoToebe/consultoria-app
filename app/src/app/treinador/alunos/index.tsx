@@ -5,7 +5,7 @@ import { EntradaEmCascata, usePrimeiraLista } from '../../../ui/EntradaEmCascata
 import { router, useLocalSearchParams } from 'expo-router';
 import { ClipboardPaste, ExternalLink, Pencil, Plus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ResponsavelEquipe } from '../../../api/equipeTipos';
 import { idsDoFiltro } from '../../../api/convitesEmLote';
@@ -20,15 +20,17 @@ import { textoDaSelecao } from '../../../dominio/loteDeAlunos';
 import { acoesPermitidas } from '../../../dominio/manutencaoColetiva';
 import {
   chaveDosFiltros, chipsDosFiltros, filtrosVisiveis, lerDoEndereco, paraEndereco, pedidoDaApi, permissoesDosFiltros, SEM_FILTROS,
-  CHAVES_DO_ENDERECO, ORDENS, rascunhoLimpo, semOFiltro, semOQueNaoPode, type ChaveDoFiltro, type FiltrosDeAlunos, type ParametrosDoEndereco,
+  ATALHOS_DE_FASE, juntarFases, CHAVES_DO_ENDERECO, ORDENS, rascunhoLimpo, semOFiltro, semOQueNaoPode, type ChaveDoFiltro, type FiltrosDeAlunos, type ParametrosDoEndereco,
 } from '../../../dominio/filtrosDeAlunos';
 import { motivoVisivel } from '../../../dominio/acessoAoApp';
+import { linkParaFalarComOTreinador } from '../../../dominio/contatoDaConsultoria';
 import { selosDeExcecaoDoAluno } from '../../../dominio/selosDaLinhaDeAluno';
 import { SELECAO_DE_ALUNOS, selecaoDepoisDosFiltros } from '../../../dominio/painelDeFiltros';
 import { abrirEmNovaJanela } from '../../../desktop/gerenciadorDeJanelas';
 import { ehDesktop } from '../../../plataforma/ambiente';
 import { useTema } from '../../../tema/TemaProvider';
-import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
+import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../../tema/tokens';
+import { BotaoDoWhatsApp } from '../../../treinador/BotaoDoWhatsApp';
 import { ICONE_DO_SELO } from '../../../treinador/iconesDosSelos';
 import { SeletoresDosFiltrosDeAlunos } from '../../../treinador/SeletoresDosFiltrosDeAlunos';
 import { SelosETagsDaLinha, useMaisTagsDaLinha } from '../../../treinador/SelosETagsDaLinha';
@@ -42,15 +44,17 @@ import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Cabecalho } from '../../../ui/Cabecalho';
 import { Cartao } from '../../../ui/Cartao';
+import { ChipsMultiplos } from '../../../ui/ChipsDeFiltro';
 import { Escolha } from '../../../ui/Escolha';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
 import { IconeBotao } from '../../../ui/IconeBotao';
-import { CabecalhoDasColunas, LinhaDaLista, ListaDeLinhas, type CelulasDaLinha, type ColunaDaLista, type SeloDaLinha } from '../../../ui/LinhaDaLista';
+import { CabecalhoDasColunas, LARGURA_DAS_COLUNAS, LinhaDaLista, ListaDeLinhas, type CelulasDaLinha, type ColunaDaLista, type SeloDaLinha } from '../../../ui/LinhaDaLista';
 import { Selo } from '../../../ui/Selo';
 import { Tela } from '../../../ui/Tela';
 import { Texto } from '../../../ui/Texto';
+import { guardarPercurso } from '../../../ui/percursoDaLista';
 import { useAtrasado } from '../../../ui/useCarregar';
 import { useCarregarDaSessao } from '../../../ui/cacheDaSessao';
 import { BolinhaDoGrupo, CelulaDoAluno, estiloDoUltimo, GradeDeGrupos } from '../../../treinador/GruposDaLista';
@@ -59,10 +63,10 @@ const TAMANHO_PAGINA = 30;
 
 /**
  * Colunas da lista no PC (guia de 11/11, pág. 18, e a grade da prévia `visual-vendavel`): a situação logo depois do nome
- * e o resto em colunas estáveis.
+ * e o resto em colunas estáveis. O mínimo do nome dá lugar ao segundo botão da linha: em 1024 px as outras não perdem espaço.
  */
 const COLUNAS: readonly ColunaDaLista[] = [
-  { chave: 'aluno', rotulo: 'Aluno', peso: 2, minima: 220 },
+  { chave: 'aluno', rotulo: 'Aluno', peso: 2, minima: 172 },
   { chave: 'atualizacao', rotulo: 'Atualização', peso: 1.5 },
   { chave: 'plano', rotulo: 'Plano em uso', peso: 1.3 },
   { chave: 'ultimo', rotulo: 'Último registro', peso: 1 },
@@ -70,6 +74,7 @@ const COLUNAS: readonly ColunaDaLista[] = [
 ];
 
 export default function Alunos() {
+  const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const { pode, perfilEquipe, usuario, pagamentosHabilitados, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   // Modo "Selecionar" (ações em lote): os marcados valem entre páginas, mas mudar busca ou filtro limpa a marcação.
@@ -160,6 +165,11 @@ export default function Alunos() {
   // Grupos da página que veio (D1): Para revisar, Atrasados, Em dia e Sem pasta com período; grupo vazio não aparece. Na ordem
   // por atraso, um grupo só: agrupar pela atualização embaralharia a ordem que o servidor mandou.
   const grupos = agruparAlunos(dados?.itens ?? [], veAtualizacao && filtros.ordem !== 'ATRASO');
+  // As setas de aluno da ficha andam nesta mesma lista: a ordem da tela, com a busca e os filtros.
+  const lembrarOPercurso = (alunoId: string) => guardarPercurso({
+    busca: termo, filtros: pedidoDaApi(filtros, usuario?.id), agrupada: veAtualizacao && filtros.ordem !== 'ATRASO', pagina, tamanho: TAMANHO_PAGINA,
+    total: dados?.total ?? 0, ids: grupos.flatMap((g) => g.itens.map((a) => a.id)), atual: alunoId,
+  });
   // Sem ver atualizações a API manda `atualizacao` nula (coluna "—" em toda linha); sem REGISTRO_LER, "Último registro" não existe (N2).
   const colunas = colunasDaLista(COLUNAS, { atualizacao: veAtualizacao, registro: veRegistro });
   // A entrada em cascata segue a ordem da tela, de um grupo para o outro.
@@ -177,12 +187,12 @@ export default function Alunos() {
     const g = grupos[gi];
     return (
     <Cartao key={g.chave} style={estiloDoUltimo(ultimoDaColuna)} titulo={g.titulo} descricao={g.resumo} marcador={g.tom ? <Bolinha tom={g.tom} /> : undefined}>
-      <CabecalhoDasColunas colunas={colunas} marcar={selecionando} aoLado={!selecionando && (podeEditar || ehDesktop())} />
+      <CabecalhoDasColunas colunas={colunas} marcar={selecionando} aoLado={selecionando ? 0 : botoesDaLinha(podeEditar, true)} />
       <ListaDeLinhas emColunas>
         {g.itens.map((a, i) => (
           <EntradaEmCascata key={a.id} indice={inicios[gi] + i} animar={animar}>
             <LinhaAluno aluno={a} colunas={colunas} responsavel={nomeDoResponsavel(a.responsavelId)} podeEditar={podeEditar} veRegistro={veRegistro} veFinanceiro={pode('FINANCEIRO_LER')}
-              selecionando={selecionando} marcado={marcados.has(a.id)} aoMarcar={() => alternar(a.id)} />
+              selecionando={selecionando} marcado={marcados.has(a.id)} aoMarcar={() => alternar(a.id)} aoIrParaAFicha={() => lembrarOPercurso(a.id)} />
           </EntradaEmCascata>
         ))}
       </ListaDeLinhas>
@@ -213,10 +223,13 @@ export default function Alunos() {
           </View>
         }
       />
-      {/* Busca → "Filtros" (painel lateral, `docs/planos/filtros-laterais.md`) → "Filtrando:". Os antigos atalhos
-          "Todos / Para revisar / Atrasados" (guia de 11/11, pág. 7) viraram o filtro Atualização do painel (D10). */}
+      {/* Busca → "Filtros" (painel lateral, `docs/planos/filtros-laterais.md`) → "Filtrando:". "Para revisar" e
+          "Atrasados" ficam também à vista (31/12): são o filtro Atualização do painel, no mesmo endereço, não um segundo filtro (D10). */}
       <BarraDeFiltros
-        busca={{ valor: busca, aoMudar: mudarBusca, rotulo: 'Buscar nome do aluno' }}
+        busca={{ valor: busca, aoMudar: mudarBusca, rotulo: 'Buscar nome do aluno',
+          ...(celular ? { placeholder: 'Buscar nome do aluno', campo: { rotuloOculto: true } } : null) }}
+        // No celular o `entre` vazio só estreita a busca (como em Cobranças): com a contagem, o "Filtros" descia de linha e os atalhos pulavam.
+        entre={celular ? <></> : undefined}
         valor={filtros}
         aoAplicar={aplicar}
         limpo={SEM_FILTROS}
@@ -230,8 +243,16 @@ export default function Alunos() {
             tags={tagsDaConsultoria.dados ?? null} tagsFalharam={!!tagsDaConsultoria.erro} nomeDe={nomeCompleto} nomeDaTag={nomeDaTag} />
         )}
         // A ordem não é filtro do painel: aplica na hora, pelo mesmo `aplicar` (endereço `ordem`, volta à página 1).
-        depois={visiveis.includes('ordem') ? (
-          <Escolha rotulo="Ordenar por" opcoes={[...ORDENS]} valor={filtros.ordem} aoMudar={(ordem) => aplicar({ ...filtros, ordem })} />
+        depois={visiveis.includes('atualizacao') || visiveis.includes('ordem') ? (
+          <>
+            {visiveis.includes('atualizacao') ? (
+              <ChipsMultiplos rotulo="Atalhos da atualização" rotuloVisivel={false} opcoes={ATALHOS_DE_FASE} marcados={filtros.atualizacao}
+                aoMudar={(marcados) => aplicar({ ...filtros, atualizacao: juntarFases(filtros.atualizacao, ATALHOS_DE_FASE, marcados) })} />
+            ) : null}
+            {visiveis.includes('ordem') ? (
+              <Escolha rotulo="Ordenar por" opcoes={[...ORDENS]} valor={filtros.ordem} aoMudar={(ordem) => aplicar({ ...filtros, ordem })} />
+            ) : null}
+          </>
         ) : undefined}
       />
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
@@ -301,17 +322,23 @@ interface PropsDaLinhaAluno {
   selecionando: boolean;
   marcado: boolean;
   aoMarcar: () => void;
+  /** Antes de abrir a ficha por aqui: guarda a ordem da lista para as setas de aluno. */
+  aoIrParaAFicha: () => void;
 }
+
+/** Quantos botões a linha tem ao lado: WhatsApp, abrir em janela (só no aplicativo de computador) e lápis. */
+const botoesDaLinha = (podeEditar: boolean, whatsApp: boolean) => Number(whatsApp) + Number(ehDesktop()) + Number(podeEditar);
 
 /**
  * Uma linha da lista (D2 e D3): no PC, colunas Aluno (iniciais, nome e só os selos de exceção, "Atraso de N dias", "Inativo" e "Sem
  * acesso"), Atualização, Plano em uso, Último registro e Responsável; no celular, o aluno em cima e uma linha com o plano
- * e o último registro, mais o selo da atualização. A linha é o link para a ficha e o lápis (editar cadastro) fica antes
- * da seta, fora do link. No PC a linha é linha de tabela (divisória e realce, sem caixa). No Selecionar a linha inteira
- * vira a caixa de marcar (sem link, sem lápis).
+ * e o último registro, mais o selo da atualização. A linha é o link para a ficha; o WhatsApp (só com telefone válido) e
+ * o lápis (editar cadastro) ficam antes da seta, fora do link. No PC a linha é linha de tabela (divisória e realce, sem caixa). No Selecionar a linha inteira
+ * vira a caixa de marcar (sem link, sem botões).
  */
-function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFinanceiro, selecionando, marcado, aoMarcar }: PropsDaLinhaAluno) {
+function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFinanceiro, selecionando, marcado, aoMarcar, aoIrParaAFicha }: PropsDaLinhaAluno) {
   const { pode } = useSessao();
+  const { width } = useWindowDimensions();
   const atualizacao = aluno.atualizacao ? statusAtualizacaoTreinador(aluno.atualizacao) : null;
   const ultimo = ultimoRegistroDaLinha(aluno.ultimoRegistro);
   const plano = aluno.planoAtivo?.titulo ?? null;
@@ -359,8 +386,11 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
     responsavel ? `Responsável: ${responsavel}` : null,
   ].filter(Boolean).join('. ');
   const noDesktop = ehDesktop();
-  const acoesDaLinha = podeEditar || noDesktop ? (
+  // Em colunas o lugar do WhatsApp existe em toda linha, para as colunas alinharem; empilhada, só em quem tem telefone válido.
+  const botoes = botoesDaLinha(podeEditar, width >= LARGURA_DAS_COLUNAS || !!linkParaFalarComOTreinador(aluno.telefone));
+  const acoesDaLinha = botoes > 0 ? (
     <View style={estilos.acoesDaLinha}>
+      <BotaoDoWhatsApp telefone={aluno.telefone} rotulo={`Conversar com ${aluno.nome} no WhatsApp`} dica="Abrir WhatsApp" />
       {noDesktop ? (
         <IconeBotao
           moldura
@@ -371,7 +401,7 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
       ) : null}
       {podeEditar ? (
         <IconeBotao moldura Icone={Pencil} rotulo={`Editar cadastro de ${aluno.nome}`}
-          aoTocar={() => router.push({ pathname: '/treinador/alunos/[id]', params: { id: aluno.id, editar: '1' } })} />
+          aoTocar={() => { aoIrParaAFicha(); router.push({ pathname: '/treinador/alunos/[id]', params: { id: aluno.id, editar: '1' } }); }} />
       ) : null}
     </View>
   ) : undefined;
@@ -382,11 +412,12 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
       selos={selos}
       colunas={comColunas}
       href={ficha}
-      aoAbrir={() => router.push(ficha)}
+      aoAbrir={() => { aoIrParaAFicha(); router.push(ficha); }}
       // Parou em cima: o cabeçalho e o Resumo da ficha já vêm para o cache da sessão (texto D, 15/12).
       aoPararEmCima={() => preCarregarResumoDaFicha(aluno.id, pode)}
       rotulo={rotulo}
-      aoLado={acoesDaLinha}>
+      aoLado={acoesDaLinha}
+      botoesAoLado={botoes}>
       {maisTags.sobreposicao}
     </LinhaDaLista>
   );

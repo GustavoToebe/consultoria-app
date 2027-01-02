@@ -29,11 +29,11 @@ record DesenhoDoPost(int margem, Integer pe, Map<String, String> cores, Map<Stri
 
     /** Uma forma no fundo da página, medida das bordas dela. */
     record Enfeite(int x, int largura, Integer topo, Integer base, Integer altura, int raio, String cor,
-                   boolean acimaDaMarca, Integer halo) {
+                   boolean acimaDaMarca, boolean menosNaUltima, Integer halo) {
     }
 
     record Marca(int x, int largura, int altura, int recuoX, int recuoY, int espaco, int raio, Arte.Alinhamento alinhar, Letra nome,
-                 Map<String, Medidas> tamanhos) {
+                 Map<String, Medidas> tamanhos, boolean noAlto) {
     }
 
     /** O que um tamanho da marca troca. */

@@ -114,7 +114,7 @@ async function abrirFicha(page: Page, rotas: RespostasApi, ficha: AlunoDetalhe =
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: ficha },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     'GET /responsaveis': { corpo: [] },
     'GET /questionarios/opcoes': { corpo: [] },
@@ -239,6 +239,19 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Turma das 19h', { exact: true })).toBeVisible();
       expect(api.pedidos.some((p) => p.metodo === 'PUT' && p.caminho.startsWith('/comunidade/pods/') && (p.corpo as { nome: string }).nome === 'Turma das 19h')).toBe(true);
       expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('treinador com a trava: sem a contagem de alunos (`membros` nulo), nem na lista nem na confirmação', async ({ page }) => {
+      const pods = comPods([{ ...POD_B, membros: null }]);
+      const api = await abrirMuralDaEquipe(page, pods.rotas);
+      await page.getByRole('button', { name: 'Configurações do mural' }).click();
+      const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
+      await expect(folha.getByText(POD_B.nome, { exact: true })).toBeVisible();
+      await expect(folha.getByText(/de 12 alunos|null/)).toHaveCount(0);
+      await folha.getByRole('button', { name: `Excluir o grupo ${POD_B.nome}` }).click();
+      const painel = page.getByRole('alertdialog', { name: 'Excluir o grupo?' });
+      await expect(painel.getByText(`O grupo «${POD_B.nome}» será excluído. Os alunos do grupo voltam a ficar sem grupo.`)).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
     });
 

@@ -33,9 +33,11 @@ public enum OperacaoDoAgente {
     LER_PARTE_DA_FONTE("ler_parte_da_fonte", CONSULTA, NENHUM, GERAL, null),
     BUSCAR_ALUNOS("buscar_alunos", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "ALUNO_LER"),
     OFERECER_CONVERSA_DO_ALUNO("oferecer_conversa_do_aluno", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "ALUNO_LER"),
+    // só mostra o botão de uma tela; a permissão de cada tela e a carteira do aluno quem confere é ela
+    MOSTRAR_ONDE_FICA("mostrar_onde_fica", CONSULTA, NENHUM, GERAL, null),
     VER_DESAFIOS("ver_desafios", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "TREINO_LER"),
-    // interessado ainda não é aluno: não há carteira a filtrar
-    VER_RETORNOS_DE_INTERESSADOS("ver_retornos_de_interessados", CONSULTA, NENHUM, GERAL, null, "INSCRICAO_LER"),
+    // com a trava "só os próprios alunos", só os retornos de quem pede
+    VER_RETORNOS_DE_INTERESSADOS("ver_retornos_de_interessados", CONSULTA, CONSULTORIA_COM_CARTEIRA, GERAL, null, "INSCRICAO_LER"),
     VER_AUTOMACOES_LIGADAS("ver_automacoes_ligadas", CONSULTA, NENHUM, GERAL, null, "MARCA_ALTERAR"),
     // só monta o cartão "Guardar isso?" (nada grava); CONSULTA para valer também quando a correção é lida como pergunta
     OFERECER_GUARDAR_COMBINADO("oferecer_guardar_combinado", CONSULTA, NENHUM, GERAL, null, "MARCA_ALTERAR"),
@@ -61,7 +63,7 @@ public enum OperacaoDoAgente {
     VER_ANAMNESE_ALUNO("ver_anamnese_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "ANAMNESE_LER", "ALUNO_SENSIVEL_LER"),
     VER_EXAMES_ALUNO("ver_exames_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "EXAME_LER", "ALUNO_SENSIVEL_LER"),
     VER_FOTOS_ALUNO("ver_fotos_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, "fotos", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"),
-    VER_LESOES_ALUNO("ver_lesoes_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "ALUNO_SENSIVEL_LER"),
+    VER_CUIDADOS_ALUNO("ver_cuidados_aluno", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null, "ALUNO_SENSIVEL_LER"),
     VER_RESPOSTAS_ATUALIZACOES("ver_respostas_atualizacoes", CONSULTA, ALUNO_DA_CONVERSA, SAUDE, null,
             "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"),
     ANOTAR_O_QUE_LEVEI_EM_CONTA("anotar_o_que_levei_em_conta", PROPOSTA, ALUNO_DA_CONVERSA, GERAL, null, "ALUNO_LER"),

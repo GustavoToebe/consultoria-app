@@ -127,13 +127,13 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get(url, comSensivel, 200).toString()).contains("Dor leve", "Cadeira do canto");
         JsonNode lista = api.get(url, semSensivel, 200);
         assertThat(lista.toString()).doesNotContain("Dor leve", "Cadeira do canto");
-        // No progresso, o nome da posição do seletor segue a mesma regra; o ponto e o id continuam.
+        // No progresso, o nome da posição da alavanca segue a mesma regra; o ponto e o id continuam.
         String progresso = "/alunos/" + alunoId + "/progresso?exercicioId=" + treino.exercicioId();
         assertThat(api.get(progresso, comSensivel, 200).toString()).contains("Cadeira do canto · Perfil 5");
         assertThat(api.get(progresso, semSensivel, 200).toString()).contains("p5").doesNotContain("Cadeira do canto");
         // A série continua lá, só sem a observação; e o aluno vê a própria.
         assertThat(lista.get(0).get("sessoes").get(0).get("exercicios").get(0).get("series")).hasSize(1);
-        // Só os ids do aparelho e da posição do seletor, sem montagem nem nome: basta para não comparar aparelhos ou posições diferentes.
+        // Só os ids do aparelho e da posição da alavanca, sem montagem nem nome: basta para não comparar aparelhos ou posições diferentes.
         JsonNode serie = lista.get(0).get("sessoes").get(0).get("exercicios").get(0).get("series").get(0);
         assertThat(serie.get("perfilId").asString()).isEqualTo("a1|p5");
         assertThat(serie.path("montagem").isNull() || serie.path("montagem").isMissingNode()).isTrue();
@@ -558,9 +558,9 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/execucoes/lote", aluno, Map.of("registros", grande), 400);
     }
 
-    /** Chave desligada (22/12): a cor do tipo fica na metodologia do treinador e não vai no pacote (app antigo a recusa). */
+    /** A cor que o treinador escolheu para o tipo na metodologia chega no pacote do aluno. */
     @Test
-    void pacoteDoAlunoNaoLevaACorDoTipoDeSerie() throws Exception {
+    void pacoteDoAlunoLevaACorDoTipoDeSerie() throws Exception {
         JsonNode metodologia = api.get("/receitas?tipo=METODOLOGIA", treinador, 200).get(0);
         String receita = "/receitas/" + metodologia.get("id").asString();
         tools.jackson.databind.node.ObjectNode conteudo = (tools.jackson.databind.node.ObjectNode) metodologia.get("conteudo");
@@ -574,7 +574,7 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get(receita, treinador, 200).at("/conteudo/tipos/0/cor").asString()).isEqualTo("#5B21B6");
         JsonNode tipos = api.get("/aluno/painel", outro, 200).at("/treino/conteudo/metodologia/configuracao/tipos");
         assertThat(tipos.size()).isPositive();
-        assertThat(tipos.valueStream().anyMatch(t -> t.has("cor"))).isFalse();
+        assertThat(tipos.valueStream().map(t -> t.path("cor").asString(""))).contains("#5B21B6");
     }
 
     /**

@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.time.Duration;
@@ -38,6 +40,7 @@ public final class SessaoDeSuporte {
     /**
      * Nunca pelo suporte: a conta do usuário técnico (nome, senha, MFA, push, termos, Google Agenda), as sessões de autenticação, a fatura do cliente
      * com a Central e a equipe (convite, membros, perfis: senão o operador criaria um Administrador permanente para si).
+     * Tarefas são lista pessoal e sem auditoria própria.
      */
     static final List<RequestMatcher> CONTA_E_EQUIPE = List.of(
             CAMINHO.matcher("/auth/**"), CAMINHO.matcher("/eu"), CAMINHO.matcher("/eu/**"),
@@ -45,7 +48,8 @@ public final class SessaoDeSuporte {
             CAMINHO.matcher("/minha-conta"), CAMINHO.matcher("/minha-conta/**"),
             CAMINHO.matcher("/usuarios"), CAMINHO.matcher("/usuarios/**"), CAMINHO.matcher("/perfis"), CAMINHO.matcher("/perfis/**"),
             // A conta do Google é pessoal: o operador não liga a dele ao usuário técnico.
-            CAMINHO.matcher("/agenda/google/**"));
+            CAMINHO.matcher("/agenda/google/**"),
+            CAMINHO.matcher("/tarefas"), CAMINHO.matcher("/tarefas/**"));
 
     /**
      * Dinheiro, WhatsApp e acesso do aluno: barrados até o Gustavo decidir (recomendação da revisão de segurança, 10/12). Para
@@ -53,6 +57,14 @@ public final class SessaoDeSuporte {
      */
     static final List<RequestMatcher> SENSIVEIS = List.of(
             CAMINHO.matcher("/financeiro/formas-de-recebimento"), CAMINHO.matcher("/financeiro/formas-de-recebimento/**"),
+            // Criar, editar e copiar os dados de uma conta: trocar o número desvia pagamento. "padroes" não é uma conta.
+            CAMINHO.matcher(HttpMethod.POST, "/financeiro/contas"),
+            new AndRequestMatcher(CAMINHO.matcher(HttpMethod.PUT, "/financeiro/contas/{id}"),
+                    new NegatedRequestMatcher(CAMINHO.matcher("/financeiro/contas/padroes"))),
+            CAMINHO.matcher(HttpMethod.POST, "/financeiro/contas/{id}/dados"),
+            // Excluir ou arquivar tira a conta dos padrões e, ao excluir, apaga os dados.
+            CAMINHO.matcher(HttpMethod.DELETE, "/financeiro/contas/{id}"),
+            CAMINHO.matcher(HttpMethod.POST, "/financeiro/contas/{id}/arquivar"),
             CAMINHO.matcher("/financeiro/overtraining-pay"), CAMINHO.matcher("/financeiro/overtraining-pay/**"),
             CAMINHO.matcher("/financeiro/recebimento-online"), CAMINHO.matcher("/financeiro/recebimento-online/**"),
             CAMINHO.matcher("/financeiro/kiwify"), CAMINHO.matcher("/financeiro/kiwify/**"),

@@ -12,7 +12,7 @@ import type { PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FAIXA_LARGA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
-import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { AlcaDeArraste, type ForaDaLista, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Cartao } from '../../ui/Cartao';
 import { Folha } from '../../ui/Folha';
 import { ItemDeLista } from '../../ui/ItemDeLista';
@@ -73,7 +73,7 @@ const cargaNaLinha = (e: ExercicioPlano, config: Configuracao) =>
  */
 export function folhaDaPendencia(campo: string, exercicio: ExercicioPlano, config: Configuracao): FolhaDoSimples | null {
   if (campo === 'nome' || campo === 'videoUrl') return 'nomeEVideo';
-  if (campo === 'observacao' || campo === 'cadencia' || campo === 'isometriaSegundos') return 'observacao';
+  if (campo === 'observacao' || campo === 'cadencia' || campo === 'isometriaSegundos' || campo.startsWith('perfilDeResistencia')) return 'observacao';
   if (campo.startsWith('alternativas')) return 'alternativas';
   if (/^series\[\d+\]\.carga\b/.test(campo) && cargaNaLinha(exercicio, config)) return 'carga';
   return null;
@@ -110,6 +110,8 @@ export interface PropsDaListaSimples {
    * houver; sem ele o "Desfazer" do aviso solta a linha de volta.
    */
   aoMudarExercicios: (fn: (exercicios: ExercicioPlano[]) => ExercicioPlano[]) => (() => void) | void;
+  /** As abas das outras sessões, onde a linha arrastada também cai. */
+  paraOutraSessao?: ForaDaLista;
   aoEditarNoAvancado: (uid: string) => void;
   aoNovoExercicio: () => void;
   aoNovoCardio: () => void;
@@ -166,6 +168,9 @@ export function ListaSimples(p: PropsDaListaSimples) {
   const indiceDaFolha = folha ? exercicios.findIndex((e) => e.uid === folha.uid) : -1;
   const daFolha = indiceDaFolha >= 0 ? exercicios[indiceDaFolha] : null;
   const propsDaFolha = daFolha ? p.propsDe(daFolha, indiceDaFolha) : null;
+  // Uma folha de cada vez: a da observação fecha antes de abrir a da biblioteca.
+  const adicionarDaFolha = propsDaFolha?.aoAdicionarNaBiblioteca;
+  const salvarNaBiblioteca = adicionarDaFolha && (() => { fechar(); adicionarDaFolha(); });
   const indiceDoMenu = menuUid ? exercicios.findIndex((e) => e.uid === menuUid) : -1;
   const doMenu = indiceDoMenu >= 0 ? exercicios[indiceDoMenu] : null;
 
@@ -179,6 +184,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
       if (destino === null || destino === de) return null;
       return p.aoMudarExercicios((atuais) => moverNoSimples(atuais, de, para));
     },
+    fora: p.paraOutraSessao,
   });
 
   const acoesDoMenu = (e: ExercicioPlano, i: number): AcaoDoMenu[] => {
@@ -246,7 +252,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
       ) : lista}
       {doMenu ? <FolhaDeAcoes titulo={doMenu.nome.trim() || 'Exercício sem nome'} aoFechar={() => setMenuUid(null)} acoes={acoesDoMenu(doMenu, indiceDoMenu)} /> : null}
       {daFolha && propsDaFolha && folha?.qual === 'observacao'
-        ? <FolhaObservacaoDoExercicio exercicio={daFolha} erros={propsDaFolha.erros} aoMudar={propsDaFolha.aoMudar} aoFechar={fechar} /> : null}
+        ? <FolhaObservacaoDoExercicio exercicio={daFolha} erros={propsDaFolha.erros} aoMudar={propsDaFolha.aoMudar} aoSalvarNaBiblioteca={salvarNaBiblioteca} aoFechar={fechar} /> : null}
       {daFolha && propsDaFolha && folha?.qual === 'nomeEVideo'
         ? <FolhaNomeEVideo exercicio={daFolha} erros={propsDaFolha.erros} aoMudar={propsDaFolha.aoMudar} aoFechar={fechar} /> : null}
       {daFolha && propsDaFolha?.aoAdicionarAlternativa && propsDaFolha.aoTrocarEmTodas && folha?.qual === 'alternativas'

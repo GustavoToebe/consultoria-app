@@ -461,6 +461,29 @@ class PainelContagensIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/painel/contadores-menu", membroCom(Set.of("PAINEL_VER", "ALUNO_LER")), 200).path("semRegistro").isNull()).isTrue();
     }
 
+    @Test
+    void telaSemRegistroSeparaPorMotivoNoEscopoDeQuemPede() throws Exception {
+        JsonNode membro = membroCom(Set.of("PAINEL_VER", "REGISTRO_LER", "ALUNO_LER"));
+        // Tem acesso (foi convidado e criou a senha), mas nunca abriu uma sessão: o login do convite é desfeito à mão.
+        UUID nuncaEntrou = alunoComAcesso(membro, "Aluno que nunca entrou");
+        api.publicarTreinoHa(admin, nuncaEntrou, 30, jdbc);
+        assertThat(jdbc.update("update usuario set ultimo_login_em = null where id = (select usuario_id from aluno where id = ?)",
+                nuncaEntrou)).isEqualTo(1);
+        UUID semRegistrar = alunoComAcesso(membro, "Aluno que entrou e não registrou");
+        api.publicarTreinoHa(admin, semRegistrar, 20, jdbc);
+        UUID parou = aluno(admin, "Aluno que parou");
+        registrarEm(parou, hoje.minusDays(10));
+
+        Map<String, JsonNode> itens = porId(api.get("/painel/sem-registro?dias=7", admin, 200).path("itens"));
+        assertThat(itens.get(nuncaEntrou.toString()).path("motivo").asString()).isEqualTo("NUNCA_ENTROU");
+        assertThat(itens.get(semRegistrar.toString()).path("motivo").asString()).isEqualTo("NAO_REGISTROU");
+        assertThat(itens.get(parou.toString()).path("motivo").asString()).isEqualTo("PAROU");
+        // "Meus alunos" continua valendo e outra consultoria não vê ninguém.
+        assertThat(porId(api.get("/painel/sem-registro?dias=7&meus=true", membro, 200).path("itens")).keySet())
+                .containsExactlyInAnyOrder(nuncaEntrou.toString(), semRegistrar.toString());
+        assertThat(api.get("/painel/sem-registro?dias=7", api.novoTreinador(), 200).path("itens")).isEmpty();
+    }
+
     /** Aluno com acesso que só lança cardio por conta própria, se tanto. */
     private record Cardista(UUID id, JsonNode login) {
     }

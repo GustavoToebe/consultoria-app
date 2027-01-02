@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -176,7 +177,10 @@ class CobrancaAvulsaIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(erro.get("codigo").asString()).isEqualTo("COBRANCA_AVULSA_INVALIDA");
         assertThat(campos(erro)).containsExactlyInAnyOrder("alunoIds[1]", "descricao", "valorCentavos", "primeiroVencimento", "parcelas");
-        assertThat(erro.toString()).doesNotContain(longa).doesNotContain("1999").doesNotContain("descricao-longa");
+        // Sem o instante e o id da requisição, que mudam a cada chamada e podem trazer "1999" por acaso.
+        ObjectNode semVolateis = ((ObjectNode) erro).deepCopy();
+        semVolateis.remove(List.of("timestamp", "requestId"));
+        assertThat(semVolateis.toString()).doesNotContain(longa).doesNotContain("1999").doesNotContain("descricao-longa");
 
         // Cada limite sozinho.
         assertThat(campos(api.post(ROTA, admin, corpo(List.of(), "X", 100, hoje, 1), 422))).containsExactly("alunoIds");

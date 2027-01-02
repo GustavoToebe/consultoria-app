@@ -97,8 +97,8 @@ export function ParaFazer({ estreito = false }: {
         ) : null}
         {item ? <ItemDeLista titulo={item.titulo} detalhe={item.detalhe} Icone={FileText} {...comSelo(item)} href="/aluno/atualizacao" /> : null}
         {coletaPedida ? <ItemDeLista titulo="Nova avaliação pedida" detalhe="Medidas e fotos para o seu treinador" Icone={Ruler} href="/aluno/historico?aba=corpo" /> : null}
-        {pausa ? <ItemDeLista titulo={pausa.titulo} detalhe={pausa.detalhe} Icone={CirclePause} {...comSelo(pausa)} href="/aluno/conta" /> : null}
-        {pagamento ? <ItemDeLista titulo={pagamento.titulo} detalhe={pagamento.detalhe} Icone={Wallet} {...comSelo(pagamento)} href="/aluno/conta" /> : null}
+        {pausa ? <ItemDeLista titulo={pausa.titulo} detalhe={pausa.detalhe} Icone={CirclePause} {...comSelo(pausa)} href="/aluno/conta?secao=plano" /> : null}
+        {pagamento ? <ItemDeLista titulo={pagamento.titulo} detalhe={pagamento.detalhe} Icone={Wallet} {...comSelo(pagamento)} href="/aluno/conta?secao=plano" /> : null}
         {avisosVisiveis.map((aviso) => (
           <ItemDeLista
             key={aviso.id}

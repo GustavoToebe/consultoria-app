@@ -128,7 +128,7 @@ export function FormularioDaSatisfacao({ areas, aoEnviado, aoIndisponivel }: {
                 aoMudar={(v) => mudar({ autorizaContato: v === 'sim' })} erro={tentou && r.nota !== null && r.autorizaContato === null ? 'Escolha Sim ou Não.' : null} />
             </> : null}
             {passo === 'AREAS' ? <>
-              <Texto variante="suave">Dê uma nota de 0 a 10 para cada área, ou marque Não se aplica.</Texto>
+              <Texto>Dê uma nota de 0 a 10 para cada área, ou marque Não se aplica.</Texto>
               {areas.map((a) => (
                 <ReguaDeNota key={a.codigo} testID={`area-${a.codigo}`} rotulo={a.nome} naoSeAplica valor={r.areas[a.codigo] ?? null}
                   aoMudar={(nota) => { setR((atual) => ({ ...atual, areas: { ...atual.areas, [a.codigo]: nota } })); setErro(null); }}

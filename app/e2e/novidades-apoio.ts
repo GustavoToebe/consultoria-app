@@ -1,6 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { historicoAssentado } from './historico';
 
 /**
  * Apoio dos e2e das Novidades (`novidades.spec.ts`, a página, e `novidades-janela.spec.ts`, a janela de entrada): as
@@ -50,13 +51,10 @@ export async function abrir(page: Page, largura: number, caminho: string, api: R
 
 export const janela = (page: Page) => page.getByRole('dialog', { name: 'O que há de novo' });
 
-/** Fechar a Folha volta a entrada dela no histórico (`history.go`, assíncrono): recarregar antes do `popstate` aborta a navegação. */
-export const historicoAssentou = (page: Page) => page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
-
 /** Recarrega e espera o app ler o estado de novo e redesenhar a Ajuda: só então "a janela não abriu" quer dizer algo. */
 export async function recarregarSemJanela(page: Page, leituras: () => number) {
   const antes = leituras();
-  await historicoAssentou(page);
+  await historicoAssentado(page);
   await page.reload();
   await expect.poll(leituras).toBeGreaterThan(antes);
   await expect(page.getByRole('heading', { level: 1, name: 'Ajuda', exact: true })).toBeVisible();

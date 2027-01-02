@@ -10,6 +10,7 @@ import { contornoDoCartao } from '../dominio/preferencias';
 import { nomeComDia, rotuloDoTipo } from '../dominio/semana';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, marcaAoPassar, RAIO, RAIO_CONTROLE, textoSobre } from '../tema/tokens';
+import { Botao } from '../ui/Botao';
 import { Alerta, MensagemErro } from '../ui/Estados';
 import { LinkTexto } from '../ui/LinkTexto';
 import { sobre } from '../ui/sobre';
@@ -18,8 +19,10 @@ import { useMovimentoReduzido } from '../ui/useMovimentoReduzido';
 
 interface Props {
   estado: EstadoDoHoje;
-  /** "Ver meu treino →": só abre a lista do dia, nada inicia nem conclui. */
+  /** "Ver a lista" e "Continuar treino →": só abrem a lista do dia, nada inicia nem conclui. */
   aoVerTreino: () => void;
+  /** "Começar treino": começa e abre o primeiro exercício por fazer. Sem ele (nenhum por fazer), só "Ver a lista". */
+  aoComecar?: () => void;
   /** "Escolher treino" (plano sem dia fixo): leva às divisões da semana. */
   aoEscolher: () => void;
   /** Falha ao carregar o plano: texto da API e "Tentar de novo". */
@@ -40,10 +43,10 @@ interface Props {
  * "Hoje" no início do aluno: o cartão é neutro em todo estado (superfície e `divisor`, Gustavo, 25/11: sem cartão pintado
  * nem faixa); no treino do dia e no plano sem dia fixo a marca fica só no rótulo ("TREINO C", `marcaTexto`) e no botão,
  * o único primário da tela (desenho do `Botao` primário, fundo `marcaPeca`). O cartão não é mais
- * todo um toque: a ação é o botão "Ver meu treino →", que abre a lista do dia (cada exercício se abre e se marca por lá).
+ * todo um toque: a ação é o "Começar treino", com o "Ver a lista" (secundário) ao lado para consultar antes.
  * Falha ao carregar nunca é mostrada como "treino não publicado".
  */
-export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, concluido, emAndamento, descarte, comExercicios = false }: Props) {
+export function CartaoHoje({ estado, aoVerTreino, aoComecar, aoEscolher, erro, proximo, concluido, emAndamento, descarte, comExercicios = false }: Props) {
   const { cores, marcaTexto, marcaPeca, preferencias } = useTema();
   const reduzido = useMovimentoReduzido();
   // O contorno do `Cartao` (`divisor`; `bordaCampo` no contraste alto), para o Hoje não ficar mais apagado que os vizinhos.
@@ -62,7 +65,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
     return (
       <View style={[estilos.cartao, neutro]}>
         <Texto variante="bloco" nivel={3}>Seu treino está sendo preparado</Texto>
-        <Texto variante="suave">Seu treinador ainda não publicou o treino. Quando ele publicar, ele aparece aqui.</Texto>
+        <Texto>Seu treinador ainda não publicou o treino. Quando ele publicar, ele aparece aqui.</Texto>
       </View>
     );
   }
@@ -74,7 +77,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
           <Moon size={20} color={cores.textoSuave} aria-hidden />
           <Texto variante="bloco" nivel={3}>Hoje é dia de descanso.</Texto>
         </View>
-        {cardio ? <Texto variante="suave">{estado.sessao ? `${rotuloDoTipo(estado.sessao)} · ${cardio}` : cardio}</Texto> : null}
+        {cardio ? <Texto>{estado.sessao ? `${rotuloDoTipo(estado.sessao)} · ${cardio}` : cardio}</Texto> : null}
         {proximo ? <Texto numerico>Próximo treino: {proximo}</Texto> : null}
         {/* Quem treina fora do dia previsto acha a saída aqui; secundário, porque descansar é o plano de hoje. */}
         <View style={estilos.linhaDoLink}><LinkTexto href="/aluno/treino" texto="Treinar mesmo assim" /></View>
@@ -92,9 +95,10 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
 
   const treino = estado.tipo === 'treino';
   const andamento = treino && !concluido ? emAndamento ?? null : null;
-  const rotuloDoBotao = treino ? (concluido ? 'Ver resumo →' : andamento ? 'Continuar treino →' : 'Ver meu treino →') : 'Escolher treino';
+  const comecar = treino && !concluido && !andamento ? aoComecar : undefined;
+  const rotuloDoBotao = treino ? (concluido ? 'Ver resumo →' : andamento ? 'Continuar treino →' : comecar ? 'Começar treino' : 'Ver a lista') : 'Escolher treino';
   const rotuloAcessivel = treino
-    ? `${concluido ? 'Ver resumo do treino' : andamento ? 'Continuar treino' : 'Ver meu treino'}: ${estado.sessao.nome}`
+    ? `${concluido ? 'Ver resumo do treino' : andamento ? 'Continuar treino' : rotuloDoBotao}: ${estado.sessao.nome}`
     : 'Escolher treino';
   // Botão na marca com o desenho do `Botao` primário: `marcaPeca` passa 3:1 sobre o cartão e o texto sobre ele, 4,5:1.
   const textoDoBotao = textoSobre(marcaPeca);
@@ -110,7 +114,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={rotuloAcessivel}
-          onPress={treino ? (concluido ? concluido.aoVerResumo : aoVerTreino) : aoEscolher}
+          onPress={treino ? (concluido ? concluido.aoVerResumo : comecar ?? aoVerTreino) : aoEscolher}
           style={(estado) => [
             estilos.botao,
             !reduzido && Platform.OS === 'web' ? estilos.transicao : null,
@@ -119,7 +123,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
           ]}>
           <Texto style={[estilos.botaoTexto, { color: textoDoBotao }]}>{rotuloDoBotao}</Texto>
         </Pressable>
-        {treino && !concluido && !andamento ? <Texto variante="pequeno" style={estilos.nota}>Consulte a lista antes de começar.</Texto> : null}
+        {treino && comecar ? <Botao rotulo="Ver a lista" rotuloAcessivel={`Ver a lista: ${estado.sessao.nome}`} tipo="secundario" aoTocar={aoVerTreino} /> : null}
         {andamento ? descarte : null}
       </View>
     </View>
@@ -168,5 +172,4 @@ const estilos = StyleSheet.create({
   botaoTexto: { fontFamily: fontes.semi, fontSize: 15, textAlign: 'center' },
   apertado: { transform: [{ translateY: 1 }, { scale: 0.98 }] },
   transicao: { transitionProperty: 'background-color, border-color, transform', transitionDuration: '120ms' } as ViewStyle,
-  nota: { flexShrink: 1, minWidth: 140 },
 });

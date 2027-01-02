@@ -29,6 +29,15 @@ class AcessoPausadoInterceptorTest {
         assertThat(AcessoPausadoInterceptor.permitido("PUT", "/eu/senha")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/gamificacao/ranking/participacao")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/push-token")).isTrue();
+        // Retirar a avaliação e as fotos da página da consultoria.
+        assertThat(AcessoPausadoInterceptor.permitido("GET", "/aluno/avaliacao")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("GET", "/aluno/avaliacao/resultados/" + java.util.UUID.randomUUID())).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/avaliacao")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/avaliacao/fotos")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/avaliacao")).isFalse();
+        // Retirar o uso do feedback em posts; o controller barra quem autoriza.
+        assertThat(AcessoPausadoInterceptor.permitido("GET", "/aluno/feedback-em-post")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/feedback-em-post")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/termos/aceite")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", COBRANCA + "/link")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/aluno/financeiro/cobrancas/"
