@@ -228,6 +228,27 @@ class ConversasAntigasEModelosIntegrationTest extends WhatsAppIntegrationTestBas
         return conversaAntiga(telefone, List.of(texto(telefone, wamid(), 1_700_000_000L, "antiga ficticia")));
     }
 
+    /** {@code para} nulo: a Meta não disse o destinatário. */
+    private static Map<String, Object> fotoDaEmpresa(String para) {
+        Map<String, Object> foto = new LinkedHashMap<>(Map.of("from", EMPRESA, "id", wamid(), "timestamp", "1700000100",
+                "type", "image", "image", Map.of("id", idDaMeta(), "mime_type", "image/jpeg")));
+        if (para != null) {
+            foto.put("to", para);
+        }
+        return foto;
+    }
+
+    @Test
+    void midiaAvulsaDaEmpresaVaiParaAConversaDoDestinatario() throws Exception {
+        cadastrar();
+        fila.rodar();
+        aviso("history", Map.of("messages", List.of(fotoDaEmpresa(CONTATO), fotoDaEmpresa(null))));
+        fila.rodar();
+        historico(0, 100, List.of(antiga(CONTATO)));
+        fila.rodar();
+        assertThat(mensagens(unicaConversa().path("id").asString())).hasSize(2);
+    }
+
     @Test
     void historicoDeQuemFoiRemovidoNaoVolta() throws Exception {
         cadastrar();
@@ -245,6 +266,10 @@ class ConversasAntigasEModelosIntegrationTest extends WhatsAppIntegrationTestBas
         historico(0, 33, List.of(antiga(semNono), antiga(outroDdd), antiga(segundo.destino()), antiga(CONTATO)));
         fila.rodar();
         assertThat(unicaConversa().path("telefone").asString()).contains("0001");
+        // Mídia que a empresa mandou ao removido: não volta nem vira conversa com o número da empresa.
+        aviso("history", Map.of("messages", List.of(fotoDaEmpresa(aluno.destino()))));
+        fila.rodar();
+        unicaConversa();
 
         api.delete("/whatsapp/conversas/" + unicaConversa().path("id").asString(), admin, 204);
         historico(1, 100, List.of(antiga(CONTATO)));

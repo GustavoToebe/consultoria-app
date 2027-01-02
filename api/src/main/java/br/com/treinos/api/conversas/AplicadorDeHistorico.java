@@ -187,7 +187,8 @@ class AplicadorDeHistorico {
             Conversa conversa = daFatia;
             boolean peloCelular;
             if (lote.conversa() == null) {
-                peloCelular = lote.pelaEmpresa();
+                // A mídia avulsa vem dos dois lados: saindo do número da empresa, o contato é o destinatário.
+                peloCelular = lote.pelaEmpresa() || daEmpresa(conexao, m.path("from").asString(""));
                 String telefone = AplicadorDeEventos.telefone(m.path(peloCelular ? "to" : "from").asString(""));
                 String usuario = AplicadorDeEventos.curto(m.path(peloCelular ? "to_user_id" : "from_user_id").asString(""), 160);
                 if ((telefone == null && usuario == null)
@@ -226,6 +227,11 @@ class AplicadorDeHistorico {
             fila.andarHistorico(a.consultoriaId(), 0, 0, novas[0]);
         }
         return true;
+    }
+
+    private static boolean daEmpresa(ConexaoDeConversas conexao, String de) {
+        String empresa = Objects.toString(conexao.getNumeroExibicao(), "").replaceAll("\\D", "");
+        return !empresa.isEmpty() && NumeroDoWhatsApp.variantes(empresa).contains(de);
     }
 
     private Conversa achar(ConexaoDeConversas conexao, String telefone, String usuario, Instant quando, int[] novas) {
