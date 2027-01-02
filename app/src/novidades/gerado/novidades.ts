@@ -121,6 +121,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-entrada-so-o-publico",
+    "data": "2027-01-02",
+    "titulo": "Cada tela de entrada aceita só o seu público",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Equipe",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O painel da consultoria só aceita contas da equipe, e a área do aluno só contas de aluno. Na outra tela, o aviso é o de e-mail ou senha inválidos.",
+    "corpo": "- Você e sua equipe entram em **overtraining.app/treinador/entrar**.\n- O aluno entra em **overtraining.app/aluno/entrar**.\n- Se alguém usar a tela do outro público, é só tocar no link que fica abaixo do formulário.",
+    "prs": [
+      706
+    ]
+  },
+  {
     "id": "nov-2027-01-feedback-do-aluno-em-post",
     "data": "2027-01-02",
     "titulo": "Use em um post o que o aluno escreveu, com a autorização dele",

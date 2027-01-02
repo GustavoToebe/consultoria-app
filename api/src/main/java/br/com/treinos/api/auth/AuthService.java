@@ -183,13 +183,20 @@ public class AuthService {
      * Uma: o login de sempre (segundo fator, senha provisória, sessão). Duas ou mais: devolve a {@link Escolha}, sem sessão, e a
      * pessoa termina em {@link #escolher}. O limite de tentativas é o do módulo, por IP e por e-mail (todas as contas juntas, D6).
      *
+     * <p>Cada entrada aceita só o seu público ({@code publico}; nulo = sem filtro): o filtro vem depois do limite e dos BCrypts e antes
+     * de todo o resto, então conta só do outro público responde, demora e conta igual à senha errada, e a escolha, o segundo fator e a
+     * senha provisória nunca a enxergam. É regra da tela, não de permissão (quem omite o campo entra como antes).
+     *
      * <p>Com a senha provisória do treinador ({@code trocarSenha}), a sessão só abre quando vem {@code novaSenha}: sem ela,
      * 401 {@code TROCA_DE_SENHA_NECESSARIA} (nenhuma sessão, nenhum registro de login). Sem a marca, {@code novaSenha} é ignorada.
      */
-    public Entrada entrar(String email, String senha, String codigoMfa, String novaSenha, String ip) {
+    public Entrada entrar(String email, String senha, Papel publico, String codigoMfa, String novaSenha, String ip) {
         String login = Emails.normalizar(email);
         limite.registrar(ip, login);
         List<Usuario> bateram = contasQueBatem(login, senha);
+        if (publico != null) {
+            bateram.removeIf(conta -> conta.getPapel() != publico);
+        }
         if (bateram.isEmpty()) {
             throw credenciaisInvalidas();
         }

@@ -214,6 +214,85 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.ler(login(email, ApiDeTeste.SENHA, true, 200)).path("usuario").path("papel").asString()).isEqualTo("TREINADOR");
     }
 
+    // ---- cada entrada aceita só o seu público ----
+
+    @Test
+    void contaDeOutroPublicoRespondeIgualASenhaErrada() throws Exception {
+        String soAluno = email;
+        alunoComSenha(ApiDeTeste.SENHA);
+        String soTreinador = ApiDeTeste.emailUnico("equipe");
+        api.cadastrarTreinador(soTreinador);
+
+        for (String[] caso : new String[][] {{soAluno, "TREINADOR", "ALUNO"}, {soTreinador, "ALUNO", "TREINADOR"}}) {
+            MvcResult outroPublico = loginNaEntrada(caso[0], ApiDeTeste.SENHA, caso[1], 401);
+            MvcResult errada = loginNaEntrada(caso[0], "senha-errada-000", caso[1], 401);
+            assertThat(erroSemIdentificadores(outroPublico)).isEqualTo(erroSemIdentificadores(errada));
+            assertThat(api.ler(outroPublico).path("codigo").asString()).isEqualTo("CREDENCIAIS_INVALIDAS");
+            assertThat(outroPublico.getResponse().getHeaderNames()).containsExactlyInAnyOrderElementsOf(errada.getResponse().getHeaderNames());
+            assertThat(outroPublico.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(c -> c.startsWith("TREINOS_REFRESH"));
+            assertThat(api.ler(loginNaEntrada(caso[0], ApiDeTeste.SENHA, caso[2], 200)).path("usuario").path("papel").asString())
+                    .isEqualTo(caso[2]);
+        }
+    }
+
+    @Test
+    void mesmoEmailESenhaNosDoisPublicosCadaEntradaAbreASuaContaSemEscolha() throws Exception {
+        alunoComSenha(ApiDeTeste.SENHA);
+        api.cadastrarTreinador(email);
+
+        for (String publico : List.of("ALUNO", "TREINADOR")) {
+            JsonNode resposta = api.ler(loginNaEntrada(email, ApiDeTeste.SENHA, publico, 200));
+            assertThat(resposta.has("escolha")).isFalse();
+            assertThat(resposta.path("usuario").path("papel").asString()).isEqualTo(publico);
+        }
+        // Sem o campo (aplicativo de computador já instalado): como antes.
+        escolhaDoLogin();
+        loginNaEntrada(email, ApiDeTeste.SENHA, "OUTRO", 400);
+    }
+
+    @Test
+    void escolhaDaEntradaSoValeParaAsContasDoPublico() throws Exception {
+        alunoComSenha(ApiDeTeste.SENHA);
+        alunoComSenha(ApiDeTeste.SENHA);
+        String treinadorId = api.cadastrarTreinador(email).path("usuario").path("id").asString();
+
+        JsonNode escolha = api.ler(loginNaEntrada(email, ApiDeTeste.SENHA, "ALUNO", 200)).path("escolha");
+
+        assertThat(escolha.path("contas")).hasSize(2);
+        escolha.path("contas").forEach(c -> assertThat(c.path("papel").asString()).isEqualTo("ALUNO"));
+        assertThat(escolher(escolha.path("token").asString(), treinadorId, null, 401).path("codigo").asString())
+                .isEqualTo("ESCOLHA_INVALIDA");
+    }
+
+    @Test
+    void entradaErradaNaoRevelaMfaNemSenhaProvisoria() throws Exception {
+        String alunoId = alunoComSenha(OUTRA_SENHA).path("usuario").path("id").asString();
+        banco.update("update usuario set trocar_senha = true where id = ?::uuid", alunoId);
+        JsonNode treinador = api.cadastrarTreinador(email);
+        String segredo = api.post("/eu/mfa/preparar", treinador, Map.of("senha", ApiDeTeste.SENHA), 200).path("segredo").asString();
+        api.post("/eu/mfa/ativar", treinador, Map.of("senha", ApiDeTeste.SENHA,
+                "codigo", MfaIntegrationTest.codigo(segredo, java.time.Instant.now().getEpochSecond() / 30)), 200);
+
+        assertThat(api.ler(loginNaEntrada(email, ApiDeTeste.SENHA, "ALUNO", 401)).path("codigo").asString())
+                .isEqualTo("CREDENCIAIS_INVALIDAS");
+        assertThat(api.ler(loginNaEntrada(email, ApiDeTeste.SENHA, "TREINADOR", 401)).path("codigo").asString())
+                .isEqualTo("MFA_NECESSARIO");
+        assertThat(api.ler(loginNaEntrada(email, OUTRA_SENHA, "TREINADOR", 401)).path("codigo").asString())
+                .isEqualTo("CREDENCIAIS_INVALIDAS");
+        assertThat(api.ler(loginNaEntrada(email, OUTRA_SENHA, "ALUNO", 401)).path("codigo").asString())
+                .isEqualTo("TROCA_DE_SENHA_NECESSARIA");
+    }
+
+    @Test
+    void senhaCertaNaEntradaErradaContaNoLimiteComoSenhaErrada() throws Exception {
+        api.cadastrarTreinador(email);
+        for (int i = 0; i < 10; i++) {
+            loginNaEntrada(email, ApiDeTeste.SENHA, "ALUNO", 401);
+        }
+        MvcResult bloqueada = loginNaEntrada(email, ApiDeTeste.SENHA, "TREINADOR", 429);
+        assertThat(bloqueada.getResponse().getHeader(HttpHeaders.RETRY_AFTER)).isNotBlank();
+    }
+
     // ---- código por e-mail ----
 
     @Test
@@ -344,6 +423,20 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
             req.header("X-Treinos-Cliente", "nativo");
         }
         return mvc.perform(req).andExpect(status().is(esperado)).andReturn();
+    }
+
+    private MvcResult loginNaEntrada(String conta, String senha, String publico, int esperado) throws Exception {
+        return mvc.perform(post("/auth/login").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email", conta, "senha", senha, "publico", publico))))
+                .andExpect(status().is(esperado)).andReturn();
+    }
+
+    private Map<String, String> erroSemIdentificadores(MvcResult r) throws Exception {
+        Map<String, String> campos = new HashMap<>();
+        api.ler(r).properties().forEach(e -> campos.put(e.getKey(), e.getValue().toString()));
+        assertThat(campos.remove("timestamp")).isNotNull();
+        assertThat(campos.remove("requestId")).isNotNull();
+        return campos;
     }
 
     private JsonNode escolhaDoLogin() throws Exception {

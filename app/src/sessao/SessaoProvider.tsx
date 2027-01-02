@@ -26,7 +26,7 @@ import {
 } from '../api/cliente';
 import { encerrarSinalAberto } from '../api/treinoAoVivo';
 import * as rotas from '../api/rotas';
-import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, RespostaDeEntrada, Marca, UsuarioResumo, PerfilDaEquipe, OrigemDoPrazo } from '../api/tipos';
+import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, RespostaDeEntrada, Marca, UsuarioResumo, PerfilDaEquipe, OrigemDoPrazo, Papel } from '../api/tipos';
 import { copiaSemUsoDeveSair } from '../dominio/copiaSemUso';
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
@@ -201,7 +201,7 @@ interface ValorSessao {
    * Abre a sessão e devolve `null`; quando a senha bate em mais de uma conta do e-mail (uma por consultoria), não abre nada e devolve
    * a `EscolhaDeConta` para a tela "Entrar como", que termina em `escolherConta`.
    */
-  entrar: (email: string, senha: string, codigoMfa?: string, turnstileToken?: string, novaSenha?: string) => Promise<EscolhaDeConta | null>;
+  entrar: (email: string, senha: string, codigoMfa?: string, turnstileToken?: string, novaSenha?: string, publico?: Papel) => Promise<EscolhaDeConta | null>;
   /** Login do aluno pelo código de 6 dígitos do e-mail (`/auth/otp/verificar`): como o `entrar`, inclusive a escolha. 401 e 429 sobem como `ErroApi`. */
   entrarComCodigo: (email: string, codigo: string) => Promise<EscolhaDeConta | null>;
   /**
@@ -1056,8 +1056,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       usuario: perfil?.usuario ?? null,
       marca: perfil?.marca ?? null,
       offline,
-      entrar: async (email, senha, codigoMfa, turnstileToken, novaSenha) =>
-        abrirOuEscolher(await rotas.entrar(email.trim(), senha, codigoMfa, turnstileToken, novaSenha)),
+      entrar: async (email, senha, codigoMfa, turnstileToken, novaSenha, publico) =>
+        abrirOuEscolher(await rotas.entrar(email.trim(), senha, codigoMfa, turnstileToken, novaSenha, publico)),
       escolherConta: async (token, usuarioId, codigoMfa, novaSenha) =>
         abrir(await rotas.escolherConta(token, usuarioId, codigoMfa, novaSenha)),
       confirmarCadastroTreinador: async (codigo, senha, aceitouTermos, versaoTermos) =>

@@ -1,5 +1,6 @@
 package br.com.treinos.api.auth.dto;
 
+import br.com.treinos.api.auth.Papel;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -12,7 +13,9 @@ public record LoginRequest(
         /** Token do Turnstile (uso único); só é exigido com a verificação humana ligada. */
         @Size(max = 2048) String turnstileToken,
         /** Só no primeiro acesso com a senha provisória do treinador: a senha que o aluno escolheu. */
-        @Size(max = 200) String novaSenha) {
+        @Size(max = 200) String novaSenha,
+        /** A área da tela de entrada: só conta desse papel entra. Ausente (aplicativo de computador instalado, scripts) = sem filtro. */
+        Papel publico) {
     @Override
     public String toString() {
         return "LoginRequest[email=***]";

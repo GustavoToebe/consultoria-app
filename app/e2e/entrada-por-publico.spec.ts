@@ -7,9 +7,9 @@ import { caixaParada } from './layoutEstavel';
 
 /*
  * Entrada por público (plano docs/planos/entrada-por-publico.md): `/aluno/entrar` e `/treinador/entrar` abrem o
- * formulário sem login e sem a escolha "Sou aluno/Sou treinador"; `/entrar` tem as duas opções. A URL só diz a área
- * desejada: depois do login a área abre pelo papel da conta, com aviso se a entrada era a do outro público. API
- * simulada, só dados fictícios, sem capturas salvas.
+ * formulário sem login e sem a escolha "Sou aluno/Sou treinador"; `/entrar` tem as duas opções. Cada entrada aceita só o
+ * seu público: o `publico` vai no login e a conta do outro vê o mesmo erro de senha errada. API simulada, só dados
+ * fictícios, sem capturas salvas.
  */
 
 const ENTRADAS = [
@@ -312,29 +312,38 @@ test('mostrar senha: nome fixo, estado em aria-pressed e preenchimento automáti
 });
 
 for (const caso of [
-  { entrada: '/aluno/entrar', conta: TREINADOR, area: /\/treinador$/, aviso: 'Sua conta é do painel da consultoria. Abrimos a área certa.' },
-  { entrada: '/treinador/entrar', conta: ALUNO, area: /\/aluno$/, aviso: 'Sua conta é da área do aluno. Abrimos a área certa.' },
-  { entrada: '/aluno/entrar', conta: ALUNO, area: /\/aluno$/, aviso: null },
-  { entrada: '/treinador/entrar', conta: TREINADOR, area: /\/treinador$/, aviso: null },
+  { entrada: '/aluno/entrar', conta: ALUNO, deOutro: TREINADOR, area: /\/aluno$/ },
+  { entrada: '/treinador/entrar', conta: TREINADOR, deOutro: ALUNO, area: /\/treinador$/ },
 ]) {
-  test(`login de ${caso.conta.papel} por ${caso.entrada}: abre a área do papel da conta${caso.aviso ? ', com aviso' : ''}`, async ({ page }) => {
+  test(`${caso.entrada}: conta do outro público vê o erro de senha errada; a de ${caso.conta.papel} entra`, async ({ page }) => {
     const depois = await sessao(page, caso.conta);
-    const { pedidos } = await simularApi(page, {
+    const { pedidos, errosDaPagina } = await simularApi(page, {
       ...depois,
       // Abre anônimo (refresh recusado); o papel chega só na resposta do login.
       'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
-      'POST /auth/login': login(caso.conta),
+      // Como a API: conta de outro papel que não o `publico` da entrada responde igual à senha errada.
+      'POST /auth/login': (pedido, route) => {
+        const corpo = pedido.corpo as { email: string; publico?: string };
+        const recusa = erroApi(401, 'E-mail ou senha inválidos.', 'CREDENCIAIS_INVALIDAS');
+        return corpo.email === caso.conta.email && corpo.publico === caso.conta.papel
+          ? json(route, (login(caso.conta) as { corpo: LoginResponse }).corpo)
+          : json(route, recusa.corpo, 401);
+      },
     });
     await page.goto(caso.entrada);
-    await campoEmail(page).fill(EMAIL);
+    await campoEmail(page).fill(caso.deOutro.email);
     await campoSenha(page).fill(SENHA);
     await botaoEntrar(page).click();
+    await expect(page.getByRole('alert')).toContainText('E-mail ou senha inválidos.');
+    await expect(page).toHaveURL(new RegExp(`${caso.entrada}$`));
+    await expect(campoEmail(page)).toHaveValue(caso.deOutro.email);
+
+    await campoEmail(page).fill(caso.conta.email);
+    await botaoEntrar(page).click();
     await expect(page).toHaveURL(caso.area);
-    if (caso.aviso) await expect(page.getByText(caso.aviso, { exact: true })).toBeVisible();
-    else await expect(page.getByText(/Abrimos a área certa/)).toHaveCount(0);
-    // A entrada não vai à API: o corpo do login é o de sempre.
-    const corpo = pedidos.find((p) => p.caminho === '/auth/login')?.corpo as Record<string, unknown>;
-    expect(Object.keys(corpo).sort()).toEqual(['email', 'senha']);
+    const corpos = pedidos.filter((p) => p.caminho === '/auth/login').map((p) => p.corpo);
+    expect(corpos).toEqual([caso.deOutro, caso.conta].map((u) => ({ email: u.email, senha: SENHA, publico: caso.conta.papel })));
+    expect(errosDaPagina).toEqual([]);
   });
 }
 

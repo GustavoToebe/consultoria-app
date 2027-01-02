@@ -57,7 +57,7 @@ test('senha provisória: o login pede a senha nova, confere as duas e entra depo
   await page.getByLabel('Repita a nova senha').fill(NOVA);
   await page.getByRole('button', { name: 'Salvar e entrar' }).click();
   await expect(page).not.toHaveURL(/entrar/);
-  expect(logins().at(-1)?.corpo).toMatchObject({ email: ALUNO.email, senha: PROVISORIA, novaSenha: NOVA });
+  expect(logins().at(-1)?.corpo).toMatchObject({ email: ALUNO.email, senha: PROVISORIA, novaSenha: NOVA, publico: 'ALUNO' });
   // A senha não fica guardada no navegador.
   const guardado = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
   expect(guardado).not.toContain(PROVISORIA);

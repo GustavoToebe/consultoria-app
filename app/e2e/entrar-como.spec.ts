@@ -10,6 +10,9 @@ import { CODIGO_VALIDO, configuracaoComCodigo, turnstileQueAprova } from './otp-
  * uma conta do mesmo e-mail; a tela lista as contas e a escolhida abre a sessão pelo `POST /auth/login/escolher`, com o MFA e a
  * área pelo papel como no login de uma conta. Token vencido e "Voltar" levam ao formulário; uma conta só segue direto. Só dados
  * fictícios.
+ *
+ * A lista simulada mistura os dois papéis só para percorrer as duas áreas: a API real devolve apenas as contas do público da
+ * entrada (`docs/planos/entrada-por-publico.md`).
  */
 const TOKEN = 'token-da-escolha-ficticio';
 const SENHA = 'senha-ficticia-123';
@@ -101,12 +104,11 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('senha com 2 contas: a de aluno abre a área do aluno, sem o aviso de entrada errada', async ({ page }) => {
+    test('senha com 2 contas: a de aluno abre a área do aluno', async ({ page }) => {
       const { pedidos } = await simularApi(page, await rotas(page));
       await entrarComSenha(page);
       await cartao(page, `Entrar como Aluno em ${CONTA_ALUNO.consultoriaNome}`).click();
       await expect(page).toHaveURL(/\/aluno$/);
-      await expect(page.getByText(/Abrimos a área certa/)).toHaveCount(0);
       expect(doCaminho(pedidos, '/auth/login/escolher').map((p) => p.corpo)).toEqual([{ token: TOKEN, usuarioId: ALUNO.id }]);
     });
 

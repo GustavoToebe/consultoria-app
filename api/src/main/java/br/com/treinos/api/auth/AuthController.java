@@ -85,8 +85,8 @@ public class AuthController {
         DestinoCliente cliente = DestinoCliente.de(http);
         AuthService.Entrada entrada;
         try {
-            entrada = authService.entrar(request.email(), request.senha(), request.codigoMfa(), request.novaSenha(),
-                    http.getRemoteAddr());
+            entrada = authService.entrar(request.email(), request.senha(), request.publico(), request.codigoMfa(),
+                    request.novaSenha(), http.getRemoteAddr());
         } catch (LimiteLoginException bloqueado) {
             // Só a tentativa que cruza o limite vira auditoria; as demais da janela só recebem o 429.
             if (bloqueado.primeiroBloqueio()) {
