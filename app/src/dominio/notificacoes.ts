@@ -1,4 +1,4 @@
-import type { ItemDoSino } from '../api/tipos';
+import type { ItemDoSino, PreferenciasDoSino } from '../api/tipos';
 import type { Novidade } from '../novidades/leitura';
 import { textoDaSemana } from '../novidades/regras';
 import { plural, segundaDaSemana } from './formatos';
@@ -35,7 +35,7 @@ export function destinoValido(destino: string | null | undefined): string | null
 }
 
 /** O nome do ícone (a tela traduz para o `lucide`): um por tipo, `sino` para o que não se conhece. */
-export type IconeDoSino = 'calendario' | 'treino' | 'alerta' | 'nota' | 'cobranca' | 'pausa' | 'retorno' | 'satisfacao' | 'exame' | 'desafio' | 'mensagem' | 'comunicado' | 'conquista' | 'novidade' | 'interessado' | 'sino';
+export type IconeDoSino = 'calendario' | 'treino' | 'alerta' | 'nota' | 'cobranca' | 'pausa' | 'retorno' | 'satisfacao' | 'exame' | 'desafio' | 'mensagem' | 'comunicado' | 'conquista' | 'novidade' | 'interessado' | 'contrato' | 'pago' | 'sino';
 
 const ICONES: Readonly<Record<string, IconeDoSino>> = {
   COMPROMISSO: 'calendario',
@@ -61,6 +61,9 @@ const ICONES: Readonly<Record<string, IconeDoSino>> = {
   ALUNO_RECEBIDO: 'interessado',
   TESTE_GRATIS: 'cobranca',
   NOVIDADE: 'novidade',
+  ATRASO_AVISADO: 'calendario',
+  CONTRATO_ASSINADO: 'contrato',
+  COBRANCA_PAGA: 'pago',
 };
 
 export const iconeDoTipo = (tipo: string): IconeDoSino => (Object.hasOwn(ICONES, tipo) ? ICONES[tipo] : 'sino');
@@ -107,6 +110,9 @@ const VARIOS: Readonly<Record<string, { titulo: (n: number) => string; destino: 
   EXAME_ENVIADO: { titulo: (n) => `${n} exames enviados`, destino: '/treinador/alunos' },
   INSCRICAO_NOVA: { titulo: (n) => `${n} interessados novos`, destino: '/treinador/interessados' },
   INSCRICAO_PAGA: { titulo: (n) => `${n} interessados pagaram, falta aprovar`, destino: '/treinador/interessados' },
+  ATRASO_AVISADO: { titulo: (n) => `${n} atrasos avisados`, destino: '/treinador/atualizacoes?situacao=AVISARAM_ATRASO' },
+  CONTRATO_ASSINADO: { titulo: (n) => `${n} contratos assinados`, destino: '/treinador/contratos' },
+  COBRANCA_PAGA: { titulo: (n) => `${n} cobranças pagas`, destino: '/treinador/financeiro?aba=cobrancas&situacao=PAGA' },
 };
 
 /**
@@ -205,3 +211,16 @@ export function agruparPorPeriodo<T extends { dia: string }>(linhas: readonly T[
  * (sem sobrar "!" nem virar link). shortcut: imagem fora do corpo; quando o leitor ganhar imagem (decisão 5 do plano), tirar.
  */
 export const corpoSemImagens = (corpo: string): string => corpo.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+
+/** Os avisos que cada um liga ou desliga no próprio sino, com quem pode ver (o espelho de `AvisoDoSino`, na API). */
+const DO_SINO: readonly { campo: keyof PreferenciasDoSino; rotulo: string; permissoes: readonly string[]; chave?: 'contratosHabilitados' | 'cobrancaOnline' }[] = [
+  { campo: 'atraso', rotulo: 'Atraso avisado na atualização', permissoes: ['ATUALIZACAO_LER', 'ALUNO_SENSIVEL_LER'] },
+  { campo: 'mensagem', rotulo: 'Resposta de aluno às mensagens', permissoes: ['ALUNO_LER', 'ALUNO_SENSIVEL_LER', 'REGISTRO_LER'] },
+  { campo: 'contrato', rotulo: 'Contrato assinado', permissoes: ['ALUNO_LER', 'CONTRATO_LER'], chave: 'contratosHabilitados' },
+  { campo: 'cobrancaPaga', rotulo: 'Cobrança paga online', permissoes: ['ALUNO_LER', 'FINANCEIRO_LER'], chave: 'cobrancaOnline' },
+  { campo: 'interessado', rotulo: 'Interessado (novo ou que pagou)', permissoes: ['INSCRICAO_LER'] },
+];
+
+/** Os interruptores que esta pessoa vê: só os que ela pode ver e que existem na consultoria. */
+export const interruptoresDoSino = (pode: (permissao: string) => boolean, chaves: { contratosHabilitados: boolean; cobrancaOnline: boolean }) =>
+  DO_SINO.filter((i) => i.permissoes.every(pode) && (!i.chave || chaves[i.chave]));

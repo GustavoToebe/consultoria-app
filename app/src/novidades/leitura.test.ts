@@ -89,6 +89,13 @@ describe('lerNovidade', () => {
     expect(ler('\npublico: todos').problemas.some((p) => p.includes('publico:'))).toBe(true);
   });
 
+  it('a nova (de 02/01/2027 em diante) diz para quem é; as já publicadas ficam como estão', () => {
+    const ler = (data: string, linha = '') => lerNovidade(`${data}-agenda.md`, arquivo(`${BASE.replace('2026-12-08', data)}${linha}`));
+    expect(ler('2027-01-01').novidade?.publico).toBe('treinador');
+    expect(ler('2027-01-02').problemas.some((p) => p.includes('publico:'))).toBe(true);
+    for (const publico of ['treinador', 'aluno', 'interno']) expect(ler('2027-01-02', `\npublico: ${publico}`).problemas).toEqual([]);
+  });
+
   it('a interna não vai para o módulo do app', () => {
     const { novidade } = lerNovidade('2026-12-08-agenda.md', arquivo(`${BASE}\npublico: interno`));
     expect(moduloGerado([novidade!])).not.toContain('nov-teste-base');
