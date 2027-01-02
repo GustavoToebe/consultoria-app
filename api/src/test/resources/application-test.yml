@@ -180,6 +180,8 @@ treinos:
     chaves: "conversas:Y2hhdmUtd2hhdHNhcHAtc28tZGEtc3VpdGUtdGVzdGU="
     chave-ativa: conversas
     token-manual: true
+    # O job das conversas só roda quando o teste chama ConversasDaFila.rodar.
+    fila-agendada: false
   # Domínio de e-mail próprio ligado na suíte, com chave fictícia; o teste das rotas aponta a URL para o Resend de mentira. O modo
   # desligado tem a sua classe (DominioDeEmailDesligadoIntegrationTest).
   email-dominio:

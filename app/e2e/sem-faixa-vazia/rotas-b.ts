@@ -11,6 +11,7 @@ import { MUITOS_PLANOS, rotasDoFinanceiroB } from './dados-b/financeiro';
 import { INTERESSADO_ABERTO, ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
 import { ROTAS_AUTOMACOES } from './dados-b/automacoes';
+import { ANA, PERMISSOES_DAS_MENSAGENS, servidorDeConversas } from './dados-b/mensagens';
 import { POST_ABERTO, ROTAS_POSTS } from './dados-b/posts';
 import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
 import { DIETA, MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
@@ -18,6 +19,8 @@ import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionario
 
 /** Modelos e regras de quem edita (a base só lê contratos): os pontos de partida e o formulário do prazo. */
 const COM_CONTRATO_ALTERAR = { permissoes: [...ACESSO_TOTAL, 'CONTRATO_ALTERAR'] };
+/** Mensagens: a chave da plataforma ligada e as duas permissões (o servidor de mentira é por rota: nada aqui o altera). */
+const COM_MENSAGENS = { permissoes: [...ACESSO_TOTAL, ...PERMISSOES_DAS_MENSAGENS], whatsappConversasHabilitado: true };
 const PLANEJAMENTO = 'treinador/planejamento/index';
 // Frente 4 (D5): cada modelo tem a visualização (`/:id`, o `index`) e o editor (`/:id/editar`).
 const MODELO_ID = 'treinador/planejamento/modelo/[id]/editar';
@@ -297,6 +300,16 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/automacoes', nome: 'Automações · Para revisar', caminho: '/treinador/automacoes', api: ROTAS_AUTOMACOES, pronta: 'Aluno Fictício 01' },
   { arquivo: 'treinador/automacoes', nome: 'Automações · Regras', caminho: '/treinador/automacoes?aba=regras', api: ROTAS_AUTOMACOES, pronta: 'Pergunta da semana' },
   { arquivo: 'treinador/automacoes', nome: 'Automações · Histórico', caminho: '/treinador/automacoes?aba=historico', api: ROTAS_AUTOMACOES, pronta: 'Aluno Fictício 04' },
+  { arquivo: 'treinador/mensagens', nome: 'Mensagens', caminho: '/treinador/mensagens', api: servidorDeConversas().rotas, eu: COM_MENSAGENS, preparar: fixarHoje, pronta: 'Ana Fictícia',
+    faixaAceita: 'a coluna da conversa espera a escolha na lista ao lado, como o cliente de mensagens que a pessoa já usa' },
+  { arquivo: 'treinador/mensagens', nome: 'Mensagens · conversa aberta', caminho: '/treinador/mensagens', api: servidorDeConversas().rotas, eu: COM_MENSAGENS, preparar: fixarHoje, pronta: 'Ana Fictícia',
+    depoisDeAbrir: async (page) => {
+      await page.getByRole('button', { name: new RegExp(`^${ANA.nome}`) }).click();
+      await page.getByText('Vi sim, obrigada!').waitFor();
+      // Balões à esquerda e à direita não são colunas: a última mensagem é de um lado só.
+      await page.getByTestId('mensagens-da-conversa').locator('> div').evaluate((el) => el.setAttribute('data-colunas-livres', ''));
+    },
+    faixaAceita: 'fundo do chat: a mensagem recebida fica à esquerda e a enviada à direita, com largura de leitura no balão' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
   // Modelos e regras (14/12): com modelos (lista e prazo lado a lado, mesma altura) e sem nenhum (os pontos de partida em cartões).
   { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01', eu: COM_CONTRATO_ALTERAR,

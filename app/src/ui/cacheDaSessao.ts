@@ -99,6 +99,12 @@ export function aoConfirmarNaSessao<T>(aplicar: (valor: T) => void): (valor: T) 
   return (valor) => { if (daGeracao === geracao) aplicar(valor); };
 }
 
+/** Diz se a sessão ainda é a de agora: quem deixa um pedido para depois confere antes de mandá-lo. */
+export function marcaDaSessao(): () => boolean {
+  const daGeracao = geracao;
+  return () => daGeracao === geracao;
+}
+
 /** Derruba a chave, ou todas que começam com `prefixo` quando ele termina em `:`. */
 export function esquecerDaSessao(chaveOuPrefixo: string): void {
   if (!chaveOuPrefixo.endsWith(':')) {

@@ -52,6 +52,12 @@ public class PushDeReengajamento {
         return enviar(consultoriaId, usuarioId, TipoDePush.MENSAGEM, TipoDePush.MENSAGEM.corpo());
     }
 
+    /** Conversas do WhatsApp: ao membro que quem chama escolheu (e já conferiu), com o texto fixo. */
+    public boolean avisarConversa(UUID consultoriaId, UUID usuarioId) {
+        return propriedades.habilitado() && enviarAosAparelhos(consultoriaId, fila.tokens(consultoriaId, usuarioId),
+                TipoDePush.CONVERSA, TipoDePush.CONVERSA.corpo());
+    }
+
     private boolean enviar(UUID consultoriaId, UUID usuarioId, TipoDePush tipo, String corpo) {
         if (!propriedades.habilitado() || !fila.elegivel(consultoriaId, usuarioId)) {
             return false;

@@ -551,7 +551,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
                         "atualizacoes", "anamneses", "inscricao", "financeiro", "compromissos", "avisosDeCompromisso", "agua", "contratos",
                         "comunidade", "regrasDeAtencao", "placasDosExercicios", "aparelhos", "academia", "ultimoSinalDeTreino", "satisfacao", "marcacoesDaDieta", "preferenciaDeAgua", "fotosHistoricas", "exames", "mensagensDasAutomacoes", "gamificacao", "reservas", "cardios",
                         "avisosPeloWhatsApp.cobranca", "cuidadosDeSaude.anotacaoInterna",
-                        "paginaDaConsultoria");
+                        "paginaDaConsultoria", "conversasDoWhatsApp");
         assertThat(dados.has("treinos")).isFalse();
         assertThat(dados.has("anamneses")).isFalse();
         assertThat(dados.has("dietas")).isFalse();
