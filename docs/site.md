@@ -38,7 +38,7 @@ O formulário da lista de espera saiu da página em 15/12/2026, e a rota da API 
 - **Arquivo novo** fica dentro de `lp/`. A regra de redirecionamento do www só deixa passar `/`, `/lp/*`, `/robots.txt`, `/sitemap.xml` e `/favicon.ico`.
 - **Vídeo novo** vai em `lp/video/` (MP4 H.264, 540×960, sem áudio), com a capa em `lp/img/capa-<nome>.webp` e um `<li>` na lista `#v-itens` do `index.html` (`data-v` = nome do arquivo, `data-cat` = assunto, `data-r` = a resposta em uma frase). A CSP libera vídeo só da própria página (`media-src 'self'`).
 - **Domínio novo de medição** (TikTok, por exemplo) precisa entrar na CSP do `_headers`.
-- **Telas do app:** as fotos `n-*.webp` saem do app atual com a consultoria fictícia (`app/e2e/marketing/`). A versão `-m.webp` é o recorte ampliado do celular, servido por `<picture>` até 700 px. Nunca use dado de aluno real.
+- **Telas do app:** as fotos `n-*.webp` saem do app atual com a consultoria fictícia (`app/e2e/marketing/`). A versão `-m.webp` é o recorte ampliado do celular, servido por `<picture>` até 700 px. Imagem trocada ganha **nome novo** (`-2`), porque `lp/img/` fica 30 dias guardada no navegador. Nunca use dado de aluno real.
 - **Só o que está no ar:** função nova entra na página quando estiver ligada em produção; o que falta leva "Em breve" (hoje: Overtraining Pay e chat pelo WhatsApp).
 - **Seções (28/12/2026):** hero, comparação, funcionalidades (treino, dieta, aluno, motivação, acompanhamento, agenda, Over, divulgação), negócio, marca, "o que mais vem junto", vídeos, preços, dúvidas e chamada final.
 - **Vermelho:** no máximo um elemento por seção além do logo, sempre sólido.
@@ -55,7 +55,7 @@ Abre a landing em `http://127.0.0.1:8765/` com os mesmos cabeçalhos do `_header
 
 ```
 cd site-testes
-node testes.mjs       # CSP, consentimento, formulário, links, celular
+node testes.mjs       # CSP, consentimento, formulário, links, celular, cortes na lateral em cinco larguras
 node acesso.mjs       # contraste, textos alternativos, rótulos, teclado
 node desempenho.mjs   # carregamento em celular e rede lentos, simulados
 ```

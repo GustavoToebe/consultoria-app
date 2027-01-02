@@ -99,6 +99,17 @@ const CFG = { configuracao: CONFIGURACAO, ga4: 'G-TESTE123', metaPixel: '' }; //
   await p.screenshot({ path: 'm-final.png' });
   await p.context().close();
 }
+// 6. Nada cortado na lateral nas cinco larguras (o html esconde o que passa, então a rolagem não acusa)
+for (const width of [390, 768, 1366, 1920, 2560]) {
+  const p = await nova({ viewport: { width, height: 900 } });
+  await p.goto(BASE + '/'); await p.waitForLoadState('networkidle');
+  const fora = await p.evaluate(() => [...document.querySelectorAll('h1, h2, h3, p, a, button, li, td, th, label, summary, figcaption')]
+    .filter((e) => e.textContent.trim() && e.checkVisibility())
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > window.innerWidth + 1 || r.left < -1); })
+    .map((e) => e.tagName + ' ' + e.textContent.trim().slice(0, 40)));
+  ok(fora.length === 0, '6.1 nada cortado na lateral em ' + width + ' px ' + JSON.stringify(fora.slice(0, 5)));
+  await p.context().close();
+}
 // 7. Seção de vídeos: a dúvida escolhida troca o vídeo, busca e filtro, sem violação de CSP
 {
   const p = await nova({ config: CFG });
