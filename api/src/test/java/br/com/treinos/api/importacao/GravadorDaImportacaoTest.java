@@ -164,4 +164,23 @@ class GravadorDaImportacaoTest {
         assertThat(r.atualizados()).isEqualTo(2);
         verify(alunoService, never()).aplicarSituacaoDaImportacao(any(), anyBoolean());
     }
+
+    @Test
+    void trocarOResponsavelPelaPlanilhaGuardaOAnteriorSoDeQuemJaExistia() {
+        Usuario novo = membro("membro.zq1@example.com", "Membro Fictício");
+        Aluno existente = new Aluno("Aluno Zq1", "zq1@example.com", null, null, null);
+        UUID id = UUID.randomUUID();
+        UUID anterior = UUID.randomUUID();
+        ReflectionTestUtils.setField(existente, "id", id);
+        existente.alterarResponsavel(anterior);
+        processar(List.of(
+                List.of("Aluno Zq1", "zq1@example.com", "Membro Fictício", "", "", ""),
+                // A segunda linha é do aluno que a própria planilha acabou de criar: não há mês fechado dele.
+                List.of("Aluno Zq2", "zq2@example.com", "", "", "", ""),
+                List.of("Aluno Zq2", "zq2@example.com", "Membro Fictício", "", "", "")),
+                true, List.of(existente), novo);
+
+        verify(alunoService).guardarResponsavelAnterior(existente, anterior);
+        verify(alunoService, times(1)).guardarResponsavelAnterior(any(), any());
+    }
 }

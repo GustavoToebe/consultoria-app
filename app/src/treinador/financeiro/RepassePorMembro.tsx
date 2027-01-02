@@ -73,7 +73,7 @@ export function RepassePorMembro({ podeAlterar }: { podeAlterar: boolean }) {
 function Membros({ dados, podeAlterar, aoEditar }: { dados: RepasseResponse; podeAlterar: boolean; aoEditar: (l: LinhaDoRepasse) => void }) {
   if (dados.linhas.length === 0) return <Vazio titulo="Ninguém na equipe" texto="Os membros da equipe aparecem aqui." />;
   return (
-    <Cartao titulo={`Repasse de ${mesDoResultadoPorExtenso(dados.mes)}`} resumo={dados.parcial ? 'Mês em andamento: conta até hoje.' : undefined}>
+    <Cartao titulo={`Repasse de ${mesDoResultadoPorExtenso(dados.mes)}`} resumo={dados.parcial ? 'Mês em andamento: conta até hoje.' : 'Mês fechado: a porcentagem só muda do mês atual em diante.'}>
       <View role="list" aria-label="Repasse por membro" style={estilos.lista}>
         {repasseParaTela(dados).map((l, i) => (
           <View key={l.chave} role="listitem" aria-label={`${l.nome}. Recebido ${l.recebido}, porcentagem ${l.percentual}, repasse ${l.repasse}`} style={estilos.membro}>
@@ -86,7 +86,7 @@ function Membros({ dados, podeAlterar, aoEditar }: { dados: RepasseResponse; pod
               <CampoLeitura rotulo="Porcentagem" valor={l.percentual} numerico />
               <CampoLeitura rotulo="Repasse" valor={l.repasse} numerico />
             </CamposEmLinha>
-            {podeAlterar && l.usuarioId ? (
+            {podeAlterar && dados.parcial && l.usuarioId ? (
               <View style={estilos.acao}>
                 <Botao rotulo="Porcentagem" rotuloAcessivel={`Porcentagem de ${l.nome}`} tipo="secundario" Icone={Percent} aoTocar={() => aoEditar(dados.linhas[i])} />
               </View>
@@ -133,7 +133,7 @@ function FolhaDaPorcentagem({ linha, mes, aoFechar, aoSalvar }: { linha: LinhaDo
       )}>
       <View style={estilos.coluna}>
         <Campo numerico rotulo="Porcentagem do recebido" valor={texto} aoMudar={(t) => { if (!enviando) setTexto(mascaraDeNumero(t, 2)); }} sufixo="%" placeholder="0,00"
-          keyboardType="decimal-pad" inputMode="decimal" maxLength={6} erro={erroDoCampo} ajuda="De 0 a 100. Em branco, tira a porcentagem." />
+          keyboardType="decimal-pad" inputMode="decimal" maxLength={6} erro={erroDoCampo} ajuda="De 0 a 100, do mês atual em diante. Em branco, tira a porcentagem." />
         <CampoLeitura rotulo={`Recebido em ${mesDoResultadoPorExtenso(mes)}`} valor={centavosParaTela(linha.recebidoCentavos)} numerico />
         <CamposEmLinha>
           <CampoLeitura rotulo="Antes" valor={`${textoDoPercentual(linha.percentual)} · ${textoDoRepasse(linha.repasseCentavos)}`} numerico />

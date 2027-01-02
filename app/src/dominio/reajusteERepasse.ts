@@ -10,7 +10,7 @@ import { centavosParaTela, dataParaTela } from './formatos';
 export const AVISO_DO_REAJUSTE =
   'Leva o preço atual do plano a quem já o contratou, nas mensalidades que ainda não venceram e nas próximas. Pagas e vencidas não mudam. Nada é cobrado nem enviado.';
 export const AVISO_DO_REPASSE =
-  'Porcentagem sobre o que foi recebido no mês dos alunos de cada responsável atual. É só um relatório: nada é pago nem lançado.';
+  'Porcentagem sobre o que foi recebido no mês dos alunos de cada responsável. Mês anterior ao atual é fechado: trocar o responsável ou a porcentagem não o muda. É só um relatório: nada é pago nem lançado.';
 export const REAJUSTE_SEM_NINGUEM = 'Nenhuma contratação muda. Para reajustar, edite antes o valor do plano.';
 export const PERCENTUAL_INVALIDO = 'De 0 a 100, com até 2 casas.';
 

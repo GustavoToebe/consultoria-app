@@ -574,19 +574,19 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "and c.pagoEm between :de and :ate and (:responsavelId is null or a.responsavelId = :responsavelId)")
     Soma pagasSemContratacao(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId);
 
-    /** Base do repasse: as mesmas pagas do "Recebido", pelo responsável atual do aluno (nulo = sem responsável). */
-    interface PorResponsavel {
+    /** Base do repasse: as mesmas pagas do "Recebido", por aluno, com o responsável de hoje (nulo = sem responsável). */
+    interface PagasDoAluno {
+        UUID getAlunoId();
+
         UUID getResponsavelId();
 
         long getTotal();
-
-        long getAlunos();
     }
 
-    @Query("select a.responsavelId as responsavelId, sum(c.valorCentavos) as total, count(distinct c.alunoId) as alunos "
+    @Query("select a.id as alunoId, a.responsavelId as responsavelId, sum(c.valorCentavos) as total "
             + "from CobrancaAluno c join Aluno a on a.id = c.alunoId "
-            + "where c.situacao = :paga and c.pagoEm between :de and :ate group by a.responsavelId")
-    List<PorResponsavel> pagasPorResponsavel(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate);
+            + "where c.situacao = :paga and c.pagoEm between :de and :ate group by a.id, a.responsavelId")
+    List<PagasDoAluno> pagasPorAluno(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate);
 
     long countByContaIdIsNullAndSituacao(CobrancaAluno.Situacao situacao);
 
