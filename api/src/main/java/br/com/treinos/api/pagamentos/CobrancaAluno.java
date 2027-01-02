@@ -292,6 +292,13 @@ public class CobrancaAluno {
         this.vencimentoOriginal = null;
     }
 
+    /** Reajuste em lote: só o valor muda; o vencimento (e o empurrado) fica e o link do preço antigo sai. */
+    void reajustarPeloPlano(long valorCentavos) {
+        orfanarAsaas();
+        this.valorCentavos = valorCentavos;
+        ajustada(null);
+    }
+
     /** Motivo de quem a troca de plano cancelou: só essa a troca seguinte reabre, se a vaga voltar à grade. */
     private static final String CANCELADA_PELA_TROCA = "Plano trocado: a periodicidade mudou.";
 

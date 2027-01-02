@@ -4152,6 +4152,19 @@ export const concluirTarefa = (id: string) =>
 export const reabrirTarefa = (id: string) =>
   requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/reabrir`, { metodo: "POST" });
 
+export const previaDoReajuste = (planoId: string) =>
+  requisicao<import("./financeiroTipos").ReajusteResponse>(`/financeiro/planos/${seg(planoId)}/reajustar/previa`, { metodo: "POST" });
+export const reajustarPlano = (planoId: string, corpo: import("./financeiroTipos").ReajusteRequest) =>
+  requisicao<import("./financeiroTipos").ReajusteResponse>(`/financeiro/planos/${seg(planoId)}/reajustar`, { metodo: "POST", corpo });
+export const repasseDoMes = (mes: string) =>
+  requisicao<import("./financeiroTipos").RepasseResponse>(`/financeiro/repasse?mes=${seg(mes)}`);
+export const previaDoRepasse = (usuarioId: string, mes: string, percentual: number | null) =>
+  requisicao<import("./financeiroTipos").LinhaDoRepasse>(`/financeiro/repasse/${seg(usuarioId)}/previa?mes=${seg(mes)}`, {
+    metodo: "POST",
+    corpo: { percentual },
+  });
+export const definirRepasse = (usuarioId: string, percentual: number | null) =>
+  requisicao<void>(`/financeiro/repasse/${seg(usuarioId)}`, { metodo: "PUT", corpo: { percentual } });
 /** Mensagens (WhatsApp). Ver: WHATSAPP_CONVERSAS_VER; enviar e arquivar: WHATSAPP_CONVERSAS_RESPONDER. 503 com a chave desligada. */
 export const conversasDoWhatsApp = (filtro: import("./tipos").FiltroDasConversas, cursor?: string) =>
   requisicao<import("./tipos").PaginaDeConversas>(`/whatsapp/conversas?filtro=${filtro}${cursor ? `&cursor=${seg(cursor)}` : ""}`);
