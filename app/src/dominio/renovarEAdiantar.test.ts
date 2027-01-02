@@ -1,5 +1,5 @@
 import type { AdiantamentoResponse, ContratacaoResponse, RenovacaoResponse } from '../api/financeiroTipos';
-import { adiantamentoParaTela, confirmacaoDaRenovacao, confirmacaoDoAdiantamento, podeAdiantar, podeRenovar, renovacaoParaTela } from './renovarEAdiantar';
+import { adiantamentoParaTela, confirmacaoDaRenovacao, confirmacaoDoAdiantamento, pagaParaRenovar, podeAdiantar, podeRenovar, renovacaoParaTela } from './renovarEAdiantar';
 
 const contratacao = (c: Partial<ContratacaoResponse>) => ({
   situacao: 'ATIVA', periodicidade: 'MENSAL', inicio: '2027-01-10', contrato: null, ...c,
@@ -30,6 +30,19 @@ describe('renovar e adiantar: quando oferecer', () => {
     expect(podeAdiantar(contratacao({ situacao: 'ENCERRADA' }))).toBe(false);
     expect(podeAdiantar(contratacao({ periodicidade: 'PARCELA_UNICA' }))).toBe(false);
     expect(podeAdiantar(contratacao({ contrato: {} as ContratacaoResponse['contrato'] }))).toBe(false);
+  });
+  it('renovar a já paga: só a última do aluno, encerrada, com a mensalidade dela paga', () => {
+    const paga = contratacao({ id: 'e1', periodicidade: 'PARCELA_UNICA', situacao: 'ENCERRADA' });
+    const mensalidade = { contratacaoId: 'e1', tipo: 'MENSALIDADE', situacao: 'PAGA' } as const;
+    const hoje = '2027-01-11';
+    expect(pagaParaRenovar([paga], [mensalidade], hoje)).toBe(paga);
+    expect(pagaParaRenovar([contratacao({ id: 'e2' }), paga], [mensalidade], hoje)).toBeNull();
+    expect(pagaParaRenovar([], [], hoje)).toBeNull();
+    expect(pagaParaRenovar([{ ...paga, periodicidade: 'MENSAL' }], [mensalidade], hoje)).toBeNull();
+    expect(pagaParaRenovar([paga], [mensalidade], '2027-01-10')).toBeNull();
+    expect(pagaParaRenovar([paga], [{ ...mensalidade, situacao: 'CANCELADA' }], hoje)).toBeNull();
+    expect(pagaParaRenovar([paga], [{ ...mensalidade, tipo: 'AVULSA' }], hoje)).toBeNull();
+    expect(pagaParaRenovar([paga], [{ ...mensalidade, contratacaoId: 'e9' }], hoje)).toBeNull();
   });
   it('renovar: só parcela única ativa cujo ciclo começou antes de hoje', () => {
     const unica = contratacao({ periodicidade: 'PARCELA_UNICA' });

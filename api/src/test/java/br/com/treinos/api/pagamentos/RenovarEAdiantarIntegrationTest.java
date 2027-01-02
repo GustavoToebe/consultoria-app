@@ -486,6 +486,8 @@ class RenovarEAdiantarIntegrationTest extends AbstractIntegrationTest {
         assertThat(feita.get("depois").get("inicio").asString()).isEqualTo(hoje.minusDays(10).plusMonths(1).toString());
         assertThat(contratacoes(aluno)).hasSize(2);
         assertThat(cobrancas(aluno)).hasSize(2);
+        // Nada é encerrado aqui: a baixa já tinha encerrado.
+        assertThat(eventos("CONTRATACAO_ENCERRADA", aluno)).isZero();
         // Já não é a última do aluno: não renova de novo a partir dela.
         assertThat(codigo(api.post(rota(encerrada, "renovar"), admin, renovacao(encerrada, 70_000L), 409)))
                 .isEqualTo("CONTRATACAO_ENCERRADA");

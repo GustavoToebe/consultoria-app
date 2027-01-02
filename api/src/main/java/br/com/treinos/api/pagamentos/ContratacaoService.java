@@ -494,7 +494,6 @@ public class ContratacaoService {
             throw invalido("valorCentavos", "Veja a prévia antes de confirmar.");
         }
         RenovacaoResponse feita = trocarDeCiclo(id, r, r.valorCentavos());
-        auditoria.registrarEvento("CONTRATACAO_ENCERRADA", "CONTRATACAO", id, "Encerrou a contratação de um aluno.");
         auditoria.registrarEvento("CONTRATACAO_RENOVADA", "CONTRATACAO", feita.contratacao().id(),
                 "Renovou a contratação de um aluno.");
         return feita;
@@ -511,7 +510,7 @@ public class ContratacaoService {
     }
 
     /**
-     * Só parcela única ATIVA que começou antes de hoje (a que começa hoje ou depois é a que a renovação acabou de criar).
+     * Só parcela única, ATIVA ou encerrada pelo pagamento, que começou antes de hoje (a que começa hoje ou depois é a que a renovação acabou de criar).
      * Encerra sem cobrança de saída (as abertas ficam) e contrata o mesmo plano na mesma transação, do dia seguinte ao término
      * ou de hoje, o que vier depois: nunca nasce atrasada (deslocado para hoje, quem vencia no dia do início vence hoje). Com
      * valor combinado (motivo) mantém os dois; sem, vale o preço
@@ -564,6 +563,9 @@ public class ContratacaoService {
         if (!quitada) {
             c.encerrar(Instant.now());
             contratacoes.saveAndFlush(c);
+            if (valorVisto != null) {
+                auditoria.registrarEvento("CONTRATACAO_ENCERRADA", "CONTRATACAO", id, "Encerrou a contratação de um aluno.");
+            }
         }
         // Chamada interna de propósito: sem o proxy não há o evento CONTRATACAO_CRIADA (a renovação audita o dela).
         ContratacaoResponse nova = contratar(c.getAlunoId(), new ContratarRequest(plano.getId(), valor, c.getMotivoValor(),
@@ -577,7 +579,7 @@ public class ContratacaoService {
 
     /**
      * Dar baixa na parcela única encerra a contratação: quem pagou renova a partir dela, desde que seja a última do aluno
-     * (renovada ou contratada de novo, esta deixa de ser).
+     * (renovada ou contratada de novo, esta deixa de ser). Encerrada à mão com a parcela paga também vale.
      */
     private boolean encerradaPeloPagamento(ContratacaoAluno c) {
         return !c.isVigente() && !c.fechado() && !c.getPeriodicidade().recorrente()

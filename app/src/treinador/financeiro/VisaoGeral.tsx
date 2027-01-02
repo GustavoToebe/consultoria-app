@@ -11,12 +11,14 @@ import {
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
 import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, quebrasNaColunaDeApoio, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
-import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram } from '../../dominio/encerraramSemRenovar';
+import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram, type LinhaEncerrada } from '../../dominio/encerraramSemRenovar';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
 import { contagemParaTela } from '../../dominio/numeros';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
@@ -36,6 +38,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EscolhaResponsabilidade, type Responsabilidade } from '../EscolhaResponsabilidade';
+import { FolhaRenovar } from './FolhaRenovar';
 import { InadimplentesPorAluno } from './InadimplentesPorAluno';
 
 /**
@@ -50,7 +53,11 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
   escopo: Responsabilidade;
   aoMudarEscopo: (v: Responsabilidade) => void;
 }) {
+  const { pode } = useSessao();
   const hoje = useHojeEmBrasilia();
+  // Aqui, e não na lista: depois de renovar, a linha (ou o grupo inteiro) sai e a folha ainda mostra o resultado.
+  const [renovando, setRenovando] = useState<LinhaEncerrada | null>(null);
+  const podeRenovar = pode('FINANCEIRO_ALTERAR') && pode('ALUNO_LER');
   const [atalho, setAtalho] = useState<AtalhoDePeriodo>('6m');
   const periodo = useMemo(() => periodoDoPainel(atalho, hoje), [atalho, hoje]);
   const meus = escopo === 'meus';
@@ -102,7 +109,7 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
             <CampoLeitura rotulo="Valor dessas renovações" valor={centavosParaTela(renovacoes.dados.renovacoesProximasCentavos)} numerico />
             <CampoLeitura rotulo="Projeção anual" valor={centavosParaTela(renovacoes.dados.projecaoAnualCentavos)} numerico />
           </CamposEmLinha>
-          <EncerraramSemRenovar grupo={grupoEncerraramSemRenovar(renovacoes.dados)} />
+          <EncerraramSemRenovar grupo={grupoEncerraramSemRenovar(renovacoes.dados)} aoRenovar={podeRenovar ? setRenovando : undefined} />
         </Cartao>
       ) : null}
       <Cartao titulo="Próximos recebimentos" descricao={`O previsto ${NOTA_CONSIDERA_GERADAS}.`} style={estilos.esticar}>
@@ -189,6 +196,10 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
             limites={{ titulo: 'Períodos e limites dos dados', itens: LIMITES_COM_ICONE }} />
         </>
       ) : null}
+      {renovando ? (
+        <FolhaRenovar alunoId={renovando.alunoId} alunoNome={renovando.titulo} contratacaoId={renovando.chave} aoFechar={() => setRenovando(null)}
+          aoMudar={() => { recarregarPainel(); recarregarRenovacoes(); }} />
+      ) : null}
     </View>
   );
 }
@@ -231,10 +242,10 @@ function LinhaDeBlocos({ nome, minimo, preencher = false, children }: { nome: st
 
 /**
  * "Encerraram sem renovar": abaixo das renovações, no mesmo cartão e separado por uma divisória. Parcela única que passou do
- * término há até 30 dias; cada linha abre a ficha do aluno e leva o selo âmbar "Encerrado em dd/mm/aaaa". Sem ninguém, não
- * aparece (`grupo` nulo).
+ * término há até 30 dias; cada linha abre a ficha do aluno e leva o selo âmbar "Encerrado em dd/mm/aaaa", com "Renovar" ao
+ * lado (fora do link) em quem pode. Sem ninguém, não aparece (`grupo` nulo).
  */
-function EncerraramSemRenovar({ grupo }: { grupo: GrupoEncerraram | null }) {
+function EncerraramSemRenovar({ grupo, aoRenovar }: { grupo: GrupoEncerraram | null; aoRenovar?: (l: LinhaEncerrada) => void }) {
   const { cores, bordas } = useTema();
   if (!grupo) return null;
   return (
@@ -249,9 +260,14 @@ function EncerraramSemRenovar({ grupo }: { grupo: GrupoEncerraram | null }) {
         <View accessibilityRole="list" accessibilityLabel={TITULO_ENCERRARAM} style={estilos.lista}>
           {grupo.linhas.map((l) => (
             // O selo vai embaixo do valor (e não à direita): no celular, ao lado, ele espremia o nome em três linhas.
-            <ItemDeLista key={l.chave} titulo={l.titulo} detalhe={l.detalhe} numerico href={`/treinador/alunos/${l.alunoId}?aba=ficha`} rotulo={l.rotulo}>
-              <View style={estilos.seloDoGrupo}><Selo texto={l.selo} tipo="atencao" /></View>
-            </ItemDeLista>
+            <View key={l.chave} style={estilos.linhaDoGrupo}>
+              <View style={estilos.itemDoGrupo}>
+                <ItemDeLista titulo={l.titulo} detalhe={l.detalhe} numerico href={`/treinador/alunos/${l.alunoId}?aba=ficha`} rotulo={l.rotulo}>
+                  <View style={estilos.seloDoGrupo}><Selo texto={l.selo} tipo="atencao" /></View>
+                </ItemDeLista>
+              </View>
+              {aoRenovar && l.renovavel ? <Botao rotulo="Renovar" rotuloAcessivel={`Renovar plano de ${l.titulo}`} tipo="secundario" style={estilos.renovar} aoTocar={() => aoRenovar(l)} /> : null}
+            </View>
           ))}
         </View>
         {grupo.resto > 0 ? <Texto variante="suave">{`e mais ${grupo.resto} ${grupo.resto === 1 ? 'plano' : 'planos'}`}</Texto> : null}
@@ -341,9 +357,14 @@ const estilos = StyleSheet.create({
   textoCorrido: { maxWidth: LARGURA_FORMULARIO },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1.5), alignItems: 'flex-end' },
   caber: { flexShrink: 1, maxWidth: '100%' },
-  lista: { gap: espaco(1) },
+  // O dobro do vão entre o item e o "Renovar" dele: no celular, com os vãos iguais, o botão parecia do item de baixo.
+  lista: { gap: espaco(2) },
   esticar: { flexGrow: 1 },
   encerraram: { gap: espaco(1) },
+  // O botão fica ao lado do item quando cabe; no celular, embaixo (ao lado espremia o nome).
+  linhaDoGrupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  renovar: { alignSelf: 'center' },
+  itemDoGrupo: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0 },
   seloDoGrupo: { flexDirection: 'row', marginTop: espaco(0.5) },
   tituloDoGrupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1), rowGap: espaco(0.25) },
 });
