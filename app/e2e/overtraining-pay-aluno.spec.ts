@@ -245,7 +245,9 @@ for (const largura of LARGURAS) {
     expect(faturaPedidos[0] ?? null).toBeNull();
     await expect(folhaCartao.getByText(/Conferindo o pagamento/)).toBeVisible();
 
-    // 5. A página do Asaas volta pela rota do app, que se fecha sozinha; a volta não confirma nada
+    // 5. A página do Asaas volta pela rota do app, que se fecha sozinha; a volta não confirma nada. A janela da volta é do
+    // mesmo navegador, então renova a mesma sessão: recusada (401), ela apagaria o perfil salvo e esta aba sairia da conta.
+    await simularApi(popup, { ...(await sessaoDeAluno(popup)), ...(await sessao(popup, ALUNO, { pagamentosHabilitados: true })) });
     await Promise.all([popup.waitForEvent('close'), popup.getByRole('link', { name: 'Pagar' }).click()]);
     await expect(folhaCartao.getByText('Pagamento confirmado!')).toHaveCount(0);
 
@@ -285,8 +287,6 @@ for (const tema of TEMAS) {
 
 /** Faz as vezes da fatura do Asaas: "Pagar" leva ao endereço de volta, como o `callback` de verdade. */
 async function paginaDoAsaas(context: BrowserContext, baseURL: string | undefined) {
-  // O `simularApi` é da página principal; a janela da volta também abre o app e precisa da renovação respondida.
-  await context.route('**/api/**', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
   await context.route('https://pagamento.asaas.exemplo.invalid/**', (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: `<title>Fatura Asaas</title><a href="${baseURL}/pagamento-conferindo">Pagar</a>` }));
 }
