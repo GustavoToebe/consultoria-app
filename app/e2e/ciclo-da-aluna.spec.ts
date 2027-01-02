@@ -236,6 +236,25 @@ test('outro sexo no cadastro: linha neutra, nada consultado antes do toque, e d�
   expect(errosDaPagina).toEqual([]);
 });
 
+test('módulo desligado: ela ainda baixa e apaga o que guardou, mesmo sem nenhum dia registrado', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const ciclo = ligada({ momentos: [], registros: [] });
+  const { pedidos, errosDaPagina } = await simularApi(page, { ...(await rotasDaAluna(page, 'FEMININO', false)), ...rotasDoCiclo(ciclo) });
+  await page.goto('/aluno/conta');
+  const linha = page.getByRole('button', { name: /^Registros de recursos desligados/ });
+  await expect(linha).toBeVisible();
+  expect(pedidos.filter((p) => p.caminho.includes('/ciclo'))).toEqual([]);
+  await linha.click();
+  const folha = page.getByRole('dialog', { name: 'Registros guardados' });
+  const baixou = page.waitForEvent('download');
+  await folha.getByRole('button', { name: 'Baixar meus registros' }).click();
+  expect((await baixou).suggestedFilename()).toMatch(/^meu-ciclo-.*\.json$/);
+  await folha.getByRole('button', { name: 'Apagar todos os registros' }).click();
+  await page.getByRole('button', { name: 'Apagar tudo' }).click();
+  await expect(folha.getByText('Não há nada guardado.')).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
 // ---- Início ----
 
 for (const largura of [390, 1280]) {

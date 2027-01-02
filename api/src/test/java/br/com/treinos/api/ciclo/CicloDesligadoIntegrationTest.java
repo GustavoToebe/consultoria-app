@@ -49,7 +49,6 @@ class CicloDesligadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/aluno/ciclo", login, 503).path("codigo").asString()).isEqualTo("CICLO_INDISPONIVEL_NO_APP");
         api.post("/aluno/ciclo/ativar", login, Map.of("consentimentoVersao", CicloMenstrual.VERSAO_CONSENTIMENTO), 503);
         api.post("/aluno/ciclo/registros", login, Map.of("id", UUID.randomUUID(), "inicio", hoje), 503);
-        api.delete("/aluno/ciclo", login, 503);
         assertThat(api.get("/alunos/" + aluna + "/ciclo", treinador, 503).path("codigo").asString())
                 .isEqualTo("CICLO_INDISPONIVEL_NO_APP");
 
@@ -57,6 +56,22 @@ class CicloDesligadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/eu", treinador, 200).get("cicloHabilitado").asBoolean()).isFalse();
         // O sexo não depende do ciclo: a ficha continua gravando e mostrando.
         assertThat(api.get("/alunos/" + aluna, treinador, 200).path("sexo").asString()).isEqualTo("FEMININO");
+    }
+
+    @Test
+    void comOModuloDesligadoAAlunaAindaBaixaEApagaOQueRegistrou() throws Exception {
+        ApiDeTeste api = new ApiDeTeste(mvc, json);
+        JsonNode treinador = api.novoTreinador();
+        UUID aluna = api.criarAluno(treinador, "Aluna Fictícia que Leva os Dados");
+        JsonNode login = api.convidarEEntrar(treinador, aluna);
+        banco.update("insert into ciclo_dia (id, consultoria_id, aluno_id, data, observacao) "
+                + "select gen_random_uuid(), consultoria_id, id, current_date, 'sentinela-da-aluna' from aluno where id = ?", aluna);
+
+        assertThat(api.get("/aluno/ciclo/exportacao", login, 200).toString()).contains("sentinela-da-aluna");
+        api.delete("/aluno/ciclo", login, 204);
+        assertThat(banco.queryForObject("select count(*) from ciclo_dia where aluno_id = ?", Integer.class, aluna)).isZero();
+        api.get("/aluno/ciclo/exportacao", treinador, 403);
+        api.delete("/aluno/ciclo", treinador, 403);
     }
 
     @Test

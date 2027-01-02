@@ -143,7 +143,7 @@ treinos:
   # enviar dados). O cadastro aberto fica false no padrão: só liga pelo ambiente, depois do Turnstile (decisão de 29/11). O padrão só vale para variável AUSENTE (vazia não conta); false desliga. As que fariam a
   # API recusar a subida sem segredo (WhatsApp, fotos, Turnstile, InfinitePay, Kiwify, Asaas, integração) e o e-mail (sem o
   # Resend o provedor log fingiria envio) seguem false: ligar no ambiente junto com os segredos. A única exceção de segurança que sobra: o bloqueio da Central (integração).
-  # Acompanhamento do ciclo menstrual. Desligado (false), as rotas respondem 503 CICLO_INDISPONIVEL_NO_APP e o app esconde tudo
+  # Acompanhamento do ciclo menstrual. Desligado (false), as rotas respondem 503 CICLO_INDISPONIVEL_NO_APP (menos baixar e apagar os próprios dados) e o app esconde tudo
   # (GET /eu traz cicloHabilitado).
   ciclo:
     habilitado: ${TREINOS_CICLO_HABILITADO:true}

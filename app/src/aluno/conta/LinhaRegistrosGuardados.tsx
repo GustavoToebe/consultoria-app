@@ -13,13 +13,14 @@ import { BaixarOuApagar } from '../ciclo/BaixarOuApagar';
 import { LinhaDaConta } from './SecaoDaConta';
 
 /**
- * Quem registrou o ciclo e hoje tem outro sexo no cadastro ainda pode levar embora ou apagar (LGPD). O perfil não diz se há registro, então
- * a linha é neutra, aparece para todos desse caso e só consulta depois do toque: nada na Conta sugere o ciclo a quem nunca usou.
+ * Quem registrou o ciclo e hoje não vê o módulo (outro sexo no cadastro, ou o módulo desligado) ainda pode levar embora ou apagar (LGPD). O perfil não diz se há registro, então
+ * a linha é neutra e só consulta depois do toque: nada na Conta sugere o ciclo a quem nunca usou.
  */
 export function LinhaRegistrosGuardados({ online }: { online: boolean }) {
-  const { cicloHabilitado, cicloPeloSexo, offline } = useSessao();
+  const { cicloHabilitado, cicloPeloSexo, femininoNoCadastro, offline } = useSessao();
   const [aberta, setAberta] = useState(false);
-  if (!cicloHabilitado || cicloPeloSexo || !online || offline) return null;
+  // shortcut: com o módulo desligado, quem trocou o sexo no cadastro depois de registrar não vê a linha (pede pelo canal da LGPD); rever se o módulo for desligado de verdade.
+  if (!online || offline || (cicloHabilitado ? cicloPeloSexo : !femininoNoCadastro)) return null;
   return (
     <>
       <LinhaDaConta titulo="Registros de recursos desligados" resumo="Baixe ou apague o que ficou guardado" Icone={Archive} aoTocar={() => setAberta(true)} />
@@ -30,7 +31,8 @@ export function LinhaRegistrosGuardados({ online }: { online: boolean }) {
 
 function FolhaDosRegistros({ aoFechar }: { aoFechar: () => void }) {
   const { dados, erro, recarregar } = useCarregar('aluno-registros-guardados', () => exportarMeuCiclo());
-  const tem = [dados?.momentos, dados?.registros, dados?.dias].some((lista) => (lista ?? []).length > 0);
+  // O aceite também é dado guardado: ela pode ter ativado sem nunca registrar um dia.
+  const tem = dados?.consentimentoVersao != null || [dados?.momentos, dados?.registros, dados?.dias].some((lista) => (lista ?? []).length > 0);
   return (
     <Folha visivel titulo="Registros guardados" aoFechar={aoFechar}>
       {!dados ? (erro ? <MensagemErro texto={textoDoErro(erro)} tentarDeNovo={recarregar} /> : <Esqueleto texto="Procurando registros" cartoes={1} />)
