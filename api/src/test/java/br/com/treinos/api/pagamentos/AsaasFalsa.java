@@ -86,6 +86,7 @@ public final class AsaasFalsa implements AutoCloseable {
     private final AtomicInteger webhooksQueFalham = new AtomicInteger();
     private final AtomicInteger statusQueFalham = new AtomicInteger();
     private volatile java.util.function.Consumer<String> aoCriarPagamento;
+    private volatile java.util.function.Consumer<String> aoExcluirPagamento;
     private volatile boolean chaveRecusada;
     private volatile boolean exclusaoRecusada;
     private volatile boolean callbackRecusado;
@@ -123,6 +124,7 @@ public final class AsaasFalsa implements AutoCloseable {
         webhooksQueFalham.set(0);
         statusQueFalham.set(0);
         aoCriarPagamento = null;
+        aoExcluirPagamento = null;
         chaveRecusada = false;
         exclusaoRecusada = false;
         callbackRecusado = false;
@@ -183,6 +185,12 @@ public final class AsaasFalsa implements AutoCloseable {
      */
     public AsaasFalsa aoCriarPagamento(java.util.function.Consumer<String> gancho) {
         this.aoCriarPagamento = gancho;
+        return this;
+    }
+
+    /** Gancho chamado uma vez, no meio do próximo {@code DELETE /payments/{id}}: o que acontece enquanto o lote apaga. */
+    public AsaasFalsa aoExcluirPagamento(java.util.function.Consumer<String> gancho) {
+        this.aoExcluirPagamento = gancho;
         return this;
     }
 
@@ -522,6 +530,11 @@ public final class AsaasFalsa implements AutoCloseable {
         if ("RECEIVED".equals(p.status) || "CONFIRMED".equals(p.status) || "RECEIVED_IN_CASH".equals(p.status)) {
             responder(troca, 400, "{\"errors\":[{\"description\":\"cobranca recebida\"}]}");
             return;
+        }
+        java.util.function.Consumer<String> gancho = aoExcluirPagamento;
+        if (gancho != null) {
+            aoExcluirPagamento = null;
+            gancho.accept(id);
         }
         p.status = "DELETED";
         responder(troca, 200, json.writeValueAsString(json.createObjectNode().put("deleted", true).put("id", id)));

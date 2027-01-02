@@ -232,10 +232,24 @@ for (const largura of LARGURAS) {
     await page.getByLabel('Número', { exact: true }).fill('120');
     await page.getByLabel('Bairro', { exact: true }).fill('Centro');
 
+    // O aviso do site aparece antes de criar a conta; em branco o campo não vai.
+    await expect(page.getByText(/Em branco, o Asaas recebe o endereço deste app como o seu site/)).toBeVisible();
+    await page.getByLabel('Site próprio (opcional)').fill('www.seusite.exemplo.invalid');
+    await semRolagemHorizontal(page);
+    if (process.env.CAPTURAS_PASTA) {
+      await page.setViewportSize({ width: largura === 390 ? 390 : 1366, height: 900 });
+      await page.getByLabel('Site próprio (opcional)').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.CAPTURAS_PASTA}/ativacao-site-${largura === 390 ? 390 : 1366}.png` });
+      await page.setViewportSize({ width: largura, height: 900 });
+    }
+
     await page.getByRole('button', { name: 'Salvar homologação' }).click();
     await expect(page.getByText('Dados de homologação salvos com sucesso.')).toBeVisible();
     await expect(page.getByText('Pronto para teste', { exact: true }).first()).toBeVisible();
+    // Conta criada: o site não se altera mais, o campo some.
+    await expect(page.getByLabel('Site próprio (opcional)')).toHaveCount(0);
     expect(ot.putsRecebidos).toHaveLength(1);
+    expect(ot.putsRecebidos[0]).toMatchObject({ site: 'www.seusite.exemplo.invalid' });
     // Banco, agência e conta saíram do formulário (28/12): o Asaas não os recebe.
     for (const campo of ['bancoCodigo', 'bancoNome', 'agencia', 'conta', 'tipoConta']) expect(ot.putsRecebidos[0]).not.toHaveProperty(campo);
     await expect(page.getByLabel(/Agência|Conta com dígito/)).toHaveCount(0);

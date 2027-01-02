@@ -6,6 +6,7 @@ import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -32,6 +33,7 @@ class CicloDesligadoIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate banco;
 
     @Test
     void rotasDoCicloRespondem503EEuDizQueEstaDesligado() throws Exception {
@@ -55,5 +57,21 @@ class CicloDesligadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/eu", treinador, 200).get("cicloHabilitado").asBoolean()).isFalse();
         // O sexo não depende do ciclo: a ficha continua gravando e mostrando.
         assertThat(api.get("/alunos/" + aluna, treinador, 200).path("sexo").asString()).isEqualTo("FEMININO");
+    }
+
+    @Test
+    void oArquivoDaEquipeSaiSemASecaoDoCiclo() throws Exception {
+        ApiDeTeste api = new ApiDeTeste(mvc, json);
+        JsonNode treinador = api.novoTreinador();
+        UUID aluna = api.criarAluno(treinador, "Aluna Fictícia do Arquivo");
+        // Dados gravados enquanto o módulo estava ligado; com ele desligado as rotas não gravam.
+        banco.update("update aluno set sexo = 'FEMININO', ciclo_ativado_em = now(), ciclo_consentimento_versao = ?, "
+                + "ciclo_consentimento_em = now(), ciclo_compartilhamento = 'TUDO', ciclo_compartilhamento_em = now() where id = ?",
+                CicloMenstrual.VERSAO_CONSENTIMENTO, aluna);
+        banco.update("insert into ciclo_dia (id, consultoria_id, aluno_id, data, observacao) "
+                + "select gen_random_uuid(), consultoria_id, id, current_date, 'sentinela-do-arquivo' from aluno where id = ?", aluna);
+
+        assertThat(api.get("/alunos/" + aluna + "/exportacao", treinador, 200).toString())
+                .doesNotContain("cicloMenstrual", "sentinela-do-arquivo");
     }
 }

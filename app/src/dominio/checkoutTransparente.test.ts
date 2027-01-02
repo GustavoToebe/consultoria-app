@@ -1,6 +1,7 @@
 import {
   calcularResumoAbatimentoSplit,
   dataUriQrCodeBase64,
+  ehFaturaDoAsaas,
   erroCpfCnpjPagador,
   erroCpfPagador,
   formatarPercentualBps,
@@ -11,6 +12,16 @@ import {
   validarCpf,
   validarCpfCnpj,
 } from './checkoutTransparente';
+
+describe('fatura do Asaas (a única janela que o app consegue fechar depois)', () => {
+  it('só os dois endereços do Asaas, com https', () => {
+    expect(ehFaturaDoAsaas('https://www.asaas.com/i/abc')).toBe(true);
+    expect(ehFaturaDoAsaas('https://sandbox.asaas.com/i/abc')).toBe(true);
+    for (const outra of ['http://www.asaas.com/i/a', 'https://asaas.com.exemplo.invalid/i/a', 'https://www.asaas.com@exemplo.invalid/', 'https://exemplo.invalid/https://www.asaas.com/']) {
+      expect(ehFaturaDoAsaas(outra)).toBe(false);
+    }
+  });
+});
 
 describe('janela da página de pagamento por cima do app', () => {
   it('no computador fica no meio da janela do app', () => {

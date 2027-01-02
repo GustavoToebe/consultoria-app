@@ -457,7 +457,11 @@ Ambiente local (`docker compose up -d --build`, `TREINOS_CICLO_HABILITADO=true` 
 6. Como Ana: escolha **Tudo**. A folha mostra "Escolhido em" com a data de hoje. Como treinador: o Resumo aparece igual ao dela; a data não.
 7. Como o membro sem dado sensível: nada do ciclo na ficha. Como o membro travado: a ficha da Ana não abre (404).
 8. Como Ana: volte para **Nada**. Como treinador, reabra a ficha: a frase do passo 4 volta.
-9. Como Ana: desligue e apague tudo. Nada sobra para ela nem para o treinador.
+9. Como Ana: escolha **Tudo** e desligue, sem apagar. Como treinador: a ficha e o arquivo de "Exportar dados" ficam como antes de ela
+   ligar. O arquivo que ela baixa continua completo.
+10. Como Ana: apague tudo. Nada sobra para ela nem para o treinador.
+
+Os passos pela API estão em `CicloRoteiroIntegrationTest`. Com a chave desligada, o arquivo da equipe sai sem a seção do ciclo.
 
 ## Passos
 

@@ -16,12 +16,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
  * O job da mídia: apaga do bucket o que perdeu a mensagem (sempre, com a chave desligada também), desiste do envio que o app não
- * concluiu e baixa da Meta o que chegou. Log só com a classe da exceção.
- * shortcut: um de cada vez na thread dos jobs, como o envio das conversas; tirar os dois dela antes de ligar a chave.
+ * concluiu e baixa da Meta o que chegou, um de cada vez. Log só com a classe da exceção.
  */
 @Component
 public class MidiaDaFila {
@@ -54,6 +54,7 @@ public class MidiaDaFila {
     private final MetaDeMidia meta;
     private final TransactionTemplate transacao;
     private final boolean agendada;
+    private final AtomicBoolean rodando = new AtomicBoolean();
 
     MidiaDaFila(ConversasProperties propriedades, FilaDaMidia fila, MidiaRepository midias, MensagemRepository mensagens,
                 ConversaRepository conversas, ConexaoDeConversasRepository conexoes, ConsultoriaRepository consultorias,
@@ -75,15 +76,19 @@ public class MidiaDaFila {
         this.agendada = agendada;
     }
 
-    @Scheduled(fixedDelay = 5_000, initialDelay = 15_000)
+    // cron, e não fixedDelay: com threads virtuais só o cron roda fora da thread única do agendador, e o download espera a Meta e o bucket.
+    @Scheduled(cron = "*/5 * * * * *")
     void rodarAgendado() {
-        if (!agendada) {
+        // O cron não espera a rodada anterior terminar: uma por vez.
+        if (!agendada || !rodando.compareAndSet(false, true)) {
             return;
         }
         try {
             rodar();
         } catch (RuntimeException e) {
             LOG.warn("Mídia das conversas falhou ({}).", e.getClass().getSimpleName());
+        } finally {
+            rodando.set(false);
         }
     }
 
