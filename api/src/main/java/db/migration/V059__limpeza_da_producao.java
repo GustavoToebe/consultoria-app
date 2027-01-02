@@ -65,7 +65,9 @@ public class V059__limpeza_da_producao extends BaseJavaMigration {
             "plano_treino_versao", "plano_dieta_versao", "plano_mobilidade_versao", "plano_treino", "plano_dieta",
             "plano_mobilidade", "pasta_plano", "importacao_resposta_salva", "importacao",
             // questionários de todas as finalidades e receitas (a receita aponta para a coleção)
-            "questionario_imagem", "questionario_versao", "questionario", "receita", "pasta_modelo");
+            "questionario_imagem", "questionario_versao", "questionario", "receita", "pasta_modelo",
+            // o que a consultoria escreveu sobre os cuidados (texto próprio, como os questionários)
+            "cuidado_orientacao");
 
     /**
      * Só a Toebe: o que sobra da consultoria depois do conteúdo, antes das pessoas.

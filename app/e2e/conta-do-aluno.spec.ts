@@ -348,7 +348,7 @@ test('1280 px: duas colunas empilhadas e os detalhes abrem em folha lateral', as
   // (`ColunasMedidas`, com o teto de `dominio/colunasDaConta`), então só se confere que há duas colunas da mesma largura.
   await expect(async () => {
     const topo = (await cabecalho(page).boundingBox())!;
-    const secoes = await Promise.all(['secao-plano', 'secao-convite', 'secao-privacidade', 'secao-seguranca', 'secao-app']
+    const secoes = await Promise.all(['secao-saude', 'secao-plano', 'secao-convite', 'secao-privacidade', 'secao-seguranca', 'secao-app']
       .map(async (id) => (await page.getByTestId(id).boundingBox())!));
     const xs = [...new Set(secoes.map((s) => Math.round(s.x / 10)))];
     expect(xs).toHaveLength(2);

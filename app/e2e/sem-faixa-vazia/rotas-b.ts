@@ -114,6 +114,8 @@ export const ROTAS_B: RotaDoPainel[] = [
   planejamento('Atualização', /^Check-in fictícia/),
   planejamento('Anamnese', /^Anamnese fictícia/),
   planejamento('Inscrição', /^Inscrição fictícia/),
+  // Os alvos são fixos: com a lista vazia, os cartões já preenchem a tela.
+  { arquivo: 'treinador/planejamento/orientacoes', nome: 'Orientações de cuidado', caminho: '/treinador/planejamento/orientacoes', pronta: 'Sem orientação' },
 
   // ---- Editor de modelo: uma entrada por tipo ----
   modelo('Semana de treino', MODELO.PLANO_TREINO.id, 'Peito e tríceps'),

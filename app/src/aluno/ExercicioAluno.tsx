@@ -628,11 +628,12 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
             </View>
             {recado}
             {/* A nota mora ao lado do Descanso também aqui; o campo abre logo abaixo dos dois. */}
-            {p.acaoDescanso || botaoDaNota ? secao(botaoDaNota ? (p.acaoDescanso ? 'Descanso e nota' : 'Nota') : 'Descanso', (
+            {p.acaoDescanso || botaoDaNota || p.acaoDor ? secao(botaoDaNota ? (p.acaoDescanso ? 'Descanso e nota' : 'Nota') : p.acaoDescanso ? 'Descanso' : 'Dor', (
               <View style={estilos.descansoENota}>
                 <View style={estilos.acoes}>
                   {p.acaoDescanso ? <View style={estilos.acao}>{p.acaoDescanso}</View> : null}
                   {botaoDaNota ? <View style={estilos.acao}>{botaoDaNota}</View> : null}
+                  {p.acaoDor ? <View style={estilos.acao}>{p.acaoDor}</View> : null}
                 </View>
                 {painelDaNota}
               </View>

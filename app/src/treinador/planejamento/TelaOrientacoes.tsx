@@ -22,6 +22,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { Grade } from '../../ui/Grade';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
@@ -75,23 +76,25 @@ export function TelaOrientacoes() {
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && !erro ? <Esqueleto texto="Carregando as orientações" cartoes={2} /> : null}
       {dados ? (
-        <Cartao>
+        <Grade ultimaLinha="esticar">
           {alvosDaOrientacao(aba).map((alvo) => {
             const resumo = resumoDaOrientacao(gravada(alvo.codigo));
             return (
-              <View key={alvo.codigo} testID={`orientacao-${alvo.codigo}`} style={estilos.linha}>
-                <View style={estilos.texto}>
-                  <Texto variante="subtitulo">{alvo.rotulo}</Texto>
-                  <Texto variante="suave">{resumo ?? 'Sem orientação'}</Texto>
+              <Cartao key={alvo.codigo}>
+                <View testID={`orientacao-${alvo.codigo}`} style={estilos.linha}>
+                  <View style={estilos.texto}>
+                    <Texto variante="subtitulo">{alvo.rotulo}</Texto>
+                    <Texto variante="suave">{resumo ?? 'Sem orientação'}</Texto>
+                  </View>
+                  {altera || resumo ? (
+                    <Botao rotulo={altera ? (resumo ? 'Editar' : 'Escrever') : 'Ver'} rotuloAcessivel={`${altera ? (resumo ? 'Editar' : 'Escrever') : 'Ver'} orientação: ${alvo.rotulo}`}
+                      tipo="secundario" tamanho="pequeno" aoTocar={() => abrir(alvo.codigo, alvo.rotulo)} />
+                  ) : null}
                 </View>
-                {altera || resumo ? (
-                  <Botao rotulo={altera ? (resumo ? 'Editar' : 'Escrever') : 'Ver'} rotuloAcessivel={`${altera ? (resumo ? 'Editar' : 'Escrever') : 'Ver'} orientação: ${alvo.rotulo}`}
-                    tipo="secundario" tamanho="pequeno" aoTocar={() => abrir(alvo.codigo, alvo.rotulo)} />
-                ) : null}
-              </View>
+              </Cartao>
             );
           })}
-        </Cartao>
+        </Grade>
       ) : null}
       {aberta ? (
         <Folha visivel titulo={aberta.rotulo} aoFechar={() => setAberta(null)}
@@ -141,7 +144,7 @@ export function TelaOrientacoes() {
 }
 
 const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1) },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   texto: { flex: 1, minWidth: 0 },
   campos: { gap: espaco(2) },
   acoes: { flexDirection: 'row', justifyContent: 'flex-end' },

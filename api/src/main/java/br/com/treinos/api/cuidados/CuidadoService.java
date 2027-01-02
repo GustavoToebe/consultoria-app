@@ -117,7 +117,7 @@ public class CuidadoService {
             List<CuidadoEvento> doCuidado = porCuidado.getOrDefault(c.getId(), List.of());
             return CuidadoResponse.de(c, nomes.get(c.getInformadoPor()), doCuidado.stream()
                     .filter(e -> e.getTipo() == CuidadoEvento.Tipo.DOR_RELATADA)
-                    .map(e -> new Relato(e.getEm(), e.getIntensidade(), nomeDoExercicio.get(e.getExercicioId()))).toList(),
+                    .map(e -> new Relato(e.getEm(), e.getIntensidade(), e.getExercicioId() == null ? null : nomeDoExercicio.get(e.getExercicioId()))).toList(),
                     correcaoPendente(doCuidado));
         }).toList();
     }
