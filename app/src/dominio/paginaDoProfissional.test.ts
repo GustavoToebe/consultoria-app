@@ -1,8 +1,8 @@
 import type { PerfilProfissional, PerfilPublico } from '../api/profissionais';
 import { CLARO, contraste, ESCURO } from '../tema/tokens';
 import {
-  BUSCA_VAZIA, buscaDoEndereco, coresDaMarcaNaPagina, enderecoDaBusca, filtrosDaPagina, linkDoProfissional, oQueFaltaNaPagina,
-  pareceTerTelefone, planoEmPartes, precoNoCartao, previaAoVivo, secoesDoPerfil,
+  BUSCA_VAZIA, buscaDoEndereco, coresDaMarcaNaPagina, enderecoDaBusca, enderecoDigitado, erroDoEndereco, filtrosDaPagina,
+  linkDoProfissional, oQueFaltaNaPagina, pareceTerTelefone, planoEmPartes, precoNoCartao, previaAoVivo, secoesDoPerfil, svgDoQr,
 } from './paginaDoProfissional';
 import { rascunhoDoPerfil } from './profissionais';
 
@@ -10,7 +10,7 @@ const PERFIL: PerfilProfissional = {
   id: 'p1', codigo: 'codigo-ficticio-1', publicado: true, nomePublico: 'Profissional Fictício', apresentacao: null, formacao: null,
   especialidades: null, atendeOnline: true, atendePresencial: false, cidade: null, uf: null, precoMensalCentavos: null,
   mostrarPlanos: false, avaliacaoInicial: null, whatsapp: null, registroProfissional: 'CREF 000000-G/PR',
-  verificacao: { verificadoEm: '2026-12-01', validaAte: '2027-12-01', fonte: 'fictícia', vigente: true }, temFoto: false,
+  verificacao: { verificadoEm: '2026-12-01', validaAte: '2027-12-01', fonte: 'fictícia', vigente: true }, temFoto: false, endereco: null,
   fotoAtualizadaEm: null, versao: 1, oferta: [], planoDestacadoId: null, temCapa: false, capaAtualizadaEm: null,
 };
 const MARCA: PerfilPublico['marca'] = {
@@ -89,6 +89,32 @@ describe('página do profissional', () => {
   it('monta o link público do perfil', () => {
     expect(linkDoProfissional('abc')).toBe('https://overtraining.app/profissionais/abc');
     expect(linkDoProfissional('abc', 'http://localhost:8088/')).toBe('http://localhost:8088/profissionais/abc');
+  });
+
+  it('com nome escolhido o link é /t/nome; sem ele segue o do código', () => {
+    expect(linkDoProfissional('abc', undefined, 'bruno-ficticio')).toBe('https://overtraining.app/t/bruno-ficticio');
+    expect(linkDoProfissional('abc', undefined, null)).toBe('https://overtraining.app/profissionais/abc');
+  });
+
+  it('transforma o que se digita num endereço, sem travar o hífen que está sendo escrito', () => {
+    expect(enderecoDigitado('  João  Fictício_2!')).toBe('joao-ficticio-2');
+    expect(enderecoDigitado('Bruno ')).toBe('bruno-');
+    expect(enderecoDigitado('a'.repeat(50))).toHaveLength(40);
+  });
+
+  it('confere o formato do endereço (reservado e repetido quem diz é a API)', () => {
+    for (const ruim of ['', 'ab', 'a'.repeat(41), '-nome', 'nome-', 'no--me', 'Nome', 'no me']) {
+      expect(erroDoEndereco(ruim)).toMatch(/3 a 40/);
+    }
+    for (const bom of ['abc', 'bruno-ficticio', 'treino-2']) expect(erroDoEndereco(bom)).toBeNull();
+  });
+
+  it('desenha o QR para baixar com fundo branco em qualquer tema', () => {
+    const svg = svgDoQr([1, 0, 0, 1], 100);
+    expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(svg).toContain('viewBox="0 0 10 10" width="100" height="100"');
+    expect(svg).toContain('fill="#ffffff"');
+    expect(svg).toContain('<path d="M4 4h1v1h-1zM5 5h1v1h-1z" fill="#000000"/>');
   });
 });
 

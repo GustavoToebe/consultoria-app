@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.comunidade.JpegDoMural;
 import br.com.treinos.api.fotos.RespostaDeFoto;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PlanoDaPagina;
+import br.com.treinos.api.profissionais.ProfissionaisDtos.EnderecoRequest;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilPublico;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilRequest;
 import br.com.treinos.api.profissionais.ProfissionaisDtos.PerfilResponse;
@@ -62,6 +63,13 @@ public class PerfilProfissionalController {
     @PutMapping("/perfil-profissional")
     public PerfilResponse salvar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody PerfilRequest request) {
         return perfis.salvar(eu.usuarioId(), request);
+    }
+
+    /** Escolher o link com nome é publicar uma identidade: só o dono, nunca o suporte. */
+    @PreAuthorize(PROPRIO)
+    @PutMapping("/perfil-profissional/endereco")
+    public PerfilResponse escolherEndereco(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody EnderecoRequest request) {
+        return perfis.escolherEndereco(eu.usuarioId(), request.endereco());
     }
 
     @PreAuthorize(PUBLICAR_OU_RETIRAR)

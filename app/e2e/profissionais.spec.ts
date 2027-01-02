@@ -29,7 +29,7 @@ const PUBLICO: PerfilPublico = {
   formacao: 'Educação Física, instituição fictícia', especialidades: CARTAO.especialidades, atendeOnline: true, atendePresencial: true,
   cidade: CARTAO.cidade, uf: CARTAO.uf, precoMensalCentavos: 20000, avaliacaoInicial: 'Conversa de 30 minutos',
   oferta: [{ icone: 'TREINO', texto: 'Treino novo todo mês' }, { icone: 'CONVERSA', texto: 'Resposta em até um dia útil' }],
-  registroProfissional: 'CREF 000000-G/PR', registroConferidoEm: '2026-12-01', temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null,
+  registroProfissional: 'CREF 000000-G/PR', registroConferidoEm: '2026-12-01', temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null, endereco: null,
   temWhatsapp: true,
   planos: [
     { nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 20000, destaque: false },
@@ -150,6 +150,25 @@ test('perfil retirado e chave desligada dão a mesma página não encontrada', a
   await abrirPublico(page, `/profissionais/${CODIGO}`, {
     extra: { 'GET /publico/profissionais/{codigo}': erroApi(404, 'NAO_ENCONTRADO', 'Página não encontrada.') },
   });
+  await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();
+});
+
+test('link com nome: o antigo leva ao atual, e o desconhecido não é encontrado', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrirPublico(page, '/t/Nome-Antigo', {
+    largura: 390,
+    extra: {
+      'GET /publico/enderecos/{nome}': (p, route) => (p.caminho.endsWith('/nao-existe')
+        ? json(route, erroApi(404, 'NAO_ENCONTRADO', 'Página não encontrada.').corpo, 404)
+        : json(route, { codigo: CODIGO, endereco: 'nome-novo' })),
+    },
+  });
+  await expect(page.getByRole('heading', { level: 1, name: CARTAO.nome })).toBeVisible();
+  await expect(page).toHaveURL(/\/t\/nome-novo$/);
+  await expect.poll(() => page.title()).toBe(`Profissionais · ${CARTAO.nome}`);
+  expect(errosDaPagina).toEqual([]);
+  expect(naoTratadas).toEqual([]);
+
+  await page.goto('/t/nao-existe');
   await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();
 });
 
@@ -310,7 +329,7 @@ const PERFIL: PerfilProfissional = {
   id: 'f0000000-0000-4000-8000-000000000001', codigo: CODIGO, publicado: false, nomePublico: CARTAO.nome, apresentacao: PUBLICO.apresentacao,
   formacao: PUBLICO.formacao, especialidades: CARTAO.especialidades, atendeOnline: true, atendePresencial: false, cidade: null, uf: null,
   precoMensalCentavos: 20000, mostrarPlanos: true, avaliacaoInicial: null, whatsapp: '(45) 98888-7777', registroProfissional: 'CREF 000000-G/PR',
-  verificacao: null, temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null, oferta: [], planoDestacadoId: null, versao: 1,
+  verificacao: null, temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null, oferta: [], planoDestacadoId: null, versao: 1, endereco: null,
 };
 const PLANOS: PlanoParaDestacar[] = [
   { id: 'a0000000-0000-4000-8000-000000000001', nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 20000 },

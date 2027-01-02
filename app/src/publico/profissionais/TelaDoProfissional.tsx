@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { perfilPublicoDoProfissional, type PerfilPublico } from '../../api/profissionais';
 import { codigoDaLoja, NAO_ENCONTRADA, ROTULO_TENTAR_DE_NOVO } from '../../dominio/loja';
+import { linkDoProfissional } from '../../dominio/paginaDoProfissional';
 import { CAMINHO_DA_BUSCA, falhaPublica } from '../../dominio/profissionais';
 import { tituloDaPagina } from '../../dominio/telas';
 import { useTema } from '../../tema/TemaProvider';
@@ -31,8 +32,10 @@ const colunasDaJanela = (largura: number) => (largura >= 3000 ? 4 : largura >= 2
  * Página pública de um profissional (`/profissionais/<codigo>`), sem conta; quem está logado vê a mesma. Perfil retirado, inexistente, de
  * consultoria suspensa ou chave desligada dão o mesmo "Página não encontrada.". Nada fica guardado: retirar do ar vale na próxima visita.
  */
-export default function TelaDoProfissional() {
-  const { codigo: bruto } = useLocalSearchParams<{ codigo?: string }>();
+export default function TelaDoProfissional({ codigoDoEndereco }: { codigoDoEndereco?: string }) {
+  const parametros = useLocalSearchParams<{ codigo?: string }>();
+  // Em `/t/<nome>` o código vem de quem resolveu o nome (`TelaDoEndereco`).
+  const bruto = codigoDoEndereco ?? parametros.codigo;
   // O mesmo formato do código da loja: malformado não chama a API.
   const codigo = codigoDaLoja(bruto);
   const pagina = useCarregar(codigo ? `profissional:${codigo}` : null, () => perfilPublicoDoProfissional(codigo ?? ''));
@@ -63,7 +66,7 @@ function Pagina({ perfil }: { perfil: PerfilPublico }) {
   const margem = useSafeAreaInsets();
   const [conversando, setConversando] = useState(false);
   const produtos = useProdutosDoPerfil(perfil.codigoDaLoja);
-  const { compartilhar } = useLinkDaPagina(perfil.codigo, perfil.nome);
+  const { compartilhar } = useLinkDaPagina(perfil.codigo, perfil.nome, (c, origem) => linkDoProfissional(c, origem, perfil.endereco));
   const lado = width >= LARGURA_FAIXA_NORMAL;
   // Quem veio da busca volta a ela com os filtros; quem abriu o link direto não tem para onde voltar.
   const temVolta = router.canGoBack();

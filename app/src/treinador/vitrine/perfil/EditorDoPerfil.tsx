@@ -10,7 +10,7 @@ import {
   type PerfilProfissional,
 } from '../../../api/profissionais';
 import { mascaraDeMoeda } from '../../../dominio/formatos';
-import { oQueFaltaNaPagina, previaAoVivo, type ItemQueFalta } from '../../../dominio/paginaDoProfissional';
+import { linkDoProfissional, oQueFaltaNaPagina, previaAoVivo, type ItemQueFalta } from '../../../dominio/paginaDoProfissional';
 import {
   caminhoDoProfissional, corpoDoPerfil, faltaParaPublicar, LIMITES_DO_PERFIL, perfilMudou, rascunhoDoPerfil, situacaoDaConferencia,
   type RascunhoDoPerfil,
@@ -86,7 +86,8 @@ export function EditorDoPerfil({ perfil, definir, aoMudar }: {
   const [previa, setPrevia] = useState(false);
   const mudou = perfilMudou(r, perfil);
   const salvo = perfil.id !== null;
-  const { copiar } = useLinkDaPagina(perfil.codigo ?? '', perfil.nomePublico);
+  const { copiar } = useLinkDaPagina(perfil.codigo ?? '', perfil.nomePublico,
+    (c, origem) => linkDoProfissional(c, origem, perfil.endereco));
   // Marca, loja, horários e texto do consentimento só o servidor sabe; sem eles (perfil novo ou falha) a prévia usa o que há aqui.
   const doServidor = useCarregar(salvo ? `previa-do-perfil:${perfil.versao}` : null, () => previaDoPerfilProfissional());
   const listaDePlanos = useCarregar(pode('FINANCEIRO_LER') ? 'planos-do-perfil' : null, () => planosDoPerfilProfissional());
