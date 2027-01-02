@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import type { CartaoDoProfissional, PerfilProfissional, PerfilPublico, PlanoParaDestacar, ProfissionaisResposta } from '../src/api/profissionais';
@@ -29,7 +31,7 @@ const PUBLICO: PerfilPublico = {
   formacao: 'Educação Física, instituição fictícia', especialidades: CARTAO.especialidades, atendeOnline: true, atendePresencial: true,
   cidade: CARTAO.cidade, uf: CARTAO.uf, precoMensalCentavos: 20000, avaliacaoInicial: 'Conversa de 30 minutos',
   oferta: [{ icone: 'TREINO', texto: 'Treino novo todo mês' }, { icone: 'CONVERSA', texto: 'Resposta em até um dia útil' }],
-  registroProfissional: 'CREF 000000-G/PR', registroConferidoEm: '2026-12-01', temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null,
+  registroProfissional: 'CREF 000000-G/PR', registroConferidoEm: '2026-12-01', temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null, endereco: null,
   temWhatsapp: true,
   planos: [
     { nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 20000, destaque: false },
@@ -152,6 +154,72 @@ test('perfil retirado e chave desligada dão a mesma página não encontrada', a
   });
   await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();
 });
+
+test('link com nome: o antigo leva ao atual, e o desconhecido não é encontrado', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrirPublico(page, '/t/Nome-Antigo', {
+    largura: 390,
+    extra: {
+      'GET /publico/enderecos/{nome}': (p, route) => (p.caminho.endsWith('/nao-existe')
+        ? json(route, erroApi(404, 'NAO_ENCONTRADO', 'Página não encontrada.').corpo, 404)
+        : json(route, { codigo: CODIGO, endereco: 'nome-novo' })),
+    },
+  });
+  await expect(page.getByRole('heading', { level: 1, name: CARTAO.nome })).toBeVisible();
+  await expect(page).toHaveURL(/\/t\/nome-novo$/);
+  await expect.poll(() => page.title()).toBe(`Profissionais · ${CARTAO.nome}`);
+  expect(errosDaPagina).toEqual([]);
+  expect(naoTratadas).toEqual([]);
+
+  await page.goto('/t/nao-existe');
+  await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();
+});
+
+for (const largura of [390, 1366]) {
+  test(`link com nome: carregando, sem conexão, página e não encontrado (${largura}px)`, async ({ page }) => {
+    let semRede = true;
+    let soltar = () => {};
+    const presa = new Promise<void>((resolver) => { soltar = resolver; });
+    const { naoTratadas, errosDaPagina } = await abrirPublico(page, '/t/Aurora-Antiga', {
+      largura,
+      extra: {
+        'GET /publico/enderecos/{nome}': async (p, route) => {
+          if (p.caminho.endsWith('/nao-existe')) return json(route, erroApi(404, 'Página não encontrada.', 'NAO_ENCONTRADO').corpo, 404);
+          // O nome atual (pedido depois da troca do endereço) demora: a página já aberta não pode piscar.
+          if (p.caminho.endsWith('/aurora')) await new Promise((resolver) => setTimeout(resolver, 1500));
+          else await presa;
+          return semRede ? route.abort('internetdisconnected') : json(route, { codigo: CODIGO, endereco: 'aurora' });
+        },
+      },
+    });
+    await expect(page.getByLabel('Carregando o perfil')).toBeVisible();
+    await capturar(page, `endereco-carregando-${largura}`);
+    soltar();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sem conexão' })).toBeVisible();
+    await expect.poll(() => page.title()).toBe('Profissionais · Overtraining');
+    expect(await semRolagemLateral(page)).toBe(true);
+    await capturar(page, `endereco-sem-conexao-${largura}`);
+
+    semRede = false;
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    const nome = page.getByRole('heading', { level: 1, name: CARTAO.nome });
+    await expect(nome).toBeVisible();
+    await expect(page).toHaveURL(/\/t\/aurora$/);
+    await nome.evaluate((no) => { (window as unknown as { nomeDaPagina: Element }).nomeDaPagina = no; });
+    await page.waitForResponse((resposta) => resposta.url().endsWith('/publico/enderecos/aurora'));
+    await expect(nome).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { nomeDaPagina: Element }).nomeDaPagina.isConnected)).toBe(true);
+    await expect.poll(() => page.title()).toBe(`Profissionais · ${CARTAO.nome}`);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await capturar(page, `endereco-pagina-${largura}`);
+
+    await page.goto('/t/nao-existe');
+    await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+    await capturar(page, `endereco-nao-encontrado-${largura}`);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
 
 test('busca: filtros do painel, ninguém encontrado e limpar', async ({ page }) => {
   const { pedidos } = await abrirPublico(page, '/profissionais?atendimento=presencial', {
@@ -310,7 +378,7 @@ const PERFIL: PerfilProfissional = {
   id: 'f0000000-0000-4000-8000-000000000001', codigo: CODIGO, publicado: false, nomePublico: CARTAO.nome, apresentacao: PUBLICO.apresentacao,
   formacao: PUBLICO.formacao, especialidades: CARTAO.especialidades, atendeOnline: true, atendePresencial: false, cidade: null, uf: null,
   precoMensalCentavos: 20000, mostrarPlanos: true, avaliacaoInicial: null, whatsapp: '(45) 98888-7777', registroProfissional: 'CREF 000000-G/PR',
-  verificacao: null, temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null, oferta: [], planoDestacadoId: null, versao: 1,
+  verificacao: null, temFoto: false, fotoAtualizadaEm: null, temCapa: false, capaAtualizadaEm: null, oferta: [], planoDestacadoId: null, versao: 1, endereco: null,
 };
 const PLANOS: PlanoParaDestacar[] = [
   { id: 'a0000000-0000-4000-8000-000000000001', nome: 'Acompanhamento', periodicidade: 'MENSAL', valorCentavos: 20000 },
@@ -423,6 +491,149 @@ for (const largura of [390, 1280]) {
     await apresentacao.fill('Turmas 2019-2023');
     await expect(aviso).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
+  });
+}
+
+const abrirEditor = async (page: Page, largura: number, perfil: PerfilProfissional, extra: RespostasApi = {}) => {
+  await page.setViewportSize({ width: largura, height: 900 });
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'VITRINE_LER', 'VITRINE_ALTERAR', 'FINANCEIRO_LER'], vitrineHabilitada: true })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /perfil-profissional': { corpo: perfil },
+    'GET /perfis-profissionais': { corpo: [] },
+    'GET /perfil-profissional/previa': { corpo: PUBLICO },
+    'GET /perfil-profissional/planos': { corpo: PLANOS },
+    'GET /publico/loja/{codigo}': { corpo: { marca: PUBLICO.marca, itens: [] } },
+    ...extra,
+  });
+  await page.goto('/treinador/vitrine/perfil-profissional');
+  return api;
+};
+const AVISO_DO_ENDERECO = /não dá para apagar. São até 5 por pessoa/;
+
+for (const largura of [390, 1280]) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`editor: escolher o endereço, ver o link e baixar o QR (${largura}px, ${tema.toLowerCase()})`, async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
+      const publicado: PerfilProfissional = { ...PERFIL, publicado: true };
+      let semRede = true;
+      const { pedidos, naoTratadas, errosDaPagina } = await abrirEditor(page, largura, publicado, {
+        'PUT /perfil-profissional/endereco': (p, route) => {
+          const { endereco } = p.corpo as { endereco: string };
+          if (endereco === 'ajuda') {
+            const mensagem = 'Esse endereço não está disponível. Escolha outro.';
+            return json(route, erroApi(422, mensagem, 'PERFIL_PROFISSIONAL_INVALIDO', [{ field: 'endereco', message: mensagem }]).corpo, 422);
+          }
+          if (semRede) return route.abort('internetdisconnected');
+          // `versao` maior: outra aba salvou o perfil no meio. A tela não pode adotá-la com o rascunho velho.
+          return json(route, { ...publicado, endereco, versao: 7 });
+        },
+        'PUT /perfil-profissional': { corpo: { ...publicado, endereco: 'aurora-silva', versao: 2 } },
+        'GET /publico/enderecos/{nome}': { corpo: { codigo: CODIGO, endereco: 'aurora-silva' } },
+        'GET /publico/profissionais/{codigo}': { corpo: { ...PUBLICO, endereco: 'aurora-silva' } },
+      });
+      const enviados = () => pedidos.filter((p) => p.caminho === '/perfil-profissional/endereco').map((p) => (p.corpo as { endereco: string }).endereco);
+      const campo = page.getByRole('textbox', { name: 'Endereço da página' });
+      const salvar = page.getByRole('button', { name: 'Salvar endereço' });
+      await expect(campo).toHaveValue('');
+      await expect(salvar).toBeDisabled();
+      await expect(page.getByText(AVISO_DO_ENDERECO)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Baixar QR code' })).toHaveCount(0);
+      await capturar(page, `link-sem-endereco-${tema.toLowerCase()}-${largura}`);
+
+      // Curto demais: a tela recusa sem chamar a API.
+      await campo.fill('Au');
+      await campo.press('Enter');
+      await expect(page.getByText(/^Use de 3 a 40 letras/)).toBeVisible();
+      await expect(campo).toBeFocused();
+      expect(enviados()).toEqual([]);
+      // Reservado ou em uso: só a API sabe, e o motivo fica no campo.
+      await campo.fill('Ajuda');
+      await expect(page.getByText(/^Use de 3 a 40 letras/)).toHaveCount(0);
+      await salvar.click();
+      await expect(page.getByText('Esse endereço não está disponível. Escolha outro.')).toBeVisible();
+      await expect(page.getByText(AVISO_DO_ENDERECO)).toBeVisible();
+      await expect(campo).toBeFocused();
+      await capturar(page, `link-recusado-${tema.toLowerCase()}-${largura}`);
+
+      // Acento, maiúscula e o espaço que o teclado do celular deixa no fim.
+      await campo.fill('');
+      await campo.pressSequentially('Aurora Silvá ');
+      await expect(campo).toHaveValue('aurora-silva-');
+      await page.getByRole('textbox', { name: 'Cidade' }).fill('São Fictício');
+      await expect(campo).toHaveValue('aurora-silva');
+      await expect(page.getByText(/^O link fica assim: .*\/t\/aurora-silva$/)).toBeVisible();
+      await salvar.click();
+      await expect(page.getByText(/conexão|internet/i).first()).toBeVisible();
+      await expect(campo).toHaveValue('aurora-silva');
+      await capturar(page, `link-sem-conexao-${tema.toLowerCase()}-${largura}`);
+      semRede = false;
+      await salvar.click();
+      await expect(page.getByText('Endereço salvo.')).toBeVisible();
+      await expect(salvar).toBeDisabled();
+      expect(enviados()).toEqual(['ajuda', 'aurora-silva', 'aurora-silva']);
+
+      const doQr = page.getByRole('group', { name: 'QR code da página' });
+      await expect(doQr.getByText(/\/t\/aurora-silva$/)).toBeVisible();
+      await expect(doQr.getByRole('img', { name: /^QR code que abre .*\/t\/aurora-silva$/ })).toBeVisible();
+      expect(await semRolagemLateral(page)).toBe(true);
+      await doQr.scrollIntoViewIfNeeded();
+      await capturar(page, `link-com-endereco-${tema.toLowerCase()}-${largura}`);
+      const baixando = page.waitForEvent('download');
+      await doQr.getByRole('button', { name: 'Baixar QR code' }).click();
+      const arquivo = await baixando;
+      expect(arquivo.suggestedFilename()).toBe('qr-aurora-silva.png');
+      const png = await readFile(await arquivo.path());
+      expect(png.subarray(1, 4).toString()).toBe('PNG');
+      expect(png.readUInt32BE(16)).toBeGreaterThanOrEqual(1024);
+      expect(png.readUInt32BE(20)).toBe(png.readUInt32BE(16));
+      if (CAPTURAS) await arquivo.saveAs(`${CAPTURAS}/profissionais-qr-baixado.png`);
+      await page.getByRole('button', { name: 'Copiar link' }).click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/t\/aurora-silva$/);
+
+      // O que estava no formulário continua lá e vai com a versão em que foi escrito.
+      await expect(page.getByRole('textbox', { name: 'Cidade' })).toHaveValue('São Fictício');
+      await page.getByRole('button', { name: 'Salvar perfil' }).click();
+      await expect.poll(() => pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/perfil-profissional')?.corpo).toMatchObject({ cidade: 'São Fictício', versao: 1 });
+      await expect(page.getByText('Perfil salvo.')).toBeVisible();
+
+      // Digitado e não salvo: sair pergunta, sem oferecer gravar um nome definitivo.
+      await campo.fill('outro-nome');
+      await page.getByRole('button', { name: 'Ver minha página' }).click();
+      await expect(page.getByRole('button', { name: 'Salvar e sair' })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Sair sem salvar' }).click();
+      await expect(page).toHaveURL(/\/t\/aurora-silva$/);
+      await expect(page.getByRole('heading', { level: 1, name: PUBLICO.nome })).toBeVisible();
+      expect(enviados()).toHaveLength(3);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+for (const largura of [390, 1280]) {
+  test(`editor: endereço com o perfil fora do ar e nunca salvo (${largura}px)`, async ({ page }) => {
+    const nomeLongo = 'profissional-ficticio-de-nome-bem-compri';
+    await abrirEditor(page, largura, { ...PERFIL, endereco: nomeLongo });
+    await expect(page.getByRole('textbox', { name: 'Endereço da página' })).toHaveValue(nomeLongo);
+    await expect(page.getByRole('button', { name: 'Baixar QR code' })).toBeDisabled();
+    await expect(page.getByText('Publique para baixar.')).toBeVisible();
+    expect(await semRolagemLateral(page)).toBe(true);
+    await page.getByText('Publique para baixar.').scrollIntoViewIfNeeded();
+    await capturar(page, `link-fora-do-ar-${largura}`);
+
+    // Excluído: o nome continua da pessoa, mas não há página para abrir.
+    const vazio: PerfilProfissional = { ...PERFIL, id: null, codigo: null, versao: null, endereco: 'aurora' };
+    await page.route('**/api/perfil-profissional', (route) => json(route, vazio));
+    await page.reload();
+    await expect(page.getByText(/\/t\/aurora continua guardado para você/)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Endereço da página' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ver minha página' })).toBeDisabled();
+    vazio.endereco = null;
+    await page.reload();
+    await expect(page.getByText('Salve o perfil uma vez para escolher o endereço da sua página.')).toBeVisible();
+    await capturar(page, `link-nunca-salvo-${largura}`);
   });
 }
 

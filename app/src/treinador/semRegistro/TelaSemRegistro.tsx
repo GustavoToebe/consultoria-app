@@ -6,7 +6,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import { responsaveisEquipe } from '../../api/rotas';
-import { telaSemRegistro, type AlunoSemRegistroCompleto, type VoltouARegistrar } from '../../api/semRegistro';
+import { telaSemRegistro, type AlunoSemRegistroCompleto, type MotivoSemRegistro, type VoltouARegistrar } from '../../api/semRegistro';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import { chipsDosFiltros, MEUS, SEM_FILTROS, type FiltrosDeAlunos } from '../../dominio/filtrosDeAlunos';
 import { dataCurta, SEM_DADO } from '../../dominio/formatos';
@@ -14,7 +14,7 @@ import { primeiroNome, ultimoRegistroDaLinha } from '../../dominio/gruposDeAluno
 import { textoDaSelecao } from '../../dominio/loteDeAlunos';
 import { fraseDoAvisoEnviado } from '../../dominio/reengajamento';
 import {
-  ajudaDaTela, AVISOS_DO_FILTRO, csvDoSemRegistro, faixasDoSemRegistro, FILTROS_VAZIOS, gruposDoSemRegistro, itensDaTela, linkDoLembrete,
+  ajudaDaTela, AVISOS_DO_FILTRO, contagemPorMotivo, csvDoSemRegistro, doMotivo, faixasDoSemRegistro, FILTROS_VAZIOS, gruposDoSemRegistro, itensDaTela, linkDoLembrete,
   linhasDoSemRegistro, MOTIVO_SEM_TELEFONE, ORDENS_DO_SEM_REGISTRO, regraDoSemRegistro, rotuloDoLembrete, soOsMeus, TITULO_DO_SEM_REGISTRO,
   vazioDoSemRegistro, voltaramDaTela, type AvisoDoFiltro, type FiltrosDoSemRegistro, type OrdemDoSemRegistro,
 } from '../../dominio/semRegistro';
@@ -29,6 +29,7 @@ import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { Cartao } from '../../ui/Cartao';
+import { ChipsDeUmaOpcao } from '../../ui/ChipsDeFiltro';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
@@ -93,6 +94,7 @@ export function TelaSemRegistro() {
   const tags = useCarregarDaSessao(`tags-da-lista-de-alunos:${usuario?.id}`, () => listarTagsDeAlunos(), { validade: 0 });
   const [aba, setAba] = useState<Aba>('parados');
   const [busca, setBusca] = useState('');
+  const [motivo, setMotivo] = useState<MotivoSemRegistro | ''>('');
   const [ordem, setOrdem] = useState<OrdemDoSemRegistro>('dias');
   const [selecionando, setSelecionando] = useState(false);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
@@ -100,7 +102,8 @@ export function TelaSemRegistro() {
   const carga = useCarregar(`sem-registro:${meus}:${dias}`, () => telaSemRegistro(meus, dias), { aoVoltar: !selecionando && !fila });
   const faixas = faixasDoSemRegistro(dias);
   const t = carga.dados && !carga.dadosDeOutraChave ? carga.dados : null;
-  const lista = t ? itensDaTela(t.itens, f, { ordem, busca, usuarioId: usuario?.id }) : [];
+  const filtrados = t ? itensDaTela(t.itens, f, { ordem, busca, usuarioId: usuario?.id }) : [];
+  const lista = doMotivo(filtrados, motivo);
   const grupos = gruposDoSemRegistro(lista, faixas);
   const escolhidos = lista.filter((a) => marcados.has(a.id));
   const nomeCompleto = (id: string) => responsaveis.find((r) => r.id === id)?.nome ?? null;
@@ -132,7 +135,7 @@ export function TelaSemRegistro() {
       chips={chips}
       aoTirar={(chave) => aplicar(chave === 'responsavel' ? { ...f, responsaveis: [] } : chave === 'tag' ? { ...f, tags: [] } : { ...f, aviso: null })}
       painelLateral={{ titulo: 'Filtros de alunos sem registro', rodape: 'limparEMostrar' }}
-      resultado={{ itens: { um: 'aluno', varios: 'alunos' }, contar: (r) => (t ? itensDaTela(t.itens, r, { ordem, busca, usuarioId: usuario?.id }).length : null) }}
+      resultado={{ itens: { um: 'aluno', varios: 'alunos' }, contar: (r) => (t ? doMotivo(itensDaTela(t.itens, r, { ordem, busca, usuarioId: usuario?.id }), motivo).length : null) }}
       seletores={(r, mudar) => (
         <SeletoresDosFiltrosDeAlunos
           visiveis={FILTROS_DO_PAINEL.filter((c) => !soAlunosProprios || c !== 'responsavel')}
@@ -172,7 +175,7 @@ export function TelaSemRegistro() {
   const corpoDosParados = () => {
     if (!t) return null;
     if (t.total === 0) return <Cartao><Vazio texto={vazioDoSemRegistro(dias)} nivel={3} /></Cartao>;
-    if (lista.length === 0) return <Cartao><Vazio texto="Nenhum aluno com essa busca ou esses filtros." acao={{ rotulo: 'Limpar filtros', aoTocar: () => { aplicar(FILTROS_VAZIOS); setBusca(''); } }} nivel={3} /></Cartao>;
+    if (lista.length === 0) return <Cartao><Vazio texto="Nenhum aluno com essa busca ou esses filtros." acao={{ rotulo: 'Limpar filtros', aoTocar: () => { aplicar(FILTROS_VAZIOS); setBusca(''); setMotivo(''); } }} nivel={3} /></Cartao>;
     return <GradeDeGrupos linhas={grupos.map((g) => g.itens.length)} cartao={cartaoDoGrupo} />;
   };
 
@@ -185,6 +188,10 @@ export function TelaSemRegistro() {
         <View style={estilos.coluna}>
           {/* Aba sem ninguém: nada a buscar nem filtrar, fica só o vazio (na largura da lista, como os cartões). */}
           {(aba === 'parados' ? t.total : t.voltaram.length) > 0 ? barra : null}
+          {aba === 'parados' && t.total > 0 ? (
+            <ChipsDeUmaOpcao rotulo="Motivo" rotuloVisivel={false} valor={motivo} aoMudar={(m) => { limparSelecao(); setMotivo(m as MotivoSemRegistro | ''); }}
+              opcoes={contagemPorMotivo(filtrados)} />
+          ) : null}
           {aba === 'parados' ? corpoDosParados() : <Voltaram itens={voltaramDaTela(t.voltaram, { ordem, busca })} total={t.voltaram.length} />}
         </View>
       </Abas>
@@ -228,17 +235,19 @@ function LinhaParada({ aluno: a, falado, cor, hoje, link, selecionando, marcado,
 }) {
   const { avisar } = useAviso();
   const ultimo = ultimoRegistroDaLinha(a.ultimoRegistro, hoje);
+  // Quem não parou: o motivo no lugar da data.
+  const textoDoMotivo = a.motivo === 'NUNCA_ENTROU' ? 'Nunca entrou no app' : 'Entrou, nunca registrou';
   const aviso = fraseDoAvisoEnviado(a.avisoEnviadoEm, hoje);
   const diasTexto = `${a.dias} ${a.dias === 1 ? 'dia' : 'dias'}`;
   const celulas = {
     aluno: <CelulaDoAluno nome={a.nome} />,
     dias: <View style={estilos.chip}><BolinhaDoGrupo cor={cor.cor} /><Selo texto={diasTexto} categoria={cor} forte /></View>,
-    ultimo: <View style={estilos.chip}>{a.ultimoRegistro ? <Selo texto={ultimo.texto} pilula /> : <Texto variante="suave">{ultimo.texto}</Texto>}</View>,
+    ultimo: <View style={estilos.chip}>{a.motivo === 'PAROU' ? <Selo texto={ultimo.texto} pilula /> : <Texto variante="suave" numberOfLines={2}>{textoDoMotivo}</Texto>}</View>,
     pasta: <Texto numberOfLines={2} cor={a.pasta ? undefined : 'suave'}>{a.pasta?.titulo ?? SEM_DADO}</Texto>,
     aviso: <View style={estilos.chip}>{aviso ? <Selo texto={aviso.replace('Aviso enviado', 'Enviado')} tipo="sucesso" /> : <Selo texto="Não enviado" pilula />}</View>,
     responsavel: <Texto numberOfLines={1} cor={a.responsavel ? undefined : 'suave'}>{a.responsavel ? primeiroNome(a.responsavel.nome) : SEM_DADO}</Texto>,
   };
-  const metadados = [`Sem registro há ${diasTexto}`, a.ultimoRegistro ? `Último treino ${dataCurta(a.ultimoRegistro)}` : 'Nunca registrou', a.responsavel?.nome].filter(Boolean).join(' · ');
+  const metadados = [`Sem registro há ${diasTexto}`, a.motivo === 'PAROU' && a.ultimoRegistro ? `Último treino ${dataCurta(a.ultimoRegistro)}` : textoDoMotivo, a.responsavel?.nome].filter(Boolean).join(' · ');
   const colunas = { definicao: COLUNAS, celulas };
   if (selecionando) return <LinhaDaLista titulo={a.nome} metadados={metadados} colunas={colunas} rotulo={a.nome} marcar={{ marcado, aoMudar: aoMarcar }} />;
   const ficha = `/treinador/alunos/${a.id}` as Href;
@@ -304,7 +313,7 @@ function FilaDoLembrete({ alunos, mensagem, aoFechar }: { alunos: readonly Aluno
     <Folha visivel titulo="Lembrar no WhatsApp" aoFechar={aoFechar} rodape={rodape}>
       <View style={estilos.coluna}>
         <Texto aria-live="polite" variante="rotulo" numerico>{`Abertos: ${feitos.size} de ${comTelefone}${comTelefone < passos.length ? ` · Sem telefone: ${passos.length - comTelefone}` : ''}`}</Texto>
-        <Texto variante="suave">O WhatsApp abre um por vez, na ordem da lista, com o texto do Aviso para quem sumiu. Você envia e volta aqui para o próximo.</Texto>
+        <Texto variante="suave">O WhatsApp abre um por vez, na ordem da lista, com o texto do motivo de cada um. Você envia e volta aqui para o próximo.</Texto>
         <View role="list" aria-label="Fila dos lembretes">
           {passos.map((p) => (
             <View key={p.aluno.id} role="listitem" style={estilos.passo}>

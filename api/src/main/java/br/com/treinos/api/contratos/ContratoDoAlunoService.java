@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.notificacoes.AvisosParaAEquipe;
 import br.com.treinos.api.contratos.ContratoAluno.Origem;
 import br.com.treinos.api.contratos.ContratoAluno.Signatario;
 import br.com.treinos.api.contratos.ContratoAluno.Situacao;
@@ -47,10 +48,12 @@ public class ContratoDoAlunoService {
     private final ContratoArquivoRepository arquivos;
     private final RenderizadorPdfContrato renderizadorPdf;
     private final ContratoModeloService modelos;
+    private final AvisosParaAEquipe avisos;
 
     public ContratoDoAlunoService(ContratoAlunoRepository contratos, AlunoRepository alunos, Auditoria auditoria,
                                   ContratoArquivoRepository arquivos, RenderizadorPdfContrato renderizadorPdf,
-                                  ContratoModeloService modelos) {
+                                  ContratoModeloService modelos, AvisosParaAEquipe avisos) {
+        this.avisos = avisos;
         this.arquivos = arquivos;
         this.contratos = contratos;
         this.alunos = alunos;
@@ -134,6 +137,7 @@ public class ContratoDoAlunoService {
             throw new ConflictException("Outra pessoa ou aba alterou este contrato. Recarregue para ver a versão atual.", "CONFLITO_EDICAO");
         }
         auditoria.registrarEvento("CONTRATO_ASSINADO", "CONTRATO", c.getId(), "Assinou um contrato.");
+        avisos.contratoAssinado(c.getAlunoId(), c.getId());
         return detalhe(c);
     }
 

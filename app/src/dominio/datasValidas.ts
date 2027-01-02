@@ -7,7 +7,7 @@ import { dataDaTela, dataParaTela, hojeIso } from './formatos';
  *
  * - `PLANEJAMENTO`: o que se agenda ou se planeja (pasta, plano, compromisso, evento, retorno, nova data da atualização,
  *   filtros de período, início da dieta). De 01/01/2000 até 31/12 do ano de hoje + 5.
- * - `REGISTRO`: o que aconteceu (peso, avaliação física, lesão, finalizar pasta) e nascimento. De 01/01/1900 até hoje:
+ * - `REGISTRO`: o que aconteceu (peso, avaliação física, cuidado de saúde, finalizar pasta) e nascimento. De 01/01/1900 até hoje:
  *   futuro não.
  * - `DATA_COM_FUTURO`: pergunta DATA do questionário sem `somentePassado`. De 01/01/1900 até 31/12 do ano de hoje + 5.
  *

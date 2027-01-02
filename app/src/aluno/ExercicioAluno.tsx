@@ -1,4 +1,4 @@
-import { BookOpen, Play, StickyNotePlus, Trophy } from 'lucide-react-native';
+import { BookOpen, CheckCheck, Play, StickyNotePlus, Trophy } from 'lucide-react-native';
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -20,10 +20,12 @@ import { InterruptorDoAquecimento } from './InterruptorDoAquecimento';
 import { LinhaSomenteGuia } from './LinhaSomenteGuia';
 import { contagemDoExercicio, seriesDaContagem } from '../dominio/semana';
 import { etapasDaSerie } from '../dominio/etapas';
+import { seriesParaMarcarTodas, type Digitado, type SerieParaMarcar } from '../dominio/marcarTodas';
+import { foraDoLimite } from '../dominio/preenchidas';
 import { textosDeExecucao } from '../dominio/execucaoDoExercicio';
 import { aplicarRascunho, type MudancaDoRascunho, type RascunhosDeSerie, type ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
-import { mesmaPrescricao, repeticaoDaAnterior, repeticaoDaUltimaVez } from '../dominio/repetirSerie';
+import { mesmaPrescricao, repeticaoDaAnterior, repeticaoDaUltimaVez, usarNasProximas } from '../dominio/repetirSerie';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
 import { cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, placasDaBase, melhorWsDeHoje, metaDaLinhaDaSerie, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs } from '../dominio/telaDoExercicio';
 import { acompanharPendente, digitarPendente, type ValorPendente } from '../dominio/valorPendente';
@@ -45,6 +47,7 @@ import { Texto } from '../ui/Texto';
 import { BlocoDaCargaDeTrabalho } from './BlocoDaCargaDeTrabalho';
 import { exercicioPodeEmPlacas } from './exercicioEmPlacas';
 import { CartaoSerieComEtapas } from './CartaoSerieComEtapas';
+import { DicaDoRegistro } from './DicaDoRegistro';
 import { colunasDoExercicio, TOPO_DA_COLUNA_DO_EXERCICIO } from './exercicio/colunasDoExercicio';
 import { useVideoNaFolha } from './exercicio/useVideoNaFolha';
 import { VideoProprioDoExercicio, type VideoParaVer } from './exercicio/VideoProprioDoExercicio';
@@ -91,6 +94,8 @@ interface Props {
   config: { arredondamentoKg: number; tipoTrabalho: string; metodologia?: Configuracao };
   aoMudarCargaDoDia: (carga: number | null) => void;
   aoRegistrar: (serieUid: string, dados: DadosSerie) => void;
+  /** "Marcar todas": as séries por fazer, só com o digitado (`dominio/marcarTodas`). Sem ela (testes) não há o botão. */
+  aoMarcarTodas?: (series: SerieParaMarcar[]) => void;
   /**
    * O digitado antes de a série ser salva, guardado no aparelho a cada mudança (`useSessaoDoDia.rascunhoDe`/`salvarRascunho`). Sem eles
    * (prévia do treinador, testes) fica só na memória da tela.
@@ -174,7 +179,7 @@ export function ExercicioAluno(props: Props) {
     salvarRascunho: (uid: string, m: MudancaDoRascunho | null) => setNaMemoria((antes) => aplicarRascunho(antes, uid, m, '')),
   };
   const p: Props = props.previa
-    ? { ...props, ...memoria, registroDe: SEM_EFEITO, aoMudarCargaDoDia: props.aoMudarCargaDoDia ?? SEM_EFEITO, aoRegistrar: SEM_EFEITO, aoIniciarPausa: undefined, aoCancelarPausa: undefined, demonstracao: null, nota: undefined, online: undefined, aoAbrirSerie: undefined }
+    ? { ...props, ...memoria, registroDe: SEM_EFEITO, aoMudarCargaDoDia: props.aoMudarCargaDoDia ?? SEM_EFEITO, aoRegistrar: SEM_EFEITO, aoMarcarTodas: SEM_EFEITO, aoIniciarPausa: undefined, aoCancelarPausa: undefined, demonstracao: null, nota: undefined, online: undefined, aoAbrirSerie: undefined }
     : props.rascunhoDe && props.salvarRascunho ? props : { ...props, ...memoria };
   return (
     <ProvedorDaPrevia value={!!props.previa}>
@@ -417,6 +422,29 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     const repsTexto = c.sugestaoReps != null ? `${c.sugestaoReps} reps` : metaDaLinhaDaSerie(c.serie);
     return { ajustado: ajustadoKg != null, ajuste, peso: pesoTexto, reps: repsTexto, origem: textoDaOrigem(c, { metodologia: p.config.metodologia, tipoTrabalho: p.config.tipoTrabalho }) };
   };
+  // "Usar nas próximas": o digitado na série por fazer, para os campos das seguintes (sem marcar).
+  const nasProximas = (i: number) => {
+    const serie = e.series[i]!;
+    const v: Digitado | null | undefined = feita(serie.uid) ? null : (p.rascunhoDe?.(serie.uid) ?? p.registroDe(serie.uid));
+    if (!v || v.invalido || foraDoLimite({ carga: v.carga, repeticoes: v.repeticoes, placas: v.placas })) return null;
+    const origem = { ...v, placas: emPlacas ? v.placas : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(pesoDaPlacaKg) : null };
+    const destinos = usarNasProximas(e.series, i, origem, {
+      valoresDe: (uid) => p.rascunhoDe?.(uid) ?? p.registroDe(uid),
+      recebe: (s) => !feita(s.uid) && !guia(s) && !etapasDaSerie(s),
+      semCarga: semCarga || cargaIlegivel(serie), unidade, emPlacas,
+    });
+    if (!destinos.length) return null;
+    const numeros = destinos.map((d) => d.numero);
+    const quais = numeros.length > 1 ? `nas séries ${numeros.slice(0, -1).join(', ')} e ${numeros.at(-1)}` : `na série ${numeros[0]}`;
+    return {
+      rotuloAcessivel: `Usar nas próximas: ${destinos[0]!.repeticao.rotulo.replace('Repetir ', '')} ${quais}, sem marcar`,
+      aplicar: () => {
+        for (const { serie: s, numero, repeticao: r } of destinos) {
+          p.salvarRascunho?.(s.uid, { invalido: false, repetido: true, carga: r.carga, repeticoes: r.repeticoes, placas: r.placas, cargaExtra: r.cargaExtra, montagem: nosPontosDeHoje(r, numero - 1)!.montagem });
+        }
+      },
+    };
+  };
   const propsDoBloco = (serie: Serie, i: number) => ({
     serie,
     numero: i + 1,
@@ -497,6 +525,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         perfil={perfilDaSerie(e, c.serie)}
         porPonto={porPonto[i]!}
         exercicio={e.nome}
+        nasProximas={i === aberta && !guia(c.serie) ? nasProximas(i) : null}
         aoRegistrar={(d) => {
           // Marcou a guia: abre a próxima guia por fazer, como nas outras séries; sem ela, volta à série de trabalho.
           if (guia(c.serie) && d.concluida && !feita(c.serie.uid)) setFocoUid(e.series.slice(i + 1).find((s) => guia(s) && !feita(s.uid))?.uid ?? null);
@@ -506,6 +535,15 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       />
     ),
   );
+  // Só as repetições e o peso que o aluno digitou; com uma só por fazer o ✓ dela já resolve.
+  const paraMarcar = p.aoMarcarTodas && !cardio
+    ? seriesParaMarcarTodas(e, { registroDe: p.registroDe, rascunhoDe: (uid) => p.rascunhoDe?.(uid) ?? null, guia, emPlacas, pesoDaPlacaKg })
+    : [];
+  const marcarTodas = paraMarcar.length > 1 ? (
+    <Botao rotulo="Marcar todas" rotuloAcessivel={`Marcar as ${paraMarcar.length} séries por fazer como feitas, só com o que você digitou`} Icone={CheckCheck}
+      tipo="secundario" cheio desabilitado={p.previa} aoTocar={() => p.aoMarcarTodas?.(paraMarcar)} />
+  ) : null;
+  const dica = p.previa || cardio ? null : <DicaDoRegistro />;
   const series = primeiraGuia < 0 ? cartoes : [
     ...cartoes.slice(0, primeiraGuia),
     <Fragment key="antes-das-guias">
@@ -543,10 +581,12 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         <View style={estilos.exercicio}>
           {equipamento}
           {blocoNoTopo ? <View style={estilos.carga}>{blocoNoTopo}</View> : null}
+          {dica}
           {tituloDasSeries(null)}
           {escolhaDePlacas.linha}
           {avisoSemDivisao}
           <View style={estilos.series}>{series}</View>
+          {marcarTodas}
           {avisoDeRecorde}
         </View>
         {p.emColunas.fim}
@@ -634,12 +674,14 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       </Folha>
       {equipamento}
       {blocoNoTopo}
+      {dica}
       {tituloDasSeries(p.acaoHistorico)}
 
       {escolhaDePlacas.linha}
       {avisoSemDivisao}
       {/* Uma coluna só, na ordem (1, 2, 3...), também no tablet e na prévia: duas colunas liam 1-2 / 3-4. */}
       <View style={estilos.series}>{series}</View>
+      {marcarTodas}
       {avisoDeRecorde}
     </View>
   );

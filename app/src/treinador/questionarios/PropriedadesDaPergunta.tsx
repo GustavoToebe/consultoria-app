@@ -11,11 +11,13 @@ import {
 } from '../../dominio/editorQuestionario';
 import { ROTULO_DO_DESTINO } from '../../dominio/anamnese';
 import { mover, remover, substituir } from '../../dominio/editorTreino';
+import { moverPara } from '../../dominio/reordenar';
 import {
   type DestinoOferecido, errosDosLugares, escalaDaNota, LIMITES_DE_ITENS, LIMITES_QUESTIONARIO as L, maximoDeFotos, modoDoMotivo, temOpcoes,
 } from '../../dominio/questionario';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
+import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
@@ -295,20 +297,25 @@ function ListaDeItens({ titulo, itens, minimo, maximo, nome, comImagem, sexo, ao
   aoMudar: (itens: OpcaoPergunta[]) => void;
 }) {
   const mudar = (i: number, parcial: Partial<OpcaoPergunta>) => aoMudar(substituir(itens, i, { ...itens[i], ...parcial }));
+  const arraste = useArrasteDaLista({ total: itens.length, folga: espaco(0.75), aoSoltar: (de, para) => aoMudar(moverPara(itens, de, para)) });
   const Nome = `${nome[0].toUpperCase()}${nome.slice(1)}`;
   return <View style={estilos.bloco}>
     <Texto variante="rotulo">{`${titulo} (${itens.length} de ${maximo})`}</Texto>
-    {itens.map((o, i) => <View key={o.id} style={estilos.bloco}>
+    {itens.map((o, i) => <ItemArrastavel key={o.id} arraste={arraste} indice={i} style={estilos.bloco}>
       <View style={estilos.opcao}>
+        {/* Na caixa a alça fica na altura do campo, não no meio dele com o rótulo. */}
+        <View><AlcaDeArraste arraste={arraste} indice={i} rotulo={`Reordenar ${nome}`} /></View>
         <View style={estilos.campoOpcao}><Campo rotulo={`${Nome} ${i + 1}`} valor={o.rotulo} maxLength={L.opcaoTamanho} aoMudar={(rotulo) => mudar(i, { rotulo })} /></View>
         <IconeBotao Icone={ArrowUp} rotulo={`Subir ${nome} ${i + 1}`} desabilitado={i === 0} aoTocar={() => aoMudar(mover(itens, i, -1))} />
         <IconeBotao Icone={ArrowDown} rotulo={`Descer ${nome} ${i + 1}`} desabilitado={i === itens.length - 1} aoTocar={() => aoMudar(mover(itens, i, 1))} />
         <IconeBotao Icone={Trash2} rotulo={`Remover ${nome} ${i + 1}`} desabilitado={itens.length <= minimo} aoTocar={() => aoMudar(remover(itens, i))} />
       </View>
+      {comImagem || sexo ? <View style={[estilos.bloco, arraste.ativo ? estilos.sobOCampo : null]}>
       {comImagem ? <ImagemDoItem imagemId={o.imagemId} rotulo={`Imagem da ${nome} ${i + 1}`} compacta aoMudar={(imagemId) => mudar(i, { imagemId })} /> : null}
       {sexo ? <Escolha rotulo="No cadastro" valor={o.valorNoCadastro ?? ''} aoMudar={(valor) => mudar(i, { valorNoCadastro: valor || undefined })}
         opcoes={[{ valor: '', rotulo: '—' }, { valor: 'MASCULINO', rotulo: 'Masculino' }, { valor: 'FEMININO', rotulo: 'Feminino' }, { valor: 'OUTRO', rotulo: 'Outro' }]} /> : null}
-    </View>)}
+      </View> : null}
+    </ItemArrastavel>)}
     <View style={estilos.linha}>
       <Botao rotulo={`Adicionar ${nome}`} tipo="secundario" Icone={Plus} desabilitado={itens.length >= maximo}
         motivo={`No máximo ${maximo}.`} aoTocar={() => aoMudar([...itens, novaOpcao()])} />
@@ -355,4 +362,6 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   opcao: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(0.5) },
   campoOpcao: { flex: 1 },
+  // A imagem e o "No cadastro" começam com o campo, não debaixo da alça.
+  sobOCampo: { paddingLeft: LARGURA_DA_ALCA + espaco(0.5) },
 });

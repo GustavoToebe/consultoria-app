@@ -195,6 +195,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.vitrine.VitrinePublicaRepositorio",
             // V290: busca pública de profissionais, entre consultorias (só perfil publicado; junções por consultoria_id)
             "br.com.treinos.api.profissionais.ProfissionaisBusca",
+            // V625: o link com nome é único entre consultorias (on conflict); toda leitura e escrita filtra consultoria_id
+            "br.com.treinos.api.profissionais.EnderecoDoPerfilRepositorio",
             // V350/V351: link público de reserva e credencial de gerenciar (descobre só a consultoria, antes de abrir a sessão nela)
             "br.com.treinos.api.agenda.ReservaBusca",
             "br.com.treinos.api.pagamentos.VerificacaoDasCredenciais",
@@ -238,7 +240,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> CONTROLLERS_PUBLICOS = Set.of("AuthController", "ConvitePublicoController",
             "MarcaPublicaController", "ConviteEquipePublicoController", "ConfiguracaoPublicaController",
-            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController", "ConsultoriasPublicasController", "RetiradaPorLinkController",
+            "InscricaoPublicaController", "AnamnesePublicaController", "ColetaPublicaController", "AvisoInfinitePayController", "AvisoKiwifyController", "AvisoAsaasController", "TermosPublicoController", "VitrinePublicaController", "MarketplaceController", "ProfissionaisPublicosController", "EnderecoPublicoController", "ConsultoriasPublicasController", "RetiradaPorLinkController",
             "WhatsAppWebhookController",
             // Página pública do contrato do responsável (V109): código no corpo, nunca no caminho; marca e título só com o link, texto e PDF só
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
@@ -378,7 +380,10 @@ class ArquiteturaTest {
                                 // usuário da sessão; item de outro usuário é 404); sem permissão granular.
                                 "NotificacoesController",
                                 // Patente, emblemas, extrato e ranking do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe lê no GamificacaoController.
-                                "AlunoGamificacaoController").contains(c.getSimpleName())))
+                                "AlunoGamificacaoController",
+                                // Tarefas do próprio membro (hasRole TREINADOR, sempre o usuário da sessão; a de outro é 404): todo membro tem as suas;
+                                // ligar a um aluno ou interessado confere ALUNO_LER ou INSCRICAO_LER e o escopo no serviço.
+                                "TarefaController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {
@@ -617,7 +622,7 @@ class ArquiteturaTest {
             "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
             "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno",
-            "LesaoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
+            "CuidadoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
             "TreinosConcluidosService.frequencia",
             // plano novo: a metodologia padrão da consultoria e a normalização pura de texto (sem banco)
             "ReceitaService.metodologiaPadrao", "MemoriaDoAgente.normalizar");

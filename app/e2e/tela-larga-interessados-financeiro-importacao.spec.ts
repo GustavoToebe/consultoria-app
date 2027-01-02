@@ -136,7 +136,7 @@ const plano = (n: number): PlanoResponse => ({
 });
 const RENOVACOES = {
   renovacoesProximasCount: 1, renovacoesProximasCentavos: 30_000, projecaoAnualCentavos: 120_000, encerraramSemRenovarCount: 1,
-  encerraramSemRenovar: [{ contratacaoId: 'c1', alunoId: ALUNO.id, alunoNome: 'Aluno Fictício Um', terminoVigencia: '2026-10-16', valorCentavos: 70_000 }],
+  encerraramSemRenovar: [{ contratacaoId: 'c1', alunoId: ALUNO.id, alunoNome: 'Aluno Fictício Um', terminoVigencia: '2026-10-16', valorCentavos: 70_000, renovavel: true }],
 };
 
 async function abrirFinanceiro(page: Page, largura: number, aba: string, planos = 8, larguraConteudo: 'AUTOMATICA' | 'LIMITADA' = 'AUTOMATICA') {

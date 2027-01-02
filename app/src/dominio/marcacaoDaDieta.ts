@@ -1,6 +1,7 @@
 import type { MarcacaoDoDia, Refeicao, RefeicaoDoDiaMarcado, RefeicaoMarcada } from '../api/tipos';
 import { somar } from './dieta';
 import { hojeEmBrasilia } from './financeiro';
+import { proximaRefeicao } from './resumoDoInicio';
 
 /**
  * Marcação da dieta (18/12): o aluno marca a REFEIÇÃO como feita (um toque no check do cabeçalho; o item a item saiu). Regras
@@ -154,6 +155,18 @@ export function queFaltou(refeicoes: Refeicao[], marcadas: RefeicaoMarcada[], ag
     if (!anterior || !refeicaoComItens(r) || refeicaoMarcada(marcadas, r.uid)) return [];
     return [{ refeicaoUid: r.uid, numero: i + 1, nome: nomeDaRefeicao(r, i + 1), horario: r.horario ?? null, kcal: marcadaDaRefeicao(r).kcal }];
   });
+}
+
+/**
+ * A próxima refeição do dia, para marcar no Início (`agora` = "HH:MM" de Brasília): a de `proximaRefeicao`, só quando tem
+ * item. Nenhuma sem horário (não se adivinha a ordem do dia); a que passou sem marcar fica com `queFaltou`.
+ */
+export function proximaParaMarcar(refeicoes: Refeicao[], agora: string): QueFaltou | null {
+  const uid = proximaRefeicao(refeicoes, agora);
+  const i = refeicoes.findIndex((r) => r.uid === uid);
+  const r = refeicoes[i];
+  if (!r || !refeicaoComItens(r)) return null;
+  return { refeicaoUid: r.uid, numero: i + 1, nome: nomeDaRefeicao(r, i + 1), horario: r.horario, kcal: marcadaDaRefeicao(r).kcal };
 }
 
 /** "Faltou: Pré-treino" (sem tom de bronca). */

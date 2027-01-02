@@ -261,28 +261,49 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void lesoesERespostasSoComPermissaoAceiteESemContato() throws Exception {
-        UUID id = api.criarAluno(admin, "Aluno Fictício Lesões");
+    void cuidadosERespostasSoComPermissaoAceiteESemContato() throws Exception {
+        UUID id = api.criarAluno(admin, "Aluno Fictício Cuidados");
         JsonNode login = api.convidarEEntrar(admin, id);
-        api.post("/alunos/" + id + "/lesoes", admin, Map.of("regiao", "Ombro fictício", "situacao", "ATIVA",
-                "descricao", "Dor fictícia, ligar " + TELEFONE), 200);
+        api.post("/alunos/" + id + "/cuidados", admin, Map.of("tipo", "LESAO", "regiao", "OUTRA", "regiaoTexto", "Ombro fictício",
+                "oQue", "Dor fictícia, ligar " + TELEFONE, "anotacaoInterna", "NOTA_INTERNA_FICTICIA"), 200);
         atualizacaoEnviada(id, login);
 
-        recusa(admin, "ainda não aceitou", "ver_lesoes_aluno", "alunoId", id.toString());
+        recusa(admin, "ainda não aceitou", "ver_cuidados_aluno", "alunoId", id.toString());
         recusa(admin, "ainda não aceitou", "ver_respostas_atualizacoes", "alunoId", id.toString());
         aceitar(login);
 
-        Uso lesoes = feliz(admin, "ver_lesoes_aluno", "alunoId", id.toString());
-        assertThat(lesoes.texto()).contains("Ombro fictício", "\"fonte\":\"F1\"").doesNotContain(TELEFONE);
-        assertThat(auditorias("LESAO_LIDA_POR_IA")).isOne();
+        Uso cuidados = feliz(admin, "ver_cuidados_aluno", "alunoId", id.toString());
+        assertThat(cuidados.texto()).contains("Ombro fictício", "\"fonte\":\"F1\"").doesNotContain(TELEFONE, "NOTA_INTERNA_FICTICIA");
+        assertThat(auditorias("CUIDADO_LIDO_POR_IA")).isOne();
         Uso respostas = feliz(admin, "ver_respostas_atualizacoes", "alunoId", id.toString());
         assertThat(respostas.texto()).contains("80.5", "\"fonte\":\"F1\"", "enviadaEm");
         assertThat(auditorias("ATUALIZACAO_LIDA_POR_IA")).isOne();
 
-        for (String ferramenta : List.of("ver_lesoes_aluno", "ver_respostas_atualizacoes")) {
+        for (String ferramenta : List.of("ver_cuidados_aluno", "ver_respostas_atualizacoes")) {
             semPermissao(ferramenta, "alunoId", id.toString());
             semAlcance(api.novoTreinador(), id, ferramenta, "alunoId", id.toString());
         }
+    }
+
+    @Test
+    void oLimiteDosCuidadosNaoCortaAAlergiaSemDataEAvisaQueCortou() throws Exception {
+        UUID id = api.criarAluno(admin, "Aluno Fictício Muitos Cuidados");
+        aceitar(api.convidarEEntrar(admin, id));
+        String cuidados = "/alunos/" + id + "/cuidados";
+        api.post(cuidados, admin, Map.of("tipo", "ALERGIA_ALIMENTAR", "codigo", "AMENDOIM"), 200);
+        assertThat(feliz(admin, "ver_cuidados_aluno", "alunoId", id.toString()).dados().has("cortado")).isFalse();
+        // Vinte lesões com data ficam na frente na ordem da ficha: a alergia, sem data, é a última.
+        for (int i = 1; i <= 20; i++) {
+            api.post(cuidados, admin, Map.of("tipo", "LESAO", "regiao", "JOELHO", "inicio", "2026-09-%02d".formatted(i)), 200);
+        }
+
+        JsonNode dados = feliz(admin, "ver_cuidados_aluno", "alunoId", id.toString()).dados();
+
+        assertThat(dados.path("total").asInt()).isEqualTo(21);
+        assertThat(dados.path("cuidados")).hasSize(20);
+        assertThat(dados.path("cuidados").get(0).path("alergeno").asString()).isEqualTo("AMENDOIM");
+        assertThat(dados.path("cuidados").get(0).path("nomeDoAlimento").asString()).isEqualTo("Amendoim");
+        assertThat(dados.path("cortado").asBoolean()).isTrue();
     }
 
     @Test
@@ -356,7 +377,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(auditorias("ALUNO_IA_NA_SAUDE_ALTERADA")).isOne();
         assertThat(api.get("/alunos/" + id + "/exportacao", admin, 200).at("/cadastro/semIaNaSaude").asBoolean()).isTrue();
 
-        for (String ferramenta : List.of("ver_anamnese_aluno", "ver_lesoes_aluno", "ver_respostas_atualizacoes", "ver_exames_aluno",
+        for (String ferramenta : List.of("ver_anamnese_aluno", "ver_cuidados_aluno", "ver_respostas_atualizacoes", "ver_exames_aluno",
                 "ver_fotos_aluno", "ler_suplementacao", "ler_plano_dieta")) {
             recusa(admin, "não usar IA", ferramenta, "alunoId", id.toString());
         }

@@ -13,6 +13,7 @@ import type {
   MesDoPainel,
   Painel,
   PeriodoDoPlano,
+  PorPlano,
   PlanoDoAluno,
   PlanoResponse,
   ProvedorDaConferencia,
@@ -70,9 +71,6 @@ export function avisoDaExportacao(p: { historicoFinanceiroParcial?: boolean } | 
   return p?.historicoFinanceiroParcial === true ? AVISO_EXPORTACAO_PARCIAL : null;
 }
 
-/** Rótulo fixo do resultado do mês: não é lucro, só o que foi registrado. */
-export const ROTULO_RESULTADO_DO_MES = 'Resultado do mês (entradas − saídas registradas)';
-
 export const TEXTO_LIQUIDO_INDISPONIVEL = 'indisponível';
 
 export const AVISO_LIQUIDO =
@@ -107,8 +105,6 @@ export const TERMO_DO_CARTAO: Partial<Record<CartaoDoPainel['chave'], TermoDoPai
 /** Parte 2, "Períodos e limites dos dados": o que vale para vários números ao mesmo tempo (não é definição de um só). */
 export const LIMITES_DOS_DADOS = [
   'Previsto, vencidas e inadimplência consideram as cobranças já geradas. A mensalidade é gerada todo mês, paga ou não, uma de cada vez: os meses depois da próxima cobrança ainda não entram no previsto.',
-  'Resultado do mês: entradas menos saídas registradas, somando o recebido das cobranças com os lançamentos avulsos. Não é um resultado contábil.',
-  'Com o filtro "Meus", os lançamentos avulsos ficam de fora, porque não pertencem a um aluno.',
 ] as const;
 
 // ---- Datas ----
@@ -898,46 +894,18 @@ export function liquidoParaTela(l: Liquido | null | undefined): { valor: string;
   return { valor: centavosParaTela(l.liquidoCentavos), detalhe: [fora, l.motivo].filter(Boolean).join(' ') };
 }
 
-export interface ResultadoDoMesNaTela {
-  rotulo: string;
-  mes: string;
-  recebido: string;
-  /** N5: diz que o cartão é sempre o mês de hoje e não acompanha o período escolhido na Visão geral. */
-  descricao: string;
-  entradas: string;
-  saidas: string;
-  resultado: string;
-  /** Os mesmos números crus, para a cor (`enfaseDoNumero`); nulo é sem dado, zero é zero. */
-  centavos: { recebido: number | null | undefined; entradas: number | null | undefined; saidas: number | null | undefined; resultado: number | null | undefined };
-}
+// ---- Recebido por plano ----
 
-export const MOTIVO_RESULTADO_COM_MEUS = 'Os lançamentos avulsos não entram no filtro "Meus".';
-export const MOTIVO_RESULTADO_SEM_DADOS = 'Entradas ou saídas do mês não estão disponíveis.';
+/** Chave da linha "Avulsas e acordos" (a única sem plano) na tabela "Por plano". */
+export const chaveDoPlano = (p: PorPlano): string => p.planoId ?? 'avulsas-e-acordos';
 
-/**
- * Por que o resultado do mês veio nulo (a API o devolve nulo quando entradas ou saídas não estão disponíveis, como no filtro
- * "Meus"; mês sem lançamento é zero, não nulo; nulo nunca é zero nem entra em soma). Só vale chamar com o resultado nulo.
- * Sem motivo conhecido (as duas parcelas vieram) devolve `null`: a tela fica no "—" padrão, sem inventar causa.
- */
-export function motivoDoResultadoNulo(o: { somenteMeus?: boolean; entradas?: number | null; saidas?: number | null }): string | null {
-  if (o.somenteMeus) return MOTIVO_RESULTADO_COM_MEUS;
-  if (typeof o.entradas !== 'number' || typeof o.saidas !== 'number') return MOTIVO_RESULTADO_SEM_DADOS;
-  return null;
-}
-
-/** Nulo da API é sem dado ("—"); zero (consulta válida e vazia) é R$ 0,00. O app não converte um no outro. */
-export function resultadoDoMesParaTela(r: Painel['resultadoDoMes'] | null | undefined): ResultadoDoMesNaTela {
-  const recebido = r ? r.recebidoCentavos : null;
-  return {
-    rotulo: ROTULO_RESULTADO_DO_MES,
-    mes: rotuloDoMesNumerico(r?.mes),
-    descricao: `Mês de ${rotuloDoMesNumerico(r?.mes)} · sempre o mês de hoje, não muda com o período escolhido`,
-    recebido: centavosParaTela(recebido),
-    entradas: centavosParaTela(r?.entradasAvulsasCentavos),
-    saidas: centavosParaTela(r?.saidasAvulsasCentavos),
-    resultado: centavosParaTela(r?.resultadoCentavos),
-    centavos: { recebido, entradas: r?.entradasAvulsasCentavos, saidas: r?.saidasAvulsasCentavos, resultado: r?.resultadoCentavos },
-  };
+/** Total das linhas e, quando bate com o cartão "Recebido", a confirmação; sem linhas, nulo. */
+export function resumoDoPorPlano(linhas: readonly PorPlano[], recebidoCentavos: number | null | undefined): string | null {
+  if (linhas.length === 0) return null;
+  const valor = linhas.reduce((t, l) => t + l.valorCentavos, 0);
+  const n = linhas.reduce((t, l) => t + l.cobrancas, 0);
+  const base = `Total: ${centavosParaTela(valor)} em ${contagemParaTela(n)} ${n === 1 ? 'cobrança' : 'cobranças'}`;
+  return recebidoCentavos === valor ? `${base}, igual ao Recebido.` : `${base}.`;
 }
 
 // ---- Gráfico mês a mês ----

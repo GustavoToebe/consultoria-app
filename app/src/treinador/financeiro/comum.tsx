@@ -1,12 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import type { LucideIcon } from 'lucide-react-native';
-import type { Ref } from 'react';
-import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
+import { useEffect, useRef, type Ref } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
+import { ErroApi } from '../../api/cliente';
 import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
-import { codigoApi } from '../../ui/erros';
+import { codigoApi, erroDeConexao } from '../../ui/erros';
 import { centavosDaTela, centavosParaTela, mascaraDeMoeda } from '../../dominio/formatos';
 
 /**
@@ -18,6 +19,23 @@ export const copiarTexto = (texto: string): Promise<boolean> => Clipboard.setStr
 
 /** 409 `CONFLITO_EDICAO`: outra pessoa (ou outra aba) mexeu no registro; a tela avisa e recarrega, como nas outras telas. */
 export const ehConflito = (erro: unknown): boolean => codigoApi(erro) === 'CONFLITO_EDICAO';
+
+/** Rede caiu ou o proxy respondeu no lugar da API (5xx sem `codigo`): o pedido pode ter sido feito. O resto é recusa: nada mudou. */
+export const semResposta = (e: unknown): boolean => !(e instanceof ErroApi) || erroDeConexao(e) || (e.status >= 500 && codigoApi(e) === null);
+
+/**
+ * Confirmar desabilita o botão que tinha o foco: na web, o foco vai para a resposta (o `ref` devolvido), depois
+ * (`setTimeout`) que a trava de foco de uma confirmação por cima sai.
+ */
+export function useFocoNaResposta(respondeu: boolean) {
+  const destino = useRef<View>(null);
+  useEffect(() => {
+    if (!respondeu || Platform.OS !== 'web') return;
+    const espera = setTimeout(() => destino.current?.focus(), 0);
+    return () => clearTimeout(espera);
+  }, [respondeu]);
+  return destino;
+}
 
 /** `A cobrança foi alterada` → o aviso padrão do conflito. */
 export const avisoDeConflito = (sujeito: string): string => `${sujeito} em outro lugar. Recarregamos para você conferir.`;

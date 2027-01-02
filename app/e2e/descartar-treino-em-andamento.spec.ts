@@ -50,7 +50,7 @@ async function abrir(page: Page) {
 }
 
 const continuar = (page: Page) => page.getByRole('button', { name: 'Continuar treino: Peito e tríceps', exact: true });
-const verTreino = (page: Page) => page.getByRole('button', { name: 'Ver meu treino: Peito e tríceps', exact: true });
+const verTreino = (page: Page) => page.getByRole('button', { name: 'Começar treino: Peito e tríceps', exact: true });
 const descartar = (page: Page, nome = 'Peito e tríceps') => page.getByRole('button', { name: `Descartar treino em andamento: ${nome}`, exact: true });
 const painel = (page: Page) => page.getByRole('alertdialog', { name: 'Descartar o treino em andamento?' });
 const AVISO = 'O treino deixa de ficar em andamento. As séries já marcadas continuam registradas.';

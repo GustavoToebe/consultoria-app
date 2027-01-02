@@ -1,7 +1,8 @@
-import type { CardioDoTreinador, ItemDeAtividade, SituacaoLesao } from '../api/tipos';
+import type { CardioDoTreinador, ItemDeAtividade, SituacaoDoCuidado } from '../api/tipos';
+import { cuidadoAtivo } from './cuidados';
 import { imagemDoCardio } from './cartaoDoCardio';
 import { dataRelativa } from './datasRelativas';
-import { numeroParaTela } from './formatos';
+import { numeroParaTela, plural } from './formatos';
 import { TIPOS_DE_REGISTRO } from './registroDeCardio';
 import { textoDoEsforco } from './treinoConcluidoNaFicha';
 
@@ -32,7 +33,7 @@ export type BlocoDaFicha =
   | 'pastas'
   | 'frequencia' | 'agua' | 'treinosConcluidos' | 'cardio' | 'recordesDaSemana' | 'trocasDeExercicio' | 'evolucaoDasRespostas'
   | 'peso' | 'avaliacaoFisica' | 'fotos' | 'progresso' | 'exames'
-  | 'dadosDoAluno' | 'acessoAoApp' | 'prazoDeAcesso' | 'planoContratado' | 'contratos' | 'anamnese' | 'lesoes';
+  | 'dadosDoAluno' | 'acessoAoApp' | 'prazoDeAcesso' | 'planoContratado' | 'contratos' | 'anamnese' | 'cuidados';
 
 /**
  * Cada bloco, a aba onde fica e a condição que a ficha usa hoje para mostrá-lo (a API autoriza de novo). `dadosDoAluno`
@@ -65,7 +66,7 @@ const BLOCOS: readonly { bloco: BlocoDaFicha; aba: AbaDaFicha; visivel: (c: Cont
   { bloco: 'planoContratado', aba: 'ficha', visivel: (c) => c.pagamentosHabilitados && c.pode('FINANCEIRO_LER') },
   { bloco: 'contratos', aba: 'contratos', visivel: (c) => c.contratosHabilitados === true && c.pode('CONTRATO_LER') },
   { bloco: 'anamnese', aba: 'ficha', visivel: (c) => c.pode('ANAMNESE_LER') && c.pode('ALUNO_SENSIVEL_LER') },
-  { bloco: 'lesoes', aba: 'ficha', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
+  { bloco: 'cuidados', aba: 'ficha', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
 ];
 
 export const blocoVisivel = (bloco: BlocoDaFicha, contexto: ContextoDaFicha): boolean =>
@@ -132,17 +133,12 @@ export const ultimoPeso = <T extends { data: string }>(pesos: readonly T[]): T |
   pesos.reduce<T | null>((ultimo, p) => (!ultimo || p.data > ultimo.data ? p : ultimo), null);
 
 /**
- * Aviso discreto do Resumo, só com a contagem (nunca região, descrição nem observação da lesão): `null` sem `ALUNO_SENSIVEL_LER`,
- * sem lesões ou sem nenhuma ativa. Com a situação em todas, conta as que ainda não estão recuperadas (ativa e em recuperação) e
- * diz "ativas"; se alguma vier sem situação não dá para presumir que continua ativa e diz "registradas".
+ * Aviso discreto do Resumo, só com a contagem (nunca tipo, região nem texto): `null` sem `ALUNO_SENSIVEL_LER` ou sem nada ativo.
  */
-export function avisoDeLesoes(lesoes: readonly { situacao?: SituacaoLesao | null }[], podeVerSensivel: boolean): string | null {
-  if (!podeVerSensivel || lesoes.length === 0) return null;
-  if (lesoes.every((l) => !!l.situacao)) {
-    const ativas = lesoes.filter((l) => l.situacao !== 'RECUPERADA').length;
-    return ativas === 0 ? null : `${ativas} ${ativas === 1 ? 'lesão ativa' : 'lesões ativas'}`;
-  }
-  return `${lesoes.length} ${lesoes.length === 1 ? 'lesão registrada' : 'lesões registradas'}`;
+export function avisoDeCuidados(cuidados: readonly { situacao: SituacaoDoCuidado }[], podeVerSensivel: boolean): string | null {
+  if (!podeVerSensivel) return null;
+  const n = cuidados.filter(cuidadoAtivo).length;
+  return n === 0 ? null : plural(n, 'cuidado de saúde ativo', 'cuidados de saúde ativos');
 }
 
 /** O cartão Cardio separa o que é do plano do que o aluno fez por conta própria; grupo sem registro não aparece. */

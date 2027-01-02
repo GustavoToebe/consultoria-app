@@ -16,10 +16,10 @@
 		-Server
 	}
 
-	# Só o laudo (anexar arquivo e ler, do aluno e do treinador) e as fontes do assistente (arquivo de até 10 MB mais o
+	# Só o laudo (anexar arquivo e ler, do aluno e do treinador), o anexo da liberação médica e as fontes do assistente (arquivo de até 10 MB mais o
 	# envelope do multipart) passam de 6 MiB. Os matchers se excluem: com os dois limites no mesmo pedido valeria o menor.
 	# MiB é binário; MB, no Caddy, é decimal. O caminho aqui ainda tem /api. O nome @resto já é usado mais abaixo.
-	@laudo path_regexp ^/api/(alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)$
+	@laudo path_regexp ^/api/((alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)|alunos/[^/]+/liberacoes-medicas)$
 	request_body @laudo {
 		max_size 22MiB
 	}
@@ -28,7 +28,7 @@
 		max_size 11MB
 	}
 	@comum {
-		not path_regexp ^/api/(alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)$
+		not path_regexp ^/api/((alunos/[^/]+|aluno)/exames/([^/]+/arquivos|leituras)|alunos/[^/]+/liberacoes-medicas)$
 		not path /api/agente/fontes /api/agente/fontes/previsao
 	}
 	request_body @comum {
@@ -48,6 +48,22 @@
 		# é o IP que o limite de login conta.
 		# X-Forwarded-Port: a porta que o navegador usou (do Host, ex.: 8088). Sem ela o Tomcat assume 80 e a página
 		# em http://localhost:8088 parece outra origem para a API (CORS recusava o login com 403).
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Port {http.request.port}
+		}
+	}
+
+	# Link com nome (/t/nome): o robô que monta a prévia no WhatsApp e no Instagram não executa JavaScript, então recebe o
+	# HTML da API com o nome e a imagem. Gente (inclusive o navegador de dentro do Instagram) segue recebendo o app. O
+	# WhatsApp que monta a prévia começa por "WhatsApp/". `Vary`: um cache no caminho não pode trocar uma resposta pela outra.
+	@previa {
+		path_regexp nome ^/t/([A-Za-z0-9-]+)/?$
+		header_regexp User-Agent (?i)(facebookexternalhit|facebot|^whatsapp/|twitterbot|telegrambot|linkedinbot|slackbot|discordbot)
+	}
+	handle @previa {
+		header Vary User-Agent
+		rewrite * /publico/enderecos/{re.nome.1}/previa
 		reverse_proxy api:8080 {
 			header_up X-Forwarded-For {remote_host}
 			header_up X-Forwarded-Port {http.request.port}

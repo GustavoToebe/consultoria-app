@@ -1,3 +1,4 @@
+import { ABAS_DO_FINANCEIRO, type AbaDoFinanceiro } from './abasDoFinanceiro';
 import { GRUPOS_DO_MENU, type GrupoDoMenu } from './gruposDoMenu';
 import { PERIODOS_DA_LISTA, type PeriodoDaLista } from './listaDeCompras';
 import {
@@ -95,6 +96,8 @@ export interface Preferencias {
   modoDoEditor: ModoDoEditor | null;
   /** Só aluno: "Anotar aquecimento e feeder"; `null` = nunca mexeu, segue o padrão da consultoria (`anotaAquecimento`). */
   anotarAquecimento: boolean | null;
+  /** Só aluno: a dica "Digitou, salvou" da primeira vez já foi fechada neste aparelho. */
+  dicaDoRegistroVista: boolean;
   movimento: Movimento;
   /** Só aparece no celular: um padrão por intensidade, dentro do app e no canal do aviso do fim do descanso (`dominio/treinoForaDoApp`). */
   vibracao: IntensidadeDaVibracao;
@@ -118,6 +121,8 @@ export interface Preferencias {
   pdfDieta: PdfDietaPreferida;
   /** Folha "Criar imagem": incluir a logo da consultoria. Sem logo, a caixinha fica desligada. */
   logoNaComparacao: boolean;
+  /** Folha "Criar imagem": a dica da primeira vez (arraste, aproxime, alinhe) já foi vista. */
+  dicaDoEnquadramentoVista: boolean;
   /** Gráfico de peso do treinador: faixas das fases atrás da linha. Ligado por padrão. */
   mostrarFasesDoCiclo: boolean;
   /** Só aluno, só no celular: notificações locais 1 dia e 2 horas antes de cada compromisso. Desligado por padrão. */
@@ -152,6 +157,8 @@ export interface Preferencias {
    * Cada item é a chave de um painel (`editor:lista-de-exercicios`); nenhum é o padrão (tudo expandido).
    */
   paineisRecolhidos: string[];
+  /** Só treinador: a última aba do Financeiro aberta neste aparelho (31/12, `dominio/abasDoFinanceiro`); nula = a Visão geral. */
+  ultimaAbaDoFinanceiro: AbaDoFinanceiro | null;
   /**
    * Só treinador: painel do Início (D7). `ordem` traz sempre todos os blocos (os que a pessoa não pode ver guardam o
    * lugar), `escondidos` os que ela desligou no "Editar", `meus` o Todos/Meus escolhido em cada bloco e `tamanhos` o
@@ -202,6 +209,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   previaNoEditor: 'AUTOMATICA',
   modoDoEditor: null,
   anotarAquecimento: null,
+  dicaDoRegistroVista: false,
   movimento: 'SISTEMA',
   vibracao: TREINO_FORA.vibracao,
   notificacaoDoTreino: TREINO_FORA.notificacaoDoTreino,
@@ -216,6 +224,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   diasSemRegistro: 7,
   pdfDieta: { modo: null, periodo: 'semana', fatores: true },
   logoNaComparacao: true,
+  dicaDoEnquadramentoVista: false,
   mostrarFasesDoCiclo: true,
   lembretesCompromisso: false,
   avisoNoCelular: false,
@@ -226,6 +235,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   agruparAtualizacoes: true,
   gruposRecolhidos: [],
   paineisRecolhidos: [],
+  ultimaAbaDoFinanceiro: null,
   painelDoInicio: PAINEL_DO_INICIO_PADRAO,
   unidadeDeCarga: 'kg',
   passoDoTutorial: null,
@@ -304,6 +314,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
     modoDoEditor: ehModoDoEditor(o.modoDoEditor) ? o.modoDoEditor : null,
     anotarAquecimento: typeof o.anotarAquecimento === 'boolean' ? o.anotarAquecimento : null,
+    dicaDoRegistroVista: o.dicaDoRegistroVista === true,
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
     // `false` do formato de antes (liga/desliga) vira "sem vibração"; qualquer outro valor desconhecido volta ao padrão.
     vibracao: o.vibracao === false ? 'SEM' : entre(o.vibracao, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_PADRAO.vibracao),
@@ -319,6 +330,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     diasSemRegistro: typeof o.diasSemRegistro === 'number' && OPCOES_DIAS_SEM_REGISTRO.includes(o.diasSemRegistro) ? o.diasSemRegistro : PREFERENCIAS_PADRAO.diasSemRegistro,
     pdfDieta: pdfDietaDe(o.pdfDieta),
     logoNaComparacao: typeof o.logoNaComparacao === 'boolean' ? o.logoNaComparacao : PREFERENCIAS_PADRAO.logoNaComparacao,
+    dicaDoEnquadramentoVista: o.dicaDoEnquadramentoVista === true,
     mostrarFasesDoCiclo: typeof o.mostrarFasesDoCiclo === 'boolean' ? o.mostrarFasesDoCiclo : PREFERENCIAS_PADRAO.mostrarFasesDoCiclo,
     lembretesCompromisso: typeof o.lembretesCompromisso === 'boolean' ? o.lembretesCompromisso : PREFERENCIAS_PADRAO.lembretesCompromisso,
     avisoNoCelular: typeof o.avisoNoCelular === 'boolean' ? o.avisoNoCelular : PREFERENCIAS_PADRAO.avisoNoCelular,
@@ -329,6 +341,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     agruparAtualizacoes: typeof o.agruparAtualizacoes === 'boolean' ? o.agruparAtualizacoes : PREFERENCIAS_PADRAO.agruparAtualizacoes,
     gruposRecolhidos: gruposRecolhidosDe(o.gruposRecolhidos),
     paineisRecolhidos: paineisRecolhidosDe(o.paineisRecolhidos),
+    ultimaAbaDoFinanceiro: ABAS_DO_FINANCEIRO.find((a) => a === o.ultimaAbaDoFinanceiro) ?? null,
     painelDoInicio: painelDoInicioDe(o.painelDoInicio, o.diasAniversario),
     unidadeDeCarga: entre(o.unidadeDeCarga, UNIDADES_DE_CARGA, PREFERENCIAS_PADRAO.unidadeDeCarga),
     passoDoTutorial: normalizarPassoDoTutorial(o.passoDoTutorial),

@@ -8,7 +8,7 @@ import { COBRANCA_ATRASADA, estadoFinanceiro, PAINEL_COM_DADOS, PAINEL_VAZIO, ro
 
 /**
  * Financeiro: zero, nulo e ressalvas (`docs/planos/nulo-e-cobertura.md`, 13/11). Consulta válida e vazia mostra R$ 0,00 e
- * `recebido` 0 no mês é barra zerada (não "sem dado"); resultado nulo mostra "—" com o motivo escrito, nunca zero. Desde
+ * `recebido` 0 no mês é barra zerada (não "sem dado"); valor nulo mostra "—", nunca zero. Desde
  * 25/11 (pedido do Gustavo) as abas do Financeiro não mostram a ressalva do `historicoFinanceiroParcial` nem a frase dos
  * registros disponíveis; o Início também não (T-001, 25/11) e a folha de exportar traz a explicação da coluna do CSV.
  * Dados fictícios; relógio em 19/10/2026.
@@ -17,7 +17,6 @@ import { COBRANCA_ATRASADA, estadoFinanceiro, PAINEL_COM_DADOS, PAINEL_VAZIO, ro
 
 const TEMAS = ['CLARO', 'ESCURO'] as const;
 const LARGURAS = [1280, 390] as const;
-const SEM_DADOS = 'Entradas ou saídas do mês não estão disponíveis.';
 /** A frase geral que saiu das abas em 25/11. */
 const NOTA_QUE_SAIU = /Os valores consideram os registros disponíveis/;
 
@@ -36,7 +35,6 @@ const capturar = async (page: Page, nome: string) => {
 test('consulta válida sem pagamentos: R$ 0,00 no recebido, sem a frase dos registros disponíveis', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, PAINEL_VAZIO);
   await expect(page.getByLabel('Recebido no período: R$ 0,00', { exact: false })).toBeVisible();
-  await expect(page.getByLabel('Recebido das cobranças: R$ 0,00')).toBeVisible();
   await expect(page.getByText('Recebido no período —')).toHaveCount(0);
   await expect(page.getByText(NOTA_QUE_SAIU)).toHaveCount(0);
   // O período e a explicação do "—" continuam.
@@ -78,28 +76,6 @@ test('série do mês: recebido 0 é barra zerada com "R$ 0,00"; sem dado (nulo) 
   await expect(tabela).toBeVisible();
   await expect(tabela.getByText('R$ 0,00', { exact: true }).first()).toBeVisible();
   await expect(tabela.getByText('—', { exact: true }).first()).toBeVisible();
-  expect(errosDaPagina).toEqual([]);
-});
-
-test('resultado do mês nulo: "—" com o motivo escrito (nunca zero); resultado 0 de verdade segue "R$ 0,00"', async ({ page }) => {
-  const nulo: Painel = { ...PAINEL_COM_DADOS, resultadoDoMes: { ...PAINEL_COM_DADOS.resultadoDoMes, entradasAvulsasCentavos: null, saidasAvulsasCentavos: null, resultadoCentavos: null } };
-  const { errosDaPagina } = await abrir(page, nulo);
-  const resultado = page.getByLabel(`Resultado: —. ${SEM_DADOS}`);
-  await expect(resultado).toBeVisible();
-  await expect(resultado.getByText(SEM_DADOS)).toBeVisible();
-  await expect(page.getByLabel('Resultado: R$ 0,00')).toHaveCount(0);
-  expect(errosDaPagina).toEqual([]);
-
-  // Com "Meus" os avulsos não entram: outro motivo.
-  await page.getByRole('radiogroup', { name: 'Responsável' }).getByRole('radio', { name: 'Meus', exact: true }).click();
-  await expect(page.getByText('Os lançamentos avulsos não entram no filtro "Meus".', { exact: true })).toBeVisible();
-});
-
-test('resultado 0 de verdade: "R$ 0,00", sem motivo de indisponível', async ({ page }) => {
-  const zero: Painel = { ...PAINEL_COM_DADOS, resultadoDoMes: { ...PAINEL_COM_DADOS.resultadoDoMes, recebidoCentavos: 0, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: 0, resultadoCentavos: 0 } };
-  const { errosDaPagina } = await abrir(page, zero);
-  await expect(page.getByLabel('Resultado: R$ 0,00')).toBeVisible();
-  await expect(page.getByText(SEM_DADOS)).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 

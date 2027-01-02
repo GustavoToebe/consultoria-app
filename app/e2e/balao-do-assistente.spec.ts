@@ -169,6 +169,9 @@ for (const largura of [390, 1280]) {
     await botao(page).click();
     await campo(page).fill('Troque o supino');
     await enviar(page).click();
+    // Lido de uma vez, sem repetir: quando o botão apaga o foco já está na conversa, senão o Esc logo em seguida cai fora.
+    // No celular não fica no campo, para o teclado não cobrir a resposta.
+    expect(await campo(page).evaluate((el) => el === document.activeElement)).toBe(largura >= 768);
     await expect(painel(page, largura).getByRole('status', { name: 'Respondendo' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Parar de esperar a resposta' })).toBeVisible();
     await capturar(page, `pensando-${largura}`);

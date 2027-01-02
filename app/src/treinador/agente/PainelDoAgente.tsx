@@ -35,7 +35,7 @@ import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
 import { salvarItemDaPasta } from '../plano/usePlanoEditor';
-import { focarNaConversa, ID_DO_CAMPO, ID_DO_CORPO, useAcoesDoBalao, useAgente, useTamanhoDaConversa } from './agente';
+import { ID_DO_CAMPO, ID_DO_CORPO, useAcoesDoBalao, useAgente, useTamanhoDaConversa } from './agente';
 import { CartaoDaProposta } from './CartaoDaProposta';
 import { CartaoDoCombinado } from './CartaoDoCombinado';
 import { FolhaDaCitacao, FontesDaResposta } from './Citacoes';
@@ -396,7 +396,9 @@ function CampoDoPedido() {
   const enviar = () => {
     if (parado) return;
     agente.enviar(rascunho);
-    focarNaConversa(ID_DO_CAMPO);
+    // Na hora, sem a espera do `focarNaConversa`: o botão apagado solta o foco, e um Esc nesse intervalo caía fora da conversa.
+    // No celular o foco vai ao corpo, para o teclado não cobrir a resposta.
+    if (web) document.getElementById(width >= LARGURA_MENU_LATERAL ? ID_DO_CAMPO : ID_DO_CORPO)?.focus();
   };
   // Enter envia onde há teclado de mesa; Shift+Enter quebra a linha. No celular o Enter do teclado virtual quebra a linha.
   const aoTeclar = web && width >= LARGURA_MENU_LATERAL ? (e: { nativeEvent: { key: string }; preventDefault: () => void }) => {

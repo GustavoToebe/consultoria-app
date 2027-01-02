@@ -5,10 +5,13 @@ export function nomeConfere(nome: string, digitado: string): boolean {
 }
 
 /** Nome do arquivo baixado: só a data, nunca o nome da pessoa. */
-export function nomeDoArquivoDeExportacao(data: Date): string {
+export function nomeDoArquivoDeExportacao(data: Date, prefixo = 'dados-do-aluno'): string {
   const dois = (n: number) => String(n).padStart(2, '0');
-  return `dados-do-aluno-${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}.json`;
+  return `${prefixo}-${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}.json`;
 }
+
+/** O segundo arquivo (as anotações internas dos cuidados): o próprio nome diz que não é para o aluno. */
+export const PREFIXO_DAS_ANOTACOES = 'so-equipe-anotacoes-internas';
 
 /** O JSON do arquivo: identado para quem for abrir num editor. */
 export const textoDaExportacao = (dados: unknown): string => JSON.stringify(dados, null, 2);

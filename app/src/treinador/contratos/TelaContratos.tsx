@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Banknote, CircleAlert, Ellipsis, ExternalLink, FilePlus2, FileSignature, FileUp, Layers, Plus, Repeat, type LucideIcon } from 'lucide-react-native';
+import { Banknote, CircleAlert, Ellipsis, ExternalLink, FilePlus, FilePlus2, FileSignature, FileUp, Layers, Plus, Repeat, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -27,6 +27,7 @@ import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { ChipsDeUmaOpcao } from '../../ui/ChipsDeFiltro';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { Folha } from '../../ui/Folha';
 import { Grade } from '../../ui/Grade';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
@@ -44,6 +45,7 @@ import { Texto } from '../../ui/Texto';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
+import { EscolhaDoAluno } from '../EscolhaDoAluno';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
@@ -125,7 +127,7 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
               ativacao="manual"
             />
             {aba === 'enviados' ? (
-              <AbaContratosEnviados />
+              <AbaContratosEnviados podeGerar={podeAlterar} />
             ) : (
               <Colunas
                 principal={(
@@ -174,8 +176,10 @@ const vencido = (c: ContratoDaConsultoriaResumo, agora: number) =>
  * ações "Abrir na ficha" e ⋯); a linha inteira abre a ficha na aba Contratos, com este contrato aberto.
  * Filtro de situação com a contagem de cada uma (`porSituacao`, da mesma busca) e a busca na mesma linha.
  * Filtro, busca e página (20 por vez) vão ao servidor; trocar o filtro ou a busca volta à primeira página.
+ * "Gerar contrato" (`CONTRATO_ALTERAR`, 01/01) escolhe o aluno aqui e abre a geração na ficha dele, onde se completam o
+ * cadastro e o responsável e aparece o link de assinatura.
  */
-function AbaContratosEnviados() {
+function AbaContratosEnviados({ podeGerar }: { podeGerar: boolean }) {
   const { cores } = useTema();
   const [situacao, setSituacao] = useState<FiltroSituacao>('TODOS');
   const [busca, setBusca] = useState('');
@@ -193,6 +197,7 @@ function AbaContratosEnviados() {
   const [agora] = useState(() => Date.now());
   const abrir = (c: ContratoDaConsultoriaResumo) => router.push(caminhoDoContrato(c) as never);
   const [acoesDe, setAcoesDe] = useState<ContratoDaConsultoriaResumo | null>(null);
+  const [escolhendo, setEscolhendo] = useState(false);
 
   const colunas: ColunaDaTabela<ContratoDaConsultoriaResumo>[] = [
     {
@@ -238,7 +243,7 @@ function AbaContratosEnviados() {
   ];
 
   return (
-    <Cartao titulo="Contratos enviados">
+    <Cartao titulo="Contratos enviados" acoes={podeGerar ? <Botao rotulo="Gerar contrato" tipo="acao" Icone={FilePlus} aoTocar={() => setEscolhendo(true)} /> : undefined}>
       <View style={estilos.filtros}>
         <View style={estilos.campoBusca}>
           <Campo
@@ -273,7 +278,7 @@ function AbaContratosEnviados() {
             Icone={FileSignature}
             texto={busca.trim() || situacao !== 'TODOS'
               ? 'Nenhum contrato encontrado com estes filtros.'
-              : 'Nenhum contrato enviado ainda. Gere um contrato pela ficha do aluno.'}
+              : podeGerar ? 'Nenhum contrato enviado ainda. Toque em Gerar contrato e escolha o aluno.' : 'Nenhum contrato enviado ainda.'}
           />
         )
       ) : (
@@ -303,6 +308,14 @@ function AbaContratosEnviados() {
       )}
       {dados && !velha && !carga.erro ? (
         <Paginacao total={dados.total} pagina={pagina} aoMudar={setPagina} rotulo="Paginação dos contratos enviados" alvo={ALVO_DOS_ENVIADOS} />
+      ) : null}
+      {escolhendo ? (
+        <Folha visivel titulo="Gerar contrato" subtitulo="Escolha o aluno" aoFechar={() => setEscolhendo(false)}>
+          <EscolhaDoAluno semAlunos="Cadastre ou reative um aluno em Alunos para gerar o contrato dele." aoEscolher={(a) => {
+            setEscolhendo(false);
+            depoisDeFecharAsFolhas(() => router.push(`/treinador/alunos/${encodeURIComponent(a.id)}?aba=contratos&gerarContrato=1` as never));
+          }} />
+        </Folha>
       ) : null}
       {acoesDe ? (
         // As ações de contrato (cancelar, prorrogar, link, comprovante) moram no detalhe, que tem a versão: daqui, os caminhos até ele.

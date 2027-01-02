@@ -689,6 +689,16 @@
     "fundo": "#111111",
     "elementos": [
      {
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 1920
+      },
+      "indice": 0,
+      "tipo": "desfoque"
+     },
+     {
       "tipo": "forma",
       "lugar": {
        "x": 0,
@@ -834,9 +844,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 0,
-       "y": 285,
+       "y": 250,
        "largura": 540,
-       "altura": 1350
+       "altura": 1310
       },
       "raio": 0,
       "indice": 0
@@ -845,9 +855,9 @@
       "tipo": "foto",
       "lugar": {
        "x": 540,
-       "y": 285,
+       "y": 250,
        "largura": 540,
-       "altura": 1350
+       "altura": 1310
       },
       "raio": 0,
       "indice": 1
@@ -856,7 +866,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 20,
-       "y": 305,
+       "y": 270,
        "largura": 130,
        "altura": 52
       },
@@ -867,7 +877,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 20,
-       "y": 305,
+       "y": 270,
        "largura": 130,
        "altura": 52
       },
@@ -882,7 +892,7 @@
       "tipo": "forma",
       "lugar": {
        "x": 560,
-       "y": 305,
+       "y": 270,
        "largura": 144,
        "altura": 52
       },
@@ -893,7 +903,7 @@
       "tipo": "texto",
       "lugar": {
        "x": 560,
-       "y": 305,
+       "y": 270,
        "largura": 144,
        "altura": 52
       },
@@ -907,10 +917,10 @@
      {
       "tipo": "logo",
       "lugar": {
-       "x": 410,
-       "y": 870,
-       "largura": 260,
-       "altura": 180
+       "x": 240,
+       "y": 1584,
+       "largura": 600,
+       "altura": 86
       }
      }
     ]
@@ -937,12 +947,22 @@
     "fundo": "#111111",
     "elementos": [
      {
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 1080
+      },
+      "indice": 0,
+      "tipo": "desfoque"
+     },
+     {
       "tipo": "foto",
       "lugar": {
        "x": 0,
        "y": 0,
        "largura": 540,
-       "altura": 1080
+       "altura": 964
       },
       "raio": 0,
       "indice": 0
@@ -953,7 +973,7 @@
        "x": 540,
        "y": 0,
        "largura": 540,
-       "altura": 1080
+       "altura": 964
       },
       "raio": 0,
       "indice": 1
@@ -1013,10 +1033,10 @@
      {
       "tipo": "logo",
       "lugar": {
-       "x": 410,
-       "y": 450,
-       "largura": 260,
-       "altura": 180
+       "x": 240,
+       "y": 984,
+       "largura": 600,
+       "altura": 76
       }
      }
     ]
@@ -1043,10 +1063,20 @@
     "fundo": "#111111",
     "elementos": [
      {
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 1350
+      },
+      "indice": 0,
+      "tipo": "desfoque"
+     },
+     {
       "tipo": "foto",
       "lugar": {
        "x": 0,
-       "y": 337,
+       "y": 269,
        "largura": 270,
        "altura": 675
       },
@@ -1057,7 +1087,7 @@
       "tipo": "foto",
       "lugar": {
        "x": 270,
-       "y": 337,
+       "y": 269,
        "largura": 270,
        "altura": 675
       },
@@ -1068,7 +1098,7 @@
       "tipo": "foto",
       "lugar": {
        "x": 540,
-       "y": 337,
+       "y": 269,
        "largura": 270,
        "altura": 675
       },
@@ -1079,7 +1109,7 @@
       "tipo": "foto",
       "lugar": {
        "x": 810,
-       "y": 337,
+       "y": 269,
        "largura": 270,
        "altura": 675
       },
@@ -1089,10 +1119,10 @@
      {
       "tipo": "logo",
       "lugar": {
-       "x": 410,
-       "y": 584,
-       "largura": 260,
-       "altura": 180
+       "x": 240,
+       "y": 1236,
+       "largura": 600,
+       "altura": 92
       }
      }
     ]

@@ -17,9 +17,7 @@ export const visaoGeralComColunaDeApoio = (largura: number) => (largura - VAO) /
 /**
  * Onde ficam as quebras (forma e plano) nas duas colunas (09/12, sem faixa vazia embaixo das colunas): na coluna mais curta
  * sem elas. A principal é a inadimplência (cartão e lista de quem deve, que cresce com os dados) mais o mês a mês; a de apoio,
- * as previsões mais o resultado do mês. O mês a mês e o resultado têm alturas parecidas, então a conta compara só a parte que
- * muda: com a lista de quem deve mais alta que as previsões, as quebras vão para a de apoio (empilhadas); senão, ficam
- * embaixo do mês a mês. As duas medidas não dependem de onde as quebras estão (nenhum dos dois blocos é o último da coluna,
- * que cresce), então a escolha não oscila. Antes de medir, na principal.
+ * as previsões. Com a principal mais alta, as quebras vão para a de apoio (empilhadas); senão, ficam embaixo do mês a mês.
+ * Antes de medir, na principal. A principal só cresce até a base quando as quebras já saíram dela, então a escolha não oscila.
  */
-export const quebrasNaColunaDeApoio = (alturaDaInadimplencia: number, alturaDasPrevisoes: number) => alturaDaInadimplencia > alturaDasPrevisoes;
+export const quebrasNaColunaDeApoio = (alturaDaPrincipal: number, alturaDasPrevisoes: number) => alturaDaPrincipal > alturaDasPrevisoes;

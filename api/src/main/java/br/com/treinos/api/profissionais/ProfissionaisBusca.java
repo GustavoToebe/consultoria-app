@@ -52,6 +52,17 @@ class ProfissionaisBusca {
                 (rs, n) -> new Alvo(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)), codigo).stream().findFirst();
     }
 
+    /** O perfil visível de um link com nome, novo ou antigo (V625). Fora do ar, suspensa ou inexistente: vazio. */
+    Optional<Alvo> porEndereco(String nome) {
+        if (EnderecoDoPerfil.erro(nome) != null) {
+            return Optional.empty();
+        }
+        return jdbc.query("select p.consultoria_id, p.id" + DE + "join endereco_do_perfil e on e.consultoria_id = p.consultoria_id "
+                        + "and e.usuario_id = p.usuario_id where e.chave = ? and " + VISIVEL,
+                (rs, n) -> new Alvo(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)), EnderecoDoPerfil.chave(nome))
+                .stream().findFirst();
+    }
+
     Resultado buscar(Filtro f, LocalDate hoje, int pagina, int tamanho) {
         StringBuilder onde = new StringBuilder("where " + VISIVEL);
         List<Object> valores = new ArrayList<>();

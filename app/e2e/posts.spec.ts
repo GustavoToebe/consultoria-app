@@ -309,7 +309,7 @@ for (const largura of LARGURAS) {
       await titulo.fill('Segunda');
       await page.getByRole('button', { name: 'Mover página para antes' }).click();
       await page.getByRole('button', { name: 'Adicionar página' }).click();
-      const paginas = page.getByRole('list', { name: 'Páginas do post' }).getByRole('button');
+      const paginas = page.getByRole('list', { name: 'Páginas do post' }).getByRole('listitem');
       await expect(paginas).toHaveCount(3);
       await expect(page.getByRole('button', { name: 'Página 3 de 3, aberta', exact: true })).toBeVisible();
       await titulo.fill('Vai sair');

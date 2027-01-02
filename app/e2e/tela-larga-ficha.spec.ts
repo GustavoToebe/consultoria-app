@@ -3,16 +3,17 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { AvaliacaoFisica } from '../src/api/avaliacaoFisicaTipos';
 import type { ContratacaoResponse, CobrancaResponse } from '../src/api/financeiroTipos';
-import type { AlunoDetalhe, Atualizacao, DiaDeTreino, EvolucaoRespostas, ItemDeAtividade, Lesao, PastaResumo, PlanoResumo, RegistroPeso } from '../src/api/tipos';
+import type { AlunoDetalhe, Atualizacao, DiaDeTreino, EvolucaoRespostas, ItemDeAtividade, PastaResumo, PlanoResumo, RegistroPeso } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from './financeiro-falso';
+import { ENTORSE, TENDINITE } from './cuidados-falsos';
 
 /**
  * Tela larga: revisão (24/11) das abas da Ficha do aluno (plano `docs/planos/tela-larga-revisao-ficha.md`). Confere por
  * geometria, em 1280, 1920, 2560 e 3440 px com o menu aberto, o arranjo da aba Dados: em 1280 e 1920 as duas colunas
- * (3:2) na largura do conteúdo (D1 de 25/11; antes paravam em `LARGURA_EDITOR_DE_CAMPOS`), com o Histórico de lesões
+ * (3:2) na largura do conteúdo (D1 de 25/11; antes paravam em `LARGURA_EDITOR_DE_CAMPOS`), com o Cuidados de saúde
  * embaixo na largura das duas; em 2560 e 3440 três pilhas
  * (revisão 2, `docs/planos/tela-larga-revisao-2.md`), cada uma até `LARGURA_EDITOR_DE_CAMPOS`. Capturas só com
  * `CAPTURAS_TELA_LARGA_GRUPO` (pasta fora do git) e `FASE` (`antes` ou `depois`). Relógio em 19/10/2026; só dados fictícios.
@@ -26,7 +27,7 @@ const PERMISSOES = [
 ];
 
 /**
- * `restrito`: perfil sem o financeiro e sem os dados sensíveis (a Ficha › Dados sem o Plano contratado, as lesões, a Anamnese
+ * `restrito`: perfil sem o financeiro e sem os dados sensíveis (a Ficha › Dados sem o Plano contratado, os cuidados de saúde, a Anamnese
  * e o Objetivo; os contratos já vêm desligados no `/eu` falso): a coluna do meio das três fica vazia.
  */
 const SEM_NO_PERFIL_RESTRITO = ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'ALUNO_SENSIVEL_LER', 'ALUNO_SENSIVEL_ALTERAR', 'ANAMNESE_LER', 'ANAMNESE_ALTERAR'];
@@ -97,13 +98,7 @@ const ATIVIDADE: ItemDeAtividade[] = [
   { tipo: 'PLANO_PUBLICADO', titulo: 'Plano publicado', quando: new Date(agora - 18 * 86_400_000).toISOString(), destino: { tipo: 'PASTA', id: PASTA_ATUAL.id } },
 ];
 
-const lesao = (id: string, regiao: string, p: Partial<Lesao> = {}): Lesao => ({
-  id, regiao, descricao: null, dataInicio: null, dataFim: null, situacao: 'RECUPERADA', observacao: null, ...p,
-});
-const LESOES = [
-  lesao('l1', 'Ombro direito', { descricao: 'Tendinite', situacao: 'ATIVA', dataInicio: '2026-10-01', observacao: 'Evitar desenvolvimento acima da cabeça até a liberação do fisioterapeuta.' }),
-  lesao('l2', 'Joelho esquerdo', { descricao: 'Entorse leve', dataInicio: '2026-03-01', dataFim: '2026-05-15' }),
-];
+const CUIDADOS = [TENDINITE, ENTORSE];
 
 const CONTRATACAO: ContratacaoResponse = {
   id: 'e0000000-0000-4000-8000-0000000000d1', alunoId: ID, planoComercialId: 'b0000000-0000-4000-8000-0000000000d1',
@@ -127,7 +122,7 @@ async function abrir(page: Page, largura: number, aba: string, opcoes: { tamanho
     } catch { /* quadro sem armazenamento */ }
   }, [TREINADOR.id, JSON.stringify({ tema: opcoes.tema ?? 'ESCURO', larguraConteudo: 'AUTOMATICA', ...(opcoes.tamanhoTexto ? { tamanhoTexto: opcoes.tamanhoTexto } : {}) }), !!opcoes.recolhido] as const);
   const atualizacao: Atualizacao = opcoes.enviada ? { ...ATUALIZACAO, fase: 'ENVIADA', enviadaEm: '2026-10-18T12:00:00Z' } : ATUALIZACAO;
-  // `vazio`: sem plano contratado e sem lesões (o estado que não é o de sucesso, nas capturas).
+  // `vazio`: sem plano contratado e sem cuidados (o estado que não é o de sucesso, nas capturas).
   const financeiro = estadoFinanceiro(opcoes.vazio ? { contratacoes: [], cobrancas: [] } : { contratacoes: [CONTRATACAO], cobrancas: [COBRANCA] });
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { pagamentosHabilitados: true, recebimentoOnlineHabilitado: false, permissoes: opcoes.restrito ? PERMISSOES.filter((p) => !SEM_NO_PERFIL_RESTRITO.includes(p)) : PERMISSOES, retornoHabilitado: true })),
@@ -137,7 +132,7 @@ async function abrir(page: Page, largura: number, aba: string, opcoes: { tamanho
     'GET /consultoria': { corpo: { marca: null, versao: 1, diasAtualizacaoPadrao: 30 } },
     [`GET /alunos/${ID}`]: { corpo: FICHA },
     [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
-    [`GET /alunos/${ID}/lesoes`]: { corpo: opcoes.vazio ? [] : LESOES },
+    [`GET /alunos/${ID}/cuidados`]: { corpo: opcoes.vazio ? [] : CUIDADOS },
     [`GET /alunos/${ID}/pastas`]: { corpo: opcoes.umaPasta ? [PASTA_ATUAL] : [PASTA_ATUAL, PASTA_ANTIGA] },
     [`GET /alunos/${ID}/pastas/vigente`]: { corpo: { pasta: PASTA_ATUAL } },
     [`GET /alunos/${ID}/planos-treino`]: { corpo: [plano('t1', 'Treino de outubro', PASTA_ATUAL.id), plano('t0', 'Treino de setembro', PASTA_ANTIGA.id)] },
@@ -190,7 +185,7 @@ const ABAS: { aba: string; pronta: (p: Page) => Promise<void> }[] = [
   { aba: 'planos', pronta: (p) => expect(p.getByText('Pasta de outubro').first()).toBeVisible() },
   { aba: 'acompanhamento', pronta: (p) => expect(p.getByText('Água').first()).toBeVisible() },
   { aba: 'evolucao', pronta: (p) => expect(p.getByText('Fotos', { exact: true })).toBeVisible() },
-  { aba: 'ficha', pronta: (p) => expect(p.getByRole('heading', { name: 'Histórico de lesões' })).toBeVisible() },
+  { aba: 'ficha', pronta: (p) => expect(p.getByRole('heading', { name: 'Cuidados de saúde' })).toBeVisible() },
 ];
 
 const PASTA_DAS_CAPTURAS = process.env.CAPTURAS_TELA_LARGA_GRUPO;
@@ -219,7 +214,7 @@ test.describe('capturas', () => {
     if (largura === 2560) {
       test('ficha 2560 texto grande', async ({ page }) => {
         await abrir(page, largura, 'ficha', { altura: 2400, tamanhoTexto: 'EXTRA' });
-        await expect(page.getByRole('heading', { name: 'Histórico de lesões' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Cuidados de saúde' })).toBeVisible();
         await page.waitForTimeout(600);
         await page.screenshot({ path: `${PASTA_DAS_CAPTURAS}/ficha/${FASE}/${largura}-texto-extra.png` });
       });
@@ -247,7 +242,7 @@ test.describe('capturas', () => {
       }
       test(`ficha ${largura} vazio claro`, async ({ page }) => {
         await abrir(page, largura, 'ficha', { altura: 1600, vazio: true, tema: 'CLARO' });
-        await expect(page.getByText('Nenhuma lesão registrada.', { exact: true })).toBeVisible();
+        await expect(page.getByText('Nenhum cuidado cadastrado', { exact: true })).toBeVisible();
         await page.waitForTimeout(600);
         await page.screenshot({ path: `${PASTA_DAS_CAPTURAS}/ficha/${FASE}/${largura}-vazio-claro.png` });
       });
@@ -296,7 +291,7 @@ const LARGURAS = [1280, 1920, 2560, 3440];
 const TRES_COLUNAS = [
   // "Redes sociais" aparece sempre desde 01/12 ("Nenhuma rede informada" sem rede), logo abaixo do Contato.
   ['Identificação', 'Contato e endereço', 'Redes sociais', 'Objetivo e observações'],
-  ['Plano contratado', 'Histórico de lesões'],
+  ['Plano contratado', 'Cuidados de saúde'],
   ['Configuração do acompanhamento', 'Acesso ao app', 'Prazo de acesso'],
 ];
 
@@ -335,7 +330,7 @@ const COLUNAS_DO_FORMULARIO = [['Identificação', 'Contato e endereço'], ['Con
 for (const largura of [2560, 3440]) {
   test(`${largura} px: Dados em três pilhas independentes, cada cartão até 1400 px, e a edição na largura da aba`, async ({ page }) => {
     const { errosDaPagina, pedidos } = await abrir(page, largura, 'ficha');
-    await expect(page.getByRole('heading', { name: 'Histórico de lesões' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cuidados de saúde' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Anamnese', exact: true })).toBeVisible();
     let aba = { esquerda: 0, direita: 0 };
     await assentado(async () => {
@@ -372,8 +367,8 @@ for (const largura of [2560, 3440]) {
       expect(Math.abs(anamnese.x - aba.esquerda)).toBeLessThanOrEqual(1);
       expect(Math.abs(anamnese.x + anamnese.width - aba.direita)).toBeLessThanOrEqual(1);
     });
-    // A coluna do meio é a mais larga (1,2): as lesões continuam em tabela já em 2560.
-    await expect(page.getByRole('table', { name: 'Lesões' })).toHaveCount(1);
+    // A coluna do meio é a mais larga (1,2): os cuidados continuam em tabela já em 2560.
+    await expect(page.getByRole('table', { name: 'Cuidados de saúde' })).toHaveCount(1);
     await semRolagemHorizontal(page);
 
     // Editando (D4, 08/12; 21/12): o formulário ocupa a aba, cada cartão na altura do conteúdo (15/12) (antes o formulário parava
@@ -399,7 +394,7 @@ for (const largura of [2560, 3440]) {
     test(`${largura} px${recolhido ? ' (menu recolhido)' : ''}: perfil sem financeiro nem dados sensíveis, Dados em três colunas sem faixa vazia`, async ({ page }) => {
       const { errosDaPagina } = await abrir(page, largura, 'ficha', { restrito: true, recolhido, altura: largura === 2560 ? 1080 : 1440 });
       await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
-      for (const t of ['Plano contratado', 'Histórico de lesões', 'Anamnese', 'Objetivo e observações']) await expect(page.getByRole('heading', { name: t, exact: true })).toHaveCount(0);
+      for (const t of ['Plano contratado', 'Cuidados de saúde', 'Anamnese', 'Objetivo e observações']) await expect(page.getByRole('heading', { name: t, exact: true })).toHaveCount(0);
       let aba = { esquerda: 0, direita: 0 };
       await assentado(async () => {
         const colunas = await Promise.all([['Identificação', 'Contato e endereço'], ['Configuração do acompanhamento', 'Redes sociais'], ['Acesso ao app']]
@@ -440,14 +435,14 @@ for (const largura of [1280, 1920]) {
   for (const recolhido of [false, true]) {
     test(`${largura} px${recolhido ? ' (menu recolhido)' : ''}: Dados nas mesmas duas colunas (3:2), na largura do conteúdo`, async ({ page }) => {
       const { errosDaPagina } = await abrir(page, largura, 'ficha', { recolhido });
-      await expect(page.getByRole('heading', { name: 'Histórico de lesões' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Cuidados de saúde' })).toBeVisible();
       let vao = { de: 0, ate: 0 };
       await assentado(async () => {
         const titulo = await caixaDe(page.getByText('Dados do aluno', { exact: true }));
         const editar = await caixaDe(page.getByRole('button', { name: 'Editar dados' }));
         const ident = await caixaDe(cartaoCom(page, 'Identificação'));
         const config = await caixaDe(cartaoCom(page, 'Configuração do acompanhamento'));
-        const historico = await caixaDe(cartaoCom(page, 'Histórico de lesões'));
+        const historico = await caixaDe(cartaoCom(page, 'Cuidados de saúde'));
         const abaResumo = await caixaDe(page.getByRole('tab', { name: 'Resumo', exact: true }));
         const menu = await caixaDe(page.getByRole('button', { name: 'Mais ações do aluno' }));
         // A aba vai do título (à esquerda, na borda das abas) ao "Editar dados", na borda direita do cabeçalho.
@@ -455,7 +450,7 @@ for (const largura of [1280, 1920]) {
         expect(titulo.x).toBeLessThanOrEqual(abaResumo.x);
         expect(Math.abs(config.x + config.width - (menu.x + menu.width))).toBeLessThanOrEqual(2);
         expect(Math.abs(editar.x + editar.width - (config.x + config.width))).toBeLessThanOrEqual(1);
-        // O Histórico de lesões embaixo, na largura das duas.
+        // O Cuidados de saúde embaixo, na largura das duas.
         expect(Math.abs(historico.x - ident.x)).toBeLessThanOrEqual(1);
         expect(Math.abs(historico.x + historico.width - (config.x + config.width))).toBeLessThanOrEqual(1);
         // As mesmas duas colunas, 3 para 2, no mesmo topo.
@@ -465,8 +460,8 @@ for (const largura of [1280, 1920]) {
         if (largura >= 1920) expect(config.x + config.width - ident.x).toBeGreaterThan(1600);
         vao = { de: ident.x + ident.width, ate: config.x };
       });
-      // As lesões ficam em tabela em todas as larguras: em 1280 e 1920 abaixo das duas colunas, na largura delas somadas.
-      await expect(page.getByRole('table', { name: 'Lesões' })).toHaveCount(1);
+      // Os cuidados ficam em tabela em todas as larguras: em 1280 e 1920 abaixo das duas colunas, na largura delas somadas.
+      await expect(page.getByRole('table', { name: 'Cuidados de saúde' })).toHaveCount(1);
       await semRolagemHorizontal(page);
 
       // Editando (D1, 25/11): o formulário na mesma largura da leitura, do título à borda do ⋯ (antes parava em 1400 e, em

@@ -78,8 +78,8 @@ test('visão geral com dados: cartões, líquido indisponível, resultado do mê
   await expect(page.getByText('Líquido para você')).toBeVisible();
   await expect(page.getByText('indisponível', { exact: true })).toBeVisible();
 
-  // Resultado do mês com o rótulo fixo e sem a palavra "lucro".
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+  // O resultado do mês mora em Movimentações e não se repete aqui (Gustavo, 01/01); a tela não fala em "lucro".
+  await expect(page.getByText(/Resultado do mês/)).toHaveCount(0);
   await expect(page.getByText('R$ 300,00', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/lucro/i)).toHaveCount(0);
 
@@ -118,7 +118,6 @@ test('visão geral vazia: soma sem registro é R$ 0,00, só o que não tem base 
   await expect(page.getByText(/^Venceu neste período:/)).toHaveCount(0);
   // Gustavo, 13/11: a soma vazia (null da API com a consulta feita) é zero; a média sem pagantes não tem base.
   await expect(page.getByLabel('Recebido no período: R$ 0,00', { exact: false })).toBeVisible();
-  await expect(page.getByLabel('Recebido das cobranças: R$ 0,00')).toBeVisible();
   const medio = page.getByLabel(/^Valor médio.*—/);
   await expect(medio).toBeVisible();
   await expect(medio.getByText('Sem pagamentos no período', { exact: true })).toBeVisible();
@@ -195,9 +194,6 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     expect(Math.abs(plano.x + plano.width - (quebras.x + quebras.width))).toBeLessThan(1);
     expect(forma.width).toBeGreaterThan(quebras.width / 2 - 20);
 
-    // Resultado do mês diz junto ao título que é o mês atual.
-    await expect(page.getByLabel('Período: Mês atual')).toBeVisible();
-
     // Glossário: recolhido no início; aberto, duas colunas (termo em cima, explicação embaixo) e as regras gerais separadas.
     await expect(page.getByText('Períodos e limites dos dados')).toHaveCount(0);
     await page.getByRole('button', { name: 'Como calculamos estes números, recolhido' }).click();
@@ -207,7 +203,6 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     expect(termo1 && termo2 && Math.abs(termo1.y - termo2.y)).toBeLessThan(1);
     expect(termo1!.x).toBeLessThan(termo2!.x);
     await expect(page.getByRole('heading', { name: 'Períodos e limites dos dados', level: 3 })).toBeVisible();
-    await expect(page.getByText(/^Com o filtro "Meus", os lançamentos avulsos ficam de fora/)).toBeVisible();
     await page.getByRole('heading', { name: 'Períodos e limites dos dados' }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`visao-geral-1440-${tema.toLowerCase()}-glossario.png`) });
 
@@ -241,10 +236,6 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
         expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThan(1);
         expect(caixas[i].x + caixas[i].width).toBeLessThanOrEqual(390);
       }
-      // O resultado do mês fica entre os resumos e as quebras.
-      const resultado = await page.getByText('Resultado do mês (entradas − saídas registradas)').boundingBox();
-      expect(resultado!.y).toBeGreaterThan(caixas[4].y);
-      expect(resultado!.y).toBeLessThan(caixas[5].y);
     }).toPass({ timeout: 10_000 });
     expect(await semRolagemHorizontal(page)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`visao-geral-390-${tema.toLowerCase()}-topo.png`) });
@@ -320,8 +311,6 @@ test('zero, "—" e nenhum registro continuam distintos na visão geral', async 
     cartoes: { ...PAINEL_VAZIO.cartoes, recebidoCentavos: 0 },
     // Tudo pago: 0% com a base; zero não vira "—".
     inadimplencia: { percentual: 0, vencidoCentavos: 0, cobradoCentavos: 50_000 },
-    // Saídas nulas (sem dado) ao lado de entradas 0: o "—" e o zero seguem distintos (a API manda 0 na consulta vazia).
-    resultadoDoMes: { ...PAINEL_VAZIO.resultadoDoMes, entradasAvulsasCentavos: 0, saidasAvulsasCentavos: null },
   };
   const estado = estadoFinanceiro({ painel });
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
@@ -330,11 +319,6 @@ test('zero, "—" e nenhum registro continuam distintos na visão geral', async 
   await expect(page.getByText('0%', { exact: true })).toBeVisible();
   await expect(page.getByText('Venceu neste período: R$ 0,00 de R$ 500,00', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Recebido no período: R$ 0,00', { exact: false })).toBeVisible();
-  await expect(page.getByLabel('Entradas avulsas: R$ 0,00')).toBeVisible();
-  await expect(page.getByLabel('Saídas avulsas: —')).toBeVisible();
-  // D14: o zero é só "R$ 0,00"; o indisponível tem o "—" e o motivo escrito, para não se parecerem.
-  await expect(page.getByLabel('Entradas avulsas: R$ 0,00').getByText('Sem dados')).toHaveCount(0);
-  await expect(page.getByLabel('Saídas avulsas: —').getByText('Sem dados', { exact: true })).toBeVisible();
   await expect(page.getByText('Nenhum pagamento recebido no período.')).toHaveCount(2);
   await expect(page.getByText(TEXTO_SEM_INADIMPLENTES)).toBeVisible();
   await expect(page.getByText('Nenhuma contratação nova ou encerrada no período.')).toBeVisible();
@@ -2159,8 +2143,8 @@ test('aluno que já desligou os lembretes abre com o interruptor desligado; sem 
 });
 
 // Gustavo, 13/11: R$ 10.000,00 e R$ 100.000,00 cabem inteiros (sem cortar, sem o "R$" numa linha e o número noutra e sem
-// encolher a fonte) nos cartões da Visão geral e no Resultado do mês, no celular e no PC.
-for (const extra of [false, true]) test(`valores grandes cabem inteiros nos cartões da visão geral e no resultado do mês, em 390 e 1280${extra ? ', texto extra grande' : ''}`, async ({ page }) => {
+// encolher a fonte) nos cartões da Visão geral, no celular e no PC (os do Resultado: `financeiro-movimentacoes`).
+for (const extra of [false, true]) test(`valores grandes cabem inteiros nos cartões da visão geral, em 390 e 1280${extra ? ', texto extra grande' : ''}`, async ({ page }) => {
   await fixarHoje(page);
   if (extra) await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tamanhoTexto: 'EXTRA' })), TREINADOR.id);
   const painel = {
@@ -2169,40 +2153,15 @@ for (const extra of [false, true]) test(`valores grandes cabem inteiros nos cart
       recebidoCentavos: 10_000_000, aReceberCentavos: 1_000_000, vencidas: { valorCentavos: 10_000_000, cobrancas: 40 }, venceuNoPeriodo: { valorCentavos: 10_000_000, cobrancas: 40 },
       receitaRecorrenteMensalCentavos: 1_000_000, alunosPagantes: 120, valorMedioPorAlunoCentavos: 83_333,
     },
-    resultadoDoMes: { ...PAINEL_COM_DADOS.resultadoDoMes, recebidoCentavos: 10_000_000, entradasAvulsasCentavos: 1_000_000, saidasAvulsasCentavos: 10_000_000, resultadoCentavos: 1_000_000 },
   };
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro({ painel })) });
   await page.goto('/treinador/financeiro');
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recebido no período' })).toBeVisible();
   const pecas: [string, string][] = [
     ['Recebido no período', 'R$ 100.000,00'], ['A receber', 'R$ 10.000,00'], ['Vencidas', 'R$ 100.000,00'], ['Receita recorrente mensal', 'R$ 10.000,00'],
-    ['Recebido das cobranças', 'R$ 100.000,00'], ['Entradas avulsas', 'R$ 10.000,00'], ['Saídas avulsas', 'R$ 100.000,00'], ['Resultado', 'R$ 10.000,00'],
   ];
   for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
-    for (const [rotulo, valor] of pecas) {
-      await esperarValorInteiro(page.getByLabel(`${rotulo}: ${valor}`), [valor]);
-    }
-  }
-  expect(errosDaPagina).toEqual([]);
-});
-
-// Gustavo, 15/12: R$ 1.000.000,00 e o negativo -R$ 100.000,00 no Resultado do mês nunca cortam nem saem do cartão, do PC
-// ao ultralargo (em 1280 a grade vira 2 + 2; o recuo do cartão é o padrão).
-test('resultado do mês com R$ 1.000.000,00 e -R$ 100.000,00 inteiros em 1280, 1366, 1920, 2560 e 3440', async ({ page }) => {
-  await fixarHoje(page);
-  const painel = {
-    ...PAINEL_COM_DADOS,
-    resultadoDoMes: { ...PAINEL_COM_DADOS.resultadoDoMes, recebidoCentavos: 100_000_000, entradasAvulsasCentavos: 100_000_000, saidasAvulsasCentavos: 210_000_000, resultadoCentavos: -10_000_000 },
-  };
-  const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro({ painel })) });
-  await page.goto('/treinador/financeiro');
-  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
-  const pecas: [string, string][] = [
-    ['Recebido das cobranças', 'R$ 1.000.000,00'], ['Entradas avulsas', 'R$ 1.000.000,00'], ['Saídas avulsas', 'R$ 2.100.000,00'], ['Resultado', '-R$ 100.000,00'],
-  ];
-  for (const largura of [1280, 1366, 1920, 2560, 3440]) {
-    await page.setViewportSize({ width: largura, height: 1000 });
     for (const [rotulo, valor] of pecas) {
       await esperarValorInteiro(page.getByLabel(`${rotulo}: ${valor}`), [valor]);
     }

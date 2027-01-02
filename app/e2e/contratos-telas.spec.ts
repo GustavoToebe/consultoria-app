@@ -55,7 +55,7 @@ async function abrirFicha(page: Page, largura: number, contratos: ContratoResumo
     'GET /responsaveis': { corpo: [] },
     'GET /questionarios/opcoes': { corpo: [] },
     [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
-    [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ID}/contratos`]: { corpo: contratos },
     'GET /contratos/modelos': { corpo: [] },
     'GET /contratos/{id}': (p, r) => json(r, detalheDe(contratos.find((c) => c.id === p.caminho.split('/').at(-1))!)),
@@ -244,6 +244,10 @@ test.describe('Contratos enviados em 1440', () => {
 
 // ---------------------------------------------------------------- Modelos e regras
 
+const pontosDePartida = (page: Page) => Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => caixaParada(page.getByRole('group', { name: n }))));
+/** A grade nasce em 1 coluna e passa a 3 quando mede a largura: espera os três na mesma linha. */
+const assentarPontosDePartida = (page: Page) => expect.poll(async () => new Set((await pontosDePartida(page)).map((c) => Math.round(c!.y))).size).toBe(1);
+
 // Perto de 1100 px as colunas espremidas passavam por baixo dos botões da linha.
 for (const largura of [1024, 1100, 1280, 1440]) {
   test(`Contratos enviados em ${largura}: nenhum texto passa por baixo dos botões da linha`, async ({ page }) => {
@@ -279,10 +283,8 @@ test.describe('Modelos e regras', () => {
       await expect(page.getByRole('group', { name: titulo })).toBeVisible();
     }
     // Lado a lado e com a mesma altura.
-    // A grade nasce em 1 coluna e passa a 3 quando mede a largura: espera assentar antes de comparar.
-    const medir = () => Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => caixaParada(page.getByRole('group', { name: n }))));
-    await expect.poll(async () => new Set((await medir()).map((c) => Math.round(c!.y))).size).toBe(1);
-    expect(new Set((await medir()).map((c) => Math.round(c!.height))).size).toBe(1);
+    await assentarPontosDePartida(page);
+    expect(new Set((await pontosDePartida(page)).map((c) => Math.round(c!.height))).size).toBe(1);
 
     const recorrente = MODELOS_DE_CONTRATO_PRONTOS.find((m) => m.chave === 'RECORRENTE')!;
     await page.getByRole('button', { name: `Começar do modelo pronto ${recorrente.nome}` }).click();
@@ -292,6 +294,8 @@ test.describe('Modelos e regras', () => {
   test('"Importar" abre o editor já com o Importar aberto', async ({ page }) => {
     await abrirContratos(page, 1440);
     await page.getByRole('tab', { name: 'Modelos e regras' }).click();
+    // O botão muda de lugar quando a grade assenta: um clique no meio da mudança se perde.
+    await assentarPontosDePartida(page);
     await page.getByRole('button', { name: 'Importar modelo de Word, PDF ou texto colado' }).click();
     await expect(page.getByRole('dialog', { name: 'Importar texto do contrato' })).toBeVisible();
   });

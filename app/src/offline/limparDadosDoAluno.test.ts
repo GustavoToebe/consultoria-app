@@ -4,6 +4,7 @@ import { removerNotificacoesDoTreino } from '../aluno/treinoForaDoApp/notificaco
 import { apagarTodasAsMidiasLocais } from './arquivoDeMidia';
 import { esquecerFilaRetida, registrarFilaRetida } from './filasRetidas';
 import { limparDadosDoAluno } from './limparDadosDoAluno';
+import { apagarRascunhosDeTentativa } from './rascunhosDeTentativa';
 import type { RepositorioLocal } from './repositorioLocal';
 
 /** Fim da sessão (sair, recusada, conta excluída): os lembretes locais (atualização e compromisso) são cancelados, o resto vem das outras camadas. */
@@ -16,6 +17,7 @@ jest.mock('./arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn() }));
 jest.mock('./filasRetidas', () => ({ registrarFilaRetida: jest.fn(() => Promise.resolve()), esquecerFilaRetida: jest.fn(() => Promise.resolve()) }));
 jest.mock('./armazenamento', () => ({ asyncStorage: { chaves: async () => [], apagar: async () => undefined } }));
 jest.mock('./abrirRepositorio', () => ({ abrirRepositorio: jest.fn() }));
+jest.mock('./rascunhosDeTentativa', () => ({ apagarRascunhosDeTentativa: jest.fn(() => Promise.resolve()) }));
 
 function repositorioFalso() {
   return { apagarTudo: jest.fn(() => Promise.resolve()), reterSoAFila: jest.fn(() => Promise.resolve()), fechar: jest.fn(() => Promise.resolve()) };
@@ -32,6 +34,8 @@ describe('limparDadosDoAluno', () => {
     // a fixa do treino em andamento e o aviso do descanso não sobram para o próximo usuário do aparelho
     expect(removerNotificacoesDoTreino).toHaveBeenCalledWith('u1');
     expect(motivo === 'excluida' ? repo.apagarTudo : repo.reterSoAFila).toHaveBeenCalledTimes(1);
+    // O rascunho do campeonato não é fila de envio: sai em toda saída, como o da atualização.
+    expect(apagarRascunhosDeTentativa).toHaveBeenCalledWith('u1');
   });
 
   it.each(['sair', 'recusada'] as const)('os arquivos de foto e vídeo por enviar ficam com a fila (%s)', async (motivo) => {

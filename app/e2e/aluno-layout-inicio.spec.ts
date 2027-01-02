@@ -301,8 +301,8 @@ test('aviso de plano novo: o X fecha e grava; na primeira abertura do aparelho n
   await aviso.getByRole('button', { name: 'Fechar o aviso do plano novo' }).click();
   await expect(aviso).toHaveCount(0);
   await expect.poll(() => page.evaluate((c) => localStorage.getItem(c), CHAVE_DOS_VISTOS)).toBe(JSON.stringify({ treino: VERSAO_DO_TREINO, dieta: VERSAO_DA_DIETA }));
-  // "Ver meu treino" continua na primeira tela do celular depois de fechar.
-  expect(fim(await caixa(page.getByRole('button', { name: /^Ver meu treino/ })))).toBeLessThan(844);
+  // "Começar treino" continua na primeira tela do celular depois de fechar.
+  expect(fim(await caixa(page.getByRole('button', { name: /^Começar treino/ })))).toBeLessThan(844);
 });
 
 test('aviso de plano novo: aparelho sem nada gravado não avisa e grava as versões em uso como vistas', async ({ page }) => {
@@ -387,7 +387,7 @@ test('390: o celular não muda (uma coluna: Hoje → Dieta → Água → pendên
   ].map(caixa));
   const ys = caixas.map((c) => c.y);
   expect(ys).toEqual([...ys].sort((x, y) => x - y));
-  expect(fim(await caixa(page.getByRole('button', { name: /^Ver meu treino/ })))).toBeLessThan(844);
+  expect(fim(await caixa(page.getByRole('button', { name: /^Começar treino/ })))).toBeLessThan(844);
   expect(pedidosDaPatente(pedidos)).toHaveLength(2);
   expect(await semRolagemDeLado(page)).toBe(true);
   expect(errosDaPagina).toEqual([]);

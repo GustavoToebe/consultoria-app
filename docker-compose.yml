@@ -157,6 +157,7 @@ services:
       TREINOS_EMAIL_REMETENTE: ${TREINOS_EMAIL_REMETENTE:-}
       TREINOS_EMAIL_NOME_APP: ${TREINOS_EMAIL_NOME_APP:-Overtraining}
       TREINOS_REENGAJAMENTO_AGENDADO: ${TREINOS_REENGAJAMENTO_AGENDADO:-true}
+      TREINOS_TESTE_GRATIS_AVISOS_AGENDADOS: ${TREINOS_TESTE_GRATIS_AVISOS_AGENDADOS:-true}
       # Laudo de exame pela IA: desligado até o dono ligar (também exige as variáveis TREINOS_IA_* de envio e a chave).
       TREINOS_EXAMES_LEITURA_IA: ${TREINOS_EXAMES_LEITURA_IA:-false}
     volumes:

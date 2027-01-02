@@ -95,6 +95,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
   const campo = useRef<TextInput>(null);
   // As colunas laterais (índice e perguntas) grudam e rolam por dentro sem passar da altura da principal (`useColunaLateral`).
   const [alturaDaPrincipal, setAlturaDaPrincipal] = useState<number | undefined>(undefined);
+  const [alturaDoArtigo, setAlturaDoArtigo] = useState<number>();
 
   // Textos como a tela mostra (sem a frase do ciclo, sem as seções das chaves desligadas): a busca procura no que se vê.
   const secoes: SecaoGuia[] = secoesDoGuia(guia, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados, assistenteVisivel(agenteHabilitado, pode), marketplaceHabilitado,
@@ -177,11 +178,11 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
     </View>
   ) : artigo ? (
     <View style={estilos.artigoENestaPagina}>
-      <View style={estilos.leitura}>
+      <View style={estilos.leitura} onLayout={(e) => setAlturaDoArtigo(e.nativeEvent.layout.height)}>
         <ArtigoDaAjuda artigo={artigo} videos={videos[publico][artigo.id]} destaque={destaque} />
       </View>
       {comNestaPagina ? (
-        <NestaPagina largura={LARGURA_DA_NESTA_PAGINA} topicos={artigo.topicos} atual={Math.min(visivel.atual, artigo.topicos.length - 1)}
+        <NestaPagina largura={LARGURA_DA_NESTA_PAGINA} teto={alturaDoArtigo} topicos={artigo.topicos} atual={Math.min(visivel.atual, artigo.topicos.length - 1)}
           aoEscolher={(i) => {
             visivel.marcar(i);
             rolarAte([alvoDoTopico(artigo.topicos[i].id)]);

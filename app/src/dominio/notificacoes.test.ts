@@ -1,7 +1,7 @@
 import type { ItemDoSino } from '../api/tipos';
 import type { Novidade } from '../novidades/leitura';
 import {
-  agruparPorPeriodo, contagemParaTela, corpoSemImagens, destinoValido, iconeDoTipo, linhasDasNovidades, linhasDosAvisos, rotuloDoContador,
+  agruparPorPeriodo, contagemParaTela, corpoSemImagens, destinoValido, iconeDoTipo, interruptoresDoSino, linhasDasNovidades, linhasDosAvisos, rotuloDoContador,
 } from './notificacoes';
 
 // "Agora" fixo: quarta, 23/12/2026 15:00 em Brasília (18:00 UTC).
@@ -63,6 +63,7 @@ describe('ícone por tipo', () => {
     expect(iconeDoTipo('NOTA_NO_TREINO')).toBe('nota');
     expect(iconeDoTipo('COBRANCA_ATRASADA')).toBe('cobranca');
     expect(iconeDoTipo('ACESSO_PAUSADO')).toBe('pausa');
+    expect(iconeDoTipo('TESTE_GRATIS')).toBe('cobranca');
     expect(iconeDoTipo('REENGAJAMENTO')).toBe('retorno');
     expect(iconeDoTipo('SATISFACAO')).toBe('satisfacao');
     expect(iconeDoTipo('EMBLEMAS')).toBe('conquista');
@@ -161,5 +162,34 @@ describe('corpo do comunicado', () => {
   it('tira as imagens do corpo sem sobrar "!" nem linhas vazias a mais', () => {
     expect(corpoSemImagens('Antes\n\n![Foto](https://img.exemplo/a.png)\n\nDepois [link](https://exemplo.app)')).toBe('Antes\n\nDepois [link](https://exemplo.app)');
     expect(corpoSemImagens('Sem imagem.')).toBe('Sem imagem.');
+  });
+});
+
+describe('avisos que dá para desligar no sino', () => {
+  const tudo = { contratosHabilitados: true, cobrancaOnline: true };
+  const com = (permissoes: string[], chaves = tudo) => interruptoresDoSino((p) => permissoes.includes(p), chaves).map((i) => i.campo);
+  const TODAS = ['ATUALIZACAO_LER', 'ALUNO_SENSIVEL_LER', 'ALUNO_LER', 'REGISTRO_LER', 'CONTRATO_LER', 'FINANCEIRO_LER', 'INSCRICAO_LER'];
+
+  it('cada um só aparece para quem pode ver aquilo', () => {
+    expect(com(TODAS)).toEqual(['atraso', 'mensagem', 'contrato', 'cobrancaPaga', 'interessado']);
+    expect(com(['ALUNO_LER', 'CONTRATO_LER'])).toEqual(['contrato']);
+    expect(com(['INSCRICAO_LER'])).toEqual(['interessado']);
+    expect(com([])).toEqual([]);
+  });
+
+  it('o que não existe na consultoria não aparece', () => {
+    expect(com(TODAS, { contratosHabilitados: false, cobrancaOnline: false })).toEqual(['atraso', 'mensagem', 'interessado']);
+  });
+
+  it('os tipos novos têm ícone, e vários do mesmo dia viram uma linha que abre a lista', () => {
+    expect(['ATRASO_AVISADO', 'CONTRATO_ASSINADO', 'COBRANCA_PAGA', 'AUTOMACAO_RESPOSTA'].map(iconeDoTipo))
+      .toEqual(['calendario', 'contrato', 'pago', 'mensagem']);
+    for (const tipo of ['ATRASO_AVISADO', 'CONTRATO_ASSINADO', 'COBRANCA_PAGA']) {
+      const avisos = ['a', 'b'].map((id) => item(id, em('2026-12-23', '09:00'), { tipo, destino: `/treinador/alunos/${id}` }));
+      const [linha, sobra] = linhasDosAvisos(avisos, AGORA);
+      expect(sobra).toBeUndefined();
+      expect(linha.titulo).toMatch(/^2 /);
+      expect(linha.destino).not.toContain('/alunos/a');
+    }
   });
 });

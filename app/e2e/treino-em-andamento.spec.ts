@@ -48,7 +48,7 @@ async function abrir(page: Page, { ligada = true, tema, outraDivisao = false }: 
 const serie = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
 const continuar = (page: Page, nome = 'Peito e tríceps') => page.getByRole('button', { name: `Continuar treino: ${nome}`, exact: true });
 const algumContinuar = (page: Page) => page.getByRole('button', { name: /^Continuar treino/ });
-const verTreino = (page: Page) => page.getByRole('button', { name: 'Ver meu treino: Peito e tríceps', exact: true });
+const verTreino = (page: Page) => page.getByRole('button', { name: 'Começar treino: Peito e tríceps', exact: true });
 const semanaCompleta = (page: Page) => page.getByLabel('Semana completa: você fez todos os treinos desta semana.');
 const faixa = (page: Page) => page.getByText('Treino em andamento', { exact: true });
 /** A execução não tem a navegação de baixo (30/11): sai pela seta (tela Treino) e vai ao Início pelo menu. */
@@ -83,9 +83,10 @@ for (const largura of [390, 1280]) {
       // Sai da execução pela navegação do app.
       await sairParaOInicio(page);
       await expect(continuar(page)).toBeVisible();
-      // Um botão só para a lista do dia: sem a faixa e sem o "Ver meu treino".
+      // Um botão só para a lista do dia: sem a faixa, sem o "Começar treino" e sem o "Ver a lista".
       await expect(faixa(page)).toHaveCount(0);
       await expect(verTreino(page)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Ver a lista/ })).toHaveCount(0);
       await expect(algumContinuar(page)).toHaveCount(1);
       await expect(page.getByText('1 de 6 séries feitas', { exact: true })).toBeVisible();
       // Plano de um treino só, começado: "1 de 1 treino" sem comemorar ao lado de "1 de 6 séries feitas".
@@ -140,7 +141,7 @@ test('série desmarcada não deixa andamento', async ({ page }) => {
 });
 
 for (const largura of [390, 1280]) {
-  test(`outra divisão começada hoje: a faixa aparece com "Continuar" e o Hoje segue "Ver meu treino" (${largura} px)`, async ({ page }) => {
+  test(`outra divisão começada hoje: a faixa aparece com "Continuar" e o Hoje segue "Começar treino" (${largura} px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 844 });
     const api = await abrir(page, { outraDivisao: true });
     await marcarUmaSerie(page, '/aluno/sessao/sy/sye1?data=2026-10-19');

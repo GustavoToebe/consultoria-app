@@ -37,7 +37,7 @@ spring:
       papelApp: ${PLATAFORMA_PAPEL_APP:}
   servlet:
     multipart:
-      # Teto do servidor para o original do exame (10 MiB; POST .../exames/{id}/arquivos). Só o exame passa de 1 MiB: nas demais rotas
+      # Teto do servidor para o original do exame (10 MiB; POST .../exames/{id}/arquivos). Só o exame e o anexo da liberação médica passam de 1 MiB: nas demais rotas
       # multipart o LimiteDeUploadFilter mantém o limite de 1 MiB (cabe a foto de atualização, FotoService.BYTES_MAXIMO; o logo da
       # consultoria continua limitado a 512 KiB no MarcaService). max-request-size dá folga para o envelope do multipart.
       max-file-size: 10MB
@@ -45,6 +45,9 @@ spring:
       max-request-size: 21MB
 
 treinos:
+  # Avisos do fim do teste grátis ao administrador (e-mail, notificação e sino; 9h às 20h de Brasília). Só os testes desligam o job.
+  teste-gratis:
+    avisos-agendados: ${TREINOS_TESTE_GRATIS_AVISOS_AGENDADOS:true}
   exames:
     # Desligada até a revisão de LGPD (decisão do Gustavo, 21/12): o laudo inteiro iria ao provedor. Só tem efeito com as chaves de IA.
     leitura-ia: ${TREINOS_EXAMES_LEITURA_IA:false}

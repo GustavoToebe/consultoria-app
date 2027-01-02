@@ -664,6 +664,9 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         assertThat(cobrancasDe(conta, cobranca.aluno(), null)).hasSize(cobrancasDepoisDaBaixa);
         assertThat(cobrancaNoBanco(cobranca).get("versao")).isEqualTo(versao);
         assertThat(auditorias(conta, "PAGAMENTO_ONLINE_CONFIRMADO")).isEqualTo(1);
+        // Um aviso no sino por cobrança, mesmo com o webhook repetido (item 31).
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where tipo = 'COBRANCA_PAGA' and chave = ?", Integer.class,
+                cobranca.id())).isEqualTo(1);
         assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("APLICADO");
         assertThat(inteiro(avisoNoBanco(conta, transacao), "revisao")).isEqualTo(3);
     }

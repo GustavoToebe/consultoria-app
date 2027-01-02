@@ -138,6 +138,14 @@ export const caminhoAtualizacaoTreinador = (a: Pick<Atualizacao,'id'|'alunoId'>,
  */
 export const proximaDaFila = <T extends { id: string | null }>(itens: readonly T[], idAtual: string | null): T | null =>
   itens.find((i) => i.id !== idAtual) ?? null;
+/**
+ * "Enviar e abrir a próxima": a que vem depois da atual na lista lida antes do envio (respondida, a atual sai dela), para não voltar às que a
+ * pessoa pulou; sem nenhuma depois, a primeira que sobrou; nula = a fila acabou.
+ */
+export const seguinteDaFila = <T extends { id: string | null }>(itens: readonly T[], idAtual: string | null): T | null => {
+  const atual = itens.findIndex((i) => i.id === idAtual);
+  return (atual >= 0 ? itens[atual + 1] : undefined) ?? proximaDaFila(itens, idAtual);
+};
 /** Lista aberta a partir de um contador do Início: leva junto o escopo "Meus alunos", para o total bater com a lista. */
 export const caminhoListaAtualizacoes = (situacao: string, meus: boolean, fila?: Omit<FilaDeAtualizacoes, 'situacao' | 'meus'>) =>
   `/treinador/atualizacoes?situacao=${situacao}${meus ? '&meus=true' : ''}${fila ? restoDaFila({ situacao: 'PARA_REVISAR', meus, ...fila }) : ''}`;

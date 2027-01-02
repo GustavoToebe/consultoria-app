@@ -57,7 +57,7 @@ async function abrirFicha(page: Page, o: Opcoes) {
     'GET /responsaveis': { corpo: [] },
     'GET /questionarios/opcoes': { corpo: [] },
     [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
-    [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ID}/cuidados`]: { corpo: [] },
     'GET /regras-de-atencao': { corpo: resposta() },
     [`GET /alunos/${ID}/regras-de-atencao`]: { corpo: DO_ALUNO },
     ...o.rotas,

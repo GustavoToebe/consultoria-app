@@ -185,7 +185,7 @@ class SoAlunosPropriosIntegrationTest extends AbstractIntegrationTest {
         api.get("/exercicios", treinador, 200);
         api.get("/questionarios", treinador, 200);
         api.get("/agenda/compromissos", treinador, 200);
-        // Dados sensíveis: ler sim, gravar não (peso e lesão pedem ALUNO_SENSIVEL_ALTERAR).
+        // Dados sensíveis: ler sim, gravar não (peso e cuidado de saúde pedem ALUNO_SENSIVEL_ALTERAR).
         api.get("/alunos/" + aluno + "/pesos", treinador, 200);
         api.post("/alunos/" + aluno + "/pesos", treinador, Map.of("pesoKg", 70, "data", "2026-11-30"), 403);
         // Fora do perfil: financeiro, equipe, medicação e ergogênicos.
