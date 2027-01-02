@@ -254,6 +254,17 @@ public class CobrancaAluno {
         mudarPorParte(parte);
     }
 
+    /**
+     * A parte foi estornada com esta já fora de aberto: sai do recebido sem voltar ao valor (estorno não recria dívida), então o
+     * período deixa de contar como coberto quando nada ficou com o treinador. O original guarda o valor cheio, como num desconto:
+     * se esta for reaberta, o reajuste do plano não a refaz.
+     */
+    void estornarParte(long parte) {
+        valorOriginalCentavos = (valorOriginalCentavos == null ? valorCentavos : valorOriginalCentavos) + parte;
+        long recebido = recebidoEmParteCentavos - parte;
+        recebidoEmParteCentavos = recebido > 0 ? recebido : null;
+    }
+
     private void mudarPorParte(long delta) {
         orfanarAsaas();
         valorCentavos += delta;

@@ -63,10 +63,14 @@ test('a linha do parcial tem contratação mas não é de contrato fechado', () 
   expect(competenciaNaLista(linha).texto).toBe('Parcial');
 });
 
-test('a linha paga do parcial só oferece Desfazer baixa', () => {
-  const parte = { situacao: 'PAGA', provedor: 'MANUAL', parcialDeId: 'c1' } as const;
+test('a linha do parcial só se desfaz com a original aberta; fora disso, só se contesta ou estorna', () => {
+  const parte = { situacao: 'PAGA', provedor: 'MANUAL', parcialDeId: 'c1', parcialDeSituacao: 'ABERTA' } as const;
   expect([podeDesfazerBaixa(parte), podeMarcarContestacao(parte), podeMarcarEstorno(parte)]).toEqual([true, false, false]);
-  const comum = { ...parte, parcialDeId: null };
+  for (const parcialDeSituacao of ['PAGA', 'CANCELADA', 'ESTORNADA', 'RENEGOCIADA'] as const) {
+    const fora = { ...parte, parcialDeSituacao };
+    expect([podeDesfazerBaixa(fora), podeMarcarContestacao(fora), podeMarcarEstorno(fora)]).toEqual([false, true, true]);
+  }
+  const comum = { ...parte, parcialDeId: null, parcialDeSituacao: null };
   expect([podeDesfazerBaixa(comum), podeMarcarContestacao(comum), podeMarcarEstorno(comum)]).toEqual([true, true, true]);
 });
 

@@ -496,6 +496,8 @@ export interface CobrancaResponse {
   vencimentoOriginal?: string | null;
   /** Na linha paga de um pagamento parcial: a cobrança que segue aberta. */
   parcialDeId?: string | null;
+  /** A situação dela: `ABERTA`, a linha só se desfaz; nas demais, só se estorna ou contesta. */
+  parcialDeSituacao?: SituacaoDaCobranca | null;
   /** Quanto a cobrança já recebeu em partes; o `valorCentavos` dela é o resto. */
   recebidoEmParteCentavos?: number | null;
   /** Se a equipe pode mudar o vencimento e dar desconto, cada um com o seu motivo (Kiwify, pagamento em andamento, contrato fechado, acordo). */

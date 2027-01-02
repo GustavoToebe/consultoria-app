@@ -340,22 +340,25 @@ export function podeCancelarCobranca(c: Pick<CobrancaResponse, 'situacao'>): boo
   return c.situacao === 'ABERTA';
 }
 
+/** Linha de um pagamento parcial: com a original em aberto o valor volta para ela (desfazer); fora disso, só estorno ou contestação. */
+const soSeDesfaz = (c: Pick<CobrancaResponse, 'parcialDeId' | 'parcialDeSituacao'>) => !!c.parcialDeId && (c.parcialDeSituacao ?? 'ABERTA') === 'ABERTA';
+
 /** Desfazer: só uma baixa manual. Pagamento de provedor não se desfaz por aqui. */
-export function podeDesfazerBaixa(c: Pick<CobrancaResponse, 'situacao' | 'provedor'>): boolean {
-  return c.situacao === 'PAGA' && c.provedor === 'MANUAL';
+export function podeDesfazerBaixa(c: Pick<CobrancaResponse, 'situacao' | 'provedor' | 'parcialDeId' | 'parcialDeSituacao'>): boolean {
+  return c.situacao === 'PAGA' && c.provedor === 'MANUAL' && (!c.parcialDeId || soSeDesfaz(c));
 }
 
 /**
  * Estorno e contestação só registram o que aconteceu fora do app (na InfinitePay ou no banco), qualquer que seja a forma da
  * baixa. Contestar: só paga. Estornar: paga ou contestada (contestação perdida), e não tem volta. Manter paga: só
- * contestada (contestação ganha). A linha de um pagamento parcial só se desfaz. A API confere de novo.
+ * contestada (contestação ganha). Na linha de um parcial, depende da original. A API confere de novo.
  */
-export function podeMarcarContestacao(c: Pick<CobrancaResponse, 'situacao' | 'parcialDeId'>): boolean {
-  return c.situacao === 'PAGA' && !c.parcialDeId;
+export function podeMarcarContestacao(c: Pick<CobrancaResponse, 'situacao' | 'parcialDeId' | 'parcialDeSituacao'>): boolean {
+  return c.situacao === 'PAGA' && !soSeDesfaz(c);
 }
 
-export function podeMarcarEstorno(c: Pick<CobrancaResponse, 'situacao' | 'parcialDeId'>): boolean {
-  return (c.situacao === 'PAGA' || c.situacao === 'CONTESTADA') && !c.parcialDeId;
+export function podeMarcarEstorno(c: Pick<CobrancaResponse, 'situacao' | 'parcialDeId' | 'parcialDeSituacao'>): boolean {
+  return (c.situacao === 'PAGA' || c.situacao === 'CONTESTADA') && !soSeDesfaz(c);
 }
 
 export function podeManterPaga(c: Pick<CobrancaResponse, 'situacao'>): boolean {

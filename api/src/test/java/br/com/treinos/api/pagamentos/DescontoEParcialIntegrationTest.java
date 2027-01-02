@@ -300,23 +300,44 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
     @Test
     void canceladaQueJaRecebeuParteCobreOPeriodoNaSaidaENaRetomada() throws Exception {
         LocalDate inicio = hoje.minusDays(10);
-        for (boolean comParte : new boolean[]{true, false}) {
+        for (String caso : new String[]{"com parte", "parte estornada", "sem parte"}) {
+            boolean cobre = "com parte".equals(caso);
             UUID aluno = aluno();
             JsonNode plano = api.post("/financeiro/planos", admin, Map.of("nome", "Plano " + UUID.randomUUID(), "valorCentavos", 10_000,
                     "periodicidade", "MENSAL", "tempoMinimoMeses", 3), 200);
             JsonNode com = api.post("/alunos/" + aluno + "/contratacoes", admin, Map.of("planoComercialId", id(plano),
                     "inicio", inicio.toString(), "diaVencimento", hoje.getDayOfMonth(), "gerarMesesAnteriores", true), 200);
             JsonNode c = mensalidades(aluno).get(0);
-            acao(comParte ? pagarParte(c, 4_000).get("cobranca") : c, "cancelar", 200);
+            if ("sem parte".equals(caso)) {
+                acao(c, "cancelar", 200);
+            } else {
+                JsonNode feito = pagarParte(c, 4_000);
+                JsonNode parte = atual(aluno, feito.get("recebimento"));
+                assertThat(parte.get("parcialDeSituacao").asString()).isEqualTo("ABERTA");
+                acao(feito.get("cobranca"), "cancelar", 200);
+                // Com a original fora de aberto não há para onde devolver o valor: a saída é estornar ou contestar.
+                assertThat(atual(aluno, parte).get("parcialDeSituacao").asString()).isEqualTo("CANCELADA");
+                JsonNode recusa = acao(parte, "desfazer-baixa", 409);
+                assertThat(codigo(recusa)).isEqualTo("PARCIAL_NAO_DESFAZIVEL");
+                assertThat(recusa.toString()).contains("Marcar estorno");
+                if (!cobre) {
+                    assertThat(acao(parte, "estornar", 200).get("situacao").asString()).isEqualTo("ESTORNADA");
+                    acao(parte, "estornar", 200);
+                    JsonNode original = atual(aluno, c);
+                    assertThat(original.get("recebidoEmParteCentavos").isNull()).as("nada ficou com o treinador").isTrue();
+                    assertThat(original.get("valorCentavos").asLong()).as("o estorno não volta ao que falta").isEqualTo(6_000);
+                    assertThat(original.get("valorOriginalCentavos").asLong()).isEqualTo(10_000);
+                }
+            }
 
             boolean vigente = api.get("/contratacoes/" + id(com) + "/previa-de-encerramento", admin, 200).get("opcoes").valueStream()
                     .filter(o -> "VIGENTE".equals(o.get("opcao").asString())).findFirst().orElseThrow().get("disponivel").asBoolean();
-            assertThat(vigente).as("mês vigente cobrável de novo, com parte " + comParte).isEqualTo(!comParte);
+            assertThat(vigente).as("mês vigente cobrável de novo, " + caso).isEqualTo(!cobre);
 
             com = api.post("/contratacoes/" + id(com) + "/pausar", admin, Map.of("versao", com.get("versao").asLong()), 200);
             api.post("/contratacoes/" + id(com) + "/retomar", admin, Map.of("versao", com.get("versao").asLong()), 200);
             LocalDate ancora = jdbc.queryForObject("select ancora from contratacao_aluno where id = ?::uuid", LocalDate.class, id(com));
-            assertThat(ancora).as("recomeço, com parte " + comParte).isEqualTo(comParte ? inicio.plusMonths(1) : hoje);
+            assertThat(ancora).as("recomeço, " + caso).isEqualTo(cobre ? inicio.plusMonths(1) : hoje);
         }
     }
 
@@ -493,6 +514,7 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
         JsonNode feito = pagarParte(mensalidades(aluno).get(0), 4_000);
         JsonNode resto = feito.get("cobranca");
         baixar(resto, 200);
+        assertThat(acao(feito.get("recebimento"), "desfazer-baixa", 409).toString()).contains("desfaça antes a baixa dela");
         JsonNode contestada = acao(feito.get("recebimento"), "contestar", 200);
         acao(atual(aluno, resto), "desfazer-baixa", 200);
 

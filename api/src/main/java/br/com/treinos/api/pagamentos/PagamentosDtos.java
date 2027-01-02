@@ -466,6 +466,8 @@ public final class PagamentosDtos {
      * Kiwify, calculada na leitura e só com a chave ligada e a credencial configurada (senão nulo). {@code valorOriginalCentavos}
      * e {@code vencimentoOriginal} (V124) são os de antes do primeiro desconto ou da primeira mudança de vencimento (nulos = nunca
      * ajustada) e {@code ajuste} diz se a cobrança pode ser ajustada agora ({@link AjusteDeCobrancaService#motivoSemAjuste}).
+     * {@code parcialDeSituacao}: na linha de um pagamento parcial, a situação da original; ABERTA só se desfaz, nas demais só se
+     * estorna ou contesta.
      */
     public record CobrancaResponse(UUID id, UUID contratacaoId, UUID alunoId, String alunoNome, String planoNome,
                                    LocalDate competencia, LocalDate vencimento, long valorCentavos,
@@ -475,7 +477,8 @@ public final class PagamentosDtos {
                                    Instant criadoEm, String idExterno, String alunoCpf, CobrancaAluno.Tipo tipo,
                                    String descricao, UUID acordoId, String cobrancaAutomatica,
                                    Long valorOriginalCentavos, LocalDate vencimentoOriginal,
-                                   AjusteDeCobrancaDtos.Ajuste ajuste, UUID parcialDeId, Long recebidoEmParteCentavos) {
+                                   AjusteDeCobrancaDtos.Ajuste ajuste, UUID parcialDeId, Long recebidoEmParteCentavos,
+                                   CobrancaAluno.Situacao parcialDeSituacao) {
 
         @Override
         public String toString() {

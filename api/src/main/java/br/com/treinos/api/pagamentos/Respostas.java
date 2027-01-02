@@ -56,7 +56,7 @@ final class Respostas {
                 l.baixaPorNome(), c.getObservacao(), c.getMotivo(), c.getVersao(), c.getCriadoEm(), c.getIdExterno(),
                 alunoCpf, c.getTipo(), c.getDescricao(), c.getAcordoId(), automatica ? CobrancaAutomatica.KIWIFY : null,
                 valorOriginal(c), c.getVencimentoOriginal(), ajuste(c, automatica), c.getParcialDeId(),
-                c.getRecebidoEmParteCentavos());
+                c.getRecebidoEmParteCentavos(), l.parcialDeSituacao());
     }
 
     /** O valor de antes do desconto e das partes já recebidas: a coluna guarda só a diferença sobre o que falta. */

@@ -89,11 +89,12 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
         Long getTotal();
     }
 
-    String LINHA = "select new br.com.treinos.api.pagamentos.LinhaDeCobranca(c, a.nome, p.nome, u.nome) "
+    String LINHA = "select new br.com.treinos.api.pagamentos.LinhaDeCobranca(c, a.nome, p.nome, u.nome, original.situacao) "
             + "from CobrancaAluno c join Aluno a on a.id = c.alunoId "
             + "left join ContratacaoAluno k on k.id = c.contratacaoId "
             + "left join PlanoComercial p on p.id = k.planoComercialId "
-            + "left join Usuario u on u.id = c.baixaPor ";
+            + "left join Usuario u on u.id = c.baixaPor "
+            + "left join CobrancaAluno original on original.id = c.parcialDeId ";
 
     /** Só do formato antigo de {@code GET /financeiro/inadimplentes} (app já instalado). */
     String FILTRO = "where (:todas = true or c.situacao = :situacao) and (:soVencidas = false or c.vencimento < :hoje) "

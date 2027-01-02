@@ -99,7 +99,7 @@ async function preparar(page: Page, o: Opcoes) {
       Object.assign(c, { valorCentavos: c.valorCentavos - r.valorCentavos, recebidoEmParteCentavos: (c.recebidoEmParteCentavos ?? 0) + r.valorCentavos, versao: c.versao + 1 });
       financeiro.cobrancas.push(cobranca(c.vencimento, {
         id: `parte-${vistos.size}`, tipo: 'AVULSA', descricao: 'Pagamento parcial (11/2026)', competencia: null, valorCentavos: r.valorCentavos, situacao: 'PAGA', vencida: false,
-        provedor: 'MANUAL', forma: r.forma, pagoEm: r.data, baixaPorNome: TREINADOR.nome, parcialDeId: c.id, ajuste: { ...AJUSTE, permitido: false, parcialPermitido: false },
+        provedor: 'MANUAL', forma: r.forma, pagoEm: r.data, baixaPorNome: TREINADOR.nome, parcialDeId: c.id, parcialDeSituacao: 'ABERTA', ajuste: { ...AJUSTE, permitido: false, parcialPermitido: false },
       }));
     }
     return { cobranca: c, recebimento: financeiro.cobrancas.at(-1)! };
@@ -402,6 +402,23 @@ test('as ações só aparecem onde a API aceita, e o parcial recusado diz o moti
   const menu = await abrirMaisDaCobranca(page, modal(page));
   await expect(menu.getByText(MOTIVO)).toBeVisible();
   await expect(menu.getByRole('button', { name: /^Pagamento parcial/ })).toBeDisabled();
+});
+
+test('parcial com a cobrança fora de aberto: a linha oferece contestação e estorno, mesmo sem a original na lista', async ({ page }) => {
+  const api = await abrirFicha(page, { cobrancas: [cobranca('2026-10-05', {
+    id: 'parte', tipo: 'AVULSA', descricao: 'Pagamento parcial (10/2026)', competencia: null, valorCentavos: 4_000, situacao: 'PAGA', vencida: false, diasDeAtraso: null,
+    provedor: 'MANUAL', forma: 'PIX_DIRETO', pagoEm: '2026-10-05', parcialDeId: 'fora-da-lista', parcialDeSituacao: 'CANCELADA', ajuste: { ...AJUSTE, permitido: false, parcialPermitido: false },
+  })] });
+  await page.getByRole('button', { name: 'Abrir cobrança: Pagamento parcial (10/2026), Paga' }).click();
+  const menu = await abrirMaisDaCobranca(page, modal(page));
+  await expect(menu.getByRole('button', { name: 'Marcar contestação' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Desfazer baixa' })).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Marcar estorno' }).click();
+  const pergunta = page.getByRole('alertdialog');
+  await pergunta.getByRole('textbox', { name: 'Motivo' }).fill('Devolvido ao aluno');
+  await pergunta.getByRole('button', { name: /estorn/i }).click();
+  await expect.poll(() => api.de('estornar').length).toBe(1);
+  expect(api.errosDaPagina).toEqual([]);
 });
 
 if (PASTA) {
