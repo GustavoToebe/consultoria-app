@@ -13,6 +13,7 @@ import { DICA_DE_SPAM } from '../dominio/dicaDeSpam';
 import {
   erroDoCodigo, normalizarCodigoOtp, rotuloDoPedirOutro, SEGUNDOS_PARA_PEDIR_OUTRO, segundosParaPedirOutro, TAMANHO_DO_CODIGO,
 } from '../dominio/otpAluno';
+import { bloqueioDoTeste } from '../dominio/testeEncerrado';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Botao } from '../ui/Botao';
 import { Campo, MensagemDeErro } from '../ui/Campo';
@@ -20,6 +21,7 @@ import { CampoSenha } from '../ui/CampoSenha';
 import { Cartao } from '../ui/Cartao';
 import { Alerta, MensagemErro } from '../ui/Estados';
 import { erroDeSenhaNoCampo, focarPrimeiroComErro, separarErros } from '../ui/erros';
+import { FimDoTesteNaEntrada } from '../ui/FimDoTesteNaEntrada';
 import { LinkTexto } from '../ui/LinkTexto';
 import { BotaoPublico, TelaPublica } from '../ui/TelaPublica';
 import { useSemFragmentoNoEndereco } from '../ui/useSemFragmentoNoEndereco';
@@ -53,6 +55,7 @@ export default function ConviteEquipe() {
   const refSenha = useRef<TextInput>(null);
   const refConfirmacao = useRef<TextInput>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [fimDoTeste, setFimDoTeste] = useState<ReturnType<typeof bloqueioDoTeste>>(null);
   // Consulta e o código a que ela pertence: trocar o código esconde a marca antiga até a nova resposta.
   const [consultado, setConsultado] = useState<{ codigo: string; convite: ConviteEquipePublico } | null>(null);
   // Código de 6 dígitos do e-mail: os dígitos, o instante do último envio (contagem do reenvio) e o aviso do envio.
@@ -140,6 +143,11 @@ export default function ConviteEquipe() {
       await sessao.aceitarConviteEquipe(codigo.trim(), senha, pedeCodigo ? normalizarCodigoOtp(codigoEmail) : undefined);
       router.replace('/treinador');
     } catch (e) {
+      const fim = bloqueioDoTeste(e);
+      if (fim) {
+        setFimDoTeste(fim);
+        return;
+      }
       const senhaRecusada = erroDeSenhaNoCampo(e);
       const codigoRecusado = erroDoCodigoNoAceite(e);
       if (codigoRecusado) {
@@ -162,6 +170,7 @@ export default function ConviteEquipe() {
       setOcupado(false);
     }
   };
+  if (fimDoTeste) return <FimDoTesteNaEntrada {...fimDoTeste} marca={marca} aoVoltar={() => router.replace('/treinador/entrar')} />;
   return (
     <TelaPublica comFundo titulo="Convite para a equipe" subtitulo={marca ? `Entre na equipe de ${marca.nome} como ${convite?.papel}. Confirme o seu e-mail e crie sua senha.` : 'Confirme o seu e-mail e crie sua senha para entrar na consultoria que convidou você.'} marca={marca}>
       <Cartao>
