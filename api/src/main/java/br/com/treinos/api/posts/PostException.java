@@ -27,6 +27,11 @@ public class PostException extends ApiException {
                 + "ou alunos. Mude a ideia do post. Nada foi cobrado.", "POST_IA_RECUSOU");
     }
 
+    static PostException ajusteRecusado() {
+        return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, "O Over não ajusta texto com dose, prescrição individual, "
+                + "hormônios, promessa de resultado ou história de aluno. Nada foi cobrado.", "POST_IA_RECUSOU");
+    }
+
     static PostException iaFalhou() {
         return new PostException(HttpStatus.BAD_GATEWAY, "A IA não conseguiu escrever agora. Nada foi cobrado.", "POST_IA_FALHOU");
     }

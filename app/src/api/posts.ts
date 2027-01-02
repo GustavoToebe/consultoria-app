@@ -184,6 +184,12 @@ export const gerarPost = (id: string, corpo: PedidoDePost) => requisicao<Post>(`
 /** Outro texto para uma página, no mesmo tipo. `indice` a partir de 0; o resto como em `gerarPost`. */
 export const refazerPagina = (id: string, indice: number, corpo: { chave: string; versao: number; forca?: ForcaDoOver }) =>
   requisicao<Post>(`/posts/${seg(id)}/paginas/${indice}/refazer`, { metodo: 'POST', corpo, semRepetir: true });
+/**
+ * "Ajustar com o Over" o texto colado: devolve a proposta e não grava nada. Repetir com a mesma `chave` não cobra de novo; falha
+ * não cobra. `paginas`: as do post que vai receber o texto (post de feedback é recusado).
+ */
+export const ajustarTexto = (corpo: { chave: string; texto: string; paginas: Pick<PaginaDoPost, 'tipo' | 'origens'>[] }) =>
+  requisicao<{ texto: string; creditos: number }>('/posts/ajuste', { metodo: 'POST', corpo, semRepetir: true, limiteMs: 120_000 });
 /** "Conferi": libera o download do texto da IA. Não muda a versão. */
 export const conferirPost = (id: string, versao: number) => requisicao<Post>(`/posts/${seg(id)}/revisao`, { metodo: 'POST', corpo: { versao } });
 
