@@ -41,10 +41,12 @@ interface Props {
   aberta: string | null;
   hoje: string;
   aoAbrir: (c: ConversaResumo) => void;
+  /** Só para o Administrador: abre a conexão do número. */
+  aoConectar?: () => void;
 }
 
 /** Busca, filtros e conversas, da mais recente para a mais antiga. */
-export function ListaDeConversas({ lista, filtro, aoFiltrar, busca, aoBuscar, termo, veInteressados, responde, trazendo, aoTrazer, naoLidas, situacao, aberta, hoje, aoAbrir }: Props) {
+export function ListaDeConversas({ lista, filtro, aoFiltrar, busca, aoBuscar, termo, veInteressados, responde, trazendo, aoTrazer, naoLidas, situacao, aberta, hoje, aoAbrir, aoConectar }: Props) {
   const { cores } = useTema();
   const { conversas } = lista;
   return (
@@ -66,7 +68,7 @@ export function ListaDeConversas({ lista, filtro, aoFiltrar, busca, aoBuscar, te
             {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} /> : <Carregando texto="Carregando as conversas" />}
           </View>
         ) : conversas.length === 0 ? (
-          <View style={estilos.estado}>{lista.trocando ? <Carregando /> : <ListaVazia filtro={filtro} termo={termo} situacao={situacao} />}</View>
+          <View style={estilos.estado}>{lista.trocando ? <Carregando /> : <ListaVazia filtro={filtro} termo={termo} situacao={situacao} aoConectar={aoConectar} />}</View>
         ) : (
           <View role="list" aria-label="Conversas" aria-busy={lista.trocando} style={lista.trocando ? estilos.trocando : null}>
             {conversas.map((c) => (lista.escondidas
@@ -86,9 +88,9 @@ export function ListaDeConversas({ lista, filtro, aoFiltrar, busca, aoBuscar, te
   );
 }
 
-function ListaVazia({ filtro, termo, situacao }: { filtro: FiltroDasConversas; termo: string; situacao: SituacaoDaConexaoDoWhatsApp | undefined }) {
+function ListaVazia({ filtro, termo, situacao, aoConectar }: { filtro: FiltroDasConversas; termo: string; situacao: SituacaoDaConexaoDoWhatsApp | undefined; aoConectar?: () => void }) {
   if (termo) return <Vazio Icone={SearchX} titulo="Nenhuma conversa encontrada" texto="Confira o nome ou busque só os últimos números do telefone." />;
-  if (filtro === 'TODAS' && situacao === 'NAO_CONECTADA') return <AntesDeConectar />;
+  if (filtro === 'TODAS' && situacao === 'NAO_CONECTADA') return <AntesDeConectar aoConectar={aoConectar} />;
   return <Vazio Icone={MessagesSquare} {...VAZIO_DO_FILTRO[filtro]} />;
 }
 

@@ -18,6 +18,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
@@ -44,6 +45,10 @@ public class ConversasDaFila {
     private static final Logger LOG = LoggerFactory.getLogger(ConversasDaFila.class);
 
     static final int EVENTOS_POR_RODADA = 50;
+    static final int HISTORICO_POR_RODADA = 2;
+    private static final int SEGUNDOS_ATE_REAPLICAR_CONTATOS = 600;
+    /** Os contatos chegam antes das conversas antigas: ficam na caixa até o histórico entrar, no máximo por este tempo. */
+    static final Duration ESPERA_PELO_HISTORICO = Duration.ofHours(6);
     /** shortcut: 20 a cada 2 s, um por vez, fica abaixo dos 20 por segundo por número da coexistência; medir antes de paralelizar. */
     static final int ENVIOS_POR_RODADA = 20;
     static final int SEGUNDOS_SEM_CONCLUIR = 120;
@@ -74,15 +79,20 @@ public class ConversasDaFila {
     private final TransactionTemplate transacao;
     private final boolean agendada;
     private final AtomicBoolean rodando = new AtomicBoolean();
+    private final AtomicBoolean rodandoAntigas = new AtomicBoolean();
     private final ContaLocalRepositorio contas;
     private final List<EnvioPorTipo> envios;
+    private final AplicadorDeHistorico historico;
+    private final SincronizacaoDasConversas sincronizacao;
 
     ConversasDaFila(ConversasProperties propriedades, FilaDasConversas fila, AplicadorDeEventos aplicador, CifraDasConversas cifra,
                     ConexaoDeConversasRepository conexoes, ConversaRepository conversas, MensagemRepository mensagens,
                     ConsultoriaRepository consultorias, UsuarioRepository usuarios, PermissoesDoUsuario permissoes,
                     PushDeReengajamento push, MetaCliente meta, JsonMapper json, PlatformTransactionManager transacoes,
                     @Value("${treinos.whatsapp-conversas.fila-agendada:true}") boolean agendada, ContaLocalRepositorio contas,
-                    List<EnvioPorTipo> envios) {
+                    List<EnvioPorTipo> envios, AplicadorDeHistorico historico, SincronizacaoDasConversas sincronizacao) {
+        this.historico = historico;
+        this.sincronizacao = sincronizacao;
         this.envios = envios;
         this.contas = contas;
         this.propriedades = propriedades;
@@ -110,7 +120,7 @@ public class ConversasDaFila {
             return;
         }
         try {
-            rodar();
+            rodarAoVivo();
         } catch (RuntimeException e) {
             LOG.warn("Conversas do WhatsApp falharam ({}).", e.getClass().getSimpleName());
         } finally {
@@ -118,19 +128,51 @@ public class ConversasDaFila {
         }
     }
 
-    /** Uma rodada. Chave desligada = só apaga o que venceu. Os testes a chamam à mão. */
+    // Outra pista: um histórico grande não segura a mensagem que chega nem a resposta que sai.
+    @Scheduled(cron = "*/2 * * * * *")
+    void rodarAntigasAgendado() {
+        if (!agendada || !propriedades.habilitado() || !rodandoAntigas.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            rodarAntigas();
+        } catch (RuntimeException e) {
+            LOG.warn("Conversas antigas do WhatsApp falharam ({}).", e.getClass().getSimpleName());
+        } finally {
+            rodandoAntigas.set(false);
+        }
+    }
+
+    /** Uma rodada das duas pistas. Os testes a chamam à mão. */
     public void rodar() {
+        rodarAoVivo();
+        if (propriedades.habilitado()) {
+            rodarAntigas();
+        }
+    }
+
+    /** Chave desligada = só apaga o que venceu. */
+    private void rodarAoVivo() {
         fila.apagarEventosVencidos();
         if (!propriedades.habilitado()) {
             return;
         }
-        processarEventos();
+        processar(fila.eventosProntos(EVENTOS_POR_RODADA));
         enviar();
     }
 
-    private void processarEventos() {
-        for (FilaDasConversas.Evento e : fila.eventosProntos(EVENTOS_POR_RODADA)) {
+    private void rodarAntigas() {
+        processar(fila.eventosDasAntigas(EVENTOS_POR_RODADA, HISTORICO_POR_RODADA));
+        sincronizacao.pedirPendentes();
+    }
+
+    private void processar(List<FilaDasConversas.Evento> prontos) {
+        for (FilaDasConversas.Evento e : prontos) {
             try {
+                if ("history".equals(e.campo())) {
+                    historico.processar(e.consultoriaId(), e.id()); // abre as próprias transações
+                    continue;
+                }
                 Set<UUID> novas = naConsultoria(e.consultoriaId(), () -> aplicar(e));
                 novas.forEach(conversa -> avisar(e.consultoriaId(), conversa));
             } catch (RuntimeException falha) {
@@ -155,6 +197,10 @@ public class ConversasDaFila {
             return Set.of();
         }
         String corpo = Objects.requireNonNull(cifra.decifrar(e.consultoriaId(), e.corpoCifrado()));
+        if ("smb_app_state_sync".equals(e.campo())) {
+            contatos(e, conexao, json.readTree(corpo));
+            return Set.of();
+        }
         AplicadorDeEventos.Resultado r = aplicador.aplicar(conexao, e.campo(), json.readTree(corpo));
         if (r.faltouStatus() && e.recebidoEm().isAfter(Instant.now().minus(ESPERA_PELO_ID))) {
             fila.adiarEvento(e.consultoriaId(), e.id(), 15);
@@ -162,6 +208,18 @@ public class ConversasDaFila {
             fila.apagarEvento(e.consultoriaId(), e.id());
         }
         return r.novas();
+    }
+
+    /** Aplica os nomes e, com o histórico a caminho, guarda o evento para aplicar de novo às conversas que ele criar. */
+    private void contatos(FilaDasConversas.Evento e, ConexaoDeConversas conexao, JsonNode valor) {
+        int vieram = historico.contatos(conexao, valor);
+        boolean trazendo = fila.sincronizacao(e.consultoriaId()).filter(FilaDasConversas.Sincronizacao::emAndamento).isPresent();
+        if (trazendo && e.recebidoEm().isAfter(Instant.now().minus(ESPERA_PELO_HISTORICO))) {
+            fila.adiarEvento(e.consultoriaId(), e.id(), SEGUNDOS_ATE_REAPLICAR_CONTATOS);
+            return;
+        }
+        fila.contarContatos(e.consultoriaId(), vieram);
+        fila.apagarEvento(e.consultoriaId(), e.id());
     }
 
     /** "Nova mensagem", sem nome nem conteúdo: ao responsável do aluno, se vê as conversas; senão ao dono do número. */

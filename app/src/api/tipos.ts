@@ -3594,6 +3594,9 @@ export interface EnvioDeMidiaIniciado {
 }
 
 // Mensagens · T-004
+export type SituacaoDoHistorico = 'NENHUMA' | 'PEDIDA' | 'TRAZENDO' | 'CONCLUIDA' | 'RECUSADA' | 'FALHOU';
+/** `progresso`: de 0 a 100, como a Meta informa. `fase`: a mais antiga que já começou a chegar (1 = até 3 meses, 2 = de 3 a 6). */
+export interface HistoricoDasConversas { situacao: SituacaoDoHistorico; progresso: number; fase: number; contatos: number; conversas: number }
 
 // Mensagens · T-005
 /** `GET /whatsapp/conversas/{id}/sobre`: cada bloco vem só com a permissão da rota de origem; dentro dele, nulo = não há. */
@@ -3619,5 +3622,23 @@ export interface SobreAConversa {
 export type CadastroDaConversa = { alunoId: string } | { inscricaoId: string };
 
 // Mensagens · T-006
+export interface RespostaPronta { id: string; titulo: string; texto: string; versao: number }
+export interface DadosDaRespostaPronta { titulo: string; texto: string; versao?: number }
+/** Modelo aprovado na Meta que o app preenche inteiro: `variaveis` textos no corpo. */
+export interface ModeloDoWhatsApp { nome: string; idioma: string; categoria: string; cabecalho: string | null; corpo: string; rodape: string | null; variaveis: number }
+export interface EnvioDeModelo { idDoAparelho: string; nome: string; idioma: string; variaveis: string[] }
 
 // Mensagens · T-007
+export interface ConexaoDasConversas {
+  situacao: SituacaoDaConexaoDoWhatsApp;
+  motivo: string | null;
+  numeroExibicao: string | null;
+  conectadaEm: string | null;
+  desconectadaEm: string | null;
+  versao: number | null;
+  conexaoManual: boolean;
+  /** A plataforma já tem o aplicativo da Meta configurado para o cadastro. */
+  cadastroDisponivel: boolean;
+}
+export interface InicioDoCadastroDaMeta { state: string; appId: string; configId: string }
+export interface CadastroNaMeta { codigo: string; state: string; wabaId: string; phoneNumberId: string | null }

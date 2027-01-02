@@ -52,6 +52,37 @@ public class ConversasException extends ApiException {
         return new ConversasException(HttpStatus.CONFLICT, "Este envio já foi usado em outra conversa.", "WHATSAPP_ENVIO_REPETIDO");
     }
 
+    static ConversasException prazoDoHistorico() {
+        return new ConversasException(HttpStatus.CONFLICT, "A Meta só aceita pedir as conversas antigas nas primeiras 24 horas. "
+                + "Desconecte e conecte o número de novo.", "WHATSAPP_HISTORICO_PRAZO");
+    }
+
+    static ConversasException cadastroIndisponivel() {
+        return new ConversasException(HttpStatus.CONFLICT, "A conexão pela Meta ainda não está disponível.",
+                "WHATSAPP_CADASTRO_INDISPONIVEL");
+    }
+
+    static ConversasException cadastroExpirado() {
+        return new ConversasException(HttpStatus.CONFLICT, "O pedido de conexão venceu ou já foi usado. Comece de novo.",
+                "WHATSAPP_CADASTRO_EXPIRADO");
+    }
+
+    static ConversasException cadastroRecusado() {
+        return new ConversasException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "A Meta não confirmou o número. Comece de novo e conclua todos os passos na janela dela.",
+                "WHATSAPP_CONEXAO_RECUSADA");
+    }
+
+    static ConversasException modelosIndisponiveis() {
+        return new ConversasException(HttpStatus.UNPROCESSABLE_CONTENT, "Não deu para ler os modelos na Meta. Tente de novo.",
+                "WHATSAPP_MODELOS_INDISPONIVEIS");
+    }
+
+    static ConversasException limiteDeRespostas() {
+        return new ConversasException(HttpStatus.CONFLICT, "São no máximo 50 respostas prontas. Apague uma antes.",
+                "WHATSAPP_LIMITE_DE_RESPOSTAS");
+    }
+
     static ConversasException numeroEmUso() {
         return new ConversasException(HttpStatus.CONFLICT, "Este número já está conectado.", "WHATSAPP_NUMERO_EM_USO");
     }

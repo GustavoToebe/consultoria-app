@@ -6,10 +6,13 @@ import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -50,11 +53,31 @@ class FilaDasConversas {
                 + "values (?, ?, ?, ?, ?)", UUID.randomUUID(), consultoriaId, phoneNumberId, campo, corpoCifrado);
     }
 
-    /** Ids do que está pronto, na ordem de chegada; o conteúdo só se lê travando a linha. */
+    /** Ids e campo do que chegou ao vivo e está pronto, na ordem de chegada; o conteúdo só se lê travando a linha. */
     List<Evento> eventosProntos(int limite) {
-        return jdbc.query("select id, consultoria_id from whatsapp_conversas_evento where proxima_em <= now() "
-                + "order by recebido_em, id limit ?", (rs, i) -> new Evento(rs.getObject(1, UUID.class),
-                rs.getObject(2, UUID.class), null, null, null, null), limite);
+        return jdbc.query("select id, consultoria_id, campo from whatsapp_conversas_evento where proxima_em <= now() "
+                + "and campo not in ('history', 'smb_app_state_sync') order by recebido_em, id limit ?", this::pronto, limite);
+    }
+
+    /** As conversas antigas: os contatos e, depois, poucos eventos de histórico por rodada (são grandes). */
+    List<Evento> eventosDasAntigas(int contatos, int historico) {
+        return jdbc.query("(select id, consultoria_id, campo from whatsapp_conversas_evento where proxima_em <= now() "
+                + "and campo = 'smb_app_state_sync' order by recebido_em, id limit ?) union all "
+                + "(select id, consultoria_id, campo from whatsapp_conversas_evento where proxima_em <= now() "
+                + "and campo = 'history' order by recebido_em, id limit ?)", this::pronto, contatos, historico);
+    }
+
+    private Evento pronto(ResultSet rs, int linha) throws SQLException {
+        return new Evento(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), null, rs.getString(3), null, null);
+    }
+
+    /**
+     * Trava o evento e devolve a marca do conteúdo, sem trazê-lo de novo: o histórico anda em várias transações, e a anonimização
+     * troca o corpo no meio. Vazio se o evento já saiu ou está com outra instância.
+     */
+    Optional<String> travarMarca(UUID consultoriaId, UUID id) {
+        return jdbc.queryForList("select md5(corpo_cifrado) from whatsapp_conversas_evento where consultoria_id = ? and id = ? "
+                + "for update skip locked", String.class, consultoriaId, id).stream().findFirst();
     }
 
     /** Vazio se outra instância já o pegou. Vale dentro da transação de quem chama. */
@@ -91,6 +114,93 @@ class FilaDasConversas {
     /** Evento que só falha (ou espera o que nunca vem) não fica guardado para sempre. */
     void apagarEventosVencidos() {
         jdbc.update("delete from whatsapp_conversas_evento where recebido_em < now() - interval '7 days'");
+    }
+
+    // ---- conversas antigas (um pedido por consultoria) ----
+
+    record Sincronizacao(String phoneNumberId, String situacao, int progresso, int fase, int contatos, int conversas,
+                         Instant conectadaEm, Instant historicoPedidoEm) {
+        boolean emAndamento() {
+            return "PENDENTE".equals(situacao) || "PEDIDA".equals(situacao) || "TRAZENDO".equals(situacao);
+        }
+    }
+
+    /** Conexão nova: o pedido anterior não vale mais. */
+    void novaSincronizacao(UUID consultoriaId, String phoneNumberId, Instant conectadaEm) {
+        jdbc.update("insert into whatsapp_conversas_sincronizacao (consultoria_id, phone_number_id, situacao, conectada_em) "
+                + "values (?, ?, 'PENDENTE', ?) on conflict (consultoria_id) do update set phone_number_id = excluded.phone_number_id, "
+                + "situacao = 'PENDENTE', progresso = 0, fase = 0, contatos = 0, conversas = 0, conectada_em = excluded.conectada_em, "
+                + "iniciado_em = null, historico_pedido_em = null, atualizado_em = now()", consultoriaId, phoneNumberId,
+                Timestamp.from(conectadaEm));
+    }
+
+    void esquecerSincronizacaoDeOutroNumero(UUID consultoriaId, String phoneNumberId) {
+        jdbc.update("delete from whatsapp_conversas_sincronizacao where consultoria_id = ? and phone_number_id <> ?", consultoriaId,
+                phoneNumberId);
+    }
+
+    Optional<Sincronizacao> sincronizacao(UUID consultoriaId) {
+        return jdbc.query("select phone_number_id, situacao, progresso, fase, contatos, conversas, conectada_em, historico_pedido_em "
+                + "from whatsapp_conversas_sincronizacao where consultoria_id = ?", (rs, i) -> new Sincronizacao(rs.getString(1),
+                rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6), instante(rs, 7),
+                rs.getObject(8) == null ? null : instante(rs, 8)), consultoriaId).stream().findFirst();
+    }
+
+    /** Consultorias com pedido a fazer (ou começado e não concluído há {@code segundos}). */
+    List<UUID> sincronizacoesPendentes(boolean interrompidas, int segundos) {
+        return interrompidas
+                ? jdbc.queryForList("select consultoria_id from whatsapp_conversas_sincronizacao where situacao = 'PENDENTE' "
+                        + "and iniciado_em < now() - make_interval(secs => ?) limit 20", UUID.class, segundos)
+                : jdbc.queryForList("select consultoria_id from whatsapp_conversas_sincronizacao where situacao = 'PENDENTE' "
+                        + "and iniciado_em is null limit 20", UUID.class);
+    }
+
+    boolean iniciarSincronizacao(UUID consultoriaId) {
+        return jdbc.update("update whatsapp_conversas_sincronizacao set iniciado_em = now() where consultoria_id = ? "
+                + "and situacao = 'PENDENTE' and iniciado_em is null", consultoriaId) == 1;
+    }
+
+    /** Antes de chamar: o histórico pode chegar antes de a resposta da chamada ser gravada. */
+    void marcarHistoricoPedido(UUID consultoriaId) {
+        jdbc.update("update whatsapp_conversas_sincronizacao set historico_pedido_em = now(), atualizado_em = now() "
+                + "where consultoria_id = ?", consultoriaId);
+    }
+
+    /** Só se o webhook ainda não andou com ela. */
+    void concluirPedido(UUID consultoriaId, String situacao) {
+        jdbc.update("update whatsapp_conversas_sincronizacao set situacao = ?, atualizado_em = now() where consultoria_id = ? "
+                + "and situacao = 'PENDENTE'", situacao, consultoriaId);
+    }
+
+    /** O progresso nunca volta, e concluída não deixa de ser (os blocos chegam fora de ordem). */
+    void andarHistorico(UUID consultoriaId, int progresso, int fase, int conversasNovas) {
+        jdbc.update("update whatsapp_conversas_sincronizacao set progresso = greatest(progresso, ?), fase = greatest(fase, ?), "
+                + "conversas = conversas + ?, "
+                + "situacao = case when situacao = 'CONCLUIDA' or greatest(progresso, ?) >= 100 then 'CONCLUIDA' else 'TRAZENDO' end, "
+                + "atualizado_em = now() where consultoria_id = ?", progresso, fase, conversasNovas, progresso, consultoriaId);
+    }
+
+    /** A pessoa recusou compartilhar, ou a Meta desistiu. */
+    void encerrarHistorico(UUID consultoriaId, String situacao) {
+        jdbc.update("update whatsapp_conversas_sincronizacao set situacao = ?, atualizado_em = now() where consultoria_id = ? "
+                + "and situacao in ('PENDENTE', 'PEDIDA', 'TRAZENDO')", situacao, consultoriaId);
+    }
+
+    void contarContatos(UUID consultoriaId, int quantos) {
+        jdbc.update("update whatsapp_conversas_sincronizacao set contatos = contatos + ?, atualizado_em = now() "
+                + "where consultoria_id = ?", quantos, consultoriaId);
+    }
+
+    // ---- quem foi removido (só o hash, ver RemovidosDasConversas) ----
+
+    void guardarRemovidos(UUID consultoriaId, List<String> marcas) {
+        jdbc.batchUpdate("insert into whatsapp_conversas_removido (consultoria_id, marca) values (?, ?) on conflict do nothing",
+                marcas.stream().map(m -> new Object[] {consultoriaId, m}).toList());
+    }
+
+    Set<String> removidos(UUID consultoriaId) {
+        return new HashSet<>(jdbc.queryForList("select marca from whatsapp_conversas_removido where consultoria_id = ?",
+                String.class, consultoriaId));
     }
 
     // ---- fila de envio ----
@@ -139,7 +249,8 @@ class FilaDasConversas {
         return jdbc.queryForList("select split_part(token_cifrado, ':', 2) from whatsapp_conversas_conexao where token_cifrado is not null "
                 + "union select split_part(texto_cifrado, ':', 2) from whatsapp_mensagem where texto_cifrado is not null "
                 + "union select split_part(corpo_cifrado, ':', 2) from whatsapp_conversas_evento "
-                + "union select split_part(nome_cifrado, ':', 2) from whatsapp_midia where nome_cifrado is not null", String.class);
+                + "union select split_part(nome_cifrado, ':', 2) from whatsapp_midia where nome_cifrado is not null "
+                + "union select split_part(variaveis_cifradas, ':', 2) from whatsapp_conversas_modelo", String.class);
     }
 
     private Envio envio(ResultSet rs, int linha) throws SQLException {

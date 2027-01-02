@@ -1,10 +1,11 @@
-import { ArrowUp, Copy, Mic, Smartphone } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { ArrowUp, Copy, LayoutTemplate, Mic, Smartphone } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { ConversaResumo, SituacaoDaConexaoDoWhatsApp } from '../../api/tipos';
+import type { ConversaResumo, MensagemDaConversa, SituacaoDaConexaoDoWhatsApp } from '../../api/tipos';
 import { inteiroComMilhar } from '../../dominio/formatos';
 import { linkParaOCelular, nomeDaConversa, respostaLivreAte, TEXTO_MAXIMO_DA_MENSAGEM } from '../../dominio/mensagens';
+import { faltaPreencher, juntarAoRascunho } from '../../dominio/textosDaConversa';
 import { gravaVoz } from '../../servicos/gravadorDeVoz';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -19,7 +20,9 @@ import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { EscolherModelo } from './EscolherModelo';
 import { type FimDaVoz, useGravacao } from './gravacoes';
+import { MaisDaConversa } from './MaisDaConversa';
 import { PainelDeVoz } from './PainelDeVoz';
 import { useGravadorDeVoz } from './useGravadorDeVoz';
 import { useSemInternet } from './useSemInternet';
@@ -33,37 +36,40 @@ interface Props {
   aoEscrever: (texto: string) => void;
   aoEnviar: () => void;
   aoTerminarVoz: (fim: FimDaVoz) => void;
+  aoEnviarModelo: (m: MensagemDaConversa) => void;
 }
 
 const web = Platform.OS === 'web';
 
 /** Por que não dá para escrever por aqui agora; `null` = dá. */
-function bloqueio(c: ConversaResumo, livre: string | null, pode: boolean, situacao: Props['situacao']): { titulo: string; texto?: string; celular: boolean } | null {
+function bloqueio(c: ConversaResumo, livre: string | null, pode: boolean, situacao: Props['situacao']): { titulo: string; texto?: string; celular: boolean; modelo?: boolean } | null {
   if (!pode) return { titulo: 'Seu perfil lê as conversas, mas não responde.', celular: false };
   if (situacao === 'SUSPENSA') return { titulo: 'A conta da consultoria está suspensa.', texto: 'Os envios pelo app estão parados.', celular: true };
   if (situacao === 'DESCONECTADA' || situacao === 'NAO_CONECTADA') return { titulo: 'O WhatsApp da consultoria está desconectado.', texto: 'Enquanto isso, responda pelo celular.', celular: true };
   if (!c.telefone) return { titulo: 'O WhatsApp não informou o telefone desta pessoa.', texto: 'Responda pelo celular da consultoria.', celular: false };
-  if (!c.respostaLivreAte) return { titulo: 'Esta pessoa ainda não escreveu.', texto: 'O WhatsApp só libera a resposta por aqui depois que ela mandar uma mensagem.', celular: true };
-  if (!livre) return { titulo: 'Passaram 24 horas da última mensagem desta pessoa.', texto: 'O WhatsApp só libera a resposta por aqui quando ela escrever de novo.', celular: true };
+  if (!c.respostaLivreAte) return { titulo: 'Esta pessoa ainda não escreveu.', texto: 'Antes disso, o WhatsApp só deixa enviar um modelo aprovado.', celular: true, modelo: true };
+  if (!livre) return { titulo: 'Passaram 24 horas da última mensagem desta pessoa.', texto: 'O WhatsApp só deixa enviar um modelo aprovado até ela escrever de novo.', celular: true, modelo: true };
   return null;
 }
 
 /** O rodapé da conversa: o campo de escrever ou, quando não dá, o motivo e a saída. */
-export function Resposta({ conversa, agora, situacao, rascunho, recusa, aoEscrever, aoEnviar, aoTerminarVoz }: Props) {
+export function Resposta({ conversa, agora, situacao, rascunho, recusa, aoEscrever, aoEnviar, aoTerminarVoz, aoEnviarModelo }: Props) {
+  const [modelos, setModelos] = useState(false);
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const gravacao = useGravacao(conversa.id);
   const livre = respostaLivreAte(conversa.respostaLivreAte, agora);
   const parada = bloqueio(conversa, livre, pode('WHATSAPP_CONVERSAS_RESPONDER'), situacao);
   if (!parada) {
-    return <Escrever conversaId={conversa.id} nome={nomeDaConversa(conversa)} livre={livre ?? ''} valor={rascunho} recusa={recusa} aoMudar={aoEscrever} aoEnviar={aoEnviar} aoTerminarVoz={aoTerminarVoz} />;
+    return <Escrever conversa={conversa} livre={livre ?? ''} valor={rascunho} recusa={recusa} aoMudar={aoEscrever} aoEnviar={aoEnviar} aoTerminarVoz={aoTerminarVoz} />;
   }
   const link = parada.celular ? linkParaOCelular(conversa) : null;
   const naoAbriu = () => avisar('Não foi possível abrir o WhatsApp neste aparelho.', 'perigo');
   let acoes: ReactNode = null;
-  if (link || rascunho.trim()) {
+  if (parada.modelo || link || rascunho.trim()) {
     acoes = (
       <View style={estilos.acoes}>
+        {parada.modelo ? <Botao rotulo="Escolher modelo" Icone={LayoutTemplate} aoTocar={() => setModelos(true)} /> : null}
         {link ? <Botao rotulo="Continuar no celular" tipo="secundario" Icone={Smartphone} aoTocar={() => { abrirLinkExterno(link).then((abriu) => { if (!abriu) naoAbriu(); }, naoAbriu); }} /> : null}
         {rascunho.trim() ? (
           <Botao rotulo="Copiar o que escrevi" tipo="secundario" Icone={Copy}
@@ -80,20 +86,24 @@ export function Resposta({ conversa, agora, situacao, rascunho, recusa, aoEscrev
         {gravacao ? <Texto variante="suave">O áudio que você gravou fica guardado aqui até você sair da conta ou recarregar a página.</Texto> : null}
       </View>
       {acoes}
+      {modelos && parada.modelo ? <EscolherModelo conversaId={conversa.id} aoFechar={() => setModelos(false)} aoEnviar={aoEnviarModelo} /> : null}
     </View>
   );
 }
 
-function Escrever({ conversaId, nome, livre, valor, recusa, aoMudar, aoEnviar, aoTerminarVoz }: {
-  conversaId: string; nome: string; livre: string; valor: string; recusa: string | null; aoMudar: (t: string) => void; aoEnviar: () => void; aoTerminarVoz: Props['aoTerminarVoz'];
+function Escrever({ conversa, livre, valor, recusa, aoMudar, aoEnviar, aoTerminarVoz }: {
+  conversa: ConversaResumo; livre: string; valor: string; recusa: string | null; aoMudar: (t: string) => void; aoEnviar: () => void; aoTerminarVoz: Props['aoTerminarVoz'];
 }) {
   const { cores } = useTema();
   const offline = useSemInternet();
-  const voz = useGravadorDeVoz(conversaId, aoTerminarVoz);
+  const voz = useGravadorDeVoz(conversa.id, aoTerminarVoz);
+  const nome = nomeDaConversa(conversa);
   const { width } = useWindowDimensions();
   const mesa = web && width >= LARGURA_MENU_LATERAL;
   const tamanho = valor.trim().length;
+  const falta = faltaPreencher(valor);
   const motivo = offline ? 'Sem internet: a mensagem sai quando a conexão voltar e você tocar em Enviar.'
+    : falta.length ? `Complete antes de enviar: ${falta.join(', ')}.`
     : tamanho > TEXTO_MAXIMO_DA_MENSAGEM ? `Use até ${inteiroComMilhar(TEXTO_MAXIMO_DA_MENSAGEM)} caracteres (a mensagem tem ${inteiroComMilhar(tamanho)}).` : null;
   // Vazio também não envia, mas o botão apagado já diz: o motivo vai só ao leitor de tela.
   const parado = motivo ?? (tamanho ? null : 'Escreva a mensagem.');
@@ -110,6 +120,7 @@ function Escrever({ conversaId, nome, livre, valor, recusa, aoMudar, aoEnviar, a
   return (
     <View style={estilos.escrever}>
       <View style={estilos.linha}>
+        <MaisDaConversa conversa={conversa} aoInserir={(texto) => aoMudar(juntarAoRascunho(valor, texto))} />
         <View style={estilos.campo}>
           <CampoQueCresce rotulo={`Mensagem para ${nome}`} rotuloOculto className={web ? 'outline-none!' : undefined} valor={valor} aoMudar={aoMudar} linhas={1} maximoDeLinhas={6}
             autoComplete="off" autoFocus={mesa} placeholder="Escreva uma mensagem" onKeyPress={aoTeclar}

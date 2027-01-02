@@ -94,6 +94,7 @@ export { default as ClipboardList } from 'lucide-react-native/icons/clipboard-li
 export { default as ClipboardPaste } from 'lucide-react-native/icons/clipboard-paste';
 export { default as ClipboardType } from 'lucide-react-native/icons/clipboard-type';
 export { default as Clock } from 'lucide-react-native/icons/clock';
+export { default as Clock3 } from 'lucide-react-native/icons/clock-3';
 export { default as CloudOff } from 'lucide-react-native/icons/cloud-off';
 export { default as CloudUpload } from 'lucide-react-native/icons/cloud-upload';
 export { default as Code } from 'lucide-react-native/icons/code';

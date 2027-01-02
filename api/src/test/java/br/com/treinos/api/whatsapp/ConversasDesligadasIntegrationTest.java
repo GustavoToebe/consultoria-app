@@ -50,6 +50,10 @@ class ConversasDesligadasIntegrationTest extends WhatsAppIntegrationTestBase {
         api.put("/whatsapp/conversas/conexao", admin,
                 Map.of("phoneNumberId", "12345", "wabaId", "67890", "accessToken", token), 503);
         api.delete("/whatsapp/conversas/conexao", admin, 503);
+        api.post("/whatsapp/conversas/conexao/inicio", admin, Map.of(), 503);
+        api.get("/whatsapp/conversas/historico", admin, 503);
+        api.get("/whatsapp/conversas/respostas", admin, 503);
+        api.get("/whatsapp/conversas/modelos", admin, 503);
 
         String conta = conexaoDeConversasNoBanco(admin);
         Map<String, Object> antes = conversasDe(admin);

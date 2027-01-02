@@ -73,6 +73,8 @@ public class ConversasService {
     private static final Instant SEM_CURSOR = Instant.parse("9999-01-01T00:00:00Z");
     private static final UUID ULTIMO_ID = new UUID(-1, -1);
     private static final Pattern CURSOR = Pattern.compile("^([0-9]{1,18})_([0-9a-f-]{36})$");
+    /** As variáveis das respostas prontas ({@code VARIAVEIS_DA_MENSAGEM}, no app). */
+    static final Pattern VARIAVEL_SEM_VALOR = Pattern.compile("\\{(primeiro_nome|consultoria|plano|valor|link_pagamento)\\}");
 
     private record Quem(UUID id, boolean travado, boolean interessados) {
     }
@@ -373,6 +375,10 @@ public class ConversasService {
         String texto = r.texto().replace("\u0000", "").strip();
         if (texto.isEmpty()) {
             throw invalido("texto", "Escreva a mensagem.");
+        }
+        // Resposta pronta com dado que faltou: a variável nunca sai para a pessoa.
+        if (VARIAVEL_SEM_VALOR.matcher(texto).find()) {
+            throw invalido("texto", "Complete o que está entre chaves antes de enviar.");
         }
         exigirPodeResponder(conversa);
         String respondeA = null;

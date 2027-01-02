@@ -98,6 +98,7 @@ public class ConexaoDeConversas {
     boolean temToken() { return tokenCifrado != null; }
     UUID getUsuarioId() { return usuarioId; }
     String getPhoneNumberId() { return phoneNumberId; }
+    String getWabaId() { return wabaId; }
     String getTokenCifrado() { return tokenCifrado; }
     Instant getRecebeDesde() { return recebeDesde; }
 

@@ -180,6 +180,9 @@ treinos:
     chaves: "conversas:Y2hhdmUtd2hhdHNhcHAtc28tZGEtc3VpdGUtdGVzdGU="
     chave-ativa: conversas
     token-manual: true
+    # Fictícios: o cadastro pela Meta fala com a Meta de mentira.
+    app-id: "1000000000000001"
+    config-id: "2000000000000002"
     # O job das conversas só roda quando o teste chama ConversasDaFila.rodar.
     fila-agendada: false
   # Domínio de e-mail próprio ligado na suíte, com chave fictícia; o teste das rotas aponta a URL para o Resend de mentira. O modo

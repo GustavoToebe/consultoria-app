@@ -20,8 +20,8 @@ class FilasForaDaThreadDosJobsTest {
     @Test
     void envioForaDaThreadDosJobsEUmaRodadaPorVez() throws Exception {
         FilaDasConversas fila = mock(FilaDasConversas.class);
-        var job = new ConversasDaFila(new ConversasProperties(false, "", "", false), fila, null, null, null, null, null, null, null,
-                null, null, null, null, null, true, null, List.of());
+        var job = new ConversasDaFila(new ConversasProperties(false, "", "", false, "", ""), fila, null, null, null, null, null, null, null,
+                null, null, null, null, null, true, null, List.of(), null, null);
         Presa presa = new Presa();
         doAnswer(presa).when(fila).apagarEventosVencidos();
 

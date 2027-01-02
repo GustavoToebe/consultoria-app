@@ -4211,6 +4211,8 @@ export const concluirEnvioDeMidia = (id: string, mensagemId: string) =>
   requisicao<import("./tipos").MensagemDaConversa>(`/whatsapp/conversas/${seg(id)}/midias/${seg(mensagemId)}/concluir`, { metodo: "POST" });
 
 // Mensagens · T-004
+export const historicoDasConversas = () =>
+  requisicao<import("./tipos").HistoricoDasConversas>("/whatsapp/conversas/historico");
 
 // Mensagens · T-005
 export const sobreAConversa = (id: string) =>
@@ -4231,5 +4233,25 @@ export const conversaDoCadastro = (cadastro: import("./tipos").CadastroDaConvers
   requisicao<{ conversaId: string | null }>("/whatsapp/conversas/por-cadastro", { metodo: "POST", corpo: cadastro });
 
 // Mensagens · T-006
+export const respostasProntas = () =>
+  requisicao<import("./tipos").RespostaPronta[]>("/whatsapp/conversas/respostas");
+export const criarRespostaPronta = (corpo: import("./tipos").DadosDaRespostaPronta) =>
+  requisicao<import("./tipos").RespostaPronta>("/whatsapp/conversas/respostas", { metodo: "POST", corpo });
+export const alterarRespostaPronta = (id: string, corpo: import("./tipos").DadosDaRespostaPronta) =>
+  requisicao<import("./tipos").RespostaPronta>(`/whatsapp/conversas/respostas/${seg(id)}`, { metodo: "PUT", corpo });
+export const apagarRespostaPronta = (id: string) =>
+  requisicao<void>(`/whatsapp/conversas/respostas/${seg(id)}`, { metodo: "DELETE" });
+export const modelosDoWhatsApp = () =>
+  requisicao<import("./tipos").ModeloDoWhatsApp[]>("/whatsapp/conversas/modelos");
+export const enviarModeloDoWhatsApp = (id: string, corpo: import("./tipos").EnvioDeModelo) =>
+  requisicao<import("./tipos").MensagemDaConversa>(`/whatsapp/conversas/${seg(id)}/modelos`, { metodo: "POST", corpo });
 
 // Mensagens · T-007
+export const conexaoDasConversas = () =>
+  requisicao<import("./tipos").ConexaoDasConversas>("/whatsapp/conversas/conexao");
+export const iniciarCadastroNaMeta = () =>
+  requisicao<import("./tipos").InicioDoCadastroDaMeta>("/whatsapp/conversas/conexao/inicio", { metodo: "POST" });
+export const concluirCadastroNaMeta = (corpo: import("./tipos").CadastroNaMeta) =>
+  requisicao<import("./tipos").ConexaoDasConversas>("/whatsapp/conversas/conexao/cadastro", { metodo: "POST", corpo });
+export const desconectarConversas = (versao: number) =>
+  requisicao<void>(`/whatsapp/conversas/conexao?versao=${seg(versao)}`, { metodo: "DELETE" });

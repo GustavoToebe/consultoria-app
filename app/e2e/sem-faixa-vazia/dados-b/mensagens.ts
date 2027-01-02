@@ -72,6 +72,7 @@ export function servidorDeConversas({ conversas = CONVERSAS, mensagens = { [ANA.
   const ordenar = () => lista.sort((a, b) => Date.parse(b.ultimaMensagemEm) - Date.parse(a.ultimaMensagemEm));
   const rotas: RespostasApi = {
     'GET /whatsapp/conversas/situacao': { corpo: { situacao } },
+    'GET /whatsapp/conversas/historico': { corpo: { situacao: 'NENHUMA', progresso: 0, fase: 0, contatos: 0, conversas: 0 } },
     'GET /whatsapp/conversas/contadores': (_p, route) => json(route, { naoLidas: lista.filter((c) => c.naoLidas > 0 && !c.arquivada && !escondidas.has(c.id)).length }),
     // Na lista a resposta livre não vem (só no detalhe), como no servidor.
     'GET /whatsapp/conversas': (p, route) => json(route, { conversas: ordenar().filter((c) => (p.busca.get('filtro') === 'ESCONDIDAS' ? escondidas.has(c.id) : !escondidas.has(c.id) && !c.arquivada && casa(c, p.busca.get('filtro')))).map((c) => ({ ...c, respostaLivreAte: null, sugestoes: [] })), proximoCursor: null }),

@@ -1,8 +1,10 @@
 package br.com.treinos.api.conversas;
 
 import br.com.treinos.api.consultoria.MarcaService;
+import br.com.treinos.api.conversas.ConversasDtos.CadastroRequest;
 import br.com.treinos.api.conversas.ConversasDtos.ConexaoRequest;
 import br.com.treinos.api.conversas.ConversasDtos.ConexaoResponse;
+import br.com.treinos.api.conversas.ConversasDtos.InicioDoCadastro;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -12,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,6 +49,21 @@ public class ConexaoDeConversasController {
                                                     @Valid @RequestBody ConexaoRequest r) {
         marcas.exigirAdministrador(eu.usuarioId());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servico.conectarComToken(eu.usuarioId(), r));
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @PostMapping("/whatsapp/conversas/conexao/inicio")
+    public ResponseEntity<InicioDoCadastro> iniciarCadastro(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        marcas.exigirAdministrador(eu.usuarioId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servico.iniciarCadastro(eu.usuarioId()));
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @PostMapping("/whatsapp/conversas/conexao/cadastro")
+    public ResponseEntity<ConexaoResponse> concluirCadastro(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                            @Valid @RequestBody CadastroRequest r) {
+        marcas.exigirAdministrador(eu.usuarioId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servico.concluirCadastro(eu.usuarioId(), r));
     }
 
     @PreAuthorize(PERMISSAO)

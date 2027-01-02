@@ -112,7 +112,8 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, comColuna, situaca
   } else {
     corpo = (
       <Mensagens ref={rolagem} comBalao={comBalao} linhas={c.linhas} haAntigas={c.haAntigas} antigas={c.antigas} aoCarregarAntigas={c.carregarAntigas} novas={c.novas} aoRolar={c.aoRolar}
-        podeReenviar={responde && !offline && situacao !== 'SUSPENSA' && respostaLivreAte(conversa.respostaLivreAte, c.agora) !== null} aoTentarDeNovo={c.tentarDeNovo} />
+        podeReenviar={responde && !offline && situacao !== 'SUSPENSA' && respostaLivreAte(conversa.respostaLivreAte, c.agora) !== null}
+        podeReenviarModelo={responde && !offline && situacao !== 'SUSPENSA'} aoTentarDeNovo={c.tentarDeNovo} />
     );
   }
   // Sem internet, a tela e o campo já dizem.
@@ -131,6 +132,7 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, comColuna, situaca
       )) : null}
       <View role="status">{semAtualizar ? <Texto variante="pequeno">Sem atualizar agora. Tentando de novo.</Texto> : null}</View>
       <Resposta conversa={conversa} agora={c.agora} situacao={situacao} rascunho={c.rascunho} recusa={c.recusa} aoEscrever={c.escrever} aoEnviar={() => { c.enviar(); rolagem.current?.irAoFim(); }}
+        aoEnviarModelo={(m) => { c.aoEnviarModelo(m); rolagem.current?.irAoFim(); }}
         aoTerminarVoz={(fim) => { c.aoTerminarVoz(fim); if ('mensagem' in fim) rolagem.current?.irAoFim(); }} />
     </View>
   ) : null;

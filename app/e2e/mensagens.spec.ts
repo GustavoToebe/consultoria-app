@@ -109,8 +109,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Passaram 24 horas da última mensagem desta pessoa.')).toBeVisible();
     await expect(page.getByRole('textbox', { name: /^Mensagem para/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Continuar no celular' })).toBeVisible();
-    // O que é dos próximos passos não aparece.
-    await expect(page.getByText(/modelo/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Escolher modelo' })).toBeVisible();
     await foto(page, `fora-das-24h-${largura}`);
   });
 

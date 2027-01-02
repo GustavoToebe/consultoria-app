@@ -33,6 +33,8 @@ interface Props {
   aoRolar: (noFim: boolean) => void;
   /** Só com a permissão de responder e a resposta livre: sem isso o servidor recusaria. */
   podeReenviar: boolean;
+  /** O modelo aprovado sai também fora das 24 horas. */
+  podeReenviarModelo: boolean;
   aoTentarDeNovo: (m: MensagemDaConversa, noAparelho: boolean) => void;
 }
 
@@ -46,7 +48,7 @@ const FOLGA_DO_FIM = 48;
  * celular, o `maintainVisibleContentPosition` e o ir ao fim quando chega algo com o fim à vista.
  * shortcut: sem virtualização (50 por página, sob demanda); se uma conversa com milhares abertas pesar, trocar por FlatList invertida.
  */
-export function Mensagens({ ref, comBalao, linhas, haAntigas, antigas, aoCarregarAntigas, novas, aoRolar, podeReenviar, aoTentarDeNovo }: Props) {
+export function Mensagens({ ref, comBalao, linhas, haAntigas, antigas, aoCarregarAntigas, novas, aoRolar, podeReenviar, podeReenviarModelo, aoTentarDeNovo }: Props) {
   const { cores } = useTema();
   const rolagem = useRef<ScrollView>(null);
   const noFim = useRef(true);
@@ -75,7 +77,7 @@ export function Mensagens({ ref, comBalao, linhas, haAntigas, antigas, aoCarrega
         ) : null}
         {linhas.map((l) => (l.tipo === 'dia'
           ? <Texto key={l.chave} variante="pequeno" style={[estilos.dia, { backgroundColor: cores.superficie2 }]}>{l.rotulo}</Texto>
-          : <Balao key={l.chave} linha={l} podeReenviar={podeReenviar} aoTentarDeNovo={aoTentarDeNovo} />))}
+          : <Balao key={l.chave} linha={l} podeReenviar={l.mensagem.tipo === 'MODELO' ? podeReenviarModelo : podeReenviar} aoTentarDeNovo={aoTentarDeNovo} />))}
       </ScrollView>
       {novas > 0 ? (
         <Pressable accessibilityRole="button" onPress={irAoFim}
@@ -125,7 +127,8 @@ function Balao({ linha, podeReenviar, aoTentarDeNovo }: { linha: Extract<LinhaDa
       {motivo ? (
         <View style={[estilos.falha, nossa && estilos.nossa]}>
           <Texto variante="pequeno" cor={cores.texto} style={estilos.textoDaFalha}>{motivo}</Texto>
-          {podeReenviar && !doArquivo ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} style={estilos.repetir} aoTocar={() => aoTentarDeNovo(m, noAparelho)} /> : null}
+          {/* Só o que saiu por aqui: o que veio das conversas antigas do celular não se reenvia. */}
+          {podeReenviar && !doArquivo && m.origem === 'APP' ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} style={estilos.repetir} aoTocar={() => aoTentarDeNovo(m, noAparelho)} /> : null}
         </View>
       ) : null}
     </View>

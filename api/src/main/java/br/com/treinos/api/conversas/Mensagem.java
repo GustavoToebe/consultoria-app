@@ -87,6 +87,28 @@ public class Mensagem {
         return m;
     }
 
+    /** Das conversas antigas: {@code situacao} vem do que a Meta diz do envio (recebida, se veio do contato). */
+    static Mensagem importada(UUID conversaId, boolean peloCelular, Tipo tipo, String textoCifrado, String idMeta, String respondeA,
+                              Instant enviadaEm, SituacaoDaMensagem situacao, String motivo) {
+        Mensagem m = daMeta(conversaId, peloCelular, tipo, textoCifrado, idMeta, respondeA, enviadaEm);
+        m.importada = true;
+        m.situacao = situacao;
+        m.motivo = motivo;
+        return m;
+    }
+
+    /** O histórico manda a mídia em dois tempos: primeiro o lugar dela, depois (só a recente) o que ela é. */
+    void descobrir(Tipo descoberto, String textoCifradoNovo) {
+        tipo = descoberto;
+        textoCifrado = textoCifradoNovo;
+        atualizadoEm = Conversa.agora();
+    }
+
+    void chegouAoVivo() {
+        importada = false;
+        atualizadoEm = Conversa.agora();
+    }
+
     static Mensagem doApp(UUID conversaId, UUID autorId, UUID idAparelho, Tipo tipo, String textoCifrado, String respondeA) {
         Mensagem m = nova(conversaId, Origem.APP, tipo, textoCifrado, respondeA, Conversa.agora());
         m.situacao = SituacaoDaMensagem.ENVIANDO;

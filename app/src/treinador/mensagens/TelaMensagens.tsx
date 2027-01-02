@@ -21,7 +21,7 @@ import { Tela } from '../../ui/Tela';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { type PedidoDeConversa, tomarPedido, usePedidoDeConversa } from './abrirPeloCadastro';
-import { useBotaoConfigurar } from './configurar';
+import { useConfigurarWhatsApp } from './configurar';
 import { useContadorDeConversas } from './contador';
 import { ConversaAberta } from './ConversaAberta';
 import { ListaDeConversas } from './ListaDeConversas';
@@ -86,7 +86,7 @@ function Conteudo() {
   const aoLado = duas && !nadaParaEscolher;
 
   const respostas = useBotaoDasRespostas();
-  const configurar = useBotaoConfigurar();
+  const configurar = useConfigurarWhatsApp(conexao.recarregar);
   const pilula = selo ? <Selo texto={selo.texto} tipo={selo.tipo} ponto /> : undefined;
 
   const marcarNaoLida = (c: ConversaResumo) => {
@@ -136,7 +136,7 @@ function Conteudo() {
 
   return (
     <View style={estilos.tela}>
-      <Cabecalho titulo="Mensagens" acoes={respostas || configurar ? <>{respostas}{configurar}</> : undefined} depoisDaAjuda={duas && !offline ? pilula : undefined}
+      <Cabecalho titulo="Mensagens" acoes={respostas.botao || configurar.botao ? <>{respostas.botao}{configurar.botao}</> : undefined} depoisDaAjuda={duas && !offline ? pilula : undefined}
         descricao="As conversas do WhatsApp da consultoria com alunos e interessados. Dá para responder por aqui até 24 horas depois da última mensagem da pessoa; depois disso, pelo celular." />
       {offline ? <Alerta tom="atencao" titulo="Sem internet." texto="As mensagens voltam a chegar quando a conexão voltar." />
         : aviso && !semNada ? <Alerta {...aviso} />
@@ -149,11 +149,13 @@ function Conteudo() {
         <View style={[estilos.quadro, { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
           <View style={[estilos.lista, aoLado && [estilos.listaAoLado, { borderRightColor: cores.divisor }]]}>
             <ListaDeConversas lista={lista} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} termo={busca.trim() ? termo : ''} veInteressados={pode('INSCRICAO_LER')} responde={pode('WHATSAPP_CONVERSAS_RESPONDER')} trazendo={trazendo} aoTrazer={trazer} naoLidas={naoLidas}
-              situacao={situacao} aberta={aberta?.id ?? null} hoje={hoje} aoAbrir={setAberta} />
+              situacao={situacao} aberta={aberta?.id ?? null} hoje={hoje} aoAbrir={setAberta} aoConectar={configurar.abrir} />
           </View>
           {aoLado ? <View style={estilos.conversa}>{conversa ?? <View style={estilos.escolha}><Vazio Icone={MessagesSquare} titulo="Escolha uma conversa" texto="As mensagens aparecem aqui, ao lado da lista." /></View>}</View> : conversa}
         </View>
       ) : null}
+      {respostas.folha}
+      {configurar.folha}
       <PainelConfirmacao visivel={!!semConversa} titulo={semConversa?.falhou ? 'Não deu para procurar a conversa' : 'Ainda não há conversa nas Mensagens'}
         mensagem={semConversa?.falhou ? 'Não foi possível consultar as Mensagens agora. Dá para chamar pelo WhatsApp, fora do app.' : 'Não há conversa com este número aqui no app. Dá para chamar pelo WhatsApp, fora do app.'}
         rotuloConfirmar="Abrir no WhatsApp" rotuloCancelar="Ficar aqui" aoConfirmar={() => { semConversa?.fora(); setSemConversa(null); }} aoCancelar={() => setSemConversa(null)} />
