@@ -7,6 +7,7 @@ export type IconeAbaDesktop =
   | 'alunos'
   | 'ficha'
   | 'agenda'
+  | 'tarefas'
   | 'treino'
   | 'dieta'
   | 'mobilidade'
@@ -365,6 +366,9 @@ export function rotuloEIconeDaRota(rota: string): { titulo: string; icone: Icone
   }
   if (limpa.startsWith('/treinador/agenda')) {
     return { titulo: 'Agenda', icone: 'agenda' };
+  }
+  if (limpa === '/treinador/tarefas') {
+    return { titulo: 'Tarefas', icone: 'tarefas' };
   }
   if (limpa.startsWith('/treinador/treinos/')) {
     return { titulo: 'Editor de Treino', icone: 'treino' };

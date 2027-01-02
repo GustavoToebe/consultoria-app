@@ -238,7 +238,7 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Map<String, Object> cobrancaNoBanco(CobrancaDeTeste c) {
-        return jdbc.queryForMap("select situacao, forma, provedor, id_externo, pago_em, baixa_por, versao from cobranca_aluno "
+        return jdbc.queryForMap("select situacao, forma, provedor, id_externo, pago_em, baixa_por, versao, valor_centavos from cobranca_aluno "
                 + "where id = ?::uuid", c.id());
     }
 
