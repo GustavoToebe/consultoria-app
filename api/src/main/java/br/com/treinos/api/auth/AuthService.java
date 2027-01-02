@@ -15,6 +15,7 @@ import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.MarcaPublica;
 import br.com.treinos.api.integracao.AcessoBloqueadoException;
 import br.com.treinos.api.integracao.AcessoPorDireitos;
+import br.com.plataforma.comum.web.ApiError;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.termos.Termos;
@@ -561,9 +562,24 @@ public class AuthService {
     private void liberarAcesso(Usuario usuario, boolean renovacao) {
         var decisao = acesso.decidir(usuario);
         if (!decisao.entra()) {
-            throw new AcessoBloqueadoException(decisao);
+            throw new AcessoBloqueadoException(decisao, doAlunoNoTesteEncerrado(usuario, decisao, renovacao));
         }
         bloqueioDoAndroid.exigirParaSessao(usuario.getEmail(), renovacao);
+    }
+
+    /**
+     * O que a tela "Seu acesso está pausado" precisa: que é aluno e, só na entrada com a credencial conferida (senha ou código, nunca
+     * na renovação), o WhatsApp público da consultoria, o mesmo que o aluno já lê no {@code GET /eu}.
+     */
+    private List<ApiError.FieldError> doAlunoNoTesteEncerrado(Usuario usuario, AcessoPorDireitos.Decisao decisao, boolean renovacao) {
+        if (usuario.getPapel() != Papel.ALUNO || !AcessoPorDireitos.TESTE_ENCERRADO.equals(decisao.bloqueio())) {
+            return List.of();
+        }
+        var doAluno = new ApiError.FieldError("PAPEL", Papel.ALUNO.name());
+        String whatsapp = renovacao ? null : consultorias.findById(usuario.getConsultoriaId())
+                .map(br.com.treinos.api.consultoria.Consultoria::whatsappParaLink).orElse(null);
+        return whatsapp == null || whatsapp.isBlank() ? List.of(doAluno)
+                : List.of(doAluno, new ApiError.FieldError("WHATSAPP_DO_TREINADOR", whatsapp));
     }
 
     private Sessao montar(Usuario usuario, Autenticador.Sessao sessao) {

@@ -84,6 +84,27 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-avisos-do-fim-do-teste",
+    "data": "2027-01-01",
+    "titulo": "O fim do teste grátis agora chega por e-mail e notificação",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "CONTA_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/minha-conta",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O administrador é avisado quando faltam 2 dias, no último dia e quando o teste acaba, com o botão para escolher o plano.",
+    "corpo": "- Cada aviso chega uma vez, só para o administrador da consultoria.\n- Quem já escolheu um plano não recebe.",
+    "prs": [
+      678
+    ]
+  },
+  {
     "id": "nov-2027-01-avisos-no-sino",
     "data": "2027-01-01",
     "titulo": "Mais avisos no sino, e você escolhe quais",
@@ -204,6 +225,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Novo aluno:** depois de salvar, uma folha reúne enviar acesso, usar pacote (entra como rascunho) e contratar plano. Tudo é opcional.\n- **Automações, Para revisar:** Enviar todos no app mostra cada mensagem antes, para você desmarcar quem não deve receber.",
     "prs": [
       675
+    ]
+  },
+  {
+    "id": "nov-2027-01-link-com-nome",
+    "data": "2027-01-01",
+    "titulo": "Sua página de profissional com o seu nome no link",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "VITRINE_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/vitrine/perfil-profissional",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Vitrine, Perfil profissional, escolha um link como overtraining.app/t/seu-nome. Ele mostra nome e imagem ao ser colado no WhatsApp e no Instagram e tem QR code para baixar.",
+    "corpo": "- O endereço é único e o link antigo, o do código, continua funcionando.\n- Se você trocar o nome, os anteriores continuam seus e levam à página nova.",
+    "prs": [
+      679
     ]
   },
   {

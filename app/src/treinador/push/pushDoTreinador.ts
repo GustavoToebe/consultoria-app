@@ -78,11 +78,13 @@ const DESTINOS_DO_TOQUE: Readonly<Record<string, string>> = {
   interessado: DESTINO_DO_TOQUE_DE_INTERESSADO,
   retornos: DESTINO_DO_TOQUE_DE_RETORNOS,
   responsavel: DESTINO_DO_TOQUE_DE_ALUNOS_RECEBIDOS,
+  // Avisos do fim do teste grátis (`TipoDePush`, tipo "teste"): os planos.
+  teste: '/treinador/minha-conta',
 };
 
 /**
- * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa`, `interessado`, `retornos` ou
- * `responsavel` leva ao destino; o resto (compromisso, lembrete local) não. O de um interessado só traz o id e abre a inscrição dele.
+ * Regra pura: só o toque no corpo (ação padrão) de um push `atencao`, `nota`, `cobranca`, `pausa`, `interessado`, `retornos`,
+ * `responsavel` ou `teste` leva ao destino; o resto (compromisso, lembrete local) não. O de um interessado só traz o id e abre a inscrição dele.
  */
 export function destinoDoToque(resposta: RespostaDoToque, acaoPadrao: string): string | null {
   if (resposta.actionIdentifier !== acaoPadrao) return null;

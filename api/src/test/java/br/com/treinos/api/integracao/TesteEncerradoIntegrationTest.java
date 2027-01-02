@@ -73,6 +73,12 @@ class TesteEncerradoIntegrationTest extends AbstractIntegrationTest {
         assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("TESTE_ENCERRADO");
     }
 
+    private static List<String> campos(JsonNode erro) {
+        List<String> campos = new java.util.ArrayList<>();
+        erro.path("fieldErrors").forEach(f -> campos.add(f.path("field").asString()));
+        return campos;
+    }
+
     @Test
     void colunaDaContratacaoAceitaNuloEALinhaVoltaSemContratacao() {
         assertThat(jdbc.queryForObject("select is_nullable from information_schema.columns where table_name = 'direitos_locais' "
@@ -118,8 +124,22 @@ class TesteEncerradoIntegrationTest extends AbstractIntegrationTest {
         api.get("/eu", membro, 401);
         assertTesteEncerrado(login(emailMembro, 403), AcessoPorDireitos.MENSAGEM_TESTE_EQUIPE);
         api.get("/aluno/painel", aluno, 401);
-        assertTesteEncerrado(login(aluno.path("usuario").path("email").asString(), 403), AcessoPorDireitos.MENSAGEM_ALUNO);
-        api.post("/auth/refresh", null, Map.of("refreshToken", aluno.path("refreshToken").asString()), 403);
+        String emailAluno = aluno.path("usuario").path("email").asString();
+        JsonNode semContato = login(emailAluno, 403);
+        assertTesteEncerrado(semContato, AcessoPorDireitos.MENSAGEM_ALUNO);
+        assertThat(campos(semContato)).containsExactly("TESTE_ENCERRADO", "PAPEL");
+        assertThat(campos(login(emailMembro, 403))).containsExactly("TESTE_ENCERRADO");
+
+        // Contato público: só depois da credencial conferida; a renovação e a senha errada não o trazem.
+        jdbc.update("update consultoria set whatsapp = '(45) 99999-8888' where id = ?", consultoria);
+        JsonNode comContato = login(emailAluno, 403);
+        assertThat(campos(comContato)).containsExactly("TESTE_ENCERRADO", "PAPEL", "WHATSAPP_DO_TREINADOR");
+        assertThat(comContato.path("fieldErrors").get(1).path("message").asString()).isEqualTo("ALUNO");
+        assertThat(comContato.path("fieldErrors").get(2).path("message").asString()).isEqualTo("45999998888");
+        assertThat(api.post("/auth/login", null, Map.of("email", emailAluno, "senha", "Senha-errada-123"), 401).toString())
+                .doesNotContain("99999");
+        JsonNode renovacao = api.post("/auth/refresh", null, Map.of("refreshToken", aluno.path("refreshToken").asString()), 403);
+        assertThat(campos(renovacao)).containsExactly("TESTE_ENCERRADO", "PAPEL");
 
         // Último dia vigente: tudo liberado de novo, sem bloqueio no /eu.
         direitos("TRIAL", true, null, hoje());

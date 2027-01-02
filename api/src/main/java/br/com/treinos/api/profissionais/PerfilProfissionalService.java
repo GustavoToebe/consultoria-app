@@ -83,12 +83,15 @@ public class PerfilProfissionalService {
     private final PermissoesDoUsuario permissoes;
 
     private final ReservaLinkRepository reservas;
+    private final EnderecoDoPerfilRepositorio enderecos;
 
     public PerfilProfissionalService(PerfilProfissionalRepository perfis, PerfilProfissionalFotoRepository fotos,
                                      UsuarioRepository usuarios, ConsultoriaRepository consultorias, MarcaService marcas,
                                      InscricaoService inscricoes, VitrinePaginaService loja, VitrineProperties vitrine,
                                      LimiteTentativas limite, Auditoria auditoria, PermissoesDoUsuario permissoes,
-                                     ReservaLinkRepository reservas, PerfilProfissionalCapaRepository capas, JsonMapper json) {
+                                     ReservaLinkRepository reservas, PerfilProfissionalCapaRepository capas, JsonMapper json,
+                                     EnderecoDoPerfilRepositorio enderecos) {
+        this.enderecos = enderecos;
         this.capas = capas;
         this.json = json;
         this.reservas = reservas;
@@ -110,7 +113,8 @@ public class PerfilProfissionalService {
     public PerfilResponse meu(UUID usuarioId) {
         return perfis.findByUsuarioId(usuarioId).map(this::resposta).orElseGet(() -> new PerfilResponse(null, null, false,
                 usuarios.findById(usuarioId).map(Usuario::getNome).orElse(""), null, null, null, false, false, null, null, null, false,
-                null, null, null, null, false, null, null, List.of(), null, false, null));
+                null, null, null, null, false, null, null, List.of(), null, false, null,
+                enderecos.atual(TenantContext.get(), usuarioId)));
     }
 
     @Transactional
@@ -140,6 +144,36 @@ public class PerfilProfissionalService {
         }
         perfis.saveAndFlush(p);
         auditoria.registrarEvento("PERFIL_PROFISSIONAL_SALVO", "PERFIL_PROFISSIONAL", p.getId(), "Salvou o próprio perfil profissional.");
+        return resposta(p);
+    }
+
+    /**
+     * Escolhe o link com nome ({@code /t/nome}). Os nomes anteriores continuam da pessoa e levam ao novo. O perfil precisa já ter
+     * sido salvo; repetir o atual não grava nem audita.
+     */
+    @Transactional
+    public PerfilResponse escolherEndereco(UUID usuarioId, String bruto) {
+        String nome = EnderecoDoPerfil.normalizar(bruto);
+        String erro = EnderecoDoPerfil.erro(nome);
+        if (erro != null) {
+            throw invalido("endereco", erro);
+        }
+        travar(); // o limite por pessoa é contado sem corrida
+        PerfilProfissional p = perfis.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> invalido("endereco", "Salve o perfil antes de escolher o endereço."));
+        UUID consultoria = TenantContext.get();
+        if (!nome.equals(enderecos.atual(consultoria, usuarioId))) {
+            String chave = EnderecoDoPerfil.chave(nome);
+            List<String> meus = enderecos.chaves(consultoria, usuarioId);
+            if (!meus.contains(chave) && meus.size() >= EnderecoDoPerfil.POR_PESSOA) {
+                throw invalido("endereco", "Você já usou " + EnderecoDoPerfil.POR_PESSOA + " endereços. Volte para um deles.");
+            }
+            if (!enderecos.escolher(chave, nome, consultoria, usuarioId)) {
+                throw invalido("endereco", EnderecoDoPerfil.INDISPONIVEL);
+            }
+            auditoria.registrarEvento("PERFIL_PROFISSIONAL_ENDERECO_ALTERADO", "PERFIL_PROFISSIONAL", p.getId(),
+                    "Trocou o endereço do próprio perfil profissional.");
+        }
         return resposta(p);
     }
 
@@ -200,7 +234,9 @@ public class PerfilProfissionalService {
                 .collect(Collectors.toMap(PerfilProfissionalFotoRepository.ComFoto::perfilId, PerfilProfissionalFotoRepository.ComFoto::atualizadaEm));
         Map<UUID, Instant> comCapa = capas.quaisTemCapa(todos.stream().map(PerfilProfissional::getId).toList()).stream()
                 .collect(Collectors.toMap(PerfilProfissionalCapaRepository.ComCapa::perfilId, PerfilProfissionalCapaRepository.ComCapa::atualizadaEm));
-        return todos.stream().map(p -> resposta(p, comFoto.get(p.getId()), comCapa.get(p.getId())).semWhatsapp()).toList();
+        Map<UUID, String> nomes = enderecos.atuais(TenantContext.get());
+        return todos.stream().map(p -> resposta(p, comFoto.get(p.getId()), comCapa.get(p.getId()), nomes.get(p.getUsuarioId()))
+                .semWhatsapp()).toList();
     }
 
     @Transactional
@@ -367,7 +403,8 @@ public class PerfilProfissionalService {
                 p.getRegistroProfissional(), p.registroVerificado(hoje) ? p.getVerificadoEm() : null, foto != null, foto,
                 p.getWhatsapp() != null, planos,
                 new MarcaDaLoja(m.nome(), m.corPrimaria(), m.fonteTitulo(), m.temaPadrao(), m.logoUrl()), codigoDaLoja,
-                consentimento(m.nome()), atendimentos(p.getUsuarioId()), oferta(p), capa != null, capa);
+                consentimento(m.nome()), atendimentos(p.getUsuarioId()), oferta(p), capa != null, capa,
+                enderecos.atual(TenantContext.get(), p.getUsuarioId()));
     }
 
     /** A equipe na página pública da consultoria da sessão: a mesma regra da busca, perfil publicado de membro ativo, por nome. */
@@ -416,16 +453,16 @@ public class PerfilProfissionalService {
     }
 
     private PerfilResponse resposta(PerfilProfissional p, Instant foto) {
-        return resposta(p, foto, capaDe(p));
+        return resposta(p, foto, capaDe(p), enderecos.atual(TenantContext.get(), p.getUsuarioId()));
     }
 
-    private PerfilResponse resposta(PerfilProfissional p, Instant foto, Instant capa) {
+    private PerfilResponse resposta(PerfilProfissional p, Instant foto, Instant capa, String endereco) {
         Verificacao v = p.getVerificadoEm() == null ? null : new Verificacao(p.getVerificadoEm(), p.getVerificadoAte(),
                 p.getVerificadoFonte(), p.registroVerificado(FaixaDeData.hoje()));
         return new PerfilResponse(p.getId(), p.getCodigoPublico(), p.isPublicado(), p.getNomePublico(), p.getApresentacao(), p.getFormacao(),
                 p.getEspecialidades(), p.isAtendeOnline(), p.isAtendePresencial(), p.getCidade(), p.getUf(), p.getPrecoMensalCentavos(),
                 p.isMostrarPlanos(), p.getAvaliacaoInicial(), p.getWhatsapp(), p.getRegistroProfissional(), v, foto != null, foto,
-                p.getVersao(), oferta(p), p.getPlanoDestacadoId(), capa != null, capa);
+                p.getVersao(), oferta(p), p.getPlanoDestacadoId(), capa != null, capa, endereco);
     }
 
     /** Linha sem texto é descartada (o app não inventa nenhuma); ícone fora da lista, linha longa ou a sexta linha recusam. */

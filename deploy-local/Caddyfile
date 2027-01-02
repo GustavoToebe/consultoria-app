@@ -54,6 +54,22 @@
 		}
 	}
 
+	# Link com nome (/t/nome): o robô que monta a prévia no WhatsApp e no Instagram não executa JavaScript, então recebe o
+	# HTML da API com o nome e a imagem. Gente (inclusive o navegador de dentro do Instagram) segue recebendo o app. O
+	# WhatsApp que monta a prévia começa por "WhatsApp/". `Vary`: um cache no caminho não pode trocar uma resposta pela outra.
+	@previa {
+		path_regexp nome ^/t/([A-Za-z0-9-]+)/?$
+		header_regexp User-Agent (?i)(facebookexternalhit|facebot|^whatsapp/|twitterbot|telegrambot|linkedinbot|slackbot|discordbot)
+	}
+	handle @previa {
+		header Vary User-Agent
+		rewrite * /publico/enderecos/{re.nome.1}/previa
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Port {http.request.port}
+		}
+	}
+
 	# Fotos dos exercícios do catálogo (baixadas na construção da web; app/Dockerfile). Públicas, sem token. Fora do
 	# fallback do app: arquivo que não existe é 404, não o index.html. Cache longo, mas sem `immutable`: o caminho não leva
 	# hash, e uma foto trocada (commit novo do free-exercise-db) precisa chegar em algum dia.

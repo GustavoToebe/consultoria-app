@@ -1,6 +1,7 @@
 import { Redirect, type Href } from 'expo-router';
 
 import { ehPainelEmbutidoSplitView } from '../desktop/barraJanelaDesktop';
+import { destinoDoLink } from '../dominio/destinoDoLink';
 import { ehDesktop } from '../plataforma/ambiente';
 import { VisitanteNaRaiz } from '../roteador/VisitanteNaRaiz';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -42,5 +43,5 @@ export default function Inicio() {
   if (rotaPainel) {
     return <Redirect href={rotaPainel as Href} />;
   }
-  return <Redirect href={usuario.papel === 'TREINADOR' ? '/treinador' : '/aluno'} />;
+  return <Redirect href={destinoDoLink(usuario.papel) ?? (usuario.papel === 'TREINADOR' ? '/treinador' : '/aluno')} />;
 }
