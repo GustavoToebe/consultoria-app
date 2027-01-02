@@ -138,6 +138,7 @@ import type {
   SituacaoDoAlunoRequest,
 } from "./agendaTipos";
 import type {
+  AlergenosDaDieta,
   DominioDeEmail,
   Profissoes,
   ProfissoesPreenchidas,
@@ -2224,6 +2225,10 @@ export const registrarPeso = (
 export const listarCuidados = (alunoId: string) =>
   requisicao<Cuidado[]>(`/alunos/${seg(alunoId)}/cuidados`);
 
+/** Alimentos que o aluno não pode (sem ALUNO_SENSIVEL_LER, sem o motivo); pede DIETA_LER. */
+export const alergenosDoAluno = (alunoId: string) =>
+  requisicao<AlergenosDaDieta>(`/alunos/${seg(alunoId)}/cuidados/alimentos`);
+
 export const registrarCuidado = (alunoId: string, dados: DadosDoCuidado) =>
   requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados`, {
     metodo: "POST",
@@ -2721,7 +2726,7 @@ export const atualizarPasta = (id: string, dados: DadosPasta) =>
  */
 export const replicarPasta = (
   id: string,
-  dados: DadosPasta & { finalizarOrigem?: boolean; iniciar?: boolean; avisarAluno?: boolean; confirmarAvisos?: boolean },
+  dados: DadosPasta & { finalizarOrigem?: boolean; iniciar?: boolean; avisarAluno?: boolean; confirmarAvisos?: boolean; assinaturaDosAlertas?: string },
 ) =>
   requisicao<PastaResumo>(`/pastas/${seg(id)}/replicar`, {
     metodo: "POST",
@@ -2806,10 +2811,11 @@ export const publicarPlano = <C>(
   versao: number,
   confirmarAvisos: boolean,
   liberacao: CorpoDaLiberacao = {},
+  assinaturaDosAlertas?: string,
 ) =>
   requisicao<PlanoDetalhe<C>>(`/${seg(prefixo(tipo))}/${seg(id)}/publicar`, {
     metodo: "POST",
-    corpo: { versao, confirmarAvisos, ...liberacao },
+    corpo: { versao, confirmarAvisos, ...liberacao, ...(assinaturaDosAlertas ? { assinaturaDosAlertas } : {}) },
   });
 
 export const replicarPlano = <C>(
@@ -4207,6 +4213,17 @@ export const concluirEnvioDeMidia = (id: string, mensagemId: string) =>
 // Mensagens · T-004
 
 // Mensagens · T-005
+export const sobreAConversa = (id: string) =>
+  requisicao<import("./tipos").SobreAConversa>(`/whatsapp/conversas/${seg(id)}/sobre`);
+/** Liga a conversa a um cadastro; `{}` desfaz (só o dono). */
+export const vincularCadastro = (id: string, cadastro: import("./tipos").CadastroDaConversa | Record<string, never>) =>
+  requisicao<import("./tipos").ConversaResumo>(`/whatsapp/conversas/${seg(id)}/vinculo`, { metodo: "PUT", corpo: cadastro });
+export const esconderConversa = (id: string) =>
+  requisicao<void>(`/whatsapp/conversas/${seg(id)}/esconder`, { metodo: "POST" });
+export const criarInteressadoDaConversa = (id: string, nome: string) =>
+  requisicao<import("./tipos").ConversaResumo>(`/whatsapp/conversas/${seg(id)}/interessado`, { metodo: "POST", corpo: { nome } });
+export const conversaDoCadastro = (cadastro: import("./tipos").CadastroDaConversa) =>
+  requisicao<{ conversaId: string | null }>("/whatsapp/conversas/por-cadastro", { metodo: "POST", corpo: cadastro });
 
 // Mensagens · T-006
 

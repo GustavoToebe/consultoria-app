@@ -81,6 +81,7 @@ public class AlunoLoteService {
             alunoService.definirResponsavel(aluno, responsavelId);
             if (!Objects.equals(anterior, aluno.getResponsavelId())) {
                 alunos.save(aluno);
+                alunoService.guardarResponsavelAnterior(aluno, anterior);
                 auditoria.registrarEvento("ALUNO_RESPONSAVEL_ALTERADO", "ALUNO", aluno.getId(), "Alterou o responsável do aluno.");
                 alterados.add(aluno.getId());
             }

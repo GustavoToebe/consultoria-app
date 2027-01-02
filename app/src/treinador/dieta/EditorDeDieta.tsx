@@ -21,6 +21,7 @@ import { PaineisRedimensionaveis } from '../../desktop/PaineisRedimensionaveis';
 import { ehDesktop } from '../../plataforma/ambiente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { AlergenosNoAlto } from '../../ui/AlertaDeAlergeno';
 import { useAviso } from '../../ui/Aviso';
 import { useTema } from '../../tema/TemaProvider';
 import { AlcaDeArraste, DestinoDeArraste, ItemArrastavel, ListaArrastavel, useDestinosDeArraste } from '../../ui/ArrasteDaLista';
@@ -59,6 +60,7 @@ import { trilhaDoPlano } from '../plano/trilha';
 import { usePlanoEditor } from '../plano/usePlanoEditor';
 import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
+import { ComAlergenosDoAluno } from './ComAlergenosDoAluno';
 import { CartaoRefeicao, contagensDasRefeicoes, idDaRefeicao, tituloDaRefeicao, contagemDaRefeicao } from './CartaoRefeicao';
 import { ComplementoNoEditor, ComplementosDaDieta } from './ComplementosDaDieta';
 import { ComplementosEmLeitura } from './ComplementosEmLeitura';
@@ -362,7 +364,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   ) : null;
 
   const corpo = (
-    <>
+    <ComAlergenosDoAluno alunoId={modelo ? null : estado.plano.alunoId}>
       {modelo || leitura ? null : <ProblemasDoPlano editor={editor} problemas={problemas} aoProblemas={setProblemas}
         aoIrAoPrimeiro={(uids, caminho) => {
           // Com variações, abre antes a primeira variação com problema (nela ou numa refeição dela).
@@ -385,6 +387,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
       {/* Sem invólucro (como no treino): o aviso do plano comercial e o ciclo somem sem deixar caixa vazia. */}
       {modelo ? null : <FaixaDoPlanoDoAluno tipo="dieta" alunoId={estado.plano.alunoId} semFrase />}
       {modelo ? null : <CartaoDasProximasSemanas alunoId={estado.plano.alunoId} />}
+      <AlergenosNoAlto />
       {modelo && !leitura ? <SobreOModeloDoEditor editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {leitura?.antes}
       {unica ? null : (
@@ -605,7 +608,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
         comDesfazer={comDesfazer}
         aoPorcao={(uid, porcao) => setPorcoes((atual) => ({ ...atual, [uid]: porcao }))}
       />}
-    </>
+    </ComAlergenosDoAluno>
   );
   if (leitura) {
     const p = estado.plano;

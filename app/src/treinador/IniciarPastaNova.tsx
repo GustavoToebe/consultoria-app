@@ -5,6 +5,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { ErroApi } from '../api/cliente';
 import { replicarPasta } from '../api/rotas';
 import type { PastaResumo } from '../api/tipos';
+import { separarAssinatura } from '../dominio/alergenos';
 import { corpoDaCopia } from '../dominio/finalizarAoCopiar';
 import { ajudaDoIniciar, avisoDaPastaCopiada, comoCopia, motivoParaNaoIniciar, ORIGEM_JA_FINALIZADA, ROTULO_INICIAR, ROTULO_SO_RASCUNHO, textoDosTiposRepetidos, TITULO_NAO_CRIADA } from '../dominio/iniciarAoCopiar';
 import { agruparProblemasPorPlano } from '../dominio/publicarPasta';
@@ -78,8 +79,10 @@ export function useCopiaDaPasta({ origem, dados, finalizarOrigem, aoCopiar, aoFa
     setRecusa(null);
     const inicia = marcado && !soRascunho;
     const copia = corpoDaCopia(dados, origem, finalizarOrigem);
+    // "Iniciar mesmo assim" devolve o resumo dos alertas que estão na tela.
+    const { assinatura } = separarAssinatura(confirmarAvisos ? visivel?.campos ?? [] : []);
     replicarPasta(origem.id, inicia
-      ? { ...copia, iniciar: true, ...(avisarAluno ? {} : { avisarAluno: false }), ...(confirmarAvisos ? { confirmarAvisos: true } : {}) }
+      ? { ...copia, iniciar: true, ...(avisarAluno ? {} : { avisarAluno: false }), ...(confirmarAvisos ? { confirmarAvisos: true } : {}), ...(assinatura ? { assinaturaDosAlertas: assinatura } : {}) }
       : copia).then(
       (nova) => {
         trava.current = false;
@@ -118,7 +121,7 @@ export function useCopiaDaPasta({ origem, dados, finalizarOrigem, aoCopiar, aoFa
   ) : null;
 
   const soRascunho = <Botao rotulo={ROTULO_SO_RASCUNHO} tipo="secundario" carregando={enviando} aoTocar={() => enviar({ soRascunho: true })} />;
-  const grupos = visivel && planos ? agruparProblemasPorPlano(visivel.campos, comoCopia(planos)) : [];
+  const grupos = visivel && planos ? agruparProblemasPorPlano(separarAssinatura(visivel.campos).campos, comoCopia(planos)) : [];
   const resultado: ReactNode = visivel ? (
     <View ref={refResultado} accessibilityLiveRegion="polite">
       {visivel.codigo === 'PLANOS_PENDENTES_DUPLICADOS' ? (

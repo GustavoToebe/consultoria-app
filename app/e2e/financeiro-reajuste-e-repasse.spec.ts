@@ -164,6 +164,12 @@ for (const largura of LARGURAS) {
     await expect(page.getByText('Porcentagem salva.')).toBeVisible();
     await expect(linhas.getByRole('listitem', { name: /Ana\..*porcentagem 40%, repasse R\$\s1\.374,00/ })).toBeVisible();
     expect(api.de('PUT', /repasse\/u1$/)).toEqual([{ percentual: 40 }]);
+
+    await page.getByRole('button', { name: 'Mês do repasse anterior' }).click();
+    await expect(page.getByText('Mês fechado: a porcentagem só muda do mês atual em diante.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Porcentagem de / })).toHaveCount(0);
+    await semRolagemLateral(page);
+    await capturar(page, `repasse-mes-fechado-${largura}`);
     expect(api.errosDaPagina).toEqual([]);
   });
 }

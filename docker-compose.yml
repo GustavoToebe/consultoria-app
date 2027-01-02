@@ -149,6 +149,7 @@ services:
       TREINOS_CARDIO_INTERVALADO_HABILITADO: ${TREINOS_CARDIO_INTERVALADO_HABILITADO:-true}
       # Ciclo menstrual, unidade da carga (libras) e migração assistida: ligados por padrão (sem segredo).
       TREINOS_CICLO_HABILITADO: ${TREINOS_CICLO_HABILITADO:-true}
+      TREINOS_CUIDADOS_ALERTAS: ${TREINOS_CUIDADOS_ALERTAS:-true}
       TREINOS_UNIDADE_CARGA_HABILITADA: ${TREINOS_UNIDADE_CARGA_HABILITADA:-true}
       TREINOS_MIGRACAO_ASSISTIDA_HABILITADA: ${TREINOS_MIGRACAO_ASSISTIDA_HABILITADA:-true}
       # E-mail de acesso e lembretes: desligado por padrão. O provedor "log" só registra que houve envio; o Resend pede a chave no .env.

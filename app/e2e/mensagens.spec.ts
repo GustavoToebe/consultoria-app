@@ -348,6 +348,24 @@ for (const largura of [390, 1280]) {
   });
 }
 
+for (const largura of [390, 1920]) {
+  test(`${largura} px: Sobre o aluno abre ao lado quando cabe, e no toque quando não`, async ({ page }) => {
+    const api = await abrirAna(page, { largura });
+    const sobre = `GET /whatsapp/conversas/${ANA.id}/sobre`;
+    if (largura < 1280) {
+      expect(daRota(api.pedidos, sobre)).toEqual([]);
+      await page.getByRole('button', { name: 'Sobre o aluno' }).click();
+    }
+    await expect(page.getByText('Aluno desde 03/2026')).toBeVisible();
+    await expect(page.getByText('Plano trimestral')).toBeVisible();
+    // Sem o bloco na resposta (sem permissão na origem), nada dele aparece.
+    await expect(page.getByText('Observações', { exact: true })).toHaveCount(0);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await foto(page, `sobre-${largura}`);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
 for (const largura of [390, 1280]) {
   test(`${largura} px: ligado, as Mensagens estão no menu com as não lidas`, async ({ page }) => {
     await abrir(page, { largura, caminho: '/treinador' });

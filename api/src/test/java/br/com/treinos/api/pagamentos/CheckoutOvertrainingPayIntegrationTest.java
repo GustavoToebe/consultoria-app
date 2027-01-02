@@ -71,6 +71,7 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         r.add("treinos.pagamentos.asaas.wallet-socio", () -> "wal_socio_onda2");
         r.add("treinos.pagamentos.asaas.percentual-socio-bps", () -> "3500");
         r.add("treinos.pagamentos.asaas.conciliacao-ativa", () -> "false");
+        r.add("treinos.app-url", () -> "https://app.teste.local/");
     }
 
     @AfterAll
@@ -709,6 +710,57 @@ class CheckoutOvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         assertThat(naFila(pay)).isEqualTo(1);
         cancelamentos.processarPendentes();
         assertThat(ASAAS.statusDoPagamento(pay)).isEqualTo("DELETED");
+    }
+
+    @Test
+    void voltaDaPaginaDoAsaasEEnderecoFixoDoServidor() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Volta Asaas");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+
+        api.post("/aluno/financeiro/cobrancas/" + cobrancaId + "/overtraining-pay/fatura", alunoLogin,
+                Map.of("cpfPagador", CPF_VALIDO, "successUrl", "https://atacante.exemplo.invalid",
+                        "callback", Map.of("successUrl", "https://atacante.exemplo.invalid")), 200);
+
+        JsonNode callback = ASAAS.requisicoes("/payments").getLast().corpo().path("callback");
+        assertThat(callback.path("successUrl").asString()).isEqualTo("https://app.teste.local/pagamento-conferindo");
+        assertThat(callback.path("autoRedirect").asBoolean(false)).isTrue();
+        assertThat(ASAAS.violacoes()).isEmpty();
+    }
+
+    @Test
+    void asaasQueRecusaOEnderecoDeVoltaNaoDerrubaOPagamento() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Sem Dominio Asaas");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        ASAAS.recusarCallback(true);
+        int postsAntes = postsEmPayments();
+
+        JsonNode fatura = api.post("/aluno/financeiro/cobrancas/" + cobrancaId + "/overtraining-pay/fatura", alunoLogin,
+                Map.of("cpfPagador", CPF_VALIDO), 200);
+        String pix = gerarPix(alunoLogin, cobrancaId);
+
+        // Um pedido recusado (com callback) e um aceito (sem): uma cobrança só, a mesma no cartão e no Pix.
+        assertThat(postsEmPayments()).isEqualTo(postsAntes + 2);
+        assertThat(ASAAS.requisicoes("/payments").getLast().corpo().has("callback")).isFalse();
+        assertThat(urlDaFatura(fatura)).isEqualTo("https://sandbox.asaas.com/i/" + pix);
+        assertThat(asaasIdNoBanco(cobrancaId)).isEqualTo(pix);
+    }
+
+    @Test
+    void asaasForaDoArNaoRepeteACriacao() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno Asaas Fora");
+        JsonNode alunoLogin = api.convidarEEntrar(admin, alunoId);
+        UUID cobrancaId = criarCobrancaAvulsa(admin, alunoId, 20000L, LocalDate.now(Fuso.BRASILIA).plusDays(5));
+        ASAAS.falharProximasCriacoes(1);
+        int postsAntes = postsEmPayments();
+
+        api.post("/aluno/financeiro/cobrancas/" + cobrancaId + "/overtraining-pay/fatura", alunoLogin,
+                Map.of("cpfPagador", CPF_VALIDO), 503);
+
+        // Sem saber se nasceu, não tenta de novo.
+        assertThat(postsEmPayments()).isEqualTo(postsAntes + 1);
+        assertThat(asaasIdNoBanco(cobrancaId)).isNull();
     }
 
     @Test

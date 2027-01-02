@@ -1,7 +1,7 @@
 import { temFuncionalidade } from './funcionalidadesDoPlano';
 import { posicaoNoMenu, type GrupoDoMenu, type RodapeDoMenu } from './gruposDoMenu';
 import { podeAcessarTela } from './permissoes';
-import { NOME_DA_VITRINE_DE_CONSULTORIAS, NOME_DO_PRODUTO } from './produto';
+import { NOME_DO_PRODUTO } from './produto';
 import { rotaInteiraDoCaminho } from './rotasDasConfiguracoes';
 
 /**
@@ -384,9 +384,10 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/redefinir-senha', 'Nova senha'],
   ['/inscricao', 'Inscrição'],
   ['/reservar', 'Agendamento'],
+  ['/pagamento-conferindo', 'Conferindo o pagamento'],
   ['/retirar-avaliacao', 'Retirar avaliação ou fotos'],
   ['/loja', 'Loja'],
-  ['/consultorias', NOME_DA_VITRINE_DE_CONSULTORIAS],
+  ['/consultorias', 'Consultorias'],
   ['/profissionais', 'Profissionais'],
   ['/privacidade', 'Privacidade'],
   ['/termos-de-uso', 'Termos de uso'],

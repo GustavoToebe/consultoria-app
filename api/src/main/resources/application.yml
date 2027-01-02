@@ -147,6 +147,9 @@ treinos:
   # (GET /eu traz cicloHabilitado).
   ciclo:
     habilitado: ${TREINOS_CICLO_HABILITADO:true}
+  # Alerta de alérgeno na dieta (revisão por IA) e a confirmação ao publicar. Desligado (false), nada aparece nem é pedido.
+  cuidados:
+    alertas: ${TREINOS_CUIDADOS_ALERTAS:true}
   # Concluir treino (retorno ao aluno: sessão concluída com resultado, duração e comentário). Desligado (false), as rotas
   # respondem 503 RETORNO_INDISPONIVEL e o app esconde tudo (GET /eu traz retornoHabilitado).
   retorno:

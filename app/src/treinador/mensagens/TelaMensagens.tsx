@@ -1,8 +1,9 @@
+import { useFocusEffect } from 'expo-router';
 import { MessagesSquare } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { arquivarConversa, marcarConversaLida, situacaoDasConversas } from '../../api/rotas';
+import { arquivarConversa, conversaDoCadastro, conversaDoWhatsApp, marcarConversaLida, situacaoDasConversas } from '../../api/rotas';
 import type { ConversaResumo, FiltroDasConversas } from '../../api/tipos';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { conexaoNaTela } from '../../dominio/mensagens';
@@ -12,18 +13,19 @@ import { espaco, LARGURA_FAIXA_NORMAL, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { textoDoErro } from '../../ui/erros';
+import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Alerta, Vazio } from '../../ui/Estados';
 import { Permitido } from '../../ui/Permitido';
 import { Selo } from '../../ui/Selo';
 import { Tela } from '../../ui/Tela';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
+import { type PedidoDeConversa, tomarPedido, usePedidoDeConversa } from './abrirPeloCadastro';
 import { useBotaoConfigurar } from './configurar';
 import { useContadorDeConversas } from './contador';
 import { ConversaAberta } from './ConversaAberta';
 import { ListaDeConversas } from './ListaDeConversas';
 import { useBotaoDasRespostas } from './respostasProntas';
-import { SobreAConversa } from './SobreAConversa';
 import { TrazendoAsAntigas } from './TrazendoAsAntigas';
 import { useListaDeConversas } from './useListaDeConversas';
 import { usePeriodico } from './usePeriodico';
@@ -60,6 +62,20 @@ function Conteudo() {
   const conexao = useCarregar('situacao-das-conversas', situacaoDasConversas);
   usePeriodico(60_000, conexao.recarregar);
 
+  // O "Abrir WhatsApp" de um cadastro: abre a conversa dele; sem ela (ou sem conseguir procurar), oferece o de fora do app.
+  const pedido = usePedidoDeConversa();
+  const [semConversa, setSemConversa] = useState<(PedidoDeConversa & { falhou?: boolean }) | null>(null);
+  useFocusEffect(useCallback(() => {
+    const p = pedido ? tomarPedido() : null;
+    if (!p) return;
+    setAberta(null);
+    conversaDoCadastro(p.cadastro).then(async ({ conversaId }) => {
+      if (!conversaId) { setSemConversa(p); return; }
+      setAberta(await conversaDoWhatsApp(conversaId));
+      p.aoAbrirAqui?.();
+    }).catch(() => setSemConversa({ ...p, falhou: true }));
+  }, [pedido]));
+
   const situacao = conexao.dados?.situacao;
   const { selo, aviso } = conexaoNaTela(situacao);
   // Sem conexão e sem conversa nenhuma, o vazio da lista já explica.
@@ -95,9 +111,17 @@ function Conteudo() {
     }, (e: unknown) => avisar(textoDoErro(e), 'perigo'));
   };
 
+  const esconder = (c: ConversaResumo) => {
+    setAberta(null);
+    lista.tirar(c.id);
+    lista.recarregar();
+    atualizarContador();
+    avisar('Conversa escondida.', 'sucesso');
+  };
+
   const conversa = aberta ? (
-    <ConversaAberta key={`${aberta.id}:${aberta.arquivada}`} inicial={aberta} emFolha={!duas} comEspaco={largura >= LARGURA_FAIXA_NORMAL} situacao={situacao} aoMudar={lista.trocar} aoFechar={() => setAberta(null)}
-      aoArquivar={arquivar} aoMarcarNaoLida={marcarNaoLida} />
+    <ConversaAberta key={`${aberta.id}:${aberta.arquivada}`} inicial={aberta} emFolha={!duas} comEspaco={largura >= LARGURA_FAIXA_NORMAL} comColuna={aoLado && largura >= LARGURA_DAS_TRES}
+      situacao={situacao} aoMudar={lista.trocar} aoFechar={() => setAberta(null)} aoArquivar={arquivar} aoMarcarNaoLida={marcarNaoLida} aoEsconder={esconder} />
   ) : null;
 
   return (
@@ -118,9 +142,11 @@ function Conteudo() {
               situacao={situacao} aberta={aberta?.id ?? null} hoje={hoje} aoAbrir={setAberta} />
           </View>
           {aoLado ? <View style={estilos.conversa}>{conversa ?? <View style={estilos.escolha}><Vazio Icone={MessagesSquare} titulo="Escolha uma conversa" texto="As mensagens aparecem aqui, ao lado da lista." /></View>}</View> : conversa}
-          {aoLado && aberta && largura >= LARGURA_DAS_TRES ? <SobreAConversa key={aberta.id} conversa={aberta} /> : null}
         </View>
       ) : null}
+      <PainelConfirmacao visivel={!!semConversa} titulo={semConversa?.falhou ? 'Não deu para procurar a conversa' : 'Ainda não há conversa nas Mensagens'}
+        mensagem={semConversa?.falhou ? 'Não foi possível consultar as Mensagens agora. Dá para chamar pelo WhatsApp, fora do app.' : 'Não há conversa com este número aqui no app. Dá para chamar pelo WhatsApp, fora do app.'}
+        rotuloConfirmar="Abrir no WhatsApp" rotuloCancelar="Ficar aqui" aoConfirmar={() => { semConversa?.fora(); setSemConversa(null); }} aoCancelar={() => setSemConversa(null)} />
     </View>
   );
 }
