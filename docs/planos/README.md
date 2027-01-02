@@ -186,6 +186,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
 | Over: ajustes rápidos de custo, controle e confiança (item 98) | [over-ajustes-rapidos.md](over-ajustes-rapidos.md) | branch `ia-ajustes-rapidos-98` | Em andamento: código e testes escritos, sem compilar nem testar no PC; falta CI e revisão | 02/01/2027 |
+| Over: provas de qualidade (item 99) | [over-provas.md](over-provas.md) | branch `ia-provas-99` | Em andamento: 80 casos e execução escritos, sem compilar no PC; falta CI e a rodada real (com o ok do Gustavo) | 02/01/2027 |
 | Cartão sem sair do app (item 29): página do Asaas por cima do app e volta em "Conferindo o pagamento" | [cartao-sem-sair-do-app.md](cartao-sem-sair-do-app.md) | branch `cartao-sem-sair-29` | Em andamento: código pronto; e2e e integração Java não rodaram no PC (memória), ficam para a CI; falta revisão independente | 02/01 |
 | Mudar o repositório para a organização (mais suítes ao mesmo tempo) | [mudanca-para-organizacao.md](mudanca-para-organizacao.md) | `plano-mudanca-organizacao` | Aprovado; teste na organização feito; nada transferido | 31/12 |
 | CI e publicação mais rápidas, sem custo | [ci-mais-rapida-31-12.md](ci-mais-rapida-31-12.md) | branch `ci-rodada-4` | Itens 1 a 4 prontos; item 5 espera plano e ok | 31/12/2026 |

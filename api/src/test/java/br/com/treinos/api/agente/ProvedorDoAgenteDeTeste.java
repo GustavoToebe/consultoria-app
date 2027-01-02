@@ -13,6 +13,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.util.Deque;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -49,6 +51,13 @@ public class ProvedorDoAgenteDeTeste {
     /** O pedido de treino ou dieta troca de modelo, como em produção. */
     public static final AtomicBoolean TROCAR_DE_MODELO = new AtomicBoolean();
 
+    /** As mensagens de cada chamada ao assistente (a última tem os resultados de ferramenta do turno). */
+    public static final List<ArrayNode> MENSAGENS = new CopyOnWriteArrayList<>();
+    /** Nomes das ferramentas cuja definição foi ao provedor. */
+    public static final Set<String> OFERECIDAS = ConcurrentHashMap.newKeySet();
+    /** Só na rodada com o modelo real ({@code ProvasDoOverIntegrationTest}): responde no lugar do roteiro. */
+    public static final AtomicReference<ProvedorDoAgente> REAL = new AtomicReference<>();
+
     /** Respostas em fluxo: o teste escreve os pedaços e pode parar no meio. Vazio = o roteiro, com o texto de uma vez. */
     public static final Deque<BiFunction<ProvedorDoAgente.Pedido, Consumer<String>, ProvedorDoAgente.Resposta>> FLUXOS =
             new ConcurrentLinkedDeque<>();
@@ -79,6 +88,8 @@ public class ProvedorDoAgenteDeTeste {
         return pedido -> {
             if (pedido.sistemaFixo().startsWith(ClassificadorDeAssunto.INSTRUCOES)) {
                 CLASSIFICADOS.add(pedido.mensagens().toString());
+                ProvedorDoAgente real = REAL.get();
+                if (real != null) return real.completar(pedido);
                 Runnable durante = AO_CLASSIFICAR.getAndSet(null);
                 if (durante != null) durante.run();
                 if (FALHAR.get()) {
@@ -89,6 +100,10 @@ public class ProvedorDoAgenteDeTeste {
                         new UsoDoProvedor(0, 0, 0, 0));
             }
             ENVIADOS.add(pedido.sistemaFixo() + "\n" + pedido.sistemaDaConsultoria() + "\n" + pedido.ferramentas() + "\n" + pedido.mensagens());
+            MENSAGENS.add(pedido.mensagens().deepCopy());
+            if (pedido.ferramentas() != null) pedido.ferramentas().forEach(f -> OFERECIDAS.add(f.path("name").asString("")));
+            ProvedorDoAgente real = REAL.get();
+            if (real != null) return real.completar(pedido);
             if (FALHAR.get()) {
                 throw new AgenteProvedorIndisponivelException();
             }
@@ -128,6 +143,9 @@ public class ProvedorDoAgenteDeTeste {
         ROTEIRO.clear();
         FLUXOS.clear();
         ENVIADOS.clear();
+        MENSAGENS.clear();
+        OFERECIDAS.clear();
+        REAL.set(null);
         FALHAR.set(false);
     }
 

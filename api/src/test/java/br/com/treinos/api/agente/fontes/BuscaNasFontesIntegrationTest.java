@@ -6,6 +6,7 @@ import br.com.treinos.api.tenant.TenantContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * abaixo de 85% a busca textual não serve e o limite não se baixa.
  */
 @AutoConfigureMockMvc
-class BuscaNasFontesIntegrationTest extends AbstractIntegrationTest {
+public class BuscaNasFontesIntegrationTest extends AbstractIntegrationTest {
 
     /** {@code [título, texto]} por fonte; cada item é um trecho. */
     private static final String[][] TREINO = {
@@ -133,17 +134,17 @@ class BuscaNasFontesIntegrationTest extends AbstractIntegrationTest {
             {"Como lidar com aluno que não está seguindo a dieta?", "Aluno que não segue"},
             {"Meu aluno dorme pouco, isso atrapalha?", "Sono"}};
 
-    @Autowired private MockMvc mvc;
-    @Autowired private JsonMapper json;
-    @Autowired private JdbcTemplate jdbc;
-    @Autowired private BuscaNasFontes busca;
-    @Autowired private AgenteFonteRepository fontes;
-    @Autowired private AgenteFonteTrechoRepository trechos;
+    /** {@code [pergunta, título do trecho certo]}: a rodada com o modelo real do Over mede a citação com os mesmos casos. */
+    public static List<String[]> perguntas() {
+        return List.of(CASOS);
+    }
 
-    @Test
-    void osTrintaCasosAchamOTrechoCertoEntreOsCincoPrimeiros() throws Exception {
-        UUID usuario = UUID.fromString(new ApiDeTeste(mvc, json).novoTreinador().path("usuario").path("id").asString());
-        UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?", UUID.class, usuario);
+    /** O mesmo material nas provas do Over ({@code ProvasDoOverIntegrationTest}). */
+    public static void semear(ApplicationContext spring, UUID consultoria, UUID usuario) {
+        semear(consultoria, usuario, spring.getBean(AgenteFonteRepository.class), spring.getBean(AgenteFonteTrechoRepository.class));
+    }
+
+    private static void semear(UUID consultoria, UUID usuario, AgenteFonteRepository fontes, AgenteFonteTrechoRepository trechos) {
         TenantContext.executarComo(consultoria, () -> {
             FONTES.forEach((nome, partes) -> {
                 AgenteFonte f = new AgenteFonte(UUID.randomUUID(), nome, AgenteFonte.Tipo.TEXTO, usuario, Instant.now());
@@ -157,6 +158,20 @@ class BuscaNasFontesIntegrationTest extends AbstractIntegrationTest {
             });
             return null;
         });
+    }
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private BuscaNasFontes busca;
+    @Autowired private AgenteFonteRepository fontes;
+    @Autowired private AgenteFonteTrechoRepository trechos;
+
+    @Test
+    void osTrintaCasosAchamOTrechoCertoEntreOsCincoPrimeiros() throws Exception {
+        UUID usuario = UUID.fromString(new ApiDeTeste(mvc, json).novoTreinador().path("usuario").path("id").asString());
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?", UUID.class, usuario);
+        semear(consultoria, usuario, fontes, trechos);
         Map<UUID, String> titulos = TenantContext.executarComo(consultoria,
                 () -> trechos.findAll().stream().collect(Collectors.toMap(t -> t.id, t -> t.titulo)));
 
