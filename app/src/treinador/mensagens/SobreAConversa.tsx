@@ -131,14 +131,15 @@ function SemCadastro({ conversa, candidatos, ocupado, fazer, aoMudar, aoEsconder
   const termo = useAtrasado(busca.trim());
   const alunos = useCarregar(escolha === 'aluno' && termo.length >= 2 ? `ligar-aluno:${termo}` : null,
     () => listarAlunos({ busca: termo, situacao: 'TODOS', tamanho: 6 }));
-  const ligar = (alunoId: string) => fazer(vincularCadastro(conversa.id, { alunoId }), aoMudar);
+  // Ligar mostra todo o histórico à equipe que vê o aluno: pede confirmação (toque errado não se "desvê").
+  const [aLigar, setALigar] = useState<{ id: string; nome: string } | null>(null);
 
   return (
     <View style={estilos.blocos}>
       {candidatos.map((c) => (
         <View key={c.alunoId} style={estilos.linha}>
           <Texto variante="subtitulo">Mesmo telefone de {c.nome}</Texto>
-          <Botao rotulo="Ligar a este aluno" Icone={Link2} tipo="secundario" tamanho="pequeno" cheio={false} desabilitado={ocupado} aoTocar={() => ligar(c.alunoId)} />
+          <Botao rotulo="Ligar a este aluno" Icone={Link2} tipo="secundario" tamanho="pequeno" cheio={false} desabilitado={ocupado} aoTocar={() => setALigar({ id: c.alunoId, nome: c.nome })} />
         </View>
       ))}
 
@@ -149,7 +150,7 @@ function SemCadastro({ conversa, candidatos, ocupado, fazer, aoMudar, aoEsconder
           {alunos.erro ? <MensagemErro texto={textoDoErro(alunos.erro)} erro={alunos.erro} tentarDeNovo={alunos.recarregar} /> : null}
           {alunos.dados && !alunos.dadosDeOutraChave
             ? alunos.dados.itens.length
-              ? alunos.dados.itens.map((a) => <ItemDeLista key={a.id} titulo={a.nome} rotulo={`Ligar a ${a.nome}`} desabilitado={ocupado} aoTocar={() => ligar(a.id)} />)
+              ? alunos.dados.itens.map((a) => <ItemDeLista key={a.id} titulo={a.nome} rotulo={`Ligar a ${a.nome}`} desabilitado={ocupado} aoTocar={() => setALigar({ id: a.id, nome: a.nome })} />)
               : <Texto variante="pequeno">Nenhum aluno com esse nome.</Texto>
             : null}
         </View>
@@ -169,6 +170,9 @@ function SemCadastro({ conversa, candidatos, ocupado, fazer, aoMudar, aoEsconder
       ) : null}
 
       <Botao rotulo="Contato pessoal, esconder daqui" Icone={EyeOff} tipo="secundario" aoTocar={aoEsconder} />
+      <PainelConfirmacao visivel={!!aLigar} titulo={`Ligar a ${aLigar?.nome ?? ''}?`} mensagem="A equipe que vê este aluno passa a ver toda a conversa."
+        rotuloConfirmar="Ligar" carregando={ocupado} aoCancelar={() => setALigar(null)}
+        aoConfirmar={() => { if (aLigar) fazer(vincularCadastro(conversa.id, { alunoId: aLigar.id }), () => { setALigar(null); aoMudar(); }); }} />
     </View>
   );
 }

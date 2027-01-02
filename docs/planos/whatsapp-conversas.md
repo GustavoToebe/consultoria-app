@@ -173,10 +173,10 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 | Parte | Tabela (migration) | Rotas novas (`/whatsapp/conversas`) | Só ela escreve (além dos arquivos novos) |
 |---|---|---|---|
 | T-003 mídia | `whatsapp_midia` (V634) | `GET /{id}/mensagens/{mensagemId}/midia` (VER) → `{url, expiraEm}`; `POST /{id}/midias` (RESPONDER) `{idDoAparelho, tipoMime, bytes, nome, legenda}` → `{mensagemId, urlDeEnvio}`; `POST /{id}/midias/{mensagemId}/concluir` → `Mensagem` | `AnexosDasMensagens`, `AplicadorDeEventos`, `PrivacidadeDasConversas`, `ConteudoDeMidia.tsx`, `anexos.tsx`, `Mensagens.tsx` |
-| T-004 antigas | `whatsapp_conversas_sincronizacao` (V635) | `GET /historico` (VER) → `{situacao: NENHUMA\|PEDIDA\|TRAZENDO\|CONCLUIDA\|RECUSADA\|FALHOU, progresso, contatos, conversas}`; `POST /historico` (Administrador, até 24 h da conexão) | `RecebimentoDaMeta`, `ConversasDaFila`, `FilaDasConversas`, `TrazendoAsAntigas.tsx` |
+| T-004 antigas | `whatsapp_conversas_sincronizacao` (migration acima da V670) | `GET /historico` (VER) → `{situacao: NENHUMA\|PEDIDA\|TRAZENDO\|CONCLUIDA\|RECUSADA\|FALHOU, progresso, contatos, conversas}`; `POST /historico` (Administrador, até 24 h da conexão) | `RecebimentoDaMeta`, `ConversasDaFila`, `FilaDasConversas`, `TrazendoAsAntigas.tsx` |
 | T-005 sobre | `whatsapp_conversa_escondida` (V670) | `GET /{id}/sobre` (VER); `PUT /{id}/vinculo` `{alunoId}` ou `{inscricaoId}` ou vazio (desfaz); `POST /{id}/esconder`; `POST /{id}/interessado`; `POST /por-cadastro` `{alunoId\|inscricaoId}` → `{conversaId}` | `ConversasController`, `ConversasService`, `ConversasDtos` (menos `MensagemResponse`), `VinculoDasConversas`, `Conversa`, `ConversaRepository`, `SobreAConversa.tsx`, `ConversaAberta.tsx`, `ListaDeConversas.tsx`, `TelaMensagens.tsx`, os "Abrir WhatsApp" da ficha e de Interessados |
-| T-006 responder | `whatsapp_resposta_pronta` (V637) | `GET\|POST /respostas`, `PUT\|DELETE /respostas/{respostaId}` (RESPONDER); `GET /modelos`; `POST /{id}/modelos` `{idDoAparelho, nome, idioma, variaveis}` → `Mensagem` | `Resposta.tsx`, `respostasProntas.tsx`, `Mensagem` (fábrica do `MODELO`) |
-| T-007 conectar | `whatsapp_conversas_cadastro` (V638) | `POST /conexao/inicio` → `{state, appId, configId}`; `POST /conexao/cadastro` `{codigo, state, wabaId, phoneNumberId}` → conexão (Administrador) | `ConexaoDeConversasService`, `ConexaoDeConversasController`, `ConexaoDeConversas`, `ConversasProperties`, `configurar.tsx`, `AntesDeConectar.tsx` |
+| T-006 responder | `whatsapp_resposta_pronta` (migration acima da V670) | `GET\|POST /respostas`, `PUT\|DELETE /respostas/{respostaId}` (RESPONDER); `GET /modelos`; `POST /{id}/modelos` `{idDoAparelho, nome, idioma, variaveis}` → `Mensagem` | `Resposta.tsx`, `respostasProntas.tsx`, `Mensagem` (fábrica do `MODELO`) |
+| T-007 conectar | `whatsapp_conversas_cadastro` (migration acima da V670) | `POST /conexao/inicio` → `{state, appId, configId}`; `POST /conexao/cadastro` `{codigo, state, wabaId, phoneNumberId}` → conexão (Administrador) | `ConexaoDeConversasService`, `ConexaoDeConversasController`, `ConexaoDeConversas`, `ConversasProperties`, `configurar.tsx`, `AntesDeConectar.tsx` |
 
 **Pontos de encaixe já criados**
 - Envio por tipo: `conversas/EnvioPorTipo` (bean com `tipo()` e `preparar(...)`; o texto fica na própria fila). T-003 e T-006
@@ -277,3 +277,8 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 a T-007 pelo contrato.
   `lint`, `jest` inteiro e `mvn verify` inteiro ficam para o lote.
 - Vale enquanto: a documentação da Meta acima (29 e 30/12/2026) e o lote 6 como base. V441 a V443 são definitivas (já na `main`).
+
+## Antes de ligar a chave (revisão da #692, 02/01)
+
+- "Abrir WhatsApp" só deve ir para as Mensagens quando a consultoria conectou um número; hoje basta a chave da plataforma.
+- Com a trava "só os próprios alunos", "Nada marcado" considera só a própria agenda: ajustar o texto.
