@@ -76,7 +76,8 @@ export function FolhaDoCiclo({ dados, aoFechar }: { dados: CicloCompartilhado; a
     <Folha visivel titulo="Ciclo menstrual" largura={LARGURA_FOLHA_LARGA} aoFechar={aoFechar}>
       <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)} style={estilos.corpo}>
         <Texto variante="suave">Só leitura: quem registra é a aluna. Fase e previsão são estimativas, e nada aqui muda o treino ou a dieta.</Texto>
-        {lado ? (
+        {/* Só depois da medida: antes dela tudo nascia numa coluna e era refeito nas duas, e o que se ia tocar saía da página. */}
+        {largura === 0 ? null : lado ? (
           <View style={estilos.colunas}>
             <View style={estilos.esquerda}>{resumo}{doResumo}{doDia}{dados.dias ? null : datas}</View>
             <View style={estilos.direita}>{calendario}{dados.dias ? datas : null}{momentos}</View>
