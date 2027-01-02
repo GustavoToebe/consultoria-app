@@ -17,7 +17,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Com alergia ou intolerância na ficha, a dieta mostra Contém no alimento e, no que não foi conferido, pede para ver o rótulo. A classificação foi feita por IA, sem nutricionista.",
     "corpo": "- Vale no editor e na dieta do aluno, também sem internet.\n- Alimento que você criou, renomeou ou escreveu à mão fica como **não conferido**.\n- Para publicar mantendo um alimento com alerta, você confirma, e fica registrado.",
-    "prs": []
+    "prs": [
+      689
+    ]
   },
   {
     "id": "nov-2027-01-desconto-e-pagamento-parcial",
