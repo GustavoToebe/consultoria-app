@@ -10,7 +10,7 @@ name: Testes de tela (e2e)
 # Também por disparo manual, da branch que se quer testar:
 #   gh workflow run e2e.yml --ref <branch> -f specs="e2e/a.spec.ts e2e/b.spec.ts"
 #   gh run watch $(gh run list --workflow e2e.yml --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId') --exit-status
-# Sem `specs`, roda a suíte inteira.
+# Sem `specs`, roda a suíte inteira. `-f specs=essencial` roda só o essencial (não vale para mesclar).
 on:
   pull_request:
     branches: [main]
@@ -26,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       specs:
-        description: 'Specs separados por espaço (vazio = suíte inteira)'
+        description: 'Specs separados por espaço (vazio = suíte inteira; essencial = entrar, treino, publicar e cobrar)'
         required: false
         default: ''
       grep:
@@ -91,6 +91,12 @@ jobs:
             echo '::warning::O seletor de testes afetados falhou: roda a suíte inteira.'
           fi
           specs="${SPECS//$'\n'/ }"
+          # Suíte rápida, só à mão: entrar, registrar treino, publicar plano e cobrar.
+          if [ "$specs" = essencial ]; then
+            specs='e2e/entrada-por-publico.spec.ts e2e/concluir-treino.spec.ts e2e/liberacao-de-plano.spec.ts e2e/financeiro-cobranca-avulsa.spec.ts'
+            # Com `specs`, parte sem teste passa: um arquivo renomeado deixaria a suíte rápida verde sem testar nada.
+            for s in $specs; do [ -f "app/$s" ] || { echo "::error::Suíte rápida: app/$s não existe"; exit 1; }; done
+          fi
           read -ra lista <<< "$specs"
           modo=completa
           total=$E2E_PARTES

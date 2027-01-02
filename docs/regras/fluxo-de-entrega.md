@@ -31,13 +31,13 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
     preenchidos. PR que espera ajuste, decisão ou outra PR fica em rascunho, sem rodada na fila.
   - **`main` que só ganhou documentação** (`docs/` e `*.md` da raiz) não pede trazer a `main` para a PR: a suíte rodaria de novo
     à toa, e o `ci-mesclar.sh` aceita. `app/novidades/*.md` entra no build e não conta como documentação.
-  - **Medição (31/12), nos próximos dez lotes:** anotar em `docs/planos/tempos-de-entrega.md` a espera na fila, a suíte e o tempo
-    do merge até a produção.
+  - **Tempos medidos** (espera, suíte e produção): `docs/planos/tempos-de-entrega.md`.
 - **Falhou:** leia todas as falhas (todas as partes e jobs), corrija todas e rode no GitHub só as que falharam:
   1. `gh pr ready <n> --undo`, senão o push já dispara a suíte inteira.
   2. Um push com todas as correções. O rascunho roda de novo o que a PR inteira alcança, não só o que falhou.
   3. Spec que falhou e não aparece no log do job `escolher`: `gh workflow run e2e.yml --ref <branch> -f specs="e2e/a.spec.ts e2e/b.spec.ts"`
-     (até 6 partes). Esse disparo não vira check na PR: confira a execução.
+     (até 6 partes). Esse disparo não vira check na PR: confira a execução. `-f specs=essencial` é a suíte rápida (entrar, registrar
+     treino, publicar plano e cobrar): serve de conferência curta e não libera merge.
   4. Tudo verde: `gh pr ready <n>`, e a suíte inteira roda no lote.
   - `gh run rerun --failed` repete o commit antigo, sem a correção: não vale como conferência.
   - Culpa de uma entrega: tire-a do lote e siga com as outras. Teste que falha sem relação com a mudança: registre em "Erro que escapou" e
