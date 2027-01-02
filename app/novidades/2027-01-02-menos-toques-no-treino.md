@@ -9,7 +9,7 @@ area: Treino
 para: []
 status: publicado
 resumo: "Terminou o exercício? O próximo fica à mão mesmo com o descanso contando. Continuar treino volta ao exercício em que você estava, e Salvar treino fica sempre à vista."
-prs: []
+prs: [724]
 ---
 - **Descanso:** ele fica numa linha, e o botão para seguir aparece logo abaixo. Na última série do treino não há descanso.
 - **Treino de ontem:** se você esqueceu de concluir, a barra do treino em andamento abre a tela de salvar no dia certo.
