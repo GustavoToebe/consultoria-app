@@ -149,6 +149,9 @@ nome nunca no endereço.
   RESPONDER e só quem conectou o número). "É aluno" = ligada a ele, à inscrição que virou aluno ou com o telefone de um aluno
   (`VinculoDasConversas.deAluno`; 409 `WHATSAPP_CONVERSA_DE_ALUNO`): essa fica até o cadastro ser excluído ou anonimizado. Saem as
   mensagens, os arquivos do bucket e, no botão, o que a caixa ainda não aplicou. Auditoria `WHATSAPP_CONVERSA_APAGADA`, só com o id.
+  Na decisão de apagar, os 8 últimos dígitos iguais aos de um aluno já contam (Argentina 54/549, México 52/521).
+  **Limitação:** conversa só com `user_id` (sem telefone), ou de aluno que trocou de número e não teve a conversa ligada, é apagada
+  pelo prazo.
 - **D28 (escondidas, decisão do dono):** `GET ?filtro=ESCONDIDAS` e `DELETE /{id}/esconder` (`WHATSAPP_CONVERSA_REEXIBIDA`), só de
   quem conectou. Pela D13, quem herda o número herda também as escondidas.
 - **D20 (telas):** uma rota só, `/treinador/mensagens`. A conversa aberta, a busca e o rascunho ficam na memória: nada vai a endereço,
@@ -295,6 +298,8 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
   corrigida), jest afetado, `tsc` e eslint. **Sem nenhuma execução:** a regra dos 180 dias, a ordem dono antes de aluno no apagar e o
   número cru na caixa (não compilados), `FerramentasDeAjudaTest`, `Privacidade*`, `ExclusaoDeConta*` e o fim dos e2e. Só entra com a CI
   verde e revisão independente (permissão e LGPD).
+- PR #716, dois bloqueios da revisão (sem commit, não compilados nem rodados): erro numa consultoria não para a retenção das seguintes
+  e a decisão de apagar compara os 8 últimos dígitos (`ConversasRetencaoTest`).
 - **No merge:** se a `main` já tiver migration acima de V632, renumerar as três antes, com os totais nos testes.
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 a T-007 pelo contrato.
   `lint`, `jest` inteiro e `mvn verify` inteiro ficam para o lote.

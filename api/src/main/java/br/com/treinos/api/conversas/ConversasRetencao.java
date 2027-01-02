@@ -5,6 +5,8 @@ import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,6 +26,7 @@ import java.util.UUID;
 public class ConversasRetencao {
 
     static final int DIAS = 180;
+    private static final Logger LOG = LoggerFactory.getLogger(ConversasRetencao.class);
 
     private final ConsultoriaRepository consultorias;
     private final ConversaRepository conversas;
@@ -50,7 +53,11 @@ public class ConversasRetencao {
         Instant limite = LocalDate.ofInstant(agora, Fuso.BRASILIA).minusDays(DIAS).atStartOfDay(Fuso.BRASILIA).toInstant();
         int total = 0;
         for (Consultoria c : consultorias.findAll()) {
-            total += TenantContext.executarComo(c.getId(), () -> transacao.execute(s -> limparDa(c.getId(), limite)));
+            try {
+                total += TenantContext.executarComo(c.getId(), () -> transacao.execute(s -> limparDa(c.getId(), limite)));
+            } catch (RuntimeException e) {
+                LOG.warn("Retenção das conversas: a consultoria {} ficou de fora ({}).", c.getId(), e.getClass().getSimpleName());
+            }
         }
         return total;
     }
