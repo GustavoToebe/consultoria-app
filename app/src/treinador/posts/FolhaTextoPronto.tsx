@@ -10,7 +10,7 @@ import {
   comEstilo, contagemDePaginas, escritoNaPagina, LIMITES_DA_IMAGEM_DO_POST, logoDaPagina, moverPagina, novaPagina, PAGINAS_MAXIMAS, paletasDoPost,
   problemasDaPagina, textoDoProblema, TIPOS_DE_PAGINA, type MarcaDoPost, type PaginaEmEdicao,
 } from '../../dominio/post';
-import { comPapeis, dividirTexto, lugaresDasImagens, motivoDoTexto, nomeDoTexto } from '../../dominio/textoPronto';
+import { comPapeis, dividirTexto, lugaresDasImagens, motivoDoTexto, nomeDoTexto, podeAjustar } from '../../dominio/textoPronto';
 import { novoUid } from '../../dominio/uid';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA, RAIO_CONTROLE } from '../../tema/tokens';
@@ -24,6 +24,7 @@ import { useEnderecoDoBlob } from '../../ui/ImagemProtegida';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { CompararAjuste, PedirAjuste, useAjusteDoTexto } from './AjusteDoTexto';
 import { EscolhaDoEstilo } from './EscolhaDoEstilo';
 import { PreviaDaPagina } from './PreviaDaPagina';
 
@@ -36,8 +37,9 @@ export interface PostDoTexto extends Pick<DadosDoPost, 'titulo' | 'legenda' | 'd
 interface FotoEscolhida { id: string; foto: FotoPronta }
 
 /**
- * "Já tenho o texto": cola o texto e as imagens, confere a divisão e abre no editor. Nada vai para a IA nem para o servidor aqui;
- * as imagens sobem depois, no editor. A regra da divisão é `dominio/textoPronto`: nenhuma palavra muda nem some.
+ * "Já tenho o texto": cola o texto e as imagens, confere a divisão e abre no editor. As imagens sobem depois, no editor. A regra
+ * da divisão é `dominio/textoPronto`: nenhuma palavra muda nem some. Só o "Ajustar com o Over" leva o texto à IA, e o que ela
+ * propõe só entra quando a pessoa compara e escolhe usar.
  */
 export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFechar }: {
   documento: DocumentoDoPost;
@@ -56,7 +58,10 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
   const [paginas, setPaginas] = useState<PaginaEmEdicao[] | null>(null);
 
   const dividido = dividirTexto(texto);
-  const motivo = escolhendo ? 'Preparando as imagens.' : motivoDoTexto(dividido, fotos.length);
+  const comAjuste = comOver && podeAjustar(base.paginas);
+  const ajuste = useAjusteDoTexto(texto, comAjuste);
+  const { proposta } = ajuste;
+  const motivo = escolhendo ? 'Preparando as imagens.' : ajuste.ajustando ? `Espere o ${NOME_DO_AGENTE} terminar.` : motivoDoTexto(dividido, fotos.length);
   const baixar = async (id: string): Promise<Blob> => {
     const foto = fotos.find((f) => f.id === id)?.foto;
     if (!foto) throw new Error('Imagem fora da folha.');
@@ -83,12 +88,20 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
 
   if (!paginas) {
     return (
-      <Folha visivel titulo="Já tenho o texto" largura={LARGURA_FOLHA_LARGA} aoFechar={aoFechar} telaCheiaNoCelular
-        statusDoRodape={dividido.paginas.length ? <Texto variante="suave" aria-live="polite">{`Vai dar ${contagemDePaginas(dividido.paginas.length)}.`}</Texto> : null}
-        rodape={<Botao rotulo="Montar as páginas" desabilitado={motivo !== null} motivo={motivo ?? undefined} aoTocar={montar} />}>
+      <Folha visivel titulo={proposta ? 'Antes e depois' : 'Já tenho o texto'} largura={LARGURA_FOLHA_LARGA} aoFechar={aoFechar} telaCheiaNoCelular
+        statusDoRodape={proposta ? <Texto variante="suave">{`${proposta.creditos === 1 ? 'Gastou 1 crédito' : `Gastou ${proposta.creditos} créditos`}. Se fechar agora, o ajuste se perde.`}</Texto>
+          : dividido.paginas.length ? <Texto variante="suave" aria-live="polite">{`Vai dar ${contagemDePaginas(dividido.paginas.length)}.`}</Texto> : null}
+        rodape={proposta ? (
+          <LinhaDeAcoes>
+            <Botao rotulo="Ficar com o meu" tipo="secundario" aoTocar={ajuste.descartar} />
+            <Botao rotulo="Usar o ajustado" Icone={Check} aoTocar={() => { setTexto(proposta.depois); ajuste.descartar(); }} />
+          </LinhaDeAcoes>
+        ) : <Botao rotulo="Montar as páginas" desabilitado={motivo !== null} motivo={motivo ?? undefined} aoTocar={montar} />}>
+        {proposta ? <CompararAjuste proposta={proposta} /> : (
         <View style={estilos.corpo}>
-          <Campo rotulo="Seu texto" valor={texto} aoMudar={setTexto} linhas={12}
+          <Campo rotulo="Seu texto" valor={texto} aoMudar={(t) => { setTexto(t); ajuste.limparErro(); }} linhas={12} editable={!ajuste.ajustando}
             ajuda="Uma linha em branco começa outra página. Também vale “Página 1”, “Slide 1” ou “1/10”. Com “Legenda:” no fim, o resto vai para a legenda." />
+          {comAjuste && texto.trim() ? <PedirAjuste texto={texto} ajuste={ajuste} aoPedir={() => void ajuste.ajustar(base.paginas)} /> : null}
           <View style={estilos.grupo}>
             <Texto variante="rotulo">Imagens (opcional)</Texto>
             <View role="list" aria-label="Imagens do post" style={estilos.fotos}>
@@ -111,9 +124,10 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
             {erro ? <Alerta tom="perigo" texto={erro} /> : null}
           </View>
           <Texto variante="suave">
-            {`O texto entra como está: nenhuma palavra muda e não gasta créditos.${comOver ? ` No editor, “Refazer” pede ao ${NOME_DO_AGENTE} outra versão de uma página.` : ''}`}
+            {`Montar as páginas não muda nenhuma palavra nem gasta créditos.${comOver ? ` No editor, “Refazer” pede ao ${NOME_DO_AGENTE} outra versão de uma página.` : ''}`}
           </Texto>
         </View>
+        )}
       </Folha>
     );
   }

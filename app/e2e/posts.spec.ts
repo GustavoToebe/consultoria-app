@@ -260,6 +260,8 @@ for (const largura of LARGURAS) {
       await expect(montar).toBeDisabled();
       await folha.getByLabel('Seu texto').fill('Sem registro, você treina no escuro\n\nAnote na hora\nCarga e repetições.\n\nO que anotar\n- Carga\n- Repetições\n\nSalve para o próximo treino\n\nLegenda: Anote hoje.\n#treino #rotina');
       await expect(folha.getByText('Vai dar 4 páginas.')).toBeVisible();
+      // Sem o Over não há o que ajustar.
+      await expect(folha.getByRole('button', { name: /^Ajustar com o/ })).toHaveCount(0);
       const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Adicionar imagens' }).click()]);
       await seletor.setFiles({ name: 'foto-ficticia.png', mimeType: 'image/png', buffer: PNG });
       await expect(folha.getByRole('button', { name: 'Tirar a imagem 1' })).toBeVisible();
@@ -292,6 +294,61 @@ for (const largura of LARGURAS) {
       // Um voltar só: a folha que abriu com a tela não deixa nada para trás.
       await page.goBack();
       await naLista(page);
+    });
+
+    test('já tenho o texto: ajustar com o Over mostra o antes e o depois, só troca se usar e a falha mantém o texto', async ({ page }) => {
+      const MEU = 'anote o treino\n\nassim voce sabe o que fez';
+      const AJUSTADO = 'Anote o treino\n---\nAssim você sabe o que fez';
+      const pedidos: { chave: string; texto: string }[] = [];
+      let soltar = () => {};
+      const espera = new Promise<void>((r) => { soltar = r; });
+      const api = await abrir(page, { largura, posts: [], over: true, rotas: {
+        'POST /posts/ajuste': async (p, route) => {
+          pedidos.push(p.corpo as { chave: string; texto: string });
+          if (pedidos.length === 1) return json(route, { message: 'A IA não conseguiu escrever agora. Nada foi cobrado.', codigo: 'POST_IA_FALHOU' }, 502);
+          await espera;
+          return json(route, { texto: AJUSTADO, creditos: 3 });
+        },
+      } });
+      if (largura !== 390) await page.setViewportSize({ width: 1366, height: 800 });
+      await page.getByRole('button', { name: 'Novo post' }).click();
+      await page.getByRole('button', { name: /^Já tenho o texto/ }).click();
+      const folha = page.getByRole('dialog', { name: 'Já tenho o texto' });
+      const campo = folha.getByLabel('Seu texto');
+      const ajustar = folha.getByRole('button', { name: /^Ajustar com o Over/ });
+      await campo.fill(MEU);
+      await expect(folha.getByText('Previsto: de 2 a 4 créditos')).toBeVisible();
+
+      await ajustar.click();
+      await expect(folha.getByText('A IA não conseguiu escrever agora. Nada foi cobrado. O seu texto continua como estava.')).toBeVisible();
+      await expect(campo).toHaveValue(MEU);
+
+      // Dois toques, um pedido; enquanto ele não volta, o texto e o "Montar" esperam.
+      await ajustar.dblclick();
+      await expect(folha.getByText(/está ajustando o texto/)).toBeVisible();
+      await expect(campo).not.toBeEditable();
+      await expect(folha.getByRole('button', { name: /^Montar as páginas/ })).toBeDisabled();
+      await capturar(page, `texto-pronto-ajustando-${largura}`);
+      soltar();
+      const comparar = page.getByRole('dialog', { name: 'Antes e depois' });
+      await expect(comparar.getByRole('group', { name: 'Seu texto' })).toContainText('assim voce sabe');
+      await expect(comparar.getByRole('group', { name: 'Texto ajustado' })).toContainText('Assim você sabe');
+      await expect(comparar.getByText(/Gastou 3 créditos/)).toBeVisible();
+      expect(pedidos).toHaveLength(2);
+      // Repetir o mesmo texto repete a chave: quem já pagou não paga de novo.
+      expect(pedidos[1].chave).toBe(pedidos[0].chave);
+      await capturar(page, `texto-pronto-antes-depois-${largura}`);
+      await semRolagemLateral(page);
+
+      await comparar.getByRole('button', { name: 'Ficar com o meu' }).click();
+      await expect(campo).toHaveValue(MEU);
+      await ajustar.click();
+      await comparar.getByRole('button', { name: 'Usar o ajustado' }).click();
+      await expect(campo).toHaveValue(AJUSTADO);
+      await expect(folha.getByText('Vai dar 2 páginas.')).toBeVisible();
+      expect(gravados(api)).toEqual(['POST /posts/ajuste', 'POST /posts/ajuste', 'POST /posts/ajuste']);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
     });
 
     test('do zero: páginas, desfazer, texto longo avisa o corte e baixar salva antes', async ({ page }) => {

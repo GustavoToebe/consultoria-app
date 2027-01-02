@@ -1,4 +1,4 @@
-import { comPapeis, dividirTexto, lugaresDasImagens, motivoDoTexto, nomeDoTexto } from './textoPronto';
+import { comPapeis, dividirTexto, lugaresDasImagens, motivoDoAjuste, motivoDoTexto, nomeDoTexto, paginasDoAjuste, podeAjustar, tentativaDoAjuste } from './textoPronto';
 
 const COLADO = `SEM REGISTRO, VOCÊ TREINA NO ESCURO
 
@@ -109,4 +109,23 @@ test('o nome do post sai da primeira página, sem passar do limite', () => {
 test('trocar a ordem refaz a capa e a chamada final, sem mexer na lista nem na imagem', () => {
   const [capa, texto, , fim] = dividirTexto(COLADO).paginas;
   expect(comPapeis([fim, { ...texto, imagemId: 'x' }, capa]).map((p) => [p.tipo, p.fundo])).toEqual([['CAPA', 'LISO'], ['TEXTO', 'IMAGEM'], ['CHAMADA_FINAL', 'DESTAQUE']]);
+});
+
+test('ajuste: limite, páginas do previsto e post de feedback fora', () => {
+  expect(motivoDoAjuste('   ')).toMatch(/Cole o texto/);
+  expect(motivoDoAjuste('a'.repeat(6001))).toMatch(/6\.000/);
+  expect(motivoDoAjuste('a'.repeat(6000))).toBeNull();
+  // A mesma conta da API: 400 caracteres por página, de 1 a 10.
+  expect([0, 400, 401, 9000].map((n) => paginasDoAjuste('a'.repeat(n)))).toEqual([1, 1, 2, 10]);
+  expect(podeAjustar([{ tipo: 'TEXTO' }, { tipo: 'LISTA', origens: [] }])).toBe(true);
+  expect(podeAjustar([{ tipo: 'TEXTO' }, { tipo: 'FEEDBACKS' }])).toBe(false);
+  expect(podeAjustar([{ tipo: 'TEXTO', origens: ['a'] }])).toBe(false);
+});
+
+test('ajuste: a chave só muda quando o texto muda', () => {
+  let n = 0;
+  const nova = () => `chave-${++n}`;
+  const primeira = tentativaDoAjuste(null, 'Um', nova);
+  expect(tentativaDoAjuste(primeira, ' Um\n', nova)).toEqual(primeira);
+  expect(tentativaDoAjuste(primeira, 'Dois', nova)).toEqual({ chave: 'chave-2', texto: 'Dois' });
 });
