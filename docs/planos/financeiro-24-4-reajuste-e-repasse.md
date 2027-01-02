@@ -23,6 +23,7 @@ link antigo baixando o valor errado e o total do repasse não fechar com o "Rece
 | P2 | De quem é o recebimento | Do responsável que o aluno tinha **no mês**, com a porcentagem do mês; sem responsável vai em linha própria. Mês anterior ao atual é fechado: a troca vale do mês atual em diante (V671 guarda o valor de antes de cada troca). Antes da primeira troca vale o que estava vigente na V671. Estorno e pagamento retroativo ainda mudam o total do mês, para bater com o "Recebido" | Gustavo, 02/01 (histórico); detalhes da execução |
 | P3 | Conta | Porcentagem (0 a 100, 2 casas) sobre o total do membro, arredondada uma vez (metade para cima); o total do repasse é a soma das linhas | Execução, **a confirmar** |
 | P4 | Quem vê e muda | `FINANCEIRO_LER` + `EQUIPE_LER` para ver, com `FINANCEIRO_ALTERAR` para mudar a porcentagem; "só os próprios alunos" não acessa nenhuma das duas funções | Execução, **a confirmar** |
+| P5 | Primeira porcentagem de um membro | A tela pergunta "A partir de qual mês?" (atual marcado; anteriores com pagamento, cada um com o valor); vale do escolhido em diante. Depois de salva, mudar não altera mês fechado | Gustavo, 02/01; "primeira" = por membro, e "sem dado" = mês sem pagamento dos alunos dele: execução, **a confirmar** |
 
 ## Passos
 - [ ] 1. API: reajuste (prévia e aplicar), repasse e V639 — commit/run: sem commit. Compila com as regras do Error Prone; ArquiteturaTest, CatalogoPermissoesTest e ObjetoDaAuditoriaTest passam (50). **Nenhum teste com banco rodou** (fila do PC sem memória, saída 75)
@@ -31,6 +32,7 @@ link antigo baixando o valor errado e o total do repasse não fechar com o "Rece
 - [ ] 4. Repasse de mês fechado (02/01, branch repasse-historico-53): V671 `repasse_anterior` (número provisório), troca registrada na edição, no lote,
   na importação e na porcentagem; botão só no mês atual — commit/run: sem commit. No PC (02/01): compilou e `GravadorDaImportacaoTest` passou; em `ReajusteERepasseIntegrationTest` 8 de 10, as 2 novas caíram no preparo do teste, já ajustado
   **sem nova execução** (fila sem memória, saída 75). **Sem rodar:** Flyway, PapeisBanco, Arquitetura, jest, e2e e capturas. Revisão independente (dinheiro e migration) pendente
+- [ ] 5. A partir de qual mês na primeira definição (02/01, branch repasse-a-partir-de; sem migration) — commit/run: sem commit. **Nenhum teste rodou** (02/01: teste no PC proibido; só eslint dos arquivos do app): API, jest, typecheck, e2e e capturas ficam com a CI no PR em rascunho. Revisão independente (dinheiro) pendente
 
 ## Fora do escopo
 - Reajuste por percentual e opção de incluir quem tem valor combinado (muda-se no "Alterar" de cada um).

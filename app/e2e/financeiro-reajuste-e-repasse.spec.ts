@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-import type { LinhaDoRepasse, PlanoResponse, ReajusteResponse } from '../src/api/financeiroTipos';
+import type { LinhaDoRepasse, MesDoRepasse, PlanoResponse, ReajusteResponse } from '../src/api/financeiroTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { estadoFinanceiro, rotasDoFinanceiro } from './financeiro-falso';
@@ -47,8 +47,19 @@ interface Opcoes {
   permissoes?: string[];
   administrador?: boolean;
   linhas?: LinhaDoRepasse[];
+  /** O que a prévia oferece a quem ainda não tem porcentagem (a primeira definição). */
+  meses?: MesDoRepasse[];
   rotas?: RespostasApi;
 }
+
+const mesDoFalso = (mes: string, recebidoCentavos: number, repasseCentavos: number | null): MesDoRepasse => ({ mes, recebidoCentavos, repasseCentavos });
+/** O atual primeiro, como a API manda. */
+const MESES: MesDoRepasse[] = [
+  mesDoFalso('2026-10', 123_456_789, 12_345_679),
+  mesDoFalso('2026-09', 250_000, 25_000),
+  mesDoFalso('2026-07', 7, 1),
+];
+const BRUNO = 'Treinador Fictício Bruno com um nome bem comprido para a linha quebrar';
 
 const repasseDe = (mes: string, linhas: LinhaDoRepasse[]) => ({
   mes, parcial: mes === '2026-10', linhas,
@@ -83,7 +94,10 @@ async function preparar(page: Page, o: Opcoes = {}) {
       return json(route, resposta);
     },
     'GET /financeiro/repasse': (p, route) => json(route, repasseDe(p.busca.get('mes')!, linhas)),
-    'POST /financeiro/repasse/{id}/previa': (p, route) => json(route, comPercentual(p.caminho, p.corpo)),
+    'POST /financeiro/repasse/{id}/previa': (p, route) => {
+      const primeira = linhas.find((x) => x.usuarioId === p.caminho.split('/')[3])!.percentual === null;
+      return json(route, { ...comPercentual(p.caminho, p.corpo), meses: primeira ? o.meses ?? MESES : [] });
+    },
     'PUT /financeiro/repasse/{id}': (p, route) => {
       const novo = comPercentual(p.caminho, p.corpo);
       linhas.splice(linhas.findIndex((x) => x.usuarioId === novo.usuarioId), 1, novo);
@@ -242,4 +256,70 @@ test('quem não é Administrador vê o repasse, sem o botão de mudar a porcenta
   await page.goto('/treinador/financeiro?aba=lancamentos&parte=repasse');
   await expect(page.getByRole('list', { name: 'Repasse por membro' }).getByRole('listitem')).toHaveCount(3);
   await expect(page.getByRole('button', { name: /^Porcentagem de / })).toHaveCount(0);
+});
+
+for (const largura of LARGURAS) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    test(`repasse: a primeira porcentagem pergunta a partir de qual mês, com o atual marcado (${largura} px, ${tema})`, async ({ page }) => {
+      const api = await preparar(page, { largura, tema });
+      await page.goto('/treinador/financeiro?aba=lancamentos&parte=repasse');
+      await page.getByRole('button', { name: `Porcentagem de ${BRUNO}` }).click();
+      const folha = page.getByRole('dialog', { name: `Porcentagem de ${BRUNO}` });
+      const pergunta = folha.getByRole('radiogroup', { name: 'A partir de qual mês?' });
+      await expect(pergunta).toHaveCount(0);
+      await folha.getByLabel('Porcentagem do recebido').fill('10');
+      await expect(pergunta.getByRole('radio')).toHaveCount(3);
+      await expect(pergunta.getByRole('radio', { name: 'Outubro de 2026 (mês atual)' })).toBeChecked();
+      await expect(pergunta.getByText(`Recebido R$${NB}2.500,00. Repasse R$${NB}250,00`)).toBeVisible();
+      await pergunta.getByRole('radio', { name: 'Setembro de 2026' }).click();
+      await expect(pergunta.getByRole('radio', { name: 'Setembro de 2026' })).toBeChecked();
+      await expect(folha.getByText('Vale do mês escolhido em diante. Depois de salvar, mudar não altera mês fechado.')).toBeVisible();
+      // Mudar a porcentagem não volta a escolha para o mês atual.
+      await folha.getByLabel('Porcentagem do recebido').fill('20');
+      await expect(folha.getByRole('button', { name: 'Salvar porcentagem' })).toBeEnabled();
+      await expect(pergunta.getByRole('radio', { name: 'Setembro de 2026' })).toBeChecked();
+      await semRolagemLateral(page);
+      await pergunta.getByRole('radio', { name: 'Julho de 2026' }).scrollIntoViewIfNeeded();
+      await capturar(page, `repasse-primeira-${largura}-${tema}`);
+      await folha.getByRole('button', { name: 'Salvar porcentagem' }).click();
+      await expect(page.getByText('Porcentagem salva.')).toBeVisible();
+      expect(api.de('PUT', /repasse\/u2$/)).toEqual([{ percentual: 20, aPartirDe: '2026-09' }]);
+      // Salva, a pergunta não volta.
+      await page.getByRole('button', { name: `Porcentagem de ${BRUNO}` }).click();
+      await folha.getByLabel('Porcentagem do recebido').fill('30');
+      await expect(folha.getByRole('button', { name: 'Salvar porcentagem' })).toBeEnabled();
+      await expect(pergunta).toHaveCount(0);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('repasse: primeira porcentagem sem nada recebido oferece só o mês atual, com traço', async ({ page }) => {
+  const api = await preparar(page, { largura: 390, meses: [mesDoFalso('2026-10', 0, null)] });
+  await page.goto('/treinador/financeiro?aba=lancamentos&parte=repasse');
+  await page.getByRole('button', { name: `Porcentagem de ${BRUNO}` }).click();
+  const folha = page.getByRole('dialog', { name: `Porcentagem de ${BRUNO}` });
+  await folha.getByLabel('Porcentagem do recebido').fill('10');
+  await expect(folha.getByRole('radio')).toHaveCount(1);
+  await expect(folha.getByText('Nenhum pagamento até agora. Repasse —')).toBeVisible();
+  await semRolagemLateral(page);
+  await capturar(page, 'repasse-primeira-sem-dado-390');
+  await folha.getByRole('button', { name: 'Salvar porcentagem' }).click();
+  await expect(page.getByText('Porcentagem salva.')).toBeVisible();
+  expect(api.de('PUT', /repasse\/u2$/)).toEqual([{ percentual: 10, aPartirDe: '2026-10' }]);
+});
+
+test('repasse: recusa da primeira porcentagem aparece na folha e fechar relê a lista', async ({ page }) => {
+  const recusa = 'A porcentagem deste membro já foi definida: ela agora só muda do mês atual em diante.';
+  const api = await preparar(page, { rotas: { 'PUT /financeiro/repasse/{id}': (_p, route) => json(route, erroApi(409, recusa, 'REPASSE_JA_DEFINIDO').corpo, 409) } });
+  await page.goto('/treinador/financeiro?aba=lancamentos&parte=repasse');
+  await page.getByRole('button', { name: `Porcentagem de ${BRUNO}` }).click();
+  const folha = page.getByRole('dialog', { name: `Porcentagem de ${BRUNO}` });
+  await folha.getByLabel('Porcentagem do recebido').fill('10');
+  await folha.getByRole('button', { name: 'Salvar porcentagem' }).click();
+  await expect(folha.getByText(recusa)).toBeVisible();
+  await capturar(page, 'repasse-primeira-recusa-1366');
+  const lidas = api.de('GET', /financeiro\/repasse$/).length;
+  await folha.getByRole('button', { name: 'Cancelar' }).click();
+  await expect.poll(() => api.de('GET', /financeiro\/repasse$/).length).toBeGreaterThan(lidas);
 });

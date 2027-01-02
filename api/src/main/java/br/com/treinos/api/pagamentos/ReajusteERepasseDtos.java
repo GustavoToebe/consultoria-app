@@ -39,6 +39,13 @@ public final class ReajusteERepasseDtos {
     public record LinhaDoRepasse(UUID usuarioId, String nome, boolean ativo, BigDecimal percentual, long alunos,
                                  long recebidoCentavos, Long repasseCentavos) { }
 
+    /** Um mês de onde a primeira porcentagem pode valer; sem nada recebido nele, o repasse é nulo. */
+    public record MesDoRepasse(String mes, long recebidoCentavos, Long repasseCentavos) { }
+
+    /** A {@link LinhaDoRepasse} com a porcentagem pedida e, só na primeira definição, os {@code meses} (o atual primeiro). */
+    public record PreviaDoRepasse(UUID usuarioId, String nome, boolean ativo, BigDecimal percentual, long alunos,
+                                  long recebidoCentavos, Long repasseCentavos, List<MesDoRepasse> meses) { }
+
     public record RepasseResponse(String mes, boolean parcial, long recebidoCentavos, long repasseCentavos,
                                   List<LinhaDoRepasse> linhas) { }
 }

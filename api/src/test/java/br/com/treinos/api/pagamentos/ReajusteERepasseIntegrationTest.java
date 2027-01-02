@@ -627,4 +627,122 @@ class ReajusteERepasseIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("delete from aluno where id = ?::uuid", apagado.toString());
         assertThat(guardados("aluno_id", apagado)).isZero();
     }
+
+    // ---- a partir de qual mês (só na primeira definição) ----
+
+    private static String repasseDoMembro(JsonNode quem) {
+        return "/financeiro/repasse/" + idDoUsuario(quem);
+    }
+
+    private static Map<String, Object> desde(String percentual, YearMonth mes) {
+        return Map.of("percentual", percentual, "aPartirDe", mes.toString());
+    }
+
+    /** "mês/recebido/repasse" de cada mês que a prévia oferece, com "-" no que vem nulo. */
+    private List<String> meses(JsonNode quem, String percentual) throws Exception {
+        List<String> lidos = new ArrayList<>();
+        api.post(repasseDoMembro(quem) + "/previa", admin, Map.of("percentual", percentual), 200).get("meses").forEach(m ->
+                lidos.add(m.get("mes").asString() + "/" + m.get("recebidoCentavos").asLong() + "/"
+                        + (m.get("repasseCentavos").isNull() ? "-" : m.get("repasseCentavos").asLong())));
+        return lidos;
+    }
+
+    @Test
+    void primeiraPorcentagemValeDoMesEscolhidoEMudarDepoisNaoAlteraMesFechado() throws Exception {
+        JsonNode ana = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        JsonNode bia = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        YearMonth este = YearMonth.from(hoje);
+        YearMonth tres = este.minusMonths(3);
+        YearMonth dois = este.minusMonths(2);
+        UUID aluno = alunoDe(ana);
+        pagarEm(aluno, 1_000, tres.atDay(1));
+        pagarEm(aluno, 2_000, passado.atDay(1));
+        pagarEm(aluno, 300, hoje);
+        pagarEm(alunoDe(bia), 700, dois.atDay(1));
+        // Era da Bia quando pagou o mês passado e hoje é da Ana: o mês é da Bia.
+        UUID trocado = alunoDe(bia);
+        pagarEm(trocado, 900, passado.atDay(1));
+        editarResponsavel(trocado, ana);
+
+        // Do mês atual para trás, só os meses com pagamento dos alunos dela.
+        assertThat(meses(ana, "10")).containsExactly(este + "/300/30", passado + "/2000/200", tres + "/1000/100");
+        assertThat(meses(bia, "10")).containsExactly(este + "/0/-", passado + "/900/90", dois + "/700/70");
+
+        api.put(repasseDoMembro(ana), admin, desde("10", passado), 204);
+        assertThat(resumo(tres, ana)).isEqualTo("1000/-/-");
+        assertThat(resumo(passado, ana)).isEqualTo("2000/10/200");
+        assertThat(resumo(este, ana)).isEqualTo("300/10/30");
+        assertThat(meses(ana, "20")).isEmpty();
+
+        // Tentar de novo o mesmo pedido não grava nem audita; outro mês ou outro valor com mês é recusado.
+        api.put(repasseDoMembro(ana), admin, desde("10", passado), 204);
+        assertThat(eventos("REPASSE_PERCENTUAL_ALTERADO")).isEqualTo(1);
+        assertThat(codigo(api.put(repasseDoMembro(ana), admin, desde("10", tres), 409))).isEqualTo("REPASSE_JA_DEFINIDO");
+        assertThat(codigo(api.put(repasseDoMembro(ana), admin, desde("20", este), 409))).isEqualTo("REPASSE_JA_DEFINIDO");
+
+        porcentagem(ana, "50");
+        assertThat(resumo(tres, ana)).isEqualTo("1000/-/-");
+        assertThat(resumo(passado, ana)).isEqualTo("2000/10/200");
+        assertThat(resumo(este, ana)).isEqualTo("300/50/150");
+
+        // Tirar a porcentagem não devolve o direito de escolher o mês.
+        api.put(repasseDoMembro(ana), admin, Collections.singletonMap("percentual", null), 204);
+        assertThat(meses(ana, "30")).isEmpty();
+        api.put(repasseDoMembro(ana), admin, desde("30", tres), 409);
+        assertThat(resumo(passado, ana)).isEqualTo("2000/10/200");
+    }
+
+    @Test
+    void mesDaPrimeiraPorcentagemFuturoSemDadoOuSemPermissaoERecusado() throws Exception {
+        JsonNode ana = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        JsonNode financeiro = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER", "FINANCEIRO_ALTERAR", "EQUIPE_LER"), false);
+        JsonNode estranho = api.novoTreinador();
+        YearMonth este = YearMonth.from(hoje);
+        pagarEm(alunoDe(ana), 1_000, passado.atDay(1));
+        String caminho = repasseDoMembro(ana);
+
+        api.put(caminho, admin, desde("10", este.plusMonths(1)), 400);
+        api.put(caminho, admin, Map.of("percentual", "10", "aPartirDe", "2026-13"), 400);
+        api.put(caminho, admin, Map.of("percentual", "10", "aPartirDe", 202610), 400);
+        assertThat(codigo(api.put(caminho, admin, desde("10", passado.minusMonths(1)), 422)))
+                .isEqualTo("REPASSE_MES_SEM_DADO");
+        Map<String, Object> semPorcentagem = new LinkedHashMap<>();
+        semPorcentagem.put("percentual", null);
+        semPorcentagem.put("aPartirDe", passado.toString());
+        api.put(caminho, admin, semPorcentagem, 422);
+        api.put(caminho, financeiro, desde("10", passado), 403);
+        api.put(caminho, estranho, desde("10", passado), 404);
+        assertThat(guardados("membro_id", idDoUsuario(ana))).isZero();
+        assertThat(eventos("REPASSE_PERCENTUAL_ALTERADO")).isZero();
+
+        // O mês atual vale mesmo sem nada recebido ainda.
+        assertThat(meses(ana, "10")).containsExactly(este + "/0/-", passado + "/1000/100");
+        api.put(caminho, admin, desde("10", este), 204);
+        assertThat(resumo(passado, ana)).isEqualTo("1000/-/-");
+    }
+
+    @Test
+    void duasPrimeirasDefinicoesAoMesmoTempoSoUmaVale() throws Exception {
+        JsonNode ana = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER"), false);
+        pagarEm(alunoDe(ana), 1_000, passado.atDay(1));
+        CountDownLatch largada = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> a = pool.submit(() -> { largada.await(); return gravar(ana, desde("10", passado)); });
+            Future<Integer> b = pool.submit(() -> { largada.await(); return gravar(ana, desde("20", YearMonth.from(hoje))); });
+            largada.countDown();
+            assertThat(List.of(a.get(), b.get())).containsExactlyInAnyOrder(204, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(guardados("membro_id", idDoUsuario(ana))).isEqualTo(1);
+        assertThat(eventos("REPASSE_PERCENTUAL_ALTERADO")).isEqualTo(1);
+    }
+
+    private int gravar(JsonNode quem, Map<String, Object> corpo) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.put(repasseDoMembro(quem)).header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(corpo)))
+                .andReturn().getResponse().getStatus();
+    }
 }

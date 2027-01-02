@@ -71,4 +71,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from Usuario u where u.id = :id")
     Optional<Usuario> buscarParaAlterar(UUID id);
+
+    /** A mesma trava, só em usuário desta consultoria (repasse: duas primeiras definições ao mesmo tempo). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Usuario u where u.id = :id and u.consultoriaId = :consultoriaId")
+    Optional<Usuario> travarDaConsultoria(UUID id, UUID consultoriaId);
 }

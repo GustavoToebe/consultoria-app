@@ -31,10 +31,24 @@ public class HistoricoDoRepasse {
                 + "values (?, ?, ?, ?) on conflict do nothing", TenantContext.get(), mesFechado(), alunoId, anterior);
     }
 
-    /** {@code anterior} nulo é "sem porcentagem". */
-    void percentualAte(UUID membroId, BigDecimal anterior) {
+    /** {@code anterior} nulo é "sem porcentagem"; {@code desde} é o primeiro mês que a porcentagem nova alcança. */
+    void percentualAte(UUID membroId, BigDecimal anterior, YearMonth desde) {
         banco.update("insert into repasse_anterior (consultoria_id, ate_mes, membro_id, percentual) "
-                + "values (?, ?, ?, ?) on conflict do nothing", TenantContext.get(), mesFechado(), membroId, anterior);
+                + "values (?, ?, ?, ?) on conflict do nothing", TenantContext.get(), desde.minusMonths(1).atDay(1), membroId,
+                anterior);
+    }
+
+    /** Já houve troca de porcentagem deste membro (definir a primeira e tirar também contam). */
+    boolean trocouPercentual(UUID membroId) {
+        return Boolean.TRUE.equals(banco.queryForObject("select exists (select 1 from repasse_anterior "
+                + "where consultoria_id = ? and membro_id = ?)", Boolean.class, TenantContext.get(), membroId));
+    }
+
+    /** A porcentagem começou em {@code desde}: o que torna seguro repetir o pedido da primeira definição. */
+    boolean comecouEm(UUID membroId, YearMonth desde) {
+        return Boolean.TRUE.equals(banco.queryForObject("select exists (select 1 from repasse_anterior "
+                + "where consultoria_id = ? and membro_id = ? and ate_mes = ? and percentual is null)", Boolean.class,
+                TenantContext.get(), membroId, desde.minusMonths(1).atDay(1)));
     }
 
     /** Alunos cujo responsável no mês não é o de hoje; o valor nulo é "sem responsável". */

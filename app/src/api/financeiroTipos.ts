@@ -1433,6 +1433,16 @@ export interface LinhaDoRepasse {
   recebidoCentavos: number;
   repasseCentavos: number | null;
 }
+/** Um mês de onde a primeira porcentagem pode valer; sem nada recebido nele, `repasseCentavos` é nulo. */
+export interface MesDoRepasse {
+  mes: string;
+  recebidoCentavos: number;
+  repasseCentavos: number | null;
+}
+/** O "depois" da confirmação. `meses` (o atual primeiro) só vem na primeira definição da porcentagem do membro. */
+export interface PreviaDoRepasse extends LinhaDoRepasse {
+  meses: MesDoRepasse[];
+}
 export interface RepasseResponse {
   mes: string;
   parcial: boolean;
