@@ -467,7 +467,7 @@ class CuidadosIntegrationTest extends AbstractIntegrationTest {
         registrar(lesao());
         String id = api.ler(enviar(treinador, PDF, Map.of(), 200)).path("id").asString();
         String chave = chaveDoAnexo(id);
-        // Linha antiga, de antes da V624: a tabela ficou parada, mas ainda é apagada na anonimização.
+        // Linha antiga, de antes da V627: a tabela ficou parada, mas ainda é apagada na anonimização.
         banco.update("insert into lesao_aluno(id, consultoria_id, aluno_id, regiao, situacao, data_inicio, registrado_por) "
                 + "select gen_random_uuid(), consultoria_id, aluno_id, 'Joelho', 'ATIVA', date '2026-09-01', informado_por "
                 + "from cuidado_saude where aluno_id = ?", alunoId);

@@ -98,7 +98,7 @@ Escolhas da E2 onde o plano não dizia (a confirmar):
 
 Feito: V611, os campos na API, `dominio/registroDoDiaDoCiclo.ts`, `anelDoCiclo`, tipos e rotas. Falta a tela.
 
-**O que para no merge (D5).** A V625 (era V611) refaz dois CHECK de `ciclo_dia`, tabela que já existe: pela regra do
+**O que para no merge (D5).** A V628 (era V611) refaz dois CHECK de `ciclo_dia`, tabela que já existe: pela regra do
 `classificar-migrations.sh` ela é `quebra` (conferir depois do commit; o script só enxerga o que está commitado) e o `atualizar.sh`
 da Central (`trocar_slot_da_api`, modo `parar-antes`, lido em `origin/main` no commit `cd26310`) para e remove o slot no ar **antes**
 de subir o novo.
@@ -134,7 +134,7 @@ Escolhas onde o plano não dizia (a confirmar):
 
 ### Publicação da E3, junto com os cuidados (A1) (31/12)
 
-Junção com a `main` e com os cuidados (01/01/2027): a migration do ciclo é a **V625** e a dos cuidados, a **V624** (a `main` vai até a
+Junção com a `main` e com os cuidados (01/01/2027): a migration do ciclo é a **V628** e a dos cuidados, a **V627** (a `main` vai até a
 V623); 288 migrations. Conferir a `main` na hora do merge: o Flyway roda sem `out-of-order`, então migration menor que ainda não
 subiu precisa ir antes ou trocar de número. Uma parada só, na hora de menos uso, depois de ensaio numa cópia do banco e backup
 conferido. A chave do ciclo continua desligada.
@@ -445,7 +445,7 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
     que leia o ciclo; lembrete em cada momento e desligado junto.
   - Jest: fase só no Ciclo natural; troca de momento reinicia a conta; sem momento informado.
   - E2e: ligar escolhendo nível; quem já usa vê o aviso e nada muda; masculino, Outro e não informado sem nada do ciclo; Meus dados explica.
-- [x] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra em 9f0ad63ba (migration hoje V625); tela pronta no worktree, aguarda o lote — commit/run: —
+- [x] E3. **Tela da aluna** (`ciclo-e3`): anel, registro do dia, calendário, Início e convite; migration de `ciclo_dia`. API e regra em 9f0ad63ba (migration hoje V628); tela pronta no worktree, aguarda o lote — commit/run: —
   - Executor: `executor` (migration, campos e regra de salvar), depois `executor-front`.
   - Jest: fila de salvar (um por vez, vale o último), Desfazer, dia vazio apaga, seleção do período.
   - API: dia só com energia; valores inválidos; sintomas antigos legíveis; aceite da versão 2 exigido.

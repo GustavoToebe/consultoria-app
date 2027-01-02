@@ -216,7 +216,7 @@ public class AnonimizacaoService {
 
         // Dado sensível: apaga as linhas (entidades normais) e limpa o texto livre das imutáveis por SQL nativo.
         pesos.deleteAll(pesos.findByAlunoIdOrderByDataAsc(alunoId));
-        // Cuidados de saúde e liberações médicas (V624), e a cópia parada das lesões antigas, que ainda é dado de saúde.
+        // Cuidados de saúde e liberações médicas (V627), e a cópia parada das lesões antigas, que ainda é dado de saúde.
         cuidados.apagarDoAluno(alunoId);
         liberacoes.apagarDoAluno(consultoriaId, alunoId);
         lesoes.apagarDoAluno(alunoId);

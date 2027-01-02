@@ -1762,7 +1762,7 @@ export interface ProgressoPonto {
   perfil?: string | null;
 }
 
-// ---- Cuidados de saúde (V624; espelho de `CuidadoDtos.java`). Dado de saúde: só na tela, nunca em log, URL ou mensagem. ----
+// ---- Cuidados de saúde (V627; espelho de `CuidadoDtos.java`). Dado de saúde: só na tela, nunca em log, URL ou mensagem. ----
 
 export type TipoDeCuidado =
   | 'ALERGIA_ALIMENTAR' | 'INTOLERANCIA' | 'OUTRA_ALERGIA' | 'LESAO' | 'DOR' | 'CONDICAO_DE_SAUDE' | 'CIRURGIA' | 'MEDICAMENTO'
