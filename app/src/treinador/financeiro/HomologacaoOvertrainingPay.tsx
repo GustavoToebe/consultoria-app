@@ -463,6 +463,22 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
                   />
                 ) : null}
 
+                {criando ? (
+                  <Campo
+                    rotulo="Site próprio (opcional)"
+                    valor={estado.site}
+                    ajuda="Em branco, o Asaas recebe o endereço deste app como o seu site. Com site próprio, vale o seu, e a página do cartão pode não voltar sozinha para o app depois de pago."
+                    aoMudar={(site) => {
+                      mudar({ site });
+                      setErros((e) => ({ ...e, site: undefined }));
+                    }}
+                    erro={erros.site ?? null}
+                    placeholder="www.seusite.com.br"
+                    autoCapitalize="none"
+                    inputMode="url"
+                    maxLength={190}
+                  />
+                ) : null}
               </View>
 
               {/* Endereço e renda */}

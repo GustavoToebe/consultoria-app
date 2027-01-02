@@ -35,7 +35,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "Em Pagar no app, Pagar com cartão abre a página do Asaas por cima do app. O app confere o pagamento sozinho.",
-    "corpo": "- Você informa o cartão só na página do Asaas. O app não recebe nem guarda os dados dele.\n- Fechou sem pagar? A cobrança continua em aberto.",
+    "corpo": "- Você informa o cartão só na página do Asaas. O app não recebe nem guarda os dados dele.\n- Confirmado o pagamento, o app fecha a janela do cartão; se o navegador não deixar, ele avisa que você pode fechar.\n- Fechou sem pagar? A cobrança continua em aberto.",
     "prs": []
   },
   {
@@ -197,7 +197,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "Em Planos, Reajustar alunos leva o preço atual a quem já contratou, com o antes e o depois de cada um. Em Movimentações, Repasse mostra a porcentagem de cada membro sobre o que foi recebido no mês.",
-    "corpo": "- **Reajustar alunos** fica no menu do plano. Pagas e vencidas não mudam, e nada é cobrado nem enviado.\n- **Repasse** é só um relatório: a porcentagem de cada membro sobre o recebido dos alunos dele. Nada é pago nem lançado. Só o Administrador muda a porcentagem.",
+    "corpo": "- **Reajustar alunos** fica no menu do plano. Pagas e vencidas não mudam, e nada é cobrado nem enviado. Pagamento já gerado e não pago é cancelado antes de mudar o valor.\n- **Repasse** é só um relatório: a porcentagem de cada membro sobre o recebido dos alunos dele. Nada é pago nem lançado. Só o Administrador muda a porcentagem.",
     "prs": [
       686
     ]

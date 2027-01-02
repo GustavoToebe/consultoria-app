@@ -1,5 +1,4 @@
 import * as Clipboard from 'expo-clipboard';
-import * as WebBrowser from 'expo-web-browser';
 import { CheckCircle2, Copy, CreditCard, Lock, QrCode, ShieldCheck, Zap } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, View } from 'react-native';
@@ -17,6 +16,7 @@ import { centavosParaTela, dataHoraParaTela, dataParaTela } from '../../dominio/
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { ICONE_DO_SELO } from '../../treinador/iconesDosSelos';
+import { fecharPagamento } from '../../ui/abrirPagamento';
 import { abrirPagamentoComAviso } from '../../ui/abrirPagamentoComAviso';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -42,7 +42,7 @@ interface Props {
  * Pagamento do aluno pelo Overtraining Pay: Pix imediato com QR Code dentro do app e cartão pela página de pagamento do
  * Asaas, aberta por cima do app (`/overtraining-pay/fatura`), que volta pela rota `/pagamento-conferindo`. O app nunca vê nem
  * guarda dado de cartão. Com o Pix gerado ou a página do cartão aberta, a situação é conferida a cada 4 s e na volta ao app;
- * PAGA fecha o ciclo e atualiza a lista.
+ * PAGA fecha o ciclo, atualiza a lista e fecha a janela do cartão (só a API confirma: o retorno do navegador não fecha nada).
  */
 export function FolhaCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar, aoConfirmarPagamento }: Props) {
   return (
@@ -82,6 +82,9 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
 
   const [abrindoFatura, setAbrindoFatura] = useState(false);
   const [faturaAberta, setFaturaAberta] = useState(false);
+  const [janelaFicou, setJanelaFicou] = useState(false);
+  // Só fecha a janela que esta folha abriu: a referência guardada pode ser a de outra cobrança.
+  const abriuFaturaRef = useRef(false);
 
   const ocupadoRef = useRef(false);
   const consultandoRef = useRef(false);
@@ -103,8 +106,10 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
         .then((res) => {
           if (!ativo) return;
           if (res.situacao === 'PAGA') {
-            // Só o iOS deixa o app fechar o navegador que abriu por cima.
-            if (Platform.OS === 'ios') Promise.resolve(WebBrowser.dismissBrowser()).catch(() => undefined);
+            if (abriuFaturaRef.current) {
+              abriuFaturaRef.current = false;
+              fecharPagamento().then((fechou) => setJanelaFicou(!fechou)).catch(() => setJanelaFicou(true));
+            }
             setConfirmado(true);
             aoConfirmarRef.current();
           }
@@ -199,6 +204,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
     // A conferência começa com o link na mão: no iOS a espera de abrir só termina quando a pessoa fecha o navegador.
     const buscar = () => faturaOvertrainingPay(cobranca.id, precisaDoCpf ? somenteDigitos(cpfPix) : undefined)
       .then((res) => {
+        abriuFaturaRef.current = true;
         setFaturaAberta(true);
         return res;
       });
@@ -240,6 +246,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
           <Texto>
             Recebemos a confirmação desta cobrança. O seu plano já foi atualizado.
           </Texto>
+          {janelaFicou ? <Texto role="status">Pagamento confirmado, pode fechar a janela.</Texto> : null}
           <Botao rotulo="Fechar" tipo="primario" cheio aoTocar={aoFechar} />
         </View>
       ) : (

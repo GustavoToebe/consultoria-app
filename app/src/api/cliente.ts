@@ -539,7 +539,7 @@ interface GerenteDeTravas {
  * espera a primeira gravar o cookie novo e manda o refresh já rotacionado. Sem `navigator.locks` (e no nativo, que tem
  * um só processo) segue direto.
  */
-function entreAbas<T>(tarefa: () => Promise<T>): Promise<T> {
+export function entreAbas<T>(tarefa: () => Promise<T>): Promise<T> {
   const travas = WEB_NAVEGADOR && typeof navigator !== 'undefined' ? (navigator as { locks?: GerenteDeTravas }).locks : undefined;
   return travas ? travas.request(NOME_TRAVA_RENOVACAO, tarefa) : tarefa();
 }

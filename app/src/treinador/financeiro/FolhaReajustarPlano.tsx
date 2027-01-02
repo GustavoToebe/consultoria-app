@@ -4,7 +4,7 @@ import type { PlanoResponse, ReajusteRequest, ReajusteResponse } from '../../api
 import { previaDoReajuste, reajustarPlano } from '../../api/rotas';
 import { textoDoValorDoPlano } from '../../dominio/planosComerciais';
 import {
-  AVISO_DO_REAJUSTE, confirmacaoDoReajuste, REAJUSTE_SEM_NINGUEM, reajusteParaTela, resumoDoReajuste,
+  AVISO_DO_REAJUSTE, avisoDasMantidas, confirmacaoDoReajuste, REAJUSTE_SEM_NINGUEM, reajusteParaTela, resumoDoReajuste,
 } from '../../dominio/reajusteERepasse';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -39,6 +39,7 @@ export function FolhaReajustarPlano({ plano, aoFechar }: { plano: PlanoResponse;
   const fechar = () => { if (!enviando) aoFechar(); };
 
   if (feita) {
+    const mantidas = avisoDasMantidas(feita);
     return (
       <Folha visivel titulo={feita.repetido ? 'Reajuste já aplicado' : 'Reajuste aplicado'} aoFechar={aoFechar}
         rodape={<Botao ref={destinoDoFoco} rotulo="Fechar" aoTocar={aoFechar} />}>
@@ -46,6 +47,7 @@ export function FolhaReajustarPlano({ plano, aoFechar }: { plano: PlanoResponse;
           <View role="status" aria-live="polite">
             <Alerta tom="sucesso" texto={feita.repetido ? 'Não há mais ninguém a reajustar. Nada foi mudado de novo.' : 'Novo valor aplicado. Nada foi cobrado nem enviado.'} />
           </View>
+          {mantidas ? <Alerta tom="atencao" texto={mantidas} /> : null}
           {feita.contratacoes.length > 0 ? <AntesEDepois resposta={feita} /> : null}
         </View>
       </Folha>

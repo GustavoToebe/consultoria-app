@@ -109,6 +109,23 @@ async function abrirReajuste(page: Page, o: Opcoes = {}) {
 }
 
 for (const largura of LARGURAS) {
+  test(`reajuste com pagamento já gerado que não saiu: o resultado avisa e diz de quem (${largura} px)`, async ({ page }) => {
+    const intacta = (cobrancaId: string, mantida: 'PAGAMENTO_EM_ANDAMENTO' | 'CANCELAMENTO_FALHOU', vencimento: string) => (
+      { cobrancaId, versao: 0, vencimento, valorAntesCentavos: 10_001, valorDepoisCentavos: 10_001, mantida, pagamentoGeradoDeixaDeValer: false });
+    const feito: ReajusteResponse = { ...PREVIA, contratacoes: [
+      contratacao('k1', 'Aluno Fictício Um', [intacta('m1', 'PAGAMENTO_EM_ANDAMENTO', '2026-11-05')]),
+      contratacao('k2', 'Aluno Fictício Dois', [intacta('m3', 'CANCELAMENTO_FALHOU', '2026-11-10')]),
+    ] };
+    await abrirReajuste(page, { largura, rotas: { 'POST /financeiro/planos/{id}/reajustar': (_p, route) => json(route, feito) } });
+    await page.getByRole('button', { name: 'Reajustar 2 contratações' }).click();
+    const folha = page.getByRole('dialog', { name: 'Reajuste aplicado' });
+    await expect(folha.getByText('2 mensalidades em aberto continuam no valor antigo, por causa do pagamento já gerado. Veja abaixo.')).toBeVisible();
+    await expect(folha.getByText(/tem pagamento feito ou em processamento\./)).toBeVisible();
+    await expect(folha.getByText(/não foi possível cancelar o pagamento já gerado\./)).toBeVisible();
+    await semRolagemLateral(page);
+    await capturar(page, `reajuste-mantidas-${largura}`);
+  });
+
   test(`reajuste: mostra cada aluno antes e depois e só o botão grava (${largura} px)`, async ({ page }) => {
     const api = await abrirReajuste(page, { largura });
     const folha = page.getByRole('dialog', { name: 'Reajustar alunos: Só treino' });

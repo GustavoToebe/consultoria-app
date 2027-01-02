@@ -16,11 +16,13 @@ import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.net.URI;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -60,6 +62,8 @@ public class OvertrainingPayService {
     private final AsaasProperties asaasProperties;
     private final InfinitePayProperties infinitePayProperties;
     private final Auditoria auditoria;
+    /** O "site" enviado na criação da subconta sem site próprio; nulo fora de https (desenvolvimento). */
+    private final String siteDoApp;
     private final TransactionTemplate escrita;
     private final TransactionTemplate leitura;
     private final SecureRandom aleatorio = new SecureRandom();
@@ -69,7 +73,7 @@ public class OvertrainingPayService {
                                   FilaDeCancelamentoAsaas fila, CifraDePagamento cifra,
                                   AsaasCliente asaasCliente, AsaasProperties asaasProperties,
                                   InfinitePayProperties infinitePayProperties, Auditoria auditoria,
-                                  PlatformTransactionManager transacoes) {
+                                  PlatformTransactionManager transacoes, @Value("${treinos.app-url}") String appUrl) {
         this.subcontas = subcontas;
         this.formas = formas;
         this.cobrancas = cobrancas;
@@ -80,6 +84,7 @@ public class OvertrainingPayService {
         this.asaasProperties = asaasProperties;
         this.infinitePayProperties = infinitePayProperties;
         this.auditoria = auditoria;
+        this.siteDoApp = appUrl.startsWith("https://") ? appUrl.replaceAll("/+$", "") : null;
         this.escrita = new TransactionTemplate(transacoes);
         this.leitura = new TransactionTemplate(transacoes);
         this.leitura.setReadOnly(true);
@@ -314,7 +319,7 @@ public class OvertrainingPayService {
         AsaasCliente.SubcontaCriada criada = asaasCliente.criarSubconta(new AsaasCliente.DadosCriacaoSubconta(
                 d.nomeTitular(), d.emailFinanceiro(), d.documentoLimpo(), d.telefoneLimpo(),
                 d.rendaMensalCentavos(), d.cep(), d.endereco(), d.numeroEndereco(), d.bairro(),
-                d.tipoEmpresa(), d.dataNascimento()));
+                d.tipoEmpresa(), d.dataNascimento(), d.site() != null ? d.site() : siteDoApp));
 
         // A apiKey só vem nesta resposta: grava já, com a configuração pendente (NAO_CONFIGURADA), e só depois chama o
         // webhook e o status. Se eles falharem, o próximo salvar ou sincronizar termina a configuração desta mesma conta.
@@ -433,7 +438,7 @@ public class OvertrainingPayService {
                                   String emailFinanceiro, String telefoneLimpo, String cep, String endereco,
                                   String numeroEndereco, String bairro, String enderecoResumo,
                                   Long rendaMensalCentavos, String tipoEmpresa, LocalDate dataNascimento,
-                                  Boolean repasseAutomatico) {
+                                  Boolean repasseAutomatico, String site) {
     }
 
     private record SubcontaSnapshot(UUID id, String apiKeyCifrada, String documentoCifrado, String walletId,
@@ -513,6 +518,14 @@ public class OvertrainingPayService {
                 && (tipoEmpresa == null ? criando : !TIPOS_DE_EMPRESA.contains(tipoEmpresa))) {
             erros.add(new ApiError.FieldError("tipoEmpresa", "Informe o tipo da empresa."));
         }
+        // Só na criação: o Asaas pode reanalisar (e bloquear) uma conta que muda dados comerciais.
+        String site = criando ? textoLimpo(r.site()) : null;
+        if (site != null) {
+            site = siteValido(site);
+            if (site == null) {
+                erros.add(new ApiError.FieldError("site", "Informe um endereço de site válido, como www.seusite.com.br."));
+            }
+        }
         if (!erros.isEmpty()) {
             throw new ValidacaoException("Confira os dados do Overtraining Pay.", "OVERTRAINING_PAY_INVALIDO", erros);
         }
@@ -528,7 +541,20 @@ public class OvertrainingPayService {
         }
         return new DadosValidados(tipoPessoa, docLimpo, nome, email, telefoneLimpo, cepLimpo,
                 endereco, numero, bairro, resumo, r.rendaMensalCentavos(), tipoEmpresa, dataNascimento,
-                r.repasseAutomatico());
+                r.repasseAutomatico(), site);
+    }
+
+    /** Endereço http(s) com domínio, sem usuário; sem esquema vira https. Nulo se não serve. */
+    private static String siteValido(String informado) {
+        String comEsquema = informado.contains("://") ? informado : "https://" + informado;
+        try {
+            URI uri = URI.create(comEsquema);
+            boolean serve = comEsquema.length() <= 200 && uri.getUserInfo() == null && uri.getHost() != null
+                    && uri.getHost().contains(".") && Set.of("http", "https").contains(uri.getScheme());
+            return serve ? comEsquema : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     static String mascararDocumento(SubcontaAsaas.TipoPessoa tipo, String digitos) {

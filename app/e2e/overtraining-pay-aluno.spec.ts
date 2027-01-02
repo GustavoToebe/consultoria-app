@@ -11,7 +11,7 @@ import { fixarHoje, sessaoDeAluno } from './aluno';
  * pede CPF quando ausente -> gera QR Code Pix + Copia e Cola ->
  * confirma via polling ("Pagamento confirmado!") +
  * cartão pela página de pagamento do Asaas: "Pagar com cartão" abre a URL https por cima do app, que volta por
- * `/pagamento-conferindo` e fecha sozinha; só a situação da API confirma. Nenhum campo de cartão existe no app.
+ * `/pagamento-conferindo`; o app só fecha a janela quando a situação na API confirma. Nenhum campo de cartão existe no app.
  */
 
 const PASTA_SWARM = 'C:/Users/gusta/.gemini/antigravity/brain/b355d9f2-0cd6-4d13-b55f-caccceb70abe';
@@ -20,7 +20,8 @@ const PIX_COPIA_E_COLA = '00020126580014br.gov.bcb.pix0136cobranca-aluno-fictici
 
 const COBRANCA_VENCIDA_CONTRATO_ID = 'c0000000-0000-4000-8000-000000000101';
 const COBRANCA_A_VENCER_ID = 'c0000000-0000-4000-8000-000000000102';
-const URL_DA_FATURA = 'https://pagamento.asaas.exemplo.invalid/i/fatura-ficticia';
+// O host é o do sandbox (só com ele o app fica com a referência da janela), mas nada sai: o navegador do teste intercepta.
+const URL_DA_FATURA = 'https://sandbox.asaas.com/i/fatura-ficticia';
 
 const TEMAS = ['ESCURO', 'CLARO', 'AREIA'] as const;
 const LARGURAS = [390, 1366] as const;
@@ -240,23 +241,25 @@ for (const largura of LARGURAS) {
       folhaCartao.getByRole('button', { name: 'Pagar com cartão' }).click(),
     ]);
     await popup.waitForURL(URL_DA_FATURA);
-    expect(await popup.evaluate(() => window.opener)).toBeNull();
     expect(faturaPedidos).toHaveLength(1);
     expect(faturaPedidos[0] ?? null).toBeNull();
     await expect(folhaCartao.getByText(/Conferindo o pagamento/)).toBeVisible();
 
-    // 5. A página do Asaas volta pela rota do app, que se fecha sozinha; a volta não confirma nada. A janela da volta é do
+    // 5. A página do Asaas volta pela rota do app; a volta não confirma nem fecha nada. A janela da volta é do
     // mesmo navegador, então renova a mesma sessão: recusada (401), ela apagaria o perfil salvo e esta aba sairia da conta.
     await simularApi(popup, { ...(await sessaoDeAluno(popup)), ...(await sessao(popup, ALUNO, { pagamentosHabilitados: true })) });
-    await Promise.all([popup.waitForEvent('close'), popup.getByRole('link', { name: 'Pagar' }).click()]);
+    await popup.getByRole('link', { name: 'Pagar' }).click();
+    await expect(popup.getByRole('heading', { name: 'Conferindo o pagamento' })).toBeVisible();
     await expect(folhaCartao.getByText('Pagamento confirmado!')).toHaveCount(0);
+    expect(popup.isClosed()).toBe(false);
 
-    // 6. Confirma só quando a rota situacao diz PAGA
+    // 6. Confirma só quando a rota situacao diz PAGA, e aí o app fecha a janela
     const antes = fatura.consultas;
     fatura.paga = true;
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await Promise.all([popup.waitForEvent('close'), page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))]);
     await expect.poll(() => fatura.consultas).toBeGreaterThan(antes);
     await expect(folhaCartao.getByText('Pagamento confirmado!')).toBeVisible();
+    await expect(folhaCartao.getByText(/pode fechar a janela/)).toHaveCount(0);
     await folhaCartao.getByRole('button', { name: 'Fechar' }).last().click();
     await expect(folhaCartao).toHaveCount(0);
     await expect(page.getByText('Parcela 3/6')).toHaveCount(0);
@@ -287,7 +290,7 @@ for (const tema of TEMAS) {
 
 /** Faz as vezes da fatura do Asaas: "Pagar" leva ao endereço de volta, como o `callback` de verdade. */
 async function paginaDoAsaas(context: BrowserContext, baseURL: string | undefined) {
-  await context.route('https://pagamento.asaas.exemplo.invalid/**', (route) =>
+  await context.route('https://sandbox.asaas.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: `<title>Fatura Asaas</title><a href="${baseURL}/pagamento-conferindo">Pagar</a>` }));
 }
 
@@ -330,7 +333,6 @@ for (const largura of LARGURAS) {
   test(`volta do pagamento em ${largura}px, aberta à mão e sem sessão: só "Conferindo o pagamento"`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await simularApi(page, {});
-    // Com história na aba o navegador não deixa o script fechá-la, como numa aba em que a pessoa digitou o endereço.
     await page.goto('/privacidade');
     await page.goto('/pagamento-conferindo?status=CONFIRMED&cobrancaId=forjada');
 
@@ -343,6 +345,51 @@ for (const largura of LARGURAS) {
     expect(api.pedidos.filter((p) => p.metodo !== 'GET' && !p.caminho.startsWith('/auth/'))).toEqual([]);
     expect(api.errosDaPagina).toEqual([]);
   });
+}
+
+/** Subconta sem o domínio do app: a fatura não volta, e a janela fica em outro site. */
+for (const largura of LARGURAS) {
+  for (const deixa of [true, false]) {
+    test(`fatura sem volta em ${largura}px: ${deixa ? 'o app fecha a janela só depois de a API confirmar' : 'se o navegador não deixar fechar, avisa'}`, async ({ page, context, baseURL }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      if (!deixa) {
+        // Faz as vezes do navegador que não deixa: a janela que o app recebe ignora o `close()`.
+        await page.addInitScript(() => {
+          const abrir = window.open.bind(window);
+          window.open = (url, alvo, medidas) => {
+            const w = abrir(url, alvo, medidas)!;
+            return {
+              get closed() { return w.closed; }, close() {}, set opener(v: Window | null) { w.opener = v; },
+              get document() { return w.document; }, get location() { return w.location; },
+            } as unknown as Window;
+          };
+        });
+      }
+      await paginaDoAsaas(context, baseURL);
+      const { fatura } = await abrirContaAlunoComOvertrainingPay(page, true);
+      const folha = await abrirFolhaDoCartao(page);
+      const [janela] = await Promise.all([
+        page.waitForEvent('popup'),
+        folha.getByRole('button', { name: 'Pagar com cartão' }).click(),
+      ]);
+      await janela.waitForURL(URL_DA_FATURA);
+      await expect.poll(() => fatura.consultas, { timeout: 15_000 }).toBeGreaterThan(0);
+      expect(janela.isClosed()).toBe(false);
+
+      fatura.paga = true;
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect(folha.getByText('Pagamento confirmado!')).toBeVisible();
+      if (deixa) {
+        await expect.poll(() => janela.isClosed()).toBe(true);
+        await expect(folha.getByText(/pode fechar a janela/)).toHaveCount(0);
+      } else {
+        await expect(folha.getByText('Pagamento confirmado, pode fechar a janela.')).toBeVisible();
+        expect(janela.isClosed()).toBe(false);
+        await semRolagemHorizontal(page);
+        if (process.env.CAPTURAS_PASTA) await page.screenshot({ path: `${process.env.CAPTURAS_PASTA}/cartao-pode-fechar-${largura}.png` });
+      }
+    });
+  }
 }
 
 test('janela por cima bloqueada: o cartão abre na aba de sempre', async ({ page, context, baseURL }) => {

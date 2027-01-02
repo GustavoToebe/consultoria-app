@@ -1,6 +1,6 @@
 import type { ReajusteResponse, RepasseResponse } from '../api/financeiroTipos';
 import {
-  confirmacaoDoReajuste, percentualDigitado, podeReajustar, reajusteParaTela, repasseParaTela, resumoDoReajuste,
+  avisoDasMantidas, confirmacaoDoReajuste, percentualDigitado, podeReajustar, reajusteParaTela, repasseParaTela, resumoDoReajuste,
 } from './reajusteERepasse';
 
 const NB = '\u00a0';
@@ -28,6 +28,19 @@ test('antes e depois, quem fica de fora e o resumo', () => {
   );
   expect(t.fora).toEqual([{ chave: 'c2', texto: `Aluno Dois (R$${NB}90,00): tem valor combinado.` }]);
   expect(resumoDoReajuste(PREVIA)).toBe('1 contratação muda. 1 fica de fora. 2 já pagam o preço atual.');
+});
+
+test('pagamento já gerado que não saiu: o resultado diz quantas ficaram no valor antigo e por quê', () => {
+  expect(avisoDasMantidas(PREVIA)).toBeNull();
+  const [c] = PREVIA.contratacoes;
+  const feito: ReajusteResponse = { ...PREVIA, contratacoes: [{ ...c, cobrancas: [
+    { ...c.cobrancas[0], mantida: 'PAGAMENTO_EM_ANDAMENTO', valorDepoisCentavos: 10_001, pagamentoGeradoDeixaDeValer: false },
+    { ...c.cobrancas[1], mantida: 'CANCELAMENTO_FALHOU' },
+  ] }] };
+  expect(avisoDasMantidas(feito)).toBe('2 mensalidades em aberto continuam no valor antigo, por causa do pagamento já gerado. Veja abaixo.');
+  expect(reajusteParaTela(feito).linhas[0].detalhe).toBe(
+    `Só as próximas mensalidades mudam. A de 05/01/2027 fica em R$${NB}100,01: tem pagamento feito ou em processamento. A de 05/02/2027 fica em R$${NB}90,00: não foi possível cancelar o pagamento já gerado.`,
+  );
 });
 
 test('só plano recorrente e não arquivado oferece o reajuste', () => {

@@ -41,7 +41,8 @@ public final class OvertrainingPayDtos {
                                                String enderecoResumo,
                                                Long rendaMensalCentavos, String tipoEmpresa, LocalDate dataNascimento,
                                                Boolean repasseAutomatico,
-                                               Boolean rotacionarWebhook, Long versao) {
+                                               Boolean rotacionarWebhook, Long versao,
+                                               String site) {
         @Override
         public String toString() {
             return "[PROTEGIDO]";

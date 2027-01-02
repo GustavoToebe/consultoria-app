@@ -22,6 +22,9 @@ A página de pagamento do Asaas abre por cima do app e volta sozinha; o número 
 | 3 | Asaas recusa o `callback` (400, domínio não cadastrado na conta) | Cria a cobrança sem ele; 5xx, 429 e rede não repetem | Claude, a confirmar |
 | 4 | Web | Janela por cima (`window.open` com medidas); sem `expo-web-browser`, que abriria depois do `await` e seria bloqueado | Claude, a confirmar |
 | 5 | Chave | Nasce ligada, dentro de `TREINOS_PAGAMENTOS_ASAAS_HABILITADO`; sem chave nova | Claude, a confirmar |
+| 6 | `site` da subconta | Nova: o do treinador (campo opcional na homologação) ou, em branco, `APP_URL` (só https). Existente: nunca alterada (o Asaas pode reanalisar e bloquear) | Gustavo; campo na homologação, sem gravar no banco: Claude |
+| 7 | Quem fecha a janela | O app, com `situacao = PAGA` da nossa API, na trava da renovação de sessão; `/pagamento-conferindo` não se fecha mais sozinha. Se o `close()` não fecha: "Pagamento confirmado, pode fechar a janela" | Gustavo |
+| 8 | `opener` | Só a janela da fatura (`www.asaas.com` e `sandbox.asaas.com`) fica com ele: sem ele o navegador ignora o `close()` numa janela em outro site (medido no Chromium) | Claude, **a confirmar na revisão** |
 
 ## Passos
 - [ ] 1. API manda `callback` na cobrança do aluno — commit/run: —
@@ -33,8 +36,7 @@ A página de pagamento do Asaas abre por cima do app e volta sozinha; o número 
 - Cobrança criada antes desta entrega fica sem `callback` (a tela confere sozinha do mesmo jeito).
 
 ## O que ficou para trás
-- O Asaas só aceita `successUrl` do domínio cadastrado nos dados comerciais da conta que emite, e a subconta é criada sem
-  `site`. Sem isso a volta automática não acontece em produção (o pagamento funciona). A criação de subconta do Asaas aceita o
-  campo `site`: decidir se a API passa a informar o endereço do app e o que fazer com as subcontas já criadas.
+- O Asaas só aceita `successUrl` do domínio cadastrado nos dados comerciais da conta que emite. Subconta criada antes (sem
+  `site`) ou com site próprio não tem a volta automática; nelas o app fecha a janela quando a API confirma.
 - Conferir no sandbox do Asaas: recusa por domínio responde 400 e a fatura volta depois de pagar com cartão.
 - Celular nativo: o navegador só fecha sozinho no iOS (`dismissBrowser`); no Android a pessoa fecha.
