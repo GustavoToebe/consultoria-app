@@ -15,8 +15,11 @@ import br.com.treinos.api.exames.ExameService;
 import br.com.treinos.api.fotos.ComparacaoDeFotosService;
 import br.com.treinos.api.fotos.FotosProperties;
 import br.com.treinos.api.importacao.assistida.RedatorLgpdImportacao;
-import br.com.treinos.api.lesoes.LesaoDtos.LesaoResponse;
-import br.com.treinos.api.lesoes.LesaoService;
+import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoResponse;
+import br.com.treinos.api.cuidados.CuidadoSaude.Nivel;
+import br.com.treinos.api.cuidados.CuidadoSaude.Situacao;
+import br.com.treinos.api.cuidados.CuidadoSaude.Tipo;
+import br.com.treinos.api.cuidados.CuidadoService;
 import br.com.treinos.api.pagamentos.CobrancaService;
 import br.com.treinos.api.pagamentos.CobrancaService.FiltroDeCobrancas;
 import br.com.treinos.api.pagamentos.PagamentosDtos.CobrancaResponse;
@@ -44,7 +47,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Leitura de financeiro, anamnese, lesões, respostas das atualizações, exames e fotos. Cada ferramenta exige a permissão (e a chave) da tela que mostra o dado e usa o
+ * Leitura de financeiro, anamnese, cuidados de saúde, respostas das atualizações, exames e fotos. Cada ferramenta exige a permissão (e a chave) da tela que mostra o dado e usa o
  * serviço dela. Tudo menos o financeiro é dado de saúde: o catálogo só as deixa rodar se o dado puder ir ao provedor
  * ({@code SaudeNaIa}). Arquivo e foto só saem quando pedidos, poucos por vez, como anexo do resultado, que não é gravado.
  */
@@ -60,7 +63,8 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     /** O resultado inteiro tem teto ({@code CatalogoDeFerramentas}); as respostas param antes e continuam em outra chamada. */
     private static final int CARACTERES_DAS_RESPOSTAS = 8_000;
     private static final int CARACTERES_DA_RESPOSTA = 800;
-    private static final int LESOES = 20;
+    private static final int CUIDADOS = 20;
+    private static final Set<Tipo> ALERGIAS_E_INTOLERANCIA = Set.of(Tipo.ALERGIA_ALIMENTAR, Tipo.OUTRA_ALERGIA, Tipo.INTOLERANCIA);
     private static final int ATUALIZACOES = 3;
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     /** Contato e documento não vão ao provedor; o resto da lista não é resposta. */
@@ -77,14 +81,14 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private final ArquivoDeExameService arquivosDeExame;
     private final ComparacaoDeFotosService comparacao;
     private final FotosProperties fotos;
-    private final LesaoService lesoes;
+    private final CuidadoService cuidados;
     private final AtualizacaoService atualizacoes;
 
     FerramentasDeDadosSensiveis(AlunosDoEscopo escopo, AlunoRepository alunos, CobrancaService cobrancas,
                                 PagamentosProperties pagamentos, AnamneseService anamneses, ExameService exames,
                                 ArquivoDeExameService arquivosDeExame, ComparacaoDeFotosService comparacao, FotosProperties fotos,
-                                LesaoService lesoes, AtualizacaoService atualizacoes) {
-        this.lesoes = lesoes;
+                                CuidadoService cuidados, AtualizacaoService atualizacoes) {
+        this.cuidados = cuidados;
         this.atualizacoes = atualizacoes;
         this.escopo = escopo;
         this.alunos = alunos;
@@ -124,11 +128,13 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"},"fotoIds":{"type":"array","items":{"type":"string"},"maxItems":3}},"required":["alunoId"]}""",
                         this::podeFotos, this::verFotos),
-                new FerramentaDoAgente("ver_lesoes_aluno",
-                        "Lesões registradas na ficha do aluno: região, situação, datas, descrição e observação. Dado de saúde.",
+                new FerramentaDoAgente("ver_cuidados_aluno",
+                        "Cuidados de saúde registrados na ficha do aluno (alergia, intolerância, lesão, dor, condição, cirurgia, medicamento, "
+                                + "gestação e outras restrições), com situação, nível e orientação do treinador. Alergia, intolerância e \"não usar\" vêm "
+                                + "primeiro; \"cortado\": true quer dizer que há mais na ficha do que veio. Dado de saúde.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
-                        () -> AcessoAtual.pode("ALUNO_SENSIVEL_LER"), this::verLesoes),
+                        () -> AcessoAtual.pode("ALUNO_SENSIVEL_LER"), this::verCuidados),
                 new FerramentaDoAgente("ver_respostas_atualizacoes",
                         "Respostas das " + ATUALIZACOES + " últimas atualizações (questionários) que o aluno enviou, sem contato nem "
                                 + "documentos. Dado de saúde.",
@@ -248,25 +254,40 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         return respondidas;
     }
 
-    private JsonNode verLesoes(JsonNode entrada, ContextoDoAgente ctx) {
+    /** Sem a anotação interna, que nunca vai ao provedor (decisão 7 do plano dos cuidados de saúde). */
+    private JsonNode verCuidados(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_SENSIVEL_LER");
-        List<LesaoResponse> todas = lesoes.listarParaOAssistente(alunoDaConversa(entrada));
+        List<CuidadoResponse> todos = cuidados.listarParaOAssistente(alunoDaConversa(entrada));
         ObjectNode r = Dados.objeto();
-        r.put("total", todas.size());
-        ArrayNode lista = r.putArray("lesoes");
+        r.put("total", todos.size());
+        ArrayNode lista = r.putArray("cuidados");
         int caracteres = 0;
-        for (LesaoResponse l : todas.stream().limit(LESOES).toList()) {
+        // Antes do limite: o resolvido por último e, do que vale, alergia, intolerância e "não usar" primeiro.
+        for (CuidadoResponse c : todos.stream().sorted(Comparator.comparing((CuidadoResponse c) -> c.situacao() == Situacao.RESOLVIDO)
+                .thenComparing(c -> c.nivel() != Nivel.NAO_USAR && !ALERGIAS_E_INTOLERANCIA.contains(c.tipo())))
+                .limit(CUIDADOS).toList()) {
             ObjectNode o = Dados.objeto();
-            o.put("fonte", ctx.fonte(l.dataInicio() == null ? "registro de lesão na ficha" : "registro de lesão de " + DIA.format(l.dataInicio())))
-                    .put("regiao", livre(l.regiao())).put("situacao", l.situacao().name());
-            if (l.dataInicio() != null) o.put("inicio", l.dataInicio().toString());
-            if (l.dataFim() != null) o.put("fim", l.dataFim().toString());
-            if (l.descricao() != null) o.put("descricao", livre(l.descricao()));
-            if (l.observacao() != null) o.put("observacao", livre(l.observacao()));
+            o.put("tipo", c.tipo().name()).put("situacao", c.situacao().name())
+                    .put("nivel", c.nivel() == null ? "NAO_DEFINIDO" : c.nivel().name());
+            if (c.nomeDoAlimento() != null) o.put("nomeDoAlimento", livre(c.nomeDoAlimento()));
+            if (c.oQue() != null) o.put("oQue", livre(c.oQue()));
+            if (c.codigo() != null) o.put("alergeno", c.codigo().name());
+            if (c.grupoDoAlimento() != null) o.put("grupoDoAlimento", livre(c.grupoDoAlimento()));
+            if (c.regiao() != null) o.put("regiao", c.regiaoTexto() != null ? livre(c.regiaoTexto()) : c.regiao().name());
+            if (c.lado() != null) o.put("lado", c.lado().name());
+            if (c.intensidade() != null) o.put("intensidade", c.intensidade());
+            if (c.gravidadeInformada() != null) o.put("gravidadeInformada", livre(c.gravidadeInformada()));
+            if (c.inicio() != null) o.put("inicio", c.inicio().toString());
+            if (c.fim() != null) o.put("fim", c.fim().toString());
+            if (c.emRecuperacao()) o.put("emRecuperacao", true);
+            if (c.orientacao() != null) o.put("orientacao", livre(c.orientacao()));
             caracteres += o.toString().length();
             if (caracteres > CARACTERES_DAS_RESPOSTAS) break;
+            // A fonte só de quem entrou na resposta.
+            o.put("fonte", ctx.fonte(c.inicio() == null ? "cuidado de saúde na ficha" : "cuidado de saúde de " + DIA.format(c.inicio())));
             lista.add(o);
         }
+        if (lista.size() < todos.size()) r.put("cortado", true);
         return r;
     }
 

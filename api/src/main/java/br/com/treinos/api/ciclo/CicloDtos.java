@@ -20,7 +20,7 @@ public final class CicloDtos {
     public record RegistroCiclo(UUID id, LocalDate inicio, LocalDate fim, Instant criadoEm, Instant alteradoEm) { }
 
     public record DiaCiclo(UUID id, LocalDate data, String fluxo, String colica, List<String> sintomas,
-                           String observacao, Instant criadoEm, Instant alteradoEm) { }
+                           String observacao, String energia, String sono, String humor, Instant criadoEm, Instant alteradoEm) { }
 
     public record TextosDasFases(
             @Size(max = 1000) String menstrual,
@@ -32,17 +32,19 @@ public final class CicloDtos {
 
     /**
      * O que a própria aluna lê. {@code momentos}: do mais novo ao mais antigo, o primeiro é o atual. {@code consentimentoVersao}: a
-     * que ela aceitou; {@code revisaoPendente}: ligada com uma versão antiga do texto.
+     * que ela aceitou; {@code revisaoPendente}: ligada com uma versão antiga do texto. {@code avisoDeRevisaoNoInicio}: o aviso de revisar
+     * aparece uma vez no Início e sai por {@code POST /aluno/ciclo/convite/dispensar}, como o convite.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CicloDaAluna(boolean disponivel, Boolean ativo, Integer consentimentoVersaoAtual,
                                Integer duracaoHabitual, Boolean mostrarFases,
                                List<RegistroCiclo> registros, List<DiaCiclo> dias, TextosDasFases textosDasFases,
                                List<MomentoDoCiclo> momentos, CompartilhamentoDoCiclo compartilhamento,
-                               Integer consentimentoVersao, Boolean revisaoPendente, Boolean mostrarConvite) {
+                               Integer consentimentoVersao, Boolean revisaoPendente, Boolean mostrarConvite,
+                               Boolean avisoDeRevisaoNoInicio) {
 
         public static CicloDaAluna indisponivel() {
-            return new CicloDaAluna(false, null, null, null, null, null, null, null, null, null, null, null, null);
+            return new CicloDaAluna(false, null, null, null, null, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -89,8 +91,11 @@ public final class CicloDtos {
 
     public record RegistroRequest(@NotNull UUID id, @NotNull LocalDate inicio, LocalDate fim) { }
 
-    public record DiaRequest(@NotNull UUID id, String fluxo, String colica, List<String> sintomas,
-                             @Size(max = 300) String observacao) { }
+    /** Substitui o dia inteiro: o que não vier sai. Energia, sono e humor só depois do aceite do texto atual. */
+    public record DiaRequest(@NotNull LocalDate data, @NotNull UUID id, String fluxo, String colica, List<String> sintomas,
+                             @Size(max = 300) String observacao, String energia, String sono, String humor) { }
+
+    public record DiaApagarRequest(@NotNull LocalDate data) { }
 
     /** "Baixar meus registros": tudo o que está guardado da titular, inclusive desligado ou com outro sexo no cadastro. */
     public record CicloExportado(boolean ativo, CompartilhamentoDoCiclo compartilhamento, Integer consentimentoVersao, Instant consentimentoEm,

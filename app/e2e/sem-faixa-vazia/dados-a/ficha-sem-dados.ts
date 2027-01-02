@@ -37,7 +37,7 @@ export function apiDaFichaSemDados(): RespostasApi {
     ...rotasDoFinanceiro(estadoFinanceiro()),
     ...SEMANA_SEM_TREINO,
     [`GET /alunos/${ID}`]: { corpo: FICHA_SEM_DADOS },
-    [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ID}/pastas/vigente`]: { corpo: { pasta: null } },
     [`GET /alunos/${ID}/planos-treino`]: { corpo: [] },

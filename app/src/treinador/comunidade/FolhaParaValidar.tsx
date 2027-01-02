@@ -163,7 +163,7 @@ export function FolhaParaValidar({ fila, campeonato, aoMudar, aoFechar }: {
             <Texto variante="suave">{d.modo === 'ver' ? 'O aluno declarou' : 'Enviado pelo aluno'}</Texto>
             <Texto variante="titulo" numerico>{textoDaMarca(t.cargaKg, t.repeticoes, t.criterio, unidade)}</Texto>
           </View>
-          {t.lesaoAtiva ? <Alerta tom="atencao" texto="Este aluno tem lesão ativa no cadastro." /> : null}
+          {t.lesaoAtiva ? <Alerta tom="atencao" texto="Este aluno tem lesão ou dor ativa nos Cuidados de saúde." /> : null}
 
           {d.modo === 'corrigir' ? (
             <CamposEmLinha>

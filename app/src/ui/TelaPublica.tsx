@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Marca } from '../api/tipos';
@@ -22,13 +22,17 @@ export const LARGURA_PUBLICA = 440;
  * janela alta, o topo com o símbolo e o nome do produto (ou a marca da consultoria, quando a tela já a conhece) e o
  * título da tela, que é o h1. Antes cada tela tinha largura e margens próprias e o Entrar não dizia que app era.
  */
-export function TelaPublica({ titulo, subtitulo, marca, comFundo, largura = LARGURA_PUBLICA, children }: {
+export function TelaPublica({ titulo, subtitulo, marca, comFundo, semFesta, refDoTitulo, largura = LARGURA_PUBLICA, children }: {
   titulo: string;
   subtitulo?: string;
   /** Marca da consultoria (convite, inscrição); sem ela, o símbolo e o nome do produto. */
   marca?: Marca | null;
   /** Papel de parede das telas de entrada (Entrar, convites, esqueci/redefinir senha), com a cor da marca quando houver. */
   comFundo?: boolean;
+  /** Sem o chapéu do Natal e do Ano Novo no símbolo (acesso bloqueado); os outros enfeites só vêm com o `comFundo`. */
+  semFesta?: boolean;
+  /** Para levar o foco ao título quando a tela troca sem navegar. */
+  refDoTitulo?: Ref<View>;
   /** Só as páginas dos termos (coluna de leitura de 720) e o fim do teste com os planos (880); as demais ficam nos 440. */
   largura?: number;
   children: ReactNode;
@@ -38,8 +42,8 @@ export function TelaPublica({ titulo, subtitulo, marca, comFundo, largura = LARG
   return (
     <Tela largura={largura} centrado={centrado} decoracao={comFundo ? <FundoDaEntrada corDeDestaque={marca?.corPrimaria} /> : undefined}>
       <View style={[estilos.topo, !centrado && estilos.topoAlto]}>
-        {marca ? <MarcaTitulo marca={marca} tamanho="grande" /> : <TopoDoProduto />}
-        <View style={estilos.titulos}>
+        {marca ? <MarcaTitulo marca={marca} tamanho="grande" /> : <TopoDoProduto semFesta={semFesta} />}
+        <View ref={refDoTitulo} tabIndex={refDoTitulo ? -1 : undefined} style={estilos.titulos}>
           <Texto variante="titulo" nivel={1}>{titulo}</Texto>
           {subtitulo ? <Texto variante="suave">{subtitulo}</Texto> : null}
         </View>
@@ -50,14 +54,15 @@ export function TelaPublica({ titulo, subtitulo, marca, comFundo, largura = LARG
 }
 
 /** Símbolo e nome do produto. A marca de cada consultoria só aparece depois do login. */
-export function TopoDoProduto() {
+export function TopoDoProduto({ semFesta }: { semFesta?: boolean }) {
   const { modo } = useTema();
-  const festa = useFestaDeHoje();
+  const festaDeHoje = useFestaDeHoje();
+  const festa = semFesta ? null : festaDeHoje;
   return (
     <View style={estilos.produto} accessibilityRole="image" accessibilityLabel={NOME_DO_PRODUTO}>
       <View>
         <IconeDoProduto tamanho={36} />
-        {festa ? <View aria-hidden style={[estilos.chapeu, medidasDoChapeu(34), estilos.noAltoDoIcone]}><Chapeu festa={festa} modo={modo} simbolo={34} /></View> : null}
+        {festa ? <View testID="chapeu-da-festa" aria-hidden style={[estilos.chapeu, medidasDoChapeu(34), estilos.noAltoDoIcone]}><Chapeu festa={festa} modo={modo} simbolo={34} /></View> : null}
       </View>
       <Texto style={estilos.nomeDoProduto} accessible={false}>{NOME_DO_PRODUTO}</Texto>
     </View>

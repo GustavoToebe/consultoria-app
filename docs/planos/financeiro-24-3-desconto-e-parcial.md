@@ -6,7 +6,7 @@ Situação: Pronto no PC, em revisão (PR #683, rascunho) · Onde: branch financ
 O treinador dá desconto nas próximas N mensalidades e registra um pagamento que cobriu só parte de uma cobrança, sempre
 vendo o antes e o depois.
 
-Antes de mexer: duas operações novas com prévia e colunas anuláveis (V630, número provisório). Não muda cobrança paga,
+Antes de mexer: duas operações novas com prévia e colunas anuláveis (V631). Não muda cobrança paga,
 vencida no desconto, nem o valor total combinado. Pode quebrar: total em dobro entre parcial e resto, desconto aplicado
 duas vezes, link antigo baixando o valor errado e a geração mensal.
 

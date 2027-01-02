@@ -344,7 +344,7 @@ class ArquiteturaTest {
                                 "AlunoExamesController",
                                 // "Meus dados" (cadastro, telefone, endereço, sexo e CPF vazio) e ciclo da própria aluna (hasRole ALUNO, sempre a da sessão).
                                 // A leitura do treinador declara PERM_ALUNO_LER e PERM_ALUNO_SENSIVEL_LER.
-                                "MeusDadosDoAlunoController", "CicloAlunoController",
+                                "MeusDadosDoAlunoController", "CicloAlunoController", "FeedbackEmPostAlunoController",
                                 // Próximos compromissos da agenda presencial do próprio aluno e o "Vou"/"Não posso" dele (hasRole ALUNO, sempre o da sessão).
                                 "AlunoCompromissosController",
                                 // Avisos de compromisso do próprio aluno (hasRole ALUNO, sempre o da sessão): os não vistos e marcar como visto.
@@ -622,7 +622,7 @@ class ArquiteturaTest {
             "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
             "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno",
-            "LesaoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
+            "CuidadoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
             "TreinosConcluidosService.frequencia",
             // plano novo: a metodologia padrão da consultoria e a normalização pura de texto (sem banco)
             "ReceitaService.metodologiaPadrao", "MemoriaDoAgente.normalizar");

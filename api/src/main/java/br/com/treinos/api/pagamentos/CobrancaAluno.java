@@ -93,10 +93,10 @@ public class CobrancaAluno {
     private Long valorOriginalCentavos;
     @Column(name = "vencimento_original")
     private LocalDate vencimentoOriginal;
-    /** V630: na linha paga de um pagamento parcial, a cobrança que segue aberta com o resto; nulo nas demais. */
+    /** V631: na linha paga de um pagamento parcial, a cobrança que segue aberta com o resto; nulo nas demais. */
     @Column(name = "parcial_de_id", updatable = false)
     private UUID parcialDeId;
-    /** V630: quanto esta cobrança já recebeu em partes (cada uma numa linha própria); nulo = nada. */
+    /** V631: quanto esta cobrança já recebeu em partes (cada uma numa linha própria); nulo = nada. */
     @Column(name = "recebido_em_parte_centavos")
     private Long recebidoEmParteCentavos;
     @Enumerated(EnumType.STRING)

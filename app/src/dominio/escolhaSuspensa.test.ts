@@ -39,6 +39,11 @@ describe('destaqueInicial', () => {
     expect(destaqueInicial(OPCOES.slice(1), null)).toBe(0);
     expect(destaqueInicial([], 'cep')).toBe(-1);
   });
+  it('sem busca e sem nada escolhido, nenhuma começa destacada, e a seta para baixo vai à primeira', () => {
+    expect(destaqueInicial(OPCOES.slice(1), null, true)).toBe(-1);
+    expect(destaqueInicial(OPCOES, 'cep', true)).toBe(2);
+    expect(moverDestaque(-1, 3, 'ArrowDown')).toBe(0);
+  });
 });
 
 describe('moverDestaque', () => {

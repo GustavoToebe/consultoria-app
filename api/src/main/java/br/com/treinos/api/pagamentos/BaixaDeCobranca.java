@@ -124,7 +124,7 @@ public class BaixaDeCobranca {
     }
 
     /**
-     * Desfazer um pagamento parcial (V630): o valor volta para a cobrança aberta e a linha paga vira CANCELADA (reabri-la criaria
+     * Desfazer um pagamento parcial (V631): o valor volta para a cobrança aberta e a linha paga vira CANCELADA (reabri-la criaria
      * uma segunda dívida). Só com a original aberta e sem pagamento em andamento no provedor. Já desfeito: nada muda.
      */
     private Resultado desfazerParcial(Travas.DaCobranca t, String motivo, Long versaoEsperada) {

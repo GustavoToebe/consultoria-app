@@ -523,7 +523,7 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
     Soma pagasPorPagamento(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId);
 
-    /** Só o tipo dado: pagantes e valor médio contam mensalidade (e o parcial dela, V630); a saída entra em recebido, não aqui (P6). */
+    /** Só o tipo dado: pagantes e valor médio contam mensalidade (e o parcial dela, V631); a saída entra em recebido, não aqui (P6). */
     @Query("select sum(c.valorCentavos) as total, count(c) as quantidade from CobrancaAluno c "
             + "join Aluno a on a.id = c.alunoId where c.situacao = :paga "
             + "and (c.tipo = :tipo or (c.parcialDeId is not null and c.contratacaoId is not null)) and c.pagoEm between :de and :ate "

@@ -16,6 +16,8 @@ import br.com.treinos.api.execucao.RegistroPesoRepository;
 import br.com.treinos.api.alunos.FotoPerfilService;
 import br.com.treinos.api.fotos.FotoService;
 import br.com.treinos.api.lesoes.LesaoRepository;
+import br.com.treinos.api.cuidados.CuidadoService;
+import br.com.treinos.api.cuidados.LiberacaoMedicaService;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.AnonimizarRequest;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
@@ -35,7 +37,7 @@ import java.util.UUID;
 /**
  * Anonimização do aluno que saiu (LGPD). Pelo treinador, só aluno já inativo e com o nome conferido no servidor; pelo
  * próprio aluno ("Excluir minha conta"), com a senha dele. Apaga o que é pessoal
- * ou sensível (peso, lesões, respostas e feedback das atualizações, respostas das anamneses, observações das séries, dieta inteira, nome, e-mail,
+ * ou sensível (peso, cuidados de saúde, respostas e feedback das atualizações, respostas das anamneses, observações das séries, dieta inteira, nome, e-mail,
  * senha, convite, sessões e a inscrição pelo link que virou o aluno) e mantém pastas, treinos e registros (carga e repetições, e os itens de mobilidade marcados, que
  * só dizem feito ou não feito; das sessões concluídas, sai só o comentário do aluno, e a linha, com o resultado e a data, fica; do cardio registrado saem batimento, calorias e esforço) para as contagens. Sem volta:
  * o cadastro anonimizado não é editado nem reativado. Nada disso vai a log ou à auditoria, que grava um resumo fixo.
@@ -52,6 +54,8 @@ public class AnonimizacaoService {
     private final PasswordEncoder senhas;
     private final RegistroPesoRepository pesos;
     private final LesaoRepository lesoes;
+    private final CuidadoService cuidados;
+    private final LiberacaoMedicaService liberacoes;
     private final AtualizacaoRepository atualizacoes;
     private final PlanoDietaRepository dietas;
     private final PlanoDietaVersaoRepository versoesDeDieta;
@@ -63,6 +67,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.anamneses.AnamneseService anamneses;
     private final br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos;
     private final br.com.treinos.api.ciclo.CicloMenstrualService ciclo;
+    private final br.com.treinos.api.posts.FeedbackEmPostService feedbackEmPost;
     private final br.com.treinos.api.agenda.AgendaService agenda;
     private final br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas;
     private final br.com.treinos.api.agua.AguaDoDiaService agua;
@@ -94,6 +99,7 @@ public class AnonimizacaoService {
                                br.com.treinos.api.anamneses.AnamneseService anamneses,
                                br.com.treinos.api.pagamentos.PagamentosDoAluno pagamentos,
                                br.com.treinos.api.ciclo.CicloMenstrualService ciclo,
+                               br.com.treinos.api.posts.FeedbackEmPostService feedbackEmPost,
                                br.com.treinos.api.agenda.AgendaService agenda,
                                br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas,
                                br.com.treinos.api.agua.AguaDoDiaService agua,
@@ -116,8 +122,11 @@ public class AnonimizacaoService {
                                br.com.treinos.api.leitura.Leituras leituras,
                                br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
                                br.com.treinos.api.agenda.ReservaDoAluno reservas,
+                               CuidadoService cuidados, LiberacaoMedicaService liberacoes,
                                br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria,
                                br.com.treinos.api.tarefas.TarefaRepository tarefas) {
+        this.cuidados = cuidados;
+        this.liberacoes = liberacoes;
         this.paginaDaConsultoria = paginaDaConsultoria;
         this.tarefas = tarefas;
         this.reservas = reservas;
@@ -146,6 +155,7 @@ public class AnonimizacaoService {
         this.anamneses = anamneses;
         this.pagamentos = pagamentos;
         this.ciclo = ciclo;
+        this.feedbackEmPost = feedbackEmPost;
         this.alunos = alunos;
         this.consultorias = consultorias;
         this.usuarios = usuarios;
@@ -212,7 +222,10 @@ public class AnonimizacaoService {
 
         // Dado sensível: apaga as linhas (entidades normais) e limpa o texto livre das imutáveis por SQL nativo.
         pesos.deleteAll(pesos.findByAlunoIdOrderByDataAsc(alunoId));
-        lesoes.deleteAll(lesoes.findByAlunoIdOrderByDataInicioDescCriadoEmDesc(alunoId));
+        // Cuidados de saúde e liberações médicas (V627), e a cópia parada das lesões antigas, que ainda é dado de saúde.
+        cuidados.apagarDoAluno(alunoId);
+        liberacoes.apagarDoAluno(consultoriaId, alunoId);
+        lesoes.apagarDoAluno(alunoId);
         // Circunferências da avaliação física: saem inteiras (o peso de cada data já sai com os pesos, acima).
         avaliacoesFisicas.apagarDoAluno(alunoId);
         // Sessões da importação assistida ainda abertas: o que guardam do aluno (grupo ligado a ele, candidato) sai.
@@ -221,7 +234,10 @@ public class AnonimizacaoService {
         agua.apagarDoAluno(consultoriaId, alunoId);
         // Alimentos que o aluno marcou da dieta e a preferência de marcar (dado de dieta): saem inteiros.
         marcacoesDaDieta.apagarDoAluno(consultoriaId, alunoId);
-        atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId).forEach(a -> a.limparDadosPessoais());
+        var respondidas = atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId);
+        respondidas.forEach(a -> a.limparDadosPessoais());
+        // O que ele escreveu e virou página de post (item 45) sai dos posts.
+        feedbackEmPost.esquecer(respondidas.stream().map(a -> a.getId()).collect(java.util.stream.Collectors.toSet()));
         // Pontos de atenção (V112): dado derivado de saúde; a atualização fica, então o cascade não roda. Com a chave desligada também.
         atencao.apagarDoAluno(consultoriaId, alunoId);
         anamneses.anonimizarDoAluno(alunoId);

@@ -103,7 +103,7 @@ class GeradorDeCobrancas {
         return Optional.of(cobrancas.save(nova));
     }
 
-    /** O desconto pendente (V630) entra na mensalidade ao nascer; a da Kiwify e a que nasce vencida saem cheias e não o consomem. */
+    /** O desconto pendente (V631) entra na mensalidade ao nascer; a da Kiwify e a que nasce vencida saem cheias e não o consomem. */
     private void descontar(ContratacaoAluno contratacao, CobrancaAluno nova) {
         if (!contratacao.temDescontoPendente() || automatica.eh(nova) || nova.vencida(LocalDate.now(Fuso.BRASILIA))) {
             return;

@@ -65,7 +65,7 @@ public class ContratacaoAluno {
     /** Só nos modos fechados (nulo no recorrente); {@code valorCentavos} guarda o mesmo número. */
     @Column(name = "valor_total_centavos", updatable = false)
     private Long valorTotalCentavos;
-    /** V630: desconto pendente nas próximas mensalidades a gerar (valor ou percentual). {@code descontoMotivo} nunca em log. */
+    /** V631: desconto pendente nas próximas mensalidades a gerar (valor ou percentual). {@code descontoMotivo} nunca em log. */
     @Column(name = "desconto_valor_centavos")
     private Long descontoValorCentavos;
     @Column(name = "desconto_percentual", precision = 5, scale = 2)

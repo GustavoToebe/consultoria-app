@@ -98,7 +98,7 @@ class LembreteDiarioIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void registrarODia(Aluna a) throws Exception {
-        api.put("/aluno/ciclo/dias/" + hoje, a.login(), Map.of("id", UUID.randomUUID(), "colica", "LEVE"), 200);
+        api.put("/aluno/ciclo/dias", a.login(), noDia(hoje, Map.of("id", UUID.randomUUID(), "colica", "LEVE")), 200);
     }
 
     private int envios(Aluna a, String situacao) {
@@ -257,5 +257,13 @@ class LembreteDiarioIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/aluno/preferencias-de-push", b.login(), 200).path("lembreteDiario").asBoolean()).isFalse();
         api.get("/aluno/preferencias-de-push", a.treinador(), 403);
         api.put("/aluno/preferencias-de-push", a.treinador(), Map.of("lembreteDiario", true), 403);
+    }
+
+    /** A data do registro vai no corpo, nunca no endereço (o endereço cai em log). */
+    private static Map<String, Object> noDia(LocalDate data, Map<?, ?> corpo) {
+        Map<String, Object> pedido = new java.util.HashMap<>();
+        corpo.forEach((chave, valor) -> pedido.put((String) chave, valor));
+        pedido.put("data", data.toString());
+        return pedido;
     }
 }

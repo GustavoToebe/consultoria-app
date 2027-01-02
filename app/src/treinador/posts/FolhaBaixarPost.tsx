@@ -15,6 +15,7 @@ import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { Texto } from '../../ui/Texto';
 import { ehConflito } from '../financeiro/comum';
+import { ehDoFeedback } from './AvisosDoFeedback';
 import { ConferirTexto } from './ConferirTexto';
 
 const WEB = Platform.OS === 'web';
@@ -35,7 +36,7 @@ export function FolhaBaixarPost({ visivel, post, problemas, alterado, conferir, 
   conferir: Post | null;
   semPoderConferir: string | null;
   aoReceber: (post: Post) => void;
-  /** Outro aparelho salvou antes: a tela pergunta qual versão fica. */
+  /** Outro aparelho salvou antes ou o aluno retirou a autorização: quem resolve é a tela. */
   aoFalhar: (erro: unknown) => void;
   aoEditar: (pagina: number | null) => void;
   /** Salva o que falta e devolve o id do post; `null` quando não deu (a tela mostra o motivo). */
@@ -57,7 +58,7 @@ export function FolhaBaixarPost({ visivel, post, problemas, alterado, conferir, 
       : `Sai um arquivo ZIP com uma pasta por formato. Em cada uma, ${contagemDePaginas(total)} na ordem, com a legenda à parte.`;
 
   const falhar = (e: unknown) => {
-    if (ehConflito(e)) { aoFechar(); aoFalhar(e); return; }
+    if (ehConflito(e) || ehDoFeedback(e)) { aoFechar(); aoFalhar(e); return; }
     setErro(textoDoErro(e));
   };
   /** O servidor recusou pelo texto da IA: os alertas daqui estão velhos, e reler o post volta a folha para a conferência. */

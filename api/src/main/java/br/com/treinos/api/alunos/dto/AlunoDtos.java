@@ -170,6 +170,10 @@ public final class AlunoDtos {
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                                Instant usoDeImagemAutorizadoEm,
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               Instant feedbackEmPostAutorizadoEm,
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                               Integer feedbackEmPostVersao,
+                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                                String sexo,
                                /** Meta própria do aluno; omitida sem {@code ALUNO_SENSIVEL_LER} e quando vale a da consultoria (nulo). */
                                @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
@@ -232,6 +236,8 @@ public final class AlunoDtos {
                     // Anonimizado: o e-mail do usuário é só o marcador da anonimização.
                     ler && usuario != null && !a.isAnonimizado() ? usuario.getEmail() : null, usuario != null && usuario.isTrocarSenha(),
                     sensivel ? a.getUsoDeImagemAutorizadoEm() : null,
+                    sensivel ? a.getFeedbackEmPostAutorizadoEm() : null,
+                    sensivel ? a.getFeedbackEmPostVersao() : null,
                     ler && a.getSexo() != null ? a.getSexo().name() : null,
                     sensivel ? a.getMetaDoPeso() : null,
                     sensivel ? a.getMetaDoPesoKg() : null,

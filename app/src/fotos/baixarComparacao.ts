@@ -14,7 +14,8 @@ let limpeza: ReturnType<typeof setTimeout> | undefined;
  */
 export async function baixarComparacao(blob: Blob, nome: string): Promise<void> {
   const [mimeType, UTI] = nome.endsWith('.zip') ? ['application/zip', 'public.zip-archive']
-    : nome.endsWith('.png') ? ['image/png', 'public.png'] : ['image/jpeg', 'public.jpeg'];
+    : nome.endsWith('.mp4') ? ['video/mp4', 'public.mpeg-4']
+      : nome.endsWith('.png') ? ['image/png', 'public.png'] : ['image/jpeg', 'public.jpeg'];
   clearTimeout(limpeza);
   const arquivo = novoArquivoTemporario(nome);
   try {

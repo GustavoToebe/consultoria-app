@@ -431,6 +431,11 @@ public class LimiteTentativas {
         porUsuario("importacao-confirmacao", usuarioId, 10);
     }
 
+    /** Vídeo ou papel animado com a marca: 12 pedidos novos por consultoria por hora (cada um ocupa o contêiner até 3 min). */
+    public void pedidoDeVideo(java.util.UUID consultoriaId) {
+        porUsuario("video-da-marca", consultoriaId, 12);
+    }
+
     /** Imagem de comparação de fotos: 60 por usuário por hora. A janela é desta ação, não a das rotas públicas. */
     public void comparacaoDeFotos(java.util.UUID usuarioId) {
         long agora = clock.millis();

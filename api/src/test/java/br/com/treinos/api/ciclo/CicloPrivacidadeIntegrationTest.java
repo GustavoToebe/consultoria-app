@@ -126,6 +126,58 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/aluno/ciclo/exportacao", treinador, 403).toString()).doesNotContain(NOTA);
     }
 
+    // ---- energia, sono e humor (E3) ----
+
+    @Test
+    void energiaSonoEHumorSeguemOCorteDosRegistros() throws Exception {
+        comDados("TUDO");
+        dia(Map.of("energia", "ALTA", "sono", "RUIM", "humor", "ANSIOSA", "sintomas", List.of("ONDAS_DE_CALOR", "SUOR_NOTURNO")), 200);
+        JsonNode tudo = daEquipe().path("dias").get(0);
+        assertThat(tudo.path("energia").asString()).isEqualTo("ALTA");
+        assertThat(tudo.path("sono").asString()).isEqualTo("RUIM");
+        assertThat(tudo.path("humor").asString()).isEqualTo("ANSIOSA");
+        assertThat(exportadoPelaEquipe().path("dias").get(0)).isEqualTo(tudo);
+
+        for (String nivel : List.of("MOMENTO_E_FASE", "NADA")) {
+            nivel(nivel, 200);
+            for (JsonNode lido : List.of(daEquipe(), exportadoPelaEquipe())) {
+                assertThat(lido.toString()).as(nivel).doesNotContain("energia", "sono", "humor", "ANSIOSA", "ONDAS_DE_CALOR");
+            }
+        }
+        // O arquivo dela sai completo (D2).
+        assertThat(api.get("/aluno/ciclo/exportacao", login, 200).path("dias").get(0).path("humor").asString()).isEqualTo("ANSIOSA");
+    }
+
+    @Test
+    void diaSoComEnergiaMudaEValida() throws Exception {
+        api.post("/aluno/ciclo/ativar", login, ApiDeTeste.ligarOCiclo("TUDO"), 200);
+        assertThat(dia(Map.of("energia", "BAIXA"), 200).path("energia").asString()).isEqualTo("BAIXA");
+        // Mudar só a energia grava; o que não vem sai.
+        assertThat(dia(Map.of("energia", "MEDIA"), 200).path("energia").asString()).isEqualTo("MEDIA");
+        JsonNode so = dia(Map.of("sono", "BOM"), 200);
+        assertThat(so.path("energia").isNull()).isTrue();
+        assertThat(so.path("sono").asString()).isEqualTo("BOM");
+        assertThat(banco.queryForObject("select energia is null and sono = 'BOM' from ciclo_dia where aluno_id = ?", Boolean.class, aluna)).isTrue();
+        assertThat(dia(Map.of("humor", "PARA_BAIXO"), 200).path("humor").asString()).isEqualTo("PARA_BAIXO");
+
+        for (String campo : List.of("energia", "sono", "humor")) {
+            JsonNode recusa = dia(Map.of(campo, "SENTINELA"), 422);
+            assertThat(codigo(recusa)).isEqualTo("CICLO_INVALIDO");
+            assertThat(recusa.path("fieldErrors").get(0).path("field").asString()).isEqualTo(campo);
+            assertThat(recusa.toString()).doesNotContain("SENTINELA");
+        }
+    }
+
+    @Test
+    void energiaSonoEHumorPedemOTextoAtual() throws Exception {
+        comoNoTextoAntigo();
+        for (Map<String, Object> novo : List.<Map<String, Object>>of(Map.of("energia", "ALTA"), Map.of("sono", "BOM"), Map.of("humor", "BEM"))) {
+            assertThat(codigo(dia(novo, 409))).isEqualTo("CICLO_CONSENTIMENTO_DESATUALIZADO");
+        }
+        // Quem não revisou segue registrando o que já registrava, inclusive os sintomas novos e os antigos.
+        dia(Map.of("fluxo", "LEVE", "sintomas", List.of("CANSACO", "SUOR_NOTURNO")), 200);
+    }
+
     // ---- momentos ----
 
     @ParameterizedTest
@@ -224,7 +276,7 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         // Corrigir o fim do que já estava gravado continua valendo. O fluxo do dia também.
         api.put("/aluno/ciclo/registros/" + registro, login,
                 Map.of("id", registro, "inicio", hoje.minusDays(3).toString(), "fim", hoje.minusDays(3).toString()), 200);
-        api.put("/aluno/ciclo/dias/" + hoje, login, Map.of("id", UUID.randomUUID(), "fluxo", "SANGRAMENTO_LEVE"), 200);
+        api.put("/aluno/ciclo/dias", login, noDia(hoje, Map.of("id", UUID.randomUUID(), "fluxo", "SANGRAMENTO_LEVE")), 200);
     }
 
     // ---- consentimento 2 ----
@@ -254,6 +306,12 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(antes.path("revisaoPendente").asBoolean()).isTrue();
         assertThat(antes.path("compartilhamento").asString()).isEqualTo("TUDO");
         assertThat(antes.path("mostrarConvite").asBoolean()).isFalse();
+        assertThat(antes.path("avisoDeRevisaoNoInicio").asBoolean()).isTrue();
+        // O aviso do Início aparece uma vez; a revisão continua pendente na tela do ciclo.
+        api.post("/aluno/ciclo/convite/dispensar", login, Map.of(), 204);
+        JsonNode visto = api.get("/aluno/ciclo", login, 200);
+        assertThat(visto.path("avisoDeRevisaoNoInicio").asBoolean()).isFalse();
+        assertThat(visto.path("revisaoPendente").asBoolean()).isTrue();
         JsonNode lido = daEquipe();
         assertThat(lido.path("momento").isNull()).isTrue();
         assertThat(lido.path("dias")).hasSize(1);
@@ -389,8 +447,8 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/ciclo/ativar", login, corpo, 200);
         api.post("/aluno/ciclo/registros", login, Map.of("id", UUID.randomUUID(), "inicio", hoje.minusDays(4).toString(),
                 "fim", hoje.minusDays(2).toString()), 200);
-        api.put("/aluno/ciclo/dias/" + hoje, login, Map.of("id", UUID.randomUUID(), "fluxo", "INTENSO", "colica", "FORTE",
-                "sintomas", List.of("CANSACO"), "observacao", NOTA), 200);
+        api.put("/aluno/ciclo/dias", login, noDia(hoje, Map.of("id", UUID.randomUUID(), "fluxo", "INTENSO", "colica", "FORTE",
+                "sintomas", List.of("CANSACO"), "observacao", NOTA)), 200);
     }
 
     /** O estado de quem ligou antes da E2: consentimento 1, sem nível, sem data do aceite e sem momento. */
@@ -407,6 +465,12 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         }
         assertThat(banco.queryForMap("select ciclo_ativado_em, ciclo_consentimento_versao, ciclo_consentimento_em, ciclo_compartilhamento, "
                 + "ciclo_duracao_habitual from aluno where id = ?", aluna).values()).containsOnlyNulls();
+    }
+
+    private JsonNode dia(Map<String, Object> marcado, int status) throws Exception {
+        Map<String, Object> corpo = new HashMap<>(marcado);
+        corpo.put("id", UUID.randomUUID());
+        return api.put("/aluno/ciclo/dias", login, noDia(hoje, corpo), status);
     }
 
     private UUID momentoAtual() throws Exception {
@@ -450,5 +514,13 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         JsonNode ficha = api.get("/alunos/" + alvo, quemEdita, 200);
         api.put("/alunos/" + alvo, quemEdita, Map.of("nome", ficha.path("nome").asString(), "versao", ficha.path("versao").asLong(),
                 "sexo", sexo), 200);
+    }
+
+    /** A data do registro vai no corpo, nunca no endereço (o endereço cai em log). */
+    private static Map<String, Object> noDia(LocalDate data, Map<?, ?> corpo) {
+        Map<String, Object> pedido = new java.util.HashMap<>();
+        corpo.forEach((chave, valor) -> pedido.put((String) chave, valor));
+        pedido.put("data", data.toString());
+        return pedido;
     }
 }

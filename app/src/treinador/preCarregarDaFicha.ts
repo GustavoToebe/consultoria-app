@@ -1,6 +1,6 @@
 import {
   aluno as buscarAluno, anamnesesDoAluno, atividadeRecenteDoAluno, atualizacaoDoAluno, atualizacoesDoAluno, avaliacoesFisicasDoAluno,
-  fotosDoAluno, listarLesoes, pesosDoAluno, recordesDaSemanaDoAluno,
+  fotosDoAluno, listarCuidados, listarLiberacoes, pesosDoAluno, recordesDaSemanaDoAluno,
 } from '../api/rotas';
 import type { AbaDaFicha, BlocoDaFicha } from '../dominio/fichaDoAluno';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
@@ -37,7 +37,10 @@ function porBloco(b: BlocoDaFicha, alunoId: string, pode: Pode): void {
     case 'avaliacaoFisica': preCarregar(`avaliacoes:${alunoId}`, () => avaliacoesFisicasDoAluno(alunoId), v); return;
     case 'fotos': preCarregar(`fotos:${alunoId}`, () => fotosDoAluno(alunoId), v); return;
     case 'anamnese': preCarregar(`anamneses:${alunoId}`, () => anamnesesDoAluno(alunoId), v); return;
-    case 'lesoes': preCarregar(`lesoes:${alunoId}`, () => listarLesoes(alunoId), v); return;
+    case 'cuidados':
+      preCarregar(`cuidados:${alunoId}`, () => listarCuidados(alunoId), v);
+      preCarregar(`liberacoes:${alunoId}`, () => listarLiberacoes(alunoId), v);
+      return;
     case 'frequencia': {
       // O acompanhamento (o Resumo já o tem) diz a pasta vigente; dela saem a mobilidade e os previstos, a cascata da aba.
       const hoje = hojeIso();
@@ -75,7 +78,7 @@ export const ORDEM_DO_PRE_CARREGAMENTO: readonly AbaDaFicha[] = ['planos', 'acom
 
 /**
  * O cabeçalho e o Resumo, ao passar o mouse num aluno da lista (com um pequeno atraso, quem chama): o aluno, a atualização
- * vigente, o último peso, as lesões e a atividade recente. Sem o acompanhamento (pastas e execuções), que depende do dia e
+ * vigente, o último peso, os cuidados de saúde e a atividade recente. Sem o acompanhamento (pastas e execuções), que depende do dia e
  * da permissão de registros: a ficha o busca ao abrir.
  */
 export function preCarregarResumoDaFicha(alunoId: string, pode: Pode): void {
@@ -84,7 +87,7 @@ export function preCarregarResumoDaFicha(alunoId: string, pode: Pode): void {
   if (pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER')) preCarregar(`resumo-atualizacao:${alunoId}`, () => atualizacaoDoAluno(alunoId), v);
   if (pode('ALUNO_SENSIVEL_LER')) {
     preCarregar(`peso:${alunoId}`, () => pesosDoAluno(alunoId), v);
-    preCarregar(`lesoes:${alunoId}`, () => listarLesoes(alunoId), v);
+    preCarregar(`cuidados:${alunoId}`, () => listarCuidados(alunoId), v);
   }
   preCarregar(`atividade-recente:${alunoId}`, () => atividadeRecenteDoAluno(alunoId), v);
 }

@@ -18,6 +18,13 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -26,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -45,6 +53,7 @@ class PlanilhaCompletaGravacaoIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource fonte;
     @Autowired private ContaLocalRepositorio contas;
 
     private ApiDeTeste api;
@@ -350,6 +359,51 @@ class PlanilhaCompletaGravacaoIntegrationTest extends AbstractIntegrationTest {
 
         desfazerEConferirQueOsLivresFicaram(id, aluno);
         assertThat(jdbc.queryForObject("select count(*) from exame where aluno_id = ?", Integer.class, aluno)).isOne();
+    }
+
+    /** Cuidado gravado entre a conferência e o apagar: a segunda conferência, com o aluno travado, o vê. */
+    @Test
+    void desfazerNaoApagaAlunoQueGanhaCuidadoNoMeio() throws Exception {
+        String id = confirmar(treinador).path("importacaoId").asString();
+        UUID aluno = alunoLivre(id, 0);
+        try (Connection conexao = fonte.getConnection(); Statement st = conexao.createStatement()) {
+            conexao.setAutoCommit(false);
+            // Como a rota dos cuidados: trava o aluno e grava, ainda sem confirmar.
+            st.execute("select id from aluno where id = '" + aluno + "' for no key update");
+            st.execute("insert into cuidado_saude(id, consultoria_id, aluno_id, tipo, situacao, origem, informado_por) "
+                    + "select gen_random_uuid(), consultoria_id, id, 'OUTRA_RESTRICAO', 'CONFIRMADO', 'FICHA', '"
+                    + treinador.path("usuario").path("id").asString() + "' from aluno where id = '" + aluno + "'");
+            int pid;
+            try (ResultSet rs = st.executeQuery("select pg_backend_pid()")) {
+                rs.next();
+                pid = rs.getInt(1);
+            }
+            CompletableFuture<Void> desfazendo = CompletableFuture.runAsync(() -> {
+                try {
+                    desfazerEConferirQueOsLivresFicaram(id, aluno);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            // Só confirma com o desfazer parado na trava do aluno: antes disso, a primeira conferência veria o cuidado.
+            await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject("select count(*) from pg_stat_activity "
+                    + "where ? = any(pg_blocking_pids(pid))", Integer.class, pid) > 0);
+            conexao.commit();
+            desfazendo.get(30, TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from cuidado_saude where aluno_id = ?", Integer.class, aluno)).isOne();
+    }
+
+    /** O momento do ciclo sozinho também é dado dela: o cascade o levaria junto. */
+    @Test
+    void desfazerNaoApagaAlunoComMomentoDoCiclo() throws Exception {
+        String id = confirmar(treinador).path("importacaoId").asString();
+        UUID aluno = alunoLivre(id, 0);
+        jdbc.update("insert into ciclo_momento (id, consultoria_id, aluno_id, tipo, inicio) "
+                + "select gen_random_uuid(), consultoria_id, id, 'CICLO_NATURAL', current_date from aluno where id = ?", aluno);
+
+        desfazerEConferirQueOsLivresFicaram(id, aluno);
+        assertThat(jdbc.queryForObject("select count(*) from ciclo_momento where aluno_id = ?", Integer.class, aluno)).isOne();
     }
 
     @Test

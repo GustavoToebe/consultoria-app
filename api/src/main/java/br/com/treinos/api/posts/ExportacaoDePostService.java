@@ -66,6 +66,7 @@ public class ExportacaoDePostService {
 
     private final PostEditorialRepository posts;
     private final PostsService servico;
+    private final FeedbackEmPostService feedback;
     private final ConsultoriaRepository consultorias;
     private final LogoRepositorio logos;
     private final LimiteTentativas limite;
@@ -75,7 +76,8 @@ public class ExportacaoDePostService {
 
     public ExportacaoDePostService(PostEditorialRepository posts, PostsService servico, ConsultoriaRepository consultorias,
                                    LogoRepositorio logos, LimiteTentativas limite, Auditoria auditoria,
-                                   PlatformTransactionManager transacoes) {
+                                   PlatformTransactionManager transacoes, FeedbackEmPostService feedback) {
+        this.feedback = feedback;
         this.posts = posts;
         this.servico = servico;
         this.consultorias = consultorias;
@@ -116,6 +118,8 @@ public class ExportacaoDePostService {
 
     private Preparo preparar(UUID id) {
         PostEditorial post = posts.findById(id).orElseThrow(PostsService::naoEncontrado);
+        // Retirada a autorização, o post que já estava salvo não baixa mais.
+        feedback.exigirAutorizado(servico.documento(post));
         // Texto da IA só sai conferido e sem número sem fonte.
         if (post.isEscritoPorIa()) {
             if (servico.alertas(post).stream().anyMatch(PostDtos.Alerta::bloqueia)) {

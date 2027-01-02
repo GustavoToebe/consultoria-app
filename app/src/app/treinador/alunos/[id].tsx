@@ -44,6 +44,7 @@ import { periodoInicial, SeletorDePeriodo } from '../../../treinador/evolucao/Se
 import { CartaoEsforcoEDuracao } from '../../../treinador/treinoConcluido/CartaoEsforcoEDuracao';
 import { CartaoPastas, useRenovarPasta } from '../../../treinador/CartaoPastas';
 import { CartaoAnamnese } from '../../../treinador/anamnese/CartaoAnamnese';
+import { CartaoCuidados } from '../../../treinador/CartaoCuidados';
 import { BlocosDaFicha, type ColunaDaFicha } from '../../../treinador/BlocosDaFicha';
 import { CartaoPlanoContratado } from '../../../treinador/financeiro/CartaoPlanoContratado';
 import { CartaoContratos } from '../../../treinador/contratos/CartaoContratos';
@@ -333,8 +334,8 @@ function FichaAluno() {
           pedidoDeGeracao={pedidoDeContrato} contratoInicialId={contratoPedido ?? null} />;
       case 'anamnese':
         return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} esticar={esticar} />;
-      // As lesões são do `BlocosDaFicha`: ele as busca uma vez e põe as ativas no topo quando a aba fica numa coluna.
-      case 'lesoes': return null;
+      case 'cuidados':
+        return <CartaoCuidados alunoId={a.id} anonimizado={a.anonimizado} esticar={esticar} />;
     }
   };
 

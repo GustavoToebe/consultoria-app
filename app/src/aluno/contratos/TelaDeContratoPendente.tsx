@@ -14,6 +14,7 @@ import { erroDeConexao, textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
+import { RetiradaDoFeedback } from '../RetiradaDoFeedback';
 import { SairDoAluno } from '../SairDoAluno';
 import { useContratosDoAluno, useRecarregarContratosAoFocar } from './ContratosDoAlunoProvider';
 
@@ -37,7 +38,7 @@ const SEM_CONTRATO = 'Não encontramos o contrato para assinar. Tente de novo em
  * não tem o que assinar. Com a pausa por atraso junto, a frase dela fica embaixo. "Sair" avisa do que não foi enviado.
  */
 export function TelaDeContratoPendente() {
-  const { acessoPausado, contratoPendenteVencido, recarregarPerfil } = useSessao();
+  const { usuario, acessoPausado, contratoPendenteVencido, recarregarPerfil } = useSessao();
   const { online, tentarDeNovo } = useAluno();
   const { contratos, erro, recarregar } = useContratosDoAluno();
   // O push da tela de assinar empilha outro layout e este fica por baixo com a lista velha: ao voltar, busca de novo.
@@ -99,6 +100,7 @@ export function TelaDeContratoPendente() {
         <Botao rotulo="Sair" tipo="fantasma" Icone={LogOut} aoTocar={() => setSaindo(true)} />
       </LinhaDeAcoes>
       {acessoPausado ? <Alerta tom="atencao" texto={FRASE_DA_PAUSA} /> : null}
+      <RetiradaDoFeedback usuarioId={usuario?.id} />
       <SairDoAluno visivel={saindo} aoFechar={() => setSaindo(false)} />
     </Tela>
   );
