@@ -589,7 +589,6 @@ WITH classificacao (nome, alergeno) AS (
         ('queijo, mozarela', 'LEITE'),
         ('queijo, mozarela', 'LACTOSE'),
         ('queijo, parmesão', 'LEITE'),
-        ('queijo, parmesão, ralado', 'LEITE'),
         ('queijo, pasteurizado', 'LEITE'),
         ('queijo, pasteurizado', 'LACTOSE'),
         ('queijo, petit suisse, morango', 'LEITE'),
