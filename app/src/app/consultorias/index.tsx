@@ -1,2 +1,8 @@
-// Vitrine de consultorias: pública, fora de `treinador/` e `aluno/`, então sem guarda de papel (como `/loja/<codigo>`).
-export { default } from '../../publico/consultorias/TelaDasConsultorias';
+import { Redirect } from 'expo-router';
+
+import { CAMINHO_DAS_LOJAS } from '../../dominio/paginaDaConsultoria';
+
+/** Link antigo da lista de lojas: hoje ela é a aba Loja da entrada pública (`/profissionais`). */
+export default function Consultorias() {
+  return <Redirect href={CAMINHO_DAS_LOJAS} />;
+}

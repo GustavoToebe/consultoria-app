@@ -1,13 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { ItemDaVitrine, ItemDoMarketplace, LojaDoMarketplace, MarketplaceResposta, PaginaDaVitrine } from '../src/api/vitrineTipos';
+import type { CartaoDaConsultoria } from '../src/api/paginaDaConsultoria';
+import type { CartaoDoProfissional } from '../src/api/profissionais';
+import type { ItemDaLojaPublica, ItemDaVitrine, ItemDoMarketplace, LojaDoMarketplace, MarketplaceResposta, PaginaDaVitrine } from '../src/api/vitrineTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
 import { caixaParada } from './layoutEstavel';
 
 /**
- * Vitrine de consultorias (F3.2 de `docs/planos/vitrine-e-loja.md`): a tela pública `/consultorias` (pronta, uma só, "Carregar
- * mais" com erro no meio, vazia, chave desligada, 429, sem conexão, erro) e o opt-in do treinador (da consultoria e por item; chave
+ * A entrada pública (`/profissionais`: abas Profissionais, Consultorias e Loja; só aparece a que tem alguém) e a aba Loja, que é a vitrine
+ * de consultorias (F3.2 de `docs/planos/vitrine-e-loja.md`): link antigo `/consultorias`, pronta, uma só, "Carregar mais" com erro no meio,
+ * vazia, chave desligada, 429, sem conexão, erro. Depois, o opt-in do treinador (da consultoria e por item; chave
  * desligada; só leitura). Capturas em `E2E_CAPTURAS` (fora do repositório). Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -38,36 +41,138 @@ const AURORA = loja('lojaFicticia_0001', 'Equipe Aurora', [
 const BRISA = loja('lojaFicticia_0002', 'Consultoria Brisa do Norte Treinamento e Nutrição Esportiva', [item('Fullbody 3x', { descricao: 'Três treinos por semana.', precoVigenteCentavos: 4900 })], { corPrimaria: '#B91C1C' });
 const CEDRO = loja('lojaFicticia_0003', 'Cedro', [item('Torso e pernas', { precoVigenteCentavos: 5900, ...COM_FOTO }), item('Planilha para casa')], { corPrimaria: '#15803D' });
 
+const PROFISSIONAL: CartaoDoProfissional = {
+  codigo: 'perfilFicticio_0001', nome: 'Profissional Fictício Aurora', especialidades: 'Musculação, Corrida', atendeOnline: true, atendePresencial: false,
+  cidade: null, uf: null, precoMensalCentavos: 20000, registroConferidoEm: null, temFoto: false, fotoAtualizadaEm: null, consultoria: 'Equipe Aurora',
+};
+const CONSULTORIA: CartaoDaConsultoria = {
+  codigo: AURORA.codigo, marca: { ...AURORA.marca, logoUrl: null }, atendeOnline: true, atendePresencial: false, cidade: null, uf: null,
+  especialidades: 'Musculação', nota: null, alunos: null, temCapa: false, capaAtualizadaEm: null,
+};
+const profissionais = (lista: CartaoDoProfissional[]) => ({ corpo: { profissionais: lista, total: lista.length, pagina: 0, tamanho: 24 } });
+const consultorias = (lista: CartaoDaConsultoria[]) => ({ corpo: { consultorias: lista, total: lista.length, pagina: 0, tamanho: 24 } });
+const NINGUEM: RespostasApi = { 'GET /publico/profissionais': profissionais([]), 'GET /publico/consultorias': consultorias([]) };
+
 const resposta = (lojas: LojaDoMarketplace[], extra: Partial<MarketplaceResposta> = {}): MarketplaceResposta => ({ lojas, total: lojas.length, pagina: 0, tamanho: 30, ...extra });
 
-async function abrir(page: Page, { largura = 1280, escuro = false, lista = { corpo: resposta([AURORA, BRISA, CEDRO]) }, extra = {} }: {
-  largura?: number; escuro?: boolean; lista?: RespostasApi[string]; extra?: RespostasApi;
+const ITEM_DA_LOJA: ItemDaLojaPublica = {
+  id: 'l0000000-0000-4000-8000-000000000001', nome: 'Torso e pernas', descricao: 'Descrição fictícia.', precoCentavos: 5900, precoVigenteCentavos: 5900,
+  especialAte: null, cupom: null, linkUrl: 'https://loja.exemplo.invalid/produto', temFoto: true, fotoAtualizadaEm: null,
+};
+
+/** Pelo link antigo (`/consultorias`), que cai na aba Loja; `caminho` abre outro endereço. */
+async function abrir(page: Page, { caminho = '/consultorias', largura = 1280, escuro = false, lista = { corpo: resposta([AURORA, BRISA, CEDRO]) }, extra = {} }: {
+  caminho?: string; largura?: number; escuro?: boolean; lista?: RespostasApi[string]; extra?: RespostasApi;
 } = {}) {
   await page.setViewportSize({ width: largura, height: 900 });
   if (escuro) await page.emulateMedia({ colorScheme: 'dark' });
   const api = await simularApi(page, {
+    'GET /publico/profissionais': profissionais([PROFISSIONAL]),
+    'GET /publico/consultorias': consultorias([CONSULTORIA]),
     [LISTA]: lista,
     'GET /publico/loja/{codigo}/itens/{id}/foto': (_, route) => route.fulfill({ status: 200, contentType: 'image/png', body: pngDeCor(400, [90, 110, 140]) }),
     'GET /publico/marcas/{id}/logo': (_, route) => route.fulfill({ status: 200, contentType: 'image/png', body: pngDeCor(120, [60, 60, 160]) }),
     ...extra,
   });
-  await page.goto('/consultorias');
+  await page.goto(caminho);
   return api;
 }
 
-const titulo = (page: Page) => page.getByRole('heading', { level: 1, name: 'Vitrine de consultorias' });
+const titulo = (page: Page) => page.getByRole('heading', { level: 1, name: 'Loja das consultorias' });
+const abas = (page: Page) => page.getByRole('tab');
 /** Fora dos buscadores enquanto não há ninguém na vitrine. */
 const semIndexacao = (page: Page) => page.locator('meta[name="robots"][content="noindex"]');
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-// ---- Tela pública ----
+// ---- As três abas ----
 
-for (const largura of [390, 1280]) {
+for (const largura of [390, 1366]) {
+  for (const escuro of [false, true]) {
+    test(`entrada: uma página leva a profissionais, consultorias e loja, sem buscar de novo (${largura}px, ${escuro ? 'escuro' : 'claro'})`, async ({ page }) => {
+      const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, { caminho: '/profissionais', largura, escuro });
+      const tema = escuro ? 'escuro' : 'claro';
+      await expect(abas(page)).toHaveText(['Profissionais', 'Consultorias', 'Loja']);
+      await expect(page.getByRole('heading', { level: 1, name: 'Encontre um profissional' })).toBeVisible();
+      await expect.poll(() => page.title()).toBe('Profissionais · Overtraining');
+      await capturar(page, `entrada-profissionais-${tema}-${largura}`);
+      await page.getByRole('searchbox').fill('aurora');
+      await expect(page).toHaveURL(/\?q=aurora$/);
+
+      await page.getByRole('tab', { name: 'Loja' }).click();
+      await expect(titulo(page)).toBeVisible();
+      // A loja não tem filtro: a busca das outras abas não a esvazia nem aparece nela.
+      await expect(page.getByRole('heading', { level: 2, name: 'Equipe Aurora' })).toBeVisible();
+      await expect(page.getByRole('searchbox')).toHaveCount(0);
+      await expect.poll(() => page.title()).toBe('Loja · Overtraining');
+
+      await page.getByRole('tab', { name: 'Consultorias' }).click();
+      await expect(page.getByRole('link', { name: /^Ver página de Equipe Aurora/ })).toHaveAttribute('href', `/consultorias/${AURORA.codigo}`);
+      await expect(page.getByRole('searchbox')).toHaveValue('aurora');
+      await expect.poll(() => page.title()).toBe('Consultorias · Overtraining');
+      await capturar(page, `entrada-consultorias-${tema}-${largura}`);
+      expect(pedidos.filter((p) => p.caminho === '/publico/lojas')).toHaveLength(1);
+      expect(await semRolagemLateral(page)).toBe(true);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('entrada: as setas do teclado trocam de aba', async ({ page }) => {
+  await abrir(page, { caminho: '/profissionais' });
+  await page.getByRole('tab', { name: 'Profissionais' }).focus();
+  await page.keyboard.press('ArrowRight');
+  // A peça move o foco no próximo ciclo: a segunda seta só conta depois dele.
+  await expect(page.getByRole('tab', { name: 'Consultorias' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Loja' })).toHaveAttribute('aria-selected', 'true');
+  await expect(titulo(page)).toBeVisible();
+});
+
+test('entrada: aba sem ninguém não aparece, e quem a pediu cai na primeira que tem algo', async ({ page }) => {
+  await abrir(page, { caminho: '/profissionais', largura: 390, extra: { 'GET /publico/profissionais': profissionais([]) } });
+  await expect(page.getByRole('heading', { level: 1, name: 'Encontre uma consultoria' })).toBeVisible();
+  await expect(abas(page)).toHaveText(['Consultorias', 'Loja']);
+  await expect(semIndexacao(page)).toHaveCount(0);
+  await capturar(page, 'entrada-sem-profissionais-390');
+});
+
+test('entrada: só uma lista tem alguém, então não há abas; o link antigo da loja vazia leva a ela', async ({ page }) => {
+  await abrir(page, { lista: { corpo: resposta([]) }, extra: { 'GET /publico/consultorias': consultorias([]) } });
+  await expect(page.getByRole('link', { name: /^Ver perfil de Profissional Fictício Aurora/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Encontre um profissional' })).toBeVisible();
+  await expect(abas(page)).toHaveCount(0);
+  await capturar(page, 'entrada-so-profissionais-1280');
+});
+
+test('entrada: a loja falha e as outras abas seguem; a aba fica, com "Tentar de novo"', async ({ page }) => {
+  let falhar = true;
+  await abrir(page, {
+    largura: 390, lista: (_, route) => (falhar ? json(route, erroApi(500, 'Falha interna fictícia.').corpo, 500) : json(route, resposta([CEDRO]))),
+  });
+  await expect(abas(page)).toHaveText(['Profissionais', 'Consultorias', 'Loja']);
+  await expect(page.getByRole('alert')).toContainText('Não foi possível abrir a página. Tente de novo.');
+  await expect(page.getByText('Falha interna fictícia.')).toHaveCount(0);
+  await capturar(page, 'entrada-loja-falhou-390');
+  await page.getByRole('tab', { name: 'Profissionais' }).click();
+  await expect(page.getByRole('link', { name: /^Ver perfil de Profissional/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Loja' }).click();
+  falhar = false;
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Cedro' })).toBeVisible();
+});
+
+// ---- Aba Loja ----
+
+for (const largura of [390, 1366]) {
   for (const escuro of [false, true]) {
     const tema = escuro ? 'escuro' : 'claro';
-    test(`pronta: marca, até 3 itens, preço vigente e "Ver página" (${largura}px, ${tema})`, async ({ page }) => {
+    test(`link antigo abre a aba Loja: marca, até 3 itens, preço vigente e "Ver página" (${largura}px, ${tema})`, async ({ page }) => {
       const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, { largura, escuro });
       await expect(titulo(page)).toBeVisible();
+      await expect(page).toHaveURL(/\/profissionais\?aba=loja$/);
+      await expect(page.getByRole('tab', { name: 'Loja' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByText('3 consultorias, em ordem alfabética')).toBeVisible();
       await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Equipe Aurora', BRISA.marca.nome, 'Cedro']);
       await expect(semIndexacao(page)).toHaveCount(0);
       const aurora = page.getByTestId(`consultoria-${AURORA.codigo}`);
@@ -83,8 +188,8 @@ for (const largura of [390, 1280]) {
       await expect(ver).toHaveAttribute('href', `/loja/${AURORA.codigo}`);
       expect((await caixaParada(ver))!.height).toBeGreaterThanOrEqual(44);
       const [a, b] = await Promise.all([AURORA, BRISA].map(async (l) => (await caixaParada(page.getByTestId(`consultoria-${l.codigo}`)))!));
-      if (largura === 1280) {
-        // Duas colunas, cartões da mesma linha com a mesma altura.
+      if (largura === 1366) {
+        // Três colunas, cartões da mesma linha com a mesma altura.
         expect(Math.abs(a.y - b.y)).toBeLessThan(2);
         expect(Math.abs(a.height - b.height)).toBeLessThan(2);
       } else {
@@ -92,7 +197,7 @@ for (const largura of [390, 1280]) {
       }
       expect(await semRolagemLateral(page)).toBe(true);
       await expect(page.getByRole('button', { name: 'Carregar mais' })).toHaveCount(0);
-      await expect.poll(() => page.title()).toBe('Vitrine de consultorias · Overtraining');
+      await expect.poll(() => page.title()).toBe('Loja · Overtraining');
       await capturar(page, `pronta-${tema}-${largura}`);
       expect(pedidos.filter((p) => p.caminho === '/publico/lojas').map((p) => p.busca.toString())).toEqual(['pagina=0&tamanho=30']);
       expect(naoTratadas).toEqual([]);
@@ -102,12 +207,16 @@ for (const largura of [390, 1280]) {
 }
 
 test('"Ver página" abre a página da consultoria pelo teclado, e voltar traz a lista sem buscar de novo', async ({ page }) => {
-  const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, { extra: { 'GET /publico/loja/{codigo}': { corpo: { marca: CEDRO.marca, itens: [] } } } });
+  const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, { extra: { 'GET /publico/loja/{codigo}': { corpo: { marca: CEDRO.marca, itens: [ITEM_DA_LOJA] } } } });
   await page.getByRole('link', { name: 'Ver página de Cedro' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/loja/${CEDRO.codigo}$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Loja' })).toBeVisible();
-  await page.goBack();
+  await capturar(page, 'pagina-da-loja-com-voltar-1280');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capturar(page, 'pagina-da-loja-com-voltar-390');
+  // "Voltar" só para quem veio da entrada: o link que o treinador divulga não tem.
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await expect(titulo(page)).toBeVisible();
   expect(pedidos.filter((p) => p.caminho === '/publico/lojas')).toHaveLength(1);
   expect(naoTratadas).toEqual([]);
@@ -137,14 +246,14 @@ for (const largura of [390, 1280]) {
     });
     await expect(page.getByText('30 de 32 consultorias')).toBeVisible();
     await page.getByRole('button', { name: 'Carregar mais' }).click();
-    await expect(page.getByRole('alert')).toContainText('Não foi possível carregar mais consultorias. Tente de novo.');
+    await expect(page.getByRole('alert')).toContainText('Não foi possível carregar mais consultorias.');
     await expect(page.getByText('Falha interna fictícia.')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(30);
     await page.getByRole('button', { name: 'Tentar de novo' }).scrollIntoViewIfNeeded();
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/consultorias-mais-erro-${largura}.png` });
     falhar = false;
     await page.getByRole('button', { name: 'Tentar de novo' }).click();
-    await expect(page.getByText('32 consultorias', { exact: true })).toBeVisible();
+    await expect(page.getByText('32 consultorias, em ordem alfabética')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(32);
     await expect(page.getByRole('button', { name: /Carregar mais|Tentar de novo/ })).toHaveCount(0);
     expect(pedidos.filter((p) => p.caminho === '/publico/lojas').map((p) => p.busca.get('pagina'))).toEqual(['0', '1', '1']);
@@ -152,10 +261,12 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`vazia: diz que ainda não há consultoria (${largura}px)`, async ({ page }) => {
-    const { errosDaPagina } = await abrir(page, { largura, lista: { corpo: resposta([]) } });
+  test(`vazias as três: uma frase, sem abas nem busca, e fora dos buscadores (${largura}px)`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, { largura, lista: { corpo: resposta([]) }, extra: NINGUEM });
     await expect(titulo(page)).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Nenhuma consultoria por aqui ainda' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Nenhum item por aqui ainda' })).toBeVisible();
+    await expect(abas(page)).toHaveCount(0);
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
     await expect(semIndexacao(page)).toHaveCount(1);
     await capturar(page, `vazia-${largura}`);
     expect(errosDaPagina).toEqual([]);
@@ -163,10 +274,11 @@ for (const largura of [390, 1280]) {
 }
 
 test('chave desligada (503): "Página não encontrada.", sem citar a vitrine nem oferecer nova tentativa', async ({ page }) => {
-  await abrir(page, { lista: erroApi(503, 'Indisponível.', 'MARKETPLACE_INDISPONIVEL') });
+  const desligada = erroApi(503, 'Indisponível.', 'MARKETPLACE_INDISPONIVEL');
+  await abrir(page, { lista: desligada, extra: { 'GET /publico/profissionais': desligada, 'GET /publico/consultorias': desligada } });
   await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();
   await expect(semIndexacao(page)).toHaveCount(1);
-  await expect(page.getByText(/consultorias/i)).toHaveCount(0);
+  await expect(page.getByText(/consultorias|profissionais/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
   await capturar(page, 'desligada-1280');
 });
@@ -178,12 +290,12 @@ test('muitas tentativas (429) e sem conexão: "Tentar de novo" traz a lista', as
     lista: (_, route) => (estado === 'limitada' ? json(route, erroApi(429, 'Muitas.', 'LIMITE').corpo, 429)
       : estado === 'sem-rede' ? route.abort('internetdisconnected') : json(route, resposta([CEDRO]))),
   });
-  await expect(page.getByRole('heading', { level: 1, name: 'Muitas tentativas' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Muitas tentativas. Tente de novo em instantes.');
   // O aparelho diz que está sem rede (`navigator.onLine`): sem isso, o cliente trata a falha como troca de versão da API e repete.
   estado = 'sem-rede';
   await page.context().setOffline(true);
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sem conexão' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Sem conexão. Confira a internet e tente de novo.');
   await capturar(page, 'sem-conexao-390');
   estado = 'ok';
   await page.context().setOffline(false);
@@ -192,16 +304,10 @@ test('muitas tentativas (429) e sem conexão: "Tentar de novo" traz a lista', as
   expect(errosDaPagina).toEqual([]);
 });
 
-test('erro do servidor: título próprio, sem a mensagem da API', async ({ page }) => {
-  await abrir(page, { lista: erroApi(500, 'Falha interna fictícia.') });
-  await expect(page.getByRole('heading', { level: 1, name: 'Não foi possível abrir a lista' })).toBeVisible();
-  await expect(page.getByText('Falha interna fictícia.')).toHaveCount(0);
-});
-
 test('visitante logado vê a mesma lista, sem o nome da consultoria dele no título', async ({ page }) => {
   await abrir(page, { extra: await sessao(page, TREINADOR, { vitrineHabilitada: true, lojaHabilitada: true, marketplaceHabilitado: true }) });
   await expect(titulo(page)).toBeVisible();
-  await expect.poll(() => page.title()).toBe('Vitrine de consultorias · Overtraining');
+  await expect.poll(() => page.title()).toBe('Loja · Overtraining');
 });
 
 // ---- Opt-in do treinador ----

@@ -376,7 +376,7 @@ describe('título da aba do navegador', () => {
     expect(tituloDaPagina('/cadastro-confirmar', null)).toBe('Confirmar cadastro · Overtraining');
     expect(tituloDaPagina('/retirar-avaliacao', null)).toBe('Retirar avaliação ou fotos · Overtraining');
     expect(tituloDaPagina('/inscricao/abc', 'Saraiva Team')).toBe('Inscrição · Saraiva Team');
-    expect(tituloDaPagina('/consultorias', null)).toBe('Vitrine de consultorias · Overtraining');
+    expect(tituloDaPagina('/consultorias', null)).toBe('Consultorias · Overtraining');
     expect(tituloDaPagina('/loja/abc', null)).toBe('Loja · Overtraining');
   });
   it('páginas públicas de privacidade, termos e exclusão da conta têm título, mas não entram na busca de telas', () => {

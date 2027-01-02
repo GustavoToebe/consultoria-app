@@ -1,10 +1,7 @@
-import { ErroApi } from '@plataforma/web';
-
 import type { ItemDoMarketplace, LojaDoMarketplace, PaginaDaVitrine } from '../api/vitrineTipos';
-import { NAO_ENCONTRADA } from './loja';
 import {
-  AVISO_DE_DEMORA_NA_LISTA, avisoDaListaDaConsultoria, caminhoDaLoja, consultoriaNaLista, contagemDaLista, estadoDaLista, interruptorDaListaDaConsultoria, interruptorDoItemNaLista, itemDoMarketplaceParaMostrar,
-  itensDoCartao, juntarLojas, lojaDoMarketplaceParaMostrar, proximaPaginaDaLista, ROTULO_DA_LISTA, TEXTO_DO_TOPO_DA_LISTA,
+  AVISO_DE_DEMORA_NA_LISTA, avisoDaListaDaConsultoria, caminhoDaLoja, consultoriaNaLista, interruptorDaListaDaConsultoria, interruptorDoItemNaLista, itemDoMarketplaceParaMostrar,
+  itensDoCartao, lojaDoMarketplaceParaMostrar, ROTULO_DA_LISTA, TEXTO_DO_TOPO_DA_LISTA,
 } from './marketplace';
 import { MOTIVO_SO_DIGITAL_NA_LISTA, rascunhoVazio } from './vitrine';
 
@@ -22,35 +19,9 @@ describe('caminho e paginação', () => {
     expect(caminhoDaLoja(CODIGO)).toBe(`/loja/${CODIGO}`);
   });
 
-  it('próxima página: só enquanto faltar consultoria e página', () => {
-    expect(proximaPaginaDaLista({ total: 70, pagina: 0, tamanho: 30, carregadas: 30 })).toBe(1);
-    expect(proximaPaginaDaLista({ total: 70, pagina: 1, tamanho: 30, carregadas: 60 })).toBe(2);
-    expect(proximaPaginaDaLista({ total: 70, pagina: 2, tamanho: 30, carregadas: 70 })).toBeNull();
-    expect(proximaPaginaDaLista({ total: 60, pagina: 1, tamanho: 30, carregadas: 60 })).toBeNull();
-    expect(proximaPaginaDaLista({ total: 0, pagina: 0, tamanho: 30, carregadas: 0 })).toBeNull();
-  });
-
-  it('página vazia com total maior (cache) não faz o botão repetir a mesma; tamanho inválido não pagina', () => {
-    expect(proximaPaginaDaLista({ total: 70, pagina: 2, tamanho: 30, carregadas: 60 })).toBeNull();
-    expect(proximaPaginaDaLista({ total: 70, pagina: 0, tamanho: 0, carregadas: 0 })).toBeNull();
-    expect(proximaPaginaDaLista({ total: 70, pagina: 0, tamanho: Number.NaN, carregadas: 0 })).toBeNull();
-  });
 });
 
-describe('juntar páginas e contagem', () => {
-  const de = (codigo: string): LojaDoMarketplace => ({ ...loja(), codigo });
-
-  it('põe a página nova no fim, sem repetir quem já está na tela', () => {
-    expect(juntarLojas([de('a'), de('b')], [de('b'), de('c')]).map((l) => l.codigo)).toEqual(['a', 'b', 'c']);
-    expect(juntarLojas([de('a')], []).map((l) => l.codigo)).toEqual(['a']);
-  });
-
-  it('diz "X de Y" só enquanto há mais', () => {
-    expect(contagemDaLista(30, 70, true)).toBe('30 de 70 consultorias');
-    expect(contagemDaLista(69, 70, false)).toBe('69 consultorias');
-    expect(contagemDaLista(1, 1, false)).toBe('1 consultoria');
-  });
-
+describe('cartão e texto da aba', () => {
   it('o cartão mostra 3 itens e diz quantos ficaram na página', () => {
     expect(itensDoCartao([1, 2, 3])).toEqual({ visiveis: [1, 2, 3], restantes: null });
     expect(itensDoCartao([1, 2, 3, 4])).toEqual({ visiveis: [1, 2, 3], restantes: 'Mais 1 item na página' });
@@ -84,49 +55,6 @@ describe('o que a lista mostra por item e por plataforma (D6)', () => {
     const l = lojaDoMarketplaceParaMostrar(loja(), 'android');
     expect(l).toMatchObject({ codigo: CODIGO, nome: 'Time Exemplo', caminho: `/loja/${CODIGO}` });
     expect(l.itens).toEqual([itemDoMarketplaceParaMostrar(item, 'android')]);
-  });
-});
-
-describe('estados da tela pública', () => {
-  const rede = new ErroApi(0, 'SEM_CONEXAO', 'x');
-
-  it('carregando enquanto nada chegou nem falhou', () => {
-    expect(estadoDaLista({ lojas: undefined })).toMatchObject({ tipo: 'carregando' });
-    expect(estadoDaLista({ lojas: null })).toMatchObject({ tipo: 'carregando' });
-  });
-
-  it('vazia e pronta', () => {
-    expect(estadoDaLista({ lojas: [] })).toMatchObject({ tipo: 'vazia', titulo: 'Nenhuma consultoria por aqui ainda' });
-    expect(estadoDaLista({ lojas: [loja()] })).toEqual({ tipo: 'pronta', lojas: [loja()], falhaAoCarregarMais: null });
-  });
-
-  it('404 e 503 MARKETPLACE_INDISPONIVEL: o mesmo "Página não encontrada." da loja', () => {
-    for (const erro of [new ErroApi(404, 'NAO_ENCONTRADO', 'x'), new ErroApi(503, 'MARKETPLACE_INDISPONIVEL', 'x')]) {
-      expect(estadoDaLista({ lojas: undefined, erro })).toEqual({ tipo: 'indisponivel', ...NAO_ENCONTRADA });
-    }
-    expect(NAO_ENCONTRADA.titulo).toBe('Página não encontrada.');
-    expect(estadoDaLista({ lojas: undefined, erro: new ErroApi(503, null, 'x') }).tipo).toBe('erro');
-  });
-
-  it('429: muitas tentativas, com o Retry-After quando houver, senão "em instantes"', () => {
-    const erro = new ErroApi(429, 'LOGIN_LIMITADO', 'x');
-    expect(estadoDaLista({ lojas: undefined, erro, esperaSegundos: 30 })).toMatchObject({
-      tipo: 'muitas_tentativas', esperaSegundos: 30, texto: 'Tente de novo em 30 segundos.', podeTentarDeNovo: true,
-    });
-    expect(estadoDaLista({ lojas: undefined, erro })).toMatchObject({ esperaSegundos: null, texto: 'Tente de novo em instantes.' });
-  });
-
-  it('sem conexão e erro do servidor são estados diferentes, os dois com "tentar de novo"', () => {
-    expect(estadoDaLista({ lojas: undefined, erro: rede })).toMatchObject({ tipo: 'erro_de_rede', podeTentarDeNovo: true });
-    expect(estadoDaLista({ lojas: undefined, erro: new ErroApi(500, null, 'x') })).toMatchObject({ tipo: 'erro', podeTentarDeNovo: true });
-    expect(estadoDaLista({ lojas: [], erro: new Error('qualquer') })).toMatchObject({ tipo: 'erro' });
-  });
-
-  it('erro ao carregar mais não derruba a lista que já veio; lista que virou "não encontrada" sim', () => {
-    expect(estadoDaLista({ lojas: [loja()], erro: rede })).toMatchObject({ tipo: 'pronta', falhaAoCarregarMais: { tipo: 'erro_de_rede', podeTentarDeNovo: true } });
-    expect(estadoDaLista({ lojas: [loja()], erro: new ErroApi(429, 'x', 'x'), esperaSegundos: 5 })).toMatchObject({ falhaAoCarregarMais: { tipo: 'muitas_tentativas', esperaSegundos: 5 } });
-    expect(estadoDaLista({ lojas: [loja()], erro: new ErroApi(500, 'x', 'x') })).toMatchObject({ falhaAoCarregarMais: { titulo: 'Não foi possível carregar mais consultorias' } });
-    expect(estadoDaLista({ lojas: [loja()], erro: new ErroApi(503, 'MARKETPLACE_INDISPONIVEL', 'x') }).tipo).toBe('indisponivel');
   });
 });
 

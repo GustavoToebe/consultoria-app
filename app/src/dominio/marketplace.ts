@@ -1,17 +1,14 @@
-import { ErroApi } from '@plataforma/web';
-
 import type { ItemDoMarketplace, LojaDoMarketplace, MarcaDaLoja, PaginaDaVitrine } from '../api/vitrineTipos';
 import type { PlataformaDoApp } from './financeiro';
 import { centavosParaTela, plural } from './formatos';
-import { linkDaLoja, NAO_ENCONTRADA, textoDaEspera, type TextosDoEstado } from './loja';
-import { ehMarketplaceDesligado } from './marketplaceDesligado';
+import { linkDaLoja } from './loja';
 import { NOME_DA_VITRINE_DE_CONSULTORIAS } from './produto';
 import { comoMostrarItem, MOTIVO_SO_DIGITAL_NA_LISTA, type RascunhoDoItem } from './vitrine';
 
 /**
  * Lista pública de consultorias (F3 de `docs/planos/vitrine-e-loja.md`; "marketplace" só por dentro, em texto de tela é
- * `NOME_DA_VITRINE_DE_CONSULTORIAS`): os estados da tela, o que mostrar de cada item por plataforma (D6, `comoMostrarItem`), a
- * paginação "Carregar mais" e os textos do treinador. A compra continua na página de cada consultoria (`/loja/<codigo>`).
+ * `NOME_DA_VITRINE_DE_CONSULTORIAS`; na página pública, a aba Loja de `/profissionais`): o que mostrar de cada item por plataforma
+ * (D6, `comoMostrarItem`) e os textos do treinador. A compra continua na página de cada consultoria (`/loja/<codigo>`).
  */
 
 // ---- Caminho e paginação ----
@@ -21,32 +18,6 @@ export const caminhoDaLoja = (codigo: string): string => linkDaLoja(codigo, '');
 
 /** Quantas consultorias a tela pede por página (o padrão da API; ela corta em 100). */
 export const LOJAS_POR_PAGINA = 30;
-
-export const ROTULO_CARREGAR_MAIS = 'Carregar mais';
-
-/**
- * Próxima página (base 0) do "Carregar mais", ou `null` quando não há mais. Recebe o `total`, a `pagina` e o `tamanho` que a API
- * devolveu (os efetivos) e quantas consultorias a tela já juntou. Confere as duas contas: com o cache de 1 minuto uma página
- * pode vir vazia com `total` maior, e sem a conta da página o botão ficaria repetindo a mesma.
- */
-export function proximaPaginaDaLista(entrada: { total: number; pagina: number; tamanho: number; carregadas: number }): number | null {
-  const { total, pagina, tamanho, carregadas } = entrada;
-  if (!(tamanho >= 1) || carregadas >= total) return null;
-  return (pagina + 1) * tamanho < total ? pagina + 1 : null;
-}
-
-/**
- * A lista com a página seguinte no fim. A paginação é por posição: se uma consultoria entra ou sai entre dois pedidos, a mesma pode
- * vir de novo; a que já está na tela fica onde estava.
- */
-export function juntarLojas(atuais: LojaDoMarketplace[], novas: LojaDoMarketplace[]): LojaDoMarketplace[] {
-  const jaTem = new Set(atuais.map((l) => l.codigo));
-  return [...atuais, ...novas.filter((l) => !jaTem.has(l.codigo))];
-}
-
-/** "30 de 70 consultorias" enquanto há página seguinte; no fim, só quantas estão na tela (o `total` pode ter mudado no meio). */
-export const contagemDaLista = (carregadas: number, total: number, temMais: boolean): string =>
-  temMais ? `${carregadas} de ${plural(total, 'consultoria', 'consultorias')}` : plural(carregadas, 'consultoria', 'consultorias');
 
 // ---- O que a lista mostra de cada consultoria e item ----
 
@@ -101,60 +72,10 @@ export const lojaDoMarketplaceParaMostrar = (loja: LojaDoMarketplace, plataforma
   itens: loja.itens.map((i) => itemDoMarketplaceParaMostrar(i, plataforma)),
 });
 
-// ---- Estados da tela pública ----
+// ---- Texto da aba ----
 
 /** Sem falar em compra nem preço: a mesma frase vale na web e no celular (D6). */
 export const TEXTO_DO_TOPO_DA_LISTA = 'Itens digitais de consultorias de treino e dieta. Abra a página de cada uma para ver todos.';
-
-export type FalhaDaLista =
-  | ({ tipo: 'indisponivel' } & TextosDoEstado)
-  | ({ tipo: 'muitas_tentativas'; esperaSegundos: number | null; podeTentarDeNovo: true } & TextosDoEstado)
-  | ({ tipo: 'erro_de_rede'; podeTentarDeNovo: true } & TextosDoEstado)
-  | ({ tipo: 'erro'; podeTentarDeNovo: true } & TextosDoEstado);
-
-export type EstadoDaLista =
-  | { tipo: 'carregando'; texto: string }
-  | ({ tipo: 'vazia' } & TextosDoEstado)
-  /** `falhaAoCarregarMais`: a página seguinte falhou; a lista que já veio fica na tela, com o aviso e "Tentar de novo" (`ROTULO_TENTAR_DE_NOVO` de `loja.ts`). */
-  | { tipo: 'pronta'; lojas: LojaDoMarketplace[]; falhaAoCarregarMais: Exclude<FalhaDaLista, { tipo: 'indisponivel' }> | null }
-  | FalhaDaLista;
-
-export const TEXTO_CARREGANDO_A_LISTA = 'Carregando as consultorias…';
-
-function falhaDaLista(erro: unknown, esperaSegundos: number | null): FalhaDaLista {
-  // 503 `MARKETPLACE_INDISPONIVEL` (chave desligada) é o mesmo "não encontrada" da loja: o visitante não fica sabendo que existe uma chave.
-  if (ehMarketplaceDesligado(erro) || (erro instanceof ErroApi && erro.status === 404)) return { tipo: 'indisponivel', ...NAO_ENCONTRADA };
-  if (erro instanceof ErroApi && erro.status === 429) {
-    return { tipo: 'muitas_tentativas', esperaSegundos, podeTentarDeNovo: true, titulo: 'Muitas tentativas', texto: textoDaEspera(esperaSegundos) };
-  }
-  if (erro instanceof ErroApi && erro.semConexao) {
-    return { tipo: 'erro_de_rede', podeTentarDeNovo: true, titulo: 'Sem conexão', texto: 'Confira a internet e tente de novo.' };
-  }
-  return { tipo: 'erro', podeTentarDeNovo: true, titulo: 'Não foi possível abrir a lista', texto: 'Tente de novo.' };
-}
-
-/**
- * O que a tela mostra, na ordem: erro → lista → carregando. `lojas` é o que a tela já juntou (as páginas carregadas, em ordem);
- * `undefined` ou `null` = nada chegou ainda. Erro com a lista já na tela (pedido do "Carregar mais") não derruba a lista:
- * vira `falhaAoCarregarMais`, salvo se a lista passou a "não encontrada". `esperaSegundos` é o `Retry-After` do 429
- * (`esperaDoRetryAfter` de `loja.ts`); sem ele, "…em instantes".
- */
-export function estadoDaLista(entrada: {
-  lojas: LojaDoMarketplace[] | null | undefined;
-  erro?: unknown;
-  esperaSegundos?: number | null;
-}): EstadoDaLista {
-  const { lojas, erro } = entrada;
-  if (erro !== undefined && erro !== null) {
-    const falha = falhaDaLista(erro, entrada.esperaSegundos ?? null);
-    if (falha.tipo === 'indisponivel' || !lojas || lojas.length === 0) return falha;
-    // A lista já está aberta: o erro sem causa conhecida fala do que faltou.
-    return { tipo: 'pronta', lojas, falhaAoCarregarMais: falha.tipo === 'erro' ? { ...falha, titulo: 'Não foi possível carregar mais consultorias' } : falha };
-  }
-  if (!lojas) return { tipo: 'carregando', texto: TEXTO_CARREGANDO_A_LISTA };
-  if (lojas.length === 0) return { tipo: 'vazia', titulo: 'Nenhuma consultoria por aqui ainda', texto: 'Volte mais tarde para ver as consultorias.' };
-  return { tipo: 'pronta', lojas, falhaAoCarregarMais: null };
-}
 
 // ---- Textos do treinador ----
 

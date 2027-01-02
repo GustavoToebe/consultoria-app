@@ -20,7 +20,7 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
 | 10 | Menor de idade | Avalia só como anônimo e não autoriza fotos | Gustavo, 29/12 |
 | 11 | Acesso desativado ou cadastro inativo | A avaliação e as fotos já publicadas ficam; o aluno retira uma ou as duas por link seguro no e-mail. Excluir ou anonimizar o aluno tira as duas. Resultado novo não entra e o e-mail de acesso não troca (com avaliação ou fotos) sem reativar | Gustavo, 29/12; revisão de segurança |
 | 12 | Cartão da equipe | Especialidades do perfil, sem campo novo; sem especialidade, nada | Gustavo, 29/12 |
-| 13 | Endereços | A aba fica em `/profissionais?aba=consultorias` e a página em `/consultorias/{codigo}`; `/consultorias` sozinho continua a lista de lojas | agente, 29/12 |
+| 13 | Endereços | A aba fica em `/profissionais?aba=consultorias` e a página em `/consultorias/{codigo}`; `/consultorias` sozinho leva à aba Loja (`?aba=loja`) desde 02/01/2027; antes era a lista de lojas à parte | agente, 29/12; entrada única pedida pelo Gustavo |
 | 14 | Ordem | Só com botões de subir e descer, sem arrastar | agente, 29/12 |
 | 8 | "A partir de" | Menor plano mensal à mostra na inscrição; não divide plano de outro período | agente, 29/12 |
 
@@ -34,6 +34,7 @@ antes e depois autorizados, equipe e "Quero conversar". Aprovado pelo Gustavo em
   - Os textos das partes 7 e 8 dos Posts ([posts-materiais-e-estilos.md](posts-materiais-e-estilos.md)), aprovados em 30/12, saem no mesmo aviso.
 - [x] 6. Servidor: regras das decisões 2, 10 e 11 (mínimo para avaliar, menor só anônimo, desativado não some e o link do e-mail), V622 e a página `/retirar-avaliacao`. Commit: —
   - Depois do texto aprovado: fotos ficam com o acesso desativado, o link retira uma ou as duas (`/consulta` e confirmação), Turnstile e 5 pedidos por e-mail em 24 h, "Retirar minha avaliação ou fotos" na página e os 6 achados da revisão de segurança. Commit: —
+- [x] 7. Entrada única depois de publicar: `/profissionais` com as abas Profissionais, Consultorias e Loja, só as que têm alguém; `/consultorias` redireciona. Branch `entrada-unica-9`. Commit: —
 
 ## Contrato das rotas
 Erro de validação é 422 com `codigo` e `fieldErrors` (exceção: `POST .../interesse`, abaixo). Recurso de outra consultoria é 404. Imagens são JPEG com `no-store`; `largura` fora de 480, 800 e 1200 é 400 `LARGURA_INVALIDA`. Acima do limite por IP, as rotas públicas dão 429 com `Retry-After`.
