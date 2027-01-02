@@ -98,7 +98,7 @@ export const palavrasDe = (arquivo) => posix.basename(arquivo).replace(/\..*$/, 
 
 /**
  * Direto: o spec mudou (ou o auxiliar dele), ou abre uma tela a até 2 passos da mudança e tem no nome uma palavra da peça.
- * Possível: chega à tela mudada por um caminho mais longo, ou só passa por ela. Os possíveis ficam para a CI.
+ * Possível: chega à tela mudada por um caminho mais longo, ou só passa por ela. A CI roda os dois.
  */
 export function separarTelas(specs, mudados, v, fontes) {
   const rotas = [...v].map(([arquivo, passos]) => ({ arquivo, passos })).filter((r) => rotaDe(r.arquivo));
@@ -134,14 +134,13 @@ export function testesJava(mudados, principais, testes) {
 const TUDO_NA_E2E = /^(\.github\/workflows\/e2e[^/]*\.yml|\.github\/actions\/metro-cache\/.*|scripts\/testes-afetados\.mjs|deploy-local\/Caddyfile)$/;
 const SPEC = /^app\/e2e\/.*\.spec\.tsx?$/;
 const SO_JEST = /^app\/(jest\.[^/]+\.(js|ts)|src\/.*\.test\.tsx?)$/;
-const PARTES_DA_SUITE = Number(process.env.E2E_PARTES || 32); // a variável do repositório (e2e.yml a valida e passa)
-const MAXIMO_DE_PARTES = 16; // rodada reduzida: não entra na fila da suíte inteira
+const MAXIMO_DE_PARTES = 6; // rascunho, mesmo rodando todos: sobra vaga para a suíte inteira
 /** Arquivo só de tipos não muda o que a tela faz (o typecheck o cobre). */
 export const soTipos = (fonte) => /^export (type|interface)\b/m.test(fonte)
   && !/^(import\s*['"]|export (?!type\b|interface\b)|(const|let|var|function|class|enum|async)\b)/m.test(fonte);
 
 export function escolherE2e(mudados, fontes, tempos = {}) {
-  const inteira = (motivo) => ({ modo: 'completa', motivo, partes: PARTES_DA_SUITE, specs: [] });
+  const inteira = (motivo) => ({ modo: 'completa', motivo, partes: MAXIMO_DE_PARTES, specs: [] });
   if (!mudados.length) return inteira('diff vazio');
   const global = mudados.find((a) => (APP_INTEIRO.test(a) && !SO_JEST.test(a)) || TUDO_NA_E2E.test(a));
   if (global) return inteira(global);
@@ -160,7 +159,7 @@ export function escolherE2e(mudados, fontes, tempos = {}) {
   if (escolhidos.size && escolhidos.size === todos.length) return inteira('a mudança alcança todos os specs');
   const specs = [...escolhidos].map((a) => a.slice('app/'.length)).sort();
   const segundos = specs.reduce((soma, a) => soma + (tempos[a] ?? 60), 0);
-  // Cerca de 10 min de teste por parte, com 2 workers.
+  // Cerca de 10 min de teste por parte, com 2 workers; no máximo de partes, cada uma leva mais.
   const partes = specs.length ? Math.min(MAXIMO_DE_PARTES, Math.ceil(segundos / 1200) || 1) : 0;
   return { modo: 'reduzida', motivo: `${specs.length} de ${todos.length} specs, cerca de ${Math.round(segundos)} s de teste em ${partes} partes`, partes, specs };
 }
@@ -179,7 +178,7 @@ function proprioE2e() {
     ['app/e2e/apoio.ts', ''],
   ]);
   const so = (...m) => escolherE2e(m, fontes);
-  assert.deepEqual([so().modo, so().partes], ['completa', PARTES_DA_SUITE], 'diff vazio');
+  assert.deepEqual([so().modo, so().partes], ['completa', 6], 'diff vazio');
   for (const global of ['app/package.json', 'app/package-lock.json', 'app/global.css', 'app/playwright.config.ts', '.github/workflows/e2e-suite.yml', 'scripts/testes-afetados.mjs', 'deploy-local/Caddyfile']) {
     assert.equal(so('app/src/app/treinador/agenda.tsx', global).modo, 'completa', global);
   }
@@ -286,8 +285,8 @@ function principal(ramo, base = 'origin/main', soE2e = false) {
     const v = afetados(doApp, fontes);
     const { diretos, possiveis } = tudo ? { diretos: [], possiveis: specs } : separarTelas(specs, doApp, v, fontes);
     imprimir('Unidade (jest)', tudo ? unidades : unidades.filter((a) => v.has(a)));
-    imprimir('Telas DIRETAS (rode no PC)', diretos);
-    imprimir('Telas possíveis (ficam para a CI do PR em rascunho)', possiveis);
+    imprimir('Telas DIRETAS (o PR em rascunho roda)', diretos);
+    imprimir('Telas possíveis (o PR em rascunho também roda)', possiveis);
     if (tudo) console.log(`\nTudo por causa de ${tudo}.`);
   }
 

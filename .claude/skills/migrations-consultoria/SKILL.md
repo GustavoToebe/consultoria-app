@@ -46,6 +46,6 @@ O Flyway roda como `consultoria_migracao` (dono) e a API como `consultoria_app` 
 
 ## Teste e publicação
 - Migration com lógica (Java, preenchimento, limpeza) ganha um `...MigrationTest` com dados fictícios.
-- `mvn verify` em `api/` (Postgres 18; o 17 só à mão, ao subir a biblioteca).
+- `mvn verify` no GitHub, nunca no PC (Postgres 18).
 - Migration fica fora do lote de integração: vai em PR separado, para acompanhar e desfazer sozinha. Push na `main`
   publica produção e só acontece a pedido do Gustavo.

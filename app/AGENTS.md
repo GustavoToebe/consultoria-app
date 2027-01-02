@@ -21,7 +21,7 @@ npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Before declaring a task done, lint only the changed files. Typecheck and tests run on GitHub, never on this PC (root `AGENTS.md`).
 
 ## Navigation & Routing
 

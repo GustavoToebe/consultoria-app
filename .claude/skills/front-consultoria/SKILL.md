@@ -75,5 +75,5 @@ fica o que é deste app.
 - Recurso desligado (503 da chave) ou fora do plano some da tela, nunca vira erro. Ausência de dado é "—".
 
 ## Antes de entregar
-Lista da 6.4 do documento de design e as verificações da skill `verificacoes-consultoria` (typecheck, lint, jest e o
-e2e da tela em 390 e 1280 px).
+Lista da 6.4 do documento de design e as verificações da skill `verificacoes-consultoria` (no PC só o lint; o e2e da
+tela, em 390 e 1280 px, roda no GitHub).
