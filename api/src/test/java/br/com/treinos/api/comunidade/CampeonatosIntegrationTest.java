@@ -459,7 +459,7 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
         inscrever(BIA, id);
         UUID daAna = enviar(ANA, id, "100", 1);
         UUID daBia = enviar(BIA, id, "90", 1);
-        api.post("/alunos/" + alunos.get(ANA) + "/lesoes", admin, Map.of("regiao", "Ombro", "situacao", "ATIVA"), 200);
+        api.post("/alunos/" + alunos.get(ANA) + "/cuidados", admin, Map.of("tipo", "LESAO", "regiao", "OMBRO"), 200);
 
         // Colega: não envia por cima, não apaga e não abre.
         api.put(tentativa(id, daAna), logins.get(BIA), envio("100", 1), 404);

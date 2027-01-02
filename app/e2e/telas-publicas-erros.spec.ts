@@ -98,7 +98,7 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('convite do aluno com a consultoria bloqueada: só a mensagem, sem os campos do 403 no texto', async ({ page }) => {
+    test('convite do aluno com o teste da consultoria encerrado: a tela do acesso pausado, sem os campos do 403 no texto', async ({ page }) => {
       const MENSAGEM = 'O acesso do seu treinador está suspenso. Fale com ele.';
       await simularApi(page, {
         'POST /publico/convites/consultar': { corpo: { consultoria: MARCA, primeiroNomeAluno: 'Fictício' } },
@@ -113,8 +113,10 @@ for (const largura of [390, 1280]) {
       await page.getByLabel('Crie uma senha', { exact: true }).fill('senha-ficticia-1');
       await page.getByLabel('Confirmar senha', { exact: true }).fill('senha-ficticia-1');
       await page.getByRole('button', { name: 'Criar meu acesso', exact: true }).click();
-      await expect(page.getByText(MENSAGEM, { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Seu acesso está pausado' })).toBeVisible();
       await expect(page.getByText(/ALUNO|45999998888/)).toHaveCount(0);
+      await page.getByRole('button', { name: 'Entrar com outra conta' }).click();
+      await expect(page).toHaveURL(/\/aluno\/entrar/);
     });
 
     test('convite do aluno: código vazio e campos do acesso no campo; 404 e 409 no topo; 422 no campo', async ({ page }) => {

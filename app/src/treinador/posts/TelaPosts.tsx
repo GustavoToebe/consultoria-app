@@ -41,6 +41,7 @@ import { PreviaDaPagina } from './PreviaDaPagina';
 import { SecaoEmAlta } from './SecaoEmAlta';
 import { TemasDeHoje } from './TemasDeHoje';
 import { useMarcaDoPost } from './useMarcaDoPost';
+import { useVideosDaMarca } from './useVideosDaMarca';
 
 /** Cada capa pode baixar uma imagem: a lista cresce aos poucos. */
 const POR_VEZ = 24;
@@ -67,6 +68,7 @@ export function TelaPosts() {
   const materiaisAbertos = useLocalSearchParams<{ aba?: string }>().aba === 'materiais';
   // Só busca com a aba aberta; ao voltar a ela, a lista anterior fica na tela enquanto a nova chega.
   const materiais = useCarregar(materiaisAbertos ? 'materiais' : null, listarMateriais);
+  const videos = useVideosDaMarca(materiaisAbertos);
   const lista = useCarregar('posts', listarDepoisDoDescarte);
   const { recarregar } = lista;
   const temas = useCarregar(`temas-${hoje}`, temasOuOsJaLidos);
@@ -120,7 +122,7 @@ export function TelaPosts() {
           aoMudar={(aba) => router.setParams({ aba: aba === 'materiais' ? aba : undefined })} />
       </View>
 
-      {materiaisAbertos ? <AbaMateriais lista={materiais} largura={largura} /> : (
+      {materiaisAbertos ? <AbaMateriais lista={materiais} videos={videos} estilo={marca.estiloDosPosts} largura={largura} /> : (
         <>
           {largura > 0 && alta.dados?.itens.length ? <SecaoEmAlta emAlta={alta.dados} hoje={hoje} largura={largura} comOver={comOver} aoTrazer={comOver ? () => setTrazendo(true) : null} /> : null}
 

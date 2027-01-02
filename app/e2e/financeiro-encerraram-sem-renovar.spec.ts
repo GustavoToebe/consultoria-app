@@ -16,8 +16,8 @@ const COM_GRUPO: VisaoGeralDoFinanceiro = {
   renovacoesProximasCount: 1, renovacoesProximasCentavos: 30_000, projecaoAnualCentavos: 120_000,
   encerraramSemRenovarCount: 2,
   encerraramSemRenovar: [
-    { contratacaoId: 'c1', alunoId: ALUNO.id, alunoNome: 'Aluno Fictício Um', terminoVigencia: '2026-10-16', valorCentavos: 70_000 },
-    { contratacaoId: 'c2', alunoId: 'a2000000-0000-4000-8000-000000000002', alunoNome: 'Aluno Fictício Dois', terminoVigencia: '2026-09-25', valorCentavos: 45_000 },
+    { contratacaoId: 'c1', alunoId: ALUNO.id, alunoNome: 'Aluno Fictício Um', terminoVigencia: '2026-10-16', valorCentavos: 70_000, renovavel: true },
+    { contratacaoId: 'c2', alunoId: 'a2000000-0000-4000-8000-000000000002', alunoNome: 'Aluno Fictício Dois', terminoVigencia: '2026-09-25', valorCentavos: 45_000, renovavel: true },
   ],
 };
 const SEM_GRUPO: VisaoGeralDoFinanceiro = { ...COM_GRUPO, encerraramSemRenovarCount: 0, encerraramSemRenovar: [] };

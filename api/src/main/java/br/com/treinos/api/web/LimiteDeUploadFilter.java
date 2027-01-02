@@ -36,6 +36,9 @@ public class LimiteDeUploadFilter extends OncePerRequestFilter {
     /** "Ensinar com os seus posts": até 20 prints juntos; no ar o proxy corta em 6 MiB, que o app divide entre eles. */
     private static final Pattern PRINTS_DOS_POSTS = Pattern.compile(".*/posts/aprendizado");
 
+    /** Registro de liberação médica, com o anexo (PDF ou JPEG de até 10 MiB, como o original do exame). */
+    private static final Pattern LIBERACAO_MEDICA = Pattern.compile(".*/alunos/[^/]+/liberacoes-medicas");
+
     private final JsonMapper jsonMapper;
 
     public LimiteDeUploadFilter(JsonMapper jsonMapper) {
@@ -50,6 +53,7 @@ public class LimiteDeUploadFilter extends OncePerRequestFilter {
         if (multipart && request.getContentLengthLong() > LIMITE_PADRAO_BYTES && !ORIGINAL_DO_EXAME.matcher(request.getRequestURI()).matches()
                 && !FONTE_DO_ASSISTENTE.matcher(request.getRequestURI()).matches()
                 && !COMPROVANTE.matcher(request.getRequestURI()).matches()
+                && !LIBERACAO_MEDICA.matcher(request.getRequestURI()).matches()
                 && !PRINT_DO_POST.matcher(request.getRequestURI()).matches()
                 && !PRINTS_DOS_POSTS.matcher(request.getRequestURI()).matches()) {
             CorpoExcedidoException erro = new CorpoExcedidoException();

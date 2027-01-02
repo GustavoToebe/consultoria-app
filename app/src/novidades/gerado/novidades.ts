@@ -22,6 +22,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2027-01-adiantar-e-renovar",
+    "data": "2027-01-01",
+    "titulo": "Adiante mensalidades e renove a parcela única",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na ficha do aluno, Adiantar mensalidade gera de 1 a 6 mensalidades antes da hora, e Renovar abre o próximo ciclo da parcela única. Os dois mostram o antes e o depois, e nada é cobrado nem enviado na hora.",
+    "corpo": "- **Adiantar mensalidade** mostra as novas, o que já estava em aberto e o total antes de confirmar.\n- **Renovar** também aparece em \"Encerraram sem renovar\", na Visão geral do Financeiro, e na ficha de quem já pagou a parcela única.",
+    "prs": [
+      680
+    ]
+  },
+  {
     "id": "nov-2027-01-antes-e-depois-alinhado",
     "data": "2027-01-01",
     "titulo": "Antes e depois: alinhar os corpos ficou à mão",
@@ -412,6 +433,44 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-tarefas-no-computador",
+    "data": "2027-01-01",
+    "titulo": "Tarefas no aplicativo de computador",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O aplicativo de computador tem a sua lista de tarefas, com dia, hora, repetição e o aluno ligado a cada uma.",
+    "corpo": "Fica no menu, em Acompanhamento, e só você vê a sua lista.\n\n- Escreva e aperte Enter para criar; toque na bolinha para concluir.\n- Com hora, o computador avisa quando ela chega, com o aplicativo aberto.\n- Na ficha do aluno, **Criar tarefa** já abre com ele escolhido.",
+    "prs": [
+      681
+    ]
+  },
+  {
+    "id": "nov-2027-01-tela-do-fim-do-teste",
+    "data": "2027-01-01",
+    "titulo": "Fim do teste: a equipe e o aluno agora sabem o que houve e com quem falar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A equipe lê que o teste acabou e que nada foi apagado. O aluno lê só que o acesso está pausado, com um botão para falar com você.",
+    "corpo": "- O aluno não vê nada sobre teste, plano ou pagamento.\n- O botão **Falar com o treinador** aparece quando a consultoria tem WhatsApp cadastrado.\n- Quem cuida da assinatura continua vendo os planos.",
+    "prs": [
+      682
+    ]
+  },
+  {
     "id": "nov-2027-01-trazer-alimentos",
     "data": "2027-01-01",
     "titulo": "Traga a sua planilha de alimentos pelo Trazer pronto",
@@ -612,6 +671,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": [
       634
     ]
+  },
+  {
+    "id": "nov-2026-12-cuidados-de-saude",
+    "data": "2026-12-31",
+    "titulo": "Alergias, lesões, dores e liberação médica num lugar só na ficha",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O cartão Cuidados de saúde substitui o histórico de lesões na ficha do aluno. As lesões já registradas continuam lá. O app ainda não confere o plano com estes cuidados.",
+    "corpo": "- Em **Cadastrar**, escolha o tipo: alergia, intolerância, lesão, dor, condição de saúde, cirurgia, medicamento, gestação ou outra restrição.\n- A **liberação médica** fica no pé do cartão, com data, validade e anexo.\n- A anotação interna é só da equipe.",
+    "prs": []
   },
   {
     "id": "nov-2026-12-enviar-e-abrir-a-proxima",

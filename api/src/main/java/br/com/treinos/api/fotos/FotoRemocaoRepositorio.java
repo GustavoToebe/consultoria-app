@@ -123,13 +123,14 @@ class FotoRemocaoRepositorio {
      * que é única por id). Devolve só sim ou não.
      */
     boolean ehIdDeFotoDeAtualizacao(UUID id) {
-        // Inclui o id de uma foto antiga, o de um arquivo de exame e o nome do vídeo de uma tentativa de campeonato ou de um exercício
+        // Inclui o id de uma foto antiga, o de um arquivo de exame, o de uma liberação médica e o nome do vídeo de uma tentativa de campeonato ou de um exercício
         // (visíveis na URL de quem assiste): tudo sai pela fila e o id da mídia vem do aparelho.
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from atualizacao_foto where id = ?) "
                 + "or exists (select 1 from foto_historica where id = ?) or exists (select 1 from exame_arquivo where id = ?) "
                 + "or exists (select 1 from campeonato_tentativa where video_id = ?) "
-                + "or exists (select 1 from avaliacao_foto where id = ?) or exists (select 1 from exercicio_video where id = ?)",
-                Boolean.class, id, id, id, id, id, id));
+                + "or exists (select 1 from avaliacao_foto where id = ?) or exists (select 1 from exercicio_video where id = ?) "
+                + "or exists (select 1 from liberacao_medica where id = ?)",
+                Boolean.class, id, id, id, id, id, id, id));
     }
 
     long naFila() {

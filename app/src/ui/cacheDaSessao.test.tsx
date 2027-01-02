@@ -56,12 +56,12 @@ describe('envelhecerDaSessao (chegar de novo à ficha)', () => {
   it('vence só as chaves do filtro guardadas há mais que o limite e mantém o valor', () => {
     gravarNaSessao('peso:a1', ['velho'], Date.now() - 10_000);
     gravarNaSessao('peso:a2', ['outro aluno'], Date.now() - 10_000);
-    gravarNaSessao('lesoes:a1', ['de agora']);
+    gravarNaSessao('cuidados:a1', ['de agora']);
     envelhecerDaSessao((c) => c.includes('a1'), 3_000);
     expect(idadeNaSessao('peso:a1')).toBeGreaterThan(60_000);
     expect(lerDaSessao('peso:a1')).toEqual(['velho']);
     expect(idadeNaSessao('peso:a2')).toBeLessThan(60_000);
-    expect(idadeNaSessao('lesoes:a1')).toBeLessThan(3_000);
+    expect(idadeNaSessao('cuidados:a1')).toBeLessThan(3_000);
   });
 });
 

@@ -2,8 +2,6 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { baixarFotoDePerfil } from '../api/rotas';
-import { useCicloDaAluna } from './useCicloDaAluna';
-import { configDoCiclo, textoDeHoje } from '../dominio/cicloMenstrual';
 import { dataPorExtenso, primeiroNome } from '../dominio/inicioDoAluno';
 import { ALVO_CONTA_NO_INICIO } from '../dominio/passeio';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -56,19 +54,7 @@ export function CabecalhoDoInicio({ nome, hoje }: { nome: string | null; hoje: s
           </View>
         ) : <Texto variante="suave" numerico style={estilos.data}>{dataPorExtenso(hoje)}</Texto>}
       </View>
-      <LinhaDoCiclo />
     </View>
-  );
-}
-
-function LinhaDoCiclo() {
-  const ciclo = useCicloDaAluna();
-  if (!ciclo.online || !ciclo.dados?.ativo) return null;
-  // O ciclo conta pelo dia de Brasília, não pelo fuso do aparelho (a data por extenso do cabeçalho é a do aparelho).
-  return (
-    <Pressable accessibilityRole="link" {...propsDeLink('/aluno/ciclo', () => router.push('/aluno/ciclo'))}>
-      <Texto variante="pequeno">{textoDeHoje(ciclo.dados.registros ?? [], configDoCiclo(ciclo.dados))}</Texto>
-    </Pressable>
   );
 }
 

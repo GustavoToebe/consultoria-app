@@ -115,7 +115,8 @@ publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, 
     `fieldErrors[0].field = "TESTE_ENCERRADO"` (o corpo de erro da biblioteca não tem campo extra; mesmo padrão do
     `LIMITE_DO_PLANO`), com a mensagem também em `fieldErrors[0].message`. Para o **aluno** (PR 4 do teste grátis) vêm depois
     `{field: "PAPEL", message: "ALUNO"}` e, só na entrada com a credencial conferida (nunca na renovação), `{field:
-    "WHATSAPP_DO_TREINADOR"}` com o WhatsApp público da consultoria, se houver. Os demais `403 ACESSO_BLOQUEADO` (chave global) seguem
+    "WHATSAPP_DO_TREINADOR"}` com o WhatsApp público da consultoria, se houver. No app, `ui/FimDoTesteNaEntrada` mostra a tela da equipe
+    ou a do aluno na entrada e nos dois convites. Os demais `403 ACESSO_BLOQUEADO` (chave global) seguem
     sem `fieldErrors`.
 - **Linha local de teste sem contratação** (V156, número provisório): `direitos_locais.contratacao_id` é anulável, para gravar o
   `TRIAL` aqui antes de a Central contratar. O provisionamento (adoção do fundador) e o `PUT .../direitos` (e a sincronização)
@@ -434,6 +435,8 @@ O operador escreve, agenda e arquiva comunicados no painel da Central; o app **b
 ## 5.5. Materiais dos Posts (contrato 6.11, 29/12/2026)
 
 `posts/MateriaisDaCentral` busca `GET /integracao/v1/produtos/{produto}/materiais` e os bytes de cada arquivo novo, no mesmo desenho dos comunicados (seção 5.4), a cada `treinos.materiais.intervalo-ms` (padrão 10 min; atraso inicial `treinos.materiais.atraso-inicial-ms`, 60 s). Só com `TREINOS_INTEGRACAO_ATIVA=true` **e** `TREINOS_FOTOS_HABILITADO=true`; sem um dos dois, a aba fica vazia. Cada arquivo é conferido (tamanho, SHA-256, primeiros bytes) e copiado para o bucket em `materiais/<material>/<arquivo>`; o material só aparece com todos copiados. O que some do retrato sai do bucket e das tabelas globais `material` e `material_arquivo` (V561). Falha de rede, 4xx/5xx ou resposta sem a lista mantém o que está guardado; item fora do contrato é descartado inteiro. Teste: `MateriaisIntegrationTest`.
+
+**`roteiro` e o arquivo `BASE` (parte 6c, V629):** a base de um vídeo ou de um papel de parede animado é um arquivo do material com `formato` `BASE`, só `video/mp4`, em `VIDEO` ou `PAPEL_DE_PAREDE`; no `VIDEO` o item precisa do campo `roteiro` válido (`posts/RoteiroDeVideo`; formato em `docs/planos/posts-materiais-e-estilos.md`, parte 6c), senão é descartado inteiro. A base nunca é listada nem baixada pelo treinador. **A Central ainda não envia nenhum dos dois.**
 
 **`emAlta` (opcional, parte 7 dos Posts):** o mesmo retrato pode trazer `emAlta: [{rede, titulo, porQue, comoAdaptar, link, data, validoAte}]`, os escolhidos pela equipe para a seção "Em alta": `rede` `YOUTUBE`, `INSTAGRAM` ou `TIKTOK`; `titulo` até 120, `porQue` até 400, `comoAdaptar` até 600 caracteres; `link` `https`; `data` e `validoAte` em `AAAA-MM-DD`; no máximo 12. Sem o campo, fica o que estava; lista vazia apaga; item fora do contrato é descartado. Não depende do bucket (`posts/EmAlta`). **A Central ainda não envia o campo.**
 

@@ -38,6 +38,8 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      * consultoria inteira, como o mural; o placar mostra ao membro travado o nome completo só dos próprios ({@code DesafiosService}).
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
+            // Tarefa do próprio membro; o aluno ligado é conferido no TarefaService.
+            "/tarefas/{id}", "/tarefas/{id}/concluir", "/tarefas/{id}/reabrir",
             "/agenda/eventos/{id}",
             // Google Agenda: só age sobre divergência da conexão de quem está logado; o compromisso ou retorno é lido pelo responsável.
             "/agenda/google/mudancas/{itemId}/manter",

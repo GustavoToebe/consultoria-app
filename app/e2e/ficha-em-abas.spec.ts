@@ -1,14 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { AlunoDetalhe, Atualizacao, ItemDeAtividade, Lesao, PastaResumo } from '../src/api/tipos';
+import type { AlunoDetalhe, Atualizacao, Cuidado, ItemDeAtividade, PastaResumo } from '../src/api/tipos';
 import { tituloDaFolhaDaPasta } from '../src/dominio/folhaDaPasta';
 import { CLARO, contraste, coresDeDestaque, misturar } from '../src/tema/tokens';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR as BASE, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { caixaParada } from './layoutEstavel';
+import { cuidado } from './cuidados-falsos';
 
 /**
  * Ficha do aluno em cinco abas (`docs/planos/ficha-do-aluno-em-abas.md`, passo 3): `?aba=` no endereço, `?pastaId=` abre a
- * aba Planos e `?editar=1` a aba Ficha do aluno, aba sem bloco permitido some, o aviso de lesões só com
+ * aba Planos e `?editar=1` a aba Ficha do aluno, aba sem bloco permitido some, o aviso dos cuidados de saúde só com
  * `ALUNO_SENSIVEL_LER` (só a contagem) e a Atividade recente com itens (o que abre e o que não abre) e vazia. Dados fictícios.
  */
 // As permissões padrão do e2e mais as dos blocos de Acompanhamento e Evolução, para as cinco abas aparecerem.
@@ -29,9 +30,9 @@ const SEM_ATUALIZACAO: Atualizacao = {
   respostas: null, enviadaEm: null, feedback: null, versao: null, resumo: null,
 };
 
-const LESOES: Lesao[] = [
-  { id: 'l1', regiao: 'Região fictícia A', descricao: 'Descrição fictícia', dataInicio: null, dataFim: null, situacao: 'ATIVA', observacao: null },
-  { id: 'l2', regiao: 'Região fictícia B', descricao: 'Outra descrição fictícia', dataInicio: null, dataFim: null, situacao: 'RECUPERADA', observacao: null },
+const CUIDADOS: Cuidado[] = [
+  cuidado('c1', { regiaoTexto: 'Região fictícia A', oQue: 'Descrição fictícia' }),
+  cuidado('c2', { regiaoTexto: 'Região fictícia B', oQue: 'Outra descrição fictícia', situacao: 'RESOLVIDO' }),
 ];
 
 // Relógio fixo (segunda-feira, 19/10/2026 ao meio-dia de Brasília), no navegador e nos dados: com o relógio real, o teste (UTC)
@@ -45,7 +46,7 @@ const ATIVIDADE: ItemDeAtividade[] = [
 ];
 
 async function abrir(page: Page, o: {
-  url?: string; largura?: number; permissoes?: string[]; atividade?: ItemDeAtividade[]; lesoes?: Lesao[]; pastas?: PastaResumo[];
+  url?: string; largura?: number; permissoes?: string[]; atividade?: ItemDeAtividade[]; cuidados?: Cuidado[]; pastas?: PastaResumo[];
   extra?: RespostasApi;
 } = {}) {
   await page.clock.setFixedTime(new Date(AGORA));
@@ -56,7 +57,7 @@ async function abrir(page: Page, o: {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [{ id: 'p1', data: '2026-10-26', pesoKg: 80.5, variacao: null, observacao: null }] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: o.lesoes ?? [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: o.cuidados ?? [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: o.pastas ?? [] },
     [`GET /alunos/${ALUNO_ID}/atividade-recente`]: { corpo: { itens: o.atividade ?? [] } },
     // O próximo passo só diz "Tudo em dia" depois de conferir a atualização e os treinos: nenhuma atualização (a resposta da
@@ -106,7 +107,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('heading', { name: secao, exact: true })).toBeVisible();
     }
     await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
-    await expect(page.getByText('Histórico de lesões', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cuidados de saúde', exact: true })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -217,28 +218,28 @@ test('?editar=1 abre a aba Ficha do aluno já editando e sai do endereço', asyn
   await expect(page).not.toHaveURL(/editar=/);
 });
 
-test('aviso de lesões: só a contagem das ativas, com o atalho para a aba Ficha', async ({ page }) => {
-  const { pedidos } = await abrir(page, { lesoes: LESOES });
-  await expect(page.getByText('1 lesão ativa', { exact: true })).toBeVisible();
-  // Nenhum detalhe da lesão no Resumo.
+test('aviso dos cuidados de saúde: só a contagem das ativas, com o atalho para a aba Ficha', async ({ page }) => {
+  const { pedidos } = await abrir(page, { cuidados: CUIDADOS });
+  await expect(page.getByText('1 cuidado de saúde ativo', { exact: true })).toBeVisible();
+  // Nenhum detalhe do cuidado no Resumo.
   await expect(page.getByText(/Região fictícia|Descrição fictícia/)).toHaveCount(0);
   // Última medição: o peso com a data em que foi registrado, nunca "peso atual".
   await expect(page.getByText('80,5 kg', { exact: true })).toBeVisible();
   await expect(page.getByText('Registrado em 26/10/2026', { exact: true })).toBeVisible();
   await expect(page.getByText(/peso atual/i)).toHaveCount(0);
-  expect(pedidos.some((p) => p.caminho === `/alunos/${ALUNO_ID}/lesoes`)).toBe(true);
-  await page.getByRole('button', { name: /^1 lesão ativa: ver na ficha/ }).click();
+  expect(pedidos.some((p) => p.caminho === `/alunos/${ALUNO_ID}/cuidados`)).toBe(true);
+  await page.getByRole('button', { name: /^1 cuidado de saúde ativo: ver na ficha/ }).click();
   await expect(aba(page, 'Ficha do aluno')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('Histórico de lesões', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cuidados de saúde', exact: true })).toBeVisible();
 });
 
-test('sem ALUNO_SENSIVEL_LER: nem aviso de lesões nem peso, e nada é pedido', async ({ page }) => {
+test('sem ALUNO_SENSIVEL_LER: nem aviso de cuidados nem peso, e nada é pedido', async ({ page }) => {
   const semSensivel = PERMISSOES_TREINADOR.filter((p) => !p.startsWith('ALUNO_SENSIVEL'));
-  const { pedidos } = await abrir(page, { permissoes: semSensivel, lesoes: LESOES });
+  const { pedidos } = await abrir(page, { permissoes: semSensivel, cuidados: CUIDADOS });
   await expect(page.getByRole('heading', { name: 'Próximo passo', exact: true })).toBeVisible();
-  await expect(page.getByText(/lesão|lesões/)).toHaveCount(0);
+  await expect(page.getByText(/cuidados? de saúde/i)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Última medição', exact: true })).toHaveCount(0);
-  expect(pedidos.some((p) => p.caminho.endsWith('/lesoes') || p.caminho.endsWith('/pesos'))).toBe(false);
+  expect(pedidos.some((p) => p.caminho.endsWith('/cuidados') || p.caminho.endsWith('/liberacoes-medicas') || p.caminho.endsWith('/pesos'))).toBe(false);
 });
 
 test('Última medição: "Ver evolução" abre a aba Evolução', async ({ page }) => {
@@ -272,8 +273,8 @@ for (const [nome, t, contraste] of TEMAS) {
   for (const largura of [768, 1920]) {
     test(`tema ${nome} em ${largura}px: Resumo e Evolução sem rolagem horizontal`, async ({ page }) => {
       await page.addInitScript(([id, tm, c]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: tm, contraste: c })), [TREINADOR.id, t, contraste]);
-      const { errosDaPagina } = await abrir(page, { largura, lesoes: LESOES, atividade: ATIVIDADE });
-      await expect(page.getByText('1 lesão ativa', { exact: true })).toBeVisible();
+      const { errosDaPagina } = await abrir(page, { largura, cuidados: CUIDADOS, atividade: ATIVIDADE });
+      await expect(page.getByText('1 cuidado de saúde ativo', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: /^Atualização enviada/ })).toBeVisible();
       const semTransbordo = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       expect(await semTransbordo()).toBe(true);

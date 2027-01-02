@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { abrirLesoes, CENAS } from './lesoes-falsas';
+import { abrirCuidados, ALERGIA, TENDINITE } from './cuidados-falsos';
 
 /**
  * Ficha do aluno: "Objetivo e observações" e "Prazo de acesso" podem mudar de coluna quando os dados chegam (30/12). Nada que já
@@ -12,11 +12,11 @@ for (const largura of [1280, 1366, 1920]) {
       const visto: Record<string, string[]> = {};
       Object.assign(window, { vistoNaFicha: visto });
       const anotar = () => {
-        for (const no of document.querySelectorAll<HTMLElement>('[data-peca-movel], [role="table"][aria-label="Lesões"]')) {
+        for (const no of document.querySelectorAll<HTMLElement>('[data-peca-movel], [role="table"][aria-label="Cuidados de saúde"]')) {
           if (getComputedStyle(no).visibility !== 'visible') continue;
           const c = no.getBoundingClientRect();
-          const nome = no.dataset.pecaMovel ?? 'lesoes';
-          const lugar = nome === 'lesoes' ? `y${Math.round(c.top + document.documentElement.scrollTop)}` : `x${Math.round(c.left)}`;
+          const nome = no.dataset.pecaMovel ?? 'cuidados';
+          const lugar = nome === 'cuidados' ? `y${Math.round(c.top + document.documentElement.scrollTop)}` : `x${Math.round(c.left)}`;
           const lista = (visto[nome] ??= []);
           if (lista.at(-1) !== lugar) lista.push(lugar);
         }
@@ -24,8 +24,8 @@ for (const largura of [1280, 1366, 1920]) {
       };
       requestAnimationFrame(anotar);
     });
-    await abrirLesoes(page, largura, 'CLARO', CENAS.ultima);
-    await expect(page.getByRole('table', { name: 'Lesões' })).toBeVisible();
+    await abrirCuidados(page, { largura, cuidados: [TENDINITE, ALERGIA] });
+    await expect(page.getByRole('table', { name: 'Cuidados de saúde' })).toBeVisible();
     await expect(page.locator('[data-peca-movel="objetivo"]')).toBeVisible();
     await page.waitForTimeout(1500);
     const visto = await page.evaluate(() => (window as unknown as { vistoNaFicha: Record<string, string[]> }).vistoNaFicha);

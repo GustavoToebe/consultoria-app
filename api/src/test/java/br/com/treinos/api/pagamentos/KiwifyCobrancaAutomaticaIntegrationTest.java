@@ -87,6 +87,18 @@ class KiwifyCobrancaAutomaticaIntegrationTest extends KiwifyDeTeste {
     }
 
     @Test
+    void aMensalidadeDaKiwifyNaoSeAdianta() throws Exception {
+        Conta conta = novaConta();
+        Assinante a = novoAssinante(conta);
+        JsonNode contratacao = api.get("/alunos/" + a.aluno() + "/contratacoes", conta.login(), 200).get(0);
+
+        JsonNode erro = api.post("/contratacoes/" + contratacao.get("id").asString() + "/adiantar/previa", conta.login(),
+                Map.of("quantidade", 1, "versao", contratacao.get("versao").asLong()), 409);
+
+        assertThat(erro.get("codigo").asString()).isEqualTo("COBRANCA_AUTOMATICA");
+    }
+
+    @Test
     void semLinkNemPixParaAEquipeNemParaOAluno() throws Exception {
         Conta conta = novaConta();
         Assinante a = novoAssinante(conta);

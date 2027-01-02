@@ -116,6 +116,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'POST /minha-conta/aviso-do-teste': { corpo: { mostrar: false } },
     'GET /aluno/cardios': { corpo: [] },
     'GET /aluno/execucoes': { corpo: [] },
+    // O ciclo da aluna: sem ele nos testes que não o conferem (o Início pergunta quando o perfil diz que está ligado).
+    'GET /aluno/ciclo': { corpo: { disponivel: false } },
+    'POST /aluno/ciclo/convite/dispensar': { status: 204 },
     // "Treinando agora": o sinal do aluno e o bloco do Início; ninguém nos testes que não conferem isso.
     'POST /aluno/treino-ao-vivo': { status: 204 },
     'GET /aluno/treino-ao-vivo/preferencia': { corpo: { ligado: true } },
@@ -149,6 +152,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // Coleções dos vídeos (V088): nenhuma nos testes que não conferem isso (sem elas, a tela não mostra o filtro por coleção).
     // O "Em alta" dos Posts: vazio (a seção some); o `posts-em-alta.spec.ts` troca.
     'GET /posts/em-alta': { corpo: { data: null, atualizadoEm: null, itens: [] } },
+    // Vídeo e papel animado com a marca: sem base publicada, nada aparece; o `posts-video.spec.ts` troca.
+    'GET /posts/videos': { corpo: [] },
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },
     // A faixa do ciclo na pasta e nos editores do aluno consulta isto; desligado não desenha nada.
@@ -166,7 +171,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12, `treinador/preCarregarDaFicha`): listas vazias
     // nos testes que abrem uma aba só e não conferem as outras.
     'GET /alunos/{id}/anamneses': { corpo: [] },
-    'GET /alunos/{id}/lesoes': { corpo: [] },
+    'GET /alunos/{id}/cuidados': { corpo: [] },
+    'GET /alunos/{id}/liberacoes-medicas': { corpo: { arquivoHabilitado: true, liberacoes: [] } },
     'GET /alunos/{id}/avaliacoes-fisicas': { corpo: [] },
     'GET /alunos/{id}/pesos': { corpo: [] },
     'GET /alunos/{id}/fotos': { corpo: [] },
@@ -206,6 +212,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /primeiros-passos': { corpo: { feitos: [], dispensado: false, alunoId: null, plano: null } },
     'PUT /primeiros-passos/marcas/{marca}': { status: 204 },
     'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
+    // Tarefas: só o app de computador pede (o aviso do layout do treinador, `e2e/desktop-atualizacao.spec.ts`).
+    'GET /tarefas': { corpo: [] },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
     // O cartão "Contas a pagar" do Início (quem vê o financeiro): sem nada a pagar, ele não aparece.

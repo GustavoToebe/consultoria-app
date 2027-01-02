@@ -17,11 +17,13 @@ const FILTROS: readonly { valor: FiltroDeMateriais; rotulo: string }[] = [
   { valor: 'DATAS', rotulo: 'Datas' },
 ];
 
-export const materiaisDoFiltro = (materiais: readonly Material[], filtro: FiltroDeMateriais): Material[] =>
+/** O material ou o vídeo com a marca (`VideoDaMarca`): os dois passam pelos mesmos filtros. */
+type Filtravel = Pick<Material, 'tipo' | 'ate'>;
+export const materiaisDoFiltro = <T extends Filtravel>(materiais: readonly T[], filtro: FiltroDeMateriais): T[] =>
   materiais.filter((m) => filtro === 'TUDO' || (filtro === 'DATAS' ? m.ate !== null : m.tipo === filtro));
 
 /** Filtro sem item não aparece; `sempre`: os que têm item feito na própria tela (a logo montada com a marca). */
-export const filtrosComItem = (materiais: readonly Material[], sempre: readonly FiltroDeMateriais[] = []) =>
+export const filtrosComItem = (materiais: readonly Filtravel[], sempre: readonly FiltroDeMateriais[] = []) =>
   FILTROS.filter((f) => sempre.includes(f.valor) || materiaisDoFiltro(materiais, f.valor).length > 0);
 
 const emLista = (nomes: string[]) => (nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes.join(''));

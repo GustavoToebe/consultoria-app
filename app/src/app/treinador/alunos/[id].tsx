@@ -32,6 +32,8 @@ import { FolhaDeAcoes } from '../../../treinador/FolhaDeAcoes';
 import { FolhaLiberarAluno } from '../../../treinador/FolhaLiberarAluno';
 import { FotoDePerfilEditavel } from '../../../treinador/FotoDePerfilEditavel';
 import { EditorDaAgenda } from '../../../treinador/agenda/EditorDaAgenda';
+import { FolhaDaTarefa } from '../../../treinador/tarefas/FolhaDaTarefa';
+import { ehDesktop } from '../../../plataforma/ambiente';
 import { SetasDeAluno } from '../../../treinador/SetasDeAluno';
 import { ResumoDoAluno } from '../../../treinador/ResumoDoAluno';
 import { CartaoPeso } from '../../../treinador/CartaoPeso';
@@ -42,6 +44,7 @@ import { periodoInicial, SeletorDePeriodo } from '../../../treinador/evolucao/Se
 import { CartaoEsforcoEDuracao } from '../../../treinador/treinoConcluido/CartaoEsforcoEDuracao';
 import { CartaoPastas, useRenovarPasta } from '../../../treinador/CartaoPastas';
 import { CartaoAnamnese } from '../../../treinador/anamnese/CartaoAnamnese';
+import { CartaoCuidados } from '../../../treinador/CartaoCuidados';
 import { BlocosDaFicha, type ColunaDaFicha } from '../../../treinador/BlocosDaFicha';
 import { CartaoPlanoContratado } from '../../../treinador/financeiro/CartaoPlanoContratado';
 import { CartaoContratos } from '../../../treinador/contratos/CartaoContratos';
@@ -90,7 +93,7 @@ function FichaAluno() {
   const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido, liberar } = useLocalSearchParams<{
     id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string; liberar?: string;
   }>();
-  const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados } = useSessao();
+  const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados, suporte } = useSessao();
   const { confirmar } = useSaidaGuardada();
   const { avisar } = useAviso();
   const contexto = { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados };
@@ -143,6 +146,7 @@ function FichaAluno() {
     else lembrarAluno({ id: chegouId, nome: nomeParaLembrar });
   }, [chegouId, nomeParaLembrar]);
   const [marcando, setMarcando] = useState(false);
+  const [criandoTarefa, setCriandoTarefa] = useState(false);
   const [menu, setMenu] = useState(false);
   const [confirmarSituacao, setConfirmarSituacao] = useState(false);
   // `?pastaId=` ("Voltar à pasta", "Abrir pasta" da atualização, a atividade recente) abre a Folha da pasta na aba Planos e
@@ -330,8 +334,8 @@ function FichaAluno() {
           pedidoDeGeracao={pedidoDeContrato} contratoInicialId={contratoPedido ?? null} />;
       case 'anamnese':
         return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} esticar={esticar} />;
-      // As lesões são do `BlocosDaFicha`: ele as busca uma vez e põe as ativas no topo quando a aba fica numa coluna.
-      case 'lesoes': return null;
+      case 'cuidados':
+        return <CartaoCuidados alunoId={a.id} anonimizado={a.anonimizado} esticar={esticar} />;
     }
   };
 
@@ -400,6 +404,7 @@ function FichaAluno() {
       <View onLayout={aoMedir} style={{ zIndex: 1 }}>
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
         aoMarcarCompromisso={aluno?.ativo && !aluno.anonimizado && pode('AGENDA_ALTERAR') ? () => setMarcando(true) : undefined}
+        aoCriarTarefa={ehDesktop() && !suporte && aluno && !aluno.anonimizado ? () => setCriandoTarefa(true) : undefined}
         aoAbrirPlanos={visiveis.includes('planos') ? () => setAba('planos') : undefined}
         setas={percurso ? (comTexto) => <SetasDeAluno percurso={percurso} comTexto={comTexto} guardar={confirmar} aoIr={irParaOAluno} /> : undefined}
         foto={aluno ? (
@@ -422,6 +427,10 @@ function FichaAluno() {
           {marcando ? (
             <EditorDaAgenda visivel aoFechar={() => setMarcando(false)} inicial={{ aluno: { id: aluno.id, nome: aluno.nome } }}
               aoSalvar={() => { setMarcando(false); avisar('Compromisso marcado na agenda.', 'sucesso'); }} />
+          ) : null}
+          {criandoTarefa ? (
+            <FolhaDaTarefa inicial={{ pessoa: { tipo: 'ALUNO', id: aluno.id, nome: aluno.nome } }} aoFechar={() => setCriandoTarefa(false)}
+              aoSalvar={() => { setCriandoTarefa(false); avisar('Tarefa criada.', 'sucesso', { rotulo: 'Ver tarefas', aoTocar: () => confirmar(() => router.navigate('/treinador/tarefas')) }); }} />
           ) : null}
           {liberando && partes ? (
             <FolhaLiberarAluno aluno={aluno} partes={partes} aoFechar={() => setLiberando(false)} aoMudarPastas={mudouPastas}

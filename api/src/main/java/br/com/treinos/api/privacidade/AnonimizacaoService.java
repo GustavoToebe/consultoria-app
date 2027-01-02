@@ -16,6 +16,8 @@ import br.com.treinos.api.execucao.RegistroPesoRepository;
 import br.com.treinos.api.alunos.FotoPerfilService;
 import br.com.treinos.api.fotos.FotoService;
 import br.com.treinos.api.lesoes.LesaoRepository;
+import br.com.treinos.api.cuidados.CuidadoService;
+import br.com.treinos.api.cuidados.LiberacaoMedicaService;
 import br.com.treinos.api.privacidade.PrivacidadeDtos.AnonimizarRequest;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
@@ -35,7 +37,7 @@ import java.util.UUID;
 /**
  * Anonimização do aluno que saiu (LGPD). Pelo treinador, só aluno já inativo e com o nome conferido no servidor; pelo
  * próprio aluno ("Excluir minha conta"), com a senha dele. Apaga o que é pessoal
- * ou sensível (peso, lesões, respostas e feedback das atualizações, respostas das anamneses, observações das séries, dieta inteira, nome, e-mail,
+ * ou sensível (peso, cuidados de saúde, respostas e feedback das atualizações, respostas das anamneses, observações das séries, dieta inteira, nome, e-mail,
  * senha, convite, sessões e a inscrição pelo link que virou o aluno) e mantém pastas, treinos e registros (carga e repetições, e os itens de mobilidade marcados, que
  * só dizem feito ou não feito; das sessões concluídas, sai só o comentário do aluno, e a linha, com o resultado e a data, fica; do cardio registrado saem batimento, calorias e esforço) para as contagens. Sem volta:
  * o cadastro anonimizado não é editado nem reativado. Nada disso vai a log ou à auditoria, que grava um resumo fixo.
@@ -52,10 +54,13 @@ public class AnonimizacaoService {
     private final PasswordEncoder senhas;
     private final RegistroPesoRepository pesos;
     private final LesaoRepository lesoes;
+    private final CuidadoService cuidados;
+    private final LiberacaoMedicaService liberacoes;
     private final AtualizacaoRepository atualizacoes;
     private final PlanoDietaRepository dietas;
     private final PlanoDietaVersaoRepository versoesDeDieta;
     private final AnonimizacaoRepositorio nativo;
+    private final br.com.treinos.api.tarefas.TarefaRepository tarefas;
     private final FotoService fotos;
     private final FotoPerfilService fotoPerfil;
     private final InscricaoDoAluno inscricao;
@@ -117,8 +122,13 @@ public class AnonimizacaoService {
                                br.com.treinos.api.leitura.Leituras leituras,
                                br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
                                br.com.treinos.api.agenda.ReservaDoAluno reservas,
-                               br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria) {
+                               CuidadoService cuidados, LiberacaoMedicaService liberacoes,
+                               br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria,
+                               br.com.treinos.api.tarefas.TarefaRepository tarefas) {
+        this.cuidados = cuidados;
+        this.liberacoes = liberacoes;
         this.paginaDaConsultoria = paginaDaConsultoria;
+        this.tarefas = tarefas;
         this.reservas = reservas;
         this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
@@ -212,7 +222,10 @@ public class AnonimizacaoService {
 
         // Dado sensível: apaga as linhas (entidades normais) e limpa o texto livre das imutáveis por SQL nativo.
         pesos.deleteAll(pesos.findByAlunoIdOrderByDataAsc(alunoId));
-        lesoes.deleteAll(lesoes.findByAlunoIdOrderByDataInicioDescCriadoEmDesc(alunoId));
+        // Cuidados de saúde e liberações médicas (V627), e a cópia parada das lesões antigas, que ainda é dado de saúde.
+        cuidados.apagarDoAluno(alunoId);
+        liberacoes.apagarDoAluno(consultoriaId, alunoId);
+        lesoes.apagarDoAluno(alunoId);
         // Circunferências da avaliação física: saem inteiras (o peso de cada data já sai com os pesos, acima).
         avaliacoesFisicas.apagarDoAluno(alunoId);
         // Sessões da importação assistida ainda abertas: o que guardam do aluno (grupo ligado a ele, candidato) sai.
@@ -286,6 +299,8 @@ public class AnonimizacaoService {
         nativo.apagarTreinoAoVivo(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
         nativo.apagarDadosDeSaudeDosCardios(consultoriaId, alunoId);
+        // Tarefas da equipe ligadas ao aluno (título e observação podem citá-lo); as da inscrição saem com ela, pelo banco.
+        tarefas.apagarDoAluno(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).
         nativo.desfazerIndicacoes(consultoriaId, alunoId);
         // Sai do pod da comunidade, com ou sem usuário (V082); o UPDATE leva a consultoria explícita.

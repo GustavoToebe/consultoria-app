@@ -234,3 +234,32 @@ export const previasDePapel = () =>
   requisicao<{ modelo: ModeloDeLogo; formato: TelaDoPapel; arte: Arte; logoEscura: boolean }[]>('/posts/papeis-de-parede');
 export const pngDoPapel = (modelo: ModeloDeLogo, formato: TelaDoPapel) =>
   requisicao<Blob>('/posts/papeis-de-parede/arquivo', { metodo: 'POST', corpo: { modelo, formato }, binario: true, aceita: 'image/png', limiteMs: 60_000 });
+
+// ---- Vídeo e papel de parede animado com a marca ("Com a sua marca"), montados pelo servidor numa fila ----
+
+/** `NOVO`: ainda não pedido (ou a marca mudou depois do último). */
+export type SituacaoDoVideo = 'NOVO' | 'PREPARANDO' | 'PRONTO' | 'FALHOU';
+/** `modelo` nulo = papel de parede, que não tem estilo. */
+export interface VersaoDoVideo {
+  modelo: ModeloDeLogo | null;
+  situacao: SituacaoDoVideo;
+}
+/** `id`, capa (`capaDoMaterial`) e legenda são os do material. */
+export interface VideoDaMarca {
+  id: string;
+  titulo: string;
+  tipo: 'VIDEO' | 'PAPEL_DE_PAREDE';
+  legenda: string | null;
+  ate: string | null;
+  temCapa: boolean;
+  versoes: VersaoDoVideo[];
+}
+
+/** Vazia sem base publicada ou com os vídeos desligados no servidor: sem item, nada aparece. Consulte de novo enquanto houver `PREPARANDO`. */
+export const listarVideos = () => requisicao<VideoDaMarca[]>('/posts/videos');
+/** Começa (ou tenta de novo); pronto ou a caminho volta como está. 429 `VIDEO_FILA_CHEIA` (3 na fila) ou limite por hora. */
+export const pedirVideo = (id: string, modelo: ModeloDeLogo | null) =>
+  requisicao<VersaoDoVideo>(`/posts/videos/${seg(id)}/pedido`, { metodo: 'POST', corpo: { modelo } });
+/** O MP4 pronto; 404 enquanto não houver. */
+export const arquivoDoVideo = (id: string, modelo: ModeloDeLogo | null) =>
+  requisicao<Blob>(`/posts/videos/${seg(id)}/arquivo${modelo ? `?modelo=${modelo}` : ''}`, { binario: true, aceita: 'video/mp4', limiteMs: 120_000 });

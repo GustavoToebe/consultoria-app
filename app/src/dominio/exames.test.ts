@@ -66,6 +66,7 @@ describe('situação e permissão sobre o exame', () => {
     expect(contagemDeMarcadores(exame())).toBe('2 marcadores');
     expect(contagemDeMarcadores(exame({ marcadores: [] }))).toBe('Sem valores cadastrados');
     expect(nomeDoArquivoBaixado('PDF')).toBe('exame.pdf');
+    expect(nomeDoArquivoBaixado('JPEG', 'liberacao-medica')).toBe('liberacao-medica.jpg');
     expect(nomeDoArquivoBaixado('JPEG')).toBe('exame.jpg');
     const arquivos = [{ id: 'a', tipo: 'PDF' as const, tamanho: 1 }, { id: 'b', tipo: 'JPEG' as const, tamanho: 1 }, { id: 'c', tipo: 'JPEG' as const, tamanho: 1 }];
     expect(arquivos.map((a) => nomeDoArquivoGravado(arquivos, a.id))).toEqual(['PDF', 'Foto 1', 'Foto 2']);
