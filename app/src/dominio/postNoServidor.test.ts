@@ -72,3 +72,18 @@ test('a hora do salvo só no próprio dia', () => {
   expect(salvoHoje(new Date(2026, 11, 23, 12, 28).toISOString(), agora)).toBeNull();
   expect(salvoHoje(undefined, agora)).toBeNull();
 });
+
+test('o trecho conferido só vai junto de texto de aluno e depois de a pessoa conferir', async () => {
+  const comAluno = novoPost(MARCA, { titulo: 'Feedbacks', paginas: [{ tipo: 'FEEDBACKS', itens: ['Muito bom'], origens: ['x'] }] });
+  const rotas = servidor();
+  await postNoServidor(rotas, null, true).salvar(comAluno);
+  expect(rotas.criar).toHaveBeenLastCalledWith(expect.objectContaining({ trechoConferido: true }));
+  await postNoServidor(rotas, null, true).salvar(DADOS);
+  expect(rotas.criar.mock.lastCall![0]).not.toHaveProperty('trechoConferido');
+  const post = postNoServidor(rotas, gravado(DADOS, 1));
+  await post.salvar(comAluno);
+  expect(rotas.salvar.mock.lastCall![1]).not.toHaveProperty('trechoConferido');
+  post.conferir();
+  await post.salvar({ ...comAluno, legenda: 'outra' });
+  expect(rotas.salvar.mock.lastCall![1]).toHaveProperty('trechoConferido', true);
+});

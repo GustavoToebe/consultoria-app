@@ -27,11 +27,12 @@ const COMO_FUNCIONA = [
 
 /**
  * "Usar em um post": o que o aluno escreveu na atualização vira os balões da página Feedbacks. Dá para juntar o de vários alunos:
- * o que se guarda fica só na memória (`dominio/feedbackEmPost`) até o post ser criado. Nada sai daqui sem a confirmação de que o
- * aluno autorizou.
+ * o que se guarda fica só na memória (`dominio/feedbackEmPost`) até o post ser criado. Só abre para quem autorizou, e nada sai daqui
+ * sem a pessoa conferir o trecho; mudar a escolha ou o texto pede de novo.
  */
-export function FolhaFeedbackEmPost({ usuarioId, nomeDoAluno, disponiveis, escolhida, aoFechar }: {
+export function FolhaFeedbackEmPost({ usuarioId, atualizacaoId, nomeDoAluno, disponiveis, escolhida, aoFechar }: {
   usuarioId: string;
+  atualizacaoId: string;
   nomeDoAluno: string | null;
   disponiveis: readonly RespostaParaOPost[];
   /** A resposta do botão tocado: já vem marcada. */
@@ -43,16 +44,16 @@ export function FolhaFeedbackEmPost({ usuarioId, nomeDoAluno, disponiveis, escol
   const [guardados, setGuardados] = useState(() => feedbacksGuardados(usuarioId));
   const [marcadas, setMarcadas] = useState<readonly string[]>([escolhida]);
   const [textos, setTextos] = useState<Record<string, string>>(() => Object.fromEntries(disponiveis.map((r) => [r.id, r.texto])));
-  const [autorizou, setAutorizou] = useState(false);
+  const [conferiu, setConferiu] = useState(false);
 
   const escolhidos = disponiveis.filter((r) => marcadas.includes(r.id)).map((r) => textos[r.id]);
-  const motivo = motivoDosFeedbacks({ textos: escolhidos, guardados: guardados.length, autorizou });
+  const motivo = motivoDosFeedbacks({ textos: escolhidos, guardados: guardados.length, conferiu });
   const tirar = (i: number) => {
     const restantes = guardados.filter((_, j) => j !== i);
     guardarFeedbacks(usuarioId, restantes);
     setGuardados(restantes);
   };
-  const guardar = () => guardarFeedbacks(usuarioId, [...guardados, ...escolhidos]);
+  const guardar = () => guardarFeedbacks(usuarioId, [...guardados, ...escolhidos.map((texto) => ({ texto, origem: atualizacaoId }))]);
   const escolherOutro = () => {
     guardar();
     aoFechar();
@@ -85,7 +86,7 @@ export function FolhaFeedbackEmPost({ usuarioId, nomeDoAluno, disponiveis, escol
         {guardados.length ? (
           <View role="list" aria-label="Já guardados" style={estilos.grupo}>
             <Texto variante="rotulo" cor={cores.texto}>Já guardados</Texto>
-            {guardados.map((texto, i) => (
+            {guardados.map(({ texto }, i) => (
               <View role="listitem" key={`${i}:${texto}`} style={[estilos.guardado, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
                 <Texto numberOfLines={2} style={estilos.textos}>{texto}</Texto>
                 <IconeBotao Icone={X} rotulo={`Tirar o feedback ${i + 1}`} dica="Tirar" aoTocar={() => tirar(i)} />
@@ -101,11 +102,11 @@ export function FolhaFeedbackEmPost({ usuarioId, nomeDoAluno, disponiveis, escol
             const avisos = avisosDoFeedback(textos[r.id], nomeDoAluno);
             return (
               <View key={r.id} style={estilos.grupo}>
-                <CaixaSelecao rotulo={r.pergunta} marcado={marcada} aoMudar={(sim) => setMarcadas((m) => (sim ? [...m, r.id] : m.filter((x) => x !== r.id)))} />
+                <CaixaSelecao rotulo={r.pergunta} marcado={marcada} aoMudar={(sim) => { setConferiu(false); setMarcadas((m) => (sim ? [...m, r.id] : m.filter((x) => x !== r.id))); }} />
                 {marcada ? (
                   <View style={estilos.grupo}>
                     <Campo rotulo="Texto no post" rotuloAcessivel={`Texto no post: ${r.pergunta}`} valor={textos[r.id]} linhas={4}
-                      aoMudar={(t) => setTextos((atuais) => ({ ...atuais, [r.id]: t }))}
+                      aoMudar={(t) => { setConferiu(false); setTextos((atuais) => ({ ...atuais, [r.id]: t })); }}
                       erro={passou ? `Tem ${letras} letras. Deixe com até ${LIMITES_DO_POST.feedback}.` : null} ajuda={`${letras} de ${LIMITES_DO_POST.feedback} letras.`} />
                     {avisos.length ? <Texto variante="suave" cor={cores.atencao} aria-live="polite">{`${avisos.join(' ')} Confira antes de publicar.`}</Texto> : null}
                   </View>
@@ -114,7 +115,7 @@ export function FolhaFeedbackEmPost({ usuarioId, nomeDoAluno, disponiveis, escol
             );
           })}
         </View>
-        <CaixaSelecao rotulo="O aluno autorizou usar este texto em um post" ajuda="O post sai sem o nome e sem a foto dele." marcado={autorizou} aoMudar={setAutorizou} />
+        <CaixaSelecao rotulo="Conferi: o trecho não fala de saúde, medicação ou exame, nem identifica o aluno" ajuda="Você pode encurtar o texto, sem mudar o sentido." marcado={conferiu} aoMudar={setConferiu} />
       </View>
     </Folha>
   );

@@ -686,6 +686,8 @@ export const dadosDoPost = (p: DadosDoPost): DadosDoPost => ({
       tipo: x.tipo, titulo: x.titulo.trim(), texto: x.texto.trim(), itens: aparados(x.itens),
       colunas: x.colunas.map((c) => ({ titulo: c.titulo.trim(), itens: aparados(c.itens) })), textoAlternativo: x.textoAlternativo.trim(),
       fundo: x.fundo, imagemId: x.fundo === 'IMAGEM' ? x.imagemId : null, foco: x.foco, posicao: x.posicao,
+      // De onde saiu texto de aluno: perder isto desliga a conferência da autorização na API.
+      ...(x.origens?.length ? { origens: x.origens } : {}),
     })),
   },
 });

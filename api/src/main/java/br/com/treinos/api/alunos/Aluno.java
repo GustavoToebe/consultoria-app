@@ -93,6 +93,13 @@ public class Aluno {
     @Column(name = "uso_de_imagem_autorizado_em")
     private Instant usoDeImagemAutorizadoEm;
 
+    /** O que ele escreveu nas atualizações pode ir a um post (V626); só o próprio aluno grava. */
+    @Column(name = "feedback_em_post_autorizado_em")
+    private Instant feedbackEmPostAutorizadoEm;
+
+    @Column(name = "feedback_em_post_versao")
+    private Integer feedbackEmPostVersao;
+
     /** Quando o aluno liberou as fotos de antes e depois para a página pública da consultoria (V619); nulo = não liberou. */
     @Column(name = "fotos_na_pagina_em")
     private Instant fotosNaPaginaEm;
@@ -552,6 +559,8 @@ public class Aluno {
         if (this.inativadoEm == null) this.inativadoEm = quando;
         this.anonimizadoEm = quando;
         this.usoDeImagemAutorizadoEm = null;
+        this.feedbackEmPostAutorizadoEm = null;
+        this.feedbackEmPostVersao = null;
         definirFotosNaPagina(null, false);
         this.lembretesCobrancaDesligadosEm = null;
         this.whatsappAvisosAutorizadoEm = null;
@@ -698,6 +707,19 @@ public class Aluno {
     public void definirFotosNaPagina(Instant quando, boolean comRosto) {
         this.fotosNaPaginaEm = quando;
         this.rostoNaPagina = quando != null && comRosto;
+    }
+
+    public Instant getFeedbackEmPostAutorizadoEm() {
+        return feedbackEmPostAutorizadoEm;
+    }
+
+    public Integer getFeedbackEmPostVersao() {
+        return feedbackEmPostVersao;
+    }
+
+    public void definirFeedbackEmPost(Instant quando, Integer versaoDoTexto) {
+        this.feedbackEmPostAutorizadoEm = quando;
+        this.feedbackEmPostVersao = versaoDoTexto;
     }
 
     /** Grava o instante da autorização, ou nulo quando o aluno desliga. */

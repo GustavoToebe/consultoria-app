@@ -35,6 +35,9 @@ class AcessoPausadoInterceptorTest {
         assertThat(AcessoPausadoInterceptor.permitido("DELETE", "/aluno/avaliacao")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/avaliacao/fotos")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/avaliacao")).isFalse();
+        // Retirar o uso do feedback em posts; o controller barra quem autoriza.
+        assertThat(AcessoPausadoInterceptor.permitido("GET", "/aluno/feedback-em-post")).isTrue();
+        assertThat(AcessoPausadoInterceptor.permitido("PUT", "/aluno/feedback-em-post")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/termos/aceite")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", COBRANCA + "/link")).isTrue();
         assertThat(AcessoPausadoInterceptor.permitido("POST", "/aluno/financeiro/cobrancas/"

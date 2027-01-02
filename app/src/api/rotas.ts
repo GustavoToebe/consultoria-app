@@ -995,6 +995,18 @@ export const definirUsoDeImagem = (autorizado: boolean) =>
     metodo: "PUT",
     corpo: { autorizado },
   });
+/** "Uso do que você escreve" (item 45): só o próprio aluno lê e grava. `autorizadoEm` nulo = desligado; `texto` é o que se aceita. `podeAutorizar` falso (menor de 18 ou sem data de nascimento): só retira. */
+export interface FeedbackEmPost { autorizadoEm: string | null; versao: number; texto: string; podeAutorizar: boolean }
+export const feedbackEmPost = () =>
+  requisicao<FeedbackEmPost>("/aluno/feedback-em-post");
+export const definirFeedbackEmPost = (autorizado: boolean, versao?: number) =>
+  requisicao<FeedbackEmPost>("/aluno/feedback-em-post", {
+    metodo: "PUT",
+    corpo: { autorizado, versao },
+  });
+/** Para a revisão da atualização: dá para usar em um post o que este aluno escreveu? */
+export const feedbackEmPostDaAtualizacao = (id: string) =>
+  requisicao<{ autorizado: boolean }>(`/atualizacoes/${seg(id)}/feedback-em-post`);
 export const gerarComparacao = (alunoId: string, pedido: PedidoDeComparacao) =>
   requisicao<Blob>(`/alunos/${seg(alunoId)}/fotos/comparacao`, {
     metodo: "POST",

@@ -37,6 +37,8 @@ export interface PaginaDoPost {
   imagemId: string | null;
   foco: FocoDaImagem;
   posicao: PosicaoDoTexto;
+  /** As atualizações de onde saiu texto de aluno que está na página; a API confere a autorização ao salvar e ao baixar. */
+  origens?: string[];
 }
 
 /** Em `#RRGGBB`: cor de arquivo, não de tela. */
@@ -93,6 +95,10 @@ export interface Post extends DadosDoPost {
   escritoPorIa: boolean;
   revisadoEm: string | null;
   alertas: AlertaDoPost[];
+  /** Há texto de aluno que hoje não pode ser usado: não baixa, não copia a legenda e só salva sem ele. */
+  feedbackSemAutorizacao?: boolean;
+  /** Índices das páginas que vieram em branco porque a pessoa não pode ler o texto do aluno: o post não salva nem baixa. */
+  paginasEscondidas?: number[];
 }
 
 /** `capa`: o documento só com a primeira página. */
@@ -152,10 +158,10 @@ export const previsaoDoAprendizado = (caracteres: number, prints: number) =>
 export const aprenderComPosts = (dados: FormData) =>
   requisicao<Aprendizado>('/posts/aprendizado', { metodo: 'POST', corpoBruto: dados, limiteMs: 150_000, semRepetir: true });
 /** 422 `POST_INVALIDO` com `fieldErrors`; 409 `POSTS_LIMITE`. */
-export const criarPost = (corpo: DadosDoPost) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
+export const criarPost = (corpo: DadosDoPost & { trechoConferido?: boolean }) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
 export const buscarPost = (id: string) => requisicao<Post>(`/posts/${seg(id)}`);
 /** 409 `CONFLITO_EDICAO` quando outro aparelho salvou antes. */
-export const salvarPost = (id: string, corpo: DadosDoPost & { versao: number }) =>
+export const salvarPost = (id: string, corpo: DadosDoPost & { versao: number; trechoConferido?: boolean }) =>
   requisicao<Post>(`/posts/${seg(id)}`, { metodo: 'PUT', corpo });
 export const excluirPost = (id: string, versao: number) => requisicao<void>(`/posts/${seg(id)}?versao=${versao}`, { metodo: 'DELETE' });
 /** `arquivo` em multipart. A imagem só vale no post depois de salvar o rascunho que aponta para ela. */

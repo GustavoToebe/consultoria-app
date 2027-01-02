@@ -20,7 +20,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
-/** Rascunho de post da consultoria (V249). {@code documento} é o {@link DocumentoDoPost} já validado. Sem dado de aluno. */
+/** Rascunho de post da consultoria (V249). {@code documento} é o {@link DocumentoDoPost} já validado. O único dado de aluno é o texto das páginas com {@code origens}. */
 @Entity
 @Table(name = "post_editorial")
 public class PostEditorial {
@@ -154,6 +154,17 @@ public class PostEditorial {
     /** Desta tentativa e ainda não encerrada, viva ou morta: é ela quem fecha. */
     boolean pendente(Instant marca) {
         return geracaoSituacao == Situacao.GERANDO && marca.equals(geracaoEm);
+    }
+
+    /** Como está no banco, sem trocar a geração morta por falha. */
+    Situacao situacaoGravada() {
+        return geracaoSituacao;
+    }
+
+    /** Anonimização: sai texto de aluno, sem ninguém ter editado o resto. */
+    void trocarDocumento(String documentoJson) {
+        this.documento = documentoJson;
+        this.atualizadoEm = Instant.now();
     }
 
     void andamento(Situacao situacao, String estado) {

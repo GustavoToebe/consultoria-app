@@ -144,6 +144,69 @@ Preços da tabela da Anthropic em 24/12/2026; a busca na web precisa estar ligad
 
 Em toda entrega: provedor simulado, duas consultorias, sem permissão, falha, sem créditos, pedido repetido; `docs/regras`, Ajuda e auditoria.
 
+## Item 45: o aluno autoriza o uso do que escreveu
+Servidor e regra pura feitos (01/01/2027, branch `posts-autorizacao-45`, commits `cfb18a655` e `e3cda5cde`). Telas, Ajuda e novidade feitas em
+02/01/2027, com `FEEDBACK_EM_POST_LIGADO` ligado (commit `136009eb8`). A revisão independente das telas não bloqueou; as correções dela (menor de 18,
+páginas escondidas, retirar com a chave desligada) são de 02/01/2027, ainda sem commit.
+A revisão por outro agente bloqueou (7 achados); as correções e a confirmação do trecho (02/01/2027) ainda estão sem commit e pedem nova revisão. Classes Java tocadas verdes; typecheck do app fica para o lote.
+
+**Decidido (pela opção mais restritiva; o que está nas "Regras aprovadas" abaixo o Gustavo já confirmou):**
+- Uma chave por aluno, desligada para todos, como o uso de imagem. Alternativa ainda mais restrita, não feita: autorizar atualização por atualização.
+- Só o próprio aluno grava. Equipe e suporte não. Mudar o texto (`VERSAO_DO_TEXTO`) pede novo aceite.
+- Só autoriza quem tem 18 anos ou mais pela data de nascimento (sem data conta como menor), a regra das fotos na página da consultoria; se o cadastro
+  mudar depois do aceite, deixa de valer. Retirar é livre.
+- Não vale para aluno inativo, com acesso desativado ou prazo encerrado, nem para atualização não enviada.
+- Retirar passa com acesso pausado, prazo encerrado ou contrato vencido; autorizar, não (como as fotos da página).
+- Vale para as atualizações já enviadas e as próximas; o texto diz isso.
+- Retirada: não salva nem baixa post com o texto; o que já foi baixado não volta. O post não é apagado sozinho.
+- Anonimização: cada página com texto do aluno vira uma em branco no mesmo lugar (a página inteira, mesmo com balões de outro).
+- Perfil "só os próprios alunos": 404 no texto de aluno de outro. Quem não pode ler (suporte, sem permissão, perfil travado) recebe a página
+  sem o texto e não salva nem pede o post inteiro à IA por cima.
+- O suporte não usa texto de aluno em post (salvar ou baixar).
+
+**Texto aprovado pelo Gustavo (02/01/2027, versão 1):** "Autorizo a consultoria a usar trechos do que escrevi nas minhas atualizações,
+inclusive nas que já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O trecho pode ser encurtado, sem mudar o sentido.
+Autorizar é opcional e não muda nada no meu acompanhamento. Posso retirar quando quiser; o que já foi baixado ou publicado não some
+sozinho."
+
+**Regras aprovadas (02/01/2027):** opção separada dos Termos, desligada por padrão, com data e versão gravadas; retirar é tão fácil quanto
+autorizar; sem autorização a API recusa; o texto do aluno nunca vai para a IA; antes de criar o post, o treinador confirma que o trecho não
+fala de saúde, medicação ou exame nem identifica o aluno (a API exige quando o post ganha uma origem).
+
+**Contrato para a tela**
+| Rota | Quem | Corpo → resposta |
+| --- | --- | --- |
+| `GET /aluno/feedback-em-post` | aluno | → `{autorizadoEm, versao, texto, podeAutorizar}`; `autorizadoEm` nulo = desligado |
+| `PUT /aluno/feedback-em-post` | aluno | `{autorizado, versao}` → o mesmo; 409 `FEEDBACK_EM_POST_TEXTO_DESATUALIZADO`: recarregar; 409 `FEEDBACK_EM_POST_SO_MAIOR_DE_IDADE` |
+| `GET /atualizacoes/{id}/feedback-em-post` | `POST_ALTERAR`, `ATUALIZACAO_LER`, `ALUNO_SENSIVEL_LER` | → `{autorizado}`; suporte: falso; outra consultoria: 404 |
+| `POST`/`PUT /posts` | `POST_ALTERAR` | `documento.paginas[].origens` (ids de atualização, até 6) e `trechoConferido` (booleano); 409 `FEEDBACK_EM_POST_NAO_AUTORIZADO`, 422 `FEEDBACK_EM_POST_SEM_CONFIRMACAO`, 403, 404 |
+| `GET /posts/{id}` | `POST_ALTERAR` | `feedbackSemAutorizacao` (falso para quem não lê todas as páginas) e `paginasEscondidas` (índices das que vieram em branco por isso) |
+| `POST /posts/{id}/exportar` | `POST_ALTERAR` | as mesmas recusas do salvar |
+
+Rotas do app prontas: `feedbackEmPost`, `definirFeedbackEmPost`, `feedbackEmPostDaAtualizacao`. `paginasDeFeedbacks` já leva as origens.
+
+`trechoConferido`: na raiz do corpo, ao lado de `versao`. Só `true` vale, e só é exigido quando o documento traz uma origem que o post
+salvo ainda não tinha (no `POST`, qualquer origem). A tela marca numa caixa desmarcada ("Conferi: o trecho não fala de saúde, medicação ou
+exame, nem identifica o aluno") antes de criar o post ou de juntar um texto novo. Não fica gravado. Mover ou editar o que já tem origem não
+pede de novo.
+
+**Telas (02/01/2027)**
+- Aluno, Conta › Privacidade, "Uso do que você escreve", logo abaixo de "Uso das suas fotos": interruptor nos dois sentidos, sem confirmação; termo e
+  versão da API; o 409 de texto novo recarrega o termo. Pausado, encerrado ou com contrato vencido: "Retirar autorização" na própria tela de bloqueio,
+  também quando não deu para ler o estado.
+- Conta: "Termos e privacidade" passou do cartão Privacidade para o cartão Conta (antes do Sair): com a linha nova, as colunas em 3440 px ficavam a 80 px uma da outra.
+- Revisão: "Usar em um post" só com `autorizado`; sem isso, uma frase no fim das respostas diz as três condições (18 anos, acesso ativo e autorização), porque a API não diz qual falta. Em erro, nem um nem outro.
+- Folha: a caixa do trecho, desmarcada, volta a desmarcar quando a escolha ou o texto muda. `postNoServidor` manda `trechoConferido` só com texto de aluno.
+- Editor: `feedbackSemAutorizacao` ou o 409 mostra o aviso, trava baixar e copiar a legenda e oferece "Apagar páginas de aluno" (todas: a resposta
+  não diz de quem é). O 422 do trecho (página de aluno gravada por cima do que outro aparelho salvou) pede a conferência ali. Página escondida: aviso, e salvar e baixar travados.
+- Teste de tela: `e2e/feedback-em-post.spec.ts`.
+
+**Limites:** texto digitado ou colado à mão não tem origem e não é conferido; `POST /posts` novo, ou `PUT` com o texto mudado, sem `origens`
+também escapa (só o texto que volta igual numa página do mesmo post herda a origem: copiado para a legenda ou para o nome do post não
+leva origem e não sai na anonimização); a API não barra o nome do aluno escrito pela equipe (a tela avisa). Membro só com `POST_ALTERAR` não salva
+nem baixa post com texto de aluno. Como no uso de imagem, quem define a senha
+provisória do aluno conseguiria entrar na conta dele e autorizar.
+
 ## Fora do escopo
 - Publicar em rede social, gerar imagem por IA.
 

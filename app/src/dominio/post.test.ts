@@ -307,3 +307,13 @@ describe('sugestões', () => {
     }
   });
 });
+
+test('a origem do texto de aluno sobrevive a salvar, reabrir e duplicar; a lista vazia da API não conta como mudança', () => {
+  const base = novoPost({ corPrimaria: '#C8102E', fonteTitulo: 'PADRAO' } as Parameters<typeof novoPost>[0],
+    { titulo: 'Post fictício', paginas: [{ tipo: 'FEEDBACKS', itens: ['Muito bom'], origens: ['x'] }, { tipo: 'TEXTO' }] });
+  expect(dadosDoPost(base).documento.paginas.map((p) => p.origens)).toEqual([['x'], undefined]);
+  expect(rascunhoDe(base).documento.paginas[0].origens).toEqual(['x']);
+  expect(duplicarPagina(base.documento.paginas, 0)[1].origens).toEqual(['x']);
+  const daApi = { ...base, documento: { ...base.documento, paginas: base.documento.paginas.map((p) => ({ ...p, origens: p.origens ?? [] })) } };
+  expect(postAlterado(rascunhoDe(daApi), daApi)).toBe(false);
+});

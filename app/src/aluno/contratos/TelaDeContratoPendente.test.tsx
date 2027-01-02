@@ -16,6 +16,7 @@ jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => mockSessao })
 jest.mock('../../offline/AlunoProvider', () => ({ useAluno: () => ({ online: mockOnline, tentarDeNovo: () => Promise.resolve() }) }));
 jest.mock('./ContratosDoAlunoProvider', () => ({ useContratosDoAluno: () => mockContratos, useRecarregarContratosAoFocar: () => undefined }));
 jest.mock('../SairDoAluno', () => ({ SairDoAluno: () => null }));
+jest.mock('../RetiradaDoFeedback', () => ({ RetiradaDoFeedback: () => null }));
 const texto = (t: string) => require('react').createElement(require('react-native').Text, null, t);
 const passa = ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children);
 jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: string }) => texto(children ?? '') }));
