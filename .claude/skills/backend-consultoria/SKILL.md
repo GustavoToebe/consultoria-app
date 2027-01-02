@@ -58,4 +58,4 @@ No app o 503 nunca vira erro na tela.
 ## Antes de entregar
 - Teste de integração da rota: caminho feliz, outra consultoria (404), sem permissão (403) e, se houver, a chave
   desligada (503). Dado único por teste: skill `verificacoes-consultoria`.
-- `mvn verify` em `api/`. Com migration: skill `migrations-consultoria`.
+- `mvn verify` roda só no GitHub (PR em rascunho), nunca no PC. Com migration: skill `migrations-consultoria`.

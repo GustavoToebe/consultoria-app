@@ -2,7 +2,8 @@ name: Testes de tela (e2e)
 
 # Os testes de tela rodam aqui, e não no PC: o repositório é público, então o Actions não cobra minutos (15/12/2026).
 # Em pull request para a main que mexe em app/ (30/12):
-#   - em RASCUNHO, só os specs que a mudança alcança (scripts/testes-afetados.mjs; na dúvida, a suíte inteira). O check é `afetados`;
+#   - em RASCUNHO, só os specs que a mudança alcança (scripts/testes-afetados.mjs; na dúvida, a suíte inteira), em até 6 partes e
+#     fora da fila da suíte inteira. O check é `afetados`;
 #   - fora de rascunho (o `ready_for_review` dispara no mesmo commit), a suíte inteira, uma por vez no repositório (variável E2E_SUITES).
 # Só o check `suite-inteira` verde vale para mesclar. Em rascunho ele nem existe: verde de rascunho não serve no lugar dele.
 # Não há proteção de branch, então quem sobe confere o resultado antes (ci-mesclar.sh).
@@ -72,7 +73,7 @@ jobs:
           RASCUNHO: ${{ github.event.pull_request.draft }}
           SPECS: ${{ inputs.specs }}
           FILTRO: ${{ inputs.grep }}
-          E2E_PARTES: ${{ vars.E2E_PARTES || '32' }} # o testes-afetados.mjs também lê
+          E2E_PARTES: ${{ vars.E2E_PARTES || '32' }} # partes da suíte inteira
           E2E_SUITES: ${{ vars.E2E_SUITES || '1' }} # suítes inteiras ao mesmo tempo
         run: |
           [[ "$E2E_PARTES" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$E2E_PARTES" -le 256 ] || { echo "::error::E2E_PARTES deve ser um inteiro de 1 a 256: '$E2E_PARTES'"; exit 1; }
@@ -93,8 +94,10 @@ jobs:
           read -ra lista <<< "$specs"
           modo=completa
           total=$E2E_PARTES
-          if [ -n "$specs$FILTRO" ]; then modo=manual; total=$(((E2E_PARTES + 1) / 2)); fi # à mão roda fora da fila: meia matriz
+          if [ -n "$specs$FILTRO" ]; then modo=manual; fi # à mão roda fora da fila
           if [ "${#lista[@]}" -gt 0 ] && [ "${#lista[@]}" -lt 8 ]; then total=${#lista[@]}; fi
+          # Rascunho (seletor que falhou) e escolha à mão: no máximo 6 partes, para sobrar vaga para a suíte inteira.
+          if { [ "$RASCUNHO" = true ] || [ "$modo" = manual ]; } && [ "$total" -gt 6 ]; then total=6; fi
           {
             echo "modo=$modo"
             echo "total=$total"
@@ -106,8 +109,9 @@ jobs:
     needs: escolher
     if: needs.escolher.outputs.partes != '[]'
     # Uma suíte inteira por fila (E2E_SUITES, vazia = 1): as outras esperam (`queue: max`; sem ele a pendente é cancelada pela seguinte).
+    # Rascunho que roda todos os specs fica fora da fila: em 6 partes leva perto de 1 h e seguraria a suíte do lote.
     concurrency:
-      group: ${{ needs.escolher.outputs.modo == 'completa' && needs.escolher.outputs.fila || format('e2e-parcial-{0}', github.run_id) }}
+      group: ${{ needs.escolher.outputs.modo == 'completa' && !github.event.pull_request.draft && needs.escolher.outputs.fila || format('e2e-parcial-{0}', github.run_id) }}
       queue: max
     uses: ./.github/workflows/e2e-suite.yml
     with:

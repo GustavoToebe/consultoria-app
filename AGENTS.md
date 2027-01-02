@@ -25,7 +25,7 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
 - `docs/regras/app-pdf-e-migracao.md` — cabeçalho e modelos de PDF, conversor de planilha, migração assistida (app), colar treino de PDF. Itens: PDF; Todo PDF começa por `cabecalhoDoPdf`; Modelos e opções do PDF; Conversor de treinos e dietas da planilha do Saraiva; Migração assistida, fase 1; Migração assistida, fase 2; Trazer pronto; Colar treino de PDF / Google Docs; formato do PDF.
 - `docs/regras/scripts-e-importacao.md` — importação de dados e planilhas, scripts de importação, anamnese e inscrição do Saraiva. Itens: Importação de dados; Planilha completa; Importação de alunos e histórico de peso de outra planilha; Conversor da planilha do treinador; Importação de conteúdo do Saraiva; Anamnese do Saraiva; Inscrição do Saraiva.
 - `docs/regras/pos-piloto.md` — impressão web, pausar acesso por atraso, ficha rápida pós-WhatsApp. Itens: Impressão web; Pausar acesso do aluno por atraso; Ficha rápida pós-WhatsApp.
-- `docs/regras/fluxo-de-entrega.md` — verificações locais, regra dos testes, push e CI, lote de integração, Central e VPS. **Leia antes de commit, push ou merge.**
+- `docs/regras/fluxo-de-entrega.md` — testes no GitHub, push e CI, lote de integração, Central e VPS. **Leia antes de commit, push ou merge.**
 - `docs/regras/producao-e-ambiente.md` — decisões de produto, stack completa, chaves de funcionalidade, ambiente local e de produção, papéis do banco, cadastro com confirmação de e-mail, comandos.
 - `docs/regras/api-equipe-acesso-e-convites.md` — equipe, perfis, teto de permissões, convites (aluno, lote, equipe), acesso definido pelo treinador, desativar acesso.
 - `docs/regras/api-auditoria-sessao-e-limites.md` — auditoria, erros, sessão e refresh, e-mail de acesso, senha provisória, MFA, `TenantContext`, limites, rota pública que grava, qualidade (ArchUnit, JaCoCo).
@@ -88,25 +88,27 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
 ## Qualidade ao programar (30/12): o erro é pego por quem faz
 Detalhe em `docs/regras/qualidade-ao-programar.md`. Quem coordena manda estas regras junto da tarefa de cada agente.
 1. Antes: leia a regra e quem usa a peça; 5 linhas com o que muda, o que não pode mudar e o que pode quebrar; casos chatos.
-2. Um passo por vez, com typecheck e teste do arquivo; regra e conta começam pelo teste que falha.
-3. Tela: abra e olhe em 390 e 1366 px, com dado normal, vazio, enorme e com erro. Releia a própria mudança e faça commit pequeno.
-4. Antes de "pronto": junte a `main`, rode `node scripts/testes-afetados.mjs`, lint, unitários ligados e a e2e direta de **todas** as telas
-   afetadas (as possíveis ficam para a CI); teste novo 5 vezes; correção vem com o teste que falhava. Relate o que rodou e o que não rodou.
+2. Um passo por vez, com o lint do arquivo; regra e conta começam pelo teste (quem roda é o GitHub).
+3. Tela: o e2e da CI cobre 390 e 1366 px, com dado normal, vazio, enorme e com erro (nada sobe no PC). Releia a própria mudança e faça commit pequeno.
+4. Antes de "pronto": junte a `main`, liste os afetados (`node scripts/testes-afetados.mjs`) e rode o lint dos arquivos mexidos; teste novo
+   5 vezes (no GitHub); correção vem com o teste que pega o erro. Relate o que rodou e o que não rodou.
 5. Revisão de outro agente, obrigatória em dinheiro, permissão, saúde, banco, login e envio do treino do aluno.
-6. PR em rascunho: a CI testa a entrega sozinha, com a e2e só dos specs afetados; um push, com tudo pronto. Só entra no lote o que ficou verde.
-7. Lote de 3 a 5 entregas, nunca duas na mesma tela. Antes de mudar teste: código errado, tela mudou ou teste instável?
+6. PR em rascunho: a CI testa a entrega sozinha; um push, com tudo pronto. Só entra no lote o que ficou verde.
+7. Lote de até 5 entregas, nunca duas na mesma tela. Antes de mudar teste: código errado, tela mudou ou teste instável?
 8. Erro que escapou vira linha na tabela; o mesmo tipo duas vezes vira teste ou lint. Urgência não pula teste, revisão nem CI verde.
 
 ## Testes, push e pastas de trabalho
 Detalhe e casos especiais em `docs/regras/fluxo-de-entrega.md`.
-- **Níveis de teste (30/12):** quem desenvolve roda o que o script de afetados listar. `jest` inteiro e
-  `mvn verify` inteiro ficam com a CI, no PR em rascunho da própria entrega; a e2e inteira, com o lote.
-- **Fila de lotes:** entrega verde sozinha entra por `sh ~/.claude/scripts/fila.sh por <branch>`; de 3 a 5 por lote. CI por
-  `ci-mesclar.sh`; teste pesado no PC por `pesado.sh`. De 4 a 6 agentes de edição, no máximo.
-- **E2e na CI (30/12):** PR em rascunho que mexe em `app/` roda só os specs afetados; fora de rascunho (`gh pr ready`), a suíte inteira, uma
-  por vez no repositório. **Só o check `suite-inteira` verde, no commit que será mesclado, libera o merge.** Ninguém espera a CI parado.
-- **Bateria completa no próprio lote:** migration, auth/sessão/permissões/tenant, contrato da API, deploy/CI, atualização de dependências
-  e build para as lojas. Mudança só de docs não roda e2e.
+- **Nenhum teste roda no PC (Gustavo, 02/01):** nada de jest, typecheck, e2e ou `mvn`; no PC, só o lint dos arquivos mexidos.
+- **Entrega:** cada uma abre PR em rascunho e o GitHub testa: e2e só dos specs afetados, em até 6 partes; tipos, lint, jest e API da parte
+  que mudou. Um push por entrega pronta, não um por commit.
+- **Lote:** a suíte inteira da e2e roda só no lote, de até 5 entregas, uma por vez (`E2E_SUITES` 1). **Só o check `suite-inteira` verde, no
+  commit que será mesclado, libera o merge.** Fila por `sh ~/.claude/scripts/fila.sh por <branch>`; CI por `ci-mesclar.sh`.
+- **Falhou:** leia todas as falhas, corrija todas, volte o PR para rascunho e rode no GitHub só as que falharam.
+- **Agentes:** até 8 de edição, mais 1 que junta os lotes e 1 que revisa; nunca dois na mesma tela; ninguém espera a CI parado. Suíte com
+  espera acima de 30 minutos em três lotes seguidos: não aumente agentes, junte lotes maiores e avise o Gustavo.
+- **PR separado, com revisão e bateria completa:** migration, login, permissão/tenant, dinheiro, dado de saúde, contrato da API e deploy/CI.
+  Dependências e build para as lojas também pedem bateria completa. Mudança só de docs não roda e2e.
 - **Push na `main` publica produção:** pronto e verde sobe sem pedir, avisando depois (21/12). Cada entrega vive na própria branch
   até o lote (23/12). Não reexecute job que falhou sem corrigir a causa.
 - Push só de `*.md`, `docs/`, `site/` ou `site-testes/` não roda a CI.
@@ -121,7 +123,7 @@ Detalhe e casos especiais em `docs/regras/fluxo-de-entrega.md`.
 - **Não leia inteiros** `docs/planos/README.md` e `docs/design-e-front.md`: `grep` pelo assunto ou liste os títulos (`grep -n '^#'`).
 
 ## Comandos
-- API: `cd api && mvn verify` (Docker ligado; `JAVA_HOME` no **JDK 25**: `C:\Program Files\Eclipse Adoptium\jdk-25.0.4.101-hotspot`).
-- App: `cd app && npm run typecheck && npm run lint && npm test`; `npx expo install --check`.
+- No PC: `cd app && npx eslint <arquivos mexidos>`; `npx expo install --check`.
+- Só na CI: `mvn verify` (API, JDK 25), `npm run typecheck`, `npm test` e a e2e (app).
 - Tudo local: `cp .env.example .env` (preencher), `docker compose up -d --build`, abrir `http://localhost:8088`.
-- Verificação longa: saída em arquivo, só o código de saída e `grep` das falhas (skill `verificacoes-consultoria`).
+- Log da CI: só as linhas de falha, nunca o log inteiro.
