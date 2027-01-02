@@ -229,6 +229,10 @@ treinos:
     franquia-entrada: ${TREINOS_AGENTE_FRANQUIA_ENTRADA:1500}
     franquia-completo: ${TREINOS_AGENTE_FRANQUIA_COMPLETO:3000}
     retencao-agendada: ${TREINOS_AGENTE_RETENCAO_AGENDADA:true}
+  # Vídeo e papel de parede animado dos posts (docs/planos/posts-materiais-e-estilos.md, parte 6c): a pasta do volume dividido com
+  # o contêiner de vídeo (video/). Vazia = desligado.
+  videos:
+    pasta: ${TREINOS_VIDEOS_PASTA:}
   # Temas de hoje dos posts (docs/planos/criador-de-posts-24-12.md, B3): uma busca na web por dia, paga pela plataforma, só com o
   # assistente ligado e com chave. "-" no cron desliga.
   posts:

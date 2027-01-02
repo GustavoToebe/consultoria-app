@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { FeedbackAtualizacao } from '../../../aluno/atualizacao/FeedbackAtualizacao';
 import { ErroApi } from '../../../api/cliente';
-import { atualizacaoDoAluno, detalheAtualizacao, listarAtualizacoesPagina, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
+import { atualizacaoDoAluno, detalheAtualizacao, feedbackEmPostDaAtualizacao, listarAtualizacoesPagina, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
 import type { Atualizacao } from '../../../api/tipos';
 import { apoioGruda, arranjoPrincipalComApoio, TOPO_DO_APOIO, VAO_DA_PRINCIPAL } from '../../../dominio/arranjoPrincipalComApoio';
 import { ordemDaLista } from '../../../dominio/filtrosDeAtualizacoes';
@@ -120,6 +120,10 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoT
 }) {
   const {pode,regrasAtencaoHabilitada,suporte,usuario}=useSessao();
   const [emPost,setEmPost]=useState<{disponiveis:RespostaParaOPost[];escolhida:string}|null>(null);
+  const podeUsarEmPost=FEEDBACK_EM_POST_LIGADO&&!suporte&&!!a.enviadaEm&&pode('POST_ALTERAR')&&pode('ATUALIZACAO_LER')&&pode('ALUNO_SENSIVEL_LER');
+  const autorizacao=useCarregar(podeUsarEmPost?a.id:null,feedbackEmPostDaAtualizacao);
+  // A resposta do aluno anterior da fila nunca vale para este; em erro, o botão some sem dizer que ele não autorizou.
+  const autorizou=autorizacao.dadosDeOutraChave?undefined:autorizacao.dados?.autorizado;
   const janela=useWindowDimensions();
   // Rascunho do feedback acima das composições; volta ao gravado quando a atualização (ou a versão dela) muda.
   const [guardado,setRascunho]=useState<RascunhoDoFeedback>(()=>rascunhoInicial(a));
@@ -171,8 +175,8 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoT
   // A leitura das respostas (a do `QuestionarioAtualizacao` sem formulário); ao lado da prescrição, o último cartão estica.
   // As respostas em cartões (lote 2 de `docs/planos/atualizacoes-pontos-de-atencao.md`); as fotos ficam só no Resumo.
   const respostas=(esticarUltimo:boolean)=><>{resumo}<RespostasDaRevisao modelo={modelo} dataAtualizacao={a.dataAtualizacao} respostas={a.respostas??{}}
-    atencao={pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)?a.atencao??[]:[]} esticarUltimo={esticarUltimo} aoUsarEmPost={FEEDBACK_EM_POST_LIGADO&&pode('POST_ALTERAR')&&!suporte?setEmPost:undefined} />
-    {emPost&&usuario?<FolhaFeedbackEmPost key={a.id} usuarioId={usuario.id} nomeDoAluno={a.nomeAluno} {...emPost} aoFechar={()=>setEmPost(null)} />:null}</>;
+    atencao={pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)?a.atencao??[]:[]} esticarUltimo={esticarUltimo} aoUsarEmPost={autorizou?setEmPost:undefined} semAutorizacao={autorizou===false} />
+    {emPost&&usuario&&a.id?<FolhaFeedbackEmPost key={a.id} usuarioId={usuario.id} atualizacaoId={a.id} nomeDoAluno={a.nomeAluno} {...emPost} aoFechar={()=>setEmPost(null)} />:null}</>;
   const rotulos:Record<AbaDaRevisao,string>={respostas:'Respostas',evolucao:'Evolução',prescricao:tituloDaPrescricao};
   const abas=aba.abas.length>1?<Abas abas={aba.abas.map(valor=>({valor,rotulo:rotulos[valor]}))} ativa={aba.ativa}
     aoMudar={(valor)=>router.setParams({aba:valor==='respostas'?undefined:valor})} />:null;

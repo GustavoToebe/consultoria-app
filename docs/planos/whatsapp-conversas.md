@@ -157,7 +157,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 **Regras para todas**
 - Migration só com **tabela nova** (coluna ou índice nas tabelas das conversas sai `quebra`), uma por arquivo, no número reservado.
   **A CI recusa número menor ou igual à maior da `main`:** se a ordem de merge não for V632, V633, V634, T-004 ... T-007 (ou se entrar antes
-  outra frente com número maior), renumere no merge e acerte os totais (hoje 294; os números de T-004 a T-007 são provisórios).
+  outra frente com número maior), renumere no merge e acerte os totais (hoje 297; os números de T-004 a T-007 são provisórios).
 - Cada parte cria os próprios controller, service, DTOs, classe da Meta, teste Java, `app/src/dominio/*`, componente e spec e2e. Nada
   novo em `ConversasController`, `ConversasDtos` ou `e2e/mensagens.spec.ts`, salvo o dono abaixo.
 - Toda conversa é achada por `ConversasService.visivel`/`paraAlterar` (nunca `findById`): 404 para quem não vê. Rota nova com

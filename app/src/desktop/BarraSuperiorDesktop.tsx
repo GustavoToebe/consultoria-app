@@ -1201,7 +1201,8 @@ const estilos = StyleSheet.create({
   },
   botaoControleJanela: {
     width: 42,
-    height: 40,
+    // A barra tem 40 com a borda de baixo dentro: altura fixa de 40 sai da janela por meio pixel.
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },

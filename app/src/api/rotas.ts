@@ -995,6 +995,18 @@ export const definirUsoDeImagem = (autorizado: boolean) =>
     metodo: "PUT",
     corpo: { autorizado },
   });
+/** "Uso do que você escreve" (item 45): só o próprio aluno lê e grava. `autorizadoEm` nulo = desligado; `texto` é o que se aceita. `podeAutorizar` falso (menor de 18 ou sem data de nascimento): só retira. */
+export interface FeedbackEmPost { autorizadoEm: string | null; versao: number; texto: string; podeAutorizar: boolean }
+export const feedbackEmPost = () =>
+  requisicao<FeedbackEmPost>("/aluno/feedback-em-post");
+export const definirFeedbackEmPost = (autorizado: boolean, versao?: number) =>
+  requisicao<FeedbackEmPost>("/aluno/feedback-em-post", {
+    metodo: "PUT",
+    corpo: { autorizado, versao },
+  });
+/** Para a revisão da atualização: dá para usar em um post o que este aluno escreveu? */
+export const feedbackEmPostDaAtualizacao = (id: string) =>
+  requisicao<{ autorizado: boolean }>(`/atualizacoes/${seg(id)}/feedback-em-post`);
 export const gerarComparacao = (alunoId: string, pedido: PedidoDeComparacao) =>
   requisicao<Blob>(`/alunos/${seg(alunoId)}/fotos/comparacao`, {
     metodo: "POST",
@@ -3323,6 +3335,31 @@ export const trocarPlanoDaContratacao = (id: string, corpo: import("./financeiro
 /** As próximas mensalidades, em aberto; a prévia não grava. */
 export const previaDoAdiantamento = (id: string, corpo: import("./financeiroTipos").AdiantarRequest) =>
   requisicao<import("./financeiroTipos").AdiantamentoResponse>(`/contratacoes/${seg(id)}/adiantar/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const previaDoDescontoPorCobrancas = (id: string, corpo: import("./financeiroTipos").DescontoPorNRequest) =>
+  requisicao<import("./financeiroTipos").DescontoPorNResponse>(`/contratacoes/${seg(id)}/desconto/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const darDescontoPorCobrancas = (id: string, corpo: import("./financeiroTipos").DescontoPorNRequest) =>
+  requisicao<import("./financeiroTipos").DescontoPorNResponse>(`/contratacoes/${seg(id)}/desconto`, {
+    metodo: "POST",
+    corpo,
+  });
+export const cancelarDescontoPorCobrancas = (id: string, pedidoId: string) =>
+  requisicao<import("./financeiroTipos").ContratacaoResponse>(`/contratacoes/${seg(id)}/desconto/cancelar`, {
+    metodo: "POST",
+    corpo: { pedidoId },
+  });
+export const previaDoPagamentoParcial = (id: string, valorCentavos: number) =>
+  requisicao<import("./financeiroTipos").PreviaDoParcial>(`/cobrancas/${seg(id)}/pagamento-parcial/previa`, {
+    metodo: "POST",
+    corpo: { valorCentavos },
+  });
+export const registrarPagamentoParcial = (id: string, corpo: import("./financeiroTipos").ParcialRequest) =>
+  requisicao<import("./financeiroTipos").ParcialResponse>(`/cobrancas/${seg(id)}/pagamento-parcial`, {
     metodo: "POST",
     corpo,
   });

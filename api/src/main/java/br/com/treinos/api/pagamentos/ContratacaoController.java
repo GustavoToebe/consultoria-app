@@ -3,6 +3,9 @@ package br.com.treinos.api.pagamentos;
 import br.com.treinos.api.pagamentos.PagamentosDtos.AlterarContratacaoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ContratacaoResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ContratarRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.CancelarDescontoRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.DescontoPorNRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.DescontoPorNResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.EncerrarRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PagamentoDoSaldoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PagamentoDoSaldoResponse;
@@ -46,9 +49,11 @@ public class ContratacaoController {
     private final ContratacaoService contratacoes;
     private final EncerramentoDaContratacao encerramento;
     private final ContratoFechadoService fechados;
+    private final DescontoPorCobrancasService descontos;
 
     public ContratacaoController(ContratacaoService contratacoes, EncerramentoDaContratacao encerramento,
-                                 ContratoFechadoService fechados) {
+                                 ContratoFechadoService fechados, DescontoPorCobrancasService descontos) {
+        this.descontos = descontos;
         this.contratacoes = contratacoes;
         this.encerramento = encerramento;
         this.fechados = fechados;
@@ -125,6 +130,27 @@ public class ContratacaoController {
     @PostMapping("/contratacoes/{id}/adiantar/previa")
     public AdiantamentoResponse previaDoAdiantamento(@PathVariable UUID id, @Valid @RequestBody AdiantarRequest r) {
         return contratacoes.previaDoAdiantamento(id, r);
+    }
+
+    /** Desconto nas próximas N mensalidades. 201; o mesmo {@code pedidoId} de novo, 200. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/desconto")
+    public ResponseEntity<DescontoPorNResponse> darDesconto(@PathVariable UUID id, @Valid @RequestBody DescontoPorNRequest r) {
+        DescontoPorNResponse feito = descontos.dar(id, r);
+        return ResponseEntity.status(feito.repetido() ? HttpStatus.OK : HttpStatus.CREATED).body(feito);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/desconto/previa")
+    public DescontoPorNResponse previaDoDesconto(@PathVariable UUID id, @Valid @RequestBody DescontoPorNRequest r) {
+        return descontos.previa(id, r);
+    }
+
+    /** Tira só o desconto pendente; o que já entrou nas cobranças continua. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/desconto/cancelar")
+    public ContratacaoResponse cancelarDesconto(@PathVariable UUID id, @Valid @RequestBody CancelarDescontoRequest r) {
+        return descontos.cancelar(id, r.pedidoId());
     }
 
     /** Encerra a parcela única e abre o ciclo seguinte. */

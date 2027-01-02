@@ -238,7 +238,7 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Map<String, Object> cobrancaNoBanco(CobrancaDeTeste c) {
-        return jdbc.queryForMap("select situacao, forma, provedor, id_externo, pago_em, baixa_por, versao from cobranca_aluno "
+        return jdbc.queryForMap("select situacao, forma, provedor, id_externo, pago_em, baixa_por, versao, valor_centavos from cobranca_aluno "
                 + "where id = ?::uuid", c.id());
     }
 
@@ -742,6 +742,25 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(avisoNoBanco(conta, outra).get("motivo")).isEqualTo("VALOR_DIFERENTE");
         assertThat(cobrancaNoBanco(comLink).get("situacao")).isEqualTo("ABERTA");
+    }
+
+    @Test
+    void linkAntigoPagoDepoisDeUmPagamentoParcialVaiParaConferirSemBaixarORestante() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste cobranca = novaCobranca(conta);
+        api.post("/cobrancas/" + cobranca.id() + "/pagamento-parcial", conta.login(), Map.of("pedidoId", UUID.randomUUID().toString(),
+                "versao", cobrancaApi(cobranca).get("versao").asLong(), "valorCentavos", 5_000, "data", hoje.toString(),
+                "forma", "DINHEIRO"), 201);
+        FALSA.valorDaConsulta(VALOR);
+        String transacao = transacao();
+
+        avisar(cobranca, transacao);
+        rodar();
+
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("CONFERIR");
+        assertThat(avisoNoBanco(conta, transacao).get("motivo")).isEqualTo("VALOR_DIFERENTE");
+        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
+        assertThat(((Number) cobrancaNoBanco(cobranca).get("valor_centavos")).longValue()).isEqualTo(VALOR - 5_000);
     }
 
     @Test

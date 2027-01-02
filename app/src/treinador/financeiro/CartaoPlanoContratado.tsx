@@ -6,11 +6,12 @@ import { useFocusEffect } from 'expo-router';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import type { CobrancaResponse, ContratacaoResponse } from '../../api/financeiroTipos';
 import type { AlunoDetalhe } from '../../api/tipos';
-import { listarCobrancasDoAluno, listarContratacoesDoAluno, mudarSituacaoDaContratacao } from '../../api/rotas';
+import { cancelarDescontoPorCobrancas, listarCobrancasDoAluno, listarContratacoesDoAluno, mudarSituacaoDaContratacao } from '../../api/rotas';
 import {
   abertasDaContratacao, referenciaDaCobranca, resumoDaCobranca, rotuloDaPeriodicidade, rotuloDoTipoDaCobranca,
   seloDaCobranca, seloDaContratacao, seloDoTipoDaCobranca, textoDeAbertasQueContinuam,
 } from '../../dominio/financeiro';
+import { AVISO_DO_CANCELAMENTO_DO_DESCONTO, podeDarDesconto, textoDoDescontoPendente } from '../../dominio/descontoEParcial';
 import { repeteAPeriodicidade, ultimasCobrancas, valorPorPeriodo, vigenciaDaContratacao } from '../../dominio/fichaDados';
 import { pagaParaRenovar, podeAdiantar, podeRenovar } from '../../dominio/renovarEAdiantar';
 import { planoPodeTerMinimo } from '../../dominio/saidaDoPlano';
@@ -26,7 +27,7 @@ import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
-import { textoDoErro } from '../../ui/erros';
+import { codigoApi, textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
@@ -42,6 +43,7 @@ import { FolhaAdiantar } from './FolhaAdiantar';
 import { FolhaDaCobrancaAvulsa } from './FolhaDaCobrancaAvulsa';
 import { FolhaDeContratacao } from './FolhaDeContratacao';
 import { FolhaDeEncerrar } from './FolhaDeEncerrar';
+import { FolhaDescontoPorCobrancas } from './FolhaDescontoPorCobrancas';
 import { FolhaPagamentoDoSaldo } from './FolhaPagamentoDoSaldo';
 import { FolhaRenovar } from './FolhaRenovar';
 import { FolhaTrocarPlano } from './FolhaTrocarPlano';
@@ -67,7 +69,7 @@ function rotuloDaCobranca(c: CobrancaResponse): string {
  * (barra decorativa com o texto equivalente; âmbar com 15 dias ou menos, vermelha vencida), os detalhes numa `ListaDeDados`, as
  * últimas 3 cobranças numa tabela compacta (as colunas das Cobranças do Financeiro) com "Ver todas no Financeiro" já
  * filtrado pelo aluno, e o responsável financeiro numa linha própria. Com `FINANCEIRO_ALTERAR`: contrata, altera, troca de
- * plano, adianta mensalidade, renova a parcela única, pausa, retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
+ * plano, adianta mensalidade, dá desconto nas próximas, renova a parcela única, pausa, retoma e encerra, e registra pagamento na folha da cobrança. Aluno inativo ou anonimizado não ganha contratação nova.
  * O valor da mensalidade nunca é digitado aqui: sai do plano ou da contratação, no servidor. "Nova cobrança" (01/01) abre a
  * avulsa do Financeiro com este aluno já escolhido, com ou sem plano; só a confirmação de lá gera.
  */
@@ -99,11 +101,12 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   const abrirCobranca = (c: CobrancaResponse) => setCobrancaAberta(c.id);
   // Cobrança criada pelo pagamento do saldo (a API devolve só o id): o modal abre quando a lista recarregada a trouxer.
   const [abrirAoCarregar, setAbrirAoCarregar] = useState<string | null>(null);
-  const [confirmando, setConfirmando] = useState<'pausar' | 'encerrar' | null>(null);
+  const [confirmando, setConfirmando] = useState<'pausar' | 'encerrar' | 'cancelarDesconto' | null>(null);
   const [mudando, setMudando] = useState<string | null>(null);
   // A contratação de quando abriu: se a recarga depois da troca falhar, a folha continua mostrando o resultado.
   const [trocando, setTrocando] = useState<ContratacaoResponse | null>(null);
   const [adiantando, setAdiantando] = useState<ContratacaoResponse | null>(null);
+  const [descontando, setDescontando] = useState<ContratacaoResponse | null>(null);
   /** O id da contratação renovada: depois de renovar, a vigente é outra. */
   const [renovando, setRenovando] = useState<string | null>(null);
   const [pagandoSaldo, setPagandoSaldo] = useState(false);
@@ -156,6 +159,16 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
     );
   };
 
+  const pendente = vigente?.desconto ?? null;
+  const cancelarDesconto = () => {
+    if (!vigente || !pendente) return;
+    setMudando('cancelarDesconto');
+    cancelarDescontoPorCobrancas(vigente.id, pendente.pedidoId).then(
+      () => avisar('Desconto pendente cancelado.', 'sucesso'),
+      (e: unknown) => avisar(textoDoErro(e), codigoApi(e) === 'DESCONTO_MUDOU' ? 'neutro' : 'perigo'),
+    ).finally(() => { setMudando(null); setConfirmando(null); recarregar(); });
+  };
+
   return (
     <Cartao titulo="Plano contratado" descricao="O plano comercial deste aluno com você." style={esticar ? estilos.esticar : undefined}
       acoes={podeAlterar && ativo ? (
@@ -189,8 +202,10 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
               <View style={estilos.acoesDoPlano}>
                 {/* shortcut: "Alterar" (reajuste das abertas) fica escondido no contrato fechado (D11); trocar quando o contrato fechado tiver edição própria. */}
                 {contrato ? null : <Botao rotulo="Alterar" tipo="secundario" aoTocar={() => setFormulario('alterar')} />}
-                {podeTrocar ? <Botao rotulo="Trocar plano" tipo="secundario" aoTocar={() => setTrocando(vigente)} /> : null}
+                {podeTrocar ? <Botao rotulo="Trocar plano" tipo="secundario" aoTocar={() => setTrocando(vigente)}
+                  desabilitado={!!pendente} motivo="Cancele antes o desconto pendente." /> : null}
                 {podeMudarOPlano && podeAdiantar(vigente) ? <Botao rotulo="Adiantar mensalidade" tipo="secundario" aoTocar={() => setAdiantando(vigente)} /> : null}
+                {podeMudarOPlano && podeDarDesconto(vigente) ? <Botao rotulo="Dar desconto" tipo="secundario" aoTocar={() => setDescontando(vigente)} /> : null}
                 {podeMudarOPlano && podeRenovar(vigente, hoje) ? <Botao rotulo="Renovar" tipo="secundario" aoTocar={() => setRenovando(vigente.id)} /> : null}
                 {/* shortcut: "Pausar"/"Retomar" ficam escondidos no contrato fechado (não há mensalidade a suspender e pausado trava o saldo e os lembretes); trocar se o contrato fechado ganhar pausa própria. */}
                 {!contrato && vigente.situacao === 'ATIVA' ? <Botao rotulo="Pausar" tipo="secundario" aoTocar={() => setConfirmando('pausar')} /> : null}
@@ -218,6 +233,12 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
             ) : null}
             {vigente.motivoValor ? <LinhaDeDado rotulo="Motivo do valor" valor={vigente.motivoValor} /> : null}
           </ListaDeDados>
+          {pendente ? (
+            <View style={estilos.desconto}>
+              <Texto numerico style={estilos.encolher}>{textoDoDescontoPendente(pendente)}</Texto>
+              {podeMudarOPlano ? <Botao rotulo="Cancelar desconto" tipo="perigoTexto" aoTocar={() => setConfirmando('cancelarDesconto')} /> : null}
+            </View>
+          ) : null}
           {emRenovacao ? (
             <LinhaDeAcoes>
               <Botao rotulo="Cobrar renovação pelo WhatsApp" tipo="acao" Icone={iconeWhatsApp(!!linkDaRenovacao)} aoTocar={abrirWhatsApp}
@@ -275,11 +296,15 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
         aoConfirmar={() => mudarSituacao('pausar', 'Contratação pausada.')} aoCancelar={() => setConfirmando(null)}>
         {avisoDasAbertas ? <Texto variante="suave">{avisoDasAbertas}</Texto> : null}
       </PainelConfirmacao>
+      <PainelConfirmacao visivel={confirmando === 'cancelarDesconto'} titulo="Cancelar o desconto pendente?" mensagem={AVISO_DO_CANCELAMENTO_DO_DESCONTO}
+        rotuloConfirmar="Cancelar desconto" rotuloCancelar="Voltar" perigo carregando={mudando === 'cancelarDesconto'}
+        aoConfirmar={cancelarDesconto} aoCancelar={() => setConfirmando(null)} />
       {pagandoSaldo && vigente && contrato ? (
         <FolhaPagamentoDoSaldo contratacao={vigente} contrato={contrato} aoFechar={() => setPagandoSaldo(false)} aoMudar={recarregar} aoAbrirCobranca={setAbrirAoCarregar} />
       ) : null}
       {trocando ? <FolhaTrocarPlano contratacao={vigente?.id === trocando.id ? vigente : trocando} aoFechar={() => setTrocando(null)} aoMudar={recarregar} /> : null}
       {adiantando ? <FolhaAdiantar contratacao={vigente?.id === adiantando.id ? vigente : adiantando} aoFechar={() => setAdiantando(null)} aoMudar={recarregar} /> : null}
+      {descontando ? <FolhaDescontoPorCobrancas contratacao={vigente?.id === descontando.id ? vigente : descontando} aoFechar={() => setDescontando(null)} aoMudar={recarregar} /> : null}
       {renovando ? <FolhaRenovar alunoId={alunoId} alunoNome={alunoNome} contratacaoId={renovando} aoFechar={() => setRenovando(null)} aoMudar={recarregar} /> : null}
       {confirmando === 'encerrar' && vigente ? (
         <FolhaDeEncerrar contratacao={vigente} aoFechar={() => setConfirmando(null)} aoMudar={recarregar} />
@@ -323,6 +348,7 @@ const estilos = StyleSheet.create({
   nomeESelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1, minWidth: 0 },
   acoesDoPlano: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1, maxWidth: '100%' },
   encolher: { flexShrink: 1 },
+  desconto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   valor: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1) },
   vigencia: { gap: espaco(0.75) },
   restantes: { alignSelf: 'flex-end' },

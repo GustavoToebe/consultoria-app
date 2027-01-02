@@ -3,6 +3,48 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-desconto-e-pagamento-parcial",
+    "data": "2027-01-02",
+    "titulo": "Desconto nas próximas mensalidades e pagamento parcial",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na ficha do aluno, Dar desconto vale para as próximas 1 a 12 mensalidades. Na cobrança em aberto, Pagamento parcial registra o que entrou e deixa só o resto em aberto. Os dois mostram o antes e o depois, e nada é cobrado nem enviado na hora.",
+    "corpo": "- **Dar desconto** mostra cada mensalidade antes e depois, inclusive as que ainda vão ser geradas. O que falta aplicar aparece no Plano contratado e pode ser cancelado.\n- **Pagamento parcial** fica no menu ⋯ da cobrança. Para desfazer, use Desfazer baixa na linha \"Pagamento parcial\".",
+    "prs": [
+      683
+    ]
+  },
+  {
+    "id": "nov-2027-01-feedback-do-aluno-em-post",
+    "data": "2027-01-02",
+    "titulo": "Use em um post o que o aluno escreveu, com a autorização dele",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/atualizacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na atualização de quem autorizou, Usar em um post leva as respostas escritas para a página Feedbacks. O aluno autoriza no app dele, em Conta, Privacidade, Uso do que você escreve.",
+    "corpo": "- Começa desligado para todos: só o aluno liga, com 18 anos ou mais e a data de nascimento no cadastro, e ele retira quando quiser.\n- Antes de criar o post, você confere que o trecho não fala de saúde, medicação ou exame nem identifica o aluno.\n- Se o aluno retirar, o post avisa e só baixa depois de você apagar as páginas com texto de aluno.",
+    "prs": [
+      685
+    ]
+  },
+  {
     "id": "nov-2027-01-adiantar-e-renovar",
     "data": "2027-01-01",
     "titulo": "Adiante mensalidades e renove a parcela única",
@@ -430,6 +472,25 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "Fica no menu, em Acompanhamento, e só você vê a sua lista.\n\n- Escreva e aperte Enter para criar; toque na bolinha para concluir.\n- Com hora, o computador avisa quando ela chega, com o aplicativo aberto.\n- Na ficha do aluno, **Criar tarefa** já abre com ele escolhido.",
     "prs": [
       681
+    ]
+  },
+  {
+    "id": "nov-2027-01-tela-do-fim-do-teste",
+    "data": "2027-01-01",
+    "titulo": "Fim do teste: a equipe e o aluno agora sabem o que houve e com quem falar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A equipe lê que o teste acabou e que nada foi apagado. O aluno lê só que o acesso está pausado, com um botão para falar com você.",
+    "corpo": "- O aluno não vê nada sobre teste, plano ou pagamento.\n- O botão **Falar com o treinador** aparece quando a consultoria tem WhatsApp cadastrado.\n- Quem cuida da assinatura continua vendo os planos.",
+    "prs": [
+      682
     ]
   },
   {

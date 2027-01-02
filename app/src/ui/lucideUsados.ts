@@ -271,6 +271,7 @@ export { default as Plus } from 'lucide-react-native/icons/plus';
 export { default as Power } from 'lucide-react-native/icons/power';
 export { default as PowerOff } from 'lucide-react-native/icons/power-off';
 export { default as QrCode } from 'lucide-react-native/icons/qr-code';
+export { default as Quote } from 'lucide-react-native/icons/quote';
 export { default as Receipt } from 'lucide-react-native/icons/receipt';
 export { default as ReceiptText } from 'lucide-react-native/icons/receipt-text';
 export { default as Redo2 } from 'lucide-react-native/icons/redo-2';

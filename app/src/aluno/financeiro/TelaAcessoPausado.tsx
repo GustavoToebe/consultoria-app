@@ -17,6 +17,7 @@ import { textoDoErro } from '../../ui/erros';
 import { Tela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
 import { RetiradaNoBloqueio } from '../paginaDaConsultoria/RetirarDaPagina';
+import { RetiradaDoFeedback } from '../RetiradaDoFeedback';
 import { ConteudoDoAcessoPausado } from './ConteudoDoAcessoPausado';
 import { FolhaCheckoutTransparente } from './FolhaCheckoutTransparente';
 import { pagamentoDoAluno } from './pagamentoDoAluno';
@@ -155,6 +156,7 @@ export function TelaAcessoPausado() {
         aoSair={sairDaConta}
       />
       <RetiradaNoBloqueio usuarioId={usuario?.id} />
+      <RetiradaDoFeedback usuarioId={usuario?.id} />
 
       <FolhaCheckoutTransparente
         cobranca={cobrancaCheckout}

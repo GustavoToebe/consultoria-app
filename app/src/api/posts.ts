@@ -37,6 +37,8 @@ export interface PaginaDoPost {
   imagemId: string | null;
   foco: FocoDaImagem;
   posicao: PosicaoDoTexto;
+  /** As atualizações de onde saiu texto de aluno que está na página; a API confere a autorização ao salvar e ao baixar. */
+  origens?: string[];
 }
 
 /** Em `#RRGGBB`: cor de arquivo, não de tela. */
@@ -93,6 +95,10 @@ export interface Post extends DadosDoPost {
   escritoPorIa: boolean;
   revisadoEm: string | null;
   alertas: AlertaDoPost[];
+  /** Há texto de aluno que hoje não pode ser usado: não baixa, não copia a legenda e só salva sem ele. */
+  feedbackSemAutorizacao?: boolean;
+  /** Índices das páginas que vieram em branco porque a pessoa não pode ler o texto do aluno: o post não salva nem baixa. */
+  paginasEscondidas?: number[];
 }
 
 /** `capa`: o documento só com a primeira página. */
@@ -152,10 +158,10 @@ export const previsaoDoAprendizado = (caracteres: number, prints: number) =>
 export const aprenderComPosts = (dados: FormData) =>
   requisicao<Aprendizado>('/posts/aprendizado', { metodo: 'POST', corpoBruto: dados, limiteMs: 150_000, semRepetir: true });
 /** 422 `POST_INVALIDO` com `fieldErrors`; 409 `POSTS_LIMITE`. */
-export const criarPost = (corpo: DadosDoPost) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
+export const criarPost = (corpo: DadosDoPost & { trechoConferido?: boolean }) => requisicao<Post>('/posts', { metodo: 'POST', corpo, semRepetir: true });
 export const buscarPost = (id: string) => requisicao<Post>(`/posts/${seg(id)}`);
 /** 409 `CONFLITO_EDICAO` quando outro aparelho salvou antes. */
-export const salvarPost = (id: string, corpo: DadosDoPost & { versao: number }) =>
+export const salvarPost = (id: string, corpo: DadosDoPost & { versao: number; trechoConferido?: boolean }) =>
   requisicao<Post>(`/posts/${seg(id)}`, { metodo: 'PUT', corpo });
 export const excluirPost = (id: string, versao: number) => requisicao<void>(`/posts/${seg(id)}?versao=${versao}`, { metodo: 'DELETE' });
 /** `arquivo` em multipart. A imagem só vale no post depois de salvar o rascunho que aponta para ela. */
@@ -228,3 +234,32 @@ export const previasDePapel = () =>
   requisicao<{ modelo: ModeloDeLogo; formato: TelaDoPapel; arte: Arte; logoEscura: boolean }[]>('/posts/papeis-de-parede');
 export const pngDoPapel = (modelo: ModeloDeLogo, formato: TelaDoPapel) =>
   requisicao<Blob>('/posts/papeis-de-parede/arquivo', { metodo: 'POST', corpo: { modelo, formato }, binario: true, aceita: 'image/png', limiteMs: 60_000 });
+
+// ---- Vídeo e papel de parede animado com a marca ("Com a sua marca"), montados pelo servidor numa fila ----
+
+/** `NOVO`: ainda não pedido (ou a marca mudou depois do último). */
+export type SituacaoDoVideo = 'NOVO' | 'PREPARANDO' | 'PRONTO' | 'FALHOU';
+/** `modelo` nulo = papel de parede, que não tem estilo. */
+export interface VersaoDoVideo {
+  modelo: ModeloDeLogo | null;
+  situacao: SituacaoDoVideo;
+}
+/** `id`, capa (`capaDoMaterial`) e legenda são os do material. */
+export interface VideoDaMarca {
+  id: string;
+  titulo: string;
+  tipo: 'VIDEO' | 'PAPEL_DE_PAREDE';
+  legenda: string | null;
+  ate: string | null;
+  temCapa: boolean;
+  versoes: VersaoDoVideo[];
+}
+
+/** Vazia sem base publicada ou com os vídeos desligados no servidor: sem item, nada aparece. Consulte de novo enquanto houver `PREPARANDO`. */
+export const listarVideos = () => requisicao<VideoDaMarca[]>('/posts/videos');
+/** Começa (ou tenta de novo); pronto ou a caminho volta como está. 429 `VIDEO_FILA_CHEIA` (3 na fila) ou limite por hora. */
+export const pedirVideo = (id: string, modelo: ModeloDeLogo | null) =>
+  requisicao<VersaoDoVideo>(`/posts/videos/${seg(id)}/pedido`, { metodo: 'POST', corpo: { modelo } });
+/** O MP4 pronto; 404 enquanto não houver. */
+export const arquivoDoVideo = (id: string, modelo: ModeloDeLogo | null) =>
+  requisicao<Blob>(`/posts/videos/${seg(id)}/arquivo${modelo ? `?modelo=${modelo}` : ''}`, { binario: true, aceita: 'video/mp4', limiteMs: 120_000 });

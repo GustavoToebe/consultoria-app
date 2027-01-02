@@ -42,11 +42,22 @@ public class PostsController {
     private final TemasDoDia temas;
     private final EmAlta emAlta;
 
-    public PostsController(PostsService posts, ExportacaoDePostService exportacao, TemasDoDia temas, EmAlta emAlta) {
+    private final FeedbackEmPostService feedback;
+
+    public PostsController(PostsService posts, ExportacaoDePostService exportacao, TemasDoDia temas, EmAlta emAlta,
+                           FeedbackEmPostService feedback) {
+        this.feedback = feedback;
         this.emAlta = emAlta;
         this.posts = posts;
         this.exportacao = exportacao;
         this.temas = temas;
+    }
+
+    /** Para a revisão da atualização: dá para usar em um post o que este aluno escreveu? */
+    @PreAuthorize("hasAuthority('PERM_POST_ALTERAR') and hasAuthority('PERM_ATUALIZACAO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
+    @GetMapping("/atualizacoes/{id}/feedback-em-post")
+    public FeedbackEmPostService.NaAtualizacao feedbackDaAtualizacao(@PathVariable UUID id) {
+        return feedback.daAtualizacao(id);
     }
 
     /** Fora do {@code @ExigeAgente}: com o assistente desligado ou a busca falhando, vêm os últimos guardados. */

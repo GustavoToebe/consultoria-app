@@ -19,9 +19,11 @@ public final class AjusteDeCobrancaDtos {
      * O que dá para ajustar agora, por ação. {@code permitido}/{@code motivo}: mudar o vencimento
      * ({@link AjusteDeCobrancaService#motivoSemAjuste}); {@code descontoPermitido}/{@code descontoMotivo}: dar desconto, com os
      * mesmos motivos e mais a parcela de contrato fechado e a de acordo ({@link AjusteDeCobrancaService#motivoSemDesconto}).
+     * {@code parcialPermitido}/{@code parcialMotivo}: registrar pagamento parcial ({@link PagamentoParcialService#motivoSemParcial}).
      * Os motivos são nulos quando pode.
      */
-    public record Ajuste(boolean permitido, String motivo, boolean descontoPermitido, String descontoMotivo) { }
+    public record Ajuste(boolean permitido, String motivo, boolean descontoPermitido, String descontoMotivo,
+                         boolean parcialPermitido, String parcialMotivo) { }
 
     public record NovoVencimentoRequest(@NotNull LocalDate vencimento, @Size(max = 300) String motivo, @NotNull Long versao) {
 

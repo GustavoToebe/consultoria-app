@@ -624,6 +624,9 @@ export interface AlunoDetalhe {
   telegram?: string | null;
   /** Quando o aluno autorizou o uso das fotos. Ausente ou nulo = não autorizado. Só com `ALUNO_SENSIVEL_LER`. */
   usoDeImagemAutorizadoEm?: string | null;
+  /** Quando o aluno autorizou usar em posts o que escreveu, e a versão do texto aceito. */
+  feedbackEmPostAutorizadoEm?: string | null;
+  feedbackEmPostVersao?: number | null;
   /** `MASCULINO`, `FEMININO` ou `OUTRO`. Ausente ou nulo = não informado. Lê com `ALUNO_LER`. */
   sexo?: string | null;
   /** `AAAA-MM-DD`, opcional; só a equipe a lê (`ALUNO_LER`). Nunca vai a tela de colega, log nem outro aluno. */
