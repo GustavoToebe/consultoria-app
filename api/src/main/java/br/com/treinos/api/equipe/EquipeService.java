@@ -38,12 +38,14 @@ public class EquipeService {
     private final br.com.treinos.api.conta.PlanoDaConsultoria plano;
     private final br.com.treinos.api.push.PushService push;
     private final br.com.treinos.api.profissionais.PerfilProfissionalService perfisPublicos;
+    private final br.com.treinos.api.conversas.ConexaoDeConversasService conversasDoWhatsApp;
     public EquipeService(PerfilRepository perfis,UsuarioRepository usuarios,UsuarioConviteRepository convites,
                         ConsultoriaRepository consultorias,Autenticador autenticador,AcessoRetirado acessoRetirado,
                         PasswordEncoder senhas,@Value("${treinos.app-url}") String appUrl,br.com.treinos.api.auditoria.Auditoria auditoria,PermissoesDoUsuario permissoesDoUsuario,
                         br.com.treinos.api.conta.PlanoDaConsultoria plano,br.com.treinos.api.push.PushService push,
-                        br.com.treinos.api.profissionais.PerfilProfissionalService perfisPublicos) {
-        this.perfisPublicos=perfisPublicos;
+                        br.com.treinos.api.profissionais.PerfilProfissionalService perfisPublicos,
+                        br.com.treinos.api.conversas.ConexaoDeConversasService conversasDoWhatsApp) {
+        this.conversasDoWhatsApp=conversasDoWhatsApp;this.perfisPublicos=perfisPublicos;
         this.plano=plano;this.push=push;this.auditoria=auditoria;this.permissoesDoUsuario=permissoesDoUsuario;
         this.perfis=perfis;this.usuarios=usuarios;this.convites=convites;this.consultorias=consultorias;
         this.autenticador=autenticador;this.acessoRetirado=acessoRetirado;this.senhas=senhas;this.appUrl=appUrl.replaceAll("/+$","");
@@ -183,6 +185,7 @@ public class EquipeService {
         if(desativar) auditoria.registrarEvento("USUARIO_DESATIVADO","USUARIO",u.getId(),"Desativou um membro.");
         usuarios.saveAndFlush(u);
         if(troca || desativar) perfisPublicos.despublicarSemAcesso();
+        if(desativar) conversasDoWhatsApp.desconectarDoDono(u.getId());
         return usuarioResponse(u);
     }
     /** O que a tela de aceite mostra além da marca: o papel (nome do perfil), o e-mail convidado e se o aceite pede o código. */

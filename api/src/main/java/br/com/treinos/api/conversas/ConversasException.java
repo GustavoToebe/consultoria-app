@@ -28,6 +28,30 @@ public class ConversasException extends ApiException {
                 "WHATSAPP_CONEXAO_RECUSADA");
     }
 
+    static ConversasException desconectado() {
+        return new ConversasException(HttpStatus.CONFLICT, "O WhatsApp que recebeu esta conversa não está conectado.",
+                "WHATSAPP_DESCONECTADO");
+    }
+
+    static ConversasException suspensa() {
+        return new ConversasException(HttpStatus.CONFLICT, "A conta da consultoria está suspensa: os envios pelo app estão parados.",
+                "WHATSAPP_CONSULTORIA_SUSPENSA");
+    }
+
+    static ConversasException foraDaJanela() {
+        return new ConversasException(HttpStatus.CONFLICT, "Passaram 24 horas da última mensagem da pessoa. Continue pelo celular.",
+                "WHATSAPP_FORA_DA_JANELA");
+    }
+
+    static ConversasException semTelefone() {
+        return new ConversasException(HttpStatus.UNPROCESSABLE_CONTENT, "O WhatsApp não informou o telefone deste contato. "
+                + "Responda pelo celular.", "WHATSAPP_SEM_TELEFONE");
+    }
+
+    static ConversasException envioRepetido() {
+        return new ConversasException(HttpStatus.CONFLICT, "Este envio já foi usado em outra conversa.", "WHATSAPP_ENVIO_REPETIDO");
+    }
+
     static ConversasException numeroEmUso() {
         return new ConversasException(HttpStatus.CONFLICT, "Este número já está conectado.", "WHATSAPP_NUMERO_EM_USO");
     }
