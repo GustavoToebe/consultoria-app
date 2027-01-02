@@ -7,13 +7,14 @@ import java.time.Duration;
 /**
  * Falha do provedor que pode passar sozinha (tempo esgotado, rede, HTTP 429 ou 5xx, evento de sobrecarga): o roteador
  * tenta mais uma vez, depois de {@code esperaPedida} quando o provedor a mandou ({@code retry-after}).
- * Resposta cortada ou que não decodifica nunca é isto: repetir gastaria de novo sem mudar o resultado.
+ * Resposta cortada ou que não decodifica nunca é isto: repetir gastaria de novo sem mudar o resultado. Pública pela regra de
+ * status e de {@code retry-after}, que o Over também usa.
  */
-final class FalhaPassageiraDoProvedor extends FalhaDoProvedor {
+public final class FalhaPassageiraDoProvedor extends FalhaDoProvedor {
 
     private static final long serialVersionUID = 1L;
     /** O provedor pode pedir minutos; a leitura do arquivo não espera mais do que isto. */
-    static final Duration TETO_DA_ESPERA = Duration.ofSeconds(30);
+    public static final Duration TETO_DA_ESPERA = Duration.ofSeconds(30);
 
     private final Duration esperaPedida;
 
@@ -36,7 +37,7 @@ final class FalhaPassageiraDoProvedor extends FalhaDoProvedor {
     }
 
     /** HTTP que vale uma nova tentativa: limite de uso e erro do servidor do provedor (inclui o 529 do Claude). */
-    static boolean statusPassageiro(int status) {
+    public static boolean statusPassageiro(int status) {
         return status == 429 || status >= 500;
     }
 
@@ -53,7 +54,7 @@ final class FalhaPassageiraDoProvedor extends FalhaDoProvedor {
     }
 
     /** {@code retry-after} em segundos, até o teto; data HTTP, valor torto ou ausente = nulo (vale a espera padrão). */
-    static Duration retryAfter(HttpHeaders cabecalhos) {
+    public static Duration retryAfter(HttpHeaders cabecalhos) {
         return cabecalhos.firstValue("retry-after").map(v -> {
             try {
                 long segundos = Long.parseLong(v.strip());

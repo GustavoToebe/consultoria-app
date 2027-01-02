@@ -3305,14 +3305,18 @@ export interface RespostaDoAgente {
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
 
+/** Os motivos prontos do "Não ajudou". */
+export type MotivoDaAvaliacao = 'ERROU_O_DADO' | 'NAO_ENTENDEU' | 'DEMOROU' | 'NAO_ERA_ISSO';
+export interface AvaliacaoDaMensagem { ajudou: boolean; motivo?: MotivoDaAvaliacao; comentario?: string }
+
 export interface ConversaDoAgente {
   id: string;
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
   /** A força trocada nesta conversa; nula = a da consultoria. */
   forca: ForcaDoOver | null;
-  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. `creditos`: o que a resposta gastou; nulo quando nada. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null; creditos?: number | null }[];
+  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. `creditos`: o que a resposta gastou; nulo quando nada. `ajudou`: a avaliação; nulo = não avaliou. */
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null; creditos?: number | null; ajudou?: boolean | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */

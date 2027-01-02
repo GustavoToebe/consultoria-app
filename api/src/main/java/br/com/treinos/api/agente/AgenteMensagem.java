@@ -32,7 +32,18 @@ public class AgenteMensagem {
     public enum Modo { AJUDA, CONSULTA, PROPOR, ESCLARECER, FORA }
 
     /** Como o turno terminou. Vai para a coluna pelo nome. */
-    public enum Resultado { RESPONDIDA, SEM_RESPOSTA, RECUSADA, SEM_SALDO, ACESSO_MUDOU, FALHA, FORA, ABUSO, BLOQUEADA }
+    public enum Resultado { RESPONDIDA, SEM_RESPOSTA, RECUSADA, SEM_SALDO, ACESSO_MUDOU, FALHA, FORA, ABUSO, BLOQUEADA, PARADA }
+
+    /** "Não ajudou": os motivos prontos. Vai para a coluna pelo nome. */
+    public enum MotivoDaAvaliacao { ERROU_O_DADO, NAO_ENTENDEU, DEMOROU, NAO_ERA_ISSO }
+
+    /**
+     * O que o turno gastou e usou, só números e nomes do servidor. {@code modelo}: o da última chamada; {@code tokens}: a soma de
+     * todas as chamadas da mensagem, inclusive a classificação do assunto; {@code voltas}: chamadas do assistente (sem ela).
+     */
+    public record Medidas(ForcaDoOver forca, String modelo, String versaoDaInstrucao, UsoDoProvedor tokens, String motivoDaParada,
+                          int voltas) {
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -85,6 +96,38 @@ public class AgenteMensagem {
     private Long reservaAvulso;
     @Column(name = "reserva_ciclo")
     private LocalDate reservaCiclo;
+    /** Só na resposta: o id que o app mandou no envio; repetido, o servidor devolve esta mesma resposta. */
+    @Column(name = "pedido_id")
+    private UUID pedidoId;
+    @Enumerated(EnumType.STRING)
+    @Column(length = 12)
+    private ForcaDoOver forca;
+    @Column(length = 40)
+    private String modelo;
+    @Column(name = "versao_instrucao", length = 8)
+    private String versaoDaInstrucao;
+    @Column(name = "tokens_entrada")
+    private Integer tokensDeEntrada;
+    @Column(name = "tokens_saida")
+    private Integer tokensDeSaida;
+    @Column(name = "tokens_lidos")
+    private Integer tokensLidos;
+    @Column(name = "tokens_gravados")
+    private Integer tokensGravados;
+    @Column(name = "motivo_parada", length = 40)
+    private String motivoDaParada;
+    private Integer voltas;
+    /** JSON com os nomes das ferramentas usadas (os da política, nunca o que o modelo escreveu). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String ferramentas;
+    private Boolean ajudou;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ajudou_motivo", length = 16)
+    private MotivoDaAvaliacao motivoDaAvaliacao;
+    /** Texto livre da pessoa: nunca em log nem em auditoria. */
+    @Column(name = "ajudou_comentario", length = 500)
+    private String comentarioDaAvaliacao;
 
     protected AgenteMensagem() {
     }
@@ -152,6 +195,40 @@ public class AgenteMensagem {
         this.resultado = resultado;
         this.duracaoMs = Math.toIntExact(duracaoMs);
         this.custoUsd = custoUsd.setScale(6, RoundingMode.HALF_UP);
+    }
+
+    void registrar(Medidas medidas, String ferramentas) {
+        this.forca = medidas.forca();
+        this.modelo = medidas.modelo();
+        this.versaoDaInstrucao = medidas.versaoDaInstrucao();
+        this.tokensDeEntrada = Math.toIntExact(medidas.tokens().entrada());
+        this.tokensDeSaida = Math.toIntExact(medidas.tokens().saida());
+        this.tokensLidos = Math.toIntExact(medidas.tokens().cacheLido());
+        this.tokensGravados = Math.toIntExact(medidas.tokens().cacheGravado());
+        String parada = medidas.motivoDaParada();
+        // vem do provedor: nunca pode estourar a coluna e derrubar o acerto dos créditos
+        this.motivoDaParada = parada == null || parada.length() <= 40 ? parada : parada.substring(0, 40);
+        this.voltas = medidas.voltas();
+        this.ferramentas = ferramentas;
+    }
+
+    void pedir(UUID pedidoId) {
+        this.pedidoId = pedidoId;
+    }
+
+    /** O pedido falhou: o mesmo id pode ser processado de novo. */
+    void soltarPedido() {
+        this.pedidoId = null;
+    }
+
+    void avaliar(boolean ajudou, MotivoDaAvaliacao motivo, String comentario) {
+        this.ajudou = ajudou;
+        this.motivoDaAvaliacao = motivo;
+        this.comentarioDaAvaliacao = comentario;
+    }
+
+    Boolean getAjudou() {
+        return ajudou;
     }
 
     Resultado getResultado() {

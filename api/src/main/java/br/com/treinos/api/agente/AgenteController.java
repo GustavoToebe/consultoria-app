@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.Alteracao;
+import br.com.treinos.api.agente.AgenteDtos.AvaliarResposta;
 import br.com.treinos.api.agente.AgenteDtos.ConfirmarProposta;
 import br.com.treinos.api.agente.AgenteDtos.ConversaCriada;
 import br.com.treinos.api.agente.AgenteDtos.ConversaDetalhe;
@@ -8,6 +9,7 @@ import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.AgenteDtos.EnviarMensagem;
 import br.com.treinos.api.agente.AgenteDtos.Escolhas;
 import br.com.treinos.api.agente.AgenteDtos.NovaConversa;
+import br.com.treinos.api.agente.AgenteDtos.PararPedido;
 import br.com.treinos.api.agente.AgenteDtos.PropostaDoPlano;
 import br.com.treinos.api.agente.AgenteDtos.RespostaDoAgente;
 import br.com.treinos.api.agente.AgenteDtos.SaldoDeCreditos;
@@ -21,6 +23,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -70,7 +73,22 @@ public class AgenteController {
     @PreAuthorize(USAR)
     @PostMapping("/agente/conversas/{id}/mensagens")
     public ResponseEntity<RespostaDoAgente> enviar(@PathVariable UUID id, @RequestBody @Valid EnviarMensagem corpo) {
-        return semCache(agente.enviar(id, corpo.texto(), corpo.forca()));
+        return semCache(agente.enviar(id, corpo.texto(), corpo.forca(), corpo.pedidoId()));
+    }
+
+    /** O Parar de verdade: o turno daquele pedido não faz nova chamada. A conversa é só de quem a abriu (404). */
+    @PreAuthorize(USAR)
+    @PostMapping("/agente/conversas/{id}/parar")
+    public ResponseEntity<Void> parar(@PathVariable UUID id, @RequestBody @Valid PararPedido corpo) {
+        agente.parar(id, corpo.pedidoId());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
+    @PreAuthorize(USAR)
+    @PutMapping("/agente/mensagens/{id}/avaliacao")
+    public ResponseEntity<Void> avaliar(@PathVariable UUID id, @RequestBody @Valid AvaliarResposta corpo) {
+        agente.avaliar(id, corpo);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PreAuthorize(USAR)

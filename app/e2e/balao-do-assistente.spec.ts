@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
 import { abrir, APARENCIA, botao, campo, capturar, doAgente, enviar, painel, PERMISSOES, RESPOSTA, SALDO } from './agente-treinador.dados';
-import { ALUNO, json, MARCA, sessao, simularApi } from './api-falsa';
+import { ALUNO, erroApi, json, MARCA, sessao, simularApi } from './api-falsa';
 import { ALUNO_ID, PLANO_ID } from './editor-inspetor.dados';
 import { CLARO, ESCURO } from '../src/tema/tokens';
 import { caixaParada } from './layoutEstavel';
@@ -173,7 +173,7 @@ for (const largura of [390, 1280]) {
     // No celular não fica no campo, para o teclado não cobrir a resposta.
     expect(await campo(page).evaluate((el) => el === document.activeElement)).toBe(largura >= 768);
     await expect(painel(page, largura).getByRole('status', { name: 'Respondendo' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Parar de esperar a resposta' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Parar a resposta' })).toBeVisible();
     await capturar(page, `pensando-${largura}`);
     await page.keyboard.press('Escape');
     await expect(campo(page)).toHaveCount(0);
@@ -193,12 +193,53 @@ for (const largura of [390, 1280]) {
     expect(api.pedidos.filter((p) => p.caminho.endsWith('/mensagens'))).toHaveLength(1);
   });
 
-  test(`"Parar" devolve o texto e pede para conferir antes de repetir em ${largura} px`, async ({ page }) => {
+  test(`"Parar" para no servidor, mostra o que gastou e dá para avaliar a resposta seguinte em ${largura} px`, async ({ page }) => {
+    const presa = respostaPresa({ ...RESPOSTA, proposta: null, resposta: 'Você parou.' });
+    const api = await abrir(page, {
+      largura, caminho: FICHA,
+      rotas: {
+        'POST /agente/conversas/{id}/mensagens': presa.rota,
+        'POST /agente/conversas/{id}/parar': (_p, route) => { presa.soltar(); return route.fulfill({ status: 204 }); },
+      },
+    });
+    await botao(page).click();
+    await campo(page).fill('Troque o supino');
+    await enviar(page).click();
+    await page.getByRole('button', { name: 'Parar a resposta' }).click();
+    await expect(painel(page, largura).getByText('Você parou.')).toBeVisible();
+    const envio = api.pedidos.find((p) => p.caminho.endsWith('/mensagens'))?.corpo as { pedidoId: string };
+    expect(api.pedidos.find((p) => p.caminho.endsWith('/parar'))?.corpo).toEqual({ pedidoId: envio.pedidoId });
+    // O que a pessoa parou não se avalia.
+    await expect(page.getByRole('button', { name: 'Não ajudou' })).toHaveCount(0);
+    await capturar(page, `parou-${largura}`);
+  });
+
+  test(`"Não ajudou" leva o motivo e o comentário em ${largura} px`, async ({ page }) => {
+    const api = await abrir(page, {
+      largura, caminho: FICHA,
+      rotas: { 'PUT /agente/mensagens/{id}/avaliacao': (_p, route) => route.fulfill({ status: 204 }) },
+    });
+    await botao(page).click();
+    await campo(page).fill('Troque o supino');
+    await enviar(page).click();
+    await page.getByRole('button', { name: 'Não ajudou' }).click();
+    await page.getByRole('radio', { name: 'Errou o dado' }).click();
+    await page.getByRole('textbox', { name: 'Comentário (opcional)' }).fill('Comentário fictício');
+    await capturar(page, `avaliar-${largura}`);
+    await page.getByRole('button', { name: 'Enviar avaliação' }).click();
+    await expect(page.getByText('Avaliação enviada: não ajudou.')).toBeVisible();
+    expect(api.pedidos.find((p) => p.caminho.endsWith('/avaliacao'))?.corpo)
+      .toEqual({ ajudou: false, motivo: 'ERROU_O_DADO', comentario: 'Comentário fictício' });
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`sem o servidor saber do "Parar", o texto volta e pede para conferir antes de repetir em ${largura} px`, async ({ page }) => {
     const presa = respostaPresa();
     await abrir(page, {
       largura, caminho: FICHA,
       rotas: {
         'POST /agente/conversas/{id}/mensagens': presa.rota,
+        'POST /agente/conversas/{id}/parar': erroApi(500, 'Falhou.'),
         'GET /agente/conversas/{id}': { corpo: { id: 'b0000000-0000-4000-8000-000000000001', alunoContextoId: ALUNO_ID, mensagens: [
           { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-22T12:00:00Z', proposta: null },
           { id: 'm2', papel: 'ASSISTENTE', texto: '', criadoEm: '2026-12-22T12:00:00Z', proposta: null },
@@ -208,14 +249,14 @@ for (const largura of [390, 1280]) {
     await botao(page).click();
     await campo(page).fill('Troque o supino');
     await enviar(page).click();
-    await page.getByRole('button', { name: 'Parar de esperar a resposta' }).click();
+    await page.getByRole('button', { name: 'Parar a resposta' }).click();
     await expect(page.getByText(/^Você parou de esperar/)).toBeVisible();
     await expect(campo(page)).toHaveValue('Troque o supino');
     await expect(enviar(page)).toBeDisabled();
     // O servidor ainda não terminou: a resposta em branco não vira "não respondeu".
     await page.getByRole('button', { name: 'Atualizar conversa' }).click();
     await expect(page.getByText(/^O pedido ainda está sendo atendido/)).toBeVisible();
-    await capturar(page, `parou-${largura}`);
+    await capturar(page, `parou-sem-servidor-${largura}`);
     presa.soltar();
   });
 

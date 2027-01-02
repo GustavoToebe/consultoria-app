@@ -3,6 +3,7 @@ import {
   assistenteVisivel, alunoEmFoco, alunoFixado, ALUNO_DA_CONVERSA, contextoDaRota, conversaRelida, creditosParaTela, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
   modoDaConversa, pedidoChegou, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, situacaoDaProposta, SEM_RESPOSTA, creditosDaResposta, distincaoDoAluno, distincoesDaLista, podePedirMudanca, TONS_DO_AGENTE, trocaDaResposta,
   podeAlterarPreferencias, podeVerPreferencias, FORCAS_DO_OVER, rotuloDaForca, semCreditoNaForca, CONVERSA_INDISPONIVEL, PEDIDO_OCULTO, RESPOSTA_OCULTA, tituloDaConversa,
+  pedidoDoEnvio, podeAvaliar, TEXTO_PARADA,
 } from './agente';
 
 const saldo = (p: Partial<SaldoDoAgente> = {}): SaldoDoAgente => ({
@@ -40,6 +41,31 @@ it('o cartão "Guardar isso?" e o que a pessoa decidiu sobrevivem à releitura',
   const guardada = troca.map((m) => (m.combinado ? { ...m, combinado: { ...m.combinado, situacao: 'GUARDADO' as const } } : m));
   expect(conversaRelida(c, guardada)[1].combinado).toEqual({ ...combinado, situacao: 'GUARDADO' });
   expect(conversaRelida(c, [])[1].combinado).toBeUndefined();
+});
+
+it('o mesmo texto na mesma conversa, sem resposta, repete o id do pedido', () => {
+  let n = 0;
+  const novo = () => `p${++n}`;
+  const primeiro = pedidoDoEnvio(null, 'c1', 'Oi', novo);
+  expect(pedidoDoEnvio(primeiro, 'c1', 'Oi', novo)).toBe(primeiro);
+  expect(pedidoDoEnvio(primeiro, 'c1', 'Outra', novo).pedidoId).toBe('p2');
+  expect(pedidoDoEnvio(primeiro, 'c2', 'Oi', novo).pedidoId).toBe('p3');
+  expect(pedidoDoEnvio(null, 'c1', 'Oi', novo).pedidoId).toBe('p4');
+});
+
+it('só se avalia o que o assistente disse, e a avaliação volta na releitura', () => {
+  expect(podeAvaliar({ papel: 'ASSISTENTE', texto: 'São 3 séries' })).toBe(true);
+  for (const texto of [SEM_RESPOSTA, RESPOSTA_OCULTA, TEXTO_PARADA]) expect(podeAvaliar({ papel: 'ASSISTENTE', texto })).toBe(false);
+  expect(podeAvaliar({ papel: 'USUARIO', texto: 'Oi' })).toBe(false);
+  const criadoEm = '2027-01-02T12:00:00Z';
+  const c = { id: 'c1', alunoContextoId: null, forca: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', citacoes: [], criadoEm, proposta: null, ajudou: false }] };
+  expect(conversaRelida(c, [])[0].ajudou).toBe(false);
+  expect(conversaRelida({ ...c, mensagens: [{ ...c.mensagens[0], ajudou: null }] }, [])[0].ajudou).toBeUndefined();
+});
+
+it('com o provedor em pausa, fica a frase do servidor e dá para repetir', () => {
+  const frase = 'O Over está fora do ar. As telas funcionam normalmente.';
+  expect(falhaDoEnvio({ status: 503, codigo: 'AGENTE_FORA_DO_AR' }, frase)).toEqual({ tipo: 'erro', mensagem: frase, repetir: true });
 });
 
 it('aparece só com a chave e a permissão', () => {

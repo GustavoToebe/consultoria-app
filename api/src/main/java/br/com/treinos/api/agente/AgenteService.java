@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.Alteracao;
+import br.com.treinos.api.agente.AgenteDtos.AvaliarResposta;
 import br.com.treinos.api.agente.AgenteDtos.Citacao;
 import br.com.treinos.api.agente.AgenteDtos.ConversaDetalhe;
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
@@ -50,6 +51,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 /**
@@ -59,7 +61,8 @@ import java.util.regex.Pattern;
  * máximo, propõe uma alteração de rascunho ({@link PropostasDoAgente}), que só a pessoa aplica; permissão, carteira e aceite são relidos do
  * banco durante o turno ({@link AcessoDaConversa}); o texto do modelo é conferido antes de sair ({@link ValidadorDaResposta}). Não é {@code @Transactional}: nenhuma transação fica aberta durante a
  * chamada ao provedor; cada ferramenta e cada gravação tem a sua transação curta. Nada aqui vai a log (texto, plano e aluno são
- * dado sensível): só contagens e o nome da classe do erro.
+ * dado sensível): só contagens e o nome da classe do erro. O envio com {@code pedidoId} repetido devolve a resposta já gravada; o
+ * Parar é conferido antes de cada chamada; com o provedor em pausa ({@link DisjuntorDoProvedor}) nada é reservado.
  */
 @Service
 public class AgenteService {
@@ -97,6 +100,7 @@ public class AgenteService {
     private static final int TETO_DO_OPUS = 16_000;
     static final String TEXTO_SEM_RESPOSTA = "Não consegui chegar a uma resposta. Pode reformular o pedido?";
     static final String TEXTO_SEM_PROPOSTA = "Não consegui preparar a proposta e nada foi alterado. Peça de novo.";
+    static final String TEXTO_PARADA = "Você parou.";
 
     private final AgenteProperties propriedades;
     private final ProvedorDoAgente provedor;
@@ -117,12 +121,14 @@ public class AgenteService {
     private final SuspensaoDoAgente suspensao;
     private final FontesDoAgente fontes;
     private final MotoresDoOver motores;
+    private final DisjuntorDoProvedor disjuntor;
 
     public AgenteService(AgenteProperties propriedades, ProvedorDoAgente provedor, CreditosDoAgente creditos, CatalogoDeFerramentas catalogo,
                          ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos,
                          PropostasDoAgente propostas, AcessoDaConversa acesso, LimiteTentativas limite, AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json,
                          ClassificadorDeAssunto classificador, SuspensaoDoAgente suspensao, AlunoRepository cadastro, SaudeNaIa saudeNaIa,
-                         FontesDoAgente fontes, MotoresDoOver motores) {
+                         FontesDoAgente fontes, MotoresDoOver motores, DisjuntorDoProvedor disjuntor) {
+        this.disjuntor = disjuntor;
         this.motores = motores;
         this.fontes = fontes;
         this.cadastro = cadastro;
@@ -203,12 +209,35 @@ public class AgenteService {
                     List<Citacao> citacoes = !visivel || m.getCitacoes() == null ? List.of()
                             : fontes.citacoes(List.of(json.readValue(m.getCitacoes(), Citavel[].class)));
                     return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), citacoes, m.getCriadoEm(),
-                            doMensagem.get(m.getId()), oculta, oculta || m.getCreditosConsumidos() == 0 ? null : m.getCreditosConsumidos());
+                            doMensagem.get(m.getId()), oculta, oculta || m.getCreditosConsumidos() == 0 ? null : m.getCreditosConsumidos(),
+                            oculta ? null : m.getAjudou());
                 }).toList());
     }
 
-    /** {@code forcaPedida}: a escolhida nesta conversa; nula = a que ela já tinha ou, sem nenhuma, a da consultoria. */
-    public RespostaDoAgente enviar(UUID conversaId, String texto, String forcaPedida) {
+    /**
+     * O botão Parar: o turno daquele pedido não faz nova chamada ao provedor, cobra o que já gastou e grava "Você parou". A
+     * chamada que está no ar termina (é o uso dela que se cobra).
+     */
+    public void parar(UUID conversaId, UUID pedidoId) {
+        UsuarioAutenticado eu = acesso.pessoa();
+        conversas.exigir(conversaId, eu.usuarioId());
+        conversas.pedirParada(conversaId, pedidoId);
+    }
+
+    /** Ajudou / Não ajudou, só em resposta de conversa da própria pessoa; de novo, vale a última. */
+    public void avaliar(UUID mensagemId, AvaliarResposta a) {
+        UsuarioAutenticado eu = acesso.pessoa();
+        acesso.exigirAoAlcance(conversas.conversaDaResposta(mensagemId, eu.usuarioId()));
+        boolean ajudou = a.ajudou();
+        String comentario = ajudou || a.comentario() == null || a.comentario().isBlank() ? null : a.comentario().strip();
+        conversas.avaliar(mensagemId, ajudou, ajudou ? null : a.motivo(), comentario);
+    }
+
+    /**
+     * {@code forcaPedida}: a escolhida nesta conversa; nula = a que ela já tinha ou, sem nenhuma, a da consultoria.
+     * {@code pedidoId}: o mesmo de um envio já atendido devolve a mesma resposta, sem cobrar de novo.
+     */
+    public RespostaDoAgente enviar(UUID conversaId, String texto, String forcaPedida, UUID pedidoId) {
         UsuarioAutenticado eu = acesso.pessoa();
         limite.agente("usuario:" + eu.usuarioId(), propriedades.getMensagensPorMinutoPorUsuario(), 60_000L);
         limite.agente("consultoria:" + TenantContext.get(), propriedades.getMensagensPorHoraPorConsultoria(), 3_600_000L);
@@ -229,11 +258,36 @@ public class AgenteService {
                 : conversa.getForca() != null ? conversa.getForca() : memoria.identidade().forca();
         Instant chave = conversas.pegarTurno(conversaId, eu.usuarioId(), validadeDoTurno())
                 .orElseThrow(() -> new ConflictException("O assistente ainda está respondendo. Espere terminar.", "AGENTE_EM_ANDAMENTO"));
-        try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
-            return responder(conversaId, texto, alunoEmFoco, eu.usuarioId(), nivel == SuspensaoDoAgente.Nivel.SO_CONSULTA, forca, escolhida);
+        try {
+            // com o turno na mão, o mesmo id não está sendo atendido por outro pedido
+            if (pedidoId != null) {
+                var atendido = conversas.respostaDoPedido(conversaId, pedidoId);
+                if (atendido.isPresent()) return repetida(conversaId, atendido.get());
+            }
+            // provedor em pausa: nada é gravado nem reservado
+            if (disjuntor.pausado()) throw new AgenteForaDoArException();
+            try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
+                return responder(conversaId, texto, alunoEmFoco, eu.usuarioId(), nivel == SuspensaoDoAgente.Nivel.SO_CONSULTA, forca,
+                        escolhida, pedidoId);
+            }
         } finally {
             conversas.soltarTurno(conversaId, chave);
+            if (pedidoId != null) conversas.esquecerParada(conversaId, pedidoId);
         }
+    }
+
+    /**
+     * A resposta se perdeu na rede e o pedido veio de novo: o que já foi gravado, sem chamar o provedor nem cobrar.
+     * shortcut: alunos sugeridos, tela de destino e "Guardar isso?" não são gravados e não voltam (como na releitura da conversa).
+     */
+    private RespostaDoAgente repetida(UUID conversaId, AgenteMensagem m) {
+        boolean visivel = acesso.visiveis(List.of(conversaId)).containsKey(conversaId);
+        List<Citacao> citacoes = !visivel || m.getCitacoes() == null ? List.of()
+                : fontes.citacoes(List.of(json.readValue(m.getCitacoes(), Citavel[].class)));
+        var s = creditos.saldo();
+        return new RespostaDoAgente(m.getId(), visivel ? m.getTexto() : TEXTO_ACESSO_MUDOU, citacoes,
+                visivel ? propostas.dasMensagens(List.of(m.getId())).get(m.getId()) : null, List.of(), null, null,
+                new Creditos(m.getCreditosConsumidos(), s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
     }
 
     /** Quanto um turno pode durar (as ferramentas da última rodada passam do prazo); depois disso é dado por morto. */
@@ -249,8 +303,19 @@ public class AgenteService {
 
     /** Com o turno e a vaga na mão. */
     private RespostaDoAgente responder(UUID conversaId, String texto, UUID alunoEmFoco, UUID usuarioId, boolean soConsulta,
-                                       ForcaDoOver forca, ForcaDoOver escolhida) {
+                                       ForcaDoOver forca, ForcaDoOver escolhida, UUID pedidoId) {
         long inicio = System.nanoTime();
+        // sem conseguir conferir, é "não parou": o turno segue e é concluído
+        BooleanSupplier parou = () -> {
+            if (pedidoId == null) return false;
+            try {
+                return conversas.paradaPedida(conversaId, pedidoId);
+            } catch (DataAccessException | TransactionException e) {
+                LOG.warn("Falha ao conferir o Parar: {}", e.getClass().getSimpleName());
+                return false;
+            }
+        };
+        var instrucao = PromptDoAgente.instrucao(propriedades.isInstrucaoAnterior());
         // antes de gravar a mensagem nova, para o que se escreve agora não entrar na conta; nulo = o histórico não é reenviado
         Proveniencia anterior = acesso.visiveis(List.of(conversaId)).get(conversaId);
         List<UUID> acompanhados = new ArrayList<>();
@@ -266,7 +331,7 @@ public class AgenteService {
         // 409 CREDITOS_IA_ESGOTADOS sem saldo. Nunca se troca sozinho: sem o mínimo do Forte, 409 e a pessoa escolhe outra.
         ConversasDoAgente.Turno turno = conversas.abrirTurno(conversaId, texto, alunoEmFoco, validadeDoTurno(), forca,
                 CustoDoAgente.creditos(CustoDoAgente.usd(UMA_CHAMADA, motores.motor(forca, MotoresDoOver.Uso.CONVERSA).modelo()), propriedades),
-                escolhida);
+                escolhida, pedidoId);
         Reserva reserva = turno.reserva();
         ContextoDoAgente ctx = new ContextoDoAgente(alunoEmFoco, texto);
         // a resposta que recebe o histórico pode repeti-lo: herda o que ele exige, mesmo que a retenção apague a origem depois
@@ -292,6 +357,12 @@ public class AgenteService {
         boolean falhou = false;
         boolean revogado = false;
         boolean cortada = false; // parou por teto, prazo ou provedor com o plano novo já montado
+        boolean parada = false; // a pessoa tocou em Parar
+        // medidas da mensagem: só números e o nome do modelo, nunca texto
+        UsoDoProvedor tokens = UsoDoProvedor.ZERO;
+        String modeloUsado = MotoresDoOver.Motor.PADRAO.modelo().id();
+        String motivoDaParada = null;
+        int voltas = 0;
         try {
             // tudo que as ferramentas gravarem sai na auditoria com o nome do assistente, a pedido de quem escreveu
             ViaAssistente.marcar(memoria.identidade().nome());
@@ -300,9 +371,14 @@ public class AgenteService {
             long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
             // o histórico já segue na primeira chamada: nada vai ao provedor se o acesso caiu desde que ele foi lido
             revogado = !vigia.continua(ctx.alunosCitados());
-            var assunto = revogado ? new ClassificadorDeAssunto.Classificacao(ClassificadorDeAssunto.Assunto.CONSULTA, new UsoDoProvedor(0, 0, 0, 0))
+            parada = parou.getAsBoolean();
+            // a chamada de teste da pausa só é gasta aqui: já com a reserva e com o que chamar; se outro a levou, devolve tudo
+            if (!revogado && !parada && !disjuntor.liberar()) throw new AgenteProvedorIndisponivelException();
+            var assunto = revogado || parada
+                    ? new ClassificadorDeAssunto.Classificacao(ClassificadorDeAssunto.Assunto.CONSULTA, null, UsoDoProvedor.ZERO)
                     : classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
-                            .map(AgenteMensagem::getTexto).toList(), texto);
+                            .map(AgenteMensagem::getTexto).toList(), texto, parou);
+            tokens = tokens.mais(assunto.uso());
             classificacao = CustoDoAgente.usd(assunto.uso(), MotoresDoOver.Motor.PADRAO.modelo());
             if (soConsulta || assunto.assunto() != ClassificadorDeAssunto.Assunto.ALTERACAO) ctx.soConsultar();
             // fora do assunto e abuso nem chegam ao assistente (o laço não roda)
@@ -318,8 +394,10 @@ public class AgenteService {
             // sem o dia de hoje, "passa para dia 20" não vira data
             String sistemaDaConsultoria = memoria.textoDoSistema() + "\n\nHoje é " + HOJE.format(LocalDate.now(Fuso.BRASILIA)) + ".";
             // uma vez por mensagem: com raciocínio ligado, o provedor recusa ferramentas que mudam entre as rodadas
-            ArrayNode ferramentas = catalogo.definicoesPermitidas();
-            for (int rodada = 0; !revogado && resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
+            ArrayNode ferramentas = propriedades.isFerramentasPorConversa()
+                    ? catalogo.definicoesPermitidas(o -> o.serveA(alunoEmFoco != null, assunto.soDoPlano()))
+                    : catalogo.definicoesPermitidas();
+            for (int rodada = 0; !revogado && !parada && resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
                 if (System.nanoTime() > limiteDeTempo) {
                     falhou = true;
                     break;
@@ -339,12 +417,20 @@ public class AgenteService {
                     revogado = true;
                     break;
                 }
+                if (parou.getAsBoolean()) {
+                    parada = true;
+                    break;
+                }
                 // a definição das ferramentas segue na última rodada (o provedor a exige com tool_use no histórico); o resultado dela é ignorado
                 boolean ultima = rodada == propriedades.getRodadasDeFerramentasMaximas();
                 // o prazo é conferido acima, antes de cada HTTP, e o que sobra limita o tempo da chamada (nunca passa do total)
-                var pedido = new ProvedorDoAgente.Pedido(PromptDoAgente.SISTEMA, sistemaDaConsultoria, ferramentas, mensagens,
+                var pedido = new ProvedorDoAgente.Pedido(instrucao.sistema(), sistemaDaConsultoria, ferramentas, mensagens,
                         tetoDaRodada(motor.modelo()), Duration.ofNanos(limiteDeTempo - System.nanoTime()), motor);
-                var r = provedor.completar(pedido);
+                var r = provedor.completarComParada(pedido, parou);
+                voltas++;
+                modeloUsado = motor.modelo().id();
+                motivoDaParada = r.paradaPor();
+                tokens = tokens.mais(r.uso());
                 gasto = gasto.add(CustoDoAgente.usd(r.uso(), motor.modelo()));
                 resposta = textoDe(r.conteudo(), ctx);
                 if ("refusal".equals(r.paradaPor())) {
@@ -353,6 +439,11 @@ public class AgenteService {
                     break;
                 }
                 if (!"tool_use".equals(r.paradaPor()) || ultima) {
+                    break;
+                }
+                // tocou em Parar enquanto o provedor respondia: nenhuma ferramenta roda e não há nova chamada
+                if (parou.getAsBoolean()) {
+                    parada = true;
                     break;
                 }
                 // montar ou revisar treino/dieta: o que o modelo da conversa pediu é descartado e a mesma rodada é refeita no modelo
@@ -388,6 +479,14 @@ public class AgenteService {
             ViaAssistente.limpar();
         }
 
+        // Quem mandou parar vê "Você parou", mesmo com a chamada em curso falhando; a recusa por abuso continua valendo.
+        parada = !revogado && resultado != AgenteMensagem.Resultado.ABUSO && (parada || parou.getAsBoolean());
+        if (parada) {
+            falhou = false;
+            cortada = false;
+        }
+        var medidas = new AgenteMensagem.Medidas(forca, modeloUsado, instrucao.versao(), tokens, motivoDaParada, voltas);
+
         // O plano novo montado está inteiro e já foi pago: prazo ou provedor caindo depois não o joga fora; acesso perdido ainda
         // descarta. Proposta de ajuste não: várias mudanças podem estar pela metade e passariam por completas.
         if (falhou && ctx.montagem() != null) {
@@ -399,7 +498,8 @@ public class AgenteService {
             ctx.citacoes().clear(); // o texto fixo da falha não cita nada
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
             // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
-            concluir(turno, TEXTO_DA_FALHA, gasto.signum() == 0, ctx, AgenteMensagem.Resultado.FALHA, inicio, gasto.add(classificacao));
+            concluir(turno, TEXTO_DA_FALHA, gasto.signum() == 0, ctx, AgenteMensagem.Resultado.FALHA, inicio, gasto.add(classificacao),
+                    medidas);
             throw new AgenteProvedorIndisponivelException();
         }
         String entregue = resposta == null ? "" : REFERENCIA.matcher(resposta).replaceAll("").strip();
@@ -407,6 +507,9 @@ public class AgenteService {
         if (revogado) {
             entregue = TEXTO_ACESSO_MUDOU;
             resultado = AgenteMensagem.Resultado.ACESSO_MUDOU;
+        } else if (parada) {
+            entregue = TEXTO_PARADA;
+            resultado = AgenteMensagem.Resultado.PARADA;
         } else if (cortada) {
             entregue = TEXTO_BLOQUEADA_COM_PREVIA;
         } else if (entregue.isBlank()) {
@@ -423,7 +526,8 @@ public class AgenteService {
             }
         }
         if (cortada || resultado != AgenteMensagem.Resultado.RESPONDIDA) ctx.citacoes().clear(); // texto fixo do servidor não cita nada
-        long cobrado = concluir(turno, entregue, false, ctx, resultado, inicio, gasto.add(classificacao));
+        // parou antes de o assistente gastar: como na falha, a classificação sozinha não se cobra
+        long cobrado = concluir(turno, entregue, parada && gasto.signum() == 0, ctx, resultado, inicio, gasto.add(classificacao), medidas);
         if (bloqueio != null) suspensao.registrarBloqueio(conversaId, bloqueio.name());
         if (resultado == AgenteMensagem.Resultado.ABUSO) tratarAbuso(conversaId, usuarioId);
         boolean respondida = resultado == AgenteMensagem.Resultado.RESPONDIDA || resultado == AgenteMensagem.Resultado.BLOQUEADA;
@@ -490,7 +594,7 @@ public class AgenteService {
 
     /** Grava a resposta com o que ela exige além das ferramentas: o aceite (leu saúde) e a carteira inteira (somou a consultoria). */
     private long concluir(ConversasDoAgente.Turno turno, String texto, boolean semCusto, ContextoDoAgente ctx,
-                          AgenteMensagem.Resultado resultado, long inicio, BigDecimal custoUsd) {
+                          AgenteMensagem.Resultado resultado, long inicio, BigDecimal custoUsd, AgenteMensagem.Medidas medidas) {
         if (ctx.leuSaude()) ctx.exigir(AcessoDaConversa.ACEITE);
         if (!AlunosDoEscopo.ativo()
                 && ctx.operacoes().stream().anyMatch(o -> o.escopo() == OperacaoDoAgente.Escopo.CONSULTORIA_COM_CARTEIRA)) {
@@ -501,7 +605,8 @@ public class AgenteService {
         ctx.semCarteira().forEach(id -> ctx.exigir(AcessoDaConversa.SEM_CARTEIRA + id));
         if (ctx.permissoesExigidas().contains(AcessoDaConversa.RETORNOS)) ctx.exigir(AcessoDaConversa.RETORNOS_CONFERIDOS);
         return conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto, turno.reserva(), semCusto,
-                CustoDoAgente.creditos(custoUsd, propriedades), ctx, resultado, (System.nanoTime() - inicio) / 1_000_000, custoUsd, validadeDoTurno());
+                CustoDoAgente.creditos(custoUsd, propriedades), ctx, resultado, (System.nanoTime() - inicio) / 1_000_000, custoUsd, validadeDoTurno(),
+                medidas);
     }
 
     private static Alteracao alteracao(AgenteAlteracao a) {

@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { aluno as buscarAluno, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, identidadeDoAgente, saldoDoAgente } from '../../api/rotas';
+import { aluno as buscarAluno, avaliarRespostaDoAgente, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, identidadeDoAgente, pararAgente, saldoDoAgente } from '../../api/rotas';
 import type { ConversaDoAgente, ForcaDoOver, PropostaDoPlano } from '../../api/tipos';
 import {
-  ALUNO_DESTA_TELA, alunoEmFoco, alunoFixado, assistenteVisivel, contextoDaRota, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaEmBranco,
-  respostaPendente, saldoDepoisDaResposta, tipoDoPlano, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
+  ALUNO_DESTA_TELA, alunoEmFoco, alunoFixado, assistenteVisivel, contextoDaRota, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, pedidoDoEnvio, PRAZO_DO_SERVIDOR, respostaEmBranco,
+  respostaPendente, saldoDepoisDaResposta, tipoDoPlano, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela, type PedidoDoEnvio,
 } from '../../dominio/agente';
 import { FOLGA_DO_BALAO } from '../../dominio/balaoDoAgente';
+import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { anunciar } from '../../ui/arrasteNaWeb';
 import { useAviso } from '../../ui/Aviso';
@@ -88,6 +89,10 @@ function Provedor({ children }: { children: ReactNode }) {
   // Um pedido por vez: dois envios no mesmo instante editariam o rascunho duas vezes.
   const ocupado = useRef(false);
   const espera = useRef<ReturnType<typeof comecarEspera> | null>(null);
+  // `noAr`: o envio que está no servidor (é o que o Parar indica). `semResposta`: o último que não voltou, para repetir o mesmo id.
+  const noAr = useRef<PedidoDoEnvio | null>(null);
+  const semResposta = useRef<PedidoDoEnvio | null>(null);
+  const [parando, setParando] = useState(false);
   const abertoAgora = useRef(aberto);
   useEffect(() => { abertoAgora.current = aberto; }, [aberto]);
   const conversaAgora = useRef<string | null>(null);
@@ -181,7 +186,11 @@ function Provedor({ children }: { children: ReactNode }) {
     try {
       id ??= (await criarConversaDoAgente(aluno?.id ?? null, controle.signal)).id;
       setConversa({ id, aluno });
-      const r = await enviarAoAgente(id, { texto: pedido, ...(!outro && forca && { forca }) }, controle.signal);
+      const envio = pedidoDoEnvio(semResposta.current, id, pedido, novoUid);
+      semResposta.current = envio;
+      noAr.current = envio;
+      const r = await enviarAoAgente(id, { texto: pedido, pedidoId: envio.pedidoId, ...(!outro && forca && { forca }) }, controle.signal);
+      semResposta.current = null;
       setMensagens((m) => [...m, ...trocaDaResposta(pedido, r, aluno)]);
       if (saldo.dados) saldo.definir(saldoDepoisDaResposta(saldo.dados, r.creditos));
       else saldo.recarregar();
@@ -202,7 +211,38 @@ function Provedor({ children }: { children: ReactNode }) {
       if (codigoApi(e)?.startsWith('CREDITOS_IA_')) saldo.recarregar();
     } finally {
       ocupado.current = false;
+      noAr.current = null;
+      setParando(false);
       setEnviando(null);
+    }
+  };
+
+  /** O servidor para antes da próxima chamada e o envio volta como "Você parou"; sem ele saber, só resta parar de esperar. */
+  const parar = async () => {
+    const envio = noAr.current;
+    // Ainda criando a conversa: nada chegou ao assistente.
+    if (!envio) {
+      espera.current?.controle.abort();
+      return;
+    }
+    setParando(true);
+    try {
+      await pararAgente(envio.conversaId, envio.pedidoId);
+      // Pedir de novo depois de parar é um pedido novo.
+      semResposta.current = null;
+    } catch {
+      espera.current?.controle.abort();
+    }
+  };
+
+  const avaliar: Agente['avaliar'] = async (mensagemId, corpo) => {
+    try {
+      await avaliarRespostaDoAgente(mensagemId, corpo);
+      setMensagens((ms) => ms.map((m) => (m.id === mensagemId ? { ...m, ajudou: corpo.ajudou } : m)));
+      return true;
+    } catch (e) {
+      avisar(`Não deu para enviar a avaliação. ${textoDoErro(e)}`, 'perigo');
+      return false;
     }
   };
 
@@ -220,7 +260,10 @@ function Provedor({ children }: { children: ReactNode }) {
         return;
       }
       setMensagens((m) => conversaRelida(c, m));
-      if (chegou) setRascunho((r) => (r.trim() === pedido ? '' : r));
+      if (chegou) {
+        semResposta.current = null;
+        setRascunho((r) => (r.trim() === pedido ? '' : r));
+      }
       setFalha(null);
       saldo.recarregar();
     } catch (e) {
@@ -233,6 +276,7 @@ function Provedor({ children }: { children: ReactNode }) {
 
   const novaConversa = () => {
     if (ocupado.current) return;
+    semResposta.current = null;
     setConversa(null);
     setMensagens([]);
     setFalha(null);
@@ -246,6 +290,7 @@ function Provedor({ children }: { children: ReactNode }) {
 
   const reabrirConversa = (c: ConversaDoAgente, aluno: AlunoDoContexto | null) => {
     if (ocupado.current) return;
+    semResposta.current = null;
     const pendente = respostaPendente(c);
     const lidas = pendente ? c.mensagens.slice(0, -1) : c.mensagens;
     espera.current = pendente ? { controle: new AbortController(), saiuEm: Date.parse(c.mensagens.at(-1)!.criadoEm) } : null;
@@ -299,7 +344,7 @@ function Provedor({ children }: { children: ReactNode }) {
 
   const valor: Agente = {
     aberto, abrir, fechar, guia, abrirGuia, passo, irAoPasso: setPasso, voltar, escolherAluno, modo, novidade,
-    mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t, outro) => void enviar(t, outro), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
+    mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t, outro) => void enviar(t, outro), parar: () => void parar(), parando, avaliar, falha, relerConversa: () => void relerConversa(), relendo,
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0, novaConversa,
     conversaId: conversa?.id ?? null, reabrirConversa, desligado,
     forca: forca ?? identidade.dados?.forca ?? null, escolherForca: setForca,

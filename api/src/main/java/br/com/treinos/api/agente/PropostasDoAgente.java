@@ -64,6 +64,8 @@ public class PropostasDoAgente {
     static final Duration PRAZO = Duration.ofMinutes(15);
     /** Plano novo é o plano inteiro para conferir: mais tempo, renovado a cada escolha. */
     static final Duration PRAZO_DO_PLANO_NOVO = Duration.ofMinutes(60);
+    /** Por quanto tempo uma edição no que foi aplicado ainda conta como "editada". */
+    static final Duration JANELA_DA_EDICAO = Duration.ofDays(7);
 
     /** O que a coluna {@code explicacao} guarda do plano novo. */
     record Explicacao(String titulo, List<String> porQue, List<UUID> fontes, List<NaoEncontrado> naoEncontrados) {
@@ -220,6 +222,23 @@ public class PropostasDoAgente {
                     Instant.now().plus(PRAZO_DO_PLANO_NOVO));
             return dto(p);
         });
+    }
+
+    /**
+     * O resultado de cada proposta: a aberta que passou do prazo vence; a aplicada cujo rascunho foi salvo de novo nos dias seguintes
+     * passa a editada. Chamado pela rotina diária, já dentro da consultoria e de uma transação.
+     * shortcut: olha só a data do rascunho (não guarda cópia dele), então mudar o período pela pasta também conta.
+     */
+    void apurar(Instant agora) {
+        propostas.findBySituacaoAndExpiraEmBefore(Situacao.ABERTA, agora).forEach(PropostaDePlano::venceu);
+        for (PropostaDePlano p : propostas.findBySituacaoAndDecididaEmAfter(Situacao.APLICADA, agora.minus(JANELA_DA_EDICAO))) {
+            if (p.getResultado() != PropostaDePlano.Resultado.COMO_VEIO) continue;
+            Optional<? extends PlanoBase> plano = AgenteAlteracao.TREINO.equals(p.getTipo())
+                    ? planosDeTreino.findById(p.getPlanoId()) : planosDeDieta.findById(p.getPlanoId());
+            if (plano.map(PlanoBase::getRascunhoAlteradoEm).filter(quando -> quando.isAfter(p.getDecididaEm())).isPresent()) {
+                p.editada();
+            }
+        }
     }
 
     private static void exigirAberta(PropostaDePlano p) {

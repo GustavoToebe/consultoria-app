@@ -232,6 +232,13 @@ treinos:
     franquia-entrada: ${TREINOS_AGENTE_FRANQUIA_ENTRADA:1500}
     franquia-completo: ${TREINOS_AGENTE_FRANQUIA_COMPLETO:3000}
     retencao-agendada: ${TREINOS_AGENTE_RETENCAO_AGENDADA:true}
+    # Ajustes do Over (docs/planos/over-ajustes-rapidos.md): cada um volta sozinho por aqui, sem publicar código.
+    nova-tentativa: ${TREINOS_AGENTE_NOVA_TENTATIVA:true}
+    ferramentas-por-conversa: ${TREINOS_AGENTE_FERRAMENTAS_POR_CONVERSA:true}
+    cache-do-texto-fixo: ${TREINOS_AGENTE_CACHE_DO_TEXTO_FIXO:true}
+    instrucao-anterior: ${TREINOS_AGENTE_INSTRUCAO_ANTERIOR:false}
+    # falhas passageiras seguidas do provedor que pausam as chamadas por um minuto; 0 desliga
+    falhas-para-pausar: ${TREINOS_AGENTE_FALHAS_PARA_PAUSAR:5}
   # Vídeo e papel de parede animado dos posts (docs/planos/posts-materiais-e-estilos.md, parte 6c): a pasta do volume dividido com
   # o contêiner de vídeo (video/). Vazia = desligado.
   videos:

@@ -19,6 +19,8 @@ public interface PropostaDePlanoRepository extends JpaRepository<PropostaDePlano
 
     List<PropostaDePlano> findBySituacaoAndDecididaEmAfter(PropostaDePlano.Situacao situacao, Instant desde);
 
+    List<PropostaDePlano> findBySituacaoAndExpiraEmBefore(PropostaDePlano.Situacao situacao, Instant agora);
+
     /** Trava a linha até o fim da transação: confirmar e recusar ao mesmo tempo, ou duas vezes, andam em fila. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PropostaDePlano p where p.id = :id and p.usuarioId = :usuarioId")

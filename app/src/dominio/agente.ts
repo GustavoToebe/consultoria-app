@@ -1,4 +1,4 @@
-import type { AlunoResumo, AlunoSugerido, CitacaoDoAgente, CombinadoDoAgente, ConversaDoAgente, DestinoDoAgente, ForcaDoOver, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { AlunoResumo, AlunoSugerido, CitacaoDoAgente, CombinadoDoAgente, ConversaDoAgente, DestinoDoAgente, ForcaDoOver, MotivoDaAvaliacao, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
 import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { semAcento } from './telas';
@@ -128,6 +128,8 @@ export interface MensagemNaTela {
   destino?: DestinoDoAgente;
   /** O que a resposta gastou. */
   creditos?: number;
+  /** "Ajudou" ou "Não ajudou", quando a pessoa já avaliou. */
+  ajudou?: boolean;
   /** O cartão "Guardar isso?", também só na resposta que acabou de chegar. Sem `situacao`, falta a pessoa decidir. */
   combinado?: CombinadoDoAgente & { situacao?: SituacaoDoCombinado };
 }
@@ -140,6 +142,26 @@ export const SEM_RESPOSTA = 'O assistente não chegou a responder este pedido.';
 export const RESPOSTA_OCULTA = 'Esta resposta não está mais disponível para o seu acesso.';
 export const PEDIDO_OCULTO = 'Este pedido não está mais disponível para o seu acesso.';
 export const CONVERSA_INDISPONIVEL = 'Conversa indisponível';
+/** Espelho do texto que a API grava quando a pessoa toca em Parar. */
+export const TEXTO_PARADA = 'Você parou.';
+
+// ---- Avaliação da resposta e envio repetido ----
+
+export const MOTIVOS_DA_AVALIACAO: readonly { valor: MotivoDaAvaliacao; rotulo: string }[] = [
+  { valor: 'ERROU_O_DADO', rotulo: 'Errou o dado' },
+  { valor: 'NAO_ENTENDEU', rotulo: 'Não entendeu' },
+  { valor: 'DEMOROU', rotulo: 'Demorou' },
+  { valor: 'NAO_ERA_ISSO', rotulo: 'Não era isso' },
+];
+export const COMENTARIO_MAXIMO_DA_AVALIACAO = 500;
+/** Só o que o assistente chegou a dizer se avalia. */
+export const podeAvaliar = (m: Pick<MensagemNaTela, 'papel' | 'texto'>): boolean =>
+  m.papel === 'ASSISTENTE' && ![SEM_RESPOSTA, RESPOSTA_OCULTA, TEXTO_PARADA].includes(m.texto);
+
+export interface PedidoDoEnvio { conversaId: string; texto: string; pedidoId: string }
+/** O mesmo texto na mesma conversa, ainda sem resposta, repete o id: a API devolve o que já fez, sem cobrar de novo. */
+export const pedidoDoEnvio = (anterior: PedidoDoEnvio | null, conversaId: string, texto: string, novoId: () => string): PedidoDoEnvio =>
+  anterior?.conversaId === conversaId && anterior.texto === texto ? anterior : { conversaId, texto, pedidoId: novoId() };
 export const tituloDaConversa = (c: Pick<ResumoDaConversa, 'titulo' | 'oculta'>): string => (c.oculta || !c.titulo ? CONVERSA_INDISPONIVEL : c.titulo);
 
 type MensagemGuardada = ConversaDoAgente['mensagens'][number];
@@ -167,7 +189,7 @@ export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTe
   return c.mensagens.map((m) => {
     const vista = antes.find((a) => a.id === m.id);
     return { id: m.id, papel: m.papel, texto: textoDaMensagem(m), citacoes: m.citacoes, proposta: m.proposta, aluno: vista?.aluno ?? aluno, ...(vista?.oferta ? { oferta: vista.oferta } : null),
-      ...(vista?.destino ? { destino: vista.destino } : null), ...(m.creditos ? { creditos: m.creditos } : null), ...(vista?.combinado ? { combinado: vista.combinado } : null) };
+      ...(vista?.destino ? { destino: vista.destino } : null), ...(m.creditos ? { creditos: m.creditos } : null), ...(vista?.combinado ? { combinado: vista.combinado } : null), ...(m.ajudou != null ? { ajudou: m.ajudou } : null) };
   });
 }
 

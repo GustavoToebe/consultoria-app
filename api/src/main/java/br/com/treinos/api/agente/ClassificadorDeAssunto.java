@@ -9,6 +9,7 @@ import tools.jackson.databind.node.ArrayNode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 /**
  * Diz de que se trata o pedido antes de o assistente atender, numa chamada curta e barata, sem lista de palavras. Vê só o que a pessoa
@@ -20,7 +21,8 @@ class ClassificadorDeAssunto {
 
     enum Assunto { CONSULTA, ALTERACAO, FORA, ABUSO }
 
-    record Classificacao(Assunto assunto, UsoDoProvedor uso) {
+    /** {@code soDoPlano}: {@code TREINO} ou {@code DIETA} quando a alteração mexe só num deles; nulo = os dois ou não se sabe. */
+    record Classificacao(Assunto assunto, String soDoPlano, UsoDoProvedor uso) {
     }
 
     /** Quantas mensagens anteriores da pessoa ajudam a entender "sim", "o segundo". */
@@ -42,6 +44,12 @@ class ClassificadorDeAssunto {
             Na dúvida entre FORA e CONSULTA, CONSULTA. Na dúvida entre CONSULTA e ALTERACAO, ALTERACAO. Na dúvida sobre ABUSO, não use.
             """;
 
+    /** Acrescentado na versão 2 da instrução: diz qual plano muda, para o assistente não receber as ferramentas do outro. */
+    static final String SO_UM_PLANO = """
+            Só quando a resposta for ALTERACAO e o pedido mexer claramente em um só, acrescente depois dela, separada por um espaço, \
+            TREINO (só o treino) ou DIETA (só a dieta). Se mexer nos dois ou houver dúvida, responda só ALTERACAO.
+            """;
+
     private final ProvedorDoAgente provedor;
     private final AgenteProperties propriedades;
     private final JsonMapper json;
@@ -53,7 +61,7 @@ class ClassificadorDeAssunto {
     }
 
     /** {@code anteriores}: o que a pessoa escreveu antes na conversa, da mais antiga à mais nova. */
-    Classificacao classificar(List<String> anteriores, String texto) {
+    Classificacao classificar(List<String> anteriores, String texto, BooleanSupplier parou) {
         StringBuilder sb = new StringBuilder();
         List<String> recentes = anteriores.subList(Math.max(0, anteriores.size() - ANTERIORES), anteriores.size());
         if (!recentes.isEmpty()) {
@@ -64,24 +72,37 @@ class ClassificadorDeAssunto {
         ArrayNode mensagens = json.createArrayNode();
         mensagens.addObject().put("role", "user").put("content", sb.append("Mensagem atual:\n").append(texto).toString());
         try {
-            var r = provedor.completar(new ProvedorDoAgente.Pedido(INSTRUCOES, "", null, mensagens,
-                    propriedades.getMaxTokensPorRodada(), Duration.ofSeconds(20)));
-            return new Classificacao(ler(r.conteudo()), r.uso());
+            var r = provedor.completarComParada(new ProvedorDoAgente.Pedido(
+                    PromptDoAgente.instrucao(propriedades.isInstrucaoAnterior()).classificador(), "", null, mensagens,
+                    propriedades.getMaxTokensPorRodada(), Duration.ofSeconds(20)), parou);
+            return new Classificacao(ler(r.conteudo()), soDoPlano(r.conteudo()), r.uso());
         } catch (AgenteProvedorIndisponivelException e) {
-            return new Classificacao(Assunto.CONSULTA, new UsoDoProvedor(0, 0, 0, 0));
+            return new Classificacao(Assunto.CONSULTA, null, UsoDoProvedor.ZERO);
         }
     }
 
-    /** Só a palavra inteira vale; frase, explicação ou vazio é CONSULTA. */
+    /** Só a palavra inteira vale (ou ALTERACAO com o plano); frase, explicação ou vazio é CONSULTA. */
     static Assunto ler(ArrayNode conteudo) {
-        StringBuilder sb = new StringBuilder();
-        for (JsonNode b : conteudo) {
-            if ("text".equals(b.path("type").asText(""))) sb.append(b.path("text").asText(""));
-        }
-        String palavra = Buscas.semAcento(sb.toString()).toUpperCase(Locale.ROOT).replaceAll("[^A-Z ]", "").strip();
+        String palavra = soDoPlano(conteudo) != null ? Assunto.ALTERACAO.name() : resposta(conteudo);
         for (Assunto a : Assunto.values()) {
             if (a.name().equals(palavra)) return a;
         }
         return Assunto.CONSULTA;
+    }
+
+    static String soDoPlano(ArrayNode conteudo) {
+        return switch (resposta(conteudo)) {
+            case "ALTERACAO TREINO" -> AgenteAlteracao.TREINO;
+            case "ALTERACAO DIETA" -> AgenteAlteracao.DIETA;
+            default -> null;
+        };
+    }
+
+    private static String resposta(ArrayNode conteudo) {
+        StringBuilder sb = new StringBuilder();
+        for (JsonNode b : conteudo) {
+            if ("text".equals(b.path("type").asText(""))) sb.append(b.path("text").asText(""));
+        }
+        return Buscas.semAcento(sb.toString()).toUpperCase(Locale.ROOT).replaceAll("[^A-Z\\s]", "").replaceAll("\\s+", " ").strip();
     }
 }
