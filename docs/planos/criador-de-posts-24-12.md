@@ -145,7 +145,8 @@ Preços da tabela da Anthropic em 24/12/2026; a busca na web precisa estar ligad
 Em toda entrega: provedor simulado, duas consultorias, sem permissão, falha, sem créditos, pedido repetido; `docs/regras`, Ajuda e auditoria.
 
 ## Item 45: o aluno autoriza o uso do que escreveu
-Servidor e regra pura feitos (01/01/2027, branch `posts-autorizacao-45`, commit `cfb18a655`). As telas não: `FEEDBACK_EM_POST_LIGADO` segue falso.
+Servidor e regra pura feitos (01/01/2027, branch `posts-autorizacao-45`, commits `cfb18a655` e `e3cda5cde`). Telas, Ajuda e novidade feitas em
+02/01/2027, com `FEEDBACK_EM_POST_LIGADO` ligado (ainda sem commit).
 A revisão por outro agente bloqueou (7 achados); as correções e a confirmação do trecho (02/01/2027) ainda estão sem commit e pedem nova revisão. Classes Java tocadas verdes; typecheck do app fica para o lote.
 
 **Decidido (pela opção mais restritiva; o que está nas "Regras aprovadas" abaixo o Gustavo já confirmou):**
@@ -186,17 +187,16 @@ salvo ainda não tinha (no `POST`, qualquer origem). A tela marca numa caixa des
 exame, nem identifica o aluno") antes de criar o post ou de juntar um texto novo. Não fica gravado. Mover ou editar o que já tem origem não
 pede de novo.
 
-**Estados das telas (falta fazer)**
-- Aluno, junto de "Uso das suas fotos": desligado (texto e botão de autorizar), ligado (data e "Retirar"), carregando, erro, texto novo.
-- Revisão: "Usar em um post" só com `autorizado`; sem isso, dizer que o aluno não autorizou e que é ele quem liga. Tirar a caixa "O aluno autorizou".
-- Editor com `feedbackSemAutorizacao`: aviso, baixar e "Copiar legenda" desligados, e "Apagar as páginas do aluno". A resposta não traz quem retirou.
-- Ligar `FEEDBACK_EM_POST_LIGADO`, escrever a Ajuda e a novidade, e trocar o aviso da página Feedbacks.
-
-**Condições para ligar `FEEDBACK_EM_POST_LIGADO`**
-- Telas acima prontas, com a Ajuda, a novidade e a caixa de confirmação do trecho.
-- A tela do aluno pausado, encerrado ou com contrato vencido precisa chegar à opção (a API já libera o `GET` e a retirada).
-- Página com texto escondido chega vazia e com `origens`: a tela precisa dizer isso, e não só mostrar a página em branco.
-- Aceitar os limites abaixo.
+**Telas (02/01/2027)**
+- Aluno, Conta › Privacidade, "Uso do que você escreve", logo abaixo de "Uso das suas fotos": interruptor nos dois sentidos, sem confirmação; termo e
+  versão da API; o 409 de texto novo recarrega o termo. Pausado, encerrado ou com contrato vencido: "Retirar autorização" na própria tela de bloqueio,
+  também quando não deu para ler o estado.
+- Conta: "Termos e privacidade" passou do cartão Privacidade para o cartão Conta (antes do Sair): com a linha nova, as colunas em 3440 px ficavam a 80 px uma da outra.
+- Revisão: "Usar em um post" só com `autorizado`; sem isso, uma frase no fim das respostas diz que é o aluno quem autoriza. Em erro, nem um nem outro.
+- Folha: a caixa do trecho, desmarcada, volta a desmarcar quando a escolha ou o texto muda. `postNoServidor` manda `trechoConferido` só com texto de aluno.
+- Editor: `feedbackSemAutorizacao` ou o 409 mostra o aviso, trava baixar e copiar a legenda e oferece "Apagar páginas de aluno" (todas: a resposta
+  não diz de quem é). O 422 do trecho (página de aluno gravada por cima do que outro aparelho salvou) pede a conferência ali. Página escondida: aviso, e salvar e baixar travados.
+- Teste de tela: `e2e/feedback-em-post.spec.ts`.
 
 **Limites:** texto digitado ou colado à mão não tem origem e não é conferido; `POST /posts` novo, ou `PUT` com o texto mudado, sem `origens`
 também escapa (só o texto que volta igual numa página do mesmo post herda a origem: copiado para a legenda ou para o nome do post não

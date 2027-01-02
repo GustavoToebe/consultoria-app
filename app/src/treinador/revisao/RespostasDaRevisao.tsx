@@ -35,17 +35,19 @@ export const ALVO_DAS_FOTOS = 'revisao:fotos';
  * a bandeira de atenção; "Não se aplica" e "Não respondeu" ficam apagados, no fim. As fotos ficam só no Resumo: aqui a
  * pergunta de fotos é um link "Ver nas fotos ↑". A leitura do aluno continua a `LeituraDasRespostas`.
  */
-export function RespostasDaRevisao({ modelo, respostas, dataAtualizacao, atencao, esticarUltimo, aoUsarEmPost }: {
+export function RespostasDaRevisao({ modelo, respostas, dataAtualizacao, atencao, esticarUltimo, aoUsarEmPost, semAutorizacao }: {
   modelo: ConteudoQuestionario; respostas: RespostasAtualizacao; dataAtualizacao?: string | null;
   /** Os fatos do envio, só quando a pessoa vê os pontos (`pontosDeAtencaoVisiveis`). */
   atencao: readonly FatoDeAtencao[];
   esticarUltimo?: boolean;
-  /** Leva o que o aluno escreveu para um post (`dominio/feedbackEmPost`); ausente para quem não edita posts. */
+  /** Leva o que o aluno escreveu para um post (`dominio/feedbackEmPost`); ausente para quem não edita posts e sem a autorização do aluno. */
   aoUsarEmPost?: (escolha: { disponiveis: RespostaParaOPost[]; escolhida: string }) => void;
+  /** Quem edita posts sabe por que o botão não aparece. */
+  semAutorizacao?: boolean;
 }) {
   const { escondidas, secoesEscondidas } = avaliarRespostas(modelo, respostas, true);
   const cartoes = modelo.secoes.map((secao, si) => (secoesEscondidas.has(si) ? [] : cartoesDaSecao(secao, respostas, escondidas, dataAtualizacao, atencao)));
-  const disponiveis = aoUsarEmPost ? respostasParaOPost(cartoes.flat()) : [];
+  const disponiveis = aoUsarEmPost || semAutorizacao ? respostasParaOPost(cartoes.flat()) : [];
   const usar = (escolhida: string) => (aoUsarEmPost && disponiveis.some((r) => r.id === escolhida) ? () => aoUsarEmPost({ disponiveis, escolhida }) : undefined);
   return <>
     {modelo.secoes.map((secao, si) => {
@@ -58,8 +60,11 @@ export function RespostasDaRevisao({ modelo, respostas, dataAtualizacao, atencao
         </>}
       </Cartao>;
     })}
+    {semAutorizacao && disponiveis.length ? <Texto variante="suave" style={estilos.textoCorrido}>{SEM_AUTORIZACAO}</Texto> : null}
   </>;
 }
+
+const SEM_AUTORIZACAO = 'Para usar estas respostas em um post, o aluno precisa autorizar no app dele, em Conta\u00a0› Privacidade\u00a0› Uso do que você escreve.';
 
 type UsarEmPost = (perguntaId: string) => (() => void) | undefined;
 

@@ -1,8 +1,9 @@
 import type { ConteudoQuestionario } from '../api/tipos';
 import {
   avisosDoFeedback, esquecerFeedbacks, feedbacksGuardados, FEEDBACKS_MAXIMOS, guardarFeedbacks, motivoDosFeedbacks, paginasDeFeedbacks, respostasParaOPost,
+  semTextoDeAluno, textoEscondido,
 } from './feedbackEmPost';
-import { LIMITES_DO_POST } from './post';
+import { LIMITES_DO_POST, novaPagina } from './post';
 import { cartoesDaSecao } from './respostasDaRevisao';
 
 const LONGA = 'Mês muito bom: consegui manter a rotina quase todos os dias e me senti mais disposto no trabalho.';
@@ -28,15 +29,15 @@ test('avisa do nome do aluno e de medida, sem confundir com outra palavra', () =
   expect(avisosDoFeedback('Treinei 4 dias', null)).toEqual([]);
 });
 
-test('só libera com texto, dentro do limite e com a autorização', () => {
-  const pronto = { textos: ['Muito bom'], guardados: 0, autorizou: true };
+test('só libera com texto, dentro do limite e com o trecho conferido', () => {
+  const pronto = { textos: ['Muito bom'], guardados: 0, conferiu: true };
   expect(motivoDosFeedbacks(pronto)).toBeNull();
   expect(motivoDosFeedbacks({ ...pronto, textos: [] })).toBe('Escolha uma resposta.');
   expect(motivoDosFeedbacks({ ...pronto, textos: ['  '] })).toBe('Há um texto em branco.');
   expect(motivoDosFeedbacks({ ...pronto, textos: ['a'.repeat(LIMITES_DO_POST.feedback)] })).toBeNull();
   expect(motivoDosFeedbacks({ ...pronto, textos: ['a'.repeat(LIMITES_DO_POST.feedback + 1)] })).toMatch(/até 280 letras/);
   expect(motivoDosFeedbacks({ ...pronto, guardados: FEEDBACKS_MAXIMOS })).toMatch(/até 30 feedbacks/);
-  expect(motivoDosFeedbacks({ ...pronto, autorizou: false })).toBe('Confirme que o aluno autorizou.');
+  expect(motivoDosFeedbacks({ ...pronto, conferiu: false })).toBe('Marque que você conferiu o trecho.');
 });
 
 test('três por página, na ordem, sem perder nenhum', () => {
@@ -44,6 +45,19 @@ test('três por página, na ordem, sem perder nenhum', () => {
   expect(paginasDeFeedbacks([de('a', 'x'), de('b', 'y'), de('c', 'x'), de('d', 'z')]).map((p) => [p.tipo, p.itens, p.origens]))
     .toEqual([['FEEDBACKS', ['a', 'b', 'c'], ['x', 'y']], ['FEEDBACKS', ['d'], ['z']]]);
   expect(paginasDeFeedbacks([])).toEqual([]);
+});
+
+test('tirar o texto de aluno tira a página inteira e nunca deixa o post sem página', () => {
+  const daEquipe = novaPagina({ titulo: 'Da equipe', origens: [] });
+  const doAluno = novaPagina({ tipo: 'FEEDBACKS', titulo: 'Feedbacks', itens: ['Muito bom'], origens: ['x'] });
+  expect(semTextoDeAluno([daEquipe, doAluno])).toEqual([daEquipe]);
+  expect(semTextoDeAluno([doAluno, doAluno])).toEqual([novaPagina()]);
+});
+
+test('escondida é a página de aluno que chega sem nada escrito', () => {
+  expect(textoEscondido(novaPagina({ tipo: 'FEEDBACKS', origens: ['x'] }))).toBe(true);
+  expect(textoEscondido(novaPagina({ tipo: 'FEEDBACKS', itens: ['Muito bom'], origens: ['x'] }))).toBe(false);
+  expect(textoEscondido(novaPagina())).toBe(false);
 });
 
 test('o que se juntou é de quem juntou, e some ao esquecer', () => {

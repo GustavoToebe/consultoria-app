@@ -56,6 +56,9 @@ export const ALUNO: UsuarioResumo = {
 };
 
 /** Permissões do perfil Treinador que as telas testadas usam. */
+/** O termo aprovado, versão 1, como a API o manda (`FeedbackEmPostService.TEXTO`). */
+export const TERMO_DO_FEEDBACK = 'Autorizo a consultoria a usar trechos do que escrevi nas minhas atualizações, inclusive nas que já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O trecho pode ser encurtado, sem mudar o sentido. Autorizar é opcional e não muda nada no meu acompanhamento. Posso retirar quando quiser; o que já foi baixado ou publicado não some sozinho.';
+
 export const PERMISSOES_TREINADOR = [
   'PAINEL_VER', 'ALUNO_LER', 'ALUNO_ALTERAR', 'ALUNO_CONVITE', 'ALUNO_SENSIVEL_LER', 'ALUNO_SENSIVEL_ALTERAR',
   'INSCRICAO_LER', 'INSCRICAO_ALTERAR', 'ANAMNESE_LER', 'ANAMNESE_ALTERAR', 'QUESTIONARIO_LER',
@@ -402,7 +405,9 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
     ? { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 0, encerradas: 0, todas: 0, retornosAtrasados: 0, retornosHoje: 0 } }, 'GET /inscricoes/retornos': { corpo: [] },
       'GET /inscricoes/para-fazer': { corpo: { itens: [], total: 0 } }, 'GET /inscricoes/destaques': { corpo: { escolhidas: [], disponiveis: [] } } }
     // Nada na página da consultoria: as telas de acesso pausado e encerrado perguntam, para oferecer a retirada.
-    : { 'GET /aluno/avaliacao': { corpo: { paginaPublicada: false, nomeCurto: '', iniciais: '', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [] } } };
+    : { 'GET /aluno/avaliacao': { corpo: { paginaPublicada: false, nomeCurto: '', iniciais: '', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [] } },
+      // A Conta e as telas de bloqueio perguntam: desligado, como nasce (item 45).
+      'GET /aluno/feedback-em-post': { corpo: { autorizadoEm: null, versao: 1, texto: TERMO_DO_FEEDBACK } } };
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }
 

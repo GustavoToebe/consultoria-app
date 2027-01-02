@@ -1,6 +1,6 @@
 import type { PaginaDoPost } from '../api/posts';
 import type { CartaoDeResposta } from './respostasDaRevisao';
-import { LIMITES_DO_POST, PAGINAS_MAXIMAS } from './post';
+import { LIMITES_DO_POST, novaPagina, PAGINAS_MAXIMAS, type PaginaEmEdicao } from './post';
 
 /**
  * O feedback do aluno em um post: o que ele escreveu na atualização vira os balões da página Feedbacks. O texto nunca muda sozinho:
@@ -13,10 +13,12 @@ export interface RespostaParaOPost { id: string; pergunta: string; texto: string
 export interface FeedbackDoAluno { texto: string; origem: string }
 
 /**
- * Desligado até as telas do item 45 (`docs/planos/criador-de-posts-24-12.md`): a do aluno autorizar e a da revisão mostrar o
- * estado. Ligar junto com elas, a Ajuda e a novidade. A API já recusa o texto de quem não autorizou.
+ * Item 45 de `docs/planos/criador-de-posts-24-12.md`. Falso esconde o convite a autorizar e o "Usar em um post"; retirar e os
+ * avisos do editor continuam. A API recusa o texto de quem não autorizou de qualquer jeito.
  */
-export const FEEDBACK_EM_POST_LIGADO: boolean = false;
+export const FEEDBACK_EM_POST_LIGADO: boolean = true;
+export const SEM_AUTORIZACAO_DO_ALUNO = 'FEEDBACK_EM_POST_NAO_AUTORIZADO';
+export const SEM_CONFERIR_O_TRECHO = 'FEEDBACK_EM_POST_SEM_CONFIRMACAO';
 /** Quantos feedbacks cabem num post só de feedbacks. */
 export const FEEDBACKS_MAXIMOS = LIMITES_DO_POST.feedbacks * PAGINAS_MAXIMAS;
 
@@ -40,12 +42,12 @@ export function avisosDoFeedback(texto: string, nomeDoAluno: string | null): str
 }
 
 /** Por que ainda não dá para usar os textos escolhidos; `null` quando dá. */
-export function motivoDosFeedbacks({ textos, guardados, autorizou }: { textos: readonly string[]; guardados: number; autorizou: boolean }): string | null {
+export function motivoDosFeedbacks({ textos, guardados, conferiu }: { textos: readonly string[]; guardados: number; conferiu: boolean }): string | null {
   if (!textos.length) return 'Escolha uma resposta.';
   if (textos.some((t) => !t.trim())) return 'Há um texto em branco.';
   if (textos.some((t) => t.trim().length > LIMITES_DO_POST.feedback)) return `Deixe cada texto com até ${LIMITES_DO_POST.feedback} letras.`;
   if (textos.length + guardados > FEEDBACKS_MAXIMOS) return `Um post leva até ${FEEDBACKS_MAXIMOS} feedbacks.`;
-  return autorizou ? null : 'Confirme que o aluno autorizou.';
+  return conferiu ? null : 'Marque que você conferiu o trecho.';
 }
 
 /** Três balões por página, na ordem em que foram escolhidos; a página leva as origens dos balões dela. */
@@ -56,6 +58,16 @@ export function paginasDeFeedbacks(feedbacks: readonly FeedbackDoAluno[]): Parti
     return { tipo: 'FEEDBACKS', titulo: 'Feedbacks', itens: daPagina.map((f) => f.texto), origens: [...new Set(daPagina.map((f) => f.origem))] };
   });
 }
+
+export const temTextoDeAluno = (p: PaginaDoPost): boolean => !!p.origens?.length;
+/** O post sem nenhuma página com texto de aluno; nunca fica sem página. */
+export function semTextoDeAluno(paginas: readonly PaginaEmEdicao[]): PaginaEmEdicao[] {
+  const ficam = paginas.filter((p) => !temTextoDeAluno(p));
+  return ficam.length ? ficam : [novaPagina()];
+}
+/** A API manda a página em branco, com as origens, a quem não pode ler o que o aluno escreveu. */
+export const textoEscondido = (p: PaginaDoPost): boolean => temTextoDeAluno(p)
+  && ![p.titulo, p.texto, p.textoAlternativo, ...p.itens, ...p.colunas.flatMap((c) => [c.titulo, ...c.itens])].some((t) => t.trim());
 
 let guardado: { usuarioId: string; feedbacks: FeedbackDoAluno[] } | null = null;
 

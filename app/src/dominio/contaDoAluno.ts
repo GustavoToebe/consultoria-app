@@ -37,7 +37,7 @@ export const SECOES_DA_CONTA: readonly { chave: ChaveDaSecao; titulo: string; co
  * de sempre: o plano só com o financeiro ligado (sem internet ele diz que espera a conexão); o convite só com internet ou
  * com o dado já lido (também some com o 404 da consultoria sem link); contratos e "Sua consultoria" só quando marcados
  * (ausente = não existe); a zona de perigo só com sessão no servidor (`perigo`; ausente = existe). Perfil, App, Privacidade
- * e Conta sempre têm linha (a foto, Aparência, Termos, Sair).
+ * e Conta sempre têm linha (a foto, Aparência, Página da consultoria, Sair).
  */
 export function secoesVisiveis(existe: { plano: boolean; convite: boolean; contratos?: boolean; consultoria?: boolean; perigo?: boolean }) {
   const visivel: Record<string, boolean> = { contratos: false, consultoria: false, perigo: true, ...existe };

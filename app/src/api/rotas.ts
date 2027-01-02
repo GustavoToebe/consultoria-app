@@ -988,7 +988,7 @@ export const definirUsoDeImagem = (autorizado: boolean) =>
 export interface FeedbackEmPost { autorizadoEm: string | null; versao: number; texto: string }
 export const feedbackEmPost = () =>
   requisicao<FeedbackEmPost>("/aluno/feedback-em-post");
-export const definirFeedbackEmPost = (autorizado: boolean, versao: number) =>
+export const definirFeedbackEmPost = (autorizado: boolean, versao?: number) =>
   requisicao<FeedbackEmPost>("/aluno/feedback-em-post", {
     metodo: "PUT",
     corpo: { autorizado, versao },
