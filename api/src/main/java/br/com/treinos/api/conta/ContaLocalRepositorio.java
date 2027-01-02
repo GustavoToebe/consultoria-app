@@ -201,6 +201,13 @@ public class ContaLocalRepositorio {
                 rs -> rs.next() ? data(rs.getDate(1)) : null, consultoriaId);
     }
 
+    /** Consultorias do plano {@code TESTE} que podem ter aviso do fim do teste em {@code hoje}; quem chama confere uma a uma. */
+    public List<UUID> consultoriasNoFimDoTeste(LocalDate hoje) {
+        return jdbc.queryForList("select consultoria_id from direitos_locais where plano_codigo = 'TESTE' "
+                        + "and (vigente_ate is null or vigente_ate between ? and ?)",
+                UUID.class, Date.valueOf(hoje.minusDays(1)), Date.valueOf(hoje.plusDays(1)));
+    }
+
     public Optional<DireitosLocais> direitos(UUID consultoriaId) {
         return jdbc.query("select contratacao_id, versao, situacao, acesso_liberado, motivo_bloqueio, vigente_ate, "
                         + "plano_codigo, plano_nome, limites::text, funcionalidades, confirmado_em, "

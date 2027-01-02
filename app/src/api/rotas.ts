@@ -287,6 +287,7 @@ import type {
   VersaoDetalhe,
   PreferenciaDoLembrete,
   PreferenciasDePush,
+  PreferenciasDoSino,
   ReengajamentoConfiguracao,
   RegrasDeAtencaoResposta,
   RegrasDoAlunoResposta,
@@ -736,6 +737,13 @@ export const obterPreferenciasDePush = () =>
   requisicao<PreferenciasDePush>("/eu/preferencias-de-push");
 export const salvarPreferenciasDePush = (corpo: PreferenciasDePush) =>
   requisicao<PreferenciasDePush>("/eu/preferencias-de-push", {
+    metodo: "PUT",
+    corpo,
+  });
+export const obterPreferenciasDoSino = () =>
+  requisicao<PreferenciasDoSino>("/notificacoes/preferencias");
+export const salvarPreferenciasDoSino = (corpo: Partial<PreferenciasDoSino>) =>
+  requisicao<PreferenciasDoSino>("/notificacoes/preferencias", {
     metodo: "PUT",
     corpo,
   });
@@ -3252,6 +3260,17 @@ export const alterarContratacao = (
 ) =>
   requisicao<ContratacaoResponse>(`/contratacoes/${seg(id)}`, {
     metodo: "PUT",
+    corpo,
+  });
+/** O que a troca de plano faria, sem gravar (recusa com os mesmos erros da troca). */
+export const previaDaTrocaDePlano = (id: string, corpo: import("./financeiroTipos").TrocarPlanoRequest) =>
+  requisicao<import("./financeiroTipos").TrocaDePlanoResponse>(`/contratacoes/${seg(id)}/trocar-plano/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const trocarPlanoDaContratacao = (id: string, corpo: import("./financeiroTipos").TrocarPlanoRequest) =>
+  requisicao<import("./financeiroTipos").TrocaDePlanoResponse>(`/contratacoes/${seg(id)}/trocar-plano`, {
+    metodo: "POST",
     corpo,
   });
 export const mudarSituacaoDaContratacao = (

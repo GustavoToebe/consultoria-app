@@ -2,6 +2,7 @@ package br.com.treinos.api.notificacoes;
 
 import br.com.treinos.api.notificacoes.NotificacaoService.Contagem;
 import br.com.treinos.api.notificacoes.NotificacaoService.Lista;
+import br.com.treinos.api.notificacoes.NotificacaoService.PreferenciasDoSino;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -10,6 +11,8 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -58,6 +61,20 @@ public class NotificacoesController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void desmarcarLida(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
         notificacoes.desmarcarLida(eu.usuarioId(), eu.papel(), eu.suporte(), id);
+    }
+
+    /** O que a própria conta quer ver no sino (os avisos da equipe que dá para desligar). */
+    @PreAuthorize("hasRole('TREINADOR')")
+    @GetMapping("/notificacoes/preferencias")
+    public PreferenciasDoSino preferencias(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return notificacoes.preferencias(eu.usuarioId());
+    }
+
+    @PreAuthorize("hasRole('TREINADOR')")
+    @PutMapping("/notificacoes/preferencias")
+    public PreferenciasDoSino salvarPreferencias(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                 @RequestBody PreferenciasDoSino corpo) {
+        return notificacoes.alterarPreferencias(eu.usuarioId(), corpo);
     }
 
     @PreAuthorize("hasAnyRole('TREINADOR','ALUNO')")

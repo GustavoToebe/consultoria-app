@@ -2,6 +2,7 @@ import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { esquecerDestinoDoLink } from '../../dominio/destinoDoLink';
 import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
 import { primeiraTelaPermitida } from '../../dominio/primeiraTela';
 import { telasDaOrigem, telasPermitidas } from '../../dominio/telas';
@@ -112,6 +113,8 @@ export default function LayoutTreinador() {
   // "Continuar"). Decidido no próprio render, porque num efeito a árvore já teria sido desmontada. Quem abre o app já
   // bloqueado vai direto à tela do fim.
   const dentro=!!usuario;
+  // O link "Escolher plano" do e-mail já cumpriu o papel quando a área abre com sessão (mesmo que a tela recuse o perfil).
+  useEffect(()=>{if(dentro) esquecerDestinoDoLink();},[dentro]);
   const [visto,setVisto]=useState({dentro,testeEncerrado});
   const [seguraEm,setSeguraEm]=useState<string|null>(null);
   if(visto.dentro!==dentro||visto.testeEncerrado!==testeEncerrado){

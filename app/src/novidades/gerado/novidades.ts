@@ -65,6 +65,46 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-avisos-do-fim-do-teste",
+    "data": "2027-01-01",
+    "titulo": "O fim do teste grátis agora chega por e-mail e notificação",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "CONTA_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/minha-conta",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O administrador é avisado quando faltam 2 dias, no último dia e quando o teste acaba, com o botão para escolher o plano.",
+    "corpo": "- Cada aviso chega uma vez, só para o administrador da consultoria.\n- Quem já escolheu um plano não recebe.",
+    "prs": [
+      678
+    ]
+  },
+  {
+    "id": "nov-2027-01-avisos-no-sino",
+    "data": "2027-01-01",
+    "titulo": "Mais avisos no sino, e você escolhe quais",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/ajustes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O sino avisa atraso na atualização, contrato assinado e cobrança paga online. Em Aparência e preferências você liga e desliga os seus.",
+    "corpo": "- Também dá para desligar a resposta de aluno às mensagens e o interessado novo.\n- Cada pessoa só vê o que o perfil dela permite.\n- Os avisos novos aparecem só no sino, sem notificação no celular.",
+    "prs": [
+      677
+    ]
+  },
+  {
     "id": "nov-2027-01-cor-do-tipo-de-serie",
     "data": "2027-01-01",
     "titulo": "Escolha a cor de cada tipo de série",
@@ -166,6 +206,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Novo aluno:** depois de salvar, uma folha reúne enviar acesso, usar pacote (entra como rascunho) e contratar plano. Tudo é opcional.\n- **Automações, Para revisar:** Enviar todos no app mostra cada mensagem antes, para você desmarcar quem não deve receber.",
     "prs": [
       675
+    ]
+  },
+  {
+    "id": "nov-2027-01-link-com-nome",
+    "data": "2027-01-01",
+    "titulo": "Sua página de profissional com o seu nome no link",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "VITRINE_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/vitrine/perfil-profissional",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Vitrine, Perfil profissional, escolha um link como overtraining.app/t/seu-nome. Ele mostra nome e imagem ao ser colado no WhatsApp e no Instagram e tem QR code para baixar.",
+    "corpo": "- O endereço é único e o link antigo, o do código, continua funcionando.\n- Se você trocar o nome, os anteriores continuam seus e levam à página nova.",
+    "prs": [
+      679
     ]
   },
   {
@@ -347,6 +408,48 @@ export const NOVIDADES: readonly Novidade[] = [
     "resumo": "O aplicativo de computador tem a sua lista de tarefas, com dia, hora, repetição e o aluno ligado a cada uma.",
     "corpo": "Fica no menu, em Acompanhamento, e só você vê a sua lista.\n\n- Escreva e aperte Enter para criar; toque na bolinha para concluir.\n- Com hora, o computador avisa quando ela chega, com o aplicativo aberto.\n- Na ficha do aluno, **Criar tarefa** já abre com ele escolhido.",
     "prs": []
+  },
+  {
+    "id": "nov-2027-01-trazer-alimentos",
+    "data": "2027-01-01",
+    "titulo": "Traga a sua planilha de alimentos pelo Trazer pronto",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Biblioteca",
+    "para": [
+      "BIBLIOTECA_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/biblioteca",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Biblioteca › Alimentos, o botão Trazer pronto lê a sua planilha ou o texto copiado dela, mostra o que achou e só então grava.",
+    "corpo": "- Quem já está na biblioteca com o mesmo nome fica como está.\n- A TACO já está no app: não precisa trazer.",
+    "prs": [
+      677
+    ]
+  },
+  {
+    "id": "nov-2027-01-trocar-plano-sem-encerrar",
+    "data": "2027-01-01",
+    "titulo": "Troque o plano do aluno sem encerrar a contratação",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na ficha do aluno, Trocar plano mostra o antes e o depois da contratação e de cada cobrança em aberto, e só grava quando você confirma. Na Visão geral do Financeiro, o recebido por plano agora fecha com o total, com a linha Avulsas e acordos.",
+    "corpo": "- Escolha se o valor novo vale **no próximo ciclo** ou **agora**. Treino e dieta mudam na hora, nas duas opções.\n- Cobranças pagas e vencidas não mudam.\n- Se a primeira cobrança do plano novo ficar longe, a data aparece em destaque antes de confirmar.",
+    "prs": [
+      676
+    ]
   },
   {
     "id": "nov-2027-01-varios-suplementos-de-uma-vez",

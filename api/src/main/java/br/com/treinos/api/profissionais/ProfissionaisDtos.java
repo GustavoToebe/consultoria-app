@@ -28,6 +28,11 @@ public final class ProfissionaisDtos {
 
     public record PublicacaoRequest(boolean publicado) { }
 
+    public record EnderecoRequest(String endereco) { }
+
+    /** Para onde um {@code /t/nome} leva: o perfil e o nome em uso (diferente do pedido quando o link é antigo). */
+    public record EnderecoPublico(String codigo, String endereco) { }
+
     /** O número conferido e a {@code versao} lida: se o perfil mudou desde então, 409. */
     public record VerificacaoRequest(String registroProfissional, String fonte, LocalDate validaAte, Long versao) { }
 
@@ -39,13 +44,13 @@ public final class ProfissionaisDtos {
                                  Long precoMensalCentavos, boolean mostrarPlanos, String avaliacaoInicial, String whatsapp,
                                  String registroProfissional, Verificacao verificacao, boolean temFoto, Instant fotoAtualizadaEm,
                                  Long versao, List<ItemDaOferta> oferta, UUID planoDestacadoId, boolean temCapa,
-                                 Instant capaAtualizadaEm) {
+                                 Instant capaAtualizadaEm, String endereco) {
 
         /** Para a equipe ver os dos outros: o número só interessa ao dono (e a quem consentiu o contato). */
         PerfilResponse semWhatsapp() {
             return new PerfilResponse(id, codigo, publicado, nomePublico, apresentacao, formacao, especialidades, atendeOnline,
                     atendePresencial, cidade, uf, precoMensalCentavos, mostrarPlanos, avaliacaoInicial, null, registroProfissional,
-                    verificacao, temFoto, fotoAtualizadaEm, versao, oferta, planoDestacadoId, temCapa, capaAtualizadaEm);
+                    verificacao, temFoto, fotoAtualizadaEm, versao, oferta, planoDestacadoId, temCapa, capaAtualizadaEm, endereco);
         }
     }
 
@@ -60,7 +65,7 @@ public final class ProfissionaisDtos {
                                 String avaliacaoInicial, String registroProfissional, LocalDate registroConferidoEm, boolean temFoto,
                                 Instant fotoAtualizadaEm, boolean temWhatsapp, List<PlanoDoPerfil> planos, MarcaDaLoja marca,
                                 String codigoDaLoja, String textoConsentimento, List<AtendimentoDoPerfil> atendimentos,
-                                List<ItemDaOferta> oferta, boolean temCapa, Instant capaAtualizadaEm) { }
+                                List<ItemDaOferta> oferta, boolean temCapa, Instant capaAtualizadaEm, String endereco) { }
 
     /** Um link de reserva ativo do profissional (`/reservar/<codigo>`). */
     public record AtendimentoDoPerfil(String codigo, String nome, int duracaoMinutos) { }

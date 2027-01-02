@@ -204,6 +204,18 @@ class CalendarioDeCobrancaTest {
     }
 
     @Test
+    void cobrancaAnteriorAAncoraNaoELidaComAPeriodicidadeNova() {
+        // Mensal pago em 01/01, trocado para anual (âncora 01/02): a paga cobre até a âncora, não até 2028.
+        assertThat(CalendarioDeCobranca.ancoraDaRetomada(d("2027-02-12"), PeriodoDoPlano.ANUAL, d("2027-02-01"), d("2027-01-01")))
+                .isEqualTo(d("2027-02-12"));
+        assertThat(CalendarioDeCobranca.proximaCompetencia(d("2027-02-12"), PeriodoDoPlano.ANUAL, d("2027-02-01"), d("2027-01-01")))
+                .isEqualTo(d("2027-02-12"));
+        // Anual pago em 01/01/2027, trocado para mensal (âncora 01/01/2028): o ano pago continua coberto.
+        assertThat(CalendarioDeCobranca.ancoraDaRetomada(d("2027-03-10"), PeriodoDoPlano.MENSAL, d("2028-01-01"), d("2027-01-01")))
+                .isEqualTo(d("2028-01-01"));
+    }
+
+    @Test
     void retomadaRecolocaAAncoraNoDiaDaRetomada() {
         // Depois de uma pausa a âncora é o dia da retomada: as competências seguem dele, não do início antigo.
         LocalDate ancora = d("2027-06-17");

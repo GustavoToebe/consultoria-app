@@ -103,6 +103,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const mapa: RespostasApi = {
     'GET /actuator/health': { corpo: { status: 'UP' } },
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },
+    // "Avisos no sino" em Aparência e preferências (V626): tudo ligado; o `avisos-do-sino.spec.ts` troca.
+    'GET /notificacoes/preferencias': { corpo: { atraso: true, mensagem: true, contrato: true, cobrancaPaga: true, interessado: true } },
     'POST /auth/refresh': erroApi(401, 'Sessão expirada.'),
     // O app do aluno busca as séries já gravadas no servidor ao abrir; sem histórico nos testes.
     // Só contagens, na tela do fim do teste e nos planos; o `assinatura-teste-encerrado.spec.ts` troca.

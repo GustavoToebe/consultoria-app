@@ -27,6 +27,16 @@ export function ehAtrasoDePagamento(erro: unknown): boolean {
   return ehBloqueioCom(erro, MOTIVO_ATRASO_PAGAMENTO);
 }
 
+/**
+ * O 403 do teste encerrado para as telas do fim: se é aluno e, só na entrada com senha ou código, o WhatsApp público da
+ * consultoria (para o "Falar com o treinador"; sem ele, o botão não aparece). `null` se o erro é outro.
+ */
+export function bloqueioDoTeste(erro: unknown): { aluno: boolean; whatsappDoTreinador: string | null } | null {
+  if (!ehTesteEncerrado(erro)) return null;
+  const campo = (nome: string) => (erro as ErroApi).campos.find((c) => c.field === nome)?.message || null;
+  return { aluno: campo('PAPEL') === 'ALUNO', whatsappDoTreinador: campo('WHATSAPP_DO_TREINADOR') };
+}
+
 function ehBloqueioCom(erro: unknown, motivo: string): boolean {
   return erro instanceof ErroApi && erro.status === 403 && erro.codigo === CODIGO_ACESSO_BLOQUEADO
     && erro.campos[0]?.field === motivo;

@@ -136,6 +136,56 @@ export interface ContratacaoResponse {
   contrato?: ResumoDoContrato | null;
 }
 
+/**
+ * `POST /contratacoes/{id}/trocar-plano` e `/trocar-plano/previa` (mesmo corpo; `FINANCEIRO_ALTERAR`). A periodicidade é a do
+ * plano novo. `valorCentavos` ausente = o do plano novo (diferente dele exige `motivoValor`); `diaVencimento` ausente = o atual.
+ */
+export type EfeitoDaTroca = 'PROXIMO_CICLO' | 'IMEDIATO';
+
+export interface TrocarPlanoRequest {
+  planoComercialId: string;
+  valorCentavos?: number;
+  motivoValor?: string;
+  diaVencimento?: number;
+  efeito: EfeitoDaTroca;
+  versao: number;
+}
+
+export interface TermosDaContratacao {
+  planoComercialId: string;
+  planoNome: string;
+  periodicidade: PeriodoDoPlano;
+  valorCentavos: number;
+  diaVencimento: number;
+  minimoAte: string | null;
+  incluiTreino: boolean;
+  incluiDieta: boolean;
+}
+
+/** Só as mensalidades abertas que ainda não venceram (e a que a troca cria): pagas e vencidas não aparecem nem mudam. */
+export interface MudancaNaCobranca {
+  /** Nulo na `CRIADA`. */
+  cobrancaId: string | null;
+  competencia: string;
+  acao: 'REFEITA' | 'CANCELADA' | 'CRIADA' | 'MANTIDA';
+  /** Só na `MANTIDA`. */
+  motivo: 'CICLO_EM_CURSO' | 'COM_DESCONTO' | 'SEM_MUDANCA' | null;
+  valorAntesCentavos: number | null;
+  vencimentoAntes: string | null;
+  valorDepoisCentavos: number | null;
+  vencimentoDepois: string | null;
+  /** Havia link ou pagamento gerado no provedor e ele sai do app (na InfinitePay o link antigo ainda aceita pagamento). */
+  pagamentoGeradoDeixaDeValer: boolean;
+}
+
+export interface TrocaDePlanoResponse {
+  /** Nula na prévia. */
+  contratacao: ContratacaoResponse | null;
+  antes: TermosDaContratacao;
+  depois: TermosDaContratacao;
+  cobrancas: MudancaNaCobranca[];
+}
+
 /** Como a contratação cobra (D1): ausente no corpo do contratar = `RECORRENTE`. */
 export type ModoDeCobranca = 'RECORRENTE' | 'PARCELADO_FIXO' | 'SALDO_ABERTO';
 
@@ -762,8 +812,9 @@ export interface PorForma {
   valorCentavos: number;
 }
 
+/** A linha "Avulsas e acordos" (pagas sem contratação) tem `planoId` nulo: as linhas somam o "Recebido". */
 export interface PorPlano {
-  planoId: string;
+  planoId: string | null;
   nome: string;
   cobrancas: number;
   valorCentavos: number;

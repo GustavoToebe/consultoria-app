@@ -13,7 +13,7 @@ Na web e no celular não há menu, rota nem aviso de nada disso. As imagens de r
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | D1 | Dono da tarefa | Cada membro vê e altera só as próprias; nem o administrador vê as dos outros. Outra pessoa ou consultoria = 404. Delegar fica fora | pedido |
-| D2 | Onde ficam as tarefas | No servidor (`tarefa`, V627 provisória). Sem internet, como o resto do app do treinador: mostra o último carregado em memória; criar e concluir falham com erro, sem fila nova | pedido |
+| D2 | Onde ficam as tarefas | No servidor (`tarefa`, V626). Sem internet, como o resto do app do treinador: mostra o último carregado em memória; criar e concluir falham com erro, sem fila nova | pedido |
 | D3 | Alarmes, temporizadores e histórico de foco | Banco local criptografado, separados por conta; quem conta é o Rust (PR 2) | pedido |
 | D4 | Chave de funcionalidade | Nasce ligado, sem variável | pedido ("Liga") |
 | D5 | Permissão | Qualquer membro da equipe; ligar a um aluno pede `ALUNO_LER` e o escopo, a um interessado `INSCRICAO_LER`. Sem permissão nova | implementação |

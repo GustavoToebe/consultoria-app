@@ -8,7 +8,7 @@ import { apareceNaInscricao } from './planosDaInscricao';
  */
 
 /** Meses de cada periodicidade para o equivalente mensal (D1); mensal e parcela única não têm equivalente. */
-const MESES: Partial<Record<PeriodoDoPlano, number>> = { TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 };
+export const MESES: Partial<Record<PeriodoDoPlano, number>> = { TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 };
 
 /** Valor ÷ meses da periodicidade, arredondado ao centavo; `null` no mensal, na parcela única e sem valor. */
 export function equivalenteMensalCentavos(valorCentavos: number | null | undefined, periodicidade: PeriodoDoPlano): number | null {

@@ -10,7 +10,7 @@ const PERFIL: PerfilProfissional = {
   id: 'p1', codigo: 'codigo-ficticio-1', publicado: false, nomePublico: 'Profissional Fictício', apresentacao: null, formacao: null,
   especialidades: null, atendeOnline: true, atendePresencial: false, cidade: null, uf: null, precoMensalCentavos: 20000,
   mostrarPlanos: false, avaliacaoInicial: null, whatsapp: null, registroProfissional: null, verificacao: null, temFoto: false,
-  fotoAtualizadaEm: null, versao: 3, oferta: [], planoDestacadoId: null, temCapa: false, capaAtualizadaEm: null,
+  fotoAtualizadaEm: null, versao: 3, oferta: [], planoDestacadoId: null, temCapa: false, capaAtualizadaEm: null, endereco: null,
 };
 
 describe('profissionais', () => {

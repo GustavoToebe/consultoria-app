@@ -12,6 +12,8 @@ import br.com.treinos.api.pagamentos.PagamentosDtos.PreviaDoContrato;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PreviaDoContratoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PreviaDoEncerramento;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ResumoDaSaidaDoAluno;
+import br.com.treinos.api.pagamentos.PagamentosDtos.TrocaDePlanoResponse;
+import br.com.treinos.api.pagamentos.PagamentosDtos.TrocarPlanoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.VersaoRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -91,6 +93,20 @@ public class ContratacaoController {
     @PutMapping("/contratacoes/{id}")
     public ContratacaoResponse alterar(@PathVariable UUID id, @Valid @RequestBody AlterarContratacaoRequest r) {
         return contratacoes.alterar(id, r);
+    }
+
+    /** Troca o plano comercial sem encerrar; refaz só as mensalidades abertas que não venceram. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/trocar-plano")
+    public TrocaDePlanoResponse trocarPlano(@PathVariable UUID id, @Valid @RequestBody TrocarPlanoRequest r) {
+        return contratacoes.trocarPlano(id, r);
+    }
+
+    /** O que a troca faria, sem gravar nada; recusa com os mesmos erros. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/contratacoes/{id}/trocar-plano/previa")
+    public TrocaDePlanoResponse previaDaTroca(@PathVariable UUID id, @Valid @RequestBody TrocarPlanoRequest r) {
+        return contratacoes.previaDaTroca(id, r);
     }
 
     @PreAuthorize(ALTERAR)

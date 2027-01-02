@@ -1,6 +1,7 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.notificacoes.AvisosParaAEquipe;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.DadosDoPagamento;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.Reservado;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.Travado;
@@ -100,11 +101,14 @@ class ConclusaoDoAvisoKiwify {
     private final Travas travas;
     private final BaixaDeCobranca baixa;
     private final Auditoria auditoria;
+    private final AvisosParaAEquipe avisosDaEquipe;
 
     ConclusaoDoAvisoKiwify(AvisoDePagamentoRepositorio avisos, CredencialKiwifyRepository credenciais, CifraDePagamento cifra,
                            PlanoComercialRepository planos, ContratacaoAlunoRepository contratacoes,
                            CobrancaAlunoRepository cobrancas, KiwifyBuscas alunos, Travas travas, BaixaDeCobranca baixa,
-                           Auditoria auditoria) {
+                           Auditoria auditoria,
+                           AvisosParaAEquipe avisosDaEquipe) {
+        this.avisosDaEquipe = avisosDaEquipe;
         this.avisos = avisos;
         this.credenciais = credenciais;
         this.cifra = cifra;
@@ -267,8 +271,11 @@ class ConclusaoDoAvisoKiwify {
             return;
         }
         // A venda não traz a data do pagamento que sirva de dia civil: vale o dia em que a consulta a viu (Brasília).
-        baixa.baixarDoProvedor(cobrancaId, new Baixa(PROVEDOR, FormaDePagamento.KIWIFY, LocalDate.now(Fuso.BRASILIA), null, null,
+        var resultado = baixa.baixarDoProvedor(cobrancaId, new Baixa(PROVEDOR, FormaDePagamento.KIWIFY, LocalDate.now(Fuso.BRASILIA), null, null,
                 null, aviso.referencia()));
+        if (resultado.mudou()) {
+            avisosDaEquipe.cobrancaPaga(resultado.cobranca().getAlunoId(), cobrancaId);
+        }
         avisos.encerrar(aviso.consultoriaId(), aviso.id(), "APLICADO", null, valor, cobrancaId, dados);
         auditoria.registrarDoSistema(aviso.consultoriaId(), "PAGAMENTO_ONLINE_CONFIRMADO", "COBRANCA", cobrancaId,
                 RESUMO_CONFIRMADO);
