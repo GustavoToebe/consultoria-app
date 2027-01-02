@@ -1477,6 +1477,9 @@ for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'],
       await expect(page.getByText('Sem correspondência na biblioteca: sup inc.')).toBeVisible();
       await expect(page.getByText('Série sem repetições no documento: sup inc.')).toBeVisible();
       await capturar(page, `migracao-revisao-${largura}-${tema}`);
+      await expect(page.getByText('1 exercício vai entrar sem ligação', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Ligar agora', exact: true }).click();
+      await expect(page.getByRole('heading', { name: ETAPA3 })).toBeInViewport();
 
       await page.getByRole('button', { name: 'Ver a origem de sup inc' }).click();
       await expect(page.getByText('sup inc 4x10', { exact: true }).last()).toBeVisible();

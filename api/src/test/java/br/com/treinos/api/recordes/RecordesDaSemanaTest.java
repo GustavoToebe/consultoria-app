@@ -43,6 +43,42 @@ class RecordesDaSemanaTest {
         assertThat(r).extracting(ComRecorde::origem).containsExactly("qua-maior");
     }
 
+    /** Item 52: ligar etiqueta o passado. Ele não pode virar recorde nem derrubar um já dado; só compara dali em diante. */
+    @Test
+    void serieLigadaDepoisNaoERecordeESoEntraNaBaseDepoisDoDiaDaLigacao() {
+        var base = RecordesPessoais.melhores(List.of(new Marca(new BigDecimal("40"), 10)));
+        LocalDate ligadaEm = QUA;
+        List<ComRecorde<String>> r = RecordesDaSemana.doPeriodo(base, List.of(
+                // 100 kg etiquetado: não é recorde e não tira o recorde de 50 kg de terça, anterior à ligação.
+                new SerieDoPeriodo<>(SEG, 1, new Marca(new BigDecimal("100"), 10), "ligada-seg", ligadaEm),
+                new SerieDoPeriodo<>(QUA, 1, new Marca(new BigDecimal("110"), 10), "ligada-no-dia", ligadaEm),
+                s(SEG.plusDays(1), 1, "50", 10, "nativa-ter"),
+                // Depois do dia da ligação, compara com o que foi etiquetado: 90 kg não é recorde de carga, 120 é.
+                s(SEG.plusDays(3), 1, "90", 10, "qui-menor"),
+                s(SEG.plusDays(4), 1, "120", 10, "sex-maior")));
+
+        assertThat(r).extracting(ComRecorde::origem).containsExactly("nativa-ter", "sex-maior");
+    }
+
+    @Test
+    void serieRegistradaDepoisDoDiaDaLigacaoContaComoQualquerOutra() {
+        var base = RecordesPessoais.melhores(List.of(new Marca(new BigDecimal("40"), 10)));
+        List<ComRecorde<String>> r = RecordesDaSemana.doPeriodo(base, List.of(
+                new SerieDoPeriodo<>(QUA, 1, new Marca(new BigDecimal("50"), 10), "depois", SEG)));
+
+        assertThat(r).extracting(ComRecorde::origem).containsExactly("depois");
+    }
+
+    @Test
+    void soSeriesLigadasNaoCriamRecordeMasViramBase() {
+        List<ComRecorde<String>> r = RecordesDaSemana.doPeriodo(null, List.of(
+                new SerieDoPeriodo<>(SEG, 1, new Marca(new BigDecimal("50"), 10), "ligada-1", QUA),
+                new SerieDoPeriodo<>(QUA, 1, new Marca(new BigDecimal("60"), 10), "ligada-2", QUA),
+                s(SEG.plusDays(3), 1, "70", 10, "depois")));
+
+        assertThat(r).extracting(ComRecorde::origem).containsExactly("depois");
+    }
+
     @Test
     void serieQueNaoContaNaoERecordeNemMudaABase() {
         var base = RecordesPessoais.melhores(List.of(new Marca(new BigDecimal("60"), 10)));

@@ -3619,3 +3619,23 @@ export type CadastroDaConversa = { alunoId: string } | { inscricaoId: string };
 // Mensagens · T-006
 
 // Mensagens · T-007
+
+// Troca de exercício (item 52): `/ligacoes-de-exercicio`.
+export interface NomeSemLigacao { nome: string; cardio: boolean; alunos: number; modelos: number }
+export interface PendentesDeLigacao { trocaLivreLigada: boolean; nomes: NomeSemLigacao[] }
+export interface ExercicioDoCatalogoParaLigar { id: string; nome: string; cardio: boolean; grupoMuscular: string | null }
+/** Exatamente um de `exercicioId` ou `catalogoId` (copia para a biblioteca; exige `BIBLIOTECA_ALTERAR`). */
+export interface ItemParaLigar { nome: string; cardio: boolean; exercicioId?: string; catalogoId?: string }
+export interface ResultadoDaLigacao {
+  nome: string;
+  cardio: boolean;
+  ligado: boolean;
+  motivo: 'EXERCICIO_NAO_ENCONTRADO' | 'TIPO_DIFERENTE' | 'NADA_A_LIGAR' | null;
+  exercicioId: string | null;
+  alunos: number;
+  modelos: number;
+  series: number;
+}
+export interface NomeLigado { nome: string; cardio: boolean; exercicioId: string; exercicioNome: string; alunos: number; modelos: number; ligadoEm: string }
+export interface ItemParaDesfazer { nome: string; cardio: boolean; exercicioId: string }
+export interface LigacaoDesfeita extends ItemParaDesfazer { alunos: number; modelos: number; series: number }

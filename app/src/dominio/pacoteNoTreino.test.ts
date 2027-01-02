@@ -85,6 +85,28 @@ describe('pacoteParaGuardar', () => {
   });
 });
 
+describe('ligação de exercício no meio do treino (mesma versão)', () => {
+  const comId = (exercicioId: string | null, extra: Partial<PainelAluno> = {}) => pacote('v1', {
+    treino: { versaoId: 'v1', conteudo: { sessoes: [{ uid: 's1', exercicios: [{ uid: 'e1', exercicioId }] }] } } as unknown as PainelAluno['treino'],
+    ...extra,
+  });
+  const idDe = (p: PainelAluno) => p.treino?.conteudo.sessoes[0]?.exercicios[0]?.exercicioId;
+  const guardar = (salvo: PainelAluno, novo: PainelAluno, andamento: AndamentoNoAparelho) =>
+    pacoteParaGuardar({ salvo, novo, andamento, hoje: HOJE, agora: AGORA });
+
+  it('treinando, a tela não muda: o treino guardado fica, sem retenção, e o resto é o novo', () => {
+    const r = guardar(comId(null), comId('supino', { ultimasCargasLivres: { supino: carga(40, '2026-10-12') } }), { ...parado, registros: [serie(5)] });
+    expect(idDe(r)).toBeNull();
+    expect(r.retencao).toBeUndefined();
+    expect(r.ultimasCargasLivres?.supino).toEqual(carga(40, '2026-10-12'));
+  });
+
+  it('parado, a ligação (e o desfazer) entra no primeiro pacote', () => {
+    expect(idDe(guardar(comId(null), comId('supino'), parado))).toBe('supino');
+    expect(idDe(guardar(comId('supino'), comId(null), parado))).toBeNull();
+  });
+});
+
 describe('podeGravarNoTreino (versão nova já baixada)', () => {
   const guardar = (salvo: PainelAluno, andamento: AndamentoNoAparelho) =>
     pacoteParaGuardar({ salvo, novo: pacote('v2'), andamento, hoje: HOJE, agora: AGORA });

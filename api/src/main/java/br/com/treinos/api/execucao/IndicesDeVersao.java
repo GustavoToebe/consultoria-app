@@ -1,5 +1,6 @@
 package br.com.treinos.api.execucao;
 
+import br.com.treinos.api.ligacoes.LigacoesDosPlanos;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.PlanoTreino;
@@ -29,7 +30,8 @@ import java.util.stream.Collectors;
  * A versão publicada é imutável, então o índice fica num LRU de {@value #MAXIMO} entradas por (consultoria, versão). A
  * consultoria da chave é a da linha lida (nunca só a do contexto) e a busca usa a do contexto: uma consultoria nunca acha
  * o índice de outra. A única escrita numa versão publicada é a anonimização do aluno (texto livre e título), que chama
- * {@link #esquecerDoAluno} na mesma transação; mover o plano de pasta chama o mesmo, porque o índice guarda a pasta.
+ * {@link #esquecerDoAluno} na mesma transação; mover o plano de pasta chama o mesmo, porque o índice guarda a pasta, e ligar ou
+ * desfazer a ligação de um exercício (item 52) também, porque o índice já sai com ela aplicada.
  * Versão inexistente não entra no LRU.
  * <p>
  * Invariantes de quem mexer aqui (também no AGENTS.md):
@@ -65,10 +67,20 @@ public class IndicesDeVersao {
     };
     /** Sobe a cada esquecimento: leitura que começou antes não grava o que leu. Guardado por {@code this}. */
     private long geracao;
+    /**
+     * Alunos com mudança em transação aberta: o índice deles não é guardado, para quem esperava a trava não achar o antigo
+     * entre o commit e o {@code afterCompletion}. Guardado por {@code this}.
+     * shortcut: só nesta instância; com mais de uma, o esquecimento precisa avisar as outras.
+     */
+    private final Map<Dono, Integer> emMudanca = new HashMap<>();
+
+    private record Dono(UUID consultoriaId, UUID alunoId) {
+    }
 
     @Autowired
-    public IndicesDeVersao(PlanoTreinoVersaoRepository versoes, PlanoTreinoRepository planos, JsonMapper json) {
-        this(ids -> ler(versoes, planos, json, ids));
+    public IndicesDeVersao(PlanoTreinoVersaoRepository versoes, PlanoTreinoRepository planos, JsonMapper json,
+                           LigacoesDosPlanos ligacoes) {
+        this(ids -> ler(versoes, planos, json, ligacoes, ids));
     }
 
     IndicesDeVersao(Function<Set<UUID>, Map<UUID, Lido>> leitor) {
@@ -110,7 +122,11 @@ public class IndicesDeVersao {
         lidos.forEach((id, l) -> indices.put(id, l.indice()));
         synchronized (this) {
             if (geracao == lidaNa) {
-                lidos.forEach((id, l) -> lru.put(new Chave(l.consultoriaId(), id), l.indice()));
+                lidos.forEach((id, l) -> {
+                    if (!emMudanca.containsKey(new Dono(l.consultoriaId(), l.indice().alunoId()))) {
+                        lru.put(new Chave(l.consultoriaId(), id), l.indice());
+                    }
+                });
             }
         }
         return indices;
@@ -118,18 +134,29 @@ public class IndicesDeVersao {
 
     /**
      * Esquece os índices das versões do aluno (anonimização: o texto livre e o título mudam; mover plano: a pasta muda).
-     * Esquece agora e de novo ao fim da transação, para a leitura de outra requisição entre os dois não deixar o conteúdo antigo no LRU.
+     * Esquece agora e de novo ao fim da transação; entre os dois, o índice do aluno é lido do banco a cada vez.
      */
     public void esquecerDoAluno(UUID consultoriaId, UUID alunoId) {
-        esquecerAgora(consultoriaId, alunoId);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    esquecerAgora(consultoriaId, alunoId);
-                }
-            });
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            esquecerAgora(consultoriaId, alunoId);
+            return;
         }
+        Dono dono = new Dono(consultoriaId, alunoId);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                encerrar(dono);
+            }
+        });
+        synchronized (this) {
+            emMudanca.merge(dono, 1, Integer::sum);
+            esquecerAgora(consultoriaId, alunoId);
+        }
+    }
+
+    private synchronized void encerrar(Dono dono) {
+        emMudanca.computeIfPresent(dono, (d, abertas) -> abertas == 1 ? null : abertas - 1);
+        esquecerAgora(dono.consultoriaId(), dono.alunoId());
     }
 
     private synchronized void esquecerAgora(UUID consultoriaId, UUID alunoId) {
@@ -142,7 +169,7 @@ public class IndicesDeVersao {
     }
 
     private static Map<UUID, Lido> ler(PlanoTreinoVersaoRepository versoes, PlanoTreinoRepository planos, JsonMapper json,
-                                       Set<UUID> versaoIds) {
+                                       LigacoesDosPlanos ligacoes, Set<UUID> versaoIds) {
         Map<UUID, Lido> indices = new HashMap<>();
         var lista = versoes.findByIdIn(versaoIds);
         Set<UUID> planoIds = lista.stream().map(PlanoTreinoVersao::getPlanoId).collect(Collectors.toSet());
@@ -150,10 +177,12 @@ public class IndicesDeVersao {
         for (PlanoTreino p : planos.findAllById(planoIds)) {
             planoDaVersao.put(p.getId(), p);
         }
+        var porPlano = ligacoes.dos(planoIds);
         for (PlanoTreinoVersao v : lista) {
             PlanoTreino plano = planoDaVersao.get(v.getPlanoId());
             indices.put(v.getId(), new Lido(v.getConsultoriaId(), new IndiceVersao(plano == null ? null : plano.getAlunoId(),
-                    plano == null ? null : plano.getPastaId(), json.readValue(v.getConteudo(), ConteudoTreino.class))));
+                    plano == null ? null : plano.getPastaId(), json.readValue(v.getConteudo(), ConteudoTreino.class),
+                    porPlano.getOrDefault(v.getPlanoId(), java.util.List.of()))));
         }
         return indices;
     }

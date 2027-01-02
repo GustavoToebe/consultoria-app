@@ -35,13 +35,14 @@ class CardioUpsert {
     private static final String INSERIR = """
             insert into registro_cardio (id, consultoria_id, aluno_id, data, tipo, plano_versao_id, sessao_uid, exercicio_uid,
               serie_uid, exercicio_id, duracao_seg, distancia_m, inclinacao, nivel, andares, batimento_medio, calorias, esforco,
-              alterado_no_aparelho_em, plano_anterior)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              alterado_no_aparelho_em, plano_anterior, ligacao_id)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String ATUALIZAR = """
              do update set data = excluded.data, tipo = excluded.tipo, sessao_uid = excluded.sessao_uid,
-              exercicio_uid = excluded.exercicio_uid, exercicio_id = excluded.exercicio_id, duracao_seg = excluded.duracao_seg,
+              exercicio_uid = excluded.exercicio_uid, exercicio_id = excluded.exercicio_id, ligacao_id = excluded.ligacao_id,
+              duracao_seg = excluded.duracao_seg,
               distancia_m = excluded.distancia_m, inclinacao = excluded.inclinacao, nivel = excluded.nivel,
               andares = excluded.andares, batimento_medio = excluded.batimento_medio, calorias = excluded.calorias,
               esforco = excluded.esforco, removido = false, alterado_no_aparelho_em = excluded.alterado_no_aparelho_em,
@@ -65,11 +66,11 @@ class CardioUpsert {
 
     /** @return {@code true} se gravou (novo ou mais recente); {@code false} se o registro recebido era antigo. */
     boolean gravar(UUID consultoriaId, UUID alunoId, CardioDtos.Registro r, String tipo, UUID exercicioId,
-                   LimitesDoCardio.Valores v, boolean planoAnterior) {
+                   LimitesDoCardio.Valores v, boolean planoAnterior, UUID ligacaoId) {
         return !jdbc.query(r.serieUid() == null ? AVULSO : DO_PLANO, (rs, n) -> rs.getObject(1, UUID.class),
                 r.id(), consultoriaId, alunoId, r.data(), tipo, r.planoVersaoId(), r.sessaoUid(), r.exercicioUid(),
                 r.serieUid(), exercicioId, v.duracaoSeg(), v.distanciaM(), v.inclinacao(), v.nivel(), v.andares(),
-                v.batimentoMedio(), v.calorias(), v.esforco(), Timestamp.from(r.alteradoNoAparelhoEm()), planoAnterior).isEmpty();
+                v.batimentoMedio(), v.calorias(), v.esforco(), Timestamp.from(r.alteradoNoAparelhoEm()), planoAnterior, ligacaoId).isEmpty();
     }
 
     /** Conta também os removidos: apagar e criar de novo não abre espaço. */

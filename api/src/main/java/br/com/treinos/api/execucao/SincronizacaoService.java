@@ -6,6 +6,7 @@ import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.ligacoes.EtiquetaDosRegistros;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ComponenteDeCarga;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
@@ -61,12 +62,14 @@ public class SincronizacaoService {
     private final ConsultoriaRepository consultorias;
     private final ExercicioRepository biblioteca;
     private final PlanoAnterior planoAnterior;
+    private final EtiquetaDosRegistros etiquetas;
 
     private final ApplicationEventPublisher eventos;
 
     public SincronizacaoService(ExecucaoUpsert upsert, IndicesDeVersao indices, JsonMapper json,
                                 ConsultoriaRepository consultorias, ExercicioRepository biblioteca,
-                                PlanoAnterior planoAnterior, ApplicationEventPublisher eventos) {
+                                PlanoAnterior planoAnterior, ApplicationEventPublisher eventos, EtiquetaDosRegistros etiquetas) {
+        this.etiquetas = etiquetas;
         this.eventos = eventos;
         this.planoAnterior = planoAnterior;
         this.upsert = upsert;
@@ -78,6 +81,8 @@ public class SincronizacaoService {
 
     @Transactional
     public LoteResponse receber(UUID consultoriaId, UUID alunoId, List<RegistroExecucao> registros) {
+        // Antes de ler o índice: quem liga ou desfaz ao mesmo tempo espera, e o índice lido já é o que vale.
+        etiquetas.travar(List.of(alunoId));
         Map<UUID, IndiceVersao> versoes = indices.carregar(registros.stream()
                 .map(RegistroExecucao::planoVersaoId).filter(Objects::nonNull).distinct().toList());
         Map<UUID, ExecucaoUpsert.Gravado> existentes = upsert.existentes(registros.stream()
@@ -98,7 +103,8 @@ public class SincronizacaoService {
             List<EtapaRegistrada> etapas = serie.etapas() == null ? null : emOrdem(r.etapas());
             BigDecimal carga = etapas == null ? r.carga() : cargaComum(etapas);
             Integer repeticoes = etapas == null ? r.repeticoes() : totalDasEtapas(etapas, serie.etapas());
-            UUID exercicioGravado = r.exercicioId() != null ? r.exercicioId() : serie.exercicioId();
+            IndiceVersao versao = versoes.get(r.planoVersaoId());
+            UUID exercicioGravado = versao.exercicioDoRegistro(r.exercicioUid(), r.exercicioId());
             boolean gravou = upsert.gravar(new ExecucaoUpsert.Linha(r.id(), consultoriaId, alunoId, r.planoVersaoId(),
                     r.sessaoUid(), r.exercicioUid(), r.serieUid(),
                     // Troca "só hoje": o id da alternativa (já conferido na versão) vale no lugar do principal.
@@ -108,7 +114,8 @@ public class SincronizacaoService {
                     etapas == null ? null : json.writeValueAsString(etapas), r.referenciaCarga(),
                     r.referenciaCarga() == null ? null : r.referenciaOrigem(), r.placas(), r.pesoDaPlacaKg(),
                     r.cargaExtra(), r.montagem() == null ? null : json.writeValueAsString(r.montagem()),
-                    PlanoAnterior.marca(limites, versoes.get(r.planoVersaoId()).pastaId(), r.data())));
+                    PlanoAnterior.marca(limites, versao.pastaId(), r.data()),
+                    versao.ligacaoDoRegistro(r.exercicioUid(), exercicioGravado)));
             var agora = new ExecucaoUpsert.Gravado(
                     new ExecucaoUpsert.Chave(alunoId, r.planoVersaoId(), r.serieUid(), r.data()), exercicioGravado);
             if (gravou) {

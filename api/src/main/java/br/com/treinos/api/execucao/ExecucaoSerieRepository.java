@@ -25,7 +25,7 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
 
     /** Maior repetição feita com uma carga, numa série do plano de uma versão (recordes da semana: base de antes do período). */
     record MelhorRepeticao(UUID alunoId, UUID exercicioId, UUID planoVersaoId, UUID serieUid, String perfilId, BigDecimal carga,
-                            Integer repeticoes) {
+                            Integer repeticoes, UUID ligacaoId) {
     }
 
     /**
@@ -130,10 +130,10 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
      * série, posição da alavanca e carga com a maior repetição (basta para a maior carga, o maior volume e as repetições por carga).
      */
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$MelhorRepeticao(e.alunoId, e.exercicioId, "
-            + "e.planoVersaoId, e.serieUid, e.perfilId, e.carga, max(e.repeticoes)) from ExecucaoSerie e "
+            + "e.planoVersaoId, e.serieUid, e.perfilId, e.carga, max(e.repeticoes), e.ligacaoId) from ExecucaoSerie e "
             + "where e.alunoId in :alunoIds and e.exercicioId in :exercicioIds and e.concluida = true and e.carga is not null "
             + "and e.repeticoes is not null and e.etapas is null and e.data < :ate "
-            + "group by e.alunoId, e.exercicioId, e.planoVersaoId, e.serieUid, e.perfilId, e.carga")
+            + "group by e.alunoId, e.exercicioId, e.planoVersaoId, e.serieUid, e.perfilId, e.carga, e.ligacaoId")
     List<MelhorRepeticao> melhoresAntesDe(Collection<UUID> alunoIds, Collection<UUID> exercicioIds, LocalDate ate);
 
     /** A última data em que uma série do plano foi feita; se ela conta como treino só a versão diz. */

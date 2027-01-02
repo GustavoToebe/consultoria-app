@@ -325,7 +325,7 @@ public class HistoricoService {
     private static final Pattern ESPACOS = Pattern.compile("\\s+");
 
     /** Nome sem diferença de maiúscula, acento e espaço sobrando; nulo se vazio. A comparação é sempre do nome inteiro. */
-    static String chaveDoNome(String nome) {
+    public static String chaveDoNome(String nome) {
         if (nome == null) {
             return null;
         }

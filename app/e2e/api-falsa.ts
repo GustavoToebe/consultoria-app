@@ -177,6 +177,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/avaliacoes-fisicas': { corpo: [] },
     'GET /alunos/{id}/pesos': { corpo: [] },
     'GET /alunos/{id}/fotos': { corpo: [] },
+    // O aviso "sem ligação com a biblioteca" da Biblioteca: nada a ligar nos testes que não conferem isso.
+    'GET /ligacoes-de-exercicio/pendentes': { corpo: { trocaLivreLigada: true, nomes: [] } },
     // "O que mudou" da revisão da atualização compara com o histórico do aluno: nenhuma anterior nos testes que não conferem isso.
     'GET /alunos/{id}/atualizacoes': { corpo: [] },
     'GET /pastas/{id}/atualizacoes': { corpo: [] },

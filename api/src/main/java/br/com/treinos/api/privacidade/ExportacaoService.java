@@ -94,6 +94,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp;
     private final br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria;
     private final br.com.treinos.api.tarefas.TarefaService tarefas;
+    private final br.com.treinos.api.ligacoes.LigacoesDosPlanos ligacoes;
 
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
@@ -133,7 +134,9 @@ public class ExportacaoService {
                              br.com.treinos.api.cardio.CardioService cardio,
                              br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp,
                              br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria,
-                             br.com.treinos.api.tarefas.TarefaService tarefas) {
+                             br.com.treinos.api.tarefas.TarefaService tarefas,
+                             br.com.treinos.api.ligacoes.LigacoesDosPlanos ligacoes) {
+        this.ligacoes = ligacoes;
         this.conversasDoWhatsApp = conversasDoWhatsApp;
         this.paginaDaConsultoria = paginaDaConsultoria;
         this.tarefas = tarefas;
@@ -358,11 +361,13 @@ public class ExportacaoService {
             }
             return exportadas.mensagens();
         });
+        var ligacoesDeExercicio = secao(AcessoAtual.pode("TREINO_LER"), "ligacoesDeExercicio", omitidas,
+                () -> ligacoes.exportar(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, cuidadosDeSaude, liberacoesMedicas, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, versoes, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, academiaDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios, vitrine, tarefasDoAluno, conversas);
+                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, academiaDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios, vitrine, tarefasDoAluno, conversas, ligacoesDeExercicio);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

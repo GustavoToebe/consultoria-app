@@ -232,6 +232,7 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   ['/treinador/configuracoes/financeiro-recebimento', 'Recebimento online'],
   ['/treinador/configuracoes/financeiro-homologacao', 'Homologação e Conta de Repasse'],
   ['/treinador/documentos/personalizar', 'Personalizar documentos'],
+  ['/treinador/biblioteca/sem-ligacao', 'Exercícios sem ligação'],
   ['/treinador/planejamento/modelo', 'Modelo'],
   ['/treinador/planejamento/questionario', 'Questionário'],
   ['/treinador/treinos', 'Plano de treino'],

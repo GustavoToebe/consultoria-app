@@ -30,7 +30,7 @@ class NotaDeExercicioUpsert {
 
     /** O {@code toString} deixa o texto de fora: records imprimem todos os campos. */
     record Linha(UUID id, UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid,
-                 UUID exercicioId, LocalDate data, String texto, Instant alteradoNoAparelhoEm) {
+                 UUID exercicioId, LocalDate data, String texto, Instant alteradoNoAparelhoEm, UUID ligacaoId) {
         @Override
         public String toString() {
             return "Linha[id=" + id + "]";
@@ -39,11 +39,12 @@ class NotaDeExercicioUpsert {
 
     private static final String SQL = """
             insert into nota_de_exercicio (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid,
-              exercicio_id, data, texto, alterado_no_aparelho_em)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              exercicio_id, data, texto, alterado_no_aparelho_em, ligacao_id)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (aluno_id, plano_versao_id, exercicio_uid, data) do update set
               sessao_uid = excluded.sessao_uid,
               exercicio_id = excluded.exercicio_id,
+              ligacao_id = excluded.ligacao_id,
               texto = excluded.texto,
               visto_em = case when excluded.texto is distinct from nota_de_exercicio.texto then null else nota_de_exercicio.visto_em end,
               alterado_no_aparelho_em = excluded.alterado_no_aparelho_em,
@@ -82,7 +83,7 @@ class NotaDeExercicioUpsert {
         // xmax = 0 só na linha recém-inserida (numa atualização por ON CONFLICT a linha nova leva o xmax da transação).
         List<Boolean> gravados = jdbc.query(SQL, (rs, n) -> rs.getBoolean(1),
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.exercicioUid(), l.exercicioId(),
-                l.data(), l.texto(), Timestamp.from(l.alteradoNoAparelhoEm()));
+                l.data(), l.texto(), Timestamp.from(l.alteradoNoAparelhoEm()), l.ligacaoId());
         if (gravados.isEmpty()) {
             return Resultado.IGNORADO_ANTIGO;
         }

@@ -57,6 +57,10 @@ public class ExecucaoSerie {
     @Column(name = "exercicio_id")
     private UUID exercicioId;
 
+    /** A ligação (item 52) que pôs {@code exercicioId}; nula = o registro já o tinha. Só o SQL de etiqueta e o upsert gravam. */
+    @Column(name = "ligacao_id", insertable = false, updatable = false)
+    private UUID ligacaoId;
+
     @Column(name = "serie_trabalho", nullable = false)
     private boolean serieTrabalho;
 
@@ -169,6 +173,10 @@ public class ExecucaoSerie {
 
     public UUID getExercicioId() {
         return exercicioId;
+    }
+
+    public UUID getLigacaoId() {
+        return ligacaoId;
     }
 
     public boolean isSerieTrabalho() {

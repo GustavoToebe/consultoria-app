@@ -35,8 +35,10 @@ interface DoItem {
  * ignorado fica no lugar. Não conhece treino nem dieta.
  * shortcut: desenha todos os itens de uma vez; virtualizar se aparecer arquivo com mais de umas 200 linhas.
  */
-export function PassoConferir({ resumo, grupos, ignorados, avisos, naoReconhecidas, lembrar, ...doItem }: DoItem & {
+export function PassoConferir({ resumo, usarSugestoes, grupos, ignorados, avisos, naoReconhecidas, lembrar, ...doItem }: DoItem & {
   resumo: string;
+  /** "Usar 3 sugestões" no título das dúvidas: todas as seguras de uma vez (o treino). */
+  usarSugestoes?: { quantas: number; aoTocar: () => void };
   grupos: GrupoDaConferencia[];
   ignorados: readonly string[];
   avisos: readonly string[];
@@ -64,6 +66,9 @@ export function PassoConferir({ resumo, grupos, ignorados, avisos, naoReconhecid
             <Texto variante="subtitulo" nivel={3} cor={cor} style={estilos.flexivel} aria-live="polite">
               {faltam === 0 ? 'Dúvidas resolvidas' : faltam === 1 ? '1 item para confirmar' : `${faltam} itens para confirmar`}
             </Texto>
+            {usarSugestoes && usarSugestoes.quantas > 1 ? (
+              <Botao rotulo={`Usar ${usarSugestoes.quantas} sugestões`} tipo="secundario" tamanho="pequeno" style={estilos.noFim} aoTocar={usarSugestoes.aoTocar} />
+            ) : null}
           </View>
           {duvidas.map(({ item, grupo }, i) => linha(item, i, grupo))}
         </View>
@@ -152,7 +157,8 @@ const SEM_ANEL = Platform.OS === 'web' ? ({ outlineWidth: 0 } as unknown as View
 const estilos = StyleSheet.create({
   flexivel: { flexShrink: 1 },
   caixa: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
-  titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(1) },
+  noFim: { marginLeft: 'auto' },
+  titulo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(1) },
   grupo: { gap: espaco(1) },
   // Sem espaço (celular), o que se corrige e as ações descem para a linha de baixo.
   item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(0.5), paddingHorizontal: espaco(1.5), paddingVertical: espaco(1) },

@@ -246,6 +246,24 @@ test('treino: sugestão com confiança, séries que faltaram escritas na confer�
   expect(api.naoTratadas).toEqual([]);
 });
 
+for (const largura of [390, 1280]) {
+  test(`treino: avisa quem entra sem ligação, volta à conferência e usa as sugestões de uma vez (${largura})`, async ({ page }) => {
+    const { api } = await abrir(page, 'treino', { largura });
+    const folha = await conferirTexto(page, 'treino', 'Treino A\nSupino reto com barra\n3x8 a 10 - WS\nRemada curvada com barra\n3x8 a 10 - WS');
+    await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await expect(folha.getByText('2 exercícios ainda sem ligação', { exact: true })).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Trazer para o editor', exact: true })).toBeEnabled();
+    await folha.getByRole('button', { name: 'Voltar e ligar', exact: true }).click();
+    await folha.getByRole('button', { name: 'Usar 2 sugestões', exact: true }).click();
+    await expect(folha.getByRole('heading', { name: 'Dúvidas resolvidas', exact: true })).toBeVisible();
+    await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await expect(folha.getByRole('button', { name: 'Trazer para o editor', exact: true })).toBeVisible();
+    await expect(folha.getByText(/ainda sem ligação$/)).toHaveCount(0);
+    expect(await semRolagemLateral(page)).toBe(true);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
 test('texto com sobra: a IA completa, o item diz de onde veio e dá para voltar à leitura sem IA', async ({ page }) => {
   const lida: Sessao = {
     uid: 'ia-a', nome: 'Treino A', diaSemana: null, tipo: 'TREINO', frequenciaSemanal: null, observacao: null, cardio: null, grupos: [],

@@ -70,6 +70,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   EXAME_LIDO_POR_IA:'Laudo lido pela IA',
   AGUA_META_ALTERADA:'Meta de água do aluno definida',AGUA_META_REMOVIDA:'Meta de água do aluno removida',
   EXERCICIO_IMAGEM_ALTERADA:'Imagem do exercício enviada',EXERCICIO_IMAGEM_REMOVIDA:'Imagem do exercício removida',
+  EXERCICIO_LIGADO:'Nome do treino ligado à biblioteca',LIGACAO_DE_EXERCICIO_DESFEITA:'Ligação de exercício desfeita',
   EXERCICIO_VIDEO_ENVIADO:'Vídeo do exercício enviado',EXERCICIO_VIDEO_REMOVIDO:'Vídeo do exercício removido',
   CSV_EXERCICIOS_IMPORTADO:'CSV de exercícios importado',GRUPOS_MUSCULARES_UNIDOS:'Grupos musculares unidos',CSV_ALIMENTOS_IMPORTADO:'CSV de alimentos importado',
   AGENDA_PESSOAL_CRIADA:'Agenda pessoal criada',AGENDA_PESSOAL_ALTERADA:'Agenda pessoal alterada',AGENDA_PESSOAL_APAGADA:'Agenda pessoal apagada (com os eventos dela)',

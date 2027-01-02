@@ -4,6 +4,8 @@ import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.treino.ConteudoTreino;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.HashMap;
 import java.util.List;
@@ -123,6 +125,26 @@ class IndicesDeVersaoTest {
         duranteALeitura = () -> indices.esquecerDoAluno(c, aluno); // a anonimização terminou no meio da leitura
         assertThat(indices.carregar(List.of(v))).containsKey(v);
         assertThat(indices.tamanho()).isZero();
+    }
+
+    @Test
+    void enquantoAMudancaNaoTerminaOIndiceDoAlunoNaoFicaGuardado() {
+        UUID c = UUID.randomUUID();
+        UUID aluno = UUID.randomUUID();
+        UUID v = versao(c, aluno);
+        TenantContext.set(c);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            indices.esquecerDoAluno(c, aluno);
+            indices.carregar(List.of(v)); // outro pedido, antes do commit: leu o antigo
+            assertThat(indices.tamanho()).isZero();
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_COMMITTED));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        indices.carregar(List.of(v));
+        assertThat(indices.tamanho()).isEqualTo(1);
     }
 
     private UUID versao(UUID consultoriaId, UUID alunoId) {

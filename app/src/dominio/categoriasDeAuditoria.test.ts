@@ -54,7 +54,8 @@ describe('categorias da auditoria', () => {
         // +2 em Financeiro: a renovação da parcela única e as mensalidades adiantadas.
     // +3 em Financeiro: o pagamento parcial e o desconto nas próximas mensalidades, dado e cancelado.
     // +2 em Financeiro: o reajuste em lote e a porcentagem do repasse.
-    expect(tamanhos).toEqual({ ALUNOS: 123, PLANOS: 38, FINANCEIRO: 81, EQUIPE: 12 });
+    // +2 em Planos: a ligação de um nome do treino à biblioteca e o desfazer (item 52).
+    expect(tamanhos).toEqual({ ALUNOS: 123, PLANOS: 40, FINANCEIRO: 81, EQUIPE: 12 });
     for (const n of Object.values(tamanhos)) expect(n).toBeLessThanOrEqual(150);
     expect(ACOES_DE_LOGIN.length).toBeLessThanOrEqual(50);
   });

@@ -378,12 +378,28 @@ public class BibliotecaService {
             if (!existentes.add(chaveDoNome(c.getNome()))) {
                 continue;
             }
-            exercicios.save(new Exercicio(c.getNome(), c.getGrupoMuscular(), c.getEquipamento(),
-                    Exercicio.Modalidade.valueOf(c.getModalidade()), null, null, Exercicio.Origem.CATALOGO, c.getId()));
+            exercicios.save(copiaDoCatalogo(c));
             importados++;
         }
         // Ignorados = já existiam na biblioteca ou id fora do catálogo.
         return new ImportacaoResultado(importados, pedidos.size() - importados);
+    }
+
+    /**
+     * O exercício da biblioteca que vale por este do catálogo, sem duplicar: o ativo que veio dele, senão o ativo de mesmo
+     * nome, senão a cópia nova (ligar um nome do treino, item 52).
+     */
+    @Transactional
+    public Exercicio exercicioDoCatalogo(CatalogoExercicio c) {
+        List<Exercicio> ativos = exercicios.todosAtivos();
+        return ativos.stream().filter(e -> c.getId().equals(e.getCatalogoId())).findFirst()
+                .or(() -> ativos.stream().filter(e -> chaveDoNome(e.getNome()).equals(chaveDoNome(c.getNome()))).findFirst())
+                .orElseGet(() -> exercicios.saveAndFlush(copiaDoCatalogo(c)));
+    }
+
+    private static Exercicio copiaDoCatalogo(CatalogoExercicio c) {
+        return new Exercicio(c.getNome(), c.getGrupoMuscular(), c.getEquipamento(),
+                Exercicio.Modalidade.valueOf(c.getModalidade()), null, null, Exercicio.Origem.CATALOGO, c.getId());
     }
 
     // ---- Alimentos ----

@@ -22,9 +22,19 @@ public final class RecordesDaSemana {
 
     /**
      * Uma série feita no período. {@code marca} nula = não conta (técnica, etapas, sem carga ou repetições): não é
-     * recorde nem muda a base. {@code ordem} = posição no plano (decide a ordem das séries do dia).
+     * recorde nem muda a base. {@code ordem} = posição no plano (decide a ordem das séries do dia). {@code ligadaEm} = dia em
+     * que o exercício dela foi ligado à biblioteca (item 52); nulo = nunca foi ligada.
      */
-    public record SerieDoPeriodo<T>(LocalDate data, int ordem, Marca marca, T origem) {
+    public record SerieDoPeriodo<T>(LocalDate data, int ordem, Marca marca, T origem, LocalDate ligadaEm) {
+
+        public SerieDoPeriodo(LocalDate data, int ordem, Marca marca, T origem) {
+            this(data, ordem, marca, origem, null);
+        }
+
+        /** Etiquetada até o dia da ligação: nunca é recorde (pontos passados não mudam) e só compara dos dias seguintes em diante. */
+        boolean soCompara() {
+            return ligadaEm != null && !data.isAfter(ligadaEm);
+        }
     }
 
     /** Uma série que bateu recorde, com a origem que veio de quem chama. */
@@ -37,12 +47,26 @@ public final class RecordesDaSemana {
      */
     public static <T> List<ComRecorde<T>> doPeriodo(Melhores base, List<SerieDoPeriodo<T>> series) {
         Map<LocalDate, List<SerieDoPeriodo<T>>> porDia = new TreeMap<>();
+        List<SerieDoPeriodo<T>> aguardando = new ArrayList<>();
         for (SerieDoPeriodo<T> s : series) {
-            porDia.computeIfAbsent(s.data(), d -> new ArrayList<>()).add(s);
+            if (s.soCompara()) {
+                if (s.marca() != null) {
+                    aguardando.add(s);
+                }
+            } else {
+                porDia.computeIfAbsent(s.data(), d -> new ArrayList<>()).add(s);
+            }
         }
+        aguardando.sort(Comparator.comparing((SerieDoPeriodo<T> s) -> s.ligadaEm()));
         List<ComRecorde<T>> resultado = new ArrayList<>();
         Melhores atual = base;
-        for (List<SerieDoPeriodo<T>> doDia : porDia.values()) {
+        // O "sem histórico, o primeiro dia não conta" passa a valer também quando o histórico chega pelo que foi etiquetado.
+        int proxima = 0;
+        for (Map.Entry<LocalDate, List<SerieDoPeriodo<T>>> dia : porDia.entrySet()) {
+            while (proxima < aguardando.size() && aguardando.get(proxima).ligadaEm().isBefore(dia.getKey())) {
+                atual = RecordesPessoais.acumular(atual, aguardando.get(proxima++).marca());
+            }
+            List<SerieDoPeriodo<T>> doDia = dia.getValue();
             doDia.sort(Comparator.comparingInt(SerieDoPeriodo::ordem));
             List<Marca> marcas = doDia.stream().map(SerieDoPeriodo::marca).toList();
             List<List<Recorde>> recordes = RecordesPessoais.doDia(atual, marcas);

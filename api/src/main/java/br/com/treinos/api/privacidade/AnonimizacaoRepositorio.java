@@ -154,6 +154,18 @@ class AnonimizacaoRepositorio {
                 consultoriaId, alunoId);
     }
 
+    /**
+     * Ligações de exercício (item 52): o nome é texto do treinador sobre o treino deste aluno, as linhas saem. Os registros
+     * ficam com o exercício da biblioteca (um id), só sem a marca da ligação.
+     */
+    void apagarLigacoesDeExercicio(UUID consultoriaId, UUID alunoId) {
+        for (String tabela : new String[] {"execucao_serie", "registro_cardio", "nota_de_exercicio"}) {
+            jdbc.update("update " + tabela + " set ligacao_id = null where consultoria_id = ? and aluno_id = ?",
+                    consultoriaId, alunoId);
+        }
+        jdbc.update("delete from ligacao_de_exercicio where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+    }
+
     /** Cardio (V368): batimento, calorias e esforço são dado de saúde; tempo, distância e data ficam, como carga e repetições. */
     void apagarDadosDeSaudeDosCardios(UUID consultoriaId, UUID alunoId) {
         jdbc.update("update registro_cardio set batimento_medio = null, calorias = null, esforco = null "

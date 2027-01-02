@@ -120,11 +120,25 @@ for (const largura of [1280, 390]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 
+  test(`aviso de exercício sem ligação: abre a folha e não impede publicar (${largura})`, async ({ page }) => {
+    const api = await abrir(page, largura);
+    await expect(page.getByText('5 exercícios ainda sem ligação', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Dá para publicar assim\.$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Publicar/ }).first()).toBeEnabled();
+    await page.getByRole('button', { name: 'Ligar à biblioteca', exact: true }).click();
+    await expect(folha(page).getByText('Cadeira extensora', { exact: true })).toBeVisible();
+    expect(await semRolagemLateral(page)).toBe(true);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
   test(`sem BIBLIOTECA_ALTERAR: nenhum "Adicionar à biblioteca" (${largura})`, async ({ page }) => {
     const api = await abrir(page, largura, { alterar: false });
     await aba(page, /Costas e bíceps/).click();
     await expect(page.getByText('Fora da biblioteca').first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Adicionar à biblioteca/ })).toHaveCount(0);
+    // O aviso continua, sem o botão.
+    await expect(page.getByText('5 exercícios ainda sem ligação', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ligar à biblioteca', exact: true })).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
   });
 }

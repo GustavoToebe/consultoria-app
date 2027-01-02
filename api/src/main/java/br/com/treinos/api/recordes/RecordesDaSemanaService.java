@@ -1,5 +1,6 @@
 package br.com.treinos.api.recordes;
 
+import br.com.treinos.api.ligacoes.LigacoesDosPlanos;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
@@ -55,9 +56,11 @@ public class RecordesDaSemanaService {
     private final IndicesDeVersao indices;
     private final AlunoRepository alunos;
     private final ExercicioRepository biblioteca;
+    private final LigacoesDosPlanos ligacoes;
 
     public RecordesDaSemanaService(ExecucaoSerieRepository execucoes, IndicesDeVersao indices, AlunoRepository alunos,
-                                 ExercicioRepository biblioteca) {
+                                 ExercicioRepository biblioteca, LigacoesDosPlanos ligacoes) {
+        this.ligacoes = ligacoes;
         this.execucoes = execucoes;
         this.indices = indices;
         this.alunos = alunos;
@@ -155,10 +158,20 @@ public class RecordesDaSemanaService {
 
         // Base: os melhores de antes do período, por aluno e exercício. Sem a versão no índice, entra (na dúvida só impede).
         Map<String, List<Marca>> marcasAntes = new HashMap<>();
+        // Item 52: o que foi etiquetado por uma ligação só compara a partir do dia seguinte ao dela.
+        Map<UUID, LocalDate> ligadas = ligacoes.dias(porId.keySet());
+        Map<String, List<RecordesDaSemana.SerieDoPeriodo<ExecucaoSerie>>> aindaPresas = new HashMap<>();
         for (MelhorRepeticao m : antes) {
             if (IndiceVersao.simples(porVersao.get(m.planoVersaoId()), m.serieUid(), true) && RecordesPessoais.conta(m.carga(), m.repeticoes())) {
-                marcasAntes.computeIfAbsent(chave(m.alunoId(), m.exercicioId(), m.perfilId()), k -> new ArrayList<>())
-                        .add(new Marca(m.carga(), m.repeticoes()));
+                String chave = chave(m.alunoId(), m.exercicioId(), m.perfilId());
+                Marca marca = new Marca(m.carga(), m.repeticoes());
+                LocalDate ligadaEm = ligadas.get(m.ligacaoId());
+                if (ligadaEm != null && !ligadaEm.isBefore(de)) {
+                    aindaPresas.computeIfAbsent(chave, k -> new ArrayList<>())
+                            .add(new RecordesDaSemana.SerieDoPeriodo<>(de.minusDays(1), 0, marca, null, ligadaEm));
+                } else {
+                    marcasAntes.computeIfAbsent(chave, k -> new ArrayList<>()).add(marca);
+                }
             }
         }
         Map<String, List<RecordesDaSemana.SerieDoPeriodo<ExecucaoSerie>>> noPeriodo = new HashMap<>();
@@ -168,7 +181,7 @@ public class RecordesDaSemanaService {
             Marca marca = IndiceVersao.simples(indice, e.getSerieUid(), false) && RecordesPessoais.conta(e.getCarga(), e.getRepeticoes())
                     ? new Marca(e.getCarga(), e.getRepeticoes()) : null;
             int ordem = indice == null ? 0 : indice.serie(e.getSerieUid()).map(IndiceVersao.LocalSerie::ordem).orElse(0);
-            noPeriodo.computeIfAbsent(chave(e.getAlunoId(), e.getExercicioId(), e.getPerfilId()), k -> new ArrayList<>()).add(new RecordesDaSemana.SerieDoPeriodo<>(e.getData(), ordem, marca, e));
+            noPeriodo.computeIfAbsent(chave(e.getAlunoId(), e.getExercicioId(), e.getPerfilId()), k -> new ArrayList<>()).add(new RecordesDaSemana.SerieDoPeriodo<>(e.getData(), ordem, marca, e, ligadas.get(e.getLigacaoId())));
         }
         // Troca livre (V131): o exercício feito pode não estar na versão; o nome vem da biblioteca, numa consulta só.
         Map<UUID, String> nomesDaBiblioteca = biblioteca.findByIdIn(noPeriodo.values().stream().flatMap(List::stream)
@@ -177,7 +190,9 @@ public class RecordesDaSemanaService {
         List<ComOrigem> resultado = new ArrayList<>();
         noPeriodo.forEach((chave, series) -> {
             Melhores base = marcasAntes.containsKey(chave) ? RecordesPessoais.melhores(marcasAntes.get(chave)) : null;
-            for (RecordesDaSemana.ComRecorde<ExecucaoSerie> r : RecordesDaSemana.doPeriodo(base, series)) {
+            List<RecordesDaSemana.SerieDoPeriodo<ExecucaoSerie>> todasAsSeries = new ArrayList<>(series);
+            todasAsSeries.addAll(aindaPresas.getOrDefault(chave, List.of()));
+            for (RecordesDaSemana.ComRecorde<ExecucaoSerie> r : RecordesDaSemana.doPeriodo(base, todasAsSeries)) {
                 ExecucaoSerie e = r.origem();
                 IndiceVersao indice = porVersao.get(e.getPlanoVersaoId());
                 resultado.add(new ComOrigem(new SerieComRecorde(e.getAlunoId(), porId.get(e.getAlunoId()).getNome(), r.data(), e.getExercicioId(),

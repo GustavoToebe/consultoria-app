@@ -167,6 +167,8 @@ class ArquiteturaTest {
             // V561: materiais da Central (tabelas globais, gravadas pelo job sem TenantContext; o treinador só lê)
             "br.com.treinos.api.posts.MaterialRepositorio",
             "br.com.treinos.api.posts.EmAltaRepositorio",
+            // Item 52: etiqueta e desetiqueta em lote os registros de um aluno (e a trava dele); consultoria_id e aluno_id em tudo
+            "br.com.treinos.api.ligacoes.EtiquetaDosRegistros",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             // V368: registro de cardio (upsert pela chave natural ou pelo id, consultoria e aluno explícitos)
             "br.com.treinos.api.cardio.CardioUpsert",

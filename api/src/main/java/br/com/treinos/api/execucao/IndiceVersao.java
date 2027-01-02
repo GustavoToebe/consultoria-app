@@ -1,6 +1,7 @@
 package br.com.treinos.api.execucao;
 
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
+import br.com.treinos.api.ligacoes.RegrasDeLigacao;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
@@ -75,13 +76,35 @@ public final class IndiceVersao {
     /** Sessões de descanso, descanso ativo e acessórios: feitas ou não, não são treino. */
     private final Set<UUID> foraDoTreino = new HashSet<>();
 
+    /** Ligação ativa (item 52) de cada exercício do plano, por uid. */
+    private final Map<UUID, RegrasDeLigacao.Ligacao> ligacaoAtiva = new HashMap<>();
+    /** Todos os ids que já foram ligados ao exercício (ativos e desfeitos): o aparelho atrasado ainda os manda. */
+    private final Map<UUID, Set<UUID>> jaLigados = new HashMap<>();
+
     IndiceVersao(UUID alunoId, ConteudoTreino conteudo) {
         this(alunoId, null, conteudo);
     }
 
     IndiceVersao(UUID alunoId, UUID pastaId, ConteudoTreino conteudo) {
+        this(alunoId, pastaId, conteudo, List.of());
+    }
+
+    IndiceVersao(UUID alunoId, UUID pastaId, ConteudoTreino publicado, List<RegrasDeLigacao.Ligacao> ligacoes) {
         this.alunoId = alunoId;
         this.pastaId = pastaId;
+        publicado.todasAsSessoes().forEach(s -> s.exerciciosOuVazio().forEach(e -> {
+            RegrasDeLigacao.Nome nome = e.uid() == null ? null : RegrasDeLigacao.nomeSemLigacao(e);
+            if (nome == null) {
+                return;
+            }
+            ligacoes.stream().filter(l -> l.nome().equals(nome)).forEach(l -> {
+                jaLigados.computeIfAbsent(e.uid(), k -> new HashSet<>()).add(l.exercicioId());
+                if (l.ativa()) {
+                    ligacaoAtiva.put(e.uid(), l);
+                }
+            });
+        }));
+        ConteudoTreino conteudo = RegrasDeLigacao.aplicar(publicado, ligacoes);
         ConfiguracaoConsultoria metodologia = conteudo.metodologia() != null && conteudo.metodologia().configuracao() != null
                 ? conteudo.metodologia().configuracao() : ConfiguracaoConsultoria.padrao();
         int ordem = 0;
@@ -302,7 +325,26 @@ public final class IndiceVersao {
      */
     public boolean foraDaVersao(UUID exercicioUid, UUID exercicioId) {
         return exercicioId != null && !exercicioId.equals(idsDoPlano.get(exercicioUid))
-                && !temAlternativa(exercicioUid, exercicioId);
+                && !temAlternativa(exercicioUid, exercicioId) && !foiLigado(exercicioUid, exercicioId);
+    }
+
+    private boolean foiLigado(UUID exercicioUid, UUID exercicioId) {
+        return jaLigados.getOrDefault(exercicioUid, Set.of()).contains(exercicioId);
+    }
+
+    /**
+     * O exercício a gravar no registro: o recebido; sem ele, o do plano (já com a ligação). O id de uma ligação do item, que
+     * um aparelho atrasado ainda manda, vale o que o item é agora.
+     */
+    public UUID exercicioDoRegistro(UUID exercicioUid, UUID recebido) {
+        boolean proprio = recebido != null && (temAlternativa(exercicioUid, recebido) || !foiLigado(exercicioUid, recebido));
+        return proprio ? recebido : idsDoPlano.get(exercicioUid);
+    }
+
+    /** A ligação que explica o exercício gravado; nula quando ele não veio de ligação. */
+    public UUID ligacaoDoRegistro(UUID exercicioUid, UUID gravado) {
+        RegrasDeLigacao.Ligacao l = ligacaoAtiva.get(exercicioUid);
+        return l != null && l.exercicioId().equals(gravado) ? l.id() : null;
     }
 
     /** O exercício do plano é de cardio (a troca livre só aceita cardio por cardio, como as alternativas). */

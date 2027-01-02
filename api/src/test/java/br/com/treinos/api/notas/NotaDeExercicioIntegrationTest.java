@@ -457,7 +457,7 @@ class NotaDeExercicioIntegrationTest extends AbstractIntegrationTest {
         for (Object o : List.of(registro, doAluno, doTreinador, lote, ultimas.ultimas().get(0))) {
             assertThat(o.toString()).doesNotContain("TEXTO-SECRETO-42");
         }
-        assertThat(new NotaDeExercicioUpsert.Linha(id, id, id, id, id, id, id, hoje, TEXTO, agora).toString())
+        assertThat(new NotaDeExercicioUpsert.Linha(id, id, id, id, id, id, id, hoje, TEXTO, agora, null).toString())
                 .doesNotContain("TEXTO-SECRETO-42");
     }
 

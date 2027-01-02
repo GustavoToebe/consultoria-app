@@ -4228,3 +4228,12 @@ export const conversaDoCadastro = (cadastro: import("./tipos").CadastroDaConvers
 // Mensagens · T-006
 
 // Mensagens · T-007
+
+// Troca de exercício (item 52): ligar à biblioteca o nome digitado no treino, sem publicar versão nova.
+export const ligacoesPendentes = () => requisicao<import("./tipos").PendentesDeLigacao>("/ligacoes-de-exercicio/pendentes");
+export const catalogoParaLigar = () => requisicao<import("./tipos").ExercicioDoCatalogoParaLigar[]>("/ligacoes-de-exercicio/catalogo");
+export const ligacoesFeitas = () => requisicao<{ ligados: import("./tipos").NomeLigado[] }>("/ligacoes-de-exercicio");
+export const ligarExercicios = (itens: import("./tipos").ItemParaLigar[]) =>
+  requisicao<{ resultados: import("./tipos").ResultadoDaLigacao[] }>("/ligacoes-de-exercicio", { metodo: "POST", corpo: { itens } });
+export const desfazerLigacoes = (itens: import("./tipos").ItemParaDesfazer[]) =>
+  requisicao<{ resultados: import("./tipos").LigacaoDesfeita[] }>("/ligacoes-de-exercicio/desfazer", { metodo: "POST", corpo: { itens } });
