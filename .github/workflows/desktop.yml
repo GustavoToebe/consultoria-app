@@ -55,6 +55,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       desktop: ${{ steps.mudou.outputs.desktop }}
     steps:
@@ -83,6 +84,14 @@ jobs:
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then echo "Publicação só a partir da main."; exit 1; fi
           node desktop/scripts/publicar-release.mjs conferir
+      # Environment que não existe o GitHub cria sozinho, sem aprovação: sem revisor obrigatório, "promover" não começa.
+      - name: Conferir a aprovação do estável
+        if: github.event_name == 'workflow_dispatch' && inputs.modo == 'promover'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          regras="$(gh api "repos/$GITHUB_REPOSITORY/environments/desktop-estavel" --jq '[.protection_rules[].type] | join(",")')" || regras=
+          if [[ ",$regras," != *,required_reviewers,* ]]; then echo "O environment desktop-estavel precisa existir com revisor obrigatório antes de promover."; exit 1; fi
 
   testar:
     needs: escopo

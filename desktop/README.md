@@ -88,8 +88,10 @@ testes e clippy.
    - `desktop-estavel`, **com aprovador obrigatório** e sem segredos: é a aprovação do "promover".
 
    **Ordem da mudança** (hoje a aprovação está no `desktop-release`): (a) crie o `desktop-estavel` com aprovador e a branch
-   `main`; (b) leve o workflow novo para a `main`; (c) só então tire o aprovador do `desktop-release`, mantendo a restrição à
-   `main`. **Não rode "promover" antes de (a):** o GitHub cria sozinho, sem proteção nenhuma, um environment que não existe.
+   `main`; (b) leve o workflow novo para a `main`; (c) cancele as execuções de "promover" que estejam esperando aprovação e apague
+   as antigas de versão maior que a do estável ("Re-run" usa o workflow antigo, que aponta para `desktop-release`); (d) só então
+   tire o aprovador do `desktop-release`, mantendo a restrição à `main`. **Não rode "promover" antes de (a):** o GitHub cria sozinho,
+   sem proteção, um environment que não existe; o workflow novo se recusa a promover sem o aprovador obrigatório.
 4. Publique os redirecionamentos abaixo no proxy.
 5. **Vídeo:** crie o segredo **do repositório** (não do environment: quem compila não passa por ele)
    `DESKTOP_ARMAZENAMENTO_URL` com o endereço `https` do servidor de onde os links de vídeo da API saem. Só a origem entra na
