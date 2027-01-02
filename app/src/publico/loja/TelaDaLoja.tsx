@@ -1,5 +1,5 @@
-import { useLocalSearchParams } from 'expo-router';
-import { Store } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft, Store } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { plataformaDoApp } from '../../dominio/financeiro';
 import { codigoDaLoja, estadoDaLoja, itemDaLojaParaMostrar, ROTULO_TENTAR_DE_NOVO } from '../../dominio/loja';
 import { tituloDaPagina } from '../../dominio/telas';
 import { espaco } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { Carregando, Vazio } from '../../ui/Estados';
 import { LinksDosTermos } from '../../ui/LinksDosTermos';
 import { Tela } from '../../ui/Tela';
@@ -57,7 +58,9 @@ function Loja({ codigo, loja, vazia }: { codigo: string; loja: LojaPublica; vazi
   const marca: Marca = { id: '', ...loja.marca };
   const plataforma = plataformaDoApp(Platform.OS);
   return (
-    <TelaPublica titulo={TITULO} marca={marca}>
+    // Só para quem veio da entrada pública ou de um perfil: o link que o treinador divulga não leva às outras lojas.
+    <TelaPublica titulo={TITULO} marca={marca}
+      antes={router.canGoBack() ? <Botao rotulo="Voltar" tipo="fantasma" Icone={ArrowLeft} aoTocar={() => router.back()} style={estilos.voltar} /> : undefined}>
       {vazia ? (
         <Vazio Icone={Store} titulo={vazia.titulo} texto={vazia.texto} nivel={2} />
       ) : (
@@ -74,4 +77,5 @@ function Loja({ codigo, loja, vazia }: { codigo: string; loja: LojaPublica; vazi
 
 const estilos = StyleSheet.create({
   lista: { gap: espaco(1.5) },
+  voltar: { alignSelf: 'flex-start' },
 });

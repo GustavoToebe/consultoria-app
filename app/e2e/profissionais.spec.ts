@@ -68,6 +68,9 @@ async function abrirPublico(page: Page, caminho: string, { largura = 1280, altur
   if (escuro) await page.emulateMedia({ colorScheme: 'dark' });
   const api = await simularApi(page, {
     'GET /publico/profissionais': { corpo: lista([CARTAO]) },
+    // Sem consultoria nem loja publicada, a entrada é só a busca de profissionais (as três abas: `vitrine-de-consultorias.spec.ts`).
+    'GET /publico/consultorias': { corpo: { consultorias: [], total: 0, pagina: 0, tamanho: 24 } },
+    'GET /publico/lojas': { corpo: { lojas: [], total: 0, pagina: 0, tamanho: 30 } },
     'GET /publico/profissionais/{codigo}': { corpo: PUBLICO },
     'GET /publico/profissionais/{codigo}/foto': imagem([90, 110, 140]),
     'GET /publico/profissionais/{codigo}/capa': imagem([190, 170, 120]),
@@ -90,6 +93,7 @@ for (const largura of [390, 1280]) {
       const enviados = () => pedidos.filter((p) => p.metodo === 'POST' && p.caminho.startsWith('/publico/'));
       const link = page.getByRole('link', { name: /^Ver perfil de Profissional Fictício Aurora/ });
       await expect(link).toBeVisible();
+      await expect(page.getByRole('tab')).toHaveCount(0);
       await expect(page.getByText(/A partir de R\$\s?200,00 por mês/)).toBeVisible();
       await expect(page.getByText('Registro conferido em 01/12/2026')).toBeVisible();
       const ultimaBusca = () => pedidos.filter((p) => p.caminho === '/publico/profissionais').at(-1)?.busca.toString();

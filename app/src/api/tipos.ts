@@ -105,7 +105,7 @@ export interface EuResponse {
   vitrineHabilitada?: boolean;
   /** Página pública da loja ligada (efetiva: vitrine E loja ligadas); falso ou ausente = o app esconde a configuração da página e o interruptor do item. */
   lojaHabilitada?: boolean;
-  /** Lista pública de consultorias ligada (efetiva: vitrine E loja E marketplace); falso ou ausente = o app esconde o interruptor da consultoria, a escolha por item e a tela `/consultorias`. */
+  /** Lista pública de consultorias ligada (efetiva: vitrine E loja E marketplace); falso ou ausente = o app esconde o interruptor da consultoria, a escolha por item e a entrada pública `/profissionais`. */
   marketplaceHabilitado?: boolean;
   /** Aviso no celular por push do Expo ligado na plataforma; falso ou ausente = o app não oferece o interruptor. */
   pushHabilitado?: boolean;
