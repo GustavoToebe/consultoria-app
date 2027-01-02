@@ -171,7 +171,7 @@ public class AjusteDoTextoService {
         GeracaoDePostService.conferir(erros, "texto", texto, TEXTO, nomes);
         // O que o aluno escreveu não vai para a IA.
         if (r.paginas() == null || r.paginas().stream().anyMatch(p -> p != null
-                && (p.tipo() == TipoDePagina.FEEDBACKS || p.origens() != null && !p.origens().isEmpty()))) {
+                && (p.tipo() == TipoDePagina.FEEDBACKS || (p.origens() != null && !p.origens().isEmpty())))) {
             erros.add(new ApiError.FieldError("paginas", "Post de feedback de aluno não vai para a IA: edite o texto."));
         }
         if (!erros.isEmpty()) {
@@ -230,7 +230,7 @@ public class AjusteDoTextoService {
             }
         }
         String texto = lido.toString().replace("\0", "").strip();
-        if ("refusal".equals(resposta.paradaPor()) || RECUSA.matcher(texto).find() && !RECUSA.matcher(original).find()) {
+        if ("refusal".equals(resposta.paradaPor()) || (RECUSA.matcher(texto).find() && !RECUSA.matcher(original).find())) {
             throw PostException.ajusteRecusado();
         }
         if (!"end_turn".equals(resposta.paradaPor()) || texto.isEmpty() || texto.length() > original.length() * 5 / 4 + 100
