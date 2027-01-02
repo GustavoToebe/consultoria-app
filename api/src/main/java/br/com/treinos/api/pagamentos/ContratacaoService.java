@@ -7,7 +7,15 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.pagamentos.PagamentosDtos.AlterarContratacaoRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.RenovarRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.RenovacaoResponse;
+import br.com.treinos.api.pagamentos.PagamentosDtos.GrupoDeAbertas;
+import br.com.treinos.api.pagamentos.PagamentosDtos.CobrancaGerada;
+import br.com.treinos.api.pagamentos.PagamentosDtos.CicloDaContratacao;
+import br.com.treinos.api.pagamentos.PagamentosDtos.AdiantarRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.AdiantamentoResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ContratacaoResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.AcaoNaCobranca;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ContratarRequest;
@@ -28,6 +36,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -57,11 +66,13 @@ public class ContratacaoService {
     private final Auditoria auditoria;
     private final ContasDaBaixa contas;
     private final CobrancaAutomatica automatica;
+    private final ContaLocalRepositorio contaLocal;
 
     ContratacaoService(AlunoRepository alunos, PlanoComercialRepository planos, ContratacaoAlunoRepository contratacoes,
                        CobrancaAlunoRepository cobrancas, Travas travas, GeradorDeCobrancas gerador,
                        ContratoFechadoService fechados, Auditoria auditoria, ContasDaBaixa contas,
-                       CobrancaAutomatica automatica) {
+                       CobrancaAutomatica automatica, ContaLocalRepositorio contaLocal) {
+        this.contaLocal = contaLocal;
         this.automatica = automatica;
         this.contas = contas;
         this.alunos = alunos;
@@ -391,6 +402,215 @@ public class ContratacaoService {
     private static TermosDaContratacao termos(ContratacaoAluno c, PlanoComercial plano) {
         return new TermosDaContratacao(plano.getId(), plano.getNome(), c.getPeriodicidade(), c.getValorCentavos(),
                 c.getDiaVencimento(), c.getMinimoAte(), plano.isIncluiTreino(), plano.isIncluiDieta());
+    }
+
+    /** As próximas {@code quantidade} mensalidades, em aberto; as regras estão em {@link #gerarAdiantadas}. */
+    @Transactional
+    public AdiantamentoResponse adiantar(UUID id, AdiantarRequest r) {
+        if (r.primeiraCompetencia() == null) {
+            throw invalido("primeiraCompetencia", "Veja a prévia antes de confirmar.");
+        }
+        AdiantamentoResponse feito = gerarAdiantadas(id, r, r.primeiraCompetencia());
+        if (!feito.repetido()) {
+            auditoria.registrarEvento("MENSALIDADES_ADIANTADAS", "CONTRATACAO", id, "Adiantou mensalidades de um aluno.");
+        }
+        return feito;
+    }
+
+    /** O próprio adiantamento, desfeito no fim (como a prévia da troca). */
+    @Transactional
+    public AdiantamentoResponse previaDoAdiantamento(UUID id, AdiantarRequest r) {
+        AdiantamentoResponse feito = gerarAdiantadas(id, r, null);
+        TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        return new AdiantamentoResponse(feito.novas().stream()
+                .map(n -> new CobrancaGerada(null, n.competencia(), n.vencimento(), n.valorCentavos())).toList(),
+                feito.jaEmAberto(), feito.totalCentavos(), feito.abertasAntes(), feito.abertasDepois(), false);
+    }
+
+    /**
+     * Só contratação recorrente ATIVA, fora da Kiwify automática. A próxima competência é a da rotina (cancelada à mão segue
+     * perdoada), com o vencimento e o valor de sempre; nada vai ao provedor. {@code esperada} é a primeira que a prévia
+     * mostrou: se as {@code quantidade} a partir dela já existem cobrindo período, o pedido é repetido e nada é gravado; se a
+     * próxima é outra, a prévia envelheceu. Nula na prévia.
+     */
+    private AdiantamentoResponse gerarAdiantadas(UUID id, AdiantarRequest r, LocalDate esperada) {
+        ContratacaoAluno c = travas.daContratacao(id).contratacao();
+        exigirNaoEncerrada(c);
+        if (c.fechado()) {
+            throw new ConflictException("Contrato fechado não tem mensalidade para adiantar.", "CONTRATO_FECHADO_NAO_ALTERA");
+        }
+        if (c.getSituacao() != ContratacaoAluno.Situacao.ATIVA) {
+            throw new ConflictException("Retome a contratação antes de adiantar.", "CONTRATACAO_NAO_ATIVA");
+        }
+        if (!c.recorrente()) {
+            throw new ConflictException("Só a contratação recorrente adianta mensalidade.", "CONTRATACAO_NAO_RECORRENTE");
+        }
+        PlanoComercial plano = planos.findById(c.getPlanoComercialId())
+                .orElseThrow(() -> new NaoEncontradoException("Plano comercial não encontrado."));
+        if (plano.isKiwifyAssinatura() && automatica.ativa()) {
+            throw new ConflictException("A Kiwify cobra esta mensalidade sozinha.", "COBRANCA_AUTOMATICA");
+        }
+        conferirVersao(c, r.versao());
+
+        List<CobrancaAluno> mensalidades = cobrancas.findByContratacaoIdAndTipo(c.getId(), CobrancaAluno.Tipo.MENSALIDADE)
+                .stream().sorted(Comparator.comparing(CobrancaAluno::getCompetencia)).toList();
+        List<CobrancaAluno> abertas = abertas(mensalidades);
+        GrupoDeAbertas antes = grupo(abertas);
+        List<CobrancaGerada> jaEmAberto = abertas.stream().map(ContratacaoService::gerada).toList();
+        if (esperada != null) {
+            List<CobrancaAluno> feitas = mensalidades.stream().filter(m -> !m.getCompetencia().isBefore(esperada))
+                    .limit(r.quantidade()).toList();
+            if (feitas.size() == r.quantidade() && feitas.get(0).getCompetencia().equals(esperada)
+                    && feitas.stream().noneMatch(m -> CobrancaAluno.NAO_COBREM_PERIODO.contains(m.getSituacao()))) {
+                return new AdiantamentoResponse(feitas.stream().map(ContratacaoService::gerada).toList(), jaEmAberto,
+                        soma(feitas), antes, antes, true);
+            }
+        }
+
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        LocalDate retomadaEm = contaLocal.cobrancasRetomadasEm(c.getConsultoriaId());
+        List<CobrancaAluno> novas = new ArrayList<>();
+        for (int n = 0; n < r.quantidade(); n++) {
+            CobrancaAluno nova = gerador.adiantar(c, retomadaEm).orElseThrow(ContratacaoService::adiantamentoMudou);
+            if (nova.getVencimento().isBefore(hoje)) {
+                throw new ConflictException("Há mensalidade de período já vencido a gerar. A geração automática roda de "
+                        + "madrugada: tente amanhã.", "GERACAO_PENDENTE");
+            }
+            novas.add(nova);
+        }
+        if (esperada != null && !novas.get(0).getCompetencia().equals(esperada)) {
+            throw adiantamentoMudou();
+        }
+        cobrancas.flush();
+        GrupoDeAbertas depois = new GrupoDeAbertas(antes.quantidade() + novas.size(), antes.valorCentavos() + soma(novas));
+        return new AdiantamentoResponse(novas.stream().map(ContratacaoService::gerada).toList(), jaEmAberto, soma(novas),
+                antes, depois, false);
+    }
+
+    /** Renova a parcela única; as regras estão em {@link #trocarDeCiclo}. */
+    @Transactional
+    public RenovacaoResponse renovar(UUID id, RenovarRequest r) {
+        if (r.valorCentavos() == null) {
+            throw invalido("valorCentavos", "Veja a prévia antes de confirmar.");
+        }
+        RenovacaoResponse feita = trocarDeCiclo(id, r, r.valorCentavos());
+        auditoria.registrarEvento("CONTRATACAO_RENOVADA", "CONTRATACAO", feita.contratacao().id(),
+                "Renovou a contratação de um aluno.");
+        return feita;
+    }
+
+    /** A própria renovação, desfeita no fim (como a prévia da troca). */
+    @Transactional
+    public RenovacaoResponse previaDaRenovacao(UUID id, RenovarRequest r) {
+        RenovacaoResponse feita = trocarDeCiclo(id, r, null);
+        TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        CobrancaGerada c = feita.cobranca();
+        return new RenovacaoResponse(null, feita.antes(), feita.depois(),
+                new CobrancaGerada(null, c.competencia(), c.vencimento(), c.valorCentavos()), feita.abertasQueContinuam());
+    }
+
+    /**
+     * Só parcela única, ATIVA ou encerrada pelo pagamento, que começou antes de hoje (a que começa hoje ou depois é a que a renovação acabou de criar).
+     * Encerra sem cobrança de saída (as abertas ficam) e contrata o mesmo plano na mesma transação, do dia seguinte ao término
+     * ou de hoje, o que vier depois: nunca nasce atrasada (deslocado para hoje, quem vencia no dia do início vence hoje). Com
+     * valor combinado (motivo) mantém os dois; sem, vale o preço
+     * atual do plano. {@code valorVisto} é só conferido; nulo na prévia.
+     */
+    private RenovacaoResponse trocarDeCiclo(UUID id, RenovarRequest r, Long valorVisto) {
+        ContratacaoAluno c = travas.daContratacao(id).contratacao();
+        boolean quitada = encerradaPeloPagamento(c);
+        if (!quitada) {
+            exigirNaoEncerrada(c);
+        }
+        if (c.fechado()) {
+            throw new ConflictException("Contrato fechado não se renova: encerre e contrate de novo.",
+                    "CONTRATO_FECHADO_NAO_ALTERA");
+        }
+        if (!quitada && c.getSituacao() != ContratacaoAluno.Situacao.ATIVA) {
+            throw new ConflictException("Retome a contratação antes de renovar.", "CONTRATACAO_NAO_ATIVA");
+        }
+        if (c.getPeriodicidade().recorrente()) {
+            throw new ConflictException("A mensalidade já é gerada todo período: não há o que renovar.",
+                    "CONTRATACAO_NAO_RENOVAVEL");
+        }
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        if (!c.getInicio().isBefore(hoje)) {
+            throw new ConflictException("Este ciclo acabou de começar.", "CICLO_ACABOU_DE_COMECAR");
+        }
+        conferirVersao(c, r.versao());
+        PlanoComercial plano = planos.findById(c.getPlanoComercialId())
+                .orElseThrow(() -> new NaoEncontradoException("Plano comercial não encontrado."));
+        // A contratação nova nasce com a periodicidade de hoje do plano: editado para recorrente, cobraria todo período.
+        if (plano.getPeriodicidade().recorrente()) {
+            throw new ConflictException("Este plano passou a ser cobrado todo período: contrate-o de novo pela ficha.",
+                    "PLANO_NAO_E_MAIS_PARCELA_UNICA");
+        }
+        long valor = c.getMotivoValor() == null ? plano.getValorCentavos() : c.getValorCentavos();
+        if (valorVisto != null && valorVisto != valor) {
+            throw new ConflictException("O valor da renovação mudou: confira de novo.", "VALOR_DA_RENOVACAO_MUDOU");
+        }
+        CicloDaContratacao antes = ciclo(c, plano, hoje);
+        GrupoDeAbertas abertas = grupo(abertas(
+                cobrancas.findByContratacaoIdAndTipo(c.getId(), CobrancaAluno.Tipo.MENSALIDADE)));
+        LocalDate seguinte = antes.terminoVigencia().plusDays(1);
+        boolean atrasada = seguinte.isBefore(hoje);
+        // Quem vencia no dia do início continua vencendo nele: com o dia antigo, o ciclo deslocado venceria só no fim.
+        boolean venciaNoInicio =
+                Math.min(c.getDiaVencimento(), c.getInicio().lengthOfMonth()) == c.getInicio().getDayOfMonth();
+        int dia = atrasada && venciaNoInicio ? hoje.getDayOfMonth() : c.getDiaVencimento();
+
+        // A antiga sai antes: o Hibernate insere antes de atualizar e o índice único de vigente recusaria a nova.
+        if (!quitada) {
+            c.encerrar(Instant.now());
+            contratacoes.saveAndFlush(c);
+            if (valorVisto != null) {
+                auditoria.registrarEvento("CONTRATACAO_ENCERRADA", "CONTRATACAO", id, "Encerrou a contratação de um aluno.");
+            }
+        }
+        // Chamada interna de propósito: sem o proxy não há o evento CONTRATACAO_CRIADA (a renovação audita o dela).
+        ContratacaoResponse nova = contratar(c.getAlunoId(), new ContratarRequest(plano.getId(), valor, c.getMotivoValor(),
+                atrasada ? hoje : seguinte, dia, false, false, null, null, null, null), null);
+
+        CobrancaGerada cobranca = gerada(cobrancas
+                .findByContratacaoIdAndTipo(nova.id(), CobrancaAluno.Tipo.MENSALIDADE).get(0));
+        return new RenovacaoResponse(nova, antes, ciclo(contratacoes.findById(nova.id()).orElseThrow(), plano, hoje),
+                cobranca, abertas);
+    }
+
+    /**
+     * Dar baixa na parcela única encerra a contratação: quem pagou renova a partir dela, desde que seja a última do aluno
+     * (renovada ou contratada de novo, esta deixa de ser). Encerrada à mão com a parcela paga também vale.
+     */
+    private boolean encerradaPeloPagamento(ContratacaoAluno c) {
+        return !c.isVigente() && !c.fechado() && !c.getPeriodicidade().recorrente()
+                && contratacoes.findByAlunoIdOrderByCriadoEmDescIdDesc(c.getAlunoId()).get(0).getId().equals(c.getId())
+                && cobrancas.findByContratacaoIdAndTipo(c.getId(), CobrancaAluno.Tipo.MENSALIDADE).stream()
+                        .anyMatch(m -> m.getSituacao() == CobrancaAluno.Situacao.PAGA);
+    }
+
+    private static CicloDaContratacao ciclo(ContratacaoAluno c, PlanoComercial plano, LocalDate hoje) {
+        return new CicloDaContratacao(plano.getId(), plano.getNome(), c.getPeriodicidade(), c.getValorCentavos(),
+                c.getDiaVencimento(), c.getInicio(), VigenciaDoPlano.de(c, hoje).termino());
+    }
+
+    private static List<CobrancaAluno> abertas(List<CobrancaAluno> mensalidades) {
+        return mensalidades.stream().filter(m -> m.getSituacao() == CobrancaAluno.Situacao.ABERTA).toList();
+    }
+
+    private static long soma(List<CobrancaAluno> lista) {
+        return lista.stream().mapToLong(CobrancaAluno::getValorCentavos).sum();
+    }
+
+    private static GrupoDeAbertas grupo(List<CobrancaAluno> lista) {
+        return new GrupoDeAbertas(lista.size(), soma(lista));
+    }
+
+    private static CobrancaGerada gerada(CobrancaAluno c) {
+        return new CobrancaGerada(c.getId(), c.getCompetencia(), c.getVencimento(), c.getValorCentavos());
+    }
+
+    private static ConflictException adiantamentoMudou() {
+        return new ConflictException("As próximas mensalidades mudaram: confira de novo.", "ADIANTAMENTO_MUDOU");
     }
 
     @Transactional

@@ -184,7 +184,7 @@ public final class RecorrenciaDeEvento {
 
     // ---- dias da semana <-> máscara de 7 bits (bit 0 = segunda ... bit 6 = domingo) ----
 
-    static int mascara(Set<DayOfWeek> dias) {
+    public static int mascara(Set<DayOfWeek> dias) {
         int mascara = 0;
         for (DayOfWeek d : dias) {
             mascara |= 1 << (d.getValue() - 1);
@@ -192,7 +192,7 @@ public final class RecorrenciaDeEvento {
         return mascara;
     }
 
-    static Set<DayOfWeek> dias(int mascara) {
+    public static Set<DayOfWeek> dias(int mascara) {
         Set<DayOfWeek> dias = EnumSet.noneOf(DayOfWeek.class);
         for (DayOfWeek d : DayOfWeek.values()) {
             if ((mascara & (1 << (d.getValue() - 1))) != 0) {

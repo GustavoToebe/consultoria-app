@@ -3353,3 +3353,47 @@ export interface UsoDasCategorias {
   /** Só as que já tiveram movimento; zerada = nada neste mês. */
   categorias: { categoriaId: string; quantidade: number; valorCentavos: number }[];
 }
+
+// ---- Tarefas do treinador (app de computador) ----
+
+export type RepeticaoDaTarefa = 'NUNCA' | 'DIARIA' | 'SEMANAL' | 'MENSAL';
+
+export type DiaDaTarefa = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+/** `id` e `nome` nulos: quem vê perdeu o acesso à pessoa (sem nome e sem link). */
+export interface PessoaDaTarefa {
+  tipo: 'ALUNO' | 'INTERESSADO';
+  id: string | null;
+  nome: string | null;
+}
+
+/** `GET /tarefas`: só as de quem pede. `data` AAAA-MM-DD e `hora` HH:MM, de Brasília. */
+export interface Tarefa {
+  id: string;
+  titulo: string;
+  observacao: string | null;
+  data: string | null;
+  hora: string | null;
+  repeticao: RepeticaoDaTarefa;
+  diasDaSemana: DiaDaTarefa[];
+  pessoa: PessoaDaTarefa | null;
+  concluidaEm: string | null;
+  versao: number;
+}
+
+/** O que se escreve numa tarefa: no máximo um entre `alunoId` e `inscricaoId`; os dois nulos mantêm o vínculo que não se vê. */
+export interface TarefaDados {
+  titulo: string;
+  observacao?: string | null;
+  data?: string | null;
+  hora?: string | null;
+  repeticao?: RepeticaoDaTarefa;
+  diasDaSemana?: DiaDaTarefa[];
+  alunoId?: string | null;
+  inscricaoId?: string | null;
+}
+
+/** `pedidoId` (`novoUid()`): o mesmo na nova tentativa não cria outra. */
+export interface TarefaNova extends TarefaDados {
+  pedidoId: string;
+}

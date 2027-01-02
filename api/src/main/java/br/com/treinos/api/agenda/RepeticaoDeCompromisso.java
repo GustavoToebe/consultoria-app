@@ -25,7 +25,7 @@ import java.util.Set;
  *
  * <p>Erros são 400 ({@code REPETICAO_INVALIDA}, {@code SERIE_GRANDE_DEMAIS}).
  */
-final class RepeticaoDeCompromisso {
+public final class RepeticaoDeCompromisso {
 
     private RepeticaoDeCompromisso() { }
 
@@ -131,7 +131,7 @@ final class RepeticaoDeCompromisso {
         return proximo;
     }
 
-    static LocalDate proximoDiaEscolhido(LocalDate dia, Set<DayOfWeek> dias) {
+    public static LocalDate proximoDiaEscolhido(LocalDate dia, Set<DayOfWeek> dias) {
         LocalDate proximo = dia.plusDays(1);
         while (!dias.contains(proximo.getDayOfWeek())) {
             proximo = proximo.plusDays(1);
@@ -140,7 +140,7 @@ final class RepeticaoDeCompromisso {
     }
 
     /** O mesmo dia do mês seguinte, sem encostar o 31 no 30: o mês que não tem o dia é pulado. */
-    static LocalDate mesmoDiaDoMes(LocalDate ultima) {
+    public static LocalDate mesmoDiaDoMes(LocalDate ultima) {
         int dia = ultima.getDayOfMonth();
         YearMonth mes = YearMonth.from(ultima).plusMonths(1);
         // Cada dia do mês existe em pelo menos um mês de cada dois seguidos: o laço termina sempre.

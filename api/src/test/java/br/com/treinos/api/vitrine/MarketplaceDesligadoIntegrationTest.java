@@ -48,6 +48,8 @@ class MarketplaceDesligadoIntegrationTest extends AbstractIntegrationTest {
         for (String caminho : new String[] {"/publico/lojas", "/publico/lojas?pagina=0&tamanho=10", "/publico/lojas?pagina=999999999"}) {
             assertThat(api.get(caminho, null, 503).path("codigo").asString()).isEqualTo("MARKETPLACE_INDISPONIVEL");
         }
+        api.get("/publico/enderecos/nome-ficticio", null, 503);
+        mvc.perform(get("/publico/enderecos/nome-ficticio/previa")).andExpect(status().isServiceUnavailable());
         mvc.perform(get("/publico/lojas")).andExpect(status().isServiceUnavailable())
                 .andExpect(result -> assertThat(String.valueOf(result.getResponse().getHeader("Cache-Control"))).doesNotContain("public"));
         for (JsonNode eu : new JsonNode[] {api.get("/eu", treinador, 200), api.get("/eu", login, 200)}) {
