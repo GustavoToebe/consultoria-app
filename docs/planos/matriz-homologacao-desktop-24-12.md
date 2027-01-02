@@ -5,6 +5,8 @@
 > - Homologação (`http://localhost:8088/api`): SHA-256 `d57ab4a61bb050b4dd8ad8f17eb3c797147470add06f4942b524070cac27a297`, 8.737.474 bytes.
 > - Produção (`https://overtraining.app/api`): SHA-256 `635e0d138554b4b56f79f195df2e7d53111a7350ecbd485b28f6c33212ba1a6d`, 8.736.626 bytes.
 >
+> **01/01/2027 (item 33):** a seção E separa o que foi testado, simulado e não testado em escala, dois monitores, duas consultorias e cópia sem uso. Nada nela rodou no aplicativo instalado.
+>
 > **As evidências abaixo são de builds anteriores (24/12 e 27/12). Nenhuma linha foi revalidada nos instaladores atuais.** Ambiente: API local e PostgreSQL com dados exclusivamente fictícios. Capturas e resultados (`*.png`, `*.json`, `task-N`) são artefatos locais das baterias, fora do repositório.
 
 ## Como ler
@@ -20,8 +22,9 @@
 | A | 23 | 0 | 0 | 0 | 0 | 23 |
 | B | 7 | 0 | 0 | 0 | 0 | 7 |
 | C | 3 | 10 | 0 | 0 | 0 | 13 |
-| D | 0 | 0 | 4 | 6 | 11 | 21 |
-| Total | 33 | 10 | 4 | 6 | 11 | 64 |
+| D | 0 | 0 | 5 | 5 | 11 | 21 |
+| E | 0 | 3 | 9 | 0 | 0 | 12 |
+| Total | 33 | 13 | 14 | 5 | 11 | 76 |
 
 ## A. Abertura de tela
 
@@ -108,8 +111,38 @@
 | D14 | macOS `.app`/`.dmg` e notarização | Falta Mac e Apple Developer ID | 🔴 |
 | D15 | Assinatura digital Windows | Falta certificado Code Signing | 🔴 |
 | D16 | Integrações reais (agenda, pagamentos, WhatsApp) | Envio e cobrança reais proibidos na homologação | 🔴 |
-| D17 | Multi-monitor físico e escalas 150% a 200% | Falta hardware; o ajuste de geometria tem teste Rust | 🔴 |
+| D17 | Multi-monitor físico e escala real do Windows | Detalhado em E08 a E12 (01/01): não executado | ⚪ |
 | D18 | Login do Desktop sem link de aluno | Não executado em 28/12 (ver plano) | ⚪ |
 | D19 | Aviso de app exclusivo ao entrar como aluno | Não executado em 28/12 | ⚪ |
 | D20 | "Ver como o aluno" no Desktop exclusivo | Não executado em 28/12 | ⚪ |
 | D21 | Rascunho offline do treinador: editar, matar, reabrir, sincronizar sem duplicar | Não executado em 28/12 | ⚪ |
+
+## E. Escala, dois monitores, duas consultorias e cópia sem uso (item 33, 01/01/2027)
+Estado local do ramo `desktop-provas-33`, sem commit na data. Não se instalou nem se abriu o aplicativo na tela, e a configuração do Windows não mudou. Este PC tem dois monitores (consulta somente leitura), mas nenhum foi usado nas provas.
+
+### E1. Testado (a peça de verdade, em teste automatizado)
+
+| ID | Cenário | Evidência | Situação |
+|---|---|---|---|
+| E01 | Regra dos 90 dias: nada sai com envio esperando, sem ler as pendências, sem hora do servidor ou só com o relógio do PC adiantado | `dominio/copiaSemUso.test.ts` (escrito; não rodou até o fim) | ⚪ |
+| E02 | Cópia sem uso em SQLite real no disco: linha na fila e rascunho não enviado seguram; a conta aberta não sai; apagar uma não toca na outra; arquivo ilegível fica | Rust `copia_sem_uso_so_sai_sem_nada_por_enviar_e_sem_tocar_na_conta_aberta` (cofre em memória) | 🧪 |
+| E03 | Duas consultorias: arquivo e chave separados no disco | Rust `isolamento_fisico_e_criptografico_entre_contas_e_consultorias` | 🧪 |
+
+### E2. Simulado
+
+| ID | Cenário | O que foi simulado | Situação |
+|---|---|---|---|
+| E04 | Abertura do app apaga a cópia sem uso e a marca dela; mantém nos casos de dúvida | Comandos do Rust e hora do servidor falsos (`SessaoProvider.desktop.test.tsx`; escrito, não rodou) | ⚪ |
+| E05 | Escala 125% e 150% (1920×1080) e parte visível de 1366×768 a 125%: Início, Alunos, Configurações e menu; barras e botões da janela dentro da tela, sem rolagem lateral | Web no Chromium com Tauri falso, pixels do CSS e `deviceScaleFactor` (`e2e/desktop-escala-e-consultorias.spec.ts`; escrito, não rodou) | ⚪ |
+| E06 | Duas consultorias no mesmo computador: cada uma abre o banco dela, o Início guardado de uma não aparece na outra e volta para a dona | Mesmo spec, não rodou; o banco por conta é falso (o isolamento real é o E03) | ⚪ |
+| E07 | Dois monitores: janela volta para a área visível quando o monitor some, e fica onde estava quando continua | Áreas de monitor inventadas (testes Rust `ajusta_geometria_quando_monitor_secundario_foi_desconectado` e `preserva_geometria_quando_monitor_secundario_continua_ativo`) | 🧪 |
+
+### E3. Não testado
+
+| ID | Item | Motivo e risco | Situação |
+|---|---|---|---|
+| E08 | Aplicativo instalado com o Windows em 125%, 150% e 200% (capa de abertura, diálogos de arquivo, bandeja, PDF, zoom do app) | Exigiria instalar, abrir na tela e mudar a configuração do Windows | ⚪ |
+| E09 | Janela mínima de 1024×680 em tela pequena | Pela conta, não pelo teste: a 150% em 1920×1080 a área útil é de cerca de 1280×672, 8 px menor que o mínimo; em 1366×768 é de cerca de 1093×566 a 125% e 911×464 a 150%, menor que o mínimo | ⚪ |
+| E10 | Dois monitores físicos com escalas diferentes: arrastar, janela auxiliar, desligar um | Exige abrir o aplicativo na tela | ⚪ |
+| E11 | Duas consultorias no aplicativo instalado | Não executado | ⚪ |
+| E12 | Cópia sem uso no aplicativo instalado, com o cabeçalho `Date` do servidor real | Não executado | ⚪ |

@@ -184,6 +184,24 @@ export function apagarBancoContaDesktop({ consultoriaId, usuarioId }: ContaDoBan
   return invocarComandoDesktop<void>('banco_apagar_conta', { consultoriaId, usuarioId });
 }
 
+export interface SituacaoDoBancoEmDisco {
+  /** Segundos desde 1970 (relógio deste computador). */
+  ultimaAutorizacaoOnlineUtc: number | null;
+  /** Itens da fila e rascunhos que o servidor não tem. */
+  porEnviar: number;
+  chaves: string[];
+}
+
+/** Lê o banco de uma conta sem abri-la. Nulo = está aberta ou não há arquivo. */
+export function situacaoDoBancoDesktop({ consultoriaId, usuarioId }: ContaDoBancoDesktop): Promise<SituacaoDoBancoEmDisco | null> {
+  return invocarComandoDesktop<SituacaoDoBancoEmDisco | null>('banco_situacao_em_disco', { consultoriaId, usuarioId });
+}
+
+/** Apaga só se a conta não estiver aberta e não houver nada por enviar (o Rust confere de novo). `false` = ficou. */
+export function apagarBancoSemPendenciaDesktop({ consultoriaId, usuarioId }: ContaDoBancoDesktop): Promise<boolean> {
+  return invocarComandoDesktop<boolean>('banco_apagar_sem_pendencia', { consultoriaId, usuarioId });
+}
+
 /** Salva um rascunho cifrado e, opcionalmente, enfileira a sincronização na mesma transação SQLite. */
 export function salvarRascunhoDesktop(
   entrada: EntradaSalvarRascunhoDesktop,

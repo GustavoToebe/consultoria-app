@@ -44,6 +44,10 @@ jest.mock('../plataforma/ambiente', () => ({
 jest.mock('../plataforma/ponteDesktop', () => ({
   invocarComandoDesktop: (...args: unknown[]) => mockInvocarComando(...args),
 }));
+type Banco = { ultimaAutorizacaoOnlineUtc: number | null; porEnviar: number; chaves: string[] } | null;
+const mockSituacaoDoBanco = jest.fn(async (..._args: unknown[]): Promise<Banco> => null);
+const mockApagarSemPendencia = jest.fn(async (..._args: unknown[]) => true);
+const mockHoraDoServidor = jest.fn(async (): Promise<number | null> => null);
 const mockKv = new Map<string, string>();
 const mockChaves = jest.fn(async () => [...mockKv.keys()]);
 jest.mock('../offline/repositorioDesktop', () => ({
@@ -56,6 +60,8 @@ jest.mock('../offline/repositorioDesktop', () => ({
   abrirBancoContaDesktop: (...args: unknown[]) => mockAbrirBanco(...args),
   fecharBancoContaDesktop: (...args: unknown[]) => mockFecharBanco(...args),
   apagarBancoContaDesktop: (...args: unknown[]) => mockApagarBanco(...args),
+  situacaoDoBancoDesktop: (...args: unknown[]) => mockSituacaoDoBanco(...args),
+  apagarBancoSemPendenciaDesktop: (...args: unknown[]) => mockApagarSemPendencia(...args),
   registrarAutorizacaoOnlineDesktop: (...args: unknown[]) => mockRegistrarAutorizacao(...args),
   verificarDesbloqueioOfflineDesktop: (...args: unknown[]) =>
     mockVerificarDesbloqueioOffline(...args),
@@ -72,6 +78,7 @@ let callbackAoEncerrar: (() => void) | null = null;
 const mockRenovarSessao = jest.fn(async () => mockLogin);
 
 jest.mock('../api/cliente', () => ({
+  horaDoServidorDesktop: () => mockHoraDoServidor(),
   aoAcessoPausado: jest.fn(),
   aoAcessoEncerrado: jest.fn(),
   aoContratoPendente: jest.fn(),
@@ -773,5 +780,66 @@ describe('SessaoProvider — banco que o "Sair" do aluno guarda no desktop', () 
 
     expect(mockApagarBanco).not.toHaveBeenCalled();
     mockChaves.mockImplementation(async () => [...mockKv.keys()]);
+  });
+});
+
+describe('SessaoProvider — cópia sem uso há 90 dias no desktop', () => {
+  const CHAVE = 'treinos:banco_retido:consultoria-2:treinador-2';
+  const OUTRA = { consultoriaId: 'consultoria-2', usuarioId: 'treinador-2' };
+  const DIA = 86_400_000;
+  const banco = (dias: number, parte: Partial<NonNullable<Banco>> = {}): Banco =>
+    ({ ultimaAutorizacaoOnlineUtc: Math.floor((Date.now() - dias * DIA) / 1000), porEnviar: 0, chaves: [], ...parte });
+
+  /** O banco de outra consultoria ficou no disco (sessão recusada); ninguém entra agora. */
+  async function abrirCom(situacao: Banco, { marca = '', servidor = Date.now() as number | null } = {}) {
+    await AsyncStorage.setItem(CHAVE, marca);
+    mockSituacaoDoBanco.mockResolvedValue(situacao);
+    mockHoraDoServidor.mockResolvedValue(servidor);
+    mockRenovarSessao.mockResolvedValueOnce(null as never);
+    await montar();
+    await Renderer.act(async () => void (await new Promise((ok) => setTimeout(ok, 20))));
+  }
+  const ficou = async () => {
+    expect(mockApagarSemPendencia).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getAllKeys()).toContain(CHAVE);
+  };
+
+  it('sem uso há 91 dias e nada por enviar: apaga o banco daquela conta e a marca', async () => {
+    await abrirCom(banco(91));
+
+    expect(mockApagarSemPendencia).toHaveBeenCalledWith(OUTRA);
+    expect(await AsyncStorage.getAllKeys()).not.toContain(CHAVE);
+    expect(mockAbrirBanco).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['usada há 89 dias', banco(89)],
+    ['item na fila ou rascunho', banco(400, { porEnviar: 1 })],
+    ['fila no chave-valor', banco(400, { chaves: ['treinos:treinador-2:registros'] })],
+    ['sem autorização gravada', banco(400, { ultimaAutorizacaoOnlineUtc: null })],
+    ['conta aberta ou sem arquivo', null],
+  ])('%s: fica', async (_, situacao) => {
+    await abrirCom(situacao);
+    await ficou();
+  });
+
+  it.each([
+    ['sem hora do servidor (sem rede)', null],
+    ['o servidor não confirma: relógio do PC adiantado', Date.now() - 300 * DIA],
+  ])('%s: fica', async (_, servidor) => {
+    await abrirCom(banco(91), { servidor });
+    await ficou();
+  });
+
+  it('erro na leitura: fica', async () => {
+    mockSituacaoDoBanco.mockRejectedValueOnce(new Error('ilegível'));
+    await abrirCom(banco(400));
+    await ficou();
+  });
+
+  it('banco guardado com data pelo "Sair" segue a regra de 30 dias, não esta', async () => {
+    await abrirCom(banco(400), { marca: new Date().toISOString() });
+    expect(mockSituacaoDoBanco).not.toHaveBeenCalled();
+    await ficou();
   });
 });

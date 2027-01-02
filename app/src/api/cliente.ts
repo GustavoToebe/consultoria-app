@@ -122,6 +122,7 @@ interface RespostaApiDesktop {
   acessoRetirado?: boolean;
   erroRedeCodigo?: string;
   erroRedeMensagem?: string;
+  dataServidor?: string;
 }
 
 type RespostaRenovacaoDesktop =
@@ -720,6 +721,19 @@ async function serializarCorpoDesktop(opcoes: Opcoes): Promise<{
     return { corpoJson: opcoes.corpo };
   }
   return {};
+}
+
+/** Só no app de computador: a hora do servidor (cabeçalho `Date`), para não confiar no relógio do PC. Nula = sem resposta. */
+export async function horaDoServidorDesktop(): Promise<number | null> {
+  try {
+    const { dataServidor } = await invocarComandoDesktop<RespostaApiDesktop>('sessao_requisicao_api', {
+      entrada: { caminho: '/actuator/health', metodo: 'GET', aceita: 'application/json', semRenovar: true, binario: false, semCache: true, limiteMs: 8000 },
+    });
+    const hora = Date.parse(dataServidor ?? '');
+    return Number.isFinite(hora) ? hora : null;
+  } catch {
+    return null;
+  }
 }
 
 async function requisicaoDesktop<T>(caminho: string, opcoes: Opcoes, donoDoEnvio: string | null, exigirDono: () => void): Promise<T> {
