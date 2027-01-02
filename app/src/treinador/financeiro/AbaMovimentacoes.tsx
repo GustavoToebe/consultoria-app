@@ -69,7 +69,10 @@ export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
     <View style={estilos.coluna}>
       <View style={estilos.topo}>
         {/* Com o Repasse são cinco, que o segmento corta no celular: lá viram chips e quebram linha. */}
-        <Escolha descricao="Parte de Movimentações" chips={celular && partes.length > 4} opcoes={partes} valor={parte} aoMudar={(p) => router.setParams({ parte: p === 'extrato' ? undefined : p })} />
+        {/* A linha própria dá a largura: sem ela a Escolha não encolhe e o último chip sai da tela. */}
+        <View style={celular ? estilos.noCelular : null}>
+          <Escolha descricao="Parte de Movimentações" chips={celular && partes.length > 4} opcoes={partes} valor={parte} aoMudar={(p) => router.setParams({ parte: p === 'extrato' ? undefined : p })} />
+        </View>
         {parte !== 'resultado' && parte !== 'repasse' && (podeAlterar || parte === 'extrato') ? (
           <View style={[estilos.acoes, celular ? estilos.noCelular : null]}>
             {parte !== 'contas' ? (
