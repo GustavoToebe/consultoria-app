@@ -52,7 +52,7 @@ public final class ConversasDtos {
 
     public enum Vinculo { ALUNO, INTERESSADO, SEM_CADASTRO }
 
-    public enum Filtro { TODAS, NAO_LIDAS, ALUNOS, INTERESSADOS, SEM_CADASTRO }
+    public enum Filtro { TODAS, NAO_LIDAS, ALUNOS, INTERESSADOS, SEM_CADASTRO, ESCONDIDAS }
 
     /** A última mensagem, para a lista. {@code daConsultoria}: saiu daqui (app, celular ou aviso). */
     public record Previa(Tipo tipo, String texto, boolean daConsultoria, boolean apagada) {
@@ -148,7 +148,7 @@ public final class ConversasDtos {
      * "Sobre o aluno". Cada bloco só vem para quem tem a permissão da rota de origem: sem ela, o campo não existe na resposta
      * (bloco presente e vazio = pode ver e não há o quê). {@code candidatos}: alunos com o telefone de uma conversa sem cadastro.
      */
-    public record SobreResponse(Vinculo vinculo, UUID alunoId, UUID inscricaoId, boolean podeDesfazer, List<Candidato> candidatos,
+    public record SobreResponse(Vinculo vinculo, UUID alunoId, UUID inscricaoId, boolean podeDesfazer, boolean podeApagar, List<Candidato> candidatos,
                                 @JsonInclude(JsonInclude.Include.NON_NULL) SobreAluno aluno,
                                 @JsonInclude(JsonInclude.Include.NON_NULL) SobreInteressado interessado,
                                 @JsonInclude(JsonInclude.Include.NON_NULL) UltimoTreino ultimoTreino,

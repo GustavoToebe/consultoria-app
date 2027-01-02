@@ -4220,6 +4220,11 @@ export const vincularCadastro = (id: string, cadastro: import("./tipos").Cadastr
   requisicao<import("./tipos").ConversaResumo>(`/whatsapp/conversas/${seg(id)}/vinculo`, { metodo: "PUT", corpo: cadastro });
 export const esconderConversa = (id: string) =>
   requisicao<void>(`/whatsapp/conversas/${seg(id)}/esconder`, { metodo: "POST" });
+export const trazerConversaDeVolta = (id: string) =>
+  requisicao<void>(`/whatsapp/conversas/${seg(id)}/esconder`, { metodo: "DELETE" });
+/** Mensagens e arquivos de quem não é aluno; não tem volta. */
+export const apagarConversa = (id: string) =>
+  requisicao<void>(`/whatsapp/conversas/${seg(id)}`, { metodo: "DELETE" });
 export const criarInteressadoDaConversa = (id: string, nome: string) =>
   requisicao<import("./tipos").ConversaResumo>(`/whatsapp/conversas/${seg(id)}/interessado`, { metodo: "POST", corpo: { nome } });
 export const conversaDoCadastro = (cadastro: import("./tipos").CadastroDaConversa) =>

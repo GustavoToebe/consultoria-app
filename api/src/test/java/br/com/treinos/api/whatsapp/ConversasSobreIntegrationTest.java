@@ -2,11 +2,15 @@ package br.com.treinos.api.whatsapp;
 
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.conversas.ConversasDaFila;
+import br.com.treinos.api.conversas.ConversasRetencao;
+import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +31,7 @@ class ConversasSobreIntegrationTest extends WhatsAppIntegrationTestBase {
     private static final List<String> BLOCOS = List.of("ultimoTreino", "atualizacao", "plano", "compromisso", "observacoes");
 
     @Autowired private ConversasDaFila fila;
+    @Autowired private ConversasRetencao retencao;
 
     private String numero;
 
@@ -276,5 +281,162 @@ class ConversasSobreIntegrationTest extends WhatsAppIntegrationTestBase {
             assertThat(BLOCOS.stream().filter(visto::has).toList()).as(caso.getKey().toString())
                     .containsExactlyInAnyOrderElementsOf(caso.getValue());
         }
+    }
+
+    // ---- Escondidas, apagar e a retenção de 180 dias ----
+
+    private List<JsonNode> escondidas(JsonNode quem) throws Exception {
+        List<JsonNode> lista = new ArrayList<>();
+        api.get("/whatsapp/conversas?filtro=ESCONDIDAS", quem, 200).path("conversas").forEach(lista::add);
+        return lista;
+    }
+
+    private int conversasNoBanco(String conversa) {
+        return jdbc.queryForObject("select count(*) from whatsapp_conversa where id = ?::uuid", Integer.class, conversa);
+    }
+
+    private void envelhecer(String conversa, Instant mensagem, Instant recebida) {
+        jdbc.update("update whatsapp_conversa set ultima_mensagem_em = ?, ultima_recebida_em = ? where id = ?::uuid",
+                Timestamp.from(mensagem), recebida == null ? null : Timestamp.from(recebida), conversa);
+    }
+
+    @Test
+    void escondidaSoODonoVeETrazDeVolta() throws Exception {
+        ligar();
+        String conversa = escreve(destino(celular()));
+        JsonNode outro = outroAdministrador();
+        JsonNode estranho = novaConsultoria();
+        assertThat(escondidas(admin)).isEmpty();
+        api.post(rota(conversa, "esconder"), admin, null, 204);
+
+        assertThat(escondidas(admin)).extracting(c -> c.path("id").asString()).containsExactly(conversa);
+        assertThat(escondidas(outro)).isEmpty();
+        assertThat(escondidas(estranho)).isEmpty();
+        api.get("/whatsapp/conversas?filtro=ESCONDIDAS", membro(false, "ALUNO_LER"), 403);
+        api.delete(rota(conversa, "esconder"), outro, 404);
+        api.delete(rota(conversa, "esconder"), estranho, 404);
+        api.delete(rota(conversa, "esconder"), membro(false, "ALUNO_LER", "WHATSAPP_CONVERSAS_VER"), 403);
+
+        api.delete(rota(conversa, "esconder"), admin, 204);
+
+        assertThat(escondidas(admin)).isEmpty();
+        assertThat(conversas(admin)).extracting(c -> c.path("id").asString()).containsExactly(conversa);
+        api.delete(rota(conversa, "esconder"), admin, 404);
+        assertThat(auditorias(consultoriaDe(admin), "WHATSAPP_CONVERSA_REEXIBIDA")).isEqualTo(1);
+    }
+
+    @Test
+    void apagarSoAConversaDeQuemNaoEAlunoESoQuemConectou() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        String destino = destino(celular());
+        String conversa = escreve(destino);
+        JsonNode outro = outroAdministrador();
+        JsonNode estranho = novaConsultoria();
+        String caminho = "/whatsapp/conversas/" + conversa;
+        api.delete(caminho, outro, 404);
+        api.delete(caminho, estranho, 404);
+        api.delete(caminho, membro(false, "ALUNO_LER", "WHATSAPP_CONVERSAS_VER"), 403);
+
+        // De aluno: ligada ou só com o telefone dele (inclusive sem o nono dígito) fica até o cadastro sair.
+        String telefone = celular();
+        String doAluno = escreve(destino(telefone).replaceFirst("^(\\d{4})9", "$1"));
+        String aluno = aluno("Aluno Fictício Fica", telefone);
+        assertThat(sobre(doAluno, admin, 200).path("podeApagar").asBoolean()).isFalse();
+        api.delete("/whatsapp/conversas/" + doAluno, admin, 409);
+        vincular(doAluno, admin, Map.of("alunoId", aluno), 200);
+        api.delete("/whatsapp/conversas/" + doAluno, admin, 409);
+
+        // De interessado: quem vê mas não conectou o número não apaga; a inscrição continua.
+        String interessado = escreve(destino(celular()));
+        String inscricao = api.post(rota(interessado, "interessado"), admin, Map.of("nome", "Pessoa Fictícia Apagada"), 200)
+                .path("inscricaoId").asString();
+        assertThat(sobre(interessado, outro, 200).path("podeApagar").asBoolean()).isFalse();
+        api.delete("/whatsapp/conversas/" + interessado, outro, 403);
+        assertThat(sobre(interessado, admin, 200).path("podeApagar").asBoolean()).isTrue();
+        api.delete("/whatsapp/conversas/" + interessado, admin, 204);
+        assertThat(conversasNoBanco(interessado)).isZero();
+        api.get("/inscricoes/" + inscricao, admin, 200);
+
+        // O que ainda está na caixa do webhook sai junto: a conversa não volta sozinha.
+        avisarSemAplicar(destino);
+        assertThat(sobre(conversa, admin, 200).path("podeApagar").asBoolean()).isTrue();
+        api.delete(caminho, admin, 204);
+        fila.rodar();
+
+        assertThat(conversas(admin)).extracting(c -> c.path("id").asString()).containsExactly(doAluno);
+        assertThat(jdbc.queryForObject("select count(*) from whatsapp_mensagem where conversa_id = ?::uuid", Integer.class,
+                conversa)).isZero();
+        api.get(caminho, admin, 404);
+        api.delete(caminho, admin, 404);
+        assertThat(auditorias(consultoria, "WHATSAPP_CONVERSA_APAGADA")).isEqualTo(2);
+        for (String segredo : new String[] {destino, RECADO, "Contato Fictício", "Pessoa Fictícia Apagada"}) {
+            assertThat(jdbc.queryForObject("select count(*) from auditoria a where a.consultoria_id = ? "
+                    + "and a.acao = 'WHATSAPP_CONVERSA_APAGADA' and a::text like ?", Integer.class, consultoria,
+                    "%" + segredo + "%")).isZero();
+        }
+
+        // Escreveu de novo: começa outra conversa.
+        assertThat(escreve(destino)).isNotEqualTo(conversa);
+    }
+
+    @Test
+    void semAlunoParadaHaMaisDe180DiasSaiPeloDiaDeBrasilia() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        // 23h em Brasília já é o dia seguinte em UTC: o corte tem de ser o de Brasília.
+        Instant agora = hoje.atTime(23, 0).atZone(Fuso.BRASILIA).toInstant();
+        Instant corte = hoje.minusDays(180).atStartOfDay(Fuso.BRASILIA).toInstant();
+        Instant vencida = corte.minusSeconds(1);
+
+        String velha = escreve(destino(celular()));
+        envelhecer(velha, vencida, vencida);
+        String noPrazo = escreve(destino(celular()));
+        envelhecer(noPrazo, corte, corte);
+        String reagiu = escreve(destino(celular())); // reação não sobe a conversa, mas é mensagem
+        envelhecer(reagiu, vencida, corte);
+        String escondida = escreve(destino(celular()));
+        api.post(rota(escondida, "esconder"), admin, null, 204);
+        envelhecer(escondida, vencida, null);
+        String interessado = escreve(destino(celular()));
+        api.post(rota(interessado, "interessado"), admin, Map.of("nome", "Pessoa Fictícia Parada"), 200);
+        envelhecer(interessado, vencida, vencida);
+
+        String telefoneLigado = celular();
+        String ligada = escreve(destino(telefoneLigado));
+        vincular(ligada, admin, Map.of("alunoId", aluno("Aluno Fictício Antigo", telefoneLigado)), 200);
+        envelhecer(ligada, vencida, vencida);
+        // Virou aluno no meio do prazo: a conversa continua sem vínculo, mas o número agora é de aluno.
+        String telefoneNovo = celular();
+        String virou = escreve(destino(telefoneNovo).replaceFirst("^(\\d{4})9", "$1"));
+        aluno("Aluno Fictício Novo", telefoneNovo);
+        envelhecer(virou, vencida, vencida);
+        // A inscrição virou aluno e a conversa não foi levada junto.
+        String aceita = escreve(destino(celular()));
+        String inscricao = api.post(rota(aceita, "interessado"), admin, Map.of("nome", "Pessoa Fictícia Aceita"), 200)
+                .path("inscricaoId").asString();
+        jdbc.update("update inscricao set situacao = 'ACEITA', aluno_id = ?::uuid where id = ?::uuid",
+                aluno("Aluno Fictício Aceito", celular()), inscricao);
+        envelhecer(aceita, vencida, vencida);
+
+        retencao.limpar(agora);
+
+        for (String saiu : new String[] {velha, escondida, interessado}) {
+            assertThat(conversasNoBanco(saiu)).as(saiu).isZero();
+        }
+        for (String ficou : new String[] {noPrazo, reagiu, ligada, virou, aceita}) {
+            assertThat(conversasNoBanco(ficou)).as(ficou).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from auditoria where consultoria_id = ? and acao = "
+                + "'WHATSAPP_CONVERSA_APAGADA' and usuario_id is null", Integer.class, consultoria)).isEqualTo(3);
+    }
+
+    private void avisarSemAplicar(String de) throws Exception {
+        Map<String, Object> valor = Map.of("messaging_product", "whatsapp", "metadata", Map.of("phone_number_id", numero),
+                "messages", List.of(Map.of("from", de, "id", "wamid." + UUID.randomUUID(), "type", "text",
+                        "timestamp", String.valueOf(Instant.now().getEpochSecond()), "text", Map.of("body", RECADO))));
+        assertThat(avisar(json.writeValueAsString(Map.of("object", "whatsapp_business_account", "entry",
+                List.of(Map.of("id", "1", "changes", List.of(Map.of("field", "messages", "value", valor)))))))).isEqualTo(200);
     }
 }

@@ -71,6 +71,11 @@ describe('a lista', () => {
     expect(filtrosDasConversas(true).map((f) => f.valor)).toContain('INTERESSADOS');
   });
 
+  it('o filtro Escondidas só existe para quem responde (é quem esconde e traz de volta)', () => {
+    expect(filtrosDasConversas(true).map((f) => f.valor)).not.toContain('ESCONDIDAS');
+    expect(filtrosDasConversas(false, true).map((f) => f.valor).at(-1)).toBe('ESCONDIDAS');
+  });
+
   it('a conexão normal é só o selo; o que pede ação vira aviso', () => {
     expect(conexaoNaTela('CONECTADA')).toEqual({ selo: { texto: 'Conectado', tipo: 'sucesso' } });
     expect(conexaoNaTela('DESCONECTADA').aviso?.tom).toBe('perigo');

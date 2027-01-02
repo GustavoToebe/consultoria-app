@@ -39,6 +39,7 @@ interface Props {
   aoArquivar: (c: ConversaResumo, arquivar: boolean) => void;
   aoMarcarNaoLida: (c: ConversaResumo) => void;
   aoEsconder: (c: ConversaResumo) => void;
+  aoApagar: (c: ConversaResumo) => void;
 }
 
 /** O cadastro de quem escreve, para quem pode abri-lo. */
@@ -49,7 +50,7 @@ function cadastroDa(c: ConversaResumo, pode: (codigo: string) => boolean): { rot
 }
 
 /** Uma conversa: quem é, as mensagens e o campo de responder. Montar com `key` no id. */
-export function ConversaAberta({ inicial, emFolha, comEspaco, comColuna, situacao, aoMudar, aoFechar, aoArquivar, aoMarcarNaoLida, aoEsconder }: Props) {
+export function ConversaAberta({ inicial, emFolha, comEspaco, comColuna, situacao, aoMudar, aoFechar, aoArquivar, aoMarcarNaoLida, aoEsconder, aoApagar }: Props) {
   const { cores } = useTema();
   const { pode } = useSessao();
   const offline = useSemInternet();
@@ -82,7 +83,7 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, comColuna, situaca
   // Com a coluna aberta, o atalho da ficha já está nela e o topo fica para o nome.
   const atalhoNoTopo = !emFolha && comEspaco && !(comColuna && sobreAberto);
   const titulo = tituloDoSobre(conversa.vinculo);
-  const painel = <SobreAConversa conversa={conversa} aoMudar={() => { void c.reler(); }} aoEsconder={() => aoEsconder(conversa)} irPara={irPara} />;
+  const painel = <SobreAConversa conversa={conversa} aoMudar={() => { void c.reler(); }} aoEsconder={() => aoEsconder(conversa)} aoApagar={() => aoApagar(conversa)} irPara={irPara} />;
   // Já durante a carga, para a coluna não entrar depois e apertar as mensagens.
   const comPainel = !c.indisponivel;
 

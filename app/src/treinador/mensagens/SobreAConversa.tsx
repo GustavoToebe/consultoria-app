@@ -1,9 +1,9 @@
 import type { Href } from 'expo-router';
-import { ContactRound, EyeOff, Link2, Unlink, UserPlus, UserSearch } from 'lucide-react-native';
+import { ContactRound, EyeOff, Link2, Trash2, Unlink, UserPlus, UserSearch } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { criarInteressadoDaConversa, esconderConversa, listarAlunos, sobreAConversa, vincularCadastro } from '../../api/rotas';
+import { apagarConversa, criarInteressadoDaConversa, esconderConversa, listarAlunos, sobreAConversa, vincularCadastro } from '../../api/rotas';
 import type { ConversaResumo, SobreAConversa as Sobre, VinculoDaConversa } from '../../api/tipos';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { seloDaSituacao } from '../../dominio/inscricoes';
@@ -31,6 +31,7 @@ interface Props {
   /** O vínculo mudou: relê a conversa. */
   aoMudar: () => void;
   aoEsconder: () => void;
+  aoApagar: () => void;
   irPara: (href: Href) => void;
 }
 
@@ -38,22 +39,22 @@ interface Props {
  * "Sobre o aluno" (ou quem é o número sem cadastro). Cada bloco vem da API só com a permissão da tela de origem; aqui os
  * botões seguem `pode()`. Quem chama põe o título (`tituloDoSobre`), a rolagem e a largura.
  */
-export function SobreAConversa({ conversa, aoMudar, aoEsconder, irPara }: Props) {
+export function SobreAConversa({ conversa, aoMudar, aoEsconder, aoApagar, irPara }: Props) {
   const carga = useCarregar(`sobre-conversa:${conversa.id}:${conversa.alunoId}:${conversa.inscricaoId}`, () => sobreAConversa(conversa.id));
   if (!carga.dados || carga.dadosDeOutraChave) {
     return carga.erro
       ? <MensagemErro texto={textoDoErro(carga.erro)} erro={carga.erro} tentarDeNovo={carga.recarregar} />
       : <Carregando texto="Carregando" />;
   }
-  return <Conteudo conversa={conversa} sobre={carga.dados} aoMudar={aoMudar} aoEsconder={aoEsconder} irPara={irPara} />;
+  return <Conteudo conversa={conversa} sobre={carga.dados} aoMudar={aoMudar} aoEsconder={aoEsconder} aoApagar={aoApagar} irPara={irPara} />;
 }
 
-function Conteudo({ conversa, sobre, aoMudar, aoEsconder, irPara }: Props & { sobre: Sobre }) {
+function Conteudo({ conversa, sobre, aoMudar, aoEsconder, aoApagar, irPara }: Props & { sobre: Sobre }) {
   const { pode, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   const hoje = useHojeEmBrasilia();
   const [ocupado, setOcupado] = useState(false);
-  const [confirmar, setConfirmar] = useState<'desfazer' | 'esconder' | null>(null);
+  const [confirmar, setConfirmar] = useState<'desfazer' | 'esconder' | 'apagar' | null>(null);
   const responde = pode('WHATSAPP_CONVERSAS_RESPONDER');
 
   const fazer = (acao: Promise<unknown>, depois: () => void) => {
@@ -107,11 +108,14 @@ function Conteudo({ conversa, sobre, aoMudar, aoEsconder, irPara }: Props & { so
       {sobre.vinculo === 'SEM_CADASTRO' && responde
         ? <SemCadastro conversa={conversa} candidatos={sobre.candidatos} ocupado={ocupado} fazer={fazer} aoMudar={aoMudar} aoEsconder={() => setConfirmar('esconder')} />
         : null}
+      {sobre.podeApagar && responde ? <Botao rotulo="Apagar conversa" Icone={Trash2} tipo="perigo" aoTocar={() => setConfirmar('apagar')} /> : null}
 
+      <PainelConfirmacao visivel={confirmar === 'apagar'} titulo="Apagar esta conversa?" mensagem="As mensagens e os arquivos saem do Overtraining e não dá para trazer de volta. No seu celular nada muda. Se a pessoa escrever de novo, começa uma conversa nova."
+        rotuloConfirmar="Apagar" perigo carregando={ocupado} aoCancelar={() => setConfirmar(null)} aoConfirmar={() => fazer(apagarConversa(conversa.id), aoApagar)} />
       <PainelConfirmacao visivel={confirmar === 'desfazer'} titulo="Desfazer o vínculo?" mensagem="A conversa volta a ser de um número sem cadastro, que só quem conectou o WhatsApp vê."
         rotuloConfirmar="Desfazer vínculo" perigo carregando={ocupado} aoCancelar={() => setConfirmar(null)} aoConfirmar={() => fazer(vincularCadastro(conversa.id, {}), aoMudar)} />
-      <PainelConfirmacao visivel={confirmar === 'esconder'} titulo="Esconder esta conversa?" mensagem="Ela sai das Mensagens e não avisa mais. As mensagens novas continuam sendo guardadas, sem aparecer. Não dá para trazer de volta pelo app."
-        rotuloConfirmar="Esconder" perigo carregando={ocupado} aoCancelar={() => setConfirmar(null)} aoConfirmar={() => fazer(esconderConversa(conversa.id), aoEsconder)} />
+      <PainelConfirmacao visivel={confirmar === 'esconder'} titulo="Esconder esta conversa?" mensagem="Ela sai das Mensagens e não avisa mais. As mensagens novas continuam sendo guardadas, sem aparecer. Dá para trazer de volta no filtro Escondidas."
+        rotuloConfirmar="Esconder" carregando={ocupado} aoCancelar={() => setConfirmar(null)} aoConfirmar={() => fazer(esconderConversa(conversa.id), aoEsconder)} />
     </View>
   );
 }

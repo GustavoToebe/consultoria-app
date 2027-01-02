@@ -54,12 +54,13 @@ export function previaDaConversa({ previa: p }: Pick<ConversaResumo, 'previa'>):
 }
 
 /** Os filtros que a pessoa pode usar. Quem não vê inscrições nunca recebe interessados: o filtro só mostraria o vazio. */
-export const filtrosDasConversas = (veInteressados: boolean): { valor: FiltroDasConversas; rotulo: string }[] => [
+export const filtrosDasConversas = (veInteressados: boolean, responde = false): { valor: FiltroDasConversas; rotulo: string }[] => [
   { valor: 'TODAS', rotulo: 'Todas' },
   { valor: 'NAO_LIDAS', rotulo: 'Não lidas' },
   { valor: 'ALUNOS', rotulo: 'Alunos' },
   ...(veInteressados ? [{ valor: 'INTERESSADOS' as const, rotulo: 'Interessados' }] : []),
   { valor: 'SEM_CADASTRO', rotulo: 'Sem cadastro' },
+  ...(responde ? [{ valor: 'ESCONDIDAS' as const, rotulo: 'Escondidas' }] : []),
 ];
 
 export const VAZIO_DO_FILTRO: Record<FiltroDasConversas, { titulo: string; texto: string }> = {
@@ -68,6 +69,7 @@ export const VAZIO_DO_FILTRO: Record<FiltroDasConversas, { titulo: string; texto
   ALUNOS: { titulo: 'Nenhuma conversa com aluno', texto: 'A conversa entra aqui quando o telefone é o do cadastro do aluno.' },
   INTERESSADOS: { titulo: 'Nenhuma conversa com interessado', texto: 'A conversa entra aqui depois que quem conectou o WhatsApp a liga à inscrição.' },
   SEM_CADASTRO: { titulo: 'Nenhuma conversa sem cadastro', texto: 'Só quem conectou o WhatsApp vê as conversas que não estão ligadas a um aluno nem a um interessado.' },
+  ESCONDIDAS: { titulo: 'Nenhuma conversa escondida', texto: 'Os contatos pessoais que você esconder ficam aqui, e só quem conectou o WhatsApp os vê.' },
 };
 
 /** A conexão, como a tela a diz. `selo`: a pílula do cabeçalho; `aviso`: a faixa, quando alguém precisa agir. */

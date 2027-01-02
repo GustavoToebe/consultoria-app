@@ -139,10 +139,18 @@ nome nunca no endereço.
 - ✓ RESPONDER e `INSCRICAO_LER`: `PUT /whatsapp/conversas/{id}/vinculo` `{inscricaoId}` → a conversa ligada. Só aceita o que está em
   `sugestoes` (o resto é 404) e não troca vínculo existente; audita `WHATSAPP_CONVERSA_VINCULADA`.
 - ✓ T-005: o mesmo `vinculo` com `{alunoId}` ou outra inscrição (escolha livre; `{}` desfaz, só o dono), `esconder`, `sobre`,
-  `interessado` e `por-cadastro`. Apagar tudo não foi feito.
+  `interessado` e `por-cadastro`.
+- ✓ `DELETE /{id}` e `DELETE /{id}/esconder` (RESPONDER) e `?filtro=ESCONDIDAS` (D27 e D28). Apagar tudo de uma vez não foi feito.
 - PR 6: `GET /whatsapp/conversas/modelos`, `POST /whatsapp/conversas/{id}/modelos`; o prazo da janela vem em `respostaLivreAte`.
 - Como a tela se atualiza: consulta periódica pelo cursor `depois`, só com a tela visível (sem biblioteca nova); a tela escolhe o
   mecanismo que o app já usa.
+- **D27 (apagar e retenção, decisão do dono):** conversa de quem não é aluno sai sozinha 180 dias depois da última mensagem (dias de
+  Brasília; reação conta; `ConversasRetencao`, 3h50, também com a chave desligada) ou no botão **Apagar conversa** (`DELETE /{id}`,
+  RESPONDER e só quem conectou o número). "É aluno" = ligada a ele, à inscrição que virou aluno ou com o telefone de um aluno
+  (`VinculoDasConversas.deAluno`; 409 `WHATSAPP_CONVERSA_DE_ALUNO`): essa fica até o cadastro ser excluído ou anonimizado. Saem as
+  mensagens, os arquivos do bucket e, no botão, o que a caixa ainda não aplicou. Auditoria `WHATSAPP_CONVERSA_APAGADA`, só com o id.
+- **D28 (escondidas, decisão do dono):** `GET ?filtro=ESCONDIDAS` e `DELETE /{id}/esconder` (`WHATSAPP_CONVERSA_REEXIBIDA`), só de
+  quem conectou. Pela D13, quem herda o número herda também as escondidas.
 - **D20 (telas):** uma rota só, `/treinador/mensagens`. A conversa aberta, a busca e o rascunho ficam na memória: nada vai a endereço,
   título de aba ou aparelho, então recarregar a página volta para a lista. *A confirmar.*
 - **D21 (portão no app):** `podeNaSessao` (`dominio/permissoes`) responde falso às duas permissões com a chave desligada ou em sessão de
@@ -220,7 +228,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 
 ## Cuidados
 - Texto, telefone, nome e mídia nunca em log, auditoria, endereço, push ou erro; texto cifrado no banco.
-- Antes de ligar: decidir a retenção da conversa de um interessado apagado.
+- ✓ Retenção da conversa de um interessado apagado: sem cadastro, cai na D27.
 - ✓ O envio à Meta roda fora da thread única dos jobs agendados (`ConversasDaFila`: cron, uma rodada por vez).
 - ✓ T-002b: `WHATSAPP_CONVERSAS_VER` e `_RESPONDER` ficam fora do editor de perfis enquanto a chave estiver desligada.
 - Antes de ligar: o proxy de produção (Caddy, no repositório da Central) precisa aceitar 3 MB em `/publico/whatsapp/meta`.
@@ -232,15 +240,17 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 - Antes de ligar: conferir com o número de teste os formatos de edição, apagada e eco do celular (`AplicadorDeEventos`), escritos sem
   exemplo conferido.
 - ✓ A anonimização também limpa a caixa do webhook (D25).
-- Contato escondido segue guardando mensagem (não dá para trazer de volta pelo app); o proprietário confirma se é o que quer.
+- ✓ Contato escondido segue guardando mensagem e volta pelo filtro Escondidas (D28).
+- Desfazer uma importação apaga o aluno sem olhar as conversas: a dele fica sem cadastro e passa a valer a D27.
 - ✓ Decisões do dono de 30/12: só aluno vincula sozinho (D19) e consultoria suspensa não grava conversa (D23).
 - Contato que a Meta só identifica por `user_id` (sem telefone) não recebe resposta nem é achado pela anonimização (vínculo à mão no PR 5).
 - Não assinar `history` nem `smb_app_state_sync` na Meta antes do PR que os processa (`smb_message_echoes` já é tratado desde o PR 2).
-- Proposta de retenção (a confirmar): guardar até a pessoa apagar, a consultoria sair ou o aluno ser anonimizado.
+- ✓ Retenção decidida (D27).
 - Proposta para o aviso de privacidade (mostrar ao Gustavo; `Termos.VERSAO` não muda): "Se o seu profissional ligar o WhatsApp dele ao
   Overtraining, as mensagens que você trocar com o número dele, inclusive as anteriores que o WhatsApp permitir sincronizar, ficam
   guardadas na conta da consultoria, com o texto cifrado, para ele e a equipe autorizada responderem. Elas entram na exportação dos seus
-  dados e são apagadas quando o seu cadastro é anonimizado. Não usamos essas conversas em inteligência artificial."
+  dados e são apagadas quando o seu cadastro é anonimizado. Se você não é aluno, a conversa é apagada 180 dias depois da última
+  mensagem, ou antes, se o profissional apagar. Não usamos essas conversas em inteligência artificial."
 
 **Da revisão do PR 1, antes de ligar a chave:**
 - ✓ `PARTNER_REMOVED` compara o número (D24).
@@ -280,6 +290,11 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
   tentados por falta de memória (4 GB livres), `Conversas*`, `FerramentasDeAjudaTest`, `ArquiteturaTest` e os 8 e2e diretos
   (`mensagens`, `mensagens-midia`, `mensagens-voz`, `botao-marcar-centro`, `cadastro-aluno`, `cadastro-com-confirmacao`,
   `larguras-ajustes-cadastro-lembretes`, `tutorial-painel`).
+- 02/01/2027, ramo `mensagens-apagar-e-escondidas` (da `origin/main`, sem commit, sem migration): D27 e D28; a D13 já existia e tem
+  teste. Rodaram antes da ordem de não testar no PC: 71 de 72 testes Java (o de retenção de 180 dias parou na preparação, já
+  corrigida), jest afetado, `tsc` e eslint. **Sem nenhuma execução:** a regra dos 180 dias, a ordem dono antes de aluno no apagar e o
+  número cru na caixa (não compilados), `FerramentasDeAjudaTest`, `Privacidade*`, `ExclusaoDeConta*` e o fim dos e2e. Só entra com a CI
+  verde e revisão independente (permissão e LGPD).
 - **No merge:** se a `main` já tiver migration acima de V632, renumerar as três antes, com os totais nos testes.
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 a T-007 pelo contrato.
   `lint`, `jest` inteiro e `mvn verify` inteiro ficam para o lote.

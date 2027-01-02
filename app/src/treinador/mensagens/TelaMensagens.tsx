@@ -3,7 +3,7 @@ import { MessagesSquare } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { arquivarConversa, conversaDoCadastro, conversaDoWhatsApp, marcarConversaLida, situacaoDasConversas } from '../../api/rotas';
+import { arquivarConversa, conversaDoCadastro, conversaDoWhatsApp, marcarConversaLida, situacaoDasConversas, trazerConversaDeVolta } from '../../api/rotas';
 import type { ConversaResumo, FiltroDasConversas } from '../../api/tipos';
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { conexaoNaTela } from '../../dominio/mensagens';
@@ -111,17 +111,27 @@ function Conteudo() {
     }, (e: unknown) => avisar(textoDoErro(e), 'perigo'));
   };
 
-  const esconder = (c: ConversaResumo) => {
-    setAberta(null);
+  /** A conversa saiu da lista (escondida, apagada ou trazida de volta das escondidas). */
+  const saiu = (c: ConversaResumo, texto: string) => {
+    // Trazer de volta uma escondida não fecha a conversa aberta ao lado.
+    setAberta((a) => (a?.id === c.id ? null : a));
     lista.tirar(c.id);
     lista.recarregar();
     atualizarContador();
-    avisar('Conversa escondida.', 'sucesso');
+    avisar(texto, 'sucesso');
+  };
+  const [trazendo, setTrazendo] = useState<string | null>(null);
+  const trazer = (c: ConversaResumo) => {
+    setTrazendo(c.id);
+    trazerConversaDeVolta(c.id)
+      .then(() => saiu(c, 'A conversa voltou para a lista.'), (e: unknown) => { avisar(textoDoErro(e), 'perigo'); lista.recarregar(); })
+      .finally(() => setTrazendo(null));
   };
 
   const conversa = aberta ? (
     <ConversaAberta key={`${aberta.id}:${aberta.arquivada}`} inicial={aberta} emFolha={!duas} comEspaco={largura >= LARGURA_FAIXA_NORMAL} comColuna={aoLado && largura >= LARGURA_DAS_TRES}
-      situacao={situacao} aoMudar={lista.trocar} aoFechar={() => setAberta(null)} aoArquivar={arquivar} aoMarcarNaoLida={marcarNaoLida} aoEsconder={esconder} />
+      situacao={situacao} aoMudar={lista.trocar} aoFechar={() => setAberta(null)} aoArquivar={arquivar} aoMarcarNaoLida={marcarNaoLida}
+      aoEsconder={(c) => saiu(c, 'Conversa escondida.')} aoApagar={(c) => saiu(c, 'Conversa apagada.')} />
   ) : null;
 
   return (
@@ -138,7 +148,7 @@ function Conteudo() {
       {largura > 0 ? (
         <View style={[estilos.quadro, { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
           <View style={[estilos.lista, aoLado && [estilos.listaAoLado, { borderRightColor: cores.divisor }]]}>
-            <ListaDeConversas lista={lista} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} termo={busca.trim() ? termo : ''} veInteressados={pode('INSCRICAO_LER')} naoLidas={naoLidas}
+            <ListaDeConversas lista={lista} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} termo={busca.trim() ? termo : ''} veInteressados={pode('INSCRICAO_LER')} responde={pode('WHATSAPP_CONVERSAS_RESPONDER')} trazendo={trazendo} aoTrazer={trazer} naoLidas={naoLidas}
               situacao={situacao} aberta={aberta?.id ?? null} hoje={hoje} aoAbrir={setAberta} />
           </View>
           {aoLado ? <View style={estilos.conversa}>{conversa ?? <View style={estilos.escolha}><Vazio Icone={MessagesSquare} titulo="Escolha uma conversa" texto="As mensagens aparecem aqui, ao lado da lista." /></View>}</View> : conversa}

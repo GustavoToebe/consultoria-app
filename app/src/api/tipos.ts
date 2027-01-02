@@ -3507,7 +3507,7 @@ export interface TarefaNova extends TarefaDados {
 }
 
 /** Mensagens (conversas pelo WhatsApp dentro do app, `ConversasDtos`): só com `whatsappConversasHabilitado`. */
-export type FiltroDasConversas = 'TODAS' | 'NAO_LIDAS' | 'ALUNOS' | 'INTERESSADOS' | 'SEM_CADASTRO';
+export type FiltroDasConversas = 'TODAS' | 'NAO_LIDAS' | 'ALUNOS' | 'INTERESSADOS' | 'SEM_CADASTRO' | 'ESCONDIDAS';
 export type VinculoDaConversa = 'ALUNO' | 'INTERESSADO' | 'SEM_CADASTRO';
 export type TipoDaMensagem =
   | 'TEXTO' | 'IMAGEM' | 'VIDEO' | 'AUDIO' | 'DOCUMENTO' | 'FIGURINHA' | 'LOCALIZACAO' | 'CONTATO' | 'REACAO' | 'MODELO' | 'NAO_SUPORTADA';
@@ -3603,6 +3603,8 @@ export interface SobreAConversa {
   inscricaoId: string | null;
   /** Só o dono desfaz o vínculo. */
   podeDesfazer: boolean;
+  /** Só o dono, e só a conversa de quem não é aluno. */
+  podeApagar: boolean;
   /** Sem cadastro: os alunos (que a pessoa alcança) com o mesmo telefone. */
   candidatos: { alunoId: string; nome: string }[];
   aluno?: { nome: string; desde: string };
