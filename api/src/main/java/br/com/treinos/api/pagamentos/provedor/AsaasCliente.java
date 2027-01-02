@@ -262,7 +262,7 @@ public class AsaasCliente {
             if (retorno == null) {
                 throw e;
             }
-            log.warn("Asaas: cobrança com endereço de volta recusada; criando sem ele.");
+            log.warn("Asaas: pedido com endereço de volta recusado (400); tentando sem ele.");
             return criarCobranca(apiKeySubconta, pedido, "UNDEFINED", null);
         }
     }
