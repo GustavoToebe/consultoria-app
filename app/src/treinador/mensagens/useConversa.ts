@@ -9,6 +9,7 @@ import { novoUid } from '../../dominio/uid';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { useContadorDeConversas } from './contador';
 import { enviarNaFila, guardarRascunho, useEnvios, useRascunho } from './envios';
+import type { FimDaVoz } from './gravacoes';
 import { usePeriodico } from './usePeriodico';
 
 /** A conversa aberta pergunta só o que mudou (`?depois=`), com a tela à vista. */
@@ -93,22 +94,23 @@ export function useConversa(inicial: ConversaResumo, aoMudar: (c: ConversaResumo
     }
   };
 
+  /** O relógio do servidor manda: a caixa de escrever vira o aviso das 24 horas na hora. */
+  const conferirJanela = (e: unknown) => {
+    if (codigoApi(e) !== 'WHATSAPP_FORA_DA_JANELA') return;
+    const vencida = Date.now();
+    setAgora(vencida);
+    setConversa((c) => ({ ...c, respostaLivreAte: c.respostaLivreAte && new Date(vencida).toISOString() }));
+  };
   const recusar = (e: unknown) => {
     setRecusa(textoDoErro(e));
-    // O relógio do servidor manda: a caixa de escrever vira o aviso das 24 horas na hora.
-    if (codigoApi(e) === 'WHATSAPP_FORA_DA_JANELA') {
-      const vencida = Date.now();
-      setAgora(vencida);
-      setConversa((c) => ({ ...c, respostaLivreAte: c.respostaLivreAte && new Date(vencida).toISOString() }));
-    }
+    conferirJanela(e);
   };
+  const receberEnviada = (m: MensagemDaConversa) => setPagina((p) => p && { ...p, mensagens: juntarMensagens(p.mensagens, [m]) });
   const despachar = (envio: EnvioNoAparelho) => {
     setRecusa(null);
     enviarNaFila(id, envio, (fim) => {
-      if ('mensagem' in fim) {
-        const { mensagem } = fim;
-        setPagina((p) => p && { ...p, mensagens: juntarMensagens(p.mensagens, [mensagem]) });
-      } else if (viva.current) recusar(fim.recusa);
+      if ('mensagem' in fim) receberEnviada(fim.mensagem);
+      else if (viva.current) recusar(fim.recusa);
     });
   };
 
@@ -136,6 +138,8 @@ export function useConversa(inicial: ConversaResumo, aoMudar: (c: ConversaResumo
     recusa,
     vincular: async (inscricaoId: string) => receber(await vincularConversa(id, inscricaoId)),
     reler: () => conversaDoWhatsApp(id).then(receber, () => undefined),
+    /** O fim do envio da mensagem de voz: o erro já aparece no painel dela. */
+    aoTerminarVoz: (fim: FimDaVoz) => { if ('mensagem' in fim) receberEnviada(fim.mensagem); else conferirJanela(fim.recusa); },
     escrever: (texto: string) => { guardarRascunho(id, texto); setRecusa(null); },
     enviar: () => {
       const texto = rascunho.trim();
@@ -150,10 +154,7 @@ export function useConversa(inicial: ConversaResumo, aoMudar: (c: ConversaResumo
         return;
       }
       setRecusa(null);
-      reenviarMensagemDoWhatsApp(id, m.id).then(
-        (nova) => setPagina((p) => p && { ...p, mensagens: juntarMensagens(p.mensagens, [nova]) }),
-        recusar,
-      );
+      reenviarMensagemDoWhatsApp(id, m.id).then(receberEnviada, recusar);
     },
   };
 }

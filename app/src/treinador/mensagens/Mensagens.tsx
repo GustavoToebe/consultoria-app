@@ -7,6 +7,7 @@ import { horaEmBrasilia } from '../../dominio/agendaPresencial';
 import { TAMANHO_DO_BALAO } from '../../dominio/balaoDoAgente';
 import { plural } from '../../dominio/formatos';
 import { autorDaMensagem, ehTexto, type LinhaDaConversa, motivoDoEnvio, SITUACOES } from '../../dominio/mensagens';
+import { falhaDoArquivo } from '../../dominio/midiaDaConversa';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -98,7 +99,9 @@ function Balao({ linha, podeReenviar, aoTentarDeNovo }: { linha: Extract<LinhaDa
   const nossa = m.origem !== 'CONTATO';
   const hora = horaEmBrasilia(m.enviadaEm);
   const autor = autorDaMensagem(m, usuario?.id);
-  const motivo = motivoDoEnvio(m);
+  // Falha do próprio arquivo: reenviar a mensagem não resolve, escolhe-se o arquivo de novo.
+  const doArquivo = falhaDoArquivo(m);
+  const motivo = doArquivo ?? motivoDoEnvio(m);
   const Icone = nossa ? ICONES[m.situacao] : undefined;
   const cor = m.situacao === 'NAO_ENVIADA' ? cores.perigo : m.situacao === 'CONFERIR' ? cores.atencao : cores.textoSuave;
   // Entregue e lida têm o mesmo desenho: a palavra diz qual é (a cor sozinha não diria).
@@ -122,7 +125,7 @@ function Balao({ linha, podeReenviar, aoTentarDeNovo }: { linha: Extract<LinhaDa
       {motivo ? (
         <View style={[estilos.falha, nossa && estilos.nossa]}>
           <Texto variante="pequeno" cor={cores.texto} style={estilos.textoDaFalha}>{motivo}</Texto>
-          {podeReenviar ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} style={estilos.repetir} aoTocar={() => aoTentarDeNovo(m, noAparelho)} /> : null}
+          {podeReenviar && !doArquivo ? <Botao rotulo="Tentar de novo" tipo="secundario" tamanho="pequeno" cheio={false} style={estilos.repetir} aoTocar={() => aoTentarDeNovo(m, noAparelho)} /> : null}
         </View>
       ) : null}
     </View>

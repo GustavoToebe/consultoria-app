@@ -1,10 +1,11 @@
-import { ArrowUp, Copy, Smartphone } from 'lucide-react-native';
+import { ArrowUp, Copy, Mic, Smartphone } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ConversaResumo, SituacaoDaConexaoDoWhatsApp } from '../../api/tipos';
 import { inteiroComMilhar } from '../../dominio/formatos';
 import { linkParaOCelular, nomeDaConversa, respostaLivreAte, TEXTO_MAXIMO_DA_MENSAGEM } from '../../dominio/mensagens';
+import { gravaVoz } from '../../servicos/gravadorDeVoz';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -15,8 +16,12 @@ import { MensagemDeErro } from '../../ui/Campo';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { copiarOuFalhar } from '../../ui/copiarOuFalhar';
 import { coresDoDesabilitado } from '../../ui/desabilitado';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { type FimDaVoz, useGravacao } from './gravacoes';
+import { PainelDeVoz } from './PainelDeVoz';
+import { useGravadorDeVoz } from './useGravadorDeVoz';
 import { useSemInternet } from './useSemInternet';
 
 interface Props {
@@ -27,6 +32,7 @@ interface Props {
   recusa: string | null;
   aoEscrever: (texto: string) => void;
   aoEnviar: () => void;
+  aoTerminarVoz: (fim: FimDaVoz) => void;
 }
 
 const web = Platform.OS === 'web';
@@ -43,13 +49,14 @@ function bloqueio(c: ConversaResumo, livre: string | null, pode: boolean, situac
 }
 
 /** O rodapé da conversa: o campo de escrever ou, quando não dá, o motivo e a saída. */
-export function Resposta({ conversa, agora, situacao, rascunho, recusa, aoEscrever, aoEnviar }: Props) {
+export function Resposta({ conversa, agora, situacao, rascunho, recusa, aoEscrever, aoEnviar, aoTerminarVoz }: Props) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
+  const gravacao = useGravacao(conversa.id);
   const livre = respostaLivreAte(conversa.respostaLivreAte, agora);
   const parada = bloqueio(conversa, livre, pode('WHATSAPP_CONVERSAS_RESPONDER'), situacao);
   if (!parada) {
-    return <Escrever nome={nomeDaConversa(conversa)} livre={livre ?? ''} valor={rascunho} recusa={recusa} aoMudar={aoEscrever} aoEnviar={aoEnviar} />;
+    return <Escrever conversaId={conversa.id} nome={nomeDaConversa(conversa)} livre={livre ?? ''} valor={rascunho} recusa={recusa} aoMudar={aoEscrever} aoEnviar={aoEnviar} aoTerminarVoz={aoTerminarVoz} />;
   }
   const link = parada.celular ? linkParaOCelular(conversa) : null;
   const naoAbriu = () => avisar('Não foi possível abrir o WhatsApp neste aparelho.', 'perigo');
@@ -70,15 +77,19 @@ export function Resposta({ conversa, agora, situacao, rascunho, recusa, aoEscrev
       <View style={estilos.textos}>
         <Texto variante="subtitulo">{parada.titulo}</Texto>
         {parada.texto ? <Texto variante="suave">{parada.texto}</Texto> : null}
+        {gravacao ? <Texto variante="suave">O áudio que você gravou fica guardado aqui até você sair da conta ou recarregar a página.</Texto> : null}
       </View>
       {acoes}
     </View>
   );
 }
 
-function Escrever({ nome, livre, valor, recusa, aoMudar, aoEnviar }: { nome: string; livre: string; valor: string; recusa: string | null; aoMudar: (t: string) => void; aoEnviar: () => void }) {
+function Escrever({ conversaId, nome, livre, valor, recusa, aoMudar, aoEnviar, aoTerminarVoz }: {
+  conversaId: string; nome: string; livre: string; valor: string; recusa: string | null; aoMudar: (t: string) => void; aoEnviar: () => void; aoTerminarVoz: Props['aoTerminarVoz'];
+}) {
   const { cores } = useTema();
   const offline = useSemInternet();
+  const voz = useGravadorDeVoz(conversaId, aoTerminarVoz);
   const { width } = useWindowDimensions();
   const mesa = web && width >= LARGURA_MENU_LATERAL;
   const tamanho = valor.trim().length;
@@ -95,19 +106,26 @@ function Escrever({ nome, livre, valor, recusa, aoMudar, aoEnviar }: { nome: str
   } : undefined;
   const cinza = coresDoDesabilitado(cores);
   const cheio = coresDoBotaoPrincipal(cores);
+  if (voz.fase.tipo !== 'parada' || voz.gravacao) return <PainelDeVoz voz={voz} livre={livre} />;
   return (
     <View style={estilos.escrever}>
-      <CampoQueCresce rotulo={`Mensagem para ${nome}`} rotuloOculto className={web ? 'outline-none!' : undefined} valor={valor} aoMudar={aoMudar} linhas={1} maximoDeLinhas={6}
-        autoComplete="off" autoFocus={mesa} placeholder="Escreva uma mensagem" onKeyPress={aoTeclar}
-        acao={(
-          <Pressable accessibilityRole="button" accessibilityLabel="Enviar" accessibilityHint={parado ?? undefined} accessibilityState={{ disabled: parado !== null }} disabled={parado !== null} onPress={aoEnviar} style={estilos.enviar}>
-            {(estado) => (
-              <View style={[estilos.disco, { backgroundColor: parado ? cinza.fundo : sobre(estado) ? cheio.fundoAoPassar : cheio.fundo, borderColor: parado ? cinza.borda : cheio.fundo }]}>
-                <ArrowUp size={18} color={parado ? cinza.texto : cheio.texto} strokeWidth={2.5} />
-              </View>
-            )}
-          </Pressable>
-        )} />
+      <View style={estilos.linha}>
+        <View style={estilos.campo}>
+          <CampoQueCresce rotulo={`Mensagem para ${nome}`} rotuloOculto className={web ? 'outline-none!' : undefined} valor={valor} aoMudar={aoMudar} linhas={1} maximoDeLinhas={6}
+            autoComplete="off" autoFocus={mesa} placeholder="Escreva uma mensagem" onKeyPress={aoTeclar}
+            acao={(
+              <Pressable accessibilityRole="button" accessibilityLabel="Enviar" accessibilityHint={parado ?? undefined} accessibilityState={{ disabled: parado !== null }} disabled={parado !== null} onPress={aoEnviar} style={estilos.enviar}>
+                {(estado) => (
+                  <View style={[estilos.disco, { backgroundColor: parado ? cinza.fundo : sobre(estado) ? cheio.fundoAoPassar : cheio.fundo, borderColor: parado ? cinza.borda : cheio.fundo }]}>
+                    <ArrowUp size={18} color={parado ? cinza.texto : cheio.texto} strokeWidth={2.5} />
+                  </View>
+                )}
+              </Pressable>
+            )} />
+        </View>
+        {gravaVoz ? <IconeBotao Icone={Mic} rotulo="Gravar áudio" dica="Gravar áudio" moldura aoTocar={voz.comecar} /> : null}
+      </View>
+      {voz.fase.erro ? <MensagemDeErro erro={voz.fase.erro} /> : null}
       {recusa ? <MensagemDeErro erro={recusa} /> : null}
       <Texto variante="pequeno" aria-live="polite" cor={motivo && !offline ? cores.perigo : undefined}>{motivo ?? `Resposta livre até ${livre}`}</Texto>
     </View>
@@ -119,6 +137,8 @@ const estilos = StyleSheet.create({
   textos: { flexGrow: 1, flexShrink: 1, flexBasis: 280, gap: 2 },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   escrever: { gap: espaco(0.75) },
+  linha: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(0.5) },
+  campo: { flex: 1, minWidth: 0 },
   // Embaixo quando o campo cresce, junto da última linha.
   enviar: { width: ALVO_TOQUE, height: ALVO_TOQUE, marginTop: 'auto', alignItems: 'center', justifyContent: 'center' },
   disco: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

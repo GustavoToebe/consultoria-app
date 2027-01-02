@@ -108,7 +108,8 @@ export function ConversaAberta({ inicial, emFolha, comEspaco, situacao, aoMudar,
         </View>
       )) : null}
       <View role="status">{semAtualizar ? <Texto variante="pequeno">Sem atualizar agora. Tentando de novo.</Texto> : null}</View>
-      <Resposta conversa={conversa} agora={c.agora} situacao={situacao} rascunho={c.rascunho} recusa={c.recusa} aoEscrever={c.escrever} aoEnviar={() => { c.enviar(); rolagem.current?.irAoFim(); }} />
+      <Resposta conversa={conversa} agora={c.agora} situacao={situacao} rascunho={c.rascunho} recusa={c.recusa} aoEscrever={c.escrever} aoEnviar={() => { c.enviar(); rolagem.current?.irAoFim(); }}
+        aoTerminarVoz={(fim) => { c.aoTerminarVoz(fim); if ('mensagem' in fim) rolagem.current?.irAoFim(); }} />
     </View>
   ) : null;
 

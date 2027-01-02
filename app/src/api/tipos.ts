@@ -3377,6 +3377,30 @@ export interface PaginaDeMensagens {
 // Cada parte das Mensagens acrescenta só embaixo da própria âncora (docs/planos/whatsapp-conversas.md).
 
 // Mensagens · T-003
+/** O arquivo da mensagem; `pronta` = já dá para abrir. Sem ele, só no celular. */
+export interface MidiaDaMensagem {
+  conversaId: string;
+  tipoMime: string;
+  bytes: number;
+  nome: string | null;
+  pronta: boolean;
+}
+export interface MensagemDaConversa {
+  midia?: MidiaDaMensagem | null;
+}
+export interface PedidoDeMidia {
+  /** Repetir com o mesmo não duplica. */
+  idDoAparelho: string;
+  tipoMime: string;
+  bytes: number;
+  nome?: string;
+  legenda?: string;
+}
+export interface EnvioDeMidiaIniciado {
+  mensagemId: string;
+  /** Endereço do bucket para o PUT; nulo = o arquivo já tinha chegado. */
+  urlDeEnvio: string | null;
+}
 
 // Mensagens · T-004
 

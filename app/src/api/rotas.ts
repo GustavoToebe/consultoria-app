@@ -4031,6 +4031,13 @@ export const arquivarConversa = (id: string, arquivada: boolean) =>
 // Cada parte das Mensagens acrescenta só embaixo da própria âncora (docs/planos/whatsapp-conversas.md).
 
 // Mensagens · T-003
+/** Endereço de 5 minutos do bucket: pedido no toque, usado fora do cliente da API (sem token nem cookie). */
+export const linkDaMidia = (id: string, mensagemId: string) =>
+  requisicao<{ url: string; expiraEm: string }>(`/whatsapp/conversas/${seg(id)}/mensagens/${seg(mensagemId)}/midia`);
+export const iniciarEnvioDeMidia = (id: string, corpo: import("./tipos").PedidoDeMidia) =>
+  requisicao<import("./tipos").EnvioDeMidiaIniciado>(`/whatsapp/conversas/${seg(id)}/midias`, { metodo: "POST", corpo });
+export const concluirEnvioDeMidia = (id: string, mensagemId: string) =>
+  requisicao<import("./tipos").MensagemDaConversa>(`/whatsapp/conversas/${seg(id)}/midias/${seg(mensagemId)}/concluir`, { metodo: "POST" });
 
 // Mensagens · T-004
 
