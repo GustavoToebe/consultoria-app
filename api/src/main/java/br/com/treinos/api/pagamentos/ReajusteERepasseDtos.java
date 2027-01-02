@@ -33,8 +33,6 @@ public final class ReajusteERepasseDtos {
     public record ReajusteResponse(long valorNovoCentavos, List<ContratacaoNoReajuste> contratacoes, List<DeFora> fora,
                                    int jaNoValor, long totalAntesCentavos, long totalDepoisCentavos, boolean repetido) { }
 
-    public record PercentualRequest(BigDecimal percentual) { }
-
     /** {@code usuarioId} nulo é a linha "Sem responsável"; sem porcentagem, o repasse é nulo (nunca zero). */
     public record LinhaDoRepasse(UUID usuarioId, String nome, boolean ativo, BigDecimal percentual, long alunos,
                                  long recebidoCentavos, Long repasseCentavos) { }

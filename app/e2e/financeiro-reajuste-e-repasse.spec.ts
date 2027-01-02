@@ -45,6 +45,7 @@ interface Opcoes {
   largura?: number;
   tema?: 'CLARO' | 'ESCURO';
   permissoes?: string[];
+  administrador?: boolean;
   linhas?: LinhaDoRepasse[];
   rotas?: RespostasApi;
 }
@@ -71,6 +72,7 @@ async function preparar(page: Page, o: Opcoes = {}) {
     ...(await sessao(page, TREINADOR, {
       pagamentosHabilitados: true, recebimentoOnlineHabilitado: false,
       permissoes: o.permissoes ?? [...PERMISSOES_TREINADOR, 'FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'EQUIPE_LER'],
+      perfil: { id: 'p1', nome: 'Administrador', acessoTotal: o.administrador ?? true },
     })),
     ...rotasDoFinanceiro(estadoFinanceiro({ planos: [{ ...PLANO }] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -210,4 +212,11 @@ test('sem EQUIPE_LER a parte Repasse não existe, nem pelo endereço', async ({ 
   await expect(page.getByRole('radio', { name: 'Resultado' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Repasse' })).toHaveCount(0);
   expect(api.pedidos.filter((p) => p.caminho.startsWith('/financeiro/repasse'))).toEqual([]);
+});
+
+test('quem não é Administrador vê o repasse, sem o botão de mudar a porcentagem', async ({ page }) => {
+  await preparar(page, { administrador: false });
+  await page.goto('/treinador/financeiro?aba=lancamentos&parte=repasse');
+  await expect(page.getByRole('list', { name: 'Repasse por membro' }).getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /^Porcentagem de / })).toHaveCount(0);
 });

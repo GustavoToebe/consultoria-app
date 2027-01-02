@@ -27,6 +27,7 @@ import { Folha } from '../../ui/Folha';
 import { SeletorDeMes } from '../../ui/SeletorDeMes';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
+import { useAtorEquipe } from '../equipe/useAtorEquipe';
 import { ResumoDeValores } from './ResumoDeValores';
 
 /**
@@ -41,6 +42,8 @@ export function RepassePorMembro({ podeAlterar }: { podeAlterar: boolean }) {
   const { recarregar } = leitura;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
+  // Só o Administrador muda a porcentagem (a API confere).
+  const { administrador } = useAtorEquipe();
   const [editando, setEditando] = useState<LinhaDoRepasse | null>(null);
   const dados = leitura.dados;
   const esmaecido = leitura.dadosDeOutraChave ? estilos.esmaecido : null;
@@ -59,7 +62,7 @@ export function RepassePorMembro({ podeAlterar }: { podeAlterar: boolean }) {
       <Texto variante="suave">{AVISO_DO_REPASSE}</Texto>
       {leitura.erro ? <MensagemErro texto={textoDoErro(leitura.erro)} erro={leitura.erro} tentarDeNovo={recarregar} /> : null}
       {!dados && leitura.carregando ? <Esqueleto /> : null}
-      {dados ? <View style={esmaecido}><Membros dados={dados} podeAlterar={podeAlterar && !leitura.dadosDeOutraChave} aoEditar={setEditando} /></View> : null}
+      {dados ? <View style={esmaecido}><Membros dados={dados} podeAlterar={podeAlterar && administrador && !leitura.dadosDeOutraChave} aoEditar={setEditando} /></View> : null}
       {editando && dados ? (
         <FolhaDaPorcentagem linha={editando} mes={dados.mes} aoFechar={() => setEditando(null)} aoSalvar={() => { setEditando(null); recarregar(); }} />
       ) : null}

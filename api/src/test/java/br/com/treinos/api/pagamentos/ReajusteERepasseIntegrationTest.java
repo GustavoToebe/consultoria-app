@@ -17,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -481,7 +482,16 @@ class ReajusteERepasseIntegrationTest extends AbstractIntegrationTest {
             assertThat(codigo(api.put(caminho, admin, Map.of("percentual", ruim), 422))).isEqualTo("REPASSE_INVALIDO");
         }
         porcentagem(ana, "100");
-        api.put(caminho, admin, new LinkedHashMap<>(), 204);
+        // Sem o campo (ou com o nome errado) nada é apagado: só {"percentual":null} tira a porcentagem.
+        api.put(caminho, admin, new LinkedHashMap<>(), 422);
+        api.put(caminho, admin, Map.of("percentua", "10"), 422);
+        // Quem altera o financeiro e vê a equipe, sem ser Administrador, não define a própria porcentagem nem a de outro.
+        JsonNode financeiro = membro(Set.of("FINANCEIRO_LER", "ALUNO_LER", "FINANCEIRO_ALTERAR", "EQUIPE_LER"), false);
+        for (String alvo : List.of(caminho, "/financeiro/repasse/" + idDoUsuario(financeiro))) {
+            api.put(alvo, financeiro, Map.of("percentual", "100"), 403);
+            api.post(alvo + "/previa", financeiro, Map.of("percentual", "100"), 403);
+        }
+        api.put(caminho, admin, Collections.singletonMap("percentual", null), 204);
         assertThat(linha(api.get("/financeiro/repasse", admin, 200), idDoUsuario(ana)).get("percentual").isNull()).isTrue();
     }
 }

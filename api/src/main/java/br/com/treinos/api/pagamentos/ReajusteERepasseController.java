@@ -1,12 +1,14 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.consultoria.MarcaService;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.LinhaDoRepasse;
-import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.PercentualRequest;
 import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.ReajusteRequest;
 import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.ReajusteResponse;
 import br.com.treinos.api.pagamentos.ReajusteERepasseDtos.RepasseResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,6 +16,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import tools.jackson.databind.JsonNode;
 
 import java.util.UUID;
 
@@ -28,10 +32,12 @@ public class ReajusteERepasseController {
 
     private final ReajusteDoPlanoService reajuste;
     private final RepasseService repasse;
+    private final MarcaService marcas;
 
-    public ReajusteERepasseController(ReajusteDoPlanoService reajuste, RepasseService repasse) {
+    public ReajusteERepasseController(ReajusteDoPlanoService reajuste, RepasseService repasse, MarcaService marcas) {
         this.reajuste = reajuste;
         this.repasse = repasse;
+        this.marcas = marcas;
     }
 
     @PreAuthorize(REAJUSTAR)
@@ -54,15 +60,19 @@ public class ReajusteERepasseController {
 
     @PreAuthorize(DEFINIR_REPASSE)
     @PostMapping("/financeiro/repasse/{usuarioId}/previa")
-    public LinhaDoRepasse previaDoRepasse(@PathVariable UUID usuarioId, @RequestParam(required = false) String mes,
-                                          @RequestBody PercentualRequest r) {
-        return repasse.previa(usuarioId, mes, r.percentual());
+    public LinhaDoRepasse previaDoRepasse(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID usuarioId,
+                                          @RequestParam(required = false) String mes, @RequestBody JsonNode corpo) {
+        marcas.exigirAdministrador(eu.usuarioId());
+        return repasse.previa(usuarioId, mes, RepasseService.percentualDoCorpo(corpo));
     }
 
     @PreAuthorize(DEFINIR_REPASSE)
     @PutMapping("/financeiro/repasse/{usuarioId}")
-    public ResponseEntity<Void> definirRepasse(@PathVariable UUID usuarioId, @RequestBody PercentualRequest r) {
-        repasse.definir(usuarioId, r.percentual());
+    public ResponseEntity<Void> definirRepasse(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID usuarioId,
+                                               @RequestBody JsonNode corpo) {
+        // Só o Administrador define (senão quem altera o financeiro definiria a própria porcentagem).
+        marcas.exigirAdministrador(eu.usuarioId());
+        repasse.definir(usuarioId, RepasseService.percentualDoCorpo(corpo));
         return ResponseEntity.noContent().build();
     }
 }

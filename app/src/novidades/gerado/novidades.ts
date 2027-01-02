@@ -60,8 +60,10 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "Em Planos, Reajustar alunos leva o preço atual a quem já contratou, com o antes e o depois de cada um. Em Movimentações, Repasse mostra a porcentagem de cada membro sobre o que foi recebido no mês.",
-    "corpo": "- **Reajustar alunos** fica no menu do plano. Pagas e vencidas não mudam, e nada é cobrado nem enviado.\n- **Repasse** é só um relatório: a porcentagem de cada membro sobre o recebido dos alunos dele. Nada é pago nem lançado.",
-    "prs": []
+    "corpo": "- **Reajustar alunos** fica no menu do plano. Pagas e vencidas não mudam, e nada é cobrado nem enviado.\n- **Repasse** é só um relatório: a porcentagem de cada membro sobre o recebido dos alunos dele. Nada é pago nem lançado. Só o Administrador muda a porcentagem.",
+    "prs": [
+      686
+    ]
   },
   {
     "id": "nov-2027-01-adiantar-e-renovar",

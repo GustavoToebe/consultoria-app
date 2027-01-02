@@ -14,6 +14,7 @@ import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -118,14 +119,31 @@ public class RepasseService {
                 recebido == null ? 0 : recebido.getAlunos(), total, repasse);
     }
 
+    /** O campo é obrigatório: só {"percentual":null} tira a porcentagem; {} ou um nome errado não apagam nada. */
+    static BigDecimal percentualDoCorpo(JsonNode corpo) {
+        JsonNode valor = corpo == null ? null : corpo.get("percentual");
+        if (valor != null && valor.isNull()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(valor == null ? "" : valor.asString());
+        } catch (NumberFormatException e) {
+            throw invalido();
+        }
+    }
+
+    private static ValidacaoException invalido() {
+        return new ValidacaoException("Confira a porcentagem.", "REPASSE_INVALIDO", List.of(
+                new ApiError.FieldError("percentual", "De 0 a 100, com até 2 casas.")));
+    }
+
     private static BigDecimal conferido(BigDecimal percentual) {
         if (percentual == null) {
             return null;
         }
         if (percentual.signum() < 0 || percentual.compareTo(BigDecimal.valueOf(100)) > 0
                 || percentual.stripTrailingZeros().scale() > 2) {
-            throw new ValidacaoException("Confira a porcentagem.", "REPASSE_INVALIDO", List.of(
-                    new ApiError.FieldError("percentual", "De 0 a 100, com até 2 casas.")));
+            throw invalido();
         }
         return percentual.setScale(2, RoundingMode.UNNECESSARY);
     }
