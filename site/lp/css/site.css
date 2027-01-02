@@ -124,20 +124,17 @@ section { padding: 104px 0; }
 .lista li span { color: var(--texto-2); }
 @media (max-width: 900px) { .recurso .grade { grid-template-columns: minmax(0, 1fr); gap: 32px; } .recurso.inv .grade > .texto { order: 0; } .recurso + .recurso { margin-top: 76px; } }
 
-.negocio .quatro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
-.negocio .quatro .cartao { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
-.negocio .quatro p { color: var(--texto-2); font-size: 16px; }
 .negocio .pay { margin-top: 16px; padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 28px; align-items: start; border-color: color-mix(in srgb, var(--financeiro) 30%, var(--linha)); }
 .negocio .pay p { color: var(--texto-2); font-size: 16px; max-width: 70ch; }
-.negocio .pay .hoje { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid var(--linha); color: var(--texto); }
-@media (max-width: 760px) { .negocio .quatro { grid-template-columns: minmax(0, 1fr); } .negocio .pay { grid-template-columns: minmax(0, 1fr); } }
+.negocio .pay .hoje { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid var(--linha); color: var(--texto); max-width: none; }
+@media (max-width: 760px) { .negocio .pay { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- preços ---------- */
 .planos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 44px; align-items: stretch; }
 .plano { background: var(--cartao); border: 1px solid var(--linha-forte); border-radius: 18px; padding: 28px 26px; display: flex; flex-direction: column; gap: 16px; }
 .plano h3 { font-size: 22px; }
 .plano .preco { font-family: var(--mono); font-size: 36px; font-weight: 600; letter-spacing: -0.07em; line-height: 1.05; }
-.plano .preco small { font-family: var(--fonte); font-size: 16px; font-weight: 500; letter-spacing: 0; color: var(--texto-2); }
+.plano .preco small { font-family: var(--fonte); font-size: 16px; font-weight: 500; letter-spacing: 0; margin-left: 6px; color: var(--texto-2); }
 .plano .mais { font-size: 16px; font-weight: 500; }
 .plano .linha-fina { font-size: 14.5px; color: var(--texto-2); }
 .plano ul { list-style: none; margin: 4px 0 0; padding: 16px 0 0; border-top: 1px solid var(--linha-forte); display: grid; gap: 9px; font-size: 15.5px; flex: 1; align-content: start; }
@@ -268,7 +265,6 @@ h1.revela span { display: inline-block; animation: palavra .7s cubic-bezier(.2,.
 .fluxo li { position: relative; padding: 18px 18px 18px 0; font-weight: 500; font-size: 16px; border-top: 2px solid var(--linha-forte); }
 .fluxo li::before { content: ""; position: absolute; left: 0; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--financeiro); }
 .fluxo li .mono { display: block; font-size: 13px; color: var(--texto-3); margin-bottom: 4px; }
-.negocio .quatro { margin-top: 24px; }
 @media (max-width: 760px) { .fluxo { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } }
 
 /* cartões com leve elevação ao passar o mouse */
@@ -327,6 +323,7 @@ footer .marca-rod { display: grid; gap: 16px; align-content: start; max-width: 4
 footer .direitos { color: var(--texto-3); }
 footer .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 footer li a, footer .com-ic { display: inline-flex; align-items: center; gap: 10px; }
+@media (max-width: 980px) { footer .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } footer .marca-rod { grid-column: 1 / -1; } }
 @media (max-width: 760px) { footer .grade { grid-template-columns: minmax(0, 1fr); } }
 
 /* ================= 3ª versão: prints reais ================= */
@@ -363,7 +360,7 @@ footer li a, footer .com-ic { display: inline-flex; align-items: center; gap: 10
 @media (max-width: 760px) { .mais-telas { margin-top: 76px; } .marcas { margin-top: 48px; } .celulares.tres { gap: 10px; } .celulares.tres .celular { border-radius: 20px; padding: 5px; } .celulares.tres .celular .tela { border-radius: 15px; } .celulares.tres .celular:nth-child(2) { margin-top: 24px; } }
 
 /* preços por faixa */
-.escolha { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); grid-template-areas: "conta plano" "faixas plano"; gap: 20px 28px; align-items: start; }
+.escolha { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); grid-template-areas: "conta plano" "faixas plano"; grid-template-rows: auto 1fr; gap: 20px 28px; align-items: start; }
 .escolha .conta { grid-area: conta; grid-template-columns: minmax(0, 1fr); margin-top: 0; }
 .escolha .plano { grid-area: plano; margin: 0; }
 .precos .escolha .plano.destaque { margin: 0; }
@@ -381,7 +378,7 @@ footer li a, footer .com-ic { display: inline-flex; align-items: center; gap: 10
 .faixas tbody tr.atual td:last-child { border-radius: 0 10px 10px 0; }
 .faixas tfoot th, .faixas tfoot td { border-bottom: 0; }
 .faixas tfoot a { color: var(--texto); text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 980px) { .escolha { grid-template-columns: minmax(0, 1fr); grid-template-areas: "conta" "plano" "faixas"; } }
+@media (max-width: 980px) { .escolha { grid-template-columns: minmax(0, 1fr); grid-template-areas: "conta" "plano" "faixas"; grid-template-rows: none; } }
 @media (max-width: 520px) { .faixas thead th:nth-child(3), .faixas tbody td:nth-child(3) { display: none; } .faixas .un { display: none; } .faixas { font-size: 14px; } .faixas th, .faixas td { padding: 11px 8px; } .faixas thead th { font-size: 11.5px; letter-spacing: 0.03em; } .faixas-caixa { padding: 6px 4px; } }
 
 /* ---------- produção: classes no lugar de estilos embutidos (a CSP não aceita style="") ---------- */
@@ -430,7 +427,7 @@ footer ul a, footer ul button.link { display: inline-flex; align-items: center; 
 .vitem[aria-pressed="true"] .ic { background: var(--texto); border-color: var(--texto); color: #0A0A0A; }
 @media (max-width: 860px) { .videos .vgrade { grid-template-columns: minmax(0, 1fr); gap: 40px; } .videos .celular { max-width: 280px; } .vitem .q { font-size: 17px; } }
 #v-vazio { margin-top: 18px; }
-.vtocar { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; color: #FFFFFF; cursor: pointer; display: grid; place-items: center; border-radius: 32px; }
+.vtocar { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; color: #FFFFFF; cursor: pointer; display: grid; place-items: end center; padding-bottom: 30%; border-radius: 32px; }
 .vtocar svg { width: 76px; height: 76px; padding: 22px; border-radius: 50%; background: rgba(7,7,7,0.74); border: 1px solid rgba(255,255,255,0.35); transition: opacity .2s ease; }
 .vtocar .i-pausar { display: none; }
 .vtocar.tocando svg { opacity: 0; }
@@ -469,7 +466,7 @@ footer ul a, footer ul button.link { display: inline-flex; align-items: center; 
 .hero .texto { padding-bottom: 0; }
 .hero h1 { font-size: clamp(42px, 4.7vw, 76px); }
 .hero .acoes { align-items: flex-start; }
-.hero .vitrine { position: relative; margin: 0; align-self: center; padding: 0 0 44px 74px; }
+.hero .vitrine { position: relative; margin: 0; align-self: center; padding: 0 0 60px 74px; }
 .hero .janela, .hero .janela .tela.print { border-radius: 18px; }
 .hero .janela { border-bottom: 1px solid var(--linha-forte); }
 @media (min-width: 981px) { .hero .janela { transform-origin: right center; transform: perspective(2000px) rotateY(calc(-6deg * var(--incl))) rotateX(calc(2deg * var(--incl))); } }
@@ -481,7 +478,7 @@ footer ul a, footer ul button.link { display: inline-flex; align-items: center; 
 .pilares strong { display: block; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
 .pilares span { font-size: 15.5px; color: var(--texto-2); }
 .pilares a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 980px) { .hero { padding-top: 40px; } .hero .grade { grid-template-columns: minmax(0, 1fr); gap: 40px; } .hero .vitrine { padding: 0 0 30px 40px; } .pilares { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 36px; } .pilares a { padding: 18px 12px 18px 0; } }
+@media (max-width: 980px) { .hero { padding-top: 40px; } .hero .grade { grid-template-columns: minmax(0, 1fr); gap: 40px; } .hero .vitrine { padding: 0 0 50px 40px; } .pilares { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 36px; } .pilares a { padding: 18px 12px 18px 0; } }
 
 /* comparação com sete linhas */
 .vs { grid-template-rows: repeat(8, auto); }
@@ -527,7 +524,7 @@ footer ul a, footer ul button.link { display: inline-flex; align-items: center; 
 .negocio { border-top: 1px solid var(--linha); padding-top: 104px; }
 
 /* o que mais vem junto */
-.mais { border-top: 1px solid var(--linha); }
+section.mais { border-top: 1px solid var(--linha); }
 .grade-mais { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 36px; }
 .grade-mais svg { width: 26px; height: 26px; fill: none; stroke: var(--texto); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .grade-mais h3 { margin-top: 14px; font-size: 17.5px; }
@@ -539,11 +536,11 @@ footer ul a, footer ul button.link { display: inline-flex; align-items: center; 
 #v-mais { display: none; }
 @media (max-width: 860px) { .vlista.curta #v-itens li:nth-child(n+6) { display: none; } .vlista.curta #v-mais { display: flex; width: 100%; margin-top: 18px; } }
 .final .contatos { display: flex; flex-wrap: wrap; gap: 12px; }
-.negocio .quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .negocio .pay { margin-top: 16px; }
-@media (max-width: 1080px) { .negocio .quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .negocio .quatro { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 940px) { .vs .linha.cabeca { display: none; } }
 .pay .chip { justify-self: start; }
 @media (min-width: 761px) { .pay .chip { justify-self: end; } }
-@media (max-width: 420px) { .botao.marca, .plano.destaque .botao.marca { font-size: 24px; padding-left: 16px; padding-right: 16px; } .plano.destaque .botao.marca { letter-spacing: -0.035em; } }
+@media (max-width: 420px) { .botao.marca, .plano.destaque .botao.marca { font-size: 24px; padding-left: 16px; padding-right: 16px; } .plano.destaque .botao.marca { letter-spacing: -0.035em; } .precos .plano.destaque { padding-left: 16px; padding-right: 16px; } .precos .plano.destaque .botao.marca { padding-left: 4px; padding-right: 4px; } }
+.junto { white-space: nowrap; }
+.vs .dir span .junto { font-size: inherit; color: inherit; display: inline; }
+@media (max-width: 700px) { .hero .vitrine { padding-bottom: 30px; } }
