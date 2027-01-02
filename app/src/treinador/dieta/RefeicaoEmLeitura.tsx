@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ItemDieta, OpcaoRefeicao, Refeicao } from '../../api/tipos';
+import { avisosDeAlergeno } from '../../dominio/alergenos';
 import { nomeDaOpcao, opcaoNaFrase, somar } from '../../dominio/dieta';
 import { corDaRefeicao } from '../../dominio/corDaSerie';
 import { numeroParaTela, SEM_DADO } from '../../dominio/formatos';
@@ -10,6 +11,7 @@ import { textoDoSubstituto } from '../../dominio/substitutos';
 import { CONTA_NO_TOTAL, kcalDaAba, letraDoMarcador, nomeDaAba, tituloDaOpcao } from '../../dominio/opcoesDaRefeicao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
+import { AlertaDeAlergeno, useAlergenosDaDieta } from '../../ui/AlertaDeAlergeno';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { Cartao } from '../../ui/Cartao';
 import { AbasDasOpcoes } from '../../ui/MarcadorDeOpcao';
@@ -107,8 +109,14 @@ function AlimentosEmLeitura({ opcao, varias }: { opcao: OpcaoRefeicao; varias: b
   const itens = opcao.itens;
   const rotuloDoTotal = varias ? `Total da ${opcaoNaFrase(opcao.rotulo)}` : 'Total da refeição';
   const totais = somar(itens);
+  const alergenos = useAlergenosDaDieta();
+  const comAlergeno = (s: NonNullable<ItemDieta['substitutos']>[number]) => {
+    const avisos = avisosDeAlergeno([s], alergenos).map((a) => a.texto);
+    return avisos.length ? `${textoDoSubstituto(s)} (${avisos.join('; ')})` : textoDoSubstituto(s);
+  };
   return (
     <View style={estilos.opcao} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+      {itens.length > 1 ? <AlertaDeAlergeno itens={itens} /> : null}
       {itens.length === 0 ? <Texto variante="suave">{varias ? 'Nenhum alimento nesta opção.' : 'Nenhum alimento nesta refeição.'}</Texto> : (
         <View role="list" aria-label={`Alimentos da ${opcaoNaFrase(opcao.rotulo)}`}>
           {tabela ? <View style={estilos.recuo}><CabecalhoDaTabela /></View> : null}
@@ -118,7 +126,7 @@ function AlimentosEmLeitura({ opcao, varias }: { opcao: OpcaoRefeicao; varias: b
             const observacao = i.observacao?.trim();
             // Lote 3A: a medida caseira (na tabela, sob o nome; a coluna fica com o peso) e os substitutos, que não somam.
             const medida = temMedida(i) ? textoDaMedida(i.medidaCaseira!, i.medidaCaseiraQtd!) : null;
-            const substitutos = i.substitutos?.length ? `Pode trocar por: ${i.substitutos.map((s) => textoDoSubstituto(s)).join('; ')}` : null;
+            const substitutos = i.substitutos?.length ? `Pode trocar por: ${i.substitutos.map(comAlergeno).join('; ')}` : null;
             return (
               <View key={i.uid} role="listitem" style={[estilos.item, tabela ? estilos.recuo : null, ii > 0 || tabela ? { borderTopWidth: 1, borderTopColor: cores.divisor } : null]}>
                 <Texto style={estilos.soParaLeitor}>{`${nome}, ${textoDaQuantidade(i)}: ${valoresPorExtenso(i)}${observacao ? `. ${observacao}` : ''}${substitutos ? `. ${substitutos}` : ''}`}</Texto>
@@ -146,6 +154,7 @@ function AlimentosEmLeitura({ opcao, varias }: { opcao: OpcaoRefeicao; varias: b
                     {substitutos ? <Texto variante="pequeno" numerico>{substitutos}</Texto> : null}
                   </View>
                 )}
+                <AlertaDeAlergeno itens={[i]} />
               </View>
             );
           })}

@@ -67,8 +67,10 @@ const avisosDoCartao = (avisos: readonly string[]) =>
  * chips P, C e G com a diferença (▲ vermelho acima de +10 g, ▼ verde abaixo de −10 g, neutro no meio) e a diferença de calorias;
  * o aviso âmbar quando há. `ativa` (a linha apontada pelo teclado ou pelo mouse, a que o Enter escolhe) ganha a borda de destaque.
  */
-export function CartaoDoCandidato({ nome, icone, selos, troca, ativa }: {
+export function CartaoDoCandidato({ nome, icone, selos, troca, ativa, aviso }: {
   nome: string; icone: ReactNode; selos: readonly string[]; troca: Troca; ativa: boolean;
+  /** O alerta de alérgeno do candidato. */
+  aviso?: ReactNode;
 }) {
   const { cores } = useTema();
   const kcal = textoDaDiferencaDeKcal(troca.diferenca.kcal);
@@ -80,6 +82,7 @@ export function CartaoDoCandidato({ nome, icone, selos, troca, ativa }: {
           <Texto style={estilos.nome}>{nome}</Texto>
           {selos.map((s) => <Selo key={s} texto={s} tipo="neutro" />)}
         </View>
+        {aviso}
         {troca.bloqueio ? <Texto variante="pequeno">{troca.bloqueio}</Texto> : (
           <>
             <View style={estilos.destaque}>

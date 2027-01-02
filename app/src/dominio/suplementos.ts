@@ -63,8 +63,8 @@ export function nomeParaDieta(s: Pick<SuplementoDaBiblioteca, 'nome' | 'marca'>)
  * Linha de suplementação da dieta a partir de um produto da biblioteca: nome com a marca, o link e o cupom copiados; dose,
  * horário e observação ficam vazios para o treinador escrever. Link que não passa na regra não vai junto.
  */
-export function linhaDeSuplementacao(s: Pick<SuplementoDaBiblioteca, 'nome' | 'marca' | 'link' | 'cupom'>, uid: string): Suplemento {
-  return { uid, nome: nomeParaDieta(s), dose: '', horario: '', observacao: '', link: linkParaAbrir(s.link), cupom: s.cupom?.trim() || null };
+export function linhaDeSuplementacao(s: Pick<SuplementoDaBiblioteca, 'id' | 'nome' | 'marca' | 'link' | 'cupom'>, uid: string): Suplemento {
+  return { uid, nome: nomeParaDieta(s), dose: '', horario: '', observacao: '', link: linkParaAbrir(s.link), cupom: s.cupom?.trim() || null, alimentoId: s.id };
 }
 
 /** Busca sem acento e sem caixa, no nome e na marca; categoria vazia = todas. */

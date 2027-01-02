@@ -1,11 +1,13 @@
 package br.com.treinos.api.cuidados;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.cuidados.CuidadoDtos.AlergenosDaDieta;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoRequest;
 import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoResponse;
 import br.com.treinos.api.cuidados.CuidadoDtos.LiberacaoResponse;
 import br.com.treinos.api.cuidados.CuidadoDtos.LiberacoesResponse;
 import br.com.treinos.api.cuidados.CuidadoDtos.ResolverRequest;
+import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.exames.RegrasDoExame;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -40,8 +42,10 @@ public class CuidadoController {
 
     private final CuidadoService cuidados;
     private final LiberacaoMedicaService liberacoes;
+    private final AlertasDaDietaService alertas;
 
-    public CuidadoController(CuidadoService cuidados, LiberacaoMedicaService liberacoes) {
+    public CuidadoController(CuidadoService cuidados, LiberacaoMedicaService liberacoes, AlertasDaDietaService alertas) {
+        this.alertas = alertas;
         this.cuidados = cuidados;
         this.liberacoes = liberacoes;
     }
@@ -50,6 +54,13 @@ public class CuidadoController {
     @GetMapping("/alunos/{alunoId}/cuidados")
     public List<CuidadoResponse> listar(@PathVariable UUID alunoId) {
         return cuidados.listar(alunoId);
+    }
+
+    /** O aviso na dieta aparece para quem a lê; o motivo, só com ALUNO_SENSIVEL_LER (o corte é aqui, no servidor). */
+    @PreAuthorize("hasAuthority('PERM_DIETA_LER')")
+    @GetMapping("/alunos/{alunoId}/cuidados/alimentos")
+    public AlergenosDaDieta alimentos(@PathVariable UUID alunoId) {
+        return alertas.paraEquipe(alunoId, AcessoAtual.pode("ALUNO_SENSIVEL_LER"));
     }
 
     @PreAuthorize(ALTERAR)

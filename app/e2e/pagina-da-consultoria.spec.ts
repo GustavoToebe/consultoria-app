@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type {
   AlunoAutorizado, AvaliacaoDoAluno, AvaliacoesDaEquipe, CartaoDaConsultoria, ConsultoriasResposta, PaginaDaConsultoria, PaginaDaEquipe, ResultadoDaEquipe,
 } from '../src/api/paginaDaConsultoria';
+import type { CartaoDoProfissional } from '../src/api/profissionais';
 import type { FotoDaLinha } from '../src/api/tipos';
 import { sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
@@ -54,11 +55,17 @@ const PAGINA: PaginaDaConsultoria = {
   textoConsentimento: 'Autorizo enviar meu nome e WhatsApp à consultoria Equipe Aurora para ela entrar em contato comigo.',
 };
 
+const PROFISSIONAL: CartaoDoProfissional = {
+  codigo: 'perfilFicticio_0001', nome: 'Profissional Fictício Aurora', especialidades: 'Musculação', atendeOnline: true, atendePresencial: false, cidade: null, uf: null,
+  precoMensalCentavos: null, registroConferidoEm: null, temFoto: false, fotoAtualizadaEm: null, consultoria: 'Equipe Aurora',
+};
+
 async function abrirPublico(page: Page, caminho: string, { largura = 1280, escuro = false, extra = {} }: { largura?: number; escuro?: boolean; extra?: RespostasApi } = {}) {
   await page.setViewportSize({ width: largura, height: 900 });
   if (escuro) await page.emulateMedia({ colorScheme: 'dark' });
   const api = await simularApi(page, {
-    'GET /publico/profissionais': { corpo: { profissionais: [], total: 0, pagina: 0, tamanho: 24 } },
+    'GET /publico/profissionais': { corpo: { profissionais: [PROFISSIONAL], total: 1, pagina: 0, tamanho: 24 } },
+    'GET /publico/lojas': { corpo: { lojas: [], total: 0, pagina: 0, tamanho: 30 } },
     'GET /publico/consultorias': { corpo: lista([CARTAO, { ...CARTAO, codigo: 'consultoriaFicticia_02', marca: { ...MARCA, nome: 'Consultoria Fictícia de Nome Muito Comprido e Sem Nada' }, nota: null, alunos: null, especialidades: null, temCapa: false, atendePresencial: false, cidade: null, uf: null }]) },
     'GET /publico/consultorias/{codigo}': { corpo: PAGINA },
     'GET /publico/consultorias/{codigo}/capa': imagem([120, 140, 170]),
@@ -120,15 +127,16 @@ test('pública: ninguém na busca, erro com nova tentativa e página fora do ar'
   let falhar = true;
   await abrirPublico(page, '/profissionais?aba=consultorias', {
     largura: 390, extra: {
+      'GET /publico/profissionais': { corpo: { profissionais: [], total: 0, pagina: 0, tamanho: 24 } },
       'GET /publico/consultorias': (_, route) => (falhar ? json(route, erroApi(500, 'Falha fictícia.', 'ERRO_INTERNO').corpo, 500) : json(route, lista([]))),
       'GET /publico/consultorias/{codigo}': erroApi(404, 'Página não encontrada.', 'NAO_ENCONTRADO'),
     },
   });
-  await expect(page.getByRole('tab', { name: 'Consultorias' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { level: 1, name: 'Encontre uma consultoria' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
   falhar = false;
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
-  await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Nenhuma consultoria por aqui ainda' })).toBeVisible();
   await capturar(page, 'publica-vazia-claro-390');
   await page.goto(`/consultorias/${CODIGO}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();

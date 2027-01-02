@@ -10,6 +10,7 @@ import {
   liberarLockDeEdicao,
   propagarAtualizacaoDeDados,
 } from '../../desktop/gerenciadorDeJanelas';
+import { separarAssinatura } from '../../dominio/alergenos';
 import { destinoDoErro } from '../../dominio/liberacaoDePlano';
 import { detalheDoModelo } from '../../dominio/modelos';
 import { TEXTO_DO_CONFLITO_DO_PLANO, type ResultadoDoItem } from '../../dominio/editorDaPasta';
@@ -117,7 +118,15 @@ function estadoDoDetalhe<C>(d: PlanoDetalhe<unknown>, normalizar: (c: unknown) =
 }
 
 function problemas(erro: ErroApi): Problema[] {
-  return erro.campos.map((c) => ({ caminho: c.field, mensagem: c.message }));
+  return separarAssinatura(erro.campos).campos.map((c) => ({ caminho: c.field, mensagem: c.message }));
+}
+
+/** O resumo dos alertas do último 422 de cada plano: "Publicar mesmo assim" devolve o que a pessoa viu. */
+const assinaturasVistas = new Map<string, string>();
+function guardarAssinatura(chave: string, erro: ErroApi) {
+  const { assinatura } = separarAssinatura(erro.campos);
+  if (assinatura) assinaturasVistas.set(chave, assinatura);
+  else assinaturasVistas.delete(chave);
 }
 
 /** O corpo do PUT do rascunho; nulo com título vazio ou data inválida (nada vai ao servidor). */
@@ -511,7 +520,8 @@ export function usePlanoEditor<C>(
         return { tipo: 'falha', mensagem: falhaAoSalvar.current ?? 'Corrija o título e as datas antes de publicar.', conflito: conflitoAoSalvar.current };
       }
       try {
-        const d = await publicarPlano<unknown>(tipo, id, versao.current, confirmarAvisos, liberacao);
+        const d = await publicarPlano<unknown>(tipo, id, versao.current, confirmarAvisos, liberacao,
+          confirmarAvisos ? assinaturasVistas.get(chaveDoItem(tipo, id)) : undefined);
         versao.current = d.plano.versao;
         setEstado((s) => (s ? { ...s, plano: d.plano, versoes: d.versoes } : s));
         // O publicado é o rascunho salvo: o cache fica com ele e o selo do plano nas listas muda junto.
@@ -525,6 +535,7 @@ export function usePlanoEditor<C>(
           if (destino && 'campo' in destino) return { tipo: 'liberacaoInvalida', mensagem: destino.campo };
         }
         if (erro instanceof ErroApi && erro.codigo === 'CONFIRMAR_AVISOS') {
+          guardarAssinatura(chaveDoItem(tipo, id), erro);
           return { tipo: 'avisos', avisos: problemas(erro) };
         }
         if (ehConflito(erro)) {
@@ -639,6 +650,9 @@ function resultadoDoErro(erro: unknown): ResultadoDoItem {
  * Publica agora (e avisa o aluno, o padrão da API) um plano da pasta que NÃO é o aberto: salva antes o que está só na
  * sessão e publica com a versão que a tela conhece (`versao` da lista, se ele nunca foi aberto aqui).
  */
+/** Os avisos vão todos: a confirmação assina cada alerta, e o de saúde vem por último. Só os erros são cortados. */
+export const problemasNaLinha = (r: ResultadoDoItem): Problema[] => (r.tipo === 'avisos' ? r.avisos : r.tipo === 'erros' ? r.erros.slice(0, 5) : []);
+
 export async function publicarItemDaPasta(tipo: TipoPlano, planoId: string, versaoDaLista: number, confirmarAvisos: boolean): Promise<ResultadoDoItem> {
   const chave = chaveDoItem(tipo, planoId);
   if (lerItem(chave)?.pendente && !(await salvarItemDaPasta(chave))) {
@@ -646,7 +660,8 @@ export async function publicarItemDaPasta(tipo: TipoPlano, planoId: string, vers
     return item?.conflito ? { tipo: 'conflito' } : { tipo: 'falha', mensagem: item?.falha ?? 'Confira o título e as datas.' };
   }
   try {
-    const d = await publicarPlano<unknown>(tipo, planoId, lerItem(chave)?.versao ?? versaoDaLista, confirmarAvisos);
+    const d = await publicarPlano<unknown>(tipo, planoId, lerItem(chave)?.versao ?? versaoDaLista, confirmarAvisos, undefined,
+      confirmarAvisos ? assinaturasVistas.get(chave) : undefined);
     const item = lerItem(chave);
     if (item) {
       const e = item.estado as Estado<unknown> | undefined;
@@ -655,6 +670,7 @@ export async function publicarItemDaPasta(tipo: TipoPlano, planoId: string, vers
     guardarPlanoSalvo(tipo, d);
     return { tipo: 'publicado', numero: d.plano.versaoPublicada };
   } catch (erro) {
+    if (erro instanceof ErroApi && erro.codigo === 'CONFIRMAR_AVISOS') guardarAssinatura(chave, erro);
     return resultadoDoErro(erro);
   }
 }

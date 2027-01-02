@@ -266,7 +266,9 @@ public record ConteudoDieta(
             @Size(max = 500) String observacao,
             @Size(max = 500) String link,
             // até 40 caracteres depois do strip, conferido na publicação (ValidadorDieta); o @Size só limita o rascunho
-            @Size(max = 500) String cupom) {
+            @Size(max = 500) String cupom,
+            // Da biblioteca: o suplemento escolhido, para o alerta de alérgeno. Nulo no escrito à mão.
+            UUID alimentoId) {
     }
 
     /** Item copiado da biblioteca (nome, princípio ativo, concentração); o resto o treinador escreve. */
@@ -337,7 +339,7 @@ public record ConteudoDieta(
         ConteudoDieta base = mapearRefeicoes(novasRefeicoes,
                 v -> new Variacao(novo.get(), v.rotulo(), v.dias(), v.refeicoes()));
         List<Suplemento> suplementos = suplementacaoOuVazio().stream().map(s -> new Suplemento(novo.get(), s.nome(),
-                s.dose(), s.horario(), s.observacao(), s.link(), s.cupom())).toList();
+                s.dose(), s.horario(), s.observacao(), s.link(), s.cupom(), s.alimentoId())).toList();
         List<Ergogenico> medicacao = ergogenicos == null ? null : ergogenicos.stream().map(e -> new Ergogenico(novo.get(),
                 e.nome(), e.principioAtivo(), e.concentracao(), e.dose(), e.horario(), e.observacao(),
                 e.prescricao())).toList();

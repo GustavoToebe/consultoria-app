@@ -8,9 +8,19 @@ import { CAMINHO_DA_BUSCA } from './profissionais';
 
 /** Regras e textos da página pública da consultoria, da avaliação do aluno e da edição (`docs/planos/pagina-da-consultoria.md`). */
 
-export type AbaDaBusca = 'profissionais' | 'consultorias';
-export const abaDoEndereco = (aba: string | string[] | undefined): AbaDaBusca => (aba === 'consultorias' ? 'consultorias' : 'profissionais');
-/** `/consultorias` sozinho é a lista de lojas (F3); a aba fica na busca. */
+export const ABAS_DA_BUSCA = ['profissionais', 'consultorias', 'loja'] as const;
+export type AbaDaBusca = (typeof ABAS_DA_BUSCA)[number];
+export const abaDoEndereco = (aba: string | string[] | undefined): AbaDaBusca => ABAS_DA_BUSCA.find((a) => a === aba) ?? 'profissionais';
+/**
+ * Abas à vista e a aberta, pelo total de cada lista sem filtro: aba sem ninguém não aparece, e quem a pediu cai na primeira que tem
+ * algo. Total `null` é leitura que falhou, não lista vazia: a aba fica.
+ */
+export function abasDaEntrada(pedida: AbaDaBusca, totais: Record<AbaDaBusca, number | null>): { abas: AbaDaBusca[]; ativa: AbaDaBusca } {
+  const abas = ABAS_DA_BUSCA.filter((a) => totais[a] !== 0);
+  return { abas, ativa: abas.includes(pedida) ? pedida : abas[0] ?? pedida };
+}
+/** `/consultorias` sozinho é link antigo (a lista de lojas) e leva à aba Loja. */
+export const CAMINHO_DAS_LOJAS = `${CAMINHO_DA_BUSCA}?aba=loja` as const;
 export const CAMINHO_DAS_CONSULTORIAS = `${CAMINHO_DA_BUSCA}?aba=consultorias` as const;
 export const caminhoDaConsultoria = (codigo: string): `/consultorias/${string}` => `/consultorias/${codigo}`;
 export const linkDaConsultoria = (codigo: string, origem: string = ORIGEM_PUBLICA_DO_APP): string =>

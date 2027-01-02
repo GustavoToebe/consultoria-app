@@ -1,6 +1,6 @@
 import type { AvaliacaoDoAluno, PaginaDaConsultoria, PaginaDaEquipe } from '../api/paginaDaConsultoria';
 import {
-  abaDoEndereco, alunosDaPagina, avaliacaoMudou, barrasDasNotas, contagemDeConsultorias, corpoDaPagina, depoisDe, erroDoAno,
+  abaDoEndereco, abasDaEntrada, alunosDaPagina, avaliacaoMudou, barrasDasNotas, contagemDeConsultorias, corpoDaPagina, depoisDe, erroDoAno,
   faltaParaPublicarPagina, intervaloEmTexto, linkDaConsultoria, moverNaLista, notaEmTexto, opcoesDeExibicao, paginaMudou, parDeFotos,
   rascunhoDaAvaliacao, rascunhoDaPagina, recursoDesligado, secoesVisiveis, tempoDeAluno,
 } from './paginaDaConsultoria';
@@ -18,11 +18,21 @@ const ALUNO: AvaliacaoDoAluno = {
 describe('página da consultoria', () => {
   test('endereço, link e contagem', () => {
     expect(abaDoEndereco('consultorias')).toBe('consultorias');
+    expect(abaDoEndereco('loja')).toBe('loja');
     expect(abaDoEndereco('outra')).toBe('profissionais');
     expect(abaDoEndereco(undefined)).toBe('profissionais');
     expect(linkDaConsultoria('abc', 'http://localhost:8088/')).toBe('http://localhost:8088/consultorias/abc');
     expect(contagemDeConsultorias(1, 1)).toBe('1 consultoria');
     expect(contagemDeConsultorias(24, 30)).toBe('24 de 30 consultorias');
+  });
+
+  test('entrada: aba sem ninguém não aparece, e quem a pediu cai na primeira que tem algo', () => {
+    expect(abasDaEntrada('loja', { profissionais: 3, consultorias: 1, loja: 2 })).toEqual({ abas: ['profissionais', 'consultorias', 'loja'], ativa: 'loja' });
+    expect(abasDaEntrada('profissionais', { profissionais: 0, consultorias: 1, loja: 2 })).toEqual({ abas: ['consultorias', 'loja'], ativa: 'consultorias' });
+    expect(abasDaEntrada('loja', { profissionais: 3, consultorias: 0, loja: 0 })).toEqual({ abas: ['profissionais'], ativa: 'profissionais' });
+    // A leitura falhou: não é lista vazia.
+    expect(abasDaEntrada('loja', { profissionais: 3, consultorias: 0, loja: null })).toEqual({ abas: ['profissionais', 'loja'], ativa: 'loja' });
+    expect(abasDaEntrada('consultorias', { profissionais: 0, consultorias: 0, loja: 0 })).toEqual({ abas: [], ativa: 'consultorias' });
   });
 
   test('chave desligada não é falha: só os dois códigos do servidor contam', () => {

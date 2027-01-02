@@ -656,7 +656,7 @@ final class DecodificadorDaProposta {
             String nome = texto(s, "nome", 120, avisos, "um nome de suplemento");
             if (nome != null) {
                 suplementos.add(new ConteudoDieta.Suplemento(UUID.randomUUID(), nome, texto(s, "dose", 120),
-                        texto(s, "horario", 120), texto(s, "observacao", 500), null, null));
+                        texto(s, "horario", 120), texto(s, "observacao", 500), null, null, null));
             }
         }
         List<ConteudoDieta.Ergogenico> medicacoes = new ArrayList<>();

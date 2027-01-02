@@ -3,6 +3,42 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-alergenos-na-dieta",
+    "data": "2027-01-02",
+    "titulo": "A dieta avisa o alérgeno do aluno no próprio alimento",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Com alergia ou intolerância na ficha, a dieta mostra Contém no alimento e, no que não foi conferido, pede para ver o rótulo. A classificação foi feita por IA, sem nutricionista.",
+    "corpo": "- Vale no editor e na dieta do aluno, também sem internet.\n- Alimento que você criou, renomeou ou escreveu à mão fica como **não conferido**.\n- Para publicar mantendo um alimento com alerta, você confirma, e fica registrado.",
+    "prs": [
+      689
+    ]
+  },
+  {
+    "id": "nov-2027-01-cartao-sem-sair-do-app",
+    "data": "2027-01-02",
+    "titulo": "A página do cartão abre por cima do app",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Financeiro",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Pagar no app, Pagar com cartão abre a página do Asaas por cima do app. O app confere o pagamento sozinho.",
+    "corpo": "- Você informa o cartão só na página do Asaas. O app não recebe nem guarda os dados dele.\n- Fechou sem pagar? A cobrança continua em aberto.",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-ciclo-da-aluna",
     "data": "2027-01-02",
     "titulo": "Ciclo menstrual: um resumo do que você registrou",
@@ -61,6 +97,27 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "- **Dar desconto** mostra cada mensalidade antes e depois, inclusive as que ainda vão ser geradas. O que falta aplicar aparece no Plano contratado e pode ser cancelado.\n- **Pagamento parcial** fica no menu ⋯ da cobrança. Para desfazer, use Desfazer baixa na linha \"Pagamento parcial\".",
     "prs": [
       683
+    ]
+  },
+  {
+    "id": "nov-2027-01-entrada-publica-unica",
+    "data": "2027-01-02",
+    "titulo": "Profissionais, consultorias e loja numa página só",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "VITRINE_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/vitrine",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Quem procura você abre overtraining.app/profissionais e encontra três abas: Profissionais, Consultorias e Loja. Os itens que você marcou na vitrine de consultorias ficam na aba Loja. Os links que você já divulgou continuam funcionando.",
+    "corpo": "- Aba sem ninguém não aparece.\n- Quem entra pela aba Loja e abre a sua página tem o botão **Voltar**. No link que você divulga ele não aparece.",
+    "prs": [
+      694
     ]
   },
   {

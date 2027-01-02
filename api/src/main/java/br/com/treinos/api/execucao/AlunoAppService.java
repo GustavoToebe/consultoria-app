@@ -7,6 +7,7 @@ import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.consultoria.MarcaService;
+import br.com.treinos.api.cuidados.AlertasDaDietaService;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.mobilidade.PlanoMobilidadeService;
 import br.com.treinos.api.receitas.ConteudoMobilidade;
@@ -72,11 +73,14 @@ public class AlunoAppService {
     private final RetornoProperties retorno;
     private final PlanoAnterior planoAnterior;
     private final ExercicioRepository biblioteca;
+    private final AlertasDaDietaService alertas;
 
     public AlunoAppService(AlunoRepository alunos, PlanoTreinoService treinos, PlanoDietaService dietas,
                            PlanoMobilidadeService mobilidades, HistoricoService historico, MarcaService marcas, PastaRepository pastas,
                            AtualizacaoService atualizacoes, RecordesService recordes, SeriesAnterioresService anteriores,
-                           RetornoProperties retorno, PlanoAnterior planoAnterior, ExercicioRepository biblioteca) {
+                           RetornoProperties retorno, PlanoAnterior planoAnterior, ExercicioRepository biblioteca,
+                           AlertasDaDietaService alertas) {
+        this.alertas = alertas;
         this.biblioteca = biblioteca;
         this.planoAnterior = planoAnterior;
         this.recordes = recordes;
@@ -134,8 +138,9 @@ public class AlunoAppService {
         UUID alunoId = alunoDaSessao(eu);
         return dietas.versaoAtiva(alunoId).map(ativa -> {
             UUID pastaId = ativa.plano().getPastaId();
-            return new DietaAtual(versaoDe(ativa), concluidaEm(pastaId), ehPastaAtual(alunoId, pastaId));
-        }).orElse(new DietaAtual(null, null, true));
+            return new DietaAtual(versaoDe(ativa), concluidaEm(pastaId), ehPastaAtual(alunoId, pastaId),
+                    alertas.doAluno(alunoId, ativa.conteudo()));
+        }).orElse(new DietaAtual(null, null, true, null));
     }
 
     /**
@@ -197,7 +202,8 @@ public class AlunoAppService {
         if (treino == null && dieta == null && mobilidade == null) {
             throw new NaoEncontradoException("Pasta não encontrada.");
         }
-        return new PlanosDaPasta(pasta.getId(), treino, dieta, mobilidade);
+        return new PlanosDaPasta(pasta.getId(), treino, dieta, mobilidade,
+                dieta == null ? null : alertas.doAluno(alunoId, dieta.conteudo()));
     }
 
     private static TreinoAtual treinoDe(VersaoAtiva<? extends PlanoBase, ? extends VersaoBase, ConteudoTreino> a, boolean comPerfil) {
