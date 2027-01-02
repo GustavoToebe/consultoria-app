@@ -18,6 +18,7 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { esquecerDaSessao, useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { Cartao } from '../../ui/Cartao';
 import { ColunasLivres } from '../../ui/ColunasLivres';
+import { EsperaDeConexao } from '../../ui/EsperaDeConexao';
 import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
@@ -34,6 +35,10 @@ import { CartaoDasOutrasAgendas, type FalhaDaOpcao } from './CartaoDasOutrasAgen
 import { esquecerQuePararam, marcarOutras, tirarIda } from './outrasAgendas';
 import { AbrirNoGoogle, AvisoComCodigo } from './PecasDoGoogle';
 import { CHAVE_DA_CONEXAO, guardarConexao } from './useGoogle';
+
+const ICONE_DO_GOOGLE_AGENDA = require('../../../assets/google/google-agenda.svg') as number;
+/** Quanto "Agenda conectada" fica antes de a tela abrir. */
+const PRONTO_MS = 600;
 
 /** O que não deu certo ao conectar, fica na tela até a próxima tentativa (com o código para o suporte, se a API deu um). */
 type Problema = Omit<RecusaGoogleAgenda, 'codigo' | 'oQueFazer'> & { codigo: string | null; oQueFazer?: string };
@@ -92,24 +97,42 @@ function Conteudo() {
   const [confirmar, setConfirmar] = useState(false);
   /** A escolha do título enquanto grava; falhou, volta ao gravado. */
   const [titulo, setTitulo] = useState<boolean | null>(null);
+  /** A espera da volta do Google. `outras` nulo: ainda lendo qual das duas permissões saiu daqui. */
+  const [espera, setEspera] = useState<{ outras: boolean | null; fim: 'ok' | 'falha' | null } | null>(() => (retorno ? { outras: null, fim: null } : null));
+  const terminar = (fim: 'ok' | 'falha') => setEspera((e) => e && { ...e, fim });
 
   useEffect(() => {
     if (!retorno || tratado.current) return;
     tratado.current = true;
     // Houve resposta: não é o caso de quem voltou sem terminar.
-    if (usuario) void tirarIda(usuario.id);
+    void (usuario ? tirarIda(usuario.id) : Promise.resolve(false)).then((outras) => setEspera((e) => e && { ...e, outras }));
     const pedido = 'recusa' in retorno
       ? registrarRecusaGoogleAgenda(retorno.recusa).then((r) => setDoRetorno({ ...r, motivo: retorno.recusa }), () => setDoRetorno({
         mensagem: 'O Google não concluiu a conexão.', oQueFazer: 'Toque em Conectar de novo.', codigo: null, motivo: retorno.recusa,
-      }))
+      })).then(() => terminar('falha'))
       : conectarGoogleAgenda(retorno.codigo, retorno.estado).then((c) => {
         guardarConexao(c);
         esquecerQuePararam();
+        terminar('ok');
         avisar(outrasLigadas(c) ? 'Opção ligada. Escolha as agendas que quer ver.' : 'Google Agenda conectado.', 'sucesso');
-      }, (e: unknown) => setDoRetorno({ ...problemaDoErro(e), motivo: codigoApi(e) ?? null }));
+      }, (e: unknown) => {
+        setDoRetorno({ ...problemaDoErro(e), motivo: codigoApi(e) ?? null });
+        terminar('falha');
+      });
     // O endereço perde o código e o state: recarregar a página não repete o pedido. `setParams` não remonta a tela (o aviso fica).
     void pedido.finally(() => router.setParams(Object.fromEntries(Object.keys(parametros).map((p) => [p, undefined]))));
   }, [retorno, parametros, avisar, usuario]);
+
+  // Deu certo: a linha verde fica um instante. Não deu: a espera só sai quando já há o que mostrar, sem o esqueleto no meio.
+  const avisoPronto = espera?.fim === 'falha' && !!(conexao || dados.erro);
+  useEffect(() => {
+    if (espera?.fim !== 'ok' && !avisoPronto) return undefined;
+    const t = setTimeout(() => setEspera(null), avisoPronto ? 0 : PRONTO_MS);
+    return () => clearTimeout(t);
+  }, [espera?.fim, avisoPronto]);
+  const sobreposta = espera ? (
+    <EsperaDeConexao icone={ICONE_DO_GOOGLE_AGENDA} pronto={espera.fim === 'ok'} {...textosDaEspera(espera)} />
+  ) : null;
 
   const rodar = async (qual: NonNullable<typeof ocupado>, acao: () => Promise<void>) => {
     setOcupado(qual);
@@ -152,8 +175,8 @@ function Conteudo() {
     recarregarTudo();
   };
 
-  if (dados.erro && !conexao) return <MensagemErro texto={textoDoErro(dados.erro)} erro={dados.erro} tentarDeNovo={dados.recarregar} />;
-  if (!conexao || !faixa) return <Esqueleto texto={retorno ? 'Conectando ao Google' : 'Carregando o Google Agenda'} />;
+  if (dados.erro && !conexao) return <>{sobreposta}<MensagemErro texto={textoDoErro(dados.erro)} erro={dados.erro} tentarDeNovo={dados.recarregar} /></>;
+  if (!conexao || !faixa) return <>{sobreposta}{espera ? null : <Esqueleto texto="Carregando o Google Agenda" />}</>;
 
   const mostrarTitulo = titulo ?? conexao.mostrarTitulo;
   const falha = dados.erro ?? mudancas.erro;
@@ -181,6 +204,7 @@ function Conteudo() {
 
   return (
     <>
+      {sobreposta}
       <ColunasLivres itens={pecas} chave={(p) => p.chave} peso={(p) => p.peso} colunas={faixa === 'compacta' ? 1 : 2} vao={espaco(2)}>{(p) => p.conteudo}</ColunasLivres>
       <PainelConfirmacao
         visivel={confirmar}
@@ -194,6 +218,14 @@ function Conteudo() {
       />
     </>
   );
+}
+
+function textosDaEspera({ outras, fim }: { outras: boolean | null; fim: 'ok' | 'falha' | null }): { titulo: string | null; texto: string } {
+  if (fim === 'ok') return { titulo: 'Agenda conectada', texto: 'Abrindo o Google Agenda no app.' };
+  if (outras === null) return { titulo: null, texto: '' };
+  return outras
+    ? { titulo: 'Lendo as suas agendas', texto: 'Depois você escolhe quais aparecem no app.' }
+    : { titulo: 'Conectando a sua agenda', texto: 'Leva alguns segundos. Não feche esta página.' };
 }
 
 function CartaoDaConta({ conexao: c, problema, ocupado, offline, aoConectar, aoSincronizar, aoDesconectar }: {
