@@ -38,7 +38,6 @@ import type {
   DefinirContaRequest,
   EscopoDoLancamento,
   PadraoDoRecebimento,
-  Papel,
   PaginaTransferencias,
   Transferencia,
   TransferenciaRequest,
@@ -306,6 +305,7 @@ import type {
   OutraAgendaGoogle,
   RecusaGoogleAgenda,
   UsoDasCategorias,
+  Papel,
 } from "./tipos";
 
 /**
