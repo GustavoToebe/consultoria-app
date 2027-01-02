@@ -2,7 +2,7 @@ import { ArrowLeftRight, EyeOff, MessageCircle } from 'lucide-react-native';
 import { createContext, useContext } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
-import type { ConversaDoAgente, ForcaDoOver, PropostaDoPlano, SaldoDoAgente } from '../../api/tipos';
+import type { AvaliacaoDaMensagem, ConversaDoAgente, ForcaDoOver, PropostaDoPlano, SaldoDoAgente } from '../../api/tipos';
 import { modoDaConversa, NOME_DO_AGENTE, type AlunoDoContexto, type ChaveDoGrupo, type MensagemNaTela, type ModoDaConversa, type PedidoPronto, type SituacaoDoCombinado } from '../../dominio/agente';
 import { useAviso } from '../../ui/Aviso';
 import { codigoApi } from '../../ui/erros';
@@ -46,8 +46,12 @@ export interface Agente {
   enviando: string | null;
   /** `outro`: começa a conversa daquele aluno com este pedido. */
   enviar: (texto: string, outro?: AlunoDoContexto) => void;
-  /** Para de esperar. O servidor não cancela: o pedido pode ser atendido mesmo assim. */
+  /** O servidor não faz nova chamada naquele pedido, cobra só o gasto e responde "Você parou". */
   parar: () => void;
+  /** O Parar foi tocado e a chamada que estava no ar ainda não voltou. */
+  parando: boolean;
+  /** Ajudou / Não ajudou. Verdadeiro = ficou gravado. */
+  avaliar: (mensagemId: string, avaliacao: AvaliacaoDaMensagem) => Promise<boolean>;
   /** `incerto`: o pedido saiu e a resposta não chegou; só reler a conversa diz se ele foi atendido. `repetir`: enviar de novo pode dar certo. */
   falha: { incerto: boolean; mensagem: string; pedido: string; repetir?: boolean; para?: AlunoDoContexto } | null;
   relerConversa: () => void;

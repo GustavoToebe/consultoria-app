@@ -4068,8 +4068,11 @@ export const conversasDoAgente = () =>
   requisicao<import("./tipos").ResumoDaConversa[]>("/agente/conversas");
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
-/** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string; forca?: import("./tipos").ForcaDoOver }, sinal?: AbortSignal) =>
+/**
+ * A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. O mesmo `pedidoId`
+ * de um envio já atendido devolve a mesma resposta, sem cobrar de novo.
+ */
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string; forca?: import("./tipos").ForcaDoOver; pedidoId?: string }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
@@ -4077,6 +4080,11 @@ export const enviarAoAgente = (conversaId: string, corpo: { texto: string; forca
     limiteMs: 110_000,
     sinal,
   });
+/** O servidor não faz nova chamada naquele envio; a resposta dele chega como "Você parou". */
+export const pararAgente = (conversaId: string, pedidoId: string) =>
+  requisicao<void>(`/agente/conversas/${seg(conversaId)}/parar`, { metodo: "POST", corpo: { pedidoId } });
+export const avaliarRespostaDoAgente = (mensagemId: string, corpo: import("./tipos").AvaliacaoDaMensagem) =>
+  requisicao<void>(`/agente/mensagens/${seg(mensagemId)}/avaliacao`, { metodo: "PUT", corpo });
 export const saudeDoAlunoNoAgente = (alunoId: string) =>
   requisicao<{ bloqueada: boolean }>(`/agente/alunos/${seg(alunoId)}/saude`);
 export const saldoDoAgente = () =>

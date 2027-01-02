@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -29,7 +30,7 @@ class ClienteClaudeAgenteTest {
     private ClienteClaudeAgente cliente() {
         AgenteProperties p = new AgenteProperties();
         p.setClaudeApiKey("chave-ficticia-que-nunca-vai-no-corpo");
-        return new ClienteClaudeAgente(p, null, json);
+        return new ClienteClaudeAgente(p, null, json, new DisjuntorDoProvedor(p));
     }
 
     @Test
@@ -120,6 +121,99 @@ class ClienteClaudeAgenteTest {
         assertThat(raiz.has("tools")).isFalse();
         assertThat(raiz.has("tool_choice")).isFalse();
         assertThat(raiz.path("system").size()).isEqualTo(1);
+    }
+
+    /** O texto igual para todas as consultorias (ferramentas e prompt fixo) tem a própria marca e não leva dado nenhum. */
+    @Test
+    void oTrechoIgualParaTodasTemMarcaPropriaENaoLevaNomeDataNemDado() {
+        var ferramentas = json.createArrayNode();
+        ferramentas.addObject().put("name", "buscar_ajuda").put("description", "x").putObject("input_schema").put("type", "object");
+        var mensagens = json.createArrayNode();
+        mensagens.addObject().put("role", "user").put("content", "Oi");
+        var daAna = json.readTree(cliente().corpo(new ProvedorDoAgente.Pedido(PromptDoAgente.SISTEMA,
+                "Consultoria Fictícia Ana. Hoje é 02/01/2027.", ferramentas, mensagens, 512)));
+        var doBeto = json.readTree(cliente().corpo(new ProvedorDoAgente.Pedido(PromptDoAgente.SISTEMA,
+                "Consultoria Fictícia Beto. Hoje é 03/01/2027.", ferramentas, mensagens, 512)));
+
+        assertThat(daAna.path("system").get(0).path("cache_control").path("type").asString()).isEqualTo("ephemeral");
+        assertThat(daAna.path("system").get(1).path("cache_control").path("type").asString()).isEqualTo("ephemeral");
+        assertThat(daAna.path("system").get(0)).isEqualTo(doBeto.path("system").get(0));
+        assertThat(daAna.path("tools")).isEqualTo(doBeto.path("tools"));
+        // o provedor aceita no máximo 4 marcas: as duas do sistema e a do fim da conversa
+        assertThat(daAna.toString().split("cache_control", -1)).hasSize(4);
+        // nada de data, ano nem identificador no prompt fixo
+        assertThat(PromptDoAgente.SISTEMA).doesNotContainPattern("\\d{2}/\\d{2}|20\\d{2}|[0-9a-f]{8}-[0-9a-f]{4}");
+    }
+
+    private record Resultado(int status, String retryAfter) {
+    }
+
+    private static final String CORPO_OK = """
+            {"content":[{"type":"text","text":"Feito."}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}""";
+
+    private BooleanSupplier parou = () -> false;
+
+    /** Servidor que devolve os status na ordem (o 200 leva a resposta) e conta as chamadas. */
+    private List<String> chamarCom(AgenteProperties p, DisjuntorDoProvedor disjuntor, boolean esperaSucesso, Resultado... respostas)
+            throws Exception {
+        List<String> corpos = new CopyOnWriteArrayList<>();
+        HttpServer servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        servidor.createContext("/", troca -> {
+            corpos.add(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            Resultado r = respostas[Math.min(corpos.size(), respostas.length) - 1];
+            if (r.retryAfter() != null) troca.getResponseHeaders().add("retry-after", r.retryAfter());
+            byte[] bytes = CORPO_OK.getBytes(StandardCharsets.UTF_8);
+            troca.sendResponseHeaders(r.status(), bytes.length);
+            troca.getResponseBody().write(bytes);
+            troca.close();
+        });
+        servidor.start();
+        try {
+            p.setClaudeApiKey("chave-ficticia");
+            var c = new ClienteClaudeAgente(p, new AgenteDisponibilidade(p, null), json, disjuntor);
+            c.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/");
+            var pedido = new ProvedorDoAgente.Pedido("S", "", json.createArrayNode(), json.createArrayNode(), 512, Duration.ofSeconds(20));
+            if (esperaSucesso) assertThat(c.completarComParada(pedido, parou).bloco(0).path("text").asString()).isEqualTo("Feito.");
+            else assertThatThrownBy(() -> c.completarComParada(pedido, parou)).isInstanceOf(AgenteProvedorIndisponivelException.class);
+        } finally {
+            servidor.stop(0);
+        }
+        return corpos;
+    }
+
+    @Test
+    void falhaPassageiraTentaMaisUmaVezEFalhaDefinitivaNao() throws Exception {
+        for (int status : List.of(408, 429, 500, 529)) {
+            var p = new AgenteProperties();
+            var corpos = chamarCom(p, new DisjuntorDoProvedor(p), true, new Resultado(status, "0"), new Resultado(200, null));
+            assertThat(corpos).hasSize(2);
+            assertThat(corpos.get(1)).isEqualTo(corpos.get(0));
+        }
+        var p = new AgenteProperties();
+        assertThat(chamarCom(p, new DisjuntorDoProvedor(p), false, new Resultado(400, null))).hasSize(1);
+        assertThat(chamarCom(p, new DisjuntorDoProvedor(p), false, new Resultado(503, "0"))).hasSize(2);
+        // o provedor pediu para esperar mais do que o prazo da mensagem deixa: não repete
+        assertThat(chamarCom(p, new DisjuntorDoProvedor(p), false, new Resultado(429, "25"))).hasSize(1);
+        p.setNovaTentativa(false);
+        assertThat(chamarCom(p, new DisjuntorDoProvedor(p), false, new Resultado(429, "0"))).hasSize(1);
+    }
+
+    @Test
+    void quemTocouEmPararNaEsperaNaoGanhaNovaTentativa() throws Exception {
+        parou = () -> true;
+        var p = new AgenteProperties();
+        assertThat(chamarCom(p, new DisjuntorDoProvedor(p), false, new Resultado(503, "0"), new Resultado(200, null))).hasSize(1);
+    }
+
+    @Test
+    void sohAFalhaPassageiraContaParaODisjuntor() throws Exception {
+        var p = new AgenteProperties();
+        p.setFalhasParaPausar(1);
+        var disjuntor = new DisjuntorDoProvedor(p);
+        chamarCom(p, disjuntor, false, new Resultado(400, null));
+        assertThat(disjuntor.liberar()).isTrue();
+        chamarCom(p, disjuntor, false, new Resultado(503, "0"));
+        assertThat(disjuntor.liberar()).isFalse();
     }
 
     @Test
@@ -218,7 +312,7 @@ class ClienteClaudeAgenteTest {
         try {
             AgenteProperties p = new AgenteProperties();
             p.setClaudeApiKey("chave-ficticia");
-            var c = new ClienteClaudeAgente(p, new AgenteDisponibilidade(p, null), json);
+            var c = new ClienteClaudeAgente(p, new AgenteDisponibilidade(p, null), json, new DisjuntorDoProvedor(p));
             c.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/");
             var pedido = new ProvedorDoAgente.Pedido("S", "", json.createArrayNode(), json.createArrayNode(), 512,
                     Duration.ofSeconds(4), new MotoresDoOver.Motor(ModeloDoOver.SONNET, "medium"));

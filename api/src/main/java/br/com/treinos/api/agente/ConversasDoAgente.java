@@ -108,6 +108,48 @@ public class ConversasDoAgente {
         return m.getConversaId();
     }
 
+    public void pedirParada(UUID conversaId, UUID pedidoId) {
+        conversas.pedirParada(conversaId, pedidoId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean paradaPedida(UUID conversaId, UUID pedidoId) {
+        return conversas.paradasPedidas(conversaId, pedidoId) > 0;
+    }
+
+    public void esquecerParada(UUID conversaId, UUID pedidoId) {
+        conversas.esquecerParada(conversaId, pedidoId);
+    }
+
+    /**
+     * A resposta já dada a este pedido, para devolvê-la sem cobrar de novo. Turno que morreu sem resultado solta o id e o
+     * pedido é processado outra vez (o que falhou já o soltou ao concluir). Quem chama tem o turno da conversa.
+     */
+    @Transactional
+    public Optional<AgenteMensagem> respostaDoPedido(UUID conversaId, UUID pedidoId) {
+        Optional<AgenteMensagem> m = mensagens.findByConversaIdAndPedidoId(conversaId, pedidoId);
+        if (m.isPresent() && m.get().getResultado() == null) {
+            m.get().soltarPedido();
+            return Optional.empty();
+        }
+        return m;
+    }
+
+    /** A conversa de uma resposta que a pessoa pode avaliar: dela e já concluída; o resto é 404. */
+    @Transactional(readOnly = true)
+    public UUID conversaDaResposta(UUID mensagemId, UUID usuarioId) {
+        AgenteMensagem m = mensagens.findById(mensagemId)
+                .filter(x -> AgenteMensagem.ASSISTENTE.equals(x.getPapel()) && x.getResultado() != null)
+                .orElseThrow(() -> new NaoEncontradoException("Resposta não encontrada."));
+        exigir(m.getConversaId(), usuarioId);
+        return m.getConversaId();
+    }
+
+    @Transactional
+    public void avaliar(UUID mensagemId, boolean ajudou, AgenteMensagem.MotivoDaAvaliacao motivo, String comentario) {
+        mensagens.findById(mensagemId).ifPresent(m -> m.avaliar(ajudou, motivo, comentario));
+    }
+
     @Transactional(readOnly = true)
     public long abusosDesde(UUID usuarioId, Instant desde) {
         return mensagens.abusosDesde(usuarioId, desde);
@@ -161,6 +203,12 @@ public class ConversasDoAgente {
     @Transactional
     public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId, Duration validade, ForcaDoOver forca,
                             long minimo, ForcaDoOver escolhida) {
+        return abrirTurno(conversaId, texto, alunoContextoId, validade, forca, minimo, escolhida, null);
+    }
+
+    @Transactional
+    public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId, Duration validade, ForcaDoOver forca,
+                            long minimo, ForcaDoOver escolhida, UUID pedidoId) {
         devolverReservasVencidas(validade);
         // antes da conferência do mínimo: ler o saldo sem a trava deixaria outro pedido gastá-lo no meio
         creditos.travar();
@@ -173,6 +221,7 @@ public class ConversasDoAgente {
         AgenteMensagem pergunta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.USUARIO, texto, agora));
         AgenteMensagem resposta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.ASSISTENTE, "", agora.plusMillis(1)));
         resposta.reservar(reserva);
+        resposta.pedir(pedidoId);
         c.tocar(alunoContextoId, agora);
         if (escolhida != null) c.escolher(escolhida);
         conversas.save(c);
@@ -186,7 +235,7 @@ public class ConversasDoAgente {
     @Transactional
     public long concluirTurno(UUID mensagemDoAssistenteId, String texto, Reserva reserva, boolean semCusto, long custoEmCreditos,
                               ContextoDoAgente ctx, AgenteMensagem.Resultado resultado, long duracaoMs, BigDecimal custoUsd,
-                              Duration validade) {
+                              Duration validade, AgenteMensagem.Medidas medidas) {
         creditos.travar();
         AgenteMensagem m = mensagens.findById(mensagemDoAssistenteId).orElse(null); // nula: a conversa saiu no meio do turno
         // sem a linha, só vale a reserva em memória dentro do prazo: depois dele ela pode já ter voltado (devolveria em dobro)
@@ -205,6 +254,8 @@ public class ConversasDoAgente {
             m.citar(ctx.citacoes().isEmpty() ? null : json.writeValueAsString(ctx.citacoes()));
             m.provar(json.writeValueAsString(ctx.permissoesExigidas()), json.writeValueAsString(ctx.sensibilidades()));
             m.medir(modo, resultado, duracaoMs, custoUsd);
+            m.registrar(medidas, json.writeValueAsString(ctx.operacoes().stream().map(OperacaoDoAgente::nome).sorted().toList()));
+            if (resultado == AgenteMensagem.Resultado.FALHA) m.soltarPedido();
         }
         return cobrado;
     }

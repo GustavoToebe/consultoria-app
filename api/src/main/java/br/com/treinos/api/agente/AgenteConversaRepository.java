@@ -45,6 +45,21 @@ public interface AgenteConversaRepository extends JpaRepository<AgenteConversa, 
     @Query("update AgenteConversa c set c.turnoAte = null where c.id = :conversaId and c.turnoAte = :ate")
     void soltarTurno(UUID conversaId, Instant ate);
 
+    /** O botão Parar: vale para o turno daquele pedido, mesmo que ele ainda não tenha aberto. Do tenant atual. */
+    @Transactional
+    @Modifying
+    @Query("update AgenteConversa c set c.pararPedidoId = :pedidoId where c.id = :conversaId")
+    void pedirParada(UUID conversaId, UUID pedidoId);
+
+    @Query("select count(c) from AgenteConversa c where c.id = :conversaId and c.pararPedidoId = :pedidoId")
+    long paradasPedidas(UUID conversaId, UUID pedidoId);
+
+    /** Fim do turno: uma nova tentativa com o mesmo id não pode nascer parada. */
+    @Transactional
+    @Modifying
+    @Query("update AgenteConversa c set c.pararPedidoId = null where c.id = :conversaId and c.pararPedidoId = :pedidoId")
+    void esquecerParada(UUID conversaId, UUID pedidoId);
+
     /** Retenção: conversas paradas há mais que o prazo e já sem mensagem. Do tenant atual. */
     @Modifying
     @Query("delete from AgenteConversa c where c.atualizadoEm < :limite"

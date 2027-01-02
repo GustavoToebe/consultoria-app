@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -73,9 +74,14 @@ public class CatalogoDeFerramentas {
 
     /** Definições (formato do Claude) só das ferramentas que o usuário logado pode usar. */
     public ArrayNode definicoesPermitidas() {
+        return definicoesPermitidas(o -> true);
+    }
+
+    /** Das permitidas, só as úteis a esta mensagem ({@link OperacaoDoAgente#serveA}). */
+    public ArrayNode definicoesPermitidas(Predicate<OperacaoDoAgente> util) {
         ArrayNode lista = json.createArrayNode();
         for (FerramentaDoAgente f : porNome.values()) {
-            if (!f.permitida().getAsBoolean()) continue;
+            if (!f.permitida().getAsBoolean() || !util.test(OperacaoDoAgente.de(f.nome()).orElseThrow())) continue;
             ObjectNode def = lista.addObject();
             def.put("name", f.nome());
             def.put("description", f.descricao());

@@ -453,7 +453,8 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
 
             long cobrado = doAgente.concluirTurno(turno.mensagemDoAssistenteId(), "Pronto.", turno.reserva(), false, 1,
                     new ContextoDoAgente(null, ""), AgenteMensagem.Resultado.RESPONDIDA,
-                    PRAZO.toMillis() + 1, BigDecimal.ZERO, PRAZO);
+                    PRAZO.toMillis() + 1, BigDecimal.ZERO, PRAZO,
+                    new AgenteMensagem.Medidas(ForcaDoOver.EQUILIBRADO, "claude-haiku-5-5", "2", UsoDoProvedor.ZERO, null, 0));
 
             assertThat(cobrado).isEqualTo(1);
             assertThat(saldo("saldo_avulso") + 5 - saldo("usados_no_ciclo")).isEqualTo(1005 - cobrado);

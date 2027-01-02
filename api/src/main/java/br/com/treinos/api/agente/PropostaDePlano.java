@@ -26,6 +26,9 @@ public class PropostaDePlano {
 
     public enum Situacao { ABERTA, APLICADA, RECUSADA }
 
+    /** O que a pessoa fez com a prévia; só o nome do resultado, para medir. Nulo = ainda não decidida. */
+    public enum Resultado { COMO_VEIO, EDITADA, RECUSADA, VENCIDA }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -66,6 +69,9 @@ public class PropostaDePlano {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String explicacao;
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Resultado resultado;
 
     protected PropostaDePlano() {
     }
@@ -99,6 +105,7 @@ public class PropostaDePlano {
         this.conteudoDepois = conteudo;
         this.explicacao = explicacao;
         this.expiraEm = expiraEm;
+        this.resultado = Resultado.EDITADA;
     }
 
     void criouPlano(UUID planoId) {
@@ -108,6 +115,31 @@ public class PropostaDePlano {
     void decidir(Situacao situacao, Instant agora) {
         this.situacao = situacao;
         this.decididaEm = agora;
+        if (situacao == Situacao.RECUSADA) resultado = Resultado.RECUSADA;
+        else if (situacao == Situacao.APLICADA && resultado == null) resultado = Resultado.COMO_VEIO;
+    }
+
+    /** Mexeram no que foi aplicado. */
+    void editada() {
+        this.resultado = Resultado.EDITADA;
+    }
+
+    /** Aplicada e desfeita em seguida: a pessoa não quis. */
+    void desfeita() {
+        this.resultado = Resultado.RECUSADA;
+    }
+
+    /** O prazo acabou sem decisão. */
+    void venceu() {
+        this.resultado = Resultado.VENCIDA;
+    }
+
+    public Resultado getResultado() {
+        return resultado;
+    }
+
+    Instant getDecididaEm() {
+        return decididaEm;
     }
 
     public UUID getId() {

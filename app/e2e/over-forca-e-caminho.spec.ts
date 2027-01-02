@@ -119,7 +119,7 @@ for (const largura of [390, 1366]) {
       await lista.getByRole('button', { name: /final 5678/ }).click();
       await expect(p.getByText('Pronto, este é o treino dela.')).toBeVisible();
       expect(api.pedidos.filter((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas').map((x) => x.corpo)).toEqual([{ alunoId: null }, { alunoId: OUTRA_ANA.id }]);
-      expect(api.pedidos.filter((x) => x.caminho.endsWith('/mensagens')).map((x) => x.corpo)).toEqual([{ texto: 'Resuma o treino da Ana Fictícia' }, { texto: 'Resuma o treino da Ana Fictícia' }]);
+      expect(api.pedidos.filter((x) => x.caminho.endsWith('/mensagens')).map((x) => x.corpo)).toEqual([{ texto: 'Resuma o treino da Ana Fictícia', pedidoId: expect.any(String) }, { texto: 'Resuma o treino da Ana Fictícia', pedidoId: expect.any(String) }]);
       expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toMatch(/1190000|Hipertrofia/);
       expect(api.errosDaPagina).toEqual([]);
     });

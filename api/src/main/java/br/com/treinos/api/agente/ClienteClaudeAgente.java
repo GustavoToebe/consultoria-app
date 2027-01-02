@@ -1,5 +1,6 @@
 package br.com.treinos.api.agente;
 
+import br.com.treinos.api.importacao.assistida.ia.FalhaPassageiraDoProvedor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -19,26 +20,40 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
  * Cliente do Claude com {@code tool_use} (HttpClient nativo, como a importação assistida). O assistente não usa fluxo (cada rodada
  * tem no máximo {@code max-tokens-por-rodada} de saída e termina antes de qualquer limite de tempo); o texto de post usa. A chave vem de
- * {@link AgenteDisponibilidade}; nada do pedido, da resposta nem do corpo de erro vai a log ou à mensagem das exceções.
+ * {@link AgenteDisponibilidade}; nada do pedido, da resposta nem do corpo de erro vai a log ou à mensagem das exceções. A chamada
+ * sem fluxo tenta mais uma vez a falha passageira (rede, 408, 429, 5xx), se couber no prazo: é só o HTTP, nenhuma ferramenta
+ * roda de novo, e só a resposta que chega entra na conta.
  */
 @Component
 public class ClienteClaudeAgente implements ProvedorDoAgente {
 
     private static final Logger log = LoggerFactory.getLogger(ClienteClaudeAgente.class);
+    /** Espera antes da nova tentativa quando o provedor não manda {@code retry-after}. */
+    private static final Duration PAUSA_PADRAO = Duration.ofSeconds(1);
+    /** Menos que isto para a segunda chamada não vale a pena tentar. */
+    private static final Duration SOBRA_MINIMA = Duration.ofSeconds(2);
+
+    /** Resposta nula = falha passageira; {@code espera}: o {@code retry-after}, se veio. */
+    private record Tentativa(Resposta resposta, Duration espera) {
+    }
 
     private final AgenteProperties propriedades;
     private final AgenteDisponibilidade disponibilidade;
     private final JsonMapper json;
+    private final DisjuntorDoProvedor disjuntor;
     private final HttpClient http;
     // Só o teste troca: servidor de mentira.
     URI endereco = URI.create("https://api.anthropic.com/v1/messages");
 
-    public ClienteClaudeAgente(AgenteProperties propriedades, AgenteDisponibilidade disponibilidade, JsonMapper json) {
+    public ClienteClaudeAgente(AgenteProperties propriedades, AgenteDisponibilidade disponibilidade, JsonMapper json,
+                               DisjuntorDoProvedor disjuntor) {
+        this.disjuntor = disjuntor;
         this.propriedades = propriedades;
         this.disponibilidade = disponibilidade;
         this.json = json;
@@ -47,18 +62,62 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
 
     @Override
     public Resposta completar(Pedido pedido) {
+        return completarComParada(pedido, () -> false);
+    }
+
+    @Override
+    public Resposta completarComParada(Pedido pedido, BooleanSupplier parou) {
         String chave = exigirChave();
+        long inicio = System.nanoTime();
         Duration tempo = tempoDaChamada(pedido);
+        String corpo = corpo(pedido);
+        Tentativa primeira = tentar(chave, tempo, corpo);
+        if (primeira.resposta() != null) return primeira.resposta();
+        Duration espera = primeira.espera() != null ? primeira.espera() : PAUSA_PADRAO;
+        Duration prazo = pedido.prazoRestante() != null ? pedido.prazoRestante() : tempo;
+        Duration sobra = prazo.minusNanos(System.nanoTime() - inicio).minus(espera);
+        // no teto o provedor pediu mais do que se espera: repetir antes seria não respeitar o retry-after
+        if (propriedades.isNovaTentativa() && espera.compareTo(FalhaPassageiraDoProvedor.TETO_DA_ESPERA) < 0
+                && sobra.compareTo(SOBRA_MINIMA) >= 0) {
+            pausar(espera);
+            // tocou em Parar durante a espera: a segunda chamada não sai
+            if (!parou.getAsBoolean()) {
+                Tentativa segunda = tentar(chave, sobra.compareTo(tempo) < 0 ? sobra : tempo, corpo);
+                if (segunda.resposta() != null) return segunda.resposta();
+            }
+        }
+        disjuntor.falhou();
+        throw new AgenteProvedorIndisponivelException();
+    }
+
+    private Tentativa tentar(String chave, Duration tempo, String corpo) {
         try {
-            HttpResponse<String> resposta = http.send(requisicao(chave, tempo, corpo(pedido)),
+            HttpResponse<String> resposta = http.send(requisicao(chave, tempo, corpo),
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            exigirSucesso(resposta.statusCode());
-            return ler(resposta.body());
+            int status = resposta.statusCode();
+            if (status == 408 || FalhaPassageiraDoProvedor.statusPassageiro(status)) {
+                log.warn("Assistente: provedor respondeu HTTP {}", status);
+                return new Tentativa(null, FalhaPassageiraDoProvedor.retryAfter(resposta.headers()));
+            }
+            exigirSucesso(status);
+            Resposta lida = ler(resposta.body());
+            disjuntor.respondeu();
+            return new Tentativa(lida, null);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AgenteProvedorIndisponivelException();
         } catch (IOException e) {
-            throw falhaDeRede(e);
+            log.warn("Assistente: falha de rede ao chamar o provedor ({})", e.getClass().getSimpleName());
+            return new Tentativa(null, null);
+        }
+    }
+
+    private static void pausar(Duration espera) {
+        try {
+            Thread.sleep(espera);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AgenteProvedorIndisponivelException();
         }
     }
 
@@ -212,14 +271,17 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
             req.putObject("thinking").put("type", "disabled");
         }
         ArrayNode sistema = req.putArray("system");
-        sistema.addObject().put("type", "text").put("text", pedido.sistemaFixo());
+        ObjectNode fixo = sistema.addObject();
+        fixo.put("type", "text").put("text", pedido.sistemaFixo());
         if (pedido.sistemaDaConsultoria() != null && !pedido.sistemaDaConsultoria().isBlank()) {
             ObjectNode bloco = sistema.addObject();
             bloco.put("type", "text").put("text", pedido.sistemaDaConsultoria());
             // Tudo até aqui (ferramentas, prompt fixo, identidade e data) é igual entre as mensagens da mesma consultoria: fica em cache.
             bloco.putObject("cache_control").put("type", "ephemeral");
+            // Segunda marca no fim do que é igual para todas as consultorias (ferramentas e prompt fixo): quem vem depois reaproveita.
+            if (propriedades.isCacheDoTextoFixo()) fixo.putObject("cache_control").put("type", "ephemeral");
         } else {
-            ((ObjectNode) sistema.get(0)).putObject("cache_control").put("type", "ephemeral");
+            fixo.putObject("cache_control").put("type", "ephemeral");
         }
         if (pedido.ferramentas() != null && !pedido.ferramentas().isEmpty()) {
             req.set("tools", pedido.ferramentas());
