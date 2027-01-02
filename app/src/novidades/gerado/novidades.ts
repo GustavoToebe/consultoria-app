@@ -204,7 +204,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Em Vitrine, Perfil profissional, escolha um link como overtraining.app/t/seu-nome. Ele mostra nome e imagem ao ser colado no WhatsApp e no Instagram e tem QR code para baixar.",
     "corpo": "- O endereço é único e o link antigo, o do código, continua funcionando.\n- Se você trocar o nome, os anteriores continuam seus e levam à página nova.",
-    "prs": []
+    "prs": [
+      679
+    ]
   },
   {
     "id": "nov-2027-01-marcar-todas",
