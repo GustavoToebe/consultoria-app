@@ -1390,7 +1390,7 @@ export interface LembretesDoAluno {
 }
 
 // Reajuste em lote e repasse por membro (item 24 parte 4).
-export type MantidaNoReajuste = 'OUTRO_VALOR' | 'COM_DESCONTO' | 'PAGA_EM_PARTE' | 'PAGAMENTO_EM_ANDAMENTO';
+export type MantidaNoReajuste = 'OUTRO_VALOR' | 'COM_DESCONTO' | 'PAGA_EM_PARTE' | 'PAGAMENTO_EM_ANDAMENTO' | 'CANCELAMENTO_FALHOU';
 export type MotivoForaDoReajuste = 'VALOR_COMBINADO' | 'PAUSADA' | 'PERIODICIDADE_DIFERENTE' | 'CONTRATO_FECHADO' | 'DESCONTO_MAIOR';
 export interface CobrancaNoReajuste {
   cobrancaId: string;

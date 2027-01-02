@@ -403,3 +403,128 @@ test('Início em 390: com o atalho, o botão do treino de hoje continua na prime
   await expect(page.getByTestId('atalho-do-ciclo')).toBeVisible();
   await expect(page.getByText('Começar treino', { exact: true })).toBeInViewport({ ratio: 1 });
 });
+
+// ---- Roteiro com a consultoria fictícia (`docs/planos/ciclo-refeito.md`) ----
+
+type Pedidos = Awaited<ReturnType<typeof abrir>>['pedidos'];
+const escritasDoCiclo = (pedidos: Pedidos) => pedidos.filter((p) => p.metodo !== 'GET' && p.caminho.startsWith('/aluno/ciclo'));
+
+/** Data do ciclo é dado sensível: vai no corpo, nunca no caminho nem na consulta de um pedido do ciclo, nem no endereço da tela. */
+function semDataNoEndereco(page: Page, pedidos: Pedidos) {
+  const enderecos = [page.url(), ...pedidos.filter((p) => p.caminho.includes('/ciclo')).map((p) => `${p.caminho}?${p.busca}`)].join(' ');
+  expect(enderecos).not.toMatch(/\d{4}-\d{2}-\d{2}|\d{2}(\/|%2F)\d{2}/);
+}
+
+async function abrirConfiguracoes(page: Page) {
+  await page.getByRole('button', { name: 'Configurações do ciclo' }).click();
+  return page.getByRole('dialog', { name: 'Configurações do ciclo' });
+}
+
+for (const largura of [390, 1366]) {
+  test(`ligar escolhendo Nada (${largura})`, async ({ page }) => {
+    const ciclo = { atual: cicloInicial() };
+    const { pedidos, errosDaPagina } = await abrir(page, ciclo, { largura, caminho: '/aluno/conta' });
+    await page.getByRole('button', { name: 'Ativar acompanhamento' }).click();
+    const folha = page.getByRole('dialog', { name: 'Acompanhar meu ciclo' });
+    await folha.getByRole('button', { name: /^Meu momento:/ }).click();
+    await page.getByRole('option', { name: 'Ciclo natural', exact: true }).click();
+    await folha.getByRole('radio', { name: /^Nada/ }).click();
+    await folha.getByRole('button', { name: 'Aceitar e ligar' }).click();
+    await expect(page.getByText('Acompanhamento ligado.')).toBeVisible();
+    await expect(folha).toHaveCount(0);
+    expect(escritasDoCiclo(pedidos).map((p) => [p.metodo, p.caminho, p.corpo])).toEqual([['POST', '/aluno/ciclo/ativar', {
+      consentimentoVersao: 2, duracaoHabitual: null, compartilhamento: 'NADA',
+      momento: { id: expect.any(String), tipo: 'CICLO_NATURAL', inicio: '2027-01-03' },
+    }]]);
+
+    await page.getByRole('button', { name: 'Abrir' }).click();
+    await expect(page.getByRole('heading', { name: 'Quando começou sua última menstruação?' })).toBeVisible();
+    const configuracoes = await abrirConfiguracoes(page);
+    await expect(configuracoes.getByRole('radio', { name: /^Nada/ })).toBeChecked();
+    await expect(configuracoes.getByRole('button', { name: 'Salvar o que ele vê' })).toBeDisabled();
+    semDataNoEndereco(page, pedidos);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`menstruação salva por "Registrar outra data" (${largura})`, async ({ page }) => {
+    const ciclo = ligada({ registros: REGISTROS.slice(1) });
+    const { pedidos, errosDaPagina } = await abrir(page, ciclo, { largura });
+    // No Ciclo natural a folha abre pelo "Outra data" do anel.
+    await page.getByRole('button', { name: /^Outra data/ }).click();
+    const folha = page.getByRole('dialog', { name: 'Registrar outra data' });
+    await folha.getByLabel('Início').fill('26122026');
+    await folha.getByLabel('Fim (opcional)').fill('30122026');
+    await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(page.getByText('Ciclo registrado.')).toBeVisible();
+    await expect(folha).toHaveCount(0);
+    expect(escritasDoCiclo(pedidos).map((p) => [p.metodo, p.caminho, p.corpo])).toEqual([
+      ['POST', '/aluno/ciclo/registros', { id: expect.any(String), inicio: '2026-12-26', fim: '2026-12-30' }],
+    ]);
+    const historico = page.getByTestId('ciclo-historico');
+    await expect(historico.getByRole('button', { name: 'Editar 26/12/2026 a 30/12/2026' })).toBeVisible();
+    await expect(historico.getByText('5 dias', { exact: true })).toHaveCount(4);
+    await expect(page.getByText('Dia 9', { exact: true })).toBeVisible();
+    semDataNoEndereco(page, pedidos);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`trocar o que o treinador vê só grava em "Salvar o que ele vê" (${largura})`, async ({ page }) => {
+    const ciclo = ligada({ compartilhamento: 'NADA' });
+    const { pedidos, errosDaPagina } = await abrir(page, ciclo, {
+      largura,
+      rotas: {
+        // A API devolve a data da escolha, que a falsa compartilhada não guarda.
+        'PUT /aluno/ciclo/compartilhamento': (p, route) => {
+          ciclo.atual = { ...ciclo.atual, ...(p.corpo as Pick<CicloDaAluna, 'compartilhamento'>), compartilhamentoEm: '2027-01-03T15:00:00Z' };
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ciclo.atual) });
+        },
+      },
+    });
+    const folha = await abrirConfiguracoes(page);
+    const salvar = folha.getByRole('button', { name: 'Salvar o que ele vê' });
+    const enviados: unknown[] = [];
+    for (const [nome, valor] of [[/^Só o momento e a fase/, 'MOMENTO_E_FASE'], [/^Tudo/, 'TUDO'], [/^Nada/, 'NADA']] as const) {
+      await expect(salvar).toBeDisabled();
+      await folha.getByRole('radio', { name: nome }).click();
+      await expect(salvar).toBeEnabled();
+      expect(escritasDoCiclo(pedidos).map((p) => p.corpo)).toEqual(enviados);
+      await salvar.click();
+      enviados.push({ compartilhamento: valor });
+      await expect.poll(() => escritasDoCiclo(pedidos).map((p) => p.corpo)).toEqual(enviados);
+      await expect(page.getByText('Escolha salva.').last()).toBeVisible();
+      await expect(salvar).toBeDisabled();
+      await expect(folha.getByRole('radio', { name: nome })).toBeChecked();
+      await expect(folha.getByText('Escolhido em 03/01/2027.')).toBeVisible();
+    }
+    expect(new Set(escritasDoCiclo(pedidos).map((p) => `${p.metodo} ${p.caminho}`))).toEqual(new Set(['PUT /aluno/ciclo/compartilhamento']));
+    semDataNoEndereco(page, pedidos);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`desligar pede confirmação e não apaga (${largura})`, async ({ page }) => {
+    const ciclo = ligada({ compartilhamento: 'TUDO', dias: COM_REGISTRO });
+    const { pedidos, errosDaPagina } = await abrir(page, ciclo, { largura });
+    const folha = await abrirConfiguracoes(page);
+    const confirmacao = page.getByRole('alertdialog');
+    await folha.getByRole('button', { name: 'Desligar acompanhamento' }).click();
+    await expect(confirmacao.getByText('Desligar o acompanhamento?')).toBeVisible();
+    await confirmacao.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(confirmacao).toHaveCount(0);
+    expect(escritasDoCiclo(pedidos)).toEqual([]);
+
+    await folha.getByRole('button', { name: 'Desligar acompanhamento' }).click();
+    await confirmacao.getByRole('button', { name: 'Desligar', exact: true }).click();
+    await expect(page.getByText('Acompanhamento desligado.', { exact: true })).toBeVisible();
+    await expect(folha).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ativar acompanhamento' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Configurações do ciclo' })).toHaveCount(0);
+    await expect(page.getByTestId('ciclo-registro')).toHaveCount(0);
+    expect(escritasDoCiclo(pedidos).map((p) => [p.metodo, p.caminho, p.corpo])).toEqual([['POST', '/aluno/ciclo/desativar', null]]);
+
+    await page.goto('/aluno/conta');
+    await expect(page.getByText('Seus registros continuam guardados, e o seu treinador não vê.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Baixar meus registros' })).toBeVisible();
+    semDataNoEndereco(page, pedidos);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

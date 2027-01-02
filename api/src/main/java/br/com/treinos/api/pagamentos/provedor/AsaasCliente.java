@@ -74,7 +74,7 @@ public class AsaasCliente {
 
     public record DadosCriacaoSubconta(String nome, String email, String cpfCnpj, String telefone,
                                        Long rendaMensalCentavos, String cep, String endereco, String numeroEndereco,
-                                       String bairro, String tipoEmpresa, LocalDate dataNascimento) {
+                                       String bairro, String tipoEmpresa, LocalDate dataNascimento, String site) {
         @Override
         public String toString() {
             return "[PROTEGIDO]";
@@ -173,6 +173,9 @@ public class AsaasCliente {
         }
         if (dados.dataNascimento() != null) {
             corpo.put("birthDate", dados.dataNascimento().toString());
+        }
+        if (dados.site() != null) {
+            corpo.put("site", dados.site());
         }
         JsonNode resp = postar("/accounts", apiKeyMatriz, corpo, "criação de subconta");
         String contaId = texto(resp, "id");

@@ -52,3 +52,8 @@ test('treino de outro dia mostra a data; atualização revisada não pede nada',
 test('"Aluno desde" é mês e ano', () => {
   expect(alunoDesde('2026-03-07')).toBe('Aluno desde 03/2026');
 });
+
+test('com a trava dos próprios alunos, o vazio diz que é só a própria agenda', () => {
+  const [linha] = linhasDoSobre({ ...base, compromisso: { inicio: null, tipo: null } }, HOJE, true);
+  expect(linha.detalhe).toBe('Nada marcado na sua agenda');
+});

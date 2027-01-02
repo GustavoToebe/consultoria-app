@@ -8,7 +8,7 @@ import type {
 import { centavosParaTela, dataParaTela } from './formatos';
 
 export const AVISO_DO_REAJUSTE =
-  'Leva o preço atual do plano a quem já o contratou, nas mensalidades que ainda não venceram e nas próximas. Pagas e vencidas não mudam. Nada é cobrado nem enviado.';
+  'Leva o preço atual do plano a quem já o contratou, nas mensalidades que ainda não venceram e nas próximas. Pagas e vencidas não mudam. Pagamento já gerado e não pago é cancelado antes. Nada é cobrado nem enviado.';
 export const AVISO_DO_REPASSE =
   'Porcentagem sobre o que foi recebido no mês dos alunos de cada responsável. Mês anterior ao atual é fechado: trocar o responsável ou a porcentagem não o muda. É só um relatório: nada é pago nem lançado.';
 export const REAJUSTE_SEM_NINGUEM = 'Nenhuma contratação muda. Para reajustar, edite antes o valor do plano.';
@@ -18,7 +18,8 @@ const MANTIDA: Record<MantidaNoReajuste, string> = {
   OUTRO_VALOR: 'tem outro preço',
   COM_DESCONTO: 'já tem desconto',
   PAGA_EM_PARTE: 'já recebeu parte',
-  PAGAMENTO_EM_ANDAMENTO: 'tem pagamento em andamento',
+  PAGAMENTO_EM_ANDAMENTO: 'tem pagamento feito ou em processamento',
+  CANCELAMENTO_FALHOU: 'não foi possível cancelar o pagamento já gerado',
 };
 
 const FORA: Record<MotivoForaDoReajuste, string> = {
@@ -62,6 +63,14 @@ export function reajusteParaTela(r: ReajusteResponse) {
     totalAntes: centavosParaTela(r.totalAntesCentavos),
     totalDepois: centavosParaTela(r.totalDepoisCentavos),
   };
+}
+
+/** Depois de aplicar: quantas ficaram no valor antigo por causa do pagamento já gerado. */
+export function avisoDasMantidas(r: ReajusteResponse): string | null {
+  const n = r.contratacoes.flatMap((c) => c.cobrancas)
+    .filter((m) => m.mantida === 'PAGAMENTO_EM_ANDAMENTO' || m.mantida === 'CANCELAMENTO_FALHOU').length;
+  if (n === 0) return null;
+  return `${n === 1 ? '1 mensalidade em aberto continua' : `${n} mensalidades em aberto continuam`} no valor antigo, por causa do pagamento já gerado. Veja abaixo.`;
 }
 
 export function resumoDoReajuste(r: ReajusteResponse): string {

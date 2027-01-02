@@ -1,8 +1,17 @@
 import * as WebBrowser from 'expo-web-browser';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { linkParaAbrir } from '../dominio/links';
 import type { BuscarLinkDePagamento, ResultadoDoPagamento, TextosDaEspera } from './abrirPagamentoTipos';
+
+/**
+ * Fecha a página de pagamento aberta por cima, com o pagamento já confirmado pela API. Só o iOS deixa; no Android a pessoa já
+ * saiu dela para voltar ao app, então não há o que avisar.
+ */
+export async function fecharPagamento(): Promise<boolean> {
+  if (Platform.OS === 'ios') await Promise.resolve(WebBrowser.dismissBrowser()).catch(() => undefined);
+  return true;
+}
 
 /**
  * Celular (Android e iOS): só é chamada quando a chave da plataforma está ligada (`pagarPermitidoNaPlataforma`); sem ela

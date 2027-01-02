@@ -75,6 +75,8 @@ export interface OvertrainingPayConfigRequest {
   /** ISO `AAAA-MM-DD`. */
   dataNascimento?: string;
   tipoEmpresa?: TipoDeEmpresa;
+  /** Só na criação: o site próprio do titular (sem ele, vai o endereço do app). */
+  site?: string;
   rendaMensalCentavos: number;
   repasseAutomatico: boolean;
   versao: number | null;

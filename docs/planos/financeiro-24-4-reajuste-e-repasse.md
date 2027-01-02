@@ -16,7 +16,7 @@ link antigo baixando o valor errado e o total do repasse não fechar com o "Rece
 | J1 | De onde vem o valor novo | O preço atual do plano (o treinador muda em "Editar plano"). O corpo só leva o valor visto na prévia. Por ser valor absoluto, repetir não acumula | Execução, **a confirmar** |
 | J2 | Quem entra | Contratação recorrente `ATIVA`, sem valor combinado, aluno ativo, mesma periodicidade do plano, fora do contrato fechado e da Kiwify automática | Execução, **a confirmar** |
 | J3 | Quem fica de fora e aparece | Valor combinado, pausada, periodicidade diferente, contrato fechado e desconto pendente que zeraria o valor novo | Execução, **a confirmar** |
-| J4 | "Próxima cobrança em diante" | As mensalidades abertas que não venceram (a de hoje conta) e as que ainda vão nascer. Vencida, paga, com desconto, paga em parte, com pagamento em andamento no Overtraining Pay ou com outro preço não mudam | Execução, **a confirmar** |
+| J4 | "Próxima cobrança em diante" | As mensalidades abertas que não venceram (a de hoje conta) e as que ainda vão nascer. Vencida, paga, com desconto, paga em parte ou com outro preço não mudam. Checkout do Asaas gerado: consultado na hora e apagado antes de mudar; pago, em processamento ou sem conseguir apagar, não muda | Execução, **a confirmar**; checkout: Gustavo (02/01) |
 | J5 | Link já gerado | Sai da cobrança reajustada; o vencimento (e o empurrado) não muda | Execução |
 | J6 | Toque repetido | Preço igual ao visto e ninguém mais a mudar: 200 `repetido`, sem gravar nem auditar | Execução |
 | P1 | Base do repasse | O "Recebido" da Visão geral: bruto das cobranças pagas, pela data do pagamento, até hoje | Execução, **a confirmar** |
