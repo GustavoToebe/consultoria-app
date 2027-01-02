@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { ACOES_AUDITORIA } from '../treinador/equipe/acoesAuditoria';
 import {
   ACOES_DE_LOGIN, acoesCombinadas, acoesDoAtalho, atalhoDoEndereco, atalhoParaEndereco, categoriaDaAcao, CODIGOS_DA_CATEGORIA,
@@ -93,5 +96,11 @@ describe('atalhos', () => {
   it('Sem logins: acaoExceto sem o filtro Ação; com ele, a acao já sem os logins e sem acaoExceto', () => {
     expect(pedidoComAtalho(SEM_FILTROS, 'SEM_LOGINS', ACOES_AUDITORIA)).toEqual({ acaoExceto: ['LOGIN_SUCESSO', 'LOGIN_BLOQUEADO'] });
     expect(pedidoComAtalho({ ...SEM_FILTROS, acoes: ['LOGIN_SUCESSO', 'ALUNO_CRIADO'] }, 'SEM_LOGINS', ACOES_AUDITORIA)).toEqual({ acao: ['ALUNO_CRIADO'] });
+  });
+
+  // O número do e2e já ficou velho duas vezes (01/01 e 02/01/2027) e só aparecia na suíte inteira.
+  it('o e2e do atalho "Alunos" conta as mesmas ações', () => {
+    const spec = fs.readFileSync(path.join(__dirname, '../../e2e/auditoria-treinador.spec.ts'), 'utf8');
+    expect(spec).toContain(`getAll('acao').length).toBe(${acoesDoAtalho('ALUNOS', ACOES_AUDITORIA)!.length});`);
   });
 });
