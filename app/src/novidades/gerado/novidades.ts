@@ -447,7 +447,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "A equipe lê que o teste acabou e que nada foi apagado. O aluno lê só que o acesso está pausado, com um botão para falar com você.",
     "corpo": "- O aluno não vê nada sobre teste, plano ou pagamento.\n- O botão **Falar com o treinador** aparece quando a consultoria tem WhatsApp cadastrado.\n- Quem cuida da assinatura continua vendo os planos.",
-    "prs": []
+    "prs": [
+      682
+    ]
   },
   {
     "id": "nov-2027-01-trazer-alimentos",

@@ -8,7 +8,7 @@ publico: treinador
 area: Geral
 para: []
 status: publicado
-prs: []
+prs: [682]
 resumo: "A equipe lê que o teste acabou e que nada foi apagado. O aluno lê só que o acesso está pausado, com um botão para falar com você."
 ---
 - O aluno não vê nada sobre teste, plano ou pagamento.
