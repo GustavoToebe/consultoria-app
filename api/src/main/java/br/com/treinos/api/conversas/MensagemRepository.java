@@ -41,7 +41,8 @@ interface MensagemRepository extends JpaRepository<Mensagem, UUID> {
     List<Mensagem> findByConversaIdInOrderByEnviadaEmAsc(Collection<UUID> conversas, Limit limite);
 
     @Query("select count(m) from Mensagem m, Conversa c where c.id = m.conversaId and c.phoneNumberId = :numero "
-            + "and m.origem = :origem and m.situacao in :situacoes and m.enviadaEm >= :desde")
+            + "and m.origem = :origem and m.situacao in :situacoes and m.enviadaEm >= :desde "
+            + "and m.tipo <> br.com.treinos.api.conversas.ConversasDtos.Tipo.MODELO")
     long enviadas(@Param("numero") String phoneNumberId, @Param("origem") Origem origem,
                   @Param("situacoes") Collection<SituacaoDaMensagem> situacoes, @Param("desde") Instant desde);
 }

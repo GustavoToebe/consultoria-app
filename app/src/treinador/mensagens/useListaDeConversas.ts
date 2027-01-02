@@ -49,6 +49,8 @@ export function useListaDeConversas(filtro: FiltroDasConversas, termo: string, a
     carregarMais: () => void carregarMais(),
     erro: naTela ? undefined : primeira.erro,
     semAtualizar: !!naTela && !!primeira.erro,
+    /** As linhas na tela são as escondidas (não abrem): vale o que está à vista, não o filtro recém-tocado. */
+    escondidas: naTela?.chave === 'filtro:ESCONDIDAS',
     /** O que está na tela ainda é do filtro ou da busca de antes. */
     trocando: !!naTela && naTela.chave !== chave,
     recarregar: primeira.recarregar,

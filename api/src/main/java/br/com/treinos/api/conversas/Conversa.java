@@ -113,6 +113,23 @@ public class Conversa {
         atualizadoEm = agora();
     }
 
+    /** Do histórico: não conta como não lida, não abre a janela de 24 horas nem desarquiva. */
+    void importou(Instant quando, boolean reacao) {
+        if (!reacao) {
+            ultimaMensagemEm = maior(ultimaMensagemEm, quando);
+        }
+        atualizadoEm = agora();
+    }
+
+    /** O nome que está na lista de contatos do celular. */
+    void renomear(String nome) {
+        if (nome.equals(contatoNome)) {
+            return; // o contato volta a ser aplicado: sem mudança não mexe no cursor
+        }
+        contatoNome = nome;
+        atualizadoEm = agora();
+    }
+
     void vincularAluno(UUID aluno) {
         alunoId = aluno;
         inscricaoId = null;

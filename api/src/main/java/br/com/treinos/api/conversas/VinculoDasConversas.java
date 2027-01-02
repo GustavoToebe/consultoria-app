@@ -100,6 +100,16 @@ public class VinculoDasConversas {
         return alunos;
     }
 
+    /**
+     * Conversa de aluno fica até o cadastro sair: ligada a ele, à inscrição que virou aluno ou só com o telefone dele (o cadastro
+     * feito depois não liga a conversa sozinho).
+     */
+    boolean deAluno(Conversa c) {
+        return c.getAlunoId() != null
+                || (c.getInscricaoId() != null && conversas.contatoDaInscricao(c.getInscricaoId()).stream().anyMatch(i -> i[1] != null))
+                || !alunosDoNumero(c.getContatoTelefone()).isEmpty();
+    }
+
     /** Os do cadastro do aluno e os das inscrições dele, com e sem o nono dígito. */
     Set<String> telefonesDoAluno(UUID alunoId) {
         Set<String> telefones = new HashSet<>();

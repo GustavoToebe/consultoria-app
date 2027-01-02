@@ -1,7 +1,7 @@
 import type { SobreAConversa } from '../api/tipos';
 import { alunoDesde, linhasDoSobre } from './sobreAConversa';
 
-const base: SobreAConversa = { vinculo: 'ALUNO', alunoId: 'a1', inscricaoId: null, podeDesfazer: false, candidatos: [] };
+const base: SobreAConversa = { vinculo: 'ALUNO', alunoId: 'a1', inscricaoId: null, podeDesfazer: false, podeApagar: false, candidatos: [] };
 const HOJE = '2026-12-30';
 
 test('bloco ausente (sem permissão) não vira linha nenhuma', () => {

@@ -31,7 +31,7 @@ public class PrivacidadeDasConversas {
     private static final UUID NENHUMA = new UUID(0, 0);
     /** Onde o telefone ou o id de usuário do contato aparece nas listas de um {@code value} do webhook. */
     private static final List<String> CAMPOS_DO_CONTATO = List.of("from", "to", "wa_id", "recipient_id", "from_user_id",
-            "to_user_id", "user_id");
+            "to_user_id", "user_id", "phone_number");
 
     /** {@code retidas}: há conversa achada pelo aluno que não sai no arquivo (não se diz de quem). */
     public record Exportadas(List<MensagemDoWhatsAppExportada> mensagens, boolean retidas) {
@@ -44,9 +44,12 @@ public class PrivacidadeDasConversas {
     private final FilaDasConversas fila;
     private final JsonMapper json;
     private final AnexosDasMensagens anexos;
+    private final RemovidosDasConversas removidos;
 
     PrivacidadeDasConversas(ConversaRepository conversas, MensagemRepository mensagens, CifraDasConversas cifra,
-                            VinculoDasConversas vinculo, FilaDasConversas fila, JsonMapper json, AnexosDasMensagens anexos) {
+                            VinculoDasConversas vinculo, FilaDasConversas fila, JsonMapper json, AnexosDasMensagens anexos,
+                            RemovidosDasConversas removidos) {
+        this.removidos = removidos;
         this.anexos = anexos;
         this.fila = fila;
         this.json = json;
@@ -66,40 +69,57 @@ public class PrivacidadeDasConversas {
         List<Object[]> inscricoes = conversas.inscricaoDoAluno(alunoId);
         List<Conversa> dele = doAluno(alunoId, inscricoes);
         Set<String> contatos = telefones(alunoId, inscricoes);
-        dele.forEach(c -> {
-            incluir(contatos, c.getContatoTelefone());
-            if (c.getContatoUsuarioMeta() != null) {
-                contatos.add(c.getContatoUsuarioMeta());
-            }
-        });
+        dele.forEach(c -> incluirDaConversa(contatos, c));
         conversas.deleteAll(dele);
         conversas.flush();
-        tirarDaCaixa(TenantContext.get(), contatos);
+        tirarDaCaixa(TenantContext.get(), null, contatos);
+        // O telefone como está no cadastro também: o histórico é comparado pelo final, seja qual for o formato.
+        Set<String> aEsquecer = new HashSet<>(contatos);
+        conversas.telefonesDoCadastro(alunoId).forEach(a -> {
+            aEsquecer.add((String) a[0]);
+            aEsquecer.add((String) a[1]);
+        });
+        inscricoes.forEach(i -> aEsquecer.add((String) i[1]));
+        removidos.guardar(TenantContext.get(), aEsquecer);
+    }
+
+    /** No "Apagar conversa": sem isto, o que o job ainda não aplicou daquele contato e número a traria de volta. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void tirarDaCaixa(Conversa c) {
+        Set<String> contatos = new HashSet<>();
+        incluirDaConversa(contatos, c);
+        tirarDaCaixa(TenantContext.get(), c.getPhoneNumberId(), contatos);
+        removidos.guardar(TenantContext.get(), contatos);
+    }
+
+    private static void incluirDaConversa(Set<String> contatos, Conversa c) {
+        incluir(contatos, c.getContatoTelefone());
+        // Também como a Meta o mandou: número de fora do Brasil chega sem "+" e o `incluir` não o reconhece.
+        if (c.getContatoTelefone() != null) {
+            contatos.add(c.getContatoTelefone());
+        }
+        if (c.getContatoUsuarioMeta() != null) {
+            contatos.add(c.getContatoUsuarioMeta());
+        }
     }
 
     /** O que o webhook guardou e o job ainda não aplicou: sai o que é dessas pessoas, senão a conversa voltaria. */
-    private void tirarDaCaixa(UUID consultoriaId, Set<String> contatos) {
+    private void tirarDaCaixa(UUID consultoriaId, String phoneNumberId, Set<String> contatos) {
         for (FilaDasConversas.Evento e : fila.eventosDaConsultoria(consultoriaId)) {
+            if (phoneNumberId != null && !phoneNumberId.equals(e.phoneNumberId())) {
+                continue;
+            }
             String corpo = cifra.decifrar(consultoriaId, e.corpoCifrado());
             if (corpo == null) {
                 continue; // ilegível: o job também não o aplica, e ele vence em 7 dias
             }
             JsonNode valor = json.readTree(corpo);
-            boolean tirou = false;
-            for (JsonNode lista : valor) {
-                if (lista instanceof ArrayNode itens) {
-                    for (int i = itens.size() - 1; i >= 0; i--) {
-                        if (eDe(itens.get(i), contatos)) {
-                            itens.remove(i);
-                            tirou = true;
-                        }
-                    }
-                }
-            }
-            if (!tirou) {
+            if (!limpar(valor, contatos)) {
                 continue;
             }
-            if (valor.path("messages").isEmpty() && valor.path("message_echoes").isEmpty() && valor.path("statuses").isEmpty()) {
+            // Histórico fica mesmo sem conversas: é ele que diz o andamento.
+            if (!valor.has("history") && valor.path("messages").isEmpty() && valor.path("message_echoes").isEmpty()
+                    && valor.path("statuses").isEmpty() && valor.path("state_sync").isEmpty()) {
                 fila.apagarEvento(consultoriaId, e.id());
             } else {
                 fila.trocarCorpo(consultoriaId, e.id(), cifra.cifrar(consultoriaId, json.writeValueAsString(valor)));
@@ -107,8 +127,37 @@ public class PrivacidadeDasConversas {
         }
     }
 
+    /** Tira das listas, em qualquer nível (conversas do histórico, contatos do celular), o que é dessas pessoas. */
+    private static boolean limpar(JsonNode no, Set<String> contatos) {
+        boolean tirou = false;
+        if (no instanceof ArrayNode itens) {
+            for (int i = itens.size() - 1; i >= 0; i--) {
+                if (eDe(itens.get(i), contatos)) {
+                    itens.remove(i);
+                    tirou = true;
+                } else {
+                    tirou |= limpar(itens.get(i), contatos);
+                }
+            }
+        } else if (no.isObject()) {
+            for (JsonNode filho : no) {
+                tirou |= limpar(filho, contatos);
+            }
+        }
+        return tirou;
+    }
+
+    /** Mensagem e status dizem de quem são no próprio item; conversa do histórico, no id e no contexto; contato, em "contact". */
     private static boolean eDe(JsonNode item, Set<String> contatos) {
-        return CAMPOS_DO_CONTATO.stream().anyMatch(campo -> contatos.contains(item.path(campo).asString("")));
+        return temContato(item, contatos) || temContato(item.path("context"), contatos) || temContato(item.path("contact"), contatos)
+                || (item.has("messages") && contatos.contains(item.path("id").asString("")));
+    }
+
+    private static boolean temContato(JsonNode no, Set<String> contatos) {
+        return CAMPOS_DO_CONTATO.stream().anyMatch(campo -> {
+            String valor = no.path(campo).asString("");
+            return contatos.contains(valor) || ("phone_number".equals(campo) && contatos.contains(valor.replaceAll("\\D", "")));
+        });
     }
 
     /**

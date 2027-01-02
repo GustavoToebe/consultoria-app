@@ -139,15 +139,24 @@ nome nunca no endereço.
 - ✓ RESPONDER e `INSCRICAO_LER`: `PUT /whatsapp/conversas/{id}/vinculo` `{inscricaoId}` → a conversa ligada. Só aceita o que está em
   `sugestoes` (o resto é 404) e não troca vínculo existente; audita `WHATSAPP_CONVERSA_VINCULADA`.
 - ✓ T-005: o mesmo `vinculo` com `{alunoId}` ou outra inscrição (escolha livre; `{}` desfaz, só o dono), `esconder`, `sobre`,
-  `interessado` e `por-cadastro`. Apagar tudo não foi feito.
+  `interessado` e `por-cadastro`.
+- ✓ `DELETE /{id}` e `DELETE /{id}/esconder` (RESPONDER) e `?filtro=ESCONDIDAS` (D27 e D28). Apagar tudo de uma vez não foi feito.
 - PR 6: `GET /whatsapp/conversas/modelos`, `POST /whatsapp/conversas/{id}/modelos`; o prazo da janela vem em `respostaLivreAte`.
 - Como a tela se atualiza: consulta periódica pelo cursor `depois`, só com a tela visível (sem biblioteca nova); a tela escolhe o
   mecanismo que o app já usa.
+- **D27 (apagar e retenção, decisão do dono):** conversa de quem não é aluno sai sozinha 180 dias depois da última mensagem (dias de
+  Brasília; reação conta; `ConversasRetencao`, 3h50, também com a chave desligada) ou no botão **Apagar conversa** (`DELETE /{id}`,
+  RESPONDER e só quem conectou o número). "É aluno" = ligada a ele, à inscrição que virou aluno ou com o telefone de um aluno
+  (`VinculoDasConversas.deAluno`; 409 `WHATSAPP_CONVERSA_DE_ALUNO`): essa fica até o cadastro ser excluído ou anonimizado. Saem as
+  mensagens, os arquivos do bucket e, no botão, o que a caixa ainda não aplicou. Auditoria `WHATSAPP_CONVERSA_APAGADA`, só com o id.
+- **D28 (escondidas, decisão do dono):** `GET ?filtro=ESCONDIDAS` e `DELETE /{id}/esconder` (`WHATSAPP_CONVERSA_REEXIBIDA`), só de
+  quem conectou. Pela D13, quem herda o número herda também as escondidas.
 - **D20 (telas):** uma rota só, `/treinador/mensagens`. A conversa aberta, a busca e o rascunho ficam na memória: nada vai a endereço,
   título de aba ou aparelho, então recarregar a página volta para a lista. *A confirmar.*
 - **D21 (portão no app):** `podeNaSessao` (`dominio/permissoes`) responde falso às duas permissões com a chave desligada ou em sessão de
   suporte: menu, atalho do Perfil, aba, Ajuda, editor de perfis, rota e contador somem juntos e nenhum pedido sai.
-- **D22 (fora das 24 horas):** o campo dá lugar ao motivo e a "Continuar no celular" (`wa.me` só com o número, sem o texto digitado).
+- **D22 (fora das 24 horas):** o campo dá lugar ao motivo, a "Escolher modelo" (T-006) e a "Continuar no celular" (`wa.me` só com o
+  número, sem o texto digitado). O texto já digitado não se perde.
   Modelos entram no T-006.
 
 - ✓ Push: texto fixo "Nova mensagem", sem nome nem conteúdo.
@@ -174,7 +183,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 | Parte | Tabela (migration) | Rotas novas (`/whatsapp/conversas`) | Só ela escreve (além dos arquivos novos) |
 |---|---|---|---|
 | T-003 mídia | `whatsapp_midia` (V634) | `GET /{id}/mensagens/{mensagemId}/midia` (VER) → `{url, expiraEm}`; `POST /{id}/midias` (RESPONDER) `{idDoAparelho, tipoMime, bytes, nome, legenda}` → `{mensagemId, urlDeEnvio}`; `POST /{id}/midias/{mensagemId}/concluir` → `Mensagem` | `AnexosDasMensagens`, `AplicadorDeEventos`, `PrivacidadeDasConversas`, `ConteudoDeMidia.tsx`, `anexos.tsx`, `Mensagens.tsx` |
-| T-004 antigas | `whatsapp_conversas_sincronizacao` (migration acima da V670) | `GET /historico` (VER) → `{situacao: NENHUMA\|PEDIDA\|TRAZENDO\|CONCLUIDA\|RECUSADA\|FALHOU, progresso, contatos, conversas}`; `POST /historico` (Administrador, até 24 h da conexão) | `RecebimentoDaMeta`, `ConversasDaFila`, `FilaDasConversas`, `TrazendoAsAntigas.tsx` |
+| T-004 antigas | `whatsapp_conversas_sincronizacao` (migration acima da V670) | `GET /historico` (VER) → `{situacao: NENHUMA\|PEDIDA\|TRAZENDO\|CONCLUIDA\|RECUSADA\|FALHOU, progresso, fase, contatos, conversas}`; `POST /historico` (Administrador, até 24 h da conexão) | `RecebimentoDaMeta`, `ConversasDaFila`, `FilaDasConversas`, `TrazendoAsAntigas.tsx` |
 | T-005 sobre | `whatsapp_conversa_escondida` (V670) | `GET /{id}/sobre` (VER); `PUT /{id}/vinculo` `{alunoId}` ou `{inscricaoId}` ou vazio (desfaz); `POST /{id}/esconder`; `POST /{id}/interessado`; `POST /por-cadastro` `{alunoId\|inscricaoId}` → `{conversaId}` | `ConversasController`, `ConversasService`, `ConversasDtos` (menos `MensagemResponse`), `VinculoDasConversas`, `Conversa`, `ConversaRepository`, `SobreAConversa.tsx`, `ConversaAberta.tsx`, `ListaDeConversas.tsx`, `TelaMensagens.tsx`, os "Abrir WhatsApp" da ficha e de Interessados |
 | T-006 responder | `whatsapp_resposta_pronta` (migration acima da V670) | `GET\|POST /respostas`, `PUT\|DELETE /respostas/{respostaId}` (RESPONDER); `GET /modelos`; `POST /{id}/modelos` `{idDoAparelho, nome, idioma, variaveis}` → `Mensagem` | `Resposta.tsx`, `respostasProntas.tsx`, `Mensagem` (fábrica do `MODELO`) |
 | T-007 conectar | `whatsapp_conversas_cadastro` (migration acima da V670) | `POST /conexao/inicio` → `{state, appId, configId}`; `POST /conexao/cadastro` `{codigo, state, wabaId, phoneNumberId}` → conexão (Administrador) | `ConexaoDeConversasService`, `ConexaoDeConversasController`, `ConexaoDeConversas`, `ConversasProperties`, `configurar.tsx`, `AntesDeConectar.tsx` |
@@ -211,16 +220,16 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 | T-001 | Plano, chave, banco e conexão (token manual, `account_update`) | — | Feito, falta revisão separada | Testes de isolamento e permissão verdes | 29/12, sem commit: 127 testes das classes da área verdes (`mvn test` filtrado; a lista de descrições do Flyway foi corrigida e a classe rodou de novo) |
 | T-002 | Receber e enviar texto, lista e conversa | T-001 | Feito, falta revisão separada | Webhook repetido, fora de ordem e de número desconhecido não duplica nem derruba; anonimizar, excluir conta e exportar cobrem as conversas | 29/12, sem commit: `mvn test` filtrado, 244 testes das classes da área; 4 falharam (texto cifrado sem a consultoria na conversa nova, 3; lista de seções omitidas na exportação, 1), corrigidos e as 2 classes rodaram verdes. 01/01/2027, com a `main` `36f621a9c` juntada, sem commit: 440 testes Java das classes ligadas com 2 falhas (SQL nativo da D13 e telefone fictício do teste do `PARTNER_REMOVED`), corrigidas; `ArquiteturaTest` e `Conversas*` rodaram de novo, verdes. Typecheck, lint, jest relacionado (16455), e2e das telas mexidas (253, 2 pulados) e, depois dos ajustes da tela, `mensagens.spec.ts` (43), chave desligada e sem permissão 120 vezes e a guarda de faixa das Mensagens (10) |
 | T-002b | Telas: lista e conversa com texto | T-002 | Feito, falta revisão separada | Com a chave desligada ou sem permissão nada aparece e nenhum pedido sai; nada da conversa em endereço, título ou aparelho | 29/12, sem commit, sobre `b31043c70`: `e2e/mensagens.spec.ts` 37 verdes (390, 1280, 1440 e 1920 px; claro e escuro; API simulada); guarda de faixa vazia, ⓘ da tela e menu no PC, 33 verdes; jest relacionado, 437 verdes; `FerramentasDeAjudaTest`, 5 verdes. Não visto: iOS e Android, temas areia e contraste alto, API de verdade. Capturas fora do repositório |
-| T-003 | Mídia | T-002 | Escrita (`be3e6454a`) e juntada à `main`; o botão de anexar (`useAnexos`) ainda não está em nenhuma tela, entra com o "+" do T-006; falta revisão separada | Bucket privado, sem metadados, tipos e tamanho limitados | — |
-| T-004 | Conversas antigas | T-002 | A fazer | Três fases fora de ordem, recusa, reinício no meio | — |
+| T-003 | Mídia | T-002 | Escrita (`be3e6454a`) e juntada à `main`; o botão de anexar (`useAnexos`) ainda não está em nenhuma tela, entrou no "+" do T-006; falta revisão separada | Bucket privado, sem metadados, tipos e tamanho limitados | — |
+| T-004 | Conversas antigas | T-002 | Escrita, sem commit; falta compilar, testar e revisão separada | Três fases fora de ordem, recusa, reinício no meio | V672 e V676. Só eslint no app; testes escritos e não rodados. Histórico de quem foi removido não volta. **Sem teste:** 500 conversas com 50.000 mensagens |
 | T-005a | Inscrição como sugestão que o dono liga (D19) e consultoria suspensa sem gravar (D23) | T-002b | Feito, falta revisão separada | Só aluno liga sozinho; suspensa não guarda evento; outra consultoria segue recebendo | 30/12, correções da revisão sem commit: 119 testes Java (`Conversas*`, `WhatsApp*`, `Privacidade*`, `ExclusaoDeConta*`, `ArquiteturaTest`) e `dominio/mensagens` (15) verdes. Antes, em `b8839a073`: 98 testes Java (`Conversas*`, `WhatsApp*`, `ArquiteturaTest`, `FerramentasDeAjudaTest`) e `e2e/mensagens.spec.ts` (39) verdes; capturas a 390 e 1280 px, tema claro |
 | T-005 | Sobre o aluno, sem cadastro, ficha e Interessados (com a escolha livre do vínculo e desfazer) | T-002 | Escrita (`ef32f3989`) e juntada à `main`; falta revisão separada. O "Abrir WhatsApp" da lista de alunos segue fora do app | Sem cadastro só o dono vê; dois com o mesmo número, pergunta; cada bloco pede a permissão da origem | 02/01/2027, no merge com a `main`: typecheck e eslint dos arquivos mexidos; jest relacionado (281 suítes) e o que lê arquivos (29 suítes); 126 testes Java (`Conversas*`, push, Flyway, papéis, trava dos próprios, `Privacidade*`, `ExclusaoDeConta*`, `ArquiteturaTest`, ajuda). **E2e não rodou** (`pesado.sh` deu 75): fica para a CI. Depois, com a `main` `aba82abae` (V639) juntada: typecheck, eslint, os 29 jest que leem arquivos e 53 testes Java (`ConversasSobreIntegrationTest`, Flyway, papéis, `ArquiteturaTest`, ajuda) |
-| T-006 | Botão +, respostas prontas e 24 horas | T-002 | A fazer | Prazo do servidor; nunca sai "{plano}" | — |
-| T-007 | Embedded Signup e Configurar | T-002 | A fazer | `state` de uso único; token nunca devolvido | — |
+| T-006 | Botão +, respostas prontas e 24 horas | T-002 | Escrita, sem commit; falta compilar, testar e revisão separada. "Aviso automático" ficou fora | Prazo do servidor; nunca sai "{plano}" | V673 e V674. Só eslint no app |
+| T-007 | Embedded Signup e Configurar | T-002 | Escrita, sem commit; falta compilar, testar, revisão separada e os passos do dono | `state` de uso único; token nunca devolvido | V675. Só eslint no app; a Meta é simulada nos testes |
 
 ## Cuidados
 - Texto, telefone, nome e mídia nunca em log, auditoria, endereço, push ou erro; texto cifrado no banco.
-- Antes de ligar: decidir a retenção da conversa de um interessado apagado.
+- ✓ Retenção da conversa de um interessado apagado: sem cadastro, cai na D27.
 - ✓ O envio à Meta roda fora da thread única dos jobs agendados (`ConversasDaFila`: cron, uma rodada por vez).
 - ✓ T-002b: `WHATSAPP_CONVERSAS_VER` e `_RESPONDER` ficam fora do editor de perfis enquanto a chave estiver desligada.
 - Antes de ligar: o proxy de produção (Caddy, no repositório da Central) precisa aceitar 3 MB em `/publico/whatsapp/meta`.
@@ -232,15 +241,17 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 - Antes de ligar: conferir com o número de teste os formatos de edição, apagada e eco do celular (`AplicadorDeEventos`), escritos sem
   exemplo conferido.
 - ✓ A anonimização também limpa a caixa do webhook (D25).
-- Contato escondido segue guardando mensagem (não dá para trazer de volta pelo app); o proprietário confirma se é o que quer.
+- ✓ Contato escondido segue guardando mensagem e volta pelo filtro Escondidas (D28).
+- Desfazer uma importação apaga o aluno sem olhar as conversas: a dele fica sem cadastro e passa a valer a D27.
 - ✓ Decisões do dono de 30/12: só aluno vincula sozinho (D19) e consultoria suspensa não grava conversa (D23).
 - Contato que a Meta só identifica por `user_id` (sem telefone) não recebe resposta nem é achado pela anonimização (vínculo à mão no PR 5).
 - Não assinar `history` nem `smb_app_state_sync` na Meta antes do PR que os processa (`smb_message_echoes` já é tratado desde o PR 2).
-- Proposta de retenção (a confirmar): guardar até a pessoa apagar, a consultoria sair ou o aluno ser anonimizado.
+- ✓ Retenção decidida (D27).
 - Proposta para o aviso de privacidade (mostrar ao Gustavo; `Termos.VERSAO` não muda): "Se o seu profissional ligar o WhatsApp dele ao
   Overtraining, as mensagens que você trocar com o número dele, inclusive as anteriores que o WhatsApp permitir sincronizar, ficam
   guardadas na conta da consultoria, com o texto cifrado, para ele e a equipe autorizada responderem. Elas entram na exportação dos seus
-  dados e são apagadas quando o seu cadastro é anonimizado. Não usamos essas conversas em inteligência artificial."
+  dados e são apagadas quando o seu cadastro é anonimizado. Se você não é aluno, a conversa é apagada 180 dias depois da última
+  mensagem, ou antes, se o profissional apagar. Não usamos essas conversas em inteligência artificial."
 
 **Da revisão do PR 1, antes de ligar a chave:**
 - ✓ `PARTNER_REMOVED` compara o número (D24).
@@ -257,6 +268,15 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
   teste e responda em `/treinador/mensagens`. Desligue o token manual depois do teste.
 - Produção (antes do PR 7): verificação da empresa, Provedor de Tecnologia, Análise do App e a configuração do Cadastro Incorporado
   (`config_id`).
+
+## Passos do dono (T-004 a T-007)
+1. Meta: Provedor de Tecnologia e Análise do App (acesso avançado a `whatsapp_business_messaging` e `whatsapp_business_management`).
+2. Login do Facebook para Empresas: criar a configuração do Cadastro Incorporado (`config_id`) com **token que não expira** e
+   cadastrar o domínio do app em domínios permitidos e endereços de retorno.
+3. Depois do deploy: assinar também os campos `history` e `smb_app_state_sync` no webhook.
+4. Variáveis `TREINOS_WHATSAPP_CONVERSAS_APP_ID` e `_CONFIG_ID` (sem elas o botão "Conectar WhatsApp" não abre o cadastro).
+5. CSP do proxy (não alterada): liberar o script de `https://connect.facebook.net`, o quadro de `https://www.facebook.com` e o que o
+   navegador acusar em `connect-src`.
 
 ## Retomada
 - Feito: PR 1 (ramo `mensagens-servidor`), PR 2 (ramo `mensagens-conversas`), telas (ramo `mensagens-telas`, `cfb170c9e`) e, no ramo
@@ -280,9 +300,26 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
   tentados por falta de memória (4 GB livres), `Conversas*`, `FerramentasDeAjudaTest`, `ArquiteturaTest` e os 8 e2e diretos
   (`mensagens`, `mensagens-midia`, `mensagens-voz`, `botao-marcar-centro`, `cadastro-aluno`, `cadastro-com-confirmacao`,
   `larguras-ajustes-cadastro-lembretes`, `tutorial-painel`).
+- 02/01/2027, ramo `mensagens-apagar-e-escondidas` (da `origin/main`, sem commit, sem migration): D27 e D28; a D13 já existia e tem
+  teste. Rodaram antes da ordem de não testar no PC: 71 de 72 testes Java (o de retenção de 180 dias parou na preparação, já
+  corrigida), jest afetado, `tsc` e eslint. **Sem nenhuma execução:** a regra dos 180 dias, a ordem dono antes de aluno no apagar e o
+  número cru na caixa (não compilados), `FerramentasDeAjudaTest`, `Privacidade*`, `ExclusaoDeConta*` e o fim dos e2e. Só entra com a CI
+  verde e revisão independente (permissão e LGPD).
 - **No merge:** se a `main` já tiver migration acima de V632, renumerar as três antes, com os totais nos testes.
-- Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 a T-007 pelo contrato.
+- Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes.
   `lint`, `jest` inteiro e `mvn verify` inteiro ficam para o lote.
+- 02/01/2027, ramo `mensagens-t004-t007` (sobre `03d1edb85`, sem commit): T-004, T-006 e T-007, com V672 a V676 (total 307). **Nada
+  compilado nem testado** (só eslint em `app/`): Java, `tsc`, jest, e2e e as migrations ficam para a CI. Specs tocados:
+  `mensagens.spec.ts` e a guarda de faixa das Mensagens (`sem-faixa-vazia/dados-b`). Meta lida em 02/01/2027.
+  - Antigas: pedidas sozinhas só no cadastro pela Meta (no token manual, só `POST /historico`); aceitas só se pedidas; aplicadas por
+    conversa, 200 mensagens por transação; modelo não conta nas 1.000 grátis.
+  - Modelos: só os aprovados que o app consegue preencher por inteiro.
+  - Cadastro: só na web (Android, iOS e Desktop não mostram o botão), em dois toques para o navegador não barrar a janela.
+  - Histórico e contatos andam numa pista própria do job, sem segurar o que chega ao vivo nem o envio.
+  - Histórico de quem foi removido (anonimização, "Excluir minha conta", "Apagar conversa") não volta: só o hash com chave fica
+    (V676). Vale para o número com e sem o nono dígito, o id de usuário e, no histórico, os 8 últimos dígitos.
+  - Limites conhecidos: o progresso pode parar antes de 100 (fica em `TRAZENDO`); histórico que chegue com a consultoria suspensa se
+    perde; modelo que falhou é reenviado pelo "Tentar de novo".
 - Vale enquanto: a documentação da Meta acima (29 e 30/12/2026) e o lote 6 como base. V441 a V443 são definitivas (já na `main`).
 
 ## Antes de ligar a chave (revisão da #692, 02/01)

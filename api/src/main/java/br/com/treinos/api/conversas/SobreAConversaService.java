@@ -91,8 +91,9 @@ public class SobreAConversaService {
         Aluno aluno = c.getAlunoId() == null || !AcessoAtual.pode("ALUNO_LER") ? null : alunos.findById(c.getAlunoId()).orElse(null);
         SobreInteressado interessado = c.getInscricaoId() == null || !AcessoAtual.pode("INSCRICAO_LER") ? null
                 : inscricoes.findById(c.getInscricaoId()).map(i -> new SobreInteressado(i.getNome(), i.getSituacao())).orElse(null);
-        return new SobreResponse(tipo, c.getAlunoId(), c.getInscricaoId(),
-                ligada && c.getDonoId().equals(eu) && AcessoAtual.pode("WHATSAPP_CONVERSAS_RESPONDER"),
+        boolean meuNumero = c.getDonoId().equals(eu) && AcessoAtual.pode("WHATSAPP_CONVERSAS_RESPONDER");
+        return new SobreResponse(tipo, c.getAlunoId(), c.getInscricaoId(), ligada && meuNumero,
+                meuNumero && !vinculo.deAluno(c),
                 ligada ? List.of() : candidatos(c),
                 aluno == null ? null : new SobreAluno(aluno.getNome(), dia(aluno.getCriadoEm())),
                 interessado,

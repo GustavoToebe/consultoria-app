@@ -27,7 +27,9 @@ export function ConteudoDeMidia({ mensagem: m }: { mensagem: MensagemDaConversa 
   const midia = m.midia;
   return (
     <>
-      {!midia ? <Cabecalho Icone={Smartphone} titulo={nomeDoTipo(m.tipo)} detalhe="Veja no celular" />
+      {/* Das conversas antigas, a Meta só manda o arquivo dos últimos 14 dias; do resto nem o tipo vem. */}
+      {!midia ? <Cabecalho Icone={Smartphone} titulo={m.importada && m.tipo === 'NAO_SUPORTADA' ? 'Arquivo ou mídia' : nomeDoTipo(m.tipo)}
+        detalhe={m.importada ? 'Disponível só no celular' : 'Veja no celular'} />
         : midia.pronta ? <Arquivo mensagem={m} midia={midia} />
           : <Cabecalho Icone={FileText} titulo={nomeDoTipo(m.tipo)}
             detalhe={m.origem !== 'APP' ? 'Chegando' : m.situacao === 'ENVIANDO' ? 'Enviando' : tamanhoDoArquivo(midia.bytes)} />}

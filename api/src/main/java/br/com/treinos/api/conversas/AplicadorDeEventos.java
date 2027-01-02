@@ -87,13 +87,12 @@ class AplicadorDeEventos {
         JsonNode conteudo = edicao ? m.path("edit").path("message") : m;
         Optional<Mensagem> existente = mensagens.findByIdMeta(alvo);
         if (existente.isPresent() && !edicao && !apagada) {
+            chegouAoVivo(conexao, existente.get(), quando, novas);
             return;
         }
         Conversa conversa = conversa(conexao, telefone, usuario, quando);
         String nome = peloCelular ? null : curto(contato.path("profile").path("name").asString("").replace("\u0000", "").strip(), 200);
-        // Outra conversa já pode ter este id de usuário (a Meta o mandou antes sem telefone): não se repete, o índice é único.
-        conversa.identificar(telefone, usuario == null
-                || conversas.findByPhoneNumberIdAndContatoUsuarioMeta(conexao.getPhoneNumberId(), usuario).isEmpty() ? usuario : null, nome);
+        identificar(conexao, conversa, telefone, usuario, nome);
         Tipo tipo = apagada ? Tipo.TEXTO : tipo(conteudo.path("type").asString(""));
         String cifrado = apagada ? null : cifra.cifrar(TenantContext.get(), texto(conteudo));
         if (existente.isPresent()) {
@@ -146,18 +145,47 @@ class AplicadorDeEventos {
         return MissingNode.getInstance();
     }
 
-    private Conversa conversa(ConexaoDeConversas conexao, String telefone, String usuario, Instant quando) {
-        String numero = conexao.getPhoneNumberId();
+    /**
+     * O histórico trouxe antes a mensagem que a pessoa mandou depois da conexão: a entrega ao vivo ainda abre a janela e conta
+     * como não lida.
+     */
+    private void chegouAoVivo(ConexaoDeConversas conexao, Mensagem m, Instant quando, Set<UUID> novas) {
+        if (!m.isImportada() || m.getOrigem() != ConversasDtos.Origem.CONTATO || quando.isBefore(conexao.getRecebeDesde())) {
+            return;
+        }
+        m.chegouAoVivo();
+        conversas.findById(m.getConversaId()).ifPresent(c -> {
+            boolean semNaoLidas = c.getNaoLidas() == 0;
+            c.recebeu(quando, m.getTipo() == Tipo.REACAO);
+            if (semNaoLidas && m.getTipo() != Tipo.REACAO) {
+                novas.add(c.getId());
+            }
+        });
+    }
+
+    Optional<Conversa> achar(String numero, String telefone, String usuario) {
         Optional<Conversa> achada = telefone == null ? Optional.empty()
                 : conversas.findByPhoneNumberIdAndContatoTelefone(numero, telefone);
         if (achada.isEmpty() && usuario != null) {
             achada = conversas.findByPhoneNumberIdAndContatoUsuarioMeta(numero, usuario);
         }
-        return achada.orElseGet(() -> {
+        return achada;
+    }
+
+    Conversa conversa(ConexaoDeConversas conexao, String telefone, String usuario, Instant quando) {
+        String numero = conexao.getPhoneNumberId();
+        return achar(numero, telefone, usuario).orElseGet(() -> {
             Conversa nova = conversas.save(Conversa.nova(numero, conexao.getUsuarioId(), telefone, usuario, quando));
             vinculo.casar(nova);
             return nova;
         });
+    }
+
+    /** Outra conversa já pode ter este id de usuário (a Meta o mandou antes sem telefone): não se repete, o índice é único. */
+    void identificar(ConexaoDeConversas conexao, Conversa conversa, String telefone, String usuario, String nome) {
+        conversa.identificar(telefone, usuario == null
+                || conversas.findByPhoneNumberIdAndContatoUsuarioMeta(conexao.getPhoneNumberId(), usuario).isEmpty() ? usuario : null,
+                nome);
     }
 
     /** Falso se o id ainda não existe aqui (o status pode chegar antes de o envio gravar o id). */
@@ -186,7 +214,11 @@ class AplicadorDeEventos {
         return true;
     }
 
-    private static Tipo tipo(String daMeta) {
+    static String telefone(String valor) {
+        return TELEFONE.matcher(valor).matches() ? valor : null;
+    }
+
+    static Tipo tipo(String daMeta) {
         return switch (daMeta) {
             case "text", "button", "interactive" -> Tipo.TEXTO;
             case "image" -> Tipo.IMAGEM;
@@ -202,7 +234,7 @@ class AplicadorDeEventos {
     }
 
     /** O texto, a legenda ou o emoji; o resto (localização, contato, mídia) entra nos PRs seguintes. */
-    private static String texto(JsonNode m) {
+    static String texto(JsonNode m) {
         String valor = switch (m.path("type").asString("")) {
             case "text" -> m.path("text").path("body").asString("");
             case "button" -> m.path("button").path("text").asString("");
@@ -217,12 +249,12 @@ class AplicadorDeEventos {
         return valor.isEmpty() ? null : valor;
     }
 
-    private static String idDaMeta(JsonNode no) {
+    static String idDaMeta(JsonNode no) {
         return curto(no.asString(""), 255);
     }
 
     /** Vazio ou grande demais para a coluna vira nulo (nome de perfil é cortado). */
-    private static String curto(String valor, int maximo) {
+    static String curto(String valor, int maximo) {
         if (valor.isBlank()) {
             return null;
         }
@@ -232,7 +264,7 @@ class AplicadorDeEventos {
         return maximo == 200 ? valor.substring(0, maximo) : null;
     }
 
-    private static Instant hora(String segundos) {
+    static Instant hora(String segundos) {
         Instant agora = Conversa.agora();
         try {
             Instant quando = Instant.ofEpochSecond(Long.parseLong(segundos));

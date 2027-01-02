@@ -138,6 +138,8 @@ export function useConversa(inicial: ConversaResumo, aoMudar: (c: ConversaResumo
     recusa,
     vincular: async (inscricaoId: string) => receber(await vincularConversa(id, inscricaoId)),
     reler: () => conversaDoWhatsApp(id).then(receber, () => undefined),
+    /** O modelo já saiu pela API: entra na conversa sem esperar a próxima consulta. */
+    aoEnviarModelo: receberEnviada,
     /** O fim do envio da mensagem de voz: o erro já aparece no painel dela. */
     aoTerminarVoz: (fim: FimDaVoz) => { if ('mensagem' in fim) receberEnviada(fim.mensagem); else conferirJanela(fim.recusa); },
     escrever: (texto: string) => { guardarRascunho(id, texto); setRecusa(null); },

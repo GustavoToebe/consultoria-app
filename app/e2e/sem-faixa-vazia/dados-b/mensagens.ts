@@ -59,6 +59,8 @@ export function servidorDeConversas({ conversas = CONVERSAS, mensagens = { [ANA.
   const daConversa = (c: ConversaResumo) => (mensagens[c.id] ??= [mensagem(200 + Number(c.id.slice(-3)), c.ultimaMensagemEm, c.previa?.texto ?? null, { tipo: c.previa?.tipo ?? 'TEXTO', ...(c.previa?.daConsultoria ? nossa('ENTREGUE') : {}) })]);
   /** O que a próxima consulta das mudanças (`?depois=`) devolve. */
   let mudancas: MensagemDaConversa[] = [];
+  const escondidas = new Set<string>();
+  const apagar = (c: ConversaResumo) => { lista.splice(lista.indexOf(c), 1); };
   const achar = (p: PedidoFalso) => lista.find((c) => c.id === p.caminho.split('/')[3]);
   const mudar = (c: ConversaResumo, parte: Partial<ConversaResumo>) => Object.assign(c, parte);
   const comConversa = (fazer: (c: ConversaResumo, p: PedidoFalso) => unknown, status = 200): RespostasApi[string] => (p, route) => {
@@ -70,9 +72,10 @@ export function servidorDeConversas({ conversas = CONVERSAS, mensagens = { [ANA.
   const ordenar = () => lista.sort((a, b) => Date.parse(b.ultimaMensagemEm) - Date.parse(a.ultimaMensagemEm));
   const rotas: RespostasApi = {
     'GET /whatsapp/conversas/situacao': { corpo: { situacao } },
-    'GET /whatsapp/conversas/contadores': (_p, route) => json(route, { naoLidas: lista.filter((c) => c.naoLidas > 0 && !c.arquivada).length }),
+    'GET /whatsapp/conversas/historico': { corpo: { situacao: 'NENHUMA', progresso: 0, fase: 0, contatos: 0, conversas: 0 } },
+    'GET /whatsapp/conversas/contadores': (_p, route) => json(route, { naoLidas: lista.filter((c) => c.naoLidas > 0 && !c.arquivada && !escondidas.has(c.id)).length }),
     // Na lista a resposta livre não vem (só no detalhe), como no servidor.
-    'GET /whatsapp/conversas': (p, route) => json(route, { conversas: ordenar().filter((c) => !c.arquivada && casa(c, p.busca.get('filtro'))).map((c) => ({ ...c, respostaLivreAte: null, sugestoes: [] })), proximoCursor: null }),
+    'GET /whatsapp/conversas': (p, route) => json(route, { conversas: ordenar().filter((c) => (p.busca.get('filtro') === 'ESCONDIDAS' ? escondidas.has(c.id) : !escondidas.has(c.id) && !c.arquivada && casa(c, p.busca.get('filtro')))).map((c) => ({ ...c, respostaLivreAte: null, sugestoes: [] })), proximoCursor: null }),
     'POST /whatsapp/conversas/buscar': (p, route) => {
       const termo = (p.corpo as { termo: string }).termo.toLowerCase();
       return json(route, { conversas: ordenar().filter((c) => c.nome?.toLowerCase().includes(termo) || c.telefone?.includes(termo)).map((c) => ({ ...c, respostaLivreAte: null, sugestoes: [] })), proximoCursor: null });
@@ -102,7 +105,7 @@ export function servidorDeConversas({ conversas = CONVERSAS, mensagens = { [ANA.
     }),
     // "Sobre o aluno": abre sozinho na coluna (tela larga) ou pelo botão de informações.
     'GET /whatsapp/conversas/{id}/sobre': comConversa((c): SobreAConversa => ({
-      vinculo: c.vinculo, alunoId: c.alunoId, inscricaoId: c.inscricaoId, podeDesfazer: c.vinculo !== 'SEM_CADASTRO', candidatos: [],
+      vinculo: c.vinculo, alunoId: c.alunoId, inscricaoId: c.inscricaoId, podeDesfazer: c.vinculo !== 'SEM_CADASTRO', podeApagar: c.vinculo !== 'ALUNO', candidatos: [],
       ...(c.alunoId ? {
         aluno: { nome: c.nome ?? 'Pessoa Fictícia', desde: '2026-03-07' },
         ultimoTreino: { data: '2026-10-19', sessao: 'Treino A', series: 18 },
@@ -110,6 +113,9 @@ export function servidorDeConversas({ conversas = CONVERSAS, mensagens = { [ANA.
         compromisso: { inicio: null, tipo: null },
       } : {}),
     })),
+    'POST /whatsapp/conversas/{id}/esconder': comConversa((c) => { escondidas.add(c.id); }),
+    'DELETE /whatsapp/conversas/{id}/esconder': comConversa((c) => { escondidas.delete(c.id); }),
+    'DELETE /whatsapp/conversas/{id}': comConversa(apagar),
     'PUT /whatsapp/conversas/{id}/lida': comConversa((c) => { mudar(c, { naoLidas: 0 }); }),
     'PUT /whatsapp/conversas/{id}/nao-lida': comConversa((c) => { mudar(c, { naoLidas: Math.max(1, c.naoLidas) }); }),
     'PUT /whatsapp/conversas/{id}/arquivada': comConversa((c, p) => { mudar(c, { arquivada: (p.corpo as { arquivada: boolean }).arquivada }); }),

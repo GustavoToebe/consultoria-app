@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -15,6 +16,7 @@ import java.util.regex.Pattern;
 public class RecebimentoDaMeta {
 
     private static final Pattern NUMERO = Pattern.compile("^[0-9]{5,40}$");
+    private static final Set<String> CAMPOS = Set.of("messages", "smb_message_echoes", "history", "smb_app_state_sync");
 
     private final FilaDasConversas fila;
     private final CifraDasConversas cifra;
@@ -27,7 +29,7 @@ public class RecebimentoDaMeta {
     }
 
     public void guardar(String campo, JsonNode valor) {
-        if (!"messages".equals(campo) && !"smb_message_echoes".equals(campo)) {
+        if (!CAMPOS.contains(campo)) {
             return;
         }
         String numero = valor.path("metadata").path("phone_number_id").asString("");

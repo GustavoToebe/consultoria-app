@@ -9,6 +9,7 @@ import tools.jackson.databind.node.ObjectNode;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -110,6 +111,20 @@ public class MetaCliente {
      * Meta ({@code wamid...}), pelo qual o webhook acha a linha da fila. Lança {@link FalhaNaMeta} se não der.
      */
     String enviarModelo(String token, String phoneNumberId, String para, String modelo, String idioma, List<String> variaveis) {
+        HttpRequest pedido = base(token, "/" + VERSAO_DA_API + "/" + phoneNumberId + "/messages")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(corpoDoModelo(para, modelo, idioma, variaveis))))
+                .build();
+        JsonNode resposta = chamar(pedido);
+        String id = resposta.path("messages").path(0).path("id").asString("");
+        // Um 200 sem o id não diz o que aconteceu com a mensagem: tenta de novo (a Meta sempre devolve o id).
+        if (id.isBlank() || id.length() > 120) {
+            throw new FalhaNaMeta("RESPOSTA_INVALIDA", false);
+        }
+        return id;
+    }
+
+    private ObjectNode corpoDoModelo(String para, String modelo, String idioma, List<String> variaveis) {
         ObjectNode corpo = json.createObjectNode();
         corpo.put("messaging_product", "whatsapp");
         corpo.put("recipient_type", "individual");
@@ -128,16 +143,7 @@ public class MetaCliente {
                 p.put("text", variavel);
             }
         }
-        HttpRequest pedido = base(token, "/" + VERSAO_DA_API + "/" + phoneNumberId + "/messages")
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(corpo))).build();
-        JsonNode resposta = chamar(pedido);
-        String id = resposta.path("messages").path(0).path("id").asString("");
-        // Um 200 sem o id não diz o que aconteceu com a mensagem: tenta de novo (a Meta sempre devolve o id).
-        if (id.isBlank() || id.length() > 120) {
-            throw new FalhaNaMeta("RESPOSTA_INVALIDA", false);
-        }
-        return id;
+        return corpo;
     }
 
     /** O que se sabe de um envio de texto: {@code INCERTA} pode ter saído e nunca se repete sozinho. */
@@ -163,6 +169,16 @@ public class MetaCliente {
         if (respondeA != null) {
             corpo.putObject("context").put("message_id", respondeA);
         }
+        return entregar(token, phoneNumberId, corpo);
+    }
+
+    /** O modelo aprovado das conversas, com o mesmo cuidado do texto: resultado incerto não se repete sozinho. */
+    public EnvioDeTexto enviarModeloDaConversa(String token, String phoneNumberId, String para, String modelo, String idioma,
+                                               List<String> variaveis) {
+        return entregar(token, phoneNumberId, corpoDoModelo(para, modelo, idioma, variaveis));
+    }
+
+    private EnvioDeTexto entregar(String token, String phoneNumberId, ObjectNode corpo) {
         try {
             JsonNode resposta = chamar(base(token, "/" + VERSAO_DA_API + "/" + phoneNumberId + "/messages")
                     .header("Content-Type", "application/json")
@@ -232,6 +248,37 @@ public class MetaCliente {
         } catch (FalhaNaMeta e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Troca o código do Cadastro Incorporado (vale 5 minutos) pelo token da empresa. O segredo do aplicativo vai no endereço, como
+     * a Meta pede: nada desta chamada vai a log ou à exceção além do código curto.
+     */
+    public String trocarCodigo(String appId, String codigo) {
+        HttpRequest pedido = HttpRequest.newBuilder(URI.create(propriedades.metaUrl() + "/" + VERSAO_DA_API + "/oauth/access_token"
+                        + "?client_id=" + noEndereco(appId) + "&client_secret=" + noEndereco(propriedades.metaAppSecret())
+                        + "&code=" + noEndereco(codigo)))
+                .timeout(Duration.ofSeconds(propriedades.timeoutSegundos())).header("Accept", "application/json").GET().build();
+        String token = chamar(pedido).path("access_token").asString("");
+        if (token.isBlank() || token.length() > 1024) {
+            throw new FalhaNaMeta("RESPOSTA_INVALIDA", false);
+        }
+        return token;
+    }
+
+    /** Os ids dos números da conta (WABA). shortcut: uma página de 100, como em {@link #confirmarNumeroEAssinar}. */
+    public List<String> numerosDaConta(String token, String wabaId) {
+        JsonNode dados = chamar(base(token, "/" + VERSAO_DA_API + "/" + wabaId + "/phone_numbers?fields=id&limit=100&appsecret_proof="
+                + prova(token)).GET().build()).path("data");
+        List<String> ids = new ArrayList<>();
+        for (JsonNode n : dados) {
+            ids.add(n.path("id").asString(""));
+        }
+        return ids;
+    }
+
+    private static String noEndereco(String valor) {
+        return URLEncoder.encode(valor, StandardCharsets.UTF_8);
     }
 
     /**

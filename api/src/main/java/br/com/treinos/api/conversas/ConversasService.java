@@ -73,6 +73,8 @@ public class ConversasService {
     private static final Instant SEM_CURSOR = Instant.parse("9999-01-01T00:00:00Z");
     private static final UUID ULTIMO_ID = new UUID(-1, -1);
     private static final Pattern CURSOR = Pattern.compile("^([0-9]{1,18})_([0-9a-f-]{36})$");
+    /** As variáveis das respostas prontas ({@code VARIAVEIS_DA_MENSAGEM}, no app). */
+    static final Pattern VARIAVEL_SEM_VALOR = Pattern.compile("\\{(primeiro_nome|consultoria|plano|valor|link_pagamento)\\}");
 
     private record Quem(UUID id, boolean travado, boolean interessados) {
     }
@@ -94,11 +96,14 @@ public class ConversasService {
     private final ConversaEscondidaRepository escondidas;
     private final AlunoRepository alunos;
     private final InscricaoService inscricoes;
+    private final PrivacidadeDasConversas privacidade;
 
     ConversasService(ConversaRepository conversas, MensagemRepository mensagens, ConexaoDeConversasRepository conexoes,
                      ConsultoriaRepository consultorias, UsuarioRepository usuarios, CifraDasConversas cifra, FilaDasConversas fila,
                      VinculoDasConversas vinculo, Auditoria auditoria, ContaLocalRepositorio contas, AnexosDasMensagens anexos,
-                     ConversaEscondidaRepository escondidas, AlunoRepository alunos, InscricaoService inscricoes) {
+                     ConversaEscondidaRepository escondidas, AlunoRepository alunos, InscricaoService inscricoes,
+                     PrivacidadeDasConversas privacidade) {
+        this.privacidade = privacidade;
         this.escondidas = escondidas;
         this.alunos = alunos;
         this.inscricoes = inscricoes;
@@ -119,8 +124,9 @@ public class ConversasService {
     public ListaResponse listar(UUID eu, Filtro filtro, String cursor) {
         Quem q = quem(eu);
         Cursor c = cursor(cursor);
-        List<Conversa> achadas = conversas.listar(q.id(), q.travado(), q.interessados(), filtro.name(), c.quando(), c.id(),
-                Limit.of(CONVERSAS_POR_PAGINA + 1));
+        Limit limite = Limit.of(CONVERSAS_POR_PAGINA + 1);
+        List<Conversa> achadas = filtro == Filtro.ESCONDIDAS ? conversas.escondidas(q.id(), c.quando(), c.id(), limite)
+                : conversas.listar(q.id(), q.travado(), q.interessados(), filtro.name(), c.quando(), c.id(), limite);
         boolean mais = achadas.size() > CONVERSAS_POR_PAGINA;
         List<Conversa> pagina = mais ? achadas.subList(0, CONVERSAS_POR_PAGINA) : achadas;
         String proximo = mais ? cursorDe(pagina.getLast().getUltimaMensagemEm(), pagina.getLast().getId()) : null;
@@ -219,6 +225,36 @@ public class ConversasService {
         escondidas.save(new ConversaEscondida(conversa.getId()));
         auditoria.registrarEvento("WHATSAPP_CONVERSA_ESCONDIDA", "WHATSAPP_CONVERSA", conversa.getId(),
                 "Escondeu uma conversa do WhatsApp.");
+    }
+
+    @Transactional
+    public void trazerDeVolta(UUID eu, UUID id) {
+        consultorias.travar(TenantContext.get());
+        Conversa conversa = conversas.escondida(id, eu).orElseThrow(() -> new NaoEncontradoException("Conversa não encontrada."));
+        escondidas.deleteById(conversa.getId());
+        auditoria.registrarEvento("WHATSAPP_CONVERSA_REEXIBIDA", "WHATSAPP_CONVERSA", conversa.getId(),
+                "Trouxe de volta uma conversa escondida do WhatsApp.");
+    }
+
+    /**
+     * Apaga mensagens e arquivos de quem não é aluno (o banco leva as mensagens; o {@link MidiaDaFila}, os objetos). Só quem
+     * conectou o número, como desfazer o vínculo.
+     */
+    @Transactional
+    public void apagar(UUID eu, UUID id) {
+        Conversa conversa = paraAlterar(eu, id);
+        // O dono primeiro: o 409 diria a um colega que o número é de um aluno que ele talvez não alcance.
+        if (!conversa.getDonoId().equals(eu)) {
+            throw new ForbiddenException("Só quem conectou o WhatsApp pode apagar a conversa.", "PERMISSAO_NEGADA");
+        }
+        if (vinculo.deAluno(conversa)) {
+            throw new ConflictException("Este número é de um aluno: a conversa fica até o cadastro dele ser excluído.",
+                    "WHATSAPP_CONVERSA_DE_ALUNO");
+        }
+        privacidade.tirarDaCaixa(conversa);
+        conversas.delete(conversa);
+        auditoria.registrarEvento("WHATSAPP_CONVERSA_APAGADA", "WHATSAPP_CONVERSA", conversa.getId(),
+                "Apagou uma conversa do WhatsApp.");
     }
 
     /**
@@ -339,6 +375,10 @@ public class ConversasService {
         String texto = r.texto().replace("\u0000", "").strip();
         if (texto.isEmpty()) {
             throw invalido("texto", "Escreva a mensagem.");
+        }
+        // Resposta pronta com dado que faltou: a variável nunca sai para a pessoa.
+        if (VARIAVEL_SEM_VALOR.matcher(texto).find()) {
+            throw invalido("texto", "Complete o que está entre chaves antes de enviar.");
         }
         exigirPodeResponder(conversa);
         String respondeA = null;

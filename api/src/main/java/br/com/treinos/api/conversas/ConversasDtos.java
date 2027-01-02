@@ -36,12 +36,35 @@ public final class ConversasDtos {
      * {@code conexaoManual}: a conexão com token está liberada.
      */
     public record ConexaoResponse(Situacao situacao, String motivo, String numeroExibicao, Instant conectadaEm,
-                                  Instant desconectadaEm, Long versao, boolean conexaoManual) {
+                                  Instant desconectadaEm, Long versao, boolean conexaoManual, boolean cadastroDisponivel) {
 
         @Override
         public String toString() {
             return "ConexaoResponse[situacao=" + situacao + "]";
         }
+    }
+
+    /** O que a janela da Meta precisa; {@code state} é de uso único. */
+    public record InicioDoCadastro(String state, String appId, String configId) {
+        @Override
+        public String toString() {
+            return "InicioDoCadastro[...]";
+        }
+    }
+
+    /** {@code phoneNumberId} pode faltar (a Meta não o manda na coexistência): o servidor acha o número da conta. */
+    public record CadastroRequest(@NotNull @Size(max = 2048) String codigo, @NotNull @Size(max = 100) String state,
+                                  @NotNull @Size(max = 40) String wabaId, @Size(max = 40) String phoneNumberId) {
+        @Override
+        public String toString() {
+            return "CadastroRequest[...]";
+        }
+    }
+
+    public enum SituacaoDoHistorico { NENHUMA, PEDIDA, TRAZENDO, CONCLUIDA, RECUSADA, FALHOU }
+
+    /** {@code progresso}: de 0 a 100, como a Meta informa. {@code conversas}: criadas pelo histórico. */
+    public record HistoricoResponse(SituacaoDoHistorico situacao, int progresso, int fase, int contatos, int conversas) {
     }
 
     public enum Origem { CONTATO, APP, CELULAR, AVISO }
@@ -52,7 +75,7 @@ public final class ConversasDtos {
 
     public enum Vinculo { ALUNO, INTERESSADO, SEM_CADASTRO }
 
-    public enum Filtro { TODAS, NAO_LIDAS, ALUNOS, INTERESSADOS, SEM_CADASTRO }
+    public enum Filtro { TODAS, NAO_LIDAS, ALUNOS, INTERESSADOS, SEM_CADASTRO, ESCONDIDAS }
 
     /** A última mensagem, para a lista. {@code daConsultoria}: saiu daqui (app, celular ou aviso). */
     public record Previa(Tipo tipo, String texto, boolean daConsultoria, boolean apagada) {
@@ -148,7 +171,7 @@ public final class ConversasDtos {
      * "Sobre o aluno". Cada bloco só vem para quem tem a permissão da rota de origem: sem ela, o campo não existe na resposta
      * (bloco presente e vazio = pode ver e não há o quê). {@code candidatos}: alunos com o telefone de uma conversa sem cadastro.
      */
-    public record SobreResponse(Vinculo vinculo, UUID alunoId, UUID inscricaoId, boolean podeDesfazer, List<Candidato> candidatos,
+    public record SobreResponse(Vinculo vinculo, UUID alunoId, UUID inscricaoId, boolean podeDesfazer, boolean podeApagar, List<Candidato> candidatos,
                                 @JsonInclude(JsonInclude.Include.NON_NULL) SobreAluno aluno,
                                 @JsonInclude(JsonInclude.Include.NON_NULL) SobreInteressado interessado,
                                 @JsonInclude(JsonInclude.Include.NON_NULL) UltimoTreino ultimoTreino,
