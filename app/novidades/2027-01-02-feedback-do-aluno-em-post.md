@@ -7,6 +7,7 @@ destaque: false
 publico: treinador
 area: Marca
 para: [POST_ALTERAR]
+prs: [685]
 status: publicado
 resumo: "Na atualização de quem autorizou, Usar em um post leva as respostas escritas para a página Feedbacks. O aluno autoriza no app dele, em Conta, Privacidade, Uso do que você escreve."
 link: /treinador/atualizacoes
