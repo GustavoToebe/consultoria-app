@@ -6,8 +6,8 @@ tipo: novidade
 destaque: false
 publico: aluno
 area: Alunos
-status: rascunho
-prs: [688]
+status: publicado
+prs: [688, 702]
 resumo: "Na tela do ciclo, o Resumo mostra quanto duram os seus ciclos e o que você mais marcou em cada fase. Você continua escolhendo o que o seu treinador vê."
 ---
 - O acompanhamento é opcional, e só você liga, registra e apaga.

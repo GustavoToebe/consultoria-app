@@ -47,14 +47,15 @@ export const NOVIDADES: readonly Novidade[] = [
     "publico": "aluno",
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
     "resumo": "Na tela do ciclo, o Resumo mostra quanto duram os seus ciclos e o que você mais marcou em cada fase. Você continua escolhendo o que o seu treinador vê.",
     "corpo": "- O acompanhamento é opcional, e só você liga, registra e apaga.\n- O resumo aparece a partir de três ciclos completos e é só a contagem do que você registrou.\n- O seu treinador só vê o resumo se você escolher Tudo.",
     "prs": [
-      688
+      688,
+      702
     ]
   },
   {
