@@ -1,6 +1,7 @@
 package br.com.treinos.api.conversas;
 
 import br.com.treinos.api.conversas.ConversasDtos.Situacao;
+import br.com.treinos.api.whatsapp.NumeroDoWhatsApp;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -18,7 +19,7 @@ import java.util.UUID;
 @Component
 class EventosDaContaRepositorio {
 
-    private record Achada(UUID id, UUID consultoriaId) {
+    private record Achada(UUID id, UUID consultoriaId, String exibicao) {
     }
 
     private final JdbcTemplate jdbc;
@@ -27,20 +28,26 @@ class EventosDaContaRepositorio {
         this.jdbc = jdbc;
     }
 
-    void desconectar(String wabaId, String motivo, Instant quando) {
-        aplicar(wabaId, Situacao.DESCONECTADA, motivo, quando);
+    /** {@code numero}: só dígitos; vazio = todas as conexões da conta. */
+    void desconectar(String wabaId, String numero, String motivo, Instant quando) {
+        aplicar(wabaId, numero, Situacao.DESCONECTADA, motivo, quando);
     }
 
     void mudarSituacao(String wabaId, Situacao situacao, String motivo, Instant quando) {
-        aplicar(wabaId, situacao, motivo, quando);
+        aplicar(wabaId, "", situacao, motivo, quando);
     }
 
-    private void aplicar(String wabaId, Situacao situacao, String motivo, Instant quando) {
+    private void aplicar(String wabaId, String numero, Situacao situacao, String motivo, Instant quando) {
         boolean desconecta = situacao == Situacao.DESCONECTADA;
         OffsetDateTime hora = OffsetDateTime.ofInstant(quando, ZoneOffset.UTC);
-        for (Achada c : jdbc.query("select id, consultoria_id from whatsapp_conversas_conexao where waba_id = ? "
-                + "and token_cifrado is not null", (rs, i) -> new Achada(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)),
-                wabaId)) {
+        for (Achada c : jdbc.query("select id, consultoria_id, numero_exibicao from whatsapp_conversas_conexao "
+                + "where waba_id = ? and token_cifrado is not null", (rs, i) -> new Achada(rs.getObject(1, UUID.class),
+                rs.getObject(2, UUID.class), rs.getString(3)), wabaId)) {
+            // Sem o número gravado (a Meta não o mandou ao conectar), vale o lado seguro: cai.
+            if (!numero.isEmpty() && c.exibicao() != null
+                    && !NumeroDoWhatsApp.variantes(numero).contains(c.exibicao().replaceAll("\\D", ""))) {
+                continue;
+            }
             // A hora da Meta vem em segundos: o evento do mesmo segundo da conexão ainda vale.
             jdbc.update("update whatsapp_conversas_conexao set situacao = ?, motivo = ?, meta_evento_em = ?, "
                     + "token_cifrado = case when ? then null else token_cifrado end, "

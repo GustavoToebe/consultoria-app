@@ -90,6 +90,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.agente.ConversasDoAgente assistente;
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
     private final br.com.treinos.api.cardio.CardioService cardio;
+    private final br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp;
     private final br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria;
     private final br.com.treinos.api.tarefas.TarefaService tarefas;
 
@@ -129,8 +130,10 @@ public class ExportacaoService {
                              br.com.treinos.api.treinoaovivo.TreinoAoVivoRepository aoVivo,
                              br.com.treinos.api.agenda.ReservaDoAluno reservas,
                              br.com.treinos.api.cardio.CardioService cardio,
+                             br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp,
                              br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria,
                              br.com.treinos.api.tarefas.TarefaService tarefas) {
+        this.conversasDoWhatsApp = conversasDoWhatsApp;
         this.paginaDaConsultoria = paginaDaConsultoria;
         this.tarefas = tarefas;
         this.cardio = cardio;
@@ -340,11 +343,22 @@ public class ExportacaoService {
         }
         var vitrine = AcessoAtual.pode("VITRINE_LER") ? paginaDaConsultoria.exportar(alunoId) : null;
         var tarefasDoAluno = secao(true, "tarefas", omitidas, () -> tarefas.exportar(alunoId));
+        // Conversas do WhatsApp: a mesma permissão de quem as lê; o suporte não lê conversa nem por aqui.
+        var eu = (br.com.treinos.api.security.UsuarioAutenticado) org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication().getPrincipal();
+        // Conversa retida (de outro dono ou de outra inscrição) marca a seção como omitida, com o que pôde sair dentro dela.
+        var conversas = secao(AcessoAtual.pode("WHATSAPP_CONVERSAS_VER") && !eu.suporte(), "conversasDoWhatsApp", omitidas, () -> {
+            var exportadas = conversasDoWhatsApp.exportar(alunoId, eu.usuarioId(), LIMITE_POR_LISTA + 1);
+            if (exportadas.retidas()) {
+                omitidas.add("conversasDoWhatsApp");
+            }
+            return exportadas.mensagens();
+        });
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, cuidadosDeSaude, liberacoesMedicas, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, versoes, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, academiaDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios, vitrine, tarefasDoAluno);
+                mensagens, gamificacaoDoAluno, coletas, aparelhosDoAluno, academiaDoAluno, ultimoSinal, aoVivoDesligadoEm, doAssistente, reservasOnline, cardios, vitrine, tarefasDoAluno, conversas);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

@@ -269,7 +269,10 @@ test('sem internet só troca na volta; HTML velho ou conexão lenta com a pessoa
   deploy.versao = 'bbbbbbbbbbbb';
   deploy.html = 'aaaaaaaaaaaa';
   const paginasAntes = paginas();
+  // Como acima: sem a resposta do version.json o app volta do segundo plano sem saber da versão nova.
+  const outra = page.waitForResponse(/version\.json/);
   await conferir(page);
+  await (await outra).finished();
   await segundoPlano(page);
   await expect.poll(paginas).toBeGreaterThan(paginasAntes);
   await page.waitForTimeout(3000);

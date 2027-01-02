@@ -48,14 +48,28 @@ export const visualizacaoDoEditor = (caminho: string): string | null => editorDo
 export function pode(permissoes:readonly string[]|undefined,codigo:string):boolean {
   return permissoes?.includes(codigo)??false;
 }
+/** Permissões das Mensagens (conversas do WhatsApp): só existem com a chave da plataforma ligada. */
+export const PERMISSOES_DAS_CONVERSAS: readonly string[] = ['WHATSAPP_CONVERSAS_VER', 'WHATSAPP_CONVERSAS_RESPONDER'];
+/**
+ * O `pode` da sessão. Com a chave das conversas desligada, ou na sessão de suporte da Central (a API recusa), ninguém tem as
+ * permissões delas: menu, busca, guarda, atalhos e contador somem pela mesma regra, sem cada tela conferir a chave.
+ */
+export function podeNaSessao(perfil:{permissoes?:readonly string[];whatsappConversasHabilitado?:boolean;suporte?:unknown}|null|undefined,codigo:string):boolean {
+  if(PERMISSOES_DAS_CONVERSAS.includes(codigo)&&(perfil?.whatsappConversasHabilitado!==true||perfil.suporte)) return false;
+  return pode(perfil?.permissoes,codigo);
+}
+/** O catálogo do editor de perfis sem as permissões das conversas com a chave desligada. As já marcadas continuam no que é salvo. */
+export const catalogoDaInstalacao=<T extends {codigo:string}>(catalogo:readonly T[],conversasHabilitadas:boolean):T[]=>
+  catalogo.filter(p=>conversasHabilitadas||!PERMISSOES_DAS_CONVERSAS.includes(p.codigo));
 /**
  * Tela de um módulo desligado nesta instalação (hoje só o Financeiro, pela chave `TREINOS_PAGAMENTOS_HABILITADO` do
  * servidor): o aviso diz isso em vez de culpar a permissão, e não manda ninguém pedir, porque o administrador da
  * consultoria também não liga o módulo (C4 da auditoria de 03/11). `null` = a tela não depende de módulo desligado.
  */
-export function moduloDesligadoDaTela(caminho:string,pagamentosHabilitados:boolean=false,vitrineHabilitada:boolean=false):{titulo:string;texto:string}|null {
+export function moduloDesligadoDaTela(caminho:string,pagamentosHabilitados:boolean=false,vitrineHabilitada:boolean=false,conversasHabilitadas:boolean=false):{titulo:string;texto:string}|null {
   if(caminho==='/treinador/financeiro'&&!pagamentosHabilitados) return {titulo:'Recurso desativado',texto:'Os pagamentos não estão ativos nesta instalação do app.'};
   if(caminho.startsWith('/treinador/vitrine')&&!vitrineHabilitada) return {titulo:'Recurso desativado',texto:'A vitrine não está ativa nesta instalação do app.'};
+  if(caminho==='/treinador/mensagens'&&!conversasHabilitadas) return {titulo:'Recurso desativado',texto:'As mensagens não estão ativas nesta instalação do app.'};
   return null;
 }
 
@@ -72,7 +86,7 @@ export const telaForaDaTrava=(caminho:string)=>TELAS_FORA_DA_TRAVA.some((t)=>cam
  * e categorias) fecham com `ESCOPO_SO_ALUNOS_PROPRIOS`: rotas que respondem 403 ao perfil com a trava, subrotas juntas. Com a
  * trava, o app esconde o que as chama (cartão de Conferências, "Exportar CSV", "Exportar selecionadas") em vez de pedir e falhar.
  */
-const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/financeiro/lancamentos','/financeiro/contas','/financeiro/transferencias','/financeiro/categorias','/financeiro/extrato','/financeiro/a-pagar','/financeiro/resultado','/inscricoes/indicadores','/importacoes','/auditoria','/satisfacao/pedir'];
+const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/financeiro/lancamentos','/financeiro/contas','/financeiro/transferencias','/financeiro/categorias','/financeiro/extrato','/financeiro/a-pagar','/financeiro/resultado','/financeiro/repasse','/inscricoes/indicadores','/importacoes','/auditoria','/satisfacao/pedir'];
 export const podeChamarApi=(caminho:string,soAlunosProprios:boolean)=>!soAlunosProprios||!API_FORA_DA_TRAVA.some((r)=>caminho===r||caminho.startsWith(`${r}/`));
 
 /**
@@ -106,6 +120,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/alunos/novo') return tem('ALUNO_ALTERAR');
   // A lista e o link direto de uma inscrição (`/treinador/interessados/:id`, 14/12).
   if(caminho==='/treinador/interessados'||caminho.startsWith('/treinador/interessados/')) return tem('INSCRICAO_LER');
+  // Mensagens (WhatsApp): uma rota só, a conversa aberta nunca vai no endereço. A chave entra no `podeNaSessao`.
+  if(caminho==='/treinador/mensagens') return tem('WHATSAPP_CONVERSAS_VER');
   // Satisfação (NPS): a tela abre com SATISFACAO_LER; ligar, áreas e pedir avaliação pedem SATISFACAO_ALTERAR (a tela e a API conferem).
   if(caminho==='/treinador/satisfacao') return tem('SATISFACAO_LER');
   // Automações: a caixa da equipe (avisos e respostas) pede o mesmo que a API; as regras, a tela confere.

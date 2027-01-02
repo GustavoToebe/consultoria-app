@@ -20,7 +20,7 @@ export function useCaminhoDaTela() {
 }
 /** Não monta a tela nem suas buscas quando falta permissão. A proteção de dados continua na API. */
 export function GuardaDePermissao({children}:{children:ReactNode}) {
-  const caminho=useCaminhoDaTela();const {pode,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();
+  const caminho=useCaminhoDaTela();const {pode,pagamentosHabilitados,vitrineHabilitada,whatsappConversasHabilitado,perfilEquipe,soAlunosProprios}=useSessao();
   const permite=(c:string)=>podeAcessarTela(c,pode,pagamentosHabilitados,!!perfilEquipe?.acessoTotal,vitrineHabilitada,soAlunosProprios);
   if(!permite(caminho)) {
     // Quem só vê e abre o `…/editar` vai à visualização do item, sem passar por "sem acesso" (D4 do modo somente leitura).
@@ -31,7 +31,7 @@ export function GuardaDePermissao({children}:{children:ReactNode}) {
     const inicio = caminho.startsWith('/aluno') ? '/aluno' : '/treinador';
     const acao = { rotulo: 'Voltar ao início', aoTocar: () => router.replace(inicio) };
     // Módulo desligado ganha da permissão: ninguém, nem o administrador, abriria a tela pedindo acesso (C4).
-    const desligado = moduloDesligadoDaTela(caminho, pagamentosHabilitados, vitrineHabilitada);
+    const desligado = moduloDesligadoDaTela(caminho, pagamentosHabilitados, vitrineHabilitada, whatsappConversasHabilitado);
     return <Tela>{desligado ? <ModuloDesligado {...desligado} acao={acao} /> : <SemPermissao acao={acao} />}</Tela>;
   }
   return <>{children}</>;
