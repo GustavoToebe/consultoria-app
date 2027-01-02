@@ -4161,7 +4161,7 @@ export const reabrirTarefa = (id: string) =>
 export const previaDoReajuste = (planoId: string) =>
   requisicao<import("./financeiroTipos").ReajusteResponse>(`/financeiro/planos/${seg(planoId)}/reajustar/previa`, { metodo: "POST" });
 export const reajustarPlano = (planoId: string, corpo: import("./financeiroTipos").ReajusteRequest) =>
-  requisicao<import("./financeiroTipos").ReajusteResponse>(`/financeiro/planos/${seg(planoId)}/reajustar`, { metodo: "POST", corpo });
+  requisicao<import("./financeiroTipos").ReajusteResponse>(`/financeiro/planos/${seg(planoId)}/reajustar`, { metodo: "POST", corpo, limiteMs: 120_000 });
 export const repasseDoMes = (mes: string) =>
   requisicao<import("./financeiroTipos").RepasseResponse>(`/financeiro/repasse?mes=${seg(mes)}`);
 export const previaDoRepasse = (usuarioId: string, mes: string, percentual: number | null) =>
