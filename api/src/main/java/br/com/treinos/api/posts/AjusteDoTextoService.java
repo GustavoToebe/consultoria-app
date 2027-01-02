@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -55,6 +56,9 @@ public class AjusteDoTextoService {
     private static final Pattern NUMERO = Pattern.compile("\\d+");
     /** O ponto de "1.000": escrever o milhar não é número novo. */
     private static final Pattern MILHAR = Pattern.compile("(?<=\\d)\\.(?=\\d{3}(?!\\d))");
+    /** Link, endereço, @perfil ou hashtag. */
+    private static final Pattern ENDERECO = Pattern.compile(
+            "(?i)https?://\\S+|www\\.\\S+|[@#][\\p{L}\\p{N}_.]+|\\b[a-z0-9-]+\\.(?:com|net|org|br|io|app)\\b");
     /** "RECUSAR", com ou sem marcação em volta e explicação depois. */
     private static final Pattern RECUSA = Pattern.compile("^[^\\p{L}\\p{N}]*RECUSAR\\b");
 
@@ -166,7 +170,7 @@ public class AjusteDoTextoService {
         }
         GeracaoDePostService.conferir(erros, "texto", texto, TEXTO, nomes);
         // O que o aluno escreveu não vai para a IA.
-        if (r.paginas() != null && r.paginas().stream().anyMatch(p -> p != null
+        if (r.paginas() == null || r.paginas().stream().anyMatch(p -> p != null
                 && (p.tipo() == TipoDePagina.FEEDBACKS || p.origens() != null && !p.origens().isEmpty()))) {
             erros.add(new ApiError.FieldError("paginas", "Post de feedback de aluno não vai para a IA: edite o texto."));
         }
@@ -231,10 +235,15 @@ public class AjusteDoTextoService {
         }
         if (!"end_turn".equals(resposta.paradaPor()) || texto.isEmpty() || texto.length() > original.length() * 5 / 4 + 100
                 || !numeros(original).containsAll(numeros(texto)) || GeracaoDePostService.citaPessoa(texto, nomes)
+                || !enderecos(original).containsAll(enderecos(texto))
                 || !TemasDoDia.termosImproprios(original).containsAll(TemasDoDia.termosImproprios(texto))) {
             throw PostException.iaFalhou();
         }
         return texto;
+    }
+
+    private static Set<String> enderecos(String texto) {
+        return ENDERECO.matcher(texto).results().map(m -> m.group().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
     }
 
     private static Set<String> numeros(String texto) {

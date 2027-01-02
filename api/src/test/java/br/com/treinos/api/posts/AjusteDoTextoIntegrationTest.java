@@ -163,7 +163,8 @@ class AjusteDoTextoIntegrationTest extends AbstractIntegrationTest {
         }
         // Número, contato e remédio que não estavam no texto, ou o dobro do tamanho: a IA acrescentou.
         for (String inventado : new String[] {"Anote o treino e beba 2 litros", "Anote o treino. Chame no 11 98888-7777",
-                "Anote o treino e use ozempic", COLADO + " " + "e mais um conselho ".repeat(20), ""}) {
+                "Anote o treino e use ozempic", "Anote o treino em www.exemplo-ficticio.com", "Anote o treino @perfil_ficticio",
+                "Anote o treino #constancia", COLADO + " " + "e mais um conselho ".repeat(20), ""}) {
             responder(inventado);
             recusado(chave, 502, "POST_IA_FALHOU");
         }
@@ -195,6 +196,7 @@ class AjusteDoTextoIntegrationTest extends AbstractIntegrationTest {
                 pedido(UUID.randomUUID(), "   "),
                 pedido(UUID.randomUUID(), "a".repeat(AjusteDoTextoService.TEXTO + 1)),
                 Map.of("texto", COLADO),
+                Map.of("chave", UUID.randomUUID(), "texto", COLADO),
                 Map.of("chave", UUID.randomUUID(), "texto", COLADO, "paginas", List.of(Map.of("tipo", "FEEDBACKS"))),
                 Map.of("chave", UUID.randomUUID(), "texto", COLADO, "paginas",
                         List.of(Map.of("tipo", "TEXTO", "origens", List.of(UUID.randomUUID())))));
