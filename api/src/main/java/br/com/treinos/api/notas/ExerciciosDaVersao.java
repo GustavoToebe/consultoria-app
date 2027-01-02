@@ -1,5 +1,7 @@
 package br.com.treinos.api.notas;
 
+import br.com.treinos.api.ligacoes.LigacoesDosPlanos;
+import br.com.treinos.api.ligacoes.RegrasDeLigacao;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.PlanoTreino;
 import br.com.treinos.api.treino.PlanoTreinoRepository;
@@ -11,7 +13,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -23,12 +27,29 @@ import java.util.stream.Collectors;
 @Component
 class ExerciciosDaVersao {
 
-    /** Um exercício do plano; {@code nomeDaAlternativa} é pelo id da biblioteca de cada alternativa. */
-    record Exercicio(UUID sessaoUid, UUID exercicioId, String nome, Map<UUID, String> nomeDaAlternativa, boolean cardio) {
+    /**
+     * Um exercício do plano; {@code nomeDaAlternativa} é pelo id da biblioteca de cada alternativa. {@code exercicioId} já vem
+     * com a ligação ativa (item 52), de id {@code ligacaoId}; {@code jaLigados} são os ids ligados e desfeitos.
+     */
+    record Exercicio(UUID sessaoUid, UUID exercicioId, String nome, Map<UUID, String> nomeDaAlternativa, boolean cardio,
+                     UUID ligacaoId, Set<UUID> jaLigados) {
 
-        /** {@code null} (exercício livre) vale; senão o do plano ou o de uma alternativa dele (fora disso, só a troca livre). */
+        /** {@code null} (exercício livre) vale; senão o do plano, o de uma alternativa ou o de uma ligação (fora disso, só a troca livre). */
         boolean aceita(UUID idDaBiblioteca) {
-            return idDaBiblioteca == null || idDaBiblioteca.equals(exercicioId) || nomeDaAlternativa.containsKey(idDaBiblioteca);
+            return idDaBiblioteca == null || idDaBiblioteca.equals(exercicioId) || nomeDaAlternativa.containsKey(idDaBiblioteca)
+                    || jaLigados.contains(idDaBiblioteca);
+        }
+
+        /** O exercício a gravar: o recebido; o de uma ligação atrasada vale o do item agora; sem nenhum, o da ligação ativa. */
+        UUID doRegistro(UUID recebido) {
+            if (recebido == null) {
+                return ligacaoId == null ? null : exercicioId;
+            }
+            return !nomeDaAlternativa.containsKey(recebido) && jaLigados.contains(recebido) ? exercicioId : recebido;
+        }
+
+        UUID ligacaoDoRegistro(UUID gravado) {
+            return ligacaoId != null && exercicioId.equals(gravado) ? ligacaoId : null;
         }
 
         /** O nome do que o aluno fez: o da alternativa quando trocou, senão o do plano; pode ser nulo. */
@@ -45,7 +66,11 @@ class ExerciciosDaVersao {
     private final PlanoTreinoRepository planos;
     private final JsonMapper json;
 
-    ExerciciosDaVersao(PlanoTreinoVersaoRepository versoes, PlanoTreinoRepository planos, JsonMapper json) {
+    private final LigacoesDosPlanos ligacoes;
+
+    ExerciciosDaVersao(PlanoTreinoVersaoRepository versoes, PlanoTreinoRepository planos, JsonMapper json,
+                       LigacoesDosPlanos ligacoes) {
+        this.ligacoes = ligacoes;
         this.versoes = versoes;
         this.planos = planos;
         this.json = json;
@@ -61,7 +86,9 @@ class ExerciciosDaVersao {
         for (PlanoTreino p : planos.findAllById(lista.stream().map(PlanoTreinoVersao::getPlanoId).collect(Collectors.toSet()))) {
             alunoDoPlano.put(p.getId(), p.getAlunoId());
         }
+        var porPlano = ligacoes.dos(alunoDoPlano.keySet());
         for (PlanoTreinoVersao v : lista) {
+            List<RegrasDeLigacao.Ligacao> doPlano = porPlano.getOrDefault(v.getPlanoId(), List.of());
             Map<UUID, Exercicio> exercicios = new HashMap<>();
             for (ConteudoTreino.Sessao s : json.readValue(v.getConteudo(), ConteudoTreino.class).todasAsSessoes()) {
                 for (ConteudoTreino.ExercicioPlano e : s.exerciciosOuVazio()) {
@@ -74,7 +101,13 @@ class ExerciciosDaVersao {
                             alternativas.putIfAbsent(a.exercicioId(), a.nome());
                         }
                     }
-                    exercicios.put(e.uid(), new Exercicio(s.uid(), e.exercicioId(), e.nome(), alternativas, e.deCardio()));
+                    RegrasDeLigacao.Nome nome = RegrasDeLigacao.nomeSemLigacao(e);
+                    List<RegrasDeLigacao.Ligacao> doNome = nome == null ? List.of()
+                            : doPlano.stream().filter(l -> l.nome().equals(nome)).toList();
+                    RegrasDeLigacao.Ligacao ativa = doNome.stream().filter(RegrasDeLigacao.Ligacao::ativa).findFirst().orElse(null);
+                    exercicios.put(e.uid(), new Exercicio(s.uid(), ativa == null ? e.exercicioId() : ativa.exercicioId(), e.nome(),
+                            alternativas, e.deCardio(), ativa == null ? null : ativa.id(),
+                            doNome.stream().map(RegrasDeLigacao.Ligacao::exercicioId).collect(Collectors.toSet())));
                 }
             }
             mapa.put(v.getId(), new Versao(alunoDoPlano.get(v.getPlanoId()), exercicios));

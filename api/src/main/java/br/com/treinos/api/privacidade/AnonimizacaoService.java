@@ -312,6 +312,7 @@ public class AnonimizacaoService {
         alunos.tirarDoPod(consultoriaId, alunoId);
         nativo.apagarNomesDosTitulos(consultoriaId, alunoId);
         nativo.apagarTextoLivreDosPlanos(consultoriaId, alunoId);
+        nativo.apagarLigacoesDeExercicio(consultoriaId, alunoId);
         indicesDeVersao.esquecerDoAluno(consultoriaId, alunoId); // o LRU guardava as versões de antes da limpeza
 
         if (aluno.getUsuarioId() != null) {

@@ -134,6 +134,18 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         return conteudo;
     }
 
+    /**
+     * O que o servidor guarda ao lado do plano e entra no conteúdo só na leitura (o treino: a ligação do exercício com a
+     * biblioteca, item 52). O gravado e a versão publicada não mudam; cópia e publicação partem do gravado. Padrão: igual.
+     */
+    protected C comLigacoes(UUID planoId, C conteudo) {
+        return conteudo;
+    }
+
+    /** Plano novo copiado de {@code origem} (replicar, copiar para outro aluno), já salvo; na mesma transação. */
+    protected void aoCopiar(P origem, P novo) {
+    }
+
     /** "Treino" ou "Dieta": liga a limpeza do título na publicação ({@link TituloDoPlanoPublicado}). Padrão {@code null}: título intocado. */
     protected String tipoDoTitulo() {
         return null;
@@ -157,6 +169,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
             throw new BadRequestException("Escolha uma receita ou um plano para copiar, não os dois.");
         }
         C conteudo;
+        P copiadoDe = null;
         if (r.receitaId() != null) {
             conteudo = daReceita(r.receitaId());
         } else if (r.copiarDoPlanoId() != null) {
@@ -166,6 +179,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
                 throw new NaoEncontradoException(nomeDoPlano + " não encontrado.");
             }
             conteudo = comUidsNovos(ler(origem.getRascunho()));
+            copiadoDe = origem;
         } else {
             conteudo = vazio();
         }
@@ -176,7 +190,11 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         if (pasta != null) {
             novo.definirPasta(pasta.getId());
         }
-        return detalhe(planos.saveAndFlush(novo));
+        P salvo = planos.saveAndFlush(novo);
+        if (copiadoDe != null) {
+            aoCopiar(copiadoDe, salvo);
+        }
+        return detalhe(salvo);
     }
 
     /** Plano sem pasta guarda o próprio período: faixa de planejamento (C76). Com pasta, quem dá o período é a pasta. */
@@ -332,7 +350,9 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         if (pasta != null) {
             novo.definirPasta(pasta.getId());
         }
-        return detalhe(planos.saveAndFlush(novo));
+        P salvo = planos.saveAndFlush(novo);
+        aoCopiar(origem, salvo);
+        return detalhe(salvo);
     }
 
     /**
@@ -368,7 +388,9 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         P novo = novoPlano(destinoId, titulo.trim(), pasta.getInicio(), pasta.getFim(),
                 escrever(paraCopiaDeOutroAluno(comUidsNovos(ler(base)))));
         novo.definirPasta(pasta.getId());
-        return detalhe(planos.saveAndFlush(novo));
+        P salvo = planos.saveAndFlush(novo);
+        aoCopiar(origem, salvo);
+        return detalhe(salvo);
     }
 
     @Transactional(readOnly = true)
@@ -405,7 +427,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         return planos.findByAlunoIdAndAtivoTrue(alunoId)
                 .filter(p -> p.getVersaoLiberada() > 0)
                 .flatMap(p -> versoes.findByPlanoIdAndNumero(p.getId(), p.getVersaoLiberada())
-                        .map(v -> new VersaoAtiva<>(p, v, ler(v.getConteudo()))));
+                        .map(v -> new VersaoAtiva<>(p, v, comLigacoes(p.getId(), ler(v.getConteudo())))));
     }
 
     /** Planos liberados e não arquivados do aluno que estão em alguma pasta (rascunho e plano só agendado nunca entram). */
@@ -425,7 +447,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         return planos.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream()
                 .filter(p -> !p.isArquivado() && p.getVersaoLiberada() > 0 && (p.isAtivo() || p.getPastaId() != null))
                 .flatMap(p -> versoes.findByPlanoIdAndNumero(p.getId(), p.getVersaoLiberada()).stream())
-                .map(v -> ler(v.getConteudo()))
+                .map(v -> comLigacoes(v.getPlanoId(), ler(v.getConteudo())))
                 .toList();
     }
 
@@ -439,7 +461,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
                 .filter(p -> !p.isArquivado() && p.getVersaoLiberada() > 0 && alunoId.equals(p.getAlunoId()))
                 .max(Comparator.comparing(PlanoBase::getPublicadoEm))
                 .flatMap(p -> versoes.findByPlanoIdAndNumero(p.getId(), p.getVersaoLiberada())
-                        .map(v -> new VersaoAtiva<>(p, v, ler(v.getConteudo()))));
+                        .map(v -> new VersaoAtiva<>(p, v, comLigacoes(p.getId(), ler(v.getConteudo())))));
     }
 
     /**
@@ -478,13 +500,13 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
 
     protected VersaoDetalhe<C> detalheVersao(V v) {
         return new VersaoDetalhe<>(v.getId(), v.getPlanoId(), v.getNumero(), v.getTitulo(), v.getInicio(), v.getFim(),
-                v.getPublicadoEm(), paraLeitura(ler(v.getConteudo())));
+                v.getPublicadoEm(), paraLeitura(comLigacoes(v.getPlanoId(), ler(v.getConteudo()))));
     }
 
     private PlanoDetalhe<C> detalhe(P plano) {
         List<VersaoResumo> lista = versoes.findByPlanoIdOrderByNumeroAsc(plano.getId()).stream()
                 .map(VersaoResumo::de).toList();
-        return new PlanoDetalhe<>(PlanoResumo.de(plano), paraLeitura(ler(plano.getRascunho())), lista);
+        return new PlanoDetalhe<>(PlanoResumo.de(plano), paraLeitura(comLigacoes(plano.getId(), ler(plano.getRascunho()))), lista);
     }
 
     private V versao(P plano, int numero) {

@@ -6,6 +6,7 @@ import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.execucao.IndiceVersao;
 import br.com.treinos.api.execucao.IndiceVersao.LocalSerie;
 import br.com.treinos.api.execucao.IndicesDeVersao;
+import br.com.treinos.api.ligacoes.LigacoesDosPlanos;
 import br.com.treinos.api.gamificacao.regras.Calculo.Ciclo;
 import br.com.treinos.api.gamificacao.regras.Calculo.Fatos;
 import br.com.treinos.api.gamificacao.regras.Calculo.Periodo;
@@ -51,11 +52,14 @@ class LeitorDeFatos {
     private final PastaRepository pastas;
     private final ExecucaoSerieRepository execucoes;
     private final IndicesDeVersao indices;
+    private final LigacoesDosPlanos ligacoes;
     private final RetornoProperties retorno;
     private final JsonMapper json;
 
     LeitorDeFatos(FatosRepository fatos, SessaoConcluidaRepository sessoes, PlanoTreinoVersaoRepository versoes, PastaRepository pastas,
-                  ExecucaoSerieRepository execucoes, IndicesDeVersao indices, RetornoProperties retorno, JsonMapper json) {
+                  ExecucaoSerieRepository execucoes, IndicesDeVersao indices, RetornoProperties retorno, JsonMapper json,
+                  LigacoesDosPlanos ligacoes) {
+        this.ligacoes = ligacoes;
         this.fatos = fatos;
         this.sessoes = sessoes;
         this.versoes = versoes;
@@ -165,6 +169,8 @@ class LeitorDeFatos {
                         alunoId, exercicios, hoje.plusDays(1));
         Map<UUID, IndiceVersao> porVersao = indices.carregar(series.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
         Map<String, List<SerieDoPeriodo<UUID>>> porExercicio = new HashMap<>();
+        // Item 52: ligar um exercício não muda pontos nem medalhas do que já tinha sido feito.
+        Map<UUID, LocalDate> ligadas = ligacoes.dias(List.of(alunoId));
         for (ExecucaoSerie e : series) {
             IndiceVersao indice = porVersao.get(e.getPlanoVersaoId());
             // Estrito, como o perfil do colega: série que a versão não confirma simples não entra nem na base.
@@ -172,7 +178,7 @@ class LeitorDeFatos {
                     ? new Marca(e.getCarga(), e.getRepeticoes()) : null;
             int ordem = indice == null ? 0 : indice.serie(e.getSerieUid()).map(LocalSerie::ordem).orElse(0);
             porExercicio.computeIfAbsent(RecordesPessoais.chave(e.getExercicioId(), e.getPerfilId()), k -> new ArrayList<>())
-                    .add(new SerieDoPeriodo<>(e.getData(), ordem, marca, e.getExercicioId()));
+                    .add(new SerieDoPeriodo<>(e.getData(), ordem, marca, e.getExercicioId(), ligadas.get(e.getLigacaoId())));
         }
         List<Recorde> recordes = new ArrayList<>();
         porExercicio.values().forEach(lista -> RecordesDaSemana.doPeriodo(null, lista).stream()

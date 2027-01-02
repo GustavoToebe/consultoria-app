@@ -8,6 +8,7 @@ import br.com.treinos.api.execucao.SincronizacaoService;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
+import br.com.treinos.api.ligacoes.EtiquetaDosRegistros;
 import br.com.treinos.api.notas.NotaDeExercicioDtos.NotaDoAluno;
 import br.com.treinos.api.notas.NotaDeExercicioDtos.NotaParaTreinador;
 import br.com.treinos.api.notas.NotaDeExercicioDtos.NotasDoAlunoResponse;
@@ -63,11 +64,13 @@ public class NotaDeExercicioService {
     private final br.com.treinos.api.atencao.AvisoNotaNoTreinoRepository avisos;
     private final br.com.treinos.api.atencao.NotaNoTreinoAtencao notaNoTreino;
     private final SincronizacaoService sincronizacao;
+    private final EtiquetaDosRegistros etiquetas;
 
     public NotaDeExercicioService(NotaDeExercicioUpsert upsert, NotaDeExercicioRepository notas, ExerciciosDaVersao versoes,
                                   AlunoRepository alunos, br.com.treinos.api.atencao.NotaNoTreinoAtencao notaNoTreino,
                                   br.com.treinos.api.atencao.AvisoNotaNoTreinoRepository avisos,
-                                  SincronizacaoService sincronizacao) {
+                                  SincronizacaoService sincronizacao, EtiquetaDosRegistros etiquetas) {
+        this.etiquetas = etiquetas;
         this.sincronizacao = sincronizacao;
         this.avisos = avisos;
         this.notaNoTreino = notaNoTreino;
@@ -79,6 +82,7 @@ public class NotaDeExercicioService {
 
     @Transactional
     public LoteResponse receber(UUID consultoriaId, UUID alunoId, List<RegistroNota> lote) {
+        etiquetas.travar(List.of(alunoId));
         Map<UUID, ExerciciosDaVersao.Versao> indices = versoes.carregar(lote.stream()
                 .map(RegistroNota::planoVersaoId).filter(Objects::nonNull).distinct().toList());
         Map<UUID, NotaDeExercicioUpsert.Chave> existentes = upsert.existentes(lote.stream()
@@ -96,8 +100,11 @@ public class NotaDeExercicioService {
                 continue;
             }
             String texto = textoNormalizado(r);
+            ExerciciosDaVersao.Exercicio doItem = indices.get(r.planoVersaoId()).exercicios().get(r.exercicioUid());
+            UUID gravado = doItem.doRegistro(r.exercicioId());
             var gravou = upsert.gravar(new NotaDeExercicioUpsert.Linha(r.id(), consultoriaId, alunoId, r.planoVersaoId(),
-                    r.sessaoUid(), r.exercicioUid(), r.exercicioId(), r.data(), texto, r.alteradoNoAparelhoEm()));
+                    r.sessaoUid(), r.exercicioUid(), gravado, r.data(), texto, r.alteradoNoAparelhoEm(),
+                    doItem.ligacaoDoRegistro(gravado)));
             // Só a nota que NASCE com texto avisa (editar, apagar e reenvio não); o texto nunca vai para o aviso.
             if (texto != null && gravou == NotaDeExercicioUpsert.Resultado.INSERIDO
                     && notaNoTreino.registrar(consultoriaId, alunoId, r.id())) {

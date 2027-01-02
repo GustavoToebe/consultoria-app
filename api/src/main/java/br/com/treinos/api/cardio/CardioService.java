@@ -12,6 +12,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
 import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import br.com.treinos.api.ligacoes.EtiquetaDosRegistros;
 import br.com.treinos.api.pastas.PlanoAnterior;
 import br.com.treinos.api.treino.PedidoDoCardio;
 import br.com.treinos.api.web.Exigir;
@@ -54,10 +55,11 @@ public class CardioService {
     private final PlanoAnterior planoAnterior;
     private final AlunoRepository alunos;
     private final ApplicationEventPublisher eventos;
+    private final EtiquetaDosRegistros etiquetas;
 
     public CardioService(CardioUpsert upsert, RegistroCardioRepository registros, IndicesDeVersao indices,
                          SincronizacaoService sincronizacao, ExercicioRepository biblioteca, PlanoAnterior planoAnterior,
-                         AlunoRepository alunos, ApplicationEventPublisher eventos) {
+                         AlunoRepository alunos, ApplicationEventPublisher eventos, EtiquetaDosRegistros etiquetas) {
         this.upsert = upsert;
         this.registros = registros;
         this.indices = indices;
@@ -66,6 +68,7 @@ public class CardioService {
         this.planoAnterior = planoAnterior;
         this.alunos = alunos;
         this.eventos = eventos;
+        this.etiquetas = etiquetas;
     }
 
     /** O que vale para o lote inteiro, lido uma vez. */
@@ -76,6 +79,7 @@ public class CardioService {
 
     @Transactional
     public LoteResponse receber(UUID consultoriaId, UUID alunoId, List<CardioDtos.Registro> recebidos) {
+        etiquetas.travar(List.of(alunoId));
         Map<UUID, IndiceVersao> versoes = indices.carregar(recebidos.stream()
                 .map(CardioDtos.Registro::planoVersaoId).filter(Objects::nonNull).distinct().toList());
         Set<UUID> forasDaVersao = recebidos.stream()
@@ -174,7 +178,7 @@ public class CardioService {
                     return recusado(r, "O exercício escolhido não está disponível para esta troca.");
                 }
             }
-            exercicioId = r.exercicioId() != null ? r.exercicioId() : serie.exercicioId();
+            exercicioId = versao.exercicioDoRegistro(r.exercicioUid(), r.exercicioId());
         }
         var lido = LimitesDoCardio.ler(tipo, new LimitesDoCardio.Valores(r.duracaoSeg(), r.distanciaM(), r.inclinacao(), r.nivel(),
                 r.andares(), r.batimentoMedio(), r.calorias(), r.esforco()), LimitesDoCardio.BATIMENTO_E_CALORIAS_LIBERADOS);
@@ -185,7 +189,8 @@ public class CardioService {
             return recusado(r, "Limite de cardios avulsos deste dia atingido.");
         }
         boolean gravou = upsert.gravar(lote.consultoriaId(), lote.alunoId(), r, tipo.name(), exercicioId, lido.valores(),
-                doPlano && PlanoAnterior.marca(lote.limites(), versao.pastaId(), r.data()));
+                doPlano && PlanoAnterior.marca(lote.limites(), versao.pastaId(), r.data()),
+                doPlano ? versao.ligacaoDoRegistro(r.exercicioUid(), exercicioId) : null);
         lote.existentes().put(r.id(), new CardioUpsert.Gravado(chave, exercicioId));
         return new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null);
     }

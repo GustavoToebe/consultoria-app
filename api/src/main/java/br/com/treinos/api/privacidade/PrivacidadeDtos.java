@@ -120,7 +120,9 @@ public final class PrivacidadeDtos {
                              /** Tarefas ligadas ao aluno: só as de quem exporta (a de outro membro ninguém mais lê). */
                              Secao<br.com.treinos.api.tarefas.TarefaDtos.TarefaExportada> tarefas,
                              /** Conversas do WhatsApp do aluno, com o texto: com {@code WHATSAPP_CONVERSAS_VER}, nunca em sessão de suporte. */
-                             Secao<br.com.treinos.api.conversas.ConversasDtos.MensagemDoWhatsAppExportada> conversasDoWhatsApp) { }
+                             Secao<br.com.treinos.api.conversas.ConversasDtos.MensagemDoWhatsAppExportada> conversasDoWhatsApp,
+                             /** Nomes dos treinos dele ligados à biblioteca (item 52): com {@code TREINO_LER}. */
+                             Secao<br.com.treinos.api.ligacoes.LigacaoDtos.LigacaoExportada> ligacoesDeExercicio) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

@@ -1,6 +1,7 @@
-import type { PainelAluno, UltimaCarga } from '../api/tipos';
+import type { ConteudoTreino, PainelAluno, UltimaCarga } from '../api/tipos';
 import type { CardioEmAndamento, RegistroLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
 import { referenciaDaChave, type RascunhosDeSerie } from './rascunhoDaSerie';
+import { todasAsSessoes } from './semanasDoTreino';
 import { chaveDoDescarteDoTreino } from './treinoEmAndamento';
 
 /**
@@ -8,7 +9,8 @@ import { chaveDoDescarteDoTreino } from './treinoEmAndamento';
  * séries, os rascunhos, o início e a conclusão são da VERSÃO do plano em que foram feitos. Se o treinador publica enquanto
  * o aluno treina e a versão nova entra na hora, tudo o que ele já marcou some da tela (continua gravado, na versão antiga).
  * Então a versão em uso fica até o treino acabar; a nova entra no primeiro pacote baixado depois (ou, sem internet, sai do
- * próprio aparelho: `retencao`). Enquanto isso, na versão antiga só dá para terminar o que já foi começado. Regra pura.
+ * próprio aparelho: `retencao`). Enquanto isso, na versão antiga só dá para terminar o que já foi começado. A ligação de um
+ * exercício (item 52) muda o `exercicioId` sem versão nova e espera o treino acabar do mesmo jeito, sem `retencao`. Regra pura.
  */
 
 /** Sem série marcada por este tempo, o treino em aberto deixa de segurar a versão. */
@@ -90,6 +92,12 @@ function ultimasSemPerder(salvas: Record<string, UltimaCarga> | undefined, novas
   return saida;
 }
 
+/** Na mesma versão, o que muda o `exercicioId` de um item é a ligação do treinador (item 52). */
+function mudouALigacao(a: ConteudoTreino, b: ConteudoTreino): boolean {
+  const ids = (c: ConteudoTreino) => todasAsSessoes(c).flatMap((s) => s.exercicios.map((e) => `${e.uid}:${e.exercicioId}`)).join();
+  return ids(a) !== ids(b);
+}
+
 /** O pacote a guardar e mostrar: o novo, com o treino em uso no lugar enquanto o aluno treina nele. */
 export function pacoteParaGuardar({ salvo, novo, andamento, hoje, agora, semFolga }: {
   salvo: PainelAluno | null;
@@ -106,23 +114,26 @@ export function pacoteParaGuardar({ salvo, novo, andamento, hoje, agora, semFolg
     ...(novo.ultimasCargasLivres && { ultimasCargasLivres: ultimasSemPerder(salvo.ultimasCargasLivres, novo.ultimasCargasLivres, hoje) }),
   };
   // Plano retirado (`treino` nulo) entra na hora: o treinador tirou o acesso a ele.
-  if (!salvo.treino || !novo.treino || salvo.treino.versaoId === novo.treino.versaoId) return pacote;
+  if (!salvo.treino || !novo.treino) return pacote;
   const versaoId = salvo.treino.versaoId;
+  const mesma = versaoId === novo.treino.versaoId;
+  if (mesma && !mudouALigacao(salvo.treino.conteudo, novo.treino.conteudo)) return pacote;
   if (!treinandoNaVersao(versaoId, andamento, agora, salvo.retencao?.terminar, semFolga)) return pacote;
-  // A lista é a da chegada da primeira versão nova: nada entra nela depois.
-  const terminar = salvo.retencao?.terminar ?? [...new Set([
-    ...marcasNaVersao(versaoId, andamento).keys(),
-    ...andamento.conclusoes.filter((c) => c.planoVersaoId === versaoId).map((c) => `${c.sessaoUid}|${c.data}`),
-  ])];
-  // A API só manda o histórico dos exercícios da versão nova: o dos que saíram dela vem do pacote guardado.
-  return {
+  // A API só manda o histórico dos exercícios de agora: o dos que saíram vem do pacote guardado.
+  const emUso: PainelAluno = {
     ...pacote,
     treino: salvo.treino,
-    retencao: { terminar, treino: novo.treino },
     ultimasCargas: { ...salvo.ultimasCargas, ...pacote.ultimasCargas },
     ...((salvo.ultimasCargasLivres || pacote.ultimasCargasLivres) && { ultimasCargasLivres: { ...salvo.ultimasCargasLivres, ...pacote.ultimasCargasLivres } }),
     ...((salvo.tiposDeCardio || novo.tiposDeCardio) && { tiposDeCardio: { ...salvo.tiposDeCardio, ...novo.tiposDeCardio } }),
     ...(novo.recordes && { recordes: { ...novo.recordes, exercicios: { ...salvo.recordes?.exercicios, ...novo.recordes.exercicios } } }),
     ...(novo.anteriores && { anteriores: { ...novo.anteriores, exercicios: { ...salvo.anteriores?.exercicios, ...novo.anteriores.exercicios } } }),
   };
+  if (mesma) return emUso;
+  // A lista é a da chegada da primeira versão nova: nada entra nela depois.
+  const terminar = salvo.retencao?.terminar ?? [...new Set([
+    ...marcasNaVersao(versaoId, andamento).keys(),
+    ...andamento.conclusoes.filter((c) => c.planoVersaoId === versaoId).map((c) => `${c.sessaoUid}|${c.data}`),
+  ])];
+  return { ...emUso, retencao: { terminar, treino: novo.treino } };
 }

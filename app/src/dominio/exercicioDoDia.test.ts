@@ -47,6 +47,12 @@ describe('exercicioDoDia', () => {
     expect(foiTrocado(principal, exercicioDoDia(principal, ctx([], null)))).toBe(false);
   });
 
+  it('item sem exercício da biblioteca: id de uma ligação desfeita nas séries de hoje não vira "troca desconhecida"', () => {
+    const digitado = { ...principal, exercicioId: null };
+    expect(exercicioDoDia(digitado, ctx([reg({ exercicioId: 'ligado-antes' })]))).toBe(digitado);
+    expect(exercicioDoDia(digitado, ctx([reg({ exercicioId: 'leg' })])).exercicioId).toBe('leg');
+  });
+
   it('série concluída com o exercicioId da alternativa fixa a troca (também a que veio do servidor), mesmo sem escolha', () => {
     const dia = exercicioDoDia(principal, ctx([reg({ exercicioId: 'leg' })]));
     expect(dia.exercicioId).toBe('leg');

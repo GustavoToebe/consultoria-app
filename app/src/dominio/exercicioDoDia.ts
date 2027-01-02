@@ -49,14 +49,16 @@ function concluidasDoDia(principal: Pick<ExercicioPlano, 'uid'>, ctx: ContextoDo
  * com outro `exercicioId` que não o do principal; só com séries do principal, vale o principal); sem série concluída,
  * vale `escolhida`, se for uma alternativa da lista ou da troca livre. A série com um id que o aparelho não conhece
  * (troca livre feita em outro aparelho) também fixa o dia, com o nome `NOME_DA_TROCA_DESCONHECIDA`: senão as próximas
- * séries iriam para o principal e o dia ficaria dividido em dois exercícios.
+ * séries iriam para o principal e o dia ficaria dividido em dois exercícios. Principal sem exercício da biblioteca não tem
+ * troca livre: um id fora das alternativas é de uma ligação desfeita (item 52), não uma troca.
  */
 export function exercicioDoDia(principal: ExercicioPlano, ctx: ContextoDoDia): ExercicioPlano {
   const alternativas = principal.alternativas ?? [];
   const nomes = ctx.nomesDaTrocaLivre ?? {};
   const feitas = concluidasDoDia(principal, ctx);
   const id = feitas.length
-    ? feitas.find((r) => r.exercicioId != null && r.exercicioId !== principal.exercicioId)?.exercicioId
+    ? feitas.find((r) => r.exercicioId != null && r.exercicioId !== principal.exercicioId
+      && (principal.exercicioId != null || alternativas.some((a) => a.exercicioId === r.exercicioId)))?.exercicioId
     : ctx.escolhida;
   if (!id || id === principal.exercicioId) return principal;
   const alternativa = alternativas.find((a) => a.exercicioId === id)

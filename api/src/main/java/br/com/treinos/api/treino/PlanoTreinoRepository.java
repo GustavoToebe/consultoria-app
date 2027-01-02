@@ -11,6 +11,8 @@ import java.util.UUID;
 public interface PlanoTreinoRepository extends PlanoRepositorio<PlanoTreino> {
 
     /** Quando o aluno recebeu o primeiro treino publicado (a versão mais antiga de qualquer plano de treino dele). */
+    List<PlanoTreino> findByAlunoIdIsNotNull();
+
     record PrimeiraPublicacao(UUID alunoId, Instant publicadoEm) {
     }
 

@@ -272,6 +272,11 @@ public record ConteudoTreino(
                     series, cadencia, isometriaSegundos, novo, equipamento, alternativas, perfilDeResistencia);
         }
 
+        public ExercicioPlano comExercicioId(UUID novo) {
+            return new ExercicioPlano(uid, novo, nome, modalidade, videoUrl, observacao, progressao, unidade,
+                    series, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas, perfilDeResistencia);
+        }
+
         public ExercicioPlano comEquipamento(String novo) {
             return new ExercicioPlano(uid, exercicioId, nome, modalidade, videoUrl, observacao, progressao, unidade,
                     series, cadencia, isometriaSegundos, grupoUid, novo, alternativas, perfilDeResistencia);

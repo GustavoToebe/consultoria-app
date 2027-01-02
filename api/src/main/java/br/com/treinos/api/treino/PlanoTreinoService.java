@@ -1,5 +1,7 @@
 package br.com.treinos.api.treino;
 
+import br.com.treinos.api.ligacoes.LigacoesDosPlanos;
+import br.com.treinos.api.ligacoes.RegrasDeLigacao;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
@@ -8,6 +10,7 @@ import br.com.treinos.api.planos.PlanoServiceBase;
 import br.com.treinos.api.planos.ResultadoValidacao;
 import br.com.treinos.api.receitas.ReceitaService;
 import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -51,12 +54,33 @@ public class PlanoTreinoService extends PlanoServiceBase<PlanoTreino, PlanoTrein
      */
     @Override
     protected ConteudoTreino paraGravarRascunho(ConteudoTreino novo, ConteudoTreino atual, PlanoTreino plano) {
+        // O editor devolve o id que veio da ligação: o conteúdo gravado não o carrega, para o desfazer continuar valendo.
+        novo = RegrasDeLigacao.retirar(novo, atual,
+                ligacoes.queOEditorPodeDevolver(plano.getId(), plano.getRascunhoAlteradoEm()));
         List<ResultadoValidacao.Problema> bloqueados = intervaladoBloqueado(novo);
         if (!bloqueados.isEmpty()) {
             throw new ValidacaoException(INTERVALADO_DESLIGADO, "PLANO_INVALIDO", ResultadoValidacao.comoCampos(bloqueados));
         }
         return novo;
     }
+
+    @Override
+    protected ConteudoTreino comLigacoes(UUID planoId, ConteudoTreino conteudo) {
+        return RegrasDeLigacao.aplicar(conteudo, ligacoes.doPlano(planoId));
+    }
+
+    @Override
+    protected void aoCopiar(PlanoTreino origem, PlanoTreino novo) {
+        ligacoes.copiar(origem.getId(), novo.getAlunoId(), novo.getId());
+    }
+
+    /** Por setter, como a liberação no serviço-base. */
+    @Autowired
+    void setLigacoes(LigacoesDosPlanos ligacoes) {
+        this.ligacoes = ligacoes;
+    }
+
+    private LigacoesDosPlanos ligacoes;
 
     /** Blocos de cardio com chave nova, um por caminho ({@code sessoes[i].exercicios[j].series[k].cardio}, ou com {@code semanas[w].} na frente); vazio com a chave ligada. */
     private List<ResultadoValidacao.Problema> intervaladoBloqueado(ConteudoTreino conteudo) {
