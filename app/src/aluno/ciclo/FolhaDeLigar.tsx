@@ -6,6 +6,7 @@ import type { CicloDaAluna } from '../../api/tipos';
 import { ehCicloDesligado } from '../../dominio/cicloDesligado';
 import {
   faltaNoMomento, NIVEIS_DO_CICLO, registroEmAndamento, TEXTO_DO_CONSENTIMENTO, VERSAO_CONSENTIMENTO, type CompartilhamentoDoCiclo,
+  type TipoDeMomento,
 } from '../../dominio/cicloMenstrual';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { novoUid } from '../../dominio/uid';
@@ -27,7 +28,9 @@ const OPCOES_DO_NIVEL = NIVEIS_DO_CICLO.map((n) => ({ ...n }));
  * Ligar o acompanhamento, ou revisar (quem já usava com o texto antigo): o aceite do texto atual, o momento e o que o treinador
  * vê. Momento e nível abrem sem nada marcado, inclusive na revisão, e o botão diz o que falta. Monte só com a folha aberta.
  */
-export function FolhaDeLigar({ dados, aoFechar, aoSalvar }: { dados: CicloDaAluna; aoFechar: () => void; aoSalvar: (dados: CicloDaAluna) => void }) {
+export function FolhaDeLigar({ dados, aoFechar, aoSalvar, aoEscolherMomento }: {
+  dados: CicloDaAluna; aoFechar: () => void; aoSalvar: (dados: CicloDaAluna) => void; aoEscolherMomento: (tipo: TipoDeMomento) => void;
+}) {
   const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
   const revisar = dados.ativo === true;
@@ -66,6 +69,7 @@ export function FolhaDeLigar({ dados, aoFechar, aoSalvar }: { dados: CicloDaAlun
       if (natural && duracao == null && novo.duracaoHabitual != null) novo = await configurarCiclo(null, novo.mostrarFases !== false);
       avisar(revisar ? 'Escolhas salvas.' : 'Acompanhamento ligado.', 'sucesso');
       aoSalvar(novo);
+      aoEscolherMomento(form.tipo);
     } catch (e) {
       setOcupado(false);
       if (!ehCicloDesligado(e)) avisar(textoDoErro(e), 'perigo');

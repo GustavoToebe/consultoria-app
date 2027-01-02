@@ -328,6 +328,8 @@ class ArquiteturaTest {
                                 "SessaoMidiaAlunoController",
                                 // Água que o próprio aluno marca no dia (hasRole ALUNO, sempre o da sessão); a leitura da equipe declara PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "AlunoAguaController",
+                                // Cuidados de saúde do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe está no CuidadoController.
+                                "AlunoCuidadoController",
                                 // Cardio do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe está no CardiosTreinadorController.
                                 "AlunoCardioController",
                                 // Alimentos da dieta que o próprio aluno marca e a preferência de marcar (hasRole ALUNO, sempre o da sessão); a leitura da equipe declara PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER.

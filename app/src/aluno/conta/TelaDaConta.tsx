@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, IdCard, KeyRound, LogOut, MessageCircle, SlidersHorizontal, Star, Users } from 'lucide-react-native';
+import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, HeartPulse, IdCard, KeyRound, LogOut, MessageCircle, SlidersHorizontal, Star, Users } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -57,9 +57,10 @@ import { LinhaExcluirConta } from './LinhaExcluirConta';
 import { PreferenciasDaAgua } from './PreferenciasDaAgua';
 import { BotaoDaPreviaDoAluno, PreviaDaAcaoDoAluno } from './PreviaDaAcaoDoAluno';
 import { LinhaRegistrosGuardados } from './LinhaRegistrosGuardados';
+import { DetalheMinhaSaude } from './DetalheMinhaSaude';
 import { alvoDaSecao, BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
 
-type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia' | 'academia';
+type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia' | 'academia' | 'saude';
 
 /** 24 px entre as peças, nas colunas e na pilha do celular. */
 const VAO = espaco(3);
@@ -108,6 +109,7 @@ export function TelaDaConta() {
   const pedidoDoAtalho = secao === CHAVE_DO_MEU_PERFIL;
   // "Complete sua data de nascimento", no ranking.
   const pedidoDosDados = secao === 'meus-dados';
+  const pedidoDaSaude = secao === 'saude';
   // O cartão da água abre as preferências pelo endereço (`?secao=aparencia`, 18/12), sem precisar de internet.
   const pedidoDaAparencia = secao === 'aparencia';
   // O "Minha academia" do exercício abre a folha pelo endereço (`?secao=academia`), também sem internet.
@@ -116,7 +118,7 @@ export function TelaDaConta() {
   // no histórico, e a volta traria o `?secao=` (e a folha) de novo.
   const [fechada, setFechada] = useState<string>();
   if (fechada && !secao) setFechada(undefined);
-  const detalhe: Detalhe | null = aberto ?? (fechada === secao && secao ? null : pedidoDoAtalho && online ? 'perfil' : pedidoDosDados && online ? 'dados' : pedidoDaAparencia ? 'aparencia' : pedidoDaAcademia ? 'academia' : null);
+  const detalhe: Detalhe | null = aberto ?? (fechada === secao && secao ? null : pedidoDoAtalho && online ? 'perfil' : pedidoDosDados && online ? 'dados' : pedidoDaAparencia ? 'aparencia' : pedidoDaAcademia ? 'academia' : pedidoDaSaude ? 'saude' : null);
   const fechar = () => {
     setAberto(null);
     if (pedidoDoAtalho || pedidoDosDados || pedidoDaAparencia || pedidoDaAcademia) {
@@ -135,6 +137,7 @@ export function TelaDaConta() {
     convite: convite !== 'oculto',
     contratos: existeContratosNaConta(sessao.contratosHabilitados, online, contratos),
     consultoria: !!contato,
+    saude: !sessao.offline,
     // Sem sessão no servidor (modo offline) não há exclusão: o cartão nem existe (vazio deixaria um vão).
     perigo: !sessao.offline,
   });
@@ -172,6 +175,12 @@ export function TelaDaConta() {
           {/* O WhatsApp é o botão acima (um só); a fileira traz só as redes. */}
           {contato?.redes.length ? <View style={estilos.redes}><RedesSociais modo="leitura" redes={contato.redes} /></View> : null}
         </BlocoDaConta>
+      </SecaoDaConta>
+    ),
+    saude: () => (
+      <SecaoDaConta chave="saude" titulo={titulo('saude')}>
+        <LinhaDaConta titulo="Minha saúde" resumo="Dor, alergia, lesão e outros cuidados que sua equipe precisa saber" Icone={HeartPulse}
+          aoTocar={() => setAberto('saude')} />
       </SecaoDaConta>
     ),
     app: () => (
@@ -229,6 +238,7 @@ export function TelaDaConta() {
         <SecoesEmColunas pecas={pecas} />
       </Tela>
       <SairDoAluno visivel={confirmandoSaida} aoFechar={() => setConfirmandoSaida(false)} />
+      {detalhe === 'saude' ? <DetalheMinhaSaude online={online} aoFechar={fechar} /> : null}
       {detalhe === 'perfil' ? <DetalheMeuPerfil perfil={perfil} dados={dados} online={online} focarReservar={pedidoDoAtalho} aoFechar={fechar} /> : null}
       {detalhe === 'dados' ? <DetalheMeusDados dados={dados} aoFechar={fechar} aoSalvarNascimento={() => { perfil.recarregar(); usoDoFeedback.recarregar(); }} /> : null}
       {detalhe === 'senha' && criarSenha ? <FolhaCriarSenha aoFechar={fechar} aoCriar={recarregarSenha} /> : null}

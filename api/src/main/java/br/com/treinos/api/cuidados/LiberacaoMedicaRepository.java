@@ -18,4 +18,10 @@ public interface LiberacaoMedicaRepository extends JpaRepository<LiberacaoMedica
     Optional<LiberacaoMedica> findByIdAndAlunoId(UUID id, UUID alunoId);
 
     Optional<LiberacaoMedica> findByAlunoIdAndPedidoId(UUID alunoId, UUID pedidoId);
+
+    /** A liberação de maior validade de cada aluno, quando já venceu. */
+    @org.springframework.data.jpa.repository.Query("select l from LiberacaoMedica l where l.validade < :hoje and not exists "
+            + "(select 1 from LiberacaoMedica o where o.alunoId = l.alunoId and o.id <> l.id and "
+            + "(o.validade is null or o.validade > l.validade or (o.validade = l.validade and o.id > l.id)))")
+    java.util.List<LiberacaoMedica> vencidas(java.time.LocalDate hoje);
 }

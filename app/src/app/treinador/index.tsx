@@ -75,6 +75,7 @@ import { useItensDoGoogle } from '../../treinador/googleAgenda/useGoogle';
 import { BlocoAniversarios } from '../../treinador/painel/BlocoAniversarios';
 import { AcoesDasNotas, CartaoNotasNoTreino, FolhaFiltroDasNotas } from '../../treinador/painel/CartaoNotasNoTreino';
 import { CartaoSemRegistro } from '../../treinador/painel/CartaoSemRegistro';
+import { CuidadosParaRevisar } from '../../treinador/painel/CuidadosParaRevisar';
 import { telaSemRegistro } from '../../api/semRegistro';
 import { treinandoAgora } from '../../api/treinoAoVivo';
 import { CartaoTreinandoAgora } from '../../treinador/painel/CartaoTreinandoAgora';
@@ -597,6 +598,7 @@ export default function InicioTreinador() {
               </View>
             ))
           )}
+          {rascunho ? null : <CuidadosParaRevisar />}
         </View>
 
         {folhaAberta && folha ? (

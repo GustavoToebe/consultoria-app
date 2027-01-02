@@ -27,6 +27,7 @@ import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
 import { abrirVideoDoExercicio } from '../../../../offline/videoDoExercicioDoAluno';
 import { useAluno, useAparelhosDoAluno, usePlacasDoExercicio } from '../../../../offline/AlunoProvider';
+import { SentiDor } from '../../../../aluno/SentiDor';
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
 import type { ExercicioPlano } from '../../../../api/tipos';
 import { placasDaSugestao, pesoEfetivoDaPlaca, textoDasPlacas } from '../../../../dominio/cargaEmPlacas';
@@ -353,6 +354,7 @@ export default function ExercicioDaSessao() {
           {emColunas ? null : cabecalho}
           <ExercicioAluno
             acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
+            acaoDor={<SentiDor exercicioId={e.exercicioId} exercicio={e.nome} data={data < dia.hoje ? data : dia.hoje} />}
             acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e)} cardio={cardio} />}
             key={`${e.uid}|${data}|${e.exercicioId ?? ''}`}
             exercicio={e}

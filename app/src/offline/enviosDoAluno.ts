@@ -10,6 +10,7 @@ import {
   enviarRegistros,
   enviarRegistrosMobilidade,
   enviarSessoesConcluidas,
+  relatarDor,
 } from '../api/rotas';
 import type { RepositorioLocal } from './repositorioLocal';
 import { Sincronizador, type EnvioDeConclusoes } from './sincronizacao';
@@ -37,5 +38,6 @@ export function criarSincronizador(
     meu(enviarPreferenciaDeAgua),
     meu(enviarAparelhosDoAluno),
     meu(enviarCardios),
+    meu(relatarDor),
   );
 }

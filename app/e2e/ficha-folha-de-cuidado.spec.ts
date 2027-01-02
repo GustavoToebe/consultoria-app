@@ -195,7 +195,7 @@ for (const largura of [390, 1280]) {
 
     test('falta confirmar: abrir e salvar sem mudar nada confirma, com a versão lida', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, largura, [DOR_INFORMADA]);
-      const folha = await editar(page, 'Dor, Lombar', 'Conferir e confirmar');
+      const folha = await editar(page, 'Dor, Lombar');
       await expect(folha.getByText(/^Falta confirmar\. Confira os dados/)).toBeVisible();
       await salvar(folha).click();
       await expect(folha).toHaveCount(0);

@@ -493,6 +493,7 @@ Uma branch por entrega, cada uma completa. Ordem: E1, E2, E3; depois E4 e E5 em 
   - Executor: `executor-front`. Jest: textos por nível. E2e: cada nível em cada lugar da tabela; sem permissão; o plano não muda ao tocar na faixa.
 - [ ] E6. **Ligação com os cuidados** (`ciclo-e6-cuidados`), depois do cadastro da frente A — commit/run: —
   - Executor: `executor`. API: só cria com o sim; recusar não cria; apagar o ciclo não apaga o cuidado. E2e: as duas respostas.
+  - 02/01, feito na pasta de trabalho dos cuidados (sem commit): `aluno/ciclo/OferecerCuidado`, pela folha de ligar e por "Mudar momento"; quem já tem o mesmo cuidado aberto não recebe a pergunta.
 
 Entre a E2 e a E5 a ficha já mostra o texto certo por nível, na linha e na folha de hoje. Nenhuma tela anuncia o que ainda não existe.
 

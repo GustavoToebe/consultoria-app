@@ -226,6 +226,12 @@ import type {
   ExportacaoDasAnotacoes,
   LiberacaoMedica,
   LiberacoesDoAluno,
+  AlertasDoTreino,
+  CuidadoDoAluno,
+  CuidadoInformado,
+  DorRelatada,
+  OrientacaoDeCuidado,
+  ParaRevisar,
   PastaResumo,
   PastaVigenteResposta,
   CopiarPastaRequest,
@@ -2248,6 +2254,36 @@ export const resolverCuidado = (alunoId: string, id: string, dados: { fim: strin
     metodo: "POST",
     corpo: dados,
   });
+
+/** Confirmar também responde o pedido de correção (mantém o registro). */
+export const confirmarCuidado = (alunoId: string, id: string, versao: number) =>
+  requisicao<Cuidado>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}/confirmar`, { metodo: "POST", corpo: { versao } });
+
+export const descartarCuidado = (alunoId: string, id: string, versao: number, motivo: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}/descartar`, { metodo: "POST", corpo: { versao, motivo } });
+
+export const cuidadosParaRevisar = () => requisicao<ParaRevisar[]>("/cuidados/para-revisar");
+
+export const alertasDoTreino = (alunoId: string) =>
+  requisicao<AlertasDoTreino>(`/alunos/${seg(alunoId)}/cuidados/exercicios`);
+
+export const meusCuidados = () => requisicao<CuidadoDoAluno[]>("/aluno/cuidados");
+
+export const informarCuidado = (dados: CuidadoInformado) =>
+  requisicao<CuidadoDoAluno>("/aluno/cuidados", { metodo: "POST", corpo: dados });
+
+export const alterarMeuCuidado = (id: string, dados: CuidadoInformado) =>
+  requisicao<CuidadoDoAluno>(`/aluno/cuidados/${seg(id)}`, { metodo: "PUT", corpo: dados });
+
+export const pedirCorrecaoDoCuidado = (id: string, texto: string) =>
+  requisicao<void>(`/aluno/cuidados/${seg(id)}/correcao`, { metodo: "POST", corpo: { texto } });
+
+export const relatarDor = (dados: DorRelatada) => requisicao<void>("/aluno/cuidados/dor", { metodo: "POST", corpo: dados });
+
+export const orientacoesDeCuidado = () => requisicao<OrientacaoDeCuidado[]>("/planejamento/orientacoes");
+
+export const salvarOrientacao = (dados: Omit<OrientacaoDeCuidado, "versao"> & { versao: number | null }) =>
+  requisicao<OrientacaoDeCuidado[]>("/planejamento/orientacoes", { metodo: "PUT", corpo: dados });
 
 export const excluirCuidado = (alunoId: string, id: string) =>
   requisicao<void>(`/alunos/${seg(alunoId)}/cuidados/${seg(id)}`, {

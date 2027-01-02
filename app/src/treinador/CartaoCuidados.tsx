@@ -1,10 +1,10 @@
 import {
-  Baby, Ban, Bandage, CircleCheck, Ellipsis, Flower2, HeartPulse, MilkOff, Pencil, Pill, Plus, Scissors, Trash2, WheatOff, Zap, type LucideIcon,
+  Baby, Ban, Bandage, Check, CircleCheck, Ellipsis, Flower2, HeartPulse, MilkOff, Pencil, Pill, Plus, Scissors, Trash2, WheatOff, X, Zap, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { excluirCuidado, listarCuidados, resolverCuidado } from '../api/rotas';
+import { confirmarCuidado, descartarCuidado, excluirCuidado, listarCuidados, resolverCuidado } from '../api/rotas';
 import type { Cuidado, TipoDeCuidado } from '../api/tipos';
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../dominio/cuidados';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
 import { observacaoLonga } from '../dominio/fichaDados';
+import { origemDoCuidado, textoDoRelato } from '../dominio/minhaSaude';
 import { dataParaTela, SEM_DADO } from '../dominio/formatos';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -20,6 +21,7 @@ import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
 import { AtalhoDeData } from '../ui/AtalhoDeData';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
+import { Campo } from '../ui/Campo';
 import { CampoData } from '../ui/Campos';
 import { Cartao } from '../ui/Cartao';
 import { Divisor } from '../ui/Divisor';
@@ -47,6 +49,7 @@ const ICONE_DO_TIPO: Record<TipoDeCuidado, LucideIcon> = {
 type Aberto =
   | { tipo: 'folha'; cuidado: Cuidado | null; foco?: 'nivel' | 'orientacao' }
   | { tipo: 'resolver'; cuidado: Cuidado }
+  | { tipo: 'descartar'; cuidado: Cuidado }
   | { tipo: 'excluir'; cuidado: Cuidado };
 
 /**
@@ -84,6 +87,13 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
     aoEditar: (cuidado, foco) => setAberto({ tipo: 'folha', cuidado, foco }),
     aoResolver: (cuidado) => setAberto({ tipo: 'resolver', cuidado }),
     aoExcluir: (cuidado) => { setErroExcluir(null); setAberto({ tipo: 'excluir', cuidado }); },
+    aoDescartar: (cuidado) => setAberto({ tipo: 'descartar', cuidado }),
+    aoConfirmar: (cuidado) => {
+      setErroExcluir(null);
+      confirmarCuidado(alunoId, cuidado.id, cuidado.versao)
+        .then(() => { avisar(cuidado.situacao === 'INFORMADO' ? 'Cuidado confirmado.' : 'Registro mantido.', 'sucesso'); recarregar(); },
+          (e: unknown) => { setErroExcluir(e); recarregar(); });
+    },
   };
 
   return (
@@ -96,7 +106,7 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
       {/* Vazio em uma linha (30/12): o bloco alto desequilibrava as colunas da ficha. */}
       {dados && !contagem ? <Texto variante="suave">Nenhum cuidado cadastrado</Texto> : null}
       {/* Sem os alertas (A5), o cadastro não pode passar falsa segurança. */}
-      {emAberto.length > 0 ? <Texto variante="pequeno">O app não confere treino nem mobilidade com estes cuidados. Na dieta, confira sempre o rótulo.</Texto> : null}
+      {emAberto.length > 0 ? <Texto variante="pequeno">O app não confere a mobilidade com estes cuidados, e no treino o aviso depende do que está classificado. Na dieta, confira sempre o rótulo.</Texto> : null}
       {emAberto.filter((c) => c.anotacaoARevisar).map((c) => (
         <Alerta key={c.id} tom="atencao" titulo={tituloDoCuidado(c)}
           texto="Esta anotação é interna e o Over não lê. Se houver restrição de treino, passe para a orientação.">
@@ -118,6 +128,10 @@ export function CartaoCuidados({ alunoId, anonimizado, esticar }: {
       {aberto?.tipo === 'folha' ? (
         <FolhaCuidado alunoId={alunoId} cuidado={aberto.cuidado} foco={aberto.foco} aoFechar={fechar}
           aoRecarregar={() => { fechar(); recarregar(); }} aoSalvar={() => pronto(aberto.cuidado ? 'Cuidado salvo.' : 'Cuidado cadastrado.')} />
+      ) : null}
+      {aberto?.tipo === 'descartar' ? (
+        <PainelDescartar alunoId={alunoId} cuidado={aberto.cuidado} aoFechar={fechar} aoDescartar={() => pronto('Cuidado descartado.')}
+          aoRecarregar={() => { fechar(); recarregar(); }} />
       ) : null}
       {aberto?.tipo === 'resolver' ? (
         <PainelResolver alunoId={alunoId} cuidado={aberto.cuidado} aoFechar={fechar} aoResolver={() => pronto('Marcado como resolvido.')}
@@ -154,6 +168,8 @@ interface AcoesDaLinha {
   aoEditar: (c: Cuidado, foco?: 'nivel' | 'orientacao') => void;
   aoResolver: (c: Cuidado) => void;
   aoExcluir: (c: Cuidado) => void;
+  aoConfirmar: (c: Cuidado) => void;
+  aoDescartar: (c: Cuidado) => void;
 }
 
 function TabelaDeCuidados({ rotulo, cuidados, ...acoes }: { rotulo: string; cuidados: Cuidado[] } & AcoesDaLinha) {
@@ -196,6 +212,9 @@ function OQueE({ cuidado: c }: { cuidado: Cuidado }) {
       <View style={estilos.textos}>
         <Texto variante="subtitulo">{tituloDoCuidado(c)}</Texto>
         {detalhe ? <Texto variante="suave">{detalhe}</Texto> : null}
+        <Texto variante="pequeno">{origemDoCuidado(c)}</Texto>
+        {c.relatos?.length ? <Observacao rotulo="Dor relatada" texto={c.relatos.map(textoDoRelato).join('; ')} /> : null}
+        {c.correcaoPedida ? <Observacao rotulo="Pedido de correção" texto={c.correcaoPedida} /> : null}
         {c.orientacao ? <Observacao rotulo="Orientação" texto={c.orientacao} /> : null}
         {c.anotacaoInterna ? <Observacao rotulo="Anotação interna" texto={c.anotacaoInterna} /> : null}
       </View>
@@ -223,7 +242,7 @@ function Observacao({ rotulo, texto }: { rotulo: string; texto: string }) {
 }
 
 /** ⋯ do cuidado, só com `ALUNO_SENSIVEL_ALTERAR`. No celular, o que abre depois espera o menu fechar. */
-function MaisAcoes({ cuidado, podeAlterar, aoEditar, aoResolver, aoExcluir }: { cuidado: Cuidado } & AcoesDaLinha) {
+function MaisAcoes({ cuidado, podeAlterar, aoEditar, aoResolver, aoExcluir, aoConfirmar, aoDescartar }: { cuidado: Cuidado } & AcoesDaLinha) {
   const [menu, setMenu] = useState(false);
   if (!podeAlterar) return null;
   const depois = (f: () => void) => (Platform.OS === 'web' ? f() : setTimeout(f, 350));
@@ -233,14 +252,38 @@ function MaisAcoes({ cuidado, podeAlterar, aoEditar, aoResolver, aoExcluir }: { 
       <IconeBotao Icone={Ellipsis} rotulo={`Mais ações: ${nome}`} aoTocar={() => setMenu(true)} />
       {menu ? (
         <FolhaDeAcoes titulo={nome} aoFechar={() => setMenu(false)} acoes={[
-          cuidado.situacao === 'INFORMADO'
-            ? { rotulo: 'Conferir e confirmar', detalhe: 'Abre o cadastro; salvar confirma', Icone: Pencil, aoTocar: () => depois(() => aoEditar(cuidado)) }
-            : { rotulo: 'Editar', Icone: Pencil, aoTocar: () => depois(() => aoEditar(cuidado)) },
+          cuidado.situacao === 'INFORMADO' && { rotulo: 'Confirmar', Icone: Check, aoTocar: () => depois(() => aoConfirmar(cuidado)) },
+          !!cuidado.correcaoPedida && cuidado.situacao !== 'INFORMADO'
+            && { rotulo: 'Manter como está', detalhe: 'Responde o pedido de correção sem mudar o registro', Icone: Check, aoTocar: () => depois(() => aoConfirmar(cuidado)) },
+          { rotulo: 'Editar', Icone: Pencil, aoTocar: () => depois(() => aoEditar(cuidado)) },
+          cuidado.situacao === 'INFORMADO' && { rotulo: 'Descartar', detalhe: 'Pede o motivo, que o aluno não vê', Icone: X, aoTocar: () => depois(() => aoDescartar(cuidado)) },
           cuidado.situacao !== 'RESOLVIDO' && { rotulo: 'Marcar como resolvido', Icone: CircleCheck, aoTocar: () => depois(() => aoResolver(cuidado)) },
           { rotulo: 'Excluir cuidado', Icone: Trash2, perigo: true, aoTocar: () => depois(() => aoExcluir(cuidado)) },
         ]} />
       ) : null}
     </>
+  );
+}
+
+/** "Descartar": pede o motivo, que fica só com a consultoria. */
+function PainelDescartar({ alunoId, cuidado, aoFechar, aoDescartar, aoRecarregar }: {
+  alunoId: string; cuidado: Cuidado; aoFechar: () => void; aoDescartar: () => void; aoRecarregar: () => void;
+}) {
+  const [motivo, setMotivo] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<unknown>(null);
+  const descartar = () => {
+    setEnviando(true);
+    setErro(null);
+    descartarCuidado(alunoId, cuidado.id, cuidado.versao, motivo.trim()).then(aoDescartar, (e: unknown) => { setEnviando(false); setErro(e); });
+  };
+  return (
+    <PainelConfirmacao visivel titulo="Descartar este cuidado?" perigo mensagem={`${nomeCompleto(cuidado)}. Para o aluno aparece “Encerrado pela equipe”.`}
+      rotuloConfirmar="Descartar" carregando={enviando} desabilitado={!motivo.trim()} motivo="Escreva o motivo" aoConfirmar={descartar} aoCancelar={aoFechar}>
+      <Campo rotulo="Motivo (o aluno não vê)" valor={motivo} aoMudar={setMotivo} maxLength={500} linhas={3} />
+      {erro ? <MensagemErro texto={textoDoErro(erro)}
+        acao={codigoApi(erro) === 'CONFLITO_EDICAO' ? { rotulo: 'Descartar e recarregar', aoTocar: aoRecarregar } : undefined} /> : null}
+    </PainelConfirmacao>
   );
 }
 

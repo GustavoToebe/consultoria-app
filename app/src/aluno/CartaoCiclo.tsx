@@ -8,6 +8,7 @@ import { textoDoErro } from '../ui/erros';
 import { Texto } from '../ui/Texto';
 import { BaixarOuApagar } from './ciclo/BaixarOuApagar';
 import { FolhaDeLigar } from './ciclo/FolhaDeLigar';
+import { CUIDADO_DO_MOMENTO, OferecerCuidado } from './ciclo/OferecerCuidado';
 import { BlocoDaConta, SecaoDaConta } from './conta/SecaoDaConta';
 import { useCicloDaAluna } from './useCicloDaAluna';
 
@@ -24,6 +25,7 @@ export function CartaoCiclo() {
 
 function CartaoCicloLigado({ ciclo }: { ciclo: ReturnType<typeof useCicloDaAluna> }) {
   const [ativar, setAtivar] = useState(false);
+  const [oferecer, setOferecer] = useState<string | null>(null);
   if (!ciclo.dados) return ciclo.erro ? <MensagemErro texto={textoDoErro(ciclo.erro)} tentarDeNovo={ciclo.recarregar} /> : null;
   if (!ciclo.dados.disponivel) return null;
   if (!ciclo.online) {
@@ -58,8 +60,10 @@ function CartaoCicloLigado({ ciclo }: { ciclo: ReturnType<typeof useCicloDaAluna
       )}
       {ativar ? (
         <FolhaDeLigar dados={ciclo.dados} aoFechar={() => setAtivar(false)}
-          aoSalvar={(dados) => { setAtivar(false); ciclo.definir(dados); ciclo.recarregar(); }} />
+          aoSalvar={(dados) => { setAtivar(false); ciclo.definir(dados); ciclo.recarregar(); }}
+          aoEscolherMomento={(tipo) => setOferecer(CUIDADO_DO_MOMENTO[tipo] ?? null)} />
       ) : null}
+      {oferecer ? <OferecerCuidado oQue={oferecer} aoFechar={() => setOferecer(null)} /> : null}
       </BlocoDaConta>
     </SecaoDaConta>
   );

@@ -41,7 +41,20 @@ public class CuidadoSaude {
 
     public enum Nivel { NAO_USAR, COM_CUIDADO, SO_INFORMAR }
 
-    public enum Regiao { OMBRO, COTOVELO, PUNHO, CERVICAL, TORACICA, LOMBAR, QUADRIL, JOELHO, TORNOZELO, PE, OUTRA }
+    public enum Regiao {
+        OMBRO("Ombro"), COTOVELO("Cotovelo"), PUNHO("Punho"), CERVICAL("Cervical"), TORACICA("Torácica"), LOMBAR("Lombar"),
+        QUADRIL("Quadril"), JOELHO("Joelho"), TORNOZELO("Tornozelo"), PE("Pé"), OUTRA("Outra");
+
+        private final String rotulo;
+
+        Regiao(String rotulo) {
+            this.rotulo = rotulo;
+        }
+
+        String rotulo() {
+            return rotulo;
+        }
+    }
 
     public enum Lado { DIREITO, ESQUERDO, AMBOS }
 
@@ -65,8 +78,8 @@ public class CuidadoSaude {
         }
     }
 
-    /** As outras origens (aluno, anamnese, atualização, treino) são da entrega A2. */
-    public enum Origem { FICHA }
+    /** {@code FICHA}: a equipe; {@code ALUNO}: o aluno pelo app; {@code TREINO}: "Senti dor" durante o treino. */
+    public enum Origem { FICHA, ALUNO, TREINO }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -126,6 +139,23 @@ public class CuidadoSaude {
         this.confirmadoPor = usuarioId;
         this.confirmadoEm = agora;
         this.revisao = 1;
+    }
+
+    /** Informado pelo aluno: fica "Falta confirmar" até alguém da equipe olhar. */
+    static CuidadoSaude informado(UUID alunoId, DadosDoCuidado dados, Origem origem, UUID usuarioId, Instant agora, UUID pedidoId) {
+        CuidadoSaude c = new CuidadoSaude(alunoId, dados.comSituacao(Situacao.INFORMADO), usuarioId, agora, pedidoId);
+        c.origem = origem;
+        c.confirmadoPor = null;
+        c.confirmadoEm = null;
+        return c;
+    }
+
+    /** Quem da equipe salva um cuidado informado também o confirma. */
+    void confirmadoPor(UUID usuarioId, Instant agora) {
+        if (confirmadoEm == null && dados.ativo()) {
+            confirmadoPor = usuarioId;
+            confirmadoEm = agora;
+        }
     }
 
     public void alterar(DadosDoCuidado novos) {

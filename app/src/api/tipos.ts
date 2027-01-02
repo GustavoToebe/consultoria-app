@@ -1818,7 +1818,7 @@ export interface DadosDoCuidado {
 export interface Cuidado extends Omit<DadosDoCuidado, 'situacao' | 'pedidoId'> {
   id: string;
   situacao: SituacaoDoCuidado;
-  origem: 'FICHA';
+  origem: OrigemDoCuidado;
   informadoPor: string | null;
   informadoEm: string;
   confirmadoEm: string | null;
@@ -1826,6 +1826,99 @@ export interface Cuidado extends Omit<DadosDoCuidado, 'situacao' | 'pedidoId'> {
   versao: number;
   /** Observação trazida da lesão antiga que o treinador ainda não revisou. */
   anotacaoARevisar?: boolean;
+  /** Os "Senti dor" que caíram neste cuidado, do mais antigo para o mais novo. */
+  relatos?: RelatoDeDor[];
+  /** O texto que o aluno mandou e a equipe ainda não respondeu. */
+  correcaoPedida?: string | null;
+}
+
+/** `FICHA`: a equipe; `ALUNO`: o aluno pelo app; `TREINO`: "Senti dor". */
+export type OrigemDoCuidado = 'FICHA' | 'ALUNO' | 'TREINO';
+
+export interface RelatoDeDor { em: string; intensidade: number; exercicio: string | null }
+
+/** O que o aluno informa (`/aluno/cuidados`): sem nível, orientação nem anotação. */
+export interface CuidadoInformado {
+  tipo: TipoDeCuidado;
+  codigo?: Alergeno | null;
+  nomeDoAlimento?: string | null;
+  oQue?: string | null;
+  regiao?: RegiaoDoCorpo | null;
+  regiaoTexto?: string | null;
+  lado?: LadoDoCorpo | null;
+  gravidadeInformada?: string | null;
+  inicio?: string | null;
+  versao?: number;
+  pedidoId?: string;
+}
+
+/** A resposta do aluno: nunca a anotação interna, o nível nem o motivo do descarte. */
+export interface CuidadoDoAluno {
+  id: string;
+  tipo: TipoDeCuidado;
+  codigo: Alergeno | null;
+  nomeDoAlimento: string | null;
+  oQue: string | null;
+  regiao: RegiaoDoCorpo | null;
+  regiaoTexto: string | null;
+  lado: LadoDoCorpo | null;
+  gravidadeInformada: string | null;
+  intensidade: number | null;
+  inicio: string | null;
+  situacao: SituacaoDoCuidado;
+  orientacao: string | null;
+  origem: OrigemDoCuidado;
+  informadoPor: string | null;
+  informadoEm: string;
+  versao: number;
+  correcaoPedida: boolean;
+  grupoDoAlimento: string | null;
+}
+
+export interface DorRelatada {
+  pedidoId: string;
+  regiao: RegiaoDoCorpo;
+  regiaoTexto: string | null;
+  lado: LadoDoCorpo | null;
+  intensidade: number;
+  data: string;
+  exercicioId: string | null;
+}
+
+export interface ParaRevisar {
+  alunoId: string;
+  alunoNome: string;
+  motivo: 'FALTA_CONFIRMAR' | 'SENTI_DOR' | 'CORRECAO_PEDIDA' | 'LIBERACAO_VENCIDA';
+  titulo: string;
+  em: string;
+}
+
+export type AlvoDaOrientacao = 'ALERGENO' | 'REGIAO' | 'CONDICAO';
+export type MarcaDeExercicio = 'IMPACTO' | 'ACIMA_DA_CABECA' | 'CARGA_NA_COLUNA';
+
+export interface OrientacaoDeCuidado {
+  alvoTipo: AlvoDaOrientacao;
+  alvoCodigo: string;
+  texto: string | null;
+  nivelPadrao: NivelDoCuidado | null;
+  evitar: string | null;
+  preferir: string | null;
+  evitarMarcas: MarcaDeExercicio[];
+  versao: number;
+}
+
+export interface AlertasDoTreino {
+  /** Quem não vê dados sensíveis recebe só os ids, sem motivo. */
+  restrito: boolean;
+  cuidados: {
+    id: string; titulo: string; nivel: NivelDoCuidado | null; informadoPor: string | null; origem: OrigemDoCuidado; informadoEm: string;
+    orientacao: string | null; orientacaoDaConsultoria: string | null;
+  }[];
+  /** Lesão ou dor em região sem exercício classificado: não gera aviso. */
+  semAlerta: string[];
+  exercicios: { exercicioId: string; naoUsar: boolean; motivos: { cuidadoId: string; como: 'PRINCIPAL' | 'APOIO' | 'MARCA'; detalhe: string }[] }[];
+  /** Exercícios sem classificação: "Regiões não informadas". */
+  semRegioes: string[];
 }
 
 /** `GET /alunos/{id}/exportacao/anotacoes-internas`: só a equipe; nunca entregue ao aluno. */

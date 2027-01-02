@@ -9,7 +9,7 @@ import type { CicloDaAluna, MomentoDoCicloApi } from '../../api/tipos';
 import { ehCicloDesligado } from '../../dominio/cicloDesligado';
 import {
   AJUDA_MOSTRAR_FASES, comoMudarMomento, configDoCiclo, ehCicloNatural, faltaNoMomento, NIVEIS_DO_CICLO, registroEmAndamento, textoDoMomento,
-  type CompartilhamentoDoCiclo,
+  type CompartilhamentoDoCiclo, type TipoDeMomento,
 } from '../../dominio/cicloMenstrual';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
@@ -32,7 +32,9 @@ import { CamposDoMomento, fimAGravar, type FormDoMomento } from './CamposDoMomen
 type Agir = (pedido: Promise<unknown>, ok: string) => Promise<boolean>;
 
 /** Momento e histórico, o que o treinador vê, duração, fases, lembrete, baixar, desligar e apagar. Monte só com a folha aberta. */
-export function FolhaDeConfiguracoes({ dados, aoFechar, aoMudar }: { dados: CicloDaAluna; aoFechar: () => void; aoMudar: () => void }) {
+export function FolhaDeConfiguracoes({ dados, aoFechar, aoMudar, aoEscolherMomento }: {
+  dados: CicloDaAluna; aoFechar: () => void; aoMudar: () => void; aoEscolherMomento: (tipo: TipoDeMomento) => void;
+}) {
   const { avisar } = useAviso();
   const config = configDoCiclo(dados);
   const natural = ehCicloNatural(config.momentos, config.hoje);
@@ -44,7 +46,7 @@ export function FolhaDeConfiguracoes({ dados, aoFechar, aoMudar }: { dados: Cicl
   );
   return (
     <Folha visivel titulo="Configurações do ciclo" aoFechar={aoFechar}>
-      {dados.revisaoPendente ? null : <MeuMomento dados={dados} hoje={config.hoje} agir={agir} />}
+      {dados.revisaoPendente ? null : <MeuMomento dados={dados} hoje={config.hoje} agir={agir} aoEscolherMomento={aoEscolherMomento} />}
       <OQueOTreinadorVe dados={dados} agir={agir} />
       {natural ? (
         <View style={estilos.bloco}>
@@ -66,7 +68,9 @@ export function FolhaDeConfiguracoes({ dados, aoFechar, aoMudar }: { dados: Cicl
   );
 }
 
-function MeuMomento({ dados, hoje, agir }: { dados: CicloDaAluna; hoje: string; agir: Agir }) {
+function MeuMomento({ dados, hoje, agir, aoEscolherMomento }: {
+  dados: CicloDaAluna; hoje: string; agir: Agir; aoEscolherMomento: (tipo: TipoDeMomento) => void;
+}) {
   const momentos = dados.momentos ?? [];
   const aberta = registroEmAndamento(dados.registros ?? []);
   const [form, setForm] = useState<(FormDoMomento & { id: string }) | null>(null);
@@ -86,7 +90,10 @@ function MeuMomento({ dados, hoje, agir }: { dados: CicloDaAluna; hoje: string; 
     };
     const ok = await agir(troca(), 'Momento salvo.');
     setOcupado(false);
-    if (ok) setForm(null);
+    if (ok) {
+      setForm(null);
+      aoEscolherMomento(tipo);
+    }
   };
   return (
     <View style={estilos.bloco}>

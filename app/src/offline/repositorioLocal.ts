@@ -1,4 +1,4 @@
-import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, RefeicaoMarcada, RefeicaoDoDiaMarcado, MarcacaoDoDiaEnvio, MarcacaoDeAgua, PreferenciaDeAgua, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, RegistroCardio, TipoDeRegistroDeCardio, Cardio } from '../api/tipos';
+import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, RefeicaoMarcada, RefeicaoDoDiaMarcado, MarcacaoDoDiaEnvio, MarcacaoDeAgua, PreferenciaDeAgua, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, RegistroCardio, TipoDeRegistroDeCardio, Cardio, DorRelatada } from '../api/tipos';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import type { TimerDoBloco } from '../dominio/cardio';
 import { chaveDoCardio } from '../dominio/registroDeCardio';
@@ -442,6 +442,11 @@ export interface RepositorioLocal {
   /** O servidor recusou a mobilidade inteira (fora do plano): os pendentes viram FALHOU com o motivo, para não repetir em laço. */
   recusarPendentesDaMobilidade(motivo: string): Promise<void>;
   /** Água marcada, na ordem em que foi criada. */
+  /** "Senti dor" (cuidados): sai na mesma sincronização, com a chave que impede o reenvio de duplicar. */
+  registrarDor(dor: DorRelatada): Promise<void>;
+  /** Os relatos ainda não aceitos pelo servidor, do mais antigo para o mais novo. */
+  pendentesDor(): Promise<DorRelatada[]>;
+  removerDor(pedidoId: string): Promise<void>;
   listarAgua(): Promise<RegistroAguaLocal[]>;
   /** Grava a água do dia no aparelho na hora. O mesmo dia mantém o mesmo id e só troca os mililitros. */
   registrarAgua(dados: DadosAgua): Promise<RegistroAguaLocal>;
@@ -985,6 +990,24 @@ export class RepositorioChaveValor implements RepositorioLocal {
 
   listarAgua(): Promise<RegistroAguaLocal[]> {
     return this.emFila(async () => (await this.lerJson<RegistroAguaLocal[]>('registrosAgua', [])).map((r) => ({ ...r, registros: r.registros ?? null })));
+  }
+
+  registrarDor(dor: DorRelatada): Promise<void> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<DorRelatada[]>('doresRelatadas', []);
+      await this.gravarJson('doresRelatadas', [...lista.filter((d) => d.pedidoId !== dor.pedidoId), dor]);
+    });
+  }
+
+  pendentesDor(): Promise<DorRelatada[]> {
+    return this.emFila(() => this.lerJson<DorRelatada[]>('doresRelatadas', []));
+  }
+
+  removerDor(pedidoId: string): Promise<void> {
+    return this.emFila(async () => {
+      const lista = await this.lerJson<DorRelatada[]>('doresRelatadas', []);
+      await this.gravarJson('doresRelatadas', lista.filter((d) => d.pedidoId !== pedidoId));
+    });
   }
 
   registrarAgua(dados: DadosAgua): Promise<RegistroAguaLocal> {
@@ -1612,7 +1635,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const preferenciaPendente = (await this.lerJson<PreferenciaDeMarcacaoLocal | null>('preferenciaDeMarcacao', null))?.situacao === 'LOCAL';
       const aguaPendente = (await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null))?.situacao === 'LOCAL';
       const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', [])));
-      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + cardios.length + aparelhos.length + notas.length + midias.length + placas.length + digitados + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
+      const dores = await this.lerJson<DorRelatada[]>('doresRelatadas', []);
+      const total = dores.length + series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + cardios.length + aparelhos.length + notas.length + midias.length + placas.length + digitados + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
       // Grava a fila e a marca antes de apagar o resto: uma falha no meio não perde registro. Os depósitos ficam
       // só com o que está LOCAL (um vazio sai de vez: a chave entra na lista do que fica e levaria os enviados junto).
       // O início do treino (`iniciosDeTreino`) não é fila: sai junto com o resto.
@@ -1620,7 +1644,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
         for (const [nome, lista] of [
           ['registros', series], ['registrosMobilidade', mobilidade], ['sessoesConcluidas', conclusoes], ['registrosAgua', agua],
           ['marcacoesDaDieta', marcacoes], ['aparelhos', aparelhos], ['registrosCardio', cardios],
-          ['notasDeExercicio', notas], ['midias', midias],
+          ['notasDeExercicio', notas], ['midias', midias], ['doresRelatadas', dores],
         ] as const) {
           if (lista.length) await this.kv.gravar(this.chave(nome), JSON.stringify(lista));
           else await this.kv.apagar([this.chave(nome)]);
@@ -1693,7 +1717,7 @@ export const SOBREVIVEM_AO_SAIR: readonly string[] = ['preferencias', 'passeioVi
 /** Linha guardada antes de a marcação virar por refeição (sem `refeicoesMarcadas`): é descartada, nunca lida. */
 const noFormatoAtual = (r: MarcacaoDoDiaLocal) => Array.isArray(r.refeicoesMarcadas);
 
-export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'rascunhosDeSerie', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'registrosCardio', 'notasDeExercicio', 'midias', 'placasDoAluno', 'filaRetida'];
+export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'rascunhosDeSerie', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'aparelhos', 'registrosCardio', 'notasDeExercicio', 'midias', 'placasDoAluno', 'doresRelatadas', 'filaRetida'];
 
 /** Na sessão recusada ficam os aparelhos com edição ainda não enviada, sem as últimas montagens (o servidor as tem nas séries). */
 export const aparelhosRetidos = (aparelhos: readonly AparelhoLocal[]): AparelhoLocal[] =>

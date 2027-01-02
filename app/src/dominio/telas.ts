@@ -87,6 +87,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'anamneses', rotulo: 'Anamneses', href: '/treinador/planejamento?aba=anamnese', palavras: ['anamnese', 'questionario inicial', 'formulario inicial', 'avaliacao inicial', 'perguntas'], permissao: 'QUESTIONARIO_LER', acao: true, lugar: 'Planejamento › Formulários' },
   { id: 'perguntas-inscricao', rotulo: 'Perguntas da inscrição', href: '/treinador/planejamento?aba=inscricao', palavras: ['quero ser aluno', 'inscricao', 'formulario de inscricao', 'perguntas da inscricao', 'interessados'], permissao: 'QUESTIONARIO_LER', acao: true, lugar: 'Planejamento › Formulários' },
   { id: 'nova-anamnese', rotulo: 'Nova anamnese', href: '/treinador/planejamento?aba=anamnese&novo=1', palavras: ['criar anamnese', 'nova anamnese', 'adicionar anamnese'], permissao: 'QUESTIONARIO_ALTERAR', acao: true, lugar: 'Planejamento › Formulários' },
+  { id: 'orientacoes-de-cuidado', rotulo: 'Orientações de cuidado', href: '/treinador/planejamento/orientacoes', palavras: ['saude', 'alergia', 'intolerancia', 'lesao', 'cuidados', 'restricao'], permissao: 'MODELO_LER', acao: true, lugar: 'Planejamento' },
   { id: 'convidar-membro', rotulo: 'Convidar membro', href: '/treinador/equipe', palavras: ['convidar', 'novo usuario', 'adicionar membro', 'novo membro', 'convite da equipe'], permissao: 'USUARIO_ALTERAR', acao: true, funcionalidade: 'EQUIPE', lugar: 'Configurações › Equipe' },
 ];
 
@@ -233,6 +234,7 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   ['/treinador/configuracoes/financeiro-homologacao', 'Homologação e Conta de Repasse'],
   ['/treinador/documentos/personalizar', 'Personalizar documentos'],
   ['/treinador/planejamento/modelo', 'Modelo'],
+  ['/treinador/planejamento/orientacoes', 'Orientações de cuidado'],
   ['/treinador/planejamento/questionario', 'Questionário'],
   ['/treinador/treinos', 'Plano de treino'],
   ['/treinador/dietas', 'Plano de dieta'],

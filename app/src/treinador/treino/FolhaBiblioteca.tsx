@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { listarExercicios } from '../../api/rotas';
@@ -21,6 +21,7 @@ import { DesenhoDaCaixa, LinhaDaLista } from '../../ui/LinhaDaLista';
 import { Texto } from '../../ui/Texto';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { CHAVE_DOS_EXERCICIOS } from '../plano/cacheDosPlanos';
+import { AlertaDeCuidado, useAlertasDaEscolha } from '../../ui/AlertaDeCuidado';
 import { LADO_DA_MINIATURA, LegendaDasModalidades, LinhaDoExercicio, PainelDeExercicios } from '../biblioteca/ModalidadeDoExercicio';
 import { FolhaDeEscolhaDaBiblioteca } from '../FolhaDeEscolhaDaBiblioteca';
 import { FiltroDoTipoDeCardio } from './FiltroDoTipoDeCardio';
@@ -96,6 +97,9 @@ export function FolhaBiblioteca({
 }) {
   const { cores } = useTema();
   const { pode } = useSessao();
+  // Editor do plano de um aluno: a escolha já mostra o que pede conferência (fora dele, nada).
+  const alertaDe = useAlertasDaEscolha();
+  const comAlerta = (exercicioId: string, linha: ReactElement) => (alertaDe(exercicioId) ? <View>{linha}<AlertaDeCuidado exercicioId={exercicioId} /></View> : linha);
   const [criar, setCriar] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   // Quantos saíram da seleção no último Aplicar (fica até a próxima mudança de filtro ou o fechar).
@@ -165,10 +169,10 @@ export function FolhaBiblioteca({
       rotuloDaLista={alternativaDe ? 'Exercícios para alternativa' : cardio ? 'Cardios da biblioteca' : 'Exercícios da biblioteca'}
       multiplo={multiplo}
       marcado={(e) => marcados.has(e.id)}
-      rotuloDaOpcao={(e, doAtual) => [e.nome, `${nomeDaModalidade(e.modalidade)}${detalheDoExercicio(e) ? ` · ${detalheDoExercicio(e)}` : ''}`, doAtual ? 'atual' : ''].filter(Boolean).join(', ')}
-      linha={(e, { ativa, atual: doAtual, marcado }) => (
+      rotuloDaOpcao={(e, doAtual) => [e.nome, `${nomeDaModalidade(e.modalidade)}${detalheDoExercicio(e) ? ` · ${detalheDoExercicio(e)}` : ''}`, doAtual ? 'atual' : '', alertaDe(e.id)?.texto].filter(Boolean).join(', ')}
+      linha={(e, { ativa, atual: doAtual, marcado }) => comAlerta(e.id,
         <LinhaDoExercicio exercicio={e} marcado={ativa} antes={multiplo ? <DesenhoDaCaixa marcado={marcado} /> : undefined}
-          selos={[...(e.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : []), ...(doAtual ? [{ texto: 'Atual', tipo: 'neutro' as const }] : [])]} />
+          selos={[...(e.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : []), ...(doAtual ? [{ texto: 'Atual', tipo: 'neutro' as const }] : [])]} />,
       )}
       linhaExtra={(resultados, busca) => {
         if (criarNaMontagem && (!alternativaDe || pode('BIBLIOTECA_ALTERAR'))) return {

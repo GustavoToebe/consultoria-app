@@ -1,4 +1,4 @@
-import type { AnamneseDetalhe, Atualizacao, DemonstracaoDoAluno, EtapaRegistrada, DietaDoAluno, MobilidadeDoAluno, OrigemDaReferencia, PainelAluno, PreferenciaDeAgua } from '../api/tipos';
+import type { AnamneseDetalhe, Atualizacao, DemonstracaoDoAluno, EtapaRegistrada, DietaDoAluno, MobilidadeDoAluno, OrigemDaReferencia, PainelAluno, PreferenciaDeAgua, DorRelatada } from '../api/tipos';
 import { nomeDoBanco, prepararEsquema, type BancoSql, type ConexaoSql, type FabricaBanco, type ValorSql } from './banco';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, podarRascunhos, semRascunhosDaSerie, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
@@ -961,6 +961,24 @@ export class RepositorioSqlite implements RepositorioLocal {
     });
   }
 
+  registrarDor(dor: DorRelatada): Promise<void> {
+    return this.emFila(undefined, async (b) => {
+      const lista = (await this.lerDocumento<DorRelatada[]>(b, 'doresRelatadas')) ?? [];
+      await this.gravarDocumento(b, 'doresRelatadas', [...lista.filter((d) => d.pedidoId !== dor.pedidoId), dor]);
+    });
+  }
+
+  pendentesDor(): Promise<DorRelatada[]> {
+    return this.emFila([], async (b) => (await this.lerDocumento<DorRelatada[]>(b, 'doresRelatadas')) ?? []);
+  }
+
+  removerDor(pedidoId: string): Promise<void> {
+    return this.emFila(undefined, async (b) => {
+      const lista = (await this.lerDocumento<DorRelatada[]>(b, 'doresRelatadas')) ?? [];
+      await this.gravarDocumento(b, 'doresRelatadas', lista.filter((d) => d.pedidoId !== pedidoId));
+    });
+  }
+
   lerPreferenciaDeAgua(): Promise<PreferenciaDeAguaLocal | null> {
     return this.emFila(null, (b) => this.lerDocumento<PreferenciaDeAguaLocal>(b, 'preferenciaDeAgua'));
   }
@@ -1540,7 +1558,9 @@ export class RepositorioSqlite implements RepositorioLocal {
         const digitados = Object.keys(digitado).length;
         const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerDocumento<unknown>(t, 'aparelhos')));
         const placas = lerPlacasSalvas(await this.lerDocumento<unknown>(t, 'placasDoAluno')).pendentes;
+        const dores = (await this.lerDocumento<DorRelatada[]>(t, 'doresRelatadas')) ?? [];
         await this.apagarDadosDaPessoa(t);
+        if (dores.length) await this.gravarDocumento(t, 'doresRelatadas', dores);
         if (placas.length) await this.gravarDocumento(t, 'placasDoAluno', { porExercicio: {}, pendentes: placas });
         if (aparelhos.length) await this.gravarDocumento(t, 'aparelhos', aparelhos);
         if (digitados) await this.gravarDocumento(t, 'rascunhosDeSerie', digitado);
@@ -1561,7 +1581,7 @@ export class RepositorioSqlite implements RepositorioLocal {
             '(select count(*) from marcacao_da_dieta) + (select count(*) from registro_cardio) + ' +
             '(select count(*) from nota_de_exercicio) + (select count(*) from midia_pendente) as n',
         )) ?? { n: 0 };
-        const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0) + aparelhos.length + digitados + placas.length;
+        const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0) + aparelhos.length + digitados + placas.length + dores.length;
         if (n > 0 || preferencias > 0) await this.gravarDocumento(t, 'filaRetida', { desde: marca?.desde ?? this.agora().toISOString() });
         return n + preferencias;
       });

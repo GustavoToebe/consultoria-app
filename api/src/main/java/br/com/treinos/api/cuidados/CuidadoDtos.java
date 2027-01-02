@@ -65,14 +65,19 @@ public final class CuidadoDtos {
                                   String nomeDoAlimento, String oQue, Regiao regiao, String regiaoTexto, Lado lado, String gravidadeInformada,
                                   Integer intensidade, LocalDate inicio, LocalDate fim, Situacao situacao, boolean emRecuperacao,
                                   Nivel nivel, String orientacao, String anotacaoInterna, Origem origem, String informadoPor,
-                                  Instant informadoEm, Instant confirmadoEm, int revisao, long versao, boolean anotacaoARevisar) {
+                                  Instant informadoEm, Instant confirmadoEm, int revisao, long versao, boolean anotacaoARevisar,
+                                  List<Relato> relatos, String correcaoPedida) {
 
         static CuidadoResponse de(CuidadoSaude c, String informadoPor) {
+            return de(c, informadoPor, List.of(), null);
+        }
+
+        static CuidadoResponse de(CuidadoSaude c, String informadoPor, List<Relato> relatos, String correcaoPedida) {
             DadosDoCuidado d = c.getDados();
             return new CuidadoResponse(c.getId(), d.tipo(), d.codigo(), d.alimentoId(), d.catalogoAlimentoId(), d.grupoDoAlimento(),
                     d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(), d.lado(), d.gravidadeInformada(), d.intensidade(), d.inicio(), d.fim(),
                     d.situacao(), d.emRecuperacao(), d.nivel(), d.orientacao(), d.anotacaoInterna(), c.getOrigem(), informadoPor,
-                    c.getInformadoEm(), c.getConfirmadoEm(), c.getRevisao(), c.getVersao(), c.isAnotacaoARevisar());
+                    c.getInformadoEm(), c.getConfirmadoEm(), c.getRevisao(), c.getVersao(), c.isAnotacaoARevisar(), relatos, correcaoPedida);
         }
 
         @Override
@@ -81,7 +86,125 @@ public final class CuidadoDtos {
         }
     }
 
-    public record EventoExportado(CuidadoEvento.Tipo tipo, Instant criadoEm) { }
+    /** {@code texto} só o que o aluno escreveu (pedido de correção): o motivo do descarte é interno. */
+    public record EventoExportado(CuidadoEvento.Tipo tipo, Instant criadoEm, LocalDate em, Integer intensidade, String texto) {
+
+        @Override
+        public String toString() {
+            return "EventoExportado[***]";
+        }
+    }
+
+    /** Um "Senti dor" do aluno; {@code exercicio} é nulo se ele não veio ou saiu da biblioteca. */
+    public record Relato(LocalDate em, Integer intensidade, String exercicio) { }
+
+    /** Confirmar ou descartar; o {@code motivo} é interno e só vale no descarte. */
+    public record RevisaoRequest(@NotNull Long versao, @Size(max = 500) String motivo) {
+
+        @Override
+        public String toString() {
+            return "RevisaoRequest[***]";
+        }
+    }
+
+    /** O que o aluno informa. Sem nível, orientação nem anotação: isso é da equipe. */
+    public record CuidadoDoAlunoRequest(
+            @NotNull Tipo tipo, Alergeno codigo, @Size(max = 160) String nomeDoAlimento, @Size(max = 500) String oQue, Regiao regiao,
+            @Size(max = 80) String regiaoTexto, Lado lado, @Size(max = 80) String gravidadeInformada, LocalDate inicio, Long versao,
+            UUID pedidoId) {
+
+        @Override
+        public String toString() {
+            return "CuidadoDoAlunoRequest[***]";
+        }
+    }
+
+    /** A resposta do aluno tem DTO próprio: nunca a anotação interna, o nível nem o motivo do descarte. */
+    public record CuidadoDoAluno(UUID id, Tipo tipo, Alergeno codigo, String nomeDoAlimento, String oQue, Regiao regiao,
+                                 String regiaoTexto, Lado lado, String gravidadeInformada, Integer intensidade, LocalDate inicio,
+                                 Situacao situacao, String orientacao, Origem origem, String informadoPor, Instant informadoEm,
+                                 long versao, boolean correcaoPedida, String grupoDoAlimento) {
+
+        @Override
+        public String toString() {
+            return "CuidadoDoAluno[***]";
+        }
+    }
+
+    public record CorrecaoRequest(@jakarta.validation.constraints.NotBlank @Size(max = 500) String texto) {
+
+        @Override
+        public String toString() {
+            return "CorrecaoRequest[***]";
+        }
+    }
+
+    /** "Senti dor": {@code data} é o dia do aparelho e {@code pedidoId} impede o reenvio de duplicar. */
+    public record DorRequest(@NotNull UUID pedidoId, @NotNull Regiao regiao, @Size(max = 80) String regiaoTexto, Lado lado,
+                             @NotNull @Min(0) @Max(10) Integer intensidade, @NotNull LocalDate data, UUID exercicioId) {
+
+        @Override
+        public String toString() {
+            return "DorRequest[***]";
+        }
+    }
+
+    /** Uma orientação da consultoria; {@code versao} nula só no primeiro salvamento. */
+    public record OrientacaoRequest(
+            @NotNull OrientacaoDeCuidado.Alvo alvoTipo, @NotNull @Size(max = 30) String alvoCodigo, @Size(max = 1000) String texto,
+            Nivel nivelPadrao, @Size(max = 500) String evitar, @Size(max = 500) String preferir,
+            @Size(max = 3) List<String> evitarMarcas, Long versao) { }
+
+    public record OrientacaoResponse(OrientacaoDeCuidado.Alvo alvoTipo, String alvoCodigo, String texto, Nivel nivelPadrao,
+                                     String evitar, String preferir, List<String> evitarMarcas, long versao) { }
+
+    /** Um cuidado citado nos avisos do treino; {@code nivel} já é o que vale (o do aluno ou o padrão da consultoria). */
+    public record CuidadoNoAviso(UUID id, String titulo, Nivel nivel, String informadoPor, Origem origem, Instant informadoEm,
+                                 String orientacao, String orientacaoDaConsultoria) {
+
+        @Override
+        public String toString() {
+            return "CuidadoNoAviso[***]";
+        }
+    }
+
+    /** {@code como}: PRINCIPAL, APOIO ou MARCA; {@code detalhe} é a região ou a marca. */
+    public record MotivoNoAviso(UUID cuidadoId, String como, String detalhe) {
+
+        @Override
+        public String toString() {
+            return "MotivoNoAviso[***]";
+        }
+    }
+
+    public record ExercicioComAviso(UUID exercicioId, boolean naoUsar, List<MotivoNoAviso> motivos) {
+
+        @Override
+        public String toString() {
+            return "ExercicioComAviso[***]";
+        }
+    }
+
+    /** {@code restrito}: quem não vê dados sensíveis recebe só os ids. {@code semRegioes}: exercícios sem classificação. */
+    public record AlertasDoTreino(boolean restrito, List<CuidadoNoAviso> cuidados, List<String> semAlerta,
+                                  List<ExercicioComAviso> exercicios, List<UUID> semRegioes) {
+
+        @Override
+        public String toString() {
+            return "AlertasDoTreino[***]";
+        }
+    }
+
+    public enum MotivoDeRevisao { FALTA_CONFIRMAR, SENTI_DOR, CORRECAO_PEDIDA, LIBERACAO_VENCIDA }
+
+    /** Uma linha do bloco "Cuidados para revisar" do Início. */
+    public record ParaRevisar(UUID alunoId, String alunoNome, MotivoDeRevisao motivo, String titulo, LocalDate em) {
+
+        @Override
+        public String toString() {
+            return "ParaRevisar[***]";
+        }
+    }
 
     /** Sem a anotação interna: o arquivo da exportação é o que se entrega ao aluno; ela sai à parte, só para a equipe (decisão 7). */
     public record CuidadoExportado(UUID id, Tipo tipo, Alergeno codigo, String grupoDoAlimento, String nomeDoAlimento, String oQue, Regiao regiao,

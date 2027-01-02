@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.TenantId;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /** O que aconteceu com um cuidado, sem o conteúdo. Sai junto com ele (cascade do banco). */
@@ -42,6 +43,23 @@ public class CuidadoEvento {
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
 
+    /** Motivo do descarte (interno) ou o que o aluno pediu para corrigir. */
+    @Column(updatable = false)
+    private String texto;
+
+    @Column(name = "exercicio_id", updatable = false)
+    private UUID exercicioId;
+
+    @Column(updatable = false)
+    private Integer intensidade;
+
+    /** O dia do aparelho, no relato de dor: o envio pode chegar depois. */
+    @Column(updatable = false)
+    private LocalDate em;
+
+    @Column(name = "id_no_aparelho", updatable = false)
+    private UUID pedidoId;
+
     protected CuidadoEvento() {
     }
 
@@ -50,6 +68,36 @@ public class CuidadoEvento {
         this.tipo = tipo;
         this.autorId = autorId;
         this.criadoEm = Instant.now();
+    }
+
+    public CuidadoEvento(UUID cuidadoId, Tipo tipo, UUID autorId, String texto) {
+        this(cuidadoId, tipo, autorId);
+        this.texto = texto;
+    }
+
+    static CuidadoEvento dor(UUID cuidadoId, UUID autorId, int intensidade, LocalDate em, UUID exercicioId, UUID pedidoId) {
+        CuidadoEvento e = new CuidadoEvento(cuidadoId, Tipo.DOR_RELATADA, autorId);
+        e.intensidade = intensidade;
+        e.em = em;
+        e.exercicioId = exercicioId;
+        e.pedidoId = pedidoId;
+        return e;
+    }
+
+    public String getTexto() {
+        return texto;
+    }
+
+    public UUID getExercicioId() {
+        return exercicioId;
+    }
+
+    public Integer getIntensidade() {
+        return intensidade;
+    }
+
+    public LocalDate getEm() {
+        return em;
     }
 
     public UUID getCuidadoId() {

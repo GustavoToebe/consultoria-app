@@ -4,6 +4,18 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.alunos.Aluno;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.biblioteca.Exercicio;
+import br.com.treinos.api.biblioteca.ExercicioRepository;
+import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoDoAluno;
+import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoDoAlunoRequest;
+import br.com.treinos.api.cuidados.CuidadoDtos.DorRequest;
+import br.com.treinos.api.cuidados.CuidadoDtos.MotivoDeRevisao;
+import br.com.treinos.api.cuidados.CuidadoDtos.ParaRevisar;
+import br.com.treinos.api.cuidados.CuidadoDtos.Relato;
+import br.com.treinos.api.cuidados.CuidadoDtos.RevisaoRequest;
+import br.com.treinos.api.cuidados.CuidadoSaude.Origem;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -32,6 +44,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,6 +66,8 @@ import java.util.stream.Stream;
 public class CuidadoService {
 
     private static final String CODIGO = "CUIDADO_INVALIDO";
+    private static final ZoneId ZONA = ZoneId.of("America/Sao_Paulo");
+    private static final int MAXIMO_POR_ALUNO = 200;
 
     private final CuidadoSaudeRepository cuidados;
     private final CuidadoEventoRepository eventos;
@@ -58,11 +77,18 @@ public class CuidadoService {
     private final CatalogoAlimentoRepository catalogo;
     private final UsuarioRepository usuarios;
     private final Auditoria auditoria;
+    private final ExercicioRepository exercicios;
+    private final LiberacaoMedicaRepository liberacoes;
+    private final AlunosDoEscopo escopo;
 
     public CuidadoService(CuidadoSaudeRepository cuidados, CuidadoEventoRepository eventos, CuidadoDispensaRepository dispensas,
                           AlunoRepository alunos,
                           AlimentoRepository alimentos, CatalogoAlimentoRepository catalogo, UsuarioRepository usuarios,
-                          Auditoria auditoria) {
+                          Auditoria auditoria, ExercicioRepository exercicios, LiberacaoMedicaRepository liberacoes,
+                          AlunosDoEscopo escopo) {
+        this.exercicios = exercicios;
+        this.liberacoes = liberacoes;
+        this.escopo = escopo;
         this.cuidados = cuidados;
         this.eventos = eventos;
         this.dispensas = dispensas;
@@ -76,9 +102,43 @@ public class CuidadoService {
     @Transactional(readOnly = true)
     public List<CuidadoResponse> listar(UUID alunoId) {
         exigirAluno(alunoId);
-        List<CuidadoSaude> doAluno = cuidados.doAluno(alunoId);
-        Map<UUID, String> nomes = nomes(doAluno.stream().map(CuidadoSaude::getInformadoPor).collect(Collectors.toSet()));
-        return doAluno.stream().map(c -> CuidadoResponse.de(c, nomes.get(c.getInformadoPor()))).toList();
+        // Descartado é interno: sai da ficha, fica na exportação.
+        return respostas(cuidados.doAluno(alunoId).stream().filter(c -> c.getDados().situacao() != Situacao.DESCARTADO).toList());
+    }
+
+    private List<CuidadoResponse> respostas(List<CuidadoSaude> lista) {
+        Map<UUID, String> nomes = nomes(lista.stream().map(CuidadoSaude::getInformadoPor).collect(Collectors.toSet()));
+        Map<UUID, List<CuidadoEvento>> porCuidado = eventosDe(lista);
+        Set<UUID> ids = porCuidado.values().stream().flatMap(List::stream).map(CuidadoEvento::getExercicioId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<UUID, String> nomeDoExercicio = ids.isEmpty() ? Map.of()
+                : exercicios.findAllById(ids).stream().collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
+        return lista.stream().map(c -> {
+            List<CuidadoEvento> doCuidado = porCuidado.getOrDefault(c.getId(), List.of());
+            return CuidadoResponse.de(c, nomes.get(c.getInformadoPor()), doCuidado.stream()
+                    .filter(e -> e.getTipo() == CuidadoEvento.Tipo.DOR_RELATADA)
+                    .map(e -> new Relato(e.getEm(), e.getIntensidade(), e.getExercicioId() == null ? null : nomeDoExercicio.get(e.getExercicioId()))).toList(),
+                    correcaoPendente(doCuidado));
+        }).toList();
+    }
+
+    private Map<UUID, List<CuidadoEvento>> eventosDe(List<CuidadoSaude> lista) {
+        return lista.isEmpty() ? Map.of()
+                : eventos.findByCuidadoIdInOrderByCriadoEmAsc(lista.stream().map(CuidadoSaude::getId).toList()).stream()
+                        .collect(Collectors.groupingBy(CuidadoEvento::getCuidadoId));
+    }
+
+    /** O pedido de correção vale até a equipe salvar ou confirmar o cuidado depois dele. */
+    private static String correcaoPendente(List<CuidadoEvento> emOrdem) {
+        String pendente = null;
+        for (CuidadoEvento e : emOrdem) {
+            switch (e.getTipo()) {
+                case CORRECAO_PEDIDA -> pendente = e.getTexto();
+                case EDITADO, CONFIRMADO, RESOLVIDO, DESCARTADO -> pendente = null;
+                default -> { }
+            }
+        }
+        return pendente;
     }
 
     /** Como {@link #listar}, sem os descartados, para o assistente: quando há o que ler, a leitura fica na auditoria. */
@@ -117,7 +177,8 @@ public class CuidadoService {
         exigirVersao(c, r.versao());
         DadosDoCuidado novos = dados(r, c.getDados());
         // Salvar sem mudar nada também é revisar a anotação antiga.
-        if (novos.equals(c.getDados()) && !c.isAnotacaoARevisar()) {
+        // Com pedido de correção, salvar igual é a equipe mantendo o registro: o pedido deixa de estar pendente.
+        if (novos.equals(c.getDados()) && !c.isAnotacaoARevisar() && correcaoPendente(eventosDe(List.of(c)).getOrDefault(id, List.of())) == null) {
             return resposta(c);
         }
         boolean resolveu = novos.situacao() == Situacao.RESOLVIDO && c.getDados().situacao() != Situacao.RESOLVIDO;
@@ -151,7 +212,8 @@ public class CuidadoService {
         Map<UUID, List<EventoExportado>> porCuidado = eventos
                 .findByCuidadoIdInOrderByCriadoEmAsc(doAluno.stream().map(CuidadoSaude::getId).toList()).stream()
                 .collect(Collectors.groupingBy(CuidadoEvento::getCuidadoId,
-                        Collectors.mapping(e -> new EventoExportado(e.getTipo(), e.getCriadoEm()), Collectors.toList())));
+                        Collectors.mapping(e -> new EventoExportado(e.getTipo(), e.getCriadoEm(), e.getEm(), e.getIntensidade(),
+                                e.getTipo() == CuidadoEvento.Tipo.CORRECAO_PEDIDA ? e.getTexto() : null), Collectors.toList())));
         List<CuidadoDispensa> dispensados = dispensas
                 .findByCuidadoIdInOrderByCriadoEmAsc(doAluno.stream().map(CuidadoSaude::getId).toList());
         Map<UUID, String> comidas = nomesDasComidas(dispensados.stream().map(CuidadoDispensa::getAlimentoId).collect(Collectors.toSet()));
@@ -201,10 +263,188 @@ public class CuidadoService {
         cuidados.deleteAll(cuidados.doAluno(alunoId));
     }
 
-    private CuidadoResponse gravar(CuidadoSaude c, DadosDoCuidado novos, boolean resolveu, UUID usuarioId) {
-        c.alterar(novos);
+    @Transactional
+    public CuidadoResponse confirmar(UUID alunoId, UUID id, RevisaoRequest r, UUID usuarioId) {
+        exigirAlunoParaGravar(alunoId);
+        CuidadoSaude c = buscar(alunoId, id);
+        exigirVersao(c, r.versao());
+        if (c.getDados().situacao() == Situacao.INFORMADO) {
+            c.alterar(c.getDados().comSituacao(Situacao.CONFIRMADO));
+        }
+        c.confirmadoPor(usuarioId, Instant.now());
         cuidados.saveAndFlush(c);
-        eventos.save(new CuidadoEvento(c.getId(), resolveu ? CuidadoEvento.Tipo.RESOLVIDO : CuidadoEvento.Tipo.EDITADO, usuarioId));
+        eventos.save(new CuidadoEvento(id, CuidadoEvento.Tipo.CONFIRMADO, usuarioId));
+        auditoria.registrarEvento("CUIDADO_ALTERADO", "CUIDADO", id, "Confirmou um cuidado de saúde.");
+        return respostas(List.of(c)).getFirst();
+    }
+
+    /** Só o que o aluno informou e ninguém confirmou; o motivo fica no histórico, só para a consultoria. */
+    @Transactional
+    public void descartar(UUID alunoId, UUID id, RevisaoRequest r, UUID usuarioId) {
+        exigirAlunoParaGravar(alunoId);
+        CuidadoSaude c = buscar(alunoId, id);
+        exigirVersao(c, r.versao());
+        String motivo = Buscas.opcional(r.motivo());
+        if (motivo == null) {
+            throw invalido("motivo", "Escreva o motivo.");
+        }
+        if (c.getDados().situacao() != Situacao.INFORMADO) {
+            throw new ConflictException("Só dá para descartar o que ainda falta confirmar.", "CONFLITO_EDICAO");
+        }
+        c.alterar(c.getDados().comSituacao(Situacao.DESCARTADO));
+        cuidados.saveAndFlush(c);
+        eventos.save(new CuidadoEvento(id, CuidadoEvento.Tipo.DESCARTADO, usuarioId, motivo));
+        auditoria.registrarEvento("CUIDADO_ALTERADO", "CUIDADO", id, "Descartou um cuidado de saúde informado.");
+    }
+
+    /** "Cuidados para revisar" do Início: só alunos ativos que quem pede alcança. Número fixo de consultas. */
+    @Transactional(readOnly = true)
+    public List<ParaRevisar> paraRevisar() {
+        List<CuidadoSaude> abertos = cuidados.paraRevisar();
+        Map<UUID, List<CuidadoEvento>> porCuidado = eventosDe(abertos);
+        List<LiberacaoMedica> vencidas = liberacoes.vencidas(LocalDate.now(ZONA));
+        Set<UUID> ids = new HashSet<>();
+        abertos.forEach(c -> ids.add(c.getAlunoId()));
+        vencidas.forEach(l -> ids.add(l.getAlunoId()));
+        Map<UUID, Aluno> donos = alunos.findAllById(escopo.alcancaveis(ids)).stream().filter(Aluno::isAtivo)
+                .collect(Collectors.toMap(Aluno::getId, a -> a));
+        List<ParaRevisar> saida = new ArrayList<>();
+        for (CuidadoSaude c : abertos) {
+            Aluno a = donos.get(c.getAlunoId());
+            List<CuidadoEvento> doCuidado = porCuidado.getOrDefault(c.getId(), List.of());
+            MotivoDeRevisao motivo = c.getDados().situacao() == Situacao.INFORMADO
+                    ? c.getOrigem() == Origem.TREINO ? MotivoDeRevisao.SENTI_DOR : MotivoDeRevisao.FALTA_CONFIRMAR
+                    : correcaoPendente(doCuidado) != null ? MotivoDeRevisao.CORRECAO_PEDIDA : null;
+            if (a != null && motivo != null) {
+                Instant ultimo = doCuidado.isEmpty() ? c.getInformadoEm() : doCuidado.getLast().getCriadoEm();
+                saida.add(new ParaRevisar(a.getId(), a.getNome(), motivo, c.getDados().titulo(), LocalDate.ofInstant(ultimo, ZONA)));
+            }
+        }
+        vencidas.forEach(l -> {
+            Aluno a = donos.get(l.getAlunoId());
+            if (a != null) {
+                saida.add(new ParaRevisar(a.getId(), a.getNome(), MotivoDeRevisao.LIBERACAO_VENCIDA, "Liberação médica",
+                        l.getValidade()));
+            }
+        });
+        saida.sort(Comparator.comparing(ParaRevisar::em).reversed());
+        return saida;
+    }
+
+    // ---- O próprio aluno (sempre o da sessão). ----
+
+    @Transactional(readOnly = true)
+    public List<CuidadoDoAluno> doProprioAluno(UUID alunoId) {
+        List<CuidadoSaude> lista = cuidados.doAluno(alunoId);
+        Map<UUID, String> nomes = nomes(lista.stream().map(CuidadoSaude::getInformadoPor).collect(Collectors.toSet()));
+        Map<UUID, List<CuidadoEvento>> porCuidado = eventosDe(lista);
+        return lista.stream().map(c -> doAlunoResposta(c, nomes.get(c.getInformadoPor()),
+                correcaoPendente(porCuidado.getOrDefault(c.getId(), List.of())) != null)).toList();
+    }
+
+    /** Reenvio do mesmo {@code pedidoId} devolve o já gravado, mesmo que a equipe já o tenha mudado: a tela nunca trava. */
+    @Transactional
+    public CuidadoDoAluno informar(UUID alunoId, CuidadoDoAlunoRequest r, UUID usuarioId) {
+        exigirAlunoParaGravar(alunoId);
+        CuidadoSaude feito = r.pedidoId() == null ? null : cuidados.findByAlunoIdAndPedidoId(alunoId, r.pedidoId()).orElse(null);
+        if (feito == null) {
+            exigirEspaco(alunoId);
+            feito = cuidados.saveAndFlush(CuidadoSaude.informado(alunoId, dados(comoPedido(r, null), null), Origem.ALUNO, usuarioId,
+                    Instant.now(), r.pedidoId()));
+            eventos.save(new CuidadoEvento(feito.getId(), CuidadoEvento.Tipo.INFORMADO, usuarioId));
+            auditoria.registrarEvento("CUIDADO_REGISTRADO", "CUIDADO", feito.getId(), "Registrou um cuidado de saúde.");
+        }
+        return doAlunoResposta(feito, nomes(Set.of(feito.getInformadoPor())).get(feito.getInformadoPor()), false);
+    }
+
+    /** Só enquanto "Falta confirmar"; depois, o aluno pede correção. */
+    @Transactional
+    public CuidadoDoAluno editarPeloAluno(UUID alunoId, UUID id, CuidadoDoAlunoRequest r, UUID usuarioId) {
+        exigirAlunoParaGravar(alunoId);
+        CuidadoSaude c = buscar(alunoId, id);
+        exigirVersao(c, r.versao());
+        if (c.getDados().situacao() != Situacao.INFORMADO) {
+            throw new ConflictException("A equipe já viu este cuidado. Use Pedir correção.", "CONFLITO_EDICAO");
+        }
+        c.alterar(dados(comoPedido(r, c.getDados()), c.getDados()).comSituacao(Situacao.INFORMADO));
+        cuidados.saveAndFlush(c);
+        eventos.save(new CuidadoEvento(id, CuidadoEvento.Tipo.INFORMADO, usuarioId));
+        auditoria.registrarEvento("CUIDADO_ALTERADO", "CUIDADO", id, "Alterou um cuidado de saúde.");
+        return doAlunoResposta(c, nomes(Set.of(c.getInformadoPor())).get(c.getInformadoPor()), false);
+    }
+
+    @Transactional
+    public void pedirCorrecao(UUID alunoId, UUID id, String texto, UUID usuarioId) {
+        exigirAlunoParaGravar(alunoId);
+        CuidadoSaude c = buscar(alunoId, id);
+        if (c.getDados().situacao() == Situacao.DESCARTADO) {
+            throw new NaoEncontradoException("Cuidado de saúde não encontrado.");
+        }
+        exigirEspacoDeEventos(id);
+        eventos.save(new CuidadoEvento(id, CuidadoEvento.Tipo.CORRECAO_PEDIDA, usuarioId, texto.strip()));
+        auditoria.registrarEvento("CUIDADO_ALTERADO", "CUIDADO", id, "Pediu a correção de um cuidado de saúde.");
+    }
+
+    /** Mesma região e lado ainda sem revisão: soma um relato ao item em vez de criar outro. */
+    @Transactional
+    public void relatarDor(UUID alunoId, DorRequest r, UUID usuarioId) {
+        exigirAlunoParaGravar(alunoId);
+        FaixaDeData.exigir(CODIGO, FaixaDeData.REGISTRO.campo("data", "Data", r.data()));
+        List<CuidadoSaude> doAluno = cuidados.doAluno(alunoId);
+        if (!doAluno.isEmpty() && eventos.existsByCuidadoIdInAndPedidoId(doAluno.stream().map(CuidadoSaude::getId).toList(), r.pedidoId())) {
+            return;
+        }
+        DadosDoCuidado novos = dados(new CuidadoRequest(Tipo.DOR, null, null, null, null, null, null, r.regiao(), r.regiaoTexto(), r.lado(),
+                null, r.intensidade(), r.data(), null, null, null, null, null, null, null, null), null).comSituacao(Situacao.INFORMADO);
+        CuidadoSaude c = doAluno.stream().filter(x -> x.getDados().situacao() == Situacao.INFORMADO && x.getDados().tipo() == Tipo.DOR
+                        && x.getDados().regiao() == novos.regiao() && x.getDados().lado() == novos.lado()
+                        && Objects.equals(x.getDados().regiaoTexto(), novos.regiaoTexto()))
+                .findFirst().orElse(null);
+        if (c == null) {
+            exigirEspaco(alunoId);
+            c = cuidados.saveAndFlush(CuidadoSaude.informado(alunoId, novos, Origem.TREINO, usuarioId, Instant.now(), null));
+            auditoria.registrarEvento("CUIDADO_REGISTRADO", "CUIDADO", c.getId(), "Registrou um cuidado de saúde.");
+        } else {
+            exigirEspacoDeEventos(c.getId());
+        }
+        // Exercício que saiu da biblioteca enquanto o aparelho estava sem internet: o relato vale sem ele.
+        UUID exercicio = r.exercicioId() == null ? null : exercicios.findById(r.exercicioId()).map(Exercicio::getId).orElse(null);
+        eventos.save(CuidadoEvento.dor(c.getId(), usuarioId, r.intensidade(), r.data(), exercicio, r.pedidoId()));
+    }
+
+    private static CuidadoRequest comoPedido(CuidadoDoAlunoRequest r, DadosDoCuidado atual) {
+        return new CuidadoRequest(r.tipo(), r.codigo(), null, null, null, r.nomeDoAlimento(), r.oQue(), r.regiao(), r.regiaoTexto(), r.lado(),
+                r.gravidadeInformada(), null, r.inicio(), null, null, null, null, atual == null ? null : atual.orientacao(),
+                atual == null ? null : atual.anotacaoInterna(), null, null);
+    }
+
+    private static CuidadoDoAluno doAlunoResposta(CuidadoSaude c, String informadoPor, boolean correcao) {
+        DadosDoCuidado d = c.getDados();
+        return new CuidadoDoAluno(c.getId(), d.tipo(), d.codigo(), d.nomeDoAlimento(), d.oQue(), d.regiao(), d.regiaoTexto(), d.lado(),
+                d.gravidadeInformada(), d.intensidade(), d.inicio(), d.situacao(), d.situacao() == Situacao.DESCARTADO ? null : d.orientacao(),
+                c.getOrigem(), informadoPor, c.getInformadoEm(), c.getVersao(), correcao, d.grupoDoAlimento());
+    }
+
+    /** O que o aluno cria tem teto: o mesmo das liberações. */
+    private void exigirEspaco(UUID alunoId) {
+        if (cuidados.doAluno(alunoId).size() >= MAXIMO_POR_ALUNO) {
+            throw new ValidacaoException("Há muitos cuidados registrados. Fale com o seu treinador.", "CUIDADO_LIMITE", List.of());
+        }
+    }
+
+    private void exigirEspacoDeEventos(UUID cuidadoId) {
+        if (eventos.countByCuidadoId(cuidadoId) >= MAXIMO_POR_ALUNO) {
+            throw new ValidacaoException("Há muitos registros neste cuidado. Fale com o seu treinador.", "CUIDADO_LIMITE", List.of());
+        }
+    }
+
+    private CuidadoResponse gravar(CuidadoSaude c, DadosDoCuidado novos, boolean resolveu, UUID usuarioId) {
+        boolean confirmou = c.getDados().situacao() == Situacao.INFORMADO;
+        c.alterar(novos);
+        c.confirmadoPor(usuarioId, Instant.now());
+        cuidados.saveAndFlush(c);
+        eventos.save(new CuidadoEvento(c.getId(), resolveu ? CuidadoEvento.Tipo.RESOLVIDO
+                : confirmou ? CuidadoEvento.Tipo.CONFIRMADO : CuidadoEvento.Tipo.EDITADO, usuarioId));
         auditoria.registrarEvento(resolveu ? "CUIDADO_RESOLVIDO" : "CUIDADO_ALTERADO", "CUIDADO", c.getId(),
                 resolveu ? "Marcou um cuidado de saúde como resolvido." : "Alterou um cuidado de saúde.");
         return resposta(c);

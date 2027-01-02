@@ -115,6 +115,8 @@ interface Props {
   nota?: DadosDaNotaDoExercicio;
   /** Atalho para o histórico no cabeçalho das séries; some na prévia. */
   acaoHistorico?: ReactNode;
+  /** Botão "Senti dor" da linha de ações (`SentiDor`); só a rota do aluno passa. */
+  acaoDor?: ReactNode;
   /** Inicia o cronômetro com a pausa da técnica (cluster, rest pause); sem ele, o botão não aparece. `rotulo` vai na barra; `origem` liga o cronômetro à etapa. */
   aoIniciarPausa?: (segundos: number, rotulo?: string, opcoes?: { origem?: string; automatica?: boolean }) => void;
   /** Encerra a pausa que nasceu da etapa desfeita (só a dela). */
@@ -347,6 +349,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     ? <BotaoNaPrevia rotulo="Nota" rotuloAcessivel={`Adicionar nota de ${e.nome}`} Icone={StickyNotePlus} tipo="secundario" cheio style={ESTREITO} />
     : p.nota ? <BotaoDaNota nome={e.nome} comNota={!!p.nota.texto} aberto={notaAberta} aoTocar={tocarNaNota} /> : null;
   if (botaoDaNota) acoes.push({ chave: 'nota', peca: botaoDaNota });
+  if (p.acaoDor) acoes.push({ chave: 'dor', peca: p.acaoDor });
   const painelDaNota = p.nota ? <PainelDaNota nota={p.nota} aberto={notaAberta} aoAbrir={() => setNotaAberta(true)} aoFechar={fecharNota} /> : null;
 
   const meta = <Texto>{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto>;
@@ -625,11 +628,12 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
             </View>
             {recado}
             {/* A nota mora ao lado do Descanso também aqui; o campo abre logo abaixo dos dois. */}
-            {p.acaoDescanso || botaoDaNota ? secao(botaoDaNota ? (p.acaoDescanso ? 'Descanso e nota' : 'Nota') : 'Descanso', (
+            {p.acaoDescanso || botaoDaNota || p.acaoDor ? secao(botaoDaNota ? (p.acaoDescanso ? 'Descanso e nota' : 'Nota') : p.acaoDescanso ? 'Descanso' : 'Dor', (
               <View style={estilos.descansoENota}>
                 <View style={estilos.acoes}>
                   {p.acaoDescanso ? <View style={estilos.acao}>{p.acaoDescanso}</View> : null}
                   {botaoDaNota ? <View style={estilos.acao}>{botaoDaNota}</View> : null}
+                  {p.acaoDor ? <View style={estilos.acao}>{p.acaoDor}</View> : null}
                 </View>
                 {painelDaNota}
               </View>

@@ -17,6 +17,8 @@ interface Props {
   titulo: string;
   selo?: { texto: string; tipo: TipoSelo; Icone?: LucideIcon };
   /** Linha de resumo embaixo do título ("3 séries: 3 WS", "540 kcal · 3 itens"). */
+  /** Aviso próprio do item (o de cuidado do exercício); o texto vai também no `rotulo`. */
+  aviso?: ReactNode;
   linha: string;
   rotulo: string;
   /** É o que está no inspetor. */
@@ -38,7 +40,7 @@ interface Props {
  * barra na cor de ação com halo, número cheio e o selo "Editando", com `aria-current` e `selected`. Os outros ficam sem
  * fundo nem contorno (só o hover), como as linhas do canvas.
  */
-export function ItemDaListaDoEditor({ numero, titulo, selo, linha, rotulo, escolhido, comProblema, aoEscolher, alca, Icone, leitura = false }: Props) {
+export function ItemDaListaDoEditor({ numero, titulo, selo, aviso, linha, rotulo, escolhido, comProblema, aoEscolher, alca, Icone, leitura = false }: Props) {
   const { cores, bordas } = useTema();
   const edicao = coresDaEdicao(cores);
   const borda = escolhido ? edicao.borda : comProblema ? cores.perigo : 'transparent';
@@ -72,6 +74,7 @@ export function ItemDaListaDoEditor({ numero, titulo, selo, linha, rotulo, escol
         ) : <Texto style={estilos.nome} numberOfLines={2}>{titulo}</Texto>}
         {escolhido && !leitura ? <SeloEditando /> : null}
         {selo ? <View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} /></View> : null}
+        {aviso}
         <Texto variante="pequeno" numerico numberOfLines={2}>{linha}</Texto>
       </View>
       <ChevronRight size={18} color={escolhido ? cores.acao : cores.textoSuave} strokeWidth={2} />

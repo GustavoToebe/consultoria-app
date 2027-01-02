@@ -44,7 +44,32 @@ public record DadosDoCuidado(
                 && Objects.equals(catalogoAlimentoId, o.catalogoAlimentoId) && Objects.equals(grupoDoAlimento, o.grupoDoAlimento)
                 && Objects.equals(nomeDoAlimento, o.nomeDoAlimento)
                 && regiao == o.regiao && Objects.equals(regiaoTexto, o.regiaoTexto) && lado == o.lado && nivel == o.nivel
-                && situacao == o.situacao;
+                && ativo() == o.ativo();
+    }
+
+    /** Informado ou confirmado: confirmar não muda o que já alertava (a dispensa continua valendo). */
+    boolean ativo() {
+        return situacao == Situacao.INFORMADO || situacao == Situacao.CONFIRMADO;
+    }
+
+    DadosDoCuidado comSituacao(Situacao nova) {
+        return new DadosDoCuidado(tipo, codigo, alimentoId, catalogoAlimentoId, grupoDoAlimento, nomeDoAlimento, oQue, regiao, regiaoTexto,
+                lado, gravidadeInformada, intensidade, inicio, fim, nova, emRecuperacao, nivel, orientacao, anotacaoInterna);
+    }
+
+    DadosDoCuidado comNivel(Nivel novo) {
+        return new DadosDoCuidado(tipo, codigo, alimentoId, catalogoAlimentoId, grupoDoAlimento, nomeDoAlimento, oQue, regiao, regiaoTexto,
+                lado, gravidadeInformada, intensidade, inicio, fim, situacao, emRecuperacao, novo, orientacao, anotacaoInterna);
+    }
+
+    /** O título curto, como o {@code tituloDoCuidado} do app; lesão e dor dizem onde. */
+    String titulo() {
+        if (regiao != null) {
+            String onde = regiao == Regiao.OUTRA ? regiaoTexto : regiao.rotulo();
+            return tipo.rotulo() + ": " + onde + (lado == null ? "" : " " + lado.name().toLowerCase(java.util.Locale.ROOT));
+        }
+        return nomeDoAlimento != null ? nomeDoAlimento : oQue != null ? oQue : codigo != null ? codigo.rotulo()
+                : grupoDoAlimento != null ? grupoDoAlimento : tipo.rotulo();
     }
 
     DadosDoCuidado resolvido(LocalDate novoFim) {

@@ -14,7 +14,7 @@ import { prepararEsquema, VERSAO_ESQUEMA } from './banco';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { BATIMENTO_E_CALORIAS_LIBERADOS } from '../dominio/registroDeCardio';
 import { iniciarTimer, pausarTimer, retomarTimer, segundosFeitos } from '../dominio/cardio';
-import type { RegistroCardio } from '../api/tipos';
+import type { DorRelatada, RegistroCardio } from '../api/tipos';
 import { cardiosLidosDoServidor, cardiosParaDescartar, cardiosParaMoverParaHoje, fundirCardios, serieDoCardio } from './cardiosDoServidor';
 import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosCardio, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
@@ -3084,5 +3084,42 @@ describe.each(implementacoes)('plano anterior na fila de envio – %s', (_nome, 
     await servidor(repo, () => OUTRO).sync.sincronizar();
     expect(await repo.reenviarRecusadosDaPastaConcluida('2026-08-01')).toBe(0);
     expect((await repo.listar())[0]).toMatchObject({ situacao: 'FALHOU', motivo: OUTRO });
+  });
+});
+
+// "Senti dor" (cuidados A2): fica no aparelho sem internet, vai uma vez e sobrevive à sessão recusada.
+describe.each(implementacoes)('relato de dor na fila – %s', (_nome, criarAparelho) => {
+  const dor: DorRelatada = { pedidoId: 'dor-1', regiao: 'JOELHO', regiaoTexto: null, lado: null, intensidade: 7, data: '2026-10-19', exercicioId: null };
+  const comDor = (repo: RepositorioLocal, enviarDor: (d: typeof dor) => Promise<void>) =>
+    new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, enviarDor);
+
+  it('sem conexão fica na fila; com ela vai uma vez e sai', async () => {
+    const repo = criarAparelho()('u1');
+    await repo.registrarDor(dor);
+    await repo.registrarDor(dor);
+    expect(await comDor(repo, async () => { throw new ErroApi(0, 'SEM_CONEXAO', 'Sem conexão'); }).sincronizar()).toMatchObject({ tipo: 'semConexao' });
+    expect(await repo.pendentesDor()).toEqual([dor]);
+    const enviados: unknown[] = [];
+    expect(await comDor(repo, async (d) => { enviados.push(d); }).sincronizar()).toMatchObject({ tipo: 'ok' });
+    expect(enviados).toEqual([dor]);
+    expect(await repo.pendentesDor()).toEqual([]);
+  });
+
+  it('a recusa de um relato não segura os seguintes', async () => {
+    const repo = criarAparelho()('u1');
+    await repo.registrarDor(dor);
+    await repo.registrarDor({ ...dor, pedidoId: 'dor-2' });
+    const resultado = await comDor(repo, async (d) => { if (d.pedidoId === 'dor-1') throw new ErroApi(422, 'CUIDADO_LIMITE', 'Limite.'); }).sincronizar();
+    expect(resultado).toEqual({ tipo: 'erro', mensagem: 'Limite.' });
+    expect(await repo.pendentesDor()).toEqual([dor]);
+  });
+
+  it('recusa do servidor não apaga o relato, e a sessão recusada o guarda', async () => {
+    const aparelho = criarAparelho();
+    const repo = aparelho('u1');
+    await repo.registrarDor(dor);
+    expect(await comDor(repo, async () => { throw new ErroApi(422, 'CUIDADO_LIMITE', 'Limite.'); }).sincronizar()).toEqual({ tipo: 'erro', mensagem: 'Limite.' });
+    expect(await repo.reterSoAFila()).toBe(1);
+    expect(await aparelho('u1').pendentesDor()).toEqual([dor]);
   });
 });
