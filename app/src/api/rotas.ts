@@ -3279,6 +3279,31 @@ export const previaDoAdiantamento = (id: string, corpo: import("./financeiroTipo
     metodo: "POST",
     corpo,
   });
+export const previaDoDescontoPorCobrancas = (id: string, corpo: import("./financeiroTipos").DescontoPorNRequest) =>
+  requisicao<import("./financeiroTipos").DescontoPorNResponse>(`/contratacoes/${seg(id)}/desconto/previa`, {
+    metodo: "POST",
+    corpo,
+  });
+export const darDescontoPorCobrancas = (id: string, corpo: import("./financeiroTipos").DescontoPorNRequest) =>
+  requisicao<import("./financeiroTipos").DescontoPorNResponse>(`/contratacoes/${seg(id)}/desconto`, {
+    metodo: "POST",
+    corpo,
+  });
+export const cancelarDescontoPorCobrancas = (id: string, pedidoId: string) =>
+  requisicao<import("./financeiroTipos").ContratacaoResponse>(`/contratacoes/${seg(id)}/desconto/cancelar`, {
+    metodo: "POST",
+    corpo: { pedidoId },
+  });
+export const previaDoPagamentoParcial = (id: string, valorCentavos: number) =>
+  requisicao<import("./financeiroTipos").PreviaDoParcial>(`/cobrancas/${seg(id)}/pagamento-parcial/previa`, {
+    metodo: "POST",
+    corpo: { valorCentavos },
+  });
+export const registrarPagamentoParcial = (id: string, corpo: import("./financeiroTipos").ParcialRequest) =>
+  requisicao<import("./financeiroTipos").ParcialResponse>(`/cobrancas/${seg(id)}/pagamento-parcial`, {
+    metodo: "POST",
+    corpo,
+  });
 export const adiantarMensalidades = (id: string, corpo: import("./financeiroTipos").AdiantarRequest) =>
   requisicao<import("./financeiroTipos").AdiantamentoResponse>(`/contratacoes/${seg(id)}/adiantar`, {
     metodo: "POST",

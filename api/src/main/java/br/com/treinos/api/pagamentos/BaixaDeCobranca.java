@@ -102,6 +102,9 @@ public class BaixaDeCobranca {
     public Resultado desfazerBaixa(UUID cobrancaId, String motivo, Long versaoEsperada) {
         Travas.DaCobranca t = travas.daCobrancaDeAlunoQueSaiu(cobrancaId);
         CobrancaAluno c = t.cobranca();
+        if (c.getParcialDeId() != null) {
+            return desfazerParcial(t, motivo, versaoEsperada);
+        }
         if (c.getSituacao() == CobrancaAluno.Situacao.ABERTA) {
             return resultado(t, false);
         }
@@ -118,6 +121,39 @@ public class BaixaDeCobranca {
         conferirVersao(c, versaoEsperada);
         c.reabrir(motivo);
         return resultado(t, true);
+    }
+
+    /**
+     * Desfazer um pagamento parcial (V626): o valor volta para a cobrança aberta e a linha paga vira CANCELADA (reabri-la criaria
+     * uma segunda dívida). Só com a original aberta e sem pagamento em andamento no provedor. Já desfeito: nada muda.
+     */
+    private Resultado desfazerParcial(Travas.DaCobranca t, String motivo, Long versaoEsperada) {
+        CobrancaAluno parte = t.cobranca();
+        if (parte.getSituacao() == CobrancaAluno.Situacao.CANCELADA) {
+            return resultado(t, false);
+        }
+        if (parte.getSituacao() != CobrancaAluno.Situacao.PAGA) {
+            throw new ConflictException("Só uma cobrança paga pode ter a baixa desfeita.", "COBRANCA_NAO_PAGA");
+        }
+        CobrancaAluno original = cobrancas.buscarParaAlterar(parte.getParcialDeId()).orElseThrow(Travas::cobrancaNaoEncontrada);
+        if (original.getSituacao() != CobrancaAluno.Situacao.ABERTA || original.getAsaasCobrancaId() != null) {
+            throw new ConflictException("A cobrança deste pagamento parcial já não está em aberto ou tem pagamento em andamento.",
+                    "PARCIAL_NAO_DESFAZIVEL");
+        }
+        conferirVersao(parte, versaoEsperada);
+        original.devolverParte(parte.getValorCentavos());
+        parte.reabrir(motivo);
+        parte.cancelar(motivo);
+        return resultado(t, true);
+    }
+
+    /** Com a cobrança ainda aberta, a parte recebida se desfaz (o valor volta para ela); estornar sumiria com a dívida. */
+    private void exigirSemRestoAberto(CobrancaAluno c) {
+        if (c.getParcialDeId() != null && cobrancas.findById(c.getParcialDeId())
+                .filter(o -> o.getSituacao() == CobrancaAluno.Situacao.ABERTA).isPresent()) {
+            throw new ConflictException("Este é um pagamento parcial de uma cobrança em aberto: use Desfazer a baixa.",
+                    "PAGAMENTO_PARCIAL");
+        }
     }
 
     /**
@@ -158,6 +194,7 @@ public class BaixaDeCobranca {
             throw new ConflictException("Só uma cobrança paga ou contestada pode ser marcada como estornada.",
                     "COBRANCA_NAO_PAGA");
         }
+        exigirSemRestoAberto(c);
         conferirVersao(c, versaoEsperada);
         c.estornar(motivo);
         return resultado(t, true);
@@ -176,6 +213,7 @@ public class BaixaDeCobranca {
             return resultado(t, false);
         }
         exigirPaga(c);
+        exigirSemRestoAberto(c);
         conferirVersao(c, versaoEsperada);
         c.contestar(motivo);
         return resultado(t, true);

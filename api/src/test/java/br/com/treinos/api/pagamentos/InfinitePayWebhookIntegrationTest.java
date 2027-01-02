@@ -745,6 +745,25 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void linkAntigoPagoDepoisDeUmPagamentoParcialVaiParaConferirSemBaixarORestante() throws Exception {
+        Conta conta = novaConta();
+        CobrancaDeTeste cobranca = novaCobranca(conta);
+        api.post("/cobrancas/" + cobranca.id() + "/pagamento-parcial", conta.login(), Map.of("pedidoId", UUID.randomUUID().toString(),
+                "versao", cobrancaApi(cobranca).get("versao").asLong(), "valorCentavos", 5_000, "data", hoje.toString(),
+                "forma", "DINHEIRO"), 201);
+        FALSA.valorDaConsulta(VALOR);
+        String transacao = transacao();
+
+        avisar(cobranca, transacao);
+        rodar();
+
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("CONFERIR");
+        assertThat(avisoNoBanco(conta, transacao).get("motivo")).isEqualTo("VALOR_DIFERENTE");
+        assertThat(cobrancaNoBanco(cobranca).get("situacao")).isEqualTo("ABERTA");
+        assertThat(((Number) cobrancaNoBanco(cobranca).get("valor_centavos")).longValue()).isEqualTo(VALOR - 5_000);
+    }
+
+    @Test
     void formaDesconhecidaVaiParaConferir() throws Exception {
         Conta conta = novaConta();
         CobrancaDeTeste cobranca = novaCobranca(conta);

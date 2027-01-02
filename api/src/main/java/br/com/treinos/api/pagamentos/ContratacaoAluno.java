@@ -10,9 +10,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.OptimisticLock;
 import org.hibernate.annotations.TenantId;
 import org.hibernate.generator.EventType;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -62,6 +65,21 @@ public class ContratacaoAluno {
     /** Só nos modos fechados (nulo no recorrente); {@code valorCentavos} guarda o mesmo número. */
     @Column(name = "valor_total_centavos", updatable = false)
     private Long valorTotalCentavos;
+    /** V626: desconto pendente nas próximas mensalidades a gerar (valor ou percentual). {@code descontoMotivo} nunca em log. */
+    @Column(name = "desconto_valor_centavos")
+    private Long descontoValorCentavos;
+    @Column(name = "desconto_percentual", precision = 5, scale = 2)
+    private BigDecimal descontoPercentual;
+    @Column(name = "desconto_quantidade")
+    private Short descontoQuantidade;
+    /** Consumir uma não sobe a versão: a rotina e o adiantar não podem transformar o segundo toque em conflito. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "desconto_restantes")
+    private Short descontoRestantes;
+    @Column(name = "desconto_motivo", length = 300)
+    private String descontoMotivo;
+    @Column(name = "desconto_pedido_id")
+    private UUID descontoPedidoId;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Situacao situacao;
@@ -117,6 +135,42 @@ public class ContratacaoAluno {
         this.minimoAte = minimoAte;
     }
 
+    /** {@code restantes} das {@code quantidade} ficam para as próximas geradas; o resto já foi aplicado nas abertas. */
+    void definirDesconto(Long valorCentavos, BigDecimal percentual, int quantidade, int restantes, String motivo, UUID pedidoId) {
+        this.descontoValorCentavos = valorCentavos;
+        this.descontoPercentual = percentual;
+        this.descontoQuantidade = (short) quantidade;
+        this.descontoRestantes = (short) restantes;
+        this.descontoMotivo = motivo;
+        this.descontoPedidoId = pedidoId;
+    }
+
+    void consumirDesconto() {
+        this.descontoRestantes = (short) (descontoRestantes - 1);
+    }
+
+    /** Tira o pendente; o pedido fica, para o toque repetido não aplicar de novo. */
+    void cancelarDesconto() {
+        this.descontoValorCentavos = null;
+        this.descontoPercentual = null;
+        this.descontoQuantidade = null;
+        this.descontoRestantes = null;
+        this.descontoMotivo = null;
+    }
+
+    boolean temDescontoPendente() {
+        return descontoRestantes != null && descontoRestantes > 0;
+    }
+
+    /** Quanto a próxima mensalidade de {@code valor} fica; nulo se o desconto a zeraria (não se aplica). */
+    Long valorComDesconto(long valor) {
+        long desconto = descontoValorCentavos != null ? descontoValorCentavos
+                : BigDecimal.valueOf(valor).multiply(descontoPercentual)
+                        .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValueExact();
+        long fim = valor - desconto;
+        return fim >= 1 && desconto > 0 ? fim : null;
+    }
+
     void pausar() {
         this.situacao = Situacao.PAUSADA;
     }
@@ -135,6 +189,7 @@ public class ContratacaoAluno {
     /** Anonimização do aluno: o texto livre do treinador sobre o valor sai; valores, datas e situação ficam. */
     void limparDadosPessoais() {
         this.motivoValor = null;
+        this.descontoMotivo = null;
     }
 
     /** Gera mensalidade todo período: modo recorrente e plano que não é parcela única. Contrato fechado nunca gera. */
@@ -163,6 +218,12 @@ public class ContratacaoAluno {
     public LocalDate getMinimoAte() { return minimoAte; }
     public ModoDeCobranca getModoCobranca() { return modoCobranca; }
     public Long getValorTotalCentavos() { return valorTotalCentavos; }
+    public Long getDescontoValorCentavos() { return descontoValorCentavos; }
+    public BigDecimal getDescontoPercentual() { return descontoPercentual; }
+    public Short getDescontoQuantidade() { return descontoQuantidade; }
+    public Short getDescontoRestantes() { return descontoRestantes; }
+    public String getDescontoMotivo() { return descontoMotivo; }
+    public UUID getDescontoPedidoId() { return descontoPedidoId; }
     public Situacao getSituacao() { return situacao; }
     public Instant getEncerradaEm() { return encerradaEm; }
     public Instant getCriadoEm() { return criadoEm; }

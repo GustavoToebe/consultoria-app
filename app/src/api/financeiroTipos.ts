@@ -134,6 +134,8 @@ export interface ContratacaoResponse {
   minimoAte: string | null;
   /** Contrato fechado (`docs/planos/contrato-fechado.md`): nulo ou ausente no recorrente. Toda conta é do servidor. */
   contrato?: ResumoDoContrato | null;
+  /** Desconto pendente nas próximas a gerar; nulo sem ele (e nunca vai ao aluno). Opcional só no tipo. */
+  desconto?: DescontoPendente | null;
 }
 
 /**
@@ -169,7 +171,7 @@ export interface MudancaNaCobranca {
   competencia: string;
   acao: 'REFEITA' | 'CANCELADA' | 'CRIADA' | 'MANTIDA';
   /** Só na `MANTIDA`. */
-  motivo: 'CICLO_EM_CURSO' | 'COM_DESCONTO' | 'SEM_MUDANCA' | null;
+  motivo: 'CICLO_EM_CURSO' | 'COM_DESCONTO' | 'PAGA_EM_PARTE' | 'SEM_MUDANCA' | null;
   valorAntesCentavos: number | null;
   vencimentoAntes: string | null;
   valorDepoisCentavos: number | null;
@@ -363,6 +365,81 @@ export interface ResumoDaSaidaDoAluno {
 
 // ---- Cobrança ----
 
+/** Desconto nas próximas mensalidades ainda a gerar; `valorCentavos` ou `percentual`, o outro nulo. */
+export interface DescontoPendente {
+  pedidoId: string;
+  valorCentavos: number | null;
+  percentual: number | null;
+  quantidade: number;
+  restantes: number;
+}
+
+/**
+ * `POST /contratacoes/{id}/desconto` e `/desconto/previa` (`FINANCEIRO_ALTERAR`). Exatamente um de `valorCentavos` (o desconto)
+ * ou `percentual`. `pedidoId` e `vistas` (as abertas que a prévia descontou) só na confirmação: repetir o pedido devolve 200.
+ */
+export interface DescontoPorNRequest {
+  quantidade: number;
+  valorCentavos?: number;
+  percentual?: number;
+  motivo?: string;
+  versao: number;
+  pedidoId?: string;
+  vistas?: { cobrancaId: string; versao: number }[];
+}
+
+export type MantidaSemDesconto = 'COM_DESCONTO' | 'PAGA_EM_PARTE' | 'PAGAMENTO_EM_ANDAMENTO';
+
+export interface ItemDoDesconto {
+  /** Nulos = ainda vai ser gerada. */
+  cobrancaId: string | null;
+  versao: number | null;
+  competencia: string;
+  vencimento: string;
+  valorAntesCentavos: number;
+  valorDepoisCentavos: number;
+  /** Preenchida = não muda e não conta entre as N. */
+  mantida: MantidaSemDesconto | null;
+  pagamentoGeradoDeixaDeValer: boolean;
+}
+
+export interface DescontoPorNResponse {
+  /** Nula na prévia. */
+  contratacao: ContratacaoResponse | null;
+  cobrancas: ItemDoDesconto[];
+  /** Quantas das N ainda vão nascer com desconto. */
+  pendentes: number;
+  totalAntesCentavos: number;
+  totalDepoisCentavos: number;
+  repetido: boolean;
+}
+
+/** `POST /cobrancas/{id}/pagamento-parcial/previa` `{valorCentavos}`: só leitura. */
+export interface PreviaDoParcial {
+  valorAtualCentavos: number;
+  recebidoCentavos: number;
+  restanteCentavos: number;
+  vencimento: string;
+  jaRecebidoCentavos: number;
+  linkDeixaDeValer: boolean;
+}
+
+/** `POST /cobrancas/{id}/pagamento-parcial`: `pedidoId` nasce ao abrir a folha; o mesmo de novo não lança outra vez. */
+export interface ParcialRequest {
+  pedidoId: string;
+  versao: number;
+  valorCentavos: number;
+  data: string;
+  forma: FormaDePagamento;
+  observacao?: string | null;
+  contaId?: string | null;
+}
+
+export interface ParcialResponse {
+  cobranca: CobrancaResponse;
+  recebimento: CobrancaResponse;
+}
+
 export interface BaixaManualRequest {
   data: string;
   forma: FormaDePagamento;
@@ -417,6 +494,10 @@ export interface CobrancaResponse {
   /** Preenchidos na primeira mudança de valor (desconto) ou de vencimento; nulo = nunca ajustada. Opcionais só no tipo (fixtures antigas). */
   valorOriginalCentavos?: number | null;
   vencimentoOriginal?: string | null;
+  /** Na linha paga de um pagamento parcial: a cobrança que segue aberta. */
+  parcialDeId?: string | null;
+  /** Quanto a cobrança já recebeu em partes; o `valorCentavos` dela é o resto. */
+  recebidoEmParteCentavos?: number | null;
   /** Se a equipe pode mudar o vencimento e dar desconto, cada um com o seu motivo (Kiwify, pagamento em andamento, contrato fechado, acordo). */
   ajuste?: AjusteDaCobranca;
 }
@@ -428,6 +509,9 @@ export interface AjusteDaCobranca {
   /** "Dar desconto"; falso também na parcela de contrato fechado ou de acordo (só o vencimento muda). */
   descontoPermitido: boolean;
   descontoMotivo: string | null;
+  /** "Pagamento parcial"; só mensalidade e avulsa abertas. Opcional só no tipo (fixtures antigas). */
+  parcialPermitido?: boolean;
+  parcialMotivo?: string | null;
 }
 
 /** `POST /cobrancas/{id}/vencimento`. `vencimento` AAAA-MM-DD, de hoje até 1 ano; `motivo` opcional (até 300, nunca ao aluno). */

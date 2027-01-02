@@ -37,6 +37,7 @@ const ACOES: Record<MudancaNaCobranca['acao'], string> = { REFEITA: 'Refeita', C
 const MOTIVOS: Record<NonNullable<MudancaNaCobranca['motivo']>, string> = {
   CICLO_EM_CURSO: 'É do ciclo em curso.',
   COM_DESCONTO: 'Tem desconto.',
+  PAGA_EM_PARTE: 'Já recebeu parte do pagamento.',
   SEM_MUDANCA: 'Mesmo valor e vencimento.',
 };
 

@@ -24,18 +24,26 @@ final class Respostas {
                 p.isMostrarNaInscricao());
     }
 
-    /** Sem o bloco {@code contrato}: a resposta do aluno (que nunca vê o saldo) e a do recorrente. */
+    /** Sem o bloco {@code contrato} nem o desconto pendente: a resposta do aluno (que nunca vê o saldo). */
     static ContratacaoResponse contratacao(ContratacaoAluno c, String planoNome) {
-        return contratacao(c, planoNome, null);
+        return montar(c, planoNome, null, null);
     }
 
     /** {@code contrato} é o bloco do contrato fechado, lido por quem chama ({@code CobrancaAlunoRepository.contratoDe}). */
     static ContratacaoResponse contratacao(ContratacaoAluno c, String planoNome, PagamentosDtos.ContratoDaContratacao contrato) {
+        // O motivo do desconto fica fora: o pendente é só da equipe.
+        var desconto = c.isVigente() && c.temDescontoPendente() ? new PagamentosDtos.DescontoPendente(c.getDescontoPedidoId(),
+                c.getDescontoValorCentavos(), c.getDescontoPercentual(), c.getDescontoQuantidade(), c.getDescontoRestantes()) : null;
+        return montar(c, planoNome, contrato, desconto);
+    }
+
+    private static ContratacaoResponse montar(ContratacaoAluno c, String planoNome, PagamentosDtos.ContratoDaContratacao contrato,
+                                              PagamentosDtos.DescontoPendente desconto) {
         VigenciaDoPlano v = VigenciaDoPlano.de(c, LocalDate.now(Fuso.BRASILIA));
         return new ContratacaoResponse(c.getId(), c.getAlunoId(), c.getPlanoComercialId(), planoNome, c.getPeriodicidade(),
                 c.getValorCentavos(), c.getMotivoValor(), c.getInicio(), c.getDiaVencimento(), c.getSituacao(),
                 c.getEncerradaEm(), c.getCriadoEm(), c.getVersao(), v.termino(), v.diasRestantes(), v.alerta(),
-                c.getMinimoAte(), contrato);
+                c.getMinimoAte(), contrato, desconto);
     }
 
     /** {@code alunoCpf}: o do aluno, já decidido por quem chama (nulo sem {@code ALUNO_SENSIVEL_LER}). */
@@ -47,13 +55,16 @@ final class Respostas {
                 vencida ? diasDeAtraso(c, hoje) : null, c.getForma(), c.getProvedor(), c.getPagoEm(), c.getBaixaPor(),
                 l.baixaPorNome(), c.getObservacao(), c.getMotivo(), c.getVersao(), c.getCriadoEm(), c.getIdExterno(),
                 alunoCpf, c.getTipo(), c.getDescricao(), c.getAcordoId(), automatica ? CobrancaAutomatica.KIWIFY : null,
-                c.getValorOriginalCentavos(), c.getVencimentoOriginal(), ajuste(c, automatica));
+                c.getValorOriginalCentavos(), c.getVencimentoOriginal(), ajuste(c, automatica), c.getParcialDeId(),
+                c.getRecebidoEmParteCentavos());
     }
 
     private static AjusteDeCobrancaDtos.Ajuste ajuste(CobrancaAluno c, boolean automatica) {
         String motivo = AjusteDeCobrancaService.motivoSemAjuste(c, automatica);
         String semDesconto = AjusteDeCobrancaService.motivoSemDesconto(c, automatica);
-        return new AjusteDeCobrancaDtos.Ajuste(motivo == null, motivo, semDesconto == null, semDesconto);
+        String semParcial = PagamentoParcialService.motivoSemParcial(c, automatica);
+        return new AjusteDeCobrancaDtos.Ajuste(motivo == null, motivo, semDesconto == null, semDesconto, semParcial == null,
+                semParcial);
     }
 
     /** Só o que o aluno pode ver: sem observação, motivo, quem deu a baixa nem o provedor. */
@@ -63,9 +74,9 @@ final class Respostas {
                 automatica ? CobrancaAutomatica.KIWIFY : null, doContrato(c));
     }
 
-    /** Entrada, parcela e pagamento do saldo de um contrato fechado: AVULSA ou RENEGOCIACAO só têm contratação nele (V098). */
+    /** Entrada, parcela e pagamento do saldo de um contrato fechado: AVULSA ou RENEGOCIACAO só têm contratação nele (V098) ou no parcial. */
     static boolean doContrato(CobrancaAluno c) {
-        return c.getContratacaoId() != null && CobrancaAluno.DO_CONTRATO.contains(c.getTipo());
+        return c.getContratacaoId() != null && c.getParcialDeId() == null && CobrancaAluno.DO_CONTRATO.contains(c.getTipo());
     }
 
     /** {@code serie} nula: não se repete. {@code hoje} resolve a situação da linha anterior a esta frente. */

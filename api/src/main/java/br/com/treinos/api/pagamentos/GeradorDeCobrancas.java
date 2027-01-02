@@ -21,7 +21,10 @@ class GeradorDeCobrancas {
     private final CobrancaAlunoRepository cobrancas;
     private final GeracaoRepositorio geracao;
 
-    GeradorDeCobrancas(CobrancaAlunoRepository cobrancas, GeracaoRepositorio geracao) {
+    private final CobrancaAutomatica automatica;
+
+    GeradorDeCobrancas(CobrancaAlunoRepository cobrancas, GeracaoRepositorio geracao, CobrancaAutomatica automatica) {
+        this.automatica = automatica;
         this.cobrancas = cobrancas;
         this.geracao = geracao;
     }
@@ -94,6 +97,20 @@ class GeradorDeCobrancas {
             return Optional.empty();
         }
         LocalDate vencimento = CalendarioDeCobranca.vencimento(competencia, contratacao.getDiaVencimento(), null);
-        return Optional.of(cobrancas.save(new CobrancaAluno(contratacao, competencia, vencimento)));
+        CobrancaAluno nova = new CobrancaAluno(contratacao, competencia, vencimento);
+        descontar(contratacao, nova);
+        return Optional.of(cobrancas.save(nova));
+    }
+
+    /** O desconto pendente (V626) entra na mensalidade ao nascer; a que a Kiwify cobra sai cheia e não o consome. */
+    private void descontar(ContratacaoAluno contratacao, CobrancaAluno nova) {
+        if (!contratacao.temDescontoPendente() || automatica.eh(nova)) {
+            return;
+        }
+        Long valor = contratacao.valorComDesconto(nova.getValorCentavos());
+        if (valor != null) {
+            nova.darDesconto(valor, contratacao.getDescontoMotivo());
+            contratacao.consumirDesconto();
+        }
     }
 }

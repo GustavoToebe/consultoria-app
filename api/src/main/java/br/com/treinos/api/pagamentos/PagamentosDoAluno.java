@@ -331,13 +331,15 @@ public class PagamentosDoAluno {
                 doAluno.stream().map(c -> new ContratacaoExportada(c.getId(), nomes.get(c.getPlanoComercialId()),
                         c.getPeriodicidade(), c.getValorCentavos(), c.getMotivoValor(), c.getInicio(),
                         c.getDiaVencimento(), c.getSituacao(), c.getEncerradaEm(), c.getCriadoEm(), c.getMinimoAte(), c.getModoCobranca(),
-                        c.getValorTotalCentavos())).toList(),
+                        c.getValorTotalCentavos(), c.getDescontoValorCentavos(), c.getDescontoPercentual(), c.getDescontoQuantidade(),
+                        c.getDescontoRestantes(), c.getDescontoMotivo())).toList(),
                 cobrancas.findByAlunoId(alunoId).stream()
                         .sorted(Comparator.comparing((CobrancaAluno c) -> c.getCompetencia() != null ? c.getCompetencia() : c.getVencimento())
                                 .reversed())
                         .map(c -> new CobrancaExportada(c.getId(), c.getContratacaoId(), c.getCompetencia(),
                                 c.getVencimento(), c.getValorCentavos(), c.getSituacao(), c.getForma(), c.getProvedor(),
-                                c.getPagoEm(), c.getObservacao(), c.getMotivo(), c.getTipo(), c.getDescricao(), c.getAcordoId())).toList(),
+                                c.getPagoEm(), c.getObservacao(), c.getMotivo(), c.getTipo(), c.getDescricao(), c.getAcordoId(),
+                                c.getParcialDeId(), c.getRecebidoEmParteCentavos())).toList(),
                 lembretes.doAluno(alunoId).stream()
                         .map(l -> new LembreteExportado(l.getCobrancaId(), l.getTipo(), l.getSituacao(), l.getDataPrevista(),
                                 l.getEnviadoEm())).toList(),
