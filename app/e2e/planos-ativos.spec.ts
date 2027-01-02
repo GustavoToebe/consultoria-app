@@ -152,7 +152,7 @@ const ROTAS_DA_FICHA: RespostasApi = {
   'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }] },
   'GET /questionarios/opcoes': { corpo: [] },
   [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
-  [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+  [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
   [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
 };
 

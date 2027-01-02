@@ -635,6 +635,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-cuidados-de-saude",
+    "data": "2026-12-31",
+    "titulo": "Alergias, lesões, dores e liberação médica num lugar só na ficha",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O cartão Cuidados de saúde substitui o histórico de lesões na ficha do aluno. As lesões já registradas continuam lá. O app ainda não confere o plano com estes cuidados.",
+    "corpo": "- Em **Cadastrar**, escolha o tipo: alergia, intolerância, lesão, dor, condição de saúde, cirurgia, medicamento, gestação ou outra restrição.\n- A **liberação médica** fica no pé do cartão, com data, validade e anexo.\n- A anotação interna é só da equipe.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-enviar-e-abrir-a-proxima",
     "data": "2026-12-31",
     "titulo": "Enviar o feedback e já abrir a próxima atualização",

@@ -316,7 +316,7 @@ export function nomeDoArquivoGravado(arquivos: readonly ArquivoGravado[], id: st
   return doTipo.length > 1 ? `${nome} ${doTipo.findIndex((a) => a.id === id) + 1}` : nome;
 }
 
-export const nomeDoArquivoBaixado = (tipo: ArquivoGravado['tipo']): string => (tipo === 'JPEG' ? 'exame.jpg' : 'exame.pdf');
+export const nomeDoArquivoBaixado = (tipo: ArquivoGravado['tipo'], nome = 'exame'): string => `${nome}.${tipo === 'JPEG' ? 'jpg' : 'pdf'}`;
 
 /** Só os pontos com número (o gráfico nunca interpola nem inventa); `semNumero` conta os que ficam só na lista. */
 export function pontosDoGrafico(serie: SerieDoMarcador): { pontos: { rotulo: string; valor: number; data: string }[]; semNumero: number } {

@@ -431,7 +431,8 @@ test('P19 - Ficha do aluno', async ({ page }) => {
       [`GET /alunos/${id}/execucoes`]: { corpo: EXECUCOES_DE_HOJE },
       [`GET /alunos/${id}/notas-de-exercicio`]: { corpo: { notas: [] } },
       [`GET /alunos/${id}/sessoes-concluidas`]: { corpo: { sessoes: [] } },
-      [`GET /alunos/${id}/lesoes`]: { corpo: [] },
+      [`GET /alunos/${id}/cuidados`]: { corpo: [] },
+      [`GET /alunos/${id}/liberacoes-medicas`]: { corpo: { arquivoHabilitado: true, liberacoes: [] } },
       [`GET /alunos/${id}/atualizacao`]: { corpo: {
         id: null, pastaId: null, alunoId: id, nomeAluno: null, dataAtualizacao: null, fase: 'NENHUMA', diasParaData: 0, diasDeAtraso: 0,
         atrasoAte: null, atrasoMotivo: null, questionarioVersaoNumero: 0, questionarioVersaoId: null, questionarioNome: null, modelo: null,

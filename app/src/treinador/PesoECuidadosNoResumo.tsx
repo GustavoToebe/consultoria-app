@@ -1,8 +1,8 @@
 import { ChevronRight, Info } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { listarLesoes, pesosDoAluno } from '../api/rotas';
-import { avisoDeLesoes, ultimoPeso } from '../dominio/fichaDoAluno';
+import { listarCuidados, pesosDoAluno } from '../api/rotas';
+import { avisoDeCuidados, ultimoPeso } from '../dominio/fichaDoAluno';
 import { dataParaTela, numeroParaTela } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO } from '../tema/tokens';
@@ -43,20 +43,20 @@ export function UltimaMedicao({ alunoId, aoVerEvolucao }: { alunoId: string; aoV
 }
 
 /**
- * Aviso discreto das lesões no Resumo (só com `ALUNO_SENSIVEL_LER`): só a contagem (`avisoDeLesoes`), com o atalho para a
- * aba Ficha do aluno. Erro na busca não derruba nada: o aviso some (o cartão das lesões, na aba Ficha, mostra o erro).
+ * Aviso discreto dos cuidados de saúde no Resumo (só com `ALUNO_SENSIVEL_LER`): só a contagem (`avisoDeCuidados`), com o atalho para a
+ * aba Ficha do aluno. Erro na busca não derruba nada: o aviso some (o cartão dos Cuidados de saúde, na aba Ficha, mostra o erro).
  */
-export function AvisoDeLesoesNoResumo({ alunoId, aoVerLesoes }: { alunoId: string; aoVerLesoes: () => void }) {
+export function AvisoDeCuidadosNoResumo({ alunoId, aoVerCuidados }: { alunoId: string; aoVerCuidados: () => void }) {
   const { cores } = useTema();
-  const lesoes = useCarregarDaFicha(`lesoes:${alunoId}`, () => listarLesoes(alunoId));
-  const aviso = lesoes.dados ? avisoDeLesoes(lesoes.dados, true) : null;
+  const cuidados = useCarregarDaFicha(`cuidados:${alunoId}`, () => listarCuidados(alunoId));
+  const aviso = cuidados.dados ? avisoDeCuidados(cuidados.dados, true) : null;
   if (!aviso) return null;
   return (
-    // Informativo, em neutro: não é status de ação nem erro (decisão 4 do plano); nenhum detalhe da lesão aparece aqui.
+    // Informativo, em neutro: não é status de ação nem erro (decisão 4 do plano); nenhum detalhe do cuidado aparece aqui.
     <View style={[estilos.aviso, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
       <Info size={18} color={cores.textoSuave} strokeWidth={2} />
       <Texto style={estilos.textoDoAviso}>{aviso}</Texto>
-      <Botao rotulo="Ver na ficha" rotuloAcessivel={`${aviso}: ver na ficha do aluno`} tipo="fantasma" Icone={ChevronRight} aoTocar={aoVerLesoes} />
+      <Botao rotulo="Ver na ficha" rotuloAcessivel={`${aviso}: ver na ficha do aluno`} tipo="fantasma" Icone={ChevronRight} aoTocar={aoVerCuidados} />
     </View>
   );
 }

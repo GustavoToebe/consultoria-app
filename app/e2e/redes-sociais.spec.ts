@@ -390,7 +390,7 @@ async function abrirFicha(page: Page, ficha: AlunoDetalhe, largura = 1280, extra
     'GET /questionarios/opcoes': { corpo: [] },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: ficha },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/atividade-recente`]: { corpo: { itens: [] } },
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: SEM_ATUALIZACAO },

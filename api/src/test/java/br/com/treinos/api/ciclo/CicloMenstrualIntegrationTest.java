@@ -162,20 +162,20 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         definirSexo("FEMININO");
         api.post("/aluno/ciclo/ativar", alunoLogin, ApiDeTeste.ligarOCiclo("TUDO"), 200);
         Map<String, Object> dia = Map.of("id", UUID.randomUUID(), "fluxo", "LEVE", "sintomas", List.of("CANSACO"), "observacao", "nota fictícia");
-        api.put("/aluno/ciclo/dias/" + hoje, alunoLogin, dia, 200);
-        api.put("/aluno/ciclo/dias/" + hoje, alunoLogin, dia, 200);
+        api.put("/aluno/ciclo/dias", alunoLogin, noDia(hoje, dia), 200);
+        api.put("/aluno/ciclo/dias", alunoLogin, noDia(hoje, dia), 200);
         assertThat(banco.queryForObject("select count(*) from ciclo_dia where aluno_id = ?", Integer.class, aluno)).isEqualTo(1);
-        api.put("/aluno/ciclo/dias/" + hoje, alunoLogin,
-                Map.of("id", UUID.randomUUID(), "colica", "FORTE", "sintomas", List.of("INCHACO", "CANSACO")), 200);
+        api.put("/aluno/ciclo/dias", alunoLogin,
+                noDia(hoje, Map.of("id", UUID.randomUUID(), "colica", "FORTE", "sintomas", List.of("INCHACO", "CANSACO"))), 200);
         assertThat(banco.queryForObject("select colica from ciclo_dia where aluno_id = ?", String.class, aluno)).isEqualTo("FORTE");
 
-        JsonNode vazio = api.put("/aluno/ciclo/dias/" + hoje, alunoLogin, Map.of("id", UUID.randomUUID()), 422);
+        JsonNode vazio = api.put("/aluno/ciclo/dias", alunoLogin, noDia(hoje, Map.of("id", UUID.randomUUID())), 422);
         assertThat(vazio.path("codigo").asString()).isEqualTo("CICLO_INVALIDO");
-        JsonNode repetido = api.put("/aluno/ciclo/dias/" + hoje, alunoLogin,
-                Map.of("id", UUID.randomUUID(), "sintomas", List.of("ACNE", "ACNE")), 422);
+        JsonNode repetido = api.put("/aluno/ciclo/dias", alunoLogin,
+                noDia(hoje, Map.of("id", UUID.randomUUID(), "sintomas", List.of("ACNE", "ACNE"))), 422);
         assertThat(repetido.toString()).doesNotContain("ACNE");
-        api.put("/aluno/ciclo/dias/" + hoje.plusDays(1), alunoLogin,
-                Map.of("id", UUID.randomUUID(), "fluxo", "LEVE"), 422);
+        api.put("/aluno/ciclo/dias", alunoLogin,
+                noDia(hoje.plusDays(1), Map.of("id", UUID.randomUUID(), "fluxo", "LEVE")), 422);
 
         assertThat(api.get("/alunos/" + aluno + "/ciclo", treinador, 200).path("dias")).hasSize(1);
         api.post("/aluno/ciclo/desativar", alunoLogin, Map.of(), 200);
@@ -191,7 +191,7 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         JsonNode nuncaLigou = api.get("/alunos/" + aluno + "/exportacao", treinador, 200).path("cicloMenstrual");
         api.post("/aluno/ciclo/ativar", alunoLogin, ligar(30), 200);
         api.post("/aluno/ciclo/registros", alunoLogin, Map.of("id", UUID.randomUUID(), "inicio", hoje.minusDays(2).toString()), 200);
-        api.put("/aluno/ciclo/dias/" + hoje, alunoLogin, Map.of("id", UUID.randomUUID(), "colica", "FORTE", "sintomas", List.of("CANSACO")), 200);
+        api.put("/aluno/ciclo/dias", alunoLogin, noDia(hoje, Map.of("id", UUID.randomUUID(), "colica", "FORTE", "sintomas", List.of("CANSACO"))), 200);
         JsonNode exportado = api.get("/alunos/" + aluno + "/exportacao", treinador, 200);
         assertThat(exportado.path("cicloMenstrual").path("situacao").asString()).isEqualTo("COMPARTILHA");
         assertThat(exportado.path("cicloMenstrual").path("registros")).hasSize(1);
@@ -236,8 +236,8 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         JsonNode recusa = api.post("/aluno/ciclo/registros", alunoLogin,
                 Map.of("id", UUID.randomUUID(), "inicio", hoje.toString()), 409);
         assertThat(recusa.path("codigo").asString()).isEqualTo("CICLO_INDISPONIVEL");
-        JsonNode recusaDia = api.put("/aluno/ciclo/dias/" + hoje, alunoLogin,
-                Map.of("id", UUID.randomUUID(), "fluxo", "LEVE"), 409);
+        JsonNode recusaDia = api.put("/aluno/ciclo/dias", alunoLogin,
+                noDia(hoje, Map.of("id", UUID.randomUUID(), "fluxo", "LEVE")), 409);
         assertThat(recusaDia.path("codigo").asString()).isEqualTo("CICLO_INDISPONIVEL");
     }
 
@@ -258,14 +258,14 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         JsonNode referencia = api.post("/aluno/ciclo/registros", loginB,
                 Map.of("id", registroDeA, "inicio", hoje.minusDays(1).toString()), 404);
 
-        JsonNode recusa = api.put("/aluno/ciclo/dias/" + hoje.minusDays(1), loginB,
-                Map.of("id", idDoDiaDeA, "colica", "FORTE", "observacao", "nota fictícia da aluna B"), 404);
+        JsonNode recusa = api.put("/aluno/ciclo/dias", loginB,
+                noDia(hoje.minusDays(1), Map.of("id", idDoDiaDeA, "colica", "FORTE", "observacao", "nota fictícia da aluna B")), 404);
         assertThat(recusa.path("codigo").asString()).isEqualTo(referencia.path("codigo").asString()).isEqualTo("NAO_ENCONTRADO");
         assertThat(recusa.toString()).contains("Registro não encontrado.");
 
         // Também na mesma data da linha alheia, que B ainda não tem.
-        api.put("/aluno/ciclo/dias/" + hoje, loginB,
-                Map.of("id", idDoDiaDeA, "colica", "FORTE", "observacao", "nota fictícia da aluna B"), 404);
+        api.put("/aluno/ciclo/dias", loginB,
+                noDia(hoje, Map.of("id", idDoDiaDeA, "colica", "FORTE", "observacao", "nota fictícia da aluna B")), 404);
 
         Map<String, Object> depois = banco.queryForMap(
                 "select aluno_id, consultoria_id, data, fluxo, colica, observacao, alterado_em from ciclo_dia where id = ?", idDoDiaDeA);
@@ -287,8 +287,8 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/ciclo/ativar", loginDeFora, ApiDeTeste.ligarOCiclo("TUDO"), 200);
 
         // O filtro de tenant esconde a linha de A: o 404 não é possível sem consulta sem filtro; basta não gravar nada.
-        int status = statusDoPut("/aluno/ciclo/dias/" + hoje, loginDeFora,
-                Map.of("id", idDoDiaDeA, "colica", "FORTE", "observacao", "nota fictícia de fora"));
+        int status = statusDoPut("/aluno/ciclo/dias", loginDeFora,
+                noDia(hoje, Map.of("id", idDoDiaDeA, "colica", "FORTE", "observacao", "nota fictícia de fora")));
         assertThat(status).isGreaterThanOrEqualTo(400);
 
         Map<String, Object> depois = banco.queryForMap(
@@ -304,8 +304,8 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> antes = banco.queryForMap(
                 "select aluno_id, data, fluxo, colica, observacao, alterado_em from ciclo_dia where id = ?", idDoDiaDeHoje);
 
-        JsonNode conflito = api.put("/aluno/ciclo/dias/" + hoje.minusDays(1), alunoLogin,
-                Map.of("id", idDoDiaDeHoje, "colica", "FORTE", "observacao", "outro dia fictício"), 409);
+        JsonNode conflito = api.put("/aluno/ciclo/dias", alunoLogin,
+                noDia(hoje.minusDays(1), Map.of("id", idDoDiaDeHoje, "colica", "FORTE", "observacao", "outro dia fictício")), 409);
         assertThat(conflito.path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
 
         Map<String, Object> depois = banco.queryForMap(
@@ -314,8 +314,8 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         assertThat(banco.queryForObject("select count(*) from ciclo_dia where aluno_id = ?", Integer.class, aluno)).isEqualTo(1);
 
         // O mesmo id no mesmo dia continua idempotente e substitui o conteúdo.
-        api.put("/aluno/ciclo/dias/" + hoje, alunoLogin,
-                Map.of("id", idDoDiaDeHoje, "colica", "LEVE", "observacao", "mesmo dia fictício"), 200);
+        api.put("/aluno/ciclo/dias", alunoLogin,
+                noDia(hoje, Map.of("id", idDoDiaDeHoje, "colica", "LEVE", "observacao", "mesmo dia fictício")), 200);
         assertThat(banco.queryForObject("select colica from ciclo_dia where id = ?", String.class, idDoDiaDeHoje)).isEqualTo("LEVE");
     }
 
@@ -359,8 +359,8 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/ciclo/ativar", alunoLogin, ligar(28), 200);
         api.post("/aluno/ciclo/registros", alunoLogin,
                 Map.of("id", UUID.randomUUID(), "inicio", hoje.minusDays(4).toString(), "fim", hoje.minusDays(2).toString()), 200);
-        api.put("/aluno/ciclo/dias/" + hoje, alunoLogin,
-                Map.of("id", UUID.randomUUID(), "fluxo", "LEVE", "sintomas", List.of("CANSACO"), "observacao", "nota fictícia"), 200);
+        api.put("/aluno/ciclo/dias", alunoLogin,
+                noDia(hoje, Map.of("id", UUID.randomUUID(), "fluxo", "LEVE", "sintomas", List.of("CANSACO"), "observacao", "nota fictícia")), 200);
         assertThat(banco.queryForObject("select count(*) from ciclo_registro where aluno_id = ?", Integer.class, aluno)).isEqualTo(1);
         assertThat(banco.queryForObject("select count(*) from ciclo_dia where aluno_id = ?", Integer.class, aluno)).isEqualTo(1);
     }
@@ -413,5 +413,13 @@ class CicloMenstrualIntegrationTest extends AbstractIntegrationTest {
                 Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
         return api.post("/publico/convites-equipe/aceitar", null,
                 Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    /** A data do registro vai no corpo, nunca no endereço (o endereço cai em log). */
+    private static Map<String, Object> noDia(LocalDate data, Map<?, ?> corpo) {
+        Map<String, Object> pedido = new java.util.HashMap<>();
+        corpo.forEach((chave, valor) -> pedido.put((String) chave, valor));
+        pedido.put("data", data.toString());
+        return pedido;
     }
 }
