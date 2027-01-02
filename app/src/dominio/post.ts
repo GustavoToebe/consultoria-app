@@ -688,6 +688,8 @@ export const dadosDoPost = (p: DadosDoPost): DadosDoPost => ({
       fundo: x.fundo, imagemId: x.fundo === 'IMAGEM' ? x.imagemId : null, foco: x.foco, posicao: x.posicao,
       // De onde saiu texto de aluno: perder isto desliga a conferência da autorização na API.
       ...(x.origens?.length ? { origens: x.origens } : {}),
+      // O item em branco sai com o dono dele, como em `aparados`.
+      ...(x.origensDosItens?.length ? { origensDosItens: x.origensDosItens.filter((_, i) => x.itens[i]?.trim()) } : {}),
     })),
   },
 });

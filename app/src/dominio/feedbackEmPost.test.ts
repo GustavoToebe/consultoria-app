@@ -1,9 +1,9 @@
 import type { ConteudoQuestionario } from '../api/tipos';
 import {
-  avisosDoFeedback, esquecerFeedbacks, feedbacksGuardados, FEEDBACKS_MAXIMOS, guardarFeedbacks, motivoDosFeedbacks, paginasDeFeedbacks, respostasParaOPost,
+  avisosDoFeedback, comItens, esquecerFeedbacks, feedbacksGuardados, FEEDBACKS_MAXIMOS, guardarFeedbacks, motivoDosFeedbacks, paginasDeFeedbacks, respostasParaOPost,
   semTextoDeAluno, textoEscondido, usoDoFeedbackAparece,
 } from './feedbackEmPost';
-import { LIMITES_DO_POST, novaPagina } from './post';
+import { dadosDoPost, LIMITES_DO_POST, novaPagina, novoPost } from './post';
 import { cartoesDaSecao } from './respostasDaRevisao';
 
 const LONGA = 'Mês muito bom: consegui manter a rotina quase todos os dias e me senti mais disposto no trabalho.';
@@ -45,6 +45,25 @@ test('três por página, na ordem, sem perder nenhum', () => {
   expect(paginasDeFeedbacks([de('a', 'x'), de('b', 'y'), de('c', 'x'), de('d', 'z')]).map((p) => [p.tipo, p.itens, p.origens]))
     .toEqual([['FEEDBACKS', ['a', 'b', 'c'], ['x', 'y']], ['FEEDBACKS', ['d'], ['z']]]);
   expect(paginasDeFeedbacks([])).toEqual([]);
+});
+
+test('cada balão leva a atualização de onde saiu, e mexer na lista não troca o dono', () => {
+  const [pagina] = paginasDeFeedbacks([{ texto: 'a', origem: 'x' }, { texto: 'b', origem: 'y' }]);
+  expect(pagina.origensDosItens).toEqual(['x', 'y']);
+  const p = novaPagina(pagina);
+  expect(comItens(p, ['a', 'b mais curto']).origensDosItens).toEqual(['x', 'y']);
+  expect(comItens(p, ['a', 'b', '']).origensDosItens).toEqual(['x', 'y', null]);
+  expect(comItens(p, ['b'], 0)).toEqual({ itens: ['b'], origensDosItens: ['y'] });
+  // Sem saber os donos (post antigo), não se inventa.
+  expect(comItens(novaPagina({ itens: ['a'], origens: ['x'] }), ['a', 'b'])).toEqual({ itens: ['a', 'b'] });
+});
+
+test('o item em branco sai com o dono dele, e página sem texto de aluno não leva donos', () => {
+  const marca = { nome: 'Fictícia', corPrimaria: null, corSecundaria: null, fonteTitulo: null, logoUrl: null };
+  const com = (mudanca: Parameters<typeof novaPagina>[0]) => dadosDoPost(novoPost(marca, { titulo: 't', paginas: [mudanca!] })).documento.paginas[0];
+  expect(com({ tipo: 'FEEDBACKS', itens: ['a', ' ', 'b'], origens: ['x', 'y'], origensDosItens: ['x', null, 'y'] }))
+    .toMatchObject({ itens: ['a', 'b'], origensDosItens: ['x', 'y'] });
+  expect(com({ tipo: 'LISTA', itens: ['a'], origensDosItens: [] })).not.toHaveProperty('origensDosItens');
 });
 
 test('tirar o texto de aluno tira a página inteira e nunca deixa o post sem página', () => {

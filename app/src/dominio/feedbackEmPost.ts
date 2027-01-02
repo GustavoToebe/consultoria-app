@@ -57,8 +57,18 @@ export function paginasDeFeedbacks(feedbacks: readonly FeedbackDoAluno[]): Parti
   const por = LIMITES_DO_POST.feedbacks;
   return Array.from({ length: Math.ceil(feedbacks.length / por) }, (_, i) => {
     const daPagina = feedbacks.slice(i * por, (i + 1) * por);
-    return { tipo: 'FEEDBACKS', titulo: 'Feedbacks', itens: daPagina.map((f) => f.texto), origens: [...new Set(daPagina.map((f) => f.origem))] };
+    return {
+      tipo: 'FEEDBACKS', titulo: 'Feedbacks', itens: daPagina.map((f) => f.texto), origens: [...new Set(daPagina.map((f) => f.origem))],
+      origensDosItens: daPagina.map((f) => f.origem),
+    };
   });
+}
+
+/** Os donos dos itens depois de mexer na lista: editar mantém, o novo não tem dono e o `removido` leva o dele. */
+export function comItens(p: PaginaDoPost, itens: string[], removido?: number): Partial<PaginaDoPost> {
+  if (!p.origensDosItens?.length) return { itens };
+  const donos = p.origensDosItens.filter((_, i) => i !== removido);
+  return { itens, origensDosItens: itens.map((_, i) => donos[i] ?? null) };
 }
 
 export const temTextoDeAluno = (p: PaginaDoPost): boolean => !!p.origens?.length;

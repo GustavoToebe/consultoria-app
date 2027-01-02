@@ -11,6 +11,7 @@ import br.com.treinos.api.atualizacoes.Atualizacao;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.comunidade.RegrasDoPerfil;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.posts.DocumentoDoPost.Foco;
 import br.com.treinos.api.posts.DocumentoDoPost.Fundo;
@@ -19,6 +20,8 @@ import br.com.treinos.api.posts.DocumentoDoPost.Posicao;
 import br.com.treinos.api.posts.DocumentoDoPost.TipoDePagina;
 import br.com.treinos.api.security.SessaoDeSuporte;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -38,7 +41,8 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
- * O que o aluno escreveu nas atualizações só vai a um post com a autorização dada por ele, que ele pode retirar. A página que
+ * O que o aluno escreveu nas atualizações só vai a um post com a autorização dada por ele, que ele pode retirar, e retirar
+ * apaga o texto dele dos posts salvos. A página que
  * nasce desse texto guarda as atualizações de origem ({@code origens}); salvar e baixar conferem cada uma, e a IA não a lê.
  * Texto digitado ou colado à mão não tem origem e não há como reconhecê-lo aqui.
  */
@@ -71,9 +75,12 @@ public class FeedbackEmPostService {
     private final PostEditorialRepository posts;
     private final Auditoria auditoria;
     private final JsonMapper json;
+    private final ConsultoriaRepository consultorias;
 
     public FeedbackEmPostService(AlunoRepository alunos, AtualizacaoRepository atualizacoes, PoliticaDeAcesso politica,
-                                 PostEditorialRepository posts, Auditoria auditoria, JsonMapper json, AlunosDoEscopo escopo) {
+                                 PostEditorialRepository posts, Auditoria auditoria, JsonMapper json, AlunosDoEscopo escopo,
+                                 ConsultoriaRepository consultorias) {
+        this.consultorias = consultorias;
         this.escopo = escopo;
         this.alunos = alunos;
         this.atualizacoes = atualizacoes;
@@ -94,6 +101,10 @@ public class FeedbackEmPostService {
         if (autorizado && (versao == null || versao != VERSAO_DO_TEXTO)) {
             throw new ConflictException("Leia o texto atual para autorizar.", "FEEDBACK_EM_POST_TEXTO_DESATUALIZADO");
         }
+        if (!autorizado) {
+            // Consultoria antes do aluno e dos posts, na ordem da anonimização: segura quem cria e salva enquanto o texto sai.
+            Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
+        }
         Aluno aluno = alunos.buscarParaAlterar(AlunoAppService.alunoDaSessao(eu)).orElseThrow(FeedbackEmPostService::semAluno);
         if (autorizado && !maiorDeIdade(aluno)) {
             throw new ConflictException("Só quem tem 18 anos ou mais, com a data de nascimento no cadastro, pode autorizar.",
@@ -108,6 +119,8 @@ public class FeedbackEmPostService {
             aluno.definirFeedbackEmPost(null, null);
             auditoria.registrarEvento("FEEDBACK_EM_POST_REVOGADO", "ALUNO", aluno.getId(),
                     "Retirou o uso do que escreveu nas atualizações em posts.");
+            esquecer(atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(aluno.getId()).stream().map(Atualizacao::getId)
+                    .collect(Collectors.toSet()));
         }
         return resposta(aluno);
     }
@@ -153,8 +166,14 @@ public class FeedbackEmPostService {
      * perfil travado) saem sem o texto. As {@code origens} ficam, e salvar de volta cai na recusa de {@link #exigirAutorizado}.
      */
     DocumentoDoPost visivel(DocumentoDoPost d) {
-        return d.comPaginas(d.paginas().stream().map(p -> podeLer(p) ? p : new Pagina(p.tipo(), "", "", List.of(), List.of(), "",
-                p.fundo(), p.imagemId(), p.foco(), p.posicao(), p.origens())).toList());
+        return d.comPaginas(d.paginas().stream().map(p -> podeLer(p) && !retirada(p) ? p : new Pagina(p.tipo(), "", "", List.of(),
+                List.of(), "", p.fundo(), p.imagemId(), p.foco(), p.posicao(), p.origens(), List.of())).toList());
+    }
+
+    /** Origem de quem não tem a autorização ligada: retirou antes de o texto passar a ser apagado. O gravado fica como está. */
+    private boolean retirada(Pagina p) {
+        return p.origens().stream().anyMatch(id -> atualizacoes.findById(id).flatMap(a -> alunos.findById(a.getAlunoId()))
+                .filter(a -> a.getFeedbackEmPostAutorizadoEm() == null).isPresent());
     }
 
     /** Antes de escrever por cima de um post salvo: quem não vê o texto não o apaga. */
@@ -205,9 +224,9 @@ public class FeedbackEmPostService {
     }
 
     /**
-     * Anonimização: cada página com texto do aluno vira uma em branco no mesmo lugar (a IA refaz página pelo índice), inclusive
-     * na cópia guardada para desfazer a escrita dela. Só trava os posts que têm a origem: quem chama já tem a consultoria, que
-     * segura quem cria e salva.
+     * Retirada e anonimização: o texto do aluno sai de cada página, que fica no mesmo lugar (a IA refaz página pelo índice),
+     * inclusive na cópia guardada para desfazer a escrita dela. Só trava os posts que têm a origem: quem chama já tem a
+     * consultoria, que segura quem cria e salva.
      */
     @Transactional
     public void esquecer(Set<UUID> doAluno) {
@@ -240,9 +259,32 @@ public class FeedbackEmPostService {
     }
 
     private static List<Pagina> semEles(List<Pagina> paginas, Set<UUID> doAluno) {
-        Pagina emBranco = new Pagina(TipoDePagina.TEXTO, "", "", List.of(), List.of(), "", Fundo.LISO, null, Foco.CENTRO,
-                Posicao.MEIO, List.of());
-        return paginas.stream().map(p -> Collections.disjoint(p.origens(), doAluno) ? p : emBranco).toList();
+        return paginas.stream().map(p -> Collections.disjoint(p.origens(), doAluno) ? p : semOTexto(p, doAluno)).toList();
+    }
+
+    /**
+     * Na página Feedbacks em que se sabe de quem é cada balão, ficam os dos outros. Se nenhum balão é marcado como dele (o
+     * texto pode ter sido mudado de lugar), saem também os sem dono e o título. Sem saber os donos, com texto fora dos balões
+     * ou com o tipo trocado, a página inteira vira uma em branco.
+     */
+    private static Pagina semOTexto(Pagina p, Set<UUID> doAluno) {
+        List<UUID> donos = p.origensDosItens();
+        if (p.tipo() == TipoDePagina.FEEDBACKS && donos.size() == p.itens().size() && p.texto().isEmpty()
+                && p.textoAlternativo().isEmpty() && p.colunas().isEmpty()) {
+            boolean marcados = p.origens().stream().filter(doAluno::contains).allMatch(donos::contains);
+            List<Integer> ficam = IntStream.range(0, donos.size())
+                    .filter(i -> donos.get(i) == null ? marcados : !doAluno.contains(donos.get(i))).boxed().toList();
+            if (!ficam.isEmpty()) {
+                // O título igual a um balão que sai é o texto dele copiado.
+                boolean titulo = marcados && IntStream.range(0, donos.size())
+                        .noneMatch(i -> !ficam.contains(i) && p.itens().get(i).equals(p.titulo()));
+                return new Pagina(p.tipo(), titulo ? p.titulo() : "", "", ficam.stream().map(p.itens()::get).toList(), List.of(), "",
+                        p.fundo(), p.imagemId(), p.foco(), p.posicao(),
+                        p.origens().stream().filter(o -> !doAluno.contains(o)).toList(), ficam.stream().map(donos::get).toList());
+            }
+        }
+        return new Pagina(TipoDePagina.TEXTO, "", "", List.of(), List.of(), "", Fundo.LISO, null, Foco.CENTRO, Posicao.MEIO,
+                List.of(), List.of());
     }
 
     static Set<UUID> origens(DocumentoDoPost d) {

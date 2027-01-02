@@ -575,7 +575,7 @@ public class GeracaoDePostService {
         Fundo fundo = !existia && visual.fundo() == Fundo.IMAGEM ? Fundo.LISO : visual.fundo();
         return new Pagina(tipo, titulo, texto, itens, List.copyOf(colunas), aparar(o.path("textoAlternativo"), ALTERNATIVO), fundo,
                 existia ? visual.imagemId() : null, visual.foco() == null ? Foco.CENTRO : visual.foco(),
-                visual.posicao() == null ? Posicao.MEIO : visual.posicao(), List.of());
+                visual.posicao() == null ? Posicao.MEIO : visual.posicao(), List.of(), List.of());
     }
 
     private static List<String> hashtags(JsonNode lista) {

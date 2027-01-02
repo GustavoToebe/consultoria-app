@@ -19,7 +19,8 @@ export function ItensDaPagina({ rotulo, itens, maximo, tamanho, linhasPorItem, a
   tamanho: number;
   /** Campo de várias linhas (o balão de Feedbacks): o Enter quebra a linha em vez de ir ao próximo. */
   linhasPorItem?: number;
-  aoMudar: (itens: string[]) => void;
+  /** `removido`: o índice do item que saiu. */
+  aoMudar: (itens: string[], removido?: number) => void;
 }) {
   const { cores } = useTema();
   const campos = useRef<(TextInput | null)[]>([]);
@@ -42,7 +43,7 @@ export function ItensDaPagina({ rotulo, itens, maximo, tamanho, linhasPorItem, a
               onSubmitEditing={linhasPorItem ? undefined : () => { if (i < linhas.length - 1) focar(i + 1); else if (!cheia && item.trim()) adicionar(); }} />
           </View>
           {linhas.length > 1 ? (
-            <IconeBotao Icone={X} rotulo={`Remover item ${i + 1}`} dica="Remover" aoTocar={() => { aoMudar(linhas.filter((_, j) => j !== i)); focar(Math.max(0, i - 1)); }} />
+            <IconeBotao Icone={X} rotulo={`Remover item ${i + 1}`} dica="Remover" aoTocar={() => { aoMudar(linhas.filter((_, j) => j !== i), i); focar(Math.max(0, i - 1)); }} />
           ) : null}
         </View>
       ))}
