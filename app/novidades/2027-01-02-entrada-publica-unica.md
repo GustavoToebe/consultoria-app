@@ -8,7 +8,7 @@ publico: treinador
 area: Geral
 para: [VITRINE_LER]
 status: publicado
-prs: []
+prs: [694]
 resumo: "Quem procura você abre overtraining.app/profissionais e encontra três abas: Profissionais, Consultorias e Loja. Os itens que você marcou na vitrine de consultorias ficam na aba Loja. Os links que você já divulgou continuam funcionando."
 link: /treinador/vitrine
 ---

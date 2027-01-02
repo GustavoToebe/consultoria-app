@@ -40,7 +40,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Quem procura você abre overtraining.app/profissionais e encontra três abas: Profissionais, Consultorias e Loja. Os itens que você marcou na vitrine de consultorias ficam na aba Loja. Os links que você já divulgou continuam funcionando.",
     "corpo": "- Aba sem ninguém não aparece.\n- Quem entra pela aba Loja e abre a sua página tem o botão **Voltar**. No link que você divulga ele não aparece.",
-    "prs": []
+    "prs": [
+      694
+    ]
   },
   {
     "id": "nov-2027-01-feedback-do-aluno-em-post",
