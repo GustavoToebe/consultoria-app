@@ -1,9 +1,11 @@
-; Instalador de uma janela só (item 61): marca, barra e uma frase, sem nenhum clique. Incluído pelo modelo.nsi.
+; Instalador de uma janela só (item 61): marca, barra e uma frase, sem clique (a não ser para fechar o aplicativo
+; aberto antes de uma versão nova). Incluído pelo modelo.nsi.
 ; Medidas em pixels de 96 DPI, tiradas do desenho aprovado: área de 560 x 331 sob a barra de título.
 
-Var SemCliques       ; 1 = aberto à mão (sem /P, /S nem /UPDATE): instala e abre o aplicativo
+Var SemCliques       ; 1 = sem /P nem /S: instala sem páginas e abre o aplicativo
 Var JaInstalado      ; 1 = esta versão ou uma mais nova já está instalada
-Var SoAbrir          ; 1 = a instalada é mais nova: não instala por cima, só abre
+Var SoAbrir          ; 1 = nada a instalar (instalada mais nova, ou esta mesma já aberta): só abre
+Var AppAberto
 Var JanelaPronta
 Var EsperaDaJanela
 Var DpiDaJanela
@@ -17,12 +19,14 @@ Function PrepararSemCliques
   ${OrIf} $PassiveMode = 1
     Return
   ${EndIf}
-  ; O modo passivo do modelo já pula as páginas e a pergunta de "aplicativo aberto".
+  ; O modo passivo do modelo já pula as páginas.
   StrCpy $PassiveMode 1
   StrCpy $SemCliques 1
   ReadRegStr $ExistingVersion SHCTX "${UNINSTKEY}" "DisplayVersion"
   ${If} $ExistingVersion != ""
   ${AndIf} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
+    ; Reinstalar à mão não recria o atalho que a pessoa apagou.
+    StrCpy $NoShortcutMode 1
     nsis_tauri_utils::SemverCompare "${VERSION}" $ExistingVersion
     Pop $VersionCompareResult
     ${If} $VersionCompareResult <> 1
@@ -33,16 +37,45 @@ Function PrepararSemCliques
       StrCpy $SoAbrir 1
     ${EndIf}
   ${EndIf}
+
+  ; /UPDATE sozinho (o aplicativo não usa: atualiza com /P ou /S) já vem com o aplicativo saindo.
+  ${If} $UpdateMode = 1
+    Return
+  ${EndIf}
+  ; Aberto, o aplicativo guarda coisas só na memória (texto numa folha, renovação da sessão): nunca é fechado calado.
+  ; Mesmo critério do modelo para saber se está rodando.
+  !insertmacro RestartManager_StartSession $RestartManagerSession
+  ${If} $RestartManagerSession != ""
+    !insertmacro RestartManager_RegisterFile $RestartManagerSession "$INSTDIR\${MAINBINARYNAME}.exe"
+    ${If} $0 = 0
+      System::Call 'RSTRTMGR::RmGetList(p $RestartManagerSession, *i .r1, *i .r2, p 0, *i .r3) i .r0'
+      ${If} $0 = ${ERROR_MORE_DATA}
+        StrCpy $AppAberto 1
+      ${EndIf}
+    ${EndIf}
+    !insertmacro RestartManager_EndSession $RestartManagerSession
+  ${EndIf}
+  ${If} $AppAberto <> 1
+    Return
+  ${EndIf}
+  ${If} $JaInstalado = 1
+    StrCpy $SoAbrir 1 ; a segunda abertura só traz a janela para a frente
+  ${Else}
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "O ${PRODUCTNAME} está aberto e precisa ser fechado para instalar a versão nova.$\n$\nSalve o que estiver escrevendo e clique em OK." IDOK fechar
+    SetErrorLevel 1
+    Quit
+    fechar:
+  ${EndIf}
 FunctionEnd
 
 ; A janela é pintada pela linha de execução da interface enquanto a instalação corre em outra, e as duas dividem os
-; registradores $0 a $9: a instalação espera a pintura terminar (no máximo 5 s).
+; registradores $0 a $9: a instalação espera a pintura terminar (no máximo 60 s, num computador muito lento).
 Section "-EsperarJanela"
   ${IfNot} ${Silent}
     ${While} $JanelaPronta <> 1
       Sleep 20
       IntOp $EsperaDaJanela $EsperaDaJanela + 1
-      ${IfThen} $EsperaDaJanela > 250 ${|} ${Break} ${|}
+      ${IfThen} $EsperaDaJanela > 3000 ${|} ${Break} ${|}
     ${EndWhile}
   ${EndIf}
 SectionEnd
@@ -201,4 +234,7 @@ Function TerminarJanela
   SendMessage $BarraDaJanela 0x0402 $0 0
   System::Call 'user32::UpdateWindow(p $BarraDaJanela)'
   Sleep 1000
+  ; Aberto aqui, com a janela ainda desenhada: depois do LEAVE o NSIS destrói a página e sobra um quadro vazio. Não se
+  ; esconde a janela antes, para o aplicativo poder vir para a frente.
+  ${IfThen} $SemCliques = 1 ${|} Call RunMainBinary ${|}
 FunctionEnd

@@ -175,11 +175,13 @@ atualização. Restaure baixando o `piloto.json` da última versão válida daqu
 
 ### Instalador do Windows (uma janela só)
 
-Aberto à mão, o instalador não pergunta nada: mostra a marca e a barra, instala em `%LOCALAPPDATA%\Overtraining` e abre o
-aplicativo.
+Aberto à mão, o instalador não tem páginas: mostra a marca e a barra, instala em `%LOCALAPPDATA%\Overtraining` e abre o
+aplicativo. A única pergunta é a de fechar o aplicativo aberto antes de uma versão nova.
 
-- Nunca desinstala antes de instalar (atalhos, "abrir com o Windows" e dados ficam). Aplicativo aberto é fechado sem perguntar.
-- Mesma versão: recopia os arquivos, já com "Tudo certo. Abrindo…". Instalada **mais nova**: não volta a versão, só abre.
+- Nunca desinstala antes de instalar (atalhos, "abrir com o Windows" e dados ficam). Por cima, o atalho que a pessoa apagou não volta.
+- Aplicativo aberto nunca é fechado calado: para instalar a versão nova há uma pergunta OK/Cancelar; na mesma versão, só abre.
+- Mesma versão fechada: recopia os arquivos, já com "Tudo certo. Abrindo…". Instalada **mais nova**: não volta a versão, só abre.
+- Executável preso: falha em vez de pular o arquivo.
 - O atualizador (`/P /R /UPDATE`) usa a mesma janela; `/S` não mostra nada. Desinstalar continua como antes.
 
 O desenho está em `src-tauri/instalador/janela.nsh`. O `modelo.nsi` é a cópia do `installer.nsi` do tauri-bundler com as

@@ -410,7 +410,7 @@ Var InstalledFileCount
 Var InstalledDirCount
 
 Section Install
-  ; OT: a versão instalada é mais nova
+  ; OT: nada a instalar (janela.nsh)
   ${If} $SoAbrir = 1
     SetAutoClose true
     Return
@@ -425,6 +425,7 @@ Section Install
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
   ; Copy main executable
+  AllowSkipFiles off ; OT: sem "Ignorar"; em /S ele pulava o executável preso e o registro dizia que atualizou
   File "${MAINBINARYSRCPATH}"
 
   ; Copy resources
@@ -529,9 +530,8 @@ Var LaunchArgs
 Function .onInstSuccess
   ; Check for `/R` flag only in silent and passive installers because
   ; GUI installer has a toggle for the user to (re)start the app
-  ; OT: aberto à mão, o aplicativo abre sempre; no resto, só com /R
+  ; OT: aberto à mão, o aplicativo já foi aberto no LEAVE da instalação (janela.nsh); no resto, só com /R
   ${If} $SemCliques = 1
-    Call RunMainBinary
   ${ElseIf} $PassiveMode = 1
   ${OrIf} ${Silent}
     ${GetParameters} $InstallerArgs
