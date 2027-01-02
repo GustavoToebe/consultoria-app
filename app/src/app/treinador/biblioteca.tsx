@@ -10,6 +10,7 @@ import { AbaCatalogo } from '../../treinador/biblioteca/AbaCatalogo';
 import { AbaErgogenicos } from '../../treinador/biblioteca/AbaErgogenicos';
 import { AbaExercicios } from '../../treinador/biblioteca/AbaExercicios';
 import { AbaSuplementos } from '../../treinador/biblioteca/AbaSuplementos';
+import { AvisoSemLigacao } from '../../treinador/biblioteca/ligacoes/AvisoSemLigacao';
 import { HOST_DA_BARRA_DA_BIBLIOTECA } from '../../treinador/biblioteca/SelecaoDaBiblioteca';
 import { Abas } from '../../ui/Abas';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -36,7 +37,12 @@ export default function Biblioteca() {
         descricao="Exercícios, alimentos e suplementos que você usa nos planos: cadastre, copie do catálogo pronto ou importe da sua planilha." />
       {/* O conteúdo é o painel da aba (`tabpanel`), com o vão da `Tela`. */}
       <Abas abas={abas} ativa={aba} aoMudar={setAba} vao={espaco(3)}>
-      {aba === 'exercicios' ? <AbaExercicios buscaInicial={typeof busca === 'string' ? busca : undefined} /> : null}
+      {aba === 'exercicios' ? (
+        <>
+          <AvisoSemLigacao />
+          <AbaExercicios buscaInicial={typeof busca === 'string' ? busca : undefined} />
+        </>
+      ) : null}
       {aba === 'alimentos' ? (
         <>
           {/* Seleção neutra (não é ação): o primário da área é o "Novo alimento"/"Novo suplemento" do cartão. */}

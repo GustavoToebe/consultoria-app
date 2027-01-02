@@ -65,6 +65,7 @@ import {
   perguntasDosDocumentos,
   restaurarRevisao,
   revisaoParaSalvar,
+  semLigacaoNaGravacao,
   gruposQueGanharamPagina,
 } from '../../dominio/importacaoDaFicha';
 import {
@@ -185,6 +186,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial, trazer, colarTexto 
   const [lote, setLote] = useState<ArquivoDoLote[]>([]);
   // "Adicionar arquivos" com a etapa 1 recolhida: a área de envio aberta de novo.
   const [adicionando, setAdicionando] = useState(false);
+  // "Ligar agora" (etapa 4) com a etapa 3 recolhida: os termos abertos de novo.
+  const [ligando, setLigando] = useState(false);
   const [erroDoTexto, setErroDoTexto] = useState<{ campo: 'titulo' | 'conteudo'; texto: string } | null>(null);
 
   // Termo em edição e as respostas de um toque.
@@ -808,6 +811,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial, trazer, colarTexto 
 
   const duvidas = duvidasVisiveis(sessao?.duvidas);
   const sugestoesUnicas = duvidasComSugestaoSegura(duvidas, pode).length;
+  const semLigacao = pode('TREINO_LER') ? semLigacaoNaGravacao(grupos, marcados, duvidas, sessao?.decisoes) : null;
   const lendo = acao === 'processar' || sessao?.estado === 'PROCESSANDO';
   const podeLer = !!sessao && sessaoPodeLer(sessao.estado, sessao.arquivos);
   const aceitaArquivos = !!sessao && sessaoAceitaArquivos(sessao.estado) && !lendo;
@@ -942,6 +946,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial, trazer, colarTexto 
       rotuloDasPendencias={(n) => plural(n, 'pendente', 'pendentes')}
       resumo={plural(duvidas.length, 'termo conferido', 'termos conferidos')}
       rotuloDoVer="Editar"
+      forcarAberta={ligando}
       acoes={sugestoesUnicas > 0 ? (
         <View style={estilos.emLinha}>
           <Botao rotulo={rotuloDoAceitarSeguras(sugestoesUnicas)} tipo="secundario" carregando={acao === 'aceitar'}
@@ -1078,6 +1083,11 @@ export function PainelImportacaoAssistida({ sessaoIdInicial, trazer, colarTexto 
       )))}
       {documento.length > 0 && podeAnamnese ? (
         <AnamneseDaImportacao documento={documento} valor={anamnese} aoMudar={setAnamnese} ocupado={acao !== null} />
+      ) : null}
+      {semLigacao ? (
+        <Alerta tom="atencao" titulo={semLigacao.titulo} texto={semLigacao.texto}>
+          {semLigacao.podeLigarAgora ? <Botao rotulo="Ligar agora" tipo="secundario" aoTocar={() => { setLigando(true); irParaEtapa(3); }} style={{ alignSelf: 'flex-start' }} /> : null}
+        </Alerta>
       ) : null}
       {erroEm('gravar')}
       {barraDeGravar}

@@ -18,6 +18,11 @@ describe('navegação de membros da equipe', () => {
       expect(podeAcessarTela(caminho, tem)).toBe(false);
     }
   });
+  it('Exercícios sem ligação pede publicar treino e ler a biblioteca', () => {
+    expect(podeAcessarTela('/treinador/biblioteca/sem-ligacao', acesso(['TREINO_PUBLICAR','BIBLIOTECA_LER']))).toBe(true);
+    expect(podeAcessarTela('/treinador/biblioteca/sem-ligacao', acesso(['BIBLIOTECA_LER']))).toBe(false);
+    expect(podeAcessarTela('/treinador/biblioteca/sem-ligacao', acesso(['TREINO_PUBLICAR']))).toBe(false);
+  });
   it('sem ler o plano, a rota do plano não abre', () => {
     const tem = acesso(['PAINEL_VER','ALUNO_LER','DIETA_LER']);
     expect(podeAcessarTela('/treinador/dietas/um-id', tem)).toBe(true);

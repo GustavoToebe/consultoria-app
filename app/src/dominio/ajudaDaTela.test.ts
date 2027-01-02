@@ -20,6 +20,7 @@ describe('artigoDaTela', () => {
 
   it('abre a seção da Ajuda da própria área', () => {
     expect(artigoDaTela('/treinador/biblioteca')).toBe('/treinador/ajuda?secao=biblioteca');
+    expect(artigoDaTela('/treinador/biblioteca/sem-ligacao')).toBe('/treinador/ajuda?secao=biblioteca&topico=exercicios-sem-ligacao');
     expect(artigoDaTela('/aluno/treino')).toBe('/aluno/ajuda?secao=treino');
   });
 

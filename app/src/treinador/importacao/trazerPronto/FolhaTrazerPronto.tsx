@@ -35,7 +35,7 @@ const SEM_CREDITOS_NA_CONFERENCIA = 'Os créditos de IA acabaram: fica o que o s
  */
 export function FolhaTrazerPronto<L>({
   titulo, rotuloDoTexto, exemplo, comArquivo, comecarPeloTexto, espera, avisoDaBiblioteca, alvo, alunoId, chaveDaLeitura, lerTexto, nadaNoTexto, daProposta, sobrou, aoLer,
-  conferencia, contagem, resumo, comoEntra, impedimento, aoTrazer, aoFechar, children,
+  conferencia, contagem, resumo, comoEntra, aviso: avisoDoPronto, impedimento, aoTrazer, aoFechar, children,
 }: {
   titulo: string;
   rotuloDoTexto: string;
@@ -67,6 +67,8 @@ export function FolhaTrazerPronto<L>({
   resumo: string;
   /** Onde o conteúdo entra e o que muda no plano (passo Pronto). */
   comoEntra: ItemComIcone[];
+  /** O que ainda vale acertar antes de trazer, com o caminho de volta à conferência. Não impede. */
+  aviso?: { titulo: string; texto: string; rotulo: string } | null;
   /** Por que não dá para trazer (limite do plano). */
   impedimento: string | null;
   aoTrazer: () => void;
@@ -310,6 +312,11 @@ export function FolhaTrazerPronto<L>({
     <>
       <Texto variante="titulo" nivel={3}>{resumo}</Texto>
       <ListaComIcones itens={comoEntra} compacta />
+      {avisoDoPronto ? (
+        <Alerta tom="atencao" titulo={avisoDoPronto.titulo} texto={avisoDoPronto.texto}>
+          <Botao rotulo={avisoDoPronto.rotulo} tipo="secundario" aoTocar={() => setPasso('conferir')} style={estilos.noInicio} />
+        </Alerta>
+      ) : null}
     </>
   );
 
@@ -328,5 +335,6 @@ const estilos = StyleSheet.create({
   lugarDoConferir: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
   centro: { textAlign: 'center' },
   corpo: { gap: espaco(2) },
+  noInicio: { alignSelf: 'flex-start' },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
 });

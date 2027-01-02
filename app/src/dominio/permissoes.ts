@@ -138,6 +138,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho.startsWith('/treinador/dietas')) return tem('DIETA_LER');
   if(caminho.startsWith('/treinador/mobilidades')) return tem('TREINO_LER');
   if(caminho==='/treinador/biblioteca') return tem('BIBLIOTECA_LER');
+  // Exercícios sem ligação (item 52): a API pede `TREINO_PUBLICAR`, e a escolha sai da biblioteca.
+  if(caminho==='/treinador/biblioteca/sem-ligacao') return tem('TREINO_PUBLICAR')&&tem('BIBLIOTECA_LER');
   // Visualização do modelo: abre com ler (R1130-C26), em qualquer tipo; o `…/editar` já foi tratado acima.
   if(caminho.startsWith('/treinador/planejamento/modelo')) return tem('MODELO_LER');
   if(caminho.startsWith('/treinador/planejamento/questionario')) return tem('QUESTIONARIO_LER');

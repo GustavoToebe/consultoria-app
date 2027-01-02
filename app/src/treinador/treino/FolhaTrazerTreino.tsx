@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Configuracao, ConteudoTreino, Serie, Sessao } from '../../api/tipos';
+import { exerciciosForaDaBiblioteca } from '../../dominio/adicionarNaBiblioteca';
 import { RecusaDaLeitura } from '../../dominio/arquivoNoEditor';
 import {
-  conferirTreino, ligarExercicio, seriesDoTexto, sessoesConferidas, treinoDaProposta, treinoDoTexto, trocarSeries, usarSoAqui, type TreinoLido,
+  conferirTreino, FORA_DA_BIBLIOTECA, ligarExercicio, seriesDoTexto, sessoesConferidas, treinoDaProposta, treinoDoTexto, trocarSeries, usarSoAqui, type TreinoLido,
 } from '../../dominio/conferirTreino';
 import {
   chaveDeNome, EXERCICIOS_POR_SESSAO, lerTreinoDeTexto, modoDeTrazer, procuradorDeExercicio, textoDoResumo, type ExercicioDaBibliotecaParaTexto,
 } from '../../dominio/importarTreinoDeTexto';
+import { avisoSemLigacao } from '../../dominio/ligarExercicios';
 import { sugerir } from '../../dominio/sugestaoDoPronto';
 import { comOrigem, contarConferencia, ehSegura, type ItemDaConferencia } from '../../dominio/trazerPronto';
 import { Campo } from '../../ui/Campo';
@@ -59,6 +61,18 @@ export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarr
   const contagem = contarConferencia(grupos, ignorados);
   const prontas = lido ? sessoesConferidas(lido) : [];
   const resumo = textoDoResumo({ sessoes: prontas.length, exercicios: contagem.entram });
+  const sugestaoSegura = (termo: string) => {
+    const s = sugerir(termo, biblioteca, 'EXERCICIO');
+    return s && ehSegura(s.nota) ? s : null;
+  };
+  // Quem a pessoa ignorou ou mandou "usar só aqui" fica como está no "Usar N sugestões".
+  const comSugestao = lido && !bibliotecaIndisponivel ? grupos.flatMap((g) => g.itens).flatMap((item) => {
+    const s = item.vinculado || ignorados.includes(item.uid) || lido.soAqui.includes(item.uid) ? null : sugestaoSegura(item.termo);
+    return s ? [{ item, ex: s.item }] : [];
+  }) : [];
+  // No passo Pronto o sem ligação tem aviso próprio: a linha "ainda tem dúvida" conta só as outras dúvidas.
+  const semLigacao = bibliotecaIndisponivel ? null : avisoSemLigacao(exerciciosForaDaBiblioteca(prontas));
+  const outrasDuvidas = semLigacao ? grupos.flatMap((g) => g.itens).filter((i) => !ignorados.includes(i.uid) && i.duvidas.some((d) => d !== FORA_DA_BIBLIOTECA)).length : contagem.pendentes;
   const exercicioDe = (uid: string) => lido?.sessoes.flatMap((s) => s.exercicios).find((e) => e.uid === uid);
 
   const vazio = modoDeTrazer(conteudo) === 'SUBSTITUIR';
@@ -94,16 +108,17 @@ export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarr
       comoEntra={[
         { icone: ListPlus, texto: vazio ? 'O editor está vazio: vira o conteúdo.' : unica ? 'Os exercícios entram no fim desta sessão.' : 'As sessões entram no fim das que já existem.' },
         ...(sobram ? [{ icone: ListX, tom: 'aviso' as const, texto: `A sessão aceita ${EXERCICIOS_POR_SESSAO} exercícios: ${sobram === 1 ? 'o último fica' : `os últimos ${sobram} ficam`} de fora.` }] : []),
-        ...(contagem.pendentes ? [{ icone: CircleAlert, tom: 'aviso' as const, texto: contagem.pendentes === 1 ? '1 exercício ainda tem dúvida: dá para acertar no editor.' : `${contagem.pendentes} exercícios ainda têm dúvida: dá para acertar no editor.` }] : []),
+        ...(outrasDuvidas ? [{ icone: CircleAlert, tom: 'aviso' as const, texto: outrasDuvidas === 1 ? '1 exercício ainda tem dúvida: dá para acertar no editor.' : `${outrasDuvidas} exercícios ainda têm dúvida: dá para acertar no editor.` }] : []),
         ...(naoReconhecidas ? [{ icone: ListX, texto: naoReconhecidas === 1 ? '1 linha não reconhecida fica de fora.' : `${naoReconhecidas} linhas não reconhecidas ficam de fora.` }] : []),
         { icone: Undo2, texto: 'Dá para desfazer. Nada é publicado: confira e salve o rascunho.' },
       ]}
+      aviso={semLigacao ? { ...semLigacao, rotulo: 'Voltar e ligar' } : null}
       impedimento={null}
       conferencia={(
-        <PassoConferir resumo={resumo} grupos={grupos} ignorados={ignorados} avisos={lido?.avisos ?? []} naoReconhecidas={lido?.ignoradas ?? []}
+        <PassoConferir resumo={resumo} usarSugestoes={{ quantas: comSugestao.length, aoTocar: () => comSugestao.forEach(({ item, ex }) => ligar(item, ex)) }} grupos={grupos} ignorados={ignorados} avisos={lido?.avisos ?? []} naoReconhecidas={lido?.ignoradas ?? []}
           sugestaoDe={(item) => {
-            const s = sugerir(item.termo, biblioteca, 'EXERCICIO');
-            return s && ehSegura(s.nota) ? { nome: s.item.nome, nota: s.nota, usar: () => ligar(item, s.item) } : null;
+            const s = sugestaoSegura(item.termo);
+            return s ? { nome: s.item.nome, nota: s.nota, usar: () => ligar(item, s.item) } : null;
           }}
           campos={(item) => {
             const e = exercicioDe(item.uid);

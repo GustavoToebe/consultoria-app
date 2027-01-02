@@ -17,6 +17,7 @@ const SECAO_DA_TELA: Readonly<Record<string, string | null>> = {
   '/treinador/atualizacoes': 'atualizacoes',
   '/treinador/auditoria': 'consultoria#auditoria',
   '/treinador/biblioteca': 'biblioteca',
+  '/treinador/biblioteca/sem-ligacao': 'biblioteca#exercicios-sem-ligacao',
   '/treinador/comunidade': 'comunidade',
   '/treinador/configuracoes': 'consultoria',
   // Editor de treino (02/12): o modo do editor não está na Ajuda; sem seção própria, nada de link (e não o da Marca).

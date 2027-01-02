@@ -49,6 +49,8 @@ function soUmDia(l: TreinoLido, unica: boolean): TreinoLido {
   return { ...l, sessoes: l.sessoes.slice(0, 1), avisos: [aviso, ...l.avisos] };
 }
 
+export const FORA_DA_BIBLIOTECA = 'Fora da biblioteca';
+
 export const conferirTreino = (l: TreinoLido, config: Configuracao): GrupoDaConferencia[] => l.sessoes.map((s) => ({
   uid: s.uid,
   titulo: s.nome,
@@ -63,7 +65,7 @@ export const conferirTreino = (l: TreinoLido, config: Configuracao): GrupoDaConf
       termo: l.termos[e.uid] ?? e.nome,
       detalhe: [grupo ? nomeDaCombinacao(config, grupo.tecnica) : null, e.series.length ? descreverSeries(e.series, config) : null, e.observacao].filter(Boolean).join(' · ') || null,
       vinculado: !!e.exercicioId,
-      duvidas: [...(e.exercicioId || l.soAqui.includes(e.uid) ? [] : ['Fora da biblioteca']), ...(e.series.length ? [] : ['Sem séries'])],
+      duvidas: [...(e.exercicioId || l.soAqui.includes(e.uid) ? [] : [FORA_DA_BIBLIOTECA]), ...(e.series.length ? [] : ['Sem séries'])],
     };
   }),
 }));

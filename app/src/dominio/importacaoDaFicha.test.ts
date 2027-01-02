@@ -7,6 +7,7 @@ import {
   partesIniciais,
   restaurarRevisao,
   revisaoParaSalvar,
+  semLigacaoNaGravacao,
   sinaisDoGrupo,
   sugestaoDeLigacao,
   gruposQueGanharamPagina,
@@ -52,6 +53,20 @@ test('aponta exercício sem correspondência, sem série e série sem repetiçõ
   ]);
   const ligada = { decisaoId: '1', duvidaId: 'd', ocorrenciaIds: ['a'], tipo: 'EXERCICIO', valorExtraido: '', valorAplicado: '', referenciaId: 'e', ativa: true };
   expect(sinaisDoGrupo(grupo({ treino }), [duvida], [ligada])[0]).toBe('Sem séries no documento: Prancha Exemplo.');
+});
+
+test('antes de gravar, conta os exercícios sem ligação dos marcados, mesmo com o termo mantido como está', () => {
+  const duvida = { id: 'd1', tipo: 'EXERCICIO_NAO_RECONHECIDO' as const, termoOriginal: 'Supino Exemplo', trechoOriginal: '', arquivoOrigem: 'a', ocorrencias: 1, ocorrenciaIds: ['a'], sugestoes: [], resolvida: true };
+  const ligada = { decisaoId: 'x', duvidaId: 'd1', ocorrenciaIds: ['a'], tipo: duvida.tipo, valorExtraido: '', valorAplicado: '', referenciaId: 'e1', ativa: true };
+  const g = [grupo({ treino }), grupo({ id: 'g2', treino: { sessoes: [{ exercicios: [{ uid: 'z', nome: 'SUPINO exemplo' }] }, {}] } })];
+  expect(semLigacaoNaGravacao(g, new Set(['g1', 'g2']), [duvida])).toEqual({
+    titulo: '2 exercícios vão entrar sem ligação', podeLigarAgora: true,
+    texto: 'O aluno fica sem “Trocar exercício”, recorde e gráfico neles. Ligue agora ou depois, em Biblioteca › Exercícios.',
+  });
+  // Só a Prancha, que não tem termo na etapa 3.
+  expect(semLigacaoNaGravacao(g, new Set(['g1']), [duvida], [ligada])).toMatchObject({ titulo: '1 exercício vai entrar sem ligação', podeLigarAgora: false });
+  expect(semLigacaoNaGravacao(g, new Set(), [duvida])).toBeNull();
+  expect(semLigacaoNaGravacao([grupo({ treino: null })], new Set(['g1']), [])).toBeNull();
 });
 
 test('avaliação só mostra o que foi lido', () => {

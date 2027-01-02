@@ -302,6 +302,7 @@ describe('favoritos e legenda da busca', () => {
 
 describe('nome da tela atual', () => {
   it('Contato e Padrões do acompanhamento têm o próprio nome, não o da Marca de quem herdam a guarda', () => {
+    expect(nomeDaTela('/treinador/biblioteca/sem-ligacao')).toBe('Exercícios sem ligação');
     expect(nomeDaTela('/treinador/configuracoes/contato')).toBe('Contato');
     expect(nomeDaTela('/treinador/configuracoes/padroes-do-acompanhamento')).toBe('Padrões do acompanhamento');
     expect(nomeDaTela('/treinador/configuracoes/editor-de-treino')).toBe('Editor de treino');

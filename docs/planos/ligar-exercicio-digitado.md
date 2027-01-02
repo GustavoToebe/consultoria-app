@@ -20,13 +20,16 @@ O nome digitado no treino passa a valer como exercício da biblioteca (históric
 - [x] 1. Banco e regra (`api/.../ligacoes`, V672 provisória) — commit/run: —
 - [x] 2. Etiqueta nas séries antigas, recordes e pontos — commit/run: —
 - [x] 3. App do aluno (pacote no meio do treino; id desfeito) — commit/run: —
-- [ ] 4. Tela do treinador: nomes sem ligação, sugestão (`dominio/sugestaoDaLigacao`), confirmação, desfazer, aviso de troca livre
+- [x] 4. Tela do treinador: nomes sem ligação, sugestão (`dominio/sugestaoDaLigacao`), confirmação, desfazer, aviso de troca livre
   desligada e de dois nomes no mesmo exercício; "Lembrar para as próximas vezes" desligado por padrão; depois de desfazer, recarregar os planos e modelos (a versão sobe) — commit/run: —
-- [ ] 5. Importação e "Colar treino", aviso no editor — commit/run: —
+- [x] 5. Importação e "Colar treino", aviso no editor — commit/run: —
 
 ## Fora do escopo
 - Nada é ligado sozinho nem a troca livre é ligada por consultoria.
 
 ## O que ficou para trás
+- Importação assistida: nome igual ao da biblioteca não vira termo e hoje é gravado sem `exercicioId`; o app conta e avisa, ligar na gravação é da API.
+- `app/public/guias/guia-treinador.pdf` por gerar (`scripts/guias/gerar.mjs`, precisa de navegador).
+- Telas 4 e 5 ainda não vistas renderizadas: conferir 390 e 1280 px, claro e escuro, antes de publicar.
 - Desfeita e religada a outro exercício, uma troca livre legítima do aluno para o exercício antigo vira o atual.
 - No dia da ligação o app pode comemorar um recorde que o servidor não pontua.

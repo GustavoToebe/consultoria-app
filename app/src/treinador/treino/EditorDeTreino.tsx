@@ -83,6 +83,7 @@ import { ContextoDosBlocosNovos, useBlocosNovos } from './blocosNovos';
 import { cargaPendente } from './cargaDaSerie';
 import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
 import { AvisoDoAquecimento } from './AvisoDoAquecimento';
+import { AvisoForaDaBiblioteca } from './AvisoForaDaBiblioteca';
 import { BotaoDaValidacao, ContadoresDoTreino, ESPERA_DA_SELECAO, ID_DA_CONFIGURACAO, idDaSessao } from './ContadoresDoTreino';
 import { estadoDaSessao, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
 import { ResumoDaSemana } from './ResumoDaSemana';
@@ -665,6 +666,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           editorDoPlano.alterarConteudo((a) => limparAquecimentoDoTreino(a, config), { rotulo });
           avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editorDoPlano.desfazer(rotulo) });
         }} />}
+      {leitura ? null : <AvisoForaDaBiblioteca modelo={modelo} exercicios={exerciciosForaDaBiblioteca(todasAsSessoes(cheio))} aoLigar={podeAdicionar ? adicionarNaBiblioteca(todasAsSessoes(cheio)) : undefined} />}
       {/* Contexto (de quem é o plano, o ciclo da aluna) junto; depois o plano; depois as sessões. */}
       {/* O aviso do modelo mora no subtítulo do cabeçalho (SERIE-ABERTA 0.1). */}
       {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}

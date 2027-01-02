@@ -52,6 +52,31 @@ const lista = (nomes: string[]): string => {
   return unicos.length > 3 ? `${vistos} e mais ${unicos.length - 3}` : vistos;
 };
 
+export interface SemLigacaoNaGravacao { titulo: string; texto: string; podeLigarAgora: boolean }
+
+/**
+ * Antes de gravar: os exercícios dos alunos marcados que entram sem ligação com a biblioteca, um por nome. Conta pelo treino
+ * lido, não pelas dúvidas: "manter como está" resolve o termo e continua sem ligação. `podeLigarAgora` = algum deles tem termo
+ * na etapa 3; o que não tem só se liga depois, na Biblioteca.
+ */
+export function semLigacaoNaGravacao(
+  grupos: readonly GrupoImportavel[], marcados: ReadonlySet<string>, duvidas: readonly DuvidaImportacao[], decisoes: readonly DecisaoImportacao[] = [],
+): SemLigacaoNaGravacao | null {
+  const ligadas = new Set(decisoes.filter((d) => d.ativa && d.referenciaId).flatMap((d) => d.ocorrenciaIds));
+  const soltos: any[] = grupos.filter((g) => marcados.has(g.id))
+    .flatMap((g) => (g.treino?.sessoes ?? []).flatMap((s: any) => s?.exercicios ?? []))
+    .filter((e: any) => !e?.exercicioId && !ligadas.has(e?.uid) && nomeDoExercicio(e));
+  const quantos = new Set(soltos.map((e) => semAcento(nomeDoExercicio(e)))).size;
+  if (!quantos) return null;
+  const comTermo = new Set(duvidas.filter((d) => d.tipo.startsWith('EXERCICIO')).flatMap((d) => d.ocorrenciaIds ?? []));
+  const podeLigarAgora = soltos.some((e) => comTermo.has(e.uid));
+  return {
+    titulo: quantos === 1 ? '1 exercício vai entrar sem ligação' : `${quantos} exercícios vão entrar sem ligação`,
+    texto: `O aluno fica sem “Trocar exercício”, recorde e gráfico ${quantos === 1 ? 'nele' : 'neles'}. ${podeLigarAgora ? 'Ligue agora ou depois' : 'Ligue depois'}, em Biblioteca › Exercícios.`,
+    podeLigarAgora,
+  };
+}
+
 /**
  * O que o treinador precisa saber antes de gravar: exercício sem correspondência na biblioteca (dúvida ainda sem
  * resposta com vínculo) e série que o documento deixou sem informação. Só aponta; nunca preenche.

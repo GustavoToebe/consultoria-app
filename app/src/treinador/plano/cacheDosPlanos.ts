@@ -108,6 +108,12 @@ export function relerListas(alunoId: string): void {
   gravarNaSessao(chaveDaGeracao(alunoId), (lerDaSessao<number>(chaveDaGeracao(alunoId)) ?? 0) + 1);
 }
 
+/** Ligar ou desfazer uma ligação de exercício muda treinos de vários alunos de uma vez: os guardados saem. O modelo não é guardado. */
+export function esquecerTreinos(): void {
+  esquecerDaSessao('plano:treino:');
+  esquecerDaSessao('planos:treino:');
+}
+
 export interface PermissoesDoPreCarregamento {
   pode: (codigo: string) => boolean;
 }
