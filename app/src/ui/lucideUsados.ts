@@ -306,6 +306,7 @@ export { default as Share2 } from 'lucide-react-native/icons/share-2';
 export { default as Sheet } from 'lucide-react-native/icons/sheet';
 export { default as ShieldAlert } from 'lucide-react-native/icons/shield-alert';
 export { default as ShieldCheck } from 'lucide-react-native/icons/shield-check';
+export { default as ShoppingBag } from 'lucide-react-native/icons/shopping-bag';
 export { default as ShoppingCart } from 'lucide-react-native/icons/shopping-cart';
 export { default as Sigma } from 'lucide-react-native/icons/sigma';
 export { default as Signpost } from 'lucide-react-native/icons/signpost';
