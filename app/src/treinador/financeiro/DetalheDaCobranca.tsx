@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import {
-  CalendarClock, ChevronDown, Copy, Ellipsis, FileText, Handshake, Link2, Lock, Mail, MessageCircle, Receipt, RefreshCw, StickyNote, Tag,
-  UserRound, Wallet,
+  CalendarClock, ChevronDown, CircleDollarSign, Copy, Ellipsis, FileText, Handshake, Link2, Lock, Mail, MessageCircle, Receipt, RefreshCw,
+  StickyNote, Tag, UserRound, Wallet,
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -16,6 +16,7 @@ import {
 import type { AlunoDetalhe } from '../../api/tipos';
 import { colunasDaAlvenaria } from '../../dominio/alvenaria';
 import { ajusteNaFolha } from '../../dominio/ajusteDeCobranca';
+import { acoesDoParcial, textoDoRecebido } from '../../dominio/descontoEParcial';
 import {
   cpfMascarado, ehPagamentoOnline, FORMAS_MANUAIS, hojeEmBrasilia, LIMITES, podeCancelarCobranca, podeCopiarLink, podeDesfazerBaixa,
   podeManterPaga, podeMarcarContestacao, podeMarcarEstorno, podeRegistrarPagamento, ROTULO_ONLINE, rotuloDaForma, seloDaCobranca,
@@ -58,12 +59,13 @@ import { avisoDeConflito, copiarTexto, ehConflito } from './comum';
 import { LinkNaFrase } from './LinkNaFrase';
 import { FolhaDarDesconto } from './FolhaDarDesconto';
 import { FolhaMudarVencimento } from './FolhaMudarVencimento';
+import { FolhaPagamentoParcial } from './FolhaPagamentoParcial';
 import { FolhaRenegociar } from './FolhaRenegociar';
 import { LinhaDoTempoDaCobranca } from './LinhaDoTempoDaCobranca';
 import { depoisDoMenu } from './MenuDaCobranca';
 
 type Pergunta = 'desfazer' | 'cancelar' | 'contestar' | 'estornar' | 'manterPaga' | 'desfazerAcordo' | null;
-type PorCima = 'baixa' | 'renegociar' | 'vencimento' | 'desconto' | 'cobrar' | 'mais' | null;
+type PorCima = 'baixa' | 'parcial' | 'renegociar' | 'vencimento' | 'desconto' | 'cobrar' | 'mais' | null;
 
 /**
  * O painel de cada ação que pede motivo. Estorno e contestação só registram o que aconteceu fora do app: nenhum move
@@ -99,6 +101,24 @@ const PERGUNTAS: Record<Exclude<Pergunta, null>, { titulo: string; mensagem: str
     confirmar: 'Desfazer acordo', sucesso: 'Acordo desfeito.', perigo: false,
   },
 };
+
+/** Com pagamento parcial no meio, desfazer e cancelar mexem com duas linhas: o texto diz para onde vai cada valor. */
+function textosDaPergunta(p: Exclude<Pergunta, null>, c: CobrancaResponse) {
+  const textos = PERGUNTAS[p];
+  if (p === 'desfazer' && c.parcialDeId) {
+    return {
+      ...textos, titulo: 'Desfazer este pagamento parcial?', sucesso: 'Pagamento parcial desfeito.',
+      mensagem: `Os ${centavosParaTela(c.valorCentavos)} voltam para a cobrança em aberto, e esta linha é cancelada. O motivo fica registrado.`,
+    };
+  }
+  if (p === 'cancelar' && c.recebidoEmParteCentavos) {
+    return {
+      ...textos, titulo: 'Cancelar o que falta?',
+      mensagem: `Os ${centavosParaTela(c.valorCentavos)} que faltam deixam de ser cobrados; os ${centavosParaTela(c.recebidoEmParteCentavos)} já recebidos continuam pagos. O motivo é obrigatório.`,
+    };
+  }
+  return textos;
+}
 
 /**
  * Enviar uma alteração da cobrança: o aviso de sucesso, quem abriu recarrega e o modal fecha; o 409 de versão também recarrega
@@ -137,6 +157,8 @@ function useConcluir(aoMudar: () => void, aoFechar: () => void) {
 
 export interface PropsDoDetalhe {
   cobranca: CobrancaResponse;
+  /** Na linha paga de um pagamento parcial: a cobrança dele, se está na lista carregada. */
+  original?: CobrancaResponse;
   podeAlterar: boolean;
   /** Abre direto no "Registrar pagamento" (atalho da lista de inadimplentes). */
   abrirEmBaixa: boolean;
@@ -172,7 +194,7 @@ const DUAS_COLUNAS = 560;
  * versão que viu. Quem o usa remonta pela chave `id:versao` (o estado das perguntas recomeça a cada cobrança).
  */
 export function DetalheDaCobranca({
-  cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, querLink, recebimento, larguraDoCorpo, aoFechar, aoMudar,
+  cobranca, original, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, querLink, recebimento, larguraDoCorpo, aoFechar, aoMudar,
 }: PropsDoDetalhe) {
   const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
@@ -228,7 +250,7 @@ export function DetalheDaCobranca({
       desfazerAcordo: (_id: string, c: { motivo: string }) => desfazerAcordo(cobranca.acordoId ?? '', { motivo: c.motivo }),
     };
     const acao = acoes[pergunta];
-    concluir(() => acao(cobranca.id, corpo), PERGUNTAS[pergunta].sucesso, () => setPergunta(null));
+    concluir(() => acao(cobranca.id, corpo), textosDaPergunta(pergunta, cobranca).sucesso, () => setPergunta(null));
   };
 
   const gerarLink = () => {
@@ -309,9 +331,17 @@ export function DetalheDaCobranca({
   const temHistorico = !!lembretes && (lembretes.itens.length > 0 || lembretes.alunoDesligou);
   const acessoNoMenu = emAberto && cobranca.vencida && podeAlterar && alunoAcessoMotivo !== 'MANUAL';
   const motivoDoRenegociar = motivoDeRenegociarDesabilitado(cobranca);
+  const doParcial = acoesDoParcial(cobranca, original);
+  const recebido = textoDoRecebido(cobranca);
+  const textos = textosDaPergunta(ultimaPergunta, cobranca);
 
   // ⋯: as ações que não são do dia a dia, na ordem da folha de antes; as que destroem por último, em vermelho.
   const mais: (AcaoDoMenu | false)[] = podeAlterar ? [
+    // Sem o campo (resposta antiga), nada aparece; sem poder, o motivo é o da API.
+    !!ajuste && cobranca.ajuste?.parcialPermitido !== undefined && {
+      rotulo: 'Pagamento parcial', Icone: CircleDollarSign, desabilitado: !cobranca.ajuste.parcialPermitido, aoTocar: () => setPorCima('parcial'),
+      detalhe: cobranca.ajuste.parcialPermitido ? 'Entrou só uma parte: o resto continua em aberto.' : cobranca.ajuste.parcialMotivo ?? undefined,
+    },
     !!ajuste?.mostraDesconto && { rotulo: 'Dar desconto', Icone: Tag, aoTocar: () => setPorCima('desconto') },
     podeRenegociar(cobranca) && {
       rotulo: 'Renegociar', detalhe: motivoDoRenegociar ?? 'Monta um acordo em parcelas.', Icone: Handshake,
@@ -320,11 +350,11 @@ export function DetalheDaCobranca({
     acessoNoMenu && (acessoPausado
       ? { rotulo: 'Reativar acesso', detalhe: 'O aluno volta a acessar o aplicativo.', Icone: Lock, aoTocar: () => { setErro(null); setConfirmarAcesso('reativar'); } }
       : { rotulo: 'Pausar acesso até quitar', detalhe: 'Até quitar as cobranças vencidas.', Icone: Lock, aoTocar: () => { setErro(null); setConfirmarAcesso('pausar'); } }),
-    podeDesfazerBaixa(cobranca) && { rotulo: 'Desfazer baixa', aoTocar: () => perguntar('desfazer') },
-    podeMarcarContestacao(cobranca) && { rotulo: 'Marcar contestação', aoTocar: () => perguntar('contestar') },
+    podeDesfazerBaixa(cobranca) && doParcial.desfazer && { rotulo: 'Desfazer baixa', aoTocar: () => perguntar('desfazer') },
+    podeMarcarContestacao(cobranca) && doParcial.contestarOuEstornar && { rotulo: 'Marcar contestação', aoTocar: () => perguntar('contestar') },
     podeManterPaga(cobranca) && { rotulo: 'Manter como paga', aoTocar: () => perguntar('manterPaga') },
     podeDesfazerAcordo(cobranca) && { rotulo: 'Desfazer acordo', aoTocar: () => perguntar('desfazerAcordo') },
-    podeMarcarEstorno(cobranca) && { rotulo: 'Marcar estorno', perigo: true, aoTocar: () => perguntar('estornar') },
+    podeMarcarEstorno(cobranca) && doParcial.contestarOuEstornar && { rotulo: 'Marcar estorno', perigo: true, aoTocar: () => perguntar('estornar') },
     podeCancelarCobranca(cobranca) && { rotulo: 'Cancelar cobrança', perigo: true, aoTocar: () => perguntar('cancelar') },
   ] : [];
   const temMais = mais.some(Boolean);
@@ -482,6 +512,7 @@ export function DetalheDaCobranca({
         <Texto variante="destaque" numerico accessibilityLabel={`Valor: ${centavosParaTela(cobranca.valorCentavos)}`}>{centavosParaTela(cobranca.valorCentavos)}</Texto>
         {/* Depois de um desconto, o valor atual fica em destaque e o original logo abaixo, em texto secundário. */}
         {cobranca.valorOriginalCentavos ? <Texto variante="suave" numerico>{`Valor original ${centavosParaTela(cobranca.valorOriginalCentavos)}`}</Texto> : null}
+        {recebido ? <Texto variante="suave" numerico>{recebido}</Texto> : null}
         {/* A cor acompanha o selo (texto, nunca só a cor); a data exata fica na linha do tempo. */}
         {prazo ? <Texto cor={corDoPrazo[prazo.tom]} style={prazo.tom === 'suave' ? null : estilos.forte}>{prazo.texto}</Texto> : null}
       </View>
@@ -526,10 +557,10 @@ export function DetalheDaCobranca({
       ) : null}
 
       <PainelConfirmacao visivel={pergunta !== null}
-        titulo={PERGUNTAS[ultimaPergunta].titulo}
-        mensagem={PERGUNTAS[ultimaPergunta].mensagem}
-        rotuloConfirmar={PERGUNTAS[ultimaPergunta].confirmar} rotuloCancelar="Voltar"
-        perigo={PERGUNTAS[ultimaPergunta].perigo} carregando={enviando} desabilitado={!motivo.trim()} motivo="Informe o motivo."
+        titulo={textos.titulo}
+        mensagem={textos.mensagem}
+        rotuloConfirmar={textos.confirmar} rotuloCancelar="Voltar"
+        perigo={textos.perigo} carregando={enviando} desabilitado={!motivo.trim()} motivo="Informe o motivo."
         aoConfirmar={confirmarPergunta} aoCancelar={() => setPergunta(null)}>
         <Campo rotulo="Motivo" valor={motivo} aoMudar={setMotivo} linhas={3} maxLength={LIMITES.motivo} />
         {erro && pergunta ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
@@ -561,6 +592,7 @@ export function DetalheDaCobranca({
       {porCima === 'baixa' ? (
         <FolhaDaBaixa cobranca={cobranca} nome={nome} aoVoltar={abrirEmBaixa ? aoFechar : voltar} aoFechar={aoFechar} aoMudar={aoMudar} />
       ) : null}
+      {porCima === 'parcial' ? <FolhaPagamentoParcial cobranca={cobranca} aoVoltar={voltar} aoFechar={aoFechar} aoMudar={aoMudar} /> : null}
       {porCima === 'renegociar' ? <FolhaRenegociar cobrancas={[cobranca]} aoFechar={aoFechar} aoCancelar={voltar} aoMudar={aoMudar} /> : null}
       {porCima === 'vencimento' ? <FolhaMudarVencimento cobranca={cobranca} aoCancelar={voltar} aoFechar={aoFechar} aoMudar={aoMudar} /> : null}
       {porCima === 'desconto' ? <FolhaDarDesconto cobranca={cobranca} aoCancelar={voltar} aoFechar={aoFechar} aoMudar={aoMudar} /> : null}

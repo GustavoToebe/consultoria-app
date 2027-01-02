@@ -117,6 +117,7 @@ export function ModalDaCobranca({
     // A chave recomeça as perguntas e os painéis a cada cobrança e a cada versão (depois de uma mudança).
     corpo = (
       <DetalheDaCobranca key={`${cobranca.id}:${cobranca.versao}:${abrirEmBaixa ? 'b' : 'd'}`} cobranca={cobranca} podeAlterar={podeAlterar}
+        original={cobranca.parcialDeId ? cobrancas?.find((c) => c.id === cobranca.parcialDeId) : undefined}
         abrirEmBaixa={!!abrirEmBaixa} mostrarFicha={mostrarFicha} alunoAcessoMotivo={alunoAcessoMotivo} aoAlterarAluno={aoAlterarAluno}
         querLink={querLink} recebimento={recebimento.dados} larguraDoCorpo={larguraDoCorpo} aoFechar={aoFechar} aoMudar={aoMudou} />
     );

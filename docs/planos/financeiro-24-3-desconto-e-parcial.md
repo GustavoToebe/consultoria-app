@@ -1,6 +1,6 @@
 # Financeiro, item 24 parte 3: desconto por N cobranças e pagamento parcial
 
-Situação: Em andamento (API, regra do app, tipos e rotas; falta a tela) · Onde: branch financeiro-24-3 · Atualizado: 01/01/2027
+Situação: Pronto no PC, em revisão (PR #683, rascunho) · Onde: branch financeiro-24-3 · Atualizado: 02/01/2027
 
 ## Objetivo
 O treinador dá desconto nas próximas N mensalidades e registra um pagamento que cobriu só parte de uma cobrança, sempre
@@ -64,10 +64,10 @@ confirmar → resultado; 409 recarrega e pede para conferir de novo; toque repet
 
 ## Passos
 - [ ] 1. API, regra do app, tipos e rotas — commit/run:
-- [ ] 2. Telas, guia, ajuda, novidade e e2e — commit/run:
+- [x] 2. Telas: "Dar desconto" e o desconto pendente no cartão do plano contratado (`FolhaDescontoPorCobrancas`), "Pagamento parcial" no ⋯
+  da cobrança (`FolhaPagamentoParcial`); guia, ajuda, novidade e e2e `financeiro-desconto-e-parcial` — commit/run: falta o commit
 
 ## Fora do escopo
-- Tela.
 - Parcial em contrato fechado, acordo e saída; remover desconto já aplicado; desconto em parcela única.
 
 ## O que ficou para trás

@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import type { LucideIcon } from 'lucide-react-native';
-import { useEffect, useRef, type Ref } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
@@ -35,6 +35,32 @@ export function useFocoNaResposta(respondeu: boolean) {
     return () => clearTimeout(espera);
   }, [respondeu]);
   return destino;
+}
+
+/**
+ * Envio que a API repete sem gravar outra vez (`pedidoId`): o toque duplo manda um só e, sem resposta, o corpo fica guardado em
+ * `semRetorno` para reenviar o MESMO. O `aoRecusar` do `enviar` trata a recusa e devolve o texto que fica na folha (nulo = já mostrou).
+ */
+export function useEnvioRepetivel<C, R>(mandar: (corpo: C) => Promise<R>) {
+  const [enviando, setEnviando] = useState(false);
+  const [recusa, setRecusa] = useState<string | null>(null);
+  const [semRetorno, setSemRetorno] = useState<C | null>(null);
+  const [feita, setFeita] = useState<R | null>(null);
+  // O segundo toque chega antes de a tela redesenhar: sem a trava sairiam dois pedidos.
+  const ocupado = useRef(false);
+  const destinoDoFoco = useFocoNaResposta(!enviando && (!!feita || !!semRetorno || !!recusa));
+  const enviar = (corpo: C, aoRecusar: (erro: unknown) => string | null) => {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    setEnviando(true);
+    setRecusa(null);
+    mandar(corpo).then(setFeita, (e: unknown) => {
+      if (semResposta(e)) return setSemRetorno(corpo);
+      setSemRetorno(null);
+      setRecusa(aoRecusar(e));
+    }).finally(() => { ocupado.current = false; setEnviando(false); });
+  };
+  return { enviar, enviando, recusa, limparRecusa: () => setRecusa(null), semRetorno, feita, destinoDoFoco };
 }
 
 /** `A cobrança foi alterada` → o aviso padrão do conflito. */

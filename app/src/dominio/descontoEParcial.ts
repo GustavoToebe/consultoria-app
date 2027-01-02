@@ -20,9 +20,9 @@ export const AVISO_DO_CANCELAMENTO_DO_DESCONTO = 'Só o que falta aplicar sai. A
 export const DESCONTO_REPETIDO = 'Este desconto já estava aplicado.';
 
 const MANTIDA: Record<MantidaSemDesconto, string> = {
-  COM_DESCONTO: 'Já tem desconto.',
-  PAGA_EM_PARTE: 'Já recebeu parte do pagamento.',
-  PAGAMENTO_EM_ANDAMENTO: 'Tem pagamento em andamento.',
+  COM_DESCONTO: 'Não muda: já tem desconto.',
+  PAGA_EM_PARTE: 'Não muda: já recebeu parte do pagamento.',
+  PAGAMENTO_EM_ANDAMENTO: 'Não muda: tem pagamento em andamento.',
 };
 
 /** A Kiwify automática só a API sabe: a recusa dela aparece na prévia. */
@@ -38,6 +38,15 @@ export function textoDoDescontoPendente(d: DescontoPendente): string {
 
 export const textoDoRecebido = (c: Pick<CobrancaResponse, 'recebidoEmParteCentavos'>) =>
   c.recebidoEmParteCentavos ? `${centavosParaTela(c.recebidoEmParteCentavos)} já recebidos.` : null;
+
+/**
+ * As ações da linha paga de um pagamento parcial: com a cobrança dele ainda aberta só se desfaz (o valor volta para ela);
+ * resolvida, só se contesta ou estorna. `original` ausente (fora da lista carregada): tudo aparece e a API decide.
+ */
+export function acoesDoParcial(linha: Pick<CobrancaResponse, 'parcialDeId'>, original: Pick<CobrancaResponse, 'situacao'> | undefined) {
+  const livre = !linha.parcialDeId || !original;
+  return { desfazer: livre || original.situacao === 'ABERTA', contestarOuEstornar: livre || original.situacao !== 'ABERTA' };
+}
 
 export function descontoParaTela(r: DescontoPorNResponse) {
   return {
