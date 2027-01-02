@@ -37,7 +37,7 @@ const EVENTO_ABRIR: &str = "overtraining:painel-abrir";
 
 /// Os únicos comandos do aplicativo que a janela do painel chama. A capability (`capabilities/painel.json`) só cobre os do
 /// Tauri e dos plugins: os do aplicativo valem para toda janela local se não forem barrados aqui (`lib.rs`).
-const COMANDOS_DO_PAINEL: [&str; 7] = [
+const COMANDOS_DO_PAINEL: [&str; 9] = [
     "painel_ler",
     "painel_ajustar",
     "painel_fechar",
@@ -45,6 +45,8 @@ const COMANDOS_DO_PAINEL: [&str; 7] = [
     "painel_abrir_principal",
     "relogio_agir",
     "janela_iniciar_arraste",
+    "musica_ler",
+    "musica_agir",
 ];
 
 pub fn comando_permitido(label: &str, comando: &str) -> bool {
@@ -55,6 +57,8 @@ pub fn comando_permitido(label: &str, comando: &str) -> bool {
 const PAINEL: (f64, f64) = (360.0, 540.0);
 const PAINEL_MINIMO: (f64, f64) = (320.0, 400.0);
 const BARRA: (f64, f64) = (340.0, 60.0);
+/// Largura fixa com a música ligada: a barra não muda de tamanho a cada programa que abre ou fecha.
+const BARRA_COM_MUSICA: (f64, f64) = (600.0, 60.0);
 /// Em pixels físicos, só para a conta dos monitores não esticar a barra.
 const MINIMO_NO_MONITOR: (u32, u32) = (120, 40);
 const RESUMO_MAXIMO_BYTES: usize = 64 * 1024;
@@ -73,6 +77,8 @@ pub struct Preferencias {
     pub fixado: bool,
     /// Nomes e títulos escondidos, no painel e nas notificações.
     pub oculto: bool,
+    /// O que está tocando no computador, no rodapé do painel e na barra (só no Windows).
+    pub musica: bool,
     /// Posição (das duas formas) e tamanho (só do painel), em pixels físicos.
     pub geometria: Option<GeometriaJanela>,
 }
@@ -84,6 +90,7 @@ impl Default for Preferencias {
             barra: false,
             fixado: true,
             oculto: false,
+            musica: true,
             geometria: None,
         }
     }
@@ -253,6 +260,12 @@ pub(crate) fn nomes_escondidos(app: &AppHandle) -> bool {
         .is_some_and(|estado| estado.preferencias().oculto)
 }
 
+/// A música só é lida com a preferência ligada e a sessão em pé.
+pub(crate) fn quer_musica(app: &AppHandle) -> bool {
+    let estado = app.state::<EstadoPainel>();
+    estado.preferencias().musica && estado.resumo(&app.state::<EstadoBanco>()).is_some()
+}
+
 #[derive(Serialize, Clone)]
 struct Retrato {
     preferencias: Preferencias,
@@ -286,7 +299,12 @@ fn aplicar_forma(janela: &WebviewWindow, preferencias: Preferencias) {
     if preferencias.barra {
         let _ = janela.set_resizable(false);
         let _ = janela.set_min_size(None::<LogicalSize<f64>>);
-        let _ = janela.set_size(LogicalSize::new(BARRA.0, BARRA.1));
+        let (largura, altura) = if cfg!(windows) && preferencias.musica {
+            BARRA_COM_MUSICA
+        } else {
+            BARRA
+        };
+        let _ = janela.set_size(LogicalSize::new(largura, altura));
     } else {
         let _ = janela.set_resizable(true);
         let _ = janela.set_min_size(Some(LogicalSize::new(PAINEL_MINIMO.0, PAINEL_MINIMO.1)));
@@ -437,7 +455,7 @@ pub(crate) fn destruir(app: &AppHandle) {
     }
 }
 
-fn so_da(janela: &WebviewWindow, label: &str) -> Result<(), ErroDesktop> {
+pub(crate) fn so_da(janela: &WebviewWindow, label: &str) -> Result<(), ErroDesktop> {
     (janela.label() == label).then_some(()).ok_or_else(|| {
         ErroDesktop::NaoAutorizado("Comando não permitido para esta janela.".to_string())
     })
@@ -493,6 +511,7 @@ pub fn painel_ajustar(
     barra: Option<bool>,
     fixado: Option<bool>,
     oculto: Option<bool>,
+    musica: Option<bool>,
 ) -> Result<(), ErroDesktop> {
     so_da(&janela, LABEL_PAINEL)?;
     let mudou_forma = barra.is_some_and(|b| b != app.state::<EstadoPainel>().preferencias().barra);
@@ -500,6 +519,7 @@ pub fn painel_ajustar(
         p.barra = barra.unwrap_or(p.barra);
         p.fixado = fixado.unwrap_or(p.fixado);
         p.oculto = oculto.unwrap_or(p.oculto);
+        p.musica = musica.unwrap_or(p.musica);
     });
     if mudou_forma {
         aplicar_forma(&janela, preferencias);
@@ -635,6 +655,8 @@ mod tests {
         }
         assert!(comando_permitido(LABEL_PAINEL, "painel_ler"));
         assert!(comando_permitido(LABEL_PAINEL, "relogio_agir"));
+        assert!(comando_permitido(LABEL_PAINEL, "musica_ler"));
+        assert!(comando_permitido(LABEL_PAINEL, "musica_agir"));
     }
 
     #[test]
@@ -654,7 +676,7 @@ mod tests {
         let pasta = diretorio_temporario_teste("painel_preferencias");
         let novo = estado(&pasta).preferencias();
         assert!(!novo.aberto && !novo.oculto && !novo.barra);
-        assert!(novo.fixado);
+        assert!(novo.fixado && novo.musica);
         estado(&pasta).mudar(|p| {
             p.aberto = true;
             p.oculto = true;
@@ -668,6 +690,12 @@ mod tests {
         let relido = estado(&pasta).preferencias();
         assert!(relido.aberto && relido.oculto);
         assert_eq!(relido.geometria.map(|g| g.x), Some(1900));
+        estado(&pasta).mudar(|p| p.musica = false);
+        assert!(!estado(&pasta).preferencias().musica);
+        // Gravado por uma versão sem a música: o resto fica e ela nasce ligada.
+        fs::write(pasta.join("painel.json"), br#"{"oculto":true}"#).unwrap();
+        let antigo = estado(&pasta).preferencias();
+        assert!(antigo.oculto && antigo.musica);
         let _ = fs::remove_dir_all(&pasta);
     }
 

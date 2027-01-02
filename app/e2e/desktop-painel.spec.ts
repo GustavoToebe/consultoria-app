@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Tarefa } from '../src/api/tipos';
-import type { PedidoDoPainel, PreferenciasDoPainel, ResumoDoPainel } from '../src/dominio/painelFlutuante';
+import type { AcaoDaMusica, MusicaDoPainel, PedidoDoPainel, PreferenciasDoPainel, ResumoDoPainel } from '../src/dominio/painelFlutuante';
 import { hojeEmBrasilia } from '../src/dominio/agendaPresencial';
 import { somarDias } from '../src/dominio/formatos';
 import type { VisaoDoRelogio } from '../src/dominio/relogio';
@@ -14,7 +14,8 @@ import { simularTauri } from './tauri-falso';
  */
 const HOJE = hojeEmBrasilia();
 const LONGO = 'Conferir com calma cada exercício trocado na última atualização antes de publicar o plano novo';
-const PREFERENCIAS: PreferenciasDoPainel = { aberto: true, barra: false, fixado: true, oculto: false };
+const PREFERENCIAS: PreferenciasDoPainel = { aberto: true, barra: false, fixado: true, oculto: false, musica: true };
+const MUSICA: MusicaDoPainel = { titulo: 'Canção fictícia', artista: 'Banda Fictícia', programa: 'Spotify', tocando: true, podeAlternar: true, podeVoltar: false, podeAvancar: true };
 const RELOGIO: VisaoDoRelogio = {
   hoje: HOJE, metaMinutos: 60, dias: {}, foco: null, temporizadores: [], alarmes: [],
   cronometro: { decorridoMs: 0, rodando: false, voltas: [] }, tocando: [], perdidos: [], avisos: [], naoGuardado: false, ordem: 1,
@@ -30,6 +31,8 @@ const RESUMO: ResumoDoPainel = {
 
 interface Falso {
   label: string; preferencias: PreferenciasDoPainel; resumo: ResumoDoPainel | null; relogio: VisaoDoRelogio | null;
+  /** O que o Windows diria que está tocando; `recusar` = o programa não aceita o comando. */
+  musica: MusicaDoPainel | null; recusar: boolean; acoes: AcaoDaMusica[];
   chamadas: string[]; pedidos: PedidoDoPainel[]; destinos: string[]; publicados: ResumoDoPainel[]; respostas: (string | null)[];
   falhar: number; demora: number; emitir: (evento: string, payload: unknown) => void;
 }
@@ -41,7 +44,7 @@ type Janela = Window & {
     transformCallback: (f: (r: unknown) => void) => number;
   };
 };
-type Semente = Partial<Pick<Falso, 'label' | 'preferencias' | 'resumo' | 'relogio' | 'falhar' | 'demora'>>;
+type Semente = Partial<Pick<Falso, 'label' | 'preferencias' | 'resumo' | 'relogio' | 'musica' | 'recusar' | 'falhar' | 'demora'>>;
 
 async function simularPainel(page: Page, semente: Semente) {
   await page.addInitScript((s) => {
@@ -51,8 +54,8 @@ async function simularPainel(page: Page, semente: Semente) {
     const ouvintes = new Map<string, ((e: unknown) => void)[]>();
     const callbacks = new Map<number, (e: unknown) => void>();
     const p: Falso = {
-      label: 'painel', falhar: 0, demora: 0, ...(s as Pick<Falso, 'preferencias' | 'resumo' | 'relogio'> & typeof s),
-      chamadas: [], pedidos: [], destinos: [], publicados: [], respostas: [],
+      label: 'painel', falhar: 0, demora: 0, musica: null, recusar: false, ...(s as Pick<Falso, 'preferencias' | 'resumo' | 'relogio'> & typeof s),
+      chamadas: [], acoes: [], pedidos: [], destinos: [], publicados: [], respostas: [],
       emitir: (evento, payload) => { for (const f of ouvintes.get(evento) ?? []) f({ event: evento, id: 1, payload: structuredClone(payload) }); },
     };
     janela.painelFalso = p;
@@ -74,10 +77,19 @@ async function simularPainel(page: Page, semente: Semente) {
       }
       if (comando === 'janela_iniciar_arraste') return null;
       if (comando === 'relogio_abrir') return structuredClone(p.relogio);
-      if (!comando.startsWith('painel_') && !(comando === 'relogio_agir' && p.label === 'painel')) return invoke(comando, args);
+      if (!/^(painel|musica)_/.test(comando) && !(comando === 'relogio_agir' && p.label === 'painel')) return invoke(comando, args);
       p.chamadas.push(comando);
       switch (comando) {
         case 'painel_ler': return structuredClone({ preferencias: p.preferencias, resumo: p.resumo, relogio: p.relogio });
+        case 'musica_ler': return structuredClone(p.musica);
+        case 'musica_agir': {
+          const acao = args!.acao as AcaoDaMusica;
+          p.acoes.push(acao);
+          if (p.recusar) throw { codigo: 'PEDIDO_DO_PAINEL', mensagem: 'O programa não aceitou.' };
+          if (acao === 'AVANCAR') p.musica = { ...p.musica!, titulo: 'Outra canção fictícia', podeVoltar: true };
+          else p.musica!.tocando = acao === 'TOCAR';
+          return null;
+        }
         case 'painel_ajustar': p.preferencias = { ...p.preferencias, ...args }; retrato(); return null;
         case 'painel_publicar': p.publicados.push(structuredClone(args!.resumo) as ResumoDoPainel); return null;
         case 'painel_responder': p.respostas.push(args!.erro as string | null); return null;
@@ -240,7 +252,7 @@ test('criar que falha guarda o texto e repete o mesmo pedido; Enter duas vezes c
 
 test('a barra fina mostra o tempo do que está contando', async ({ page }) => {
   await abrirPainel(page, {
-    largura: 340, altura: 60, preferencias: { ...PREFERENCIAS, barra: true },
+    largura: 340, altura: 60, preferencias: { ...PREFERENCIAS, barra: true, musica: false },
     relogio: { ...RELOGIO, temporizadores: [{ id: 'a', nome: 'Descanso da Ana Fictícia', segundos: 300, contagem: { totalMs: 300_000, restanteMs: 300_000, rodando: true } }] },
   });
   await expect(page.getByText('Descanso da Ana Fictícia')).toBeVisible();
@@ -252,6 +264,81 @@ test('a barra fina mostra o tempo do que está contando', async ({ page }) => {
   await expect(page.getByText('Descanso da Ana Fictícia')).toHaveCount(0);
   await botao(page, 'Abrir o painel inteiro').click();
   await expect.poll(() => falso(page, (p) => p.preferencias.barra)).toBe(false);
+});
+
+const musicaNaTela = (page: Page) => page.getByRole('group', { name: 'Música' });
+
+for (const tema of ['CLARO', 'ESCURO'] as const) {
+  test(`a música fica embaixo das abas: pausar, tocar e avançar (${tema})`, async ({ page }) => {
+    const { errosDaPagina, chamadasDaApi } = await abrirPainel(page, { tema, musica: MUSICA });
+    await expect(musicaNaTela(page)).toContainText('Canção fictícia');
+    await expect(musicaNaTela(page)).toContainText('Spotify · Banda Fictícia');
+    await expect(botao(page, 'Música anterior')).toBeDisabled();
+    await cabe(page);
+    await foto(page, `musica-${tema.toLowerCase()}`);
+    await botao(page, 'Pausar a música').click();
+    await botao(page, 'Tocar a música').click();
+    await expect(botao(page, 'Pausar a música')).toBeVisible();
+    await aba(page, 'Foco').click();
+    await botao(page, 'Próxima música').click();
+    await expect(musicaNaTela(page)).toContainText('Outra canção fictícia');
+    await expect(botao(page, 'Música anterior')).toBeEnabled();
+    expect(await falso(page, (p) => p.acoes)).toEqual(['PAUSAR', 'TOCAR', 'AVANCAR']);
+    expect(chamadasDaApi).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('a música some sem nada tocando, volta sozinha, e desligada nem é lida', async ({ page }) => {
+  await abrirPainel(page);
+  await expect.poll(() => falso(page, (p) => p.chamadas)).toContain('musica_ler');
+  await expect(musicaNaTela(page)).toHaveCount(0);
+  await page.evaluate((m) => { (window as unknown as Janela).painelFalso.musica = m; }, MUSICA);
+  await expect(musicaNaTela(page)).toBeVisible();
+  // O olho é para dados de aluno: a música continua à mostra.
+  await botao(page, 'Esconder nomes').click();
+  await expect(musicaNaTela(page)).toContainText('Canção fictícia');
+  await botao(page, 'Esconder a música').click();
+  await expect(musicaNaTela(page)).toHaveCount(0);
+  expect(await falso(page, (p) => p.preferencias.musica)).toBe(false);
+  await falso(page, (p) => { p.chamadas = []; });
+  await page.waitForTimeout(2_500);
+  expect(await falso(page, (p) => p.chamadas)).not.toContain('musica_ler');
+  await botao(page, 'Mostrar a música').click();
+  await expect(musicaNaTela(page)).toBeVisible();
+});
+
+test('o programa que recusa o comando avisa no bloco; textos longos cabem na menor largura', async ({ page }) => {
+  await abrirPainel(page, { largura: 320, altura: 400, recusar: true, musica: { ...MUSICA, titulo: `${LONGO} ${LONGO}`, artista: LONGO } });
+  await expect(musicaNaTela(page)).toBeVisible();
+  await cabe(page);
+  await botao(page, 'Próxima música').click();
+  await expect(musicaNaTela(page).getByText('O programa não aceitou.')).toBeVisible();
+  await cabe(page);
+  await foto(page, 'musica-recusa');
+});
+
+test('a música não é lida nem aparece com a sessão encerrada', async ({ page }) => {
+  await abrirPainel(page, { resumo: null, relogio: null, musica: MUSICA });
+  await expect(page.getByText('Entre no Overtraining')).toBeVisible();
+  await expect(musicaNaTela(page)).toHaveCount(0);
+  expect(await falso(page, (p) => p.chamadas)).not.toContain('musica_ler');
+});
+
+test('a barra fina leva o foco e a música, cada um com o seu pausar', async ({ page }) => {
+  await abrirPainel(page, {
+    largura: 600, altura: 60, preferencias: { ...PREFERENCIAS, barra: true }, musica: { ...MUSICA, titulo: LONGO },
+    relogio: { ...RELOGIO, foco: { fase: 'FOCO', contagem: { totalMs: 1_500_000, restanteMs: 1_500_000, rodando: true }, minutos: 25, pausaMinutos: 5, tarefa: null } },
+  });
+  await expect(musicaNaTela(page)).toContainText(LONGO);
+  await cabe(page);
+  await foto(page, 'barra-musica');
+  await botao(page, 'Pausar a música').click();
+  await expect(botao(page, 'Tocar a música')).toBeVisible();
+  await expect(botao(page, 'Pausar')).toBeVisible();
+  await botao(page, 'Pausar').click();
+  await expect(page.getByText('Foco em pausa')).toBeVisible();
+  await foto(page, 'barra-musica-pausada');
 });
 
 // ---- A janela principal ----

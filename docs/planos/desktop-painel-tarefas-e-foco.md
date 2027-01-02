@@ -1,6 +1,6 @@
 # App de computador: tarefas, foco, painel e música
 
-Situação: Em andamento · Onde: Tarefas na `main` (PR 1); Foco e relógio na branch `desktop-foco-32` (PR 2) · Atualizado: 02/01/2027
+Situação: Em andamento · Onde: Tarefas e Foco na `main` (PRs 1 e 2); painel flutuante na #705 (PR 3); música na branch `desktop-musica-32` (PR 4) · Atualizado: 02/01/2027
 
 ## Objetivo
 O treinador ganha, só no app de computador, as próprias tarefas, sessão de foco com relógio, um painel por cima dos outros
@@ -44,13 +44,19 @@ Na web e no celular não há menu, rota nem aviso de nada disso. As imagens de r
 | D30 | Painel ao abrir o programa | Reaparece só se estava aberto, depois de a janela principal aparecer. Fechar ou esconder a principal na bandeja não fecha o painel; destruir a principal, sim | implementação |
 | D31 | Resumo sem internet | O último fica no banco cifrado da conta (junto da cópia do Início) e sai no "Sair" e na troca de permissão | implementação |
 | D32 | Clique no painel com folha ou pergunta aberta na principal | A janela só vem à frente, sem trocar de tela: a folha não entra na guarda do "Sair sem salvar?" e o que foi escrito se perderia | implementação (confirmar) |
+| D33 | Como lê a música | O painel pergunta a cada 2 s, só aberto, com a sessão em pé e a música ligada; sem evento nem laço no Rust. Vale a sessão que o próprio Windows considera a atual | implementação |
+| D34 | Nada tocando | Some sem sessão de mídia ou com ela parada. Em pausa continua, para dar como retomar | implementação (confirmar) |
+| D35 | Olho e música | O olho não esconde o que toca: a imagem "Nomes escondidos" do pedido mostra a música, e não é dado de aluno | pedido (imagem) |
+| D36 | Desligar a música | Fone no alto do painel, ligado no primeiro uso, guardado em `painel.json`. Desligada, o Windows nem é consultado | implementação (confirmar) |
+| D37 | Barra fina com a música | 600 px de largura com a música ligada (340 sem ela e no Mac), fixos: não muda de tamanho a cada programa que abre ou fecha | implementação (confirmar) |
+| D38 | Nome do programa | O Windows dá um código, não o nome: os conhecidos saem por uma lista em `musica.rs`, o `.exe` vira nome, e o resto fica sem nome | implementação |
 
 ## Passos
 - [x] 1. Tarefas: banco, API, regras, dados do app e aviso no computador — na `main`, com as telas em `dd329461f`
 - [x] 1b. Tarefas: telas (página, folha da tarefa, menu, "Criar tarefa" na ficha) — `dd329461f`
 - [ ] 2. Foco e relógio (Rust conta pelo horário de término; banco local por conta) — escrito na branch, sem commit; falta testar (evidência abaixo)
 - [ ] 3. Painel flutuante (janela Tauri, capability própria, olho esconde nomes e títulos, medir CPU e memória) — escrito na branch `desktop-painel-32`, sem commit; **CPU e memória não medidas**
-- [ ] 4. Música, só Windows (`GlobalSystemMediaTransportControlsSessionManager`; se precisar do crate `windows`, avisar versão e quanto o instalador cresce antes) — commit/run: —
+- [ ] 4. Música, só Windows (`GlobalSystemMediaTransportControlsSessionManager`) — escrito na branch `desktop-musica-32`, sem commit; **nada compilado, testado nem aberto** (evidência abaixo)
 
 Nenhum passo gera, assina, promove ou publica versão do programa.
 
@@ -79,6 +85,13 @@ lint dos arquivos e `cargo clippy --all-targets -- -D warnings`. `cargo test` co
 versão final (o spec do painel e as 22 telas diretas do `testes-afetados.mjs`) e o jest inteiro ligado (241 arquivos). **Nada foi aberto no programa real:** por cima dos outros, fora da barra de tarefas, sem roubar o foco, bandeja, monitor que sumiu,
 notificação escondida, reabrir o programa, CPU e memória só se conferem no Windows instalado. Falta a revisão independente e os PDFs dos guias
 (regerados no lote).
+
+Evidência do passo 4 (02/01/2027, estado local sem commit sobre a `133bb7f87`): só `cargo fmt`, a conferência do `Cargo.lock` sem compilar
+(`cargo metadata --locked --offline`) e o lint dos arquivos. Ficam para a CI: clippy, `cargo test`, compilar no Mac, typecheck, jest e
+`e2e/desktop-painel.spec.ts`. **Crate:** `windows` 0.62.2, que o Tauri já traz; entra como dependência direta só com o recurso
+`Media_Control` (nenhum pacote novo no lock). **Quanto o instalador cresce não foi medido**: comparar o da versão anterior com o desta antes
+de publicar. Só no Windows instalado se confere: Spotify, YouTube no Chrome, nada tocando, programa que recusa um comando, CPU e memória com
+o painel aberto por horas.
 
 ## Foco e relógio: como funciona
 - `desktop/src-tauri/src/relogio_motor.rs`: a regra pura (foco, temporizadores, alarmes, cronômetro, o que se perdeu), sem relógio próprio:
@@ -133,8 +146,13 @@ notificação escondida, reabrir o programa, CPU e memória só se conferem no W
   pedidos; o painel (`JanelaDoPainel`, `AbasDoPainel`) não tem sessão nem rotas e não chama a API. Foco: comandos do Rust direto.
 - O que entra no resumo é escolhido campo a campo em `dominio/painelFlutuante`.
 
-## Notas para os próximos passos
-- Música: nada do que toca sai do computador nem vai a log; preferência para desligar. Mac: sem promessa, registrar o que se descobrir.
+## Música: como funciona
+- `desktop/src-tauri/src/musica.rs`: os comandos `musica_ler` e `musica_agir` (tocar, pausar, voltar, avançar), só para a janela do painel, fora
+  da thread da janela e com prazo de 3 s. Nenhuma permissão do Tauri mudou.
+- O que toca vai só na resposta ao painel. **Não entra no resumo**, que a principal guarda no banco, nem em log, erro ou diagnóstico.
+- Tela: `BlocoDaMusica`, com `useMusica` (`desktop/painelFlutuante`), no rodapé do painel e na barra.
+- Mac: a Apple não oferece API pública para ler o que outro programa toca; a interna (`MediaRemote`) passou a ser bloqueada para
+  programas comuns no macOS 15.4. Lá o fone e o bloco não aparecem, e os comandos não devolvem nada.
 
 ## Fora do escopo
 - Delegar tarefa; excluir tarefa (D14); fila offline de tarefas; qualquer publicação do programa.

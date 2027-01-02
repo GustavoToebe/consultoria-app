@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import type { DestinoDoPainel, PedidoDoPainel, PreferenciasDoPainel, ResumoDoPainel } from '../dominio/painelFlutuante';
+import type { AcaoDaMusica, DestinoDoPainel, MusicaDoPainel, PedidoDoPainel, PreferenciasDoPainel, ResumoDoPainel } from '../dominio/painelFlutuante';
 import type { VisaoDoRelogio } from '../dominio/relogio';
 import type { ContaDoBancoDesktop } from '../offline/repositorioDesktop';
 import { ehDesktop } from '../plataforma/ambiente';
@@ -63,4 +63,50 @@ export function usePainel(): RetratoDoPainel | null {
     };
   }, []);
   return retrato;
+}
+
+const LER_A_CADA = 2_000;
+/** O programa leva um instante para trocar de faixa ou de situação depois do toque. */
+const LER_DEPOIS_DO_TOQUE = 300;
+
+/** O que está tocando no computador, lido só enquanto quem usa está na tela. Nulo = nada tocando. */
+export function useMusica(): { musica: MusicaDoPainel | null; falhou: boolean; agir: (acao: AcaoDaMusica) => Promise<void> } {
+  const [musica, setMusica] = useState<MusicaDoPainel | null>(null);
+  // O título em que o toque falhou: o aviso some quando a faixa muda.
+  const [falhouEm, setFalhouEm] = useState<string | null>(null);
+  const agendar = useRef<(espera: number) => void>(null);
+  useEffect(() => {
+    let vez = 0;
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    const marcar = (espera: number) => {
+      vez += 1;
+      clearTimeout(relogio);
+      relogio = setTimeout(() => void ler(), espera);
+    };
+    const ler = async () => {
+      const minha = vez;
+      const nova = await invocarComandoDesktop<MusicaDoPainel | null>('musica_ler').catch(() => null);
+      // A leitura que começou antes do toque traria de volta o que já mudou.
+      if (minha !== vez) return;
+      setMusica(nova);
+      marcar(LER_A_CADA);
+    };
+    void ler();
+    agendar.current = marcar;
+    return () => {
+      vez += 1;
+      clearTimeout(relogio);
+      agendar.current = null;
+    };
+  }, []);
+  const agir = async (acao: AcaoDaMusica) => {
+    setFalhouEm(null);
+    try {
+      await invocarComandoDesktop<void>('musica_agir', { acao });
+    } catch {
+      setFalhouEm(musica?.titulo ?? null);
+    }
+    agendar.current?.(LER_DEPOIS_DO_TOQUE);
+  };
+  return { musica, falhou: musica !== null && falhouEm === musica.titulo, agir };
 }

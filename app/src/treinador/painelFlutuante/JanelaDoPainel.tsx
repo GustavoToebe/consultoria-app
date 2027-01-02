@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Maximize2, Minimize2, Pause, Pin, PinOff, Play, X } from 'lucide-react-native';
+import { Eye, EyeOff, HeadphoneOff, Headphones, Maximize2, Minimize2, Pause, Pin, PinOff, Play, X } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -8,12 +8,14 @@ import { ajustarPainel, arrastarPainel, fecharPainel, usePainel, type RetratoDoP
 import { agirNoRelogio, usePassou, useRelogio } from '../../desktop/relogioDesktop';
 import { tempoDaBarra } from '../../dominio/painelFlutuante';
 import { contagemEmTexto, restanteEm, type AcaoDoRelogio } from '../../dominio/relogio';
+import { sistemaDesktop } from '../../plataforma/ambiente';
 import { TemaDoPainel, useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
 import { AbaFocoDoPainel, AbaHoje, AbaTarefas } from './AbasDoPainel';
+import { BlocoDaMusica } from './BlocoDaMusica';
 
 /**
  * A janela do painel flutuante (`painel.rs`): sem sessão, sem rotas e sem chamar a API. O que ela mostra a janela principal
@@ -54,26 +56,31 @@ function Quadro({ retrato }: { retrato: RetratoDoPainel | null }) {
     document.title = 'Painel do Overtraining';
   }, [modo]);
   if (!retrato) return <View style={[estilos.cheio, { backgroundColor: cores.fundo }]} />;
-  const { preferencias: { barra, fixado, oculto }, resumo } = retrato;
+  const { preferencias: { barra, fixado, oculto, musica }, resumo } = retrato;
   const moldura = [estilos.cheio, estilos.moldura, { backgroundColor: cores.fundo, borderColor: cores.divisor }];
-  if (barra) return <View style={moldura}><Barra oculto={oculto} entrou={!!resumo} /></View>;
+  if (barra) return <View style={moldura}><Barra oculto={oculto} musica={musica} entrou={!!resumo} /></View>;
   return (
     <View style={moldura}>
       <View style={[estilos.topo, { borderBottomColor: cores.divisor }]}>
         <View style={estilos.nome} {...arraste}><Texto variante="subtitulo" nivel={1}>Painel</Texto></View>
         <IconeBotao Icone={oculto ? EyeOff : Eye} rotulo={oculto ? 'Mostrar nomes' : 'Esconder nomes'} aoTocar={() => ajustar({ oculto: !oculto })} />
         <IconeBotao Icone={fixado ? Pin : PinOff} rotulo={fixado ? 'Deixar de ficar por cima' : 'Ficar por cima dos outros programas'} aoTocar={() => ajustar({ fixado: !fixado })} />
+        {/* Só o Windows informa o que toca. O botão fica aqui, e não no bloco, que some: daqui dá para ligar de novo. */}
+        {sistemaDesktop() === 'windows' ? <IconeBotao Icone={musica ? Headphones : HeadphoneOff} rotulo={musica ? 'Esconder a música' : 'Mostrar a música'} aoTocar={() => ajustar({ musica: !musica })} /> : null}
         <IconeBotao Icone={Minimize2} rotulo="Reduzir à barra" aoTocar={() => ajustar({ barra: true })} />
         <IconeBotao Icone={X} rotulo="Fechar o painel" aoTocar={fechar} />
       </View>
       {resumo ? (
-        <ScrollView contentContainerStyle={estilos.corpo} keyboardShouldPersistTaps="handled">
-          <Abas<Aba> abas={[...ABAS]} ativa={aba} aoMudar={setAba} vao={espaco(2)}>
-            {aba === 'hoje' ? <AbaHoje resumo={resumo} oculto={oculto} />
-              : aba === 'tarefas' ? <AbaTarefas resumo={resumo} oculto={oculto} />
-                : <AbaFocoDoPainel oculto={oculto} />}
-          </Abas>
-        </ScrollView>
+        <>
+          <ScrollView contentContainerStyle={estilos.corpo} keyboardShouldPersistTaps="handled">
+            <Abas<Aba> abas={[...ABAS]} ativa={aba} aoMudar={setAba} vao={espaco(2)}>
+              {aba === 'hoje' ? <AbaHoje resumo={resumo} oculto={oculto} />
+                : aba === 'tarefas' ? <AbaTarefas resumo={resumo} oculto={oculto} />
+                  : <AbaFocoDoPainel oculto={oculto} />}
+            </Abas>
+          </ScrollView>
+          {musica ? <BlocoDaMusica /> : null}
+        </>
       ) : (
         <View style={estilos.centro}><Texto variante="subtitulo">Entre no Overtraining</Texto></View>
       )}
@@ -82,7 +89,7 @@ function Quadro({ retrato }: { retrato: RetratoDoPainel | null }) {
 }
 
 /** A barra fina: o que está contando, sem abrir o painel. */
-function Barra({ oculto, entrou }: { oculto: boolean; entrou: boolean }) {
+function Barra({ oculto, musica, entrou }: { oculto: boolean; musica: boolean; entrou: boolean }) {
   const { visao } = useRelogio();
   const tempo = entrou ? tempoDaBarra(visao, oculto) : null;
   const passou = usePassou(!!tempo?.contagem.rodando);
@@ -102,6 +109,7 @@ function Barra({ oculto, entrou }: { oculto: boolean; entrou: boolean }) {
       <View style={estilos.nome} {...arraste}>{conteudo}</View>
       {foco ? <IconeBotao Icone={foco.contagem.rodando ? Pause : Play} rotulo={foco.contagem.rodando ? 'Pausar' : 'Continuar'}
         aoTocar={() => agir({ tipo: foco.contagem.rodando ? 'FOCO_PAUSAR' : 'FOCO_RETOMAR' })} /> : null}
+      {entrou && musica ? <BlocoDaMusica barra /> : null}
       <IconeBotao Icone={Maximize2} rotulo="Abrir o painel inteiro" aoTocar={() => ajustar({ barra: false })} />
       <IconeBotao Icone={X} rotulo="Fechar o painel" aoTocar={fechar} />
     </View>

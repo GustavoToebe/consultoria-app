@@ -6,6 +6,7 @@ pub mod config;
 pub mod erro;
 pub mod inicio;
 pub mod janelas;
+pub mod musica;
 pub mod painel;
 pub mod relogio;
 pub mod relogio_motor;
@@ -44,6 +45,7 @@ use crate::janelas::{
     janela_estado_chrome, janela_fechar, janela_iniciar_arraste, janela_minimizar,
     janelas_listar_alvos_encaixe, liberar_lock_edicao, propagar_atualizacao_dados,
 };
+use crate::musica::{musica_agir, musica_ler};
 use crate::painel::{
     painel_abrir, painel_abrir_principal, painel_ajustar, painel_fechar, painel_ler, painel_limpar,
     painel_pedir, painel_publicar, painel_responder,
@@ -178,6 +180,8 @@ pub fn executar() {
         painel_pedir,
         painel_responder,
         painel_abrir_principal,
+        musica_ler,
+        musica_agir,
     ];
 
     tauri::Builder::default()

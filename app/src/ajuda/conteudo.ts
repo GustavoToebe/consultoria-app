@@ -394,6 +394,7 @@ const TREINADOR: Guia = {
         { titulo: 'Abrir e fechar', texto: 'Pelo botão **Painel flutuante** em Tarefas ou Foco, ou pelo ícone do Overtraining na bandeja do computador. É uma janela pequena que fica por cima dos outros programas. Fechá-la não fecha o Overtraining, que precisa continuar aberto para o painel funcionar.' },
         { titulo: 'O que aparece', texto: '**Hoje**: os próximos compromissos e o que há para ver, conforme a sua permissão. **Tarefas**: criar, concluir e desfazer. **Foco**: começar, pausar e encerrar. Sem internet, fica o último resumo, com a hora dele.' },
         { titulo: 'Botões do alto', texto: 'O **olho** troca os nomes por "Aluno" e esconde os títulos de tarefas e alarmes, também nas notificações. O **alfinete** decide se o painel fica por cima dos outros programas. O de **reduzir** deixa só uma barra fina com o tempo do foco ou do temporizador. Segure o título para mudar o painel de lugar.' },
+        { titulo: 'Música (só no Windows)', texto: 'O que está tocando no computador, como no Spotify ou no navegador, aparece embaixo do painel e na barra fina, com os botões de voltar, tocar ou pausar e avançar. Um botão apagado é um comando que o programa não aceita. Sem nada tocando, não aparece. O **fone** no alto do painel esconde e mostra a música. O que você ouve não sai do computador nem fica guardado.' },
       ],
     },
     {

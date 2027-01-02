@@ -1,6 +1,6 @@
 import type { Compromisso } from '../api/agendaTipos';
 import type { Tarefa } from '../api/tipos';
-import { compromissosDoPainel, montarResumo, tarefasDoPainel, tempoDaBarra } from './painelFlutuante';
+import { compromissosDoPainel, montarResumo, tarefasDoPainel, tempoDaBarra, textosDaMusica } from './painelFlutuante';
 import type { VisaoDoRelogio } from './relogio';
 
 const HOJE = '2027-01-08';
@@ -87,6 +87,14 @@ describe('nomes escondidos', () => {
   it('à mostra, o que veio', () => {
     expect(compromissosDoPainel(resumo, false)[0].titulo).toBe('Ana Fictícia');
     expect(tarefasDoPainel(resumo, false)[0]).toMatchObject({ titulo: 'Título t1', legenda: 'Ana Fictícia · hoje' });
+  });
+});
+
+describe('textosDaMusica', () => {
+  it('programa antes do artista; o que não veio não deixa buraco', () => {
+    expect(textosDaMusica({ titulo: 'Canção fictícia', artista: 'Banda Fictícia', programa: 'Spotify' })).toEqual({ titulo: 'Canção fictícia', legenda: 'Spotify · Banda Fictícia' });
+    expect(textosDaMusica({ titulo: 'Vídeo fictício', artista: '', programa: 'Google Chrome' }).legenda).toBe('Google Chrome');
+    expect(textosDaMusica({ titulo: '', artista: '', programa: '' })).toEqual({ titulo: 'Sem título', legenda: '' });
   });
 });
 

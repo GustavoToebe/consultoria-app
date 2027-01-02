@@ -25,7 +25,26 @@ export type PedidoDoPainel =
   | { tipo: 'CRIAR_TAREFA'; pedidoId: string; titulo: string }
   | { tipo: 'CONCLUIR_TAREFA' | 'REABRIR_TAREFA'; id: string };
 
-export interface PreferenciasDoPainel { aberto: boolean; barra: boolean; fixado: boolean; oculto: boolean }
+export interface PreferenciasDoPainel { aberto: boolean; barra: boolean; fixado: boolean; oculto: boolean; musica: boolean }
+
+/** O que está tocando no computador (`Tocando`, em `musica.rs`). Fica só na janela do painel: nunca no resumo, que vai ao banco. */
+export interface MusicaDoPainel {
+  titulo: string;
+  artista: string;
+  /** Vazio quando o programa não foi reconhecido. */
+  programa: string;
+  /** Falso = em pausa. */
+  tocando: boolean;
+  podeAlternar: boolean;
+  podeVoltar: boolean;
+  podeAvancar: boolean;
+}
+export type AcaoDaMusica = 'TOCAR' | 'PAUSAR' | 'VOLTAR' | 'AVANCAR';
+
+/** O programa vem antes do artista: nome comprido de artista não o corta. */
+export const textosDaMusica = ({ titulo, artista, programa }: Pick<MusicaDoPainel, 'titulo' | 'artista' | 'programa'>) => ({
+  titulo: titulo || 'Sem título', legenda: [programa, artista].filter(Boolean).join(' · '),
+});
 
 /** O bastante para o painel ficar com a cara do app: ele não tem sessão. */
 export interface AparenciaDoPainel {
