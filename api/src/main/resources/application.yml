@@ -261,6 +261,11 @@ treinos:
     # Lista pública de lojas entre consultorias (F3, marketplace sem comissão, opt-in de cada consultoria): desligada, 503
     # MARKETPLACE_INDISPONIVEL e GET /eu traz marketplaceHabilitado. Só vale com a vitrine e a loja ligadas.
     marketplace-habilitado: ${TREINOS_MARKETPLACE_HABILITADO:true}
+  # Contador do site (GET /publico/numeros, só os totais de treinadores e alunos ativos): desligado, 404. Em excluir vão, separados por
+  # vírgula, os ids das consultorias internas ou de teste com plano ativo, que o banco não distingue.
+  numeros-publicos:
+    habilitado: ${TREINOS_NUMEROS_PUBLICOS_HABILITADO:false}
+    excluir: ${TREINOS_NUMEROS_PUBLICOS_EXCLUIR:}
   # Teto por IP e janela de 10 min da página pública da loja e, em balde à parte, das fotos dos itens (sem login; 429 + Retry-After).
   # Os padrões de código são os mesmos, aqui só ficam à vista.
   limites:

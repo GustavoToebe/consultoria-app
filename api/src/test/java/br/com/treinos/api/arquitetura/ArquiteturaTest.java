@@ -57,6 +57,8 @@ class ArquiteturaTest {
      * código; troca o pedido do e-mail, trava a linha na confirmação e apaga os vencidos na limpeza; nada devolve além do pedido
      * buscado; {@code conviteDaCentralPendente} lê {@code usuario_convite} atravessando consultorias de propósito, porque o cadastro
      * cria uma consultoria nova e a resposta é só sim ou não, sem nada da consultoria);
+     * {@code NumerosPublicosRepositorio} (contador do site, sem login: atravessa consultorias de propósito e devolve só dois totais,
+     * treinadores e alunos ativos das consultorias com plano liberado);
      * {@code EscolhaDeContaRepositorio} (V146, escolha da conta depois da senha ou do código quando o e-mail tem conta em mais de uma
      * consultoria: tabela global, sem tenant, porque o login começa antes de saber a consultoria; guarda só o hash do token, o usuário
      * e a versão das credenciais; não lê tabela de consultoria);
@@ -144,6 +146,8 @@ class ArquiteturaTest {
             // V671: o que valia antes de cada troca do repasse (on conflict do nothing e distinct on); consultoria_id em tudo
             "br.com.treinos.api.pagamentos.HistoricoDoRepasse",
             "br.com.treinos.api.auth.ContadorBanco",
+            // Contador do site: só os totais de treinadores e alunos, entre consultorias
+            "br.com.treinos.api.numerospublicos.NumerosPublicosRepositorio",
             // plataforma.refresh_token (sem tenant, só hash e sujeito): marca as sessões de quem perdeu o acesso e acha a marca pelo hash
             "br.com.treinos.api.auth.AcessoRetirado",
             // V244: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
@@ -253,6 +257,8 @@ class ArquiteturaTest {
             "ContratoPublicoController",
             // CEP do passo Endereço do cadastro de treinador (15/12): sem login, CEP no corpo, limite por IP, 404 com o cadastro fechado.
             "CepDoCadastroController",
+            // Números do site: sem login, só dois totais, limite por IP; 404 com a chave desligada.
+            "NumerosPublicosController",
             // Reserva online (V350/V351): sem login; código do link no caminho, credencial no corpo, limite por IP e por e-mail.
             "ReservaPublicaController");
 
