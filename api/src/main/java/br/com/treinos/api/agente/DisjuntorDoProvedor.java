@@ -10,7 +10,8 @@ import java.time.Instant;
 /**
  * Provedor fora do ar: depois de falhas passageiras seguidas ({@code treinos.agente.falhas-para-pausar}) o Over para de chamá-lo
  * por um minuto, sem reservar crédito; passado o minuto, uma mensagem de teste passa e, se o provedor responder, tudo volta.
- * Quem conta é o cliente ({@link ClienteClaudeAgente}); quem pergunta é o envio, antes da reserva.
+ * Quem conta é o cliente ({@link ClienteClaudeAgente}); o envio pergunta ({@link #pausado}) antes da reserva e só gasta a chamada de
+ * teste ({@link #liberar}) quando já vai chamar.
  * shortcut: em memória e por instância da API (hoje é uma), e vale para todas as consultorias porque a chave é uma só.
  */
 @Component
@@ -31,6 +32,11 @@ public class DisjuntorDoProvedor {
     DisjuntorDoProvedor(AgenteProperties propriedades, Clock relogio) {
         this.propriedades = propriedades;
         this.relogio = relogio;
+    }
+
+    /** Só olha, sem gastar a chamada de teste. */
+    public synchronized boolean pausado() {
+        return abertoAte != null && relogio.instant().isBefore(abertoAte);
     }
 
     /** Falso = pausado. Quando o minuto passa, só o primeiro pedido vira o teste: o prazo já anda mais um minuto. */

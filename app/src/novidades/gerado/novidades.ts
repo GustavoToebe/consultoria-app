@@ -176,7 +176,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "O botão Parar agora interrompe o Over e cobra só o que já foi gasto. Embaixo de cada resposta, marque Ajudou ou Não ajudou.",
-    "corpo": "- **Parar:** enquanto ele responde, toque em Parar. Ele não faz nova consulta à IA e escreve \"Você parou.\".\n- **Avaliar:** no \"Não ajudou\", escolha o motivo e, se quiser, escreva um comentário, sem dados de aluno.\n- **Fora do ar:** quando a IA não responde, o aviso aparece e nenhum crédito é gasto. As telas seguem funcionando.",
+    "corpo": "- **Parar:** enquanto ele responde, toque em Parar. Ele não faz nova consulta à IA e escreve \"Você parou.\".\n- **Avaliar:** no \"Não ajudou\", escolha o motivo e, se quiser, escreva um comentário, sem dados de aluno.\n- **Fora do ar:** quando a IA não responde, aparece um aviso e as telas seguem funcionando. Se nada chegou a ser gasto, nenhum crédito é cobrado.",
     "prs": []
   },
   {

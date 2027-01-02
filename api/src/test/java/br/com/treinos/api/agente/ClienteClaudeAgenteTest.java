@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -150,6 +151,8 @@ class ClienteClaudeAgenteTest {
     private static final String CORPO_OK = """
             {"content":[{"type":"text","text":"Feito."}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}""";
 
+    private BooleanSupplier parou = () -> false;
+
     /** Servidor que devolve os status na ordem (o 200 leva a resposta) e conta as chamadas. */
     private List<String> chamarCom(AgenteProperties p, DisjuntorDoProvedor disjuntor, boolean esperaSucesso, Resultado... respostas)
             throws Exception {
@@ -170,8 +173,8 @@ class ClienteClaudeAgenteTest {
             var c = new ClienteClaudeAgente(p, new AgenteDisponibilidade(p, null), json, disjuntor);
             c.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/");
             var pedido = new ProvedorDoAgente.Pedido("S", "", json.createArrayNode(), json.createArrayNode(), 512, Duration.ofSeconds(20));
-            if (esperaSucesso) assertThat(c.completar(pedido).bloco(0).path("text").asString()).isEqualTo("Feito.");
-            else assertThatThrownBy(() -> c.completar(pedido)).isInstanceOf(AgenteProvedorIndisponivelException.class);
+            if (esperaSucesso) assertThat(c.completarComParada(pedido, parou).bloco(0).path("text").asString()).isEqualTo("Feito.");
+            else assertThatThrownBy(() -> c.completarComParada(pedido, parou)).isInstanceOf(AgenteProvedorIndisponivelException.class);
         } finally {
             servidor.stop(0);
         }
@@ -193,6 +196,13 @@ class ClienteClaudeAgenteTest {
         assertThat(chamarCom(p, new DisjuntorDoProvedor(p), false, new Resultado(429, "25"))).hasSize(1);
         p.setNovaTentativa(false);
         assertThat(chamarCom(p, new DisjuntorDoProvedor(p), false, new Resultado(429, "0"))).hasSize(1);
+    }
+
+    @Test
+    void quemTocouEmPararNaEsperaNaoGanhaNovaTentativa() throws Exception {
+        parou = () -> true;
+        var p = new AgenteProperties();
+        assertThat(chamarCom(p, new DisjuntorDoProvedor(p), false, new Resultado(503, "0"), new Resultado(200, null))).hasSize(1);
     }
 
     @Test
