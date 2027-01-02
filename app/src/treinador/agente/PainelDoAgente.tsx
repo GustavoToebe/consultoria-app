@@ -5,7 +5,7 @@ import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
-import { creditosDaResposta, creditosParaTela, distincaoDoAluno, FORCAS_DO_OVER, NOME_DO_AGENTE, rotuloDaForca, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { creditosDaResposta, creditosParaTela, distincaoDoAluno, FORCAS_DO_OVER, NOME_DO_AGENTE, podeAvaliar, rotuloDaForca, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
 import { botaoDoDestino } from '../../dominio/destinoDoOver';
 import { podeAcessarTela } from '../../dominio/permissoes';
 import { saudeDoAlunoNoAgente } from '../../api/rotas';
@@ -36,6 +36,7 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
 import { salvarItemDaPasta } from '../plano/usePlanoEditor';
 import { ID_DO_CAMPO, ID_DO_CORPO, useAcoesDoBalao, useAgente, useTamanhoDaConversa } from './agente';
+import { AvaliacaoDaResposta } from './AvaliacaoDaResposta';
 import { CartaoDaProposta } from './CartaoDaProposta';
 import { CartaoDoCombinado } from './CartaoDoCombinado';
 import { FolhaDaCitacao, FontesDaResposta } from './Citacoes';
@@ -230,13 +231,13 @@ function Conversa() {
 }
 
 function Pensando() {
-  const { parar } = useAgente()!;
+  const { parar, parando } = useAgente()!;
   return (
     <View style={estilos.pensando}>
       <Fala>
         <View role="status" aria-label="Respondendo" style={estilos.pontos}>{[0, 1, 2].map((i) => <Ponto key={i} ordem={i} />)}</View>
       </Fala>
-      <Botao rotulo="Parar" rotuloAcessivel="Parar de esperar a resposta" tipo="secundario" tamanho="pequeno" cheio={false} aoTocar={parar} />
+      <Botao rotulo="Parar" rotuloAcessivel="Parar a resposta" tipo="secundario" tamanho="pequeno" cheio={false} carregando={parando} aoTocar={parar} />
     </View>
   );
 }
@@ -273,6 +274,7 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
       {m.combinado ? <CartaoDoCombinado mensagemId={m.id} combinado={m.combinado} /> : null}
       {m.oferta ? <OfertaDaConversa oferta={m.oferta} motivo={agente.enviando !== null ? ESPERE : naoSalvos.length ? EDITOR_SEM_SALVAR : null} /> : null}
       {m.destino ? <BotaoDoDestino destino={m.destino} /> : null}
+      {podeAvaliar(m) ? <AvaliacaoDaResposta mensagemId={m.id} ajudou={m.ajudou} /> : null}
       {citacao ? <FolhaDaCitacao citacao={citacao} aoFechar={() => setCitacao(null)} /> : null}
     </View>
   );

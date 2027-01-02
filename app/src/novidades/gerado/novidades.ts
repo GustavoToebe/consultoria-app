@@ -161,6 +161,25 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-over-parar-e-avaliar",
+    "data": "2027-01-02",
+    "titulo": "Over: Parar de verdade e dizer se a resposta ajudou",
+    "tipo": "melhoria",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [
+      "AGENTE_USAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/configuracoes/assistente-de-ia",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O botão Parar agora interrompe o Over e cobra só o que já foi gasto. Embaixo de cada resposta, marque Ajudou ou Não ajudou.",
+    "corpo": "- **Parar:** enquanto ele responde, toque em Parar. Ele não faz nova consulta à IA e escreve \"Você parou.\".\n- **Avaliar:** no \"Não ajudou\", escolha o motivo e, se quiser, escreva um comentário, sem dados de aluno.\n- **Fora do ar:** quando a IA não responde, o aviso aparece e nenhum crédito é gasto. As telas seguem funcionando.",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-posts-over-ajusta",
     "data": "2027-01-02",
     "titulo": "Posts: peça ao Over para ajustar o seu texto",

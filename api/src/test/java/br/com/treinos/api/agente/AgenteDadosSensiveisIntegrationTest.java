@@ -118,7 +118,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(uso.texto()).contains("ESTEIRA", "30:00", "5000", "6:00 min/km")
                 .doesNotContain("esforco", "batimento", "calorias");
         semPermissao("ver_cardios_do_aluno", "alunoId", id.toString());
-        assertThat(usar(membro(false, "ALUNO_LER"), "ver_cardios_do_aluno", "alunoId", id.toString()).ofertada()).isFalse();
+        semAcesso(membro(false, "ALUNO_LER"), "ver_cardios_do_aluno", id);
         semAlcance(api.novoTreinador(), id, "ver_cardios_do_aluno", "alunoId", id.toString());
         semAlcance(membro(true, "REGISTRO_LER", "ALUNO_LER"), id, "ver_cardios_do_aluno", "alunoId", id.toString());
     }
@@ -139,7 +139,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
                 .doesNotContain(TELEFONE, "Seu telefone", "pessoa@exemplo.test");
 
         semPermissao("ver_anamnese_aluno", "alunoId", id.toString());
-        assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_anamnese_aluno", "alunoId", id.toString()).ofertada()).isFalse();
+        semAcesso(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_anamnese_aluno", id);
         semAlcance(api.novoTreinador(), id, "ver_anamnese_aluno", "alunoId", id.toString());
     }
 
@@ -177,7 +177,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).doesNotContain("\"base64\"");
 
         semPermissao("ver_exames_aluno", "alunoId", id.toString());
-        assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_exames_aluno", "alunoId", id.toString()).ofertada()).isFalse();
+        semAcesso(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_exames_aluno", id);
         semAlcance(api.novoTreinador(), id, "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame,
                 "abrirArquivos", true);
         assertThat(auditorias("EXAME_LIDO_POR_IA")).isOne();
@@ -226,7 +226,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(auditorias("FOTO_BAIXADA")).isOne();
 
         semPermissao("ver_fotos_aluno", "alunoId", id.toString());
-        assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_fotos_aluno", "alunoId", id.toString()).ofertada()).isFalse();
+        semAcesso(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_fotos_aluno", id);
         semAlcance(api.novoTreinador(), id, "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", List.of(fotos.get(0)));
     }
 
@@ -750,6 +750,14 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(uso.erro()).as(uso.texto()).isTrue();
         assertThat(uso.texto()).contains(trecho);
         assertThat(uso.anexos()).isEmpty();
+    }
+
+    /** A conversa geral já não oferece ferramenta de aluno: quem prova a permissão é a recusa da execução. */
+    private void semAcesso(JsonNode login, String ferramenta, Object aluno) throws Exception {
+        Uso uso = usar(login, ferramenta, "alunoId", aluno.toString());
+        assertThat(uso.ofertada()).isFalse();
+        assertThat(uso.erro()).isTrue();
+        assertThat(uso.texto()).contains("não está disponível");
     }
 
     private void semPermissao(String ferramenta, Object... entrada) throws Exception {

@@ -151,7 +151,7 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
             assertThat(r.has("proposta")).isTrue();
             assertThat(r.path("proposta").isNull()).isTrue();
             String oferecidas = ProvedorDoAgenteDeTeste.ENVIADOS.getFirst();
-            assertThat(oferecidas).contains("\"name\":\"ler_plano_treino\"", "\"name\":\"calcular_equivalencia_alimento\"");
+            assertThat(oferecidas).contains("\"name\":\"buscar_alunos\"", "\"name\":\"calcular_equivalencia_alimento\"");
             for (String nome : REMOVIDAS) assertThat(oferecidas).doesNotContain("\"name\":\"" + nome + "\"");
         }
         assertThat(banco()).isEqualTo(antes);

@@ -14,18 +14,20 @@ import java.time.Instant;
 /**
  * Retenção das conversas do assistente (texto de pergunta e resposta, rascunho de antes de cada alteração): cada mensagem sai 90 dias
  * depois de escrita (alterações em cascata), mesmo em conversa ainda usada, e a conversa antiga sem mensagem sai junto. Uma consultoria por vez, cada uma na própria transação dentro do {@link TenantContext},
- * como as outras limpezas diárias. Só o total é devolvido; nada em log.
+ * como as outras limpezas diárias. Na mesma passada apura o resultado das propostas. Só o total é devolvido; nada em log.
  */
 @Component
 public class AgenteRetencao {
 
     private final ConsultoriaRepository consultorias;
     private final ConversasDoAgente conversas;
+    private final PropostasDoAgente propostas;
     private final AgenteProperties propriedades;
     private final TransactionTemplate transacao;
 
     public AgenteRetencao(ConsultoriaRepository consultorias, ConversasDoAgente conversas, AgenteProperties propriedades,
-                          PlatformTransactionManager transacoes) {
+                          PlatformTransactionManager transacoes, PropostasDoAgente propostas) {
+        this.propostas = propostas;
         this.consultorias = consultorias;
         this.conversas = conversas;
         this.propriedades = propriedades;
@@ -45,7 +47,10 @@ public class AgenteRetencao {
         Instant limite = agora.minus(Duration.ofDays(propriedades.getRetencaoDias()));
         int total = 0;
         for (Consultoria c : consultorias.findAll()) {
-            Integer apagadas = TenantContext.executarComo(c.getId(), () -> transacao.execute(status -> conversas.apagarAntesDe(limite)));
+            Integer apagadas = TenantContext.executarComo(c.getId(), () -> transacao.execute(status -> {
+                propostas.apurar(agora);
+                return conversas.apagarAntesDe(limite);
+            }));
             total += apagadas == null ? 0 : apagadas;
         }
         return total;

@@ -77,7 +77,7 @@ public class ProvedorDoAgenteDeTeste {
 
     private static ProvedorDoAgente roteirizado() {
         return pedido -> {
-            if (ClassificadorDeAssunto.INSTRUCOES.equals(pedido.sistemaFixo())) {
+            if (pedido.sistemaFixo().startsWith(ClassificadorDeAssunto.INSTRUCOES)) {
                 CLASSIFICADOS.add(pedido.mensagens().toString());
                 Runnable durante = AO_CLASSIFICAR.getAndSet(null);
                 if (durante != null) durante.run();

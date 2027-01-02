@@ -26,8 +26,23 @@ public final class AgenteDtos {
     public record ConversaCriada(UUID id) {
     }
 
-    /** {@code forca}: RAPIDO, EQUILIBRADO ou FORTE, só quando a pessoa trocou nesta conversa. */
-    public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto, String forca) {
+    /**
+     * {@code forca}: RAPIDO, EQUILIBRADO ou FORTE, só quando a pessoa trocou nesta conversa. {@code pedidoId}: nasce no app a cada
+     * pedido novo; repetido (a resposta se perdeu), devolve a mesma resposta sem cobrar de novo, e é o que o Parar indica.
+     */
+    public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto, String forca, UUID pedidoId) {
+    }
+
+    public record PararPedido(@NotNull UUID pedidoId) {
+    }
+
+    /** {@code motivo} e {@code comentario} só valem no "Não ajudou"; os dois são opcionais. */
+    public record AvaliarResposta(@NotNull Boolean ajudou, AgenteMensagem.MotivoDaAvaliacao motivo,
+                                  @Size(max = 500) String comentario) {
+        @Override
+        public String toString() {
+            return "AvaliarResposta[" + ajudou + "]";
+        }
     }
 
     /** Para o lembrete junto do campo: a saúde deste aluno está fora da IA hoje. Sem o motivo. */
@@ -171,10 +186,10 @@ public final class AgenteDtos {
 
     /**
      * {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. {@code creditos}: o que a resposta gastou; nulo no
-     * pedido, na oculta e na que não gastou.
+     * pedido, na oculta e na que não gastou. {@code ajudou}: a avaliação da pessoa; nulo = não avaliou.
      */
     public record MensagemDaConversa(UUID id, String papel, String texto, List<Citacao> citacoes, Instant criadoEm,
-                                     PropostaDoPlano proposta, boolean oculta, Integer creditos) {
+                                     PropostaDoPlano proposta, boolean oculta, Integer creditos, Boolean ajudou) {
     }
 
     /** {@code forca}: a escolhida nesta conversa; nula = a da consultoria. */

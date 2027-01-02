@@ -70,7 +70,7 @@ for (const largura of [390, 1280]) {
         await expect(anel.locator('circle').nth(1)).toHaveAttribute('stroke', (tema === 'CLARO' ? CLARO : ESCURO).atencao);
         expect(api.pedidos.filter((x) => x.caminho === '/agente/creditos')).toHaveLength(1);
         expect(api.pedidos.find((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas')?.corpo).toEqual({ alunoId: ALUNO_ID });
-        expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Troque o supino por outro parecido' });
+        expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Troque o supino por outro parecido', pedidoId: expect.any(String) });
         // Só a prévia: o editor segue como estava até o clique em Aplicar.
         await expect(page.getByText('Supino com halteres', { exact: true })).toHaveCount(0);
         expect(api.pedidos.filter((x) => x.caminho.startsWith('/agente/propostas'))).toEqual([]);
@@ -182,7 +182,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: 'Força desta conversa: Forte. Trocar' })).toBeVisible();
       await campo(page).fill('Resuma o treino');
       await enviar(page).click();
-      await expect.poll(() => api.pedidos.find((p) => p.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Resuma o treino', forca: 'FORTE' });
+      await expect.poll(() => api.pedidos.find((p) => p.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Resuma o treino', forca: 'FORTE', pedidoId: expect.any(String) });
       await capturar(page, `forca-escolhida-${largura}`);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -290,7 +290,7 @@ test('na conversa sem aluno, um toque continua na conversa do aluno citado com o
   await expect.poll(() => api.pedidos.filter((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas').map((x) => x.corpo))
     .toEqual([{ alunoId: null }, { alunoId: ALUNO_ID }]);
   await expect.poll(() => api.pedidos.filter((x) => x.caminho.endsWith('/mensagens')).map((x) => x.corpo))
-    .toEqual([{ texto: 'Ajuste o treino da Aluna Fictícia' }, { texto: 'Ajuste o treino da Aluna Fictícia' }]);
+    .toEqual([{ texto: 'Ajuste o treino da Aluna Fictícia', pedidoId: expect.any(String) }, { texto: 'Ajuste o treino da Aluna Fictícia', pedidoId: expect.any(String) }]);
   expect(api.errosDaPagina).toEqual([]);
 });
 

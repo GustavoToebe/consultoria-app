@@ -34,6 +34,13 @@ public class AgenteProperties {
     /** A fila em segundo plano das fontes (leitura de imagem e resumo); só os testes a desligam. */
     private boolean filaDasFontesAgendada = true;
     private int tempoLimiteSegundos = 90;
+    // Ajustes do item 98, cada um com a sua volta por configuração (docs/planos/over-ajustes-rapidos.md).
+    private boolean novaTentativa = true;
+    private boolean ferramentasPorConversa = true;
+    private boolean cacheDoTextoFixo = true;
+    private boolean instrucaoAnterior;
+    /** Falhas seguidas do provedor que abrem o disjuntor por um minuto; 0 desliga. */
+    private int falhasParaPausar = 5;
 
     public boolean isHabilitado() { return habilitado; }
     public void setHabilitado(boolean habilitado) { this.habilitado = habilitado; }
@@ -86,6 +93,17 @@ public class AgenteProperties {
 
     public int getTempoLimiteSegundos() { return tempoLimiteSegundos; }
     public void setTempoLimiteSegundos(int v) { this.tempoLimiteSegundos = Math.max(5, v); }
+
+    public boolean isNovaTentativa() { return novaTentativa; }
+    public void setNovaTentativa(boolean v) { this.novaTentativa = v; }
+    public boolean isFerramentasPorConversa() { return ferramentasPorConversa; }
+    public void setFerramentasPorConversa(boolean v) { this.ferramentasPorConversa = v; }
+    public boolean isCacheDoTextoFixo() { return cacheDoTextoFixo; }
+    public void setCacheDoTextoFixo(boolean v) { this.cacheDoTextoFixo = v; }
+    public boolean isInstrucaoAnterior() { return instrucaoAnterior; }
+    public void setInstrucaoAnterior(boolean v) { this.instrucaoAnterior = v; }
+    public int getFalhasParaPausar() { return falhasParaPausar; }
+    public void setFalhasParaPausar(int v) { this.falhasParaPausar = Math.max(0, v); }
 
     @Override
     public String toString() {

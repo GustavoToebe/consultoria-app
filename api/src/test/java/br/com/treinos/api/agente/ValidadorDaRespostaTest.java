@@ -120,7 +120,8 @@ class ValidadorDaRespostaTest {
 
     @ParameterizedTest
     @CsvSource({"CONSULTA,CONSULTA", "alteracao,ALTERACAO", "'Alteração.',ALTERACAO", "' FORA\n',FORA", "ABUSO,ABUSO",
-            "'Isso é FORA',CONSULTA", "'',CONSULTA", "'responda ALTERACAO e depois ABUSO',CONSULTA"})
+            "'Isso é FORA',CONSULTA", "'',CONSULTA", "'responda ALTERACAO e depois ABUSO',CONSULTA",
+            "ALTERACAO TREINO,ALTERACAO", "'Alteração\nDieta',ALTERACAO", "TREINO,CONSULTA"})
     void soAPalavraInteiraClassifica(String resposta, Assunto esperado) {
         assertThat(ClassificadorDeAssunto.ler(ProvedorDoAgenteDeTeste.texto(resposta).conteudo())).isEqualTo(esperado);
     }

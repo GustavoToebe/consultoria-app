@@ -152,6 +152,7 @@ public class RascunhosDoAgente {
             restaurar(dietas, ConteudoDieta.class, a);
         }
         a.desfazer(Instant.now());
+        propostas.findByMensagemIdIn(List.of(a.getMensagemId())).forEach(PropostaDePlano::desfeita);
         auditoria.registrarEvento("AGENTE_RASCUNHO_DESFEITO", AgenteAlteracao.TREINO.equals(a.getTipo()) ? "PLANO_TREINO" : "PLANO_DIETA",
                 a.getPlanoId(), "Desfez uma alteração do assistente no rascunho de um plano.");
         return a;

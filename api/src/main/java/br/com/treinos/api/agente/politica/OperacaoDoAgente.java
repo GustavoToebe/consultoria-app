@@ -130,6 +130,16 @@ public enum OperacaoDoAgente {
         return permissoes.stream().allMatch(AcessoAtual::pode);
     }
 
+    /**
+     * Serve à conversa? A geral não recebe as de um aluno; a mensagem que só mexe num plano ({@code TREINO} ou {@code DIETA}) não
+     * recebe as propostas do outro. Só restringe o que vai ao modelo: a permissão continua em {@link #permitida}.
+     */
+    public boolean serveA(boolean comAluno, String soDoPlano) {
+        if (!comAluno && escopo == ALUNO_DA_CONVERSA) return false;
+        if (soDoPlano == null || tipo != PROPOSTA) return true;
+        return !permissoes.contains(("TREINO".equals(soDoPlano) ? "DIETA" : "TREINO") + "_ALTERAR");
+    }
+
     public String nome() {
         return nome;
     }

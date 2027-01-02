@@ -43,6 +43,9 @@ public class AgenteConversa {
     /** Trava do turno. O {@code save} da entidade não a escreve: só {@code pegarTurno} e {@code soltarTurno} do repositório. */
     @Column(name = "turno_ate", insertable = false, updatable = false)
     private Instant turnoAte;
+    /** O pedido que a pessoa mandou parar. Como o turno, o {@code save} da entidade não a escreve. */
+    @Column(name = "parar_pedido_id", insertable = false, updatable = false)
+    private UUID pararPedidoId;
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
     @Column(name = "atualizado_em", nullable = false)

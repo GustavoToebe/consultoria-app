@@ -55,7 +55,7 @@ for (const largura of [390, 1280]) {
       await enviar(page).click();
       await expect(p.getByText(RESPOSTA.resposta)).toBeVisible();
       expect(api.pedidos.find((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas')?.corpo).toEqual({ alunoId: OUTRO.id });
-      expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: `Resuma o treino de ${OUTRO.nome}` });
+      expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: `Resuma o treino de ${OUTRO.nome}`, pedidoId: expect.any(String) });
       expect(api.errosDaPagina).toEqual([]);
     });
 

@@ -6,6 +6,19 @@ package br.com.treinos.api.agente;
  */
 final class PromptDoAgente {
 
+    /** Uma versão da instrução: o prompt fixo e o do classificador. O número vai gravado em cada mensagem. */
+    record Instrucao(String versao, String sistema, String classificador) {
+    }
+
+    /**
+     * A em uso e a anterior, que volta por configuração ({@code treinos.agente.instrucao-anterior}) sem publicar código. Ao mudar um
+     * dos textos, o que sai passa para {@code ANTERIOR} e o número sobe.
+     */
+    static Instrucao instrucao(boolean anterior) {
+        return anterior ? new Instrucao("1", SISTEMA, ClassificadorDeAssunto.INSTRUCOES)
+                : new Instrucao("2", SISTEMA, ClassificadorDeAssunto.INSTRUCOES + ClassificadorDeAssunto.SO_UM_PLANO);
+    }
+
     static final String SISTEMA = """
             Você é o assistente dentro do Overtraining, plataforma de consultoria de treino e dieta. Quem fala com você é o \
             treinador (ou alguém da equipe dele). Responda sempre em português do Brasil, de forma curta e objetiva.
