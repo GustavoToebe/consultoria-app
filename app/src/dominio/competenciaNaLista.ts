@@ -9,7 +9,9 @@ import { rotuloDoMesNumerico } from './mesDaCompetencia';
  * "—"; a parcela do acordo fica com "—" (decisão de 30/11: só o selo "Acordo" diz que é acordo, sem repetir na coluna); a
  * entrada, a parcela e o saldo do contrato fechado (as mesmas, com contratação) dizem "Contrato". `numerico` diz se o texto é o mês (fonte mono) ou uma palavra.
  */
-export function competenciaNaLista(c: Pick<CobrancaResponse, 'competencia' | 'tipo' | 'contratacaoId'>): { texto: string; numerico: boolean } {
+export function competenciaNaLista(c: Pick<CobrancaResponse, 'competencia' | 'tipo' | 'contratacaoId' | 'parcialDeId'>): { texto: string; numerico: boolean } {
+  // A linha paga de um pagamento parcial é AVULSA com contratação, mas não é de contrato: o mês vai na descrição.
+  if (c.parcialDeId) return { texto: 'Parcial', numerico: false };
   if (c.competencia && !temDescricaoPropria(c.tipo)) return { texto: rotuloDoMesNumerico(c.competencia), numerico: true };
   if (c.tipo === 'RENEGOCIACAO' && !c.contratacaoId) return { texto: SEM_DADO, numerico: false };
   if (temDescricaoPropria(c.tipo)) return { texto: seloDoTipoDaCobranca(c.tipo, c.contratacaoId)?.rotulo ?? 'Contrato', numerico: false };

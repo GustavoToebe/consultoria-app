@@ -209,6 +209,10 @@ public class ContratacaoService {
         String motivo = motivoDoValor(r.valorCentavos(), plano.getValorCentavos(), r.motivoValor());
         long valorAnterior = c.getValorCentavos();
         c.alterar(r.valorCentavos(), motivo, r.diaVencimento(), minimoValido(c, r.minimoAte()));
+        if (c.temDescontoPendente() && c.valorComDesconto(r.valorCentavos()) == null) {
+            throw new ConflictException("O desconto pendente é maior que o novo valor: cancele o desconto antes.",
+                    "DESCONTO_PENDENTE");
+        }
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         for (CobrancaAluno aberta : cobrancas.aVencerTravadas(
                 c.getId(), CobrancaAluno.Tipo.MENSALIDADE, CobrancaAluno.Situacao.ABERTA, hoje)) {
@@ -265,6 +269,10 @@ public class ContratacaoService {
             throw new ConflictException("Só a contratação recorrente troca de plano.", "CONTRATACAO_NAO_RECORRENTE");
         }
         conferirVersao(c, r.versao());
+        if (c.temDescontoPendente()) {
+            throw new ConflictException("Há desconto nas próximas mensalidades: cancele o pendente antes de trocar o plano.",
+                    "DESCONTO_PENDENTE");
+        }
         PlanoComercial atual = planos.findById(c.getPlanoComercialId())
                 .orElseThrow(() -> new NaoEncontradoException("Plano comercial não encontrado."));
         PlanoComercial novo = planos.findById(r.planoComercialId())
@@ -308,7 +316,7 @@ public class ContratacaoService {
             // Período à frente que não será refeito: a grade nova o sobreporia.
             List<CobrancaAluno> presas = porCompetencia.values().stream()
                     .filter(m -> m.getCompetencia().isAfter(primeira) && !alvo.contains(m)
-                            && !CobrancaAluno.NAO_COBREM_PERIODO.contains(m.getSituacao()))
+                            && m.cobrePeriodo())
                     .toList();
             if (presas.stream().anyMatch(m -> m.getSituacao() == CobrancaAluno.Situacao.ABERTA
                     && m.getValorOriginalCentavos() != null)) {
@@ -321,9 +329,9 @@ public class ContratacaoService {
             }
         } else if (mudaGrade) {
             int antigo = c.getPeriodicidade().meses();
-            // Cancelada à mão é período perdoado: conta aqui como coberta. Estornada e cancelada pela troca, não.
+            // Cancelada à mão é período perdoado: conta aqui como coberta. Estornada sem parte recebida e cancelada pela troca, não.
             LocalDate ultima = porCompetencia.values().stream()
-                    .filter(m -> m.getSituacao() != CobrancaAluno.Situacao.ESTORNADA && !m.canceladaPelaTroca())
+                    .filter(m -> (m.cobrePeriodo() || m.getSituacao() != CobrancaAluno.Situacao.ESTORNADA) && !m.canceladaPelaTroca())
                     .map(CobrancaAluno::getCompetencia).max(Comparator.naturalOrder()).orElse(null);
             ancora = ultima == null ? c.getAncora() : CalendarioDeCobranca.fimDoCoberto(c.getAncora(), antigo, ultima);
             if (ancora.isBefore(hoje)) {
@@ -393,6 +401,9 @@ public class ContratacaoService {
 
     /** Por que a troca não mexe nesta aberta a vencer; nulo = mexe. */
     private static MotivoDeManter motivoDeManter(CobrancaAluno m, EfeitoDaTroca efeito, LocalDate hoje) {
+        if (m.getRecebidoEmParteCentavos() != null) {
+            return MotivoDeManter.PAGA_EM_PARTE;
+        }
         if (m.getValorOriginalCentavos() != null) {
             return MotivoDeManter.COM_DESCONTO;
         }
@@ -700,13 +711,13 @@ public class ContratacaoService {
         }
     }
 
-    private static void exigirNaoEncerrada(ContratacaoAluno c) {
+    static void exigirNaoEncerrada(ContratacaoAluno c) {
         if (c.getSituacao() == ContratacaoAluno.Situacao.ENCERRADA) {
             throw new ConflictException("Esta contratação já foi encerrada.", "CONTRATACAO_ENCERRADA");
         }
     }
 
-    private static void conferirVersao(ContratacaoAluno c, Long versao) {
+    static void conferirVersao(ContratacaoAluno c, Long versao) {
         if (versao == null || !versao.equals(c.getVersao())) {
             throw new ConflictException(
                     "Outra pessoa ou aba alterou esta contratação. Recarregue para ver a versão atual.", "CONFLITO_EDICAO");

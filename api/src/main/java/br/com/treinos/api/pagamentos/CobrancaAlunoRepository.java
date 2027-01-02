@@ -89,11 +89,12 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
         Long getTotal();
     }
 
-    String LINHA = "select new br.com.treinos.api.pagamentos.LinhaDeCobranca(c, a.nome, p.nome, u.nome) "
+    String LINHA = "select new br.com.treinos.api.pagamentos.LinhaDeCobranca(c, a.nome, p.nome, u.nome, original.situacao) "
             + "from CobrancaAluno c join Aluno a on a.id = c.alunoId "
             + "left join ContratacaoAluno k on k.id = c.contratacaoId "
             + "left join PlanoComercial p on p.id = k.planoComercialId "
-            + "left join Usuario u on u.id = c.baixaPor ";
+            + "left join Usuario u on u.id = c.baixaPor "
+            + "left join CobrancaAluno original on original.id = c.parcialDeId ";
 
     /** Só do formato antigo de {@code GET /financeiro/inadimplentes} (app já instalado). */
     String FILTRO = "where (:todas = true or c.situacao = :situacao) and (:soVencidas = false or c.vencimento < :hoje) "
@@ -184,9 +185,12 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
         return maiorCompetenciaDaMensalidade(contratacaoId, CobrancaAluno.Tipo.MENSALIDADE);
     }
 
-    /** Maior competência da mensalidade fora das situações dadas (sem as que não cobrem período, dá o fim do último período em uso). */
+    /**
+     * Maior competência da mensalidade fora das situações dadas (sem as que não cobrem período, dá o fim do último período em uso).
+     * A que já recebeu parte entra sempre ({@link CobrancaAluno#cobrePeriodo()}).
+     */
     @Query("select max(c.competencia) from CobrancaAluno c where c.contratacaoId = :contratacaoId "
-            + "and c.tipo = :mensalidade and c.situacao not in :excluidas")
+            + "and c.tipo = :mensalidade and (c.situacao not in :excluidas or c.recebidoEmParteCentavos is not null)")
     Optional<LocalDate> maiorCompetenciaCobertaDaMensalidade(UUID contratacaoId, CobrancaAluno.Tipo mensalidade,
             Collection<CobrancaAluno.Situacao> excluidas);
 
@@ -196,17 +200,17 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
     }
 
     /**
-     * As mensalidades da contratação fora das situações dadas, em ordem fixa (vencimento, id). A versão com trava é a do
+     * As mensalidades da contratação fora das situações dadas (a que já recebeu parte entra sempre), em ordem fixa (vencimento, id). A versão com trava é a do
      * encerrar: todas numa consulta só, na ordem que evita deadlock entre duas operações sobre a mesma contratação.
      */
     @Query("select c from CobrancaAluno c where c.contratacaoId = :contratacaoId and c.tipo = :mensalidade "
-            + "and c.situacao not in :excluidas order by c.vencimento asc, c.id asc")
+            + "and (c.situacao not in :excluidas or c.recebidoEmParteCentavos is not null) order by c.vencimento asc, c.id asc")
     List<CobrancaAluno> mensalidadesDaContratacao(UUID contratacaoId, CobrancaAluno.Tipo mensalidade,
             Collection<CobrancaAluno.Situacao> excluidas);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CobrancaAluno c where c.contratacaoId = :contratacaoId and c.tipo = :mensalidade "
-            + "and c.situacao not in :excluidas order by c.vencimento asc, c.id asc")
+            + "and (c.situacao not in :excluidas or c.recebidoEmParteCentavos is not null) order by c.vencimento asc, c.id asc")
     List<CobrancaAluno> mensalidadesDaContratacaoTravadas(UUID contratacaoId, CobrancaAluno.Tipo mensalidade,
             Collection<CobrancaAluno.Situacao> excluidas);
 
@@ -509,9 +513,11 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
 
     /**
      * Tudo o que foi cobrado no intervalo de vencimento, menos as situações {@code fora} (cancelada e renegociada: a original
-     * renegociada vira as parcelas do acordo e contaria em dobro): a base da inadimplência.
+     * renegociada vira as parcelas do acordo e contaria em dobro): a base da inadimplência. A linha de um parcial soma no valor,
+     * mas não na quantidade: é pedaço de uma cobrança já contada.
      */
-    @Query("select sum(c.valorCentavos) as total, count(c) as quantidade from CobrancaAluno c "
+    @Query("select sum(c.valorCentavos) as total, count(case when c.parcialDeId is null then 1 end) as quantidade "
+            + "from CobrancaAluno c "
             + "join Aluno a on a.id = c.alunoId where c.situacao not in :fora and c.vencimento between :de and :ate "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
     Soma cobradoPorVencimento(Collection<CobrancaAluno.Situacao> fora, LocalDate de, LocalDate ate, UUID responsavelId);
@@ -521,16 +527,17 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
     Soma pagasPorPagamento(CobrancaAluno.Situacao paga, LocalDate de, LocalDate ate, UUID responsavelId);
 
-    /** Só o tipo dado: pagantes e valor médio contam mensalidade; a cobrança de saída entra em recebido, não aqui (P6). */
+    /** Só o tipo dado: pagantes e valor médio contam mensalidade (e o parcial dela, V631); a saída entra em recebido, não aqui (P6). */
     @Query("select sum(c.valorCentavos) as total, count(c) as quantidade from CobrancaAluno c "
-            + "join Aluno a on a.id = c.alunoId where c.situacao = :paga and c.tipo = :tipo and c.pagoEm between :de and :ate "
+            + "join Aluno a on a.id = c.alunoId where c.situacao = :paga "
+            + "and (c.tipo = :tipo or (c.parcialDeId is not null and c.contratacaoId is not null)) and c.pagoEm between :de and :ate "
             + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
     Soma pagasPorPagamentoDoTipo(CobrancaAluno.Situacao paga, CobrancaAluno.Tipo tipo, LocalDate de, LocalDate ate,
             UUID responsavelId);
 
     @Query("select count(distinct c.alunoId) from CobrancaAluno c join Aluno a on a.id = c.alunoId "
-            + "where c.situacao = :paga and c.tipo = :tipo and c.pagoEm between :de and :ate "
-            + "and (:responsavelId is null or a.responsavelId = :responsavelId)")
+            + "where c.situacao = :paga and (c.tipo = :tipo or (c.parcialDeId is not null and c.contratacaoId is not null)) "
+            + "and c.pagoEm between :de and :ate and (:responsavelId is null or a.responsavelId = :responsavelId)")
     long alunosQuePagaramDoTipo(CobrancaAluno.Situacao paga, CobrancaAluno.Tipo tipo, LocalDate de, LocalDate ate,
             UUID responsavelId);
 

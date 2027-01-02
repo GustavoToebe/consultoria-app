@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -75,9 +76,11 @@ public class AlunoFinanceiroService {
         List<CobrancaAluno> abertas = cobrancas.findByAlunoIdAndSituacaoOrderByVencimentoAscIdAsc(alunoId,
                 CobrancaAluno.Situacao.ABERTA);
         FormasDePagamentoDoAluno.Ligadas ligadas = formas.ligadas();
-        PlanoDoAluno plano = contratacoes.findFirstByAlunoIdAndSituacaoNot(alunoId, ContratacaoAluno.Situacao.ENCERRADA)
+        Optional<ContratacaoAluno> contratacao = contratacoes.findFirstByAlunoIdAndSituacaoNot(alunoId,
+                ContratacaoAluno.Situacao.ENCERRADA);
+        Optional<PlanoComercial> comercial = contratacao.flatMap(c -> planos.findById(c.getPlanoComercialId()));
+        PlanoDoAluno plano = contratacao
                 .map(c -> {
-                    Optional<PlanoComercial> comercial = planos.findById(c.getPlanoComercialId());
                     // Link próprio desligado nas formas: o plano não o expõe (a tela não pode abri-lo por outro caminho).
                     String link = ligadas.linkProprio() ? comercial.map(PlanoComercial::getLinkDePagamento).orElse(null) : null;
                     // Contratação com início futuro ainda não está vigente.
@@ -94,22 +97,23 @@ public class AlunoFinanceiroService {
         // D18: a mensalidade que a Kiwify cobra só informa ao aluno (sem "Pagar", link, Pix nem forma).
         Set<UUID> automaticas = automatica.contratacoesAutomaticas(Stream.concat(abertas.stream(), pagas.stream()).toList());
         List<CobrancaDoAluno> historico = pagas.stream()
-                .map(c -> Respostas.cobrancaDoAluno(c, hoje, CobrancaAutomatica.eh(c, automaticas))).toList();
+                .map(c -> Respostas.cobrancaDoAluno(c, hoje, CobrancaAutomatica.eh(c, automaticas), false)).toList();
         // O módulo ligado já vale (o controller é fechado por ele); falta a InfinitePay ligada (no módulo e nas formas do
         // treinador) e a credencial do treinador.
         // Só mensalidades da Kiwify em aberto: nenhuma forma de pagar por aqui (o app só informa "Cobrança automática").
         boolean soDaKiwify = !abertas.isEmpty() && abertas.stream().allMatch(c -> CobrancaAutomatica.eh(c, automaticas));
         boolean pagamentoOnline = !soDaKiwify && infinitePay.habilitado() && ligadas.infinitePay()
                 && credenciais.existsByProvedor(RecebimentoOnlineService.PROVEDOR);
-        // Do aluno todo: o link próprio só vale numa mensalidade em aberto e o Pix, numa cobrança em aberto que não seja a de saída
-        // (a saída só informa: nunca tem "Pagar").
-        boolean mensalidadeAberta = abertas.stream().anyMatch(c -> c.getTipo() == CobrancaAluno.Tipo.MENSALIDADE
-                && !CobrancaAutomatica.eh(c, automaticas));
+        // O link próprio é do plano e cobra sempre o preço dele: com parcial, desconto ou valor combinado, cobraria outro valor.
+        Long precoDoLink = plano == null || plano.linkDePagamento() == null ? null
+                : comercial.map(PlanoComercial::getValorCentavos).orElse(null);
+        Predicate<CobrancaAluno> aceitaLinkProprio = c -> precoDoLink != null && c.getValorCentavos() == precoDoLink
+                && c.getTipo() == CobrancaAluno.Tipo.MENSALIDADE && !CobrancaAutomatica.eh(c, automaticas);
+        // O Pix, numa cobrança em aberto que não seja a de saída (a saída só informa: nunca tem "Pagar").
         boolean pagavelAberta = abertas.stream().anyMatch(c -> c.getTipo() != CobrancaAluno.Tipo.SAIDA
                 && !CobrancaAutomatica.eh(c, automaticas));
-        boolean planoTemLink = plano != null && plano.linkDePagamento() != null && mensalidadeAberta;
         List<FormasDePagamentoDoAluno.Forma> formasDePagamento = FormasDePagamentoDoAluno.decidir(ligadas,
-                pagamentoOnline, planoTemLink, pagavelAberta);
+                pagamentoOnline, abertas.stream().anyMatch(aceitaLinkProprio), pagavelAberta);
 
         Optional<SubcontaAsaas> subconta = asaasProperties.habilitado() ? subcontasAsaas.daConsultoria() : Optional.empty();
         boolean subcontaAtiva = subconta.map(s -> s.getSituacao() == SubcontaAsaas.Situacao.ATIVA).orElse(false);
@@ -118,7 +122,8 @@ public class AlunoFinanceiroService {
         boolean cpfPagadorCadastrado = temCpfCadastrado(alunoId);
 
         return new FinanceiroDoAluno(plano, abertas.stream()
-                .map(c -> Respostas.cobrancaDoAluno(c, hoje, CobrancaAutomatica.eh(c, automaticas))).toList(), historico,
+                .map(c -> Respostas.cobrancaDoAluno(c, hoje, CobrancaAutomatica.eh(c, automaticas), aceitaLinkProprio.test(c)))
+                .toList(), historico,
                 pagamentoOnline, formasDePagamento, overtrainingPayDisponivel,
                 cpfPagadorCadastrado, avisoDePausa(alunoId, abertas, automaticas, hoje));
     }
