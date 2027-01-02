@@ -1,4 +1,4 @@
-import { MessagesSquare, SearchX, X } from 'lucide-react-native';
+import { Eye, MessagesSquare, SearchX, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ConversaResumo, FiltroDasConversas, SituacaoDaConexaoDoWhatsApp } from '../../api/tipos';
@@ -31,6 +31,11 @@ interface Props {
   /** O termo que a lista mostra agora (a busca espera a pessoa parar de digitar). */
   termo: string;
   veInteressados: boolean;
+  /** Quem responde é quem esconde: só ele tem o filtro Escondidas. */
+  responde: boolean;
+  /** A escondida que está voltando. */
+  trazendo: string | null;
+  aoTrazer: (c: ConversaResumo) => void;
   naoLidas: number;
   situacao: SituacaoDaConexaoDoWhatsApp | undefined;
   aberta: string | null;
@@ -39,7 +44,7 @@ interface Props {
 }
 
 /** Busca, filtros e conversas, da mais recente para a mais antiga. */
-export function ListaDeConversas({ lista, filtro, aoFiltrar, busca, aoBuscar, termo, veInteressados, naoLidas, situacao, aberta, hoje, aoAbrir }: Props) {
+export function ListaDeConversas({ lista, filtro, aoFiltrar, busca, aoBuscar, termo, veInteressados, responde, trazendo, aoTrazer, naoLidas, situacao, aberta, hoje, aoAbrir }: Props) {
   const { cores } = useTema();
   const { conversas } = lista;
   return (
@@ -51,7 +56,7 @@ export function ListaDeConversas({ lista, filtro, aoFiltrar, busca, aoBuscar, te
         {busca.trim() ? <Texto variante="pequeno">A busca inclui as conversas arquivadas.</Texto> : (
           <FaixaDeChips fundo={cores.superficie}>
             <ChipsDeUmaOpcao rotulo="Mostrar" rotuloVisivel={false} valor={filtro} aoMudar={aoFiltrar}
-              opcoes={filtrosDasConversas(veInteressados).map((o) => (o.valor === 'NAO_LIDAS' && naoLidas ? { ...o, contagem: naoLidas } : o))} />
+              opcoes={filtrosDasConversas(veInteressados, responde).map((o) => (o.valor === 'NAO_LIDAS' && naoLidas ? { ...o, contagem: naoLidas } : o))} />
           </FaixaDeChips>
         )}
       </View>
@@ -64,7 +69,9 @@ export function ListaDeConversas({ lista, filtro, aoFiltrar, busca, aoBuscar, te
           <View style={estilos.estado}>{lista.trocando ? <Carregando /> : <ListaVazia filtro={filtro} termo={termo} situacao={situacao} />}</View>
         ) : (
           <View role="list" aria-label="Conversas" aria-busy={lista.trocando} style={lista.trocando ? estilos.trocando : null}>
-            {conversas.map((c) => <LinhaDaConversa key={c.id} conversa={c} aberta={c.id === aberta} hoje={hoje} aoAbrir={() => aoAbrir(c)} />)}
+            {conversas.map((c) => (lista.escondidas
+              ? <LinhaEscondida key={c.id} conversa={c} hoje={hoje} trazendo={trazendo === c.id} aoTrazer={() => aoTrazer(c)} />
+              : <LinhaDaConversa key={c.id} conversa={c} aberta={c.id === aberta} hoje={hoje} aoAbrir={() => aoAbrir(c)} />))}
           </View>
         )}
         {lista.temMais && conversas?.length ? (
@@ -114,7 +121,29 @@ function LinhaDaConversa({ conversa: c, aberta, hoje, aoAbrir }: { conversa: Con
   );
 }
 
+/** Escondida não abre (a API responde 404): a única ação é trazer de volta. */
+function LinhaEscondida({ conversa: c, hoje, trazendo, aoTrazer }: { conversa: ConversaResumo; hoje: string; trazendo: boolean; aoTrazer: () => void }) {
+  const { cores } = useTema();
+  const nome = nomeDaConversa(c);
+  return (
+    <View role="listitem" style={[estilos.linha, { borderBottomColor: cores.divisor }]}>
+      <IniciaisDePerfil nome={nomeNoCirculo(c)} tamanho={40} />
+      <View style={estilos.textos}>
+        <View style={estilos.par}>
+          <Texto numberOfLines={1} style={[estilos.cresce, { fontFamily: fontes.medio }]}>{nome}</Texto>
+          <Texto variante="pequeno" numerico>{quandoFoi(c.ultimaMensagemEm, hoje)}</Texto>
+        </View>
+        <Texto variante="suave" numberOfLines={1}>{previaDaConversa(c)}</Texto>
+        <View style={estilos.trazer}>
+          <Botao rotulo="Trazer de volta" rotuloAcessivel={`Trazer de volta ${nome}`} Icone={Eye} tipo="secundario" tamanho="pequeno" cheio={false} carregando={trazendo} aoTocar={aoTrazer} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
+  trazer: { flexDirection: 'row', paddingTop: espaco(0.5) },
   raiz: { flex: 1, minHeight: 0 },
   topo: { padding: espaco(1.5), gap: espaco(1), borderBottomWidth: 1 },
   conteudo: { flexGrow: 1 },

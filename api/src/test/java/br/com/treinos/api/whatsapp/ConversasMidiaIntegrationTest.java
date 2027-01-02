@@ -233,6 +233,22 @@ class ConversasMidiaIntegrationTest extends WhatsAppIntegrationTestBase {
     }
 
     @Test
+    void apagarAConversaTiraOArquivoDoBucket() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        receberPdf(telefoneQualquer());
+        baixar(consultoria);
+        String chave = chave(consultoria);
+        assertThat(MinioDeTeste.existe(chave)).isTrue();
+
+        api.delete("/whatsapp/conversas/" + conversa(), admin, 204);
+        midias.rodar();
+
+        assertThat(MinioDeTeste.existe(chave)).isFalse();
+        assertThat(linhas(consultoria)).isZero();
+    }
+
+    @Test
     void enviaUmaVezSoSemMetadadosERecusaOQueNaoServe() throws Exception {
         ligar();
         UUID consultoria = consultoriaDe(admin);

@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -145,6 +146,20 @@ public class ConversasController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void esconder(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
         servico.esconder(eu.usuarioId(), id);
+    }
+
+    @PreAuthorize(RESPONDER)
+    @DeleteMapping("/whatsapp/conversas/{id}/esconder")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void trazerDeVolta(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        servico.trazerDeVolta(eu.usuarioId(), id);
+    }
+
+    @PreAuthorize(RESPONDER)
+    @DeleteMapping("/whatsapp/conversas/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void apagar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        servico.apagar(eu.usuarioId(), id);
     }
 
     @PreAuthorize(RESPONDER + " and hasAuthority('PERM_INSCRICAO_ALTERAR') and hasAuthority('PERM_INSCRICAO_LER')")

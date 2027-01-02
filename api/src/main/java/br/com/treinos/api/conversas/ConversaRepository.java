@@ -61,6 +61,24 @@ interface ConversaRepository extends JpaRepository<Conversa, UUID> {
     @Query("select count(c) from Conversa c where c.arquivadaEm is null and c.naoLidas > 0 and " + VISIVEL)
     long naoLidas(@Param("eu") UUID eu, @Param("travado") boolean travado, @Param("interessados") boolean interessados);
 
+    /** O contato pessoal escondido é sempre sem cadastro: só o dono do número o vê e o traz de volta. */
+    String ESCONDIDA_MINHA = "c.donoId = :eu and c.alunoId is null and c.inscricaoId is null "
+            + "and exists (select 1 from ConversaEscondida h where h.conversaId = c.id)";
+
+    @Query("select c from Conversa c where " + ESCONDIDA_MINHA
+            + " and (c.ultimaMensagemEm < :antesDe or (c.ultimaMensagemEm = :antesDe and c.id < :antesDoId)) "
+            + "order by c.ultimaMensagemEm desc, c.id desc")
+    List<Conversa> escondidas(@Param("eu") UUID eu, @Param("antesDe") Instant antesDe, @Param("antesDoId") UUID antesDoId,
+                              Limit limite);
+
+    @Query("select c from Conversa c where c.id = :id and " + ESCONDIDA_MINHA)
+    Optional<Conversa> escondida(@Param("id") UUID id, @Param("eu") UUID eu);
+
+    /** Retenção: candidatas sem aluno ligado; quem chama ainda tira as de aluno pelo telefone. Reação só mexe na recebida. */
+    @Query("select c from Conversa c where c.alunoId is null and c.ultimaMensagemEm < :limite "
+            + "and (c.ultimaRecebidaEm is null or c.ultimaRecebidaEm < :limite)")
+    List<Conversa> paradasSemAluno(@Param("limite") Instant limite);
+
     /** A conversa de um cadastro: a ligada a ele primeiro; senão, a sem cadastro com o telefone dele. */
     @Query("select c from Conversa c where " + VISIVEL + """
              and (c.alunoId = :aluno or c.inscricaoId = :inscricao

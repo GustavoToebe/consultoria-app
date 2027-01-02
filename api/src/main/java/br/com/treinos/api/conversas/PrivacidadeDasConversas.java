@@ -66,20 +66,37 @@ public class PrivacidadeDasConversas {
         List<Object[]> inscricoes = conversas.inscricaoDoAluno(alunoId);
         List<Conversa> dele = doAluno(alunoId, inscricoes);
         Set<String> contatos = telefones(alunoId, inscricoes);
-        dele.forEach(c -> {
-            incluir(contatos, c.getContatoTelefone());
-            if (c.getContatoUsuarioMeta() != null) {
-                contatos.add(c.getContatoUsuarioMeta());
-            }
-        });
+        dele.forEach(c -> incluirDaConversa(contatos, c));
         conversas.deleteAll(dele);
         conversas.flush();
-        tirarDaCaixa(TenantContext.get(), contatos);
+        tirarDaCaixa(TenantContext.get(), null, contatos);
+    }
+
+    /** No "Apagar conversa": sem isto, o que o job ainda não aplicou daquele contato e número a traria de volta. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void tirarDaCaixa(Conversa c) {
+        Set<String> contatos = new HashSet<>();
+        incluirDaConversa(contatos, c);
+        tirarDaCaixa(TenantContext.get(), c.getPhoneNumberId(), contatos);
+    }
+
+    private static void incluirDaConversa(Set<String> contatos, Conversa c) {
+        incluir(contatos, c.getContatoTelefone());
+        // Também como a Meta o mandou: número de fora do Brasil chega sem "+" e o `incluir` não o reconhece.
+        if (c.getContatoTelefone() != null) {
+            contatos.add(c.getContatoTelefone());
+        }
+        if (c.getContatoUsuarioMeta() != null) {
+            contatos.add(c.getContatoUsuarioMeta());
+        }
     }
 
     /** O que o webhook guardou e o job ainda não aplicou: sai o que é dessas pessoas, senão a conversa voltaria. */
-    private void tirarDaCaixa(UUID consultoriaId, Set<String> contatos) {
+    private void tirarDaCaixa(UUID consultoriaId, String phoneNumberId, Set<String> contatos) {
         for (FilaDasConversas.Evento e : fila.eventosDaConsultoria(consultoriaId)) {
+            if (phoneNumberId != null && !phoneNumberId.equals(e.phoneNumberId())) {
+                continue;
+            }
             String corpo = cifra.decifrar(consultoriaId, e.corpoCifrado());
             if (corpo == null) {
                 continue; // ilegível: o job também não o aplica, e ele vence em 7 dias

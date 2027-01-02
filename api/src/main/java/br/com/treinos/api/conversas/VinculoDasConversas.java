@@ -100,6 +100,37 @@ public class VinculoDasConversas {
         return alunos;
     }
 
+    /**
+     * Conversa de aluno fica até o cadastro sair: ligada a ele, à inscrição que virou aluno ou só com o telefone dele (o cadastro
+     * feito depois não liga a conversa sozinho).
+     */
+    boolean deAluno(Conversa c) {
+        return c.getAlunoId() != null
+                || (c.getInscricaoId() != null && conversas.contatoDaInscricao(c.getInscricaoId()).stream().anyMatch(i -> i[1] != null))
+                || finalDeAluno(c.getContatoTelefone());
+    }
+
+    /**
+     * Só para decidir se apaga: os 8 últimos dígitos iguais aos de um aluno já contam. O WhatsApp põe ou tira dígito no meio do
+     * número (9 no Brasil e na Argentina, 1 no México) e, na dúvida, a conversa é de aluno.
+     */
+    private boolean finalDeAluno(String telefone) {
+        if (curto(telefone)) {
+            return false;
+        }
+        String final8 = telefone.substring(telefone.length() - 8);
+        // Um % entre os dígitos porque o cadastro vem formatado ("11 5555-00 00").
+        String entreEspacos = "%" + String.join("%", telefone.substring(telefone.length() - 4).split(""));
+        return conversas.alunosComFinal(entreEspacos).stream()
+                .anyMatch(a -> termina((String) a[1], final8) || termina((String) a[2], final8))
+                || conversas.inscricoesComFinal(fim(telefone), Set.of(SituacaoInscricao.ACEITA)).stream()
+                        .anyMatch(i -> i[2] != null && termina((String) i[1], final8));
+    }
+
+    private static boolean termina(String telefone, String final8) {
+        return telefone != null && telefone.replaceAll("\\D", "").endsWith(final8);
+    }
+
     /** Os do cadastro do aluno e os das inscrições dele, com e sem o nono dígito. */
     Set<String> telefonesDoAluno(UUID alunoId) {
         Set<String> telefones = new HashSet<>();

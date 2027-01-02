@@ -410,3 +410,71 @@ for (const largura of [390, 1280]) {
     await mensagens(page).getByText('Oi', { exact: true }).click({ trial: true });
   });
 }
+
+for (const [largura, tema] of [[390, 'CLARO'], [1366, 'ESCURO']] as const) {
+  test(`${largura} px: esconder, achar em Escondidas e trazer de volta`, async ({ page }) => {
+    const api = await abrir(page, { largura, tema, rotas: servidorDeConversas().rotas });
+    await lista(page).getByRole('button', { name: /^\(45\)/ }).click();
+    await page.getByRole('button', { name: 'Quem é essa pessoa?' }).click();
+    await page.getByRole('button', { name: 'Contato pessoal, esconder daqui' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Esconder' }).click();
+    await expect(page.getByText('Conversa escondida.')).toBeVisible();
+    await expect(lista(page).getByRole('button', { name: /^\(45\)/ })).toHaveCount(0);
+
+    await page.getByRole('radio', { name: 'Escondidas' }).click();
+    // No PC dá para estar com outra conversa aberta ao lado: trazer de volta não a fecha.
+    if (largura >= 1280) {
+      await page.getByRole('radio', { name: 'Todas' }).click();
+      await linha(page, 'Ana Fictícia').click();
+      await expect(mensagens(page).getByText('Posso subir de novo na próxima?')).toBeInViewport();
+      await page.getByRole('radio', { name: 'Escondidas' }).click();
+    }
+    const trazer = page.getByRole('button', { name: /^Trazer de volta \(45\)/ });
+    await expect(trazer).toBeVisible();
+    await expect(lista(page).getByRole('listitem')).toHaveCount(1);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await foto(page, `escondidas-${largura}-${tema}`);
+    await trazer.click();
+    await expect(page.getByText('A conversa voltou para a lista.')).toBeVisible();
+    await expect(page.getByText('Nenhuma conversa escondida')).toBeVisible();
+    if (largura >= 1280) await expect(mensagens(page).getByText('Posso subir de novo na próxima?')).toBeVisible();
+    await foto(page, `sem-escondidas-${largura}-${tema}`);
+    await page.getByRole('radio', { name: 'Todas' }).click();
+    await expect(lista(page).getByRole('button', { name: /^\(45\)/ })).toBeVisible();
+    expect(daRota(api.pedidos, `DELETE /whatsapp/conversas/${SEM_CADASTRO.id}/esconder`)).toHaveLength(1);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura} px: apagar conversa de quem não é aluno pede confirmação na tela`, async ({ page }) => {
+    let dialogoDoNavegador = false;
+    page.on('dialog', (d) => { dialogoDoNavegador = true; void d.dismiss(); });
+    const api = await abrir(page, { largura, tema, rotas: servidorDeConversas().rotas });
+    await lista(page).getByRole('button', { name: /^Carla Interessada/ }).click();
+    await page.getByRole('button', { name: 'Sobre o interessado' }).click();
+    const apagar = page.getByRole('button', { name: 'Apagar conversa' });
+    await apagar.click();
+    const painel = page.getByRole('alertdialog');
+    await expect(painel.getByText(/não dá para trazer de volta/)).toBeVisible();
+    await foto(page, `apagar-${largura}-${tema}`);
+    await painel.getByRole('button', { name: 'Cancelar' }).click();
+    const rota = `DELETE /whatsapp/conversas/${CARLA.id}`;
+    expect(daRota(api.pedidos, rota)).toEqual([]);
+    await apagar.click();
+    await painel.getByRole('button', { name: 'Apagar', exact: true }).click();
+    await expect(page.getByText('Conversa apagada.')).toBeVisible();
+    await expect(lista(page).getByRole('button', { name: /^Carla Interessada/ })).toHaveCount(0);
+    expect(daRota(api.pedidos, rota)).toHaveLength(1);
+    expect(dialogoDoNavegador).toBe(false);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('conversa de aluno não tem Apagar; só leitura não tem o filtro Escondidas', async ({ page }) => {
+  await abrirAna(page, { largura: 390 });
+  await page.getByRole('button', { name: 'Sobre o aluno' }).click();
+  await expect(page.getByText('Plano trimestral')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apagar conversa' })).toHaveCount(0);
+  await abrir(page, { largura: 390, eu: { permissoes: [...PERMISSOES_TREINADOR, 'WHATSAPP_CONVERSAS_VER'] } });
+  await expect(page.getByRole('radio', { name: 'Sem cadastro' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Escondidas' })).toHaveCount(0);
+});
