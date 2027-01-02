@@ -83,7 +83,7 @@ export const limiteDasOutras = (codigo: string | null | undefined, retryAfter: s
 const FALHAS_AO_LIGAR: Record<string, readonly [mensagem: string, oQueFazer: string]> = {
   [VOLTOU_SEM_RESPOSTA]: ['A autorização no Google não foi concluída.', 'Para ver os outros compromissos, ligue de novo e siga até o fim.'],
   access_denied: ['Você não autorizou no Google.', 'Para ver os outros compromissos, ligue de novo e autorize.'],
-  GOOGLE_AGENDA_OUTRAS_SEM_PERMISSAO: ['Faltou marcar uma permissão no Google.', 'Ligue de novo e deixe todas as permissões marcadas.'],
+  GOOGLE_AGENDA_OUTRAS_SEM_PERMISSAO: ['Faltou marcar uma permissão no Google.', 'Ligue de novo e, na tela do Google, marque “Selecionar tudo”.'],
   GOOGLE_AGENDA_OUTRAS_OUTRA_CONTA: ['Você escolheu outra conta do Google.', 'Ligue de novo e escolha a conta que já está conectada.'],
   GOOGLE_AGENDA_OUTRAS_REVOGADO: ['O acesso às outras agendas foi retirado no Google.', 'Para voltar a ver os compromissos, ligue de novo.'],
   GOOGLE_AGENDA_OUTRAS_SEM_RESPOSTA: ['O Google não respondeu.', 'Espere um pouco e ligue de novo.'],

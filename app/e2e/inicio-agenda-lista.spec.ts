@@ -9,6 +9,7 @@ import type { EuResponse, PainelTreinador } from '../src/api/tipos';
 import { layoutPadraoDaFabrica } from '../src/dominio/layoutsPadrao.exemplo';
 import { fixarHoje } from './aluno';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { JANELA_CRIAR } from './criarNaAgenda';
 import { PAINEL_COM_DADOS } from './financeiro-falso';
 
 /**
@@ -173,7 +174,7 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
       await casa(page, '28 de outubro').click();
       await expect(cartao(page).getByText('Nada marcado neste dia', { exact: true })).toBeVisible();
       await cartao(page).getByRole('button', { name: 'Marcar neste dia: quarta-feira, 28 de outubro', exact: true }).click();
-      const editor = page.getByRole('dialog', { name: 'Criar' });
+      const editor = page.getByRole('dialog', { name: JANELA_CRIAR });
       await expect(editor).toBeVisible();
       await expect(editor.getByRole('button', { name: /^Horário: (Quarta, 28 de outubro|Qua\., 28 de out\.) · / })).toBeVisible();
       await page.keyboard.press('Escape');
@@ -214,7 +215,7 @@ for (const [largura, altura] of [[390, 844], [1920, 1080]] as const) {
       await page.setViewportSize({ width: largura, height: altura });
       const { errosDaPagina } = await abrir(page, { tema });
       await page.getByRole('button', { name: 'Marcar na agenda', exact: true }).click();
-      const editor = page.getByRole('dialog', { name: 'Criar' });
+      const editor = page.getByRole('dialog', { name: JANELA_CRIAR });
       await expect(editor).toBeVisible();
       await expect(editor.getByRole('radio', { name: 'Compromisso', exact: true })).toBeVisible();
       await expect(editor.getByRole('radio', { name: 'Evento pessoal', exact: true })).toBeVisible();

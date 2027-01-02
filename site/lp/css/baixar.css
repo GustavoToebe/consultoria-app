@@ -1,0 +1,65 @@
+/* Página de download (baixar.html). Base, topo, cookies e variáveis vêm do site.css; aqui só o que é desta página (prefixo bx-). */
+body { overflow-x: clip; }
+.bx-hero { text-align: center; padding: clamp(48px, 6.5vh, 84px) 0 clamp(44px, 5vw, 70px); overflow: clip; }
+.bx-hero h1 { font-size: clamp(42px, 6vw, 92px); line-height: .98; letter-spacing: -.045em; }
+.bx-sub { margin: 22px auto 0; max-width: 52ch; color: var(--texto-2); font-size: clamp(17px, 1.5vw, 20px); text-wrap: balance; }
+
+.bx-num { display: flex; justify-content: center; gap: clamp(32px, 5vw, 72px); margin: 34px 0 0; }
+.bx-num div { text-align: left; }
+.bx-num dt { display: flex; align-items: center; gap: 9px; font-size: 15px; color: var(--texto-2); }
+.bx-num dt::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--vermelho); }
+.bx-num div + div dt::before { background: var(--treino); }
+.bx-num dd { margin: 2px 0 0; font-size: clamp(34px, 3.4vw, 48px); font-weight: 600; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+.bx-botao { display: inline-flex; align-items: center; justify-content: center; gap: 14px; margin-top: 34px; min-height: 72px; padding: 14px 34px; border-radius: 16px; background: var(--vermelho); color: #FFFFFF; font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; text-decoration: none; }
+.bx-botao:hover { background: #D90409; }
+.bx-botao svg { width: 26px; height: 26px; flex: none; }
+.bx-outros { margin-top: 18px; font-size: 16px; color: var(--texto-2); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; }
+.bx-outros a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; text-decoration-color: var(--texto-3); }
+.bx-outros a:hover { text-decoration-color: currentColor; }
+
+/* as três barras da marca atrás da janela do aplicativo */
+.bx-palco { position: relative; margin-top: clamp(36px, 5vh, 60px); }
+.bx-palco i { position: absolute; left: 50%; transform: translateX(-50%); width: min(1560px, calc(100% + 60px)); height: 17.5%; border-radius: clamp(18px, 3.2vw, 48px); background: var(--vermelho); }
+.bx-palco i:nth-of-type(1) { top: 9%; } .bx-palco i:nth-of-type(2) { top: 41%; } .bx-palco i:nth-of-type(3) { top: 73%; }
+.bx-janela { position: relative; width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+.bx-pc { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--linha-forte); box-shadow: 0 40px 90px -10px #000; }
+.bx-cel { position: absolute; right: -34px; bottom: -34px; width: 21%; height: auto; border-radius: clamp(14px, 2.2vw, 34px); border: clamp(4px, .5vw, 7px) solid var(--trilho); box-shadow: 0 30px 70px #000, 0 0 0 1px var(--linha-forte); }
+@media (min-width: 1700px) { .bx-palco i { width: 1900px; } .bx-janela { width: 1400px; } }
+@media (max-width: 760px) { .bx-botao { width: 100%; padding: 14px 16px; } .bx-palco { padding: 20px 0; } .bx-janela { width: calc(100% - 32px); } .bx-cel { right: -6px; bottom: -26px; width: 27%; } }
+
+.bx-por { padding: clamp(40px, 6vw, 84px) 0 0; }
+.bx-por .caixa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 48px; }
+.bx-por article { border-top: 1px solid var(--linha-forte); padding-top: 26px; }
+.bx-por h2 { font-size: 24px; letter-spacing: -.025em; line-height: 1.15; margin: 18px 0 8px; }
+.bx-por p { color: var(--texto-2); }
+.bx-fig { height: 64px; display: flex; align-items: center; gap: 8px; }
+.bx-aba { height: 40px; padding: 0 16px; border-radius: 10px 10px 0 0; border: 1px solid var(--linha-forte); border-bottom: 0; display: flex; align-items: center; font-size: 15px; color: var(--texto-2); }
+.bx-aba.ativa { background: var(--trilho); color: var(--texto); }
+.bx-fig kbd { font: 500 17px var(--fonte); min-width: 52px; height: 46px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--texto-3); border-bottom-width: 3px; background: var(--trilho); }
+.bx-pilula { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px; border-radius: 99px; background: var(--trilho); border: 1px solid var(--linha-forte); font-size: 15px; }
+.bx-pilula::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--financeiro); }
+@media (max-width: 860px) { .bx-por .caixa { grid-template-columns: minmax(0, 1fr); gap: 36px; } }
+
+.bx-sistemas { padding: clamp(72px, 9vw, 120px) 0 0; }
+.bx-sistemas h2 { font-size: clamp(32px, 4vw, 54px); letter-spacing: -.04em; line-height: 1.02; }
+.bx-lista { list-style: none; margin: 32px 0 0; padding: 0; }
+.bx-lista li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 20px 0; border-top: 1px solid var(--linha-forte); }
+.bx-lista li:last-child { border-bottom: 1px solid var(--linha-forte); }
+.bx-lista svg { width: 30px; height: 30px; }
+.bx-lista b { display: block; font-weight: 600; font-size: 20px; letter-spacing: -.02em; }
+.bx-lista small { font-size: 15px; color: var(--texto-2); }
+.bx-lista a { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; min-width: 118px; padding: 0 20px; border: 1px solid var(--borda-campo); border-radius: 12px; text-decoration: none; font-weight: 500; font-size: 16px; background: var(--trilho); }
+.bx-lista a:hover { border-color: var(--texto); }
+.bx-ajuda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 48px; margin-top: 40px; }
+.bx-ajuda details { border-top: 1px solid var(--linha-forte); padding: 6px 0; }
+.bx-ajuda summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 600; font-size: 18px; letter-spacing: -.015em; }
+.bx-ajuda p { color: var(--texto-2); padding: 2px 0 16px; max-width: 62ch; }
+@media (max-width: 760px) { .bx-ajuda { grid-template-columns: minmax(0, 1fr); } .bx-lista li { grid-template-columns: 34px minmax(0, 1fr); } .bx-lista a { grid-column: 1 / -1; } }
+
+.bx-rodape { margin-top: clamp(80px, 10vw, 130px); padding: 28px 0 60px; }
+.bx-rodape .caixa { display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between; align-items: center; }
+.bx-rodape nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.bx-rodape a, .bx-rodape button.link { display: inline-flex; align-items: center; min-height: 44px; }
+/* sem a barra fixa da página inicial, o aviso desce e não cobre o botão de baixar */
+@media (max-width: 760px) { .cookies { bottom: 16px; } }

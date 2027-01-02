@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AgendaPessoal, Compromisso } from '../src/api/agendaTipos';
 import type { AlunoDetalhe, AlunoResumo } from '../src/api/tipos';
 import { erroApi, json, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
-import { abrirCriar } from './criarNaAgenda';
+import { abrirCriar, JANELA_CRIAR } from './criarNaAgenda';
 import { caixaParada } from './layoutEstavel';
 import { ACESSO_TOTAL, PAINEL_BASE } from './sem-faixa-vazia/base';
 import { ALUNO_ID, PASTA, PLANO_ID, ROTAS_DOS_EDITORES } from './sem-faixa-vazia/dados-b/editores';
@@ -224,7 +224,7 @@ for (const largura of [390, 1366]) {
     await ficha(page);
     const depois = contador();
     await depois.toque(page.getByRole('button', { name: 'Marcar compromisso', exact: true }));
-    const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
+    const folha = page.getByRole('dialog', { name: JANELA_CRIAR });
     await expect(folha.getByText(NOME, { exact: true }).first()).toBeVisible();
     anotar('Marcar compromisso até o aluno escolhido', largura, antes.total() + doMenuCriar, depois.total());
 

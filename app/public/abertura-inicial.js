@@ -12,6 +12,8 @@
   'use strict';
   let raiz = document.documentElement;
   let camada = document.getElementById('abertura');
+  // Volta do Google Agenda: a tela de espera tem o mesmo fundo, então a saída é um fade curto, sem zoom. Lido já, antes de o app limpar o endereço.
+  let paraAEspera = /google-agenda/.test(location.pathname) && /[?&](code|error)=/.test(location.search);
   let TOTAL = 5;
   let PARA_CARREGAMENTO = 1500; // TEMPO.htmlParaCarregamentoMs
   let ACELERADA = 300; // TEMPO.aceleradaMs
@@ -130,6 +132,7 @@
       if (evento.target === tudo) remover();
     });
     camada.classList.add('sai');
+    if (paraAEspera) camada.classList.add('parada');
     depois(remover, SEGURANCA_SAIDA);
   }
 

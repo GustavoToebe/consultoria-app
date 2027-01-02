@@ -126,7 +126,7 @@ export function CartaoDasOutrasAgendas({ ligadas, comConta, offline, falhaDoReto
         aoConfirmar={() => void ligar()}
         aoCancelar={() => setExplicar(false)}
       >
-        <Texto variante="suave">No Google, escolha a conta que já está conectada e deixe todas as permissões marcadas.</Texto>
+        <Texto variante="suave">No Google, escolha a conta que já está conectada e marque “Selecionar tudo”.</Texto>
       </PainelConfirmacao>
     </Cartao>
   );

@@ -10,7 +10,7 @@ import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import type { FaixaDaGrade } from '../../dominio/agendaArraste';
 import { horariosOcupados, itemDeCompromisso, minutoDoDiaEmBrasilia, type RetanguloNaJanela } from '../../dominio/agendaCalendario';
 import {
-  faltaParaSalvar, proximoHorarioLivre, type RascunhoDaCriacao, ROTULOS_DA_CRIACAO, textoDasPerdas, type TipoDaCriacao, trocarTipoDaCriacao,
+  faltaParaSalvar, proximoHorarioLivre, type RascunhoDaCriacao, ROTULOS_DA_CRIACAO, textoDasPerdas, type TipoDaCriacao, TITULOS_DA_CRIACAO, trocarTipoDaCriacao,
 } from '../../dominio/agendaCriacao';
 import {
   agendaDoFormulario, alvoDoEvento, ehSerieDeEventos, explicacaoDoEscopoDoEvento, formularioDeEventoNovo, formularioDoEvento,
@@ -23,7 +23,7 @@ import { escoposDaEdicao, travasDoEscopo } from '../../dominio/agendaRepeticao';
 import { dataDaTela, dataParaTela, somarDias } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_EDITOR, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL, LINHA_DA_FAIXA } from '../../tema/tokens';
+import { espaco, LARGURA_EDITOR, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -52,14 +52,14 @@ export interface PropsDoEditorDaAgenda {
   /**
    * Abrir para criar: o tipo do segmento (padrão: compromisso), o dia (AAAA-MM-DD; padrão: hoje), a hora (HH:MM; padrão: o próximo horário
    * livre do expediente), a duração em minutos (a faixa arrastada na grade) e o `aluno` do compromisso ("Marcar compromisso" da ficha).
-   * Ou um `rascunho` já preenchido, que abre a janela grande.
+   * Ou um `rascunho` já preenchido, que abre a janela grande. `tipoEscolhido`: veio do menu "Criar", então no PC não há o seletor de tipo.
    */
-  inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; data?: string; hora?: string; duracao?: string; aluno?: { id: string; nome: string }; rascunho?: RascunhoDaCriacao };
+  inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; tipoEscolhido?: boolean; data?: string; hora?: string; duracao?: string; aluno?: { id: string; nome: string }; rascunho?: RascunhoDaCriacao };
   /** Abrir para editar: o compromisso ou a ocorrência do evento (o tipo não muda). Aniversário e atualização não se editam aqui. */
   editar?: ItemDaAgenda;
   /** PC: o horário na grade; a janela pequena abre ao lado dele. Sem âncora, centralizada. */
   ancora?: RetanguloNaJanela | null;
-  /** Ao lado da grade: o que marcar nela enquanto se preenche (`null` = nada). Precisa ser estável (um `setState`). */
+  /** Na janela pequena: o que marcar na grade enquanto se preenche (`null` = nada). Precisa ser estável (um `setState`). */
   aoMarcar?: (marca: MarcaDaCriacao | null) => void;
   /** Gravou: quem abriu relê a agenda. O editor fecha logo depois (chama `aoFechar`). */
   aoSalvar: () => void;
@@ -94,7 +94,7 @@ function focarNaJanela(seletor: string) {
 /**
  * O editor da Agenda, um só para o compromisso com aluno e o evento pessoal, para criar e editar (29/12; contrato em
  * `docs/planos/agenda-criar-google-29-12.md`). Os formulários moram acima da casca, então trocar de casca não perde nada:
- * - pequena (PC, ao criar): ao lado do horário na grade ou centralizada; os alunos ou o título, o tipo e o resto em linhas que
+ * - pequena (PC, ao criar): ao lado do horário clicado na grade ou centralizada (botão "Criar"); os alunos ou o título, o tipo e o resto em linhas que
  *   abrem no lugar. "Mais opções" vira a grande;
  * - grande (PC; "Mais opções", Editar e Duplicar): o topo e o horário fixos, todas as linhas abertas e, com espaço, o dia da pessoa à direita;
  * - celular: uma folha de tela cheia, com as mesmas linhas da pequena.
@@ -128,7 +128,8 @@ function EditorAberto(props: PropsDoEditorDaAgenda) {
   const detalhe = useCarregar(evento ? `editor-evento:${evento.eventoId}:${evento.ocorrencia ?? ''}` : null,
     () => detalheDoEvento(evento?.eventoId ?? '', evento?.ocorrencia));
 
-  const titulo = props.editar ? (alvo?.tipo === 'evento' ? 'Editar evento' : 'Editar compromisso') : 'Criar';
+  const titulo = props.editar ? (alvo?.tipo === 'evento' ? 'Editar evento' : 'Editar compromisso')
+    : width < LARGURA_MENU_LATERAL ? 'Criar' : TITULOS_DA_CRIACAO[props.inicial?.tipo === 'EVENTO' ? 'evento' : 'compromisso'];
   const so = (corpo: ReactNode) => (
     <Folha visivel titulo={titulo} aoFechar={props.aoFechar} largura={props.editar || props.inicial?.rascunho ? larguraDaGrande(width) : LARGURA_PEQUENA} telaCheiaNoCelular
       rodape={<Botao rotulo="Fechar" tipo="secundario" aoTocar={props.aoFechar} />}>{corpo}</Folha>
@@ -290,10 +291,10 @@ function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, e
     return () => clearTimeout(relogio);
   }, [casca]);
 
-  // A marca na grade acompanha o que se preenche, só com a janela ao lado dela.
+  // A marca na grade acompanha o que se preenche, só na janela pequena.
   const doTipo = tipo === 'compromisso' ? c.form : ev.form;
   const faixaDoItem = faixaDoFormulario(doTipo);
-  const faixa = casca === 'cartao' ? faixaDoItem : null;
+  const faixa = casca === 'cartao' || casca === 'pequena' ? faixaDoItem : null;
   const nomeDoTipo = tipo === 'compromisso' && c.form.tipo !== 'OUTRO' ? nomeDoCompromisso(c.form) : null;
   const nomeDaMarca = [nomeDoRascunho(tipo, c.form.alunoIds, c.nomes, ev.form.titulo), nomeDoTipo].filter(Boolean).join(' · ');
   const { data: diaDaMarca, inicio, fim } = faixa ?? {};
@@ -315,7 +316,7 @@ function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, e
       </Texto>
     </View>
   ) : null;
-  const segmento = editando ? null : <Escolha<TipoDaCriacao> descricao="O que criar" valor={tipo} opcoes={OPCOES_DO_TIPO} aoMudar={trocar} distribuida={celular ? 'larguraToda' : undefined} />;
+  const segmento = editando || (inicial?.tipoEscolhido && !celular) ? null : <Escolha<TipoDaCriacao> descricao="O que criar" valor={tipo} opcoes={OPCOES_DO_TIPO} aoMudar={trocar} distribuida={celular ? 'larguraToda' : undefined} />;
   const avisoDasPerdas = editando ? null : <View accessibilityLiveRegion="polite" aria-live="polite">{perdas ? <Texto variante="pequeno">{perdas}</Texto> : null}</View>;
 
   const mensagem = (tipo === 'compromisso' ? c.mensagem : ev.mensagem) ?? undefined;
@@ -342,10 +343,10 @@ function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, e
   </>);
 
   if (casca === 'cartao' && ancora) return (
-    <CartaoAncorado ancora={ancora} titulo="Criar" largura={LARGURA_PEQUENA} aoFechar={fechar} testID="criacao-rapida"
-      topo={<View style={[estilos.cabecalho, { backgroundColor: cores.superficie3, borderBottomColor: cores.bordaCampo }]}>
-        <Texto variante="bloco" nivel={2} style={estilos.cresce}>Criar</Texto>
-        <IconeBotao Icone={X} rotulo="Fechar" aoTocar={fechar} moldura />
+    <CartaoAncorado ancora={ancora} titulo={TITULOS_DA_CRIACAO[tipo]} largura={LARGURA_PEQUENA} aoFechar={fechar} testID="criacao-rapida"
+      topo={<View style={[estilos.cabecalho, { borderBottomColor: cores.divisor }]}>
+        <Texto variante="bloco" nivel={2} style={estilos.cresce}>{TITULOS_DA_CRIACAO[tipo]}</Texto>
+        <IconeBotao Icone={X} rotulo="Fechar" aoTocar={fechar} />
       </View>}
       rodape={<View style={[estilos.rodape, { borderTopColor: cores.divisor }]}><RodapeDeAcoes empilhar={false} status={mensagem}>{rodape}</RodapeDeAcoes></View>}>
       {pequeno}
@@ -369,7 +370,7 @@ function Formulario({ editar, alvo, detalheDoEvento: e, responsaveis, agendas, e
       }} />
   ) : undefined;
   return (
-    <Folha visivel titulo={editando ? (tipo === 'evento' ? 'Editar evento' : 'Editar compromisso') : grande ? ROTULOS_DA_CRIACAO[tipo] : 'Criar'} aoFechar={fechar}
+    <Folha visivel titulo={editando ? (tipo === 'evento' ? 'Editar evento' : 'Editar compromisso') : grande ? ROTULOS_DA_CRIACAO[tipo] : celular ? 'Criar' : TITULOS_DA_CRIACAO[tipo]} aoFechar={fechar}
       largura={grande ? larguraDaGrande(width) : LARGURA_PEQUENA} telaCheiaNoCelular rodape={rodape} statusDoRodape={mensagem}
       faixa={grande ? <View style={estilos.fixo}>
         {salvarEm}
@@ -393,7 +394,7 @@ const estilos = StyleSheet.create({
   escopoEmLinha: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(2) },
   explicacao: { flex: 1, minWidth: 0, paddingBottom: espaco(1.5) },
   linhaDoTopo: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(2) },
-  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingLeft: espaco(2), paddingRight: espaco(1.5), paddingVertical: espaco(1), borderBottomWidth: LINHA_DA_FAIXA },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingLeft: espaco(2), paddingRight: espaco(1.5), paddingVertical: espaco(1), borderBottomWidth: 1 },
   cresce: { flex: 1, minWidth: 0 },
   rodape: { padding: espaco(2), borderTopWidth: 1 },
 });

@@ -6,12 +6,12 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { AgendaPessoal, Compromisso, CompromissoRequest, EventoRequest, OcorrenciaDeEvento } from '../src/api/agendaTipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
-import { abrirCriar, abrirLinha, abrirLinhas, campoDeHora, escolherHora } from './criarNaAgenda';
+import { abrirCriar, abrirCriarComSeletor, abrirLinha, abrirLinhas, campoDeHora, escolherHora } from './criarNaAgenda';
 import { caixaParada } from './layoutEstavel';
 
 /**
- * Janela "Criar" da Agenda no jeito do Google (29/12; `docs/planos/agenda-criar-google-29-12.md`): a janela pequena ao lado do horário
- * sugerido, as linhas que abrem no lugar, "Mais opções" com o dia da pessoa ao lado, o celular numa folha só e a edição na mesma
+ * Janela "Criar" da Agenda no jeito do Google (29/12; `docs/planos/agenda-criar-google-29-12.md`): a janela pequena no centro pelo botão e
+ * ao lado do horário pelo clique na grade (02/01/2027), as linhas que abrem no lugar, "Mais opções" com o dia da pessoa ao lado, o celular numa folha só e a edição na mesma
  * janela grande. Relógio em segunda, 19/10/2026, 12:00. Com `CAPTURAS_PASTA`, grava as PNG. Só dados fictícios.
  */
 const HOJE = '2026-10-19';
@@ -86,6 +86,17 @@ async function escolherAluno(page: Page, janela: Locator, nome: string) {
   await lista.getByRole('radio', { name: nome, exact: true }).click();
   await expect(lista).toBeHidden();
 }
+async function noCentro(page: Page, janela: Locator) {
+  const [c, v] = [await caixa(janela), page.viewportSize()!];
+  expect(Math.abs(c.x + c.width / 2 - v.width / 2)).toBeLessThanOrEqual(1);
+  expect(Math.abs(c.y + c.height / 2 - v.height / 2)).toBeLessThanOrEqual(1);
+}
+/** A rolagem da grade de horários (não a da página). */
+const rolagemDaGrade = (page: Page) => page.locator('[data-coluna]').first().evaluateHandle((e) => {
+  let no = e.parentElement!;
+  while (!/auto|scroll/.test(getComputedStyle(no).overflowY)) no = no.parentElement!;
+  return no;
+});
 /** Nada encosta fora da janela nem rola de lado. */
 async function inteira(page: Page, janela: Locator) {
   await expect.poll(async () => {
@@ -117,10 +128,9 @@ for (const [largura, altura, tema] of [[390, 844, 'CLARO'], [390, 844, 'ESCURO']
       await expect(janela.getByRole('button', { name: 'Mais opções', exact: true })).toHaveCount(celular ? 0 : 1);
       for (const l of await janela.locator('[data-linha]').all()) expect((await caixa(l)).height).toBeGreaterThanOrEqual(44);
       if (!celular) {
-        // Ao lado do horário sugerido, já marcado na grade e nunca embaixo da janela.
-        const [m, j] = [await caixa(page.getByTestId('horario-marcado')), await caixa(janela)];
+        // No centro da tela, com o horário sugerido marcado na grade.
+        await noCentro(page, janela);
         await expect(page.getByTestId('horario-marcado')).toContainText('12:00 – 13:00');
-        expect(m.x + m.width <= j.x + 1 || m.x >= j.x + j.width - 1).toBe(true);
       }
 
       // A linha abre no lugar, com o foco no primeiro campo; fechar não perde nada.
@@ -159,7 +169,7 @@ for (const [largura, altura, tema] of [[390, 844, 'CLARO'], [390, 844, 'ESCURO']
           return route.fulfill({ status: e.status, contentType: 'application/json', body: JSON.stringify(e.corpo) });
         },
       } });
-      const janela = await abrirCriar(page, 'Compromisso com aluno');
+      const janela = await abrirCriarComSeletor(page, 'Compromisso com aluno');
       await abrirLinha(janela, 'Local');
       await janela.getByLabel('Local (opcional)').fill('Biblioteca');
       await janela.getByRole('button', { name: 'Fechar local', exact: true }).click();
@@ -236,6 +246,62 @@ for (const [largura, altura, tema] of [[390, 844, 'CLARO'], [390, 844, 'ESCURO']
       })]);
       expect(errosDaPagina).toEqual([]);
     });
+  });
+}
+
+// 02/01/2027: pelo botão, no centro; por clique na grade, ao lado do horário, sem cobrir a marca nem sair da tela.
+for (const [largura, altura, tema] of [[1280, 720, 'CLARO'], [1366, 768, 'CLARO'], [1366, 768, 'ESCURO'], [1920, 1080, 'CLARO'], [1920, 1080, 'ESCURO'], [2560, 1440, 'CLARO'], [2560, 1440, 'ESCURO']] as const) {
+  const nome = `${largura}-${tema.toLowerCase()}`;
+  test.describe(`onde a janela abre, ${largura} px, ${tema.toLowerCase()}`, () => {
+    test('pelo botão: no centro, com o tipo do menu no título, sem seletor e sem rolar a grade', async ({ page }) => {
+      await abrir(page, largura, altura, { tema });
+      await expect(page.locator(`[data-coluna="${HOJE}"]`).getByRole('button', { name: /Bruno Exemplo/ })).toBeVisible();
+      const rolagem = await rolagemDaGrade(page);
+      // Como a grade abre e, depois, longe do horário sugerido (12:00), quando ela tem o que rolar.
+      for (const [tipo, titulo, rolar] of [['Compromisso com aluno', 'Novo compromisso', false], ['Evento pessoal', 'Novo evento pessoal', true]] as const) {
+        const antes = await rolagem.evaluate((e, noFim) => { if (noFim) e.scrollTop = e.scrollHeight; return e.scrollTop; }, rolar);
+        const janela = await abrirCriar(page, tipo);
+        await expect(janela.getByRole('heading', { name: titulo, exact: true })).toBeVisible();
+        await noCentro(page, janela);
+        await expect(page.getByTestId('horario-marcado')).toHaveCount(1);
+        await expect(page.getByTestId('horario-marcado')).toContainText('12:00 – 13:00');
+        expect(await rolagem.evaluate((e) => e.scrollTop)).toBe(antes);
+        await foto(page, `botao-${tipo === 'Evento pessoal' ? 'evento' : 'compromisso'}-${nome}`);
+        await page.keyboard.press('Escape');
+        await expect(janela).toBeHidden();
+        await expect(page.getByTestId('horario-marcado')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Criar', exact: true })).toBeFocused();
+      }
+    });
+
+    for (const [onde, caminho, data, hora] of [['segunda-manha', '', HOJE, 7], ['domingo-21h', '', '2026-10-25', 21], ['dia-21h', '?visao=dia', HOJE, 21]] as const) {
+      test(`clique em ${onde}: ao lado, sem cobrir a marca nem sair da tela, também com as linhas abertas`, async ({ page }) => {
+        await abrir(page, largura, altura, { tema, caminho: `/treinador/agenda${caminho}` });
+        await expect(page.locator(`[data-coluna="${HOJE}"]`).getByRole('button', { name: /Bruno Exemplo/ })).toBeVisible();
+        const rolagem = await rolagemDaGrade(page);
+        await rolagem.evaluate((e, noFim) => { e.scrollTop = noFim ? e.scrollHeight : 0; }, hora > 12);
+        // 6h é a primeira hora à vista (horário de trabalho); cada hora tem 48 px.
+        const c = await page.locator(`[data-coluna="${data}"]`).evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, l: r.width }; });
+        await page.mouse.click(c.x + Math.min(c.l / 2, 200), c.y + (hora - 6) * 48 + 10);
+        const janela = page.getByTestId('criacao-rapida');
+        const marca = page.getByTestId('horario-marcado');
+        const conferir = async () => {
+          await inteira(page, janela);
+          const [m, j] = [await caixa(marca), await caixa(janela)];
+          expect(m.x + m.width <= j.x + 1 || m.x >= j.x + j.width - 1 || m.y + m.height <= j.y + 1 || m.y >= j.y + j.height - 1, `${onde}: a janela cobre a marca`).toBe(true);
+        };
+        await expect(marca).toContainText(`${String(hora).padStart(2, '0')}:00 – ${hora + 1}:00`.replace('– 8:', '– 08:'));
+        await expect(janela.getByRole('heading', { name: 'Novo compromisso', exact: true })).toBeVisible();
+        await conferir();
+        await foto(page, `clique-${onde}-${nome}`);
+        await janela.getByRole('radio', { name: 'Evento pessoal', exact: true }).click();
+        await expect(page.getByRole('dialog', { name: 'Novo evento pessoal', exact: true })).toBeVisible();
+        await janela.getByRole('radio', { name: 'Compromisso', exact: true }).click();
+        await abrirLinhas(janela);
+        await conferir();
+        await foto(page, `clique-${onde}-linhas-abertas-${nome}`);
+      });
+    }
   });
 }
 
@@ -317,13 +383,13 @@ for (const [rotulo, escopo] of [['Só este', 'ESTA'], ['Este e os próximos', 'S
 }
 
 for (const [visao, caminho] of [['Semana', '/treinador/agenda?data=2026-10-12'], ['Dia', '/treinador/agenda?visao=dia&data=2026-10-15']] as const) {
-  test(`${visao} já passado: "Criar" leva a grade até o dia sugerido e abre ao lado do horário`, async ({ page }) => {
+  test(`${visao} já passado: "Criar" leva a grade até o dia sugerido, marca o horário e abre no centro`, async ({ page }) => {
     await abrir(page, 1280, 800, { caminho });
     await expect(page.locator(`[data-coluna="${HOJE}"]`)).toHaveCount(0);
     const janela = await abrirCriar(page, 'Compromisso com aluno');
     await expect(page.locator(`[data-coluna="${HOJE}"]`).getByTestId('horario-marcado')).toContainText('12:00 – 13:00');
     await expect(linha(janela, /^Horário: Segunda, 19 de outubro · 12:00 – 13:00/)).toBeVisible();
-    await inteira(page, janela);
+    await noCentro(page, janela);
   });
 }
 
@@ -335,7 +401,7 @@ test('só com o teclado: criar, abrir a linha, escolher o fim na lista, "Mais op
   await expect(page.getByRole('menuitem', { name: 'Compromisso com aluno', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  const janela = page.getByRole('dialog', { name: 'Criar', exact: true });
+  const janela = page.getByRole('dialog', { name: 'Novo evento pessoal', exact: true });
   await expect(janela.getByLabel('Título', { exact: true })).toBeFocused();
   await page.keyboard.type('Estudo fictício');
   await linha(janela, /^Horário: /).focus();

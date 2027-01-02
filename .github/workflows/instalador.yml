@@ -1,0 +1,72 @@
+name: Instalador do Windows (teste)
+
+# Compila o instalador sem assinatura e o instala, atualiza e desinstala de verdade num runner descartável. Não publica
+# nada e não usa segredo nenhum. O que cada cenário confere: desktop/scripts/testar-instalador.ps1.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - desktop/src-tauri/instalador/**
+      - desktop/src-tauri/tauri.conf.json
+      - desktop/package-lock.json # trocar o CLI do Tauri desatualiza o modelo do instalador
+      - desktop/scripts/testar-instalador.ps1
+      - .github/workflows/instalador.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instalador-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testar:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: app/.nvmrc
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
+      - name: Compilar o instalador (versão de teste, frontend de mentira)
+        shell: bash
+        run: |
+          mkdir -p app/dist-desktop
+          echo '<!doctype html>' > app/dist-desktop/index.html
+          echo '{"version":"99.0.0","build":{"beforeBuildCommand":""}}' > "$RUNNER_TEMP/teste.json"
+          cd desktop
+          npx --no-install tauri build --ci --bundles nsis --config "$RUNNER_TEMP/teste.json" -- --locked
+          # Um segundo instalador, sem recompilar o app, que aborta de propósito: prova que a falha aparece na tela.
+          printf '!macro NSIS_HOOK_PREINSTALL\n  Abort "falha de teste"\n!macroend\n' > src-tauri/target/falha.nsh
+          echo '{"version":"98.0.0","bundle":{"windows":{"nsis":{"installerHooks":"target/falha.nsh"}}}}' > "$RUNNER_TEMP/falha.json"
+          npx --no-install tauri bundle --ci --bundles nsis --config "$RUNNER_TEMP/falha.json"
+      - name: Baixar o último instalador publicado
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao="$(gh release list --limit 100 --json tagName --jq '.[].tagName' | sed -n 's/^desktop-v\([0-9.]*\)$/\1/p' | sort -V | tail -1)"
+          gh release download "desktop-v$versao" --pattern '*_x64-setup.exe' --dir "$RUNNER_TEMP/anterior"
+      - name: Impedir o aplicativo de falar com a produção
+        shell: pwsh
+        run: Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 overtraining.app"
+      - name: Instalar, atualizar e desinstalar
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          ./desktop/scripts/testar-instalador.ps1 -VersaoNova 99.0.0 -Capturas "$env:RUNNER_TEMP\capturas" `
+            -Novo desktop\src-tauri\target\release\bundle\nsis\Overtraining_99.0.0_x64-setup.exe `
+            -Anterior (Get-Item "$env:RUNNER_TEMP\anterior\*.exe").FullName `
+            -QueFalha desktop\src-tauri\target\release\bundle\nsis\Overtraining_98.0.0_x64-setup.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: instalador-capturas
+          path: ${{ runner.temp }}/capturas
+          if-no-files-found: ignore
+          retention-days: 7

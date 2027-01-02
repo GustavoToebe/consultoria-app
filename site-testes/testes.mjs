@@ -5,7 +5,7 @@ const ok = (c, m) => console.log((c ? 'OK   ' : 'FALHA') + ' ' + m);
 const CONFIGURACAO = 'https://overtraining.app/api/publico/configuracao';
 
 async function nova(opts = {}) {
-  const ctx = await b.newContext({ viewport: opts.viewport || { width: 1440, height: 900 } });
+  const ctx = await b.newContext({ viewport: opts.viewport || { width: 1440, height: 900 }, ...opts.contexto });
   const p = await ctx.newPage();
   const diario = { console: [], csp: [], externos: [], posts: [] };
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') diario.console.push(m.text()); });
@@ -194,6 +194,60 @@ for (const flag of [false, true]) {
   ok(larg <= 0 && topo.every((r) => r <= 390), '9.10 390 px no modo ' + (flag ? 'conta' : 'WhatsApp') + ': sem rolagem lateral e o topo cabe ' + JSON.stringify({ larg, topo }));
   await p.click('#ck-nao', { timeout: 2000 }).catch(() => {});
   await p.screenshot({ path: 'm-hero-' + (flag ? 'conta' : 'whatsapp') + '.png' });
+  await p.context().close();
+}
+// 10. Página de download: botão conforme o sistema, links fixos do estável e contador só com números de verdade
+const NUMEROS = 'https://overtraining.app/api/publico/numeros';
+const ESTAVEL = 'https://github.com/GustavoToebe/consultoria-app/releases/download/desktop-canal-estavel/';
+const UA = {
+  win: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+  mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+  cel: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36',
+  web: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+};
+async function baixar({ numeros = { status: 404 }, ...opts } = {}) {
+  const p = await nova({ config: { ...CFG, numeros: NUMEROS }, ...opts });
+  await p.route(NUMEROS, (r) => (numeros === 'cai' ? r.abort() : r.fulfill({ status: numeros.status ?? 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': BASE }, body: numeros.corpo ?? '{}' })));
+  await p.goto(BASE + '/baixar.html'); await p.waitForLoadState('networkidle');
+  return p;
+}
+const SISTEMAS = {
+  win: ['Baixar para Windows', ESTAVEL + 'OvertrainingSetup.exe', ['mac', 'web']],
+  mac: ['Baixar para Mac', ESTAVEL + 'Overtraining.dmg', ['win', 'web']],
+  cel: ['Instalar no celular', 'https://overtraining.app/entrar', ['win', 'mac', 'web']],
+  web: ['Abrir no navegador', 'https://overtraining.app/entrar', ['win', 'mac']],
+  ipad: ['Instalar no celular', 'https://overtraining.app/entrar', ['win', 'mac', 'web']],
+};
+for (const [so, [texto, url, outros]] of Object.entries(SISTEMAS)) {
+  const p = await baixar({ contexto: so === 'ipad' ? { userAgent: UA.mac, hasTouch: true } : { userAgent: UA[so] } });
+  if (so === 'ipad') { await p.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 })); await p.reload(); await p.waitForLoadState('networkidle'); }
+  const r = await p.evaluate(() => ({ texto: document.getElementById('bx-botao').textContent.trim(), url: document.getElementById('bx-botao').href, outros: [...document.querySelectorAll('.bx-outros a')].filter((a) => a.offsetParent).map((a) => a.dataset.sistema), tecla: [...document.querySelectorAll('.bx-fig kbd')].map((k) => k.textContent).join(' '), divergem: [...document.querySelectorAll('.bx-outros a')].filter((a) => a.href !== document.querySelector('.bx-lista [data-sistema="' + a.dataset.sistema + '"]').href).length, csp: window.__csp }));
+  ok(r.texto === texto && r.url === url && r.outros.join() === outros.join() && r.divergem === 0 && r.tecla === (so === 'mac' ? '⌘ K' : 'Ctrl K') && r.csp.length === 0, '10.1 ' + so + ': botão, endereço e os outros logo abaixo ' + JSON.stringify(r));
+  await p.context().close();
+}
+for (const [caso, numeros] of Object.entries({ desligado: { status: 404 }, 'fora do ar': 'cai', 'erro 500': { status: 500, corpo: '{"treinadores":12,"alunos":345}' }, zero: { corpo: '{"treinadores":12,"alunos":0}' }, texto: { corpo: '{"treinadores":"12","alunos":345}' }, 'só um número': { corpo: '{"treinadores":12}' }, torto: { corpo: '{"treinadores":12' } })) {
+  const p = await baixar({ numeros });
+  const r = await p.evaluate(() => ({ visivel: !!document.getElementById('bx-num').offsetParent, texto: document.querySelector('.bx-num').textContent }));
+  ok(!r.visivel && r.texto === 'TreinadoresAlunos', '10.2 contador ' + caso + ': escondido e sem número ' + JSON.stringify(r));
+  await p.context().close();
+}
+{
+  const p = await baixar({ numeros: { corpo: '{"treinadores":12,"alunos":1345}' } });
+  await p.waitForTimeout(1200);
+  ok(await p.textContent('#bx-treinadores') === '12' && await p.textContent('#bx-alunos') === '1.345' && await p.isVisible('#bx-num'), '10.3 contador com resposta válida: 12 e 1.345');
+  ok(p.diario.externos.every((u) => u === 'GET ' + NUMEROS) && p.diario.console.length === 0, '10.4 só a API do contador antes do aceite e console limpo ' + JSON.stringify([p.diario.externos, p.diario.console]));
+  await p.click('#ck-sim'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.getElementById('bx-botao').addEventListener('click', (e) => e.preventDefault()));
+  await p.click('#bx-botao');
+  ok(p.diario.ga.some((e) => e[1] === 'clique_baixar' && /^principal_/.test(e[2].local)), '10.5 clique no botão medido depois do aceite ' + JSON.stringify(p.diario.ga.at(-1)));
+  await p.click('#abrir-cookies');
+  ok(await p.isVisible('#cookies'), '10.6 "Preferências de cookies" reabre o aviso');
+  await p.context().close();
+}
+for (const [w, h] of [[320, 640], [390, 844], [768, 1024], [1366, 768], [2560, 1440]]) {
+  const p = await baixar({ viewport: { width: w, height: h }, numeros: { corpo: '{"treinadores":12,"alunos":1345}' } });
+  const larg = await p.evaluate(() => { window.scrollTo(200, 0); return { sobra: document.documentElement.scrollWidth - window.innerWidth, andou: window.scrollX }; });
+  ok(larg.sobra <= 0 && larg.andou === 0, '10.7 ' + w + ' px sem rolagem lateral ' + JSON.stringify(larg));
   await p.context().close();
 }
 await b.close();

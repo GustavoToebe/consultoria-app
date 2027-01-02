@@ -2,12 +2,12 @@ import { chromium } from 'playwright';
 const BASE = 'http://127.0.0.1:8765';
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 for (const [w, h] of [[1440, 900], [390, 844]]) {
-  for (const estado of ['whatsapp', 'conta']) {
+  for (const estado of ['whatsapp', 'conta', 'baixar']) { // baixar: a página de download
     const ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
     const p = await ctx.newPage();
     // Sem pedido à API de verdade: o modo é posto à mão logo abaixo.
     await p.route('https://overtraining.app/**', (r) => r.abort());
-    await p.goto(BASE + '/'); await p.waitForLoadState('networkidle');
+    await p.goto(BASE + (estado === 'baixar' ? '/baixar.html' : '/')); await p.waitForLoadState('networkidle');
     await p.evaluate((e) => { document.documentElement.dataset.estado = e; }, estado);
     const r = await p.evaluate(() => {
       const cor = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,/]+/).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };

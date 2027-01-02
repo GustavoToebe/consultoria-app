@@ -43,7 +43,7 @@
     ],
     "windows": {
       "webviewInstallMode": {
-        "type": "downloadBootstrapper"
+        "type": "embedBootstrapper"
       },
       "nsis": {
         "installMode": "currentUser",
@@ -52,7 +52,7 @@
         "uninstallerIcon": "icons/icon.ico",
         "headerImage": "instalador/topo.bmp",
         "uninstallerHeaderImage": "instalador/topo.bmp",
-        "sidebarImage": "instalador/lateral.bmp",
+        "template": "instalador/modelo.nsi",
         "installerHooks": "instalador/ganchos.nsh"
       }
     },
