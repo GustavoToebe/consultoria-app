@@ -114,6 +114,9 @@ treinos:
     habilitada: true
     loja-habilitada: true
     marketplace-habilitado: true
+  # Contador do site ligado na suíte; o modo desligado tem a sua classe (NumerosPublicosDesligadoIntegrationTest).
+  numeros-publicos:
+    habilitado: true
   # Escolha de kg/lb ligada na suíte; o modo desligado tem a sua classe (UnidadeDeCargaDesligadaIntegrationTest).
   unidade-carga:
     habilitado: true

@@ -284,6 +284,11 @@ public class LimiteTentativas {
         porIp("logo-ip", ip, limites.logoIp());
     }
 
+    /** Números públicos do site (sem login): balde próprio por IP, com o teto da logo. */
+    public void numerosPublicos(String ip) {
+        porIp("numeros-ip", ip, limites.logoIp());
+    }
+
     /** Envio de inscrição pelo link público (sem login): grava uma linha por envio, então o teto é baixo. */
     public void inscricao(String ip) {
         porIp("inscricao-ip", ip, limites.inscricaoIp());
