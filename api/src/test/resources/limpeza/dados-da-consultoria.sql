@@ -19,6 +19,9 @@ insert into ciclo_dia(id,consultoria_id,aluno_id,data,fluxo) values (gen_random_
 insert into ciclo_registro(id,consultoria_id,aluno_id,inicio) values (gen_random_uuid(),'{C}','{A}',current_date);
 insert into ciclo_momento(id,consultoria_id,aluno_id,tipo,inicio) values (gen_random_uuid(),'{C}','{A}','CICLO_NATURAL',current_date);
 insert into lesao_aluno(id,consultoria_id,aluno_id,regiao,situacao,registrado_por) values (gen_random_uuid(),'{C}','{A}','Joelho','ATIVA','{T}');
+insert into cuidado_saude(id,consultoria_id,aluno_id,tipo,regiao,situacao,origem,informado_por) values ('{CUI}','{C}','{A}','LESAO','JOELHO','CONFIRMADO','FICHA','{T}');
+insert into cuidado_evento(id,consultoria_id,cuidado_id,tipo,autor_id) values (gen_random_uuid(),'{C}','{CUI}','INFORMADO','{T}');
+insert into liberacao_medica(id,consultoria_id,aluno_id,data,registrado_por) values (gen_random_uuid(),'{C}','{A}',current_date,'{T}');
 insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values ('{ITEM1}','{C}','{PASTA}','FIM'),('{ITEM2}','{C}','{PASTA2}','FIM'),(gen_random_uuid(),'{C}','{PASTA}','MENSAL');
 insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado) values (gen_random_uuid(),'{C}','{A}','{PASTA}','{ITEM1}',current_date,'ABERTA');
 insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado,questionario_versao_id,enviada_em,feedback_por) values ('{ATU}','{C}','{A}','{PASTA2}','{ITEM2}',current_date,'ENVIADA',(select id from questionario_versao where consultoria_id='{C}' limit 1),now(),'{T}');

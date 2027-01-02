@@ -62,14 +62,17 @@ public class CicloMenstrualService {
             return CicloDtos.CicloDaAluna.indisponivel();
         }
         LocalDate desde = hoje().minusMonths(24);
+        boolean revisaoPendente = aluno.getCicloAtivadoEm() != null && !aceitouOTextoAtual(aluno);
         return new CicloDtos.CicloDaAluna(true, aluno.getCicloAtivadoEm() != null, CicloMenstrual.VERSAO_CONSENTIMENTO,
                 aluno.getCicloDuracaoHabitual(), aluno.isCicloMostrarFases(),
                 registros.findByAlunoIdAndInicioGreaterThanEqualOrderByInicioDesc(alunoId, desde).stream().map(this::registro).toList(),
                 dias.findByAlunoIdAndDataGreaterThanEqualOrderByDataDesc(alunoId, desde).stream().map(this::dia).toList(),
                 textos(aluno.getConsultoriaId()), momentosDe(alunoId), nivel(aluno), aluno.getCicloConsentimentoVersao(),
-                aluno.getCicloAtivadoEm() != null && !aceitouOTextoAtual(aluno),
+                revisaoPendente,
                 aluno.getCicloAtivadoEm() == null && aluno.getCicloConsentimentoVersao() == null
-                        && aluno.getCicloConviteDispensadoEm() == null);
+                        && aluno.getCicloConviteDispensadoEm() == null,
+                // Quem está ligada nunca viu o convite: a mesma dispensa serve para o aviso de revisão.
+                revisaoPendente && aluno.getCicloConviteDispensadoEm() == null);
     }
 
     @Transactional(readOnly = true)
@@ -202,7 +205,7 @@ public class CicloMenstrualService {
         return daAluna(alunoId);
     }
 
-    /** "Agora não" no convite do Início; repetir não muda nada. */
+    /** "Agora não" no convite do Início, ou o aviso de revisão já visto; repetir não muda nada. */
     @Transactional
     public void dispensarConvite(UUID alunoId) {
         exigirFeminino(alunoId).dispensarConviteDoCiclo(Instant.now());
@@ -299,9 +302,12 @@ public class CicloMenstrualService {
 
     @Transactional
     public CicloDtos.DiaCiclo gravarDia(UUID alunoId, LocalDate data, CicloDtos.DiaRequest pedido) {
-        exigirLigado(alunoId);
+        Aluno aluno = exigirLigado(alunoId);
         validarData(data, "data");
         DiaNormalizado normal = normalizarDia(pedido);
+        if (normal.energia() != null || normal.sono() != null || normal.humor() != null) {
+            exigirTextoAtual(aluno);
+        }
         // O id é do cliente, como no registro: de outra aluna é 404 e nada é tocado; de outro dia da mesma aluna é conflito
         // (o dia é identificado por aluna e data, e reaproveitar o id sobrescreveria o outro dia).
         CicloDia doId = dias.findById(pedido.id()).orElse(null);
@@ -315,13 +321,16 @@ public class CicloMenstrualService {
         }
         CicloDia existente = dias.findByAlunoIdAndData(alunoId, data).orElse(null);
         if (existente != null) {
-            if (existente.mesmoConteudo(normal.fluxo(), normal.colica(), normal.sintomas(), normal.observacao())) {
+            if (existente.mesmoConteudo(normal.fluxo(), normal.colica(), normal.sintomas(), normal.observacao(),
+                    normal.energia(), normal.sono(), normal.humor())) {
                 return dia(existente);
             }
-            existente.substituir(normal.fluxo(), normal.colica(), normal.sintomas(), normal.observacao());
+            existente.substituir(normal.fluxo(), normal.colica(), normal.sintomas(), normal.observacao(),
+                    normal.energia(), normal.sono(), normal.humor());
             return dia(existente);
         }
-        return dia(dias.save(new CicloDia(pedido.id(), alunoId, data, normal.fluxo(), normal.colica(), normal.sintomas(), normal.observacao())));
+        return dia(dias.save(new CicloDia(pedido.id(), alunoId, data, normal.fluxo(), normal.colica(), normal.sintomas(), normal.observacao(),
+                normal.energia(), normal.sono(), normal.humor())));
     }
 
     @Transactional
@@ -578,10 +587,13 @@ public class CicloMenstrualService {
         if (observacao != null && observacao.length() > 300) {
             throw invalido("observacao", "A observação passou do limite.");
         }
-        if (fluxo == null && colica == null && sintomas.isEmpty() && observacao == null) {
+        EnergiaDoDia energia = enumDe(pedido.energia(), EnergiaDoDia.class, "energia");
+        SonoDoDia sono = enumDe(pedido.sono(), SonoDoDia.class, "sono");
+        HumorDoDia humor = enumDe(pedido.humor(), HumorDoDia.class, "humor");
+        if (fluxo == null && colica == null && sintomas.isEmpty() && observacao == null && energia == null && sono == null && humor == null) {
             throw invalido("dia", "Marque ao menos um item, ou apague o dia.");
         }
-        return new DiaNormalizado(fluxo, colica, sintomas, observacao);
+        return new DiaNormalizado(fluxo, colica, sintomas, observacao, energia, sono, humor);
     }
 
     private List<String> sintomas(List<String> informados) {
@@ -648,12 +660,14 @@ public class CicloMenstrualService {
 
     private CicloDtos.DiaCiclo dia(CicloDia d) {
         return new CicloDtos.DiaCiclo(d.getId(), d.getData(), nome(d.getFluxo()), nome(d.getColica()),
-                new ArrayList<>(d.getSintomas()), d.getObservacao(), d.getCriadoEm(), d.getAlteradoEm());
+                new ArrayList<>(d.getSintomas()), d.getObservacao(), nome(d.getEnergia()), nome(d.getSono()), nome(d.getHumor()),
+                d.getCriadoEm(), d.getAlteradoEm());
     }
 
     private static String nome(Enum<?> valor) {
         return valor == null ? null : valor.name();
     }
 
-    private record DiaNormalizado(FluxoMenstrual fluxo, Colica colica, List<String> sintomas, String observacao) { }
+    private record DiaNormalizado(FluxoMenstrual fluxo, Colica colica, List<String> sintomas, String observacao,
+                                  EnergiaDoDia energia, SonoDoDia sono, HumorDoDia humor) { }
 }

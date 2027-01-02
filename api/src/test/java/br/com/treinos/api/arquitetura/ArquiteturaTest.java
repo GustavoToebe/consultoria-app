@@ -622,7 +622,7 @@ class ArquiteturaTest {
             "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
             "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno",
-            "LesaoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
+            "CuidadoService.listarParaOAssistente", "AtualizacaoService.enviadasParaOAssistente",
             "TreinosConcluidosService.frequencia",
             // plano novo: a metodologia padrão da consultoria e a normalização pura de texto (sem banco)
             "ReceitaService.metodologiaPadrao", "MemoriaDoAgente.normalizar");

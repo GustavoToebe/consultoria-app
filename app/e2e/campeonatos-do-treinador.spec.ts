@@ -125,7 +125,7 @@ for (const largura of [390, 1280]) {
     const folha = page.getByRole('dialog', { name: /^Para validar/ });
     await expect(folha.getByText('Ana Exemplo · 1 de 3')).toBeVisible();
     await expect(folha.getByText('62,5 kg · 1 repetição')).toBeVisible();
-    await expect(folha.getByText('Este aluno tem lesão ativa no cadastro.')).toBeVisible();
+    await expect(folha.getByText('Este aluno tem lesão ou dor ativa nos Cuidados de saúde.')).toBeVisible();
     await expect(folha.getByText('Vídeo cortado')).toBeVisible();
     await expect(folha.getByText(REGRAS)).toBeVisible();
     await semRolagemLateral(page);

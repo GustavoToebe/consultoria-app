@@ -51,7 +51,7 @@ async function abrir(page: Page, o: Opcoes = {}) {
     'GET /responsaveis': { corpo: [] },
     'GET /questionarios/opcoes': { corpo: [] },
     [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
-    [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ID}/cuidados`]: { corpo: [] },
     [`GET /alunos/${ID}/contratos`]: { corpo: [] },
     'GET /contratos/modelos': { corpo: o.modelos ?? [modelo(1, 'Prestação de serviço')] },
     'GET /consultoria/contratos': { corpo: { prazoDias: o.prazoDias === undefined ? 7 : o.prazoDias } },

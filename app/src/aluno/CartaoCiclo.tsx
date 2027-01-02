@@ -6,6 +6,7 @@ import { Botao } from '../ui/Botao';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Texto } from '../ui/Texto';
+import { BaixarOuApagar } from './ciclo/BaixarOuApagar';
 import { FolhaDeLigar } from './ciclo/FolhaDeLigar';
 import { BlocoDaConta, SecaoDaConta } from './conta/SecaoDaConta';
 import { useCicloDaAluna } from './useCicloDaAluna';
@@ -33,6 +34,7 @@ function CartaoCicloLigado({ ciclo }: { ciclo: ReturnType<typeof useCicloDaAluna
     );
   }
   const ligado = ciclo.dados.ativo === true;
+  const { momentos, registros, dias } = ciclo.dados;
   return (
     <SecaoDaConta chave="ciclo" titulo="Ciclo menstrual">
       <BlocoDaConta>
@@ -46,6 +48,12 @@ function CartaoCicloLigado({ ciclo }: { ciclo: ReturnType<typeof useCicloDaAluna
           <Texto>O acompanhamento é opcional, e você escolhe o que o seu treinador vê.</Texto>
           <Texto variante="pequeno">Você pode desligar e apagar quando quiser.</Texto>
           <Botao rotulo="Ativar acompanhamento" aoTocar={() => setAtivar(true)} />
+          {[momentos, registros, dias].some((lista) => (lista ?? []).length > 0) ? (
+            <>
+              <Texto variante="pequeno">Seus registros continuam guardados, e o seu treinador não vê.</Texto>
+              <BaixarOuApagar aoApagar={ciclo.recarregar} />
+            </>
+          ) : null}
         </>
       )}
       {ativar ? (

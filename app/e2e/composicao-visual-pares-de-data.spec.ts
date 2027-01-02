@@ -231,7 +231,8 @@ const CASOS: Caso[] = [
       const rotas = await sessaoDeAluno(page);
       const eu = (rotas['GET /eu'] as { corpo: EuResponse }).corpo;
       const ciclo: CicloDaAluna = {
-        disponivel: true, ativo: true, consentimentoVersaoAtual: 2, duracaoHabitual: 28, mostrarFases: true, registros: [], dias: [], textosDasFases: null,
+        disponivel: true, ativo: true, consentimentoVersaoAtual: 2, duracaoHabitual: 28, mostrarFases: true, dias: [],
+        registros: [{ id: 'r1', inicio: '2026-10-01', fim: '2026-10-05' }], textosDasFases: null,
       };
       const respostas: RespostasApi = {
         ...rotas,
@@ -241,7 +242,7 @@ const CASOS: Caso[] = [
       const { errosDaPagina } = await simularApi(page, respostas);
       await page.goto('/aluno/ciclo');
       await expect(page.getByRole('heading', { name: 'Ciclo menstrual', level: 1 })).toBeVisible();
-      await page.getByRole('button', { name: 'Registrar outra data', exact: true }).click();
+      await page.getByRole('button', { name: /^Outra data/ }).click();
       const dialogo = page.getByRole('dialog', { name: 'Registrar outra data' });
       return {
         dialogo, inicio: dialogo.getByRole('textbox', { name: 'Início', exact: true }), fim: dialogo.getByRole('textbox', { name: 'Fim (opcional)', exact: true }),

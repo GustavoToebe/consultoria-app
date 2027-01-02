@@ -5,7 +5,8 @@ import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.DiaDeTreino;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.PesoResponse;
-import br.com.treinos.api.lesoes.LesaoDtos.LesaoResponse;
+import br.com.treinos.api.cuidados.CuidadoDtos.CuidadoExportado;
+import br.com.treinos.api.cuidados.CuidadoDtos.LiberacaoResponse;
 import br.com.treinos.api.mobilidade.MobilidadeRegistroDtos.RegistroMobilidadeFeito;
 import br.com.treinos.api.planos.dto.PlanoDtos.PlanoPublicado;
 import br.com.treinos.api.receitas.ConteudoMobilidade;
@@ -38,6 +39,10 @@ public final class PrivacidadeDtos {
                                        /* Pontos de atenção do envio (V112): tipo, perguntaId, limiteVigente e valorObservado. */
                                        List<br.com.treinos.api.atencao.AvaliadorDeAtencao.Fato> atencao) { }
 
+    /** Arquivo à parte, só para a equipe: a anotação interna dos cuidados de saúde (decisão 7 do plano). */
+    public record AnotacoesInternas(UUID alunoId, Instant geradoEm,
+                                    List<br.com.treinos.api.cuidados.CuidadoDtos.AnotacaoInterna> anotacoes) { }
+
     /**
      * Tudo o que a consultoria guarda do aluno e que quem exporta pode ler. Seção que a pessoa não pode ler fica fora
      * ({@code null}) e vem listada em {@code secoesOmitidas}; rascunhos de plano não entram.
@@ -50,7 +55,8 @@ public final class PrivacidadeDtos {
                              Secao<PlanoPublicado<ConteudoMobilidade>> mobilidades,
                              Secao<DiaDeTreino> registros, Secao<RegistroMobilidadeFeito> mobilidadeRegistros,
                              Secao<br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessaoConcluidaLinha> sessoesConcluidas,
-                             Secao<PesoResponse> pesos, Secao<LesaoResponse> lesoes,
+                             Secao<PesoResponse> pesos, Secao<CuidadoExportado> cuidadosDeSaude,
+                             Secao<LiberacaoResponse> liberacoesMedicas,
                              Secao<AtualizacaoExportada> atualizacoes,
                              Secao<br.com.treinos.api.anamneses.AnamneseDtos.AnamneseExportada> anamneses,
                              Secao<br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoExportada> inscricao,

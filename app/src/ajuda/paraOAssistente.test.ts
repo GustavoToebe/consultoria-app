@@ -15,6 +15,7 @@ describe('Ajuda do assistente (espelho na API)', () => {
     const requer = (titulo: string) => topicosDoAssistente(GUIAS).find((t) => t.titulo === titulo)?.requer;
     expect(requer('Google Agenda')).toBe('googleAgenda');
     expect(requer('Domínio de e-mail')).toBe('dominioDeEmail');
+    expect(requer('Ciclo menstrual')).toBe('ciclo');
     expect(requer('Avisos enviados pelo WhatsApp')).toBe('whatsapp');
     expect(requer('Créditos')).toBe('agente');
     expect(requer('Gamificação')).toBeUndefined();
