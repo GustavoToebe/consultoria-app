@@ -20,6 +20,7 @@ export type IconeAbaDesktop =
   | 'numeros'
   | 'atualizacoes'
   | 'interessados'
+  | 'mensagens'
   | 'vitrine'
   | 'automacoes'
   | 'configuracoes'
@@ -412,6 +413,9 @@ export function rotuloEIconeDaRota(rota: string): { titulo: string; icone: Icone
   }
   if (limpa.startsWith('/treinador/sem-registro')) {
     return { titulo: 'Sem registro', icone: 'alunos' };
+  }
+  if (limpa.startsWith('/treinador/mensagens')) {
+    return { titulo: 'Mensagens', icone: 'mensagens' };
   }
   if (limpa.startsWith('/treinador/interessados')) {
     return { titulo: 'Interessados', icone: 'interessados' };

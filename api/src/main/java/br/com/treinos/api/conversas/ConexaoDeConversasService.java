@@ -6,10 +6,10 @@ import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.conversas.ConversasDtos.ConexaoRequest;
 import br.com.treinos.api.conversas.ConversasDtos.ConexaoResponse;
 import br.com.treinos.api.conversas.ConversasDtos.Situacao;
-import br.com.treinos.api.security.CifraAesGcm;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.ValidacaoException;
 import br.com.treinos.api.whatsapp.MetaCliente;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -34,21 +34,26 @@ public class ConexaoDeConversasService {
     private static final Pattern TOKEN = Pattern.compile("^[\\x21-\\x7E]{20,1024}$");
 
     private final ConexaoDeConversasRepository conexoes;
+    private final ConversaRepository conversas;
     private final ConversasProperties propriedades;
     private final MetaCliente meta;
     private final Auditoria auditoria;
     private final TransactionTemplate transacao;
-    private final CifraAesGcm cifra;
+    private final CifraDasConversas cifra;
+    private final ApplicationEventPublisher eventos;
 
-    ConexaoDeConversasService(ConexaoDeConversasRepository conexoes, ConversasProperties propriedades, MetaCliente meta,
-                              Auditoria auditoria, PlatformTransactionManager transacoes) {
+    ConexaoDeConversasService(ConexaoDeConversasRepository conexoes, ConversaRepository conversas,
+                              ConversasProperties propriedades, MetaCliente meta,
+                              Auditoria auditoria, PlatformTransactionManager transacoes, CifraDasConversas cifra,
+                              ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.conexoes = conexoes;
+        this.conversas = conversas;
         this.propriedades = propriedades;
         this.meta = meta;
         this.auditoria = auditoria;
         this.transacao = new TransactionTemplate(transacoes);
-        this.cifra = new CifraAesGcm("consultoria:whatsapp-conversas:", propriedades.chaves(), propriedades.chaveAtiva(),
-                "TREINOS_WHATSAPP_CONVERSAS_CHAVES", "TREINOS_WHATSAPP_CONVERSAS_CHAVE_ATIVA");
+        this.cifra = cifra;
     }
 
     @Transactional(readOnly = true)
@@ -80,6 +85,12 @@ public class ConexaoDeConversasService {
                 c = conexoes.saveAndFlush(c);
                 auditoria.registrarEvento("WHATSAPP_CONVERSAS_CONECTADO", "WHATSAPP_CONVERSAS", c.getId(),
                         "Conectou o WhatsApp das conversas.");
+                // D13: sem isto, a conversa sem cadastro de um dono desativado não seria vista por ninguém.
+                if (conversas.passarDeDonoDesativado(TenantContext.get(), numero, usuarioId) > 0) {
+                    auditoria.registrarEvento("WHATSAPP_CONVERSAS_DONO_ALTERADO", "WHATSAPP_CONVERSAS", c.getId(),
+                            "Passou as conversas do administrador desativado a quem reconectou o número.");
+                }
+                eventos.publishEvent(new ConversasConectadas(TenantContext.get(), numero));
                 return resposta(Optional.of(c));
             });
         } catch (DataIntegrityViolationException e) {
@@ -102,6 +113,20 @@ public class ConexaoDeConversasService {
                 throw conflito();
             }
             c.desconectar("PELO_APP", Instant.now());
+            conexoes.flush();
+            auditoria.registrarEvento("WHATSAPP_CONVERSAS_REMOVIDO", "WHATSAPP_CONVERSAS", c.getId(),
+                    "Desconectou o WhatsApp das conversas.");
+        });
+    }
+
+    /**
+     * Membro desativado: se era o dono do número (é o WhatsApp pessoal dele), o token é apagado na mesma transação. As conversas
+     * ficam; as sem cadastro só passam a outro quando um Administrador reconecta o mesmo número. Vale com a chave desligada.
+     */
+    @Transactional
+    public void desconectarDoDono(UUID usuarioId) {
+        conexoes.findFirstBy().filter(ConexaoDeConversas::temToken).filter(c -> c.getUsuarioId().equals(usuarioId)).ifPresent(c -> {
+            c.desconectar("DONO_DESATIVADO", Instant.now());
             conexoes.flush();
             auditoria.registrarEvento("WHATSAPP_CONVERSAS_REMOVIDO", "WHATSAPP_CONVERSAS", c.getId(),
                     "Desconectou o WhatsApp das conversas.");

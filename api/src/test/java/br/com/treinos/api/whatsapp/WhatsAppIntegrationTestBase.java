@@ -183,7 +183,7 @@ abstract class WhatsAppIntegrationTestBase extends AbstractIntegrationTest {
     protected String conexaoDeConversasNoBanco(JsonNode dono) {
         String conta = idDaMeta();
         jdbc.update("insert into whatsapp_conversas_conexao (id, consultoria_id, usuario_id, phone_number_id, waba_id, token_cifrado, "
-                + "conectada_em) values (?, ?, ?::uuid, ?, ?, 'v1:ficticio:AAAA:AAAA', now() - interval '1 minute')", UUID.randomUUID(),
+                + "conectada_em) values (?, ?, ?::uuid, ?, ?, 'v1:conversas:AAAA:AAAA', now() - interval '1 minute')", UUID.randomUUID(),
                 consultoriaDe(dono), dono.path("usuario").path("id").asString(), idDaMeta(), conta);
         return conta;
     }

@@ -233,6 +233,7 @@ export { default as MessageSquareOff } from 'lucide-react-native/icons/message-s
 export { default as MessageSquarePlus } from 'lucide-react-native/icons/message-square-plus';
 export { default as MessageSquareText } from 'lucide-react-native/icons/message-square-text';
 export { default as MessagesSquare } from 'lucide-react-native/icons/messages-square';
+export { default as Mic } from 'lucide-react-native/icons/mic';
 export { default as Milk } from 'lucide-react-native/icons/milk';
 export { default as MilkOff } from 'lucide-react-native/icons/milk-off';
 export { default as Minimize2 } from 'lucide-react-native/icons/minimize-2';
@@ -252,6 +253,7 @@ export { default as PanelLeftOpen } from 'lucide-react-native/icons/panel-left-o
 export { default as PanelRight } from 'lucide-react-native/icons/panel-right';
 export { default as PanelRightClose } from 'lucide-react-native/icons/panel-right-close';
 export { default as PanelRightOpen } from 'lucide-react-native/icons/panel-right-open';
+export { default as Paperclip } from 'lucide-react-native/icons/paperclip';
 export { default as Pause } from 'lucide-react-native/icons/pause';
 export { default as PenLine } from 'lucide-react-native/icons/pen-line';
 export { default as Pencil } from 'lucide-react-native/icons/pencil';
