@@ -81,7 +81,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "O administrador é avisado quando faltam 2 dias, no último dia e quando o teste acaba, com o botão para escolher o plano.",
     "corpo": "- Cada aviso chega uma vez, só para o administrador da consultoria.\n- Quem já escolheu um plano não recebe.",
-    "prs": []
+    "prs": [
+      678
+    ]
   },
   {
     "id": "nov-2027-01-cor-do-tipo-de-serie",

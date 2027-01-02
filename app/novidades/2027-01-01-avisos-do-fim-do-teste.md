@@ -8,7 +8,7 @@ publico: treinador
 area: Geral
 para: [CONTA_LER]
 status: publicado
-prs: []
+prs: [678]
 resumo: "O administrador é avisado quando faltam 2 dias, no último dia e quando o teste acaba, com o botão para escolher o plano."
 link: /treinador/minha-conta
 ---
