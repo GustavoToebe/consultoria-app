@@ -27,6 +27,8 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
     private static final List<String> SEM_ALUNO = List.of("/alimentos", "/exercicios", "/ergogenicos", "/receitas", "/pastas-modelos",
             "/questionarios", "/vitrine", "/whatsapp", "/financeiro/planos", "/financeiro/lancamentos", "/financeiro/contas", "/financeiro/categorias",
             "/financeiro/transferencias", "/financeiro/overtraining-pay",
+            // Repasse: o id é de membro da equipe (a rota é fechada para os travados pelo ESCOPO do PreAuthorize).
+            "/financeiro/repasse",
             "/minha-conta", "/perfis", "/perfis-profissionais", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts", "/notificacoes", "/agente",
             // Posts editoriais (E7): texto e imagens da consultoria, sem dado de aluno (V249).
             "/posts");

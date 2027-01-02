@@ -68,6 +68,10 @@ public class Usuario {
     @Column(name = "limite_de_alunos")
     private Integer limiteDeAlunos;
 
+    /** Porcentagem do repasse no relatório do financeiro (V639); nula = não definida. */
+    @Column(name = "repasse_percentual", precision = 5, scale = 2)
+    private java.math.BigDecimal repassePercentual;
+
     @Column(name = "credenciais_versao", nullable = false)
     private long credenciaisVersao;
 
@@ -182,6 +186,8 @@ public class Usuario {
         return papel;
     }
 
+    public java.math.BigDecimal getRepassePercentual() { return repassePercentual; }
+    public void alterarRepassePercentual(java.math.BigDecimal percentual) { this.repassePercentual=percentual; }
     public Integer getLimiteDeAlunos() { return limiteDeAlunos; }
     public void alterarLimiteDeAlunos(Integer limite) { this.limiteDeAlunos=limite; }
     public void alterarNome(String nome) { this.nome=nome; }

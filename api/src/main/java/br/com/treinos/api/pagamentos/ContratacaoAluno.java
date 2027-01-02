@@ -121,6 +121,11 @@ public class ContratacaoAluno {
         this.minimoAte = minimoAte;
     }
 
+    /** Reajuste em lote: só quem paga o preço do plano (sem motivo) chega aqui. */
+    void reajustar(long valorCentavos) {
+        this.valorCentavos = valorCentavos;
+    }
+
     /** Troca de plano: plano, periodicidade, condições e a âncora da grade nova; início e situação não mudam. */
     void trocarPlano(PlanoComercial plano, long valorCentavos, String motivoValor, int diaVencimento, LocalDate minimoAte,
                      LocalDate ancora) {
