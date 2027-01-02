@@ -91,8 +91,9 @@ Situação: Em andamento · Onde: worktree `consultoria-app-msg-t002-texto`, ram
   `ACCOUNT_RESTRICTION`, `ACCOUNT_VIOLATION`, `DISABLED_UPDATE` e `ACCOUNT_DELETED`.
 - O WhatsApp para Windows e para WearOS deixa de funcionar; mensagens temporárias, visualização única e listas de transmissão são
   desligadas no app.
-- A conferir com o número de teste: `GET /{waba_id}/phone_numbers` com `display_phone_number`. A Graph API segue `v23.0`
-  (`MetaCliente.VERSAO_DA_API`); os exemplos novos usam `v27.0`. Conferir o prazo da `v23.0` antes de ligar.
+- A conferir com o número de teste: `GET /{waba_id}/phone_numbers` com `display_phone_number`.
+- ✓ Prazo da `v23.0` conferido em 02/01/2027 em `developers.facebook.com/docs/graph-api/changelog/versions`: vale até **08/10/2027**.
+  Não mudou no código. Antes dessa data, trocar em `MetaCliente.VERSAO_DA_API` e `MetaDeMidia.VERSAO_DA_API`.
 
 ## Banco
 - V632 e V633 (PR 2; eram V640/V641, V620/V621 e, antes, a V451; classificador: `compativel`) e V634 `whatsapp_midia` (T-003; era V642): `whatsapp_conversas_evento` (caixa do webhook) com a coluna
@@ -220,10 +221,10 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 ## Cuidados
 - Texto, telefone, nome e mídia nunca em log, auditoria, endereço, push ou erro; texto cifrado no banco.
 - Antes de ligar: decidir a retenção da conversa de um interessado apagado.
-- Antes de ligar: tirar o envio à Meta da thread dos jobs agendados (`ConversasDaFila`).
+- ✓ O envio à Meta roda fora da thread única dos jobs agendados (`ConversasDaFila`: cron, uma rodada por vez).
 - ✓ T-002b: `WHATSAPP_CONVERSAS_VER` e `_RESPONDER` ficam fora do editor de perfis enquanto a chave estiver desligada.
 - Antes de ligar: o proxy de produção (Caddy, no repositório da Central) precisa aceitar 3 MB em `/publico/whatsapp/meta`.
-- Antes de ligar: tirar também o download e a remoção da mídia (`MidiaDaFila`) da thread dos jobs agendados.
+- ✓ O download e a remoção da mídia (`MidiaDaFila`) também.
 - Antes de ligar: o bucket de produção aceitar CORS de GET da origem do app e estar em `connect-src` e `media-src` da CSP.
 - Antes de ligar: no webhook, quem envia o começo de um corpo grande e se cala só cai no tempo de conexão do Tomcat (o prazo de 10 s é
   visto a cada pedaço que chega); avaliar limite no proxy.
@@ -234,7 +235,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 - Contato escondido segue guardando mensagem (não dá para trazer de volta pelo app); o proprietário confirma se é o que quer.
 - ✓ Decisões do dono de 30/12: só aluno vincula sozinho (D19) e consultoria suspensa não grava conversa (D23).
 - Contato que a Meta só identifica por `user_id` (sem telefone) não recebe resposta nem é achado pela anonimização (vínculo à mão no PR 5).
-- Não assinar `history`, `smb_app_state_sync` nem `smb_message_echoes` na Meta antes do PR que os processa.
+- Não assinar `history` nem `smb_app_state_sync` na Meta antes do PR que os processa (`smb_message_echoes` já é tratado desde o PR 2).
 - Proposta de retenção (a confirmar): guardar até a pessoa apagar, a consultoria sair ou o aluno ser anonimizado.
 - Proposta para o aviso de privacidade (mostrar ao Gustavo; `Termos.VERSAO` não muda): "Se o seu profissional ligar o WhatsApp dele ao
   Overtraining, as mensagens que você trocar com o número dele, inclusive as anteriores que o WhatsApp permitir sincronizar, ficam
@@ -248,7 +249,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 
 ## Meta, variáveis e teste com o número de teste
 - App da Meta (o mesmo dos avisos): produto WhatsApp; URL de retorno `https://<domínio da API>/publico/whatsapp/meta` com o verify token;
-  assinar `account_update` e `messages`; publicar o app.
+  assinar `account_update`, `messages` e `smb_message_echoes`; publicar o app.
 - Variáveis: `TREINOS_WHATSAPP_CONVERSAS_HABILITADO`, `_CHAVES` (`id:base64` de 32 bytes), `_CHAVE_ATIVA`, `_TOKEN_MANUAL`,
   `TREINOS_WHATSAPP_META_APP_SECRET`, `TREINOS_WHATSAPP_META_VERIFY_TOKEN`. Nenhuma tem valor no git.
 - Teste: no painel do app, WhatsApp › Configuração da API, pegue o número de teste, o Phone Number ID, o ID da conta e um token; com a
@@ -273,6 +274,12 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
   do nome do arquivo, falha definitiva da Meta, Ajuda). Sem commit. **Falta compilar e rodar** `ConversasMidiaIntegrationTest` e
   `WhatsAppWebhookControllerTest` depois da correção (PC sem memória); antes dela, 5 testes de integração falharam.
 - **Antes de ligar a chave:** o bucket de produção precisa aceitar CORS de GET da origem do app e estar em `connect-src` e `media-src` da CSP.
+- 02/01/2027, ramo `mensagens-antes-de-ligar` (sobre `93be0503e`, sem commit): as pendências "antes de ligar" que eram só código
+  (marcadas com ✓). Rodaram: `FilasForaDaThreadDosJobsTest` (direto com `javac`/`java`, sem Maven; falhou antes e passou depois),
+  jest afetado, `tsc` e eslint dos arquivos mexidos. **Ficam para a CI:** esse teste pelo Maven (`pesado.sh` deu 75) e, não
+  tentados por falta de memória (4 GB livres), `Conversas*`, `FerramentasDeAjudaTest`, `ArquiteturaTest` e os 8 e2e diretos
+  (`mensagens`, `mensagens-midia`, `mensagens-voz`, `botao-marcar-centro`, `cadastro-aluno`, `cadastro-com-confirmacao`,
+  `larguras-ajustes-cadastro-lembretes`, `tutorial-painel`).
 - **No merge:** se a `main` já tiver migration acima de V632, renumerar as três antes, com os totais nos testes.
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 a T-007 pelo contrato.
   `lint`, `jest` inteiro e `mvn verify` inteiro ficam para o lote.
@@ -280,5 +287,6 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 
 ## Antes de ligar a chave (revisão da #692, 02/01)
 
-- "Abrir WhatsApp" só deve ir para as Mensagens quando a consultoria conectou um número; hoje basta a chave da plataforma.
-- Com a trava "só os próprios alunos", "Nada marcado" considera só a própria agenda: ajustar o texto.
+- ✓ "Abrir WhatsApp" só vai para as Mensagens com o número conectado (`CONECTADA`, `TRAZENDO` ou `ATENCAO`, pela
+  `GET /whatsapp/conversas/situacao` guardada na sessão; carregando, com erro ou em outra situação, abre o `wa.me`).
+- ✓ Com a trava "só os próprios alunos", o vazio diz "Nada marcado na sua agenda".

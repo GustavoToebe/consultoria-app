@@ -85,6 +85,10 @@ export function conexaoNaTela(situacao: SituacaoDaConexaoDoWhatsApp | undefined)
   }
 }
 
+/** "Abrir WhatsApp" só vai para as Mensagens com o número da consultoria conectado (dá para responder). Sem saber, não. */
+export const temNumeroConectado = (situacao: SituacaoDaConexaoDoWhatsApp | undefined): boolean =>
+  situacao === 'CONECTADA' || situacao === 'TRAZENDO' || situacao === 'ATENCAO';
+
 /** Da mais nova para a mais antiga, com o desempate da API (`id` decrescente). */
 const maisNovaAntes = (a: ConversaResumo, b: ConversaResumo) =>
   Date.parse(b.ultimaMensagemEm) - Date.parse(a.ultimaMensagemEm) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
