@@ -65,6 +65,15 @@ class FerramentasDeAjudaTest {
     }
 
     @Test
+    void mensagensDoWhatsAppDesligadasNemNomeadas() {
+        assertThat(achados("prazo de 24 horas mensagens whatsapp")).contains("treinador/O prazo de 24 horas");
+
+        var r = buscar(Set.of("whatsappConversas"), "prazo de 24 horas mensagens whatsapp", null);
+
+        assertThat(r.toString()).doesNotContain("O prazo de 24 horas", "Mensagens (WhatsApp)", "desligadoNestaInstalacao");
+    }
+
+    @Test
     void guiaPedidoFiltra() {
         var r = buscar(Set.of(), "ranking", "ALUNO");
 

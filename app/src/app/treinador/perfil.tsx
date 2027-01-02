@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { listarInscricoes } from '../../api/rotas';
+import { plural } from '../../dominio/formatos';
 import { atalhosDoPerfil } from '../../dominio/atalhosDoPerfil';
 import { itensDoMenuDoUsuario } from '../../dominio/menuDoUsuario';
 import { telasPermitidas } from '../../dominio/telas';
@@ -11,6 +12,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { ICONES_DAS_TELAS } from '../../treinador/iconesDasTelas';
 import { useBuscaGlobal } from '../../ui/BuscaGlobal';
+import { useContadorDeConversas } from '../../treinador/mensagens/contador';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Cartao } from '../../ui/Cartao';
 import { ICONES_DO_MENU } from '../../ui/CartaoDoUsuario';
@@ -38,6 +40,7 @@ export default function PerfilTreinador() {
   const administrador = !!perfilEquipe?.acessoTotal;
   // Inscrições novas: o mesmo aviso do ponto no menu, aqui com a contagem.
   const novas = useCarregar(pode('INSCRICAO_LER') ? 'perfil-inscricoes-novas' : null, () => listarInscricoes({ situacao: 'NOVA', meus: false, pagina: 0 }));
+  const { naoLidas } = useContadorDeConversas();
   const totalNovas = novas.dados?.total ?? 0;
   const atalhos = atalhosDoPerfil(
     telasPermitidas(pode, undefined, funcionalidadesDoPlano, pagamentosHabilitados, administrador, vitrineHabilitada, soAlunosProprios, contratosHabilitados), busca?.favoritos ?? []);
@@ -68,7 +71,8 @@ export default function PerfilTreinador() {
         <View style={estilos.lista}>
           {atalhos.map((a) => (
             <ItemDeLista key={a.id} href={a.href as Href} Icone={ICONES[a.id] ?? Star} titulo={a.rotulo} detalhe={a.detalhe}
-              selo={a.id === 'interessados' && totalNovas > 0 ? { texto: totalNovas === 1 ? '1 nova' : `${totalNovas} novas`, tipo: 'atencao' } : undefined} />
+              selo={a.id === 'interessados' && totalNovas > 0 ? { texto: totalNovas === 1 ? '1 nova' : `${totalNovas} novas`, tipo: 'atencao' }
+                : a.id === 'mensagens' && naoLidas > 0 ? { texto: plural(naoLidas, 'não lida', 'não lidas'), tipo: 'atencao' } : undefined} />
           ))}
         </View>
       </Cartao> : null}
