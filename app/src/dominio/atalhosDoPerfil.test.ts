@@ -2,7 +2,7 @@ import { atalhosDoPerfil } from './atalhosDoPerfil';
 import { TELAS, voltarAutomatico } from './telas';
 
 const ids = (permitidas = TELAS, favoritos: string[] = []) => atalhosDoPerfil(permitidas, favoritos).map((a) => a.id);
-const FIXAS = ['agenda', 'interessados', 'financeiro', 'contratos', 'numeros', 'comunidade', 'posts', 'vitrine', 'automacoes', 'satisfacao', 'sem-registro'];
+const FIXAS = ['mensagens', 'agenda', 'interessados', 'financeiro', 'contratos', 'numeros', 'comunidade', 'posts', 'vitrine', 'automacoes', 'satisfacao', 'sem-registro'];
 
 describe('atalhos do Perfil no celular', () => {
   it('sem favoritas, as fixas na ordem, todas com a explicação', () => {

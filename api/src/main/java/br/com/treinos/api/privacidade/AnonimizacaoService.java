@@ -89,6 +89,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.leitura.Leituras leituras;
     private final br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato;
     private final br.com.treinos.api.agenda.ReservaDoAluno reservas;
+    private final br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp;
     private final br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, br.com.treinos.api.auth.AcessoRetirado acessoRetirado,
@@ -122,9 +123,11 @@ public class AnonimizacaoService {
                                br.com.treinos.api.leitura.Leituras leituras,
                                br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
                                br.com.treinos.api.agenda.ReservaDoAluno reservas,
+                               br.com.treinos.api.conversas.PrivacidadeDasConversas conversasDoWhatsApp,
                                CuidadoService cuidados, LiberacaoMedicaService liberacoes,
                                br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria,
                                br.com.treinos.api.tarefas.TarefaRepository tarefas) {
+        this.conversasDoWhatsApp = conversasDoWhatsApp;
         this.cuidados = cuidados;
         this.liberacoes = liberacoes;
         this.paginaDaConsultoria = paginaDaConsultoria;
@@ -220,6 +223,8 @@ public class AnonimizacaoService {
         UUID alunoId = aluno.getId();
         UUID consultoriaId = aluno.getConsultoriaId();
 
+        // Conversas do WhatsApp: antes de tudo, porque são achadas pelo telefone do cadastro e pela inscrição, apagados adiante.
+        conversasDoWhatsApp.apagarDoAluno(alunoId);
         // Dado sensível: apaga as linhas (entidades normais) e limpa o texto livre das imutáveis por SQL nativo.
         pesos.deleteAll(pesos.findByAlunoIdOrderByDataAsc(alunoId));
         // Cuidados de saúde e liberações médicas (V627), e a cópia parada das lesões antigas, que ainda é dado de saúde.

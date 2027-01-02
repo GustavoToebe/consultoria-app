@@ -33,13 +33,17 @@ final class MetaFalsa {
         }
     }
 
-    enum Modo { OK, TOKEN_INVALIDO, MODELO_INEXISTENTE, LIMITE_DE_TAXA, CONTA_RESTRITA, ERRO_500, SEM_ID, LENTO }
+    enum Modo { OK, TOKEN_INVALIDO, MODELO_INEXISTENTE, LIMITE_DE_TAXA, CONTA_RESTRITA, ERRO_500, SEM_ID, LENTO, CORPO_LENTO }
 
     private final HttpServer servidor;
     private final List<Chamada> chamadas = new CopyOnWriteArrayList<>();
     private final List<String> modelos = new CopyOnWriteArrayList<>();
     private final List<String> numeros = new CopyOnWriteArrayList<>();
     private volatile Modo modo = Modo.OK;
+    private record Resposta(String trecho, int status, String json) {
+    }
+
+    private final List<Resposta> respostas = new CopyOnWriteArrayList<>();
     private volatile Consumer<Chamada> aoEnviar = c -> { };
 
     MetaFalsa() {
@@ -59,7 +63,11 @@ final class MetaFalsa {
         chamadas.add(chamada);
         int status = 200;
         String resposta;
-        if (chamada.caminho().contains("/message_templates")) {
+        Resposta combinada = respostas.stream().filter(r -> chamada.caminho().contains(r.trecho())).findFirst().orElse(null);
+        if (combinada != null) {
+            status = combinada.status();
+            resposta = combinada.json();
+        } else if (chamada.caminho().contains("/message_templates")) {
             if (modo == Modo.TOKEN_INVALIDO) {
                 status = 400;
                 resposta = "{\"error\":{\"message\":\"Invalid OAuth access token.\",\"code\":190}}";
@@ -110,6 +118,10 @@ final class MetaFalsa {
         troca.getResponseHeaders().add("Content-Type", "application/json");
         try {
             troca.sendResponseHeaders(status, bytes.length);
+            if (modo == Modo.CORPO_LENTO) {
+                troca.getResponseBody().flush();
+                dormir(2_000);
+            }
             troca.getResponseBody().write(bytes);
         } catch (IOException cliente) {
             // O cliente já desistiu (tempo máximo): nada a fazer.
@@ -175,6 +187,12 @@ final class MetaFalsa {
         numeros.clear();
         modo = Modo.OK;
         aoEnviar = c -> { };
+        respostas.clear();
+    }
+
+    /** Resposta combinada para o caminho que contém o trecho (o primeiro combinado vence). */
+    void responder(String trecho, int status, String json) {
+        respostas.add(new Resposta(trecho, status, json));
     }
 
     List<String> paraDeTodos() {

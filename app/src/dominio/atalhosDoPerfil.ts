@@ -5,6 +5,7 @@ const JA_A_VISTA = new Set(['inicio', 'alunos', 'planejamento', 'biblioteca', 'c
 
 /** Os atalhos fixos, na ordem da tela, e o que cada um abre. */
 const DETALHES: Record<string, string> = {
+  mensagens: 'Conversas do WhatsApp com alunos e interessados',
   agenda: 'Compromissos presenciais com os alunos, por dia ou semana',
   interessados: 'Link de inscrição e a fila de quem quer ser aluno',
   financeiro: 'Planos comerciais, cobranças e recebimentos dos alunos',
