@@ -10,6 +10,7 @@ para: [ALUNO_SENSIVEL_LER]
 status: publicado
 resumo: "Em Alunos, na ficha, a linha Ciclo menstrual mostra o que a aluna liberou. Se ela escolheu Tudo, Ver ciclo traz também o resumo dos ciclos dela."
 link: /treinador/alunos
+prs: [688]
 ---
 - Só a aluna liga, registra e apaga, e ela escolhe o que você vê: nada, só o momento e a fase, ou tudo. Ela pode mudar quando quiser.
 - Com Tudo e três ciclos completos, o resumo mostra a duração do ciclo e da menstruação, os últimos seis ciclos e o que ela mais marcou em cada fase.
