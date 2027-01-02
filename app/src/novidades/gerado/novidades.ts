@@ -3,6 +3,46 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-ciclo-da-aluna",
+    "data": "2027-01-02",
+    "titulo": "Ciclo menstrual: um resumo do que você registrou",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "aluno",
+    "area": "Alunos",
+    "para": [],
+    "status": "rascunho",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na tela do ciclo, o Resumo mostra quanto duram os seus ciclos e o que você mais marcou em cada fase. Você continua escolhendo o que o seu treinador vê.",
+    "corpo": "- O acompanhamento é opcional, e só você liga, registra e apaga.\n- O resumo aparece a partir de três ciclos completos e é só a contagem do que você registrou.\n- O seu treinador só vê o resumo se você escolher Tudo.",
+    "prs": [
+      688
+    ]
+  },
+  {
+    "id": "nov-2027-01-ciclo-refeito",
+    "data": "2027-01-02",
+    "titulo": "Ciclo menstrual: a aluna escolhe o que você vê, agora com resumo",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Alunos",
+    "para": [
+      "ALUNO_SENSIVEL_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Alunos, na ficha, a linha Ciclo menstrual mostra o que a aluna liberou. Se ela escolheu Tudo, Ver ciclo traz também o resumo dos ciclos dela.",
+    "corpo": "- Só a aluna liga, registra e apaga, e ela escolhe o que você vê: nada, só o momento e a fase, ou tudo. Ela pode mudar quando quiser.\n- Com Tudo e três ciclos completos, o resumo mostra a duração do ciclo e da menstruação, os últimos seis ciclos e o que ela mais marcou em cada fase.\n- Quem já usava o ciclo só aparece para você depois de escolher de novo o que mostrar.\n- Sem a permissão de ver dados sensíveis, nada disso aparece.\n- Fase e previsão são estimativas pelos registros dela. O ciclo só informa: não muda treino, dieta nem carga.",
+    "prs": [
+      688
+    ]
+  },
+  {
     "id": "nov-2027-01-desconto-e-pagamento-parcial",
     "data": "2027-01-02",
     "titulo": "Desconto nas próximas mensalidades e pagamento parcial",
@@ -61,6 +101,48 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "Fica no menu, em Acompanhamento. Fechar a janela ou o programa não perde nada do que você criou.\n\n- Faça uma sessão de foco de 15, 25, 50 minutos ou outra, ligada a uma tarefa se quiser, e acompanhe a meta do dia.\n- Durante o foco, os avisos do Overtraining ficam guardados e aparecem juntos no fim.\n- Crie alarmes para uma vez ou para os dias da semana. Eles tocam com o aplicativo aberto, mesmo minimizado.",
     "prs": [
       687
+    ]
+  },
+  {
+    "id": "nov-2027-01-posts-over-ajusta",
+    "data": "2027-01-02",
+    "titulo": "Posts: peça ao Over para ajustar o seu texto",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Marca",
+    "para": [
+      "POST_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/posts",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Já tenho o texto, Ajustar com o Over encurta e corrige o que você colou para caber nas páginas. Você compara o antes e o depois e só então decide.",
+    "corpo": "- **Onde fica:** em Posts, toque em Novo post, escolha Já tenho o texto e cole o texto.\n- **Você decide:** o seu texto só muda se você tocar em Usar o ajustado.\n- **Créditos:** a tela mostra o previsto antes. Se falhar, nada é cobrado.\n- **Quem vê:** quem cria posts e usa o assistente. Post com texto de aluno não vai para a IA.",
+    "prs": [
+      690
+    ]
+  },
+  {
+    "id": "nov-2027-01-reajuste-e-repasse",
+    "data": "2027-01-02",
+    "titulo": "Reajuste em lote e repasse por membro",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro?aba=planos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Planos, Reajustar alunos leva o preço atual a quem já contratou, com o antes e o depois de cada um. Em Movimentações, Repasse mostra a porcentagem de cada membro sobre o que foi recebido no mês.",
+    "corpo": "- **Reajustar alunos** fica no menu do plano. Pagas e vencidas não mudam, e nada é cobrado nem enviado.\n- **Repasse** é só um relatório: a porcentagem de cada membro sobre o recebido dos alunos dele. Nada é pago nem lançado. Só o Administrador muda a porcentagem.",
+    "prs": [
+      686
     ]
   },
   {
