@@ -21,6 +21,7 @@ import { AberturaDoApp } from '../abertura/AberturaDoApp';
 import { tituloDaPagina } from '../dominio/telas';
 import { AtualizacaoDesktop } from '../desktop/AtualizacaoDesktop';
 import { BarraJanelaPublicaDesktop } from '../desktop/BarraJanelaPublicaDesktop';
+import { rotuloDaJanela } from '../desktop/painelFlutuante';
 import { ErrorBoundaryDesktop } from '../desktop/ErrorBoundaryDesktop';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
@@ -29,6 +30,7 @@ import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
 import { trocarIconeDaAba } from '../abertura/festas';
 import { useTelaEsperando } from '../roteador/areas';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
+import { JanelaDoPainel } from '../treinador/painelFlutuante/JanelaDoPainel';
 import { repassarRedeAoNetInfo } from '../ui/redeNaWeb';
 import { useFestaAgora } from '../ui/EnfeitesDaFesta';
 import { carregarFamilia } from '../tema/fontesDaMarca';
@@ -55,16 +57,24 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 let aberturaJaFeita = false;
 const ABERTURA_NO_CELULAR = Platform.OS !== 'web';
 
+// Só as 6 do texto seguram a abertura; as 15 do nome da marca carregam quando aparecem (`tema/fontesDaMarca`).
+const FONTES = { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, GeistMono_500Medium, GeistMono_600SemiBold };
+
+/** O painel flutuante do app de computador é outra janela com este mesmo pacote: sem sessão, sem rotas e sem a API. */
 export default function Raiz() {
-  // Só as 6 do texto seguram a abertura; as 15 do nome da marca carregam quando aparecem (`tema/fontesDaMarca`).
-  const [fontesProntas, erroFontes] = useFonts({
-    Geist_400Regular,
-    Geist_500Medium,
-    Geist_600SemiBold,
-    Geist_700Bold,
-    GeistMono_500Medium,
-    GeistMono_600SemiBold,
-  });
+  return rotuloDaJanela() === 'painel' ? <RaizDoPainel /> : <RaizDoApp />;
+}
+
+function RaizDoPainel() {
+  const [fontesProntas, erroFontes] = useFonts(FONTES);
+  useEffect(() => {
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
+  return fontesProntas || erroFontes ? <JanelaDoPainel /> : null;
+}
+
+function RaizDoApp() {
+  const [fontesProntas, erroFontes] = useFonts(FONTES);
   const [sessaoPronta, setSessaoPronta] = useState(false);
   const [aberturaViva, setAberturaViva] = useState(ABERTURA_NO_CELULAR && !aberturaJaFeita);
   const fontesOk = fontesProntas || !!erroFontes;

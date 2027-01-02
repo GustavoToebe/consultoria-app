@@ -1577,11 +1577,14 @@ fn rota_emite_sessao(caminho: &str) -> bool {
     matches!(
         path,
         "/auth/login"
+            | "/auth/login/escolher"
+            | "/auth/otp/verificar"
             | "/auth/refresh"
             | "/auth/cadastro-confirmar"
             | "/auth/cadastro-treinador/confirmar"
             | "/auth/trocar-senha"
             | "/eu/senha"
+            | "/eu/senha/criar"
             | "/eu/mfa/ativar"
             | "/eu/mfa/desativar"
             | "/publico/convites/aceitar"
@@ -1749,8 +1752,10 @@ pub async fn sessao_encerrar(
     if let Some(estado_janelas) = app.try_state::<crate::janelas::EstadoJanelas>() {
         estado_janelas.limpar_sessao();
     }
+    // O painel fica: sem sessão ele só mostra "Entre no Overtraining".
+    crate::painel::limpar(&app);
     for (label, janela) in app.webview_windows() {
-        if label != crate::janelas::LABEL_JANELA_PRINCIPAL {
+        if label != crate::janelas::LABEL_JANELA_PRINCIPAL && label != crate::painel::LABEL_PAINEL {
             let _ = janela.close();
         }
     }
@@ -1772,6 +1777,17 @@ mod tests {
     use super::*;
     use std::collections::VecDeque;
     use std::sync::atomic::{AtomicBool, AtomicUsize};
+
+    #[test]
+    fn escolher_a_conta_tambem_abre_sessao_e_o_refresh_nao_chega_a_tela() {
+        let mut corpo = serde_json::json!({ "accessToken": "a", "refreshToken": "r" });
+        assert!(extrair_e_sanitizar_tokens("/auth/login/escolher", &mut corpo).is_some());
+        assert!(corpo.get("refreshToken").is_none());
+
+        for rota in ["/auth/otp/verificar", "/eu/senha/criar"] {
+            assert!(rota_emite_sessao(rota), "{rota}");
+        }
+    }
 
     type ManipuladorMock =
         Arc<dyn Fn(RequisicaoHttpInterna) -> FuturoTransporte<'static> + Send + Sync>;

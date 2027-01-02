@@ -19,6 +19,7 @@ use crate::atualizacao;
 use crate::capa;
 use crate::erro::ErroDesktop;
 use crate::janelas::LABEL_JANELA_PRINCIPAL;
+use crate::painel;
 use crate::sistema::{self, EstadoSistema};
 
 pub const LABEL_JANELA_INICIO: &str = "inicio";
@@ -118,6 +119,7 @@ pub fn iniciar(app: &AppHandle, capa: Option<capa::Lugar>) {
         estado.decidido.send_replace(true);
         let _ = tokio::time::timeout(PRAZO_DA_PRINCIPAL, estado.principal_pronta.notified()).await;
         revelar_principal(&app).await;
+        painel::restaurar(&app);
     });
 }
 

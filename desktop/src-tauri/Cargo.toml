@@ -36,6 +36,10 @@ thiserror = "2"
 url = "2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
+# O controle de música do painel. A mesma versão que o Tauri já traz; só o recurso `Media_Control` é a mais.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Media_Control"] }
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
