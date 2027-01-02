@@ -232,7 +232,10 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
         assertThat(parte.get("valorCentavos").asLong()).isEqualTo(3_334);
         assertThat(parte.get("parcialDeId")).isEqualTo(antes.get("id"));
         assertThat(parte.get("vencimento")).isEqualTo(antes.get("vencimento"));
-        assertThat(parte.get("contratoFechado").asBoolean()).isFalse();
+        // A marca de contrato só vai na resposta do aluno: a linha paga é AVULSA com contratação e mesmo assim não é de contrato.
+        JsonNode doAluno = api.get("/aluno/financeiro", api.convidarEEntrar(admin, aluno), 200).get("historico").get(0);
+        assertThat(doAluno.get("id")).isEqualTo(parte.get("id"));
+        assertThat(doAluno.get("doContrato").asBoolean()).isFalse();
 
         // O segundo toque chega com a versão velha e não lança de novo; outro valor no mesmo pedido é recusado.
         assertThat(api.post(rotaDoParcial(antes), admin, corpo, 200).get("recebimento").get("id")).isEqualTo(parte.get("id"));
@@ -429,7 +432,7 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
         pagarParte(mensalidades(aluno).get(0), 3_000);
         Map<String, Object> troca = new LinkedHashMap<>();
         troca.put("planoComercialId", id(plano("MENSAL", 20_000)));
-        troca.put("efeito", "AGORA");
+        troca.put("efeito", "IMEDIATO");
         troca.put("versao", contratacao.get("versao").asLong());
 
         JsonNode feita = api.post("/contratacoes/" + id(contratacao) + "/trocar-plano", admin, troca, 200);
@@ -533,7 +536,7 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo("DESCONTO_JA_EM_ANDAMENTO");
         Map<String, Object> troca = new LinkedHashMap<>();
         troca.put("planoComercialId", id(plano("MENSAL", 20_000)));
-        troca.put("efeito", "AGORA");
+        troca.put("efeito", "IMEDIATO");
         troca.put("versao", com.get("versao").asLong());
         assertThat(codigo(api.post("/contratacoes/" + id(com) + "/trocar-plano/previa", admin, troca, 409)))
                 .isEqualTo("DESCONTO_PENDENTE");
