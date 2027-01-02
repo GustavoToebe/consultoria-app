@@ -63,6 +63,7 @@ describe('ícone por tipo', () => {
     expect(iconeDoTipo('NOTA_NO_TREINO')).toBe('nota');
     expect(iconeDoTipo('COBRANCA_ATRASADA')).toBe('cobranca');
     expect(iconeDoTipo('ACESSO_PAUSADO')).toBe('pausa');
+    expect(iconeDoTipo('TESTE_GRATIS')).toBe('cobranca');
     expect(iconeDoTipo('REENGAJAMENTO')).toBe('retorno');
     expect(iconeDoTipo('SATISFACAO')).toBe('satisfacao');
     expect(iconeDoTipo('EMBLEMAS')).toBe('conquista');

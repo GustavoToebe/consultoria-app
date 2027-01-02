@@ -37,6 +37,8 @@ import { AvisoProvider } from '../ui/Aviso';
 import { ComFaixaDeAtualizacao } from '../ui/FaixaDeAtualizacao';
 import { capturaDoGatilho } from '../ui/focoDaFolha';
 import '../ui/focoDoTeclado';
+// Anota o link "Escolher plano" do e-mail antes de a guarda redirecionar para a entrada.
+import '../dominio/destinoDoLink';
 import { FAMILIAS } from '../ui/MarcaTitulo';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);

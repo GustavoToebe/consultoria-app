@@ -98,6 +98,25 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
+    test('convite do aluno com a consultoria bloqueada: só a mensagem, sem os campos do 403 no texto', async ({ page }) => {
+      const MENSAGEM = 'O acesso do seu treinador está suspenso. Fale com ele.';
+      await simularApi(page, {
+        'POST /publico/convites/consultar': { corpo: { consultoria: MARCA, primeiroNomeAluno: 'Fictício' } },
+        'POST /publico/convites/aceitar': erroApi(403, MENSAGEM, 'ACESSO_BLOQUEADO', [
+          { field: 'TESTE_ENCERRADO', message: MENSAGEM }, { field: 'PAPEL', message: 'ALUNO' }, { field: 'WHATSAPP_DO_TREINADOR', message: '45999998888' },
+        ]),
+      });
+      await page.goto('/convite');
+      await page.getByLabel('Código do convite', { exact: true }).fill('CODIGO-FICTICIO');
+      await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+      await page.getByLabel('Seu e-mail', { exact: true }).fill('aluno@exemplo.test');
+      await page.getByLabel('Crie uma senha', { exact: true }).fill('senha-ficticia-1');
+      await page.getByLabel('Confirmar senha', { exact: true }).fill('senha-ficticia-1');
+      await page.getByRole('button', { name: 'Criar meu acesso', exact: true }).click();
+      await expect(page.getByText(MENSAGEM, { exact: true })).toBeVisible();
+      await expect(page.getByText(/ALUNO|45999998888/)).toHaveCount(0);
+    });
+
     test('convite do aluno: código vazio e campos do acesso no campo; 404 e 409 no topo; 422 no campo', async ({ page }) => {
       const consulta = rotaTrocavel(erroApi(404, 'Convite não encontrado ou vencido.'));
       const aceite = rotaTrocavel(erroApi(422, 'Dados inválidos.', 'VALIDACAO', [{ field: 'email', message: 'E-mail em formato inválido.' }]));
