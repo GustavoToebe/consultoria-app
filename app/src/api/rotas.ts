@@ -4151,3 +4151,17 @@ export const concluirTarefa = (id: string) =>
   requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/concluir`, { metodo: "POST" });
 export const reabrirTarefa = (id: string) =>
   requisicao<import("./tipos").Tarefa>(`/tarefas/${seg(id)}/reabrir`, { metodo: "POST" });
+
+export const previaDoReajuste = (planoId: string) =>
+  requisicao<import("./financeiroTipos").ReajusteResponse>(`/financeiro/planos/${seg(planoId)}/reajustar/previa`, { metodo: "POST" });
+export const reajustarPlano = (planoId: string, corpo: import("./financeiroTipos").ReajusteRequest) =>
+  requisicao<import("./financeiroTipos").ReajusteResponse>(`/financeiro/planos/${seg(planoId)}/reajustar`, { metodo: "POST", corpo });
+export const repasseDoMes = (mes: string) =>
+  requisicao<import("./financeiroTipos").RepasseResponse>(`/financeiro/repasse?mes=${seg(mes)}`);
+export const previaDoRepasse = (usuarioId: string, mes: string, percentual: number | null) =>
+  requisicao<import("./financeiroTipos").LinhaDoRepasse>(`/financeiro/repasse/${seg(usuarioId)}/previa?mes=${seg(mes)}`, {
+    metodo: "POST",
+    corpo: { percentual },
+  });
+export const definirRepasse = (usuarioId: string, percentual: number | null) =>
+  requisicao<void>(`/financeiro/repasse/${seg(usuarioId)}`, { metodo: "PUT", corpo: { percentual } });

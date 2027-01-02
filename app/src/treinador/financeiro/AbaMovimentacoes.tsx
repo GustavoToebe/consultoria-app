@@ -18,24 +18,27 @@ import { APagar } from './APagar';
 import { ContasDoFinanceiro } from './ContasDoFinanceiro';
 import { Extrato } from './Extrato';
 import { FolhaDeCategorias } from './FolhaDeCategorias';
+import { RepassePorMembro } from './RepassePorMembro';
 import { ResultadoPorCategoria } from './ResultadoPorCategoria';
 
-type Parte = 'extrato' | 'pagar' | 'contas' | 'resultado';
+type Parte = 'extrato' | 'pagar' | 'contas' | 'resultado' | 'repasse';
 const PARTES: { valor: Parte; rotulo: string }[] = [
   { valor: 'extrato', rotulo: 'Extrato' },
   { valor: 'pagar', rotulo: 'A pagar' },
   { valor: 'contas', rotulo: 'Contas' },
   { valor: 'resultado', rotulo: 'Resultado' },
+  { valor: 'repasse', rotulo: 'Repasse' },
 ];
 
 /**
  * Movimentações (a aba que se chamava Lançamentos; o endereço continua `?aba=lancamentos`): o Extrato, o A pagar (`?parte=pagar`),
- * as Contas (`?parte=contas`) e o Resultado (`?parte=resultado`). Contas e categorias são buscadas uma vez aqui e servem às três primeiras. Fechada para "só os próprios alunos".
+ * as Contas (`?parte=contas`), o Resultado (`?parte=resultado`) e o Repasse (`?parte=repasse`, só com `EQUIPE_LER`). Contas e categorias são buscadas uma vez aqui e servem às três primeiras. Fechada para "só os próprios alunos".
  */
 export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
   const { parte: pedida } = useLocalSearchParams<{ parte?: string }>();
-  const parte: Parte = PARTES.find((p) => p.valor === pedida)?.valor ?? 'extrato';
-  const { suporte } = useSessao();
+  const { suporte, pode } = useSessao();
+  const partes = pode('EQUIPE_LER') ? PARTES : PARTES.filter((p) => p.valor !== 'repasse');
+  const parte: Parte = partes.find((p) => p.valor === pedida)?.valor ?? 'extrato';
   const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const contas = useCarregar('contas-do-financeiro', () => contasDoFinanceiro());
   const categorias = useCarregar('categorias-do-financeiro', () => categoriasDoFinanceiro());
@@ -65,8 +68,9 @@ export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
   return (
     <View style={estilos.coluna}>
       <View style={estilos.topo}>
-        <Escolha descricao="Parte de Movimentações" opcoes={PARTES} valor={parte} aoMudar={(p) => router.setParams({ parte: p === 'extrato' ? undefined : p })} />
-        {parte !== 'resultado' && (podeAlterar || parte === 'extrato') ? (
+        {/* Com o Repasse são cinco, que o segmento corta no celular: lá viram chips e quebram linha. */}
+        <Escolha descricao="Parte de Movimentações" chips={celular && partes.length > 4} opcoes={partes} valor={parte} aoMudar={(p) => router.setParams({ parte: p === 'extrato' ? undefined : p })} />
+        {parte !== 'resultado' && parte !== 'repasse' && (podeAlterar || parte === 'extrato') ? (
           <View style={[estilos.acoes, celular ? estilos.noCelular : null]}>
             {parte !== 'contas' ? (
               <>
@@ -86,6 +90,7 @@ export function AbaMovimentacoes({ podeAlterar }: { podeAlterar: boolean }) {
       {parte === 'extrato' ? <Extrato key={extrato.abertura} {...doLancamento} mudancas={extrato.mudancas} /> : null}
       {parte === 'pagar' ? <APagar {...doLancamento} /> : null}
       {parte === 'resultado' ? <ResultadoPorCategoria mudancas={extrato.mudancas} /> : null}
+      {parte === 'repasse' ? <RepassePorMembro podeAlterar={podeAlterar} /> : null}
       {vendoCategorias ? (
         <FolhaDeCategorias podeAlterar={podeAlterar} categorias={categorias} aoFechar={() => setVendoCategorias(false)} aoVerNoExtrato={verNoExtrato}
           mudancas={extrato.mudancas} aoRenomear={mudou} />
