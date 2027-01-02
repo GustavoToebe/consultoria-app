@@ -112,7 +112,7 @@ test('instalador é baixado para arquivo, nunca como texto', () => {
 });
 
 // A CI roda no Windows: o checkout pode trazer CRLF.
-const yml = fs.fs.readFileSync(new URL('../../.github/workflows/desktop.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const yml = fs.readFileSync(new URL('../../.github/workflows/desktop.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 // Cada bloco vai do nome do job até o próximo (o primeiro pedaço, só com o comentário, cai fora).
 const jobs = Object.fromEntries(
   yml
