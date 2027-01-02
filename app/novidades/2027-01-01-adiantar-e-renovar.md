@@ -8,7 +8,7 @@ publico: treinador
 area: Financeiro
 para: [FINANCEIRO_ALTERAR]
 status: publicado
-prs: []
+prs: [680]
 resumo: "Na ficha do aluno, Adiantar mensalidade gera de 1 a 6 mensalidades antes da hora, e Renovar abre o próximo ciclo da parcela única. Os dois mostram o antes e o depois, e nada é cobrado nem enviado na hora."
 link: /treinador/alunos
 ---
