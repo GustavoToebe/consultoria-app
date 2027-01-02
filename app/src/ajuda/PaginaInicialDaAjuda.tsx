@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import {
   BellRing, BookOpen, CalendarClock, CalendarCog, CalendarDays, CircleHelp, CircleUserRound, ClipboardCheck, ClipboardList,
   Dumbbell, FileSignature, FileSpreadsheet, Folder, Globe, HeartPulse, House, Library, ListChecks, MessageSquare, MousePointerClick, PlayCircle, RefreshCw,
-  RotateCcw, Salad, Settings, ShieldCheck, Smile, Sparkles, Store, Trophy, UserPlus, Users, Wallet, WifiOff, Zap, type LucideIcon,
+  RotateCcw, Salad, Settings, ShieldCheck, Smile, Sparkles, Store, Timer, Trophy, UserPlus, Users, Wallet, WifiOff, Zap, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -32,7 +32,7 @@ import { useTutorial } from './ProvedorDoTutorial';
 
 /** Ícone de cada assunto na grade (neutro: a cor é sinal, não enfeite); assunto sem entrada usa o livro. */
 const ICONE_DO_ASSUNTO: Readonly<Record<string, LucideIcon>> = {
-  inicio: House, alunos: Users, importacao: FileSpreadsheet, interessados: UserPlus, agenda: CalendarDays, 'agendas-e-eventos': CalendarCog, tarefas: ListChecks,
+  inicio: House, alunos: Users, importacao: FileSpreadsheet, interessados: UserPlus, agenda: CalendarDays, 'agendas-e-eventos': CalendarCog, tarefas: ListChecks, foco: Timer,
   comunidade: MessageSquare, privacidade: ShieldCheck, pastas: Folder, biblioteca: Library, planos: Dumbbell, 'cardio-e-hiit': HeartPulse,
   registros: ClipboardList, 'treinos-concluidos': Trophy, atualizacoes: RefreshCw, 'regras-de-atencao': BellRing, anamnese: ClipboardCheck,
   automacoes: Zap, 'assistente-de-ia': Sparkles, consultoria: Settings, financeiro: Wallet, contratos: FileSignature, satisfacao: Smile, vitrine: Store, 'vitrine-pagina-publica': Globe,

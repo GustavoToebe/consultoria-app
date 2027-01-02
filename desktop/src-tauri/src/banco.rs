@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::config::{AmbienteDesktop, ConfigDesktop};
 use crate::erro::{ErroDesktop, sanitizar_mensagem};
+use crate::relogio;
 use crate::sessao::{EstadoSessao, ResumoEstadoSessao};
 
 /// Evento emitido para todas as janelas sempre que o resumo da fila de sincronização mudar.
@@ -2019,7 +2020,7 @@ impl EstadoBanco {
 
     /// Abre a conta e a torna a ativa. No computador compartilhado o banco é a própria memória: outra janela que pede a
     /// mesma conta recebe o que já está aberto, em vez de trocá-lo por um vazio. Tudo sob o mesmo lock.
-    fn abrir_conta(
+    pub(crate) fn abrir_conta(
         &self,
         diretorio_bancos: &Path,
         ambiente: AmbienteDesktop,
@@ -2055,6 +2056,13 @@ impl EstadoBanco {
         Ok(info)
     }
 
+    /// A conta do banco aberto agora é esta?
+    pub(crate) fn conta_aberta(&self, hash: &str) -> bool {
+        self.ativo
+            .lock()
+            .is_ok_and(|guarda| guarda.as_ref().is_some_and(|b| b.hash_conta == hash))
+    }
+
     /// Primeiro passo do abrir: pedir outra conta tira a aberta, mesmo que o pedido falhe depois (sessão, pasta, chave).
     fn fechar_outra_conta(
         &self,
@@ -2077,7 +2085,7 @@ impl EstadoBanco {
 
     /// Apaga a conta pelo id, aberta ou não: na abertura do app nenhum banco está aberto, e no "Sair" outra janela
     /// pode já tê-lo fechado.
-    fn apagar_conta(
+    pub(crate) fn apagar_conta(
         &self,
         diretorio_bancos: &Path,
         ambiente: AmbienteDesktop,
@@ -2187,7 +2195,7 @@ fn emitir_sync_estado(app: &AppHandle, resumo: &ResumoFilaSync) {
     let _ = app.emit(EVENTO_SYNC_ESTADO, resumo);
 }
 
-fn resolver_diretorio_bancos(app: &AppHandle) -> Result<PathBuf, ErroDesktop> {
+pub(crate) fn resolver_diretorio_bancos(app: &AppHandle) -> Result<PathBuf, ErroDesktop> {
     let base = app.path().app_local_data_dir().map_err(|_| {
         ErroDesktop::Interno(
             "Não foi possível localizar o diretório de dados do aplicativo.".to_string(),
@@ -2216,6 +2224,10 @@ pub fn banco_abrir_conta(
     let _ = ambiente;
     let ambiente_efetivo = config.ambiente;
     estado.fechar_outra_conta(ambiente_efetivo, &consultoria_id, &usuario_id)?;
+    relogio::fechar_se_outra(
+        &app,
+        &hash_opaco_conta(ambiente_efetivo, &consultoria_id, &usuario_id)?,
+    );
     if let Some(estado_sessao) = app.try_state::<EstadoSessao>() {
         let resumo = estado_sessao.resumo_estado()?;
         validar_conta_com_sessao(&resumo, &consultoria_id, &usuario_id)?;
@@ -2240,6 +2252,8 @@ pub async fn banco_apagar_conta(
     config: State<'_, ConfigDesktop>,
     consultoria_id: String,
     usuario_id: String,
+    // Foco e alarmes saem junto? No "Sair" não: só se calam até a mesma conta entrar.
+    com_relogio: bool,
 ) -> Result<(), ErroDesktop> {
     crate::inicio::aguardar_decisao(&app).await;
     if let Some(estado_sessao) = app.try_state::<EstadoSessao>() {
@@ -2247,6 +2261,7 @@ pub async fn banco_apagar_conta(
         validar_conta_com_sessao(&resumo, &consultoria_id, &usuario_id)?;
     }
     let diretorio_bancos = resolver_diretorio_bancos(&app)?;
+    let relogio = relogio::sair(&app, &consultoria_id, &usuario_id, com_relogio);
     estado.apagar_conta(
         &diretorio_bancos,
         config.ambiente,
@@ -2254,7 +2269,7 @@ pub async fn banco_apagar_conta(
         &usuario_id,
     )?;
     emitir_sync_estado(&app, &ResumoFilaSync::vazio());
-    Ok(())
+    relogio
 }
 
 // Os dois abaixo servem à regra da cópia sem uso, que roda com outra conta (ou nenhuma) na sessão: por isso não há
@@ -2310,6 +2325,10 @@ pub fn banco_fechar_conta(
         })?;
         guarda.take()
     };
+    // Com `limpar_arquivos` a pessoa continua na conta (ligou o computador compartilhado): o relógio já passou à memória.
+    if !limpar_arquivos {
+        relogio::fechar(&app);
+    }
 
     if let Some(banco) = banco_removido
         && limpar_arquivos
@@ -2451,14 +2470,14 @@ pub fn banco_backup_pre_migracao(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::HashMap;
     use std::sync::Mutex;
 
     use super::*;
 
     #[derive(Default)]
-    struct ProvedorChaveMemoria {
+    pub(crate) struct ProvedorChaveMemoria {
         chaves: Mutex<HashMap<(String, String), [u8; TAMANHO_CHAVE_BYTES]>>,
     }
 
@@ -2507,7 +2526,7 @@ mod tests {
         }
     }
 
-    fn diretorio_temporario_teste(nome: &str) -> PathBuf {
+    pub(crate) fn diretorio_temporario_teste(nome: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "overtraining_banco_teste_{nome}_{}",
             Uuid::new_v4()

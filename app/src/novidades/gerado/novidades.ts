@@ -24,6 +24,23 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2027-01-foco-e-relogio",
+    "data": "2027-01-02",
+    "titulo": "Foco, temporizadores e alarmes no aplicativo de computador",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O aplicativo de computador ganhou a tela Foco, com sessões de foco, temporizadores, alarmes e cronômetro.",
+    "corpo": "Fica no menu, em Acompanhamento. Fechar a janela ou o programa não perde nada do que você criou.\n\n- Faça uma sessão de foco de 15, 25, 50 minutos ou outra, ligada a uma tarefa se quiser, e acompanhe a meta do dia.\n- Durante o foco, os avisos do Overtraining ficam guardados e aparecem juntos no fim.\n- Crie alarmes para uma vez ou para os dias da semana. Eles tocam com o aplicativo aberto, mesmo minimizado.",
+    "prs": []
+  },
+  {
     "id": "nov-2027-01-adiantar-e-renovar",
     "data": "2027-01-01",
     "titulo": "Adiante mensalidades e renove a parcela única",

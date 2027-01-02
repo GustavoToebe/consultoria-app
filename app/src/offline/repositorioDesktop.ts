@@ -179,9 +179,12 @@ export interface ContaDoBancoDesktop {
   usuarioId: string;
 }
 
-/** Apaga arquivos, backups e chave da conta, esteja o banco aberto ou não. */
-export function apagarBancoContaDesktop({ consultoriaId, usuarioId }: ContaDoBancoDesktop): Promise<void> {
-  return invocarComandoDesktop<void>('banco_apagar_conta', { consultoriaId, usuarioId });
+/**
+ * Apaga arquivos, backups e chave da conta, esteja o banco aberto ou não. O foco e os alarmes moram em banco à parte: sem
+ * `comRelogio` (o "Sair") eles só se calam e voltam quando a mesma conta entra.
+ */
+export function apagarBancoContaDesktop({ consultoriaId, usuarioId }: ContaDoBancoDesktop, comRelogio = false): Promise<void> {
+  return invocarComandoDesktop<void>('banco_apagar_conta', { consultoriaId, usuarioId, comRelogio });
 }
 
 export interface SituacaoDoBancoEmDisco {

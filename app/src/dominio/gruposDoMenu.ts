@@ -186,6 +186,7 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador/agenda', grupo: 'Acompanhamento' },
   // Só no app de computador (o filtro é do `_layout`).
   { caminho: '/treinador/tarefas', grupo: 'Acompanhamento' },
+  { caminho: '/treinador/foco', grupo: 'Acompanhamento' },
   { caminho: '/treinador/comunidade', grupo: 'Acompanhamento' },
   { caminho: '/treinador/satisfacao', grupo: 'Acompanhamento' },
   { caminho: '/treinador/automacoes', grupo: 'Acompanhamento' },

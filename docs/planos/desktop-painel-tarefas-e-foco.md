@@ -1,6 +1,6 @@
 # App de computador: tarefas, foco, painel e música
 
-Situação: Em andamento · Onde: branch `desktop-tarefas` (PR 1) · Atualizado: 01/01/2027
+Situação: Em andamento · Onde: Tarefas na `main` (PR 1); Foco e relógio na branch `desktop-foco-32` (PR 2) · Atualizado: 02/01/2027
 
 ## Objetivo
 O treinador ganha, só no app de computador, as próprias tarefas, sessão de foco com relógio, um painel por cima dos outros
@@ -29,11 +29,20 @@ Na web e no celular não há menu, rota nem aviso de nada disso. As imagens de r
 | D15 | Atrasada | Pela data: ontem ou antes. A de hoje com a hora já passada continua em Hoje | imagem de referência |
 | D16 | Hora ou repetição sem dia | Preenche o dia de hoje na folha, em vez de mostrar erro | implementação |
 | D17 | Aluno inativo | Pode ganhar tarefa pela ficha; o anonimizado não. A escolha de aluno na folha lista só os ativos | implementação |
+| D18 | Banco do relógio | À parte do banco principal (`bancos/relogio/`, chave própria no cofre): o "Sair" da equipe apaga o principal, e o pedido é que alarmes e histórico se calem e voltem com a mesma conta. Conta excluída ou acesso retirado apaga; no computador compartilhado fica só na memória. Guardado sem prazo | implementação (confirmar o prazo) |
+| D19 | Que hora vale | Alarme na hora local do computador; "hoje", ontem e dias seguidos em Brasília, como o resto do app | implementação (confirmar) |
+| D20 | Atrasou | Tolerância de 30 s; depois disso não toca e aparece "Alarme das 07:00 não tocou" (o mesmo para o temporizador) até "Entendi" | implementação |
+| D21 | Foco que acaba com o programa fechado ou o PC suspenso | Conta inteiro, no dia em que terminou, sem tocar; a tela abre em "Sessão concluída" | implementação (confirmar) |
+| D22 | Avisos no foco | Só com o foco rodando: pausado ou na pausa, chegam na hora. Encerrar antes também mostra os guardados | implementação |
+| D23 | Som | O de alarme do próprio Windows (PlaySound, sem crate nova), repetido por até 5 min. No Mac, só o som da notificação, uma vez | implementação |
+| D24 | Parar e Adiar | No cartão dentro do programa, em toda janela; a notificação do sistema não tem botões | implementação |
+| D25 | Encerrar antes do fim | Os minutos feitos contam | implementação |
+| D26 | Meta do dia | Começa em 60 min | implementação (confirmar) |
 
 ## Passos
-- [ ] 1. Tarefas: banco, API, regras, dados do app e aviso no computador — commit/run: —
-- [ ] 1b. Tarefas: telas (página, folha da tarefa, menu, "Criar tarefa" na ficha) — commit/run: —
-- [ ] 2. Foco e relógio (Rust conta pelo horário de término; banco local por conta) — commit/run: —
+- [x] 1. Tarefas: banco, API, regras, dados do app e aviso no computador — na `main`, com as telas em `dd329461f`
+- [x] 1b. Tarefas: telas (página, folha da tarefa, menu, "Criar tarefa" na ficha) — `dd329461f`
+- [ ] 2. Foco e relógio (Rust conta pelo horário de término; banco local por conta) — escrito na branch, sem commit; falta testar (evidência abaixo)
 - [ ] 3. Painel flutuante (janela Tauri, capability própria, olho esconde nomes e títulos, medir CPU e memória) — commit/run: —
 - [ ] 4. Música, só Windows (`GlobalSystemMediaTransportControlsSessionManager`; se precisar do crate `windows`, avisar versão e quanto o instalador cresce antes) — commit/run: —
 
@@ -47,6 +56,22 @@ mudados e `e2e/desktop-atualizacao.spec.ts` (38 de 38). Suítes completas ficam 
 Evidência do passo 1b (01/01/2027, estado local sem commit, mesma validade): `e2e/desktop-tarefas.spec.ts` (Tauri simulado; 390, 1280 e
 1366 px, claro e escuro) 21 de 21 e mais 5 vezes (105 de 105); specs da ficha, do menu, da Ajuda e da atualização do programa 237 de 237
 (10 pulados); a guarda de rotas (`sem-faixa-vazia`); jest das áreas mexidas, typecheck e lint dos arquivos. Não aberto no programa real.
+
+Evidência do passo 2 (02/01/2027, estado local sem commit, base 456433b90; vale até mudar o código do relógio): **incompleta**. Passaram o
+typecheck, o lint dos arquivos mudados e 51 suítes do jest (527 testes) das áreas mexidas, estas antes do último ajuste (foco no primeiro
+erro dos formulários). **Não rodaram, por falta de memória no PC:** `cargo test` (a única tentativa parou em 3 erros de tipo, corrigidos e
+ainda não recompilados), `cargo clippy` e `e2e/desktop-foco.spec.ts`. Nenhuma tela foi vista renderizada e nada foi aberto no programa real.
+Não mesclar antes de esses três passarem e de as capturas serem conferidas.
+
+## Foco e relógio: como funciona
+- `desktop/src-tauri/src/relogio_motor.rs`: a regra pura (foco, temporizadores, alarmes, cronômetro, o que se perdeu), sem relógio próprio:
+  recebe o "agora". A contagem usa um relógio que não muda com a hora do sistema e inclui a suspensão; entre uma abertura e outra do
+  programa, o horário de término. `relogio.rs`: banco cifrado, tique de 1 s, som, notificação e os comandos `relogio_abrir` e `relogio_agir`.
+- O retrato inteiro sai no evento `overtraining:relogio` só quando algo muda (`null` = a conta fechou), para todas as janelas. A tela
+  (`desktop/relogioDesktop`) descarta retrato com `ordem` menor e anda o tempo sozinha. Textos e validação: `dominio/relogio`.
+- `treinador/foco/AvisosDoRelogio`, no layout do treinador, abre o relógio de quem entrou e mostra os cartões. Tela: `TelaFoco`
+  (`/treinador/foco`, `?aba=temporizador|alarmes|cronometro`).
+- `sistema_notificar` guarda o aviso durante o foco (`guardada: true`); o relógio notifica por dentro, sem a deduplicação de 60 s.
 
 ## Contrato das Tarefas (para a tela)
 
@@ -84,10 +109,6 @@ Evidência do passo 1b (01/01/2027, estado local sem commit, mesma validade): `e
 - Texto da Ajuda (`ajuda/conteudo.ts`) e PDFs dos guias entram junto da tela.
 
 ## Notas para os próximos passos
-- Foco: 15, 25, 50 min ou outro, tarefa e pausa opcionais; minutos, meta, ontem e dias seguidos só para a própria pessoa, sem XP.
-  Durante o foco, segurar só os avisos do Overtraining (o aviso de tarefa passa a respeitar isso na PR 2); alarme e temporizador tocam sempre.
-- Alarmes: não tocar atrasado ("Alarme das 07:00 não tocou"); um id de `sistema_notificar` por disparo (há deduplicação de 60 s).
-  Som do sistema, testado com a janela escondida. A tela diz que o app precisa estar aberto e oferece "Iniciar com o sistema".
 - Painel: uma só janela, tipo novo em `janelas.rs`, sem arquivos, tokens nem banco; quem busca é a principal. Sem peso, saúde, dieta nem cobrança.
 - Música: nada do que toca sai do computador nem vai a log; preferência para desligar. Mac: sem promessa, registrar o que se descobrir.
 
@@ -95,5 +116,7 @@ Evidência do passo 1b (01/01/2027, estado local sem commit, mesma validade): `e
 - Delegar tarefa; excluir tarefa (D14); fila offline de tarefas; qualquer publicação do programa.
 
 ## O que ficou para trás
-- A busca global não acha Tarefas: o catálogo dela (`dominio/telas`) é o mesmo da web, onde a tela não existe.
+- A busca global não acha Tarefas nem Foco: o catálogo dela (`dominio/telas`) é o mesmo da web, onde a tela não existe.
 - Tarefa que cita o nome do aluno no título sem estar ligada a ele não é apagada na anonimização.
+- Foco: mudar a hora do sistema com o programa fechado não dá para perceber (vale a hora nova); parar ou adiar pela notificação do
+  sistema não existe; no Mac o som toca uma vez.
