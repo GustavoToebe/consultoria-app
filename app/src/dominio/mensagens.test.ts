@@ -1,7 +1,8 @@
 import type { ConversaResumo, MensagemDaConversa } from '../api/tipos';
 import {
   autorDaMensagem, conexaoNaTela, devolverAoRascunho, filtrosDasConversas, juntarMensagens, juntarPrimeiraPagina, juntarProximaPagina, linhaDaPessoa,
-  linhasDaConversa, linkParaOCelular, motivoDoEnvio, nomeDaConversa, nomeNoCirculo, previaDaConversa, quandoFoi, respostaLivreAte, trocarNaLista,
+  linhasDaConversa, linkParaOCelular, motivoDoEnvio, nomeDaConversa, nomeNoCirculo, previaDaConversa, quandoFoi, respostaLivreAte, temNumeroConectado,
+  trocarNaLista,
 } from './mensagens';
 
 const HOJE = '2026-12-29';
@@ -149,4 +150,9 @@ describe('a conversa', () => {
     expect(devolverAoRascunho('oi', '')).toBe('oi');
     expect(devolverAoRascunho('oi', 'tudo?')).toBe('oi\ntudo?');
   });
+});
+
+test('só há número conectado com a conexão de pé; sem saber, não há', () => {
+  for (const s of ['CONECTADA', 'TRAZENDO', 'ATENCAO'] as const) expect(temNumeroConectado(s)).toBe(true);
+  for (const s of ['NAO_CONECTADA', 'CONECTANDO', 'DESCONECTADA', 'ERRO', 'SUSPENSA', undefined] as const) expect(temNumeroConectado(s)).toBe(false);
 });

@@ -14,7 +14,7 @@ export interface LinhaDoSobre {
 export const alunoDesde = (desde: string): string => `Aluno desde ${desde.slice(5, 7)}/${desde.slice(0, 4)}`;
 
 /** As linhas do "Sobre o aluno". Bloco ausente (sem permissão na origem) não vira linha; bloco sem dado diz que não há. */
-export function linhasDoSobre({ ultimoTreino: treino, atualizacao, plano, compromisso }: SobreAConversa, hoje: string): LinhaDoSobre[] {
+export function linhasDoSobre({ ultimoTreino: treino, atualizacao, plano, compromisso }: SobreAConversa, hoje: string, soAlunosProprios = false): LinhaDoSobre[] {
   const linhas: LinhaDoSobre[] = [];
   if (treino) {
     linhas.push(treino.data
@@ -42,7 +42,9 @@ export function linhasDoSobre({ ultimoTreino: treino, atualizacao, plano, compro
     const { inicio, tipo } = compromisso;
     linhas.push({
       id: 'compromisso', titulo: 'Próximo compromisso',
-      detalhe: inicio ? `${dataCurta(dataEmBrasilia(inicio))}, ${horaEmBrasilia(inicio)} · ${nomeDoCompromisso({ tipo: tipo ?? 'OUTRO' })}` : 'Nada marcado',
+      detalhe: inicio ? `${dataCurta(dataEmBrasilia(inicio))}, ${horaEmBrasilia(inicio)} · ${nomeDoCompromisso({ tipo: tipo ?? 'OUTRO' })}`
+        // Com a trava dos próprios alunos a API só olha a agenda de quem pede.
+        : soAlunosProprios ? 'Nada marcado na sua agenda' : 'Nada marcado',
     });
   }
   return linhas;
