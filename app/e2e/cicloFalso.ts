@@ -40,6 +40,11 @@ export function rotasDoCiclo(ciclo: { atual: CicloDaAluna }) {
       };
       return json(route, ciclo.atual);
     },
+    // Como a API: os registros ficam, e a escolha do que o treinador vê volta a Nada.
+    'POST /aluno/ciclo/desativar': (_p: unknown, route: Route) => {
+      ciclo.atual = { ...ciclo.atual, ativo: false, compartilhamento: 'NADA', compartilhamentoEm: null };
+      return json(route, ciclo.atual);
+    },
     'POST /aluno/ciclo/convite/dispensar': (_p: unknown, route: Route) => {
       ciclo.atual = { ...ciclo.atual, mostrarConvite: false, avisoDeRevisaoNoInicio: false };
       return route.fulfill({ status: 204 });

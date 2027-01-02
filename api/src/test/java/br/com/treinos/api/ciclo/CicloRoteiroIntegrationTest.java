@@ -68,9 +68,8 @@ class CicloRoteiroIntegrationTest extends AbstractIntegrationTest {
         api = new ApiDeTeste(mvc, json);
         treinador = api.novoTreinador();
         JsonNode marca = api.get("/consultoria", treinador, 200);
-        api.put("/consultoria/marca", treinador, Map.of("nome", "Consultoria Teste Aurora",
-                "corPrimaria", marca.path("corPrimaria").asString(), "fonteTitulo", marca.path("fonteTitulo").asString(),
-                "temaPadrao", marca.path("temaPadrao").asString(), "versao", marca.path("versao").asLong()), 200);
+        api.put("/consultoria/marca", treinador, Map.of("nome", "Consultoria Teste Aurora", "corPrimaria", "#C62828",
+                "fonteTitulo", "PADRAO", "temaPadrao", "CLARO", "versao", marca.path("versao").asLong()), 200);
         ana = api.criarAluno(treinador, "Ana Fictícia");
         bia = api.criarAluno(treinador, "Bia Fictícia");
         loginDaAna = api.convidarEEntrar(treinador, ana);
