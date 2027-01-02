@@ -84,7 +84,8 @@ public class CicloMenstrualService {
 
     /** O único lugar que decide o que vale: sem a data da escolha dela, desligada ou outro sexo, nada. */
     private static CompartilhamentoDoCiclo nivel(Aluno aluno) {
-        boolean escolheu = aluno.getSexo() == Sexo.FEMININO && aluno.getCicloAtivadoEm() != null && aluno.getCicloCompartilhamentoEm() != null;
+        boolean escolheu = aluno.getSexo() == Sexo.FEMININO && aluno.getCicloAtivadoEm() != null && aluno.getCicloCompartilhamentoEm() != null
+                && aluno.getCicloCompartilhamento() != null;
         return escolheu ? aluno.getCicloCompartilhamento() : CompartilhamentoDoCiclo.NADA;
     }
 

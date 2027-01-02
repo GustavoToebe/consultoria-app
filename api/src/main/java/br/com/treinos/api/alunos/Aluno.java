@@ -235,7 +235,7 @@ public class Aluno {
     @Column(name = "ciclo_mostrar_fases", nullable = false)
     private boolean cicloMostrarFases = true;
 
-    /** O que a equipe vê (V542). Só {@code CicloMenstrualService.nivel} decide o que vale: nulo depende do consentimento. */
+    /** O que a equipe vê (V542). Só {@code CicloMenstrualService.nivel} decide o que vale: sem a data da escolha, nada. */
     @OptimisticLock(excluded = true)
     @Enumerated(EnumType.STRING)
     @Column(name = "ciclo_compartilhamento")

@@ -345,6 +345,9 @@ class CicloPrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(dela.path("dias")).hasSize(1);
         api.post("/aluno/ciclo/ativar", login, ApiDeTeste.ligarOCiclo("TUDO"), 200);
         assertThat(daEquipe().path("dias")).hasSize(1);
+        // Data sem nível (estado que nenhuma rota grava) também fecha, nunca abre.
+        banco.update("update aluno set ciclo_compartilhamento = null where id = ?", aluna);
+        assertThat(daEquipe().toString()).isEqualTo(FECHADO);
     }
 
     // ---- a autorização: o nível que ela escolheu, com a data (E4) ----
