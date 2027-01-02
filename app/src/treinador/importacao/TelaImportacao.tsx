@@ -954,7 +954,6 @@ function CelulaDaPlanilha({ largura, linha, coluna, valor, ajustada, cortada, er
 export function ZonaDeArquivo({ arquivo, aoEscolher, erro, tamanho: porte }: {
   arquivo: ArquivoEscolhido | null; aoEscolher: (arquivo: ArquivoEscolhido) => void; erro?: string | null; tamanho?: 'grande';
 }) {
-  const { cores } = useTema();
   const grande = porte === 'grande';
   const idDaEntrada = `arquivo-da-planilha-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [convertendoDesktop, setConvertendoDesktop] = useState(false);
@@ -989,19 +988,17 @@ export function ZonaDeArquivo({ arquivo, aoEscolher, erro, tamanho: porte }: {
       }
     };
     return (
-      <View style={estilos.coluna}>
-        <ZonaSoltarArquivos
-          multiplos={false}
-          filtros={[{ nome: 'Planilhas', extensoes: ['xlsx', 'csv'] }]}
-          titulo="Arraste a planilha aqui"
-          descricao="XLSX ou CSV · até 900 KB. O arquivo só é enviado após sua confirmação."
-          rotuloConfirmar="Usar este arquivo"
-          carregando={convertendoDesktop}
-          aoConfirmar={confirmarDesktop}
-        />
-        {erroDesktop ? <Texto cor={cores.perigo} accessibilityLiveRegion="polite">{erroDesktop}</Texto> : null}
-        {arquivo && problema ? <Texto cor={cores.perigo} accessibilityLiveRegion="polite">{`${arquivo.nome}: ${problema}`}</Texto> : null}
-      </View>
+      <ZonaSoltarArquivos
+        multiplos={false}
+        filtros={[{ nome: 'Planilhas', extensoes: ['xlsx', 'csv'] }]}
+        oQue="a planilha"
+        formatos="XLSX ou CSV"
+        limite="até 900 KB"
+        rotuloConfirmar="Usar este arquivo"
+        carregando={convertendoDesktop}
+        erros={erroDesktop ? [{ motivo: erroDesktop }] : arquivo && problema ? [{ nome: arquivo.nome, motivo: problema }] : []}
+        aoConfirmar={confirmarDesktop}
+      />
     );
   }
   return (

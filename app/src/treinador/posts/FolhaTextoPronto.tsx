@@ -1,13 +1,12 @@
-import { Image } from 'expo-image';
-import { ArrowDown, ArrowUp, Check, ImagePlus, X } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Check, ImageUp } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { DadosDoPost, DocumentoDoPost } from '../../api/posts';
-import { escolherFotos, FotoRecusada, type FotoPronta } from '../../aluno/atualizacao/fotos/prepararFoto';
+import type { FotoPronta } from '../../aluno/atualizacao/fotos/prepararFoto';
 import { NOME_DO_AGENTE } from '../../dominio/agente';
 import {
-  comEstilo, contagemDePaginas, escritoNaPagina, LIMITES_DA_IMAGEM_DO_POST, logoDaPagina, moverPagina, novaPagina, PAGINAS_MAXIMAS, paletasDoPost,
+  comEstilo, contagemDePaginas, escritoNaPagina, FORMATOS_DA_IMAGEM_DO_POST, LIMITE_DAS_IMAGENS_DO_POST, LIMITES_DA_IMAGEM_DO_POST, logoDaPagina, moverPagina, novaPagina, PAGINAS_MAXIMAS, paletasDoPost,
   problemasDaPagina, textoDoProblema, TIPOS_DE_PAGINA, type MarcaDoPost, type PaginaEmEdicao,
 } from '../../dominio/post';
 import { comPapeis, dividirTexto, lugaresDasImagens, motivoDoTexto, nomeDoTexto, podeAjustar } from '../../dominio/textoPronto';
@@ -16,20 +15,18 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
-import { textoDoErro } from '../../ui/erros';
-import { Alerta } from '../../ui/Estados';
+import { EnvioDeImagens } from '../../ui/EnvioDeImagens';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
-import { useEnderecoDoBlob } from '../../ui/ImagemProtegida';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { CompararAjuste, PedirAjuste, useAjusteDoTexto } from './AjusteDoTexto';
 import { EscolhaDoEstilo } from './EscolhaDoEstilo';
 import { PreviaDaPagina } from './PreviaDaPagina';
+import { useEnvioDeImagens } from './useEnvioDeImagens';
 
 const MINIATURA = 72;
-const LADO_DA_FOTO = 88;
+const MAXIMO = `O post tem até ${PAGINAS_MAXIMAS} imagens.`;
 
 export interface LugarDaFoto { pagina: number; foto: FotoPronta }
 /** O que a folha devolve ao editor; `fotos`: o que ainda vai subir, na página de cada uma. */
@@ -51,8 +48,10 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
   const { cores } = useTema();
   const [texto, setTexto] = useState('');
   const [fotos, setFotos] = useState<FotoEscolhida[]>([]);
-  const [escolhendo, setEscolhendo] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const envio = useEnvioDeImagens({
+    vagas: PAGINAS_MAXIMAS - fotos.length, limites: LIMITES_DA_IMAGEM_DO_POST, motivoDaSobra: MAXIMO,
+    aoReceber: (novas) => setFotos((atuais) => [...atuais, ...novas.map((foto) => ({ id: novoUid(), foto }))]),
+  });
   // O começo é o estilo Manchete em fundo claro; daqui a pessoa troca, e no editor troca tudo.
   const [aparencia, setAparencia] = useState<DocumentoDoPost>(() => ({ ...comEstilo(base, 'MANCHETE', marca), cores: paletasDoPost(marca.corPrimaria)[1].cores }));
   const [paginas, setPaginas] = useState<PaginaEmEdicao[] | null>(null);
@@ -61,26 +60,13 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
   const comAjuste = comOver && podeAjustar(base.paginas);
   const ajuste = useAjusteDoTexto(texto, comAjuste);
   const { proposta } = ajuste;
-  const motivo = escolhendo ? 'Preparando as imagens.' : ajuste.ajustando ? `Espere o ${NOME_DO_AGENTE} terminar.` : motivoDoTexto(dividido, fotos.length);
+  const motivo = envio.preparando ? 'Preparando as imagens.' : ajuste.ajustando ? `Espere o ${NOME_DO_AGENTE} terminar.` : motivoDoTexto(dividido, fotos.length);
   const baixar = async (id: string): Promise<Blob> => {
     const foto = fotos.find((f) => f.id === id)?.foto;
     if (!foto) throw new Error('Imagem fora da folha.');
     return foto.arquivo ?? (await fetch(foto.uri)).blob();
   };
 
-  const adicionar = async () => {
-    setErro(null);
-    setEscolhendo(true);
-    try {
-      const { fotos: novas, recusa } = await escolherFotos('galeria', PAGINAS_MAXIMAS - fotos.length, LIMITES_DA_IMAGEM_DO_POST);
-      setFotos((atuais) => [...atuais, ...novas.map((foto) => ({ id: novoUid(), foto }))].slice(0, PAGINAS_MAXIMAS));
-      setErro(recusa);
-    } catch (e) {
-      setErro(e instanceof FotoRecusada ? e.message : textoDoErro(e));
-    } finally {
-      setEscolhendo(false);
-    }
-  };
   const montar = () => {
     const lugares = lugaresDasImagens(dividido.paginas.length);
     setPaginas(comPapeis(dividido.paginas.map((p, i) => novaPagina({ ...p, imagemId: fotos[lugares.indexOf(i)]?.id ?? null }))));
@@ -99,29 +85,16 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
         ) : <Botao rotulo="Montar as páginas" desabilitado={motivo !== null} motivo={motivo ?? undefined} aoTocar={montar} />}>
         {proposta ? <CompararAjuste proposta={proposta} /> : (
         <View style={estilos.corpo}>
-          <Campo rotulo="Seu texto" valor={texto} aoMudar={(t) => { setTexto(t); ajuste.limparErro(); }} linhas={12} editable={!ajuste.ajustando}
+          <Campo rotulo="Seu texto" valor={texto} aoMudar={(t) => { setTexto(t); ajuste.limparErro(); }} linhas={5} editable={!ajuste.ajustando}
             ajuda="Uma linha em branco começa outra página. Também vale “Página 1”, “Slide 1” ou “1/10”. Com “Legenda:” no fim, o resto vai para a legenda." />
           {comAjuste && texto.trim() ? <PedirAjuste texto={texto} ajuste={ajuste} aoPedir={() => void ajuste.ajustar(base.paginas)} /> : null}
           <View style={estilos.grupo}>
             <Texto variante="rotulo">Imagens (opcional)</Texto>
-            <View role="list" aria-label="Imagens do post" style={estilos.fotos}>
-              {fotos.map((f, i) => (
-                <View role="listitem" key={f.id} style={[estilos.foto, { borderColor: cores.divisor }]}>
-                  <Miniatura foto={f.foto} nome={`Imagem ${i + 1}`} />
-                  <View style={[estilos.tirar, { backgroundColor: cores.superficie }]}>
-                    <IconeBotao compacto Icone={X} rotulo={`Tirar a imagem ${i + 1}`} aoTocar={() => setFotos(fotos.filter((x) => x.id !== f.id))} />
-                  </View>
-                </View>
-              ))}
-              {fotos.length < PAGINAS_MAXIMAS ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Adicionar imagens" disabled={escolhendo} onPress={() => void adicionar()}
-                  style={(estado) => [estilos.foto, estilos.mais, { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.superficie }]}>
-                  <ImagePlus size={24} color={cores.acao} />
-                </Pressable>
-              ) : null}
-            </View>
             <Texto variante="suave">Uma por página, na ordem, a partir da segunda.</Texto>
-            {erro ? <Alerta tom="perigo" texto={erro} /> : null}
+            <EnvioDeImagens Icone={ImageUp} oQue="as imagens" botao="Escolher imagens" formatos={FORMATOS_DA_IMAGEM_DO_POST} limite={LIMITE_DAS_IMAGENS_DO_POST}
+              imagens={fotos.map((f) => ({ chave: f.id, uri: f.foto.uri }))} rotuloDaGrade="Imagens do post" nome="Imagem" rotuloDeTirar="Tirar a imagem" rotuloDoMais="Adicionar mais imagens"
+              aoEscolher={envio.aoEscolher} aoSoltar={envio.aoSoltar} aoTirar={(i) => setFotos(fotos.filter((_, j) => j !== i))}
+              carregando={envio.preparando} erros={envio.erros} cheia={fotos.length >= PAGINAS_MAXIMAS ? MAXIMO : undefined} />
           </View>
           <Texto variante="suave">
             {`Montar as páginas não muda nenhuma palavra nem gasta créditos.${comOver ? ` No editor, “Refazer” pede ao ${NOME_DO_AGENTE} outra versão de uma página.` : ''}`}
@@ -176,19 +149,9 @@ export function FolhaTextoPronto({ documento: base, marca, comOver, aoUsar, aoFe
   );
 }
 
-function Miniatura({ foto, nome }: { foto: FotoPronta; nome: string }) {
-  const { endereco } = useEnderecoDoBlob(foto.arquivo ?? undefined);
-  const uri = foto.arquivo ? endereco : foto.uri;
-  return uri ? <Image source={{ uri }} contentFit="cover" accessibilityLabel={nome} style={StyleSheet.absoluteFill} /> : null;
-}
-
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(3) },
   grupo: { gap: espaco(1) },
-  fotos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  foto: { width: LADO_DA_FOTO, height: LADO_DA_FOTO, borderWidth: 1, borderRadius: RAIO_CONTROLE, overflow: 'hidden' },
-  mais: { borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  tirar: { position: 'absolute', top: 2, right: 2, borderRadius: RAIO_CONTROLE },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(1), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   miniatura: { width: MINIATURA + 2, borderWidth: 1, borderRadius: 6, overflow: 'hidden' },
   textos: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: espaco(0.25) },

@@ -10,3 +10,8 @@ export const MENSAGEM_SELETOR_NAO_ABRIU = 'A galeria não abriu neste aparelho.'
 export function seletorNaoAbriu({ ms, saiuDaFrente }: { ms: number; saiuDaFrente: boolean }): boolean {
   return !saiuDaFrente && ms < CANCELAMENTO_NA_HORA_MS;
 }
+
+/** Os arquivos que passaram do limite, numa linha só: os dois primeiros nomes e quantos mais. */
+export function nomesDosArquivos(nomes: readonly string[]): string {
+  return nomes.length <= 3 ? nomes.join(', ') : `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}`;
+}

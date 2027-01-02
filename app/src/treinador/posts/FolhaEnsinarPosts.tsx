@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { aprenderComPosts, previsaoDoAprendizado } from '../../api/posts';
 import { comoEuTrabalho, salvarSecaoDoMetodo } from '../../api/rotas';
-import { escolherFotos, FotoRecusada, prepararArquivosDeFoto, type FotoPronta, type FotosEscolhidas } from '../../aluno/atualizacao/fotos/prepararFoto';
+import type { FotoPronta } from '../../aluno/atualizacao/fotos/prepararFoto';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { NOME_DO_AGENTE } from '../../dominio/agente';
 import {
@@ -16,7 +16,6 @@ import { comSecao, erroComALinha, erroDaSecao, linhasDoTexto, usoDosCombinados }
 import { inteiroComMilhar, plural } from '../../dominio/formatos';
 import { textoDoConsumo } from '../../dominio/post';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
-import type { ErroDoEnvio } from '../../ui/AreaDeEnvio';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -33,6 +32,7 @@ import { TextoGuardado } from '../agente/trabalho/EditorDaSecao';
 import { GruposDoAprendizado } from './GruposDoAprendizado';
 import { PassoDosPosts } from './PassoDosPosts';
 import { descartarPrints, postsParaLer } from './postsParaLer';
+import { useEnvioDeImagens } from './useEnvioDeImagens';
 
 const COMO_EU_TRABALHO = '/treinador/configuracoes/assistente-de-ia?aba=trabalho';
 const CHAVE_DO_METODO = 'ensinar-posts-metodo';
@@ -52,8 +52,6 @@ export function FolhaEnsinarPosts({ aoFechar }: { aoFechar: () => void }) {
   const inicial = useCarregar('ensinar-posts-previsao', () => previsaoDoAprendizado(0, 0));
   const [legendas, setLegendas] = useState<string[]>(['']);
   const [prints, setPrints] = useState<FotoPronta[]>([]);
-  const [errosDosPrints, setErrosDosPrints] = useState<ErroDoEnvio[]>([]);
-  const [preparando, setPreparando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [lendo, setLendo] = useState(false);
   /** O que está nos campos; nulo = o que já vale, sem mudança. */
@@ -81,13 +79,16 @@ export function FolhaEnsinarPosts({ aoFechar }: { aoFechar: () => void }) {
 
   const caracteres = caracteresDasLegendas(legendas);
   const posts = legendasEscritas(legendas).length + prints.length;
+  const vagas = MAXIMO_DE_POSTS - posts;
+  // Na escolha vale o teto de um print só; `postsParaLer` encolhe de novo quando são muitos.
+  const envio = useEnvioDeImagens({ vagas, limites: { bytesMaximo: bytesPorPrint(1) }, motivoDaSobra: `São até ${MAXIMO_DE_POSTS} posts.`, aoReceber: (novos) => setPrints((atuais) => [...atuais, ...novos]) });
   const previsto = useCarregar(confirmando ? `ensinar-posts-${caracteres}-${prints.length}` : null, () => previsaoDoAprendizado(caracteres, prints.length));
   const conta = previsto.dadosDeOutraChave ? undefined : previsto.dados;
   const cabem = m ? linhasQueCabem(m) : 0;
   const semCredito = !!inicial.dados && inicial.dados.disponivel < inicial.dados.minimo;
   const motivoDeNaoLer = semCredito ? 'Faltam créditos.'
     : !cabem ? 'Abra espaço no Como eu trabalho.'
-      : preparando ? 'Espere os prints ficarem prontos.' : erroDoEnvio(legendas, prints.length);
+      : envio.preparando ? 'Espere os prints ficarem prontos.' : erroDoEnvio(legendas, prints.length);
   const pronto = !!secao && (noResultado || !!inicial.dados);
   const temItem = !!paraGuardar(grupos);
 
@@ -97,24 +98,6 @@ export function FolhaEnsinarPosts({ aoFechar }: { aoFechar: () => void }) {
     : alterado ? undefined
       : { titulo: 'Sair sem ler?', mensagem: 'As legendas e os prints que você trouxe se perdem.', sair: 'Sair sem ler', continuar: 'Continuar aqui' });
   const irPara = (posts: boolean) => { setErro(null); setRefazendo(posts); setPasso((p) => p + 1); };
-
-  const receber = async (escolher: () => Promise<FotosEscolhidas>, sobra?: string) => {
-    setErrosDosPrints([]);
-    setPreparando(true);
-    try {
-      const { fotos, recusadas = [] } = await escolher();
-      if (!aberta.current) { descartarPrints(fotos); return; }
-      setPrints((atuais) => [...atuais, ...fotos]);
-      setErrosDosPrints([...recusadas, ...(sobra ? [{ motivo: sobra }] : [])]);
-    } catch (e) {
-      setErrosDosPrints([{ motivo: e instanceof FotoRecusada ? e.message : textoDoErro(e) }]);
-    } finally {
-      setPreparando(false);
-    }
-  };
-  // Na escolha vale o teto de um print só; `postsParaLer` encolhe de novo quando são muitos.
-  const limites = { bytesMaximo: bytesPorPrint(1) };
-  const vagas = MAXIMO_DE_POSTS - posts;
 
   const ler = async () => {
     if (lendo) return;
@@ -221,11 +204,10 @@ export function FolhaEnsinarPosts({ aoFechar }: { aoFechar: () => void }) {
               <LinhaDeAcoes><Botao rotulo="Abrir Como eu trabalho" tipo="secundario" aoTocar={() => { descartar(); router.push(COMO_EU_TRABALHO); }} /></LinhaDeAcoes>
             </Alerta>
           ) : null}
-        <PassoDosPosts legendas={legendas} prints={prints} vagas={vagas} leImagem={inicial.dados!.leImagem} travado={lendo} preparando={preparando} erros={errosDosPrints}
+        <PassoDosPosts legendas={legendas} prints={prints} vagas={vagas} leImagem={inicial.dados!.leImagem} travado={lendo} preparando={envio.preparando} erros={envio.erros}
           aoMudarLegenda={(i, t) => { setErro(null); setLegendas(comCampoLivre(legendas.map((l, j) => (j === i ? t : l)), prints.length)); }}
           aoTirarLegenda={(i) => setLegendas(comCampoLivre(legendas.filter((_, j) => j !== i), prints.length))}
-          aoEscolher={() => void receber(() => escolherFotos('galeria', vagas, limites))}
-          aoSoltar={(arquivos) => void receber(() => prepararArquivosDeFoto(arquivos.slice(0, vagas), limites), arquivos.length > vagas ? `Só ${vagas} entraram: o limite é ${MAXIMO_DE_POSTS} posts.` : undefined)}
+          aoEscolher={envio.aoEscolher} aoSoltar={envio.aoSoltar}
           aoTirarPrint={(i) => {
             descartarPrints([prints[i]]);
             setPrints(prints.filter((_, j) => j !== i));
