@@ -43,17 +43,22 @@ const EVENTOS: Record<string, EventoDoGoogle[]> = {
   op3: [],
 };
 
+/** O estado do Google de mentira. */
+interface Servidor { outras: { ligadas: boolean } | null; escolhidas: string[]; ligada: boolean; incompleto: boolean }
+
 interface Opcoes {
   largura?: number; caminho?: string; escuro?: boolean;
   /** `null`: a consultoria não está liberada. */
   outras?: { ligadas: boolean } | null;
-  escolhidas?: string[]; conta?: Partial<ConexaoGoogleAgenda>; rotas?: RespostasApi;
+  escolhidas?: string[]; conta?: Partial<ConexaoGoogleAgenda>;
+  /** Função quando a rota lê o estado: ela pode responder antes de `abrir` devolver o `srv`. */
+  rotas?: RespostasApi | ((srv: Servidor) => RespostasApi);
   /** O que a API responde quando o Google devolve o código. */
   aoVoltar?: { status: number; codigo: string };
 }
 
 async function abrir(page: Page, o: Opcoes = {}) {
-  const srv = { outras: o.outras === undefined ? { ligadas: false } : o.outras, escolhidas: o.escolhidas ?? [], ligada: true, incompleto: false };
+  const srv: Servidor = { outras: o.outras === undefined ? { ligadas: false } : o.outras, escolhidas: o.escolhidas ?? [], ligada: true, incompleto: false };
   const conta = (): ConexaoGoogleAgenda => ({
     situacao: srv.ligada ? 'CONECTADA' : 'DESCONECTADA', conectadoEm: srv.ligada ? '2026-10-05T12:00:00Z' : null, sincronizadoEm: srv.ligada ? '2026-10-19T14:57:00Z' : null,
     mostrarTitulo: true, sincronizaDeVolta: srv.ligada, mudancas: 0, falha: null, ...(srv.outras ? { outrasAgendas: srv.outras } : {}), ...o.conta,
@@ -93,7 +98,7 @@ async function abrir(page: Page, o: Opcoes = {}) {
     'PUT /agenda/google/outras/agendas': (p, route) => { srv.escolhidas = (p.corpo as { escolhidas: string[] }).escolhidas; return seLigada(route, agendas); },
     'GET /agenda/google/outras/eventos': (_p, route) => seLigada(route, () => ({ eventos: srv.escolhidas.flatMap((id) => EVENTOS[id]), incompleto: srv.incompleto })),
     'DELETE /agenda/google/outras': (_p, route) => { srv.outras = { ligadas: false }; srv.escolhidas = []; return route.fulfill({ status: 204 }); },
-    ...o.rotas,
+    ...(typeof o.rotas === 'function' ? o.rotas(srv) : o.rotas),
   });
   // Depois de `simularApi`, que aborta tudo o que sai da máquina: vale a rota registrada por último.
   await page.route('https://accounts.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Google de mentira</h1>' }));
@@ -419,9 +424,9 @@ test('o Google não respondeu: o resto da agenda aparece e o aviso é só dos ou
 });
 
 test('acesso retirado no Google: a Agenda diz, os compromissos saem, ninguém insiste e a tela do Google explica', async ({ page }) => {
-  const { srv, chamadas } = await abrir(page, { largura: 1280, outras: { ligadas: true }, escolhidas: ['op1'], caminho: AGENDA, rotas: {
+  const { chamadas } = await abrir(page, { largura: 1280, outras: { ligadas: true }, escolhidas: ['op1'], caminho: AGENDA, rotas: (srv) => ({
     'GET /agenda/google/outras/eventos': (_p, route) => { srv.outras = { ligadas: false }; return route.fulfill(comoFalha(erroApi(422, 'O acesso foi retirado.', 'GOOGLE_AGENDA_OUTRAS_REVOGADO'))); },
-  } });
+  }) });
   await expect(page.getByText('Seus outros compromissos do Google pararam de aparecer: o acesso foi retirado no Google.', { exact: true })).toBeVisible();
   await expect(doGoogle(page)).toHaveCount(0);
   expect(chamadas('GET', '/agenda/google/outras/eventos')).toHaveLength(1);
@@ -436,9 +441,9 @@ for (const largura of [390, 1280]) {
   test(`desligar (${largura}): os nomes e os compromissos somem antes de o servidor responder, sem desconectar`, async ({ page }) => {
     let soltar = () => undefined as void;
     const espera = new Promise<void>((r) => { soltar = r; });
-    const { srv, chamadas, errosDaPagina } = await abrir(page, { largura, outras: { ligadas: true }, escolhidas: ['op1'], caminho: AGENDA, rotas: {
+    const { chamadas, errosDaPagina } = await abrir(page, { largura, outras: { ligadas: true }, escolhidas: ['op1'], caminho: AGENDA, rotas: (srv) => ({
       'DELETE /agenda/google/outras': async (_p, route) => { await espera; srv.outras = { ligadas: false }; return route.fulfill({ status: 204 }); },
-    } });
+    }) });
     await expect(doGoogle(page)).toHaveCount(1);
     await abrirATelaDoGoogle(page, largura);
     await expect(agenda(page, 'Pessoal fictícia')).toBeChecked();
@@ -485,13 +490,13 @@ test('trocar as agendas com a leitura antiga em voo: a Agenda mostra só as da e
   let soltar = () => undefined as void;
   const espera = new Promise<void>((r) => { soltar = r; });
   let vez = 0;
-  const { srv } = await abrir(page, { largura: 1280, outras: { ligadas: true }, escolhidas: ['op1'], caminho: AGENDA, rotas: {
+  await abrir(page, { largura: 1280, outras: { ligadas: true }, escolhidas: ['op1'], caminho: AGENDA, rotas: (srv) => ({
     'GET /agenda/google/outras/eventos': async (_p, route) => {
       const eventos = srv.escolhidas.flatMap((id) => EVENTOS[id]);
       if (vez++ === 0) await espera;
       return json(route, { eventos, incompleto: false });
     },
-  } });
+  }) });
   await expect.poll(() => vez).toBe(1);
   await abrirATelaDoGoogle(page);
   await agenda(page, 'Pessoal fictícia').click();

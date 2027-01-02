@@ -97,6 +97,7 @@
   // nome, limite de alunos ativos, base mensal, valor por aluno, base anual, pessoas na equipe
   var PLANOS = [['Starter', 30, 59.9, 1, 599, 2], ['Premium', 50, 79.9, 0.7, 799, 5], ['Pro', Infinity, 189.9, 0.5, 1899, 10]];
   var alunos = doc.getElementById('alunos');
+  if (!alunos) return; // página sem preços (baixar.html): só cookies, cliques e rolagem
   var per = 'm';
   var secPrecos = doc.getElementById('precos');
   var botoesPer = doc.querySelectorAll('.periodo button');

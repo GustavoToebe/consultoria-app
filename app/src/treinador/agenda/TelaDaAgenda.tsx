@@ -79,10 +79,7 @@ const TOPO_ESTIMADO = 176;
 /** O editor aberto (do G3): criar com o tipo, o dia e a hora sugeridos, ou editar um item. `vez` recomeça o editor. */
 type Editor = { vez: number } & Pick<PropsDoEditorDaAgenda, 'inicial' | 'editar' | 'ancora'>;
 
-/** O "Criar" pedido no Dia ou na Semana: espera a grade mostrar o horário sugerido para abrir ao lado dele. */
-type Pendente = { vez: number; tipo: TipoDaCriacao; faixa: FaixaDaGrade };
-
-/** "Mais opções" nasce de um cartão que já saiu: ao fechar, o foco cairia no corpo da página. */
+/** A janela nasce do item de um menu que já saiu: ao fechar, o foco cairia no corpo da página. */
 function focoPerdidoVaiAoCriar() {
   if (Platform.OS !== 'web') return;
   setTimeout(() => {
@@ -139,8 +136,8 @@ export function TelaDaAgenda() {
  * empilhar passos; trocar de visão e abrir um dia empilham (o voltar desfaz). Atalhos de teclado (só web): `ATALHOS_DA_AGENDA`, na janela do "?". Datas e horas
  * de Brasília. `?novo=1` (atalho da busca) abre a janela de criação no compromisso e `?novo=evento`, no evento; os dois saem
  * do endereço. Criar (29/12): o "Criar" fica no topo da coluna da esquerda no PC (no cabeçalho sem
- * ela) e abre o `EditorDaAgenda` pequeno; no Dia e na Semana ele nasce ao lado do próximo horário livre, marcado na grade, como ao clicar
- * ou arrastar num horário vazio. Tocar
+ * ela) e abre o `EditorDaAgenda` pequeno no centro, com o próximo horário livre marcado na grade do Dia e da Semana; clicar ou
+ * arrastar num horário vazio o abre ao lado do horário. Tocar
  * num item abre o balão (`ItemDaAgendaAberto`); "Abrir detalhes" vai ao painel ao lado do calendário com "Na lateral"
  * e espaço, senão à folha de detalhe (30/11). Uma barra só acima da grade: "Hoje", setas e o
  * período à esquerda; "Filtros" e o segmento da visão à direita.
@@ -218,8 +215,6 @@ function Agenda() {
   const textoDaBusca = useAtrasado(busca.trim(), 350);
   const buscando = busca.trim() !== '';
 
-  const [pendente, setPendente] = useState<Pendente | null>(null);
-
   // Endereço: setas, "Hoje", mini calendário e o dia do Mês no celular substituem; trocar de visão e abrir um dia empilham.
   // A visão padrão da largura fica fora do endereço.
   const paraVisao = (v: VisaoDoCalendario) => (v === visaoPadrao(larguraDaJanela) ? undefined : v);
@@ -231,7 +226,6 @@ function Agenda() {
     const juntos = { ...atual, ...novos };
     const params = Object.fromEntries(Object.entries(juntos).filter(([, v]) => v !== undefined && v !== '')) as Record<string, string>;
     setBusca('');
-    setPendente(null);
     const destino = { pathname: '/treinador/agenda' as const, params };
     if (como === 'push') router.push(destino); else router.replace(destino);
   };
@@ -248,7 +242,6 @@ function Agenda() {
   const vezes = useRef(0);
   const abrirEditor = (e: Omit<Editor, 'vez'>) => {
     vezes.current += 1;
-    setPendente(null);
     setEditor({ vez: vezes.current, ...e });
   };
   const diaSugerido = data < hoje ? hoje : data;
@@ -256,24 +249,17 @@ function Agenda() {
   // O horário livre do "Criar" não depende do que está à vista: os compromissos vêm sem o filtro por pessoa.
   const ocupadosParaSugerir = horariosOcupados([...(cal.daJanela ?? []).filter((i) => i.origem !== 'COMPROMISSO'), ...cal.compromissosCarregados.map(itemDeCompromisso)], usuario?.id ?? null);
   const naGrade = modo === 'grade' && !buscando && Platform.OS === 'web';
-  /** Na grade, abre ao lado do próximo horário livre (indo até o dia dele, se preciso); fora dela, no centro. Devolve se trocou o endereço. */
-  const abrirCriacao = (tipo: TipoDaCriacao): boolean => {
-    if (!naGrade) { abrirEditor({ inicial: { tipo: tipo === 'evento' ? 'EVENTO' : 'COMPROMISSO', data: diaSugerido } }); return false; }
+  /** No centro, com o próximo horário livre; na grade, vai antes até o dia dele, se preciso, para a marca aparecer. Devolve se trocou o endereço. */
+  const abrirCriacao = (tipo: TipoDaCriacao, tipoEscolhido = false): boolean => {
     const livre = proximoHorarioLivre({
       data: diaSugerido, hoje, minutoDeAgora: minutoDoDiaEmBrasilia(new Date()), trabalho: preferencias.horarioDeTrabalho, ocupados: ocupadosParaSugerir,
     });
     const inicio = minutosDaHora(livre.hora) ?? 0;
-    const sai = livre.data < de || livre.data > ate;
+    const sai = naGrade && (livre.data < de || livre.data > ate);
     if (sai) escolherData(livre.data);
-    vezes.current += 1;
-    setPendente({ vez: vezes.current, tipo, faixa: { data: livre.data, inicio, fim: inicio + DURACAO_PADRAO } });
+    abrirEditor({ inicial: { ...inicialDaFaixa(tipo, { data: livre.data, inicio, fim: inicio + DURACAO_PADRAO }), tipoEscolhido } });
     return sai;
   };
-  // Trocou de visão ou buscou antes de a grade responder: abre no centro.
-  if (pendente && !naGrade) {
-    setPendente(null);
-    setEditor({ vez: pendente.vez, inicial: inicialDaFaixa(pendente.tipo, pendente.faixa) });
-  }
 
   // Atalhos (web, `acaoDoAtalho`): nunca num campo, com algo aberto por cima ou com Ctrl/Alt/Meta.
   const [menuAberto, setMenuAberto] = useState(false);
@@ -406,7 +392,6 @@ function Agenda() {
       aoAbrir={abrirItem} aoAbrirDia={visao === 'semana' ? abrirDia : undefined} aoVerDia={verDia} vazio={dicaDoVazio}
       diaTodoAberto={diaTodoAberto} aoAbrirDiaTodo={setDiaTodoAberto}
       aoCriarNaFaixa={podeAlterar ? (faixa, ancora) => { setNaPagina(null); abrirEditor({ inicial: inicialDaFaixa('compromisso', faixa), ancora }); } : undefined}
-      revelar={pendente?.faixa} aoRevelar={(ancora) => { if (pendente) { setPendente(null); setEditor({ vez: pendente.vez, inicial: inicialDaFaixa(pendente.tipo, pendente.faixa), ancora }); } }}
       aoMudarHorario={podeAlterar ? mudanca.mudar : undefined} marcada={marca} escolhido={escolhido} /> : null}
     {modo === 'lista' ? <ListaDoCalendario itens={itens} de={de} ate={ate} hoje={hoje} meus={meus} nomesDasAgendas={nomesDasAgendas}
       semData={cal.semData} aoAbrir={abrirItem} escolhido={escolhido} /> : null}
@@ -455,7 +440,7 @@ function Agenda() {
   // PC com a coluna da esquerda: o Criar no topo dela; sem ela (celular, PC estreito), no cabeçalho. Antes de medir a área não há
   // Criar: no cabeçalho ele pulava para a coluna logo em seguida e o menu aberto sumia junto.
   const menuCriar = (naColuna: boolean) => (podeAlterar ? <MenuCriar naColuna={naColuna} aoMudarAberto={setMenuAberto}
-    aoCompromisso={() => { abrirCriacao('compromisso'); }} aoEvento={() => { abrirCriacao('evento'); }} /> : undefined);
+    aoCompromisso={() => { abrirCriacao('compromisso', true); }} aoEvento={() => { abrirCriacao('evento', true); }} /> : undefined);
 
   // PC: no cabeçalho, ao lado do sino (na coluna, a busca empurrava as agendas para fora da primeira tela); celular: em cima da barra.
   const campoDaBusca = <CampoDaBusca valor={busca} aoMudar={setBusca} />;

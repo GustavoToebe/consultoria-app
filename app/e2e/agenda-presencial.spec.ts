@@ -4,7 +4,7 @@ import type { Compromisso, CompromissoDoAluno, Participante, SituacaoCompromisso
 import type { AlunoResumo, AtualizacaoDaLista } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { abrirCriar, abrirLinhas, campoDeHora } from './criarNaAgenda';
+import { abrirCriar, abrirLinhas, campoDeHora, JANELA_CRIAR } from './criarNaAgenda';
 import { esperarAssentar } from './layoutEstavel';
 
 /**
@@ -193,7 +193,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       expect(consulta?.busca.get('ate')).toBe('2026-11-08');
 
       await novoCompromisso(page);
-      const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
+      const folha = page.getByRole('dialog', { name: JANELA_CRIAR });
       await expect(folha).toBeVisible();
       await adicionarAluno(page, folha, 'Bruno Exemplo');
       await adicionarAluno(page, folha, 'Carla Teste');
@@ -265,7 +265,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       });
       await page.goto('/treinador/agenda');
       await novoCompromisso(page);
-      const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
+      const folha = page.getByRole('dialog', { name: JANELA_CRIAR });
       await adicionarAluno(page, folha, 'Ana Fictícia');
       await escolherInicio(page, folha, '09:30');
       const data = folha.getByLabel('Data', { exact: true });
@@ -309,7 +309,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       });
       await page.goto('/treinador/agenda');
       await novoCompromisso(page);
-      const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
+      const folha = page.getByRole('dialog', { name: JANELA_CRIAR });
       await adicionarAluno(page, folha, 'Ana Fictícia');
       await escolherInicio(page, folha, '08:00');
 
@@ -381,7 +381,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       });
       await page.goto('/treinador/agenda');
       await novoCompromisso(page);
-      const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
+      const folha = page.getByRole('dialog', { name: JANELA_CRIAR });
       await adicionarAluno(page, folha, 'Ana Fictícia');
 
       // Início digitado com qualquer minuto (máscara HH:MM): o fim acompanha.

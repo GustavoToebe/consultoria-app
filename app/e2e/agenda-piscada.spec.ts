@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { json, PERMISSOES_TREINADOR, type PedidoFalso, type Resposta, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
-import { abrirCriar, abrirLinhas, campoDeHora, escolherHora } from './criarNaAgenda';
+import { abrirCriarComSeletor, abrirLinhas, campoDeHora, escolherHora } from './criarNaAgenda';
 import { API_DA_AGENDA } from './sem-faixa-vazia/dados-a/agenda-e-comunidade';
 
 /**
@@ -185,7 +185,7 @@ for (const [largura, altura] of LARGURAS) {
 
     test('mesma altura e mesmo primeiro bloco nos dois tipos', async ({ page }) => {
       const { errosDaPagina } = await abrir(page);
-      const folha = await abrirCriar(page, 'Compromisso com aluno');
+      const folha = await abrirCriarComSeletor(page, 'Compromisso com aluno');
       const medir = async () => {
         await page.waitForTimeout(400);
         return page.evaluate(() => {
@@ -210,7 +210,7 @@ for (const [largura, altura] of LARGURAS) {
 test('trocar de tipo mantém data, hora, duração, repetição, local e notificações', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await abrir(page);
-  const folha = await abrirCriar(page, 'Compromisso com aluno');
+  const folha = await abrirCriarComSeletor(page, 'Compromisso com aluno');
   await abrirLinhas(folha);
   await folha.getByLabel('Data', { exact: true }).fill('22/10/2026');
   await campoDeHora(folha, 'Início').fill('09:00');

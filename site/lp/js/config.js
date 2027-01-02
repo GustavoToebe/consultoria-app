@@ -5,6 +5,8 @@
 window.OT_CONFIG = {
   // Configuração pública da API (GET, CORS só do www): só o campo cadastroAberto é lido. Vazio: a página fica no WhatsApp.
   configuracao: 'https://overtraining.app/api/publico/configuracao',
+  // Contador da página de download (GET, CORS só do www): {treinadores, alunos}. Vazio ou com falha: o bloco não aparece.
+  numeros: 'https://overtraining.app/api/publico/numeros',
   // ID de medição do GA4, no formato G-XXXXXXXXXX. Vazio: o GA4 não é carregado.
   ga4: 'G-9BF3WKKYS7',
   // ID do pixel do Meta, só números. Vazio: o pixel não é carregado.

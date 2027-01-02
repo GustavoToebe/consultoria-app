@@ -173,6 +173,24 @@ Canal **sem** `latest.json` (envio que falhou no meio): publicar e promover fica
 atualização. Restaure baixando o `piloto.json` da última versão válida daquele canal e reenviando-o como `latest.json` ao release
 `desktop-canal-{canal}` (no estável, antes troque o campo `canal` para `estavel`).
 
+### Instalador do Windows (uma janela só)
+
+Aberto à mão, o instalador não tem páginas: mostra a marca e a barra, instala em `%LOCALAPPDATA%\Overtraining` e abre o
+aplicativo. A única pergunta é a de fechar o aplicativo aberto antes de uma versão nova.
+
+- Nunca desinstala antes de instalar (atalhos, "abrir com o Windows" e dados ficam). Por cima, o atalho que a pessoa apagou não volta.
+- Aplicativo aberto nunca é fechado calado: para instalar a versão nova há uma pergunta OK/Cancelar; na mesma versão, só abre.
+- Mesma versão fechada: recopia os arquivos, já com "Tudo certo. Abrindo…". Instalada **mais nova**: não volta a versão, só abre.
+- Executável preso: falha em vez de pular o arquivo.
+- O atualizador (`/P /R /UPDATE`) usa a mesma janela; `/S` não mostra nada. Desinstalar continua como antes.
+
+O desenho está em `src-tauri/instalador/janela.nsh`. O `modelo.nsi` é a cópia do `installer.nsi` do tauri-bundler com as
+mudanças marcadas com `OT:`. **Ao trocar a versão do `@tauri-apps/cli`**, compare o `modelo.nsi` com o `installer.nsi` da tag
+nova (`crates/tauri-bundler/src/bundle/windows/nsis/`) e traga o que mudou: os arquivos que ele inclui vêm do CLI.
+
+O teste (computador limpo, mesma versão, anterior publicada, aplicativo aberto, atualizador e desinstalação) é o workflow
+**Instalador do Windows (teste)**. `scripts/testar-instalador.ps1` só roda na CI: ele desinstala o aplicativo.
+
 ### Imagens da marca no instalador
 
 `src-tauri/instalador/*.bmp` saem de `node desktop/scripts/gerar-imagens-do-instalador.mjs`. A página pública de download é
