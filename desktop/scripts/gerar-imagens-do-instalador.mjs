@@ -1,6 +1,6 @@
 // Gera as imagens da marca do instalador e do desinstalador do Windows (NSIS só aceita BMP), em src-tauri/instalador/.
 // Rodar depois de mudar a marca: node desktop/scripts/gerar-imagens-do-instalador.mjs (usa o Playwright de app/).
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -31,38 +31,51 @@ function bmp(largura, altura, rgba) {
   return arquivo;
 }
 
-// Nos tamanhos que o instalador pede. O topo das páginas é branco; a lateral da entrada e do fim é a capa escura do app.
-const imagens = [
-  { nome: 'topo.bmp', largura: 150, altura: 57, fundo: '#FFFFFF', texto: '#0A0A0A', marca: { x: 10, y: 17, largura: 28 }, palavra: { x: 46, y: 29, tamanho: 11.5, centro: false } },
-  { nome: 'lateral.bmp', largura: 164, altura: 314, fundo: '#0A0A0A', texto: '#F2F0EC', marca: { x: 54, y: 92, largura: 56 }, palavra: { x: 82, y: 166, tamanho: 14, centro: true } },
-];
-
 const pasta = new URL('desktop/src-tauri/instalador/', raiz);
 mkdirSync(pasta, { recursive: true });
 const navegador = await chromium.launch();
 const pagina = await navegador.newPage();
-for (const imagem of imagens) {
-  const pontos = await pagina.evaluate(({ largura, altura, fundo, texto, marca, palavra }) => {
+
+// Topo das páginas do desinstalador (branco): as três barras (o desenho do inicio-desktop.html, 126 × 106) e o nome.
+const topo = await pagina.evaluate(() => {
+  const tela = Object.assign(document.createElement('canvas'), { width: 150, height: 57 });
+  const c = tela.getContext('2d');
+  c.fillStyle = '#FFFFFF';
+  c.fillRect(0, 0, 150, 57);
+  const escala = 28 / 126;
+  c.fillStyle = '#E11D2A';
+  for (const y of [0, 41, 82]) {
+    c.beginPath();
+    c.roundRect(10, 17 + y * escala, 126 * escala, 24 * escala, 5 * escala);
+    c.fill();
+  }
+  c.fillStyle = '#0A0A0A';
+  c.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
+  c.letterSpacing = '1px';
+  c.textBaseline = 'middle';
+  c.fillText('OVERTRAINING', 46, 29);
+  return Array.from(c.getImageData(0, 0, 150, 57).data);
+});
+writeFileSync(fileURLToPath(new URL('topo.bmp', pasta)), bmp(150, 57, topo));
+
+// Marca da janela do instalador: o logo branco sobre o fundo escuro, 332 × 23 a 96 DPI, uma imagem por escala de tela
+// (as mesmas medidas que o janela.nsh pede).
+const logo = `data:image/svg+xml;base64,${readFileSync(new URL('app/assets/marca/logo-branco.svg', raiz)).toString('base64')}`;
+for (const escala of [100, 125, 150, 175, 200]) {
+  const largura = Math.round((332 * escala) / 100);
+  const altura = Math.round((23 * escala) / 100);
+  const pontos = await pagina.evaluate(async ({ logo, largura, altura }) => {
+    const imagem = new Image();
+    imagem.src = logo;
+    await imagem.decode();
     const tela = Object.assign(document.createElement('canvas'), { width: largura, height: altura });
     const c = tela.getContext('2d');
-    c.fillStyle = fundo;
+    c.fillStyle = '#0A0A0A';
     c.fillRect(0, 0, largura, altura);
-    // As três barras da marca (o mesmo desenho do inicio-desktop.html, 126 × 106).
-    const escala = marca.largura / 126;
-    c.fillStyle = '#E11D2A';
-    for (const y of [0, 41, 82]) {
-      c.beginPath();
-      c.roundRect(marca.x, marca.y + y * escala, 126 * escala, 24 * escala, 5 * escala);
-      c.fill();
-    }
-    c.fillStyle = texto;
-    c.font = `600 ${palavra.tamanho}px 'Segoe UI', system-ui, sans-serif`;
-    c.letterSpacing = palavra.centro ? '3px' : '1px';
-    c.textAlign = palavra.centro ? 'center' : 'left';
-    c.textBaseline = 'middle';
-    c.fillText('OVERTRAINING', palavra.x, palavra.y);
+    const alta = (largura * 724) / 10325; // a proporção do viewBox do logo
+    c.drawImage(imagem, 0, (altura - alta) / 2, largura, alta);
     return Array.from(c.getImageData(0, 0, largura, altura).data);
-  }, imagem);
-  writeFileSync(fileURLToPath(new URL(imagem.nome, pasta)), bmp(imagem.largura, imagem.altura, pontos));
+  }, { logo, largura, altura });
+  writeFileSync(fileURLToPath(new URL(`marca-${escala}.bmp`, pasta)), bmp(largura, altura, pontos));
 }
 await navegador.close();
