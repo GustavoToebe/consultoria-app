@@ -3,6 +3,7 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
+- [App de computador: tarefas, foco, painel e música](desktop-painel-tarefas-e-foco.md) · Em andamento (branch `desktop-tarefas`: Tarefas com banco, API, regras e aviso; faltam as telas, Foco, Painel e Música).
 - [Ramos e planos com situação vencida](ramos.md) · Foto de 31/12: o que ainda está fora da main e o que já pode sair.
 - [Letra legível no app do aluno](letra-legivel-no-app-do-aluno-30-12.md) · Em andamento (branch `aluno-letra-legivel`; falta a CI). Recado do treinador numa peça só, trocas da dieta em botão e lista, e nada que o aluno precise ler em cinza ou menor que 15 px.
 - [Menos cliques no dia a dia](menos-cliques.md) · Em andamento (branch `menos-cliques-5-10`): o resto já na `main`; faltam subir "Nova cobrança" na ficha, "Gerar contrato" em Contratos, pendência de pagamento direto no Meu plano, folha "Aluno cadastrado" e "Enviar todos no app" nas Automações.
@@ -541,6 +542,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **App de computador, Tarefas (01/01/2027):** faltam as telas (passo 1b: Tarefas e "Criar tarefa" na ficha), o texto da Ajuda com os PDFs e, se o Gustavo quiser, a rota de apagar tarefa (D14). Não conferido no programa real se o aviso sai com a janela escondida na bandeja. Origem: [desktop-painel-tarefas-e-foco.md](desktop-painel-tarefas-e-foco.md). Próximo: coordenador.
 - **Mover plano: a pasta da época (31/12/2026):** revisão das atualizações e Números seguem a pasta em que o plano está hoje; guardar a pasta por versão pede migration (hoje só há o aviso na confirmação). Origem: [mover-plano-de-pasta.md](mover-plano-de-pasta.md). Próximo: Gustavo, se o aviso não bastar.
 - **Exportar e excluir consultoria (30/12/2026):** não há rota nem tela para exportar ou excluir uma consultoria inteira; é frente própria. Origem: decisão do Gustavo de 30/12/2026 no Financeiro, Contas. Próximo: Gustavo.
 - **Agenda, teste instável (30/12/2026):** `agenda-calendario.spec.ts:815` falha às vezes (o pedido do mês chega antes do pedido do ano), também na `main`: 4 de 60 em `098686775`. Causa não investigada. Origem: [financeiro-lancamento-categorias.md](financeiro-lancamento-categorias.md). Próximo: coordenador.

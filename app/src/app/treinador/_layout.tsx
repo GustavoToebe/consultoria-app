@@ -13,6 +13,7 @@ import { Alerta } from '../../ui/Estados';
 import { ICONES_DAS_TELAS } from '../../treinador/iconesDasTelas';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
+import { AvisosDeTarefas } from '../../treinador/tarefas/AvisosDeTarefas';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
 import { podeAcessarTela } from '../../dominio/permissoes';
 import { GuardaDePermissao, useCaminhoDaTela } from '../../ui/Permitido';
@@ -202,6 +203,7 @@ function LayoutComMenu({faixa}:{faixa:ReactNode}) {
       {/* Passeio pelo menu no primeiro acesso (depois dos termos, que a GuardaDePapel cobra); revisto pela Ajuda. */}
       <SemInicio />
       <LembretesDoTreinador />
+      <AvisosDeTarefas />
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>

@@ -56,6 +56,7 @@ public class AnonimizacaoService {
     private final PlanoDietaRepository dietas;
     private final PlanoDietaVersaoRepository versoesDeDieta;
     private final AnonimizacaoRepositorio nativo;
+    private final br.com.treinos.api.tarefas.TarefaRepository tarefas;
     private final FotoService fotos;
     private final FotoPerfilService fotoPerfil;
     private final InscricaoDoAluno inscricao;
@@ -115,8 +116,10 @@ public class AnonimizacaoService {
                                br.com.treinos.api.leitura.Leituras leituras,
                                br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato,
                                br.com.treinos.api.agenda.ReservaDoAluno reservas,
-                               br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria) {
+                               br.com.treinos.api.vitrine.AvaliacaoDoAlunoService paginaDaConsultoria,
+                               br.com.treinos.api.tarefas.TarefaRepository tarefas) {
         this.paginaDaConsultoria = paginaDaConsultoria;
+        this.tarefas = tarefas;
         this.reservas = reservas;
         this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
@@ -280,6 +283,8 @@ public class AnonimizacaoService {
         nativo.apagarTreinoAoVivo(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
         nativo.apagarDadosDeSaudeDosCardios(consultoriaId, alunoId);
+        // Tarefas da equipe ligadas ao aluno (título e observação podem citá-lo); as da inscrição saem com ela, pelo banco.
+        tarefas.apagarDoAluno(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).
         nativo.desfazerIndicacoes(consultoriaId, alunoId);
         // Sai do pod da comunidade, com ou sem usuário (V082); o UPDATE leva a consultoria explícita.
