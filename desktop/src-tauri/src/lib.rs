@@ -23,11 +23,12 @@ use crate::atualizacao::{
     atualizacao_instalar_ao_sair, atualizacao_janela_pronta, atualizacao_verificar,
 };
 use crate::banco::{
-    EstadoBanco, banco_abrir_conta, banco_apagar_conta, banco_backup_pre_migracao,
-    banco_fechar_conta, banco_fila_atualizar_estado, banco_fila_listar, banco_fila_resumo,
-    banco_kv_gravar, banco_kv_ler, banco_kv_listar_chaves, banco_kv_remover, banco_rascunho_ler,
-    banco_rascunho_listar, banco_rascunho_salvar, banco_registrar_autorizacao_online,
-    banco_so_na_memoria, banco_verificar_desbloqueio_offline,
+    EstadoBanco, banco_abrir_conta, banco_apagar_conta, banco_apagar_sem_pendencia,
+    banco_backup_pre_migracao, banco_fechar_conta, banco_fila_atualizar_estado, banco_fila_listar,
+    banco_fila_resumo, banco_kv_gravar, banco_kv_ler, banco_kv_listar_chaves, banco_kv_remover,
+    banco_rascunho_ler, banco_rascunho_listar, banco_rascunho_salvar,
+    banco_registrar_autorizacao_online, banco_situacao_em_disco, banco_so_na_memoria,
+    banco_verificar_desbloqueio_offline,
 };
 use crate::config::{AmbienteDesktop, ConfigDesktop};
 use crate::inicio::{inicio_abrir_agora, inicio_primeiro_desenho, inicio_principal_pronta};
@@ -148,6 +149,8 @@ pub fn executar() {
             banco_abrir_conta,
             banco_fechar_conta,
             banco_apagar_conta,
+            banco_situacao_em_disco,
+            banco_apagar_sem_pendencia,
             banco_kv_ler,
             banco_kv_gravar,
             banco_kv_remover,

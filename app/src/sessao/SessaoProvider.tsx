@@ -19,6 +19,7 @@ import {
   ErroApi,
   fimDefinitivoDaSessao,
   guardarSessao,
+  horaDoServidorDesktop,
   limparSessaoLocal,
   recusadaPorTrocaDeUsuario,
   renovarSessao,
@@ -26,6 +27,7 @@ import {
 import { encerrarSinalAberto } from '../api/treinoAoVivo';
 import * as rotas from '../api/rotas';
 import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, RespostaDeEntrada, Marca, UsuarioResumo, PerfilDaEquipe, OrigemDoPrazo } from '../api/tipos';
+import { copiaSemUsoDeveSair } from '../dominio/copiaSemUso';
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
 import { ancorarPrazoTeste, type RelogioDoTeste } from '../dominio/prazoTeste';
@@ -49,10 +51,12 @@ import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
 import {
   abrirBancoContaDesktop,
   apagarBancoContaDesktop,
+  apagarBancoSemPendenciaDesktop,
   chaveValorDesktop,
   type ContaDoBancoDesktop,
   fecharBancoContaDesktop,
   registrarAutorizacaoOnlineDesktop,
+  situacaoDoBancoDesktop,
   verificarDesbloqueioOfflineDesktop,
 } from '../offline/repositorioDesktop';
 import { apagarCopiaDoInicio, conciliarCopiaDoInicio } from '../offline/copiaDoInicio';
@@ -371,6 +375,36 @@ async function apagarBancosPendentes(): Promise<void> {
       await AsyncStorage.removeItem(chave).catch(() => undefined);
     }
     await apagarBancoMarcado(conta);
+  }
+}
+
+/**
+ * Cópia sem uso há 90 dias (`dominio/copiaSemUso`) sai, se nada esperar envio. Só os bancos sem prazo (marca vazia): os com
+ * data seguem `apagarBancosPendentes`. "Uso" é a última autorização online gravada no próprio banco.
+ */
+async function apagarCopiasSemUso(): Promise<void> {
+  let agoraServidor: number | null = null;
+  for (const chave of await AsyncStorage.getAllKeys()) {
+    if (!chave.startsWith(PREFIXO_BANCO_RETIDO) || (await AsyncStorage.getItem(chave))) continue;
+    const [consultoriaId = '', usuarioId = ''] = chave.slice(PREFIXO_BANCO_RETIDO.length).split(':');
+    const conta = { consultoriaId, usuarioId };
+    try {
+      const banco = await situacaoDoBancoDesktop(conta);
+      if (!banco) continue;
+      const sinais = {
+        ultimoUso: banco.ultimaAutorizacaoOnlineUtc === null ? null : banco.ultimaAutorizacaoOnlineUtc * 1000,
+        agoraPc: Date.now(),
+        esperandoEnvio: banco.porEnviar > 0,
+      };
+      // O servidor só é consultado quando o relógio do PC já diz que venceu.
+      if (!copiaSemUsoDeveSair({ ...sinais, agoraServidor: sinais.agoraPc })) continue;
+      agoraServidor ??= await horaDoServidorDesktop();
+      if (!copiaSemUsoDeveSair({ ...sinais, agoraServidor }) || !(await apagarBancoSemPendenciaDesktop(conta))) continue;
+      await AsyncStorage.removeItem(chave);
+      await esquecerFilaRetida(usuarioId);
+    } catch {
+      // Sem conseguir ler ou apagar, a cópia fica; a próxima abertura tenta de novo.
+    }
   }
 }
 
@@ -720,7 +754,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           setSituacao('anonimo');
         }
       }
-    })();
+    })()
+      // Depois de a abertura decidir a sessão, sem segurar a tela: a conta que entrou já está aberta e o Rust a recusa.
+      .then(async () => { if (ehDesktop()) await apagarCopiasSemUso(); })
+      .catch(() => undefined);
     return () => {
       ativo = false;
       aoEncerrar(null);
