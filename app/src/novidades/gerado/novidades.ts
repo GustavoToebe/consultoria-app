@@ -428,7 +428,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "O aplicativo de computador tem a sua lista de tarefas, com dia, hora, repetição e o aluno ligado a cada uma.",
     "corpo": "Fica no menu, em Acompanhamento, e só você vê a sua lista.\n\n- Escreva e aperte Enter para criar; toque na bolinha para concluir.\n- Com hora, o computador avisa quando ela chega, com o aplicativo aberto.\n- Na ficha do aluno, **Criar tarefa** já abre com ele escolhido.",
-    "prs": []
+    "prs": [
+      681
+    ]
   },
   {
     "id": "nov-2027-01-trazer-alimentos",

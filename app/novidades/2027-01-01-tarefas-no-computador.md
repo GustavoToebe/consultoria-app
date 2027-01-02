@@ -9,7 +9,7 @@ area: Geral
 para: []
 status: publicado
 resumo: "O aplicativo de computador tem a sua lista de tarefas, com dia, hora, repetição e o aluno ligado a cada uma."
-prs: []
+prs: [681]
 ---
 Fica no menu, em Acompanhamento, e só você vê a sua lista.
 
