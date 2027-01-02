@@ -10,6 +10,7 @@ para: [POST_ALTERAR]
 status: publicado
 resumo: "Em Já tenho o texto, Ajustar com o Over encurta e corrige o que você colou para caber nas páginas. Você compara o antes e o depois e só então decide."
 link: /treinador/posts
+prs: [690]
 ---
 - **Onde fica:** em Posts, toque em Novo post, escolha Já tenho o texto e cole o texto.
 - **Você decide:** o seu texto só muda se você tocar em Usar o ajustado.
