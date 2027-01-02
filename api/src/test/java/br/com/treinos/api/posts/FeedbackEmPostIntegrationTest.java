@@ -27,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.awt.Color;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -110,6 +111,13 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
 
     private static Map<String, Object> doAluno(String... origens) {
         return pagina("FEEDBACKS", "Título do feedback", List.of("Gostei muito do mês"), origens);
+    }
+
+    /** Página Feedbacks com o dono de cada balão; nulo = digitado pela equipe. */
+    private static Map<String, Object> baloes(List<String> itens, List<String> donos, String... origens) {
+        Map<String, Object> p = pagina("FEEDBACKS", "O que dizem", itens, origens);
+        p.put("origensDosItens", donos);
+        return p;
     }
 
     private static Map<String, Object> corpo(Long versao, List<Map<String, Object>> paginas) {
@@ -258,18 +266,216 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         assertThat(cadastro.has("feedbackEmPostAutorizadoEm")).isTrue();
         assertThat(cadastro.path("feedbackEmPostVersao").asInt()).isEqualTo(FeedbackEmPostService.VERSAO_DO_TEXTO);
 
-        // Retirou: o que já estava salvo não baixa nem salva com o texto; sem a página dele, volta a salvar.
+        // Retirou: o texto sai do post salvo, e salvar de volta com a origem dele não passa.
         assertThat(api.put(MEU, aluna.login(), Map.of("autorizado", false), 200).path("autorizadoEm").isNull()).isTrue();
         api.put(MEU, aluna.login(), Map.of("autorizado", false), 200);
         assertThat(auditorias("FEEDBACK_EM_POST_REVOGADO")).isEqualTo(1);
         assertThat(daParaUsar(treinador, aluna)).isFalse();
+        JsonNode depois = api.get("/posts/" + id, treinador, 200);
+        assertThat(depois.toString()).doesNotContain("Gostei muito").doesNotContain(aluna.atualizacao());
+        assertThat(depois.path("feedbackSemAutorizacao").asBoolean()).isFalse();
+        long versao = depois.path("versao").asLong();
+        assertThat(api.put("/posts/" + id, treinador, corpo(versao, List.of(doAluno(aluna.atualizacao()))), 409)
+                .path("codigo").asString()).isEqualTo("FEEDBACK_EM_POST_NAO_AUTORIZADO");
+        api.put("/posts/" + id, treinador, corpo(versao, List.of(pagina("TEXTO", "Da equipe", List.of()))), 200);
+        exportar(id, 200);
+    }
+
+    @Test
+    void retirarTiraDoPostSalvoSoOTextoDaqueleAluno() throws Exception {
+        autorizar(aluna, true);
+        Aluna outra = alunaComAtualizacao("Zuleica Fictícia");
+        autorizar(outra, true);
+        String a = aluna.atualizacao();
+        String o = outra.atualizacao();
+        JsonNode post = criar(treinador, 200, List.of(
+                baloes(List.of("Gostei muito do mês", "Rendi mais", "Escrito pela equipe"), Arrays.asList(a, o, null), a, o),
+                doAluno(a),
+                baloes(List.of("Dormi melhor"), List.of(o), o),
+                pagina("TEXTO", "Da equipe", List.of())));
+        String id = post.path("id").asString();
+        // Sem saber de quem é cada balão (post antigo ou app desatualizado), a página misturada sai inteira.
+        String semDono = criar(treinador, 200, List.of(pagina("FEEDBACKS", "Mês bom", List.of("Amei as aulas", "Voltei a correr"), a, o)))
+                .path("id").asString();
+        // A cópia guardada para desfazer a escrita da IA também leva o texto.
+        banco.update("update post_editorial set geracao = jsonb_build_object('paginas', 1, 'prontas', 0, 'anterior', "
+                + "jsonb_build_object('paginas', documento->'paginas', 'escritoPorIa', false)) where id = ?::uuid", id);
+
+        autorizar(aluna, false);
+
+        assertThat(guardado(id)).contains("Rendi mais", "Escrito pela equipe", "Dormi melhor").doesNotContain("Gostei muito")
+                .doesNotContain(a);
+        assertThat(guardado(semDono)).doesNotContain("Amei as aulas").doesNotContain("Voltei a correr").doesNotContain(a);
+        JsonNode depois = api.get("/posts/" + id, treinador, 200);
+        JsonNode paginas = depois.path("documento").path("paginas");
+        assertThat(paginas).hasSize(4);
+        assertThat(paginas.get(0).path("itens").toString()).isEqualTo("[\"Rendi mais\",\"Escrito pela equipe\"]");
+        assertThat(paginas.get(0).path("origens").toString()).isEqualTo("[\"" + o + "\"]");
+        assertThat(paginas.get(0).path("origensDosItens").toString()).isEqualTo("[\"" + o + "\",null]");
+        assertThat(paginas.get(1).path("titulo").asString()).isEmpty();
+        assertThat(paginas.get(1).path("itens")).isEmpty();
+        assertThat(paginas.get(2).path("itens")).hasSize(1);
+        assertThat(paginas.get(3).path("titulo").asString()).isEqualTo("Da equipe");
+        assertThat(depois.path("feedbackSemAutorizacao").asBoolean()).isFalse();
+        assertThat(depois.path("versao").asLong()).isGreaterThan(post.path("versao").asLong());
+        // O editor aberto antes da retirada não grava por cima.
+        assertThat(api.put("/posts/" + id, treinador, corpo(post.path("versao").asLong(), List.of(doAluno(a))), 409)
+                .path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        // Autorizar de novo não devolve o que saiu.
+        autorizar(aluna, true);
+        assertThat(guardado(id)).doesNotContain("Gostei muito");
+    }
+
+    /** Texto de aluno movido de balão continua dele, diga o app o que disser; item em branco sai junto com o dono. */
+    @Test
+    void oDonoDoBalaoAcompanhaOTexto() throws Exception {
+        autorizar(aluna, true);
+        Aluna outra = alunaComAtualizacao("Zuleica Fictícia");
+        autorizar(outra, true);
+        String a = aluna.atualizacao();
+        String o = outra.atualizacao();
+        JsonNode salvo = criar(treinador, 200, List.of(
+                baloes(List.of("Gostei muito do mês", " ", "Rendi mais"), Arrays.asList(a, null, o), a, o)));
+        JsonNode pagina = salvo.path("documento").path("paginas").get(0);
+        assertThat(pagina.path("origensDosItens").toString()).isEqualTo("[\"" + a + "\",\"" + o + "\"]");
+
+        pagina = api.put("/posts/" + salvo.path("id").asString(), treinador, corpo(salvo.path("versao").asLong(),
+                List.of(baloes(List.of("Rendi mais", "Gostei muito do mês"), List.of(a, o), a, o))), 200)
+                .path("documento").path("paginas").get(0);
+        assertThat(pagina.path("origensDosItens").toString()).isEqualTo("[\"" + o + "\",\"" + a + "\"]");
+
+        // Lista de donos que não bate com a dos balões não vale nada.
+        JsonNode torta = criar(treinador, 200, List.of(baloes(List.of("Um", "Dois"), List.of(a), a)));
+        assertThat(torta.path("documento").path("paginas").get(0).path("origensDosItens")).isEmpty();
+    }
+
+    /** Tirar o balão dele à mão deixa a origem na página: a retirada não leva junto o texto de quem ainda autoriza. */
+    @Test
+    void retirarNaoLevaOTextoDosOutrosDepoisQueOBalaoDeleSaiuNemOTextoIgual() throws Exception {
+        autorizar(aluna, true);
+        Aluna outra = alunaComAtualizacao("Zuleica Fictícia");
+        autorizar(outra, true);
+        String a = aluna.atualizacao();
+        String o = outra.atualizacao();
+        JsonNode salvo = criar(treinador, 200, List.of(
+                baloes(List.of("Gostei muito do mês", "Rendi mais"), List.of(a, o), a, o),
+                baloes(List.of("Muito bom!", "Muito bom!"), List.of(a, o), a, o)));
+        String id = salvo.path("id").asString();
+        api.put("/posts/" + id, treinador, corpo(salvo.path("versao").asLong(), List.of(
+                baloes(List.of("Rendi mais"), List.of(o), a, o),
+                baloes(List.of("Muito bom!", "Muito bom!"), List.of(a, o), a, o))), 200);
+
+        autorizar(aluna, false);
+
+        JsonNode paginas = api.get("/posts/" + id, treinador, 200).path("documento").path("paginas");
+        for (int i = 0; i < 2; i++) {
+            assertThat(paginas.get(i).path("itens")).hasSize(1);
+            assertThat(paginas.get(i).path("origensDosItens").toString()).isEqualTo("[\"" + o + "\"]");
+        }
+        assertThat(paginas.get(0).path("itens").get(0).asString()).isEqualTo("Rendi mais");
+    }
+
+    /** Copiado à mão para a legenda, o nome do post ou outra página, o trecho sai junto. Frase curta é da equipe e fica. */
+    @Test
+    void retirarApagaACopiaForaDaPaginaDoAluno() throws Exception {
+        autorizar(aluna, true);
+        Map<String, Object> copia = pagina("TEXTO", "gostei muito do", List.of("Disseram: Gostei muito do mês", "Vem treinar"));
+        copia.put("texto", "Gostei  MUITO do mês");
+        copia.put("textoAlternativo", "Balão: gostei muito do mês");
+        Map<String, Object> corpo = corpo(null, List.of(doAluno(aluna.atualizacao()), copia, pagina("TEXTO", "Da equipe", List.of())));
+        corpo.put("titulo", "Gostei muito do mês");
+        corpo.put("legenda", "Olha o que disseram:  GOSTEI MUITO\ndo mês!");
+        String id = api.post("/posts", treinador, corpo, 200).path("id").asString();
+        banco.update("update post_editorial set geracao = jsonb_build_object('paginas', 1, 'prontas', 0, 'anterior', "
+                + "jsonb_build_object('paginas', documento->'paginas', 'legenda', legenda, 'escritoPorIa', false)) "
+                + "where id = ?::uuid", id);
+
+        autorizar(aluna, false);
+
+        assertThat(banco.queryForObject("select lower(titulo || coalesce(legenda, '') || documento::text || geracao::text) "
+                + "from post_editorial where id = ?::uuid", String.class, id)).doesNotContain("muito do");
+        JsonNode depois = api.get("/posts/" + id, treinador, 200);
+        assertThat(depois.path("titulo").asString()).isEqualTo("Novo post");
+        JsonNode paginas = depois.path("documento").path("paginas");
+        assertThat(paginas.get(1).path("itens").toString()).isEqualTo("[\"Vem treinar\"]");
+        assertThat(paginas.get(2).path("titulo").asString()).isEqualTo("Da equipe");
+        exportar(id, 200);
+    }
+
+    /** Sem a conta, a página que tinha texto do aluno sai inteira, mesmo com balões de outro. */
+    @Test
+    void anonimizarEsvaziaAPaginaMisturadaInteira() throws Exception {
+        autorizar(aluna, true);
+        Aluna outra = alunaComAtualizacao("Zuleica Fictícia");
+        autorizar(outra, true);
+        String id = criar(treinador, 200, List.of(baloes(List.of("Gostei muito do mês", "Rendi mais"),
+                List.of(aluna.atualizacao(), outra.atualizacao()), aluna.atualizacao(), outra.atualizacao()))).path("id").asString();
+
+        anonimizar();
+
+        assertThat(guardado(id)).doesNotContain("Gostei muito").doesNotContain("Rendi mais");
+    }
+
+    /** Quem retirou antes de o texto ser apagado e autoriza de novo não traz o texto antigo de volta. */
+    @Test
+    void autorizarDeNovoNaoTrazOTextoDeUmaRetiradaAntiga() throws Exception {
+        autorizar(aluna, true);
+        String id = criar(treinador, 200, List.of(doAluno(aluna.atualizacao()))).path("id").asString();
+        banco.update("update aluno set feedback_em_post_autorizado_em = null, feedback_em_post_versao = null where id = ?", aluna.id());
+
+        autorizar(aluna, true);
+
+        assertThat(guardado(id)).doesNotContain("Gostei muito");
+    }
+
+    /** Quem retirou antes de o texto passar a ser apagado: a API não o entrega, e nada do que está gravado se perde. */
+    @Test
+    void retiradaAntigaNaoEntregaOTexto() throws Exception {
+        autorizar(aluna, true);
+        JsonNode salvo = criar(treinador, 200, List.of(doAluno(aluna.atualizacao()), pagina("TEXTO", "Da equipe", List.of())));
+        String id = salvo.path("id").asString();
+        banco.update("update aluno set feedback_em_post_autorizado_em = null, feedback_em_post_versao = null where id = ?", aluna.id());
+
+        for (JsonNode lido : List.of(api.get("/posts/" + id, treinador, 200), api.get("/posts", treinador, 200))) {
+            assertThat(lido.toString()).doesNotContain("Gostei muito").doesNotContain("Título do feedback");
+        }
         assertThat(api.get("/posts/" + id, treinador, 200).path("feedbackSemAutorizacao").asBoolean()).isTrue();
         exportar(id, 409);
+        assertThat(guardado(id)).contains("Gostei muito");
+        // "Apagar páginas de aluno" continua funcionando.
+        api.put("/posts/" + id, treinador, corpo(salvo.path("versao").asLong(), List.of(pagina("TEXTO", "Da equipe", List.of()))), 200);
+        assertThat(guardado(id)).doesNotContain("Gostei muito");
+    }
+
+    /** Só a retirada apaga: o que deixa de valer por outro motivo trava salvar e baixar, e o texto fica. */
+    @Test
+    void oQueDeixaDeValerSemRetiradaNaoApaga() throws Exception {
+        autorizar(aluna, true);
+        JsonNode salvo = criar(treinador, 200, List.of(doAluno(aluna.atualizacao())));
+        String id = salvo.path("id").asString();
+        api.patch("/alunos/" + aluna.id() + "/situacao", treinador, Map.of("ativo", false), 200);
+
+        JsonNode visto = api.get("/posts/" + id, treinador, 200);
+        assertThat(visto.toString()).contains("Gostei muito");
+        assertThat(visto.path("feedbackSemAutorizacao").asBoolean()).isTrue();
+        exportar(id, 409);
         api.put("/posts/" + id, treinador, corpo(salvo.path("versao").asLong(), List.of(doAluno(aluna.atualizacao()))), 409);
-        JsonNode semEla = api.put("/posts/" + id, treinador,
-                corpo(salvo.path("versao").asLong(), List.of(pagina("TEXTO", "Da equipe", List.of()))), 200);
-        assertThat(semEla.path("feedbackSemAutorizacao").asBoolean()).isFalse();
-        exportar(id, 200);
+    }
+
+    /** A mesma ordem da anonimização: quem retira espera a consultoria sem segurar o aluno. */
+    @Test
+    void retirarTravaAConsultoriaAntesDoAluno() throws Exception {
+        autorizar(aluna, true);
+        UUID consultoria = banco.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, aluna.id());
+        CompletableFuture<?> resposta = new TransactionTemplate(transacoes).execute(status -> {
+            banco.queryForList("select id from consultoria where id = ? for no key update", consultoria);
+            var outra = emOutraThread(() -> autorizar(aluna, false));
+            await().pollInSameThread().until(() -> banco.queryForObject("select count(*) from pg_locks l where not l.granted "
+                    + "and pg_backend_pid() = any(pg_blocking_pids(l.pid))", Integer.class) > 0);
+            banco.queryForList("select id from aluno where id = ? for no key update nowait", aluna.id());
+            return outra;
+        });
+        resposta.get(20, TimeUnit.SECONDS);
     }
 
     @Test
@@ -319,7 +525,7 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         autorizar(aluna, true);
         JsonNode salvo = criar(treinador, 200, List.of(pagina("TEXTO", "Da equipe", List.of()), doAluno(aluna.atualizacao())));
         String id = salvo.path("id").asString();
-        autorizar(aluna, false);
+        api.patch("/alunos/" + aluna.id() + "/situacao", treinador, Map.of("ativo", false), 200);
 
         JsonNode doDono = api.get("/posts/" + id, treinador, 200);
         assertThat(doDono.path("feedbackSemAutorizacao").asBoolean()).isTrue();
@@ -439,7 +645,8 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         assertThat(paginas.get(0).path("origens")).isEmpty();
         assertThat(paginas.get(1).path("origens").toString()).contains(aluna.atualizacao());
 
-        autorizar(aluna, false);
+        // Quem não vale mais (sem ter retirado) continua achado pelo texto.
+        api.patch("/alunos/" + aluna.id() + "/situacao", treinador, Map.of("ativo", false), 200);
         api.put("/posts/" + id, treinador, corpo(outra.path("versao").asLong(),
                 List.of(pagina("LISTA", "Outro título", List.of("Gostei muito do mês")))), 409);
     }

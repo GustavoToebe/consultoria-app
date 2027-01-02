@@ -39,6 +39,8 @@ export interface PaginaDoPost {
   posicao: PosicaoDoTexto;
   /** As atualizações de onde saiu texto de aluno que está na página; a API confere a autorização ao salvar e ao baixar. */
   origens?: string[];
+  /** A atualização de cada item, na ordem dele (nulo no que a equipe escreveu): quem retira a autorização leva só os dele. */
+  origensDosItens?: (string | null)[];
 }
 
 /** Em `#RRGGBB`: cor de arquivo, não de tela. */

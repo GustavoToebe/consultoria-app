@@ -18,9 +18,9 @@ record EstadoDaGeracao(Integer pagina, int paginas, int prontas, Long creditos, 
                     UUID revisadoPor, String textosDaIa) {
     }
 
-    EstadoDaGeracao comPaginasAnteriores(List<Pagina> paginas) {
+    EstadoDaGeracao comAnterior(List<Pagina> paginas, String legenda) {
         var a = anterior;
-        return new EstadoDaGeracao(pagina, this.paginas, prontas, creditos, codigo, reserva, new Anterior(paginas, a.legenda(),
+        return new EstadoDaGeracao(pagina, this.paginas, prontas, creditos, codigo, reserva, new Anterior(paginas, legenda,
                 a.hashtags(), a.escritoPorIa(), a.revisadoEm(), a.revisadoPor(), a.textosDaIa()), forca);
     }
 

@@ -10,12 +10,16 @@ import br.com.treinos.api.posts.PostDtos.PostRequest;
 import br.com.treinos.api.web.ValidacaoException;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /** Regras do rascunho: tamanhos, cores e páginas. Texto vazio é válido (rascunho); só o que quebraria a arte é recusado. */
@@ -52,9 +56,18 @@ final class ValidacaoDoPost {
 
     private final List<ApiError.FieldError> erros = new ArrayList<>();
     private final List<Pagina> comOrigem;
+    /** De quem é cada texto de aluno que o post já guarda; dois alunos podem ter escrito o mesmo. */
+    private final Map<String, Set<UUID>> donosSalvos = new HashMap<>();
 
     private ValidacaoDoPost(List<Pagina> salvas) {
         this.comOrigem = salvas.stream().filter(p -> !p.origens().isEmpty()).toList();
+        for (Pagina p : comOrigem) {
+            for (int i = 0; p.origensDosItens().size() == p.itens().size() && i < p.itens().size(); i++) {
+                if (p.origensDosItens().get(i) != null) {
+                    donosSalvos.computeIfAbsent(p.itens().get(i), t -> new LinkedHashSet<>()).add(p.origensDosItens().get(i));
+                }
+            }
+        }
     }
 
     static Valido validar(PostRequest r) {
@@ -105,13 +118,32 @@ final class ValidacaoDoPost {
                     vazioSeNulo(texto(campo + ".texto", p.texto(), TEXTO_DA_PAGINA)),
                     itens(campo + ".itens", p.itens(), ITENS_DA_LISTA, ITEM_GUARDADO), colunas(campo + ".colunas", p.colunas()),
                     vazioSeNulo(texto(campo + ".textoAlternativo", p.textoAlternativo(), TEXTO_ALTERNATIVO)),
-                    p.fundo(), p.fundo() == Fundo.IMAGEM ? p.imagemId() : null, p.foco(), p.posicao(), p.origens());
+                    p.fundo(), p.fundo() == Fundo.IMAGEM ? p.imagemId() : null, p.foco(), p.posicao(), p.origens(),
+                    donos(p.itens(), p.origensDosItens()));
             paginas.add(new Pagina(limpa.tipo(), limpa.titulo(), limpa.texto(), limpa.itens(), limpa.colunas(),
                     limpa.textoAlternativo(), limpa.fundo(), limpa.imagemId(), limpa.foco(), limpa.posicao(),
-                    origens(campo + ".origens", Stream.concat(limpa.origens().stream(), herdadas(limpa)).toList())));
+                    origens(campo + ".origens", Stream.of(limpa.origens().stream(), herdadas(limpa), limpa.origensDosItens().stream())
+                            .flatMap(o -> o).toList()), limpa.origensDosItens()));
         }
         return new DocumentoDoPost(d.estilo(), d.formato(), d.fonte(), d.cores(), d.comMarca(), d.tamanhoDaMarca(), autor(d.autor()),
                 hashtags(d.hashtags()), List.copyOf(paginas));
+    }
+
+    /**
+     * O dono de cada item que fica (o em branco sai com o dele). Texto salvo com dono continua dele, diga o app o que disser.
+     * Lista que não bate com a dos itens não vale: sem saber de quem é cada um.
+     */
+    private List<UUID> donos(List<String> itens, List<UUID> enviados) {
+        if (enviados.size() != itens.size()) {
+            return List.of();
+        }
+        return IntStream.range(0, itens.size()).filter(i -> itens.get(i) != null && !itens.get(i).isBlank())
+                .mapToObj(i -> dono(itens.get(i).strip(), enviados.get(i))).toList();
+    }
+
+    private UUID dono(String texto, UUID enviado) {
+        Set<UUID> salvos = donosSalvos.get(texto);
+        return salvos == null || salvos.contains(enviado) ? enviado : salvos.iterator().next();
     }
 
     /**
@@ -126,7 +158,7 @@ final class ValidacaoDoPost {
                 .flatMap(salva -> salva.origens().stream());
     }
 
-    private static Stream<String> provas(Pagina salva) {
+    static Stream<String> provas(Pagina salva) {
         boolean proprio = salva.tipo() != TipoDePagina.FEEDBACKS && !"Feedbacks".equals(salva.titulo());
         return proprio ? Stream.concat(Stream.of(salva.titulo()), corpo(salva)) : corpo(salva);
     }

@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RevisaoDoPostTest {
 
     private static Pagina pagina(TipoDePagina tipo, String titulo, String... itens) {
-        return new Pagina(tipo, titulo, "", List.of(itens), List.of(), "", Fundo.LISO, null, null, null, null);
+        return new Pagina(tipo, titulo, "", List.of(itens), List.of(), "", Fundo.LISO, null, null, null, null, null);
     }
 
     private static List<String> numeros(String titulo) {

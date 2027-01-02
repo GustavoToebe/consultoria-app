@@ -158,8 +158,11 @@ A revisão por outro agente bloqueou (7 achados); as correções e a confirmaç�
 - Não vale para aluno inativo, com acesso desativado ou prazo encerrado, nem para atualização não enviada.
 - Retirar passa com acesso pausado, prazo encerrado ou contrato vencido; autorizar, não (como as fotos da página).
 - Vale para as atualizações já enviadas e as próximas; o texto diz isso.
-- Retirada: não salva nem baixa post com o texto; o que já foi baixado não volta. O post não é apagado sozinho.
-- Anonimização: cada página com texto do aluno vira uma em branco no mesmo lugar (a página inteira, mesmo com balões de outro).
+- Retirada (mudou em 02/01/2027, pedido do Gustavo: "o texto some também do post salvo"): o texto sai do post salvo na API; o que já foi baixado
+  não volta. O post não é apagado, a página fica no lugar. Itens em `origensDosItens` permitem tirar só os do aluno; sem isso, a página inteira.
+  Quem retirou antes desta mudança não teve o gravado apagado, só deixa de recebê-lo pela API.
+- Anonimização: a página inteira com a origem fica em branco, mesmo com balões de outro.
+- Retirada e anonimização apagam também a cópia igual na legenda, no nome do post e em outras páginas (15 letras ou mais).
 - Perfil "só os próprios alunos": 404 no texto de aluno de outro. Quem não pode ler (suporte, sem permissão, perfil travado) recebe a página
   sem o texto e não salva nem pede o post inteiro à IA por cima.
 - O suporte não usa texto de aluno em post (salvar ou baixar).
@@ -179,7 +182,7 @@ fala de saúde, medicação ou exame nem identifica o aluno (a API exige quando 
 | `GET /aluno/feedback-em-post` | aluno | → `{autorizadoEm, versao, texto, podeAutorizar}`; `autorizadoEm` nulo = desligado |
 | `PUT /aluno/feedback-em-post` | aluno | `{autorizado, versao}` → o mesmo; 409 `FEEDBACK_EM_POST_TEXTO_DESATUALIZADO`: recarregar; 409 `FEEDBACK_EM_POST_SO_MAIOR_DE_IDADE` |
 | `GET /atualizacoes/{id}/feedback-em-post` | `POST_ALTERAR`, `ATUALIZACAO_LER`, `ALUNO_SENSIVEL_LER` | → `{autorizado}`; suporte: falso; outra consultoria: 404 |
-| `POST`/`PUT /posts` | `POST_ALTERAR` | `documento.paginas[].origens` (ids de atualização, até 6) e `trechoConferido` (booleano); 409 `FEEDBACK_EM_POST_NAO_AUTORIZADO`, 422 `FEEDBACK_EM_POST_SEM_CONFIRMACAO`, 403, 404 |
+| `POST`/`PUT /posts` | `POST_ALTERAR` | `documento.paginas[].origens` (ids de atualização, até 6), `origensDosItens` (um por item, nulo = da equipe) e `trechoConferido` (booleano); 409 `FEEDBACK_EM_POST_NAO_AUTORIZADO`, 422 `FEEDBACK_EM_POST_SEM_CONFIRMACAO`, 403, 404 |
 | `GET /posts/{id}` | `POST_ALTERAR` | `feedbackSemAutorizacao` (falso para quem não lê todas as páginas) e `paginasEscondidas` (índices das que vieram em branco por isso) |
 | `POST /posts/{id}/exportar` | `POST_ALTERAR` | as mesmas recusas do salvar |
 

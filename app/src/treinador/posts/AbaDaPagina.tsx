@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { ColunaDaPagina, DocumentoDoPost, FocoDaImagem, PaginaDoPost, PosicaoDoTexto, TipoDePagina } from '../../api/posts';
 import { CAMPOS_DO_TIPO, colunasDaPagina, limiteDosItens, LIMITES_DO_POST, posicoesDoTexto, textoDoProblema, TIPOS_DE_PAGINA, type ProblemaDaPagina } from '../../dominio/post';
-import { temTextoDeAluno } from '../../dominio/feedbackEmPost';
+import { comItens, temTextoDeAluno } from '../../dominio/feedbackEmPost';
 import { quantosNumeros } from '../../dominio/geracaoDoPost';
 import { espaco } from '../../tema/tokens';
 import { AreaDeFoto } from '../../ui/AreaDeFoto';
@@ -67,7 +67,7 @@ export function AbaDaPagina({ documento, indice, problemas, numeros, envio, alte
       ) : null}
       {campos.includes('itens') ? (
         <ItensDaPagina rotulo={tipo === 'FEEDBACKS' ? 'Feedbacks' : 'Itens da lista'} itens={pagina.itens} maximo={limiteDosItens(tipo).quantos} tamanho={limiteDosItens(tipo).tamanho}
-          linhasPorItem={tipo === 'FEEDBACKS' ? 3 : undefined} aoMudar={(itens) => aoMudar({ itens })} />
+          linhasPorItem={tipo === 'FEEDBACKS' ? 3 : undefined} aoMudar={(itens, removido) => aoMudar(comItens(pagina, itens, removido))} />
       ) : null}
       {campos.includes('colunas') ? <Colunas pagina={pagina} aoMudar={(colunas) => aoMudar({ colunas })} /> : null}
       <Escolha rotulo="Fundo" distribuida="larguraToda" valor={pagina.fundo} aoMudar={(fundo) => aoMudar({ fundo })}
