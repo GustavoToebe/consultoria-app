@@ -1577,6 +1577,7 @@ fn rota_emite_sessao(caminho: &str) -> bool {
     matches!(
         path,
         "/auth/login"
+            | "/auth/login/escolher"
             | "/auth/refresh"
             | "/auth/cadastro-confirmar"
             | "/auth/cadastro-treinador/confirmar"
@@ -1774,6 +1775,13 @@ mod tests {
     use super::*;
     use std::collections::VecDeque;
     use std::sync::atomic::{AtomicBool, AtomicUsize};
+
+    #[test]
+    fn escolher_a_conta_tambem_abre_sessao_e_o_refresh_nao_chega_a_tela() {
+        let mut corpo = serde_json::json!({ "accessToken": "a", "refreshToken": "r" });
+        assert!(extrair_e_sanitizar_tokens("/auth/login/escolher", &mut corpo).is_some());
+        assert!(corpo.get("refreshToken").is_none());
+    }
 
     type ManipuladorMock =
         Arc<dyn Fn(RequisicaoHttpInterna) -> FuturoTransporte<'static> + Send + Sync>;
