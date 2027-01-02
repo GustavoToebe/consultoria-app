@@ -76,8 +76,9 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
 
     private Aluna alunaComAtualizacao(String nome) throws Exception {
         UUID id = api.criarAluno(treinador, nome);
-        JsonNode login = api.convidarEEntrar(treinador, id);
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        nascidoEm(id, hoje.minusYears(18));
+        JsonNode login = api.convidarEEntrar(treinador, id);
         String pasta = api.post("/alunos/" + id + "/pastas", treinador,
                 Map.of("titulo", "Período fictício", "inicio", hoje.minusDays(27), "fim", hoje), 200).path("id").asString();
         JsonNode criado = api.post("/alunos/" + id + "/planos-treino", treinador,
@@ -161,6 +162,10 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
 
     private void responsavel(JsonNode membro) {
         banco.update("update aluno set responsavel_id = ?::uuid where id = ?", membro.path("usuario").path("id").asString(), aluna.id());
+    }
+
+    private void nascidoEm(UUID aluno, LocalDate data) {
+        banco.update("update aluno set data_nascimento = ? where id = ?", data, aluno);
     }
 
     private void anonimizar() throws Exception {
@@ -279,6 +284,63 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         api.patch("/alunos/" + aluna.id() + "/situacao", treinador, Map.of("ativo", false), 200);
         assertThat(daParaUsar(treinador, aluna)).isFalse();
         criar(treinador, 409, List.of(doAluno(aluna.atualizacao())));
+    }
+
+    /** A mesma regra das fotos na página da consultoria: sem data de nascimento conta como menor. */
+    @Test
+    void menorOuSemDataDeNascimentoNaoAutorizaMasRetira() throws Exception {
+        Map<String, Object> sim = Map.of("autorizado", true, "versao", FeedbackEmPostService.VERSAO_DO_TEXTO);
+        assertThat(api.get(MEU, aluna.login(), 200).path("podeAutorizar").asBoolean()).isTrue();
+        autorizar(aluna, true);
+        LocalDate umDiaAntesDos18 = LocalDate.now(Fuso.BRASILIA).minusYears(18).plusDays(1);
+        for (LocalDate data : new LocalDate[] {null, umDiaAntesDos18}) {
+            // Já tinha autorizado e o cadastro mudou: deixa de valer, e ela ainda vê que está ligado para desligar.
+            nascidoEm(aluna.id(), data);
+            JsonNode ligado = api.get(MEU, aluna.login(), 200);
+            assertThat(ligado.path("autorizadoEm").isNull()).isFalse();
+            assertThat(ligado.path("podeAutorizar").asBoolean()).isFalse();
+            assertThat(daParaUsar(treinador, aluna)).isFalse();
+            assertThat(criar(treinador, 409, List.of(doAluno(aluna.atualizacao()))).path("codigo").asString())
+                    .isEqualTo("FEEDBACK_EM_POST_NAO_AUTORIZADO");
+
+            assertThat(api.put(MEU, aluna.login(), Map.of("autorizado", false), 200).path("autorizadoEm").isNull()).isTrue();
+            assertThat(api.put(MEU, aluna.login(), sim, 409).path("codigo").asString())
+                    .isEqualTo("FEEDBACK_EM_POST_SO_MAIOR_DE_IDADE");
+
+            nascidoEm(aluna.id(), LocalDate.now(Fuso.BRASILIA).minusYears(18));
+            autorizar(aluna, true);
+            assertThat(daParaUsar(treinador, aluna)).isTrue();
+        }
+    }
+
+    /** Dizer que falta autorização a quem não lê o texto contaria o que ele não pode saber do aluno. */
+    @Test
+    void soQuemLeTodasAsPaginasSabeQueFaltaAutorizacao() throws Exception {
+        autorizar(aluna, true);
+        JsonNode salvo = criar(treinador, 200, List.of(pagina("TEXTO", "Da equipe", List.of()), doAluno(aluna.atualizacao())));
+        String id = salvo.path("id").asString();
+        autorizar(aluna, false);
+
+        JsonNode doDono = api.get("/posts/" + id, treinador, 200);
+        assertThat(doDono.path("feedbackSemAutorizacao").asBoolean()).isTrue();
+        assertThat(doDono.path("paginasEscondidas")).isEmpty();
+        for (JsonNode semLer : List.of(membro(Set.of("POST_ALTERAR")), suporte(),
+                membro(Set.of("POST_ALTERAR", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"), true))) {
+            JsonNode visto = api.get("/posts/" + id, semLer, 200);
+            assertThat(visto.path("feedbackSemAutorizacao").asBoolean()).isFalse();
+            assertThat(visto.path("paginasEscondidas").toString()).isEqualTo("[1]");
+        }
+    }
+
+    /** Página que a própria pessoa esvaziou chega em branco como a escondida: só a API sabe a diferença. */
+    @Test
+    void paginaEsvaziadaPorQuemPodeLerNaoContaComoEscondida() throws Exception {
+        autorizar(aluna, true);
+        JsonNode travado = membro(Set.of("POST_ALTERAR", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"), true);
+        responsavel(travado);
+        JsonNode vazia = criar(travado, 200, List.of(pagina("FEEDBACKS", "", List.of(), aluna.atualizacao())));
+        assertThat(vazia.path("paginasEscondidas").isArray()).isTrue();
+        assertThat(vazia.path("paginasEscondidas")).isEmpty();
     }
 
     @Test

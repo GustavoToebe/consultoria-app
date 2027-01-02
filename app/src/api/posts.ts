@@ -97,6 +97,8 @@ export interface Post extends DadosDoPost {
   alertas: AlertaDoPost[];
   /** Há texto de aluno que hoje não pode ser usado: não baixa, não copia a legenda e só salva sem ele. */
   feedbackSemAutorizacao?: boolean;
+  /** Índices das páginas que vieram em branco porque a pessoa não pode ler o texto do aluno: o post não salva nem baixa. */
+  paginasEscondidas?: number[];
 }
 
 /** `capa`: o documento só com a primeira página. */

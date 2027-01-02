@@ -42,7 +42,7 @@ export function RespostasDaRevisao({ modelo, respostas, dataAtualizacao, atencao
   esticarUltimo?: boolean;
   /** Leva o que o aluno escreveu para um post (`dominio/feedbackEmPost`); ausente para quem não edita posts e sem a autorização do aluno. */
   aoUsarEmPost?: (escolha: { disponiveis: RespostaParaOPost[]; escolhida: string }) => void;
-  /** Quem edita posts sabe por que o botão não aparece. */
+  /** Quem edita posts sabe o que falta; a API não diz qual das condições é. */
   semAutorizacao?: boolean;
 }) {
   const { escondidas, secoesEscondidas } = avaliarRespostas(modelo, respostas, true);
@@ -64,7 +64,7 @@ export function RespostasDaRevisao({ modelo, respostas, dataAtualizacao, atencao
   </>;
 }
 
-const SEM_AUTORIZACAO = 'Para usar estas respostas em um post, o aluno precisa autorizar no app dele, em Conta\u00a0› Privacidade\u00a0› Uso do que você escreve.';
+const SEM_AUTORIZACAO = 'Para usar estas respostas em um post, o aluno precisa ter 18 anos ou mais pela data de nascimento do cadastro, estar com o acesso ativo e autorizar no app dele, em Conta\u00a0› Privacidade\u00a0› Uso do que você escreve.';
 
 type UsarEmPost = (perguntaId: string) => (() => void) | undefined;
 

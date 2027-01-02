@@ -117,7 +117,7 @@ export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
 
 /** O rascunho mora aqui; `salvo` é o que está no servidor, onde o post novo só entra quando precisa (`postNoServidor`). */
 function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = false, colar = false, aoCriar }: { inicial: Post | null; base: DadosDoPost; comeco?: DadosDoPost } & Partial<Novo>) {
-  const { agenteHabilitado, pode, suporte, soAlunosProprios } = useSessao();
+  const { agenteHabilitado, pode, suporte } = useSessao();
   const relerSaldo = useAgente()?.relerSaldo;
   const { cores } = useTema();
   const { avisar } = useAviso();
@@ -177,9 +177,8 @@ function EditorDoPost({ inicial, base: baseInicial, comeco, ideia, escrever = fa
   const falhou = geracao && (geracao.situacao === 'FALHOU' || geracao.situacao === 'RECUSADA') && geracao.chave !== falhaVista ? geracao : null;
 
   // ---- Texto de aluno ----
-  // Sem como ler as respostas, a página chega em branco e a API recusa salvar e baixar; para os outros, em branco é só em branco.
-  const leOsAlunos = !suporte && !soAlunosProprios && pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
-  const escondidas = leOsAlunos || !salvo ? [] : salvo.documento.paginas.flatMap((p, i) => (textoEscondido(p) ? [i + 1] : []));
+  // Só a API sabe se a página veio em branco porque a pessoa não pode ler ou porque alguém a esvaziou.
+  const escondidas = (salvo?.paginasEscondidas ?? []).map((i) => i + 1);
   const recusado = codigoApi(erro) === SEM_AUTORIZACAO_DO_ALUNO;
   const semAutorizacao = !escondidas.length && (recusado || !!salvo?.feedbackSemAutorizacao) && paginas.some(temTextoDeAluno);
   const travaDoAluno = escondidas.length ? 'Este post tem texto de aluno que você não pode ver.' : semAutorizacao ? 'Apague antes as páginas com texto de aluno.' : null;

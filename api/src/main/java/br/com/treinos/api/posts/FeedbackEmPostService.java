@@ -10,6 +10,7 @@ import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.atualizacoes.Atualizacao;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.comunidade.RegrasDoPerfil;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.posts.DocumentoDoPost.Foco;
 import br.com.treinos.api.posts.DocumentoDoPost.Fundo;
@@ -18,6 +19,7 @@ import br.com.treinos.api.posts.DocumentoDoPost.Posicao;
 import br.com.treinos.api.posts.DocumentoDoPost.TipoDePagina;
 import br.com.treinos.api.security.SessaoDeSuporte;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.security.access.AccessDeniedException;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * O que o aluno escreveu nas atualizações só vai a um post com a autorização dada por ele, que ele pode retirar. A página que
@@ -50,8 +53,11 @@ public class FeedbackEmPostService {
             + "Autorizar é opcional e não muda nada no meu acompanhamento. Posso retirar quando quiser; o que já foi baixado ou "
             + "publicado não some sozinho.";
 
-    /** {@code autorizadoEm} nulo = não autorizado (nunca, retirado ou o texto mudou). */
-    public record Autorizacao(Instant autorizadoEm, int versao, String texto) {
+    /**
+     * {@code autorizadoEm} nulo = não autorizado (nunca, retirado ou o texto mudou). {@code podeAutorizar} falso: menor de 18 ou
+     * sem data de nascimento; o que já estava ligado continua à vista para retirar, mas não vale.
+     */
+    public record Autorizacao(Instant autorizadoEm, int versao, String texto, boolean podeAutorizar) {
     }
 
     /** Para a equipe: dá para usar em um post o que esta atualização traz? */
@@ -82,13 +88,17 @@ public class FeedbackEmPostService {
         return resposta(alunos.findById(AlunoAppService.alunoDaSessao(eu)).orElseThrow(FeedbackEmPostService::semAluno));
     }
 
-    /** A auditoria sai só quando o estado muda. Autorizar exige o texto atual; retirar, nunca. */
+    /** A auditoria sai só quando o estado muda. Autorizar exige o texto atual e 18 anos, como as fotos na página; retirar, nunca. */
     @Transactional
     public Autorizacao definir(UsuarioAutenticado eu, boolean autorizado, Integer versao) {
         if (autorizado && (versao == null || versao != VERSAO_DO_TEXTO)) {
             throw new ConflictException("Leia o texto atual para autorizar.", "FEEDBACK_EM_POST_TEXTO_DESATUALIZADO");
         }
         Aluno aluno = alunos.buscarParaAlterar(AlunoAppService.alunoDaSessao(eu)).orElseThrow(FeedbackEmPostService::semAluno);
+        if (autorizado && !maiorDeIdade(aluno)) {
+            throw new ConflictException("Só quem tem 18 anos ou mais, com a data de nascimento no cadastro, pode autorizar.",
+                    "FEEDBACK_EM_POST_SO_MAIOR_DE_IDADE");
+        }
         boolean estava = aceitou(aluno);
         if (autorizado && !estava) {
             aluno.definirFeedbackEmPost(Instant.now().truncatedTo(ChronoUnit.MICROS), VERSAO_DO_TEXTO);
@@ -149,9 +159,14 @@ public class FeedbackEmPostService {
 
     /** Antes de escrever por cima de um post salvo: quem não vê o texto não o apaga. */
     void exigirLeitura(DocumentoDoPost salvo) {
-        if (!salvo.paginas().stream().allMatch(this::podeLer)) {
+        if (!escondidas(salvo).isEmpty()) {
             throw new AccessDeniedException("Este post tem texto de aluno que você não pode ler.");
         }
+    }
+
+    /** Índices das páginas que {@link #visivel} devolve sem o texto: em branco, elas não se distinguem da que a pessoa esvaziou. */
+    List<Integer> escondidas(DocumentoDoPost d) {
+        return IntStream.range(0, d.paginas().size()).filter(i -> !podeLer(d.paginas().get(i))).boxed().toList();
     }
 
     private boolean podeLer(Pagina p) {
@@ -242,10 +257,10 @@ public class FeedbackEmPostService {
         return new NaoEncontradoException("Atualização não encontrada.");
     }
 
-    /** Vale agora: atualização enviada, e aluno que autorizou o texto atual e ainda consegue entrar no app para retirar. */
+    /** Vale agora: atualização enviada, e aluno maior de idade que autorizou o texto atual e ainda entra no app para retirar. */
     private boolean vale(Atualizacao a) {
         return a.getEnviadaEm() != null && alunos.findById(a.getAlunoId())
-                .filter(x -> aceitou(x) && x.isAtivo() && !x.isAnonimizado() && x.getAcessoDesativadoEm() == null
+                .filter(x -> aceitou(x) && maiorDeIdade(x) && x.isAtivo() && !x.isAnonimizado() && x.getAcessoDesativadoEm() == null
                         && !politica.encerrado(x.getConsultoriaId(), x.getId()))
                 .isPresent();
     }
@@ -254,8 +269,12 @@ public class FeedbackEmPostService {
         return a.getFeedbackEmPostAutorizadoEm() != null && Integer.valueOf(VERSAO_DO_TEXTO).equals(a.getFeedbackEmPostVersao());
     }
 
+    private static boolean maiorDeIdade(Aluno a) {
+        return RegrasDoPerfil.maiorDeIdade(a.getDataNascimento(), FaixaDeData.hoje());
+    }
+
     private static Autorizacao resposta(Aluno a) {
-        return new Autorizacao(aceitou(a) ? a.getFeedbackEmPostAutorizadoEm() : null, VERSAO_DO_TEXTO, TEXTO);
+        return new Autorizacao(aceitou(a) ? a.getFeedbackEmPostAutorizadoEm() : null, VERSAO_DO_TEXTO, TEXTO, maiorDeIdade(a));
     }
 
     private static boolean suporte() {

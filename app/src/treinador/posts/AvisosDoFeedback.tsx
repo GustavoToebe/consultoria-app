@@ -11,7 +11,7 @@ export const ehDoFeedback = (erro: unknown): boolean => [SEM_AUTORIZACAO_DO_ALUN
 export function AvisoSemAutorizacao({ aoApagar }: { aoApagar: () => void }) {
   return (
     <Alerta tom="atencao" titulo="Há texto de aluno sem autorização"
-      texto="O aluno retirou a autorização ou saiu da consultoria. Para baixar e copiar a legenda, apague as páginas com texto de aluno. Saem todas, porque o app não diz qual delas é.">
+      texto="O aluno retirou a autorização, está sem acesso ou não tem 18 anos no cadastro. Para baixar e copiar a legenda, apague as páginas com texto de aluno. Saem todas, porque o app não diz qual delas é.">
       <LinhaDeAcoes><Botao rotulo="Apagar páginas de aluno" tipo="secundario" aoTocar={aoApagar} /></LinhaDeAcoes>
     </Alerta>
   );

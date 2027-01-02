@@ -984,8 +984,8 @@ export const definirUsoDeImagem = (autorizado: boolean) =>
     metodo: "PUT",
     corpo: { autorizado },
   });
-/** "Uso do que você escreve" (item 45): só o próprio aluno lê e grava. `autorizadoEm` nulo = desligado; `texto` é o que se aceita. */
-export interface FeedbackEmPost { autorizadoEm: string | null; versao: number; texto: string }
+/** "Uso do que você escreve" (item 45): só o próprio aluno lê e grava. `autorizadoEm` nulo = desligado; `texto` é o que se aceita. `podeAutorizar` falso (menor de 18 ou sem data de nascimento): só retira. */
+export interface FeedbackEmPost { autorizadoEm: string | null; versao: number; texto: string; podeAutorizar: boolean }
 export const feedbackEmPost = () =>
   requisicao<FeedbackEmPost>("/aluno/feedback-em-post");
 export const definirFeedbackEmPost = (autorizado: boolean, versao?: number) =>

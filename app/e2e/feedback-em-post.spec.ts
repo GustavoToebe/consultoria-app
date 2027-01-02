@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -102,7 +102,7 @@ for (const { largura, tema } of CENARIOS) {
     } });
     // Só nas respostas escritas: nem no peso, nem na curta de um campo comum, nem na que ficou vazia.
     await expect(page.getByRole('button', { name: /^Usar em um post/ })).toHaveCount(2);
-    await expect(page.getByText(/o aluno precisa autorizar/)).toHaveCount(0);
+    await expect(page.getByText(/o aluno precisa ter 18 anos/)).toHaveCount(0);
     const primeiro = page.getByRole('button', { name: 'Usar em um post: Me diz um feedback desse mês' });
     await primeiro.scrollIntoViewIfNeeded();
     await capturar(page, 'revisao-autorizado', largura, tema);
@@ -162,7 +162,7 @@ for (const { largura, tema } of CENARIOS) {
 
   test(`sem a autorização do aluno, o botão não aparece e a tela diz quem autoriza (${largura}px ${tema})`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura, { tema, rotas: { [DO_FEEDBACK]: { corpo: { autorizado: false } } } });
-    const frase = page.getByText(/^Para usar estas respostas em um post, o aluno precisa autorizar no app dele/);
+    const frase = page.getByText(/^Para usar estas respostas em um post, o aluno precisa ter 18 anos ou mais .* e autorizar no app dele/);
     await expect(frase).toHaveCount(1);
     await expect(page.getByRole('button', { name: /^Usar em um post/ })).toHaveCount(0);
     await frase.scrollIntoViewIfNeeded();
@@ -206,10 +206,10 @@ for (const { largura, tema } of CENARIOS) {
     const api = await simularApi(page, {
       ...(await sessaoDeAluno(page)),
       'GET /aluno/uso-de-imagem': { corpo: { autorizadoEm: null } },
-      'GET /aluno/feedback-em-post': (_p, route) => json(route, { autorizadoEm, versao: 1, texto: TERMO_DO_FEEDBACK }),
+      'GET /aluno/feedback-em-post': (_p, route) => json(route, { autorizadoEm, versao: 1, texto: TERMO_DO_FEEDBACK, podeAutorizar: true }),
       'PUT /aluno/feedback-em-post': (p, route) => {
         autorizadoEm = (p.corpo as { autorizado: boolean }).autorizado ? '2027-01-02T12:00:00Z' : null;
-        return json(route, { autorizadoEm, versao: 1, texto: TERMO_DO_FEEDBACK });
+        return json(route, { autorizadoEm, versao: 1, texto: TERMO_DO_FEEDBACK, podeAutorizar: true });
       },
     });
     await page.goto('/aluno/conta');
@@ -252,8 +252,8 @@ async function abrirBloqueado(page: Page, aluno: Partial<NonNullable<EuResponse[
     'GET /eu': { corpo: { ...doEu, contratosHabilitados: true, aluno: { ...doEu.aluno!, ...aluno } } },
     'GET /aluno/contratos': { corpo: [] },
     'GET /aluno/financeiro': { corpo: { plano: null, abertas: [], historico: [], pagamentoOnline: false, formasDePagamento: [] } },
-    'GET /aluno/feedback-em-post': { corpo: { autorizadoEm: '2027-01-02T12:00:00Z', versao: 1, texto: TERMO_DO_FEEDBACK } },
-    'PUT /aluno/feedback-em-post': { corpo: { autorizadoEm: null, versao: 1, texto: TERMO_DO_FEEDBACK } },
+    'GET /aluno/feedback-em-post': { corpo: { autorizadoEm: '2027-01-02T12:00:00Z', versao: 1, texto: TERMO_DO_FEEDBACK, podeAutorizar: true } },
+    'PUT /aluno/feedback-em-post': { corpo: { autorizadoEm: null, versao: 1, texto: TERMO_DO_FEEDBACK, podeAutorizar: true } },
     ...rotas,
   });
   await page.goto('/aluno');
@@ -285,7 +285,7 @@ test('o termo mudou com a Conta aberta: mostra o novo e continua desligado; a fa
     'GET /aluno/feedback-em-post': (_p, route) => {
       leituras++;
       return leituras === 1 ? json(route, { message: 'Falha no servidor.' }, 500)
-        : json(route, { autorizadoEm: null, versao: leituras - 1, texto: leituras === 2 ? TERMO_DO_FEEDBACK : 'Termo novo fictício.' });
+        : json(route, { autorizadoEm: null, versao: leituras - 1, texto: leituras === 2 ? TERMO_DO_FEEDBACK : 'Termo novo fictício.', podeAutorizar: true });
     },
     'PUT /aluno/feedback-em-post': { status: 409, corpo: { message: 'Leia o texto atual para autorizar.', codigo: 'FEEDBACK_EM_POST_TEXTO_DESATUALIZADO' } },
   });
@@ -321,7 +321,7 @@ test('manter a página de aluno que outro aparelho apagou pede a conferência um
 });
 
 test('quem não pode ler o aluno vê que a página está escondida e não salva nem baixa', async ({ page }) => {
-  const { errosDaPagina } = await abrirPost(page, 1366, postCom([{ titulo: 'Da equipe' }, { ...DO_ALUNO, titulo: '', itens: [] }], { feedbackSemAutorizacao: true }),
+  const { errosDaPagina } = await abrirPost(page, 1366, postCom([{ titulo: 'Da equipe' }, { ...DO_ALUNO, titulo: '', itens: [] }], { paginasEscondidas: [1] }),
     { permissoes: [...PERMISSOES_TREINADOR.filter((p) => p !== 'ALUNO_SENSIVEL_LER'), 'POST_ALTERAR'] });
   await expect(page.getByText('Há texto de aluno que você não pode ver')).toBeVisible();
   await expect(page.getByText(/^A página 2 aparece em branco para você/)).toBeVisible();
@@ -333,15 +333,54 @@ test('quem não pode ler o aluno vê que a página está escondida e não salva 
   expect(errosDaPagina).toEqual([]);
 });
 
+test('página de aluno que a própria pessoa esvaziou não trava o editor, nem de quem só vê os próprios alunos', async ({ page }) => {
+  const post = postCom([{ titulo: 'Da equipe' }, { ...DO_ALUNO, titulo: '', itens: [] }], { paginasEscondidas: [] });
+  await preparar(page, TREINADOR.id, 1366);
+  await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES, perfil: { id: 'p-sp', nome: 'Treinador júnior', acessoTotal: false, soAlunosProprios: true } as EuResponse['perfil'] })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } }, 'GET /posts/{id}': { corpo: post },
+  });
+  await page.goto(`/treinador/posts/${POST_ID}`);
+  await page.getByRole('button', { name: /^Página 2/ }).first().click();
+  await expect(page.getByRole('textbox', { name: 'Título da página' })).toBeEnabled();
+  await expect(page.getByText(/você não pode ver/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Baixar imagens/ }).last()).toBeEnabled();
+});
+
+for (const { largura, tema } of CENARIOS) {
+  test(`menor de 18 ou sem data de nascimento: a Conta diz por quê e só deixa retirar (${largura}px ${tema})`, async ({ page }) => {
+    await preparar(page, ALUNO.id, largura, tema);
+    let autorizadoEm: string | null = '2027-01-02T12:00:00Z';
+    const responder = (route: Route) => json(route, { autorizadoEm, versao: 1, texto: TERMO_DO_FEEDBACK, podeAutorizar: false });
+    await simularApi(page, {
+      ...(await sessaoDeAluno(page)),
+      'GET /aluno/uso-de-imagem': { corpo: { autorizadoEm: null } },
+      'GET /aluno/feedback-em-post': (_p, route) => responder(route),
+      'PUT /aluno/feedback-em-post': (_p, route) => { autorizadoEm = null; return responder(route); },
+    });
+    await page.goto('/aluno/conta');
+    const chave = page.getByRole('switch', { name: 'Uso do que você escreve, em posts da consultoria' });
+    const motivo = page.getByText(/^Só para quem tem 18 anos ou mais/);
+    await expect(chave).toBeChecked();
+    await expect(motivo).toBeVisible();
+    await chave.click();
+    await expect(chave).toHaveCount(0);
+    await expect(page.getByText(TERMO_DO_FEEDBACK, { exact: true })).toHaveCount(0);
+    await motivo.scrollIntoViewIfNeeded();
+    await semRolagemLateral(page);
+    await capturar(page, 'conta-menor', largura, tema);
+  });
+}
+
 test('sem saber se autorizou, o botão some e a tela não diz que ele não autorizou', async ({ page }) => {
   await abrir(page, 1366, { rotas: { [DO_FEEDBACK]: erroApi(500, 'Falha no servidor.') } });
   await expect(page.getByRole('button', { name: /^Usar em um post/ })).toHaveCount(0);
-  await expect(page.getByText(/o aluno precisa autorizar/)).toHaveCount(0);
+  await expect(page.getByText(/o aluno precisa ter 18 anos/)).toHaveCount(0);
 });
 
 test('quem não edita posts não vê o botão nem pergunta à API', async ({ page }) => {
   const { pedidos } = await abrir(page, 1366, { permissoes: PERMISSOES.filter((p) => p !== 'POST_ALTERAR') });
   await expect(page.getByRole('button', { name: /^Usar em um post/ })).toHaveCount(0);
-  await expect(page.getByText(/o aluno precisa autorizar/)).toHaveCount(0);
+  await expect(page.getByText(/o aluno precisa ter 18 anos/)).toHaveCount(0);
   expect(pedidos.filter((p) => p.caminho.endsWith('/feedback-em-post'))).toEqual([]);
 });

@@ -23,11 +23,12 @@ public final class PostDtos {
 
     /**
      * {@code alertas} só em post escrito pela IA. {@code geracao} nula: nunca pediram texto à IA para este post.
-     * {@code feedbackSemAutorizacao}: há texto de aluno que hoje não pode ser usado; não baixa nem salva com ele.
+     * {@code feedbackSemAutorizacao}: há texto de aluno que hoje não pode ser usado; não baixa nem salva com ele;
+     * falso para quem não lê todas as páginas. {@code paginasEscondidas}: índices das que saíram em branco por isso.
      */
     public record PostResponse(UUID id, String titulo, String objetivo, String publico, String legenda, DocumentoDoPost documento,
                                Instant atualizadoEm, long versao, Geracao geracao, boolean escritoPorIa, Instant revisadoEm,
-                               List<Alerta> alertas, boolean feedbackSemAutorizacao) {
+                               List<Alerta> alertas, boolean feedbackSemAutorizacao, List<Integer> paginasEscondidas) {
     }
 
     /** Cartão da lista: {@code capa} é o documento só com a primeira página. */

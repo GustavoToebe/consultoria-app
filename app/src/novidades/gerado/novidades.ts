@@ -18,7 +18,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "Na atualização de quem autorizou, Usar em um post leva as respostas escritas para a página Feedbacks. O aluno autoriza no app dele, em Conta, Privacidade, Uso do que você escreve.",
-    "corpo": "- Começa desligado para todos: só o aluno liga, e ele retira quando quiser.\n- Antes de criar o post, você confere que o trecho não fala de saúde, medicação ou exame nem identifica o aluno.\n- Se o aluno retirar, o post avisa e só baixa depois de você apagar as páginas com texto de aluno.",
+    "corpo": "- Começa desligado para todos: só o aluno liga, com 18 anos ou mais e a data de nascimento no cadastro, e ele retira quando quiser.\n- Antes de criar o post, você confere que o trecho não fala de saúde, medicação ou exame nem identifica o aluno.\n- Se o aluno retirar, o post avisa e só baixa depois de você apagar as páginas com texto de aluno.",
     "prs": []
   },
   {

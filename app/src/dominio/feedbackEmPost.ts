@@ -17,6 +17,8 @@ export interface FeedbackDoAluno { texto: string; origem: string }
  * avisos do editor continuam. A API recusa o texto de quem não autorizou de qualquer jeito.
  */
 export const FEEDBACK_EM_POST_LIGADO: boolean = true;
+/** A linha da Conta do aluno: desligado, só quem já autorizou a vê, para retirar. */
+export const usoDoFeedbackAparece = (autorizadoEm: string | null | undefined, ligado = FEEDBACK_EM_POST_LIGADO): boolean => ligado || !!autorizadoEm;
 export const SEM_AUTORIZACAO_DO_ALUNO = 'FEEDBACK_EM_POST_NAO_AUTORIZADO';
 export const SEM_CONFERIR_O_TRECHO = 'FEEDBACK_EM_POST_SEM_CONFIRMACAO';
 /** Quantos feedbacks cabem num post só de feedbacks. */
@@ -65,7 +67,7 @@ export function semTextoDeAluno(paginas: readonly PaginaEmEdicao[]): PaginaEmEdi
   const ficam = paginas.filter((p) => !temTextoDeAluno(p));
   return ficam.length ? ficam : [novaPagina()];
 }
-/** A API manda a página em branco, com as origens, a quem não pode ler o que o aluno escreveu. */
+/** Página com origem e sem texto: a que a API escondeu (`paginasEscondidas` diz se há) ou a que a própria pessoa esvaziou. */
 export const textoEscondido = (p: PaginaDoPost): boolean => temTextoDeAluno(p)
   && ![p.titulo, p.texto, p.textoAlternativo, ...p.itens, ...p.colunas.flatMap((c) => [c.titulo, ...c.itens])].some((t) => t.trim());
 

@@ -1,7 +1,7 @@
 import type { ConteudoQuestionario } from '../api/tipos';
 import {
   avisosDoFeedback, esquecerFeedbacks, feedbacksGuardados, FEEDBACKS_MAXIMOS, guardarFeedbacks, motivoDosFeedbacks, paginasDeFeedbacks, respostasParaOPost,
-  semTextoDeAluno, textoEscondido,
+  semTextoDeAluno, textoEscondido, usoDoFeedbackAparece,
 } from './feedbackEmPost';
 import { LIMITES_DO_POST, novaPagina } from './post';
 import { cartoesDaSecao } from './respostasDaRevisao';
@@ -58,6 +58,13 @@ test('escondida é a página de aluno que chega sem nada escrito', () => {
   expect(textoEscondido(novaPagina({ tipo: 'FEEDBACKS', origens: ['x'] }))).toBe(true);
   expect(textoEscondido(novaPagina({ tipo: 'FEEDBACKS', itens: ['Muito bom'], origens: ['x'] }))).toBe(false);
   expect(textoEscondido(novaPagina())).toBe(false);
+});
+
+it('com a chave desligada, só quem já autorizou vê a linha da Conta', () => {
+  expect(usoDoFeedbackAparece(null, false)).toBe(false);
+  expect(usoDoFeedbackAparece(undefined, false)).toBe(false);
+  expect(usoDoFeedbackAparece('2027-01-02T12:00:00Z', false)).toBe(true);
+  expect(usoDoFeedbackAparece(null, true)).toBe(true);
 });
 
 test('o que se juntou é de quem juntou, e some ao esquecer', () => {

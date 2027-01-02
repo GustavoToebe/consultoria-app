@@ -12,7 +12,7 @@ import {
   contatoDaConsultoriaNaConta, existeContratosNaConta, resumoDoApelido, resumoDoContratoNaConta, resumoDosDados, secoesVisiveis, type ChaveDaSecao,
 } from '../../dominio/contaDoAluno';
 import { situacaoDoConvite } from '../../dominio/convidarAmigo';
-import { FEEDBACK_EM_POST_LIGADO } from '../../dominio/feedbackEmPost';
+import { usoDoFeedbackAparece } from '../../dominio/feedbackEmPost';
 import { nomeParaColegas } from '../../dominio/perfilDaComunidade';
 import { formaDeMudarASenha } from '../../dominio/trocaDeSenha';
 import { useAluno } from '../../offline/AlunoProvider';
@@ -100,7 +100,7 @@ export function TelaDaConta() {
   const perfil = useCarregar(online ? 'aluno-perfil-comunidade' : null, () => meuPerfilDaComunidade());
   const indicacao = useCarregar(online ? 'aluno-indicacao' : null, () => linkDeIndicacao());
   const uso = useCarregar('uso-de-imagem', usoDeImagem);
-  const usoDoFeedback = useCarregar(FEEDBACK_EM_POST_LIGADO ? 'feedback-em-post' : null, feedbackEmPost);
+  const usoDoFeedback = useCarregar('feedback-em-post', feedbackEmPost);
   const aoVivo = useCarregar(sessao.retornoHabilitado ? 'treinando-agora' : null, lerEscolhaDoAoVivo);
 
   // O atalho da Comunidade abre o Meu perfil pelo endereço (sem estado copiado num efeito); fechar tira o parâmetro.
@@ -197,7 +197,7 @@ export function TelaDaConta() {
     privacidade: () => (
       <SecaoDaConta chave="privacidade" titulo={titulo('privacidade')}>
         {usoAparece ? <CartaoUsoDeImagem carga={uso} /> : null}
-        {escolhaAparece(usoDoFeedback) ? <CartaoUsoDoFeedback carga={usoDoFeedback} /> : null}
+        {escolhaAparece(usoDoFeedback) && usoDoFeedbackAparece(usoDoFeedback.dados?.autorizadoEm) ? <CartaoUsoDoFeedback carga={usoDoFeedback} /> : null}
         {escolhaAparece(aoVivo) ? <CartaoTreinandoAgora carga={aoVivo} /> : null}
         <LinhaDaConta titulo="Página da consultoria" resumo="Sua avaliação e as suas fotos de antes e depois" Icone={Star} href="/aluno/avaliacao" />
       </SecaoDaConta>
@@ -228,7 +228,7 @@ export function TelaDaConta() {
       </Tela>
       <SairDoAluno visivel={confirmandoSaida} aoFechar={() => setConfirmandoSaida(false)} />
       {detalhe === 'perfil' ? <DetalheMeuPerfil perfil={perfil} dados={dados} online={online} focarReservar={pedidoDoAtalho} aoFechar={fechar} /> : null}
-      {detalhe === 'dados' ? <DetalheMeusDados dados={dados} aoFechar={fechar} aoSalvarNascimento={perfil.recarregar} /> : null}
+      {detalhe === 'dados' ? <DetalheMeusDados dados={dados} aoFechar={fechar} aoSalvarNascimento={() => { perfil.recarregar(); usoDoFeedback.recarregar(); }} /> : null}
       {detalhe === 'senha' && criarSenha ? <FolhaCriarSenha aoFechar={fechar} aoCriar={recarregarSenha} /> : null}
       {detalhe === 'senha' && !criarSenha ? <FolhaTrocarSenha aoFechar={fechar} aoSemSenha={recarregarSenha} /> : null}
       {detalhe === 'academia' ? <FolhaMinhaAcademia aoFechar={fechar} /> : null}

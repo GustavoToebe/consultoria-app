@@ -23,13 +23,17 @@ export const escolhaAparece = (carga: Pick<Carga<unknown>, 'dados' | 'erro'>) =>
  * dá, com o termo em texto normal, o interruptor à direita e, em segundo plano, o estado ("Autorizado em …" / "Não
  * autorizado"). O interruptor salva na hora, para autorizar e para retirar.
  */
-function LinhaDeAutorizacao<T extends { autorizadoEm: string | null }>({ titulo, Icone, texto, rotulo, carga, definir }: {
+function LinhaDeAutorizacao<T extends { autorizadoEm: string | null }>({ titulo, Icone, texto, rotulo, carga, definir, impedimento }: {
   titulo: string; Icone: LucideIcon; texto: (dados: T) => string; rotulo: string; carga: Carga<T>; definir: (ligado: boolean) => Promise<T>;
+  /** Por que este aluno não pode autorizar: entra no lugar do termo e do interruptor, que só ficam para retirar. */
+  impedimento?: (dados: T) => string | null;
 }) {
   const [salvando, setSalvando] = useState(false);
   const [falha, setFalha] = useState<unknown>(null);
   const { dados, erro, recarregar } = carga;
   const autorizadoEm = dados?.autorizadoEm ?? null;
+  const motivo = (dados && impedimento?.(dados)) ?? null;
+  const podeMexer = dados && (autorizadoEm || !motivo);
   const mudar = (ligado: boolean) => {
     setSalvando(true);
     setFalha(null);
@@ -41,14 +45,15 @@ function LinhaDeAutorizacao<T extends { autorizadoEm: string | null }>({ titulo,
   };
   return (
     <LinhaDaConta titulo={titulo} Icone={Icone}
-      direita={dados ? <Switch checked={autorizadoEm !== null} onCheckedChange={mudar} disabled={salvando} accessibilityLabel={rotulo} /> : undefined}>
+      direita={podeMexer ? <Switch checked={autorizadoEm !== null} onCheckedChange={mudar} disabled={salvando} accessibilityLabel={rotulo} /> : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
-      {dados ? (
+      {podeMexer ? (
         <>
           <Texto>{texto(dados)}</Texto>
           <Texto variante="pequeno" aria-live="polite">{salvando ? 'Salvando…' : autorizadoEm ? `Autorizado em ${dataParaTela(autorizadoEm)}` : 'Não autorizado'}</Texto>
         </>
       ) : null}
+      {motivo ? <Texto variante="suave">{motivo}</Texto> : null}
       {falha ? <MensagemErro texto={textoDoErro(falha)} erro={falha} /> : null}
     </LinhaDaConta>
   );
@@ -62,5 +67,6 @@ export const CartaoUsoDeImagem = ({ carga }: { carga: Carga<{ autorizadoEm: stri
 /** O que o aluno escreve nas atualizações, em posts (item 45): o termo e a versão vêm da API, e o aceite leva a versão lida. */
 export const CartaoUsoDoFeedback = ({ carga }: { carga: Carga<FeedbackEmPost> }) => (
   <LinhaDeAutorizacao titulo={TITULO_DO_USO_DO_FEEDBACK} Icone={Quote} texto={(d) => d.texto} rotulo={`${TITULO_DO_USO_DO_FEEDBACK}, em posts da consultoria`} carga={carga}
-    definir={(ligado) => definirFeedbackEmPost(ligado, carga.dados?.versao)} />
+    definir={(ligado) => definirFeedbackEmPost(ligado, carga.dados?.versao)}
+    impedimento={(d) => (d.podeAutorizar ? null : 'Só para quem tem 18 anos ou mais. Se você já tem, confira a data de nascimento em Meus dados.')} />
 );

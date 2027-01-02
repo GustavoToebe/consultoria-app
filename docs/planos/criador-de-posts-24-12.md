@@ -146,12 +146,15 @@ Em toda entrega: provedor simulado, duas consultorias, sem permissão, falha, se
 
 ## Item 45: o aluno autoriza o uso do que escreveu
 Servidor e regra pura feitos (01/01/2027, branch `posts-autorizacao-45`, commits `cfb18a655` e `e3cda5cde`). Telas, Ajuda e novidade feitas em
-02/01/2027, com `FEEDBACK_EM_POST_LIGADO` ligado (ainda sem commit).
+02/01/2027, com `FEEDBACK_EM_POST_LIGADO` ligado (commit `136009eb8`). A revisão independente das telas não bloqueou; as correções dela (menor de 18,
+páginas escondidas, retirar com a chave desligada) são de 02/01/2027, ainda sem commit.
 A revisão por outro agente bloqueou (7 achados); as correções e a confirmação do trecho (02/01/2027) ainda estão sem commit e pedem nova revisão. Classes Java tocadas verdes; typecheck do app fica para o lote.
 
 **Decidido (pela opção mais restritiva; o que está nas "Regras aprovadas" abaixo o Gustavo já confirmou):**
 - Uma chave por aluno, desligada para todos, como o uso de imagem. Alternativa ainda mais restrita, não feita: autorizar atualização por atualização.
 - Só o próprio aluno grava. Equipe e suporte não. Mudar o texto (`VERSAO_DO_TEXTO`) pede novo aceite.
+- Só autoriza quem tem 18 anos ou mais pela data de nascimento (sem data conta como menor), a regra das fotos na página da consultoria; se o cadastro
+  mudar depois do aceite, deixa de valer. Retirar é livre.
 - Não vale para aluno inativo, com acesso desativado ou prazo encerrado, nem para atualização não enviada.
 - Retirar passa com acesso pausado, prazo encerrado ou contrato vencido; autorizar, não (como as fotos da página).
 - Vale para as atualizações já enviadas e as próximas; o texto diz isso.
@@ -173,11 +176,11 @@ fala de saúde, medicação ou exame nem identifica o aluno (a API exige quando 
 **Contrato para a tela**
 | Rota | Quem | Corpo → resposta |
 | --- | --- | --- |
-| `GET /aluno/feedback-em-post` | aluno | → `{autorizadoEm, versao, texto}`; `autorizadoEm` nulo = desligado |
-| `PUT /aluno/feedback-em-post` | aluno | `{autorizado, versao}` → o mesmo; 409 `FEEDBACK_EM_POST_TEXTO_DESATUALIZADO`: recarregar |
+| `GET /aluno/feedback-em-post` | aluno | → `{autorizadoEm, versao, texto, podeAutorizar}`; `autorizadoEm` nulo = desligado |
+| `PUT /aluno/feedback-em-post` | aluno | `{autorizado, versao}` → o mesmo; 409 `FEEDBACK_EM_POST_TEXTO_DESATUALIZADO`: recarregar; 409 `FEEDBACK_EM_POST_SO_MAIOR_DE_IDADE` |
 | `GET /atualizacoes/{id}/feedback-em-post` | `POST_ALTERAR`, `ATUALIZACAO_LER`, `ALUNO_SENSIVEL_LER` | → `{autorizado}`; suporte: falso; outra consultoria: 404 |
 | `POST`/`PUT /posts` | `POST_ALTERAR` | `documento.paginas[].origens` (ids de atualização, até 6) e `trechoConferido` (booleano); 409 `FEEDBACK_EM_POST_NAO_AUTORIZADO`, 422 `FEEDBACK_EM_POST_SEM_CONFIRMACAO`, 403, 404 |
-| `GET /posts/{id}` | `POST_ALTERAR` | `feedbackSemAutorizacao` |
+| `GET /posts/{id}` | `POST_ALTERAR` | `feedbackSemAutorizacao` (falso para quem não lê todas as páginas) e `paginasEscondidas` (índices das que vieram em branco por isso) |
 | `POST /posts/{id}/exportar` | `POST_ALTERAR` | as mesmas recusas do salvar |
 
 Rotas do app prontas: `feedbackEmPost`, `definirFeedbackEmPost`, `feedbackEmPostDaAtualizacao`. `paginasDeFeedbacks` já leva as origens.
@@ -192,7 +195,7 @@ pede de novo.
   versão da API; o 409 de texto novo recarrega o termo. Pausado, encerrado ou com contrato vencido: "Retirar autorização" na própria tela de bloqueio,
   também quando não deu para ler o estado.
 - Conta: "Termos e privacidade" passou do cartão Privacidade para o cartão Conta (antes do Sair): com a linha nova, as colunas em 3440 px ficavam a 80 px uma da outra.
-- Revisão: "Usar em um post" só com `autorizado`; sem isso, uma frase no fim das respostas diz que é o aluno quem autoriza. Em erro, nem um nem outro.
+- Revisão: "Usar em um post" só com `autorizado`; sem isso, uma frase no fim das respostas diz as três condições (18 anos, acesso ativo e autorização), porque a API não diz qual falta. Em erro, nem um nem outro.
 - Folha: a caixa do trecho, desmarcada, volta a desmarcar quando a escolha ou o texto muda. `postNoServidor` manda `trechoConferido` só com texto de aluno.
 - Editor: `feedbackSemAutorizacao` ou o 409 mostra o aviso, trava baixar e copiar a legenda e oferece "Apagar páginas de aluno" (todas: a resposta
   não diz de quem é). O 422 do trecho (página de aluno gravada por cima do que outro aparelho salvou) pede a conferência ali. Página escondida: aviso, e salvar e baixar travados.

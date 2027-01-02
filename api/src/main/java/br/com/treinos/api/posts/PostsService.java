@@ -269,9 +269,10 @@ public class PostsService {
         DocumentoDoPost d = documento(p);
         // O alerta leva o trecho: sai do mesmo documento que a pessoa pode ver.
         DocumentoDoPost visivel = feedback.visivel(d);
+        List<Integer> escondidas = feedback.escondidas(d);
         return new PostResponse(p.getId(), p.getTitulo(), p.getObjetivo(), p.getPublico(), p.getLegenda(), visivel,
                 p.getAtualizadoEm(), p.getVersao(), geracao(p), p.isEscritoPorIa(), p.getRevisadoEm(), alertas(p, visivel),
-                feedback.semAutorizacao(d));
+                escondidas.isEmpty() && feedback.semAutorizacao(d), escondidas);
     }
 
     private Geracao geracao(PostEditorial p) {

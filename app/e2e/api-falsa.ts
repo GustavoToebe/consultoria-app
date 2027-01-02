@@ -407,7 +407,7 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
     // Nada na página da consultoria: as telas de acesso pausado e encerrado perguntam, para oferecer a retirada.
     : { 'GET /aluno/avaliacao': { corpo: { paginaPublicada: false, nomeCurto: '', iniciais: '', avaliacao: null, podeAvaliar: true, podeAutorizarFotos: true, fotosNaPagina: false, rostoNaPagina: false, resultados: [] } },
       // A Conta e as telas de bloqueio perguntam: desligado, como nasce (item 45).
-      'GET /aluno/feedback-em-post': { corpo: { autorizadoEm: null, versao: 1, texto: TERMO_DO_FEEDBACK } } };
+      'GET /aluno/feedback-em-post': { corpo: { autorizadoEm: null, versao: 1, texto: TERMO_DO_FEEDBACK, podeAutorizar: true } } };
   return { 'POST /auth/refresh': { corpo: login }, 'GET /eu': { corpo: eu }, ...contagens };
 }
 
