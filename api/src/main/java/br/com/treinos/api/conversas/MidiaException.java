@@ -21,6 +21,16 @@ public class MidiaException extends ApiException {
         return new MidiaException(HttpStatus.CONFLICT, "O arquivo ainda não chegou. Envie de novo.", "WHATSAPP_MIDIA_NAO_CHEGOU");
     }
 
+    static MidiaException ocupada() {
+        return new MidiaException(HttpStatus.SERVICE_UNAVAILABLE, "Há arquivos sendo enviados agora. Tente de novo em instantes.",
+                "WHATSAPP_MIDIA_OCUPADA");
+    }
+
+    static MidiaException muitasEsperando() {
+        return new MidiaException(HttpStatus.CONFLICT, "Há muitos arquivos seus esperando envio. Espere terminarem.",
+                "WHATSAPP_MIDIA_MUITAS_ESPERANDO");
+    }
+
     static MidiaException invalida() {
         return new MidiaException(HttpStatus.UNPROCESSABLE_CONTENT, "O arquivo não é do tipo informado ou está estragado.",
                 "WHATSAPP_MIDIA_INVALIDA");

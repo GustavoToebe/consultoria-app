@@ -223,6 +223,11 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 - Antes de ligar: tirar o envio à Meta da thread dos jobs agendados (`ConversasDaFila`).
 - ✓ T-002b: `WHATSAPP_CONVERSAS_VER` e `_RESPONDER` ficam fora do editor de perfis enquanto a chave estiver desligada.
 - Antes de ligar: o proxy de produção (Caddy, no repositório da Central) precisa aceitar 3 MB em `/publico/whatsapp/meta`.
+- Antes de ligar: tirar também o download e a remoção da mídia (`MidiaDaFila`) da thread dos jobs agendados.
+- Antes de ligar: o bucket de produção aceitar CORS de GET da origem do app e estar em `connect-src` e `media-src` da CSP.
+- Antes de ligar: no webhook, quem envia o começo de um corpo grande e se cala só cai no tempo de conexão do Tomcat (o prazo de 10 s é
+  visto a cada pedaço que chega); avaliar limite no proxy.
+- Limite aceito: falha definitiva da Meta (inclui token recusado) desiste do arquivo; a mensagem fica "Veja no celular".
 - Antes de ligar: conferir com o número de teste os formatos de edição, apagada e eco do celular (`AplicadorDeEventos`), escritos sem
   exemplo conferido.
 - ✓ A anonimização também limpa a caixa do webhook (D25).
@@ -263,6 +268,9 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
   (as duas classes corrigidas rodaram de novo, sozinhas) e os specs `mensagens`, `mensagens-midia`, `mensagens-voz`, menu, Ajuda e sem faixa vazia. O
   `be3e6454a` derrubava a conversa no app exportado (`ui/lucideUsados.ts` sem `Mic`) e a foto vinha direto do bucket, que a CSP barra: agora é `blob:`
   (`ui/ImagemProtegida`).
+- 02/01/2027: os 6 achados da revisão de segurança corrigidos (webhook lento, memória e teto no envio, arquivo órfão no bucket, chave
+  do nome do arquivo, falha definitiva da Meta, Ajuda). Sem commit. **Falta compilar e rodar** `ConversasMidiaIntegrationTest` e
+  `WhatsAppWebhookControllerTest` depois da correção (PC sem memória); antes dela, 5 testes de integração falharam.
 - **Antes de ligar a chave:** o bucket de produção precisa aceitar CORS de GET da origem do app e estar em `connect-src` e `media-src` da CSP.
 - **No merge:** se a `main` já tiver migration acima de V632, renumerar as três antes, com os totais nos testes.
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 a T-007 pelo contrato.

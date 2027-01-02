@@ -4,6 +4,7 @@ import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.fotos.ArmazenamentoDeFotos;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.whatsapp.MetaCliente;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -147,10 +148,16 @@ public class MidiaDaFila {
                 desistir(i); // não é do tipo anunciado: baixar de novo não muda
                 return;
             } catch (MetaDeMidia.Falha e) {
-                if (!"ENDERECO_RECUSADO".equals(e.codigo())) {
+                if (!e.definitiva()) {
                     throw e;
                 }
-                desistir(i); // endereço que não é da Meta: o token não vai
+                desistir(i); // inclui o endereço que não é da Meta, para onde o token não vai
+                return;
+            } catch (MetaCliente.FalhaNaMeta e) {
+                if (!e.definitiva()) {
+                    throw e;
+                }
+                desistir(i);
                 return;
             }
             bucket.exigir().gravar(BucketDeMidia.chave(i.consultoriaId(), i.id()), limpo, p.mime());
@@ -213,8 +220,10 @@ public class MidiaDaFila {
         });
     }
 
+    /** Solta em vez de apagar: um download anterior pode ter gravado no bucket sem o banco saber. O {@link #apagar} leva os dois. */
     private void tirar(MidiaDoWhatsApp midia, Mensagem m) {
-        midias.delete(midia);
+        midia.soltar();
+        midia.adiar(Instant.now());
         mudou(m);
     }
 

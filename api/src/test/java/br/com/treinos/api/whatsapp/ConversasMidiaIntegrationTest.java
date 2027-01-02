@@ -5,10 +5,14 @@ import br.com.treinos.api.MinioDeTeste;
 import br.com.treinos.api.conversas.ConversasDaFila;
 import br.com.treinos.api.conversas.MetaDeMidia;
 import br.com.treinos.api.conversas.MidiaDaFila;
+import br.com.treinos.api.conversas.MidiaDasConversas;
+import br.com.treinos.api.fotos.ArmazenamentoDeFotos;
 import br.com.treinos.api.fotos.FotosDeTeste;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.JsonNode;
@@ -29,6 +33,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Arquivo nas conversas (Mensagens, T-003), com a Meta de mentira e o bucket de teste: baixar o que chega e enviar pelo app sem
@@ -43,6 +48,8 @@ class ConversasMidiaIntegrationTest extends WhatsAppIntegrationTestBase {
 
     @Autowired private ConversasDaFila fila;
     @Autowired private MidiaDaFila midias;
+    @Autowired private ArmazenamentoDeFotos armazenamento;
+    @Autowired @Qualifier("verificacaoDasConversas") private ApplicationRunner verificacao;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private String numero;
@@ -305,6 +312,89 @@ class ConversasMidiaIntegrationTest extends WhatsAppIntegrationTestBase {
         jdbc.update("update whatsapp_conversa set ultima_recebida_em = now() - interval '25 hours' where consultoria_id = ?", consultoria);
         assertThat(api.post(midiasDaConversa, admin, pedido(UUID.randomUUID(), "audio/ogg", voz.length), 409).path("codigo").asString())
                 .isEqualTo("WHATSAPP_FORA_DA_JANELA");
+    }
+
+    @Test
+    void concluirAoMesmoTempoEArquivosEsperandoPorPessoaTemTeto() throws Exception {
+        ligar();
+        receber(telefoneQualquer(), wamid(), "text", Map.of("body", "Texto fictício"));
+        String midiasDaConversa = "/whatsapp/conversas/" + conversa() + "/midias";
+        byte[] voz = ogg(1);
+        JsonNode inicio = api.post(midiasDaConversa, admin, pedido(UUID.randomUUID(), "audio/ogg", voz.length), 200);
+        subir(inicio.path("urlDeEnvio").asString(), "audio/ogg", voz);
+        String concluir = midiasDaConversa + "/" + inicio.path("mensagemId").asString() + "/concluir";
+
+        int vagas = MidiaDasConversas.CONCLUINDO.drainPermits();
+        try {
+            assertThat(api.post(concluir, admin, Map.of(), 503).path("codigo").asString()).isEqualTo("WHATSAPP_MIDIA_OCUPADA");
+        } finally {
+            MidiaDasConversas.CONCLUINDO.release(vagas);
+        }
+
+        UUID repetido = UUID.randomUUID();
+        api.post(midiasDaConversa, admin, pedido(repetido, "audio/ogg", voz.length), 200);
+        for (int i = 2; i < MidiaDasConversas.ESPERANDO_POR_PESSOA; i++) {
+            api.post(midiasDaConversa, admin, pedido(UUID.randomUUID(), "audio/ogg", voz.length), 200);
+        }
+        assertThat(api.post(midiasDaConversa, admin, pedido(UUID.randomUUID(), "audio/ogg", voz.length), 409).path("codigo").asString())
+                .isEqualTo("WHATSAPP_MIDIA_MUITAS_ESPERANDO");
+        api.post(midiasDaConversa, admin, pedido(repetido, "audio/ogg", voz.length), 200); // repetir não é um a mais
+        api.post(concluir, admin, Map.of(), 200);
+        api.post(midiasDaConversa, admin, pedido(UUID.randomUUID(), "audio/ogg", voz.length), 200);
+    }
+
+    @Test
+    void arquivoGravadoSemConfirmacaoNoBancoSaiDoBucketComAConsultoriaSuspensa() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        receberPdf(telefoneQualquer());
+        String chave = chave(consultoria);
+        armazenamento.gravar(chave, PDF, "application/pdf"); // o bucket gravou e o banco falhou em seguida
+        jdbc.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, confirmado_em) values (?, ?, 1, 'BLOQUEADA', false, 'PLANO_FICTICIO', 'Plano Fictício', now())
+                on conflict (consultoria_id) do update set situacao = 'BLOQUEADA', acesso_liberado = false""",
+                consultoria, UUID.randomUUID());
+
+        baixar(consultoria);
+        midias.rodar();
+
+        assertThat(MinioDeTeste.existe(chave)).isFalse();
+        assertThat(linhas(consultoria)).isZero();
+    }
+
+    @Test
+    void falhaDefinitivaDaMetaDesisteNaPrimeiraVez() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        String semEndereco = idDaMeta();
+        META.responder("/" + semEndereco + "?", 404, "{\"error\":{\"code\":100}}");
+        receber(telefoneQualquer(), wamid(), "document", Map.of("id", semEndereco, "mime_type", "application/pdf"));
+        String semArquivo = idDaMeta();
+        META.responder("/" + semArquivo + "?", 200, json.writeValueAsString(Map.of("url", META.url() + "/baixar/" + semArquivo,
+                "file_size", PDF.length)));
+        META.responder("/baixar/" + semArquivo, 404, "");
+        receber(telefoneQualquer(), wamid(), "document", Map.of("id", semArquivo, "mime_type", "application/pdf"));
+
+        baixar(consultoria);
+        midias.rodar();
+
+        assertThat(linhas(consultoria)).isZero();
+    }
+
+    @Test
+    void nomeCifradoComChaveForaDaListaImpedeASubida() throws Exception {
+        ligar();
+        UUID consultoria = consultoriaDe(admin);
+        receberPdf(telefoneQualquer());
+        String nome = jdbc.queryForObject("select nome_cifrado from whatsapp_midia where consultoria_id = ?", String.class, consultoria);
+        String trocar = "update whatsapp_midia set nome_cifrado = ? where consultoria_id = ?";
+        jdbc.update(trocar, "v1:chave-que-saiu:a:b", consultoria);
+        try {
+            assertThatThrownBy(() -> verificacao.run(null)).isInstanceOf(IllegalStateException.class);
+        } finally {
+            jdbc.update(trocar, nome, consultoria); // o banco é compartilhado: outra subida não pode achar a chave falsa
+        }
     }
 
     private static byte[] ogg(int canais) {

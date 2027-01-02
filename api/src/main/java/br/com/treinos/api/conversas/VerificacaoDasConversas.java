@@ -5,7 +5,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Na subida, só com as conversas ligadas: as chaves configuradas precisam cobrir o que já está cifrado (token, texto e evento).
+ * Na subida, só com as conversas ligadas: as chaves configuradas precisam cobrir o que já está cifrado (token, texto, evento e nome de arquivo).
  * Sem isso a API não sobe, em vez de mostrar conversa sem texto ou recusar envio depois.
  */
 @Component

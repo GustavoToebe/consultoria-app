@@ -30,6 +30,8 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
@@ -46,6 +48,12 @@ public class MidiaDasConversas {
     static final Duration PRAZO_DO_ENVIO = Duration.ofMinutes(15);
     private static final Duration VALIDADE_DO_LINK = Duration.ofMinutes(5);
     private static final Set<String> CODIGOS_DE_TAXA = Set.of("META_4", "META_80007", "META_130429", "META_131056", "HTTP_429");
+
+    /** Cada conclusão tem o arquivo inteiro (até 25 MB) na memória, e a cópia limpa dele. Público para o teste. */
+    public static final Semaphore CONCLUINDO = new Semaphore(2, true);
+    private static final int ESPERA_DA_VAGA_EM_SEGUNDOS = 5;
+    /** Arquivos iniciados por uma pessoa que ainda não subiram. */
+    public static final int ESPERANDO_POR_PESSOA = 10;
 
     private record Pendente(UUID midiaId, String mime, long bytes) {
     }
@@ -132,11 +140,13 @@ public class MidiaDasConversas {
             }
             exigirPodeResponder(conversa);
             if (m.getSituacao() == SituacaoDaMensagem.NAO_ENVIADA) {
+                exigirPoucasEsperando(eu);
                 m.reenviar();
             }
             midia.adiar(prazo);
         } else {
             exigirPodeResponder(conversa);
+            exigirPoucasEsperando(eu);
             String nome = AnexosDasMensagens.nomeLimpo(r.nome());
             m = mensagens.saveAndFlush(Mensagem.doApp(conversa.getId(), eu, r.idDoAparelho(), aceito.tipo(),
                     legenda.isEmpty() ? null : cifra.cifrar(consultoriaId, legenda), null));
@@ -163,7 +173,26 @@ public class MidiaDasConversas {
         if (passo.pronta() != null) {
             return passo.pronta();
         }
-        Pendente p = passo.pendente();
+        if (!vagaParaConcluir()) {
+            throw MidiaException.ocupada();
+        }
+        try {
+            return concluir(eu, conversaId, mensagemId, consultoriaId, passo.pendente());
+        } finally {
+            CONCLUINDO.release();
+        }
+    }
+
+    private static boolean vagaParaConcluir() {
+        try {
+            return CONCLUINDO.tryAcquire(ESPERA_DA_VAGA_EM_SEGUNDOS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private MensagemResponse concluir(UUID eu, UUID conversaId, UUID mensagemId, UUID consultoriaId, Pendente p) {
         ArmazenamentoDeFotos armazenamento = bucket.exigir();
         String envio = BucketDeMidia.chaveDoEnvio(consultoriaId, p.midiaId());
         byte[] limpo = null;
@@ -315,6 +344,13 @@ public class MidiaDasConversas {
             return new MetaCliente.EnvioDeTexto(desfecho, null, e.codigo());
         } catch (RuntimeException e) {
             return new MetaCliente.EnvioDeTexto(MetaCliente.Desfecho.INCERTA, null, "FALHA");
+        }
+    }
+
+    /** A consultoria já está travada por quem chama: dois pedidos ao mesmo tempo não passam do teto. */
+    private void exigirPoucasEsperando(UUID eu) {
+        if (midias.esperandoArquivo(eu, MidiaDoWhatsApp.Situacao.ENVIAR, SituacaoDaMensagem.ENVIANDO) >= ESPERANDO_POR_PESSOA) {
+            throw MidiaException.muitasEsperando();
         }
     }
 

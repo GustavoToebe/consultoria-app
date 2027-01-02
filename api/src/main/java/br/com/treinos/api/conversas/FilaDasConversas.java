@@ -138,7 +138,8 @@ class FilaDasConversas {
     List<String> idsDasChavesGravadas() {
         return jdbc.queryForList("select split_part(token_cifrado, ':', 2) from whatsapp_conversas_conexao where token_cifrado is not null "
                 + "union select split_part(texto_cifrado, ':', 2) from whatsapp_mensagem where texto_cifrado is not null "
-                + "union select split_part(corpo_cifrado, ':', 2) from whatsapp_conversas_evento", String.class);
+                + "union select split_part(corpo_cifrado, ':', 2) from whatsapp_conversas_evento "
+                + "union select split_part(nome_cifrado, ':', 2) from whatsapp_midia where nome_cifrado is not null", String.class);
     }
 
     private Envio envio(ResultSet rs, int linha) throws SQLException {
