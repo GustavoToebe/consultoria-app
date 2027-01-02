@@ -154,6 +154,20 @@ test('aluno com a sessão aberta: a renovação recusada leva à tela sem o núm
   }
 });
 
+test('convite aceito com outra sessão aberta no navegador: a tela aparece, sem pular para o início', async ({ page }) => {
+  await simularApi(page, {
+    ...(await sessao(page, ALUNO)),
+    'POST /publico/convites-equipe/consultar': { corpo: { consultoria: MARCA, papel: 'Assistente', emailMascarado: null, exigeCodigo: false } },
+    'POST /publico/convites-equipe/aceitar': bloqueioDaEquipe,
+  });
+  await page.goto(`/convite-equipe#${'a'.repeat(43)}`);
+  await page.getByLabel('Crie uma senha', { exact: true }).fill('senha-ficticia-1');
+  await page.getByLabel('Confirmar senha', { exact: true }).fill('senha-ficticia-1');
+  await page.getByRole('button', { name: 'Criar meu acesso à equipe' }).click();
+  await expect(titulo(page, TITULO_DA_EQUIPE)).toBeVisible();
+  await expect(page).toHaveURL(/convite-equipe/);
+});
+
 test('convite da equipe com o teste encerrado: a tela da equipe, e "outra conta" leva à entrada do treinador', async ({ page }) => {
   await simularApi(page, {
     'POST /publico/convites-equipe/consultar': { corpo: { consultoria: MARCA, papel: 'Assistente', emailMascarado: null, exigeCodigo: false } },

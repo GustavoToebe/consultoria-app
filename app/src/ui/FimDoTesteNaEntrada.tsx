@@ -1,4 +1,3 @@
-import { Redirect } from 'expo-router';
 import { Dumbbell, LogIn, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -6,7 +5,6 @@ import { Linking, StyleSheet, View } from 'react-native';
 import type { Marca } from '../api/tipos';
 import { linkParaFalarComOTreinador } from '../dominio/contatoDaConsultoria';
 import { MENSAGEM_DO_ALUNO_PAUSADO, TEXTOS_DO_FIM_NA_ENTRADA } from '../dominio/testeEncerrado';
-import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { useAviso } from './Aviso';
 import { Botao } from './Botao';
@@ -29,12 +27,10 @@ export function FimDoTesteNaEntrada({ aluno, whatsappDoTreinador, marca, aoVolta
   marca?: Marca | null;
   aoVoltar: () => void;
 }) {
-  const { situacao } = useSessao();
   const { avisar } = useAviso();
   const titulo = useRef<View>(null);
   // O formulário sumiu sem trocar de página: o foco do teclado e do leitor de tela vai para o título.
   useEffect(() => titulo.current?.focus?.(), []);
-  if (situacao === 'autenticado') return <Redirect href="/" />;
   const textos = aluno ? TEXTOS_DO_FIM_NA_ENTRADA.aluno : TEXTOS_DO_FIM_NA_ENTRADA.equipe;
   const conversa = aluno ? linkParaFalarComOTreinador(whatsappDoTreinador, MENSAGEM_DO_ALUNO_PAUSADO) : null;
   return (

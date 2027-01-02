@@ -61,7 +61,8 @@ export function EntradaDoPublico({ publico }: { publico: Papel }) {
   const codigoLigado = publico === 'ALUNO' && oferecerCodigo(config.dados);
   const aoVoltar = () => { esquecerBloqueioDaRenovacao(); setBloqueio(null); };
   const fimDoTeste = bloqueioDoTeste(bloqueio);
-  if (fimDoTeste) return <FimDoTesteNaEntrada {...fimDoTeste} aoVoltar={aoVoltar} />;
+  // Só na entrada quem já está com a sessão aberta vai para o início; no convite a tela precisa dizer o que houve.
+  if (fimDoTeste) return situacao === 'autenticado' ? <Redirect href="/" /> : <FimDoTesteNaEntrada {...fimDoTeste} aoVoltar={aoVoltar} />;
   const mensagem = bloqueioDaEntrada(bloqueio, publico);
   if (mensagem) return <EntradaBloqueada mensagem={mensagem} aoVoltar={aoVoltar} />;
   if (publico === 'ALUNO' && !comSenha) {
