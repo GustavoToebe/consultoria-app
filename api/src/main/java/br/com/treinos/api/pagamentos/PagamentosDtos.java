@@ -788,11 +788,12 @@ public final class PagamentosDtos {
      * de plano com assinatura pela Kiwify (só com a chave ligada e a credencial configurada; senão nulo): o aluno não a paga por
      * aqui (sem "Pagar", link, Pix nem forma). {@code doContrato} (V098) é verdadeiro na entrada, na parcela e no pagamento do saldo de
      * um contrato fechado (AVULSA ou RENEGOCIACAO ligadas à contratação): a tela não os rotula "Avulsa" nem "Acordo".
+     * {@code aceitaLinkProprio}: o link do plano cobra exatamente o valor desta cobrança; falso com parcial, desconto ou valor combinado.
      */
     public record CobrancaDoAluno(UUID id, LocalDate competencia, LocalDate vencimento, long valorCentavos,
                                   CobrancaAluno.Situacao situacao, boolean vencida, FormaDePagamento forma,
                                   LocalDate pagoEm, CobrancaAluno.Tipo tipo, String descricao, String cobrancaAutomatica,
-                                  boolean doContrato) { }
+                                  boolean doContrato, boolean aceitaLinkProprio) { }
 
     /** {@code pagamentoOnline}: o aluno pode pedir o link de pagamento (módulo, InfinitePay e credencial do treinador). A Tag nunca vem. */
     public record FinanceiroDoAluno(PlanoDoAluno plano, List<CobrancaDoAluno> abertas, List<CobrancaDoAluno> historico,

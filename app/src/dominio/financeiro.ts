@@ -348,14 +348,14 @@ export function podeDesfazerBaixa(c: Pick<CobrancaResponse, 'situacao' | 'proved
 /**
  * Estorno e contestação só registram o que aconteceu fora do app (na InfinitePay ou no banco), qualquer que seja a forma da
  * baixa. Contestar: só paga. Estornar: paga ou contestada (contestação perdida), e não tem volta. Manter paga: só
- * contestada (contestação ganha). A API confere de novo.
+ * contestada (contestação ganha). A linha de um pagamento parcial só se desfaz. A API confere de novo.
  */
-export function podeMarcarContestacao(c: Pick<CobrancaResponse, 'situacao'>): boolean {
-  return c.situacao === 'PAGA';
+export function podeMarcarContestacao(c: Pick<CobrancaResponse, 'situacao' | 'parcialDeId'>): boolean {
+  return c.situacao === 'PAGA' && !c.parcialDeId;
 }
 
-export function podeMarcarEstorno(c: Pick<CobrancaResponse, 'situacao'>): boolean {
-  return c.situacao === 'PAGA' || c.situacao === 'CONTESTADA';
+export function podeMarcarEstorno(c: Pick<CobrancaResponse, 'situacao' | 'parcialDeId'>): boolean {
+  return (c.situacao === 'PAGA' || c.situacao === 'CONTESTADA') && !c.parcialDeId;
 }
 
 export function podeManterPaga(c: Pick<CobrancaResponse, 'situacao'>): boolean {

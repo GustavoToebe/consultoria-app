@@ -1,10 +1,11 @@
 import type { DescontoPorNResponse } from '../api/financeiroTipos';
 import {
-  acoesDoParcial, AVISO_DO_LINK_ANTIGO, confirmacaoDoDesconto, descontoParaTela, parcialParaTela, podeDarDesconto, textoDoDescontoPendente,
+  AVISO_DO_LINK_ANTIGO, avisoDoRecebidoAoCancelar, confirmacaoDoDesconto, descontoParaTela, parcialParaTela, podeDarDesconto, textoDoDescontoPendente,
   textoDoRecebido,
 } from './descontoEParcial';
 import { competenciaNaLista } from './competenciaNaLista';
 import { ehDoContratoFechado } from './contratoFechado';
+import { podeDesfazerBaixa, podeMarcarContestacao, podeMarcarEstorno } from './financeiro';
 import { origemDaCobranca } from './folhaDaCobranca';
 
 const item = {
@@ -62,12 +63,17 @@ test('a linha do parcial tem contratação mas não é de contrato fechado', () 
   expect(competenciaNaLista(linha).texto).toBe('Parcial');
 });
 
-test('a linha do parcial só se desfaz com a cobrança aberta, e só se contesta ou estorna com ela resolvida', () => {
-  const linha = { parcialDeId: 'c1' };
-  expect(acoesDoParcial(linha, { situacao: 'ABERTA' })).toEqual({ desfazer: true, contestarOuEstornar: false });
-  expect(acoesDoParcial(linha, { situacao: 'PAGA' })).toEqual({ desfazer: false, contestarOuEstornar: true });
-  expect(acoesDoParcial(linha, undefined)).toEqual({ desfazer: true, contestarOuEstornar: true });
-  expect(acoesDoParcial({}, { situacao: 'ABERTA' })).toEqual({ desfazer: true, contestarOuEstornar: true });
+test('a linha paga do parcial só oferece Desfazer baixa', () => {
+  const parte = { situacao: 'PAGA', provedor: 'MANUAL', parcialDeId: 'c1' } as const;
+  expect([podeDesfazerBaixa(parte), podeMarcarContestacao(parte), podeMarcarEstorno(parte)]).toEqual([true, false, false]);
+  const comum = { ...parte, parcialDeId: null };
+  expect([podeDesfazerBaixa(comum), podeMarcarContestacao(comum), podeMarcarEstorno(comum)]).toEqual([true, true, true]);
+});
+
+test('cancelar diz que o já recebido em parte continua pago, somando as escolhidas', () => {
+  expect(avisoDoRecebidoAoCancelar([{}, { recebidoEmParteCentavos: null }])).toBeNull();
+  expect(avisoDoRecebidoAoCancelar([{}, { recebidoEmParteCentavos: 4_000 }, { recebidoEmParteCentavos: 1_050 }]))
+    .toMatch(/^Os R\$\s50,50 já recebidos em parte continuam pagos\.$/);
 });
 
 test('a origem da linha do parcial diz o que ela é, com o plano, e não "Avulsa"', () => {

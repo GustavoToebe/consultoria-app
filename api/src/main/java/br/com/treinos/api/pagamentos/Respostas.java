@@ -55,8 +55,14 @@ final class Respostas {
                 vencida ? diasDeAtraso(c, hoje) : null, c.getForma(), c.getProvedor(), c.getPagoEm(), c.getBaixaPor(),
                 l.baixaPorNome(), c.getObservacao(), c.getMotivo(), c.getVersao(), c.getCriadoEm(), c.getIdExterno(),
                 alunoCpf, c.getTipo(), c.getDescricao(), c.getAcordoId(), automatica ? CobrancaAutomatica.KIWIFY : null,
-                c.getValorOriginalCentavos(), c.getVencimentoOriginal(), ajuste(c, automatica), c.getParcialDeId(),
+                valorOriginal(c), c.getVencimentoOriginal(), ajuste(c, automatica), c.getParcialDeId(),
                 c.getRecebidoEmParteCentavos());
+    }
+
+    /** O valor de antes do desconto e das partes já recebidas: a coluna guarda só a diferença sobre o que falta. */
+    private static Long valorOriginal(CobrancaAluno c) {
+        return c.getValorOriginalCentavos() == null || c.getRecebidoEmParteCentavos() == null ? c.getValorOriginalCentavos()
+                : Long.valueOf(c.getValorOriginalCentavos() + c.getRecebidoEmParteCentavos());
     }
 
     private static AjusteDeCobrancaDtos.Ajuste ajuste(CobrancaAluno c, boolean automatica) {
@@ -68,10 +74,10 @@ final class Respostas {
     }
 
     /** Só o que o aluno pode ver: sem observação, motivo, quem deu a baixa nem o provedor. */
-    static CobrancaDoAluno cobrancaDoAluno(CobrancaAluno c, LocalDate hoje, boolean automatica) {
+    static CobrancaDoAluno cobrancaDoAluno(CobrancaAluno c, LocalDate hoje, boolean automatica, boolean aceitaLinkProprio) {
         return new CobrancaDoAluno(c.getId(), c.getCompetencia(), c.getVencimento(), c.getValorCentavos(),
                 c.getSituacao(), c.vencida(hoje), c.getForma(), c.getPagoEm(), c.getTipo(), c.getDescricao(),
-                automatica ? CobrancaAutomatica.KIWIFY : null, doContrato(c));
+                automatica ? CobrancaAutomatica.KIWIFY : null, doContrato(c), aceitaLinkProprio);
     }
 
     /** Entrada, parcela e pagamento do saldo de um contrato fechado: AVULSA ou RENEGOCIACAO só têm contratação nele (V098) ou no parcial. */

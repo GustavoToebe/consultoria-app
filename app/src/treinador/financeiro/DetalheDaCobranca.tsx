@@ -16,7 +16,7 @@ import {
 import type { AlunoDetalhe } from '../../api/tipos';
 import { colunasDaAlvenaria } from '../../dominio/alvenaria';
 import { ajusteNaFolha } from '../../dominio/ajusteDeCobranca';
-import { acoesDoParcial, textoDoRecebido } from '../../dominio/descontoEParcial';
+import { textoDoRecebido } from '../../dominio/descontoEParcial';
 import {
   cpfMascarado, ehPagamentoOnline, FORMAS_MANUAIS, hojeEmBrasilia, LIMITES, podeCancelarCobranca, podeCopiarLink, podeDesfazerBaixa,
   podeManterPaga, podeMarcarContestacao, podeMarcarEstorno, podeRegistrarPagamento, ROTULO_ONLINE, rotuloDaForma, seloDaCobranca,
@@ -157,8 +157,6 @@ function useConcluir(aoMudar: () => void, aoFechar: () => void) {
 
 export interface PropsDoDetalhe {
   cobranca: CobrancaResponse;
-  /** Na linha paga de um pagamento parcial: a cobrança dele, se está na lista carregada. */
-  original?: CobrancaResponse;
   podeAlterar: boolean;
   /** Abre direto no "Registrar pagamento" (atalho da lista de inadimplentes). */
   abrirEmBaixa: boolean;
@@ -194,7 +192,7 @@ const DUAS_COLUNAS = 560;
  * versão que viu. Quem o usa remonta pela chave `id:versao` (o estado das perguntas recomeça a cada cobrança).
  */
 export function DetalheDaCobranca({
-  cobranca, original, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, querLink, recebimento, larguraDoCorpo, aoFechar, aoMudar,
+  cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, querLink, recebimento, larguraDoCorpo, aoFechar, aoMudar,
 }: PropsDoDetalhe) {
   const hoje = useHojeEmBrasilia();
   const { avisar } = useAviso();
@@ -331,7 +329,6 @@ export function DetalheDaCobranca({
   const temHistorico = !!lembretes && (lembretes.itens.length > 0 || lembretes.alunoDesligou);
   const acessoNoMenu = emAberto && cobranca.vencida && podeAlterar && alunoAcessoMotivo !== 'MANUAL';
   const motivoDoRenegociar = motivoDeRenegociarDesabilitado(cobranca);
-  const doParcial = acoesDoParcial(cobranca, original);
   const recebido = textoDoRecebido(cobranca);
   const textos = textosDaPergunta(ultimaPergunta, cobranca);
 
@@ -350,11 +347,11 @@ export function DetalheDaCobranca({
     acessoNoMenu && (acessoPausado
       ? { rotulo: 'Reativar acesso', detalhe: 'O aluno volta a acessar o aplicativo.', Icone: Lock, aoTocar: () => { setErro(null); setConfirmarAcesso('reativar'); } }
       : { rotulo: 'Pausar acesso até quitar', detalhe: 'Até quitar as cobranças vencidas.', Icone: Lock, aoTocar: () => { setErro(null); setConfirmarAcesso('pausar'); } }),
-    podeDesfazerBaixa(cobranca) && doParcial.desfazer && { rotulo: 'Desfazer baixa', aoTocar: () => perguntar('desfazer') },
-    podeMarcarContestacao(cobranca) && doParcial.contestarOuEstornar && { rotulo: 'Marcar contestação', aoTocar: () => perguntar('contestar') },
+    podeDesfazerBaixa(cobranca) && { rotulo: 'Desfazer baixa', aoTocar: () => perguntar('desfazer') },
+    podeMarcarContestacao(cobranca) && { rotulo: 'Marcar contestação', aoTocar: () => perguntar('contestar') },
     podeManterPaga(cobranca) && { rotulo: 'Manter como paga', aoTocar: () => perguntar('manterPaga') },
     podeDesfazerAcordo(cobranca) && { rotulo: 'Desfazer acordo', aoTocar: () => perguntar('desfazerAcordo') },
-    podeMarcarEstorno(cobranca) && doParcial.contestarOuEstornar && { rotulo: 'Marcar estorno', perigo: true, aoTocar: () => perguntar('estornar') },
+    podeMarcarEstorno(cobranca) && { rotulo: 'Marcar estorno', perigo: true, aoTocar: () => perguntar('estornar') },
     podeCancelarCobranca(cobranca) && { rotulo: 'Cancelar cobrança', perigo: true, aoTocar: () => perguntar('cancelar') },
   ] : [];
   const temMais = mais.some(Boolean);

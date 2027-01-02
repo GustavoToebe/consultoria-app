@@ -17,9 +17,10 @@ duas vezes, link antigo baixando o valor errado e a geração mensal.
 | P2 | Quem aceita parcial | Mensalidade e avulsa abertas. Recusa saída, contrato fechado, acordo, Kiwify e pagamento em andamento no Overtraining Pay | Execução, **a confirmar** |
 | P3 | Link já gerado | Sai da cobrança; se o aluno pagar o link antigo, o valor não bate e o pagamento vai para "Para conferir" | Execução |
 | P4 | Desfazer | "Desfazer baixa" na linha paga devolve o valor à original (aberta) e cancela a linha. Com a original aberta, estornar e contestar a linha são recusados | Execução, **a confirmar** |
-| P5 | Estorno depois de quitada | Estornar a linha paga segue a regra de hoje: não recria dívida | Execução, **a confirmar** |
-| P6 | Cancelar o resto | Permitido: perdoa o que falta; o que entrou continua pago | Execução, **a confirmar** |
+| P5 | Estorno depois de quitada | Estornar a linha paga segue a regra de hoje: não recria dívida. Só pela API: a tela da linha oferece só Desfazer baixa | Execução, **a confirmar** |
+| P6 | Cancelar o resto | Permitido: perdoa o que falta; o que entrou continua pago. O período conta como coberto (também se o resto pago for estornado): retomar não o cobra de novo e a saída não oferece "Mês vigente" pelo valor cheio | Execução, **a confirmar** |
 | P7 | Estornar a parte com o resto em acordo aberto | Segue a P5, e a dívida cai: de 100, pagos 40 e o resto (60) em acordo, estornar os 40 deixa só os 60 a receber | Execução, **a confirmar** |
+| P8 | Link próprio do plano | É fixo no preço do plano: a API só o oferece na mensalidade com esse valor exato (`aceitaLinkProprio`); com parcial, desconto ou valor combinado, some | Execução, **a confirmar** |
 | D1 | O que são as "próximas N" | As mensalidades abertas que não venceram, sem desconto nem parcial, e depois as que ainda vão ser geradas (fica pendente na contratação). A vencida com a data empurrada e a que nasce já vencida não recebem nem gastam. N de 1 a 12 | Execução, **a confirmar** |
 | D2 | Quem aceita desconto por N | Recorrente `ATIVA`, fora da Kiwify automática. Contrato fechado, acordo e parcela única não | Execução, **a confirmar** |
 | D3 | Enquanto há pendente | Um por vez; troca de plano recusada; alterar o valor para menos que o desconto é recusado | Execução, **a confirmar** |
@@ -37,7 +38,7 @@ Todas com `FINANCEIRO_ALTERAR` (as da contratação também `FINANCEIRO_LER` e `
 - `POST /cobrancas/{id}/pagamento-parcial` `{pedidoId, versao, valorCentavos, data, forma, observacao?, contaId?}` →
   201 (repetido: 200) `{cobranca, recebimento}` (as duas `CobrancaResponse`). `pedidoId` nasce ao abrir a folha.
 - `CobrancaResponse.recebidoEmParteCentavos` (na original: "R$ X já recebidos") e `parcialDeId` (na linha paga: rótulo
-  "Pagamento parcial"; as ações são Desfazer baixa e, com a original já resolvida, Contestar e Estornar).
+  "Pagamento parcial"; a única ação é Desfazer baixa). `valorOriginalCentavos` é o de antes do desconto e das partes.
 - Erros: 422 `PARCIAL_INVALIDO` (`valorCentavos`) e `COBRANCA_INVALIDA` (`data`, `forma`, como na baixa); 409 `AJUSTE_INDISPONIVEL` (inclui a que não está aberta),
   `CONFLITO_EDICAO`, `PEDIDO_JA_USADO`; ao desfazer, `PARCIAL_NAO_DESFAZIVEL` e `COBRANCA_NAO_PAGA`; ao estornar ou contestar a
   linha, `PAGAMENTO_PARCIAL`.

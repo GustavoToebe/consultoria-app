@@ -267,7 +267,7 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode feito = pagarParte(c, 3_001);
         assertThat(feito.get("cobranca").get("valorCentavos").asLong()).isEqualTo(6_000);
-        assertThat(feito.get("cobranca").get("valorOriginalCentavos").asLong()).isEqualTo(7_000);
+        assertThat(feito.get("cobranca").get("valorOriginalCentavos").asLong()).as("o de antes do desconto e da parte").isEqualTo(10_001);
         conferirTotais(3_001, 6_000);
 
         JsonNode parte = feito.get("recebimento");
@@ -283,6 +283,41 @@ class DescontoEParcialIntegrationTest extends AbstractIntegrationTest {
         assertThat(voltou.get("recebidoEmParteCentavos").isNull()).isTrue();
         assertThat(eventos("COBRANCA_BAIXA_DESFEITA")).isEqualTo(1);
         conferirTotais(0, 9_001);
+    }
+
+    @Test
+    void descontoDepoisDoParcialGuardaOValorOriginalVerdadeiro() throws Exception {
+        UUID aluno = aluno();
+        contratar(aluno, plano("MENSAL", 10_001));
+        JsonNode resto = pagarParte(mensalidades(aluno).get(0), 3_001).get("cobranca");
+        JsonNode c = api.post("/cobrancas/" + id(resto) + "/desconto", admin,
+                Map.of("valorCentavos", 1_000, "versao", resto.get("versao").asLong()), 200);
+        assertThat(c.get("valorCentavos").asLong()).isEqualTo(6_000);
+        assertThat(c.get("valorOriginalCentavos").asLong()).isEqualTo(10_001);
+        assertThat(c.get("recebidoEmParteCentavos").asLong()).isEqualTo(3_001);
+    }
+
+    @Test
+    void canceladaQueJaRecebeuParteCobreOPeriodoNaSaidaENaRetomada() throws Exception {
+        LocalDate inicio = hoje.minusDays(10);
+        for (boolean comParte : new boolean[]{true, false}) {
+            UUID aluno = aluno();
+            JsonNode plano = api.post("/financeiro/planos", admin, Map.of("nome", "Plano " + UUID.randomUUID(), "valorCentavos", 10_000,
+                    "periodicidade", "MENSAL", "tempoMinimoMeses", 3), 200);
+            JsonNode com = api.post("/alunos/" + aluno + "/contratacoes", admin, Map.of("planoComercialId", id(plano),
+                    "inicio", inicio.toString(), "diaVencimento", hoje.getDayOfMonth(), "gerarMesesAnteriores", true), 200);
+            JsonNode c = mensalidades(aluno).get(0);
+            acao(comParte ? pagarParte(c, 4_000).get("cobranca") : c, "cancelar", 200);
+
+            boolean vigente = api.get("/contratacoes/" + id(com) + "/previa-de-encerramento", admin, 200).get("opcoes").valueStream()
+                    .filter(o -> "VIGENTE".equals(o.get("opcao").asString())).findFirst().orElseThrow().get("disponivel").asBoolean();
+            assertThat(vigente).as("mês vigente cobrável de novo, com parte " + comParte).isEqualTo(!comParte);
+
+            com = api.post("/contratacoes/" + id(com) + "/pausar", admin, Map.of("versao", com.get("versao").asLong()), 200);
+            api.post("/contratacoes/" + id(com) + "/retomar", admin, Map.of("versao", com.get("versao").asLong()), 200);
+            LocalDate ancora = jdbc.queryForObject("select ancora from contratacao_aluno where id = ?::uuid", LocalDate.class, id(com));
+            assertThat(ancora).as("recomeço, com parte " + comParte).isEqualTo(comParte ? inicio.plusMonths(1) : hoje);
+        }
     }
 
     @Test

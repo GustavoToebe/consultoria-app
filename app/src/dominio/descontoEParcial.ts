@@ -39,13 +39,10 @@ export function textoDoDescontoPendente(d: DescontoPendente): string {
 export const textoDoRecebido = (c: Pick<CobrancaResponse, 'recebidoEmParteCentavos'>) =>
   c.recebidoEmParteCentavos ? `${centavosParaTela(c.recebidoEmParteCentavos)} já recebidos.` : null;
 
-/**
- * As ações da linha paga de um pagamento parcial: com a cobrança dele ainda aberta só se desfaz (o valor volta para ela);
- * resolvida, só se contesta ou estorna. `original` ausente (fora da lista carregada): tudo aparece e a API decide.
- */
-export function acoesDoParcial(linha: Pick<CobrancaResponse, 'parcialDeId'>, original: Pick<CobrancaResponse, 'situacao'> | undefined) {
-  const livre = !linha.parcialDeId || !original;
-  return { desfazer: livre || original.situacao === 'ABERTA', contestarOuEstornar: livre || original.situacao !== 'ABERTA' };
+/** Ao cancelar pela linha ou em lote: o que já entrou em partes não sai das contas. Nulo = nenhuma recebeu parte. */
+export function avisoDoRecebidoAoCancelar(lista: readonly Pick<CobrancaResponse, 'recebidoEmParteCentavos'>[]): string | null {
+  const recebido = lista.reduce((total, c) => total + (c.recebidoEmParteCentavos ?? 0), 0);
+  return recebido > 0 ? `Os ${centavosParaTela(recebido)} já recebidos em parte continuam pagos.` : null;
 }
 
 export function descontoParaTela(r: DescontoPorNResponse) {

@@ -316,7 +316,7 @@ public class ContratacaoService {
             // Período à frente que não será refeito: a grade nova o sobreporia.
             List<CobrancaAluno> presas = porCompetencia.values().stream()
                     .filter(m -> m.getCompetencia().isAfter(primeira) && !alvo.contains(m)
-                            && !CobrancaAluno.NAO_COBREM_PERIODO.contains(m.getSituacao()))
+                            && m.cobrePeriodo())
                     .toList();
             if (presas.stream().anyMatch(m -> m.getSituacao() == CobrancaAluno.Situacao.ABERTA
                     && m.getValorOriginalCentavos() != null)) {
@@ -329,9 +329,9 @@ public class ContratacaoService {
             }
         } else if (mudaGrade) {
             int antigo = c.getPeriodicidade().meses();
-            // Cancelada à mão é período perdoado: conta aqui como coberta. Estornada e cancelada pela troca, não.
+            // Cancelada à mão é período perdoado: conta aqui como coberta. Estornada sem parte recebida e cancelada pela troca, não.
             LocalDate ultima = porCompetencia.values().stream()
-                    .filter(m -> m.getSituacao() != CobrancaAluno.Situacao.ESTORNADA && !m.canceladaPelaTroca())
+                    .filter(m -> (m.cobrePeriodo() || m.getSituacao() != CobrancaAluno.Situacao.ESTORNADA) && !m.canceladaPelaTroca())
                     .map(CobrancaAluno::getCompetencia).max(Comparator.naturalOrder()).orElse(null);
             ancora = ultima == null ? c.getAncora() : CalendarioDeCobranca.fimDoCoberto(c.getAncora(), antigo, ultima);
             if (ancora.isBefore(hoje)) {

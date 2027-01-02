@@ -139,7 +139,8 @@ public class BaixaDeCobranca {
         }
         CobrancaAluno original = cobrancas.buscarParaAlterar(parte.getParcialDeId()).orElseThrow(Travas::cobrancaNaoEncontrada);
         if (original.getSituacao() != CobrancaAluno.Situacao.ABERTA || original.getAsaasCobrancaId() != null) {
-            throw new ConflictException("A cobrança deste pagamento parcial já não está em aberto ou tem pagamento em andamento.",
+            throw new ConflictException("A cobrança deste pagamento parcial já não está em aberto ou tem pagamento em andamento. Se ela foi paga, desfaça "
+                    + "antes a baixa dela.",
                     "PARCIAL_NAO_DESFAZIVEL");
         }
         conferirVersao(parte, versaoEsperada);

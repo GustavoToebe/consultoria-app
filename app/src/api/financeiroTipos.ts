@@ -491,7 +491,7 @@ export interface CobrancaResponse {
   acordoId?: string | null;
   /** `KIWIFY` = mensalidade cobrada pela Kiwify (D18); nulo ou ausente = não. */
   cobrancaAutomatica?: CobrancaAutomatica | null;
-  /** Preenchidos na primeira mudança de valor (desconto) ou de vencimento; nulo = nunca ajustada. Opcionais só no tipo (fixtures antigas). */
+  /** Preenchidos na primeira mudança de valor (desconto) ou de vencimento; nulo = nunca ajustada. O valor inclui as partes já recebidas. Opcionais só no tipo (fixtures antigas). */
   valorOriginalCentavos?: number | null;
   vencimentoOriginal?: string | null;
   /** Na linha paga de um pagamento parcial: a cobrança que segue aberta. */
@@ -1137,6 +1137,8 @@ export interface CobrancaDoAluno {
   cobrancaAutomatica?: CobrancaAutomatica | null;
   /** Cobrança de contrato fechado ("Entrada", "Parcela k/n", "Pagamento do saldo"): a descrição é o rótulo, sem selo de tipo. */
   doContrato?: boolean;
+  /** O link do plano cobra exatamente este valor. Falso ou ausente (parcial, desconto, valor combinado): o link não é oferecido. */
+  aceitaLinkProprio?: boolean;
 }
 
 /**

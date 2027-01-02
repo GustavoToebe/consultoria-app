@@ -184,9 +184,12 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
         return maiorCompetenciaDaMensalidade(contratacaoId, CobrancaAluno.Tipo.MENSALIDADE);
     }
 
-    /** Maior competência da mensalidade fora das situações dadas (sem as que não cobrem período, dá o fim do último período em uso). */
+    /**
+     * Maior competência da mensalidade fora das situações dadas (sem as que não cobrem período, dá o fim do último período em uso).
+     * A que já recebeu parte entra sempre ({@link CobrancaAluno#cobrePeriodo()}).
+     */
     @Query("select max(c.competencia) from CobrancaAluno c where c.contratacaoId = :contratacaoId "
-            + "and c.tipo = :mensalidade and c.situacao not in :excluidas")
+            + "and c.tipo = :mensalidade and (c.situacao not in :excluidas or c.recebidoEmParteCentavos is not null)")
     Optional<LocalDate> maiorCompetenciaCobertaDaMensalidade(UUID contratacaoId, CobrancaAluno.Tipo mensalidade,
             Collection<CobrancaAluno.Situacao> excluidas);
 
@@ -196,17 +199,17 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
     }
 
     /**
-     * As mensalidades da contratação fora das situações dadas, em ordem fixa (vencimento, id). A versão com trava é a do
+     * As mensalidades da contratação fora das situações dadas (a que já recebeu parte entra sempre), em ordem fixa (vencimento, id). A versão com trava é a do
      * encerrar: todas numa consulta só, na ordem que evita deadlock entre duas operações sobre a mesma contratação.
      */
     @Query("select c from CobrancaAluno c where c.contratacaoId = :contratacaoId and c.tipo = :mensalidade "
-            + "and c.situacao not in :excluidas order by c.vencimento asc, c.id asc")
+            + "and (c.situacao not in :excluidas or c.recebidoEmParteCentavos is not null) order by c.vencimento asc, c.id asc")
     List<CobrancaAluno> mensalidadesDaContratacao(UUID contratacaoId, CobrancaAluno.Tipo mensalidade,
             Collection<CobrancaAluno.Situacao> excluidas);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CobrancaAluno c where c.contratacaoId = :contratacaoId and c.tipo = :mensalidade "
-            + "and c.situacao not in :excluidas order by c.vencimento asc, c.id asc")
+            + "and (c.situacao not in :excluidas or c.recebidoEmParteCentavos is not null) order by c.vencimento asc, c.id asc")
     List<CobrancaAluno> mensalidadesDaContratacaoTravadas(UUID contratacaoId, CobrancaAluno.Tipo mensalidade,
             Collection<CobrancaAluno.Situacao> excluidas);
 

@@ -47,7 +47,8 @@ public class CobrancaAluno {
 
     /**
      * O dinheiro não ficou: cancelada e estornada não cobrem período (a contestada cobre, até o banco decidir). A RENEGOCIADA também
-     * cobre: o valor foi para as parcelas do acordo, e a competência não nasce de novo.
+     * cobre: o valor foi para as parcelas do acordo, e a competência não nasce de novo. A que já recebeu parte cobre em qualquer
+     * situação ({@link #cobrePeriodo()}): cobrar o período de novo seria cobrar a mais.
      */
     public static final Set<Situacao> NAO_COBREM_PERIODO = Set.of(Situacao.CANCELADA, Situacao.ESTORNADA);
 
@@ -166,6 +167,11 @@ public class CobrancaAluno {
         this.situacao = Situacao.ABERTA;
         this.tipo = Tipo.MENSALIDADE;
         this.provedor = MANUAL;
+    }
+
+    /** O mesmo filtro das consultas de período do {@link CobrancaAlunoRepository}. */
+    boolean cobrePeriodo() {
+        return recebidoEmParteCentavos != null || !NAO_COBREM_PERIODO.contains(situacao);
     }
 
     /** Cobrança de saída: o valor é o confirmado no encerramento (não o da contratação) e a competência é a data dele. */
