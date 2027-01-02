@@ -1,7 +1,7 @@
 import { ErroApi } from '@plataforma/web';
 
 import { perfilDoEu } from './perfilDaSessao';
-import { bloqueioDaEntrada, ehAtrasoDePagamento, ehTesteEncerrado, soParaAssinar } from './testeEncerrado';
+import { bloqueioDaEntrada, bloqueioDoTeste, ehAtrasoDePagamento, ehTesteEncerrado, soParaAssinar } from './testeEncerrado';
 import type { EuResponse } from '../api/tipos';
 
 const EQUIPE = 'O período de teste desta consultoria terminou. Fale com o administrador da consultoria.';
@@ -27,6 +27,17 @@ describe('teste encerrado', () => {
     expect(ehTesteEncerrado(bloqueado('Suspensa.', null))).toBe(false);
     expect(ehTesteEncerrado(new ErroApi(401, 'NAO_AUTENTICADO', 'x'))).toBe(false);
     expect(ehTesteEncerrado(new Error('x'))).toBe(false);
+  });
+
+  it('diz às telas do fim se é aluno e qual o contato público do treinador', () => {
+    const doAluno = (...extras: { field: string; message: string }[]) => new ErroApi(403, 'ACESSO_BLOQUEADO', ALUNO,
+      [{ field: 'TESTE_ENCERRADO', message: ALUNO }, { field: 'PAPEL', message: 'ALUNO' }, ...extras]);
+    expect(bloqueioDoTeste(doAluno({ field: 'WHATSAPP_DO_TREINADOR', message: '45999998888' })))
+      .toEqual({ aluno: true, whatsappDoTreinador: '45999998888' });
+    expect(bloqueioDoTeste(doAluno())).toEqual({ aluno: true, whatsappDoTreinador: null });
+    expect(bloqueioDoTeste(bloqueado(EQUIPE))).toEqual({ aluno: false, whatsappDoTreinador: null });
+    expect(bloqueioDoTeste(bloqueado('Em atraso.', 'ATRASO_PAGAMENTO'))).toBeNull();
+    expect(bloqueioDaEntrada(doAluno(), 'ALUNO')).toBe(ALUNO);
   });
 
   it('o atraso do pagamento entra só para pagar, sem virar teste encerrado', () => {

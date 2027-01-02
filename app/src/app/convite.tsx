@@ -5,6 +5,7 @@ import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 import * as rotas from '../api/rotas';
 import type { ConvitePublico } from '../api/tipos';
 import { codigoDoFragmento } from '../dominio/linkDeConvite';
+import { bloqueioDaEntrada } from '../dominio/testeEncerrado';
 import { CartaoInstalarPwa } from '../pwa/CartaoInstalarPwa';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Campo } from '../ui/Campo';
@@ -105,8 +106,13 @@ export default function Convite() {
       await sessao.aceitarConvite(codigo.trim().toUpperCase(), email, senha);
       router.replace('/');
     } catch (e) {
+      // Consultoria bloqueada: só a mensagem; os outros campos do 403 são para a tela do fim, não para o texto.
+      const bloqueio = bloqueioDaEntrada(e, 'ALUNO');
       const senhaRecusada = erroDeSenhaNoCampo(e);
-      if (senhaRecusada) {
+      if (bloqueio) {
+        setCampos({});
+        setErro(bloqueio);
+      } else if (senhaRecusada) {
         const locais = { senha: senhaRecusada };
         setCampos(locais);
         setErro(null);
