@@ -58,7 +58,7 @@ Situação: Em andamento · Onde: worktree `consultoria-app-msg-t002-texto`, ram
   nascendo (inscrição aberta não conta). Inscrição aberta ou aceita é **sugestão**: a conversa continua sem cadastro, só do dono, até ele
   confirmar (`PUT /whatsapp/conversas/{id}/vinculo`); a aceita leva ao aluno. Com "só os próprios alunos", aluno de outro responsável não
   é sugerido. Número que já é de aluno (no cadastro ou na inscrição aceita) só sugere a inscrição que virou esse mesmo aluno; de mais de um aluno, não sugere nada. Aceite e
-  aprovação levam para o aluno a conversa já ligada ao interessado. Ligar não se desfaz pelo app (PR 5).
+  aprovação levam para o aluno a conversa já ligada ao interessado. Desfazer é só do dono (T-005).
 - **D23 (consultoria suspensa, decisão do dono de 30/12):** suspensa (`ContaLocalRepositorio.suspensaSql`) não grava conversa: o webhook
   responde 200 sem guardar o evento, e o que estava na caixa é apagado sem ser lido. O que chega durante a suspensão não é recuperado.
   `account_update` segue valendo. Edição e apagamento feitos pelo contato durante a suspensão também não são aplicados. A suspensão
@@ -137,8 +137,8 @@ nome nunca no endereço.
 - PR 3: `GET /whatsapp/conversas/{id}/mensagens/{mensagemId}/midia` → endereço curto do bucket, pedido no toque.
 - ✓ RESPONDER e `INSCRICAO_LER`: `PUT /whatsapp/conversas/{id}/vinculo` `{inscricaoId}` → a conversa ligada. Só aceita o que está em
   `sugestoes` (o resto é 404) e não troca vínculo existente; audita `WHATSAPP_CONVERSA_VINCULADA`.
-- PR 5: o mesmo `vinculo` com `{alunoId}` ou outra inscrição (escolha livre e desfazer), `POST /whatsapp/conversas/{id}/esconder`,
-  apagar tudo.
+- ✓ T-005: o mesmo `vinculo` com `{alunoId}` ou outra inscrição (escolha livre; `{}` desfaz, só o dono), `esconder`, `sobre`,
+  `interessado` e `por-cadastro`. Apagar tudo não foi feito.
 - PR 6: `GET /whatsapp/conversas/modelos`, `POST /whatsapp/conversas/{id}/modelos`; o prazo da janela vem em `respostaLivreAte`.
 - Como a tela se atualiza: consulta periódica pelo cursor `depois`, só com a tela visível (sem biblioteca nova); a tela escolhe o
   mecanismo que o app já usa.
@@ -157,7 +157,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 **Regras para todas**
 - Migration só com **tabela nova** (coluna ou índice nas tabelas das conversas sai `quebra`), uma por arquivo, no número reservado.
   **A CI recusa número menor ou igual à maior da `main`:** se a ordem de merge não for V632, V633, V634, T-004 ... T-007 (ou se entrar antes
-  outra frente com número maior), renumere no merge e acerte os totais (hoje 297; os números de T-004 a T-007 são provisórios).
+  outra frente com número maior), renumere no merge e acerte os totais (hoje 299; os números de T-004 a T-007 são provisórios).
 - Cada parte cria os próprios controller, service, DTOs, classe da Meta, teste Java, `app/src/dominio/*`, componente e spec e2e. Nada
   novo em `ConversasController`, `ConversasDtos` ou `e2e/mensagens.spec.ts`, salvo o dono abaixo.
 - Toda conversa é achada por `ConversasService.visivel`/`paraAlterar` (nunca `findById`): 404 para quem não vê. Rota nova com
@@ -173,10 +173,10 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 | Parte | Tabela (migration) | Rotas novas (`/whatsapp/conversas`) | Só ela escreve (além dos arquivos novos) |
 |---|---|---|---|
 | T-003 mídia | `whatsapp_midia` (V634) | `GET /{id}/mensagens/{mensagemId}/midia` (VER) → `{url, expiraEm}`; `POST /{id}/midias` (RESPONDER) `{idDoAparelho, tipoMime, bytes, nome, legenda}` → `{mensagemId, urlDeEnvio}`; `POST /{id}/midias/{mensagemId}/concluir` → `Mensagem` | `AnexosDasMensagens`, `AplicadorDeEventos`, `PrivacidadeDasConversas`, `ConteudoDeMidia.tsx`, `anexos.tsx`, `Mensagens.tsx` |
-| T-004 antigas | `whatsapp_conversas_sincronizacao` (V635) | `GET /historico` (VER) → `{situacao: NENHUMA\|PEDIDA\|TRAZENDO\|CONCLUIDA\|RECUSADA\|FALHOU, progresso, contatos, conversas}`; `POST /historico` (Administrador, até 24 h da conexão) | `RecebimentoDaMeta`, `ConversasDaFila`, `FilaDasConversas`, `TrazendoAsAntigas.tsx` |
-| T-005 sobre | `whatsapp_conversa_escondida` (V636) | `GET /{id}/sobre` (VER); `PUT /{id}/vinculo` `{alunoId}` ou `{inscricaoId}` ou vazio (desfaz); `POST /{id}/esconder`; `POST /{id}/interessado`; `POST /por-cadastro` `{alunoId\|inscricaoId}` → `{conversaId}` | `ConversasController`, `ConversasService`, `ConversasDtos` (menos `MensagemResponse`), `VinculoDasConversas`, `Conversa`, `ConversaRepository`, `SobreAConversa.tsx`, `ConversaAberta.tsx`, `ListaDeConversas.tsx`, `TelaMensagens.tsx`, os "Abrir WhatsApp" da ficha e de Interessados |
-| T-006 responder | `whatsapp_resposta_pronta` (V637) | `GET\|POST /respostas`, `PUT\|DELETE /respostas/{respostaId}` (RESPONDER); `GET /modelos`; `POST /{id}/modelos` `{idDoAparelho, nome, idioma, variaveis}` → `Mensagem` | `Resposta.tsx`, `respostasProntas.tsx`, `Mensagem` (fábrica do `MODELO`) |
-| T-007 conectar | `whatsapp_conversas_cadastro` (V638) | `POST /conexao/inicio` → `{state, appId, configId}`; `POST /conexao/cadastro` `{codigo, state, wabaId, phoneNumberId}` → conexão (Administrador) | `ConexaoDeConversasService`, `ConexaoDeConversasController`, `ConexaoDeConversas`, `ConversasProperties`, `configurar.tsx`, `AntesDeConectar.tsx` |
+| T-004 antigas | `whatsapp_conversas_sincronizacao` (migration acima da V670) | `GET /historico` (VER) → `{situacao: NENHUMA\|PEDIDA\|TRAZENDO\|CONCLUIDA\|RECUSADA\|FALHOU, progresso, contatos, conversas}`; `POST /historico` (Administrador, até 24 h da conexão) | `RecebimentoDaMeta`, `ConversasDaFila`, `FilaDasConversas`, `TrazendoAsAntigas.tsx` |
+| T-005 sobre | `whatsapp_conversa_escondida` (V670) | `GET /{id}/sobre` (VER); `PUT /{id}/vinculo` `{alunoId}` ou `{inscricaoId}` ou vazio (desfaz); `POST /{id}/esconder`; `POST /{id}/interessado`; `POST /por-cadastro` `{alunoId\|inscricaoId}` → `{conversaId}` | `ConversasController`, `ConversasService`, `ConversasDtos` (menos `MensagemResponse`), `VinculoDasConversas`, `Conversa`, `ConversaRepository`, `SobreAConversa.tsx`, `ConversaAberta.tsx`, `ListaDeConversas.tsx`, `TelaMensagens.tsx`, os "Abrir WhatsApp" da ficha e de Interessados |
+| T-006 responder | `whatsapp_resposta_pronta` (migration acima da V670) | `GET\|POST /respostas`, `PUT\|DELETE /respostas/{respostaId}` (RESPONDER); `GET /modelos`; `POST /{id}/modelos` `{idDoAparelho, nome, idioma, variaveis}` → `Mensagem` | `Resposta.tsx`, `respostasProntas.tsx`, `Mensagem` (fábrica do `MODELO`) |
+| T-007 conectar | `whatsapp_conversas_cadastro` (migration acima da V670) | `POST /conexao/inicio` → `{state, appId, configId}`; `POST /conexao/cadastro` `{codigo, state, wabaId, phoneNumberId}` → conexão (Administrador) | `ConexaoDeConversasService`, `ConexaoDeConversasController`, `ConexaoDeConversas`, `ConversasProperties`, `configurar.tsx`, `AntesDeConectar.tsx` |
 
 **Pontos de encaixe já criados**
 - Envio por tipo: `conversas/EnvioPorTipo` (bean com `tipo()` e `preparar(...)`; o texto fica na própria fila). T-003 e T-006
@@ -213,7 +213,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 | T-003 | Mídia | T-002 | Escrita (`be3e6454a`) e juntada à `main`; o botão de anexar (`useAnexos`) ainda não está em nenhuma tela, entra com o "+" do T-006; falta revisão separada | Bucket privado, sem metadados, tipos e tamanho limitados | — |
 | T-004 | Conversas antigas | T-002 | A fazer | Três fases fora de ordem, recusa, reinício no meio | — |
 | T-005a | Inscrição como sugestão que o dono liga (D19) e consultoria suspensa sem gravar (D23) | T-002b | Feito, falta revisão separada | Só aluno liga sozinho; suspensa não guarda evento; outra consultoria segue recebendo | 30/12, correções da revisão sem commit: 119 testes Java (`Conversas*`, `WhatsApp*`, `Privacidade*`, `ExclusaoDeConta*`, `ArquiteturaTest`) e `dominio/mensagens` (15) verdes. Antes, em `b8839a073`: 98 testes Java (`Conversas*`, `WhatsApp*`, `ArquiteturaTest`, `FerramentasDeAjudaTest`) e `e2e/mensagens.spec.ts` (39) verdes; capturas a 390 e 1280 px, tema claro |
-| T-005 | Sobre o aluno, sem cadastro, ficha e Interessados (falta a escolha livre do vínculo e desfazer) | T-002 | A fazer | Sem cadastro só o dono vê; dois com o mesmo número, pergunta | — |
+| T-005 | Sobre o aluno, sem cadastro, ficha e Interessados (com a escolha livre do vínculo e desfazer) | T-002 | Escrita (`ef32f3989`) e juntada à `main`; falta revisão separada. O "Abrir WhatsApp" da lista de alunos segue fora do app | Sem cadastro só o dono vê; dois com o mesmo número, pergunta; cada bloco pede a permissão da origem | 02/01/2027, no merge com a `main`: typecheck e eslint dos arquivos mexidos; jest relacionado (281 suítes) e o que lê arquivos (29 suítes); 126 testes Java (`Conversas*`, push, Flyway, papéis, trava dos próprios, `Privacidade*`, `ExclusaoDeConta*`, `ArquiteturaTest`, ajuda). **E2e não rodou** (`pesado.sh` deu 75): fica para a CI. Depois, com a `main` `aba82abae` (V639) juntada: typecheck, eslint, os 29 jest que leem arquivos e 53 testes Java (`ConversasSobreIntegrationTest`, Flyway, papéis, `ArquiteturaTest`, ajuda) |
 | T-006 | Botão +, respostas prontas e 24 horas | T-002 | A fazer | Prazo do servidor; nunca sai "{plano}" | — |
 | T-007 | Embedded Signup e Configurar | T-002 | A fazer | `state` de uso único; token nunca devolvido | — |
 
@@ -231,6 +231,7 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 - Antes de ligar: conferir com o número de teste os formatos de edição, apagada e eco do celular (`AplicadorDeEventos`), escritos sem
   exemplo conferido.
 - ✓ A anonimização também limpa a caixa do webhook (D25).
+- Contato escondido segue guardando mensagem (não dá para trazer de volta pelo app); o proprietário confirma se é o que quer.
 - ✓ Decisões do dono de 30/12: só aluno vincula sozinho (D19) e consultoria suspensa não grava conversa (D23).
 - Contato que a Meta só identifica por `user_id` (sem telefone) não recebe resposta nem é achado pela anonimização (vínculo à mão no PR 5).
 - Não assinar `history`, `smb_app_state_sync` nem `smb_message_echoes` na Meta antes do PR que os processa.
@@ -276,3 +277,8 @@ Escrito em 30/12 sobre `mensagens-telas` + lote 6. Uma branch por parte, sobre a
 - Próximo passo: revisão independente (migrations, tenant, permissão, webhook e LGPD) e fila de lotes; depois T-003 a T-007 pelo contrato.
   `lint`, `jest` inteiro e `mvn verify` inteiro ficam para o lote.
 - Vale enquanto: a documentação da Meta acima (29 e 30/12/2026) e o lote 6 como base. V441 a V443 são definitivas (já na `main`).
+
+## Antes de ligar a chave (revisão da #692, 02/01)
+
+- "Abrir WhatsApp" só deve ir para as Mensagens quando a consultoria conectou um número; hoje basta a chave da plataforma.
+- Com a trava "só os próprios alunos", "Nada marcado" considera só a própria agenda: ajustar o texto.
