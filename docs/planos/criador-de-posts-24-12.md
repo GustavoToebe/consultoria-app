@@ -161,7 +161,8 @@ A revisão por outro agente bloqueou (7 achados); as correções e a confirmaç�
 - Retirada (mudou em 02/01/2027, pedido do Gustavo: "o texto some também do post salvo"): o texto sai do post salvo na API; o que já foi baixado
   não volta. O post não é apagado, a página fica no lugar. Itens em `origensDosItens` permitem tirar só os do aluno; sem isso, a página inteira.
   Quem retirou antes desta mudança não teve o gravado apagado, só deixa de recebê-lo pela API.
-- Anonimização: o mesmo corte da retirada.
+- Anonimização: a página inteira com a origem fica em branco, mesmo com balões de outro.
+- Retirada e anonimização apagam também a cópia igual na legenda, no nome do post e em outras páginas (15 letras ou mais).
 - Perfil "só os próprios alunos": 404 no texto de aluno de outro. Quem não pode ler (suporte, sem permissão, perfil travado) recebe a página
   sem o texto e não salva nem pede o post inteiro à IA por cima.
 - O suporte não usa texto de aluno em post (salvar ou baixar).

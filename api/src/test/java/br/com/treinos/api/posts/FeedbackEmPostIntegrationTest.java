@@ -375,6 +375,59 @@ class FeedbackEmPostIntegrationTest extends AbstractIntegrationTest {
         assertThat(paginas.get(0).path("itens").get(0).asString()).isEqualTo("Rendi mais");
     }
 
+    /** Copiado à mão para a legenda, o nome do post ou outra página, o trecho sai junto. Frase curta é da equipe e fica. */
+    @Test
+    void retirarApagaACopiaForaDaPaginaDoAluno() throws Exception {
+        autorizar(aluna, true);
+        Map<String, Object> copia = pagina("TEXTO", "gostei muito do", List.of("Disseram: Gostei muito do mês", "Vem treinar"));
+        copia.put("texto", "Gostei  MUITO do mês");
+        copia.put("textoAlternativo", "Balão: gostei muito do mês");
+        Map<String, Object> corpo = corpo(null, List.of(doAluno(aluna.atualizacao()), copia, pagina("TEXTO", "Da equipe", List.of())));
+        corpo.put("titulo", "Gostei muito do mês");
+        corpo.put("legenda", "Olha o que disseram:  GOSTEI MUITO\ndo mês!");
+        String id = api.post("/posts", treinador, corpo, 200).path("id").asString();
+        banco.update("update post_editorial set geracao = jsonb_build_object('paginas', 1, 'prontas', 0, 'anterior', "
+                + "jsonb_build_object('paginas', documento->'paginas', 'legenda', legenda, 'escritoPorIa', false)) "
+                + "where id = ?::uuid", id);
+
+        autorizar(aluna, false);
+
+        assertThat(banco.queryForObject("select lower(titulo || coalesce(legenda, '') || documento::text || geracao::text) "
+                + "from post_editorial where id = ?::uuid", String.class, id)).doesNotContain("muito do");
+        JsonNode depois = api.get("/posts/" + id, treinador, 200);
+        assertThat(depois.path("titulo").asString()).isEqualTo("Novo post");
+        JsonNode paginas = depois.path("documento").path("paginas");
+        assertThat(paginas.get(1).path("itens").toString()).isEqualTo("[\"Vem treinar\"]");
+        assertThat(paginas.get(2).path("titulo").asString()).isEqualTo("Da equipe");
+        exportar(id, 200);
+    }
+
+    /** Sem a conta, a página que tinha texto do aluno sai inteira, mesmo com balões de outro. */
+    @Test
+    void anonimizarEsvaziaAPaginaMisturadaInteira() throws Exception {
+        autorizar(aluna, true);
+        Aluna outra = alunaComAtualizacao("Zuleica Fictícia");
+        autorizar(outra, true);
+        String id = criar(treinador, 200, List.of(baloes(List.of("Gostei muito do mês", "Rendi mais"),
+                List.of(aluna.atualizacao(), outra.atualizacao()), aluna.atualizacao(), outra.atualizacao()))).path("id").asString();
+
+        anonimizar();
+
+        assertThat(guardado(id)).doesNotContain("Gostei muito").doesNotContain("Rendi mais");
+    }
+
+    /** Quem retirou antes de o texto ser apagado e autoriza de novo não traz o texto antigo de volta. */
+    @Test
+    void autorizarDeNovoNaoTrazOTextoDeUmaRetiradaAntiga() throws Exception {
+        autorizar(aluna, true);
+        String id = criar(treinador, 200, List.of(doAluno(aluna.atualizacao()))).path("id").asString();
+        banco.update("update aluno set feedback_em_post_autorizado_em = null, feedback_em_post_versao = null where id = ?", aluna.id());
+
+        autorizar(aluna, true);
+
+        assertThat(guardado(id)).doesNotContain("Gostei muito");
+    }
+
     /** Quem retirou antes de o texto passar a ser apagado: a API não o entrega, e nada do que está gravado se perde. */
     @Test
     void retiradaAntigaNaoEntregaOTexto() throws Exception {

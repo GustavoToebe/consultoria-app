@@ -64,10 +64,27 @@ export function paginasDeFeedbacks(feedbacks: readonly FeedbackDoAluno[]): Parti
   });
 }
 
-/** Os donos dos itens depois de mexer na lista: editar mantém, o novo não tem dono e o `removido` leva o dele. */
+/** Apagou ou colou por cima: não é corte nem acréscimo, e quase nada do começo e do fim ficou. */
+function trocado(antes: string, agora: string): boolean {
+  if (!agora.trim()) return !!antes.trim();
+  if (antes.includes(agora) || agora.includes(antes)) return false;
+  const menor = Math.min(antes.length, agora.length);
+  let i = 0;
+  let f = 0;
+  while (i < menor && antes[i] === agora[i]) i++;
+  while (f < menor - i && antes[antes.length - 1 - f] === agora[agora.length - 1 - f]) f++;
+  return (i + f) * 4 <= menor;
+}
+
+/**
+ * Os donos dos itens depois de mexer na lista: editar mantém, o novo não tem dono e o `removido` leva o dele. Balão com dono
+ * esvaziado ou trocado numa página misturada pode ser texto mudando de lugar: os donos deixam de ser conhecidos (`[]`).
+ */
 export function comItens(p: PaginaDoPost, itens: string[], removido?: number): Partial<PaginaDoPost> {
   if (!p.origensDosItens?.length) return { itens };
   const donos = p.origensDosItens.filter((_, i) => i !== removido);
+  const antes = p.itens.filter((_, i) => i !== removido);
+  if (new Set(donos).size > 1 && donos.some((d, i) => d && trocado(antes[i] ?? '', itens[i] ?? ''))) return { itens, origensDosItens: [] };
   return { itens, origensDosItens: itens.map((_, i) => donos[i] ?? null) };
 }
 

@@ -34,7 +34,10 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -56,6 +59,10 @@ public class FeedbackEmPostService {
             + "já enviei, em posts de divulgação, sem o meu nome e sem a minha foto. O trecho pode ser encurtado, sem mudar o sentido. "
             + "Autorizar é opcional e não muda nada no meu acompanhamento. Posso retirar quando quiser; o que já foi baixado ou "
             + "publicado não some sozinho.";
+
+    /** Cópia menor que isto fora dos balões é frase comum da equipe, e fica. */
+    private static final int TRECHO_MINIMO = 15;
+    private static final String TITULO_NEUTRO = "Novo post";
 
     /**
      * {@code autorizadoEm} nulo = não autorizado (nunca, retirado ou o texto mudou). {@code podeAutorizar} falso: menor de 18 ou
@@ -101,10 +108,8 @@ public class FeedbackEmPostService {
         if (autorizado && (versao == null || versao != VERSAO_DO_TEXTO)) {
             throw new ConflictException("Leia o texto atual para autorizar.", "FEEDBACK_EM_POST_TEXTO_DESATUALIZADO");
         }
-        if (!autorizado) {
-            // Consultoria antes do aluno e dos posts, na ordem da anonimização: segura quem cria e salva enquanto o texto sai.
-            Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
-        }
+        // Consultoria antes do aluno e dos posts, na ordem da anonimização: segura quem cria e salva enquanto o texto sai.
+        Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
         Aluno aluno = alunos.buscarParaAlterar(AlunoAppService.alunoDaSessao(eu)).orElseThrow(FeedbackEmPostService::semAluno);
         if (autorizado && !maiorDeIdade(aluno)) {
             throw new ConflictException("Só quem tem 18 anos ou mais, com a data de nascimento no cadastro, pode autorizar.",
@@ -112,6 +117,10 @@ public class FeedbackEmPostService {
         }
         boolean estava = aceitou(aluno);
         if (autorizado && !estava) {
+            // Sobra de uma retirada antiga não volta com o aceite novo.
+            if (aluno.getFeedbackEmPostAutorizadoEm() == null) {
+                apagarDosPosts(aluno.getId());
+            }
             aluno.definirFeedbackEmPost(Instant.now().truncatedTo(ChronoUnit.MICROS), VERSAO_DO_TEXTO);
             auditoria.registrarEvento("FEEDBACK_EM_POST_AUTORIZADO", "ALUNO", aluno.getId(),
                     "Autorizou o uso do que escreveu nas atualizações em posts.");
@@ -119,8 +128,7 @@ public class FeedbackEmPostService {
             aluno.definirFeedbackEmPost(null, null);
             auditoria.registrarEvento("FEEDBACK_EM_POST_REVOGADO", "ALUNO", aluno.getId(),
                     "Retirou o uso do que escreveu nas atualizações em posts.");
-            esquecer(atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(aluno.getId()).stream().map(Atualizacao::getId)
-                    .collect(Collectors.toSet()));
+            apagarDosPosts(aluno.getId());
         }
         return resposta(aluno);
     }
@@ -223,13 +231,24 @@ public class FeedbackEmPostService {
         return !origens(documento).stream().allMatch(id -> atualizacoes.findById(id).filter(this::vale).isPresent());
     }
 
-    /**
-     * Retirada e anonimização: o texto do aluno sai de cada página, que fica no mesmo lugar (a IA refaz página pelo índice),
-     * inclusive na cópia guardada para desfazer a escrita dela. Só trava os posts que têm a origem: quem chama já tem a
-     * consultoria, que segura quem cria e salva.
-     */
+    private void apagarDosPosts(UUID alunoId) {
+        tirar(atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId).stream().map(Atualizacao::getId)
+                .collect(Collectors.toSet()), true);
+    }
+
+    /** Anonimização: cada página com texto do aluno sai inteira, e as cópias dele junto. */
     @Transactional
     public void esquecer(Set<UUID> doAluno) {
+        tirar(doAluno, false);
+    }
+
+    /**
+     * O texto do aluno sai de cada página, que fica no mesmo lugar (a IA refaz página pelo índice), e do que o repete: nome do
+     * post, legenda e outras páginas, também na cópia guardada para desfazer a escrita da IA. Só trava os posts que têm a
+     * origem: quem chama já tem a consultoria, que segura quem cria e salva. {@code soOsBaloes}: na retirada, o texto dos
+     * outros alunos fica quando se sabe qual é.
+     */
+    private void tirar(Set<UUID> doAluno, boolean soOsBaloes) {
         if (doAluno.isEmpty()) {
             return;
         }
@@ -244,22 +263,88 @@ public class FeedbackEmPostService {
                 continue;
             }
             DocumentoDoPost d = json.readValue(post.getDocumento(), DocumentoDoPost.class);
-            if (!Collections.disjoint(origens(d), doAluno)) {
-                post.trocarDocumento(json.writeValueAsString(d.comPaginas(semEles(d.paginas(), doAluno))));
+            EstadoDaGeracao e = post.getGeracao() == null ? null : json.readValue(post.getGeracao(), EstadoDaGeracao.class);
+            EstadoDaGeracao.Anterior anterior = e == null ? null : e.anterior();
+            List<Pagina> antes = anterior == null ? List.of() : anterior.paginas();
+            List<Pagina> paginas = semEles(d.paginas(), doAluno, soOsBaloes);
+            List<Pagina> anteriores = semEles(antes, doAluno, soOsBaloes);
+            Set<String> sairam = new HashSet<>();
+            lembrarOQueSaiu(sairam, d.paginas(), paginas);
+            lembrarOQueSaiu(sairam, antes, anteriores);
+
+            paginas = semCopias(paginas, sairam, doAluno);
+            String titulo = repete(post.getTitulo(), sairam) ? TITULO_NEUTRO : post.getTitulo();
+            String legenda = repete(post.getLegenda(), sairam) ? null : post.getLegenda();
+            if (!paginas.equals(d.paginas()) || !titulo.equals(post.getTitulo()) || !Objects.equals(legenda, post.getLegenda())) {
+                post.semTextoDeAluno(titulo, legenda, json.writeValueAsString(d.comPaginas(paginas)));
             }
-            if (post.getGeracao() == null) {
+            if (anterior == null) {
                 continue;
             }
-            EstadoDaGeracao e = json.readValue(post.getGeracao(), EstadoDaGeracao.class);
-            if (e.anterior() != null && e.anterior().paginas().stream().anyMatch(p -> !Collections.disjoint(p.origens(), doAluno))) {
-                post.andamento(post.situacaoGravada(),
-                        json.writeValueAsString(e.comPaginasAnteriores(semEles(e.anterior().paginas(), doAluno))));
+            anteriores = semCopias(anteriores, sairam, doAluno);
+            String legendaAnterior = repete(anterior.legenda(), sairam) ? null : anterior.legenda();
+            if (!anteriores.equals(antes) || !Objects.equals(legendaAnterior, anterior.legenda())) {
+                post.andamento(post.situacaoGravada(), json.writeValueAsString(e.comAnterior(anteriores, legendaAnterior)));
             }
         }
     }
 
-    private static List<Pagina> semEles(List<Pagina> paginas, Set<UUID> doAluno) {
-        return paginas.stream().map(p -> Collections.disjoint(p.origens(), doAluno) ? p : semOTexto(p, doAluno)).toList();
+    private static List<Pagina> semEles(List<Pagina> paginas, Set<UUID> doAluno, boolean soOsBaloes) {
+        return paginas.stream().map(p -> Collections.disjoint(p.origens(), doAluno) ? p
+                : soOsBaloes ? semOTexto(p, doAluno) : emBranco()).toList();
+    }
+
+    private static Pagina emBranco() {
+        return new Pagina(TipoDePagina.TEXTO, "", "", List.of(), List.of(), "", Fundo.LISO, null, Foco.CENTRO, Posicao.MEIO,
+                List.of(), List.of());
+    }
+
+    private static void lembrarOQueSaiu(Set<String> sairam, List<Pagina> antes, List<Pagina> depois) {
+        for (int i = 0; i < antes.size(); i++) {
+            Set<String> ficou = ValidacaoDoPost.provas(depois.get(i)).map(FeedbackEmPostService::semEnfeite)
+                    .collect(Collectors.toSet());
+            ValidacaoDoPost.provas(antes.get(i)).map(FeedbackEmPostService::semEnfeite)
+                    .filter(t -> t.length() >= TRECHO_MINIMO && !ficou.contains(t)).forEach(sairam::add);
+        }
+    }
+
+    /** Sem diferença de caixa nem de espaços. */
+    private static String semEnfeite(String texto) {
+        return texto.toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Z}]+", " ").strip();
+    }
+
+    private static boolean repete(String campo, Set<String> sairam) {
+        return campo != null && sairam.stream().anyMatch(semEnfeite(campo)::contains);
+    }
+
+    /** O título da página costuma ser um pedaço da frase: vale contém ou está contido. */
+    private static String tituloSemCopia(String titulo, Set<String> sairam) {
+        String limpo = semEnfeite(titulo);
+        boolean copia = repete(titulo, sairam) || limpo.length() >= TRECHO_MINIMO && sairam.stream().anyMatch(t -> t.contains(limpo));
+        return copia ? "" : titulo;
+    }
+
+    private static String semCopia(String texto, Set<String> sairam) {
+        return repete(texto, sairam) ? "" : texto;
+    }
+
+    /** O balão marcado como de outro aluno é o que ele escreveu, e fica. */
+    private static List<Pagina> semCopias(List<Pagina> paginas, Set<String> sairam, Set<UUID> doAluno) {
+        if (sairam.isEmpty()) {
+            return paginas;
+        }
+        return paginas.stream().map(p -> {
+            List<UUID> donos = p.origensDosItens();
+            boolean marcada = donos.size() == p.itens().size();
+            List<Integer> ficam = IntStream.range(0, p.itens().size()).filter(i -> marcada && donos.get(i) != null
+                    && !doAluno.contains(donos.get(i)) || !repete(p.itens().get(i), sairam)).boxed().toList();
+            return new Pagina(p.tipo(), tituloSemCopia(p.titulo(), sairam), semCopia(p.texto(), sairam),
+                    ficam.stream().map(p.itens()::get).toList(),
+                    p.colunas().stream().map(c -> new DocumentoDoPost.Coluna(semCopia(c.titulo(), sairam),
+                            c.itens().stream().filter(t -> !repete(t, sairam)).toList())).toList(),
+                    semCopia(p.textoAlternativo(), sairam), p.fundo(), p.imagemId(), p.foco(), p.posicao(), p.origens(),
+                    marcada ? ficam.stream().map(donos::get).toList() : donos);
+        }).toList();
     }
 
     /**
@@ -283,8 +368,7 @@ public class FeedbackEmPostService {
                         p.origens().stream().filter(o -> !doAluno.contains(o)).toList(), ficam.stream().map(donos::get).toList());
             }
         }
-        return new Pagina(TipoDePagina.TEXTO, "", "", List.of(), List.of(), "", Fundo.LISO, null, Foco.CENTRO, Posicao.MEIO,
-                List.of(), List.of());
+        return emBranco();
     }
 
     static Set<UUID> origens(DocumentoDoPost d) {

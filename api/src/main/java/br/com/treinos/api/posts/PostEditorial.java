@@ -161,8 +161,10 @@ public class PostEditorial {
         return geracaoSituacao;
     }
 
-    /** Anonimização: sai texto de aluno, sem ninguém ter editado o resto. */
-    void trocarDocumento(String documentoJson) {
+    /** Retirada e anonimização: sai texto de aluno, sem ninguém ter editado o resto. */
+    void semTextoDeAluno(String tituloSemEle, String legendaSemEle, String documentoJson) {
+        this.titulo = tituloSemEle;
+        this.legenda = legendaSemEle;
         this.documento = documentoJson;
         this.atualizadoEm = Instant.now();
     }

@@ -158,7 +158,7 @@ final class ValidacaoDoPost {
                 .flatMap(salva -> salva.origens().stream());
     }
 
-    private static Stream<String> provas(Pagina salva) {
+    static Stream<String> provas(Pagina salva) {
         boolean proprio = salva.tipo() != TipoDePagina.FEEDBACKS && !"Feedbacks".equals(salva.titulo());
         return proprio ? Stream.concat(Stream.of(salva.titulo()), corpo(salva)) : corpo(salva);
     }

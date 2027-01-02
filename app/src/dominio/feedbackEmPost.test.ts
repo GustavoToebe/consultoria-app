@@ -58,6 +58,22 @@ test('cada balão leva a atualização de onde saiu, e mexer na lista não troca
   expect(comItens(novaPagina({ itens: ['a'], origens: ['x'] }), ['a', 'b'])).toEqual({ itens: ['a', 'b'] });
 });
 
+test('recortar e colar entre balões de donos diferentes deixa a página sem donos conhecidos', () => {
+  const A = 'Gostei muito do mês, dormi bem.';
+  const B = 'Rendi mais no treino de perna.';
+  const p = novaPagina({ tipo: 'FEEDBACKS', itens: [A, B], origens: ['x', 'y'], origensDosItens: ['x', 'y'] });
+  // Recortar esvazia; colar por cima troca o texto inteiro.
+  expect(comItens(p, ['', B]).origensDosItens).toEqual([]);
+  expect(comItens(p, [B, B]).origensDosItens).toEqual([]);
+  // Encurtar e completar é editar o mesmo texto.
+  expect(comItens(p, ['Gostei muito do mês', B]).origensDosItens).toEqual(['x', 'y']);
+  expect(comItens(p, [A, `${B} Muito!`]).origensDosItens).toEqual(['x', 'y']);
+  expect(comItens(p, [A, 'Rendi bem mais no treino de perna.']).origensDosItens).toEqual(['x', 'y']);
+  // Um dono só: não há com quem confundir.
+  const so = novaPagina({ itens: [A, B], origens: ['x'], origensDosItens: ['x', 'x'] });
+  expect(comItens(so, ['', B]).origensDosItens).toEqual(['x', 'x']);
+});
+
 test('o item em branco sai com o dono dele, e página sem texto de aluno não leva donos', () => {
   const marca = { nome: 'Fictícia', corPrimaria: null, corSecundaria: null, fonteTitulo: null, logoUrl: null };
   const com = (mudanca: Parameters<typeof novaPagina>[0]) => dadosDoPost(novoPost(marca, { titulo: 't', paginas: [mudanca!] })).documento.paginas[0];
