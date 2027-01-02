@@ -26,8 +26,8 @@ Refazer a busca (`/profissionais`) e o perfil do profissional para quem chega pe
 ## Passos
 - [ ] 1. API, migrations V393 e V394 (números provisórios), tipos, rotas e regras puras do PR 1 — commit/run: —
 - [ ] 2. Telas do PR 1 (perfil, busca, edição, cores) e e2e — prontas em 28/12, ainda sem commit; e2e `profissionais` (28), `reserva-online`, `loja-publica`, `vitrine-de-consultorias` e "Perfil profissional" do `sem-faixa-vazia` verdes no PC — commit/run: —
-- [ ] 3. PR 2, API, migration V625 (provisória), tipos, rota `/t/<nome>`, regras, prévia (`deploy-local/Caddyfile`), testes, ajuda e novidade (01/01/2027) — commit/run: —
-- [ ] 4. PR 2, telas: escolher o endereço no editor do perfil, mostrar o link e baixar o QR (`escolherEndereco`, `enderecoDigitado`, `erroDoEndereco`, `svgDoQr`, `ui/CodigoQr`), e2e em 390 e 1280; conferir o texto da Ajuda contra os rótulos e gerar os PDFs — commit/run: —
+- [x] 3. PR 2, API, migration V625, tipos, rota `/t/<nome>`, regras, prévia (`deploy-local/Caddyfile`), testes, ajuda e novidade (01/01/2027) — commit/run: 0e3e80615
+- [x] 4. PR 2, telas: escolher o endereço no editor do perfil, mostrar o link e baixar o QR (`escolherEndereco`, `enderecoDigitado`, `erroDoEndereco`, `svgDoQr`, `ui/CodigoQr`), e2e em 390 e 1280; conferir o texto da Ajuda contra os rótulos e gerar os PDFs — commit/run: 01/01/2027, e2e `profissionais`, `pagina-da-consultoria`, `vitrine-de-consultorias` e `entrar-como` (106) no PC
 - [ ] 5. Produção: a mesma regra `@previa` no proxy, que fica fora deste repositório. Sem ela o link abre, mas a prévia segue a genérica — responsável: Gustavo ou quem publica o proxy
 
 ## Fora do escopo
