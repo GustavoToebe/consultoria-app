@@ -77,7 +77,7 @@ class CicloRoteiroIntegrationTest extends AbstractIntegrationTest {
         editar(ana, Map.of("sexo", "FEMININO"));
         editar(bia, Map.of("sexo", "FEMININO"));
 
-        assertThat(api.get("/consultoria", treinador, 200).path("nome").asString()).isEqualTo("Consultoria Teste Aurora");
+        assertThat(api.get("/consultoria", treinador, 200).path("marca").path("nome").asString()).isEqualTo("Consultoria Teste Aurora");
         for (UUID aluna : List.of(ana, bia)) {
             JsonNode ficha = api.get("/alunos/" + aluna, treinador, 200);
             assertThat(ficha.path("sexo").asString()).isEqualTo("FEMININO");
