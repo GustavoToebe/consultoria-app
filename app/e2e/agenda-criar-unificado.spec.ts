@@ -4,7 +4,7 @@ import type { AgendaPessoal, Compromisso, EventoRequest } from '../src/api/agend
 import type { AlunoResumo } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, type PedidoFalso, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
-import { abrirCriar, abrirLinhas, campoDeHora } from './criarNaAgenda';
+import { abrirCriar, abrirCriarComSeletor, abrirLinhas, campoDeHora } from './criarNaAgenda';
 import { caixaParada } from './layoutEstavel';
 
 /**
@@ -105,7 +105,7 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
     // 29/12: a janela pequena com as linhas abertas; no PC, "Mais opções" vira a grande (`agenda-criar-google.spec.ts`).
     test('janela de criação: segmento, troca que mantém o que dá, fim acompanha o início, rótulos e rodapé', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page);
-      const folha = await abrirCriar(page, 'Compromisso com aluno');
+      const folha = await abrirCriarComSeletor(page, 'Compromisso com aluno');
       await abrirLinhas(folha);
       const inicio = campoDeHora(folha, 'Início');
       const fim = campoDeHora(folha, 'Fim');

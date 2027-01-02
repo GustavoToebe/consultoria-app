@@ -18,12 +18,28 @@ export async function abrirLinhas(folha: Locator) {
   }
 }
 
-/** "Criar" › o tipo; devolve a janela com as linhas fechadas, como abre. */
+/** O nome da janela de criação: "Criar" no celular; no PC, o do tipo, que muda ao trocar o tipo. */
+export const JANELA_CRIAR = /^(Criar|Novo compromisso|Novo evento pessoal)$/;
+
+/** "Criar" › o tipo; devolve a janela com as linhas fechadas, como abre. No PC o tipo já veio do menu: sem o seletor. */
 export async function abrirCriar(page: Page, tipo: TipoDoCriar): Promise<Locator> {
   await page.getByRole('button', { name: 'Criar', exact: true }).click();
   await page.getByRole('menu', { name: 'Criar' }).getByRole('menuitem', { name: tipo, exact: true }).click();
-  const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
-  await expect(folha.getByRole('radio', { name: tipo === 'Evento pessoal' ? tipo : 'Compromisso', exact: true, checked: true })).toBeVisible();
+  const evento = tipo === 'Evento pessoal';
+  if (page.viewportSize()!.width >= 768) {
+    await expect(page.getByRole('dialog', { name: evento ? 'Novo evento pessoal' : 'Novo compromisso', exact: true })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'O que criar' })).toHaveCount(0);
+  } else await expect(page.getByRole('dialog', { name: 'Criar', exact: true }).getByRole('radio', { name: evento ? tipo : 'Compromisso', exact: true, checked: true })).toBeVisible();
+  return page.getByRole('dialog', { name: JANELA_CRIAR });
+}
+
+/** A janela com o seletor de tipo: no PC pela tecla C (o menu já escolhe o tipo); no celular, pelo menu. */
+export async function abrirCriarComSeletor(page: Page, tipo: TipoDoCriar): Promise<Locator> {
+  if (page.viewportSize()!.width < 768) return abrirCriar(page, tipo);
+  await expect(page.getByRole('button', { name: 'Criar', exact: true })).toBeVisible();
+  await page.keyboard.press('c');
+  const folha = page.getByRole('dialog', { name: JANELA_CRIAR });
+  await folha.getByRole('radio', { name: tipo === 'Evento pessoal' ? tipo : 'Compromisso', exact: true }).click();
   return folha;
 }
 

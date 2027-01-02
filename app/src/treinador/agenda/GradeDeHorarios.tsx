@@ -50,9 +50,8 @@ interface Props {
   aoMudarHorario?: (item: ItemDoCalendario, faixa: FaixaDaGrade) => void;
   /** O horário que a janela "Criar" aberta vai ocupar, com o nome do item. */
   marcada?: { faixa: FaixaDaGrade; nome: string } | null;
-  /** Uma faixa a trazer à vista (o horário sugerido pelo "Criar"): a grade rola até ela e diz onde ficou, uma vez por faixa. */
+  /** Uma faixa a trazer à vista (o item do formulário no dia da pessoa): a grade rola até ela, uma vez por faixa. */
   revelar?: FaixaDaGrade | null;
-  aoRevelar?: (ancora: RetanguloNaJanela) => void;
   /** Chave do item aberto na folha (`ItemDoCalendario.chave`): ganha o contorno forte. */
   escolhido?: string | null;
   /** Período sem nada: a dica no meio da janela da grade (`dicaDaGradeVazia`), que não segura o clique no horário. */
@@ -69,7 +68,7 @@ interface Props {
  * horário de trabalho aparece (preferência, 6h às 22h por padrão; `horasDaGrade`): o resto fica recolhido numa faixa em cima e
  * outra embaixo, e abre sozinho quando há item ali.
  */
-export function GradeDeHorarios({ dias, itens, hoje, chaveDoPeriodo, aoAbrir, aoAbrirDia, diaTodoAberto, aoAbrirDiaTodo, aoVerDia, aoCriarNaFaixa, aoMudarHorario, marcada = null, revelar = null, aoRevelar, escolhido = null, vazio, enxuta = false }: Props) {
+export function GradeDeHorarios({ dias, itens, hoje, chaveDoPeriodo, aoAbrir, aoAbrirDia, diaTodoAberto, aoAbrirDiaTodo, aoVerDia, aoCriarNaFaixa, aoMudarHorario, marcada = null, revelar = null, escolhido = null, vazio, enxuta = false }: Props) {
   const { cores, bordas, fatorTexto, modo, preferencias } = useTema();
   const alturaDaHora = escalar(ALTURA_BASE_DA_HORA, fatorTexto);
   const calha = { width: escalar(LARGURA_DAS_HORAS, fatorTexto) };
@@ -91,7 +90,6 @@ export function GradeDeHorarios({ dias, itens, hoje, chaveDoPeriodo, aoAbrir, ao
   const agoraNaGrade = minutoDeAgora >= inicioDaGrade && minutoDeAgora <= horas.ate * 60;
 
   const [diaRevelado, inicioRevelado, fimRevelado] = [revelar?.data, revelar?.inicio, revelar?.fim];
-  // Ir até o dia sugerido troca o endereço, e os dias chegam uma pintura depois do pedido.
   const diaAVista = diaRevelado !== undefined && dias.includes(diaRevelado);
   // Rolagem inicial: uma vez por período (recarregar os itens não deve puxar a grade de volta) e antes da pintura, para a
   // grade já aparecer na hora certa.
@@ -110,8 +108,6 @@ export function GradeDeHorarios({ dias, itens, hoje, chaveDoPeriodo, aoAbrir, ao
   }, [alturaDaHora, chaveDoPeriodo, dias, emCima, enxuta, fimRevelado, hoje, horario.inicio, inicioDaGrade, inicioRevelado, itens, minutoDeAgora]);
 
   // Depois da rolagem inicial (a ordem dos dois importa quando a grade acabou de entrar na tela) e antes da pintura.
-  const aoAchar = useRef(aoRevelar);
-  useLayoutEffect(() => { aoAchar.current = aoRevelar; });
   const janelaDaGrade = useRef<View>(null);
   useLayoutEffect(() => {
     if (!diaAVista || inicioRevelado === undefined || fimRevelado === undefined) return;
@@ -121,7 +117,6 @@ export function GradeDeHorarios({ dias, itens, hoje, chaveDoPeriodo, aoAbrir, ao
     const topo = emCima + posicaoDoMinuto(inicioRevelado - inicioDaGrade, alturaDaHora);
     const base = emCima + posicaoDoMinuto(fimRevelado - inicioDaGrade, alturaDaHora);
     if (topo < janela.scrollTop || base > janela.scrollTop + janela.clientHeight) janela.scrollTop = topo - alturaDaHora;
-    aoAchar.current?.(retanguloDaFaixa(coluna, { data: diaRevelado, inicio: inicioRevelado, fim: fimRevelado }, inicioDaGrade, alturaDaHora));
   }, [alturaDaHora, diaAVista, diaRevelado, emCima, fimRevelado, inicioDaGrade, inicioRevelado]);
 
   const podeMover = (item: ItemDoCalendario) => podeArrastar(item) && (!enxuta || item.chave === escolhido);

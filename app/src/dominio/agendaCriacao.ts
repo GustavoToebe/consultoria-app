@@ -15,6 +15,8 @@ import type { HorarioDeTrabalho } from './preferencias';
 export type TipoDaCriacao = 'compromisso' | 'evento';
 
 export const ROTULOS_DA_CRIACAO: Record<TipoDaCriacao, string> = { compromisso: 'Compromisso com aluno', evento: 'Evento pessoal' };
+/** O título da janela pequena no PC (no celular é "Criar"). */
+export const TITULOS_DA_CRIACAO: Record<TipoDaCriacao, string> = { compromisso: 'Novo compromisso', evento: 'Novo evento pessoal' };
 
 /** Um formulário já preenchido que abre a janela grande: o "Duplicar". */
 export interface RascunhoDaCriacao {

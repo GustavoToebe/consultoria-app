@@ -125,7 +125,7 @@ describe('EditorDaAgenda', () => {
     const aoMarcar = jest.fn();
     const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} aoMarcar={aoMarcar} ancora={{ x: 0, y: 0, w: 10, h: 10 }}
       inicial={{ data: '2030-11-05', hora: '09:00', duracao: '45' }} />);
-    expect(t.existe('cartao:Criar')).toBe(true);
+    expect(t.existe('cartao:Novo compromisso')).toBe(true);
     expect(aoMarcar).toHaveBeenLastCalledWith({ faixa: { data: '2030-11-05', inicio: 540, fim: 585 }, nome: 'Novo compromisso · Consulta' });
     expect(t.existe('campo:Local (opcional)')).toBe(false);
     await t.tocar('Local: Adicionar local ou link da chamada');
@@ -139,6 +139,29 @@ describe('EditorDaAgenda', () => {
     expect(t.achar('hora:Fim').props.texto).toBe('09:45');
     expect(aoMarcar).toHaveBeenLastCalledWith(null);
     expect(t.textos()).not.toContain('Mais opções');
+  });
+
+  it('PC, sem âncora: no centro, marca o horário na grade e o título acompanha o tipo; com o tipo escolhido no menu, sem seletor', async () => {
+    noPc();
+    const aoMarcar = jest.fn();
+    const inicial = { tipo: 'EVENTO' as const, data: '2030-11-05', hora: '09:00' };
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} aoMarcar={aoMarcar} inicial={inicial} />);
+    expect(t.existe('folha:Novo evento pessoal')).toBe(true);
+    expect(aoMarcar).toHaveBeenLastCalledWith({ faixa: { data: '2030-11-05', inicio: 540, fim: 600 }, nome: 'Novo evento' });
+    await Renderer.act(async () => { (t.achar('escolha:O que criar').props.aoMudar as (v: string) => void)('compromisso'); });
+    expect(t.existe('folha:Novo compromisso')).toBe(true);
+
+    const doMenu = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} inicial={{ ...inicial, tipoEscolhido: true }} />);
+    expect(doMenu.existe('folha:Novo evento pessoal')).toBe(true);
+    expect(doMenu.existe('escolha:O que criar')).toBe(false);
+    await doMenu.tocar('Mais opções');
+    expect(doMenu.existe('escolha:O que criar')).toBe(false);
+  });
+
+  it('celular: "Criar" e o seletor continuam, mesmo com o tipo escolhido no menu', async () => {
+    const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} inicial={{ tipo: 'EVENTO', data: '2030-11-05', hora: '09:00', tipoEscolhido: true }} />);
+    expect(t.existe('folha:Criar')).toBe(true);
+    expect(t.achar('escolha:O que criar').props.valor).toBe('evento');
   });
 
   it('editar um compromisso de série: sem segmento, "Só este" de partida e a data travada fora dele, com o motivo', async () => {

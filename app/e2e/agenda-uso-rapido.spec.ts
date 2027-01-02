@@ -6,7 +6,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { AgendaPessoal, Compromisso, CompromissoRequest, OcorrenciaDeEvento, SituacaoCompromisso } from '../src/api/agendaTipos';
 import type { AtualizacaoDaLista } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
-import { abrirLinha, campoDeHora } from './criarNaAgenda';
+import { abrirLinha, campoDeHora, JANELA_CRIAR } from './criarNaAgenda';
 import { erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { caixaParada } from './layoutEstavel';
 
@@ -163,7 +163,7 @@ for (const [largura, altura] of LARGURAS) {
       await page.mouse.click(p.x, p.y + 10);
       const rapida = page.getByTestId('criacao-rapida');
       await dentroDaJanela(page, rapida);
-      await expect(rapida.getByRole('heading', { name: 'Criar', exact: true })).toBeVisible();
+      await expect(rapida.getByRole('heading', { name: 'Novo compromisso', exact: true })).toBeVisible();
       await abrirLinha(rapida, 'Horário');
       await expect(rapida.getByLabel('Data', { exact: true })).toHaveValue('21/10/2026');
       await expect(campoDeHora(rapida, 'Início')).toHaveValue('14:00');
@@ -471,7 +471,7 @@ test('atalhos: D, S, M, A, L, T, setas, C e "?"; nada enquanto se digita', async
   await page.getByRole('button', { name: 'Limpar a busca' }).click();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await tecla('c');
-  await expect(page.getByRole('dialog', { name: 'Criar', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Novo compromisso', exact: true })).toBeVisible();
 });
 
 test('janela Criar às 22:57: o próximo horário livre do expediente; passando da meia-noite, diz', async ({ page }) => {
@@ -479,7 +479,7 @@ test('janela Criar às 22:57: o próximo horário livre do expediente; passando 
   await expect(noDia(page, '2026-10-20', /Ana Fictícia/)).toBeVisible();
   await page.clock.setFixedTime(new Date('2026-10-19T22:57:00-03:00'));
   await page.keyboard.press('c');
-  const criar = page.getByRole('dialog', { name: 'Criar', exact: true });
+  const criar = page.getByRole('dialog', { name: JANELA_CRIAR });
   await abrirLinha(criar, 'Horário');
   await expect(criar.getByLabel('Data', { exact: true })).toHaveValue('20/10/2026');
   await expect(campoDeHora(criar, 'Início')).toHaveValue('07:00');

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { AgendaPessoal, Compromisso, OcorrenciaDeEvento } from '../src/api/agendaTipos';
 import type { ConexaoGoogleAgenda, ItensGoogleAgenda, MudancaGoogleAgenda, SituacaoGoogleAgenda } from '../src/api/tipos';
-import { abrirCriar, abrirLinha } from './criarNaAgenda';
+import { abrirCriarComSeletor, abrirLinha } from './criarNaAgenda';
 import { fixarHoje } from './aluno';
 import { json, PERMISSOES_TREINADOR, simularApi, sessao, TREINADOR, type RespostasApi } from './api-falsa';
 
@@ -370,7 +370,7 @@ for (const largura of [390, 1280]) {
 
   test(`na janela Criar (${largura}): o aviso no título do evento e no local e link do compromisso`, async ({ page }) => {
     await abrir(page, conexao('CONECTADA'), { largura, caminho: `/treinador/agenda?visao=dia&data=${HOJE}`, itens: ITENS, rotas: NA_AGENDA });
-    const janela = await abrirCriar(page, 'Evento pessoal');
+    const janela = await abrirCriarComSeletor(page, 'Evento pessoal');
     await expect(janela.getByText('Vai para o Google Agenda como está.', { exact: false })).toHaveCount(1);
     await page.screenshot({ path: captura(`criar-evento-${largura}`) });
     await janela.getByRole('radio', { name: 'Compromisso', exact: true }).click();
