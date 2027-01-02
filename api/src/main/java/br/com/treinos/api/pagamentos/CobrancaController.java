@@ -13,6 +13,10 @@ import br.com.treinos.api.pagamentos.PagamentosDtos.CobrancaResponse;
 import br.com.treinos.api.pagamentos.PagamentosDtos.MesComCobrancas;
 import br.com.treinos.api.pagamentos.PagamentosDtos.MotivoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaCobrancas;
+import br.com.treinos.api.pagamentos.PagamentosDtos.ParcialRequest;
+import br.com.treinos.api.pagamentos.PagamentosDtos.ParcialResponse;
+import br.com.treinos.api.pagamentos.PagamentosDtos.PreviaDoParcial;
+import br.com.treinos.api.pagamentos.PagamentosDtos.PreviaDoParcialRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ResultadoDoLote;
 import br.com.treinos.api.pagamentos.PagamentosDtos.SelecionadasRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -58,10 +62,12 @@ public class CobrancaController {
     private final CobrancaAvulsaService avulsas;
     private final ExportacaoFinanceiraService exportacao;
     private final AjusteDeCobrancaService ajustes;
+    private final PagamentoParcialService parciais;
 
     public CobrancaController(CobrancaService cobrancas, BaixaEmLote lote, CancelamentoEmLote cancelamentos,
                               CobrancaAvulsaService avulsas, ExportacaoFinanceiraService exportacao,
-                              AjusteDeCobrancaService ajustes) {
+                              AjusteDeCobrancaService ajustes, PagamentoParcialService parciais) {
+        this.parciais = parciais;
         this.ajustes = ajustes;
         this.cobrancas = cobrancas;
         this.lote = lote;
@@ -251,5 +257,21 @@ public class CobrancaController {
     @PostMapping("/cobrancas/{id}/desconto")
     public CobrancaResponse darDesconto(@PathVariable UUID id, @Valid @RequestBody DescontoRequest r) {
         return ajustes.darDesconto(id, r);
+    }
+
+    /** Quanto fica em aberto se entrar só essa parte, sem gravar nada. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/cobrancas/{id}/pagamento-parcial/previa")
+    public PreviaDoParcial previaDoParcial(@PathVariable UUID id, @RequestBody PreviaDoParcialRequest r) {
+        return parciais.previa(id, r.valorCentavos());
+    }
+
+    /** O que entrou de uma cobrança aberta: o corpo traz o valor recebido. 201; o mesmo {@code pedidoId} de novo, 200. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/cobrancas/{id}/pagamento-parcial")
+    public ResponseEntity<ParcialResponse> pagarParte(@PathVariable UUID id, @Valid @RequestBody ParcialRequest r,
+                                                      @AuthenticationPrincipal UsuarioAutenticado eu) {
+        var feito = parciais.registrar(id, r, eu.usuarioId());
+        return ResponseEntity.status(feito.repetido() ? HttpStatus.OK : HttpStatus.CREATED).body(feito.resposta());
     }
 }

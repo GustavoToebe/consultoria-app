@@ -57,7 +57,7 @@ const { Platform, Text } = require('react-native') as typeof import('react-nativ
 // Datas e valores fictícios; a mensalidade vence no futuro (o "vencida" vem da API).
 const MENSALIDADE: CobrancaDoAluno = {
   id: 'c-1', competencia: '2026-11-05', vencimento: '2026-11-05', valorCentavos: 15_000, situacao: 'ABERTA', vencida: false,
-  forma: null, pagoEm: null, tipo: 'MENSALIDADE', descricao: null,
+  forma: null, pagoEm: null, tipo: 'MENSALIDADE', descricao: null, aceitaLinkProprio: true,
 };
 const AVULSA: CobrancaDoAluno = { ...MENSALIDADE, id: 'c-2', competencia: null, tipo: 'AVULSA', descricao: 'Avaliação extra' };
 
@@ -101,6 +101,13 @@ describe('CartaoMeuPlano: ações de pagamento por plataforma (D7)', () => {
     const t = await textos('android');
     expect(t).toContain('[Pagar pela InfinitePay]');
     expect(t).toContain('[Pagar pelo link do treinador]');
+    expect(t).toContain('[Copiar código Pix]');
+  });
+
+  it('o link do treinador só aparece na cobrança que a API diz que o aceita (o valor dele é o do plano)', async () => {
+    mockDados = financeiro({ abertas: [{ ...MENSALIDADE, valorCentavos: 9_000, aceitaLinkProprio: false }], formasDePagamento: ['LINK_PROPRIO', 'PIX', 'MANUAL'] });
+    const t = await textos('web');
+    expect(t).not.toContain('[Pagar');
     expect(t).toContain('[Copiar código Pix]');
   });
 

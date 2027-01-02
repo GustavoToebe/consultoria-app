@@ -3,6 +3,27 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2027-01-desconto-e-pagamento-parcial",
+    "data": "2027-01-02",
+    "titulo": "Desconto nas próximas mensalidades e pagamento parcial",
+    "tipo": "novidade",
+    "destaque": false,
+    "publico": "treinador",
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_ALTERAR"
+    ],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na ficha do aluno, Dar desconto vale para as próximas 1 a 12 mensalidades. Na cobrança em aberto, Pagamento parcial registra o que entrou e deixa só o resto em aberto. Os dois mostram o antes e o depois, e nada é cobrado nem enviado na hora.",
+    "corpo": "- **Dar desconto** mostra cada mensalidade antes e depois, inclusive as que ainda vão ser geradas. O que falta aplicar aparece no Plano contratado e pode ser cancelado.\n- **Pagamento parcial** fica no menu ⋯ da cobrança. Para desfazer, use Desfazer baixa na linha \"Pagamento parcial\".",
+    "prs": [
+      683
+    ]
+  },
+  {
     "id": "nov-2027-01-feedback-do-aluno-em-post",
     "data": "2027-01-02",
     "titulo": "Use em um post o que o aluno escreveu, com a autorização dele",
@@ -38,7 +59,9 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "O aplicativo de computador ganhou a tela Foco, com sessões de foco, temporizadores, alarmes e cronômetro.",
     "corpo": "Fica no menu, em Acompanhamento. Fechar a janela ou o programa não perde nada do que você criou.\n\n- Faça uma sessão de foco de 15, 25, 50 minutos ou outra, ligada a uma tarefa se quiser, e acompanhe a meta do dia.\n- Durante o foco, os avisos do Overtraining ficam guardados e aparecem juntos no fim.\n- Crie alarmes para uma vez ou para os dias da semana. Eles tocam com o aplicativo aberto, mesmo minimizado.",
-    "prs": []
+    "prs": [
+      687
+    ]
   },
   {
     "id": "nov-2027-01-adiantar-e-renovar",

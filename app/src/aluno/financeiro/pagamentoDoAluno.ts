@@ -4,7 +4,7 @@ import {
   acoesDePagamentoDoAluno, comoPagar, type AcaoDePagamento, type ChavesDePagamentoNoCelular, type ComoPagar, type PlataformaDoApp,
 } from '../../dominio/financeiro';
 
-type DaCobranca = Pick<CobrancaDoAluno, 'tipo' | 'cobrancaAutomatica'>;
+type DaCobranca = Pick<CobrancaDoAluno, 'tipo' | 'cobrancaAutomatica' | 'aceitaLinkProprio'>;
 
 export interface PagamentoDoAluno {
   /**
@@ -27,11 +27,13 @@ export interface PagamentoDoAluno {
 /** Como o aluno paga, a partir do `GET /aluno/financeiro`: a mesma conta no "Meu plano", no acesso pausado e na prévia do treinador. */
 export function pagamentoDoAluno(dados: FinanceiroDoAluno | undefined, plataforma: PlataformaDoApp, chaves: ChavesDePagamentoNoCelular): PagamentoDoAluno {
   const pagamentoOnline = dados?.pagamentoOnline === true;
-  // O link só vale para mensalidade: a regra pura decide.
-  const opcoes = { formas: dados?.formasDePagamento, temLinkProprio: !!dados?.plano?.linkDePagamento, ...lerOpcoesOvertrainingPay(dados) };
+  const temLinkProprio = !!dados?.plano?.linkDePagamento;
+  const opcoes = { formas: dados?.formasDePagamento, temLinkProprio, ...lerOpcoesOvertrainingPay(dados) };
+  // O link do plano cobra um valor fixo: a API diz em qual cobrança ele bate.
+  const daCobranca = (c: DaCobranca) => ({ ...opcoes, temLinkProprio: temLinkProprio && c.aceitaLinkProprio === true, cobrancaAutomatica: c.cobrancaAutomatica });
   return {
     modoDePagamento: comoPagar(plataforma, pagamentoOnline, chaves, 'MENSALIDADE', opcoes),
-    modoDaCobranca: (c) => comoPagar(plataforma, pagamentoOnline, chaves, c.tipo, { ...opcoes, cobrancaAutomatica: c.cobrancaAutomatica }),
-    acoesDaCobranca: (c) => acoesDePagamentoDoAluno(plataforma, pagamentoOnline, chaves, c.tipo, { ...opcoes, cobrancaAutomatica: c.cobrancaAutomatica }),
+    modoDaCobranca: (c) => comoPagar(plataforma, pagamentoOnline, chaves, c.tipo, daCobranca(c)),
+    acoesDaCobranca: (c) => acoesDePagamentoDoAluno(plataforma, pagamentoOnline, chaves, c.tipo, daCobranca(c)),
   };
 }

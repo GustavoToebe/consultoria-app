@@ -117,7 +117,7 @@ test('a meta de água definida ou removida pelo treinador tem rótulo no filtro 
 });
 
 test('ações da inadimplência (pausa automática, exceção por aluno, vencimento e desconto) têm rótulo no filtro da auditoria', () => {
-  for (const acao of ['ALUNO_PAUSA_AUTOMATICA_ALTERADA', 'ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE', 'COBRANCA_VENCIMENTO_ALTERADO', 'COBRANCA_DESCONTO_DADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
+  for (const acao of ['ALUNO_PAUSA_AUTOMATICA_ALTERADA', 'ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE', 'COBRANCA_VENCIMENTO_ALTERADO', 'COBRANCA_DESCONTO_DADO', 'COBRANCA_PAGA_EM_PARTE', 'DESCONTO_POR_COBRANCAS_DADO', 'DESCONTO_POR_COBRANCAS_CANCELADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
 });
 
 test('as ações sensíveis do assistente e a exclusão de plano têm rótulo no filtro da auditoria', () => {

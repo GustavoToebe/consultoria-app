@@ -9,7 +9,7 @@ area: Geral
 para: []
 status: publicado
 resumo: "O aplicativo de computador ganhou a tela Foco, com sessões de foco, temporizadores, alarmes e cronômetro."
-prs: []
+prs: [687]
 ---
 Fica no menu, em Acompanhamento. Fechar a janela ou o programa não perde nada do que você criou.
 

@@ -34,8 +34,8 @@ export const rotuloDoModo = (modo: ModoDeCobranca): string => MODOS_DE_COBRANCA.
  * Cobrança que pertence a um contrato fechado: a entrada e os pagamentos do saldo (AVULSA) e as parcelas (RENEGOCIACAO)
  * ligadas à contratação. Não se renegociam (D11) nem têm "Desfazer acordo" (D2), e não ganham o selo "Avulsa"/"Acordo".
  */
-export const ehDoContratoFechado = (c: { contratacaoId?: string | null; tipo?: CobrancaResponse['tipo'] | null }): boolean =>
-  !!c.contratacaoId && (c.tipo === 'AVULSA' || c.tipo === 'RENEGOCIACAO');
+export const ehDoContratoFechado = (c: { contratacaoId?: string | null; tipo?: CobrancaResponse['tipo'] | null; parcialDeId?: string | null }): boolean =>
+  !!c.contratacaoId && !c.parcialDeId && (c.tipo === 'AVULSA' || c.tipo === 'RENEGOCIACAO');
 
 /** D11: a API recusa o modo fechado em plano cobrado pela Kiwify (422 no `modoCobranca`); a tela avisa antes. */
 export const MOTIVO_PLANO_KIWIFY = 'Este plano é cobrado pela assinatura da Kiwify e só aceita cobrança recorrente.';
