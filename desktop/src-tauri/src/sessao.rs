@@ -8,7 +8,7 @@ use std::time::Duration;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_PADRAO;
 use reqwest::header::{
-    ACCEPT, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, HeaderName, HeaderValue,
+    ACCEPT, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, DATE, HeaderName, HeaderValue,
 };
 use reqwest::multipart::{Form, Part};
 use reqwest::redirect::Policy;
@@ -256,6 +256,8 @@ pub struct RequisicaoHttpInterna {
 pub struct RespostaHttpInterna {
     pub status: u16,
     pub content_type: Option<String>,
+    /// Cabeçalho `Date`: a hora do servidor.
+    pub data: Option<String>,
     pub corpo: Vec<u8>,
 }
 
@@ -397,6 +399,11 @@ impl TransporteHttp for TransporteReqwest {
                 .get(CONTENT_TYPE)
                 .and_then(|v| v.to_str().ok())
                 .map(str::to_string);
+            let data = resposta
+                .headers()
+                .get(DATE)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string);
             let corpo = resposta
                 .bytes()
                 .await
@@ -410,6 +417,7 @@ impl TransporteHttp for TransporteReqwest {
             Ok(RespostaHttpInterna {
                 status,
                 content_type,
+                data,
                 corpo,
             })
         })
@@ -476,6 +484,9 @@ pub struct RespostaApiDesktop {
     pub erro_rede_codigo: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub erro_rede_mensagem: Option<String>,
+    /// Hora do servidor (cabeçalho `Date`); confirma o relógio do computador antes de apagar cópia sem uso.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_servidor: Option<String>,
 }
 
 /// Resposta do comando `sessao_estado` (sem nunca expor tokens).
@@ -1211,6 +1222,7 @@ impl EstadoSessao {
                     status: 204,
                     ok: true,
                     content_type: resposta.content_type,
+                    data_servidor: resposta.data,
                     corpo_json: None,
                     corpo_texto: None,
                     corpo_base64: None,
@@ -1230,6 +1242,7 @@ impl EstadoSessao {
                     status: resposta.status,
                     ok: true,
                     content_type: resposta.content_type,
+                    data_servidor: resposta.data,
                     corpo_json: None,
                     corpo_texto: None,
                     corpo_base64: Some(BASE64_PADRAO.encode(&resposta.corpo)),
@@ -1255,6 +1268,7 @@ impl EstadoSessao {
                     status: resposta.status,
                     ok,
                     content_type: resposta.content_type,
+                    data_servidor: resposta.data,
                     corpo_json: Some(valor_json),
                     corpo_texto: None,
                     corpo_base64: None,
@@ -1274,6 +1288,7 @@ impl EstadoSessao {
                 status: resposta.status,
                 ok,
                 content_type: resposta.content_type,
+                data_servidor: resposta.data,
                 corpo_json: None,
                 corpo_texto: if texto.is_empty() { None } else { Some(texto) },
                 corpo_base64: None,
@@ -1545,6 +1560,7 @@ fn resposta_erro_rede(codigo: &str, mensagem: String) -> RespostaApiDesktop {
         status: 0,
         ok: false,
         content_type: None,
+        data_servidor: None,
         corpo_json: None,
         corpo_texto: None,
         corpo_base64: None,
@@ -1794,6 +1810,7 @@ mod tests {
         RespostaHttpInterna {
             status,
             content_type: Some("application/json".to_string()),
+            data: None,
             corpo: serde_json::to_vec(&valor).unwrap(),
         }
     }
@@ -2108,6 +2125,7 @@ mod tests {
                     return Ok(RespostaHttpInterna {
                         status: 204,
                         content_type: None,
+                        data: None,
                         corpo: Vec::new(),
                     });
                 }
@@ -2264,6 +2282,7 @@ mod tests {
                 Ok(RespostaHttpInterna {
                     status: 302,
                     content_type: None,
+                    data: None,
                     corpo: Vec::new(),
                 })
             });
@@ -2342,6 +2361,7 @@ mod tests {
             Ok(RespostaHttpInterna {
                 status: 204,
                 content_type: None,
+                data: None,
                 corpo: Vec::new(),
             })
         });
@@ -2411,6 +2431,33 @@ mod tests {
             assert_eq!(
                 deserializada.chave_idempotencia.as_deref(),
                 Some("chave-camel-1")
+            );
+        });
+    }
+
+    #[test]
+    fn devolve_a_hora_do_servidor_do_cabecalho_date() {
+        rodar_async(async {
+            let transporte = TransporteMock::novo(|_req| async move {
+                Ok(RespostaHttpInterna {
+                    data: Some("Fri, 01 Jan 2027 12:00:00 GMT".to_string()),
+                    ..resposta_json(200, json!({ "status": "UP" }))
+                })
+            });
+            let estado = EstadoSessao::com_dependencias(
+                &config_dev(),
+                Arc::new(CofreEmMemoria::novo()),
+                transporte,
+            );
+
+            let (resp, _) = estado
+                .executar_requisicao(entrada_get("/actuator/health"))
+                .await
+                .unwrap();
+
+            assert_eq!(
+                resp.data_servidor.as_deref(),
+                Some("Fri, 01 Jan 2027 12:00:00 GMT")
             );
         });
     }
@@ -2608,6 +2655,7 @@ mod tests {
         RespostaHttpInterna {
             status,
             content_type: Some("text/html; charset=UTF-8".to_string()),
+            data: None,
             corpo: b"<!DOCTYPE html><title>Just a moment...</title>".to_vec(),
         }
     }
