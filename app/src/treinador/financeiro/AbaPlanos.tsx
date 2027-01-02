@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Ellipsis, Link2, Pencil, Plus, ReceiptText, Scale, UserRoundCheck, WalletCards } from 'lucide-react-native';
+import { Archive, ArchiveRestore, Ellipsis, Link2, Pencil, Plus, ReceiptText, Scale, TrendingUp, UserRoundCheck, WalletCards } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import {
 } from '../../dominio/planosComerciais';
 import { textoDoQueInclui } from '../../dominio/planosAtivos';
 import { seloDoPlanoNaInscricao } from '../../dominio/planosDaInscricao';
+import { podeReajustar } from '../../dominio/reajusteERepasse';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
@@ -33,6 +34,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { avisoDeConflito, ehConflito } from './comum';
+import { FolhaReajustarPlano } from './FolhaReajustarPlano';
 import { ListaOuTabela } from './ListaOuTabela';
 import { depoisDoMenu } from './MenuDaCobranca';
 import { ModalDoPlano } from './ModalDoPlano';
@@ -49,12 +51,13 @@ const LARGURA_DA_TABELA = 680;
  * Com `titulo` (Configurações), o cabeçalho da tela é daqui (título, ⓘ e as ações); sem ele (aba do Financeiro), uma barra.
  */
 export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titulo?: string }) {
-  const { kiwifyHabilitada, pode } = useSessao();
+  const { kiwifyHabilitada, pode, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   const { cores } = useTema();
   const [arquivados, setArquivados] = useState(false);
   const [aberto, setAberto] = useState<PlanoResponse | 'novo' | null>(null);
   const [arquivar, setArquivar] = useState<PlanoResponse | null>(null);
+  const [reajustar, setReajustar] = useState<PlanoResponse | null>(null);
   const [arquivando, setArquivando] = useState(false);
   const [erroAoArquivar, setErroAoArquivar] = useState<unknown>(null);
   const lista = useCarregar(`planos-comerciais|${arquivados}`, () => listarPlanosComerciais(arquivados));
@@ -149,10 +152,11 @@ export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titul
             selo: p.arquivado ? { texto: 'Arquivado', tipo: 'neutro' } : seloDoPlanoNaInscricao(p),
           })}
           aoTocar={(p) => setAberto(p)} rotuloDaLinha={(p) => `Abrir plano ${p.nome}`}
-          fim={podeAlterar ? (p) => <MenuDoPlano plano={p} aoEditar={() => setAberto(p)} aoArquivar={() => { setErroAoArquivar(null); setArquivar(p); }} aoDesarquivar={() => desarquivar(p)} /> : undefined} />
+          fim={podeAlterar ? (p) => <MenuDoPlano plano={p} aoReajustar={podeVerAlunos && !soAlunosProprios && podeReajustar(p) ? () => setReajustar(p) : undefined} aoEditar={() => setAberto(p)} aoArquivar={() => { setErroAoArquivar(null); setArquivar(p); }} aoDesarquivar={() => desarquivar(p)} /> : undefined} />
       ) : null}
       {aberto ? <ModalDoPlano key={aberto === 'novo' ? 'novo' : `${aberto.id}:${aberto.versao}`} plano={aberto === 'novo' ? null : aberto}
         podeAlterar={podeAlterar} aoFechar={() => setAberto(null)} aoMudar={recarregar} /> : null}
+      {reajustar ? <FolhaReajustarPlano plano={reajustar} aoFechar={() => setReajustar(null)} /> : null}
       <PainelConfirmacao visivel={!!arquivar} titulo="Arquivar este plano?"
         mensagem="O plano deixa de aparecer para novas contratações. Quem já contratou continua com as cobranças que já existem."
         rotuloConfirmar="Arquivar plano" rotuloCancelar="Voltar" perigo carregando={arquivando}
@@ -225,8 +229,10 @@ function SelosDoPagamento({ plano: p, kiwify }: { plano: PlanoResponse; kiwify: 
   return selos.length ? <View style={estilos.selos}>{selos}</View> : <Texto variante="suave">—</Texto>;
 }
 
-/** O ⋯ da linha: Editar e Arquivar; no arquivado, Desarquivar. */
-function MenuDoPlano({ plano, aoEditar, aoArquivar, aoDesarquivar }: { plano: PlanoResponse; aoEditar: () => void; aoArquivar: () => void; aoDesarquivar: () => void }) {
+/** O ⋯ da linha: Editar, Reajustar alunos (no recorrente) e Arquivar; no arquivado, Desarquivar. */
+function MenuDoPlano({ plano, aoEditar, aoReajustar, aoArquivar, aoDesarquivar }: {
+  plano: PlanoResponse; aoEditar: () => void; aoReajustar?: () => void; aoArquivar: () => void; aoDesarquivar: () => void;
+}) {
   const [aberto, setAberto] = useState(false);
   return (
     <>
@@ -236,6 +242,7 @@ function MenuDoPlano({ plano, aoEditar, aoArquivar, aoDesarquivar }: { plano: Pl
           { rotulo: 'Desarquivar', detalhe: 'Volta a aparecer nas novas contratações.', Icone: ArchiveRestore, aoTocar: () => depoisDoMenu(aoDesarquivar) },
         ] : [
           { rotulo: 'Editar', Icone: Pencil, aoTocar: () => depoisDoMenu(aoEditar) },
+          ...(aoReajustar ? [{ rotulo: 'Reajustar alunos', detalhe: 'Leva o preço atual a quem já contratou.', Icone: TrendingUp, aoTocar: () => depoisDoMenu(aoReajustar) }] : []),
           { rotulo: 'Arquivar', detalhe: 'Sai das novas contratações; quem já contratou continua.', Icone: Archive, perigo: true, aoTocar: () => depoisDoMenu(aoArquivar) },
         ]} />
       ) : null}

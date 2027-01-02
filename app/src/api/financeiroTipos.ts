@@ -1388,3 +1388,55 @@ export interface LembretesDaCobranca {
 export interface LembretesDoAluno {
   receber: boolean;
 }
+
+// Reajuste em lote e repasse por membro (item 24 parte 4).
+export type MantidaNoReajuste = 'OUTRO_VALOR' | 'COM_DESCONTO' | 'PAGA_EM_PARTE' | 'PAGAMENTO_EM_ANDAMENTO';
+export type MotivoForaDoReajuste = 'VALOR_COMBINADO' | 'PAUSADA' | 'PERIODICIDADE_DIFERENTE' | 'CONTRATO_FECHADO' | 'DESCONTO_MAIOR';
+export interface CobrancaNoReajuste {
+  cobrancaId: string;
+  versao: number;
+  vencimento: string;
+  valorAntesCentavos: number;
+  valorDepoisCentavos: number;
+  mantida: MantidaNoReajuste | null;
+  pagamentoGeradoDeixaDeValer: boolean;
+}
+export interface ContratacaoNoReajuste {
+  contratacaoId: string;
+  versao: number;
+  alunoNome: string;
+  valorAntesCentavos: number;
+  valorDepoisCentavos: number;
+  cobrancas: CobrancaNoReajuste[];
+}
+export interface ReajusteResponse {
+  valorNovoCentavos: number;
+  contratacoes: ContratacaoNoReajuste[];
+  fora: { contratacaoId: string; alunoNome: string; valorCentavos: number; motivo: MotivoForaDoReajuste }[];
+  jaNoValor: number;
+  totalAntesCentavos: number;
+  totalDepoisCentavos: number;
+  repetido: boolean;
+}
+export interface ReajusteRequest {
+  valorCentavos: number;
+  contratacoes: { id: string; versao: number }[];
+  cobrancas: { id: string; versao: number }[];
+}
+/** `usuarioId` nulo é a linha "Sem responsável"; sem porcentagem, `repasseCentavos` é nulo. */
+export interface LinhaDoRepasse {
+  usuarioId: string | null;
+  nome: string;
+  ativo: boolean;
+  percentual: number | null;
+  alunos: number;
+  recebidoCentavos: number;
+  repasseCentavos: number | null;
+}
+export interface RepasseResponse {
+  mes: string;
+  parcial: boolean;
+  recebidoCentavos: number;
+  repasseCentavos: number;
+  linhas: LinhaDoRepasse[];
+}

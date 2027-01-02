@@ -34,6 +34,17 @@ public interface ContratacaoAlunoRepository extends JpaRepository<ContratacaoAlu
         UUID getPlanoComercialId();
     }
 
+    /** As vigentes de um plano, só ids, na ordem das travas (aluno primeiro). */
+    interface DoPlano {
+        UUID getId();
+
+        UUID getAlunoId();
+    }
+
+    @Query("select c.id as id, c.alunoId as alunoId from ContratacaoAluno c "
+            + "where c.planoComercialId = :planoId and c.situacao <> :encerrada order by c.alunoId, c.id")
+    List<DoPlano> vigentesDoPlano(UUID planoId, ContratacaoAluno.Situacao encerrada);
+
     @Query("select c.alunoId as alunoId from ContratacaoAluno c where c.id = :id")
     Optional<Dono> donoDe(UUID id);
 
