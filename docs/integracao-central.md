@@ -115,7 +115,8 @@ publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, 
     `fieldErrors[0].field = "TESTE_ENCERRADO"` (o corpo de erro da biblioteca não tem campo extra; mesmo padrão do
     `LIMITE_DO_PLANO`), com a mensagem também em `fieldErrors[0].message`. Para o **aluno** (PR 4 do teste grátis) vêm depois
     `{field: "PAPEL", message: "ALUNO"}` e, só na entrada com a credencial conferida (nunca na renovação), `{field:
-    "WHATSAPP_DO_TREINADOR"}` com o WhatsApp público da consultoria, se houver. Os demais `403 ACESSO_BLOQUEADO` (chave global) seguem
+    "WHATSAPP_DO_TREINADOR"}` com o WhatsApp público da consultoria, se houver. No app, `ui/FimDoTesteNaEntrada` mostra a tela da equipe
+    ou a do aluno na entrada e nos dois convites. Os demais `403 ACESSO_BLOQUEADO` (chave global) seguem
     sem `fieldErrors`.
 - **Linha local de teste sem contratação** (V156, número provisório): `direitos_locais.contratacao_id` é anulável, para gravar o
   `TRIAL` aqui antes de a Central contratar. O provisionamento (adoção do fundador) e o `PUT .../direitos` (e a sincronização)
