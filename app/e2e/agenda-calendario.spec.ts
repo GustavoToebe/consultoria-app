@@ -840,7 +840,7 @@ test.describe('filtros em Folha e preferências (1280 px)', () => {
     const estado: Estado = { agendas: [agenda('g1', 'Pessoal', 'AZUL')], eventos: [], compromissos: [] };
     await abrirAgenda(page, estado);
     await page.goto('/treinador/agenda?novo=evento');
-    await expect(page.getByRole('dialog', { name: 'Criar', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Novo evento pessoal', exact: true })).toBeVisible();
     await expect.poll(() => endereco(page), { timeout: 3000 }).toBe('/treinador/agenda');
   });
 
@@ -1108,7 +1108,7 @@ test.describe('menu Criar pelo teclado (1280 px)', () => {
     await page.keyboard.press('ArrowDown');
     await expect(page).toHaveURL(/\/treinador\/agenda$/);
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Criar', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Novo evento pessoal', exact: true })).toBeVisible();
   });
 });
 

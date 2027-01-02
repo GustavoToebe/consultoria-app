@@ -11,7 +11,7 @@ a parte 2 (ida e volta com o Google) segue em `google-agenda.md`.
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | 1 | Menu "Criar" | Só ícone e nome | Gustavo |
-| 2 | Janela dos dois itens do menu | A pequena; no Dia e na Semana ao lado do horário sugerido, no Mês, no Ano e na Lista centralizada | Gustavo |
+| 2 | Janela dos dois itens do menu | A pequena, sempre no centro com o véu; ao lado do horário só por clique ou arraste na grade (mudado em 02/01/2027; antes, no Dia e na Semana, ao lado do horário sugerido). Do menu o tipo já vem escolhido: no PC, sem o seletor e com "Novo compromisso" ou "Novo evento pessoal" no título | Gustavo |
 | 3 | Campos fora do topo | Linhas com ícone (horário e repetição; local e link; observação ou descrição; notificações; responsável ou agenda), que abrem no lugar; a que tem erro abre sozinha | Gustavo |
 | 4 | Duração | Na lista do fim ("10:00 · 1 h"), no lugar dos botões; digitar continua valendo | Gustavo |
 | 5 | "Mais opções" e "Editar" | A mesma janela grande, com o dia da pessoa à direita (sem ele com a janela do navegador abaixo de 1100 px) | Gustavo |

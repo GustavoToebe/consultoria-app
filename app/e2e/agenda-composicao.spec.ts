@@ -523,7 +523,7 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     const dia = (await caixaParada(page.getByRole('button', { name: /^Abrir o dia quarta-feira, 21 de outubro de 2026/ })))!;
     const hora = (await caixaParada(page.getByText('14:00', { exact: true }).first()))!;
     await page.mouse.click(dia.x + dia.width / 2, hora.y + hora.height / 2 + 12);
-    const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
+    const folha = page.getByRole('dialog', { name: 'Novo compromisso', exact: true });
     await expect(folha).toBeVisible();
     await abrirLinhas(folha);
     await expect(campoDeHora(folha, 'Início')).toHaveValue('14:00');
