@@ -35,6 +35,7 @@ import {
 } from '../../dominio/observacaoEPreparo';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -337,6 +338,9 @@ export function CartaoRefeicao(p: Props) {
   const larguras = largurasDasColunas(largura);
   // `key`: o arraste, o ⋯ e a confirmação de cada opção não passam para a outra ao trocar de aba.
   const opcaoAberta = aberta ? (
+    <>
+    {/* O prato (a opção): com um item só, o aviso dele já diz tudo. */}
+    {aberta.itens.length > 1 ? <AlertaDeAlergeno itens={aberta.itens} /> : null}
     <AlimentosDaOpcao podeSalvarNaBiblioteca={p.podeSalvarNaBiblioteca}
       key={aberta.uid}
       opcao={aberta}
@@ -352,6 +356,7 @@ export function CartaoRefeicao(p: Props) {
       paraOutraRefeicao={p.paraOutraRefeicao}
       aoRemoverItem={p.aoRemoverItem ? (ii, nome) => p.aoRemoverItem!(indiceAberto, ii, nome) : undefined}
     />
+    </>
   ) : null;
   const itensDaExclusao = confirmarExclusao?.itens.length ?? 0;
   const avisoAcima = p.avisoDoAlimento ? null : p.aviso;

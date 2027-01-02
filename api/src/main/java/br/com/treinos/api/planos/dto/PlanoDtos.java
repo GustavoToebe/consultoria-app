@@ -42,10 +42,12 @@ public final class PlanoDtos {
     /**
      * {@code liberarEm}: dia (Brasília, de amanhã em diante) em que o aluno passa a ver a versão; vazio libera na hora.
      * {@code avisarAluno}: avisa o aluno (aviso no app e push) quando a versão for liberada; ausente = avisa.
+     * {@code assinaturaDosAlertas}: a que veio no 422 {@code CONFIRMAR_AVISOS} da dieta com alerta de cuidado de saúde.
      */
-    public record PublicarRequest(@NotNull Long versao, boolean confirmarAvisos, LocalDate liberarEm, Boolean avisarAluno) {
+    public record PublicarRequest(@NotNull Long versao, boolean confirmarAvisos, LocalDate liberarEm, Boolean avisarAluno,
+                                  @Size(max = 64) String assinaturaDosAlertas) {
         public PublicarRequest(Long versao, boolean confirmarAvisos) {
-            this(versao, confirmarAvisos, null, null);
+            this(versao, confirmarAvisos, null, null, null);
         }
 
         /** Ausente = avisa. */

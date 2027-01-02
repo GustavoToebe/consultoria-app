@@ -3,6 +3,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { ConteudoDieta } from '../../api/tipos';
+import { SUPLEMENTO_ESCRITO } from '../../dominio/alergenos';
 import { type AbaDosComplementos, contagemDaAba, LIMITES_DOS_COMPLEMENTOS, problemasDosComplementos } from '../../dominio/complementosDaDieta';
 import { abaDoProblema, TITULO_DO_COMPLEMENTO } from '../../dominio/indiceDaDieta';
 import { inteiroComMilhar } from '../../dominio/formatos';
@@ -13,6 +14,7 @@ import { novoUid } from '../../dominio/uid';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
+import { AlertaDeAlergeno } from '../../ui/AlertaDeAlergeno';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
@@ -166,7 +168,7 @@ function OutrosDaDieta({ ergogenicos, editavel, aoMudar, aoRemover, aoEscolherDa
           ? { icone: Library, texto: 'Da biblioteca vêm o nome, o princípio ativo e a concentração.' }
           : { icone: Lock, texto: 'Seu perfil só pode ler esta lista.' },
       ]} />
-      {ergogenicos.length === 0 ? <Texto variante="suave">Nenhum item ainda.</Texto> : null}
+      {ergogenicos.length === 0 ? <Texto variante="suave">Nenhum item ainda.</Texto> : <AlertaDeAlergeno itens={SUPLEMENTO_ESCRITO} />}
       {ergogenicos.map((e, ei) => (
         <ItemDeErgogenico key={e.uid} item={e} posicao={ei} editavel={editavel} emColunas={largura >= LARGURA_DA_TABELA}
           aoMudar={(parcial) => aoMudar(substituir(ergogenicos, ei, { ...e, ...parcial }))}

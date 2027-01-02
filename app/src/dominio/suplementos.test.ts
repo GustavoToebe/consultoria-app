@@ -41,7 +41,7 @@ describe('textos do cartão', () => {
   });
   it('linha da dieta traz nome com marca e link; o resto fica vazio', () => {
     expect(linhaDeSuplementacao(s('Creatina', { marca: 'Heavy Suppz', link: ' https://exemplo.com/p ' }), 'u1')).toEqual({
-      uid: 'u1', nome: 'Creatina (Heavy Suppz)', dose: '', horario: '', observacao: '', link: 'https://exemplo.com/p', cupom: null,
+      uid: 'u1', nome: 'Creatina (Heavy Suppz)', dose: '', horario: '', observacao: '', link: 'https://exemplo.com/p', cupom: null, alimentoId: 'Creatina',
     });
     expect(linhaDeSuplementacao(s('Creatina', { marca: null }), 'u2')).toMatchObject({ nome: 'Creatina', link: null });
   });

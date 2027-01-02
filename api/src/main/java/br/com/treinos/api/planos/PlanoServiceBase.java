@@ -1,5 +1,6 @@
 package br.com.treinos.api.planos;
 
+import br.com.plataforma.comum.web.ApiError;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
@@ -29,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -100,6 +102,15 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
     protected abstract C daReceita(UUID receitaId);
 
     protected abstract ResultadoValidacao validar(C conteudo, LocalDate inicio, LocalDate fim);
+
+    /** A validação do plano de um aluno: a dieta acrescenta o aviso do que ele não pode comer. Padrão: só o conteúdo. */
+    protected ResultadoValidacao validarDoAluno(P plano, C conteudo) {
+        return validar(conteudo, plano.getInicio(), plano.getFim());
+    }
+
+    /** Publicação que passou pela validação, com os avisos já confirmados; na mesma transação. */
+    protected void aoPublicar(P plano, C conteudo, String assinaturaDosAlertas, UUID usuarioId) {
+    }
 
     /**
      * Conteúdo como sai nas respostas do treinador (detalhe, versão): o plano pode esconder o que o perfil não vê.
@@ -207,7 +218,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
     @Transactional(readOnly = true)
     public ResultadoValidacao validar(UUID id) {
         P plano = buscar(id);
-        return validar(ler(plano.getRascunho()), plano.getInicio(), plano.getFim());
+        return validarDoAluno(plano, ler(plano.getRascunho()));
     }
 
     /**
@@ -225,14 +236,17 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         }
         if (plano.isArquivado()) throw new BadRequestException("Este plano foi removido da lista.");
         C conteudo = ler(plano.getRascunho());
-        ResultadoValidacao resultado = validar(conteudo, plano.getInicio(), plano.getFim());
+        ResultadoValidacao resultado = validarDoAluno(plano, conteudo);
         if (resultado.temErros()) {
             throw new ValidacaoException("O plano tem erros que impedem a publicação.", "PLANO_INVALIDO",
                     ResultadoValidacao.comoCampos(resultado.erros()));
         }
-        if (resultado.temAvisos() && !r.confirmarAvisos()) {
-            throw new ValidacaoException("Confira os avisos antes de publicar.", "CONFIRMAR_AVISOS",
-                    ResultadoValidacao.comoCampos(resultado.avisos()));
+        if (resultado.temAvisos() && (!r.confirmarAvisos() || resultado.alertaNaoVisto(r.assinaturaDosAlertas()))) {
+            List<ApiError.FieldError> campos = new ArrayList<>(ResultadoValidacao.comoCampos(resultado.avisos()));
+            if (resultado.assinaturaDosAlertas() != null) {
+                campos.add(new ApiError.FieldError(ResultadoValidacao.CAMPO_DA_ASSINATURA, resultado.assinaturaDosAlertas()));
+            }
+            throw new ValidacaoException("Confira os avisos antes de publicar.", "CONFIRMAR_AVISOS", campos);
         }
         String tipo = tipoDoTitulo();
         if (tipo != null) {
@@ -245,6 +259,7 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
                         TituloDoPlanoPublicado.de(p.getTitulo(), "Plano", nomeDoAluno)));
             }
         }
+        aoPublicar(plano, conteudo, resultado.assinaturaDosAlertas(), usuarioId);
         Instant agora = Instant.now();
         int numero = plano.getVersaoPublicada() + 1;
         versoes.save(novaVersao(plano, numero, escrever(paraPublicar(conteudo)), usuarioId, agora));

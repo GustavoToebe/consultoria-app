@@ -86,7 +86,7 @@ class FerramentasDeSuplementacaoTest {
     void devolveOCadastroLiteralDoPlanoAtivoSemErgogenicoNemLink() {
         entrar("AGENTE_USAR", "DIETA_LER", "ALUNO_LER", "ERGOGENICO_LER");
         cadastro(List.of(new ConteudoDieta.Suplemento(null, "Creatina fictícia", "5 g", "manhã", "com água",
-                "https://exemplo.invalid/x", "CUPOM10")));
+                "https://exemplo.invalid/x", "CUPOM10", null)));
 
         var r = ler(aluno, "{}");
 
@@ -130,7 +130,7 @@ class FerramentasDeSuplementacaoTest {
     void cadastroGrandeVemEmPartesDentroDoTeto() {
         entrar("AGENTE_USAR", "DIETA_LER", "ALUNO_LER");
         cadastro(IntStream.range(0, 40).mapToObj(i -> new ConteudoDieta.Suplemento(null, "Suplemento " + i, "1".repeat(120),
-                "2".repeat(120), "3".repeat(500), null, null)).toList());
+                "2".repeat(120), "3".repeat(500), null, null, null)).toList());
 
         int lidos = 0;
         Integer proximo = 0;

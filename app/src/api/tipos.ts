@@ -1423,6 +1423,8 @@ export interface Suplemento {
   link: string | null;
   /** Cupom de desconto do produto (copiado da biblioteca, até 40); nulo ou ausente quando não há. */
   cupom?: string | null;
+  /** O suplemento escolhido na biblioteca, para o alerta de alérgeno; ausente no escrito à mão. */
+  alimentoId?: string | null;
 }
 
 /** Medicação ou ergogênico da dieta do aluno (dado sensível). Dose, horário e prescrição são texto do treinador. */
@@ -1535,6 +1537,8 @@ export interface PublicarPastaRequest {
   liberarEm?: string;
   /** Ausente = avisa o aluno. */
   avisarAluno?: boolean;
+  /** A que veio no 422 `CONFIRMAR_AVISOS` da dieta com alerta de cuidado de saúde. */
+  assinaturaDosAlertas?: string;
 }
 
 /** Versão que a pasta publicou de cada plano; `tipo` em minúsculas, como o prefixo dos erros (`treino.<caminho>`). */
@@ -1921,11 +1925,38 @@ export interface PastaDoAluno {
   temMobilidade?: boolean;
 }
 
+/** Um alimento que o aluno não pode. `contem`: alérgenos da classificação do sistema; `sempre`: alergia ao próprio alimento ou ao grupo. */
+export interface AlimentoComAlergeno {
+  alimentoId: string;
+  /** Ausente para quem não vê dados sensíveis (o nome diria o motivo). */
+  nome?: string | null;
+  contem: string[];
+  sempre: string[];
+  /** Nível "Não usar" (vermelho); senão "Com cuidado". */
+  naoUsar: boolean;
+}
+
+/**
+ * Alertas de alérgeno da dieta; calculado na hora, vai junto com a dieta e fica no aparelho. `alergias`: o que o alimento fora
+ * da lista mostra como "Não conferido". `restrito`: equipe sem ALUNO_SENSIVEL_LER, vem sem o motivo. `grupos`: cuidado com um
+ * grupo, para marcar o item escrito à mão. Não existe "não contém".
+ */
+export interface AlergenosDaDieta {
+  restrito: boolean;
+  alergias: string[];
+  semAlerta: string[];
+  alimentos: AlimentoComAlergeno[];
+  /** Ausente no que foi guardado antes do campo. */
+  grupos?: { grupo: string; naoUsar: boolean }[];
+}
+
 /** Treino, dieta e mobilidade publicados de uma pasta; cada um é nulo se a pasta não tem aquele tipo publicado. */
 export interface PlanosDaPasta {
   pastaId: string;
   treino: TreinoAtual | null;
   dieta: VersaoDetalhe<ConteudoDieta> | null;
+  /** Nulo = sem cuidado que marque alimento; ausente no que foi guardado antes do campo. */
+  alergenos?: AlergenosDaDieta | null;
   /** Ausente em servidor anterior à mobilidade. */
   mobilidade?: VersaoDetalhe<ConteudoMobilidadeApi> | null;
 }
@@ -2579,6 +2610,8 @@ export interface DietaAtual {
   dieta: VersaoDetalhe<ConteudoDieta> | null;
   pastaConcluidaEm: string | null;
   pastaAtual: boolean;
+  /** Nulo = sem cuidado que marque alimento; ausente no que foi guardado antes do campo. */
+  alergenos?: AlergenosDaDieta | null;
 }
 
 /** A dieta que o aparelho guarda: a versão com a pasta dela (ausente no que foi salvo antes do campo = sem faixa). */
